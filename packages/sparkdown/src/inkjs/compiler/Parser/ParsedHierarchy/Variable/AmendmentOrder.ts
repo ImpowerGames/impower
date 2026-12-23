@@ -1,16 +1,77 @@
+import { DivertTarget } from "../Divert/DivertTarget";
+import { CallValueExpression } from "../Expression/CallValueExpression";
+import { ClosureExpression } from "../Expression/ClosureExpression";
+import { FunctionCall } from "../FunctionCall";
+import type { ParsedObject } from "../Object";
 import type { VariableAssignment } from "./VariableAssignment";
+import { VariableReference } from "./VariableReference";
 
 type Declared = readonly [key: string, declaration: VariableAssignment];
 
-const targetOf = (type: string, name: string): string => `${type}/${name}`;
+interface InitialReads {
+  readonly names: ReadonlySet<string>;
+  readonly runsStoryCode: boolean;
+}
 
-function definitionOf(declaration: VariableAssignment): string | undefined {
-  const { structDefinition: struct, variableName } = declaration;
-  if (!declaration.isDefineDeclaration) return undefined;
-  if (struct) return targetOf(struct.type?.name ?? "", struct.name?.name ?? "");
-  if (!variableName.startsWith("$")) return targetOf(variableName, "$default");
-  const split = variableName.indexOf("_", 1);
-  return targetOf(variableName.slice(1, split), variableName.slice(split + 1));
+const DEFINING_CALLS: ReadonlySet<string> = new Set(["__def", "__defs", "__amend"]);
+
+const readsByDeclaration = new WeakMap<VariableAssignment, InitialReads>();
+
+function readInitially(declaration: VariableAssignment): InitialReads {
+  const names = new Set<string>();
+  let runsStoryCode = false;
+  const visit = (object: ParsedObject, isDefined: boolean): void => {
+    if (object instanceof ClosureExpression || object instanceof DivertTarget) {
+      runsStoryCode ||= !isDefined;
+      return;
+    }
+    if (object instanceof FunctionCall) {
+      const defines = DEFINING_CALLS.has(object.name);
+      runsStoryCode ||= !defines && !FunctionCall.IsBuiltIn(object.name);
+      for (const argument of object.args) visit(argument, defines);
+      return;
+    }
+    if (object instanceof CallValueExpression) runsStoryCode = true;
+    if (object instanceof VariableReference) names.add(object.path[0] ?? object.name);
+    for (const child of object.content) visit(child, isDefined);
+  };
+  for (const { expression, discarded } of [declaration, ...declaration.statementGlobals]) {
+    if (expression) visit(expression, false);
+    for (const value of discarded) visit(value, false);
+  }
+  return { names, runsStoryCode };
+}
+
+function initialReads(declaration: VariableAssignment): InitialReads {
+  const reads = readsByDeclaration.get(declaration) ?? readInitially(declaration);
+  readsByDeclaration.set(declaration, reads);
+  return reads;
+}
+
+const isStore = (declaration: VariableAssignment): boolean =>
+  !declaration.isDefineDeclaration &&
+  !declaration.isPropertyDeclaration &&
+  !declaration.isPreludeDeclaration &&
+  !declaration.structDefinition;
+
+function storesReadBy(
+  definitions: readonly VariableAssignment[],
+  stores: ReadonlyMap<string, VariableAssignment>,
+): ReadonlySet<VariableAssignment> {
+  const read = new Set<VariableAssignment>();
+  const readers = [...definitions];
+  for (let reader = readers.pop(); reader; reader = readers.pop()) {
+    const { names, runsStoryCode } = initialReads(reader);
+    if (runsStoryCode) return new Set(stores.values());
+    for (const name of names) {
+      const store = stores.get(name);
+      if (!store || read.has(store)) continue;
+      read.add(store);
+      for (const global of store.statementGlobals) read.add(global);
+      readers.push(store);
+    }
+  }
+  return read;
 }
 
 export function withAmendments(
@@ -19,30 +80,13 @@ export function withAmendments(
 ): Iterable<Declared> {
   if (amendments.length === 0) return declarations;
   const declared = [...declarations];
-  const definitions = new Map<string, number>();
-  declared.forEach(([, declaration], at) => {
-    const definition = definitionOf(declaration);
-    if (definition !== undefined) definitions.set(definition, at + 1);
-  });
-  const placed = new Map<string, number>();
-  const slots = new Map<number, VariableAssignment[]>();
-  for (const amendment of amendments) {
-    const target = targetOf(amendment.amends!.type, amendment.amends!.name);
-    const later = declared.findIndex(([, { declaredAt }]) => declaredAt > amendment.declaredAt);
-    const slot = Math.max(
-      later < 0 ? declared.length : later,
-      definitions.get(target) ?? 0,
-      placed.get(target) ?? 0,
-    );
-    placed.set(target, slot);
-    const held = slots.get(slot);
-    if (held) held.push(amendment);
-    else slots.set(slot, [amendment]);
-  }
-  const ordered: Declared[] = [];
-  for (let at = 0; at <= declared.length; at += 1) {
-    for (const amendment of slots.get(at) ?? []) ordered.push([amendment.variableName, amendment]);
-    if (at < declared.length) ordered.push(declared[at]!);
-  }
-  return ordered;
+  const stores = new Map(declared.filter(([, declaration]) => isStore(declaration)));
+  const definitions = declared.flatMap(([, declaration]) => (isStore(declaration) ? [] : [declaration]));
+  const early = storesReadBy([...definitions, ...amendments], stores);
+  const isLate = ([, declaration]: Declared): boolean => isStore(declaration) && !early.has(declaration);
+  return [
+    ...declared.filter((entry) => !isLate(entry)),
+    ...amendments.map((amendment): Declared => [amendment.variableName, amendment]),
+    ...declared.filter(isLate),
+  ];
 }

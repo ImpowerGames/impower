@@ -41,6 +41,10 @@ replace layout { text "hello" }
 
 override gadget phone { power = 2 }
 
+override gadget { store power = 2 }
+
+override gadget { ... }
+
 override gadget. { power = 2 }
 
 override gadget.phone.size.deep {

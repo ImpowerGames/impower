@@ -1,6 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { findChildByName } from "./cstTraversal";
+import { findChildByName, isErrorNode } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 
 export const BRACE_BODY_NAMES = nodeNameSet(["LuauSparkleElementBlock"]);
@@ -13,25 +14,30 @@ export const STRUCT_KEYWORD_BLOCK_NAMES = nodeNameSet([
 
 export const KEYWORD_BRACE_BODY_NAMES = nodeNameSet(["LuauSparkleBraceBody"]);
 
-export function keywordBraceBody(block: SyntaxNode): SyntaxNode | null {
+const braceBodyOf = (block: LinkedNode): LinkedNode | null => {
   const content = findChildByName(block, `${block.name}_content`);
   for (let child = content?.firstChild; child; child = child.nextSibling) {
     if (KEYWORD_BRACE_BODY_NAMES.has(child.name)) return child;
   }
   return null;
-}
+};
 
-function skippedBefore(node: SyntaxNode, before: number): SyntaxNode | null {
+export const keywordBraceBody = braceBodyOf as <N extends SyntaxNodeLike>(block: N) => NodeOf<N> | null;
+
+function skippedBefore(node: LinkedNode, before: number): LinkedNode | null {
   for (let child = node.firstChild; child && child.from < before; child = child.nextSibling) {
-    if (child.type.isError && child.to > child.from) return child;
+    if (isErrorNode(child) && child.to > child.from) return child;
     const inner = skippedBefore(child, before);
     if (inner) return inner;
   }
   return null;
 }
 
-export const skippedHeaderToken = (block: SyntaxNode, lineTo: number): SyntaxNode | null =>
-  skippedBefore(block, Math.min(keywordBraceBody(block)?.from ?? lineTo, lineTo));
+export const skippedHeaderToken = ((block: LinkedNode, lineTo: number = block.to): LinkedNode | null =>
+  skippedBefore(block, Math.min(braceBodyOf(block)?.from ?? lineTo, lineTo))) as <N extends SyntaxNodeLike>(
+  block: N,
+  lineTo?: number,
+) => NodeOf<N> | null;
 
 export function braceBodyParts(body: SyntaxNode): {
   begin: SyntaxNode | null;

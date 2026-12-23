@@ -37,7 +37,7 @@ export interface ProjectInputs {
   declaredParentTypes?: ReadonlySet<string>;
   context?: object;
   definitionLayers?: DefinitionLayersByName;
-  definedDefaults?: object;
+  definedEntries?: object;
   contextTypeOrder?: readonly string[];
   implicitNames?: ReadonlyMap<string, ReadonlyMap<number, readonly string[]>>;
   factKeys?: (validator: string) => ReadonlySet<string>;

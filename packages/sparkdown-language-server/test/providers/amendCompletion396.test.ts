@@ -83,6 +83,21 @@ describe("`override` and `replace` in the editor (#396)", { timeout: 60000 }, ()
     expect(at("replace layout main as @1\n").labels).toContain("dialogue");
   });
 
+  it("offers the same targets on an indented line", () => {
+    for (const header of [
+      "override gadget.@1",
+      "override gadget.@1 {\n}",
+      "  override gadget.@1",
+      "replace layout @1",
+      "replace layout ma@1 {\n}",
+      "override gad@1 {\n}",
+    ]) {
+      const { labels } = at(`${header.trimStart()}\n`);
+      expect(labels.length, header).toBeGreaterThan(0);
+      for (const indent of ["  ", "\t"]) expect(at(`${indent}${header.trimStart()}\n`).labels, header).toEqual(labels);
+    }
+  });
+
   it("offers no target inside a scene or a body", () => {
     expect(at("scene start\n  override @1\nend\n").labels).not.toContain("gadget");
     expect(at("function play()\n  override @1\nend\n").labels).not.toContain("gadget");

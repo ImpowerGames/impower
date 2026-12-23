@@ -610,7 +610,10 @@ Neither mark changes the compiled value. A kind marked
 definition or into a kind's defaults, and `replace KIND.NAME { … }` starts a
 definition again from its kind's defaults. `replace layout`, `replace screen` and
 `replace component` put a new tree in the place of an old one. Every block applies
-after every `define`, in script order, before the story runs.
+after every `define`, in script order, before the story runs, so a block may read
+a definition written below it. A `store` or `const` whose value reads a changed
+definition starts from the changed value, unless a `define` or a block needs the
+value of that `store` first or calls a function of the script.
 
 Neither word is reserved. Each is a declaration only at the start of a line that
 goes on as such a header does: a dotted target that ends the line or comes before

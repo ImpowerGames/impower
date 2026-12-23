@@ -20,8 +20,6 @@ import {
   SET_ROOT_SLOTTED,
 } from "../../../../../program/ProgramInstructions";
 
-let declarationCount = 0;
-
 export class VariableAssignment extends ParsedObject {
   // Whether preparation made the assignment a statement that runs (not a
   // global's declaration, which the story initializes). Kept across
@@ -90,12 +88,6 @@ export class VariableAssignment extends ParsedObject {
   // (`as character` where `character` is never `define`d).
   public isDefineDeclaration: boolean = false;
   public readonly amends: DefinitionAmendment | null = null;
-  public declaredAt = 0;
-
-  public NoteDeclared(): void {
-    declarationCount += 1;
-    this.declaredAt = declarationCount;
-  }
   // True for the synthetic declaration minted per `const` so constants
   // participate in normal global initialization (see
   // `Story.RegisterConstantGlobals`). Constants used to be inlined into every
@@ -271,7 +263,6 @@ export class VariableAssignment extends ParsedObject {
    *  the story's names anew. */
   public readonly RegisterDeclaration = (): void => {
     if (this.amends) {
-      this.NoteDeclared();
       this.story.DeclareAmendment(this);
       return;
     }

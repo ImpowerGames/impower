@@ -135,7 +135,14 @@ function amendedTargetReference(
   state: DefineTraversalState,
   read: ReadText,
 ): RefRange | null | undefined {
-  if (name === "LuauDefineParentName") return null;
+  if (name === "LuauDefineParentName") {
+    if (!state.inStructural && !state.oopKindWritten) return null;
+    return SparkdownAnnotation.mark<Reference>({
+      symbolIds: [`${state.defineType}.${read(from, to).trim()}`],
+      kind: "read",
+      linkable: true,
+    }).range(from, to);
+  }
   if (name === "LuauDefineKindName") {
     return SparkdownAnnotation.mark<Reference>({ symbolIds: [read(from, to).trim()], kind: "read" }).range(from, to);
   }
@@ -306,7 +313,8 @@ function assignedValueReferences(
     name: state.defineName,
     property,
   };
-  const references = [SparkdownAnnotation.mark<Reference>({ assigned, prop: true }).range(first.from, last.to)];
+  const amends = state.amends ? { amends: true as const } : {};
+  const references = [SparkdownAnnotation.mark<Reference>({ assigned, prop: true, ...amends }).range(first.from, last.to)];
   if (values.length === 1 && first.name === "LuauAccessPath") {
     references.push(SparkdownAnnotation.mark<Reference>({ assigned }).range(first.from, first.to));
   }

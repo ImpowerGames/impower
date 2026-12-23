@@ -162,16 +162,18 @@ export const unreadHeaderToken = ((define: LinkedNode): LinkedNode | null => {
   return capture.firstChild ?? capture;
 }) as NodeStep;
 
-export function firstUnexpectedHeaderToken(node: SyntaxNode): SyntaxNode | null {
-  const unread = unreadHeaderToken(node);
-  if (unread) return unread;
-  const content = findChildByName(node, "LuauDefine_content");
-  let first = content?.firstChild ?? null;
+export const firstUnexpectedHeaderToken = ((define: LinkedNode): LinkedNode | null => {
+  const unread = unreadHeaderToken(define);
+  if (unread) return unread as LinkedNode;
+  let first = findChildByName(define, "LuauDefine_content")?.firstChild ?? null;
   while (first && first.name !== "LuauDefineBody" && isSyntaxTrivia(first)) {
     first = first.nextSibling;
   }
   return first;
-}
+}) as NodeStep;
+
+export const readsToItsBody = (define: SyntaxNodeLike): boolean =>
+  firstUnexpectedHeaderToken(define)?.name === "LuauDefineBody";
 
 export const headerKindNode = kindOfHeader as OptionalNodeStep;
 

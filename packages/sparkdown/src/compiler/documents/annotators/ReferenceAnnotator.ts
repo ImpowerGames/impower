@@ -52,6 +52,7 @@ export interface Reference {
   selectors?: SparkSelector[];
   assigned?: SparkDeclaration;
   prop?: boolean;
+  amends?: true;
   linkable?: boolean;
   castTarget?: boolean;
   colorKeyword?: boolean;

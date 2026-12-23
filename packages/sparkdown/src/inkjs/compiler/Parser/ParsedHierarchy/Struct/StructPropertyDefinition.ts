@@ -10,6 +10,8 @@ import { Identifier } from "../Identifier";
 import { ParsedObject } from "../Object";
 import { VariableReference } from "../Variable/VariableReference";
 
+type PropertyValueReport = (message: string, expression: Expression) => void;
+
 export class StructPropertyDefinition extends ParsedObject {
   override get typeName(): string {
     return "StructProperty";
@@ -27,18 +29,18 @@ export class StructPropertyDefinition extends ParsedObject {
     this.identifier = identifier;
   }
 
-  public readonly GetValue = (): unknown => {
+  public readonly GetValue = (
+    report: PropertyValueReport = (message, expression) => this.Error(message, expression),
+  ): unknown => {
     if (this.expression === null) {
       return undefined;
     }
-    return this.ValueOf(this.expression, true);
+    return this.ValueOf(this.expression, report);
   };
 
-  private ValueOf(expression: Expression, report: boolean): unknown {
+  private ValueOf(expression: Expression, report: PropertyValueReport | null): unknown {
     const fail = (message: string): undefined => {
-      if (report) {
-        this.Error(message, expression);
-      }
+      report?.(message, expression);
       return undefined;
     };
     if (expression instanceof NumberExpression) {
@@ -69,7 +71,7 @@ export class StructPropertyDefinition extends ParsedObject {
       ) {
         const items: unknown[] = [];
         for (const entry of entries) {
-          const item = this.ValueOf(entry.value, false);
+          const item = this.ValueOf(entry.value, null);
           if (item === undefined) {
             return undefined;
           }
@@ -88,7 +90,7 @@ export class StructPropertyDefinition extends ParsedObject {
         if (typeof key !== "string") {
           return undefined;
         }
-        const field = this.ValueOf(entry.value, false);
+        const field = this.ValueOf(entry.value, null);
         if (field === undefined) {
           return undefined;
         }

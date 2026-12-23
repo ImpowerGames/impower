@@ -2,7 +2,7 @@ import type {
   Context,
   ContextSources,
   IncrementalContextBuilder,
-  DefinedDefaults,
+  DefinedEntries,
 } from "../context/IncrementalContextBuilder";
 import { stampOrigin } from "../diagnostics/compilerDiagnostics";
 import type { PassWorkCounter } from "../diagnostics/passWork";
@@ -152,7 +152,6 @@ export class ProgramMaterializer<
   protected _profilerId?: string;
   protected _workspaceChannels = new WorkspaceChannelCache();
   protected _definitionLayers = new DefinitionLayersChannel();
-  protected _definedDefaults: DefinedDefaults = {};
   protected _sceneAssets = new SceneAssetsChannel();
   protected _contextChannels = new ContextChannelCache();
   protected _morphs = new MorphChannelMaterializer();
@@ -196,8 +195,8 @@ export class ProgramMaterializer<
   materialize(plan: MaterializePlan): MaterializeResult<Session> {
     const passSummaries: MaterializePassSummary[] = [];
     this.materializeWorkspaceAndAssets(plan, passSummaries);
-    this.materializeContextAndChannels(plan, passSummaries);
-    return this.materializeDerivedFields(plan, passSummaries);
+    const definedEntries = this.materializeContextAndChannels(plan, passSummaries);
+    return this.materializeDerivedFields(plan, definedEntries, passSummaries);
   }
 
   protected recordTimedPass(
@@ -288,7 +287,8 @@ export class ProgramMaterializer<
   protected materializeContextAndChannels(
     plan: MaterializePlan,
     passSummaries: MaterializePassSummary[],
-  ): void {
+  ): DefinedEntries {
+    let definedEntries: DefinedEntries = {};
     const { program, commit } = plan;
     const { context, definitionLayers, amendments } = plan.contributions;
     const work = this._tables.work;
@@ -298,15 +298,15 @@ export class ProgramMaterializer<
       amendments.flatMap(({ layers }) => (layers ? [layers] : [])),
       commit,
     );
-    this.recordTimedPass(program, "context", "buildContext", passSummaries, () =>
-      this.buildProgramContext(
+    this.recordTimedPass(program, "context", "buildContext", passSummaries, () => {
+      definedEntries = this.buildProgramContext(
         context,
         amendments.map(({ record }) => record),
         plan.structDefinitions,
         program,
         commit,
-      ),
-    );
+      );
+    });
     this.recordTimedPass(
       program,
       "engine-channels",
@@ -341,10 +341,12 @@ export class ProgramMaterializer<
           work,
         ),
     );
+    return definedEntries;
   }
 
   protected materializeDerivedFields(
     plan: MaterializePlan,
+    definedEntries: DefinedEntries,
     passSummaries: MaterializePassSummary[],
   ): MaterializeResult<Session> {
     const { program, commit, story } = plan;
@@ -363,7 +365,6 @@ export class ProgramMaterializer<
     const authoredContext =
       context.authored(program.context) ?? program.context;
     const implicitAdded = context.implicitAdded(program.context);
-    const definedDefaults = this._definedDefaults;
     const session = this._tables.openSession({
       commit,
       context: program.context && { ...program.context },
@@ -376,7 +377,7 @@ export class ProgramMaterializer<
         morphs: program.morphs,
         context: authoredContext,
         definitionLayers: program.definitionLayers,
-        definedDefaults,
+        definedEntries,
         contextTypeOrder: contextTypeOrder(program.context),
         definitions: this._host.config.definitions,
         declaredParentTypes: this._host.declaredParentTypes(program, work),
@@ -421,7 +422,7 @@ export class ProgramMaterializer<
     definitions: Record<string, any> | undefined,
     program: SparkProgram,
     commit: boolean,
-  ): void {
+  ): DefinedEntries {
     const context = this._getContext();
     context.begin(amendments);
     for (const contribution of contributions) {
@@ -439,7 +440,6 @@ export class ProgramMaterializer<
     );
     program.context = built.context;
     program.contextRevision = built.revision;
-    this._definedDefaults = built.definedDefaults;
     profile("start", this._profilerId, "contextDiagnosticsReplay", program.uri);
     for (const [diagnosticUri, diagnostics] of Object.entries(
       built.diagnostics,
@@ -451,5 +451,6 @@ export class ProgramMaterializer<
       }
     }
     profile("end", this._profilerId, "contextDiagnosticsReplay", program.uri);
+    return built.definedEntries;
   }
 }

@@ -8,7 +8,7 @@ import {
 import { readProperty } from "../../syntax/propertyPath";
 import { storyTextOf } from "../../../display/storyParts";
 import type { DerivedTable } from "../contracts";
-import { sameStrings } from "../inputTables";
+import { DEFINED_ENTRY, sameStrings } from "../inputTables";
 
 export type DeclarationKey = readonly [type: string, name: string, property: string];
 
@@ -35,20 +35,35 @@ export interface AssignedValueType {
 
 const holdsNumber = (value: string) => value.trim() !== "" && Number.isFinite(Number(value));
 
+const valueTypeIn = (entry: unknown, property: string): AssignedValueType | undefined => {
+  const value: any = readProperty(property, entry);
+  if (value === undefined) return undefined;
+  if (typeof value === "object" && value !== null && "$name" in value && !value.$type) return undefined;
+  return {
+    typeOf: typeof value,
+    holdsNumber: typeof value === "string" && holdsNumber(value),
+    storyText: storyTextOf(value) !== undefined,
+  };
+};
+
+const sameValueType = (a: AssignedValueType | undefined, b: AssignedValueType | undefined): boolean =>
+  a?.typeOf === b?.typeOf && a?.holdsNumber === b?.holdsNumber && a?.storyText === b?.storyText;
+
 export const ASSIGNED_VALUE_TYPE: DerivedTable<DeclarationKey, AssignedValueType | undefined> = {
   name: "assignedValueType",
-  compute: ([type, name, property], read) => {
-    if (!type || !property) return undefined;
-    const value: any = readProperty(property, read.entry(type, name || "$default"));
-    if (value === undefined) return undefined;
-    if (typeof value === "object" && value !== null && "$name" in value && !value.$type) return undefined;
-    return {
-      typeOf: typeof value,
-      holdsNumber: typeof value === "string" && holdsNumber(value),
-      storyText: storyTextOf(value) !== undefined,
-    };
+  compute: ([type, name, property], read) =>
+    type && property ? valueTypeIn(read.entry(type, name || "$default"), property) : undefined,
+  equal: sameValueType,
+};
+
+export const DEFINED_VALUE_TYPE: DerivedTable<DeclarationKey, AssignedValueType | undefined> = {
+  name: "definedValueType",
+  compute: (declaration, read) => {
+    const [type, name, property] = declaration;
+    const defined = type && property ? read.get(DEFINED_ENTRY, [type, name || "$default"]) : undefined;
+    return defined === undefined ? read.get(ASSIGNED_VALUE_TYPE, declaration) : valueTypeIn(defined, property);
   },
-  equal: (a, b) => a?.typeOf === b?.typeOf && a?.holdsNumber === b?.holdsNumber && a?.storyText === b?.storyText,
+  equal: sameValueType,
 };
 
 export const satisfiesExpectedType = (assigned: AssignedValueType, expected: ExpectedPropertyValue) =>

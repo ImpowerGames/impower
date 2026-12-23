@@ -14,7 +14,7 @@ import { type Tree } from "@lezer/common";
 import { type CompletionItem, CompletionItemKind, type Hover, MarkupKind, type Position } from "vscode-languageserver";
 
 const HEADER = new RegExp(
-  String.raw`^([ \t]*)(${AMEND_KEYWORDS.join("|")})[ \t]+([\w-]*)(?:([.]|[ \t]+)([\w@-]*))?$`,
+  String.raw`^[ \t]*(${AMEND_KEYWORDS.join("|")})[ \t]+([\w-]*)(?:([.]|[ \t]+)([\w@-]*))?$`,
 );
 
 const TREE_KINDS: ReadonlyMap<string, string> = new Map([
@@ -25,10 +25,10 @@ const TREE_KINDS: ReadonlyMap<string, string> = new Map([
 
 const TREE_TYPES: ReadonlySet<string> = new Set(TREE_KINDS.values());
 
-const isTopLevelLine = (tree: Tree, from: number): boolean => {
+const isTopLevelLine = (tree: Tree, lineFrom: number): boolean => {
   let depth = 0;
-  for (let node = tree.topNode.firstChild; node && node.from < from; node = node.nextSibling) {
-    if (node.to > from && !node.name.endsWith("Whitespace")) return false;
+  for (let node = tree.topNode.firstChild; node && node.from < lineFrom; node = node.nextSibling) {
+    if (node.to > lineFrom && !node.name.endsWith("Whitespace")) return false;
     if (FLOWS.has(node.name)) depth += 1;
     else if (node.name === "LuauEndKeyword") depth = Math.max(0, depth - 1);
   }
@@ -53,8 +53,8 @@ export const amendTargetCompletions = (
 ): CompletionItem[] | undefined => {
   const header = HEADER.exec(document.getLineText(position.line).slice(0, position.character));
   if (!header) return undefined;
-  const [, indent = "", keyword, kind = "", separator, name = ""] = header;
-  if (!isTopLevelLine(tree, document.offsetAt({ line: position.line, character: indent.length }))) return undefined;
+  const [, keyword, kind = "", separator, name = ""] = header;
+  if (!isTopLevelLine(tree, document.offsetAt({ line: position.line, character: 0 }))) return undefined;
   const items = (labels: readonly string[], description: string, typed: string): CompletionItem[] => {
     const range = { start: { line: position.line, character: position.character - typed.length }, end: position };
     return labels.map((label, index) => ({

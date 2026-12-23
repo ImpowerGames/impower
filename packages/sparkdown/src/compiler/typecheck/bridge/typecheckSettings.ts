@@ -1,8 +1,8 @@
 import type { Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { amendKeywordNode } from "../../syntax/amendSyntax";
+import { amendModeOf } from "../../syntax/amendSyntax";
 import { TYPECHECK_MODE_NAMES } from "../../types/typecheckModes";
-import { defineMemberContent, defineKindNode } from "../../syntax/defineSyntax";
+import { defineMemberContent, defineKindNode, readsToItsBody } from "../../syntax/defineSyntax";
 
 export interface TypecheckSetting {
   value: string;
@@ -55,23 +55,38 @@ export function frontMatterSetting(frontMatter: SyntaxNodeLike, read: Read): Typ
   return undefined;
 }
 
+function writtenMode(define: SyntaxNodeLike, read: Read): TypecheckSetting | undefined {
+  const members = defineMemberContent(define);
+  for (let property = members?.firstChild ?? null; property; property = property.nextSibling) {
+    if (property.name !== "LuauPropertyDefinition") continue;
+    const variable = descendant(property, "LuauVariableName");
+    const assignment = descendant(property, "LuauAssignmentOperation");
+    if (!variable || !assignment || read(variable.from, variable.to) !== "mode") continue;
+    const operator = descendant(assignment, "LuauAssignmentOperator");
+    return trimmed(read, operator ? operator.to : assignment.from, assignment.to);
+  }
+  return undefined;
+}
+
+function definesTypecheck(node: SyntaxNodeLike, read: Read): boolean {
+  if (node.name !== "LuauDefine") return false;
+  const name = descendant(node, "LuauDefineName");
+  const kind = defineKindNode(node);
+  return !!name && !!kind && read(name.from, name.to) === "typecheck" && read(kind.from, kind.to) === "config";
+}
+
 export function configTypecheckSetting(tree: Tree, read: Read): TypecheckSetting | undefined {
   let setting: TypecheckSetting | undefined;
+  const amendments: SyntaxNodeLike[] = [];
   for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
-    if (node.name !== "LuauDefine" || (setting && !amendKeywordNode(node))) continue;
-    const name = descendant(node, "LuauDefineName");
-    const kind = defineKindNode(node);
-    if (!name || !kind || read(name.from, name.to) !== "typecheck" || read(kind.from, kind.to) !== "config") continue;
-    const members = defineMemberContent(node);
-    for (let property = members?.firstChild ?? null; property; property = property.nextSibling) {
-      if (property.name !== "LuauPropertyDefinition") continue;
-      const variable = descendant(property, "LuauVariableName");
-      const assignment = descendant(property, "LuauAssignmentOperation");
-      if (!variable || !assignment || read(variable.from, variable.to) !== "mode") continue;
-      const operator = descendant(assignment, "LuauAssignmentOperator");
-      setting = trimmed(read, operator ? operator.to : assignment.from, assignment.to);
-      break;
-    }
+    if (!definesTypecheck(node, read)) continue;
+    if (amendModeOf(node, read)) amendments.push(node);
+    else setting ??= writtenMode(node, read);
+  }
+  for (const amendment of amendments) {
+    if (!readsToItsBody(amendment)) continue;
+    const mode = writtenMode(amendment, read);
+    if (mode || amendModeOf(amendment, read) === "replace") setting = mode;
   }
   return setting;
 }

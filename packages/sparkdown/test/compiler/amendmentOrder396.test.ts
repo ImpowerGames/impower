@@ -1,0 +1,197 @@
+import { describe, expect, test } from "vitest";
+import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { ChunkStore } from "../../src/program/ChunkStore";
+import { errorsOf, MAIN_URI, programCompiler, programSession, warningsOf } from "../program/programHarness";
+
+type Tables = Record<string, Record<string, any>>;
+
+const OTHER_URI = "inmemory:///other.sd";
+
+const SCENE = `
+scene start
+  Hello.
+  fin
+end
+`;
+
+const live = (program: SparkProgram): Tables =>
+  buildDefinesContext(new ChunkStore().runtimeDefines(program.chunks!)) as Tables;
+
+function started(main: string, other?: string) {
+  const texts = { [MAIN_URI]: main + SCENE, ...(other === undefined ? {} : { [OTHER_URI]: other }) };
+  const project = programCompiler(texts, { seedBuiltinsIntoStory: true });
+  const { program } = project.compile();
+  expect(errorsOf(program)).toEqual([]);
+  expect(warningsOf(program)).toEqual([]);
+  const vm = project.compiler.chunkStore!.declarationVm!;
+  return { tables: live(program), store: (name: string) => (vm.global(name) as { value?: unknown }).value };
+}
+
+const WARES = `define ware {
+  price = 1
+}
+
+define ware.lamp {
+  price = 5
+}
+`;
+
+const CRATE = `define crate {
+  cost = 1
+}
+`;
+
+const BY_WARE = `override crate {
+  cost = ware.lamp.price + 1
+}
+`;
+
+describe("a block that reads a definition gets its value", () => {
+  test("of a definition written below it", () => {
+    expect(started(`${CRATE}\n${BY_WARE}\n${WARES}`).tables["crate"]!["$default"].cost).toBe(6);
+  });
+
+  test("of a definition of another file, whichever file comes first", () => {
+    for (const { tables } of [started(CRATE + BY_WARE, WARES), started(WARES, CRATE + BY_WARE)]) {
+      expect(tables["crate"]!["$default"].cost).toBe(6);
+    }
+  });
+
+  test("with the blocks above it applied, and not those below it", () => {
+    const { tables } = started(`${CRATE}
+override ware.lamp {
+  price = 7
+}
+
+${BY_WARE}
+override ware.lamp {
+  price = 8
+}
+
+${WARES}`);
+    expect(tables["crate"]!["$default"].cost).toBe(8);
+    expect(tables["ware"]!["lamp"].price).toBe(8);
+  });
+});
+
+describe("a `store` beside a block", () => {
+  const RAISED = `
+override ware.lamp {
+  price = 7
+}
+`;
+
+  test("that reads the definition starts from the changed value, above or below the block", () => {
+    const reading = "store seen = ware.lamp.price + 0\nstore more = seen + 1\n";
+    for (const text of [`${WARES}${reading}${RAISED}`, `${reading}${WARES}${RAISED}`, `${WARES}${RAISED}${reading}`]) {
+      const { store } = started(text);
+      expect([store("seen"), store("more")]).toEqual([7, 8]);
+    }
+  });
+
+  test("that the block or a definition reads has its value there", () => {
+    const { tables, store } = started(`store base, extra = 4, 2
+store total = base + extra
+store after = total + ware.lamp.price
+
+define ware {
+  price = 1
+}
+
+define ware.stand {
+  price = base
+}
+
+define ware.lamp {
+  price = 5
+}
+
+override ware.lamp {
+  price = total
+}
+`);
+    expect(tables["ware"]!["lamp"].price).toBe(6);
+    expect(tables["ware"]!["stand"].price).toBe(4);
+    expect([store("base"), store("extra"), store("total"), store("after")]).toEqual([4, 2, 6, 12]);
+  });
+
+  test("that a function called by the block reads has its value there", () => {
+    const { tables } = started(`${CRATE}
+store base = 4
+
+function raised()
+  return base + 1
+end
+
+override crate {
+  cost = raised()
+}
+`);
+    expect(tables["crate"]!["$default"].cost).toBe(5);
+  });
+});
+
+test("each edit of what a block reads matches a cold compile", () => {
+  const session = programSession(`store base = 4
+
+${CRATE}
+override crate {
+  cost = ware.lamp.price + base
+}
+
+${WARES}
+store seen = ware.lamp.price + 0
+${SCENE}`);
+  const costAfter = (before: string, after: string): number => {
+    session.edit(before, after);
+    const fresh = programCompiler({ [MAIN_URI]: session.text }).compile().program;
+    expect(errorsOf(session.program)).toEqual(errorsOf(fresh));
+    expect(warningsOf(session.program)).toEqual(warningsOf(fresh));
+    expect(live(session.program)).toEqual(live(fresh));
+    return live(session.program)["crate"]!["$default"].cost;
+  };
+  expect(costAfter("price = 5", "price = 10")).toBe(14);
+  expect(costAfter("store base = 4", "store base = 6")).toBe(16);
+  expect(costAfter("price + base", "price + 1")).toBe(11);
+  expect(costAfter("override crate", "override ware.lamp { price = 20 }\noverride crate")).toBe(21);
+  expect(costAfter("price + 1", "price + base")).toBe(26);
+  expect(costAfter("Hello.", "Hello again.")).toBe(26);
+  expect(costAfter("override ware.lamp { price = 20 }\n", "")).toBe(16);
+});
+
+describe("a value a definition cannot hold", () => {
+  const reports = (block: string) => {
+    const { program } = programCompiler(
+      { [MAIN_URI]: `${WARES}\n${block}\n${SCENE}` },
+      { seedBuiltinsIntoStory: true },
+    ).compile();
+    return Object.values(program.diagnostics ?? {})
+      .flat()
+      .filter(({ severity }) => severity === 1)
+      .map(({ message, range }) => ({ message: typeof message === "string" ? message : message.value, range }));
+  };
+
+  test.each([
+    ["price = ware.lamp.price", "Property cannot reference another property."],
+    ["price = 1 + 2", "Initial value must be a number, string, boolean, or reference"],
+    ['price = "tall"', "Cannot assign 'string' to 'number' property"],
+    ["price = ware.stand", "Cannot assign 'object' to 'number' property"],
+  ])("%s is reported in a block as in a `define`, and only there", (line, message) => {
+    const defined = reports(`define ware.other {\n  ${line}\n}`);
+    expect(defined.map((report) => report.message)).toContain(message);
+    for (const word of ["override", "replace"]) {
+      expect(reports(`${word} ware.lamp {\n  ${line}\n}`), word).toEqual(defined);
+    }
+  });
+
+  test("no definition is reported when a block changes the type of its kind's default", () => {
+    expect(reports('override ware {\n  price = "cheap"\n}')).toEqual([]);
+  });
+
+  test("a property written twice is reported", () => {
+    expect(reports("override ware.lamp {\n  price = 2\n  price = 3\n}").map(({ message }) => message)).toEqual([
+      "Duplicate identifier `price`",
+    ]);
+  });
+});

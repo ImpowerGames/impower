@@ -3,13 +3,15 @@ import { closeMatchData } from "../../diagnostics/messageFormatting";
 import { amendKeywordNode } from "../../syntax/amendSyntax";
 import {
   defineHeader,
+  defineKindNode,
   defineParentNode,
   defineWrittenKindNode,
   isConfigDefineKind,
   OWN_KEYWORD_KINDS,
   ownKeywordNode,
-  unreadHeaderToken,
+  readsToItsBody,
 } from "../../syntax/defineSyntax";
+import { keywordBraceBody, skippedHeaderToken } from "../../syntax/braceBlocks";
 import { VIEW_STRUCT_TYPE } from "../../syntax/ruleNames";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
@@ -22,6 +24,9 @@ export const AMEND_PARENT_CODE = "amend-parent";
 
 export const isDefinitionKind = (read: ProjectReadView, kind: string): boolean =>
   isConfigDefineKind(kind) || read.has(kind, "$default");
+
+export const amendsWholeKind = (node: NodeView): boolean =>
+  amendKeywordNode(node)?.text().trim() === "override" && defineKindNode(node) === null;
 
 export const isDefined = (read: ProjectReadView, kind: string, name: string): boolean =>
   !name.startsWith("$") && read.has(kind, name);
@@ -81,13 +86,14 @@ export const AMEND_TARGETS: StatementValidator<NodeView> = {
       const nameNode = getDescendent("LuauDefineName", node);
       const kind = keyword.text().trim();
       const type = node.name === "LuauView" ? VIEW_STRUCT_TYPE : kind;
-      return mode === "replace" && nameNode ? unknownName(read, nameNode, type, kind) : [];
+      const isApplied = mode === "replace" && keywordBraceBody(node) && !skippedHeaderToken(node);
+      return isApplied && nameNode ? unknownName(read, nameNode, type, kind) : [];
     }
-    if (unreadHeaderToken(node)) return [];
+    if (!readsToItsBody(node)) return [];
     const nameNode = getDescendent("LuauDefineName", defineHeader(node) ?? node);
     const kindNode = defineWrittenKindNode(node);
     const kind = (kindNode ?? nameNode)?.text().trim();
-    if (!nameNode || !kind || OWN_KEYWORD_KINDS.has(kind)) return [];
+    if (!nameNode || !kind || OWN_KEYWORD_KINDS.has(kind) || (!kindNode && !amendsWholeKind(node))) return [];
     if (!isDefinitionKind(read, kind)) return [unknownKind(read, kindNode ?? nameNode)];
     if (!kindNode) return [];
     const unknown = unknownName(read, nameNode, kind, kind);

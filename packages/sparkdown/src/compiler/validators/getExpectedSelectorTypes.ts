@@ -1,6 +1,6 @@
 import type { SparkDeclaration } from "../types/programTypes";
 import type { ProjectReadView } from "./contracts";
-import { CONFIGURED_DEFINITIONS } from "./inputTables";
+import { CONFIGURED_DEFINITIONS, DEFINED_ENTRY } from "./inputTables";
 import { readProperty } from "../syntax/propertyPath";
 
 export interface DeclaredProperty {
@@ -39,6 +39,7 @@ export const schemaOptionsAt = (read: ProjectReadView, declared: DeclaredPropert
 export const optionalValueAt = (read: ProjectReadView, declared: DeclaredProperty, path: string): unknown =>
   readProperty(
     path,
+    read.get(DEFINED_ENTRY, [declared.type, "$default"]),
     read.entry(declared.type, "$default"),
     read.entry(declared.type, `$optional:${declared.name}`),
     read.entry(declared.type, "$optional"),

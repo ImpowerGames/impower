@@ -561,7 +561,8 @@ variables:
   # body's `{` ends its line, closes at once, or holds a property, a block or
   # an element with its text, none of which an interpolation begins with.
   LUAU_AMEND_BODY_START: (?:[{]{{WS}}*{{LUAU_AMEND_BODY_FIRST}})
-  LUAU_AMEND_BODY_FIRST: (?:{{LUAU_LINE_END_OR_COMMENT}}|[}]|{{LUAU_AMEND_MEMBER_START}}|declare{{WS}}+{{LUAU_IDENTIFIER}})
+  LUAU_AMEND_BODY_FIRST: (?:{{LUAU_LINE_END_OR_COMMENT}}|[}]|{{LUAU_AMEND_MEMBER_START}}|{{LUAU_AMEND_MEMBER_WORD}}{{WS}}+{{LUAU_IDENTIFIER}}|[.][.][.])
+  LUAU_AMEND_MEMBER_WORD: (?:declare|store|const|function)
   LUAU_AMEND_MEMBER_START: (?:{{LUAU_AMEND_KEY}}{{WS}}*{{LUAU_AMEND_VALUE_START}})
   LUAU_AMEND_VALUE_START: (?:{{LUAU_SINGLE_EQUALS}}|[{"])
   LUAU_AMEND_KEY: (?:{{SPARKLE_HYPHEN_JOINED_ELEMENT_NAME}}|{{LUAU_IDENTIFIER}}|\[[^\]\r\n]*\])

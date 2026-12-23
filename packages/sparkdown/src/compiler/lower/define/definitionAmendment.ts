@@ -15,6 +15,7 @@ import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarch
 import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { setStructField } from "../../../program/StructDefinition";
 import { OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
+import { writtenKeys } from "../../syntax/inheritDefaults";
 import type { AmendMode, DefinitionAmendment } from "../../types/definitionTypes";
 import type { LowerContext } from "../context";
 import type { CompiledBlock } from "../types";
@@ -23,9 +24,6 @@ import { buildDebugMetadata } from "../weave/debugMetadata";
 import { contextValueToExpression } from "./defineScalars";
 
 export const KIND_DEFAULTS = "$default";
-
-const isMap = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
 
 const isListed = ({ entries }: ObjectExpression): boolean =>
   entries.length > 0 && entries.every(({ key }) => typeof key === "number");
@@ -53,15 +51,6 @@ function variableNames(table: ObjectExpression | undefined): Record<string, unkn
   return names;
 }
 
-function literalKeys(struct: Record<string, unknown>): Record<string, unknown> {
-  const keys: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(struct)) {
-    // value-level: an already-read property name, whose `$` marks a field the compiler adds
-    if (!key.startsWith("$")) setStructField(keys, key, isMap(value) ? literalKeys(value) : true);
-  }
-  return keys;
-}
-
 const textExpression = (text: string): Expression => new StringExpression([new Text(text)]);
 
 function amendmentDeclaration(
@@ -81,7 +70,7 @@ function amendmentDeclaration(
       textExpression(changesKind ? type : name),
       textExpression(changesKind ? "" : type),
       textExpression(mode),
-      contextValueToExpression(type === "style" ? literalKeys(struct) : {}),
+      contextValueToExpression(type === "style" ? writtenKeys(struct) : {}),
     ]),
     isGlobalDeclaration: true,
     isDefineDeclaration: true,

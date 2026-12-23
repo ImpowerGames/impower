@@ -6,7 +6,7 @@ import { readConfigDefine } from "../lower/define/configDefineReading";
 import type { SourceSpan, StructSource } from "../lower/define/structSource";
 import { getContextEntry, type VariableLookup } from "../syntax/contextEntries";
 import { amendModeOf } from "../syntax/amendSyntax";
-import { configDefineKind, defineParentNode } from "../syntax/defineSyntax";
+import { configDefineKind, defineParentNode, readsToItsBody } from "../syntax/defineSyntax";
 import type { AmendMode } from "../types/definitionTypes";
 import { findKeywordNodes } from "../syntax/findKeywordNodes";
 import { withoutMorphOwnFields } from "./morphSchema";
@@ -199,8 +199,9 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
       documentText: () => script.read(0, script.tree.length),
     };
     for (const node of findMorphNodes(script.tree, script.read(0, script.tree.length))) {
-      const nameNode = getDescendent("LuauDefineName", node);
       const amends = amendModeOf(node, script.read);
+      if (amends && !readsToItsBody(node)) continue;
+      const nameNode = getDescendent("LuauDefineName", node);
       const parentNode = amends ? null : defineParentNode(node);
       const shared = readConfigDefine(node, script.read)!;
       const read = lookup && shared.variables.length > 0 ? evaluateConfigDefine(shared.fields, "morph", ctx, { lookup }) : shared;

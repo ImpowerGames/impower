@@ -14,7 +14,6 @@ import { evaluatedIn } from "../diagnostics/passWork";
 import type { PassWork } from "../types/diagnosticTypes";
 import { profile } from "../diagnostics/profile";
 import { setContextEntry } from "../syntax/contextEntries";
-import { setStructField } from "../../program/StructDefinition";
 import type { DefinitionAmendment } from "../types/definitionTypes";
 import { amendedDefinitions, amendedEntry, amendmentsByTarget, mergedAmendment } from "./contextAmendments";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
@@ -55,10 +54,10 @@ export interface ContextBuild {
   context: Context;
   diagnostics: Diagnostics;
   revision: string;
-  definedDefaults: DefinedDefaults;
+  definedEntries: DefinedEntries;
 }
 
-export type DefinedDefaults = Readonly<Record<string, unknown>>;
+export type DefinedEntries = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 
 interface Held {
   inputs: readonly unknown[];
@@ -94,7 +93,7 @@ interface Memory {
   cloneSeed: boolean;
   contributions: readonly Context[];
   amendments: readonly DefinitionAmendment[];
-  definedDefaults: DefinedDefaults;
+  definedEntries: DefinedEntries;
   files: readonly File[];
   bindings: string;
   stripImageData: boolean;
@@ -271,8 +270,8 @@ export class IncrementalContextBuilder {
     const run = new Build(memory?.held);
     const draft = this.seed(run, sources, new Set(amendments.map(({ type }) => type)));
     this.merge(run, draft, contributions);
-    const definedDefaults: Record<string, unknown> = {};
-    const fromFiles = this.amend(run, draft, amendmentsByTarget(amendments), amendedEntry, definedDefaults);
+    const definedEntries: Context = {};
+    const fromFiles = this.amend(run, draft, amendmentsByTarget(amendments), amendedEntry, definedEntries);
     const beside = this.assets(run, draft, sources, memory);
     this.implicitImages(run, draft);
     this.amend(run, draft, fromFiles, mergedAmendment);
@@ -293,7 +292,7 @@ export class IncrementalContextBuilder {
       cloneSeed: sources.cloneSeed,
       contributions,
       amendments,
-      definedDefaults,
+      definedEntries,
       files: sources.files,
       bindings,
       stripImageData: sources.stripImageData,
@@ -334,7 +333,7 @@ export class IncrementalContextBuilder {
       context: layer.context,
       diagnostics: next.diagnostics,
       revision: `${this._token}:${next.revision}:${layer.serial}`,
-      definedDefaults: next.definedDefaults,
+      definedEntries: next.definedEntries,
     };
   }
 
@@ -392,7 +391,7 @@ export class IncrementalContextBuilder {
     draft: Context,
     targets: ReturnType<typeof amendmentsByTarget>,
     apply: typeof amendedEntry,
-    definedDefaults: Record<string, unknown> = {},
+    definedEntries: Context = {},
   ): ReturnType<typeof amendmentsByTarget> {
     const missing: ReturnType<typeof amendmentsByTarget> = new Map();
     for (const [key, amendments] of targets) {
@@ -402,7 +401,7 @@ export class IncrementalContextBuilder {
         missing.set(key, amendments);
         continue;
       }
-      if (name === "$default") setStructField(definedDefaults, type, existing);
+      setContextEntry(definedEntries, type, name, existing);
       setContextEntry(
         draft,
         type,

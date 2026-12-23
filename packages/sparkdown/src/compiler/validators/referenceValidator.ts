@@ -30,6 +30,7 @@ import {
 } from "./tables/characterNames";
 import {
   ASSIGNED_VALUE_TYPE,
+  DEFINED_VALUE_TYPE,
   declarationKeyOf,
   EXPECTED_PROPERTY_VALUE,
   EXPECTED_SELECTOR_TYPES,
@@ -328,10 +329,12 @@ function checkSelectors(
 
 function checkPropertyValue(
   declaration: ReturnType<typeof declarationKeyOf>,
+  amends: boolean,
   read: ProjectReadView,
   report: ReportOutcome,
 ): void {
-  const assigned = read.get(ASSIGNED_VALUE_TYPE, declaration);
+  if (amends && declaration[1] === "$default") return;
+  const assigned = read.get(amends ? ASSIGNED_VALUE_TYPE : DEFINED_VALUE_TYPE, declaration);
   if (assigned === undefined) return;
   const expected = read.get(EXPECTED_PROPERTY_VALUE, declaration);
   if (!expected || satisfiesExpectedType(assigned, expected)) return;
@@ -414,7 +417,7 @@ const checkReference = (
   if (reference.selectors) {
     checkSelectors(reference, expectedSelectorTypes, read, report);
   } else if (reference.prop) {
-    checkPropertyValue(declaration, read, report);
+    checkPropertyValue(declaration, reference.amends === true, read, report);
   }
   return outcomes;
 };

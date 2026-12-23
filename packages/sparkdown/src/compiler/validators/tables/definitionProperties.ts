@@ -6,7 +6,7 @@ import { luauKeyText } from "../../syntax/ruleNames";
 import { isStyleProperty } from "../../syntax/styleProperties";
 import type { DefinitionLayer, DefinitionShape } from "../../types/definitionTypes";
 import type { DerivedTable, ProjectReadView } from "../contracts";
-import { CONFIGURED_DEFINITIONS, DEFINED_DEFAULTS, DEFINITION_LAYERS, sameJson } from "../inputTables";
+import { CONFIGURED_DEFINITIONS, DEFINED_ENTRY, DEFINITION_LAYERS, sameJson } from "../inputTables";
 
 export interface PropertyOwner {
   type: string;
@@ -76,7 +76,7 @@ const typeLayers = (read: ProjectReadView, type: string, name: string): Layer[] 
   const add = (shape: DefinitionShape | undefined) => {
     if (shape) layers.push({ owner, own: false, shape, introduced: true });
   };
-  const defaults = read.get(DEFINED_DEFAULTS, type) ?? read.entry(type, "$default");
+  const defaults = read.get(DEFINED_ENTRY, [type, "$default"]) ?? read.entry(type, "$default");
   const root = read.get(DEFINITION_LAYERS, [type, "$default"]);
   add(
     root?.builtin || root?.project || defaults

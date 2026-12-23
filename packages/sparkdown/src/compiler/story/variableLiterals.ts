@@ -7,7 +7,7 @@ import { Text } from "../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import type { VariableAssignment } from "../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VariableReference } from "../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { setStructField } from "../../program/StructDefinition";
-import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
+import { inheritDefaults, isStructMap, writtenKeys } from "../syntax/inheritDefaults";
 import {
   holdsVariableReads,
   recordVariableReads,
@@ -77,14 +77,6 @@ export function defineVariablesOf(assignment: VariableAssignment): DefineVariabl
   return Object.keys(fields).length > 0 ? { type: typeText, name: nameText, fields } : null;
 }
 
-const literalFields = (struct: Record<string, unknown>): Record<string, unknown> => {
-  const fields: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(struct)) {
-    if (!key.startsWith("$")) setStructField(fields, key, isStructMap(value) ? literalFields(value) : true);
-  }
-  return fields;
-};
-
 const withVariableFields = (fields: Record<string, unknown>, variables: Record<string, unknown>): Record<string, unknown> => {
   const all = { ...fields };
   for (const [key, variable] of Object.entries(variables)) {
@@ -107,7 +99,7 @@ export function amendStyleVariables(
   styles: Map<string, VariableFields>,
   { mode, name, struct, variables = {} }: DefinitionAmendment,
 ): void {
-  const changed = withVariableFields(literalFields(struct), variables);
+  const changed = withVariableFields(writtenKeys(struct), variables);
   const held = mode === "override" ? styles.get(name) : undefined;
   const fields = variableFieldsIn(held ? inheritDefaults(held, changed, true) : changed);
   if (Object.keys(fields).length > 0) styles.set(name, fields);

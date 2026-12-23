@@ -6,6 +6,8 @@ import { errorsOf, MAIN_URI, programCompiler, scriptFiles, warningsOf } from "..
 
 type Tables = Record<string, Record<string, any>>;
 
+const OTHER = "inmemory:///other.sd";
+
 const SCENE = `
 scene start
   Hello.
@@ -72,6 +74,21 @@ replace morph.blink {
 }
 `);
     expect(timings(program)).toEqual([plain, plain]);
+  });
+
+  test("keeps its settings and the recipes built on it when the header cannot be read", () => {
+    const plain = compile(BLINK);
+    for (const block of [
+      'override morph.blink.blend {\n  blend = "fade"\n}',
+      "override morph.blink.timing {\n  timing {\n    duration = 0.1\n  }\n}",
+      'override morph.blink big {\n  blend = "fade"\n}',
+      "replace morph.blink",
+    ]) {
+      const program = compile(`${BLINK}\n${block}\n`);
+      expect(warningsOf(program).length, block).toBe(warningsOf(plain).length + 1);
+      expect((program.context as Tables)["morph"], block).toEqual((plain.context as Tables)["morph"]);
+      expect(program.morphs, block).toEqual(plain.morphs);
+    }
   });
 });
 
@@ -151,6 +168,50 @@ test("an animation's keyframes are replaced whole and its timing merged", () => 
     expect(fadein.keyframes).toHaveLength(1);
     expect(fadein.timing).toMatchObject({ duration: 2, easing: "linear" });
   }
+});
+
+test("a block that changes the defaults of a UI kind is part of the UI the preview refreshes for", () => {
+  const blocks = [
+    'override animation { timing { easing = "ease-out" } }',
+    'override style { text_color = "red" }',
+    'override color { declare note = "x" }',
+    'override theme { declare note = "x" }',
+    "override config { declare note = 1 }",
+    'replace style.button { text_color = "red" }',
+    "override ware { price = 2 }",
+  ];
+  expect(compile(`${blocks.join("\n")}\n`).uiSpans).toEqual({
+    [MAIN_URI]: [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5]],
+  });
+});
+
+describe("an unknown type checking mode", () => {
+  const modeLines = (text: string): number[] =>
+    Object.values(compile(text).diagnostics ?? {})
+      .flat()
+      .filter(({ code }) => code === "UnknownTypecheckMode")
+      .map(({ range }) => range.start.line);
+  const DEFINED = 'define config.typecheck {\n  mode = "slow"\n}\n';
+
+  test("is reported where the last block that applies writes it", () => {
+    expect(modeLines(DEFINED)).toEqual([1]);
+    expect(modeLines(`override config.typecheck {\n  mode = "fast"\n}\n${DEFINED}`)).toEqual([1]);
+    expect(modeLines(`${DEFINED}override config.typecheck {\n  mode = "fast"\n}\n`)).toEqual([4]);
+  });
+
+  test("is not reported on a header that cannot be read", () => {
+    expect(modeLines(`${DEFINED}override config.typecheck.mode {\n  mode = "fast"\n}\n`)).toEqual([1]);
+    expect(modeLines(`${DEFINED}replace config.typecheck\n`)).toEqual([1]);
+  });
+
+  test("is not reported on a mode that a `replace` drops", () => {
+    const files = { [MAIN_URI]: `${DEFINED}replace config.typecheck {\n}\n${SCENE}`, [OTHER]: 'override config.typecheck {\n  mode = "fast"\n}\n' };
+    const { program } = programCompiler(files, { seedBuiltinsIntoStory: true }).compile();
+    const reported = Object.entries(program.diagnostics ?? {}).flatMap(([uri, list]) =>
+      list.filter(({ code }) => code === "UnknownTypecheckMode").map(({ range }) => [uri, range.start.line]),
+    );
+    expect(reported).toEqual([[OTHER, 1]]);
+  });
 });
 
 test("a file keeps its source when its picture is overridden", () => {
@@ -254,6 +315,11 @@ end
       ['override style button {\n  color = "red"\n}', readPast("override style", "override style.button")],
       ["override ware.lamp big {\n  price = 9\n}", readPast("override ware.lamp", "override ware.lamp")],
       ["replace layout main big {\n  stage\n}", readPast("replace layout main", "replace layout main")],
+      ["replace layout mian big {\n  stage\n}", readPast("replace layout mian", "replace layout mian")],
+      ["replace ware { prise = 9 }", "`replace` takes one definition, not a whole kind. Write `replace ware.NAME { … }`"],
+      ["replace waer {\n  price = 9\n}", "`replace` takes one definition, not a whole kind. Write `replace waer.NAME { … }`"],
+      ["override ware as lamp { prise = 9 }", "Write `override ware { … }`."],
+      ["override ware.lapm", goesInBraces("override", "ware.lapm")],
       ["override ware. { price = 9 }", "has no name after `ware.`: write `override ware.NAME { … }`."],
       ["override ware. {\n  price = 9\n}", "has no name after `ware.`: write `override ware.NAME { … }`."],
       ["override ware.lamp.size.deep {\n  price = 9\n}", "Write `override ware.lamp { size { deep { … } } }`."],
@@ -275,6 +341,17 @@ end
       expect(program.sparkle).toEqual(plain.sparkle);
       expect(live(program)).toEqual(live(plain));
     });
+  });
+
+  test("a body on the header's line may begin with any member", () => {
+    for (const member of ["store price = 9", "const price = 9", "declare note = 9", "...", "function cost() return 9 end"]) {
+      const shapeOf = (block: string) => {
+        const program = clean(`${LAMP}\n${block}\n`);
+        return { context: program.context, live: live(program) };
+      };
+      expect(shapeOf(`override ware { ${member} }`), member).toEqual(shapeOf(`override ware {\n  ${member}\n}`));
+    }
+    expect((clean(`${LAMP}\noverride ware.lamp { store price = 9 }\n`).context as Tables)["ware"]!["lamp"].price).toBe(9);
   });
 
   test("story text that begins with either word stays story text", () => {
