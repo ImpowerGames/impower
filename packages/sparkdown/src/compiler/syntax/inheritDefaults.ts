@@ -4,6 +4,14 @@ import { setStructField } from "../../program/StructDefinition";
 export const isStructMap = (value: unknown): value is Record<string, any> =>
   value != null && typeof value === "object" && !Array.isArray(value);
 
+export function writtenKeys(struct: Record<string, unknown>): Record<string, unknown> {
+  const keys: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(struct)) {
+    if (!key.startsWith("$")) setStructField(keys, key, isStructMap(value) ? writtenKeys(value) : true);
+  }
+  return keys;
+}
+
 const styleSpelling = (key: string): string | null => {
   const match = /^(--|__)?([A-Za-z][A-Za-z0-9_-]*)$/.exec(key);
   return match ? `${match[1] ? "__" : ""}${match[2]!.replaceAll("-", "_")}` : null;

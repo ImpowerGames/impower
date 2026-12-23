@@ -75,7 +75,7 @@ const PATH = "/project/main.sd";
 
 const errorOutput = [
   ["stderr", "the lamp is out\n", PATH, 5, 3],
-  ["stderr", "    at main.sd:4:2:\n", PATH, 5, 3],
+  ["stderr", "    at main.sd:5:3:\n", PATH, 5, 3],
 ];
 
 describe("what a playing story writes to the debug console", () => {

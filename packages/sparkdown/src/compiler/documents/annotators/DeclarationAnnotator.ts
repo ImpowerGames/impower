@@ -1,4 +1,5 @@
 import { ancestorMatching } from "../../syntax/cstTraversal";
+import { namesAmendedTarget } from "../../syntax/amendSyntax";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { VARIABLE_DEFINITION_NAMES, isBareDeclarationTarget, isValueListName } from "../../syntax/declarations";
 import { Range } from "@codemirror/state";
@@ -51,6 +52,7 @@ export class DeclarationAnnotator extends SparkdownAnnotator<
       return this.push(annotations, "end", nodeRef.from, nodeRef.to);
     }
     if (nodeRef.name === "LuauDefineName") {
+      if (namesAmendedTarget(nodeRef.node)) return annotations;
       return this.push(annotations, "define", nodeRef.from, nodeRef.to);
     }
     if (
