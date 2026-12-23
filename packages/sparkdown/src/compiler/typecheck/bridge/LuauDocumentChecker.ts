@@ -2,7 +2,7 @@ import type { Tree } from "@lezer/common";
 import type { AstStatBlock } from "../luau/Ast";
 import { LuauTypeError } from "../luau/Error";
 import { accumulateErrors, parseMode, type Frontend } from "../luau/Frontend";
-import type { Position } from "../luau/Location";
+import type { Location, Position } from "../luau/Location";
 import { isLuauFile, runWrapperName } from "../../syntax/parser";
 import { Mode, type HotComment, type Module, type SourceModule } from "../luau/Module";
 import type { LuauDocumentCache } from "./luauDocumentCache";
@@ -34,9 +34,10 @@ export interface LuauUnit {
   hotcomments: HotComment[];
   lines: number[];
   key: string;
+  tokenRanges: Location[];
 }
 
-export function documentPosition(unit: LuauUnit, position: Position): { line: number; character: number } {
+export function documentPosition(unit: LuauUnit, position: Pick<Position, "line" | "column">): { line: number; character: number } {
   return { line: documentLine(unit, position.line), character: position.column };
 }
 
@@ -60,7 +61,7 @@ export { isLuauFile };
 
 function checkedUnit(read: LuauAstUnit): LuauUnit {
   if (read.kind === "block") throw new Error("A lowering block is not a document checking unit");
-  return { kind: read.kind, root: read.root, errors: read.errors, hotcomments: read.hotcomments, lines: read.lines ?? [], key: read.key ?? "" };
+  return { kind: read.kind, root: read.root, errors: read.errors, hotcomments: read.hotcomments, lines: read.lines ?? [], key: read.key ?? "", tokenRanges: read.tokenRanges ?? [] };
 }
 
 export interface SparkdownUnits {
@@ -105,6 +106,13 @@ export function runFileUnit(
 
 export function luauFileUnit(documentText: string, tree: Tree, cache?: LuauDocumentCache): LuauUnit {
   return checkedUnit(readDocumentUnits(tree, documentText, true, cache).prelude);
+}
+
+export type CheckingUnits = { file: LuauUnit } | SparkdownUnits;
+
+export function checkingUnits(uri: string, documentText: string, tree: Tree, cache?: LuauDocumentCache): CheckingUnits {
+  const file = isLuauFile(uri) ? luauFileUnit(documentText, tree, cache) : runFileUnit(uri, documentText, tree, cache);
+  return file ? { file } : sparkdownUnits(tree, documentText, cache);
 }
 
 export interface LuauUnitCheck {
