@@ -124,4 +124,11 @@ describe("a block comment between a define key and its `{` or `=` changes nothin
     expect(plain.messages).not.toEqual([]);
     for (const gap of GAPS) expect(read(colon(gap)).messages, gap).toEqual(plain.messages);
   });
+
+  test.each(["color ", '["color"] ', "(color) "])("%s before a compound operator stores no field", (key) => {
+    for (const gap of GAPS) {
+      const lamp = read(`define gadget.lamp {\n  before = 1\n  ${key}${gap}+= 5\n}\n`).fields["gadget"]?.["lamp"];
+      expect(lamp, gap).toEqual({ $type: "gadget", $name: "lamp", before: 1 });
+    }
+  });
 });
