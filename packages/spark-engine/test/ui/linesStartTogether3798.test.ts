@@ -51,6 +51,22 @@ layout main {
 }
 `;
 
+const CAST_AND_PANELS = `define config.ui {
+  layouts_initial = { "main", "menu" }
+}
+
+${CAST}
+${fades("menu", "notes")}
+
+layout menu {
+  text "Menu"
+}
+
+layout notes {
+  text "Notes"
+}
+`;
+
 const PAIR = `${NO_BOX}
 ${fades("thought", "aside")}
 
@@ -439,6 +455,32 @@ describe("a line starts what it removes and what it adds together (#3798)", () =
     await play(h, { text: words("Two."), layout: { panel: [{ control: "close", name: "panel" }] } });
     expect(looks(h.messages)).toContainEqual([panel, "hide"]);
     expect(looks(h.messages).map(([element]) => element)).not.toContain(note);
+  });
+
+  test("a line that changes a speaker and a layout plays the speaker's part at the start and the layout's in its stages", async () => {
+    const h = await open(CAST_AND_PANELS);
+    await play(h, speech("mia", "mia@happy", "One."));
+    await settle(h);
+    const layout = (name: string) => (h.game.module.ui as any)._mountedLayouts.get(name).element.id as string;
+    const [mia] = ids(h, "actor");
+    const menu = layout("menu");
+    h.reset();
+    const coordinator = await play(h, {
+      ...speech("sam", "sam@calm", "Two."),
+      layout: { menu: [{ control: "close", name: "menu" }], notes: [{ control: "open", name: "notes" }] },
+    });
+    const sam = ids(h, "actor").find((id) => id !== mia);
+    const notes = layout("notes");
+    const started = [[mia, "hide"], [sam, "show"], [ids(h, "portrait").at(-1), "show"], [menu, "hide"]];
+    expect(looks([lineBatches(h)[0]]).sort()).toEqual([...started].sort());
+    expect(looks(h.messages)).toHaveLength(started.length);
+    await finish(h, "hide");
+    expect(destroyed(h)).toEqual(expect.arrayContaining([mia, menu]));
+    expect(looks(h.messages).slice(started.length)).toEqual([[notes, "show"]]);
+    expect(typed(h)).toEqual([]);
+    await finish(h, "show");
+    await tick(coordinator, 1);
+    expect(typed(h)).toHaveLength(1);
   });
 
   test("words written inside an element that the same line empties wait until it has left", async () => {
