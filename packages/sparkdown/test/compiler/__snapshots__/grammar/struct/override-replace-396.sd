@@ -78,5 +78,6 @@ scene start
   replace the well-{care}
   replace the {lamp()} and the {lamp() and care}
   replace the {.5} and the {read == 1}
+  **Hold {replace or override}** and _{override and 1} now_
   & replace = override
 end
