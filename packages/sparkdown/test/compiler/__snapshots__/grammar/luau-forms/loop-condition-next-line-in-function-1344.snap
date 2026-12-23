@@ -39,12 +39,12 @@ sparkdown [0..94]
  │   │       │   │   │   ├─ LuauForCondition [18..32]
  │   │       │   │   │   │   ├─ LuauForCondition_begin 18
  │   │       │   │   │   │   ├─ LuauForCondition_content [18..32]
- │   │       │   │   │   │   │   ├─ LuauConditionLeadingBreak [18..23]
- │   │       │   │   │   │   │   │   ├─ LuauConditionLeadingBreak_begin 18
- │   │       │   │   │   │   │   │   ├─ LuauConditionLeadingBreak_content [18..23]
+ │   │       │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace [18..23]
+ │   │       │   │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace_begin 18
+ │   │       │   │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace_content [18..23]
  │   │       │   │   │   │   │   │   │   ├─ Newline [18..19]: "\n"
  │   │       │   │   │   │   │   │   │   └─ ExtraWhitespace [19..23]: "    "
- │   │       │   │   │   │   │   │   └─ LuauConditionLeadingBreak_end 23
+ │   │       │   │   │   │   │   │   └─ LuauLoopHeaderLineBreakWhitespace_end 23
  │   │       │   │   │   │   │   ├─ LuauAccessPath [23..25]
  │   │       │   │   │   │   │   │   ├─ LuauAccessPath_begin 23
  │   │       │   │   │   │   │   │   ├─ LuauAccessPath_content [23..24]
@@ -156,12 +156,12 @@ sparkdown [0..94]
  │   │       │   │   │   ├─ LuauWhileCondition [60..67]
  │   │       │   │   │   │   ├─ LuauWhileCondition_begin 60
  │   │       │   │   │   │   ├─ LuauWhileCondition_content [60..67]
- │   │       │   │   │   │   │   ├─ LuauConditionLeadingBreak [60..65]
- │   │       │   │   │   │   │   │   ├─ LuauConditionLeadingBreak_begin 60
- │   │       │   │   │   │   │   │   ├─ LuauConditionLeadingBreak_content [60..65]
+ │   │       │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace [60..65]
+ │   │       │   │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace_begin 60
+ │   │       │   │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace_content [60..65]
  │   │       │   │   │   │   │   │   │   ├─ Newline [60..61]: "\n"
  │   │       │   │   │   │   │   │   │   └─ ExtraWhitespace [61..65]: "    "
- │   │       │   │   │   │   │   │   └─ LuauConditionLeadingBreak_end 65
+ │   │       │   │   │   │   │   │   └─ LuauLoopHeaderLineBreakWhitespace_end 65
  │   │       │   │   │   │   │   ├─ LuauAccessPath [65..66]
  │   │       │   │   │   │   │   │   ├─ LuauAccessPath_begin 65
  │   │       │   │   │   │   │   │   ├─ LuauAccessPath_content [65..66]

@@ -194,9 +194,9 @@ sparkdown [0..179]
  │   │       │   │   │   ├─ LuauForCondition [85..111]
  │   │       │   │   │   │   ├─ LuauForCondition_begin 85
  │   │       │   │   │   │   ├─ LuauForCondition_content [85..111]
- │   │       │   │   │   │   │   ├─ LuauConditionLeadingBreak [85..95]
- │   │       │   │   │   │   │   │   ├─ LuauConditionLeadingBreak_begin 85
- │   │       │   │   │   │   │   │   ├─ LuauConditionLeadingBreak_content [85..95]
+ │   │       │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace [85..95]
+ │   │       │   │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace_begin 85
+ │   │       │   │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace_content [85..95]
  │   │       │   │   │   │   │   │   │   └─ LuauBlockComment [85..95]
  │   │       │   │   │   │   │   │   │       ├─ LuauBlockComment_begin [85..89]
  │   │       │   │   │   │   │   │   │       │   ├─ LuauBlockComment_begin_c1 85
@@ -218,7 +218,7 @@ sparkdown [0..179]
  │   │       │   │   │   │   │   │   │           └─ LuauBlockComment_end_c4 [94..95]
  │   │       │   │   │   │   │   │   │               └─ LuauBlockComment_end_c4 [94..95]
  │   │       │   │   │   │   │   │   │                   └─ OptionalWhitespace [94..95]: " "
- │   │       │   │   │   │   │   │   └─ LuauConditionLeadingBreak_end 95
+ │   │       │   │   │   │   │   │   └─ LuauLoopHeaderLineBreakWhitespace_end 95
  │   │       │   │   │   │   │   ├─ LuauAccessPath [95..96]
  │   │       │   │   │   │   │   │   ├─ LuauAccessPath_begin 95
  │   │       │   │   │   │   │   │   ├─ LuauAccessPath_content [95..96]
@@ -343,9 +343,9 @@ sparkdown [0..179]
  │   │       │   │   │   ├─ LuauWhileCondition [142..153]
  │   │       │   │   │   │   ├─ LuauWhileCondition_begin 142
  │   │       │   │   │   │   ├─ LuauWhileCondition_content [142..153]
- │   │       │   │   │   │   │   ├─ LuauConditionLeadingBreak [142..152]
- │   │       │   │   │   │   │   │   ├─ LuauConditionLeadingBreak_begin 142
- │   │       │   │   │   │   │   │   ├─ LuauConditionLeadingBreak_content [142..152]
+ │   │       │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace [142..152]
+ │   │       │   │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace_begin 142
+ │   │       │   │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace_content [142..152]
  │   │       │   │   │   │   │   │   │   └─ LuauBlockComment [142..152]
  │   │       │   │   │   │   │   │   │       ├─ LuauBlockComment_begin [142..146]
  │   │       │   │   │   │   │   │   │       │   ├─ LuauBlockComment_begin_c1 142
@@ -367,7 +367,7 @@ sparkdown [0..179]
  │   │       │   │   │   │   │   │   │           └─ LuauBlockComment_end_c4 [151..152]
  │   │       │   │   │   │   │   │   │               └─ LuauBlockComment_end_c4 [151..152]
  │   │       │   │   │   │   │   │   │                   └─ OptionalWhitespace [151..152]: " "
- │   │       │   │   │   │   │   │   └─ LuauConditionLeadingBreak_end 152
+ │   │       │   │   │   │   │   │   └─ LuauLoopHeaderLineBreakWhitespace_end 152
  │   │       │   │   │   │   │   └─ LuauAccessPath [152..153]
  │   │       │   │   │   │   │       ├─ LuauAccessPath_begin 152
  │   │       │   │   │   │   │       ├─ LuauAccessPath_content [152..153]

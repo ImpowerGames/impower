@@ -217,21 +217,18 @@ sparkdown [0..249]
  │   │       │   │   │   │   │   │   │               └─ LuauVariableName [88..89]: "i"
  │   │       │   │   │   │   │   │   └─ LuauAccessPath_end 89
  │   │       │   │   │   │   │   │       └─ LuauAccessPath_end_c1 89
- │   │       │   │   │   │   │   ├─ LuauCommaLineBreak [89..95]
- │   │       │   │   │   │   │   │   ├─ LuauCommaLineBreak_begin [89..90]
- │   │       │   │   │   │   │   │   │   ├─ LuauCommaLineBreak_begin_c1 89
- │   │       │   │   │   │   │   │   │   ├─ LuauCommaLineBreak_begin_c2 [89..90]: ","
- │   │       │   │   │   │   │   │   │   └─ LuauCommaLineBreak_begin_c3 90
- │   │       │   │   │   │   │   │   │       └─ LuauCommaLineBreak_begin_c3 90
- │   │       │   │   │   │   │   │   │           └─ OptionalWhitespace 90
- │   │       │   │   │   │   │   │   ├─ LuauCommaLineBreak_content [90..95]
- │   │       │   │   │   │   │   │   │   └─ LuauCommaLineBreakGap [90..95]
- │   │       │   │   │   │   │   │   │       ├─ LuauCommaLineBreakGap_begin 90
- │   │       │   │   │   │   │   │   │       ├─ LuauCommaLineBreakGap_content [90..95]
- │   │       │   │   │   │   │   │   │       │   ├─ Newline [90..91]: "\n"
- │   │       │   │   │   │   │   │   │       │   └─ ExtraWhitespace [91..95]: "    "
- │   │       │   │   │   │   │   │   │       └─ LuauCommaLineBreakGap_end 95
- │   │       │   │   │   │   │   │   └─ LuauCommaLineBreak_end 95
+ │   │       │   │   │   │   │   ├─ LuauCommaSeparator [89..90]
+ │   │       │   │   │   │   │   │   ├─ LuauCommaSeparator_c1 89
+ │   │       │   │   │   │   │   │   ├─ LuauCommaSeparator_c2 [89..90]: ","
+ │   │       │   │   │   │   │   │   └─ LuauCommaSeparator_c3 90
+ │   │       │   │   │   │   │   │       └─ LuauCommaSeparator_c3 90
+ │   │       │   │   │   │   │   │           └─ OptionalWhitespace 90
+ │   │       │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace [90..95]
+ │   │       │   │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace_begin 90
+ │   │       │   │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace_content [90..95]
+ │   │       │   │   │   │   │   │   │   ├─ Newline [90..91]: "\n"
+ │   │       │   │   │   │   │   │   │   └─ ExtraWhitespace [91..95]: "    "
+ │   │       │   │   │   │   │   │   └─ LuauLoopHeaderLineBreakWhitespace_end 95
  │   │       │   │   │   │   │   ├─ LuauAccessPath [95..96]
  │   │       │   │   │   │   │   │   ├─ LuauAccessPath_begin 95
  │   │       │   │   │   │   │   │   ├─ LuauAccessPath_content [95..96]

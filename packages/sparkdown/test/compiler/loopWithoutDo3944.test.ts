@@ -1,7 +1,10 @@
 import type { SyntaxNode } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { LocalBindings } from "../../src/compiler/syntax/localBinding";
+import { readParts, type PlacedPart } from "../../src/compiler/syntax/rootLocalParts";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import { compileSource } from "./compileSnapshot";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
 import { officialErrorsInReportOrder } from "./officialSyntax";
@@ -53,6 +56,8 @@ const OWN_END: Record<string, string[]> = {
   "tabs": ["\twhile cond", "\t\tprint(1)", "\tend", "\tprint(2)"],
   "one line": ["  while cond print(1) end", "  print(2)"],
   "one line with a block in the body": ["  while cond if a then print(1) end end", "  print(2)"],
+  "one line after a statement": ["  x = 1; while cond print(1) end", "  print(2)"],
+  "one line in a one-line if": ["  if a then while cond print(1) end end", "  print(2)"],
   "one line with a loop in the body": ["  for k in t for i = 1, 2 do print(i) end end", "  print(2)"],
 };
 
@@ -127,6 +132,61 @@ describe("a valid header over several lines keeps its `do`", () => {
       expect(officialErrorsInReportOrder(luau)).toEqual([]);
       expect(expectOwnEnd(luau)).not.toContain(BODY);
       expect(syntaxErrors(`${luau}store after = 1\n`)).toEqual([]);
+    });
+  }
+});
+
+const SPLIT: Record<string, string[]> = {
+  "a break after `for`": ["for", "    k in t do"],
+  "a comment after `for`": ["for --[[c]] k in t do"],
+  "a break after `,`": ["for k,", "    v in t do"],
+  "a break after `in`": ["for k in", "    t do"],
+  "a comment and a break after `in`": ["for k in -- c", "    t do"],
+  "a break between a range's values": ["for k = 1,", "    10,", "    2 do"],
+};
+
+const joined = (lines: string[]) => lines.join(" ").replace("-- c", "").replace("--[[c]]", "").replace(/ +/g, " ");
+
+function boundVariable(text: string): string | null {
+  const bound = new LocalBindings(parseSource(text), (from, to) => text.slice(from, to)).bindingOf(text.indexOf("print(k)") + "print(".length);
+  return bound === null ? null : text.slice(bound, bound + 1);
+}
+
+function loopNames(parts: readonly PlacedPart[]): string[][] {
+  return parts.flatMap(({ part }) =>
+    part.kind === "block"
+      ? [...(part.node === "LuauForLoop" ? [[...part.loopNames]] : []), ...loopNames(part.children)]
+      : "children" in part ? loopNames(part.children) : [],
+  );
+}
+
+function functionLoopNames(text: string): string[][] {
+  const body = runFunction(text).getChild("LuauFunctionDefinition_content")!.getChild("LuauFunctionBody")!.getChild("LuauFunctionBody_content")!;
+  const nodes: SyntaxNode[] = [];
+  for (let child = body.firstChild; child; child = child.nextSibling) nodes.push(child);
+  return loopNames(readParts(nodes, (from, to) => text.slice(from, to)));
+}
+
+function layoutFor(header: string) {
+  const source = `layout main {\n  ${header}\n    text "{k}"\n  end\n}\n`;
+  const layout: any = compileSource(source).find((entry) => entry.block?.sparkle?.views)?.block?.sparkle?.views;
+  const node = layout.main.children[0];
+  const values = [node.each, node.numeric?.from, node.numeric?.to, node.numeric?.step];
+  return { kind: node.kind, bindings: node.bindings, values: values.map((value) => value?.source) };
+}
+
+describe("a header with a line break reads as it does on one line", () => {
+  for (const [name, lines] of Object.entries(SPLIT)) {
+    test(`${name}, in a function`, () => {
+      const [split, whole] = [lines.join("\n"), joined(lines)].map((header) => placed(`  ${header}`, "    print(k)", "  end"));
+      expect(boundVariable(split!)).toBe("k");
+      expect(functionLoopNames(split!)).toEqual(functionLoopNames(whole!));
+    });
+
+    test(`${name}, in a layout`, () => {
+      const split = layoutFor(lines.join("\n"));
+      expect(split.bindings[0]).toBe("k");
+      expect(split).toEqual(layoutFor(joined(lines)));
     });
   }
 });

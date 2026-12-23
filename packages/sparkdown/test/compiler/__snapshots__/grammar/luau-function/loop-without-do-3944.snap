@@ -396,21 +396,13 @@ sparkdown [0..228]
  │   │       │   │   │   │   │   │   └─ LuauAccessPath_end 176
  │   │       │   │   │   │   │   │       └─ LuauAccessPath_end_c1 176
  │   │       │   │   │   │   │   ├─ RequiredWhitespace [176..177]: " "
- │   │       │   │   │   │   │   ├─ LuauInLineBreak [177..184]
- │   │       │   │   │   │   │   │   ├─ LuauInLineBreak_begin [177..179]
- │   │       │   │   │   │   │   │   │   ├─ LuauInLineBreak_begin_c1 [177..179]
- │   │       │   │   │   │   │   │   │   │   └─ LuauInKeyword [177..179]: "in"
- │   │       │   │   │   │   │   │   │   └─ LuauInLineBreak_begin_c2 179
- │   │       │   │   │   │   │   │   │       └─ LuauInLineBreak_begin_c2 179
- │   │       │   │   │   │   │   │   │           └─ OptionalWhitespace 179
- │   │       │   │   │   │   │   │   ├─ LuauInLineBreak_content [179..184]
- │   │       │   │   │   │   │   │   │   └─ LuauCommaLineBreakGap [179..184]
- │   │       │   │   │   │   │   │   │       ├─ LuauCommaLineBreakGap_begin 179
- │   │       │   │   │   │   │   │   │       ├─ LuauCommaLineBreakGap_content [179..184]
- │   │       │   │   │   │   │   │   │       │   ├─ Newline [179..180]: "\n"
- │   │       │   │   │   │   │   │   │       │   └─ ExtraWhitespace [180..184]: "    "
- │   │       │   │   │   │   │   │   │       └─ LuauCommaLineBreakGap_end 184
- │   │       │   │   │   │   │   │   └─ LuauInLineBreak_end 184
+ │   │       │   │   │   │   │   ├─ LuauInKeyword [177..179]: "in"
+ │   │       │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace [179..184]
+ │   │       │   │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace_begin 179
+ │   │       │   │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace_content [179..184]
+ │   │       │   │   │   │   │   │   │   ├─ Newline [179..180]: "\n"
+ │   │       │   │   │   │   │   │   │   └─ ExtraWhitespace [180..184]: "    "
+ │   │       │   │   │   │   │   │   └─ LuauLoopHeaderLineBreakWhitespace_end 184
  │   │       │   │   │   │   │   └─ LuauAccessPath [184..185]
  │   │       │   │   │   │   │       ├─ LuauAccessPath_begin 184
  │   │       │   │   │   │   │       ├─ LuauAccessPath_content [184..185]

@@ -325,6 +325,7 @@ const WS_NODE_NAMES = nodeNameSet([
   "ExtraWhitespace",
   "OptionalWhitespace",
   "RequiredWhitespace",
+  "LuauLoopHeaderLineBreakWhitespace",
   "Newline",
 ]);
 

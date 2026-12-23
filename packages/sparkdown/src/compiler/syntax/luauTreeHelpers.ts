@@ -166,6 +166,7 @@ const SYNTAX_TRIVIA = new Set([
   "OptionalWhitespace",
   "ExtraWhitespace",
   "RequiredWhitespace",
+  "LuauLoopHeaderLineBreakWhitespace",
 ]);
 
 export function isCommentNode(node: { readonly name: string }): boolean {
