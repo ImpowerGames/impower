@@ -133,7 +133,7 @@ export function keyframeStates(keyframes: unknown): Map<string, string[]> {
   for (const keyframe of keyframes) {
     if (!isRecord(keyframe)) continue;
     for (const [group, container] of Object.entries(keyframe)) {
-      if (!isRecord(container) || typeof container["state"] !== "string") continue;
+      if (group === "offset" || !isRecord(container) || typeof container["state"] !== "string") continue;
       const written = container["state"];
       const state = written.startsWith(`${group}.`) ? written.slice(group.length + 1) : written;
       const list = states.get(group) ?? [];
