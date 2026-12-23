@@ -260,6 +260,38 @@ const sourceOfRange = (range: SourceLocation): SourceMetadata => ({
   endCharacterNumber: range.endColumn + 1,
 });
 
+function declarationEntries(
+  { severity, message, startingValue, site, range, raisedAt }: DeclarationReport,
+  uri: string,
+  lineSource: (uri: string, line: number) => SourceMetadata,
+): DeferredStoryDiagnostic[] {
+  const failed = severity === "error";
+  const type = failed ? ErrorType.Error : ErrorType.Warning;
+  const origin = failed ? "declaration-errors" : "declaration-warnings";
+  const raised = `raised ${failed ? "an error" : "a warning"} when it ran: ${message}`;
+  const entries = [
+    buildDeferredEntry(
+      `This ${startingValue ? "starting value" : "statement"} ${raised}`,
+      type,
+      range ? sourceOfRange(range) : lineSource(site?.uri ?? uri, site?.line ?? 0),
+      uri,
+      origin,
+      undefined,
+      failed,
+    ),
+    raisedAt &&
+      buildDeferredEntry(
+        `This line ${raised}`,
+        type,
+        lineSource(raisedAt.uri, raisedAt.line),
+        uri,
+        origin,
+        { startLine: 0, endLine: Infinity },
+      ),
+  ];
+  return entries.filter((entry) => entry !== undefined);
+}
+
 export function buildDeferredStoryDiagnostics(params: {
   uri: string;
   unsupported?: UnsupportedConstructSite;
@@ -289,36 +321,8 @@ export function buildDeferredStoryDiagnostics(params: {
       deferred.push(entry);
     }
   }
-  for (const { severity, message, startingValue, site, range, raisedAt } of declarationReports) {
-    const failed = severity === "error";
-    const type = failed ? ErrorType.Error : ErrorType.Warning;
-    const origin = failed ? "declaration-errors" : "declaration-warnings";
-    const raised = `raised ${failed ? "an error" : "a warning"} when it ran: ${message}`;
-    const entry = buildDeferredEntry(
-      `This ${startingValue ? "starting value" : "statement"} ${raised}`,
-      type,
-      range ? sourceOfRange(range) : lineSource(site?.uri ?? uri, site?.line ?? 0),
-      uri,
-      origin,
-      undefined,
-      failed,
-    );
-    if (entry) {
-      deferred.push(entry);
-    }
-    const inRunFile =
-      raisedAt &&
-      buildDeferredEntry(
-        `This line ${raised}`,
-        type,
-        lineSource(raisedAt.uri, raisedAt.line),
-        uri,
-        origin,
-        { startLine: 0, endLine: Infinity },
-      );
-    if (inRunFile) {
-      deferred.push(inRunFile);
-    }
+  for (const report of declarationReports) {
+    deferred.push(...declarationEntries(report, uri, lineSource));
   }
   if (compileThrew) {
     const site = thrown instanceof StatementFailure ? thrown : undefined;
