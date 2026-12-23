@@ -51,6 +51,7 @@ import { GameShownBeatMessage } from "@impower/spark-engine/src/game/core/classe
 import { GameChosePathToContinueMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameChosePathToContinueMessage";
 import { GameClickedToContinueMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameClickedToContinueMessage";
 import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEncounteredRuntimeError";
+import { GamePrintedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePrintedMessage";
 import { GameToggledConsoleMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameToggledConsoleMessage";
 import { RuntimeDiagnosticsMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/RuntimeDiagnosticsMessage";
 import type { SimulationError } from "@impower/sparkdown/src/route";
@@ -4096,20 +4097,13 @@ export class GamePlayerController {
         }
       },
     );
-    game.connection.outgoing.addListener(
-      GameToggledConsoleMessage.method,
-      (msg) => {
-        if (
-          GameToggledConsoleMessage.type.isNotification(msg) &&
-          !this.displayingSpeculative
-        ) {
-          sendProtocolMessage(
-            GameToggledConsoleMessage.type.notification(msg.params),
-            this.host,
-          );
+    for (const relayed of [GamePrintedMessage, GameToggledConsoleMessage]) {
+      game.connection.outgoing.addListener(relayed.method, (msg) => {
+        if (relayed.type.isNotification(msg) && !this.displayingSpeculative) {
+          sendProtocolMessage(msg, this.host);
         }
-      },
-    );
+      });
+    }
     game.connection.outgoing.addListener(
       GameFinishedMessage.method,
       (msg) => {

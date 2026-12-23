@@ -130,6 +130,14 @@ describe("a name the author left out (I-2069)", () => {
     expect(play(text, context)).toEqual({ text: output, errors: [] });
   });
 
+  test("an unknown name beside a cut-short header is still reported", () => {
+    const { program } = compileQuietly("function greet:\nend\nstore other = { missing }\nscene start\n  & greet()\n  : got {absent}\n  done\nend\n");
+    expect(warningsOf(program).filter(([, message]) => message.startsWith("Cannot find"))).toEqual([
+      [2, "Cannot find variable named `missing`"],
+      [5, "Cannot find variable named `absent`"],
+    ]);
+  });
+
   test("a method name on the line after its colon still names the method", (context) => {
     const text = "store t = { a = 1 }\nfunction t:\n  go()\n  return self.a + 1\nend\nscene start\n  : got {t:go()}\n  done\nend\n";
     expect(errorsWithRanges(compileQuietly(text).program)).toEqual([]);

@@ -1,4 +1,3 @@
-import { STORE_VARARGS_CODE } from "../../types/diagnosticTypes";
 import { ErrorType } from "../../types/Error";
 import { ConstantDeclaration } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
 import { MultiVariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
@@ -6,7 +5,6 @@ import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/E
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import {
   AstExprCall,
-  AstExprVarargs,
   AstStatLocal,
   AstStatSparkdownStore,
 } from "../../typecheck/luau/Ast";
@@ -25,6 +23,7 @@ import {
 import { offsetAt, rangeOf } from "../luau/luauAst";
 import { rootDeclarationSlot } from "../luau/functionBindings";
 import { publishesConst, reportMissingConstInitializer } from "../luau/publishesConst";
+import { reportStartupVarargs } from "../luau/startupVarargs";
 import { statementSource } from "../weave/debugMetadata";
 import { validateDefineTypeShadow } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
@@ -64,19 +63,6 @@ function lowerMultiTargetDefinition(
   ctx: LowerContext,
 ): CompiledBlock {
   const last = stat.values[stat.values.length - 1];
-  if (
-    scope === "store" &&
-    stat.values.length < targets.length &&
-    last instanceof AstExprVarargs
-  ) {
-    ctx.diagnostics?.push({
-      message:
-        "A `store` is set when the story starts, outside any function, where `...` has no values: give each name its own value, or call a function that returns them",
-      code: STORE_VARARGS_CODE,
-      severity: ErrorType.Error,
-      source: statementSource(rangeOf(stat.location, ctx), ctx),
-    });
-  }
   if (scope === "local") {
     const multiExprs =
       expressions.length === 0 ? [new NullExpression()] : expressions;
@@ -140,6 +126,9 @@ export function lowerVariableDefinition(
     }
   }
 
+  if (scope === "store") {
+    reportStartupVarargs("store", stat.values, ctx);
+  }
   const expressions = stat.values.flatMap((value) => {
     const expr = lowerExpression(value, site.source, ctx);
     if (!expr) return [];

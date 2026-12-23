@@ -279,6 +279,11 @@ export interface DiagnosticRecord {
   readonly address: Position | null;
 }
 
+export interface LoggedLine {
+  readonly text: string;
+  readonly address: Position | null;
+}
+
 export interface DeclarationDiagnosticRecord extends DiagnosticRecord {
   readonly declaration: Position;
   readonly global: number;
@@ -345,7 +350,11 @@ interface Declined<Op extends StepOp, Failure> {
   readonly failure: Failure;
 }
 
-export type StepRecord =
+export type StepRecord = StepResult & {
+  readonly logged?: readonly LoggedLine[];
+};
+
+type StepResult =
   | {
       readonly op: "createVm";
       readonly ok: true;

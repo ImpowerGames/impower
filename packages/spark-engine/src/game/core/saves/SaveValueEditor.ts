@@ -1,6 +1,7 @@
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import { parametersOf } from "@impower/sparkdown/src/program/rootStartingValues";
+import { silentHost } from "@impower/sparkdown/src/program/silentHost";
 import {
   localKey,
   readLocalKey,
@@ -210,7 +211,7 @@ export class SaveValueEditor {
   }
 
   protected scratchVm(): Vm {
-    return this._vm.sibling({ ...this._host, toggleConsole: () => {}, progress: () => {} }, { saveHistory: this._saveHistory }).vm;
+    return this._vm.sibling({ ...silentHost(this._host), progress: () => {} }, { saveHistory: this._saveHistory }).vm;
   }
 
   saveValuesOf(saveJSON: string): SaveValues {

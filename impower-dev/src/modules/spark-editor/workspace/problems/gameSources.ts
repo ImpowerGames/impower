@@ -1,14 +1,20 @@
 import { GameChosePathToContinueMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameChosePathToContinueMessage";
 import { GameStartedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameStartedMessage";
 import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEncounteredRuntimeError";
+import { GamePrintedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePrintedMessage";
 import { GameToggledConsoleMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameToggledConsoleMessage";
-import { playedFromChoice, playedFromRuntimeError } from "./problemEntries";
+import { playedFromChoice, playedFromPrint, playedFromRuntimeError } from "./problemEntries";
 import type { PanelSource, PlayedSource, RunSource } from "./ProblemsStore";
 
 export const runtimeErrorSource: PlayedSource = (message) =>
   GameEncounteredRuntimeErrorMessage.type.isNotification(message) &&
   message.params.state === "running"
     ? playedFromRuntimeError(message.params)
+    : null;
+
+export const printSource: PlayedSource = (message) =>
+  GamePrintedMessage.type.isNotification(message)
+    ? playedFromPrint(message.params)
     : null;
 
 export const choiceMadeSource: PlayedSource = (message) =>

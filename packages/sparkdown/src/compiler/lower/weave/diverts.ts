@@ -1,5 +1,4 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { getDescendents } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendents";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
@@ -14,7 +13,7 @@ import type { LowerContext } from "../context";
 import { buildDisplayCall } from "../display/displayCall";
 import { PartObject } from "../display/partObjects";
 import { lowerExpressionFromNodes } from "../expression/lowerExpression";
-import { identifierAt, makeSource } from "./debugMetadata";
+import { buildDebugMetadata, identifierAt, makeSource } from "./debugMetadata";
 
 function divertPartIdentifier(
   part: SyntaxNode,
@@ -154,38 +153,98 @@ function argumentListStart(params: SyntaxNode): number {
   return getDescendent("PunctuationParenOpen", params)?.from ?? params.from;
 }
 
-function reportExtraTargetText(extra: SyntaxNode[], ctx: LowerContext): void {
+function reportExtraText(
+  extra: SyntaxNode[],
+  after: "target" | "arrow",
+  ctx: LowerContext,
+): void {
   if (extra.length === 0) {
     return;
   }
   const first = extra[0]!;
   const isList = PARAMETER_NAMES.has(first.name);
-  const from = isList ? argumentListStart(first) : first.from;
-  const to = extra[extra.length - 1]!.to;
-  // value-level: the text is quoted in the message whole, never classified.
-  const text = ctx.read(from, to).trim();
+  const start = isList ? argumentListStart(first) : first.from;
+  const read = ctx.read(start, extra[extra.length - 1]!.to);
+  const text = read.trim();
+  const from = start + (read.length - read.trimStart().length);
   reportTargetError(
     isList
       ? `A divert passes one argument list; \`${text}\` is not passed.`
-      : `Unexpected \`${text}\` after this divert's target.`,
+      : `Unexpected \`${text}\` after this divert's ${after}.`,
     from,
-    to,
+    from + text.length,
     ctx,
   );
 }
 
-function lowerTargetWithArgs(
-  targetNode: SyntaxNode,
+const STRAY_TEXT = nodeNameSet([
+  "DivertTarget",
+  "DivertUnknown",
+  "ArmUnknown",
+  "DivertLoad",
+]);
+const TUNNELS = nodeNameSet(["Tunnel", "ArmTunnel"]);
+
+function closesChoiceBracket(bracketEnd: SyntaxNode): boolean {
+  let cur: SyntaxNode | null = bracketEnd.parent;
+  while (cur && cur.name !== "ChoiceSuppression") {
+    cur = cur.parent;
+  }
+  return !!cur && !directChild(cur, "ChoiceInnerText");
+}
+
+function strayTextNodes(link: DivertLink, takesTunnel: boolean): SyntaxNode[] {
+  const stray: SyntaxNode[] = [];
+  for (const child of contentChildren(link.node)) {
+    if (link.target && child.from < link.target.to) {
+      continue;
+    }
+    if (child.name === "DivertBracketEnd") {
+      const kept = closesChoiceBracket(child)
+        ? getDescendent("DivertUnknown", child)
+        : child;
+      if (kept) {
+        stray.push(kept);
+      }
+    } else if (
+      STRAY_TEXT.has(child.name) ||
+      (!takesTunnel && TUNNELS.has(child.name))
+    ) {
+      stray.push(child);
+    }
+  }
+  return stray;
+}
+
+function lowerLink(
+  link: DivertLink,
   ctx: LowerContext,
-): { path: Identifier[]; args: Expression[] } {
-  const { nameNode, pathNode, params, extra } = readDivertTarget(targetNode);
-  reportExtraTargetText(extra, ctx);
+  { takesTunnel }: { takesTunnel: boolean },
+): Divert | null {
+  const stray = strayTextNodes(link, takesTunnel);
+  if (!link.target) {
+    reportExtraText(stray, "arrow", ctx);
+    return null;
+  }
+  const { nameNode, pathNode, params, extra } = readDivertTarget(link.target);
+  reportExtraText([...extra, ...stray], "target", ctx);
   const path = nameNode
     ? [divertPartIdentifier(nameNode, ctx)]
     : pathNode
       ? lowerDivertPath(pathNode, ctx)
       : [];
-  return { path, args: params ? lowerDivertArguments(params, ctx) : [] };
+  if (path.length === 0) {
+    return null;
+  }
+  const divert = new Divert(path, params ? lowerDivertArguments(params, ctx) : []);
+  divert.argumentsMalformed =
+    !!params && !!getDescendent("DivertArgumentsUnknown", params);
+  const mark = getDescendent(["DivertMark", "TunnelMark", "ThreadMark"], link.node);
+  const from = (mark ?? link.node).from;
+  const end = params ?? nameNode ?? pathNode ?? link.target;
+  const written = ctx.read(from, end.to).trimEnd();
+  divert.writtenAt = buildDebugMetadata(from, from + written.length, ctx);
+  return divert;
 }
 
 export interface BuildDivertOptions {
@@ -226,7 +285,7 @@ export function divertLoadShapeProblem(divertNode: SyntaxNode): string | null {
   if (getDescendent("TunnelMark", divertNode)) {
     return "`load` needs a target: `->->` returns rather than diverting.";
   }
-  if (getDescendents(["DivertTarget"], divertNode).length > 1) {
+  if (collectDivertChain(divertNode).links.filter((link) => link.target).length > 1) {
     return "`load` applies to a single target; split the chain into separate arrows.";
   }
   return null;
@@ -248,74 +307,66 @@ export function buildDivert(
 ): DivertLike[] {
   if (getDescendent("TunnelMark", divertNode) && !options.isThread) {
     const onwards = new TunnelOnwards();
-    const afterTarget = getDescendent("DivertTarget", divertNode);
-    if (afterTarget) {
-      const { path, args } = lowerTargetWithArgs(afterTarget, ctx);
-      if (path.length > 0) {
-        onwards.divertAfter = new Divert(path, args);
-      }
+    const after = lowerLink(linkOf(divertNode), ctx, { takesTunnel: false });
+    if (after) {
+      onwards.divertAfter = after;
     }
     return [onwards];
   }
 
   if (options.isThread) {
-    const target = getDescendent("DivertTarget", divertNode);
-    if (!target) return [];
-    const { path, args } = lowerTargetWithArgs(target, ctx);
-    if (path.length === 0) return [];
-    const divert = new Divert(path, args);
+    const divert = lowerLink(linkOf(divertNode), ctx, { takesTunnel: false });
+    if (!divert) return [];
     divert.isThread = true;
     return [divert];
   }
 
   const chain = collectDivertChain(divertNode);
-  if (chain.targets.length === 0) {
-    return [];
-  }
-
+  const lastTarget = chain.links.findLastIndex((link) => link.target);
   const results: DivertLike[] = [];
-  for (let i = 0; i < chain.targets.length; i++) {
-    const target = chain.targets[i]!;
-    const { path, args } = lowerTargetWithArgs(target, ctx);
-    if (path.length === 0) continue;
-    const divert = new Divert(path, args);
-    const isLastTarget = i === chain.targets.length - 1;
-    if (!isLastTarget || chain.trailingArrows >= 1) {
+  chain.links.forEach((link, i) => {
+    const divert = lowerLink(link, ctx, { takesTunnel: true });
+    if (!divert) return;
+    if (i < lastTarget || chain.trailingArrows >= 1) {
       divert.isTunnel = true;
     }
     results.push(divert);
-  }
-  if (chain.trailingArrows >= 2) {
+  });
+  if (lastTarget >= 0 && chain.trailingArrows >= 2) {
     results.push(new TunnelOnwards());
   }
   return results;
 }
 
+interface DivertLink {
+  node: SyntaxNode;
+  target: SyntaxNode | null;
+}
+
 interface DivertChain {
-  targets: SyntaxNode[];
+  links: DivertLink[];
   trailingArrows: number;
 }
 
+function linkOf(node: SyntaxNode): DivertLink {
+  return { node, target: directChild(node, "DivertTarget") };
+}
+
 function collectDivertChain(divertNode: SyntaxNode): DivertChain {
-  const targets: SyntaxNode[] = [];
+  const links: DivertLink[] = [];
   let trailingArrows = 0;
   let cursor: SyntaxNode | null = divertNode;
-  let pastInitialMark = false;
   while (cursor) {
-    const target = directChild(cursor, "DivertTarget");
-    if (target) {
-      targets.push(target);
+    const link = linkOf(cursor);
+    if (link.target) {
       trailingArrows = 0;
-    } else if (pastInitialMark) {
+    } else if (links.length > 0) {
       trailingArrows++;
     }
-    pastInitialMark = true;
-    const nextTunnel: SyntaxNode | null =
-      directChild(cursor, "Tunnel") ?? directChild(cursor, "ArmTunnel");
-    if (!nextTunnel) break;
-    cursor = nextTunnel;
+    links.push(link);
+    cursor = directChild(cursor, "Tunnel") ?? directChild(cursor, "ArmTunnel");
   }
-  return { targets, trailingArrows };
+  return { links, trailingArrows };
 }
 
 function directChild(parent: SyntaxNode, name: string): SyntaxNode | null {

@@ -116,6 +116,7 @@ export class Divert extends ParsedObject {
   public isEmpty: boolean = false;
   public isTunnel: boolean = false;
   public isThread: boolean = false;
+  public writtenAt: DebugMetadata | null = null;
 
   get isEnd(): boolean {
     return Boolean(this.target && this.target.dotSeparatedComponents === "END");
@@ -187,19 +188,6 @@ export class Divert extends ParsedObject {
     }
   }
 
-  /** The arguments a divert that is no call passes the flow it enters, for
-   *  the jump, the tunnel, the
-   *  thread or the onward return that goes there; whether it passes any. A
-   *  fixed target's parameters decide how: a pointer at the variable for a
-   *  by-reference one, and for a variadic flow nil for each fixed parameter
-   *  the divert does not reach and the rest packed into the one value its
-   *  `...` binds. The divert reads them from the symbol table through the
-   *  emitter, which records the read in the chunk's reference table, so a
-   *  change to the flow's parameter list emits this chunk again, as it emits
-   *  a call's (docs/engine/binary-program.md, section 1, Identity). A
-   *  divert that passes nothing reads no fact, and a variable target, whose
-   *  flow is known only when the divert runs, takes its arguments as they
-   *  are, as the current engine's does. */
   public EmitArguments(emitter: ProgramEmitter): boolean {
     if (this.args.length === 0) {
       return false;
@@ -216,10 +204,10 @@ export class Divert extends ParsedObject {
     const variadic = kinds[kinds.length - 1] === PARAM_VARARGS;
     const regular = variadic ? kinds.length - 1 : kinds.length;
     this.EmitPassedArguments(emitter, kinds);
+    for (let p = this.args.length; p < regular; p += 1) {
+      emitter.emit(Op.Const, 0, ConstValue.Nil);
+    }
     if (variadic) {
-      for (let p = this.args.length; p < regular; p += 1) {
-        emitter.emit(Op.Const, 0, ConstValue.Nil);
-      }
       emitter.emit(Op.Pack, Math.max(0, this.args.length - regular));
     }
     return true;
@@ -898,7 +886,9 @@ export class Divert extends ParsedObject {
     // exact-arity check sparkdown has had since legacy ink.
     const targetIsVariadicTarget =
       paramCount > 0 && !!targetFlow!.args![paramCount - 1]!.isVararg;
-    const minRequired = targetIsVariadicTarget ? 0 : paramCount;
+    const minRequired = targetIsVariadicTarget
+      ? 0
+      : targetFlow!.args!.findLastIndex((arg) => !arg.admitsNil) + 1;
     const exceedsMax = !targetIsVariadicTarget && numArgs > paramCount;
     if (numArgs < minRequired || exceedsMax) {
       let butClause: string;
@@ -1018,7 +1008,13 @@ export class Divert extends ParsedObject {
     if (this.isFunctionCall) {
       super.Error(`Function call ${message}`, source, isWarning, this, detail);
     } else {
-      super.Error(`Divert ${message}`, source, isWarning, this, detail);
+      super.Error(
+        `Divert ${message}`,
+        this.writtenAt ?? source,
+        isWarning,
+        this,
+        detail,
+      );
     }
   }
 

@@ -25,7 +25,7 @@ export const SHOWING_NAMES: StatementValidator<NodeView> = {
         to: from + name.length,
         code: SHOWING_NAME_CODE,
         severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value: `No view or element is named \`${name}\`.` },
+        message: { kind: "markdown", value: `No layout or element is named \`${name}\`.` },
       },
     ];
   },
