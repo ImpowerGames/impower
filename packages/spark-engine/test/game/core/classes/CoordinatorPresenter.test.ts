@@ -69,6 +69,7 @@ const createGame = (previewing?: boolean) => {
     page: { shown: () => {} },
     streams: { shown: () => {}, record: () => {}, show: () => {}, typed: () => {} },
     casts: { shown: () => {}, record: () => {}, show: () => {}, showText: () => {} },
+    clears: { show: (_beat: unknown, routed: unknown) => routed },
     openedLayoutsAfter: () => ["main", "textbox"],
     isScreen: () => false,
     screensClosedAfter: () => [],

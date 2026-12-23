@@ -314,7 +314,7 @@ export class CasePlayer {
 
   protected callTracked(step: StepOf<"callTracked">): RecordOf<"callTracked"> {
     const name = this.refNamer(step.as);
-    const called = this.vm.callTracked(step.name, step.args.map(this.argument));
+    const called = this.vm.callTracked(step.name, step.args.map(this.argument), { trapped: step.trapped });
     if (called.ok) {
       const reads = this.deps(called.reads);
       return {

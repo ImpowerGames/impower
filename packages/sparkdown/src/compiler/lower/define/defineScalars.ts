@@ -199,6 +199,20 @@ export function holdsStructRef(expr: Expression | null): boolean {
   );
 }
 
+function structReference(expr: VariableReference): ObjectExpression | null {
+  const path = structRefPath(expr);
+  if (!path) return null;
+  const [type, name] = path;
+  const reference = new ObjectExpression([
+    new ObjectExpressionEntry("$type", nameExpression(type)),
+    new ObjectExpressionEntry("$name", nameExpression(name)),
+  ]);
+  if (!type && expr.identifier?.debugMetadata) {
+    reference.AddContent(new VariableReference(expr.pathIdentifiers));
+  }
+  return reference;
+}
+
 export const readsOneOf = (expr: VariableReference, names: ReadonlySet<string>): boolean =>
   names.has(expr.path[0] ?? "");
 
@@ -242,15 +256,9 @@ export function withStructRefs(
     return parts ? new PartsExpression(pieceObjects(parts)) : null;
   }
   if (expr instanceof VariableReference) {
-    if (readsOneOf(expr, variables)) return new VariableReference(expr.pathIdentifiers);
-    const path = structRefPath(expr);
-    return (
-      path &&
-      new ObjectExpression([
-        new ObjectExpressionEntry("$type", nameExpression(path[0])),
-        new ObjectExpressionEntry("$name", nameExpression(path[1])),
-      ])
-    );
+    return readsOneOf(expr, variables)
+      ? new VariableReference(expr.pathIdentifiers)
+      : structReference(expr);
   }
   if (expr instanceof ObjectExpression) {
     const entries: ObjectExpressionEntry[] = [];
