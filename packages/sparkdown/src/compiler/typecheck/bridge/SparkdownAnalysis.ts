@@ -137,6 +137,7 @@ export class SparkdownAnalysis {
   private documents = new Map<string, PlacedDocument>();
   private readonly found = new Map<string, readonly AnalysisDiagnostic[]>();
   private programNames: string | undefined;
+  private checkedVersion: number | undefined;
   private nextUnit = 0;
   private requested = 0;
   private serial: Promise<unknown> = Promise.resolve();
@@ -172,19 +173,29 @@ export class SparkdownAnalysis {
       if (superseded()) return { status: "superseded", documents: [], stats };
       const updated = await this.update(read, names, stats, request);
       if (updated && updated.status !== "ok") return this.failure(updated, stats);
-      const checked = await this.project.checkUnits(request);
-      stats.check = checked.timings;
-      if (checked.status !== "ok") return this.failure(checked, stats);
-      stats.checkedUnits = checked.checkedUnits;
-      stats.reusedUnits = checked.reusedUnits;
-      stats.parsedModules = checked.parsedModules;
-      for (const { name, diagnostics } of checked.units) this.found.set(name, diagnostics);
+      const failed = await this.checkUnits(stats, request);
+      if (failed) return failed;
       if (superseded()) return { status: "superseded", documents: [], stats };
       return { status: "ok", documents: [...this.documents.values()].map((document) => this.publish(document)), stats };
     });
   }
 
+  private async checkUnits(stats: AnalysisStats, request?: AnalysisRequest): Promise<SparkdownAnalysisResult | undefined> {
+    stats.reusedUnits = stats.units;
+    if (this.checkedVersion === this.project.projectVersion) return undefined;
+    const checked = await this.project.checkUnits(request);
+    stats.check = checked.timings;
+    if (checked.status !== "ok") return this.failure(checked, stats);
+    this.checkedVersion = this.project.projectVersion;
+    stats.checkedUnits = checked.checkedUnits;
+    stats.reusedUnits = checked.reusedUnits;
+    stats.parsedModules = checked.parsedModules;
+    for (const { name, diagnostics } of checked.units) this.found.set(name, diagnostics);
+    return undefined;
+  }
+
   private failure(outcome: AnalysisOutcome, stats: AnalysisStats): SparkdownAnalysisResult {
+    this.checkedVersion = undefined;
     return { status: outcome.status, ...(outcome.message ? { message: outcome.message } : {}), documents: [], stats };
   }
 

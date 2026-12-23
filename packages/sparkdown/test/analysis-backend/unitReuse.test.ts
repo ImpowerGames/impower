@@ -47,10 +47,12 @@ describe("work an edit causes", () => {
     const idle = await session.step();
     expect(sameAsFresh(idle)).toEqual(expect.arrayContaining([`27:24-27:33 ${TWICE}`]));
     expect(work(idle)).toEqual({ checked: 0, reused: 4, sent: 0 });
+    expect(idle.warm.result.stats).toMatchObject({ update: undefined, check: undefined });
 
     const story = await session.edit("  Alpha looks around.\n", "  Alpha looks around, then leaves.\n  Somebody knocks.\n");
     expect(sameAsFresh(story)).toEqual(expect.arrayContaining([`28:24-28:33 ${TWICE}`]));
     expect(work(story)).toEqual({ checked: 0, reused: 4, sent: 0 });
+    expect(story.warm.result.stats).toMatchObject({ update: undefined, check: undefined });
 
     const comment = await session.edit("-- one visit", "-- one more visit to the room");
     sameAsFresh(comment);
@@ -379,6 +381,21 @@ end
       "0:0-0:11 CommentDirective: Unknown comment directive 'stricter'; did you mean 'strict'?",
     ]);
     sameAsFresh(unknown);
+  });
+
+  test("a require in a unit is any and reports nothing, as today's checker reads it", async () => {
+    const session = await AnalysisSession.start(
+      strict(`scene a
+  local found = require("nowhere")
+  local n: number = found
+  local s: string = found.name
+end
+`),
+    );
+    const step = await session.step();
+    expect(sameAsFresh(step)).toEqual([]);
+    expect(currentCheckerDiagnostics(session.state)[URI]).toEqual([]);
+    expect(step.warm.types).toContain(`${URI} 5:8 any`);
   });
 
   test("Sparkdown's own expressions and statements are typed as today's checker types them", async () => {

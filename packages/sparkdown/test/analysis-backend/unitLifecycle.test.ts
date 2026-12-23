@@ -117,6 +117,20 @@ describe("what survives a failure or a removal", () => {
     expect(again.result.stats).toMatchObject({ sentUnits: 0, checkedUnits: 3 });
   });
 
+  test("an edit undone after an interrupted update still asks for the reset", async () => {
+    const analysis = await newAnalysis();
+    const state = stateOf(SOURCE);
+    await observe(analysis, state);
+    const controller = new AbortController();
+    const changed = stateOf(SOURCE.replace('greet("Alpha")', "1"), 2);
+    const interrupted = analysis.check(changed.documents, state.names, { ...DEADLINE, signal: controller.signal });
+    controller.abort();
+    expect(await interrupted).toMatchObject({ status: "cancelled", documents: [] });
+    expect(await analysis.check(state.documents, state.names, DEADLINE)).toMatchObject({ status: "requires-reset", documents: [] });
+    expect(await analysis.reset(DEADLINE)).toMatchObject({ status: "ok" });
+    expect((await observe(analysis, state)).diagnostics[URI]).toEqual(WARNINGS);
+  });
+
   test("a removed document takes its warnings with it, and returns with them", async () => {
     const other = "inmemory:///other.sd";
     const compiler = newCompiler({ [URI]: SOURCE, [other]: SOURCE });
