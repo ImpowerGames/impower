@@ -21,7 +21,7 @@ import type { LuauDocumentCache } from "./luauDocumentCache";
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { Mode } from "../luau/Module";
 import { Scope } from "../luau/Scope";
-import { follow, persist, TypeArena, TypeFun } from "../luau/Type";
+import { follow, persist, persistPack, TypeArena, TypeFun } from "../luau/Type";
 
 export interface TypecheckDiagnostic {
   start: { line: number; character: number };
@@ -179,6 +179,8 @@ export class SparkdownTypechecker {
     for (const [name, typeFun] of [...moduleScope.exportedTypeBindings, ...moduleScope.privateTypeBindings]) {
       const copy = cloneTypeFun(typeFun, cloner);
       persist(copy.type);
+      for (const { defaultValue } of copy.typeParams) if (defaultValue) persist(defaultValue);
+      for (const { defaultValue } of copy.typePackParams) if (defaultValue) persistPack(defaultValue);
       scope.privateTypeBindings.set(name, copy);
     }
     return scope;

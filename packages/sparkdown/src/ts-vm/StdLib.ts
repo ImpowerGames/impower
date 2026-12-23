@@ -4468,6 +4468,13 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
         : new MultiValue(results);
   },
 
+  "debug.console.open": (story) => {
+    story.context.host.toggleConsole(true);
+  },
+  "debug.console.close": (story) => {
+    story.context.host.toggleConsole(false);
+  },
+
   assert: (story, args) => {
     const raise = (raw: string) => {
       const message = story.errorMessageFormatter
