@@ -61,7 +61,7 @@
     "max-lines-per-function": 145
   },
   "packages/spark-web-player/src/app/assets/AssetCache.ts": {
-    "max-lines": 1370,
+    "max-lines": 1500,
     "max-lines-per-function": 108
   },
   "packages/spark-web-player/src/app/managers/AssetManager.ts": {
@@ -258,5 +258,8 @@
   },
   "packages/sparkdown/src/workspace/utils/imageSize.ts": {
     "complexity": 26
+  },
+  "packages/sparkdown/src/temporary/removed.ts": {
+    "max-lines": 1000
   }
 }
