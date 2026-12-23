@@ -378,8 +378,11 @@ describe("an edit reads only the definitions it changes again (I-411)", () => {
     const cache = new LuauDocumentCache();
     let version = 1;
     documents.set({ textDocument: { uri: MAIN, text, version, languageId: "sparkdown" } });
-    const roots = () =>
-      readDocumentUnits(documents.tree(MAIN)!, documents.get(MAIN)!.getText(), false, cache).definitions.map(({ root }) => root);
+    const roots = () => {
+      const { definitions } = readDocumentUnits(documents.tree(MAIN)!, documents.get(MAIN)!.getText(), false, cache);
+      expect(definitions).toHaveLength(2);
+      return definitions.map(({ root }) => root);
+    };
     const edit = (find: string, replacement: string) => {
       const document = documents.get(MAIN)!;
       const from = document.getText().indexOf(find);
