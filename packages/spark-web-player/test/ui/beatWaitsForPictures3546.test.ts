@@ -8,7 +8,7 @@ import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness"
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const SOURCE = `view main {
+const SOURCE = `layout main {
   stage {
     other {
       image

@@ -148,7 +148,7 @@ define color.red@dim {
   value = "rgb(4, 5, 6)"
 }
 
-view main {
+layout main {
   box.hero_named
   box.hero_referenced
   box.at_named
