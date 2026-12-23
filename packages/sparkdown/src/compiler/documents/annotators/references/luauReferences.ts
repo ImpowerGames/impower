@@ -125,8 +125,8 @@ function defineValueKind(path: SyntaxNode | null | undefined, read: ReadText): s
   const variable = parts?.length === 2 ? parts[0]!.firstChild : null;
   if (variable?.name !== "LuauVariable" || parts![1]!.firstChild?.name !== "LuauPropertyAccessor") return null;
   const kind = read(variable.from, variable.to).trim();
-  if (DEFINE_ASSET_TYPES.includes(kind)) return isPropertyValueNode(path!) ? kind : null;
-  return DEFINE_MEMBER_KINDS.includes(kind) && isDefineValueNode(path!) ? kind : null;
+  const checked = DEFINE_ASSET_TYPES.includes(kind) || DEFINE_MEMBER_KINDS.includes(kind);
+  return checked && isDefineValueNode(path!) ? kind : null;
 }
 
 function segmentName(accessor: SyntaxNode, read: ReadText): SyntaxNode | null {
