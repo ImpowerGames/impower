@@ -2,6 +2,29 @@ import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { ConstValue, JUMP_LUAU, Op } from "../../../../../program/ProgramInstructions";
 import type { Story } from "../Story";
 
+export function emitLibraryMember(
+  emitter: ProgramEmitter,
+  [library, ...members]: readonly string[],
+  emitBuiltin: () => void,
+  emitOperators: () => void = () => {},
+): void {
+  const variable = emitter.variable(library!);
+  emitter.emit(Op.GetVar, variable);
+  emitter.emit(Op.Const, 0, ConstValue.Nil);
+  emitter.emit(Op.Native, emitter.string("=="), 2);
+  const replaced = emitter.jump(Op.JumpIfFalse, JUMP_LUAU);
+  emitBuiltin();
+  const end = emitter.jump(Op.Jump);
+  emitter.bind(replaced);
+  emitter.emit(Op.GetVar, variable);
+  for (const member of members) {
+    emitter.emit(Op.Str, emitter.string(member));
+    emitter.emit(Op.Index);
+  }
+  emitOperators();
+  emitter.bind(end);
+}
+
 export class LibraryConstant {
   private _hidden = false;
 
@@ -19,9 +42,7 @@ export class LibraryConstant {
   }
 
   ResolveWith(story: Story): void {
-    this._hidden =
-      !!story.variableDeclarations.get(this.library)?.isGlobalDeclaration ||
-      story.assignsGlobally(this.library);
+    this._hidden = story.HidesLibrary(this.library);
   }
 
   get resolutionKey(): string | null {
@@ -35,21 +56,10 @@ export class LibraryConstant {
       return;
     }
     emitter.recordResolution(key);
-    emitter.emit(Op.GetVar, emitter.variable(this.library));
-    emitter.emit(Op.Const, 0, ConstValue.Nil);
-    emitter.emit(Op.Native, emitter.string("=="), 2);
-    const assigned = emitter.jump(Op.JumpIfFalse, JUMP_LUAU);
-    emitConstant();
-    const end = emitter.jump(Op.Jump);
-    emitter.bind(assigned);
-    this.emitRead(emitter);
-    emitter.bind(end);
-  }
-
-  private emitRead(emitter: ProgramEmitter): void {
-    emitter.emit(Op.GetVar, emitter.variable(this.path.join(".")));
-    for (const operator of this._operators) {
-      emitter.emit(Op.Native, emitter.string(operator), 1);
-    }
+    emitLibraryMember(emitter, this.path, emitConstant, () => {
+      for (const operator of this._operators) {
+        emitter.emit(Op.Native, emitter.string(operator), 1);
+      }
+    });
   }
 }

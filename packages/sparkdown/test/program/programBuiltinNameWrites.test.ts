@@ -87,11 +87,41 @@ describe("an edit of what a constant's library name means", () => {
 
   it("reports a constant's read of a store that takes the name, and clears it", () => {
     edited("store other = { pi = 3 }", [
-      ["store math = { pi = 3 }", [`Got ${-Math.PI} 3.`], STORE_READ],
+      ["store math = { pi = 3 }", ["Got nil 3."], STORE_READ],
       ["const math = { pi = 3 }", ["Got -3 3."], []],
-      ["store math = { pi = 3 }", [`Got ${-Math.PI} 3.`], STORE_READ],
+      ["store math = { pi = 3 }", ["Got nil 3."], STORE_READ],
       ["store other = { pi = 3 }", LIBRARY, []],
     ]);
+  });
+
+  it("reports a constant that reads an invalid one through the name, and clears it", () => {
+    edited("const math = { pi = 3 }", [
+      [
+        "store s = 1\nconst math = { pi = s }",
+        [`Got nil ${Math.PI}.`],
+        [
+          "A const must be initialized to a constant expression; `s` is not a const.",
+          "A const must be initialized to a constant expression; `math` is not a valid const.",
+        ],
+      ],
+      ["const math = { pi = 3 }", ["Got -3 3."], []],
+    ]);
+  });
+
+  it("reports a constant that reads a function through the name, and one built on it", () => {
+    const s = programSession(
+      "function other() return 1 end\nconst half = math.pi\nconst double = half * 2\nscene start\n  Got {double}.\nend\n",
+    );
+    s.edit("function other", "function math");
+    sameAsCold(s);
+    expect(errorsOf(s.program).map(([, message]) => message)).toEqual([
+      ...STORE_READ,
+      "A const must be initialized to a constant expression; `half` is not a valid const.",
+    ]);
+    s.edit("function math", "function other");
+    sameAsCold(s);
+    expect(errorsOf(s.program)).toEqual([]);
+    expect(shown(s)).toEqual([`Got ${2 * Math.PI}.`]);
   });
 
   it.each(["const math = { pi = a }\nconst a = math.pi", "const a = math.pi\nconst math = { pi = a }"])(
@@ -118,11 +148,66 @@ describe("an edit of what a constant's library name means", () => {
   });
 });
 
+describe("a call of a library's function", () => {
+  const calls = (write: string) =>
+    `function change()\n  ${write}\nend\nscene start\n  & change()\n  Got {math.floor(1.5)} {table.concat({ 1, 2 })} {math.random(1, 1)}.\nend\n`;
+  const REPLACED =
+    'local own = function() return "own" end; math = { floor = own, random = own }; table = { concat = own }';
+
+  it("calls the builtin directly in a script that does not take the library's name", () => {
+    const compiled = JSON.stringify(describeRoot(compileScript(calls("other = {}")).program.chunks!));
+    expect(compiled).toContain("Native math.floor/1 flags 1");
+    expect(compiled).toContain("CallStd table.concat/1");
+    expect(compiled).toContain("CallStd math.random/2");
+    expect(compiled).not.toContain("CallValue");
+    expect(compiled).not.toContain("GetVar");
+  });
+
+  it("reaches the builtin until the assignment runs and nothing after it when the member is missing, through saves", () => {
+    const { program } = compileScript(
+      [
+        "function change()",
+        '  math = { abs = function() return "own" end }',
+        "end",
+        "function floors() return (pcall(function() return math.floor(2.5) end)) end",
+        "scene start",
+        "  Got {math.floor(2.5)}.",
+        "  Before {floors()}.",
+        "  & change()",
+        "  After {math.abs(1)} {floors()}.",
+        "  Later {math.abs(1)} {floors()}.",
+        "end",
+        "",
+      ].join("\n"),
+    );
+    let story = new ProgramStory(program.chunks!);
+    const lines: string[] = [];
+    while (story.canContinue) {
+      lines.push(story.Continue()!.trim());
+      const save = story.state.ToJson();
+      story = new ProgramStory(program.chunks!);
+      story.state.LoadJson(save);
+    }
+    expect(lines.filter(Boolean)).toEqual(["Got 2.", "Before true.", "After own false.", "Later own false."]);
+  });
+
+  it("compiles as a cold compile does when an edit takes the library's name and gives it back", () => {
+    const s = programSession(calls(NOTHING));
+    expect(shown(s)).toEqual(["Got 1 12 1."]);
+    s.edit(NOTHING, REPLACED);
+    sameAsCold(s);
+    expect(shown(s)).toEqual(["Got own own own."]);
+    s.edit(REPLACED, NOTHING);
+    sameAsCold(s);
+    expect(shown(s)).toEqual(["Got 1 12 1."]);
+  });
+});
+
 describe("a constant's compiled read", () => {
   const compiled = (write: string) => JSON.stringify(describeRoot(compileScript(script(write)).program.chunks!));
 
   it("names the library only in a script that writes the library's name", () => {
-    expect(compiled(NOTHING)).not.toContain("math.pi");
-    expect(compiled("math = { pi = 3 }")).toContain("math.pi");
+    expect(compiled(NOTHING)).not.toContain("GetVar math");
+    expect(compiled("math = { pi = 3 }")).toContain("GetVar math");
   });
 });

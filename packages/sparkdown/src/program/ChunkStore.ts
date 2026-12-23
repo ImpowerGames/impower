@@ -3848,7 +3848,7 @@ export const resolutionsOf = (
       out.push(obj.resolutionKey);
       watch?.(obj, readAssignment);
     }
-    if (obj instanceof FunctionCall && (obj.isUserCall || obj.namesGlobalBuiltin)) {
+    if (obj instanceof FunctionCall && (obj.isUserCall || obj.builtinPath)) {
       const key = obj.resolutionKey;
       if (key !== null) {
         out.push(key);

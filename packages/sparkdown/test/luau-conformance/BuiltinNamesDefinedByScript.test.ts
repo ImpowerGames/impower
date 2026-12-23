@@ -133,6 +133,71 @@ end
   ]);
 });
 
+describe("a call of a library's function when the script takes the library's name", () => {
+  passes([
+    [
+      "calls the assigned library's member once the assignment has run",
+      `local call = function()
+  return math.floor(1.5), table.concat({ 1, 2 }), string.upper("a"), math.random(1, 1)
+end
+local floor, joined, upper, random = call()
+assert(floor == 1 and joined == "12" and upper == "A" and random == 1)
+local own = function(name) return function(...) return name .. select("#", ...) end end
+math = { floor = own("floor"), random = own("random") }
+table = { concat = own("concat") }
+string = { upper = own("upper") }
+floor, joined, upper, random = call()
+assert(floor == "floor1" and joined == "concat1" and upper == "upper1" and random == "random2")`,
+    ],
+    [
+      "calls nothing when the assigned library has no such member",
+      `string = {}
+local ok = pcall(function() return string.upper("a") end)
+assert(not ok)`,
+    ],
+    [
+      "calls the member of a parameter and of a local",
+      `local own = { upper = function(s) return "own" .. s end }
+local function f(string) return string.upper("a") end
+local function g() local string = own return string.upper("b") end
+assert(f(own) == "owna" and g() == "ownb" and string.upper("c") == "C")`,
+    ],
+  ]);
+
+  shows([
+    [
+      "calls the member of a library stored in the globals table and leaves a colon call",
+      `scene start
+  Got {string.upper("a")}.
+  & _G.string = { upper = function(s) return "own " .. s end }
+  Got {string.upper("a")} {("a"):upper()}.
+end
+`,
+      ["Got A.", "Got own a A."],
+    ],
+    [
+      "calls the member of a declared global",
+      `store string = { upper = function(s) return "own " .. s end }
+scene start
+  Got {string.upper("a")}.
+end
+`,
+      ["Got own a."],
+    ],
+    [
+      "calls nothing through a top-level function of the library's name",
+      `function string() return 1 end
+function math() return 1 end
+function attempt(f) return (pcall(f)) end
+scene start
+  Got {attempt(function() return string.upper("a") end)} {attempt(function() return math.pi end)}.
+end
+`,
+      ["Got false false."],
+    ],
+  ]);
+});
+
 describe("a call by the name of a builtin the script assigns", () => {
   passes([
     ["calls the new value later in the same function", `type = ${NEW}\nassert(type(1) == "new")`],

@@ -562,6 +562,9 @@ function resolveStdlibMethodCall(
   if (builtin) {
     validateStdLibDeprecation(builtin, rangeOf(func.location, ctx), ctx);
     const builtinCall = new FunctionCall(new Identifier(builtin), args);
+    if (!isColonForm && builtin === `${receiverName}.${methodName}`) {
+      builtinCall.builtinPath = builtin.split(".");
+    }
     const lowered =
       receiverName === "count" && methodName === "visited"
         ? new BinaryExpression(builtinCall, new NumberExpression(0, "int"), ">")

@@ -68,6 +68,15 @@ export class ConstantDeclaration extends ParsedObject {
     return this._libraryConstants;
   }
 
+  get dependencies(): string[] {
+    return [
+      ...this.referencedNames,
+      ...this.libraryConstants
+        .map(({ library }) => library)
+        .filter((library) => library !== this.constantName),
+    ];
+  }
+
   // A constant runs nothing where it is written; it initializes with the
   // globals (see `VariableAssignment.EmitProgram`).
   public override EmitProgram(_emitter: ProgramEmitter): void {}
@@ -91,23 +100,11 @@ export class ConstantDeclaration extends ParsedObject {
       );
     }
 
-    for (const { library, path } of this.libraryConstants) {
-      if (
-        context.variableDeclarations.get(library)?.isGlobalDeclaration &&
-        !context.constants.has(library)
-      ) {
-        this.Error(
-          `A const must be initialized to a constant expression; \`${path.join(".")}\` is not a const.`,
-          this.identifier,
-        );
-      }
-    }
-
     // Reading a constant that itself couldn't be registered (cycle member, or
     // transitively invalid) is the same failure one step removed. Reporting
     // it here means every member of a bad chain gets a diagnostic instead of
     // only the one where the problem was first detected.
-    const invalidRefs = this.referencedNames.filter(
+    const invalidRefs = this.dependencies.filter(
       (name) =>
         name !== this.constantName && context.unregisterableConstants.has(name),
     );

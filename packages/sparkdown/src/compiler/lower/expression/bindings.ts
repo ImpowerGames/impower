@@ -24,7 +24,7 @@ export function makeGlobalFunctionCall(
     validateStdLibDeprecation(resolved, range, ctx);
   }
   const call = new FunctionCall(new Identifier(resolved), args);
-  call.namesGlobalBuiltin = true;
+  call.builtinPath = [resolved];
   return call;
 }
 
