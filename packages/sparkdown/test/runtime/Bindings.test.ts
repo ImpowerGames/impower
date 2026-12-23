@@ -72,4 +72,17 @@ describe("Bindings (ported from inkjs)", () => {
     expect(ctx.story.ContinueMaximally()).toBe("One Two\n");
     expect(calls).toBe(1);
   });
+
+  test("an external call between two lines runs once, after the first line shows", (context) => {
+    const ctx = makeRuntimeStoryFromFile("bindings", "lookup-safe-or-not", context);
+    expect(ctx.errorMessages).toEqual([]);
+    let calls = 0;
+    ctx.story.BindExternalFunction("myAction", () => {
+      calls++;
+    });
+    expect(ctx.story.Continue()).toBe("One\n");
+    expect(calls).toBe(0);
+    expect(ctx.story.ContinueMaximally()).toBe("Two\n");
+    expect(calls).toBe(1);
+  });
 });

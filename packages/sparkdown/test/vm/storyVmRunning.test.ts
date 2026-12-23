@@ -299,6 +299,94 @@ describe("the story VM's running operations over ProgramStory", () => {
     expect(overran.diagnostics.at(-1)).toMatchObject({ severity: "error" });
   });
 
+  test("divides a run's lists where runs of one instruction divide them", () => {
+    const source = script(
+      "store t = {3, 1, 2}",
+      "store held = nil",
+      "store v = nil",
+      "store n = 0",
+      "",
+      "function less(a, b)",
+      "  return a < b",
+      "end",
+      "",
+      "function deep(k)",
+      "  local ok = pcall(function()",
+      "    if k > 0 then",
+      "      deep(k - 1)",
+      "    end",
+      "    held(t, function(a, b)",
+      "      local joined = __unjoined()",
+      "      local missing = nil",
+      "      return missing.name",
+      "    end)",
+      "  end)",
+      "  n = n + 1",
+      "  return ok",
+      "end",
+      "",
+      "scene start",
+      "  & held = table.sort",
+      "  & held({2, 1}, less)",
+      "  & v = setmetatable({}, { __add = less })",
+      "  & deep(2)",
+      "  & local joined = __unjoined()",
+      "  Shown {n}.",
+      "  & held = less",
+      "  & held(1, 2)",
+      "  for i, x in ipairs(t) do",
+      "    n = n + x",
+      "  end",
+      "  -> aside ->",
+      "  & local again = __unjoined()",
+      "  & n = missing.name",
+      "  Never.",
+      "end",
+      "",
+      "scene aside",
+      "  & n = n + 1",
+      "  ->->",
+      "end",
+    );
+    const whole = vmOf(source).vm;
+    const single = vmOf(source).vm;
+    let ended = false;
+    let shared = 0;
+    let raised = 0;
+    while (!ended) {
+      const run = whole.run({ recordExecuted: true });
+      const { executed, diagnostics } = run.instructionStarts;
+      const alone: { executed: readonly number[]; diagnostics: readonly string[] }[] = [];
+      let stop;
+      do {
+        const one = single.run({ steps: 1, recordExecuted: true });
+        expect(one.instructionStarts).toEqual({ executed: [0], diagnostics: [0] });
+        alone.push({ executed: one.executed, diagnostics: one.diagnostics.map(({ message }) => message) });
+        shared += one.executed.length > 1 ? 1 : 0;
+        raised += one.diagnostics.length;
+        stop = one.stop;
+      } while (stop.kind === "stepLimit");
+      expect(
+        executed.map((start, index) => ({
+          executed: run.executed.slice(start, executed[index + 1]),
+          diagnostics: run.diagnostics.slice(diagnostics[index], diagnostics[index + 1]).map(({ message }) => message),
+        })),
+      ).toEqual(alone);
+      expect(stop).toEqual(run.stop);
+      ended = run.stop.kind === "ended";
+    }
+    expect(shared).toBeGreaterThan(1);
+    expect(raised).toBeGreaterThan(3);
+  });
+
+  test("leaves the starts empty unless the run lists what it executed", () => {
+    const none = { executed: [], diagnostics: [] };
+    const { vm } = vmOf(MENU);
+    expect(vm.run().instructionStarts).toEqual(none);
+    vm.run();
+    expect(vm.run({ recordExecuted: true }).instructionStarts).toEqual(none);
+  });
+
   test("stops at the call-depth limit and lists the stack", () => {
     const { vm } = vmOf(
       script(

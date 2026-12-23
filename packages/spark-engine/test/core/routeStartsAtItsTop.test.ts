@@ -84,7 +84,7 @@ const run = (game: any, start: () => void) => {
   const text: string[] = [];
   for (let guard = 0; guard < 1000; guard += 1) {
     const result = game.vm.run({
-      tunnelAtBase: game._tunnelEndsAtBase ? "end" : "error",
+      tunnelAtBase: game._runner._tunnelEndsAtBase ? "end" : "error",
     });
     errors.push(...result.diagnostics.map((diagnostic: any) => diagnostic.message));
     const stop = result.stop;
