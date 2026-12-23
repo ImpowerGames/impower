@@ -19,7 +19,11 @@ You do not have to remember the table to comment out a line. Press Ctrl+/ (Cmd+/
 `//` comments out the rest of its line, on a line of its own or after some text. `/*` and `*/` comment out everything between them, on one line or over several.
 
 ```sparkdown
-scene Cellar
+define character.RAFFLES {
+  name = "Raffles"
+}
+
+scene start
   // note: the lamp goes out in the next scene
   The stairs creak. // note: play the creak here
   /* note: these lines wait for the art
@@ -39,7 +43,7 @@ Leave a space after `//`, or end the line there. Without the space it is text, w
 In story text, `--` is a dash and is shown to the player, wherever it stands in the line:
 
 ```sparkdown
-scene Doorway
+scene start
   -- I never said that.
   She stopped -- and turned.
 end
@@ -55,7 +59,7 @@ A line such as `& x = 1` or `store x = 1` is a story line that holds Luau code. 
 store coins = 1 -- note: the price of a ticket
 // store coins = 50
 
-scene Station
+scene start
   // & coins = 20
   & coins = 5 -- note: found on the bench
   & coins = coins --[[ note: the fare ]] - 2
@@ -74,7 +78,7 @@ After `then`, `else`, `do` or `choose`, and after the `end` of such a block, the
 ```sparkdown
 store coins = 5
 
-scene Station
+scene start
   // note: enough for a ticket
   if coins > 3 then /* note: two tickets */
     // note: the guard is asleep
@@ -101,7 +105,7 @@ function fare() -- note: in coins
   return 3
 end -- note: the same every day
 
-scene Station -- note: act one
+scene start -- note: act one
   The fare is {fare()} coins.
 end
 
@@ -142,7 +146,7 @@ function total()
   return sum
 end
 
-scene Station
+scene start
   Both tickets cost {total()} coins.
 end
 ```

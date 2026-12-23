@@ -203,7 +203,11 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
   test("is offered beside a fix the diagnostic already has, which stays the preferred one", () => {
     const text = inFunction("local total = 4", "local x = 1 // totel", "print(x + total)");
     const document = TextDocument.create(MAIN, "sparkdown", 1, text);
-    const actions = getCodeActions(document, diagnosticsOf(text, MAIN), undefined, undefined, treeOf(text, MAIN));
+    const diagnostics = diagnosticsOf(text, MAIN).map((diagnostic) => ({
+      ...diagnostic,
+      data: { closeMatch: { name: "totel", match: "total" }, expect: "totel" },
+    }));
+    const actions = getCodeActions(document, diagnostics, undefined, undefined, treeOf(text, MAIN));
     expect(actions.map(({ title, isPreferred }) => [title, isPreferred])).toEqual([
       ["Use total instead", true],
       [SLASH_COMMENT_FIX_TITLE, false],
@@ -223,6 +227,7 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     Object.assign(workspace, {
       _documents: documents,
       _entryPrograms: new Map([[uri, program]]),
+      _programStates: new Map(),
       _watchedFiles: new Map([[uri, {}]]),
     });
     const at = text.indexOf("//");

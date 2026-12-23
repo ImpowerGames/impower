@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { GUIDE_DIR, guideExamples } from "./guideExamples";
 
@@ -45,12 +46,12 @@ function shownLines(program: ReturnType<typeof compile>["program"]): string[] {
 const EXAMPLES: { teaches: string; startsWith: string; shown: string[]; declared?: Record<string, unknown> }[] = [
   {
     teaches: "`//` and `/* */` in the story",
-    startsWith: "scene Cellar",
+    startsWith: "define character.RAFFLES {\n  name",
     shown: ["The stairs creak.", "Mind your head.", "The door is locked."],
   },
   {
     teaches: "`--` in the story is a dash",
-    startsWith: "scene Doorway",
+    startsWith: "scene start",
     shown: ["-- I never said that.", "She stopped -- and turned."],
   },
   {
@@ -65,7 +66,7 @@ const EXAMPLES: { teaches: string; startsWith: string; shown: string[]; declared
   },
   {
     teaches: "first lines of scenes, functions and defines",
-    startsWith: "define character.raffles",
+    startsWith: "define character.raffles { --",
     shown: ["The fare is 3 coins."],
     declared: { character: { raffles: { name: "Raffles" } } },
   },
@@ -104,7 +105,7 @@ describe("the Comments guide chapter (#3153)", { timeout: 600000 }, () => {
     "%s: nothing is reported and no comment is shown",
     (_, { shown, declared }, i) => {
       const { program, diagnostics } = compile(examples[i]!.code);
-      expect(diagnostics.filter((d) => !d.includes("no `scene start`"))).toEqual([]);
+      expect(diagnostics).toEqual(shown.length > 0 ? [] : [`1: [1] ${NO_START_SCENE_MESSAGE}`]);
       expect(shownLines(program)).toEqual(shown);
       if (declared) {
         expect(program.context).toMatchObject(declared);
