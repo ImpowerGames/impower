@@ -51,9 +51,7 @@ print(held.say(12))`,
     expect(result.errorMessages).toEqual([]);
     expect(result.warningMessages.filter((m) => m.includes("Cannot find"))).toEqual([]);
     expect(result.returnedOK).toBe(true);
-    expect(result.output).toContain("functionfunctionfunctionfunction");
-    expect(result.output).toContain("number");
-    expect(result.output).toContain("12");
+    expect(result.printed).toEqual(["functionfunctionfunctionfunction", "number", "12"]);
   });
 
   test("reads the function assigned to its name without a warning", (context) => {
