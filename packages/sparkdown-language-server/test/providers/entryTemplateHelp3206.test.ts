@@ -6,7 +6,7 @@ import { compileProject, complete } from "./completionHarness";
 
 const URI = "file:///proj/main.sd";
 
-const program = compileProject(`view phone {
+const program = compileProject(`layout phone {
   stream {
     template.dialogue.bubble { text }
   }
@@ -40,7 +40,7 @@ const messagesOf = (source: string) =>
 
 describe("editor help for the template element (#3206)", { timeout: 60000 }, () => {
   it("offers template directly inside a stream, with a kind to fill in", () => {
-    const item = complete("view log {\n  stream {\n    tem@0\n  }\n}\n", { program }).items.find(
+    const item = complete("layout log {\n  stream {\n    tem@0\n  }\n}\n", { program }).items.find(
       (i) => i.label === "template",
     );
     expect(item).toBeDefined();
@@ -49,26 +49,26 @@ describe("editor help for the template element (#3206)", { timeout: 60000 }, () 
   });
 
   it("offers template directly inside a cast, with an entry name to fill in", () => {
-    const item = complete("view main {\n  stage {\n    cast {\n      tem@0\n    }\n  }\n}\n", { program }).items.find(
+    const item = complete("layout main {\n  stage {\n    cast {\n      tem@0\n    }\n  }\n}\n", { program }).items.find(
       (i) => i.label === "template",
     );
     expect(item?.insertText).toBe("template.${1:actor} {\n\t$0\n}");
   });
 
   it("offers template inside a stream written on one line with its view", () => {
-    const item = complete("view inline { stream { tem@0 } }\n", { program }).items.find((i) => i.label === "template");
+    const item = complete("layout inline { stream { tem@0 } }\n", { program }).items.find((i) => i.label === "template");
     expect(item?.insertText).toBe("template.${1:dialogue} {\n\t$0\n}");
   });
 
   it("offers template inside a stream after a comment that holds a closing brace", () => {
-    const item = complete("view log {\n  stream {\n    -- a closing } in a note\n    tem@0\n  }\n}\n", { program }).items.find(
+    const item = complete("layout log {\n  stream {\n    -- a closing } in a note\n    tem@0\n  }\n}\n", { program }).items.find(
       (i) => i.label === "template",
     );
     expect(item?.insertText).toBe("template.${1:dialogue} {\n\t$0\n}");
   });
 
   it("describes #variant by where it is written, as the warnings do", async () => {
-    const source = `view phone {
+    const source = `layout phone {
   stream {
     template.dialogue #variant=receive { dots #variant=left { text } }
   }
@@ -94,21 +94,21 @@ describe("editor help for the template element (#3206)", { timeout: 60000 }, () 
 
   it("does not offer template outside a stream or a cast, or inside a template", () => {
     for (const source of [
-      "view log {\n  tem@0\n}\n",
-      "view log {\n  frame {\n    tem@0\n  }\n}\n",
-      "view log {\n  stream {\n    template.dialogue {\n      tem@0\n    }\n  }\n}\n",
+      "layout log {\n  tem@0\n}\n",
+      "layout log {\n  frame {\n    tem@0\n  }\n}\n",
+      "layout log {\n  stream {\n    template.dialogue {\n      tem@0\n    }\n  }\n}\n",
     ]) {
       expect(complete(source, { program }).items.some((i) => i.label === "template"), source).toBe(false);
     }
   });
 
   it("describes template on hover", async () => {
-    const source = "view phone {\n  stream {\n    template.dialogue { text }\n  }\n}\n";
+    const source = "layout phone {\n  stream {\n    template.dialogue { text }\n  }\n}\n";
     expect(await hoverAt(source, "template.")).toEqual({ value: TEMPLATE_ELEMENT_DESCRIPTION, marked: "template" });
   });
 
   it("reports the template warnings to the editor", () => {
-    const found = messagesOf(`view phone {
+    const found = messagesOf(`layout phone {
   stream {
     dialogue.bubble { text }
     template.bubble { text }

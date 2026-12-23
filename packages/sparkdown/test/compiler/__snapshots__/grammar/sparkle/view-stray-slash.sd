@@ -1,4 +1,4 @@
-view main {
+layout main {
   // own line
   //glued {name} text
   text "Hi" // tail
@@ -24,4 +24,5 @@ view main {
       "Hi"
   end
   gap = 8 // 2
+  image #src=https://example.com/a.png .wide
   text "Last" // end }

@@ -49,7 +49,7 @@ const AROUND = `compose {
   status.bar { image }
   ghost.outgoing { image }`;
 
-const phone = (stream: string, around = AROUND) => `view phone {
+const phone = (stream: string, around = AROUND) => `layout phone {
   ${stream}
   ${around}
 }
@@ -476,7 +476,7 @@ describe("`#from` follows a story variable (I-3761)", () => {
 
 test("an entry added as its view closes among lines another view gathers keeps what the story said at the close (I-3761)", async () => {
   const views = `${phone(thread("#add=after #from={origin}", "#advance=auto"))}
-view log {
+layout log {
   stream.history #advance=auto {
     template.dialogue { text }
     template.action { text }

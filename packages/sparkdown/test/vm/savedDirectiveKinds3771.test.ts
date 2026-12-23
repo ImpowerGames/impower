@@ -4,7 +4,7 @@ import { JsonSerialisation } from "../../src/ts-vm/JsonSerialisation";
 import { PartMark, partsOf } from "../../src/ts-vm/PartsValue";
 import { runToStop, script, vmOf } from "./storyVmHarness";
 
-const VIEW = ["view hud {", '  text "HUD"', "}"];
+const VIEW = ["layout hud {", '  text "HUD"', "}"];
 const QUOTE = `${String.fromCharCode(92)}"`;
 const kind = (name: string) => `kind${QUOTE}:${QUOTE}${name}${QUOTE}`;
 

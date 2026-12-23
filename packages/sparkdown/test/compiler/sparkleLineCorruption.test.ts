@@ -36,7 +36,7 @@ describe("a trailing comment on a control-block opener", () => {
     test(`${label} keeps the block body and the lines after it`, () => {
       const src =
         `store ok = true\nstore other = true\nstore n = 1\nstore rows = { 1 }\n` +
-        `view main {\n${body}  text "after"\n}\n`;
+        `layout main {\n${body}  text "after"\n}\n`;
       const main = views(src)?.main;
       const flat = JSON.stringify(main);
       expect(flat).toContain("inside");
@@ -49,7 +49,7 @@ describe("a trailing comment on a control-block opener", () => {
 describe("an interpolated #prop does not become the element's content", () => {
   test("`text #label=\"…{x}…\"` renders no content of its own", () => {
     const main = views(`store c = 7
-view main {
+layout main {
   text #label="HP: {c}"
 }
 `)?.main;
@@ -60,7 +60,7 @@ view main {
 
   test("authored content wins over an interpolated prop written before it", () => {
     const main = views(`store c = 7
-view main {
+layout main {
   text #label="HP: {c}" "Real content"
 }
 `)?.main;
@@ -70,7 +70,7 @@ view main {
 
   test("content written before the prop is unaffected", () => {
     const main = views(`store c = 7
-view main {
+layout main {
   text "Real content" #label="HP: {c}"
 }
 `)?.main;
@@ -80,7 +80,7 @@ view main {
 
 describe("escape sequences in element content", () => {
   test("`\\\"` inside double-quoted content becomes a quote", () => {
-    const main = views(`view main {
+    const main = views(`layout main {
   text "say \\"hi\\""
 }
 `)?.main;
@@ -88,7 +88,7 @@ describe("escape sequences in element content", () => {
   });
 
   test("single-quoted content still carries its quotes literally", () => {
-    const main = views(`view main {
+    const main = views(`layout main {
   text 'say "hi"'
 }
 `)?.main;
@@ -100,7 +100,7 @@ describe("a bare event handler followed by a comment", () => {
   test("`@click=use -- note` is still a ref to `use`", () => {
     const main = views(`function use()
 end
-view main {
+layout main {
   button "C" @click=use -- note
 }
 `)?.main;
@@ -113,7 +113,7 @@ view main {
   test("`@click=use(1)` is still a call", () => {
     const main = views(`function use(n)
 end
-view main {
+layout main {
   button "C" @click=use(1)
 }
 `)?.main;
@@ -125,7 +125,7 @@ describe("a handler written before the content string", () => {
   test("`button @click=f \"Press\"` keeps both the label and the handler", () => {
     const main = views(`function on_click()
 end
-view main {
+layout main {
   button @click=on_click "Press"
 }
 `)?.main;
@@ -139,7 +139,7 @@ view main {
   test("`@click=f(1, \"x\")` still parses as one call", () => {
     const main = views(`function f(a, b)
 end
-view main {
+layout main {
   button "P" @click=f(1, "x")
 }
 `)?.main;

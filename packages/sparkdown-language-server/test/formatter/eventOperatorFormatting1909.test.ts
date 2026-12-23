@@ -8,7 +8,7 @@ const script = (value: string) =>
     "  return x",
     "end",
     "",
-    "view first {",
+    "layout first {",
     `  row { button @click=${value} .wide "Over"; text "after" }`,
     "}",
     "",

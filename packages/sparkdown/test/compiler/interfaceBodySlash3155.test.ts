@@ -79,20 +79,20 @@ describe("a `//` no interface body reads", () => {
     ["with braces of its own, before the `{`", 'row #child_gap=16 // {n} {\n    text "Hi"\n  }', "// {n}"],
     ["before the `{` of a one-line block", 'row // 2 { text "Hi" }\n  text "Bye"', "// 2"],
   ])("is an error %s, and the rest compiles as if it were not there", (_, body, at) => {
-    const source = `view hud {\n  ${body}\n}\n`;
+    const source = `layout hud {\n  ${body}\n}\n`;
     expect(compiled(source).reports).toEqual(stray(at));
     expect(tree(source)).toEqual(tree(source.replace(at, " ".repeat(at.length))));
   });
 
   test("leaves the `{` after it to open the element's block", () => {
-    const [row, text] = tree('view hud {\n  row #child_gap=16 // 2 {\n    text "Hi"\n  }\n  text "Bye"\n}\n');
+    const [row, text] = tree('layout hud {\n  row #child_gap=16 // 2 {\n    text "Hi"\n  }\n  text "Bye"\n}\n');
     expect(row.tag).toBe("row");
     expect(row.children.map((child: any) => child.tag)).toEqual(["text"]);
     expect(text.tag).toBe("text");
   });
 
   test("leaves the `}` of a body written on its line", () => {
-    const source = 'view hud { text "Hi" // tail }\n';
+    const source = 'layout hud { text "Hi" // tail }\n';
     expect(compiled(source).reports).toEqual(stray("// tail"));
   });
 });
@@ -104,7 +104,7 @@ test.each([
   ["a URL that ends in its `//`", "image #src=https:// .wide", "https://"],
   ["a path", "image #src=a//b.png", "a//b.png"],
 ])("a `//` in %s is text of an attribute's unquoted value", (_, line, value) => {
-  const source = `view hud {\n  ${line}\n  text "Bye"\n}\n`;
+  const source = `layout hud {\n  ${line}\n  text "Bye"\n}\n`;
   expect(compiled(source).reports).toEqual([]);
   const [image, text] = tree(source);
   expect(image.props.src.value).toBe(value);
@@ -113,15 +113,15 @@ test.each([
 
 test("a `//` in an expression of an interface body is floor division", () => {
   const source =
-    'view hud {\n  if n // 2 > 1 then\n    row #child_gap={n // 2} {\n      text "Half {n // 2}"\n    }\n  end\n}\n';
+    'layout hud {\n  if n // 2 > 1 then\n    row #child_gap={n // 2} {\n      text "Half {n // 2}"\n    }\n  end\n}\n';
   expect(compiled(source).reports).toEqual([]);
 });
 
 test("`--` and `--[[ ]]` are comments in an interface body", () => {
   const source =
-    'view hud {\n  -- note\n  --[[ block ]]\n  text "Hi" -- tail\n  row --[[ mid ]] {\n    text "Bye" --[[ tail ]]\n  }\n}\n';
+    'layout hud {\n  -- note\n  --[[ block ]]\n  text "Hi" -- tail\n  row --[[ mid ]] {\n    text "Bye" --[[ tail ]]\n  }\n}\n';
   expect(compiled(source).reports).toEqual([]);
-  expect(tree(source)).toEqual(tree('view hud {\n  text "Hi"\n  row {\n    text "Bye"\n  }\n}\n'));
+  expect(tree(source)).toEqual(tree('layout hud {\n  text "Hi"\n  row {\n    text "Bye"\n  }\n}\n'));
 });
 
 describe("a `//` in a `define` body", () => {

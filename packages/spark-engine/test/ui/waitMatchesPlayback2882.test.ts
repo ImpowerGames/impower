@@ -26,12 +26,12 @@ define transition.only_in {
 define transition.only_out {
   on_hide = animation.late_out
 }
-view main {
+layout main {
   backdrop { image }
   textbox { dialogue #clear { text } }
 }
-view inventory { bag { text "Bag" } }
-view other { text "Other" }
+layout inventory { bag { text "Bag" } }
+layout other { text "Other" }
 scene start
   Hi.
 end

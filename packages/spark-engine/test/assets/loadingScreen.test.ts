@@ -14,7 +14,7 @@ const ASSETS: File[] = [
   },
 ];
 
-const STORY = `view menu {
+const STORY = `layout menu {
   text "Menu"
 }
 
@@ -110,7 +110,7 @@ describe("the loading layout", () => {
 
   it("publishes its progress through game.loading, which a replaced layout can bind", async () => {
     const h = createHarness(
-      `view loading {
+      `layout loading {
   text "Loading {game.loading.percent}%"
 }
 
