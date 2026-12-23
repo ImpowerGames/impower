@@ -1,4 +1,6 @@
 import { Expression } from "./Expression";
+import type { LibraryConstant } from "./LibraryConstant";
+import type { Story } from "../Story";
 import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import { ParsedObject } from "../Object";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
@@ -13,6 +15,7 @@ import {
 export class NumberExpression extends Expression {
   public value: number | boolean;
   public subtype: "int" | "float" | "bool";
+  public library: LibraryConstant | null = null;
 
   constructor(value: number | boolean, subtype: "int" | "float" | "bool") {
     super();
@@ -43,7 +46,20 @@ export class NumberExpression extends Expression {
   public override PrepareIntoContainer(): void {
   }
 
+  public override ResolveWith(context: Story): void {
+    super.ResolveWith(context);
+    this.library?.ResolveWith(context);
+  }
+
   public override EmitExpression(emitter: ProgramEmitter): void {
+    if (this.library) {
+      this.library.Emit(emitter, () => this.emitConstant(emitter));
+    } else {
+      this.emitConstant(emitter);
+    }
+  }
+
+  private emitConstant(emitter: ProgramEmitter): void {
     if (this.isBool()) {
       emitter.emit(
         Op.Const,

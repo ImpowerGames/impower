@@ -32,6 +32,9 @@ const FOR_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
 const FOR_NODES = nodeNameSet(["LuauForLoop", "LuauSparkdownForLoop", "LuauSparkdownExplicitLoop"]);
 
 function coerceNumericBound(expr: Expression): Expression {
+  if (expr instanceof NumberExpression && expr.library) {
+    expr.library = expr.library.withOperator("tonumber");
+  }
   const isNumeric =
     expr instanceof NumberExpression ||
     (expr instanceof UnaryExpression &&

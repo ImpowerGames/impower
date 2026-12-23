@@ -12,7 +12,7 @@ import {
 } from "../expression/lowerExpression";
 import { reportReadingErrors } from "../expression/lowerFunction";
 import { readExpressionAst } from "../luau/luauAst";
-import { identifierAt, stampDebugMetadata } from "../weave/debugMetadata";
+import { identifierAt, placeReports } from "../weave/debugMetadata";
 
 export function lowerTagContent(
   tagContent: SyntaxNode,
@@ -49,7 +49,7 @@ export function lowerTagContent(
       }
       const expr = lowerExpressionFromContainer(child, ctx);
       if (expr) {
-        stampDebugMetadata([expr], child.from, child.to, ctx);
+        placeReports([expr], child.from, child.to, ctx);
         segs.push({ kind: "expr", expr });
       }
       cursor = child.to;
@@ -67,7 +67,7 @@ export function lowerTagContent(
     if (seg.kind === "ref") {
       const { variable } = seg;
       const ref = new VariableReference([identifierAt(variable, ctx)]);
-      stampDebugMetadata([ref], variable.from, variable.to, ctx);
+      placeReports([ref], variable.from, variable.to, ctx);
       ref.outputWhenComplete = true;
       out.push(ref);
     } else if (seg.kind === "expr") {

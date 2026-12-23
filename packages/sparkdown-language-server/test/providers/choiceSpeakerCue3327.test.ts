@@ -135,10 +135,8 @@ end
     "inner text": ["* BUNNY [send]: [Wait] @1", "* BUNNY [send]: [Wait] RA@1", "* BUNNY [send]: Pick [Wait] th@1"],
   };
 
-  const BLANK_CODE_POSITIONS = [
+  const AFTER_OPERAND_POSITIONS = [
     "* if (ready @1) Pick",
-    "* if (not @1) Pick",
-    "* if (ready or @1) Pick",
     "* (lbl) if (ready @1) BUNNY: Pick",
     "* Pick {ready @1}",
     "* BUNNY [send]: Pick {ready @1}",
@@ -148,6 +146,7 @@ end
     "* Pick .. plural(ready @1) | a | b ..",
     "* Pick <wait=ready @1>",
   ];
+  const OPERAND_POSITIONS = ["* if (not @1) Pick", "* if (ready or @1) Pick"];
 
   const BLOCKS = ["if ready then", "for i = 1, 1 do", "while ready do", "do"];
 
@@ -177,11 +176,17 @@ end
       },
     );
 
-    test("completion at a blank place in code inside a choice option offers the logical keywords", () => {
-      for (const line of BLANK_CODE_POSITIONS) {
-        expect(complete(nestedScene(block, line), { program }).labels, line).toEqual(
-          expect.arrayContaining(["and", "or", "not"]),
-        );
+    test("completion after an operand in code inside a choice option offers `and` and `or`", () => {
+      for (const line of AFTER_OPERAND_POSITIONS) {
+        expect(complete(nestedScene(block, line), { program }).labels, line).toEqual(["and", "or"]);
+      }
+    });
+
+    test("completion where code inside a choice option expects an operand offers `not` and the names in scope", () => {
+      for (const line of OPERAND_POSITIONS) {
+        const { labels } = complete(nestedScene(block, line), { program });
+        expect(labels, line).toEqual(expect.arrayContaining(["ready", "not"]));
+        expect(labels, line).not.toContain("and");
       }
     });
 

@@ -43,7 +43,7 @@ import {
   unwrapBlockContent,
   wrapInWeave,
 } from "../weave/blockWrappers";
-import { makeSource, stampDebugMetadata } from "../weave/debugMetadata";
+import { makeSource, placeReports } from "../weave/debugMetadata";
 import { validateStatementNode } from "../validation/validateAssignmentValue";
 import { armRunAlternator, soleLocalAlternators } from "../display/alternators";
 import { lowerExplicitStatement } from "./lowerExplicitStatement";
@@ -208,7 +208,7 @@ export function lowerLuauStatementsAt(
     const weave = block.content?.[0];
     if (isVariableDefinition(statement) && weave instanceof Weave) {
       const range = statementRange(statement, nodes, ctx);
-      stampDebugMetadata(weave.content, range.from, range.to, ctx);
+      placeReports(weave.content, range.from, range.to, ctx);
     }
     return block;
   }
