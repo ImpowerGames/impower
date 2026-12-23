@@ -3,7 +3,6 @@ import { getDescendents } from "@impower/textmate-grammar-tree/src/tree/utils/ge
 import { type SyntaxNode } from "@lezer/common";
 import { Argument } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Argument";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
-import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { documentTag } from "../../syntax/parser";
 import { ROOT_IN_BLOCK, ROOT_MAYBE, ROOT_NONE, ROOT_ONLY } from "../../syntax/rootLocals";
 import {
@@ -20,6 +19,7 @@ import {
   type AstStat,
 } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
+import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { alternatorScopesOf } from "../display/alternators";
 import { offsetAt } from "./luauAst";
 

@@ -34,7 +34,7 @@ export class LiveEntryProps {
         return writtenStreamProp(template, name);
       }
       const scopes = this._reads.scopes();
-      const read = () => scopes.valueOf(template, name, () => this._reads.envAt(node, at));
+      const read = () => scopes.valueOf(at.layout, template, name, () => this._reads.envAt(node, at));
       return line ? scopes.forLine(line, read) : scopes.apart(read);
     };
   }

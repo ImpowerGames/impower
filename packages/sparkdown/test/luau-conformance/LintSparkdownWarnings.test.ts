@@ -100,7 +100,7 @@ describe("an empty choice", () => {
 });
 
 describe("varargs outside a vararg function", () => {
-  test("Luau's error is the only report", () => {
+  test("only Luau reports the use", () => {
     expect(diagnoseWithLints("function add(x, y) return ... end\nscene start\n  & add(1, 2)\nend\n")).toEqual([
       "Cannot use '...' outside of a vararg function",
     ]);
