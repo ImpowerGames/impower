@@ -444,7 +444,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     clearTimeout(this._luauDocumentCompiles.get(uri));
     this._luauDocumentCompiles.delete(uri);
     if (this._lastPublishedDiagnostics.get(uri)?.owner === LUAU_DOCUMENT_OWNER) {
-      this._luauDocumentDiagnostics.delete(uri);
+      this.luauDocumentDiagnostics.delete(uri);
       this._lastPublishedDiagnostics.delete(uri);
       this.forgetWrittenMessages(uri, "push");
       const [raised] = this.entriesRaisingIn(uri);
@@ -489,17 +489,21 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       return;
     }
     const own = this.getDiagnostics(result.program, uri);
-    this._luauDocumentDiagnostics.set(uri, { program: result.program, own });
+    this.luauDocumentDiagnostics.set(uri, { program: result.program, own });
     this.publishOpenLuauDocument(uri);
   }
 
-  protected _luauDocumentDiagnostics = new Map<
+  protected _luauDocumentDiagnostics?: Map<
     string,
     { program: SparkProgram; own: ReturnType<SparkdownWorkspace["getDiagnostics"]> }
-  >();
+  >;
+
+  protected get luauDocumentDiagnostics() {
+    return (this._luauDocumentDiagnostics ??= new Map());
+  }
 
   protected publishOpenLuauDocument(uri: string) {
-    const document = this._luauDocumentDiagnostics.get(uri);
+    const document = this.luauDocumentDiagnostics.get(uri);
     if (!document) {
       return;
     }

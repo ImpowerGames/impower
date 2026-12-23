@@ -46,7 +46,7 @@ import { STORY_VM_BACKEND, type ProgramVmBackend } from "./ProgramVmBackend";
 import { exportsLabel, sameDeclarationCode } from "./declarationCode";
 import type { DeclarationDiagnostic, Define, Diagnostic, Host, Vm } from "../vm";
 import { processHost } from "./processHost";
-import { authoredLocation, RUN_QUERY } from "./runDocument";
+import { lastLineOf, locateDeclarationDiagnostic, raisedInRunFile, type DeclarationSite, type SourceLine } from "./declarationSites";
 import { StepLimitExceeded } from "./StepLimitExceeded";
 import { declaresGlobal } from "./declaresGlobal";
 import {
@@ -172,11 +172,6 @@ const emitFailure = (
     ? e
     : new StatementFailure(uri, statement.firstLine, e, lastLineOf(statement));
 
-const lastLineOf = (statement: StatementSource): number =>
-  statement.range
-    ? Math.max(statement.firstLine, statement.range.endLineNumber - 1)
-    : statement.firstLine;
-
 const labelClash = (
   root: ProgramRoot,
   flows: readonly FlowSource[],
@@ -205,17 +200,6 @@ const exportLine = (root: ProgramRoot, id: number, offset: number): SourceLine =
   const line = root.rangeAt(sequence, entry, offset)?.startLine ?? root.lineOf(sequence, entry);
   return { uri: sequence.uri, line };
 };
-
-interface SourceLine {
-  readonly uri: string;
-  readonly line: number;
-}
-
-interface DeclarationSite {
-  readonly uri: string;
-  readonly line: number;
-  readonly endLine: number;
-}
 
 const DECLARATION_SECONDS = 5;
 
@@ -249,53 +233,6 @@ class DeclarationHost implements Host {
     }
   }
 }
-
-const declarationSiteOf = (
-  source: DeclarationSource | undefined,
-  globalIndex: number,
-): DeclarationSite | undefined => {
-  if (!source) {
-    return undefined;
-  }
-  const metadata = source.globals[globalIndex]?.assignment.debugMetadata;
-  if (!metadata) {
-    return { uri: source.uri, line: source.firstLine, endLine: lastLineOf(source) };
-  }
-  const line = metadata.startLineNumber - 1;
-  return { uri: source.uri, line, endLine: Math.max(line, metadata.endLineNumber - 1) };
-};
-
-const locateDeclarationDiagnostic = (
-  diagnostic: DeclarationDiagnostic,
-  sources: ReadonlyMap<number, DeclarationSource>,
-  root: ProgramRoot,
-): DeclarationSite | undefined => {
-  const site = declarationSiteOf(
-    sources.get(chunkOfAddress(diagnostic.declaration)),
-    diagnostic.global,
-  );
-  if (site) {
-    return site;
-  }
-  const at = diagnostic.address === null ? undefined : root.locationOf(diagnostic.address);
-  if (!at) {
-    return undefined;
-  }
-  const { uri, startLine } = authoredLocation(at);
-  return { uri, line: startLine, endLine: startLine };
-};
-
-const raisedInRunFile = (
-  { address }: DeclarationDiagnostic,
-  root: ProgramRoot,
-): SourceLine | undefined => {
-  const at = address === null ? undefined : root.locationOf(address);
-  if (!at?.uri.includes(RUN_QUERY)) {
-    return undefined;
-  }
-  const { uri, startLine } = authoredLocation(at);
-  return { uri, line: startLine };
-};
 
 const isError = (diagnostic: Diagnostic): boolean => diagnostic.severity === "error";
 

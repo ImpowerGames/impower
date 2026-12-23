@@ -319,10 +319,9 @@ export function buildDeferredStoryDiagnostics(params: {
       report("The compile stopped in this script", { uri, line: 0 });
     }
     if (site?.raisedAt) {
-      const { line } = site.raisedAt;
       report("The compile stopped at this line", site.raisedAt, {
-        startLine: line,
-        endLine: line,
+        startLine: 0,
+        endLine: Infinity,
       });
     }
   }

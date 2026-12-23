@@ -61,6 +61,17 @@ describe("an error raised while the declarations run", () => {
     expect(errorsIn(program)).toEqual([atStatement("1:0-1:8", detail), inRunFile(range, detail)]);
   });
 
+  it("in a run file with an error of its own on another line is left to that error", () => {
+    const { program } = programCompiler({
+      [MAIN_URI]: RUNS_BOOM,
+      [BOOM_URI]: "local flag = true\nif flag:\n  print(1)\nend\n",
+    }).compile();
+    const inBoom = errorsIn(program).filter(({ uri }) => uri === BOOM_URI);
+    expect(inBoom.map(({ range, message }) => [range, message])).toEqual([
+      ["3:0-3:3", "Expected 'then' when parsing if statement, got 'end'"],
+    ]);
+  });
+
   it.each([
     { variant: "at the top of the file", luau: 'local z = 1\nerror("boom")\n', range: "3:0-3:13" },
     {
