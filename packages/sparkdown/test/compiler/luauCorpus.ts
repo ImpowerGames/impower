@@ -55,8 +55,8 @@ export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
     issue: 3945,
     reason: "the `...` in `x.n0<A...>(l0)` is left unread",
   },
-  { input: "conformance/native.luau", check: "statements", issue: 1579, reason: LOOP_HEADER_REASON },
-  { input: "file/native.luau", check: "statements", issue: 1579, reason: LOOP_HEADER_REASON },
+  { input: "conformance/native.luau", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
+  { input: "file/native.luau", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
   {
     input: "typecheck/TypeInfer.tables.test.cpp/evil_table_unification",
     check: "statements",

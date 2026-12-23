@@ -40,7 +40,7 @@ const FUNCTION = /^(FunctionDefinition|MethodDefinition)$/;
 const HANDLER = "SparkleHandlerClosure";
 const METHOD_PREFIX = "function ";
 const PART_OF_PREVIOUS = /^(LineContinuation|UntilCondition)$/;
-const STRING_OR_COMMENT = /(String|Comment)$/;
+const STRING_OR_COMMENT = /^(?!.*TargetTypeCastAfterComment$).*(String|Comment)$/;
 const INTERPOLATED = /InterpolatedString(_content)?$/;
 const SPARKDOWN_MARKS = new Set(["LuauBacktickFunctionCallShorthand", "LuauNewKeyword", "LuauExplicitStatementMark"]);
 const AT_IN_NAME = /(?<=\w)@(?=\w)/g;

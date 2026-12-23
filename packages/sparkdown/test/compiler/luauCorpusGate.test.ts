@@ -50,6 +50,8 @@ const UNITS = FIXTURES.flatMap((fixture) => fixture.units);
 const unrepresentedUnits = new Set(UNREPRESENTED_UNITS.map((unit) => unit.input));
 const isUnrepresented = (unit: { name: string; luau: string }) => unrepresentedUnits.has(unit.name) || UNREPRESENTED_FORMS.some(({ form }) => form.test(unit.luau));
 
+const fixtureName = (fixture: { name: string }) => `sd/${fixture.name}`;
+
 function unitName(fixture: string, text: string, unit: FixtureUnit): string {
   return `sd/${fixture}:${text.slice(0, unit.from).split("\n").length}`;
 }
@@ -123,7 +125,7 @@ function expectGate(input: { name: string }, check: CorpusCheck, failed: boolean
   } else {
     expect(
       failed,
-      `${input.name} fails the ${check} check. Fix it, or list it in KNOWN_CORPUS_FAILURES with the open slice or Bug under #1575 that covers it (a documented divergence or grammar limit is listed with its section).\n${report}`,
+      `${input.name} fails the ${check} check. Fix it, or list it in KNOWN_CORPUS_FAILURES with the open slice or Bug under #4034 or #1575 that covers it (a documented divergence or grammar limit is listed with its section).\n${report}`,
     ).toBe(false);
   }
 }
@@ -137,6 +139,7 @@ describe("Luau corpus gate", () => {
     const inputs = [...INPUTS, ...LUAU_FILES, ...UNITS];
     const names = new Set(inputs.map((input) => input.name));
     expect(names.size, "every input has its own name").toBe(inputs.length);
+    for (const fixture of FIXTURES) names.add(fixtureName(fixture));
     const gone = (entry: { input: string }) => !names.has(entry.input);
     expect(KNOWN_CORPUS_FAILURES.filter((entry) => gone(entry) && !entry.input.startsWith("sd/")).map((entry) => entry.input)).toEqual([]);
     for (const entry of KNOWN_CORPUS_FAILURES.filter(gone)) reportStalePin({ ticket: ticketOf(entry), subject: entry.input, list: "KNOWN_CORPUS_FAILURES" }, ["a unit in the fixtures"]);
@@ -306,7 +309,7 @@ describe("Luau corpus gate", () => {
   }
 
   for (const fixture of FIXTURES) {
-    test(`sd/${fixture.name}`, () => {
+    test(fixtureName(fixture), () => {
       const compile = new LuauUnitCompile(fixture.text, NOT_SYNTAX_IN_STORY);
       const readsInStory = (unit: FixtureUnit, offset: number) => unit.isSparkdown(/\s/.test(fixture.text[offset] ?? " ") ? offset - 1 : offset);
       for (const unit of fixture.units) {
@@ -318,8 +321,10 @@ describe("Luau corpus gate", () => {
           `Luau's parse errors: ${diagnostics.length ? `\n  ${diagnostics.map((error) => error.message).join("\n  ")}` : "none"}`,
           ...(diagnostics.length ? ["If the unit is valid Sparkdown that Luau has no form for, list its form in UNREPRESENTED_FORMS or the unit in UNREPRESENTED_UNITS, with the reason."] : []),
         ].join("\n");
-        if (isUnrepresented(unit)) {
-          if (diagnostics.length === 0) reportStalePin({ ticket: "#1576", subject: unit.name, list: "UNREPRESENTED_UNITS" }, ["a form Luau cannot read"]);
+        if (diagnostics.length === 0 && unrepresentedUnits.has(unit.name)) {
+          reportStalePin({ ticket: "#1576", subject: unit.name, list: "UNREPRESENTED_UNITS" }, ["a form Luau cannot read"]);
+        }
+        if (diagnostics.length > 0 && isUnrepresented(unit)) {
           expect(sparkdown, report).toEqual([]);
           continue;
         }
@@ -336,7 +341,7 @@ describe("Luau corpus gate", () => {
         expectGate(unit, "statements", statements.length > 0, statements.join("\n"));
       }
       const drift = compile.retyped(fixture.units.map((unit) => characterToRetype(fixture.text, unit.from, unit.to)));
-      expectGate({ name: `sd/${fixture.name}` }, "incremental", drift !== undefined, drift ?? "");
+      expectGate({ name: fixtureName(fixture) }, "incremental", drift !== undefined, drift ?? "");
     }, 120_000);
   }
 });
