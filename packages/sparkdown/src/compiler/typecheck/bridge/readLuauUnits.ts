@@ -343,13 +343,16 @@ function readDefinitionUnits(
     const key = `${define.from - lineStart} ${define.to - lineStart} ${lines}`;
     const before = options.unitLines && !kept.has(key) ? cache?.definitions.get(key) : undefined;
     if (before) {
-      const unit = movedUnit(before.unit, line - before.line, define.from - before.from);
+      const unit = before.unit && movedUnit(before.unit, line - before.line, define.from - before.from);
       kept.set(key, { unit, line, from: define.from });
-      units.push(unit);
+      if (unit) units.push(unit);
       continue;
     }
     const read = readDefinitionTokens(define, documentText, index, cache);
-    if (!read) continue;
+    if (!read) {
+      kept.set(key, { unit: null, line, from: define.from });
+      continue;
+    }
     const unit = readUnit("definition", read.tokenizer, [ref(define)], 1, new Position(line, 0), options);
     unit.errors = withOneErrorPerType(unit.errors, read.brokenTypes);
     units.push(unit);

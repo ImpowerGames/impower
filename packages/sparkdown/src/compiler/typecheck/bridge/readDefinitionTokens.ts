@@ -263,7 +263,7 @@ export function readDefinitionTokens(
   index: LineIndex,
   cache?: LuauDocumentCache,
 ): DefinitionTokensRead | undefined {
-  if (definitionAnnotations(define).length === 0) return undefined;
-  if (untypedDefinitionKind(define, (from, to) => text.slice(from, to))) return undefined;
+  const read = (from: number, to: number) => text.slice(from, to);
+  if (untypedDefinitionKind(define, read) || definitionAnnotations(define, read).length === 0) return undefined;
   return new DefinitionTokens(define, text, index, cache).read();
 }

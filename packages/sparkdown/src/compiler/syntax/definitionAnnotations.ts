@@ -39,7 +39,11 @@ export const propertyBlock = ((property: LinkedNode): LinkedNode | null => {
 export const blockLevel = ((block: LinkedNode): LinkedNode | null =>
   findChildByName(block, "LuauDefineBlock_content")) as <N extends SyntaxNodeLike>(block: N) => NodeOf<N> | null;
 
-export function definitionAnnotations<N extends SyntaxNodeLike>(define: N): NodeOf<N>[] {
+export function definitionAnnotations<N extends SyntaxNodeLike>(
+  define: N,
+  read: (from: number, to: number) => string,
+): NodeOf<N>[] {
+  if (!read(define.from, define.to).includes(":")) return [];
   const found: SyntaxNodeLike[] = [];
   const readLevel = (level: SyntaxNodeLike | null): void => {
     for (let child = level?.firstChild ?? null; child; child = child.nextSibling) {

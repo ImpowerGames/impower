@@ -9,7 +9,7 @@ export const IGNORED_ANNOTATIONS: LocalSyntaxRule = {
   check(node) {
     const kind = node.inTree(untypedDefinitionKind);
     if (!kind) return [];
-    return definitionAnnotations(node).map((annotation) => {
+    return definitionAnnotations(node, (from, to) => node.text().slice(from - node.from, to - node.from)).map((annotation) => {
       const written = annotation.text();
       const from = annotation.from + (written.length - written.trimStart().length);
       return {
