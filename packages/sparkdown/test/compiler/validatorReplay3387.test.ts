@@ -42,7 +42,7 @@ const SURFACE = [
   "  text_align = sideways",
   "}",
   "",
-  "view tray {",
+  "layout tray {",
   "  column {",
   '    button "Go" @click=go_nowhere',
   "    clok",

@@ -11,7 +11,7 @@ import { type Tree } from "@lezer/common";
 import { MarkupKind, type Hover, type Position } from "vscode-languageserver";
 
 const VARIANTS_GUIDE =
-  "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Variants.md#a-view-that-opens-for-a-variant";
+  "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Variants.md#a-layout-that-opens-for-a-variant";
 
 const VALUE = /^#variant=(["']?)([\p{L}\p{N}_]+)\1$/u;
 

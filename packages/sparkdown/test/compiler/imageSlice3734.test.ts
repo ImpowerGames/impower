@@ -209,7 +209,7 @@ describe("image_slice style transformation, band resolution, and validation (#37
 
   test("accepts valid image_slice values in define style.* and inline without diagnostics", () => {
     const { diagnostics } = compile(`${SCREEN}
-view main {
+layout main {
   panel #image_slice="16 24" { image }
   badge #image_slice=none { image }
   chip #image_slice=12 #width=100 { image }
@@ -251,7 +251,7 @@ define style.badge {
 
   test("reports diagnostics for negative numbers, >4 tokens, unsupported units, separators, empty values, and unquoted multi-token inline values", () => {
     const { diagnostics } = compile(`${SCREEN}
-view main {
+layout main {
   a #image_slice=-5 { image }
   b #image_slice=10px { image }
   c #image_slice="1 2 3 4 5" { image }

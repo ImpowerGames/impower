@@ -65,7 +65,7 @@ describe("editor completion and hover for image_slice (#3734)", () => {
   });
 
   test("offers image_slice with documentation for inline #image_slice in view and screen", () => {
-    const inView = completeAt(`view main {\n  box #image_s@0 { image }\n}\n`, "#");
+    const inView = completeAt(`layout main {\n  box #image_s@0 { image }\n}\n`, "#");
     const viewItem = inView.find((c) => String(c.label) === "image_slice");
     expect(viewItem).toBeDefined();
     expect(docText(viewItem)).toContain("`image_slice` 9-slices");
@@ -81,7 +81,7 @@ describe("editor completion and hover for image_slice (#3734)", () => {
     expect(defineHover).toContain("`image_slice` 9-slices");
     expect(defineHover).toContain('"13.5 0 6.5 0"');
 
-    const inlineText = 'view main {\n  box #image_slice="13.5 0 6.5 0" { image }\n}\n';
+    const inlineText = 'layout main {\n  box #image_slice="13.5 0 6.5 0" { image }\n}\n';
     const inlineHover = await hoverAt(inlineText, 1, 10);
     expect(inlineHover).toContain("`image_slice` 9-slices");
     expect(inlineHover).toContain('#image_slice="13.5 0 6.5 0"');

@@ -188,7 +188,7 @@ describe("the line the strip labels while the game displays nothing", () => {
 
   test("calls every definition the compiler counts as a declaration setup, views and morphs included", () => {
     for (const definition of [
-      'view main {\n  content {\n    text = "Hi"\n  }\n}',
+      'layout main {\n  content {\n    text = "Hi"\n  }\n}',
       "define morph.blink {\n  fallback = \"fade\"\n}",
     ]) {
       const lines = linesOf(`${definition}\n\nscene start\n  Hello.\nend\n`);

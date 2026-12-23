@@ -30,7 +30,7 @@ define image.b {
   src = "https://example.com/b.png"
 }
 
-view main {
+layout main {
   stage {
     portrait #clear {
       image

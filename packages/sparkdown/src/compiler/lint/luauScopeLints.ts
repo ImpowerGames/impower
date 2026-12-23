@@ -29,8 +29,6 @@ import {
   AstStatRepeat,
   AstStatReturn,
   AstStatWhile,
-  AstType,
-  AstTypePack,
   AstTypeReference,
   getFunctionNameAsString,
   visitAst,
@@ -44,6 +42,7 @@ import {
   duplicateFunctionMessage,
   functionUnusedMessage,
   isLocalWrite,
+  isTypeNode,
   keywordWords,
   Offsets,
   readToEnd,
@@ -102,6 +101,7 @@ export function lintUnreachable(fn: AstExprFunction, offsets: Offsets, out: Luau
   };
   visitAst(fn, {
     visit(node) {
+      if (isTypeNode(node)) return false;
       if (node instanceof AstExprFunction) travel(node.body);
       return true;
     },
@@ -115,12 +115,12 @@ function alwaysTrue(expr: AstExpr): boolean {
 export function lintImplicitReturns(fn: AstExprFunction, offsets: Offsets, out: LuauLint[]): void {
   visitAst(fn, {
     visit(node) {
-      if (node instanceof AstType || node instanceof AstTypePack) return false;
+      if (isTypeNode(node)) return false;
       if (!(node instanceof AstExprFunction)) return true;
       let valueReturn: AstStatReturn | undefined;
       visitAst(node.body, {
         visit(child) {
-          if (valueReturn || child instanceof AstExpr || child instanceof AstType || child instanceof AstTypePack) return false;
+          if (valueReturn || child instanceof AstExpr || isTypeNode(child)) return false;
           if (child instanceof AstStatReturn && child.list.length) valueReturn = child;
           return true;
         },
@@ -351,7 +351,7 @@ export function lintDuplicateFunctions(
   const complete = (stat: AstStat) => !errors.some((error) => stat.location.overlaps(error.location));
   const visitor = {
     visit(node: AstNode): boolean {
-      if (node instanceof AstType || node instanceof AstTypePack || node instanceof AstStatError || node instanceof AstExprError) return false;
+      if (isTypeNode(node) || node instanceof AstStatError || node instanceof AstExprError) return false;
       if (node instanceof AstExprFunction && !readToEnd(node)) return false;
       if (node instanceof AstStat && !(node instanceof AstStatBlock) && !complete(node)) return false;
       if (!(node instanceof AstStatBlock)) return true;
@@ -386,6 +386,7 @@ export function lintPlaceholderReads(fn: AstExprFunction, offsets: Offsets, out:
   const isPlaceholder = (expr: AstExpr) => (expr instanceof AstExprLocal && expr.local.name === "_") || (expr instanceof AstExprGlobal && expr.name === "_"); // not a node name
   visitAst(fn, {
     visit(node) {
+      if (isTypeNode(node)) return false;
       if (node instanceof AstStatAssign) {
         for (const target of node.vars) if (!isPlaceholder(target)) visitAst(target, this);
         for (const value of node.values) visitAst(value, this);
@@ -418,7 +419,7 @@ export function lintUninitializedLocals(fn: AstExprFunction, tree: Tree, text: s
   };
   const visitor = {
     visit(node: AstNode): boolean {
-      if (node instanceof AstType || node instanceof AstTypePack) return false;
+      if (isTypeNode(node)) return false;
       if (node instanceof AstStatLocal) {
         const many = returnsMany(node.values[node.values.length - 1]);
         node.vars.forEach((key, i) => {
@@ -467,7 +468,7 @@ export function lintUninitializedLocals(fn: AstExprFunction, tree: Tree, text: s
 export function lintUnbalancedAssignments(root: AstNode, text: string, offsets: Offsets, out: LuauLint[], unsure: (range: NameRange) => boolean): void {
   visitAst(root, {
     visit(node) {
-      if (node instanceof AstType || node instanceof AstTypePack) return false;
+      if (isTypeNode(node)) return false;
       if (!(node instanceof AstStatLocal || node instanceof AstStatAssign)) return true;
       const vars = node.vars.length;
       const values = node.values.length;
@@ -512,7 +513,7 @@ export function lintDuplicateLocals(
   };
   visitAst(root, {
     visit(node) {
-      if (node instanceof AstType || node instanceof AstTypePack) return false;
+      if (isTypeNode(node)) return false;
       if (node instanceof AstStatLocal) {
         const first = node.values[0]?.location.begin;
         check(node, (location) => (first ? location.begin.lt(first) : location.begin.line <= node.location.end.line), node.vars, node.vars, "Variable");
@@ -529,7 +530,7 @@ export function lintStatementLayout(root: AstNode, offsets: Offsets, out: LuauLi
   const complete = (stat: AstStat) => !errors.some((error) => stat.location.overlaps(error.location));
   visitAst(root, {
     visit(node) {
-      if (node instanceof AstStatError || node instanceof AstExprError) return false;
+      if (isTypeNode(node) || node instanceof AstStatError || node instanceof AstExprError) return false;
       if (node instanceof AstExprFunction && !readToEnd(node)) return false;
       if (node instanceof AstStat && !(node instanceof AstStatBlock) && !complete(node)) return false;
       if (!(node instanceof AstStatBlock)) return true;
@@ -549,7 +550,7 @@ export function lintStatementLayout(root: AstNode, offsets: Offsets, out: LuauLi
   });
   const visitor = {
     visit(node: AstNode): boolean {
-      if (node instanceof AstStatError || node instanceof AstExprError) return false;
+      if (isTypeNode(node) || node instanceof AstStatError || node instanceof AstExprError) return false;
       if (node instanceof AstExprFunction && !readToEnd(node)) return false;
       if (node instanceof AstStatBlock) {
         if (!node.hasEnd) return false;

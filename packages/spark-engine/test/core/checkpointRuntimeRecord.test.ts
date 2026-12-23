@@ -93,7 +93,7 @@ function play(game: Game, beats: number, preserve: boolean): string[] {
   const checkpoint = game.checkpoint.bind(game);
   game.checkpoint = () => {
     checkpoint();
-    live[game.checkpoints.length - 1] = (game as any)._runtimeState.toJSON();
+    live[game.checkpoints.length - 1] = (game as any)._runner._runtimeState.toJSON();
   };
   game.start();
   for (let i = 0; i < beats; i += 1) {
@@ -141,7 +141,7 @@ describe("a checkpoint's runtime record", () => {
     const checkpoint = game.checkpoint.bind(game);
     game.checkpoint = () => {
       checkpoint();
-      live[game.checkpoints.length - 1] = (game as any)._runtimeState.toJSON();
+      live[game.checkpoints.length - 1] = (game as any)._runner._runtimeState.toJSON();
     };
     game.start();
     for (let turn = 0; turn < 20; turn += 1) {
@@ -168,12 +168,12 @@ describe("a checkpoint's runtime record", () => {
     const game = createGame(compile(), { checkpointBaseInterval: 100 });
     const live = play(game, 12, false);
     const executed = () =>
-      JSON.stringify((game as any).executedParams().executedLines);
-    const restoredLive = (game as any)._runtimeState;
+      JSON.stringify((game as any)._reporter.executedParams().executedLines);
+    const restoredLive = (game as any)._runner._runtimeState;
     expect(game.restoreCheckpoint(5)).toBe(true);
-    expect((game as any)._runtimeState.toJSON()).toBe(live[5]);
+    expect((game as any)._runner._runtimeState.toJSON()).toBe(live[5]);
     const afterRestore = executed();
-    (game as any)._runtimeState = (restoredLive.constructor as any).fromJSON(live[5]);
+    (game as any)._runner._runtimeState = (restoredLive.constructor as any).fromJSON(live[5]);
     expect(afterRestore).toBe(executed());
     const lines = JSON.parse(afterRestore)[MAIN];
     expect(lines.ranges).toEqual([lines.last, lines.last]);

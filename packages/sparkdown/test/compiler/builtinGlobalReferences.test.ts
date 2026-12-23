@@ -26,7 +26,7 @@ const compile = (text: string, seed: boolean) => {
   return { program: result.program, messages: messages(result.program) };
 };
 
-const VIEW = `view loading {
+const VIEW = `layout loading {
   loadingbackdrop
   loadingcontent {
     text "Loading {game.loading.name}... {game.loading.percent}% ahead {config.assets.predict_distance}"
@@ -42,7 +42,7 @@ scene A
 end
 `;
 
-const BARE_INSTANCE = `view loading {
+const BARE_INSTANCE = `layout loading {
   loadingcontent {
     text "Ahead {assets.predict_distance}"
   }
@@ -77,7 +77,7 @@ describe("references to builtin defines", () => {
 
   test("an unknown name still warns in an unseeded compile", () => {
     const { messages } = compile(
-      `view loading {\n  text "{nope.field}"\n}\n\nscene A\n  Hi.\nend\n`,
+      `layout loading {\n  text "{nope.field}"\n}\n\nscene A\n  Hi.\nend\n`,
       false,
     );
     expect(messages.some((m) => m.includes("Cannot find item or path named `nope.field`"))).toBe(true);
@@ -85,7 +85,7 @@ describe("references to builtin defines", () => {
 
   test("an authored define may still take a builtin's name in an unseeded compile", () => {
     const { program, messages } = compile(
-      `define config.assets {\n  predict_distance = 4\n}\n\nview loading {\n  text "{config.assets.predict_distance}"\n}\n\nscene A\n  Hi.\nend\n`,
+      `define config.assets {\n  predict_distance = 4\n}\n\nlayout loading {\n  text "{config.assets.predict_distance}"\n}\n\nscene A\n  Hi.\nend\n`,
       false,
     );
     expect(program.chunks).toBeTruthy();

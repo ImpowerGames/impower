@@ -11,6 +11,7 @@ export const DUPLICATE_NAME_CODE = "duplicate-name";
 export const UNRESOLVED_VARIABLE_CODE = "unresolved-variable";
 export const UNRESOLVED_PATH_CODE = "unresolved-path";
 export const KEYFRAMES_MIXED_CODE = "keyframes-mixed";
+export const IGNORED_LIST_FIELD_CODE = "ignored-list-field";
 
 export const TOP_LEVEL_STATEMENT_CODE = "top-level-statement";
 export const DECLARATION_PLACEMENT_CODE = "declaration-placement";
@@ -23,7 +24,11 @@ export const PLACEMENT_CODES: ReadonlySet<string> = new Set([TOP_LEVEL_STATEMENT
 
 export const START_SCENE_CODES: ReadonlySet<string> = new Set([NO_START_SCENE_CODE, START_SCENE_PARAMETERS_CODE]);
 
-export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([UNRESOLVED_VARIABLE_CODE, KEYFRAMES_MIXED_CODE]);
+export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([
+  UNRESOLVED_VARIABLE_CODE,
+  KEYFRAMES_MIXED_CODE,
+  IGNORED_LIST_FIELD_CODE,
+]);
 
 export interface UnresolvedNameData {
   unresolved: string;

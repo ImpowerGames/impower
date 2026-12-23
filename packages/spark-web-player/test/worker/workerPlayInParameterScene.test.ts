@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
+import { RoutePlanner } from "@impower/spark-engine/src/game/core/route/RoutePlanner";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import {
   paramKey,
@@ -185,7 +185,7 @@ const gameAt = (source: string, line: number) => {
 describe("the route to a line inside a scene that takes parameters", () => {
   it("starts at the scene's top, in the worker's search and in PLAY", () => {
     const { game, to } = gameAt(DEEP, 45);
-    const planned = vi.spyOn(Game, "planRoute");
+    const planned = vi.spyOn(RoutePlanner, "planRoute");
     try {
       game.simulate();
       expect(game.simulation).toBe("success");
@@ -209,7 +209,7 @@ describe("the route to a line inside a scene that takes parameters", () => {
     game.updateProgram(
       compiler.compile({ textDocument: { uri: MAIN_URI } } as never).program,
     );
-    const spy = vi.spyOn(Game, "planRoute");
+    const spy = vi.spyOn(RoutePlanner, "planRoute");
     try {
       searchRouteFor(game, to, log, {});
       expect(spy.mock.calls.map((call) => call[2])).not.toContain("start");

@@ -126,7 +126,7 @@ end
 test("a view written inside a branch indents its body past the scene and branch", () => {
   const source = `scene main
   branch b
-    view hud {
+    layout hud {
       column {
         text "Hello"
       }

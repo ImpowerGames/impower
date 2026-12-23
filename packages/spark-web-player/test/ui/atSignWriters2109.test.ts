@@ -47,11 +47,11 @@ define style.menu@pause {
   opacity = 0.9
 }
 
-view menu@pause {
+layout menu@pause {
   box.card@night
 }
 
-view main {
+layout main {
   box.card@night
 }
 `;

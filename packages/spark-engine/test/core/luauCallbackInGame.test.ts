@@ -245,7 +245,7 @@ end
       const source = `store t = {1}\nscene start\n  A\n  & table.foreach(t, function(k, v) if #t < 20000 then table.insert(t, v) end end)\n  B\n  C\nend\n`;
       const h = createHarness(source, source.split("\n").indexOf("  A"), {
         beforeConnect: (game) => {
-          (game as any)._executionStepLimit = 5000;
+          (game as any)._runner._executionStepLimit = 5000;
         },
       });
       await h.ready;

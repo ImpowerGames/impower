@@ -15,7 +15,7 @@ scene start
 end
 `;
 
-const DUEL = `view duel in textbox {
+const DUEL = `layout duel in textbox {
   stream {
     template.dialogue #variant=left { text }
     template.dialogue #variant=right { text }
@@ -23,7 +23,7 @@ const DUEL = `view duel in textbox {
 }
 `;
 
-const PHONE = `view phone {
+const PHONE = `layout phone {
   thread {
     stream {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -87,11 +87,11 @@ describe("two views that limit one kind to one variant (I-2744)", { timeout: 600
   dialogue #variant=receive { text }
 }
 
-view phone {
+layout phone {
   incoming
 }
 
-view radio {
+layout radio {
   incoming
 }
 ${SCENE}`),
@@ -111,11 +111,11 @@ ${SCENE}`),
   slot
 }
 
-view phone in inbox {
+layout phone in inbox {
   decoration
 }
 
-view radio in inbox {
+layout radio in inbox {
   dial
 }
 ${SCENE}`),
@@ -134,13 +134,13 @@ ${SCENE}`),
   decoration
 }
 
-view phone {
+layout phone {
   frame {
     dialogue #variant=receive { text }
   }
 }
 
-view radio {
+layout radio {
   dialogue #variant=receive { text }
 }
 ${SCENE}`),
@@ -153,13 +153,13 @@ ${SCENE}`),
   box { slot }
 }
 
-view phone {
+layout phone {
   frame {
     dialogue #variant=receive { text }
   }
 }
 
-view radio {
+layout radio {
   frame {
     dialogue.dial #variant=receive { text }
   }
@@ -181,7 +181,7 @@ ${SCENE}`),
 
   it("does not count a #variant on an element nested inside a stream template, which limits nothing", () => {
     expect(
-      warningsIn(`view duel {
+      warningsIn(`layout duel {
   stream {
     template.bubble {
       dialogue #variant=left { text }
@@ -198,7 +198,7 @@ ${SCENE}`),
   dialogue #variant=receive { text }
 }
 
-view phone {
+layout phone {
   incoming
 }
 ${SCENE}`),
@@ -211,7 +211,7 @@ ${SCENE}`),
 
   it("does not warn for elements in main, which never opens by itself", () => {
     expect(
-      warningsIn(`view main {
+      warningsIn(`layout main {
   box {
     speakername #variant=left #clear { text }
     dialogue #variant=left #clear { text }
@@ -223,7 +223,7 @@ ${SCENE}`),
 
   it("does not warn for two views that limit only their names to the same variant", () => {
     expect(
-      warningsIn(`view names {
+      warningsIn(`layout names {
   speakername #variant=left { text }
 }
 ${SCENE}`),
@@ -244,7 +244,7 @@ describe("hover on #variant= in a view (I-2744)", { timeout: 60000 }, () => {
 
   it("names a kind the element takes through a class, as routing does", async () => {
     const hover = await hoverAt(
-      `view phone {
+      `layout phone {
   stream {
     template.bubble.dialogue #variant=receive { text }
   }
@@ -257,7 +257,7 @@ ${SCENE}`,
 
   it("does not claim a view opens when only its names are limited", async () => {
     const hover = await hoverAt(
-      `view names {
+      `layout names {
   speakername #variant=left { text }
 }
 ${SCENE}`,
