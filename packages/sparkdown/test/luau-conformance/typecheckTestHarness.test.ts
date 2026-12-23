@@ -572,7 +572,7 @@ describe("checking a port against the manifest", () => {
     ])
       expect(problems(good)).toEqual([]);
     for (const [bad, problem] of [
-      [{ setup: ["cyclicUnions"] }, /setup must list cyclicUnion, /],
+      [{ setup: ["cyclicUnions"] }, /setup must list .*, cyclicUnion, /],
       [{ setup: [] }, /setup must list/],
       [{ setup: "cyclicUnion" }, /setup must list/],
       [{ sourceTypes: { "game/Other": "script" } }, /sourceTypes must give the check's modules one of/],
