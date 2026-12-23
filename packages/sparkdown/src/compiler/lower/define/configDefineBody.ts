@@ -6,6 +6,7 @@ import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { findChildByName } from "../../syntax/cstTraversal";
 import {
   type ConfigDefineKind,
+  blockItemCandidates,
   defineBody,
   defineMemberContent,
   isDefineMethodCall,
@@ -55,7 +56,6 @@ import {
 } from "./defineProperties";
 import {
   BLOCK_SEPARATORS,
-  VALUE_ENDS,
   constantBracketKey,
   fieldEndLine,
   modifiersOf,
@@ -325,17 +325,7 @@ function readNestedListItem<N extends SyntaxNodeLike>(
   if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
     reports?.unseparated(child as N);
   }
-  const candidates: SyntaxNodeLike[] = [];
-  for (let next: SyntaxNodeLike | null = child; next; next = next.nextSibling) {
-    if (
-      VALUE_ENDS.has(next.name) ||
-      next.name === "LuauPropertyDefinition" ||
-      next.name === "Newline"
-    ) {
-      break;
-    }
-    candidates.push(next);
-  }
+  const candidates = blockItemCandidates(child);
   const reading = readPlainValueAst(candidates, ctx) ?? readExpressionAst(candidates, ctx);
   let last = child;
   if (reading) {

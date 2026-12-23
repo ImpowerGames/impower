@@ -1,0 +1,59 @@
+import { type SyntaxNode } from "@lezer/common";
+import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
+import { DefineTableExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefineTableExpression";
+import { StorePropertyAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/StorePropertyAssignment";
+import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
+import { definePropertyNodes, propertyExpressions } from "../../syntax/defineSyntax";
+import {
+  AstExprFunction,
+  AstExprVarargs,
+  AstStatBlock,
+  AstStatReturn,
+  visitAst,
+} from "../../typecheck/luau/Ast";
+import { readLuauExpression } from "../../typecheck/bridge/readLuauAst";
+import type { LowerContext } from "../context";
+import { readsLocalAt } from "../expression/bindings";
+import { freeVariables } from "../expression/lowerFunction";
+import { VARARGS_LOCAL_NAME } from "../luau/functionBindings";
+import { documentText } from "../luau/luauAst";
+
+function propertyReads(property: SyntaxNode, ctx: LowerContext): Set<string> {
+  const reads = new Set<string>();
+  for (const nodes of propertyExpressions(property)) {
+    const { expr } = readLuauExpression(nodes, documentText(ctx), ctx.luauCache);
+    const body = new AstStatBlock(expr.location, [new AstStatReturn(expr.location, [expr])]);
+    for (const name of freeVariables([], body, ctx, { node: property, unscoped: true })) reads.add(name);
+    visitAst(expr, {
+      visit: (node) => {
+        if (node instanceof AstExprVarargs) reads.add(VARARGS_LOCAL_NAME);
+        return !(node instanceof AstExprFunction);
+      },
+    });
+  }
+  return reads;
+}
+
+export function definePropertyReads(define: SyntaxNode, ctx: LowerContext): Set<string> {
+  const reads = new Set<string>();
+  for (const property of definePropertyNodes(define)) {
+    for (const name of propertyReads(property, ctx)) if (name !== VARARGS_LOCAL_NAME) reads.add(name);
+  }
+  return reads;
+}
+
+export function localsReadByProperty(property: SyntaxNode, ctx: LowerContext): Set<string> {
+  const locals = new Set<string>();
+  if (!ctx.functionScopeStack?.length) return locals;
+  for (const name of propertyReads(property, ctx)) {
+    if (name === VARARGS_LOCAL_NAME || readsLocalAt(name, ctx, property.from)) locals.add(name);
+  }
+  return locals;
+}
+
+export const storeDefineProperty = (
+  declaration: VariableAssignment,
+  key: Expression,
+  value: Expression,
+): StorePropertyAssignment =>
+  new StorePropertyAssignment(new DefineTableExpression(declaration), key, value);

@@ -8,6 +8,7 @@ import {
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { findChildByName } from "../../syntax/cstTraversal";
 import {
+  blockItemCandidates,
   danglingDots,
   defineStatementLast,
   defineStatementThrough,
@@ -35,7 +36,6 @@ import {
   type DefineProperty,
   type DefineValue,
   type PropertyValues,
-  VALUE_ENDS,
   constantBracketKey,
   fieldEndLine,
   findAssignmentValueNode,
@@ -304,14 +304,7 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
       openLine = ctx.lineNumber(child.to);
     } else if (!isTrivia(child)) {
       startEntry(child);
-      const candidates: SyntaxNode[] = [];
-      for (let next: SyntaxNode | null = child; next; next = next.nextSibling) {
-        if (VALUE_ENDS.has(next.name) || next.name === "LuauPropertyDefinition" || next.name === "Newline") {
-          break;
-        }
-        candidates.push(next);
-      }
-      const reading = readExpressionAst(candidates, ctx);
+      const reading = readExpressionAst(blockItemCandidates(child), ctx);
       if (reading) {
         reportReadingErrors(reading.source.errors, child, ctx, "expression");
         const value = lowerExpression(reading.expr, reading.source, ctx);

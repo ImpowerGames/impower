@@ -18,7 +18,7 @@ import type { Location } from "../typecheck/luau/Location";
 import { FLOW_HEADERS, NEUTRAL, RESERVED, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
 import { LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits } from "../typecheck/bridge/readLuauAst";
 import { topLevelNodes } from "../syntax/cstTraversal";
-import { isDefineMemberContent } from "../syntax/defineSyntax";
+import { definePropertyNodes, isDefineMemberContent, propertyExpressions } from "../syntax/defineSyntax";
 import { isExplicitRuleName, isLuauName, nodeNameSet } from "../syntax/ruleNames";
 import { collectNameFacts, type LuauNameFacts, type NameRange, type NameRoot } from "./luauNames";
 import { Offsets, readToEnd, type TopLevelMemberDefinition } from "./luauLintSupport";
@@ -55,6 +55,7 @@ export interface OutsideReading {
 
 export interface DocumentLintFacts {
   outside: OutsideReading[];
+  defineValues: AstExpr[];
   narrativeIfs: Set<number>;
   names: LuauNameFacts;
   roots: NameRoot[];
@@ -73,7 +74,7 @@ const documentFactsCache = new WeakMap<Tree, DocumentLintFacts>();
 function lintSyntaxNodes(tree: Tree, text: string): SyntaxNode[] {
   const found: { name: string; from: number; to: number }[] = [];
   const flags = (name: string) =>
-    (LINTED_NODES.has(name) || name === "LuauIfKeyword" ? 1 : 0) |
+    (LINTED_NODES.has(name) || name === "LuauIfKeyword" || name === "LuauDefine" ? 1 : 0) |
     (name.startsWith("Luau") && name.endsWith("Keyword") ? 2 : 0);
   const eligible = (bits: number, from: number, to: number) => {
     if (bits & 1) return true;
@@ -262,6 +263,14 @@ function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauA
   return kept.map((reading) => reading.read());
 }
 
+function definePropertyValues(nodes: SyntaxNode[], text: string, cache: LuauDocumentCache): AstExpr[] {
+  return nodes
+    .filter((node) => node.name === "LuauDefine")
+    .flatMap(definePropertyNodes)
+    .flatMap(propertyExpressions)
+    .map((parts) => readLuauExpression(parts, text, cache).expr);
+}
+
 function narrativeIfStarts(nodes: SyntaxNode[]): Set<number> {
   const starts = new Set<number>();
   for (const node of nodes) {
@@ -432,6 +441,7 @@ export function getDocumentLintFacts(
   const { mentionsUnplaced, mentionsUnplacedVariable } = createUnplacedMentionLookups(tree, text, names, roots, misreadStatements.length > 0);
   const facts: DocumentLintFacts = {
     outside,
+    defineValues: definePropertyValues(nodes, text, cache),
     narrativeIfs: narrativeIfStarts(nodes),
     names,
     roots,

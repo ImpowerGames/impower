@@ -155,6 +155,8 @@ name or a member of a stdlib namespace (`type(x)`, `math.abs(x)`)
 still calls the builtin whatever local takes its name, in a function
 as in a scene.
 
+A property of such a `define` whose value or bracketed key reads a local visible at the define's line, or the function's `...`, takes its value when that line runs (`splitLineProperties` in `lowerLuauDefine.ts`): the line evaluates the value and stores it in the define's table, each time it runs, in the order the properties are written and after the methods' cells are pointed. A method called after the line runs reads the value it left, and a later change of the local does not change it. A property that reads no local is in the table from the start of the story, and so are the fields of a `{ … }` value that read none, except in a list, which is left out whole until the line runs. The capture scans read these values as they read the methods (`definePropertyReads`), so the functions between the define and a local of a function further out capture that local.
+
 > **Note on iteration variables**: numeric `for` (e.g. `for i = 1, 10 do`) drives a hidden index, and the user variable `i` is a fresh copy of it each iteration, so a body write to `i` does not change how the loop iterates (`test/luau-conformance/LuaLoops.test.ts`). Loop variables are declared by the loop itself, so numeric and generic `for` loops compile inside anonymous functions and may shadow an outer local (`test/luau-conformance/ForLoopVarCapture.test.ts`).
 
 ### Decision 2: Function value runtime representation — new `FunctionValue` ✅

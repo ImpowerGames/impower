@@ -41,6 +41,8 @@ describe("a declaration nested in a block or a function, compiled incrementally"
     ["a define in a named function whose method captures its parameter", ["function outer(k)", "  define header {", "    function get() return k end", "  }", "end", ...inScene([])]],
     ["a define in a store's function whose method captures its parameter", ["store outer = function(k)", "  define header {", "    function get() return k end", "  }", "  return header", "end", ...inScene([])]],
     ["a define in a const's function whose method captures its parameter", ["const outer = function(k)", "  define header {", "    function get() return k end", "  }", "  return header", "end", ...inScene([])]],
+    ["a define whose property reads a function's local", inScene(["& local f = function()", "  local k = 2", "  define header {", "    n = k", "  }", "end"])],
+    ["a define in a named function whose property reads its parameter", ["function outer(k)", "  define header {", "    n { m = k, j = 1 }", "  }", "end", ...inScene([])]],
     ["a const holding a function", inScene(["if trust > 2 then", "  const LIMIT = function(n) return n end", "end"])],
     ["a store holding a function", inScene(["if trust > 2 then", "  store saved = function(n) return n end", "end"])],
   ])("builds %s and matches the cold compile after an edit in another scene", (_, rest) => {
@@ -82,6 +84,46 @@ describe("a declaration nested in a block or a function, compiled incrementally"
         const cold = coldSurface(text);
         expect([!!incremental.chunks, !!cold.chunks], `edit ${n + 1} built programs`).toEqual([true, true]);
         expect(divergence(incremental, cold), `edit ${n + 1}`).toBeUndefined();
+      });
+    });
+  });
+
+  it.each([
+    ["the function's own local", ["function outer(v)", "  local a = v", "  define holder {", "    n = a", "  }", "  return holder.n", "end"]],
+    [
+      "a local of a function further out",
+      [
+        "function outer(v)",
+        "  local a = v",
+        "  local inner = function()",
+        "    define holder {",
+        "      n = a",
+        "    }",
+        "    return holder.n",
+        "  end",
+        "  return inner()",
+        "end",
+      ],
+    ],
+  ])("follows a define's property from %s to the global of its name and back", (_, lines) => {
+    let text = ["store a = 3", ...lines, "scene start", "  Holder has {outer(7)}.", "end", ""].join("\n");
+    quiet(() => {
+      const c = programCompiler({ [MAIN_URI]: text }, CONFIG);
+      const shown = (program: { chunks?: ProgramRoot }) => {
+        const { beats, errors } = storyBeats(new ProgramStory(program.chunks!));
+        return { text: beats.map((beat) => beat.text.trim()), errors };
+      };
+      expect(shown(c.compile().program)).toEqual({ text: ["Holder has 7."], errors: [] });
+      const edits: [string, string, string][] = [
+        ["local a = v", "local z = v", "Holder has 3."],
+        ["local z = v", "local a = v", "Holder has 7."],
+      ];
+      edits.forEach(([before, after, expected], n) => {
+        const from = text.indexOf(before);
+        text = update(c.compiler, text, n + 2, from, from + before.length, after);
+        const { program } = c.compile();
+        expect(shown(program), after).toEqual({ text: [expected], errors: [] });
+        expect(divergence(surface(program), coldSurface(text)), after).toBeUndefined();
       });
     });
   });

@@ -6,9 +6,13 @@ import type { LowerContext } from "../context";
 import { takesOffset } from "../memo/recordingContext";
 import {
   answersDeclaration,
+  mayAnswerDeclaration,
+  resolveFunctionBinding,
   rootFlowAnswer,
+  rootLocalAnswer,
   type FunctionBinding,
 } from "../luau/functionBindings";
+import { ROOT_IN_BLOCK } from "../../syntax/rootLocals";
 import { currentStatement } from "../memo/statementShape";
 import { validateStdLibDeprecation } from "../luau/luauAst";
 
@@ -54,6 +58,18 @@ export function localHidesStdLib(
     if (frame.has(name) && localInScope(frame, name, at)) return true;
   }
   return answersDeclaration(rootFlowAnswer(name, at, ctx));
+}
+
+export function readsLocalAt(name: string, ctx: LowerContext, at: number): boolean {
+  if (name === "self" && resolveFunctionBinding(name, at, ctx)) return true;
+  if (ctx.declaredLocalsStack?.some((frame) => frame.has(name) && localInScope(frame, name, at))) {
+    return true;
+  }
+  const answer = rootLocalAnswer(name, at, ctx);
+  return (
+    (answer === ROOT_IN_BLOCK && (ctx.rootLocals?.blockLocal(name, at) ?? false)) ||
+    mayAnswerDeclaration(rootFlowAnswer(name, at, ctx, answer))
+  );
 }
 
 export function isLocal(name: string, ctx: LowerContext): boolean {

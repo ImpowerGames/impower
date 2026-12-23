@@ -1,0 +1,248 @@
+import { describe, expect, test } from "vitest";
+import type { RecordingContext } from "../corpus/recordedStory";
+import { compileScript, errorsOf, recordedScript, storyBeats } from "../program/programHarness";
+
+const quiet = <T>(run: () => T): T => {
+  const { warn, error } = console;
+  console.warn = console.error = () => {};
+  try {
+    return run();
+  } finally {
+    console.warn = warn;
+    console.error = error;
+  }
+};
+
+const run = (lines: string[], context: RecordingContext) =>
+  quiet(() => {
+    const source = [...lines, ""].join("\n");
+    const { program } = compileScript(source);
+    expect(errorsOf(program)).toEqual([]);
+    const { beats, errors } = storyBeats(recordedScript(source, context));
+    return { texts: beats.map((b) => b.text.trim()), errors };
+  });
+
+const got = (...texts: string[]) => ({ texts, errors: [] });
+
+const outer = (body: string[], call = "outer(7)", header = "function outer(v)") => [
+  header,
+  ...body.map((line) => `  ${line}`),
+  "end",
+  "scene start",
+  `  Got {${call}}.`,
+  "end",
+];
+
+describe("a property of a define written in a function", () => {
+  test("reads the function's own local", (context) => {
+    const source = outer(["local a = v", "define thing {", "  n = a", "}", "return thing.n"]);
+    expect(run(source, context)).toEqual(got("Got 7."));
+  });
+
+  test("reads a local of a function further out", (context) => {
+    const source = outer([
+      "local a = v",
+      "function inner()",
+      "  define thing {",
+      "    n = a",
+      "  }",
+      "  return thing.n",
+      "end",
+      "return inner()",
+    ]);
+    expect(run(source, context)).toEqual(got("Got 7."));
+  });
+
+  test("reads a local of a function further out through a function value", (context) => {
+    const source = outer([
+      "local a = v",
+      "local inner = function()",
+      "  define thing {",
+      "    n = a",
+      "  }",
+      "  return thing.n",
+      "end",
+      "return inner()",
+    ]);
+    expect(run(source, context)).toEqual(got("Got 7."));
+  });
+
+  test("reads a scene's local", (context) => {
+    const source = [
+      "scene start",
+      "  local b = 5",
+      "  local function outer()",
+      "    define thing {",
+      "      n = b",
+      "    }",
+      "    return thing.n",
+      "  end",
+      "  Got {outer()}.",
+      "end",
+    ];
+    expect(run(source, context)).toEqual(got("Got 5."));
+  });
+
+  test("reads a parameter that hides the define's name", (context) => {
+    const source = outer(
+      ["define thing {", "  n = thing", "}", 'return _G["thing"].n'],
+      "outer(7)",
+      "function outer(thing)",
+    );
+    expect(run(source, context)).toEqual(got("Got 7."));
+  });
+
+  test("reads a local in a define in another define's method", (context) => {
+    const source = outer([
+      "local a = v",
+      "define thing {",
+      "  function get()",
+      "    define other {",
+      "      n = a",
+      "    }",
+      "    return other.n",
+      "  end",
+      "}",
+      "return thing.get()",
+    ]);
+    expect(run(source, context)).toEqual(got("Got 7."));
+  });
+
+  test("reads the `self` of the method around the define", (context) => {
+    const source = outer([
+      "define thing {",
+      "  size = 4",
+      "  function get()",
+      "    define other {",
+      "      n = self.size",
+      "    }",
+      "    return other.n",
+      "  end",
+      "}",
+      "return thing:get()",
+    ]);
+    expect(run(source, context)).toEqual(got("Got 4."));
+  });
+
+  test("reads the local's value when the define's line runs, each time it runs", (context) => {
+    const source = outer(
+      ["local a = v", "a = a + 1", "define thing {", "  n = a", "}", "a = 100", "return thing.n"],
+      "outer(1)}, {outer(5)",
+    );
+    expect(run(source, context)).toEqual(got("Got 2, 6."));
+  });
+
+  const FORMS: [name: string, property: string, read: string, expected: string][] = [
+    ["an operator", "n = a + 1", "thing.n", "8"],
+    ["a field of the local", "n = t.x", "thing.n", "3"],
+    ["an index of the local", 'n = t["x"]', "thing.n", "3"],
+    ["a call through the local", "n = f(2)", "thing.n", "4"],
+    ["an interpolated string", "n = `is {a}`", "thing.n", "is 7"],
+    ["a table", "n = { a, k = a }", "thing.n[1] + thing.n.k", "14"],
+    ["a block", "n { k = a, deep { k = a } }", "thing.n.k + thing.n.deep.k", "14"],
+    ["a block's list", "n { a, 2 }", "thing.n[1] + thing.n[2]", "9"],
+    ["a function value", "n = function() return a end", "thing.n()", "7"],
+    ["a computed key", "[key] = 6", "thing.named", "6"],
+    ["one of two properties", "n = a, m = 2", "thing.n + thing.m", "9"],
+  ];
+  for (const [name, property, read, expected] of FORMS) {
+    test(`reads locals in ${name}`, (context) => {
+      const source = outer([
+        "local a = v",
+        'local key = "named"',
+        "local t = { x = 3 }",
+        "local f = function(n) return n * 2 end",
+        "define thing {",
+        `  ${property}`,
+        "}",
+        `return ${read}`,
+      ]);
+      expect(run(source, context)).toEqual(got(`Got ${expected}.`));
+    });
+  }
+
+  test("reads the function's variable arguments", (context) => {
+    const source = outer(
+      ["define thing {", "  n = ...", "}", "return thing.n"],
+      "outer(7, 8)",
+      "function outer(...)",
+    );
+    expect(run(source, context)).toEqual(got("Got 7."));
+  });
+
+  test("reads a local for a define of a kind", (context) => {
+    const source = [
+      "define robot { }",
+      ...outer(["local a = v", "define robot.rob {", "  n = a", "}", "return robot.rob.n"]),
+    ];
+    expect(run(source, context)).toEqual(got("Got 7."));
+  });
+
+  test("keeps a name beside the local in a table a reference", (context) => {
+    const source = [
+      "define robot { }",
+      ...outer([
+        "local a = v",
+        "define robot.rob {",
+        "  n = { a, image.sky }",
+        "}",
+        'return robot.rob.n[1] .. robot.rob.n[2]["$type"] .. robot.rob.n[2]["$name"]',
+      ]),
+    ];
+    expect(run(source, context)).toEqual(got("Got 7imagesky."));
+  });
+
+  test("keeps the fields that read no local before the function runs", (context) => {
+    const source = [
+      "function outer(v)",
+      "  local a = v",
+      "  define thing {",
+      "    m = 2",
+      "    n { k = 3, j = a }",
+      "  }",
+      "  return thing.n.j",
+      "end",
+      "scene start",
+      "  Before {thing.m}, {thing.n.k}, {thing.n.j}.",
+      "  Got {outer(7)}, {thing.n.k}.",
+      "end",
+    ];
+    expect(run(source, context)).toEqual(got("Before 2, 3, nil.", "Got 7, 3."));
+  });
+
+  test("reads the global that a local declared after the define hides", (context) => {
+    const source = [
+      "store a = 3",
+      "function outer()",
+      "  define thing {",
+      "    n = a",
+      "  }",
+      "  local a = 9",
+      "  return thing.n + a",
+      "end",
+      "scene start",
+      "  Got {outer()}.",
+      "end",
+    ];
+    expect(run(source, context)).toEqual(got("Got 12."));
+  });
+
+  test("reads the global that an ended block's local hid", (context) => {
+    const source = [
+      "store a = 3",
+      "function outer()",
+      "  do",
+      "    local a = 9",
+      "  end",
+      "  define thing {",
+      "    n = a",
+      "  }",
+      "  return thing.n",
+      "end",
+      "scene start",
+      "  Got {outer()}.",
+      "end",
+    ];
+    expect(run(source, context)).toEqual(got("Got 3."));
+  });
+});

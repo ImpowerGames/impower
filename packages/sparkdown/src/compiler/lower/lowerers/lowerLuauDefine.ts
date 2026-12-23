@@ -31,6 +31,7 @@ import { findOwnDeclarationName, isSyntaxTrivia as isTrivia } from "../../syntax
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
+import { localsReadByProperty, storeDefineProperty } from "../define/defineLocals";
 import { lowerDefineMethod } from "../define/defineMethods";
 import {
   readPropertyDefinition,
@@ -50,13 +51,15 @@ import {
   propertyValuesOf,
   reportUnseparated,
   withStructRefs,
+  withoutReadsOf,
 } from "../define/defineScalars";
 import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
 import { rangeOf } from "../luau/luauAst";
+import { recordCaptureRead } from "../expression/bindings";
 import type { CompiledBlock } from "../types";
 import { validateDefineStructure } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
-import { identifierAt } from "../weave/debugMetadata";
+import { identifierAt, stampDebugMetadata } from "../weave/debugMetadata";
 
 interface CollectedDefineMembers {
   properties: DefineProperty[];
@@ -144,8 +147,41 @@ function collectDefineMethodOrStatement(
   return child;
 }
 
+interface LineProperty {
+  key: Expression;
+  value: Expression;
+  node: SyntaxNode;
+}
+
+function splitLineProperties(
+  properties: DefineProperty[],
+  ctx: LowerContext,
+): { initial: DefineProperty[]; onLine: LineProperty[] } {
+  const initial: DefineProperty[] = [];
+  const onLine: LineProperty[] = [];
+  const read = new Set<string>();
+  for (const prop of properties) {
+    const locals = localsReadByProperty(prop.node, ctx);
+    if (locals.size === 0) {
+      initial.push(prop);
+      continue;
+    }
+    for (const name of locals) read.add(name);
+    const start = prop.key ? null : withoutReadsOf(prop.expr, locals);
+    if (start) initial.push({ ...prop, expr: start, value: null });
+    onLine.push({
+      key: prop.key ?? nameExpression(prop.name, prop.nameBytes),
+      value: withStructRefs(prop.expr, locals) ?? prop.expr,
+      node: prop.node,
+    });
+  }
+  if (read.size > 0) recordCaptureRead(ctx, [...read]);
+  return { initial, onLine };
+}
+
 function buildDefineEntries(
   properties: DefineProperty[],
+  written: DefineProperty[],
   methodNodes: { name: string; node: SyntaxNode }[],
   body: SyntaxNode | null,
   kindIdentifier: Identifier | null,
@@ -166,6 +202,7 @@ function buildDefineEntries(
     );
   }
   const named = properties.filter((p) => !p.key);
+  const writtenNames = written.filter((p) => !p.key);
   const cellBindings: DefineCellBinding[] = [];
   for (const method of methodNodes) {
     const headerIsRead = !!body || method !== methodNodes[methodNodes.length - 1];
@@ -190,9 +227,9 @@ function buildDefineEntries(
       ),
     );
   };
-  pushNameList("__storeProps", named.filter((p) => p.scope === "store"));
-  pushNameList("__readProps", named.filter((p) => p.access === "read"));
-  pushNameList("__writeProps", named.filter((p) => p.access === "write"));
+  pushNameList("__storeProps", writtenNames.filter((p) => p.scope === "store"));
+  pushNameList("__readProps", writtenNames.filter((p) => p.access === "read"));
+  pushNameList("__writeProps", writtenNames.filter((p) => p.access === "write"));
   return { entries, cellBindings, named };
 }
 
@@ -275,7 +312,9 @@ export function lowerLuauDefine(
     }
   }
 
+  const { initial, onLine } = splitLineProperties(properties, ctx);
   const { entries, cellBindings, named } = buildDefineEntries(
+    initial,
     properties,
     methodNodes,
     body,
@@ -307,7 +346,12 @@ export function lowerLuauDefine(
     isGlobalDeclaration: true,
     isDefineDeclaration: true,
   });
-  const block = wrapInWeave([declaration, ...cellBindings]);
+  const stores = onLine.map(({ key, value, node }) => {
+    const store = storeDefineProperty(declaration, key, value);
+    stampDebugMetadata([store], node.from, node.to, ctx);
+    return store;
+  });
+  const block = wrapInWeave([declaration, ...cellBindings, ...stores]);
   const context = buildDefineContext(kindIdentifier, nameIdentifier, parentIdentifier, named, ctx);
   if (context) block.context = context;
   return block;

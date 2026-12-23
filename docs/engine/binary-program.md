@@ -904,6 +904,7 @@ A `choose` block is one statement too (#697), laid out as section 4 lays it out:
 | `VariablePointerExpression` | `VarPtr`, the capture of a variable a closure holds |
 | `RootBinding` | `BindRoot`, at the entry of a function, a `define`'s method or a closure, for a name it reads from a local of the root frame's own scope in scope where it is written, and, with the any-scope flag, for a name a function written inside a top-level block reads and does not capture |
 | `DefineCellBinding` | `VarPtr` of a local, then `SetVar` of the global cell a method of a `define` written in a function reads it through, with the declare and global flags, so the global holds the pointer rather than writing through one it held (#823) |
+| `DefineTableExpression` | `GetVar` of `_G`, `Str` of the define's global, `Index`: the table a property of a `define` written in a function stores into with `StorePropertyAssignment` when it reads one of the function's locals, read from the globals so a local of the define's name does not hide it (I-1437) |
 | `DivertTarget` | `Sym` of the function, flow or label it names, or of the name as written for a target the compile found nothing for |
 | `FunctionCall` of `READ_COUNT` or `TURNS_SINCE` (`count.visits`, `count.visited`, `count.turns` with a target) | its argument's code, a `Sym` or a `GetVar`, then `CountOf`, with the turns flag for turns since |
 | `ReturnType` | the value or `Const` void, then `Return` |

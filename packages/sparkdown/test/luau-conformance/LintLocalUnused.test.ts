@@ -379,3 +379,54 @@ describe("a local read only by a method of a define in its function", () => {
     ).toEqual([{ line: 3, message: "Variable 'b' is never used; prefix with '_' to silence" }]);
   });
 });
+
+// Sparkdown-specific
+describe("a local read only by a property of a define in its function", () => {
+  const unusedNames = (property: string) =>
+    diagnoseDetailed(
+      [
+        "function outer(v)",
+        "  local a = v",
+        "  define thing {",
+        `    ${property}`,
+        "  }",
+        "  return thing.n",
+        "end",
+        "scene start",
+        "  Got {outer(7)}.",
+        "end",
+      ].join("\n"),
+    )
+      .filter((d) => d.code === "LocalUnused")
+      .map((d) => ({ line: d.range?.start.line, message: d.message }));
+
+  test.each([
+    ["alone", "n = a"],
+    ["in an operator", "n = a + 1"],
+    ["in a negation", "n = -a"],
+    ["through a field", "n = a.x"],
+    ["in parentheses", "n = (a)"],
+    ["in a table", "n = { a }"],
+    ["in a block", "n { k = a }"],
+    ["in a block's list", "n { 1, a }"],
+    ["in a nested block", "n { k { j = a } }"],
+    ["in a computed key", "[a] = 1"],
+    ["in an interpolated string", "n = `is {a}`"],
+    ["in a function value", "n = function() return a end"],
+    ["on the next line", "n =\n      a"],
+  ])("is used when read %s", (_, property) => {
+    expect(unusedNames(property)).toEqual([]);
+  });
+
+  test.each([
+    ["the property's own name", "a = 1"],
+    ["a field's name in a block", "n { a = 1 }"],
+    ["a string", 'n = "a"'],
+    ["a parameter of a function value", "n = function(a) return a end"],
+    ["a local of a function value", "n = function() local a = 1 return a end"],
+  ])("leaves the local unused when its name is only %s", (_, property) => {
+    expect(unusedNames(property)).toEqual([
+      { line: 1, message: "Variable 'a' is never used; prefix with '_' to silence" },
+    ]);
+  });
+});

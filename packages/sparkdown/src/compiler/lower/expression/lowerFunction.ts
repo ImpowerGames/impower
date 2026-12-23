@@ -56,6 +56,7 @@ import { isReadLuau, storyStoreOf } from "../../typecheck/bridge/LuauUnitNodes";
 import type { LowerContext, SiblingSubFlowInfo } from "../context";
 import { lowerStatements } from "../lower";
 import { rawContext } from "../memo/recordingContext";
+import { definePropertyReads } from "../define/defineLocals";
 import { defineMethodReads } from "../define/defineMethods";
 import { alternatorPartsAst, alternatorScopesOf } from "../display/alternators";
 import {
@@ -75,7 +76,7 @@ import {
   closeFunctionBody,
   openFunctionBody,
 } from "../memo/statementShape";
-import { recordCaptureRead, scopeDeclaredLocals } from "./bindings";
+import { readsLocalAt, recordCaptureRead, scopeDeclaredLocals } from "./bindings";
 
 const FUNCTION_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "LuauFunctionDeclarationName",
@@ -482,6 +483,11 @@ export function freeVariables(
       for (const define of defines) {
         for (const name of defineMethodReads(define, ctx)) {
           if (!bindsAt(name, define.from)) recordFreeReadAt(state, name, define.from);
+        }
+        for (const name of definePropertyReads(define, ctx)) {
+          if (!bindsAt(name, define.from) && (unscoped || readsLocalAt(name, ctx, define.from))) {
+            recordFreeReadAt(state, name, define.from);
+          }
         }
       }
     }

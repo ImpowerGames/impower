@@ -32,6 +32,7 @@ import {
   lintUnbalancedAssignments,
   lintUninitializedLocals,
   lintUnreachable,
+  type DefineMemberReading,
   lintUnusedLocals,
 } from "./luauScopeLints";
 
@@ -65,13 +66,13 @@ interface ScriptLintRun {
   published: (local: AstLocal) => boolean;
   flowParameter: (offsets: Offsets, local: AstLocal) => boolean;
   unsure: (range: NameRange) => boolean;
-  methods: { expr: AstExpr; offsets: Offsets }[];
+  members: DefineMemberReading[];
 }
 
 function lintFunctionsIn(run: ScriptLintRun, functions: AstExprFunction[], offsets: Offsets, errors: readonly { location: Location }[]): void {
   for (const fn of functions) {
     const broken = errors.some((error) => fn.location.overlaps(error.location));
-    lintUnusedLocals(fn, run.tree, run.text, offsets, run.out, broken, run.methods.filter((method) => method.expr !== fn));
+    lintUnusedLocals(fn, run.tree, run.text, offsets, run.out, broken, run.members.filter((member) => member.expr !== fn));
     lintLocalShadows(fn, run.tree, run.text, offsets, run.out, run.globalShadows, run.published);
     lintPlaceholderReads(fn, offsets, run.out);
     if (!typeOnlyFunctions.has(fn)) lintUninitializedLocals(fn, run.tree, run.text, offsets, run.out, broken);
@@ -119,7 +120,10 @@ export function collectLuauLints(
     published: (local) => local.isConst && !declaredLocals.has(local),
     flowParameter: (offsets, local) => facts.parameterStarts.has(offsets.of(local.location.begin)),
     unsure: (range) => [...facts.errorLines, ...facts.misreadStatements].some((at) => range.from < at.to && at.from < range.to),
-    methods: facts.outside.filter((reading) => reading.method).map(({ expr }) => ({ expr, offsets: documentOffsets })),
+    members: [
+      ...facts.outside.filter((reading) => reading.method).map(({ expr }) => ({ expr, offsets: documentOffsets, method: true })),
+      ...facts.defineValues.map((expr) => ({ expr, offsets: documentOffsets, method: false })),
+    ],
   };
   for (const unit of [units.prelude, ...units.flows]) {
     const offsets = new Offsets(starts, unit.lines);

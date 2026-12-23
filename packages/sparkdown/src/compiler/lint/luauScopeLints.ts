@@ -227,6 +227,12 @@ function reportUnusedBindings(
   }
 }
 
+export interface DefineMemberReading {
+  expr: AstExpr;
+  offsets: Offsets;
+  method: boolean;
+}
+
 export function lintUnusedLocals(
   fn: AstExprFunction,
   tree: Tree,
@@ -234,7 +240,7 @@ export function lintUnusedLocals(
   offsets: Offsets,
   out: LuauLint[],
   broken: boolean,
-  methods: readonly { expr: AstExpr; offsets: Offsets }[] = [],
+  members: readonly DefineMemberReading[] = [],
 ): void {
   const scan: UnusedLocalScan = {
     declared: [],
@@ -251,12 +257,12 @@ export function lintUnusedLocals(
   const fnFrom = offsets.of(fn.location.begin);
   const fnTo = offsets.of(fn.location.end);
   const methodRanges: { from: number; to: number }[] = [];
-  for (const method of methods) {
-    const range = method.offsets.range(method.expr.location);
-    if (fnFrom <= range.from && range.to <= fnTo) {
-      methodRanges.push(range);
-      scanLocalsInRoot(scan, method.expr, method.offsets, false);
-    }
+  for (const { expr, offsets: memberOffsets, method } of members) {
+    const range = memberOffsets.range(expr.location);
+    if (range.from < fnFrom || fnTo < range.to) continue;
+    if (method) methodRanges.push(range);
+    else if (range.from === fnFrom && range.to === fnTo) continue;
+    scanLocalsInRoot(scan, expr, memberOffsets, false);
   }
   collectDeclaredBindings(scan, fnTo);
   for (const { name, at } of scan.methodReads) {
