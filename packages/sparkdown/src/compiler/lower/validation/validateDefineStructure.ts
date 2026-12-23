@@ -9,10 +9,11 @@ import {
   defineBody,
   defineHeader,
   defineKindNode,
+  isOwnKeywordDeclaration,
+  ownKeywordNode,
 } from "../../syntax/defineSyntax";
 import { isCommentNode, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
-import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { makeSource } from "../weave/debugMetadata";
 
@@ -237,14 +238,6 @@ export function validateDefineTypeShadow(
   });
 }
 
-const TOP_LEVEL_DECLARATIONS: Readonly<
-  Partial<Record<SparkdownNodeName, { keyword: string; node: SparkdownNodeName }>>
-> = {
-  LuauView: { keyword: "view", node: "LuauViewKeyword" },
-  LuauComponent: { keyword: "component", node: "LuauComponentKeyword" },
-  LuauScreen: { keyword: "screen", node: "LuauScreenKeyword" },
-};
-
 const FUNCTIONS = new Set(["LuauFunctionDefinition", "LuauMethodDefinition"]);
 
 function misplacedDeclaration(
@@ -255,16 +248,15 @@ function misplacedDeclaration(
     const kind = configDefineKind(node, (from, to) => ctx.read(from, to));
     return kind ? { keyword: kind, at: defineKindNode(node) ?? node } : undefined;
   }
-  const declaration = TOP_LEVEL_DECLARATIONS[node.name as SparkdownNodeName];
-  if (!declaration) return undefined;
-  return { keyword: declaration.keyword, at: getDescendent(declaration.node, node) ?? node };
+  const keyword = ownKeywordNode(node);
+  return keyword && { keyword: ctx.read(keyword.from, keyword.to), at: keyword };
 }
 
 export function validateTopLevelDeclaration(
   node: SyntaxNode,
   ctx: LowerContext,
 ): InkDiagnostic | undefined {
-  if (node.name !== "LuauDefine" && !TOP_LEVEL_DECLARATIONS[node.name as SparkdownNodeName]) {
+  if (node.name !== "LuauDefine" && !isOwnKeywordDeclaration(node.name)) {
     return undefined;
   }
   let inFunction = false;

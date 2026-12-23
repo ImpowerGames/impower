@@ -43,7 +43,7 @@ const routeTo = (text: string, line: number) => {
   const route = Game.planRoute(game.vm, (program as any).chunks, anyGame.routeStartOf(to), to);
   expect(route).toBeTruthy();
   game.patchAndSimulateRoute(route!);
-  expect(anyGame._simulation).toBe("success");
+  expect(anyGame.simulation).toBe("success");
   return { shows: game.routeTargetShows, ending: game.routeTargetEnding };
 };
 

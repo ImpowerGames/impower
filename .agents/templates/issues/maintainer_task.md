@@ -12,7 +12,7 @@ File this with `node .agents/skills/ask-maintainer/maintainer-request.mjs file <
 
 Title: the action in one sentence, then the affected tickets in parentheses. Example: "Test the route strip on your phone (#2271)".
 
-Labels: `maintainer: task`. Assignee: the maintainer. No parent, no milestone and no project entry. A task has no fallback.
+Labels: `maintainer: task`. Assignee: the maintainer. No parent and no milestone. The Maintainer Requests project adds it by label. A task has no fallback.
 
 After the answer line the tool writes who filed the request and one hidden data line starting `maintainer-request`, which is kept when the other comments are stripped.
 -->
