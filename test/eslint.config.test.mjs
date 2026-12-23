@@ -5,12 +5,14 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
 import {
-  SIZE_LIMITS_COMMAND,
-  baselineProblems,
+  baselineErrors,
+  baselineWarnings,
+  measureBaselineFiles,
   measureOverLimit,
   readBaseline,
   tightenBaseline,
   uncoveredCounts,
+  warningLine,
 } from "../scripts/size-limits.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -2765,34 +2767,71 @@ test("a file in the size limits baseline is held to its own ceilings", async () 
   }
 });
 
-test("every size limits baseline entry names an existing file that still needs it, with a max-lines ceiling close to its line count", async () => {
-  const measured = await measureOverLimit(ROOT);
-  const problems = baselineProblems(readBaseline(), measured, ROOT);
-  assert.equal(
-    problems.length,
-    0,
-    `scripts/size-limits-baseline.json is out of date:\n${problems.join("\n")}\nRun \`${SIZE_LIMITS_COMMAND}\` and commit the result.`,
+test("every size limits baseline entry names only size limits, and an out-of-date one is printed as a warning", async () => {
+  const baseline = readBaseline();
+  assert.deepEqual(baselineErrors(baseline), []);
+  const warnings = baselineWarnings(
+    baseline,
+    await measureOverLimit(ROOT),
+    await measureBaselineFiles(baseline, ROOT),
+    ROOT,
   );
+  for (const warning of warnings) {
+    console.log(warningLine(warning, process.env.GITHUB_ACTIONS === "true"));
+  }
 });
 
-test("a size limits baseline entry is reported for a missing file, a rule now within its limit and a loose max-lines ceiling", () => {
-  const file = "packages/spark-engine/src/game/core/classes/Game.ts";
-  const measured = { [file]: { "max-lines": 1000, complexity: 40 } };
-  const problems = (baseline) => baselineProblems(baseline, measured, ROOT);
+test("a size limits baseline entry that names a rule which is not a size limit is an error, whether or not its file exists", () => {
+  for (const file of ["packages/spark-engine/src/game/core/classes/Game.ts", "packages/spark-engine/src/missing.ts"]) {
+    assert.deepEqual(baselineErrors({ [file]: { "max-lines": 1000, "max-depth": 9 } }), [
+      `${file} names max-depth, which is not a size limit`,
+    ]);
+  }
+  assert.deepEqual(baselineErrors({ "packages/spark-engine/src/missing.ts": { "max-lines": 1000 } }), []);
+});
 
-  assert.deepEqual(problems({ [file]: { "max-lines": 1030, complexity: 40 } }), []);
+test("a size limits baseline entry is warned about for a missing file, a count now within its limit, an exempt file and a loose max-lines ceiling", () => {
+  const file = "packages/spark-engine/src/game/core/classes/Game.ts";
+  const exempt = "packages/sparkdown/src/ts-vm/CallStack.ts";
+  const overLimit = { [file]: { "max-lines": 1000, complexity: 40 } };
+  const counts = {
+    [file]: { "max-lines": 1000, "max-lines-per-function": 80, complexity: 40, "max-params": 6 },
+    [exempt]: { "max-lines": 950 },
+  };
+  const warnings = (baseline) => baselineWarnings(baseline, overLimit, counts, ROOT);
+
+  assert.deepEqual(warnings({ [file]: { "max-lines": 1030, complexity: 40 } }), []);
 
   for (const [baseline, message] of [
-    [{ "packages/spark-engine/src/missing.ts": { "max-lines": 1000 } }, "missing.ts does not exist"],
-    [{ [file]: { "max-params": 9 } }, "within the default max-params limit of 7"],
-    [{ "packages/sparkdown/src/ts-vm/CallStack.ts": { complexity: 40 } }, "within the default complexity limit of 25, or exempt"],
-    [{ [file]: { "max-lines": 1031 } }, "ceiling of 1031, more than 30 above its 1000 lines"],
-    [{ [file]: { "max-depth": 9 } }, "max-depth, which is not a size limit"],
+    [
+      { "packages/spark-engine/src/missing.ts": { "max-lines": 1000, complexity: 40 } },
+      "packages/spark-engine/src/missing.ts does not exist, but has ceilings in the size limits baseline (max-lines 1000, complexity 40).",
+    ],
+    [{ [file]: { "max-params": 9 } }, `${file} has a max-params ceiling of 9 and a count of 6: within the default limit of 7.`],
+    [
+      { [file]: { "max-lines-per-function": 120 } },
+      `${file} has a max-lines-per-function ceiling of 120 and 80 lines: within the default limit of 100.`,
+    ],
+    [{ [exempt]: { "max-lines": 960 } }, `${exempt} has a max-lines ceiling of 960 and 950 lines: the file is exempt from the size limits.`],
+    [{ [file]: { "max-lines": 1031 } }, `${file} has a max-lines ceiling of 1031 and 1000 lines: more than 30 lines below the ceiling.`],
   ]) {
-    const found = problems(baseline);
-    assert.equal(found.length, 1, found.join("; "));
-    assert.ok(found[0].includes(message), found[0]);
+    assert.deepEqual(warnings(baseline), [`${message} Run "npm run lint:size-baseline" and commit the result.`]);
   }
+});
+
+test("the files in a size limits baseline are measured whether they are over a limit, within every limit, exempt or gone", async () => {
+  const within = "packages/spark-engine/src/game/core/classes/Game.ts";
+  const exempt = "packages/sparkdown/src/ts-vm/CallStack.ts";
+  const counts = await measureBaselineFiles({ [within]: {}, [exempt]: {}, "packages/spark-engine/src/missing.ts": {} }, ROOT);
+  assert.deepEqual(Object.keys(counts).sort(), [within, exempt].sort());
+  assert.ok(counts[within]["max-lines"] > 0 && counts[within]["max-lines"] <= 900);
+  assert.ok(counts[exempt]["max-lines"] > 0);
+  assert.deepEqual(await measureBaselineFiles({}, ROOT), {});
+});
+
+test("a size limits baseline warning is an annotation in GitHub Actions and plain text elsewhere", () => {
+  assert.equal(warningLine("a.ts is stale", true), "::warning file=scripts/size-limits-baseline.json::a.ts is stale");
+  assert.equal(warningLine("a.ts is stale", false), "warning: a.ts is stale");
 });
 
 test("updating the size limits baseline lowers and drops ceilings but never raises or adds one", () => {

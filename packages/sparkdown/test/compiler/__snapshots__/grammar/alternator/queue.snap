@@ -31,13 +31,9 @@ sparkdown [0..53]
  │   │   │   ├─ LuauAlternatorSeparator_c1 [20..24]
  │   │   │   │   └─ ExtraWhitespace [20..24]: "    "
  │   │   │   ├─ LuauAlternatorSeparator_c2 [24..25]: "|"
- │   │   │   ├─ LuauAlternatorSeparator_c3 [25..26]
- │   │   │   │   └─ LuauAlternatorSeparator_c3 [25..26]
- │   │   │   │       └─ OptionalWhitespace [25..26]: " "
- │   │   │   ├─ LuauAlternatorSeparator_c4 26
- │   │   │   ├─ LuauAlternatorSeparator_c5 26
- │   │   │   ├─ LuauAlternatorSeparator_c6 26
- │   │   │   └─ LuauAlternatorSeparator_c7 26
+ │   │   │   └─ LuauAlternatorSeparator_c3 [25..26]
+ │   │   │       └─ LuauAlternatorSeparator_c3 [25..26]
+ │   │   │           └─ OptionalWhitespace [25..26]: " "
  │   │   ├─ ImplicitAction [26..27]
  │   │   │   ├─ ImplicitAction_begin 26
  │   │   │   │   └─ ImplicitAction_begin_c1 26
@@ -60,13 +56,9 @@ sparkdown [0..53]
  │   │   │   ├─ LuauAlternatorSeparator_c1 [28..32]
  │   │   │   │   └─ ExtraWhitespace [28..32]: "    "
  │   │   │   ├─ LuauAlternatorSeparator_c2 [32..33]: "|"
- │   │   │   ├─ LuauAlternatorSeparator_c3 [33..34]
- │   │   │   │   └─ LuauAlternatorSeparator_c3 [33..34]
- │   │   │   │       └─ OptionalWhitespace [33..34]: " "
- │   │   │   ├─ LuauAlternatorSeparator_c4 34
- │   │   │   ├─ LuauAlternatorSeparator_c5 34
- │   │   │   ├─ LuauAlternatorSeparator_c6 34
- │   │   │   └─ LuauAlternatorSeparator_c7 34
+ │   │   │   └─ LuauAlternatorSeparator_c3 [33..34]
+ │   │   │       └─ LuauAlternatorSeparator_c3 [33..34]
+ │   │   │           └─ OptionalWhitespace [33..34]: " "
  │   │   ├─ ImplicitAction [34..35]
  │   │   │   ├─ ImplicitAction_begin 34
  │   │   │   │   └─ ImplicitAction_begin_c1 34
@@ -89,13 +81,9 @@ sparkdown [0..53]
  │   │   │   ├─ LuauAlternatorSeparator_c1 [36..40]
  │   │   │   │   └─ ExtraWhitespace [36..40]: "    "
  │   │   │   ├─ LuauAlternatorSeparator_c2 [40..41]: "|"
- │   │   │   ├─ LuauAlternatorSeparator_c3 [41..42]
- │   │   │   │   └─ LuauAlternatorSeparator_c3 [41..42]
- │   │   │   │       └─ OptionalWhitespace [41..42]: " "
- │   │   │   ├─ LuauAlternatorSeparator_c4 42
- │   │   │   ├─ LuauAlternatorSeparator_c5 42
- │   │   │   ├─ LuauAlternatorSeparator_c6 42
- │   │   │   └─ LuauAlternatorSeparator_c7 42
+ │   │   │   └─ LuauAlternatorSeparator_c3 [41..42]
+ │   │   │       └─ LuauAlternatorSeparator_c3 [41..42]
+ │   │   │           └─ OptionalWhitespace [41..42]: " "
  │   │   ├─ ImplicitAction [42..43]
  │   │   │   ├─ ImplicitAction_begin 42
  │   │   │   │   └─ ImplicitAction_begin_c1 42

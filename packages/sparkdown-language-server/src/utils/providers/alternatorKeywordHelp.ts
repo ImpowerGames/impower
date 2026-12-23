@@ -52,9 +52,9 @@ const ALTERNATOR_KEYWORD_SUMMARIES: Record<AlternatorKeyword, string> = {
   shuffle:
     "`shuffle` shows its options in a random order. On its own it shuffles a `cycle`; written before `queue`, `cycle` or `chain` (`shuffle queue | ... end`) it shuffles that kind of set.",
   match:
-    "`match` shows the option named by the value after it, or its `other` option when no name matches.",
+    "`match` shows the option named by the value after it, or its `other` option when no name matches. A name is a word, a number, `true`, `false` or text in quotes: `match(score) | 10 = Perfect. | other = Close. end`.",
   plural:
-    "`plural` shows the option named by the plural form of the number after it: `one` or `other`, and `zero`, `two`, `few` or `many` where the language has them. With two unnamed options, the first is `one` and the second `other`.",
+    "`plural` shows the option named by the plural form of the number after it: `one` or `other`, and `zero`, `two`, `few` or `many` where the language has them. With two unnamed options, the first is `one` and the second `other`. An option named by a number is chosen first when the number is equal: `plural(coins) | 0 = No coins. | one = A coin. | other = Some coins. end`.",
 };
 
 const ALTERNATOR_KEYWORD_FORMS: Record<AlternatorKeyword, string> = {
