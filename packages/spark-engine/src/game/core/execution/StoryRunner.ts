@@ -368,7 +368,7 @@ export class StoryRunner {
     for (const condition of conditions) {
       this._runtimeState.recordCondition(condition.value);
     }
-    this.reportDiagnostics(diagnostics);
+    this.reportDeclared(diagnostics);
     this._host.storyReset();
     this._storyEnded = null;
     this._storyEndedAt = null;
@@ -898,6 +898,12 @@ export class StoryRunner {
       this._runtimeState.recordCondition(condition.value);
     }
     this.reportDiagnostics(record.diagnostics);
+  }
+
+  reportDeclared(diagnostics: readonly Diagnostic[]): void {
+    this.reportDiagnostics(
+      diagnostics.filter(({ severity }) => severity === "warning"),
+    );
   }
 
   reportDiagnostics(diagnostics: readonly Diagnostic[]): void {

@@ -205,6 +205,29 @@ export function lowerExpression(
   source: LuauSource,
   ctx: LowerContext,
 ): Expression | null {
+  const lowered = lowerExpressionKind(expr, source, ctx);
+  if (lowered && ctx.placesValues && lowered.canFail && !lowered.writtenAt) {
+    const range = rangeOf(expr.location, ctx);
+    lowered.writtenAt = buildDebugMetadata(range.from, range.to, ctx);
+  }
+  return lowered;
+}
+
+export function placingValues<T>(ctx: LowerContext, places: boolean, lower: () => T): T {
+  const placed = ctx.placesValues;
+  ctx.placesValues = places;
+  try {
+    return lower();
+  } finally {
+    ctx.placesValues = placed;
+  }
+}
+
+function lowerExpressionKind(
+  expr: AstExpr,
+  source: LuauSource,
+  ctx: LowerContext,
+): Expression | null {
   const access = lowerAccessOrCallExpression(expr, source, ctx);
   if (access !== undefined) return access;
   const literal = lowerLiteralOrOperatorExpression(expr, source, ctx);
@@ -279,7 +302,7 @@ function lowerLiteralOrOperatorExpression(
   }
   if (expr instanceof AstExprTable) return lowerTable(expr, source, ctx);
   if (expr instanceof AstExprFunction) {
-    return lowerFunctionExpression(expr, source, ctx);
+    return placingValues(ctx, false, () => lowerFunctionExpression(expr, source, ctx));
   }
   if (expr instanceof AstExprIfElse) return lowerIfElse(expr, source, ctx);
   if (

@@ -37,138 +37,6 @@ describe("a compile whose statement throws", () => {
     ]);
   });
 
-  it("reports a store whose value raises an error when the declarations run at its line", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { program } = compileScript("store b = nil\nstore a = 1 // b\n\nscene start\nend\n");
-    expect(program.chunks).toBeUndefined();
-    const errors = errorsOf(program);
-    expect(errors.map(([line]) => line)).toEqual([1]);
-    expect(errors[0]![1]).toMatch(
-      /^The compile stopped at this statement, so no program was made: .*attempt to perform arithmetic \(idiv\) on number and nil/,
-    );
-  });
-
-  it("reports that store beside an error on another statement", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { program } = compileScript(
-      "store b = nil\nstore a = 1 // b\n\nscene start\n  match 1\n    case 1\n      One.\n  end\nend\n",
-    );
-    expect(program.chunks).toBeUndefined();
-    expect(errorsOf(program).map(([line]) => line).sort()).toEqual([1, 5, 6]);
-  });
-
-  it("reports a store whose value raises inside a function it calls at the store", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { program } = compileScript(
-      'function fail()\n  error("bad")\n  return 0\nend\n\nstore a = fail()\n\nscene start\nend\n',
-    );
-    expect(program.chunks).toBeUndefined();
-    const errors = errorsOf(program);
-    expect(errors.map(([line]) => line)).toEqual([5]);
-    expect(errors[0]![1]).toMatch(/^The compile stopped at this statement, so no program was made: .*bad/);
-  });
-
-  it("reports such a store in the other script of the project that holds it", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const MAIN = "file://proj/main.sd";
-    const VALUES = "file://proj/includes/values.sd";
-    const program = programCompiler({
-      [MAIN]: 'function fail()\n  error("bad")\n  return 0\nend\nscene start\n  Hello.\nend\n',
-      [VALUES]: "store b = 1\nstore a = fail()\n",
-    }).compile(MAIN).program;
-    expect(program.chunks).toBeUndefined();
-    const errorLines = (uri: string) =>
-      (program.diagnostics?.[uri] ?? []).filter((d) => d.severity === 1).map((d) => d.range.start.line);
-    expect(errorLines(MAIN)).toEqual([]);
-    expect(errorLines(VALUES)).toEqual([1]);
-  });
-
-  it("reports the store again when the next compile, after an edit elsewhere, still cannot run it", () => {
-    const session = programSession("store b = nil\nstore a = 1 // b\nscene start\n  Hello.\nend\n");
-    expect(errorsOf(session.program).map(([line]) => line)).toEqual([1]);
-    session.edit("Hello.", "Hello there.");
-    expect(session.program.chunks).toBeUndefined();
-    expect(errorsOf(session.program).map(([line]) => line)).toEqual([1]);
-  });
-
-  it("reports a store whose value throws a host error at the store", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { program } = compileScript('store b = 1\nstore a = string.rep("", math.huge)\n\nscene start\nend\n');
-    expect(program.chunks).toBeUndefined();
-    const errors = errorsOf(program);
-    expect(errors.map(([line]) => line)).toEqual([1]);
-    expect(errors[0]![1]).toMatch(/^The compile stopped at this statement, so no program was made: .*Infinity/);
-  });
-
-  it("reports that store below a line of spacing", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { program } = compileScript('   \nstore a = string.rep("", math.huge)\n\nscene start\nend\n');
-    expect(program.chunks).toBeUndefined();
-    expect(errorsOf(program).map(([line]) => line)).toEqual([1]);
-  });
-
-  it("reports a store inside a function body at the store, not the function", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    for (const value of ['string.rep("", math.huge)', "1 // nil"]) {
-      const { program } = compileScript(
-        `function holder()\n  store b = 1\n  store a = ${value}\n  return 0\nend\nscene start\n  Hello.\nend\n`,
-      );
-      expect(program.chunks, value).toBeUndefined();
-      expect(errorsOf(program).map(([line]) => line), value).toEqual([2]);
-    }
-  });
-
-  it("reports that store beside an error elsewhere in the same function", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { program } = compileScript(
-      'function holder()\n  store a = string.rep("", math.huge)\n  match 1\n    case 1\n      One.\n  end\n  return 0\nend\nscene start\n  Hello.\nend\n',
-    );
-    expect(program.chunks).toBeUndefined();
-    expect(errorsOf(program).map(([line]) => line)).toContain(1);
-  });
-
-  it("reports a store whose called function assigns its global at that store", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { program } = compileScript(
-      'function fail()\n  a = 1\n  error("bad")\n  return 0\nend\nfunction holder()\n  store a = fail()\n  store b = 2\n  return 0\nend\nscene start\n  Hello.\nend\n',
-    );
-    expect(program.chunks).toBeUndefined();
-    expect(errorsOf(program).map(([line]) => line)).toEqual([6]);
-  });
-
-  it("reports a store whose call gives the names after it values at that store", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { program } = compileScript(
-      'function fail()\n  error("bad")\n  return 1, 2\nend\nfunction holder()\n  store c = 1\n  store a, b = fail()\n  store d = 2\n  return 0\nend\nscene start\n  Hello.\nend\n',
-    );
-    expect(program.chunks).toBeUndefined();
-    const errors = errorsOf(program);
-    expect(errors.map(([line]) => line)).toEqual([6]);
-    expect(errors[0]![1]).toMatch(/^The compile stopped at this statement, so no program was made: .*bad/);
-  });
-
-  it("reports a store after such a store at its own line", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { program } = compileScript(
-      "function pair()\n  return 3, 4\nend\nfunction holder()\n  store a, b = pair()\n  store c = 1 // nil\n  return 0\nend\nscene start\n  Hello.\nend\n",
-    );
-    expect(program.chunks).toBeUndefined();
-    const errors = errorsOf(program);
-    expect(errors.map(([line]) => line)).toEqual([5]);
-    expect(errors[0]![1]).toMatch(
-      /^The compile stopped at this statement, so no program was made: .*attempt to perform arithmetic \(idiv\) on number and nil/,
-    );
-  });
-
-  it("reports a store whose error reads like a diagnostic the compile leaves out", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { program } = compileScript(
-      'function fail()\n  error("A temp named `x` already exists on null")\n  return 0\nend\nstore a = fail()\n\nscene start\nend\n',
-    );
-    expect(program.chunks).toBeUndefined();
-    expect(errorsOf(program).map(([line]) => line)).toEqual([4]);
-  });
-
   it("reports a compile whose memo retries run out", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -184,7 +52,7 @@ describe("a compile whose statement throws", () => {
         compileThrew: true,
         thrown: undefined,
         changeHazard: false,
-        declarationWarnings: [],
+        declarationReports: [],
         variableLiterals: new Map(),
         styleVariables: new Map(),
         contributions: { context: [], definitionLayers: [] },
@@ -202,5 +70,127 @@ describe("a compile whose statement throws", () => {
         "The compile stopped in this script, so no program was made: A statement served from its memo has to be lowered again: a test",
       ],
     ]);
+  });
+});
+
+describe("a compile whose declaration raises an error when it runs", () => {
+  it("reports a store whose value raises an error when the declarations run at its line", () => {
+    const { program } = compileScript("store b = nil\nstore a = 1 // b\n\nscene start\nend\n");
+    expect(program.chunks).toBeDefined();
+    const errors = errorsOf(program);
+    expect(errors.map(([line]) => line)).toEqual([1]);
+    expect(errors[0]![1]).toMatch(
+      /^This starting value raised an error when it ran: .*attempt to perform arithmetic \(idiv\) on number and nil/,
+    );
+  });
+
+  it("reports that store beside an error on another statement", () => {
+    const { program } = compileScript(
+      "store b = nil\nstore a = 1 // b\n\nscene start\n  match 1\n    case 1\n      One.\n  end\nend\n",
+    );
+    expect(program.chunks).toBeDefined();
+    expect(errorsOf(program).map(([line]) => line).sort()).toEqual([1, 5, 6]);
+  });
+
+  it("reports a store whose value raises inside a function it calls at the store", () => {
+    const { program } = compileScript(
+      'function fail()\n  error("bad")\n  return 0\nend\n\nstore a = fail()\n\nscene start\nend\n',
+    );
+    expect(program.chunks).toBeDefined();
+    const errors = errorsOf(program);
+    expect(errors.map(([line]) => line)).toEqual([5]);
+    expect(errors[0]![1]).toMatch(/^This starting value raised an error when it ran: .*bad/);
+  });
+
+  it("reports such a store in the other script of the project that holds it", () => {
+    const MAIN = "file://proj/main.sd";
+    const VALUES = "file://proj/includes/values.sd";
+    const program = programCompiler({
+      [MAIN]: 'function fail()\n  error("bad")\n  return 0\nend\nscene start\n  Hello.\nend\n',
+      [VALUES]: "store b = 1\nstore a = fail()\n",
+    }).compile(MAIN).program;
+    expect(program.chunks).toBeDefined();
+    const errorLines = (uri: string) =>
+      (program.diagnostics?.[uri] ?? []).filter((d) => d.severity === 1).map((d) => d.range.start.line);
+    expect(errorLines(MAIN)).toEqual([]);
+    expect(errorLines(VALUES)).toEqual([1]);
+  });
+
+  it("reports the store again when the next compile, after an edit elsewhere, keeps it", () => {
+    const session = programSession("store b = nil\nstore a = 1 // b\nscene start\n  Hello.\nend\n");
+    expect(errorsOf(session.program).map(([line]) => line)).toEqual([1]);
+    session.edit("Hello.", "Hello there.");
+    expect(session.program.chunks).toBeDefined();
+    expect(errorsOf(session.program).map(([line]) => line)).toEqual([1]);
+  });
+
+  it("reports a store whose value throws a host error at the store", () => {
+    const { program } = compileScript('store b = 1\nstore a = string.rep("", math.huge)\n\nscene start\nend\n');
+    expect(program.chunks).toBeDefined();
+    const errors = errorsOf(program);
+    expect(errors.map(([line]) => line)).toEqual([1]);
+    expect(errors[0]![1]).toMatch(/^This starting value raised an error when it ran: .*Infinity/);
+  });
+
+  it("reports that store below a line of spacing", () => {
+    const { program } = compileScript('   \nstore a = string.rep("", math.huge)\n\nscene start\nend\n');
+    expect(program.chunks).toBeDefined();
+    expect(errorsOf(program).map(([line]) => line)).toEqual([1]);
+  });
+
+  it("reports a store inside a function body at the store, not the function", () => {
+    for (const value of ['string.rep("", math.huge)', "1 // nil"]) {
+      const { program } = compileScript(
+        `function holder()\n  store b = 1\n  store a = ${value}\n  return 0\nend\nscene start\n  Hello.\nend\n`,
+      );
+      expect(program.chunks, value).toBeDefined();
+      expect(errorsOf(program).map(([line]) => line), value).toEqual([2]);
+    }
+  });
+
+  it("reports that store beside an error elsewhere in the same function", () => {
+    const { program } = compileScript(
+      'function holder()\n  store a = string.rep("", math.huge)\n  match 1\n    case 1\n      One.\n  end\n  return 0\nend\nscene start\n  Hello.\nend\n',
+    );
+    expect(program.chunks).toBeDefined();
+    expect(errorsOf(program).map(([line]) => line)).toContain(1);
+  });
+
+  it("reports a store whose called function assigns its global at that store", () => {
+    const { program } = compileScript(
+      'function fail()\n  a = 1\n  error("bad")\n  return 0\nend\nfunction holder()\n  store a = fail()\n  store b = 2\n  return 0\nend\nscene start\n  Hello.\nend\n',
+    );
+    expect(program.chunks).toBeDefined();
+    expect(errorsOf(program).map(([line]) => line)).toEqual([6]);
+  });
+
+  it("reports a store whose call gives the names after it values at that store", () => {
+    const { program } = compileScript(
+      'function fail()\n  error("bad")\n  return 1, 2\nend\nfunction holder()\n  store c = 1\n  store a, b = fail()\n  store d = 2\n  return 0\nend\nscene start\n  Hello.\nend\n',
+    );
+    expect(program.chunks).toBeDefined();
+    const errors = errorsOf(program);
+    expect(errors.map(([line]) => line)).toEqual([6]);
+    expect(errors[0]![1]).toMatch(/^This starting value raised an error when it ran: .*bad/);
+  });
+
+  it("reports a store after such a store at its own line", () => {
+    const { program } = compileScript(
+      "function pair()\n  return 3, 4\nend\nfunction holder()\n  store a, b = pair()\n  store c = 1 // nil\n  return 0\nend\nscene start\n  Hello.\nend\n",
+    );
+    expect(program.chunks).toBeDefined();
+    const errors = errorsOf(program);
+    expect(errors.map(([line]) => line)).toEqual([5]);
+    expect(errors[0]![1]).toMatch(
+      /^This starting value raised an error when it ran: .*attempt to perform arithmetic \(idiv\) on number and nil/,
+    );
+  });
+
+  it("reports a store whose error reads like a diagnostic the compile leaves out", () => {
+    const { program } = compileScript(
+      'function fail()\n  error("A temp named `x` already exists on null")\n  return 0\nend\nstore a = fail()\n\nscene start\nend\n',
+    );
+    expect(program.chunks).toBeDefined();
+    expect(errorsOf(program).map(([line]) => line)).toEqual([4]);
   });
 });

@@ -212,7 +212,7 @@ export class Game<T extends M = {}> extends GameSurface {
     this._vm.trackChanges(program.sparkle?.views ? "on" : "off");
     this._preview.noteChangedFlows(before, program);
     this._runner.useProgram(root);
-    this.reportDiagnostics(declared);
+    this.reportDeclared(declared);
     this._breakpoints.resolve();
     if (this._moduleNames.length > 0) {
       this.syncContextChannels();
@@ -224,16 +224,12 @@ export class Game<T extends M = {}> extends GameSurface {
 
   protected createStory(root: ProgramRoot, options: GameConfiguration): void {
     const saveHistory = options.saveHistory ?? 16;
-    const { vm, diagnostics } = this._vmBackend.create(root, this._host, {
+    const { vm } = this._vmBackend.create(root, this._host, {
       saveHistory,
       rewindBeats: options.rewindBeats ?? 128,
       processEscapes: false,
       collapseWhitespace: false,
     });
-    const refused = diagnostics[0];
-    if (refused) {
-      throw new Error(refused.message);
-    }
     this._vm = vm;
     this.adoptCollaborators(
       createCollaborators(

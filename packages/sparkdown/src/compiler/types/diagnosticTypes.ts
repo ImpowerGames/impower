@@ -114,6 +114,7 @@ const PROJECT_ORIGINS_FROM_TYPES = [
   "synth-fields",
   "unsupported-construct",
   "declaration-warnings",
+  "declaration-errors",
   "compile-throw",
 ] as const;
 
@@ -301,4 +302,5 @@ export interface DeferredStoryDiagnostic {
     readonly endLine: number;
     readonly matchMessage?: string;
   };
+  readonly suppressIfErrorOverlaps?: boolean;
 }

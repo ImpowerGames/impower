@@ -124,4 +124,9 @@ describe("every diagnostic of a compiled program names what produced it (I-3385)
     ]);
     expect(originOf(program, /raised a warning when it ran/)).toEqual(["declaration-warnings"]);
   });
+
+  it("names the declarations' errors for a starting value that fails when it runs", () => {
+    const { program } = compiled([script(MAIN, "store a = 1 - nil\nscene start\nend\n")]);
+    expect(originOf(program, /raised an error when it ran/)).toEqual(["declaration-errors"]);
+  });
 });

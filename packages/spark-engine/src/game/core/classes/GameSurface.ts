@@ -224,6 +224,10 @@ export abstract class GameSurface {
     this._runner.reportDiagnostics(diagnostics);
   }
 
+  protected reportDeclared(diagnostics: readonly Diagnostic[]): void {
+    this._runner.reportDeclared(diagnostics);
+  }
+
   autoAdvancedToContinue() {
     this._advance.autoAdvanced();
   }

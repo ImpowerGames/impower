@@ -1,9 +1,16 @@
 import { ParsedObject } from "../Object";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
+import type { DebugMetadata } from "../../../../../compiler/diagnostics/DebugMetadata";
 
 export abstract class Expression extends ParsedObject {
   public outputWhenComplete: boolean = false;
+
+  public writtenAt?: DebugMetadata;
+
+  get canFail(): boolean {
+    return true;
+  }
 
   protected override Prepare(): boolean {
     this.PrepareIntoContainer();

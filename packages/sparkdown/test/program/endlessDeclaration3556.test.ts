@@ -4,8 +4,8 @@ import { StringValue } from "../../src/ts-vm/Value";
 import { MAIN_URI, errorsOf, programCompiler, programSession, scriptFiles } from "./programHarness";
 
 const MOST_STEPS = 10_500_000;
-const ENDLESS =
-  "The compile stopped at this statement, so no program was made: it ran for too long without finishing. Check it for a loop that never ends.";
+const TOO_LONG = "it ran for too long without finishing. Check it for a loop that never ends.";
+const ENDLESS = `This starting value raised an error when it ran: ${TOO_LONG}`;
 
 const step = ProgramStory.prototype.Step;
 let steps = 0;
@@ -76,8 +76,8 @@ describe("a declaration that never ends", () => {
     };
     expect(errorsOf(compileWith("local a = 1\n"))).toEqual([]);
     const program = compileWith("while true do end\n");
-    expect(errorsOf(program)).toEqual([[1, ENDLESS]]);
-    expect(program.chunks).toBeUndefined();
+    expect(errorsOf(program)).toEqual([[1, `This statement raised an error when it ran: ${TOO_LONG}`]]);
+    expect(program.chunks).toBeDefined();
   });
 
   it.each([
@@ -123,7 +123,7 @@ describe("a declaration that never ends", () => {
     const s = programSession(script("while true do end"));
     const at = s.text.split("\n").indexOf("store before = 2");
     const failing = previewErrors(s, 1, { line: at, character: 15 }, { line: at, character: 16 }, "nil + 1");
-    expect(failing.map(([line]) => line)).toEqual([at]);
+    expect(failing.map(([line]) => line)).toEqual([at, STORE_LINE(s.text)]);
     steps = 0;
     s.edit("Hello.", "Hello there.");
     expect(steps).toBe(0);

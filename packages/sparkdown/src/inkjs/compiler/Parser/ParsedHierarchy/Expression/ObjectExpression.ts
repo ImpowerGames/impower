@@ -17,6 +17,8 @@ export class ObjectExpressionEntry {
 export class ObjectExpression extends Expression {
   private _entries: ObjectExpressionEntry[];
 
+  private _holdsProperties = false;
+
   constructor(
     entries?: ObjectExpressionEntry[],
     public readonly spreadsLast = false,
@@ -29,6 +31,29 @@ export class ObjectExpression extends Expression {
       }
       this.AddContent(entry.value);
     }
+  }
+
+  static ofProperties(entries: ObjectExpressionEntry[]): ObjectExpression {
+    return new ObjectExpression(entries).asProperties();
+  }
+
+  private asProperties(): this {
+    this._holdsProperties = true;
+    for (const { value } of this._entries) {
+      if (
+        value instanceof ObjectExpression &&
+        value._entries.every((entry) => typeof entry.key !== "number")
+      ) {
+        value.asProperties();
+      }
+    }
+    return this;
+  }
+
+  override get canFail(): boolean {
+    return this._entries.some(
+      ({ key, value }) => value.canFail || (key instanceof Expression && key.canFail),
+    );
   }
 
   get entries(): readonly ObjectExpressionEntry[] {
@@ -65,14 +90,11 @@ export class ObjectExpression extends Expression {
 
   public override EmitExpression(emitter: ProgramEmitter): void {
     for (const entry of this._entries) {
-      if (entry.key instanceof Expression) {
-        emitter.emitObject(entry.key);
-      } else if (typeof entry.key === "number") {
-        emitter.tableKey(entry.key);
+      if (this._holdsProperties && entry.key instanceof Expression && entry.key.canFail) {
+        emitter.emitGuarded(2, () => this.emitEntry(entry, emitter));
       } else {
-        emitter.emit(Op.Str, emitter.string(entry.key));
+        this.emitEntry(entry, emitter);
       }
-      emitter.emitObject(entry.value);
     }
     emitter.emit(
       Op.MakeTable,
@@ -80,6 +102,22 @@ export class ObjectExpression extends Expression {
       0,
       this.spreadsLast ? TABLE_SPREAD : 0,
     );
+  }
+
+  private emitEntry({ key, value }: ObjectExpressionEntry, emitter: ProgramEmitter): void {
+    if (key instanceof Expression) {
+      emitter.emitObject(key);
+    } else if (typeof key === "number") {
+      emitter.tableKey(key);
+    } else {
+      emitter.emit(Op.Str, emitter.string(key));
+    }
+    const guardsItself = value instanceof ObjectExpression && value._holdsProperties;
+    if (this._holdsProperties && value.canFail && !guardsItself) {
+      emitter.emitGuarded(1, () => emitter.emitObject(value));
+    } else {
+      emitter.emitObject(value);
+    }
   }
 
   public override readonly toString = (): string => {

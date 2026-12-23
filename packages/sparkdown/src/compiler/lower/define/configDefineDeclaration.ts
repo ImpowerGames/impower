@@ -85,7 +85,7 @@ export function lowerStructDeclaration({
 
   const declared = type === "style" ? onlyVariables(body) : body;
   const defineExpr = new FunctionCall(new Identifier("__defs"), [
-    new ObjectExpression(
+    ObjectExpression.ofProperties(
       Object.entries(declared).map(
         ([k, v]) => new ObjectExpressionEntry(k, contextValueToExpression(v)),
       ),

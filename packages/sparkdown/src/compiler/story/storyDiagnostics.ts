@@ -4,12 +4,13 @@ import { FlowBase } from "../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowB
 import { Knot } from "../../inkjs/compiler/Parser/ParsedHierarchy/Knot";
 import type { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import type {
-  DeclarationWarning,
+  DeclarationReport,
   UnsupportedConstructSite,
 } from "../../program/ChunkStore";
 import { StatementFailure } from "../../program/ProgramEmitter";
 import type { DebugMetadata } from "../diagnostics/DebugMetadata";
 import type { SourceMetadata } from "../types/Error";
+import type { SourceLocation } from "../types/programAddress";
 import { buildDiagnostic } from "../diagnostics/compilerDiagnostics";
 import { severityOf } from "../diagnostics/loweringDiagnostics";
 import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
@@ -225,6 +226,7 @@ function buildDeferredEntry(
   fallbackUri: string,
   origin: DiagnosticOrigin,
   suppressIfErrorInLines?: DeferredStoryDiagnostic["suppressIfErrorInLines"],
+  suppressIfErrorOverlaps = false,
 ): DeferredStoryDiagnostic | undefined {
   const diagUri = source.filePath || fallbackUri;
   const diagnostic = buildDiagnostic(message, severityOf(type), diagUri, {
@@ -245,18 +247,28 @@ function buildDeferredEntry(
     uri: diagUri,
     diagnostic,
     ...(suppressIfErrorInLines ? { suppressIfErrorInLines } : {}),
+    ...(suppressIfErrorOverlaps ? { suppressIfErrorOverlaps } : {}),
   };
 }
+
+const sourceOfRange = (range: SourceLocation): SourceMetadata => ({
+  fileName: null,
+  filePath: range.uri,
+  startLineNumber: range.startLine + 1,
+  startCharacterNumber: range.startColumn + 1,
+  endLineNumber: range.endLine + 1,
+  endCharacterNumber: range.endColumn + 1,
+});
 
 export function buildDeferredStoryDiagnostics(params: {
   uri: string;
   unsupported?: UnsupportedConstructSite;
-  declarationWarnings: readonly DeclarationWarning[];
+  declarationReports: readonly DeclarationReport[];
   compileThrew: boolean;
   thrown: unknown;
   lineSource: (uri: string, line: number) => SourceMetadata;
 }): DeferredStoryDiagnostic[] {
-  const { uri, unsupported, declarationWarnings, compileThrew, thrown, lineSource } =
+  const { uri, unsupported, declarationReports, compileThrew, thrown, lineSource } =
     params;
   const deferred: DeferredStoryDiagnostic[] = [];
   if (unsupported) {
@@ -277,13 +289,16 @@ export function buildDeferredStoryDiagnostics(params: {
       deferred.push(entry);
     }
   }
-  for (const { message, site } of declarationWarnings) {
+  for (const { severity, message, startingValue, site, range } of declarationReports) {
+    const failed = severity === "error";
     const entry = buildDeferredEntry(
-      `This starting value raised a warning when it ran: ${message}`,
-      ErrorType.Warning,
-      lineSource(site?.uri ?? uri, site?.line ?? 0),
+      `This ${startingValue ? "starting value" : "statement"} raised ${failed ? "an error" : "a warning"} when it ran: ${message}`,
+      failed ? ErrorType.Error : ErrorType.Warning,
+      range ? sourceOfRange(range) : lineSource(site?.uri ?? uri, site?.line ?? 0),
       uri,
-      "declaration-warnings",
+      failed ? "declaration-errors" : "declaration-warnings",
+      undefined,
+      failed,
     );
     if (entry) {
       deferred.push(entry);

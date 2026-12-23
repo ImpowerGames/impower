@@ -3,6 +3,7 @@ import type { CompiledDirective, CompiledTag } from "../display/storyParts";
 export interface ProgramEmitter {
   emit(op: number, arg?: number, aux?: number, flags?: number): void;
   emitObject(obj: EmittedObject): void;
+  emitGuarded(values: number, emit: () => void): void;
   emitDecisionTest(obj: EmittedObject): void;
   readonly inDecisionTest: boolean;
   emitObjects(objects: readonly EmittedObject[]): void;
@@ -39,6 +40,7 @@ export interface ProgramEmitter {
 
 export interface EmittedObject {
   readonly ownDebugMetadata: unknown;
+  readonly writtenAt?: unknown;
   EmitProgram(emitter: ProgramEmitter): void;
 }
 

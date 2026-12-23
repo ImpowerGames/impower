@@ -258,6 +258,10 @@ export class VariableReference extends Expression {
   // counted symbol keeps, so no fact about the target is recorded and a read
   // added in one flow emits nothing of the flow it counts
   // (docs/engine/binary-program.md, section 5).
+  override get canFail(): boolean {
+    return this.path.length > 1 && this.resolvedAs !== "count";
+  }
+
   public override EmitExpression(emitter: ProgramEmitter): void {
     emitter.recordResolution(this.resolutionKey);
     if (this.resolvedAs === "count") {

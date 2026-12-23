@@ -214,6 +214,13 @@ function structReference(expr: VariableReference): ObjectExpression | null {
 }
 
 export function withStructRefs(expr: Expression | null): Expression | null {
+  const copy = copyWithStructRefs(expr);
+  const writtenAt = expr?.ownDebugMetadata ?? expr?.writtenAt;
+  if (copy && writtenAt) copy.writtenAt = writtenAt;
+  return copy;
+}
+
+function copyWithStructRefs(expr: Expression | null): Expression | null {
   if (expr instanceof NumberExpression) {
     return new NumberExpression(expr.value, expr.subtype);
   }

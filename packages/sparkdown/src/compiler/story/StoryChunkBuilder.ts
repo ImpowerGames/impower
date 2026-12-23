@@ -3,7 +3,7 @@ import type { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/O
 import type { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import {
   ChunkStore,
-  type DeclarationWarning,
+  type DeclarationReport,
   type ProgramBuild,
   type UnsupportedConstructSite,
 } from "../../program/ChunkStore";
@@ -136,7 +136,7 @@ export class StoryChunkBuilder {
   protected _capturedSceneAssets?: CapturedProgramAssets;
   protected _lastCapturedSceneAssets?: CapturedProgramAssets;
   protected _scannedTexts: ScannedTexts = new Map();
-  protected _lastDeclarationWarnings: readonly DeclarationWarning[] = [];
+  protected _lastDeclarationReports: readonly DeclarationReport[] = [];
 
   lastProgramBuild?: ProgramBuild & {
     declarations: number;
@@ -146,8 +146,8 @@ export class StoryChunkBuilder {
 
   constructor(protected readonly _vmBackend: ProgramVmBackend) {}
 
-  get lastDeclarationWarnings(): readonly DeclarationWarning[] {
-    return this._lastDeclarationWarnings;
+  get lastDeclarationReports(): readonly DeclarationReport[] {
+    return this._lastDeclarationReports;
   }
 
   get chunkStore(): ChunkStore | undefined {
@@ -241,7 +241,7 @@ export class StoryChunkBuilder {
       onMaybeReseed,
     } = params;
     profile("start", profilerId, "program/chunks", uri);
-    this._lastDeclarationWarnings = [];
+    this._lastDeclarationReports = [];
     const lineCount = (scriptUri: string) => {
       const doc = documents.get(scriptUri);
       return doc ? doc.lineAt(doc.getText().length) + 1 : 0;
@@ -274,7 +274,7 @@ export class StoryChunkBuilder {
         { ...tables, luauEntry: hasLuauExtension(uri) },
       );
     } finally {
-      this._lastDeclarationWarnings = this._chunkStore.declarationWarningsLastBuild;
+      this._lastDeclarationReports = this._chunkStore.declarationReportsLastBuild;
     }
     if (commit && build.root && this._chunkStore.current === build.root) {
       this._chunkStoreBlocks = compilationIds;

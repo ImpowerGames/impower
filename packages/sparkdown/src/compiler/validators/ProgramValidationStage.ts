@@ -1,4 +1,4 @@
-import { stampOrigin } from "../diagnostics/compilerDiagnostics";
+import { rangesOverlap, stampOrigin } from "../diagnostics/compilerDiagnostics";
 import {
   NO_RULE_DIAGNOSTICS,
   type FastTierDiagnostics,
@@ -89,11 +89,12 @@ function isSuppressedDeferred(
   entry: DeferredStoryDiagnostic,
 ): boolean {
   const rule = entry.suppressIfErrorInLines;
-  if (!rule) return false;
+  if (!rule && !entry.suppressIfErrorOverlaps) return false;
   const list = program.diagnostics?.[entry.uri];
   if (!list) return false;
   return list.some((d) => {
     if (d.severity !== DiagnosticSeverity.Error) return false;
+    if (!rule) return rangesOverlap(d.range, entry.diagnostic.range);
     if (
       d.range.start.line >= rule.startLine &&
       d.range.start.line <= rule.endLine

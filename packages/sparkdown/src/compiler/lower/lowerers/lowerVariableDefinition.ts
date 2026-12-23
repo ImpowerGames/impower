@@ -17,6 +17,7 @@ import type { LowerContext } from "../context";
 import {
   astIdentifier,
   lowerCallArguments,
+  placingValues,
   type PathName,
 } from "../expression/lowerExpression";
 import { offsetAt, rangeOf } from "../luau/luauAst";
@@ -139,7 +140,9 @@ export function lowerVariableDefinition(
     }
   }
 
-  const expressions = lowerCallArguments(stat.values, site.source, ctx);
+  const expressions = placingValues(ctx, scope !== "local", () =>
+    lowerCallArguments(stat.values, site.source, ctx),
+  );
   const targetIdentifiers = targets.map((t) => astIdentifier(t, ctx));
   const lastIdentifier = targetIdentifiers[targetIdentifiers.length - 1]!;
 

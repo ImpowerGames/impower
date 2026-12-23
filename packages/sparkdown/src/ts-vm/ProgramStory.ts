@@ -48,7 +48,6 @@ import { CallStack } from "./CallStack";
 import type { StructDefinitionTable } from "../program/StructDefinition";
 import { Void } from "./Void";
 import { BinaryProgramReader } from "../program/BinaryProgramReader";
-import { declaresGlobal } from "../program/declaresGlobal";
 import {
   BEAT_WAITED,
   checkSave,
@@ -340,6 +339,13 @@ const translateDecisions = (record: BeatRecord, root: ProgramRoot, from: Program
   record.decisions.push(...decisions);
 };
 
+interface ValueGuard {
+  readonly start: number;
+  readonly end: number;
+  readonly values: number;
+  readonly height: number;
+}
+
 interface SuspendedStep {
   depth: number;
   evalHeight: number;
@@ -420,7 +426,8 @@ export class ProgramStory {
   protected _declarationRunning: number | null = null;
   protected _declarationDepth = 0;
   protected _declarationGlobals = 0;
-  protected _declarationDeclaresGlobals = false;
+  protected _declarationOffset = 0;
+  protected _valueGuards: ValueGuard[] = [];
 
   protected _state!: ProgramStoryState;
   protected _reader: BinaryProgramReader;
@@ -1749,10 +1756,8 @@ export class ProgramStory {
     raisedAddress: number | null = null,
   ): void {
     if (
-      isWarning &&
       this._declarationRunning !== null &&
-      this._declarationDeclaresGlobals &&
-      !this.reportsDeclarationWarnings
+      !this.reportsDeclarationDiagnostics
     ) {
       return;
     }
@@ -1770,7 +1775,7 @@ export class ProgramStory {
       message = `RUNTIME ${kind}: ${message}`;
     }
     this._state.AddError(message, isWarning, raised);
-    if (!isWarning) {
+    if (!isWarning && this._declarationRunning === null) {
       this._state.ForceEnd();
       this.ending = "error";
     }
@@ -2429,6 +2434,19 @@ export class ProgramStory {
           state.callStack.elements.length <= this._declarationDepth
         ) {
           this._declarationGlobals = arg;
+        }
+        break;
+      case Op.GuardValue:
+        if (
+          this._declarationRunning !== null &&
+          state.callStack.elements.length <= this._declarationDepth
+        ) {
+          this._valueGuards.push({
+            start: position.offset,
+            end: position.offset + arg,
+            values: auxOf(w0),
+            height: state.evaluationStack.length,
+          });
         }
         break;
       case Op.Index: {
@@ -3370,17 +3388,19 @@ export class ProgramStory {
     for (const chunk of initialization) {
       this._declarationRunning = chunkId(chunk);
       this._declarationGlobals = 0;
-      this._declarationDeclaresGlobals = declaresGlobal(chunk);
+      this._valueGuards = [];
       const at = this.root.position(chunkId(chunk));
       if (!at) {
-        state.position = null;
-        this.AddError(
+        throw new Error(
           `The program has no place for declaration chunk ${chunkId(chunk)}.`,
         );
-        break;
       }
-      state.position = { sequence: at.sequence, entry: at.entry, offset: 0 };
-      state.blockStack = [];
+      const resumeAt = (offset: number) => {
+        state.position = { sequence: at.sequence, entry: at.entry, offset };
+        state.blockStack = [];
+        this._declarationOffset = offset;
+      };
+      resumeAt(0);
       const finished = (): boolean => {
         const p = state.position;
         return (
@@ -3392,26 +3412,24 @@ export class ProgramStory {
         );
       };
       this.stepLimit = this.stepCount + DECLARATION_STEPS;
-      try {
-        while (!finished()) {
+      while (!finished()) {
+        if (state.callStack.elements.length <= depth) {
+          this._declarationOffset = state.position!.offset;
+        }
+        try {
           this.Step();
+          continue;
+        } catch (e) {
+          this.reportDeclarationFailure(e);
         }
-        this.declarationsRun += 1;
-      } catch (e) {
-        if (e instanceof StoryException) {
-          this.AddError(e.message, undefined, e.useEndLineNumber, e.raisedAddress);
-        } else if (e instanceof StepLimitExceeded) {
-          this.AddError(
-            "it ran for too long without finishing. Check it for a loop that never ends.",
-          );
-        } else {
-          this.AddError(e instanceof Error ? e.message : String(e));
+        const guard = this.leaveFailedValue(depth);
+        if (!guard) {
+          break;
         }
-        break;
+        resumeAt(guard.end);
+        this.stepLimit = this.stepCount + DECLARATION_STEPS;
       }
-      if (state.hasError) {
-        break;
-      }
+      this.declarationsRun += 1;
     }
     this.stepLimit = stepLimit;
     this._declarationRunning = null;
@@ -3423,11 +3441,45 @@ export class ProgramStory {
     state.blockStack = [];
     state.previousAddress = -1;
     state.evaluationStack.length = 0;
-    this._declarationsClean = !state.hasError && !state.hasWarning;
+    this._declarationsClean = !state.hasWarning;
     this.reportErrors();
   }
 
-  protected get reportsDeclarationWarnings(): boolean {
+  protected reportDeclarationFailure(e: unknown): void {
+    if (e instanceof StoryException) {
+      this.AddError(e.message, undefined, e.useEndLineNumber, e.raisedAddress);
+    } else if (e instanceof StepLimitExceeded) {
+      this.AddError(
+        "it ran for too long without finishing. Check it for a loop that never ends.",
+      );
+    } else {
+      this.AddError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  protected leaveFailedValue(depth: number): ValueGuard | undefined {
+    const state = this._state;
+    const offset = this._declarationOffset;
+    const guard = this._valueGuards.findLast(
+      ({ start, end }) => start <= offset && offset < end,
+    );
+    while (state.callStack.elements.length > depth) {
+      state.PopCallStack();
+    }
+    state.evaluationStack.length = guard?.height ?? 0;
+    for (let value = 0; value < (guard?.values ?? 0); value += 1) {
+      state.PushEvaluationStack(new NullValue());
+    }
+    while ((state.frame?.temporaryScopes.length ?? 0) > 1) {
+      state.frame!.PopScope(state.callStack.cellBarrier);
+    }
+    state.generatedChoices.length = 0;
+    state.DiscardLineEnd();
+    state.ResetOutput();
+    return guard;
+  }
+
+  protected get reportsDeclarationDiagnostics(): boolean {
     return false;
   }
 

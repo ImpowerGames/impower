@@ -6,7 +6,7 @@ import { MemoizedStatementNeeded, memoOf } from "../../inkjs/compiler/Parser/Par
 import type { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { VariableAssignment as ParsedVariableAssignment } from "../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
-import type { ChunkStore, DeclarationWarning, ProgramBuild, UnsupportedConstructSite } from "../../program/ChunkStore";
+import type { ChunkStore, DeclarationReport, ProgramBuild, UnsupportedConstructSite } from "../../program/ChunkStore";
 import { StatementFailure } from "../../program/ProgramEmitter";
 import type { StatementRecord } from "../../program/programFlows";
 import { ProgramResolver, type MemoCandidate } from "../../program/ProgramResolver";
@@ -80,7 +80,7 @@ export interface StoryAssembleResult {
   readonly contributions: StoryContributions;
   readonly deferredDiagnostics: readonly DeferredStoryDiagnostic[];
   readonly unsupported?: UnsupportedConstructSite;
-  readonly declarationWarnings: readonly DeclarationWarning[];
+  readonly declarationReports: readonly DeclarationReport[];
   readonly flowAssetAccum?: Map<string, SceneAssetCapture>;
   readonly capturedSceneAssets?: CapturedProgramAssets;
   readonly variableLiterals: VariableLiterals;
@@ -110,7 +110,7 @@ interface AttemptContext {
   variableLiterals: VariableLiterals;
   styleVariables: ReadonlyMap<string, VariableFields>;
   unsupported?: UnsupportedConstructSite;
-  declarationWarnings: readonly DeclarationWarning[];
+  declarationReports: readonly DeclarationReport[];
 }
 
 type AttemptOutcome = {
@@ -212,7 +212,7 @@ export class StoryAssembler {
     const deferredDiagnostics = buildDeferredStoryDiagnostics({
       uri: result.uri,
       unsupported: result.unsupported,
-      declarationWarnings: result.declarationWarnings,
+      declarationReports: result.declarationReports,
       compileThrew: result.compileThrew,
       thrown: result.thrown,
       lineSource: (diagUri, line) => this._workspace.lineSource(diagUri, line),
@@ -309,7 +309,7 @@ export class StoryAssembler {
       renamedNames: [],
       variableLiterals: new Map(),
       styleVariables: new Map(),
-      declarationWarnings: [],
+      declarationReports: [],
     };
     return this.executeAssemblyAttempt(
       uri,
@@ -623,7 +623,7 @@ export class StoryAssembler {
         onMaybeReseed: () => this.maybeReseedBinaryTable(),
       });
     } finally {
-      ctx.declarationWarnings = this._chunks.lastDeclarationWarnings;
+      ctx.declarationReports = this._chunks.lastDeclarationReports;
     }
     ctx.unsupported = outcome.unsupported;
     ctx.variableLiterals = outcome.variableLiterals;
@@ -674,7 +674,7 @@ export class StoryAssembler {
       contributions: ctx.contributions,
       deferredDiagnostics: [],
       unsupported: ctx.unsupported,
-      declarationWarnings: ctx.declarationWarnings,
+      declarationReports: ctx.declarationReports,
       flowAssetAccum,
       capturedSceneAssets,
       variableLiterals: ctx.variableLiterals,

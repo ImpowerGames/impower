@@ -55,6 +55,7 @@ import {
   withStructRefs,
 } from "../define/defineScalars";
 import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
+import { placingValues } from "../expression/lowerExpression";
 import { rangeOf } from "../luau/luauAst";
 import type { CompiledBlock } from "../types";
 import { validateDefineStructure } from "../validation/validateDefineStructure";
@@ -261,12 +262,8 @@ export function lowerLuauDefine(
   const header = defineHeader(nodeRef.node);
   const nameNode = header ? getDescendent("LuauDefineName", header) : null;
   const body = defineBody(nodeRef.node);
-  const { properties, methodNodes } = collectDefineMembers(
-    nodeRef.node,
-    body,
-    nameNode !== null,
-    ctx,
-    structureErrors,
+  const { properties, methodNodes } = placingValues(ctx, true, () =>
+    collectDefineMembers(nodeRef.node, body, nameNode !== null, ctx, structureErrors),
   );
   if (!nameNode) return {};
 
@@ -299,7 +296,7 @@ export function lowerLuauDefine(
     ctx,
   );
   const defineExpr = new FunctionCall(new Identifier("__def"), [
-    new ObjectExpression(entries),
+    ObjectExpression.ofProperties(entries),
     new StringExpression([new Text(nameIdentifier.name ?? "")]),
     new StringExpression([new Text(kindIdentifier?.name ?? "")]),
     new StringExpression([new Text(parentIdentifier?.name ?? "")]),

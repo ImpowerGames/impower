@@ -1,0 +1,284 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import {
+  MAIN_URI,
+  compileScript,
+  describeRoot,
+  programCompiler,
+  programSession,
+  recordedScript,
+  storyBeats,
+  type RecordingContext,
+} from "./programHarness";
+
+const OTHER_URI = "inmemory:///other.sd";
+const RAN = "This starting value raised an error when it ran: ";
+const REFERENCE = "Property cannot reference another property.";
+
+let logged: unknown[][];
+
+beforeEach(() => {
+  logged = [];
+  vi.spyOn(console, "error").mockImplementation((...args) => {
+    logged.push(args);
+  });
+});
+
+afterEach(() => {
+  expect(logged).toEqual([]);
+  vi.restoreAllMocks();
+});
+
+const messageOf = (message: string | { value: string }) =>
+  typeof message === "string" ? message : message.value;
+
+const errorsIn = (program: SparkProgram, uri = MAIN_URI) =>
+  (program.diagnostics?.[uri] ?? [])
+    .filter((d) => d.severity === 1)
+    .map(({ range, message }) => [
+      `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character}`,
+      messageOf(message),
+    ]);
+
+const scene = (line: string) => `scene start\n  ${line}\nend\n`;
+
+const played = (program: SparkProgram) => {
+  expect(program.chunks).toBeDefined();
+  const { beats, errors } = storyBeats(new ProgramStory(program.chunks!));
+  expect(errors).toEqual([]);
+  return beats.map((beat) => beat.text);
+};
+
+const recorded = (texts: string | Record<string, string>, context: RecordingContext) => {
+  const { beats, errors } = storyBeats(recordedScript(texts, context));
+  return { lines: beats.map((beat) => beat.text), raised: errors };
+};
+
+describe("a define property whose value fails when the program is built", () => {
+  it("is one error on the expression, and the story plays", (context) => {
+    const text = `define character.hero {\n  my_group = { sub_key = a - b }\n}\n${scene("A coin.")}`;
+    const { program } = compileScript(text);
+    expect(errorsIn(program)).toEqual([
+      ["1:25-1:30", `${RAN}attempt to perform arithmetic (sub) on nil`],
+    ]);
+    expect(recorded(text, context)).toEqual({
+      lines: ["A coin.\n"],
+      raised: ["1: attempt to perform arithmetic (sub) on nil"],
+    });
+  });
+
+  const WARE = "define ware {\n  price = 4\n}\n";
+  const LAMP = "define ware.lamp {\n  price = ware.other.price\n}\n";
+  const OTHER = "define ware.other {\n  price = 9\n}\n";
+  const SHOWN = scene("{ware.lamp.price} {ware.other.price}");
+  it.for<[string, Record<string, string>, string, string, string?]>([
+    ["below it", { [MAIN_URI]: WARE + LAMP + OTHER + SHOWN }, "4:10-4:26", "4 9\n", "price"],
+    ["above it", { [MAIN_URI]: WARE + OTHER + LAMP + SHOWN }, "7:10-7:26", "9 9\n"],
+    ["in a second script", { [MAIN_URI]: WARE + LAMP + SHOWN, [OTHER_URI]: OTHER }, "4:10-4:26", "4 9\n", "price"],
+    ["in a second script with its type", { [MAIN_URI]: LAMP + SHOWN, [OTHER_URI]: WARE + OTHER }, "1:10-1:26", "4 9\n", "other"],
+  ])("that reads a definition %s keeps the program and only the compiler's own errors", ([, texts, at, shown, unread], context) => {
+    for (const seedBuiltinsIntoStory of [true, false]) {
+      const { program } = programCompiler(texts, { seedBuiltinsIntoStory }).compile();
+      expect(errorsIn(program)).toEqual([
+        [at, REFERENCE],
+        [at, "Cannot assign 'string' to 'number' property"],
+      ]);
+      expect(errorsIn(program, OTHER_URI)).toEqual([]);
+      expect(program.chunks).toBeDefined();
+    }
+    expect(recorded(texts, context)).toEqual({
+      lines: [shown],
+      raised: unread ? [`1: attempt to index nil with '${unread}'`] : [],
+    });
+  });
+
+  it("reads as if its line were not written, and the other properties keep their values", (context) => {
+    const script = (failing: readonly string[]) =>
+      [
+        "define character {",
+        '  name = "none"',
+        "  mood = 7",
+        "}",
+        "define character.guard {",
+        "  bag { coins = 1, keys = 2 }",
+        "}",
+        "define character.hero as guard {",
+        '  name = "Hero"',
+        ...failing.slice(0, 1),
+        "  bag {",
+        ...failing.slice(1, 2),
+        "    keys = 5",
+        "  }",
+        ...failing.slice(2),
+        "  last = 3",
+        "}",
+        scene(
+          "{character.hero.name} {character.hero.mood} {character.hero.bag.coins} {character.hero.bag.keys} {character.hero.items == nil} {character.hero.last}",
+        ),
+      ].join("\n");
+    const text = script(["  mood = 1 + nil", "    coins = 1 .. nil", "  items = { 1, 2 - nil }", '  [nil .. "x"] = 4']);
+    const { program } = compileScript(text);
+    const lines = ["Hero 7 nil 5 true 3\n"];
+    expect(recorded(text, context)).toEqual({
+      lines,
+      raised: [
+        "1: attempt to perform arithmetic (add) on number and nil",
+        "1: attempt to concatenate number with nil",
+        "1: attempt to perform arithmetic (sub) on number and nil",
+        "1: attempt to concatenate nil with string",
+      ],
+    });
+    expect(recorded(script([]), context)).toEqual({ lines, raised: [] });
+    const reported = errorsIn(program).map(([range]) => Number(range!.split(":")[0]));
+    expect([...new Set(reported)].sort((a, b) => a - b)).toEqual([9, 11, 14, 15]);
+  });
+});
+
+describe("a store whose value fails when the program is built", () => {
+  it("is one error on its value, and gives a program that plays", (context) => {
+    const text = `store h = setmetatable({}, {})()\n${scene("A coin.")}`;
+    const { program } = compileScript(text);
+    expect(errorsIn(program)).toEqual([["0:10-0:32", `${RAN}attempt to call a table value`]]);
+    expect(recorded(text, context)).toEqual({
+      lines: ["A coin.\n"],
+      raised: ["1: attempt to call a table value"],
+    });
+  });
+
+  it("reads as nil, and the declarations before and after it hold their values", (context) => {
+    const text = [
+      "function bad()",
+      '  error("bad")',
+      "  return 1, 2",
+      "end",
+      "store before = 1",
+      "store x = 3 + (1 - nil)",
+      "store a, b = 2, bad()",
+      "store c, d = bad()",
+      'store text = "{1 - nil} t"',
+      "store after = 5",
+      "const LIMIT = 1 .. nil",
+      "define shop {",
+      "  size = 6",
+      "}",
+      scene("{before} {x} {a} {b} {c} {d} {text} {after} {LIMIT} {shop.size}"),
+    ].join("\n");
+    const { program } = compileScript(text);
+    expect(recorded(text, context)).toEqual({
+      lines: ["1 nil 2 nil nil nil nil 5 nil 6\n"],
+      raised: [
+        "1: attempt to concatenate number with nil",
+        "1: attempt to perform arithmetic (sub) on number and nil",
+        "1: bad",
+        "1: bad",
+        "1: attempt to perform arithmetic (sub) on number and nil",
+      ],
+    });
+    expect(
+      errorsIn(program)
+        .map(([range]) => range)
+        .sort(),
+    ).toEqual(["10:14-10:22", "5:15-5:22", "6:16-6:21", "7:13-7:18", "8:15-8:22"]);
+  });
+
+  it("holds nil after a function it calls leaves scopes, text and frames open", (context) => {
+    const text = [
+      "function inner(n)",
+      "  for i = 1, 3 do",
+      "    local s = \"{i} {n.x}\"",
+      "  end",
+      "  return 1",
+      "end",
+      "function outer()",
+      "  if true then",
+      "    local kept = 1",
+      "    return kept + inner(nil)",
+      "  end",
+      "end",
+      "store x = outer()",
+      "store after = 5",
+      scene("{x} {after}"),
+    ].join("\n");
+    const { program } = compileScript(text);
+    expect(recorded(text, context)).toEqual({
+      lines: ["nil 5\n"],
+      raised: ["1: attempt to index nil with 'x'"],
+    });
+    expect(errorsIn(program).map(([range]) => range)).toEqual(["12:10-12:17"]);
+  });
+
+  it("is reported beside another error on its line that is not on its value", () => {
+    const { program } = compileScript(`store a, b = 1 - nil, function() return 1 + end\n${scene("A.")}`);
+    expect(errorsIn(program).filter(([, message]) => message!.startsWith(RAN)).map(([range]) => range)).toEqual([
+      "0:13-0:20",
+    ]);
+  });
+});
+
+describe("a statement that is no declaration's value and fails when the program is built", () => {
+  it("is one error at the statement, and the declarations around it hold their values", (context) => {
+    const texts = {
+      [MAIN_URI]: `store before = 1\nrun "broken"\nstore after = 2\n${scene("{before} {after}")}`,
+      "inmemory:///broken.luau": 'local a = 1\nerror("bad")\n',
+    };
+    const { program } = programCompiler(texts).compile();
+    expect(errorsIn(program)).toEqual([["1:0-1:12", "This statement raised an error when it ran: bad"]]);
+    expect(recorded(texts, context)).toEqual({ lines: ["1 2\n"], raised: ["1: bad"] });
+  });
+});
+
+describe("an edit that breaks or repairs a declaration's value", () => {
+  const TEXT = [
+    "store before = 1",
+    "store x = 2",
+    "define shop {",
+    "  size = 6",
+    "  room = { width = 3 }",
+    "}",
+    "store after = 5",
+    scene("{before} {x} {after} {shop.size} {shop.room.width}"),
+  ].join("\n");
+
+  const expectCold = (s: ReturnType<typeof programSession>) => {
+    const cold = compileScript(s.text).program;
+    expect(errorsIn(s.program)).toEqual(errorsIn(cold));
+    expect(describeRoot(s.program.chunks!)).toEqual(describeRoot(cold.chunks!));
+    expect(played(s.program)).toEqual(played(cold));
+  };
+
+  it("gives the program and the errors of a cold compile", () => {
+    const s = programSession(TEXT);
+    const edits: [string, string, string[], string][] = [
+      ["store x = 2", "store x = 2 - nil", ["1:10-1:17"], "1 nil 5 6 3\n"],
+      ["width = 3", "width = 3 - nil", ["1:10-1:17", "4:19-4:26"], "1 nil 5 6 nil\n"],
+      ["store before", "\n\nstore before", ["3:10-3:17", "6:19-6:26"], "1 nil 5 6 nil\n"],
+      ["store x = 2 - nil", "store x = 4", ["6:19-6:26"], "1 4 5 6 nil\n"],
+      ["{before}", "Now {before}", ["6:19-6:26"], "Now 1 4 5 6 nil\n"],
+      ["width = 3 - nil", "width = 8", [], "Now 1 4 5 6 8\n"],
+    ];
+    for (const [find, replace, ranges, shown] of edits) {
+      s.edit(find, replace);
+      expect(errorsIn(s.program).map(([range]) => range), replace).toEqual(ranges);
+      expect(played(s.program), replace).toEqual([shown]);
+      expectCold(s);
+    }
+  });
+
+  it("gives a preview compile the errors of a cold one, and leaves the next compile right", () => {
+    const s = programSession(TEXT);
+    const preview = s.compiler.previewCompile({
+      textDocument: { uri: MAIN_URI, version: 1 },
+      contentChanges: [
+        { range: { start: { line: 1, character: 11 }, end: { line: 1, character: 11 } }, text: " - nil" },
+      ],
+      root: { uri: MAIN_URI },
+      startFrom: { file: MAIN_URI, line: 0 },
+    }).program!;
+    expect(errorsIn(preview).map(([range]) => range)).toEqual(["1:10-1:17"]);
+    expect(played(preview)).toEqual(["1 nil 5 6 3\n"]);
+    s.edit("{before}", "Now {before}");
+    expect(errorsIn(s.program)).toEqual([]);
+    expectCold(s);
+  });
+});
