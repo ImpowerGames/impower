@@ -1,0 +1,43 @@
+{
+  "upstream": "7d5f73364fdbbaa984fa545071630eba73cfea98",
+  "emscripten": "4.0.10",
+  "compileFlags": [
+    "-std=c++17",
+    "-O2",
+    "-fwasm-exceptions",
+    "-DNDEBUG",
+    "-DLUAU_ENABLE_ASSERT",
+    "-DDOCTEST_CONFIG_DISABLE",
+    "-ffile-reproducible",
+    "-Wno-builtin-macro-redefined",
+    "-D__FILE__=__FILE_NAME__"
+  ],
+  "linkFlags": [
+    "-O2",
+    "-fwasm-exceptions",
+    "-sMODULARIZE=1",
+    "-sENVIRONMENT=node",
+    "-sWASM_ASYNC_COMPILATION=0",
+    "-sALLOW_MEMORY_GROWTH=1",
+    "-sINITIAL_MEMORY=16777216",
+    "-sMAXIMUM_MEMORY=1073741824",
+    "-sSTACK_SIZE=8388608",
+    "-sABORTING_MALLOC=0",
+    "-sERROR_ON_UNDEFINED_SYMBOLS=1",
+    "-sEXPORTED_RUNTIME_METHODS=ccall,HEAPU8",
+    "-Wl,--wrap=munmap"
+  ],
+  "sources": {
+    "bridge.cpp": "9baa815cd424b344ce59f04d7f474c705f9e22c0d285b1da940bf463c487d0b9",
+    "fixtures.cpp": "c8ac10c30910fb0dfa389574be9acaeade4f066f6712f2d9b03fb1e4dd9ab1bb",
+    "session.cpp": "8cd4f889c38fd5016cfaad516d554e6f4b8656f9203b2a32f2914029043becf3",
+    "fixtures.h": "4ecde366a540cab06d11c09a8992750e3d5cee94786f30fdf3166f63e6ff0bbd",
+    "session.h": "e002d7754c4a44e3c024f59b575bf38f20d55b79d49583e8e0f729e9b6aad0e2",
+    "error-kind.cpp": "b92e82404ef6bfa2a50bee3d6edc899cdf0442805877ef6fc187cd8e46150619",
+    "error-kind.h": "9c36a17a128b220a4ff9af13953a1673645f9a7216a8f41c1961a56cc144a466"
+  },
+  "artifacts": {
+    "luau-fixture.cjs": "580b87e2a824be3e3a2430c51366361e32048e44be18e055359e63ed32dd567e",
+    "luau-fixture.wasm": "50129c5df91d4e8fd43ae1d9affc4ad64444b108187ceed9737397ff5c083e71"
+  }
+}
