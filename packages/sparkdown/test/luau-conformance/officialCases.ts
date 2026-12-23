@@ -411,6 +411,18 @@ optionalArg(3)
         })),
       ],
     },
+    {
+      name: "nonstrict_check_block_recursion_limit",
+      fixture: "NonStrictTypeCheckerFixture",
+      flags: { LuauAddRecursionCounterToNonStrictTypeChecker: true },
+      limits: {
+        LuauNonStrictTypeCheckerRecursionLimit: 150,
+        LuauConstraintGeneratorRecursionLimit: 750,
+        LuauCheckRecursionLimit: 750,
+      },
+      source: "do ".repeat(250) + "local a = 1" + " end".repeat(250),
+      expect: [{ errors: 0 }],
+    },
   ],
   "NonstrictMode.test.cpp": [
     {

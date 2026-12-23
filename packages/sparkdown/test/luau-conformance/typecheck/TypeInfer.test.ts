@@ -1756,7 +1756,14 @@ end
   {
     name: "self_bound_due_to_compound_assign",
     fixture: "Fixture",
-    skip: { notApplicable: "declares extern types, which a Luau host defines in C++ or a definition file; Sparkdown has neither" },
+    definitions: [
+      `
+        declare extern type Camera with
+            CameraType: string
+            CFrame: number
+        end
+    `,
+    ],
     source: `
         --!strict
         function MT_UPDATE(CAMERA: Camera, Enum: any, totalOffsets: number, focusToCFrame: number, magnitude: number)

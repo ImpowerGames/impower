@@ -548,41 +548,17 @@ portUpstreamFile("TypeInfer.annotations.test.cpp", [
   {
     name: "use_type_required_from_another_file",
     fixture: "BuiltinsFixture",
-    skip: { notApplicable: "resolves `require` between two modules, which this harness does not do; #597 decides how module cases run" },
-    checks: [
-      {
-        module: "Modules/Main",
-        source: `
-        --!strict
-        local Test = require(script.Parent.Thing)
-
-        export type Foo = { [any]: Test.TestType }
-
-        return Test
-    `,
-        expect: [{ errors: 0 }],
-      },
-      {
-        module: "Modules/Thing",
-        source: `
+    moduleSources: {
+      "Modules/Thing": `
         --!strict
 
         export type TestType = {bar: boolean}
 
         return {}
     `,
-        expect: [],
-      },
-    ],
-  },
-  {
-    name: "cannot_use_nonexported_type",
-    fixture: "BuiltinsFixture",
-    skip: { notApplicable: "resolves `require` between two modules, which this harness does not do; #597 decides how module cases run" },
-    checks: [
-      {
-        module: "Modules/Main",
-        source: `
+    },
+    module: "Modules/Main",
+    source: `
         --!strict
         local Test = require(script.Parent.Thing)
 
@@ -590,29 +566,43 @@ portUpstreamFile("TypeInfer.annotations.test.cpp", [
 
         return Test
     `,
-        expect: [{ errors: 1 }],
-      },
-      {
-        module: "Modules/Thing",
-        source: `
+    expect: [{ errors: 0 }],
+  },
+  {
+    name: "cannot_use_nonexported_type",
+    fixture: "BuiltinsFixture",
+    moduleSources: {
+      "Modules/Thing": `
         --!strict
 
         type TestType = {bar: boolean}
 
         return {}
     `,
-        expect: [],
-      },
-    ],
+    },
+    module: "Modules/Main",
+    source: `
+        --!strict
+        local Test = require(script.Parent.Thing)
+
+        export type Foo = { [any]: Test.TestType }
+
+        return Test
+    `,
+    expect: [{ errors: 1 }],
   },
   {
     name: "builtin_types_are_not_exported",
     fixture: "BuiltinsFixture",
-    skip: { notApplicable: "resolves `require` between two modules, which this harness does not do; #597 decides how module cases run" },
-    checks: [
-      {
-        module: "Modules/Main",
-        source: `
+    moduleSources: {
+      "Modules/Thing": `
+        --!strict
+
+        return {}
+    `,
+    },
+    module: "Modules/Main",
+    source: `
         --!strict
         local Test = require(script.Parent.Thing)
 
@@ -620,18 +610,7 @@ portUpstreamFile("TypeInfer.annotations.test.cpp", [
 
         return Test
     `,
-        expect: [{ errors: 1 }],
-      },
-      {
-        module: "Modules/Thing",
-        source: `
-        --!strict
-
-        return {}
-    `,
-        expect: [],
-      },
-    ],
+    expect: [{ errors: 1 }],
   },
   {
     name: "luau_ice_triggers_an_ice_exception_with_flag",

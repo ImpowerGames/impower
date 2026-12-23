@@ -561,7 +561,8 @@ return wrapStrictTable(Constants, "Constants")
   {
     name: "optional_class_instances_are_invariant_new_solver",
     fixture: "Fixture",
-    skip: { notApplicable: "declares extern types, which a Luau host defines in C++ or a definition file; Sparkdown has neither" },
+    flags: { DebugLuauForceOldSolver: false },
+    setup: ["someExternTypes"],
     source: `
         function foo(ref: {read current: Parent?})
         end
