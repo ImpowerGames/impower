@@ -254,6 +254,20 @@ export class VariableReference extends Expression {
     );
   }
 
+  public NamesFunction(context: Story): boolean {
+    const variable = context.ResolveVariableWithName(this.name, this);
+    const isDeclaredGlobal =
+      context.variableDeclarations.get(this.name)?.isDeclaration ?? false;
+    if (variable.found && (!variable.isGlobal || isDeclaredGlobal)) {
+      return false;
+    }
+    const flow = asOrNull(
+      new Path(this.pathIdentifiers).ResolveFromContext(this),
+      FlowBase,
+    );
+    return flow?.isFunction ?? false;
+  }
+
   // An unresolved dotted path: `table.nogetn`, or the `table:nogetn()` a colon
   // call reads from its receiver.
   private ReportUnresolvedPath(

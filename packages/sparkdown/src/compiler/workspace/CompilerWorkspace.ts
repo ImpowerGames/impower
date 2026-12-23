@@ -55,6 +55,7 @@ export interface WorkspaceScriptFacts {
   readonly uri: string;
   readonly builtinNames: NameSet;
   readonly builtinTypes: NameSet;
+  readonly loweredTypes?: NameSet;
   readonly luauCache?: ReturnType<SparkdownDocumentRegistry["luauCacheFor"]>;
 }
 
@@ -471,6 +472,7 @@ export class CompilerWorkspace {
       uri,
       builtinNames: this._validationConfig.builtinNames ?? NO_NAMES,
       builtinTypes: this._validationConfig.builtinTypes ?? NO_NAMES,
+      loweredTypes: this._config.useBuiltinsPrelude === true ? this._compilationConfig.builtinTypeNames : NO_NAMES,
       luauCache: this._documents?.luauCacheFor(uri),
     };
   }
