@@ -15,8 +15,8 @@ import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
-import { findChildByName } from "../../syntax/cstTraversal";
-import { isDefineMember } from "../../syntax/defineSyntax";
+import { findChildByName, findFrom } from "../../syntax/cstTraversal";
+import { bracketKeyEnd, isDefineMember } from "../../syntax/defineSyntax";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import {
@@ -359,6 +359,10 @@ const OWN_OPERATION_NAMES: (
 const OWN_OPERATIONS = nodeNameSet(OWN_OPERATION_NAMES);
 
 function ownAssignmentOperation(content: SyntaxNodeLike): SyntaxNodeLike | null {
+  const keyEnd = bracketKeyEnd(content);
+  if (keyEnd > content.from) {
+    return findFrom(content, (node) => node.from >= keyEnd && OWN_OPERATIONS.has(node.name));
+  }
   for (let child = content.firstChild; child; child = child.nextSibling) {
     if (OWN_OPERATIONS.has(child.name)) return child;
     if (child.name === "LuauDefineBlockAssignment") return null;

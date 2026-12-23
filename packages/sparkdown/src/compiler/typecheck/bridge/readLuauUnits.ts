@@ -611,6 +611,7 @@ export function readLuauStatementCandidate(
   const index = lineIndexFor(documentText, cache);
   const tokenizer = new LuauTokenizer(documentText, index);
   tokenizer.luauThroughout = true;
+  tokenizer.hyphenatedNamesWhole = true;
   const firstChildren = new Map<SyntaxNodeLike, SyntaxNodeLike>();
   let root = node;
   while ((root.from > from || root.to < to) && !isTopLevelNode(root)) {

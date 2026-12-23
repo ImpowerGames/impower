@@ -121,7 +121,7 @@ describe("a define body property reports every Luau error of its value once (I-1
   });
 });
 
-const NAMELESS_KEYS: string[] = ["(@hover)", "(.title)", "(stats)", '["y"]', "[1 + 2]", "declare y", "read y", "store [1]"];
+const NAMELESS_KEYS: string[] = ["(@hover)", "(.title)", "(stats)", '["y"]', "[1 + 2]", "declare y", "read y", "store [1]", "if", "名"];
 const KEYED_VALUES: string[] = [
   "{\n    opacity = 1 +\n  }\n",
   "{\n    opacity = print(1 2 3)\n  }\n",
@@ -180,6 +180,23 @@ describe("a define property whose key Luau cannot assign to reports every Luau e
       error,
       "1:37-1:38 Expected '}' (to close '{' at column 30), got '2'",
     ]);
+  });
+
+  test("a computed key that holds an assignment leaves the property's own value read", () => {
+    const key = '[(function() local a = 1 return "k" end)()]';
+    expect(errors(define(`  ${key} = print(1 2 3)\n`))).toEqual(official(`  ${"y".repeat(key.length)} = print(1 2 3)\n`));
+  });
+
+  test("a hyphen in a config table's key is one error on the key, beside the table's other errors", () => {
+    const name = "1:15-1:18 A name holds letters, digits and underscores, not hyphens: write `_` where this name has `-`.";
+    const styled = (body: string) => define(body).replace("define X", "define style.s");
+    for (const key of ["(@hover)", "yyyyyyyy"]) {
+      expect(errors(styled(`  ${key} = { a-b = 1 }\n`)), key).toEqual([name]);
+      expect(errors(styled(`  ${key} = { a-b = 1 + }\n`)), key).toEqual([
+        name,
+        "1:25-1:26 Expected identifier when parsing expression, got '}'",
+      ]);
+    }
   });
 
   test("a value Luau reads reports nothing", () => {

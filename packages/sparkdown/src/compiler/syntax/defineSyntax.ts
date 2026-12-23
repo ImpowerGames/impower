@@ -321,11 +321,18 @@ export function startsLuauStatement(property: SyntaxNodeLike): boolean {
   return !first || PROPERTY_OPERATORS.has(first.name);
 }
 
+export function bracketKeyEnd(content: SyntaxNodeLike): number {
+  const bracket = findChildByName(content, "LuauBracketKeyAssignment");
+  const key = bracket ? getDescendent("LuauTableIndexDeclaration", bracket as LinkedNode) : null;
+  return key ? key.to : content.from;
+}
+
 export function readsDefineProperty(property: SyntaxNodeLike): boolean {
   const content = findChildByName(property as LinkedNode, "LuauPropertyDefinition_content");
-  if (content && findChildByName(content, "LuauDefineBlockAssignment")) return false;
-  const bracket = content ? findChildByName(content, "LuauBracketKeyAssignment") : null;
-  const keyEnd = (bracket && getDescendent("LuauTableIndexDeclaration", bracket)?.to) ?? property.from;
+  if (content && (findChildByName(content, "LuauDefineBlockAssignment") || findChildByName(content, "LuauHyphenatedKeyAssignment"))) {
+    return false;
+  }
+  const keyEnd = content ? bracketKeyEnd(content) : property.from;
   const operator = findFrom(property, (node) => node.from >= keyEnd && PROPERTY_OPERATORS.has(node.name));
   let lineBreak = false;
   for (let next = operator?.nextSibling ?? null; next; next = next.nextSibling) {
@@ -346,7 +353,7 @@ const PROPERTY_OPERATORS: ReadonlySet<string> = new Set(["LuauAssignmentOperator
 
 const LUAU_CANNOT_START = nodeNameSet([
   "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineKeywordKey", "LuauDeclareModifier",
-  "LuauAccessModifier", "LuauHyphenatedKeyAssignment",
+  "LuauAccessModifier",
 ]);
 
 const PROPERTY_VALUE_TRIVIA = nodeNameSet([
