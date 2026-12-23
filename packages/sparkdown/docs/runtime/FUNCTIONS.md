@@ -37,6 +37,26 @@ A builtin that takes a function takes any function value: `table.sort(t, comp)`,
 
 ---
 
+## Showing text and writing to the console
+
+A function body is Luau, so it holds no display lines. Three library functions let it speak:
+
+```sparkdown
+function check_inventory()
+  print("inventory:", #inventory)
+  if #inventory > 10 then
+    warn("inventory is over the limit")
+  end
+  display("You check your pack.")
+end
+```
+
+- `print(...)` writes to the console while the story plays, and never shows on screen.
+- `warn(...)` raises a runtime warning at the call. The story goes on.
+- `display("text")` shows a line, the same as `display({ text = "text" })`. When an interpolation calls the function, the text joins that line.
+
+---
+
 ## The design decisions
 
 ### Decision 1: Closure semantics: capture by reference

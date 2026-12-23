@@ -1,6 +1,7 @@
 import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEncounteredRuntimeError";
+import { GamePrintedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePrintedMessage";
 import { GameToggledConsoleMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameToggledConsoleMessage";
 import { ErrorType } from "@impower/spark-engine/src/game/core/enums/ErrorType";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
@@ -81,6 +82,16 @@ const mount = (props: SparkWebPlayerProps = { consoleDrawer: true }) => {
           state,
         } as any),
       ),
+    print: (message: string, line: number) =>
+      send(
+        GamePrintedMessage.type.notification({
+          message,
+          location: {
+            uri: "file:///local/main.sd",
+            range: { start: { line, character: 0 }, end: { line, character: 4 } },
+          },
+        }),
+      ),
     toggle: (open: boolean) => send(GameToggledConsoleMessage.type.notification({ open })),
   };
 };
@@ -103,6 +114,25 @@ it("stays hidden through errors and warnings, and opens with the run's entries w
 
   p.raise(ErrorType.Warning, "Gold is gone", 9);
   expect(p.rows()).toHaveLength(3);
+});
+
+it("lists what the script prints as notes, with what the route raised before them", () => {
+  const p = mount();
+  p.run(1);
+  p.print("declared", 0);
+  p.diagnose("On the route", 2);
+  p.print("score: 42", 5);
+  p.toggle(true);
+  p.print("still counting", 6);
+  expect(p.rows()).toEqual([
+    ["warning", "On the route", "local/main.sd:3"],
+    ["info", "declared", "local/main.sd:1"],
+    ["info", "score: 42", "local/main.sd:6"],
+    ["info", "still counting", "local/main.sd:7"],
+  ]);
+  p.run(2);
+  p.toggle(true);
+  expect(p.rows()).toEqual([]);
 });
 
 it("closes when the game asks and from its close button, and keeps its entries", () => {

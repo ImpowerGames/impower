@@ -331,7 +331,7 @@ button "Hit" @click=take_damage(10) -- a call with arguments
 button "Reset" @click={ score = 0; combo = 0 } -- an inline block of statements
 ```
 
-Common events: `@click`, `@input`, `@change`, `@focus`, `@blur`, `@keydown`.
+Common events: `@click`, `@input`, `@change`, `@focus`, `@blur`, `@keydown`. In the editor, typing `@` after an element offers every event.
 
 Inside an inline handler (and in a widget's write-back), `event` is in scope — `event.value`, `event.checked`, `event.key`. That's how form controls send input back into your state:
 
