@@ -1,7 +1,7 @@
 import type { RaisedError } from "../RaisedError";
 import type { InkObject } from "../Object";
 import { PushPopType } from "../PushPop";
-import { MultiValue } from "../Value";
+import { MultiValue, type AbstractValue } from "../Value";
 import { Void } from "../Void";
 import type { DeclarationDiagnostic, Diagnostic } from "../../vm";
 import { addressOf } from "../../program/ProgramChunk";
@@ -31,6 +31,11 @@ const diagnosticOf = (
   const tag = raised ? declarationTags.get(raised) : undefined;
   return tag ? ({ ...diagnostic, ...tag } satisfies DeclarationDiagnostic) : diagnostic;
 };
+
+const valuesIn = (returned: readonly InkObject[]): InkObject[] =>
+  returned
+    .flatMap((value) => (value instanceof MultiValue ? value.values : [value]))
+    .filter((value) => !(value instanceof Void));
 
 interface Construction {
   readonly seed: number;
@@ -133,12 +138,38 @@ export class SurfaceStory extends ProgramStory {
     const element = state.callStack.currentElement;
     this._returned =
       element?.type === PushPopType.FunctionEvaluationFromGame
-        ? state.evaluationStack
-            .slice(element.evaluationStackHeightWhenPushed)
-            .flatMap((value) => (value instanceof MultiValue ? value.values : [value]))
-            .filter((value) => !(value instanceof Void))
+        ? valuesIn(state.evaluationStack.slice(element.evaluationStackHeightWhenPushed))
         : [];
     return super.completeFunctionEvaluation();
+  }
+
+  isFunction(name: string): boolean {
+    return this.FunctionTargetOf(this.FlowValueNamed(name)) !== null;
+  }
+
+  evaluateTrapped(name: string, args: InkObject[]): InkObject[] | null {
+    const state = this.state;
+    const { previousFlow, previousAddress } = state;
+    const beat = this.currentBeat();
+    const held = state.beatSnapshot;
+    const counting = this.countsMetamethods;
+    this.countsMetamethods = false;
+    try {
+      const { ok, values } = this.CallLuauFunctionProtected(
+        this.FlowValueNamed(name)!,
+        args as AbstractValue[],
+        false,
+        Infinity,
+      );
+      return ok ? valuesIn(values) : null;
+    } finally {
+      this.countsMetamethods = counting;
+      state.previousFlow = previousFlow;
+      state.previousAddress = previousAddress;
+      state.beatSnapshot = held;
+      this._currentBeat = beat;
+      this._currentAtStep = this.stepCount;
+    }
   }
 
   betweenInstructions(work: () => void): void {

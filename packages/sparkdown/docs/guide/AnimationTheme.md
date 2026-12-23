@@ -380,6 +380,83 @@ define animation.fade {
   such as `easing = "ease-in"`, is ignored and reported as a warning: write it
   in `timing`, or inside the keyframe it belongs to.
 
+### Properties the type does not have
+
+A `define KIND.NAME { … }` may set the properties its kind has. A property the
+kind does not have is almost always a misspelling, so the editor warns about it
+and names the closest one:
+
+```sparkdown
+define animation.fade {
+  timing {
+    durtion = 0.4
+  }
+}
+```
+
+> Cannot add property `durtion` to animation `fade`. Did you mean `duration`?
+> To add it on purpose, write `declare durtion`.
+
+A property that belongs in another block is suggested with its place, as in
+`timing { duration }` for a `duration` written beside `timing`. The warning changes
+nothing else: the property is still stored with the value you gave it.
+
+A property is always written in its block. `timing.duration = 0.4` in a definition
+sets nothing, and the editor says to write `timing { duration = … }`.
+
+To add a property of your own, write `declare` before it:
+
+```sparkdown
+define character.villain {
+  name = "Vex"
+  declare lair = "Volcano"
+  declare hoard {
+    gold = 100
+    gems = 7
+  }
+}
+
+define character.henchman as villain {
+  lair = "Cellar"
+}
+```
+
+- `declare` on a block makes everything inside the block yours, so `gold` and
+  `gems` need no `declare` of their own.
+- A property you declare is known in every definition built on yours. The
+  henchman sets `lair` without `declare`, and the editor offers it while you
+  type.
+- `declare` on a property the kind or a parent already has is reported, since
+  setting a property that exists is what the line without `declare` does.
+- An inline table is checked like the same content written as a block.
+  `declare` is written in a block, so to add a property to `hoard = { … }`,
+  write it as `hoard { … }`.
+
+A definition that names a kind of its own, such as `define gadget { … }`, is where
+that kind's properties come from, so nothing in it is reported. Write `...` as
+an entry of its own to let anything be added at that level:
+
+```sparkdown
+define gadget {
+  power = 1
+  contacts {
+    ...
+  }
+}
+
+define gadget.phone {
+  power = 5
+  contacts {
+    mum = "555 0199"
+    work = "555 0142"
+  }
+}
+```
+
+A `...` directly in the body of the kind lets every definition of that kind have
+any property. A `...` inside a block opens that block alone. It opens nothing in an
+inline table, so `contacts = { ... }` is reported: write `contacts { ... }`.
+
 To make a layered portrait move between its drawn states, such as a blink, write a `morph` rather than an animation: see [Portrait Morphs](./PortraitMorphs.md).
 
 ---
