@@ -13,7 +13,7 @@ view wrapped {
     text
       .title
       -- a comment between parts
-      // and another
+      --[[ and another ]]
       "Inventory"
 
       #width=5

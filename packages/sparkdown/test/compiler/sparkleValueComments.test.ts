@@ -78,11 +78,11 @@ describe("Sparkle struct/style value trailing comments", () => {
     );
   });
 
-  test("a block header still accepts `//` and `--` trailing comments", () => {
+  test("a block header accepts `--` and `--[[ ]]` trailing comments", () => {
     const views = (
       compile(
         `view main {\n` +
-          `  column #child_gap=8 { // spaced comment\n` +
+          `  column #child_gap=8 { --[[ long comment ]]\n` +
           `    text "a"\n` +
           `  }\n` +
           `  row #child_gap=4 { -- dash comment\n` +

@@ -148,7 +148,7 @@ describe("formatting the indentation of a brace body", () => {
         .fancy
   column {
     text
-  // inside a block
+  -- inside a block
           "Inventory"
     -- before the next element
     row
@@ -161,7 +161,7 @@ describe("formatting the indentation of a brace body", () => {
     .fancy
   column {
     text
-      // inside a block
+      -- inside a block
       "Inventory"
     -- before the next element
     row
@@ -176,13 +176,13 @@ describe("formatting the indentation of a brace body", () => {
       `view a {
   button
 -- one
-     // two
+     -- two
 
   -- three
         .fancy
   column {
       -- four
-  // five
+  -- five
     row
     text
  -- six
@@ -195,13 +195,13 @@ describe("formatting the indentation of a brace body", () => {
       `view a {
   button
     -- one
-    // two
+    -- two
 
     -- three
     .fancy
   column {
     -- four
-    // five
+    -- five
     row
     text
       -- six

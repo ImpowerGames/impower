@@ -50,7 +50,7 @@ view board {
       #gap=4 { text }
     commented -- picture slot
     { image }
-    slashed // a note
+    slashed --[[ a note ]]
     { image }
     holder {
       inner {

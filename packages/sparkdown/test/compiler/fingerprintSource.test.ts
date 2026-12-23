@@ -31,7 +31,7 @@ const COMMENTS: [string, string][] = [
   ["Hello /* a note */ there.", "Hello there."],
   ["Hello /*a note*/ there.", "Hello there."],
   [
-    "view main {\n  if ok then // a note\n  end\n}",
+    "view main {\n  if ok then -- a note\n  end\n}",
     "view main {\n  if ok then\n  end\n}",
   ],
   [
@@ -43,7 +43,7 @@ const COMMENTS: [string, string][] = [
     'define style.card {\n  (&[data-label="x"]) {\n    color = "red"\n  }\n}',
   ],
   [
-    "view main {\n  row {\n    // a slash comment\n    text\n  }\n}",
+    "view main {\n  row {\n    -- a line comment\n    text\n  }\n}",
     "view main {\n  row {\n    text\n  }\n}",
   ],
   ["#!/usr/bin/env luau\n& x = 1", "#!/usr/bin/env other\n& x = 1"],

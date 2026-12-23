@@ -1,0 +1,27 @@
+view main {
+  // own line
+  //glued {name} text
+  text "Hi" // tail
+  text "Hi" // see:
+  text "Bye" //glued
+  row #child_gap=16 // 2 {
+    text "In"
+  }
+  row // {n} {
+    text "In"
+  }
+  row // 2 { text "In" }
+  row // a-b -- note {
+  if n // 2 > 1 then // note
+    button "Go" @click=use // note
+    row #child_gap={n // 2} { text "Half {n // 2}" }
+  else // note
+    text "No" .wide // note
+  end
+  for i = 1, n // 2 do // note
+    text
+      // between parts
+      "Hi"
+  end
+  gap = 8 // 2
+  text "Last" // end }

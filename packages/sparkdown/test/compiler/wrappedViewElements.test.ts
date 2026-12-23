@@ -316,7 +316,7 @@ view tail {
     text
       .title
       -- a comment between parts
-      // and another
+      --[[ and another ]]
 
       "Inventory"
   }
