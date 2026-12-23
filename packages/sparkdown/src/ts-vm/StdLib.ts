@@ -2298,10 +2298,20 @@ function mergeIntoRootTable(
 const spacedText = (story: any, args: readonly any[]): string =>
   args.map((arg) => luauAnyToDisplayString(story, arg)).join(" ");
 
-const displayedText = (story: any, value: any): PartsValue | StringValue =>
-  value instanceof PartsValue
-    ? value
-    : new StringValue(luauAnyToDisplayString(story, value));
+const displayedText = (
+  story: any,
+  args: readonly any[],
+): PartsValue | StringValue => {
+  if (!args.some((arg) => arg instanceof PartsValue)) {
+    return new StringValue(spacedText(story, args));
+  }
+  const texts = args.map((arg) =>
+    arg instanceof PartsValue
+      ? arg
+      : new StringValue(luauAnyToDisplayString(story, arg)),
+  );
+  return joinedStoryTextList(texts, new StringValue(" "), luauNumberToString)!;
+};
 
 function joinDisplayParts(table: Map<string, AbstractValue>): boolean {
   const parts = table.get("parts");
@@ -2607,7 +2617,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const text =
       shown === undefined || shown instanceof ObjectValue
         ? null
-        : displayedText(story, shown);
+        : displayedText(story, args);
     if (text && story.state.inStringEvaluation) {
       story.state.PushToOutputStream(text);
       return;

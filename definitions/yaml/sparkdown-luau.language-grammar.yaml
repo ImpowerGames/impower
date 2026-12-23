@@ -336,6 +336,7 @@ variables:
     [
       "assert",
       "collectgarbage",
+      "display",
       "error",
       "gcinfo",
       "getfenv",

@@ -62,6 +62,11 @@ export interface MadeChoice {
   text: string;
 }
 
+const textlessMessage = (type: ErrorType): string =>
+  type === ErrorType.Error
+    ? "The script raised an error with no text."
+    : "The script raised a warning with no text.";
+
 class ExecutedLineSet {
   protected readonly _lines = new Map<string, Set<number>>();
 
@@ -296,11 +301,12 @@ export class RunReporter {
   }
 
   error(
-    message: string,
+    raised: string,
     type: ErrorType,
     location: ScriptLocation | null = this._parts.runner.executingLocation,
   ): void {
     const { view, runner, beats, planner } = this._parts;
+    const message = raised.trim() ? raised : textlessMessage(type);
     if (type === ErrorType.Error) {
       this._runtimeErrorsReported += 1;
     }

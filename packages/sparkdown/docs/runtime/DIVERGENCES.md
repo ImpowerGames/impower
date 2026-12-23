@@ -852,7 +852,7 @@ These don't exist in stock Luau:
   becomes a `# key: value` tag.
 - **`define` blocks** — sparkdown's OOP shorthand for typed structs with
   properties and methods. Inheritance via `define KIND.X as Y { ... }`.
-- **`display(v)`** — shows a line of text from Luau code, given as a string or as a display table.
+- **`display(...)`** — shows a line of text from Luau code, given as one or more values or as a display table.
 - **`\` line-join** — preserves a single newline between two lines while
   treating the second as plain text. Like glue but newline-preserving.
 

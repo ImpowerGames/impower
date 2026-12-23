@@ -1184,7 +1184,7 @@ None is on the surface, as I-3011 settles.
 
 | Use | Goes to |
 | --- | --- |
-| the `print` builtin (`StdLib.ts`) | `Host.log`. |
+| `console.log` (`StdLib.ts:2589`) | `Host.log`. |
 | `Date.now` (`StdLib.ts:4437`, `StdLib.ts:4493`) | `Host.unixTime`. |
 | `performance.now` (`StdLib.ts:4427-4429`) | `Host.clock`. |
 | local-time `Date` methods (`StdLib.ts:816-835`) | `Host.localOffset`. |

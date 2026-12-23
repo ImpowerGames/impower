@@ -89,6 +89,17 @@ describe("print() and warn() in a game (I-548)", () => {
     expect(game.state).toBe("running");
   });
 
+  test.each([
+    ["warn()", 2, "The script raised a warning with no text."],
+    ['warn(" ")', 2, "The script raised a warning with no text."],
+    ['error("")', 1, "The script raised an error with no text."],
+  ])("%s is reported with a text that says it had none", (call, type, message) => {
+    const { game, errors, playUntil } = gameOf(["scene start", "  Before.", `  & ${call}`, "  After.", "end", ""]);
+    game.start();
+    playUntil(() => errors.length === 1);
+    expect(errors).toEqual([{ message, line: 2, type }]);
+  });
+
   test.each([2, 4, 6])("a scrubbed preview of line %i reports no print", async (line) => {
     const { game, prints } = gameOf(SCRIPT, { previewFrom: { file: MAIN, line } });
     game.simulate();

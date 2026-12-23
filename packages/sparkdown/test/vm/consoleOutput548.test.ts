@@ -98,6 +98,17 @@ describe("display with text", () => {
     expect(short.texts).toEqual(long.texts);
   });
 
+  test("joins several values with a space, as print does", () => {
+    expect(played(...inFunction('display("score:", 42)')).texts).toEqual(["score: 42", "After."]);
+    expect(played(...inFunction('display("Hi", "you")', "Oh. {f()}!")).texts).toEqual(["Oh. Hi you!", "After."]);
+    const styled = played(...inFunction("display(@`*Ace*`, 42)"));
+    expect(styled.displays).toEqual(played(...inFunction("display(@`*Ace* 42`)")).displays);
+  });
+
+  test("is found by a closure that calls it", () => {
+    expect(played(...inFunction('local g = function() display("inner") end g()')).texts).toEqual(["inner", "After."]);
+  });
+
   test("shows a number as tostring writes it", () => {
     expect(played(...inFunction("display(1.5)")).texts).toEqual(["1.5", "After."]);
   });

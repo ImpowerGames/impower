@@ -285,7 +285,7 @@ const STDLIB_NAMES_FOR_FREE_VAR_SCAN: ReadonlySet<string> = new Set([
   "coroutine", "debug", "task", "buffer",
   "count", "lang", "plural", "system",
   "_G", "_VERSION",
-  "assert", "collectgarbage", "error", "gcinfo", "getfenv",
+  "assert", "collectgarbage", "display", "error", "gcinfo", "getfenv",
   "getmetatable", "ipairs", "loadstring", "newproxy", "next",
   "pairs", "pcall", "print", "rawequal", "rawget", "rawlen", "rawset",
   "require", "select", "setfenv", "setmetatable", "tonumber",
