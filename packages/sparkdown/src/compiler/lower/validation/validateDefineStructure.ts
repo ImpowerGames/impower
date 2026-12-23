@@ -2,13 +2,15 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
 import { blockIsClosed } from "../../syntax/braceBlocks";
-import { findChildByName } from "../../syntax/cstTraversal";
+import { findChildByName, isTopLevelNode } from "../../syntax/cstTraversal";
+import { isFunctionBody, nestedDeclarationPosition } from "../../syntax/declarationPlacement";
 import {
   OWN_KEYWORD_KINDS,
   configDefineKind,
   defineBody,
   defineHeader,
   defineKindNode,
+  defineMemberContent,
   isOwnKeywordDeclaration,
   ownKeywordNode,
 } from "../../syntax/defineSyntax";
@@ -239,8 +241,6 @@ export function validateDefineTypeShadow(
   });
 }
 
-const FUNCTIONS = new Set(["LuauFunctionDefinition", "LuauMethodDefinition"]);
-
 function misplacedDeclaration(
   node: SyntaxNode,
   ctx: LowerContext,
@@ -260,19 +260,38 @@ export function validateTopLevelDeclaration(
   if (node.name !== "LuauDefine" && !isOwnKeywordDeclaration(node.name)) {
     return undefined;
   }
-  let inFunction = false;
-  for (let n = node.parent; n; n = n.parent) {
-    if (FUNCTIONS.has(n.name)) {
-      inFunction = true;
-      break;
-    }
-  }
-  if (!inFunction) return undefined;
   const declaration = misplacedDeclaration(node, ctx);
-  if (!declaration) return undefined;
+  if (!declaration || isTopLevelNode(node)) return undefined;
+  const position = nestedDeclarationPosition(node, (from, to) => ctx.read(from, to));
+  ctx.recordRead?.({
+    kind: "declarationPosition",
+    value: position ?? "",
+    node: node.name,
+    from: node.from,
+  });
+  if (!position) return undefined;
+  const article = capitalizedArticle(position).toLowerCase();
   return {
-    message: `'${declaration.keyword}' is a top-level declaration and cannot be written inside a function`,
+    message: `'${declaration.keyword}' is a top-level declaration and cannot be written inside ${article} ${position}`,
     severity: ErrorType.Error,
     source: makeSource(declaration.at.from, declaration.at.to, ctx),
   };
+}
+
+export function validateDefineBodyDeclarations(
+  define: SyntaxNode,
+  ctx: LowerContext,
+): InkDiagnostic[] {
+  const found: InkDiagnostic[] = [];
+  const visit = (parent: SyntaxNode, reported: boolean) => {
+    for (let child = parent.firstChild; child; child = child.nextSibling) {
+      if (isFunctionBody(child.name)) continue;
+      const misplaced = validateTopLevelDeclaration(child, ctx);
+      if (!misplaced) visit(child, false);
+      else if (!reported) found.push(misplaced);
+    }
+  };
+  const content = defineMemberContent(define);
+  if (content) visit(content, configDefineKind(define, (from, to) => ctx.read(from, to)) !== null);
+  return found;
 }
