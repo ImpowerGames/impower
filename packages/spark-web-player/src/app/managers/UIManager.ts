@@ -106,7 +106,7 @@ import { readCssPictureName } from "../../../../sparkle-style-transformer/src/ut
 import { parseImageSlice } from "../../../../sparkle-style-transformer/src/utils/imageSlice";
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { answeredInBatch } from "../utils/answeredInBatch";
-import { playLayerShow } from "../utils/playLayerShow";
+import { playLayerStep } from "../utils/layerSteps";
 import { leftoverPictures } from "../utils/leftoverPictures";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
@@ -4641,13 +4641,12 @@ export default class UIManager extends Manager {
         this._elements.set(id, el);
         this._staleIds.delete(id);
       }
-      if (
-        reused &&
-        el.hasAttribute(PRESENCE_ATTRIBUTE) &&
-        !(params.attributes && PRESENCE_ATTRIBUTE in params.attributes)
-      ) {
-        this._presence.settle(el);
-        el.removeAttribute(PRESENCE_ATTRIBUTE);
+      if (reused && !(params.attributes && PRESENCE_ATTRIBUTE in params.attributes)) {
+        this._presence.dropArrivals(el);
+        if (el.hasAttribute(PRESENCE_ATTRIBUTE)) {
+          this._presence.settle(el);
+          el.removeAttribute(PRESENCE_ATTRIBUTE);
+        }
       }
       if (reused) {
         for (const name of updatedOnly(el, params.attributes)) {
@@ -4894,14 +4893,16 @@ export default class UIManager extends Manager {
     }
     if (PresenceElementsMessage.type.isRequest(msg)) {
       const played: string[] = [];
-      const motions: Promise<void>[] = [];
+      const motions: Promise<unknown>[] = [];
       for (const effect of msg.params.effects) {
         const element = effect.element ? this.getElement(effect.element) : undefined;
-        if (element?.isConnected) {
+        if (element?.isConnected && effect.arrival != null) {
+          motions.push(this._presence.arrive(element, effect.arrival).then((plays) => plays && played.push(effect.element)));
+        } else if (element?.isConnected) {
           played.push(effect.element);
           this._hidden.delete(element);
           this._hiding.delete(element);
-          const presence = this._presence.play(element, effect.presence, effect.arrival);
+          const presence = this._presence.play(element, effect.presence);
           this._presenceTurn.set(element, presence);
           if (effect.presence === "hide") {
             this._hiding.add(element);
@@ -4955,7 +4956,7 @@ export default class UIManager extends Manager {
     const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
     return untilMotionEnds(
       () => this._motion !== motion,
-      () => this._heldAt != null || this.busy() || this._presenting > 0,
+      () => this._heldAt != null || this.busy() || this._presenting > 0 || this._presence.arriving,
       () => this.playedAnimations().filter((animation) => !motion.before.has(animation)),
       () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
     );
@@ -6080,6 +6081,8 @@ export default class UIManager extends Manager {
       (el as any).__sdImgRev = (el as any).__sdRev ?? 0;
     }
     const targetPlayers: AnimationPlayer[] = [];
+    const now = this.preciseNow(this.documentNow());
+    const step = { startTime, now, due: now + PREPARED_FRAME_MS, players: targetPlayers, presence: this._presence, settle: (own: globalThis.Animation) => this.dropSettledAnimation(own) };
     const enterEffects: ImageEffect[] = [];
     const exitEffects: ImageEffect[] = [];
     const toDestroy: HTMLElement[] = [];
@@ -6131,12 +6134,8 @@ export default class UIManager extends Manager {
           for (const el of els) {
             this.addAnimationEffects(effects, el, [animation]);
           }
-          if (animation.releases) {
-            const begins = (startTime ?? 0) <= this.preciseNow(this.documentNow()) + PREPARED_FRAME_MS;
-            playLayerShow(targetEl, animation, effects, player, targetPlayers, begins, { settle: (own) => this.dropSettledAnimation(own), arrival: () => this._presence.arrival(targetEl, instruction.arrivals?.find(({ element }) => element === (targetEl as any).__sdId)?.id) });
-            continue;
-          }
-          const created = effects.flatMap((e) => player.add(e));
+          const arrival = instruction.arrivals?.find(({ element }) => element === (targetEl as any).__sdId)?.id;
+          const created = playLayerStep(targetEl, animation, effects, { ...step, player, arrival });
           if (player === after) {
             targetAnimations.push(...created);
           }

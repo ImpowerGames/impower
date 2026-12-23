@@ -36,6 +36,8 @@ import { aheadLine, firstNamed, holdsWords, knownAfter, lineEntry, lineLabelled,
 import { TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
 import { LaterArrivals } from "../utils/laterArrivals";
+import { PresenceRecords } from "../utils/presenceRecords";
+import { PRESENCE_WAITING } from "../../../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
@@ -823,7 +825,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _slots = new WeakMap<Element, Element[]>();
 
-  protected _presence = new Map<Element, PresenceRecord>();
+  protected _presence = new PresenceRecords<Element, PresenceRecord>();
 
   protected _leaving = new Map<Element, Leave>();
 
@@ -2996,9 +2998,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected ownsPresence(bend: StyleBend, element: Element): boolean {
     for (let node: Element | null = element; node; node = node.parent) {
-      const record = this._presence.get(node);
-      if (record) {
-        return record.bend === bend;
+      const records = this._presence.all(node);
+      if (records.length > 0) {
+        return records.some((record) => record.bend === bend);
       }
     }
     return false;
@@ -4668,7 +4670,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (outgoing && (outgoing.kind !== kind || (pending && kind === "text"))) {
       outgoing.hide(true);
     }
-    const shown = Boolean(pending) || (contents.size > 0 && !(kind === "text" && this._presence.get(element)?.arrival));
+    const shown = Boolean(pending) || (contents.size > 0 && !this._presence.waits(element));
     contents.add(kind);
     return !shown && moving && this.styled("show", [element]);
   }
@@ -4687,7 +4689,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return true;
     }
     const contents = this.contentsOf(element);
-    if (!contents.delete(kind) || contents.size > 0 || !this.moving()) {
+    if (!contents.delete(kind) || contents.size > 0 || !this.moving() || this._presence.waits(element)) {
       return false;
     }
     const moves = this.styled("hide", [element]);
@@ -4753,9 +4755,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected settlePresenceRecord(element: Element, motion: PresenceRecord): void {
-    if (this._presence.get(element) === motion) {
-      this._presence.delete(element);
-    }
+    this._presence.remove(element, motion);
     if (motion.retiring) {
       this.retire(motion.retiring, "presence");
     } else if (!this.attached(element)) {
@@ -4772,14 +4772,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected presenceMark(
     element: Element,
     arrives: boolean,
+    later?: "drop" | "wait",
   ): Record<string, string | null> {
     this._leaving.delete(element);
     if (arrives) {
       this._presence.delete(element);
       return { [PRESENCE_ATTRIBUTE]: "initial" };
     }
-    const motion = this._presence.get(element);
-    if (motion?.presence === "hide" || motion?.arrival) {
+    if (later === "wait") {
+      this._presence.delete(element);
+      this._presence.noteUnseen(element);
+      return { [PRESENCE_ATTRIBUTE]: PRESENCE_WAITING };
+    }
+    if (this._presence.get(element)?.presence === "hide" || (later && this._presence.hasLater(element))) {
       this._presence.delete(element);
       return { [PRESENCE_ATTRIBUTE]: null };
     }
@@ -4816,7 +4821,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const play = initial
       ? () =>
           initial.then(() => {
-            const owned = elements.filter((element) => this._presence.get(element) === motions.get(element));
+            const owned = elements.filter((element) => this._presence.holds(element, motions.get(element)));
             return bend!.settled || owned.length === 0
               ? new Set<Element>()
               : this.emitPresence(owned, presence, motions, bend);
@@ -4832,7 +4837,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       done = true;
       for (const [element, motion] of motions) {
-        if (this._presence.get(element) === motion) {
+        if (this._presence.holds(element, motion)) {
           this.settleElement(element, motion);
         }
       }
@@ -4889,15 +4894,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (bend && showing.length > 0) {
       bend.showing = { elements: new Set(showing), writes: [] };
     }
-    const played = this.emitSettled(
-      PresenceElementsMessage.type.request({
-        effects: elements.map((element) => ({
-          element: element.id,
-          presence,
-          ...(later ? { arrival: motions.get(element)!.arrival } : {}),
-        })),
-      }),
-    );
+    const play = (played: Element[]) =>
+      this.emitSettled(
+        PresenceElementsMessage.type.request({
+          effects: played.map((element) => ({
+            element: element.id,
+            presence,
+            ...(later ? { arrival: motions.get(element)!.arrival } : {}),
+          })),
+        }),
+      );
+    const played = play(elements).then((begun) => {
+      const arrived = later ? elements.filter((element) => begun?.includes(element.id) && this._presence.holds(element, motions.get(element))) : [];
+      arrived.forEach((element) => this._presence.noteSeen(element));
+      return arrived.length > 0 ? play(arrived) : begun;
+    });
     const bent =
       bend && rest.length > 0 && !bend.settled
         ? this.sampleStyleBend(bend, showing.length === 0, undefined, rest)
@@ -4911,8 +4922,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return Promise.all([played, bent, returned]).then(() => {
       const ended = new Set<Element>();
       for (const [element, motion] of motions) {
-        if (this._presence.get(element) === motion) {
-          this._presence.delete(element);
+        if (this._presence.remove(element, motion)) {
           ended.add(element);
         }
       }
@@ -10270,24 +10280,28 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const writing = targetEls.filter((el) => !leaving.includes(el));
         const later = new LaterArrivals<Element>(moving && revealLayer && !animateOnly ? (sequence ?? []) : [], time != null, $.context as AnimationContext);
         for (const targetEl of departing ? [] : writing) {
-          const waits = later.waits(targetEl, $._leaving.has(targetEl) || $.contentsOf(targetEl).size > 0);
-          if (hides) {
+          const unseen = revealLayer && $._presence.waits(targetEl);
+          const contents = $.contentsOf(targetEl);
+          const waits = later.waits(targetEl, $._leaving.has(targetEl) || (contents.size > 0 && !unseen));
+          if (sequence && !animateOnly) {
             $.noteHidden(targetEl, false);
-            const contents = $.contentsOf(targetEl);
-            contents.delete("image");
-            $.updateElementUncounted(targetEl, {
-              style: { display: null },
-              ...presenceAttributes(later.mark(waits, contents.size === 0 ? $.settleMark(targetEl) : {})),
-            });
-          } else if (sequence && !animateOnly) {
-            $.noteHidden(targetEl, false);
-            const arrives = $.arrives(targetEl, "image", moving) && !waits;
+            const arrives = (!hides || later.opens) && (revealLayer || !$._presence.waits(targetEl)) && $.arrives(targetEl, "image", moving) && !waits;
             if (arrives) {
               arriving.push(targetEl);
             }
+            if (hides) {
+              contents.delete("image");
+            }
+            const settles = hides && !arrives && !waits;
             $.updateElementUncounted(targetEl, {
-              style: { display: null },
-              ...presenceAttributes(later.mark(waits, $.presenceMark(targetEl, arrives))),
+              style: { display: settles && unseen ? "none" : null },
+              ...presenceAttributes(
+                !settles
+                  ? $.presenceMark(targetEl, arrives, waits ? "wait" : revealLayer ? "drop" : undefined)
+                  : contents.size === 0
+                    ? $.settleMark(targetEl)
+                    : {},
+              ),
             });
           } else if (!sequence && $.contentsOf(targetEl).size === 0 && !$._heldRoom.has(targetEl)) {
             $.noteHidden(targetEl, true);

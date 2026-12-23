@@ -51,6 +51,10 @@ define animation.dim {
   timing { duration = 0 }
 }
 
+define transition.broken {
+  on_show = "unwritten"
+}
+
 define animation.vanish {
   keyframes { { opacity = "0" } }
   timing { duration = 0 }
@@ -464,6 +468,68 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
         expect(frames.at(-1)!.looks, tell(frames)).toMatchObject(settled);
       });
     }, 180_000);
+  });
+
+  describe("a line that shows a portrait and hides or animates it too (I-3854)", () => {
+    const SHOWING = "RAFFLES: [[show portrait raffles]] Follow me.";
+    const HIDDEN = "[[hide portrait]] They slip out.";
+    const LATE_HIDE = `${FADES}
+
+define animation.hide {
+  keyframes { { opacity = "0" } }
+  timing { delay = 0.6, duration = 0 }
+}`;
+    type Turn = [from: number, to: number, look: number | "fades in" | "fades out"];
+    const turns: [name: string, view: string, styles: string, lines: string[], turns: Turn[]][] = [
+      ["a bare show whose transition names no animation", LAYER, FADES, [SHOWING, HIDDEN, "Quietly now. [[show portrait using broken]]"], [[0, 200, 0], [400, 900, "fades in"], [1300, 1600, 1]]],
+      ["a show after the words that starts before a show from the line's start", CLEARED, FADES, [SHOWING, "They slip out.", "[[show portrait raffles after 1s]] Hi. [[show portrait bunny]]"], [[250, 700, "fades in"], [900, 1600, 1]]],
+      ["a show behind the words that starts before the hide it follows", LAYER, FADES, [SHOWING, "[[hide portrait after 0.8s]] Hi. [[show portrait bunny]]"], [[0, 1600, 1]]],
+      ["a show that starts before the hide it follows, whose own animation starts late", LAYER, LATE_HIDE, [SHOWING, "[[hide portrait]] [[show portrait bunny after 0.2s]] Quietly."], [[0, 1600, 1]]],
+      ["two later shows with a hide between them, with a transition", LAYER, FADES, [SHOWING, HIDDEN, "[[show portrait raffles after 0.2s]] [[hide portrait after 0.5s]] [[show portrait bunny after 0.9s]] Quietly."], [[0, 190, 0], [290, 480, "fades in"], [600, 890, 0], [980, 1450, "fades in"], [1650, 1800, 1]]],
+      ["two later shows with a hide between them, with an animation", LAYER, POPS, [SHOWING, HIDDEN, "[[show portrait raffles after 0.2s]] [[hide portrait after 0.5s]] [[show portrait bunny after 0.9s]] Quietly."], [[0, 190, 0], [290, 480, "fades in"], [600, 890, 0], [980, 1600, "fades in"], [1850, 2000, 1]]],
+      ["a show at the start, a hide and a later show, with a transition", LAYER, FADES, [SHOWING, HIDDEN, "[[show portrait raffles]] [[hide portrait after 0.4s]] [[show portrait bunny after 0.7s]] Quietly."], [[80, 380, "fades in"], [500, 690, 0], [800, 1250, "fades in"], [1450, 1600, 1]]],
+      ["a show at the start, a hide and a later show, with an animation", LAYER, POPS, [SHOWING, HIDDEN, "[[show portrait raffles]] [[hide portrait after 0.4s]] [[show portrait bunny after 0.7s]] Quietly."], [[80, 380, "fades in"], [500, 690, 0], [800, 1400, "fades in"], [1650, 1800, 1]]],
+      ["a show at the start that a timed hide ends", LAYER, POPS, [SHOWING, HIDDEN, "[[show portrait raffles]] [[hide portrait after 0.4s over 0.3s]] Quietly."], [[80, 380, "fades in"], [500, 700, "fades out"], [850, 1600, 0]]],
+      ["a show at the start and an animation that dims the portrait later", LAYER, FADES, [SHOWING, HIDDEN, "[[show portrait raffles]] [[animate portrait with dim after 0.2s]] Quietly."], [[80, 550, "fades in"], [1200, 1600, 0.5]]],
+      ["an animation that dims the portrait while it waits for its show", LAYER, FADES, [SHOWING, HIDDEN, "[[animate portrait with dim]] [[show portrait bunny after 0.4s]] Quietly."], [[0, 390, 0], [500, 950, "fades in"], [1150, 1600, 0.5]]],
+      ["a line that clears the portrait before its show starts", CLEARED, FADES, [SHOWING, "They slip out.", "[[show portrait bunny after 1s]] <speed=0>Hi. >>", "They look around."], [[0, 1600, 0]]],
+      ["a line that hides the portrait later before its show starts", LAYER, FADES, [SHOWING, HIDDEN, "[[show portrait bunny after 1s]] <speed=0>Hi. >>", "[[hide portrait after 0.4s]] Quietly."], [[0, 1600, 0]]],
+      ["a line that shows the portrait before the last line's show starts", LAYER, FADES, [SHOWING, HIDDEN, "[[show portrait bunny after 1.5s]] <speed=0>Hi. >>", "[[show portrait raffles]] Quietly."], [[200, 600, "fades in"], [900, 1800, 1]]],
+      ["a line that shows the portrait later, before the last line's show starts", LAYER, FADES, [SHOWING, HIDDEN, "[[show portrait bunny after 1.5s]] <speed=0>Hi. >>", "[[show portrait raffles after 0.5s]] Quietly."], [[0, 480, 0], [700, 1100, "fades in"], [1350, 1800, 1]]],
+    ];
+
+    test.each(turns)("%s", async (_, view, styles, lines, expected) => {
+      const auto = lines.findIndex((line) => line.endsWith(">>"));
+      const shows = await played(story(view, styles, lines), auto < 0 ? lines.length - 1 : auto, 2200);
+      const frames = shows.at(-1)!;
+      const told = tell(frames);
+      for (const [from, to, look] of expected) {
+        const drawn = frames.filter(({ at }) => at >= from && at <= to).map(({ looks }) => Math.max(0, ...looks.map((each) => each.drawn)));
+        const during = `from ${from} to ${to} ms: ${told}`;
+        expect(drawn.length, during).toBeGreaterThan(3);
+        if (typeof look === "number") {
+          expect(Math.min(...drawn), during).toBeCloseTo(look, 5);
+          expect(Math.max(...drawn), during).toBeCloseTo(look, 5);
+        } else {
+          expect(drawn.every((each) => each > 0 && each < 1), during).toBe(true);
+          expect(new Set(drawn).size, during).toBeGreaterThan(3);
+          expectRises(look === "fades in" ? drawn : drawn.reverse(), during);
+        }
+      }
+      expect(frames.at(-1)!.looks.every(({ presence }) => presence === null), told).toBe(true);
+    }, 120_000);
+
+    test("a player that connects again while the portrait waits shows it settled, and nothing plays on", async () => {
+      const source = story(LAYER, FADES, [SHOWING, HIDDEN, "[[show portrait bunny after 0.8s]] Quietly."]);
+      await open(source, true, async (page) => {
+        await call(page, "advance", ".portrait", 900);
+        const { frames, motionEnded } = await call<{ frames: Frame[]; motionEnded: boolean }>(page, "reconnect", ".portrait", 200, 1200);
+        expect(partly(frames.map(({ looks }) => looks[0]!)), tell(frames)).toEqual([]);
+        expect(frames.every(({ looks }) => looks[0]!.presence === null), tell(frames)).toBe(true);
+        expect(frames.at(-1)!.looks, tell(frames)).toMatchObject([{ drawn: 1, pictures: ["bunny"] }]);
+        expect(motionEnded).toBe(true);
+      });
+    }, 120_000);
   });
 
   test("a portrait that the author's own animation took to 0 was never hidden, so a later show brings it back at once", async () => {

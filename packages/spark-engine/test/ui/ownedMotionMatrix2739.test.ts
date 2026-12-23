@@ -278,9 +278,9 @@ const kinds: Kind[] = [
       s.h.releasePresence();
     },
     final: (s) => {
-      expect((s.h.game.module.ui as any)._presence.has(
+      expect((s.h.game.module.ui as any)._presence.get(
         (s.h.game.module.ui as any).findElements("caption", true)[0],
-      )).toBe(false);
+      )).toBeUndefined();
       expect(displayOf(s.h, s.ids.caption)).toBeNull();
     },
   },

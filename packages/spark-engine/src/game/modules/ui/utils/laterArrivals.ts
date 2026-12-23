@@ -1,54 +1,40 @@
-import { PRESENCE_ATTRIBUTE, PRESENCE_WAITING } from "../../../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import type { ImageInstruction } from "../../../core/types/Instruction";
 import type { WriteImageInstruction } from "../classes/messages/WriteImageMessage";
 import { layerShowDelay, type AnimationContext } from "./lineAnimations";
-
-interface LayerStep {
-  event: ImageInstruction;
-  afterWords: boolean;
-  delay: number;
-}
-
-const isLater = ({ afterWords, delay }: LayerStep): boolean => afterWords || delay > 0;
 
 let lastArrival = 0;
 
 export class LaterArrivals<E extends { id: string }> {
   readonly motions: Map<E, number>[] = [];
 
-  protected _steps: LayerStep[];
+  readonly opens: boolean;
+
+  protected _later: ImageInstruction[];
+
+  protected _hides: boolean;
 
   protected _shows = new Map<ImageInstruction, Map<E, number>>();
 
   constructor(sequence: readonly ImageInstruction[], timed: boolean, context: AnimationContext | undefined) {
-    this._steps = sequence
-      .filter((event) => event.control === "show" || (event.control === "hide" && !event.assets?.length))
-      .map((event) => ({
-        event,
-        afterWords: timed && !event.startsWithLine,
-        delay: event.control === "show" ? layerShowDelay(context, event) : (event.after ?? 0),
-      }))
-      .sort((a, b) => Number(a.afterWords) - Number(b.afterWords) || a.delay - b.delay);
+    const shows = sequence
+      .filter((event) => event.control === "show")
+      .flatMap((event) => {
+        const delay = layerShowDelay(context, event);
+        return delay === undefined ? [] : [{ event, later: (timed && !event.startsWithLine) || delay > 0 }];
+      });
+    this.opens = shows.some(({ later }) => !later);
+    this._later = shows.filter(({ later }) => later).map(({ event }) => event);
+    this._hides = sequence.some((event) => event.control === "hide" && !event.assets?.length);
   }
 
   waits(element: E, shown: boolean): boolean {
-    let visible = shown;
-    let waits: boolean | undefined;
-    for (const step of this._steps) {
-      const shows = step.event.control === "show";
-      if (shows && !visible) {
-        waits ??= !shown && isLater(step);
-        if (isLater(step)) {
-          this.arrivalsAt(step.event).set(element, ++lastArrival);
-        }
+    const waits = !shown && !this.opens && this._later.length > 0;
+    if (waits || this._hides) {
+      for (const event of this._later) {
+        this.arrivalsAt(event).set(element, ++lastArrival);
       }
-      visible = shows;
     }
-    return waits ?? false;
-  }
-
-  mark(waits: boolean, mark: Record<string, string | null>): Record<string, string | null> {
-    return waits ? { ...mark, [PRESENCE_ATTRIBUTE]: PRESENCE_WAITING } : mark;
+    return waits;
   }
 
   into(sequence: readonly ImageInstruction[], instructions: WriteImageInstruction[]): WriteImageInstruction[] {

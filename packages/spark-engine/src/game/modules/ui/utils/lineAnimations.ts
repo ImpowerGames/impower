@@ -313,8 +313,15 @@ export const pictureLineAnimations = (
       return end > 0 ? { ...animation, timing: { ...animation.timing, delay: `${end}s` } } : animation;
     });
   };
-  const layerArrival = (): LineAnimation[] =>
-    definitions(ownMotion("on_show")).map((animation) => (revealLayer ? { ...animation, releases: "opacity" } : animation));
+  const layerArrival = (): LineAnimation[] => {
+    const own = definitions(ownMotion("on_show"));
+    if (!revealLayer) {
+      return own;
+    }
+    return own.length > 0 ? own.map((animation) => ({ ...animation, releases: "opacity" })) : releaseAtShow(context, e, instant);
+  };
+  const layerLeaving = (): LineAnimation[] =>
+    leavingOwnMotion(layerElementName ?? "").map((animation) => (revealLayer ? { ...animation, hides: true } : animation));
   const leaving = (): Animation[] => [...leavingOwnMotion(PICTURE_ELEMENT_NAME), ...withs()];
   if (pictured) {
     if (e.control === "show") {
@@ -329,7 +336,7 @@ export const pictureLineAnimations = (
     result.targetAnimations.push(...usingArms);
   } else if (e.control === "hide" || e.control === "show") {
     result.targetAnimations.push(
-      ...(e.control === "hide" ? leavingOwnMotion(layerElementName ?? "") : layerArrival()),
+      ...(e.control === "hide" ? layerLeaving() : layerArrival()),
       ...usingArms,
       ...withs(),
     );
@@ -339,8 +346,10 @@ export const pictureLineAnimations = (
   return result;
 };
 
-export const layerShowDelay = (context: AnimationContext | undefined, e: ImageInstruction): number =>
-  getTimeValue(pictureLineAnimations(context, e, false).targetAnimations.find((animation) => animation.releases)?.timing.delay) ?? 0;
+export const layerShowDelay = (context: AnimationContext | undefined, e: ImageInstruction): number | undefined => {
+  const show = pictureLineAnimations(context, e, false).targetAnimations.find((animation) => animation.releases);
+  return show && (getTimeValue(show.timing.delay) ?? 0);
+};
 
 export const layoutAnimation = (
   context: AnimationContext | undefined,

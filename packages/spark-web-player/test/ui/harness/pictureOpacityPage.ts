@@ -23,6 +23,7 @@ export interface Frame {
 
 let game: any;
 let ui: any;
+let send: unknown;
 const coordinator = () => game?._coordinator;
 
 const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
@@ -67,7 +68,14 @@ async function boot(source: string, css: string, play: boolean, beforeConnect?: 
     undefined,
     () => performance.now(),
     play,
-    beforeConnect,
+    (booting) => {
+      const connect = booting.connect.bind(booting);
+      booting.connect = (to: unknown, ...rest: unknown[]) => {
+        send = to;
+        return connect(to, ...rest);
+      };
+      beforeConnect?.(booting);
+    },
   ));
 }
 
@@ -112,6 +120,21 @@ async function cut(selector: string, ms: number, after: number): Promise<Frame[]
   await advance(selector, ms);
   click();
   return record(selector, after);
+}
+
+async function reconnect(selector: string, ms: number, after: number): Promise<{ frames: Frame[]; motionEnded: boolean }> {
+  await advance(selector, ms);
+  await game.connect(send);
+  await flush(30);
+  game.module.ui.sweepReconcile();
+  game.module.ui.reveal();
+  await flush(30);
+  const frames = await record(selector, after);
+  const motionEnded = await Promise.race([
+    ui.motionEnded().then(() => true),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1000)),
+  ]);
+  return { frames, motionEnded };
 }
 
 async function interrupt(selector: string, ms: number, target: string, picture: string): Promise<Frame[]> {
@@ -174,6 +197,7 @@ async function loadSave(source: string, css: string, selector: string): Promise<
   rest,
   advance,
   cut,
+  reconnect,
   interrupt,
   preview,
   replayBeat,

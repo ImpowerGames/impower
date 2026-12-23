@@ -9,6 +9,11 @@ type Animated = Element & {
   getAnimations?: (options?: { subtree?: boolean }) => Animation[];
 };
 
+interface Arrival {
+  start: (plays: boolean) => void;
+  started: Promise<boolean>;
+}
+
 interface Motion {
   animations: Animation[];
   end: () => void;
@@ -58,7 +63,9 @@ export default class PresencePlayer {
 
   protected _plays = new WeakMap<Element, object>();
 
-  protected _arrivals = new Map<Element, Map<number, () => void>>();
+  protected _arrivals = new Map<Element, Map<number, Arrival>>();
+
+  protected _arriving = new Map<number, Promise<void>>();
 
   constructor(
     protected hold: AnimationHold,
@@ -75,13 +82,12 @@ export default class PresencePlayer {
   async play(
     element: HTMLElement,
     presence: Exclude<Presence, "initial">,
-    arrival?: number,
   ): Promise<void> {
-    if (arrival != null) {
-      return this.wait(element, arrival);
-    }
     if (presence === "hide") {
       this.dropArrivals(element);
+      if (element.getAttribute(PRESENCE_ATTRIBUTE) === PRESENCE_WAITING) {
+        return;
+      }
     }
     if (
       presence === "show" &&
@@ -151,36 +157,58 @@ export default class PresencePlayer {
     this.release(element, carried);
   }
 
-  protected wait(element: Element, arrival: number): Promise<void> {
-    return new Promise((resolve) => {
-      const arrivals = this._arrivals.get(element) ?? new Map<number, () => void>();
-      this._arrivals.set(element, arrivals.set(arrival, resolve));
-    });
+  get arriving(): boolean {
+    return this._arriving.size > 0;
   }
 
-  protected dropArrivals(element: Element): void {
+  arrive(element: Element, id: number): Promise<boolean> {
+    const arriving = this._arriving.get(id);
+    if (arriving) {
+      return arriving.then(() => true);
+    }
+    const arrivals = this._arrivals.get(element) ?? new Map<number, Arrival>();
+    let arrival = arrivals.get(id);
+    if (!arrival) {
+      let start!: Arrival["start"];
+      const started = new Promise<boolean>((resolve) => {
+        start = resolve;
+      });
+      arrival = { start, started };
+      this._arrivals.set(element, arrivals.set(id, arrival));
+    }
+    return arrival.started;
+  }
+
+  dropArrivals(element: Element): void {
     const arrivals = this._arrivals.get(element);
     this._arrivals.delete(element);
-    for (const end of arrivals?.values() ?? []) {
-      end();
+    for (const { start } of arrivals?.values() ?? []) {
+      start(false);
     }
   }
 
-  arrival(element: HTMLElement, arrival: number | undefined): (() => void) | undefined {
+  arrival(element: HTMLElement, id: number | undefined, hidden: boolean): (() => Promise<void>) | undefined {
     const arrivals = this._arrivals.get(element);
-    const end = arrival == null ? undefined : arrivals?.get(arrival);
-    if (!end) {
+    const arrival = id == null ? undefined : arrivals?.get(id);
+    if (!arrival) {
+      return undefined;
+    }
+    arrivals!.delete(id!);
+    if (arrivals!.size === 0) {
+      this._arrivals.delete(element);
+    }
+    if (!hidden && element.getAttribute(PRESENCE_ATTRIBUTE) !== PRESENCE_WAITING) {
+      arrival.start(false);
       return undefined;
     }
     return () => {
-      arrivals!.delete(arrival!);
-      if (arrivals!.size === 0) {
-        this._arrivals.delete(element);
-      }
       const settle = this.enterInitial([element]);
       element.setAttribute(PRESENCE_ATTRIBUTE, "initial");
       settle();
-      void this.play(element, "show").then(end);
+      const played = this.play(element, "show").then(() => void this._arriving.delete(id!));
+      this._arriving.set(id!, played);
+      arrival.start(true);
+      return played;
     };
   }
 
