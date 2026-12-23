@@ -1,7 +1,6 @@
 import { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
 import {
   viewStreams,
-  marksClear,
   readsLiveProps,
   readStreamProp,
   streamPropOf,
@@ -107,7 +106,6 @@ export function readSettings(
     replace: setting("replace"),
     carry: setting("carry"),
     stack: setting("stack"),
-    clear: marksClear(node),
   };
   return { settings, refused };
 }
@@ -147,7 +145,7 @@ const waitsAfter = (beat: Instructions, taking: readonly Pick<StreamReading, "se
 
 const stopsAfter = (beat: Instructions): boolean => Boolean(beat.hold) || (beat.choices?.length ?? 0) > 0;
 
-const pending = (beat: Instructions): boolean =>
+export const pending = (beat: Instructions): boolean =>
   !beat.text && !beat.load && !beat.cutscene && !(beat.choices?.length ?? 0);
 
 export function linesGathered(game: GameStage): number {

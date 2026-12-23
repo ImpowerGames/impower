@@ -17,7 +17,7 @@ function messagesOf(program: ReturnType<typeof compile>) {
 }
 
 const DEFS = `define character.companion {
-  trust = 1
+  declare trust = 1
 }
 
 define character.hero as companion {
@@ -63,10 +63,11 @@ function messagesAfterEdit(base: string, find: string, insert: string) {
 
 const ANCESTRY = (root: string) => `define widget {
   size = 1
+  name = ""
 }
 
 define ${root}.companion {
-  trust = 1
+  declare trust = 1
 }
 
 define ${root}.hero as companion {
@@ -81,14 +82,14 @@ end
 
 describe("an edit that changes whether a define descends from character (#3397)", () => {
   test("reparenting its parent onto character clears the cue warning on the next compile", () => {
-    expect(messagesAfterEdit(ANCESTRY("widget"), "widget.companion {\n  trust = 1\n}\n\ndefine widget.hero", "character.companion {\n  trust = 1\n}\n\ndefine character.hero")).toEqual({
+    expect(messagesAfterEdit(ANCESTRY("widget"), "widget.companion {\n  declare trust = 1\n}\n\ndefine widget.hero", "character.companion {\n  declare trust = 1\n}\n\ndefine character.hero")).toEqual({
       before: ["Cannot find character named `HERO`"],
       after: [],
     });
   });
 
   test("reparenting its parent away from character brings the cue warning back on the next compile", () => {
-    expect(messagesAfterEdit(ANCESTRY("character"), "character.companion {\n  trust = 1\n}\n\ndefine character.hero", "widget.companion {\n  trust = 1\n}\n\ndefine widget.hero")).toEqual({
+    expect(messagesAfterEdit(ANCESTRY("character"), "character.companion {\n  declare trust = 1\n}\n\ndefine character.hero", "widget.companion {\n  declare trust = 1\n}\n\ndefine widget.hero")).toEqual({
       before: [],
       after: ["Cannot find character named `HERO`"],
     });
@@ -136,18 +137,18 @@ describe("a define whose parent type descends from character (#3397)", () => {
 
   test("two defines that name each other as parent compile, stay out of character, and leave a valid subtype found", () => {
     const program = compile(`define character.companion {
-  trust = 1
+  declare trust = 1
 }
 
 define cycle {
 }
 
 define cycle.cycle_a as cycle_b {
-  name = "CYCLE"
+  declare name = "CYCLE"
 }
 
 define cycle.cycle_b as cycle_a {
-  trust = 2
+  declare trust = 2
 }
 
 define character.ok as companion {
@@ -173,7 +174,7 @@ end
   test("the parent is the declared one even when an asset, a structural declaration or a builtin shares its name", () => {
     const program = compile(
       `define character.companion {
-  trust = 1
+  declare trust = 1
 }
 
 define character.hero as companion {
@@ -184,7 +185,7 @@ define style.card {
 }
 
 define character.card {
-  trust = 2
+  declare trust = 2
 }
 
 define character.orion as card {
@@ -192,7 +193,7 @@ define character.orion as card {
 }
 
 define character.rose {
-  trust = 3
+  declare trust = 3
 }
 
 define character.thorn as rose {
@@ -200,7 +201,7 @@ define character.thorn as rose {
 }
 
 define typewriter.stray as skyline {
-  name = "STRAY"
+  declare name = "STRAY"
 }
 
 scene start
@@ -244,7 +245,7 @@ end
 }
 
 define character.companion {
-  trust = 1
+  declare trust = 1
 }
 
 define character.hero as companion {
@@ -256,7 +257,7 @@ define character.hero as companion {
 
   test("a second define of the same KIND.NAME is a duplicate", () => {
     const program = compile(`define character.companion {
-  trust = 1
+  declare trust = 1
 }
 
 define character.hero {
@@ -281,7 +282,7 @@ end
 }
 
 define widget.dial {
-  name = "DIAL"
+  declare name = "DIAL"
 }
 
 scene start

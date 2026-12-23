@@ -1,3 +1,4 @@
+import type { DefinitionLayers } from "../types/definitionTypes";
 import type { InputTable, ProjectInputs } from "./contracts";
 
 export const sameJson = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -55,6 +56,13 @@ export const WRITTEN_TARGET: InputTable<string, boolean> = {
 export const CONFIGURED_DEFINITIONS: InputTable<DefinitionsPart, any> = {
   name: "configuredDefinitions",
   input: (part, inputs) => own(inputs.definitions, part),
+};
+
+export const DEFINITION_LAYERS: InputTable<readonly [type: string, name: string], DefinitionLayers | undefined> = {
+  name: "definitionLayers",
+  input: ([type, name], inputs) =>
+    own(own(inputs.definitionLayers, type) as object | undefined, name) as DefinitionLayers | undefined,
+  equal: sameJson,
 };
 
 export const DECLARED_PARENT_TYPE: InputTable<string, boolean> = {
