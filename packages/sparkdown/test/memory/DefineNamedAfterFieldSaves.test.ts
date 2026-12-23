@@ -33,7 +33,7 @@ test("a save keeps the fields a type shares a name with a define over", (context
   expect(runText(story)).toBe("Three 3 2 5.");
 });
 
-const HUNT = (defined: boolean) =>
+const HUNT = (defined: boolean, first: readonly string[] = []) =>
   lines(
     "define foe {",
     "  store hp = 5",
@@ -44,6 +44,7 @@ const HUNT = (defined: boolean) =>
     "",
     ...(defined ? ["define foe.hp {", "  mark = 8", "}", ""] : []),
     "scene start",
+    ...first,
     "  One {foe.goblin.hp}.",
     "  & foe.goblin.hp = 3",
     "  Two {foe.goblin.hp}.",
@@ -82,4 +83,72 @@ test("the save values list the type's stored field, and a change to it leaves th
     skipped: [],
   });
   expect([runText(story), runText(story)]).toEqual(["Two 3.", "Three 3 9 8."]);
+});
+
+const HP = "store:foe.hp";
+
+const changedHp = (story: ReturnType<typeof memoryStory>, value: number | null) =>
+  expect(story.perform({ op: "applySaveValues", changes: [{ key: HP, value }] })).toEqual({
+    op: "applySaveValues",
+    skipped: [],
+  });
+
+test("a save keeps a change to the type's stored field, and loading it puts back the value it holds", (context) => {
+  const story = memoryStory(HUNT(true), context);
+  expect(runText(story)).toBe("One 5.");
+  expect(story.perform({ op: "toSave", gameVersion: "", as: "with-5" })).toEqual({ op: "toSave", ok: true });
+  changedHp(story, 9);
+  expect(story.perform({ op: "toSave", gameVersion: "", as: "with-9" })).toEqual({ op: "toSave", ok: true });
+  expect(story.perform({ op: "loadSave", save: "with-5" })).toMatchObject({ ok: true });
+  expect([runText(story), runText(story)]).toEqual(["Two 3.", "Three 3 5 8."]);
+  expect(story.perform({ op: "loadSave", save: "with-9" })).toMatchObject({ ok: true });
+  expect([runText(story), runText(story)]).toEqual(["Two 3.", "Three 3 9 8."]);
+});
+
+test("a snapshot taken before a change to the type's stored field restores the field", (context) => {
+  const story = memoryStory(HUNT(true), context);
+  expect(runText(story)).toBe("One 5.");
+  story.perform({ op: "captureBeat", kind: "keyframe", as: "one" });
+  changedHp(story, 9);
+  expect([runText(story), runText(story)]).toEqual(["Two 3.", "Three 3 9 8."]);
+  expect(story.perform({ op: "restore", snapshot: "one", placement: "exact" })).toEqual({ op: "restore", ok: true });
+  expect([runText(story), runText(story)]).toEqual(["Two 3.", "Three 3 5 8."]);
+});
+
+test("a value a script gave the type's stored field loads into the script with the define added", (context) => {
+  const story = memoryStory(HUNT(false, ["  & foe.hp = 9"]), context);
+  expect(runText(story)).toBe("One 5.");
+  expect(story.perform({ op: "toSave", gameVersion: "", as: "at-one" })).toEqual({ op: "toSave", ok: true });
+  expect(story.edit(mainFile(HUNT(true)))).toMatchObject({ ok: true });
+  expect(story.perform({ op: "loadSave", save: "at-one" })).toMatchObject({ ok: true });
+  expect([runText(story), runText(story)]).toEqual(["Two 3.", "Three 3 9 8."]);
+});
+
+test("a stored field changed to nil is no entry of what `new` makes, with the define or without it", (context) => {
+  const script = (defined: boolean) =>
+    lines(
+      "define foe {",
+      "  store hp = 5",
+      "}",
+      "",
+      ...(defined ? ["define foe.hp {", "}", ""] : []),
+      "scene start",
+      "  One.",
+      "  Two {entries()}.",
+      "end",
+      "",
+      "function entries()",
+      "  local count = 0",
+      "  for k in pairs(new foe()) do",
+      "    count = count + 1",
+      "  end",
+      "  return count",
+      "end",
+    );
+  for (const defined of [false, true]) {
+    const story = memoryStory(script(defined), context);
+    expect(runText(story)).toBe("One.");
+    changedHp(story, null);
+    expect(runText(story)).toBe("Two 0.");
+  }
 });

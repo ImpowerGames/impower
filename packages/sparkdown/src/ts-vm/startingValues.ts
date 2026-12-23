@@ -290,9 +290,7 @@ export const writeStore = (story: ProgramStory, path: readonly string[], literal
     return;
   }
   const table = storeTable(story, path.slice(0, -1))!;
-  setOwnField(table, path.at(-1)!, value, (written) => {
-    if (written) variables.WriteBarrier(written);
-  });
+  setOwnField(table, path.at(-1)!, value, (written) => variables.WriteBarrier(written));
 };
 
 export const applyStartPreset = (

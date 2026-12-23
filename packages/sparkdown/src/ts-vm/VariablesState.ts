@@ -7,7 +7,7 @@ import {
   BoolValue,
   ObjectValue,
 } from "./Value";
-import { holdsMember } from "./typeFields";
+import { setOwnField } from "./typeFields";
 import { VariableAssignment } from "./VariableAssignment";
 import { InkObject } from "./Object";
 import { StoryException } from "./StoryException";
@@ -207,12 +207,11 @@ export class VariablesState extends VariablesStateAccessor<
           varValValue instanceof ObjectValue
         ) {
           this.snapshotBarrier?.prepare(varValValue);
-          const target = varValValue.value as Map<string, AbstractValue>;
           for (const [k, v] of tokenInkObject.value as Map<
             string,
             AbstractValue
           >) {
-            if (!holdsMember(varValValue, k)) target.set(k, v);
+            setOwnField(varValValue, k, v);
           }
           this._globalVariables.set(varValKey, varValValue);
         } else {

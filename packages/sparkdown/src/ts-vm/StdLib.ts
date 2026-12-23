@@ -14,16 +14,15 @@ import { appendPart, valuePart, type StoryPart } from "../display/storyParts";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
 import {
   displacedField,
-  fieldTablesOf,
   inheritedEntry,
   isMemberNamed,
   isUndeclared,
   markDeclared,
   markUndeclared,
   placeMember,
-  restatedField,
   setDisplacedField,
   setRestatedField,
+  shadowedField,
 } from "./typeFields";
 import {
   ObjectValue,
@@ -84,11 +83,7 @@ export function readInheritedEntry(
   level: ObjectValue,
   key: string,
 ): AbstractValue | undefined {
-  if (isMemberNamed(level, level.value?.get(key), key)) {
-    readMetatable(story, level);
-    for (const fields of fieldTablesOf(level)) readTable(story, fields);
-  }
-  return inheritedEntry(level, key);
+  return inheritedEntry(level, key, (table) => readTable(story, table));
 }
 
 export function coerceNumber(v: any): number | null {
@@ -2263,7 +2258,7 @@ function restateMemberField(
   active: Set<ObjectValue>,
 ): void {
   const displaced = displacedField(type, key);
-  const held = displaced ?? restatedField(type, key);
+  const held = shadowedField(type, key);
   if (held instanceof ObjectValue && isRecordTable(held) && isRecordTable(value)) {
     mergeEntries(held, copyRecords(value) as ObjectValue, written, active);
   } else if (displaced !== undefined || isUndeclared(type)) {
@@ -4244,8 +4239,8 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       for (const [k, held] of cur.value as Map<string, AbstractValue>) {
         if (k.startsWith("__")) continue;
         if (flat.has(k) || shadowed.has(k)) continue;
-        const v: AbstractValue =
-          cur === x ? held : readInheritedEntry(story, cur, k)!;
+        const v = cur === x ? held : readInheritedEntry(story, cur, k);
+        if (v === undefined) continue;
         if (luauTypeOf(v) === "function") {
           shadowed.add(k);
           continue;

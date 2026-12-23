@@ -1,7 +1,7 @@
 import { BoolValue, NullValue, ObjectValue, StringValue, type AbstractValue } from "./Value";
 
 type Entries = Map<string, AbstractValue>;
-type Written = (table: ObjectValue | null | undefined) => void;
+type Written = (table: ObjectValue) => void;
 
 const DEFINE_MARKER = "__define";
 const INDEX_MARKER = "__index";
@@ -12,26 +12,43 @@ const RESTATED_FIELDS = "__restatedFields";
 const metaEntry = (table: ObjectValue, key: string): AbstractValue | undefined =>
   (table.metatable?.value as Entries | null | undefined)?.get(key);
 
-const fieldTable = (type: ObjectValue, kind: string): ObjectValue | null => {
-  const held = metaEntry(type, kind);
-  return held instanceof ObjectValue ? held : null;
+const changeMeta = (
+  type: ObjectValue,
+  change: (meta: Entries) => void,
+  written: Written,
+): void => {
+  const meta: Entries = new Map(type.metatable?.value as Entries | null | undefined);
+  change(meta);
+  written(type);
+  type.metatable = new ObjectValue(meta);
 };
 
-const setField = (
+const fieldIn = (type: ObjectValue, kind: string, key: string): AbstractValue | undefined => {
+  const fields = metaEntry(type, kind);
+  return fields instanceof ObjectValue ? (fields.value as Entries).get(key) : undefined;
+};
+
+const setFieldIn = (
   type: ObjectValue,
   kind: string,
   key: string,
   value: AbstractValue,
   written: Written,
 ): void => {
-  let fields = fieldTable(type, kind);
-  if (!fields) {
-    fields = new ObjectValue(new Map<string, AbstractValue>());
-    written(type.metatable);
-    (type.metatable!.value as Entries).set(kind, fields);
+  const held = metaEntry(type, kind);
+  const fields: Entries = new Map(held instanceof ObjectValue ? (held.value as Entries) : undefined);
+  fields.set(key, value);
+  changeMeta(type, (meta) => meta.set(kind, new ObjectValue(fields)), written);
+};
+
+const levelsAbove = (level: ObjectValue): ObjectValue[] => {
+  const levels = new Set<ObjectValue>();
+  let above = metaEntry(level, INDEX_MARKER);
+  while (above instanceof ObjectValue && !levels.has(above)) {
+    levels.add(above);
+    above = metaEntry(above, INDEX_MARKER);
   }
-  written(fields);
-  fields.value!.set(key, value);
+  return [...levels];
 };
 
 export const isMemberNamed = (
@@ -39,33 +56,45 @@ export const isMemberNamed = (
   value: unknown,
   key: string,
 ): value is ObjectValue => {
-  const name = value instanceof ObjectValue ? metaEntry(value, DEFINE_MARKER) : undefined;
-  if (!(name instanceof StringValue) || name.value !== key) return false;
-  const seen = new Set<ObjectValue>();
-  let level = metaEntry(value as ObjectValue, INDEX_MARKER);
-  while (level instanceof ObjectValue && !seen.has(level)) {
-    if (level === type) return true;
-    seen.add(level);
-    level = metaEntry(level, INDEX_MARKER);
-  }
-  return false;
+  if (!(value instanceof ObjectValue)) return false;
+  const name = metaEntry(value, DEFINE_MARKER);
+  return name instanceof StringValue && name.value === key && levelsAbove(value).includes(type);
 };
 
 export const holdsMember = (type: ObjectValue, key: string): boolean =>
   isMemberNamed(type, type.value?.get(key), key);
 
-export const markUndeclared = (type: ObjectValue): void => {
-  (type.metatable!.value as Entries).set(UNDECLARED, new BoolValue(true));
-};
+export const markUndeclared = (type: ObjectValue): void =>
+  changeMeta(type, (meta) => meta.set(UNDECLARED, new BoolValue(true)), () => {});
 
 export const isUndeclared = (type: ObjectValue): boolean =>
   metaEntry(type, UNDECLARED) !== undefined;
 
 export const markDeclared = (type: ObjectValue, written: Written): void => {
-  if (!isUndeclared(type)) return;
-  written(type.metatable);
-  (type.metatable!.value as Entries).delete(UNDECLARED);
+  if (isUndeclared(type)) {
+    changeMeta(type, (meta) => meta.delete(UNDECLARED), written);
+  }
 };
+
+export const displacedField = (type: ObjectValue, key: string): AbstractValue | undefined =>
+  fieldIn(type, DISPLACED_FIELDS, key);
+
+export const setDisplacedField = (
+  type: ObjectValue,
+  key: string,
+  value: AbstractValue,
+  written: Written,
+): void => setFieldIn(type, DISPLACED_FIELDS, key, value, written);
+
+export const setRestatedField = (
+  type: ObjectValue,
+  key: string,
+  value: AbstractValue,
+  written: Written,
+): void => setFieldIn(type, RESTATED_FIELDS, key, value, written);
+
+export const shadowedField = (type: ObjectValue, key: string): AbstractValue | undefined =>
+  displacedField(type, key) ?? fieldIn(type, RESTATED_FIELDS, key);
 
 export const placeMember = (
   type: ObjectValue,
@@ -75,56 +104,50 @@ export const placeMember = (
 ): void => {
   const held = type.value!.get(key);
   if (held !== undefined && type.metatable && !isMemberNamed(type, held, key)) {
-    setField(type, DISPLACED_FIELDS, key, held, written);
+    setDisplacedField(type, key, held, written);
   }
   written(type);
   type.value!.set(key, member);
 };
 
-export const displacedField = (type: ObjectValue, key: string): AbstractValue | undefined =>
-  fieldTable(type, DISPLACED_FIELDS)?.value?.get(key);
-
-export const setDisplacedField = (
-  type: ObjectValue,
+export const inheritedEntry = (
+  level: ObjectValue,
   key: string,
-  value: AbstractValue,
-  written: Written,
-): void => setField(type, DISPLACED_FIELDS, key, value, written);
+  read: (table: ObjectValue) => void = () => {},
+): AbstractValue | undefined => {
+  read(level);
+  const held = level.value?.get(key);
+  if (!isMemberNamed(level, held, key)) return held;
+  for (const table of [level, ...levelsAbove(level)]) {
+    read(table);
+    const entry = table.value?.get(key);
+    const field = isMemberNamed(table, entry, key) ? shadowedField(table, key) : entry;
+    if (field !== undefined) return field instanceof NullValue ? undefined : field;
+  }
+  return held;
+};
 
-export const restatedField = (type: ObjectValue, key: string): AbstractValue | undefined =>
-  fieldTable(type, RESTATED_FIELDS)?.value?.get(key);
-
-export const setRestatedField = (
-  type: ObjectValue,
-  key: string,
-  value: AbstractValue,
-  written: Written,
-): void => setField(type, RESTATED_FIELDS, key, value, written);
-
-export const fieldTablesOf = (type: ObjectValue): ObjectValue[] =>
-  [DISPLACED_FIELDS, RESTATED_FIELDS].flatMap((kind) => fieldTable(type, kind) ?? []);
-
-export const inheritedEntry = (level: ObjectValue, key: string): AbstractValue | undefined => {
-  const held = level.value?.get(key) as AbstractValue | undefined;
-  return isMemberNamed(level, held, key)
-    ? (displacedField(level, key) ?? restatedField(level, key) ?? held)
-    : held;
+export const inheritedEntries = (level: ObjectValue): ReadonlyMap<string, AbstractValue> => {
+  const entries: Entries = new Map();
+  for (const key of level.value!.keys()) {
+    const entry = inheritedEntry(level, key);
+    if (entry !== undefined) entries.set(key, entry);
+  }
+  return entries;
 };
 
 export const setOwnField = (
   table: ObjectValue,
   key: string,
   value: AbstractValue,
-  written: Written,
+  written: Written = () => {},
 ): void => {
   if (holdsMember(table, key)) {
-    setField(
-      table,
-      displacedField(table, key) === undefined ? RESTATED_FIELDS : DISPLACED_FIELDS,
-      key,
-      value,
-      written,
-    );
+    if (displacedField(table, key) !== undefined) {
+      setDisplacedField(table, key, value, written);
+    } else {
+      setRestatedField(table, key, value, written);
+    }
     return;
   }
   written(table);
@@ -134,10 +157,3 @@ export const setOwnField = (
     table.value!.set(key, value);
   }
 };
-
-export const inheritedTable = (level: ObjectValue): ObjectValue =>
-  fieldTablesOf(level).length === 0
-    ? level
-    : new ObjectValue(
-        new Map([...level.value!.keys()].map((key) => [key, inheritedEntry(level, key)!])),
-      );
