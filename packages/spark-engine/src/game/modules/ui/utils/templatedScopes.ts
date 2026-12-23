@@ -1,4 +1,5 @@
 import {
+  canHide,
   controlFlowBodies,
   fillsOf,
   isStream,
@@ -108,6 +109,7 @@ interface LineReads {
   envs: Map<string, Map<StreamNode, { env: ScopeEnv; failed: boolean }>>;
   branches: Map<string, Map<object, { chosen?: number; failed: boolean }>>;
   props: Map<ElementNode, { key: LiveKey; env: ScopeEnv; value?: LiveValue }[]>;
+  shows: Map<string, Map<StreamNode, boolean>>;
   bound: ScopeEnv[];
   decided: Map<object, { branch: number; replaced: boolean }>;
   throughReplaced: boolean;
@@ -119,6 +121,7 @@ const noReads = (): LineReads => ({
   envs: new Map(),
   branches: new Map(),
   props: new Map(),
+  shows: new Map(),
   bound: [],
   decided: new Map(),
   throughReplaced: false,
@@ -373,6 +376,13 @@ export class TemplatedScopes {
     return this.drawnFrom(nodes, { env: {}, pass: "", base });
   }
 
+  shows(layout: string, node: StreamNode): boolean {
+    return (
+      !canHide(this._reads.sparkle(), layout, node) ||
+      this.kept(this.now.shows, layout, node, () => this.ownerShows(layout, node))
+    );
+  }
+
   showsAt(path: LayoutTreePath): boolean {
     return this.firstFrame(path, "showing") !== undefined;
   }
@@ -432,7 +442,10 @@ export class TemplatedScopes {
     const params = live.map(({ node, props: of }) =>
       of.some(({ names }) => names.length > 0) ? scalarsOf(this.envOf(layout, node, undefined)) : {},
     );
-    return branches.length > 0 || props.some((of) => of.length > 0) ? { branches, props, params } : undefined;
+    const shows = branches.length > 0 ? { shows: live.map(({ node }) => this.shows(layout, node)) } : {};
+    return branches.length > 0 || props.some((of) => of.length > 0)
+      ? { branches, props, params, ...shows }
+      : undefined;
   }
 
   protected surroundings(layout: string) {
@@ -487,7 +500,11 @@ export class TemplatedScopes {
         return read.failed ? false : (read.value.value ?? null);
       }),
     );
-    return { branches, props, params };
+    const shows = around.shows && live.map(({ node }, index) => {
+      const read = this.readAfter(layout, changed, decided, () => this.shows(layout, node));
+      return read.touched ? read.value : around.shows![index]!;
+    });
+    return { branches, props, params, ...(shows ? { shows } : {}) };
   }
 
   protected updateCarries(line: Instructions, changed: Deps): void {
@@ -541,6 +558,9 @@ export class TemplatedScopes {
       layout,
       new Map(nodes.map((node, index) => [node, { chosen: around.branches[index] ?? undefined, failed: false }])),
     );
+    if (around.shows) {
+      reads.shows.set(layout, new Map(live.map(({ node }, index) => [node, around.shows![index]!])));
+    }
     const envs = new Map<StreamNode, { env: ScopeEnv; failed: boolean }>();
     reads.envs.set(layout, envs);
     live.forEach(({ node, props }, owner) => {
