@@ -26,6 +26,8 @@ export class Argument {
    *  later `local` of its name leaves to the code written between them. */
   public rootSlot: string | null = null;
 
+  public admitsNil = false;
+
   get typeName(): string {
     return "Argument";
   }

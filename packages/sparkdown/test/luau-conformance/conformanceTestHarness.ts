@@ -19,6 +19,10 @@ export interface ConformanceResult {
   returnedOK: boolean;
 }
 
+export interface RecordedConformanceResult extends ConformanceResult {
+  printed: string[];
+}
+
 const raisedMessage = ({ severity, message, address }: DiagnosticRecord): string => {
   const kind = severity === "error" ? "ERROR" : "WARNING";
   const at = address === null ? null : /^([^:]*?)(?:\.[^.:]*)?:(\d+):\d+$/.exec(address);
@@ -34,7 +38,7 @@ const raisedBy = (records: readonly StepRecord[]): DiagnosticRecord[] =>
     ];
   });
 
-export function runConformanceSource(fixtureSource: string, context: RecordingContext, layer: Layer = "luau"): ConformanceResult {
+export function runConformanceSource(fixtureSource: string, context: RecordingContext, layer: Layer = "luau"): RecordedConformanceResult {
   const { story, program } = recordedStory(new Map([[MAIN_FILE, wrapConformanceSource(fixtureSource)]]), layer, context);
   const { errorMessages, warningMessages } = compileMessages(program.program);
   story.onError = () => {};
@@ -44,6 +48,7 @@ export function runConformanceSource(fixtureSource: string, context: RecordingCo
     errorMessages,
     warningMessages,
     output,
+    printed: story.records.flatMap(({ logged }) => (logged ?? []).map(({ text }) => text)),
     returnedOK: output.includes(OK_MARKER_SHOWN),
   };
 }

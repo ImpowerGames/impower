@@ -1,6 +1,7 @@
 import { Expression } from "../Expression/Expression";
 import { ParsedObject } from "../Object";
 import { Story } from "../Story";
+import { readableVariableName } from "../../../../../program/ProgramSymbols";
 import { SymbolType } from "../SymbolType";
 import { Identifier } from "../Identifier";
 import { VariableReference } from "../Variable/VariableReference";
@@ -73,7 +74,7 @@ export class ConstantDeclaration extends ParsedObject {
     // used to fail as a silent whole-program compile failure instead.
     for (const name of context.NonConstantInitializerRefs(this)) {
       this.Error(
-        `A const must be initialized to a constant expression; \`${name}\` is not a const.`,
+        `A const must be initialized to a constant expression; \`${readableVariableName(name)}\` is not a const.`,
         this.identifier,
       );
     }

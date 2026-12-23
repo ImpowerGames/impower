@@ -30,8 +30,14 @@ import type { LowerContext } from "../context";
 import { lowerNamePath, type PathName, pathNames } from "../expression/lowerExpression";
 import { rangeOf } from "../luau/luauAst";
 import type { InkDiagnostic } from "../types";
+import { reportStartupVarargs, varargsIn } from "../luau/startupVarargs";
 import { makeSource } from "../weave/debugMetadata";
 import { ConfigVariable } from "./defineScalars";
+import {
+  mergeStyleField,
+  placeStyleField,
+  reportReorderedStyleBlocks,
+} from "./repeatedStyleBlocks";
 import {
   type HeaderEntry,
   KEYFRAMES_KEY,
@@ -153,6 +159,9 @@ export function evaluateConfigDefine(
   );
   const body = Array.isArray(evaluated.value) ? { ...evaluated.value } : evaluated.value;
   if (body !== evaluated.value) sources.set(body, newSource());
+  if (kind === "style" && diagnostics) {
+    reportReorderedStyleBlocks(fields, body, dropped, ctx, diagnostics);
+  }
   const issues = kind === "morph" ? settleMorphPoseStates(body, sources) : [];
   return { body, sources, issues, variables: named };
 }
@@ -299,6 +308,13 @@ function reportUnreadableConfigValue(
   evalCtx: EvaluateConfigContext,
 ): void {
   if (value.reported) return;
+  if (varargsIn(value.expr).length > 0) {
+    reportStartupVarargs("define", [value.expr], {
+      ...evalCtx.ctx,
+      diagnostics: evalCtx.diagnostics,
+    });
+    return;
+  }
   const message =
     (pathNames(value.expr)?.length ?? 0) > 2
       ? "Property cannot reference another property."
@@ -386,7 +402,11 @@ function evaluateNamedField(
             evalCtx.sources,
           )
         : null;
-    setStructField(obj, key, keyed ?? sub.value);
+    if (evalCtx.options.reading === "style") {
+      mergeStyleField(obj, key, keyed ?? sub.value, evalCtx.sources);
+    } else {
+      setStructField(obj, key, keyed ?? sub.value);
+    }
     headers.push({
       key,
       node: line,
@@ -407,7 +427,10 @@ function evaluateNamedField(
     evalCtx,
   );
   if (!resolved.ok && !name) return;
-  if (resolved.ok) setStructField(obj, key, resolved.value);
+  if (resolved.ok) {
+    const place = evalCtx.options.reading === "style" ? placeStyleField : setStructField;
+    place(obj, key, resolved.value);
+  }
   source.keys.set(key, keySpan);
   source.lines.set(key, line);
   source.values.set(key, field.value.span);

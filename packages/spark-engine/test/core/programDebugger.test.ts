@@ -257,7 +257,7 @@ describe("the debugger on the program engine", () => {
       "  end",
       "end",
       "function aside()",
-      '  print("Aside.")',
+      '  display("Aside.")',
       "end",
       "",
     ].join("\n");
@@ -2217,7 +2217,7 @@ describe("a choose block's caption on the program engine", () => {
         "  end",
         "end",
         "function aside()",
-        '  print("Aside.")',
+        '  display("Aside.")',
         "end",
         "",
       ].join("\n"),
