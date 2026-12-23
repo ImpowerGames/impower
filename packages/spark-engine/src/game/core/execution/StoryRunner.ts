@@ -34,6 +34,7 @@ import { storyRuns } from "../utils/storyRuns";
 import type { BeatPresenter } from "./BeatPresenter";
 import type { RunHistoryController } from "./RunHistoryController";
 import type { SceneObserver } from "./SceneObserver";
+import { WarningsInOrder } from "./WarningsInOrder";
 
 export type Traversal = "in" | "out" | "over" | "continue";
 
@@ -180,6 +181,8 @@ export class StoryRunner {
   >;
 
   protected readonly _host: RunnerHost;
+
+  protected readonly _warnings = new WarningsInOrder();
 
   protected _positions: StoryPositions;
   get positions(): StoryPositions {
@@ -639,16 +642,19 @@ export class StoryRunner {
   protected runBatch(): boolean | undefined {
     const { simulating } = this._host;
     const budget = this._executionStepsRemaining + 1;
-    const run = this._vm.run({
-      steps: budget,
-      callbackSteps: budget - 1,
-      callDepth: this._callDepthLimit,
-      tunnelAtBase: this.tunnelAtBase,
-      recordBeatAddresses: true,
-      recordExecuted: true,
-      breakpoints: this.batchStops(),
-      watches: this._breakpoints.watches.length > 0 ? "check" : "ignore",
-    });
+    const breakpoints = this.batchStops();
+    const run = this.inOrder(() =>
+      this._vm.run({
+        steps: budget,
+        callbackSteps: budget - 1,
+        callDepth: this._callDepthLimit,
+        tunnelAtBase: this.tunnelAtBase,
+        recordBeatAddresses: true,
+        recordExecuted: true,
+        breakpoints,
+        watches: this._breakpoints.watches.length > 0 ? "check" : "ignore",
+      }),
+    );
     this._executionStepsRemaining -= Math.max(0, run.steps - 1);
     const overran = run.steps > budget;
     const last = this.passEarlierSteps(run);
@@ -745,16 +751,18 @@ export class StoryRunner {
 
   protected stepInstruction(step: StepOrigin): boolean | undefined {
     const budget = this._executionStepsRemaining;
-    const run = this._vm.run({
-      steps: 1,
-      callbackSteps: budget,
-      callDepth: this._callDepthLimit,
-      tunnelAtBase: this.tunnelAtBase,
-      recordBeatAddresses: true,
-      recordExecuted: this._host.recordsExecuted,
-      breakpoints: this._breakpoints.addresses,
-      watches: this._breakpoints.watches.length > 0 ? "check" : "ignore",
-    });
+    const run = this.inOrder(() =>
+      this._vm.run({
+        steps: 1,
+        callbackSteps: budget,
+        callDepth: this._callDepthLimit,
+        tunnelAtBase: this.tunnelAtBase,
+        recordBeatAddresses: true,
+        recordExecuted: this._host.recordsExecuted,
+        breakpoints: this._breakpoints.addresses,
+        watches: this._breakpoints.watches.length > 0 ? "check" : "ignore",
+      }),
+    );
     this._executionStepsRemaining -= Math.max(0, run.steps - 1);
     const overran = run.steps - 1 > budget;
     this.noteRun(run, overran);
@@ -881,12 +889,17 @@ export class StoryRunner {
     if (overran && !interrupted) {
       this.endInError();
     }
-    this.reportDiagnostics(run.diagnostics.slice(0, earlierDiagnostics));
+    const reported = this._warnings.takeReported(run.diagnostics);
+    this.reportDiagnostics(
+      run.diagnostics.slice(0, earlierDiagnostics),
+      reported,
+    );
     this.reportDiagnostics(
       run.diagnostics.slice(
         earlierDiagnostics,
         overran && interrupted ? -1 : undefined,
       ),
+      reported,
     );
     for (const address of run.beatAddresses) {
       this._runtimeState.recordExecution(address);
@@ -897,13 +910,37 @@ export class StoryRunner {
     for (const condition of record.conditions) {
       this._runtimeState.recordCondition(condition.value);
     }
-    this.reportDiagnostics(record.diagnostics);
+    this.reportDiagnostics(
+      record.diagnostics,
+      this._warnings.takeReported(record.diagnostics),
+    );
   }
 
-  reportDiagnostics(diagnostics: readonly Diagnostic[]): void {
+  inOrder<R>(run: () => R): R {
+    const { simulating, replaying } = this._host;
+    return this._warnings.during(!simulating && !replaying, run);
+  }
+
+  reportWarnedBefore(
+    warnings: readonly Diagnostic[],
+    at: ProgramAddress | null,
+  ): void {
+    for (const { message, address } of this._warnings.reportNow(warnings)) {
+      this._host.report(
+        message,
+        ErrorType.Warning,
+        this._view.scriptLocationOf(address ?? at) ?? this._executingLocation,
+      );
+    }
+  }
+
+  reportDiagnostics(
+    diagnostics: readonly Diagnostic[],
+    reported?: ReadonlySet<Diagnostic>,
+  ): void {
     for (const severity of ["error", "warning"] as const) {
       for (const diagnostic of diagnostics) {
-        if (diagnostic.severity === severity) {
+        if (diagnostic.severity === severity && !reported?.has(diagnostic)) {
           this._host.report(
             diagnostic.message,
             severity === "warning" ? ErrorType.Warning : ErrorType.Error,
