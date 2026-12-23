@@ -207,6 +207,12 @@ describe("a stream's props in the editor (I-3757)", () => {
     expect(await hoverAt(source, needle)).toEqual({ value: PROPS[name], marked: written });
   });
 
+  test("a live value written over several lines leaves the prop's hover", async () => {
+    const source = `store speed = "1s"\n\n${inView("stream.thread #pause={\n      speed\n    } { template.dialogue { text } }")}`;
+    expect((await hoverAt(source, "pause="))?.value).toBe(PROPS.pause);
+    expect((await hoverAt(source, "speed\n"))?.value ?? "").not.toBe(PROPS.pause);
+  });
+
   test("a live value keeps its own hover", async () => {
     const source = `store speed = "1s"\n\n${inView("stream.thread #pause={speed} { template.dialogue { text } }")}`;
     expect((await hoverAt(source, "speed}"))?.value ?? "").not.toBe(PROPS.pause);

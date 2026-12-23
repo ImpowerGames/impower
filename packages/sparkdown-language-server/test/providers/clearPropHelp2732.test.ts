@@ -41,8 +41,16 @@ describe("#clear in the editor (I-2732)", () => {
     expect(result.text).toBe(source.replace(/#\w*\|/, "#clear"));
   });
 
-  test("completion does not offer clear after # outside a view", () => {
-    const source = "component card {\n  portrait #|\n}\n";
+  test.each(["component card", "screen desk"])("completion and hover offer clear in a %s", async (head) => {
+    const source = `${head} {\n  portrait #|\n}\n`;
+    expect(completeAt(source, undefined, "#").map((i) => i.label)).toContain("clear");
+    const hover = await hoverAt(source.replace("#|", "#clear={flag} { image }"), "clear");
+    expect(hover?.marked).toBe("#clear");
+    expect(hover?.value).toContain("lasts as long as the line that put it there");
+  });
+
+  test("completion does not offer clear after # outside a view, a screen and a component", () => {
+    const source = "define style.card {\n  portrait #|\n}\n";
     expect(completeAt(source, undefined, "#").map((i) => i.label)).not.toContain("clear");
   });
 
@@ -58,6 +66,7 @@ describe("#clear in the editor (I-2732)", () => {
     ["an element", "portrait #clear={flag} { image }", "`true` empties the content at that line"],
     ["an element, in quotes", 'portrait #clear="{flag}" { image }', "`true` empties the content at that line"],
     ["an element with a prop after it", "portrait #clear={flag} #gap=4 { image }", "`true` empties the content at that line"],
+    ["an element, over several lines", "portrait #clear={\n      flag}\n { image }", "`true` empties the content at that line"],
     ["a stream", "stream #clear={flag} { template { text } }", "`true` empties the stream"],
   ])("hover over a live #clear on %s describes the value it takes (I-3762)", async (_place, head, sentence) => {
     const source = `store flag = true\nview main {\n  stage {\n    ${head}\n  }\n}\n`;
