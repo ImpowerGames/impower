@@ -112,7 +112,37 @@ describe("flags and limits stay inside the case that sets them", () => {
       "internal-error",
     );
     expect(changedFlags()).toEqual([]);
+    const { name: _name, fixture, ...check } = ice;
+    expect(
+      failureOf(() =>
+        runOfficially({
+          name: "luau_ice in a later check",
+          fixture,
+          shareFixture: true,
+          ...settings,
+          checks: [{ source: "local x = 1", expect: [] }, check as PortedCheck],
+        }),
+      ).kind,
+    ).toBe("internal-error");
+    expect(changedFlags()).toEqual([]);
     runOfficially(ice);
+  });
+
+  test("a limit takes any 32-bit integer, and nothing else", () => {
+    for (const LuauTarjanChildLimit of [-(2 ** 31), -1, 0, 2 ** 31 - 1]) {
+      const session = new OfficialSession({ limits: { LuauTarjanChildLimit } });
+      expect(changedFlags()).toContain("LuauTarjanChildLimit");
+      session.dispose();
+      expect(changedFlags()).toEqual([]);
+    }
+    for (const LuauTarjanChildLimit of [2 ** 31, -(2 ** 31) - 1, 1.5, NaN]) {
+      expect(
+        failureOf(
+          () => new OfficialSession({ limits: { LuauTarjanChildLimit } }),
+        ).message,
+      ).toContain("not a limit");
+      expect(changedFlags()).toEqual([]);
+    }
   });
 
   test("a case of several checks leaves none behind, whichever check ends it", () => {
@@ -272,6 +302,74 @@ describe("a shared session answers for the options of each check", () => {
     expect(complete.typeOf("x")).toBe("number");
     named({ retainFullTypeGraphs: false });
     expect(named().typeOf("x")).toBe("number");
+  });
+
+  test("a module is checked again when a source it could not find arrives", () => {
+    const check = (moduleSources: Record<string, string>) =>
+      codes(
+        checkShared("local M = require(game.M)", {
+          fixture: "BuiltinsFixture",
+          module: "game/Main",
+          moduleSources,
+        }),
+      );
+    expect(check({})).toEqual(["UnknownRequire"]);
+    expect(check({ "game/M": "return 1" })).toEqual([]);
+  });
+
+  test("clearing the modules drops their sources and source types, and keeps the globals", () => {
+    const check = (options = {}) =>
+      codes(
+        checkShared("local M = require(game.M)\nlocal n: number = foo", {
+          module: "game/Main",
+          ...options,
+        }),
+      );
+    const moduleSources = { "game/M": "return 1" };
+    expect(
+      check({
+        fixture: "BuiltinsFixture",
+        definitions: ["declare foo: number"],
+        moduleSources,
+        sourceTypes: { "game/M": "script" },
+      }),
+    ).toEqual(["IllegalRequire"]);
+    expect(check({ clearModules: true })).toEqual(["UnknownRequire"]);
+    expect(check({ moduleSources })).toEqual([]);
+  });
+
+  test("an internal error leaves the session open, and a failed assertion does not", () => {
+    checkShared("local a = 1", {
+      definitions: ["declare foo: number"],
+      flags: { DebugLuauMagicTypes: true },
+    });
+    expect(
+      failureOf(() => checkShared("local a: _luau_ice = 55")).kind,
+    ).toBe("internal-error");
+    expect(checkShared("local x = foo").typeOf("x")).toBe("number");
+    failureOf(() => shared!.official!.call("failAssertion"));
+    expect(failureOf(() => checkShared("local x = foo")).message).toContain(
+      "this session has been disposed",
+    );
+  });
+
+  test("the nonstrict fixture declares its globals at each check and is nonstrict in the main module only, as upstream's is", () => {
+    const options = { fixture: "NonStrictTypeCheckerFixture" };
+    const definitions = ["declare function abs(s: string): string"];
+    expect(
+      codes(
+        checkShared("local x: string = abs('hello')", {
+          ...options,
+          definitions,
+        }),
+      ),
+    ).toEqual(["CheckedFunctionCallError"]);
+    const named = { ...options, module: "game/A" };
+    expect(codes(checkShared(REASSIGNED, named))).toEqual(["TypeMismatch"]);
+    expect(
+      codes(checkShared(REASSIGNED, { ...named, mode: "nonstrict" })),
+    ).toEqual([]);
+    expect(codes(checkShared(REASSIGNED, options))).toEqual([]);
   });
 
   test("another fixture, flag or limit is refused, and repeating them is not", () => {
@@ -842,11 +940,27 @@ describe("the native build", () => {
     for (const file of [
       ...Object.keys(build.sources),
       ...Object.keys(build.artifacts),
-    ])
+    ]) {
+      const without = (hashes: Record<string, string>) =>
+        Object.fromEntries(
+          Object.entries(hashes).filter(([name]) => name !== file),
+        );
+      expect(
+        fixtureBuildProblems(
+          {
+            ...build,
+            sources: without(build.sources),
+            artifacts: without(build.artifacts),
+          },
+          pin,
+          readFixtureFile,
+        ),
+      ).toEqual([`${file} is not recorded in build.json`]);
       expect(
         fixtureBuildProblems(build, pin, (name) =>
           name === file ? Buffer.from("changed") : readFixtureFile(name),
         ),
       ).toEqual([`${file} is not the file that was built`]);
+    }
   });
 });

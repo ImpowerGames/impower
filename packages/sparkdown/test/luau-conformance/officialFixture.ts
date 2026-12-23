@@ -6,6 +6,17 @@ import { fileURLToPath } from "node:url";
 const DIRECTORY = new URL("./upstream/typecheck-fixture/", import.meta.url);
 const PRODUCTION = new URL("../../native/luau-analysis/", import.meta.url);
 const EMSCRIPTEN = "4.0.10";
+const BUILT_FILES = [
+  "bridge.cpp",
+  "fixtures.cpp",
+  "fixtures.h",
+  "session.cpp",
+  "session.h",
+  "error-kind.cpp",
+  "error-kind.h",
+  "luau-fixture.cjs",
+  "luau-fixture.wasm",
+];
 
 export interface FixtureBuild {
   upstream: string;
@@ -60,10 +71,15 @@ export function fixtureBuildProblems(
     problems.push(
       `built with Emscripten ${build.emscripten}, not ${EMSCRIPTEN}`,
     );
-  for (const [file, expected] of Object.entries({
-    ...build.sources,
-    ...build.artifacts,
-  })) {
+  const recorded = new Map(
+    Object.entries({ ...build.sources, ...build.artifacts }),
+  );
+  for (const file of new Set([...BUILT_FILES, ...recorded.keys()])) {
+    const expected = recorded.get(file);
+    if (expected === undefined) {
+      problems.push(`${file} is not recorded in build.json`);
+      continue;
+    }
     const actual = createHash("sha256").update(read(file)).digest("hex");
     if (actual !== expected)
       problems.push(`${file} is not the file that was built`);

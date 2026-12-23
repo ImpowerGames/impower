@@ -11,6 +11,7 @@
 #include "Luau/TypeAttach.h"
 #include "Luau/TypePack.h"
 
+#include <charconv>
 #include <type_traits>
 
 using namespace Luau;
@@ -670,6 +671,16 @@ size_t index(const std::string& text)
     return size_t(std::stoul(text));
 }
 
+int limitOf(const std::string& text)
+{
+    int value = 0;
+    const char* end = text.data() + text.size();
+    const auto [stopped, problem] = std::from_chars(text.data(), end, value);
+    if (problem != std::errc() || stopped != end)
+        throw RequestError("not a limit: " + text);
+    return value;
+}
+
 template<typename T>
 std::optional<Value> at(const std::vector<T>& values, const std::string& position)
 {
@@ -756,8 +767,9 @@ void Overrides::set(const std::string& name, const std::string& value)
     auto limit = findFlag<int>(name);
     if (!limit)
         throw RequestError("Luau has no limit " + name);
+    const int wanted = limitOf(value);
     integers.emplace_back(limit, limit->value);
-    limit->value = int(index(value));
+    limit->value = wanted;
 }
 
 Session::Session(const std::string& fixtureName, bool frontendFirst, const Request& flags)
@@ -928,6 +940,8 @@ std::string Session::source(const std::string& moduleName, const std::string& te
     const bool sameType = existingType == resolver.sourceTypes.end() ? !wantedType : wantedType == existingType->second;
     if (existing != resolver.source.end() && existing->second == text && sameType)
         return "false";
+    if (existing == resolver.source.end())
+        recheckModules();
     forgetResults();
     resolver.source[moduleName] = text;
     if (wantedType)
@@ -984,7 +998,7 @@ std::string Session::check(const std::string& moduleName, const std::string& mod
     if (text == resolver.source.end())
         throw RequestError("no source for module " + moduleName);
     const bool nonStrict = name == "NonStrictTypeCheckerFixture";
-    const Mode wantedMode = mode.empty() ? (nonStrict ? Mode::Nonstrict : Mode::Strict) : modeOf(mode);
+    const Mode wantedMode = mode.empty() ? (nonStrict && moduleName == kMainModule ? Mode::Nonstrict : Mode::Strict) : modeOf(mode);
     if (Mode& current = fixture().configResolver.defaultConfig.mode; current != wantedMode)
     {
         current = wantedMode;
@@ -1558,6 +1572,8 @@ std::string Session::run(const Request& request)
     if (operation == "clear")
     {
         forgetResults();
+        fixture().fileResolver.source.clear();
+        fixture().fileResolver.sourceTypes.clear();
         frontend().clear();
         return "null";
     }

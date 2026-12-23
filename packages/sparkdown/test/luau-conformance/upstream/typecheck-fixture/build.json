@@ -30,7 +30,7 @@
   "sources": {
     "bridge.cpp": "7ac19fa7a4e7e915c39f50c416c9d47d037b664ee6835c527832331131b8d449",
     "fixtures.cpp": "c8ac10c30910fb0dfa389574be9acaeade4f066f6712f2d9b03fb1e4dd9ab1bb",
-    "session.cpp": "02eff01ccaff8aaccd2dca71b594d9f89e5ae8e87b9981df99541c0941d34ce6",
+    "session.cpp": "609a34c1ac420e1c9b4b9f53030e6d14f1d450c51eeae6418d0bed7a0a0ebd4e",
     "fixtures.h": "4ecde366a540cab06d11c09a8992750e3d5cee94786f30fdf3166f63e6ff0bbd",
     "session.h": "a260c1a233acfd51c6f51bf437bb09559b0c9780d59067d7f7c94060d8c144f9",
     "error-kind.cpp": "b92e82404ef6bfa2a50bee3d6edc899cdf0442805877ef6fc187cd8e46150619",
@@ -38,6 +38,6 @@
   },
   "artifacts": {
     "luau-fixture.cjs": "580b87e2a824be3e3a2430c51366361e32048e44be18e055359e63ed32dd567e",
-    "luau-fixture.wasm": "7a6b6eeb5c270acb9ed86868fe3a388299c9f2014a2ed1911d77d5995d6528c7"
+    "luau-fixture.wasm": "3de30f8b4075321289ab055b9d495cd9303c7aabc498b4840f3add956c55a8cd"
   }
 }

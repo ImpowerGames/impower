@@ -375,7 +375,7 @@ export function checkWithOfficialLuau(
   try {
     return runCheck(session, source, options);
   } catch (error) {
-    session.dispose();
+    if (!shared) session.dispose();
     throw error;
   }
 }
