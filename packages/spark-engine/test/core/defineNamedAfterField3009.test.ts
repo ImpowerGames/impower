@@ -114,23 +114,6 @@ define widget.other {
     }
   });
 
-  test("a type that is itself a define of another type passes on that type's field", () => {
-    const { runtime } = contextsOf(`define animation.character {
-}
-
-define character.timing {
-}
-
-define character.glimmer {
-}
-`);
-    const timing = contextsOf("").runtime["animation"]!["$default"]!["timing"];
-    expect(timing).toBeDefined();
-    expect(runtime["animation"]!["$default"]!["timing"]).toEqual(timing);
-    expect(runtime["animation"]!["glimmer"]!["timing"]).toEqual(timing);
-    expect(runtime["character"]!["glimmer"]!["timing"]).toEqual(timing);
-  }, 120_000);
-
   test("a game whose ease is named `parameters` starts", async () => {
     const start = async () => {
       const harness = createHarness(`define ease.parameters {

@@ -84,7 +84,8 @@ export function readInheritedEntry(
   level: ObjectValue,
   key: string,
 ): AbstractValue | undefined {
-  return inheritedEntry(level, key, (table) => readTable(story, table));
+  readTable(story, level);
+  return inheritedEntry(level, key);
 }
 
 export function coerceNumber(v: any): number | null {

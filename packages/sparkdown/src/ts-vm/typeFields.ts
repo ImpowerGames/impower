@@ -41,16 +41,6 @@ const setFieldIn = (
   changeMeta(type, (meta) => meta.set(kind, new ObjectValue(fields)), written);
 };
 
-const levelsAbove = (level: ObjectValue): ObjectValue[] => {
-  const levels = new Set<ObjectValue>();
-  let above = metaEntry(level, INDEX_MARKER);
-  while (above instanceof ObjectValue && !levels.has(above)) {
-    levels.add(above);
-    above = metaEntry(above, INDEX_MARKER);
-  }
-  return [...levels];
-};
-
 export const isMemberNamed = (
   type: ObjectValue,
   value: unknown,
@@ -58,7 +48,15 @@ export const isMemberNamed = (
 ): value is ObjectValue => {
   if (!(value instanceof ObjectValue)) return false;
   const name = metaEntry(value, DEFINE_MARKER);
-  return name instanceof StringValue && name.value === key && levelsAbove(value).includes(type);
+  if (!(name instanceof StringValue) || name.value !== key) return false;
+  const seen = new Set<ObjectValue>();
+  let level = metaEntry(value, INDEX_MARKER);
+  while (level instanceof ObjectValue && !seen.has(level)) {
+    if (level === type) return true;
+    seen.add(level);
+    level = metaEntry(level, INDEX_MARKER);
+  }
+  return false;
 };
 
 export const holdsMember = (type: ObjectValue, key: string): boolean =>
@@ -110,21 +108,10 @@ export const placeMember = (
   type.value!.set(key, member);
 };
 
-export const inheritedEntry = (
-  level: ObjectValue,
-  key: string,
-  read: (table: ObjectValue) => void = () => {},
-): AbstractValue | undefined => {
-  read(level);
+export const inheritedEntry = (level: ObjectValue, key: string): AbstractValue | undefined => {
   const held = level.value?.get(key);
-  if (!isMemberNamed(level, held, key)) return held;
-  for (const table of [level, ...levelsAbove(level)]) {
-    read(table);
-    const entry = table.value?.get(key);
-    const field = isMemberNamed(table, entry, key) ? shadowedField(table, key) : entry;
-    if (field !== undefined) return field instanceof NullValue ? undefined : field;
-  }
-  return held;
+  const field = isMemberNamed(level, held, key) ? shadowedField(level, key) : undefined;
+  return field === undefined ? held : field instanceof NullValue ? undefined : field;
 };
 
 export const inheritedEntries = (level: ObjectValue): ReadonlyMap<string, AbstractValue> => {
