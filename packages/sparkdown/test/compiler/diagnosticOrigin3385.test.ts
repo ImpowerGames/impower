@@ -103,11 +103,13 @@ describe("every diagnostic of a compiled program names what produced it (I-3385)
     expect(originOf(program, /nowhere/).length).toBeGreaterThan(0);
   });
 
-  it("names the context for an asset name collision", () => {
+  it("names the asset collision check for a name no script references, and the references for one a script does", () => {
     const a = `${ROOT}backgrounds/forest.png`;
     const b = `${ROOT}scripts/forest.png`;
-    const { program } = compiled([script(MAIN, "scene start\n  Hello.\nend\n"), image(a), image(b)]);
-    expect(originOf(program, /Asset name collision/)).toEqual(["context", "context"]);
+    const origins = (line: string) =>
+      originOf(compiled([script(MAIN, `scene start\n  ${line}\nend\n`), image(a), image(b)]).program, /Asset name collision/);
+    expect(origins("Hello.")).toEqual(["asset-collisions"]);
+    expect(origins("[[show backdrop forest]]")).toEqual(["references"]);
   });
 
   it("names the compile's stop for a statement that throws", () => {

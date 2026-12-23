@@ -4,6 +4,7 @@ import { Conditional } from "../Conditional/Conditional";
 import { ConditionalSingleBranch } from "../Conditional/ConditionalSingleBranch";
 import { ParsedObject } from "../Object";
 import { Divert } from "./Divert";
+import { CallValueExpression } from "../Expression/CallValueExpression";
 import { Expression } from "../Expression/Expression";
 import { FlowBase } from "../Flow/FlowBase";
 import { FunctionCall } from "../FunctionCall";
@@ -138,6 +139,9 @@ export class DivertTarget extends Expression {
           badUsage = true;
         }
 
+        foundUsage = true;
+      } else if (usageParent instanceof CallValueExpression) {
+        badUsage = !usageParent.args.includes(usageContext);
         foundUsage = true;
       } else if (usageParent instanceof Expression) {
         badUsage = true;

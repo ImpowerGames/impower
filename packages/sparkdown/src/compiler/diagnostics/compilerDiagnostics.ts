@@ -1,5 +1,5 @@
 import type { SourceMetadata } from "../types/Error";
-import { type DiagnosticOrigin, DiagnosticSeverity, type MarkupContent, type Range, type SparkDiagnostic } from "../types/diagnosticTypes";
+import { type AssetCollision, type DiagnosticOrigin, DiagnosticSeverity, type MarkupContent, type Range, type SparkDiagnostic } from "../types/diagnosticTypes";
 import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
 import type { SparkProgram } from "../types/programTypes";
 
@@ -108,23 +108,31 @@ export function buildDiagnostic(
   return diagnostic;
 }
 
-export const assetCollisionDiagnostic = (
-  otherUri: string,
-  type: string,
-  name: string,
-): SparkDiagnostic => {
-  const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
+const FILE_START: Range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
+
+export const assetCollisionReport = (
+  { type, name, files }: AssetCollision,
+  reportedOn?: string,
+): Required<Pick<SparkDiagnostic, "severity" | "relatedInformation">> & { message: MarkupContent } => {
+  const paths = files.map(({ path }) => `\`${path}\``);
+  const provides = reportedOn === undefined ? "provides" : "also provides";
   return {
-    range,
     severity: DiagnosticSeverity.Warning,
     message: {
-      value: `Asset name collision: \`${name}\` (${type}) is provided by more than one file. Asset names are shared across the project, so a script that references \`${name}\` is ambiguous — rename or remove one of the files.`,
+      value: `Asset name collision: \`${name}\` (${type}) is provided by more than one file.\n${paths.slice(0, -1).join(", ")} and ${paths.at(-1)} share the name, so a script that references \`${name}\` is ambiguous. Rename or remove one of them.`,
       kind: "markdown",
     },
-    relatedInformation: [{ location: { uri: otherUri, range }, message: `also provides \`${name}\`` }],
-    source: LANGUAGE_NAME,
+    relatedInformation: files
+      .filter(({ uri }) => uri !== reportedOn)
+      .map(({ uri }) => ({ location: { uri, range: FILE_START }, message: `${provides} \`${name}\`` })),
   };
 };
+
+export const assetCollisionDiagnostic = (collision: AssetCollision, uri: string): SparkDiagnostic => ({
+  range: FILE_START,
+  ...assetCollisionReport(collision, uri),
+  source: LANGUAGE_NAME,
+});
 
 export function diagnosticMarkup(message: string): MarkupContent {
   return { kind: message.replace(/`[^`]*`/g, "").includes("<") ? "plaintext" : "markdown", value: message };

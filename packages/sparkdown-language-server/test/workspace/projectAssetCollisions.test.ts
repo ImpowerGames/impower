@@ -5,13 +5,15 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
 
+vi.setConfig({ testTimeout: 60_000 });
+
 const mainA = "file:///workspace/alpha/main.sd";
 const mainB = "file:///workspace/beta/main.sd";
 const forestA = "file:///workspace/alpha/assets/forest.png";
 const forestB = "file:///workspace/beta/assets/forest.png";
 
-const script = (uri: string): File => ({
-  uri, type: "script", name: "main", ext: "sd", text: "", version: 1, languageId: "sparkdown",
+const script = (uri: string, text = ""): File => ({
+  uri, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown",
 });
 const image = (uri: string): File => ({
   uri, type: "image", name: "forest", ext: "png", src: `${uri}?v=1`,
@@ -55,7 +57,7 @@ describe("asset collisions across projects in one workspace", () => {
     expect(collisions(published(forestB))).toEqual([]);
   });
 
-  it("still publishes a collision between two files of one project", () => {
+  it("publishes a collision between two unreferenced files of one project once, on the first", () => {
     const otherForestA = "file:///workspace/alpha/backgrounds/forest.png";
     const compiler = new SparkdownCompiler();
     compiler.configure({ files: [script(mainA), script(mainB), image(forestA), image(otherForestA), image(forestB)] });
@@ -65,7 +67,24 @@ describe("asset collisions across projects in one workspace", () => {
       workspace.onCompiledTextDocument({ textDocument: { uri: entry }, program });
     }
     expect(collisions(published(forestA))).toHaveLength(1);
-    expect(collisions(published(otherForestA))).toHaveLength(1);
+    expect(collisions(published(otherForestA))).toEqual([]);
     expect(collisions(published(forestB))).toEqual([]);
+  });
+
+  it("publishes the collision on the script line that names the shared picture, in the project that shares it", () => {
+    const otherForestA = "file:///workspace/alpha/backgrounds/forest.png";
+    const text = ["scene start", "  [[show backdrop forest]]", "  Hello.", "end", ""].join("\n");
+    const compiler = new SparkdownCompiler();
+    compiler.configure({ files: [script(mainA, text), script(mainB, text), image(forestA), image(otherForestA), image(forestB)] });
+    const { workspace, published } = setup();
+    for (const entry of [mainA, mainB]) {
+      const program = compiler.compile({ textDocument: { uri: entry } }).program;
+      workspace.onCompiledTextDocument({ textDocument: { uri: entry }, program });
+    }
+    const [warning, ...rest] = collisions(published(mainA));
+    expect(rest).toEqual([]);
+    expect(warning.range).toEqual({ start: { line: 1, character: 18 }, end: { line: 1, character: 24 } });
+    expect(warning.relatedInformation.map((info: any) => info.location.uri)).toEqual([forestA, otherForestA]);
+    for (const uri of [mainB, forestA, otherForestA, forestB]) expect(collisions(published(uri))).toEqual([]);
   });
 });

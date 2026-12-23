@@ -710,7 +710,7 @@ Declared in `Host.ts`. A VM is constructed with a host and reaches its environme
 
 | Function | Gives |
 | --- | --- |
-| `log(level, text, at)` | nothing: a line the script printed. `level` is `"info"`, which is what the `print` builtin writes, and `at` is the address of the instruction that called it, or `null` when there is none |
+| `log(level, text, at, warnedBefore)` | nothing: a line the script printed. `level` is `"info"`, which is what the `print` builtin writes, and `at` is the address of the instruction that called it, or `null` when there is none. `warnedBefore` is the warnings the operation has raised since its last `log`, in order, so a host can place the line among them. The result of the operation lists them again: all that its `log` calls were given are the first warnings of its `diagnostics` |
 | `unixTime()` | seconds since the Unix epoch, for `os.time`, `os.date` and a seed that was not given |
 | `clock()` | seconds on a clock that never goes back, for `os.clock` |
 | `localOffset(unixTime)` | seconds east of UTC in effect at that time, for `os.date` in local time |
@@ -904,6 +904,14 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 **Reason:** the compiler runs the declarations to report an initializer's error at its line. Today it learns the place through a callback and the message from an exception thrown out of the constructor (`ChunkStore.ts:1212-1227`).
 
 **Alternative:** a query for the last run's diagnostics, which leaves them to go stale.
+
+### A printed line carries the warnings raised before it
+
+**Decision:** `log` is given the warnings the operation has raised since its last `log`, and the result of the operation lists every warning, those included.
+
+**Reason:** the host hears a printed line while the operation runs and a warning only from its result, so without them a console lists each warning after every line the same operation printed. Naming them in `log` keeps the order and still delivers a line at once, which is what an author needs when the story never returns.
+
+**Alternative:** listing the printed lines in the result beside the diagnostics, which loses them all when the operation does not end.
 
 ### The by-reference program stays outside the interface
 

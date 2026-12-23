@@ -109,6 +109,7 @@ import {
   opOf,
 } from "../program/ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "../program/ProgramRoot";
+import type { Diagnostic } from "../vm/Diagnostic";
 import {
   START_FLOW_NAME,
   SymbolKind,
@@ -1008,6 +1009,10 @@ export class ProgramStory {
 
   get currentWarnings() {
     return this._state.currentWarnings;
+  }
+
+  warningsSinceLog(): Diagnostic[] {
+    return [];
   }
 
   get hasError(): boolean {
