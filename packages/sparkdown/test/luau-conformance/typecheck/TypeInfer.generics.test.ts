@@ -536,6 +536,7 @@ portUpstreamFile("TypeInfer.generics.test.cpp", [
   },
   {
     name: "typepacks_before_types",
+    malformed: "the generic type pack `a...` comes before the generic type `b`",
     fixture: "Fixture",
     source: `
         function f<a...,b>() end

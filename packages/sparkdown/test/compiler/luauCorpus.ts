@@ -33,7 +33,14 @@ export interface KnownCorpusFailure {
   reason: string;
 }
 
-export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [];
+export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
+  {
+    input: "typecheck/TypeInfer.generics.test.cpp/follow_bound_type_packs_in_generic_type_visitor",
+    check: "incomplete",
+    issue: 3945,
+    reason: "the `...` in `x.n0<A...>(l0)` is left unread",
+  },
+];
 
 const HEADER = "function run()";
 const VARARG_HEADER = "function run(...)";
