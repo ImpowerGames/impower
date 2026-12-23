@@ -332,11 +332,15 @@ export class Story extends FlowBase {
       : this.globalWriteNames(undefined).has(name);
   }
 
+  public MayAssignGlobally(name: string): boolean {
+    return this.assignsGlobally(name) || this.assignsGlobally(ANY_GLOBAL);
+  }
+
   public HidesLibrary(name: string): boolean {
     return (
       !!this.variableDeclarations.get(name)?.isGlobalDeclaration ||
       this.DeclaresFunction(name) ||
-      this.assignsGlobally(name)
+      this.MayAssignGlobally(name)
     );
   }
 

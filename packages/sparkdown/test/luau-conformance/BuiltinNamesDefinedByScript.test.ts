@@ -106,6 +106,11 @@ assert(pi == nil and negated == true)`,
       "scene start\n  Got {math.huge}.\n  & _G.math = { huge = 3 }\n  Got {math.huge}.\nend\n",
       ["Got inf.", "Got 3."],
     ],
+    [
+      "is read from a global stored through another name of the globals table",
+      "scene start\n  Got {math.huge}.\n  & local G = _G\n  & G.math = { huge = 3 }\n  Got {math.huge}.\nend\n",
+      ["Got inf.", "Got 3."],
+    ],
     ["is read from a declared constant", "const math = { pi = 3 }\nscene start\n  Got {math.pi}.\nend\n", ["Got 3."]],
     [
       "is read from a declared constant by constants written above it",
@@ -256,6 +261,21 @@ end
       ["Got number.", "Got new."],
     ],
     [
+      "calls the new value a scene stores through another name of the globals table",
+      `scene start\n  Got {type(1)}.\n  & local G = _G\n  & G.type = ${NEW}\n  Got {type(1)}.\nend\n`,
+      ["Got number.", "Got new."],
+    ],
+    [
+      "calls the new value a scene stores under a computed key",
+      `scene start\n  Got {type(1)}.\n  & local k = "type"\n  & _G[k] = ${NEW}\n  Got {type(1)}.\nend\n`,
+      ["Got number.", "Got new."],
+    ],
+    [
+      "calls the builtin when a store through another name writes something else",
+      `scene start\n  & local G = _G\n  & G.other = ${NEW}\n  Got {type(1)} {math.floor(1.5)} {math.huge}.\nend\n`,
+      ["Got number 1 inf."],
+    ],
+    [
       "calls nothing when the new value is nil",
       `function attempt() return (pcall(function() return type(1) end)) end
 scene start
@@ -265,6 +285,39 @@ scene start
 end
 `,
       ["Got true.", "Got false."],
+    ],
+  ]);
+});
+
+describe("a store in the globals table under a library constant's value", () => {
+  const stores = (name: string, top: string, store: string) =>
+    `${top}function ${name}() return "old" end\nscene start\n  & ${store}\n  Got {${name}()}.\nend\n`;
+
+  shows([
+    [
+      "writes the name an assigned `_VERSION` holds",
+      stores("f", "", `_VERSION = "f"\n  & _G[_VERSION] = ${NEW}`),
+      ["Got new."],
+    ],
+    [
+      "writes the name a declared `_VERSION` holds",
+      stores("f", 'store _VERSION = "f"\n', `_G[_VERSION] = ${NEW}`),
+      ["Got new."],
+    ],
+    [
+      "writes the name with rawset",
+      stores("f", "", `_VERSION = "f"\n  & rawset(_G, _VERSION, ${NEW})`),
+      ["Got new."],
+    ],
+    [
+      "writes a builtin's name",
+      `scene start\n  & _VERSION = "type"\n  & _G[_VERSION] = ${NEW}\n  Got {type(1)}.\nend\n`,
+      ["Got new."],
+    ],
+    [
+      "writes the library's own value when nothing hides it",
+      stores("Luau", "", `_G[_VERSION] = ${NEW}`),
+      ["Got new."],
     ],
   ]);
 });

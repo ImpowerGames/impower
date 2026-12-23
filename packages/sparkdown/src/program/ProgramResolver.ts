@@ -794,9 +794,7 @@ export class ProgramResolver {
     return tables;
   }
 
-  protected declaredVariables(
-    shapes: Map<Unit, UnitShape>,
-  ): (name: string) => boolean {
+  protected declaredVariables(shapes: Map<Unit, UnitShape>): (name: string) => boolean {
     return (name) =>
       this._order.some((unit) =>
         (shapes.get(unit) ?? unit.record!.shape).variables.has(name),

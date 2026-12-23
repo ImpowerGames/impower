@@ -395,7 +395,7 @@ export class FunctionCall extends Expression {
     if (this.libraryPath) {
       return story.HidesLibrary(this.libraryPath[0]!);
     }
-    return this.builtinPath !== null && story.assignsGlobally(this.name);
+    return this.builtinPath !== null && story.MayAssignGlobally(this.name);
   }
 
   public override ResolveWith(context: Story): void {

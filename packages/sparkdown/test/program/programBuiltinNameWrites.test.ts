@@ -39,6 +39,21 @@ describe("an edit of the only write to a builtin's name", () => {
     ["a store of a function in the globals table", "_G.type = function() return 'new' end", `Got new ${Math.PI} ${-Math.PI}.`],
     ["an assignment of a library", "math = { pi = 3 }", "Got number 3 -3."],
     ["a store of a library in the globals table", "_G.math = { pi = 3 }", "Got number 3 -3."],
+    [
+      "a store of a function through another name of the globals table",
+      "local G = _G; G.type = function() return 'new' end",
+      `Got new ${Math.PI} ${-Math.PI}.`,
+    ],
+    [
+      "a store of a library through another name of the globals table",
+      "local G = _G; G.math = { pi = 3 }",
+      "Got number 3 -3.",
+    ],
+    [
+      "a store of a function under a replaced `_VERSION`",
+      "_VERSION = 'type'; _G[_VERSION] = function() return 'new' end",
+      `Got new ${Math.PI} ${-Math.PI}.`,
+    ],
   ])("compiles the reads of the name as a cold compile does: %s", (_, write, result) => {
     const s = programSession(script(NOTHING));
     expect(shown(s)).toEqual([BUILTIN]);
