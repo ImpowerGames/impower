@@ -58,8 +58,9 @@ assert(first() == "first" and type(1) == "second")`,
       `local t = {}\nt[type(5)], type = 1, ${RECURSIVE}\nassert(t.number == 1 and type(1) == "replacement")`,
     ],
   ])("%s", ([_, source], context) => {
-    const { errorMessages, returnedOK } = runConformanceSource(source, context);
+    const { errorMessages, warningMessages, returnedOK } = runConformanceSource(source, context);
     expect(errorMessages).toEqual([]);
+    expect(warningMessages.filter((message) => message.includes("Cannot find variable"))).toEqual([]);
     expect(returnedOK).toBe(true);
   });
 });

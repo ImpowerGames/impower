@@ -20,7 +20,11 @@ import {
 } from "../../typecheck/luau/Ast";
 import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
-import { recordRebind, recordRebindInClosures } from "../expression/bindings";
+import {
+  dropRebindInClosures,
+  recordRebind,
+  recordRebindInClosures,
+} from "../expression/bindings";
 import {
   lowerCallArguments,
   lowerExpression,
@@ -45,10 +49,11 @@ export function lowerAssignment(
   const vars = stat.vars.map((target) => reassignedConst(target, site, ctx));
   if (vars.length === 1 && stat.values.length <= 1) {
     const value = stat.values[0];
-    recordTargets(vars, recordRebindInClosures, ctx);
     return lowerSingleAssignment(
       vars[0]!,
-      value ? lowerExpression(value, site.source, ctx) : null,
+      value
+        ? lowerAssignedValue(vars, () => lowerExpression(value, site.source, ctx), ctx)
+        : null,
       "=",
       site,
       ctx,
@@ -74,16 +79,26 @@ function recordTargets(
   }
 }
 
+function lowerAssignedValue<T>(
+  targets: readonly AstExpr[],
+  lower: () => T,
+  ctx: LowerContext,
+): T {
+  recordTargets(targets, recordRebindInClosures, ctx);
+  const lowered = lower();
+  recordTargets(targets, dropRebindInClosures, ctx);
+  return lowered;
+}
+
 export function lowerCompoundAssignment(
   stat: AstStatCompoundAssign,
   site: StatementSite,
   ctx: LowerContext,
 ): CompiledBlock {
   const target = reassignedConst(stat.variable, site, ctx);
-  recordTargets([target], recordRebindInClosures, ctx);
   return lowerSingleAssignment(
     target,
-    lowerExpression(stat.value, site.source, ctx),
+    lowerAssignedValue([target], () => lowerExpression(stat.value, site.source, ctx), ctx),
     `${binaryOpToString(stat.op)}=`,
     site,
     ctx,
@@ -157,8 +172,11 @@ function lowerMultipleAssignment(
   site: StatementSite,
   ctx: LowerContext,
 ): CompiledBlock {
-  recordTargets(vars, recordRebindInClosures, ctx);
-  const expressions = lowerCallArguments(values, site.source, ctx);
+  const expressions = lowerAssignedValue(
+    vars,
+    () => lowerCallArguments(values, site.source, ctx),
+    ctx,
+  );
   if (expressions.length === 0) return {};
   const names = vars.map((target) => targetIdentifier(target, ctx));
   if (names.every((name) => name !== null)) {

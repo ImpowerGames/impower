@@ -120,6 +120,11 @@ export function recordRebindInClosures(name: string, ctx: LowerContext): void {
   frame.set(name, { rebound: true, closuresOnly: true });
 }
 
+export function dropRebindInClosures(name: string, ctx: LowerContext): void {
+  const frame = ctx.siblingSubFlowNamesStack?.at(-1);
+  if (frame?.get(name)?.closuresOnly) frame.delete(name);
+}
+
 export function recordRebind(name: string, ctx: LowerContext): void {
   if (isLocal(name, ctx) || !ctx.siblingSubFlowNamesStack) return;
   for (const frame of ctx.siblingSubFlowNamesStack) {

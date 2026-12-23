@@ -5,7 +5,7 @@ import { resolveCallableBinding, scopeDeclaredLocals } from "../../src/compiler/
 import { readsHold, recordLowering } from "../../src/compiler/lower/memo/recordingContext";
 import type { StatementShape } from "../../src/compiler/lower/memo/statementShape";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
-import { describeRoot, MAIN_URI, programCompiler, programSession, storyBeats } from "./programHarness";
+import { describeRoot, errorsOf, MAIN_URI, programCompiler, programSession, storyBeats, warningsOf } from "./programHarness";
 
 const quietly = <T>(run: () => T): T => {
   const { warn, error, log } = console;
@@ -131,6 +131,29 @@ describe("a call inside a function assigned to a name", () => {
     s.edit(`return ${from}(1)`, `return ${to}(1)`);
     sameAsCold(s);
     expect(shown(s)).toEqual([`Got ${result}.`]);
+  });
+});
+
+describe("a function written after an assignment that has no value yet", () => {
+  it.each([
+    ["one target", "type"],
+    ["several targets", "kind, type"],
+  ])("still finds the builtin of the assigned name, with %s", (_, targets) => {
+    const text = [
+      "function run()",
+      "  local kind",
+      `  ${targets} =`,
+      "  local read = function() return type(5) end",
+      "  return read()",
+      "end",
+      "scene start",
+      "  Got {run()}.",
+      "end",
+      "",
+    ].join("\n");
+    const { program } = programCompiler({ [MAIN_URI]: text }).compile();
+    expect(errorsOf(program).map(([line]) => line)).toEqual([3]);
+    expect(warningsOf(program).filter(([, message]) => message.includes("Cannot find variable"))).toEqual([]);
   });
 });
 
