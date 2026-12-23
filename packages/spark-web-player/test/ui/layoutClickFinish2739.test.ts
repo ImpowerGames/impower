@@ -7,11 +7,11 @@ const SOURCE = `define config.ui {
   views_initial = { }
 }
 
-view main {
+layout main {
   action #clear { text }
 }
 
-view menu {
+layout menu {
   panel { text "Menu" }
 }
 `;

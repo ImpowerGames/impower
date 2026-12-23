@@ -74,7 +74,7 @@ const SECOND = lineIn(SOURCE, "The second line.");
 const MENU = lineIn(SOURCE, "if open then");
 const FOURTH = lineIn(SOURCE, "The fourth line.");
 
-const SLOTTED = (mark: string) => `view main {
+const SLOTTED = (mark: string) => `layout main {
   textbox {
     speakername${mark} {
       text
@@ -114,7 +114,7 @@ function set_pic(name)
   return ""
 end
 
-view main {
+layout main {
   stage {
     badge {
       image "{pic}"
@@ -143,7 +143,7 @@ function set_mode(v)
   return ""
 end
 
-view main {
+layout main {
   textbox {
     if mode then
       dialogue #clear {
@@ -185,7 +185,7 @@ const BRANCHED_INSIDE = BRANCHED.replace(
     }`,
 );
 
-const SHARED = `view main {
+const SHARED = `layout main {
   textbox {
     speakername.dialogue #clear {
       text
@@ -215,7 +215,7 @@ function set_mode(v)
   return ""
 end
 
-view main {
+layout main {
   textbox {
     if mode then
       title.action {
@@ -268,7 +268,7 @@ function bump()
   return evaluations
 end
 
-view main {
+layout main {
   textbox {
     badge {
       text "{bump()}"
@@ -298,7 +298,7 @@ const SWAPPED = `define image.HAPPY {
   src = "https://example.com/happy.png"
 }
 
-view main {
+layout main {
   stage {
     backdrop.portrait #clear {
       image
@@ -331,7 +331,7 @@ function set_word(v)
   return ""
 end
 
-view main {
+layout main {
   textbox {
     dialogue {
       text "Says:"
@@ -348,7 +348,7 @@ end
 `;
 const ACTS = lineIn(PERSISTENT, "> Second.");
 
-const PLACEHOLDER = `view main {
+const PLACEHOLDER = `layout main {
   textbox {
     speakername #clear {
       text
@@ -376,7 +376,7 @@ const IMPLIED = `define image.HAPPY {
   src = "https://example.com/happy.png"
 }
 
-view main {
+layout main {
   stage {
     portrait #clear {
       image
@@ -403,7 +403,7 @@ end
 `;
 const IMPLIES = lineIn(IMPLIED, "[[show portrait HAPPY:sad]]");
 
-const OPENS = `view main {
+const OPENS = `layout main {
   textbox {
     dialogue #clear {
       text
@@ -411,7 +411,7 @@ const OPENS = `view main {
   }
 }
 
-view hud {
+layout hud {
   stats {
     text "HUD"
   }
@@ -462,7 +462,7 @@ function set_mode(v)
   return ""
 end
 
-view main {
+layout main {
   button "Unset" @click=set_mode(false)
   badge {
     text "{mode}"
@@ -502,7 +502,7 @@ function bump()
   return ""
 end
 
-view main {
+layout main {
   badge {
     text "{bump()}"
   }
@@ -524,7 +524,7 @@ scene start
 end
 `;
 
-const READS = (binding: string) => `view main {
+const READS = (binding: string) => `layout main {
   badge {
     text "{${binding}}"
   }
@@ -547,7 +547,7 @@ const VISITED = `function f()
   return ""
 end
 
-view main {
+layout main {
   badge {
     text "{count.visits(-> f)}"
   }
@@ -570,7 +570,7 @@ const CALLING = (call: string, bound: string) => `function shout(s)
   return s
 end
 
-view main {
+layout main {
   badge {
     text "{${bound}}"
   }
@@ -591,7 +591,7 @@ end
 
 const STAMPED = (value: string) => `store stamp = 0
 
-view main {
+layout main {
   badge {
     text "{stamp}"
   }
@@ -613,7 +613,7 @@ end
 const RETAINED = `store stamp = 7
 store skip = true
 
-view main {
+layout main {
   badge {
     text "{stamp}"
   }
@@ -650,7 +650,7 @@ end
 
 const TYPED = `store name = "Zelda"
 
-view main {
+layout main {
   input #value={name} @input={ }
   textbox {
     dialogue #clear {
@@ -668,7 +668,7 @@ end
 `;
 const TYPES = lineIn(TYPED, "HERO: Spoken.");
 
-const ALTERNATING = `view hud {
+const ALTERNATING = `layout hud {
   stats {
     text "HUD"
   }
@@ -712,7 +712,7 @@ define image.PLAIN {
   src = "https://example.com/plain.png"
 }
 
-view dialogue {
+layout dialogue {
   crest {
     image
   }

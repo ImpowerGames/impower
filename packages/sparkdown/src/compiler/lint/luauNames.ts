@@ -36,6 +36,7 @@ export interface LuauGlobalDefinition extends NameRange {
   enclosingFunction?: AstExprFunction;
   function?: AstExprFunction;
   scope?: AstStatBlock;
+  inType?: boolean;
 }
 export interface LuauFunctionDefinition extends NameRange {
   name: string;
@@ -47,6 +48,7 @@ export interface LuauFunctionDefinition extends NameRange {
   node: AstStatFunction | AstStatLocalFunction;
   scope?: AstStatBlock;
   enclosingFunction?: AstExprFunction;
+  inType?: boolean;
 }
 export interface LuauNameFacts {
   declarations: LuauNameDeclaration[];
@@ -198,6 +200,7 @@ function visitWriteTarget(
         enclosingFunction: state.enclosingFunction,
         function: fn,
         scope: state.scope,
+        inType: state.inType || undefined,
       });
     }
     return;
@@ -290,6 +293,7 @@ function visitStatementOrExpr(state: RootWalkState, visitor: { visit(node: AstNo
         target: node.name,
         local: node.name instanceof AstExprLocal ? resolveBinding(state, node.name) : undefined,
         receiver: node.name instanceof AstExprIndexName ? node.name.expr : undefined,
+        inType: state.inType || undefined,
         method: !!node.func.self,
         function: node.func,
         node,

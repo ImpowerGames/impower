@@ -74,7 +74,7 @@ ${LEAD}  HERO:
 end
 `;
 
-const KEPT = `view main {
+const KEPT = `layout main {
   textbox {
     speakername #clear {
       text
