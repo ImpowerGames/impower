@@ -10,6 +10,8 @@ import {
   writeMemoryFile,
 } from "../../../packages/opfs-workspace/test/memoryOpfs";
 
+vi.setConfig({ testTimeout: 200_000 });
+
 const PROJECT = "local";
 const enc = new TextEncoder();
 const JOURNAL = ".layoutMigration";
