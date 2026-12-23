@@ -7,5 +7,6 @@ export interface Host {
   unixTime(): number;
   clock(): number;
   localOffset(unixTime: number): number;
+  toggleConsole(open: boolean): void;
   progress(at: ProgramAddress | null): void;
 }

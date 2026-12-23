@@ -36,9 +36,14 @@ export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([
 ]);
 
 export interface UnknownPropertyData {
-  unknownProperty: { name: string; suggestion?: string };
+  unknownProperty: { name: string; suggestion?: string; declareBefore?: string };
   expect: string;
 }
+
+export const unknownPropertyOf = (data: unknown): UnknownPropertyData["unknownProperty"] | undefined => {
+  const found = (data as Partial<UnknownPropertyData> | null | undefined)?.unknownProperty;
+  return typeof found?.name === "string" ? found : undefined;
+};
 
 export interface OpenMarkInTableData {
   openMarkInTable: { name: string };
@@ -49,6 +54,11 @@ export interface RedundantDeclareData {
   redundantDeclare: { name: string };
   expect: string;
 }
+
+export const redundantDeclareOf = (data: unknown): RedundantDeclareData["redundantDeclare"] | undefined => {
+  const found = (data as Partial<RedundantDeclareData> | null | undefined)?.redundantDeclare;
+  return typeof found?.name === "string" ? found : undefined;
+};
 
 export interface UnresolvedNameData {
   unresolved: string;
