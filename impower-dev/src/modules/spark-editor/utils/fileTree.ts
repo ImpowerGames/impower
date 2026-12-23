@@ -49,6 +49,11 @@ export const LAYOUT_MARKER = ".layout";
 
 export const FOLDERS_MARKER = ".folders";
 
+export const LAYOUT_JOURNAL = ".layoutMigration";
+
+export const isLayoutJournal = (relativePath: string): boolean =>
+  relativePath === LAYOUT_JOURNAL || relativePath.startsWith(`${LAYOUT_JOURNAL}.`);
+
 const PROJECT_METADATA = new Set([
   ".folders",
   ".layout",
@@ -60,7 +65,7 @@ const PROJECT_METADATA = new Set([
 ]);
 
 export const isProjectMetadata = (relativePath: string): boolean =>
-  PROJECT_METADATA.has(relativePath);
+  PROJECT_METADATA.has(relativePath) || isLayoutJournal(relativePath);
 
 export const needsFolderMigration = (relativePaths: string[]): boolean =>
   !relativePaths.some(
