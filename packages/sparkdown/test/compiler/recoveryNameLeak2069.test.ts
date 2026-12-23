@@ -74,6 +74,24 @@ const FORMS: [form: string, luau: string, output: string][] = [
   ["two parameters with no name", "function pick(, )\n  return 1\nend\nfunction run()\n  return pick(2, 3)\nend\n", "got 1\n"],
 ];
 
+const HELD: [kind: string, declaration: string, read: string, output: string][] = [
+  ["a store", "store held = { x = 1 }\n", "held.x", "got 1\n"],
+  ["a const", "const held = 5\n", "held", "got 5\n"],
+  ["a store that is false", "store held = false\n", "tostring(held)", "got false\n"],
+  ["a const that is false", "const held = false\n", "tostring(held)", "got false\n"],
+  ["a define", "define held {\n  x = 1\n}\n", "held.x", "got 1\n"],
+  ["a function", "function held()\n  return 7\nend\n", "held()", "got 7\n"],
+];
+
+function expectOnlyMissingMethodName(text: string): void {
+  const { program } = compileQuietly(text);
+  expect(errorsWithRanges(program).map((error) => error.slice(error.indexOf(" ") + 1))).toEqual([
+    expect.stringMatching(/^Expected identifier when parsing method name, got /),
+  ]);
+  expect(!!program.chunks).toBe(true);
+  expect(holdsRecoveryName(program)).toBe(false);
+}
+
 describe("a name the author left out (I-2069)", () => {
   test.for(FORMS)("%s is Luau's syntax error alone, and the story runs", ([, luau, output], context) => {
     const text = `${luau}${STORY}`;
@@ -98,22 +116,17 @@ describe("a name the author left out (I-2069)", () => {
     expect(play(text, context)).toEqual({ text: "hi\n", errors: [] });
   });
 
-  test.for<[kind: string, declaration: string, read: string, output: string]>([
-    ["a store", "store held = { x = 1 }\n", "held.x", "got 1\n"],
-    ["a const", "const held = 5\n", "held", "got 5\n"],
-    ["a define", "define held {\n  x = 1\n}\n", "held.x", "got 1\n"],
-    ["a function", "function held()\n  return 7\nend\n", "held()", "got 7\n"],
-  ])("a function header with no method name leaves %s of its receiver's name as it is", ([, declaration, read, output], context) => {
-    for (const luau of [`${declaration}function held:\nend\n`, `function held:\nend\n${declaration}`]) {
-      const text = `${luau}scene start\n  : got {${read}}\n  done\nend\n`;
-      const { program } = compileQuietly(text);
-      expect(errorsWithRanges(program).map((error) => error.slice(error.indexOf(" ") + 1))).toEqual([
-        expect.stringMatching(/^Expected identifier when parsing method name, got /),
-      ]);
-      expect(!!program.chunks).toBe(true);
-      expect(holdsRecoveryName(program)).toBe(false);
-    }
-    const text = `${declaration}function held:\nend\nscene start\n  : got {${read}}\n  done\nend\n`;
+  const heldStory = (luau: string, read: string) => `${luau}scene start\n  : got {${read}}\n  done\nend\n`;
+
+  test.for(HELD)("a function header with no method name leaves %s of its receiver's name as it is", ([, declaration, read, output], context) => {
+    const text = heldStory(`${declaration}function held:\nend\n`, read);
+    expectOnlyMissingMethodName(text);
+    expect(play(text, context)).toEqual({ text: output, errors: [] });
+  });
+
+  test.for(HELD)("a function header with no method name leaves %s written after it as it is", ([, declaration, read, output], context) => {
+    const text = heldStory(`function held:\nend\n${declaration}`, read);
+    expectOnlyMissingMethodName(text);
     expect(play(text, context)).toEqual({ text: output, errors: [] });
   });
 

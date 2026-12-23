@@ -13,6 +13,7 @@ import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { BinaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/BinaryExpression";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
+import { TernaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/TernaryExpression";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import {
@@ -235,11 +236,17 @@ function defineMember(base: Expression, key: Expression, value: Expression): Com
 }
 
 function defineUnlessHeld(name: string, value: Expression): CompiledBlock {
-  const held = new VariableReference([new Identifier(name)]);
-  held.mayBeUndefined = true;
+  const held = () => {
+    const reference = new VariableReference([new Identifier(name)]);
+    reference.mayBeUndefined = true;
+    return reference;
+  };
   return defineMember(
     new VariableReference([new Identifier("_G")]),
     new StringExpression([new Text(name)]),
-    new BinaryExpression(held, value, "or"),
+    new TernaryExpression([
+      { condition: new BinaryExpression(held(), new NullExpression(), "=="), value },
+      { condition: null, value: held() },
+    ]),
   );
 }
