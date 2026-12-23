@@ -29,11 +29,42 @@ const RELATIVE: Readonly<Record<string, string>> = {
 export const stacksItems = (parent: Element): boolean =>
   /flex|grid/.test(parent.ownerDocument.defaultView?.getComputedStyle(parent).display ?? "");
 
-export const paintPlace = (style: CSSStyleDeclaration, item: boolean): PaintPlace => {
+const LAYERS: Readonly<Record<string, RegExp>> = {
+  opacity: /^(?:1|)$/,
+  transform: /^(?:none|)$/,
+  translate: /^(?:none|)$/,
+  rotate: /^(?:none|)$/,
+  scale: /^(?:none|)$/,
+  filter: /^(?:none|)$/,
+  backdropFilter: /^(?:none|)$/,
+  perspective: /^(?:none|)$/,
+  clipPath: /^(?:none|)$/,
+  maskImage: /^(?:none|)$/,
+  mixBlendMode: /^(?:normal|)$/,
+  isolation: /^(?:auto|)$/,
+  contain: /^(?!.*(?:layout|paint|strict|content))/,
+  willChange: /^(?!.*(?:opacity|transform|translate|rotate|scale|filter|perspective|clip-path|mask|mix-blend-mode|isolation|position|z-index))/,
+};
+
+const layersAtRest = (el: HTMLElement, style: CSSStyleDeclaration): boolean => {
+  const names = Object.keys(LAYERS).filter((name) => !LAYERS[name]!.test(String(style[name as "opacity"] ?? "")));
+  if (names.length === 0) {
+    return false;
+  }
+  const animations = typeof el.getAnimations === "function" ? el.getAnimations() : [];
+  const passing = new Set(animations.flatMap(({ effect }) => (effect as KeyframeEffect | null)?.getKeyframes().flatMap(Object.keys) ?? []));
+  return names.some((name) => !passing.has(name));
+};
+
+export const paintPlace = (el: HTMLElement, item: boolean): PaintPlace => {
+  const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+  if (!style) {
+    return { z: 0, positioned: false, stacks: false };
+  }
   const placed = style.position !== "static";
   const stacks = placed || item;
   const z = stacks ? Number.parseInt(style.zIndex, 10) : Number.NaN;
-  return { z: z || 0, positioned: placed || !Number.isNaN(z) || style.isolation === "isolate", stacks };
+  return { z: z || 0, positioned: placed || !Number.isNaN(z) || layersAtRest(el, style), stacks };
 };
 
 const compare = (a: At, b: At): number =>

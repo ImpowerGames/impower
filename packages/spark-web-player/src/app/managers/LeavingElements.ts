@@ -230,7 +230,7 @@ export class LeavingElements {
     const leaver: Leaver = {
       parent,
       inert: el.hasAttribute("inert"),
-      place: style ? paintPlace(style, stacksItems(parent)) : { z: 0, positioned: false, stacks: false },
+      place: paintPlace(el, stacksItems(parent)),
       stood: this.standing(parent),
       fix: { x: 0, y: 0 },
       written: new Map(),
@@ -341,15 +341,14 @@ export class LeavingElements {
     const styles: PaintStyles = new Map();
     const leavers = [...this._leaving].filter(([el]) => el !== gone && el.parentElement);
     for (const parent of new Set(leavers.map(([el]) => el.parentElement!))) {
-      const view = parent.ownerDocument.defaultView;
       const item = stacksItems(parent);
       const children = Array.from(parent.children as HTMLCollectionOf<HTMLElement>)
-        .filter((el) => view && el !== gone && el.style && el.getClientRects().length > 0)
+        .filter((el) => el !== gone && el.style && el.getClientRects().length > 0)
         .map((el) => {
           const leaver = this._leaving.get(el);
           return {
             el,
-            place: leaver?.place ?? this._raised.get(el)?.place ?? paintPlace(view!.getComputedStyle(el), item),
+            place: leaver?.place ?? this._raised.get(el)?.place ?? paintPlace(el, item),
             ...(leaver
               ? { leaves: { pinned: leaver.written.has("position"), under: (other: HTMLElement) => !leaver.stood.has(other) } }
               : {}),
@@ -380,7 +379,7 @@ export class LeavingElements {
   protected placeOf(el: HTMLElement): PaintPlace {
     return (
       this._leaving.get(el)?.place ??
-      paintPlace(el.ownerDocument.defaultView!.getComputedStyle(el), el.parentElement != null && stacksItems(el.parentElement))
+      paintPlace(el, el.parentElement != null && stacksItems(el.parentElement))
     );
   }
 

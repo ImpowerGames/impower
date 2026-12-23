@@ -224,13 +224,25 @@ scene start
 end
 `;
 
-const BEFORE = (frame: string, words: string, back: string) => `${PEOPLE}
+interface Siblings {
+  frame: string;
+  words: string;
+  back?: string;
+  badge?: string;
+  order?: string[];
+}
+
+const BEFORE = ({
+  frame,
+  words,
+  back = "z_index = -1",
+  badge = 'position = "absolute" top = "0" left = "0"',
+  order = ["dialogue #clear", "action #clear", "badge"],
+}: Siblings) => `${PEOPLE}
 layout main {
   frame {
     backing { text "." }
-    dialogue #clear { text }
-    action #clear { text }
-    badge { text "." }
+    ${order.map((name) => `${name} { text ${name === "badge" ? '"."' : ""} }`).join("\n    ")}
   }
 }
 
@@ -249,9 +261,7 @@ define style.backing {
 }
 
 define style.badge {
-  position = "absolute"
-  top = "0"
-  left = "0"
+  ${badge}
   width = "40px"
   height = "40px"
   background = "rgb(0, 0, 255)"
@@ -293,6 +303,8 @@ scene start
   MIA: Follow me.
 end
 `;
+
+const STATIC: Siblings = { frame: 'display = "block" z_index = 0', words: 'position = "static"' };
 
 const SHIFTS = `${PEOPLE}
 layout main {
@@ -620,12 +632,17 @@ describe("in Chromium, a line starts what it removes and what it adds together (
     });
   }, 120_000);
 
-  test.each([
-    ["placed siblings", 'display = "block"', 'position = "relative"', ""],
-    ["static siblings", 'display = "block" z_index = 0', 'position = "static"', "z_index = -1"],
-    ["items of a flex box", 'display = "flex" z_index = 0', 'position = "static"', "z_index = -1"],
-  ])("what takes the place of something later in its box is drawn over it, and the rest keeps its order, for %s", async (_name, frame, words, back) => {
-    await inPage(BEFORE(frame, words, back), async (page) => {
+  test.each<[string, Siblings]>([
+    ["placed siblings", { frame: 'display = "block"', words: 'position = "relative"', back: "" }],
+    ["static siblings", STATIC],
+    ["static siblings, the old one first", { ...STATIC, order: ["action #clear", "dialogue #clear", "badge"] }],
+    ["items of a flex box", { ...STATIC, frame: 'display = "flex" z_index = 0' }],
+    ...['transform = "rotate(4deg)"', "opacity = 0.999"].map((over): [string, Siblings] => [
+      `static siblings after one with ${over}`,
+      { ...STATIC, badge: `position = "static" margin_bottom = "-40px" ${over}`, order: ["badge", "dialogue #clear", "action #clear"] },
+    ]),
+  ])("what takes the place of something in its box is drawn over it, and the rest keeps its order, for %s", async (_name, siblings) => {
+    await inPage(BEFORE(siblings), async (page) => {
       await call(page, "press", [], 1);
       const { x, y, old } = await call<{ x: number; y: number; old: number }>(page, "freezeWhenOver", ".action", ".dialogue");
       expect(old).toBeGreaterThan(0.5);
