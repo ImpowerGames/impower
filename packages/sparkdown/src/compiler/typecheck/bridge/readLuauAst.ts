@@ -48,6 +48,7 @@ import { parseLoneExpression } from "./readLuauExpressions";
 export { LuauDocumentCache } from "./luauDocumentCache";
 export { readsNoTokens, skipComment } from "./luauLexUtils";
 export {
+  ERROR_NAME,
   statementAt,
   type LuauAstUnit,
   type LuauAstUnits,

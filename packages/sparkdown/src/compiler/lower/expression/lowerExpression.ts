@@ -3,6 +3,7 @@ import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findExplicitChild, isExplicitRuleName } from "../../syntax/ruleNames";
 import type { LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
+import { ERROR_NAME } from "../../typecheck/bridge/readLuauAst";
 import { BinaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/BinaryExpression";
 import { CallValueExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/CallValueExpression";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
@@ -76,7 +77,7 @@ import { type SparkdownNodeName } from "../../types/documentTypes";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
 import { buildDebugMetadata, stampDebugMetadata } from "../weave/debugMetadata";
-import { syntheticId } from "../luau/functionBindings";
+import { bindingName, syntheticId } from "../luau/functionBindings";
 import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { lowerDivertPath } from "../weave/diverts";
 import {
@@ -266,7 +267,7 @@ function lowerAccessOrCallExpression(
     return lowerNamePath(pathNames(expr)!, expr.location, ctx);
   }
   if (expr instanceof AstExprIndexName) {
-    if (expr.index === MISSING_NAME) return lowerExpression(expr.expr, source, ctx);
+    if (expr.index === ERROR_NAME) return lowerExpression(expr.expr, source, ctx);
     const names = pathNames(expr);
     if (names) return lowerNamePath(names, expr.location, ctx);
     const base = lowerChainBase(expr.expr, source, ctx);
@@ -417,18 +418,26 @@ export function asOneValue(expr: Expression): Expression {
   return maybeMultiValued ? new SingleValueExpression(expr) : expr;
 }
 
+export function callsNoMethod(expr: AstExpr): boolean {
+  return (
+    expr instanceof AstExprCall &&
+    expr.func instanceof AstExprIndexName &&
+    expr.func.index === ERROR_NAME
+  );
+}
+
 export interface PathName {
   name: string;
   location: Location;
 }
 
-const MISSING_NAME = "%error-id%";
-
 export function pathNames(expr: AstExpr): PathName[] | null {
   const names: PathName[] = [];
   let current = expr;
   while (current instanceof AstExprIndexName && current.op === ".") {
-    names.unshift({ name: current.index, location: current.indexLocation });
+    if (current.index !== ERROR_NAME) {
+      names.unshift({ name: current.index, location: current.indexLocation });
+    }
     current = current.expr;
   }
   if (current instanceof AstExprGlobal) {
@@ -445,7 +454,7 @@ export function astIdentifier(
   name: PathName,
   ctx: LowerContext,
 ): Identifier {
-  const identifier = new Identifier(name.name);
+  const identifier = new Identifier(bindingName(name.name));
   const range = rangeOf(name.location, ctx);
   identifier.debugMetadata = buildDebugMetadata(range.from, range.to, ctx);
   return identifier;
@@ -664,6 +673,7 @@ function lowerMethodCall(
   const methodName = func.index;
   const isColonForm = func.op === ":";
   const args = callArguments(call.args, source, ctx);
+  if (methodName === ERROR_NAME) return lowerExpression(func.expr, source, ctx);
 
   const stdlib = resolveStdlibMethodCall(func, args, source, ctx);
   if ("lowered" in stdlib) return stdlib.lowered ?? null;

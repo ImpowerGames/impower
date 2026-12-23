@@ -61,6 +61,7 @@ import {
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
 import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
 import { type FrontMatterValueAt, frontMatterValueAt } from "./frontMatterValueAt";
+import { addConfigSettingCompletions, configSettingCursorAt } from "./configSettingHelp";
 import { addDefineNumberCompletions } from "./defineNumberFormHelp";
 import { type DefineValueReading, inWholeQuotedText, readDefineValue, stringPartAt } from "./defineValueAt";
 import { addDefineVariableCompletions } from "./defineVariableHelp";
@@ -94,9 +95,10 @@ import {
   type DeclarationScopes,
 } from "../annotations/getDeclarationScopes";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";
-import { addPropPlace, getPropValueCompletions } from "./addPropHelp";
+import { addPropPlace, getPropValueCompletions, innermostElement } from "./addPropHelp";
 import { getFromValueCompletions, viewWords } from "./fromPropHelp";
 import { getViewPropCompletions } from "./clearPropHelp";
+import { getSparkleEventCompletions, sparkleAttributeTypingAt } from "./sparkleAttributeHelp";
 import { getSynthFieldCompletions, insideDefineTable } from "./synthFieldHelp";
 import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
 import {
@@ -2410,7 +2412,8 @@ const completionsAt = (
   const propPlace = addPropPlace(leftStack, read);
   const propLineBefore = read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset);
   const propLineAfter = document.getLineText(position.line).slice(position.character);
-  const customPropertyTyping = customPropertyTypingAt(leftStack, propLineBefore, documentCursorOffset, read, leftStack.some((node) => node.name === "LuauDefine") ? configCursor() : null);
+  const attributeTyping = sparkleAttributeTypingAt(tree, propLineBefore, propLineAfter, documentCursorOffset);
+  const customPropertyTyping = customPropertyTypingAt(leftStack, propLineBefore, documentCursorOffset, read, attributeTyping, leftStack.some((node) => node.name === "LuauDefine") ? configCursor() : null);
   if (customPropertyTyping) {
     for (const item of getCustomPropertyCompletions(program, customPropertyTyping, propLineAfter, (from, to) => document.range(from, to))) {
       completions.set(String(item.label), item);
@@ -2432,7 +2435,7 @@ const completionsAt = (
   }
   const fromValues = getFromValueCompletions(
     propPlace,
-    () => viewWords(program?.sparkle, leftStack, read, propLineBefore),
+    () => viewWords(program?.sparkle, leftStack, read, innermostElement(leftStack)),
     propLineBefore,
     propLineAfter,
     documentCursorOffset,
@@ -2444,17 +2447,14 @@ const completionsAt = (
     }
     return buildCompletions();
   }
-  const viewProps = getViewPropCompletions(
-    leftStack,
-    propLineBefore,
-    propLineAfter,
-    documentCursorOffset,
-    (from, to) => document.range(from, to),
-    propPlace,
-  );
-  if (viewProps.length > 0) {
-    for (const prop of viewProps) {
-      completions.set(prop.label, prop);
+  if (attributeTyping) {
+    const attributeRange = (from: number, to: number) => document.range(from, to);
+    const attributes =
+      attributeTyping.sigil === "@"
+        ? getSparkleEventCompletions(attributeTyping, attributeRange)
+        : getViewPropCompletions(attributeTyping, attributeRange, propPlace);
+    for (const attribute of attributes) {
+      completions.set(attribute.label, attribute);
     }
     return buildCompletions();
   }
@@ -3140,8 +3140,10 @@ const completionsAt = (
     const lineText = document.getLineText(position.line);
     const configDefine = isConfigDefineKind(braceDefine.type) && leftStack.some((node) => node.name === "LuauDefine");
     const bodyCursor = configDefine ? configCursor() : null;
-    const entryBefore = bodyCursor
-      ? bodyCursor.entryText
+    const settingCursor = configSettingCursorAt(tree, documentCursorOffset, read);
+    const entryCursor = bodyCursor ?? settingCursor;
+    const entryBefore = entryCursor
+      ? entryCursor.entryText
       : braceEntryAt(tree, documentCursorOffset, document.offsetAt({ line: position.line, character: 0 }), read);
     const keying =
       !entryInsideValue(entryBefore) &&
@@ -3284,11 +3286,11 @@ const completionsAt = (
     }
     const openMark = keying && !inMethod ? typedOpenMark(entryBefore) : undefined;
     if (openMark) {
-      const inTable = bodyCursor ? bodyCursor.container.form === "table" : insideDefineTable(tree, documentCursorOffset);
+      const inTable = entryCursor ? entryCursor.container.form === "table" : insideDefineTable(tree, documentCursorOffset);
       if (inTable || stringPartAt(tree, documentCursorOffset)) {
         return buildCompletions();
       }
-      const path = bodyCursor ? bodyCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
+      const path = entryCursor ? entryCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
       const range = document.range(documentCursorOffset - openMark.length, documentCursorOffset);
       for (const item of openMarkCompletions(program, config, braceDefine, path, range)) {
         completions.set(item.label, item);
@@ -3298,13 +3300,13 @@ const completionsAt = (
     if (
       keying &&
       (!configDefine || bodyCursor) &&
-      (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (bodyCursor && /^\s*$/.test(entryBefore))) &&
+      (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (entryCursor && /^\s*$/.test(entryBefore))) &&
       !stringPartAt(tree, documentCursorOffset)
     ) {
-      if (!bodyCursor && insideDefineTable(tree, documentCursorOffset)) {
+      if (!entryCursor && insideDefineTable(tree, documentCursorOffset)) {
         return buildCompletions();
       }
-      const blockPath = bodyCursor ? bodyCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
+      const blockPath = entryCursor ? entryCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
       addStructPropertyNameCompletions(
         completions,
         program,
@@ -3327,8 +3329,11 @@ const completionsAt = (
           braceDefine,
           blockPath,
           lineText.slice(position.character),
-          bodyCursor?.container.form !== "table",
+          entryCursor?.container.form !== "table",
         );
+      }
+      if (settingCursor && !inMethod) {
+        addConfigSettingCompletions(completions, config, settingCursor, documentCursorOffset, read);
       }
       const image = bodyCursor && braceDefine.type === "style" ? completions.get("image") : undefined;
       if (image) {
