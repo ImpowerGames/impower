@@ -155,18 +155,24 @@ interface LineProperty {
 
 function splitLineProperties(
   properties: DefineProperty[],
+  methodNodes: { name: string }[],
   ctx: LowerContext,
 ): { initial: DefineProperty[]; onLine: LineProperty[] } {
   const initial: DefineProperty[] = [];
   const onLine: LineProperty[] = [];
   const read = new Set<string>();
-  for (const prop of properties) {
+  const isWrittenAgain = (prop: DefineProperty, index: number) =>
+    !prop.key &&
+    (methodNodes.some((method) => method.name === prop.name) ||
+      properties.some((later, at) => at > index && !later.key && later.name === prop.name));
+  for (const [index, prop] of properties.entries()) {
     const locals = localsReadByProperty(prop.node, ctx);
     if (locals.size === 0) {
       initial.push(prop);
       continue;
     }
     for (const name of locals) read.add(name);
+    if (isWrittenAgain(prop, index)) continue;
     const start = prop.key ? null : withoutReadsOf(prop.expr, locals);
     if (start) initial.push({ ...prop, expr: start, value: null });
     onLine.push({
@@ -312,7 +318,7 @@ export function lowerLuauDefine(
     }
   }
 
-  const { initial, onLine } = splitLineProperties(properties, ctx);
+  const { initial, onLine } = splitLineProperties(properties, methodNodes, ctx);
   const { entries, cellBindings, named } = buildDefineEntries(
     initial,
     properties,

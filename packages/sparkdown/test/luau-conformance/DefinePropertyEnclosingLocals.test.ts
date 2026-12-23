@@ -179,6 +179,19 @@ describe("a property of a define written in a function", () => {
     });
   }
 
+  const REPEATS: [name: string, members: string[], read: string, expected: string][] = [
+    ["a later value that reads no local", ["n = a", "n = 1"], "thing.n", "1"],
+    ["a later value that reads a local", ["n = 1", "n = a"], "thing.n", "7"],
+    ["a later bracketed key", ["n = a", '["n"] = 1'], "thing.n", "1"],
+    ["a method", ["n = a", "function n() return 1 end"], "thing.n()", "1"],
+  ];
+  for (const [name, members, read, expected] of REPEATS) {
+    test(`gives a repeated name to ${name}`, (context) => {
+      const source = outer(["local a = v", "define thing {", ...members.map((line) => `  ${line}`), "}", `return ${read}`]);
+      expect(run(source, context)).toEqual(got(`Got ${expected}.`));
+    });
+  }
+
   test("reads the function's variable arguments", (context) => {
     const source = outer(
       ["define thing {", "  n = ...", "}", "return thing.n"],
