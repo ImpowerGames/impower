@@ -3,28 +3,42 @@ import { editDistance } from "./stringDistance";
 export const closeMatchDistance = (name: string): number =>
   Math.min(2, Math.floor(name.length / 3));
 
+export const closeMatches = (
+  name: string,
+  candidates: Iterable<string>,
+  measured?: () => void,
+): string[] => {
+  const bound = closeMatchDistance(name);
+  const matches = new Map<string, number>();
+  for (const candidate of candidates) {
+    if (
+      candidate === name ||
+      candidate.startsWith("$") ||
+      matches.has(candidate) ||
+      Math.abs(candidate.length - name.length) > bound
+    ) {
+      continue;
+    }
+    measured?.();
+    const distance = editDistance(name, candidate);
+    if (distance <= bound) {
+      matches.set(candidate, distance);
+    }
+  }
+  return [...matches].sort(([, a], [, b]) => a - b).map(([match]) => match);
+};
+
 export const closeMatch = (
   name: string,
   candidates: Iterable<string>,
   measured?: () => void,
 ): string | undefined => {
-  const bound = closeMatchDistance(name);
-  const matches = new Set<string>();
-  for (const candidate of candidates) {
-    if (
-      candidate !== name &&
-      !candidate.startsWith("$") &&
-      Math.abs(candidate.length - name.length) <= bound &&
-      (measured?.(), editDistance(name, candidate) <= bound)
-    ) {
-      matches.add(candidate);
-    }
-  }
-  return matches.size === 1 ? [...matches][0] : undefined;
+  const matches = closeMatches(name, candidates, measured);
+  return matches.length === 1 ? matches[0] : undefined;
 };
 
 export interface CloseMatchData {
-  closeMatch: { name: string; match: string };
+  closeMatch: { name: string; match: string; others?: string[] };
   expect: string;
 }
 
@@ -37,8 +51,12 @@ export const closeMatchData = (
   return match === undefined ? undefined : closeMatchDataOf(name, match);
 };
 
-export const closeMatchDataOf = (name: string, match: string): CloseMatchData => ({
-  closeMatch: { name, match },
+export const closeMatchDataOf = (
+  name: string,
+  match: string,
+  others: readonly string[] = [],
+): CloseMatchData => ({
+  closeMatch: { name, match, ...(others.length > 0 ? { others: [...others] } : {}) },
   expect: name,
 });
 
@@ -49,6 +67,14 @@ export const closeMatchOf = (
   return typeof found?.name === "string" && typeof found?.match === "string"
     ? { name: found.name, match: found.match }
     : undefined;
+};
+
+export const closeMatchesOf = (data: unknown): string[] => {
+  const closest = closeMatchOf(data);
+  const others = (data as Partial<CloseMatchData> | undefined)?.closeMatch?.others;
+  return closest
+    ? [closest.match, ...(Array.isArray(others) ? others.filter((other) => typeof other === "string") : [])]
+    : [];
 };
 
 export const expectedTextOf = (data: unknown): string | undefined => {

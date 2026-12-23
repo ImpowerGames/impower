@@ -23,6 +23,7 @@ import {
   linesClaimedBefore,
   MARK_COLUMN_RANK,
   markColumnTargetLeft,
+  mountMarkLayer,
   type GutterButtonMark,
   updateGutterButton,
 } from "../cm-gutter-button/gutterButton";
@@ -557,7 +558,7 @@ export const choiceMarkers = () => [
   layer({
     above: true,
     class: "cm-choice-markers",
-    mount: (dom) => dom.removeAttribute("aria-hidden"),
+    mount: mountMarkLayer,
     markers: markerElements,
     update: (update) =>
       update.docChanged ||

@@ -1,0 +1,257 @@
+import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import {
+  IGNORED_LIST_FIELD_CODE,
+  REDUNDANT_DECLARE_CODE,
+  UNKNOWN_PROPERTY_CODE,
+  type SparkDiagnostic,
+} from "@impower/sparkdown/src/compiler/types";
+import { describe, expect, test, vi } from "vitest";
+import { TextDocument } from "vscode-languageserver-textdocument";
+vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
+import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
+import { getCodeActions, type ActionableDiagnostic } from "../../src/utils/providers/getCodeActions";
+
+const MAIN = "file://proj/main.sd";
+const CODES = [UNKNOWN_PROPERTY_CODE, REDUNDANT_DECLARE_CODE, IGNORED_LIST_FIELD_CODE];
+
+const lines = (...text: string[]) => text.join("\n");
+
+const SPELL = lines(
+  "scene start",
+  "  A coin.",
+  "end",
+  "",
+  "define spell {",
+  "  power = 1",
+  "  [\"cast time\"] = 1",
+  "  school {",
+  "    element = \"fire\"",
+  "  }",
+  "  timing {",
+  "    duration = 1",
+  "    direction = 1",
+  "  }",
+  "  parts {",
+  "    slot = 1",
+  "    slop = 1",
+  "  }",
+  "}",
+  "",
+  "define spell.mine {",
+  "",
+);
+
+const spell = (...body: string[]) => SPELL + lines(...body, "}", "");
+
+const compile = (text: string) => {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    useBuiltinsPrelude: true,
+    definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS },
+    files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+  } as never);
+  return compiler.compile({ textDocument: { uri: MAIN } }).program;
+};
+
+const reported = (text: string): SparkDiagnostic[] =>
+  (compile(text).diagnostics?.[MAIN] ?? []).filter(({ code }) => CODES.includes(code as string));
+
+const only = (text: string): SparkDiagnostic => {
+  const found = reported(text);
+  expect(found).toHaveLength(1);
+  return found[0]!;
+};
+
+const fixes = (text: string, diagnostic: ActionableDiagnostic) => {
+  const document = TextDocument.create(MAIN, "sparkdown", 1, text);
+  return getCodeActions(document, [diagnostic]).map(({ title, kind, isPreferred, edit }) => ({
+    title,
+    kind,
+    preferred: isPreferred,
+    text: TextDocument.applyEdits(document, edit!.changes![MAIN]!),
+  }));
+};
+
+const quickfix = (title: string, preferred: boolean, text: string) => ({ title, kind: "quickfix", preferred, text });
+
+const offered = (...body: string[]) => fixes(spell(...body), only(spell(...body)));
+
+describe("the quick fixes of an unknown property", () => {
+  test("write `declare` before a property near no other", () => {
+    expect(offered("  zzqx = 1")).toEqual([
+      quickfix("Write `declare zzqx`", true, spell("  declare zzqx = 1")),
+    ]);
+  });
+
+  test("put the suggested name first, and `declare` after it", () => {
+    expect(offered("  powr = 2")).toEqual([
+      quickfix("Use power instead", true, spell("  power = 2")),
+      quickfix("Write `declare powr`", false, spell("  declare powr = 2")),
+    ]);
+  });
+
+  test("offer each close name, the closest preferred", () => {
+    expect(only(spell("  timing {", "    durction = 2", "  }")).message).toContain(
+      "Did you mean one of `duration`, `direction`?",
+    );
+    expect(offered("  timing {", "    durction = 2", "  }")).toEqual([
+      quickfix("Use duration instead", true, spell("  timing {", "    duration = 2", "  }")),
+      quickfix("Use direction instead", false, spell("  timing {", "    direction = 2", "  }")),
+      quickfix("Write `declare durction`", false, spell("  timing {", "    declare durction = 2", "  }")),
+    ]);
+  });
+
+  test("keep the order the type declares for names that are equally close", () => {
+    expect(offered("  parts {", "    slox = 2", "  }").map(({ title, preferred }) => [title, preferred])).toEqual([
+      ["Use slot instead", true],
+      ["Use slop instead", false],
+      ["Write `declare slox`", false],
+    ]);
+  });
+
+  test("write `declare` before a block and before a bracketed name", () => {
+    expect(offered("  hoard {", "    gold = 1", "  }")).toEqual([
+      quickfix("Write `declare hoard`", true, spell("  declare hoard {", "    gold = 1", "  }")),
+    ]);
+    expect(offered("  [\"z q\"] = 1")).toEqual([
+      quickfix("Write `declare [\"z q\"]`", true, spell("  declare [\"z q\"] = 1")),
+    ]);
+  });
+
+  test("replace a name with one that needs brackets, and a bracketed name with one that needs none", () => {
+    expect(offered("  cast_time = 2")[0]).toEqual(
+      quickfix("Use [\"cast time\"] instead", true, spell("  [\"cast time\"] = 2")),
+    );
+    expect(offered("  [\"powr\"] = 2")[0]).toEqual(quickfix("Use power instead", true, spell("  power = 2")));
+  });
+
+  test("offer only `declare`, not preferred, for a property that belongs in another block", () => {
+    expect(offered("  element = \"ice\"")).toEqual([
+      quickfix("Write `declare element`", false, spell("  declare element = \"ice\"")),
+    ]);
+  });
+
+  test("offer no `declare` inside a table, where it cannot be written", () => {
+    expect(offered("  school = { zzqx = 1 }")).toEqual([]);
+    expect(offered("  school = { elemnt = \"ice\" }")).toEqual([
+      quickfix("Use element instead", true, spell("  school = { element = \"ice\" }")),
+    ]);
+  });
+
+  test("clear the report, or name a property the type has", () => {
+    for (const body of [["  zzqx = 1"], ["  powr = 2"], ["  hoard {", "    gold = 1", "  }"], ["  [\"z q\"] = 1"]]) {
+      for (const { text } of offered(...body)) {
+        expect(reported(text)).toEqual([]);
+      }
+    }
+  });
+
+  test("are not offered once the name has been typed on", () => {
+    const text = spell("  powr = 2");
+    expect(fixes(spell("  powry = 2"), only(text))).toEqual([]);
+    const declared = spell("  zzqx = 2");
+    expect(fixes(spell("  zzqxy = 2"), only(declared))).toEqual([]);
+  });
+
+  test("are the same for a built-in type", () => {
+    const text = lines("scene start", "  A coin.", "end", "", "define animation.fade {", "  timing {", "    durration = 1", "  }", "}", "");
+    expect(fixes(text, only(text))).toEqual([
+      quickfix("Use duration instead", true, text.replace("durration", "duration")),
+      quickfix("Write `declare durration`", false, text.replace("durration", "declare durration")),
+    ]);
+  });
+});
+
+describe("the quick fix of a redundant `declare`", () => {
+  test("removes the word and the space after it", () => {
+    expect(offered("  declare power = 2")).toEqual([quickfix("Remove `declare`", true, spell("  power = 2"))]);
+    expect(offered("  declare \t power = 2")).toEqual([quickfix("Remove `declare`", true, spell("  power = 2"))]);
+    expect(offered("  declare school {", "    element = \"ice\"", "  }")).toEqual([
+      quickfix("Remove `declare`", true, spell("  school {", "    element = \"ice\"", "  }")),
+    ]);
+    expect(reported(spell("  power = 2"))).toEqual([]);
+  });
+
+  test("is not offered once the word is another", () => {
+    expect(fixes(spell("  declared = 2"), only(spell("  declare power = 2")))).toEqual([]);
+  });
+});
+
+describe("a property quick fix", () => {
+  test("is not offered for a property a list ignores", () => {
+    const text = lines(
+      "scene start",
+      "  A coin.",
+      "end",
+      "",
+      "define animation.pulse {",
+      "  keyframes {",
+      "    {",
+      "      opacity = 0",
+      "    }",
+      "    easing = \"ease-in\"",
+      "  }",
+      "}",
+      "",
+    );
+    const ignored = only(text);
+    expect(ignored.code).toBe(IGNORED_LIST_FIELD_CODE);
+    expect(fixes(text, ignored)).toEqual([]);
+  });
+
+  test.each([
+    [["  powr = 2"]],
+    [["  zzqx = 2"]],
+    [["  declare power = 2"]],
+    [["  timing {", "    durction = 2", "  }"]],
+    [["  school = { zzqx = 1 }"]],
+  ])("comes from the diagnostic's data, whatever its message says: %j", (body) => {
+    const text = spell(...body);
+    const diagnostic = only(text);
+    const written = fixes(text, diagnostic);
+    expect(fixes(text, { ...diagnostic, message: "Reworded." })).toEqual(written);
+    expect(fixes(text, { ...diagnostic, message: { kind: "markdown", value: "Reworded." } })).toEqual(written);
+    expect(fixes(text, { ...diagnostic, data: undefined })).toEqual([]);
+  });
+
+  test("is carried in the diagnostic's data, by offset, for a client that asks for no code actions", () => {
+    const text = spell("  powr = 2", "  declare power = 2");
+    const program = compile(text);
+    const workspace = Object.create(SparkdownLanguageServerWorkspace.prototype) as SparkdownLanguageServerWorkspace;
+    const documents = new SparkdownDocumentRegistry([]);
+    documents.add({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text } });
+    Object.assign(workspace, { _documents: documents, _watchedFiles: new Map() });
+    const sent = workspace.getDiagnostics(program, MAIN).filter(({ code }) => CODES.includes(code as string));
+    const name = text.indexOf("powr");
+    const word = text.lastIndexOf("declare");
+    expect(sent.map(({ data }) => data)).toEqual([
+      [
+        {
+          name: "Use power instead",
+          done: "Changed to power.",
+          expect: "powr",
+          kind: "name",
+          changes: [{ from: name, to: name + "powr".length, insert: "power" }],
+        },
+        {
+          name: "Write `declare powr`",
+          done: "Changed to `declare powr`.",
+          expect: "powr",
+          kind: "name",
+          changes: [{ from: name, to: name, insert: "declare " }],
+        },
+      ],
+      [
+        {
+          name: "Remove `declare`",
+          done: "Removed `declare`.",
+          expect: "declare",
+          kind: "name",
+          changes: [{ from: word, to: word + "declare ".length, insert: "" }],
+        },
+      ],
+    ]);
+  });
+});
