@@ -5,6 +5,7 @@ export interface PaintPlace {
   order: number;
   positioned: boolean;
   stacks: boolean;
+  context: boolean;
   blends: boolean;
 }
 
@@ -23,7 +24,7 @@ interface Slot extends Painted {
 
 type At = Pick<PaintPlace, "z" | "order" | "positioned"> & { index: number };
 
-const NOWHERE: PaintPlace = { z: 0, order: 0, positioned: false, stacks: false, blends: false };
+const NOWHERE: PaintPlace = { z: 0, order: 0, positioned: false, stacks: false, context: false, blends: false };
 
 const RELATIVE: Readonly<Record<string, string>> = {
   position: "relative",
@@ -50,6 +51,8 @@ const LAYERS: Readonly<Record<string, RegExp>> = {
   willChange: /^(?!.*(?:opacity|transform|translate|rotate|scale|filter|perspective|clip-path|mask|mix-blend-mode|isolation|position|z-index))/,
 };
 
+const ANCHORS = ["transform", "translate", "rotate", "scale", "filter", "backdropFilter", "perspective", "contain"] as const;
+
 const layersAtRest = (el: HTMLElement, style: CSSStyleDeclaration): boolean => {
   const names = Object.keys(LAYERS).filter((name) => !LAYERS[name]!.test(String(style[name as "opacity"] ?? "")));
   if (names.length === 0) {
@@ -71,11 +74,13 @@ export const paintPlace = (el: HTMLElement): PaintPlace => {
   const item = el.parentElement != null && /flex|grid/.test(view.getComputedStyle(el.parentElement).display);
   const stacks = placed || item;
   const z = stacks ? Number.parseInt(style.zIndex, 10) : Number.NaN;
+  const context = !Number.isNaN(z) || /^(?:fixed|sticky)$/.test(style.position) || layersAtRest(el, style);
   return {
     z: z || 0,
     order: (item && !free && Number.parseInt(style.order, 10)) || 0,
-    positioned: placed || !Number.isNaN(z) || layersAtRest(el, style),
+    positioned: placed || context,
     stacks,
+    context,
     blends: !LAYERS["mixBlendMode"]!.test(style.mixBlendMode ?? ""),
   };
 };
@@ -83,16 +88,40 @@ export const paintPlace = (el: HTMLElement): PaintPlace => {
 const compare = (a: At, b: At): number =>
   a.z - b.z || Number(a.positioned) - Number(b.positioned) || a.order - b.order || a.index - b.index;
 
-const holdsPlaced = (el: HTMLElement): boolean => {
-  const view = el.ownerDocument.defaultView;
-  return Array.from(el.querySelectorAll<HTMLElement>("*")).some(
-    (inner) =>
-      inner.offsetParent != null &&
-      !el.contains(inner.offsetParent) &&
-      !inner.hasAttribute(LEAVING_ATTRIBUTE) &&
-      view?.getComputedStyle(inner).position === "absolute",
-  );
-};
+const styleOf = (el: HTMLElement, pseudo?: string): CSSStyleDeclaration => el.ownerDocument.defaultView!.getComputedStyle(el, pseudo);
+
+const decorations = (el: HTMLElement): CSSStyleDeclaration[] =>
+  ["::before", "::after"].map((name) => styleOf(el, name)).filter(({ content }) => !/^(?:none|normal|)$/.test(content));
+
+const anchors = (style: CSSStyleDeclaration): boolean =>
+  style.position !== "static" || ANCHORS.some((name) => !LAYERS[name]!.test(String(style[name] ?? "")));
+
+const holdsPlaced = (el: HTMLElement): boolean =>
+  [el, ...Array.from(el.querySelectorAll<HTMLElement>("*"))].some((inner) => {
+    const own = inner === el;
+    if (!own && (inner.offsetParent == null || el.contains(inner.offsetParent) || inner.hasAttribute(LEAVING_ATTRIBUTE))) {
+      return false;
+    }
+    const style = styleOf(inner);
+    const placed = !own && style.position === "absolute";
+    return placed || (!anchors(style) && decorations(inner).some(({ position }) => position === "absolute"));
+  });
+
+const paints = (style: CSSStyleDeclaration): boolean =>
+  !/^(?:transparent|rgba\(.*,\s*0\)|.*\/\s*0\s*\)|)$/.test(style.backgroundColor) ||
+  !/^(?:none|)$/.test(style.backgroundImage) ||
+  !/^(?:none|)$/.test(style.boxShadow) ||
+  /[1-9]/.test(style.borderWidth);
+
+const paintsBehind = (el: HTMLElement | null): boolean =>
+  el != null && !paintPlace(el).context && (paints(styleOf(el)) || paintsBehind(el.parentElement));
+
+const placesIn = (el: HTMLElement): Painted[] =>
+  Array.from(el.children as HTMLCollectionOf<HTMLElement>).map((child) => ({ el: child, place: paintPlace(child) }));
+
+const sinks = (el: HTMLElement, children: readonly Painted[]): boolean =>
+  decorations(el).some(({ zIndex }) => Number.parseInt(zIndex, 10) < 0) ||
+  children.some((child) => child.place.z < 0 || (!child.place.context && sinks(child.el, placesIn(child.el))));
 
 const wanted = (children: readonly Painted[]): Slot[] => {
   const natural = children.map((child, index): Slot => ({ ...child, index }));
@@ -140,7 +169,7 @@ export const paintStyles = (parent: HTMLElement, children: readonly Painted[]): 
     }
     last = raised;
   }
-  if (layered && !children.some(({ place }) => place.blends)) {
+  if (layered && !children.some(({ place }) => place.blends) && !(paintsBehind(parent) && sinks(parent, children))) {
     styles.set(parent, { isolation: "isolate" });
   }
   return styles;

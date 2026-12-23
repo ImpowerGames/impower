@@ -230,6 +230,8 @@ interface Siblings {
   back?: string;
   badge?: string;
   order?: string[];
+  arriving?: string;
+  around?: string;
 }
 
 const BEFORE = ({
@@ -238,6 +240,8 @@ const BEFORE = ({
   back = "z_index = -1",
   badge = 'position = "absolute" top = "0" left = "0"',
   order = ["dialogue #clear", "action #clear", "badge"],
+  arriving = "",
+  around = "",
 }: Siblings) => `${PEOPLE}
 layout main {
   frame {
@@ -291,7 +295,10 @@ define style.dialogue {
   opacity = 1
   transition = "opacity 0.15s linear"
   (@initial) { opacity = 0 }
+  ${arriving}
 }
+
+${around}
 
 define style.action {
   ${words}
@@ -840,6 +847,53 @@ describe("in Chromium, a line starts what it removes and what it adds together (
         [...document.querySelectorAll<HTMLElement>("#game-ui .frame, #game-ui .frame > *")].map(({ style }) => style.zIndex + style.isolation + style.position),
       );
       expect(styles.join("")).toBe("");
+    });
+  }, 120_000);
+
+  test.each<[string, Siblings, number[]]>([
+    ["the box's own background", { ...STATIC, frame: 'display = "block" background = "rgb(120, 130, 140)"' }, [120, 130, 140]],
+    [
+      "the background of a box further out",
+      { ...STATIC, frame: 'display = "block"', around: 'define style.main { background = "rgb(120, 130, 140)" }' },
+      [120, 130, 140],
+    ],
+    [
+      "the box's own background, drawn with `(@before)`",
+      {
+        ...STATIC,
+        back: 'display = "none"',
+        frame: `display = "block" background = "rgb(120, 130, 140)"
+  (@before) { content = "''" position = "absolute" inset = "0" z_index = -1 background = "rgb(0, 0, 90)" }`,
+      },
+      [120, 130, 140],
+    ],
+  ])("an underlay with a negative `z_index` stays behind %s while something leaves", async (_name, siblings, colour) => {
+    await inPage(BEFORE(siblings), async (page) => {
+      const beside = await page.evaluate(() => {
+        const { right, top, width } = document.querySelector("#game-ui .frame")!.getBoundingClientRect();
+        return { x: right - (20 * width) / 300, y: top + (60 * width) / 300 };
+      });
+      expect(await pixelAt(page, beside.x, beside.y)).toEqual(colour);
+      await call(page, "press", [], 1);
+      const { x, y, old } = await call<{ x: number; y: number; old: number }>(page, "freezeWhenOver", ".action", ".dialogue");
+      expect(old).toBeGreaterThan(0.5);
+      expect(await pixelAt(page, x, y)).toEqual([0, 128, 0]);
+      expect(await pixelAt(page, beside.x, beside.y)).toEqual(colour);
+    });
+  }, 120_000);
+
+  test.each(["dialogue", "text"])("a decoration that `%s` places against the box around it keeps its corner while something leaves", async (name) => {
+    const decoration = `(@before) { content = "''" position = "absolute" top = "0" right = "0" width = "30px" height = "30px" background = "rgb(255, 0, 255)" }`;
+    const arriving = name === "dialogue" ? decoration : `(> text) { position = "static" ${decoration} }`;
+    await inPage(BEFORE({ ...STATIC, arriving }), async (page) => {
+      await call(page, "press", [], 1);
+      const { old } = await call<{ old: number }>(page, "freezeWhenOver", ".action", ".dialogue");
+      expect(old).toBeGreaterThan(0.5);
+      const corner = await page.evaluate(() => {
+        const { right, top, width } = document.querySelector("#game-ui .frame")!.getBoundingClientRect();
+        return { x: right - (15 * width) / 300, y: top + (15 * width) / 300 };
+      });
+      expect(await pixelAt(page, corner.x, corner.y)).toEqual([255, 0, 255]);
     });
   }, 120_000);
 
