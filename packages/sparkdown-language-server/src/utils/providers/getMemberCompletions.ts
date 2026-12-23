@@ -175,7 +175,7 @@ const givesType = (node: SyntaxNode): boolean => {
 
 const isCallArguments = (tree: Tree, list: SyntaxNode, read: Read): boolean => {
   const end = codeEndBefore(tree, list.from, read);
-  if (read(end, list.from).includes("\n")) return false;
+  if (list.name === "LuauParenthetical" && read(end, list.from).includes("\n")) return false;
   let literal: SyntaxNode | null = null;
   for (let node: SyntaxNode | null = tree.resolveInner(end, -1); node && node.to <= list.from; node = node.parent) {
     if (CALLEES.has(node.name)) return true;
