@@ -378,11 +378,12 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
       name: declaration.isRefusedStore ? null : name,
       assignment: declaration,
     });
-    (current.source.objects as ParsedObject[]).push(declaration.expression);
+    const values = [declaration.expression, ...declaration.discarded];
+    (current.source.objects as ParsedObject[]).push(...values);
     const last = current.source.bodies?.at(-1);
-    const bodies = holdsDivertTarget(declaration.expression)
+    const bodies = values.some(holdsDivertTarget)
       ? functionBodiesOf(
-          [declaration.expression],
+          values,
           record,
           last ? last.firstLine + last.span : record.line,
         )

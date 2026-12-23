@@ -69,6 +69,33 @@ describe("a store whose name is refused as a duplicate evaluates its values", ()
   });
 });
 
+describe("a function among a store's values after its last name", () => {
+  it.for<[string, string, number, string]>([
+    ["of a declared name", "store b = 5, function() return bump() end", 0, "Value 0 1 5.\n"],
+    ["of a declared name, called", "store b = 5, (function() return bump() end)()", 0, "Value 1 1 5.\n"],
+    ["of a refused name", "store b, a = 5, 6, function() return bump() end", 1, "Value 0 1 5.\n"],
+    [
+      "beside a function the name is given",
+      "store b = (function() return bump() end)(), (function() return bump() end)()",
+      0,
+      "Value 2 1 6.\n",
+    ],
+  ])("%s", ([_, stores, errors, expected], context) => {
+    const text = script(stores);
+    expect(duplicates(text)).toHaveLength(errors);
+    expect(compileScript(text).program.chunks === undefined).toBe(false);
+    expect(play(text, context)).toEqual([expected]);
+  });
+
+  it("is built again when an edit changes it", () => {
+    const session = programSession(script("store b = 5, (function() return bump() end)()"));
+    const edited = session.edit("(function() return bump() end)()", "(function() return pair() end)()");
+    const cold = compileScript(session.text).program;
+    expect(errorsOf(session.program)).toEqual([]);
+    expect(describeRoot(edited)).toEqual(describeRoot(cold.chunks!));
+  });
+});
+
 describe("an issue a refused store's value raises", () => {
   const TRIGGER =
     'function trigger()\n  display({text = "A", continues = true})\n  return 0\nend\n';
