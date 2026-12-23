@@ -27,7 +27,7 @@ const fades = (...names: string[]) =>
     .join("\n");
 
 const NO_BOX = `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 `;
 
@@ -110,7 +110,7 @@ layout main {
 `;
 
 const PANEL = `define config.ui {
-  views_initial = { "main", "panel" }
+  layouts_initial = { "main", "panel" }
 }
 
 ${fades("panel", "note")}

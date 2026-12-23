@@ -254,7 +254,7 @@ end
 
 const CLOSES = `${PEOPLE}
 define config.ui {
-  views_initial = { "main", "panel" }
+  layouts_initial = { "main", "panel" }
 }
 
 layout main {

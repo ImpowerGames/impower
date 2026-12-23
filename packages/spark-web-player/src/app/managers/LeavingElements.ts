@@ -238,7 +238,7 @@ export class LeavingElements {
       return Math.round((inner + insets) * LAYOUT_UNITS) / LAYOUT_UNITS;
     };
     leaver.scale = scale;
-    leaver.unstacked = style.position === "static" && !/flex|grid/.test(view.getComputedStyle(parent).display);
+    leaver.unstacked = style.position === "static" && !/flex|grid/.test(view!.getComputedStyle(parent).display);
     leaver.size = { width: across("width"), height: across("height") };
     leaver.spot = this.spotOf(el, parent, scale);
     return leaver;
