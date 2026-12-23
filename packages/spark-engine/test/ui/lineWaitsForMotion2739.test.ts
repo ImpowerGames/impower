@@ -30,7 +30,7 @@ define style.action {
   (@hide) { opacity = 0 }
 }
 
-view main {
+layout main {
   portrait #clear {
     image
   }
@@ -332,7 +332,7 @@ define style.action {
   (@hide) { opacity = 0 }
 }
 
-view main {
+layout main {
   portrait #clear {
     image
   }
@@ -341,7 +341,7 @@ view main {
   }
 }
 
-view menu {
+layout menu {
   panel {
     text "Menu"
   }
@@ -606,7 +606,7 @@ describe("a stream entry arriving with its line (#2739)", () => {
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   thread {
     stream {
       template.dialogue.bubble { text }

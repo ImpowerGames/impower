@@ -35,7 +35,9 @@ import {
   type HeaderEntry,
   KEYFRAMES_KEY,
   keyframesFromPositionKeys,
+  type LooseEntry,
   newSource,
+  reportIgnoredFields,
   type SourceSpan,
   type StructSource,
 } from "./structSource";
@@ -67,7 +69,7 @@ interface Evaluated {
   value: Record<string, unknown> | unknown[];
   headers: HeaderEntry[];
   hasArrayItems: boolean;
-  loose: { key: string; span: SourceSpan }[];
+  loose: LooseEntry[];
 }
 
 type ScalarReading = "typed" | "style" | "literal";
@@ -342,7 +344,7 @@ function evaluateNamedField(
   state: {
     obj: Record<string, unknown>;
     headers: HeaderEntry[];
-    loose: { key: string; span: SourceSpan }[];
+    loose: LooseEntry[];
     source: StructSource;
   },
   defaults: unknown,
@@ -389,7 +391,7 @@ function evaluateNamedField(
   source.keys.set(key, keySpan);
   source.lines.set(key, line);
   source.values.set(key, field.value.span);
-  loose.push({ key, span: line });
+  loose.push({ key, keySpan, span: line });
 }
 
 function evaluate(
@@ -401,7 +403,7 @@ function evaluate(
 ): Evaluated {
   const obj: Record<string, unknown> = {};
   const headers: HeaderEntry[] = [];
-  const loose: { key: string; span: SourceSpan }[] = [];
+  const loose: LooseEntry[] = [];
   const source = newSource(containerLine);
   const literalItems = evalCtx.options.literalListKeys?.has(containerKey) ?? false;
   let arr: unknown[] | null = null;
@@ -415,6 +417,8 @@ function evaluate(
     }
   }
   const value = arr ?? obj;
+  const read = { value, headers, hasArrayItems: arr !== null, loose };
   evalCtx.sources.set(value, source);
-  return { value, headers, hasArrayItems: arr !== null, loose };
+  reportIgnoredFields(containerKey, read, source, evalCtx.ctx, evalCtx.diagnostics);
+  return read;
 }

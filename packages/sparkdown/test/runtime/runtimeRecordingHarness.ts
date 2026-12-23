@@ -16,6 +16,7 @@ export {
   cueText,
   directiveText,
   displayRouting,
+  playPicking,
   runToEnd,
   shownParts,
 } from "./runtimeTestHarness";

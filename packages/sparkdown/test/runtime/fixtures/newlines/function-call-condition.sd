@@ -1,5 +1,3 @@
-external TRUE()
-
 scene start
   Phrase 1
   if TRUE() then

@@ -1,13 +1,13 @@
 # Interface
 
-A `layout hud { … }` in prose is left alone.
+A `view hud { … }` in prose is left alone.
 
 ```sparkdown
 screen menu {
   slot
 }
 
-layout home in menu {
+view home in menu {
   text "Hi"
 }
 ```
@@ -15,15 +15,15 @@ layout home in menu {
 - In a list:
 
   ```
-  layout hud {
+  view hud {
     text "Hi"
   }
   ```
 
 ```
-layout engine
+view engine
 ```
 
 ```ts
-const source = "layout hud {";
+const source = "view hud {";
 ```

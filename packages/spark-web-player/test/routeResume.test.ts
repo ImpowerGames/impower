@@ -1,4 +1,5 @@
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
+import { RoutePlanner } from "@impower/spark-engine/src/game/core/route/RoutePlanner";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { SymbolKind } from "@impower/sparkdown/src/program/ProgramSymbols";
@@ -362,21 +363,21 @@ function expectSameAnswer(
 
 function watchSearches() {
   const calls: { resumed: boolean }[] = [];
-  const planRoute = Game.planRoute.bind(Game);
-  vi.spyOn(Game, "planRoute").mockImplementation(((...args: unknown[]) => {
+  const planRoute = RoutePlanner.planRoute.bind(RoutePlanner);
+  vi.spyOn(RoutePlanner, "planRoute").mockImplementation(((...args: unknown[]) => {
     const budget = args[4] as { resumeFrom?: unknown } | undefined;
     calls.push({ resumed: budget?.resumeFrom != null });
-    return planRoute(...(args as Parameters<typeof Game.planRoute>));
+    return planRoute(...(args as Parameters<typeof RoutePlanner.planRoute>));
   }) as never);
   return calls;
 }
 
 function watchReplays() {
   const calls: { fromStep: number; checkpoint: number }[] = [];
-  const proto = Game.prototype as unknown as Record<string, any>;
+  const proto = RoutePlanner.prototype as unknown as Record<string, any>;
   const simulateRoute = proto["simulateRoute"]!;
   vi.spyOn(proto, "simulateRoute").mockImplementation(function (
-    this: Game,
+    this: RoutePlanner,
     route: RoutePlan,
     fromStep = 0,
     fromCheckpoint?: number,
