@@ -398,7 +398,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
     120_000,
   );
 
-  test("the preview on a line, a step back and a loaded save show nothing that is leaving", async () => {
+  test("the preview on a line, a step back to a checkpoint and a loaded save show nothing that is leaving", async () => {
     await inPage(
       OUTLASTS,
       async (page) => {

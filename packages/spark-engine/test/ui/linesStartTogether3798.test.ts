@@ -76,6 +76,22 @@ layout main {
 }
 `;
 
+const MATCH = `${NO_BOX}
+store place = "inside"
+
+${fades("lamp", "moon")}
+
+layout main {
+  match place do
+    case "inside"
+      lamp { text "Lamp" }
+    case "outside"
+      moon { text "Moon" }
+  end
+  caption #clear { text }
+}
+`;
+
 const LIST = `${NO_BOX}
 store items = {1, 2, 3}
 
@@ -245,6 +261,18 @@ const SWAPS: Swap[] = [
       const leaving = ids(h, "plate");
       setGlobal(h.game.vm, "shown", true);
       return { h, leaving, line: { text: words("Two.") }, arriving: () => ids(h, "badge") };
+    },
+  },
+  {
+    name: "the content of a `match`",
+    removes: true,
+    start: async () => {
+      const h = await open(MATCH);
+      await play(h, { text: words("One.") });
+      await settle(h);
+      const leaving = ids(h, "lamp");
+      setGlobal(h.game.vm, "place", "outside");
+      return { h, leaving, line: { text: words("Two.") }, arriving: () => ids(h, "moon") };
     },
   },
   {
