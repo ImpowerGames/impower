@@ -223,5 +223,5 @@ export function cloneTypeFun(typeFun: TypeFun, cloneState: TypeCloner): TypeFun 
 
   const type = cloneState.clone(typeFun.type);
 
-  return new TypeFun(type, typeParams, typePackParams, typeFun.definitionLocation);
+  return new TypeFun(type, typeParams, typePackParams, typeFun.definitionLocation, typeFun.declaresTypeFunction);
 }
