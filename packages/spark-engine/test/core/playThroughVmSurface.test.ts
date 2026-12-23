@@ -1,6 +1,6 @@
 import { plainText } from "@impower/sparkdown/src/display/storyParts";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, test, vi } from "vitest";
@@ -262,20 +262,12 @@ const internalsImportedBy = (text: string): string[] =>
 
 const sourceOf = (file: string): string => readFileSync(join(CORE, file), "utf8");
 
+const CORE_FILES = readdirSync(CORE, { recursive: true, encoding: "utf8" })
+  .filter((name) => name.endsWith(".ts"))
+  .map((name) => name.replaceAll(sep, "/"));
+
 describe("play, choices, endings and checkpoints reach the story VM through its surface", () => {
-  test.each([
-    "classes/CheckpointStore.ts",
-    "classes/Game.ts",
-    "classes/RuntimeState.ts",
-    "debug/BreakpointRegistry.ts",
-    "debug/DebugInspector.ts",
-    "execution/RunHistoryController.ts",
-    "program/ProgramView.ts",
-    "route/PreviewRoutePresenter.ts",
-    "saves/GameSaveStore.ts",
-    "saves/SaveValueEditor.ts",
-    "utils/storyPositions.ts",
-  ])("%s imports no module of the VM's internals", (file) => {
+  test.each(CORE_FILES)("%s imports no module of the VM's internals", (file) => {
     expect(internalsImportedBy(sourceOf(file))).toEqual([]);
   });
 
@@ -418,7 +410,7 @@ describe("what the game hears of its story outside the VM's runs", () => {
     expect(route).not.toBeNull();
     game.patchAndSimulateRoute(route!);
     expect(game.simulation).toBe("success");
-    expect(game._routeUnrepeatable).toBe(true);
+    expect(game._planner._routeUnrepeatable).toBe(true);
   });
 
   test("keeps the condition a store's initializer evaluates in the record of a route it replays", () => {

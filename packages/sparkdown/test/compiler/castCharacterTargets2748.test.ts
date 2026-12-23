@@ -24,7 +24,7 @@ define character.nobody {
   name = "NOBODY"
 }
 
-view main {
+layout main {
   stage {
     cast {
       template.actor {
@@ -81,7 +81,7 @@ end
   });
 
   test("a name that is both a layer and a character warns that the layer is used", () => {
-    const found = diagnostics(`view extra {
+    const found = diagnostics(`layout extra {
   mia { image }
 }
 

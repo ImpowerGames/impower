@@ -14,10 +14,9 @@ import type { Standing } from "@impower/sparkdown/src/vm";
 import type { ElementNode, StreamNode } from "@impower/sparkdown/src/compiler/types";
 import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
-import type { Game } from "../Game";
 import { streamKey, writesWords, type StreamAt } from "../../../modules/ui/utils/streamTemplate";
 import type { LiveValue } from "../../../modules/ui/utils/templatedScopes";
-import { layoutEvents, routeLine } from "./textLayouts";
+import { layoutEvents, routeLine, type GameStage } from "./textLayouts";
 
 export interface RefusedSetting {
   name: StreamPropName;
@@ -57,7 +56,7 @@ const streamLayouts = new WeakMap<object, { all: string[]; live: string[] }>();
 
 const NO_LAYOUTS = { all: [], live: [] };
 
-function layoutsWithStreams(game: Game): { all: string[]; live: string[] } {
+function layoutsWithStreams(game: GameStage): { all: string[]; live: string[] } {
   const sparkle = game.program?.sparkle;
   if (!sparkle) {
     return NO_LAYOUTS;
@@ -74,7 +73,7 @@ function layoutsWithStreams(game: Game): { all: string[]; live: string[] } {
   return found;
 }
 
-export function liveSettingLayouts(game: Game): string[] {
+export function liveSettingLayouts(game: GameStage): string[] {
   const { live } = layoutsWithStreams(game);
   if (live.length === 0) {
     return live;
@@ -115,13 +114,13 @@ export function readSettings(
 
 export const streamSettings = (node: ElementNode): StreamSettings => readSettings(node, () => undefined).settings;
 
-const showsWords = (game: Game, routed: Instructions): boolean =>
+const showsWords = (game: GameStage, routed: Instructions): boolean =>
   writesWords(routed.text, game.context?.config?.["interpreter"]?.fallbacks?.text_cue);
 
-const takesLine = (game: Game, { node, at }: Pick<StreamGathering, "node" | "at">, routed: Instructions): boolean =>
+const takesLine = (game: GameStage, { node, at }: Pick<StreamGathering, "node" | "at">, routed: Instructions): boolean =>
   game.module.ui.scopes.forLine(routed, () => game.module.ui.streams.templateFor(node, routed, at) >= 0);
 
-function routeAhead(game: Game, beat: Instructions, prior?: readonly LayoutInstruction[]): Instructions {
+function routeAhead(game: GameStage, beat: Instructions, prior?: readonly LayoutInstruction[]): Instructions {
   const { scopes } = game.module.ui;
   const routed = scopes.forLine(beat, () => routeLine(game, beat, prior));
   scopes.sameLine(routed, beat);
@@ -151,16 +150,16 @@ const stopsAfter = (beat: Instructions): boolean => Boolean(beat.hold) || (beat.
 const pending = (beat: Instructions): boolean =>
   !beat.text && !beat.load && !beat.cutscene && !(beat.choices?.length ?? 0);
 
-export function linesGathered(game: Game): number {
+export function linesGathered(game: GameStage): number {
   const beats = game.module.interpreter.queuedBeats;
   const last = beats.at(-1);
   return last && liveSettingLayouts(game).length > 0 ? beats.length - (pending(last) ? 1 : 0) : 0;
 }
 
 export function gathersAhead(
-  game: Game,
+  game: GameStage,
   status: Standing["status"],
-  simulation: Game["simulation"],
+  simulating: boolean,
   firstCounted: boolean,
 ): boolean {
   const live = liveSettingLayouts(game).length > 0;
@@ -168,12 +167,12 @@ export function gathersAhead(
     return true;
   }
   return (
-    (live || simulation !== "simulating") &&
+    (live || !simulating) &&
     streamRun(game, game.module.interpreter.queuedBeats, firstCounted).open
   );
 }
 
-function runLines(game: Game, beats: readonly Instructions[]): (index: number) => RunLine {
+function runLines(game: GameStage, beats: readonly Instructions[]): (index: number) => RunLine {
   const lines: RunLine[] = [];
   return (index) => {
     for (let at = lines.length; at <= index; at += 1) {
@@ -189,7 +188,7 @@ function runLines(game: Game, beats: readonly Instructions[]): (index: number) =
 }
 
 function gatheringOf(
-  game: Game,
+  game: GameStage,
   beats: readonly Instructions[],
   line: (index: number) => RunLine,
   layout: string,
@@ -271,7 +270,7 @@ const restarts = (own: LayoutInstruction[], layout: string): boolean =>
       (event.control === ViewVerb.clear || event.control === ViewVerb.close),
   );
 
-function layoutsRead(game: Game, { own, after }: RunLine): string[] {
+function layoutsRead(game: GameStage, { own, after }: RunLine): string[] {
   const opened = game.module.ui.openedLayoutsAfter(after);
   const closed = own.filter((event) => event.control === ViewVerb.close).map((event) => event.name);
   const { live } = layoutsWithStreams(game);
@@ -279,7 +278,7 @@ function layoutsRead(game: Game, { own, after }: RunLine): string[] {
 }
 
 function openingLanes(
-  game: Game,
+  game: GameStage,
   first: Instructions,
   restarted: boolean,
   { streams, taking }: GatheredLine,
@@ -309,7 +308,7 @@ function openingLanes(
 }
 
 export function streamRun(
-  game: Game,
+  game: GameStage,
   beats: readonly Instructions[],
   firstCounted = false,
 ): StreamRun {
@@ -404,7 +403,7 @@ const advancesBy = (lanes: readonly StreamLane[], beat: Instructions): boolean =
   !(beat.choices?.length ?? 0);
 
 export function advancesInStream(
-  game: Game,
+  game: GameStage,
   beat: Instructions,
   queued: readonly Instructions[],
 ): boolean {
@@ -413,7 +412,7 @@ export function advancesInStream(
 }
 
 export function markRun(
-  game: Game,
+  game: GameStage,
   beat: Instructions,
   queued: readonly Instructions[],
   firstCounted = false,

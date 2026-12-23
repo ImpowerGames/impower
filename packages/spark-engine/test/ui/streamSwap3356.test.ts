@@ -11,7 +11,7 @@ define character.SAM {
   name = "SAM"
 }
 
-view phone {
+layout phone {
   handset {
     stream.thread #advance=auto #pause=0.2s ${props} {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -280,7 +280,7 @@ describe("a send into a `#replace=run` stream sends the next page to the player 
       "[[open note]]\nMIA [receive]: one\nMIA [receive]: two\nSAM [send]: reply >\n[[close note]] MIA [receive]: three >",
     ).replace(
       "define style.draft {",
-      "view note {\n  memo {\n    text \"memo\"\n  }\n}\n\ndefine style.note {\n  (@hide) { opacity = 0 }\n}\n\ndefine style.draft {",
+      "layout note {\n  memo {\n    text \"memo\"\n  }\n}\n\ndefine style.note {\n  (@hide) { opacity = 0 }\n}\n\ndefine style.draft {",
     );
     const h = await startHeld(script, "reply");
     await pressHeld(h);

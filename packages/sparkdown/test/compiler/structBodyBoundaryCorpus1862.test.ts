@@ -37,7 +37,7 @@ const HEADER_SHAPED_ENTRIES = [
   "}",
 ];
 
-const PINNED = ["view", "component", "screen"].flatMap(
+const PINNED = ["layout", "component", "screen"].flatMap(
   (keyword) => [
     bodyProbe("header-shaped entries", keyword, HEADER_SHAPED_ENTRIES),
     ...HEADER_SHAPED_ENTRIES.filter((entry) => entry !== "}" && !entry.endsWith("{")).map(

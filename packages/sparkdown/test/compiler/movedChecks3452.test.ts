@@ -255,7 +255,7 @@ describe("finding the function or branch a builtin's name declares in a long scr
 });
 
 describe("the statements a change to the views evaluates (#3452)", () => {
-  const VIEW = lines("view tray {", "  text clock", "  text gauge", "}");
+  const VIEW = lines("layout tray {", "  text clock", "  text gauge", "}");
   const scene = (name: string, ...body: string[]) => ["", `scene ${name}`, ...body.map((line) => `  ${line}`), "end"];
   const STORY = lines(
     ...scene("start", "Hi."),

@@ -59,7 +59,7 @@ const playWatched = async (source: string, line: number) => {
   await h.ready;
   h.reset();
   const game = h.game as any;
-  game._executionStepLimit = STEP_LIMIT;
+  game._runner._executionStepLimit = STEP_LIMIT;
   game.setStartFrom({ file: MAIN_URI, line }, "first");
   game.start();
   heard.length = 0;

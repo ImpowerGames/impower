@@ -2,7 +2,7 @@ import ts from "typescript";
 
 const STORY_MEMBERS = ["story", "programStory"];
 
-export const storyReachesIn = (text: string, methods: readonly string[]): string[] => {
+export const storyReachesIn = (text: string): string[] => {
   const file = ts.createSourceFile("Game.ts", text, ts.ScriptTarget.Latest, true);
   const reached: string[] = [];
   const holders = (body: ts.Node): Set<string> => {
@@ -57,16 +57,14 @@ export const storyReachesIn = (text: string, methods: readonly string[]): string
     }
     ts.forEachChild(node, (child) => visit(child, method, held));
   };
-  const walk = (node: ts.Node) => {
-    if (
-      (ts.isMethodDeclaration(node) || ts.isPropertyDeclaration(node)) &&
-      ts.isIdentifier(node.name) &&
-      methods.includes(node.name.text)
-    ) {
-      visit(node, node.name.text, holders(node));
+  for (const statement of file.statements) {
+    if (!ts.isClassDeclaration(statement)) {
+      visit(statement, "module", holders(statement));
+      continue;
     }
-    ts.forEachChild(node, walk);
-  };
-  walk(file);
+    for (const member of statement.members) {
+      visit(member, member.name?.getText() ?? "constructor", holders(member));
+    }
+  }
   return reached;
 };

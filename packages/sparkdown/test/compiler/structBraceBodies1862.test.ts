@@ -67,9 +67,9 @@ const PAIRS: {
     label: "a view with `in` and `as` and control blocks",
     kind: "view",
     name: "title",
-    header: "view title in menu as base",
+    header: "layout title in menu as base",
     body: '  column #child_gap=16 {\n    text "My Game"\n    button "Play" @click=start\n    if visible then\n      text "Shown"\n    end\n  }\n  for item in items do\n    text item\n  end\n  row.footer { text "v1" }\n',
-    extra: "screen menu {\n}\nview base {\n}\n",
+    extra: "screen menu {\n}\nlayout base {\n}\n",
   },
   {
     label: "a component with parameters and a parent",
@@ -117,7 +117,7 @@ describe("an unindented entry named like a declaration keyword", () => {
     test(`${label} stays in the brace body`, () => {
       const body = `${entries.join("\n")}\n`;
       const extra = "component screen(label) {\n  text label\n}\n";
-      const braceForm = compile(`${COMPONENT}${extra}view main    {\n${body}}\n${SCENE}`);
+      const braceForm = compile(`${COMPONENT}${extra}layout main    {\n${body}}\n${SCENE}`);
       const view = compiled(braceForm.program, "view", "main");
       expect((view.sparkle as any)?.children?.length).toBeGreaterThanOrEqual(entries.length);
       expect(braceForm.diags.filter((d) => d.message.includes("missing its closing"))).toEqual([]);
@@ -138,13 +138,13 @@ describe("a closed brace body whose entries are shaped like declaration headers"
     "& store x = 5",
   ];
   const at = (indent: string) => ENTRIES.map((entry) => `${indent}${entry}`).join("\n");
-  for (const [kind, name] of [
-    ["view", "main"],
-    ["component", "card"],
+  for (const [kind, keyword, name] of [
+    ["view", "layout", "main"],
+    ["component", "component", "card"],
   ] as const) {
     test(`compiles the same in a ${kind} at column 0 as indented`, () => {
-      const columnZero = compile(`${kind} ${name} {\n${at("")}\n}\n${SCENE}`);
-      const indented = compile(`${kind} ${name} {\n${at("  ")}\n}\n${SCENE}`);
+      const columnZero = compile(`${keyword} ${name} {\n${at("")}\n}\n${SCENE}`);
+      const indented = compile(`${keyword} ${name} {\n${at("  ")}\n}\n${SCENE}`);
       expect(compiled(columnZero.program, kind, name).context).toBeDefined();
       expect(compiled(columnZero.program, kind, name)).toEqual(
         compiled(indented.program, kind, name),
@@ -160,7 +160,7 @@ describe("a closed brace body whose entries are shaped like declaration headers"
 describe("valid brace bodies report nothing", () => {
   const FORMS = [
     ["style", "define style.s", '  color = "red"'],
-    ["view", "view main", "  box {\n  }"],
+    ["view", "layout main", "  box {\n  }"],
     ["screen", "screen menu", ""],
     ["component", "component card(t)", "  box {\n  }"],
     ["animation", "define animation.a", "  timing { duration = 1 }"],
@@ -181,10 +181,10 @@ describe("valid brace bodies report nothing", () => {
 
 describe("a brace body opened in the wrong place", () => {
   test("a `{` on the line after the header is an error at the brace, and the next block compiles on its own", () => {
-    const source = `view panel\n{\n  box {\n  }\n}\n\ndefine style.after {\n  corner = "4px"\n}\n${SCENE}`;
+    const source = `layout panel\n{\n  box {\n  }\n}\n\ndefine style.after {\n  corner = "4px"\n}\n${SCENE}`;
     const errs = errors(source);
     expect(errs.map((e) => [e.startLine, e.message])).toEqual([
-      [1, "A view's `{` goes at the end of its header line: `view NAME [in SCREEN] [as PARENT] {`."],
+      [1, "A layout's `{` goes at the end of its header line: `layout NAME [in SCREEN] [as PARENT] {`."],
     ]);
     const context = compile(source).program.context as any;
     expect(context?.view?.panel).toBeDefined();
@@ -192,11 +192,11 @@ describe("a brace body opened in the wrong place", () => {
   });
 
   test("an unreadable header names the brace form", () => {
-    const errs = errors(`view panel: {\n  box {\n  }\n}\n${SCENE}`).filter((e) =>
+    const errs = errors(`layout panel: {\n  box {\n  }\n}\n${SCENE}`).filter((e) =>
       e.message.includes("cannot be read past"),
     );
     expect(errs).toHaveLength(1);
-    expect(errs[0]!.message).toContain("`view NAME [in SCREEN] [as PARENT] {`");
+    expect(errs[0]!.message).toContain("`layout NAME [in SCREEN] [as PARENT] {`");
   });
 });
 
@@ -207,36 +207,36 @@ describe("an unclosed brace body", () => {
     errors(source).filter((e) => e.message.includes("missing its closing `}`"));
 
   test("is an error on its header line that says where the block runs to", () => {
-    const sparkle = missing(`view list {\n  row {\n    text "a"\n  }\n${SCENE}`);
+    const sparkle = missing(`layout list {\n  row {\n    text "a"\n  }\n${SCENE}`);
     expect(sparkle.map((e) => [e.startLine, e.endLine, e.endCharacter, e.message])).toEqual([
-      [0, 0, "view list {".length, MESSAGE("view")],
+      [0, 0, "layout list {".length, MESSAGE("layout")],
     ]);
   });
 
   test("runs to the next scene, whatever the lines before it hold or how they are indented", () => {
     const source = [
-      "view broken {",
+      "layout broken {",
       '  text "a"',
       "",
-      "view after {",
+      "layout after {",
       '  text "b"',
       "}",
       "function f() end",
       SCENE,
     ].join("\n");
     const { program, diags } = compile(source);
-    expect(messages(diags)).toEqual([`1 0 ${MESSAGE("view")}`]);
+    expect(messages(diags)).toEqual([`1 0 ${MESSAGE("layout")}`]);
     expect((program.context as any)?.view?.after).toBeUndefined();
   });
 
   test("runs to the next branch", () => {
-    const source = `view list {\n  row { text "a" }\n\nbranch side\n  Hey.\nend\n${SCENE}`;
+    const source = `layout list {\n  row { text "a" }\n\nbranch side\n  Hey.\nend\n${SCENE}`;
     expect(missing(source).map((e) => e.startLine)).toEqual([0]);
   });
 
   test("runs to a line that starts with `end`, indented or not", () => {
     for (const end of ["end", "    end"]) {
-      const source = `view open { text "a"\n${end}\n${SCENE}`;
+      const source = `layout open { text "a"\n${end}\n${SCENE}`;
       expect(missing(source).map((e) => e.startLine), end).toEqual([0]);
       expect((compile(source).program.context as any)?.view?.open, end).toBeDefined();
     }

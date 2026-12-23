@@ -1,4 +1,4 @@
-view hud {
+layout hud {
   stage {
     text "HP: {hp} / {max_hp}"
     label "score {score + bonus}"
