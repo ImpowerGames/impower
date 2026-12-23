@@ -121,26 +121,25 @@ function splitField<N extends SyntaxNodeLike>(
   return { keyFrom, key, name, last: last as NodeOf<N>, mistake: { kind: "split", opener } };
 }
 
-function onSameLine(node: SyntaxNodeLike): SyntaxNodeLike | null {
-  const next = nextPartOnLine(node);
-  return next && !LINE_ENDS.has(next.name) ? next : null;
-}
-
-function nextPartOnLine(node: SyntaxNodeLike): SyntaxNodeLike | null {
+function onSameLine(node: SyntaxNodeLike, { lineOf }: FieldText): SyntaxNodeLike | null {
   let next = node.nextSibling;
   while (next && isGap(next) && !LINE_ENDS.has(next.name)) next = next.nextSibling;
-  return next;
+  return next && !LINE_ENDS.has(next.name) && lineOf(next.from) === lineOf(node.from) ? next : null;
 }
 
-function lastOnLine(node: SyntaxNodeLike): SyntaxNodeLike {
+function lastOnLine(node: SyntaxNodeLike, text: FieldText): SyntaxNodeLike {
   let last = node;
-  for (let next = onSameLine(last); next; next = onSameLine(last)) last = next;
+  for (let next = onSameLine(last, text); next; next = onSameLine(last, text)) last = next;
   return last;
 }
 
-function stringCallField<N extends SyntaxNodeLike>(start: N, config: boolean): UnassignedField<N> | null {
+function stringCallField<N extends SyntaxNodeLike>(
+  start: N,
+  text: FieldText,
+  config: boolean,
+): UnassignedField<N> | null {
   const [call, ...rest] = pathParts(start);
-  if (!call || rest.length > 0 || call.name !== "LuauFunctionCall" || (!config && onSameLine(start))) return null;
+  if (!call || rest.length > 0 || call.name !== "LuauFunctionCall" || (!config && onSameLine(start, text))) return null;
   const content = findChildByName(call, "LuauFunctionCall_content");
   const argument = firstPart(content?.firstChild ?? null);
   const key = getDescendent("LuauFunctionName", call);
@@ -149,31 +148,31 @@ function stringCallField<N extends SyntaxNodeLike>(start: N, config: boolean): U
     keyFrom: key.from,
     key,
     name: key,
-    last: lastOnLine(start) as NodeOf<N>,
+    last: lastOnLine(start, text) as NodeOf<N>,
     mistake: { kind: "unassigned", valueIsName: true },
   };
 }
 
-function colonField<N extends SyntaxNodeLike>(start: N, { read }: FieldText): UnassignedField<N> | null {
+function colonField<N extends SyntaxNodeLike>(start: N, text: FieldText): UnassignedField<N> | null {
   const [owner, method] = pathParts(start);
   if (owner?.name !== "LuauVariable" || !method) return null;
   const key = getDescendent("LuauVariableName", owner);
   const colon = getDescendent("LuauAccessorOperator", method);
-  if (!key || !colon || read(colon.from, colon.to) !== ":") return null;
+  if (!key || !colon || text.read(colon.from, colon.to) !== ":") return null;
   return {
     keyFrom: key.from,
     key,
     name: key,
-    last: lastOnLine(start) as NodeOf<N>,
+    last: lastOnLine(start, text) as NodeOf<N>,
     mistake: { kind: "colon", colon },
   };
 }
 
 function unassignedField<N extends SyntaxNodeLike>(start: N, text: FieldText): UnassignedField<N> | null {
-  const call = stringCallField(start, true) ?? colonField(start, text);
+  const call = stringCallField(start, text, true) ?? colonField(start, text);
   if (call) return call;
   const key = loneName(start);
-  const value = key && onSameLine(start);
+  const value = key && onSameLine(start, text);
   if (!value || !LINE_VALUES.has(value.name)) return null;
   if (value.name === "LuauArithmeticOperation" && value.from === key.to) return null;
   if (text.read(key.from, key.to) === "declare") return null;
@@ -181,7 +180,7 @@ function unassignedField<N extends SyntaxNodeLike>(start: N, text: FieldText): U
     keyFrom: key.from,
     key,
     name: key,
-    last: lastOnLine(value) as NodeOf<N>,
+    last: lastOnLine(value, text) as NodeOf<N>,
     mistake: { kind: "unassigned", valueIsName: NAMES_OR_STRINGS.has(value.name) },
   };
 }
@@ -191,7 +190,7 @@ export function bodyFieldWithoutAssignment<N extends SyntaxNodeLike>(
   text: FieldText,
   config: boolean,
 ): UnassignedField<N> | null {
-  const field = splitField(start, text, config) ?? (config ? unassignedField(start, text) : stringCallField(start, false));
+  const field = splitField(start, text, config) ?? (config ? unassignedField(start, text) : stringCallField(start, text, false));
   return field && readsDefineStatement(start, text.read) ? field : null;
 }
 

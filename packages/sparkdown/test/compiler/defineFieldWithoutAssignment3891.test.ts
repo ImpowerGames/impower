@@ -113,6 +113,26 @@ describe("a line without its `=` in a block of a config define keeps the block's
     expect(context["style"]?.["mine"]?.["> text"]).toEqual({ before: "1", after: "2" });
   });
 
+  test("a comment that spans lines ends the line, as a line break does", () => {
+    const list = compile('define morph.blink {\n  method = "bend"\n  when {\n    "a.b" --[[ c\n    ]] "c.d"\n  }\n}\n');
+    expect(list.context["morph"]?.["blink"]?.["when"]).toEqual(["a.b", "c.d"]);
+    const names = compile("define style.mine {\n  names {\n    upper --[[ c\n    ]] lower\n  }\n}\n");
+    expect(names.reports.map(([, , at, message]) => [at, message])).toEqual(
+      expect.arrayContaining([
+        ["upper", "Cannot find variable named `upper`"],
+        ["lower", "Cannot find variable named `lower`"],
+      ]),
+    );
+    expect(names.reports.map(([, , , message]) => message)).not.toContain(missingInBlock("upper"));
+    const { reports } = compile("define style.mine {\n  blend fade --[[ c\n  ]] opacity 0.5\n  size: 1em --[[ c\n  ]] color: red\n}\n");
+    expect(reports.filter(([, , , message]) => message !== "Malformed number")).toEqual([
+      [1, "error", "blend fade", missing("blend")],
+      [2, "error", "opacity 0.5", missing("opacity")],
+      [4, "error", ":", COLON],
+      [3, "error", ":", COLON],
+    ]);
+  });
+
   test("a list keeps its other entries beside one that cannot be read", () => {
     const { context } = compile('define style.mine {\n  names { "a", f(1), "b" }\n}\n');
     expect(context["style"]?.["mine"]?.["names"]).toEqual(["a", "b"]);
@@ -229,6 +249,14 @@ describe("a plain define's `name \"text\"` line is reported as a missing `=` (I-
     const { context, reports } = compile(`${GADGET}define gadget.lamp {\n  name "Red"; after = 2\n}\n`);
     expect(reports).toEqual([[4, "warning", 'name "Red"', missing("name")]]);
     expect(written(context["gadget"]?.["lamp"])).toEqual({ after: 2 });
+  });
+
+  test("before a comment that spans lines", () => {
+    const { reports } = compile(`${GADGET}define gadget.lamp {\n  name "Red" --[[ c\n  ]] after = 2\n  label "Blue" --[[ c\n  ]] other\n}\n`);
+    expect(reports.filter(([at]) => at === 4 || at === 6)).toEqual([
+      [4, "warning", 'name "Red"', missing("name")],
+      [6, "warning", 'label "Blue"', missing("label")],
+    ]);
   });
 
   test("in a function, beside a field that reads a local", () => {
