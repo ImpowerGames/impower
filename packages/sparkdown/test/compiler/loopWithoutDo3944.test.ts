@@ -158,13 +158,11 @@ describe("a valid header over several lines keeps its `do`", () => {
   }
 });
 
-const SPLIT: Record<string, string[]> = {
-  "a break after `for`": ["for", "    k in t do"],
+const COMMENTED: Record<string, string[]> = {
   "a comment after `for`": ["for --[[c]] k in t do"],
-  "a break after `,`": ["for k,", "    v in t do"],
-  "a break after `in`": ["for k in", "    t do"],
   "a comment and a break after `in`": ["for k in -- c", "    t do"],
-  "a break between a range's values": ["for k = 1,", "    10,", "    2 do"],
+  "a comment and a break after `=`": ["for k = -- c", "    1, 10 do"],
+  "an if expression after `=`": ["for k =", "    if a then 1 else 2, 10 do"],
 };
 
 const joined = (lines: string[]) => lines.join(" ").replace("-- c", "").replace("--[[c]]", "").replace(/ +/g, " ");
@@ -194,11 +192,11 @@ function layoutFor(header: string) {
   const layout: any = compileSource(source).find((entry) => entry.block?.sparkle?.views)?.block?.sparkle?.views;
   const node = layout.main.children[0];
   const values = [node.each, node.numeric?.from, node.numeric?.to, node.numeric?.step];
-  return { kind: node.kind, bindings: node.bindings, values: values.map((value) => value?.source) };
+  return { kind: node.kind, bindings: node.bindings, values: values.map((value) => value?.source.replace(/\s+/g, " ")) };
 }
 
-describe("a header with a line break reads as it does on one line", () => {
-  for (const [name, lines] of Object.entries(SPLIT)) {
+describe("a header with a comment or a value `if` reads as it does on one line", () => {
+  for (const [name, lines] of Object.entries(COMMENTED)) {
     test(`${name}, in a function`, () => {
       const [split, whole] = [lines.join("\n"), joined(lines)].map((header) => placed(`  ${header}`, "    print(k)", "  end"));
       expect(boundVariable(split!)).toBe("k");
@@ -210,5 +208,89 @@ describe("a header with a line break reads as it does on one line", () => {
       expect(split.bindings[0]).toBe("k");
       expect(split).toEqual(layoutFor(joined(lines)));
     });
+  }
+});
+
+const HEADERS = [
+  "while c do",
+  "while a and not b do",
+  "for k = a , b do",
+  "for k = a , b , s do",
+  "for k = a + b , s do",
+  "for k in e do",
+  "for k , v in e do",
+];
+
+const PLACES: Record<string, (loop: string[]) => string[]> = {
+  "in a function": (loop) => [...loop, "print(2)"],
+  "in a loop": (loop) => ["while x do", ...loop.map((line) => `  ${line}`), "  print(2)", "end", "print(3)"],
+  "around a loop": (loop) => [...loop.slice(0, -1), "  for q in w do", "    print(q)", "  end", ...loop.slice(-1), "print(2)"],
+  "around a loop and nothing else": (loop) => [...loop.slice(0, -2), "  for q in w do", "    print(q)", "  end", ...loop.slice(-1), "print(2)"],
+};
+
+const OPERATOR_BEFORE_INNER_LOOP = /^around a loop and nothing else (?:and|not|\+)$/;
+
+const BLOCKS = new Set(["LuauForLoop", "LuauWhileLoop", "LuauFunctionDefinition", "LuauStrayCloser"]);
+
+function blockOfEachEnd(text: string): string[] {
+  const opened: number[] = [];
+  const ends: string[] = [];
+  parseSource(text).iterate({
+    enter: ({ name, node }) => {
+      if (BLOCKS.has(name)) opened.push(node.from);
+      if (name !== "LuauEndKeyword") return;
+      let block: SyntaxNode | null = node;
+      while (block && !BLOCKS.has(block.name)) block = block.parent;
+      ends.push(block ? `${block.name} ${opened.indexOf(block.from)}` : "none");
+    },
+  });
+  return ends;
+}
+
+const inPlace = (place: (loop: string[]) => string[], header: string[]) =>
+  placed(...place([...header, "  print(k)", "end"]).map((line) => `  ${line}`));
+
+const bound = (text: string) => (text.includes("print(k)") ? boundVariable(text) : null);
+
+describe("a header cut or split after any of its words", () => {
+  for (const header of HEADERS) {
+    const words = header.split(" ");
+    for (let cut = 1; cut <= words.length; cut++) {
+      const first = words.slice(0, cut).join(" ");
+      const rest = words.slice(cut).join(" ");
+
+      for (const [name, place] of Object.entries(PLACES)) {
+        const whole = inPlace(place, [header]);
+
+        if (rest && !OPERATOR_BEFORE_INNER_LOOP.test(`${name} ${words[cut - 1]}`)) {
+          test(`\`${header}\` cut after \`${first}\`, ${name}`, () => {
+            const text = inPlace(place, [first]);
+            expect(blockOfEachEnd(text)).toEqual(blockOfEachEnd(whole));
+            expect(syntaxErrors(text).sort()).toEqual([...officialErrorsInReportOrder(text)].sort());
+            if (rest === "do") expect(bound(text)).toBe(bound(whole));
+          });
+        }
+
+        test(`\`${header}\` split after \`${first}\`, ${name}`, () => {
+          for (const next of [`  ${rest}`, rest]) {
+            const text = inPlace(place, rest ? [first, next] : [first, ""]);
+            expect(officialErrorsInReportOrder(text)).toEqual([]);
+            expect(syntaxErrors(text)).toEqual([]);
+            expect(blockOfEachEnd(text)).toEqual(blockOfEachEnd(whole));
+            expect(functionLoopNames(text)).toEqual(functionLoopNames(whole));
+            expect(bound(text)).toBe(bound(whole));
+          }
+        });
+      }
+
+      if (words[0] === "for" && rest) {
+        test(`\`${header}\` split after \`${first}\`, in a layout`, () => {
+          const whole = layoutFor(header);
+          expect(whole.bindings[0]).toBe("k");
+          expect(layoutFor(`${first}\n    ${rest}`)).toEqual(whole);
+          expect(layoutFor(`${first}\n  ${rest}`)).toEqual(whole);
+        });
+      }
+    }
   }
 });

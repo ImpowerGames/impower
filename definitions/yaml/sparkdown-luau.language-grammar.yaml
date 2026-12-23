@@ -433,7 +433,9 @@ variables:
   LUAU_NOT_AFTER_LOOP_KEYWORD: (?<!{{LUAU_NAME_START_BEHIND}}{{LUAU_CONDITION_LOOP_KEYWORDS}}{{WS}}*)
   LUAU_CONDITION_LOOP_KEYWORDS: (?:for|while)
   # lookaround: LuauForCondition and LuauWhileCondition would read the body of a loop that has no `do` as more of the header, and its first inner block would lose its `end` to the loop. They end before an indented line that begins with a word only a statement begins with, and LuauLoopBodyWithoutDo reads the lines from there. A header may go on over any other line. An `if` may also begin a value, and a value on a line after `for`, `while`, `in`, `,` or `=` is read by the rule that carries that line break (`LuauLoopHeaderLineBreakWhitespace`, `LuauAssignmentLineBreak`), so an `if` begins the body here unless its line shows a value (`LUAU_LOOP_BODY_IF`).
-  LUAU_LOOP_BODY_LINE_WITHOUT_DO: ^(?={{WS}}+{{LUAU_LOOP_BODY_FIRST_WORD}})
+  LUAU_LOOP_BODY_LINE_WITHOUT_DO: (?:^(?={{WS}}+{{LUAU_LOOP_BODY_FIRST_WORD}})|{{LUAU_LOOP_BODY_AFTER_INDENTATION}})
+  # lookaround: as for LUAU_LOOP_BODY_LINE_WITHOUT_DO, after a rule that carried an unfinished header over the line break and read the next line's indentation (`while a and`, `for k in`). A value is still to come there, so an `if` is one.
+  LUAU_LOOP_BODY_AFTER_INDENTATION: (?<=^{{WS}}+)(?={{LUAU_STATEMENT_LINE_START_WITHOUT_DO}})
   LUAU_LOOP_BODY_WITHOUT_DO: (?:{{LUAU_LOOP_BODY_LINE_WITHOUT_DO}}|{{LUAU_LOOP_BODY_ON_HEADER_LINE}})
   # lookaround: as for LUAU_LOOP_BODY_LINE_WITHOUT_DO, for a body on the header's own line (`while a if b then c() end end`). No value goes on at one of these words after a complete value, so the word begins the body there; after `and`, `or`, `not`, `in`, an operator or a comma, an `if` is the value LuauTernaryExpression reads. A `]]` or `=]` may close a comment, so the header reads on after one.
   LUAU_LOOP_BODY_ON_HEADER_LINE: (?<={{LUAU_HEADER_VALUE_END}}{{WS}}+)(?<!{{LUAU_NAME_START_BEHIND}}{{LUAU_HEADER_VALUE_EXPECTED_KEYWORDS}}{{WS}}+)(?={{LUAU_LOOP_BODY_HEADER_LINE_WORD}})

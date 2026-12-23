@@ -23,6 +23,7 @@ const {
 } = LOCAL_SCOPE_NODES;
 const FLOW_CONTAINERS = new Set([...CHOOSE_BLOCKS, ...THEN_CLAUSES, ...EXPLICIT]);
 const FUNCTION_PARAMETER = nodeNameSet(["LuauFunctionParameter"]);
+const VALUE_EXPECTED_AFTER = /^(?:and|or|not|in|then|else|[-+*/%^=<>~#,.:]+)$/;
 
 function isTrivia(node: SyntaxNode): boolean {
   return node.name.endsWith("Whitespace") || node.name.endsWith("Comment") || node.name === "Newline";
@@ -80,6 +81,29 @@ function functionName(definition: SyntaxNode): SyntaxNode | null {
     "LuauFunctionDeclarationName",
   );
   return firstNamed(declaration, "LuauFunctionName");
+}
+
+function lastToken(node: SyntaxNode): SyntaxNode | null {
+  for (let child = node.lastChild; child; child = child.prevSibling) {
+    if (isTrivia(child) || child.from === child.to) continue;
+    const token = lastToken(child);
+    if (token) return token;
+  }
+  return node.firstChild ? null : node;
+}
+
+function bodyStartWithoutDo(condition: SyntaxNode, read: Read): number {
+  let before: SyntaxNode | null = null;
+  let inValues = false;
+  for (const child of significantChildren(findChildByName(condition, `${condition.name}_content`))) {
+    if (inValues && before && isExplicitRuleName(child.name, "LuauAccessPath")) {
+      const token = lastToken(before);
+      if (token && !VALUE_EXPECTED_AFTER.test(read(token.from, token.to).trim())) return child.from;
+    }
+    inValues ||= child.name === "LuauInKeyword" || isExplicitRuleName(child.name, "LuauAssignmentOperation");
+    before = child;
+  }
+  return condition.to;
 }
 
 function loopHeader(loopContent: SyntaxNode): { condition: SyntaxNode; variables: SyntaxNode[] } | null {
@@ -180,11 +204,10 @@ export class LocalBindings {
   private forLoopBinding(scope: SyntaxNode, child: SyntaxNode, name: string, at: number): number | null {
     if (!forLoopContents.has(scope.name)) return null;
     const header = loopHeader(scope);
-    for (const variable of header?.variables.reverse() ?? []) {
-      if (
-        variable.from === at ||
-        (child.from >= header!.condition.to && !forElses.has(child.name) && this.text(variable) === name)
-      ) {
+    if (!header) return null;
+    const inBody = !forElses.has(child.name) && at >= bodyStartWithoutDo(header.condition, this.read);
+    for (const variable of header.variables.reverse()) {
+      if (variable.from === at || (inBody && this.text(variable) === name)) {
         return variable.from;
       }
     }

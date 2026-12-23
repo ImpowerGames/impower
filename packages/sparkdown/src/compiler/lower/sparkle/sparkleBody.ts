@@ -388,7 +388,10 @@ function parseNumericForHeader(
   const fromNodes: SyntaxNode[] = [];
   let cc = asnContent?.firstChild ?? null;
   while (cc) {
-    if (cc.name !== "LuauAssignmentOperator" && !WS_NODE_NAMES.has(cc.name)) {
+    if (cc.name === "LuauAssignmentLineBreak") {
+      const value = firstDescendant(cc, nodeNameSet(["LuauTernaryExpression"]));
+      if (value) fromNodes.push(value);
+    } else if (cc.name !== "LuauAssignmentOperator" && !WS_NODE_NAMES.has(cc.name)) {
       fromNodes.push(cc);
     }
     cc = cc.nextSibling;
@@ -408,9 +411,9 @@ function parseNumericForHeader(
     c = c.nextSibling;
   }
   groups.push(cur);
-  const nonEmpty = groups.filter((g) => g.length > 0);
-  const toNodes = nonEmpty[0];
-  const stepNodes = nonEmpty[1];
+  fromNodes.push(...groups[0]!);
+  const toNodes = groups[1];
+  const stepNodes = groups[2];
   if (fromNodes.length === 0 || !toNodes || toNodes.length === 0) return null;
   return {
     loopVar,
