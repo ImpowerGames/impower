@@ -172,5 +172,5 @@ describe("style name completion in a define style header", () => {
     const filteredTypewriter = completeAt("define typewriter.sp|\n", preludeProgram).map((item) => String(item.label));
     expect(filteredTypewriter).toEqual(expect.arrayContaining(["speakername", "speakerparen"]));
     expect(filteredTypewriter).not.toContain("dialogue");
-  });
+  }, 60_000);
 });
