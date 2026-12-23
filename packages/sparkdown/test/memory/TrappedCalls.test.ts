@@ -120,6 +120,13 @@ describe("a trapped call that raises", () => {
     expect(call(story, "aside", true)).toMatchObject({ ok: false, failure: { kind: "unknownFunction" } });
     expect(call(story, "aside", false)).toMatchObject({ ok: true });
   });
+
+  test("answers for a scene as for a name nothing has while the story is paused inside a line", (context) => {
+    const story = memoryStory(STORY, context);
+    expect(story.perform({ op: "run", options: { steps: 1 } }).standing.status).toBe("paused");
+    expect(call(story, "aside", true)).toMatchObject({ ok: false, failure: { kind: "unknownFunction" } });
+    expect(call(story, "both", true)).toMatchObject({ ok: false, failure: { kind: "paused" } });
+  });
 });
 
 describe("a trapped call that raises nothing", () => {

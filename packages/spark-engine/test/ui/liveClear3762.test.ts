@@ -31,6 +31,16 @@ function raise()
   error("no flag")
 end
 
+store mute = setmetatable({}, { __tostring = raise })
+
+function break_it()
+  other = true
+end
+
+function fix()
+  other = false
+end
+
 define character.MIA {
   name = "MIA"
 }
@@ -770,23 +780,62 @@ describe("a gathered line reports the value it was reached with (I-3762)", () =>
     expect(notices(h)).toHaveLength(1);
   });
 
-  test("an expression that raises an error stops the story at its own line, whose content stays", async () => {
-    const h = await started(
-      story(
-        `view stage_ui {
+  const RAISES = `view stage_ui {
   stream #advance=auto {
     template.dialogue { text }
   }
-  action #clear={(other and raise()) == nil} { text }
+  action #clear={not (other and raise())} { text }
+  button.b1 "Break" @click=break_it
+  button.b2 "Fix" @click=fix
 }
-`,
-        "Rain falls.\nother = true\nMIA: One.\nother = false\nMIA: Two.",
-      ),
+`;
+
+  test("an expression that raises an error at a line keeps its content there and warns, and the story goes on", async () => {
+    const h = await started(
+      story(RAISES, "Rain falls.\nother = true\nMIA: One.\nother = false\nMIA: Two. >\nMIA: Three."),
     );
     await playTo(h, "One.");
+    expect(notices(h).map(({ type, message }) => [type, message])).toEqual([
+      [
+        ErrorType.Warning,
+        "`#clear` could not be read at this line, because its value raised an error. This element keeps its content.",
+      ],
+    ]);
+    expect(drawn("action")(h)).toEqual({ action: ["Rain falls."] });
+    await follow(h, "Two.");
+    expect(drawn("action")(h)).toEqual({ action: [""] });
+    await playTo(h, "Three.");
+    expect(notices(h)).toHaveLength(1);
+  });
+
+  test("an expression that still raises an error when its line shows stops the story there", async () => {
+    const h = await started(story(RAISES, "Rain falls.\nMIA: One.\nother = true\nMIA: Two.\nMIA: Three."));
+    await playTo(h, "One.");
+    expect(notices(h)).toEqual([]);
+    expect(drawn("action")(h)).toEqual({ action: [""] });
+    await follow(h, "Two.");
     expect(notices(h).map(({ type }) => type)).toEqual([ErrorType.Error]);
     expect(notices(h)[0].message).toContain("no flag");
-    expect(drawn("action")(h)).toEqual({ action: ["Rain falls."] });
+  });
+
+  test("a button that mends the value of a waiting line leaves nothing to report", async () => {
+    const h = await started(story(RAISES, "Rain falls.\nMIA: One.\nother = true\nMIA: Two.\nMIA: Three."));
+    await playTo(h, "One.");
+    h.emitEvent("click", h.observedElementIds()[1]!);
+    await follow(h, "Two.");
+    await follow(h, "Three.");
+    expect(notices(h)).toEqual([]);
+  });
+
+  test("a button that breaks it and one that mends it leave nothing to report", async () => {
+    const h = await started(story(RAISES, "Rain falls.\nMIA: One.\nMIA: Two. >\nMIA: Three."));
+    await playTo(h, "One.");
+    const [breaks, mends] = h.observedElementIds();
+    h.emitEvent("click", breaks!);
+    h.emitEvent("click", mends!);
+    await follow(h, "Two.");
+    await playTo(h, "Three.");
+    expect(notices(h)).toEqual([]);
   });
 });
 
@@ -818,6 +867,7 @@ describe("an element that is hidden while a line shows (I-3762)", () => {
   test.each([
     ["its own value", "action #clear={card.brief == 1} { text }"],
     ["the argument of its component", "note(card.brief)"],
+    ["text with a value in it", 'action #clear="so {mute}" { text }'],
     ["the list of its loop", "for n in card.list do\n      action #clear={n == 1} { text }\n    end"],
   ])("does not stop the story when %s cannot be read there", async (_, body) => {
     const source = story(
@@ -930,6 +980,44 @@ describe("one element of a `for` loop is filled again (I-3762)", () => {
     expect(play).toEqual({ photo: ["sea", "", "sky"] });
   });
 
+  test("a picture sent to the emptied element fills it", async () => {
+    const source = story(
+      VIEWS,
+      "[[show photo sky]]\nMIA: One.\nMIA: Two.\nflag = false\n[[show photo#1 sea]]\nMIA: Three.\nMIA: Four.",
+    );
+    const { play, after } = await everyWay(source, "Three.", "Four.", drawn("photo"));
+    expect(play).toEqual({ photo: ["sky", "sea", "sky"] });
+    expect(after).toEqual(play);
+  });
+
+  test.each([
+    ["two elements in each pass", "for n in list do\n    photo.a #clear={flag and n == 2} { image }\n    photo.b #clear={flag and n == 1} { image }\n  end", 1, ["sky", "sea", "", "sky", "sky", "sky"]],
+    ["elements of a component's loop and of an `if`", "if flag then\n    photo.a #clear { image }\n  end\n  pair(2)\n  pair(1)", 2, ["", "sky", "sea", "", "sky"]],
+    ["a written mark beside an element that keeps its picture", "if list then\n    photo.a #clear { image }\n  end\n  photo.b { image }", 0, ["sea", "sky"]],
+    ["elements of a component's slot", "twice {\n    photo.a #clear={flag} { image }\n    photo.b { image }\n  }", 2, ["", "sky", "sea", "sky"]],
+  ])("a picture sent to one of %s fills that one", async (_, body, index, drawnThen) => {
+    const source = story(
+      `component pair(emptied) {
+  for n in { 1, 2 } do
+    photo.c #clear={n == emptied} { image }
+  end
+}
+component twice() {
+  for n in { 1, 2 } do
+    slot
+  end
+}
+view stage_ui {
+  ${body}
+  dialogue #clear { text }
+}
+`,
+      `[[show photo sky]]\nMIA: One.\nMIA: Two.\n[[show photo#${index} sea]]\nMIA: Three.\nMIA: Four.`,
+    );
+    const { play } = await everyWay(source, "Three.", "Four.", drawn("photo"));
+    expect(play).toEqual({ photo: drawnThen });
+  });
+
   test("an emptied element stays empty when a line that only animates brings back the others", async () => {
     const source = story(
       `view stage_ui {
@@ -987,6 +1075,19 @@ describe("an element of a `for` loop over tables follows its table (I-3762)", ()
     const source = story(VIEWS, `${FILLED}\ncards = { cards[2], { brief = false } }\nMIA: Two.\nMIA: Three.`);
     const { play } = await everyWay(source, "Two.", "Three.", drawn("action", "photo"));
     expect(play).toEqual({ action: ["Rain falls.", "Rain falls."], photo: ["sky", "sky"] });
+  });
+
+  test("a restart numbers the tables from the start again", async () => {
+    const h = await played(story(VIEWS, FILLED), "One.");
+    const first = h.game.module.ui.state.loopItems;
+    expect(first?.next).toBe(4);
+    h.game.reset();
+    await h.reconnect();
+    h.game.context.system.previewing = undefined;
+    h.game.start();
+    await settle(h);
+    await playTo(h, "One.");
+    expect(h.game.module.ui.state.loopItems).toEqual(first);
   });
 
   test("tables written in the loop itself keep their places", async () => {

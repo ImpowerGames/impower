@@ -575,18 +575,32 @@ export class LayoutCatalog {
     target: string,
     layouts: readonly OpenLayout[],
   ): string | null | undefined {
-    const [name, index] = target.split("#") as [string, string];
-    const matches = this.placesNamed(name, this.openPlaces(layouts));
-    if (!matches.every(({ certain }) => certain)) {
+    const { places, certain } = this.numberedPlaces(target, layouts);
+    if (!certain) {
       return undefined;
     }
-    const named = matches.filter((place) => place.name === name);
-    const pool =
-      named.length > 0
-        ? named
-        : matches.filter((place) => !place.name?.split(" ").some((word) => CONTENT_TAGS.has(word)));
-    const place = pool[Number(index)];
+    const place = places[Number(target.split("#")[1])];
     return place ? place.path : null;
+  }
+
+  numberedPaths(target: string, layouts: readonly OpenLayout[]): string[] {
+    return this.numberedPlaces(target, layouts).places.flatMap(({ path }) => path ?? []);
+  }
+
+  protected numberedPlaces(
+    target: string,
+    layouts: readonly OpenLayout[],
+  ): { places: ElementPlace[]; certain: boolean } {
+    const name = target.split("#")[0]!;
+    const matches = this.placesNamed(name, this.openPlaces(layouts));
+    const named = matches.filter((place) => place.name === name);
+    return {
+      places:
+        named.length > 0
+          ? named
+          : matches.filter((place) => !place.name?.split(" ").some((word) => CONTENT_TAGS.has(word))),
+      certain: matches.every(({ certain }) => certain),
+    };
   }
 
   markedPaths(target: string): readonly string[] {

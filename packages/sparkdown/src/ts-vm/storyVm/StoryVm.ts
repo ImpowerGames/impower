@@ -1107,12 +1107,9 @@ export class StoryVm implements Vm {
     { trapped = false }: TrackedCallOptions = {},
   ): TrackedCall | Failed<TrackedCallFailure> {
     return this.operate(() => {
-      const refused = this.refusedCall(name);
+      const refused = this.refusedCall(name, trapped);
       if (refused) {
         return fail(refused);
-      }
-      if (trapped && !this._story.isFunction(name)) {
-        return fail({ kind: "unknownFunction" });
       }
       const values: InkObject[] = [];
       for (let index = 0; index < args.length; index += 1) {
@@ -1487,8 +1484,8 @@ export class StoryVm implements Vm {
     }
   }
 
-  protected refusedCall(name: string): { kind: "unknownFunction" } | { kind: "paused" } | null {
-    if (!this._story.HasFunction(name)) {
+  protected refusedCall(name: string, trapped = false): { kind: "unknownFunction" } | { kind: "paused" } | null {
+    if (!(trapped ? this._story.isFunction(name) : this._story.HasFunction(name))) {
       return { kind: "unknownFunction" };
     }
     return this._story.asyncContinueComplete ? null : { kind: "paused" };

@@ -95,6 +95,9 @@ export const refusedAdd = (got: string | number | boolean): string =>
 export const refusedClear = (got: string): string =>
   `\`#clear\` got \`${got}\`. It should be \`true\` or \`false\`. This element keeps its content.`;
 
+export const UNREAD_CLEAR =
+  "`#clear` could not be read at this line, because its value raised an error. This element keeps its content.";
+
 export const refusedFrom = (got: string | number | boolean, view: string, word: string | undefined): string => {
   const reason =
     word === undefined

@@ -2012,7 +2012,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     scopes: () => this.scopes,
     resolve: (prop, env) => this.bindings.passingNil(() => this.resolveProp(prop, env)),
     text: (value) => this.textOf(value),
-    quietly: (read) => this.bindings.quietly(read),
     trapped: (read) => this.bindings.trapped(read),
     tracked: (read) => this.bindings.tracked(read),
     elementPath: (el) => this.elementPath(el),
@@ -9043,6 +9042,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.catalog.indexedPlace(target, layouts);
   }
 
+  protected numberedKeys(target: string): string[] {
+    return this.context?.system?.simulating
+      ? this.clears.numberedKeys(target, this._layoutsAfterBeat ?? this._state.layout ?? [])
+      : this.textElements(target).flatMap((el) => this.clears.keysOf(el));
+  }
+
   savedTargets(): string[] {
     return [
       ...new Set([
@@ -10459,8 +10464,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 ? [numbered]
                 : [...$.catalog.contentPlaces(target).values()].flat(),
           );
-          const drawn = replaces && indexed && numbered === undefined && !$.context?.system?.simulating;
-          const keys = new Set(drawn ? $.textElements(target).flatMap((el) => $.clears.keysOf(el)) : []);
+          const keys = new Set(replaces && indexed && numbered === undefined ? $.numberedKeys(target) : []);
           $._state.pictureCleared = $._state.pictureCleared.filter(
             (path) => !places.has(path.split("|")[0]) && !keys.has(path),
           );

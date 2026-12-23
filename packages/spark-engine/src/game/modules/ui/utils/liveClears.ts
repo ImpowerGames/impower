@@ -1,4 +1,11 @@
-import { clearMarkOf, marksClear, refusedClear, templateSignature, type ViewTreeElement } from "@impower/sparkdown/src/compiler/syntax";
+import {
+  clearMarkOf,
+  marksClear,
+  refusedClear,
+  templateSignature,
+  UNREAD_CLEAR,
+  type ViewTreeElement,
+} from "@impower/sparkdown/src/compiler/syntax";
 import type { ElementNode, ForNode, PropValue } from "@impower/sparkdown/src/compiler/types";
 import type { Deps } from "@impower/sparkdown/src/vm";
 import type { Game } from "../../../core/classes/Game";
@@ -8,9 +15,9 @@ import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { ClearReading, Instructions } from "../../../core/types/Instructions";
 import type { Element } from "../classes/helpers/Element";
 import type { ContentKind, LayoutCatalog } from "../inspect/LayoutCatalog";
-import type { LineText, UIState } from "../state/UIStateStore";
+import type { LineText, OpenLayout, UIState } from "../state/UIStateStore";
 import type { CastEntry } from "../types/CastState";
-import { ClearPlaces, type ClearPlace } from "./liveClearPlaces";
+import { ClearPlaces, inDrawnOrder, type ClearPlace } from "./liveClearPlaces";
 import { LoopItems, type LoopEntry } from "./loopItems";
 import { RefusedProps } from "./refusedProps";
 import type { PathChoice, ScopeEnv, TemplatedScopes } from "./templatedScopes";
@@ -30,7 +37,6 @@ export interface LiveClearReads {
   resolve(prop: PropValue, env: ScopeEnv): unknown;
   forEntries(node: ForNode, env: ScopeEnv): readonly LoopEntry[];
   text(value: unknown): string;
-  quietly<T>(read: () => T): { value: T; failed: boolean };
   trapped<T>(read: () => T): { value: T; failed: boolean };
   tracked<T>(read: () => T): { value: T; deps: { globals: ReadonlySet<string>; tables: ReadonlySet<unknown> } };
   elementPath(el: Element): string | undefined;
@@ -87,6 +93,7 @@ export class LiveClears {
 
   reset(): void {
     this._refused.forget();
+    this._items.restart(this._reads.state().loopItems?.next);
     this.settle();
   }
 
@@ -134,6 +141,19 @@ export class LiveClears {
     const path = this._reads.elementPath(el);
     const live = this.liveKey(el);
     return [...new Set([path, live].filter((key) => key !== undefined))];
+  }
+
+  numberedKeys(target: string, layouts: readonly OpenLayout[]): string[] {
+    const { places } = this;
+    const views = ["main", ...layouts.map(({ name }) => name)];
+    const drawn = this.trapped(() =>
+      [...new Set(this._reads.catalog().numberedPaths(target, layouts))].flatMap((key, order) =>
+        places.pathsTo(key, views).flatMap((path) =>
+          [...this._reads.scopes().showingAt(path)].map(({ pass, turns }) => ({ key, path, turns, pass, order })),
+        ),
+      ),
+    ).value.sort(inDrawnOrder)[Number(target.split("#")[1])];
+    return drawn ? [drawn.key, `${drawn.key}${places.get(drawn.key)?.byPass ? drawn.pass : EVERY_PASS}`] : [];
   }
 
   live(el: Element): boolean {
@@ -296,13 +316,14 @@ export class LiveClears {
     }
     const { ui } = this._reads.game().module;
     const views = [...ui.openedLayoutsAfter([]), ...ui.openedLayoutsAfter(layoutEvents(routed))];
-    const clears = this.readIn(views, beat.clears ?? {});
+    const known = beat.clears ?? {};
+    const clears = this.readIn(views, known);
     beat.clears = clears;
     this.settle(clears);
     this.noteItems();
     for (const place of this.places.all()) {
       if (this.reading(place)?.failed) {
-        this.raise(place);
+        this.reportFailed(place, Object.hasOwn(known, place.key));
       }
       if (place.kind !== "stream") {
         this.warnRefused(place);
@@ -398,9 +419,6 @@ export class LiveClears {
     } else if (place.byPass || reading.on.length + reading.off.length === 0) {
       this.readPasses(place, reading, "every");
     }
-    if (reading.failed) {
-      this._reads.quietly(() => this.raise(place));
-    }
     return reading;
   }
 
@@ -415,6 +433,10 @@ export class LiveClears {
   }
 
   protected readPass(place: ClearPlace, reading: ClearReading, env: ScopeEnv, pass: string, shows: () => boolean): void {
+    if (place.prop.kind === "content" && !shows()) {
+      reading.off.push(pass);
+      return;
+    }
     const { value, failed } = this._reads.trapped(() => this._reads.resolve(place.prop, env));
     if (!failed && value === true) {
       reading.on.push(pass);
@@ -443,6 +465,14 @@ export class LiveClears {
 
   protected trapped<T>(read: () => T): { value: T; failed: boolean } {
     return this._reads.trapped(() => this._reads.scopes().apart(read));
+  }
+
+  protected reportFailed(place: ClearPlace, readEarlier: boolean): void {
+    if (readEarlier && !this._reads.trapped(() => this.raise(place)).failed) {
+      this._refused.report(place.key, UNREAD_CLEAR, place.prop);
+      return;
+    }
+    this.raise(place);
   }
 
   protected raise(place: ClearPlace): void {

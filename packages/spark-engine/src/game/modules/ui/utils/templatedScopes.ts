@@ -49,6 +49,7 @@ export interface ScopeReads {
 interface Frame {
   env: ScopeEnv;
   pass: string;
+  turns: readonly number[];
   caller?: Frame;
 }
 
@@ -352,6 +353,10 @@ export class TemplatedScopes {
     }
   }
 
+  *showingAt(path: ViewTreePath): Generator<Pick<Frame, "pass" | "turns">> {
+    yield* this.frames(path);
+  }
+
   showsAt(path: ViewTreePath): boolean {
     return this.firstFrame(path, "showing") !== undefined;
   }
@@ -628,7 +633,7 @@ export class TemplatedScopes {
   protected *frames(
     path: ViewTreePath,
     index = 0,
-    frame: Frame = { env: {}, pass: "" },
+    frame: Frame = { env: {}, pass: "", turns: [] },
     choice: PathChoice = "showing",
   ): Generator<Frame> {
     const step = path[index];
@@ -637,10 +642,10 @@ export class TemplatedScopes {
     } else if (step.kind === "call") {
       const env = this.bound({});
       this._reads.bindParams(step.component, step.node, frame.env, env);
-      yield* this.frames(path, index + 1, { env, pass: frame.pass, caller: frame }, choice);
+      yield* this.frames(path, index + 1, { env, pass: frame.pass, turns: frame.turns, caller: frame }, choice);
     } else if (step.kind === "slot") {
       if (frame.caller) {
-        yield* this.frames(path, index + 1, frame.caller, choice);
+        yield* this.frames(path, index + 1, { ...frame.caller, turns: frame.turns }, choice);
       }
     } else if (step.kind === "branch") {
       if (choice === "every" || this.branchAt(step.node, frame.env) === step.branch) {
@@ -671,7 +676,7 @@ export class TemplatedScopes {
       for (const [at, [key, value]] of entries.entries()) {
         const env = this.bound({ ...frame.env });
         this._reads.bindLoop(node, env, key, value);
-        yield* this.frames(path, index + 1, { ...frame, env, pass: frame.pass + passes[at]! }, choice);
+        yield* this.frames(path, index + 1, { ...frame, env, pass: frame.pass + passes[at]!, turns: [...frame.turns, at] }, choice);
       }
     } finally {
       release();

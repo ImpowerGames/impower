@@ -10,6 +10,7 @@ import {
   walkViewTree,
   type ViewTreeElement,
   type ViewTreePath,
+  type ViewTreeStep,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { BodyNode, ElementNode, PropValue, SparkProgram, StreamNode } from "@impower/sparkdown/src/compiler/types";
 import { callBase, type LayoutCatalog } from "../inspect/LayoutCatalog";
@@ -68,6 +69,38 @@ const nameOf = (node: ElementNode): string => [node.tag, ...node.classes].join("
 const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean =>
   a.length === b.length && a.every((item, index) => item === b[index]);
 
+const sameStep = (a: ViewTreeStep, b: ViewTreeStep): boolean =>
+  (a.kind === "slot" && b.kind === "slot") ||
+  (a.kind !== "slot" &&
+    b.kind !== "slot" &&
+    a.node === b.node &&
+    (a.kind !== "branch" || (b.kind === "branch" && a.branch === b.branch)) &&
+    (a.kind !== "loop" || (b.kind === "loop" && a.empty === b.empty)));
+
+export interface DrawnPlace {
+  path: ViewTreePath;
+  turns: readonly number[];
+  order: number;
+}
+
+export const inDrawnOrder = (a: DrawnPlace, b: DrawnPlace): number => {
+  let turn = 0;
+  for (const [index, step] of a.path.entries()) {
+    const other = b.path[index];
+    if (!other || !sameStep(step, other)) {
+      break;
+    }
+    if (step.kind === "loop" && !step.empty) {
+      const apart = a.turns[turn]! - b.turns[turn]!;
+      if (apart !== 0) {
+        return apart;
+      }
+      turn += 1;
+    }
+  }
+  return a.order - b.order;
+};
+
 const liveByRoot = new WeakMap<object, boolean>();
 
 const holdsLive = (nodes: readonly BodyNode[] | undefined): boolean =>
@@ -98,6 +131,8 @@ export class ClearPlaces {
   protected _spots = new Map<ElementNode, ClearSpot[]>();
 
   protected _byPass?: boolean;
+
+  protected _pathsIn = new Map<string, ReadonlyMap<string, readonly ViewTreePath[]>>();
 
   constructor(
     protected _sparkle: Sparkle | undefined,
@@ -131,6 +166,34 @@ export class ClearPlaces {
 
   atPath({ node, path }: Pick<ViewTreeElement, "node" | "path">): ClearPlace | undefined {
     return this._spots.has(node) ? this.at(node, this.standing("", path).calls) : undefined;
+  }
+
+  pathsTo(key: string, views: readonly string[]): ViewTreePath[] {
+    const paths: ViewTreePath[] = [];
+    for (const path of views.flatMap((view) => this.elementPaths(view).get(key) ?? [])) {
+      if (!paths.some((known) => sameList(known, path))) {
+        paths.push(path);
+      }
+    }
+    return paths;
+  }
+
+  protected elementPaths(view: string): ReadonlyMap<string, readonly ViewTreePath[]> {
+    let paths = this._pathsIn.get(view);
+    if (!paths) {
+      const found = new Map<string, ViewTreePath[]>();
+      walkViewTree(this._sparkle, view, ({ node, screen, path, template }) => {
+        const root = this.rootOf(view, screen);
+        const own = this._catalog.nodePath(node);
+        if (!template && root !== undefined && own !== undefined) {
+          const key = `${this.standing(root, path).base}${own}`;
+          found.set(key, [...(found.get(key) ?? []), path]);
+        }
+      });
+      this._pathsIn.set(view, found);
+      paths = found;
+    }
+    return paths;
   }
 
   protected collect(view: string): void {
