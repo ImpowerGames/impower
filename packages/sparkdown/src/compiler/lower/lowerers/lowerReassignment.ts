@@ -198,12 +198,14 @@ function lowerMultipleAssignment(
     if (store) {
       const baseTemp = new Identifier(`__mt_base_${id}_${i}`);
       const keyTemp = new Identifier(`__mt_key_${id}_${i}`);
+      const baseTempDecl = new VariableAssignment({
+        variableIdentifier: baseTemp,
+        assignedExpression: store.base,
+        isTemporaryNewDeclaration: true,
+      });
+      baseTempDecl.holdsStoreTable = true;
       preStores.push(
-        new VariableAssignment({
-          variableIdentifier: baseTemp,
-          assignedExpression: store.base,
-          isTemporaryNewDeclaration: true,
-        }),
+        baseTempDecl,
         new VariableAssignment({
           variableIdentifier: keyTemp,
           assignedExpression: store.key,

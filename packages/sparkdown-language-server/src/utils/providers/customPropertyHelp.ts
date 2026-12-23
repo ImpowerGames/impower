@@ -6,6 +6,7 @@ import { type SyntaxNode, type Tree } from "@lezer/common";
 import { configKindAt } from "@impower/sparkdown/src/compiler/syntax";
 import { type ConfigDefineCursor, configCursorAt, configDefineKeyAt } from "./configCursor";
 import { readDefineValue } from "./defineValueAt";
+import { type SparkleAttributeTyping } from "./sparkleAttributeHelp";
 import {
   CompletionItemKind,
   MarkupKind,
@@ -26,8 +27,6 @@ const PREFIX = "__";
 const AUTHORED_NAME = /^[\p{L}\p{N}_]+$/u;
 
 const NAME_CHARS = /^[\p{L}\p{N}_-]*/u;
-
-const PROP_BEFORE = /[^\s{;]\s+#(_[\p{L}\p{N}_]*)$/u;
 
 const KEY_BEFORE = /(?:^|[{;])\s*(_[\p{L}\p{N}_]*)$/u;
 
@@ -64,8 +63,6 @@ const valueHost = (stack: readonly SyntaxNode[], read: Read) =>
   stack.some((node) => node.name === "LuauSparklePropAttribute") || VALUE_HOST_KINDS.has(configKindAt(stack, read) ?? "");
 
 const inDefine = (stack: readonly SyntaxNode[]) => stack.some((node) => node.name === "LuauDefine");
-
-const VALUE_CONTEXT = /Closure|Interpolat|CallArguments|Parens|Expression|String/;
 
 const ENGINE_THEME_KINDS: { kind: string; contexts: string[]; value: (entry: any) => unknown }[] = [
   { kind: "color", contexts: ["color"], value: (entry) => entry?.value },
@@ -207,6 +204,7 @@ export const customPropertyTypingAt = (
   lineBeforeCursor: string,
   cursor: number,
   read: Read,
+  attribute: SparkleAttributeTyping | undefined,
   defineCursor?: ConfigDefineCursor | null,
 ): Typing | undefined => {
   if (leftStack.some((node) => node.name.includes("Comment"))) {
@@ -223,14 +221,12 @@ export const customPropertyTypingAt = (
     const key = DEFINE_KEY.exec(defineCursor.entryText);
     return key && defineCursor.reading.kind === "style" ? at(key[1]!) : undefined;
   }
-  const inValue = leftStack.some((node) => VALUE_CONTEXT.test(node.name));
   const variable = VAR_BEFORE.exec(lineBeforeCursor);
   if (variable && valueHost(leftStack, read) && !leftStack.some((node) => /Closure|Interpolat|CallArguments/.test(node.name))) {
     return at(variable[1] ?? "");
   }
-  const prop = PROP_BEFORE.exec(lineBeforeCursor);
-  if (prop && leftStack.some((node) => SPARKLE_BODIES.has(node.name)) && !inValue) {
-    return at(prop[1]!);
+  if (attribute?.sigil === "#" && attribute.typed.startsWith("_")) {
+    return at(attribute.typed);
   }
   const key = KEY_BEFORE.exec(lineBeforeCursor);
   if (key && configKindAt(leftStack, read) === "style" && !insideQuotes(lineBeforeCursor.slice(0, key.index))) {
