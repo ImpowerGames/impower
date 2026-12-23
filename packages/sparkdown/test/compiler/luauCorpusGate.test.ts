@@ -14,10 +14,12 @@ import {
   corpusInputs,
   KNOWN_CORPUS_FAILURES,
   placeSnippet,
+  UNREPRESENTED_FORMS,
   UNREPRESENTED_UNITS,
   type CorpusCheck,
   type CorpusInput,
   type CorpusSource,
+  type KnownCorpusFailure,
 } from "./luauCorpus";
 import { captureLintPort, capturePortSnippets } from "./luauPortCapture";
 import { statementExtentProblems } from "./luauStatementExtents";
@@ -45,7 +47,8 @@ const FIXTURES = sdFixtures()
   .map((fixture) => ({ ...fixture, units: fixtureUnits(parseSource(fixture.text), fixture.text).map((unit) => ({ ...unit, name: unitName(fixture.name, fixture.text, unit) })) }))
   .filter((fixture) => fixture.units.length > 0);
 const UNITS = FIXTURES.flatMap((fixture) => fixture.units);
-const unrepresented = new Set(UNREPRESENTED_UNITS.map((unit) => unit.input));
+const unrepresentedUnits = new Set(UNREPRESENTED_UNITS.map((unit) => unit.input));
+const isUnrepresented = (unit: { name: string; luau: string }) => unrepresentedUnits.has(unit.name) || UNREPRESENTED_FORMS.some(({ form }) => form.test(unit.luau));
 
 function unitName(fixture: string, text: string, unit: FixtureUnit): string {
   return `sd/${fixture}:${text.slice(0, unit.from).split("\n").length}`;
@@ -106,12 +109,14 @@ function incompleteNodes(input: CorpusInput, fn: SyntaxNode): string[] {
   return [...new Set(found)];
 }
 
+const ticketOf = (entry: KnownCorpusFailure): string => (entry.issue ? `#${entry.issue}` : (entry.divergence ?? entry.limit)!);
+
 function expectGate(input: { name: string }, check: CorpusCheck, failed: boolean, report: string): void {
   const entry = known.get(`${input.name} ${check}`);
   if (entry) {
     const failure = `a failure of the ${check} check`;
     expectWithinPin(
-      { ticket: entry.issue ? `#${entry.issue}` : (entry.divergence ?? entry.limit)!, subject: input.name, list: "KNOWN_CORPUS_FAILURES" },
+      { ticket: ticketOf(entry), subject: input.name, list: "KNOWN_CORPUS_FAILURES" },
       [failure],
       failed ? [failure] : [],
     );
@@ -132,14 +137,16 @@ describe("Luau corpus gate", () => {
     const inputs = [...INPUTS, ...LUAU_FILES, ...UNITS];
     const names = new Set(inputs.map((input) => input.name));
     expect(names.size, "every input has its own name").toBe(inputs.length);
-    expect(KNOWN_CORPUS_FAILURES.filter((entry) => !names.has(entry.input)).map((entry) => entry.input)).toEqual([]);
+    const gone = (entry: { input: string }) => !names.has(entry.input);
+    expect(KNOWN_CORPUS_FAILURES.filter((entry) => gone(entry) && !entry.input.startsWith("sd/")).map((entry) => entry.input)).toEqual([]);
+    for (const entry of KNOWN_CORPUS_FAILURES.filter(gone)) reportStalePin({ ticket: ticketOf(entry), subject: entry.input, list: "KNOWN_CORPUS_FAILURES" }, ["a unit in the fixtures"]);
+    for (const entry of UNREPRESENTED_UNITS.filter(gone)) reportStalePin({ ticket: "#1576", subject: entry.input, list: "UNREPRESENTED_UNITS" }, ["a unit in the fixtures"]);
     expect(known.size).toBe(KNOWN_CORPUS_FAILURES.length);
     expect(
       KNOWN_CORPUS_FAILURES.filter((entry) => [entry.issue, entry.divergence, entry.limit].filter(Boolean).length !== 1).map((entry) => entry.input),
       "each entry names one issue, one divergence or one grammar limit",
     ).toEqual([]);
-    expect(UNREPRESENTED_UNITS.filter((unit) => !names.has(unit.input)).map((unit) => unit.input)).toEqual([]);
-    expect(unrepresented.size).toBe(UNREPRESENTED_UNITS.length);
+    expect(unrepresentedUnits.size).toBe(UNREPRESENTED_UNITS.length);
     expect(
       capture.unreached,
       "a port's harness call never ran, so its snippet is not in the corpus; make luauPortCapture.ts reach it",
@@ -309,9 +316,9 @@ describe("Luau corpus gate", () => {
           `Luau reads the unit as\n${unit.luau}`,
           `Sparkdown's syntax errors: ${sparkdown.length ? `\n  ${sparkdown.join("\n  ")}` : "none"}`,
           `Luau's parse errors: ${diagnostics.length ? `\n  ${diagnostics.map((error) => error.message).join("\n  ")}` : "none"}`,
-          ...(diagnostics.length ? ["If the unit is valid Sparkdown that Luau has no form for, list it in UNREPRESENTED_UNITS with the reason."] : []),
+          ...(diagnostics.length ? ["If the unit is valid Sparkdown that Luau has no form for, list its form in UNREPRESENTED_FORMS or the unit in UNREPRESENTED_UNITS, with the reason."] : []),
         ].join("\n");
-        if (unrepresented.has(unit.name)) {
+        if (isUnrepresented(unit)) {
           if (diagnostics.length === 0) reportStalePin({ ticket: "#1576", subject: unit.name, list: "UNREPRESENTED_UNITS" }, ["a form Luau cannot read"]);
           expect(sparkdown, report).toEqual([]);
           continue;

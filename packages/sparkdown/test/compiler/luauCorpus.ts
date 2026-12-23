@@ -71,22 +71,14 @@ export interface UnrepresentedUnit {
   reason: string;
 }
 
-const EXTERNAL_REASON = "`external` declares a function the game supplies, and Luau has no such statement";
+export interface UnrepresentedForm {
+  form: RegExp;
+  reason: string;
+}
+
+export const UNREPRESENTED_FORMS: UnrepresentedForm[] = [{ form: /^\s*external\b/, reason: "`external` declares a function the game supplies, and Luau has no such statement" }];
 
 export const UNREPRESENTED_UNITS: UnrepresentedUnit[] = [
-  ...[
-    "compiler/__snapshots__/grammar/luau-forms/header-comment-other-blocks-1343.sd:21",
-    "compiler/__snapshots__/grammar/luau-function/external-declaration.sd:1",
-    "compiler/__snapshots__/grammar/luau-function/external-declaration.sd:2",
-    "compiler/__snapshots__/grammar/luau-function/external-declaration.sd:3",
-    "runtime/fixtures/bindings/external-binding.sd:1",
-    "runtime/fixtures/bindings/external-binding.sd:2",
-    "runtime/fixtures/bindings/external-binding.sd:3",
-    "runtime/fixtures/bindings/game-ink-back-and-forth.sd:1",
-    "runtime/fixtures/bindings/lookup-safe-or-not-with-post-glue.sd:1",
-    "runtime/fixtures/bindings/lookup-safe-or-not.sd:1",
-    "runtime/fixtures/newlines/external-fallback.sd:1",
-  ].map((unit) => ({ input: `sd/${unit}`, reason: EXTERNAL_REASON })),
   {
     input: "sd/compiler/__snapshots__/grammar/boundary/inline-content-after-end.sd:2",
     reason: "the text after the loop's `end` is a line of story, which the unit's lines hold as written",
