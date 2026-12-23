@@ -5,8 +5,9 @@ import { evaluateConfigDefine } from "../lower/define/configDefineEval";
 import { readConfigDefine } from "../lower/define/configDefineReading";
 import type { SourceSpan, StructSource } from "../lower/define/structSource";
 import { getContextEntry, type VariableLookup } from "../syntax/contextEntries";
-import { amendModeOf, configDefinitionName, configKindOf } from "../syntax/amendSyntax";
-import { defineParentNode, readsToItsBody } from "../syntax/defineSyntax";
+import { appliedConfigKind } from "../syntax/amendHeaders";
+import { amendModeOf, configDefinitionName } from "../syntax/amendSyntax";
+import { defineParentNode } from "../syntax/defineSyntax";
 import type { AmendMode } from "../types/definitionTypes";
 import { findKeywordNodes } from "../syntax/findKeywordNodes";
 import { withoutMorphOwnFields } from "./morphSchema";
@@ -54,7 +55,7 @@ export interface MorphLookups {
 export const MORPH_WORDS = ["morph"];
 
 export const isMorphNode = (node: SyntaxNode, read: (from: number, to: number) => string): boolean =>
-  node.name === "LuauDefine" && configKindOf(node, read) === "morph";
+  node.name === "LuauDefine" && appliedConfigKind(node, read) === "morph";
 
 const morphNodesByTree = new WeakMap<Tree, { text: string; nodes: SyntaxNode[] }>();
 
@@ -209,7 +210,6 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
     };
     for (const node of findMorphNodes(script.tree, script.read(0, script.tree.length))) {
       const amends = amendModeOf(node, script.read);
-      if (amends && !readsToItsBody(node)) continue;
       const nameNode = getDescendent("LuauDefineName", node);
       const parentNode = amends ? null : defineParentNode(node);
       const shared = readConfigDefine(node, script.read)!;

@@ -1,9 +1,10 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { AmendMode } from "../types/definitionTypes";
-import { amendModeOf } from "./amendSyntax";
+import { amendModeOf, configKindOf } from "./amendSyntax";
 import { keywordBraceBody, skippedHeaderToken } from "./braceBlocks";
 import {
+  type ConfigDefineKind,
   defineBody,
   defineHeader,
   firstUnexpectedHeaderToken,
@@ -136,10 +137,16 @@ export function amendRejection(node: SyntaxNodeLike, read: Read): AmendRejection
     if (mode === "replace") return { replacedKind: kind, from, to };
     if (hasParent) return { message: `A whole kind has no parent. Write \`override ${kind} { … }\`.`, from, to };
   }
-  if (ownKeyword ? keywordBraceBody(node) : defineBody(node)) return undefined;
+  const body = ownKeyword ? keywordBraceBody(node) : defineBody(node);
+  if (body && body.from < line.to) return undefined;
   return {
     message: `The body of this \`${mode}\` goes in braces that open on its header line: ${amendFormOf(header)}.`,
     from: line.from,
     to: line.to,
   };
+}
+
+export function appliedConfigKind(define: SyntaxNodeLike, read: Read): ConfigDefineKind | null {
+  const kind = configKindOf(define, read);
+  return kind && !amendRejection(define, read) ? kind : null;
 }

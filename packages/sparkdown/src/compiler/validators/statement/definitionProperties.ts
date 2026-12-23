@@ -4,7 +4,7 @@ import { type ConfigField, type ConfigValue, readDefine } from "../../lower/defi
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import type { SourceSpan } from "../../lower/define/structSource";
 import { amendKeywordNode, KIND_DEFAULTS } from "../../syntax/amendSyntax";
-import { defineHeader, defineWrittenKindNode, LIST_ITEM, nestedBlocks, OWN_KEYWORD_KINDS, readsToItsBody } from "../../syntax/defineSyntax";
+import { defineHeader, defineWrittenKindNode, LIST_ITEM, nestedBlocks, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import { luauKeyText, quoteLuauString } from "../../syntax/ruleNames";
 import {
   DiagnosticSeverity,
@@ -15,6 +15,7 @@ import {
 } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { isRemovedUiSetting } from "../script/configUiScaling";
+import { amendHeaderProblem } from "../syntax/amendHeaderForm";
 import { amendsWholeKind, isDefined } from "./amendTargets";
 import {
   hasFixedFields,
@@ -65,7 +66,7 @@ export const DEFINITION_PROPERTIES: StatementValidator<NodeView> = {
     const { type, name } = target;
     if (OWN_KEYWORD_KINDS.has(type) || isRecursiveType(read, type)) return [];
     const amends = amendKeywordNode(node) !== null;
-    if (amends && !readsToItsBody(node)) return [];
+    if (amends && amendHeaderProblem(node)) return [];
     if (amends && name !== KIND_DEFAULTS && !isDefined(read, type, name)) return [];
     if (!knownDefinitionProperties(read, type, name, [], amends).described) return [];
     return node.inTree((define, text) => {

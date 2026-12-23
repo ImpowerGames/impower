@@ -1,8 +1,9 @@
 import type { Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { amendRejection } from "../../syntax/amendHeaders";
 import { amendModeOf } from "../../syntax/amendSyntax";
 import { TYPECHECK_MODE_NAMES } from "../../types/typecheckModes";
-import { defineMemberContent, defineKindNode, readsToItsBody } from "../../syntax/defineSyntax";
+import { defineMemberContent, defineKindNode } from "../../syntax/defineSyntax";
 
 export interface TypecheckSetting {
   value: string;
@@ -101,7 +102,7 @@ export function configTypecheckSettings<Script extends SettingScript>(
     if (defined) settings.push({ script, setting: defined });
   }
   for (const { script, node } of amendments) {
-    if (!readsToItsBody(node)) continue;
+    if (amendRejection(node, script.read)) continue;
     const setting = writtenMode(node, script.read);
     if (setting) settings = [{ script, setting }];
     else if (amendModeOf(node, script.read) === "replace") settings = [];

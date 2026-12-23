@@ -2,7 +2,6 @@ import type { SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { AmendMode } from "../types/definitionTypes";
-import { keywordBraceBody, skippedHeaderToken } from "./braceBlocks";
 import { findChildByName, findFrom } from "./cstTraversal";
 import {
   type ConfigDefineKind,
@@ -11,7 +10,6 @@ import {
   defineHeader,
   defineWrittenKindNode,
   isOwnKeywordDeclaration,
-  readsToItsBody,
 } from "./defineSyntax";
 
 type Read = (from: number, to: number) => string;
@@ -27,11 +25,6 @@ export function amendKeywordNode<N extends SyntaxNodeLike>(declaration: N): Node
   const begin = findChildByName(declaration, `${declaration.name}_begin`);
   return begin && (findFrom(begin, ({ name }) => name === "LuauAmendKeyword") as NodeOf<N> | null);
 }
-
-export const isReadAmendment = (declaration: SyntaxNodeLike): boolean =>
-  isOwnKeywordDeclaration(declaration.name)
-    ? keywordBraceBody(declaration) !== null && skippedHeaderToken(declaration) === null
-    : readsToItsBody(declaration);
 
 export function namesAmendedTarget(name: SyntaxNodeLike): boolean {
   for (let above = name.parent; above; above = above.parent) {

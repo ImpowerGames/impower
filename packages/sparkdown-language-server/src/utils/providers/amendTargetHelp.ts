@@ -1,9 +1,9 @@
 import {
   AMEND_KEYWORDS,
   amendKeywordNode,
+  amendRejection,
   FLOWS,
   getContextEntry,
-  isReadAmendment,
   ownKeywordNode,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
@@ -129,7 +129,7 @@ export const getAmendHover = (
   const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
   const part = stack.find((node) => HEADER_PARTS.has(node.name));
   const declaration = part && stack.find((node) => amendKeywordNode(node.node));
-  if (!declaration || !isReadAmendment(declaration.node)) return null;
+  if (!declaration || amendRejection(declaration.node, (from, to) => document.read(from, to))) return null;
   const textOf = (node: { from: number; to: number } | null | undefined) =>
     node ? document.read(node.from, node.to).trim() : "";
   const mode = textOf(amendKeywordNode(declaration.node));

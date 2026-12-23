@@ -544,7 +544,8 @@ variables:
   LUAU_DEFINE_AHEAD: (?:{{LUAU_DECLARATION_NAME_AHEAD}}|{{LUAU_DEFINE_WITHOUT_NAME_AHEAD}})
   # lookaround: `override` and `replace` open `LuauDefine` only on a line that
   # goes on as a header does: a dotted target at the line's end, or a target
-  # and any text a header cannot read, before a `{`. The rivals are
+  # and any text a header cannot read, before a `{` that no comment holds, in
+  # story marks (`//`, `/*`) or Luau's. The rivals are
   # `LuauAccessPath`, which reads the word as a name (`replace = 2`,
   # `override(x)`), and the story text rules, which read a line that begins
   # with the word (`replace the lamp`). They cannot be ordered instead, for the
@@ -554,8 +555,8 @@ variables:
   # target or a `{` tells them apart.
   LUAU_AMEND_TARGET_AHEAD: (?={{WS}}+{{LUAU_HEADER_COMMENTS}}?{{LUAU_IDENTIFIER}}(?:{{LUAU_DOTTED_NAME}}+{{LUAU_AMEND_LINE_REST}}|{{LUAU_AMEND_BODY_BRACE}}))
   LUAU_AMEND_BODY_BRACE: (?:{{LUAU_AMEND_HEADER_TEXT}}*[-]?[{])
-  LUAU_AMEND_HEADER_TEXT: (?:[^{\r\n-]|[-][^{\r\n-]|{{LUAU_PLAIN_BLOCK_COMMENT}})
-  LUAU_AMEND_LINE_REST: (?:{{WS}}*{{LUAU_LINE_END_OR_COMMENT}})
+  LUAU_AMEND_HEADER_TEXT: (?:[^{\r\n/-]|[-][^{\r\n/-]|[-]?{{STORY_TEXT_SLASH}}|{{LUAU_PLAIN_BLOCK_COMMENT}})
+  LUAU_AMEND_LINE_REST: (?:{{WS}}*{{LUAU_LINE_END_OR_COMMENT}}|{{STORY_COMMENT_START}})
   # lookaround: as `LUAU_AMEND_TARGET_AHEAD`, before the word of a `layout`,
   # `screen` or `component` whose header follows; `LuauView`, `LuauScreen`
   # and `LuauComponent` read that header themselves. A header with no `{` is

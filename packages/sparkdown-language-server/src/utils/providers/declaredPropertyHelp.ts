@@ -122,8 +122,8 @@ export const addDeclaredPropertyCompletions = (
   if (isRecursiveType(view, type)) return;
   const known = knownDefinitionProperties(view, type, name, path, amends);
   if (!known.described) return;
-  for (const { key, ownedHere, amended } of known.properties) {
-    if ((ownedHere && (!amends || amended)) || completions.has(key)) continue;
+  for (const { key, ownedHere } of known.properties) {
+    if ((ownedHere && !amends) || completions.has(key)) continue;
     const value = definedValue(view, type, name, [...path, key]);
     completions.set(key, {
       ...structPropertyCompletion(key, isStructContainer(value), textAfterCursor, " = "),

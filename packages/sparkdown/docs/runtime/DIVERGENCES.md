@@ -621,7 +621,8 @@ the braces hold, or a dotted target or a `layout`, `screen` or `component` with 
 name that ends the line. Everywhere else it is a name, so `replace = 2`,
 `override(x)` and `{ override = 1 }` read as they do in Luau. In a scene,
 `replace the lamp` is story text and `replace the {lamp}` is reported as a
-declaration out of place, as `define the {lamp}` is.
+declaration out of place, as `define the {lamp}` is. A `{` inside a comment
+(`replace the lamp // {why}`) does not count.
 
 ### No `class` declarations
 

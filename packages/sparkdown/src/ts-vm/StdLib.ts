@@ -2382,6 +2382,20 @@ function mergedStyle(
   return styleTable(inheritDefaults(base, changed, true), values);
 }
 
+function mergeStyleDefaults(
+  root: ObjectValue,
+  table: ObjectValue,
+  literals: AbstractValue | null | undefined,
+  written: Written,
+): void {
+  const members = new Map([...root.value!].filter(([, value]) => isDefineTable(value)));
+  const defaults = new Map([...root.value!].filter(([key]) => !members.has(key)));
+  const merged = mergedStyle(new ObjectValue(defaults), table, literals);
+  written(root);
+  root.value!.clear();
+  for (const [key, value] of [...merged.value!, ...members]) root.value!.set(key, value);
+}
+
 const defineStyle = (story: any, name: string, table: ObjectValue): void => {
   STDLIB_IMPLEMENTATIONS["__defs"]!(story, [table, new StringValue(name), new StringValue("style"), new StringValue("")]);
 };
@@ -4137,6 +4151,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       const root = rootTableFor(story, name, tableArg);
       if (root) {
         keepPropertyLists(tableArg, root);
+        if (name === "style") mergeStyleDefaults(root, tableArg, literalsArg as AbstractValue | null, written);
         mergeIntoRootTable(story, name, tableArg, written);
       }
       return done;

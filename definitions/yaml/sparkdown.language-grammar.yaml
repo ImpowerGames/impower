@@ -189,13 +189,13 @@ variables:
   DIALOGUE_CHARACTER_DIRECTIVE: (?:\[\[{{DIALOGUE_CHARACTER_IMAGE_CHAR}}*?\]\]|[(][(]{{DIALOGUE_CHARACTER_AUDIO_CHAR}}*?[)][)]|{{DIALOGUE_CHARACTER_TEXT_DIRECTIVE}})
   DIALOGUE_CHARACTER_DIRECTIVES: (?:{{DIALOGUE_CHARACTER_DIRECTIVE}}(?:{{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVE}})*)
   DIALOGUE_CHARACTER_NAME_TEXT: (?:(?:\S.*?)?)
-  # lookaround: a choice cue reads a slash unless it opens a SparkdownInlineComment or a SparkdownBlockComment, as DIALOGUE_CHARACTER_NAME_CHARACTER does: the comment rules begin after the cue's characters are read, so only the slash's own bound keeps a comment out of a cue.
-  CHOICE_CUE_SLASH: (?:[/](?![/](?:$|{{WS}})|[*]))
-  CHOICE_CUE_NAME_CHARACTER: (?:\\.|{{CHOICE_CUE_SLASH}}|[^\s\[\]{}<>#:/\\])
-  CHOICE_CUE_FIRST_CHARACTER: (?:\\.|{{CHOICE_CUE_SLASH}}|[^\s\[\]{}<>#:/\\(])
+  # lookaround: a choice cue and an `override` or `replace` header read a slash unless it opens a SparkdownInlineComment or a SparkdownBlockComment, as DIALOGUE_CHARACTER_NAME_CHARACTER does: the comment rules begin after the cue's or the header's characters are read, so only the slash's own bound keeps a comment out of either.
+  STORY_TEXT_SLASH: (?:[/](?![/](?:$|{{WS}})|[*]))
+  CHOICE_CUE_NAME_CHARACTER: (?:\\.|{{STORY_TEXT_SLASH}}|[^\s\[\]{}<>#:/\\])
+  CHOICE_CUE_FIRST_CHARACTER: (?:\\.|{{STORY_TEXT_SLASH}}|[^\s\[\]{}<>#:/\\(])
   CHOICE_CUE_FIRST_WORD: (?:{{CHOICE_CUE_FIRST_CHARACTER}}{{CHOICE_CUE_NAME_CHARACTER}}*)
   CHOICE_CUE_NEXT_NAME_WORD: (?:{{WS}}+{{CHOICE_CUE_NAME_CHARACTER}}+)
-  CHOICE_CUE_VARIANT_CHARACTER: (?:{{CHOICE_CUE_SLASH}}|[^\[\]{}<>#:/\\\r\n])
+  CHOICE_CUE_VARIANT_CHARACTER: (?:{{STORY_TEXT_SLASH}}|[^\[\]{}<>#:/\\\r\n])
   CHOICE_CUE_VARIANT_SHORTHAND: (?:{{WS}}*[<>]{{WS}}*)
   CHOICE_CUE_VARIANT: (?:{{WS}}+\[(?:{{CHOICE_CUE_VARIANT_SHORTHAND}}|{{CHOICE_CUE_VARIANT_CHARACTER}}*)\])
   CHOICE_CUE_HEAD: (?:{{CHOICE_CUE_FIRST_WORD}}{{CHOICE_CUE_NEXT_NAME_WORD}}*{{CHOICE_CUE_VARIANT}}?)

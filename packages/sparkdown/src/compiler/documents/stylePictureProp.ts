@@ -11,7 +11,7 @@ import {
 import { joinSparkleContinuations } from "../lower/sparkle/sparkleContinuations";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { sparkleElementKeyParts } from "../syntax/braceBlocks";
-import { configKindOf } from "../syntax/amendSyntax";
+import { appliedConfigKind } from "../syntax/amendHeaders";
 import { defineHeader, defineWrittenKindNode } from "../syntax/defineSyntax";
 import { configDefineFields, readConfigDefine } from "../lower/define/configDefineReading";
 import { hashText } from "../../morph/hash";
@@ -92,7 +92,7 @@ export const readStylePictureProps = (
     const prop = readStylePictureProp(node, read);
     return prop ? [prop] : [];
   }
-  if (configKindOf(node, read) !== "style") return [];
+  if (appliedConfigKind(node, read) !== "style") return [];
   const text = read(node.from, node.to);
   if (!PICTURE_WORD.test(text)) return [];
   const key = `${text.length}:${hashText(text)}`;
@@ -278,7 +278,7 @@ const readDefineImageSliceProps = (
   node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): StyleImageSliceProp[] => {
-  if (configKindOf(node, read) !== "style") return [];
+  if (appliedConfigKind(node, read) !== "style") return [];
   if (!SLICE_WORD.test(read(node.from, node.to))) return [];
   const reading = readConfigDefine(node, read);
   if (!reading) return [];

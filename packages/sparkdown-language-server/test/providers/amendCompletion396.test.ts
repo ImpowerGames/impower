@@ -171,6 +171,35 @@ describe("`override` and `replace` in the editor (#396)", { timeout: 60000 }, ()
     else expect(labels).toEqual([]);
   });
 
+  it("offers a property that another block on the target declares", () => {
+    const declared = `${PROJECT}override gadget.phone {
+  declare glow = 1
+  size {
+    declare depth = 2
+  }
+}
+
+override gadget {
+  declare weight = 3
+}
+`;
+    const labelsIn = (header: string, body: string) => {
+      const text = `${declared}${header} {\n${body}\n}\n`;
+      return complete(text, { program: compileProject(text.replace(/@1/, "")) }).labels;
+    };
+    for (const keyword of ["override", "replace"]) {
+      expect(labelsIn(`${keyword} gadget.phone`, "  gl@1"), keyword).toEqual(
+        expect.arrayContaining(["glow", "power", "ringtone", "size", "weight"]),
+      );
+      expect(labelsIn(`${keyword} gadget.phone`, "  size {\n    de@1\n  }"), keyword).toEqual(
+        expect.arrayContaining(["depth", "width"]),
+      );
+      expect(labelsIn(`${keyword} gadget.phone`, "  glow = 2\n  gl@1"), keyword).not.toContain("glow");
+      expect(labelsIn(`${keyword} gadget.phone`, "  declare hum = 2\n  hu@1"), keyword).not.toContain("hum");
+    }
+    expect(labelsIn("override gadget", "  we@1")).toEqual(["power", "weight", "declare"]);
+  });
+
   it("leaves out in a list item only what that item writes", () => {
     for (const target of ["crate", "crate.pine"]) {
       const labelsIn = (items: string) => at(`override ${target} {\n  stages {\n${items}\n  }\n}\n`).labels;
@@ -203,5 +232,33 @@ describe("`override` and `replace` in the editor (#396)", { timeout: 60000 }, ()
       expect(await hoverAt(text.indexOf(header) + 1), header).not.toContain("in the place of");
     }
     expect(await hoverAt(text.indexOf("override script") + 1)).not.toContain("keeps the rest");
+  });
+
+  it.each([
+    "override gadget as phone {",
+    "replace gadget as phone {",
+    "replace gadget {",
+    "override gadget.phone big {",
+    "override gadget.phone.size {",
+    "override gadget.phone\n{",
+    "replace style {",
+    "replace morph {",
+    "replace layout main\n{",
+    "replace component card\n{",
+    "override layout main {",
+    "override component card {",
+  ])("says nothing on %j, which changes nothing", async (header) => {
+    const text = `${PROJECT}${header}\n}\n`;
+    const documents = new SparkdownDocumentRegistry(["references"]);
+    const uri = "file:///proj/main.sd";
+    documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
+    const document = documents.get(uri)!;
+    const compiled = compileProject(text);
+    const words = [...header.matchAll(/[a-z]+/g)].map((word) => text.lastIndexOf(header) + word.index + 1);
+    for (const offset of words) {
+      const hover = await getHover(document, documents.tree(uri), documents.annotations(uri), compiled, undefined, document.positionAt(offset));
+      const shown = (hover?.contents as { value: string } | undefined)?.value ?? "";
+      expect(shown).not.toMatch(/keeps the rest|stay as they are|Starts |in the place of/);
+    }
   });
 });

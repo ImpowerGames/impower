@@ -159,9 +159,6 @@ export const firstUnexpectedHeaderToken = ((define: LinkedNode): LinkedNode | nu
   return first;
 }) as NodeStep;
 
-export const readsToItsBody = (define: SyntaxNodeLike): boolean =>
-  firstUnexpectedHeaderToken(define)?.name === "LuauDefineBody";
-
 export const headerKindNode = kindOfHeader as OptionalNodeStep;
 
 export function parenKeyText(keyNode: SyntaxNodeLike, read: (from: number, to: number) => string): string {

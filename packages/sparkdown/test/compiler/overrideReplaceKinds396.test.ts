@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
+import { buildDefinesContext, overlayStructs } from "../../src/compiler/context/buildContextFromStory";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import { errorsOf, MAIN_URI, programCompiler, scriptFiles, warningsOf } from "../program/programHarness";
@@ -138,6 +138,75 @@ replace style.parcel {
   border_color = ink
 }
 `))).toEqual({ border_color: "white" });
+  });
+
+  describe.each(["style", "style.parcel"])("a value of `%s` that a later block writes again", (target) => {
+    const name = target.split(".")[1] ?? "$default";
+    const BASE = `store tint = "red"
+store ink = "white"
+
+define style.parcel {
+}
+`;
+    const block = (word: string, body: string) => `${word} ${target} {
+  ${body}
+}
+`;
+    const valuesOf = (...blocks: string[]) => {
+      const program = clean([BASE, ...blocks].join("\n"));
+      const compiled = (program.context as Tables)["style"]!;
+      const own = live(program)["style"] ?? {};
+      const written = (style: Record<string, unknown> | undefined) =>
+        Object.fromEntries(Object.entries(style ?? {}).filter(([key]) => !key.startsWith("$")));
+      return {
+        compiled: written(compiled[name]),
+        live: written(own[name]),
+        shown: written((overlayStructs(compiled, own) as Tables)[name]),
+      };
+    };
+    const VARIABLE = "color = tint";
+    const LITERAL = 'color = "blue"';
+
+    test.each([
+      ["define", VARIABLE, LITERAL, "blue"],
+      ["define", LITERAL, VARIABLE, "red"],
+      ["define", VARIABLE, "color = ink", "white"],
+      ["override", VARIABLE, LITERAL, "blue"],
+      ["override", LITERAL, VARIABLE, "red"],
+      ["override", VARIABLE, "color = ink", "white"],
+      ["override", 'text_color = "black"\n  color = tint', LITERAL, "blue"],
+    ])("after `%s`: %j, then %j", (word, first, second, color) => {
+      const both = valuesOf(block(word, first), block("override", second));
+      expect(both.shown).toMatchObject({ color });
+      if (!first.includes("\n")) expect(both).toEqual(valuesOf(block("override", second)));
+    });
+
+    test("in a state's block, one property at a time", () => {
+      const both = valuesOf(
+        block("override", "(@hover) {\n    color = tint\n    border_color = tint\n  }"),
+        block("override", '(@hover) {\n    color = "blue"\n  }'),
+      );
+      expect(both.shown).toMatchObject({ "@hover": { color: "blue", border_color: "red" } });
+    });
+  });
+
+  test("keeps the styles of the kind when the kind's own values change", () => {
+    const program = clean(`store tint = "red"
+
+define style.parcel {
+  color = tint
+}
+
+override style {
+  color = tint
+}
+
+override style {
+  color = "blue"
+}
+`);
+    expect(live(program)["style"]!["parcel"]).toMatchObject({ color: "red" });
+    expect(live(program)["style"]!["$default"]?.["color"]).toBeUndefined();
   });
 
   test("that no definition has gets nothing, a variable's value included", () => {
@@ -571,6 +640,13 @@ end
       "replace the lamp",
       "replace the well-known lamp",
       "replace the lamp -- {care}",
+      "replace the lamp // {care}",
+      "replace the lamp // the {care}",
+      "replace the lamp//",
+      "replace the well-// {care}",
+      "replace the lamp /* {care} */",
+      "override the lamp // {care}",
+      "replace layout after layout // {care}",
       "replace the lamp's shade",
       "override it all",
     ])("is story text when no brace follows the name: %s", (line) => {
@@ -587,6 +663,9 @@ end
       "replace the {.5}",
       "override the {care} now",
       "override the item {care}",
+      "replace the and/or {care}",
+      "replace the http://{care}",
+      "replace the lamp {care} // now",
       "override ware.lamp {}",
       "replace layout main { stage }",
     ])("is one misplaced declaration when a brace does: %s", (line) => {
