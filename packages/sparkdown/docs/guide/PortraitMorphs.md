@@ -169,6 +169,8 @@ A `state` is always the name of an option, never a variable or a number, so `sta
 
 Every group the morph drives needs its `state` in the first pose; a morph whose group first appears in a later pose is an error and plays nowhere. Each group rests in the state of the last pose that names it, or in the state the morph's `rest` gives it ([Where a morph rests](#where-a-morph-rests)). A morph whose first and last poses are both its rest comes back to rest seamlessly whichever direction it plays in; between the rest and a first or last pose that differs, the portrait cuts, whatever the morph's `blend`. As in CSS keyframes, a group whose first pose sits after `0%`, or whose last pose sits before `100%`, holds the morph's rest there.
 
+In a pose, `offset` is always the position. A portrait group or layer named `offset` cannot be posed, so give it another name in the artwork.
+
 States match exactly ([The naming rules](./Portraits.md#the-naming-rules)): a morph whose poses name `open` shows the `open` drawings, and `open-wide` is a state of its own. A folder that draws only `open-wide` does not fit a morph that names `open`.
 
 ### How shapes change
