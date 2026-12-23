@@ -125,7 +125,7 @@ define style.hint_box {
   (> foldoutlabel) {
     text_color = "sky70"
   }
-  (&@opened) {
+  (@opened) {
     (> foldoutlabel) {
       text_color = "white"
       text_weight = 700
