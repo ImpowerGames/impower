@@ -200,7 +200,9 @@ export class LuauStatementReader {
         return;
       case "case":
         if (this.kind !== "header" || !startsStatement) break;
-        this.startStatement("operand");
+        this.frames.length = 1;
+        this.block.hasValue = true;
+        this.slot = "operand";
         return;
       case "repeat":
         this.startStatement("statement");

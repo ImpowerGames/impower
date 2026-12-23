@@ -161,13 +161,13 @@ describe("effect tag completion (I-3246)", () => {
     expect(inInterpolation).not.toContain("wobble");
     expect(inInterpolation).not.toContain("wavy");
 
-    const inComment = tagLabels(
+    const inComment = labels(
       `${EFFECTS}scene start\n  // note <@0\nend\n`,
     );
     expect(inComment).not.toContain("wobble");
     expect(inComment).not.toContain("wavy");
 
-    const inCuePosition = tagLabels(
+    const inCuePosition = labels(
       `${EFFECTS}scene start\n  ALICE [<@0]: Hi.\nend\n`,
     );
     expect(inCuePosition).not.toContain("wobble");

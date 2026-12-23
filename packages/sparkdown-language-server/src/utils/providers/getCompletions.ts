@@ -513,7 +513,7 @@ const closedByUntil = (repeat: SyntaxNode) => {
 
 const storyBlockKeywords = (stack: GrammarSyntaxNode<SparkdownNodeName>[], offset: number): string[] => {
   const blocks = stack.filter((node) => STORY_BLOCK_NODES.has(node.name));
-  const innermost = blocks.find((node) => node.name !== "LuauSparkdownDoBlock");
+  const innermost = blocks[0];
   const keywords: string[] = [];
   if (innermost?.name === "LuauSparkdownIfBlock" || innermost?.name === "LuauSparkdownElseifBlock") {
     let branch = blocks

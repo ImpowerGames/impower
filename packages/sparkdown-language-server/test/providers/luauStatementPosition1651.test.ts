@@ -82,6 +82,17 @@ describe("names where nothing is typed in Luau code (I-574)", () => {
     ["a story `while` with nothing after it", "store gold = 5\nwhile @1\n"],
     ["a story `for`'s bounds", "store gold = 5\nfor i = @1 do\nend\n"],
     ["a story `for`'s iterator with `do` written", "store gold = 5\nfor i in @1 do\nend\n"],
+    ["a story assignment", "store gold = 5\nscene a\n  gold = @1\nend\n"],
+    ["a story compound assignment", "store gold = 5\nscene a\n  gold += @1\nend\n"],
+    ["a story assignment being typed", "store gold = 5\nscene a\n  gold = t@1\nend\n"],
+    ["a story assignment to a field", "store gold = {}\nscene a\n  gold.x = @1\nend\n"],
+    ["a story assignment's index", "store gold = {}\nscene a\n  gold[@1] = 1\nend\n"],
+    ["a story assignment's second value", "store gold = 5\nstore b = 1\nscene a\n  gold, b = 1, @1\nend\n"],
+    ["a story `match`", "store gold = 5\nscene a\n  match @1\n    | 1 = One\n    | other = Many\n  end\nend\n"],
+    ["a story `match` on one line", "store gold = 5\nscene a\n  match @1 | 1 = One | other = Many end\nend\n"],
+    ["a story `plural`", "store gold = 5\nscene a\n  plural @1\n    | one = One\n    | other = Many\n  end\nend\n"],
+    ["an `until` with no loop", "store gold = 5\nscene a\n  until @1\nend\n"],
+    ["a text command's value", "store gold = 5\nscene a\n  Hello <wait=@1>.\nend\n"],
   ])("%s", (_place, source) => {
     expect(labelsAt(source)).toEqual(expect.arrayContaining(["gold", "true"]));
   });
@@ -189,6 +200,20 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
     ["a component's second parameter name", "component card(size = 1, @1) {\n}\n", []],
     ["a scene's typed parameter name", "scene shop(n@1)\nend\n", []],
     ["a dotted divert's argument after its value", "store x = 1\n-> shop.counter(x @1)\n", ["and", "or"]],
+    ["a story assignment being typed", "store x = 1\nscene a\n  x = t@1\nend\n", VALUE],
+    ["a story assignment after its value", "store x = 1\nscene a\n  x = x @1\nend\n", ["and", "or"]],
+    ["a stored value's end", "store x = 1\nstore y = x @1\n", ["and", "or"]],
+    ["a scene's local after its value", "store x = 1\nscene a\n  local y = x @1\n  Hello.\nend\n", ["and", "or"]],
+    ["a line after a story assignment", "store x = 1\nscene a\n  x = x\n  @1\nend\n", []],
+    ["a story `match` after its subject", "store x = 1\nscene a\n  match x @1\n    | 1 = One\n  end\nend\n", ["and", "or"]],
+    ["a one-line `match` after its subject", "store x = 1\nscene a\n  match x @1 | 1 = One end\nend\n", ["and", "or"]],
+    ["a story `match`'s arm", "store x = 1\nscene a\n  match x\n    | 1 = One @1\n  end\nend\n", []],
+    ["the `end` of a story `match`", "store x = 1\nscene a\n  match x\n    | 1 = One\n  end@1\nend\n", []],
+    ["the `end` of a one-line `match`", "store x = 1\nscene a\n  match x | 1 = One end@1\nend\n", []],
+    ["a `do` in a story `if`", "store x = 1\nscene a\n  if x then\n    do\n      e@1\n    end\n  end\nend\n", ["end"]],
+    ["a story `if` after its `do`", "store x = 1\nscene a\n  if x then\n    do\n    end\n    e@1\n  end\nend\n", ["else", "elseif", "end"]],
+    ["a `do` in a story `repeat`", "repeat\n  do\n    u@1\n  end\n", []],
+    ["a story `repeat`", "repeat\n  Hello.\n  u@1\n", ["until"]],
   ])("%s", (_place, source, expected) => {
     expect(keywordsAt(source)).toEqual(sorted(...expected));
   });
@@ -319,6 +344,15 @@ describe.each([
     ["a handler's second statement", '  button "a" @click={\n    gold = 1\n    @1\n  }', STATEMENT],
     ["a value a handler assigns", "  field @input={ gold = @1 }", VALUE],
     ["a function in a handler", '  button "a" @click={ function() @1 end }', STATEMENT],
+    ["a prop value on its own line", "  field #value={\n    @1\n  }", VALUE],
+    ["a prop value with no closing brace yet", "  field #value={@1", VALUE],
+    ["a component call's argument", "  badge(@1)", VALUE],
+    ["a component call's second argument", "  badge(1, @1)", VALUE],
+    ["a component call with no closing parenthesis yet", "  badge(@1", VALUE],
+    ["a call in a component call's argument", "  badge(f(@1))", VALUE],
+    ["a handler call's argument", '  button "a" @click=go(@1)', VALUE],
+    ["a handler in parentheses", '  button "a" @click=(@1)', VALUE],
+    ["a `case` after a `match` with no `do`", "  match gold\n    case @1\n      text\n  end", VALUE],
   ])("%s offers the names in scope and the keywords that fit", (_place, body, expected) => {
     const source = inLayout(body);
     expect(labelsAt(source, { at: "1" })).toContain("gold");
@@ -331,6 +365,10 @@ describe.each([
     ["a `for` after its iterator", "  for item in gold @1\n    text\n  end", ["do"]],
     ["a `match` after its subject", "  match gold @1\n    case 1\n      text\n  end", ["and", "do", "or"]],
     ["an `if` in a handler", '  button "a" @click={ if gold @1 }', ["and", "or", "then"]],
+    ["a prop value after its value", "  field #value={\n    gold @1\n  }", ["and", "or"]],
+    ["a component call after an argument", "  badge(gold @1)", ["and", "or"]],
+    ["a `case` after its value", "  match gold do\n    case 1 @1\n      text\n  end", ["and", "or"]],
+    ["a `case` after its value with no `do` before", "  match gold\n    case 1 @1\n      text\n  end", ["and", "or"]],
   ])("%s offers only the keywords that fit", (_place, body, expected) => {
     expect(labelsAt(inLayout(body), { at: "1" }).sort()).toEqual(expected);
   });
@@ -341,6 +379,9 @@ describe.each([
     ["a line after an element in an `if` body", '  if gold then\n    text "x"\n    @1\n  end'],
     ["an escaped brace in an element's text", '  text "\\{@1} {gold}"'],
     ["an element's single-quoted text", "  text '{@1}'"],
+    ["a parenthesized prop value, which is text", "  field #value=(@1)"],
+    ["an `else` in an `if`", "  if gold then\n    text\n  else@1\n    text\n  end"],
+    ["an `else` in a `match`", "  match gold do\n    case 1\n      text\n    else@1\n      text\n  end"],
   ])("%s offers no names and no keywords", (_place, body) => {
     const source = inLayout(body);
     expect(labelsAt(source, { at: "1" })).not.toContain("gold");
@@ -375,6 +416,18 @@ describe("comments and strings in Luau code (I-577)", () => {
 
   test("an unclosed block comment offers nothing", () => {
     expect(labelsAt("function main()\n  --[[ @1\nend\n")).toEqual([]);
+  });
+
+  test.each([
+    ["a number", "local a = 1"],
+    ["a name", "local a = gold"],
+    ["a type", "local a: number"],
+  ])("a block comment that starts after %s and spans lines", (_place, statement) => {
+    const comment = (text: string) => inMain(`  if gold then\n    ${statement} --[[\n      ${text}\n    ]]\n    @2\n  end`);
+    expect(labelsAt(comment("@1"), { at: "1" })).toEqual([]);
+    expect(labelsAt(comment("g@1"), { at: "1" })).toEqual([]);
+    expect(keywordsAt(comment("end"), "2")).toEqual(sorted(...STATEMENT, "else", "elseif"));
+    expect(labelsAt(inMain(`  ${statement} --[[\n  ]] go@1()`))).toContain("gold");
   });
 
   test("a story comment inside a block offers nothing", () => {

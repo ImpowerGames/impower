@@ -1,4 +1,5 @@
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
+import { COMMENT } from "@impower/sparkdown/src/compiler/syntax/ruleNames";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { STREAM_BODIES } from "./addPropHelp";
@@ -24,8 +25,8 @@ const STATEMENT_KEYWORDS = [
 const TOP_LEVEL_OR_FUNCTION_KEYWORDS = new Set(["const", "function", "return"]);
 const MARKED_STATEMENT_KEYWORDS = STATEMENT_KEYWORDS.filter((keyword) => !TOP_LEVEL_OR_FUNCTION_KEYWORDS.has(keyword));
 
-const COMMENT_NODE =
-  /^(?:Luau(?:Doc)?(?:Block|Line)Comment|LuauAttributeLineComment|LuauStructBlockSlashComment|Sparkdown(?:Line|Inline|Block)Comment)$/;
+const SPARKDOWN_COMMENT_NODE = /^Sparkdown(?:Line|Inline|Block)Comment$/;
+const COMMENT_CLOSER_NODE = /CommentClose$/;
 const INTERPOLATION_NODE =
   /^Luau(?:(?:SparkdownExplicit)?InterpolatedStringExpression|(?:DoubleQuoted|Backtick)StringInterpolation|(?:DoubleQuoted|Backtick)?FunctionCallShorthand|StoryTextInterpolation)$/;
 const VALUE_NODE =
@@ -40,10 +41,16 @@ const PARENTHESES_NODE = /^(?:LuauParenthetical|LuauFunctionCallParameters|Diver
 const STORY_CONDITION_NODE = /^LuauSparkdownExplicit(?:If|Loop)Condition$/;
 const STORY_HEADER_GAP_NODE =
   /^LuauSparkdown(?:(?:IfBlock|ElseifBlock|ForLoop|WhileLoop)_begin_c3|DoBlock_begin_c1)$/;
+const STORY_ASSIGNMENT_NODE = /^LuauSparkdown(?:Reassignment|VariableDefinition)$/;
+const STORY_ALTERNATOR_NODE = /^LuauSparkdown(?:SingleLine)?ConditionalAlternatorBlock$/;
+const STORY_ALTERNATOR_HEAD = /^\s*(?:match|plural)/;
+const STORY_ALTERNATOR_ARMS_NODE = /^LuauSparkdown(?:AlternatorArmLines|SingleLineAlternatorArms)$/;
+const TEXT_COMMAND_VALUE_START = /^[^ =]+ *=(?:.*,)? *$/;
 const EMPTY_BRACES_NODE = /^(?:Punctuation|StringCharacter|UnquotedString)$/;
 const LAYOUT_BRACES_NODE = /^(?:LuauElementContentStringInterpolated|LuauSparklePropAttribute)$/;
+const LAYOUT_PARENTHESES_NODE = /^LuauSparkle(?:CallArguments|ValueParens)$/;
 const LAYOUT_BLOCK_NODE = /^LuauSparkleBlock(?:If|Elseif|For|Match|Case)$/;
-const LAYOUT_ENTRY_NODE = /^LuauSparkle(?:Element|BlockAssign)$/;
+const LAYOUT_ENTRY_NODE = /^LuauSparkle(?:Element|BlockAssign|BlockElse)$/;
 const LAYOUT_HEADER_PART_NODE = /(?:Condition|CaseValue|_begin)$/;
 const STORY_CLOSED_BY_END_NODE = /^LuauSparkdown(?:IfBlock|DoBlock)$/;
 const STORY_REPEAT_NODE = /^LuauSparkdown(?:Explicit)?RepeatLoop$/;
@@ -71,9 +78,12 @@ const textStart = (node: SyntaxNode, read: Read) => {
 
 const textEnd = (node: SyntaxNode, read: Read) => node.from + read(node.from, node.to).trimEnd().length;
 
+const isComment = (name: string) => COMMENT.test(name) || SPARKDOWN_COMMENT_NODE.test(name);
+
 export const insideComment = (tree: Tree, offset: number, read: Read): boolean => {
-  const comment = getStack(tree, offset, -1).find((node) => COMMENT_NODE.test(node.name));
+  const comment = getStack(tree, offset, -1).findLast((node) => isComment(node.name));
   if (!comment || offset <= textStart(comment.node, read)) return false;
+  if (COMMENT_CLOSER_NODE.test(comment.name)) return offset < textEnd(comment.node, read);
   const text = read(comment.from, comment.to).trim();
   const long = /^--\[(=*)\[/.exec(text);
   const closer = long ? `]${long[1]}]` : text.startsWith("/*") ? "*/" : undefined;
@@ -87,14 +97,24 @@ const groupAround = (node: SyntaxNode, closer: string, offset: number, read: Rea
   return offset >= from && offset <= to ? { from, to, kind: "group" } : undefined;
 };
 
-const storyUntilBefore = (node: SyntaxNode, read: Read): Region | undefined => {
+const storyStatementBefore = (node: SyntaxNode, read: Read): Region | undefined => {
   const gap = read(node.from, node.to);
   if (gap.trim() || gap.includes("\n")) return undefined;
   let before = node.prevSibling;
   for (let up = node.parent; !before && up?.from === node.from; up = up.parent) before = up.prevSibling;
-  if (!before || !STORY_REPEAT_NODE.test(before.name)) return undefined;
+  if (!before) return undefined;
+  if (STORY_ASSIGNMENT_NODE.test(before.name)) return { from: before.from, to: node.to, kind: "story" };
+  if (!STORY_REPEAT_NODE.test(before.name)) return undefined;
   const from = textEnd(before, read) - "until".length;
   return read(from, from + "until".length) === "until" ? { from, to: node.to, kind: "story" } : undefined;
+};
+
+const storyAlternatorHead = (node: SyntaxNode, offset: number, read: Read): Region | undefined => {
+  const from = node.from + STORY_ALTERNATOR_HEAD.exec(read(node.from, node.to))![0].length;
+  if (offset <= from || read(from, offset).includes("\n")) return undefined;
+  let part = node.getChild(`${node.name}_content`)?.firstChild;
+  while (part && !STORY_ALTERNATOR_ARMS_NODE.test(part.name)) part = part.nextSibling;
+  return part && offset > textStart(part, read) ? undefined : { from, to: offset, kind: "group" };
 };
 
 const layoutRegionAt = (stack: { node: SyntaxNode }[], offset: number, read: Read): Region | undefined => {
@@ -103,6 +123,13 @@ const layoutRegionAt = (stack: { node: SyntaxNode }[], offset: number, read: Rea
       const braces = groupAround(node, "}", offset, read);
       return braces && { ...braces, kind: "code" };
     }
+    const value =
+      node.name === "LuauSparklePropClosure"
+        ? groupAround(node, "}", offset, read)
+        : LAYOUT_PARENTHESES_NODE.test(node.name)
+          ? groupAround(node, ")", offset, read)
+          : undefined;
+    if (value) return value;
     if (LAYOUT_ENTRY_NODE.test(node.name)) return undefined;
     if (LAYOUT_BLOCK_NODE.test(node.name)) {
       const from = textStart(node, read);
@@ -142,8 +169,14 @@ const regionAt = (tree: Tree, offset: number, read: Read, luauFile: boolean): Re
       region = { from: node.from, to: node.to, kind: node.name === "LuauMethodDefinition" ? "method" : "function" };
     } else if (node.name === "LuauSparkdownExplicitStatement") {
       region = { from: textStart(node, read) + 1, to: node.to, kind: "marked" };
-    } else if (node.name === "LuauSparkdownVariableDefinition" || TYPE_DECLARATION_NODE.test(node.name)) {
+    } else if (STORY_ASSIGNMENT_NODE.test(node.name) || TYPE_DECLARATION_NODE.test(node.name)) {
       region = { from: node.from, to: node.to, kind: "story" };
+    } else if (node.name === "LuauStrayUntilStatement") {
+      region = { from: textStart(node, read), to: node.to, kind: "story" };
+    } else if (STORY_ALTERNATOR_NODE.test(node.name)) {
+      region = storyAlternatorHead(node, offset, read) ?? region;
+    } else if (node.name === "TextCommandContent") {
+      if (TEXT_COMMAND_VALUE_START.test(read(node.from, offset))) region = { from: offset, to: offset, kind: "group" };
     } else if (node.name === "LuauFunctionParameters") {
       const parentheses = groupAround(node, ")", offset, read);
       region = parentheses && { ...parentheses, kind: "parameters" };
@@ -161,7 +194,16 @@ const regionAt = (tree: Tree, offset: number, read: Read, luauFile: boolean): Re
   }
   if (luauFile) return { from: 0, to: tree.length, kind: "code" };
   if (stack.some(({ node }) => STREAM_BODIES.has(node.name))) return layoutRegionAt(stack, offset, read) ?? region;
-  return region ?? storyUntilBefore(innermost, read);
+  return region ?? storyStatementBefore(innermost, read);
+};
+
+const trailingComment = (node: SyntaxNode, read: Read): SyntaxNode | undefined => {
+  let comment: SyntaxNode | undefined;
+  for (let child = node.lastChild; child; child = child.prevSibling) {
+    if (isComment(child.name)) comment = child;
+    else if (read(child.from, child.to).trim()) return comment ?? trailingComment(child, read);
+  }
+  return comment;
 };
 
 const tokensIn = (tree: Tree, region: Region, offset: number, wordFrom: number, read: Read): LuauToken[] => {
@@ -194,7 +236,9 @@ const tokensIn = (tree: Tree, region: Region, offset: number, wordFrom: number, 
   };
   const readWhole = (node: SyntaxNode, kind: LuauToken["kind"] | undefined) => {
     const from = Math.max(at, textStart(node, read));
-    const to = Math.max(from, textEnd(node, read));
+    const comment = kind === "type" ? trailingComment(node, read) : undefined;
+    const end = comment ? node.from + read(node.from, comment.from).trimEnd().length : textEnd(node, read);
+    const to = Math.max(from, end);
     lex(at, from);
     if (kind) push(read(from, to), from, kind);
     lineBreak ||= read(kind ? to : from, node.to).includes("\n");
@@ -208,7 +252,7 @@ const tokensIn = (tree: Tree, region: Region, offset: number, wordFrom: number, 
       if (to <= at || from >= region.to) return false;
       if (from < region.from) return true;
       const kind = VALUE_NODE.test(name) ? "value" : TYPE_NODE.test(name) ? "type" : undefined;
-      if (kind || COMMENT_NODE.test(name)) {
+      if (kind || isComment(name)) {
         readWhole(ref.node, kind);
         return false;
       }
