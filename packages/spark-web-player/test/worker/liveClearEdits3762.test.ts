@@ -7,7 +7,7 @@ const story = (clear: string, flag = "true") => `define image.sky {
 
 store flag = true
 
-view stage_ui {
+layout stage_ui {
   photo.brief ${clear} { image }
   photo.kept { image }
   action.left ${clear} { text }
