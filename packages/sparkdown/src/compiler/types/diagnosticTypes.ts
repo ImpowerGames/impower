@@ -106,6 +106,7 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "variant-views",
   "speaker-names",
   "entry-templates",
+  "asset-collisions",
   "lints",
 ] as const;
 
@@ -164,6 +165,12 @@ export interface CodeDescription {
 export interface DiagnosticRelatedInformation {
   location: Location;
   message: string;
+}
+
+export interface AssetCollision {
+  type: string;
+  name: string;
+  files: readonly { uri: string; path: string }[];
 }
 
 export type MarkupKind = "plaintext" | "markdown";

@@ -5,8 +5,7 @@ import { imageFileNameOf, imageMemberOf } from "../../attributes/imageFileName";
 import { createRasterImageDefinitions, isRasterLayerFile, rasterLayerOfFile } from "../../attributes/rasterSource";
 import type { File } from "../types/programTypes";
 import type { DefineBinding } from "../types/programTypes";
-import { DiagnosticSeverity, type SparkDiagnostic } from "../types/diagnosticTypes";
-import { assetCollisionDiagnostic } from "../diagnostics/compilerDiagnostics";
+import { DiagnosticSeverity, type AssetCollision, type SparkDiagnostic } from "../types/diagnosticTypes";
 import { sameContextEntry } from "../syntax/contextEntries";
 import { getContextEntry } from "../syntax/contextEntries";
 import { LANGUAGE_NAME } from "../types/documentTypes";
@@ -18,6 +17,7 @@ import { inheritDefaults, isStructMap } from "./inheritDefaults";
 
 export type Context = { [type: string]: { [name: string]: any } };
 type Diagnostics = { [uri: string]: SparkDiagnostic[] };
+export type AssetCollisions = ReadonlyMap<string, readonly AssetCollision[]>;
 
 export interface ImplicitCursor {
   readonly value: { readonly type: string } | null | undefined;
@@ -35,6 +35,7 @@ export interface ContextSources {
   bindings: ReadonlyMap<string, DefineBinding> | undefined;
   stripImageData: boolean;
   scripts: readonly string[];
+  displayPath(uri: string): string;
   implicits(uri: string): ImplicitCursor | undefined;
   read(uri: string, from: number, to: number): string;
 }
@@ -50,6 +51,7 @@ export interface ContextBuildOptions {
 export interface ContextBuild {
   context: Context;
   diagnostics: Diagnostics;
+  collisions: AssetCollisions;
   revision: string;
 }
 
@@ -95,6 +97,7 @@ interface Memory {
   raster?: FileDerived<ReturnType<typeof createRasterImageDefinitions>>;
   base: Context;
   diagnostics: Diagnostics;
+  collisions: AssetCollisions;
   revision: number;
   implicit: Map<string, Held>;
   layered: Map<string, Layered>;
@@ -162,6 +165,8 @@ class Build {
   readonly held = new Map<string, Held>();
   readonly evaluated = new Set<string>();
   readonly diagnostics: Diagnostics = {};
+  readonly collisions = new Map<string, AssetCollision[]>();
+  protected readonly claims = new Map<string, { type: string; name: string; uris: Set<string> }>();
 
   constructor(readonly before: Map<string, Held> | undefined) {}
 
@@ -179,6 +184,22 @@ class Build {
 
   warn(uri: string, diagnostic: SparkDiagnostic): void {
     (this.diagnostics[uri] ??= []).push(diagnostic);
+  }
+
+  claim(type: string, name: string, uri: string): void {
+    const key = `${type}/${name}`;
+    let claimed = this.claims.get(key);
+    if (!claimed) this.claims.set(key, (claimed = { type, name, uris: new Set() }));
+    claimed.uris.add(uri);
+  }
+
+  collectCollisions(displayPath: (uri: string) => string, layered: ReadonlySet<string>): void {
+    for (const { type, name, uris } of this.claims.values()) {
+      if (uris.size < 2) continue;
+      const collision: AssetCollision = { type, name, files: [...uris].map((uri) => ({ uri, path: displayPath(uri) })) };
+      const shown = type === "image" && layered.has(name) ? { ...collision, type: "layeredimage" } : collision;
+      this.collisions.set(name, [...(this.collisions.get(name) ?? []), shown]);
+    }
   }
 }
 
@@ -254,7 +275,7 @@ export class IncrementalContextBuilder {
     this.ancestors(run, draft, sources.bindings);
     this.defaults(run, draft);
     const base = this.keep(draft, memory?.base);
-    const diagnostics = run.diagnostics;
+    const { diagnostics, collisions } = run;
     const revision = base === memory?.base ? memory.revision : ++this._revisionCounter;
     let keys = 0;
     for (const table of Object.values(base)) keys += Object.keys(table ?? {}).length;
@@ -274,6 +295,7 @@ export class IncrementalContextBuilder {
       ...beside,
       base,
       diagnostics,
+      collisions,
       revision,
       implicit: memory?.implicit ?? new Map(),
       layered: memory?.layered ?? new Map(),
@@ -304,6 +326,7 @@ export class IncrementalContextBuilder {
     return {
       context: layer.context,
       diagnostics: next.diagnostics,
+      collisions: next.collisions,
       revision: `${this._token}:${next.revision}:${layer.serial}`,
     };
   }
@@ -425,21 +448,6 @@ export class IncrementalContextBuilder {
     for (const file of files) {
       if (isRasterLayerFile(file)) rasterAliases.set(file.name, (rasterAliases.get(file.name) ?? 0) + 1);
     }
-    const claimedBy = new Map<string, string>();
-    const flaggedCollision = new Set<string>();
-    const claim = (uri: string, type: string, name: string) => {
-      const key = `${type}/${name}`;
-      const firstUri = claimedBy.get(key);
-      if (firstUri === undefined) {
-        claimedBy.set(key, uri);
-      } else if (firstUri !== uri) {
-        run.warn(uri, assetCollisionDiagnostic(firstUri, type, name));
-        if (!flaggedCollision.has(key)) {
-          run.warn(firstUri, assetCollisionDiagnostic(uri, type, name));
-          flaggedCollision.add(key);
-        }
-      }
-    };
     for (const file of files) {
       const { raster: rasterLayer, member } = this.fileFacts(file);
       const rasterFile = rasterLayer !== undefined;
@@ -447,11 +455,11 @@ export class IncrementalContextBuilder {
       if (rasterFile && !explicitRaster && rasterAliases.get(file.name)! > 1) continue;
       const type = file.type;
       if (member?.layer !== undefined) {
-        claim(file.uri, type, imageMemberOf(member).replaceAll("%40", "@"));
+        run.claim(type, imageMemberOf(member).replaceAll("%40", "@"), file.uri);
         continue;
       }
       const name = file.name;
-      if (name && type !== "script") claim(file.uri, type, name);
+      if (name && type !== "script") run.claim(type, name, file.uri);
       const table = ensureTable(draft, type);
       const present = Object.hasOwn(table, name);
       const before = present ? table[name] : undefined;
@@ -467,7 +475,7 @@ export class IncrementalContextBuilder {
         const filename = decodeURIComponent(new URL(file.uri).pathname).split("/").at(-1)!;
         const stem = filename.slice(0, -(file.ext.length + 1));
         if (stem !== name) {
-          claim(file.uri, type, stem);
+          run.claim(type, stem, file.uri);
           setContextEntry(
             draft,
             type,
@@ -514,16 +522,14 @@ export class IncrementalContextBuilder {
     }
     for (const { name, firstUri, otherUri } of rasterImages.collisions) {
       if (isDefined("layeredimage", name)) continue;
-      run.warn(firstUri, assetCollisionDiagnostic(otherUri, "layeredimage", name));
-      run.warn(otherUri, assetCollisionDiagnostic(firstUri, "layeredimage", name));
+      run.claim("layeredimage", name, firstUri);
+      run.claim("layeredimage", name, otherUri);
     }
     for (const [name, image] of Object.entries(rasterImages.layeredImages)) {
       const ordinary = getContextEntry(draft, "image", name) ?? beside.derived.value.layeredImages[name];
       if (ordinary && !isDefined("layeredimage", name)) {
-        const firstUri = rasterImages.origins[name]!;
-        const otherUri = ordinary.uri ?? sources.uri;
-        run.warn(firstUri, assetCollisionDiagnostic(otherUri, "image", name));
-        run.warn(otherUri, assetCollisionDiagnostic(firstUri, "image", name));
+        run.claim("image", name, rasterImages.origins[name]!);
+        run.claim("image", name, ordinary.uri ?? sources.uri);
       }
       if (!ordinary && !getContextEntry(draft, "layeredimage", name)) {
         setContextEntry(draft, "layeredimage", name, image);
@@ -546,6 +552,7 @@ export class IncrementalContextBuilder {
     const beside = this.fromFiles(memory?.beside, files, authoredPicture, (defined) => createBesideImageDefinitions(files, defined));
     const raster = this.fromFiles(memory?.raster, files, () => false, () => createRasterImageDefinitions(files));
     this.applyDerivedImages(run, draft, sources, beside, raster, isDefined);
+    run.collectCollisions(sources.displayPath, new Set(beside.derived.value.layered));
     this.rareOptions(run, draft);
     return { beside: beside.derived, raster: raster.derived, definedReads };
   }
