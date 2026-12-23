@@ -704,6 +704,7 @@ Declared in `Host.ts`. A VM is constructed with a host and reaches its environme
 | `unixTime()` | seconds since the Unix epoch, for `os.time`, `os.date` and a seed that was not given |
 | `clock()` | seconds on a clock that never goes back, for `os.clock` |
 | `localOffset(unixTime)` | seconds east of UTC in effect at that time, for `os.date` in local time |
+| `toggleConsole(open)` | nothing: the script asks for the player's console to open, `true`, which is what `debug.console.open` calls, or to close, `false`, which is what `debug.console.close` calls. The host decides whether to act on it |
 | `progress(at)` | nothing: it is how the host hears that the VM is still running. The VM calls it once in every 1,024 instructions it executes, whichever operation is running them, with the address of the instruction it is at, or `null` when there is none. A host that reads its own clock there can tell when one operation has run for long, and where |
 
 The VM calls the host only while the script runs, in the operations [Rules](#rules) lists. A host function returns its answer and calls nothing on the VM.

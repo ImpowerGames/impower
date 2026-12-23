@@ -33,6 +33,7 @@ import { makeSource } from "../weave/debugMetadata";
 import {
   METHOD_PREFIX,
   isBuiltinMethod,
+  isStdLibNamespaceName,
   lookupGlobalStdLibBuiltin,
 } from "../../../program/stdlib/StdLibSignatures";
 import {
@@ -530,11 +531,11 @@ function resolveStdlibMethodCall(
   const methodName = func.index;
   const isColonForm = func.op === ":";
   const receiverNames = pathNames(func.expr);
-  const receiverName = receiverNames?.length === 1 ? receiverNames[0]!.name : null;
+  const receiverName = receiverNames?.map(({ name }) => name).join(".") ?? null;
   if (receiverName === null) return { stdlibMember: null };
 
   const builtin = mapStdLibCallToBuiltin(receiverName, methodName, args.length);
-  const isNamespace = STDLIB_NAMESPACES.has(receiverName);
+  const isNamespace = STDLIB_NAMESPACES.has(receiverName) || isStdLibNamespaceName(receiverName);
   if (
     !isColonForm &&
     (builtin || isNamespace) &&
@@ -564,7 +565,7 @@ function resolveStdlibMethodCall(
     return {
       lowered: new CallValueExpression(
         new VariableReference([
-          astIdentifier(receiverNames![0]!, ctx),
+          ...receiverNames!.map((name) => astIdentifier(name, ctx)),
           astIdentifier(method, ctx),
         ]),
         args,

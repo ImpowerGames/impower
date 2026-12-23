@@ -150,6 +150,7 @@ import { GameAwaitingInteractionMessage } from "./messages/GameAwaitingInteracti
 import { GameChosePathToContinueMessage } from "./messages/GameChosePathToContinueMessage";
 import { GameClickedToContinueMessage } from "./messages/GameClickedToContinueMessage";
 import { GameEncounteredRuntimeErrorMessage } from "./messages/GameEncounteredRuntimeError";
+import { GameToggledConsoleMessage } from "./messages/GameToggledConsoleMessage";
 import {
   GameExecutedMessage,
   type GameExecutedParams,
@@ -1150,8 +1151,15 @@ export class Game<T extends M = {}> {
       clock: () => performance.now() / 1000,
       localOffset: (unixTime) =>
         -new Date(unixTime * 1000).getTimezoneOffset() * 60,
+      toggleConsole: (open) => this.toggleConsole(open),
       progress: (at) => progress?.(this, at),
     };
+  }
+
+  protected toggleConsole(open: boolean): void {
+    if (this.recordsRun()) {
+      this.connection.emit(GameToggledConsoleMessage.type.notification({ open }));
+    }
   }
 
   protected noteChoiceTaken(

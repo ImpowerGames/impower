@@ -77,6 +77,7 @@ export const CORPUS_HOST: Host = {
   unixTime: () => 1_779_148_800,
   clock: () => 0,
   localOffset: () => 0,
+  toggleConsole: () => {},
   progress: () => {},
 };
 

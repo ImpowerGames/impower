@@ -220,6 +220,8 @@ class DeclarationHost implements Host {
     return 0;
   }
 
+  toggleConsole(): void {}
+
   progress(): void {
     if (processHost.clock() > this._deadline) {
       throw new StepLimitExceeded();

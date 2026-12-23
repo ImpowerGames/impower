@@ -815,6 +815,7 @@ These don't exist in stock Luau:
   properties and methods. Inheritance via `define KIND.X as Y { ... }`.
 - **`\` line-join** — preserves a single newline between two lines while
   treating the second as plain text. Like glue but newline-preserving.
+- **`debug.console`** — `debug.console.open()` and `debug.console.close()` open and close the player's console, beside Luau's `debug.info` and `debug.traceback`. The web editor opens its Problems panel, and a standalone game shows its console drawer. Neither function does anything in a scrubbed preview.
 
 ---
 

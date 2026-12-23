@@ -341,6 +341,8 @@ runtime already tracks a call stack.
 | -------------------------------------- | :-: | :--: | :----: | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `debug.info(level, options)`           | ❌  |  ✅  |   ✅   | Luau-only. Returns multi-value matching `options` codes: `s` (path), `l` (-1, no line info), `n` (leaf name), `a` (0), `f` (nil), `r` (-1, -1).          |
 | `debug.traceback([message [, level]])` | ✅  |  ✅  |   ✅   | Returns the current call-stack dump (delegated to `CallStack.callStackTrace`). Optional `message` is prepended. `level` accepted for compat but ignored. |
+| `debug.console.open()`                 | ❌  |  ❌  |   ✅   | Sparkdown only. Asks the player to open its console. Does nothing in a scrubbed preview or while PLAY replays the route to the line it starts on.        |
+| `debug.console.close()`                | ❌  |  ❌  |   ✅   | Sparkdown only. Asks the player to close its console, under the same rule.                                                                               |
 
 ---
 
