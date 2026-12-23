@@ -454,8 +454,10 @@ describe("stored properties and methods in the six config kinds", () => {
         expect(errors).toHaveLength(1);
         expect(result.errors).toHaveLength(bare.errors.length + 1);
         expect(errors[0]!.line).toBe(1);
-        expect(errors[0]!.message).toContain(pair.kind);
-        expect(errors[0]!.message).toContain(modifier);
+        const article = /^[aeiou]/.test(pair.kind) ? "An" : "A";
+        expect(errors[0]!.message).toBe(
+          `${article} ${pair.kind} has no stored properties, so its fields cannot be marked \`${modifier}\`.`,
+        );
         expect(result.program.context?.[pair.kind]?.["probe"]).toBeDefined();
         expect(result.program.context?.[pair.kind]?.["probe"]).toEqual(bare.program.context?.[pair.kind]?.["probe"]);
         expect(result.code).toEqual(bare.code);
