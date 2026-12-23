@@ -266,13 +266,16 @@ export interface MemoCandidate {
   readonly nested?: ReadonlySet<ParsedObject>;
 }
 
-interface MemoTally {
+interface MemoSite {
+  context: string | null;
+  owner: string;
+}
+
+interface MemoTally extends MemoSite {
   readonly candidate: MemoCandidate;
   generate: MemoReported[];
   resolve: MemoReported[];
   reads: Set<string>;
-  context: string | null;
-  owner: string;
   refused: string | null;
   autoGlobals: string[];
   declares: string[];
@@ -307,6 +310,11 @@ const flowName = (flow: FlowBase) => flow.identifier?.name ?? "";
 
 const ownerOf = (unit: Unit) =>
   `@${unit.context}/${unit.flow ? flowName(unit.flow) : ""}`;
+
+const siteOf = (unit: Unit): MemoSite => ({
+  context: unit.context,
+  owner: ownerOf(unit),
+});
 
 const parametersOf = (flow: FlowBase) =>
   (flow.args ?? [])
@@ -771,9 +779,8 @@ export class ProgramResolver {
         const made = entry.resolution;
         if (
           made &&
-          (made.resolver !== this._id ||
-            made.context !== tally.context ||
-            made.reads.some((name) => this.readsOtherwise(name, made.at)))
+          (this.isStale(made, tally) ||
+            [...made.localScopes].some(([name, inScope]) => tally.localScopes.get(name) !== inScope))
         ) {
           this._staleMemos.add(entry);
         }
@@ -1629,9 +1636,19 @@ export class ProgramResolver {
   protected place(tally: MemoTally): void {
     const unit = this._recording?.unit;
     if (unit && tally.context === null) {
-      tally.context = unit.context;
-      tally.owner = ownerOf(unit);
+      Object.assign(tally, siteOf(unit));
     }
+  }
+
+  protected isStale(made: MemoResolution | undefined, site: MemoSite | null): boolean {
+    return (
+      !made ||
+      made.resolver !== this._id ||
+      made.context !== site?.context ||
+      made.reads.some((name) =>
+        ["", site.owner, made.owner].some((of) => this.readsOtherwise(name + of, made.at)),
+      )
+    );
   }
 
   protected refuse(tally: MemoTally, why: string): void {
@@ -1796,23 +1813,11 @@ export class ProgramResolver {
     }
     if (phase === "generate") {
       this.passesLastResolve.memoized += 1;
-      const owner = recording?.unit ? ownerOf(recording.unit) : "";
-      const stale = (memo: StatementMemoEntry): boolean => {
-        const made = memo.resolution;
-        return (
-          !made ||
-          !recording?.unit ||
-          made.resolver !== this._id ||
-          recording.unit.context !== made.context ||
-          made.reads.some((name) =>
-            ["", owner, made.owner].some((of) => this.readsOtherwise(name + of, made.at)),
-          )
-        );
-      };
-      if (stale(entry)) {
+      const site = recording?.unit ? siteOf(recording.unit) : null;
+      if (this.isStale(resolution, site)) {
         this._staleMemos.add(entry);
         for (const descendant of entry.owner?.descendants ?? []) {
-          if (stale(descendant)) {
+          if (this.isStale(descendant.resolution, site)) {
             this._staleMemos.add(descendant);
           }
         }
