@@ -66,7 +66,7 @@ const FORMS: [string, string, string, string, string][] = [
   ["story braces, a name", "scene start\n  Hello {cycle undefinedName | 'a' | 'b' end}.\nend\n", "undefinedName", "cycle", "scene start\n  Hello {cycle | 'a' | 'b' end}.\nend\n"],
   ["story braces, a call", "scene start\n  Hello {cycle error('boom') | 'a' | 'b' end}.\nend\n", "error('boom')", "cycle", "scene start\n  Hello {cycle | 'a' | 'b' end}.\nend\n"],
   ["story braces, two keywords", "scene start\n  Hello {shuffle queue 1 | 'a' end}.\nend\n", "1", "shuffle queue", "scene start\n  Hello {shuffle queue | 'a' end}.\nend\n"],
-  ["story braces, a keyed first arm", "scene start\n  Hello {queue x | k = 'a' | 'b' end}.\nend\n", "x", "queue", "scene start\n  Hello {queue | k = 'a' | 'b' end}.\nend\n"],
+  ["story braces, a comparison as the first arm", "scene start\n  Hello {queue x | 1 == 1 | 'b' end}.\nend\n", "x", "queue", "scene start\n  Hello {queue | 1 == 1 | 'b' end}.\nend\n"],
   ["a story block", "scene start\n  chain x\n  | A\n  | B\n  end\nend\n", "x", "chain", "scene start\n  chain\n  | A\n  | B\n  end\nend\n"],
   ["a story block, a line under its word", "scene start\n  cycle\n  Not an arm.\n  | A\n  | B\n  end\nend\n", "Not an arm.", "cycle", "scene start\n  cycle\n  | A\n  | B\n  end\nend\n"],
   ["a store's value", "store s = cycle 1 | 'a' | 'b' end\n\nscene start\n  Value {s}.\nend\n", "1", "cycle", "store s = cycle | 'a' | 'b' end\n\nscene start\n  Value {s}.\nend\n"],

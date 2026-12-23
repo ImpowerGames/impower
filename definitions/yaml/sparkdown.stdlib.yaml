@@ -27,7 +27,7 @@ functions:
   math.sqrt: { arity: 1, pure: true, params: [ number ] }
   math.tan: { arity: 1, pure: true, params: [ number ] }
   math.tanh: { arity: 1, pure: true, params: [ number ] }
-  plural.category: { arity: 1 }
+  plural.category: { arity: variadic, minArgs: 1 }
   math.random: { arity: variadic }
   math.randomseed: { arity: variadic, minArgs: 1, params: [ number ] }
   count.choices: { arity: 0 }
