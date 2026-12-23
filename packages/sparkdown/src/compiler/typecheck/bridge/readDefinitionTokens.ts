@@ -36,10 +36,17 @@ function siblingValues(first: SyntaxNodeLike | null, endsAtLine: boolean): Synta
   return nodes;
 }
 
+export interface DefinitionTokensRead {
+  tokenizer: LuauTokenizer;
+  isSelfContained: boolean;
+}
+
 class DefinitionTokens {
   private readonly out: LuauTokenizer;
+  private isSelfContained = true;
 
   constructor(
+    private readonly define: SyntaxNodeLike,
     private readonly text: string,
     private readonly index: LineIndex,
     private readonly cache: LuauDocumentCache | undefined,
@@ -48,9 +55,10 @@ class DefinitionTokens {
     this.out.source = 0;
   }
 
-  read(define: SyntaxNodeLike): LuauTokenizer | undefined {
-    this.level(defineMemberContent(define));
-    return this.out.tokens.length > 0 ? this.out : undefined;
+  read(): DefinitionTokensRead | undefined {
+    this.level(defineMemberContent(this.define));
+    if (this.out.tokens.length === 0) return undefined;
+    return { tokenizer: this.out, isSelfContained: this.isSelfContained };
   }
 
   private level(level: SyntaxNodeLike | null): void {
@@ -137,8 +145,9 @@ class DefinitionTokens {
   private value(nodes: readonly SyntaxNodeLike[]): number | undefined {
     if (nodes.every(isNeutral)) return undefined;
     const { expr, errors } = readLuauExpression(nodes, this.text, this.cache);
-    if (errors.length > 0) return undefined;
     const { end } = expr.location;
+    if (errors.length > 0 || end.gt(this.index.position(this.define.to))) this.isSelfContained = false;
+    if (errors.length > 0) return undefined;
     const first = this.out.tokens.length;
     const isPastValue = (node: SyntaxNodeLike) => this.index.position(node.from).ge(end);
     for (const node of nodes) if (!isPastValue(node)) this.out.read(node);
@@ -217,8 +226,8 @@ export function readDefinitionTokens(
   text: string,
   index: LineIndex,
   cache?: LuauDocumentCache,
-): LuauTokenizer | undefined {
+): DefinitionTokensRead | undefined {
   if (definitionAnnotations(define).length === 0) return undefined;
   if (untypedDefinitionKind(define, (from, to) => text.slice(from, to))) return undefined;
-  return new DefinitionTokens(text, index, cache).read(define);
+  return new DefinitionTokens(define, text, index, cache).read();
 }

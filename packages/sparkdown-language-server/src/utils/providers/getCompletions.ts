@@ -2668,6 +2668,16 @@ const completionsAt = (
     return textDirectiveCompletions;
   }
 
+  const typedDefine = leftStack.find((n) => n.name === "LuauDefine");
+  const types =
+    typedDefine && !isInDefineMethod(leftStack)
+      ? definitionTypeCompletions(document, tree, typedDefine.node, documentCursorOffset)
+      : undefined;
+  if (types) {
+    for (const item of types) completions.set(item.label, item);
+    return buildCompletions();
+  }
+
   if (leftStack.some((n) => n.type.name === "ImageCommand")) {
     const takesMovieClauses = (control: string) =>
       control === "" || control === "show" || control === "animate";
@@ -3130,15 +3140,6 @@ const completionsAt = (
         command: Command.create("suggest", "editor.action.triggerSuggest"),
       });
     }
-    return buildCompletions();
-  }
-
-  const types =
-    headerDefine && !isInDefineMethod(leftStack)
-      ? definitionTypeCompletions(document, tree, headerDefine.node, documentCursorOffset)
-      : undefined;
-  if (types) {
-    for (const item of types) completions.set(item.label, item);
     return buildCompletions();
   }
 

@@ -10,7 +10,7 @@ import { Location, Position } from "../luau/Location";
 import { FLOW_HEADERS, LUAU_STATEMENTS, NEUTRAL } from "./LuauUnitNodes";
 import { LuauParserState } from "./LuauParserState";
 import { LuauTokenizer } from "./LuauTokenizer";
-import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
+import { lineIndexFor, type KeptDefinition, type LuauDocumentCache } from "./luauDocumentCache";
 import {
   appendAll,
   findAll,
@@ -317,6 +317,16 @@ function openFlowHeader(
   open.push(flow);
 }
 
+function movedUnit(unit: LuauAstUnit, lines: number, offset: number): LuauAstUnit {
+  if (lines === 0 && offset === 0) return unit;
+  const movedNode = (node: TreeNodeRef): TreeNodeRef => ({ ...node, from: node.from + offset, to: node.to + offset });
+  return {
+    ...unit,
+    ...(unit.lines && { lines: unit.lines.map((line) => line + lines) }),
+    statements: unit.statements.map((source) => ({ ...source, nodes: source.nodes.map(movedNode) })),
+  };
+}
+
 function readDefinitionUnits(
   defines: readonly SyntaxNodeLike[],
   documentText: string,
@@ -325,11 +335,24 @@ function readDefinitionUnits(
   cache?: LuauDocumentCache,
 ): LuauAstUnit[] {
   const units: LuauAstUnit[] = [];
+  const kept = new Map<string, KeptDefinition>();
   for (const define of defines) {
-    const tokenizer = readDefinitionTokens(define, documentText, index, cache);
-    if (!tokenizer) continue;
-    units.push(readUnit("definition", tokenizer, [ref(define)], 1, new Position(index.lineAt(define.from), 0), options));
+    const line = index.lineAt(define.from);
+    const text = documentText.slice(index.starts[line], index.starts[index.lineAt(define.to) + 1]);
+    const before = options.unitLines && !kept.has(text) ? cache?.definitions.get(text) : undefined;
+    if (before) {
+      const unit = movedUnit(before.unit, line - before.line, define.from - before.from);
+      kept.set(text, { unit, line, from: define.from });
+      units.push(unit);
+      continue;
+    }
+    const read = readDefinitionTokens(define, documentText, index, cache);
+    if (!read) continue;
+    const unit = readUnit("definition", read.tokenizer, [ref(define)], 1, new Position(line, 0), options);
+    units.push(unit);
+    if (read.isSelfContained && unit.errors.length === 0) kept.set(text, { unit, line, from: define.from });
   }
+  if (cache && options.unitLines) cache.definitions = kept;
   return units;
 }
 

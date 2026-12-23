@@ -3,8 +3,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents";
 import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/luau/Error";
 import { readDocumentUnits } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
+import { LuauDocumentCache } from "../../src/compiler/typecheck/bridge/luauDocumentCache";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { programContent } from "../programListing";
 import { parseSource } from "./grammarSnapshot";
@@ -323,6 +325,60 @@ describe("modes (I-411)", () => {
 
   test("with no mode set, a definition is checked and script code stays nonstrict", () => {
     expect(kinds(CODE + WRONG)).toEqual([2, 5]);
+  });
+});
+
+describe("an edit reads only the definitions it changes again (I-411)", () => {
+  const hero = define('hp: number = "x"', "stats {", "  ...: string", "  luck = 7", "}");
+  const foe = 'define foe {\n  hp: number = "y"\n}\n';
+  const openScript = (text: string) => {
+    const documents = new SparkdownDocumentRegistry([]);
+    const cache = new LuauDocumentCache();
+    let version = 1;
+    documents.set({ textDocument: { uri: MAIN, text, version, languageId: "sparkdown" } });
+    const roots = () =>
+      readDocumentUnits(documents.tree(MAIN)!, documents.get(MAIN)!.getText(), false, cache).definitions.map(({ root }) => root);
+    const edit = (find: string, replacement: string) => {
+      const document = documents.get(MAIN)!;
+      const from = document.getText().indexOf(find);
+      const range = { start: document.positionAt(from), end: document.positionAt(from + find.length) };
+      version += 1;
+      documents.update({ textDocument: { uri: MAIN, version }, contentChanges: [{ range, text: replacement }] });
+      return roots();
+    };
+    return { roots, edit };
+  };
+
+  test("a definition keeps its reading through edits elsewhere, and loses it when its own text changes", () => {
+    const script = openScript(`${hero}${foe}${STORY}`);
+    const [heroRead, foeRead] = script.roots();
+    const kept = (roots: unknown[]) => [roots[0] === heroRead, roots[1] === foeRead];
+    expect(kept(script.edit("A coin.", "Two coins."))).toEqual([true, true]);
+    expect(kept(script.edit("define hero", "\n\ndefine hero"))).toEqual([true, true]);
+    expect(kept(script.edit('"y"', '"yy"'))).toEqual([true, false]);
+  });
+
+  test("two definitions with the same text are read each on its own", () => {
+    const script = openScript(`${foe}${foe}${STORY}`);
+    script.roots();
+    const [first, second] = script.edit("A coin.", "Two coins.");
+    expect(first === second).toBe(false);
+  });
+
+  test("the warnings of a kept reading move with its lines, as a fresh check places them", () => {
+    const compiler = new SparkdownCompiler();
+    const text = `${hero}${foe}${STORY}`;
+    compiler.configure({ files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
+    compiler.compile({ textDocument: { uri: MAIN } });
+    const start = { line: 0, character: 0 };
+    compiler.updateDocument({ textDocument: { uri: MAIN, version: 2 }, contentChanges: [{ range: { start, end: start }, text: "\n\n" }] });
+    const moved = reportsOf(compiler.compile({ textDocument: { uri: MAIN } }).program);
+    expect(moved.map(({ at, text: message }) => `${at} ${message}`)).toEqual([
+      mismatch("3:15-3:18", "number", "string"),
+      mismatch("6:11-6:12", "string", "number"),
+      mismatch("10:15-10:18", "number", "string"),
+    ]);
+    expect(moved).toEqual(reportsOf(compile(`\n\n${hero}${foe}`)));
   });
 });
 
