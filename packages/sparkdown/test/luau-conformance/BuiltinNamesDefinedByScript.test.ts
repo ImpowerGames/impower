@@ -107,6 +107,29 @@ assert(pi == nil and negated == true)`,
       ["Got inf.", "Got 3."],
     ],
     ["is read from a declared constant", "const math = { pi = 3 }\nscene start\n  Got {math.pi}.\nend\n", ["Got 3."]],
+    [
+      "is read from a declared constant by constants written above it",
+      `const half = math.pi
+const opposite = -math.pi
+const version = _VERSION
+const math = { pi = 3 }
+const _VERSION = "mine"
+scene start
+  Got {half} {opposite} {version}.
+end
+`,
+      ["Got 3 -3 mine."],
+    ],
+    [
+      "is the library's inside the declaration that takes the library's name",
+      `const math = { huge = math.huge, pi = 3 }
+store utf8 = { charpattern = #utf8.charpattern }
+scene start
+  Got {math.huge} {math.pi} {utf8.charpattern}.
+end
+`,
+      ["Got inf 3 14."],
+    ],
   ]);
 });
 

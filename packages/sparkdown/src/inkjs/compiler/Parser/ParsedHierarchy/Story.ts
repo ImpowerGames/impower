@@ -774,6 +774,11 @@ export class Story extends FlowBase {
           visit(ref);
         }
       }
+      for (const { library } of constDecl.libraryConstants) {
+        if (library !== name) {
+          visit(library);
+        }
+      }
       onStack.delete(name);
       visited.add(name);
 

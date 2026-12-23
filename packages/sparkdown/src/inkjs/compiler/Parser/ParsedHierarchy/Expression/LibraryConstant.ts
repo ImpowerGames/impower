@@ -3,7 +3,7 @@ import { ConstValue, JUMP_LUAU, Op } from "../../../../../program/ProgramInstruc
 import type { Story } from "../Story";
 
 export class LibraryConstant {
-  private _reads: "constant" | "assigned" | "declared" = "constant";
+  private _hidden = false;
 
   constructor(
     public readonly path: readonly string[],
@@ -14,19 +14,18 @@ export class LibraryConstant {
     return new LibraryConstant(this.path, [...this._operators, nativeName]);
   }
 
+  get library(): string {
+    return this.path[0]!;
+  }
+
   ResolveWith(story: Story): void {
-    const name = this.path[0]!;
-    if (story.variableDeclarations.get(name)?.isGlobalDeclaration) {
-      this._reads = "declared";
-    } else {
-      this._reads = story.assignsGlobally(name) ? "assigned" : "constant";
-    }
+    this._hidden =
+      !!story.variableDeclarations.get(this.library)?.isGlobalDeclaration ||
+      story.assignsGlobally(this.library);
   }
 
   get resolutionKey(): string | null {
-    return this._reads === "constant"
-      ? null
-      : `library:${this.path.join(".")}:${this._reads}`;
+    return this._hidden ? `library:${this.path.join(".")}` : null;
   }
 
   Emit(emitter: ProgramEmitter, emitConstant: () => void): void {
@@ -36,11 +35,7 @@ export class LibraryConstant {
       return;
     }
     emitter.recordResolution(key);
-    if (this._reads === "declared") {
-      this.emitRead(emitter);
-      return;
-    }
-    emitter.emit(Op.GetVar, emitter.variable(this.path[0]!));
+    emitter.emit(Op.GetVar, emitter.variable(this.library));
     emitter.emit(Op.Const, 0, ConstValue.Nil);
     emitter.emit(Op.Native, emitter.string("=="), 2);
     const assigned = emitter.jump(Op.JumpIfFalse, JUMP_LUAU);

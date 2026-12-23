@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
-import { compileScript, describeRoot, programSession, storyBeats } from "./programHarness";
+import { compileScript, describeRoot, errorsOf, programSession, storyBeats } from "./programHarness";
 
 const script = (write: string) =>
   [
@@ -30,6 +30,7 @@ const shown = (s: Session): string[] => {
 const sameAsCold = (s: Session) => {
   const { program } = compileScript(s.text);
   expect(describeRoot(s.program.chunks!)).toEqual(describeRoot(program.chunks!));
+  expect(errorsOf(s.program)).toEqual(errorsOf(program));
 };
 
 describe("an edit of the only write to a builtin's name", () => {
@@ -57,6 +58,63 @@ describe("an edit of the only write to a builtin's name", () => {
     s.edit("store math", "store other");
     sameAsCold(s);
     expect(shown(s)).toEqual([BUILTIN]);
+  });
+});
+
+describe("an edit of what a constant's library name means", () => {
+  const edited = (from: string, steps: [string, string[], string[]][]) => {
+    const lines = (top: string) => `${top}\nconst half = -math.pi\nscene start\n  Got {half} {math.pi}.\nend\n`;
+    const s = programSession(lines(from));
+    let previous = from;
+    for (const [top, beats, errors] of steps) {
+      s.edit(previous, top);
+      previous = top;
+      sameAsCold(s);
+      expect(shown(s)).toEqual(beats);
+      expect(errorsOf(s.program).map(([, message]) => message)).toEqual(errors);
+    }
+  };
+  const LIBRARY = [`Got ${-Math.PI} ${Math.PI}.`];
+  const STORE_READ = ["A const must be initialized to a constant expression; `math.pi` is not a const."];
+
+  it("follows a constant that takes the name, and one that gives it back", () => {
+    edited("const other = { pi = 3 }", [
+      ["const math = { pi = 3 }", ["Got -3 3."], []],
+      ["const math = { pi = 4 }", ["Got -4 4."], []],
+      ["const other = { pi = 4 }", LIBRARY, []],
+    ]);
+  });
+
+  it("reports a constant's read of a store that takes the name, and clears it", () => {
+    edited("store other = { pi = 3 }", [
+      ["store math = { pi = 3 }", [`Got ${-Math.PI} 3.`], STORE_READ],
+      ["const math = { pi = 3 }", ["Got -3 3."], []],
+      ["store math = { pi = 3 }", [`Got ${-Math.PI} 3.`], STORE_READ],
+      ["store other = { pi = 3 }", LIBRARY, []],
+    ]);
+  });
+
+  it.each(["const math = { pi = a }\nconst a = math.pi", "const a = math.pi\nconst math = { pi = a }"])(
+    "reports constants that read each other through the name: %s",
+    (constants) => {
+      const { program } = compileScript(`${constants}\nscene start\n  Got {a}.\nend\n`);
+      expect(errorsOf(program).map(([, message]) => message)).toContainEqual(
+        expect.stringContaining("Circular constant definition"),
+      );
+    },
+  );
+
+  it("compiles a read as a cold compile does when a local takes the name, and when an assignment becomes a local's", () => {
+    const s = programSession(
+      "function f()\n  local other = { pi = 3 }\n  math = { pi = 4 }\n  return math.pi\nend\nscene start\n  Got {f()} {math.pi}.\nend\n",
+    );
+    expect(shown(s)).toEqual(["Got 4 4."]);
+    s.edit("local other", "local math");
+    sameAsCold(s);
+    expect(shown(s)).toEqual([`Got 4 ${Math.PI}.`]);
+    s.edit("local math", "local other");
+    sameAsCold(s);
+    expect(shown(s)).toEqual(["Got 4 4."]);
   });
 });
 

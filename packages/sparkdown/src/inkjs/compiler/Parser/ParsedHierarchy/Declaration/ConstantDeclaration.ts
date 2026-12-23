@@ -1,4 +1,7 @@
 import { Expression } from "../Expression/Expression";
+import type { LibraryConstant } from "../Expression/LibraryConstant";
+import { NumberExpression } from "../Expression/NumberExpression";
+import { StringExpression } from "../Expression/StringExpression";
 import { ParsedObject } from "../Object";
 import { Story } from "../Story";
 import { SymbolType } from "../SymbolType";
@@ -55,6 +58,16 @@ export class ConstantDeclaration extends ParsedObject {
     return names;
   }
 
+  private _libraryConstants: LibraryConstant[] | null = null;
+
+  get libraryConstants(): readonly LibraryConstant[] {
+    this._libraryConstants ??= [
+      ...this.expression.FindAll(NumberExpression)(),
+      ...this.expression.FindAll(StringExpression)(),
+    ].flatMap(({ library }) => library ?? []);
+    return this._libraryConstants;
+  }
+
   // A constant runs nothing where it is written; it initializes with the
   // globals (see `VariableAssignment.EmitProgram`).
   public override EmitProgram(_emitter: ProgramEmitter): void {}
@@ -76,6 +89,18 @@ export class ConstantDeclaration extends ParsedObject {
         `A const must be initialized to a constant expression; \`${name}\` is not a const.`,
         this.identifier,
       );
+    }
+
+    for (const { library, path } of this.libraryConstants) {
+      if (
+        context.variableDeclarations.get(library)?.isGlobalDeclaration &&
+        !context.constants.has(library)
+      ) {
+        this.Error(
+          `A const must be initialized to a constant expression; \`${path.join(".")}\` is not a const.`,
+          this.identifier,
+        );
+      }
     }
 
     // Reading a constant that itself couldn't be registered (cycle member, or
