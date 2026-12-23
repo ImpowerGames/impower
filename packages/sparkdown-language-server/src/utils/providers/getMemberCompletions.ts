@@ -166,10 +166,10 @@ const readReceiver = (tree: Tree, expression: SyntaxNode | null, end: number, re
   return readLuauNamePath(read(expression.from, end), expression.from);
 };
 
-const readsMember = (operator: SyntaxNode, expression: SyntaxNode | null): boolean => {
+const readsMember = (operator: SyntaxNode, expression: SyntaxNode | null, read: Read): boolean => {
   if (operator.name.startsWith("LuauDanglingAccessor")) return true;
   const followsExpression =
-    !!expression && (expression.name === "LuauParenthetical" || expression.to <= operator.from);
+    expression?.name === "LuauParenthetical" || (!!expression && read(expression.to, operator.from).includes("\n"));
   const colonWithoutCall = isExplicitRuleName(operator.name, "LuauTypeAnnotationMissingType");
   if (colonWithoutCall) return followsExpression || isExplicitRuleName(operator.parent?.name, "LuauAccessPart");
   for (let node: SyntaxNode | null = operator; node; node = node.parent) {
@@ -208,7 +208,7 @@ const memberSiteAt = (tree: Tree, offset: number, read: Read): MemberSite | null
   const operatorFrom = offset - member[0].length;
   const operator = tree.resolveInner(operatorFrom, 1);
   const expression = expressionBefore(tree, operatorFrom, read);
-  if (operator.from !== operatorFrom || !readsMember(operator, expression)) return null;
+  if (operator.from !== operatorFrom || !readsMember(operator, expression, read)) return null;
   return {
     receiver: readReceiver(tree, expression, operatorFrom, read),
     operator: member[1] as "." | ":",
