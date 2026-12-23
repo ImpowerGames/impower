@@ -1,6 +1,7 @@
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 
 const MAIN = "inmemory:///main.sd";
@@ -437,6 +438,69 @@ describe("the built-in types", () => {
       const mine = (table: string) => problems(`define gadget {\n  parts = {}\n}\n\ndefine gadget.mine {\n  ${key} = ${table}\n}\n`);
       expect(mine("{ inner = { ... } }"), key).toContain(opened("`inner`", `${key} { inner { … } }`));
       expect(mine("{ power, ... }"), key).toContain(opened(`\`${key}\``, `${key} { … }`));
+    }
+  });
+
+  const HYPHENATED = "A name holds letters, digits and underscores, not hyphens: write `_` where this name has `-`.";
+  const gadget = "define gadget {\n  parts = {}\n}\n\n";
+
+  test.each([
+    ["a table with a named entry", `${gadget}define gadget.mine {\n  my-parts = { inner = { 1 } }\n}\n`],
+    ["a table with a value", `${gadget}define gadget.mine {\n  my-parts = { power }\n}\n`],
+    ["a function with a local", `${gadget}define gadget.mine {\n  my-parts = function()\n    local _inner = 1\n  end\n}\n`],
+    ["a table with aliases", 'define character.hero {\n  my-parts = { aliases = { "BOB" } }\n}\n'],
+    ["a block with aliases", 'define character.hero {\n  my-block {\n    aliases = { "BOB" }\n  }\n}\n'],
+    ["a block with a property", `${gadget}define gadget.mine {\n  my-block {\n    power = 1\n  }\n}\n`],
+  ])("a hyphenated name does not take a name from its value: %s", (_label, text) => {
+    const found = problems(text).filter((problem) => !problem.startsWith("Cannot find variable"));
+    expect(found).toEqual([HYPHENATED]);
+  });
+
+  test("a name before a colon does not take a name from its value", () => {
+    expect(problems("define character.hero {\n  foo: function()\n    local aliases = 1\n    return aliases\n  end\n}\n")).toEqual([
+      "Expected '=' when parsing field, got ':'",
+      unknown("foo", "character `hero`"),
+    ]);
+  });
+
+  test("a name inside a hyphenated block or a colon's value is no property of the define", () => {
+    const symbols = (text: string) => {
+      const documents = new SparkdownDocumentRegistry(["references"]);
+      documents.set({ textDocument: { uri: MAIN, text, version: 1, languageId: "sparkdown" } });
+      const found: string[] = [];
+      for (const at = documents.annotations(MAIN).references.iter(); at.value; at.next()) {
+        found.push(...(at.value.type.symbolIds ?? []));
+      }
+      return found.filter((id) => /^character[._]/.test(id) && id !== "character.hero");
+    };
+    expect(symbols('define character.hero {\n  name = "Bob"\n}\n')).not.toEqual([]);
+    expect(symbols('define character.hero {\n  my-block {\n    name = "Bob"\n  }\n}\n')).toEqual([]);
+    expect(symbols('define character.hero {\n  my-block {\n    aliases = { "BOB" }\n  }\n}\n')).toEqual([]);
+    expect(symbols("define character.hero {\n  foo: function()\n    local aliases = 1\n    return aliases\n  end\n}\n")).toEqual(["character.hero.foo"]);
+  });
+
+  test("a hyphenated name inside a table is the level a `...` there opens", () => {
+    const opens = problems("define animation.mine {\n  timing = { my-parts = { power, ... } }\n}\n").filter((problem) => problem.startsWith("`...`"));
+    expect(opens).toEqual([
+      "`...` opens a block, not a table. To let any property be added to `my-parts`, write `timing { my-parts { … } }` without the `=`.",
+    ]);
+  });
+
+  test.each([
+    ["0", '["0"]'],
+    ["1", '["1"]'],
+    ["my row", '["my row"]'],
+    [":hover", '[":hover"]'],
+    ["row", "row"],
+  ])("the place of a property names its block as it can be written: %s", (key, written) => {
+    for (const block of [`["${key}"]`, `(${key})`]) {
+      const grid = `define grid {\n  ${block} {\n    cell = 1\n    ["the cell"] = 1\n  }\n}\n\n`;
+      const placed = problems(`${grid}define grid.mine {\n  cell = 2\n}\n`);
+      expect(placed, block).toEqual([unknown("cell", "grid `mine`", `${written} { cell }`)]);
+      expect(problems(`${grid}define grid.mine {\n  ${written} {\n    cell = 2\n  }\n}\n`), block).toEqual([]);
+      expect(problems(`${grid}define grid.mine {\n  ["the cell"] = 2\n}\n`), block).toEqual([
+        `Cannot add property \`the cell\` to grid \`mine\`. Did you mean \`${written} { ["the cell"] }\`? To add it on purpose, write \`declare ["the cell"]\`.`,
+      ]);
     }
   });
 

@@ -1,6 +1,8 @@
 import { closeMatch } from "../../diagnostics/messageFormatting";
+import { LIST_ITEM } from "../../syntax/defineSyntax";
 import { mergeShapes, shapeOfValue } from "../../syntax/definitionShapes";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
+import { luauKeyText } from "../../syntax/ruleNames";
 import { isStyleProperty } from "../../syntax/styleProperties";
 import type { DefinitionLayer, DefinitionShape } from "../../types/definitionTypes";
 import type { DerivedTable, ProjectReadView } from "../contracts";
@@ -225,11 +227,12 @@ export const knownProperty = (
 export interface PropertySuggestion {
   key: string;
   path?: readonly string[];
+  blocks?: readonly string[];
 }
 
-export const ITEM = "0";
+const ITEM = "0";
 
-export const isWithin = (block: readonly string[], path: readonly string[]): boolean =>
+const isWithin = (block: readonly string[], path: readonly string[]): boolean =>
   block.every((segment, at) => path[at] === segment);
 
 export const suggestedProperty = (
@@ -243,12 +246,13 @@ export const suggestedProperty = (
   if (known.listed) {
     const inItem = knownDefinitionProperties(read, type, name, [...path, ITEM]);
     const wanted = knownProperty(inItem, type, key)?.key ?? closeMatch(key, inItem.properties.map((property) => property.key));
-    return wanted ? { key: wanted, path: [...path, ITEM, wanted] } : undefined;
+    return wanted ? { key: wanted, path: [...path, ITEM, wanted], blocks: [LIST_ITEM] } : undefined;
   }
   const paths = read.get(PROPERTY_PATHS, [type, name]).filter((place) => place.length > 1 && !isWithin(place, path));
   const placed = (wanted: string): PropertySuggestion | undefined => {
-    const found = paths.filter((place) => place.at(-1) === wanted);
-    return found.length === 1 ? { key: wanted, path: found[0]! } : undefined;
+    const [found, ...others] = paths.filter((place) => place.at(-1) === wanted);
+    if (!found || others.length > 0) return undefined;
+    return { key: wanted, path: found, blocks: found.slice(isWithin(path, found) ? path.length : 0, -1).map(luauKeyText) };
   };
   const here = closeMatch(key, known.properties.map((property) => property.key));
   const elsewhere = closeMatch(key, new Set(paths.map((place) => place.at(-1)!)));

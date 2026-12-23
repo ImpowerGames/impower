@@ -4,6 +4,7 @@ import { type ConfigField, type ConfigValue, readDefine } from "../../lower/defi
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import type { SourceSpan } from "../../lower/define/structSource";
 import { defineHeader, defineWrittenKindNode, LIST_ITEM, nestedBlocks, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
+import { luauKeyText } from "../../syntax/ruleNames";
 import {
   DiagnosticSeverity,
   REDUNDANT_DECLARE_CODE,
@@ -16,8 +17,6 @@ import { isRemovedUiSetting } from "../script/configUiScaling";
 import {
   hasFixedFields,
   isRecursiveType,
-  isWithin,
-  ITEM,
   knownDefinitionProperties,
   type KnownDefinitionProperties,
   knownProperty,
@@ -141,10 +140,6 @@ function redundantDeclare(
   };
 }
 
-function blocksFrom(path: readonly string[], property: readonly string[]): string[] {
-  return property.slice(isWithin(path, property) ? path.length : 0, -1).map((segment) => (segment === ITEM ? LIST_ITEM : segment));
-}
-
 function unknownProperty(
   definition: CheckedDefinition,
   { key, keySpan }: KeyedField,
@@ -155,7 +150,7 @@ function unknownProperty(
   const written = text(keySpan.from, keySpan.to);
   const suggestion = suggestedProperty(read, type, name, path, key);
   const suggested = suggestion?.path?.join(".") ?? suggestion?.key;
-  const placed = suggestion?.path ? nestedBlocks(blocksFrom(path, suggestion.path), suggestion.key) : suggested;
+  const placed = suggestion?.blocks ? nestedBlocks(suggestion.blocks, luauKeyText(suggestion.key)) : suggested;
   const data: UnknownPropertyData = {
     unknownProperty: { name: key, ...(suggested ? { suggestion: suggested } : {}) },
     expect: written,

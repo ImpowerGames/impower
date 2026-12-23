@@ -5,7 +5,7 @@ import { AstExprCall, AstExprConstantBool, AstExprConstantNumber, AstExprConstan
 import { LuauDocumentCache, readLuauExpressionAfter, readLuauTrivia } from "../typecheck/bridge/readLuauAst";
 import { findWithin } from "../syntax/declarations";
 import { formatFieldNumber } from "../diagnostics/messageFormatting";
-import { isLuauName, RESERVED, luauNumberText, quoteLuauString } from "../syntax/ruleNames";
+import { luauKeyText, luauNumberText, quoteLuauString } from "../syntax/ruleNames";
 import { readPropertyKey } from "./definitionDeclarationAt";
 import { defineBody, defineMemberContent } from "../syntax/defineSyntax";
 
@@ -283,7 +283,7 @@ function writtenText(value: FieldSetValue): string {
   if (typeof value === "string") return quoteLuauString(value);
   const entries = isList(value)
     ? value.map(writtenText)
-    : Object.entries(value).map(([key, item]) => `${keyText(key)} = ${writtenText(item)}`);
+    : Object.entries(value).map(([key, item]) => `${luauKeyText(key)} = ${writtenText(item)}`);
   return entries.length ? `{ ${entries.join(", ")} }` : "{}";
 }
 
@@ -302,12 +302,9 @@ function blockText(value: FieldSetValue, indent: string): string {
   if (isList(value)) return holdsRecords(value) ? multilineText(value, indent) : writtenText(value);
   if (!isRecord(value) || !holdsRecords(value)) return writtenText(value);
   const inner = `${indent}  `;
-  const entries = Object.entries(value).map(([key, item]) => `${inner}${keyText(key)} = ${blockText(item, inner)}`);
+  const entries = Object.entries(value).map(([key, item]) => `${inner}${luauKeyText(key)} = ${blockText(item, inner)}`);
   return `{\n${entries.join(",\n")}\n${indent}}`;
 }
-
-const keyText = (key: string) =>
-  isLuauName(key) && !RESERVED.has(key) ? key : `[${quoteLuauString(key)}]`;
 
 const isList = (value: FieldSetValue): value is readonly FieldSetValue[] => Array.isArray(value);
 

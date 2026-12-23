@@ -1,6 +1,7 @@
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { beforeAll, describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { LIST_ITEM } from "../../src/compiler/syntax";
 import {
   definedValue,
   finishedProgramView,
@@ -142,13 +143,14 @@ describe("the suggestion for a property that is not known", () => {
   });
 
   test("is the place of the one block that has it", () => {
-    expect(suggest("spell", "chain", "element")).toEqual({ key: "element", path: ["school", "element"] });
-    expect(suggest("animation", "anything", "duration")).toEqual({ key: "duration", path: ["timing", "duration"] });
+    expect(suggest("spell", "chain", "element")).toEqual({ key: "element", path: ["school", "element"], blocks: ["school"] });
+    expect(suggest("animation", "anything", "duration")).toEqual({ key: "duration", path: ["timing", "duration"], blocks: ["timing"] });
   });
 
   test("is the place inside an item, where a list is written", () => {
-    expect(suggest("spell", "chain", "word", "steps")).toEqual({ key: "word", path: ["steps", "0", "word"] });
-    expect(suggest("spell", "chain", "wrd", "steps")).toEqual({ key: "word", path: ["steps", "0", "word"] });
+    const word = { key: "word", path: ["steps", "0", "word"], blocks: [LIST_ITEM] };
+    expect(suggest("spell", "chain", "word", "steps")).toEqual(word);
+    expect(suggest("spell", "chain", "wrd", "steps")).toEqual(word);
     expect(suggest("spell", "chain", "power", "steps")).toBeUndefined();
   });
 

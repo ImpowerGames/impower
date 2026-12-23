@@ -1,10 +1,8 @@
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { propertyNameNode } from "../../syntax/declarations";
+import { assignmentKeyNode, writtenKeyNode } from "../../syntax/declarations";
 import { LIST_ITEM, nestedBlocks } from "../../syntax/defineSyntax";
 import { isSyntaxTrivia } from "../../syntax/luauTreeHelpers";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { DiagnosticSeverity, OPEN_MARK_IN_TABLE_CODE, type OpenMarkInTableData } from "../../types/diagnosticTypes";
-import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LocalSyntaxRule, NodeView } from "../contracts";
 
 const MARK = "...";
@@ -23,10 +21,9 @@ const INSIDE_ASSIGNED_TABLE: ReadonlySet<string> = nodeNameSet([
   "LuauPropertyDefinition_content",
 ]);
 
-const OTHER_KEYS: SparkdownNodeName[] = ["LuauTableIndexDeclaration", "LuauSparkleHyphenatedName", "LuauDefineParenKey"];
-
-function tableEntryKey(operation: NodeView): NodeView | null {
-  let key = operation.prevSibling;
+function tableEntryKey(entry: NodeView): NodeView | null {
+  if (entry.name !== "LuauAssignmentOperation") return assignmentKeyNode(entry);
+  let key = entry.prevSibling;
   while (key && isSyntaxTrivia(key)) key = key.prevSibling;
   return key;
 }
@@ -37,11 +34,11 @@ function keysToTable(tableContent: NodeView): string[] {
   for (; holder && INSIDE_ASSIGNED_TABLE.has(holder.name); holder = holder.parent) {
     if (holder.parent?.name !== "LuauTable_content") continue;
     if (holder.name === "LuauTable") keys.unshift(LIST_ITEM);
-    const key = holder.name === "LuauAssignmentOperation" ? tableEntryKey(holder) : null;
+    const key = tableEntryKey(holder);
     if (key) keys.unshift(key.text().trim());
   }
   if (holder?.name !== "LuauPropertyDefinition") return [];
-  const key = propertyNameNode(holder) ?? getDescendent(OTHER_KEYS, holder);
+  const key = writtenKeyNode(holder);
   return key ? [key.text().trim(), ...keys] : [];
 }
 

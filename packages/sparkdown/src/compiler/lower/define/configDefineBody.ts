@@ -13,6 +13,7 @@ import {
   parenKeyText,
   propertyKeyNode,
 } from "../../syntax/defineSyntax";
+import { writtenKeyNode } from "../../syntax/declarations";
 import {
   containerValueNodes,
   findOwnDeclarationName,
@@ -515,7 +516,7 @@ function readConfigProperty<N extends SyntaxNodeLike>(
   if (blockAssignment) {
     return readBlockAssignedProperty(reader, propNode, blockAssignment, fields);
   }
-  const keyNode = scalarKeyNodeOf(propNode) ?? propNode;
+  const keyNode = writtenKeyNode(propNode) ?? propNode;
   const keySpan = { from: keyNode.from, to: keyNode.to };
   if (reports) {
     return readReportedScalarProperty(reader, propNode, keySpan, fields);
@@ -546,16 +547,8 @@ function readConfigProperty<N extends SyntaxNodeLike>(
   return end;
 }
 
-function scalarKeyNodeOf(propNode: SyntaxNodeLike): SyntaxNodeLike | null {
-  const paren = propertyKeyNode(propNode);
-  if (paren) return paren;
-  return (
-    getDescendent(["LuauDefineKeywordKey", "LuauTableIndexDeclaration", "LuauVariableName"], propNode) ??
-    null
-  );
-}
-
 function readConfigKeyText(ctx: LowerContext, keyNode: SyntaxNodeLike): string | null {
+  if (keyNode.name === "LuauSparkleHyphenatedName") return null;
   if (keyNode.name === "LuauDefineParenKey") {
     return parenKeyText(keyNode, (from, to) => ctx.read(from, to));
   }

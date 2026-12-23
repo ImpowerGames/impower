@@ -211,7 +211,14 @@ export const scopeOf = (
 };
 
 const VARIABLE_DECL_SITE = nodeNameSet(["LuauVariableAssignment_begin", "LuauDefineBlockAssignment_begin"]);
-const UNNAMED_KEY_ASSIGNMENTS = nodeNameSet(["LuauBracketKeyAssignment", "LuauHyphenatedKeyAssignment"]);
+const PROPERTY_NAMES = nodeNameSet(["LuauVariableName", "LuauDefineKeywordKey"]);
+const ASSIGNMENT_KEYS: Readonly<Record<string, readonly [part: string, key: string]>> = {
+  LuauBracketKeyAssignment: ["LuauBracketKeyAssignment_content", "LuauTableIndexDeclaration"],
+  LuauDefineBlockAssignment: ["LuauDefineBlockAssignment_begin", "LuauSparkleHyphenatedName"],
+  LuauHyphenatedKeyAssignment: ["LuauHyphenatedKeyAssignment_begin", "LuauSparkleHyphenatedName"],
+  LuauPropertyColonAssignment: ["LuauPropertyColonAssignment_begin", "LuauVariableName"],
+  LuauVariableAssignment: ["LuauVariableAssignment_begin", "LuauVariableName"],
+};
 const PROPERTY_DEFINITION = nodeNameSet(["LuauPropertyDefinition"]);
 const PARAMETER_OWNER = nodeNameSet(["LuauFunctionDefinition", "LuauFunctionTypeDeclaration"]);
 
@@ -234,18 +241,30 @@ const valuesOf = (property: LinkedNode): LinkedNode[] => {
 
 export const assignmentValues = valuesOf as <N extends SyntaxNodeLike>(property: N) => NodeOf<N>[];
 
-export const propertyNameNode = ((property: LinkedNode): LinkedNode | null => {
+const keyOfAssignment = (assignment: LinkedNode): LinkedNode | null => {
+  const [part, key] = ASSIGNMENT_KEYS[assignment.name] ?? [];
+  const holder = part ? findChildByName(assignment, part) : null;
+  return (holder && key && findWithin(holder, key)) || null;
+};
+
+export const assignmentKeyNode = keyOfAssignment as NodeStep;
+
+const keyOfProperty = (property: LinkedNode): LinkedNode | null => {
+  const begin = findChildByName(property, "LuauPropertyDefinition_begin");
+  const key = (begin && findWithin(begin, "LuauDefineKeywordKey")) ?? propertyKeyNode(property);
+  if (key) return key;
   const content = findChildByName(property, "LuauPropertyDefinition_content");
   for (let child = content?.firstChild; child; child = child.nextSibling) {
-    if (UNNAMED_KEY_ASSIGNMENTS.has(child.name)) return null;
+    if (Object.hasOwn(ASSIGNMENT_KEYS, child.name)) return keyOfAssignment(child);
   }
-  const blockKey = propertyKeyNode(property);
-  if (blockKey && blockKey.name !== "LuauVariableName" && blockKey.name !== "LuauDefineKeywordKey") return null;
-  const ownBegin = findChildByName(property, "LuauPropertyDefinition_begin");
-  const keywordKey = ownBegin ? getDescendent("LuauDefineKeywordKey", ownBegin) : undefined;
-  if (keywordKey ?? blockKey) return keywordKey ?? blockKey;
-  const begin = getDescendent(["LuauVariableAssignment_begin", "LuauSparkdownExplicitVariableAssignment_begin"], property);
-  return getDescendent("LuauVariableName", begin ?? property) ?? null;
+  return null;
+};
+
+export const writtenKeyNode = keyOfProperty as NodeStep;
+
+export const propertyNameNode = ((property: LinkedNode): LinkedNode | null => {
+  const key = keyOfProperty(property);
+  return key && PROPERTY_NAMES.has(key.name) ? key : null;
 }) as NodeStep;
 
 const listOf = (property: LinkedNode): ValueList<LinkedNode> => {
