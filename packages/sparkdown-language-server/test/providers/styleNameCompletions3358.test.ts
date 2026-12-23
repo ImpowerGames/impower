@@ -77,9 +77,9 @@ describe("style name completion in a define style header", () => {
     );
   });
 
-  it("still offers the body brace after a finished name", () => {
-    expect(labels("define style.exchange_bubble |\n")).toEqual(["{"]);
-    expect(labels("define style.panel as base |\n")).toEqual(["{"]);
+  it("offers only a parent clause after a finished name", () => {
+    expect(labels("define style.exchange_bubble |\n")).toEqual(["as"]);
+    expect(labels("define style.panel as base |\n")).toEqual([]);
   });
 
   it("does not offer style names after a misspelled kind or separator", () => {
