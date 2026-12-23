@@ -280,6 +280,24 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     }
   });
 
+  test.each([
+    ["const", "y = 1"],
+    ["export", "type Foo = number"],
+    ["export", "local z = 1"],
+    ["type", "Foo = number"],
+    ["type", "function g() end"],
+    ["type Foo", "<T> = T"],
+  ])("offers nothing where `%s` opens a declaration the next line, `%s`, goes on with", (words, next) => {
+    for (const [text, uri] of [
+      [inFunction("local y = 10", `local x = 8 // nope ${words}`, next, "print(x, y)"), MAIN],
+      [lines("local y = 10", `local x = 8 // nope ${words}`, next, "print(x, y)"), UTIL],
+    ] as const) {
+      const fixes = fixesOn(text, uri);
+      expect(fixes.length).toBeGreaterThan(0);
+      expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+    }
+  });
+
   test("offers nothing where the words end in a mark the next line of code goes on from", () => {
     for (const words of ["nope.", "nope:", "nope .."]) {
       const fixes = fixesOn(inFunction(`local x = 8 // ${words}`, "print(x)"));
