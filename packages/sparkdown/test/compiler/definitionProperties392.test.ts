@@ -319,6 +319,36 @@ describe.each(["gadget", "animation", "character"])("a line of a %s that sets no
   });
 });
 
+test("typing the marks reports at each letter what a cold compile does", { timeout: 300000 }, () => {
+  const before = "define gadget {\n  power = 1\n}\n\ndefine gadget.mine {\n  ";
+  const after = "\n  zzqx = 1\n}\n\ndefine gadget.child as mine {\n  zzqy = 1\n}\n";
+  const shown = (compiler: SparkdownCompiler) =>
+    reported(compiler.compile({ textDocument: { uri: MAIN } } as never).program)
+      .map(({ text, range, severity }) => JSON.stringify([range, severity, text]))
+      .sort();
+  const compiler = configured(before + after);
+  const line = (STORY + before).split("\n").length - 1;
+  let typed = "";
+  let version = 1;
+  const type = (text: string) => {
+    const start = { line, character: 2 + typed.length };
+    const at = text === "" ? { start: { line, character: 1 + typed.length }, end: start } : { start, end: start };
+    typed = text === "" ? typed.slice(0, -1) : typed + text;
+    compiler.updateDocument({
+      textDocument: { uri: MAIN, version: ++version },
+      contentChanges: [{ range: at, text }],
+    } as never);
+    expect(shown(compiler), typed).toEqual(shown(configured(before + typed + after)));
+  };
+  shown(compiler);
+  for (const letter of "...") type(letter);
+  expect(shown(compiler)).toEqual([]);
+  while (typed) type("");
+  expect(shown(compiler)).toHaveLength(2);
+  for (const letter of "declare zzqy = 2") type(letter);
+  expect(shown(compiler)).toHaveLength(1);
+});
+
 describe("the built-in types", () => {
   test("a misspelled setting of a built-in configuration warns", () => {
     expect(problems("define config.assets {\n  predict_distanse = 10\n}\n")).toEqual([
