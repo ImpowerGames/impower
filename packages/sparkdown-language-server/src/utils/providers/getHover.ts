@@ -47,6 +47,7 @@ import { getSelectorAttributeHover } from "./selectorAttributeHelp";
 import { getVariantPropHover } from "./variantPropHelp";
 import { getSynthFieldHover } from "./synthFieldHelp";
 import { getTextDirectiveHover } from "./textDirectiveHelp";
+import { getConfigSettingHover } from "./configSettingHelp";
 import { getDefineNumberHover } from "./defineNumberFormHelp";
 import { getDefineVariableHover } from "./defineVariableHelp";
 import { getAtLiteralHover } from "./atLiteralHelp";
@@ -622,6 +623,10 @@ export const getHover = async (
     const textDirectiveHover = getTextDirectiveHover(document, tree, position, program);
     if (textDirectiveHover) {
       return textDirectiveHover;
+    }
+    const configSettingHover = getConfigSettingHover(document, tree, position, config);
+    if (configSettingHover) {
+      return configSettingHover;
     }
   }
   if (!document || !annotations || !program) {

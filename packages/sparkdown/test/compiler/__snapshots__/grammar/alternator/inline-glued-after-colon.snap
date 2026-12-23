@@ -65,13 +65,9 @@ sparkdown [0..540]
  │   │       │   │   │   ├─ LuauAlternatorSeparator [30..32]
  │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 30
  │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [30..31]: "|"
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c3 [31..32]
- │   │       │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [31..32]
- │   │       │   │   │   │   │       └─ OptionalWhitespace [31..32]: " "
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c4 32
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c5 32
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c6 32
- │   │       │   │   │   │   └─ LuauAlternatorSeparator_c7 32
+ │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 [31..32]
+ │   │       │   │   │   │       └─ LuauAlternatorSeparator_c3 [31..32]
+ │   │       │   │   │   │           └─ OptionalWhitespace [31..32]: " "
  │   │       │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm [32..35]
  │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 32
  │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [32..35]
@@ -81,13 +77,9 @@ sparkdown [0..540]
  │   │       │   │   │   ├─ LuauAlternatorSeparator [35..37]
  │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 35
  │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [35..36]: "|"
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c3 [36..37]
- │   │       │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [36..37]
- │   │       │   │   │   │   │       └─ OptionalWhitespace [36..37]: " "
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c4 37
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c5 37
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c6 37
- │   │       │   │   │   │   └─ LuauAlternatorSeparator_c7 37
+ │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 [36..37]
+ │   │       │   │   │   │       └─ LuauAlternatorSeparator_c3 [36..37]
+ │   │       │   │   │   │           └─ OptionalWhitespace [36..37]: " "
  │   │       │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm [37..42]
  │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 37
  │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [37..42]
@@ -161,13 +153,9 @@ sparkdown [0..540]
  │   │       │       │   ├─ LuauAlternatorSeparator [79..81]
  │   │       │       │   │   ├─ LuauAlternatorSeparator_c1 79
  │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [79..80]: "|"
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c3 [80..81]
- │   │       │       │   │   │   └─ LuauAlternatorSeparator_c3 [80..81]
- │   │       │       │   │   │       └─ OptionalWhitespace [80..81]: " "
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c4 81
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c5 81
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c6 81
- │   │       │       │   │   └─ LuauAlternatorSeparator_c7 81
+ │   │       │       │   │   └─ LuauAlternatorSeparator_c3 [80..81]
+ │   │       │       │   │       └─ LuauAlternatorSeparator_c3 [80..81]
+ │   │       │       │   │           └─ OptionalWhitespace [80..81]: " "
  │   │       │       │   ├─ LuauSparkdownInlineGluedAlternatorArm [81..83]
  │   │       │       │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 81
  │   │       │       │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [81..83]
@@ -177,13 +165,9 @@ sparkdown [0..540]
  │   │       │       │   ├─ LuauAlternatorSeparator [83..85]
  │   │       │       │   │   ├─ LuauAlternatorSeparator_c1 83
  │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [83..84]: "|"
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c3 [84..85]
- │   │       │       │   │   │   └─ LuauAlternatorSeparator_c3 [84..85]
- │   │       │       │   │   │       └─ OptionalWhitespace [84..85]: " "
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c4 85
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c5 85
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c6 85
- │   │       │       │   │   └─ LuauAlternatorSeparator_c7 85
+ │   │       │       │   │   └─ LuauAlternatorSeparator_c3 [84..85]
+ │   │       │       │   │       └─ LuauAlternatorSeparator_c3 [84..85]
+ │   │       │       │   │           └─ OptionalWhitespace [84..85]: " "
  │   │       │       │   └─ LuauSparkdownInlineGluedAlternatorArm [85..86]
  │   │       │       │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 85
  │   │       │       │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [85..86]
@@ -345,13 +329,9 @@ sparkdown [0..540]
  │   │       │       │   ├─ LuauAlternatorSeparator [146..148]
  │   │       │       │   │   ├─ LuauAlternatorSeparator_c1 146
  │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [146..147]: "|"
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c3 [147..148]
- │   │       │       │   │   │   └─ LuauAlternatorSeparator_c3 [147..148]
- │   │       │       │   │   │       └─ OptionalWhitespace [147..148]: " "
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c4 148
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c5 148
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c6 148
- │   │       │       │   │   └─ LuauAlternatorSeparator_c7 148
+ │   │       │       │   │   └─ LuauAlternatorSeparator_c3 [147..148]
+ │   │       │       │   │       └─ LuauAlternatorSeparator_c3 [147..148]
+ │   │       │       │   │           └─ OptionalWhitespace [147..148]: " "
  │   │       │       │   ├─ LuauSparkdownInlineGluedAlternatorArm [148..154]
  │   │       │       │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 148
  │   │       │       │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [148..154]
@@ -361,13 +341,9 @@ sparkdown [0..540]
  │   │       │       │   ├─ LuauAlternatorSeparator [154..156]
  │   │       │       │   │   ├─ LuauAlternatorSeparator_c1 154
  │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [154..155]: "|"
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c3 [155..156]
- │   │       │       │   │   │   └─ LuauAlternatorSeparator_c3 [155..156]
- │   │       │       │   │   │       └─ OptionalWhitespace [155..156]: " "
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c4 156
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c5 156
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c6 156
- │   │       │       │   │   └─ LuauAlternatorSeparator_c7 156
+ │   │       │       │   │   └─ LuauAlternatorSeparator_c3 [155..156]
+ │   │       │       │   │       └─ LuauAlternatorSeparator_c3 [155..156]
+ │   │       │       │   │           └─ OptionalWhitespace [155..156]: " "
  │   │       │       │   └─ LuauSparkdownInlineGluedAlternatorArm [156..160]
  │   │       │       │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 156
  │   │       │       │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [156..160]
@@ -416,13 +392,9 @@ sparkdown [0..540]
  │   │       │   │   │   ├─ LuauAlternatorSeparator [178..180]
  │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 178
  │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [178..179]: "|"
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c3 [179..180]
- │   │       │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [179..180]
- │   │       │   │   │   │   │       └─ OptionalWhitespace [179..180]: " "
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c4 180
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c5 180
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c6 180
- │   │       │   │   │   │   └─ LuauAlternatorSeparator_c7 180
+ │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 [179..180]
+ │   │       │   │   │   │       └─ LuauAlternatorSeparator_c3 [179..180]
+ │   │       │   │   │   │           └─ OptionalWhitespace [179..180]: " "
  │   │       │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm [180..185]
  │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 180
  │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [180..185]
@@ -433,13 +405,9 @@ sparkdown [0..540]
  │   │       │   │   │   ├─ LuauAlternatorSeparator [185..187]
  │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 185
  │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [185..186]: "|"
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c3 [186..187]
- │   │       │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [186..187]
- │   │       │   │   │   │   │       └─ OptionalWhitespace [186..187]: " "
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c4 187
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c5 187
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c6 187
- │   │       │   │   │   │   └─ LuauAlternatorSeparator_c7 187
+ │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 [186..187]
+ │   │       │   │   │   │       └─ LuauAlternatorSeparator_c3 [186..187]
+ │   │       │   │   │   │           └─ OptionalWhitespace [186..187]: " "
  │   │       │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm [187..191]
  │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 187
  │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [187..191]
@@ -495,13 +463,9 @@ sparkdown [0..540]
  │   │       │       │   ├─ LuauAlternatorSeparator [215..217]
  │   │       │       │   │   ├─ LuauAlternatorSeparator_c1 215
  │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [215..216]: "|"
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c3 [216..217]
- │   │       │       │   │   │   └─ LuauAlternatorSeparator_c3 [216..217]
- │   │       │       │   │   │       └─ OptionalWhitespace [216..217]: " "
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c4 217
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c5 217
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c6 217
- │   │       │       │   │   └─ LuauAlternatorSeparator_c7 217
+ │   │       │       │   │   └─ LuauAlternatorSeparator_c3 [216..217]
+ │   │       │       │   │       └─ LuauAlternatorSeparator_c3 [216..217]
+ │   │       │       │   │           └─ OptionalWhitespace [216..217]: " "
  │   │       │       │   ├─ LuauSparkdownInlineGluedAlternatorArm [217..219]
  │   │       │       │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 217
  │   │       │       │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [217..219]
@@ -511,13 +475,9 @@ sparkdown [0..540]
  │   │       │       │   ├─ LuauAlternatorSeparator [219..221]
  │   │       │       │   │   ├─ LuauAlternatorSeparator_c1 219
  │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [219..220]: "|"
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c3 [220..221]
- │   │       │       │   │   │   └─ LuauAlternatorSeparator_c3 [220..221]
- │   │       │       │   │   │       └─ OptionalWhitespace [220..221]: " "
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c4 221
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c5 221
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c6 221
- │   │       │       │   │   └─ LuauAlternatorSeparator_c7 221
+ │   │       │       │   │   └─ LuauAlternatorSeparator_c3 [220..221]
+ │   │       │       │   │       └─ LuauAlternatorSeparator_c3 [220..221]
+ │   │       │       │   │           └─ OptionalWhitespace [220..221]: " "
  │   │       │       │   └─ LuauSparkdownInlineGluedAlternatorArm [221..222]
  │   │       │       │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 221
  │   │       │       │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [221..222]
@@ -566,13 +526,9 @@ sparkdown [0..540]
  │   │       │       │   ├─ LuauAlternatorSeparator [240..242]
  │   │       │       │   │   ├─ LuauAlternatorSeparator_c1 240
  │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [240..241]: "|"
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c3 [241..242]
- │   │       │       │   │   │   └─ LuauAlternatorSeparator_c3 [241..242]
- │   │       │       │   │   │       └─ OptionalWhitespace [241..242]: " "
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c4 242
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c5 242
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c6 242
- │   │       │       │   │   └─ LuauAlternatorSeparator_c7 242
+ │   │       │       │   │   └─ LuauAlternatorSeparator_c3 [241..242]
+ │   │       │       │   │       └─ LuauAlternatorSeparator_c3 [241..242]
+ │   │       │       │   │           └─ OptionalWhitespace [241..242]: " "
  │   │       │       │   ├─ LuauSparkdownInlineGluedAlternatorArm [242..250]
  │   │       │       │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 242
  │   │       │       │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [242..250]
@@ -585,13 +541,9 @@ sparkdown [0..540]
  │   │       │       │   ├─ LuauAlternatorSeparator [250..252]
  │   │       │       │   │   ├─ LuauAlternatorSeparator_c1 250
  │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [250..251]: "|"
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c3 [251..252]
- │   │       │       │   │   │   └─ LuauAlternatorSeparator_c3 [251..252]
- │   │       │       │   │   │       └─ OptionalWhitespace [251..252]: " "
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c4 252
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c5 252
- │   │       │       │   │   ├─ LuauAlternatorSeparator_c6 252
- │   │       │       │   │   └─ LuauAlternatorSeparator_c7 252
+ │   │       │       │   │   └─ LuauAlternatorSeparator_c3 [251..252]
+ │   │       │       │   │       └─ LuauAlternatorSeparator_c3 [251..252]
+ │   │       │       │   │           └─ OptionalWhitespace [251..252]: " "
  │   │       │       │   └─ LuauSparkdownInlineGluedAlternatorArm [252..261]
  │   │       │       │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 252
  │   │       │       │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [252..261]
@@ -1045,13 +997,9 @@ sparkdown [0..540]
  │   │       │   │   │   ├─ LuauAlternatorSeparator [511..513]
  │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 511
  │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [511..512]: "|"
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c3 [512..513]
- │   │       │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [512..513]
- │   │       │   │   │   │   │       └─ OptionalWhitespace [512..513]: " "
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c4 513
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c5 513
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c6 513
- │   │       │   │   │   │   └─ LuauAlternatorSeparator_c7 513
+ │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 [512..513]
+ │   │       │   │   │   │       └─ LuauAlternatorSeparator_c3 [512..513]
+ │   │       │   │   │   │           └─ OptionalWhitespace [512..513]: " "
  │   │       │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm [513..516]
  │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 513
  │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [513..516]
@@ -1061,13 +1009,9 @@ sparkdown [0..540]
  │   │       │   │   │   ├─ LuauAlternatorSeparator [516..518]
  │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 516
  │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [516..517]: "|"
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c3 [517..518]
- │   │       │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [517..518]
- │   │       │   │   │   │   │       └─ OptionalWhitespace [517..518]: " "
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c4 518
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c5 518
- │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c6 518
- │   │       │   │   │   │   └─ LuauAlternatorSeparator_c7 518
+ │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 [517..518]
+ │   │       │   │   │   │       └─ LuauAlternatorSeparator_c3 [517..518]
+ │   │       │   │   │   │           └─ OptionalWhitespace [517..518]: " "
  │   │       │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm [518..523]
  │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 518
  │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [518..523]

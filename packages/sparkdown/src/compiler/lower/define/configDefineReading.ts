@@ -90,7 +90,11 @@ export function readDefine(define: SyntaxNodeLike, read: Read): DefineFields {
   if (reading) return reading;
   const { context, fields } = readingsOf(define, read);
   let known = fields.get(define.from);
-  if (!known) fields.set(define.from, (known = readDefineFields(define, context)));
+  if (!known) {
+    const body = readDefineFields(define, context);
+    known = { ...body, content: defineBody(define) ? body.content : null };
+    fields.set(define.from, known);
+  }
   return known;
 }
 
@@ -112,8 +116,8 @@ export interface ConfigDefineValueAt {
   restTo: number;
 }
 
-export interface ConfigDefineCursor {
-  reading: ConfigDefineReading;
+export interface ConfigDefineCursor<Reading extends DefineFields = ConfigDefineReading> {
+  reading: Reading;
   path: string[];
   container: ConfigDefineContainer;
   entry: ConfigField | null;
@@ -241,11 +245,11 @@ function fieldOnLine(offset: number, close: number, read: Read): ConfigField | n
   return { kind: "field", key: match[2]!, keySpan, line: { from: keyFrom, to: span.to }, value };
 }
 
-export function configDefineCursor(
-  reading: ConfigDefineReading,
+export function configDefineCursor<Reading extends DefineFields>(
+  reading: Reading,
   offset: number,
   read: Read,
-): ConfigDefineCursor | null {
+): ConfigDefineCursor<Reading> | null {
   const content = reading.content;
   if (!content || offset < content.from || offset > content.to) return null;
   let container: ConfigDefineContainer = {
@@ -346,7 +350,7 @@ export interface ConfigDefineKeyAt {
 }
 
 export function configDefineKeyAt(
-  cursor: ConfigDefineCursor,
+  cursor: ConfigDefineCursor<DefineFields>,
   offset: number,
   read: Read,
 ): ConfigDefineKeyAt | null {
