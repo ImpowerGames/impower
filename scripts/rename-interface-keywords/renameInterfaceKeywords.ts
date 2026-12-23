@@ -3,7 +3,7 @@ import type ts from "typescript";
 import { createSparkdownParser, topLevelStatements } from "@impower/sparkdown/src/compiler/syntax";
 import { applyEdits, descendants, rewriteFences, type Edit } from "../migrate-clear-prop/migrateClearProp";
 
-export type RenamePass = "piece" | "surround";
+export type RenamePass = "piece";
 
 export interface RenameResult {
   text: string;
@@ -12,8 +12,7 @@ export interface RenameResult {
 }
 
 const PASSES = {
-  piece: { node: "LuauView", keyword: "LuauViewKeyword", from: "layout", to: "view" },
-  surround: { node: "LuauScreen", keyword: "LuauScreenKeyword", from: "screen", to: "layout" },
+  piece: { node: "LuauView", keyword: "LuauViewKeyword", from: "view", to: "layout" },
 } as const;
 
 const parser = createSparkdownParser();
@@ -26,9 +25,19 @@ function enclosing(node: SyntaxNode, name: string): SyntaxNode | null {
   return at;
 }
 
-function declarationsRead(text: string, pass: RenamePass): string {
+export interface DeclarationsRead {
+  text: string;
+  written: ReadonlyMap<number, number>;
+}
+
+export function declarationsRead(source: string, pass: RenamePass): DeclarationsRead {
   const { from, to } = PASSES[pass];
-  return pass === "piece" ? text.replace(new RegExp(`\\b${from}(?=\\s)`, "g"), to.padEnd(from.length)) : text;
+  const written = new Map<number, number>();
+  const text = source.replace(new RegExp(`\\b${from}(?=\\s)`, "g"), (_word, at: number) => {
+    written.set(at + written.size * (to.length - from.length), at);
+    return to;
+  });
+  return { text, written };
 }
 
 function hasBody(text: string, declaration: SyntaxNode, bodyOnly: boolean): boolean {
@@ -38,20 +47,20 @@ function hasBody(text: string, declaration: SyntaxNode, bodyOnly: boolean): bool
     : !bodyOnly && /^\s*\{/.test(after);
 }
 
-function keywordsOf(text: string, pass: RenamePass, bodyOnly: boolean): number[] {
-  const { node, keyword, from } = PASSES[pass];
-  if (!new RegExp(`\\b${from}\\s`).test(text)) return [];
-  const top = parser.parse(declarationsRead(text, pass)).topNode;
+function keywordsOf(source: string, pass: RenamePass, bodyOnly: boolean): number[] {
+  const { node, keyword } = PASSES[pass];
+  const { text, written } = declarationsRead(source, pass);
+  if (written.size === 0) return [];
+  const top = parser.parse(text).topNode;
   const statements: SyntaxNode[] = [];
   for (let child = top.firstChild; child; child = child.nextSibling) statements.push(child);
   const declarations = topLevelStatements(statements, (start, end) => text.slice(start, end));
   return descendants(top, keyword)
-    .filter((found) => text.startsWith(from, found.from))
     .filter((found) => {
       const declaration = enclosing(found, node);
       return declaration && declarations.has(declaration.from) && hasBody(text, declaration, bodyOnly);
     })
-    .map((found) => found.from);
+    .flatMap((found) => written.get(found.from) ?? []);
 }
 
 function headersOf(text: string, pass: RenamePass): number[] {
@@ -60,21 +69,12 @@ function headersOf(text: string, pass: RenamePass): number[] {
   return [...text.matchAll(header)].map((match) => match.index + match[1]!.length);
 }
 
-function refusePieces(text: string, pass: RenamePass, bodyOnly: boolean, line: (at: number) => number): void {
-  if (pass !== "surround") return;
-  const [piece] = keywordsOf(text, "piece", bodyOnly);
-  if (piece !== undefined) {
-    throw new Error(`line ${line(piece)} declares a piece with \`layout\`; run the piece pass first`);
-  }
-}
-
 function edit(at: number, pass: RenamePass): Edit {
   const { from, to } = PASSES[pass];
   return { from: at, to: at + from.length, insert: to };
 }
 
 export function renameSparkdown(text: string, pass: RenamePass, bodyOnly = false): RenameResult {
-  refusePieces(text, pass, bodyOnly, (at) => lineOf(text, at));
   const keywords = keywordsOf(text, pass, bodyOnly);
   return {
     text: applyEdits(
@@ -92,12 +92,7 @@ export function renameMarkdown(source: string, pass: RenamePass): RenameResult {
   let renamed = 0;
   const unread: number[] = [];
   const text = rewriteFences(source, (block, language, line) => {
-    let result: RenameResult;
-    try {
-      result = renameSparkdown(block, pass, language === "");
-    } catch (error) {
-      throw new Error(`the fence at line ${line}: ${(error as Error).message}`);
-    }
+    const result = renameSparkdown(block, pass, language === "");
     renamed += result.renamed;
     unread.push(...result.unread.map((at) => line + at));
     return result.text;
@@ -152,7 +147,6 @@ function renameReadings(
   const headers = new Set<number>();
   for (const readings of literals) {
     for (const { text, at } of readings) {
-      refusePieces(text, pass, true, (offset) => lineOf(source, at[offset]!));
       for (const offset of keywordsOf(text, pass, true)) keywords.add(at[offset]!);
     }
     const { text, at } = readings.at(-1)!;

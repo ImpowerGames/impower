@@ -1,5 +1,6 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
+import { RoutePlanner } from "@impower/spark-engine/src/game/core/route/RoutePlanner";
 import { lastSearchStats } from "@impower/sparkdown/src/route";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
@@ -84,10 +85,10 @@ describe("a route search after an edit below the resumed checkpoint", () => {
 
 function watchSearches() {
   const searches: { resumed: boolean; endReason: string }[] = [];
-  const planRoute = Game.planRoute.bind(Game);
-  vi.spyOn(Game, "planRoute").mockImplementation(((...args: unknown[]) => {
+  const planRoute = RoutePlanner.planRoute.bind(RoutePlanner);
+  vi.spyOn(RoutePlanner, "planRoute").mockImplementation(((...args: unknown[]) => {
     const budget = args[4] as { resumeFrom?: unknown } | undefined;
-    const route = planRoute(...(args as Parameters<typeof Game.planRoute>));
+    const route = planRoute(...(args as Parameters<typeof RoutePlanner.planRoute>));
     searches.push({
       resumed: budget?.resumeFrom != null,
       endReason: String(lastSearchStats.endReason),

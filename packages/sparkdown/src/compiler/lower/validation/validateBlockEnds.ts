@@ -6,6 +6,7 @@ import { ErrorType } from "../../types/Error";
 import { isOneLineStorySet } from "../../syntax/alternators";
 import { keywordBraceBody } from "../../syntax/braceBlocks";
 import { findChildByName } from "../../syntax/cstTraversal";
+import { ownKeywordNode } from "../../syntax/defineSyntax";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   BOUNDED_BLOCKS,
@@ -264,10 +265,10 @@ export function holdsCheckedBlock(node: GrammarSyntaxNode<SparkdownNodeName>): b
   return false;
 }
 
-const BRACE_HEADERS: Readonly<Partial<Record<SparkdownNodeName, { keyword: string; form: string }>>> = {
-  LuauView: { keyword: "view", form: "`view NAME [in SCREEN] [as PARENT] {`" },
-  LuauScreen: { keyword: "screen", form: "`screen NAME {`" },
-  LuauComponent: { keyword: "component", form: "`component NAME[(PARAMETERS)] [as PARENT] {`" },
+const BRACE_HEADERS: Readonly<Partial<Record<SparkdownNodeName, string>>> = {
+  LuauView: "NAME [in SCREEN] [as PARENT] {",
+  LuauScreen: "NAME {",
+  LuauComponent: "NAME[(PARAMETERS)] [as PARENT] {",
 };
 
 function skippedBefore(node: SyntaxNode, before: number): SyntaxNode | null {
@@ -288,8 +289,10 @@ export function validateBlockStructure(
   ctx: LowerContext,
 ): InkDiagnostic[] {
   const header = BRACE_HEADERS[node.name];
-  if (!header) return [];
-  const { keyword, form } = header;
+  const keywordNode = ownKeywordNode(node);
+  if (!header || !keywordNode) return [];
+  const keyword = ctx.read(keywordNode.from, keywordNode.to);
+  const form = `\`${keyword} ${header}\``;
   const headerLine = lineTextSpan(node.from, node.to, ctx);
   if (!headerLine) return [];
   const error = (message: string): InkDiagnostic => ({

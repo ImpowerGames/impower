@@ -2,6 +2,7 @@ import type {
   ChooseFailure,
   Ending,
   GlobalFailure,
+  InstructionStarts,
   ReseedFailure,
   RestoreFailure,
   SaveAtFailure,
@@ -224,6 +225,7 @@ export type BreakRecord =
 export interface RunReportFields {
   readonly breaks?: readonly BreakRecord[];
   readonly executed?: readonly Position[];
+  readonly instructionStarts?: InstructionStarts;
   readonly beatAddresses?: readonly Position[];
 }
 

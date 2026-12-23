@@ -257,7 +257,7 @@ describe("Game flow on the program engine", () => {
     it("recovers from a partially stepped story", () => {
       const { game } = createGame();
       game.start();
-      game.step();
+      game.step("in");
       expect(() => beatText(game.vm)).toThrow();
 
       game.continue();
@@ -267,7 +267,7 @@ describe("Game flow on the program engine", () => {
     it("recovers when the player advances after a partial step", () => {
       const { game } = createGame();
       game.start();
-      game.step();
+      game.step("in");
       game.clickedToContinue();
       expect(beatText(game.vm)).toBe("Second beat.\n");
     });

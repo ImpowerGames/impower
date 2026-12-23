@@ -71,7 +71,7 @@ describe("reactive dependency tracking is a setting of the VM", () => {
     const h = createHarness(SOURCE);
     await h.ready;
     setGlobal(h.game.vm, "hp", 42);
-    (h.game as any).rewindStory();
+    (h.game as any)._runner.rewindStory();
     expect(globalOf(h.game.vm, "hp")).toBe(100);
     expect(depsEnabled(h.game)).toBe(true);
   });
@@ -91,7 +91,7 @@ describe("reactive dependency tracking is a setting of the VM", () => {
     const { program } = compileUI(SOURCE);
     (h.game as any).updateProgram(withoutLayouts(program));
     expect(depsEnabled(h.game)).toBe(false);
-    (h.game as any).rewindStory();
+    (h.game as any)._runner.rewindStory();
     expect(depsEnabled(h.game)).toBe(false);
   });
 
@@ -135,7 +135,7 @@ describe("reactive dependency tracking is a setting of the VM", () => {
     await h.ready;
     const buttonId = h.observedElementIds()[0]!;
     expect(buttonId).toBeTruthy();
-    (h.game as any)._simulation = "fail";
+    h.game.simulation = "fail";
     h.game.start();
     await flushMicrotasks(10);
     expect(depsEnabled(h.game)).toBe(true);
@@ -156,7 +156,7 @@ describe("reactive dependency tracking is a setting of the VM", () => {
     expect(JSON.stringify(h.messages)).toContain("HP: 90");
 
     h.reset();
-    (h.game as any)._simulation = "fail";
+    h.game.simulation = "fail";
     h.game.start();
     await flushMicrotasks(10);
     (h.game.module.ui as any).refreshLayouts();

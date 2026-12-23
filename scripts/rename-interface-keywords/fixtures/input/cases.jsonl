@@ -1,3 +1,3 @@
-{"case":"a layout in a function","marks":{"area":"interface"}}
-{"file":"main.sd","text":"screen menu {\n  slot\n}\n\nlayout hud in menu {\n  text \"Hi\"\n}\n\nscene start\n  Hi.\nend\n"}
-{"step":{"op":"run"},"expected":{"message":"'layout' is a top-level declaration"}}
+{"case":"a view in a function","marks":{"area":"interface"}}
+{"file":"main.sd","text":"screen menu {\n  slot\n}\n\nview hud in menu {\n  text \"Hi\"\n}\n\nscene start\n  Hi.\nend\n"}
+{"step":{"op":"run"},"expected":{"message":"'view' is a top-level declaration"}}
