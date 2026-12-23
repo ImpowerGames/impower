@@ -32,6 +32,7 @@ import {
   luauStringToBytes,
   luauTypeOf,
   lookupAnyStdLib,
+  readInheritedEntry,
   readMetatable,
   readTable,
   stepBuiltinIterator,
@@ -178,7 +179,8 @@ function indexThroughMetatable(
   if (depth > INDEX_DEPTH_LIMIT) return null;
   if (!(base instanceof ObjectValue)) return null;
   readTable(story, base);
-  const direct = base.value?.get(keyStr);
+  const direct =
+    depth > 0 ? readInheritedEntry(story, base, keyStr) : base.value?.get(keyStr);
   if (direct != null) return direct as AbstractValue;
   const indexFn = readMetamethod(story, base, "__index");
   if (indexFn == null) return null;

@@ -13,6 +13,16 @@ import type { InkObject } from "./Object";
 import { appendPart, valuePart, type StoryPart } from "../display/storyParts";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
 import {
+  displacedField,
+  fieldTablesOf,
+  inheritedEntry,
+  isMemberNamed,
+  placeMember,
+  restatedField,
+  setDisplacedField,
+  setRestatedField,
+} from "./typeFields";
+import {
   ObjectValue,
   IntValue,
   FloatValue,
@@ -64,6 +74,19 @@ export function readMetatable(story: any, v: unknown): void {
     readTable(story, v);
     readTable(story, v.metatable);
   }
+}
+
+export function readInheritedEntry(
+  story: any,
+  level: ObjectValue,
+  key: string,
+): AbstractValue | undefined {
+  readTable(story, level);
+  if (isMemberNamed(level.value?.get(key), key)) {
+    readMetatable(story, level);
+    for (const fields of fieldTablesOf(level)) readTable(story, fields);
+  }
+  return inheritedEntry(level, key);
 }
 
 export function coerceNumber(v: any): number | null {
@@ -1185,7 +1208,10 @@ function gsubTableLookup(
   let base: any = tbl;
   for (let depth = 0; depth < 32; depth++) {
     readTable(story, base);
-    const direct = (base.value as Map<string, AbstractValue>)?.get(key);
+    const direct =
+      depth > 0
+        ? readInheritedEntry(story, base, key)
+        : (base.value as Map<string, AbstractValue>)?.get(key);
     if (direct != null) return direct;
     const mt = base?.metatable;
     if (!(mt instanceof ObjectValue)) return null;
@@ -1978,7 +2004,7 @@ function copyStoreDefaults(
   for (const propName of storeKeys) {
     if (target.value!.has(propName)) continue;
     for (const level of chain) {
-      const def = (level.value as Map<string, AbstractValue>)?.get(propName);
+      const def = inheritedEntry(level, propName);
       if (def != null) {
         written(target);
         target.value!.set(propName, def);
@@ -2213,6 +2239,38 @@ function isRecordTable(v: AbstractValue | null | undefined): v is ObjectValue {
   return false;
 }
 
+function copyRecords(
+  value: AbstractValue,
+  copies = new Map<ObjectValue, ObjectValue>(),
+): AbstractValue {
+  if (!isPlainTable(value) || value.metatable) return value;
+  const made = copies.get(value);
+  if (made) return made;
+  const entries = new Map<string, AbstractValue>();
+  const copy = new ObjectValue(entries);
+  copies.set(value, copy);
+  for (const [key, entry] of value.value!) entries.set(key, copyRecords(entry, copies));
+  return copy;
+}
+
+function restateMemberField(
+  type: ObjectValue,
+  key: string,
+  value: AbstractValue,
+  written: Written,
+  active: Set<ObjectValue>,
+): void {
+  const displaced = displacedField(type, key);
+  const held = displaced ?? restatedField(type, key);
+  if (held instanceof ObjectValue && isRecordTable(held) && isRecordTable(value)) {
+    mergeEntries(held, copyRecords(value) as ObjectValue, written, active);
+  } else if (displaced !== undefined) {
+    setDisplacedField(type, key, value, written);
+  } else {
+    setRestatedField(type, key, copyRecords(value), written);
+  }
+}
+
 function mergeEntries(
   into: ObjectValue,
   from: ObjectValue,
@@ -2223,6 +2281,11 @@ function mergeEntries(
   const map = into.value!;
   for (const [key, value] of from.value!) {
     const held = map.get(key) ?? null;
+    if (into.metatable && held !== value && isMemberNamed(held, key)) {
+      const displaced = displacedField(into, key) !== undefined;
+      restateMemberField(into, key, value, written, active);
+      if (displaced || !isRecordTable(value)) continue;
+    }
     if (
       held instanceof ObjectValue &&
       held !== value &&
@@ -3980,8 +4043,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
         }
       }
       copyStructuralStoreDefaults(table, written);
-      written(kind);
-      kind.value!.set(name, table);
+      placeMember(kind, name, table, written);
       linkWaitingStructuralChildren(kind, name, table, written);
       linkWaitingConfigChildren(story, written);
     } else if (name) {
@@ -4039,8 +4101,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     copyStructuralStoreDefaults(table, written);
 
     for (const level of defineChain(typeTable)) {
-      written(level);
-      level.value!.set(name, table);
+      placeMember(level, name, table, written);
     }
     linkWaitingStructuralChildren(typeTable, name, table, written);
     linkWaitingConfigChildren(story, written);

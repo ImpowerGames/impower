@@ -1,4 +1,5 @@
 import { INDEX_DEPTH_LIMIT, storedFieldNames } from "../storedFields";
+import { inheritedTable } from "../typeFields";
 import { ObjectValue, StringValue, VariablePointerValue } from "../Value";
 import type { Define, ValueMap } from "../../vm";
 import type { ProgramStory } from "../ProgramStory";
@@ -23,7 +24,7 @@ const levelsOf = (define: ObjectValue, copies: Map<ObjectValue, ValueMap>): Valu
   while (level?.value && levels.length < MAX_LEVELS) {
     let copy = copies.get(level);
     if (!copy) {
-      copy = copyFields(level, (field) => !isDefine(field));
+      copy = copyFields(inheritedTable(level), (field) => !isDefine(field));
       copies.set(level, copy);
     }
     levels.push(copy);

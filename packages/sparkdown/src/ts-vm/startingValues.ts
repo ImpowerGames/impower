@@ -3,6 +3,7 @@ import { VariableAssignment } from "./VariableAssignment";
 import type { InkObject } from "./Object";
 import { VmContext } from "./VmContext";
 import { stdLibMarkerMapName } from "./StdLibMarker";
+import { inheritedEntry } from "./typeFields";
 import { PartsValue } from "./PartsValue";
 import { silentHost } from "../program/silentHost";
 import { storyTextLiteral, storyTextOfLiteral } from "../program/storyTextLiterals";
@@ -142,7 +143,10 @@ const scriptNameOf = (
 export const fieldOf = (table: ObjectValue, field: string): AbstractValue | undefined => {
   let current: ObjectValue | null = table;
   for (let guard = 0; current && guard < 64; guard++) {
-    const own = (current.value as Map<string, AbstractValue>).get(field);
+    const own =
+      guard > 0
+        ? inheritedEntry(current, field)
+        : (current.value as Map<string, AbstractValue>).get(field);
     if (own !== undefined) {
       return own;
     }
