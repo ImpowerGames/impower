@@ -87,7 +87,7 @@ The editor marks lines the story can never run with the hint "Unreachable statem
 
 **Elements** are the building blocks of a layout.
 
-They're things you can **see** (like `text` and `image`) or **interact with** (like `button` and `field`). You add one just by writing its name:
+They're things you can **see** (like `text` and `image`) or **interact with** (like `button` and `input`). You add one just by writing its name:
 
 ```sparkdown
 button "Press me!"
@@ -101,7 +101,8 @@ Common built-in elements:
 | `image`, `mask`                                     | Display an image                                              |
 | `box`, `scroller`                                   | Group (and scroll) children                                   |
 | `button`, `link`                                    | Clickable controls                                            |
-| `field` / `input`, `slider`, `checkbox`, `dropdown` | Interactive widgets (see [Interactive Widgets](./Widgets.md)) |
+| `input`, `slider`, `checkbox`, `dropdown`           | Interactive widgets (see [Interactive Widgets](./Widgets.md)) |
+| `list`, `table`, `foldout`, `h1`, `quote`, …        | Parts of a page (see [Lists, Tables and Page Elements](./Elements.md)) |
 
 Story image directives such as `[[mia]]` can also select a layered portrait's expression, clothes, or props: `[[mia:happy:hat]]`. See [Character Portraits](./Portraits.md) for naming SVG layers, using image-file folders, and defining reusable looks. These directives belong to the story; an `image` element belongs to a UI layout.
 
@@ -248,7 +249,7 @@ slider "Volume" #min=0 #max=100 #value={volume}
 Props are separated by spaces; add as many or as few as you like. If a value contains spaces, quote it:
 
 ```sparkdown
-field #placeholder="Who are you?"
+input #placeholder="Who are you?"
 ```
 
 To bind a prop to **dynamic** game state, wrap the value in `{ }` — just like content. It updates automatically:
@@ -290,6 +291,19 @@ layout main {
 
 An ordinary element marked `#clear` beside a stream lasts one line, whether or not that line's entry stays in the stream. To keep a speaker's picture up for as long as their message, put it in a cast.
 
+`#clear` takes a value in `{ }`, as any prop does, in each of the three places. The value is read when a line shows: `true` empties the content at that line, as a plain `#clear` does, and `false` or nil keeps it. Any other value keeps it too, and is reported while the game runs, as a warning in the Problems panel.
+
+```sparkdown
+store narration_stays = false
+
+layout stage_ui {
+  action #clear={not narration_stays} { text }
+  dialogue #clear { text }
+}
+```
+
+Here an action line's text is gone when a dialogue line shows. Once the story sets `narration_stays` to `true`, action text stays on screen under the dialogue lines that follow. A new value counts from the next line that shows: content that is already gone stays gone, and content that is on screen stays until a line shows while the value is `true`.
+
 A text part that a line can leave out, such as the speaker's name, a cue parenthetical (`speakerparen`) or a layout's own `parenthetical` element ([Writing Text to the Screen](./WritingText.md#bare-parentheses-text-and-the-text-fallback)), needs `#clear`, or it keeps showing the last one. The built-in text box marks each of its parts `#clear`. Leaving it off gives a heading or a caption that stays until the next one.
 
 In the editor, typing `#` after an element in a layout offers `clear`, and hovering over `#clear` describes it.
@@ -317,12 +331,12 @@ button "Hit" @click=take_damage(10) -- a call with arguments
 button "Reset" @click={ score = 0; combo = 0 } -- an inline block of statements
 ```
 
-Common events: `@click`, `@input`, `@change`, `@focus`, `@blur`, `@submit`, `@keydown`.
+Common events: `@click`, `@input`, `@change`, `@focus`, `@blur`, `@keydown`.
 
 Inside an inline handler (and in a widget's write-back), `event` is in scope — `event.value`, `event.checked`, `event.key`. That's how form controls send input back into your state:
 
 ```sparkdown
-field #value={name} @input={ name = event.value }
+input #value={name} @input={ name = event.value }
 ```
 
 _(You'll define what named handlers like `save` do using Sparkdown's narrative flow — the same functions your story logic uses.)_
@@ -371,7 +385,7 @@ store score = 0
 store best = 0
 
 layout arcade {
-  field #value={
+  input #value={
     score > best and "New best!" or "Keep going"
   }
 }

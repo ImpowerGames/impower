@@ -175,20 +175,39 @@ const lastLineOf = (statement: StatementSource): number =>
     ? Math.max(statement.firstLine, statement.range.endLineNumber - 1)
     : statement.firstLine;
 
-const clashAt = (
-  row: SequenceRow | undefined,
-  entry: number,
-  uri: string,
-): { uri: string; line: number } => ({
-  uri: row?.uri ?? uri,
-  line: !row
-    ? 0
-    : entry < 0 || row.block >= 0
-      ? row.firstLine
-      : row.flow >= 0
-        ? row.firstLine + row.arrays.lineStarts[entry]!
-        : row.arrays.lineStarts[entry]!,
-});
+const labelClash = (
+  root: ProgramRoot,
+  flows: readonly FlowSource[],
+  symbols: readonly number[],
+): SourceLine | undefined => {
+  const defined = new Map<number, { label: boolean; chunk?: number; at?: SourceLine }>();
+  flows.forEach((_, f) => defined.set(symbols[f]!, { label: false }));
+  for (const chunk of [...root.statementOrder(), ...root.initialization]) {
+    const id = chunkId(chunk);
+    for (let r = 0; r < exportCount(chunk); r += 1) {
+      const symbol = exportSymbol(chunk, r);
+      const label = exportsLabel(chunk, r);
+      const at = exportLine(root, id, exportOffset(chunk, r));
+      const before = defined.get(symbol);
+      if (before && before.chunk !== id && (label || before.label)) {
+        return before.at?.uri === at.uri && before.at.line > at.line ? before.at : at;
+      }
+      defined.set(symbol, { label, chunk: id, at });
+    }
+  }
+  return undefined;
+};
+
+const exportLine = (root: ProgramRoot, id: number, offset: number): SourceLine => {
+  const { sequence, entry } = root.position(id)!;
+  const line = root.rangeAt(sequence, entry, offset)?.startLine ?? root.lineOf(sequence, entry);
+  return { uri: sequence.uri, line };
+};
+
+interface SourceLine {
+  readonly uri: string;
+  readonly line: number;
+}
 
 interface DeclarationSite {
   readonly uri: string;
@@ -219,6 +238,8 @@ class DeclarationHost implements Host {
   localOffset(): number {
     return 0;
   }
+
+  toggleConsole(): void {}
 
   progress(): void {
     if (processHost.clock() > this._deadline) {
@@ -925,13 +946,7 @@ export class ChunkStore {
       build,
       dropped,
       previous,
-      (construct, uri, line) => {
-        unsupported ??= { construct, uri, line };
-      },
     );
-    if (unsupported || !definitions) {
-      return { unsupported, coverage, declarationsChanged: true };
-    }
     const root = new ProgramRoot({
       table: snapshotTable(this.table),
       id: this._nextRootId++,
@@ -943,12 +958,20 @@ export class ChunkStore {
       scriptFlows: flowsByScript(flowIds.values(), build.sequences),
       declarations: declarationIds,
       initialization: declarationChunks,
-      definitions,
+      definitions: definitions.arrays,
       labels: this._labels,
       runFiles: this.runFilesBySymbol(program.runFiles),
       symbolRemaps: this._symbolRemaps,
       tables,
     });
+    const clash = definitions.clash ? labelClash(root, flows, symbols) : undefined;
+    if (clash) {
+      return {
+        unsupported: { construct: "a label named as another", ...clash },
+        coverage,
+        declarationsChanged: true,
+      };
+    }
     const declarationsChanged = !previous || !sameDeclarationCode(previous, root);
     this._statementCounts.set(root, build.statements);
     if (ChunkStore.verifyBuilds) {
@@ -1164,8 +1187,7 @@ export class ChunkStore {
     build: SequenceBuild,
     dropped: ReadonlySet<ProgramChunk>,
     previous: ProgramRoot | undefined,
-    fail: (construct: string, uri: string, line: number) => void,
-  ): DefinitionArrays | undefined {
+  ): { arrays: DefinitionArrays; clash: boolean } {
     const defs = copyDefinitions(
       previous?.definitionArrays,
       this.table.symbols.length,
@@ -1202,13 +1224,13 @@ export class ChunkStore {
         }
       }
     }
-    let failed: { uri: string; line: number } | undefined;
+    let clash = false;
     flows.forEach((flow, f) => {
       const symbol = symbols[f]!;
       defs.sequence[symbol] = flowIds.get(symbol) ?? -1;
       if (defs.chunk[symbol]! >= 0) {
         if (defs.kind[symbol] === SymbolKind.Label) {
-          failed ??= { uri: flow.uri, line: flow.firstLine };
+          clash = true;
         }
       } else {
         defs.kind[symbol] = flow.kind;
@@ -1237,12 +1259,7 @@ export class ChunkStore {
             before !== UNDEFINED_KIND &&
             (label || before === SymbolKind.Label)
           ) {
-            const row = build.sequences.get(place.sequence);
-            failed ??= clashAt(
-              row,
-              row ? row.arrays.chunks.indexOf(chunk) : -1,
-              flows[0]?.uri ?? "",
-            );
+            clash = true;
           }
         }
         defs.chunk[symbol] = chunkId(chunk);
@@ -1263,84 +1280,7 @@ export class ChunkStore {
         }
       }
     }
-    if (failed) {
-      if (previous) {
-        failed = this.coldClash(flows, symbols, flowIds, build) ?? failed;
-      }
-      fail("a label named as another", failed.uri, failed.line);
-      return undefined;
-    }
-    return defs;
-  }
-
-  protected coldClash(
-    flows: readonly FlowSource[],
-    symbols: readonly number[],
-    flowIds: ReadonlyMap<number, number>,
-    build: SequenceBuild,
-  ): { uri: string; line: number } | undefined {
-    const kinds = new Map<number, SymbolKindValue>();
-    const owners = new Map<number, number>();
-    flows.forEach((flow, f) => kinds.set(symbols[f]!, flow.kind));
-    let failed: { uri: string; line: number } | undefined;
-    const visited = new Set<number>();
-    const bodies = (row: SequenceRow) => {
-      for (const chunk of row.arrays.chunks) {
-        for (let k = 0; k < blockCount(chunk); k += 1) {
-          visit(blockField(chunk, k, B_SEQUENCE));
-        }
-      }
-    };
-    const place = (row: SequenceRow) => {
-      row.arrays.chunks.forEach((chunk, entry) => {
-        for (let r = 0; r < exportCount(chunk); r += 1) {
-          const symbol = exportSymbol(chunk, r);
-          const label = exportsLabel(chunk, r);
-          const before = kinds.get(symbol);
-          if (
-            owners.get(symbol) !== chunkId(chunk) &&
-            before !== undefined &&
-            (label || before === SymbolKind.Label)
-          ) {
-            failed ??= clashAt(row, entry, flows[0]?.uri ?? "");
-          }
-          owners.set(symbol, chunkId(chunk));
-          kinds.set(symbol, label ? SymbolKind.Label : SymbolKind.Function);
-        }
-        for (const part of this._info.get(chunk)?.alternators ?? []) {
-          kinds.set(part.symbol, SymbolKind.Alternator);
-        }
-        for (const part of this._info.get(chunk)?.choices ?? []) {
-          if (part.symbol >= 0) {
-            kinds.set(part.symbol, SymbolKind.Choice);
-          }
-        }
-      });
-    };
-    const visit = (id: number) => {
-      const row = build.sequences.get(id);
-      if (!row || visited.has(id)) {
-        return;
-      }
-      visited.add(id);
-      bodies(row);
-      place(row);
-    };
-    flows.forEach((_, f) => {
-      const id = flowIds.get(symbols[f]!);
-      if (id !== undefined) {
-        visit(id);
-      }
-    });
-    const declarations = [...build.sequences.values()].filter(
-      (row) => row.owner < 0 && row.flow < 0,
-    );
-    declarations.forEach((row) => {
-      visited.add(row.id);
-      bodies(row);
-    });
-    declarations.forEach(place);
-    return failed;
+    return { arrays: defs, clash };
   }
 
   protected _declarationsFailed = false;

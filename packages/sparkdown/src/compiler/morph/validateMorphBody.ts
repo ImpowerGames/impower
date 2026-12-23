@@ -5,6 +5,7 @@ import {
   MORPH_CLIP_LIST_FIELDS,
   MORPH_CONDITION_FIELDS,
   MORPH_CONTAINER_FIELDS,
+  MORPH_KEYFRAME_OFFSET_GROUP,
   MORPH_LAYER_PROPERTIES,
   MORPH_REPLAY_FIELDS,
   MORPH_SPREAD_PROBLEM,
@@ -207,17 +208,23 @@ export function validateOwnKeyframes(ctx: MorphValidationContext): void {
     return;
   }
   let previous: { offset: number; span?: SourceSpan } | null = null;
-  const droppedAt = new Set((ctx.src(keyframes)?.dropped ?? []).flatMap((entry) => (entry.position ? [entry.position] : [])));
+  const losesPose = new Set(
+    (ctx.src(keyframes)?.dropped ?? []).flatMap((entry) => (entry.position && (changeTrigger || entry.group || entry.item) ? [entry.position] : [])),
+  );
   keyframes.forEach((keyframe, index) => {
     const itemLine = ctx.src(keyframes)?.items[index];
     if (!isRecord(keyframe)) {
       ctx.push(itemLine, "A keyframe is a pose, not a single value: write containers such as `eyes { state = \"closed\" }` inside the keyframe.");
       return;
     }
-    previous = validateKeyframeOffset(ctx, keyframe, previous);
+    const written = ctx.src(keyframe);
+    const position = written?.position;
+    const offsetGroups = changeTrigger || position !== undefined ? [] : (written?.offsets ?? []).filter((entry) => entry.group);
+    for (const { span } of offsetGroups) ctx.push(span, MORPH_KEYFRAME_OFFSET_GROUP);
+    if (offsetGroups.length === 0 || typeof keyframe["offset"] !== "object") previous = validateKeyframeOffset(ctx, keyframe, previous);
     const { poses, attempted } = validateKeyframeEntries(ctx, keyframe, changeTrigger);
-    const position = ctx.src(keyframe)?.position;
-    if (poses === 0 && !(changeTrigger && (attempted > 0 || (position !== undefined && droppedAt.has(position))))) {
+    const explained = (changeTrigger && attempted > 0) || offsetGroups.length > 0 || (position !== undefined && losesPose.has(position));
+    if (poses === 0 && !explained) {
       ctx.push(itemLine ?? ctx.lineSpan(keyframe), "This keyframe poses nothing: add a container such as `eyes { state = … }`.");
     }
   });

@@ -181,6 +181,7 @@ variables:
 
   LUAU_SCOPE_MODIFIERS: ["store", "local", "const"]
   LUAU_ACCESS_MODIFIERS: ["read", "write"]
+  LUAU_DECLARE_KEYWORDS: ["declare"]
   LUAU_END_KEYWORDS: ["end"]
   LUAU_CONDITIONAL_ALTERNATOR_KEYWORDS: ["match", "plural"]
   LUAU_SEQUENTIAL_ALTERNATOR_KEYWORDS: ["queue", "cycle", "chain"]
@@ -438,6 +439,7 @@ variables:
   # it here, once, keeps every rule built on the class from reading it
   # (§10.1, "tighten what a variable matches").
   LUAU_IDENTIFIER: (?:(?!{{LUAU_KEYWORD}}){{LUAU_WORD}})
+  LUAU_DEFINE_NAME_OR_BRACKET_KEY: (?:{{LUAU_IDENTIFIER}}|\[[^\]\r\n]*\])
   LUAU_DEFINE_KEY_GAP: (?:{{WS}}*{{LUAU_ANY_LEVEL_BLOCK_COMMENT}}*)
   LUAU_DEFINE_COLON_KEY: (?:{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_KEY_GAP}}{{LUAU_DEFINE_KEY_COLON}})
   # lookaround: `LuauFunctionAccessor` and the statement rules own a `:` that a name or comment follows; deciding which of those is a call would take reading Luau's whole call syntax ahead of the rules that read it, and reordering cannot help, since this is read inside `LuauPropertyDefinition`'s begin lookahead, before any rule of the body has claimed the line.
@@ -1285,6 +1287,7 @@ repository:
     patterns:
       - { include: "#Newline" }
       - { include: "#LuauComment" }
+      - { include: "#LuauDefineOpenMark" }
       - { include: "#LuauPropertyDefinition" }
       - { include: "#LuauFunctionDefinition" }
       - { include: "#LuauMethodDefinition" }
@@ -1382,6 +1385,7 @@ repository:
       - { include: "#Newline" }
       - { include: "#LuauComment" }
       - { include: "#LuauDefineBlock" }
+      - { include: "#LuauDefineOpenMark" }
       - { include: "#LuauPropertyDefinition" }
       - { include: "#LuauCommaSeparator" }
       - { include: "#LuauSemicolonSeparator" }
@@ -1573,20 +1577,27 @@ repository:
           - { include: "#OptionalWhitespace" }
 
   LuauPropertyDefinition:
-    begin: ({{WS}}*)((?:({{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}){{LUAU_NOT_BEFORE_DEFINE_KEY_OPERATOR}}({{WS}}*))?({{LUAU_DEFINE_KEYWORD_KEY}})?)(?=(?:{{LUAU_IDENTIFIER}}|\[[^\]\r\n]*\]){{LUAU_DEFINE_KEY_VALUE_START}}|{{LUAU_DEFINE_LETTER_KEY}}{{LUAU_DEFINE_KEY_GAP}}[{]|\[[^\]\r\n]*\]{{LUAU_DEFINE_KEY_GAP}}{{LUAU_DEFINE_KEY_COLON}}|{{LUAU_AFTER_DEFINE_KEYWORD_KEY}}|{{LUAU_DEFINE_COLON_KEY}}|{{LUAU_DEFINE_PAREN_KEY_FIELD}}|{{LUAU_HYPHENATED_DEFINE_KEY}})
+    # lookaround: `LuauMethodDefinition`, `LuauFunctionDefinition` and `LuauBlockBody` read a line that names no key with a value after it; the key stays unconsumed for the rule that reads that kind of field (`LuauDefineBlockAssignment`, `LuauVariableAssignment` and the others below), each with its own captures.
+    begin: ({{WS}}*)((?:({{LUAU_DECLARE_KEYWORDS}})({{WS}}+))?(?:({{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}){{LUAU_NOT_BEFORE_DEFINE_KEY_OPERATOR}}({{WS}}*))?({{LUAU_DEFINE_KEYWORD_KEY}})?)(?={{LUAU_DEFINE_NAME_OR_BRACKET_KEY}}{{LUAU_DEFINE_KEY_VALUE_START}}|{{LUAU_DEFINE_LETTER_KEY}}{{LUAU_DEFINE_KEY_GAP}}[{]|\[[^\]\r\n]*\]{{LUAU_DEFINE_KEY_GAP}}{{LUAU_DEFINE_KEY_COLON}}|{{LUAU_AFTER_DEFINE_KEYWORD_KEY}}|{{LUAU_DEFINE_COLON_KEY}}|{{LUAU_DEFINE_PAREN_KEY_FIELD}}|{{LUAU_HYPHENATED_DEFINE_KEY}})
     beginCaptures:
       1:
         patterns:
           - { include: "#OptionalWhitespace" }
       3:
         patterns:
+          - { include: "#LuauDeclareModifier" }
+      4:
+        patterns:
+          - { include: "#RequiredWhitespace" }
+      5:
+        patterns:
           - { include: "#LuauScopeModifier" }
           - { include: "#LuauAccessModifier" }
-      4:
+      6:
         emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
-      5:
+      7:
         patterns:
           - { include: "#LuauDefineKeywordKey" }
     patterns:
@@ -1600,6 +1611,7 @@ repository:
       - { include: "#LuauAssignmentOperation" }
       - { include: "#LuauPropertyColonOperation" }
     applyEndPatternLast: true
+    # lookaround: `LuauComment` reads a comment that follows the value, so the field stays open for it.
     end: (?={{BEAT}})|(?=$|{{WS}}*(?!{{LUAU_COMMENT_START}}))
 
   LuauPropertyColonAssignment:
@@ -5950,6 +5962,16 @@ repository:
     tag: modifier
     name: storage.modifier.external.sd
     match: (external){{LUAU_NAME_END}}
+
+  LuauDeclareModifier:
+    tag: modifier
+    name: storage.modifier.declare.sd
+    match: ({{LUAU_DECLARE_KEYWORDS}})
+
+  LuauDefineOpenMark:
+    tag: modifier
+    name: storage.modifier.open.sd
+    match: "[.][.][.]"
 
   LuauAccessModifier:
     tag: modifier

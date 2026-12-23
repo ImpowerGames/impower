@@ -573,9 +573,46 @@ Standard Luau requires `function name() ... end`. Sparkdown's grammar adds a
 `name()` is still a function-call expression. Note: the lowerer currently
 drops these methods (see DEFERRED.md _Function members in defines_).
 
+### `declare` and `...` inside `define`
+
+A `define KIND.NAME` is checked against the properties its kind and the
+definitions it is built on declare, and a property none of them has is a
+warning. Two marks inside a `define` body say that an addition is meant:
+
+```sparkdown
+define gadget {
+  power = 1
+  contacts {
+    ...
+  }
+}
+
+define gadget.phone {
+  declare ringtone = "chime"
+  contacts {
+    mum = "555 0199"
+  }
+}
+```
+
+- `declare KEY = value` and `declare KEY { … }` add a property to the definition
+  and to every definition built on it. In Luau, `declare` begins a global
+  declaration in a definition file; here it is read only before a property of a
+  `define` body or block, in front of `store`, `const` and the other modifiers. A
+  property, a method or a value named `declare` keeps its name.
+- `...` on its own opens the level it is written in, so any property may be added
+  there. A `...` in a function's parameters or body is Luau's vararg.
+
+Neither mark changes the compiled value. A kind marked
+`["$recursive"] = true`, such as `style`, is not checked.
+
 ### No `class` declarations
 
 Luau's user-defined classes (`class Name ... end`, `class Child extends Base`, with `public` fields) are an experiment behind its `DebugLuauUserDefinedClasses` flag and not part of the language Luau ships. Sparkdown does not read them: `class` is an ordinary name, so `class Name` is two names in a row, which the grammar cannot finish reading. Sparkdown's classes are `define` blocks (`define Base.Name { ... }`). Upstream's `classes.luau` conformance fixture is skipped for this reason, and so are the type-checker cases that declare a class.
+
+### No `if local` or `if const`
+
+Luau can name a value and test it in one line (`if local x = value then`, `if const x = value then`, and the same after `elseif`), with the name in scope only inside that `if`. The syntax is behind its `DebugLuauIfLocalSyntax` flag, off by default, and not part of the language Luau ships. Sparkdown does not read it. Declare the local on the line before and test it with a plain `if`. The type-checker cases that use either form are skipped for this reason.
 
 ### Loops are stubbed
 
@@ -817,6 +854,7 @@ These don't exist in stock Luau:
   properties and methods. Inheritance via `define KIND.X as Y { ... }`.
 - **`\` line-join** — preserves a single newline between two lines while
   treating the second as plain text. Like glue but newline-preserving.
+- **`debug.console`** — `debug.console.open()` and `debug.console.close()` open and close the player's console, beside Luau's `debug.info` and `debug.traceback`. The web editor opens its Problems panel, and a standalone game shows its console drawer. Neither function does anything in a scrubbed preview.
 
 ---
 

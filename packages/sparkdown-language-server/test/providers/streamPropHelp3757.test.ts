@@ -16,7 +16,7 @@ const PROPS = {
   stack:
     "`top`, the built-in value, fills the stream from its top. With `bottom`, each line arrives at the bottom of the stream and the entries before it move up.",
   clear:
-    "With `#clear`, the stream empties when the story shows a line it has no template for, and at a beat with no words. Without it, the stream keeps its entries until `[[clear NAME]]`, `[[close NAME]]` or a replace.",
+    "With `#clear`, the stream empties when the story shows a line it has no template for, and at a beat with no words. Without it, the stream keeps its entries until `[[clear NAME]]`, `[[close NAME]]` or a replace. A value in `{ }`, such as `#clear={flag}`, is read when that line shows: `true` empties the stream, and `false` or nil keeps its entries.",
 };
 
 const NAMES = Object.keys(PROPS);
@@ -205,6 +205,12 @@ describe("a stream's props in the editor (I-3757)", () => {
   ] as const)("hovering over the value of `%s` describes the prop", async (written, needle, name) => {
     const source = inView(`stream.thread ${written} { template.dialogue { text } }`);
     expect(await hoverAt(source, needle)).toEqual({ value: PROPS[name], marked: written });
+  });
+
+  test("a live value written over several lines leaves the prop's hover", async () => {
+    const source = `store speed = "1s"\n\n${inView("stream.thread #pause={\n      speed\n    } { template.dialogue { text } }")}`;
+    expect((await hoverAt(source, "pause="))?.value).toBe(PROPS.pause);
+    expect((await hoverAt(source, "speed\n"))?.value ?? "").not.toBe(PROPS.pause);
   });
 
   test("a live value keeps its own hover", async () => {
