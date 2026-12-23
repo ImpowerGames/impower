@@ -85,7 +85,7 @@ function readDeclarations(code: string) {
         problems.push(`${where}: a \`-\` item`);
       } else if (
         node.name === "LuauDefineParenKeyText" &&
-        stack.some((n) => n.name === "LuauDefine" && /^define\s+style\./.test(textOf(n.from, n.to)))
+        stack.some((n) => n.name === "LuauDefine" && /^(?:define|override|replace)\s+style\./.test(textOf(n.from, n.to)))
       ) {
         const check = checkSelector(textOf(node.from, node.to));
         for (const word of check.bareClasses) {
