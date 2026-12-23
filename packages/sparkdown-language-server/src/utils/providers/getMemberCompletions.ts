@@ -14,6 +14,7 @@ import {
   isTrivia,
   LOCAL_SCOPE_NODES,
   LocalBindings,
+  nodeNameSet,
   parenKeyText,
   propertyNameNode,
   REASSIGNMENT_NAMES,
@@ -50,6 +51,7 @@ interface MemberSite {
 export interface MemberCompletions {
   items: CompletionItem[];
   globalPath?: string;
+  typed?: string;
   written?: ReadonlySet<string>;
 }
 
@@ -69,7 +71,7 @@ interface Place {
 
 interface PlacedWrite {
   keys: string[];
-  value: () => LuauValueShape;
+  value: () => LuauValueShape | undefined;
   define?: { parent: Place | null };
 }
 
@@ -78,8 +80,6 @@ type Field = "function" | "data" | "unknown";
 const MAX_PLACES = 256;
 
 const FUNCTION: LuauValueShape = { kind: "function" };
-
-const UNKNOWN: LuauValueShape = { kind: "unknown" };
 
 const MEMBER_BEFORE = /([.:])[ \t]*([A-Za-z_0-9]*)$/;
 
@@ -95,9 +95,15 @@ const DEFINE_NAMES: ReadonlySet<string> = new Set(["LuauDefineName", "LuauDefine
 
 const ESCAPED_IN_QUOTES = /[\\{}\r\n]/;
 
-const READS_ONLY: ReadonlySet<string> = new Set(["LuauParenthetical", "LuauTypeofFunction", "LuauFunctionBody"]);
+const READS_ONLY: ReadonlySet<string> = nodeNameSet(["LuauParenthetical", "LuauTypeofFunction", "LuauFunctionBody"]);
 
 const CLOSED_SCOPES: ReadonlySet<string> = new Set(["LuauFunctionDefinition", "LuauDefine"]);
+
+const CONTINUES: ReadonlySet<string> = nodeNameSet(["LuauChainedPropertyAccess", "LuauLineContinuation"]);
+
+const CALLEE_END = /[)\]}"'`]$/;
+
+const WORD_BEFORE = /\w+$/;
 
 const DOTTED_NAMES: ReadonlySet<string> = new Set(["LuauTypeName", "LuauDefineKindPrefix"]);
 
@@ -109,6 +115,17 @@ const significantChild = (node: SyntaxNode | null | undefined, last = false): Sy
   return child ?? null;
 };
 
+const codeEndBefore = (at: number, read: (from: number, to: number) => string) =>
+  Math.max(0, at - 256) + read(Math.max(0, at - 256), at).trimEnd().length;
+
+const isCallArguments = (tree: Tree, parenthetical: SyntaxNode, read: (from: number, to: number) => string): boolean => {
+  const before = read(Math.max(0, parenthetical.from - 256), parenthetical.from).split("\n").at(-1)!.trimEnd();
+  const word = WORD_BEFORE.exec(before)?.[0];
+  if (!word) return CALLEE_END.test(before);
+  const { name } = tree.resolveInner(codeEndBefore(parenthetical.from, read), -1);
+  return !RESERVED.has(word) && (!name.endsWith("Keyword") || name === "LuauSelfKeyword");
+};
+
 const accessPathAround = (name: SyntaxNode): SyntaxNode | null => {
   for (let node: SyntaxNode | null = name; node; node = node.parent) {
     if (isExplicitRuleName(node.name, "LuauAccessPath")) return node;
@@ -117,26 +134,24 @@ const accessPathAround = (name: SyntaxNode): SyntaxNode | null => {
   return null;
 };
 
-const receiverEndingAt = (tree: Tree, end: number): SyntaxNode | null => {
+const receiverBefore = (tree: Tree, at: number, read: (from: number, to: number) => string): SyntaxNode | null => {
+  const end = codeEndBefore(at, read);
   for (let node: SyntaxNode | null = tree.resolveInner(end, -1); node; node = node.parent) {
-    if (node.name === "LuauChainedPropertyAccess") {
-      return node.prevSibling?.name === "LuauParenthetical" ? node.prevSibling : null;
-    }
-    const ends = node.name === "LuauParenthetical" && node.to === end;
-    if (ends || isExplicitRuleName(node.name, "LuauAccessPath")) return node;
+    if (CONTINUES.has(node.name)) return node.from < at ? receiverBefore(tree, node.from, read) : null;
+    if (node.name === "LuauParenthetical" && node.to === end) return isCallArguments(tree, node, read) ? null : node;
+    if (isExplicitRuleName(node.name, "LuauAccessPath")) return node;
   }
   return null;
 };
 
-const readsMember = (operator: SyntaxNode): boolean => {
+const readsMember = (operator: SyntaxNode, receiver: SyntaxNode | null): boolean => {
   if (operator.name.startsWith("LuauDanglingAccessor")) return true;
+  const parenthesized = receiver?.name === "LuauParenthetical";
   const colonWithoutCall = isExplicitRuleName(operator.name, "LuauTypeAnnotationMissingType");
-  if (colonWithoutCall) return isExplicitRuleName(operator.parent?.name, "LuauAccessPart");
+  if (colonWithoutCall) return parenthesized || isExplicitRuleName(operator.parent?.name, "LuauAccessPart");
   for (let node: SyntaxNode | null = operator; node; node = node.parent) {
     if (DOTTED_NAMES.has(node.name)) return false;
-    if (isExplicitRuleName(node.name, "LuauTypeAnnotationOperation")) {
-      return node.prevSibling?.name === "LuauParenthetical";
-    }
+    if (isExplicitRuleName(node.name, "LuauTypeAnnotationOperation")) return parenthesized;
     if (isExplicitRuleName(node.name, "LuauAccessPart")) return true;
   }
   return operator.name === "LuauAccessorOperator";
@@ -151,8 +166,7 @@ const quotedIndexSite = (tree: Tree, offset: number, read: (from: number, to: nu
   const quote = read(node.from, node.from + 1);
   if (quote !== '"' && quote !== "'") return null;
   if (significantChild(content)?.from !== node.from || significantChild(content, true)?.to !== node.to) return null;
-  const before = read(Math.max(0, content.parent!.from - 256), content.parent!.from);
-  const path = receiverEndingAt(tree, content.parent!.from - (before.length - before.trimEnd().length));
+  const path = receiverBefore(tree, content.parent!.from, read);
   const end = node.getChild(`${node.name}_end`);
   return {
     receiver: path && readLuauNamePath(read(path.from, content.parent!.from), path.from),
@@ -170,9 +184,8 @@ const memberSiteAt = (tree: Tree, offset: number, read: (from: number, to: numbe
   if (!member) return null;
   const operatorFrom = offset - member[0].length;
   const operator = tree.resolveInner(operatorFrom, 1);
-  if (operator.from !== operatorFrom || !readsMember(operator)) return null;
-  const before = read(Math.max(0, operatorFrom - 256), operatorFrom);
-  const path = receiverEndingAt(tree, operatorFrom - (before.length - before.trimEnd().length));
+  const path = receiverBefore(tree, operatorFrom, read);
+  if (operator.from !== operatorFrom || !readsMember(operator, path)) return null;
   const declaresFunction = path?.parent?.name === "LuauFunctionDefinition_content";
   return {
     receiver: path && !declaresFunction ? readLuauNamePath(read(path.from, operatorFrom), path.from) : null,
@@ -264,7 +277,7 @@ class MemberReader {
         return { from, owner: () => this.definePlace(script, defineOfMemberContent(parent!)!) };
       }
       const declared = this.declaredFunction(script, node);
-      if (!declared?.method) continue;
+      if (!declared?.method || declared.path.from === self.from) continue;
       const owner = { ...declared.path, keys: declared.path.keys.slice(0, -1) };
       const name = node.resolveInner(owner.from, 1);
       return { from, owner: () => this.placeOf(script, owner, name) };
@@ -368,12 +381,13 @@ class MemberReader {
     if (!owner || !sameRoot(owner, root)) return null;
     if (statement.name === "LuauFunctionDefinition") {
       const declared = this.declaredFunction(script, statement);
-      return declared && { keys: [...owner.keys, ...declared.path.keys], value: () => FUNCTION };
+      if (declared?.path.from !== name.from) return null;
+      return { keys: [...owner.keys, ...declared.path.keys], value: () => FUNCTION };
     }
     const target = path ? readLuauNamePath(script.text.slice(path.from, path.to), path.from) : { keys: [] };
     if (!target) return null;
     const read = () =>
-      readLuauWrites(statement, script.text, script.cache).find((write) => write.target.from === name.from)?.value ?? UNKNOWN;
+      readLuauWrites(statement, script.text, script.cache).find((write) => write.target.from === name.from)?.value;
     return { keys: [...owner.keys, ...target.keys], value: read };
   }
 
@@ -396,24 +410,25 @@ class MemberReader {
         if (startsWith(place.keys, target)) {
           const keys = place.keys.slice(target.length);
           const shape = value();
+          if (!shape) continue;
           this.collectValue(script, shape, keys);
           const replaced = shape.kind === "table" && shape.fields.some((field) => field.key === keys[0]);
           if (define?.parent && !replaced) {
             this.collect({ ...define.parent, keys: [...define.parent.keys, ...keys] }, true);
           }
         } else if (startsWith(target, place.keys) && !(inherited && define)) {
-          this.collectAssigned(target[depth]!, target.length === depth + 1 && !define ? value : undefined);
+          this.collectAssigned(target[depth]!, target.length === depth + 1 && !define, value);
         }
       }
     }
     if (defined) this.collectContext(place, inherited);
   }
 
-  private collectAssigned(key: string, value: (() => LuauValueShape) | undefined) {
-    const known = this.fields.get(key);
-    this.written.add(key);
-    if (known === "function" || (known && !this.calls)) return;
-    this.add(key, value ? fieldKind(value()) : "data");
+  private collectAssigned(key: string, whole: boolean, value: PlacedWrite["value"]) {
+    const known = this.written.has(key) && this.fields.get(key);
+    if (known && (known === "function" || !whole || !this.calls)) return;
+    const shape = value();
+    if (shape) this.add(key, whole ? fieldKind(shape) : "data");
   }
 
   private collectValue(script: Script, value: LuauValueShape, keys: string[]) {
@@ -477,5 +492,6 @@ export const getMemberCompletions = (
   }
   const globalPath =
     site.operator === "." && !reader.receiverIsLocal() ? [site.receiver.name, ...site.receiver.keys].join(".") : undefined;
-  return { items, globalPath, written: reader.writtenFields() };
+  const typed = offset < site.to ? undefined : document.read(site.from, offset);
+  return { items, globalPath, typed, written: reader.writtenFields() };
 };

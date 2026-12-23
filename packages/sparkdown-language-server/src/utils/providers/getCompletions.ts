@@ -1783,6 +1783,21 @@ const addWrittenMembers = (completions: Map<string, CompletionItem>, members: Me
   }
 };
 
+const readsAssetKind = (members: MemberCompletions) =>
+  DEFINE_VALUE_ASSET_TYPES.has(members.globalPath?.split(".")[0] ?? "");
+
+const addAssetMembers = (
+  completions: Map<string, CompletionItem>,
+  program: SparkProgram | undefined,
+  members: MemberCompletions,
+) => {
+  if (members.typed !== undefined) {
+    const path = `${members.globalPath}.${members.typed}`;
+    addStructAccessPathCompletions(completions, program, path, path.length);
+  }
+  addWrittenMembers(completions, members);
+};
+
 const isWithinSection = (scopePath: string, path: string) =>
   !path || scopePath === path || scopePath.startsWith(path + ".");
 
@@ -2201,13 +2216,17 @@ const completionsAt = (
   const configValueMembers = readsLuau
     ? getMemberCompletions(document, tree, scripts, program, documentCursorOffset)
     : undefined;
-  if (
-    configValueMembers?.items.length &&
-    !DEFINE_VALUE_ASSET_TYPES.has(configValueMembers.globalPath?.split(".")[0] ?? "")
-  ) {
-    for (const member of configValueMembers.items) completions.set(member.label, member);
-    return buildCompletions();
+  if (configValueMembers && readsAssetKind(configValueMembers)) {
+    const wholeValue =
+      configDeclaration?.kind !== "morph" &&
+      DEFINE_VALUE_REFERENCE.test(read(configValue!.typedFrom, documentCursorOffset)) &&
+      read(documentCursorOffset, Math.max(documentCursorOffset, configValue!.to)).trim() === "";
+    if (wholeValue) addAssetMembers(completions, program, configValueMembers);
+    else addWrittenMembers(completions, configValueMembers);
+  } else {
+    for (const member of configValueMembers?.items ?? []) completions.set(member.label, member);
   }
+  if (completions.size > 0) return buildCompletions();
   const morphNode = configDeclaration?.kind === "morph" ? configDeclaration.node : null;
   if (morphNode) {
     const morphCursor = configCursor();
@@ -3377,7 +3396,6 @@ const completionsAt = (
         read(documentCursorOffset, Math.max(documentCursorOffset, valueTyping.to)).trim() === ""
       ) {
         addStructAccessPathCompletions(completions, program, typed, typed.length);
-        addWrittenMembers(completions, configValueMembers);
         return buildCompletions();
       }
       if (!valuePart) {
@@ -3456,8 +3474,9 @@ const completionsAt = (
   const inDefineAssetReference =
     DEFINE_VALUE_ASSET_TYPES.has(getNodeText(accessPathNode).split(".")[0] ?? "") && !!getDefineContext(leftStack, read);
   const members = getMemberCompletions(document, tree, scripts, program, documentCursorOffset);
-  if (members && !(inDefineAssetReference && members.globalPath)) {
-    for (const member of members.items) completions.set(member.label, member);
+  if (members) {
+    if (readsAssetKind(members) && getDefineContext(leftStack, read)) addAssetMembers(completions, program, members);
+    else for (const member of members.items) completions.set(member.label, member);
     if (members.globalPath) {
       const path = `${members.globalPath}.`;
       const scopePath = getParentSectionPath(leftStack, read).join(".");
@@ -3475,7 +3494,6 @@ const completionsAt = (
         valueText,
         valueCursorOffset,
       );
-      addWrittenMembers(completions, members);
     }
     const scopes = getDeclarationScopes(scripts, cursor);
     const scopePath = getParentSectionPath(leftStack, read).join(".");

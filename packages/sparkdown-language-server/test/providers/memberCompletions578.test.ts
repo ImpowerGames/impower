@@ -642,3 +642,133 @@ describe("receivers and keys written less usually (I-578)", () => {
     expect(members(source)).toEqual(["length", "power"]);
   });
 });
+
+describe("a function named through self (I-578)", () => {
+  const HERO = "store hero = { hp = 1 }\n";
+
+  test("inside a method it belongs to the method's table", () => {
+    const nested = (body: string) => `${HERO}function hero:heal()\n  function self:sub()\n    ${body}\n  end\nend\n`;
+    expect(members(nested("return self.@1"))).toEqual(["heal", "hp", "sub"]);
+    expect(members(`${nested("return 1")}function main()\n  return hero.@1\nend\n`)).toEqual(["heal", "hp", "sub"]);
+  });
+
+  test("inside a function with a self parameter it belongs to the parameter", () => {
+    expect(members("function main(self)\n  self.x = 1\n  function self:sub()\n    return self.@1\n  end\nend\n")).toEqual(["sub", "x"]);
+  });
+
+  test("outside any method it leaves other tables' completions working", () => {
+    expect(members("function self:sub()\n  return self.@1\nend\n")).toEqual([]);
+    expect(members(`${HERO}function self:sub()\n  return 1\nend\nfunction main()\n  return hero.@1\nend\n`)).toEqual(["hp"]);
+  });
+});
+
+describe("a field that a declaration of several names reads (I-578)", () => {
+  const main = "function main()\n  return t.@1\nend\n";
+
+  test.each([
+    ["local", "function main()\n  local t = { a = 1 }\n  local x, y = 1, t.ghost\n  return t.@1\nend\n"],
+    ["local, read deeper", "function main()\n  local t = { a = 1 }\n  local x, y = 1, t.ghost.deep\n  return t.@1\nend\n"],
+    ["store", `store t = { a = 1 }\nstore x, y = 1, t.ghost\n${main}`],
+    ["const", `const t = { a = 1 }\nconst x, y = 1, t.ghost\n${main}`],
+    ["explicit local", `store t = { a = 1 }\nscene s\n  & local x, y = 1, t.ghost\nend\n${main}`],
+    ["explicit typed local", `store t = { a = 1 }\nscene s\n  & local x: typeof(t.ghost) = 1\nend\n${main}`],
+  ])("is not offered after a %s", (_name, source) => {
+    expect(members(source)).toEqual(["a"]);
+  });
+
+  test("fields that explicit statements write are offered", () => {
+    const writes = "scene s\n  & t.b = 2\n  & t.c, t.d = 3, 4\n  & t.e += 1\nend\n";
+    expect(members(`store t = { a = 1 }\n${writes}${main}`)).toEqual(["a", "b", "c", "d", "e"]);
+  });
+
+  test("a field whose value is not written yet is offered", () => {
+    expect(members("function main()\n  local t = { a = 1 }\n  t.b =\n  return t.@1\nend\n")).toEqual(["a", "b"]);
+  });
+});
+
+describe("a parenthesis before a member (I-578)", () => {
+  const inMain = (body: string) =>
+    `function main()\n  local a = { b = { c = 1, go = function() end } }\n  local q = { x = { wrong = 1 } }\n  ${body}\nend\n`;
+  const inScene = (body: string) =>
+    `store a = { b = { c = 1, go = function() end } }\nstore q = { x = { wrong = 1 } }\nscene s\n  & ${body}\nend\n`;
+
+  test.each([
+    "(a).b:@1",
+    "(a).b:g@1",
+    "return (a).b:g@1",
+    "return (a) .b:g@1",
+    "return (a.b) :g@1",
+    "local n = (a).b:@1",
+    "return a.b\n    :g@1",
+  ])("offers methods in %j", (body) => {
+    expect(members(inMain(body))).toEqual(["go"]);
+  });
+
+  test.each([
+    "return (a) .b.@1",
+    "return (a) . b . @1",
+    "local n = (a) .b.@1",
+    'local n = (a) ["b"].@1',
+    "return { k = (a) .b.@1 }",
+    "return not (a) .b.@1",
+    "match (a).b.@1 do\n  end",
+    "return (a)\n    .b.@1",
+    "return a\n    .b.@1",
+    "print(q)\n  (a).b.@1",
+  ])("offers fields in %j", (body) => {
+    expect(members(inMain(body))).toEqual(["c", "go"]);
+  });
+
+  test.each([
+    ["local n = (a).b.@1", ["c", "go"]],
+    ["local n = (a) .b.@1", ["c", "go"]],
+    ["local n = (a).b:@1", ["go"]],
+    ["(a).b:g@1", ["go"]],
+  ])("is read in the explicit statement %j", (body, expected) => {
+    expect(members(inScene(body))).toEqual(expected);
+  });
+
+  test.each([
+    "a.b.go(q).@1",
+    "a.b.go(q).x.@1",
+    "a.b.go (q).x.@1",
+    "a.b:go(q).x.@1",
+    "(a).b.go(q).x.@1",
+    "(a).b:go(q).x.@1",
+    "(a.b.go)(q).x.@1",
+    '(a).b.go(q)["x"].@1',
+    'a.b.go(q)["@1"]',
+    "print(q)\n    .x.@1",
+  ])("is no receiver when it holds a call's arguments, as in %j", (body) => {
+    expect(members(inMain(body))).toEqual([]);
+  });
+
+  test("is no receiver when it holds an explicit call's arguments", () => {
+    expect(members(inScene("a.b.go(q).x.@1"))).toEqual([]);
+  });
+});
+
+describe("a global named like an asset kind inside a define's values (I-578)", () => {
+  const program = compileProject("store hero = { hp = 1 }\n", [{ name: "office", ext: "png", type: "image" }]);
+  const offered = (source: string) => labelsAt(source, { program }).sort();
+
+  test.each([
+    ["a nested table of a style", "store image = { sub = { a = 1 } }\ndefine style.card {\n  background_image = image.sub.@1\n}\n", ["a"]],
+    ["a call in a style", "store image = { accent = 1 }\ndefine style.card {\n  color = rgb(image.@1)\n}\n", ["accent"]],
+    ["a string in a style", 'store image = { accent = 1 }\ndefine style.card {\n  color = "{image.@1}"\n}\n', ["accent"]],
+    ["a morph", "store image = { fast = 1 }\ndefine morph.blink {\n  duration = image.@1\n}\n", ["fast"]],
+  ])("offers its own fields in %s", (_name, source, expected) => {
+    expect(offered(source)).toEqual(expected);
+  });
+
+  test("offers the project's assets after a space too", () => {
+    const source = "store image = { width = 1 }\ndefine card {\n  go()\n    return image. @1\n  end\n}\n";
+    expect(offered(source)).toEqual(["office", "width"]);
+  });
+
+  test("offers assets for the word typed so far, and none inside a word", () => {
+    const face = (value: string) => `define card {\n  go()\n    return ${value}\n  end\n}\n`;
+    expect(offered(face("image.of@1"))).toEqual(["office"]);
+    expect(offered(face("image.of@1fice"))).toEqual([]);
+  });
+});
