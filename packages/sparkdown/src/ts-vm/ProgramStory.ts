@@ -2450,7 +2450,7 @@ export class ProgramStory {
             values: auxOf(w0),
             height: state.evaluationStack.length,
           });
-          this.refuseOverrun(addressOf(chunkId(chunk), position.offset + arg));
+          this.refuseOverrun(addressOf(chunkId(chunk), position.offset - 2));
         }
         break;
       case Op.Index: {
@@ -3435,7 +3435,7 @@ export class ProgramStory {
         const guard = this.leaveFailedValue(depth);
         if (failure instanceof StepLimitExceeded) {
           overrunsOf(this.root).set(
-            addressOf(chunkId(chunk), guard?.end ?? codeWords(chunk)),
+            addressOf(chunkId(chunk), guard?.start ?? codeWords(chunk)),
             this._declarationOffset,
           );
         }
@@ -3461,8 +3461,8 @@ export class ProgramStory {
     this.reportErrors();
   }
 
-  protected refuseOverrun(end: ProgramAddress): void {
-    const offset = overrunsOf(this.root).get(end);
+  protected refuseOverrun(value: ProgramAddress): void {
+    const offset = overrunsOf(this.root).get(value);
     if (offset !== undefined) {
       this._declarationOffset = offset;
       throw new StepLimitExceeded();

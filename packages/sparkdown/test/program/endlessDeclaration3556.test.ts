@@ -130,6 +130,33 @@ describe("a declaration that never ends", () => {
     expect(steps).toBeLessThan(1_000);
   });
 
+  it("leaves a computed key's own code to run each time when the value under the key never ends", () => {
+    const s = programSession(
+      [
+        "store keys = 0",
+        "function key()",
+        "  keys = keys + 1",
+        '  return "k"',
+        "end",
+        "function spin()",
+        "  while true do end",
+        "end",
+        "define character.hero {",
+        "  [key()] = spin()",
+        "  mood = 3",
+        "}",
+        "scene start",
+        "  Hello.",
+        "end",
+        "",
+      ].join("\n"),
+    );
+    expect(errorsOf(s.program).filter(([, message]) => message === ENDLESS)).toEqual([[9, ENDLESS]]);
+    steps = 0;
+    expect(new ProgramStory(s.root).variablesState.$("keys")).toBe(1);
+    expect(steps).toBeLessThan(1_000);
+  });
+
   it("is still remembered after a suggestion that fails another way", () => {
     const s = programSession(script("while true do end"));
     const at = s.text.split("\n").indexOf("store before = 2");
