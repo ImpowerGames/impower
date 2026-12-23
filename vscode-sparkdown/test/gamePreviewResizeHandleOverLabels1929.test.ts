@@ -64,6 +64,7 @@ const open = async (width: number, left: string, right: string) => {
       .replace("<body>", `<body class="ready">`)
       .replace(/<spark-web-player([^>]*)><\/spark-web-player>/, `<spark-web-player$1>${bar(left, right)}</spark-web-player>`),
   );
+  await page.evaluate(() => new Promise((framed) => requestAnimationFrame(framed)));
   return page;
 };
 

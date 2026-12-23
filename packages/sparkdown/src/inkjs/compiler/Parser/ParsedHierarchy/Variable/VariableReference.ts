@@ -13,7 +13,7 @@ import {
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
 import { UNRESOLVED_PATH_CODE, UNRESOLVED_VARIABLE_CODE } from "../../../../../compiler/types/diagnosticTypes";
-import { NUMBERED_SYNTHETIC_NAME } from "../../../../../program/ProgramSymbols";
+import { NUMBERED_SYNTHETIC_NAME, VARARGS_LOCAL_NAME } from "../../../../../program/ProgramSymbols";
 
 export class VariableReference extends Expression {
   // - Normal variables have a single item in their "path"
@@ -170,6 +170,9 @@ export class VariableReference extends Expression {
       return;
     }
     if (isStdLibFunctionName(this.name) && this.unresolvedMember === null) {
+      return;
+    }
+    if (this.name === VARARGS_LOCAL_NAME) {
       return;
     }
     if (!this.IsResolvedVariable(context)) {

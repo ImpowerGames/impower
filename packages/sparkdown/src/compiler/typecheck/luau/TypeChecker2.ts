@@ -527,6 +527,8 @@ export class TypeChecker2 {
   }
 
   private checkForTypeFunctionInhabitance(instance: TypeId, location: Location, inAnnotation = false): TypeId {
+    if (instance.persistent) return instance;
+
     const tfit = inAnnotation ? get(instance, "TypeFunctionInstanceType") : undefined;
     const reportsUserError =
       tfit?.function === this.builtinTypes.typeFunctions.userFunc && !this.reportedUserTypeFunctionInstances.has(instance);

@@ -1022,7 +1022,7 @@ export class ConstraintSolver {
     if (get(follow(tf.type), "BlockedType")) return this.block(tf.type, constraint);
 
     const tfit = get(follow(tf.type), "TypeFunctionInstanceType");
-    if (tfit) {
+    if (tfit && (tf.declaresTypeFunction || follow(tf.type).owningArena === this.arena)) {
       let toReduce = follow(tf.type);
 
       if (toReduce.owningArena !== this.arena) {
