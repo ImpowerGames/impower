@@ -53,7 +53,7 @@ const hoverAt = async (text: string, needle: string) => {
     : null;
 };
 
-const inView = (head: string) => `view phone {\n  handset {\n    ${head}\n  }\n}\n`;
+const inView = (head: string) => `layout phone {\n  handset {\n    ${head}\n  }\n}\n`;
 
 const inOwner = (owner: string, head: string) => inView(`${owner} {\n      ${head}\n    }`);
 

@@ -4,7 +4,7 @@ import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordin
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 
 const OPEN_TEXTSTREAM = `define config.ui {
-  views_initial = { "textstream" }
+  layouts_initial = { "textstream" }
 }
 `;
 
@@ -33,7 +33,7 @@ async function showBeats(h: DOMHarness, count: number) {
 }
 
 function scroller(h: DOMHarness): HTMLElement {
-  const el = h.overlay.querySelector<HTMLElement>(".viewtextstream .textstream");
+  const el = h.overlay.querySelector<HTMLElement>(".layouttextstream .textstream");
   expect(el, h.overlay.innerHTML).not.toBeNull();
   return el!;
 }

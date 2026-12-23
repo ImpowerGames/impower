@@ -30,6 +30,9 @@ const COMMENTS: [string, string][] = [
   ["/* a block\n  of notes */\nHello there.", "Hello there."],
   ["Hello /* a note */ there.", "Hello there."],
   ["Hello /*a note*/ there.", "Hello there."],
+  ["queue | -> a -- a note | b end", "queue | -> a| b end"],
+  ["queue | -> a // a note | b end", "queue | -> a| b end"],
+  ["queue | -> a /* a note */ | b end", "queue | -> a| b end"],
   [
     "layout main {\n  if ok then // a note\n  end\n}",
     "layout main {\n  if ok then\n  end\n}",
