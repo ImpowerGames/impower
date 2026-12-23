@@ -96,3 +96,82 @@ describe("a return outside a function's body (I-1423)", () => {
     }
   });
 });
+
+const callsTopLevel = (foo: string, between: readonly string[] = []) =>
+  [
+    foo,
+    ...between,
+    "function run()",
+    "  local x = 1",
+    "  do local bar = 1 end",
+    ...padding("  "),
+    "  local r = foo(1, 2)",
+    "  return r",
+    "end",
+    "scene start",
+    "  Got {run()}.",
+    "end",
+    "",
+  ].join("\n");
+
+const FOO = "function foo(n, m) return n + m end";
+
+describe("a call of a top-level function, in another top-level function's body (I-1564)", () => {
+  it.each([
+    ["a function of fixed parameters", FOO, [], "Got 3."],
+    ["a variadic function", 'function foo(n, ...) return n + select("#", ...) end', [], "Got 2."],
+    ["a function with prose after it", FOO, ["", "Hello.", ""], "Got 3."],
+  ])("is served from its memo after an edit elsewhere in the body: %s", (_, foo, between, result) => {
+    const s = programSession(callsTopLevel(foo, between));
+    s.edit("local p0 = 0", "local p0 = 10");
+    for (const value of ["2", "3", "4"]) {
+      s.edit(/local x = \d+/.exec(s.text)![0], `local x = ${value}`);
+      expect(loweredOutsideRebuilt(s.compiler.memoStats(MAIN_URI)!, s.text)).toEqual([]);
+      sameAsCold(s);
+      expect(shown(s)).toEqual([result]);
+    }
+  });
+
+  it.each([
+    ["takes a parameter fewer", "function foo(n) return n * 100 end", "Got 100."],
+    ["takes a parameter more", "function foo(n, m, o) return n + m + 10 end", "Got 13."],
+    ["becomes variadic", 'function foo(n, ...) return n + select("#", ...) end', "Got 2."],
+    ["returns otherwise", "function foo(n, m) return n * m * 7 end", "Got 14."],
+  ])("compiles as a cold compile does once the function called %s", (_, foo, result) => {
+    const s = programSession(callsTopLevel(FOO));
+    s.edit("local p0 = 0", "local p0 = 10");
+    s.edit("local x = 1", "local x = 2");
+    s.edit(FOO, foo);
+    sameAsCold(s);
+    expect(shown(s)).toEqual([result]);
+    s.edit("local x = 2", "local x = 3");
+    sameAsCold(s);
+    s.edit(foo, FOO);
+    sameAsCold(s);
+    expect(shown(s)).toEqual(["Got 3."]);
+  });
+
+  it("compiles as a cold compile does once the function called goes, and once it is back", () => {
+    const s = programSession(callsTopLevel(FOO));
+    s.edit("local p0 = 0", "local p0 = 10");
+    s.edit("local x = 1", "local x = 2");
+    s.edit(FOO, "");
+    sameAsCold(s);
+    s.edit("function run()", `${FOO}\nfunction run()`);
+    sameAsCold(s);
+    expect(shown(s)).toEqual(["Got 3."]);
+  });
+
+  it("compiles as a cold compile does once the function called moves, as it was, into another function", () => {
+    const s = programSession(
+      callsTopLevel([FOO, "function other()", "  local y = 1", "  return y", "end"].join("\n")),
+    );
+    s.edit("local p0 = 0", "local p0 = 10");
+    s.edit("local x = 1", "local x = 2");
+    s.edit(`${FOO}\nfunction other()\n`, `function other()\n  ${FOO}\n`);
+    sameAsCold(s);
+    s.edit(`function other()\n  ${FOO}\n`, `${FOO}\nfunction other()\n`);
+    sameAsCold(s);
+    expect(shown(s)).toEqual(["Got 3."]);
+  });
+});
