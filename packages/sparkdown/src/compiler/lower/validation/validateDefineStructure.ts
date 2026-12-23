@@ -108,6 +108,7 @@ export function validateWholeKindDefine(
   ctx: LowerContext,
 ): void {
   if (!defineBody(define) || defineKindNode(define) || amendKeywordNode(define)) return;
+  // value-level: the name of a property or method, already read
   if (members.length > 0 && members.every(({ name }) => name.startsWith("$"))) return;
   const kindError = structKeywordKind(nameNode, ctx, defineError(ctx));
   if (kindError) ctx.diagnostics?.push(kindError);
