@@ -64,7 +64,7 @@ function retainedBySimulation(beats: number) {
   const before = liveHeap();
   game.patchAndSimulateRoute(route!);
   const after = liveHeap();
-  expect(anyGame._simulation).toBe("success");
+  expect(anyGame.simulation).toBe("success");
   expect(anyGame.checkpoints.length).toBeGreaterThan(beats - 10);
   return after - before;
 }

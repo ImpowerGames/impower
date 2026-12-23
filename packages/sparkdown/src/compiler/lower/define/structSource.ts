@@ -1,6 +1,6 @@
 import { ErrorType } from "../../types/Error";
 import { normalizeKeyframes } from "../../syntax/contextEntries";
-import { KEYFRAMES_MIXED_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
+import { IGNORED_LIST_FIELD_CODE, KEYFRAMES_MIXED_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { statementSource } from "../weave/debugMetadata";
 
@@ -14,6 +14,7 @@ export interface StructSource {
   position?: string;
   dropped?: { key: string; span: SourceSpan; position?: string; group?: true; item?: true }[];
   mixed?: { span: SourceSpan; headers: { key: string; span: SourceSpan }[]; reported?: true };
+  ignored?: SourceSpan[];
   keys: Map<string, SourceSpan>;
   values: Map<string, SourceSpan>;
   lines: Map<string, SourceSpan>;
@@ -38,6 +39,12 @@ export function keyframesAsList(value: unknown, emptyAsArray = false): unknown {
   return normalizeKeyframes(value, emptyAsArray);
 }
 
+export interface LooseEntry {
+  key: string;
+  keySpan: SourceSpan;
+  span: SourceSpan;
+}
+
 export interface HeaderEntry {
   key: string;
   node: SourceSpan;
@@ -52,11 +59,12 @@ function diagnose(
   node: SourceSpan,
   message: string,
   code?: string,
+  severity = ErrorType.Error,
 ): void {
   if (!sink) return;
   sink.push({
     message,
-    severity: ErrorType.Error,
+    severity,
     source: statementSource(node, ctx),
     ...(code ? { code } : {}),
   });
@@ -72,6 +80,46 @@ const writtenItem = (item: unknown): string => {
 
 const KEYFRAMES_MIXED_PROBLEM =
   "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`(from) { … }`, `(40%) { … }`, `(to) { … }`) or every keyframe as a `{ … }` entry with an `offset`.";
+
+const listHolds = (containerKey: string): string =>
+  containerKey
+    ? `A \`${containerKey}\` list holds only \`{ … }\` items.`
+    : "A list holds only `{ … }` items.";
+
+const POSITIONS_HOLD =
+  "A `keyframes` block with positions holds only positions such as `(from)`.";
+
+export function reportIgnoredFields(
+  containerKey: string,
+  { headers, hasArrayItems, loose }: { headers: HeaderEntry[]; hasArrayItems: boolean; loose: LooseEntry[] },
+  source: StructSource,
+  ctx: LowerContext,
+  sink: InkDiagnostic[] | undefined,
+): void {
+  const isPosition = (h: HeaderEntry) => containerKey === KEYFRAMES_KEY && h.offset !== null;
+  if (!hasArrayItems && !headers.some(isPosition)) return;
+  const reportsPositions = hasArrayItems && !headers.every(isPosition);
+  const fields = [
+    ...headers
+      .filter((h) => reportsPositions || !isPosition(h))
+      .map((h) => ({ name: isPosition(h) ? `(${h.key})` : h.key, span: h.keyNode })),
+    ...loose.map((entry) => ({ name: entry.key, span: entry.keySpan })),
+  ];
+  if (fields.length === 0) return;
+  fields.sort((a, b) => a.span.from - b.span.from);
+  source.ignored = fields.map((field) => field.span);
+  const holds = hasArrayItems ? listHolds(containerKey) : POSITIONS_HOLD;
+  for (const { name, span } of fields) {
+    diagnose(
+      sink,
+      ctx,
+      span,
+      `\`${name}\` is ignored here. ${holds}`,
+      IGNORED_LIST_FIELD_CODE,
+      ErrorType.Warning,
+    );
+  }
+}
 
 interface PositionedFrame {
   offset: number;
@@ -114,10 +162,12 @@ function buildPositionedFrames(
 function recordKeyframeSources(
   frames: readonly PositionedFrame[],
   result: unknown[],
-  loose: { key: string; span: SourceSpan }[],
+  loose: LooseEntry[],
+  ignored: SourceSpan[] | undefined,
   sources: WeakMap<object, StructSource>,
 ): void {
   const list = newSource();
+  if (ignored) list.ignored = ignored;
   const dropped: NonNullable<StructSource["dropped"]> = [...loose];
   for (const f of frames) {
     const body = f.header.value;
@@ -163,32 +213,32 @@ function recordKeyframeSources(
 export function keyframesFromPositionKeys(
   headers: HeaderEntry[],
   hasArrayItems: boolean,
-  loose: { key: string; span: SourceSpan }[],
+  loose: LooseEntry[],
   value: unknown,
   ctx: LowerContext,
   sink: InkDiagnostic[] | undefined,
   sources?: WeakMap<object, StructSource>,
 ): unknown[] | null {
+  const valueSource = value && typeof value === "object" ? sources?.get(value) : undefined;
+  if (hasArrayItems && valueSource && loose.length) valueSource.dropped = [...loose];
   if (headers.length === 0) return null;
   const positioned = headers.every((h) => h.offset != null);
   if (hasArrayItems) {
     if (positioned) {
       diagnose(sink, ctx, headers[0]!.node, KEYFRAMES_MIXED_PROBLEM, KEYFRAMES_MIXED_CODE);
     }
-    const listSource = value && typeof value === "object" ? sources?.get(value) : undefined;
-    if (listSource) {
-      listSource.mixed = {
+    if (valueSource) {
+      valueSource.mixed = {
         span: headers[0]!.node,
         headers: headers.map((h) => ({ key: h.key, span: h.keyNode })),
         ...(positioned ? { reported: true as const } : {}),
       };
-      if (loose.length) listSource.dropped = [...loose];
     }
     return null;
   }
   if (!positioned) return null;
   const frames = buildPositionedFrames(headers, ctx, sink);
   const result = frames.map((f) => f.frame);
-  if (sources) recordKeyframeSources(frames, result, loose, sources);
+  if (sources) recordKeyframeSources(frames, result, loose, valueSource?.ignored, sources);
   return result;
 }
