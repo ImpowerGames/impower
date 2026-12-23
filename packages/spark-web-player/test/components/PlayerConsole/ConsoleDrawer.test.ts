@@ -73,7 +73,7 @@ it("stays hidden through errors and warnings, and opens with the run's entries w
   p.run(1);
   p.raise(ErrorType.Warning, "Gold is low", 3);
   p.raise(ErrorType.Error, "x is nil", 7);
-  expect(p.drawer()!.hidden).toBe(true);
+  expect(p.drawer()?.hidden).toBe(true);
   expect(p.rows()).toEqual([]);
 
   p.toggle(true);
@@ -94,11 +94,11 @@ it("closes when the game asks and from its close button, and keeps its entries",
   p.raise(ErrorType.Warning, "Gold is low", 3);
   p.toggle(true);
   p.toggle(false);
-  expect(p.drawer()!.hidden).toBe(true);
+  expect(p.drawer()?.hidden).toBe(true);
   p.toggle(true);
   expect(p.rows()).toHaveLength(1);
   act(() => p.button("Close").click());
-  expect(p.drawer()!.hidden).toBe(true);
+  expect(p.drawer()?.hidden).toBe(true);
   p.toggle(true);
   expect(p.rows()).toHaveLength(1);
 });
@@ -111,7 +111,7 @@ it("starts each run hidden and empty, and lists nothing a preview raises", () =>
   p.run(1);
   expect(p.shown()).toBe(true);
   p.run(2);
-  expect(p.drawer()!.hidden).toBe(true);
+  expect(p.drawer()?.hidden).toBe(true);
   p.raise(ErrorType.Warning, "Previewed", 3, "previewing");
   p.toggle(true);
   expect(p.rows()).toEqual([]);
@@ -121,6 +121,7 @@ it("starts each run hidden and empty, and lists nothing a preview raises", () =>
 it("keeps a key pressed in the drawer from the game, which hears keys on the window", () => {
   const p = mount();
   p.toggle(true);
+  expect(p.shown()).toBe(true);
   const heard = vi.fn();
   window.addEventListener("keydown", heard);
   try {
