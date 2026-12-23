@@ -1,6 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { propertyNameNode } from "../../syntax/declarations";
-import { nestedBlocks } from "../../syntax/defineSyntax";
+import { LIST_ITEM, nestedBlocks } from "../../syntax/defineSyntax";
 import { isSyntaxTrivia } from "../../syntax/luauTreeHelpers";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { DiagnosticSeverity, OPEN_MARK_IN_TABLE_CODE, type OpenMarkInTableData } from "../../types/diagnosticTypes";
@@ -17,6 +17,8 @@ const INSIDE_ASSIGNED_TABLE: ReadonlySet<string> = nodeNameSet([
   "LuauVariableAssignment_content",
   "LuauBracketKeyAssignment",
   "LuauBracketKeyAssignment_content",
+  "LuauHyphenatedKeyAssignment",
+  "LuauHyphenatedKeyAssignment_content",
   "LuauPropertyDefinition_content",
 ]);
 
@@ -30,12 +32,13 @@ function keysToTable(tableContent: NodeView): string[] {
   const keys: string[] = [];
   let holder: NodeView | null = tableContent;
   for (; holder && INSIDE_ASSIGNED_TABLE.has(holder.name); holder = holder.parent) {
-    const inTable = holder.name === "LuauAssignmentOperation" && holder.parent?.name === "LuauTable_content";
-    const key = inTable ? tableEntryKey(holder) : null;
+    if (holder.parent?.name !== "LuauTable_content") continue;
+    if (holder.name === "LuauTable") keys.unshift(LIST_ITEM);
+    const key = holder.name === "LuauAssignmentOperation" ? tableEntryKey(holder) : null;
     if (key) keys.unshift(key.text().trim());
   }
   if (holder?.name !== "LuauPropertyDefinition") return [];
-  const key = propertyNameNode(holder) ?? getDescendent("LuauTableIndexDeclaration", holder);
+  const key = propertyNameNode(holder) ?? getDescendent(["LuauTableIndexDeclaration", "LuauSparkleHyphenatedName"], holder);
   return key ? [key.text().trim(), ...keys] : [];
 }
 
@@ -45,8 +48,9 @@ export const OPEN_MARK_IN_TABLE: LocalSyntaxRule = {
   check(node) {
     if (node.text() !== MARK || node.parent?.name !== "LuauTable_content") return [];
     const keys = keysToTable(node.parent);
-    const name = keys.at(-1);
+    const name = keys.findLast((key) => key !== LIST_ITEM);
     if (!name) return [];
+    const level = keys.at(-1) === LIST_ITEM ? `an item of \`${name}\`` : `\`${name}\``;
     const data: OpenMarkInTableData = { openMarkInTable: { name }, expect: MARK };
     return [
       {
@@ -55,7 +59,7 @@ export const OPEN_MARK_IN_TABLE: LocalSyntaxRule = {
         to: node.to,
         code: OPEN_MARK_IN_TABLE_CODE,
         severity: DiagnosticSeverity.Warning,
-        message: `\`...\` opens a block, not a table. To let any property be added to \`${name}\`, write \`${nestedBlocks(keys, "…")}\` without the \`=\`.`,
+        message: `\`...\` opens a block, not a table. To let any property be added to ${level}, write \`${nestedBlocks(keys, "…")}\` without the \`=\`.`,
         data,
       },
     ];

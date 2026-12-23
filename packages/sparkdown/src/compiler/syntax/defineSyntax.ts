@@ -231,8 +231,10 @@ export function dottedKeyNodes(statement: SyntaxNodeLike): SyntaxNodeLike[] | nu
   return keys.length > 1 ? keys : null;
 }
 
+export const LIST_ITEM = "";
+
 export const nestedBlocks = (keys: readonly string[], inner: string): string =>
-  keys.reduceRight((inside, key) => `${key} { ${inside} }`, inner);
+  keys.reduceRight((inside, key) => (key === LIST_ITEM ? `{ ${inside} }` : `${key} { ${inside} }`), inner);
 
 export function readsDefineStatement(start: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
   return !finishesReadLine(start, read);

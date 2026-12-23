@@ -51,7 +51,7 @@ define synth.bigcoin as coin {
 `, schema, false))).toEqual([
       {
         message:
-          "Cannot add property `lelevel` to synth `coin`. Did you mean `level`? To add it on purpose, write `envelope` as a `{ … }` block and put `declare` before `lelevel` in it.",
+          "Cannot add property `lelevel` to synth `coin`. Did you mean `level`? To add it on purpose, write it in a block instead of a table: `envelope { points { { declare lelevel = … } } }`.",
         severity: 2,
         line: 5,
       },

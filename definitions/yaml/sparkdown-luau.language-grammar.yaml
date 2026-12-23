@@ -1562,6 +1562,7 @@ repository:
           - { include: "#OptionalWhitespace" }
 
   LuauPropertyDefinition:
+    # lookaround: `LuauMethodDefinition`, `LuauFunctionDefinition` and `LuauBlockBody` read a line that names no key with a value after it; the key stays unconsumed for the rule that reads that kind of field (`LuauDefineBlockAssignment`, `LuauVariableAssignment` and the others below), each with its own captures.
     begin: ({{WS}}*)((?:({{LUAU_DECLARE_KEYWORDS}})({{WS}}+))?(?:({{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}){{LUAU_NOT_BEFORE_DEFINE_KEY_OPERATOR}}({{WS}}*))?({{LUAU_DEFINE_KEYWORD_KEY}})?)(?={{LUAU_DEFINE_NAME_OR_BRACKET_KEY}}{{WS}}*{{LUAU_DEFINE_KEY_VALUE_START}}|{{LUAU_DEFINE_LETTER_KEY}}{{WS}}*[{]|\[[^\]\r\n]*\]{{WS}}*{{LUAU_DEFINE_KEY_COLON}}|{{LUAU_AFTER_DEFINE_KEYWORD_KEY}}|{{LUAU_DEFINE_COLON_KEY}}|{{LUAU_DEFINE_PAREN_KEY_FIELD}}|{{LUAU_HYPHENATED_DEFINE_KEY}})
     beginCaptures:
       1:
@@ -1595,6 +1596,7 @@ repository:
       - { include: "#LuauAssignmentOperation" }
       - { include: "#LuauPropertyColonOperation" }
     applyEndPatternLast: true
+    # lookaround: `LuauComment` reads a comment that follows the value, so the field stays open for it.
     end: (?={{BEAT}})|(?=$|{{WS}}*(?!{{LUAU_COMMENT_START}}))
 
   LuauPropertyColonAssignment:

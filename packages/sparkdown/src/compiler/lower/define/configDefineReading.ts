@@ -84,7 +84,7 @@ export function readConfigDefine(
   return reading;
 }
 
-export function readDefine(define: SyntaxNode, read: Read): DefineFields {
+export function readDefine(define: SyntaxNodeLike, read: Read): DefineFields {
   const reading = readConfigDefine(define, read);
   if (reading) return reading;
   const { context, fields } = readingsOf(define, read);

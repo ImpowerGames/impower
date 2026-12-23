@@ -122,5 +122,12 @@ describe("a property added with `declare` completes where it is known (#392)", {
   it("offers nothing while a new property is being named", () => {
     expect(at("define character.henchman as villain {\n  declare la@1\n}\n").labels).toEqual([]);
     expect(at("define animation.fade {\n  timing {\n    declare du@1\n  }\n}\n").labels).toEqual([]);
+    expect(at("define character.henchman as villain {\n  declare store la@1\n}\n").labels).toEqual([]);
+  });
+
+  it("says what type of value a property holds only where one is written", () => {
+    const items = at("define character.henchman as villain {\n  la@1\n}\n").items;
+    expect(items.find((item) => item.label === "lair")?.labelDetails).toBeDefined();
+    expect(items.filter((item) => item.labelDetails?.description?.includes("undefined"))).toEqual([]);
   });
 });

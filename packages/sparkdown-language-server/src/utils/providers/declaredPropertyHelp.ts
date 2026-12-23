@@ -1,5 +1,6 @@
 import { type SparkdownCompilerConfig, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import {
+  definedValue,
   finishedProgramView,
   hasFixedFields,
   isRecursiveType,
@@ -64,7 +65,7 @@ export const openMarkCompletions = (
   ];
 };
 
-const NAMING_A_NEW_PROPERTY = /(?:^|[\s{;,])declare[ \t]+[\w-]*$/;
+const NAMING_A_NEW_PROPERTY = /(?:^|[\s{;,])declare[ \t]+(?:(?:store|local|const|read|write)[ \t]+)*[\w-]*$/;
 
 export const isNamingNewProperty = (lineBefore: string): boolean => NAMING_A_NEW_PROPERTY.test(lineBefore);
 
@@ -82,11 +83,12 @@ export const addDeclaredPropertyCompletions = (
   if (isRecursiveType(view, type)) return;
   const known = knownDefinitionProperties(view, type, name, path);
   if (!known.described) return;
-  for (const { key, ownedHere, value } of known.properties) {
+  for (const { key, ownedHere } of known.properties) {
     if (ownedHere || completions.has(key)) continue;
+    const value = definedValue(view, type, name, [...path, key]);
     completions.set(key, {
       ...structPropertyCompletion(key, isStructContainer(value), textAfterCursor, " = "),
-      labelDetails: { description: getTypeDescription(value) },
+      ...(value === undefined ? {} : { labelDetails: { description: getTypeDescription(value) } }),
     });
   }
   if (mayDeclare && !hasFixedFields(type)) {

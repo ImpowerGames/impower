@@ -33,7 +33,7 @@ const unknown = (key: string, owner: string, suggestion?: string) =>
   `Cannot add property \`${key}\` to ${owner}.${suggestion ? ` Did you mean \`${suggestion}\`?` : ""} To add it on purpose, write \`declare ${key}\`.`;
 
 const unknownInTable = (key: string, owner: string, table: string, suggestion?: string) =>
-  `Cannot add property \`${key}\` to ${owner}.${suggestion ? ` Did you mean \`${suggestion}\`?` : ""} To add it on purpose, write it in a block instead of a table: \`${table} { declare ${key} = … }\`.`;
+  `Cannot add property \`${key}\` to ${owner}.${suggestion ? ` Did you mean \`${suggestion}\`?` : ""} To add it on purpose, write it in a block instead of a table: \`${table.replace("…", `declare ${key} = …`)}\`.`;
 
 const redundant = (key: string, owner: string) =>
   `Property \`${key}\` is already declared by ${owner}; remove \`declare\` to override it.`;
@@ -147,10 +147,10 @@ describe.each(KINDS)("a definition built on $label", (kind) => {
 
   test("treats an inline table as the same content in a block", () => {
     expect(problems(define(`${kind.block} = { ${kind.innerMisspelled} = 1 }`))).toEqual([
-      unknownInTable(kind.innerMisspelled, owner, kind.block, kind.inner),
+      unknownInTable(kind.innerMisspelled, owner, `${kind.block} { … }`, kind.inner),
     ]);
     expect(problems(define(`${kind.list} = { { ${kind.itemMisspelled} = 1 } }`))).toEqual([
-      unknownInTable(kind.itemMisspelled, owner, kind.list, kind.item),
+      unknownInTable(kind.itemMisspelled, owner, `${kind.list} { { … } }`, kind.item),
     ]);
   });
 
@@ -312,6 +312,17 @@ describe.each(["gadget", "animation", "character"])("a line of a %s that sets no
     expect(lines("function spin()", "  return 1", "end")).toEqual([]);
   });
 
+  test.each([
+    ["do", "  print(1)", "end"],
+    ["if one then", "  print(1)", "else", "  print(2)", "end"],
+    ["repeat", "  print(1)", "until one"],
+    ["while one do", "  print(1)", "end"],
+    ["return 1"],
+  ])("reports nothing in a statement Luau reads whole: `%s`", (...body) => {
+    if (type === "animation") return;
+    expect(lines(...body)).toEqual([]);
+  });
+
   test("reports a statement", () => {
     for (const line of ['timing["duration"] = 2', "one, two = 1, 2", "timing.start { one = 1 }"]) {
       expect(lines(line), line).toEqual([warning(NOT_A_FIELD, 0, 0, line.length)]);
@@ -390,6 +401,23 @@ describe("the built-in types", () => {
     ]);
   });
 
+  test("what is written instead of a table shows the braces of each item", () => {
+    expect(problems("define synth.mine {\n  envelope = { points = { { time = 0, level = 1, lelevel = 0.9 } } }\n}\n")).toEqual([
+      unknownInTable("lelevel", "synth `mine`", "envelope { points { { … } } }", "level"),
+    ]);
+    const opened = (level: string, written: string) =>
+      `\`...\` opens a block, not a table. To let any property be added to ${level}, write \`${written}\` without the \`=\`.`;
+    expect(problems("define synth.mine {\n  envelope = { points = { { ... } } }\n}\n")).toContain(
+      opened("an item of `points`", "envelope { points { { … } } }"),
+    );
+    expect(problems("define gadget {\n  parts = {}\n}\n\ndefine gadget.mine {\n  my-parts = { ... }\n}\n")).toContain(
+      opened("`my-parts`", "my-parts { … }"),
+    );
+    expect(problems("define gadget {\n  parts = {}\n}\n\ndefine gadget.mine {\n  [\"my parts\"] = { ... }\n}\n")).toContain(
+      opened("`[\"my parts\"]`", "[\"my parts\"] { … }"),
+    );
+  });
+
   test("a property known only in a block is suggested with its place", () => {
     expect(problems("define animation.mine {\n  duration = 1\n}\n")).toEqual([
       unknown("duration", "animation `mine`", "timing { duration }"),
@@ -450,6 +478,21 @@ describe("the reported diagnostics", () => {
       range: { start: { line, character: 2 }, end: { line, character: 9 } },
       data: { redundantDeclare: { name: "power" }, expect: "declare" },
     });
+  });
+
+  test("a value changed in a definition checks none of the definitions built on it again", () => {
+    const children = Array.from({ length: 5 }, (_, at) => `define spell.child${at} as parent {\n  powr = ${at}\n}\n`).join("\n");
+    const text = `${SPELL}define spell.parent {\n  power = 2\n}\n\n${children}`;
+    const compiler = configured(text);
+    const params = { textDocument: { uri: MAIN } } as never;
+    expect(reported(compiler.compile(params).program)).toHaveLength(5);
+    const line = (STORY + text).split("\n").indexOf("  power = 2");
+    compiler.updateDocument({
+      textDocument: { uri: MAIN, version: 2 },
+      contentChanges: [{ range: { start: { line, character: 10 }, end: { line, character: 11 } }, text: "3" }],
+    } as never);
+    expect(reported(compiler.compile(params).program)).toHaveLength(5);
+    expect(compiler.validationWorkStats["definition-properties"]!.evaluated).toBeLessThanOrEqual(1);
   });
 
   test("follow an edit to the type in another part of the script", () => {

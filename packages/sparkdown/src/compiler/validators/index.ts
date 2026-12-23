@@ -4,6 +4,7 @@ export { getExpectedSelectorTypes } from "./getExpectedSelectorTypes";
 export {
   hasFixedFields,
   isRecursiveType,
+  definedValue,
   knownDefinitionProperties,
   knownProperty,
   suggestedProperty,

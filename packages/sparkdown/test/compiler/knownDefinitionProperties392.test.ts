@@ -2,6 +2,7 @@ import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/mod
 import { beforeAll, describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import {
+  definedValue,
   finishedProgramView,
   isRecursiveType,
   knownDefinitionProperties,
@@ -110,6 +111,23 @@ describe("the properties a definition can have", () => {
   test("are not checked for a recursive type", () => {
     expect(isRecursiveType(view, "style")).toBe(true);
     expect(isRecursiveType(view, "spell")).toBe(false);
+  });
+});
+
+describe("the value a property has before the definition sets it", () => {
+  test("is the first one written along the chain, at any depth", () => {
+    expect(definedValue(view, "spell", "chain", ["power"])).toBe(1);
+    expect(definedValue(view, "spell", "chain", ["range"])).toBe(10);
+    expect(definedValue(view, "spell", "chain", ["school", "rank"])).toBe(1);
+    expect(definedValue(view, "spell", "chain", ["steps", "0", "word"])).toBe("");
+    expect(definedValue(view, "spell", "chain", ["missing", "word"])).toBeUndefined();
+  });
+
+  test("is left as it was given, unlike what the checks keep", () => {
+    knownDefinitionProperties(view, "character", "anyone", []);
+    const given = Object.values(DEFAULT_OPTIONAL_DEFINITIONS).flatMap((type) => Object.values(type as object));
+    expect(given.length).toBeGreaterThan(0);
+    expect(given.filter((value) => typeof value === "object" && Object.isFrozen(value))).toEqual([]);
   });
 });
 

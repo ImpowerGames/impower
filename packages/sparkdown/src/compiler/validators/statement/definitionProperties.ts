@@ -3,7 +3,7 @@ import { closeMatchDataOf } from "../../diagnostics/messageFormatting";
 import { type ConfigField, type ConfigValue, readDefine } from "../../lower/define/configDefineReading";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import type { SourceSpan } from "../../lower/define/structSource";
-import { defineHeader, defineWrittenKindNode, nestedBlocks, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
+import { defineHeader, defineWrittenKindNode, LIST_ITEM, nestedBlocks, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import {
   DiagnosticSeverity,
   REDUNDANT_DECLARE_CODE,
@@ -70,14 +70,14 @@ function checkLevel(
   definition: CheckedDefinition,
   fields: readonly ConfigField[],
   path: readonly string[],
-  tables: readonly KeyedField[] = [],
+  tables: readonly string[] = [],
 ): void {
   const known = knownDefinitionProperties(definition.read, definition.type, definition.name, path);
   if (!known.described) return;
   const ignoresKeys = !definition.keepsKeysBesideItems && fields.some((field) => field.kind === "item");
   for (const field of fields) {
     if (field.kind === "item") {
-      checkValue(definition, field.value, [...path, "0"], tables);
+      checkValue(definition, field.value, [...path, "0"], tables.length > 0 ? [...tables, LIST_ITEM] : tables);
     } else if (!known.listed && !ignoresKeys && !field.key.startsWith("$")) {
       checkField(definition, field, known, path, tables);
     }
@@ -89,7 +89,7 @@ function checkField(
   field: KeyedField,
   known: KnownDefinitionProperties,
   path: readonly string[],
-  tables: readonly KeyedField[],
+  tables: readonly string[],
 ): void {
   const property = knownProperty(known, definition.type, field.key);
   if (field.declared) {
@@ -103,7 +103,8 @@ function checkField(
   }
   if (field.kind === "field") {
     const inline = field.value.kind === "table" && field.value.form === "table";
-    checkValue(definition, field.value, [...path, field.key], inline ? [...tables, field] : tables);
+    const { from, to } = field.keySpan;
+    checkValue(definition, field.value, [...path, field.key], inline ? [...tables, definition.text(from, to)] : tables);
   }
 }
 
@@ -111,7 +112,7 @@ function checkValue(
   definition: CheckedDefinition,
   value: ConfigValue,
   path: readonly string[],
-  tables: readonly KeyedField[],
+  tables: readonly string[],
 ): void {
   const listed = listedKeyframes(definition.type, path, value);
   if (listed.kind === "table") checkLevel(definition, listed.fields, path, tables);
@@ -142,7 +143,7 @@ function unknownProperty(
   definition: CheckedDefinition,
   { key, keySpan }: KeyedField,
   known: KnownDefinitionProperties,
-  tables: readonly KeyedField[],
+  tables: readonly string[],
 ): Outcome {
   const { read, type, name, text } = definition;
   const written = text(keySpan.from, keySpan.to);
@@ -157,7 +158,7 @@ function unknownProperty(
   const problem = `Cannot add property \`${key}\` to ${type} \`${name}\`.`;
   const question = placed ? ` Did you mean \`${placed}\`?` : "";
   const remedy = tables.length
-    ? `write it in a block instead of a table: \`${nestedBlocks(tables.map(({ keySpan }) => text(keySpan.from, keySpan.to)), `declare ${written} = …`)}\`.`
+    ? `write it in a block instead of a table: \`${nestedBlocks(tables, `declare ${written} = …`)}\`.`
     : `write \`declare ${written}\`.`;
   return {
     kind: "diagnostic",

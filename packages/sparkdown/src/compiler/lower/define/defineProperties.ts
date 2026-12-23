@@ -49,6 +49,7 @@ import {
   propertyValuesOf,
   reportUnclosedBlock,
   reportUnseparated,
+  skipSiblingThrough,
 } from "./defineScalars";
 
 const DEFINE_CODE: ReadonlySet<string> = nodeNameSet([
@@ -123,6 +124,20 @@ function ignoredStatementMessage(start: SyntaxNode, ctx: LowerContext): string {
   return keys[0] === "declare"
     ? `Nothing is set here. To add \`${keys[1]}\`, write \`declare ${written(keys.slice(1))}\`.`
     : `Nothing is set here, because a property's name cannot hold a \`.\`. Write \`${written(keys)}\`.`;
+}
+
+export function reportUnreadLine(child: SyntaxNode, contentTo: number, ctx: LowerContext): SyntaxNode {
+  const line = lineTextSpan(child.from, contentTo, ctx);
+  if (!line) return child;
+  const read = (from: number, to: number) => ctx.read(from, to);
+  const { errors, to } = luauStatementErrors(child, child.from, read, child.to, ctx.documentText, ctx.luauCache);
+  if (errors.length === 0) return skipSiblingThrough(child, to);
+  ctx.diagnostics?.push({
+    message: NOT_A_FIELD,
+    severity: ErrorType.Error,
+    source: makeSource(line.from, line.to, ctx),
+  });
+  return skipSiblingThrough(child, line.to);
 }
 
 function reportIgnoredStatement(start: SyntaxNode, last: SyntaxNode, ctx: LowerContext): void {

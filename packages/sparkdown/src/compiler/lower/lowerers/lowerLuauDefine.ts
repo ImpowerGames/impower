@@ -1,6 +1,5 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
-import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import {
   ObjectExpression,
@@ -28,7 +27,7 @@ import {
   isDefineMethodCall,
   isDefineStatementStart,
 } from "../../syntax/defineSyntax";
-import { findOwnDeclarationName, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
+import { findOwnDeclarationName, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
@@ -38,10 +37,10 @@ import {
   reportDefineProperty,
   reportDefineStatement,
   reportStoryTextDirectives,
+  reportUnreadLine,
 } from "../define/defineProperties";
 import {
   BLOCK_SEPARATORS,
-  NOT_A_FIELD,
   OPEN_MARK,
   type DefineProperty,
   coerceScalarLiteral,
@@ -60,7 +59,7 @@ import { rangeOf } from "../luau/luauAst";
 import type { CompiledBlock } from "../types";
 import { validateDefineStructure } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
-import { identifierAt, makeSource } from "../weave/debugMetadata";
+import { identifierAt } from "../weave/debugMetadata";
 
 interface CollectedDefineMembers {
   properties: DefineProperty[];
@@ -96,19 +95,10 @@ function collectDefineMembers(
       continue;
     } else if (child.name === "LuauPropertyDefinition") {
       if (body && openLine === ctx.lineNumber(child.from)) reportUnseparated(child, ctx);
-      const valuesOf = propertyValuesOf(child, ctx);
-      const readEnd = inBody(child) ? reportDefineProperty(child, ctx, structureErrors, valuesOf) : null;
-      const prop = hasName ? readPropertyDefinition(child, ctx, readEnd !== null, valuesOf) : null;
-      if (prop) properties.push(prop);
-      const end = prop
-        ? prop.value
-          ? rangeOf(prop.value.expr.location, ctx).to
-          : child.to
-        : readEnd;
-      if (end !== null) {
-        while (child.nextSibling && child.nextSibling.from < end) child = child.nextSibling;
-      }
-      openLine = fieldEndLine(child.from, Math.max(end ?? child.to, child.to), ctx);
+      const read = readDefineProperty(child, hasName, inBody(child), ctx, structureErrors);
+      if (read.property) properties.push(read.property);
+      if (read.end !== null) child = skipSiblingThrough(child, read.end);
+      openLine = fieldEndLine(child.from, Math.max(read.end ?? child.to, child.to), ctx);
       child = child.nextSibling;
       continue;
     } else if (!isTrivia(child)) {
@@ -118,6 +108,20 @@ function collectDefineMembers(
     child = child.nextSibling;
   }
   return { properties, methodNodes };
+}
+
+function readDefineProperty(
+  child: SyntaxNode,
+  hasName: boolean,
+  reports: boolean,
+  ctx: LowerContext,
+  structureErrors: InkDiagnostic[],
+): { property: DefineProperty | null; end: number | null } {
+  const valuesOf = propertyValuesOf(child, ctx);
+  const readEnd = reports ? reportDefineProperty(child, ctx, structureErrors, valuesOf) : null;
+  const property = hasName ? readPropertyDefinition(child, ctx, readEnd !== null, valuesOf) : null;
+  if (!property) return { property, end: readEnd };
+  return { property, end: property.value ? rangeOf(property.value.expr.location, ctx).to : child.to };
 }
 
 function collectDefineMethodOrStatement(
@@ -152,14 +156,7 @@ function collectDefineMethodOrStatement(
   if (isDefineStatementStart(child, (pos) => ctx.lineNumber(pos))) {
     return reportDefineStatement(child, ctx, structureErrors);
   }
-  const line = lineTextSpan(child.from, contentTo, ctx);
-  if (!line) return child;
-  ctx.diagnostics?.push({
-    message: NOT_A_FIELD,
-    severity: ErrorType.Error,
-    source: makeSource(line.from, line.to, ctx),
-  });
-  return skipSiblingThrough(child, line.to);
+  return reportUnreadLine(child, contentTo, ctx);
 }
 
 function buildDefineEntries(

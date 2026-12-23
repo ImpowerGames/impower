@@ -165,6 +165,9 @@ function listBlockValue(document: DiagnosticDocument, block: SyntaxNode, content
   return { kind: "list", open: block.from, close: block.to - 1, entries };
 }
 
+const propertyStart = (property: SyntaxNode): number =>
+  findWithin(property, "LuauPropertyDefinition_begin_c1")?.to ?? property.from;
+
 const BLOCK_TRIVIA = new Set([
   "LuauDefineOpenMark",
   "Newline",
@@ -184,10 +187,9 @@ function propertyEntry(document: DiagnosticDocument, property: SyntaxNode, cache
   if (blockAssignment) {
     const block = blockAssignment.getChild("LuauDefineBlockAssignment_content")?.getChild("LuauDefineBlock");
     if (!key || !block) return undefined;
-    const begin = property.getChild("LuauPropertyDefinition_begin");
     return {
       key,
-      from: begin ? begin.to : property.from,
+      from: propertyStart(property),
       to: block.to,
       valueFrom: block.from,
       valueTo: block.to,
@@ -203,8 +205,7 @@ function propertyEntry(document: DiagnosticDocument, property: SyntaxNode, cache
   while (valueTo > operator.to && /\s/.test(text[valueTo - 1]!)) valueTo -= 1;
   let valueFrom = operator.to;
   while (valueFrom < valueTo && /\s/.test(text[valueFrom]!)) valueFrom += 1;
-  const begin = property.getChild("LuauPropertyDefinition_begin");
-  const from = begin ? begin.to : property.from;
+  const from = propertyStart(property);
   const { expr, errors } = readLuauExpressionAfter(valueFrom, text, valueTo, cache);
   const value: Value = errors.length ? { kind: "expression" } : readValue(document, expr, valueFrom, valueTo, cache);
   return { key, from, to: valueTo, valueFrom, valueTo, value };
