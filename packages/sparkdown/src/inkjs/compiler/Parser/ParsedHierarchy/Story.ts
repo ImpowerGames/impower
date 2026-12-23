@@ -11,7 +11,12 @@ import { ConstantDeclaration } from "./Declaration/ConstantDeclaration";
 import type { DiagnosticDetail, ErrorHandler } from "../../../../compiler/types/Error";
 import { ErrorType } from "../ErrorType";
 import { ExternalDeclaration } from "./Declaration/ExternalDeclaration";
+import {
+  reportDuplicateIdentifier,
+  type NamedDeclaration,
+} from "./DuplicateIdentifier";
 import { FlowBase } from "./Flow/FlowBase";
+import { Divert } from "./Divert/Divert";
 import { DivertTarget } from "./Divert/DivertTarget";
 import { FlowLevel } from "./Flow/FlowLevel";
 import { IncludedFile } from "./IncludedFile";
@@ -25,34 +30,54 @@ import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import { ClosestFlowBase } from "./Flow/ClosestFlowBase";
 import { FunctionCall } from "./FunctionCall";
 import { Path } from "./Path";
-import { StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
+import { ANY_GLOBAL, StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
 import { VariableAssignment } from "./Variable/VariableAssignment";
 import { DebugMetadata } from "../../../../compiler/diagnostics/DebugMetadata";
 import { Stitch } from "./Stitch";
 import { RESERVED } from "../../../../compiler/typecheck/bridge/LuauUnitNodes";
 import { ClosureExpression } from "./Expression/ClosureExpression";
+import { IndexExpression } from "./Expression/IndexExpression";
 import { ObjectExpression } from "./Expression/ObjectExpression";
 import { VariableReference } from "./Variable/VariableReference";
 
-/** The global a store through the globals table writes, which the runtime
- *  writes as that global itself: a store (`_G.f = v`, `_G[k] = v`,
- *  `StorePropertyAssignment.globalWrittenAt`) or a `rawset` call
- *  (`rawset(_G, k, v)`) into `_G`. The key's name when it is a string
- *  literal, `ANY_GLOBAL` for a key the compiler cannot name (I-1394), null
- *  for anything else. A call of `rawset` is taken for the builtin whatever
- *  the story binds to the name, which at worst sends calls through their
- *  globals that could have jumped. */
+const isReferenceTo = (obj: ParsedObject | undefined, name: string): boolean =>
+  obj instanceof VariableReference && obj.path.length === 1 && obj.name === name;
+
+const isGlobalsTable = (obj: ParsedObject | undefined): boolean =>
+  isReferenceTo(obj, "_G") || (obj instanceof FunctionCall && obj.name === "getfenv");
+
+const isOnlyIndexed = (table: ParsedObject): boolean => {
+  const holder = table.parent instanceof Divert ? table.parent.parent : table.parent;
+  if (holder instanceof IndexExpression || holder instanceof StorePropertyAssignment) {
+    return holder.baseExpression === table;
+  }
+  if (holder instanceof VariableAssignment) {
+    return holder.holdsStoreTable;
+  }
+  return (
+    holder instanceof FunctionCall &&
+    holder.args[0] === table &&
+    (holder.name === "rawget" || (holder.name === "rawset" && holder.shouldPopReturnedValue))
+  );
+};
+
 export const globalsTableWrite = (obj: ParsedObject): string | null => {
+  if (isGlobalsTable(obj)) {
+    return isOnlyIndexed(obj) ? null : ANY_GLOBAL;
+  }
+  if (isReferenceTo(obj, "getfenv")) {
+    return ANY_GLOBAL;
+  }
   if (obj instanceof StorePropertyAssignment) {
-    const target = obj.writtenTarget;
-    return StorePropertyAssignment.globalWrittenAt(
-      target?.base ?? obj.baseExpression,
-      target?.key ?? obj.keyExpression,
-    );
+    const { base, key } = obj.writtenTarget ?? {
+      base: obj.baseExpression,
+      key: obj.keyExpression,
+    };
+    return isGlobalsTable(base) ? StorePropertyAssignment.globalWrittenAt(key) : null;
   }
   if (obj instanceof FunctionCall && obj.name === "rawset") {
     const [table, key] = obj.args;
-    return StorePropertyAssignment.globalWrittenAt(table, key);
+    return key && isGlobalsTable(table) ? StorePropertyAssignment.globalWrittenAt(key) : null;
   }
   return null;
 };
@@ -207,6 +232,12 @@ export class Story extends FlowBase {
   public constants: Map<string, ConstantDeclaration> = new RecordingMap(
     () => "consts",
   );
+  protected _firstConstants: Map<string, ConstantDeclaration> =
+    new RecordingMap(() => "consts");
+  public firstConstantNamed(name: string): ConstantDeclaration | undefined {
+    return this._firstConstants.get(name);
+  }
+
   public externals: Map<string, ExternalDeclaration> = new RecordingMap(
     () => "externals",
   );
@@ -505,18 +536,22 @@ export class Story extends FlowBase {
     // Find all constants before main export begins, so that VariableReferences know
     // whether to generate a runtime variable reference or the literal value
     this.constants = new RecordingMap(() => "consts");
+    this._firstConstants = new RecordingMap(() => "consts");
     for (const constDecl of constDecls) {
-      // Check for duplicate definitions
-      const existingDefinition = this.constants.get(constDecl.constantName!);
-
-      if (existingDefinition) {
-        if (!existingDefinition.expression.Equals(constDecl.expression)) {
-          const errorMsg = `Cannot redeclare const \`${constDecl.constantName}\` with a different value. (It is already declared on ${existingDefinition.debugMetadata})`;
-          this.Error(errorMsg, constDecl, false);
-        }
-      }
-
-      this.constants.set(constDecl.constantName!, constDecl);
+      const name = constDecl.constantName!;
+      const existing = this._firstConstants.get(name);
+      this._firstConstants.set(
+        name,
+        existing
+          ? reportDuplicateIdentifier({
+              name,
+              first: existing,
+              second: constDecl,
+              raiser: this,
+            })
+          : constDecl,
+      );
+      this.constants.set(name, constDecl);
     }
 
     // Constants are ordinary runtime globals: each gets a synthetic
@@ -981,21 +1016,6 @@ export class Story extends FlowBase {
     }
   }
 
-  public readonly NameConflictError = (
-    obj: ParsedObject,
-    identifier: Identifier,
-    newObj: ParsedObject | Identifier | DebugMetadata,
-  ): void => {
-    obj.Error(
-      `Duplicate identifier \`${
-        identifier.name
-      }\`. A ${obj.typeName.toLowerCase()} named \`${
-        identifier.name
-      }\` already exists on ${identifier.debugMetadata}`,
-      newObj,
-    );
-  };
-
   // Check given symbol type against everything that's of a higher priority in the ordered SymbolType enum (above).
   // When the given symbol type level is reached, we early-out / return.
   public readonly CheckForNamingCollisions = (
@@ -1005,6 +1025,23 @@ export class Story extends FlowBase {
     typeNameOverride: string = "",
   ): void => {
     const typeNameToPrint: string = typeNameOverride || obj.typeName;
+    const declaration: NamedDeclaration =
+      symbolType === SymbolType.Arg
+        ? {
+            authoredKind: "parameter",
+            identifier,
+            debugMetadata: obj.debugMetadata,
+          }
+        : obj;
+    const collides = (first: NamedDeclaration, second: NamedDeclaration) =>
+      reportDuplicateIdentifier({
+        name: identifier.name,
+        first,
+        second,
+        raiser: obj,
+      });
+    const isTypeScoped =
+      obj instanceof StructDefinition && obj.isScopedToType;
     // Luau's keywords are reserved for Luau's names: a local, a parameter, a
     // global, a struct and a function. A scene, a branch, a choice or a
     // gather label is the story's own name, diverted to, which its
@@ -1070,23 +1107,17 @@ export class Story extends FlowBase {
     if (
       knotOrFunction &&
       knotOrFunction !== obj &&
+      !isTypeScoped &&
       symbolType !== SymbolType.Arg &&
       symbolType !== SymbolType.Temp
     ) {
-      if (obj instanceof Stitch && knotOrFunction.identifier) {
-        this.NameConflictError(
-          knotOrFunction,
-          knotOrFunction.identifier,
-          obj.identifier || obj,
-        );
-      } else {
-        this.NameConflictError(
-          obj,
-          identifier,
-          knotOrFunction?.identifier || knotOrFunction,
-        );
+      if (obj instanceof Stitch) {
+        collides(knotOrFunction.firstOfName, obj);
+      } else if (
+        !(obj instanceof FlowBase && obj.parent === knotOrFunction.parent)
+      ) {
+        collides(obj, knotOrFunction.firstOfName);
       }
-      return;
     }
 
     if (symbolType < SymbolType.Struct) {
@@ -1141,7 +1172,7 @@ export class Story extends FlowBase {
         if (refused(value) || refused(obj)) {
           continue;
         }
-        this.NameConflictError(obj, identifier, value.identifier || value);
+        collides(obj, value);
       }
     }
 
@@ -1160,9 +1191,21 @@ export class Story extends FlowBase {
 
     // Global variable collision
     const constDecl =
-      (identifier?.name && this.constants.get(identifier.name)) || null;
-    if (constDecl && constDecl !== obj && !shadowsGlobal) {
-      this.NameConflictError(constDecl, constDecl.identifier!, identifier);
+      (identifier?.name && this.firstConstantNamed(identifier.name)) || null;
+    const earliest = this._firstDeclarations.get(identifier?.name ?? "");
+    const global =
+      constDecl && earliest && earliest.authoredKind !== "define"
+        ? earliest
+        : constDecl;
+    if (
+      global &&
+      global !== obj &&
+      !(obj instanceof ConstantDeclaration) &&
+      !isTypeScoped &&
+      !declaration.isPreludeDeclaration &&
+      !shadowsGlobal
+    ) {
+      collides(global, declaration);
     }
 
     // Don't check for var->var conflicts because that's handled separately
@@ -1195,7 +1238,7 @@ export class Story extends FlowBase {
           ClosestFlowBase(varDecl) !== shadowingScope)
       )
     ) {
-      this.NameConflictError(obj, identifier, varDecl.identifier!);
+      collides(declaration, varDecl);
     }
 
     if (symbolType < SymbolType.SubFlowAndWeave) {
@@ -1214,11 +1257,7 @@ export class Story extends FlowBase {
       const path = new Path(identifier);
       const targetContent = path.ResolveFromContext(obj);
       if (targetContent && targetContent !== obj) {
-        this.NameConflictError(
-          obj,
-          identifier,
-          targetContent?.identifier || targetContent,
-        );
+        collides(obj, targetContent);
         return;
       }
     }

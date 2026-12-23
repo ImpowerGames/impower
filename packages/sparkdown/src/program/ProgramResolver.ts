@@ -278,6 +278,23 @@ const UNIT_PLACE = "@unit";
 
 const placed = (how: string, unit: Unit) => how.replaceAll(UNIT_PLACE, `@${unit.index}`);
 
+const LOWERING = "@lowering";
+const LOWERING_NUMBER = new RegExp(`${LOWERING}[0-9]+`);
+
+const withoutLowering = (how: string) => how.replace(LOWERING_NUMBER, "");
+
+const isUnbalanced = (
+  signed: readonly string[],
+  factOf: (how: string) => string,
+): boolean => {
+  const balance = new Map<string, number>();
+  for (const entry of signed) {
+    const fact = factOf(entry.slice(1));
+    balance.set(fact, (balance.get(fact) ?? 0) + (entry[0] === "+" ? 1 : -1));
+  }
+  return [...balance.values()].some((n) => n !== 0);
+};
+
 const sameMembers = (a: readonly ParsedObject[], b: readonly ParsedObject[]) =>
   a.length === b.length && a.every((obj, i) => obj === b[i]);
 
@@ -287,7 +304,7 @@ const parametersOf = (flow: FlowBase) =>
   (flow.args ?? [])
     .map(
       (arg) =>
-        `${arg.identifier?.name ?? ""}${arg.isByReference ? "&" : ""}${arg.isVararg ? "..." : ""}${arg.isDivertTarget ? ">" : ""}`,
+        `${arg.identifier?.name ?? ""}${arg.isByReference ? "&" : ""}${arg.isVararg ? "..." : ""}${arg.isDivertTarget ? ">" : ""}${arg.admitsNil ? "?" : ""}`,
     )
     .join(",");
 
@@ -531,19 +548,18 @@ export class ProgramResolver {
       }
     }
     const changed: string[] = [];
+    const changedForMemos: string[] = [];
     for (const [name, list] of declared) {
-      const balance = new Map<string, number>();
-      for (const entry of list) {
-        const how = entry.slice(1);
-        balance.set(how, (balance.get(how) ?? 0) + (entry[0] === "+" ? 1 : -1));
-      }
-      if ([...balance.values()].some((n) => n !== 0)) {
+      if (isUnbalanced(list, (how) => how)) {
         changed.push(name);
+        if (isUnbalanced(list, withoutLowering)) {
+          changedForMemos.push(name);
+        }
       }
     }
     passes.changedNames = changed.length;
     this.changedNamesLastResolve = changed;
-    this.notedChanged(changed);
+    this.notedChanged(changedForMemos);
 
     if (!cold) {
       const gone = new Set<Unit>([...fresh, ...dropped]);
@@ -1186,13 +1202,13 @@ export class ProgramResolver {
         this._positionUnit.set(metadata, unit);
       }
     };
-    const flowSign = (flow: FlowBase) =>
-      `flow:${flow.flowLevel}:${flow.isFunction}:${parametersOf(flow)}:${loweringOf(flow)}`;
+    const flowSign = (flow: FlowBase, context: string) =>
+      `flow:${context}:${flow.flowLevel}:${flow.isFunction}:${parametersOf(flow)}${LOWERING}${loweringOf(flow)}`;
 
     if (unit.kind === "header") {
       const flow = unit.flow!;
       const parent = flow.parent instanceof FlowBase ? flowName(flow.parent) : "";
-      kinded(`flows:${parent}`, flowName(flow), flowSign(flow));
+      kinded(`flows:${parent}`, flowName(flow), flowSign(flow, unit.context));
       for (const arg of flow.args ?? []) {
         def(arg.identifier?.name, `arg:${unit.context}`);
       }
@@ -1219,7 +1235,7 @@ export class ProgramResolver {
       let inner = context;
       if (obj instanceof FlowBase) {
         const parent = obj.parent instanceof FlowBase ? flowName(obj.parent) : "";
-        kinded(`flows:${parent}`, flowName(obj), flowSign(obj));
+        kinded(`flows:${parent}`, flowName(obj), flowSign(obj, context));
         inner = `${context}/${flowName(obj)}`;
         declared(obj, obj.identifier);
       } else if (obj instanceof VariableAssignment) {
@@ -1309,7 +1325,7 @@ export class ProgramResolver {
         if (flow._weave) {
           shape.naming.set(key, namedPointsOf(flow._weave));
         }
-        for (const sub of flow._subFlowsByName.values()) {
+        for (const sub of flow.childFlows) {
           name(sub, sub);
         }
       };
@@ -1320,11 +1336,10 @@ export class ProgramResolver {
 
   protected nameFlow(flow: FlowBase): void {
     const at = this._flows.get(flow);
-    if (at instanceof Unit) {
-      this.nameFunction(at, flow, null);
+    if (!at || at instanceof Unit) {
       return;
     }
-    if (flow._weave && at) {
+    if (flow._weave) {
       const gathers: ParsedObject[] = [];
       const choices: ParsedObject[] = [];
       for (const item of at.items) {
@@ -1335,23 +1350,19 @@ export class ProgramResolver {
         }
       }
       flow._weave.NameWeavePoints([...gathers, ...choices] as any[]);
-    } else if (flow._weave) {
-      flow._weave.ResolveWeavePointNaming();
     }
-    for (const sub of flow._subFlowsByName.values()) {
-      this.nameFlow(sub);
+    for (const item of at.items) {
+      if (item.kind === "function") {
+        this.nameFunction(item.unit, item.flow);
+      } else if (item.kind === "flow") {
+        this.nameFlow(item.node.flow);
+      }
     }
   }
 
-  protected nameFunction(unit: Unit, flow: FlowBase, key: FlowBase | null): void {
-    if (flow._weave) {
-      const points = this.shape(unit).naming.get(key);
-      flow._weave.NameWeavePoints(
-        (points ?? namedPointsOf(flow._weave)) as any[],
-      );
-    }
-    for (const sub of flow._subFlowsByName.values()) {
-      this.nameFunction(unit, sub, sub);
+  protected nameFunction(unit: Unit, flow: FlowBase): void {
+    for (const [nested, points] of this.shape(unit).naming) {
+      (nested ?? flow)._weave?.NameWeavePoints(points as any[]);
     }
   }
 
@@ -1394,10 +1405,10 @@ export class ProgramResolver {
     const child = (sub: FlowBase) => {
       const name = sub.identifier?.name as string;
       const existing = children.get(name);
-      if (existing) {
-        flow.ReportDuplicateChildFlow(sub, existing.debugMetadata);
-      }
-      children.set(name, sub);
+      children.set(
+        name,
+        existing ? flow.ReportDuplicateChildFlow(sub, existing) : sub,
+      );
     };
     for (const item of node.items) {
       switch (item.kind) {

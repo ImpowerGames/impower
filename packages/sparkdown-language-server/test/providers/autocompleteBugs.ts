@@ -7,6 +7,5 @@ export const BUG = {
   comments: 866,
   members: 867,
   defineFields: 868,
-  sparkleAttributes: 869,
   ifExpressionParse: 888,
 } as const;
