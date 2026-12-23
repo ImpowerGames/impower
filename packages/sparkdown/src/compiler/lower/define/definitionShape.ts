@@ -1,4 +1,5 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import type { SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { defineHeader, defineMemberContent, isDefineMethodCall } from "../../syntax/defineSyntax";
 import { mergeShapes } from "../../syntax/definitionShapes";
@@ -6,8 +7,8 @@ import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { findOwnDeclarationName } from "../../syntax/luauTreeHelpers";
 import type { DefinitionLayerByName, DefinitionShape } from "../../types/definitionTypes";
 import type { LowerContext } from "../context";
-import { type DefineFields, readDefineFields } from "./configDefineBody";
 import type { ConfigField, ConfigValue } from "./configDefineEval";
+import { type ConfigDefineReading, type DefineFields, readDefine } from "./configDefineReading";
 import { KEYFRAMES_KEY } from "./structSource";
 
 const POSITIONED_KINDS: ReadonlySet<string> = new Set(["animation", "texteffect"]);
@@ -95,9 +96,9 @@ function methodNames(define: SyntaxNodeLike, ctx: LowerContext): string[] {
 }
 
 export function definitionLayerOf(
-  define: SyntaxNodeLike,
+  define: SyntaxNode,
   ctx: LowerContext,
-  read?: Pick<DefineFields, "fields">,
+  reading: ConfigDefineReading | null,
 ): DefinitionLayerByName | undefined {
   const header = defineHeader(define);
   if (!header) return undefined;
@@ -108,9 +109,8 @@ export function definitionLayerOf(
   if (!name) return undefined;
   const text = ctx.read(define.from, define.to);
   const marked = !kind || text.includes(DECLARE_WORD) || text.includes(OPEN_WORD);
-  const silent: LowerContext = { ...ctx, diagnostics: undefined };
-  const level = marked ? readDefineFields(define, silent, read?.fields) : undefined;
-  const methods = methodNames(define, ctx);
+  const level = marked ? (reading ?? readDefine(define, (from, to) => ctx.read(from, to))) : undefined;
+  const methods = reading ? [] : methodNames(define, ctx);
   const fields = level ? levelShape(kind || name, [], level, kind ? undefined : "own") : {};
   const shape = mergeShapes(fields, {
     ...(methods.length > 0

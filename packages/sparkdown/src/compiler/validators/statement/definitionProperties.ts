@@ -1,8 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { closeMatchDataOf } from "../../diagnostics/messageFormatting";
-import { createLowerContextFromSource } from "../../lower/context";
-import { readDefineFields } from "../../lower/define/configDefineBody";
-import type { ConfigField, ConfigValue } from "../../lower/define/configDefineEval";
+import { type ConfigField, type ConfigValue, readDefine } from "../../lower/define/configDefineReading";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import type { SourceSpan } from "../../lower/define/structSource";
 import { defineHeader, defineWrittenKindNode, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
@@ -14,6 +12,7 @@ import {
   type UnknownPropertyData,
 } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
+import { isRemovedUiSetting } from "../script/configUiScaling";
 import {
   isRecursiveType,
   knownDefinitionProperties,
@@ -30,10 +29,14 @@ interface CheckedDefinition {
   type: string;
   name: string;
   text: (from: number, to: number) => string;
+  base: number;
   outcomes: Outcome[];
 }
 
 const REPORTS_OWN_UNKNOWN_FIELDS: ReadonlySet<string> = new Set(["framing", "morph", "texteffect"]);
+
+const isReportedElsewhere = ({ type, name }: CheckedDefinition, path: readonly string[], key: string): boolean =>
+  REPORTS_OWN_UNKNOWN_FIELDS.has(type) || isRemovedUiSetting(type, name, path, key);
 
 const ownerText = ({ type, name }: PropertyOwner): string =>
   name === undefined ? type : `${type} \`${name}\``;
@@ -46,12 +49,11 @@ export const DEFINITION_PROPERTIES: StatementValidator<NodeView> = {
     const name = getDescendent("LuauDefineName", defineHeader(node) ?? node)?.text().trim();
     if (!type || !name || OWN_KEYWORD_KINDS.has(type) || isRecursiveType(read, type)) return [];
     if (!knownDefinitionProperties(read, type, name).described) return [];
-    let statement = node;
-    while (statement.parent) statement = statement.parent;
-    const ctx = createLowerContextFromSource(statement.text());
-    const definition: CheckedDefinition = { read, type, name, text: ctx.read, outcomes: [] };
-    checkLevel(definition, readDefineFields(node, ctx).fields, []);
-    return definition.outcomes;
+    return node.inTree((define, text) => {
+      const definition: CheckedDefinition = { read, type, name, text, base: define.from - node.from, outcomes: [] };
+      checkLevel(definition, readDefine(define, text).fields, []);
+      return definition.outcomes;
+    });
   },
 };
 
@@ -84,7 +86,7 @@ function checkField(
     if (!property || property.ownedHere) return;
     definition.outcomes.push(redundantDeclare(definition, field, field.declared, property.owner));
   } else if (!property) {
-    if (!known.open && !REPORTS_OWN_UNKNOWN_FIELDS.has(definition.type)) {
+    if (!known.open && !isReportedElsewhere(definition, path, field.key)) {
       definition.outcomes.push(unknownProperty(definition, field, known, table));
     }
     return;
@@ -117,8 +119,8 @@ function redundantDeclare(
   };
   return {
     kind: "diagnostic",
-    from: at.from,
-    to: at.to,
+    from: at.from - definition.base,
+    to: at.to - definition.base,
     code: REDUNDANT_DECLARE_CODE,
     severity: DiagnosticSeverity.Warning,
     message: `Property \`${field.key}\` is already declared by ${ownerText(owner)}; remove \`declare\` to override it.`,
@@ -148,8 +150,8 @@ function unknownProperty(
     : `write \`declare ${written}\`.`;
   return {
     kind: "diagnostic",
-    from: keySpan.from,
-    to: keySpan.to,
+    from: keySpan.from - definition.base,
+    to: keySpan.to - definition.base,
     code: UNKNOWN_PROPERTY_CODE,
     severity: DiagnosticSeverity.Warning,
     message: `${problem}${question} To add it on purpose, ${remedy}`,

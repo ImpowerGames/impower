@@ -188,7 +188,7 @@ const lowerDefineNode: NodeLowerer = (nodeRef, ctx) => {
   const block = reading
     ? lowerConfigDefine(nodeRef, reading.kind, ctx, reading)
     : lowerLuauDefine(nodeRef, ctx);
-  const definitionLayers = definitionLayerOf(nodeRef.node, ctx, reading ?? undefined);
+  const definitionLayers = definitionLayerOf(nodeRef.node, ctx, reading);
   return definitionLayers ? { ...block, definitionLayers } : block;
 };
 

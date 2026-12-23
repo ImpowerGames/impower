@@ -77,6 +77,10 @@ export class TreeNodeView implements NodeView {
     return this.read(this.syntax.from, this.syntax.to);
   }
 
+  inTree<Reading>(read: (node: SyntaxNode, text: ReadText) => Reading): Reading {
+    return read(this.syntax, this.read);
+  }
+
   protected sibling(node: SyntaxNode | null): NodeView | null {
     if (!node) return null;
     return new TreeNodeView(node, this.base, this.read, this.depth, this.linked, this.depth > 0 ? this._parent : null);

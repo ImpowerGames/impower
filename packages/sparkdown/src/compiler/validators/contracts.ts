@@ -1,3 +1,4 @@
+import type { SyntaxNode } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import {
@@ -74,6 +75,7 @@ export interface NodeView extends SyntaxNodeLike {
   readonly prevSibling: NodeView | null;
   children(): readonly NodeView[];
   text(): string;
+  inTree<Reading>(read: (node: SyntaxNode, text: (from: number, to: number) => string) => Reading): Reading;
 }
 
 export interface ScriptFacts {

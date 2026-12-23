@@ -108,7 +108,7 @@ describe("StoryAssembler", () => {
       passWork,
     });
     expect(first.produced).toBe(true);
-    expect(first.contextContributions.length).toBeGreaterThanOrEqual(1);
+    expect(first.contributions.context.length).toBeGreaterThanOrEqual(1);
     const canonicalRoot = canonicalProgram.chunks!;
     expect(story.chunkStore?.current).toBe(canonicalRoot);
     const canonicalCaptures = story.capturedSceneAssets;
@@ -189,15 +189,15 @@ describe("ProgramMaterializer and unidirectional SparkdownCompiler pipeline (#37
       passWork: runner.work,
     });
     expect(assembly.produced).toBe(true);
-    expect(assembly.contextContributions.length).toBeGreaterThanOrEqual(1);
+    expect(assembly.contributions.context.length).toBeGreaterThanOrEqual(1);
 
     const materialized = materializer.materialize({
       program,
       commit: true,
       story: assembly.story,
       compileThrew: assembly.compileThrew,
-      contextContributions: assembly.contextContributions,
-      definitionLayers: assembly.definitionLayers,
+      contextContributions: assembly.contributions.context,
+      definitionLayers: assembly.contributions.definitionLayers,
       structDefinitions: assembly.state.structDefinitions,
       flowAssetAccum: assembly.flowAssetAccum,
       capturedFlowUris: assembly.capturedSceneAssets?.flows,

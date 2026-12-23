@@ -19,11 +19,13 @@ import {
   readConfigDefineFields,
   type ConfigDefineBody,
   type ConfigDefineReport,
+  type DefineFields,
+  readDefineFields,
 } from "./configDefineBody";
 import type { ConfigField, ConfigValue } from "./configDefineEval";
 import type { SourceSpan } from "./structSource";
 
-export type { ConfigField, ConfigValue };
+export type { ConfigField, ConfigValue, DefineFields };
 
 export interface ConfigDefineReading extends ConfigDefineBody {
   kind: ConfigDefineKind;
@@ -34,6 +36,7 @@ type Read = (from: number, to: number) => string;
 interface TreeReadings {
   context: LowerContext;
   readings: Map<number, ConfigDefineReading>;
+  fields: Map<number, DefineFields>;
   tree: Tree | undefined;
 }
 
@@ -48,6 +51,7 @@ function readingsOf(define: SyntaxNodeLike, read: Read): TreeReadings {
   const created = {
     context: createLowerContextFromSource(read(0, top.to)),
     readings: new Map<number, ConfigDefineReading>(),
+    fields: new Map<number, DefineFields>(),
     tree: tree ?? undefined,
   };
   if (tree) treeReadings.set(tree, created);
@@ -78,6 +82,15 @@ export function readConfigDefine(
   const reading = { ...body, content: defineBody(define) ? body.content : null, kind };
   readings.set(define.from, reading);
   return reading;
+}
+
+export function readDefine(define: SyntaxNode, read: Read): DefineFields {
+  const reading = readConfigDefine(define, read);
+  if (reading) return reading;
+  const { context, fields } = readingsOf(define, read);
+  let known = fields.get(define.from);
+  if (!known) fields.set(define.from, (known = readDefineFields(define, context)));
+  return known;
 }
 
 export interface ConfigDefineContainer {

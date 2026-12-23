@@ -419,6 +419,11 @@ function reportStatementDiagnostics(
   }
 }
 
+export interface StoryContributions {
+  readonly context: Record<string, any>[];
+  readonly definitionLayers: DefinitionLayerByName[];
+}
+
 export interface ChunkPassContext {
   readonly uri: string;
   readonly fileName: string | null;
@@ -450,8 +455,7 @@ export interface ChunkPassContext {
   readonly memoBlocks: Set<CompiledBlock>;
   readonly memoCandidates: Map<ParsedObject, MemoCandidate>;
   readonly nextFlowRuns: Map<object, FlowRun>;
-  readonly contextContributions: Record<string, any>[];
-  readonly definitionLayers: DefinitionLayerByName[];
+  readonly contributions: StoryContributions;
   readonly reuseSkipBlocks: Set<object>;
   readonly runsByFlow: Map<ParsedObject, FlowRun>;
   readonly flowRunsWork: ReturnType<PassWorkCounter["pass"]>;
@@ -698,10 +702,10 @@ export function processChunkRecord(
     placeChunkContent(ctx, rec, chunkIdx, content, compiledBlock, lineNumberOffset);
   }
   if (context && !ctx.injectingPrelude && !sparkleCollides) {
-    ctx.contextContributions.push(context);
+    ctx.contributions.context.push(context);
   }
   if (definitionLayers && !ctx.injectingPrelude) {
-    ctx.definitionLayers.push(definitionLayers);
+    ctx.contributions.definitionLayers.push(definitionLayers);
   }
   if (sparkle && !ctx.injectingPrelude) {
     publishSparkleBlock({

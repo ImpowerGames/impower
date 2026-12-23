@@ -72,8 +72,12 @@ export interface ConfigDefineReport {
   lowerings: { at: number; run: (ctx: LowerContext, dropped: Set<ConfigField>) => void }[];
 }
 
-export interface ConfigDefineBody extends ConfigEvaluation {
+export interface DefineFields {
   fields: ConfigField[];
+  openKeys: boolean;
+}
+
+export interface ConfigDefineBody extends ConfigEvaluation, DefineFields {
   content: SourceSpan | null;
   report: ConfigDefineReport | null;
 }
@@ -212,19 +216,13 @@ export function readConfigDefineFields<N extends SyntaxNodeLike>(
   return { ...readBody(define, kind, ctx, reader), report: null };
 }
 
-export interface DefineFields {
-  fields: ConfigField[];
-  openKeys: boolean;
-}
-
 export function readDefineFields(
   define: SyntaxNodeLike,
   ctx: LowerContext,
-  read?: ConfigField[],
 ): DefineFields {
   const content = defineMemberContent(define);
   return {
-    fields: read ?? readConfigMembers({ storesValues: true, ctx, reports: null }, content, true),
+    fields: readConfigMembers({ storesValues: true, ctx, reports: null }, content, true),
     openKeys: holdsOpenMark(content),
   };
 }
@@ -240,6 +238,7 @@ function readBody<N extends SyntaxNodeLike>(
   return {
     ...evaluateConfigDefine(fields, kind, ctx),
     fields,
+    openKeys: holdsOpenMark(contentNode),
     content: contentNode ? { from: contentNode.from, to: contentNode.to } : emptyBodySpan(define),
   };
 }
