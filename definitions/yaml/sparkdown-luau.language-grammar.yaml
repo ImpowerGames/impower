@@ -337,6 +337,7 @@ variables:
     [
       "assert",
       "collectgarbage",
+      "display",
       "error",
       "gcinfo",
       "getfenv",
@@ -359,6 +360,7 @@ variables:
       "type",
       "typeof",
       "unpack",
+      "warn",
       "xpcall",
     ]
   LUAU_META_METHODS:

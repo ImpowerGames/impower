@@ -20,7 +20,7 @@ const { default: problems } = await import(
   "../../src/modules/spark-editor/workspace/problems/ProblemsStore"
 );
 
-const { choiceMadeSource, runStartSource } = await import(
+const { choiceMadeSource, printSource, runStartSource } = await import(
   "../../src/modules/spark-editor/workspace/problems/gameSources"
 );
 const { default: workspaceSettings } = await import(
@@ -28,6 +28,9 @@ const { default: workspaceSettings } = await import(
 );
 const { GameChosePathToContinueMessage } = await import(
   "@impower/spark-engine/src/game/core/classes/messages/GameChosePathToContinueMessage"
+);
+const { GamePrintedMessage } = await import(
+  "@impower/spark-engine/src/game/core/classes/messages/GamePrintedMessage"
 );
 const { GameStartedMessage } = await import(
   "@impower/spark-engine/src/game/core/classes/messages/GameStartedMessage"
@@ -229,6 +232,26 @@ describe("the problems model", () => {
       line: 7,
       character: 2,
     });
+  });
+
+  it("maps what a script prints to an info entry at its script's line", () => {
+    const printed = GamePrintedMessage.type.notification({
+      message: "inventory: 11",
+      location: {
+        uri: CHAPTER,
+        range: { start: { line: 6, character: 2 }, end: { line: 6, character: 5 } },
+      },
+    });
+    expect(printSource(printed)).toEqual({
+      severity: "info",
+      title: "inventory: 11",
+      message: "",
+      path: "scripts/chapter_1.sd",
+      uri: CHAPTER,
+      line: 7,
+      character: 2,
+    });
+    expect(printSource(GameStartedMessage.type.notification({}))).toBeNull();
   });
 
   it("keeps the newest played messages up to its limit, and forgets a script's problems once they are fixed", () => {

@@ -177,6 +177,10 @@ describe("a value a definition cannot hold", () => {
     ["price = 1 + 2", "Initial value must be a number, string, boolean, or reference"],
     ['price = "tall"', "Cannot assign 'string' to 'number' property"],
     ["price = ware.stand", "Cannot assign 'object' to 'number' property"],
+    [
+      "price = ...",
+      "A `define` is set when the story starts, outside any function, where `...` has no values: give the property its own value",
+    ],
   ])("%s is reported in a block as in a `define`, and only there", (line, message) => {
     const defined = reports(`define ware.other {\n  ${line}\n}`);
     expect(defined.map((report) => report.message)).toContain(message);

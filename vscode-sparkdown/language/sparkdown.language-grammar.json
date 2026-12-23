@@ -973,6 +973,7 @@
     "LUAU_STANDARD_LIB_FUNCTIONS": [
       "assert",
       "collectgarbage",
+      "display",
       "error",
       "gcinfo",
       "getfenv",
@@ -995,6 +996,7 @@
       "type",
       "typeof",
       "unpack",
+      "warn",
       "xpcall"
     ],
     "LUAU_META_METHODS": [
@@ -24054,7 +24056,7 @@
     "LuauStdLibFunctions": {
       "tag": "standard(function(name))",
       "name": "support.function.luau",
-      "match": "((?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:assert|collectgarbage|error|gcinfo|getfenv|getmetatable|ipairs|loadstring|newproxy|next|pairs|pcall|print|rawequal|rawset|require|select|setfenv|setmetatable|tonumber|tostring|type|typeof|unpack|xpcall)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))"
+      "match": "((?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:assert|collectgarbage|display|error|gcinfo|getfenv|getmetatable|ipairs|loadstring|newproxy|next|pairs|pcall|print|rawequal|rawset|require|select|setfenv|setmetatable|tonumber|tostring|type|typeof|unpack|warn|xpcall)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))"
     },
     "LuauStdLibConstants": {
       "tag": "standard(variableName)",
