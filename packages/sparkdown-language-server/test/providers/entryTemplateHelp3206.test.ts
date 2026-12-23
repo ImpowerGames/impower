@@ -61,7 +61,7 @@ describe("editor help for the template element (#3206)", { timeout: 60000 }, () 
   });
 
   it("offers template inside a stream after a comment that holds a closing brace", () => {
-    const item = complete("layout log {\n  stream {\n    // a closing } in a note\n    tem@0\n  }\n}\n", { program }).items.find(
+    const item = complete("layout log {\n  stream {\n    -- a closing } in a note\n    tem@0\n  }\n}\n", { program }).items.find(
       (i) => i.label === "template",
     );
     expect(item?.insertText).toBe("template.${1:dialogue} {\n\t$0\n}");
@@ -100,6 +100,16 @@ describe("editor help for the template element (#3206)", { timeout: 60000 }, () 
     ]) {
       expect(complete(source, { program }).items.some((i) => i.label === "template"), source).toBe(false);
     }
+  });
+
+  it.each([
+    ["a stream's template", "stream {\n    template.bubble", "limits this template to lines"],
+    ["a cast's template", "cast {\n    template.actor", "template"],
+  ])("describes #variant on a line that continues %s as on its own line (I-580)", async (_, head, wording) => {
+    const source = (gap: string) => `layout phone {\n  ${head}${gap}#variant=receive { text }\n  }\n}\n`;
+    const own = await hoverAt(source(" "), "#variant=receive");
+    expect(own?.value).toContain(wording);
+    expect(await hoverAt(source("\n      "), "#variant=receive")).toEqual(own);
   });
 
   it("describes template on hover", async () => {

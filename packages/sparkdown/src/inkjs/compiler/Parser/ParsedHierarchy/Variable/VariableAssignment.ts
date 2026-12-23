@@ -86,6 +86,7 @@ export class VariableAssignment extends ParsedObject {
   // defined type names when computing IMPLICIT parent types
   // (`as character` where `character` is never `define`d).
   public isDefineDeclaration: boolean = false;
+  public holdsStoreTable: boolean = false;
   // True for the synthetic declaration minted per `const` so constants
   // participate in normal global initialization (see
   // `Story.RegisterConstantGlobals`). Constants used to be inlined into every
@@ -132,6 +133,19 @@ export class VariableAssignment extends ParsedObject {
     }
 
     return "variable assignment";
+  }
+
+  override get authoredKind(): string {
+    if (this.isConstantDeclaration) {
+      return "const";
+    }
+    if (this.isDefineDeclaration || this.structDefinition !== null) {
+      return "define";
+    }
+    if (this.isNewTemporaryDeclaration) {
+      return "local";
+    }
+    return this.isGlobalDeclaration ? "store" : super.authoredKind;
   }
 
   get isDeclaration(): boolean {
@@ -314,7 +328,11 @@ export class VariableAssignment extends ParsedObject {
     // Initial var x = [intialValue] declaration, not re-assignment
     if (this.isGlobalDeclaration) {
       const variableReference = asOrNull(this.expression, VariableReference);
-      if (variableReference && !variableReference.isConstantReference) {
+      if (
+        variableReference &&
+        !variableReference.isConstantReference &&
+        !variableReference.readsVarargs
+      ) {
         this.Error(
           "A variable must be initialized to a number, string, boolean, constant, or divert target.",
           variableReference.diagnosticSource,
