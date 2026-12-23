@@ -65,6 +65,7 @@ import {
   enclosingNode,
   getFunctionBodyContent,
   nodeAfterAttributes,
+  nodeBeginsAt,
   offsetAt,
   rangeOf,
   readBlockAst,
@@ -98,7 +99,23 @@ function functionNode(
 ): SyntaxNode | null {
   const attributed = nodeAfterAttributes(func, source, FUNCTION_NODES, ctx);
   if (attributed !== undefined) return attributed;
-  return enclosingNode(source, offsetAt(func.location.begin, ctx), FUNCTION_NODES);
+  const at = offsetAt(func.location.begin, ctx);
+  const node = enclosingNode(source, at, FUNCTION_NODES);
+  return node && nodeBeginsAt(node, at, ctx) ? node : null;
+}
+
+function reportUnreadFunction(
+  func: AstExprFunction,
+  source: LuauSource,
+  ctx: LowerContext,
+): void {
+  const { from, to } = rangeOf(func.location, ctx);
+  if (source.errors.some((error) => offsetAt(error.location.begin, ctx) <= to)) return;
+  ctx.diagnostics?.push({
+    message: "This function cannot run here: its line is not read as a function.",
+    severity: ErrorType.Error,
+    source: makeSource(from, from + "function".length, ctx),
+  });
 }
 
 export function parameterNames(func: AstExprFunction): string[] {
@@ -776,7 +793,10 @@ export function lowerFunctionExpression(
     return null;
   }
   const node = functionNode(func, source, ctx);
-  if (!node) return null;
+  if (!node) {
+    reportUnreadFunction(func, source, ctx);
+    return null;
+  }
   const headerName = findHeaderName(node);
   if (headerName) {
     if (!followsLineEndingComma(node, ctx)) {
