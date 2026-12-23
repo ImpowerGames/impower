@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { File } from "../../src/compiler/types/programTypes";
@@ -248,6 +250,96 @@ describe("asset references in define bodies", () => {
     ]);
   });
 
+  it("warns on a typed name nothing supplies in a list, a table and a nested block (#3905)", () => {
+    const program = compile([
+      "define style.card {",
+      "  pictures = { image.missing }",
+      "  table = { mask = filteredimage.missing }",
+      "  layers { layeredimage.missing }",
+      "  direct = image.missing2",
+      "}",
+    ]);
+    expect(missing(program)).toEqual([
+      { message: "Cannot find image named `missing`", line: 1, from: 21, to: 28 },
+      { message: "Cannot find filteredimage named `missing`", line: 2, from: 33, to: 40 },
+      { message: "Cannot find layeredimage named `missing`", line: 3, from: 24, to: 31 },
+      { message: "Cannot find image named `missing2`", line: 4, from: 17, to: 25 },
+    ]);
+  });
+
+  it("checks every entry however deep it sits", () => {
+    const program = compile(
+      [
+        "define layeredimage.stack {",
+        "  assets = { image.backdrop, image.gone1; (image.gone2) }",
+        "}",
+        "define style.card {",
+        "  hover {",
+        "    mask = image.gone3",
+        "    layeredimage.stack",
+        "    image.gone4",
+        "    { cover = filteredimage.gone5 }",
+        "  }",
+        "  table = {",
+        "    { image.gone6 },",
+        '    ["key"] = layeredimage.gone7,',
+        "    next =",
+        "      image.gone8,",
+        "  }",
+        "}",
+      ],
+      [asset("backdrop.png")],
+    );
+    expect(missing(program).map((w) => [w.line, w.message])).toEqual([
+      [1, "Cannot find image named `gone1`"],
+      [1, "Cannot find image named `gone2`"],
+      [5, "Cannot find image named `gone3`"],
+      [7, "Cannot find image named `gone4`"],
+      [8, "Cannot find filteredimage named `gone5`"],
+      [11, "Cannot find image named `gone6`"],
+      [12, "Cannot find layeredimage named `gone7`"],
+      [14, "Cannot find image named `gone8`"],
+    ]);
+  });
+
+  it("leaves a nested name that is not a whole value, or belongs to a local, alone", () => {
+    const program = compile([
+      "define helper {",
+      "  table = { x = image.gone or 1, 1 or image.gone }",
+      "  function pick()",
+      "    local image = { shade = 1 }",
+      "    local copy = { image.shade }",
+      "    return copy",
+      "  end",
+      "}",
+    ]);
+    expect(missing(program)).toEqual([]);
+  });
+
+  it("accepts `image.none` as no picture, and only for that kind", () => {
+    const program = compile([
+      "define layeredimage.empty {",
+      "  assets = { image.none }",
+      "}",
+      "define filteredimage.plain {",
+      "  image = image.none",
+      "}",
+      "define style.card {",
+      "  pictures = { filteredimage.none }",
+      "}",
+    ]);
+    expect(missing(program)).toEqual([
+      { message: "Cannot find filteredimage named `none`", line: 7, from: 29, to: 33 },
+    ]);
+  });
+
+  it("finds no missing picture in the builtins", () => {
+    const text = readFileSync(resolve(__dirname, "../../src/compiler/builtins/builtins.sd"), "utf8");
+    expect(
+      missing(compile([text])).filter((w) => /^Cannot find (layered|filtered)?image /.test(w.message)),
+    ).toEqual([]);
+  });
+
   it("follows edits to the asset and to the reference across compiles", () => {
     let text = [
       "First beat.",
@@ -262,6 +354,10 @@ describe("asset references in define bodies", () => {
       "",
       "define filteredimage.typed {",
       "  image = filteredimage.warm",
+      "}",
+      "",
+      "define style.card {",
+      "  pictures = { filteredimage.warm }",
       "}",
       "",
       "Last beat.",
@@ -293,12 +389,18 @@ describe("asset references in define bodies", () => {
     expect(edit("define filteredimage.warm {", "define filteredimage.warmer {")).toEqual([
       { message: "Cannot find variable named `warm`", line: 7, from: 10, to: 14 },
       { message: "Cannot find filteredimage named `warm`", line: 11, from: 24, to: 28 },
+      { message: "Cannot find filteredimage named `warm`", line: 15, from: 29, to: 33 },
     ]);
-    expect(edit("First beat.", "First beat again.")).toHaveLength(2);
+    expect(edit("First beat.", "First beat again.")).toHaveLength(3);
     expect(edit("define filteredimage.warmer {", "define filteredimage.warm {")).toEqual([]);
     expect(edit("  image = warm\n", "  image = warm2\n")).toEqual([
       { message: "Cannot find variable named `warm2`", line: 7, from: 10, to: 15 },
     ]);
     expect(edit("  image = warm2\n", "  image = warm\n")).toEqual([]);
+    expect(edit("{ filteredimage.warm }", "{ filteredimage.cold }")).toEqual([
+      { message: "Cannot find filteredimage named `cold`", line: 15, from: 29, to: 33 },
+    ]);
+    expect(edit("{ filteredimage.cold }", "{ filteredimage.cold or 1 }")).toEqual([]);
+    expect(edit(" or 1", "")).toHaveLength(1);
   });
 });
