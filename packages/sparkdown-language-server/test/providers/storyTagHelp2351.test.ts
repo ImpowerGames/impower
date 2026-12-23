@@ -21,6 +21,9 @@ const LINES: [where: string, wrap: (text: string) => string][] = [
   ["a dialogue block", (text) => `scene start\n  ALICE:\n    ${text}\nend\n`],
   ["a choice", (text) => `scene start\n  choose\n    * ${text}\n  end\nend\n`],
   ["a choice's brackets", (text) => `scene start\n  choose\n    * Go [${text}]\n  end\nend\n`],
+  ["a story-text literal", (text) => "local line = @`" + text + "`\n"],
+  ["a one-line alternator's option", (text) => `scene start\n  cycle | ${text} | Bye end\nend\n`],
+  ["a glued alternator's option", (text) => `scene start\n  Hello <> cycle | ${text} | bye <> there.\nend\n`],
 ];
 
 let version = 0;
@@ -109,6 +112,8 @@ describe("story tag hover (I-2351)", () => {
   it("gives no tag hover inside a Luau string or raw text", async () => {
     expect(await hoverIn('scene start\n  Say {"<b>x</b>"} now\nend\n', "<b>")).toBeNull();
     expect(await hoverIn("scene start\n  Say `<b>x</b>` now\nend\n", "<b>")).toBeNull();
+    expect(await hoverIn('local line = @`Say {"<b>x</b>"} now`\n', "<b>")).toBeNull();
+    expect(await hoverIn("local line = `Say <b>x</b> now`\n", "<b>")).toBeNull();
   });
 });
 
@@ -158,6 +163,9 @@ describe("story tag completion (I-2351)", () => {
       "scene start\n  // note <@0\nend\n",
       "scene start\n  ALICE [<@0]: Hi.\nend\n",
       "scene start\n  Say `<@0b>` now\nend\n",
+      "local line = `Say <@0`\n",
+      "local line = @`Say {a <@0 b}`\n",
+      "scene start\n  cycle | Hi {a <@0 b} | Bye end\nend\n",
       "scene start\n  choose\n    * Say `<@0b>` now\n  end\nend\n",
     ];
     for (const source of sources) {

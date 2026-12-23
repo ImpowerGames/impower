@@ -38,6 +38,12 @@ const STORY_TEXT_CONTAINERS = new Set<SparkdownNodeName>([
   "ImplicitAction",
   "BlockDialogue",
   "InlineDialogue",
+  "LuauStoryTextLiteral",
+  "LuauStoryTextLiteral_content",
+  "LuauSparkdownAlternatorArm",
+  "LuauSparkdownAlternatorArm_content",
+  "LuauSparkdownInlineGluedAlternatorArm",
+  "LuauSparkdownInlineGluedAlternatorArm_content",
 ]);
 
 const STORY_TEXT_BARRIERS = new Set<SparkdownNodeName>([
@@ -53,6 +59,8 @@ const STORY_TEXT_BARRIERS = new Set<SparkdownNodeName>([
   "ChoiceOnlyRaw",
   "ChoiceInnerRaw",
   "Escape",
+  "ArmTag",
+  "ArmDivert",
 ]);
 
 type Read = (from: number, to: number) => string;
@@ -60,6 +68,9 @@ type Read = (from: number, to: number) => string;
 const storyTextStack = (tree: Tree, offset: number, read: Read) => {
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
   for (const node of stack) {
+    if (STORY_TEXT_CONTAINERS.has(node.name)) {
+      return stack;
+    }
     if (
       node.name.endsWith("Comment") ||
       node.name.startsWith("Luau") ||
@@ -69,9 +80,6 @@ const storyTextStack = (tree: Tree, offset: number, read: Read) => {
     }
     if (node.name === "TextCommand" && inPlainDefineKey(node.node, read)) {
       return null;
-    }
-    if (STORY_TEXT_CONTAINERS.has(node.name)) {
-      return stack;
     }
   }
   return null;
