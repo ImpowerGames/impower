@@ -184,11 +184,60 @@ describe("a property of a define written in a function", () => {
     ["a later value that reads a local", ["n = 1", "n = a"], "thing.n", "7"],
     ["a later bracketed key", ["n = a", '["n"] = 1'], "thing.n", "1"],
     ["a method", ["n = a", "function n() return 1 end"], "thing.n()", "1"],
+    ["a later property over a computed key", ["[key] = a", "n = 1"], "thing.n", "1"],
+    ["a later block over a computed key", ["[key] = a", "n { x = 1 }"], "thing.n.x", "1"],
+    ["a method over a computed key", ["[key] = a", "function n() return 1 end"], "thing.n()", "1"],
+    ["a later computed key of a global", ["n = a", "[shared] = 1"], "thing.n", "1"],
+    ["a computed key over an earlier property", ["n = 1", "[key] = a"], "thing.n", "7"],
+    ["the last of two computed keys", ["[key] = a", "[key] = 1"], "thing.n", "1"],
   ];
   for (const [name, members, read, expected] of REPEATS) {
     test(`gives a repeated name to ${name}`, (context) => {
-      const source = outer(["local a = v", "define thing {", ...members.map((line) => `  ${line}`), "}", `return ${read}`]);
+      const source = [
+        'store shared = "n"',
+        ...outer(["local a = v", 'local key = "n"', "define thing {", ...members.map((line) => `  ${line}`), "}", `return ${read}`]),
+      ];
       expect(run(source, context)).toEqual(got(`Got ${expected}.`));
+    });
+  }
+
+  test("keeps a property's changed value beside a computed key", (context) => {
+    const source = outer(
+      ['local key = "m"', "define thing {", "  [key] = v", "  store count = 0", "}", "thing.count = thing.count + 1", "return thing.count + thing.m"],
+      "outer(10)}, {outer(10)",
+    );
+    expect(run(source, context)).toEqual(got("Got 11, 12."));
+  });
+
+  test("evaluates a computed key once", (context) => {
+    const source = [
+      "store calls = 0",
+      "function named(k)",
+      "  calls = calls + 1",
+      "  return k",
+      "end",
+      ...outer(['local key = "m"', "define thing {", "  [named(key)] = v", "  n = 1", "}", "return thing.m + calls * 10"]),
+    ];
+    expect(run(source, context)).toEqual(got("Got 17."));
+  });
+
+  for (const [name, table] of [
+    ["a computed key", "[key] = image.sky"],
+    ["an operator", "slot = image.sky, count = v + 1"],
+    ["a table that reads a local", "slot = image.sky, inner = { v, -v }"],
+  ] as const) {
+    test(`keeps a reference in a table with ${name}`, (context) => {
+      const source = [
+        "define robot { }",
+        ...outer([
+          'local key = "slot"',
+          "define robot.rob {",
+          `  n = { ${table} }`,
+          "}",
+          'return robot.rob.n.slot["$type"] .. robot.rob.n.slot["$name"]',
+        ]),
+      ];
+      expect(run(source, context)).toEqual(got("Got imagesky."));
     });
   }
 

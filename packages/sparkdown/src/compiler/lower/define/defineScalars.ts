@@ -39,6 +39,7 @@ import {
 } from "../../typecheck/luau/Ast";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
 import { isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
+import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { PartsExpression, pieceObjects, staticStoryParts } from "../display/partObjects";
 import { pathNames } from "../expression/lowerExpression";
@@ -217,10 +218,16 @@ export function withoutReadsOf(expr: Expression, names: ReadonlySet<string>): Ex
   return entries.length > 0 ? new ObjectExpression(entries) : null;
 }
 
-export function withStructRefs(
-  expr: Expression | null,
-  variables: ReadonlySet<string> = new Set(),
-): Expression | null {
+export function withStructRefsOnLine(expr: Expression, locals: ReadonlySet<string>): Expression {
+  if (expr instanceof VariableReference && readsOneOf(expr, locals)) return expr;
+  if (!(expr instanceof ObjectExpression) || expr.entries.length === 0) return withStructRefs(expr) ?? expr;
+  return new ObjectExpression(
+    expr.entries.map((entry) => new ObjectExpressionEntry(entry.key, withStructRefsOnLine(entry.value, locals))),
+    expr.spreadsLast,
+  );
+}
+
+export function withStructRefs(expr: Expression | null): Expression | null {
   if (expr instanceof NumberExpression) {
     return new NumberExpression(expr.value, expr.subtype);
   }
@@ -232,7 +239,6 @@ export function withStructRefs(
     return parts ? new PartsExpression(pieceObjects(parts)) : null;
   }
   if (expr instanceof VariableReference) {
-    if (readsOneOf(expr, variables)) return new VariableReference(expr.pathIdentifiers);
     const path = structRefPath(expr);
     return (
       path &&
@@ -246,7 +252,7 @@ export function withStructRefs(
     const entries: ObjectExpressionEntry[] = [];
     for (const entry of expr.entries) {
       const key = entry.key instanceof Expression ? withStructRefs(entry.key) : entry.key;
-      const value = withStructRefs(entry.value, variables);
+      const value = withStructRefs(entry.value);
       if (
         !(key instanceof StringExpression || typeof key === "string" || typeof key === "number") ||
         !value
@@ -329,6 +335,8 @@ export function contextValueToExpression(value: unknown): Expression {
   }
   return new ObjectExpression([]);
 }
+
+export const OPEN_MARK: SparkdownNodeName = "LuauDefineOpenMark";
 
 export const BLOCK_SEPARATORS = nodeNameSet([
   "LuauCommaSeparator",
@@ -417,6 +425,14 @@ export function modifiersOf(
     scope: scopeNode ? ctx.read(scopeNode.from, scopeNode.to).trim() : "",
     access: accessNode ? ctx.read(accessNode.from, accessNode.to).trim() : "",
   };
+}
+
+export const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
+
+export function skipSiblingThrough<N extends SyntaxNodeLike>(first: N, end: number): N {
+  let last: SyntaxNodeLike = first;
+  while (last.nextSibling && last.nextSibling.from < end) last = last.nextSibling;
+  return last as N;
 }
 
 const UNSEPARATED_FIELDS = "Put `,` or `;` between fields written on the same line.";

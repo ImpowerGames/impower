@@ -1,5 +1,13 @@
 import { type SyntaxNode } from "@lezer/common";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
+import {
+  ObjectExpression,
+  ObjectExpressionEntry,
+} from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
+import {
+  StashAndRereadExpression,
+  StashedTempReadExpression,
+} from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/StashAndRereadExpression";
 import { DefineTableExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefineTableExpression";
 import { StorePropertyAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/StorePropertyAssignment";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
@@ -15,7 +23,7 @@ import { readLuauExpression } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import { readsLocalAt } from "../expression/bindings";
 import { freeVariables } from "../expression/lowerFunction";
-import { VARARGS_LOCAL_NAME } from "../luau/functionBindings";
+import { VARARGS_LOCAL_NAME, syntheticId } from "../luau/functionBindings";
 import { documentText } from "../luau/luauAst";
 
 function propertyReads(property: SyntaxNode, ctx: LowerContext): Set<string> {
@@ -55,5 +63,20 @@ export const storeDefineProperty = (
   declaration: VariableAssignment,
   key: Expression,
   value: Expression,
-): StorePropertyAssignment =>
-  new StorePropertyAssignment(new DefineTableExpression(declaration), key, value);
+  keptKeys: readonly Expression[],
+  property: SyntaxNode,
+  ctx: LowerContext,
+): StorePropertyAssignment => {
+  if (keptKeys.length === 0) {
+    return new StorePropertyAssignment(new DefineTableExpression(declaration), key, value);
+  }
+  const temp = `__pa_key_${syntheticId(property.from, ctx)}`;
+  const kept = new ObjectExpression(
+    keptKeys.map((name) => new ObjectExpressionEntry(name, new ObjectExpression([]))),
+  );
+  const table = new DefineTableExpression(declaration, {
+    kept,
+    key: new StashAndRereadExpression(key, temp),
+  });
+  return new StorePropertyAssignment(table, new StashedTempReadExpression(temp), value);
+};

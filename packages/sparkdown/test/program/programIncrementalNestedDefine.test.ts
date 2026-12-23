@@ -43,6 +43,7 @@ describe("a declaration nested in a block or a function, compiled incrementally"
     ["a define in a const's function whose method captures its parameter", ["const outer = function(k)", "  define header {", "    function get() return k end", "  }", "  return header", "end", ...inScene([])]],
     ["a define whose property reads a function's local", inScene(["& local f = function()", "  local k = 2", "  define header {", "    n = k", "  }", "end"])],
     ["a define in a named function whose property reads its parameter", ["function outer(k)", "  define header {", "    n { m = k, j = 1 }", "  }", "end", ...inScene([])]],
+    ["a define in a named function whose bracketed key reads its parameter", ["function outer(k)", "  define header {", "    [k] = 1", "    n = 2", "  }", "end", ...inScene([])]],
     ["a const holding a function", inScene(["if trust > 2 then", "  const LIMIT = function(n) return n end", "end"])],
     ["a store holding a function", inScene(["if trust > 2 then", "  store saved = function(n) return n end", "end"])],
   ])("builds %s and matches the cold compile after an edit in another scene", (_, rest) => {

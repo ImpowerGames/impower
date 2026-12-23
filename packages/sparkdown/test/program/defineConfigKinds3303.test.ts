@@ -312,7 +312,7 @@ describe("the editor's readers of a define of the six kinds", () => {
   });
 
   it("a parenthesised key in a define of another kind is a plain key with no selector warnings", () => {
-    const messages = Object.values(compiled("define character.hero {", "  (@foo) = 1", "  (a, @theme(x)) = 2", "}").program.diagnostics ?? {})
+    const messages = Object.values(compiled("define character.hero {", "  declare (@foo) = 1", "  declare (a, @theme(x)) = 2", "}").program.diagnostics ?? {})
       .flat()
       .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
     expect(messages.filter((m) => m.includes("@foo") || m.includes("@theme"))).toEqual([]);

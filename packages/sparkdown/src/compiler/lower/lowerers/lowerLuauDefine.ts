@@ -34,13 +34,16 @@ import type { LowerContext } from "../context";
 import { localsReadByProperty, storeDefineProperty } from "../define/defineLocals";
 import { lowerDefineMethod } from "../define/defineMethods";
 import {
+  lowerPropertyKeyAgain,
   readPropertyDefinition,
   reportDefineProperty,
   reportDefineStatement,
   reportStoryTextDirectives,
+  reportUnreadLine,
 } from "../define/defineProperties";
 import {
   BLOCK_SEPARATORS,
+  OPEN_MARK,
   type DefineProperty,
   coerceScalarLiteral,
   expressionToContextValue,
@@ -50,7 +53,9 @@ import {
   nameExpression,
   propertyValuesOf,
   reportUnseparated,
+  skipSiblingThrough,
   withStructRefs,
+  withStructRefsOnLine,
   withoutReadsOf,
 } from "../define/defineScalars";
 import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
@@ -88,30 +93,40 @@ function collectDefineMembers(
   while (child) {
     if (BLOCK_SEPARATORS.has(child.name)) {
       openLine = null;
+    } else if (child.name === OPEN_MARK) {
+      if (openLine === ctx.lineNumber(child.from)) reportUnseparated(child, ctx);
+      openLine = ctx.lineNumber(child.to);
+      child = child.nextSibling;
+      continue;
     } else if (child.name === "LuauPropertyDefinition") {
       if (body && openLine === ctx.lineNumber(child.from)) reportUnseparated(child, ctx);
-      const valuesOf = propertyValuesOf(child, ctx);
-      const readEnd = inBody(child) ? reportDefineProperty(child, ctx, structureErrors, valuesOf) : null;
-      const prop = hasName ? readPropertyDefinition(child, ctx, readEnd !== null, valuesOf) : null;
-      if (prop) properties.push(prop);
-      const end = prop
-        ? prop.value
-          ? rangeOf(prop.value.expr.location, ctx).to
-          : child.to
-        : readEnd;
-      if (end !== null) {
-        while (child.nextSibling && child.nextSibling.from < end) child = child.nextSibling;
-      }
-      openLine = fieldEndLine(child.from, Math.max(end ?? child.to, child.to), ctx);
+      const read = readDefineProperty(child, hasName, inBody(child), ctx, structureErrors);
+      if (read.property) properties.push(read.property);
+      if (read.end !== null) child = skipSiblingThrough(child, read.end);
+      openLine = fieldEndLine(child.from, Math.max(read.end ?? child.to, child.to), ctx);
       child = child.nextSibling;
       continue;
     } else if (!isTrivia(child)) {
       openLine = null;
     }
-    child = collectDefineMethodOrStatement(child, inBody, methodNodes, ctx, structureErrors);
+    child = collectDefineMethodOrStatement(child, inBody, methodNodes, ctx, structureErrors, content.to);
     child = child.nextSibling;
   }
   return { properties, methodNodes };
+}
+
+function readDefineProperty(
+  child: SyntaxNode,
+  hasName: boolean,
+  reports: boolean,
+  ctx: LowerContext,
+  structureErrors: InkDiagnostic[],
+): { property: DefineProperty | null; end: number | null } {
+  const valuesOf = propertyValuesOf(child, ctx);
+  const readEnd = reports ? reportDefineProperty(child, ctx, structureErrors, valuesOf) : null;
+  const property = hasName ? readPropertyDefinition(child, ctx, readEnd !== null, valuesOf) : null;
+  if (!property) return { property, end: readEnd };
+  return { property, end: property.value ? rangeOf(property.value.expr.location, ctx).to : child.to };
 }
 
 function collectDefineMethodOrStatement(
@@ -120,6 +135,7 @@ function collectDefineMethodOrStatement(
   methodNodes: { name: string; node: SyntaxNode }[],
   ctx: LowerContext,
   structureErrors: InkDiagnostic[],
+  contentTo: number,
 ): SyntaxNode {
   if (isDefineMethodCall(child, (pos) => ctx.lineNumber(pos))) {
     return inBody(child) ? reportDefineStatement(child, ctx, structureErrors, true) : child;
@@ -141,15 +157,17 @@ function collectDefineMethodOrStatement(
     }
     return child;
   }
-  if (inBody(child) && isDefineStatementStart(child, (pos) => ctx.lineNumber(pos))) {
+  if (!inBody(child) || isTrivia(child) || BLOCK_SEPARATORS.has(child.name)) return child;
+  if (isDefineStatementStart(child, (pos) => ctx.lineNumber(pos))) {
     return reportDefineStatement(child, ctx, structureErrors);
   }
-  return child;
+  return reportUnreadLine(child, contentTo, ctx);
 }
 
 interface LineProperty {
   key: Expression;
   value: Expression;
+  keptKeys: Expression[];
   node: SyntaxNode;
 }
 
@@ -161,12 +179,23 @@ function splitLineProperties(
   const initial: DefineProperty[] = [];
   const onLine: LineProperty[] = [];
   const read = new Set<string>();
+  const localsOf = properties.map((prop) => localsReadByProperty(prop.node, ctx));
+  const keptKeysAfter = (prop: DefineProperty, index: number): Expression[] => {
+    const later = properties.filter(
+      (other, at) => at > index && localsOf[at]!.size === 0 && (prop.key || other.key),
+    );
+    const keys = later.map((other) =>
+      other.key ? lowerPropertyKeyAgain(other.node, ctx) : nameExpression(other.name, other.nameBytes),
+    );
+    if (prop.key) keys.push(...methodNodes.map((method) => nameExpression(method.name)));
+    return keys.filter((key) => key !== null);
+  };
   const isWrittenAgain = (prop: DefineProperty, index: number) =>
     !prop.key &&
     (methodNodes.some((method) => method.name === prop.name) ||
       properties.some((later, at) => at > index && !later.key && later.name === prop.name));
   for (const [index, prop] of properties.entries()) {
-    const locals = localsReadByProperty(prop.node, ctx);
+    const locals = localsOf[index]!;
     if (locals.size === 0) {
       initial.push(prop);
       continue;
@@ -177,7 +206,8 @@ function splitLineProperties(
     if (start) initial.push({ ...prop, expr: start, value: null });
     onLine.push({
       key: prop.key ?? nameExpression(prop.name, prop.nameBytes),
-      value: withStructRefs(prop.expr, locals) ?? prop.expr,
+      value: withStructRefsOnLine(prop.expr, locals),
+      keptKeys: keptKeysAfter(prop, index),
       node: prop.node,
     });
   }
@@ -352,8 +382,8 @@ export function lowerLuauDefine(
     isGlobalDeclaration: true,
     isDefineDeclaration: true,
   });
-  const stores = onLine.map(({ key, value, node }) => {
-    const store = storeDefineProperty(declaration, key, value);
+  const stores = onLine.map(({ key, value, keptKeys, node }) => {
+    const store = storeDefineProperty(declaration, key, value, keptKeys, node, ctx);
     stampDebugMetadata([store], node.from, node.to, ctx);
     return store;
   });

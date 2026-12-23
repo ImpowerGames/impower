@@ -1,5 +1,17 @@
 export { collectLayerNames } from "./collectLayerNames";
 export { finishedProgramView } from "./programView";
 export { getExpectedSelectorTypes } from "./getExpectedSelectorTypes";
+export {
+  hasFixedFields,
+  isRecursiveType,
+  definedValue,
+  knownDefinitionProperties,
+  knownProperty,
+  suggestedProperty,
+  type KnownDefinitionProperties,
+  type KnownProperty,
+  type PropertyOwner,
+  type PropertySuggestion,
+} from "./tables/definitionProperties";
 export { picturedCharacters } from "./picturedCharacters";
 export { resolveSelector } from "./resolveSelector";

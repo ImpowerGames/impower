@@ -174,6 +174,7 @@ export const propertyKeyNode = ((property: LinkedNode): LinkedNode | null => {
 }) as NodeStep;
 
 const PROPERTY_VALUE_ENDS = nodeNameSet([
+  "LuauDefineOpenMark",
   "LuauDefineBlock",
   "LuauCommaSeparator",
   "LuauSemicolonSeparator",
@@ -239,14 +240,20 @@ function blockExpressions(block: SyntaxNode): SyntaxNode[][] {
   return found;
 }
 
+export function bracketKeyNode(property: SyntaxNode): SyntaxNode | null {
+  const content = findChildByName(property, "LuauPropertyDefinition_content");
+  const blockAssignment = content ? findChildByName(content, "LuauDefineBlockAssignment") : null;
+  const keyed = blockAssignment
+    ? findChildByName(blockAssignment, "LuauDefineBlockAssignment_begin")
+    : content && findChildByName(content, "LuauBracketKeyAssignment");
+  return keyed ? (getDescendent("LuauTableIndexDeclaration", keyed) ?? null) : null;
+}
+
 export function propertyExpressions(property: SyntaxNode): SyntaxNode[][] {
   const content = findChildByName(property, "LuauPropertyDefinition_content");
   if (!content) return [];
   const blockAssignment = findChildByName(content, "LuauDefineBlockAssignment");
-  const keyed = blockAssignment
-    ? findChildByName(blockAssignment, "LuauDefineBlockAssignment_begin")
-    : findChildByName(content, "LuauBracketKeyAssignment");
-  const index = keyed ? getDescendent("LuauTableIndexDeclaration", keyed) : null;
+  const index = bracketKeyNode(property);
   const found = index ? [containerValueNodes(index)] : [];
   if (blockAssignment) {
     const inner = findChildByName(blockAssignment, "LuauDefineBlockAssignment_content");
@@ -308,6 +315,27 @@ export function isDefineStatementStart(child: SyntaxNodeLike, lineOf: (pos: numb
   if (child.name === "LuauMethodDefinition") return isDefineMethodCall(child, lineOf);
   return DEFINE_STATEMENT_STARTS.has(child.name) || REASSIGNMENT_NAMES.has(child.name) || UNREAD_TOKENS.has(child.name);
 }
+
+export function dottedKeyNodes(statement: SyntaxNodeLike): SyntaxNodeLike[] | null {
+  if (!REASSIGNMENT_NAMES.has(statement.name)) return null;
+  const path = getDescendent("LuauAccessPath", statement as LinkedNode);
+  const content = path ? findChildByName(path, "LuauAccessPath_content") : null;
+  const keys: SyntaxNodeLike[] = [];
+  for (let part = content?.firstChild ?? null; part; part = part.nextSibling) {
+    if (part.name !== "LuauAccessPart") continue;
+    const holder = part.firstChild?.name;
+    const nameNode = holder === "LuauVariable" ? "LuauVariableName" : holder === "LuauPropertyAccessor" ? "LuauPropertyName" : null;
+    const key = nameNode ? getDescendent(nameNode, part as LinkedNode) : null;
+    if (!key) return null;
+    keys.push(key);
+  }
+  return keys.length > 1 ? keys : null;
+}
+
+export const LIST_ITEM = "";
+
+export const nestedBlocks = (keys: readonly string[], inner: string): string =>
+  keys.reduceRight((inside, key) => (key === LIST_ITEM ? `{ ${inside} }` : `${key} { ${inside} }`), inner);
 
 export function readsDefineStatement(start: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
   return !finishesReadLine(start, read);
@@ -410,8 +438,8 @@ export function readsDefineProperty(property: SyntaxNodeLike): boolean {
 const PROPERTY_OPERATORS: ReadonlySet<string> = new Set(["LuauAssignmentOperator", "LuauPropertyColonOperation_begin"]);
 
 const READ_ELSEWHERE = nodeNameSet([
-  "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineBlockAssignment", "LuauDefineKeywordKey", "LuauAccessModifier",
-  "LuauHyphenatedKeyAssignment",
+  "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineBlockAssignment", "LuauDefineKeywordKey", "LuauDeclareModifier",
+  "LuauAccessModifier", "LuauHyphenatedKeyAssignment",
 ]);
 
 const PROPERTY_VALUE_TRIVIA = nodeNameSet([
