@@ -290,7 +290,7 @@ view main {
 
 An ordinary element marked `#clear` beside a stream lasts one line, whether or not that line's entry stays in the stream. To keep a speaker's picture up for as long as their message, put it in a cast.
 
-`#clear` takes a value in `{ }`, as any prop does, in each of the three places. The value is read when a line shows: `true` empties the content at that line, as a plain `#clear` does, and `false` or nil keeps it.
+`#clear` takes a value in `{ }`, as any prop does, in each of the three places. The value is read when a line shows: `true` empties the content at that line, as a plain `#clear` does, and `false` or nil keeps it. Any other value keeps it too, and is reported while the game runs, as a warning in the Problems panel.
 
 ```sparkdown
 store narration_stays = false

@@ -23,6 +23,7 @@ const PROPS_GUIDE =
 export const CLEAR_PROP_DOCUMENTATION = [
   "With `#clear`, this element's content lasts as long as the line that put it there is on screen. The next line that writes to the element replaces its content, and the next line that does not empties it.",
   "Without `#clear`, the element keeps its content until something replaces it or the script hides it.",
+  "A value in `{ }`, such as `#clear={flag}`, is read when each line shows: `true` empties the content at that line, and `false` or nil keeps it.",
   `[Props](${PROPS_GUIDE})`,
 ].join("\n\n");
 

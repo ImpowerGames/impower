@@ -54,6 +54,19 @@ describe("#clear in the editor (I-2732)", () => {
     expect(hover?.value).toContain("Without `#clear`");
   });
 
+  test.each([
+    ["an element", "portrait #clear={flag} { image }", "`true` empties the content at that line"],
+    ["an element, in quotes", 'portrait #clear="{flag}" { image }', "`true` empties the content at that line"],
+    ["an element with a prop after it", "portrait #clear={flag} #gap=4 { image }", "`true` empties the content at that line"],
+    ["a stream", "stream #clear={flag} { template { text } }", "`true` empties the stream"],
+  ])("hover over a live #clear on %s describes the value it takes (I-3762)", async (_place, head, sentence) => {
+    const source = `store flag = true\nview main {\n  stage {\n    ${head}\n  }\n}\n`;
+    const hover = await hoverAt(source, "clear");
+    expect(hover?.marked).toBe("#clear");
+    expect(hover?.value).toContain(sentence);
+    expect((await hoverAt(source, "flag}"))?.value ?? "").not.toContain(sentence);
+  });
+
   test("hover over another prop is not the #clear description", async () => {
     const source = "view main {\n  stage {\n    portrait #gap=4 { image }\n  }\n}\n";
     const hover = await hoverAt(source, "gap");
