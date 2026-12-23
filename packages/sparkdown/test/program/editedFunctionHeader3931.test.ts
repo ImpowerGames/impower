@@ -111,19 +111,37 @@ describe("an edit to a function's parameters reports what a new compile of the t
     const s = programSession(
       script(
         "function outer(value)",
-        "  local function inner(table)",
+        "  local function inner(math)",
         ...UNREAD.map((line) => `  ${line}`),
-        "    print(table.x)",
+        "    print(math)",
         "    return value",
         "  end",
         "  return inner",
         "end",
       ),
     );
-    const missing = "9:11 Cannot find item or path named `table.x`";
-    s.edit("inner(table)", "inner(list)");
+    const missing = "9:11 Cannot find variable named `math`";
+    s.edit("inner(math)", "inner(list)");
     expect(expectSameAsNewCompile(s)).toContain(missing);
-    s.edit("inner(list)", "inner(table)");
+    s.edit("inner(list)", "inner(math)");
+    expect(expectSameAsNewCompile(s)).not.toContain(missing);
+  });
+
+  it("a parameter of a define's method", () => {
+    const s = programSession(
+      script(
+        "define foo with",
+        "  function bar(self, n)",
+        ...UNREAD.map((line) => `  ${line}`),
+        "    print(n)",
+        "  end",
+        "end",
+      ),
+    );
+    const missing = "9:11 Cannot find variable named `n`";
+    s.edit("self, n", "self, m");
+    expect(expectSameAsNewCompile(s)).toContain(missing);
+    s.edit("self, m", "self, n");
     expect(expectSameAsNewCompile(s)).not.toContain(missing);
   });
 
