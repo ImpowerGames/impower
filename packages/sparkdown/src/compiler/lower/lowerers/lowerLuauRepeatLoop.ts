@@ -32,6 +32,23 @@ const REPEAT_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
 
 const REPEAT_NODES = nodeNameSet(["LuauRepeatLoop", "LuauSparkdownRepeatLoop", "LuauSparkdownExplicitRepeatLoop"]);
 
+const BEGINS_NO_STATEMENT_OR_VALUE: ReadonlySet<string> = new Set([
+  "=",
+  "~",
+  "!",
+  "+",
+  "-",
+  "*",
+  "/",
+  "%",
+  "^",
+  ",",
+  ":",
+  ")",
+  "]",
+  "}",
+]);
+
 export function lowerLuauRepeatLoop(
   stat: AstStatRepeat,
   site: StatementSite,
@@ -49,7 +66,13 @@ export function lowerLuauRepeatLoop(
   const following = nextTokenOnLine(test.end, ctx);
   if (
     !condExpr ||
-    testHasSyntaxError(site.source, test, following ?? test.end)
+    testHasSyntaxError(
+      site.source,
+      test,
+      following && BEGINS_NO_STATEMENT_OR_VALUE.has(following.text)
+        ? following.at
+        : undefined,
+    )
   ) {
     return {};
   }
@@ -72,7 +95,7 @@ export function lowerLuauRepeatLoop(
     untilKeyword.from,
   );
   extendStatement(ctx, condition?.to ?? untilKeyword.to);
-  if (following) extendStatement(ctx, offsetAt(following, ctx) + 1);
+  if (following) extendStatement(ctx, offsetAt(following.at, ctx) + 1);
   const bodyStatements = lowerStatements(
     bodyContent,
     ctx,
