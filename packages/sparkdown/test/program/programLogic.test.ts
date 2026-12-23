@@ -1090,7 +1090,7 @@ const SHOWS: Record<keyof typeof SCRIPTS, string[]> = {
   "tables and properties": ["Table 3 30 7 zed 2 1."],
   "globals of every kind": ["Globals 4 Ann 6 Hero."],
   "a generic for over a table": ["Item 1 5.", "Item 2 6.", "Total 3."],
-  "a match with keyed and keyless arms": ["Bee.", "1 = Uno."],
+  "a match with keyed and keyless arms": ["Bee.", "Dos."],
   "a scene with logic": ["Visit 1.", "Step 1.", "Step 2."],
 };
 
