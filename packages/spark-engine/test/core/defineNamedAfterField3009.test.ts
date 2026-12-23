@@ -115,11 +115,14 @@ define widget.other {
   });
 
   test("a game whose ease is named `parameters` starts", async () => {
-    const harness = createHarness(`define ease.parameters {
+    const start = async () => {
+      const harness = createHarness(`define ease.parameters {
   method = "linear"
 }
 ${SCENE}`);
-    await harness.ready;
-    expect(harness.game.context["ease"]?.["$default"]?.["parameters"]).toBeDefined();
+      await harness.ready;
+      return harness.game.context["ease"]?.["$default"]?.["parameters"] !== undefined;
+    };
+    await expect(start()).resolves.toBe(true);
   }, 120_000);
 });

@@ -3,8 +3,10 @@ import { continueBeats, makeRuntimeStoryFromSource, type RecordingContext } from
 
 const textsOf = (source: string, context: RecordingContext) => {
   const { story, errorMessages } = makeRuntimeStoryFromSource(source, context);
+  const errors = [...errorMessages];
+  story.onError = (message: string) => errors.push(message);
   const texts = continueBeats(story).map(({ text }) => text.trim());
-  expect(errorMessages).toEqual([]);
+  expect(errors).toEqual([]);
   return texts;
 };
 
