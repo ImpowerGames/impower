@@ -59,6 +59,33 @@ describe.each(MODES)("a builtin's name in an %s compile", (_mode, seeded) => {
     }
   });
 
+  test("a store named after a builtin type root the script adds to reports once", () => {
+    expect(
+      compiled(`define color.slate9 {\n  value = "#fff"\n}\nstore color = 1\n${START}`, seeded),
+    ).toEqual([builtin("3:6-3:11", "color")]);
+  });
+
+  test.each(["store", "const"])("a %s declared twice under a builtin's name reports each once", (keyword) => {
+    const second =
+      keyword === "store" ? builtin("1:6-1:11", "color") : duplicate("1:6-1:11", "color", "const", 1);
+    expect(compiled(`${keyword} color = 1\n${keyword} color = 2\n${START}`, seeded).sort()).toEqual([
+      builtin("0:6-0:11", "color"),
+      second,
+    ]);
+  });
+
+  test("a duplicate named after a builtin type that is no global gives no warning beside the error", () => {
+    const warning =
+      "0:6-0:12 'script' is a reserved builtin type/namespace. The bare name now refers to this variable, which will break 'script.<member>' access — rename this variable.";
+    expect(compiled(`const script = 1\nconst script = 2\n${START}`, seeded).sort()).toEqual([
+      warning,
+      duplicate("1:6-1:12", "script", "const", 1),
+    ]);
+    expect(compiled(`${START}scene script\nend\nstore script = 1\n`, seeded)).toEqual([
+      duplicate("5:6-5:12", "script", "scene", 4),
+    ]);
+  });
+
   test("a builtin instance or root may be overridden, and a second override of a root is a duplicate", () => {
     expect(compiled(`define color.slate80 {\n  value = "#fff"\n}\n${START}`, seeded)).toEqual([]);
     const root = "define game {\n  x = 1\n}\n";
@@ -156,6 +183,19 @@ describe("two kinds of declaration share a name", () => {
     ["a label, then a store", "scene start\n  label foo\n  Hi.\nend\nstore foo = 1\n", duplicate("4:6-4:9", "foo", "label", 2)],
   ])("%s", (_name, text, expected) => {
     expect(compiled(text)).toEqual([expected]);
+  });
+
+  test.each<[string, string, string[]]>([
+    ["a store, then two scenes", `store X = 1\n${scene}${scene}`, [duplicate("4:6-4:7", "X", "store", 4), duplicate("7:6-7:7", "X", "scene", 5)]],
+    ["two scenes, then a store", `${scene}${scene}store X = 1\n`, [duplicate("6:6-6:7", "X", "scene", 4), duplicate("9:6-9:7", "X", "scene", 4)]],
+    ["two functions, then a const", `${fn}${fn}const X = 1\n`, [duplicate("6:9-6:10", "X", "function", 4), duplicate("9:6-9:7", "X", "function", 4)]],
+    ["a store, then two consts", `store X = 1\nconst X = 1\nconst X = 2\n`, [duplicate("4:6-4:7", "X", "store", 4), duplicate("5:6-5:7", "X", "const", 5)]],
+    ["a const, a define and a function", `const X = 1\n${define}${fn}`, [duplicate("4:7-4:8", "X", "const", 4), duplicate("7:9-7:10", "X", "const", 4)]],
+    ["two stores, then a const", "store X = 1\nstore X = 2\nconst X = 3\n", [duplicate("4:6-4:7", "X", "store", 4), duplicate("5:6-5:7", "X", "store", 4)]],
+    ["two defines, then a const", `${define}${define}const X = 1\n`, [duplicate("6:7-6:8", "X", "define", 4), duplicate("9:6-9:7", "X", "define", 4)]],
+    ["a label, then two scenes", `scene q\n  label X\n  Hi.\nend\n${scene}${scene}`, [duplicate("7:6-7:7", "X", "label", 5), duplicate("10:6-10:7", "X", "scene", 8)]],
+  ])("%s: each later name reports once", (_name, text, expected) => {
+    expect(compiled(`${START}${text}`).sort()).toEqual([...expected].sort());
   });
 
   test("a store after two consts of its name is compared with the first", () => {

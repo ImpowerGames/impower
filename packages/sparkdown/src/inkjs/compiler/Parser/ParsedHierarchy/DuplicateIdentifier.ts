@@ -1,4 +1,4 @@
-import type { DiagnosticDetail } from "../../../../compiler/types/Error";
+import { DUPLICATE_NAME_CODE } from "../../../../compiler/types/diagnosticTypes";
 import type { ParsedObject } from "./Object";
 
 export type NamedDeclaration = Pick<
@@ -30,13 +30,11 @@ export function reportDuplicateIdentifier<
   first,
   second,
   raiser,
-  detail,
 }: {
   name: string;
   first: A;
   second: B;
   raiser: ParsedObject;
-  detail?: DiagnosticDetail;
 }): A | B {
   const swapped =
     !first.isPreludeDeclaration &&
@@ -52,7 +50,7 @@ export function reportDuplicateIdentifier<
     later.identifier?.debugMetadata ? later.identifier : later.debugMetadata,
     false,
     raiser,
-    detail,
+    { code: DUPLICATE_NAME_CODE },
   );
   if (later.identifier) {
     later.identifier.alreadyHadError = true;

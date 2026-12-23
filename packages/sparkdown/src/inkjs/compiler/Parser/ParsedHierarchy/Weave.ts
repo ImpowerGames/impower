@@ -253,7 +253,10 @@ export class Weave extends ParsedObject {
         if (otherContentWithName && otherContentWithName !== weavePoint) {
           reportDuplicateIdentifier({
             name: weavePointName,
-            first: otherContentWithName,
+            first:
+              otherContentWithName instanceof FlowBase
+                ? otherContentWithName.firstOfName
+                : otherContentWithName,
             second: weavePoint as unknown as ParsedObject,
             raiser: this,
           });

@@ -213,6 +213,10 @@ export class Story extends FlowBase {
   );
   protected _firstConstants: Map<string, ConstantDeclaration> =
     new RecordingMap(() => "consts");
+  public firstConstantNamed(name: string): ConstantDeclaration | undefined {
+    return this._firstConstants.get(name);
+  }
+
   public externals: Map<string, ExternalDeclaration> = new RecordingMap(
     () => "externals",
   );
@@ -1087,11 +1091,11 @@ export class Story extends FlowBase {
       symbolType !== SymbolType.Temp
     ) {
       if (obj instanceof Stitch) {
-        collides(knotOrFunction, obj);
+        collides(knotOrFunction.firstOfName, obj);
       } else if (
         !(obj instanceof FlowBase && obj.parent === knotOrFunction.parent)
       ) {
-        collides(obj, knotOrFunction);
+        collides(obj, knotOrFunction.firstOfName);
       }
       return;
     }
@@ -1167,7 +1171,7 @@ export class Story extends FlowBase {
 
     // Global variable collision
     const constDecl =
-      (identifier?.name && this._firstConstants.get(identifier.name)) || null;
+      (identifier?.name && this.firstConstantNamed(identifier.name)) || null;
     if (
       constDecl &&
       !(obj instanceof ConstantDeclaration) &&

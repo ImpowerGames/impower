@@ -222,9 +222,9 @@ export function validateDefineTypeShadow(
   if (!ctx.diagnostics) return;
   const trimmed = name.trim();
   const isInDocumentType = ctx.defineTypeNames?.has(trimmed) ?? false;
-  const isBuiltinType = !isInDocumentType && (ctx.builtinTypeNames?.has(trimmed) ?? false);
+  const isBuiltinType = ctx.builtinTypeNames?.has(trimmed) ?? false;
   if (!isInDocumentType && !isBuiltinType) return;
-  const message = isBuiltinType
+  const message = !isInDocumentType
     ? `'${trimmed}' is a reserved builtin type/namespace. The bare name now ` +
       `refers to this variable, which will break '${trimmed}.<member>' access — ` +
       `rename this variable.`
