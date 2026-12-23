@@ -577,6 +577,10 @@ describe("checking a port against the manifest", () => {
       [{ setup: "cyclicUnion" }, /setup must list/],
       [{ sourceTypes: { "game/Other": "script" } }, /sourceTypes must give the check's modules one of/],
       [{ sourceTypes: { MainModule: "text" } }, /sourceTypes must give the check's modules one of/],
+      [
+        { moduleSources: Object.defineProperty({}, "game/B", { value: "return 1" }), sourceTypes: { "game/B": "module" } },
+        /sourceTypes must give the check's modules one of/,
+      ],
       [{ frontendFirst: true }, /frontendFirst must be true and needs flags or limits/],
       [{ expect: [{ error: { at: [0] }, code: "TypeMismatch" }] }, /assertion 0/],
       [{ expect: [{ globalAlias: "", kind: "UnionType" }] }, /globalAlias must be a nonempty string/],

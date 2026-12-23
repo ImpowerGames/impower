@@ -868,7 +868,7 @@ function checkProblems(
           !SOURCE_TYPES.includes(type as SourceType) ||
           !(
             name === (check.module ?? "MainModule") ||
-            Object.hasOwn(check.moduleSources ?? {}, name)
+            Object.keys(check.moduleSources ?? {}).includes(name)
           ),
       ))
   )

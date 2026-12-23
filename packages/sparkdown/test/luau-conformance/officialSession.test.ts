@@ -358,6 +358,54 @@ describe("a shared session answers for the options of each check", () => {
     ).toEqual(["IllegalRequire"]);
   });
 
+  test("options that are refused open no session, set no flag and close no other session", () => {
+    const other = new OfficialSession();
+    for (const refused of [
+      { sourceTypes: { "game/M": "module" as const } },
+      { moduleSources: { MainModule: "return 1" } },
+    ]) {
+      const session = createLuauCheckSession();
+      expect(() =>
+        checkWithOfficialLuau("local x = 1", {
+          session,
+          fixture: "BuiltinsFixture",
+          flags: { DebugLuauMagicTypes: true },
+          ...refused,
+        }),
+      ).toThrow();
+      expect(session.official === undefined).toBe(true);
+      expect(other.isOpen).toBe(true);
+      expect(changedFlags()).not.toContain("DebugLuauMagicTypes");
+    }
+    other.dispose();
+  });
+
+  test("a module may have the name of an object's own method", () => {
+    const requiring = checkShared("local M = require(game.toString)", {
+      fixture: "BuiltinsFixture",
+      module: "game/constructor",
+      moduleSources: { "game/toString": "return 1", toString: "return 2" },
+    });
+    expect(codes(requiring)).toEqual([]);
+    const entry = checkShared("local x: number = 'a'", { module: "valueOf" });
+    expect(codes(entry)).toEqual(["TypeMismatch"]);
+    expect(() =>
+      entry.diagnostics[0]!.fields!({ toString: {} }),
+    ).toThrow("diagnostic field toString is not a type or type pack");
+  });
+
+  test("only own enumerable sources count, as in the TypeScript harness", () => {
+    const moduleSources: Record<string, string> = {};
+    Object.defineProperty(moduleSources, "game/M", { value: "return 1" });
+    expect(
+      codes(checkShared("local x = 1", { module: "game/M", moduleSources })),
+    ).toEqual([]);
+    const sourceTypes = { "game/M": "module" as const };
+    expect(() =>
+      checkShared("local x = 1", { moduleSources, sourceTypes }),
+    ).toThrow("no source for: game/M");
+  });
+
   test("clearing the modules drops their sources and source types, and keeps the globals", () => {
     const check = (options = {}) =>
       codes(

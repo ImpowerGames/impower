@@ -341,7 +341,7 @@ export class OfficialSession {
         const fields = { ...native.data };
         for (const [name, printing] of Object.entries(options)) {
           const handle = types[name];
-          if (handle === undefined)
+          if (handle === undefined || !Object.hasOwn(types, name))
             throw new Error(
               `diagnostic field ${name} is not a type or type pack`,
             );
@@ -357,6 +357,7 @@ export function checkWithOfficialLuau(
   source: string,
   options: CheckLuauOptions = {},
 ): OfficialCheckResult {
+  const modules = modulesOf(options);
   const shared = options.session;
   shared?.official?.requireSettings(options);
   const session =
@@ -369,29 +370,35 @@ export function checkWithOfficialLuau(
     });
   if (shared) shared.official = session;
   try {
-    return runCheck(session, source, options);
+    return runCheck(session, source, options, modules);
   } catch (error) {
     if (!shared) session.dispose();
     throw error;
   }
 }
 
-function runCheck(
-  session: OfficialSession,
-  source: string,
-  options: CheckLuauOptions,
-): OfficialCheckResult {
+function modulesOf(options: CheckLuauOptions) {
   const entry = options.module ?? MAIN_MODULE;
-  const { moduleSources = {}, sourceTypes = {} } = options;
-  if (Object.hasOwn(moduleSources, entry))
+  const sources = new Map(Object.entries(options.moduleSources ?? {}));
+  const types = new Map(Object.entries(options.sourceTypes ?? {}));
+  if (sources.has(entry))
     throw new Error(`entry module ${entry} is duplicated in moduleSources`);
-  const withoutSource = Object.keys(sourceTypes).filter(
-    (name) => name !== entry && !Object.hasOwn(moduleSources, name),
+  const withoutSource = [...types.keys()].filter(
+    (name) => name !== entry && !sources.has(name),
   );
   if (withoutSource.length)
     throw new Error(
       `sourceTypes names modules this check gives no source for: ${withoutSource.join(", ")}`,
     );
+  return { entry, sources, types };
+}
+
+function runCheck(
+  session: OfficialSession,
+  source: string,
+  options: CheckLuauOptions,
+  { entry, sources, types }: ReturnType<typeof modulesOf>,
+): OfficialCheckResult {
   if (options.clearModules) session.call("clear");
   if (options.hiddenTypes) session.registerHiddenTypes();
   for (const setup of options.setup ?? []) session.setup(setup);
@@ -408,9 +415,9 @@ function runCheck(
       );
   });
   session.call("retainGraphs", String(options.retainFullTypeGraphs !== false));
-  for (const [name, text] of Object.entries(moduleSources))
-    session.source(name, text, sourceTypes[name]);
-  session.source(entry, source, sourceTypes[entry]);
+  for (const [name, text] of sources)
+    session.source(name, text, types.get(name));
+  session.source(entry, source, types.get(entry));
   const diagnostics = session.check(entry, options.mode);
 
   const findOptional = (selector: OfficialSelector) => session.select(selector);
