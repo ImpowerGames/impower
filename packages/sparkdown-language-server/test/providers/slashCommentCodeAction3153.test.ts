@@ -178,6 +178,10 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     ["a string", inFunction('print("a // b" .. nope)')],
     ["a `--` comment", inFunction("print(nope) -- a // b")],
     ["a value before the operator", inFunction("print(nope // 2)")],
+    ["a one-line table's entry", inFunction("local t = { 1 // note }", "print(t)")],
+    ["a one-line call's argument", inFunction("print(1 // note)")],
+    ["a one-line block's statement", inFunction("if nope then print(1) // note end")],
+    ["a one-line `define`'s field", 'define character.hero { name = "Hero" // note }\n' + scene("Hello.")],
     ["a compound assignment", inFunction("local x = 4", "x //= nope", "print(x)")],
     ["a marker that would open a long comment", inFunction("local x = 1 //[[ note", "print(x)")],
   ])("offers nothing on %s", (_, text) => {
@@ -227,6 +231,8 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
 
   test.each([
     ["the comment after a division", "local x = 4 // 2 // half of it", "local x = 4 // 2 -- half of it"],
+    ["the comment after a division in brackets", "local x = (4 // 2) // half of it", "local x = (4 // 2) -- half of it"],
+    ["the comment that holds brackets", "local x = 1 // one (or two) of {them}", "local x = 1 -- one (or two) of {them}"],
     ["the comment that holds a link", "local x = 1 // see http://a.b", "local x = 1 -- see http://a.b"],
     ["the comment that holds a division", "local x = 1 // was a // b", "local x = 1 -- was a // b"],
     ["a run of slashes", "local x = 1 /// note here", "local x = 1 --/ note here"],

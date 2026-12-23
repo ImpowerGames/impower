@@ -45,17 +45,35 @@ const readerFor = (uri: string): LanguageReader => {
   return reader;
 };
 
-const canTakeLuauMarker = (
-  reader: LanguageReader,
-  tree: Tree,
-  uri: string,
+const closesBetween = (
+  document: TextDocument,
+  node: SyntaxNode,
   at: number,
   lineEnd: number,
 ): boolean => {
-  if (reader.character(tree, at, sparkdownLanguageFor(uri)) !== SPARKDOWN_LUAU_LANGUAGE) {
+  const end = node.lastChild;
+  if (end?.name !== `${node.name}_end` || end.from < at || end.to > lineEnd) {
+    return false;
+  }
+  return /\S/.test(
+    document.getText({ start: document.positionAt(end.from), end: document.positionAt(end.to) }),
+  );
+};
+
+const canTakeLuauMarker = (
+  document: TextDocument,
+  reader: LanguageReader,
+  tree: Tree,
+  at: number,
+  lineEnd: number,
+): boolean => {
+  if (reader.character(tree, at, sparkdownLanguageFor(document.uri)) !== SPARKDOWN_LUAU_LANGUAGE) {
     return false;
   }
   for (let node: SyntaxNode | null = tree.resolveInner(at, 1); node; node = node.parent) {
+    if (closesBetween(document, node, at, lineEnd)) {
+      return false;
+    }
     const scope = reader.scope(node.type);
     if (!scope) {
       continue;
@@ -120,7 +138,7 @@ export const slashCommentFixOf = (
           from <= lineEnd &&
           !COMPOUND_ASSIGNMENT.test(rest) &&
           !LONG_COMMENT_BRACKET.test(rest) &&
-          canTakeLuauMarker(reader, tree, document.uri, lineStart + index, lineEnd)
+          canTakeLuauMarker(document, reader, tree, lineStart + index, lineEnd)
         );
       });
     const opener =
