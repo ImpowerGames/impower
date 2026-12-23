@@ -84,6 +84,100 @@ raffles: Hello.
   });
 });
 
+describe("provider · references to the target of `override` and `replace` (I-396)", () => {
+  const source = `define ware.lamp {
+  price = 1
+}
+override ware.lamp {
+  price = 2
+}
+layout hud {
+  text "a"
+}
+replace layout hud {
+  text "b"
+}
+`;
+  for (const { name, define, amend } of [
+    { name: "lamp", define: 0, amend: 3 },
+    { name: "hud", define: 6, amend: 9 },
+  ]) {
+    test(`rename on ${name} rewrites the definition and the block that changes it, from either`, () => {
+      const { documents, workspace } = makeWorkspace(source);
+      for (const occurrence of [1, 2]) {
+        const edits = getRenameEdits(
+          undefined,
+          documents.get(URI),
+          documents.tree(URI),
+          undefined,
+          workspace,
+          "other",
+          posAt(source, name, occurrence),
+        );
+        expect(edits?.changes?.[URI]?.map((edit) => edit.range.start.line)).toEqual([define, amend]);
+      }
+    });
+  }
+});
+
+describe("provider · references to a parent that an `override` or `replace` header names (I-396)", () => {
+  const source = `layout base {
+  text "a"
+}
+layout hud {
+  text "b"
+}
+replace layout hud as base {
+  text "c"
+}
+component tile(title) {
+  text title
+}
+component card(title) {
+  text title
+}
+replace component card(title) as tile {
+  text title
+}
+define style.plain {
+  color = "red"
+}
+define style.loud as plain {
+  color = "blue"
+}
+override style.loud as plain {
+  color = "green"
+}
+define ware.stand {
+  price = 1
+}
+define ware.lamp as stand {
+  price = 2
+}
+override ware.lamp as stand {
+  price = 3
+}
+`;
+
+  for (const [name, lines] of [["base", [0, 6]], ["tile", [9, 15]], ["plain", [18, 21, 24]], ["stand", [27, 30, 33]]] as const) {
+    test(`renaming ${name} from any of its names renames every one`, () => {
+      const { documents, workspace } = makeWorkspace(source);
+      for (let occurrence = 1; occurrence <= lines.length; occurrence += 1) {
+        const edits = getRenameEdits(
+          undefined,
+          documents.get(URI),
+          documents.tree(URI),
+          undefined,
+          workspace,
+          "other",
+          posAt(source, name, occurrence),
+        );
+        expect(edits?.changes?.[URI]?.map((edit) => edit.range.start.line)).toEqual(lines);
+      }
+    });
+  }
+});
+
 describe("provider · references through access paths and bindings (I-1969)", () => {
   const CAST = "file:///cast.sd";
   const CHAPTER = "file:///chapter.sd";

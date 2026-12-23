@@ -51,7 +51,9 @@ import { type GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import {
   configDeclarationAt,
-  configDefineKind,
+  amendKeywordNode,
+  configDefinitionName,
+  configKindOf,
   defineBlockPathAt,
   defineHeader,
   defineKindNode,
@@ -119,7 +121,9 @@ import {
   isNamingNewProperty,
   openMarkCompletions,
   typedOpenMark,
+  writtenKeysAt,
 } from "./declaredPropertyHelp";
+import { amendTargetCompletions } from "./amendTargetHelp";
 import { getTypeDescription, isStructContainer, structPropertyCompletion } from "./structPropertyCompletion";
 import {
   ALTERNATOR_KEYWORDS,
@@ -295,18 +299,19 @@ const wordAfterDeclarationName = (
     return undefined;
   }
   const asKeyword = getDescendent("LuauAsKeyword", header);
+  const keepsParent = declaration.name === "LuauDefine" && amendKeywordNode(declaration.node) !== null;
   const namesParent =
     !!getDescendent("LuauDefineParentName", header) || (!!asKeyword && !(writing && asKeyword.from === node.from));
   return {
     typed: writing ? read(node.from, cursor) : "",
-    takesParent: PARENT_HEADER_NAMES.includes(header.name) && !namesParent,
+    takesParent: PARENT_HEADER_NAMES.includes(header.name) && !namesParent && !keepsParent,
   };
 };
 
 const getDefineContext = (
   leftStack: GrammarSyntaxNode<SparkdownNodeName>[],
   read: (from: number, to: number) => string,
-): { type: string; name: string } | null => {
+): { type: string; name: string; amends?: boolean } | null => {
   const structuralNode = leftStack.find((n) => STRUCTURAL_DEFINE_TYPE[n.name]);
   if (structuralNode) {
     const nameNode = getDescendent("LuauDefineName", structuralNode);
@@ -317,15 +322,16 @@ const getDefineContext = (
   }
   const defineNode = leftStack.find((n) => n.name === "LuauDefine");
   if (defineNode) {
-    const configKind = configDefineKind(defineNode.node, read);
+    const amends = amendKeywordNode(defineNode.node) !== null;
+    const configKind = configKindOf(defineNode.node, read);
     const kindNode = defineKindNode(defineNode.node);
     const nameNode = getDescendent("LuauDefineName", defineNode);
     if (configKind) {
-      return { type: configKind, name: nameNode ? read(nameNode.from, nameNode.to).trim() : "$default" };
+      return { type: configKind, name: configDefinitionName(defineNode.node, read), amends };
     }
     const kind = kindNode ? read(kindNode.from, kindNode.to).trim() : "";
     const name = nameNode ? read(nameNode.from, nameNode.to).trim() : "";
-    return { type: kind || name, name: kind ? name : "$default" };
+    return { type: kind || name, name: kind ? name : "$default", amends };
   }
   return null;
 };
@@ -503,7 +509,7 @@ const writtenMorphTrigger = (
     tree.iterate({
       enter: (ref) => {
         if (found) return false;
-        if (ref.name === "LuauDefine" && configDefineKind(ref.node, script.read) !== "morph") return false;
+        if (ref.name === "LuauDefine" && (amendKeywordNode(ref.node) || configKindOf(ref.node, script.read) !== "morph")) return false;
         if (ref.name !== "LuauDefine") return undefined;
         const nameNode = getDescendent("LuauDefineName", ref.node);
         if (nameNode && script.read(nameNode.from, nameNode.to).trim() === name) found = ref.node;
@@ -2099,6 +2105,11 @@ const completionsAt = (
     return null;
   }
 
+  const amendTargets = amendTargetCompletions(document, tree, program, position);
+  if (amendTargets) {
+    return amendTargets;
+  }
+
   const read = (from: number, to: number) => document.read(from, to);
   let configCursorCache: ConfigDefineCursor | null | undefined;
   let configValuePart: DefineValueReading["part"];
@@ -2303,8 +2314,6 @@ const completionsAt = (
   const morphNode = configDeclaration?.kind === "morph" ? configDeclaration.node : null;
   if (morphNode) {
     const morphCursor = configCursor();
-    const nameNode = getDescendent("LuauDefineName", morphNode);
-    const morphName = nameNode ? getNodeText(nameNode).trim() : "";
     const defineEntry = morphCursor ? defineMorphEntry(morphCursor, documentCursorOffset, read) : null;
     if (morphCursor && !defineEntry) {
       return [];
@@ -2324,7 +2333,7 @@ const completionsAt = (
       {
         startLine: morphCursor ? position.line - 1 : document.positionAt(morphNode.from).line,
         endLine: morphCursor ? position.line + 1 : document.positionAt(morphNode.from).line,
-        name: morphName,
+        name: morphDeclaration?.name ?? "",
       },
       program,
       position,
@@ -3251,7 +3260,8 @@ const completionsAt = (
     const parentNode = leftStack.find(
       (n) => n.type.name === "LuauDefineParentName",
     );
-    if (isCursorAfterNodeText(parentNode)) {
+    const keepsParent = headerDefine && amendKeywordNode(headerDefine.node) !== null;
+    if (!keepsParent && isCursorAfterNodeText(parentNode)) {
       const type = parentNode ? getNodeText(parentNode) : "";
       const structural = headerDefine ? null : getDefineContext(leftStack, read);
       if (headerKind) {
@@ -3486,6 +3496,9 @@ const completionsAt = (
       }
       if (settingCursor && !inMethod) {
         addConfigSettingCompletions(completions, config, settingCursor, documentCursorOffset, read);
+      }
+      if (braceDefine.amends) {
+        for (const key of writtenKeysAt(tree, documentCursorOffset, blockPath, read)) completions.delete(key);
       }
       const image = bodyCursor && braceDefine.type === "style" ? completions.get("image") : undefined;
       if (image) {

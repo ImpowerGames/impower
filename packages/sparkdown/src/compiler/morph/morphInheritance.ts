@@ -5,7 +5,10 @@ import { evaluateConfigDefine } from "../lower/define/configDefineEval";
 import { readConfigDefine } from "../lower/define/configDefineReading";
 import type { SourceSpan, StructSource } from "../lower/define/structSource";
 import { getContextEntry, type VariableLookup } from "../syntax/contextEntries";
-import { configDefineKind } from "../syntax/defineSyntax";
+import { appliedConfigKind } from "../syntax/amendHeaders";
+import { amendModeOf, configDefinitionName } from "../syntax/amendSyntax";
+import { defineParentNode } from "../syntax/defineSyntax";
+import type { AmendMode } from "../types/definitionTypes";
 import { findKeywordNodes } from "../syntax/findKeywordNodes";
 import { withoutMorphOwnFields } from "./morphSchema";
 import { isRecord } from "./morphValidationRules";
@@ -29,6 +32,9 @@ export interface WrittenMorph {
   node: SyntaxNode;
   name: string;
   nameNode: SyntaxNode | null;
+  parentNode: SyntaxNode | null;
+  parent: string;
+  amends?: AmendMode;
   own: MorphBody;
   unread: boolean;
 }
@@ -49,7 +55,7 @@ export interface MorphLookups {
 export const MORPH_WORDS = ["morph"];
 
 export const isMorphNode = (node: SyntaxNode, read: (from: number, to: number) => string): boolean =>
-  node.name === "LuauDefine" && configDefineKind(node, read) === "morph";
+  node.name === "LuauDefine" && appliedConfigKind(node, read) === "morph";
 
 const morphNodesByTree = new WeakMap<Tree, { text: string; nodes: SyntaxNode[] }>();
 
@@ -67,15 +73,11 @@ export const contextTypeOrder = (context: object | undefined): readonly string[]
 
 export const contextMorphLookups = (
   context: MorphContext,
-  written?: ReadonlyMap<string, Record<string, unknown>>,
-  parents?: ReadonlyMap<string, string>,
+  written?: ReadonlyMap<string, { own: Record<string, unknown>; parent: string }>,
 ): MorphLookups => {
   let types: readonly string[] | undefined;
   return {
-    written: (name) => {
-      const own = written?.get(name);
-      return own ? { own, parent: parents?.get(name) ?? "" } : undefined;
-    },
+    written: (name) => written?.get(name),
     typeOrder: () => (types ??= contextTypeOrder(context)),
     has: (type, name) => getContextEntry(context, type, name) !== undefined,
     entry: (type, name) => getContextEntry(context, type, name),
@@ -125,6 +127,15 @@ export function morphAncestorsThrough(lookups: MorphLookups, name: string): Morp
   }
   return layers;
 }
+
+export const morphDefaults = (
+  compiled: unknown,
+  written: Record<string, unknown> | undefined,
+  inherit: (base: any, override: any) => any,
+): Record<string, unknown> | undefined => {
+  const base = isRecord(compiled) ? compiled : undefined;
+  return written ? inherit(base ?? {}, written) : base;
+};
 
 export function effectiveMorph(
   base: Record<string, unknown> | undefined,
@@ -198,7 +209,9 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
       documentText: () => script.read(0, script.tree.length),
     };
     for (const node of findMorphNodes(script.tree, script.read(0, script.tree.length))) {
+      const amends = amendModeOf(node, script.read);
       const nameNode = getDescendent("LuauDefineName", node);
+      const parentNode = amends ? null : defineParentNode(node);
       const shared = readConfigDefine(node, script.read)!;
       const read = lookup && shared.variables.length > 0 ? evaluateConfigDefine(shared.fields, "morph", ctx, { lookup }) : shared;
       const variables = lookup ? unreadVariables(read.body, read.sources, script.read, lookup) : { unread: false, issues: [] };
@@ -206,8 +219,11 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
       morphs.push({
         uri: script.uri,
         node,
-        name: nameNode ? script.read(nameNode.from, nameNode.to).trim() : "",
+        name: configDefinitionName(node, script.read),
         nameNode: nameNode ?? null,
+        parentNode,
+        parent: parentNode ? script.read(parentNode.from, parentNode.to).trim() : "",
+        ...(amends ? { amends } : {}),
         own,
         unread: variables.unread,
       });
