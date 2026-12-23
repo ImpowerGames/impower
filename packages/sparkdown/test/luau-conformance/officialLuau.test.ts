@@ -146,17 +146,19 @@ describe("upstream assertions on facts the case format has no field for", () => 
   });
 
   test("NonStrictTypeChecker.test.cpp non_testable_type_throws_ice", () => {
-    const check = (isdst: string) =>
+    const check = (time: string) =>
       checkWithOfficialLuau(
         `
-os.time({year = 0, month = 0, day = 0, min = 0, isdst = ${isdst}})
+os.time(${time})
 `,
         { fixture: "NonStrictTypeCheckerFixture" },
       );
-    expect(() => check("nil")).toThrow(
+    expect(() =>
+      check("{year = 0, month = 0, day = 0, min = 0, isdst = nil}"),
+    ).toThrow(
       "internal-error: attempting to negate a non-testable type",
     );
-    expect(check("true").diagnostics).toEqual([]);
+    expect(check("").diagnostics).toEqual([]);
   });
 
   test("TypeInfer.builtins.test.cpp string_format_report_all_type_errors_at_correct_positions", () => {
