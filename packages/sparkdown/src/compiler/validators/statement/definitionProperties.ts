@@ -79,8 +79,6 @@ function checkLevel(
   for (const field of fields) {
     if (field.kind === "item") {
       checkValue(definition, field.value, [...path, "0"], tables.length > 0 ? [...tables, LIST_ITEM] : tables);
-    } else if (known.listed && isIndex(field.key)) {
-      if (field.kind === "field") checkValue(definition, field.value, [...path, field.key], tables);
     } else if (!ignoresKeys && !field.key.startsWith("$")) {
       checkField(definition, field, known, path, tables);
     }

@@ -154,6 +154,9 @@ describe.each(KINDS)("a definition built on $label", (kind) => {
     expect(problems(define(`${kind.list} {`, "  {", `    ${kind.item} = 1`, "  }", "  zzqx = 1", "}"))).toEqual([unknown("zzqx", owner)]);
     expect(problems(define(`${kind.list} {`, "  declare zzqx = 1", "}"))).toEqual([]);
     expect(problems(define(`${kind.list} = { [1] = { ${kind.item} = 1 } }`))).toEqual([]);
+    expect(problems(define(`${kind.list} {`, '  ["1"] = 1', "}"))).toEqual([
+      `Cannot add property \`1\` to ${owner}. To add it on purpose, write \`declare ["1"]\`.`,
+    ]);
   });
 
   test("treats an inline table as the same content in a block", () => {
