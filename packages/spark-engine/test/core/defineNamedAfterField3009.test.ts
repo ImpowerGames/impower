@@ -123,6 +123,6 @@ ${SCENE}`);
       await harness.ready;
       return harness.game.context["ease"]?.["$default"]?.["parameters"] !== undefined;
     };
-    await expect(start()).resolves.toBe(true);
+    expect(await start().catch((error: unknown) => String(error))).toBe(true);
   }, 120_000);
 });
