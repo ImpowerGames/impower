@@ -307,6 +307,71 @@ describe("an interrupted layout migration finishes on the next open", () => {
     },
   );
 
+  const FOLDER_AT_THE_MARKER = {
+    "main.sd": lines('run "a/h"'),
+    "a/h.luau": HELPER,
+    ".layout/readme.txt": "mine",
+  };
+
+  const TWO_BATCHES = {
+    "main.sd": lines('run "a/h"', 'run "b/h"'),
+    "a/h.luau": HELPER,
+    "b/h.luau": HELPER,
+    "scripts/a": "a file in the way of the first move",
+  };
+
+  const WIDER = [
+    {
+      name: "a project with a folder at the marker's path",
+      files: FOLDER_AT_THE_MARKER,
+      steps: 8,
+      main: lines('run "scripts/a/h"'),
+      after: [".folders", ".layout/readme.txt", "main.sd", "scripts/a/h.luau"],
+    },
+    {
+      name: "a migration in two batches",
+      files: TWO_BATCHES,
+      steps: 11,
+      main: lines('run "scripts/a/h"', 'run "scripts/b/h"'),
+      after: [".folders", ".layout", "assets/a", "main.sd", "scripts/a/h.luau", "scripts/b/h.luau"],
+    },
+  ];
+
+  it.each(WIDER)("changes storage in $steps steps for $name", async ({ files, steps, main, after }) => {
+    const root = seed(files);
+    const { sent } = await open(root);
+    expect(sent.filter(changesStorage)).toHaveLength(steps);
+    expect(stored(root)).toEqual(after);
+    expect(textOf(root, "main.sd")).toBe(main);
+  });
+
+  it.each(WIDER.flatMap((project) => Array.from({ length: project.steps }, (_, stop) => ({ ...project, stop }))))(
+    "repairs $name when the tab closed before change $stop",
+    async ({ files, stop, main, after }) => {
+      const root = seed(files);
+      let seen = 0;
+      const first = await open(root, (message) => changesStorage(message) && seen++ === stop);
+      expect(first.outcome).toBe("closed");
+      await open(root);
+      expect(stored(root)).toEqual(after);
+      expect(textOf(root, "main.sd")).toBe(main);
+    },
+  );
+
+  it.each([JOURNAL, `${JOURNAL}.0`])("opens and migrates a project that has a folder named %s", async (folder) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const root = await migrated({ ...TICKET, [`${folder}/notes.txt`]: "mine" });
+    expect(stored(root)).toEqual([`${folder}/notes.txt`, ...TICKET_FILES].sort());
+    expect(textOf(root, "main.sd")).toBe(TICKET["main.sd"]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(`${folder} is a folder`));
+  });
+
+  it("keeps a file whose name only begins like the journal's", async () => {
+    const root = await migrated({ ...TICKET, [`${JOURNAL}.txt`]: "mine" });
+    expect(textOf(root, `${JOURNAL}.txt`)).toBe("mine");
+    expect(textOf(root, "main.sd")).toBe(TICKET_REPAIRED);
+  });
+
   const interruptedAtTheMoves = async () => {
     const root = seed(TICKET);
     await open(root, (message) => message.method === "workspace/willRenameFiles");
