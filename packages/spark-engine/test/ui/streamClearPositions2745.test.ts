@@ -25,17 +25,17 @@ const story = (phone: string, lines: string, log = "#advance=auto #pause=0s") =>
   name = "RAFFLES"
 }
 
-view main {
+layout main {
   cast { template.actor { portrait #clear { image } } }
 }
 
-view phone {
+layout phone {
   stream ${phone} {
     template.dialogue.bubble { text }
   }
 }
 
-view log {
+layout log {
   stream ${log} {
     template.dialogue.line { text }
   }
@@ -353,7 +353,7 @@ describe("a mounted stream that missed two clears (I-2745)", () => {
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   stream #carry=1 {
     template.dialogue.bubble { text }
   }

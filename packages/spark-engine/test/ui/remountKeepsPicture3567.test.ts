@@ -18,7 +18,7 @@ define image.SEAL {
 
 store flag = true
 
-view main {
+layout main {
   if flag then
     badge {
       image
