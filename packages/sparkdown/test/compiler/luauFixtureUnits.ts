@@ -46,7 +46,7 @@ const SPARKDOWN_MARKS = new Set(["LuauBacktickFunctionCallShorthand", "LuauNewKe
 const AT_IN_NAME = /(?<=\w)@(?=\w)/g;
 
 function isStory(node: SyntaxNode): boolean {
-  return SPARKDOWN_ONLY.has(node.name) || (!node.name.startsWith("Luau") && !NEUTRAL.test(node.name));
+  return SPARKDOWN_ONLY.has(node.name) || (!node.type.isError && !node.name.startsWith("Luau") && !NEUTRAL.test(node.name));
 }
 
 function trimmed(text: string, { from, to }: Span): Span {

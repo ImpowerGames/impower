@@ -57,6 +57,7 @@ export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
   },
   { input: "conformance/native.luau", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
   { input: "file/native.luau", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
+  { input: "typecheck/TypeInfer.functions.test.cpp/fuzz_must_follow_in_overload_resolution", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
   {
     input: "typecheck/TypeInfer.tables.test.cpp/evil_table_unification",
     check: "statements",

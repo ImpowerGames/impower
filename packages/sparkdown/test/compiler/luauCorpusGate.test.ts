@@ -196,6 +196,20 @@ describe("Luau corpus gate", () => {
   });
 
   test.each([
+    ["external = 1", "external = 1", 0, false],
+    ["external()", "external()", 0, false],
+    ["external message(x)", "external message(x)", 1, true],
+    ["external --[[ c ]] message(x)", "external --[[ c ]] message(x)", 1, true],
+  ])("reads %s as written, and as Sparkdown's own form only where Luau rejects it", (text, luau, errors, ownForm) => {
+    const [unit, ...rest] = fixtureUnits(parseSource(text), text);
+    expect(rest).toEqual([]);
+    expect(unit!.luau).toBe(luau);
+    expect(parseOfficialSyntax(unit!.luau).errors).toBe(errors);
+    expect(UNREPRESENTED_FORMS.some(({ form }) => form.test(unit!.luau))).toBe(ownForm);
+    expect([...text].some((_, at) => unit!.isSparkdown(at))).toBe(false);
+  });
+
+  test.each([
     ["a statement the tree does not begin", "a = 1\n-- = 2", "a = 1\nb  = 2", /the tree begins no Reassignment where Luau begins its AstStatAssign, 2:0/],
     ["a statement Luau does not have", "a = 1\nb  = 2", "a = 1\n-- = 2", /the tree has a Reassignment that Luau does not, 2:0/],
     ["a statement that runs into the next", "local a = b (c)()", "local a = b;(c)()", /the tree ends the VariableDefinition 1:0 "local a = b \(c\)\(\)" where Luau ends it as 1:0 "local a = b"/],
