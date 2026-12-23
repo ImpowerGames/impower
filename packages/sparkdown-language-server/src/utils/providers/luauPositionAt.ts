@@ -1,6 +1,7 @@
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
+import { STREAM_BODIES } from "./addPropHelp";
 import { NAME_BEFORE } from "./defineValueAt";
 import { LuauStatementReader, type LuauBlock, type LuauCodeKind, type LuauToken } from "./luauStatementReader";
 
@@ -19,8 +20,9 @@ const STATEMENT_KEYWORDS = [
   ...GRAMMAR_DEFINITION.variables.LUAU_LOCAL_DECLARATION_KEYWORDS,
   ...GRAMMAR_DEFINITION.variables.LUAU_FLOW_BLOCK_KEYWORDS,
   ...GRAMMAR_DEFINITION.variables.LUAU_RETURN_KEYWORDS,
-  ...GRAMMAR_DEFINITION.variables.LUAU_JUMP_KEYWORDS,
 ];
+const TOP_LEVEL_OR_FUNCTION_KEYWORDS = new Set(["const", "function", "return"]);
+const MARKED_STATEMENT_KEYWORDS = STATEMENT_KEYWORDS.filter((keyword) => !TOP_LEVEL_OR_FUNCTION_KEYWORDS.has(keyword));
 
 const COMMENT_NODE =
   /^(?:Luau(?:Doc)?(?:Block|Line)Comment|LuauAttributeLineComment|LuauStructBlockSlashComment|Sparkdown(?:Line|Inline|Block)Comment)$/;
@@ -139,7 +141,7 @@ const regionAt = (tree: Tree, offset: number, read: Read, luauFile: boolean): Re
     if (FUNCTION_NODE.test(node.name)) {
       region = { from: node.from, to: node.to, kind: node.name === "LuauMethodDefinition" ? "method" : "function" };
     } else if (node.name === "LuauSparkdownExplicitStatement") {
-      region = { from: textStart(node, read) + 1, to: node.to, kind: "code" };
+      region = { from: textStart(node, read) + 1, to: node.to, kind: "marked" };
     } else if (node.name === "LuauSparkdownVariableDefinition" || TYPE_DECLARATION_NODE.test(node.name)) {
       region = { from: node.from, to: node.to, kind: "story" };
     } else if (PARENTHESES_NODE.test(node.name)) {
@@ -155,7 +157,7 @@ const regionAt = (tree: Tree, offset: number, read: Read, luauFile: boolean): Re
     }
   }
   if (luauFile) return { from: 0, to: tree.length, kind: "code" };
-  if (stack.some(({ node }) => node.name === "LuauView")) return layoutRegionAt(stack, offset, read) ?? region;
+  if (stack.some(({ node }) => STREAM_BODIES.has(node.name))) return layoutRegionAt(stack, offset, read) ?? region;
   return region ?? storyUntilBefore(innermost, read);
 };
 
@@ -280,8 +282,8 @@ export const luauPositionAt = (
   const following = read(offset, offset + 1);
   const offer = (names: boolean, keywords: string[]): LuauPosition => {
     if (!keywords.includes(typed)) return { typed, names, keywords };
-    const completing = following === "(" ? [] : keywords.filter((keyword) => keyword.startsWith(typed));
-    return { typed, names: false, keywords: completing };
+    if (following === "(") return { typed, names: false, keywords: [] };
+    return { typed, names, keywords: keywords.filter((keyword) => keyword.startsWith(typed)) };
   };
   const nothing = offer(false, []);
   if (typed && (NUMBER.test(typed) || WORD_PART.test(following))) return nothing;
@@ -350,7 +352,12 @@ export const luauPositionAt = (
   after.forEach((token, index) => reader.read(token, after[index + 1]));
   const blocks = enclosing.map(({ frame, branch }) => ({ ...frame, branch }));
   const closing = closingKeywords(blocks, () => blocks.length > 1 && !luauFile && surroundingBlockIsOpen(tree, offset, read));
-  const starting = [...STATEMENT_KEYWORDS, ...loopKeywords(blocks), ...closing];
+  const inFunction = region.kind !== "marked" || blocks.some(({ owner }) => owner === "function");
+  const starting = [
+    ...(inFunction ? STATEMENT_KEYWORDS : MARKED_STATEMENT_KEYWORDS),
+    ...loopKeywords(blocks),
+    ...closing,
+  ];
 
   if (slot === "returnValue") return offer(true, [...EXPRESSION_KEYWORDS, ...closing]);
   const newStatement = () => (endsBlock && closing.includes("else") ? offer(false, closing) : offer(true, starting));

@@ -6,7 +6,7 @@ export interface LuauToken {
   lineBreak: boolean;
 }
 
-export type LuauCodeKind = "code" | "function" | "story" | "group" | "method" | "header";
+export type LuauCodeKind = "code" | "marked" | "function" | "story" | "group" | "method" | "header";
 
 type BlockOwner = "file" | "function" | "if" | "loop" | "repeat" | "do";
 
@@ -42,7 +42,6 @@ type Slot =
   | "afterLoopName"
   | "functionName"
   | "parameters"
-  | "label"
   | "member"
   | "type"
   | "divert";
@@ -224,8 +223,6 @@ export class LuauStatementReader {
     } else if (text === "continue" && startsStatement && (!next || next.kind === "word" || next.text === ";")) {
       this.startStatement("last");
       this.block.last = true;
-    } else if (text === "goto" && startsStatement && beforeName) {
-      this.startStatement("label");
     } else if (text === "case" && this.top.kind === "alternator") {
       this.slot = "operand";
     } else if (expectsOperand && (text === "not" || (text === "new" && beforeName) || this.isAlternatorHead(text))) {
@@ -282,9 +279,6 @@ export class LuauStatementReader {
         break;
       case "afterLoopName":
         if (token.lineBreak) this.startStatement("operator");
-        break;
-      case "label":
-        this.slot = "statement";
         break;
     }
   }

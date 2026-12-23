@@ -3,7 +3,8 @@ import { describe, expect, test } from "vitest";
 import { getCompletions } from "../../src/utils/providers/getCompletions";
 import { complete, labelsAt } from "./completionHarness";
 
-const STATEMENT = ["local", "const", "function", "do", "if", "for", "while", "repeat", "return", "goto"];
+const STATEMENT = ["local", "const", "function", "do", "if", "for", "while", "repeat", "return"];
+const MARKED_STATEMENT = ["local", "do", "if", "for", "while", "repeat"];
 const VALUE = ["true", "false", "nil", "not", "function", "if"];
 const KEYWORDS = [
   ...new Set([...STATEMENT, ...VALUE, "and", "or", "in", "then", "else", "elseif", "end", "until", "break", "continue"]),
@@ -162,11 +163,12 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
     ["inside a call after an argument", "function main()\n  f(a @1)\nend", ["and", "or"]],
     ["a `return` in an open block", "function main()\n  if x then return @1", [...VALUE, "else", "elseif", "end"]],
     ["after a `return`'s value", "function main()\n  if x then return y @1", ["and", "or", "else", "elseif", "end"]],
-    ["after a label's `goto`", "function main()\n  goto @1\nend", []],
     ["a parameter's type", "function main(a: @1)\nend", []],
     ["a local's type", "function main()\n  local a: @1\nend", []],
     ["after a local's name", "function main()\n  local a @1\nend", []],
-    ["the start of a marked statement", "& @1", STATEMENT],
+    ["the start of a marked statement", "scene a\n  & @1\nend\n", MARKED_STATEMENT],
+    ["a block in a marked statement", "scene a\n  & do @1 end\nend\n", MARKED_STATEMENT],
+    ["a function in a marked statement", "scene a\n  & local f = function() @1 end\nend\n", STATEMENT],
     ["a method in a define", "define Bar {\n  function new()\n    @1\n  end\n}\n", STATEMENT],
     ["an `if` inside an interpolation", "store x = 1\nIt is {if x @1}.\n", ["and", "or", "then"]],
     ["a story `if` after its condition", "store x = 1\nif x @1", ["and", "or", "then"]],
@@ -222,7 +224,7 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
   });
 
   test("a statement after a nested mark offers statements", () => {
-    expect(keywordsAt("store x = 1\n& do x = 1 & @1 end\n")).toEqual(expect.arrayContaining(["local", "return"]));
+    expect(keywordsAt("store x = 1\n& do x = 1 & @1 end\n")).toEqual(expect.arrayContaining(["local", "repeat"]));
   });
 
   test("story text inside a block offers no keywords", () => {
@@ -269,8 +271,32 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
   });
 });
 
-describe("Luau code inside a layout (I-1651)", () => {
-  const inLayout = (body: string) => `store gold = 5\nlayout hud {\n${body}\n}\n`;
+describe("names that begin with a keyword (I-1651)", () => {
+  const names = "store done = 1\nstore note = 2\nstore forest = 3\nstore iffy = 4\n";
+
+  test.each([
+    ["a value", "function main()\n  local a = not@1\nend\n", "note", "not"],
+    ["a value in a story `if`", "if not@1 then\nend\n", "note", "not"],
+    ["a new statement", "function main()\n  local a = 1\n  do@1\nend\n", "done", "do"],
+    ["a marked statement", "scene a\n  & for@1\nend\n", "forest", "for"],
+    ["an interpolation", "You have {if@1}.\n", "iffy", "if"],
+  ])("%s offers the name and the keyword", (_place, source, name, keyword) => {
+    const labels = labelsAt(names + source);
+    expect(labels).toContain(name);
+    expect(keywordsAt(names + source)).toEqual([keyword]);
+  });
+
+  test("a `function` typed before its parameters offers nothing", () => {
+    expect(labelsAt("store functional = 1\nfunction main()\n  local a = function@1(b)\n  end\nend\n")).toEqual([]);
+  });
+});
+
+describe.each([
+  ["layout", "layout hud"],
+  ["component", "component card(size)"],
+  ["screen", "screen hud"],
+])("Luau code inside a %s (I-1651)", (_kind, header) => {
+  const inLayout = (body: string) => `store gold = 5\n${header} {\n${body}\n}\n`;
 
   test.each([
     ["an empty interpolation in an element's text", '  text "{@1}"', VALUE],
