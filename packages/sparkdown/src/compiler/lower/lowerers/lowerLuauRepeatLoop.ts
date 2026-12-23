@@ -17,6 +17,7 @@ import { lowerStatements } from "../lower";
 import { wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { untilKeywordOf } from "../../syntax/storyBlocks";
 import { syntheticId } from "../luau/functionBindings";
+import { hasSyntaxErrorBetween } from "../luau/luauAst";
 import {
   extendStatement,
   recordLoop,
@@ -44,7 +45,13 @@ export function lowerLuauRepeatLoop(
   if (!untilKeyword) return {};
   const condition = findNextUntilSibling(node);
   const condExpr = lowerExpression(stat.condition, site.source, ctx);
-  if (!condExpr) return {};
+  const test = stat.condition.location;
+  if (
+    !condExpr ||
+    hasSyntaxErrorBetween(site.source, test.begin, test.end)
+  ) {
+    return {};
+  }
 
   const id = syntheticId(node.from, ctx);
   const loopLabel = `__repeat_${id}_loop`;

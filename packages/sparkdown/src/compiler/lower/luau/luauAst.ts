@@ -182,6 +182,20 @@ export function errorMessage(
   return source.errors[node.messageIndex]?.message;
 }
 
+export function hasSyntaxErrorBetween(
+  source: LuauSource,
+  begin: Position,
+  end: Position,
+): boolean {
+  return source.errors.some(
+    ({ location, sparkdown, pastChunkEnd }) =>
+      !sparkdown &&
+      !pastChunkEnd &&
+      location.begin.ge(begin) &&
+      location.begin.le(end),
+  );
+}
+
 export function nodeWithin(
   source: LuauSource,
   from: number,
