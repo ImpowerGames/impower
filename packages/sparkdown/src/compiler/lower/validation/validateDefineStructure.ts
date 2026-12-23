@@ -34,6 +34,14 @@ const NAME_RULE =
 
 type DefineError = (message: string, from: number, to: number) => InkDiagnostic;
 
+const defineError =
+  (ctx: LowerContext): DefineError =>
+  (message, from, to) => ({
+    message,
+    severity: ErrorType.Error,
+    source: makeSource(from, to, ctx),
+  });
+
 export function validateDefineStructure(
   node: SyntaxNode,
   ctx: LowerContext,
@@ -42,11 +50,7 @@ export function validateDefineStructure(
   if (!headerLine) return [];
   const amended = amendStructureProblems(node, ctx, headerLine);
   if (amended) return amended;
-  const error: DefineError = (message, from, to) => ({
-    message,
-    severity: ErrorType.Error,
-    source: makeSource(from, to, ctx),
-  });
+  const error = defineError(ctx);
   const onHeaderLine = (pos: number) =>
     ctx.lineNumber(pos) === ctx.lineNumber(headerLine.from);
 
@@ -95,6 +99,18 @@ function structKeywordKind(
     );
   }
   return null;
+}
+
+export function validateWholeKindDefine(
+  define: SyntaxNode,
+  nameNode: SyntaxNode,
+  members: readonly { name: string }[],
+  ctx: LowerContext,
+): void {
+  if (!defineBody(define) || defineKindNode(define) || amendKeywordNode(define)) return;
+  if (members.length > 0 && members.every(({ name }) => name.startsWith("$"))) return;
+  const kindError = structKeywordKind(nameNode, ctx, defineError(ctx));
+  if (kindError) ctx.diagnostics?.push(kindError);
 }
 
 function firstCommentFrom(define: SyntaxNode, from: number, to: number): number | null {
@@ -177,9 +193,8 @@ function validateBraceDefine(
   const kindNode = header ? (getDescendent("LuauDefineKindName", header) ?? null) : null;
   const parentNode = header ? (getDescendent("LuauDefineParentName", header) ?? null) : null;
   const nameNode = header ? (getDescendent("LuauDefineName", header) ?? null) : null;
-  const wholeKindNode = kindNode || ctx.isBuiltinsScript ? null : nameNode;
   const kindError =
-    structKeywordKind(kindNode ?? wholeKindNode, ctx, error) ?? structKeywordKind(parentNode, ctx, error);
+    structKeywordKind(kindNode, ctx, error) ?? structKeywordKind(parentNode, ctx, error);
   if (kindError) diagnostics.push(kindError);
   if (parentNode && !kindNode && nameNode) {
     diagnostics.push(

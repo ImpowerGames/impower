@@ -188,6 +188,9 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
     const scene = "\n\nscene start\n  Hi.\nend\n";
     expect(messages(`define ${word}.box {\n  color = 1\n}${scene}`)).toEqual([message]);
     expect(messages(`define ${word} {\n  color = 1\n}${scene}`)).toEqual([message]);
+    expect(messages(`define ${word} {\n}${scene}`)).toEqual([message]);
+    expect(messages(`define ${word} {\n  ["$recursive"] = true\n  color = 1\n}${scene}`)).toEqual([message]);
+    expect(messages(`define ${word} {\n  ["$recursive"] = true\n}${scene}`)).toEqual([]);
     expect(messages(`define box as ${word} {\n  color = 1\n}${scene}`).join("\n")).not.toContain("Cannot find type");
   });
 

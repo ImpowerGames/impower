@@ -1,7 +1,6 @@
 import { type ChangeDesc, Range, type Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import { BUILTINS_PRELUDE_URI } from "../../builtins/preludeTypes";
 import { DefineTypeNameIndex } from "../DefineTypeNameIndex";
 import type { LowerContext, LoweringRead } from "../../lower/context";
 import { continuationRoutingRead } from "../../lower/display/displayCalls";
@@ -439,7 +438,6 @@ export class CompilationAnnotator extends SparkdownAnnotator<
         : undefined,
       statementStack,
       filePath: this.uri,
-      isBuiltinsScript: this.uri === BUILTINS_PRELUDE_URI,
       chunkFrom: nodeRef.from,
       read: (from, to) => this.read(from, to),
       documentText: () => this.documentText(),
