@@ -139,6 +139,12 @@ describe("checkLuau", () => {
     expect(result.diagnostics[0]?.data).toMatchObject({ wantedType: "string", givenType: "number" });
   });
 
+  test("a swapped generic parameter's kind has upstream's field name", () => {
+    const swapped = checkLuau("local function f<T...>(x: T) end").diagnostics.find((d) => d.code === "SwappedGenericTypeParameter");
+    expect(swapped?.data).toEqual({ name: "T", kind: "Type" });
+    expect(swapped?.fields?.({})).toEqual({ name: "T", kind: "Type" });
+  });
+
   test("a case's mode applies unless the snippet's own directive sets another", () => {
     const codes = (source: string, mode?: LuauMode) => checkLuau(source, { mode }).diagnostics.map((d) => d.code);
     expect(codes("local y: string = 1", "nonstrict")).toEqual([]);
