@@ -62,6 +62,32 @@ describe("statement layout diagnostics", () => {
   });
 
   test.each([
+    "scene main\n  x = 0 & x = 2\nend\n",
+    "scene main\n  local a = 0 & a = 2\nend\n",
+    "scene main\n  & local d = false\n  & repeat print(1) until d & d = false\nend\n",
+    "store b = 0 & b = 2\n",
+    "scene main\n  & print(1) & print(2) & print(3)\nend\n",
+    "scene main\n  & x = 0 & store y = 2\nend\n",
+    "scene main\n  & do print(1) & print(2) end\nend\n",
+    "scene main\n  & if x then x = 1 end & x = 2\nend\n",
+  ])("does not report a statement after an `&` mark: %s", (source) => {
+    expect(layout(source)).toEqual([]);
+  });
+
+  test("a store's own semicolon separates it from the next statement", () => {
+    expect(layout("scene main\n  & store b = 0; b = 2\nend\n")).toEqual([]);
+  });
+
+  test("still reports an unmarked statement on a line that has an `&` mark", () => {
+    expect(layout("scene main\n  & print(1) & print(2) print(3)\nend\n").map((d) => [d.code, d.range?.start])).toEqual([
+      ["SameLineStatement", { line: 1, character: 24 }],
+    ]);
+    expect(layout("scene main\n  & print(1) print(2) & print(3)\nend\n").map((d) => [d.code, d.range?.start])).toEqual([
+      ["SameLineStatement", { line: 1, character: 13 }],
+    ]);
+  });
+
+  test.each([
     "& do print(1) print(2) end\n",
     "layout main {\n button @click={ print(1) print(2) }\n}\n",
   ])("checks statements in bounded islands and cached handler roots: %s", (source) => {

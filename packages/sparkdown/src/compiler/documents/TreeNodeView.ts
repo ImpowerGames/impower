@@ -1,3 +1,4 @@
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { SyntaxNode } from "@lezer/common";
 import type { NodeView } from "../validators/contracts";
 
@@ -75,6 +76,10 @@ export class TreeNodeView implements NodeView {
 
   text(): string {
     return this.read(this.syntax.from, this.syntax.to);
+  }
+
+  inTree<Reading>(read: (node: SyntaxNodeLike, text: ReadText) => Reading): Reading {
+    return read(this.syntax, this.read);
   }
 
   protected sibling(node: SyntaxNode | null): NodeView | null {

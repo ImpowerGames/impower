@@ -190,6 +190,7 @@ const listingContext = (host: VmContext["host"]): VmContext =>
     unixTime: () => host.unixTime(),
     clock: () => host.clock(),
     localOffset: (unixTime) => host.localOffset(unixTime),
+    toggleConsole: () => {},
     progress: () => {},
   });
 

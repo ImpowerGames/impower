@@ -81,7 +81,7 @@ A runner performs the steps in order on one VM and compares each record.
 
 An operation that declines does not fail a case. Its record says that it declined and why, and that record is compared like any other.
 
-The VM is constructed with a host that gives the same answers on every machine: `unixTime()` returns 1779148800, midnight UTC on 19 May 2026, `clock()` and `localOffset(unixTime)` return 0, and `log` and `progress` do nothing. A VM that derives an unseeded story's seed from `unixTime` as the TypeScript VM does (`VmContext.freshSeed`) starts such a story with seed 76.
+The VM is constructed with a host that gives the same answers on every machine: `unixTime()` returns 1779148800, midnight UTC on 19 May 2026, `clock()` and `localOffset(unixTime)` return 0, and `log`, `toggleConsole` and `progress` do nothing. A VM that derives an unseeded story's seed from `unixTime` as the TypeScript VM does (`VmContext.freshSeed`) starts such a story with seed 76.
 
 A step that produces something only its own VM can read gives it a name in the field `as`, and a later step refers to it by that name. The text of a save is such a thing: the record of the step that wrote it leaves the text out, and the runner keeps the text under the name. No two `toSave` and `toSaveAt` steps of a case take the same name, even when the first declined.
 
@@ -145,7 +145,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `trackWrites` | `tracking`, `"on"` or `"off"` | `trackWrites(tracking)` |
 | `takeWriteSummary` | none | `takeWriteSummary()` |
 | `trackChanges` | `tracking` | `trackChanges(tracking)` |
-| `callTracked` | `name`; `args`, a list of `{ "kind": "value", "value": ... }` with a [value](#values), `{ "kind": "text", "text": [...] }` with a story-text value's parts, or a table or function by its name; and `as`, as `variables` | `callTracked(name, args)` |
+| `callTracked` | `name`; `args`, a list of `{ "kind": "value", "value": ... }` with a [value](#values), `{ "kind": "text", "text": [...] }` with a story-text value's parts, or a table or function by its name; optional `trapped`, `true` for a call whose error does not end the story; and `as`, as `variables` | `callTracked(name, args, options)` |
 | `textTracked` | `value`, one argument as a `callTracked` step writes each of its `args` | `textTracked(value)` |
 | `takeChanges` | `as`, the name the set takes | `takeChanges()` |
 | `restoreChanges` | `changes`, the name of a set an earlier `takeChanges` step took | `restoreChanges(changes)` with that set |

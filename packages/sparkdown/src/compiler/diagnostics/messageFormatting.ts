@@ -3,28 +3,42 @@ import { editDistance } from "./stringDistance";
 export const closeMatchDistance = (name: string): number =>
   Math.min(2, Math.floor(name.length / 3));
 
+export const closeMatches = (
+  name: string,
+  candidates: Iterable<string>,
+  measured?: () => void,
+): string[] => {
+  const bound = closeMatchDistance(name);
+  const matches = new Map<string, number>();
+  for (const candidate of candidates) {
+    if (
+      candidate === name ||
+      candidate.startsWith("$") ||
+      matches.has(candidate) ||
+      Math.abs(candidate.length - name.length) > bound
+    ) {
+      continue;
+    }
+    measured?.();
+    const distance = editDistance(name, candidate);
+    if (distance <= bound) {
+      matches.set(candidate, distance);
+    }
+  }
+  return [...matches].sort(([, a], [, b]) => a - b).map(([match]) => match);
+};
+
 export const closeMatch = (
   name: string,
   candidates: Iterable<string>,
   measured?: () => void,
 ): string | undefined => {
-  const bound = closeMatchDistance(name);
-  const matches = new Set<string>();
-  for (const candidate of candidates) {
-    if (
-      candidate !== name &&
-      !candidate.startsWith("$") &&
-      Math.abs(candidate.length - name.length) <= bound &&
-      (measured?.(), editDistance(name, candidate) <= bound)
-    ) {
-      matches.add(candidate);
-    }
-  }
-  return matches.size === 1 ? [...matches][0] : undefined;
+  const matches = closeMatches(name, candidates, measured);
+  return matches.length === 1 ? matches[0] : undefined;
 };
 
 export interface CloseMatchData {
-  closeMatch: { name: string; match: string };
+  closeMatch: { name: string; match: string; others?: string[] };
   expect: string;
 }
 
@@ -34,10 +48,17 @@ export const closeMatchData = (
   measured?: () => void,
 ): CloseMatchData | undefined => {
   const match = closeMatch(name, candidates, measured);
-  return match === undefined
-    ? undefined
-    : { closeMatch: { name, match }, expect: name };
+  return match === undefined ? undefined : closeMatchDataOf(name, match);
 };
+
+export const closeMatchDataOf = (
+  name: string,
+  match: string,
+  others: readonly string[] = [],
+): CloseMatchData => ({
+  closeMatch: { name, match, ...(others.length > 0 ? { others: [...others] } : {}) },
+  expect: name,
+});
 
 export const closeMatchOf = (
   data: unknown,
@@ -48,6 +69,14 @@ export const closeMatchOf = (
     : undefined;
 };
 
+export const closeMatchesOf = (data: unknown): string[] => {
+  const closest = closeMatchOf(data);
+  const others = (data as Partial<CloseMatchData> | undefined)?.closeMatch?.others;
+  return closest
+    ? [closest.match, ...(Array.isArray(others) ? others.filter((other) => typeof other === "string") : [])]
+    : [];
+};
+
 export const expectedTextOf = (data: unknown): string | undefined => {
   const expected = (data as { expect?: unknown } | null | undefined)?.expect;
   return typeof expected === "string" ? expected : undefined;
@@ -56,6 +85,8 @@ export const expectedTextOf = (data: unknown): string | undefined => {
 export type FixKind = "name" | "note";
 
 const NAME_CHARACTER = /[\p{L}\p{N}_-]/u;
+
+const edgesName = (character: string): boolean => character === "@" || NAME_CHARACTER.test(character);
 
 const restOfLine = (text: string, from: number) => {
   const end = text.slice(from).search(/\r?\n/);
@@ -74,11 +105,13 @@ export const stillExpected = (
   }
   if (kind === "name") {
     const continuesBefore =
-      NAME_CHARACTER.test(text.charAt(from - 1)) ||
-      (text.charAt(from - 1) === "@" && NAME_CHARACTER.test(text.charAt(from - 2)));
+      edgesName(expect.charAt(0)) &&
+      (NAME_CHARACTER.test(text.charAt(from - 1)) ||
+        (text.charAt(from - 1) === "@" && NAME_CHARACTER.test(text.charAt(from - 2))));
     const continuesAfter =
-      NAME_CHARACTER.test(text.charAt(to)) ||
-      (text.charAt(to) === "@" && NAME_CHARACTER.test(text.charAt(to + 1)));
+      edgesName(expect.charAt(expect.length - 1)) &&
+      (NAME_CHARACTER.test(text.charAt(to)) ||
+        (text.charAt(to) === "@" && NAME_CHARACTER.test(text.charAt(to + 1))));
     return !continuesBefore && !continuesAfter;
   }
   if (kind === "note") {
