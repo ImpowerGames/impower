@@ -10,6 +10,7 @@ import type {
   AnalysisUnit,
   AnalysisUnitContext,
 } from "../../../analysis-backend/contract";
+import type { TypecheckModeName } from "../../types/typecheckModes";
 import { AstStatTypeFunction, visitAst } from "../luau/Ast";
 import { parseMode } from "../luau/Frontend";
 import { Mode } from "../luau/Module";
@@ -18,7 +19,6 @@ import {
   documentLine,
   type CheckingUnits,
   type LuauUnit,
-  type TypecheckModeName,
 } from "./LuauDocumentChecker";
 import type { LuauDocumentCache } from "./luauDocumentCache";
 import { readSparkdownStatements } from "./SparkdownReading";

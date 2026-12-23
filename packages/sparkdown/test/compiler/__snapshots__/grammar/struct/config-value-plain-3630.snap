@@ -53,7 +53,7 @@ sparkdown [0..214]
  │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_begin [35..45]
  │   │       │   │   │       │       │   │   │   ├─ LuauPropertyDefinition_begin_c1 [35..39]
  │   │       │   │   │       │       │   │   │   │   └─ OptionalWhitespace [35..39]: "    "
- │   │       │   │   │       │       │   │   │   └─ LuauPropertyDefinition_begin_c5 [39..45]
+ │   │       │   │   │       │       │   │   │   └─ LuauPropertyDefinition_begin_c7 [39..45]
  │   │       │   │   │       │       │   │   │       └─ LuauDefineKeywordKey [39..45]: "repeat"
  │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_content [45..58]
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperation [45..58]

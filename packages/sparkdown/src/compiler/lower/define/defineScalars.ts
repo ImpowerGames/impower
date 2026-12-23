@@ -39,6 +39,7 @@ import {
 } from "../../typecheck/luau/Ast";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
 import { containerValueNodes, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
+import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { PartsExpression, pieceObjects, staticStoryParts } from "../display/partObjects";
 import { pathNames } from "../expression/lowerExpression";
@@ -307,7 +308,10 @@ export function contextValueToExpression(value: unknown): Expression {
   return new ObjectExpression([]);
 }
 
+export const OPEN_MARK: SparkdownNodeName = "LuauDefineOpenMark";
+
 export const VALUE_ENDS = nodeNameSet([
+  OPEN_MARK,
   "LuauDefineBlock",
   "LuauCommaSeparator",
   "LuauSemicolonSeparator",
@@ -429,6 +433,14 @@ export function modifiersOf(
     scope: scopeNode ? ctx.read(scopeNode.from, scopeNode.to).trim() : "",
     access: accessNode ? ctx.read(accessNode.from, accessNode.to).trim() : "",
   };
+}
+
+export const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
+
+export function skipSiblingThrough<N extends SyntaxNodeLike>(first: N, end: number): N {
+  let last: SyntaxNodeLike = first;
+  while (last.nextSibling && last.nextSibling.from < end) last = last.nextSibling;
+  return last as N;
 }
 
 const UNSEPARATED_FIELDS = "Put `,` or `;` between fields written on the same line.";

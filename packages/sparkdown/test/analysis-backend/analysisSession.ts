@@ -1,6 +1,6 @@
 import { createNodeAnalysisBackend } from "../../src/analysis-backend/node-loader";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { checkingUnits, modeFromName, type TypecheckModeName } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
+import { checkingUnits, modeFromName } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
 import {
   SparkdownAnalysis,
   type AnalysisDocumentInput,
@@ -11,6 +11,7 @@ import { frontMatterTypecheckSetting } from "../../src/compiler/typecheck/bridge
 import type { TypecheckDiagnostic } from "../../src/compiler/typecheck/bridge/unitDiagnostics";
 import { typecheckGlobalNames } from "../../src/compiler/validators/opaque/typeCheck";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import type { TypecheckModeName } from "../../src/compiler/types/typecheckModes";
 
 export const URI = "inmemory:///main.sd";
 export const DEADLINE = { deadlineMs: 60000 };
