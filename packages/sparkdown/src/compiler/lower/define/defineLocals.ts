@@ -11,6 +11,7 @@ import {
 import { DefineTableExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefineTableExpression";
 import { StorePropertyAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/StorePropertyAssignment";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
+import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { definePropertyNodes, propertyExpressions } from "../../syntax/defineSyntax";
 import {
   AstExprFunction,
@@ -23,7 +24,7 @@ import { readLuauExpression } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import { readsLocalAt } from "../expression/bindings";
 import { freeVariables } from "../expression/lowerFunction";
-import { VARARGS_LOCAL_NAME, syntheticId } from "../luau/functionBindings";
+import { syntheticId } from "../luau/functionBindings";
 import { documentText } from "../luau/luauAst";
 
 function propertyReads(property: SyntaxNode, ctx: LowerContext): Set<string> {

@@ -407,6 +407,17 @@ describe("asset references in define bodies", () => {
       { message: "Cannot find variable named `nowhere`", line: 2, from: 21, to: 28 },
       { message: "Cannot find variable named `absent`", line: 2, from: 51, to: 57 },
     ]);
+    const constant = compile([
+      "function outer(v)",
+      "  define thing {",
+      "    n = { a = v, b = nowhere }",
+      "  }",
+      "  return thing.n",
+      "end",
+    ]);
+    expect(missing(constant)).toEqual([
+      { message: "Cannot find variable named `nowhere`", line: 2, from: 21, to: 28 },
+    ]);
   });
 
   it("accepts `image.none` as no picture, and only for that kind", () => {
