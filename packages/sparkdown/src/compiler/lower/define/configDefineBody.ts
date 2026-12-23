@@ -414,26 +414,23 @@ function readConfigMembers<N extends SyntaxNodeLike>(
   const { ctx, reports } = reader;
   const fields: ConfigField[] = [];
   let openLine: number | null = null;
+  const checkSeparated = (node: SyntaxNodeLike) => {
+    if (openLine === ctx.lineNumber(node.from)) reports?.unseparated(node as N);
+  };
   let child: SyntaxNodeLike | null = content?.firstChild ?? null;
   while (child) {
     if (BLOCK_SEPARATORS.has(child.name)) {
       openLine = null;
     } else if (child.name === OPEN_MARK) {
-      if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
-        reports?.unseparated(child as N);
-      }
+      checkSeparated(child);
       openLine = ctx.lineNumber(child.to);
     } else if (child.name === "LuauPropertyDefinition") {
-      if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
-        reports?.unseparated(child as N);
-      }
+      checkSeparated(child);
       const end = readConfigProperty(reader, child, fields);
       if (end !== null) child = skipSiblingThrough(child, end);
       openLine = fieldEndLine(child.from, Math.max(end ?? child.to, child.to), ctx);
     } else if (child.name === "LuauDefineBlock") {
-      if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
-        reports?.unseparated(child as N);
-      }
+      checkSeparated(child);
       const span = { from: child.from, to: child.to };
       fields.push({ kind: "item", line: span, value: readConfigBlock(reader, child) });
       openLine = ctx.lineNumber(child.to);
@@ -445,7 +442,7 @@ function readConfigMembers<N extends SyntaxNodeLike>(
     } else if (!top && !isTrivia(child)) {
       const unassigned = readUnassignedField(reader, child, fields, top);
       if (unassigned) {
-        if (openLine !== null && openLine === ctx.lineNumber(child.from)) reports?.unseparated(child as N);
+        checkSeparated(child);
         openLine = ctx.lineNumber(unassigned.to);
         child = unassigned.nextSibling;
         continue;
