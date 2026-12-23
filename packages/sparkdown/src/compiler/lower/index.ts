@@ -8,6 +8,7 @@ export {
   type ConfigDefineFieldAt,
   type ConfigDefineValueAt,
   type ConfigField,
+  type DefineFields,
 } from "./define/configDefineReading";
 export {
   constantNumber,

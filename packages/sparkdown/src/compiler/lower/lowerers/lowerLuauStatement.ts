@@ -31,8 +31,8 @@ import type { LowerContext } from "../context";
 import { stampStatement } from "../lower";
 import { reportReadingErrors } from "../expression/lowerFunction";
 import {
-  documentText,
   nodeAfterAttributes,
+  nodeBeginsAt,
   offsetAt,
   readBlockAst,
   type LuauSource,
@@ -108,16 +108,13 @@ export function statementNodeAt(
     if (node !== undefined) return node;
   }
   const at = offsetAt(stat.location.begin, ctx);
-  const text = documentText(ctx);
-  const beginsHere = (node: SyntaxNode) =>
-    node.from <= at && text.slice(node.from, at).trim() === "";
   let found: SyntaxNode | null = null;
   for (
     let node: SyntaxNode | null = site.source.top.resolveInner(at, 1);
     node;
     node = node.parent
   ) {
-    if (names.has(node.name) && beginsHere(node)) found = node;
+    if (names.has(node.name) && nodeBeginsAt(node, at, ctx)) found = node;
     if (node === site.node) break;
   }
   return found;
