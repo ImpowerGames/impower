@@ -5852,7 +5852,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected listen(el: Element, event: keyof EventMap, respond: (event: Event) => void): void {
     this._events[event] ??= {};
     this._events[event]![el.id] = (received: Event): void => {
-      this.scopes.across(() => respond(received));
+      this.scopes.across(() => this._game.inOrder(() => respond(received)));
       this.refreshLayouts();
     };
     this.markHandler(el);
