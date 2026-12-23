@@ -1,4 +1,4 @@
-import { closeMatch } from "../../diagnostics/messageFormatting";
+import { closeMatch, closeMatches } from "../../diagnostics/messageFormatting";
 import { LIST_ITEM } from "../../syntax/defineSyntax";
 import { mergeShapes, shapeOfValue } from "../../syntax/definitionShapes";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
@@ -238,6 +238,7 @@ export const knownProperty = (
 
 export interface PropertySuggestion {
   key: string;
+  others?: readonly string[];
   path?: readonly string[];
   blocks?: readonly string[];
 }
@@ -267,7 +268,7 @@ export const suggestedProperty = (
     if (!found || others.length > 0) return undefined;
     return { key: wanted, path: found, blocks: found.slice(isWithin(path, found) ? path.length : 0, -1).map(luauKeyText) };
   };
-  const here = closeMatch(key, known.properties.map((property) => property.key));
+  const [here, ...others] = closeMatches(key, known.properties.map((property) => property.key));
   const elsewhere = closeMatch(key, new Set(paths.map((place) => place.at(-1)!)));
-  return placed(key) ?? (here ? { key: here } : elsewhere ? placed(elsewhere) : undefined);
+  return placed(key) ?? (here ? { key: here, ...(others.length > 0 ? { others } : {}) } : elsewhere ? placed(elsewhere) : undefined);
 };

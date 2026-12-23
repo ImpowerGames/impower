@@ -166,6 +166,19 @@ define style.frame {
 
 The frame fades in over 280ms, takes 80ms for any later change of look, and goes at once when it leaves.
 
+An element that shows a picture takes the same blocks. Here a portrait fades in when a line gives it a picture, and fades out when it is left without one:
+
+```sparkdown
+define style.portrait {
+  opacity = 1
+  transition_duration = "220ms"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+```
+
+The picture is drawn at the opacity the element's style gives, so a portrait styled with `opacity = 0.6` shows its pictures at 0.6. `[[hide portrait]]` keeps the element hidden until a line shows it again or gives it a new picture. When that `[[show]]` comes later in its line, by its `after` or by its place among the words, the hidden or empty portrait stays unseen until then, and its `@initial` and `@show` play from that moment.
+
 An element appears when it gains its content, when its layout opens with no `using` clause, and when the `if`, `for` or `match` branch that holds it is added. The continue indicator (`continuemark`) also uses `@initial`, `@show`, and `@hide` when a line starts typing, finishes, and advances (see [Around the box](./Layouts.md#around-the-box)). Whenever an element appears via `@show`, any idle morph (`trigger = "appear"`, the default) inside it restarts its timing, including any `delay`, from that moment. It leaves when it loses its content, when its layout closes with no `using` clause, and when its branch is removed. A `using` clause on `open`, `close` or `navigate` plays its transition in place of the blocks for that change, and a `with` clause plays its animation beside them. An element whose styles hold no `@hide` is removed at once.
 
 The blocks apply to the element that appears or leaves and to everything inside it, so a child can change only while its parent arrives. An arrival lasts as long as the longest transition or finite animation it starts, on the element or inside it. Here the typing dots show while the bubble fades in, and are gone once it has arrived:

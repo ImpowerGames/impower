@@ -163,6 +163,8 @@ functions:
   utf8.nfdnormalize: { arity: 1 }
   debug.traceback: { arity: variadic }
   debug.info: { arity: 2, params: [ any, string ] }
+  debug.console.open: { arity: 0 }
+  debug.console.close: { arity: 0 }
   assert: { arity: variadic }
 constants:
   - math.pi
