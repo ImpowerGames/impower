@@ -94,7 +94,7 @@ define image.bunny {
 
 ${ANIMATIONS}
 
-view main {
+layout main {
   ${view}
   dialogue #clear { text }
   action #clear { text }

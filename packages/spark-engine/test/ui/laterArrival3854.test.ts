@@ -18,7 +18,7 @@ define style.portrait {
   (@initial) { opacity = 0 }
 }
 
-view main {
+layout main {
   portrait #clear {
     image
   }
