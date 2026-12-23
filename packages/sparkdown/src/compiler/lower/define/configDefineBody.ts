@@ -34,6 +34,7 @@ import type { LowerContext } from "../context";
 import { lowerExpression } from "../expression/lowerExpression";
 import { reportReadingErrors } from "../expression/lowerFunction";
 import { offsetAt, rangeOf, readExpressionAst, readPlainValueAst } from "../luau/luauAst";
+import { varargsIn } from "../luau/startupVarargs";
 import type { InkDiagnostic } from "../types";
 import {
   capitalizedArticle,
@@ -121,9 +122,9 @@ interface ConfigBodyReaderState<N extends SyntaxNodeLike> {
   readonly reports: ConfigBodyReports<N> | null;
 }
 
-const isComputedKey = (index: SyntaxNode, silent: LowerContext): boolean => {
+const computedKeyOf = (index: SyntaxNode, silent: LowerContext): AstExpr | null => {
   const probe = readExpressionAst(containerValueNodes(index), silent);
-  return !!probe && !constantBracketKey(probe.expr, silent);
+  return probe && !constantBracketKey(probe.expr, silent) ? probe.expr : null;
 };
 
 const recordingReports = (
@@ -150,7 +151,8 @@ const recordingReports = (
     const bracket = content ? findChildByName(content, "LuauBracketKeyAssignment") : null;
     const index = bracket ? getDescendent("LuauTableIndexDeclaration", bracket) : null;
     const silent = { ...ctx, diagnostics: undefined };
-    if (index && isComputedKey(index, silent)) {
+    const computedKey = index ? computedKeyOf(index, silent) : null;
+    if (index && computedKey) {
       report.lowerings.push({
         at: report.diagnostics.length,
         run: (lowering) => {
@@ -160,7 +162,7 @@ const recordingReports = (
             reported,
             propertyValuesOf(node, lowering),
           );
-          if (prop?.key) {
+          if (prop?.key && varargsIn(computedKey).length === 0) {
             lowering.diagnostics?.push({
               message: COMPUTED_KEY,
               severity: ErrorType.Error,

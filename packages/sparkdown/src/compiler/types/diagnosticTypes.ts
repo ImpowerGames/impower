@@ -1,10 +1,13 @@
 import type { RangeValue } from "@codemirror/state";
 import type { ErrorType, SourceMetadata } from "./Error";
 
+export const OUTSIDE_VARARG_MESSAGE = "Cannot use '...' outside of a vararg function";
+
 export const LOWERING_CODE = "lowering";
 export const VALIDATION_CODE = "validation";
 export const SYNTAX_ERROR_CODE = "SyntaxError";
 export const STORE_VARARGS_CODE = "store-varargs";
+export const DEFINE_VARARGS_CODE = "define-varargs";
 export const UNCLOSED_BLOCK_CODE = "unclosed-block";
 export const DUPLICATE_NAME_CODE = "duplicate-name";
 export const BUILTIN_TYPE_NAME_CODE = "builtin-type-name";

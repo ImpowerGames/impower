@@ -327,7 +327,11 @@ export class VariableAssignment extends ParsedObject {
     // Initial var x = [intialValue] declaration, not re-assignment
     if (this.isGlobalDeclaration) {
       const variableReference = asOrNull(this.expression, VariableReference);
-      if (variableReference && !variableReference.isConstantReference) {
+      if (
+        variableReference &&
+        !variableReference.isConstantReference &&
+        !variableReference.readsVarargs
+      ) {
         this.Error(
           "A variable must be initialized to a number, string, boolean, constant, or divert target.",
           variableReference.diagnosticSource,

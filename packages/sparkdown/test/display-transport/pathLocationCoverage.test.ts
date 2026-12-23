@@ -108,7 +108,7 @@ const PRODUCERS: Record<string, [body: string, lines: number[]]> = {
     `  {1 + 2}\n  {1}{2}\n  After the expressions.`,
     [5, 6, 7, 8, 12, 13],
   ],
-  "a print() call": [`  & f()\n  After the print.`, [5, 6, 7, 11, 12]],
+  "a display(text) call": [`  & f()\n  After the display.`, [5, 6, 7, 11, 12]],
   "picked choices": [
     `  choose\n    * Take it # picked\n    * Leave it -> later\n  end`,
     [6, 7, 9, 13, 14],
@@ -150,7 +150,7 @@ scene later
 end
 
 function f()
-print("hi")
+display("hi")
 end
 `;
 }

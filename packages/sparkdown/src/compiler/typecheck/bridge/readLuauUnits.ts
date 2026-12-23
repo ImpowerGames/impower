@@ -655,6 +655,7 @@ export function readLuauStatementCandidate(
   const index = lineIndexFor(documentText, cache);
   const tokenizer = new LuauTokenizer(documentText, index);
   tokenizer.luauThroughout = true;
+  tokenizer.hyphenatedNamesWhole = true;
   const firstChildren = new Map<SyntaxNodeLike, SyntaxNodeLike>();
   let root = node;
   while ((root.from > from || root.to < to) && !isTopLevelNode(root)) {
@@ -684,6 +685,7 @@ export function readLuauStatementCandidate(
     }
     if (at < Math.min(to, current.to)) tokenizer.lex(at, Math.min(to, current.to));
   };
+  if (options.targetName) tokenizer.synthetic("name", options.targetName, from);
   let at = from;
   for (const statement of statements) {
     if (statement.from > at) tokenizer.lex(at, Math.min(to, statement.from));
