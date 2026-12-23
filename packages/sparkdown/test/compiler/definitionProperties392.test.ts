@@ -348,9 +348,9 @@ describe.each(["gadget", "animation", "character"])("a line of a %s that sets no
     ["repeat", "  print(1)", "until one"],
     ["while one do", "  print(1)", "end"],
     ["return 1"],
-  ])("reports nothing in a statement Luau reads whole: `%s`", (...body) => {
+  ])("reports the first line of a statement Luau reads whole: `%s`", (...body) => {
     if (type === "animation") return;
-    expect(lines(...body)).toEqual([]);
+    expect(lines(...body)).toEqual([warning(NOT_A_FIELD, 0, 0, body[0]!.length)]);
   });
 
   test("reports a statement", () => {

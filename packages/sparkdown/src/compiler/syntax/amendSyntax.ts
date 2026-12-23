@@ -1,7 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import type { AmendMode } from "../types/definitionTypes";
+import type { AmendMode, DefineKeyword } from "../types/definitionTypes";
 import { findChildByName, findFrom } from "./cstTraversal";
 import {
   type ConfigDefineKind,
@@ -37,6 +37,12 @@ export function amendModeOf(declaration: SyntaxNodeLike, read: Read): AmendMode 
   const keyword = amendKeywordNode(declaration);
   const word = keyword ? read(keyword.from, keyword.to).trim() : "";
   return isAmendKeyword(word) ? word : undefined;
+}
+
+export function defineKeywordAround(node: SyntaxNodeLike, read: Read): DefineKeyword {
+  let define: SyntaxNodeLike | null = node;
+  while (define && define.name !== "LuauDefine") define = define.parent;
+  return (define && amendModeOf(define, read)) ?? "define";
 }
 
 export function configKindOf(define: SyntaxNodeLike, read: Read): ConfigDefineKind | null {
