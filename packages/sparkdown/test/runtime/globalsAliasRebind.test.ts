@@ -131,9 +131,13 @@ describe("rebinding a top-level function through an alias of _G (I-1485)", () =>
 
   const aliased = `${F}& local G = _G\n& G.f = ${G}\n${READ}`;
   const unaliased = `${F}& local G = {}\n& G.f = ${G}\n${READ}`;
+  const acrossFunctions = (table: string) =>
+    `${F}function swap() local G = ${table}; G.f = ${G} end\nfunction ask() return f() end\n& swap()\nf is {ask()}.\n`;
   it.each([
     ["makes the local an alias", unaliased, "G = {}", "G = _G", true],
     ["makes the local another table", aliased, "G = _G", "G = {}", false],
+    ["adds the only alias, in another function than the call,", acrossFunctions("{}"), "G = {}", "G = _G", true],
+    ["removes the only alias, in another function than the call,", acrossFunctions("_G"), "G = _G", "G = {}", false],
   ])(
     "an edit that %s compiles as a cold compile does",
     (_name, text, before, after, throughVariable) => {
