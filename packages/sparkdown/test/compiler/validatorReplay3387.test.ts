@@ -42,7 +42,7 @@ const SURFACE = [
   "  text_align = sideways",
   "}",
   "",
-  "view tray {",
+  "layout tray {",
   "  column {",
   '    button "Go" @click=go_nowhere',
   "    clok",
@@ -118,8 +118,12 @@ const fixtureCompile = () => {
       ? { uri: `${ROOT}${path}`, type: "image", name, ext, src: `/src/${path}`, data: text, version: 1 }
       : { uri: `${ROOT}${path}`, type: "script", name, ext, text, version: 1, languageId: "sparkdown" };
   });
+  const shared = ["one", "two"].map((folder) => {
+    const uri = `${ROOT}assets/${folder}/shared3387.png`;
+    return { uri, type: "image", name: "shared3387", ext: "png", src: uri, version: 1 };
+  });
   const compiler = new SparkdownCompiler();
-  compiler.configure({ files: files as never });
+  compiler.configure({ files: [...files, ...shared] as never });
   const program = quiet(() => compiler.compile({ textDocument: { uri: MAIN } })).program;
   return { compiler, program };
 };

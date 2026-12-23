@@ -4,7 +4,7 @@ import { click, coordinator, firstBubble, release, startHeld, updateGame } from 
 import { wire } from "./harness/wireMessages";
 
 const PICTURES = `define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 define character.jo {
@@ -31,12 +31,12 @@ const TEXTBOX = `screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-view handset in textbox {
+layout handset in textbox {
   thread {
     stream #advance=auto {
       template.dialogue.bubble #variant=message { text }
@@ -134,7 +134,7 @@ ${story("[[show illustration script_picture]]")}`,
   test("a cast portrait whose style picture changed after the line showed it", async () => {
     const h = await startHeld(
       `${PICTURES}${TEXTBOX}
-view main {
+layout main {
   stage {
     cast {
       template.actor { portrait { image } }

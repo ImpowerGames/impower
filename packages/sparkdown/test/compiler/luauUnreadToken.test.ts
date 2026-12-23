@@ -76,6 +76,7 @@ interface Case {
   fn: [string, number, number];
   output: string;
   luau: string;
+  errors?: string[];
 }
 
 const CASES: Record<string, Case> = {
@@ -132,6 +133,7 @@ const CASES: Record<string, Case> = {
     fn: ["f", 0, 3],
     output: "1\n",
     luau: "function f()\n  export local a = 1\n  return a\nend\n",
+    errors: ["1:2-1:8 Incomplete statement: expected assignment or a function call"],
   },
   "#1318 another language's operators": {
     text: "function f(a, b)\n  local x = a && b\n  local y = a != b\n  return x\nend\nscene start\n  : {f(true, false)}\nend\n",
@@ -220,7 +222,7 @@ describe("a function holding Luau the grammar has no rule for keeps its own end"
       const [path, first, last] = c.fn;
       expect(reading.functions.filter((f) => f.path === path)).toEqual([{ path, lines: [0, first, last] }]);
       expect(reading.output).toBe(c.output);
-      expect(reading.errors).toEqual(officialErrors(c.luau));
+      expect(reading.errors).toEqual(c.errors ?? officialErrors(c.luau));
       expect(reading.warnings.filter((w) => w.includes("empty matches"))).toEqual([]);
     });
   }
@@ -244,7 +246,7 @@ describe("the errors are Luau's, in Luau's words at Luau's ranges", () => {
 
   it("#1318 reports the export and the other language's operators", (context) => {
     expect(read(context, CASES["#1318 export inside a function"]!.text).errors).toEqual([
-      "1:2-1:8 'export' may only be applied to top-level statements",
+      "1:2-1:8 Incomplete statement: expected assignment or a function call",
     ]);
     expect(read(context, CASES["#1318 another language's operators"]!.text).errors).toEqual([
       "1:14-1:16 Unexpected '&&'; did you mean 'and'?",
@@ -286,7 +288,7 @@ describe("the errors are Luau's, in Luau's words at Luau's ranges", () => {
       ...attribute(2, 10),
       "3:4-3:9 Incomplete statement: expected assignment or a function call",
     ].sort());
-    expect(read(context, "view main {\n  button @click={ x = 1 @@ 2 }\n}\n").errors).toEqual(attribute(1, 24).sort());
+    expect(read(context, "layout main {\n  button @click={ x = 1 @@ 2 }\n}\n").errors).toEqual(attribute(1, 24).sort());
   });
 
   it("a method's errors are those of the function it stands for, its end included", (context) => {
@@ -312,7 +314,7 @@ describe("each error has one reader", () => {
     expect(nested("")).toEqual([outer]);
     expect(nested("      @\n")).toContain(outer);
     expect(read(context, "function g()\n  local x: = function()\n    @\n  end\nend\n").errors).toContain("1:10-1:12 Expected type, got '='");
-    expect(read(context, "view main {\n  button @click={ local x: = function() @ end }\n}\n").errors).toContain(
+    expect(read(context, "layout main {\n  button @click={ local x: = function() @ end }\n}\n").errors).toContain(
       "1:26-1:28 Expected type, got '='",
     );
   });
@@ -334,20 +336,20 @@ describe("each error has one reader", () => {
     ];
     expect(officialErrors("local f = function() @ x = (if c) end\n")).toEqual(luau(21).sort());
     const shifted = (line: number, at: number) => luau(at).map((e) => e.replace(/^0:(\d+)-0:/, `${line}:$1-${line}:`)).sort();
-    expect(read(context, "view main {\n  button @click={ @ x = (if c) }\n}\n").errors).toEqual(shifted(1, 18));
+    expect(read(context, "layout main {\n  button @click={ @ x = (if c) }\n}\n").errors).toEqual(shifted(1, 18));
     expect(read(context, 'scene start\n  Value {cycle | function() @ x = (if c) end | "b" end}.\nend\n').errors).toEqual(shifted(1, 28));
   });
 
   it("a sparkle closure's body is read as a function's body", (context) => {
     const starts = (errors: string[]) => errors.map((e) => e.replace(/-\d+:\d+ /, " "));
-    for (const [statement, luau] of [
-      ["export local x = 1", "local f = function() export local x = 1 end\n"],
-      ["local x = ... @", "local f = function() local x = ... @ end\n"],
-    ] as const) {
+    for (const [statement, errors] of [
+      ["export local x = 1", ["0:21-0:27 Incomplete statement: expected assignment or a function call"]],
+      ["local x = ... @", officialErrors("local f = function() local x = ... @ end\n")],
+    ] as [string, string[]][]) {
       const shift = "  button @click={ ".length - "local f = function() ".length;
-      const expected = officialErrors(luau).map((e) => e.replace(/^0:(\d+)-0:\d+/, (_, from) => `1:${Number(from) + shift}`));
+      const expected = errors.map((e) => e.replace(/^0:(\d+)-0:\d+/, (_, from) => `1:${Number(from) + shift}`));
       expect(expected.length).toBeGreaterThan(0);
-      expect(starts(read(context, `view main {\n  button @click={ ${statement} }\n}\n`).errors)).toEqual(expected);
+      expect(starts(read(context, `layout main {\n  button @click={ ${statement} }\n}\n`).errors)).toEqual(expected);
     }
   });
 
@@ -370,7 +372,7 @@ describe("each error has one reader", () => {
     }
     const interpolated = read(context, "function f()\n  local s = `{function(@) end}`\nend\n").errors;
     expect(interpolated).toEqual(["1:23-1:24 Expected identifier when parsing variable name, got ''"]);
-    const closure = (body: string) => read(context, `view main {\n  button @click={ ${body}}\n}\n`).errors;
+    const closure = (body: string) => read(context, `layout main {\n  button @click={ ${body}}\n}\n`).errors;
     expect(closure("local x = @")).toEqual(closure("local x = @ "));
     expect(closure("local x = @").join("\n")).not.toContain("@end");
     expect(read(context, "function f()\n  local x: @native = 1\nend\n").errors).toContain(

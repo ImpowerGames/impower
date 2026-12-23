@@ -29,7 +29,7 @@ const hoverAt = async (text: string, needle: string) => {
 };
 
 const phone = (head: string) =>
-  `view phone {\n  handset {\n    stream.thread {\n      template.dialogue.bubble.incoming { text }\n      ${head}\n    }\n    compose {\n      dialogue.draft #clear { text }\n    }\n  }\n}\n`;
+  `layout phone {\n  handset {\n    stream.thread {\n      template.dialogue.bubble.incoming { text }\n      ${head}\n    }\n    compose {\n      dialogue.draft #clear { text }\n    }\n  }\n}\n`;
 
 const compiled = (source: string) => {
   const uri = "file:///main.sd";
@@ -56,8 +56,8 @@ describe("`#from` in the editor (I-3197)", () => {
   );
 
   test.each([
-    ["an element in a view", "view phone {\n  strip #|\n}\n"],
-    ["a template inside a cast", "view main {\n  cast {\n    template.actor #| { portrait { image } }\n  }\n}\n"],
+    ["an element in a view", "layout phone {\n  strip #|\n}\n"],
+    ["a template inside a cast", "layout main {\n  cast {\n    template.actor #| { portrait { image } }\n  }\n}\n"],
   ])("`from` is not offered on %s", (_, source) => {
     expect(labels(source, "#")).not.toContain("from");
   });
@@ -92,7 +92,7 @@ describe("`#from` in the editor (I-3197)", () => {
   });
 
   const backlog = (value: string) =>
-    `view main {\n  backlog {\n    stream.history {\n      template.dialogue #add=after #from=${value} { text }\n    }\n  }\n  box {\n    dialogue { text }\n  }\n}\n`;
+    `layout main {\n  backlog {\n    stream.history {\n      template.dialogue #add=after #from=${value} { text }\n    }\n  }\n  box {\n    dialogue { text }\n  }\n}\n`;
 
   test.each([
     ["with the compiled program", true],
@@ -105,7 +105,7 @@ describe("`#from` in the editor (I-3197)", () => {
   }, 60_000);
 
   test("hover over `#from` on a cast template says it has no effect there", async () => {
-    const hover = await hoverAt("view main {\n  cast {\n    template.actor #from=stage { portrait { image } }\n  }\n  stage { }\n}\n", "from=");
+    const hover = await hoverAt("layout main {\n  cast {\n    template.actor #from=stage { portrait { image } }\n  }\n  stage { }\n}\n", "from=");
     expect(hover?.value).toBe(
       "`#from` only applies to a `template` inside a stream, so it has no effect on a cast's `template`.",
     );
@@ -118,7 +118,7 @@ describe("`#from` in the editor (I-3197)", () => {
   });
 
   test("hover over `#from` on an element that is not a stream template says where it applies", async () => {
-    const hover = await hoverAt("view phone {\n  strip #from=strip { text }\n}\n", "from=");
+    const hover = await hoverAt("layout phone {\n  strip #from=strip { text }\n}\n", "from=");
     expect(hover?.value).toBe("`#from` only applies to a `template` inside a stream.");
   });
 });

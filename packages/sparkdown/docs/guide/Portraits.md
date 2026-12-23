@@ -239,12 +239,12 @@ The editor's autocomplete, after you type `:`, lists only the options this portr
 
 ## How long a portrait stays
 
-A picture written with no layer, such as `[[mia:happy]]`, goes to the `portrait` element of the built-in `main` view. That element is marked [`#clear`](./Structure.md#clear-content-that-lasts-one-line), so the portrait lasts as long as the line it came with: the next line that shows no portrait empties the slot, and a line that shows another portrait replaces it. The `backdrop` element has no `#clear`, so a backdrop stays until another one replaces it or the script hides it.
+A picture written with no layer, such as `[[mia:happy]]`, goes to the `portrait` element of the built-in `main` layout. That element is marked [`#clear`](./Structure.md#clear-content-that-lasts-one-line), so the portrait lasts as long as the line it came with: the next line that shows no portrait empties the slot, and a line that shows another portrait replaces it. The `backdrop` element has no `#clear`, so a backdrop stays until another one replaces it or the script hides it.
 
-In a `view main` of your own, write `#clear` on each picture slot that should empty after its line, and leave it off a slot whose picture should stay:
+In a `layout main` of your own, write `#clear` on each picture slot that should empty after its line, and leave it off a slot whose picture should stay:
 
 ```sparkdown
-view main {
+layout main {
   stage {
     backdrop { image }
     portrait #clear { image }
@@ -421,7 +421,7 @@ Folders beside a picture are not read this way: `ava face.happy/` next to `ava.p
 
 An explicit `layeredimage` definition with the same name overrides the folder convention.
 
-Portrait names are shared by the whole project: two folders named `mia` anywhere in one project, or a folder named `mia` beside `mia.png`, produce a name-collision warning. A sub-project (a subfolder with its own `main.sd`) has names of its own, in a folder layout such as VS Code's; the web editor's layout migration currently moves a sub-project's assets out of its folder ([Scripts and projects](./Structure.md#28-scripts-and-projects)). Rename one to make each image addressable. A file such as `01_intro.png` is not a layer, so `[[01_intro]]` names it. Repeated filenames such as `90 body.png` in different portrait folders are private layers; refer to their portrait instead.
+Portrait names are shared by the whole project: two folders named `mia` anywhere in one project, or a folder named `mia` beside `mia.png`, produce a name-collision warning on each line that names `mia`. A name no script uses is reported once, on one of its files. A sub-project (a subfolder with its own `main.sd`) has names of its own, in a folder layout such as VS Code's; the web editor's layout migration currently moves a sub-project's assets out of its folder ([Scripts and projects](./Structure.md#28-scripts-and-projects)). Rename one to make each image addressable. A file such as `01_intro.png` is not a layer, so `[[01_intro]]` names it. Repeated filenames such as `90 body.png` in different portrait folders are private layers; refer to their portrait instead.
 
 Export naming differs between programs and export commands. The numbered names above are the input convention. Some export commands replace each space with a hyphen, which turns `20 hair-top hat.off.png` into `20 hair-top-hat.off.png`: a valid name that means something else, a switch called `hair-top-hat`, so nothing warns about it. Check the exported files and the exported SVG layer names, and rename them to this pattern when necessary. Measured export compatibility for Photoshop, Krita, and Clip Studio Paint is tracked in [the export compatibility follow-up](https://github.com/ImpowerGames/impower/issues/486).
 
@@ -529,7 +529,7 @@ A picture drawn on a canvas follows these rules:
 A `mask` element shows the outline of the picture written to its element, as a shadow behind a portrait does. The outline is cut from the `mask` element's child, so the fill goes on `> *`, while the opacity and offset go on the `mask` element itself. A fill set on the `mask` element itself shows as a full rectangle:
 
 ```
-view main {
+layout main {
   portrait #clear {
     mask.shadow
     image

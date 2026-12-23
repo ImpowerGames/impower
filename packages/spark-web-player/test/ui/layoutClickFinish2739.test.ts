@@ -4,14 +4,14 @@ import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
 
 const SOURCE = `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 
-view main {
+layout main {
   action #clear { text }
 }
 
-view menu {
+layout menu {
   panel { text "Menu" }
 }
 `;
@@ -81,7 +81,7 @@ describe("one click during a layout's with-clause motion on the line (#2739)", (
       layout: { menu: [{ control: "open", name: "menu", with: [{ name: "fadein", over: 5 }], over: 5 }] },
     } as any);
     await pump(h, c);
-    const menu = h.overlay.querySelector(".menu, .viewmenu");
+    const menu = h.overlay.querySelector(".menu, .layoutmenu");
     expect(menu).not.toBeNull();
     const motion = animations.find((a) => a.effect.target === menu)!;
     expect(motion).toBeDefined();
@@ -103,7 +103,7 @@ describe("one click during a layout's with-clause motion on the line (#2739)", (
     const h = await setup();
     await h.game.module.ui.openLayout("menu", undefined, true);
     await pump(h);
-    const menu = h.overlay.querySelector(".menu, .viewmenu")!;
+    const menu = h.overlay.querySelector(".menu, .layoutmenu")!;
     expect(menu).not.toBeNull();
     const c = new Coordinator(h.game, {
       end: 1,

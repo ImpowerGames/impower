@@ -182,6 +182,34 @@ export function errorMessage(
   return source.errors[node.messageIndex]?.message;
 }
 
+export function testHasSyntaxError(
+  source: LuauSource,
+  test: Location,
+  following: Position | undefined,
+): boolean {
+  return source.errors.some(
+    ({ location, opener, sparkdown, pastChunkEnd }) =>
+      !sparkdown &&
+      !pastChunkEnd &&
+      ((location.begin.ge(test.begin) && location.begin.lt(test.end)) ||
+        test.encloses(location) ||
+        (!!opener && test.encloses(opener)) ||
+        (!!following && location.begin.equals(following))),
+  );
+}
+
+export function nextTokenOnLine(
+  position: Position,
+  ctx: LowerContext,
+): { at: Position; text: string } | null {
+  const text = documentText(ctx);
+  const from = offsetAt(position, ctx);
+  const token = nextLuauToken(from, text, text.length, ctx.luauCache);
+  if (!token) return null;
+  const at = positionAt(token.from, ctx);
+  return at.line === position.line ? { at, text: token.text } : null;
+}
+
 export function nodeWithin(
   source: LuauSource,
   from: number,
@@ -218,6 +246,10 @@ export function enclosingNode(
     if (names.has(node.name)) return node;
   }
   return null;
+}
+
+export function nodeBeginsAt(node: SyntaxNode, offset: number, ctx: LowerContext): boolean {
+  return node.from <= offset && documentText(ctx).slice(node.from, offset).trim() === "";
 }
 
 export function unescapeString(s: string): string {

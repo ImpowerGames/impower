@@ -1,4 +1,5 @@
 import {
+  closeMatchesOf,
   closeMatchOf,
   expectedTextOf,
   stillExpected,
@@ -25,7 +26,8 @@ import {
   runFixesOf,
   type RunFix,
 } from "@impower/sparkdown/src/compiler/story";
-import type { SyntaxNode } from "@lezer/common";
+import { redundantDeclareOf, unknownPropertyOf } from "@impower/sparkdown/src/compiler/types";
+import type { SyntaxNode, Tree } from "@lezer/common";
 import {
   CodeAction,
   CodeActionKind,
@@ -35,6 +37,11 @@ import {
 } from "vscode-languageserver";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import { TODO_NOTE_SOURCE } from "./getTodoNotes";
+import {
+  SLASH_COMMENT_FIX_DONE,
+  SLASH_COMMENT_FIX_TITLE,
+  slashCommentFixOf,
+} from "./slashCommentFix";
 
 export type ActionableDiagnostic = Omit<Diagnostic, "message"> & {
   message: string | MarkupContent;
@@ -116,6 +123,7 @@ export const getCodeActions = (
   diagnostics: readonly ActionableDiagnostic[],
   startSceneMissingIn?: SyntaxNode,
   projectRoot?: string,
+  tree?: Tree | null,
 ): CodeAction[] => {
   if (!document) {
     return [];
@@ -134,45 +142,123 @@ export const getCodeActions = (
     ) {
       return [];
     }
-    const byMessage = QUICK_FIXES.get(messageOf(diagnostic));
-    if (byMessage) {
-      return byMessage(document, diagnostic, startSceneMissingIn);
-    }
-    if (diagnostic.source === TODO_NOTE_SOURCE) {
-      return [
-        quickFix("Remove the note", "Note removed.", document, diagnostic, [
-          removeNote(document, diagnostic),
-        ]),
-      ];
-    }
-    const clauseWordKind = clauseWordKindFixOf(messageOf(diagnostic));
-    if (clauseWordKind) {
-      return clauseWordKindFixes(document, diagnostic, clauseWordKind);
-    }
-    const usingLine = usingLineFixOf(messageOf(diagnostic));
-    if (usingLine) {
-      return usingLineFixes(document, diagnostic, usingLine.transition);
-    }
-    const close = closeMatchOf(diagnostic.data);
-    const missing = missingAssetOf(diagnostic.data);
-    if (close || missing) {
-      return [
-        ...(close
-          ? [
-              quickFix(
-                `Use ${close.match} instead`,
-                `Changed to ${close.match}.`,
-                document,
-                diagnostic,
-                [{ range: diagnostic.range, newText: close.match }],
-              ),
-            ]
-          : []),
-        ...(missing ? [addAssetFix(diagnostic, missing, projectRoot)] : []),
-      ];
-    }
-    return runQuickFixes(document, diagnostic);
+    const fixes = reportedFixes(document, diagnostic, startSceneMissingIn, projectRoot);
+    const marker = tree && slashCommentFixOf(document, tree, diagnostic.range);
+    return marker
+      ? [
+          ...fixes,
+          quickFix(
+            SLASH_COMMENT_FIX_TITLE,
+            SLASH_COMMENT_FIX_DONE,
+            document,
+            diagnostic,
+            [marker],
+            !fixes.some((fix) => fix.isPreferred),
+            expected ?? document.getText(diagnostic.range),
+          ),
+        ]
+      : fixes;
   });
+};
+
+const reportedFixes = (
+  document: TextDocument,
+  diagnostic: ActionableDiagnostic,
+  startSceneMissingIn?: SyntaxNode,
+  projectRoot?: string,
+): CodeAction[] => {
+  const property = propertyFixes(document, diagnostic);
+  if (property) {
+    return property;
+  }
+  const byMessage = QUICK_FIXES.get(messageOf(diagnostic));
+  if (byMessage) {
+    return byMessage(document, diagnostic, startSceneMissingIn);
+  }
+  if (diagnostic.source === TODO_NOTE_SOURCE) {
+    return [
+      quickFix("Remove the note", "Note removed.", document, diagnostic, [
+        removeNote(document, diagnostic),
+      ]),
+    ];
+  }
+  const clauseWordKind = clauseWordKindFixOf(messageOf(diagnostic));
+  if (clauseWordKind) {
+    return clauseWordKindFixes(document, diagnostic, clauseWordKind);
+  }
+  const usingLine = usingLineFixOf(messageOf(diagnostic));
+  if (usingLine) {
+    return usingLineFixes(document, diagnostic, usingLine.transition);
+  }
+  const close = suggestionFixes(document, diagnostic);
+  const missing = missingAssetOf(diagnostic.data);
+  if (close.length > 0 || missing) {
+    return [
+      ...close,
+      ...(missing ? [addAssetFix(diagnostic, missing, projectRoot)] : []),
+    ];
+  }
+  return runQuickFixes(document, diagnostic);
+};
+
+const suggestionFixes = (
+  document: TextDocument,
+  diagnostic: ActionableDiagnostic,
+): CodeAction[] => {
+  const { start } = diagnostic.range;
+  const touchesWord = /\w$/.test(document.getText({ start: { line: start.line, character: 0 }, end: start }));
+  return closeMatchesOf(diagnostic.data).map((match, at) =>
+    quickFix(
+      `Use ${match} instead`,
+      `Changed to ${match}.`,
+      document,
+      diagnostic,
+      [{ range: diagnostic.range, newText: touchesWord && /^\w/.test(match) ? ` ${match}` : match }],
+      at === 0,
+    ),
+  );
+};
+
+const propertyFixes = (
+  document: TextDocument,
+  diagnostic: ActionableDiagnostic,
+): CodeAction[] | undefined => {
+  if (redundantDeclareOf(diagnostic.data)) {
+    const { start, end } = diagnostic.range;
+    const rest = document.getText({ start: end, end: { line: end.line + 1, character: 0 } });
+    const space = /^[ \t]*/.exec(rest)![0].length;
+    return [
+      quickFix("Remove `declare`", "Removed `declare`.", document, diagnostic, [
+        { range: { start, end: { line: end.line, character: end.character + space } }, newText: "" },
+      ]),
+    ];
+  }
+  const unknown = unknownPropertyOf(diagnostic.data);
+  if (!unknown) {
+    return undefined;
+  }
+  const { declareBefore } = unknown;
+  const name = document.offsetAt(diagnostic.range.start);
+  const at = document.positionAt(name - (declareBefore?.length ?? 0));
+  const ahead = document.getText({ start: { line: at.line, character: 0 }, end: at });
+  const declared = `declare ${document.getText({ start: at, end: diagnostic.range.end })}`;
+  return [
+    ...suggestionFixes(document, diagnostic),
+    ...(declareBefore !== undefined &&
+    declared.startsWith(`declare ${declareBefore}`) &&
+    !/\bdeclare\s+$/.test(ahead)
+      ? [
+          quickFix(
+            `Write \`${declared}\``,
+            `Changed to \`${declared}\`.`,
+            document,
+            diagnostic,
+            [{ range: { start: at, end: at }, newText: "declare " }],
+            unknown.suggestion === undefined,
+          ),
+        ]
+      : []),
+  ];
 };
 
 export const getDiagnosticActions = (
@@ -180,8 +266,9 @@ export const getDiagnosticActions = (
   diagnostic: ActionableDiagnostic,
   startSceneMissingIn?: SyntaxNode,
   projectRoot?: string,
+  tree?: Tree | null,
 ): DiagnosticAction[] =>
-  getCodeActions(document, [diagnostic], startSceneMissingIn, projectRoot).map((action) =>
+  getCodeActions(document, [diagnostic], startSceneMissingIn, projectRoot, tree).map((action) =>
     action.command
       ? {
           name: action.title,
@@ -220,7 +307,9 @@ const addAssetFix = (
 const fixKindOf = (diagnostic: ActionableDiagnostic): FixKind | undefined =>
   diagnostic.source === TODO_NOTE_SOURCE
     ? "note"
-    : closeMatchOf(diagnostic.data)
+    : closeMatchOf(diagnostic.data) ||
+        unknownPropertyOf(diagnostic.data) ||
+        redundantDeclareOf(diagnostic.data)
       ? "name"
       : undefined;
 
@@ -236,8 +325,8 @@ const quickFix = (
   diagnostic: ActionableDiagnostic,
   edits: TextEdit[],
   isPreferred = true,
+  expect = expectedTextOf(diagnostic.data),
 ): CodeAction => {
-  const expect = expectedTextOf(diagnostic.data);
   const kind = fixKindOf(diagnostic);
   const data: QuickFixData =
     expect === undefined

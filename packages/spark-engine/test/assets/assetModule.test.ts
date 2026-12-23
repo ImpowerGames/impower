@@ -355,7 +355,7 @@ describe("AssetModule", () => {
   font_family = "Fancy"
 }
 
-view hud {
+layout hud {
   text "Score"
 }
 
@@ -415,23 +415,23 @@ define style.menu {
   animation_name = "Fancy, none"
 }
 
-view hud {
+layout hud {
   text "Score"
 }
 
-view deck {
+layout deck {
   text "Cards"
 }
 
-view badge {
+layout badge {
   text "Rank"
 }
 
-view menu {
+layout menu {
   text "Menu"
 }
 
-view banner {
+layout banner {
   text "Banner" #font_family="Fancy, serif"
 }
 
@@ -453,21 +453,21 @@ end
   });
 
   it("collects a font styled on a layout's prefixed root", async () => {
-    const source = `define style.viewtitle {
+    const source = `define style.layouttitle {
   font_family = "Fancy"
 }
 
-define style.viewhud {
+define style.layouthud {
   font_family = "Fancy"
 }
 
-view title {
+layout title {
   title {
     text "My Game"
   }
 }
 
-view hud {
+layout hud {
   hud {
     text "Score"
   }
@@ -484,6 +484,28 @@ end
     });
     await h.ready;
     expect(h.game.module.ui.getFontNamesForLayout("title")).toEqual(["Fancy"]);
+    expect(h.game.module.ui.getFontNamesForLayout("hud")).toEqual(["Fancy"]);
+  });
+
+  it("collects a font styled on the box that holds every layout", async () => {
+    const source = `define style.layouts {
+  font_family = "Fancy"
+}
+
+layout hud {
+  text "Score"
+}
+
+scene A
+  Hello.
+end
+`;
+    const h = createHarness(source, 0, {
+      assets: ASSETS,
+      beforeConnect: playing,
+      autoOpenAll: false,
+    });
+    await h.ready;
     expect(h.game.module.ui.getFontNamesForLayout("hud")).toEqual(["Fancy"]);
   });
 
@@ -505,23 +527,23 @@ define style.card {
   font_family = "Plain Display"
 }
 
-view hud {
+layout hud {
   text "Score"
 }
 
-view deck {
+layout deck {
   text "Cards"
 }
 
-view card {
+layout card {
   text "Card"
 }
 
-view banner {
+layout banner {
   text "Banner" #animation_name="Fancy"
 }
 
-view plaque {
+layout plaque {
   text "Plaque" #font_family="Fancy"
 }
 
@@ -570,7 +592,7 @@ define font.OConnor {
   font_family = "O'Connor"
 }
 
-view card {
+layout card {
   text "Card"
 }
 
@@ -578,15 +600,15 @@ define style.plaque {
   font_family = "O\\\\'Connor, serif"
 }
 
-view plaque {
+layout plaque {
   text "Plaque"
 }
 
-view hud {
+layout hud {
   text "Score"
 }
 
-view deck {
+layout deck {
   text "Cards"
 }
 
@@ -615,7 +637,7 @@ end
   font_family = "Plain"
 }
 
-view hud {
+layout hud {
   text "Score"
 }
 

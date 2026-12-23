@@ -23,10 +23,10 @@ const targetDiagnostics = (program: SparkProgram) =>
     }));
 
 const script = (element: string, write = "@clock: 12:00") => `define config.ui {
-  views_initial = { "textbox", "hud" }
+  layouts_initial = { "textbox", "hud" }
 }
 
-view hud {
+layout hud {
   ${element}
 }
 

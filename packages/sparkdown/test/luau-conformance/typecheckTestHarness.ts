@@ -4,6 +4,9 @@ import { createHash } from "node:crypto";
 import { expect, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import {
+  AstExprGlobal,
+  AstExprLocal,
+  AstStatError,
   AstStatLocal,
   AstStatLocalFunction,
   visitAst,
@@ -209,14 +212,17 @@ export function validateLuauFlags(
       for (const root of roots)
         visitAst(root, {
           visit: (node) => {
-            if (node instanceof AstStatLocal) {
+            if (
+              node instanceof AstStatLocal ||
+              node instanceof AstStatLocalFunction
+            )
               hasConst ||= node.isConst;
-              hasValueExport ||=
-                node.isExported || node.vars.some((v) => v.isExported);
-            } else if (node instanceof AstStatLocalFunction) {
-              hasConst ||= node.isConst;
-              hasValueExport ||= node.name.isExported;
-            }
+            else if (node instanceof AstStatError)
+              hasValueExport ||= node.expressions.some(
+                (e) =>
+                  (e instanceof AstExprGlobal && e.name === "export") || // not a node name
+                  (e instanceof AstExprLocal && e.local.name === "export"), // not a node name
+              );
             return true;
           },
         });
@@ -562,9 +568,9 @@ function toLuauDiagnostic(error: LuauTypeError): LuauDiagnostic {
     endColumn: error.location.end.column,
     message: errorToString(error),
     code: error.data.kind,
-    data: errorFields(error),
+    data: upstreamFields(error),
     fields: (options) => {
-      const fields = errorFields(error);
+      const fields = upstreamFields(error);
       for (const [name, printing] of Object.entries(options)) {
         const value = (error.data as unknown as Record<string, unknown>)[name];
         if (value && typeof value === "object" && "ty" in value) {
@@ -580,6 +586,11 @@ function toLuauDiagnostic(error: LuauTypeError): LuauDiagnostic {
       return fields;
     },
   };
+}
+
+function upstreamFields(error: LuauTypeError): Record<string, unknown> {
+  const { genericKind, ...fields } = errorFields(error);
+  return genericKind === undefined ? fields : { ...fields, kind: genericKind };
 }
 
 function locationTuple(

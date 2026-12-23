@@ -66,7 +66,7 @@ function paintsAbove(a: Element, b: Element, root: Element): boolean {
 describe("the stacking of the built-in layouts, each layout root a stacking context as its opening animation makes it", () => {
   test("the main layout's screen paints above the textbox screen, and a later overlay above the screen", async () => {
     const h = createDOMHarness(
-      `view hud {
+      `layout hud {
   stats {
     text "HP"
   }
@@ -96,13 +96,13 @@ end
     stylesheet = [...h.overlay.querySelectorAll("style")]
       .map((style) => style.textContent ?? "")
       .join("\n");
-    const layouts = h.overlay.querySelector(".views")!;
+    const layouts = h.overlay.querySelector(".layouts")!;
     const screen = h.overlay.querySelector(".main > .screen")!;
     const stage = h.overlay.querySelector(".main > .stage")!;
-    const textboxRoot = h.overlay.querySelector(".views > .screentextbox")!;
+    const textboxRoot = h.overlay.querySelector(".layouts > .screentextbox")!;
     const dialogueBox = textboxRoot.querySelector(":scope > .textbox")!;
-    const choices = h.overlay.querySelector(".views > .viewchoices > .choices")!;
-    const hud = h.overlay.querySelector(".views > .hud")!;
+    const choices = h.overlay.querySelector(".layouts > .layoutchoices > .choices")!;
+    const hud = h.overlay.querySelector(".layouts > .hud")!;
     for (const el of [screen, stage, textboxRoot, dialogueBox, choices, hud]) {
       expect(el, h.overlay.innerHTML).toBeTruthy();
     }
@@ -111,7 +111,7 @@ end
     expect(paintsAbove(dialogueBox, stage, layouts)).toBe(true);
     expect(paintsAbove(choices, stage, layouts)).toBe(true);
     expect(paintsAbove(hud, screen, layouts)).toBe(true);
-    expect(topLevelDeclaration(stylesheet, "views", "isolation")).toBe(
+    expect(topLevelDeclaration(stylesheet, "layouts", "isolation")).toBe(
       "isolate",
     );
   });
@@ -119,10 +119,10 @@ end
   test("the textstream page paints above the stage and under the main layout's screen and a later overlay", async () => {
     const h = createDOMHarness(
       `define config.ui {
-  views_initial = { "textstream" }
+  layouts_initial = { "textstream" }
 }
 
-view hud {
+layout hud {
   stats {
     text "HP"
   }
@@ -147,12 +147,12 @@ end
     stylesheet = [...h.overlay.querySelectorAll("style")]
       .map((style) => style.textContent ?? "")
       .join("\n");
-    const layouts = h.overlay.querySelector(".views")!;
+    const layouts = h.overlay.querySelector(".layouts")!;
     const screen = h.overlay.querySelector(".main > .screen")!;
     const stage = h.overlay.querySelector(".main > .stage")!;
-    const pageRoot = h.overlay.querySelector(".views > .viewtextstream")!;
+    const pageRoot = h.overlay.querySelector(".layouts > .layouttextstream")!;
     const page = pageRoot?.querySelector(":scope > .textstream")!;
-    const hud = h.overlay.querySelector(".views > .hud")!;
+    const hud = h.overlay.querySelector(".layouts > .hud")!;
     for (const el of [screen, stage, pageRoot, page, hud]) {
       expect(el, h.overlay.innerHTML).toBeTruthy();
     }

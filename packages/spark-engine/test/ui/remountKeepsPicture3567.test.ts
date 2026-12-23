@@ -9,7 +9,7 @@ import {
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `define config.ui {
-  views_initial = { main }
+  layouts_initial = { main }
 }
 
 define image.SEAL {
@@ -18,7 +18,7 @@ define image.SEAL {
 
 store flag = true
 
-view main {
+layout main {
   if flag then
     badge {
       image

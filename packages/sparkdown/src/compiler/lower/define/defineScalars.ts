@@ -16,7 +16,7 @@ import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarch
 import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { isDefineMember } from "../../syntax/defineSyntax";
+import { propertyValueCandidates } from "../../syntax/defineSyntax";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import {
@@ -38,7 +38,8 @@ import {
   UnaryOp,
 } from "../../typecheck/luau/Ast";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
-import { containerValueNodes, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
+import { isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
+import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { PartsExpression, pieceObjects, staticStoryParts } from "../display/partObjects";
 import { pathNames } from "../expression/lowerExpression";
@@ -178,6 +179,7 @@ export const nameExpression = (name: string, bytes?: Uint8Array): StringExpressi
   new StringExpression([bytes ? Text.ofBytes({ bytes, raw: true }) : new Text(name)]);
 
 function structRefPath(expr: VariableReference): [string, string] | null {
+  if (expr.readsVarargs) return null;
   const path = expr.path;
   if (path.length === 1) return ["", path[0] ?? ""];
   if (path.length === 2) return [path[0] ?? "", path[1] ?? ""];
@@ -198,7 +200,57 @@ export function holdsStructRef(expr: Expression | null): boolean {
   );
 }
 
-export function withStructRefs(expr: Expression | null): Expression | null {
+function referenceTable(expr: VariableReference): ObjectExpression | null {
+  const path = structRefPath(expr);
+  return (
+    path &&
+    new ObjectExpression([
+      new ObjectExpressionEntry("$type", nameExpression(path[0])),
+      new ObjectExpressionEntry("$name", nameExpression(path[1])),
+    ])
+  );
+}
+
+function structReference(expr: VariableReference): ObjectExpression | null {
+  const reference = referenceTable(expr);
+  if (reference && !structRefPath(expr)?.[0] && expr.identifier?.debugMetadata) {
+    reference.AddContent(new VariableReference(expr.pathIdentifiers));
+  }
+  return reference;
+}
+
+export const readsOneOf = (expr: VariableReference, names: ReadonlySet<string>): boolean =>
+  names.has(expr.path[0] ?? "");
+
+export function withoutReadsOf(expr: Expression, names: ReadonlySet<string>): Expression | null {
+  if (expr instanceof VariableReference) return readsOneOf(expr, names) ? null : referenceTable(expr);
+  if (!(expr instanceof ObjectExpression) || expr.entries.length === 0) return withStructRefs(expr);
+  const entries: ObjectExpressionEntry[] = [];
+  for (const entry of expr.entries) {
+    const key = entry.key instanceof Expression ? withStructRefs(entry.key) : entry.key;
+    const value = withoutReadsOf(entry.value, names);
+    if (value && (key instanceof StringExpression || typeof key === "string" || typeof key === "number")) {
+      entries.push(new ObjectExpressionEntry(key, value));
+    } else if (typeof key === "number") {
+      return null;
+    }
+  }
+  return entries.length > 0 ? new ObjectExpression(entries) : null;
+}
+
+export function propertyExpression(
+  prop: DefineProperty,
+  ctx: LowerContext,
+  variables: ReadonlySet<string> = new Set(),
+): Expression {
+  if (coerceScalarLiteral(prop.value, ctx) !== undefined || !holdsStructRef(prop.expr)) return prop.expr;
+  return withStructRefs(prop.expr, variables) ?? prop.expr;
+}
+
+export function withStructRefs(
+  expr: Expression | null,
+  variables: ReadonlySet<string> = new Set(),
+): Expression | null {
   if (expr instanceof NumberExpression) {
     return new NumberExpression(expr.value, expr.subtype);
   }
@@ -210,20 +262,15 @@ export function withStructRefs(expr: Expression | null): Expression | null {
     return parts ? new PartsExpression(pieceObjects(parts)) : null;
   }
   if (expr instanceof VariableReference) {
-    const path = structRefPath(expr);
-    return (
-      path &&
-      new ObjectExpression([
-        new ObjectExpressionEntry("$type", nameExpression(path[0])),
-        new ObjectExpressionEntry("$name", nameExpression(path[1])),
-      ])
-    );
+    return readsOneOf(expr, variables)
+      ? new VariableReference(expr.pathIdentifiers)
+      : structReference(expr);
   }
   if (expr instanceof ObjectExpression) {
     const entries: ObjectExpressionEntry[] = [];
     for (const entry of expr.entries) {
       const key = entry.key instanceof Expression ? withStructRefs(entry.key) : entry.key;
-      const value = withStructRefs(entry.value);
+      const value = withStructRefs(entry.value, variables);
       if (
         !(key instanceof StringExpression || typeof key === "string" || typeof key === "number") ||
         !value
@@ -307,11 +354,7 @@ export function contextValueToExpression(value: unknown): Expression {
   return new ObjectExpression([]);
 }
 
-export const VALUE_ENDS = nodeNameSet([
-  "LuauDefineBlock",
-  "LuauCommaSeparator",
-  "LuauSemicolonSeparator",
-]);
+export const OPEN_MARK: SparkdownNodeName = "LuauDefineOpenMark";
 
 export const BLOCK_SEPARATORS = nodeNameSet([
   "LuauCommaSeparator",
@@ -343,27 +386,6 @@ export function findAssignmentValueNode(opNode: SyntaxNode | null): SyntaxNode |
   return null;
 }
 
-const OWN_OPERATION_NAMES: (
-  | "LuauAssignmentOperation"
-  | "LuauSparkdownExplicitAssignmentOperation"
-  | "LuauPropertyColonOperation"
-)[] = [
-  "LuauAssignmentOperation",
-  "LuauSparkdownExplicitAssignmentOperation",
-  "LuauPropertyColonOperation",
-];
-const OWN_OPERATIONS = nodeNameSet(OWN_OPERATION_NAMES);
-
-function ownAssignmentOperation(content: SyntaxNodeLike): SyntaxNodeLike | null {
-  for (let child = content.firstChild; child; child = child.nextSibling) {
-    if (OWN_OPERATIONS.has(child.name)) return child;
-    if (child.name === "LuauDefineBlockAssignment") return null;
-    const inner: SyntaxNodeLike | undefined = getDescendent(OWN_OPERATION_NAMES, child);
-    if (inner) return inner;
-  }
-  return null;
-}
-
 export function propertyValueNodes<N extends SyntaxNodeLike>(
   propNode: N,
   ctx: LowerContext,
@@ -372,19 +394,11 @@ export function propertyValueNodes<N extends SyntaxNodeLike>(
   consumed: NodeOf<N>[];
   reading: ReturnType<typeof readExpressionAst<NodeOf<N>>>;
 } {
-  const own = findChildByName(propNode, "LuauPropertyDefinition_content");
-  const opNode = (own && ownAssignmentOperation(own)) ?? undefined;
-  const valueNodes = (opNode ? containerValueNodes(opNode) : []) as NodeOf<N>[];
-  const candidates = [...valueNodes];
-  for (let next = propNode.nextSibling; next; next = next.nextSibling) {
-    if (opNode && next.to <= opNode.to) continue;
-    if (isDefineMember(next) || VALUE_ENDS.has(next.name)) break;
-    candidates.push(next as NodeOf<N>);
-  }
+  const { opNode, valueNodes, candidates } = propertyValueCandidates(propNode);
   const plain = valueNodes.some((node) => !isTrivia(node))
     ? readPlainValueAst(candidates, ctx)
     : null;
-  if (plain) return { opNode: opNode as NodeOf<N> | undefined, consumed: valueNodes, reading: plain };
+  if (plain) return { opNode, consumed: valueNodes, reading: plain };
   const continued = readExpressionAst(candidates, ctx);
   const end = continued ? rangeOf(continued.expr.location, ctx).to : propNode.to;
   const consumed = end <= propNode.to ? valueNodes : candidates.filter((node) => node.from < end);
@@ -393,7 +407,7 @@ export function propertyValueNodes<N extends SyntaxNodeLike>(
     trailing.length === 0 ||
     (continued !== null && continued.source.errors.length === 0 && trailing.every(isTrivia));
   return {
-    opNode: opNode as NodeOf<N> | undefined,
+    opNode,
     consumed,
     reading: whole ? continued : null,
   };
@@ -429,6 +443,14 @@ export function modifiersOf(
     scope: scopeNode ? ctx.read(scopeNode.from, scopeNode.to).trim() : "",
     access: accessNode ? ctx.read(accessNode.from, accessNode.to).trim() : "",
   };
+}
+
+export const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
+
+export function skipSiblingThrough<N extends SyntaxNodeLike>(first: N, end: number): N {
+  let last: SyntaxNodeLike = first;
+  while (last.nextSibling && last.nextSibling.from < end) last = last.nextSibling;
+  return last as N;
 }
 
 const UNSEPARATED_FIELDS = "Put `,` or `;` between fields written on the same line.";

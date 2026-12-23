@@ -3,7 +3,7 @@ import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const STORY = `store stamp = 7
 
-view main {
+layout main {
   badge {
     text "{stamp}"
   }

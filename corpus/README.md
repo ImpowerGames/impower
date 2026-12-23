@@ -81,7 +81,7 @@ A runner performs the steps in order on one VM and compares each record.
 
 An operation that declines does not fail a case. Its record says that it declined and why, and that record is compared like any other.
 
-The VM is constructed with a host that gives the same answers on every machine: `unixTime()` returns 1779148800, midnight UTC on 19 May 2026, `clock()` and `localOffset(unixTime)` return 0, and `log` and `progress` do nothing. A VM that derives an unseeded story's seed from `unixTime` as the TypeScript VM does (`VmContext.freshSeed`) starts such a story with seed 76.
+The VM is constructed with a host that gives the same answers on every machine: `unixTime()` returns 1779148800, midnight UTC on 19 May 2026, `clock()` and `localOffset(unixTime)` return 0, `log` keeps each line for the step's record, and `toggleConsole` and `progress` do nothing. A VM that derives an unseeded story's seed from `unixTime` as the TypeScript VM does (`VmContext.freshSeed`) starts such a story with seed 76.
 
 A step that produces something only its own VM can read gives it a name in the field `as`, and a later step refers to it by that name. The text of a save is such a thing: the record of the step that wrote it leaves the text out, and the runner keeps the text under the name. No two `toSave` and `toSaveAt` steps of a case take the same name, even when the first declined.
 
@@ -145,7 +145,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `trackWrites` | `tracking`, `"on"` or `"off"` | `trackWrites(tracking)` |
 | `takeWriteSummary` | none | `takeWriteSummary()` |
 | `trackChanges` | `tracking` | `trackChanges(tracking)` |
-| `callTracked` | `name`; `args`, a list of `{ "kind": "value", "value": ... }` with a [value](#values), `{ "kind": "text", "text": [...] }` with a story-text value's parts, or a table or function by its name; and `as`, as `variables` | `callTracked(name, args)` |
+| `callTracked` | `name`; `args`, a list of `{ "kind": "value", "value": ... }` with a [value](#values), `{ "kind": "text", "text": [...] }` with a story-text value's parts, or a table or function by its name; optional `trapped`, `true` for a call whose error does not end the story; and `as`, as `variables` | `callTracked(name, args, options)` |
 | `textTracked` | `value`, one argument as a `callTracked` step writes each of its `args` | `textTracked(value)` |
 | `takeChanges` | `as`, the name the set takes | `takeChanges()` |
 | `restoreChanges` | `changes`, the name of a set an earlier `takeChanges` step took | `restoreChanges(changes)` with that set |
@@ -171,6 +171,7 @@ A record is one object. `op` repeats the step's `op`, and the other fields are w
 - An operation that can decline returns a success or a failure. The record of a success has `"ok": true` beside what it produced. The record of a failure has `"ok": false` and `failure`, the failure as the operation returned it. An operation that cannot decline has no `ok`.
 - An address is written as its [position](#positions).
 - A value is written as [Values](#values) gives it.
+- When the script printed during a `run`, `call`, `callTracked` or `textTracked` step, the record also holds `logged`, the lines the VM gave the host's `log`, in order: a list of [logged lines](#shared-shapes), never empty. What the declarations print while another step runs them is left out.
 - What belongs to one VM or to one build of the compiler is left out, since two VMs that both play the story correctly differ in it. The table below says what each record leaves out.
 
 A case's program and its updates are built from its own sources, so a VM accepts them. The records of `createVm` and `setProgram` are therefore always successes, and the format has no record of either declining.
@@ -224,6 +225,7 @@ A save is compared by what it loads and never by its text: a case writes a save,
 | menu | `site` (a position), `caption` (a beat or `null`) and `choices` (a list of choices) |
 | standing | `status`, `untouched`, `at`, `previous` and `restsAfter` (each a position or `null`), and `callDepth` |
 | diagnostic | `severity`, `message` and `address` (a position or `null`) |
+| logged line | `text` and `address` (a position or `null`) |
 | declaration diagnostic | a diagnostic, with `declaration` (a position) and `global` |
 | condition | `site` (a position) and `value` |
 | beat record | `snapshot` (a snapshot's name), `waited`, `rewindFloor`, `decisionsFixed` and `decisions` (a list of positions) |

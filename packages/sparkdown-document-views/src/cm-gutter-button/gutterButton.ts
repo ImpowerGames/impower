@@ -30,7 +30,19 @@ export const markColumnTargetLeft = (view: EditorView): number => {
 export const MARK_COLUMN_RANK = {
   breakpoint: 0,
   choice: 1,
+  lightbulb: 2,
 } as const;
+
+const TOUCH_EVENTS = ["touchstart", "touchmove", "touchend", "touchcancel"];
+
+export const mountMarkLayer = (dom: HTMLElement) => {
+  dom.removeAttribute("aria-hidden");
+  for (const type of TOUCH_EVENTS) {
+    dom.addEventListener(type, (event) => event.stopPropagation(), {
+      passive: true,
+    });
+  }
+};
 
 export interface MarkColumnClaim {
   rank: number;

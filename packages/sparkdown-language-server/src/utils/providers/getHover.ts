@@ -31,7 +31,9 @@ import {
   getStreamEntryStateHover,
   getTemplatedElementHover,
 } from "./streamElementHelp";
+import { getBuiltinElementHover } from "./builtinElementHelp";
 import { getAlternatorKeywordHover } from "./alternatorKeywordHelp";
+import { getDefineMarkHover } from "./declaredPropertyHelp";
 import { getAddPropHover } from "./addPropHelp";
 import { getStreamPropHover } from "./streamPropHelp";
 import { getFromPropHover } from "./fromPropHelp";
@@ -44,9 +46,11 @@ import { getSelectorAttributeHover } from "./selectorAttributeHelp";
 import { getVariantPropHover } from "./variantPropHelp";
 import { getSynthFieldHover } from "./synthFieldHelp";
 import { getTextDirectiveHover } from "./textDirectiveHelp";
+import { getConfigSettingHover } from "./configSettingHelp";
 import { getDefineNumberHover } from "./defineNumberFormHelp";
 import { getDefineVariableHover } from "./defineVariableHelp";
 import { getAtLiteralHover } from "./atLiteralHelp";
+import { getStoryTagHelp } from "./storyTagHelp";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
 import {
   MarkupKind,
@@ -151,7 +155,7 @@ const LINE_HOVERS: ReadonlyMap<string, string> = new Map([
 ]);
 
 const VARIANT_HOVER =
-  "A variant labels the line: a view's `#variant=name` element takes only lines with that label, a style's `@variant(name)` applies while such a line is the newest, and a typewriter named after the variant types it. `[<]` is short for `[left]` and `[>]` for `[right]`. A variant uses letters, digits and `_`.";
+  "A variant labels the line: a layout's `#variant=name` element takes only lines with that label, a style's `@variant(name)` applies while such a line is the newest, and a typewriter named after the variant types it. `[<]` is short for `[left]` and `[>]` for `[right]`. A variant uses letters, digits and `_`.";
 
 const getLineHover = (
   document: SparkdownDocument,
@@ -180,11 +184,11 @@ const getLineHover = (
 };
 
 export const SCREEN_KEYWORD_DESCRIPTION = [
-  "`screen` groups views that take turns: `view settings in menu { … }` puts a view in the `menu` screen, and `[[navigate menu to settings]]` shows it in place of the screen's other views.",
+  "`screen` groups layouts that take turns: `layout settings in menu { … }` puts a layout in the `menu` screen, and `[[navigate menu to settings]]` shows it in place of the screen's other layouts.",
   "",
-  "Elements written in the screen's body stay on screen while any of its views is open. They appear when the first one opens, stay the same elements while `navigate` swaps one view for another, and leave when none is open.",
+  "Elements written in the screen's body stay on screen while any of its layouts is open. They appear when the first one opens, stay the same elements while `navigate` swaps one layout for another, and leave when none is open.",
   "",
-  "The open view is placed where the body writes `slot`, so a shared frame can wrap it. With no `slot`, the view is placed after the screen's own elements.",
+  "The open layout is placed where the body writes `slot`, so a shared frame can wrap it. With no `slot`, the layout is placed after the screen's own elements.",
   "",
   "```sparkdown",
   "screen menu {",
@@ -438,6 +442,26 @@ const textEffectHover = (effect: Record<string, unknown>): string => {
   ].join("\n\n");
 };
 
+const getStoryTagHover = (
+  document: SparkdownDocument,
+  tree: Tree,
+  position: Position,
+  program: SparkProgram | undefined,
+): Hover | null => {
+  const help = getStoryTagHelp(document, tree, position);
+  if (!help) {
+    return null;
+  }
+  const effect = help.effect ? program?.context?.["texteffect"]?.[help.effect] : undefined;
+  return {
+    contents: {
+      kind: MarkupKind.Markdown,
+      value: [help.text, ...(effect ? [textEffectHover(effect)] : [])].join("\n\n"),
+    },
+    range: help.range,
+  };
+};
+
 const transitionHover = (transition: Record<string, unknown>, context: SparkProgram["context"]): string => {
   const animationName = (value: unknown): string | undefined =>
     typeof value === "string" ? value : typeof (value as { $name?: unknown })?.$name === "string" ? (value as { $name: string }).$name : undefined;
@@ -480,6 +504,10 @@ export const getHover = async (
     if (carryHover) {
       return carryHover;
     }
+    const storyTagHover = getStoryTagHover(document, tree, position, program);
+    if (storyTagHover) {
+      return storyTagHover;
+    }
     const showingHover = getShowingHover(document, tree, position);
     if (showingHover) {
       return showingHover;
@@ -491,6 +519,10 @@ export const getHover = async (
     const alternatorHover = getAlternatorKeywordHover(document, tree, position);
     if (alternatorHover) {
       return alternatorHover;
+    }
+    const defineMarkHover = getDefineMarkHover(document, tree, position);
+    if (defineMarkHover) {
+      return defineMarkHover;
     }
     const viewControlHover = getViewControlHover(document, tree, position);
     if (viewControlHover) {
@@ -527,6 +559,10 @@ export const getHover = async (
     const streamHover = getTemplatedElementHover(document, tree, position);
     if (streamHover) {
       return streamHover;
+    }
+    const builtinElementHover = getBuiltinElementHover(document, tree, position, program);
+    if (builtinElementHover) {
+      return builtinElementHover;
     }
     const screenKeywordHover = getScreenKeywordHover(document, tree, position);
     if (screenKeywordHover) {
@@ -582,6 +618,10 @@ export const getHover = async (
     const textDirectiveHover = getTextDirectiveHover(document, tree, position, program);
     if (textDirectiveHover) {
       return textDirectiveHover;
+    }
+    const configSettingHover = getConfigSettingHover(document, tree, position, config);
+    if (configSettingHover) {
+      return configSettingHover;
     }
   }
   if (!document || !annotations || !program) {

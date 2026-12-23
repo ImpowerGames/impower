@@ -33,11 +33,14 @@ describe("the two reassignment rules", () => {
     expect(luau.patterns!.map((p) => p.include)).toContain("#LuauAssignmentOperation");
   });
 
-  test("share their end, except the Luau rule's line-start statement end and the narrative rule's stop before an `&`", () => {
+  test("share their end, except the Luau rule's line-start statement end and stop before a `|`, and the narrative rule's stop before an `&`", () => {
     const statementMarkStop = "|(?=(?:[^\\S\\n\\r])*[&])";
     expect(narrative.end!.endsWith(statementMarkStop)).toBe(true);
     expect(luau.end!).not.toContain(statementMarkStop);
     expect(luau.end!.startsWith(`${narrative.end!.slice(0, -statementMarkStop.length)}|(?<=^`)).toBe(true);
+    const separatorStop = "|(?=(?:[^\\S\\n\\r])*[|])";
+    expect(luau.end!.endsWith(separatorStop)).toBe(true);
+    expect(narrative.end!).not.toContain(separatorStop);
   });
 });
 

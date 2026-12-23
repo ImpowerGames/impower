@@ -35,6 +35,7 @@ import type { ProgramEmitter } from "./ProgramEmitter";
 import { parameterKinds } from "./ProgramFacts";
 import { Op } from "./ProgramInstructions";
 import { SymbolKind } from "./ProgramSymbols";
+import { functionPartOf, writerOf } from "./functionStatement";
 
 export interface StatementRecord {
   uri: string;
@@ -95,6 +96,7 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
   const headerLines: { uri: string; line: number }[] = [];
   const closes = new Map<FlowSource, number>();
   const functionFlows: FlowSource[] = [];
+  const flowFunctions = new Set<ParsedObject>();
   const writes: DeclarationSource[] = [];
 
   const flowStatementsOf = (
@@ -222,35 +224,36 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
       return;
     }
     const shape = record?.shape;
-    const writer = !shape
-      ? undefined
-      : shape.bodies.some((b) => functionOfBody.has(b))
-        ? shape
-        : writerOf(shape, flow);
+    const lowered = flow._loweredFrom ?? flow;
+    const writer = shape && writerOf(shape, lowered);
     if (!header || !record || !writer || !record.lineAt || !record.text) {
       fail(flow.typeName, record?.uri ?? input.uri, record?.line ?? 0);
       return;
     }
     const name = flow.identifier?.name ?? "";
     const nested = writer !== shape;
-    const firstLine = nested
-      ? record.lineAt(firstNonSpace(record.text, writer))
-      : record.line;
+    const written = writer.bodies.length > 1 ? functionPartOf(writer, lowered) : writer;
+    const part = written !== writer;
+    const firstLine =
+      nested || part ? record.lineAt(firstNonSpace(record.text, written)) : record.line;
     const definition = statementOf(
-      nested ? writer : header,
+      part ? lowered : nested ? writer : header,
       [],
-      nested ? (flow.ownDebugMetadata ?? null) : record.range,
+      nested || part ? (flow.ownDebugMetadata ?? null) : record.range,
       firstLine,
-      writer,
+      written,
       record,
     );
     definition.defines = name;
+    if (!nested) {
+      flowFunctions.add(lowered);
+    }
     functionFlows.push({
       name,
       kind: SymbolKind.Function,
       uri: record.uri,
       firstLine,
-      span: record.lineAt(Math.max(0, writer.to - 1)) + 1 - firstLine,
+      span: record.lineAt(Math.max(0, written.to - 1)) + 1 - firstLine,
       statements: [definition],
     });
   };
@@ -312,25 +315,7 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
     visitFlow(flow, "");
   }
 
-  for (const flow of flows) {
-    const close = closes.get(flow);
-    if (close !== undefined && flow.kind === SymbolKind.Branch) {
-      flow.span = Math.max(0, close + 1 - flow.firstLine);
-      continue;
-    }
-    const after = close === undefined ? flow.firstLine : close + 1;
-    let end = input.lineCount(flow.uri);
-    for (const header of headerLines) {
-      if (
-        header.uri === flow.uri &&
-        header.line >= after &&
-        header.line < end
-      ) {
-        end = header.line;
-      }
-    }
-    flow.span = Math.max(0, end - flow.firstLine);
-  }
+  setFlowSpans(flows, closes, headerLines, (uri) => input.lineCount(uri));
   flows.push(...functionFlows);
 
   let current: { block: object; source: DeclarationSource } | undefined;
@@ -375,18 +360,12 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
       out.declarations.push(current.source);
     }
     (current.source.globals as DeclaredGlobal[]).push({
-      name,
+      name: declaration.isRefusedStore ? null : name,
       assignment: declaration,
     });
-    (current.source.objects as ParsedObject[]).push(declaration.expression);
-    const last = current.source.bodies?.at(-1);
-    const bodies = holdsDivertTarget(declaration.expression)
-      ? functionBodiesOf(
-          [declaration.expression],
-          record,
-          last ? last.firstLine + last.span : record.line,
-        )
-      : [];
+    const values = [declaration.expression, ...declaration.discarded];
+    (current.source.objects as ParsedObject[]).push(...values);
+    const bodies = bodiesOfValues(values, record, current.source.bodies?.at(-1));
     if (bodies.length > 0) {
       (current.source as { bodies?: BodySource[] }).bodies = [
         ...(current.source.bodies ?? []),
@@ -398,30 +377,65 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
   out.declarations.forEach((declaration, i) => {
     out.declarations[i] = keptDeclaration(declaration);
   });
+  placeBodiesOnce(flows, out.declarations, writes, flowFunctions);
+  return out;
+};
+
+const placeBodiesOnce = (
+  flows: readonly FlowSource[],
+  declarations: DeclarationSource[],
+  writes: readonly DeclarationSource[],
+  flowFunctions: ReadonlySet<ParsedObject>,
+): void => {
   const globalFunctions = new Set<ParsedObject>();
-  for (const declaration of out.declarations) {
+  for (const declaration of declarations) {
     for (const body of declaration.bodies ?? []) {
       if (body.fn) {
         globalFunctions.add(body.fn);
       }
     }
   }
-  if (globalFunctions.size === 0) {
-    out.declarations.push(...writes);
-    return out;
-  }
-  for (const flow of flows) {
-    flow.statements = withoutBodiesOf(flow.statements, globalFunctions);
-  }
-  for (const declaration of out.declarations) {
-    if (declaration.bodies) {
-      (declaration as { bodies?: BodySource[] }).bodies = declaration.bodies.map(
-        (body) => withinBody(body, globalFunctions),
-      );
+  if (globalFunctions.size > 0) {
+    for (const flow of flows) {
+      flow.statements = withoutBodiesOf(flow.statements, globalFunctions);
+    }
+    for (const declaration of declarations) {
+      if (declaration.bodies) {
+        (declaration as { bodies?: BodySource[] }).bodies = declaration.bodies.map(
+          (body) => withinBody(body, globalFunctions),
+        );
+      }
     }
   }
-  out.declarations.push(...withoutBodiesOf(writes, globalFunctions));
-  return out;
+  const owned = new Set([...globalFunctions, ...flowFunctions]);
+  declarations.push(...withoutBodiesOf(writes, owned));
+};
+
+const setFlowSpans = (
+  flows: readonly FlowSource[],
+  closes: ReadonlyMap<FlowSource, number>,
+  headerLines: readonly { uri: string; line: number }[],
+  lineCount: (uri: string) => number,
+): void => {
+  for (const flow of flows) {
+    const close = closes.get(flow);
+    if (close !== undefined && flow.kind === SymbolKind.Branch) {
+      flow.span = Math.max(0, close + 1 - flow.firstLine);
+      continue;
+    }
+    const after = close === undefined ? flow.firstLine : close + 1;
+    let end = lineCount(flow.uri);
+    for (const header of headerLines) {
+      if (
+        header.uri === flow.uri &&
+        header.line >= after &&
+        header.line < end
+      ) {
+        end = header.line;
+      }
+    }
+    flow.span = Math.max(0, end - flow.firstLine);
+  }
 };
 
 interface WalkedPiece {
@@ -737,6 +751,15 @@ const functionBodiesOf = (
     return body;
   });
 };
+
+const bodiesOfValues = (
+  values: readonly ParsedObject[],
+  record: StatementRecord,
+  last: BodySource | undefined,
+): BodySource[] =>
+  values.some(holdsDivertTarget)
+    ? functionBodiesOf(values, record, last ? last.firstLine + last.span : record.line)
+    : [];
 
 const holdsDivertTarget = (obj: ParsedObject): boolean => {
   let holds = divertTargetHolders.get(obj);
@@ -1101,24 +1124,6 @@ export const heldObjectsOf = (body: BodyShape): ParsedObject[] =>
 
 const isStoryFlow = (obj: ParsedObject): boolean =>
   obj instanceof FlowBase && obj.parent !== null && obj.parent === obj.story;
-
-const writerOf = (
-  shape: StatementShape,
-  flow: ParsedObject,
-): StatementShape | undefined => {
-  for (const body of shape.bodies) {
-    for (const statement of body.statements) {
-      if (statement.bodies.some((b) => functionOfBody.get(b) === flow)) {
-        return statement;
-      }
-      const writer = writerOf(statement, flow);
-      if (writer) {
-        return writer;
-      }
-    }
-  }
-  return undefined;
-};
 
 const isDeclaration = (obj: ParsedObject): boolean =>
   (obj instanceof VariableAssignment && obj.isGlobalDeclaration) ||

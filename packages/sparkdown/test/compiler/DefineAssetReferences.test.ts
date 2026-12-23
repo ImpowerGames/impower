@@ -5,9 +5,9 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { File } from "../../src/compiler/types/programTypes";
 
 const uri = "file:///project/main.sd";
-const asset = (path: string): File => ({
+const asset = (path: string, type = "image"): File => ({
   uri: `file:///project/assets/${path}`,
-  type: "image",
+  type,
   name: path.split("/").at(-1)!.replace(/\.[^.]+$/, ""),
   ext: path.split(".").at(-1)!,
   src: `/file:/local/assets/${path}`,
@@ -267,6 +267,84 @@ describe("asset references in define bodies", () => {
     ]);
   });
 
+  it("warns on a bare name declared nowhere in a list, a table and a nested block (#3908)", () => {
+    const program = compile([
+      "define helper {",
+      "  list = { missing1 }",
+      '  table = { a = missing2, ["b"] = (missing3) }',
+      "  deep = { { missing4 }, a = { b = missing5 } }",
+      "  layers {",
+      "    missing6",
+      "    { missing7 }",
+      "    c = missing8",
+      "  }",
+      "}",
+      "define layeredimage.stack {",
+      "  assets = { missing9 }",
+      "}",
+    ]);
+    const at = [
+      [1, 11],
+      [2, 16],
+      [2, 35],
+      [3, 13],
+      [3, 35],
+      [5, 4],
+      [6, 6],
+      [7, 8],
+      [11, 13],
+    ] as const;
+    expect(missing(program)).toEqual(
+      at.map(([line, from], index) => ({
+        message: `Cannot find variable named \`missing${index + 1}\``,
+        line,
+        from,
+        to: from + 8,
+      })),
+    );
+  });
+
+  it("accepts a nested bare name of a variable, a type and an asset of every kind", () => {
+    const program = compile(
+      [
+        "store hp = 1",
+        "define helper {",
+        "}",
+        "define layeredimage.stack {",
+        "  assets = { backdrop }",
+        "}",
+        "define filteredimage.warm {",
+        "  image = backdrop",
+        "}",
+        "define layeredaudio.mix {",
+        "  assets = { song, beep }",
+        "}",
+        "define synth.beep {",
+        "  volume = 1",
+        "}",
+        "define other {",
+        "  list = { hp, helper, backdrop, stack, warm, song, mix, beep, clip, face }",
+        "  table = { a = song, b = { c = backdrop } }",
+        "  layers {",
+        "    backdrop",
+        "    { d = mix }",
+        "  }",
+        "  sound = song",
+        "}",
+        "define style.card {",
+        "  pictures = { backdrop, song }",
+        "}",
+      ],
+      [
+        asset("backdrop.png"),
+        asset("song.mp3", "audio"),
+        asset("clip.mp4", "video"),
+        asset("face.ttf", "font"),
+      ],
+    );
+    expect(missing(program)).toEqual([]);
+  });
+
   it("checks every entry however deep it sits", () => {
     const program = compile(
       [
@@ -316,6 +394,32 @@ describe("asset references in define bodies", () => {
     expect(missing(program)).toEqual([]);
   });
 
+  it("warns once on a name declared nowhere beside a local's read (#1437)", () => {
+    const program = compile([
+      "function outer(v)",
+      "  define thing {",
+      "    n = { a = v, b = nowhere, c = { d = v + 1, e = absent } }",
+      "  }",
+      "  return thing.n",
+      "end",
+    ]);
+    expect(missing(program)).toEqual([
+      { message: "Cannot find variable named `nowhere`", line: 2, from: 21, to: 28 },
+      { message: "Cannot find variable named `absent`", line: 2, from: 51, to: 57 },
+    ]);
+    const constant = compile([
+      "function outer(v)",
+      "  define thing {",
+      "    n = { a = v, b = nowhere }",
+      "  }",
+      "  return thing.n",
+      "end",
+    ]);
+    expect(missing(constant)).toEqual([
+      { message: "Cannot find variable named `nowhere`", line: 2, from: 21, to: 28 },
+    ]);
+  });
+
   it("accepts `image.none` as no picture, and only for that kind", () => {
     const program = compile([
       "define layeredimage.empty {",
@@ -360,6 +464,10 @@ describe("asset references in define bodies", () => {
       "  pictures = { filteredimage.warm }",
       "}",
       "",
+      "define layeredimage.stack {",
+      "  assets = { warm }",
+      "}",
+      "",
       "Last beat.",
     ].join("\n");
     const compiler = compilerFor(text);
@@ -388,10 +496,18 @@ describe("asset references in define bodies", () => {
     expect(edit("Last beat.", "Last beat, edited.")).toEqual([]);
     expect(edit("define filteredimage.warm {", "define filteredimage.warmer {")).toEqual([
       { message: "Cannot find variable named `warm`", line: 7, from: 10, to: 14 },
+      { message: "Cannot find variable named `warm`", line: 19, from: 13, to: 17 },
       { message: "Cannot find filteredimage named `warm`", line: 11, from: 24, to: 28 },
       { message: "Cannot find filteredimage named `warm`", line: 15, from: 29, to: 33 },
     ]);
-    expect(edit("First beat.", "First beat again.")).toHaveLength(3);
+    expect(edit("First beat.", "\nFirst beat again.")).toContainEqual({
+      message: "Cannot find variable named `warm`",
+      line: 20,
+      from: 13,
+      to: 17,
+    });
+    expect(edit("\nFirst beat again.", "store warm = 1")).toHaveLength(2);
+    expect(edit("store warm = 1", "First beat again.")).toHaveLength(4);
     expect(edit("define filteredimage.warmer {", "define filteredimage.warm {")).toEqual([]);
     expect(edit("  image = warm\n", "  image = warm2\n")).toEqual([
       { message: "Cannot find variable named `warm2`", line: 7, from: 10, to: 15 },

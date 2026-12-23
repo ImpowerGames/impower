@@ -11,7 +11,7 @@ const SOURCE = `store n = 0
 define style.locked {
   interactable = false
 }
-view main {
+layout main {
   column {
     button.locked "Class lock" @click={ n = n + 1 }
     button "Prop lock" #interactable=false @click={ n = n + 1 }
@@ -49,7 +49,7 @@ describe("handler pointer opt-in in the page", () => {
 
   test("the opt-in reaches handler elements, not a labelled control, and precedes author styles", async () => {
     const { h, css } = await render(SOURCE);
-    const layouts = ruleAt(css, ".views");
+    const layouts = ruleAt(css, ".layouts");
     expect(layouts.at, css.slice(0, 400)).toBeGreaterThanOrEqual(0);
     const outer = layouts.body.match(/\n  & :where\(([^\n]+)\) \{\n/);
     expect(outer, layouts.body.slice(0, 600)).not.toBeNull();
@@ -77,7 +77,7 @@ describe("handler pointer opt-in in the page", () => {
 
   test("only the ui writes the handler marker", async () => {
     const { h } = await render(`store n = 0
-view main {
+layout main {
   stroke "Outline" @click={ n = n + 1 }
   box #data_ui_handler="forged"
 }

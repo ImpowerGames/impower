@@ -3,6 +3,7 @@ import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findExplicitChild, isExplicitRuleName } from "../../syntax/ruleNames";
 import type { LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
+import { ERROR_NAME } from "../../typecheck/bridge/readLuauAst";
 import { BinaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/BinaryExpression";
 import { CallValueExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/CallValueExpression";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
@@ -28,11 +29,13 @@ import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Obj
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { ErrorType } from "../../types/Error";
+import { LibraryConstant } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/LibraryConstant";
 import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
 import { makeSource } from "../weave/debugMetadata";
 import {
   METHOD_PREFIX,
   isBuiltinMethod,
+  isStdLibNamespaceName,
   lookupGlobalStdLibBuiltin,
 } from "../../../program/stdlib/StdLibSignatures";
 import {
@@ -75,7 +78,8 @@ import { type SparkdownNodeName } from "../../types/documentTypes";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
 import { buildDebugMetadata, stampDebugMetadata } from "../weave/debugMetadata";
-import { syntheticId, VARARGS_LOCAL_NAME } from "../luau/functionBindings";
+import { bindingName, syntheticId } from "../luau/functionBindings";
+import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { lowerDivertPath } from "../weave/diverts";
 import {
   enclosingNode,
@@ -219,7 +223,7 @@ function lowerAccessOrCallExpression(
     return lowerNamePath(pathNames(expr)!, expr.location, ctx);
   }
   if (expr instanceof AstExprIndexName) {
-    if (expr.index === MISSING_NAME) return lowerExpression(expr.expr, source, ctx);
+    if (expr.index === ERROR_NAME) return lowerExpression(expr.expr, source, ctx);
     const names = pathNames(expr);
     if (names) return lowerNamePath(names, expr.location, ctx);
     const base = lowerChainBase(expr.expr, source, ctx);
@@ -273,7 +277,9 @@ function lowerLiteralOrOperatorExpression(
   }
   if (expr instanceof AstExprConstantNil) return new NullExpression();
   if (expr instanceof AstExprVarargs) {
-    return new VariableReference([new Identifier(VARARGS_LOCAL_NAME)]);
+    return new VariableReference([
+      astIdentifier({ name: VARARGS_LOCAL_NAME, location: expr.location }, ctx),
+    ]);
   }
   if (expr instanceof AstExprTable) return lowerTable(expr, source, ctx);
   if (expr instanceof AstExprFunction) {
@@ -364,8 +370,16 @@ export function asOneValue(expr: Expression): Expression {
     expr instanceof FunctionCall ||
     expr instanceof CallValueExpression ||
     expr instanceof TernaryExpression ||
-    (expr instanceof VariableReference && expr.name === VARARGS_LOCAL_NAME);
+    (expr instanceof VariableReference && expr.readsVarargs);
   return maybeMultiValued ? new SingleValueExpression(expr) : expr;
+}
+
+export function callsNoMethod(expr: AstExpr): boolean {
+  return (
+    expr instanceof AstExprCall &&
+    expr.func instanceof AstExprIndexName &&
+    expr.func.index === ERROR_NAME
+  );
 }
 
 export interface PathName {
@@ -373,13 +387,13 @@ export interface PathName {
   location: Location;
 }
 
-const MISSING_NAME = "%error-id%";
-
 export function pathNames(expr: AstExpr): PathName[] | null {
   const names: PathName[] = [];
   let current = expr;
   while (current instanceof AstExprIndexName && current.op === ".") {
-    names.unshift({ name: current.index, location: current.indexLocation });
+    if (current.index !== ERROR_NAME) {
+      names.unshift({ name: current.index, location: current.indexLocation });
+    }
     current = current.expr;
   }
   if (current instanceof AstExprGlobal) {
@@ -396,10 +410,26 @@ export function astIdentifier(
   name: PathName,
   ctx: LowerContext,
 ): Identifier {
-  const identifier = new Identifier(name.name);
+  const identifier = new Identifier(bindingName(name.name));
   const range = rangeOf(name.location, ctx);
   identifier.debugMetadata = buildDebugMetadata(range.from, range.to, ctx);
   return identifier;
+}
+
+function lowerStdLibConstant(
+  value: number | string | boolean,
+): NumberExpression | StringExpression {
+  if (typeof value === "string") {
+    const bytes = latin1Bytes(value);
+    return new StringExpression([
+      bytes ? Text.ofBytes({ bytes, raw: true }) : new Text(value),
+    ]);
+  }
+  if (typeof value === "boolean") return new NumberExpression(value, "bool");
+  return new NumberExpression(
+    value,
+    Number.isInteger(value) && Number.isFinite(value) ? "int" : "float",
+  );
 }
 
 export function lowerNamePath(
@@ -410,22 +440,13 @@ export function lowerNamePath(
   const identifiers = names.map((name) => astIdentifier(name, ctx));
   const dotted = identifiers.map((id) => id.name).join(".");
   const constVal = lookupStdLibConstant(dotted);
-  if (constVal !== undefined) {
-    if (typeof constVal === "number") {
-      return new NumberExpression(
-        constVal,
-        Number.isInteger(constVal) && Number.isFinite(constVal) ? "int" : "float",
-      );
-    }
-    if (typeof constVal === "string") {
-      const bytes = latin1Bytes(constVal);
-      return new StringExpression([
-        bytes ? Text.ofBytes({ bytes, raw: true }) : new Text(constVal),
-      ]);
-    }
-    if (typeof constVal === "boolean") {
-      return new NumberExpression(constVal, "bool");
-    }
+  if (
+    constVal !== undefined &&
+    !localHidesStdLib(names[0]!.name, ctx, offsetAt(names[0]!.location.begin, ctx))
+  ) {
+    const constant = lowerStdLibConstant(constVal);
+    constant.library = new LibraryConstant(names.map((name) => name.name));
+    return constant;
   }
   const ref = new VariableReference(identifiers);
   if (ctx.stampExpressionSpans) {
@@ -530,16 +551,16 @@ function resolveStdlibMethodCall(
   const methodName = func.index;
   const isColonForm = func.op === ":";
   const receiverNames = pathNames(func.expr);
-  const receiverName = receiverNames?.length === 1 ? receiverNames[0]!.name : null;
+  const receiverName = receiverNames?.map(({ name }) => name).join(".") ?? null;
   if (receiverName === null) return { stdlibMember: null };
 
   const builtin = mapStdLibCallToBuiltin(receiverName, methodName, args.length);
-  const isNamespace = STDLIB_NAMESPACES.has(receiverName);
+  const isNamespace = STDLIB_NAMESPACES.has(receiverName) || isStdLibNamespaceName(receiverName);
   if (
-    !isColonForm &&
     (builtin || isNamespace) &&
-    localHidesStdLib(receiverName, ctx, offsetAt(receiverNames![0]!.location.begin, ctx))
+    localHidesStdLib(receiverNames![0]!.name, ctx, offsetAt(receiverNames![0]!.location.begin, ctx))
   ) {
+    if (isColonForm) return { stdlibMember: null };
     const receiver = lowerExpression(func.expr, source, ctx);
     const lowered = receiver
       ? new CallValueExpression(
@@ -552,6 +573,9 @@ function resolveStdlibMethodCall(
   if (builtin) {
     validateStdLibDeprecation(builtin, rangeOf(func.location, ctx), ctx);
     const builtinCall = new FunctionCall(new Identifier(builtin), args);
+    if (!isColonForm && builtin === `${receiverName}.${methodName}`) {
+      builtinCall.builtinPath = [...receiverNames!.map(({ name }) => name), methodName];
+    }
     const lowered =
       receiverName === "count" && methodName === "visited"
         ? new BinaryExpression(builtinCall, new NumberExpression(0, "int"), ">")
@@ -564,7 +588,7 @@ function resolveStdlibMethodCall(
     return {
       lowered: new CallValueExpression(
         new VariableReference([
-          astIdentifier(receiverNames![0]!, ctx),
+          ...receiverNames!.map((name) => astIdentifier(name, ctx)),
           astIdentifier(method, ctx),
         ]),
         args,
@@ -615,6 +639,7 @@ function lowerMethodCall(
   const methodName = func.index;
   const isColonForm = func.op === ":";
   const args = callArguments(call.args, source, ctx);
+  if (methodName === ERROR_NAME) return lowerExpression(func.expr, source, ctx);
 
   const stdlib = resolveStdlibMethodCall(func, args, source, ctx);
   if ("lowered" in stdlib) return stdlib.lowered ?? null;
@@ -625,7 +650,7 @@ function lowerMethodCall(
     receiver.unresolvedMember = stdlib.stdlibMember;
   }
 
-  if (isBuiltinMethod(methodName)) {
+  if (isColonForm && isBuiltinMethod(methodName)) {
     return new FunctionCall(
       new Identifier(`${METHOD_PREFIX}${methodName}`),
       [receiver, ...args],
@@ -644,8 +669,13 @@ function lowerNew(
   source: LuauSource,
   ctx: LowerContext,
 ): Expression {
+  const className = { name: expr.className, location: expr.classNameLocation };
+  const names =
+    expr.kindName && expr.kindNameLocation
+      ? [{ name: expr.kindName, location: expr.kindNameLocation }, className]
+      : [className];
   return new FunctionCall(new Identifier("__new"), [
-    new VariableReference((expr.kindName ? [expr.kindName, expr.className] : [expr.className]).map((name) => new Identifier(name))),
+    new VariableReference(names.map((name) => astIdentifier(name, ctx))),
     ...callArguments(expr.args, source, ctx),
   ]);
 }

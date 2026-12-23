@@ -11,14 +11,14 @@ const drive = async (h: any, instant = true) => {
 };
 
 describe("navigate never closes `main`", () => {
-  const SOURCE = `view main {
+  const SOURCE = `layout main {
   textbox {
     dialogue #clear {
       text
     }
   }
 }
-view menu {
+layout menu {
   text "Menu"
 }
 
@@ -44,14 +44,14 @@ end
 });
 
 describe("close and open of the SAME layout in one beat", () => {
-  const SOURCE = `view main {
+  const SOURCE = `layout main {
   textbox {
     dialogue #clear {
       text
     }
   }
 }
-view hud {
+layout hud {
   text "HUD"
 }
 
@@ -80,17 +80,17 @@ end
 });
 
 describe("navigate is a barrier across DIFFERENT layout names", () => {
-  const SOURCE = `view main {
+  const SOURCE = `layout main {
   textbox {
     dialogue #clear {
       text
     }
   }
 }
-view hud {
+layout hud {
   text "HUD"
 }
-view menu {
+layout menu {
   text "Menu"
 }
 

@@ -94,7 +94,9 @@ describe("the UI modules, the interpreter module and the defines context reach t
     "modules/ui/media/MorphCoordinator.ts",
     "modules/ui/reactive/VmBindingRuntime.ts",
     "modules/ui/reactive/ScopeRefArena.ts",
+    "modules/ui/reactive/PropResolver.ts",
     "modules/ui/reactive/RegionLifetimes.ts",
+    "modules/ui/reactive/SparkleDomRenderer.ts",
     "modules/ui/reactive/storyValues.ts",
     "modules/interpreter/classes/InterpreterModule.ts",
     "../../../sparkdown/src/compiler/context/buildContextFromStory.ts",
@@ -137,7 +139,7 @@ describe("tables a layout keeps cross the surface by id", () => {
 component card(who) {
   text "name: {who.name}"
 }
-view main {
+layout main {
   card(hero)
 }
 `,
@@ -154,7 +156,7 @@ view main {
       `component detail_card(detail) {
   text "detail: {detail or 'fallback'}"
 }
-view main {
+layout main {
   detail_card()
 }
 `,
@@ -174,7 +176,7 @@ view main {
 component card(who) {
   text "name: {who.name}"
 }
-view main {
+layout main {
   card(hero)
   button "Rename" @click={ hero.name = "Grace" }
 }
@@ -194,7 +196,7 @@ view main {
     const h = createHarness(
       `store items = { {name = "sword"}, {name = "shield"} }
 store picked = "none"
-view main {
+layout main {
   text "picked: {picked}"
   for it in items do
     button "{it.name}" @click={ picked = it.name }
@@ -214,7 +216,7 @@ view main {
   });
 
   test("a layout holds the items of a list it shows", async () => {
-    const source = `view main {
+    const source = `layout main {
   for it in { {name = "sword"}, {name = "shield"} } do
     text "{it.name}"
   end
@@ -250,7 +252,7 @@ view main {
   });
 
   test("a row hidden with a transition keeps its items held until its elements go", async () => {
-    const source = `view main {
+    const source = `layout main {
   for it in { {name = "sword"}, {name = "shield"} } do
     text "{it.name}"
   end
@@ -302,7 +304,7 @@ function hit()
   end
   return node
 end
-view main {
+layout main {
   text "count: {count}"
   button "Hit" @click=hit
 }
@@ -321,7 +323,7 @@ view main {
   });
 
   test("a list's items stay good while the loop mounts each of them", async () => {
-    const source = `view main {
+    const source = `layout main {
   for it in { {name = "sword"}, {name = "shield"} } do
     text "row: {it.name}"
   end
@@ -347,7 +349,7 @@ view main {
   test("a loop's key over a list reaches its bindings as the text of its index", async () => {
     const h = createHarness(
       `store items = { "apple" }
-view main {
+layout main {
   for key, item in items do
     if key == "1" then
       text "first: {item}"
@@ -367,7 +369,7 @@ view main {
   test("an event handler reads the event's fields", async () => {
     const h = createHarness(
       `store said = "nothing"
-view main {
+layout main {
   text "said: {said}"
   button "Say" @click={ said = event.type }
 }
@@ -386,7 +388,7 @@ view main {
   test("a binding that raises an error reports it once", async () => {
     const h = createHarness(
       `store hero = nil
-view main {
+layout main {
   text "name: {hero.name}"
 }
 `,

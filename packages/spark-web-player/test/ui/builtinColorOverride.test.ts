@@ -40,7 +40,7 @@ function diagnose(src: string): string[] {
 function source(defines: string): string {
   return [
     defines,
-    "view main {",
+    "layout main {",
     "  column {",
     '    text "hello"',
     "  }",
@@ -81,7 +81,7 @@ describe("overriding a builtin config value", () => {
     );
     const ui = (h.game as any)?.context?.config?.ui;
     expect(ui?.screen_match_mode).toBe("expand");
-    expect(ui?.views_element_name).toBe("views");
+    expect(ui?.layouts_element_name).toBe("layouts");
     expect(ui?.styles_element_name).toBe("styles");
     expect(ui?.breakpoints?.md).toBe(1152);
   });

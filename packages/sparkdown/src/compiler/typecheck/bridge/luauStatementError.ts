@@ -1,6 +1,7 @@
 import { readLuauStatementCandidate, luauPositionOffset, nextLuauToken } from "./readLuauAst";
 import { LuauDocumentCache } from "./luauDocumentCache";
 import type { SyntaxNode } from "@lezer/common";
+import type { LuauStatementSource, ReadOptions } from "./luauReadTypes";
 import type { Location } from "../luau/Location";
 import { braceBodyParts } from "../../syntax/braceBlocks";
 
@@ -39,13 +40,13 @@ function collectCandidateErrors(
 ): LuauStatementError[] | "extend" {
   const errors: LuauStatementError[] = [];
   let pastChunkEnd = false;
-  for (const error of result.errors) {
+  for (const [index, error] of result.errors.entries()) {
     const found = locate(error, scan.documentText, scan.cache);
     const isPastEnd = BLOCK_KEYWORD_PAST_END.test(error.message);
     if (isPastEnd && found.from > scan.from && found.from >= scan.nodeEnd) break;
     if (pastChunkEnd && found.from >= scan.bodyClose) continue;
     pastChunkEnd ||= isPastEnd;
-    if (ownedPastNodeEnd(result.root.body, error, scan)) continue;
+    if (ownedPastNodeEnd(result.statements, index, scan)) continue;
     if (!scan.next || found.from <= scan.next.from) {
       errors.push(found);
       continue;
@@ -63,20 +64,12 @@ function collectCandidateErrors(
   return errors;
 }
 
-function ownedPastNodeEnd<T extends { location: Location }>(
-  statements: T[],
-  error: { message: string; location: Location },
+function ownedPastNodeEnd(
+  statements: readonly LuauStatementSource[],
+  errorIndex: number,
   scan: CandidateScanContext,
 ): boolean {
-  let owner = statementHolding(
-    statements,
-    error.location.begin,
-    error.message.startsWith("Incomplete statement"),
-  );
-  const beginning = statementHolding(statements, error.location.begin, true);
-  if (owner && beginning !== owner && comesBefore(owner.location.end, error.location.end)) {
-    owner = beginning;
-  }
+  const owner = statements.findLast((statement) => statement.errorsFrom <= errorIndex)?.statement;
   if (!owner) return false;
   const start = locate({ message: "", location: owner.location }, scan.documentText, scan.cache).from;
   return start > scan.from && start >= scan.nodeEnd;
@@ -89,6 +82,7 @@ export function luauStatementErrors(
   nodeEnd: number = from,
   document: (() => string) | undefined = undefined,
   cache?: LuauDocumentCache,
+  options: ReadOptions = {},
 ): { errors: LuauStatementError[]; to: number } {
   const docCache = cache ?? new LuauDocumentCache();
   const documentText = resolveDocumentText(node, read, document);
@@ -98,7 +92,7 @@ export function luauStatementErrors(
     const next = nextLuauToken(lineEnd, documentText, documentText.length, docCache);
     const to = next ? endOfLine(next.from + next.text.length, read) : lineEnd;
     const text = read(from, to);
-    const result = readLuauStatementCandidate(node, documentText, from, to, {}, docCache);
+    const result = readLuauStatementCandidate(node, documentText, from, to, options, docCache);
     const collected = collectCandidateErrors(result, {
       from,
       nodeEnd,
@@ -134,24 +128,6 @@ function defineBodyCloseFrom(node: SyntaxNode): number {
 
 const BLOCK_KEYWORD_PAST_END = /^Expected <eof>, got '(?:end|else|elseif|until)'$/;
 
-function statementHolding<T extends { location: { begin: { line: number; column: number } } }>(
-  statements: T[],
-  at: { line: number; column: number },
-  atStart: boolean,
-): T | null {
-  let holding: T | null = null;
-  for (const statement of statements) {
-    const begin = statement.location.begin;
-    if (
-      begin.line < at.line ||
-      (begin.line === at.line && (begin.column < at.column || (atStart && begin.column === at.column)))
-    ) {
-      holding = statement;
-    }
-  }
-  return holding;
-}
-
 function lastStatementBefore<T extends { location: Location }>(
   statements: T[],
   end: number,
@@ -163,10 +139,6 @@ function lastStatementBefore<T extends { location: Location }>(
     if (locate({ message: "", location: statement.location }, documentText, cache).from < end) last = statement;
   }
   return last;
-}
-
-function comesBefore(a: { line: number; column: number }, b: { line: number; column: number }): boolean {
-  return a.line < b.line || (a.line === b.line && a.column < b.column);
 }
 
 function locate(

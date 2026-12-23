@@ -12,7 +12,7 @@ Sparkle binding is **one-way** by design: a `#value` (or `#checked`) prop makes
 the control **follow** your state. When the state changes, the control updates.
 
 ```sparkdown
-field #value={player.name} -- the field always shows player.name
+input #value={player.name} -- the field always shows player.name
 ```
 
 To send the player's input **back** into your state, add an event handler that
@@ -20,7 +20,7 @@ reads the `event` payload. This keeps the flow explicit — data goes out throug
 `#value`, and comes back through `@input` / `@change`:
 
 ```sparkdown
-field #value={player.name} @input={ player.name = event.value }
+input #value={player.name} @input={ player.name = event.value }
 ```
 
 The `event` payload carries `event.value`, `event.checked`, and `event.key`,
@@ -49,10 +49,10 @@ underlined. Restyle either with classes (`button.primary`) or inline props.
 
 ## 5.3 Text field
 
-`field` (or `input`) shows a value and writes it back on `@input`:
+`input` shows a value and writes it back on `@input`:
 
 ```sparkdown
-field #value={hero_name} #placeholder="Name your hero" @input={ hero_name = event.value }
+input #value={hero_name} #placeholder="Name your hero" @input={ hero_name = event.value }
 ```
 
 - `#value` — the current text (one-way).
@@ -116,7 +116,7 @@ function go_back() end
 
 function save_settings() end
 
-view settings {
+layout settings {
   column.menu #child_gap=16 {
     text.headline "Settings"
 
@@ -137,4 +137,4 @@ view settings {
 }
 ```
 
-Next up: [Views & Navigation](./Views.md) — moving between full-screen views.
+Next up: [Layouts & Navigation](./Layouts.md) — moving between full-screen layouts.

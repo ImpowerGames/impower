@@ -8,10 +8,10 @@ const SOURCE = `define character.mia {
 }
 
 define config.ui {
-  views_initial = { "main" }
+  layouts_initial = { "main" }
 }
 
-view main {
+layout main {
   box {
     speakername #clear { text }
     dialogue #clear { text }

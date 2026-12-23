@@ -5,7 +5,7 @@ const WARNING = 2;
 
 describe("an unknown Sparkle event name", () => {
   test("@clik", () => {
-    const found = diagnoseDetailed("view s {\n  button @clik=go\n}\n");
+    const found = diagnoseDetailed("layout s {\n  button @clik=go\n}\n");
     expect(found.map((d) => [d.severity, d.message])).toContainEqual([
       WARNING,
       "Unrecognized event `@clik` — Sparkle dispatches a fixed set of events, so this handler never fires\n> e.g. `@click`, `@input`, `@change`, `@keydown`",
@@ -16,7 +16,7 @@ describe("an unknown Sparkle event name", () => {
 describe("an unknown Sparkle prop name", () => {
   test("#colr", () => {
     const found = diagnoseDetailed(
-      'view main {\n  row #colr=red {\n    text "x"\n  }\n}\n',
+      'layout main {\n  row #colr=red {\n    text "x"\n  }\n}\n',
     );
     expect(found.map((d) => [d.severity, d.message])).toEqual([
       [
@@ -28,14 +28,14 @@ describe("an unknown Sparkle prop name", () => {
 
   test("#__gap is a custom property", () => {
     const found = diagnoseDetailed(
-      'view main {\n  row #__gap=4 {\n    text "x"\n  }\n}\n',
+      'layout main {\n  row #__gap=4 {\n    text "x"\n  }\n}\n',
     );
     expect(found.map((d) => [d.severity, d.message])).toEqual([]);
   });
 
   test("#_accent is told to write #__accent", () => {
     const found = diagnoseDetailed(
-      'view main {\n  row #_accent=red {\n    text "x"\n  }\n}\n',
+      'layout main {\n  row #_accent=red {\n    text "x"\n  }\n}\n',
     );
     expect(found.map((d) => [d.severity, d.message])).toEqual([
       [
@@ -47,7 +47,7 @@ describe("an unknown Sparkle prop name", () => {
 
   test("#__ with no name is not a custom property", () => {
     const found = diagnoseDetailed(
-      'view main {\n  row #__=red {\n    text "x"\n  }\n}\n',
+      'layout main {\n  row #__=red {\n    text "x"\n  }\n}\n',
     );
     expect(found.map((d) => [d.severity, d.message])).toEqual([
       [
@@ -61,7 +61,7 @@ describe("an unknown Sparkle prop name", () => {
 describe("an unrecognized rich text tag", () => {
   test("<notatag>", () => {
     const found = diagnoseDetailed(
-      'view main {\n  text "a <notatag>x"\n}\n',
+      'layout main {\n  text "a <notatag>x"\n}\n',
     );
     expect(found.map((d) => [d.severity, d.message])).toEqual([
       [
@@ -100,9 +100,8 @@ describe("an empty choice", () => {
 });
 
 describe("varargs outside a vararg function", () => {
-  test("the warning names the internal variable", () => {
+  test("only Luau reports the use", () => {
     expect(diagnoseWithLints("function add(x, y) return ... end\nscene start\n  & add(1, 2)\nend\n")).toEqual([
-      "Cannot find variable named `__varargs$`",
       "Cannot use '...' outside of a vararg function",
     ]);
   });

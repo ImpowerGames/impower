@@ -166,18 +166,19 @@ function readUnit(
     root = new AstStatBlock(new Location(start, start), []);
   }
   const tokens = tokenizer.tokens;
-  const statements: LuauStatementSource[] = parser.statements.map(({ statement, first, end }) => {
+  const statements: LuauStatementSource[] = parser.statements.map(({ statement, first, end, errorsFrom }) => {
     const seen = new Set<number>();
     for (let i = first; i < end; i++) {
       const source = tokens[i]?.source ?? -1;
       if (source >= 0) seen.add(source);
     }
-    return { statement, nodes: [...seen].sort((a, b) => a - b).map((i) => nodes[i]!) };
+    return { statement, nodes: [...seen].sort((a, b) => a - b).map((i) => nodes[i]!), errorsFrom };
   });
   const unit: LuauAstUnit = { kind, root, errors: parser.errors, hotcomments: tokenizer.hotcomments, statements, unreadStatements: parser.unreadStatements };
   if (lines) {
     unit.lines = lines;
     unit.key = unitKey(tokenizer, start, eof, parser.sourceDependencies, parser.errors);
+    unit.tokenRanges = tokens.filter((token) => token.to > token.from && !token.story && token.kind !== "break" && token.kind !== "mark" && token.kind !== "flowArgument").map(({ location }) => location);
   }
   return unit;
 }
@@ -503,7 +504,7 @@ function declareBranchParameters(tokenizer: LuauTokenizer, header: SyntaxNodeLik
   tokenizer.synthetic("symbol", "=", end);
   named.forEach((name, i) => {
     if (i > 0) tokenizer.synthetic("symbol", ",", name.to);
-    tokenizer.tokens.push({ kind: "flowArgument", text: "", from: name.from, to: name.to, location: tokenizer.location(name.from, name.to), source: tokenizer.source });
+    tokenizer.tokens.push({ kind: "flowArgument", text: "", from: name.from, to: name.to, location: tokenizer.location(end, end), source: tokenizer.source });
   });
 }
 
@@ -607,10 +608,11 @@ export function readLuauStatementCandidate(
   to: number,
   options: ReadOptions = {},
   cache?: LuauDocumentCache,
-): Pick<LuauAstUnit, "root" | "errors"> {
+): Pick<LuauAstUnit, "root" | "errors" | "statements"> {
   const index = lineIndexFor(documentText, cache);
   const tokenizer = new LuauTokenizer(documentText, index);
   tokenizer.luauThroughout = true;
+  tokenizer.hyphenatedNamesWhole = true;
   const firstChildren = new Map<SyntaxNodeLike, SyntaxNodeLike>();
   let root = node;
   while ((root.from > from || root.to < to) && !isTopLevelNode(root)) {
@@ -640,6 +642,7 @@ export function readLuauStatementCandidate(
     }
     if (at < Math.min(to, current.to)) tokenizer.lex(at, Math.min(to, current.to));
   };
+  if (options.targetName) tokenizer.synthetic("name", options.targetName, from);
   let at = from;
   for (const statement of statements) {
     if (statement.from > at) tokenizer.lex(at, Math.min(to, statement.from));
@@ -647,5 +650,5 @@ export function readLuauStatementCandidate(
     at = Math.max(at, Math.min(to, statement.to));
   }
   const result = readUnit("block", tokenizer, [], 1, index.position(from), options, to);
-  return { root: result.root, errors: result.errors };
+  return { root: result.root, errors: result.errors, statements: result.statements };
 }

@@ -164,7 +164,13 @@ export type Step =
   | { readonly op: "trackWrites"; readonly tracking: Tracking }
   | { readonly op: "takeWriteSummary" }
   | { readonly op: "trackChanges"; readonly tracking: Tracking }
-  | { readonly op: "callTracked"; readonly name: string; readonly args: readonly ArgumentStep[]; readonly as: string }
+  | {
+      readonly op: "callTracked";
+      readonly name: string;
+      readonly args: readonly ArgumentStep[];
+      readonly trapped?: boolean;
+      readonly as: string;
+    }
   | { readonly op: "textTracked"; readonly value: ArgumentStep }
   | { readonly op: "takeChanges"; readonly as: string }
   | { readonly op: "restoreChanges"; readonly changes: string };
@@ -273,6 +279,11 @@ export interface DiagnosticRecord {
   readonly address: Position | null;
 }
 
+export interface LoggedLine {
+  readonly text: string;
+  readonly address: Position | null;
+}
+
 export interface DeclarationDiagnosticRecord extends DiagnosticRecord {
   readonly declaration: Position;
   readonly global: number;
@@ -339,7 +350,11 @@ interface Declined<Op extends StepOp, Failure> {
   readonly failure: Failure;
 }
 
-export type StepRecord =
+export type StepRecord = StepResult & {
+  readonly logged?: readonly LoggedLine[];
+};
+
+type StepResult =
   | {
       readonly op: "createVm";
       readonly ok: true;

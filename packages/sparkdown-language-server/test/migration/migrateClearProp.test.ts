@@ -112,7 +112,7 @@ function clearMarkTargets(view: Record<string, any>): string[] {
 }
 
 function bodyNames(text: string): ["view" | "screen", string][] {
-  const names = [...text.matchAll(/^(view|layout|screen) ([A-Za-z_][A-Za-z0-9_]*)/gm)].map(
+  const names = [...text.matchAll(/^(layout|screen) ([A-Za-z_][A-Za-z0-9_]*)/gm)].map(
     (m) => [m[1] === "screen" ? "screen" : "view", m[2]] as ["view" | "screen", string],
   );
   expect(names.length).toBeGreaterThan(0);
@@ -186,13 +186,13 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     const component = source.slice(source.indexOf("component card"), source.indexOf("screen menu"));
     expect(component).toContain("heading {\n    text\n  }");
     expect(migrateClearProp(source).text).toContain(component.replace("heading {", "heading #clear {"));
-    const lone = `${component}\nview box {\n  card("A")\n}\n`;
+    const lone = `${component}\nlayout box {\n  card("A")\n}\n`;
     expect(migrateClearProp(lone)).toMatchObject({ text: lone, migrated: 0 });
   });
 
   test("leaves a stream's templates as written while marking the elements beside it", () => {
     const source = readFileSync(join(FIXTURES, "input/views.sd"), "utf8");
-    const chat = source.slice(source.indexOf("view chat"), source.lastIndexOf("scene start"));
+    const chat = source.slice(source.search(/^layout chat/m), source.lastIndexOf("scene start"));
     const migrated = migrateClearProp(chat);
     expect(migrated.text).toContain("heading #clear { text }");
     expect(migrated.text).toContain("caption #clear { text }");
@@ -205,7 +205,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
 
   test("marks every element that shares a name the unwritten rule emptied, whatever its children", () => {
     const source = [
-      "view main {",
+      "layout main {",
       "  textbox {",
       "    dialogue {",
       "      text",
@@ -238,7 +238,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
 
   test("marks a leaf of an emptied name, and leaves an element whose name only begins with one", () => {
     const source = [
-      "view main {",
+      "layout main {",
       "  box {",
       "    caption { text }",
       "  }",
@@ -248,7 +248,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
       "  }",
       "}",
       "",
-      "view other {",
+      "layout other {",
       "  title { text }",
       "  thread {",
       "    stream {",
@@ -272,15 +272,15 @@ describe("scripts/migrate-clear-prop.mjs", () => {
   ])("marks an element in one project file by a name emptied in another, given %s", { timeout: 120_000 }, (_, targets) => {
     const dir = mkdtempSync(join(tmpdir(), "migrate-clear-prop-test-"));
     scratch.push(dir);
-    writeFileSync(join(dir, "main.sd"), "view main {\n  banner { text }\n}\n");
-    writeFileSync(join(dir, "frame.sd"), "view frame {\n  banner { banner_background }\n}\n");
+    writeFileSync(join(dir, "main.sd"), "layout main {\n  banner { text }\n}\n");
+    writeFileSync(join(dir, "frame.sd"), "layout frame {\n  banner { banner_background }\n}\n");
     const result = run(...targets(dir));
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain("2 files migrated, 0 errors");
     expect(readFileSync(join(dir, "frame.sd"), "utf8")).toBe(
-      "view frame {\n  banner #clear { banner_background }\n}\n",
+      "layout frame {\n  banner #clear { banner_background }\n}\n",
     );
-    expect(readFileSync(join(dir, "main.sd"), "utf8")).toBe("view main {\n  banner #clear { text }\n}\n");
+    expect(readFileSync(join(dir, "main.sd"), "utf8")).toBe("layout main {\n  banner #clear { text }\n}\n");
   });
 
   test("marks an element inside a component by a name a view empties", () => {
@@ -292,7 +292,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
       "  }",
       "}",
       "",
-      "view main {",
+      "layout main {",
       "  title { text }",
       "  banner",
       "}",
@@ -305,7 +305,10 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     expect(migrated.migrated).toBe(2);
   });
 
-  test.each(["component", "view"])("marks an element in a script literal that holds only a %s, by a shared name", (keyword) => {
+  test.each([
+    ["component", "component"],
+    ["layout", "layout"],
+  ])("marks an element in a script literal that holds only a %s, by a shared name", (_kind, keyword) => {
     const script = `export const CARD = \`${keyword} card {\n  frame {\n    title { title_background }\n  }\n}\n\`;\n`;
     expect(migrateScriptClearProp(script, ts, "card.ts", new Set(["title"]))).toEqual({
       text: script.replace("title {", "title #clear {"),
@@ -318,13 +321,13 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     const first = mkdtempSync(join(tmpdir(), "migrate-clear-prop-test-"));
     const second = mkdtempSync(join(tmpdir(), "migrate-clear-prop-test-"));
     scratch.push(first, second);
-    writeFileSync(join(first, "ui.sd"), "view main {\n  title { title_background }\n  badge { text }\n}\n");
-    writeFileSync(join(second, "ui.sd"), "view main {\n  badge { badge_background }\n}\n");
+    writeFileSync(join(first, "ui.sd"), "layout main {\n  title { title_background }\n  badge { text }\n}\n");
+    writeFileSync(join(second, "ui.sd"), "layout main {\n  badge { badge_background }\n}\n");
     const result = run(first, second);
     expect(result.status, result.stderr).toBe(0);
     expect(readFileSync(join(first, "ui.sd"), "utf8")).toBe(
-      "view main {\n  title #clear { title_background }\n  badge #clear { text }\n}\n",
+      "layout main {\n  title #clear { title_background }\n  badge #clear { text }\n}\n",
     );
-    expect(readFileSync(join(second, "ui.sd"), "utf8")).toBe("view main {\n  badge { badge_background }\n}\n");
+    expect(readFileSync(join(second, "ui.sd"), "utf8")).toBe("layout main {\n  badge { badge_background }\n}\n");
   });
 });

@@ -1,12 +1,23 @@
 import { Choice } from "./Choice";
 import { FlowBase } from "./Flow/FlowBase";
 import { Gather } from "./Gather/Gather";
+import { reportDuplicateIdentifier } from "./DuplicateIdentifier";
 import type { IWeavePoint } from "./IWeavePoint";
 import { ParsedObject } from "./Object";
 import { Story } from "./Story";
 import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import { RecordingMap } from "./ResolutionTap";
+
+const inSourceOrderIfRepeated = (points: IWeavePoint[]): IWeavePoint[] => {
+  const names = new Set(points.map((point) => point.identifier?.name));
+  if (names.size === points.length) {
+    return points;
+  }
+  const lineOf = (point: IWeavePoint) =>
+    point.identifier?.debugMetadata?.startLineNumber ?? 0;
+  return [...points].sort((a, b) => lineOf(a) - lineOf(b));
+};
 
 // Used by the FlowBase when constructing the weave flow from
 // a flat list of content objects.
@@ -90,17 +101,6 @@ export class Weave extends ParsedObject {
     emitter.emitObjects(this.content);
   }
 
-  public readonly ResolveWeavePointNaming = (): void => {
-    this.NameWeavePoints([
-      ...this.FindAll<IWeavePoint>(Gather)(
-        (w) => !(w.name === null || w.name === undefined),
-      ),
-      ...this.FindAll<IWeavePoint>(Choice)(
-        (w) => !(w.name === null || w.name === undefined),
-      ),
-    ]);
-  };
-
   /** Names the weave's points: every named gather the weave holds at any
    *  depth, then every named choice, each in the order the weave holds it,
    *  reporting a label named twice. The program path's resolver passes them
@@ -109,18 +109,16 @@ export class Weave extends ParsedObject {
   public readonly NameWeavePoints = (namedWeavePoints: IWeavePoint[]): void => {
     this._namedWeavePoints = new RecordingMap(() => "labels");
 
-    for (const weavePoint of namedWeavePoints) {
+    for (const weavePoint of inSourceOrderIfRepeated(namedWeavePoints)) {
       // Check for weave point naming collisions
       const existingWeavePoint: IWeavePoint | null | undefined =
         this.namedWeavePoints.get(weavePoint.identifier?.name || "");
 
       if (existingWeavePoint) {
-        const typeName =
-          existingWeavePoint instanceof Gather ? "gather" : "choice";
         const existingObj: ParsedObject = existingWeavePoint;
 
         this.Error(
-          `A ${typeName} with the same label name \`${weavePoint.name}\` already exists on ${existingObj.debugMetadata}`,
+          `A ${existingObj.authoredKind} with the same label name \`${weavePoint.name}\` already exists on ${existingObj.identifier?.debugMetadata ?? existingObj.debugMetadata}`,
           weavePoint.identifier,
         );
       }
@@ -261,12 +259,15 @@ export class Weave extends ParsedObject {
         const otherContentWithName =
           flow.ContentWithNameAtLevel(weavePointName);
         if (otherContentWithName && otherContentWithName !== weavePoint) {
-          const errorMsg = `Duplicate identifier \`${weavePointName}\`. A ${otherContentWithName
-            .GetType()
-            .toLowerCase()} named \`${weavePointName}\` already exists on ${
-            otherContentWithName.debugMetadata
-          }`;
-          this.Error(errorMsg, weavePoint?.identifier || weavePoint);
+          reportDuplicateIdentifier({
+            name: weavePointName,
+            first:
+              otherContentWithName instanceof FlowBase
+                ? otherContentWithName.firstOfName
+                : otherContentWithName,
+            second: weavePoint as unknown as ParsedObject,
+            raiser: this,
+          });
         }
       }
     }

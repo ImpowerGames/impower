@@ -117,9 +117,9 @@ ${STORY}`);
   });
 
   test.each([false, true])(
-    "the built-in streams set their pacing with props, and an author's own `view chat` replaces them with no diagnostic (builtins seeded: %s)",
+    "the built-in streams set their pacing with props, and an author's own `layout chat` replaces them with no diagnostic (builtins seeded: %s)",
     (seedBuiltinsIntoStory) => {
-      const text = `view chat {
+      const text = `layout chat {
   chatwindow {
     stream.chatthread #advance=auto #pause=1s #stack=bottom {
       template.dialogue.chatmessage { text }

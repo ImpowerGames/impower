@@ -13,14 +13,14 @@ import { callInStory } from "../harness/gameUnderTest";
 const PRESENCE = "data-presence";
 
 const NO_BOX = `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 `;
 
 const lines = (style: string) => `${NO_BOX}
 ${style}
 
-view main {
+layout main {
   dialogue #clear {
     text
   }
@@ -277,7 +277,7 @@ define style.portrait {
   (@hide) { opacity = 0 }
 }
 
-view main {
+layout main {
   portrait #clear {
     image
   }
@@ -325,7 +325,7 @@ define style.portrait {
   (@hide) { opacity = 0 }
 }
 
-view main {
+layout main {
   portrait #clear {
     image
   }
@@ -405,7 +405,7 @@ define image.SPRITE {
 
 ${FADING}
 
-view main {
+layout main {
   dialogue #clear {
     text
     image
@@ -438,7 +438,7 @@ define image.SPRITE {
 
 ${FADING}
 
-view main {
+layout main {
   dialogue #clear {
     text
     image
@@ -473,7 +473,7 @@ define image.SPRITE {
 
 ${FADING}
 
-view main {
+layout main {
   dialogue #clear {
     text
     image
@@ -554,7 +554,7 @@ define style.badge {
   (@hide) { opacity = 0 }
 }
 
-view main {
+layout main {
   if shown then
     badge {
       text "!"
@@ -632,7 +632,7 @@ end
 
 ${FADING_ITEM}
 
-view main {
+layout main {
   for n in items do
     item {
       text "{n}"
@@ -667,7 +667,7 @@ store mood = "calm"
 
 ${FADING_ITEM}
 
-view main {
+layout main {
   match mood do
   case "calm"
     item {
@@ -706,7 +706,7 @@ define style.panel {
   (@hide) { opacity = 0 }
 }
 
-view menu {
+layout menu {
   panel {
     text "Menu"
   }
@@ -792,11 +792,11 @@ screen menu {
   slot
 }
 
-view home in menu {
+layout home in menu {
   home_page { text "Home" }
 }
 
-view options in menu {
+layout options in menu {
   options_page { text "Options" }
 }
 `;
@@ -860,7 +860,7 @@ screen stage {
   slot
 }
 
-view scene_view in stage {
+layout scene_view in stage {
   backdrop
 }
 `);

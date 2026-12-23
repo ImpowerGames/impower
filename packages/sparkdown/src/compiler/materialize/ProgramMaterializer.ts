@@ -1,4 +1,5 @@
 import type {
+  AssetCollisions,
   Context,
   ContextSources,
   IncrementalContextBuilder,
@@ -14,6 +15,7 @@ import type {
 } from "../syntax/contextEntries";
 import type { SparkdownCompilerConfig } from "../types/configTypes";
 import type { ScriptDeclarations } from "../types/declarationTypes";
+import type { DefinitionLayerByName } from "../types/definitionTypes";
 import type { DiagnosticOrigin } from "../types/diagnosticTypes";
 import type {
   File,
@@ -26,6 +28,7 @@ import type {
 } from "../validators/contracts";
 import { playRefusalIn } from "../validators/statement/startScene";
 import { ContextChannelCache } from "./contextChannels";
+import { DefinitionLayersChannel } from "./definitionLayersChannel";
 import {
   MorphChannelMaterializer,
   type MorphSourcesSnapshot,
@@ -68,6 +71,7 @@ export interface MaterializeWorkspaceHost {
     definitions: Record<string, any> | undefined,
     program: SparkProgram,
   ): ContextSources;
+  builtinDefinitionLayers(): DefinitionLayerByName | undefined;
 }
 
 export interface MaterializeTableSession {
@@ -92,6 +96,7 @@ export interface MaterializePlan {
   readonly story: boolean;
   readonly compileThrew: boolean;
   readonly contextContributions: readonly Context[];
+  readonly definitionLayers: readonly DefinitionLayerByName[];
   readonly structDefinitions: Record<string, any> | undefined;
   readonly flowAssetAccum?: Map<string, SceneAssetCapture>;
   readonly capturedFlowUris?: ReadonlyMap<
@@ -138,6 +143,7 @@ export class ProgramMaterializer<
   protected readonly _tables: MaterializeTablePort<Session>;
   protected _profilerId?: string;
   protected _workspaceChannels = new WorkspaceChannelCache();
+  protected _definitionLayers = new DefinitionLayersChannel();
   protected _sceneAssets = new SceneAssetsChannel();
   protected _contextChannels = new ContextChannelCache();
   protected _morphs = new MorphChannelMaterializer();
@@ -181,8 +187,8 @@ export class ProgramMaterializer<
   materialize(plan: MaterializePlan): MaterializeResult<Session> {
     const passSummaries: MaterializePassSummary[] = [];
     this.materializeWorkspaceAndAssets(plan, passSummaries);
-    this.materializeContextAndChannels(plan, passSummaries);
-    return this.materializeDerivedFields(plan, passSummaries);
+    const collisions = this.materializeContextAndChannels(plan, passSummaries);
+    return this.materializeDerivedFields(plan, passSummaries, collisions);
   }
 
   protected recordTimedPass(
@@ -273,17 +279,23 @@ export class ProgramMaterializer<
   protected materializeContextAndChannels(
     plan: MaterializePlan,
     passSummaries: MaterializePassSummary[],
-  ): void {
+  ): AssetCollisions | undefined {
     const { program, commit } = plan;
     const work = this._tables.work;
-    this.recordTimedPass(program, "context", "buildContext", passSummaries, () =>
-      this.buildProgramContext(
+    let collisions: AssetCollisions | undefined;
+    program.definitionLayers = this._definitionLayers.build(
+      this._host.builtinDefinitionLayers(),
+      plan.definitionLayers,
+      commit,
+    );
+    this.recordTimedPass(program, "context", "buildContext", passSummaries, () => {
+      collisions = this.buildProgramContext(
         plan.contextContributions,
         plan.structDefinitions,
         program,
         commit,
-      ),
-    );
+      );
+    });
     this.recordTimedPass(
       program,
       "engine-channels",
@@ -318,11 +330,13 @@ export class ProgramMaterializer<
           work,
         ),
     );
+    return collisions;
   }
 
   protected materializeDerivedFields(
     plan: MaterializePlan,
     passSummaries: MaterializePassSummary[],
+    assetCollisions: AssetCollisions | undefined,
   ): MaterializeResult<Session> {
     const { program, commit, story } = plan;
     const work = this._tables.work;
@@ -351,11 +365,13 @@ export class ProgramMaterializer<
         sparkle: program.sparkle,
         morphs: program.morphs,
         context: authoredContext,
+        definitionLayers: program.definitionLayers,
         contextTypeOrder: contextTypeOrder(program.context),
         definitions: this._host.config.definitions,
         declaredParentTypes: this._host.declaredParentTypes(program, work),
         implicitNames: buildImplicitNamesMap(implicitAdded),
         writtenMorphs,
+        assetCollisions,
       }),
     });
     const recordField = (name: string, execute: () => void) => {
@@ -394,7 +410,7 @@ export class ProgramMaterializer<
     definitions: Record<string, any> | undefined,
     program: SparkProgram,
     commit: boolean,
-  ): void {
+  ): AssetCollisions {
     const context = this._getContext();
     context.begin();
     for (const contribution of contributions) {
@@ -423,5 +439,6 @@ export class ProgramMaterializer<
       }
     }
     profile("end", this._profilerId, "contextDiagnosticsReplay", program.uri);
+    return built.collisions;
   }
 }

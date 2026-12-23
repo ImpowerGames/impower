@@ -6,6 +6,7 @@ import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { findChildByName } from "../../syntax/cstTraversal";
 import {
   type ConfigDefineKind,
+  blockItemCandidates,
   defineBody,
   defineMemberContent,
   isDefineMethodCall,
@@ -13,6 +14,7 @@ import {
   parenKeyText,
   propertyKeyNode,
 } from "../../syntax/defineSyntax";
+import { writtenKeyNode } from "../../syntax/declarations";
 import {
   containerValueNodes,
   findOwnDeclarationName,
@@ -22,7 +24,6 @@ import {
 import { UNREAD_TOKENS } from "../../syntax/ruleNames";
 import {
   type AstExpr,
-  AstExprConstantString,
   AstExprGroup,
   AstExprTable,
   TableItemKind,
@@ -33,6 +34,7 @@ import type { LowerContext } from "../context";
 import { lowerExpression } from "../expression/lowerExpression";
 import { reportReadingErrors } from "../expression/lowerFunction";
 import { offsetAt, rangeOf, readExpressionAst, readPlainValueAst } from "../luau/luauAst";
+import { varargsIn } from "../luau/startupVarargs";
 import type { InkDiagnostic } from "../types";
 import {
   capitalizedArticle,
@@ -55,7 +57,8 @@ import {
 } from "./defineProperties";
 import {
   BLOCK_SEPARATORS,
-  VALUE_ENDS,
+  OPEN_MARK,
+  NOT_A_FIELD,
   constantBracketKey,
   fieldEndLine,
   modifiersOf,
@@ -63,6 +66,7 @@ import {
   propertyValuesOf,
   reportUnclosedBlock,
   reportUnseparated,
+  skipSiblingThrough,
 } from "./defineScalars";
 import type { SourceSpan } from "./structSource";
 
@@ -71,9 +75,13 @@ export interface ConfigDefineReport {
   lowerings: { at: number; run: (ctx: LowerContext, dropped: Set<ConfigField>) => void }[];
 }
 
-export interface ConfigDefineBody extends ConfigEvaluation {
+export interface DefineFields {
   fields: ConfigField[];
+  openKeys: boolean;
   content: SourceSpan | null;
+}
+
+export interface ConfigDefineBody extends ConfigEvaluation, DefineFields {
   report: ConfigDefineReport | null;
 }
 
@@ -81,8 +89,6 @@ const STORED_MODIFIERS: ReadonlySet<string> = new Set(["store", "read", "write"]
 
 const storedFieldError = (kind: ConfigDefineKind, modifier: string): string =>
   `${capitalizedArticle(kind)} ${kind} has no stored properties, so its fields cannot be marked \`${modifier}\`.`;
-
-const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
 
 const COMPUTED_KEY = "A key here is read as written, so a computed `[…]` key cannot be read.";
 
@@ -97,6 +103,7 @@ interface ReportedProperty {
 }
 
 interface ConfigBodyReports<N extends SyntaxNodeLike> {
+  readonly kind: ConfigDefineKind;
   at(message: string, from: number, to: number): void;
   unseparated(node: N): void;
   unclosed(block: N): void;
@@ -107,21 +114,23 @@ interface ConfigBodyReports<N extends SyntaxNodeLike> {
 }
 
 interface ConfigBodyReaderState<N extends SyntaxNodeLike> {
-  readonly kind: ConfigDefineKind;
+  readonly storesValues: boolean;
   readonly ctx: LowerContext;
   readonly reports: ConfigBodyReports<N> | null;
 }
 
-const isComputedKey = (index: SyntaxNode, silent: LowerContext): boolean => {
+const computedKeyOf = (index: SyntaxNode, silent: LowerContext): AstExpr | null => {
   const probe = readExpressionAst(containerValueNodes(index), silent);
-  return !!probe && !constantBracketKey(probe.expr, silent);
+  return probe && !constantBracketKey(probe.expr, silent) ? probe.expr : null;
 };
 
 const recordingReports = (
+  kind: ConfigDefineKind,
   ctx: LowerContext,
   structureErrors: InkDiagnostic[],
   report: ConfigDefineReport,
 ): ConfigBodyReports<SyntaxNode> => ({
+  kind,
   at: (message, from, to) => {
     ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, to, ctx) });
   },
@@ -138,7 +147,8 @@ const recordingReports = (
     const bracket = content ? findChildByName(content, "LuauBracketKeyAssignment") : null;
     const index = bracket ? getDescendent("LuauTableIndexDeclaration", bracket) : null;
     const silent = { ...ctx, diagnostics: undefined };
-    if (index && isComputedKey(index, silent)) {
+    const computedKey = index ? computedKeyOf(index, silent) : null;
+    if (index && computedKey) {
       report.lowerings.push({
         at: report.diagnostics.length,
         run: (lowering) => {
@@ -148,7 +158,7 @@ const recordingReports = (
             reported,
             propertyValuesOf(node, lowering),
           );
-          if (prop?.key) {
+          if (prop?.key && varargsIn(computedKey).length === 0) {
             lowering.diagnostics?.push({
               message: COMPUTED_KEY,
               severity: ErrorType.Error,
@@ -181,6 +191,9 @@ function emptyBodySpan(define: SyntaxNodeLike): SourceSpan | null {
   return { from: begin.to, to: end && end.to > end.from ? end.from : body.to };
 }
 
+const memberSpan = (define: SyntaxNodeLike, content: SyntaxNodeLike | null): SourceSpan | null =>
+  content ? { from: content.from, to: content.to } : emptyBodySpan(define);
+
 export function readConfigDefineBody(
   define: SyntaxNode,
   kind: ConfigDefineKind,
@@ -192,9 +205,9 @@ export function readConfigDefineBody(
   diagnostics.push(...structureErrors);
   const report: ConfigDefineReport = { diagnostics, lowerings: [] };
   const reader: ConfigBodyReaderState<SyntaxNode> = {
-    kind,
+    storesValues: false,
     ctx: recording,
-    reports: recordingReports(recording, structureErrors, report),
+    reports: recordingReports(kind, recording, structureErrors, report),
   };
   return { ...readBody(define, kind, ctx, reader), report };
 }
@@ -204,7 +217,20 @@ export function readConfigDefineFields<N extends SyntaxNodeLike>(
   kind: ConfigDefineKind,
   ctx: LowerContext,
 ): ConfigDefineBody {
-  return { ...readBody(define, kind, ctx, { kind, ctx, reports: null }), report: null };
+  const reader: ConfigBodyReaderState<N> = { storesValues: false, ctx, reports: null };
+  return { ...readBody(define, kind, ctx, reader), report: null };
+}
+
+export function readDefineFields(
+  define: SyntaxNodeLike,
+  ctx: LowerContext,
+): DefineFields {
+  const content = defineMemberContent(define);
+  return {
+    fields: readConfigMembers({ storesValues: true, ctx, reports: null }, content, true),
+    openKeys: holdsOpenMark(content),
+    content: memberSpan(define, content),
+  };
 }
 
 function readBody<N extends SyntaxNodeLike>(
@@ -218,7 +244,8 @@ function readBody<N extends SyntaxNodeLike>(
   return {
     ...evaluateConfigDefine(fields, kind, ctx),
     fields,
-    content: contentNode ? { from: contentNode.from, to: contentNode.to } : emptyBodySpan(define),
+    openKeys: holdsOpenMark(contentNode),
+    content: memberSpan(define, contentNode),
   };
 }
 
@@ -252,12 +279,6 @@ function placed(diagnostic: InkDiagnostic, ctx: LowerContext): InkDiagnostic {
   };
 }
 
-function skipSiblingThrough(first: SyntaxNodeLike, end: number): SyntaxNodeLike {
-  let last = first;
-  while (last.nextSibling && last.nextSibling.from < end) last = last.nextSibling;
-  return last;
-}
-
 function namedFunctionOf(node: SyntaxNodeLike): SyntaxNodeLike | null {
   const declName = findOwnDeclarationName(node);
   return declName ? (getDescendent("LuauFunctionName", declName) ?? null) : null;
@@ -270,7 +291,8 @@ function reportDisallowedMethod<N extends SyntaxNodeLike>(
 ): void {
   const at = nameNode ?? node;
   const name = nameNode ? reader.ctx.read(nameNode.from, nameNode.to) : "";
-  reader.reports?.at(methodError(reader.kind, name || "this method"), at.from, at.to);
+  const reports = reader.reports;
+  reports?.at(methodError(reports.kind, name || "this method"), at.from, at.to);
 }
 
 function readTopLevelExtraMember<N extends SyntaxNodeLike>(
@@ -299,7 +321,7 @@ function readTopLevelExtraMember<N extends SyntaxNodeLike>(
   ) {
     return reports.statement(child as N);
   }
-  if (!UNREAD_TOKENS.has(child.name) && child.name !== "LuauStrayCloser") {
+  if (!reader.storesValues && !UNREAD_TOKENS.has(child.name) && child.name !== "LuauStrayCloser") {
     const line = lineTextSpan(child.from, contentTo, ctx);
     if (line) {
       reports?.at(NOT_A_FIELD, line.from, line.to);
@@ -325,17 +347,7 @@ function readNestedListItem<N extends SyntaxNodeLike>(
   if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
     reports?.unseparated(child as N);
   }
-  const candidates: SyntaxNodeLike[] = [];
-  for (let next: SyntaxNodeLike | null = child; next; next = next.nextSibling) {
-    if (
-      VALUE_ENDS.has(next.name) ||
-      next.name === "LuauPropertyDefinition" ||
-      next.name === "Newline"
-    ) {
-      break;
-    }
-    candidates.push(next);
-  }
+  const candidates = blockItemCandidates(child);
   const reading = readPlainValueAst(candidates, ctx) ?? readExpressionAst(candidates, ctx);
   let last = child;
   if (reading) {
@@ -363,6 +375,11 @@ function readConfigMembers<N extends SyntaxNodeLike>(
   while (child) {
     if (BLOCK_SEPARATORS.has(child.name)) {
       openLine = null;
+    } else if (child.name === OPEN_MARK) {
+      if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
+        reports?.unseparated(child as N);
+      }
+      openLine = ctx.lineNumber(child.to);
     } else if (child.name === "LuauPropertyDefinition") {
       if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
         reports?.unseparated(child as N);
@@ -396,6 +413,19 @@ function readConfigMembers<N extends SyntaxNodeLike>(
   return fields;
 }
 
+const holdsOpenMark = (content: SyntaxNodeLike | null): boolean =>
+  !!content && findChildByName(content, OPEN_MARK) !== null;
+
+function wordsBeforeKey(propNode: SyntaxNodeLike): { declared?: SourceSpan; modifiersFrom?: number } {
+  const begin = findChildByName(propNode, "LuauPropertyDefinition_begin");
+  const declare = begin ? getDescendent("LuauDeclareModifier", begin) : null;
+  const modifier = begin ? getDescendent(["LuauScopeModifier", "LuauAccessModifier"], begin) : null;
+  return {
+    ...(declare ? { declared: { from: declare.from, to: declare.to } } : {}),
+    ...(modifier ? { modifiersFrom: modifier.from } : {}),
+  };
+}
+
 function readBlockAssignedProperty<N extends SyntaxNodeLike>(
   reader: ConfigBodyReaderState<N>,
   propNode: SyntaxNodeLike,
@@ -417,6 +447,7 @@ function readBlockAssignedProperty<N extends SyntaxNodeLike>(
     kind: "field",
     key,
     keySpan: { from: keyNode.from, to: keyNode.to },
+    ...wordsBeforeKey(propNode),
     line: { from: keyNode.from, to: block.to },
     value: readConfigBlock(reader, block),
   });
@@ -439,6 +470,7 @@ function readReportedScalarProperty<N extends SyntaxNodeLike>(
       kind: "pending",
       key: parts.key.name,
       keySpan,
+      ...wordsBeforeKey(propNode),
       line: { from: keySpan.from, to: propNode.to },
     });
     return readEnd;
@@ -448,6 +480,7 @@ function readReportedScalarProperty<N extends SyntaxNodeLike>(
     kind: "field",
     key: parts.key.name,
     keySpan,
+    ...wordsBeforeKey(propNode),
     line: { from: keySpan.from, to: readTo },
     value: readConfigExpression(reader, reading.expr, reported || reading.source.errors.length > 0),
   };
@@ -466,13 +499,13 @@ function readConfigProperty<N extends SyntaxNodeLike>(
   const { ctx, reports } = reader;
   const { scope, access } = modifiersOf(propNode, ctx);
   const modifier = [scope, access].find((word) => STORED_MODIFIERS.has(word));
-  if (modifier) {
+  if (modifier && !reader.storesValues) {
     const begin = findChildByName(propNode, "LuauPropertyDefinition_begin");
     const word = begin
       ? (getDescendent(["LuauScopeModifier", "LuauAccessModifier"], begin) ?? null)
       : null;
     const at = word ?? propNode;
-    reports?.at(storedFieldError(reader.kind, modifier), at.from, at.to);
+    reports?.at(storedFieldError(reports.kind, modifier), at.from, at.to);
     const { consumed } = propertyValueNodes(propNode, ctx);
     const last = consumed[consumed.length - 1];
     return last ? Math.max(last.to, propNode.to) : propNode.to;
@@ -482,7 +515,7 @@ function readConfigProperty<N extends SyntaxNodeLike>(
   if (blockAssignment) {
     return readBlockAssignedProperty(reader, propNode, blockAssignment, fields);
   }
-  const keyNode = scalarKeyNodeOf(propNode) ?? propNode;
+  const keyNode = writtenKeyNode(propNode) ?? propNode;
   const keySpan = { from: keyNode.from, to: keyNode.to };
   if (reports) {
     return readReportedScalarProperty(reader, propNode, keySpan, fields);
@@ -497,6 +530,7 @@ function readConfigProperty<N extends SyntaxNodeLike>(
       kind: "pending",
       key,
       keySpan,
+      ...wordsBeforeKey(propNode),
       line: { from: keySpan.from, to: Math.max(end, propNode.to) },
     });
   }
@@ -505,22 +539,15 @@ function readConfigProperty<N extends SyntaxNodeLike>(
     kind: "field",
     key,
     keySpan,
+    ...wordsBeforeKey(propNode),
     line: { from: keySpan.from, to: end },
     value: readConfigExpression(reader, expr, reading ? reading.source.errors.length > 0 : false),
   });
   return end;
 }
 
-function scalarKeyNodeOf(propNode: SyntaxNodeLike): SyntaxNodeLike | null {
-  const paren = propertyKeyNode(propNode);
-  if (paren) return paren;
-  return (
-    getDescendent(["LuauDefineKeywordKey", "LuauTableIndexDeclaration", "LuauVariableName"], propNode) ??
-    null
-  );
-}
-
 function readConfigKeyText(ctx: LowerContext, keyNode: SyntaxNodeLike): string | null {
+  if (keyNode.name === "LuauSparkleHyphenatedName") return null;
   if (keyNode.name === "LuauDefineParenKey") {
     return parenKeyText(keyNode, (from, to) => ctx.read(from, to));
   }
@@ -543,6 +570,7 @@ function readConfigBlock<N extends SyntaxNodeLike>(
     kind: "table",
     form: "block",
     fields: readConfigMembers(reader, content, false),
+    ...(holdsOpenMark(content) ? { openKeys: true } : {}),
     span: { from: block.from, to: block.to },
     open: begin ? begin.to : block.from + 1,
     close: end && end.to > end.from ? end.from : block.to,
@@ -582,6 +610,7 @@ function readConfigExpression<N extends SyntaxNodeLike>(
       kind: "field",
       key,
       keySpan,
+      ...(item.kind === TableItemKind.General ? { keyInBrackets: true as const } : {}),
       line: { from: keySpan.from, to: line.to },
       value: readConfigExpression(reader, item.value, reported),
     });
@@ -599,7 +628,6 @@ function readConfigExpression<N extends SyntaxNodeLike>(
 }
 
 function readTableKey(ctx: LowerContext, key: AstExpr): string | null {
-  if (key instanceof AstExprConstantString) return key.value;
   const text = scalarText(key, ctx);
   return typeof text === "string" ? text : null;
 }

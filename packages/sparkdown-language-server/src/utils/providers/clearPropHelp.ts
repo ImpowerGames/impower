@@ -11,9 +11,10 @@ import {
   type Range,
 } from "vscode-languageserver";
 import { STYLE_TRANSFORMERS } from "../../../../sparkle-style-transformer/src/constants/STYLE_TRANSFORMERS";
-import { ADD_PROP_DOCUMENTATION, addPropPlace, STREAM_BODIES, type AddPropPlace } from "./addPropHelp";
+import { ADD_PROP_DOCUMENTATION, addPropPlace, PROP_ATTRIBUTES, STREAM_BODIES, type AddPropPlace } from "./addPropHelp";
 import { FROM_PROP_DOCUMENTATION } from "./fromPropHelp";
 import { SELECTABLE_PROPS } from "./selectorAttributeHelp";
+import { type SparkleAttributeTyping } from "./sparkleAttributeHelp";
 import { STREAM_PROP_DOCS } from "./streamPropDocs";
 import { STYLE_IMAGE_DOCUMENTATION, STYLE_IMAGE_SLICE_DOCUMENTATION } from "./styleImageHelp";
 
@@ -23,14 +24,9 @@ const PROPS_GUIDE =
 export const CLEAR_PROP_DOCUMENTATION = [
   "With `#clear`, this element's content lasts as long as the line that put it there is on screen. The next line that writes to the element replaces its content, and the next line that does not empties it.",
   "Without `#clear`, the element keeps its content until something replaces it or the script hides it.",
+  "A value in `{ }`, such as `#clear={flag}`, is read when each line shows: `true` empties the content at that line, and `false` or nil keeps it.",
   `[Props](${PROPS_GUIDE})`,
 ].join("\n\n");
-
-const PROP_AFTER_HEAD = /[^\s{;]\s+#([A-Za-z0-9_-]*)$/;
-
-const NAME_AFTER_CURSOR = /^[A-Za-z0-9_-]*/;
-
-const VALUE_CONTEXT = /Closure|Interpolat|CallArguments|Parens|Expression|String/;
 
 const VARIANTS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Variants.md";
@@ -45,6 +41,7 @@ const VIEW_PROPS: { name: string; documentation: string; anyBody?: true; places?
   {
     name: "clear",
     documentation: CLEAR_PROP_DOCUMENTATION,
+    anyBody: true,
     places: ["stream-template", "cast-template", "elsewhere"],
   },
   { name: "add", documentation: ADD_PROP_DOCUMENTATION, anyBody: true, places: ["stream-template"] },
@@ -78,24 +75,12 @@ const ELEMENT_PROPS: readonly string[] = [
 ].filter((name) => !VIEW_PROP_NAMES.has(name));
 
 export const getViewPropCompletions = (
-  leftStack: { name: string }[],
-  lineBeforeCursor: string,
-  lineAfterCursor: string,
-  cursor: number,
+  typing: SparkleAttributeTyping,
   range: (from: number, to: number) => Range,
   place: AddPropPlace = "elsewhere",
 ): CompletionItem[] => {
-  const typed = PROP_AFTER_HEAD.exec(lineBeforeCursor)?.[1];
-  const inView = leftStack.some((node) => node.name === "LuauView");
-  if (
-    typed == null ||
-    !leftStack.some((node) => STREAM_BODIES.has(node.name)) ||
-    leftStack.some((node) => VALUE_CONTEXT.test(node.name))
-  ) {
-    return [];
-  }
-  const rest = NAME_AFTER_CURSOR.exec(lineAfterCursor)![0];
-  const replaced = range(cursor - typed.length, cursor + rest.length);
+  const { typed, inView } = typing;
+  const replaced = range(typing.from, typing.to);
   const viewProps: CompletionItem[] = VIEW_PROPS.filter(
     (prop) =>
       (prop.anyBody || inView) &&
@@ -124,16 +109,14 @@ export const getClearPropHover = (
 ): Hover | null => {
   const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
   const name = stack.find((node) => node.name === "StyleAttributeName");
-  const attribute = stack.find((node) => node.name === "LuauSparklePropAttribute");
+  const attribute = stack.find((node) => PROP_ATTRIBUTES.has(node.name));
   if (!name || !attribute || document.read(name.from, name.to) !== "clear") {
     return null;
   }
-  const onStream =
-    addPropPlace(stack, (from, to) => document.read(from, to)) === "stream" &&
-    stack.some((node) => STREAM_BODIES.has(node.name));
-  if (!onStream && !stack.some((node) => node.name === "LuauView")) {
+  if (!stack.some((node) => STREAM_BODIES.has(node.name))) {
     return null;
   }
+  const onStream = addPropPlace(stack, (from, to) => document.read(from, to)) === "stream";
   return {
     contents: { kind: MarkupKind.Markdown, value: onStream ? STREAM_PROP_DOCS.clear : CLEAR_PROP_DOCUMENTATION },
     range: document.range(attribute.from, name.to),

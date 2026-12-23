@@ -31,32 +31,38 @@ import { findOwnDeclarationName, isSyntaxTrivia as isTrivia } from "../../syntax
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
+import { localsReadByProperty, storeDefineProperty } from "../define/defineLocals";
 import { lowerDefineMethod } from "../define/defineMethods";
 import {
   readPropertyDefinition,
   reportDefineProperty,
   reportDefineStatement,
   reportStoryTextDirectives,
+  reportUnreadLine,
 } from "../define/defineProperties";
 import {
   BLOCK_SEPARATORS,
+  OPEN_MARK,
   type DefineProperty,
   coerceScalarLiteral,
   expressionToContextValue,
   fieldEndLine,
-  holdsStructRef,
   isMapTable,
   nameExpression,
+  propertyExpression,
   propertyValuesOf,
   reportUnseparated,
-  withStructRefs,
+  skipSiblingThrough,
+  withoutReadsOf,
 } from "../define/defineScalars";
 import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
 import { rangeOf } from "../luau/luauAst";
+import { recordCaptureRead } from "../expression/bindings";
+import { varargsIn } from "../luau/startupVarargs";
 import type { CompiledBlock } from "../types";
 import { validateDefineStructure } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
-import { identifierAt } from "../weave/debugMetadata";
+import { identifierAt, stampDebugMetadata } from "../weave/debugMetadata";
 
 interface CollectedDefineMembers {
   properties: DefineProperty[];
@@ -85,30 +91,40 @@ function collectDefineMembers(
   while (child) {
     if (BLOCK_SEPARATORS.has(child.name)) {
       openLine = null;
+    } else if (child.name === OPEN_MARK) {
+      if (openLine === ctx.lineNumber(child.from)) reportUnseparated(child, ctx);
+      openLine = ctx.lineNumber(child.to);
+      child = child.nextSibling;
+      continue;
     } else if (child.name === "LuauPropertyDefinition") {
       if (body && openLine === ctx.lineNumber(child.from)) reportUnseparated(child, ctx);
-      const valuesOf = propertyValuesOf(child, ctx);
-      const readEnd = inBody(child) ? reportDefineProperty(child, ctx, structureErrors, valuesOf) : null;
-      const prop = hasName ? readPropertyDefinition(child, ctx, readEnd !== null, valuesOf) : null;
-      if (prop) properties.push(prop);
-      const end = prop
-        ? prop.value
-          ? rangeOf(prop.value.expr.location, ctx).to
-          : child.to
-        : readEnd;
-      if (end !== null) {
-        while (child.nextSibling && child.nextSibling.from < end) child = child.nextSibling;
-      }
-      openLine = fieldEndLine(child.from, Math.max(end ?? child.to, child.to), ctx);
+      const read = readDefineProperty(child, hasName, inBody(child), ctx, structureErrors);
+      if (read.property) properties.push(read.property);
+      if (read.end !== null) child = skipSiblingThrough(child, read.end);
+      openLine = fieldEndLine(child.from, Math.max(read.end ?? child.to, child.to), ctx);
       child = child.nextSibling;
       continue;
     } else if (!isTrivia(child)) {
       openLine = null;
     }
-    child = collectDefineMethodOrStatement(child, inBody, methodNodes, ctx, structureErrors);
+    child = collectDefineMethodOrStatement(child, inBody, methodNodes, ctx, structureErrors, content.to);
     child = child.nextSibling;
   }
   return { properties, methodNodes };
+}
+
+function readDefineProperty(
+  child: SyntaxNode,
+  hasName: boolean,
+  reports: boolean,
+  ctx: LowerContext,
+  structureErrors: InkDiagnostic[],
+): { property: DefineProperty | null; end: number | null } {
+  const valuesOf = propertyValuesOf(child, ctx);
+  const readEnd = reports ? reportDefineProperty(child, ctx, structureErrors, valuesOf) : null;
+  const property = hasName ? readPropertyDefinition(child, ctx, readEnd !== null, valuesOf) : null;
+  if (!property) return { property, end: readEnd };
+  return { property, end: property.value ? rangeOf(property.value.expr.location, ctx).to : child.to };
 }
 
 function collectDefineMethodOrStatement(
@@ -117,6 +133,7 @@ function collectDefineMethodOrStatement(
   methodNodes: { name: string; node: SyntaxNode }[],
   ctx: LowerContext,
   structureErrors: InkDiagnostic[],
+  contentTo: number,
 ): SyntaxNode {
   if (isDefineMethodCall(child, (pos) => ctx.lineNumber(pos))) {
     return inBody(child) ? reportDefineStatement(child, ctx, structureErrors, true) : child;
@@ -138,14 +155,64 @@ function collectDefineMethodOrStatement(
     }
     return child;
   }
-  if (inBody(child) && isDefineStatementStart(child, (pos) => ctx.lineNumber(pos))) {
+  if (!inBody(child) || isTrivia(child) || BLOCK_SEPARATORS.has(child.name)) return child;
+  if (isDefineStatementStart(child, (pos) => ctx.lineNumber(pos))) {
     return reportDefineStatement(child, ctx, structureErrors);
   }
-  return child;
+  return reportUnreadLine(child, contentTo, ctx);
+}
+
+interface LineProperty {
+  key: Expression;
+  value: Expression;
+  keptNames: Expression[];
+  node: SyntaxNode;
+}
+
+function splitLineProperties(
+  properties: DefineProperty[],
+  methodNodes: { name: string }[],
+  ctx: LowerContext,
+): { initial: DefineProperty[]; onLine: LineProperty[] } {
+  const initial: DefineProperty[] = [];
+  const onLine: LineProperty[] = [];
+  const read = new Set<string>();
+  const localsOf = properties.map((prop) => localsReadByProperty(prop.node, ctx));
+  const firstOnLine = localsOf.findIndex((locals) => locals.size > 0);
+  const isOnLine = (prop: DefineProperty, index: number) =>
+    localsOf[index]!.size > 0 || (!!prop.key && firstOnLine >= 0 && index > firstOnLine);
+  const keptNamesAfter = (index: number): Expression[] => [
+    ...properties.filter((later, at) => at > index && !isOnLine(later, at)).map((later) => nameExpression(later.name, later.nameBytes)),
+    ...methodNodes.map((method) => nameExpression(method.name)),
+  ];
+  const isWrittenAgain = (prop: DefineProperty, index: number) =>
+    !prop.key &&
+    (methodNodes.some((method) => method.name === prop.name) ||
+      properties.some((later, at) => at > index && !later.key && later.name === prop.name));
+  for (const [index, prop] of properties.entries()) {
+    const locals = localsOf[index]!;
+    if (!isOnLine(prop, index)) {
+      initial.push(prop);
+      continue;
+    }
+    for (const name of locals) read.add(name);
+    if (isWrittenAgain(prop, index)) continue;
+    const start = prop.key ? null : withoutReadsOf(prop.expr, locals);
+    if (start) initial.push({ ...prop, expr: start, value: null });
+    onLine.push({
+      key: prop.key ?? nameExpression(prop.name, prop.nameBytes),
+      value: propertyExpression(prop, ctx, locals),
+      keptNames: prop.key ? keptNamesAfter(index) : [],
+      node: prop.node,
+    });
+  }
+  if (read.size > 0) recordCaptureRead(ctx, [...read]);
+  return { initial, onLine };
 }
 
 function buildDefineEntries(
   properties: DefineProperty[],
+  written: DefineProperty[],
   methodNodes: { name: string; node: SyntaxNode }[],
   body: SyntaxNode | null,
   kindIdentifier: Identifier | null,
@@ -154,18 +221,15 @@ function buildDefineEntries(
 ): { entries: ObjectExpressionEntry[]; cellBindings: DefineCellBinding[]; named: DefineProperty[] } {
   const entries: ObjectExpressionEntry[] = [];
   for (const prop of properties) {
-    let entryExpr: Expression = prop.expr;
-    if (coerceScalarLiteral(prop.value, ctx) === undefined && holdsStructRef(prop.expr)) {
-      entryExpr = withStructRefs(prop.expr) ?? prop.expr;
-    }
     entries.push(
       new ObjectExpressionEntry(
         prop.key ?? (prop.nameBytes ? nameExpression(prop.name, prop.nameBytes) : prop.name),
-        entryExpr,
+        propertyExpression(prop, ctx),
       ),
     );
   }
   const named = properties.filter((p) => !p.key);
+  const writtenNames = written.filter((p) => !p.key);
   const cellBindings: DefineCellBinding[] = [];
   for (const method of methodNodes) {
     const headerIsRead = !!body || method !== methodNodes[methodNodes.length - 1];
@@ -190,9 +254,9 @@ function buildDefineEntries(
       ),
     );
   };
-  pushNameList("__storeProps", named.filter((p) => p.scope === "store"));
-  pushNameList("__readProps", named.filter((p) => p.access === "read"));
-  pushNameList("__writeProps", named.filter((p) => p.access === "write"));
+  pushNameList("__storeProps", writtenNames.filter((p) => p.scope === "store"));
+  pushNameList("__readProps", writtenNames.filter((p) => p.access === "read"));
+  pushNameList("__writeProps", writtenNames.filter((p) => p.access === "write"));
   return { entries, cellBindings, named };
 }
 
@@ -275,7 +339,9 @@ export function lowerLuauDefine(
     }
   }
 
+  const { initial, onLine } = splitLineProperties(properties, methodNodes, ctx);
   const { entries, cellBindings, named } = buildDefineEntries(
+    initial,
     properties,
     methodNodes,
     body,
@@ -292,7 +358,10 @@ export function lowerLuauDefine(
 
   let structDef: StructDefinition | null = null;
   if (kindIdentifier) {
-    const propertyDefs = named.map((p) => new StructPropertyDefinition(new Identifier(p.name), p.expr));
+    const propertyDefs = named.map((p) => {
+      const readsVarargs = !!p.value && varargsIn(p.value.expr).length > 0;
+      return new StructPropertyDefinition(new Identifier(p.name), readsVarargs ? null : p.expr);
+    });
     structDef = new StructDefinition(propertyDefs);
     structDef.name = nameIdentifier;
     structDef.type = kindIdentifier;
@@ -307,7 +376,12 @@ export function lowerLuauDefine(
     isGlobalDeclaration: true,
     isDefineDeclaration: true,
   });
-  const block = wrapInWeave([declaration, ...cellBindings]);
+  const stores = onLine.map(({ key, value, keptNames, node }) => {
+    const store = storeDefineProperty(declaration, key, value, keptNames, node, ctx);
+    stampDebugMetadata([store], node.from, node.to, ctx);
+    return store;
+  });
+  const block = wrapInWeave([declaration, ...cellBindings, ...stores]);
   const context = buildDefineContext(kindIdentifier, nameIdentifier, parentIdentifier, named, ctx);
   if (context) block.context = context;
   return block;

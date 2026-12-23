@@ -32,12 +32,12 @@ const SOURCE = `screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-view action in textbox {
+layout action in textbox {
   action #clear { text }
 }
 
@@ -86,12 +86,12 @@ const SHARED = `screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-view exchange in textbox {
+layout exchange in textbox {
   names {
     speakername #variant=left { text }
     speakername #variant=right { text }
@@ -252,7 +252,7 @@ describe("in Chromium, one layout replacing another in a screen's shared frame (
     const { page, first } = await open();
     try {
       expect(first.shown).toBe("Hello there.");
-      expect(first.layouts.map((layout) => layout.name)).toEqual(["viewdialogue"]);
+      expect(first.layouts.map((layout) => layout.name)).toEqual(["layoutdialogue"]);
       const tall = first.frame;
       const shrinking = await call<Sample[]>(page, "across", "The door opens.");
       const short = (await call<Sample>(page, "finish")).frame;
@@ -275,7 +275,7 @@ describe("in Chromium, one layout replacing another in a screen's shared frame (
     const { page, first } = await open(SHARED, 60);
     try {
       expect(first.shown).toBe("Hello there.");
-      expect(first.layouts.map((layout) => layout.name)).toEqual(["viewdialogue"]);
+      expect(first.layouts.map((layout) => layout.name)).toEqual(["layoutdialogue"]);
       const short = first.frame;
       const growing = await call<Sample[]>(page, "across", "Seriously?");
       const tall = (await call<Sample>(page, "finish")).frame;
@@ -310,7 +310,7 @@ describe("in Chromium, one layout replacing another in a screen's shared frame (
       const tall = first.frame;
       const { during, after } = await call<{ during: Sample; after: Sample }>(page, "clickDuring", "The door opens.");
       expect(during.layouts.length).toBe(2);
-      expect(after.layouts.map((layout) => layout.name)).toEqual(["viewaction"]);
+      expect(after.layouts.map((layout) => layout.name)).toEqual(["layoutaction"]);
       const [action] = after.layouts;
       expect(action!.inFlow).toBe(true);
       expect(action!.typed).toBe(action!.letters);

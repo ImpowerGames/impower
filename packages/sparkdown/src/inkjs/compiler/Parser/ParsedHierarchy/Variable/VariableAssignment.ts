@@ -86,6 +86,7 @@ export class VariableAssignment extends ParsedObject {
   // defined type names when computing IMPLICIT parent types
   // (`as character` where `character` is never `define`d).
   public isDefineDeclaration: boolean = false;
+  public holdsStoreTable: boolean = false;
   // True for the synthetic declaration minted per `const` so constants
   // participate in normal global initialization (see
   // `Story.RegisterConstantGlobals`). Constants used to be inlined into every
@@ -100,11 +101,6 @@ export class VariableAssignment extends ParsedObject {
    *  (an error). See {@link FlowBase.AddNewVariableDeclaration}. */
   public isPreludeDeclaration: boolean = false;
 
-  // The compile epoch (see CompileEpoch.ts) in which the story refused this
-  // global declaration because its name was already declared. A refused
-  // declaration is never prepared, so its contents have nothing to resolve
-  // against. Parsed nodes are reused across compiles, so the
-  // refusal holds only for the compile that made it.
   private _refusedEpoch: number = 0;
 
   public RefuseAsDuplicate(): void {
@@ -113,6 +109,15 @@ export class VariableAssignment extends ParsedObject {
 
   get isRefusedAsDuplicate(): boolean {
     return this._refusedEpoch === currentCompileEpoch();
+  }
+
+  get isRefusedStore(): boolean {
+    return (
+      this.isRefusedAsDuplicate &&
+      this.typeName === "var" &&
+      !this.isDefineDeclaration &&
+      !this.isPropertyDeclaration
+    );
   }
 
   override get typeName() {
@@ -132,6 +137,19 @@ export class VariableAssignment extends ParsedObject {
     }
 
     return "variable assignment";
+  }
+
+  override get authoredKind(): string {
+    if (this.isConstantDeclaration) {
+      return "const";
+    }
+    if (this.isDefineDeclaration || this.structDefinition !== null) {
+      return "define";
+    }
+    if (this.isNewTemporaryDeclaration) {
+      return "local";
+    }
+    return this.isGlobalDeclaration ? "store" : super.authoredKind;
   }
 
   get isDeclaration(): boolean {
@@ -294,7 +312,7 @@ export class VariableAssignment extends ParsedObject {
     // Resolving a refused declaration's contents would read what preparation
     // never made (a `define`'s `__def` call throws on its unprepared divert)
     // and end resolution for the rest of the story.
-    if (!this.isRefusedAsDuplicate) {
+    if (!this.isRefusedAsDuplicate || this.isRefusedStore) {
       super.ResolveWith(context);
     }
 
@@ -314,7 +332,12 @@ export class VariableAssignment extends ParsedObject {
     // Initial var x = [intialValue] declaration, not re-assignment
     if (this.isGlobalDeclaration) {
       const variableReference = asOrNull(this.expression, VariableReference);
-      if (variableReference && !variableReference.isConstantReference) {
+      if (
+        variableReference &&
+        !variableReference.isConstantReference &&
+        !variableReference.readsVarargs &&
+        !variableReference.NamesFunction(context)
+      ) {
         this.Error(
           "A variable must be initialized to a number, string, boolean, constant, or divert target.",
           variableReference.diagnosticSource,

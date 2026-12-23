@@ -19,11 +19,13 @@ import {
   readConfigDefineFields,
   type ConfigDefineBody,
   type ConfigDefineReport,
+  type DefineFields,
+  readDefineFields,
 } from "./configDefineBody";
 import type { ConfigField, ConfigValue } from "./configDefineEval";
 import type { SourceSpan } from "./structSource";
 
-export type { ConfigField, ConfigValue };
+export type { ConfigField, ConfigValue, DefineFields };
 
 export interface ConfigDefineReading extends ConfigDefineBody {
   kind: ConfigDefineKind;
@@ -34,6 +36,7 @@ type Read = (from: number, to: number) => string;
 interface TreeReadings {
   context: LowerContext;
   readings: Map<number, ConfigDefineReading>;
+  fields: Map<number, DefineFields>;
   tree: Tree | undefined;
 }
 
@@ -48,6 +51,7 @@ function readingsOf(define: SyntaxNodeLike, read: Read): TreeReadings {
   const created = {
     context: createLowerContextFromSource(read(0, top.to)),
     readings: new Map<number, ConfigDefineReading>(),
+    fields: new Map<number, DefineFields>(),
     tree: tree ?? undefined,
   };
   if (tree) treeReadings.set(tree, created);
@@ -80,6 +84,19 @@ export function readConfigDefine(
   return reading;
 }
 
+export function readDefine(define: SyntaxNodeLike, read: Read): DefineFields {
+  const reading = readConfigDefine(define, read);
+  if (reading) return reading;
+  const { context, fields } = readingsOf(define, read);
+  let known = fields.get(define.from);
+  if (!known) {
+    const body = readDefineFields(define, context);
+    known = { ...body, content: defineBody(define) ? body.content : null };
+    fields.set(define.from, known);
+  }
+  return known;
+}
+
 export interface ConfigDefineContainer {
   form: "body" | "block" | "table";
   fields: ConfigField[];
@@ -98,8 +115,8 @@ export interface ConfigDefineValueAt {
   restTo: number;
 }
 
-export interface ConfigDefineCursor {
-  reading: ConfigDefineReading;
+export interface ConfigDefineCursor<Reading extends DefineFields = ConfigDefineReading> {
+  reading: Reading;
   path: string[];
   container: ConfigDefineContainer;
   entry: ConfigField | null;
@@ -227,11 +244,11 @@ function fieldOnLine(offset: number, close: number, read: Read): ConfigField | n
   return { kind: "field", key: match[2]!, keySpan, line: { from: keyFrom, to: span.to }, value };
 }
 
-export function configDefineCursor(
-  reading: ConfigDefineReading,
+export function configDefineCursor<Reading extends DefineFields>(
+  reading: Reading,
   offset: number,
   read: Read,
-): ConfigDefineCursor | null {
+): ConfigDefineCursor<Reading> | null {
   const content = reading.content;
   if (!content || offset < content.from || offset > content.to) return null;
   let container: ConfigDefineContainer = {
@@ -332,7 +349,7 @@ export interface ConfigDefineKeyAt {
 }
 
 export function configDefineKeyAt(
-  cursor: ConfigDefineCursor,
+  cursor: ConfigDefineCursor<DefineFields>,
   offset: number,
   read: Read,
 ): ConfigDefineKeyAt | null {

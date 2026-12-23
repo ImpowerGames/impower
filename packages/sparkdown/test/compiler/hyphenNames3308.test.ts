@@ -128,7 +128,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
 
   test("a hyphen-joined key in a config table is a name error on the key", () => {
     const { errors } = compile('define theme.dark {\n  colors = {\n    accent-primary = "sky60"\n  }\n}\n');
-    expect(errors).toContainEqual({ line: 2, text: "accent-primary" });
+    expect(errors).toEqual([{ line: 2, text: "accent-primary" }]);
   });
 
   for (const [label, text, line] of [
@@ -172,7 +172,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
   test("`--` right after a name in a Luau table or a view begins a comment", () => {
     const table = compile("scene s\n  local a = 1\n  local t = {\n    a--note=1\n  }\nend\n");
     expect(messagesOf(table.program).filter((message) => message.includes("not hyphens"))).toEqual([]);
-    const view = compile("view hud {\n  column--comment\n}\n");
+    const view = compile("layout hud {\n  column--comment\n}\n");
     expect(view.errors).toEqual([]);
     expect(((view.program.sparkle as any)?.views?.["hud"]?.children ?? []).map((child: any) => child.tag)).toEqual(["column"]);
   });
@@ -197,7 +197,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
     ["#--gap={\n    4\n  }", "--gap"],
   ] as [string, string][]) {
     test(`\`${prop.split("\n")[0]}\` on a view element is not read as a prop`, () => {
-      const { program, errors } = compile(`view hud {\n  column ${prop} #width=100 {\n    text "Score"\n  }\n}\n`);
+      const { program, errors } = compile(`layout hud {\n  column ${prop} #width=100 {\n    text "Score"\n  }\n}\n`);
       const props = column(program)?.props ?? {};
       expect(Object.keys(props).filter((key) => /gap/.test(key))).toEqual([]);
       expect(Object.keys(props)).toContain("width");
@@ -206,9 +206,9 @@ describe("an authored name holds no hyphen (I-3308)", () => {
   }
 
   for (const [event, line] of [
-    ["@on-click=go", 'view hud {\n  button @on-click=go {}\n}\n'],
-    ["@on-click=go()", 'view hud {\n  button @on-click=go() {}\n}\n'],
-    ["@on-click={ … }", 'view hud {\n  button @on-click={\n    go()\n  } {}\n}\n'],
+    ["@on-click=go", 'layout hud {\n  button @on-click=go {}\n}\n'],
+    ["@on-click=go()", 'layout hud {\n  button @on-click=go() {}\n}\n'],
+    ["@on-click={ … }", 'layout hud {\n  button @on-click={\n    go()\n  } {}\n}\n'],
   ] as [string, string][]) {
     test(`\`${event}\` on a view element is not read as an event`, () => {
       const { program, errors } = compile(line);
@@ -218,7 +218,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
   }
 
   test("a hyphen-joined element name is one error and names no element", () => {
-    const { program, errors } = compile('view hud {\n  my-box #width=1 {\n    text "x"\n  }\n}\n');
+    const { program, errors } = compile('layout hud {\n  my-box #width=1 {\n    text "x"\n  }\n}\n');
     const children = (program.sparkle as any)?.views?.["hud"]?.children ?? [];
     expect(children).toHaveLength(1);
     expect(children[0].tag).toBeFalsy();
@@ -231,7 +231,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
     ["column- #width=1 {}", "column-"],
   ] as [string, string][]) {
     test(`an element name ending in a hyphen, \`${element}\`, is one error and names no element`, () => {
-      const { program, errors } = compile(`view hud {\n  ${element}\n}\n`);
+      const { program, errors } = compile(`layout hud {\n  ${element}\n}\n`);
       expect(column(program)?.tag).toBeFalsy();
       expect(errors).toEqual([{ line: 1, text: name }]);
     });
@@ -242,7 +242,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
     ['text@my-state "hi"', "text@my-state"],
   ] as [string, string][]) {
     test(`an element name with an \`@\` part and a hyphen, \`${element}\`, is one error and names no element`, () => {
-      const { program, errors } = compile(`view hud {\n  ${element}\n}\n`);
+      const { program, errors } = compile(`layout hud {\n  ${element}\n}\n`);
       const children = (program.sparkle as any)?.views?.["hud"]?.children ?? [];
       expect(children).toHaveLength(1);
       expect(children[0].tag).toBeFalsy();
@@ -251,13 +251,13 @@ describe("an authored name holds no hyphen (I-3308)", () => {
   }
 
   test("an element name with an `@` part and no hyphen names its element", () => {
-    const { program, errors } = compile("view hud {\n  mia@night {}\n}\n");
+    const { program, errors } = compile("layout hud {\n  mia@night {}\n}\n");
     expect(errors).toEqual([]);
     expect(column(program)?.tag).toBe("mia@night");
   });
 
   test("an element name a digit follows is a custom element, not the builtin it starts with", () => {
-    const { program, errors } = compile("view hud {\n  text1 {}\n  button2 {}\n  h10 {}\n  text {}\n}\n");
+    const { program, errors } = compile("layout hud {\n  text1 {}\n  button2 {}\n  h10 {}\n  text {}\n}\n");
     expect(errors).toEqual([]);
     expect(((program.sparkle as any)?.views?.["hud"]?.children ?? []).map((child: any) => child.tag)).toEqual(["text1", "button2", "h10", "text"]);
   });
@@ -268,7 +268,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
     [".mia-a@night", "mia-a@night", []],
   ] as [string, string, string[]][]) {
     test(`a class with an \`@\` part and a hyphen, \`${classes}\`, is one error and adds no class or element`, () => {
-      const { program, errors } = compile(`view hud {\n  column ${classes} {}\n}\n`);
+      const { program, errors } = compile(`layout hud {\n  column ${classes} {}\n}\n`);
       const children = (program.sparkle as any)?.views?.["hud"]?.children ?? [];
       expect(children).toHaveLength(1);
       expect(children[0].tag).toBe("column");
@@ -282,7 +282,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
   });
 
   test("a hyphen-joined class is one error and adds no class", () => {
-    const { program, errors } = compile("view hud {\n  column .my-class {}\n}\n");
+    const { program, errors } = compile("layout hud {\n  column .my-class {}\n}\n");
     expect(column(program)?.classes ?? []).toEqual([]);
     expect(errors).toEqual([{ line: 1, text: "my-class" }]);
   });
@@ -306,7 +306,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
 
   test("the underscore spellings are read as props, events, classes and elements", () => {
     const { program, errors } = compile(
-      'view hud {\n  column #child_gap=16 #__gap=4 #width=calc(16px) .my_class @click=go {\n    text "Score"\n  }\n  my_box {}\n}\n',
+      'layout hud {\n  column #child_gap=16 #__gap=4 #width=calc(16px) .my_class @click=go {\n    text "Score"\n  }\n  my_box {}\n}\n',
     );
     expect(errors).toEqual([]);
     expect(Object.keys(column(program)?.props ?? {}).filter((key) => /gap/.test(key)).sort()).toEqual(["__gap", "child_gap"].sort());

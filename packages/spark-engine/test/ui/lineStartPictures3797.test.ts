@@ -19,7 +19,7 @@ const ARRIVES = `define style.action {
 `;
 
 const SOURCE = (body: string, arrives: boolean, defines: string, notes: boolean) => `${defines}define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 define image.dusk {
   src = "https://example.com/dusk.png"
@@ -43,7 +43,7 @@ define style.dialogue {
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
 }
-${arrives ? ARRIVES : ""}view main {
+${arrives ? ARRIVES : ""}layout main {
   backdrop {
     image
   }
@@ -60,7 +60,7 @@ ${notes ? "  parenthetical #clear {\n    text\n  }\n  location {\n    text\n  }\
     text
   }
 }
-view panel {
+layout panel {
   note {
     text "Panel"
   }
@@ -103,7 +103,7 @@ function toggle()
   expanded = not expanded
 end
 
-view phone {
+layout phone {
   stream.thread {
     template.dialogue.bubble {
       if expanded then

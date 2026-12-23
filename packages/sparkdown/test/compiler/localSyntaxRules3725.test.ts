@@ -131,7 +131,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
 
   test("SPARKLE_PROP_SYNTAX and SPARKLE_TREE_SYNTAX validate Sparkle props, closures, elements, and blocks standalone", () => {
     const propSource = [
-      "view hud {",
+      "layout hud {",
       '  box @bogusevent=fn #bogusprop=1 #clear={x} #image_slice=-5 #items={',
       "  } {",
       '    text "<bogus>hi</bogus>"',
@@ -143,15 +143,15 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       expect.arrayContaining([
         expect.stringContaining("Unrecognized event `@bogusevent`"),
         expect.stringContaining("Unrecognized prop `#bogusprop`"),
-        expect.stringContaining("`#clear` takes no bound value"),
         expect.stringContaining("`image_slice` values cannot be negative"),
         expect.stringContaining("This prop's braces hold no expression"),
         expect.stringContaining("Unrecognized rich text tag `<bogus>`"),
       ]),
     );
+    expect(propOutcomes.filter((o) => o.message.includes("#clear"))).toEqual([]);
 
     const treeSource = [
-      "view hud {",
+      "layout hud {",
       "  dialogue clear",
       "  box = 1",
       "}",
@@ -163,7 +163,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
     expect(treeOutcomes.map((o) => o.message)).toEqual(
       expect.arrayContaining([
         expect.stringContaining("`clear` here starts a second element named `clear`"),
-        expect.stringContaining("A line in a view, component or screen is an element or a control block"),
+        expect.stringContaining("A line in a layout, component or screen is an element or a control block"),
         "Expected '=' when parsing field, got ':'",
       ]),
     );

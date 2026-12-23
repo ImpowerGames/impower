@@ -2,10 +2,12 @@ import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/typ
 import type { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import {
   mapScope,
+  type AssetCollision,
   type Outcome,
   type OutcomeSpan,
   type SuppressionScope,
 } from "../types/diagnosticTypes";
+import type { DefinitionLayersByName } from "../types/definitionTypes";
 
 export { mapScope, type Outcome, type OutcomeSpan, type SuppressionScope };
 
@@ -35,10 +37,12 @@ export interface ProjectInputs {
   definitions?: object;
   declaredParentTypes?: ReadonlySet<string>;
   context?: object;
+  definitionLayers?: DefinitionLayersByName;
   contextTypeOrder?: readonly string[];
   implicitNames?: ReadonlyMap<string, ReadonlyMap<number, readonly string[]>>;
   factKeys?: (validator: string) => ReadonlySet<string>;
   writtenMorphs?: ReadonlyMap<string, WrittenMorphInput>;
+  assetCollisions?: ReadonlyMap<string, readonly AssetCollision[]>;
 }
 
 export interface WrittenMorphInput {
@@ -72,12 +76,14 @@ export interface NodeView extends SyntaxNodeLike {
   readonly prevSibling: NodeView | null;
   children(): readonly NodeView[];
   text(): string;
+  inTree<Reading>(read: (node: SyntaxNodeLike, text: (from: number, to: number) => string) => Reading): Reading;
 }
 
 export interface ScriptFacts {
   uri: string;
   builtinNames: Pick<ReadonlySet<string>, "has">;
   builtinTypes: Pick<ReadonlySet<string>, "has">;
+  loweredTypes?: Pick<ReadonlySet<string>, "has">;
   luauCache?: LuauDocumentCache;
 }
 

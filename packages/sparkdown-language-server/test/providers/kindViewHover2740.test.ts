@@ -34,16 +34,16 @@ const hoverAt = async (text: string, needle: string, from = 0) => {
 
 describe("hover on a view named after a kind of text (I-2740)", () => {
   it("says a built-in kind's view opens by itself and what closes it", async () => {
-    const text = "screen box {\n  slot\n}\n\nview dialogue in box {\n  dialogue { text }\n}\n";
+    const text = "screen box {\n  slot\n}\n\nlayout dialogue in box {\n  dialogue { text }\n}\n";
     const hover = await hoverAt(text, "dialogue in");
     expect(hover?.marked).toBe("dialogue");
     expect(hover?.value).toContain("opens by itself");
-    expect(hover?.value).toContain("A dialogue line opens it when no open view holds an element named `dialogue`");
-    expect(hover?.value).toContain("closes when the next line belongs in a different view");
+    expect(hover?.value).toContain("A dialogue line opens it when no open layout holds an element named `dialogue`");
+    expect(hover?.value).toContain("closes when the next line belongs in a different layout");
   });
 
   it("names the @name: line for an author's own kind", async () => {
-    const text = "view note {\n  paper {\n    note { text }\n  }\n}\n";
+    const text = "layout note {\n  paper {\n    note { text }\n  }\n}\n";
     const hover = await hoverAt(text, "note {");
     expect(hover?.marked).toBe("note");
     expect(hover?.value).toContain("A line written with `@note:` opens it");
@@ -51,22 +51,22 @@ describe("hover on a view named after a kind of text (I-2740)", () => {
 
   it("finds the element of the kind's name inside a component the view calls", async () => {
     const text =
-      "component paper_note {\n  paper {\n    note { text }\n  }\n}\n\nview note {\n  paper_note\n}\n\nscene start\n  @note: Buy milk\nend\n";
-    const hover = await hoverAt(text, "note {", text.indexOf("view note"));
+      "component paper_note {\n  paper {\n    note { text }\n  }\n}\n\nlayout note {\n  paper_note\n}\n\nscene start\n  @note: Buy milk\nend\n";
+    const hover = await hoverAt(text, "note {", text.indexOf("layout note"));
     expect(hover?.marked).toBe("note");
     expect(hover?.value).toContain("A line written with `@note:` opens it");
   });
 
   it("finds the element of the kind's name in the body of the view's screen", async () => {
     const text =
-      "screen paper {\n  note { text }\n  slot\n}\n\nview note in paper {\n}\n\nscene start\n  @note: Buy milk\nend\n";
-    const hover = await hoverAt(text, "note in", text.indexOf("view note"));
+      "screen paper {\n  note { text }\n  slot\n}\n\nlayout note in paper {\n}\n\nscene start\n  @note: Buy milk\nend\n";
+    const hover = await hoverAt(text, "note in", text.indexOf("layout note"));
     expect(hover?.marked).toBe("note");
     expect(hover?.value).toContain("opens by itself");
   });
 
   it("says choices opens with a menu and closes on a pick (I-2742)", async () => {
-    const text = "view choices {\n  choices {\n    choice.0 { text }\n  }\n}\n";
+    const text = "layout choices {\n  choices {\n    choice.0 { text }\n  }\n}\n";
     const hover = await hoverAt(text, "choices {");
     expect(hover?.marked).toBe("choices");
     expect(hover?.value).toContain("opens by itself when a menu comes up");
@@ -75,7 +75,7 @@ describe("hover on a view named after a kind of text (I-2740)", () => {
   });
 
   it("says nothing on a view that holds no element of its own name", async () => {
-    const text = "view hud {\n  meter { text \"HP\" }\n}\n";
+    const text = "layout hud {\n  meter { text \"HP\" }\n}\n";
     const hover = await hoverAt(text, "hud");
     expect(hover?.value ?? "").not.toContain("opens by itself");
   });

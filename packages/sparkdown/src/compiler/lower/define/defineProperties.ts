@@ -1,31 +1,41 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
+import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import {
   ObjectExpression,
   ObjectExpressionEntry,
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { findChildByName } from "../../syntax/cstTraversal";
+import { propertyNameNode } from "../../syntax/declarations";
 import {
+  blockItemCandidates,
   danglingDots,
   defineStatementLast,
   defineStatementThrough,
+  dottedKeyNodes,
+  isDefineMember,
+  nestedBlocks,
   parenKeyText,
   propertyKeyNode,
   readsDefineProperty,
   readsDefineStatement,
+  readsLineVarargs,
+  startsLuauStatement,
+  VALUE_ENDS,
 } from "../../syntax/defineSyntax";
-import { containerValueNodes, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
+import { containerValueNodes, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { checkerReadsOnTo } from "../../typecheck/bridge/LuauUnitNodes";
 import { luauStatementErrors, type LuauStatementError } from "../../typecheck/bridge/luauStatementError";
 import { nextLuauToken } from "../../typecheck/bridge/readLuauAst";
-import type { InkDiagnostic } from "../../types/diagnosticTypes";
+import { IGNORED_STATEMENT_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { asOneValue, lowerExpression } from "../expression/lowerExpression";
 import { reportReadingErrors } from "../expression/lowerFunction";
 import { positionAt, rangeOf, readExpressionAst } from "../luau/luauAst";
+import { reportStartupVarargs } from "../luau/startupVarargs";
 import { validateAssignmentValue } from "../validation/validateAssignmentValue";
 import { makeSource, stampDebugMetadata } from "../weave/debugMetadata";
 import {
@@ -35,7 +45,8 @@ import {
   type DefineProperty,
   type DefineValue,
   type PropertyValues,
-  VALUE_ENDS,
+  NOT_A_FIELD,
+  OPEN_MARK,
   constantBracketKey,
   fieldEndLine,
   findAssignmentValueNode,
@@ -45,6 +56,7 @@ import {
   propertyValuesOf,
   reportUnclosedBlock,
   reportUnseparated,
+  skipSiblingThrough,
 } from "./defineScalars";
 
 const DEFINE_CODE: ReadonlySet<string> = nodeNameSet([
@@ -98,7 +110,64 @@ export function reportDefineStatement(
     last = through;
   }
   reportStatementErrors(start, last, errors, ctx, structureErrors);
+  if (errors.length === 0 && structureErrors.length === 0) reportIgnoredStatement(start, last, ctx);
   return last;
+}
+
+function ownedFunctionName(start: SyntaxNode): SyntaxNode | null {
+  const content = findChildByName(start, "LuauFunctionDefinition_content");
+  const path = content ? findChildByName(content, "LuauAccessPath") : null;
+  return path ? (getDescendent("LuauFunctionName", path) ?? null) : null;
+}
+
+function ignoredStatementMessage(start: SyntaxNode, ctx: LowerContext): string {
+  const method = ownedFunctionName(start);
+  if (method) {
+    return `Nothing is set here, because a method is named on its own. Write \`function ${ctx.read(method.from, method.to)}(…)\`.`;
+  }
+  const keys = dottedKeyNodes(start)?.map((key) => ctx.read(key.from, key.to));
+  if (!keys) return NOT_A_FIELD;
+  const written = (path: readonly string[]) => nestedBlocks(path.slice(0, -1), `${path[path.length - 1]} = …`);
+  return keys[0] === "declare"
+    ? `Nothing is set here. To add \`${keys[1]}\`, write \`declare ${written(keys.slice(1))}\`.`
+    : `Nothing is set here, because a property's name cannot hold a \`.\`. Write \`${written(keys)}\`.`;
+}
+
+export function reportUnreadLine(child: SyntaxNode, contentTo: number, ctx: LowerContext): SyntaxNode {
+  const line = lineTextSpan(child.from, contentTo, ctx);
+  if (!line) return child;
+  const read = (from: number, to: number) => ctx.read(from, to);
+  const { errors, to } = luauStatementErrors(child, child.from, read, child.to, ctx.documentText, ctx.luauCache);
+  if (errors.length === 0) return skipSiblingThrough(child, to);
+  ctx.diagnostics?.push({
+    message: NOT_A_FIELD,
+    severity: ErrorType.Error,
+    source: makeSource(line.from, line.to, ctx),
+  });
+  return skipSiblingThrough(child, line.to);
+}
+
+function reportIgnoredStatement(start: SyntaxNode, last: SyntaxNode, ctx: LowerContext): void {
+  const line = lineTextSpan(start.from, last.to, ctx);
+  if (!line) return;
+  ctx.diagnostics?.push({
+    message: ignoredStatementMessage(start, ctx),
+    code: IGNORED_STATEMENT_CODE,
+    severity: ErrorType.Warning,
+    source: makeSource(line.from, line.to, ctx),
+  });
+}
+
+function fieldAfter(node: SyntaxNode): number {
+  let next = node.nextSibling;
+  while (next && !isDefineMember(next) && !VALUE_ENDS.has(next.name)) next = next.nextSibling;
+  return next ? next.from : Infinity;
+}
+
+function errorsWithin(errors: LuauStatementError[], nextField: number): LuauStatementError[] {
+  const own = errors.filter((error) => error.from <= nextField);
+  if (own.length > 0 || errors.length === 0) return own;
+  return [errors.reduce((first, error) => (error.from < first.from ? error : first))];
 }
 
 export function reportDefineProperty(
@@ -108,10 +177,10 @@ export function reportDefineProperty(
   valuesOf: () => PropertyValues,
 ): number | null {
   if (!readsDefineProperty(propNode)) return null;
-  const { opNode, consumed, reading } = valuesOf();
+  const { opNode, consumed, reading: whole } = valuesOf();
   const last = consumed[consumed.length - 1];
   if (!last || (!findAssignmentValueNode(opNode ?? null) && last.to <= propNode.to)) return null;
-  const value = reading ?? readExpressionAst(consumed, ctx);
+  const value = whole ?? readExpressionAst(consumed, ctx);
   if (value && value.source.errors.length === 0) return null;
   const end = Math.max(propNode.to, last.to);
   const colon = getDescendent("LuauStructInvalidColon", propNode);
@@ -123,7 +192,17 @@ export function reportDefineProperty(
   const documentText = colon
     ? () => withEquals(ctx.documentText?.() ?? ctx.read(0, end), 0)
     : ctx.documentText;
-  const { errors } = luauStatementErrors(propNode, propNode.from, read, end, documentText, colon ? undefined : ctx.luauCache);
+  const unnamed = opNode && !startsLuauStatement(propNode) ? opNode : null;
+  const reading = luauStatementErrors(
+    propNode,
+    unnamed?.from ?? propNode.from,
+    read,
+    end,
+    documentText,
+    colon ? undefined : ctx.luauCache,
+    unnamed ? { targetName: "_" } : {},
+  );
+  const errors = errorsWithin(reading.errors, fieldAfter(last.from >= propNode.to ? last : propNode));
   if (errors.length === 0 && value) return null;
   reportStatementErrors(
     propNode,
@@ -209,13 +288,24 @@ function reportStatementErrors(
 const readParenKey = (keyNode: SyntaxNode, ctx: LowerContext): string =>
   parenKeyText(keyNode, (from, to) => ctx.read(from, to));
 
+function lowerDefineExpression(
+  reading: NonNullable<ReturnType<typeof readExpressionAst<SyntaxNode>>>,
+  node: SyntaxNode,
+  ctx: LowerContext,
+): Expression | null {
+  if (!readsLineVarargs(node, (from, to) => ctx.read(from, to), ctx.builtinTypeNames)) {
+    reportStartupVarargs("define", [reading.expr], ctx);
+  }
+  return lowerExpression(reading.expr, reading.source, ctx);
+}
+
 function readBracketKey(indexNode: SyntaxNode, ctx: LowerContext): DefineKey | null {
   const key = readExpressionAst(containerValueNodes(indexNode), ctx);
   if (key) reportReadingErrors(key.source.errors, indexNode, ctx, "string");
   const constant = constantBracketKey(key?.expr, ctx);
   if (constant) return constant;
   if (!key) return null;
-  const keyExpr = lowerExpression(key.expr, key.source, ctx);
+  const keyExpr = lowerDefineExpression(key, indexNode, ctx);
   if (!keyExpr) return null;
   stampDebugMetadata([keyExpr], indexNode.from, indexNode.to, ctx);
   return { name: "", keyExpr };
@@ -276,6 +366,9 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
   while (child) {
     if (BLOCK_SEPARATORS.has(child.name)) {
       openLine = null;
+    } else if (child.name === OPEN_MARK) {
+      startEntry(child);
+      openLine = ctx.lineNumber(child.to);
     } else if (child.name === "LuauPropertyDefinition") {
       startEntry(child);
       const valuesOf = propertyValuesOf(child, ctx);
@@ -304,17 +397,10 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
       openLine = ctx.lineNumber(child.to);
     } else if (!isTrivia(child)) {
       startEntry(child);
-      const candidates: SyntaxNode[] = [];
-      for (let next: SyntaxNode | null = child; next; next = next.nextSibling) {
-        if (VALUE_ENDS.has(next.name) || next.name === "LuauPropertyDefinition" || next.name === "Newline") {
-          break;
-        }
-        candidates.push(next);
-      }
-      const reading = readExpressionAst(candidates, ctx);
+      const reading = readExpressionAst(blockItemCandidates(child), ctx);
       if (reading) {
         reportReadingErrors(reading.source.errors, child, ctx, "expression");
-        const value = lowerExpression(reading.expr, reading.source, ctx);
+        const value = lowerDefineExpression(reading, child, ctx);
         if (value) {
           entries.push(new ObjectExpressionEntry(index++, value));
           spreadsLast = true;
@@ -356,14 +442,7 @@ export function readPropertyKeyAndValue(
       return null;
     }
   } else {
-    const begin = findChildByName(propNode, "LuauPropertyDefinition_begin");
-    const keywordKey = begin ? getDescendent("LuauDefineKeywordKey", begin) : null;
-    const variableAssignment = keywordKey
-      ? null
-      : getDescendent(["LuauVariableAssignment", "LuauPropertyColonAssignment"], propNode);
-    const nameNode =
-      keywordKey ??
-      (variableAssignment ? getDescendent("LuauVariableName", variableAssignment) : null);
+    const nameNode = propertyNameNode(propNode);
     if (!nameNode) {
       if (!reported) reportUnreadValueErrors(propNode, ctx);
       return null;
@@ -399,7 +478,7 @@ export function readPropertyDefinition(
   const { name, nameBytes, keyExpr } = parts.key;
   const { opNode, consumed } = parts.values;
   const reading = parts.reading;
-  const expr = reading ? lowerExpression(reading.expr, reading.source, ctx) : null;
+  const expr = reading ? lowerDefineExpression(reading, propNode, ctx) : null;
   if (!expr || !reading) return null;
   const value: DefineValue = {
     expr: reading.expr,

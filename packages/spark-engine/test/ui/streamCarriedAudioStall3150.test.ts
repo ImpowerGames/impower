@@ -15,7 +15,7 @@ const LONG = "The first message has plenty of words to type slowly.";
 const FINAL = "The final message.";
 
 const source = ({ before = "", carried = "  ((play music chime loop))", final = "" } = {}) => `define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 define character.jo {
@@ -49,12 +49,12 @@ screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-view handset in textbox {
+layout handset in textbox {
   thread {
     stream #advance=auto {
       template.dialogue.bubble #variant=message { text }

@@ -68,6 +68,7 @@ import {
   InternalCompilerError,
   intersectionType,
   is,
+  isPack,
   isString,
   lookupExternTypeProp,
   maybeSingleton,
@@ -233,7 +234,7 @@ export function saturateArguments(
   }
 
   if (extraTypes.length === 0 && saturatedPackArguments.length + 1 === fn.typePackParams.length) {
-    saturatedPackArguments.push(arena.addTypePack([]));
+    saturatedPackArguments.push(builtinTypes.emptyTypePack);
   }
 
   for (let i = saturatedTypeArguments.length; i < typesRequired; ++i) {
@@ -323,22 +324,36 @@ class InfiniteTypeFinder extends IterativeTypeVisitor {
 
     if (follow(tf.type) !== follow(this.signature.fn.type)) return true;
 
-    for (let i = 0; i < Math.min(petv.typeArguments.length, tf.typeParams.length); ++i) {
-      const pendingTypeArg = follow(petv.typeArguments[i]!);
-      const tfTypeParam = follow(tf.typeParams[i]!.ty);
-      if (is(pendingTypeArg, "ErrorType") || is(tfTypeParam, "ErrorType")) continue;
+    const [typeArguments, packArguments] = saturateArguments(
+      this.solver.arena,
+      this.solver.builtinTypes,
+      tf,
+      petv.typeArguments,
+      petv.packArguments,
+    );
 
-      if (pendingTypeArg !== tfTypeParam) {
-        this.foundInfiniteType = true;
-        return false;
-      }
+    for (const [i, { ty, defaultValue }] of tf.typeParams.entries()) {
+      const arg = typeArguments[i]!;
+      const param = follow(ty);
+      if (is(arg, "ErrorType") || is(param, "ErrorType")) continue;
+      if (arg === param) continue;
+      if (defaultValue && follow(defaultValue) === arg) continue;
+
+      this.foundInfiniteType = true;
+      return false;
     }
 
-    for (let i = 0; i < Math.min(petv.packArguments.length, tf.typePackParams.length); ++i) {
-      if (petv.packArguments[i] !== tf.typePackParams[i]!.tp) {
-        this.foundInfiniteType = true;
-        return false;
-      }
+    for (const [i, { tp, defaultValue }] of tf.typePackParams.entries()) {
+      const arg = packArguments[i]!;
+      if (isPack(arg, "ErrorTypePack")) continue;
+      if (arg === followPack(tp)) continue;
+      if (defaultValue && followPack(defaultValue) === arg) continue;
+
+      const { head, tail } = flatten(arg);
+      if (head.length === 0 && !tail) continue;
+
+      this.foundInfiniteType = true;
+      return false;
     }
 
     return false;
@@ -1022,7 +1037,7 @@ export class ConstraintSolver {
     if (get(follow(tf.type), "BlockedType")) return this.block(tf.type, constraint);
 
     const tfit = get(follow(tf.type), "TypeFunctionInstanceType");
-    if (tfit) {
+    if (tfit && (tf.declaresTypeFunction || follow(tf.type).owningArena === this.arena)) {
       let toReduce = follow(tf.type);
 
       if (toReduce.owningArena !== this.arena) {

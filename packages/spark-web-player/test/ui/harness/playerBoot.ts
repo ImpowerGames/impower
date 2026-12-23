@@ -70,9 +70,16 @@ export async function bootPlayer(
   connected: (ui: any) => void = () => {},
   now: () => number = () => 0,
   play = true,
+  beforeConnect: (game: any) => void = () => {},
+  replaces?: BootedPlayer,
 ): Promise<BootedPlayer> {
   const program = compile(source);
-  document.body.innerHTML = `<style>${css}</style><spark-web-player><div id="game" style="${frameStyle}"><div id="game-ui" style="position: absolute; inset: 0;"></div></div></spark-web-player>`;
+  if (replaces) {
+    replaces.game.destroy();
+    replaces.ui.onDispose();
+  } else {
+    document.body.innerHTML = `<style>${css}</style><spark-web-player><div id="game" style="${frameStyle}"><div id="game-ui" style="position: absolute; inset: 0;"></div></div></spark-web-player>`;
+  }
   const overlay = document.getElementById("game-ui") as HTMLElement;
   const pending: Function[] = [];
   const game: any = gameUnderTest({
@@ -120,11 +127,19 @@ export async function bootPlayer(
     () => [ui, assets, silent] as never,
     (message) => game.connection.receive(structuredClone(message)),
   );
-  await game.connect((msg: unknown) => router.receive(structuredClone(msg) as never));
+  beforeConnect(game);
+  if (replaces) {
+    game.context.system.previewing = undefined;
+  }
+  await game.connect((msg: unknown) => router.receive(structuredClone(msg) as never), {
+    holdForFirstBeat: replaces !== undefined,
+  });
   await flush(30);
   connected(ui);
-  game.module.ui.sweepReconcile();
-  await flush(30);
+  if (!replaces) {
+    game.module.ui.sweepReconcile();
+    await flush(30);
+  }
   if (play) {
     game.context.system.previewing = undefined;
     game.start();

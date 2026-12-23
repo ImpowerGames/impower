@@ -1,0 +1,19 @@
+define gadget {
+...
+declare   power=1
+}
+
+define gadget.phone {
+    declare  ringtone = "chime"
+  declare   contacts   {
+...
+    mum="555"
+      }
+  apps {
+      {
+    declare  icon =  "x"
+      }
+  }
+declare size={ width=1,height = 2 }
+  declare  store  minutes = 3
+}

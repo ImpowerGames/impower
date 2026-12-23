@@ -49,8 +49,6 @@ export class LuauParserState {
   recursionCounter = 0;
   recursionContext = "block";
   typeFunctionDepth = 0;
-  readonly declaredExportBindings = new Map<string, Location>();
-  hasModuleReturn = false;
   returnFunction?: FunctionState;
   sparkdownDepth = 0;
   stringError = false;
@@ -78,7 +76,7 @@ export class LuauParserState {
   recordDepth = -1;
   storyFunctions = 1;
   eofOnNextLine = false;
-  readonly statements: { statement: AstStat; first: number; end: number }[] = [];
+  readonly statements: { statement: AstStat; first: number; end: number; errorsFrom: number }[] = [];
   readonly unitTokens: readonly Token[];
 
   constructor(
@@ -477,7 +475,11 @@ export class LuauParserState {
       this.closeWrittenBlock(closed);
       return false;
     }
-    this.expectMatchAndConsumeFail(text, begin, this.endMismatchSuggestion(begin), misplacedElseBranch ? "statement" : undefined);
+    if (!this.writtenOpener(begin) && this.current().kind === "keyword" && this.blockFollow(this.current())) {
+      this.report(this.rejected().location, `Expected <eof>, got ${describe(this.current())}`, "statement");
+    } else {
+      this.expectMatchAndConsumeFail(text, begin, this.endMismatchSuggestion(begin), misplacedElseBranch ? "statement" : undefined);
+    }
     if (this.current().kind === "unfinishedComment") {
       this.next();
       return false;

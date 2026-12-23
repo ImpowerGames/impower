@@ -1,19 +1,19 @@
-# 6. Views & Navigation
+# 6. Layouts & Navigation
 
-So far every example lived in one `view main`, which shows automatically. Real games often have more than one view — a HUD over the action, a pause menu, a settings page. This page covers how to show, hide, and switch between them.
+So far every example lived in one `layout main`, which shows automatically. Real games often have more than one layout — a HUD over the action, a pause menu, a settings page. This page covers how to show, hide, and switch between them.
 
 Navigation directives are written in your **story flow** (the same `[[ … ]]` directives you use for backdrops and sound), so your narrative drives what's on screen.
 
 ---
 
-## 6.1 The `main` view
+## 6.1 The `main` layout
 
-A view named `main` is shown from the start and stays up. It holds what is always visible: the HUD, the world. You don't have to open it.
+A layout named `main` is shown from the start and stays up. It holds what is always visible: the HUD, the world. You don't have to open it.
 
 ```sparkdown
 store player = { hp = 8, max_hp = 10, gold = 20 }
 
-view main {
+layout main {
   row.hud #child_gap=12 {
     text "Health: {player.hp}/{player.max_hp}"
     text "Gold: {player.gold}"
@@ -21,21 +21,21 @@ view main {
 }
 ```
 
-### A view for each kind of text
+### A layout for each kind of text
 
-The built-in `main` view holds the stage. The text boxes are built from a screen, `textbox`, whose body holds the box's background and the continue indicator, and a view in that screen for each kind of text: `dialogue`, `action`, `title`, `heading` and `transitional`. A menu's option buttons are in a view of their own, `choices` (see [Menus](#menus-the-choices-view)).
+The built-in `main` layout holds the stage. The text boxes are built from a screen, `textbox`, whose body holds the box's background and the continue indicator, and a layout in that screen for each kind of text: `dialogue`, `action`, `title`, `heading` and `transitional`. A menu's option buttons are in a layout of their own, `choices` (see [Menus](#menus-the-choices-layout)).
 
 Three rules decide where a line shows:
 
-1. A line goes to every open view that holds its kind, which means an element named after it: `dialogue`, `action`, `title`, `heading`, `transitional`, or a name of your own written to with `@name:`. To write to a named element without spending a click or changing views — or to route bare `(text)` parentheticals into an element of their own — see [Writing Text to the Screen](./WritingText.md).
-2. If no open view holds it, the view named after the kind opens by itself. It closes when the next line belongs in a different view. A line labelled with a variant, such as `BUNNY [left]:`, opens the view that holds an element of its kind limited to that variant instead, unless a view you opened holds its kind ([Variants](./Variants.md#a-view-that-opens-for-a-variant)).
-3. A beat with no text (only a picture, a sound or a pause) closes a view that opened by itself, because it has nothing to show. It opens again with the next line.
+1. A line goes to every open layout that holds its kind, which means an element named after it: `dialogue`, `action`, `title`, `heading`, `transitional`, or a name of your own written to with `@name:`. To write to a named element without spending a click or changing layouts — or to route bare `(text)` parentheticals into an element of their own — see [Writing Text to the Screen](./WritingText.md).
+2. If no open layout holds it, the layout named after the kind opens by itself. It closes when the next line belongs in a different layout. A line labelled with a variant, such as `BUNNY [left]:`, opens the layout that holds an element of its kind limited to that variant instead, unless a layout you opened holds its kind ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)).
+3. A beat with no text (only a picture, a sound or a pause) closes a layout that opened by itself, because it has nothing to show. It opens again with the next line.
 
 A beat that only runs directives and moves on at once, such as a line holding only `[[open hud]]`, leaves the box where it is.
 
-A view holds a kind only where the element is sure to be on screen when the line comes. An element given to a component counts where the component's `slot` puts it, and not at all when the component has no slot for it. An element inside an `if`, `match` or `for` counts when the branch on screen holds it. Before the view is on screen, or when two uses of a component or two turns of a loop are on different branches, the element counts only when every branch holds one, `else` included; otherwise the line also opens the view named after its kind. While such a branch is on screen, the line then shows in both boxes. Which branch the line would meet is not settled until the view is on screen, and sending the line to that view alone would leave it with nowhere to show whenever the branch is empty. An element limited with `#speaker` holds only that character's lines, and one whose `#variant` or `#speaker` is computed holds none.
+A layout holds a kind only where the element is sure to be on screen when the line comes. An element given to a component counts where the component's `slot` puts it, and not at all when the component has no slot for it. An element inside an `if`, `match` or `for` counts when the branch on screen holds it. Before the layout is on screen, or when two uses of a component or two turns of a loop are on different branches, the element counts only when every branch holds one, `else` included; otherwise the line also opens the layout named after its kind. While such a branch is on screen, the line then shows in both boxes. Which branch the line would meet is not settled until the layout is on screen, and sending the line to that layout alone would leave it with nowhere to show whenever the branch is empty. An element limited with `#speaker` holds only that character's lines, and one whose `#variant` or `#speaker` is computed holds none.
 
-A line goes to the elements its variant and speaker let in. Among those, an element named exactly after the kind, such as `dialogue`, takes the line ahead of one that only carries the kind as a class, such as `bubble.dialogue`, in every open view. So `dialogue #variant=send` beside `bubble.dialogue #variant=receive` sends a `[receive]` line to the bubble, because the plain `dialogue` lets in only `send` lines. A view whose element only carries the kind as a class still counts as holding the line when another open view has an element named exactly after the kind that lets the line in; the line then shows in that other view. Which of the two takes the line depends on what else is open, and counting the view as holding it never leaves the line with nowhere to show.
+A line goes to the elements its variant and speaker let in. Among those, an element named exactly after the kind, such as `dialogue`, takes the line ahead of one that only carries the kind as a class, such as `bubble.dialogue`, in every open layout. So `dialogue #variant=send` beside `bubble.dialogue #variant=receive` sends a `[receive]` line to the bubble, because the plain `dialogue` lets in only `send` lines. A layout whose element only carries the kind as a class still counts as holding the line when another open layout has an element named exactly after the kind that lets the line in; the line then shows in that other layout. Which of the two takes the line depends on what else is open, and counting the layout as holding it never leaves the line with nowhere to show.
 
 ```sparkdown
 screen textbox {
@@ -45,22 +45,22 @@ screen textbox {
   continuemark
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   speakername #clear { text }
   speakerparen #clear { text }
   dialogue { text }
 }
 
-view action in textbox {
+layout action in textbox {
   action { text }
 }
 
-view note {
+layout note {
   paper { note { text } }
 }
 ```
 
-With these, `@note: Buy milk` opens `note`. A dialogue line after it closes `note` and opens `dialogue` inside the shared `frame`, and an action line after that closes `dialogue` and opens `action` in the same `frame`, which stays on screen because a view of its screen is open throughout. A view that is in a screen shares that screen's elements, as [6.3](#63-screens-groups-you-navigate-between) describes.
+With these, `@note: Buy milk` opens `note`. A dialogue line after it closes `note` and opens `dialogue` inside the shared `frame`, and an action line after that closes `dialogue` and opens `action` in the same `frame`, which stays on screen because a layout of its screen is open throughout. A layout that is in a screen shares that screen's elements, as [6.3](#63-screens-groups-you-navigate-between) describes.
 
 A line's words go into a `text` directly inside the element that takes the line, whether that element is named after the kind or carries it as a class. A component counts as the elements it is made of, with whatever its caller gives it standing where its `slot` is. A `text` with another element between it and the element that takes the line receives nothing: `framed` below is made of a `box`, so in `dialogue { framed { text } }` the `box` stands between `dialogue` and `text`, and the line shows nowhere. To show the line inside a component or a container, put an element named after the kind directly around the `text` there:
 
@@ -71,7 +71,7 @@ component framed {
   }
 }
 
-view phone {
+layout phone {
   dialogue {
     framed {
       dialogue { text }
@@ -82,16 +82,16 @@ view phone {
 
 A [stream](./Streams.md) entry works the same way: in `stream { template.bubble { framed { dialogue { text } } } }` the template holds an element named after the kind, so dialogue lines make entries, and each line shows in that `dialogue`, inside `framed`.
 
-A view that opened by itself is still a view: `[[open dialogue]]` keeps it open until `[[close dialogue]]`, whatever kind the lines after it are.
+A layout that opened by itself is still a layout: `[[open dialogue]]` keeps it open until `[[close dialogue]]`, whatever kind the lines after it are.
 
-#### Menus: the `choices` view
+#### Menus: the `choices` layout
 
-A menu is a kind like any other, and its kind is the option buttons, the elements named `choice`. When a menu comes up and no open view holds them, the built-in `choices` view opens by itself. It is not in the `textbox` screen, so the line that asks the question stays in its box while the options show, whether it is the line before `choose` or the menu's caption, the line written inside `choose` before its first option. It closes when an option is picked. Pick by clicking an option, by pressing its number, or with the arrow keys and Enter.
+A menu is a kind like any other, and its kind is the option buttons, the elements named `choice`. When a menu comes up and no open layout holds them, the built-in `choices` layout opens by itself. It is not in the `textbox` screen, so the line that asks the question stays in its box while the options show, whether it is the line before `choose` or the menu's caption, the line written inside `choose` before its first option. It closes when an option is picked. Pick by clicking an option, by pressing its number, or with the arrow keys and Enter.
 
-A view of your own named `choices` takes the built-in one's place, and since the options arrive and leave with the view, `@initial` and `@hide` give them a motion of their own:
+A layout of your own named `choices` takes the built-in one's place, and since the options arrive and leave with the layout, `@initial` and `@hide` give them a motion of their own:
 
 ```sparkdown
-view choices {
+layout choices {
   choices {
     choice.0 #clear { text }
     choice.1 #clear { text }
@@ -106,7 +106,7 @@ define style.choices {
 }
 ```
 
-The built-in `choices` view holds six option buttons and has no motion. `@showing(choices)` is true while the menu is up, so any element can react to it:
+The built-in `choices` layout holds six option buttons and has no motion. `@showing(choices)` is true while the menu is up, so any element can react to it:
 
 ```sparkdown
 define style.textbox {
@@ -114,22 +114,22 @@ define style.textbox {
 }
 ```
 
-A project whose own open view holds the option buttons, such as its own `view main`, keeps its menus there and `choices` does not open. While the text page is open its menus are on the page.
+A project whose own open layout holds the option buttons, such as its own `layout main`, keeps its menus there and `choices` does not open. While the text page is open its menus are on the page.
 
-`ui.views_initial` names the views and screens that are open when a run or a preview starts, besides `main`. With `"textbox"` in it, as it is by default, text shows in the built-in boxes from the start:
+`ui.layouts_initial` names the layouts and screens that are open when a run or a preview starts, besides `main`. With `"textbox"` in it, as it is by default, text shows in the built-in boxes from the start:
 
 ```sparkdown
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 ```
 
-A project that keeps its text elements in a view of its own, such as its own `view main`, keeps them there: by the first rule a line goes to the open view that holds its kind, and no box opens beside it. Only a kind that no open view holds opens a built-in box. A view in `ui.views_initial` that holds a dialogue box (a `textbox` or `dialogue` element) is not opened at the start when `main` already holds text elements, so a project with its own `view main` and its own `view textbox` shows each line once.
+A project that keeps its text elements in a layout of its own, such as its own `layout main`, keeps them there: by the first rule a line goes to the open layout that holds its kind, and no box opens beside it. Only a kind that no open layout holds opens a built-in box. A layout in `ui.layouts_initial` that holds a dialogue box (a `textbox` or `dialogue` element) is not opened at the start when `main` already holds text elements, so a project with its own `layout main` and its own `layout textbox` shows each line once.
 
 Each part of the built-in boxes is marked [`#clear`](./Structure.md#clear-content-that-lasts-one-line), so it shows only what the current line puts in it. A box of your own needs the same marks on every part a line can leave out, or the last speaker's name stays up through a line of action:
 
 ```sparkdown
-view main {
+layout main {
   textbox {
     speakername #clear { text }
     dialogue #clear { text }
@@ -138,7 +138,7 @@ view main {
 }
 ```
 
-To hide the boxes, close the screen by its name. After `[[close textbox]]`, lines whose view is in the `textbox` screen are not shown and do not open it. `[[open textbox]]` lets them show again. Checkpoints and saves remember which it is:
+To hide the boxes, close the screen by its name. After `[[close textbox]]`, lines whose layout is in the `textbox` screen are not shown and do not open it. `[[open textbox]]` lets them show again. Checkpoints and saves remember which it is:
 
 ```sparkdown
 scene start
@@ -149,13 +149,13 @@ scene start
 end
 ```
 
-Leaving `"textbox"` out of `ui.views_initial` starts the run with the screen closed in the same way.
+Leaving `"textbox"` out of `ui.layouts_initial` starts the run with the screen closed in the same way.
 
-Image cues and view directives still apply while no open view holds a beat's text. The text and choices are not shown, and the play log says once per run: "No open view shows this text. Open textbox or textstream." A beat whose text has no open view waits for a click like any other beat. A menu still shows while the `textbox` screen is closed, because `choices` is not in that screen; only a menu that no view can show, such as one whose own `view choices` is placed in a closed screen, waits for a pick that cannot arrive.
+Image cues and layout directives still apply while no open layout holds a beat's text. The text and choices are not shown, and the play log says once per run: "No open layout shows this text. Open textbox or textstream." A beat whose text has no open layout waits for a click like any other beat. A menu still shows while the `textbox` screen is closed, because `choices` is not in that screen; only a menu that no layout can show, such as one whose own `layout choices` is placed in a closed screen, waits for a pick that cannot arrive.
 
-A view's name styles its root unless the view holds an element of that name, in which case the name reaches the element. The same goes for a screen: the `textbox` screen's body holds an element named `textbox`, so its root is `screentextbox`, and `define style.textbox { … }` styles the box itself.
+A layout's name styles its root unless the layout holds an element of that name, in which case the name reaches the element. The same goes for a screen: the `textbox` screen's body holds an element named `textbox`, so its root is `screentextbox`, and `define style.textbox { … }` styles the box itself.
 
-The `textbox` screen stacks above `main`'s `stage` and below `main`'s `screen`, so a `screen` animation such as a fade or flash covers the boxes. A view opened later stacks above them both.
+The `textbox` screen stacks above `main`'s `stage` and below `main`'s `screen`, so a `screen` animation such as a fade or flash covers the boxes. A layout opened later stacks above them both.
 
 ### A box that bends between kinds of text
 
@@ -202,11 +202,11 @@ screen textbox {
   }
 }
 
-view display in textbox {
+layout display in textbox {
   display #clear { text }
 }
 
-view phone in textbox {
+layout phone in textbox {
   thread {
     stream #advance=auto {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -238,7 +238,7 @@ define style.box {
 }
 ```
 
-`box` fills the frame, and `slot` places the open view's text over it. A dialogue line shows `ui_box` with its defaults. An action line, a line written with `@display:`, an exchange of `[left]` and `[right]` lines in the built-in `exchange` view ([Variants](./Variants.md#a-view-that-opens-for-a-variant)) and a `[receive]` or `[send]` line in `phone` each make one `@showing` block hold, and that block names the whole picture to show. Only one of these views is open at a time, so only one block holds. The frame widens for the exchange and grows taller for the phone, to 510 pixels or 62% of the screen's height, whichever is smaller, through its `layout` transition ([Animating place and size](./StyleProps.md#animating-place-and-size-with-layout)), and the picture stretches with it. The sample also gives `dialogue` and `action` views of their own, so that their text sits on the paper.
+`box` fills the frame, and `slot` places the open layout's text over it. A dialogue line shows `ui_box` with its defaults. An action line, a line written with `@display:`, an exchange of `[left]` and `[right]` lines in the built-in `exchange` layout ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)) and a `[receive]` or `[send]` line in `phone` each make one `@showing` block hold, and that block names the whole picture to show. Only one of these layouts is open at a time, so only one block holds. The frame widens for the exchange and grows taller for the phone, to 510 pixels or 62% of the screen's height, whichever is smaller, through its `layout` transition ([Animating place and size](./StyleProps.md#animating-place-and-size-with-layout)), and the picture stretches with it. The sample also gives `dialogue` and `action` layouts of their own, so that their text sits on the paper.
 
 #### The bends
 
@@ -356,7 +356,7 @@ define morph.arrow_bob {
   }
 }
 
-view hud {
+layout hud {
   menu_button {
     image
     label { text "Menu" }
@@ -388,13 +388,13 @@ end
 
 The directive's picture stays through the next dialogue line, because nothing the style tests has changed, and the action line puts the style's picture back ([A script line and a style on one element](./StyleProps.md#a-script-line-and-a-style-on-one-element)). Clicking the second `BEN` line in the editor shows the wedge up, as play does.
 
-### The `textstream` view: Interactive Fiction
+### The `textstream` layout: Interactive Fiction
 
-The built-in `textstream` view shows the story as a page of text and choices that keeps growing, the way interactive fiction reads. Open it at any point with `[[open textstream]]`, and the page covers the stage. While it is open it holds every kind of line, so no box opens. `[[close textstream]]` goes back to the stage and the boxes. The run carries on either way. To start a game on the page, name it in `ui.views_initial`:
+The built-in `textstream` layout shows the story as a page of text and choices that keeps growing, the way interactive fiction reads. Open it at any point with `[[open textstream]]`, and the page covers the stage. While it is open it holds every kind of line, so no box opens. `[[close textstream]]` goes back to the stage and the boxes. The run carries on either way. To start a game on the page, name it in `ui.layouts_initial`:
 
 ```sparkdown
 define config.ui {
-  views_initial = { "textstream" }
+  layouts_initial = { "textstream" }
 }
 ```
 
@@ -404,7 +404,7 @@ Each beat becomes an entry below the last:
 - Dialogue is the speaker's name in small capitals above the line. The name is left out while the same speaker keeps talking.
 - A title, a scene heading or a transition is a centred heading.
 - A horizontal rule comes before the first entry of a new scene.
-- A menu is a list of option buttons. Pick one by clicking it, by pressing its number (1 to 9), or by moving to it with the arrow keys and pressing Enter. The picked option stays on the page as a muted line marked ▸, and the others are removed. The number and arrow keys work in the `choices` view's menus too.
+- A menu is a list of option buttons. Pick one by clicking it, by pressing its number (1 to 9), or by moving to it with the arrow keys and pressing Enter. The picked option stays on the page as a muted line marked ▸, and the others are removed. The number and arrow keys work in the `choices` layout's menus too.
 - When the story ends, a centred line in small capitals at the foot of the page says how: "End of story" after `fin`, "Story ran out" when nothing is left to run, or "Stopped by an error" in the alert colour. Stepping back past the end or playing again removes it, and a save taken at the end loads with it.
 
 Text is typed out with the same timing as the dialogue box, so pauses read as pauses, a click finishes the line, and bold, italic, underline, centring and the wavy, shaky and custom [text effects](./TextEffects.md) all show. Set the typing speed to 0 to show each entry at once.
@@ -426,11 +426,11 @@ scene hall
 end
 ```
 
-A clear after a menu is a good place for one, when the next part of the story reads better on its own page. Saves and checkpoints taken after it keep the cleared page. `clear` works on `textstream` and on any view that holds a stream (see [Streams](./Streams.md)): on any other view the editor warns "`NAME` has no stream to clear." and the game ignores it.
+A clear after a menu is a good place for one, when the next part of the story reads better on its own page. Saves and checkpoints taken after it keep the cleared page. `clear` works on `textstream` and on any layout that holds a stream (see [Streams](./Streams.md)): on any other layout the editor warns "`NAME` has no stream to clear." and the game ignores it.
 
 The page follows the newest entry. Scroll up to reread, and it stays where you are until you scroll back to the bottom.
 
-With both `textbox` and `textstream` in `ui.views_initial`, every beat goes to the page and no box opens until `[[close textstream]]`.
+With both `textbox` and `textstream` in `ui.layouts_initial`, every beat goes to the page and no box opens until `[[close textstream]]`.
 
 The page draws every colour from five styles, so a game re-themes the whole page by redefining them:
 
@@ -500,16 +500,16 @@ A colour you set on one of the five styles replaces its dark value too, so the p
 
 The scheme is not part of a save or a checkpoint. Loading a save shows the same page in the scheme the reader has now. An exported game uses `ui.color_scheme` and the reader's device the same way.
 
-The page's other styles, `textstream` (the scrolling page), `textstreamcolumn`, `textstreamaction`, `textstreamdialogue`, `textstreamname`, `textstreamheading`, `textstreamrule`, `textstreamoptions`, `textstreamoption`, `textstreamchosen` and `textstreamend` (the line at the foot of the page saying how the story ended), can be restyled the same way. The `textstream` view stacks with `textbox`: above `main`'s `stage` and below `main`'s `screen`.
+The page's other styles, `textstream` (the scrolling page), `textstreamcolumn`, `textstreamaction`, `textstreamdialogue`, `textstreamname`, `textstreamheading`, `textstreamrule`, `textstreamoptions`, `textstreamoption`, `textstreamchosen` and `textstreamend` (the line at the foot of the page saying how the story ended), can be restyled the same way. The `textstream` layout stacks with `textbox`: above `main`'s `stage` and below `main`'s `screen`.
 
 ---
 
 ## 6.2 Overlays: `open` and `close`
 
-Any other view can be shown **on top of** what's already there — a dialog, an inventory panel, a tooltip — with `[[open]]`, and dismissed with `[[close]]`:
+Any other layout can be shown **on top of** what's already there — a dialog, an inventory panel, a tooltip — with `[[open]]`, and dismissed with `[[close]]`:
 
 ```sparkdown
-view inventory {
+layout inventory {
   column.panel #child_gap=8 {
     text.headline "Inventory"
     -- …
@@ -523,15 +523,15 @@ scene explore
   [[close inventory]]
 ```
 
-`open` mounts and reveals the view; `close` hides and tears it down (freeing its state). Reopening builds it fresh: the pictures and text the script showed in it are gone, including a picture shown while it was closed, and an element whose style sets `image` shows the style's picture. Show them again after the `open` to bring them back. A view that opens and closes by itself starts fresh in the same way.
+`open` mounts and reveals the layout; `close` hides and tears it down (freeing its state). Reopening builds it fresh: the pictures and text the script showed in it are gone, including a picture shown while it was closed, and an element whose style sets `image` shows the style's picture. Show them again after the `open` to bring them back. A layout that opens and closes by itself starts fresh in the same way.
 
-The built-in `loading` and `ending` views are engine-managed: `load` opens and closes `loading`, `fin` opens `ending`, navigation never closes either, and neither is recorded in a checkpoint. Keep them out of any `screen`. See [Loading & Preloading](./Loading.md) and [6.5 The ending screen](#65-the-ending-screen).
+The built-in `loading` and `ending` layouts are engine-managed: `load` opens and closes `loading`, `fin` opens `ending`, navigation never closes either, and neither is recorded in a checkpoint. Keep them out of any `screen`. See [Loading & Preloading](./Loading.md) and [6.5 The ending screen](#65-the-ending-screen).
 
 ---
 
 ## 6.3 Screens: groups you navigate between
 
-A **screen** is a navigation group — a set of views where showing one replaces the others (like the pages of a menu). Define a screen with the `screen` keyword, and put views in it with `in <screen>`:
+A **screen** is a navigation group — a set of layouts where showing one replaces the others (like the pages of a menu). Define a screen with the `screen` keyword, and put layouts in it with `in <screen>`:
 
 ```sparkdown
 function start() end
@@ -543,7 +543,7 @@ function go_back() end
 screen menu {
 }
 
-view home in menu {
+layout home in menu {
   column #child_gap=16 {
     text "My Game"
     button "Play" @click=start
@@ -551,7 +551,7 @@ view home in menu {
   }
 }
 
-view settings in menu {
+layout settings in menu {
   column #child_gap=16 {
     text "Settings"
     button "Back" @click=go_back
@@ -559,13 +559,13 @@ view settings in menu {
 }
 ```
 
-Views join the screen with `in <screen>`, and referencing a screen you never defined is a compile error, which catches typos.
+Layouts join the screen with `in <screen>`, and referencing a screen you never defined is a compile error, which catches typos.
 
 ### The screen's own elements and `slot`
 
-A screen's body holds elements that its views share. They stay on screen while any of the screen's views is open: they appear when the first one opens, stay the same elements while `navigate` swaps one view for another, and leave when none is open. A frame, a heading or a backdrop written here keeps its place across the swap instead of being rebuilt with every page. A text or picture part here follows [`#clear`](./Structure.md#clear-content-that-lasts-one-line) as a view's does. A [stream](./Streams.md) or a cast belongs in a view: one written in the screen's body shows nothing, and the editor warns "A stream belongs in a view." or "A cast belongs in a view."
+A screen's body holds elements that its layouts share. They stay on screen while any of the screen's layouts is open: they appear when the first one opens, stay the same elements while `navigate` swaps one layout for another, and leave when none is open. A frame, a heading or a backdrop written here keeps its place across the swap instead of being rebuilt with every page. A text or picture part here follows [`#clear`](./Structure.md#clear-content-that-lasts-one-line) as a layout's does. A [stream](./Streams.md) or a cast belongs in a layout: one written in the screen's body shows nothing, and the editor warns "A stream belongs in a layout." or "A cast belongs in a layout."
 
-The open view is placed where the body writes `slot`, the same word a component uses for its caller's content, so a shared frame can wrap the view and fit it:
+The open layout is placed where the body writes `slot`, the same word a component uses for its caller's content, so a shared frame can wrap the layout and fit it:
 
 ```sparkdown
 function start() end
@@ -579,16 +579,16 @@ screen menu {
   }
 }
 
-view home in menu {
+layout home in menu {
   button "Play" @click=start
 }
 
-view settings in menu {
+layout settings in menu {
   button "Back" @click=go_back
 }
 ```
 
-Here `panel` and its `header` stay on screen while the menu moves between `home` and `settings`, and each page's button appears inside `panel`, below the header. With no `slot`, the view is placed after the screen's own elements. A screen with an empty body has no elements of its own and only groups its views.
+Here `panel` and its `header` stay on screen while the menu moves between `home` and `settings`, and each page's button appears inside `panel`, below the header. With no `slot`, the layout is placed after the screen's own elements. A screen with an empty body has no elements of its own and only groups its layouts.
 
 A screen's own elements can hold a picture that changes with the kind of line showing. This text box is drawn as one layered picture, `ui_box`, and its style chooses the picture's shape for an action line:
 
@@ -616,9 +616,9 @@ define morph.box_shape {
 
 The box bends to its action shape while an action line shows and back when a dialogue line follows, and each line's text waits for the bend. [The `image` property](./StyleProps.md#image) describes the values it takes and how it shares the box with a script line's picture.
 
-The screen's root element is named after the screen, so `define style.menu { … }` styles it, unless the body holds an element of that name, in which case the root is named `screenmenu`. A view's root follows the same rule with the prefix `view`, and a view or screen named after a kind of text such as `title` or `heading` always takes the prefixed root, `viewtitle` or `screenheading`, so `define style.title { … }` styles the title text and `define style.viewtitle { … }` styles the root. Checkpoints and saves restore a screen's elements with its open view.
+The screen's root element is named after the screen, so `define style.menu { … }` styles it, unless the body holds an element of that name, in which case the root is named `screenmenu`. A layout's root follows the same rule with the prefix `layout`, and a layout or screen named after a kind of text such as `title` or `heading` always takes the prefixed root, `layouttitle` or `screenheading`, so `define style.title { … }` styles the title text and `define style.layouttitle { … }` styles the root. Checkpoints and saves restore a screen's elements with its open layout.
 
-Move to a view within a screen with **`[[navigate <screen> to <view>]]`** — this is full-screen routing: it replaces whatever that screen was showing.
+Move to a layout within a screen with **`[[navigate <screen> to <layout>]]`** — this is full-screen routing: it replaces whatever that screen was showing.
 
 ```sparkdown
 scene menus
@@ -629,14 +629,14 @@ scene menus
 
 **Overlay vs navigate:**
 
-- `open` / `close` — stack a view on top / take it back off. Good for dialogs, HUD panels, popups.
-- `navigate … to …` — switch which view a screen shows. Good for the pages of a menu.
+- `open` / `close` — stack a layout on top / take it back off. Good for dialogs, HUD panels, popups.
+- `navigate … to …` — switch which layout a screen shows. Good for the pages of a menu.
 
 ---
 
 ## 6.4 Transitions
 
-A view arrives and leaves by its own motion: the `@initial`, `@show` and `@hide` blocks of its styles, or the built-in `show` and `hide` when it has none. `open`, `close` and `navigate` take the same optional clauses to change or add to that motion:
+A layout arrives and leaves by its own motion: the `@initial`, `@show` and `@hide` blocks of its styles, or the built-in `show` and `hide` when it has none. `open`, `close` and `navigate` take the same optional clauses to change or add to that motion:
 
 | Clause                | Meaning                                                              |
 | :-------------------- | :------------------------------------------------------------------- |
@@ -655,11 +655,11 @@ scene start
 end
 ```
 
-`using` takes the place of the view's own motion for that one change: a view that opens plays the transition's `on_show` animation and one that closes its `on_hide` animation, and the `@initial`, `@show` and `@hide` blocks are not used. The `over`, `after` and `ease` written before the first `with`, or after `using`, time it: `over` stretches the whole transition to that length: its longest part takes that length and the others keep their share of it, so `using screenfade over 2s` pulses the screen for 2 seconds and plays each half for 1 second. On `navigate`, the views that close play their half first and the view that opens plays its half after them, each half lasting as long as the stretched transition makes it: `using fade over 2s` plays a 2-second fade out and then a 2-second fade in, and `using screenfade over 2s` a 1-second half and then another. With none of them, the transition plays its declared timing. A line takes one `using`, written anywhere on it; a second is reported.
+`using` takes the place of the layout's own motion for that one change: a layout that opens plays the transition's `on_show` animation and one that closes its `on_hide` animation, and the `@initial`, `@show` and `@hide` blocks are not used. The `over`, `after` and `ease` written before the first `with`, or after `using`, time it: `over` stretches the whole transition to that length: its longest part takes that length and the others keep their share of it, so `using screenfade over 2s` pulses the screen for 2 seconds and plays each half for 1 second. On `navigate`, the layouts that close play their half first and the layout that opens plays its half after them, each half lasting as long as the stretched transition makes it: `using fade over 2s` plays a 2-second fade out and then a 2-second fade in, and `using screenfade over 2s` a 1-second half and then another. With none of them, the transition plays its declared timing. A line takes one `using`, written anywhere on it; a second is reported.
 
-A transition's other parts, such as the `screen` pulse of `screenfade`, play on the layer each part names, but only on a layer outside every screen and outside the views the line opens or closes: a layer inside a screen, whether written in its body (`screen menu { … }`) or in a view shown in it (`view pause in menu`), never gets a part, and neither does a layer inside a view the line opens or closes. Layers in `main`, such as its `screen` layer, do. They start with the line's first half (on `navigate`, with the view that leaves) and run beside both halves, so `[[navigate menu to settings using screenfade]]` pulses `main`'s `screen` layer while the pages change.
+A transition's other parts, such as the `screen` pulse of `screenfade`, play on the layer each part names, but only on a layer outside every screen and outside the layouts the line opens or closes: a layer inside a screen, whether written in its body (`screen menu { … }`) or in a layout shown in it (`layout pause in menu`), never gets a part, and neither does a layer inside a layout the line opens or closes. Layers in `main`, such as its `screen` layer, do. They start with the line's first half (on `navigate`, with the layout that leaves) and run beside both halves, so `[[navigate menu to settings using screenfade]]` pulses `main`'s `screen` layer while the pages change.
 
-Each `with` names an animation that starts with the line and plays beside the view's own arrival or departure, whether that comes from its styles, from the built-in `show` and `hide`, or from `using`. A line can name several, and they all play at once. Each `with` takes the `over`, `after` and `ease` written after it; what it leaves out comes from the animation's own declaration.
+Each `with` names an animation that starts with the line and plays beside the layout's own arrival or departure, whether that comes from its styles, from the built-in `show` and `hide`, or from `using`. A line can name several, and they all play at once. Each `with` takes the `over`, `after` and `ease` written after it; what it leaves out comes from the animation's own declaration.
 
 A transition written after `with` is reported on its name: "`fade` is a transition: write `using fade`". The editor's quick fix rewrites the word to `using`.
 
@@ -672,9 +672,9 @@ scene start
 end
 ```
 
-The first line shakes the inventory while it arrives by its `@show` block, or by the built-in `show` when its styles have none. Once it has closed, the next `open` fades it in over 0.3 seconds while it shakes for half a second. An `open` of a view that is already open changes nothing and plays nothing. On `navigate`, the view that opens and every view that closes each get their half of the transition and play every `with`.
+The first line shakes the inventory while it arrives by its `@show` block, or by the built-in `show` when its styles have none. Once it has closed, the next `open` fades it in over 0.3 seconds while it shakes for half a second. An `open` of a layout that is already open changes nothing and plays nothing. On `navigate`, the layout that opens and every layout that closes each get their half of the transition and play every `with`.
 
-`wait` holds the story until the motion the line plays has ended: the views that close and open, by their `@show` and `@hide` blocks or by the `using` transition, the transition's other parts, and every `with`, each with its `after`. What comes after it, text, pictures and sounds, starts once that motion has ended, as [Styling](./StyleProps.md#appearing-and-leaving) describes, so `wait` adds nothing after it. A picture written before the line's first word and before any `wait` or pause changes [as the line starts](./StyleProps.md#pictures-that-start-with-the-line): `[[show backdrop dusk]] [[open inventory wait]] You look inside.` changes the background at the click. A picture with a `wait` of its own holds the words beside that motion when it is on the same row as them, and holds the whole story when it has a row of its own. On `navigate`, the departing half plays and then the arriving half:
+`wait` holds the story until the motion the line plays has ended: the layouts that close and open, by their `@show` and `@hide` blocks or by the `using` transition, the transition's other parts, and every `with`, each with its `after`. What comes after it, text, pictures and sounds, starts once that motion has ended, as [Styling](./StyleProps.md#appearing-and-leaving) describes, so `wait` adds nothing after it. A picture written before the line's first word and before any `wait` or pause changes [as the line starts](./StyleProps.md#pictures-that-start-with-the-line): `[[show backdrop dusk]] [[open inventory wait]] You look inside.` changes the background at the click. A picture with a `wait` of its own holds the words beside that motion when it is on the same row as them, and holds the whole story when it has a row of its own. On `navigate`, the departing half plays and then the arriving half:
 
 ```sparkdown
 scene start
@@ -682,13 +682,13 @@ scene start
 end
 ```
 
-The page open in `menu` fades out over 2 seconds, then the `settings` page fades in over 2 seconds, so the line waits 4 seconds. A `navigate` into a screen with nothing open plays only its arriving half and waits 2 seconds. A screen line with nothing to play, such as an `open` of a view that is already open, continues at once. A view that closes is removed once its departure and its last `with` have ended.
+The page open in `menu` fades out over 2 seconds, then the `settings` page fades in over 2 seconds, so the line waits 4 seconds. A `navigate` into a screen with nothing open plays only its arriving half and waits 2 seconds. A screen line with nothing to play, such as an `open` of a layout that is already open, continues at once. A layout that closes is removed once its departure and its last `with` have ended.
 
 ---
 
 ## 6.5 The ending screen
 
-When the story ends with `fin`, the engine opens the built-in `ending` view over the last frame. By default it holds one element, `endmark`: a small ■ in the corner where the continue arrow (▼) sits while the game waits for a click. Its root is transparent and lets clicks through, so your own views stay visible and usable underneath.
+When the story ends with `fin`, the engine opens the built-in `ending` layout over the last frame. By default it holds one element, `endmark`: a small ■ in the corner where the continue arrow (▼) sits while the game waits for a click. Its root is transparent and lets clicks through, so your own layouts stay visible and usable underneath.
 
 ```sparkdown
 scene start
@@ -699,10 +699,10 @@ end
 
 Every other ending holds the last frame without opening the ending screen: a `done` with nothing to return to, the closing `end` of a scene that nothing follows, running off the end of the script, and a runtime error. In each case the ▼ disappears and clicks no longer advance the story, because there is nothing left to show. To give players an ending screen, end the story with `fin`.
 
-Replace the ending screen with your own `view ending` (an empty one shows nothing), or restyle the default mark with `define style.endmark`:
+Replace the ending screen with your own `layout ending` (an empty one shows nothing), or restyle the default mark with `define style.endmark`:
 
 ```sparkdown
-view ending {
+layout ending {
   column.thanks {
     text "Thanks for playing!"
   }
@@ -721,7 +721,7 @@ define style.endmark {
 }
 ```
 
-While the ending screen is open, `game.ending.active` is `true`, so any view can react to it through a binding such as `{game.ending.active}`. A checkpoint keeps neither the open ending screen nor `game.ending.active`; it records only how the story ended, so a story that ended with `fin` opens its ending screen again when it resumes from there.
+While the ending screen is open, `game.ending.active` is `true`, so any layout can react to it through a binding such as `{game.ending.active}`. A checkpoint keeps neither the open ending screen nor `game.ending.active`; it records only how the story ended, so a story that ended with `fin` opens its ending screen again when it resumes from there.
 
 The ending screen opens with the transition named by `ending_transition` in `define config.ui`, which is `"fade"` unless you change it:
 

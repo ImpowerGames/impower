@@ -1,0 +1,307 @@
+import type { Tree } from "@lezer/common";
+import type {
+  AnalysisDiagnostic,
+  AnalysisOutcome,
+  AnalysisProject,
+  AnalysisQueryResult,
+  AnalysisRequest,
+  AnalysisStatus,
+  AnalysisTiming,
+  AnalysisUnit,
+  AnalysisUnitContext,
+} from "../../../analysis-backend/contract";
+import type { TypecheckModeName } from "../../types/typecheckModes";
+import { AstStatTypeFunction, visitAst } from "../luau/Ast";
+import { parseMode } from "../luau/Frontend";
+import { Mode } from "../luau/Module";
+import {
+  checkingUnits,
+  documentLine,
+  type CheckingUnits,
+  type LuauUnit,
+} from "./LuauDocumentChecker";
+import type { LuauDocumentCache } from "./luauDocumentCache";
+import { readSparkdownStatements } from "./SparkdownReading";
+import { DocumentDiagnostics, type TypecheckDiagnostic } from "./unitDiagnostics";
+
+export interface AnalysisDocumentInput {
+  uri: string;
+  version: number;
+  text: string;
+  tree: Tree;
+  mode: TypecheckModeName;
+  cache?: LuauDocumentCache;
+}
+
+export interface AnalyzedDocument {
+  uri: string;
+  version: number;
+  diagnostics: readonly TypecheckDiagnostic[];
+}
+
+export interface AnalysisStats {
+  units: number;
+  sentUnits: number;
+  decodedUnits: number;
+  checkedUnits: number;
+  reusedUnits: number;
+  parsedModules: number;
+  update: AnalysisTiming | undefined;
+  check: AnalysisTiming | undefined;
+}
+
+export interface SparkdownAnalysisResult {
+  status: AnalysisStatus | "superseded";
+  message?: string;
+  documents: readonly AnalyzedDocument[];
+  stats: AnalysisStats;
+}
+
+interface ReadDocument {
+  input: AnalysisDocumentInput;
+  units: LuauUnit[];
+  isFile: boolean;
+}
+
+interface PlacedUnit {
+  name: string;
+  version: number;
+  key: string;
+  mode: TypecheckModeName;
+  prelude: string | undefined;
+  unit: LuauUnit;
+}
+
+interface PlacedDocument {
+  uri: string;
+  version: number;
+  isFile: boolean;
+  units: PlacedUnit[];
+}
+
+const TYPE_FUNCTION_LINE = /(\[string "([^"\n]*)"\]:)(\d+)(?=:)/;
+
+const unitsOf = (units: CheckingUnits): LuauUnit[] => ("file" in units ? [units.file] : [units.prelude, ...units.flows]);
+
+function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {
+  switch (unit.kind === "file" ? parseMode(unit.hotcomments) : undefined) {
+    case Mode.Strict:
+      return "strict";
+    case Mode.Nonstrict:
+      return "nonstrict";
+    case Mode.NoCheck:
+      return "nocheck";
+    default:
+      return documentMode;
+  }
+}
+
+function declaresTypeFunction(unit: LuauUnit, name: string): boolean {
+  let found = false;
+  visitAst(unit.root, {
+    visit(node) {
+      if (node instanceof AstStatTypeFunction && node.name === name) found = true;
+      return !found;
+    },
+  });
+  return found;
+}
+
+function readDocument(input: AnalysisDocumentInput): ReadDocument {
+  const read = checkingUnits(input.uri, input.text, input.tree, input.cache);
+  const units = unitsOf(read);
+  for (const unit of units) readSparkdownStatements(unit.root);
+  return { input, units, isFile: "file" in read };
+}
+
+const unitIdentity = (unit: LuauUnit): string => `${unit.kind}\u0000${unit.key}`;
+
+function takeMatches(units: readonly LuauUnit[], before: readonly PlacedUnit[]): (PlacedUnit | undefined)[] {
+  const byIdentity = new Map<string, PlacedUnit[]>();
+  for (const placed of before) {
+    const same = byIdentity.get(placed.key);
+    if (same) same.push(placed);
+    else byIdentity.set(placed.key, [placed]);
+  }
+  const matches = units.map((unit) => byIdentity.get(unitIdentity(unit))?.shift());
+  const taken = new Set(matches);
+  const rest = before.filter((placed) => !taken.has(placed));
+  return units.map((unit, index) => {
+    if (matches[index]) return matches[index];
+    const reusable = rest.findIndex((placed) => placed.unit.kind === unit.kind);
+    return reusable < 0 ? undefined : rest.splice(reusable, 1)[0];
+  });
+}
+
+export class SparkdownAnalysis {
+  private documents = new Map<string, PlacedDocument>();
+  private readonly found = new Map<string, readonly AnalysisDiagnostic[]>();
+  private programNames: string | undefined;
+  private nextUnit = 0;
+  private requested = 0;
+  private serial: Promise<unknown> = Promise.resolve();
+
+  constructor(private readonly project: AnalysisProject) {}
+
+  private enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    const next = this.serial.then(operation);
+    this.serial = next.catch(() => {});
+    return next;
+  }
+
+  check(
+    documents: readonly AnalysisDocumentInput[],
+    programNames: Iterable<string>,
+    request?: AnalysisRequest,
+  ): Promise<SparkdownAnalysisResult> {
+    const ticket = ++this.requested;
+    const names = [...new Set(programNames)].sort();
+    const read = documents.map(readDocument);
+    return this.enqueue(async () => {
+      const superseded = () => ticket !== this.requested;
+      const stats: AnalysisStats = {
+        units: 0,
+        sentUnits: 0,
+        decodedUnits: 0,
+        checkedUnits: 0,
+        reusedUnits: 0,
+        parsedModules: 0,
+        update: undefined,
+        check: undefined,
+      };
+      if (superseded()) return { status: "superseded", documents: [], stats };
+      const updated = await this.update(read, names, stats, request);
+      if (updated && updated.status !== "ok") return this.failure(updated, stats);
+      if (superseded()) return { status: "superseded", documents: [], stats };
+      const failed = await this.checkUnits(stats, request);
+      if (failed) return failed;
+      if (superseded()) return { status: "superseded", documents: [], stats };
+      return { status: "ok", documents: [...this.documents.values()].map((document) => this.publish(document)), stats };
+    });
+  }
+
+  private async checkUnits(stats: AnalysisStats, request?: AnalysisRequest): Promise<SparkdownAnalysisResult | undefined> {
+    stats.reusedUnits = stats.units;
+    if (this.project.unitsChecked) return undefined;
+    const checked = await this.project.checkUnits(request);
+    stats.check = checked.timings;
+    if (checked.status !== "ok") return this.failure(checked, stats);
+    stats.checkedUnits = checked.checkedUnits;
+    stats.reusedUnits = checked.reusedUnits;
+    stats.parsedModules = checked.parsedModules;
+    for (const { name, diagnostics } of checked.units) this.found.set(name, diagnostics);
+    return undefined;
+  }
+
+  private failure(outcome: AnalysisOutcome, stats: AnalysisStats): SparkdownAnalysisResult {
+    return { status: outcome.status, ...(outcome.message ? { message: outcome.message } : {}), documents: [], stats };
+  }
+
+  private place(document: ReadDocument, sent: AnalysisUnit[], contexts: AnalysisUnitContext[]): PlacedDocument {
+    const { uri, version, mode } = document.input;
+    const matches = takeMatches(document.units, this.documents.get(uri)?.units ?? []);
+    let prelude: string | undefined;
+    const units = document.units.map((unit, index): PlacedUnit => {
+      const match = matches[index];
+      const key = unitIdentity(unit);
+      const changed = match?.key !== key;
+      const name = match?.name ?? `unit:${this.nextUnit++}`;
+      const placed: PlacedUnit = {
+        name,
+        version: changed ? (match?.version ?? 0) + 1 : match.version,
+        key,
+        mode: unitMode(unit, mode),
+        prelude: unit.kind === "flow" ? prelude : undefined,
+        unit,
+      };
+      const context = { name, mode: placed.mode, ...(placed.prelude === undefined ? {} : { prelude: placed.prelude }) };
+      if (changed) sent.push({ ...context, version: placed.version, source: uri, root: unit.root });
+      else if (match.mode !== placed.mode || match.prelude !== placed.prelude) contexts.push(context);
+      if (unit.kind === "prelude") prelude = name;
+      return placed;
+    });
+    return { uri, version, isFile: document.isFile, units };
+  }
+
+  private async update(
+    read: readonly ReadDocument[],
+    names: string[],
+    stats: AnalysisStats,
+    request?: AnalysisRequest,
+  ): Promise<AnalysisOutcome | undefined> {
+    const units: AnalysisUnit[] = [];
+    const unitContexts: AnalysisUnitContext[] = [];
+    const documents = new Map(read.map((document) => [document.input.uri, this.place(document, units, unitContexts)]));
+    if (documents.size !== read.length) throw new Error("Duplicate analysis document");
+    const kept = new Set([...documents.values()].flatMap((document) => document.units.map(({ name }) => name)));
+    const removeUnits = [...this.documents.values()].flatMap((document) => document.units.map(({ name }) => name)).filter((name) => !kept.has(name));
+    const namesKey = names.join("\n");
+    const programNames = namesKey === this.programNames ? undefined : names;
+    stats.units = kept.size;
+    stats.sentUnits = units.length;
+    let outcome: AnalysisOutcome | undefined;
+    if (units.length || unitContexts.length || removeUnits.length || programNames) {
+      const update = { projectVersion: this.project.projectVersion + 1, units, unitContexts, removeUnits, ...(programNames ? { programNames } : {}) };
+      outcome = await this.project.update(update, request);
+      stats.update = outcome.timings;
+      stats.decodedUnits = outcome.decodedUnits ?? 0;
+      if (outcome.status !== "ok") return outcome;
+    }
+    this.documents = documents;
+    this.programNames = namesKey;
+    for (const name of removeUnits) this.found.delete(name);
+    return outcome;
+  }
+
+  private publish(document: PlacedDocument): AnalyzedDocument {
+    const published = new DocumentDiagnostics();
+    const prelude = document.units[0];
+    for (const { name, unit } of document.units) {
+      for (const { range, kind, message, unknownGlobal } of this.found.get(name) ?? []) {
+        published.add(unit, {
+          begin: range.start,
+          end: range.end,
+          code: kind,
+          message: message.replace(TYPE_FUNCTION_LINE, (whole, place: string, type: string, line: string) => {
+            const owner = [unit, prelude?.unit].find((candidate) => candidate && declaresTypeFunction(candidate, type));
+            return owner ? `${place}${documentLine(owner, Number(line) - 1) + 1}` : whole;
+          }),
+          ...(unknownGlobal === undefined ? {} : { unknownGlobal }),
+        });
+      }
+    }
+    if (document.isFile && prelude) published.addCommentDirectives(prelude.unit, prelude.unit.hotcomments);
+    return { uri: document.uri, version: document.version, diagnostics: published.diagnostics };
+  }
+
+  queryType(
+    uri: string,
+    version: number,
+    position: { line: number; character: number },
+    maxLength?: number,
+    request?: AnalysisRequest,
+  ): Promise<AnalysisQueryResult | undefined> {
+    return this.enqueue(async () => {
+      const document = this.documents.get(uri);
+      if (!this.project.unitsChecked || document?.version !== version) throw new Error("Stale analysis document");
+      for (const placed of document.units) {
+        const line = placed.unit.lines.indexOf(position.line);
+        if (line < 0) continue;
+        const holds = placed.unit.tokenRanges.some(({ begin, end }) => {
+          const afterBegin = line > begin.line || (line === begin.line && position.character >= begin.column);
+          return afterBegin && (line < end.line || (line === end.line && position.character < end.column));
+        });
+        if (holds) return this.project.queryUnitType(placed.name, placed.version, { line, column: position.character }, maxLength, request);
+      }
+      return undefined;
+    });
+  }
+
+  reset(request?: AnalysisRequest): Promise<AnalysisOutcome> {
+    return this.enqueue(() => this.project.reset(request));
+  }
+
+  dispose(): Promise<void> {
+    return this.enqueue(() => this.project.dispose());
+  }
+}

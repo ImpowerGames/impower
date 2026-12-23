@@ -65,6 +65,7 @@ export function lintUnusedGlobalFunctions(
   for (const definition of program.functions) {
     if (definition.local || definition.receiver || definition.method || !(definition.target instanceof AstExprGlobal || definition.target instanceof AstExprLocal)) continue;
     targets.add(definition.target);
+    if (definition.inType) continue;
     let list = definitions.get(definition.name);
     if (!list) definitions.set(definition.name, (list = []));
     list.push(definition);
@@ -75,7 +76,7 @@ export function lintUnusedGlobalFunctions(
   for (const [name, list] of definitions) {
     if (name.startsWith("_") || builtins.has(name) || program.uncertainNames.has(name)) continue;
     const global = program.globals.get(name);
-    if (global && [...global.reads, ...global.writes].some((reference) => !targets.has(reference.node))) continue;
+    if (global && [...global.reads, ...global.writes].some((reference) => !reference.inType && !targets.has(reference.node))) continue;
     if (list.some(misread) || scripts.some((script) => script.mentionsUnplaced(name))) continue;
     const last = new Map<string, NameRange>();
     for (const { uri, from, to } of list) {
@@ -111,10 +112,10 @@ function firstReference(references: readonly ProgramNameReference[]): ProgramNam
   return first;
 }
 
-function isGlobalUsedOnlyLocally(global: ProgramGlobalName, top: AstExprFunction | undefined): boolean {
+function isGlobalUsedOnlyLocally({ reads, writes }: Pick<ProgramGlobalName, "reads" | "writes">, top: AstExprFunction | undefined): boolean {
   if (top) return true;
-  const readFirst = global.reads.some((reference) => !reference.enclosingFunctions.length || !reference.dominated);
-  const writtenOutside = global.writes.some((reference) => !reference.enclosingFunctions.length);
+  const readFirst = reads.some((reference) => !reference.enclosingFunctions.length || !reference.dominated);
+  const writtenOutside = writes.some((reference) => !reference.enclosingFunctions.length);
   return !readFirst && !writtenOutside;
 }
 
@@ -144,18 +145,19 @@ export function lintGlobalsUsedAsLocals(
   const hasUncertainReference = (references: readonly ProgramNameReference[]) =>
     references.some(
       (reference) =>
-        reference.inType ||
         uncertain.get(reference.uri)?.has(reference.from) ||
         misreadIn.get(reference.uri)?.some((range) => range.from <= reference.from && reference.from < range.to),
     );
   const found: { uri: string; lint: LuauLint }[] = [];
   for (const [name, global] of program.globals) {
     if (name === "_" || BUILTIN_GLOBALS.has(name) || builtins.has(name)) continue;
-    if (!global.writes.some((reference) => reference.access === "write")) continue;
+    const reads = global.reads.filter((reference) => !reference.inType);
+    const writes = global.writes.filter((reference) => !reference.inType);
+    if (!writes.some((reference) => reference.access === "write")) continue;
     if (global.definitions.some((definition) => definition.kind === "store" || definition.kind === "const")) continue;
-    const references = [...new Set([...global.reads, ...global.writes])];
+    const references = [...new Set([...reads, ...writes])];
     const top = sharedEnclosingFunction(references);
-    if (!isGlobalUsedOnlyLocally(global, top)) continue;
+    if (!isGlobalUsedOnlyLocally({ reads, writes }, top)) continue;
     if (program.uncertainNames.has(name) || scripts.some((script) => script.outermostLocals.has(name))) continue;
     if (hasUncertainReference(references) || scripts.some((script) => script.mentionsUnplacedVariable(name))) continue;
     const first = firstReference(references);
@@ -202,7 +204,8 @@ export function lintBuiltinGlobalWrites(program: LuauProgramNames): { uri: strin
     for (const [uri, names] of program.scripts) {
       for (const d of names.declarations) if (d.name === name && d.outermost) locals.push({ uri, from: d.from, scope: d.scope });
     }
-    for (const { uri, from, to, kind, scope } of global.definitions) {
+    for (const { uri, from, to, kind, scope, inType } of global.definitions) {
+      if (inType) continue;
       const hidden = locals.some((local) => !(local.uri === uri && local.scope === scope && to <= local.from));
       if (hidden && kind !== "store" && kind !== "const") continue;
       found.push({ uri, lint: { code: "BuiltinGlobalWrite", from, to, message: `Built-in global '${name}' is overwritten here; consider using a local or changing the name` } });

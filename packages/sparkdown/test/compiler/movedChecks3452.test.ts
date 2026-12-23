@@ -255,7 +255,7 @@ describe("finding the function or branch a builtin's name declares in a long scr
 });
 
 describe("the statements a change to the views evaluates (#3452)", () => {
-  const VIEW = lines("view tray {", "  text clock", "  text gauge", "}");
+  const VIEW = lines("layout tray {", "  text clock", "  text gauge", "}");
   const scene = (name: string, ...body: string[]) => ["", `scene ${name}`, ...body.map((line) => `  ${line}`), "end"];
   const STORY = lines(
     ...scene("start", "Hi."),
@@ -267,7 +267,7 @@ describe("the statements a change to the views evaluates (#3452)", () => {
 
   test("after an element is renamed are the ones that asked about its old or its new name", () => {
     const { compiler, compile, edit } = project({ [MAIN]: STORY, [OTHER]: VIEW });
-    const missing = (program: SparkProgram) => reportsIn(program, MAIN).filter(({ message }) => message.includes("No view element")).map(({ at }) => at);
+    const missing = (program: SparkProgram) => reportsIn(program, MAIN).filter(({ message }) => message.includes("No layout element")).map(({ at }) => at);
     const before = missing(compile());
     const after = missing(edit(OTHER, "text clock", "text dial"));
     expect([before, after]).toEqual([["10:3"], ["6:3"]]);

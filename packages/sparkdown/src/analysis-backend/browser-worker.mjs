@@ -6,7 +6,7 @@ async function initialize() {
   const response = await fetch(new URL("manifest.json", base));
   if (!response.ok) throw Error("Cannot load analysis manifest");
   const manifest = await response.json();
-  if (manifest.abi !== 1 || manifest.source !== "7d5f73364fdbbaa984fa545071630eba73cfea98" || manifest.compiler !== "Emscripten 4.0.10")
+  if (manifest.abi !== 2 || manifest.source !== "7d5f73364fdbbaa984fa545071630eba73cfea98" || manifest.compiler !== "Emscripten 4.0.10")
     throw Error("Analysis artifact provenance mismatch");
   let wasmBinary;
   for (const name of ["backend.js", "backend.wasm"]) {

@@ -157,7 +157,7 @@ async function advanceBeat(
 describe("composeRemovals registers ownStyleBend on layout swaps (#3746)", () => {
   test("Action -> LED layout swap with (@hide) and layout transition holds typed text until box morph completes", async () => {
     const source = `define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 define typewriter.led {
@@ -179,11 +179,11 @@ screen textbox {
   }
 }
 
-view action in textbox {
+layout action in textbox {
   action #clear { text }
 }
 
-view led in textbox {
+layout led in textbox {
   led #clear { text }
 }
 
@@ -256,7 +256,7 @@ end
 
   test("Action -> LED layout swap with (@hide) and no layout transition still registers ownStyleBend in composeRemovals", async () => {
     const source = `define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 define typewriter.led {
@@ -278,11 +278,11 @@ screen textbox {
   }
 }
 
-view action in textbox {
+layout action in textbox {
   action #clear { text }
 }
 
-view led in textbox {
+layout led in textbox {
   led #clear { text }
 }
 
@@ -346,7 +346,7 @@ end
 
   test("Action -> Display instant text with (@initial) waits to arrive until composeRemovals box morph completes", async () => {
     const source = `define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 define typewriter.display {
@@ -368,11 +368,11 @@ screen textbox {
   }
 }
 
-view action in textbox {
+layout action in textbox {
   action #clear { text }
 }
 
-view display in textbox {
+layout display in textbox {
   display #clear { text }
 }
 
@@ -456,7 +456,7 @@ end
 
   test("mixed-phase condition change on endCompose #1 and composeRemovals emits a single ui/style-images request", async () => {
     const source = `define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 define character.BUNNY {
@@ -482,11 +482,11 @@ screen textbox {
   }
 }
 
-view action in textbox {
+layout action in textbox {
   action #clear { text }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
 }
 

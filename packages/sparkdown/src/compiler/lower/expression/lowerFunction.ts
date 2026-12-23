@@ -38,6 +38,8 @@ import type { LuauAstUnit, LuauSyntaxError } from "../../typecheck/bridge/readLu
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
+  admitsNil,
+  bindingName,
   functionBindings,
   mayAnswerDeclaration,
   rootDeclarationAnswer,
@@ -45,9 +47,9 @@ import {
   rootLocalAnswer,
   rootSlotName,
   syntheticId,
-  VARARGS_LOCAL_NAME,
   type FunctionBinding,
 } from "../luau/functionBindings";
+import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { reportErasedConstErrors } from "../luau/publishesConst";
 import { Location, Position } from "../../typecheck/luau/Location";
 import { lineIndexFor } from "../../typecheck/bridge/luauDocumentCache";
@@ -56,6 +58,7 @@ import { isReadLuau, storyStoreOf } from "../../typecheck/bridge/LuauUnitNodes";
 import type { LowerContext, SiblingSubFlowInfo } from "../context";
 import { lowerStatements } from "../lower";
 import { rawContext } from "../memo/recordingContext";
+import { definePropertyReads } from "../define/defineLocals";
 import { defineMethodReads } from "../define/defineMethods";
 import { alternatorPartsAst, alternatorScopesOf } from "../display/alternators";
 import {
@@ -63,6 +66,7 @@ import {
   enclosingNode,
   getFunctionBodyContent,
   nodeAfterAttributes,
+  nodeBeginsAt,
   offsetAt,
   rangeOf,
   readBlockAst,
@@ -75,7 +79,7 @@ import {
   closeFunctionBody,
   openFunctionBody,
 } from "../memo/statementShape";
-import { recordCaptureRead, scopeDeclaredLocals } from "./bindings";
+import { readsLocalAt, recordCaptureRead, scopeDeclaredLocals } from "./bindings";
 
 const FUNCTION_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "LuauFunctionDeclarationName",
@@ -96,7 +100,23 @@ function functionNode(
 ): SyntaxNode | null {
   const attributed = nodeAfterAttributes(func, source, FUNCTION_NODES, ctx);
   if (attributed !== undefined) return attributed;
-  return enclosingNode(source, offsetAt(func.location.begin, ctx), FUNCTION_NODES);
+  const at = offsetAt(func.location.begin, ctx);
+  const node = enclosingNode(source, at, FUNCTION_NODES);
+  return node && nodeBeginsAt(node, at, ctx) ? node : null;
+}
+
+function reportUnreadFunction(
+  func: AstExprFunction,
+  source: LuauSource,
+  ctx: LowerContext,
+): void {
+  const { from, to } = rangeOf(func.location, ctx);
+  if (source.errors.some((error) => offsetAt(error.location.begin, ctx) <= to)) return;
+  ctx.diagnostics?.push({
+    message: "This function cannot run here: its line is not read as a function.",
+    severity: ErrorType.Error,
+    source: makeSource(from, from + "function".length, ctx),
+  });
 }
 
 export function parameterNames(func: AstExprFunction): string[] {
@@ -192,9 +212,11 @@ export function reportReadingErrors(
 }
 
 export function functionArguments(func: AstExprFunction): Argument[] {
-  const args = func.args.map(
-    (arg) => new Argument(new Identifier(arg.name), false, false),
-  );
+  const args = func.args.map(({ name, annotation }) => {
+    const arg = new Argument(new Identifier(bindingName(name)), false, false);
+    arg.admitsNil = admitsNil(annotation);
+    return arg;
+  });
   if (func.vararg) {
     args.push(
       new Argument(new Identifier(VARARGS_LOCAL_NAME), false, false, true),
@@ -285,11 +307,11 @@ const STDLIB_NAMES_FOR_FREE_VAR_SCAN: ReadonlySet<string> = new Set([
   "coroutine", "debug", "task", "buffer",
   "count", "lang", "plural", "system",
   "_G", "_VERSION",
-  "assert", "collectgarbage", "error", "gcinfo", "getfenv",
+  "assert", "collectgarbage", "display", "error", "gcinfo", "getfenv",
   "getmetatable", "ipairs", "loadstring", "newproxy", "next",
   "pairs", "pcall", "print", "rawequal", "rawget", "rawlen", "rawset",
   "require", "select", "setfenv", "setmetatable", "tonumber",
-  "tostring", "type", "typeof", "unpack", "xpcall",
+  "tostring", "type", "typeof", "unpack", "warn", "xpcall",
   "true", "false", "nil",
 ]);
 
@@ -482,6 +504,11 @@ export function freeVariables(
       for (const define of defines) {
         for (const name of defineMethodReads(define, ctx)) {
           if (!bindsAt(name, define.from)) recordFreeReadAt(state, name, define.from);
+        }
+        for (const name of definePropertyReads(define, ctx)) {
+          if (!bindsAt(name, define.from) && (unscoped || readsLocalAt(name, ctx, define.from))) {
+            recordFreeReadAt(state, name, define.from);
+          }
         }
       }
     }
@@ -772,7 +799,10 @@ export function lowerFunctionExpression(
     return null;
   }
   const node = functionNode(func, source, ctx);
-  if (!node) return null;
+  if (!node) {
+    reportUnreadFunction(func, source, ctx);
+    return null;
+  }
   const headerName = findHeaderName(node);
   if (headerName) {
     if (!followsLineEndingComma(node, ctx)) {

@@ -19,6 +19,7 @@ import {
   luauTypeOf,
 } from "./StdLib";
 import { arrangeArgsFor, callNativeFunction, callValueAsFunction, callVariableTarget, captureParts, captureString, captureTag, extractClosureTarget, indexValue, isFunctionReference, readMetamethod, normalizeLuauCallArgs, oneValue, openVariablePointer, packTuple, popLuauCondition, pushStdLibResult, keepLegacyRootBinding, readVariable, rootGlobalPointer, rootSlotPointer, sequenceShuffleIndex, shortCircuitDecides, spreadCallArgs, storeIndex, tableFromPairs, tryInvokeStdLibMarkerValue, unpackTuple, type FunctionTarget } from "./evaluation";
+import { authoredLocation } from "../program/runDocument";
 import { StepLimitExceeded } from "../program/StepLimitExceeded";
 import { StoryException, luauRuntimeError } from "./StoryException";
 import { StringBuilder } from "./StringBuilder";
@@ -108,6 +109,7 @@ import {
   opOf,
 } from "../program/ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "../program/ProgramRoot";
+import type { Diagnostic } from "../vm/Diagnostic";
 import {
   START_FLOW_NAME,
   SymbolKind,
@@ -500,7 +502,9 @@ export class ProgramStory {
     if (!this._declarationsCarried) {
       return;
     }
-    const run = new ProgramStory(this.root, { context: this.context });
+    const run = this.context.silenced(
+      () => new ProgramStory(this.root, { context: this.context }),
+    );
     this._state.variablesState.AdoptDeclared(run.variablesState.Declared);
     this._declarationsCarried = false;
   }
@@ -998,6 +1002,10 @@ export class ProgramStory {
     return this._state.currentWarnings;
   }
 
+  warningsSinceLog(): Diagnostic[] {
+    return [];
+  }
+
   get hasError(): boolean {
     return this._state.hasError;
   }
@@ -1400,6 +1408,7 @@ export class ProgramStory {
     fnValue: AbstractValue,
     args: AbstractValue[],
     counted = true,
+    maxSteps = 100000,
   ): {
     ok: boolean;
     values: AbstractValue[];
@@ -1417,7 +1426,7 @@ export class ProgramStory {
           errorMessage: "pcall: variable pointer references unresolved variable",
         };
       }
-      return this.CallLuauFunctionProtected(resolved, args, counted);
+      return this.CallLuauFunctionProtected(resolved, args, counted, maxSteps);
     }
 
     const state = this._state;
@@ -1464,7 +1473,7 @@ export class ProgramStory {
           for (let i = 0; i < callArgs.length; i++) state.PopEvaluationStack();
           const callHandler = readMetamethod(this, fnValue, "__call");
           if (callHandler != null && !(callHandler instanceof NullValue)) {
-            return this.CallLuauFunctionProtected(callHandler, [fnValue, ...args], this.countsMetamethods);
+            return this.CallLuauFunctionProtected(callHandler, [fnValue, ...args], this.countsMetamethods, maxSteps);
           }
           return {
             ok: false,
@@ -1492,7 +1501,6 @@ export class ProgramStory {
       }
       this.EnterFunction(target, counted);
 
-      const MAX_STEPS = 100000;
       const firstStep = this.stepCount;
       while (
         state.callStack.elements.length > suspended.depth &&
@@ -1514,7 +1522,7 @@ export class ProgramStory {
           errs.length = savedErrorCount;
           break;
         }
-        if (this.stepCount - firstStep > MAX_STEPS) {
+        if (this.stepCount - firstStep > maxSteps) {
           trappedError =
             "pcall: callback exceeded step limit (possible infinite loop)";
           break;
@@ -1776,7 +1784,7 @@ export class ProgramStory {
     }
   }
 
-  protected runningAddress(): number | undefined {
+  runningAddress(): number | undefined {
     const running = this._running;
     const chunk = running?.sequence.arrays.chunks[running.entry];
     return running && chunk ? addressOf(chunkId(chunk), running.offset) : undefined;
@@ -3475,11 +3483,12 @@ export class ProgramStory {
       anchor === ANCHOR_STATEMENT
         ? this.root.lineOf(sequence, entry)
         : this.root.blockEndLine(sequence, entry, anchor);
-    return {
-      file: debugFileName(sequence.uri) ?? "",
+    const { uri, startLine, endLine } = authoredLocation({
+      uri: sequence.uri,
       startLine: base + lineRowField(chunk, row, 2),
       endLine: base + lineRowField(chunk, row, 4),
-    };
+    });
+    return { file: debugFileName(uri) ?? "", startLine, endLine };
   }
 
   protected _running: RunningInstruction | null = null;

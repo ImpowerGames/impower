@@ -20,7 +20,7 @@ define theme.dusk {
   __tint = "blue"
 }
 
-view main {
+layout main {
   column.card #__gutter=20px {
     text "Score" #padding="var(__gutter, 8px)"
   }
@@ -53,7 +53,7 @@ const hoverAt = async (text: string, needle: string, offsetInNeedle: number) => 
 
 describe("custom property and theme names complete (I-3339)", () => {
   it("after # on a view element", () => {
-    const found = labels(`view hud {\n  column #__| {\n  }\n}\n`);
+    const found = labels(`layout hud {\n  column #__| {\n  }\n}\n`);
     expect(found).toEqual(expect.arrayContaining(EXPECTED));
     expect(found.every((label) => label.startsWith("__"))).toBe(true);
   });
@@ -65,7 +65,7 @@ describe("custom property and theme names complete (I-3339)", () => {
   });
 
   it("inside var( in an inline prop value", () => {
-    expect(labels(`view hud {\n  column #padding="var(__|)" {\n  }\n}\n`)).toEqual(expect.arrayContaining(EXPECTED));
+    expect(labels(`layout hud {\n  column #padding="var(__|)" {\n  }\n}\n`)).toEqual(expect.arrayContaining(EXPECTED));
   });
 
   it("at the start of a style key", () => {
@@ -115,8 +115,37 @@ describe("custom property and theme names complete (I-3339)", () => {
     expect(accept(source, item).text).toBe(`define style.panel {\n  background_color = "var(__theme_color_sky40)"\n}\n`);
   });
 
+  it.each([
+    ["the element's string", `layout hud {\n  button "Go"\n    #__|\n}\n`],
+    ["the element's class", `layout hud {\n  column\n    .wide\n    #__| {\n  }\n}\n`],
+    ["a prop with a braced value", `layout hud {\n  button "Go" @click={ x = 1 } #__|\n}\n`],
+  ])("after # on an element, following %s (I-580)", (_, source) => {
+    const found = labels(source);
+    expect(found).toEqual(expect.arrayContaining(EXPECTED));
+    expect(found.every((label) => label.startsWith("__"))).toBe(true);
+  });
+
+  it("replaces the whole name on a line that continues an element (I-580)", () => {
+    const source = `layout hud {\n  column\n    #__gut|ter=20px {\n  }\n}\n`;
+    const item = completeAt(source, program).find((candidate) => candidate.label === "__gutter")!;
+    expect(accept(source, item).text).toBe(`layout hud {\n  column\n    #__gutter=20px {\n  }\n}\n`);
+  });
+
+  it("completes a name with an accented letter after # (I-580)", () => {
+    const accented = compile(`define style.card {\n  __größe = "4px"\n}\n`);
+    const source = `layout hud {\n  column #__grö| {\n  }\n}\n`;
+    expect(completeAt(source, accented).map((item) => String(item.label))).toEqual(["__größe"]);
+  });
+
+  it.each([
+    ["a condition", `layout hud {\n  if ready then #__|\n  end\n}\n`],
+    ["no element", `layout hud {\n  #__|\n}\n`],
+  ])("offers no custom property after # following %s (I-580)", (_, source) => {
+    expect(labels(source)).not.toContain("__accent");
+  });
+
   it("offers no custom property after a plain #", () => {
-    expect(labels(`view hud {\n  column #| {\n  }\n}\n`)).not.toContain("__accent");
+    expect(labels(`layout hud {\n  column #| {\n  }\n}\n`)).not.toContain("__accent");
   });
 });
 
@@ -138,7 +167,7 @@ describe("custom property and theme names hover (I-3339)", () => {
   });
 
   it("names a theme size set after # with its kind and value", async () => {
-    const text = `${PROJECT}view hud {\n  column #__theme_size_gutter=20px {\n  }\n}\n`;
+    const text = `${PROJECT}layout hud {\n  column #__theme_size_gutter=20px {\n  }\n}\n`;
     const value = await hoverAt(text, "#__theme_size_gutter", 4);
     expect(value).toContain("theme");
     expect(value).toContain("size");

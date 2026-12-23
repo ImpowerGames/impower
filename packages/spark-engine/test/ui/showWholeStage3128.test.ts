@@ -39,7 +39,7 @@ define image.sky {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 screen textbox {
@@ -48,7 +48,7 @@ screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   speakername #clear { text }
   dialogue #clear {
     stroke
@@ -65,7 +65,7 @@ end
 `;
 
 const HELD = (props: string) => `define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 define character.ada {
@@ -88,11 +88,11 @@ screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
 }
 
-view phone in textbox {
+layout phone in textbox {
   thread {
     stream ${props} {
       template.dialogue.bubble #variant=receive { text }
@@ -623,7 +623,7 @@ define image.new_picture {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 screen textbox {
@@ -633,7 +633,7 @@ ${holders ? "    picture { image }\n" : ""}    slot
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
 }
 ${holders ? "\ndefine style.frame {\n  transition = \"layout 0.2s\"\n}\n" : ""}
@@ -664,7 +664,7 @@ define image.hovered {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 screen textbox {
@@ -677,7 +677,7 @@ screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
 }
 
@@ -706,7 +706,7 @@ define image.new_picture {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 screen textbox {
@@ -717,7 +717,7 @@ screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
 }
 
@@ -749,14 +749,14 @@ define image.first_picture {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 screen textbox {
   frame { slot }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
   cast {
     template.actor {
@@ -775,11 +775,11 @@ scene start
 end
 `;
 
-const HUD = `view main {
+const HUD = `layout main {
   textbox { dialogue #clear { text } }
 }
 
-view hud {
+layout hud {
   hud_label { text "HUD" }
 }
 
@@ -799,14 +799,14 @@ define image.portrait_asset {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 screen textbox {
   frame { slot }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
   cast { template.actor { portrait { image } } }
 }
@@ -827,7 +827,7 @@ define image.landscape {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 screen textbox {
@@ -837,7 +837,7 @@ screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
   cast { template.actor { dialogue { text } } }
 }

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { SparkdownCompiler as SparkdownCompilerType } from "../../src/compiler/SparkdownCompiler";
 
 const URI = "inmemory:///main.sd";
-const WARNING = "'color' is a reserved builtin type";
+const WARNING = "'script' is a reserved builtin type";
 
 type CompilerModule = typeof import("../../src/compiler/SparkdownCompiler");
 
@@ -37,25 +37,25 @@ function warnings(compiler: SparkdownCompilerType): string[] {
 describe("builtin type names come from the lowering context", () => {
   test("a prelude compiler lowered through updateDocument warns before any compile has run", () => {
     const compiler = newCompiler(true);
-    setText(compiler, "store color = 1\n", 2);
+    setText(compiler, "store script = 1\n", 2);
     expect(warnings(compiler).some((m) => m.includes(WARNING))).toBe(true);
   });
 
   test("a compiler without the prelude never warns, even after another compiled the prelude", () => {
     const without = newCompiler(false);
-    setText(without, "store color = 1\n", 2);
+    setText(without, "store script = 1\n", 2);
     expect(warnings(without).some((m) => m.includes(WARNING))).toBe(false);
 
     const withPrelude = newCompiler(true);
-    setText(withPrelude, "store color = 1\n", 2);
+    setText(withPrelude, "store script = 1\n", 2);
     expect(warnings(withPrelude).some((m) => m.includes(WARNING))).toBe(true);
 
-    setText(without, "store color = 2\n", 3);
+    setText(without, "store script = 2\n", 3);
     expect(warnings(without).some((m) => m.includes(WARNING))).toBe(false);
   });
 
   test("switching useBuiltinsPrelude on an unchanged document relowers it", () => {
-    const compiler = newCompiler(false, "store color = 1\n");
+    const compiler = newCompiler(false, "store script = 1\n");
     expect(warnings(compiler).some((m) => m.includes(WARNING))).toBe(false);
     compiler.configure({ useBuiltinsPrelude: true } as never);
     expect(warnings(compiler).some((m) => m.includes(WARNING))).toBe(true);
@@ -70,12 +70,12 @@ describe("builtin type names come from the lowering context", () => {
         ([params]) => (params as { textDocument: { uri: string } }).textDocument.uri === "file:///__builtins__.sd",
       ).length;
     try {
-      const first = newCompiler(true, "store color = 1\n");
+      const first = newCompiler(true, "store script = 1\n");
       expect(preludeCompiles()).toBe(0);
-      setText(first, "store color = 2\n", 2);
+      setText(first, "store script = 2\n", 2);
       expect(warnings(first).some((m) => m.includes(WARNING))).toBe(true);
       expect(preludeCompiles()).toBe(1);
-      const second = newCompiler(true, "store color = 1\n");
+      const second = newCompiler(true, "store script = 1\n");
       expect(warnings(second).some((m) => m.includes(WARNING))).toBe(true);
       expect(preludeCompiles()).toBe(1);
     } finally {

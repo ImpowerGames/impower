@@ -15,7 +15,7 @@ end
 `;
 
 const ARROW_STORY = `define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 define typewriter.action {
@@ -33,7 +33,7 @@ screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
 }
 

@@ -171,6 +171,9 @@ export const luauNameAtStart = (text: string): string | undefined => LUAU_NAME_A
 
 export const isLuauName = (text: string): boolean => LUAU_NAME_WHOLE.test(text);
 
+export const luauKeyText = (key: string): string =>
+  isLuauName(key) && !RESERVED.has(key) ? key : `[${quoteLuauString(key)}]`;
+
 export const quoteLuauString = (s: string) =>
   `"${s.replace(/[\\"\n\r\t\u0000-\u001f]/g, (c) =>
     c === "\\"
@@ -261,6 +264,8 @@ export type NameSet = Pick<ReadonlySet<string>, "has">;
 export const NO_NAMES: NameSet = { has: () => false };
 
 export const VIEW_STRUCT_TYPE = "view";
+
+export const structTypeKeyword = (type: string): string => (type === VIEW_STRUCT_TYPE ? "layout" : type);
 
 const typeNameSets = new WeakMap<object, NameSet>();
 

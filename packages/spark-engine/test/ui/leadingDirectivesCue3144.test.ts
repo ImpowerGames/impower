@@ -16,7 +16,7 @@ async function finishLine(h: Harness) {
 }
 
 const STORY = (line: string) => `define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 define character.ada {
@@ -35,7 +35,7 @@ screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
   dialogue.angry #clear { text }

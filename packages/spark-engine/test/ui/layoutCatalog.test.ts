@@ -18,7 +18,7 @@ function catalogOf(source: string, context: LayoutCatalogContext = {}) {
   };
 }
 
-const BOX = (mark = "") => `view room {
+const BOX = (mark = "") => `layout room {
   box {
     title${mark} { text }
     row {
@@ -57,14 +57,14 @@ describe("LayoutCatalog", () => {
   });
 
   test("a layout whose element shares its name gets a root name of its own", () => {
-    const { catalog } = catalogOf(`view menu {
+    const { catalog } = catalogOf(`layout menu {
   menu { text "a" }
 }
-view plain {
+layout plain {
   text "b"
 }
 `);
-    expect(catalog.layoutRootName("menu")).toBe("viewmenu");
+    expect(catalog.layoutRootName("menu")).toBe("layoutmenu");
     expect(catalog.layoutRootName("plain")).toBe("plain");
     expect(catalog.layoutHolds("menu", ["menu"])).toBe(true);
     expect(catalog.layoutHolds("plain", ["menu"])).toBe(false);
@@ -102,10 +102,10 @@ view plain {
 screen window {
   frame { slot }
 }
-view room in window {
+layout room in window {
   mark()
 }
-view bare {
+layout bare {
   text "y"
 }
 `,

@@ -10,7 +10,7 @@ import {
 const PRESENCE = "data-presence";
 
 const SOURCE = `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 
 define image.SPRITE {
@@ -30,7 +30,7 @@ define style.action {
   (@hide) { opacity = 0 }
 }
 
-view main {
+layout main {
   portrait #clear {
     image
   }
@@ -308,7 +308,7 @@ describe("a line that makes an element arrive (#2739)", () => {
 });
 
 const BESIDE = (stream: boolean) => `define config.ui {
-  views_initial = { ${stream ? '"textstream"' : ""} }
+  layouts_initial = { ${stream ? '"textstream"' : ""} }
 }
 
 define image.SPRITE {
@@ -332,7 +332,7 @@ define style.action {
   (@hide) { opacity = 0 }
 }
 
-view main {
+layout main {
   portrait #clear {
     image
   }
@@ -341,7 +341,7 @@ view main {
   }
 }
 
-view menu {
+layout menu {
   panel {
     text "Menu"
   }
@@ -606,7 +606,7 @@ describe("a stream entry arriving with its line (#2739)", () => {
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   thread {
     stream {
       template.dialogue.bubble { text }

@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { compileProject, labelsAt } from "./completionHarness";
 
-const PROJECT = `view home {
+const PROJECT = `layout home {
   home_page { text "Home" }
 }
 
@@ -65,7 +65,7 @@ describe("hover on screen", () => {
     const text = "screen menu {\n  panel { slot }\n}\n";
     const hover = await hoverAt(text, 2);
     expect(hover?.marked).toBe("screen");
-    expect(hover?.value).toContain("stay on screen while any of its views is open");
+    expect(hover?.value).toContain("stay on screen while any of its layouts is open");
     expect(hover?.value).toContain("`slot`");
   });
 });
@@ -77,7 +77,7 @@ describe("write targets in a screen's body", () => {
   slot
 }
 
-view home in menu {
+layout home in menu {
   home_page
 }
 
@@ -91,7 +91,7 @@ end
   });
 
   test("an element a view holds is offered as a write target", () => {
-    const project = `view home {
+    const project = `layout home {
   caption { text }
 }
 

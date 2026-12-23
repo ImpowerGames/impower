@@ -68,7 +68,7 @@ describe("builtins.sd 1920x1080 px migration and config.ui scaling defaults (#37
       lg: 1536,
       xl: 1920,
     });
-    expect((program.context?.["style"] as any)?.views?.text_size).toBe("24px");
+    expect((program.context?.["style"] as any)?.layouts?.text_size).toBe("24px");
   });
 });
 
@@ -159,7 +159,7 @@ describe("static config.ui scaling validation (#3718)", () => {
       "  reference_resolution {",
       "    width = 0",
       "    height = -1080",
-      "    nested {",
+      "    declare nested {",
       "      width = 0",
       "    }",
       "  }",

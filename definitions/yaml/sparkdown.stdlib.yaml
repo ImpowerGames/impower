@@ -27,7 +27,7 @@ functions:
   math.sqrt: { arity: 1, pure: true, params: [ number ] }
   math.tan: { arity: 1, pure: true, params: [ number ] }
   math.tanh: { arity: 1, pure: true, params: [ number ] }
-  plural.category: { arity: 1 }
+  plural.category: { arity: variadic, minArgs: 1 }
   math.random: { arity: variadic }
   math.randomseed: { arity: variadic, minArgs: 1, params: [ number ] }
   count.choices: { arity: 0 }
@@ -48,9 +48,9 @@ functions:
   rawequal: { arity: 2, params: [ any, any ] }
   rawlen: { arity: 1, validatesArgs: true }
   print: { arity: variadic }
+  warn: { arity: variadic }
   display: { arity: variadic }
   __unjoined: { arity: 0 }
-  log: { arity: variadic }
   setmetatable: { arity: 2, params: [ table, "nil or table" ] }
   getmetatable: { arity: 1, params: [ any ] }
   newproxy: { arity: variadic }
@@ -162,6 +162,8 @@ functions:
   utf8.nfdnormalize: { arity: 1 }
   debug.traceback: { arity: variadic }
   debug.info: { arity: 2, params: [ any, string ] }
+  debug.console.open: { arity: 0 }
+  debug.console.close: { arity: 0 }
   assert: { arity: variadic }
 constants:
   - math.pi

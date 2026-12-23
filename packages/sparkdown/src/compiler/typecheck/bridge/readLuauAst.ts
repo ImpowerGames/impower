@@ -6,11 +6,13 @@ import {
   AstExprConstantNumber,
   AstExprConstantString,
   AstExprError,
+  AstExprFunction,
   AstExprGlobal,
   AstExprIndexName,
   AstExprUnary,
   QuoteStyle,
   UnaryOp,
+  type AstLocal,
 } from "../luau/Ast";
 import { Location, type Position } from "../luau/Location";
 import { LuauParserState } from "./LuauParserState";
@@ -46,6 +48,7 @@ import { parseLoneExpression } from "./readLuauExpressions";
 export { LuauDocumentCache } from "./luauDocumentCache";
 export { readsNoTokens, skipComment } from "./luauLexUtils";
 export {
+  ERROR_NAME,
   statementAt,
   type LuauAstUnit,
   type LuauAstUnits,
@@ -293,6 +296,20 @@ export function readLuauMethod(
     });
   readWithoutName(node);
   return parseLoneTokens(tokenizer, documentText, index);
+}
+
+export function readLuauParameters(
+  node: SyntaxNodeLike,
+  documentText: string,
+  cache?: LuauDocumentCache,
+): readonly AstLocal[] {
+  const index = lineIndexFor(documentText, cache);
+  const tokenizer = new LuauTokenizer(documentText, index);
+  tokenizer.synthetic("keyword", "function", node.from, true);
+  tokenizer.read(node);
+  tokenizer.synthetic("keyword", "end", node.to);
+  const { expr } = parseLoneTokens(tokenizer, documentText, index);
+  return expr instanceof AstExprFunction ? expr.args : [];
 }
 
 export function readLuauStatements(

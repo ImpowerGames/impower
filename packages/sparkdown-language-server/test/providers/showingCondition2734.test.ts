@@ -7,13 +7,13 @@ import { complete } from "./completionHarness";
 
 const MAIN = "file:///proj/main.sd";
 
-const VIEWS = `view hud {
+const VIEWS = `layout hud {
   frame {
     text "HUD"
   }
 }
 
-view panel {
+layout panel {
   nameplate {
     text
   }
@@ -53,7 +53,7 @@ const showingWarnings = (text: string) =>
 describe("@showing(name) names a view or an element (#2734)", () => {
   it("warns on a name that is no view and no element", () => {
     expect(showingWarnings(styled("nmae"))).toEqual([
-      { message: "No view or element is named `nmae`.", line: 13, from: 12, to: 16 },
+      { message: "No layout or element is named `nmae`.", line: 13, from: 12, to: 16 },
     ]);
   });
 
@@ -161,7 +161,7 @@ define style.frame {
 describe("@showing(name) takes a name with @ alternates (#2734)", () => {
   it("does not warn on a view named with an alternate", () => {
     expect(
-      showingWarnings(`view menu@pause {
+      showingWarnings(`layout menu@pause {
   badge@night {
     text "Status"
   }
@@ -192,7 +192,7 @@ define style.frame {
     const program = compile(source.replace("@1", "hud"));
     const { items, labels } = complete(source, { program });
     expect(labels).toEqual(expect.arrayContaining(["hud", "panel", "frame", "nameplate", "text", "action", "textbox"]));
-    expect(items.find((item) => item.label === "hud")?.labelDetails?.description).toBe("view");
+    expect(items.find((item) => item.label === "hud")?.labelDetails?.description).toBe("layout");
     expect(items.find((item) => item.label === "frame")?.labelDetails?.description).toBe("element");
   });
 
@@ -209,7 +209,7 @@ define style.frame {
       { line: 13, character: 6 },
     );
     expect((hover?.contents as { value: string }).value).toContain(
-      "`@showing(name)` applies while a view or an element named `name` is on screen",
+      "`@showing(name)` applies while a layout or an element named `name` is on screen",
     );
   });
 });

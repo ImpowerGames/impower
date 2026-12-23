@@ -10,7 +10,7 @@ import { documentLine, documentPosition, type LuauUnit, type LuauUnitCheck } fro
 import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "../../src/compiler/typecheck/bridge/LuauUnitNodes";
 import { withMessageLines } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { syntaxErrorEnd } from "../../src/compiler/typecheck/bridge/syntaxErrorRange";
-import { DIAGNOSTIC_ORIGINS, FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
+import { BUILTIN_TYPE_NAME_CODE, DIAGNOSTIC_ORIGINS, DUPLICATE_NAME_CODE, FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
 import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { isPlacementMessage } from "../../src/compiler/syntax/declarationPlacement";
@@ -244,12 +244,13 @@ class PreSliceCompiler extends SparkdownCompiler {
     const diagnostics = Object.fromEntries(
       Object.entries(program.diagnostics ?? {}).map(([uri, list]) => {
         const kept = new Map<string, SparkDiagnostic>();
+        const keyOf = (d: SparkDiagnostic) => `${JSON.stringify(d.range)} ${messageOf(d)}`;
         for (const d of this.ofOneScript) {
-          const key = `${JSON.stringify(d.range)} ${messageOf(d)}`;
-          if (list.includes(d) && !kept.has(key)) kept.set(key, d);
+          if (list.includes(d) && !kept.has(keyOf(d))) kept.set(keyOf(d), d);
         }
+        const copiesLowering = (d: SparkDiagnostic) => d.origin !== undefined && d.code === "SyntaxError" && kept.has(keyOf(d));
         const own = new Set(this.ofOneScript);
-        return [uri, list.filter((d) => !own.has(d) || [...kept.values()].includes(d))];
+        return [uri, list.filter((d) => (own.has(d) ? [...kept.values()].includes(d) : !copiesLowering(d)))];
       }),
     );
     return { ...program, diagnostics };
@@ -267,6 +268,9 @@ class PreSliceCompiler extends SparkdownCompiler {
       for (const [diagnostic, relation] of rules.relations) relations.set(diagnostic, relation);
       const lowered = this._workspace.loweredStatements(scriptUri);
       const lowering = lowered ? loweringDiagnostics(scriptUri, doc, lowered).map((d): SparkDiagnostic => ({ ...d, origin: "parse" })) : [];
+      for (const diagnostic of lowering) {
+        if (diagnostic.code === BUILTIN_TYPE_NAME_CODE) relations.set(diagnostic, { suppressedBy: [DUPLICATE_NAME_CODE] });
+      }
       const tree = this.documents.tree(scriptUri);
       const lints = tree ? scriptLintDiagnostics(scriptUri, doc, tree).map((d): SparkDiagnostic => ({ ...d, origin: "lints" })) : [];
       const fast: FastTierDiagnostics = { diagnostics: marks, relations, luauSyntax: [] };

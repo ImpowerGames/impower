@@ -18,7 +18,7 @@ export interface CorpusInput {
 
 export const CORPUS_INVENTORY: Record<CorpusSource, number> = {
   conformance: 54,
-  typecheck: 851,
+  typecheck: 1740,
   lint: 89,
   autocomplete: 77,
 };
@@ -43,6 +43,18 @@ const LOST_LOOP_REASON =
 const UNREAD_CHARACTER_REASON = "a character Luau has no token for, after a returned name in a scene, gets no syntax error";
 
 export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
+  {
+    input: "typecheck/TypeInfer.refinements.test.cpp/refinements_table_intersection_limits",
+    check: "extent",
+    issue: 3944,
+    reason: "a `for` loop with no `do` leaves its `end` to the enclosing function, which closes one `end` early",
+  },
+  {
+    input: "typecheck/TypeInfer.generics.test.cpp/follow_bound_type_packs_in_generic_type_visitor",
+    check: "incomplete",
+    issue: 3945,
+    reason: "the `...` in `x.n0<A...>(l0)` is left unread",
+  },
   { input: "conformance/native.luau", check: "statements", issue: 1579, reason: LOOP_HEADER_REASON },
   { input: "file/native.luau", check: "statements", issue: 1579, reason: LOOP_HEADER_REASON },
   {
@@ -76,7 +88,7 @@ export interface UnrepresentedForm {
   reason: string;
 }
 
-export const UNREPRESENTED_FORMS: UnrepresentedForm[] = [{ form: /^\s*external\b/, reason: "`external` declares a function the game supplies, and Luau has no such statement" }];
+export const UNREPRESENTED_FORMS: UnrepresentedForm[] = [{ form: /^\s*external(?:[^\S\n]|--\[(=*)\[.*?\]\1\])+[A-Za-z_]\w*\s*\(/, reason: "`external` declares a function the game supplies, and Luau has no such statement" }];
 
 export const UNREPRESENTED_UNITS: UnrepresentedUnit[] = [
   {

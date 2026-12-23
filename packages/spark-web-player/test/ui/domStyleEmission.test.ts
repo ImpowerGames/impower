@@ -25,7 +25,7 @@ describe("style emission", () => {
     content = "New"
   }
 }
-view main {
+layout main {
   box.thumbed
 }
 `);
@@ -45,7 +45,7 @@ view main {
     content = "attr(data-label)"
   }
 }
-view main {
+layout main {
   box.k
 }
 `);
@@ -58,7 +58,7 @@ view main {
   accent_color = "sky60"
   caret_color = "amber60"
 }
-view main {
+layout main {
   box.tinted
 }
 `);
@@ -69,7 +69,7 @@ view main {
 
   test("dialog is hidden until `open`, then becomes a centred scrim", async () => {
     const out = await css(`store shown = false
-view main {
+layout main {
   modal #open={shown} {
     article {
       text "hi"
@@ -86,7 +86,7 @@ view main {
 
   test("@busy lowers to an attribute selector with a spinner", async () => {
     const out = await css(`store busy = true
-view main {
+layout main {
   button "Wait" #aria_busy={busy}
 }
 `);
@@ -127,7 +127,7 @@ view main {
     direction = "normal"
   }
 }
-view main {
+layout main {
   text "x"
 }
 `);
@@ -161,7 +161,7 @@ view main {
     direction = "normal"
   }
 }
-view main {
+layout main {
   text "x"
 }
 `);
@@ -173,11 +173,11 @@ view main {
   });
 
   test("tooltip emits a bubble, a caret, and a hover/focus reveal", async () => {
-    const out = await css(`view main {
+    const out = await css(`layout main {
   text "Abbr." #tooltip="Abbreviation"
 }
 `);
-    const block = out.slice(out.indexOf(".views"));
+    const block = out.slice(out.indexOf(".layouts"));
     const rule = block.slice(0, block.indexOf("\n}\n") + 3);
     expect(rule).toContain("[data-tooltip]");
     expect(rule).toContain("content: attr(data-tooltip);");
@@ -197,7 +197,7 @@ view main {
     letter_spacing = "0.123rem"
   }
 }
-view main {
+layout main {
   box.probe {
     text "x"
   }
@@ -209,18 +209,18 @@ view main {
   });
 
   test("`#tooltip` is written and selected as `data-tooltip`", async () => {
-    const out = await css(`view main {
+    const out = await css(`layout main {
   text "Abbr." #tooltip="Abbreviation"
 }
 `);
-    const block = out.slice(out.indexOf(".views"));
+    const block = out.slice(out.indexOf(".layouts"));
     const rule = block.slice(0, block.indexOf("\n}\n") + 3);
     expect(rule).toContain("[data-tooltip]");
     expect(rule).not.toMatch(/\[tooltip[\]=]/);
   });
 
   test("`list` is bare, `orderedlist` is numbered, `#list-mark` overrides", async () => {
-    const src = `view main {
+    const src = `layout main {
   list {
     item "a"
   }
@@ -266,7 +266,7 @@ view main {
 
   test("controls carry no margin of their own, and take one when asked", async () => {
     const h = createDOMHarness(
-      `view main {
+      `layout main {
   row {
     input #placeholder="a"
     dropdown {
@@ -300,7 +300,7 @@ view main {
   });
 
   test("`> child` selectors compose article sections and joined groups", async () => {
-    const out = await css(`view main {
+    const out = await css(`layout main {
   article {
     header "H"
     text "b"
@@ -327,7 +327,7 @@ view main {
 
   test("the builtin switch has a real thumb that moves when checked", async () => {
     const out = await css(`store on = true
-view main {
+layout main {
   switch #checked={on}
 }
 `);
@@ -345,7 +345,7 @@ view main {
   border_color = "oklch(70% 0.1 200)"
   background_color = "slate30"
 }
-view main {
+layout main {
   box.linky
 }
 `);
@@ -382,7 +382,7 @@ view main {
   stroke = "#ff0000"
   stroke_width = 2
 }
-view main {
+layout main {
   box.shaped
 }
 `);
@@ -398,7 +398,7 @@ view main {
   stroke_width = "calc(1px * 2 * 3)"
   margin = "calc(1px * 2) 4"
 }
-view main {
+layout main {
   box.shaped
 }
 `);

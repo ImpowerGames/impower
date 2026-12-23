@@ -5,7 +5,7 @@ import { STREAM_ENTRY_STATE_DOCS } from "../../src/utils/providers/streamElement
 import { accept, completeAt } from "./braceCompletionHarness";
 import { compileProject } from "./completionHarness";
 
-const SOURCE = `view phone {
+const SOURCE = `layout phone {
   thread {
     stream #replace=run #carry=1 {
       template.dialogue.bubble { text }

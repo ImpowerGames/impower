@@ -119,7 +119,7 @@ async function advanceBeat(
 describe("text waits for style-image box morphs (#3744)", () => {
   test("instant-reveal text (letter_pause = 0) is held until the style-image box morph finishes", async () => {
     const source = `define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 define typewriter.display {
@@ -201,7 +201,7 @@ define character.HERO {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 define morph.box_screen_on {
@@ -221,7 +221,7 @@ screen textbox {
   }
 }
 
-view led in textbox {
+layout led in textbox {
   led #clear { text }
   stream {
     template.item #variant={mode} {
@@ -279,7 +279,7 @@ end
 
   test("an incoming style-image report during compose does not consume the beat's box condition diff before endCompose()", async () => {
     const source = `define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 define typewriter.led {

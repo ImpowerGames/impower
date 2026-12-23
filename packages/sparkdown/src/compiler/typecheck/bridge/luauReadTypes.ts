@@ -28,6 +28,7 @@ export interface TreeNodeRef {
 export interface LuauStatementSource {
   statement: AstStat;
   nodes: TreeNodeRef[];
+  errorsFrom: number;
 }
 
 export interface LuauAstUnit {
@@ -40,11 +41,13 @@ export interface LuauAstUnit {
   header?: TreeNodeRef;
   lines?: number[];
   key?: string;
+  tokenRanges?: Location[];
 }
 
 export interface ReadOptions {
   unitLines?: boolean;
   eofOnNextLine?: boolean;
+  targetName?: string;
 }
 
 export interface LuauAstUnits {

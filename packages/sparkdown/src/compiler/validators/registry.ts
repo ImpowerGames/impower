@@ -16,14 +16,17 @@ import { CONFIG_UI_SCALING } from "./script/configUiScaling";
 import { FRONT_MATTER_TYPECHECK_MODE } from "./script/frontMatterTypecheckMode";
 import { MISPLACED_DECLARATIONS } from "./script/misplacedDeclarations";
 import { OPEN_BLOCKS } from "./script/openBlocks";
+import { OPEN_MARK_IN_TABLE } from "./script/openMarkInTable";
 import { SCENE_STRUCTURE } from "./script/sceneStructure";
 import { START_SCENE_PARAMETERS } from "./script/startSceneParameters";
 import { AT_RULE_LISTS, BREAKPOINTS } from "./statement/atRuleLists";
 import { CLEAR_ANIMATIONS } from "./statement/clearAnimations";
 import { CLEAR_TARGETS } from "./statement/clearTargets";
 import { DEFINE_KINDS } from "./statement/defineKinds";
+import { DEFINITION_PROPERTIES } from "./statement/definitionProperties";
 import { MORPH_CLAUSES } from "./statement/morphClauses";
 import { PICTURE_CYCLES, PICTURE_DEFINES, PICTURE_LOOK, PICTURE_LOOK_FINDINGS, PICTURE_REFERENCES, PICTURE_VOCABULARY } from "./statement/pictureLooks";
+import { UNREFERENCED_COLLISIONS } from "./project/assetCollisions";
 import { ENTRY_TEMPLATES, VIEW_VARIANT_CLAIMS, VIEW_VARIANT_LIMITS, SPEAKER_NAMES, VARIANT_VIEWS } from "./project/viewChecks";
 import { SHOWING_NAMES } from "./statement/showingNames";
 import { START_SCENE, SCENE_DECLARED } from "./statement/startScene";
@@ -49,6 +52,7 @@ import { STRAY_CLAUSES } from "./syntax/strayClauses";
 import { UNNAMED_CLEAR } from "./syntax/unnamedClear";
 import { USING_LINE_FORM } from "./syntax/usingLineForm";
 import { KIND_REACHED, TYPES_OF_NAME } from "./tables/defineKinds";
+import { KNOWN_PROPERTIES, PROPERTY_PATHS, RECURSIVE_TYPES } from "./tables/definitionProperties";
 import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, VIEW_NAMED, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./tables/viewElements";
 import { CLEARS_NO_STREAM, IMAGE_HOLDERS, LINE_VIEW_HOLDS_ELEMENT, REACHED_COMPONENTS, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/viewTrees";
 import { PICTURE_SPEECH, SPEECH_MORPH } from "./tables/pictureSpeech";
@@ -82,6 +86,7 @@ export const SCRIPT_RULES: readonly ScriptRule[] = [
   FRONT_MATTER_TYPECHECK_MODE,
   MISPLACED_DECLARATIONS,
   OPEN_BLOCKS,
+  OPEN_MARK_IN_TABLE,
   SCENE_STRUCTURE,
   START_SCENE_PARAMETERS,
 ];
@@ -92,6 +97,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   CLEAR_ANIMATIONS,
   CLEAR_TARGETS,
   DEFINE_KINDS,
+  DEFINITION_PROPERTIES,
   MORPH_CLAUSES,
   PICTURE_DEFINES,
   PICTURE_REFERENCES,
@@ -105,7 +111,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   WRITE_TARGETS,
 ];
 
-export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_VIEWS, SPEAKER_NAMES, ENTRY_TEMPLATES];
+export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_VIEWS, SPEAKER_NAMES, ENTRY_TEMPLATES, UNREFERENCED_COLLISIONS];
 
 export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES];
 
@@ -131,6 +137,7 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   IMAGE_HOLDERS,
   IMAGE_OWNER,
   KIND_REACHED,
+  KNOWN_PROPERTIES,
   LAYER_NAME,
   VIEW_VARIANT_CLAIMS,
   VIEW_VARIANT_LIMITS,
@@ -141,6 +148,8 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   PICTURE_LOOK_FINDINGS,
   PICTURE_OWNERS,
   PICTURE_SPEECH,
+  PROPERTY_PATHS,
+  RECURSIVE_TYPES,
   REACHED_COMPONENTS,
   RESOLVED_SELECTOR,
   SCENE_DECLARED,

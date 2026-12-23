@@ -1,0 +1,182 @@
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { closeMatchDataOf } from "../../diagnostics/messageFormatting";
+import { type ConfigField, type ConfigValue, readDefine } from "../../lower/define/configDefineReading";
+import { listedKeyframes } from "../../lower/define/definitionShape";
+import type { SourceSpan } from "../../lower/define/structSource";
+import { defineHeader, defineWrittenKindNode, LIST_ITEM, nestedBlocks, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
+import { luauKeyText, quoteLuauString } from "../../syntax/ruleNames";
+import {
+  DiagnosticSeverity,
+  REDUNDANT_DECLARE_CODE,
+  type RedundantDeclareData,
+  UNKNOWN_PROPERTY_CODE,
+  type UnknownPropertyData,
+} from "../../types/diagnosticTypes";
+import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
+import { isRemovedUiSetting } from "../script/configUiScaling";
+import {
+  hasFixedFields,
+  isRecursiveType,
+  knownDefinitionProperties,
+  type KnownDefinitionProperties,
+  knownProperty,
+  type PropertyOwner,
+  suggestedProperty,
+} from "../tables/definitionProperties";
+
+type KeyedField = Exclude<ConfigField, { kind: "item" }>;
+
+interface CheckedDefinition {
+  read: ProjectReadView;
+  type: string;
+  name: string;
+  text: (from: number, to: number) => string;
+  base: number;
+  keepsKeysBesideItems: boolean;
+  outcomes: Outcome[];
+}
+
+const isReportedElsewhere = ({ type, name }: CheckedDefinition, path: readonly string[], key: string): boolean =>
+  hasFixedFields(type) || isRemovedUiSetting(type, name, path, key);
+
+const ownerText = ({ type, name }: PropertyOwner): string =>
+  name === undefined ? type : `${type} \`${name}\``;
+
+const oneOf = (names: readonly string[]): string =>
+  `${names.length > 1 ? "one of " : ""}${names.map((name) => `\`${name}\``).join(", ")}`;
+
+export const DEFINITION_PROPERTIES: StatementValidator<NodeView> = {
+  name: "definition-properties",
+  items: { nodes: ["LuauDefine"] },
+  check(node, read) {
+    const type = defineWrittenKindNode(node)?.text().trim();
+    const name = getDescendent("LuauDefineName", defineHeader(node) ?? node)?.text().trim();
+    if (!type || !name || OWN_KEYWORD_KINDS.has(type) || isRecursiveType(read, type)) return [];
+    if (!knownDefinitionProperties(read, type, name).described) return [];
+    return node.inTree((define, text) => {
+      const reading = readDefine(define, text);
+      const definition: CheckedDefinition = {
+        read,
+        type,
+        name,
+        text,
+        base: define.from - node.from,
+        keepsKeysBesideItems: !("kind" in reading),
+        outcomes: [],
+      };
+      checkLevel(definition, reading.fields, []);
+      return definition.outcomes;
+    });
+  },
+};
+
+function checkLevel(
+  definition: CheckedDefinition,
+  fields: readonly ConfigField[],
+  path: readonly string[],
+  tables: readonly string[] = [],
+): void {
+  const known = knownDefinitionProperties(definition.read, definition.type, definition.name, path);
+  if (!known.described) return;
+  const ignoresKeys = !definition.keepsKeysBesideItems && fields.some((field) => field.kind === "item");
+  for (const field of fields) {
+    if (field.kind === "item") {
+      checkValue(definition, field.value, [...path, "0"], tables.length > 0 ? [...tables, LIST_ITEM] : tables);
+    } else if (!ignoresKeys && !field.key.startsWith("$")) {
+      checkField(definition, field, known, path, tables);
+    }
+  }
+}
+
+function checkField(
+  definition: CheckedDefinition,
+  field: KeyedField,
+  known: KnownDefinitionProperties,
+  path: readonly string[],
+  tables: readonly string[],
+): void {
+  const property = knownProperty(known, definition.type, field.key);
+  if (field.declared) {
+    if (!property || property.ownedHere) return;
+    definition.outcomes.push(redundantDeclare(definition, field, field.declared, property.owner));
+  } else if (!property) {
+    if (!known.open && !isReportedElsewhere(definition, path, field.key)) {
+      definition.outcomes.push(unknownProperty(definition, field, path, tables));
+    }
+    return;
+  }
+  if (field.kind === "field") {
+    const inline = field.value.kind === "table" && field.value.form === "table";
+    checkValue(definition, field.value, [...path, field.key], inline ? [...tables, luauKeyText(field.key)] : tables);
+  }
+}
+
+function checkValue(
+  definition: CheckedDefinition,
+  value: ConfigValue,
+  path: readonly string[],
+  tables: readonly string[],
+): void {
+  const listed = listedKeyframes(definition.type, path, value);
+  if (listed.kind === "table") checkLevel(definition, listed.fields, path, tables);
+}
+
+function redundantDeclare(
+  definition: CheckedDefinition,
+  field: KeyedField,
+  at: SourceSpan,
+  owner: PropertyOwner,
+): Outcome {
+  const data: RedundantDeclareData = {
+    redundantDeclare: { name: field.key },
+    expect: definition.text(at.from, at.to),
+  };
+  return {
+    kind: "diagnostic",
+    from: at.from - definition.base,
+    to: at.to - definition.base,
+    code: REDUNDANT_DECLARE_CODE,
+    severity: DiagnosticSeverity.Warning,
+    message: `Property \`${field.key}\` is already declared by ${ownerText(owner)}; remove \`declare\` to override it.`,
+    data,
+  };
+}
+
+function unknownProperty(
+  definition: CheckedDefinition,
+  { key, keySpan, keyInBrackets, modifiersFrom }: KeyedField,
+  path: readonly string[],
+  tables: readonly string[],
+): Outcome {
+  const { read, type, name, text } = definition;
+  const written = text(keySpan.from, keySpan.to);
+  const modifiers = modifiersFrom === undefined ? "" : text(modifiersFrom, keySpan.from);
+  const suggestion = suggestedProperty(read, type, name, path, key);
+  const suggested = suggestion?.path?.join(".") ?? suggestion?.key;
+  const close = suggestion && !suggestion.path ? [suggestion.key, ...(suggestion.others ?? [])] : [];
+  const placed = suggestion?.blocks ? [nestedBlocks(suggestion.blocks, luauKeyText(suggestion.key))] : close;
+  const [match, ...others] = close.map(keyInBrackets ? quoteLuauString : luauKeyText);
+  const data: UnknownPropertyData = {
+    ...(match === undefined ? {} : closeMatchDataOf(key, match, others)),
+    unknownProperty: {
+      name: key,
+      ...(suggested ? { suggestion: suggested } : {}),
+      ...(tables.length === 0 ? { declareBefore: modifiers } : {}),
+    },
+    expect: written,
+  };
+  const problem = `Cannot add property \`${key}\` to ${type} \`${name}\`.`;
+  const question = placed.length > 0 ? ` Did you mean ${oneOf(placed)}?` : "";
+  const remedy = tables.length
+    ? `write it in a block instead of a table: \`${nestedBlocks(tables, `declare ${luauKeyText(key)} = …`)}\`.`
+    : `write \`declare ${modifiers}${written}\`.`;
+  return {
+    kind: "diagnostic",
+    from: keySpan.from - definition.base,
+    to: keySpan.to - definition.base,
+    code: UNKNOWN_PROPERTY_CODE,
+    severity: DiagnosticSeverity.Warning,
+    message: `${problem}${question} To add it on purpose, ${remedy}`,
+    data,
+  };
+}

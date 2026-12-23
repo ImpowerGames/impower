@@ -162,11 +162,11 @@ export function parseStructBody(
   return evaluate(entries, ctx);
 }
 
-const COMMENT_NAMES: ReadonlySet<string> = nodeNameSet([
+const TEXT_OUTSIDE_KEY_NAMES: ReadonlySet<string> = nodeNameSet([
   "LuauLineComment",
   "LuauBlockComment",
   "LuauDocLineComment",
-  "LuauStructBlockSlashComment",
+  "LuauSparkleStraySlash",
 ]);
 
 interface ElementSegment {
@@ -215,7 +215,7 @@ function elementSegments(entry: StructEntry): ElementSegment[] {
           to: node.to,
           edits: [
             ...attributeRanges(node),
-            ...nodesOutsideAttributes(node, COMMENT_NAMES),
+            ...nodesOutsideAttributes(node, TEXT_OUTSIDE_KEY_NAMES),
             ...classDots(node),
           ],
           value: node,

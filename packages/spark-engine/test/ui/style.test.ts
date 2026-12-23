@@ -26,7 +26,7 @@ define color.accent {
   value = "rgb(10,20,30)"
 }
 
-view main {
+layout main {
   textbox {
     dialogue #clear {
       text

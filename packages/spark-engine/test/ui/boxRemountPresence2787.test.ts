@@ -12,7 +12,7 @@ import { callInStory } from "../harness/gameUnderTest";
 const PRESENCE = "data-presence";
 
 const SOURCE = `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 
 store expanded = true
@@ -24,7 +24,7 @@ define style.dialogue {
   (@hide) { opacity = 0 }
 }
 
-view main {
+layout main {
   if expanded then
     dialogue.first {
       text
@@ -90,7 +90,7 @@ async function collapse(h: UIHarness) {
 describe("a line redelivered to a layout reopened during its beat (#2787)", () => {
   test("keeps typing from the beat's start time instead of finishing at once", async () => {
     const h = createHarness(
-      `view panel {
+      `layout panel {
   action {
     text
   }
@@ -175,7 +175,7 @@ define style.dialogue {
   (@show) { transition_duration = "280ms" }
 }
 
-view main {
+layout main {
   if expanded then
     dialogue.first {
       text

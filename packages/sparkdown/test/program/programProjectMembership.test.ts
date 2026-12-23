@@ -328,11 +328,11 @@ describe("an include line", () => {
 });
 
 describe("declaration order", () => {
-  it("reports a view declared in two scripts, naming both", () => {
+  it("reports a layout declared in two scripts, naming both", () => {
     const UI = `${ROOT}scripts/ui.sd`;
     const program = compileProject({
-      [MAIN]: lines("view hud {", '  text "Main"', "}", "scene start", "  Main.", "end"),
-      [UI]: lines("view hud {", '  text "UI"', "}"),
+      [MAIN]: lines("layout hud {", '  text "Main"', "}", "scene start", "  Main.", "end"),
+      [UI]: lines("layout hud {", '  text "UI"', "}"),
     });
     const errors = Object.entries(program.diagnostics ?? {}).flatMap(
       ([uri, diagnostics]) =>
@@ -375,13 +375,13 @@ describe("declaration order", () => {
     expect(JSON.stringify(program.context?.["component"]?.["badge"])).not.toContain("UI");
   });
 
-  it("keeps a view declared twice in one script as the later declaration, with no report", () => {
+  it("keeps a layout declared twice in one script as the later declaration, with no report", () => {
     const program = compileProject({
       [MAIN]: lines(
-        "view hud {",
+        "layout hud {",
         '  text "First"',
         "}",
-        "view hud {",
+        "layout hud {",
         '  text "Second"',
         "}",
         "scene start",
@@ -444,13 +444,13 @@ describe("declaration order", () => {
     const other = `${ROOT}scripts/${spelled}`;
     const program = compileProject(
       {
-        [MAIN]: lines("view hud {", '  text "Main"', "}", "scene start", "  Main.", "end"),
-        [other]: lines("view hud {", '  text "Other"', "}"),
+        [MAIN]: lines("layout hud {", '  text "Main"', "}", "scene start", "  Main.", "end"),
+        [other]: lines("layout hud {", '  text "Other"', "}"),
       },
       MAIN,
       hosts[host],
     );
-    const message = `View \`hud\` is declared in main.sd and in scripts/${file}. Declare it in one script.`;
+    const message = `Layout \`hud\` is declared in main.sd and in scripts/${file}. Declare it in one script.`;
     expect(reported(program, message)).toEqual([
       [MAIN, 0],
       [other, 0],
@@ -459,9 +459,9 @@ describe("declaration order", () => {
 
   it("registers main's declarations first and then each script's by path", () => {
     const program = compileProject({
-      [MAIN]: lines("view zeta {", '  text "Z"', "}", "scene start", "  Main.", "end"),
-      [`${ROOT}scripts/b.sd`]: lines("view beta {", '  text "B"', "}"),
-      [`${ROOT}scripts/a.sd`]: lines("view alpha {", '  text "A"', "}"),
+      [MAIN]: lines("layout zeta {", '  text "Z"', "}", "scene start", "  Main.", "end"),
+      [`${ROOT}scripts/b.sd`]: lines("layout beta {", '  text "B"', "}"),
+      [`${ROOT}scripts/a.sd`]: lines("layout alpha {", '  text "A"', "}"),
     });
     expect(errorsOf(program)).toEqual([]);
     expect(

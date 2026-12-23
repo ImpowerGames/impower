@@ -30,9 +30,12 @@ const COMMENTS: [string, string][] = [
   ["/* a block\n  of notes */\nHello there.", "Hello there."],
   ["Hello /* a note */ there.", "Hello there."],
   ["Hello /*a note*/ there.", "Hello there."],
+  ["queue | -> a -- a note | b end", "queue | -> a| b end"],
+  ["queue | -> a // a note | b end", "queue | -> a| b end"],
+  ["queue | -> a /* a note */ | b end", "queue | -> a| b end"],
   [
-    "view main {\n  if ok then // a note\n  end\n}",
-    "view main {\n  if ok then\n  end\n}",
+    "layout main {\n  if ok then -- a note\n  end\n}",
+    "layout main {\n  if ok then\n  end\n}",
   ],
   [
     'define style.card {\n  color = "red" -- a note\n}',
@@ -43,8 +46,8 @@ const COMMENTS: [string, string][] = [
     'define style.card {\n  (&[data-label="x"]) {\n    color = "red"\n  }\n}',
   ],
   [
-    "view main {\n  row {\n    // a slash comment\n    text\n  }\n}",
-    "view main {\n  row {\n    text\n  }\n}",
+    "layout main {\n  row {\n    -- a line comment\n    text\n  }\n}",
+    "layout main {\n  row {\n    text\n  }\n}",
   ],
   ["#!/usr/bin/env luau\n& x = 1", "#!/usr/bin/env other\n& x = 1"],
   ["& local x = 1 --[[c]] print(x)", "& local x = 1 print(x)"],
@@ -59,7 +62,7 @@ const COMMENTS: [string, string][] = [
 
 const STRINGS: [string, string][] = [
   ['& s = "a  b"', '& s = "a b"'],
-  ['view a {\n  b = "x  y"\n}', 'view a {\n  b = "x y"\n}'],
+  ['layout a {\n  b = "x  y"\n}', 'layout a {\n  b = "x y"\n}'],
   [
     'define style.card {\n  margin = "4px  8px"\n}',
     'define style.card {\n  margin = "4px 8px"\n}',
@@ -164,32 +167,32 @@ const STRINGS: [string, string][] = [
     'define style.card {\n  (&[data-label="x y"]) {\n  }\n}',
   ],
   [
-    'view main {\n  button primary "Use  it" @click=x\n}',
-    'view main {\n  button primary "Use it" @click=x\n}',
+    'layout main {\n  button primary "Use  it" @click=x\n}',
+    'layout main {\n  button primary "Use it" @click=x\n}',
   ],
   [
-    'view main {\n  text "a {x}  b" #class=big\n}',
-    'view main {\n  text "a {x} b" #class=big\n}',
+    'layout main {\n  text "a {x}  b" #class=big\n}',
+    'layout main {\n  text "a {x} b" #class=big\n}',
   ],
   [
-    "view main {\n  text 'a  b'\n}",
-    "view main {\n  text 'a b'\n}",
+    "layout main {\n  text 'a  b'\n}",
+    "layout main {\n  text 'a b'\n}",
   ],
   [
-    'view main {\n  text "<color=a  b>Hi</color>"\n}',
-    'view main {\n  text "<color=a b>Hi</color>"\n}',
+    'layout main {\n  text "<color=a  b>Hi</color>"\n}',
+    'layout main {\n  text "<color=a b>Hi</color>"\n}',
   ],
   [
-    'view main {\n  text "<shout=a  b>Hi</shout>"\n}',
-    'view main {\n  text "<shout=a b>Hi</shout>"\n}',
+    'layout main {\n  text "<shout=a  b>Hi</shout>"\n}',
+    'layout main {\n  text "<shout=a b>Hi</shout>"\n}',
   ],
   [
-    'view main {\n  text #width="1  2"\n}',
-    'view main {\n  text #width="1 2"\n}',
+    'layout main {\n  text #width="1  2"\n}',
+    'layout main {\n  text #width="1 2"\n}',
   ],
   [
-    'view main {\n  if ok then\n    text "a  b"\n  end\n}',
-    'view main {\n  if ok then\n    text "a b"\n  end\n}',
+    'layout main {\n  if ok then\n    text "a  b"\n  end\n}',
+    'layout main {\n  if ok then\n    text "a b"\n  end\n}',
   ],
   [
     "define character.x {\n  (a  b) = 1\n}",

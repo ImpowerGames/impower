@@ -59,7 +59,7 @@ define character.raffles {
   name = "RAFFLES"
 }
 
-view main {
+layout main {
   stage {
     backdrop { image "black" }
   }
@@ -71,7 +71,7 @@ screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   speakerinfo {
     pip.pip_raffles { text "♠" }
     speakername #clear { text }
@@ -79,11 +79,11 @@ view dialogue in textbox {
   dialogue #clear { text }
 }
 
-view action in textbox {
+layout action in textbox {
   action #clear { text }
 }
 
-view hud in textbox {
+layout hud in textbox {
   stats #clear { text }
 }
 

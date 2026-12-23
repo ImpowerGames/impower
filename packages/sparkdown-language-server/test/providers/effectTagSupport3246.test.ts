@@ -98,6 +98,10 @@ describe("effect tag completion (I-3246)", () => {
   const program = compile(EFFECTS);
   const labels = (source: string) =>
     complete(source, { program, trigger: "<" }).labels;
+  const tagLabels = (source: string) =>
+    complete(source, { program, trigger: "<" })
+      .items.filter((item) => item.textEdit)
+      .map((item) => item.label);
 
   it("offers project and built-in effects after < in a dialogue line", () => {
     const items = labels(`${EFFECTS}scene start\n  ALICE: I feel <@0\nend\n`);
@@ -145,13 +149,13 @@ describe("effect tag completion (I-3246)", () => {
   });
 
   it("offers no effects after < in a Luau region, interpolation, comment or cue position", () => {
-    const inFunction = labels(
+    const inFunction = tagLabels(
       `${EFFECTS}function check(a, b)\n  return a <@0 b\nend\n`,
     );
     expect(inFunction).not.toContain("wobble");
     expect(inFunction).not.toContain("wavy");
 
-    const inInterpolation = labels(
+    const inInterpolation = tagLabels(
       `${EFFECTS}scene start\n  ALICE: {a <@0 b}\nend\n`,
     );
     expect(inInterpolation).not.toContain("wobble");
@@ -226,10 +230,10 @@ describe("effect tag hover (I-3246)", () => {
     expect(value).toContain("0.06");
   });
 
-  it("returns no hover for an unknown tag or built-in formatting tag", async () => {
+  it("returns no effect hover for an unknown tag or built-in formatting tag", async () => {
     const text = `${EFFECTS}scene start\n  ALICE: <bogus>text</bogus> and <b>bold</b>.\nend\n`;
     expect(await hoverAt(text, "<bogus>")).toBe("");
-    expect(await hoverAt(text, "<b>", 1)).toBe("");
+    expect(await hoverAt(text, "<b>", 1)).not.toContain("texteffect");
   });
 });
 
@@ -356,7 +360,9 @@ end
       undefined,
       tagPos,
     );
-    expect(hover).toBeNull();
+    const value = (hover?.contents as { value: string } | undefined)?.value;
+    expect(value).toContain("Strikes the text through.");
+    expect(value).not.toContain("texteffect");
     const defs = getDefinition(
       documents.get(MAIN),
       documents.tree(MAIN),
@@ -368,7 +374,7 @@ end
     const items = complete(`${clashing.replace("<s>struck</s>", "<@0")}`, {
       program,
       trigger: "<",
-    }).labels;
-    expect(items).not.toContain("s");
+    }).items.filter((item) => item.label === "s");
+    expect(items.map((item) => item.labelDetails?.description)).toEqual(["tag"]);
   });
 });
