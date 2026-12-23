@@ -1,5 +1,6 @@
 import { boot, click, holdLines, loadSave, preview, rest, step, stepBack } from "./pictureOpacityPage";
 import { uiScale } from "./playerBoot";
+import { findTargets } from "../../../src/app/managers/BatchPage";
 
 export interface Seen {
   id: string;
@@ -15,6 +16,7 @@ export interface Seen {
   presence: string | null;
   leaving: boolean;
   inert: boolean;
+  clip: string;
 }
 
 export interface Moment {
@@ -51,6 +53,7 @@ function see(el: HTMLElement): Seen {
     presence: el.getAttribute("data-presence"),
     leaving: el.closest("[data-leaving]") != null,
     inert: el.closest("[inert]") != null,
+    clip: style.clipPath,
   };
 }
 
@@ -120,6 +123,13 @@ async function freezeWhenOver(selector: string): Promise<{ x: number; y: number;
 
 const marked = () => document.querySelectorAll("#game-ui [data-leaving]").length;
 
+const named = (target: string) => findTargets(document.querySelector("#game-ui")!, target).map((el) => el.textContent);
+
+async function scrollBy(selector: string, by: number): Promise<void> {
+  elements(selector)[0]!.scrollTop += by;
+  await step(16);
+}
+
 const under = (x: number, y: number): string => String((document.elementFromPoint(x, y)?.closest(".actor") as any)?.__sdId);
 
 (window as unknown as { leavingProbe: unknown }).leavingProbe = {
@@ -132,6 +142,8 @@ const under = (x: number, y: number): string => String((document.elementFromPoin
   freezeWhenOver,
   marked,
   under,
+  named,
+  scrollBy,
   preview,
   stepBack,
   loadSave,

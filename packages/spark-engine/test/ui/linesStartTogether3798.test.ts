@@ -109,6 +109,33 @@ layout main {
 }
 `;
 
+const PANEL = `define config.ui {
+  views_initial = { "main", "panel" }
+}
+
+${fades("panel", "note")}
+
+layout main {
+  caption #clear { text }
+}
+
+layout panel {
+  note #clear { text }
+}
+`;
+
+const NESTED = `${NO_BOX}
+${fades("box")}
+
+layout main {
+  box #clear {
+    text
+    sub { text }
+  }
+  caption #clear { text }
+}
+`;
+
 const playing = (game: Game) => {
   game.context.system.previewing = undefined;
   game.context.system.composeBeats = true;
@@ -339,7 +366,24 @@ describe("a line starts what it removes and what it adds together (#3798)", () =
       }
     });
 
-    test(`one click finishes ${swap.name} that leave and arrive, and the words are whole`, async () => {
+    test(`one click during the typing finishes ${swap.name} that still leave`, async () => {
+      const { h, leaving, line } = await swap.start();
+      h.reset();
+      const coordinator = await play(h, { ...line, end: 1 });
+      await finish(h, "show");
+      await tick(coordinator, 1);
+      expect(typed(h)).toHaveLength(1);
+      expect((h.game.module.ui as any)._beat).toBeUndefined();
+      expect(destroyed(h)).toEqual([]);
+      await click(coordinator);
+      if (swap.removes) {
+        expect(destroyed(h).sort()).toEqual([...leaving].sort());
+      }
+      expect(typed(h).at(-1)?.params.instant).toBe(true);
+      expect((h.game.module.ui as any)._presence[Symbol.iterator]().next().done).toBe(true);
+    });
+
+    test(`one click before the typing finishes ${swap.name} that leave and arrive, and the words are whole`, async () => {
       const { h, leaving, line } = await swap.start();
       h.reset();
       const coordinator = await play(h, line);
@@ -385,6 +429,35 @@ describe("a line starts what it removes and what it adds together (#3798)", () =
     expect(displays.at(-1)).toBe(null);
   });
 
+  test("content that a closing layout holds leaves with the layout", async () => {
+    const h = await open(PANEL);
+    await play(h, { text: { note: letters("Hi."), ...words("One.") } });
+    await settle(h);
+    const [note] = ids(h, "note");
+    const panel = (h.game.module.ui as any)._mountedLayouts.get("panel").element.id as string;
+    h.reset();
+    await play(h, { text: words("Two."), layout: { panel: [{ control: "close", name: "panel" }] } });
+    expect(looks(h.messages)).toContainEqual([panel, "hide"]);
+    expect(looks(h.messages).map(([element]) => element)).not.toContain(note);
+  });
+
+  test("words written inside an element that the same line empties wait until it has left", async () => {
+    const h = await open(NESTED);
+    await play(h, { text: { box: letters("Outer."), sub: letters("Inner."), ...words("One.") } });
+    await settle(h);
+    const [box] = ids(h, "box");
+    h.reset();
+    await play(h, { text: { sub: letters("New."), ...words("Two.") } });
+    expect(looks(h.messages)).toContainEqual([box, "hide"]);
+    const said = () =>
+      wire(h.messages)
+        .filter((m: any) => m?.method === "ui/write-text" && m.params.target === "sub")
+        .map((m: any) => m.params.instructions.map((i: any) => i.text).join(""));
+    expect(said()).toEqual([]);
+    await finish(h, "hide");
+    expect(said().at(-1)).toBe("New.");
+  });
+
   test("a change that no line causes starts both sides in one batch and lifts what leaves", async () => {
     const h = await open(BRANCH);
     await play(h, { text: words("One.") });
@@ -398,7 +471,7 @@ describe("a line starts what it removes and what it adds together (#3798)", () =
     expect(batches).toHaveLength(1);
     expect(effectsOf(batches)).toEqual(
       expect.arrayContaining([
-        { element: plate, presence: "hide", lifts: true },
+        { element: plate, presence: "hide", lifts: true, removed: true },
         { element: ids(h, "badge")[0], presence: "show" },
       ]),
     );

@@ -11,6 +11,7 @@ export const departsTogether = ({ leave, retiring }: Departing): boolean =>
 
 export interface MotionFlags {
   lifts?: true;
+  removed?: true;
   returns?: true;
 }
 
@@ -24,7 +25,7 @@ export const motionFlags = <E extends { id: string }>(
     elements.map((element) => {
       const motion = motions.get(element) ?? {};
       const lifts = presence === "hide" && departsTogether(motion) && !keepsRoom(element);
-      return [element.id, { ...(lifts ? { lifts } : {}), ...(motion.returns ? { returns: true } : {}) }];
+      return [element.id, { ...(lifts ? { lifts } : {}), ...(lifts && motion.retiring ? { removed: true } : {}), ...(motion.returns ? { returns: true } : {}) }];
     }),
   );
 

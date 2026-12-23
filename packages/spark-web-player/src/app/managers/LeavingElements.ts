@@ -9,7 +9,7 @@ import {
   SHOWING_ATTRIBUTE,
 } from "../../../../spark-dom/src/utils/getStyleContent";
 import { PresenceElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
-import { LEAVING_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/leavingCondition";
+import { LEAVING_ATTRIBUTE, REMOVED } from "../../../../sparkle-style-transformer/src/utils/leavingCondition";
 
 const MARKS = [SHOWING_ATTRIBUTE, LINE_VARIANT_ATTRIBUTE, LINE_SPEAKER_ATTRIBUTE, COLOR_SCHEME_ATTRIBUTE];
 
@@ -35,6 +35,8 @@ const INSETS = {
 
 const LAYOUT_UNITS = 64;
 
+const UNCLIPPED = "-100vmax";
+
 const SETTLED_PX = 0.02;
 
 interface Written {
@@ -48,6 +50,7 @@ interface Leaver {
   inert: boolean;
   spot?: LayoutPoint;
   scale?: LayoutPoint;
+  unstacked?: boolean;
   size?: { width: number; height: number };
   fix: LayoutPoint;
   written: Map<string, Written>;
@@ -87,20 +90,20 @@ export class LeavingElements {
 
   take(ops: readonly IMessage[]): void {
     const overlay = this._host.overlay();
-    const lifted = new Set<HTMLElement>();
+    const lifted = new Map<HTMLElement, boolean>();
     for (const op of ops) {
       if (!PresenceElementsMessage.type.isRequest(op as RequestMessage)) {
         continue;
       }
-      const { effects } = (op as RequestMessage<string, { effects: { element: string; lifts?: boolean }[] }>).params;
-      for (const { element, lifts } of effects) {
+      const { effects } = (op as RequestMessage<string, { effects: { element: string; lifts?: boolean; removed?: boolean }[] }>).params;
+      for (const { element, lifts, removed } of effects) {
         const el = lifts ? this._host.element(element) : undefined;
         if (el?.isConnected && el.parentElement && !el.closest(`[${LEAVING_ATTRIBUTE}]`)) {
-          lifted.add(el);
+          lifted.set(el, removed === true);
         }
       }
     }
-    const outermost = [...lifted].filter((el) => ![...lifted].some((other) => other !== el && other.contains(el)));
+    const outermost = [...lifted.keys()].filter((el) => ![...lifted.keys()].some((other) => other !== el && other.contains(el)));
     if (!overlay || outermost.length === 0) {
       return;
     }
@@ -108,7 +111,7 @@ export class LeavingElements {
     for (const [el, leaver] of leavers) {
       this._leaving.set(el, leaver);
       this._taken.push(el);
-      el.setAttribute(LEAVING_ATTRIBUTE, "");
+      el.setAttribute(LEAVING_ATTRIBUTE, lifted.get(el) ? REMOVED : "");
       for (const name of MARKS) {
         const mark = overlay.getAttribute(name);
         if (mark != null) {
@@ -129,18 +132,18 @@ export class LeavingElements {
       quietly(el, () => {
         this.write(el, leaver.written, {
           ...FREED,
+          ...(leaver.unstacked ? { "z-index": "auto" } : {}),
           width: `${leaver.size!.width}px`,
           height: `${leaver.size!.height}px`,
         });
         this.place(el, leaver);
-        const landed = this.spotOf(el, leaver.parent, leaver.scale);
-        leaver.fix = { x: leaver.spot!.x - landed.x, y: leaver.spot!.y - landed.y };
-        if (Math.abs(leaver.fix.x) > SETTLED_PX || Math.abs(leaver.fix.y) > SETTLED_PX) {
-          this.place(el, leaver);
-        } else {
-          leaver.fix = { x: 0, y: 0 };
-        }
       });
+      const landed = this.spotOf(el, leaver.parent, leaver.scale, true);
+      const fix = { x: leaver.spot!.x - landed.x, y: leaver.spot!.y - landed.y };
+      if (Math.abs(fix.x) > SETTLED_PX || Math.abs(fix.y) > SETTLED_PX) {
+        leaver.fix = fix;
+        quietly(el, () => this.place(el, leaver));
+      }
     }
   }
 
@@ -188,6 +191,11 @@ export class LeavingElements {
   }
 
   drop(root: Element): void {
+    for (const sibling of [...this._raised.keys()]) {
+      if (root.contains(sibling)) {
+        this._raised.delete(sibling);
+      }
+    }
     let dropped = false;
     for (const el of [...this._leaving.keys()]) {
       if (root === el || root.contains(el)) {
@@ -230,29 +238,73 @@ export class LeavingElements {
       return Math.round((inner + insets) * LAYOUT_UNITS) / LAYOUT_UNITS;
     };
     leaver.scale = scale;
+    leaver.unstacked = style.position === "static" && !/flex|grid/.test(view.getComputedStyle(parent).display);
     leaver.size = { width: across("width"), height: across("height") };
     leaver.spot = this.spotOf(el, parent, scale);
     return leaver;
   }
 
-  protected spotOf(el: HTMLElement, holder: HTMLElement, scale: LayoutPoint | undefined): LayoutPoint {
+  protected spotOf(el: HTMLElement, holder: HTMLElement, scale: LayoutPoint | undefined, pinned = false): LayoutPoint {
     if (!scale) {
-      const base = el.offsetParent === holder ? { x: -holder.clientLeft, y: -holder.clientTop } : { x: holder.offsetLeft, y: holder.offsetTop };
-      return { x: el.offsetLeft - base.x, y: el.offsetTop - base.y };
+      const inside = el.offsetParent === holder;
+      const base = inside ? { x: -holder.clientLeft, y: -holder.clientTop } : { x: holder.offsetLeft, y: holder.offsetTop };
+      const scrolled = pinned && !inside ? { x: holder.scrollLeft, y: holder.scrollTop } : { x: 0, y: 0 };
+      return { x: el.offsetLeft - base.x + scrolled.x, y: el.offsetTop - base.y + scrolled.y };
     }
     const rect = el.getBoundingClientRect();
     const around = holder.getBoundingClientRect();
-    return { x: (rect.left - around.left) / scale.x, y: (rect.top - around.top) / scale.y };
+    return {
+      x: (rect.left - around.left) / scale.x + holder.scrollLeft,
+      y: (rect.top - around.top) / scale.y + holder.scrollTop,
+    };
   }
 
-  protected place(el: HTMLElement, { parent, spot, scale, fix, written }: Leaver): boolean {
+  protected place(el: HTMLElement, leaver: Leaver): boolean {
+    const { parent, spot, scale, fix, written } = leaver;
     const box = el.offsetParent as HTMLElement | null;
     const away = box != null && box !== parent;
     const base = away ? this.spotOf(parent, box, scale) : { x: 0, y: 0 };
     const within = box ?? parent;
-    const at = { x: spot!.x + base.x + fix.x - within.clientLeft, y: spot!.y + base.y + fix.y - within.clientTop };
+    const seen = away ? { x: spot!.x - parent.scrollLeft, y: spot!.y - parent.scrollTop } : spot!;
+    const at = { x: seen.x + base.x + fix.x - within.clientLeft, y: seen.y + base.y + fix.y - within.clientTop };
     this.write(el, written, { left: `${at.x}px`, top: `${at.y}px` });
+    if (away) {
+      this.clip(el, leaver, box, seen);
+    }
     return away || el.ownerDocument.defaultView?.getComputedStyle(parent).position === "static";
+  }
+
+  protected clip(el: HTMLElement, { parent, scale, size, written }: Leaver, box: HTMLElement, seen: LayoutPoint): void {
+    const view = el.ownerDocument.defaultView;
+    if (!view || (!written.has("clip-path") && view.getComputedStyle(el).clipPath !== "none")) {
+      return;
+    }
+    const cut = { top: -Infinity, right: -Infinity, bottom: -Infinity, left: -Infinity };
+    let { x, y } = seen;
+    for (let node = parent; node !== box; ) {
+      const { overflowX, overflowY } = view.getComputedStyle(node);
+      if (overflowX !== "visible") {
+        cut.left = Math.max(cut.left, node.clientLeft - x);
+        cut.right = Math.max(cut.right, x + size!.width - node.clientLeft - node.clientWidth);
+      }
+      if (overflowY !== "visible") {
+        cut.top = Math.max(cut.top, node.clientTop - y);
+        cut.bottom = Math.max(cut.bottom, y + size!.height - node.clientTop - node.clientHeight);
+      }
+      const up = node.parentElement;
+      if (!up) {
+        break;
+      }
+      const spot = this.spotOf(node, up, scale);
+      x += spot.x - up.scrollLeft;
+      y += spot.y - up.scrollTop;
+      node = up;
+    }
+    const sides = [cut.top, cut.right, cut.bottom, cut.left];
+    if (sides.some(Number.isFinite)) {
+      const inset = sides.map((side) => (Number.isFinite(side) ? `${side}px` : UNCLIPPED)).join(" ");
+      this.write(el, written, { "clip-path": `inset(${inset})` });
+    }
   }
 
   protected followHolders(): boolean {

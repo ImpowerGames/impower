@@ -1,5 +1,7 @@
 export const LEAVING_ATTRIBUTE = "data-leaving";
 
+export const REMOVED = "removed";
+
 const LEAVING = `[${LEAVING_ATTRIBUTE}]`;
 
 const COMBINATOR = /[\s>+~|]/;

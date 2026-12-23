@@ -582,7 +582,7 @@ layout main {
     h.reset();
     refresh(h, false);
     await flushMicrotasks(10);
-    expect(motions(h)).toEqual([{ element: badge, presence: "hide", lifts: true }]);
+    expect(motions(h)).toEqual([{ element: badge, presence: "hide", lifts: true, removed: true }]);
     expect(destroyed(h, badge!)).toEqual([]);
     expect(h.game.module.ui.findIds("badge")).toEqual([]);
     await settle(h);
@@ -654,7 +654,7 @@ layout main {
     callInStory(h.game, "shrink");
     moving(h);
     await flushMicrotasks(10);
-    expect(motions(h)).toEqual([{ element: added[0], presence: "hide", lifts: true }]);
+    expect(motions(h)).toEqual([{ element: added[0], presence: "hide", lifts: true, removed: true }]);
     expect(destroyed(h, added[0]!)).toEqual([]);
     expect(h.game.module.ui.findIds("item")).toEqual([first]);
     await settle(h);
@@ -689,7 +689,7 @@ layout main {
     const [angry] = h.game.module.ui.findIds("item");
     expect(angry).not.toBe(calm);
     expect(motions(h)).toEqual([
-      { element: calm, presence: "hide", lifts: true },
+      { element: calm, presence: "hide", lifts: true, removed: true },
       { element: angry, presence: "show" },
     ]);
     expect(presenceOf(h, angry!)).toBe("initial");

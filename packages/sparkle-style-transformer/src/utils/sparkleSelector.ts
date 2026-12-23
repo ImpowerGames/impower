@@ -914,7 +914,7 @@ export interface ConditionedItem {
 const conditionedItem = (part: string, showing: string | undefined, inherited: string): ConditionedItem => {
   const rest = part.trim();
   if (!showing && !inherited) {
-    return { target: rest, root: "" };
+    return { target: rest || "&", root: "" };
   }
   const scheme = COLOR_SCHEME_ROOT.exec(rest);
   return {

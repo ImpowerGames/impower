@@ -3882,15 +3882,22 @@ export default class UIManager extends Manager {
     return moves;
   }
 
+  protected _lifting = false;
+
   protected lifting<T>(ops: readonly IMessage[], apply: () => T): T {
-    if (this._applying > 0) {
+    if (this._applying > 0 || this._lifting) {
       return apply();
     }
-    this._leaving.take(ops);
-    this._leaving.pin();
-    const applied = apply();
-    this._leaving.follow();
-    return applied;
+    this._lifting = true;
+    try {
+      this._leaving.take(ops);
+      this._leaving.pin();
+      const applied = apply();
+      this._leaving.follow();
+      return applied;
+    } finally {
+      this._lifting = false;
+    }
   }
 
   protected startsOf(

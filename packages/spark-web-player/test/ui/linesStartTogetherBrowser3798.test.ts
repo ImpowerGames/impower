@@ -148,6 +148,140 @@ scene start
 end
 `);
 
+const TYPED = "This is a longer line, and it goes on typing well after the new portrait has arrived.";
+
+const SLOWLY = `define typewriter.slow {
+  letter_pause = 0.08
+}
+
+${CAST.replace("Where to?", TYPED).replace("dialogue #clear { text }", "dialogue #clear #typewriter=slow { text }")}`;
+
+const MARGINS = SHARED(`define style.frame {
+  display = "flex"
+  flex_direction = "column"
+  padding = "20px"
+}
+
+define style.speakername {
+  margin_left = "40px"
+  margin_top = "20px"
+  opacity = 1
+  transition = "all 0.5s linear"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+
+scene start
+  MIA: Follow me.
+  They leave.
+end
+`);
+
+const CARDS = `${PEOPLE}
+store flipped = false
+
+layout main {
+  holder {
+    if flipped then
+      card.second { text "Second" }
+    else
+      card.first { text "First" }
+    end
+  }
+  action #clear { text }
+}
+
+define style.holder {
+  display = "block"
+  position = "relative"
+  padding = "20px"
+}
+
+define style.card {
+  position = "static"
+  width = "160px"
+  height = "120px"
+  opacity = 1
+  transition = "opacity 0.2s linear"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 transition_duration = "0.8s" }
+}
+
+define style.first {
+  z_index = 5
+  background = "rgb(255, 0, 0)"
+}
+
+define style.second {
+  background = "rgb(0, 128, 0)"
+}
+
+scene start
+  One.
+  & flipped = true
+  Two.
+end
+`;
+
+const SCROLLED = (position: string) => `${PEOPLE}
+layout main {
+  scroller {
+    top_pad { text "Top" }
+    speakername #clear { text }
+    action #clear { text }
+    bottom_pad { text "Bottom" }
+  }
+}
+
+define style.scroller {
+  display = "block"
+  position = "${position}"
+  overflow_y = "auto"
+  height = "120px"
+  width = "300px"
+}
+
+define style.top_pad { display = "block" height = "100px" }
+define style.bottom_pad { display = "block" height = "400px" }
+
+${fades("speakername", "3s", "0.1s", 'display = "block" height = "40px"')}
+
+scene start
+  MIA: Follow me.
+  They leave.
+end
+`;
+
+const CLOSES = `${PEOPLE}
+define config.ui {
+  views_initial = { "main", "panel" }
+}
+
+layout main {
+  action #clear { text }
+}
+
+layout panel {
+  speakername #clear { text }
+  footer { text "Footer" }
+}
+
+define style.panel {
+  display = "flex"
+  flex_direction = "column"
+  opacity = 1
+  transition = "opacity 0.6s linear"
+  (@hide) { opacity = 0 }
+}
+
+${fades("speakername", "0.4s", "0.1s", 'height = "60px"')}
+
+scene start
+  MIA: One.
+  [[close panel]] Two.
+end
+`;
+
 const HIDES = (hide: string) => `${PEOPLE}
 layout main {
   stage {
@@ -223,6 +357,26 @@ const seenOf = (moments: Moment[], selector: string) => moments.map(({ seen }) =
 const only = (moments: Moment[], selector: string, id: string) =>
   seenOf(moments, selector).flatMap((all) => all.filter((seen) => seen.id === id));
 
+const lettersShown = (page: Page) =>
+  page.evaluate(() => {
+    const letters = [...document.querySelectorAll<HTMLElement>("#game-ui .dialogue span")].filter(
+      (span) => span.childElementCount === 0 && span.textContent,
+    );
+    return { shown: letters.filter((span) => Number(getComputedStyle(span).opacity) > 0.5).length, all: letters.length };
+  });
+
+const pixelAt = async (page: Page, x: number, y: number): Promise<number[]> => {
+  const shot = await page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } });
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const context = document.createElement("canvas").getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  }, shot.toString("base64"));
+};
+
 const steps = (values: number[]) => values.map((value) => value.toFixed(3)).join(", ");
 
 const near = (a: number, b: number, within = 0.6) => Math.abs(a - b) <= within;
@@ -264,16 +418,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
       await pressed;
       const { x, y, old } = await call<{ x: number; y: number; old: number }>(page, "freezeWhenOver", ".actor");
       expect(old).toBeGreaterThan(0.1);
-      const shot = await page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } });
-      const pixel = await page.evaluate(async (data) => {
-        const image = new Image();
-        image.src = `data:image/png;base64,${data}`;
-        await image.decode();
-        const context = document.createElement("canvas").getContext("2d")!;
-        context.drawImage(image, 0, 0);
-        return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
-      }, shot.toString("base64"));
-      expect(pixel).toEqual([0, 128, 0]);
+      expect(await pixelAt(page, x, y)).toEqual([0, 128, 0]);
       const hit = await call<string>(page, "under", x, y);
       const [first] = (await call<Moment[]>(page, "watch", [".actor"], 1))[0]!.seen[".actor"]!;
       expect(hit).not.toBe(first!.id);
@@ -328,7 +473,82 @@ describe("in Chromium, a line starts what it removes and what it adds together (
     });
   }, 120_000);
 
-  test("one click during the typing finishes the departure and the arrival", async () => {
+  test("something that leaves with a margin and `transition: all` keeps its place", async () => {
+    await inPage(MARGINS, async (page) => {
+      const moments = await call<Moment[]>(page, "press", [".speakername"], 400);
+      const [was, ...rest] = seenOf(moments, ".speakername").map(([seen]) => seen!);
+      const leaving = rest.filter((seen) => seen.leaving);
+      expect(leaving.length).toBeGreaterThan(3);
+      for (const seen of leaving) {
+        expect(near(seen.x, was!.x) && near(seen.y, was!.y), `it was at ${was!.x}, ${was!.y} and leaves at ${seen.x}, ${seen.y}`).toBe(true);
+      }
+    });
+  }, 120_000);
+
+  test("a `z_index` that did nothing before does not draw what leaves over what takes its place, and its name finds the new one", async () => {
+    await inPage(CARDS, async (page) => {
+      await call(page, "press", [], 1);
+      const { x, y, old } = await call<{ x: number; y: number; old: number }>(page, "freezeWhenOver", ".card");
+      expect(old).toBeGreaterThan(0.1);
+      expect(await pixelAt(page, x, y)).toEqual([0, 128, 0]);
+      expect(await call(page, "named", "card")).toEqual(["Second"]);
+      expect(await call(page, "named", "card#0")).toEqual(["Second"]);
+    });
+  }, 120_000);
+
+  test.each(["relative", "static"])("something that leaves inside a `%s` scroller scrolls with it and stays cut at its edge", async (position) => {
+    await inPage(SCROLLED(position), async (page) => {
+      const look = async () => (await call<Moment[]>(page, "watch", [".speakername", ".scroller", ".bottom_pad"], 1))[0]!.seen;
+      await call(page, "scrollBy", ".scroller", 80);
+      const before = await look();
+      await call(page, "press", [], 150);
+      const leaving = await look();
+      expect(leaving[".speakername"]![0]!.leaving).toBe(true);
+      expect(near(leaving[".speakername"]![0]!.y, before[".speakername"]![0]!.y)).toBe(true);
+      await call(page, "scrollBy", ".scroller", 40);
+      const scrolled = await look();
+      const moved = (selector: string) => scrolled[selector]![0]!.y - leaving[selector]![0]!.y;
+      expect(moved(".bottom_pad")).toBeLessThan(-20);
+      expect(near(moved(".speakername"), moved(".bottom_pad")), `it moved ${moved(".speakername")}, not ${moved(".bottom_pad")}`).toBe(true);
+      const name = scrolled[".speakername"]![0]!;
+      const above = scrolled[".scroller"]![0]!.y - name.y;
+      expect(above).toBeGreaterThan(5);
+      if (position === "static") {
+        const cut = Number(/^inset\(([\d.]+)px/.exec(name.clip)?.[1]);
+        expect(near(cut, above, 1), `${name.clip} for ${above}`).toBe(true);
+      }
+    });
+  }, 120_000);
+
+  test("content that a closing layout holds leaves with it, and what stands beside it does not move", async () => {
+    await inPage(CLOSES, async (page) => {
+      const moments = await call<Moment[]>(page, "press", [".footer", ".panel"], 500);
+      const footers = seenOf(moments, ".footer").flat();
+      expect(seenOf(moments, ".panel").flat().some(({ shown }) => shown > 0.1 && shown < 0.9)).toBe(true);
+      expect(new Set(footers.map(({ y }) => Math.round(y))).size).toBe(1);
+      expect(footers[0]!.y).toBeGreaterThan(50);
+    });
+  }, 120_000);
+
+  test("one click during the typing finishes the departure", async () => {
+    await inPage(SLOWLY, async (page) => {
+      const before = await call<Moment[]>(page, "press", [".actor", ".dialogue"], 450);
+      const typing = before.at(-1)!.seen;
+      expect(typing[".actor"]!.map(({ leaving }) => leaving)).toEqual([true, false]);
+      expect(typing[".actor"]![1]!.opacity).toBe(1);
+      const typed = await lettersShown(page);
+      expect(typed.shown).toBeGreaterThan(0);
+      expect(typed.shown).toBeLessThan(typed.all);
+      const after = await call<Moment[]>(page, "press", [".actor", ".dialogue"], 60);
+      const last = after.at(-1)!.seen;
+      expect(last[".actor"]!.map(({ opacity, leaving }) => ({ opacity, leaving }))).toEqual([{ opacity: 1, leaving: false }]);
+      expect(last[".dialogue"]!.map(({ text }) => text).join("")).toBe(TYPED);
+      const ended = await lettersShown(page);
+      expect(ended).toEqual({ shown: ended.all, all: typed.all });
+    });
+  }, 120_000);
+
+  test("one click before the typing finishes the departure and the arrival", async () => {
     await inPage(CAST, async (page) => {
       const before = await call<Moment[]>(page, "press", [".actor", ".dialogue"], 200);
       expect(before.at(-1)!.seen[".actor"]).toHaveLength(2);

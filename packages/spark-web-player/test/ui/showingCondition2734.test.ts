@@ -171,6 +171,13 @@ describe("@showing(name) compiles to a mark on the game's root (#2734)", () => {
     expect(css).toContain(`${before} {\n    opacity: 0.6;`);
   });
 
+  test("a list under one at-rule keeps its item with no condition of its own", () => {
+    const list = "@screen_size(sm) @showing(action), @screen_size(sm)";
+    const css = getStyleContent({ frame: { [list]: { opacity: "0.5" } } }, { breakpoints: { sm: 640 }, theme: {} as never });
+    expect(css.replace(/\s+/g, " ")).toContain(`${ACTION} { opacity: 0.5; } & { opacity: 0.5; }`);
+    expect(writeSparkleSelectorChecked(list, { breakpoints: { sm: 640 }, colorScheme: "attribute" }).css).toBe(`${ACTION}, &`);
+  });
+
   test("keys with @theme and no @showing write in the player exactly what the base writer writes", () => {
     const corpus = [
       "@theme(dark)",

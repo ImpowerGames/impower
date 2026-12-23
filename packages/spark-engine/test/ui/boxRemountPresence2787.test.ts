@@ -150,7 +150,7 @@ describe("a box remounted with its line (#2787)", () => {
     const [second] = h.game.module.ui.findIds("dialogue");
     expect(second).not.toBe(first);
     expect(motions(h)).toEqual([
-      { element: first, presence: "hide", lifts: true },
+      { element: first, presence: "hide", lifts: true, removed: true },
       { element: second, presence: "show" },
     ]);
     expect(marksOf(h, second!)).toEqual(["initial"]);

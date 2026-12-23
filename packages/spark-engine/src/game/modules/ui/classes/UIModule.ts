@@ -4681,6 +4681,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (outgoing && (outgoing.kind !== kind || (pending && kind === "text"))) {
       outgoing.hide(true);
     }
+    if (pending?.moves) {
+      this.catchUpWithin(element);
+    }
     const shown = Boolean(pending) || (contents.size > 0 && !this._presence.waits(element));
     contents.add(kind);
     return !shown && moving && (Boolean(outgoing) || this.styled("show", [element]));
@@ -4725,7 +4728,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         leave.hide(false);
       }
     }
-    for (const [element, leave] of leaving.filter(([, { moves }]) => moves)) {
+    for (const [element, leave] of leaving.filter(([el, { moves }]) => moves && this.attached(el))) {
       void this.present([element], "hide", () => ({ leave })).then((ended) => {
         if (ended.has(element) && this.attached(element)) {
           this.sendAlone(() => this.endLeaving(element, leave));
@@ -8085,7 +8088,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected keepsLook(el: Element): boolean {
     const { presence, leave } = this._presence.get(el) ?? {};
-    return (presence === "hide" && Boolean(leave)) || this.insideLeaving(el);
+    return (presence === "hide" && Boolean(leave)) || Boolean(this._leaving.get(el)?.moves) || this.insideLeaving(el);
   }
 
   protected findElements(
