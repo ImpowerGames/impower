@@ -101,13 +101,14 @@ export function amendmentBlock(
   if (OWN_KEYWORD_KINDS.has(type)) {
     return { ...rest, content: [], amendment: { record: { mode, type, name, struct }, ...(sparkle ? { sparkle } : {}) } };
   }
+  const { $extends: _ignoredParent, ...fields } = struct;
   const table = definedTable(content);
   const variables = type === "style" && name !== KIND_DEFAULTS ? variableNames(table) : {};
   const record: DefinitionAmendment = {
     mode,
     type,
     name,
-    struct,
+    struct: fields,
     ...(Object.keys(variables).length > 0 ? { variables } : {}),
   };
   const nameNode = getDescendent("LuauDefineName", node) ?? node;

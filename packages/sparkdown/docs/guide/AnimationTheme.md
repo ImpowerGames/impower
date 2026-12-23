@@ -526,7 +526,8 @@ A few rules hold for both words:
   `override` adds to what came before it, and a `replace` drops it.
 - They are written at the top level of a script, outside every `scene`, `branch`
   and `function`.
-- A definition keeps the parent it was defined with, so neither word takes `as`.
+- A definition keeps the parent it was defined with, so `KIND.NAME` takes no `as`.
+  A layout or component you replace has the parent its new header names, or none.
 - A property the definition doesn't have still needs `declare`. The ones it
   already declares don't, in a `replace` too.
 - A name that no definition has is reported, with the closest one, and the block

@@ -63,18 +63,24 @@ describe("`override` and `replace` in the editor (#396)", { timeout: 60000 }, ()
     expect(at("replace layout.@1\n").labels).toEqual([]);
   });
 
-  it("offers neither a parent nor a brace after a target", () => {
-    for (const header of [
-      "override gadget.phone",
-      "replace gadget.phone",
-      "replace layout main",
-      "replace component card(title)",
-    ]) {
-      for (const rest of ["@1\n", "@1 {\n}\n", "a@1 {\n}\n"]) {
+  it("offers neither a parent nor a brace after a property target or a screen", () => {
+    for (const header of ["override gadget.phone", "replace gadget.phone", "replace screen textbox"]) {
+      for (const rest of ["@1\n", "@1 {\n}\n", "a@1 {\n}\n", "as @1 {\n}\n"]) {
         expect(at(`${header} ${rest}`).labels, header + rest).toEqual([]);
       }
     }
     expect(at("define gadget.watch @1 {\n}\n").labels).toEqual(["as"]);
+  });
+
+  it("offers after a replaced layout or component what its own header offers", () => {
+    for (const header of ["layout main", "layout dialogue in textbox", "component card", "component card(title)"]) {
+      for (const rest of ["@1\n", "@1 {\n}\n", "a@1\n", "a@1 {\n}\n", "as @1\n", "as @1 {\n}\n"]) {
+        const { labels } = at(`replace ${header} ${rest}`);
+        expect(labels, header + rest).toEqual(at(`${header} ${rest}`).labels);
+        if (!rest.startsWith("as")) expect(labels, header + rest).toEqual(["as"]);
+      }
+    }
+    expect(at("replace layout main as @1\n").labels).toContain("dialogue");
   });
 
   it("offers no target inside a scene or a body", () => {

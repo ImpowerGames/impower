@@ -285,11 +285,12 @@ const wordAfterDeclarationName = (
     return undefined;
   }
   const asKeyword = getDescendent("LuauAsKeyword", header);
+  const keepsParent = declaration.name === "LuauDefine" && amendKeywordNode(declaration.node) !== null;
   const namesParent =
     !!getDescendent("LuauDefineParentName", header) || (!!asKeyword && !(writing && asKeyword.from === node.from));
   return {
     typed: writing ? read(node.from, cursor) : "",
-    takesParent: PARENT_HEADER_NAMES.includes(header.name) && !namesParent && !amendKeywordNode(declaration.node),
+    takesParent: PARENT_HEADER_NAMES.includes(header.name) && !namesParent && !keepsParent,
   };
 };
 
@@ -3127,7 +3128,8 @@ const completionsAt = (
     const parentNode = leftStack.find(
       (n) => n.type.name === "LuauDefineParentName",
     );
-    if (isCursorAfterNodeText(parentNode)) {
+    const keepsParent = headerDefine && amendKeywordNode(headerDefine.node) !== null;
+    if (!keepsParent && isCursorAfterNodeText(parentNode)) {
       const type = parentNode ? getNodeText(parentNode) : "";
       const structural = headerDefine ? null : getDefineContext(leftStack, read);
       if (headerKind) {

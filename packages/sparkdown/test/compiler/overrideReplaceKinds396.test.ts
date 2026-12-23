@@ -170,6 +170,62 @@ describe("a header or body that cannot be used", () => {
     clean(`${LAMP}\noverride ware.rug as lamp {\n  price = 6\n}\n`);
   });
 
+  describe.each(["override", "replace"])("a written `as` after `%s`", (word) => {
+    const FAMILY = `store span = 1
+
+define ware {
+  price = 1
+}
+
+define ware.stand {
+  declare shade = "tin"
+}
+
+define ware.crate {
+  price = 9
+}
+
+define ware.lamp as stand {
+  price = 5
+}
+
+define ware.rug {
+  price = 6
+}
+
+define style.plain_box {
+  color = "blue"
+}
+
+define style.framed_box as plain_box {
+  height = 4
+}
+
+define style.other_box {
+  color = "red"
+}
+`;
+
+    test.each([
+      ["ware.lamp", "crate", "price = 7", "stand"],
+      ["ware.rug", "crate", "price = 7", undefined],
+      ["style.framed_box", "other_box", "width = span", "plain_box"],
+      ["style.plain_box", "other_box", "width = span", undefined],
+      ["style.button", "other_box", "width = span", undefined],
+    ])("changes nothing on `%s`", (target, parent, property, kept) => {
+      const [type, name] = target.split(".") as [string, string];
+      const block = (header: string) => compile(`${FAMILY}\n${word} ${header} {\n  ${property}\n}\n`);
+      const written = block(`${target} as ${parent}`);
+      const plain = block(target);
+      expect(messagesOf(written)).toEqual([expect.stringContaining(`as ${parent}`)]);
+      expect(messagesOf(plain)).toEqual([]);
+      expect((written.context as Tables)[type]![name]).toEqual((plain.context as Tables)[type]![name]);
+      expect(live(plain)[type]![name]).toBeDefined();
+      expect(live(written)[type]![name]).toEqual(live(plain)[type]![name]);
+      expect((written.context as Tables)[type]![name].$extends).toBe(kept);
+    });
+  });
+
   test("a block inside a scene is reported as a `define` there is", () => {
     for (const word of ["define", "override", "replace"]) {
       const program = compile(`${LAMP}

@@ -33,6 +33,10 @@ replace component card(title) {
   text title
 }
 
+replace layout main as base
+
+replace component card(title) as tile
+
 function swap(override, replace)
   override = replace
   replace(override)
@@ -41,5 +45,6 @@ end
 
 scene start
   replace the {lamp} with care
+  replace layout after layout with care
   & replace = override
 end
