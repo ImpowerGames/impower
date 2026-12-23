@@ -55,8 +55,8 @@ export const STDLIB_METHOD_NAMES: ReadonlySet<string> = new Set(
 
 const STDLIB_NAMESPACES: ReadonlySet<string> = new Set(
   [...STDLIB_SIGNATURES.keys()].flatMap((name) => {
-    const dot = name.indexOf(".");
-    return dot > 0 ? [name.slice(0, dot)] : [];
+    const segments = name.split(".");
+    return segments.slice(1).map((_, i) => segments.slice(0, i + 1).join("."));
   }),
 );
 

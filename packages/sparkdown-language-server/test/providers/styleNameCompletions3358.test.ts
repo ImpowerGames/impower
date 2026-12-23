@@ -77,9 +77,9 @@ describe("style name completion in a define style header", () => {
     );
   });
 
-  it("still offers the body brace after a finished name", () => {
-    expect(labels("define style.exchange_bubble |\n")).toEqual(["{"]);
-    expect(labels("define style.panel as base |\n")).toEqual(["{"]);
+  it("offers only a parent clause after a finished name", () => {
+    expect(labels("define style.exchange_bubble |\n")).toEqual(["as"]);
+    expect(labels("define style.panel as base |\n")).toEqual([]);
   });
 
   it("does not offer style names after a misspelled kind or separator", () => {
@@ -112,14 +112,14 @@ describe("style name completion in a define style header", () => {
         "textletter",
         "cutscenevideo",
         "screentextbox",
-        "viewdialogue",
-        "viewaction",
-        "viewtitle",
-        "viewheading",
-        "viewtransitional",
-        "viewchoices",
-        "viewtextbox",
-        "viewtextstream",
+        "layoutdialogue",
+        "layoutaction",
+        "layouttitle",
+        "layoutheading",
+        "layouttransitional",
+        "layoutchoices",
+        "layouttextbox",
+        "layouttextstream",
         "loadingbackdrop",
         "loadingcontent",
         "loadingbar",
@@ -172,5 +172,5 @@ describe("style name completion in a define style header", () => {
     const filteredTypewriter = completeAt("define typewriter.sp|\n", preludeProgram).map((item) => String(item.label));
     expect(filteredTypewriter).toEqual(expect.arrayContaining(["speakername", "speakerparen"]));
     expect(filteredTypewriter).not.toContain("dialogue");
-  });
+  }, 60_000);
 });

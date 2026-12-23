@@ -4,7 +4,7 @@ import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
 const SOURCE = `define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 define image.ui_arrow {
@@ -103,7 +103,7 @@ const imageWritesFor = (h: UIHarness, name: string) => {
   );
 };
 
-describe("style-driven pictures do not emit a host-element show reveal (#3693)", () => {
+describe("style-driven pictures leave the opacity their host element holds alone (#3693)", () => {
   test("a style picture on continuemark draws its image without a filling show animation on the host element", async () => {
     const h = await start();
     await play(h, "Hello there.");
@@ -126,7 +126,7 @@ describe("style-driven pictures do not emit a host-element show reveal (#3693)",
     expect(instruction.targetAnimations ?? []).toEqual([]);
   });
 
-  test("restoring a style picture from a checkpoint omits the host-element show reveal", async () => {
+  test("restoring a style picture from a checkpoint lets go of nothing on the host element", async () => {
     const h = await start();
     await play(h, "Hello there.");
     const [indicatorId] = h.game.module.ui.findIds("continuemark");
@@ -149,7 +149,7 @@ describe("style-driven pictures do not emit a host-element show reveal (#3693)",
     expect(instruction.targetAnimations ?? []).toEqual([]);
   });
 
-  test("an explicit script show on a hidden layer still emits the host-element show reveal", async () => {
+  test("an explicit script show on a hidden layer lets go of the opacity its host element holds", async () => {
     const h = await start();
     await play(h, "Hello there.");
 
@@ -159,6 +159,6 @@ describe("style-driven pictures do not emit a host-element show reveal (#3693)",
       .flatMap((m: any) => m.params.instructions)
       .find((i: any) => i.control === "show" && i.content?.imageNames === "hero");
     expect(showInstruction).toBeTruthy();
-    expect(showInstruction.targetAnimations?.map((a: any) => a.$name)).toContain("show");
+    expect(showInstruction.targetAnimations).toEqual([expect.objectContaining({ releases: "opacity", keyframes: [] })]);
   });
 });

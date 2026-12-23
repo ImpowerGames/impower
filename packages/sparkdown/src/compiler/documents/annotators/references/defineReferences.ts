@@ -10,6 +10,7 @@ import {
   defineKindNode,
   defineWrittenKindNode,
   isDefineMemberContent,
+  OWN_KEYWORD_KINDS,
   parenKeyText,
   propertyKeyNode,
 } from "../../../syntax/defineSyntax";
@@ -25,6 +26,15 @@ type ReadText = (from: number, to: number) => string;
 type RefRange = Range<SparkdownAnnotation<Reference>>;
 
 export const DEFINE_ASSET_TYPES = ["image", "layeredimage", "filteredimage"];
+
+export const BARE_ASSET_TYPES = [
+  ...DEFINE_ASSET_TYPES,
+  "audio",
+  "layeredaudio",
+  "synth",
+  "video",
+  "font",
+];
 
 export const DEFINE_MEMBER_KINDS = ["color", "framing", "ease", "animation"];
 
@@ -78,9 +88,10 @@ export function resetDefineTraversalState(state: DefineTraversalState): void {
 const textOf = (node: SyntaxNode | null | undefined, read: ReadText): string =>
   node ? read(node.from, node.to).trim() : "";
 
-const typeNameSelector = (type: string): SparkSelector[] => [
-  { types: [type], name: "$default", displayType: "type", displayName: type },
-];
+const typeNameSelector = (type: string): { selectors?: SparkSelector[] } =>
+  OWN_KEYWORD_KINDS.has(type)
+    ? {}
+    : { selectors: [{ types: [type], name: "$default", displayType: "type", displayName: type }] };
 
 export function enterDefineBlockHeader(
   nodeRef: SparkdownSyntaxNodeRef,
@@ -156,7 +167,7 @@ export function collectDefineHeaderNameReference(
       declaration: "define_type_name",
       symbolIds: [name],
       kind: "write",
-      selectors: typeNameSelector(name),
+      ...typeNameSelector(name),
     }).range(nodeRef.from, nodeRef.to);
   }
   if (nodeRef.name === "LuauDefineKindName") {
@@ -167,7 +178,7 @@ export function collectDefineHeaderNameReference(
       declaration: "define_type_name",
       symbolIds: [kind],
       kind: "write",
-      selectors: typeNameSelector(kind),
+      ...typeNameSelector(kind),
     }).range(nodeRef.from, nodeRef.to);
   }
   if (nodeRef.name === "LuauDefineParentName") {
@@ -183,7 +194,7 @@ export function collectDefineHeaderNameReference(
             declaration: "define_type_name",
             symbolIds: [parent],
             kind: "write",
-            selectors: typeNameSelector(parent),
+            ...typeNameSelector(parent),
           })
     ).range(nodeRef.from, nodeRef.to);
   }

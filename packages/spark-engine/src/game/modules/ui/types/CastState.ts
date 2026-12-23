@@ -20,6 +20,7 @@ export interface CastEntry {
   text?: Record<string, TextInstruction[]>;
   lines?: Record<string, CastLine[]>;
   emptied?: string[];
+  places?: Record<string, string[]>;
 }
 
 export interface CastState {

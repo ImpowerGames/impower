@@ -15,7 +15,7 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width
 const FILES = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }];
 
 const source = (blocks: string) => `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 
 screen textbox {
@@ -252,12 +252,12 @@ describe("a box whose style sets `image` in `@show` (#3065)", () => {
     const arriving = new Promise<void>((resolve) => {
       arrive = resolve;
     });
-    const play = vi.spyOn(presence, "play").mockImplementation((async (element: HTMLElement, mark: string, marked?: () => void) => {
+    const play = vi.spyOn(presence, "play").mockImplementation((async (element: HTMLElement, mark: string) => {
       if (mark === "show" && element.getAttribute(PRESENCE) !== "initial") {
         return;
       }
       element.setAttribute(PRESENCE, mark);
-      marked?.();
+      presence.appeared(element);
       await arriving;
       if (element.getAttribute(PRESENCE) === "show") {
         element.removeAttribute(PRESENCE);

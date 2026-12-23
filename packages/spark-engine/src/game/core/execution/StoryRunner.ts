@@ -63,7 +63,12 @@ export interface RunnerHost {
   readonly reachedTarget: boolean;
   readonly interpreter: Pick<
     InterpreterModule,
-    "flush" | "nextBeat" | "queue" | "shouldFlush" | "state"
+    | "flush"
+    | "nextBeat"
+    | "queue"
+    | "queuedBeats"
+    | "shouldFlush"
+    | "state"
   >;
   readonly inspector: Pick<
     DebugInspector,
@@ -98,6 +103,11 @@ interface StepOrigin {
   readonly depth: number;
   readonly location: ScriptLocation | null;
   returnedAt?: ProgramAddress;
+}
+
+interface BeatStart {
+  readonly interpreter: InterpreterModule["state"];
+  readonly queued: number;
 }
 
 const EXECUTION_STEP_LIMIT = 2_000_000;
@@ -238,9 +248,20 @@ export class StoryRunner {
     this._runtimeState = runtime;
   }
 
-  protected _beatStartInterpreter: unknown = null;
-  get beatStartInterpreter(): unknown {
-    return this._beatStartInterpreter;
+  protected _beatStart: BeatStart | null = null;
+  get beatStartInterpreter(): BeatStart["interpreter"] | null {
+    if (!this._beatStart) {
+      return null;
+    }
+    const { interpreter, queued } = this._beatStart;
+    const shown = queued - this._host.interpreter.queuedBeats.length;
+    const passed =
+      this._vm.standing().status === "choosing"
+        ? Math.min(shown, queued - 1)
+        : shown;
+    return passed > 0
+      ? { ...interpreter, buffer: interpreter.buffer?.slice(passed) }
+      : interpreter;
   }
 
   constructor(
@@ -376,6 +397,10 @@ export class StoryRunner {
   }
 
   rerunToMenu(): readonly Choice[] {
+    this.noteBeatStart();
+    while (this._host.interpreter.queuedBeats.length > 0) {
+      this._host.interpreter.flush();
+    }
     for (;;) {
       const run = this._vm.run({ tunnelAtBase: this.tunnelAtBase });
       this.reportDiagnostics(run.diagnostics);
@@ -537,11 +562,17 @@ export class StoryRunner {
       return this.showQueued(step, status);
     }
     if (status === "ready") {
-      this._beatStartInterpreter = structuredClone(
-        this._host.interpreter.state,
-      );
+      this.noteBeatStart();
     }
     return step ? this.stepInstruction(step) : this.runBatch();
+  }
+
+  protected noteBeatStart(): void {
+    const { state, queuedBeats } = this._host.interpreter;
+    this._beatStart = {
+      interpreter: structuredClone(state),
+      queued: queuedBeats.length,
+    };
   }
 
   protected spendStep(): boolean {
@@ -758,6 +789,7 @@ export class StoryRunner {
       return;
     }
     const interpreter = this._host.interpreter;
+    const waiting = interpreter.queuedBeats.length;
     const screenLine = this._beats.simulationCarriesScreenLine()
       ? interpreter.flush()
       : undefined;
@@ -771,6 +803,13 @@ export class StoryRunner {
     this._beats.noteClears();
     if (screenLine) {
       this._beats.placeSimulatedScreenLine(screenLine);
+    }
+    if (this._beatStart) {
+      const added = interpreter.queuedBeats.length - waiting;
+      this._beatStart = {
+        ...this._beatStart,
+        queued: this._beatStart.queued + added,
+      };
     }
   }
 

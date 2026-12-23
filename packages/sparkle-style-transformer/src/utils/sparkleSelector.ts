@@ -6,6 +6,8 @@ export const SHOWING_ATTRIBUTE = "data-showing";
 
 export const PRESENCE_ATTRIBUTE = "data-presence";
 
+export const PRESENCE_WAITING = "waiting";
+
 export const STYLE_IMAGE_ATTRIBUTE = "data-style-image";
 
 export const PRESENCE_STATES = ["initial", "show", "hide"] as const;

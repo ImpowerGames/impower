@@ -70,6 +70,7 @@ export async function bootPlayer(
   connected: (ui: any) => void = () => {},
   now: () => number = () => 0,
   play = true,
+  beforeConnect: (game: any) => void = () => {},
 ): Promise<BootedPlayer> {
   const program = compile(source);
   document.body.innerHTML = `<style>${css}</style><spark-web-player><div id="game" style="${frameStyle}"><div id="game-ui" style="position: absolute; inset: 0;"></div></div></spark-web-player>`;
@@ -120,6 +121,7 @@ export async function bootPlayer(
     () => [ui, assets, silent] as never,
     (message) => game.connection.receive(structuredClone(message)),
   );
+  beforeConnect(game);
   await game.connect((msg: unknown) => router.receive(structuredClone(msg) as never));
   await flush(30);
   connected(ui);

@@ -12,7 +12,7 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width
 const ASSETS = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }] as any[];
 
 const SOURCE = `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 
 define morph.unfold {
@@ -129,7 +129,7 @@ async function player(): Promise<Player> {
       }
       if (m?.method === "ui/presence") {
         for (const effect of m.params.effects) {
-          if (effect.presence === "show" && presence.get(effect.element) !== "initial") {
+          if (effect.arrival != null || (effect.presence === "show" && presence.get(effect.element) !== "initial")) {
             continue;
           }
           presence.set(effect.element, effect.presence);
@@ -306,7 +306,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     ui.setMotion(true);
     p.holdBends();
     const records = (ui as any)._presence as Map<{ id: string }, unknown>;
-    const arriving = (id: string) => [...records.keys()].some((element) => element.id === id);
+    const arriving = (id: string) => [...records].some(([element]) => element.id === id);
     await ui.openLayout("menu");
     await p.pump();
     await p.releasePresence();
@@ -315,6 +315,25 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect(arriving(root)).toBe(true);
     await p.releaseBends();
     expect(arriving(root)).toBe(false);
+  });
+
+  test("an element shown, hidden and shown again by one line still gets its `@initial` picture and its settled one at the first show (I-3854)", async () => {
+    const p = await opened();
+    const ui = p.h.game.module.ui;
+    const hide = { control: "hide", startsWithLine: true };
+    const show = { control: "show", startsWithLine: true };
+    void ui.image.write("box", [hide] as any);
+    await p.pump();
+    await p.releasePresence();
+    p.sent.length = 0;
+    void ui.image.write("box", [show, { ...hide, after: 0.3 }, { ...show, after: 0.7 }] as any);
+    await p.pump();
+    const pictures = writesTo(p, "box").map(shown).filter(Boolean);
+    expect(pictures).toEqual(["ui_box:shape.folded", "ui_box"]);
+    expect(p.sent.filter((m) => m?.method === "ui/presence").flatMap((m) => m.params.effects)).toEqual([
+      expect.objectContaining({ presence: "show", arrival: expect.any(Number) }),
+      { element: expect.any(String), presence: "show" },
+    ]);
   });
 
   test("a leaving element whose style sets `image` in `@hide` bends to that picture and is removed after the bend ends", async () => {
@@ -407,7 +426,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     ui.setMotion(true);
     p.holdBends();
     const records = (ui as any)._presence as Map<{ id: string }, unknown>;
-    const arriving = (id: string) => [...records.keys()].some((element) => element.id === id);
+    const arriving = (id: string) => [...records].some(([element]) => element.id === id);
     await ui.openLayout("badge");
     await p.pump();
     const root = (ui as any)._mountedLayouts.get("badge").element.id;

@@ -25,7 +25,7 @@ end
 `;
 
 const LAYOUT = `define config.ui {
-  views_initial = { "main" }
+  layouts_initial = { "main" }
 }
 
 layout main {
@@ -126,7 +126,7 @@ describe("a cue's brackets hold the line's variant (#2741)", () => {
 });
 
 describe("a character defined with an Object member's name speaks (#2741)", () => {
-  test.each(["constructor", "toString"])("a line spoken by a character defined as %s is read", async (name) => {
+  test.each(["constructor", "toString", "__proto__"])("a line spoken by a character defined as %s is read", async (name) => {
     const h = await start(`define character.${name} {
   name = "BUNNY"
 }
@@ -137,6 +137,9 @@ end
 `);
     const beat = h.nextBeat();
     expect(beat?.speaker?.character).toBe(name);
+    const characters = (h.game as any).context.character;
+    expect(Object.hasOwn(characters, name)).toBe(true);
+    expect(characters[name].name).toBe("BUNNY");
     expect((beat?.text?.["dialogue"] ?? []).map((e: any) => e.text).join("")).toBe("Hello.");
     const sounds = JSON.stringify(beat?.audio ?? {});
     expect(sounds).toContain('"character~');
@@ -188,7 +191,7 @@ describe("a line written to a target named after an Object member is written (#2
   test.each(["constructor", "toString", "__proto__"])("@%s: is read and shown", async (name) => {
     const h = await start(`${CHARACTERS}
 define config.ui {
-  views_initial = { "main" }
+  layouts_initial = { "main" }
 }
 
 layout main {
@@ -261,7 +264,7 @@ describe("a bound #variant or #speaker limits the element by its current value (
 store selected = "raffles"
 
 define config.ui {
-  views_initial = { "main" }
+  layouts_initial = { "main" }
 }
 
 layout main {

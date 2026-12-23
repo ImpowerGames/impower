@@ -133,7 +133,7 @@ end
 | `#replace` | `run` | the stream adds to what it holds | Each new run replaces the entries of the runs before it. |
 | `#carry` | a count | `0` | How many of the newest entries stay through a replace and through `[[clear NAME]]`. |
 | `#stack` | `top`, `bottom` | `top` | With `bottom`, each line arrives at the bottom of the stream and the entries before it move up. |
-| `#clear` | written with no value | the stream keeps its entries | The stream empties when the story shows a line it has no template for. |
+| `#clear` | written with no value, or a live `true` or `false` | the stream keeps its entries | The stream empties when the story shows a line it has no template for. |
 
 The props belong to the stream they are written on, so two streams in one layout can differ. `#clear` works on [every element](./Structure.md#clear-content-that-lasts-one-line). The rest work only on a stream, and on any other element the editor warns "`#advance` only applies to a `stream`." A value a prop does not take gets a warning that says what it takes.
 
@@ -326,6 +326,8 @@ A stream reads its settings when a line starts, so a change applies from the nex
 Game logic between the lines of a run runs before the run's first line shows (see [Runs are gathered](#runs-are-gathered)), so a change made inside a run applies to the whole run. End a line with `>` where a change should take hold.
 
 A value that is nil or empty text counts as the prop not written. A value the prop does not take is reported while the game runs, as a warning in the Problems panel, and the story plays on with what the stream does without the prop. When `thread_mode` holds `"fast"`, the warning is "`#advance` got `fast`. It should be `click`, where each line waits for a click, or `auto`, where each line follows the one before it. This stream waits for a click." Each stream reports the same wrong value of a prop once, not at every line.
+
+`#clear` takes a live value too, on a stream as on [every element](./Structure.md#clear-content-that-lasts-one-line). It is read when a line the stream has no template for shows: `true` empties the stream, and `false` or nil keeps its entries. Any other value is reported in the same way, and the stream keeps its entries.
 
 ### Adding an entry when its line ends
 
@@ -626,7 +628,7 @@ An entry is on screen while it has content, and [`#clear`](./Structure.md#clear-
 - With `#clear`, the picture lasts as long as the line that showed it is on screen: one line in a dialogue box, and as long as that line's entry stays in a stream, which keeps both speakers of an exchange up. It leaves when `[[clear NAME]]`, or a `#replace` or `#clear` on the stream, removes that entry.
 - If the next line shows a picture of the same character, the picture is replaced, not emptied, so the entry stays and only its `#variant` changes.
 
-An emptied entry stays, unseen, until another character's entry arrives or the script hides it. The character's framing and pose outlast both the emptied entry and its removal by another character's arrival, so when Mia returns after Sam's lines with a picture that writes no `at` and no `with`, her new entry is at the side and in the pose she last held. Only hiding her or the layer ends it. With the two-level template above, a speaker who returns after a line of narration appears in place at once, as any picture does when it is shown, and a different speaker slides in, because the new entry's `@initial` plays. A property named in an `@initial` block moves only when the element's transition names it, as `translate` is named here. A one-level template, `cast { template.portrait #clear { image } }`, suits a game where every appearance should slide.
+An emptied entry stays, unseen, until another character's entry arrives or the script hides it. The character's framing and pose outlast both the emptied entry and its removal by another character's arrival, so when Mia returns after Sam's lines with a picture that writes no `at` and no `with`, her new entry is at the side and in the pose she last held. Only hiding her or the layer ends it. With the two-level template above, a speaker who returns after a line of narration appears in place, and a different speaker slides in, because the new entry's `@initial` plays. When the portrait's own style has an `@initial`, such as the [fade on a portrait](./StyleProps.md#appearing-and-leaving), both speakers play it: the one who returns fades back in where they were, and the new one fades in while the entry slides. A property named in an `@initial` block moves only when the element's transition names it, as `translate` is named here. A one-level template, `cast { template.portrait #clear { image } }`, suits a game where every appearance should slide.
 
 Saves and checkpoints keep the entries, with each character's framing and pose. The preview on a line and a step back show the cast the game would have at that line, with each kept pose already reached.
 
