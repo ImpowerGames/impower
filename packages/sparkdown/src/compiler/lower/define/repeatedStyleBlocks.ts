@@ -25,7 +25,6 @@ interface Declaration {
 interface SelectorTests {
   anchor: Map<string, string>;
   subject: Map<string, string>;
-  onAnchor: boolean;
 }
 
 const isStyleBlock = (value: unknown): value is StyleBlock =>
@@ -107,7 +106,7 @@ function selectorTests(selector: string): SelectorTests[] {
         subject.set(`@${state}`, name.toLowerCase());
       }
     }
-    return { anchor, subject, onAnchor };
+    return { anchor, subject };
   });
 }
 
