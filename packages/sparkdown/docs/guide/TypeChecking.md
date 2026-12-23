@@ -71,6 +71,7 @@ define hero {
 
 - `string?` is a string or nothing, and `"calm" | "angry"` is one of those two words.
 - `type Mood = …` gives a type a name. Write it at the top of the script and use it in any definition there.
+- Write a property's type on one line. If it is too long for that, give it a name with `type` first.
 - `...: number` lets any property be added to `stats`, and says each one is a number.
 
 A value that does not match its type is underlined, so `name: string = 5` warns "Expected this to be 'string', but got 'number'". A property without a type is never warned about. The types change nothing in the story: the definition holds the same values with or without them.
