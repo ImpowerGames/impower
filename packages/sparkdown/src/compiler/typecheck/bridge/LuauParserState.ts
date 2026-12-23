@@ -14,6 +14,7 @@ import {
   deprecatedArgsErrors,
   describe,
   describeKind,
+  firstLexeme,
   quotedValue,
   rawValue,
 } from "./luauLexUtils";
@@ -319,6 +320,22 @@ export class LuauParserState {
     if (this.is(text, this.lookahead())) {
       this.next();
       this.nextExpected();
+    }
+    return false;
+  }
+
+  expectLoopDo(loop: "for loop" | "while loop"): boolean {
+    const at = this.current();
+    if (this.expectAndConsume("do", loop)) return true;
+    const error = this.errors[this.errors.length - 1];
+    if (error?.location.equals(at.location)) {
+      delete error.sparkdown;
+      const to = at.kind === "sparkdown" ? at.from + firstLexeme(at).length : at.to;
+      error.missingDo = { from: at.from, to };
+      if (at.kind === "sparkdown" || (at.kind === "break" && at.text)) {
+        error.location = new Location(this.ctx.index.position(at.from), this.ctx.index.position(to));
+        error.message = error.message.replace(/<eof>$/, `'${at.text}'`);
+      }
     }
     return false;
   }

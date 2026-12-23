@@ -315,3 +315,82 @@ describe("a header cut or split after any of its words", () => {
     }
   }
 });
+
+const LUAU_BODIES: string[][] = [
+  ["local z = 1"], ["local function g()", "end"], ["function g()", "end"], ["function()", "end"], ["return"], ["break"], ["continue"],
+  ["while b do", "end"], ["repeat", "until b"], ["for j in t do", "end"], ["if a then", "end"], ["if a then b() else c() end"], [";"], ["do", "end"],
+  ["type T = number"], ["export type T = number"], ["const c = 1"], ["@native", "local function g() end"], ["then"],
+  ["x"], ["x = 1"], ["x += 1"], ["f(k)"], ["x:f()"], ["x.y = 1"], ['f "a"'], ["f { 1 }"], ["(f)(k)"], ["cycle()"], ["cycle = 1"], ["queue"], ["match(a)"],
+  ["1"], ['"a"'], ["`a`"], ["true"], ["nil"], ["{ 1 }"], ["..."], ["not a"], ["-a"], ["#a"],
+];
+
+const STORY_BODIES: string[][] = [
+  ...["cycle", "queue", "shuffle", "chain", "shuffle cycle"].map((word) => [`${word} | x = k | y = k end`]),
+  ["cycle | f() | g() end"], ["cycle | 1 | 2 end"], ["cycle | hello | there end"], ["cycle", "| x = k", "| y = k", "end"],
+  ["match(a) | 1 = x = 2 | 2 = y = 3 end"], ["match a | 1 = x = 2 | 2 = y = 3 end"], ["match a", "| 1 = x = 2", "end"],
+  ["plural(a) | one = x = 2 | other = y = 3 end"], ["plural a | one = f() | other = g() end"],
+  ["-> next"], ["<- next"], ["::a::"], ["goto a"], ["@ALICE: hello"], ["ALICE: hello"], ["Hello there."], ["* choice"], ["+ choice"], ["# tag"], [": hello"],
+  ["[[show image a]]"], ["define foo {", "a = 1", "}"], ["define foo as bar"], ["layout l"], ["screen s"], ["component c"], ["style s"], ["store s = 1"],
+  ["scene next"], ["choose", "* a", "end"], ["animation a"], ["external f()"],
+];
+
+const LOOPS = ["for k in t", "for k = 1, 3", "while a"];
+
+const withBody = (header: string, body: string[]) => placed(`  ${header}`, ...body.map((line) => `    ${line}`), "  end");
+
+describe("a loop with no `do` is never without an error, whatever its body begins with (I-4028)", () => {
+  for (const body of LUAU_BODIES) {
+    test(`Luau's errors for \`${body.join(" ")}\``, () => {
+      for (const header of LOOPS) {
+        const luau = withBody(header, body);
+        const official = officialErrorsInReportOrder(luau);
+        expect(official, header).not.toEqual([]);
+        expect(syntaxErrors(`${luau}store after = 1\n`).sort(), header).toEqual([...official].sort());
+      }
+    });
+  }
+
+  for (const body of STORY_BODIES) {
+    test(`Luau's first error for \`${body.join(" ")}\``, () => {
+      for (const header of LOOPS) {
+        const luau = withBody(header, body);
+        const [missing] = officialErrorsInReportOrder(luau);
+        expect(missing, header).toBeDefined();
+        expect(syntaxErrors(`${luau}store after = 1\n`), header).toContain(missing);
+      }
+    });
+
+    if (body.length === 1) {
+      test(`an error with \`${body[0]}\` on the header's line`, () => {
+        for (const header of LOOPS) expect(syntaxErrors(`${placed(`  ${header} ${body[0]} end`)}store after = 1\n`), header).not.toEqual([]);
+      });
+    }
+
+    test(`an error with \`${body.join(" ")}\` below an unfinished header`, () => {
+      for (const header of ["for", "for k", "for k in", "for k =", "for k = 1,", "while", "while a and"]) {
+        expect(syntaxErrors(`${withBody(header, body)}store after = 1\n`), header).not.toEqual([]);
+      }
+    });
+  }
+
+  test("inside a closure and a scene", () => {
+    const loop = ["  for k in t", "    cycle | x = k | y = k end", "  end"].join("\n");
+    expect(syntaxErrors(`local g = function()\n${loop}\nend\n`)).toContain("2:4-2:9 Expected 'do' when parsing for loop, got 'cycle'");
+    expect(syntaxErrors(`scene start\n${loop}\nend\n`).join()).toContain("Expected 'do' when parsing for loop, got <eof>");
+  });
+
+  test.each([
+    ["for k in", "    queue do"],
+    ["for k in", "    cycle | a | b end do"],
+    ["for k in", "    match(a) | 1 = b | 2 = c end do"],
+    ["for k in queue do"],
+    ["for k in cycle | a | b end do"],
+    ["for k = 1,", "    cycle | 3 | 4 end do"],
+    ["while cycle do"],
+    ["while", "    match do"],
+    ["while a and", "    shuffle | a | b end do"],
+  ])("but a header with its `do` has none: %s %s", (...header) => {
+    const luau = placed(...header.filter(Boolean).map((line, i) => (i === 0 ? `  ${line}` : line)), "    print(1)", "  end");
+    expect(syntaxErrors(`${luau}store after = 1\n`)).toEqual([]);
+  });
+});

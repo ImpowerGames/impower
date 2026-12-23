@@ -483,7 +483,7 @@ function parseWhile(p: LuauParserState): AstStat {
   p.next();
   const cond = parseExpr(p);
   const matchDo = p.current();
-  const hasDo = p.expectAndConsume("do", "while loop");
+  const hasDo = p.expectLoopDo("while loop");
   p.currentFunction().loopDepth++;
   const body = parseBlock(p, matchDo);
   p.currentFunction().loopDepth--;
@@ -551,7 +551,7 @@ function parseFor(p: LuauParserState): AstStat {
       step = parseExpr(p);
     }
     const matchDo = p.current();
-    const hasDo = p.expectAndConsume("do", "for loop");
+    const hasDo = p.expectLoopDo("for loop");
     const localsBegin = p.saveLocals();
     p.currentFunction().loopDepth++;
     const variable = p.pushLocal(varname);
@@ -572,7 +572,7 @@ function parseFor(p: LuauParserState): AstStat {
   const values: AstExpr[] = [];
   parseExprList(p, values);
   const matchDo = p.current();
-  const hasDo = p.expectAndConsume("do", "for loop");
+  const hasDo = p.expectLoopDo("for loop");
   const localsBegin = p.saveLocals();
   p.currentFunction().loopDepth++;
   const vars = names.map((name) => p.pushLocal(name));

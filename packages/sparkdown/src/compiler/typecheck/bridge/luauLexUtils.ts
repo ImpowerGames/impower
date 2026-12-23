@@ -137,6 +137,10 @@ export function skipComment(text: string, at: number, to: number): number {
   return end < 0 || end > to ? to : end;
 }
 
+export function firstLexeme(token: Token): string {
+  return /^(?:->|[A-Za-z_][A-Za-z0-9_]*|[^])/.exec(token.text)?.[0] ?? "";
+}
+
 export function describe(token: Token): string {
   if (token.story && token.kind !== "keyword") return "<eof>";
   switch (token.kind) {
@@ -152,6 +156,8 @@ export function describe(token: Token): string {
       return `"${token.text.replace(/^\[=*\[|^["']|["']$|\]=*\]$/g, "")}"`;
     case "interp":
       return token.broken || (!token.lexemesOf && !token.section && token.text.startsWith("`") && !isFinished(token)) ? "malformed string" : token.text;
+    case "sparkdown":
+      return `'${firstLexeme(token)}'`;
     default:
       return `'${token.text}'`;
   }

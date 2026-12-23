@@ -4,7 +4,7 @@ import { cutIslands } from "../../syntax/storyBlocks";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { checkingUnits, documentPosition, type LuauUnit } from "./LuauDocumentChecker";
 import { LuauDocumentCache } from "./luauDocumentCache";
-import { luauPositionOffset } from "./readLuauAst";
+import { luauOffsetPosition, luauPositionOffset } from "./readLuauAst";
 import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "./LuauUnitNodes";
 import { syntaxErrorEnd } from "./syntaxErrorRange";
 import { inDocumentLines } from "./unitDiagnostics";
@@ -37,6 +37,10 @@ export function luauSyntaxDiagnostics(
   const lineStartsOf = () => docCache.lineIndex(text).starts;
   const offsetOf = (position: { line: number; character: number }) =>
     luauPositionOffset({ line: position.line, column: position.character }, text, docCache);
+  const placeOf = (offset: number) => {
+    const { line, column } = luauOffsetPosition(offset, text, docCache);
+    return { line, character: column };
+  };
   const isSparkdownSyntax = (position: { line: number; character: number }) => {
     const offset = offsetOf(position) - 1;
     for (let node: SyntaxNode | null = tree.resolveInner(Math.max(offset, 0), 1); node; node = node.parent) {
@@ -74,10 +78,12 @@ export function luauSyntaxDiagnostics(
     for (const syntaxError of inReportOrder(unit)) {
       if (syntaxError.sparkdown) continue;
       const message = syntaxError.message;
-      const start = documentPosition(unit, syntaxError.location.begin);
-      const end = syntaxErrorEnd(start, documentPosition(unit, syntaxError.location.end), message, () => lineStartsOf().length);
-      if (isSparkdownSyntax(end)) continue;
-      const inPureLuau = pureLuau || inFunction(start) || (inCutIsland(start) && !inStoryStore(start));
+      const { missingDo } = syntaxError;
+      const start = missingDo ? placeOf(missingDo.from) : documentPosition(unit, syntaxError.location.begin);
+      const written = missingDo ? placeOf(missingDo.to) : documentPosition(unit, syntaxError.location.end);
+      const end = syntaxErrorEnd(start, written, message, () => lineStartsOf().length);
+      if (!missingDo && isSparkdownSyntax(end)) continue;
+      const inPureLuau = pureLuau || !!missingDo || inFunction(start) || (inCutIsland(start) && !inStoryStore(start));
       const stoppedAt = syntaxError.pastChunkEnd;
       if (stoppedAt && (pureLuau || topLevelAt(start) === topLevelAt(documentPosition(unit, stoppedAt.begin)))) continue;
       if (!inPureLuau) {
