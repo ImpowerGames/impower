@@ -29,6 +29,7 @@ import {
 import type { AnimationTiming } from "../../../../spark-engine/src/game/modules/ui/types/AnimationTiming";
 import type { TextEffect } from "@impower/sparkdown/src/compiler/types";
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
+import { marksOrigin, originIds } from "../utils/streamOrigin";
 import { BatchMarks } from "../utils/BatchMarks";
 import { noteUpdatedStyle, showsUpdatedStyle, undoUpdatedStyle } from "../utils/updatedStyle";
 import { BatchPage, findTargets } from "./BatchPage";
@@ -3603,10 +3604,11 @@ export default class UIManager extends Manager {
       }
       return styles;
     };
+    const origins = new Set(originIds(ops).map((id) => this.peekElement(id)));
     return this._layoutMotion.measure(
       overlay,
       styling,
-      (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null || this.staged(el) || this._leaving.has(el),
+      (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null || this.staged(el) || (this._leaving.has(el) && !origins.has(el)),
       this.layoutChangesOf(params, ops, incoming),
     );
   }
@@ -3877,7 +3879,9 @@ export default class UIManager extends Manager {
     }
     this.refitAdopted();
     this.holdFollowedPlaces();
-    const moves = this._layoutMotion.play(layouts, this.startsOf(ops, layouts));
+    const starts = this.startsOf(ops, layouts);
+    this._leaving.exclude(layouts);
+    const moves = this._layoutMotion.play(layouts, starts);
     this._leaving.follow();
     return moves;
   }
@@ -3915,7 +3919,7 @@ export default class UIManager extends Manager {
       if (!el) {
         continue;
       }
-      if (p.attributes?.[STREAM_ORIGIN_ATTRIBUTE] != null) {
+      if (marksOrigin(msg)) {
         this._originBoxes.set(el, boxes?.get(el) ?? null);
       }
       const origin = p.attributes?.[STREAM_FROM_ATTRIBUTE];

@@ -36,7 +36,7 @@ import { aheadLine, firstNamed, holdsWords, knownAfter, lineEntry, lineLabelled,
 import { TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
 import { LaterArrivals } from "../utils/laterArrivals";
-import { begin, departsTogether, endingAlone, grouped, joined, leavesInTurn, LineStart, motionFlags, removesInTurn } from "../utils/togetherMotions";
+import { begin, departsTogether, endingAlone, grouped, joined, leavesInTurn, LineStart, motionFlags, removesInTurn, sparing } from "../utils/togetherMotions";
 import { WaitingIndicator, type IndicatorMode } from "../utils/WaitingIndicator";
 import { PresenceRecords, type HeldPresence } from "../utils/presenceRecords";
 import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
@@ -3545,7 +3545,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (changed.size === 0 && bent.size === 0) {
       return [];
     }
-    const hidden = new WeakSet(this.leaveHidden(beat));
+    const hidden = new WeakSet(this.leaveHidden(beat, true));
     const elements = this.styleImageElements().filter(
       (element) =>
         !this.settledHidden(element, hidden) &&
@@ -4511,7 +4511,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     startHeld(beat.held, beat, { time: planned, line: time, words });
     this.startWords(beat, words, beat.hold > 0 ? time : words);
     if (beat.held.length > 0) {
-      this.emitBatch({ messages: beat.held, time }, beat.number);
+      this.emitBatch({ messages: sparing(beat.held, this._retiring), time }, beat.number);
     }
   }
 

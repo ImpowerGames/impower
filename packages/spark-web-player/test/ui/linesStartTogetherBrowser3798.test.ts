@@ -201,6 +201,7 @@ define style.card {
   position = "static"
   width = "160px"
   height = "120px"
+  color = "transparent"
   opacity = 1
   transition = "opacity 0.2s linear"
   (@initial) { opacity = 0 }
@@ -220,6 +221,129 @@ scene start
   One.
   & flipped = true
   Two.
+end
+`;
+
+const BEFORE = (frame: string, words: string, back: string) => `${PEOPLE}
+layout main {
+  frame {
+    backing { text "." }
+    dialogue #clear { text }
+    action #clear { text }
+    badge { text "." }
+  }
+}
+
+define style.frame {
+  position = "relative"
+  width = "300px"
+  height = "200px"
+  ${frame}
+}
+
+define style.backing {
+  position = "absolute"
+  inset = "0"
+  background = "rgb(0, 0, 90)"
+  ${back}
+}
+
+define style.badge {
+  position = "absolute"
+  top = "0"
+  left = "0"
+  width = "40px"
+  height = "40px"
+  background = "rgb(0, 0, 255)"
+}
+
+define style.dialogue {
+  ${words}
+  inset = "auto"
+  margin = "0"
+  padding = "0"
+  align_self = "flex-start"
+  flex_shrink = 0
+  width = "200px"
+  height = "120px"
+  color = "transparent"
+  background = "rgb(0, 128, 0)"
+  opacity = 1
+  transition = "opacity 0.15s linear"
+  (@initial) { opacity = 0 }
+}
+
+define style.action {
+  ${words}
+  inset = "auto"
+  margin = "0"
+  padding = "0"
+  align_self = "flex-start"
+  flex_shrink = 0
+  width = "260px"
+  height = "120px"
+  color = "transparent"
+  background = "rgb(255, 0, 0)"
+  opacity = 1
+  (@hide) { opacity = 0 transition = "opacity 1.5s linear" }
+}
+
+scene start
+  They wait.
+  MIA: Follow me.
+end
+`;
+
+const SHIFTS = `${PEOPLE}
+layout main {
+  stage {
+    banner #clear { text }
+    frame {
+      speakername #clear { text }
+      action #clear { text }
+    }
+  }
+}
+
+define style.stage {
+  display = "flex"
+  flex_direction = "column"
+  align_items = "flex-start"
+  position = "relative"
+  width = "100%"
+  height = "100%"
+}
+
+define style.banner { display = "block" height = "120px" width = "300px" }
+
+define style.frame {
+  display = "flex"
+  flex_direction = "column"
+  position = "static"
+  overflow = "hidden"
+  width = "300px"
+  padding = "20px"
+  background = "rgb(0, 0, 200)"
+  transition = "layout 0.4s linear"
+}
+
+define style.speakername {
+  display = "block"
+  height = "80px"
+  width = "200px"
+  background = "rgb(255, 0, 0)"
+  color = "transparent"
+  opacity = 1
+  transition = "opacity 1s linear"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+
+define style.action { display = "block" height = "160px" width = "200px" }
+
+scene start
+  (write banner Top) MIA: Follow me.
+  They leave.
 end
 `;
 
@@ -493,6 +617,53 @@ describe("in Chromium, a line starts what it removes and what it adds together (
       expect(await pixelAt(page, x, y)).toEqual([0, 128, 0]);
       expect(await call(page, "named", "card")).toEqual(["Second"]);
       expect(await call(page, "named", "card#0")).toEqual(["Second"]);
+    });
+  }, 120_000);
+
+  test.each([
+    ["placed siblings", 'display = "block"', 'position = "relative"', ""],
+    ["static siblings", 'display = "block" z_index = 0', 'position = "static"', "z_index = -1"],
+    ["items of a flex box", 'display = "flex" z_index = 0', 'position = "static"', "z_index = -1"],
+  ])("what takes the place of something later in its box is drawn over it, and the rest keeps its order, for %s", async (_name, frame, words, back) => {
+    await inPage(BEFORE(frame, words, back), async (page) => {
+      await call(page, "press", [], 1);
+      const { x, y, old } = await call<{ x: number; y: number; old: number }>(page, "freezeWhenOver", ".action", ".dialogue");
+      expect(old).toBeGreaterThan(0.5);
+      const box = await page.evaluate(() => {
+        const { left, top, width } = document.querySelector("#game-ui .frame")!.getBoundingClientRect();
+        return { left, top, scale: width / 300 };
+      });
+      const at = (left: number, top: number) => pixelAt(page, box.left + left * box.scale, box.top + top * box.scale);
+      expect(await pixelAt(page, x, y)).toEqual([0, 128, 0]);
+      expect(await at(20, 20)).toEqual([0, 0, 255]);
+      const [red, green] = await at(230, 60);
+      expect(red).toBeGreaterThan(100);
+      expect(green).toBe(0);
+      const kept = await call<Moment[]>(page, "watch", [".dialogue", ".action"], 1);
+      expect(near(kept[0]!.seen[".dialogue"]![0]!.x, kept[0]!.seen[".action"]![0]!.x)).toBe(true);
+      await page.evaluate(() => document.getAnimations().forEach((animation) => animation.play()));
+      await call(page, "settled");
+      const styles = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>("#game-ui .frame, #game-ui .frame > *")].map(({ style }) => style.zIndex + style.isolation + style.position),
+      );
+      expect(styles.join("")).toBe("");
+    });
+  }, 120_000);
+
+  test("something that leaves inside a box that moves is not cut where the box has room", async () => {
+    await inPage(SHIFTS, async (page) => {
+      await call(page, "press", [], 120);
+      const [top, bottom, middle] = await page.evaluate(() => {
+        document.getAnimations().forEach((animation) => animation.pause());
+        const box = document.querySelector("#game-ui .speakername")!.getBoundingClientRect();
+        const around = document.querySelector("#game-ui .frame")!.getBoundingClientRect();
+        if (box.bottom > around.bottom || box.top < around.top) {
+          throw new Error("the name is not inside its box");
+        }
+        return [box.top + box.height * 0.15, box.top + box.height * 0.85, box.left + box.width / 2];
+      });
+      expect((await pixelAt(page, middle!, top!))[0]).toBeGreaterThan(150);
+      expect((await pixelAt(page, middle!, bottom!))[0]).toBeGreaterThan(150);
     });
   }, 120_000);
 

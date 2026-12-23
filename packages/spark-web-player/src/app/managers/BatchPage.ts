@@ -6,12 +6,14 @@ import { CreateElementMessage, type CreateElementParams } from "../../../../spar
 import { DestroyElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/DestroyElementMessage";
 import { MoveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MoveElementMessage";
 import { ObserveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/ObserveElementMessage";
+import { PresenceElementsMessage, type PresenceElementsParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
 import { SetThemeMessage, type SetThemeParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SetThemeMessage";
 import { ShowingMessage, type ShowingParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/ShowingMessage";
 import { SweepReconcileMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SweepReconcileMessage";
 import { UpdateElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { COLOR_SCHEME_ATTRIBUTE } from "../../../../spark-dom/src/utils/getStyleContent";
 import { LEAVING_ATTRIBUTE, REMOVED } from "../../../../sparkle-style-transformer/src/utils/leavingCondition";
+import { copyLeaving, stampLeaving, unstampLeaving } from "../utils/leavingStamp";
 import { copyUpdatedStyle, noteUpdatedStyle, undoUpdatedStyle } from "../utils/updatedStyle";
 
 type Identified = Element & { __sdId?: string; __sdCreate?: string; __sdAttrs?: string[]; __sdShowing?: Map<string, number> };
@@ -73,6 +75,7 @@ const reshapes = (op: IMessage): boolean => {
     CreateElementMessage.type.isRequest(msg) ||
     DestroyElementMessage.type.isRequest(msg) ||
     MoveElementMessage.type.isRequest(msg) ||
+    PresenceElementsMessage.type.isRequest(msg) ||
     SetThemeMessage.type.isRequest(msg) ||
     BeginReconcileMessage.type.isNotification(op as NotificationMessage) ||
     SweepReconcileMessage.type.isNotification(op as NotificationMessage)
@@ -172,7 +175,11 @@ export class BatchPage {
     const ops = this.pending;
     this.pending = [];
     for (const op of ops) {
-      this.replay(copy, op);
+      if (PresenceElementsMessage.type.isRequest(op as RequestMessage)) {
+        this.replayPresence(copy, (op as RequestMessage<string, PresenceElementsParams>).params.effects);
+      } else {
+        this.replay(copy, op);
+      }
     }
     return copy;
   }
@@ -220,6 +227,7 @@ export class BatchPage {
         if (className != null) {
           el.setAttribute("class", className);
         }
+        copyLeaving(from, el);
       }
       const id = (from as Identified).__sdId;
       if (id) {
@@ -436,6 +444,17 @@ export class BatchPage {
         el.removeAttribute("class");
       } else {
         el.setAttribute("class", className);
+      }
+    }
+  }
+
+  protected replayPresence(copy: NonNullable<BatchPage["copy"]>, effects: PresenceElementsParams["effects"]): void {
+    for (const { element, presence, lifts, removed, arrival } of effects) {
+      const el = element ? this.lookup(copy, element) : undefined;
+      if (el && lifts && !el.closest(`[${LEAVING_ATTRIBUTE}]`)) {
+        stampLeaving(el, this.host.overlay, removed);
+      } else if (el && presence !== "hide" && arrival == null) {
+        unstampLeaving(el);
       }
     }
   }

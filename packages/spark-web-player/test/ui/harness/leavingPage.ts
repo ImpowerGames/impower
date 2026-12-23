@@ -103,11 +103,11 @@ function paint(selector: string, color: string): void {
   }
 }
 
-async function freezeWhenOver(selector: string): Promise<{ x: number; y: number; old: number }> {
+async function freezeWhenOver(selector: string, by?: string): Promise<{ x: number; y: number; old: number }> {
   for (let i = 0; i < 300; i += 1) {
     await step(16);
-    const [first, second] = elements(selector);
-    if (first && second && Number(getComputedStyle(second).opacity) === 1) {
+    const [first, second] = by ? [elements(selector)[0], elements(by)[0]] : elements(selector);
+    if (first?.closest("[data-leaving]") && second?.getClientRects().length && Number(getComputedStyle(second).opacity) === 1) {
       const old = Number(getComputedStyle(first).opacity);
       document.getAnimations().forEach((animation) => animation.pause());
       const box = first.getBoundingClientRect();

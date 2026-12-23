@@ -1,3 +1,4 @@
+import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { PresenceMotion } from "../classes/messages/PresenceElementsMessage";
 import type { OwnedMotion } from "../types/OwnedMotion";
 
@@ -64,6 +65,23 @@ export const begin = (motion: OwnedMotion): void => {
   if (motion.late) {
     void motion.started.then(motion.finish, motion.settle);
   }
+};
+
+interface Node {
+  id: string;
+  children: readonly Node[];
+}
+
+const idsWithin = ({ id, children }: Node): string[] => [id, ...children.flatMap(idsWithin)];
+
+export const sparing = (messages: readonly IMessage[], retiring: Iterable<{ element: Node; name?: string; swaps?: boolean }>): IMessage[] => {
+  const removed = new Set([...retiring].filter((r) => departsTogether({ retiring: r })).flatMap(({ element }) => idsWithin(element)));
+  return messages.map((message) => {
+    const { params } = message as { params?: { elements?: readonly string[] } };
+    return params?.elements?.some((id) => removed.has(id))
+      ? ({ ...message, params: { ...params, elements: params.elements.filter((id) => !removed.has(id)) } } as IMessage)
+      : message;
+  });
 };
 
 export class LineStart {
