@@ -39,6 +39,148 @@ export const LOOK_TAGS: readonly string[] = [
   "br",
 ];
 
+export interface StoryTagArgument {
+  form: string;
+  required: boolean;
+  takes: string;
+}
+
+export interface StoryTagHelp {
+  does: string;
+  argument?: StoryTagArgument;
+  closes: boolean;
+}
+
+const COLOR: StoryTagArgument = {
+  form: "COLOR",
+  required: true,
+  takes: "`COLOR` is a color, such as `red`, `amber_60` or `#ff8000`.",
+};
+
+const length = (example: string): StoryTagArgument => ({
+  form: "LENGTH",
+  required: true,
+  takes: `\`LENGTH\` is a length, such as ${example}.`,
+});
+
+const STRESS: StoryTagArgument = {
+  form: "N",
+  required: false,
+  takes:
+    "`N` is how strongly a speaking character stresses the text: a number of at least 0. Without it the strength is 0, which only changes the look.",
+};
+
+const SLOWNESS: StoryTagArgument = {
+  form: "N",
+  required: false,
+  takes: "The text types `N` times as slowly: a number greater than 0. Without it `N` is 1.",
+};
+
+const PITCH: StoryTagHelp = {
+  does: "Sets the pitch of the typing voice for the text after it, until the line ends or another pitch tag changes it.",
+  argument: {
+    form: "N",
+    required: true,
+    takes: "`N` is a number of semitones above the voice's usual pitch, or below it when negative.",
+  },
+  closes: false,
+};
+
+const WAIT: StoryTagHelp = {
+  does: "Pauses the typing before the text after it.",
+  argument: { form: "N", required: true, takes: "`N` is a number of seconds, such as `0.5`." },
+  closes: false,
+};
+
+const UPPERCASE: StoryTagHelp = { does: "Shows the text in capital letters.", closes: true };
+
+export const STORY_TAG_HELP: Readonly<Record<string, StoryTagHelp>> = {
+  speed: {
+    does: "Sets how fast the text after it types, until the line ends or another `<speed>` changes it.",
+    argument: {
+      form: "N",
+      required: true,
+      takes:
+        "`N` multiplies the typewriter's own pace: `0.5` is half speed, `2` is twice the speed and `0` shows the text at once.",
+    },
+    closes: false,
+  },
+  pitch: PITCH,
+  p: PITCH,
+  wait: WAIT,
+  w: WAIT,
+  "!": { does: "Hides the text after it, until `</!>` or the end of the line.", closes: false },
+  "/!": { does: "Shows text again after `<!>` hid it.", closes: false },
+  wavy: { does: "Moves the letters in a wave.", argument: SLOWNESS, closes: true },
+  shaky: { does: "Shakes the letters.", argument: SLOWNESS, closes: true },
+  b: { does: "Shows the text in bold.", argument: STRESS, closes: true },
+  i: { does: "Shows the text in italics.", argument: STRESS, closes: true },
+  u: { does: "Underlines the text.", argument: STRESS, closes: true },
+  s: {
+    does: "Strikes the text through.",
+    argument: {
+      ...STRESS,
+      takes:
+        "`N` is how strongly a speaking character stresses the text: a number of at least 0. Without it the strength is 1.",
+    },
+    closes: true,
+  },
+  uppercase: UPPERCASE,
+  allcaps: UPPERCASE,
+  lowercase: { does: "Shows the text in small letters.", closes: true },
+  smallcaps: { does: "Shows the small letters of the text as small capitals.", closes: true },
+  nobr: { does: "Keeps the text on one line, with no break between its words.", closes: true },
+  color: { does: "Sets the color of the text.", argument: COLOR, closes: true },
+  mark: { does: "Highlights the text with a color behind it.", argument: COLOR, closes: true },
+  size: { does: "Sets the size of the text.", argument: length("`24px` or `1.5em`"), closes: true },
+  align: {
+    does: "Aligns the text in its box.",
+    argument: {
+      form: "SIDE",
+      required: true,
+      takes: "`SIDE` is `left`, `center`, `right` or `justify`.",
+    },
+    closes: true,
+  },
+  alpha: {
+    does: "Makes the text see-through.",
+    argument: {
+      form: "HEX",
+      required: true,
+      takes: "`HEX` is two hexadecimal digits, from `#00` (invisible) through `#80` (half) to `#ff` (solid).",
+    },
+    closes: true,
+  },
+  "font-weight": {
+    does: "Sets how thick the letters are.",
+    argument: {
+      form: "WEIGHT",
+      required: true,
+      takes: "`WEIGHT` is `normal`, `bold` or a number, such as `300`.",
+    },
+    closes: true,
+  },
+  "line-height": {
+    does: "Sets the height of the text's lines.",
+    argument: {
+      form: "N",
+      required: true,
+      takes: "`N` multiplies the size of the text, such as `1.5`.",
+    },
+    closes: true,
+  },
+  cspace: { does: "Sets the space between letters.", argument: length("`2px` or `0.1em`"), closes: true },
+  voffset: {
+    does: "Raises the text above its line, or lowers it when the length is negative.",
+    argument: length("`0.5em` or `-4px`"),
+    closes: true,
+  },
+  indent: { does: "Adds space before the text.", argument: length("`4px` or `2em`"), closes: true },
+  sub: { does: "Shows the text as a subscript: small and low on the line.", closes: true },
+  sup: { does: "Shows the text as a superscript: small and high on the line.", closes: true },
+  br: { does: "Starts a new line.", closes: false },
+};
+
 const TAG_CONTENT = new RegExp(TEXT_COMMAND_CONTENT);
 
 export interface StoryTag {

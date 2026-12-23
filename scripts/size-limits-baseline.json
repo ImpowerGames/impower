@@ -31,7 +31,7 @@
     "complexity": 28
   },
   "packages/spark-engine/src/game/modules/ui/classes/UIModule.ts": {
-    "max-lines": 12432,
+    "max-lines": 11690,
     "max-lines-per-function": 240,
     "complexity": 95,
     "max-params": 11
