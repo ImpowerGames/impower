@@ -13,7 +13,7 @@ define character.BUNNY {
   name = "BUNNY"
 }
 
-view phone {
+layout phone {
   thread {
     stream #advance=auto #pause=0.2s #stack=bottom ${props} {
       template.dialogue.bubble { text }
@@ -413,7 +413,7 @@ component incoming {
   end
 }
 
-view phone {
+layout phone {
   stream #advance=auto #pause=0.2s #stack=bottom #carry=1 {
     template.dialogue { incoming }
   }

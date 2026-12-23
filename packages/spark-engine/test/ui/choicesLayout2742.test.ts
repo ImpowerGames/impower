@@ -147,7 +147,7 @@ ${QUESTION}`);
   });
 
   test("a captioned menu shows its options in an author's own choices layout", async () => {
-    const h = await play(`view choices {
+    const h = await play(`layout choices {
   choices {
     choice.0 #clear { text }
     choice.1 #clear { text }
@@ -171,7 +171,7 @@ ${CAPTIONED}`);
   test("a pick leaves the option buttons on screen and written while choices plays its @hide", async () => {
     const h = createHarness(
       `${DEFS}
-view choices {
+layout choices {
   choices {
     choice.0 #clear { text }
     choice.1 #clear { text }
@@ -468,7 +468,7 @@ end
   });
 
   test("a menu shown in a layout the author opened, which holds the option buttons, keeps choices closed", async () => {
-    const h = await play(`view picker {
+    const h = await play(`layout picker {
   choice.0 #clear { text }
   choice.1 #clear { text }
 }
@@ -484,7 +484,7 @@ ${MENU}`);
   });
 
   test("a project whose own main holds the option buttons keeps its menu there", async () => {
-    const h = await play(`view main {
+    const h = await play(`layout main {
   dialogue #clear { text }
   choice.0 #clear { text }
   choice.1 #clear { text }
