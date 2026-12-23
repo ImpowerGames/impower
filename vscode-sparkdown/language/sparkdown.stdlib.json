@@ -210,7 +210,8 @@
       ]
     },
     "plural.category": {
-      "arity": 1
+      "arity": "variadic",
+      "minArgs": 1
     },
     "math.random": {
       "arity": "variadic"
