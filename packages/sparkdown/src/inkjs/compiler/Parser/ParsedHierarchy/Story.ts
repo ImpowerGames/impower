@@ -117,12 +117,6 @@ const samePosition = (a: DebugMetadata, b: DebugMetadata): boolean =>
   a.endLineNumber === b.endLineNumber &&
   a.endCharacterNumber === b.endCharacterNumber;
 
-// Whether the only position `source` has is that of a scene, branch or
-// function around it. A source stamped with its own position always keeps
-// it. Otherwise it inherits from the nearest object that has one: the flow
-// itself, or a weave the assembly gave the flow's position. That position is
-// the flow's declaration, not the code the diagnostic is about. A diagnostic
-// about the flow itself has the flow as its source and keeps its position.
 const reportRangeOf = (raiser: ParsedObject): DebugMetadata | null => {
   let owner: ParsedObject | null = raiser;
   while (owner && !owner.reportRange && !owner.ownDebugMetadata) {
@@ -131,6 +125,12 @@ const reportRangeOf = (raiser: ParsedObject): DebugMetadata | null => {
   return owner?.reportRange ?? null;
 };
 
+// Whether the only position `source` has is that of a scene, branch or
+// function around it. A source stamped with its own position always keeps
+// it. Otherwise it inherits from the nearest object that has one: the flow
+// itself, or a weave the assembly gave the flow's position. That position is
+// the flow's declaration, not the code the diagnostic is about. A diagnostic
+// about the flow itself has the flow as its source and keeps its position.
 const locatedOnlyByEnclosingFlow = (source: ParsedObject): boolean => {
   let owner: ParsedObject | null = source;
   while (owner && !owner.ownDebugMetadata) {
