@@ -33,6 +33,11 @@ import type { InkDiagnostic } from "../types";
 import { makeSource } from "../weave/debugMetadata";
 import { ConfigVariable } from "./defineScalars";
 import {
+  mergeStyleField,
+  placeStyleField,
+  reportReorderedStyleBlocks,
+} from "./repeatedStyleBlocks";
+import {
   type HeaderEntry,
   KEYFRAMES_KEY,
   keyframesFromPositionKeys,
@@ -142,6 +147,9 @@ export function evaluateConfigDefine(
   );
   const body = Array.isArray(evaluated.value) ? { ...evaluated.value } : evaluated.value;
   if (body !== evaluated.value) sources.set(body, newSource());
+  if (kind === "style" && diagnostics) {
+    reportReorderedStyleBlocks(fields, body, dropped, ctx, diagnostics);
+  }
   const issues = kind === "morph" ? settleMorphPoseStates(body, sources) : [];
   return { body, sources, issues, variables: named };
 }
@@ -371,7 +379,11 @@ function evaluateNamedField(
             evalCtx.sources,
           )
         : null;
-    setStructField(obj, key, keyed ?? sub.value);
+    if (evalCtx.options.reading === "style") {
+      mergeStyleField(obj, key, keyed ?? sub.value, evalCtx.sources);
+    } else {
+      setStructField(obj, key, keyed ?? sub.value);
+    }
     headers.push({
       key,
       node: line,
@@ -392,7 +404,10 @@ function evaluateNamedField(
     evalCtx,
   );
   if (!resolved.ok && !name) return;
-  if (resolved.ok) setStructField(obj, key, resolved.value);
+  if (resolved.ok) {
+    const place = evalCtx.options.reading === "style" ? placeStyleField : setStructField;
+    place(obj, key, resolved.value);
+  }
   source.keys.set(key, keySpan);
   source.lines.set(key, line);
   source.values.set(key, field.value.span);
