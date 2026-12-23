@@ -137,6 +137,16 @@ describe("the quick fixes of an unknown property", () => {
     ]);
   });
 
+  test("keep `store` apart from the name when brackets touch it", () => {
+    const fixed = offered("  store[\"powr\"] = 2");
+    expect(fixed).toEqual([
+      quickfix("Use power instead", true, spell("  store power = 2")),
+      quickfix("Write `declare store[\"powr\"]`", false, spell("  declare store[\"powr\"] = 2")),
+    ]);
+    expect(fixed.map(({ text }) => reported(text))).toEqual([[], []]);
+    expect(offered("  store[\"cast_time\"] = 2")[0]!.text).toBe(spell("  store[\"cast time\"] = 2"));
+  });
+
   test("write no second `declare` after one the define could not read", () => {
     expect(offered("  store declare mood = 1")).toEqual([]);
   });

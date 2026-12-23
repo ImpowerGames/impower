@@ -204,17 +204,20 @@ const reportedFixes = (
 const suggestionFixes = (
   document: TextDocument,
   diagnostic: ActionableDiagnostic,
-): CodeAction[] =>
-  closeMatchesOf(diagnostic.data).map((match, at) =>
+): CodeAction[] => {
+  const { start } = diagnostic.range;
+  const touchesWord = /\w$/.test(document.getText({ start: { line: start.line, character: 0 }, end: start }));
+  return closeMatchesOf(diagnostic.data).map((match, at) =>
     quickFix(
       `Use ${match} instead`,
       `Changed to ${match}.`,
       document,
       diagnostic,
-      [{ range: diagnostic.range, newText: match }],
+      [{ range: diagnostic.range, newText: touchesWord && /^\w/.test(match) ? ` ${match}` : match }],
       at === 0,
     ),
   );
+};
 
 const propertyFixes = (
   document: TextDocument,

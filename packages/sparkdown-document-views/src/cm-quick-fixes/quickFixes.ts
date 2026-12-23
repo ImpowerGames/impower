@@ -39,6 +39,7 @@ import {
   mountMarkLayer,
   updateGutterButton,
 } from "../cm-gutter-button/gutterButton";
+import { isCaretOnScreen } from "../modules/script-editor/utils/caretOnScreen";
 import { scriptModeField } from "../modules/script-editor/utils/extensions/scriptMode";
 
 export const QUICK_FIXES_LABEL = "Quick fixes";
@@ -96,6 +97,22 @@ const quickFixesAt = (state: EditorState): PlacedFix[] => {
   return fixes.length ? fixes : nearestFixesOnLine(state);
 };
 
+const listedAt = (state: EditorState, [fix]: readonly PlacedFix[]): number => {
+  const { head } = state.selection.main;
+  const line = state.doc.lineAt(head);
+  return fix && fix.from >= line.from && fix.from <= line.to ? fix.from : head;
+};
+
+const revealCaret = (view: EditorView) => {
+  if (!isCaretOnScreen(view)) {
+    const { head } = view.state.selection.main;
+    view.dispatch({
+      effects: EditorView.scrollIntoView(head, { y: "center" }),
+    });
+    view.coordsAtPos(head);
+  }
+};
+
 const sameNames = (a: readonly PlacedFix[], b: readonly PlacedFix[]) =>
   a.length === b.length &&
   a.every(({ action }, index) => action.name === b[index]!.action.name);
@@ -150,6 +167,7 @@ const openFixes = (state: EditorState): readonly PlacedFix[] | null => {
 
 export const showQuickFixes: Command = (view) => {
   const fixes = quickFixesAt(view.state);
+  revealCaret(view);
   view.dispatch({
     effects: fixes.length
       ? showEffect.of(fixes)
@@ -191,12 +209,7 @@ const quickFixMenu = ViewPlugin.fromClass(
     place() {
       this.view.requestMeasure({
         key: this,
-        read: (view) => {
-          const { head } = view.state.selection.main;
-          const from = this.fixes[0]!.from;
-          const line = view.state.doc.lineAt(head);
-          return view.coordsAtPos(from >= line.from ? from : head);
-        },
+        read: (view) => view.coordsAtPos(listedAt(view.state, this.fixes)),
         write: (at) => {
           if (!openFixes(this.view.state)) {
             return;
@@ -413,6 +426,16 @@ const lightbulbPresses = ViewPlugin.define((view) => {
   };
 });
 
+const noticeEscape = EditorView.domEventHandlers({
+  keydown(event, view) {
+    if (event.key !== "Escape" || view.state.field(shownField) !== "none") {
+      return false;
+    }
+    view.dispatch({ effects: showEffect.of(null) });
+    return true;
+  },
+});
+
 const quickFixesTheme = EditorView.baseTheme({
   ".cm-quick-fix-markers": {
     zIndex: "201",
@@ -434,6 +457,7 @@ export const quickFixes = () => [
   quickFixMenu,
   lightbulbLayer,
   lightbulbPresses,
+  noticeEscape,
   quickFixesTheme,
   gutterButtons(),
 ];

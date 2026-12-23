@@ -86,6 +86,8 @@ export type FixKind = "name" | "note";
 
 const NAME_CHARACTER = /[\p{L}\p{N}_-]/u;
 
+const edgesName = (character: string): boolean => character === "@" || NAME_CHARACTER.test(character);
+
 const restOfLine = (text: string, from: number) => {
   const end = text.slice(from).search(/\r?\n/);
   return end < 0 ? text.slice(from) : text.slice(from, from + end);
@@ -103,11 +105,13 @@ export const stillExpected = (
   }
   if (kind === "name") {
     const continuesBefore =
-      NAME_CHARACTER.test(text.charAt(from - 1)) ||
-      (text.charAt(from - 1) === "@" && NAME_CHARACTER.test(text.charAt(from - 2)));
+      edgesName(expect.charAt(0)) &&
+      (NAME_CHARACTER.test(text.charAt(from - 1)) ||
+        (text.charAt(from - 1) === "@" && NAME_CHARACTER.test(text.charAt(from - 2))));
     const continuesAfter =
-      NAME_CHARACTER.test(text.charAt(to)) ||
-      (text.charAt(to) === "@" && NAME_CHARACTER.test(text.charAt(to + 1)));
+      edgesName(expect.charAt(expect.length - 1)) &&
+      (NAME_CHARACTER.test(text.charAt(to)) ||
+        (text.charAt(to) === "@" && NAME_CHARACTER.test(text.charAt(to + 1))));
     return !continuesBefore && !continuesAfter;
   }
   if (kind === "note") {

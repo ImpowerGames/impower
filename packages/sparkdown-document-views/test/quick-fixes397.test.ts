@@ -15,6 +15,10 @@ import {
   setBreakpointStates,
 } from "../src/cm-breakpoints/breakpoints";
 import {
+  choiceMarkers,
+  setChoiceMarkers,
+} from "../src/cm-choice-markers/choiceMarkers";
+import {
   NO_QUICK_FIXES,
   QUICK_FIXES_LABEL,
   quickFixes,
@@ -279,6 +283,28 @@ describe("quick fixes at the caret", () => {
     expect(notice(v)).toBeUndefined();
   });
 
+  it("puts the notice away on Escape", async () => {
+    const v = await mount(0);
+    await pressQuickFix(v);
+    expect(notice(v)).toBe(NO_QUICK_FIXES);
+    v.contentDOM.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+    );
+    await settle();
+    expect(notice(v)).toBeUndefined();
+  });
+
+  it("opens the list at the caret when the fixes of a selection start on another line", async () => {
+    const v = await mount(0);
+    v.dispatch({ selection: { anchor: COLR + 2, head: 2 } });
+    const asked = vi.spyOn(v, "coordsAtPos");
+    await pressQuickFix(v);
+    expect(offered()).toEqual([DECLARE, COLOR, COLOUR]);
+    const placed = asked.mock.calls.map(([pos]) => pos);
+    expect(placed).toContain(2);
+    expect(placed).not.toContain(NICKNAME);
+  });
+
   it("neither marks nor lists a problem without fixes", async () => {
     const v = await mount(NICKNAME, [], [problem(NICKNAME, "nickname", [])]);
     expect(marker(v)).toBeNull();
@@ -325,6 +351,51 @@ describe("quick fixes at the caret", () => {
     expect(marker(v)).toBeNull();
     await pressQuickFix(v);
     expect(offered()).toEqual([COLOR, COLOUR]);
+  });
+
+  it("brings a caret scrolled out of sight back before it answers, and scrolls no other", async () => {
+    const centred: unknown[] = [];
+    const v = await mount(
+      COLR,
+      EditorView.updateListener.of(({ transactions }) => {
+        for (const { value } of transactions.flatMap((tr) => tr.effects)) {
+          const scroll = value as { y?: string; range?: { head: number } } | null;
+          if (scroll?.y === "center") {
+            centred.push(scroll.range?.head);
+          }
+        }
+      }),
+    );
+    const caret = vi.spyOn(v, "coordsAtPos");
+    caret.mockReturnValue({ left: 0, right: 0, top: 0, bottom: 0 });
+    await pressQuickFix(v);
+    expect(centred).toEqual([]);
+    v.dispatch({ selection: { anchor: 0 } });
+    await menuClosed();
+    caret.mockReturnValue({ left: 0, right: 0, top: 9000, bottom: 9010 });
+    await pressQuickFix(v);
+    expect(notice(v)).toBe(NO_QUICK_FIXES);
+    expect(centred).toEqual([0]);
+  });
+
+  it("leaves the gutter to a choice marker on the same line", async () => {
+    const v = await mount(COLR, choiceMarkers());
+    const taken = (line: number) => ({
+      line,
+      icon: "auto" as const,
+      title: "Choice",
+      text: "The preview chose this option.",
+      options: [],
+      unpin: false,
+    });
+    expect(marker(v)).not.toBeNull();
+    setChoiceMarkers(v, [taken(3)]);
+    await settle();
+    expect(v.dom.querySelector(".cm-choice-marker")).not.toBeNull();
+    expect(marker(v)).toBeNull();
+    setChoiceMarkers(v, [taken(2)]);
+    await settle();
+    expect(marker(v)).not.toBeNull();
   });
 
   it("takes a tap on the mark from the touch selection, and lists on a surface that keeps a phone editing", async () => {
