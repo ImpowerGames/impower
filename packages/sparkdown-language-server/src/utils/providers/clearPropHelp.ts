@@ -14,6 +14,7 @@ import { STYLE_TRANSFORMERS } from "../../../../sparkle-style-transformer/src/co
 import { ADD_PROP_DOCUMENTATION, addPropPlace, PROP_ATTRIBUTES, STREAM_BODIES, type AddPropPlace } from "./addPropHelp";
 import { FROM_PROP_DOCUMENTATION } from "./fromPropHelp";
 import { SELECTABLE_PROPS } from "./selectorAttributeHelp";
+import { type SparkleAttributeTyping } from "./sparkleAttributeHelp";
 import { STREAM_PROP_DOCS } from "./streamPropDocs";
 import { STYLE_IMAGE_DOCUMENTATION, STYLE_IMAGE_SLICE_DOCUMENTATION } from "./styleImageHelp";
 
@@ -26,12 +27,6 @@ export const CLEAR_PROP_DOCUMENTATION = [
   "A value in `{ }`, such as `#clear={flag}`, is read when each line shows: `true` empties the content at that line, and `false` or nil keeps it.",
   `[Props](${PROPS_GUIDE})`,
 ].join("\n\n");
-
-const PROP_AFTER_HEAD = /[^\s{;]\s+#([A-Za-z0-9_-]*)$/;
-
-const NAME_AFTER_CURSOR = /^[A-Za-z0-9_-]*/;
-
-const VALUE_CONTEXT = /Closure|Interpolat|CallArguments|Parens|Expression|String/;
 
 const VARIANTS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Variants.md";
@@ -80,24 +75,12 @@ const ELEMENT_PROPS: readonly string[] = [
 ].filter((name) => !VIEW_PROP_NAMES.has(name));
 
 export const getViewPropCompletions = (
-  leftStack: { name: string }[],
-  lineBeforeCursor: string,
-  lineAfterCursor: string,
-  cursor: number,
+  typing: SparkleAttributeTyping,
   range: (from: number, to: number) => Range,
   place: AddPropPlace = "elsewhere",
 ): CompletionItem[] => {
-  const typed = PROP_AFTER_HEAD.exec(lineBeforeCursor)?.[1];
-  const inView = leftStack.some((node) => node.name === "LuauView");
-  if (
-    typed == null ||
-    !leftStack.some((node) => STREAM_BODIES.has(node.name)) ||
-    leftStack.some((node) => VALUE_CONTEXT.test(node.name))
-  ) {
-    return [];
-  }
-  const rest = NAME_AFTER_CURSOR.exec(lineAfterCursor)![0];
-  const replaced = range(cursor - typed.length, cursor + rest.length);
+  const { typed, inView } = typing;
+  const replaced = range(typing.from, typing.to);
   const viewProps: CompletionItem[] = VIEW_PROPS.filter(
     (prop) =>
       (prop.anyBody || inView) &&
