@@ -48,7 +48,7 @@ const tree = (source: string, kind = "layouts") => withoutPlaces(compiled(source
 
 describe("a `//` no interface body reads", () => {
   test.each([
-    ["layout", "views"],
+    ["layout", "layouts"],
     ["component", "components"],
     ["screen", "screens"],
   ])("is an error on a line of its own in a %s body", (keyword, kind) => {
