@@ -158,7 +158,26 @@ export const CHECKED_AREAS: readonly string[] = [
   "TypeInfer.annotations.test.cpp",
 ];
 
-export const OFFICIAL_AREAS: readonly string[] = [];
+export const OFFICIAL_AREAS: readonly string[] = [
+  "TypeInfer.test.cpp",
+  "TypeInfer.annotations.test.cpp",
+  "TypeInfer.aliases.test.cpp",
+  "TypeInfer.anyerror.test.cpp",
+  "TypeInfer.cfa.test.cpp",
+  "TypeInfer.const.test.cpp",
+  "TypeInfer.generics.test.cpp",
+  "TypeInfer.loops.test.cpp",
+  "TypeInfer.negations.test.cpp",
+  "TypeInfer.primitives.test.cpp",
+  "TypeInfer.provisional.test.cpp",
+  "TypeInfer.refinements.test.cpp",
+  "TypeInfer.singletons.test.cpp",
+  "TypeInfer.tables.test.cpp",
+  "TypeInfer.tryUnify.test.cpp",
+  "TypeInfer.typeInstantiations.test.cpp",
+  "TypeInfer.typestates.test.cpp",
+  "TypeInfer.unknownnever.test.cpp",
+];
 
 function areaIsForced(file: string, variable: string | undefined): boolean {
   const forced = variable?.split(",").map((f) => f.trim()) ?? [];
