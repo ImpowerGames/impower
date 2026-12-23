@@ -505,3 +505,10 @@ describe("wrong and unfinished input after a table (I-578)", () => {
     expect(members(inMain('return hero  ["@1"]'))).toEqual(["hp", "stats"]);
   });
 });
+
+test("a define inherits members its kind and parent write in another script (I-578)", () => {
+  const other = "define weapon {\n  swing()\n  end\n}\ndefine weapon.blade {\n  parry()\n  end\n  weight = 2\n}\n";
+  const source = "define weapon.sword as blade {\n  length = 4\n}\nfunction main()\n  return weapon.sword.@1\nend\n";
+  expect(membersIn(source, other, [MAIN, OTHER])).toEqual(["length", "parry", "swing", "weight"]);
+  expect(membersIn(source, other, [MAIN])).toEqual(["length"]);
+});
