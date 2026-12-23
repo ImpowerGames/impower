@@ -6,6 +6,8 @@ This document specifies what `Game` is made of (`packages/spark-engine/src/game/
 
 ## Dependency and ownership DAG
 
+An arrow from `gameCollaborators.ts` or `GameSurface.ts` names what it creates. An arrow from a collaborator names each other collaborator it takes, or whose functions or types it uses.
+
 ```mermaid
 flowchart TD
   Game["Game.ts: lifecycle, modules, clock, connection, pause"]
@@ -29,7 +31,14 @@ flowchart TD
 
   Game --> Surface
   Game --> Wiring
+
+  Surface --> PV
+
   Wiring --> SR
+  Wiring --> BP
+  Wiring --> SO
+  Wiring --> RR
+  Wiring --> PA
   Wiring --> RH
   Wiring --> GS
   Wiring --> SV
@@ -37,28 +46,50 @@ flowchart TD
   Wiring --> GP
   Wiring --> BR
   Wiring --> DI
-  Wiring --> PA
 
   SR --> PV
-  SR --> BR
-  SR --> SO
   SR --> BP
+  SR --> SO
+  SR --> RH
+  SR --> BR
+  SR --> DI
+
+  BP --> RH
+  BP --> GS
+
   SO --> PV
-  GS --> PV
-  GS --> BR
-  SV --> PV
-  RP --> PV
-  RP --> SR
-  RP --> PRP
-  PRP --> PV
-  GP --> PV
-  GP --> RP
+
   RR --> PV
   RR --> SR
+  RR --> BP
+  RR --> RH
   RR --> RP
+
+  PA --> PV
   PA --> SR
+  PA --> BP
   PA --> RR
+  PA --> RH
+
+  GS --> PV
+  GS --> BR
+
+  SV --> PV
+
+  RP --> PV
+  RP --> SR
+  RP --> BP
+  RP --> PRP
+
+  PRP --> PV
+
+  GP --> PV
+  GP --> BP
+  GP --> RR
+  GP --> RP
+
   BR --> PV
+
   DI --> PV
 ```
 
