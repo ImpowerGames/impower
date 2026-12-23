@@ -144,6 +144,9 @@ const regionAt = (tree: Tree, offset: number, read: Read, luauFile: boolean): Re
       region = { from: textStart(node, read) + 1, to: node.to, kind: "marked" };
     } else if (node.name === "LuauSparkdownVariableDefinition" || TYPE_DECLARATION_NODE.test(node.name)) {
       region = { from: node.from, to: node.to, kind: "story" };
+    } else if (node.name === "LuauFunctionParameters") {
+      const parentheses = groupAround(node, ")", offset, read);
+      region = parentheses && { ...parentheses, kind: "parameters" };
     } else if (PARENTHESES_NODE.test(node.name)) {
       region ??= groupAround(node, ")", offset, read);
     } else if (EXPRESSION_NODE.test(node.name)) {

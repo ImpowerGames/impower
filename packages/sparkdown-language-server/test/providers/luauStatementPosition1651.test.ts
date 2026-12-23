@@ -68,6 +68,10 @@ describe("names where nothing is typed in Luau code (I-574)", () => {
     ["a choice's condition", "store gold = 5\n* if (@1) Pick\n"],
     ["a divert's arguments", "store gold = 5\n-> shop(@1)\n"],
     ["a dotted divert's arguments", "store gold = 5\n-> shop.counter(@1)\n"],
+    ["a scene parameter's default", "store gold = 5\nscene shop(a = @1)\nend\n"],
+    ["a component parameter's default", "store gold = 5\ncomponent card(size = @1) {\n}\n"],
+    ["a later parameter's default", "store gold = 5\ncomponent card(size = 1, tone = @1) {\n}\n"],
+    ["a call in a parameter's default", "store gold = 5\ncomponent card(size = f(1, @1)) {\n}\n"],
     ["a dotted divert's second argument", "store gold = 5\n-> shop.counter(1, @1)\n"],
     ["a story `if` with `then` written", "store gold = 5\nif @1 then\nend\n"],
     ["a story `if` with nothing after it", "store gold = 5\nif @1\n"],
@@ -180,6 +184,10 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
     ["a story `for` after its bounds", "for i = 1, 2 @1 do\nend\n", ["do"]],
     ["a story `for` before its name", "for @1\n", []],
     ["a story `for` before its second name", "for k, @1\n", []],
+    ["a parameter's default after its value", "store x = 1\ncomponent card(size = x @1) {\n}\n", ["and", "or"]],
+    ["a component's parameter name", "component card(@1) {\n}\n", []],
+    ["a component's second parameter name", "component card(size = 1, @1) {\n}\n", []],
+    ["a scene's typed parameter name", "scene shop(n@1)\nend\n", []],
     ["a dotted divert's argument after its value", "store x = 1\n-> shop.counter(x @1)\n", ["and", "or"]],
   ])("%s", (_place, source, expected) => {
     expect(keywordsAt(source)).toEqual(sorted(...expected));

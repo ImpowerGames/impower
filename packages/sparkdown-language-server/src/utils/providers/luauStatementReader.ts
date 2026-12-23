@@ -6,7 +6,7 @@ export interface LuauToken {
   lineBreak: boolean;
 }
 
-export type LuauCodeKind = "code" | "marked" | "function" | "story" | "group" | "method" | "header";
+export type LuauCodeKind = "code" | "marked" | "function" | "story" | "group" | "method" | "header" | "parameters";
 
 type BlockOwner = "file" | "function" | "if" | "loop" | "repeat" | "do";
 
@@ -78,6 +78,9 @@ export class LuauStatementReader {
     if (kind === "group") {
       this.frames.push({ kind: "group", closer: "" });
       this.slot = "operand";
+    } else if (kind === "parameters") {
+      this.frames.push({ kind: "group", closer: "" });
+      this.slot = "parameters";
     } else if (kind === "method") {
       this.frames.push({ kind: "signature", asValue: false, parameters: false });
       this.slot = "functionName";
@@ -300,6 +303,8 @@ export class LuauStatementReader {
     const top = this.top;
     if (this.slot === "afterLocalName" || this.slot === "localName") {
       this.slot = "nextLocalName";
+    } else if (this.kind === "parameters" && this.frames.length === 2) {
+      this.slot = "parameters";
     } else if (top.kind === "header" && top.phase === "names") {
       this.slot = "loopName";
     } else {
