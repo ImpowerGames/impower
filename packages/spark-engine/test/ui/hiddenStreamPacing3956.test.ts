@@ -127,6 +127,24 @@ describe("a hidden stream at the limit of the lines a run gathers", () => {
     await followedTo(h, "line 101");
   });
 
+  test("a hidden stream with an earlier hundredth line than a shown one does not wait at it", async () => {
+    const layouts = `layout log_ui {
+  if cfg then
+    stream ${TEMPLATE}
+  end
+}
+
+layout stage_ui {
+  stream ${TEMPLATE}
+}`;
+    const opensLater = lines.replace("MIA: line 50 ", "[[open stage_ui]]\nMIA: line 50 ");
+    const h = await started(story(layouts, opensLater, "[[open log_ui]]"));
+    await followedTo(h, "line 100", 200000);
+    expect(pacing(h)).toEqual({ auto: true, pause: 0 });
+    expect(entries(h, "log_ui/0")[0]).toBe("line 1");
+    expect(entries(h, "stage_ui/0")[0]).toBe("line 50");
+  });
+
   test("a shown stream that waits for a click waits there", async () => {
     const h = await followedTo(await started(story(either("#advance=auto", ""), lines)), "line 100", 200000);
     expect(pacing(h)).toEqual(WAITS);

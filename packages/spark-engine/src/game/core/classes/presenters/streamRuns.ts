@@ -95,10 +95,21 @@ export function liveSettingLayouts(game: GameStage): string[] {
   return live.filter((layout) => opened.includes(layout));
 }
 
-const pacingOf = (node: StreamNode): string =>
-  liveStreamProps(node).some((name) => name === "advance" || name === "pause")
-    ? ""
-    : `${writtenStreamProp(node, "advance")} ${writtenStreamProp(node, "pause")}`;
+function pacingOf(node: StreamNode): string {
+  if (liveStreamProps(node).some((name) => name === "advance" || name === "pause")) {
+    return "live";
+  }
+  const { advance, pause } = streamSettings(node);
+  return advance === "click" ? advance : `${advance} ${pause}`;
+}
+
+function pacingsDiffer(pacings: readonly string[], beats: readonly Instructions[]): boolean {
+  if (pacings.length < 2) {
+    return false;
+  }
+  const reachesLimit = pacings.includes("click") && beats.some((beat) => beat.onward);
+  return reachesLimit || pacings.includes("live") || new Set(pacings).size > 1;
+}
 
 function hidingSetsPace(game: GameStage, beats: readonly Instructions[], line = runLines(game, beats)): boolean {
   const { hiding } = layoutsWithStreams(game);
@@ -116,7 +127,7 @@ function hidingSetsPace(game: GameStage, beats: readonly Instructions[], line = 
     return false;
   }
   const pacings = [...reached].flatMap((layout) => viewStreams(game.program?.sparkle, layout).map(pacingOf));
-  return pacings.includes("") ? pacings.length > 1 : new Set(pacings).size > 1;
+  return pacingsDiffer(pacings, beats);
 }
 
 const readsAtLine = (game: GameStage): boolean =>
