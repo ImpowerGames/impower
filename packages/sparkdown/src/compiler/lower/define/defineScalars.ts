@@ -207,7 +207,9 @@ function structReference(expr: VariableReference): ObjectExpression | null {
     new ObjectExpressionEntry("$type", nameExpression(type)),
     new ObjectExpressionEntry("$name", nameExpression(name)),
   ]);
-  if (!type) reference.AddContent(new VariableReference(expr.pathIdentifiers));
+  if (!type && expr.identifier?.debugMetadata) {
+    reference.AddContent(new VariableReference(expr.pathIdentifiers));
+  }
   return reference;
 }
 
