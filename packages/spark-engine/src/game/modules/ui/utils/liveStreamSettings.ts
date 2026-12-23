@@ -29,7 +29,7 @@ import type { ScopeEnv, TemplatedScopes } from "./templatedScopes";
 export interface StreamSettingsReads {
   game(): Game;
   scopes(): TemplatedScopes;
-  quietly<T>(read: () => T): { value: T };
+  trapped<T>(read: () => T): { value: T };
   stackOf(at: StreamAt): StreamSettings["stack"] | undefined;
   envAt(node: StreamNode, at: StreamAt): ScopeEnv;
 }
@@ -82,7 +82,7 @@ export class LiveStreamSettings {
 
   readingOf(node: StreamNode, at: StreamAt): StreamReading {
     const envOf = () => this._reads.envAt(node, at);
-    return readSettings(node, (name) => this._reads.scopes().valueOf(node, name, envOf));
+    return readSettings(node, (name) => this._reads.scopes().valueOf(at.layout, node, name, envOf));
   }
 
   turnOf(line: Instructions, beat: StreamBeat): StreamTurn {
@@ -128,8 +128,8 @@ export class LiveStreamSettings {
     }
     const scopes = this._reads.scopes();
     const envOf = () => scopes.envOf(at.layout, node, env);
-    const { value } = this._reads.quietly(() =>
-      readSettings(node, (name) => (name === "stack" ? scopes.valueOf(node, name, envOf) : undefined)),
+    const { value } = this._reads.trapped(() =>
+      readSettings(node, (name) => (name === "stack" ? scopes.valueOf(at.layout, node, name, envOf) : undefined)),
     );
     return value.settings.stack;
   }
@@ -151,7 +151,7 @@ export class LiveStreamSettings {
               return streamSettingOf("carry", writtenStreamProp(node, "carry"));
             }
             const envOf = () => this._reads.envAt(node, { layout: event.name, index });
-            return scopes.valueOf(node, "carry", envOf) ?? null;
+            return scopes.valueOf(event.name, node, "carry", envOf) ?? null;
           }),
         );
       }

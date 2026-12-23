@@ -1991,6 +1991,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     resolve: (prop, env) => this.bindings.passingNil(() => this.resolveProp(prop, env)),
     text: (value) => this.textOf(value),
     quietly: (read) => this.bindings.quietly(read),
+    trapped: (read) => this.bindings.trapped(read),
+    sparing: (spares, read) => this.bindings.sparing(spares, read),
     tracked: (read) => this.bindings.tracked(read),
     vm: () => this.bindings,
     bindParams: (component, call, caller, env) => this.applyComponentParams(component, call, caller, env),
@@ -2053,7 +2055,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   readonly streamSettings = new LiveStreamSettings({
     game: () => this._game,
     scopes: () => this.scopes,
-    quietly: (read) => this.bindings.quietly(read),
+    trapped: (read) => this.bindings.trapped(read),
     envAt: (node, at) => this.streams.scopeEnv(node, at),
     stackOf: ({ layout, index }) => this._state.streams?.[streamKey(layout, index)]?.stack,
   });
@@ -7583,7 +7585,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           element,
           line,
           (node) => this.scopes.branchOf(layoutName, node, () => this.mountedBranch(layoutName, node)),
-          (template, key) => this.scopes.labelOf(template, key, () => this.streams.envOf(layoutName, template)),
+          (template, key) => this.scopes.labelOf(layoutName, template, key, () => this.streams.envOf(layoutName, template)),
         )
       : this.layoutHolds(layoutName, [element], true);
   }
@@ -7596,7 +7598,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       element,
       line,
       (node) => (closed ? undefined : this.scopes.branchOf(layoutName, node, () => this.mountedBranch(layoutName, node))),
-      (template, key) => this.scopes.labelOf(template, key, () => (closed ? {} : this.streams.envOf(layoutName, template))),
+      (template, key) => this.scopes.labelOf(layoutName, template, key, () => (closed ? {} : this.streams.envOf(layoutName, template))),
     );
   }
 
@@ -11394,7 +11396,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const caller = scope?.slots ? $.slotCaller(scope.slots) : viewStreamCallers(sparkle, at.layout)[at.index];
         const cueParenTarget = $.context?.config?.["interpreter"]?.fallbacks?.text_cue;
         return streamTemplate(node, instructions, {
-          labelOf: (child, key) => $.scopes.labelOf(child, key, envOf),
+          labelOf: (child, key) => $.scopes.labelOf(at.layout, child, key, envOf),
           ...(sparkle?.components ? { components: sparkle.components } : {}),
           ...(caller ? { caller } : {}),
           ...(cueParenTarget ? { cueParenTarget } : {}),
@@ -12887,7 +12889,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected chosen(node: StreamNode, owner: string, key: string): number {
         const envOf = () => $.scopes.envOf(streamAt(key).layout, node, $.attachedMount(this._mounted.get(key))?.scope.env);
-        return chooseCastTemplate(node, owner, (template, label) => $.scopes.labelOf(template, label, envOf));
+        return chooseCastTemplate(node, owner, (template, label) => $.scopes.labelOf(streamAt(key).layout, template, label, envOf));
       }
 
       protected templateOf(
