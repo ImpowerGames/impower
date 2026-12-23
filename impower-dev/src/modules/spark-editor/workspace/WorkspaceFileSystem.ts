@@ -91,12 +91,23 @@ import {
   computeLayoutMigrationBatches,
   foldersWithoutFiles,
   canWriteLayoutMarker,
+  isLayoutJournal,
   isProjectMetadata,
+  LAYOUT_JOURNAL,
   LAYOUT_MARKER,
   layoutSubtreeFor,
   needsFolderMigration,
   planFolderMigration,
 } from "../utils/fileTree";
+import {
+  batchDoneMarker,
+  parseLayoutPlan,
+  pendingMoves,
+  planScriptRepairs,
+  repairedBytes,
+  type LayoutPlan,
+  type ScriptRepair,
+} from "./layoutJournal";
 import { getWorkerUrl } from "../../../workers/workerUrl";
 import { IMAGE_HEADER_BYTES, imageSizeOf, type ImageSize } from "@impower/sparkdown/src/workspace/utils/imageSize";
 
@@ -336,23 +347,35 @@ export default class WorkspaceFileSystem {
       await this.deleteFolders(projectId, plan.staleFolders);
       folders = await this.listFolders(projectId);
     }
-    const emptyFolders = foldersWithoutFiles(paths, folders);
-    const batches = computeLayoutMigrationBatches(
-      paths,
-      layoutSubtreeFor,
-      emptyFolders,
-    );
-    for (const batch of batches) {
+    const interrupted = paths.includes(LAYOUT_MARKER)
+      ? undefined
+      : this.interruptedLayoutPlan(projectId, files);
+    const { batches, emptyFolders, repairs } =
+      interrupted ?? (await this.planLayout(projectId, files, folders));
+    for (const [index, batch] of batches.entries()) {
+      const done = batchDoneMarker(index);
+      if (repairs.length > 0) {
+        paths = pathsOf(await readFiles());
+        if (paths.includes(done)) {
+          continue;
+        }
+      }
       try {
         await this.renameFiles({
-          files: batch.map((m) => ({
+          files: pendingMoves(batch, paths).map((m) => ({
             oldUri: this.getFileUri(projectId, m.from),
             newUri: this.getFileUri(projectId, m.to),
+            options: { overwrite: m.overwrite && interrupted !== undefined },
           })),
         });
       } catch (err) {
         console.error("Layout migration stopped at a refused move", err);
         throw err;
+      }
+      const moved = new Map(batch.map((m) => [m.from, m.to]));
+      paths = paths.map((p) => moved.get(p) ?? p);
+      if (repairs.length > 0) {
+        await this.writeLayoutJournal(projectId, done, "1");
       }
     }
     if (batches.length > 0) {
@@ -365,17 +388,121 @@ export default class WorkspaceFileSystem {
         ),
       );
     }
+    if (repairs.length > 0) {
+      paths = pathsOf(await readFiles());
+      await this.repairScripts(
+        projectId,
+        repairs.filter((repair) => paths.includes(repair.path)),
+      );
+    }
     if (writeLayoutMarker) {
       await this.writeProjectMetadata(projectId, "layout", "1");
     }
     if (foldersMigrated) {
       await this.writeProjectMetadata(projectId, "folders", "1");
     }
-    if (batches.length > 0 || writeLayoutMarker || migrateFolders) {
+    const journalRemoved = await this.removeLayoutJournal(
+      projectId,
+      paths,
+    );
+    if (
+      batches.length > 0 ||
+      writeLayoutMarker ||
+      migrateFolders ||
+      journalRemoved
+    ) {
       files = await readFiles();
       folders = await this.listFolders(projectId);
     }
     return { files, folders };
+  }
+
+  protected interruptedLayoutPlan(
+    projectId: string,
+    files: readonly FileData[],
+  ): LayoutPlan | undefined {
+    const uri = this.getFileUri(projectId, LAYOUT_JOURNAL);
+    return parseLayoutPlan(files.find((file) => file.uri === uri)?.text);
+  }
+
+  protected async planLayout(
+    projectId: string,
+    files: readonly FileData[],
+    folders: string[],
+  ): Promise<LayoutPlan> {
+    const entries = files.map((file) => ({
+      path: this.getRelativePath(projectId, file.uri),
+      text: file.text,
+    }));
+    const paths = entries.map(({ path }) => path);
+    const emptyFolders = foldersWithoutFiles(paths, folders);
+    const batches = computeLayoutMigrationBatches(
+      paths,
+      layoutSubtreeFor,
+      emptyFolders,
+    );
+    const journalPaths = [LAYOUT_JOURNAL, ...batches.map((_, i) => batchDoneMarker(i))];
+    const blocked = journalPaths.find((path) => folders.includes(path));
+    if (blocked) {
+      console.warn(`[workspace] run paths were not checked: ${blocked} is a folder`);
+    }
+    const repairs = blocked
+      ? []
+      : await planScriptRepairs(entries, batches, paths, (path) =>
+          this.readFile({ file: { uri: this.getFileUri(projectId, path) } }),
+        );
+    const plan = { batches, emptyFolders, repairs };
+    if (repairs.length > 0) {
+      await this.removeLayoutJournal(projectId, paths);
+      await this.writeLayoutJournal(
+        projectId,
+        LAYOUT_JOURNAL,
+        JSON.stringify(plan),
+      );
+    }
+    return plan;
+  }
+
+  protected async writeLayoutJournal(
+    projectId: string,
+    path: string,
+    text: string,
+  ) {
+    await this.writeTextDocument({
+      textDocument: { uri: this.getFileUri(projectId, path), version: 0, text },
+    });
+  }
+
+  protected async removeLayoutJournal(
+    projectId: string,
+    paths: readonly string[],
+  ): Promise<boolean> {
+    const journal = paths.filter(isLayoutJournal);
+    const markers = journal.filter((path) => path !== LAYOUT_JOURNAL);
+    const plan = journal.filter((path) => path === LAYOUT_JOURNAL);
+    for (const group of [plan, markers]) {
+      if (group.length > 0) {
+        await this.deleteFiles({
+          files: group.map((path) => ({
+            uri: this.getFileUri(projectId, path),
+          })),
+        });
+      }
+    }
+    return journal.length > 0;
+  }
+
+  protected async repairScripts(
+    projectId: string,
+    repairs: readonly ScriptRepair[],
+  ) {
+    for (const repair of repairs) {
+      const uri = this.getFileUri(projectId, repair.path);
+      const data = repairedBytes(await this.readFile({ file: { uri } }), repair);
+      if (data) {
+        await this.createFiles({ files: [{ uri, data: data.buffer }] });
+      }
+    }
   }
 
   async executeCommand(params: ExecuteCommandParams) {
@@ -861,7 +988,7 @@ export default class WorkspaceFileSystem {
         return [];
       }
       const path = storagePath(entry.filename.slice(found.root.length));
-      if (!path) {
+      if (!path || isLayoutJournal(path)) {
         return [];
       }
       return [

@@ -97,6 +97,7 @@ export function propertyStore(
     assignedExpression: baseExpr,
     isTemporaryNewDeclaration: true,
   });
+  baseTempDecl.holdsStoreTable = true;
   const keyTempDecl = new VariableAssignment({
     variableIdentifier: new Identifier(keyTempName),
     assignedExpression: keyExpr,
