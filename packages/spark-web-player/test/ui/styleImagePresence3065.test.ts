@@ -15,7 +15,7 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width
 const FILES = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }];
 
 const source = (blocks: string) => `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 
 screen textbox {

@@ -412,7 +412,7 @@ export class LayoutCatalog {
   layoutRootName(layoutName: string): string {
     return this._clearOnContinue.has(layoutName) ||
       this.layoutHolds(layoutName, [layoutName])
-      ? `view${layoutName}`
+      ? `layout${layoutName}`
       : layoutName;
   }
 
@@ -613,7 +613,7 @@ export class LayoutCatalog {
     const layout = sparkle?.views?.[layoutName];
     const screen = layout?.screen ? sparkle?.screens?.[layout.screen] : undefined;
     const sources = new LayoutFontSources(sparkle?.components ?? {});
-    for (const name of ["views", "main", layoutName, this.layoutRootName(layoutName)]) {
+    for (const name of ["layouts", "main", layoutName, this.layoutRootName(layoutName)]) {
       sources.names.add(name);
     }
     sources.visit(layout?.children);
