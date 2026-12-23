@@ -1,3 +1,4 @@
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { describe, expect, test } from "vitest";
 import { getCompletions } from "../../src/utils/providers/getCompletions";
@@ -13,6 +14,22 @@ const KEYWORDS = [
 const keywordsAt = (source: string, at?: string) =>
   labelsAt(source, { at }).filter((label) => KEYWORDS.includes(label)).sort();
 const sorted = (...keywords: string[]) => [...new Set(keywords)].sort();
+
+const labelsInLuauFile = (source: string): string[] => {
+  const uri = "file:///proj/helpers.luau";
+  const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
+  const text = source.replace("@1", "");
+  documents.set({ textDocument: { uri, text, version: 1, languageId: "luau" } });
+  const document = documents.get(uri)!;
+  const script = {
+    annotations: documents.annotations(uri),
+    tree: documents.tree(uri),
+    read: (from: number, to: number) => document.read(from, to),
+  };
+  const position = document.positionAt(source.indexOf("@1"));
+  const items = getCompletions(document, script.tree, new Map([[uri, script]]), undefined, undefined, position, undefined);
+  return (items ?? []).map((item) => String(item.label));
+};
 
 const inMain = (body: string) => `store gold = 5\nfunction main(test)\n${body}\nend\n`;
 
@@ -89,7 +106,6 @@ describe("names where nothing is typed in Luau code (I-574)", () => {
     ["a story assignment's index", "store gold = {}\nscene a\n  gold[@1] = 1\nend\n"],
     ["a story assignment's second value", "store gold = 5\nstore b = 1\nscene a\n  gold, b = 1, @1\nend\n"],
     ["a story `match`", "store gold = 5\nscene a\n  match @1\n    | 1 = One\n    | other = Many\n  end\nend\n"],
-    ["a story `match` on one line", "store gold = 5\nscene a\n  match @1 | 1 = One | other = Many end\nend\n"],
     ["a story `plural`", "store gold = 5\nscene a\n  plural @1\n    | one = One\n    | other = Many\n  end\nend\n"],
     ["an `until` with no loop", "store gold = 5\nscene a\n  until @1\nend\n"],
     ["an empty interpolation in a story-text literal", "store gold = 5\nstore line = @`You have {@1}.`\n"],
@@ -216,7 +232,7 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
     ["a scene's local after its value", "store x = 1\nscene a\n  local y = x @1\n  Hello.\nend\n", ["and", "or"]],
     ["a line after a story assignment", "store x = 1\nscene a\n  x = x\n  @1\nend\n", []],
     ["a story `match` after its subject", "store x = 1\nscene a\n  match x @1\n    | 1 = One\n  end\nend\n", ["and", "or"]],
-    ["a one-line `match` after its subject", "store x = 1\nscene a\n  match x @1 | 1 = One end\nend\n", ["and", "or"]],
+    ["a one-line `match` after its subject", "store x = 1\nscene a\n  match x @1 | 1 = One end\nend\n", []],
     ["a story `match`'s arm", "store x = 1\nscene a\n  match x\n    | 1 = One @1\n  end\nend\n", []],
     ["the `end` of a story `match`", "store x = 1\nscene a\n  match x\n    | 1 = One\n  end@1\nend\n", []],
     ["the `end` of a one-line `match`", "store x = 1\nscene a\n  match x | 1 = One end@1\nend\n", []],
@@ -268,6 +284,14 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
     expect(keywordsAt(inArm("      while x do\n        b@1\n      end"))).toEqual(["break"]);
   });
 
+  test.each([
+    ["a loop between two `match`es offers `break`", "while x do", "b@1", ["break"]],
+    ["an `if` between two `match`es offers the inner `end`", "if x then", "e@1", ["end"]],
+  ])("%s in the innermost arm", (_place, opener, typed, expected) => {
+    const lines = ["scene a", "match x", "| 1 = One", opener, "match x", "| 1 = One", typed, "end", "end", "end", "end"];
+    expect(keywordsAt(`store x = 1\n${lines.join("\n")}\n`)).toEqual(expected);
+  });
+
   test.each(["cycle", "queue", "chain", "shuffle"])("the line below a story `%s` with no arm offers nothing", (head) => {
     expect(labelsAt(`store x = 1\nscene a\n  ${head}\n    @1\n  end\nend\n`)).toEqual([]);
   });
@@ -313,25 +337,7 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
   });
 
   test("a Luau file offers statements at its top level", () => {
-    const uri = "file:///proj/helpers.luau";
-    const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
-    const text = "local gold = 1\nif gold then\n  \nend\n";
-    documents.set({ textDocument: { uri, text, version: 1, languageId: "luau" } });
-    const document = documents.get(uri)!;
-    const script = {
-      annotations: documents.annotations(uri),
-      tree: documents.tree(uri),
-      read: (from: number, to: number) => document.read(from, to),
-    };
-    const labels = getCompletions(
-      document,
-      documents.tree(uri),
-      new Map([[uri, script]]),
-      undefined,
-      undefined,
-      { line: 2, character: 2 },
-      undefined,
-    )?.map((item) => item.label);
+    const labels = labelsInLuauFile("local gold = 1\nif gold then\n  @1\nend\n");
     expect(labels).toEqual(expect.arrayContaining(["gold", "local", "elseif", "else"]));
     expect(labels).not.toContain("end");
   });
@@ -470,31 +476,27 @@ describe("the value before an alternator's first arm (I-1651)", () => {
 
   test.each(EXPRESSIONS)("`cycle`, `queue`, `chain` and `shuffle` in %s take no value", (_place, wrap) => {
     for (const head of ["cycle", "queue", "chain", "shuffle"]) {
-      for (const typed of TYPED) {
-        expect(offered(wrap(`${head} ${typed}@1`)), `${head} ${typed}`).toEqual({ names: [], keywords: ["and", "or"] });
-      }
       expect(offered(wrap(`${head} @1 | 1 end`)), head).toEqual({ names: [], keywords: [] });
-      expect(offered(wrap(`shuffle ${head} @1`)), head).toEqual({ names: [], keywords: [] });
       expect(offered(wrap(`${head} | @1`)), head).toEqual({ names: ALL_NAMES, keywords: sorted(...VALUE) });
     }
   });
 
   test.each([
-    ["a story block", (code: string) => `scene a\n  ${code}\n    | One\n  end\nend\n`],
-    ["a function's statement", (code: string) => `function f()\n  ${code}\n    | 1\n  end\nend\n`],
-  ])("%s takes any value after `match` and `plural` and none after the others", (_place, wrap) => {
+    ["a story block", TYPED, (code: string) => `scene a\n  ${code}\n    | One\n  end\nend\n`],
+    ["a function's statement", [""], (code: string) => `function f()\n  ${code}\n    | 1\n  end\nend\n`],
+  ])("%s takes any value after `match` and `plural` and none after the others", (_place, typedAfter, wrap) => {
     for (const head of ["match", "plural"]) {
       expect(offered(wrap(`${head} @1`)), head).toEqual({ names: ALL_NAMES, keywords: sorted(...VALUE) });
       expect(offered(wrap(`${head} not@1`)), head).toEqual({ names: ALL_NAMES, keywords: ["not"] });
     }
     for (const head of ["cycle", "queue", "chain", "shuffle"]) {
-      for (const typed of TYPED) {
+      for (const typed of typedAfter) {
         expect(offered(wrap(`${head} ${typed}@1`)), `${head} ${typed}`).toEqual({ names: [], keywords: [] });
       }
     }
   });
 
-  test.each(["match", "cycle", "queue", "chain", "shuffle"])("a call to a function named `%s` is a call", (name) => {
+  test.each(["match", "plural", "cycle", "queue", "chain", "shuffle"])("a call to a function named `%s` is a call", (name) => {
     const inFunction = (body: string) => `function ${name}(a)\nend\nfunction f()\n  ${body}\nend\n`;
     expect(offered(inFunction(`${name}(1)\n  @1`))).toEqual({ names: ALL_NAMES, keywords: sorted(...STATEMENT) });
     expect(offered(inFunction(`return ${name}(1) @1`))).toEqual({ names: [], keywords: ["and", "or"] });
@@ -504,6 +506,140 @@ describe("the value before an alternator's first arm (I-1651)", () => {
   test("a head called with its value and followed by arms is an alternator", () => {
     expect(offered("store y = match(gold) | 5 = 1 | @1 end\n")).toEqual({ names: ALL_NAMES, keywords: sorted(...VALUE) });
     expect(offered("function f()\n  return match(gold) | 5 = 1 @1 end\nend\n")).toEqual({ names: [], keywords: ["and", "end", "or"] });
+  });
+});
+
+describe("an alternator word with no arms is an ordinary name (I-1651)", () => {
+  const OWN_NAME = "own";
+  const inFunction = (body: string) => `store gold = 5\nfunction f(ordinary)\n  ${body}\nend\n`;
+  const inScene = (body: string) => `store gold = 5\nstore ordinary = 1\nscene a\n  ${body}\nend\n`;
+  const inLayout = (body: string) => `store gold = 5\nstore ordinary = 1\nlayout hud {\n  ${body}\n}\n`;
+  const inFile = (body: string) => `local ordinary = 1\nlocal gold = 5\n${body}\n`;
+  const ENDINGS = [
+    "ordinary @1",
+    "ordinary t@1",
+    "ordinary d@1",
+    "ordinary e@1",
+    "ordinary\n  @1",
+    "ordinary\n  e@1",
+    "ordinary(1) @1",
+    "ordinary(1)\n  @1",
+    'ordinary"hi" @1',
+    'ordinary"hi"\n  @1',
+    "ordinary{1} @1",
+    "ordinary{1}\n  @1",
+  ];
+
+  test.each<[string, (code: string) => string, ((source: string) => string[])?]>([
+    ["a function's statement", (code) => inFunction(code)],
+    ["a function's `if`", (code) => inFunction(`if ${code}`)],
+    ["a function's `elseif`", (code) => inFunction(`if gold then\n  elseif ${code}`)],
+    ["a function's `while`", (code) => inFunction(`while ${code}`)],
+    ["a function's `for` iterator", (code) => inFunction(`for k, v in ${code}`)],
+    ["a function's `for` bounds", (code) => inFunction(`for i = 1, ${code}`)],
+    ["a function's `until`", (code) => inFunction(`repeat\n  until ${code}`)],
+    ["an if-expression's condition", (code) => inFunction(`local own = if ${code}`)],
+    ["an if-expression's value", (code) => inFunction(`local own = if gold then ${code}`)],
+    ["an if-expression's `else`", (code) => inFunction(`local own = if gold then 1 else ${code}`)],
+    ["a `return`", (code) => inFunction(`return ${code}`)],
+    ["a `return` in an open block", (code) => `store gold = 5\nfunction f(ordinary)\n  if gold then\n    return ${code}`],
+    ["a local's value", (code) => inFunction(`local own = ${code}`)],
+    ["an assignment", (code) => inFunction(`gold = ${code}`)],
+    ["a call's argument", (code) => inFunction(`f(1, ${code})`)],
+    ["parentheses", (code) => inFunction(`local own = (${code})`)],
+    ["parentheses on their own line", (code) => inFunction(`local own = (\n  ${code}\n  )`)],
+    ["an alternator's arm", (code) => inFunction(`local own = cycle | ${code} end`)],
+    ["a story `if`", (code) => inScene(`if ${code}`)],
+    ["a story `while`", (code) => inScene(`while ${code}`)],
+    ["a story `for` iterator", (code) => inScene(`for k in ${code}`)],
+    ["a story `until`", (code) => inScene(`repeat\n  until ${code}`)],
+    ["a story assignment", (code) => inScene(`gold = ${code}`)],
+    ["a marked statement", (code) => inScene(`& ${code}`)],
+    ["an interpolation", (code) => inScene(`You {${code}}.`)],
+    ["a choice's condition", (code) => inScene(`* if (${code}) Go`)],
+    ["a stored value", (code) => `store ordinary = 1\nstore own = ${code}\n`],
+    ["a layout's `if`", (code) => inLayout(`if ${code}\n    text "a"\n  end`)],
+    ["a layout's `for` iterator", (code) => inLayout(`for i in ${code}\n    text "a"\n  end`)],
+    ["a layout's `match`", (code) => inLayout(`match ${code}\n    case 1\n      text "a"\n  end`)],
+    ["a layout's `case`", (code) => inLayout(`match gold do\n    case ${code}\n      text "a"\n  end`)],
+    ["a prop value", (code) => inLayout(`field #value={${code}}`)],
+    ["a handler", (code) => inLayout(`button "a" @click={ ${code} }`)],
+    ["a component call's argument", (code) => inLayout(`badge(${code})`)],
+    ["a Luau file's `if`", (code) => inFile(`if ${code}`), labelsInLuauFile],
+    ["a Luau file's `while`", (code) => inFile(`while ${code}`), labelsInLuauFile],
+    ["a Luau file's `for` iterator", (code) => inFile(`for k in ${code}`), labelsInLuauFile],
+    ["a Luau file's local", (code) => inFile(`local own = ${code}`), labelsInLuauFile],
+  ])("%s offers after it what a name gets, apart from the local being declared", (_place, wrap, read = labelsAt) => {
+    const labels = (source: string, word: string) =>
+      read(source.replaceAll("ordinary", word))
+        .map((label) => (label === word ? "ordinary" : label))
+        .filter((label) => label !== OWN_NAME)
+        .sort();
+    for (const ending of ENDINGS) {
+      const source = wrap(ending);
+      const ordinary = labels(source, "ordinary");
+      for (const word of ["queue", "cycle", "chain", "shuffle"]) {
+        expect(labels(source, word), `${word}: ${source}`).toEqual(ordinary);
+      }
+      for (const word of ["match", "plural"]) {
+        expect(labels(source, word), `${word}: ${source}`).toEqual(expect.arrayContaining(ordinary));
+      }
+    }
+  });
+});
+
+describe("the value keywords after `match` and `plural` are the ones the compiler takes (I-1651)", () => {
+  const STORED = "store gold = 5\nstore flag = true\n";
+  const VALUES = {
+    true: "true",
+    false: "false",
+    nil: "nil",
+    not: "not flag",
+    if: "if flag then 1 else 2",
+    function: "function() end",
+  };
+  const ON_THE_LINE = "| true = 1 | other = 2 end";
+  const BELOW = "\n    | true = 1\n    | other = 2\n  end";
+  const uri = "file:///proj/main.sd";
+  const errorsIn = (text: string) => {
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      files: [{ uri, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+    } as never);
+    const { program } = compiler.compile({ textDocument: { uri } } as never);
+    return Object.values(program.diagnostics ?? {})
+      .flat()
+      .filter((diagnostic) => diagnostic.severity === 1).length;
+  };
+
+  test.each<[string, (code: string) => string]>([
+    ["an interpolation", (code) => `scene a\n  You {${code} ${ON_THE_LINE}}.\nend\n`],
+    ["a stored value", (code) => `store y = ${code} ${ON_THE_LINE}\n`],
+    ["a `return`", (code) => `function f()\n  return ${code} ${ON_THE_LINE}\nend\n`],
+    ["a local", (code) => `function f()\n  local a = ${code} ${ON_THE_LINE}\n  return a\nend\n`],
+    ["parentheses", (code) => `function f()\n  return (${code} ${ON_THE_LINE})\nend\n`],
+    ["parentheses, on its own line", (code) => `function f()\n  return (\n    ${code}${BELOW}\n  )\nend\n`],
+    ["a call", (code) => `function g(a)\nend\nfunction f()\n  g(${code} ${ON_THE_LINE})\nend\n`],
+    ["a call, on its own line", (code) => `function g(a)\nend\nfunction f()\n  g(\n    ${code}${BELOW}\n  )\nend\n`],
+    ["a table, on its own line", (code) => `function f()\n  return {\n    ${code}${BELOW}\n  }\nend\n`],
+    ["a function's statement", (code) => `function f()\n  ${code}${BELOW}\nend\n`],
+    ["a function's statement on one line", (code) => `function f()\n  ${code} ${ON_THE_LINE}\nend\n`],
+    ["a marked statement", (code) => `scene a\n  & ${code} ${ON_THE_LINE}\nend\n`],
+    ["a story block", (code) => `scene a\n  ${code}\n    | 1 = One.\n    | other = Two.\n  end\nend\n`],
+    ["a story line", (code) => `scene a\n  ${code} | 1 = One. | other = Two. end\nend\n`],
+    ["a prop value", (code) => `layout hud {\n  field #value={${code} ${ON_THE_LINE}}\n}\n`],
+    ["a prop value, on its own line", (code) => `layout hud {\n  field #value={\n    ${code}${BELOW}\n  }\n}\n`],
+    ["an element's text", (code) => `layout hud {\n  text "a {${code} ${ON_THE_LINE}}"\n}\n`],
+  ])("in %s", (_place, wrap) => {
+    for (const head of ["match", "plural"]) {
+      const accepted = errorsIn(STORED + wrap(`${head} gold`));
+      const taken = Object.entries(VALUES)
+        .filter(([, value]) => errorsIn(STORED + wrap(`${head} ${value}`)) === accepted)
+        .map(([keyword]) => keyword);
+      const labels = labelsAt(STORED + wrap(`${head} @1`));
+      expect(labels, head).toContain("gold");
+      expect(Object.keys(VALUES).filter((keyword) => labels.includes(keyword)), head).toEqual(taken);
+    }
   });
 });
 

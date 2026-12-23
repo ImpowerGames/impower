@@ -1,5 +1,5 @@
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
-import { COMMENT } from "@impower/sparkdown/src/compiler/syntax/ruleNames";
+import { COMMENT, isOneLineStorySet, opensAlternator } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { STREAM_BODIES } from "./addPropHelp";
@@ -42,8 +42,6 @@ const STORY_CONDITION_NODE = /^LuauSparkdownExplicit(?:If|Loop)Condition$/;
 const STORY_HEADER_GAP_NODE =
   /^LuauSparkdown(?:(?:IfBlock|ElseifBlock|ForLoop|WhileLoop)_begin_c3|DoBlock_begin_c1)$/;
 const STORY_ASSIGNMENT_NODE = /^LuauSparkdown(?:Reassignment|VariableDefinition)$/;
-const ALTERNATOR_ARMS_NODE = /^Luau(?:SparkdownExplicit)?AlternatorArms$/;
-const HEAD_CALLED = /^\s*\w+\s*\(/;
 const STORY_ALTERNATOR_NODE = /^LuauSparkdown(?:SingleLine)?ConditionalAlternatorBlock$/;
 const STORY_ALTERNATOR_HEAD = /^\s*(?:match|plural)/;
 const STORY_ALTERNATOR_ARMS_NODE = /^LuauSparkdown(?:AlternatorArmLines|SingleLineAlternatorArms)$/;
@@ -71,6 +69,7 @@ interface Region {
   from: number;
   to: number;
   kind: LuauCodeKind;
+  nameOnly?: boolean;
 }
 
 const textStart = (node: SyntaxNode, read: Read) => {
@@ -122,7 +121,8 @@ const storyAlternatorHead = (node: SyntaxNode, offset: number, read: Read): Regi
   if (end && offset > textStart(end, read)) return undefined;
   let part = node.getChild(`${node.name}_content`)?.firstChild;
   while (part && !STORY_ALTERNATOR_ARMS_NODE.test(part.name)) part = part.nextSibling;
-  return part && offset > textStart(part, read) ? undefined : { from, to: offset, kind: "group" };
+  if (part && offset > textStart(part, read)) return undefined;
+  return { from, to: offset, kind: "group", nameOnly: isOneLineStorySet(node) };
 };
 
 const layoutRegionAt = (stack: { node: SyntaxNode }[], offset: number, read: Read): Region | undefined => {
@@ -223,12 +223,6 @@ const trailingComment = (node: SyntaxNode, read: Read): SyntaxNode | undefined =
   return comment;
 };
 
-const hasArms = (node: SyntaxNode): boolean => {
-  let part = node.getChild(`${node.name}_content`)?.firstChild;
-  while (part && !ALTERNATOR_ARMS_NODE.test(part.name)) part = part.nextSibling;
-  return !!part;
-};
-
 const tokensIn = (tree: Tree, region: Region, offset: number, wordFrom: number, read: Read): LuauToken[] => {
   const tokens: LuauToken[] = [];
   const alternators = new Set<number>();
@@ -284,7 +278,7 @@ const tokensIn = (tree: Tree, region: Region, offset: number, wordFrom: number, 
           readWhole(ref.node, "value");
           return false;
         }
-        if (hasArms(ref.node) || !HEAD_CALLED.test(read(from, to))) alternators.add(textStart(ref.node, read));
+        if (opensAlternator(ref.node)) alternators.add(textStart(ref.node, read));
       }
       return true;
     },
@@ -390,56 +384,64 @@ export const luauPositionAt = (
   const newLine = !!last && read(last.to, offset).includes("\n");
   const next = after[0]?.lineBreak ? undefined : after[0];
 
-  const head = newLine && top.kind === "block" ? undefined : reader.alternatorHead;
-  if (head?.asStatement) return head.takesValue ? offer(true, EXPRESSION_KEYWORDS) : nothing;
-  if (head) return offer(head.takesValue, next?.text === "|" ? [] : LOGICAL_KEYWORDS);
+  if (region.nameOnly && top.kind === "group" && !top.closer) return offer(slot === "operand", []);
   if (slot === "beforeArms") return nothing;
-  if (slot === "operand") return offer(true, EXPRESSION_KEYWORDS);
-  if (last?.text === "type" && !newLine && slot === "operator" && top.kind === "block" && !hasValue) {
-    return offer(false, ["function"]);
-  }
-  if (slot === "localName") return next && !(typed && next.kind === "word") ? nothing : offer(false, ["function"]);
-  if (slot === "loopName") return nothing;
-  if (slot === "afterLoopName") return next?.kind === "symbol" ? nothing : offer(false, ["in"]);
-  if (slot === "operator") {
-    switch (top.kind) {
-      case "group":
-        return offer(false, LOGICAL_KEYWORDS);
-      case "alternator":
-        return offer(false, [...LOGICAL_KEYWORDS, "end"]);
-      case "ifExpression":
-        if (top.phase === "condition") return offer(false, [...LOGICAL_KEYWORDS, "then"]);
-        return typed === "else" ? nothing : offer(false, [...LOGICAL_KEYWORDS, "elseif", "else"]);
-      case "header":
-        if (newLine && before[0]?.text === "match") return undefined;
-        if (top.phase === "condition") {
-          return offer(false, [...LOGICAL_KEYWORDS, top.block.owner === "if" ? "then" : "do"]);
-        }
-        return top.phase === "iterator" || top.commas > 0 ? offer(false, ["do"]) : nothing;
+  const headValue = offer(true, last?.lineBreak ? EXPRESSION_KEYWORDS : []);
+  if (last?.kind === "alternator") return headValue;
+
+  const asOrdinaryName = (): LuauPosition | undefined => {
+    if (slot === "operand") return offer(true, EXPRESSION_KEYWORDS);
+    if (last?.text === "type" && !newLine && slot === "operator" && top.kind === "block" && !hasValue) {
+      return offer(false, ["function"]);
     }
-  }
-  if (inStory && slot !== "returnValue") {
-    return slot === "operator" && !newLine && hasValue ? offer(false, LOGICAL_KEYWORDS) : undefined;
-  }
+    if (slot === "localName") return next && !(typed && next.kind === "word") ? nothing : offer(false, ["function"]);
+    if (slot === "loopName") return nothing;
+    if (slot === "afterLoopName") return next?.kind === "symbol" ? nothing : offer(false, ["in"]);
+    if (slot === "operator") {
+      switch (top.kind) {
+        case "group":
+          return offer(false, LOGICAL_KEYWORDS);
+        case "alternator":
+          return offer(false, [...LOGICAL_KEYWORDS, "end"]);
+        case "ifExpression":
+          if (top.phase === "condition") return offer(false, [...LOGICAL_KEYWORDS, "then"]);
+          return typed === "else" ? nothing : offer(false, [...LOGICAL_KEYWORDS, "elseif", "else"]);
+        case "header":
+          if (newLine && before[0]?.text === "match") return undefined;
+          if (top.phase === "condition") {
+            return offer(false, [...LOGICAL_KEYWORDS, top.block.owner === "if" ? "then" : "do"]);
+          }
+          return top.phase === "iterator" || top.commas > 0 ? offer(false, ["do"]) : nothing;
+      }
+    }
+    if (inStory && slot !== "returnValue") {
+      return slot === "operator" && !newLine && hasValue ? offer(false, LOGICAL_KEYWORDS) : undefined;
+    }
 
-  const enclosing = reader.blocks.map((frame) => ({ frame, branch: frame.branch }));
-  for (const { frame } of enclosing) frame.nextBranch = undefined;
-  after.forEach((token, index) => reader.read(token, after[index + 1]));
-  const blocks = enclosing.map(({ frame, branch }) => ({ ...frame, branch }));
-  const closing = closingKeywords(blocks, () => blocks.length > 1 && !luauFile && surroundingBlockIsOpen(tree, offset, read));
-  const inFunction = region.kind !== "marked" || blocks.some(({ owner }) => owner === "function");
-  const starting = [
-    ...(inFunction ? STATEMENT_KEYWORDS : MARKED_STATEMENT_KEYWORDS),
-    ...loopKeywords(blocks),
-    ...closing,
-  ];
+    const enclosing = reader.blocks.map((frame) => ({ frame, branch: frame.branch }));
+    for (const { frame } of enclosing) frame.nextBranch = undefined;
+    after.forEach((token, index) => reader.read(token, after[index + 1]));
+    const blocks = enclosing.map(({ frame, branch }) => ({ ...frame, branch }));
+    const closing = closingKeywords(blocks, () => blocks.length > 1 && !luauFile && surroundingBlockIsOpen(tree, offset, read));
+    const inFunction = region.kind !== "marked" || blocks.some(({ owner }) => owner === "function");
+    const starting = [
+      ...(inFunction ? STATEMENT_KEYWORDS : MARKED_STATEMENT_KEYWORDS),
+      ...loopKeywords(blocks),
+      ...closing,
+    ];
 
-  if (slot === "returnValue") return offer(true, [...EXPRESSION_KEYWORDS, ...closing]);
-  const newStatement = () => (endsBlock && closing.includes("else") ? offer(false, closing) : offer(true, starting));
-  if (slot === "statement" || slot === "last") return newStatement();
-  if (slot === "afterLocalName") return newLine ? newStatement() : nothing;
-  if (slot !== "operator") return nothing;
-  if (newLine) return newStatement();
-  const logical = hasValue ? LOGICAL_KEYWORDS : [];
-  return endsBlock ? offer(false, [...logical, ...closing]) : offer(true, [...logical, ...starting]);
+    if (slot === "returnValue") return offer(true, [...EXPRESSION_KEYWORDS, ...closing]);
+    const newStatement = () => (endsBlock && closing.includes("else") ? offer(false, closing) : offer(true, starting));
+    if (slot === "statement" || slot === "last") return newStatement();
+    if (slot === "afterLocalName") return newLine ? newStatement() : nothing;
+    if (slot !== "operator") return nothing;
+    if (newLine) return newStatement();
+    const logical = hasValue ? LOGICAL_KEYWORDS : [];
+    return endsBlock ? offer(false, [...logical, ...closing]) : offer(true, [...logical, ...starting]);
+  };
+
+  const { afterValueHead } = reader;
+  const ordinary = asOrdinaryName();
+  if (!ordinary || !afterValueHead || newLine) return ordinary;
+  return { typed, names: true, keywords: [...new Set([...ordinary.keywords, ...headValue.keywords])] };
 };

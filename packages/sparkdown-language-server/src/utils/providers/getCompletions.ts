@@ -3643,11 +3643,7 @@ const completionsAt = (
   const rootLevelNode = leftStack.at(-2);
 
   if (rootLevelNode && stringPartAt(tree, documentCursorOffset) !== "text") {
-    const innermostBlock = leftStack.find((n) => STORY_ENDED_BLOCK_NODES.has(n.name));
-    if (
-      [rootLevelNode, innermostBlock].some((n) => n && STORY_BLOCK_NODES.has(n.name)) ||
-      rootLevelNode.name === "ImplicitAction"
-    ) {
+    if (leftStack.some((n) => STORY_BLOCK_NODES.has(n.name)) || rootLevelNode.name === "ImplicitAction") {
       const contentNode = leftStack.find((n) => n.name === "ImplicitAction");
       const place = leftStack.find((n) => !isWhitespaceNode(n.name) && !CAPTURE_NODE.test(n.name));
       if (!contentNode && !(place && STORY_BLOCK_NODES.has(place.name))) {
