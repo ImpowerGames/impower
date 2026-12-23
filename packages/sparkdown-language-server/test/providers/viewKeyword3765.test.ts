@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { compileProject, complete } from "./completionHarness";
 
-describe("completion for a piece of interface (I-3855)", () => {
+describe("completion for a piece of interface (I-3855, I-3860)", () => {
   test.each(["l@0\n", "layo@0\n", "scene start\n  Hi.\nend\n\nla@0\n"])(
     "offers `layout` at the start of a line: %j",
     (source) => {
@@ -17,10 +17,11 @@ describe("completion for a piece of interface (I-3855)", () => {
     expect(complete("scene start\n  l@0\nend\n").labels).toContain("layout");
   });
 
-  test.each(["view", "layout"])("`#from` in a piece written with `%s` offers the words of the compiled piece", (keyword) => {
-    const source = (dock: string) =>
+  test("`#from` offers the words of the compiled piece in a `layout`, and none in a `view`", () => {
+    const source = (keyword: string, dock: string) =>
       `${keyword} phone {\n${dock}  stream {\n    template.dialogue.bubble #from=@0 {\n      text\n    }\n  }\n}\n`;
-    const program = compileProject(source('  dock {\n    text "Hi"\n  }\n').replace("@0", "dock"));
-    expect(complete(source(""), { program }).labels).toContain("dock");
+    const program = compileProject(source("layout", '  dock {\n    text "Hi"\n  }\n').replace("@0", "dock"));
+    expect(complete(source("layout", ""), { program }).labels).toContain("dock");
+    expect(complete(source("view", ""), { program }).labels).not.toContain("dock");
   });
 });

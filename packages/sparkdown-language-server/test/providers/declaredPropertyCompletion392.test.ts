@@ -100,7 +100,6 @@ describe("a property added with `declare` completes where it is known (#392)", {
   it("offers neither in an element tree, a list or a method", () => {
     const places: [opening: string, closing: string][] = [
       ["layout main {\n  ", "\n}\n"],
-      ["layout main {\n  ", "\n}\n"],
       ["define synth.coin {\n  envelope {\n    points {\n      ", "\n    }\n  }\n}\n"],
       ["define animation.fade {\n  keyframes {\n    ", "\n  }\n}\n"],
       ["define gadget.pager as phone {\n  function spin()\n    ", "\n  end\n}\n"],
