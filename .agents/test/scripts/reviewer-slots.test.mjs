@@ -28,6 +28,24 @@ test('one lookup returns the recorded processes that still run', windows, () => 
   assert.deepEqual(slots.windowsRunningIdentities([{pid: missingPid, start: own.start}]), []);
 });
 
+test('a lookup with nothing to ask starts no PowerShell, and a pid no Windows process can have does not spoil the others', windows, () => {
+  const own = processIdentity(process.pid), impossible = {pid: 2147483648, start: own.start};
+  assert.deepEqual(slots.windowsRunningIdentities([own, impossible]), [own]);
+  const exec = childProcess.execFileSync;
+  childProcess.execFileSync = (file, args) => assert.fail(`PowerShell was started: ${args.at(-1)}`);
+  syncBuiltinESMExports();
+  try {
+    assert.deepEqual(slots.windowsRunningIdentities([]), []);
+    assert.deepEqual(slots.windowsRunningIdentities([impossible]), []);
+    assert.throws(() => processIdentity(impossible.pid), /Invalid process ID/);
+  } finally { childProcess.execFileSync = exec; syncBuiltinESMExports(); }
+});
+
+test('a process whose start time cannot be read says so, and a lookup that fails to run does not', windows, () => {
+  assert.throws(() => windowsProcessIdentity(1234, '[pscustomobject]@{StartTime=$null;HasExited=$null}'), error => error.startUnreadable === true);
+  assert.throws(() => windowsProcessIdentity(1234, '$(throw "unexpected")'), error => error.startUnreadable === undefined);
+});
+
 test('an exited process whose StartTime is null reads as absent', windows, () => {
   assert.equal(windowsProcessIdentity(1234, '[pscustomobject]@{StartTime=$null;HasExited=$true}'), null);
 });

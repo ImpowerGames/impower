@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import os from "node:os";
@@ -9,7 +10,7 @@ import { withReservationClock } from "./fixtures/reservation-clock.mjs";
 import * as queue from "../../../scripts/test-suite-process.mjs";
 
 const { acquire, acquireWaiting, processIdentity, read, slotFile, waitForUnit, windowsVitestProcesses } = queue;
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-waiting-"));
+const scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "impower-waiting-")));
 after(() => fs.rmSync(scratch, { recursive: true, force: true }));
 const windows = { skip: process.platform !== "win32" && "the default readers start PowerShell only on Windows" };
 const own = processIdentity(process.pid);
@@ -30,19 +31,23 @@ function fullPool(name, firstPid) {
   return { root, machine };
 }
 
+function lookUp(machine, pid) {
+  if (machine.get(pid) === "unknown") throw Object.assign(new Error("Process start identity unavailable"), { startUnreadable: true });
+  return machine.has(pid) ? { pid, start: machine.get(pid) } : null;
+}
+
 function remembering(machine, changes = {}) {
   const asked = { alone: 0, together: 0 };
   const identify = queue.rememberingIdentity({
     exists: pid => machine.has(pid),
-    identify: pid => { if (pid === own.pid) return own;asked.alone++;return machine.has(pid) ? { pid, start: machine.get(pid) } : null; },
+    identify: pid => { if (pid === own.pid) return own;asked.alone++;return lookUp(machine, pid); },
     findRunning: identities => { asked.together++;return identities.filter(({ pid, start }) => machine.get(pid) === start); },
     ...changes,
   });
   return { asked, identify };
 }
 
-test("a run waiting behind a full pool starts at most three PowerShell processes a minute", windows, async () => {
-  const { root, machine } = fullPool("simulated-windows", 4001000);
+async function simulateWindows(machine, run) {
   const launches = { identity: 0, memory: 0, census: 0 };
   const exec = childProcess.execFileSync, kill = process.kill;
   childProcess.execFileSync = (file, args) => {
@@ -52,23 +57,116 @@ test("a run waiting behind a full pool starts at most three PowerShell processes
     if (script.includes("Win32_Process")) { launches.census++;return "[]"; }
     launches.identity++;
     const pids = /Get-Process -Id ([\d,]+)/.exec(script)[1].split(",").map(Number);
-    const started = pid => pid === own.pid ? own.start : machine.get(pid);
-    return script.includes("NoProcessFoundForGivenId") ? started(pids[0]) ?? "absent" : pids.filter(started).map(pid => `${pid} ${started(pid)}`).join("\r\n");
+    if (pids.some(pid => pid > 0x7fffffff)) throw new Error("Command failed: Cannot bind parameter 'Id'");
+    const started = pid => pid === own.pid ? own.start : machine.get(pid) ?? "absent";
+    if (script.includes("NoProcessFoundForGivenId")) return started(pids[0]);
+    return pids.filter(pid => /^\d+$/.test(started(pid))).map(pid => `${pid} ${started(pid)}`).join("\r\n");
   };
   process.kill = (pid, signal) => {
-    if (signal !== 0 || pid === own.pid) return kill.call(process, pid, signal);
+    if (signal !== 0 || pid === own.pid || pid > 0x7fffffff) return kill.call(process, pid, signal);
     if (!machine.has(pid)) throw Object.assign(new Error("kill ESRCH"), { code: "ESRCH" });
     return true;
   };
   syncBuiltinESMExports();
+  try { await withReservationClock(run); }
+  finally { childProcess.execFileSync = exec;process.kill = kill;syncBuiltinESMExports(); }
+  return { ...launches, total: launches.identity + launches.memory + launches.census };
+}
+
+test("a run waiting behind a full pool starts at most three PowerShell processes a minute", windows, async () => {
+  const { root, machine } = fullPool("simulated-windows", 4001000);
   let polls = 0;
-  try {
-    await withReservationClock(() => assert.rejects(acquireWaiting("waiting run", { root, waitMs: 180000, onWait: () => { polls++; } }), poolFull));
-  } finally { childProcess.execFileSync = exec;process.kill = kill;syncBuiltinESMExports(); }
+  const launches = await simulateWindows(machine, () => assert.rejects(acquireWaiting("waiting run", { root, waitMs: 180000, onWait: () => { polls++; } }), poolFull));
   assert.ok(polls >= 80, `the run polls every two seconds for three minutes: ${polls}`);
-  const total = launches.identity + launches.memory + launches.census;
-  assert.ok(total <= 9, `${total} PowerShell launches in three minutes: ${JSON.stringify(launches)}`);
+  assert.ok(launches.total <= 9, `${launches.total} PowerShell launches in three minutes: ${JSON.stringify(launches)}`);
   assert.equal(launches.census, 0);
+});
+
+const anotherStart = "639335999999999999", firstStart = 639335993065976064n;
+const processesFrom = pid => Object.fromEntries(["owner", "launcher", "helper", "engine"].map((role, index) =>
+  [role, { pid: pid + index, start: String(firstStart + BigInt(index) * 10000n) }]));
+
+function supervised(root, slot, { owner, launcher, helper, engine }, evidence = {}) {
+  const token = randomUUID(), attempt = randomUUID(), run = path.join(root, `run-${slot}`), directory = path.join(run, attempt);
+  const supervision = { version: 1, platform: "win32", reservationToken: token, attemptId: attempt, launchNonce: randomUUID(), directory,
+    proofFile: path.join(directory, "tree-proof.json"), authorizationPhase: "root-started", launcher, helper, root: engine, ...evidence };
+  fs.writeFileSync(slotFile(root, slot), JSON.stringify({ version: 2, token, owner, run, pool: "writer", slot, heldSince: new Date().toISOString(),
+    heldUptime: os.uptime(), phase: "running", attempt, child: engine, supervision }));
+  return supervision;
+}
+
+const statesOfTheStore = {
+  "a waiting row that names another token": ({ root, machine, pid }) => {
+    machine.set(pid, anotherStart);
+    fs.writeFileSync(path.join(root, "waiting-misnamed.json"), JSON.stringify({ token: "another", owner: { pid, start: "639335993000000001" }, pool: "writer",
+      run: "misnamed", arrivedAt: "2026-01-01T00:00:00.000Z" }));
+    return "pool slots";
+  },
+  "an unknown reservation whose pid another process has": ({ root, machine, pid }) => {
+    machine.set(pid, anotherStart);
+    fs.writeFileSync(slotFile(root, 1), JSON.stringify({ ...read(slotFile(root, 1)), owner: { pid, start: "639335993000000001" }, phase: "launching" }));
+    return "unknown reservation";
+  },
+  "a running engine whose coordinator's pid another run's coordinator has": ({ root, machine, pid }) => {
+    const processes = processesFrom(pid);
+    supervised(root, 1, processes);
+    machine.set(processes.engine.pid, processes.engine.start);
+    machine.set(pid, anotherStart);
+    hold(root, 5, { pid, start: anotherStart }, "reviewer");
+    return "pool slots";
+  },
+  "a reservation whose pid belongs to a process that cannot be read": ({ root, machine, pid }) => {
+    machine.set(pid, "unknown");
+    hold(root, 1, { pid, start: "639335993000000001" });
+    return "unknown reservation";
+  },
+  "a waiting row whose pid belongs to a process that cannot be read": ({ root, machine, pid }) => {
+    machine.set(pid, "unknown");
+    wait(root, "unreadable", { pid, start: "639335993000000001" });
+    return "pool slots";
+  },
+  "a contradicted tree proof whose pids other processes have": ({ root, machine, pid }) => {
+    const processes = processesFrom(pid), at = "2026-01-01T00:00:00.000Z";
+    for (const taken of Object.values(processes)) machine.set(taken.pid, anotherStart);
+    const { directory, proofFile, attemptId, reservationToken, launchNonce } = supervised(root, 1, processes, { launcherClose: { exit: 1, signal: null } });
+    fs.mkdirSync(directory, { recursive: true });
+    fs.writeFileSync(proofFile, JSON.stringify({ version: 1, attemptId, reservationToken, launchNonce, helper: processes.helper, root: processes.engine,
+      status: "exited", exit: 0, signal: null, timedOut: false, interrupted: false, startedAt: at, finishedAt: at,
+      tree: { mechanism: "windows-job", empty: true, observation: "active-processes-zero", observedAt: at, activeProcesses: 0 } }));
+    return "unknown reservation";
+  },
+  "a reservation whose pid is too large for Windows": ({ root }) => {
+    hold(root, 1, { pid: 0x80000000, start: "639335993000000001" });
+    return "unknown reservation";
+  },
+  "a waiting row whose pid is too large for Windows": ({ root }) => {
+    wait(root, "oversized", { pid: 0x80000000, start: "639335993000000001" });
+    return "pool slots";
+  },
+  "a guard that a live run holds": ({ root, machine, pid }) => {
+    start(machine, { pid, start: "639335993000000001" });
+    fs.writeFileSync(path.join(root, "guard.json"), JSON.stringify({ owner: { pid, start: "639335993000000001" } }));
+    return "guard";
+  },
+  "a guard whose pid belongs to a process that cannot be read": ({ root, machine, pid }) => {
+    machine.set(pid, "unknown");
+    fs.writeFileSync(path.join(root, "guard.json"), JSON.stringify({ owner: { pid, start: "639335993000000001" } }));
+    return "guard";
+  },
+};
+
+test("no state of the store makes a waiting run start PowerShell on every poll", windows, async t => {
+  for (const [index, [state, arrange]] of Object.entries(statesOfTheStore).entries()) await t.test(state, async () => {
+    const firstPid = 4020000 + index * 100, { root, machine } = fullPool(`state-${index}`, firstPid);
+    const expected = arrange({ root, machine, pid: firstPid + 10 }), reasons = [];
+    const records = () => fs.readdirSync(root).filter(name => /^(reservation|recovered|guard)/.test(name)).map(name => [name, fs.readFileSync(path.join(root, name), "utf8")]);
+    const before = records();
+    const launches = await simulateWindows(machine, () => assert.rejects(acquireWaiting("waiting run", { root, waitMs: 180000, guardWaitMs: 200, onWait: row => reasons.push(row.waiting) })));
+    assert.ok(reasons.length >= 80, `the run polls every two seconds for three minutes: ${reasons.length}`);
+    assert.deepEqual([...new Set(reasons)], [expected]);
+    assert.ok(launches.total <= 12, `${launches.total} PowerShell launches in three minutes: ${JSON.stringify(launches)}`);
+    assert.deepEqual(records(), before);
+  });
 });
 
 test("a run waiting behind a full pool reads memory and confirms the other runs once a minute, and takes no census", async () => {
@@ -85,6 +183,22 @@ test("a run waiting behind a full pool reads memory and confirms the other runs 
   assert.equal(taken, 3);
   assert.equal(censuses, 0);
   assert.deepEqual(asked, { alone: 0, together: 3 });
+});
+
+test("runs that come due while an attempt waits for the guard are still looked up together", async () => {
+  const machine = new Map(), owners = [1, 2, 3, 4, 5].map(index => ({ pid: 4041000 + index, start: `63933599300004100${index}` })), { asked, identify } = remembering(machine);
+  start(machine, ...owners);
+  await withReservationClock(async advance => {
+    for (let minute = 1; minute <= 3; minute++) {
+      identify.confirm(owners);
+      assert.deepEqual(asked, { alone: 0, together: minute });
+      advance(59000);
+      identify.confirm(owners);
+      advance(5000);
+      assert.deepEqual(owners.map(owner => identify(owner.pid, owner)), owners);
+      assert.deepEqual(asked, { alone: 0, together: minute });
+    }
+  });
 });
 
 test("an admission needs a reading and a census of its own attempt", async () => {
@@ -106,6 +220,166 @@ test("an admission needs a reading and a census of its own attempt", async () =>
   assert.equal(admitted.freeMb, 63000);
   admitted.release();
   holders.forEach(holder => holder.release());
+});
+
+test("the run whose turn it is reads the memory while the guard is free, and one entry is then enough to admit it", async () => {
+  const root = store("reading-outside"), base = options(root), guard = path.join(root, "guard.json"), peer = { pid: 4030001, start: "639335993000030001" };
+  const holders = [1, 2, 3, 4].map(number => acquire(`writer ${number}`, base));
+  const held = [], reasons = [], link = fs.linkSync;
+  let entries = 0;
+  fs.linkSync = (from, to) => { const result = link(from, to);if (to === guard) entries++;return result; };
+  try {
+    const admitted = await withReservationClock(() => acquireWaiting("fifth writer", { ...base, waitMs: 600000, identify: pid => pid === peer.pid ? peer : base.identify(pid),
+      memory: () => {
+        held.push(fs.existsSync(guard));
+        if (held.length === 2) fs.writeFileSync(guard, JSON.stringify({ owner: peer }));
+        return 64000;
+      },
+      onWait: row => {
+        reasons.push(row.waiting);
+        if (reasons.length === 1) holders.shift().release();
+        if (row.waiting === "guard") { fs.unlinkSync(guard);entries = 0; }
+      } }));
+    assert.deepEqual(reasons, ["pool slots", "guard"]);
+    assert.deepEqual(held, [false, false, false], "every reading is taken while nobody holds the guard");
+    assert.equal(entries, 1, "a run that has seen its turn come needs the guard once more");
+    admitted.release();
+  } finally { fs.linkSync = link; }
+  holders.forEach(holder => holder.release());
+});
+
+test("a run whose turn passes to another run goes back to one reading a minute", async () => {
+  const root = store("lost-turn"), base = options(root), peer = { pid: 4040001, start: "639335993000040001" };
+  const holders = [1, 2, 3, 4].map(number => acquire(`writer ${number}`, base));
+  let polls = 0, readings = 0;
+  await withReservationClock(() => assert.rejects(acquireWaiting("fifth writer", { ...base, waitMs: 120000, identify: pid => pid === peer.pid ? peer : base.identify(pid),
+    memory: () => { if (++readings === 2) hold(root, 1, peer);return 64000; },
+    onWait: () => { if (++polls === 1) holders.shift().release(); } }), poolFull));
+  assert.equal(polls, 60);
+  assert.equal(readings, 3);
+  holders.forEach(holder => holder.release());
+});
+
+test("a memory reading that fails when the turn comes refuses the run at once", async () => {
+  const root = store("failed-reading"), base = options(root), holders = [1, 2, 3, 4].map(number => acquire(`writer ${number}`, base)), reasons = [];
+  let readings = 0;
+  await withReservationClock(() => assert.rejects(acquireWaiting("fifth writer", { ...base, waitMs: 600000,
+    memory: () => { if (++readings > 1) throw Object.assign(new Error("spawn powershell.exe EACCES"), { code: "EACCES" });return 64000; },
+    onWait: row => { reasons.push(row.waiting);if (reasons.length === 1) holders.shift().release(); } }),
+  error => error.message === "spawn powershell.exe EACCES" && error.reservationFilesBusy === undefined));
+  assert.deepEqual(reasons, ["pool slots"]);
+  assert.deepEqual(fs.readdirSync(root).filter(name => name.startsWith("waiting-")), [], "its waiting row is withdrawn");
+  holders.forEach(holder => holder.release());
+});
+
+const createdAt = start => Number((BigInt(start === "unknown" ? anotherStart : start) - 504911232000000000n) / 10000n);
+
+function processTree(machine, tree) {
+  const rows = () => tree.filter(({ pid }) => machine.has(pid)).map(({ pid, parent, command = "node" }) =>
+    ({ ProcessId: pid, ParentProcessId: parent, Name: "node.exe", CommandLine: command, Created: createdAt(machine.get(pid)) }));
+  return ({ accounted }) => windowsVitestProcesses(JSON.stringify(rows()), own.pid, { accounted, identify: pid => lookUp(machine, pid) });
+}
+
+const chain = ({ owner, launcher, helper, engine }) => [{ pid: owner.pid, parent: 1 }, { pid: launcher.pid, parent: owner.pid }, { pid: helper.pid, parent: launcher.pid },
+  { pid: engine.pid, parent: helper.pid, command: "node vitest" }];
+const start = (machine, ...identities) => identities.forEach(identity => machine.set(identity.pid, identity.start));
+
+test("an engine stays accounted for when its coordinator dies and another process takes the coordinator's pid", async () => {
+  for (const successor of [anotherStart, "unknown"]) for (const [name, pid, gate] of [
+    ["recovery", 4031000, async (root, given, machine) => {
+      hold(root, 2, { pid: 4031999, start: "639335993000031999" });
+      const admitted = await acquireWaiting("next run", { ...given, waitMs: 30000, onWait: row => assert.fail(row.detail) });
+      assert.equal(read(path.join(root, "recovered-run-2.json")).token, "run-2");
+      admitted.release();
+    }],
+    ["admission", 4032000, async (root, given) => (await acquireWaiting("next run", { ...given, waitMs: 30000, onWait: row => assert.fail(row.detail) })).release()],
+    ["unit", 4033000, async (root, given) => {
+      const holder = acquire("holder", given);
+      assert.deepEqual(await waitForUnit(holder, { ...given, deadline: Date.now() + 30000, onWait: row => assert.fail(JSON.stringify(row)) }), { freeMb: 64000 });
+      holder.release();
+    }],
+  ]) {
+    const root = store(`dead-coordinator-${name}-${successor}`), machine = new Map(), processes = processesFrom(pid);
+    start(machine, ...Object.values(processes));
+    supervised(root, 1, processes);
+    const { identify } = remembering(machine), census = processTree(machine, chain(processes));
+    await withReservationClock(async advance => {
+      identify.confirm([processes.owner]);
+      advance(10000);
+      machine.set(pid, successor);
+      await gate(root, { ...options(root), identify, census });
+    });
+    assert.equal(read(slotFile(root, 1)).owner.pid, pid);
+  }
+});
+
+test("an engine stays accounted for when its remembered coordinator exits just before the census", async () => {
+  const root = store("exits-before-census"), machine = new Map(), processes = processesFrom(4045000);
+  start(machine, ...Object.values(processes));
+  supervised(root, 1, processes);
+  const { identify } = remembering(machine), census = processTree(machine, chain(processes));
+  const admitted = await withReservationClock(() => acquireWaiting("next run", { ...options(root), identify, waitMs: 30000, onWait: row => assert.fail(row.detail),
+    census: given => { machine.delete(processes.owner.pid);return census(given); } }));
+  assert.equal(admitted.slot, 2);
+  admitted.release();
+});
+
+test("an engine whose coordinator has ended stays accounted for when a process that cannot be read has its launcher's pid", async () => {
+  const root = store("unreadable-launcher"), machine = new Map(), processes = processesFrom(4044000);
+  start(machine, processes.helper, processes.engine);
+  machine.set(processes.launcher.pid, "unknown");
+  supervised(root, 1, processes);
+  const { identify } = remembering(machine), census = processTree(machine, chain(processes));
+  const admitted = await withReservationClock(() => acquireWaiting("next run", { ...options(root), identify, census, waitMs: 30000, onWait: row => assert.fail(row.detail) }));
+  assert.equal(admitted.slot, 2);
+  admitted.release();
+});
+
+test("an engine that has lost its parent processes is foreign while its coordinator runs, remembered or not", async () => {
+  for (const [name, pid, remember] of [["remembered", 4042000, identify => identify], ["looked-up", 4043000, identify => (pid, recorded) => identify(pid, recorded)]]) {
+    const root = store(`orphan-${name}`), machine = new Map(), processes = processesFrom(pid);
+    start(machine, processes.owner, processes.helper, processes.engine);
+    supervised(root, 1, processes);
+    const { identify } = remembering(machine), census = processTree(machine, chain(processes));
+    await withReservationClock(() => assert.rejects(acquireWaiting("next run", { ...options(root), identify: remember(identify), census, waitMs: 10000 }),
+      new RegExp(`Vitest processes already running: ${processes.engine.pid};`)));
+  }
+});
+
+test("a Vitest process that takes a remembered coordinator's pid is foreign", async () => {
+  for (const successor of [anotherStart, "unknown"]) {
+    const pid = 4034000, root = store(`foreign-successor-${successor}`), machine = new Map(), processes = processesFrom(pid);
+    start(machine, ...Object.values(processes));
+    supervised(root, 1, processes);
+    const { identify } = remembering(machine), census = processTree(machine, chain(processes).map(row => row.pid === pid ? { ...row, command: "node vitest" } : row));
+    await withReservationClock(async advance => {
+      identify.confirm([processes.owner]);
+      advance(10000);
+      machine.set(pid, successor);
+      await assert.rejects(acquireWaiting("next run", { ...options(root), identify, census, waitMs: 10000 }), /Vitest processes already running: 4034000;/);
+    });
+  }
+});
+
+test("an ended launcher in one record does not hide the coordinator that has its pid now", async () => {
+  const root = store("shared-pid"), machine = new Map(), first = processesFrom(4035000), second = processesFrom(4035100);
+  second.owner = { pid: first.launcher.pid, start: String(firstStart + 90000n) };
+  start(machine, first.owner, ...Object.values(second));
+  machine.set(second.launcher.pid, String(firstStart + 100000n));
+  machine.set(second.helper.pid, String(firstStart + 110000n));
+  machine.set(second.engine.pid, String(firstStart + 120000n));
+  for (const role of ["launcher", "helper", "engine"]) second[role].start = machine.get(second[role].pid);
+  supervised(root, 1, first);
+  supervised(root, 2, second);
+  const { identify } = remembering(machine), census = processTree(machine, [...chain(second), { pid: first.owner.pid, parent: 1 }]);
+  await withReservationClock(async () => {
+    identify.confirm([first.owner]);
+    const seen = [];
+    const admitted = await acquireWaiting("next run", { ...options(root), identify: Object.assign((pid, recorded) => identify(pid, recorded), { recall: identify.recall }), waitMs: 30000,
+      census: ({ accounted }) => { seen.push(accounted.get(second.owner.pid));return census({ accounted }); }, onWait: row => assert.fail(row.detail) });
+    assert.deepEqual(seen, [second.owner]);
+    admitted.release();
+  });
 });
 
 test("a run behind another waiter's turn neither reads memory again nor takes a census", async () => {
@@ -149,18 +423,103 @@ test("a held guard is tried ten times a second for as long as the wait allows", 
   assert.deepEqual(read(guard).owner, peer);
 });
 
+test("a guard left by a dead run whose pid another process has is recovered by a release within its one wait, and by a waiting run within 73 seconds", async () => {
+  const root = store("dead-guard"), guard = path.join(root, "guard.json"), machine = new Map(), { asked, identify } = remembering(machine), base = { ...options(root), identify };
+  const holdGuard = owner => { start(machine, owner);identify(owner.pid);fs.writeFileSync(guard, JSON.stringify({ owner }));asked.alone = 0;return performance.now(); };
+  const first = { pid: 4036001, start: "639335993000036001" }, second = { pid: 4036002, start: "639335993000036002" }, live = { pid: 4036003, start: "639335993000036003" };
+  const recovered = () => fs.readdirSync(root).filter(name => name.startsWith("recovered-guard-")).sort().map(name => read(path.join(root, name)).owner);
+  const [holder, other] = ["holder", "other holder"].map(run => acquire(run, base)), reasons = [];
+  await withReservationClock(async advance => {
+    let left = holdGuard(first);
+    machine.set(first.pid, anotherStart);
+    holder.release();
+    assert.ok(performance.now() - left <= 1600, `the release took ${performance.now() - left} ms`);
+    assert.deepEqual(recovered(), [first]);
+    advance(1000);
+    left = holdGuard(second);
+    machine.set(second.pid, anotherStart);
+    const next = await acquireWaiting("next run", { ...base, guardWaitMs: 200, waitMs: 300000, onWait: row => reasons.push(row.waiting) });
+    assert.ok(performance.now() - left <= 73000, `the waiting run was admitted after ${performance.now() - left} ms`);
+    assert.deepEqual([...new Set(reasons)], ["guard"]);
+    assert.deepEqual(recovered(), [first, second]);
+    holdGuard(live);
+    assert.throws(() => acquire("behind a live run", base), error => error.guardHeld === true);
+    await assert.rejects(waitForUnit(other, { ...base, deadline: Date.now() + 6000 }), error => error.guardHeld === true);
+    assert.equal(asked.alone, 0, "an admission and a unit gate rely on the remembered owner");
+    assert.throws(() => other.release(), error => error.guardHeld === true);
+    assert.equal(asked.alone, 1, "a release looks a live owner up once");
+    assert.deepEqual(read(guard).owner, live);
+    fs.unlinkSync(guard);
+    other.release();
+    next.release();
+  });
+});
+
+test("a release looks up the guard's owner once, when it has waited 1.5 seconds and no other run is judging that owner", async () => {
+  const root = store("busy-guard"), guard = path.join(root, "guard.json"), claim = path.join(root, "guard-recovery.json"), machine = new Map();
+  const holder = { pid: 4046001, start: "639335993000046001" }, claimant = { pid: 4046002, start: "639335993000046002" };
+  let began, lookups, freeAt;
+  const { identify } = remembering(machine, {
+    exists: pid => {
+      for (const [file, at] of freeAt) if (performance.now() - began >= at) { fs.rmSync(file, { force: true });freeAt.delete(file); }
+      return machine.has(pid);
+    },
+    identify: pid => { if (pid === own.pid) return own;lookups.push({ pid, at: performance.now() - began });return lookUp(machine, pid); },
+  });
+  const releaseBehind = held => {
+    freeAt = new Map();
+    const reservation = acquire(`behind ${JSON.stringify(held)}`, { ...options(root), identify });
+    return withReservationClock(() => {
+      began = performance.now();
+      lookups = [];
+      for (const [file, { owner, ms }] of held) { fs.writeFileSync(file, JSON.stringify({ owner }));freeAt.set(file, ms); }
+      reservation.release();
+      return performance.now() - began;
+    });
+  };
+  start(machine, holder, claimant);
+  for (const { guardMs, claimMs, askedAt } of [{ guardMs: 1000 }, { guardMs: 4000, askedAt: 1500 }, { guardMs: 4000, claimMs: 2500, askedAt: 2500 }]) {
+    const took = await releaseBehind([[guard, { owner: holder, ms: guardMs }], ...(claimMs ? [[claim, { owner: claimant, ms: claimMs }]] : [])]);
+    assert.ok(took >= guardMs && took <= guardMs + 200, `the release took ${took} ms behind a guard held for ${guardMs} ms`);
+    assert.deepEqual(lookups.map(({ pid }) => pid), askedAt ? [holder.pid] : []);
+    if (askedAt) assert.ok(lookups[0].at >= askedAt && lookups[0].at <= askedAt + 200, `asked after ${lookups[0].at} ms`);
+  }
+  machine.clear();
+  const took = await releaseBehind([[guard, { owner: holder, ms: Infinity }], [claim, { owner: claimant, ms: Infinity }]]);
+  assert.ok(took <= 200, `the release took ${took} ms behind two runs that are gone`);
+  assert.deepEqual(lookups, []);
+});
+
+test("an answer that names no process leaves a reservation unknown at every poll", async () => {
+  const { root } = fullPool("malformed-answer", 4037000), reasons = [], before = fs.readFileSync(slotFile(root, 1), "utf8");
+  const identify = queue.rememberingIdentity({ exists: () => true, findRunning: () => [], identify: pid => pid === own.pid ? own : { pid } });
+  await withReservationClock(() => assert.rejects(acquireWaiting("waiting run", { ...options(root), identify, waitMs: 130000, onWait: row => reasons.push(row.waiting) }), /Existing suite unknown/));
+  assert.deepEqual([...new Set(reasons)], ["unknown reservation"]);
+  assert.equal(fs.readFileSync(slotFile(root, 1), "utf8"), before);
+});
+
+test("a wall clock set back does not lengthen the minute", async () => {
+  const { root, machine } = fullPool("clock-set-back", 4038000), { asked, identify } = remembering(machine);
+  let polls = 0, readings = 0;
+  await withReservationClock((_advance, setBack) => assert.rejects(acquireWaiting("waiting run", { ...options(root), identify, waitMs: 180000,
+    memory: () => { readings++;return 64000; }, onWait: () => { if (++polls === 5) setBack(300000); } }), poolFull));
+  assert.equal(polls, 240);
+  assert.deepEqual({ readings, ...asked }, { readings: 8, alone: 0, together: 8 });
+});
+
 test("a dead run's slot is recovered at the next poll, or within a minute when another process has its pid", async () => {
   for (const [name, pid, change, limitMs] of [
     ["gone", 4005000, machine => machine.delete(4005001), 2000],
-    ["reused", 4006000, machine => machine.set(4006001, "639335999999999999"), 60000],
+    ["reused", 4006000, machine => machine.set(4006001, anotherStart), 60000],
+    ["reused while the clock is set back", 4009000, (machine, setBack) => { machine.set(4009001, anotherStart);setBack(300000); }, 60000],
   ]) {
     const { root, machine } = fullPool(name, pid);
     for (const file of fs.readdirSync(root).filter(entry => entry.startsWith("waiting-"))) fs.unlinkSync(path.join(root, file));
     let polls = 0, changedAt;
-    await withReservationClock(async () => {
+    await withReservationClock(async (_advance, setBack) => {
       const reservation = await acquireWaiting("next run", { ...options(root), identify: remembering(machine).identify, waitMs: 300000,
-        onWait: () => { if (++polls === 5) { change(machine);changedAt = Date.now(); } } });
-      const waitedMs = Date.now() - changedAt;
+        onWait: () => { if (++polls === 5) { change(machine, setBack);changedAt = performance.now(); } } });
+      const waitedMs = performance.now() - changedAt;
       assert.ok(waitedMs > 0 && waitedMs <= limitMs, `${name}: admitted ${waitedMs} ms later`);
       assert.equal(reservation.slot, 1);
       assert.equal(read(path.join(root, "recovered-run-1.json")).owner.pid, pid + 1);
@@ -170,6 +529,19 @@ test("a dead run's slot is recovered at the next poll, or within a minute when a
   }
 });
 
+test("a dead run's slot whose pid belongs to a process that cannot be read is recovered at the next poll after that process exits", windows, async () => {
+  const { root, machine } = fullPool("unreadable-exits", 4039000), reasons = [];
+  for (const file of fs.readdirSync(root).filter(entry => entry.startsWith("waiting-"))) fs.unlinkSync(path.join(root, file));
+  machine.set(4039001, "unknown");
+  await simulateWindows(machine, async () => {
+    const reservation = await acquireWaiting("next run", { root, waitMs: 60000, onWait: row => { if (reasons.push(row.waiting) === 5) machine.delete(4039001); } });
+    assert.equal(reservation.slot, 1);
+    reservation.release();
+  });
+  assert.deepEqual(reasons, Array(5).fill("unknown reservation"));
+  assert.equal(read(path.join(root, "recovered-run-1.json")).token, "run-1");
+});
+
 test("a run that takes over a dead run's pid keeps its reservation, and the dead run's slot is recovered within two polls", async () => {
   for (const [name, pid, changes] of [
     ["taken-over", 4007000, {}],
@@ -177,7 +549,7 @@ test("a run that takes over a dead run's pid keeps its reservation, and the dead
   ]) {
     const { root, machine } = fullPool(name, pid);
     for (const file of fs.readdirSync(root).filter(entry => entry.startsWith("waiting-"))) fs.unlinkSync(path.join(root, file));
-    const dead = machine.get(pid + 1), successor = { pid: pid + 1, start: "639335999999999999" };
+    const dead = machine.get(pid + 1), successor = { pid: pid + 1, start: anotherStart };
     let polls = 0;
     const reservation = await withReservationClock(() => acquireWaiting("next run", { ...options(root), identify: remembering(machine, changes).identify, waitMs: 300000,
       onWait: () => { if (++polls === 5) { machine.set(successor.pid, successor.start);hold(root, 5, successor, "reviewer"); } } }));
@@ -203,4 +575,13 @@ test("the Windows census proves a slot owner by its creation time and looks it u
   assert.deepEqual(foreign(13442476106598, { pid: 40, start: "639335999999999999" }), [41]);
   assert.deepEqual(foreign(13442476106598, coordinator), []);
   assert.deepEqual(asked, [40, 40]);
+});
+
+test("a process that cannot be read proves nothing to the Windows census, which asks about it once", () => {
+  const coordinator = { pid: 40, start: "639335993065976064" }, asked = [];
+  const raw = JSON.stringify([{ ProcessId: 40, ParentProcessId: 1, Name: "service.exe", CommandLine: null, Created: 13442476106598 },
+    ...[41, 42, 43].map(pid => ({ ProcessId: pid, ParentProcessId: 40, Name: "node.exe", CommandLine: "node vitest", Created: 13442476107000 }))]);
+  assert.deepEqual(windowsVitestProcesses(raw, 99, { accounted: new Map([[40, coordinator]]),
+    identify: pid => { asked.push(pid);throw new Error("Process start identity unavailable"); } }), [41, 42, 43]);
+  assert.deepEqual(asked, [40]);
 });

@@ -16,12 +16,15 @@ export function windowsProcessIdentity(pid, lookup = `Get-Process -Id ${pid} -Er
   const script = `$ErrorActionPreference='Stop'; try{$r='unknown'; for($i=0;$i -lt 5;$i++){$p=${lookup}; $s=$p.StartTime; if($null -ne $s){$r=$s.ToUniversalTime().Ticks.ToString(); break}; if($p.HasExited -eq $true){$r='absent'; break}; Start-Sleep -Milliseconds 50}; $r}catch{if($_.FullyQualifiedErrorId -like 'NoProcessFoundForGivenId*'){'absent'}else{throw}}`;
   const value = powershell(script);
   if (value === "absent") return null;
-  if (!/^\d+$/.test(value)) throw new Error("Process start identity unavailable");
+  if (!/^\d+$/.test(value)) throw Object.assign(new Error("Process start identity unavailable"), {startUnreadable: true});
   return {pid, start:value};
 }
 
+const largestWindowsPid = 0x7fffffff;
 export function windowsRunningIdentities(identities) {
-  const script = `$ErrorActionPreference='Stop'; $rows=@(Get-Process -Id ${identities.map(({pid}) => pid).join(",")} -ErrorAction SilentlyContinue | ForEach-Object { $s=$_.StartTime; if($null -ne $s){ "$($_.Id) $($s.ToUniversalTime().Ticks)" } }); $rows`;
+  const pids = identities.map(({pid}) => pid).filter(pid => pid <= largestWindowsPid);
+  if (!pids.length) return [];
+  const script = `$ErrorActionPreference='Stop'; $rows=@(Get-Process -Id ${pids.join(",")} -ErrorAction SilentlyContinue | ForEach-Object { $s=$_.StartTime; if($null -ne $s){ "$($_.Id) $($s.ToUniversalTime().Ticks)" } }); $rows`;
   const rows = powershell(script).split(/\r?\n/);
   return identities.filter(({pid, start}) => rows.includes(`${pid} ${start}`));
 }
@@ -44,7 +47,10 @@ export function processIdentity(pid) {
     if(!boot || !/^\d+$/.test(fields[19]??""))throw new Error("Process start identity unavailable");
     return { pid, start: boot + ":" + fields[19] };
   }
-  if (process.platform === "win32") return processExists(pid) ? windowsProcessIdentity(pid) : null;
+  if (process.platform === "win32") {
+    if (pid > largestWindowsPid) throw new Error("Invalid process ID");
+    return processExists(pid) ? windowsProcessIdentity(pid) : null;
+  }
   throw new Error("Reviewer slots require Windows or Linux process identity support");
 }
 const same = (a,b) => a && b && a.pid === b.pid && a.start === b.start;

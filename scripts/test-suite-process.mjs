@@ -190,11 +190,21 @@ export function foreignVitestProcesses(rows, ownPid = process.pid, { within, acc
     if (!parent || parent.pid === row.pid || !Number.isFinite(row.created) || !Number.isFinite(parent.created) || parent.created > row.created) return undefined;
     return parent;
   };
+  const isRunning = original => {
+    const row = byPid.get(original.pid);
+    if (!row || createdAt(original) === row.created) return !!row;
+    try { return same(original, lookup(row.pid)); } catch { return false; }
+  };
+  const checked = new Map();
+  const runs = original => {
+    if (!checked.has(original)) checked.set(original, isRunning(original));
+    return checked.get(original);
+  };
   const reaches = pid => {
     const seen = new Set();
     for (let current = byPid.get(pid); current && !seen.has(current.pid); current = parentOf(current)) {
       const original = accounted.get(current.pid);
-      if (original && (createdAt(original) === current.created || same(original, lookup(current.pid)))) return true;
+      if (original && runs(original) && !(original.insteadOf && runs(original.insteadOf))) return true;
       seen.add(current.pid);
     }
     return false;
@@ -534,7 +544,7 @@ function withClaim(root, file, identify, admitting, action, deadline, depth = 0)
 }
 
 function recoverAbandonedGuard(root, guard, identify, admitting = false, deadline = Date.now() + guardWaitMs) {
-  return withClaim(root, path.join(root, "guard-recovery.json"), identify, admitting, () => {
+  return withClaim(root, path.join(root, "guard-recovery.json"), identify.ofClaimant ?? identify, admitting, () => {
     const held = judge(root, guard, identify, admitting, deadline);
     if (!held) return true;
     return held.abandoned && setAside(root, guard, held.identity, "recovered-guard", admitting, deadline);
@@ -543,6 +553,7 @@ function recoverAbandonedGuard(root, guard, identify, admitting = false, deadlin
 
 const guardWaitMs = 5000;
 const guardRetryMs = 100;
+const guardDoubtMs = 1500;
 const sleeper = new Int32Array(new SharedArrayBuffer(4));
 export function withProbeCleanupGuard(action, { root = machineRoot } = {}) {
   const began = Date.now();
@@ -594,41 +605,71 @@ const currentIdentity = pid => pid === process.pid ? ownIdentity() : processIden
 const memoized = identify => {
   const seen = new Map();
   const ask = identify === processIdentity ? currentIdentity : identify;
-  return (pid, recorded) => {
+  const lookup = (pid, recorded) => {
     if (seen.has(pid)) return seen.get(pid);
+    const recalled = recorded && ask.recall?.(recorded);
+    if (recalled !== undefined) return recalled;
     const identity = ask(pid, recorded);
-    const fresh = identity !== recorded;
-    if (fresh) seen.set(pid, identity);
+    seen.set(pid, identity);
     return identity;
   };
+  lookup.isFresh = pid => seen.has(pid);
+  return lookup;
 };
 
-const rememberedMs = 60_000;
+const renewalMs = 60_000;
+const rememberedMs = 70_000;
+const isWithin = (ms, at) => performance.now() - at < ms;
+const nameOf = ({ pid, start }) => `${pid} ${start}`;
 export function rememberingIdentity({ identify = currentIdentity, findRunning = windowsRunningIdentities, exists = processExists } = {}) {
-  const confirmed = new Map();
-  const remember = identity => confirmed.set(identity.pid, { identity, at: Date.now() });
-  const recalls = recorded => {
-    const known = confirmed.get(recorded.pid);
-    return !!known && same(known.identity, recorded) && Date.now() - known.at < rememberedMs && exists(recorded.pid);
+  const running = new Map(), asked = new Map();
+  const recall = recorded => {
+    if (asked.get(nameOf(recorded))?.ended) return null;
+    const known = running.get(recorded.pid);
+    return known && isWithin(rememberedMs, known.at) && same(known.identity, recorded) && exists(recorded.pid) ? recorded : undefined;
   };
   const lookup = (pid, recorded) => {
-    if (recorded && recalls(recorded)) return recorded;
-    const identity = identify(pid);
-    if (identity) remember(identity);
-    else confirmed.delete(pid);
+    if (pid === process.pid) return identify(pid);
+    const recalled = recorded && recall(recorded);
+    if (recalled !== undefined) return recalled;
+    const at = performance.now(), last = recorded && asked.get(nameOf(recorded));
+    const note = answer => { if (recorded) asked.set(nameOf(recorded), { at, ...answer }); };
+    if (last?.error && isWithin(rememberedMs, last.at) && exists(pid)) throw last.error;
+    let identity;
+    try { identity = identify(pid); }
+    catch (error) { if (error.startUnreadable) note({ error });throw error; }
+    if (validIdentity(identity)) running.set(pid, { identity, at });
+    else running.delete(pid);
+    note({ ended: identity === null || validIdentity(identity) && !same(identity, recorded) });
     return identity;
   };
+  lookup.recall = recall;
+  lookup.presume = (pid, recorded) => exists(pid) ? recorded : null;
   lookup.confirm = recorded => {
-    const present = recorded.filter(({ pid }) => exists(pid));
-    if (present.every(recalls)) return;
-    let running;
-    try { running = findRunning(present); } catch { return; }
-    present.forEach(({ pid }) => confirmed.delete(pid));
-    running.forEach(remember);
+    const present = recorded.filter(identity => recall(identity) !== null && exists(identity.pid));
+    if (present.every(identity => isWithin(renewalMs, asked.get(nameOf(identity))?.at))) return;
+    const at = performance.now();
+    let found;
+    try { found = findRunning(present); } catch { return; }
+    for (const identity of present) { running.delete(identity.pid);asked.set(nameOf(identity), { at }); }
+    for (const identity of found) running.set(identity.pid, { identity, at });
   };
   return lookup;
 }
 const queueIdentity = process.platform === "win32" ? rememberingIdentity() : processIdentity;
+
+const askingOnce = identify => {
+  if (!identify.presume) return identify;
+  const began = performance.now();
+  let asked = false;
+  const lookup = (pid, recorded) => {
+    if (asked || isWithin(guardDoubtMs, began)) return identify.presume(pid, recorded);
+    asked = true;
+    return identify(pid);
+  };
+  lookup.ofClaimant = identify.presume;
+  return lookup;
+};
 
 const recordedOwners = (root, slots) => {
   let waiting = [];
@@ -638,14 +679,22 @@ const recordedOwners = (root, slots) => {
 };
 
 const accountedIdentities = (records, lookup) => {
-  const identities = new Map();
-  const live = value => validIdentity(value) && same(value, lookup(value.pid, value));
-  for (const record of records) {
-    if (live(record.owner)) { identities.set(record.owner.pid, record.owner); continue; }
+  const identities = new Map(), remembered = [];
+  const live = value => { try { return validIdentity(value) && same(value, lookup(value.pid, value)); } catch { return false; } };
+  const engineProcesses = record => {
     const supervision = boundSupervision(record);
-    for (const value of [supervision?.launcher, supervision?.helper, record.child, record.root]) {
-      if (live(value)) identities.set(value.pid, value);
-    }
+    return [supervision?.launcher, supervision?.helper, record.child, record.root].filter(validIdentity);
+  };
+  for (const record of records) {
+    if (live(record.owner)) {
+      identities.set(record.owner.pid, record.owner);
+      if (!lookup.isFresh(record.owner.pid)) remembered.push(record);
+    } else for (const value of engineProcesses(record)) if (live(value)) identities.set(value.pid, value);
+  }
+  for (const record of remembered) {
+    let values = [];
+    try { values = engineProcesses(record); } catch {}
+    for (const value of values) if (!identities.has(value.pid)) identities.set(value.pid, { ...value, insteadOf: record.owner });
   }
   return identities;
 };
@@ -745,9 +794,9 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = q
     if (!Number.isFinite(freeMb)) throw new Error(`Free memory reading unavailable: ${String(freeMb)}`);
     return freeMb;
   };
-  const carried = waiting?.reading && Date.now() - waiting.reading.at < rememberedMs ? waiting.reading : null;
-  const reading = carried ?? { freeMb: measure(), at: Date.now() };
-  let { freeMb } = reading;
+  const carried = waiting?.reading && !waiting.turn && isWithin(renewalMs, waiting.reading.at) ? waiting.reading : null;
+  const reading = carried ?? { at: performance.now(), freeMb: measure() };
+  const { freeMb } = reading;
   if (waiting) waiting.reading = reading;
   identify.confirm?.(recordedOwners(root, slots));
   const publication = { admissionRoot: root, deadline: admissionDeadline ?? Date.now() + admitWaitMs };
@@ -757,6 +806,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = q
   let published = false, admissionFile;
   return guarded(root, () => {
     try {
+    if (waiting) waiting.turn = false;
     const last = reconcileAdmission(root, publication);
     const observedAt = Date.now();
     const lookup = memoized(identify);
@@ -806,8 +856,8 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = q
     const preferred = admissible.filter(row => row.pool !== last?.pool);
     const next = (preferred.length ? preferred : admissible)[0];
     if (next && (!mine || next.token !== mine.token)) throw blocked("queue", `Queued behind the ${next.pool} run ${next.run}`);
-    if (waiting) waiting.reading = null;
-    if (carried) freeMb = measure();
+    if (waiting) waiting.turn = true;
+    if (carried) return null;
     if (freeMb < requiredMb) throw blocked("memory", `Free memory ${freeMb} MB is below the ${requiredMb} MB required for admission`);
     if (countForeign()) throw blocked("vitest processes", `Vitest processes already running: ${foreign.join(", ")}`);
     const index = Array.from({ length: slots }, (_, at) => at + 1).find(at => !holders.some(holder => holder.index === at));
@@ -886,7 +936,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = q
             Atomics.wait(sleeper, 0, 0, 10);
           }
         }
-      }, waitMs, identify);
+      }, waitMs, askingOnce(identify));
     } };
     } catch (error) {
       if (error.atomicPublication && error.atomicPublication.file === admissionFile) published = true;
@@ -962,8 +1012,10 @@ export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = 
       throw expired(previousError, Date.now() - began, route);
     }
     const admitWaitMs = waitMs > 0 ? Math.min(transactionMs, Math.max(0, deadline - Date.now())) : transactionMs;
-    try { return acquire(run, { ...options, admitWaitMs, waiting, ...(waitMs > 0 ? { admissionDeadline: deadline } : {}) }); }
-    catch (error) {
+    try {
+      const reservation = acquire(run, { ...options, admitWaitMs, waiting, ...(waitMs > 0 ? { admissionDeadline: deadline } : {}) });
+      if (reservation) return reservation;
+    } catch (error) {
       if (error.admissionDeadlineExpired && previousError && !error.guardCleanupError && !error.reservationRetryUnsafe) error = previousError;
       const reason = error.reservationRecordUnreadable ? "reservation record" : error.reservationUnknown ? "unknown reservation" : error.reservationFilesBusy ? "reservation files" : error.guardHeld ? "guard" : error.waitable ?? null;
       if (!reason || Date.now() >= deadline) {
