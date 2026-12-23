@@ -18,11 +18,18 @@ import {
   type AstNode,
   type AstStat,
 } from "../../typecheck/luau/Ast";
+import { ERROR_NAME } from "../../typecheck/bridge/luauReadTypes";
 import type { LowerContext } from "../context";
 import { alternatorScopesOf } from "../display/alternators";
 import { offsetAt } from "./luauAst";
 
 export const VARARGS_LOCAL_NAME = "__varargs$";
+
+const UNNAMED_BINDING = "_";
+
+export function bindingName(name: string): string {
+  return name === ERROR_NAME ? UNNAMED_BINDING : name;
+}
 
 export function syntheticId(from: number, ctx: LowerContext): string {
   return `${documentTag(ctx.filePath)}$${from}`;

@@ -60,6 +60,8 @@ export class VariableReference extends Expression {
   // rebases its position with the reference's other identifiers.
   public unresolvedMember: Identifier | null = null;
 
+  public mayBeUndefined = false;
+
   // Whether the reference was prepared since its last `ResetRuntime`.
   private _preparedReference = false;
   get isReferencePrepared(): boolean {
@@ -169,7 +171,7 @@ export class VariableReference extends Expression {
     if (this.name === "_G" && this.unresolvedMember === null) {
       return;
     }
-    if (!this.IsResolvedVariable(context)) {
+    if (!this.mayBeUndefined && !this.IsResolvedVariable(context)) {
       if (this.unresolvedMember) {
         this.ReportUnresolvedPath(
           [this.name, this.unresolvedMember.name],

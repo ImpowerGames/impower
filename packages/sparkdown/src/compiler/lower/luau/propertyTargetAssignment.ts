@@ -15,6 +15,7 @@ import {
   AstExprIndexName,
   AstExprLocal,
 } from "../../typecheck/luau/Ast";
+import { ERROR_NAME } from "../../typecheck/bridge/luauReadTypes";
 import type { LowerContext } from "../context";
 import {
   astIdentifier,
@@ -30,6 +31,7 @@ export function storeTarget(
   ctx: LowerContext,
 ): { base: Expression; key: Expression } | null {
   if (target instanceof AstExprIndexName) {
+    if (target.index === ERROR_NAME) return null;
     const base = lowerStoreBase(target.expr, source, ctx);
     return base
       ? { base, key: new StringExpression([new Text(target.index)]) }
@@ -62,6 +64,7 @@ export function lowerStoreBase(
     return new VariableReference([astIdentifier(pathNames(expr)![0]!, ctx)]);
   }
   if (expr instanceof AstExprIndexName && expr.op === ".") {
+    if (expr.index === ERROR_NAME) return lowerStoreBase(expr.expr, source, ctx);
     const base = lowerStoreBase(expr.expr, source, ctx);
     return base
       ? new IndexExpression(base, new StringExpression([new Text(expr.index)]))
