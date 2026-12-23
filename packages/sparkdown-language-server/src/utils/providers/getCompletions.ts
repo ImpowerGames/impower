@@ -104,6 +104,7 @@ import {
   stylePictureTypingAt,
   stylePictureTypingInDefine,
 } from "./styleImageHelp";
+import { getMemberCompletions } from "./getMemberCompletions";
 import { getMorphCompletions } from "./getMorphCompletions";
 import {
   ALTERNATOR_KEYWORDS,
@@ -3378,13 +3379,19 @@ const completionsAt = (
   }
 
   const accessPathNode = leftStack.find((n) => isExplicitRuleName(n.type.name, "LuauAccessPath"));
+  const inDefineAssetReference =
+    DEFINE_VALUE_ASSET_TYPES.has(getNodeText(accessPathNode).split(".")[0] ?? "") && !!getDefineContext(leftStack, read);
+  const members = inDefineAssetReference
+    ? undefined
+    : getMemberCompletions(document, tree, scripts, program, documentCursorOffset);
+  if (members) {
+    for (const member of members) completions.set(member.label, member);
+    return buildCompletions();
+  }
   if (accessPathNode && stringPartAt(tree, documentCursorOffset) !== "text") {
     const valueText = getNodeText(accessPathNode);
     const valueCursorOffset = getCursorOffset(accessPathNode);
-    if (
-      DEFINE_VALUE_ASSET_TYPES.has(valueText.split(".")[0] ?? "") &&
-      getDefineContext(leftStack, read)
-    ) {
+    if (inDefineAssetReference) {
       addStructAccessPathCompletions(
         completions,
         program,

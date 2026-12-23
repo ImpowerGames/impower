@@ -226,8 +226,8 @@ export class LocalBindings {
     return null;
   }
 
-  bindingOf(at: number): number | null {
-    let node: SyntaxNode | null = this.tree.resolveInner(at, 1);
+  bindingOf(at: number, innermost: SyntaxNode = this.tree.resolveInner(at, 1)): number | null {
+    let node: SyntaxNode | null = innermost;
     while (
       node &&
       node.from === at &&

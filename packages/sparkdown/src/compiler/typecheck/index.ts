@@ -7,5 +7,13 @@ export {
 export { luauReportsOpenBlockAt } from "./bridge/LuauUnitNodes";
 export { luauStatementErrors, type LuauStatementError } from "./bridge/luauStatementError";
 export { luauSyntaxDiagnostics, type LuauSyntaxDiagnostic } from "./bridge/luauSyntaxDiagnostics";
-export { readLuauTrivia } from "./bridge/readLuauAst";
+export { LuauDocumentCache, readLuauTrivia } from "./bridge/readLuauAst";
+export {
+  readLuauNamePath,
+  readLuauValueShape,
+  readLuauWrites,
+  type LuauNamePath,
+  type LuauValueShape,
+  type LuauWrite,
+} from "./bridge/readLuauWrites";
 export { SparkdownTypechecker } from "./bridge/SparkdownTypechecker";
