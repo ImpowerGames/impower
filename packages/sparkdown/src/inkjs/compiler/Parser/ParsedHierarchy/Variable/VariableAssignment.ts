@@ -136,6 +136,19 @@ export class VariableAssignment extends ParsedObject {
     return "variable assignment";
   }
 
+  override get authoredKind(): string {
+    if (this.isConstantDeclaration) {
+      return "const";
+    }
+    if (this.isDefineDeclaration || this.structDefinition !== null) {
+      return "define";
+    }
+    if (this.isNewTemporaryDeclaration) {
+      return "local";
+    }
+    return this.isGlobalDeclaration ? "store" : super.authoredKind;
+  }
+
   get isDeclaration(): boolean {
     return (
       this.isGlobalDeclaration ||

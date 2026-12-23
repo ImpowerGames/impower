@@ -160,18 +160,18 @@ ${SCENE}`);
   expect(costAfter("override ware.lamp { price = 20 }\n", "")).toBe(16);
 });
 
-describe("a value a definition cannot hold", () => {
-  const reports = (block: string) => {
-    const { program } = programCompiler(
-      { [MAIN_URI]: `${WARES}\n${block}\n${SCENE}` },
-      { seedBuiltinsIntoStory: true },
-    ).compile();
-    return Object.values(program.diagnostics ?? {})
-      .flat()
-      .filter(({ severity }) => severity === 1)
-      .map(({ message, range }) => ({ message: typeof message === "string" ? message : message.value, range }));
-  };
+const reports = (block: string) => {
+  const { program } = programCompiler(
+    { [MAIN_URI]: `${WARES}\n${block}\n${SCENE}` },
+    { seedBuiltinsIntoStory: true },
+  ).compile();
+  return Object.values(program.diagnostics ?? {})
+    .flat()
+    .filter(({ severity }) => severity === 1)
+    .map(({ message, range }) => ({ message: typeof message === "string" ? message : message.value, range }));
+};
 
+describe("a value a definition cannot hold", () => {
   test.each([
     ["price = ware.lamp.price", "Property cannot reference another property."],
     ["price = 1 + 2", "Initial value must be a number, string, boolean, or reference"],
@@ -209,5 +209,31 @@ describe("a value a definition cannot hold", () => {
     expect(reports("override ware.lamp {\n  price = 2\n  price = 3\n}").map(({ message }) => message)).toEqual([
       "Duplicate identifier `price`",
     ]);
+  });
+});
+
+describe("a name reported as a duplicate", () => {
+  const LAMP = "define ware.lamp {\n  price = 5\n}";
+  const messages = (...blocks: string[]) => reports(blocks.join("\n")).map(({ message }) => message);
+
+  test.each([
+    ["override ware.lamp", "override ware.lamp"],
+    ["override ware.lamp", "replace ware.lamp"],
+    ["replace ware.lamp", "override ware.lamp"],
+    ["replace ware.lamp", "replace ware.lamp"],
+    ["override ware", "override ware"],
+  ])("is not that of `%s` and then `%s`", (first, second) => {
+    expect(messages(`${first} {\n  price = 2\n}`, `${second} {\n  price = 3\n}`)).toEqual([]);
+  });
+
+  test("is that of a second `define`, with blocks around it or none", () => {
+    const [twice, ...rest] = reports(LAMP);
+    expect(rest).toEqual([]);
+    expect(twice!.message).toBe(
+      "Duplicate identifier `ware.lamp`. A define named `ware.lamp` already exists on line 5 of 'main'",
+    );
+    const block = "override ware.lamp {\n  price = 2\n}";
+    expect(reports([LAMP, block, block].join("\n"))).toEqual([twice]);
+    expect(messages(block, LAMP, block)).toEqual([twice!.message]);
   });
 });

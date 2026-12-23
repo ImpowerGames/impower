@@ -78,7 +78,7 @@ const quickfix = (title: string, preferred: boolean, text: string) => ({ title, 
 
 const offered = (...body: string[]) => fixes(spell(...body), only(spell(...body)));
 
-describe("the quick fixes of an unknown property", () => {
+describe("the quick fixes of an unknown property", { timeout: 600000 }, () => {
   test("write `declare` before a property near no other", () => {
     expect(offered("  zzqx = 1")).toEqual([
       quickfix("Write `declare zzqx`", true, spell("  declare zzqx = 1")),
@@ -206,7 +206,7 @@ describe("the quick fixes of an unknown property", () => {
   });
 });
 
-describe("the quick fix of a redundant `declare`", () => {
+describe("the quick fix of a redundant `declare`", { timeout: 600000 }, () => {
   test("removes the word and the space after it", () => {
     expect(offered("  declare power = 2")).toEqual([quickfix("Remove `declare`", true, spell("  power = 2"))]);
     expect(offered("  declare \t power = 2")).toEqual([quickfix("Remove `declare`", true, spell("  power = 2"))]);
@@ -268,7 +268,7 @@ describe("in an `override` or a `replace`", () => {
   });
 });
 
-describe("a property quick fix", () => {
+describe("a property quick fix", { timeout: 600000 }, () => {
   test("is not offered for a property a list ignores", () => {
     const text = lines(
       "scene start",

@@ -148,7 +148,7 @@ export class VariableReference extends Expression {
         if (
           baseResolve.found &&
           this.IsFoundNameInScope(baseName, context) &&
-          !context.constants.has(baseName) &&
+          !context.variableDeclarations.get(baseName)?.isConstantDeclaration &&
           // `companion.O` — the base is a `define` runtime table, so
           // the dotted access walks it at runtime. Pure data structs
           // (no runtime table) stay blocked as before.

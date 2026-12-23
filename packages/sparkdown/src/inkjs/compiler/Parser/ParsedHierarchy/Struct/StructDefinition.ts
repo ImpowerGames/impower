@@ -24,6 +24,15 @@ export class StructDefinition extends ParsedObject {
 
   public variableAssignment: VariableAssignment | null = null;
 
+  get isPreludeDeclaration(): boolean {
+    return this.variableAssignment?.isPreludeDeclaration ?? false;
+  }
+
+  get isScopedToType(): boolean {
+    const global = this.variableAssignment?.variableName;
+    return global !== undefined && global !== this.identifier?.name;
+  }
+
   get key(): string {
     const typeId = this.type?.name || "";
     const nameId = this.name?.name || "";
