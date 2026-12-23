@@ -147,9 +147,13 @@ class DefinitionTokens {
     const { expr, errors } = readLuauExpression(nodes, this.text, this.cache);
     const { end } = expr.location;
     if (errors.length > 0 || end.gt(this.index.position(this.define.to))) this.isSelfContained = false;
-    if (errors.length > 0) return undefined;
-    const first = this.out.tokens.length;
     const isPastValue = (node: SyntaxNodeLike) => this.index.position(node.from).ge(end);
+    if (errors.length > 0) {
+      const after = nodes.findIndex((node) => isPastValue(node) && !isNeutral(node));
+      if (after < 1 || this.index.position(nodes[after]!.from).line === end.line) return undefined;
+      return this.value(nodes.slice(0, after));
+    }
+    const first = this.out.tokens.length;
     for (const node of nodes) if (!isPastValue(node)) this.out.read(node);
     while (this.out.tokens.length > first && this.out.tokens.at(-1)!.location.begin.ge(end)) this.out.tokens.pop();
     return this.out.tokens.length > first ? this.out.tokens.at(-1)!.to : undefined;

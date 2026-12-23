@@ -255,6 +255,18 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     ]);
   });
 
+  test.each(["mp: number", "mp", "mp =", "declare mp: number", "store mp: number", "7", "?"])(
+    "a value keeps its warning while the line below it is still being written: `%s`",
+    (line) => {
+      expect(problems(define('hp: number = "x"', line))).toContain(mismatch("1:15-1:18", "number", "string"));
+      expect(problems(define("stats {", '  hp: number = "x"', `  ${line}`, "}"))).toContain(mismatch("2:17-2:20", "number", "string"));
+    },
+  );
+
+  test.each(["hp: number = 3 +", 'hp: number = "x" 7', "hp: number = )"])("a value that cannot be read is not checked: `%s`", (line) => {
+    expect(problems(define(line, "mp: number")).filter((problem) => problem.includes("Expected this to be"))).toEqual([]);
+  });
+
   test("a `style`, where a type does nothing, is told of the value alone", () => {
     expect(problems("define style.big {\n  color: red\n}\n")).toEqual(["1:2-1:12 Nothing is set here. Write `color = red`."]);
   });
