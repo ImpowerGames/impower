@@ -1,4 +1,5 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { configDefinitionName } from "../../syntax/amendSyntax";
 import { type ConfigDefineKind, defineHeader } from "../../syntax/defineSyntax";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
@@ -28,7 +29,7 @@ export function lowerConfigDefine(
   });
   const header = defineHeader(nodeRef.node);
   const nameNode = header ? getDescendent("LuauDefineName", header) : null;
-  const name = nameNode ? ctx.read(nameNode.from, nameNode.to).trim() : "";
+  const name = configDefinitionName(nodeRef.node, (from, to) => ctx.read(from, to));
   if (!nameNode || !name) return {};
   const parentNode = header ? getDescendent("LuauDefineParentName", header) : null;
   const parent = parentNode ? ctx.read(parentNode.from, parentNode.to).trim() : "";
