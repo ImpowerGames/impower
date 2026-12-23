@@ -1263,8 +1263,12 @@ export function readVariable(story: any, name: string | null): InkObject {
         }
       }
       if (isStdLibNamespaceName(segs[0]!)) {
-        if (segs.length > 2) {
-          throw luauRuntimeError(luauIndexError("nil", segs[2]));
+        let known = 1;
+        while (isStdLibNamespaceName(segs.slice(0, known + 1).join(".")) && known < segs.length) {
+          known += 1;
+        }
+        if (segs.length > known + 1) {
+          throw luauRuntimeError(luauIndexError("nil", segs[known + 1]));
         }
       } else if (story.FlowValueNamed(segs[0]!)) {
         throw luauRuntimeError(luauIndexError("function", segs[1]));
