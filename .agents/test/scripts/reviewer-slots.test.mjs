@@ -1,8 +1,32 @@
 import assert from 'node:assert/strict';
+import childProcess from 'node:child_process';
+import {syncBuiltinESMExports} from 'node:module';
 import {test} from 'node:test';
-import {windowsProcessIdentity} from '../../../scripts/reviewer-slots.mjs';
+import * as slots from '../../../scripts/reviewer-slots.mjs';
 
+const {processIdentity, windowsProcessIdentity} = slots;
 const windows = {skip: process.platform !== 'win32' && 'PowerShell probe runs only on Windows'};
+const missingPid = 2147483644;
+const systemPid = 4;
+
+test('a pid that does not exist reads as absent without starting PowerShell, and any other pid is looked up', windows, () => {
+  const exec = childProcess.execFileSync, scripts = [];
+  childProcess.execFileSync = (file, args) => { scripts.push(args.at(-1)); return '638727840000000000'; };
+  syncBuiltinESMExports();
+  try {
+    assert.equal(processIdentity(missingPid), null);
+    assert.equal(scripts.length, 0);
+    for (const pid of [process.pid, systemPid]) assert.deepEqual(processIdentity(pid), {pid, start: '638727840000000000'});
+    assert.equal(scripts.length, 2);
+  } finally { childProcess.execFileSync = exec; syncBuiltinESMExports(); }
+});
+
+test('one lookup returns the recorded processes that still run', windows, () => {
+  const own = processIdentity(process.pid);
+  const recorded = [{pid: missingPid, start: own.start}, own, {pid: own.pid, start: `${own.start.slice(0, -1)}x`}, {pid: systemPid, start: own.start}];
+  assert.deepEqual(slots.windowsRunningIdentities(recorded), [own]);
+  assert.deepEqual(slots.windowsRunningIdentities([{pid: missingPid, start: own.start}]), []);
+});
 
 test('an exited process whose StartTime is null reads as absent', windows, () => {
   assert.equal(windowsProcessIdentity(1234, '[pscustomobject]@{StartTime=$null;HasExited=$true}'), null);

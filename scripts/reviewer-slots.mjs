@@ -10,12 +10,25 @@ export const machineSlotRoot = process.platform === "win32"
   ? path.join(process.env.ProgramData || "C:\\ProgramData", "Impower", "reviewer-slots")
   : "/var/tmp/impower-reviewer-slots";
 
+const powershell = (script) => execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {encoding:"utf8",windowsHide:true}).trim();
+
 export function windowsProcessIdentity(pid, lookup = `Get-Process -Id ${pid} -ErrorAction Stop`) {
   const script = `$ErrorActionPreference='Stop'; try{$r='unknown'; for($i=0;$i -lt 5;$i++){$p=${lookup}; $s=$p.StartTime; if($null -ne $s){$r=$s.ToUniversalTime().Ticks.ToString(); break}; if($p.HasExited -eq $true){$r='absent'; break}; Start-Sleep -Milliseconds 50}; $r}catch{if($_.FullyQualifiedErrorId -like 'NoProcessFoundForGivenId*'){'absent'}else{throw}}`;
-  const value = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {encoding:"utf8",windowsHide:true}).trim();
+  const value = powershell(script);
   if (value === "absent") return null;
   if (!/^\d+$/.test(value)) throw new Error("Process start identity unavailable");
   return {pid, start:value};
+}
+
+export function windowsRunningIdentities(identities) {
+  const script = `$ErrorActionPreference='Stop'; $rows=@(Get-Process -Id ${identities.map(({pid}) => pid).join(",")} -ErrorAction SilentlyContinue | ForEach-Object { $s=$_.StartTime; if($null -ne $s){ "$($_.Id) $($s.ToUniversalTime().Ticks)" } }); $rows`;
+  const rows = powershell(script).split(/\r?\n/);
+  return identities.filter(({pid, start}) => rows.includes(`${pid} ${start}`));
+}
+
+export function processExists(pid) {
+  try { process.kill(pid, 0); return true; }
+  catch (error) { return error.code !== "ESRCH"; }
 }
 
 export function processIdentity(pid) {
@@ -31,7 +44,7 @@ export function processIdentity(pid) {
     if(!boot || !/^\d+$/.test(fields[19]??""))throw new Error("Process start identity unavailable");
     return { pid, start: boot + ":" + fields[19] };
   }
-  if (process.platform === "win32") return windowsProcessIdentity(pid);
+  if (process.platform === "win32") return processExists(pid) ? windowsProcessIdentity(pid) : null;
   throw new Error("Reviewer slots require Windows or Linux process identity support");
 }
 const same = (a,b) => a && b && a.pid === b.pid && a.start === b.start;
