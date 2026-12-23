@@ -1500,6 +1500,24 @@ describe("faithful fixture and query execution", () => {
       }),
     ).toThrow(/not implemented.*LuauFixSuperNegationTypePaths/);
   });
+  test.each([
+    "export local y=x",
+    "export const y=x",
+    "export function f() end",
+    "@native export function f() end",
+  ])("a value export is refused where export is also a local's name: %s", (form) => {
+    expect(() =>
+      checkLuau(`local export=1\nconst x=1\n${form}`, {
+        flags: { LuauExportValueSyntax: true },
+      }),
+    ).toThrow(/not implemented.*LuauExportValueSyntax/);
+  });
+  test("a variable named export is not a value export", () => {
+    const r = checkLuau("local export=1\nconst x=1\nexport=x", {
+      flags: { LuauExportValueSyntax: true },
+    });
+    expect(r.diagnostics).toEqual([]);
+  });
   test("discarded nonpersistent diagnostic graphs are owned by the public arena", () => {
     const source = "local x:{a:number}={a=1}\nlocal y:number=x";
     const frontend = new Frontend();

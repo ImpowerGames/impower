@@ -5,6 +5,7 @@ import { expect, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import {
   AstExprGlobal,
+  AstExprLocal,
   AstStatError,
   AstStatLocal,
   AstStatLocalFunction,
@@ -218,7 +219,9 @@ export function validateLuauFlags(
               hasConst ||= node.isConst;
             else if (node instanceof AstStatError)
               hasValueExport ||= node.expressions.some(
-                (e) => e instanceof AstExprGlobal && e.name === "export",
+                (e) =>
+                  (e instanceof AstExprGlobal && e.name === "export") ||
+                  (e instanceof AstExprLocal && e.local.name === "export"),
               );
             return true;
           },
