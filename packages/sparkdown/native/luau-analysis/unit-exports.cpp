@@ -288,8 +288,15 @@ void compareEntries(const std::map<std::string, Value>& before, const std::map<s
 
 }
 
-void UnitExports::install(const ScopePtr& scope) const {
-    for (const auto& [name, binding] : values) scope->bindings[Symbol(owner->names->getOrAdd(name.c_str()))] = binding;
+const ScopePtr& UnitExports::valuesIn(const ScopePtr& program) {
+    if (valueScope && valueScope->parent == program) return valueScope;
+    valueScope = std::make_shared<Scope>(program);
+    valueScope->builtinTypeNames = program->builtinTypeNames;
+    for (const auto& [name, binding] : values) valueScope->bindings[Symbol(owner->names->getOrAdd(name.c_str()))] = binding;
+    return valueScope;
+}
+
+void UnitExports::installTypes(const ScopePtr& scope) const {
     for (const auto& [name, alias] : types) scope->privateTypeBindings[name] = alias;
 }
 

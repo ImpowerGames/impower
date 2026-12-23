@@ -145,10 +145,10 @@ export class AnalysisSession {
   }
 
   async step(): Promise<Step> {
-    const warm = await observe(this.analysis, this.state);
-    const freshCompiler = newCompiler(this.files);
+    const state = this.state;
+    const warm = await observe(this.analysis, state);
     const freshAnalysis = await newAnalysis();
-    const fresh = await observe(freshAnalysis, analyzedState(freshCompiler, Object.keys(this.files)));
+    const fresh = await observe(freshAnalysis, state);
     await freshAnalysis.dispose();
     live.splice(live.indexOf(freshAnalysis), 1);
     const { checkedUnits, reusedUnits, sentUnits } = warm.result.stats;

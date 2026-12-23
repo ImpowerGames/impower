@@ -117,14 +117,17 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
     limits.finishTime = TimeTrace::getClock() + seconds;
     auto module = Luau::check(
         *unit.source, unit.mode, {}, frontend.builtinTypes, NotNull{&frontend.iceHandler}, NotNull{&frontend.moduleResolver},
-        NotNull{frontend.fileResolver}, programScope, environment ? environment->typeFunctionScope : frontend.globals.globalTypeFunctionScope,
+        NotNull{frontend.fileResolver}, environment ? environment->valuesIn(programScope) : programScope, environment ? environment->typeFunctionScope : frontend.globals.globalTypeFunctionScope,
         [&](const ModuleName&, const ScopePtr& scope) {
-            if (environment) environment->install(scope);
+            if (environment) environment->installTypes(scope);
         },
         frontend.options, limits, false, frontend.stats, {});
     if (module->timeout) throw TimeLimitError(name);
     if (module->cancelled) throw std::runtime_error("Unit check was cancelled");
     if (unit.mode == Mode::NoCheck) module->errors.clear();
+    std::stable_sort(module->errors.begin(), module->errors.end(), [](const TypeError& left, const TypeError& right) {
+        return left.location.begin < right.location.begin;
+    });
     unit.module = std::move(module);
     unit.environment = std::move(environment);
     unit.stale = false;

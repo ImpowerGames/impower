@@ -17,7 +17,11 @@ struct UnitExports {
     Luau::ScopePtr typeFunctionScope;
     std::size_t serial = 0;
 
-    void install(const Luau::ScopePtr& scope) const;
+    const Luau::ScopePtr& valuesIn(const Luau::ScopePtr& program);
+    void installTypes(const Luau::ScopePtr& scope) const;
+
+private:
+    Luau::ScopePtr valueScope;
 };
 
 struct ExportChanges {

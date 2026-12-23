@@ -216,6 +216,18 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_check(const char* name, double seconds
         double checkingMs = emscripten_get_now() - start;
         double encodingStart = emscripten_get_now();
         if (!r.timeoutHits.empty()) { project.reset(); return std::string("{\"status\":\"deadline\"}"); }
+        std::set<std::string> reachable;
+        std::vector<std::string> queue{name};
+        while (!queue.empty()) {
+            auto current = queue.back(); queue.pop_back();
+            if (!reachable.insert(current).second) continue;
+            auto node = p.frontend->sourceNodes.find(current);
+            auto module = p.frontend->moduleResolver.getModule(current);
+            if (module) for (auto& e : module->errors) if (e.moduleName.empty()) e.moduleName = current;
+            if (module && module->cancelled) throw std::runtime_error("Module check was cancelled");
+            if (module && module->timeout) { project.reset(); return std::string("{\"status\":\"deadline\"}"); }
+            if (node != p.frontend->sourceNodes.end()) for (const auto& dependency : node->second->requireSet) queue.push_back(dependency);
+        }
         // check() reports only newly checked modules. The public replacement
         // snapshot must also include errors retained by cached dependencies.
         auto complete = p.frontend->getCheckResult(name, true);
@@ -227,18 +239,6 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_check(const char* name, double seconds
         for (const auto& e : r.errors) {
             if (!first) json += ','; first = false;
             json += diagnostic(e);
-        }
-        // Replacement coverage includes cached dependency diagnostics, even when now empty.
-        std::set<std::string> reachable;
-        std::vector<std::string> queue{name};
-        while (!queue.empty()) {
-            auto current = queue.back(); queue.pop_back();
-            if (!reachable.insert(current).second) continue;
-            auto node = p.frontend->sourceNodes.find(current);
-            auto module = p.frontend->moduleResolver.getModule(current);
-            if (module && module->cancelled) throw std::runtime_error("Module check was cancelled");
-            if (module && module->timeout) { project.reset(); return std::string("{\"status\":\"deadline\"}"); }
-            if (node != p.frontend->sourceNodes.end()) for (const auto& dependency : node->second->requireSet) queue.push_back(dependency);
         }
         json += "],\"modules\":["; first = true;
         for (const auto& module : reachable) {
