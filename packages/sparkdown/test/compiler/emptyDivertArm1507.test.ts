@@ -77,6 +77,17 @@ describe("an empty divert in an alternator's arm (I-1507)", () => {
     expect(messages).not.toContain(EMPTY_DIVERT);
   });
 
+  test.each(
+    ["-- note", "// note", "/* note */", "--[[ note ]]"].flatMap((comment) => [
+      [`${comment}, before a bar`, `cycle | -> ${comment} | "b" end`],
+      [`${comment}, before end`, `cycle | "a" | -> ${comment} end`],
+      [`${comment}, at a line's end`, `cycle\n    | -> ${comment}\n    | "b"\n  end`],
+      [`${comment}, on the last line`, `cycle\n    | "a"\n    | -> ${comment}\n  end`],
+    ]),
+  )("a block's empty divert before %s gives its one warning", (_, set) => {
+    expect(problemsOf(`scene start\n  ${set}\n  After.\nend\n`).map((problem) => problem.message)).toEqual([EMPTY_DIVERT]);
+  });
+
   test.each([
     ...EMPTY,
     ["a sequential arm written like an assignment", "cycle | n = n + 1 | 2 end"],

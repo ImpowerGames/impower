@@ -94,6 +94,23 @@ describe("a value in an alternator's arm is the whole expression Luau reads (I-1
     expect(play(context, ["function f()", "  cycle | t:add() end", "end"], "& f()", "Total {total}.")).toEqual({ output: "Total 1.\n", errors: [] });
   });
 
+  test.for([
+    ["+ 1", "+"],
+    ["// 2", "//"],
+    ["== 2", "=="],
+    ['.. "x"', ".."],
+    ["and 1", "and"],
+  ] as const)("a divert takes no operator: `-> done %s` still diverts, with an error at the operator", ([rest, operator], context) => {
+    const { story, errorMessages } = makeRuntimeStoryFromSource(
+      lines("scene start", `  Value {cycle | -> done ${rest} | "b" end}.`, "  After.", "end", "scene done", "  Done.", "end"),
+      context,
+    );
+    expect({ output: runToEnd(story), errors: errorMessages }).toEqual({
+      output: "Value Done.\n",
+      errors: [`Expected identifier when parsing expression, got '${operator}'`],
+    });
+  });
+
   test("a method name with no call is still Luau's error", (context) => {
     expect(play(context, [], "Value {cycle | t:name end}.").errors).toEqual([
       "Expected '(', '{' or <string> when parsing function call, got 'end'",

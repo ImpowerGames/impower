@@ -437,7 +437,9 @@ function armElements(content: SyntaxNode | null): SyntaxNode[][] {
       continue;
     }
     elements.push([child]);
-    if (!isTrivia(child)) value = ARM_VALUES.has(child.name) ? elements[elements.length - 1]! : null;
+    if (isTrivia(child)) continue;
+    const isValue = ARM_VALUES.has(child.name) && !isExplicitRuleName(child.name, "LuauDivertTargetLiteral");
+    value = isValue ? elements[elements.length - 1]! : null;
   }
   return elements;
 }
