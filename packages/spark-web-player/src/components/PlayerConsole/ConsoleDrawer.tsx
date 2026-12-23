@@ -1,4 +1,5 @@
 import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEncounteredRuntimeError";
+import { GamePrintedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePrintedMessage";
 import { GameToggledConsoleMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameToggledConsoleMessage";
 import { onProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import { DidChangeGameStateMessage } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
@@ -10,6 +11,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import PlayerConsole from "./PlayerConsole";
 import {
   CONSOLE_LIMIT,
+  entryFromPrint,
   entryFromRuntimeError,
   type ConsoleEntry,
 } from "./consoleEntries";
@@ -56,7 +58,12 @@ export default function ConsoleDrawer() {
         ({ params }) => {
           if (awaitsRouteRef.current) {
             awaitsRouteRef.current = false;
-            setEntries(routeEntries(params).slice(-CONSOLE_LIMIT));
+            setEntries((current) =>
+              [
+                ...routeEntries(params),
+                ...current.filter((entry) => entry.severity === "info"),
+              ].slice(-CONSOLE_LIMIT),
+            );
           }
         },
         player,
@@ -68,6 +75,14 @@ export default function ConsoleDrawer() {
             const entry = { ...entryFromRuntimeError(params), time: Date.now() };
             setEntries((current) => [...current, entry].slice(-CONSOLE_LIMIT));
           }
+        },
+        player,
+      ),
+      onProtocolMessage(
+        GamePrintedMessage.type,
+        ({ params }) => {
+          const entry = { ...entryFromPrint(params), time: Date.now() };
+          setEntries((current) => [...current, entry].slice(-CONSOLE_LIMIT));
         },
         player,
       ),
