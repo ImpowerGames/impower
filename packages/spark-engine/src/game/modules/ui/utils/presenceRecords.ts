@@ -1,8 +1,14 @@
+import { PRESENCE_ATTRIBUTE, PRESENCE_WAITING } from "../../../../../../sparkle-style-transformer/src/utils/sparkleSelector";
+
 export interface HeldPresence {
   arrival?: number;
 }
 
-export class PresenceRecords<E extends object, R extends HeldPresence> {
+export interface PlayedPresence extends HeldPresence {
+  element: string;
+}
+
+export class PresenceRecords<E extends { id: string }, R extends HeldPresence> {
   protected _current = new Map<E, R>();
 
   protected _later = new Map<E, R[]>();
@@ -66,12 +72,32 @@ export class PresenceRecords<E extends object, R extends HeldPresence> {
     return this._unseen.has(element);
   }
 
-  noteUnseen(element: E): void {
+  wait(element: E): Record<string, string> {
+    this.delete(element);
     this._unseen.add(element);
+    return { [PRESENCE_ATTRIBUTE]: PRESENCE_WAITING };
   }
 
-  noteSeen(element: E): void {
-    this._unseen.delete(element);
+  play<T extends string[] | undefined>(
+    elements: readonly E[],
+    records: ReadonlyMap<E, R>,
+    send: (effects: PlayedPresence[]) => Promise<T>,
+  ): Promise<T> {
+    const later = records.get(elements[0]!)?.arrival != null;
+    const play = (played: readonly E[]) =>
+      send(
+        played.map((element) => ({
+          element: element.id,
+          ...(later ? { arrival: records.get(element)!.arrival } : {}),
+        })),
+      );
+    return play(elements).then((begun) => {
+      const arrived = later
+        ? elements.filter((element) => begun?.includes(element.id) && this.holds(element, records.get(element)))
+        : [];
+      arrived.forEach((element) => this._unseen.delete(element));
+      return arrived.length > 0 ? play(arrived) : begun;
+    });
   }
 
   hasLater(element: E): boolean {

@@ -36,8 +36,7 @@ import { aheadLine, firstNamed, holdsWords, knownAfter, lineEntry, lineLabelled,
 import { TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
 import { LaterArrivals } from "../utils/laterArrivals";
-import { PresenceRecords } from "../utils/presenceRecords";
-import { PRESENCE_WAITING } from "../../../../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { PresenceRecords, type HeldPresence } from "../utils/presenceRecords";
 import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
@@ -352,12 +351,11 @@ interface Leave {
   moves: boolean;
 }
 
-interface PresenceRecord {
+interface PresenceRecord extends HeldPresence {
   presence: PresenceMotion;
   leave?: Leave;
   retiring?: Retirement;
   bend?: StyleBend;
-  arrival?: number;
 }
 
 const presenceAttributes = (mark: Record<string, string | null>) =>
@@ -4838,9 +4836,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return { [PRESENCE_ATTRIBUTE]: "initial" };
     }
     if (later === "wait") {
-      this._presence.delete(element);
-      this._presence.noteUnseen(element);
-      return { [PRESENCE_ATTRIBUTE]: PRESENCE_WAITING };
+      return this._presence.wait(element);
     }
     if (this._presence.get(element)?.presence === "hide" || (later && this._presence.hasLater(element))) {
       this._presence.delete(element);
@@ -4952,21 +4948,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (bend && showing.length > 0) {
       bend.showing = { elements: new Set(showing), writes: [] };
     }
-    const play = (played: Element[]) =>
+    const played = this._presence.play(elements, motions, (effects) =>
       this.emitSettled(
         PresenceElementsMessage.type.request({
-          effects: played.map((element) => ({
-            element: element.id,
-            presence,
-            ...(later ? { arrival: motions.get(element)!.arrival } : {}),
-          })),
+          effects: effects.map(({ element, ...arrival }) => ({ element, presence, ...arrival })),
         }),
-      );
-    const played = play(elements).then((begun) => {
-      const arrived = later ? elements.filter((element) => begun?.includes(element.id) && this._presence.holds(element, motions.get(element))) : [];
-      arrived.forEach((element) => this._presence.noteSeen(element));
-      return arrived.length > 0 ? play(arrived) : begun;
-    });
+      ),
+    );
     const bent =
       bend && rest.length > 0 && !bend.settled
         ? this.sampleStyleBend(bend, showing.length === 0, undefined, rest)
