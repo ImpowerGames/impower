@@ -109,7 +109,7 @@ define widget.other {
     for (const context of [runtime, compiled]) {
       expect(fieldsOf(context["widget"]!["$default"])).toEqual(fields);
       expect(context["widget"]!["other"]).toMatchObject(fields);
-      expect(context["widget"]!["size"]).toMatchObject({ ...fields, mine: 1 });
+      expect(fieldsOf(context["widget"]!["size"])).toEqual({ ...fields, mine: 1 });
       expect(context["widget"]!["tone"]).toMatchObject(fields);
     }
   });

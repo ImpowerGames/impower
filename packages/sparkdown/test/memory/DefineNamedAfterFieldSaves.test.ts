@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { lines, memoryStory, runText } from "./memoryRecordingHarness";
+import { lines, mainFile, memoryStory, runText } from "./memoryRecordingHarness";
 
 const SOURCE = lines(
   "define foe {",
@@ -31,4 +31,55 @@ test("a save keeps the fields a type shares a name with a define over", (context
   expect(runText(story)).toBe("Three 3 2 5.");
   expect(story.perform({ op: "loadSave", save: "at-two" })).toMatchObject({ ok: true, report: { exact: true } });
   expect(runText(story)).toBe("Three 3 2 5.");
+});
+
+const HUNT = (defined: boolean) =>
+  lines(
+    "define foe {",
+    "  store hp = 5",
+    "}",
+    "",
+    "define foe.goblin {",
+    "}",
+    "",
+    ...(defined ? ["define foe.hp {", "  mark = 8", "}", ""] : []),
+    "scene start",
+    "  One {foe.goblin.hp}.",
+    "  & foe.goblin.hp = 3",
+    "  Two {foe.goblin.hp}.",
+    `  Three {foe.goblin.hp} {spawned()}${defined ? " {foe.hp.mark}" : ""}.`,
+    "end",
+    "",
+    "function spawned()",
+    "  local rat = new foe()",
+    "  return rat.hp",
+    "end",
+  );
+
+test.for([
+  ["removed", true, "Three 3 5."],
+  ["added", false, "Three 3 5 8."],
+] as const)(
+  "a save loads into the script with the define of that name %s",
+  ([, defined, expected], context) => {
+    const story = memoryStory(HUNT(defined), context);
+    expect([runText(story), runText(story)]).toEqual(["One 5.", "Two 3."]);
+    expect(story.perform({ op: "toSave", gameVersion: "", as: "at-two" })).toEqual({ op: "toSave", ok: true });
+    expect(story.edit(mainFile(HUNT(!defined)))).toMatchObject({ ok: true });
+    expect(story.perform({ op: "loadSave", save: "at-two" })).toMatchObject({ ok: true });
+    expect(runText(story)).toBe(expected);
+  },
+);
+
+test("the save values list the type's stored field, and a change to it leaves the define of that name", (context) => {
+  const story = memoryStory(HUNT(true), context);
+  expect(runText(story)).toBe("One 5.");
+  const key = "store:foe.hp";
+  const listed = story.perform({ op: "saveValues" }).values;
+  expect(listed.find((value) => value.key === key)).toEqual({ key, value: 5 });
+  expect(story.perform({ op: "applySaveValues", changes: [{ key, value: 9 }] })).toEqual({
+    op: "applySaveValues",
+    skipped: [],
+  });
+  expect([runText(story), runText(story)]).toEqual(["Two 3.", "Three 3 9 8."]);
 });

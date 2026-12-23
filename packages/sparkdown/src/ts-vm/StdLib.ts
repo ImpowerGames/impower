@@ -17,6 +17,9 @@ import {
   fieldTablesOf,
   inheritedEntry,
   isMemberNamed,
+  isUndeclared,
+  markDeclared,
+  markUndeclared,
   placeMember,
   restatedField,
   setDisplacedField,
@@ -81,7 +84,7 @@ export function readInheritedEntry(
   level: ObjectValue,
   key: string,
 ): AbstractValue | undefined {
-  if (isMemberNamed(level.value?.get(key), key)) {
+  if (isMemberNamed(level, level.value?.get(key), key)) {
     readMetatable(story, level);
     for (const fields of fieldTablesOf(level)) readTable(story, fields);
   }
@@ -2263,7 +2266,7 @@ function restateMemberField(
   const held = displaced ?? restatedField(type, key);
   if (held instanceof ObjectValue && isRecordTable(held) && isRecordTable(value)) {
     mergeEntries(held, copyRecords(value) as ObjectValue, written, active);
-  } else if (displaced !== undefined) {
+  } else if (displaced !== undefined || isUndeclared(type)) {
     setDisplacedField(type, key, value, written);
   } else {
     setRestatedField(type, key, copyRecords(value), written);
@@ -2280,8 +2283,8 @@ function mergeEntries(
   const map = into.value!;
   for (const [key, value] of from.value!) {
     const held = map.get(key) ?? null;
-    if (into.metatable && held !== value && isMemberNamed(held, key)) {
-      const displaced = displacedField(into, key) !== undefined;
+    if (into.metatable && held !== value && isMemberNamed(into, held, key)) {
+      const displaced = isUndeclared(into) || displacedField(into, key) !== undefined;
       restateMemberField(into, key, value, written, active);
       if (displaced || !isRecordTable(value)) continue;
     }
@@ -2336,6 +2339,7 @@ function mergeIntoRootTable(
   const target = rootTableFor(story, name, table);
   if (!target) return null;
   mergeEntries(target, table, written, new Set([target]));
+  markDeclared(target, written);
   const into = target.value!;
   for (const [key, member] of into) {
     const meta = metatableMap(member);
@@ -3982,7 +3986,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     copyStoreDefaults(chain, inst);
 
     for (const level of chain) {
-      const init = (level.value as Map<string, AbstractValue>)?.get("init");
+      const init = readInheritedEntry(story, level, "init");
       if (init != null && !(init instanceof NullValue)) {
         story.CallLuauFunction(init, [
           inst,
@@ -4016,6 +4020,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
         const kmt = new Map<string, AbstractValue>();
         kmt.set(DEFINE_MARKER, new StringValue(kindName));
         kind.metatable = new ObjectValue(kmt);
+        markUndeclared(kind);
         story.state.variablesState.SetGlobal(kindName, kind);
       }
       mt.set("__index", kind);
@@ -4070,6 +4075,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       const tmt = new Map<string, AbstractValue>();
       tmt.set(DEFINE_MARKER, new StringValue(typeName));
       typeTable.metatable = new ObjectValue(tmt);
+      markUndeclared(typeTable);
       story.state.variablesState.SetGlobal(typeName, typeTable);
     }
 
@@ -4234,9 +4240,11 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     let guard = 0;
     while (cur instanceof ObjectValue && guard++ < 64) {
       readMetatable(story, cur);
-      for (const [k, v] of cur.value as Map<string, AbstractValue>) {
+      for (const [k, held] of cur.value as Map<string, AbstractValue>) {
         if (k.startsWith("__")) continue;
         if (flat.has(k) || shadowed.has(k)) continue;
+        const v: AbstractValue =
+          cur === x ? held : readInheritedEntry(story, cur, k)!;
         if (luauTypeOf(v) === "function") {
           shadowed.add(k);
           continue;

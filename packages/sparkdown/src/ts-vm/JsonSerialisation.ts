@@ -25,6 +25,7 @@ import { throwNullException } from "./NullException";
 import { SimpleJson } from "./SimpleJson";
 import { storedFieldNames } from "./storedFields";
 import { stdLibMarker, stdLibMarkerName } from "./StdLibMarker";
+import { holdsMember } from "./typeFields";
 
 interface WriterMemo {
   nextId: number;
@@ -175,7 +176,7 @@ export class JsonSerialisation {
     if (map !== null) {
       for (const [k, v] of map) {
         if (k === "__iter_key_snapshot") continue;
-        if (defInfo && !defInfo.storeNames.has(k)) continue;
+        if (defInfo && (!defInfo.storeNames.has(k) || holdsMember(objVal, k))) continue;
         writer.WritePropertyStart(k);
         if (v && v instanceof InkObject) {
           this.WriteRuntimeObject(writer, v);
@@ -250,7 +251,7 @@ export class JsonSerialisation {
       if (info && (!anchored || anchored.restore)) {
         const map = table.value as Map<string, AbstractValue>;
         for (const name of info.storeNames) {
-          if (!Object.prototype.hasOwnProperty.call(content, name)) {
+          if (!Object.prototype.hasOwnProperty.call(content, name) && !holdsMember(table, name)) {
             map.delete(name);
           }
         }
@@ -872,7 +873,7 @@ export class JsonSerialisation {
               continue;
             const child = this.JTokenToRuntimeObject(objContent[key]);
             const childVal = asOrNull(child, AbstractValue);
-            if (childVal) target.set(key, childVal);
+            if (childVal && !(isDefine && holdsMember(table, key))) target.set(key, childVal);
           }
           const mtParsed =
             !isDefine && obj["mt"] !== undefined

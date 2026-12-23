@@ -7,6 +7,7 @@ import {
   BoolValue,
   ObjectValue,
 } from "./Value";
+import { holdsMember } from "./typeFields";
 import { VariableAssignment } from "./VariableAssignment";
 import { InkObject } from "./Object";
 import { StoryException } from "./StoryException";
@@ -211,7 +212,7 @@ export class VariablesState extends VariablesStateAccessor<
             string,
             AbstractValue
           >) {
-            target.set(k, v);
+            if (!holdsMember(varValValue, k)) target.set(k, v);
           }
           this._globalVariables.set(varValKey, varValValue);
         } else {

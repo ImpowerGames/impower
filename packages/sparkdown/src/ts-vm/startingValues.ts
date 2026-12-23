@@ -3,7 +3,7 @@ import { VariableAssignment } from "./VariableAssignment";
 import type { InkObject } from "./Object";
 import { VmContext } from "./VmContext";
 import { stdLibMarkerMapName } from "./StdLibMarker";
-import { inheritedEntry } from "./typeFields";
+import { inheritedEntry, setOwnField } from "./typeFields";
 import { PartsValue } from "./PartsValue";
 import { silentHost } from "../program/silentHost";
 import { storyTextLiteral, storyTextOfLiteral } from "../program/storyTextLiterals";
@@ -143,10 +143,7 @@ const scriptNameOf = (
 export const fieldOf = (table: ObjectValue, field: string): AbstractValue | undefined => {
   let current: ObjectValue | null = table;
   for (let guard = 0; current && guard < 64; guard++) {
-    const own =
-      guard > 0
-        ? inheritedEntry(current, field)
-        : (current.value as Map<string, AbstractValue>).get(field);
+    const own = inheritedEntry(current, field);
     if (own !== undefined) {
       return own;
     }
@@ -293,13 +290,9 @@ export const writeStore = (story: ProgramStory, path: readonly string[], literal
     return;
   }
   const table = storeTable(story, path.slice(0, -1))!;
-  const map = table.value as Map<string, AbstractValue>;
-  variables.WriteBarrier(table);
-  if (value instanceof NullValue) {
-    map.delete(path.at(-1)!);
-  } else {
-    map.set(path.at(-1)!, value);
-  }
+  setOwnField(table, path.at(-1)!, value, (written) => {
+    if (written) variables.WriteBarrier(written);
+  });
 };
 
 export const applyStartPreset = (

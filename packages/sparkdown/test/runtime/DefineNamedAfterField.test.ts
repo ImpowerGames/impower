@@ -89,4 +89,125 @@ end
       ),
     ).toEqual(["5 RAWR", "4 5 5"]);
   });
+
+  test("leaves the initializer to `new`", (context) => {
+    expect(
+      textsOf(
+        `define foe {
+  store hp = 1
+  init(start)
+    self.hp = start
+  end
+}
+
+define foe.init {
+}
+
+scene start
+  & local one = new foe(10)
+  {one.hp}
+end
+`,
+        context,
+      ),
+    ).toEqual(["10"]);
+  });
+
+  test("leaves the field to `props`, which still skips the method", (context) => {
+    expect(
+      textsOf(
+        `define foe {
+  ring = { rate = 4 }
+  roar()
+    return "RAWR"
+  end
+}
+
+define foe.goblin {
+}
+
+define foe.ring {
+}
+
+define foe.roar {
+}
+
+function listed()
+  local seen = {}
+  for k, v in props(foe.goblin) do
+    seen[k] = v
+  end
+  return seen.ring.rate .. " " .. type(seen.roar)
+end
+
+scene start
+  {listed()}
+end
+`,
+        context,
+      ),
+    ).toEqual(["4 nil"]);
+  });
+
+  test.for(["before", "after"] as const)(
+    "keeps its own fields when the type is written %s it",
+    (order, context) => {
+      const type = `define widget {
+  size = { w = 1, h = 2 }
+}
+`;
+      const member = `define widget.size {
+  w = 99
+}
+`;
+      expect(
+        textsOf(
+          `${order === "before" ? type + member : member + type}
+scene start
+  {widget.size.w} {widget.size.h} {widget.size.size.w}
+end
+`,
+          context,
+        ),
+      ).toEqual(["99 nil 1"]);
+    },
+  );
+
+  test("leaves a field that holds another type's define of that name", (context) => {
+    expect(
+      textsOf(
+        `define palette {
+  hex = "fff"
+}
+
+define palette.red {
+  hex = "f00"
+}
+
+define foe {
+  store red = picked()
+}
+
+function picked()
+  return palette.red
+end
+
+define foe.goblin {
+}
+
+define foe.red {
+  hex = "000"
+}
+
+define foe.bat {
+}
+
+scene start
+  {foe.goblin.red.hex} {foe.bat.red.hex} {foe.red.hex}
+end
+`,
+        context,
+      ),
+    ).toEqual(["f00 f00 000"]);
+  });
 });
