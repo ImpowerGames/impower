@@ -1640,6 +1640,15 @@ export class ProgramResolver {
     }
   }
 
+  protected noteLocalScope(name: string): void {
+    for (const { tally } of this._frames) {
+      const first = tally.candidate.objects[0];
+      if (first && !tally.localScopes.has(name)) {
+        tally.localScopes.set(name, this._story.HasLocalInScope(name, first));
+      }
+    }
+  }
+
   protected isStale(made: MemoResolution | undefined, site: MemoSite | null): boolean {
     return (
       !made ||
@@ -1824,6 +1833,7 @@ export class ProgramResolver {
       }
     }
     for (const [name, inScope] of phase === "resolve" ? resolution.localScopes : []) {
+      this.noteLocalScope(name);
       if (this._story.HasLocalInScope(name, statement) !== inScope) {
         for (const memo of [entry, ...(entry.owner?.descendants ?? [])]) {
           if (memo.resolution?.localScopes.has(name)) {
@@ -2001,14 +2011,7 @@ export class ProgramResolver {
         frame.tally.reads.add(key);
       }
     },
-    localScope: (name) => {
-      for (const { tally } of this._frames) {
-        const first = tally.candidate.objects[0];
-        if (first && !tally.localScopes.has(name)) {
-          tally.localScopes.set(name, this._story.HasLocalInScope(name, first));
-        }
-      }
-    },
+    localScope: (name) => this.noteLocalScope(name),
     declare: (declaration, register) => this.event({ kind: "declare", declaration: declaration as VariableAssignment }, register),
     external: (declaration, register) => this.event({ kind: "external", declaration: declaration as ExternalDeclaration }, register),
     autoGlobal: (assignment, register) => this.event({ kind: "autoGlobal", assignment: assignment as VariableAssignment }, register),

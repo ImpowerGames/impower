@@ -193,6 +193,33 @@ describe("an edit that changes what a name refers to reports what a new compile 
       expectSameAsNewCompile(s);
     }
   });
+
+  it.each([
+    ["a while loop", "while p0 do"],
+    ["an if block", "if p0 then"],
+  ])("a local that hides a library from %s lowered again since", (_, head) => {
+    const closed = "do local table = {}\n  end";
+    const s = programSession(
+      script(
+        "function run()",
+        `  ${closed}`,
+        ...UNREAD,
+        `  ${head}`,
+        ...UNREAD.map((_, i) => `    print(${i})`),
+        "    print(table.x)",
+        "  end",
+        "end",
+      ),
+    );
+    const missing = "17:11 Cannot find item or path named `table.x`";
+    s.edit("print(0)", "print(10)");
+    expect(expectSameAsNewCompile(s)).toContain(missing);
+    s.edit(closed, "local table = {}");
+    expect(expectSameAsNewCompile(s)).not.toContain(missing.replace("17", "16"));
+    s.edit("print(10)", "print(0)");
+    s.edit("local table = {}", closed);
+    expect(expectSameAsNewCompile(s)).toContain(missing);
+  });
 });
 
 describe("an edit that moves a statement into an unfinished function reports what a new compile of the text reports (I-3931)", () => {
