@@ -1,0 +1,262 @@
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { describe, expect, test, vi } from "vitest";
+import type { CodeAction, Diagnostic } from "vscode-languageserver";
+import { TextDocument } from "vscode-languageserver-textdocument";
+vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
+import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
+import { getCodeActions, type DiagnosticEditAction } from "../../src/utils/providers/getCodeActions";
+import { SLASH_COMMENT_FIX_TITLE } from "../../src/utils/providers/slashCommentFix";
+
+const MAIN = "file:///proj/main.sd";
+const UTIL = "file:///proj/util.luau";
+
+const lines = (...text: string[]) => [...text, ""].join("\n");
+
+const scene = (...body: string[]) => lines("scene start", ...body.map((line) => `  ${line}`), "end");
+
+const inFunction = (...body: string[]) =>
+  lines("function f()", ...body.map((line) => `  ${line}`), "end") + scene("& f()", "Hello.");
+
+const compile = (text: string, uri: string): SparkProgram => {
+  const luau = uri === UTIL;
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [
+      {
+        uri,
+        type: "script",
+        name: luau ? "util" : "main",
+        ext: luau ? "luau" : "sd",
+        text,
+        version: 1,
+        languageId: "sparkdown",
+      },
+    ] as never,
+  });
+  const { warn, error, log } = console;
+  console.warn = console.error = console.log = () => {};
+  try {
+    return compiler.compile({ textDocument: { uri } }).program;
+  } finally {
+    Object.assign(console, { warn, error, log });
+  }
+};
+
+const diagnosticsOf = (text: string, uri: string) =>
+  (compile(text, uri).diagnostics?.[uri] ?? []) as Diagnostic[];
+
+const messageOf = (d: { message: string | { value: string } }) =>
+  typeof d.message === "string" ? d.message : d.message.value;
+
+const treeOf = (text: string, uri: string) => {
+  const documents = new SparkdownDocumentRegistry([]);
+  documents.add({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
+  return documents.tree(uri);
+};
+
+const markerFixes = (text: string, uri: string, diagnostics: Diagnostic[]): CodeAction[] =>
+  getCodeActions(
+    TextDocument.create(uri, "sparkdown", 1, text),
+    diagnostics,
+    undefined,
+    undefined,
+    treeOf(text, uri),
+  ).filter((action) => action.title === SLASH_COMMENT_FIX_TITLE);
+
+const applied = (text: string, uri: string, action: CodeAction) =>
+  TextDocument.applyEdits(
+    TextDocument.create(uri, "sparkdown", 1, text),
+    action.edit!.changes![uri]!,
+  );
+
+const fixesOn = (text: string, uri = MAIN) =>
+  diagnosticsOf(text, uri).map((diagnostic) => ({
+    on: TextDocument.create(uri, "sparkdown", 1, text).getText(diagnostic.range),
+    result: markerFixes(text, uri, [diagnostic]).map((action) => applied(text, uri, action)),
+  }));
+
+interface Row {
+  name: string;
+  text: string;
+  uri?: string;
+  elsewhere?: string[];
+}
+
+const IN_A_SCRIPT: Row[] = [
+  { name: "a comment on the body's first line", text: inFunction("// note", "print(1)") },
+  { name: "a comment after a call", text: inFunction('print("hi") // note') },
+  { name: "two words after a value", text: inFunction("local x = 1 // tweak later", "print(x)") },
+  { name: "a TODO after a value", text: inFunction("local x = 1 // TODO: fix", "print(x)") },
+  { name: "a commented-out assignment on the next line", text: inFunction("local x = 1", "// x = 2", "print(x)") },
+  {
+    name: "a commented-out table entry",
+    text: inFunction("local t = {", "  a = 1,", "  // b = 2,", "  c = 3,", "}", "print(t)"),
+    elsewhere: ["=", "}", "c"],
+  },
+  { name: "one word after a value", text: inFunction("local x = 1 // tweak", "print(x)") },
+  { name: "one word on the next line", text: inFunction("local x = 1", "// note", "print(x)") },
+  { name: "a comment after an `&` statement", text: "store x = 1\n" + scene("& x = 2 // note", "{x}") },
+  { name: "a comment after a `store`", text: "store x = 1 // note\n" + scene("{x}") },
+  {
+    name: "a comment after a `define` field",
+    text: 'define character.hero {\n  name = "Hero" // note\n}\n' + scene("Hello."),
+  },
+];
+
+const IN_A_LUAU_FILE: Row[] = [
+  { name: "a comment on the file's first line", text: lines("// note", "print(1)") },
+  { name: "a comment after a call", text: lines('print("hi") // note') },
+  { name: "two words after a value", text: lines("local x = 1 // tweak later", "print(x)") },
+  { name: "a TODO after a value", text: lines("local x = 1 // TODO: fix", "print(x)") },
+  { name: "a commented-out assignment on the next line", text: lines("local x = 1", "// x = 2", "print(x)") },
+  {
+    name: "a commented-out table entry",
+    text: lines("local t = {", "  a = 1,", "  // b = 2,", "  c = 3,", "}", "print(t)"),
+    elsewhere: ["=", "}", "c"],
+  },
+  { name: "one word after a value", text: lines("local x = 1 // tweak", "print(x)") },
+].map((row) => ({ ...row, uri: UTIL }));
+
+describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
+  test.each([
+    ...IN_A_SCRIPT.map((row) => [`main.sd: ${row.name}`, row] as const),
+    ...IN_A_LUAU_FILE.map((row) => [`util.luau: ${row.name}`, row] as const),
+  ])("%s", (_, { text, uri = MAIN, elsewhere = [] }) => {
+    const commented = text.replace("//", "--");
+    const fixes = fixesOn(text, uri);
+    const onTheComment = fixes.filter(({ on }) => !elsewhere.includes(on));
+    expect(onTheComment.length).toBeGreaterThan(0);
+    for (const { on, result } of onTheComment) {
+      expect(result, on).toEqual([commented]);
+    }
+    expect(fixes.filter(({ on }) => elsewhere.includes(on)).flatMap(({ result }) => result)).toEqual([]);
+    expect(diagnosticsOf(commented, uri).map(messageOf)).toEqual([]);
+  });
+
+  test("`local x = 1 // tweak later` becomes `local x = 1 -- tweak later`", () => {
+    const text = inFunction("local x = 1 // tweak later", "print(x)");
+    for (const { result } of fixesOn(text)) {
+      expect(result).toEqual([inFunction("local x = 1 -- tweak later", "print(x)")]);
+    }
+  });
+
+  test("the message of a diagnostic plays no part in the choice", () => {
+    const text = inFunction("local x = 1 // tweak later", "print(x)");
+    const [diagnostic] = diagnosticsOf(text, MAIN);
+    const reworded = [{ ...diagnostic!, message: "Reworded." }];
+    expect(markerFixes(text, MAIN, reworded).map((action) => applied(text, MAIN, action))).toEqual([
+      inFunction("local x = 1 -- tweak later", "print(x)"),
+    ]);
+  });
+
+  test.each([
+    ["an interpolation", "store x = 1\n" + scene("Half is {x // note}.")],
+    ["an interpolation with two words", "store x = 1\n" + scene("Half is {x // note here}.")],
+    ["an interpolation in a quoted string", inFunction('print("half is {nope // note}")')],
+    ["an interpolation in a backtick string", inFunction("print(`half is {nope // note}`)")],
+    ["a string", inFunction('print("a // b" .. nope)')],
+    ["a `--` comment", inFunction("print(nope) -- a // b")],
+    ["a value before the operator", inFunction("print(nope // 2)")],
+    ["a compound assignment", inFunction("local x = 4", "x //= nope", "print(x)")],
+    ["a marker that would open a long comment", inFunction("local x = 1 //[[ note", "print(x)")],
+  ])("offers nothing on %s", (_, text) => {
+    const fixes = fixesOn(text);
+    expect(fixes.length).toBeGreaterThan(0);
+    expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+  });
+
+  test("offers nothing on a `//` comment in story text", () => {
+    const text = scene("Hello. // note", "// a whole line", "[[show nope]] // note");
+    const document = TextDocument.create(MAIN, "sparkdown", 1, text);
+    const everyMarker = [...text.matchAll(/\/\//g)].map(({ index }) => ({
+      range: { start: document.positionAt(index), end: document.positionAt(index + 7) },
+      message: "anything",
+    }));
+    expect(everyMarker).toHaveLength(3);
+    expect(markerFixes(text, MAIN, everyMarker)).toEqual([]);
+  });
+
+  test("a floor division that reports nothing is offered nothing", () => {
+    for (const text of [
+      inFunction("local half = 7 // 2", "print(half)"),
+      inFunction("local a = 1", "local b = 2", "local x = a // b", "print(x)"),
+      inFunction("local a = 1", "local b = 2", "local x = a", "// b", "print(x)"),
+    ]) {
+      expect(diagnosticsOf(text, MAIN)).toEqual([]);
+    }
+  });
+
+  test.each([
+    ["the comment after a division", "local x = 4 // 2 // half of it", "local x = 4 // 2 -- half of it"],
+    ["the comment that holds a link", "local x = 1 // see http://a.b", "local x = 1 -- see http://a.b"],
+    ["the comment that holds a division", "local x = 1 // was a // b", "local x = 1 -- was a // b"],
+    ["a run of slashes", "local x = 1 /// note here", "local x = 1 --/ note here"],
+  ])("changes the marker that opens %s", (_, written, commented) => {
+    const text = inFunction(written, "print(x)");
+    const last = fixesOn(text).at(-1)!;
+    expect(last.result).toEqual([inFunction(commented, "print(x)")]);
+    expect(diagnosticsOf(inFunction(commented, "print(x)"), MAIN).map(messageOf)).toEqual([]);
+  });
+
+  test("is offered beside a fix the diagnostic already has, which stays the preferred one", () => {
+    const text = inFunction("local total = 4", "local x = 1 // totel", "print(x + total)");
+    const document = TextDocument.create(MAIN, "sparkdown", 1, text);
+    const diagnostics = diagnosticsOf(text, MAIN).map((diagnostic) => ({
+      ...diagnostic,
+      data: { closeMatch: { name: "totel", match: "total" }, expect: "totel" },
+    }));
+    const actions = getCodeActions(document, diagnostics, undefined, undefined, treeOf(text, MAIN));
+    expect(actions.map(({ title, isPreferred }) => [title, isPreferred])).toEqual([
+      ["Use total instead", true],
+      [SLASH_COMMENT_FIX_TITLE, false],
+    ]);
+  });
+
+  test.each([
+    ["main.sd", MAIN, inFunction("local x = 1 // tweak later", "print(x)")],
+    ["util.luau", UTIL, lines("local x = 1 // tweak later", "print(x)")],
+  ])("both editors are given the same fix in %s", (_, uri, text) => {
+    const program = compile(text, uri);
+    const documents = new SparkdownDocumentRegistry([]);
+    documents.add({ textDocument: { uri, languageId: "sparkdown", version: 1, text } });
+    const workspace = Object.create(
+      SparkdownLanguageServerWorkspace.prototype,
+    ) as SparkdownLanguageServerWorkspace;
+    Object.assign(workspace, {
+      _documents: documents,
+      _entryPrograms: new Map([[uri, program]]),
+      _programStates: new Map(),
+      _watchedFiles: new Map([[uri, {}]]),
+    });
+    const at = text.indexOf("//");
+    const changes = [{ from: at, to: at + 2, insert: "--" }];
+    const document = TextDocument.create(uri, "sparkdown", 1, text);
+    const inTheWebEditor = workspace.getDiagnostics(program, uri);
+    expect(inTheWebEditor.length).toBeGreaterThan(0);
+    for (const diagnostic of inTheWebEditor) {
+      const actions = diagnostic.data as DiagnosticEditAction[];
+      expect(actions).toEqual([
+        {
+          name: SLASH_COMMENT_FIX_TITLE,
+          done: "Changed to a `--` comment.",
+          expect: document.getText(diagnostic.range),
+          changes,
+        },
+      ]);
+    }
+    Object.assign(workspace, { _clientCapabilities: { textDocument: { codeAction: {} } } });
+    const inVsCode = workspace.getDiagnostics(program, uri) as Diagnostic[];
+    const actions = workspace.codeActions({
+      textDocument: { uri },
+      range: inVsCode[0]!.range,
+      context: { diagnostics: inVsCode },
+    });
+    expect(actions).toHaveLength(inTheWebEditor.length);
+    for (const action of actions) {
+      expect(action.title).toBe(SLASH_COMMENT_FIX_TITLE);
+      expect(applied(text, uri, action)).toBe(text.replace("//", "--"));
+    }
+  });
+});
