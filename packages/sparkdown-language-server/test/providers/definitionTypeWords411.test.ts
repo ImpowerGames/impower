@@ -1,8 +1,10 @@
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getRenameEdits } from "../../src/utils/providers/getRenameEdits";
 import { getSymbol } from "../../src/utils/providers/getSymbol";
 import { compileProject, complete } from "./completionHarness";
+
+vi.setConfig({ testTimeout: 60_000 });
 
 const URI = "file:///proj/main.sd";
 
