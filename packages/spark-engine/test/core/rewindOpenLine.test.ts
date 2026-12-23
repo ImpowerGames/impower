@@ -102,8 +102,8 @@ const probe = (game: Game): Probe => {
 
   let discardCount = 0;
   let discardAdvances = 0;
-  const realDiscard = anyGame.discardOpenStoryLine.bind(anyGame);
-  anyGame.discardOpenStoryLine = () => {
+  const realDiscard = anyGame._runner.discardOpenStoryLine.bind(anyGame._runner);
+  anyGame._runner.discardOpenStoryLine = () => {
     discardCount += 1;
     const before = advances;
     try {
@@ -218,7 +218,7 @@ describe("letting go of a line the story cannot finish", () => {
 
   test("the STOP-to-PLAY restart lets go of the line the same way", () => {
     const p = stoppedMidUnfinishableLine();
-    (p.game as any)._simulation = "fail";
+    p.game.simulation = "fail";
     p.capAdvances(200_000);
 
     expect(() => p.game.start()).not.toThrow();
@@ -228,12 +228,12 @@ describe("letting go of a line the story cannot finish", () => {
   test("the preview's own recovery path no longer re-enters the loop", async () => {
     const p = probe(newGame(compileSrc(UNFINISHABLE_LINE), 5_000));
 
-    (p.game as any)._simulation = "fail";
+    p.game.simulation = "fail";
     expect(await p.game.preview(URI, 3)).toBeTruthy();
     expect(p.errors.join("\n")).toContain("possible infinite loop");
     expect(p.midLine()).toBe(true);
 
-    (p.game as any)._simulation = "fail";
+    p.game.simulation = "fail";
     p.capAdvances(200_000);
     expect(await p.game.preview(URI, 2)).toBeTruthy();
 

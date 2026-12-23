@@ -22,7 +22,7 @@ component incoming {
   end
 }
 
-view phone {
+layout phone {
   stream #advance=auto #pause=0.2s #stack=bottom #carry=${carry} { template.dialogue { incoming } }
 }
 

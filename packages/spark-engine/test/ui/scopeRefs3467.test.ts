@@ -97,7 +97,7 @@ describe("a closed scope releases the values it holds at once", () => {
     ["a loop inside an element", `box {\n      for it in items do\n        text "{it.name}"\n      end\n    }`, 2],
     ["a loop inside a component's words", `panel(hero) {\n      for it in items do\n        text "{it.name}"\n      end\n    }`, 3],
   ])("%s in a branch that closes", async (_name, body, holds) => {
-    const { h, refs, run } = await connected(`view main {
+    const { h, refs, run } = await connected(`layout main {
   text "always"
   if open then
     ${body}
@@ -117,7 +117,7 @@ describe("a closed scope releases the values it holds at once", () => {
   });
 
   test("a loop written between a component's braces, when the component's own condition hides it", async () => {
-    const { h, refs, run } = await connected(`view main {
+    const { h, refs, run } = await connected(`layout main {
   panel(hero) {
     for it in items do
       text "{it.name}"
@@ -139,7 +139,7 @@ describe("a closed scope releases the values it holds at once", () => {
   });
 
   test("the loop and the component inside each row of a loop", async () => {
-    const { refs, run } = await connected(`view main {
+    const { refs, run } = await connected(`layout main {
   for group in groups do
     text "{group.name}"
     for it in group.items do
@@ -155,7 +155,7 @@ describe("a closed scope releases the values it holds at once", () => {
   });
 
   test("the words a loop shows while it is empty", async () => {
-    const { refs, run } = await connected(`view main {
+    const { refs, run } = await connected(`layout main {
   for it in items do
     text "{it.name}"
   else
@@ -172,7 +172,7 @@ describe("a closed scope releases the values it holds at once", () => {
   });
 });
 
-const FILLED = `view main {
+const FILLED = `layout main {
   panel(hero) {
     text "bound: {hero.name}"
     if #items > 2 then
@@ -293,20 +293,20 @@ describe("everything written between a component's braces stops while its slot i
   });
 });
 
-const MENU = `view main {
+const MENU = `layout main {
   text "main"
 }
 screen room {
   card(hero)
   slot
 }
-view menu in room {
+layout menu in room {
   card(hero)
   for it in items do
     text "{it.name}"
   end
 }
-view other in room {
+layout other in room {
   box { card(hero) }
 }
 `;
@@ -350,7 +350,7 @@ ${MENU}`, { autoOpenAll: false, holdPresence: true });
   });
 
   test("a loop that leaves with a transition stops growing and holds its rows until they go", async () => {
-    const { h, refs, ui, run } = await connected(`view main {
+    const { h, refs, ui, run } = await connected(`layout main {
   panel(hero) {
     for it in items do
       text "{it.name}"
@@ -373,7 +373,7 @@ ${MENU}`, { autoOpenAll: false, holdPresence: true });
   });
 });
 
-const SHOWN = `view main {
+const SHOWN = `layout main {
   card(hero)
   for it in items do
     box { card(it) }
@@ -487,7 +487,7 @@ define character.SAM {
   name = "SAM"
 }
 
-view main {
+layout main {
   stream {
     template.bubble {
       text
@@ -559,7 +559,7 @@ component thread(who) {
   }
 }
 
-view dialogue {
+layout dialogue {
   thread(person)
   if shows then
     card(person)

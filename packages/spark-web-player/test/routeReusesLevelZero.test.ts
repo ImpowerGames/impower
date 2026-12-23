@@ -1,4 +1,5 @@
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
+import { RoutePlanner } from "@impower/spark-engine/src/game/core/route/RoutePlanner";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import {
   faithfulBudget,
@@ -103,11 +104,11 @@ function editLine(compiler: SparkdownCompiler, label: string, text: string) {
 
 function watchSearches() {
   const searches: { steps: number; resumed: boolean }[] = [];
-  const planRoute = Game.planRoute.bind(Game);
-  vi.spyOn(Game, "planRoute").mockImplementation(((...args: unknown[]) => {
+  const planRoute = RoutePlanner.planRoute.bind(RoutePlanner);
+  vi.spyOn(RoutePlanner, "planRoute").mockImplementation(((...args: unknown[]) => {
     const options = args[4] as { resumeFrom?: unknown } | undefined;
     const before = stepsRunSoFar();
-    const route = planRoute(...(args as Parameters<typeof Game.planRoute>));
+    const route = planRoute(...(args as Parameters<typeof RoutePlanner.planRoute>));
     searches.push({
       steps: stepsRunSoFar() - before,
       resumed: options?.resumeFrom != null,

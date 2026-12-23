@@ -1,4 +1,5 @@
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
+import { RoutePlanner } from "@impower/spark-engine/src/game/core/route/RoutePlanner";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { RoutePlan } from "@impower/sparkdown/src/route";
@@ -226,10 +227,10 @@ interface Replay {
 
 function watchReplays(): Replay[] {
   const calls: Replay[] = [];
-  const proto = Game.prototype as unknown as Record<string, any>;
+  const proto = RoutePlanner.prototype as unknown as Record<string, any>;
   const simulateRoute = proto["simulateRoute"]!;
   vi.spyOn(proto, "simulateRoute").mockImplementation(function (
-    this: Game,
+    this: RoutePlanner,
     route: RoutePlan,
     fromStep = 0,
     fromCheckpoint?: number,

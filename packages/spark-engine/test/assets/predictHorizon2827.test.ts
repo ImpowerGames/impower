@@ -140,7 +140,7 @@ describe("predict_distance counts the beats that show text, not the beats that n
         beforeConnect: playing,
       });
       await h.ready;
-      (h.game as any)._executingAddress = h.game.locator.addressAt(MAIN_URI, line, {
+      (h.game as any)._runner._executingAddress = h.game.locator.addressAt(MAIN_URI, line, {
         beat: "last",
       });
       h.reset();
@@ -227,7 +227,7 @@ end
     const id = h.game.module.assets.runLoad([{ name: "Next" }]);
     await flushMicrotasks(40);
     expect(h.game.module.assets.isReady(id)).toBe(true);
-    (h.game as any)._executingAddress = h.game.locator.addressAt(
+    (h.game as any)._runner._executingAddress = h.game.locator.addressAt(
       MAIN_URI,
       lines.indexOf("  [[hide portrait]]"),
       { beat: "last" },
