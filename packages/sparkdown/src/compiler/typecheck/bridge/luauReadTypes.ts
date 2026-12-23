@@ -45,6 +45,7 @@ export interface LuauAstUnit {
 export interface ReadOptions {
   unitLines?: boolean;
   eofOnNextLine?: boolean;
+  targetName?: string;
 }
 
 export interface LuauAstUnits {

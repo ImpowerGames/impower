@@ -640,6 +640,7 @@ export function readLuauStatementCandidate(
     }
     if (at < Math.min(to, current.to)) tokenizer.lex(at, Math.min(to, current.to));
   };
+  if (options.targetName) tokenizer.synthetic("name", options.targetName, from);
   let at = from;
   for (const statement of statements) {
     if (statement.from > at) tokenizer.lex(at, Math.min(to, statement.from));

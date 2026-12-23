@@ -316,9 +316,17 @@ export function loweredDefinePropertyOf(node: SyntaxNodeLike | null, read: (from
   return start?.name === "LuauPropertyDefinition" && readsDefineProperty(start) ? start : null;
 }
 
+export function startsLuauStatement(property: SyntaxNodeLike): boolean {
+  const first = findFrom(property, (node) => PROPERTY_OPERATORS.has(node.name) || LUAU_CANNOT_START.has(node.name));
+  return !first || PROPERTY_OPERATORS.has(first.name);
+}
+
 export function readsDefineProperty(property: SyntaxNodeLike): boolean {
-  const operator = findFrom(property, (node) => PROPERTY_OPERATORS.has(node.name) || READ_ELSEWHERE.has(node.name));
-  if (operator && READ_ELSEWHERE.has(operator.name)) return false;
+  const content = findChildByName(property as LinkedNode, "LuauPropertyDefinition_content");
+  if (content && findChildByName(content, "LuauDefineBlockAssignment")) return false;
+  const bracket = content ? findChildByName(content, "LuauBracketKeyAssignment") : null;
+  const keyEnd = (bracket && getDescendent("LuauTableIndexDeclaration", bracket)?.to) ?? property.from;
+  const operator = findFrom(property, (node) => node.from >= keyEnd && PROPERTY_OPERATORS.has(node.name));
   let lineBreak = false;
   for (let next = operator?.nextSibling ?? null; next; next = next.nextSibling) {
     if (!PROPERTY_VALUE_TRIVIA.has(next.name) && !next.name.endsWith("Comment")) return true;
@@ -336,8 +344,8 @@ export function readsDefineProperty(property: SyntaxNodeLike): boolean {
 
 const PROPERTY_OPERATORS: ReadonlySet<string> = new Set(["LuauAssignmentOperator", "LuauPropertyColonOperation_begin"]);
 
-const READ_ELSEWHERE = nodeNameSet([
-  "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineBlockAssignment", "LuauDefineKeywordKey", "LuauDeclareModifier",
+const LUAU_CANNOT_START = nodeNameSet([
+  "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineKeywordKey", "LuauDeclareModifier",
   "LuauAccessModifier", "LuauHyphenatedKeyAssignment",
 ]);
 

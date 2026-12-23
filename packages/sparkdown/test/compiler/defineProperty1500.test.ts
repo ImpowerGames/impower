@@ -120,3 +120,73 @@ describe("a define body property reports every Luau error of its value once (I-1
     }
   });
 });
+
+const NAMELESS_KEYS: string[] = ["(@hover)", "(.title)", "(stats)", '["y"]', "[1 + 2]", "declare y", "read y", "store [1]"];
+const KEYED_VALUES: string[] = [
+  "{\n    opacity = 1 +\n  }\n",
+  "{\n    opacity = print(1 2 3)\n  }\n",
+  "{\n    opacity = (\n  }\n",
+  "{\n    opacity = 1 2\n  }\n",
+  "{\n    opacity = 1 +,\n    color = 2 *\n  }\n",
+  "{\n    opacity = `a {1 2}`\n  }\n",
+  "{ opacity = 1 + }\n",
+  "{ opacity = print(1 2 3) }\n",
+  "{ opacity = ( }\n",
+  "{ opacity = 1 2 }\n",
+  "print(1 2 3)\n",
+  "print(1 2 3)\n  z = 2\n",
+  "1 +\n",
+  "x.\n",
+];
+
+describe("a define property whose key Luau cannot assign to reports every Luau error of its value once (I-3699)", () => {
+  for (const key of NAMELESS_KEYS) {
+    test(key, () => {
+      for (const value of KEYED_VALUES) {
+        const expected = official(`  ${"y".repeat(key.length)} = ${value}`);
+        expect(expected, "the value has errors").not.toEqual([]);
+        expect(errors(define(`  ${key} = ${value}`)), value).toEqual(expected);
+      }
+      expectIncrementalEqualsCold(define(`  ${key} = ${KEYED_VALUES[0]}`));
+      expectIncrementalEqualsCold(define(`  ${key} = ${KEYED_VALUES[1]}`));
+    });
+  }
+
+  const nested = (header: string, open: string, key: string) =>
+    `${header} {\n  ${open} {\n    ${key} = {\n      opacity = print(1 2)\n    }\n  }\n}\nscene start\nend\n`;
+
+  for (const [header, open, key, name] of [
+    ["define style.s", "inner", "(@hover)", "yyyyyyyy"],
+    ["define animation.f", "keyframes", "(from)", "from"],
+    ["define character.h", "inner", "(stats)", "yyyyyyy"],
+  ] as const) {
+    test(`${key} in a block of \`${header}\` reports what a name key does`, () => {
+      const expected = ["3:24-3:25 Expected ')' (to close '(' at column 22), got '2'"];
+      expect(errors(nested(header, open, name)), name).toEqual(expected);
+      expect(errors(nested(header, open, key)), key).toEqual(expected);
+      expectIncrementalEqualsCold(nested(header, open, key));
+    });
+  }
+
+  test("a property's errors stop at the next field on its line", () => {
+    const error = "1:17-1:18 Expected '}' (to close '{' at column 10), got '2'";
+    for (const next of ["(.b) = 3", "(.b) { c = 1 }", "z = 3"]) {
+      for (const key of ["(.a)", "yyyy"]) {
+        const text = define(`  ${key} = { a = 1 2 }, ${next}\n`);
+        expect(errors(text), text).toEqual([error]);
+      }
+    }
+    expect(errors(define("  (.a) = { a = 1 2 }, (.b) = { c = 1 2 }\n"))).toEqual([
+      error,
+      "1:37-1:38 Expected '}' (to close '{' at column 30), got '2'",
+    ]);
+  });
+
+  test("a value Luau reads reports nothing", () => {
+    for (const key of ["(@hover)", '["y"]', "[1 + 2]", "read y"]) {
+      for (const value of ["{\n    opacity = 1\n  }\n", "print(1, 2)\n", "1 +\n    2\n"]) {
+        expect(errors(define(`  ${key} = ${value}`)), `${key} = ${value}`).toEqual([]);
+      }
+    }
+  });
+});
