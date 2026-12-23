@@ -100,6 +100,11 @@ const FORMS: Record<string, Form[]> = {
     { text: "until true\nHi.\n" },
     { text: "Hi.\nuntil true\nHo.\n" },
   ],
+  "an `else` or `elseif` that no `if` takes": [
+    { text: "scene main\n  else\n  Hi.\nend\n" },
+    { text: "scene main\n  elseif true then\n  Hi.\nend\n" },
+    { text: "else\n" },
+  ],
 };
 
 describe("each form's syntax errors are the official parser's (I-1638)", () => {
