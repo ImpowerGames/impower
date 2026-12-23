@@ -56,11 +56,6 @@ interface Leaver {
   written: Map<string, Written>;
 }
 
-interface Raised {
-  place: PaintPlace;
-  written: Map<string, Written>;
-}
-
 export interface LeavingElementsHost {
   overlay(): HTMLElement | undefined;
   element(id: string): HTMLElement | undefined;
@@ -81,7 +76,7 @@ const quietly = (el: HTMLElement, write: () => void): void => {
 export class LeavingElements {
   protected _leaving = new Map<HTMLElement, Leaver>();
 
-  protected _raised = new Map<HTMLElement, Raised>();
+  protected _raised = new Map<HTMLElement, Map<string, Written>>();
 
   protected _taken: HTMLElement[] = [];
 
@@ -352,7 +347,7 @@ export class LeavingElements {
         const leaver = this._leaving.get(el);
         return {
           el,
-          place: this.placeOf(el),
+          place: leaver?.place ?? paintPlace(el),
           ...(leaver ? { pinned: leaver.written.has("position"), under: (other) => !leaver.stood.has(other) } : {}),
         };
       });
@@ -364,30 +359,20 @@ export class LeavingElements {
   }
 
   protected arrange(gone?: Element): boolean {
-    const styles = this.arranged(gone);
-    for (const [el, { written }] of [...this._raised]) {
-      const style = styles.get(el);
-      if (!style || [...written.keys()].some((name) => !(name in style))) {
-        this.lower(el);
-      }
-    }
-    for (const [el, style] of styles) {
-      const raised = this._raised.get(el) ?? { place: this.placeOf(el), written: new Map<string, Written>() };
-      this._raised.set(el, raised);
-      quietly(el, () => this.write(el, raised.written, style));
+    [...this._raised.keys()].forEach((el) => this.lower(el));
+    for (const [el, style] of this.arranged(gone)) {
+      const written = new Map<string, Written>();
+      this._raised.set(el, written);
+      quietly(el, () => this.write(el, written, style));
     }
     return this.followHolders();
   }
 
-  protected placeOf(el: HTMLElement): PaintPlace {
-    return this._leaving.get(el)?.place ?? this._raised.get(el)?.place ?? paintPlace(el);
-  }
-
   protected lower(el: HTMLElement): void {
-    const raised = this._raised.get(el);
-    if (raised) {
+    const written = this._raised.get(el);
+    if (written) {
       this._raised.delete(el);
-      quietly(el, () => this.unwrite(el, raised.written));
+      quietly(el, () => this.unwrite(el, written));
     }
   }
 

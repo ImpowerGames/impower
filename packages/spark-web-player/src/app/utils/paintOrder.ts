@@ -51,10 +51,10 @@ const LAYERS: Readonly<Record<string, RegExp>> = {
   willChange: /^(?!.*(?:opacity|transform|translate|rotate|scale|filter|perspective|clip-path|mask|mix-blend-mode|isolation|position|z-index))/,
 };
 
-const ANCHORS = ["transform", "translate", "rotate", "scale", "filter", "backdropFilter", "perspective", "contain"] as const;
+const ANCHORS = ["transform", "translate", "rotate", "scale", "filter", "backdropFilter", "perspective", "contain"];
 
-const layersAtRest = (el: HTMLElement, style: CSSStyleDeclaration): boolean => {
-  const names = Object.keys(LAYERS).filter((name) => !LAYERS[name]!.test(String(style[name as "opacity"] ?? "")));
+const lasts = (el: HTMLElement, style: CSSStyleDeclaration, among: readonly string[]): boolean => {
+  const names = among.filter((name) => !LAYERS[name]!.test(String(style[name as "opacity"] ?? "")));
   if (names.length === 0) {
     return false;
   }
@@ -74,7 +74,7 @@ export const paintPlace = (el: HTMLElement): PaintPlace => {
   const item = el.parentElement != null && /flex|grid/.test(view.getComputedStyle(el.parentElement).display);
   const stacks = placed || item;
   const z = stacks ? Number.parseInt(style.zIndex, 10) : Number.NaN;
-  const context = !Number.isNaN(z) || /^(?:fixed|sticky)$/.test(style.position) || layersAtRest(el, style);
+  const context = !Number.isNaN(z) || /^(?:fixed|sticky)$/.test(style.position) || lasts(el, style, Object.keys(LAYERS));
   return {
     z: z || 0,
     order: (item && !free && Number.parseInt(style.order, 10)) || 0,
@@ -93,19 +93,17 @@ const styleOf = (el: HTMLElement, pseudo?: string): CSSStyleDeclaration => el.ow
 const decorations = (el: HTMLElement): CSSStyleDeclaration[] =>
   ["::before", "::after"].map((name) => styleOf(el, name)).filter(({ content }) => !/^(?:none|normal|)$/.test(content));
 
-const anchors = (style: CSSStyleDeclaration): boolean =>
-  style.position !== "static" || ANCHORS.some((name) => !LAYERS[name]!.test(String(style[name] ?? "")));
+const childrenOf = (el: HTMLElement): HTMLElement[] => Array.from(el.children as HTMLCollectionOf<HTMLElement>);
+
+const anchors = (el: HTMLElement, style: CSSStyleDeclaration): boolean => style.position !== "static" || lasts(el, style, ANCHORS);
 
 const holdsPlaced = (el: HTMLElement): boolean =>
-  [el, ...Array.from(el.querySelectorAll<HTMLElement>("*"))].some((inner) => {
-    const own = inner === el;
-    if (!own && (inner.offsetParent == null || el.contains(inner.offsetParent) || inner.hasAttribute(LEAVING_ATTRIBUTE))) {
-      return false;
-    }
-    const style = styleOf(inner);
-    const placed = !own && style.position === "absolute";
-    return placed || (!anchors(style) && decorations(inner).some(({ position }) => position === "absolute"));
-  });
+  !anchors(el, styleOf(el)) &&
+  (decorations(el).some(({ position }) => position === "absolute") ||
+    childrenOf(el).some((child) => {
+      const { display, position } = styleOf(child);
+      return display !== "none" && !child.hasAttribute(LEAVING_ATTRIBUTE) && (position === "absolute" || holdsPlaced(child));
+    }));
 
 const paints = (style: CSSStyleDeclaration): boolean =>
   !/^(?:transparent|rgba\(.*,\s*0\)|.*\/\s*0\s*\)|)$/.test(style.backgroundColor) ||
@@ -116,8 +114,7 @@ const paints = (style: CSSStyleDeclaration): boolean =>
 const paintsBehind = (el: HTMLElement | null): boolean =>
   el != null && !paintPlace(el).context && (paints(styleOf(el)) || paintsBehind(el.parentElement));
 
-const placesIn = (el: HTMLElement): Painted[] =>
-  Array.from(el.children as HTMLCollectionOf<HTMLElement>).map((child) => ({ el: child, place: paintPlace(child) }));
+const placesIn = (el: HTMLElement): Painted[] => childrenOf(el).map((child) => ({ el: child, place: paintPlace(child) }));
 
 const sinks = (el: HTMLElement, children: readonly Painted[]): boolean =>
   decorations(el).some(({ zIndex }) => Number.parseInt(zIndex, 10) < 0) ||
@@ -137,15 +134,11 @@ const wanted = (children: readonly Painted[]): Slot[] => {
   return order;
 };
 
-const sinksBehindItself = ({ el, place, pinned }: Painted): boolean =>
-  !pinned && !place.context && paints(styleOf(el)) && sinks(el, placesIn(el));
-
 export const paintStyles = (parent: HTMLElement, children: readonly Painted[]): PaintStyles => {
   const styles: PaintStyles = new Map();
   let layered = false;
   let last: At = { z: Number.NEGATIVE_INFINITY, order: 0, positioned: false, index: -1 };
-  for (const slot of wanted(children)) {
-    const { el, place, pinned, index } = slot;
+  for (const { el, place, pinned, index } of wanted(children)) {
     const now: At = {
       z: place.z,
       order: pinned ? 0 : place.order,
@@ -160,7 +153,7 @@ export const paintStyles = (parent: HTMLElement, children: readonly Painted[]): 
     if (compare(raised, last) < 0) {
       raised.z += 1;
     }
-    if (sinksBehindItself(slot)) {
+    if (!pinned && paintsBehind(el) && sinks(el, placesIn(el))) {
       continue;
     }
     if (raised.z === now.z) {

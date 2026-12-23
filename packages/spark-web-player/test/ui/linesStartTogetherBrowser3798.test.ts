@@ -526,6 +526,61 @@ scene start
 end
 `;
 
+const LATER_UNDERLAY = `${PEOPLE}
+store lit = false
+
+layout main {
+  frame {
+    if lit then
+      underlay { text "." }
+    end
+    third #clear { text }
+    second #clear { text }
+    first #clear { text }
+  }
+}
+
+define style.frame {
+  position = "relative"
+  display = "block"
+  width = "300px"
+  height = "200px"
+  background = "rgb(120, 130, 140)"
+}
+
+define style.underlay {
+  position = "absolute"
+  inset = "0"
+  z_index = -1
+  background = "rgb(0, 0, 90)"
+}
+
+define style.first {
+  ${RESET}
+  width = "100px"
+  background = "rgb(255, 0, 0)"
+  opacity = 1
+  (@hide) { opacity = 0 transition = "opacity 3s linear" }
+}
+
+define style.second {
+  ${RESET}
+  width = "100px"
+}
+
+define style.third {
+  ${RESET}
+  width = "100px"
+}
+
+scene start
+  (write first One) <speed=0>One.
+  (write second Two) <speed=0>Two.
+  & lit = true
+  (write third Three) <speed=0>Three.
+end
+`;
+
 const SCROLLED = (position: string) => `${PEOPLE}
 layout main {
   scroller {
@@ -679,6 +734,15 @@ const pixelAt = async (page: Page, x: number, y: number): Promise<number[]> => {
     return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
   }, shot.toString("base64"));
 };
+
+const inFrame = (page: Page, left: number, top: number) =>
+  page.evaluate(
+    ({ left, top }) => {
+      const box = document.querySelector("#game-ui .frame")!.getBoundingClientRect();
+      return { x: box.left + (left * box.width) / 300, y: box.top + (top * box.width) / 300 };
+    },
+    { left, top },
+  );
 
 const steps = (values: number[]) => values.map((value) => value.toFixed(3)).join(", ");
 
@@ -893,6 +957,53 @@ describe("in Chromium, a line starts what it removes and what it adds together (
     });
   }, 120_000);
 
+  test.each<[string, Siblings]>([
+    ["relative, the new one first", { frame: "", words: 'position = "relative"' }],
+    ["static, the old one first", { frame: "", words: 'position = "static"', order: ["action #clear", "dialogue #clear", "badge"] }],
+  ])("the underlay of a box with no background stays behind the background around it while something leaves, for %s", async (_name, siblings) => {
+    const arriving = `(@before) { content = "''" position = "absolute" top = "0" left = "0" width = "300px" height = "200px" z_index = -1 background = "rgb(0, 0, 90)" }`;
+    const frame = 'display = "block" background = "rgb(120, 130, 140)"';
+    const source = BEFORE({ ...siblings, frame, back: 'display = "none"', arriving }).replace('  background = "rgb(0, 128, 0)"\n', "");
+    await inPage(source, async (page) => {
+      const { x, y } = await inFrame(page, 280, 60);
+      expect(await pixelAt(page, x, y)).toEqual([120, 130, 140]);
+      await call(page, "press", [], 1);
+      const { old } = await call<{ old: number }>(page, "freezeWhenOver", ".action", ".dialogue");
+      expect(old).toBeGreaterThan(0.5);
+      expect(await pixelAt(page, x, y)).toEqual([120, 130, 140]);
+    });
+  }, 120_000);
+
+  test("an underlay that a later line adds stays behind its box while something still leaves", async () => {
+    await inPage(LATER_UNDERLAY, async (page) => {
+      const { x, y } = await inFrame(page, 280, 60);
+      await call(page, "press", [], 100);
+      expect(await page.evaluate(() => document.querySelector<HTMLElement>("#game-ui .frame")!.style.isolation)).toBe("isolate");
+      await call(page, "press", [], 100);
+      expect(await call(page, "marked")).toBeGreaterThan(0);
+      expect(await page.evaluate(() => document.querySelectorAll("#game-ui .underlay").length)).toBe(1);
+      expect(await pixelAt(page, x, y)).toEqual([120, 130, 140]);
+    });
+  }, 120_000);
+
+  test.each(["dialogue", "text"])("a decoration that `%s` places against the box around it is in its corner once its slide has ended", async (name) => {
+    const decoration = `(@before) { content = "''" position = "absolute" top = "0" right = "0" width = "30px" height = "30px" background = "rgb(255, 0, 255)" }`;
+    const arriving = name === "dialogue" ? decoration : `(> text) { position = "static" ${decoration} }`;
+    const source = BEFORE({ ...STATIC, arriving }).replace(
+      'transition = "opacity 0.15s linear"\n  (@initial) { opacity = 0 }',
+      'transition = "opacity 0.15s linear, translate 0.15s linear"\n  (@initial) { opacity = 0 translate = "0 20px" }',
+    );
+    expect(source).toContain('translate = "0 20px"');
+    await inPage(source, async (page) => {
+      await call(page, "press", [], 1);
+      const { old } = await call<{ old: number }>(page, "freezeWhenOver", ".action", ".dialogue");
+      expect(old).toBeGreaterThan(0.5);
+      expect(await page.evaluate(() => getComputedStyle(document.querySelector("#game-ui .dialogue")!).translate)).toBe("none");
+      const { x, y } = await inFrame(page, 285, 15);
+      expect(await pixelAt(page, x, y)).toEqual([255, 0, 255]);
+    });
+  }, 120_000);
+
   test.each(["dialogue", "text"])("a decoration that `%s` places against the box around it keeps its corner while something leaves", async (name) => {
     const decoration = `(@before) { content = "''" position = "absolute" top = "0" right = "0" width = "30px" height = "30px" background = "rgb(255, 0, 255)" }`;
     const arriving = name === "dialogue" ? decoration : `(> text) { position = "static" ${decoration} }`;
@@ -938,6 +1049,27 @@ describe("in Chromium, a line starts what it removes and what it adds together (
       const [red, green] = await pixelAt(page, place.x, place.y);
       expect(green).toBeGreaterThan(100);
       expect(red).toBeLessThan(40);
+    });
+  }, 120_000);
+
+  test("ordering the page again while something leaves starts no transition of its own", async () => {
+    const source = NEWER.replace(`${RESET}\n  width = "100px"`, `${RESET.replace("static", "relative")}\n  width = "100px" z_index = 0 transition = "all 0.5s linear"`);
+    expect(source).not.toBe(NEWER);
+    await inPage(source, async (page) => {
+      await call(page, "press", [], 100);
+      await call(page, "press", [], 700);
+      expect(await call(page, "marked")).toBe(2);
+      const raised = () => page.evaluate(() => document.querySelector<HTMLElement>("#game-ui .third")!.style.zIndex);
+      expect(await raised()).not.toBe("");
+      await page.evaluate(() => {
+        const started: string[] = [];
+        document.addEventListener("transitionrun", ({ propertyName }) => started.push(propertyName));
+        (window as unknown as { started: string[] }).started = started;
+      });
+      await call(page, "watch", [], 1700);
+      expect(await call(page, "marked")).toBe(1);
+      expect(await raised()).not.toBe("");
+      expect(await page.evaluate(() => (window as unknown as { started: string[] }).started)).toEqual([]);
     });
   }, 120_000);
 
