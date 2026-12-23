@@ -4,6 +4,7 @@ import { LIST_ITEM, nestedBlocks } from "../../syntax/defineSyntax";
 import { isSyntaxTrivia } from "../../syntax/luauTreeHelpers";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { DiagnosticSeverity, OPEN_MARK_IN_TABLE_CODE, type OpenMarkInTableData } from "../../types/diagnosticTypes";
+import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LocalSyntaxRule, NodeView } from "../contracts";
 
 const MARK = "...";
@@ -22,6 +23,8 @@ const INSIDE_ASSIGNED_TABLE: ReadonlySet<string> = nodeNameSet([
   "LuauPropertyDefinition_content",
 ]);
 
+const OTHER_KEYS: SparkdownNodeName[] = ["LuauTableIndexDeclaration", "LuauSparkleHyphenatedName", "LuauDefineParenKey"];
+
 function tableEntryKey(operation: NodeView): NodeView | null {
   let key = operation.prevSibling;
   while (key && isSyntaxTrivia(key)) key = key.prevSibling;
@@ -38,7 +41,7 @@ function keysToTable(tableContent: NodeView): string[] {
     if (key) keys.unshift(key.text().trim());
   }
   if (holder?.name !== "LuauPropertyDefinition") return [];
-  const key = propertyNameNode(holder) ?? getDescendent(["LuauTableIndexDeclaration", "LuauSparkleHyphenatedName"], holder);
+  const key = propertyNameNode(holder) ?? getDescendent(OTHER_KEYS, holder);
   return key ? [key.text().trim(), ...keys] : [];
 }
 

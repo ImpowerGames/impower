@@ -97,6 +97,23 @@ describe("a property added with `declare` completes where it is known (#392)", {
     }
   });
 
+  it("offers neither in an element tree, a list or a method", () => {
+    const places: [opening: string, closing: string][] = [
+      ["view main {\n  ", "\n}\n"],
+      ["layout main {\n  ", "\n}\n"],
+      ["define synth.coin {\n  envelope {\n    points {\n      ", "\n    }\n  }\n}\n"],
+      ["define animation.fade {\n  keyframes {\n    ", "\n  }\n}\n"],
+      ["define gadget.pager as phone {\n  function spin()\n    ", "\n  end\n}\n"],
+      ["define gadget.pager as phone {\n  spin()\n    ", "\n  end\n}\n"],
+    ];
+    for (const [opening, closing] of places) {
+      expect(at(`${opening}.@1${closing}`).labels, opening).not.toContain("...");
+      expect(at(`${opening}de@1${closing}`).labels, opening).not.toContain("declare");
+    }
+    expect(at("define gadget.pager as phone {\n  function spin()\n    return 1\n  end\n  .@1\n}\n").labels).toContain("...");
+    expect(at("define synth.coin {\n  envelope {\n    points {\n      {\n        de@1\n      }\n    }\n  }\n}\n").labels).toContain("declare");
+  });
+
   it("explains `declare` and `...` on hover, and leaves other uses of them alone", async () => {
     const text =
       "define gadget.pager {\n  declare tone = 1\n  ...\n}\n\nfunction play(...)\n  local declare = 1\n  return declare, ...\nend\n";

@@ -49,7 +49,7 @@ const ownValue = (value: unknown, key: string): unknown =>
     ? (value as Record<string, unknown>)[key]
     : undefined;
 
-const isIndex = (segment: string): boolean => segment !== "" && !Number.isNaN(Number(segment));
+export const isIndex = (segment: string): boolean => segment !== "" && !Number.isNaN(Number(segment));
 
 const itemPath = (type: string, path: readonly string[]): readonly string[] =>
   type === "animation" && path[0] === KEYFRAMES && path[1] !== undefined && isKeyframePosition(path[1])
@@ -182,8 +182,12 @@ export const PROPERTY_PATHS: DerivedTable<readonly [type: string, name: string],
   equal: sameJson,
 };
 
-export const isRecursiveType = (read: ProjectReadView, type: string): boolean =>
-  Boolean((read.entry(type, "$default") as Record<string, unknown> | undefined)?.["$recursive"]);
+export const RECURSIVE_TYPES: DerivedTable<string, boolean> = {
+  name: "recursiveTypes",
+  compute: (type, read) => Boolean(ownValue(read.entry(type, "$default"), "$recursive")),
+};
+
+export const isRecursiveType = (read: ProjectReadView, type: string): boolean => read.get(RECURSIVE_TYPES, type);
 
 const FIXED_FIELD_TYPES: ReadonlySet<string> = new Set(["framing", "morph", "texteffect"]);
 
@@ -223,13 +227,21 @@ export interface PropertySuggestion {
   path?: readonly string[];
 }
 
+const ITEM = "0";
+
 export const suggestedProperty = (
   read: ProjectReadView,
   type: string,
   name: string,
-  known: KnownDefinitionProperties,
+  path: readonly string[],
   key: string,
 ): PropertySuggestion | undefined => {
+  const known = knownDefinitionProperties(read, type, name, path);
+  if (known.listed) {
+    const inItem = knownDefinitionProperties(read, type, name, [...path, ITEM]);
+    const wanted = knownProperty(inItem, type, key)?.key ?? closeMatch(key, inItem.properties.map((property) => property.key));
+    return wanted ? { key: wanted, path: [...path, ITEM, wanted] } : undefined;
+  }
   const paths = read.get(PROPERTY_PATHS, [type, name]).filter((path) => path.length > 1);
   const placed = (wanted: string): PropertySuggestion | undefined => {
     const found = paths.filter((path) => path.at(-1) === wanted);

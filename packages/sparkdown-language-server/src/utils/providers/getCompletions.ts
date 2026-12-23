@@ -107,6 +107,7 @@ import {
 import { getMorphCompletions } from "./getMorphCompletions";
 import {
   addDeclaredPropertyCompletions,
+  isInDefineMethod,
   isNamingNewProperty,
   openMarkCompletions,
   typedOpenMark,
@@ -3223,10 +3224,11 @@ const completionsAt = (
         return buildCompletions();
       }
     }
-    if (keying && isNamingNewProperty(propLineBefore)) {
+    const inMethod = isInDefineMethod(leftStack);
+    if (keying && !inMethod && isNamingNewProperty(propLineBefore)) {
       return buildCompletions();
     }
-    const openMark = keying ? typedOpenMark(entryBefore) : undefined;
+    const openMark = keying && !inMethod ? typedOpenMark(entryBefore) : undefined;
     if (openMark) {
       const inTable = bodyCursor ? bodyCursor.container.form === "table" : insideDefineTable(tree, documentCursorOffset);
       if (inTable || stringPartAt(tree, documentCursorOffset)) {
@@ -3263,15 +3265,17 @@ const completionsAt = (
         position,
         [],
       );
-      addDeclaredPropertyCompletions(
-        completions,
-        program,
-        config,
-        braceDefine,
-        blockPath,
-        lineText.slice(position.character),
-        bodyCursor?.container.form !== "table",
-      );
+      if (!inMethod) {
+        addDeclaredPropertyCompletions(
+          completions,
+          program,
+          config,
+          braceDefine,
+          blockPath,
+          lineText.slice(position.character),
+          bodyCursor?.container.form !== "table",
+        );
+      }
       const image = bodyCursor && braceDefine.type === "style" ? completions.get("image") : undefined;
       if (image) {
         completions.set("image", { ...image, documentation: DEFINE_STYLE_IMAGE_COMPLETION_DOCUMENTATION });

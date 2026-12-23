@@ -51,7 +51,7 @@ import { STRAY_CLAUSES } from "./syntax/strayClauses";
 import { UNNAMED_CLEAR } from "./syntax/unnamedClear";
 import { USING_LINE_FORM } from "./syntax/usingLineForm";
 import { KIND_REACHED, TYPES_OF_NAME } from "./tables/defineKinds";
-import { KNOWN_PROPERTIES, PROPERTY_PATHS } from "./tables/definitionProperties";
+import { KNOWN_PROPERTIES, PROPERTY_PATHS, RECURSIVE_TYPES } from "./tables/definitionProperties";
 import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, VIEW_NAMED, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./tables/viewElements";
 import { CLEARS_NO_STREAM, IMAGE_HOLDERS, LINE_VIEW_HOLDS_ELEMENT, REACHED_COMPONENTS, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/viewTrees";
 import { PICTURE_SPEECH, SPEECH_MORPH } from "./tables/pictureSpeech";
@@ -148,6 +148,7 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   PICTURE_OWNERS,
   PICTURE_SPEECH,
   PROPERTY_PATHS,
+  RECURSIVE_TYPES,
   REACHED_COMPONENTS,
   RESOLVED_SELECTOR,
   SCENE_DECLARED,

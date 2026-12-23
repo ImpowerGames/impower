@@ -6,6 +6,7 @@ import {
   isRecursiveType,
   knownDefinitionProperties,
 } from "@impower/sparkdown/src/compiler/validators";
+import { OWN_KEYWORD_KINDS } from "@impower/sparkdown/src/compiler/syntax/defineSyntax";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
@@ -40,6 +41,18 @@ export const getDefineMarkHover = (
   };
 };
 
+const METHOD_BODIES: ReadonlySet<string> = new Set<SparkdownNodeName>([
+  "LuauFunctionDefinition_content",
+  "LuauMethodDefinition_content",
+]);
+
+export const isInDefineMethod = (stack: readonly { name: string }[]): boolean => {
+  const define = stack.findIndex((node) => node.name === "LuauDefine");
+  return stack.slice(0, define < 0 ? 0 : define).some((node) => METHOD_BODIES.has(node.name));
+};
+
+const takesMarks = (type: string): boolean => !hasFixedFields(type) && !OWN_KEYWORD_KINDS.has(type);
+
 const TYPED_DOTS = /^\s*([.]{1,3})$/;
 
 export const typedOpenMark = (entryBefore: string): string | undefined => TYPED_DOTS.exec(entryBefore)?.[1];
@@ -52,7 +65,9 @@ export const openMarkCompletions = (
   range: Range,
 ): CompletionItem[] => {
   const view = finishedProgramView(program, { definitions: config?.definitions });
-  if (hasFixedFields(type) || isRecursiveType(view, type) || knownDefinitionProperties(view, type, name, path).open) return [];
+  if (!takesMarks(type) || isRecursiveType(view, type)) return [];
+  const { open, listed } = knownDefinitionProperties(view, type, name, path);
+  if (open || listed) return [];
   return [
     {
       label: "...",
@@ -91,7 +106,7 @@ export const addDeclaredPropertyCompletions = (
       ...(value === undefined ? {} : { labelDetails: { description: getTypeDescription(value) } }),
     });
   }
-  if (mayDeclare && !hasFixedFields(type)) {
+  if (mayDeclare && takesMarks(type) && !known.listed) {
     completions.set("declare", {
       label: "declare",
       insertText: "declare ",

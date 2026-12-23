@@ -133,7 +133,7 @@ describe("the value a property has before the definition sets it", () => {
 
 describe("the suggestion for a property that is not known", () => {
   const suggest = (type: string, name: string, key: string, ...path: string[]) =>
-    suggestedProperty(view, type, name, known(type, name, ...path), key);
+    suggestedProperty(view, type, name, path, key);
 
   test("is the closest one at the same level", () => {
     expect(suggest("spell", "chain", "powr")).toEqual({ key: "power" });
@@ -144,6 +144,12 @@ describe("the suggestion for a property that is not known", () => {
   test("is the place of the one block that has it", () => {
     expect(suggest("spell", "chain", "element")).toEqual({ key: "element", path: ["school", "element"] });
     expect(suggest("animation", "anything", "duration")).toEqual({ key: "duration", path: ["timing", "duration"] });
+  });
+
+  test("is the place inside an item, where a list is written", () => {
+    expect(suggest("spell", "chain", "word", "steps")).toEqual({ key: "word", path: ["steps", "0", "word"] });
+    expect(suggest("spell", "chain", "wrd", "steps")).toEqual({ key: "word", path: ["steps", "0", "word"] });
+    expect(suggest("spell", "chain", "power", "steps")).toBeUndefined();
   });
 
   test("is nothing when no name is near or several blocks have it", () => {

@@ -145,6 +145,17 @@ describe.each(KINDS)("a definition built on $label", (kind) => {
     ]);
   });
 
+  test("warns about a property written in a list without its item's braces", () => {
+    if (type === "animation") return;
+    expect(problems(define(`${kind.list} {`, `  ${kind.item} = 1`, "  zzqx = 1", "}"))).toEqual([
+      unknown(kind.item, owner, `{ ${kind.item} }`),
+      unknown("zzqx", owner),
+    ]);
+    expect(problems(define(`${kind.list} {`, "  {", `    ${kind.item} = 1`, "  }", "  zzqx = 1", "}"))).toEqual([unknown("zzqx", owner)]);
+    expect(problems(define(`${kind.list} {`, "  declare zzqx = 1", "}"))).toEqual([]);
+    expect(problems(define(`${kind.list} = { [1] = { ${kind.item} = 1 } }`))).toEqual([]);
+  });
+
   test("treats an inline table as the same content in a block", () => {
     expect(problems(define(`${kind.block} = { ${kind.innerMisspelled} = 1 }`))).toEqual([
       unknownInTable(kind.innerMisspelled, owner, `${kind.block} { … }`, kind.inner),
@@ -416,11 +427,22 @@ describe("the built-in types", () => {
     expect(problems("define gadget {\n  parts = {}\n}\n\ndefine gadget.mine {\n  [\"my parts\"] = { ... }\n}\n")).toContain(
       opened("`[\"my parts\"]`", "[\"my parts\"] { … }"),
     );
+    expect(problems("define gadget {\n  parts = {}\n}\n\ndefine gadget.mine {\n  (parts) = { ... }\n}\n")).toContain(
+      opened("`(parts)`", "(parts) { … }"),
+    );
   });
 
   test("a property known only in a block is suggested with its place", () => {
     expect(problems("define animation.mine {\n  duration = 1\n}\n")).toEqual([
       unknown("duration", "animation `mine`", "timing { duration }"),
+    ]);
+  });
+
+  test("a property known further inside is suggested from where it was written", () => {
+    const tool = "define tool {\n  parts {\n    grip {\n      size = 1\n    }\n  }\n  blade {\n    edge = 1\n  }\n}\n\n";
+    expect(problems(`${tool}define tool.mine {\n  parts {\n    size = 2\n  }\n}\n`)).toEqual([unknown("size", "tool `mine`", "grip { size }")]);
+    expect(problems(`${tool}define tool.mine {\n  blade {\n    size = 2\n  }\n}\n`)).toEqual([
+      unknown("size", "tool `mine`", "parts { grip { size } }"),
     ]);
   });
 
@@ -480,16 +502,19 @@ describe("the reported diagnostics", () => {
     });
   });
 
-  test("a value changed in a definition checks none of the definitions built on it again", () => {
+  test.each([
+    ["the definition they are built on", "  declare range = 2"],
+    ["the type itself", "  power = 1"],
+  ])("a value changed in %s checks no other definition again", (_, edited) => {
     const children = Array.from({ length: 5 }, (_, at) => `define spell.child${at} as parent {\n  powr = ${at}\n}\n`).join("\n");
     const text = `${SPELL}define spell.parent {\n  declare range = 2\n}\n\n${children}`;
     const compiler = configured(text);
     const params = { textDocument: { uri: MAIN } } as never;
     expect(reported(compiler.compile(params).program)).toHaveLength(5);
-    const line = (STORY + text).split("\n").indexOf("  declare range = 2");
+    const line = (STORY + text).split("\n").indexOf(edited);
     compiler.updateDocument({
       textDocument: { uri: MAIN, version: 2 },
-      contentChanges: [{ range: { start: { line, character: 18 }, end: { line, character: 19 } }, text: "3" }],
+      contentChanges: [{ range: { start: { line, character: edited.length - 1 }, end: { line, character: edited.length } }, text: "3" }],
     } as never);
     expect(reported(compiler.compile(params).program)).toHaveLength(5);
     expect(compiler.validationWorkStats["definition-properties"]!.evaluated).toBeLessThanOrEqual(1);

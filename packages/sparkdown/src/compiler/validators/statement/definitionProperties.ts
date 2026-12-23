@@ -15,6 +15,7 @@ import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../
 import { isRemovedUiSetting } from "../script/configUiScaling";
 import {
   hasFixedFields,
+  isIndex,
   isRecursiveType,
   knownDefinitionProperties,
   type KnownDefinitionProperties,
@@ -78,7 +79,9 @@ function checkLevel(
   for (const field of fields) {
     if (field.kind === "item") {
       checkValue(definition, field.value, [...path, "0"], tables.length > 0 ? [...tables, LIST_ITEM] : tables);
-    } else if (!known.listed && !ignoresKeys && !field.key.startsWith("$")) {
+    } else if (known.listed && isIndex(field.key)) {
+      if (field.kind === "field") checkValue(definition, field.value, [...path, field.key], tables);
+    } else if (!ignoresKeys && !field.key.startsWith("$")) {
       checkField(definition, field, known, path, tables);
     }
   }
@@ -97,7 +100,7 @@ function checkField(
     definition.outcomes.push(redundantDeclare(definition, field, field.declared, property.owner));
   } else if (!property) {
     if (!known.open && !isReportedElsewhere(definition, path, field.key)) {
-      definition.outcomes.push(unknownProperty(definition, field, known, tables));
+      definition.outcomes.push(unknownProperty(definition, field, path, tables));
     }
     return;
   }
@@ -139,17 +142,22 @@ function redundantDeclare(
   };
 }
 
+function blocksFrom(path: readonly string[], property: readonly string[]): string[] {
+  const inside = path.every((segment, at) => property[at] === segment);
+  return property.slice(inside ? path.length : 0, -1).map((segment) => (isIndex(segment) ? LIST_ITEM : segment));
+}
+
 function unknownProperty(
   definition: CheckedDefinition,
   { key, keySpan }: KeyedField,
-  known: KnownDefinitionProperties,
+  path: readonly string[],
   tables: readonly string[],
 ): Outcome {
   const { read, type, name, text } = definition;
   const written = text(keySpan.from, keySpan.to);
-  const suggestion = suggestedProperty(read, type, name, known, key);
+  const suggestion = suggestedProperty(read, type, name, path, key);
   const suggested = suggestion?.path?.join(".") ?? suggestion?.key;
-  const placed = suggestion?.path ? nestedBlocks(suggestion.path.slice(0, -1), suggestion.key) : suggested;
+  const placed = suggestion?.path ? nestedBlocks(blocksFrom(path, suggestion.path), suggestion.key) : suggested;
   const data: UnknownPropertyData = {
     unknownProperty: { name: key, ...(suggested ? { suggestion: suggested } : {}) },
     expect: written,
