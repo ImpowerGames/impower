@@ -11,7 +11,7 @@ define config.ui {
   views_initial = { "textbox" }
 }
 
-view hud {
+layout hud {
   frame {
     text "HUD"
   }
@@ -141,7 +141,7 @@ describe("the engine marks what is on screen for @showing (#2734)", () => {
   });
 
   test("an element with content declared in its layout is marked while it is on screen", async () => {
-    const source = `view overlay {
+    const source = `layout overlay {
   badge {
     text "Status"
   }
@@ -208,7 +208,7 @@ end
   src = "https://example.com/hero.png"
 }
 
-view main {
+layout main {
   stage {
     portrait #clear {
       image
@@ -300,7 +300,7 @@ end
   views_initial = { }
 }
 
-view main {
+layout main {
   action #clear {
     text
     badge {
@@ -353,7 +353,7 @@ define style.frame {
   });
 
   test("an element written in a leaving layout counts as showing until the layout is removed", async () => {
-    const source = `view overlay {
+    const source = `layout overlay {
   badge #clear {
     text
   }

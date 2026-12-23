@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createHarness } from "./harness/uiTestHarness";
 
-const LAYOUT = `view main {
+const LAYOUT = `layout main {
   stage {
     backdrop #clear {
       image

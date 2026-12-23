@@ -3,7 +3,7 @@ import { holdsPresentedText } from "../../src/game/core/classes/presenters/textL
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
-const SOURCE = `view main {
+const SOURCE = `layout main {
   textbox {
     dialogue #clear {
       text
@@ -23,15 +23,15 @@ screen bare {
   banner { text "Banner" }
 }
 
-view title in menu {
+layout title in menu {
   title_page { text "Title" }
 }
 
-view settings in menu {
+layout settings in menu {
   settings_page { text "Settings" }
 }
 
-view alone in bare {
+layout alone in bare {
   alone_page { text "Alone" }
 }
 
@@ -199,11 +199,11 @@ screen menu {
   end
 }
 
-view home in menu {
+layout home in menu {
   home_page { text "Home" }
 }
 
-view options in menu {
+layout options in menu {
   options_page { text "Options" }
 }
 `);
@@ -230,7 +230,7 @@ screen menu {
   end
 }
 
-view home in menu {
+layout home in menu {
   home_page { text "Home" }
 }
 `);
@@ -253,7 +253,7 @@ screen menu {
   end
 }
 
-view home in menu { home_page }
+layout home in menu { home_page }
 `);
     await ui(h).openLayout("home", undefined, true);
     expect(childNames(only(h, "menu"))).toEqual(["shared_heading", "home"]);
@@ -273,9 +273,9 @@ view home in menu { home_page }
   slot
 }
 
-view home in menu { home_page }
-view options in menu { options_page }
-view elsewhere { other_page }
+layout home in menu { home_page }
+layout options in menu { options_page }
+layout elsewhere { other_page }
 `);
     await ui(h).openLayout("home", undefined, true);
     await ui(h).openLayout("options", undefined, true);
@@ -302,7 +302,7 @@ view elsewhere { other_page }
   slot
 }
 
-view home in menu {
+layout home in menu {
   home_page { text "Home" }
 }
 `,
@@ -334,9 +334,9 @@ describe("a screen's elements count as its layouts' own", () => {
   slot
 }
 
-view page in conversation { marker }
+layout page in conversation { marker }
 
-view loose { marker }
+layout loose { marker }
 `);
     expect(holdsPresentedText(h.game, "page")).toBe(true);
     expect(holdsPresentedText(h.game, "loose")).toBe(false);
@@ -348,9 +348,9 @@ view loose { marker }
   slot
 }
 
-view home in menu { home_page }
+layout home in menu { home_page }
 
-view notes { note #clear { text } }
+layout notes { note #clear { text } }
 `);
     const transient = ui(h).getTransientTargets();
     expect(transient).toContain("caption");
@@ -371,7 +371,7 @@ screen menu {
   wrapper { slot }
 }
 
-view home in menu { home_page }
+layout home in menu { home_page }
 `);
     await ui(h).openLayout("home", undefined, true);
     expect(only(h, "home").parent?.name).toBe("frame");

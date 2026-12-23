@@ -48,7 +48,7 @@ screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   speakername #clear { text }
   dialogue #clear {
     stroke
@@ -88,11 +88,11 @@ screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
 }
 
-view phone in textbox {
+layout phone in textbox {
   thread {
     stream ${props} {
       template.dialogue.bubble #variant=receive { text }
@@ -633,7 +633,7 @@ ${holders ? "    picture { image }\n" : ""}    slot
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
 }
 ${holders ? "\ndefine style.frame {\n  transition = \"layout 0.2s\"\n}\n" : ""}
@@ -677,7 +677,7 @@ screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
 }
 
@@ -717,7 +717,7 @@ screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
 }
 
@@ -756,7 +756,7 @@ screen textbox {
   frame { slot }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
   cast {
     template.actor {
@@ -775,11 +775,11 @@ scene start
 end
 `;
 
-const HUD = `view main {
+const HUD = `layout main {
   textbox { dialogue #clear { text } }
 }
 
-view hud {
+layout hud {
   hud_label { text "HUD" }
 }
 
@@ -806,7 +806,7 @@ screen textbox {
   frame { slot }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
   cast { template.actor { portrait { image } } }
 }
@@ -837,7 +837,7 @@ screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
   cast { template.actor { dialogue { text } } }
 }
