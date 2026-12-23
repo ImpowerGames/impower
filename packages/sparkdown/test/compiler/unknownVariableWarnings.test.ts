@@ -3,7 +3,7 @@ import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerD
 import { START_SCENE_CODES } from "../../src/compiler/types/diagnosticTypes";
 import { testCompiler } from "../engineUnderTest";
 import { diagnosticMessage } from "../luau-conformance/diagnosticTestHarness";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 
 const URI = "inmemory:///main.sd";
 const STORE_VARARGS =
@@ -53,6 +53,7 @@ describe("a `store` set to `...`", () => {
     ["in a function that takes none", "function f()\n  store a = ...\n  return 0\nend\n", "1:12-1:15"],
     ["with further names after it", "store a, b = ...\n", "0:13-0:16"],
     ["as the last of its values", "store a, b = 1, ...\n", "0:16-0:19"],
+    ["with a type", "function f(...)\n  store a = ... :: number\n  return a\nend\n", "1:12-1:15"],
     ["as the first of its values", "store a, b = ..., 1\n", "0:13-0:16"],
   ])("%s gives one error on the `...`", (_name, source, range) => {
     expect(reports(source)).toEqual([[range, ERROR, STORE_VARARGS]]);
@@ -149,9 +150,10 @@ describe("a branch reading its scene's names", () => {
       "",
     ].join("\n");
 
-  test("reports nothing and plays the values", () => {
+  test("reports nothing and plays the values", (context) => {
     const { story: played, errorMessages, warningMessages } = makeRuntimeStoryFromSource(
       story("Second {a} {k} {n}."),
+      context,
     );
     expect(errorMessages).toEqual([]);
     expect(warningMessages).toEqual([]);

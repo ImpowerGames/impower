@@ -6,6 +6,8 @@ import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/E
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import {
   AstExprCall,
+  AstExprInstantiate,
+  AstExprTypeAssertion,
   AstExprVarargs,
   AstStatLocal,
   AstStatSparkdownStore,
@@ -100,11 +102,22 @@ function lowerMultiTargetDefinition(
   return wrapInWeave(declared);
 }
 
+function withoutTypes(expr: AstExpr): AstExpr {
+  let value = expr;
+  while (
+    value instanceof AstExprTypeAssertion ||
+    value instanceof AstExprInstantiate
+  ) {
+    value = value.expr;
+  }
+  return value;
+}
+
 function reportStoreVarargs(
   values: readonly AstExpr[],
   ctx: LowerContext,
 ): void {
-  for (const value of values) {
+  for (const value of values.map(withoutTypes)) {
     if (!(value instanceof AstExprVarargs)) continue;
     ctx.diagnostics?.push({
       message:
