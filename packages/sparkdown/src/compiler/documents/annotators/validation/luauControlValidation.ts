@@ -5,7 +5,7 @@ import { ancestorMatching, firstDescendant } from "../../../syntax/cstTraversal"
 import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../../syntax/ruleNames";
 import { isStoryCondition } from "../../../syntax/storyBlocks";
 import { loweredExpressionOf } from "../../../typecheck/bridge/LuauUnitNodes";
-import { luauPositionOffset, readLuauExpressionAfter } from "../../../typecheck/bridge/readLuauAst";
+import { luauPositionOffset, readLuauExpressionAfter, type LuauSyntaxError } from "../../../typecheck/bridge/readLuauAst";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import {
   checkerReadsOnToInHost,
@@ -22,6 +22,7 @@ import {
 const IF_EXPRESSION_WITHOUT_VALUE = "Expected identifier when parsing expression";
 const IF_EXPRESSION_WITHOUT_THEN = "Expected 'then' when parsing if then else expression";
 const IF_EXPRESSION_WITHOUT_ELSE = "Expected 'else' when parsing if then else expression";
+const IF_EXPRESSION_ERRORS = [IF_EXPRESSION_WITHOUT_VALUE, IF_EXPRESSION_WITHOUT_THEN, IF_EXPRESSION_WITHOUT_ELSE];
 const IF_STATEMENT_WITHOUT_THEN = "Expected 'then' when parsing if statement";
 
 const LUAU_IF_STATEMENT_CONDITION = nodeNameSet([
@@ -120,10 +121,15 @@ function* ifExpressionParts(content: SyntaxNode | null): Generator<SyntaxNode | 
   }
 }
 
+interface MissingIfExpressionPart {
+  message: string;
+  at: SyntaxNode | null;
+}
+
 function missingIfExpressionPart(
   node: SyntaxNode,
   read: (from: number, to: number) => string,
-): { message: string; at: SyntaxNode | null } | null {
+): MissingIfExpressionPart | null {
   const content = findExplicitChild(node, "LuauTernaryExpression_content");
   let at = firstDescendant(node, LUAU_IF_KEYWORD);
   let expecting: "condition" | "then" | "then value" | "else" = "condition";
@@ -166,20 +172,39 @@ function missingIfExpressionPart(
   return missing();
 }
 
-function reportTernaryMissingElse(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): boolean {
+function inStoryCondition(node: SyntaxNode): boolean {
+  for (let n: SyntaxNode | null = node; n; n = n.parent) {
+    if (isStoryCondition(n)) return true;
+  }
+  return false;
+}
+
+function reportTernaryMissingKeyword(
+  host: LuauValidationHost,
+  nodeRef: SparkdownSyntaxNodeRef,
+  { message: missing, at }: MissingIfExpressionPart,
+): boolean {
   const text = host.documentText();
   const start = firstDescendant(nodeRef.node, LUAU_IF_KEYWORD)?.from ?? nodeRef.from;
-  const error = readLuauExpressionAfter(start, text, authoredIslandEnd(nodeRef.node, text), host.luauCache).errors[0];
-  if (!error?.message.startsWith(`${IF_EXPRESSION_WITHOUT_ELSE}, got `)) return false;
-  let from = luauPositionOffset(error.location.begin, text, host.luauCache);
-  let to = luauPositionOffset(error.location.end, text, host.luauCache);
+  const readingEnd =
+    authoredIslandEnd(nodeRef.node, text) ?? ancestorMatching(nodeRef.node, LUAU_BINDING_INTERPOLATION_HOSTS, Infinity)?.to;
+  const expression = text.slice(start, readingEnd);
+  const { errors } = readLuauExpressionAfter(0, expression, readingEnd && expression.length);
+  const offset = (position: LuauSyntaxError["location"]["begin"]) => start + luauPositionOffset(position, expression);
+  const error = errors.find(
+    (e) => e.message.startsWith(`${missing}, got `) && offset(e.location.begin) >= (at?.to ?? start),
+  );
+  if (!error) return IF_EXPRESSION_ERRORS.some((message) => errors[0]?.message.startsWith(message));
+  let from = offset(error.location.begin);
+  let to = offset(error.location.end);
   let message = error.message;
   if (isRunWrapperEnd(host, from)) {
     from = to = from - 1;
-    message = `${IF_EXPRESSION_WITHOUT_ELSE}, got <eof>`;
+    message = `${missing}, got <eof>`;
   }
   const atEof = message.endsWith("got <eof>");
-  if (!checkerReadsOnToInHost(host, nodeRef.node, atEof ? undefined : from)) return false;
+  if (atEof && inStoryCondition(nodeRef.node)) to = lineBreakEnd(host, from);
+  if (readingEnd === undefined && !checkerReadsOnToInHost(host, nodeRef.node, atEof ? undefined : from)) return false;
   host.error(message, from, to);
   return true;
 }
@@ -201,7 +226,7 @@ function validateTernaryExpression(host: LuauValidationHost, nodeRef: SparkdownS
   ) {
     return;
   }
-  if (found.message === IF_EXPRESSION_WITHOUT_ELSE && reportTernaryMissingElse(host, nodeRef)) {
+  if (found.message !== IF_EXPRESSION_WITHOUT_VALUE && reportTernaryMissingKeyword(host, nodeRef, found)) {
     return;
   }
   host.error(found.message, found.at?.from ?? nodeRef.from, found.at?.to ?? nodeRef.to);
