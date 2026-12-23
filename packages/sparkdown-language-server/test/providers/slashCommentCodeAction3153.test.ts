@@ -227,6 +227,95 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     ]);
   });
 
+  test.each([
+    ["ends in a keyword", "local x = 1 // what to do"],
+    ["holds a keyword", "local x = 1 // for now"],
+    ["holds a link", "local x = 1 // see http://a.b"],
+    ["holds a division", "local x = 1 // was a // b"],
+    ["holds brackets", "local x = 1 // one (or two) of {them}"],
+    ["holds an apostrophe", "local x = 1 // don't"],
+    ["holds a comma", "local x = 1 // later, maybe"],
+    ["is followed by a `--[[ ]]`", "local x = 1 // note --[[ more ]]"],
+    ["opens with three slashes", "local x = 1 /// note here"],
+  ])("offers nothing on a comment that %s", (_, line) => {
+    const fixes = fixesOn(inFunction(line, "print(x)"));
+    expect(fixes.length).toBeGreaterThan(0);
+    expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+  });
+
+  test.each([
+    ["an `else`", ["if nope then print(1) // note else", "  print(2)", "end"]],
+    ["an `elseif`", ["if nope then print(1) // note elseif nope then", "  print(2)", "end"]],
+    ["a statement", ["local x = 1 // note; local y = 2", "print(x, y)"]],
+    ["a statement with no `;`", ["local x = 1 // note local y = 2", "print(x, y)"]],
+    ["a `continue`", ["for i = 1, 2 do", "  local x = 1 // note continue", "end"]],
+    ["an argument", ["print(", "  1 // note, 2", ")"]],
+    ["the start of a block", ["local x = 1 // note if x then", "  print(x)", "end"]],
+    ["a `(` closed on a later line", ["local x = 1 // note(", "  2)", "print(x)"]],
+    ["a `{` closed on a later line", ["local x = 1 // note {", "  2 }", "print(x)"]],
+    ["a `[` closed on a later line", ["local x = 1 // note[", "  2]", "print(x)"]],
+    ["a `[[` closed on a later line", ["local x = 1 // note [[ more", "]]", "print(x)"]],
+    ["an operator", ["local x = 1 // note +", "  2", "print(x)"]],
+  ])("offers nothing where %s follows on the line", (_, body) => {
+    const fixes = fixesOn(inFunction(...body));
+    expect(fixes.length).toBeGreaterThan(0);
+    expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+  });
+
+  test.each([
+    ["a field", ".y = 4"],
+    ["an index", "[1] = 4"],
+    ["an `=`", "= 4"],
+    ["arguments", "(3)"],
+    ["a string argument", '"s"'],
+    ["a long string argument", "[[s]]"],
+    ["a table argument", "{ 1 }"],
+    ["a method", ":m()"],
+  ])("offers nothing where the next line of code goes on with %s", (_, next) => {
+    for (const between of [[], ["", "-- why"]]) {
+      const text = inFunction("local c: any = nil", "local x = 8 // nope c", ...between, next, "print(x, c)");
+      const fixes = fixesOn(text);
+      expect(fixes.length).toBeGreaterThan(0);
+      expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+    }
+  });
+
+  test("offers nothing where the words end in a mark the next line of code goes on from", () => {
+    for (const words of ["nope.", "nope:", "nope .."]) {
+      const fixes = fixesOn(inFunction(`local x = 8 // ${words}`, "print(x)"));
+      expect(fixes.length).toBeGreaterThan(0);
+      expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+    }
+  });
+
+  test("a story line that starts with a bracket does not hold the fix back", () => {
+    const text = "store x = 1\n" + scene("& x = 2 // note", "(quietly) {x}");
+    expect(fixesOn(text).flatMap(({ result }) => result)).toContain(text.replace("//", "--"));
+  });
+
+  test.each(["x = 2", "x = 2,", "x = 2;", 'x = "a // b"', "x = 'two words'", "x = true", "x = nil", "x = nope", "x = 0x1F", "x = 1.5e2"])(
+    "a whole entry that opens its line, `%s`, takes the marker",
+    (entry) => {
+      const text = inFunction("local x = 1", `// ${entry}`, "print(x)");
+      expect(fixesOn(text).flatMap(({ result }) => result)).toContain(text.replace("//", "--"));
+    },
+  );
+
+  test.each(["b,", "x == 2", "x = 2 + 1", "x = f(1)", "x = { 1 }", "x = 2, y = 3", "x = 2 y", "x.y = 2", "x = -1", "x = end", "end = 1", 'x = "a'])(
+    "a line that opens with `// %s` is no whole entry, and is offered nothing",
+    (entry) => {
+      const fixes = fixesOn(inFunction("local x = 1", `// ${entry}`, "print(x)"));
+      expect(fixes.length).toBeGreaterThan(0);
+      expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+    },
+  );
+
+  test("an entry after code on its line is offered nothing", () => {
+    const fixes = fixesOn(inFunction("local x = 1 // y = 2", "print(x)"));
+    expect(fixes.length).toBeGreaterThan(0);
+    expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+  });
+
   test("offers nothing on a `//` comment in story text", () => {
     const text = scene("Hello. // note", "// a whole line", "[[show nope]] // note");
     const document = TextDocument.create(MAIN, "sparkdown", 1, text);
@@ -251,12 +340,6 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
   test.each([
     ["the comment after a division", "local x = 4 // 2 // half of it", "local x = 4 // 2 -- half of it"],
     ["the comment after a division in brackets", "local x = (4 // 2) // half of it", "local x = (4 // 2) -- half of it"],
-    ["the comment that ends in `do`", "local x = 1 // what to do", "local x = 1 -- what to do"],
-    ["the comment before a `--[[ ]]`", "local x = 1 // note --[[ more ]]", "local x = 1 -- note --[[ more ]]"],
-    ["the comment that holds brackets", "local x = 1 // one (or two) of {them}", "local x = 1 -- one (or two) of {them}"],
-    ["the comment that holds a link", "local x = 1 // see http://a.b", "local x = 1 -- see http://a.b"],
-    ["the comment that holds a division", "local x = 1 // was a // b", "local x = 1 -- was a // b"],
-    ["a run of slashes", "local x = 1 /// note here", "local x = 1 --/ note here"],
   ])("changes the marker that opens %s", (_, written, commented) => {
     const text = inFunction(written, "print(x)");
     const last = fixesOn(text).at(-1)!;

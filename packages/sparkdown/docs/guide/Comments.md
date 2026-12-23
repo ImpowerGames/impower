@@ -167,7 +167,7 @@ print(fare)
 
 In Luau code, `//` is floor division: `7 // 2` is `3`. A `//` written there as a comment is read as a division by the words after it, so the editor reports something that does not mention comments. `local x = 1 // tweak later` in a function reports that it cannot find a variable named `tweak`, and that `later` is an incomplete statement. When only one word follows, as in `local x = 1 // tweak`, there is only the warning about the variable, and the division fails when the game runs it.
 
-The report offers the quick fix "Comment with `--` (`//` is floor division in Luau code)", which changes the marker for you. In the web editor it is a button in the message that opens over the marked words. In VS Code, put the cursor on the marked words and press Ctrl+. (Cmd+. on a Mac). It is not offered where the code goes on later on the same line, with a closing bracket, an `end`, a `then` or a `do`, as in `{ 1 // note }` or `while ready // note do`, since `--` would comment that out too. Write `--[[ ]]` there.
+The report offers the quick fix "Comment with `--` (`//` is floor division in Luau code)", which changes the marker for you. In the web editor it is a button in the message that opens over the marked words. In VS Code, put the cursor on the marked words and press Ctrl+. (Cmd+. on a Mac). It is offered when only plain words follow the `//` on its line and the code does not go on from them on the next line, or when the line is a single commented-out entry such as `// size = 2,`. Anywhere else, change the marker by hand, and check that no code follows it on the line, since `--` comments out everything up to the line's end.
 
 Inside `{…}` in a line of text, a `--` comment would take the closing brace with it. Write `--[[ ]]` there, or put the comment after the line.
 
@@ -199,6 +199,6 @@ screen pause_menu {
 }
 ```
 
-`//` and `/* */` are not comments in these bodies. In an expression, such as `if coins // 2 > 1 then` or `#child_gap={coins // 2}`, `//` is floor division, and in a value such as `#src=https://example.com/a.png` it is part of the text. Anywhere else the editor reports it, and offers the same quick fix to `--` as in Luau code.
+`//` and `/* */` are not comments in these bodies. In an expression, such as `if coins // 2 > 1 then` or `#child_gap={coins // 2}`, `//` is floor division, and in a value such as `#src=https://example.com/a.png` it is part of the text. Anywhere else the editor reports it, and offers the quick fix to `--`.
 
 The quick fix is not offered where a `{` or `}` follows on the line, since `--` would comment the brace out too. In `row #child_gap=16 // 2 {`, put braces around a value to compute, `#child_gap={16 // 2}`, or write a note as `--[[ ]]`.
