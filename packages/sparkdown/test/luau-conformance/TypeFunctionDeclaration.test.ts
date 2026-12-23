@@ -490,8 +490,8 @@ end
     });
 
     test.each(ALIAS_USES)("%s reads the same in a branch as in a function", (_, declarations, body) => {
-      const inFunction = scriptDiagnostics(`${head}${declarations}function _f()\n\n${body}end\n\nscene start\nend\n`);
-      expect(scriptDiagnostics(`${head}${declarations}scene start\n  branch one\n${body}  end\nend\n`)).toEqual(inFunction);
+      const inFunction = scriptDiagnostics(`${head}${declarations}function _f()\n\n\n${body}end\n\nscene start\nend\n`);
+      expect(scriptDiagnostics(`${head}${declarations}scene start\n  -> one\n  branch one\n${body}  end\nend\n`)).toEqual(inFunction);
       expect(inFunction.join("\n")).not.toContain(REQUIRES_LIST);
     });
 
