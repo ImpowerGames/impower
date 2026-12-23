@@ -3,6 +3,7 @@ import type { AstStatBlock } from "../luau/Ast";
 import { LuauTypeError } from "../luau/Error";
 import { accumulateErrors, parseMode, type Frontend } from "../luau/Frontend";
 import type { Position } from "../luau/Location";
+import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import { isLuauFile, runWrapperName } from "../../syntax/parser";
 import { Mode, type HotComment, type Module, type SourceModule } from "../luau/Module";
 import type { LuauDocumentCache } from "./luauDocumentCache";
@@ -10,21 +11,15 @@ import { readLuauFile, readLuauRunFile, readLuauUnits, type LuauAstUnit, type Lu
 import type { Scope } from "../luau/Scope";
 import { readSparkdownStatements } from "./SparkdownReading";
 
-export type TypecheckModeName = "strict" | "nonstrict" | "nocheck";
-
-export const TYPECHECK_MODE_NAMES: readonly TypecheckModeName[] = ["nonstrict", "strict", "nocheck"];
+const MODES: Record<TypecheckModeName, Mode> = {
+  nonstrict: Mode.Nonstrict,
+  strict: Mode.Strict,
+  nocheck: Mode.NoCheck,
+};
 
 export function modeFromName(name: string): Mode | undefined {
-  switch (name) {
-    case "strict":
-      return Mode.Strict;
-    case "nonstrict":
-      return Mode.Nonstrict;
-    case "nocheck":
-      return Mode.NoCheck;
-    default:
-      return undefined;
-  }
+  const known = TYPECHECK_MODE_NAMES.find((mode) => mode === name);
+  return known === undefined ? undefined : MODES[known];
 }
 
 export interface LuauUnit {
