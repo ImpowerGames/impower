@@ -19,6 +19,7 @@ import {
   luauTypeOf,
 } from "./StdLib";
 import { arrangeArgsFor, callNativeFunction, callValueAsFunction, callVariableTarget, captureParts, captureString, captureTag, extractClosureTarget, indexValue, isFunctionReference, readMetamethod, normalizeLuauCallArgs, oneValue, openVariablePointer, packTuple, popLuauCondition, pushStdLibResult, keepLegacyRootBinding, readVariable, rootGlobalPointer, rootSlotPointer, sequenceShuffleIndex, shortCircuitDecides, spreadCallArgs, storeIndex, tableFromPairs, tryInvokeStdLibMarkerValue, unpackTuple, type FunctionTarget } from "./evaluation";
+import { authoredLocation } from "../program/runDocument";
 import { StepLimitExceeded } from "../program/StepLimitExceeded";
 import { StoryException, luauRuntimeError } from "./StoryException";
 import { StringBuilder } from "./StringBuilder";
@@ -3482,11 +3483,12 @@ export class ProgramStory {
       anchor === ANCHOR_STATEMENT
         ? this.root.lineOf(sequence, entry)
         : this.root.blockEndLine(sequence, entry, anchor);
-    return {
-      file: debugFileName(sequence.uri) ?? "",
+    const { uri, startLine, endLine } = authoredLocation({
+      uri: sequence.uri,
       startLine: base + lineRowField(chunk, row, 2),
       endLine: base + lineRowField(chunk, row, 4),
-    };
+    });
+    return { file: debugFileName(uri) ?? "", startLine, endLine };
   }
 
   protected _running: RunningInstruction | null = null;

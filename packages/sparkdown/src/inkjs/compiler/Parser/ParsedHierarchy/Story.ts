@@ -331,6 +331,33 @@ export class Story extends FlowBase {
       : this.globalWriteNames(undefined).has(name);
   }
 
+  public MayAssignGlobally(name: string): boolean {
+    return this.assignsGlobally(name) || this.assignsGlobally(ANY_GLOBAL);
+  }
+
+  public HidesLibrary(name: string): boolean {
+    return (
+      !!this.variableDeclarations.get(name)?.isGlobalDeclaration ||
+      this.DeclaresFunction(name) ||
+      this.MayAssignGlobally(name)
+    );
+  }
+
+  private DeclaresFunction(name: string): boolean {
+    recordRead(name);
+    return !!this._subFlowsByName.get(name)?.isFunction;
+  }
+
+  private _declaresVariable: (name: string) => boolean = () => false;
+
+  private HidesLibraryFromConstants(name: string): boolean {
+    recordRead(name);
+    return (
+      !this.constants.has(name) &&
+      (this._declaresVariable(name) || this.DeclaresFunction(name))
+    );
+  }
+
   /** Whether the plain assignment `assignment` writes the global of its
    *  name: no `local` or parameter certainly binds it where it is written
    *  (`FlowBase.IsBoundLocallyAt`). The program path's resolver decides it
@@ -524,8 +551,10 @@ export class Story extends FlowBase {
     structDecls: readonly StructDefinition[],
     runtimeStructOf: (
       struct: StructDefinition,
-    ) => RuntimeStructDefinition = (struct) => struct.runtimeStructDefinition,
+    ) => RuntimeStructDefinition,
+    declaresVariable: (name: string) => boolean,
   ): RuntimeStructDefinition[] {
+    this._declaresVariable = declaresVariable;
     // Find all constants before main export begins, so that VariableReferences know
     // whether to generate a runtime variable reference or the literal value
     this.constants = new RecordingMap(() => "consts");
@@ -762,8 +791,12 @@ export class Story extends FlowBase {
 
   public readonly NonConstantInitializerRefs = (
     constDecl: ConstantDeclaration,
-  ): string[] =>
-    constDecl.referencedNames.filter((name) => !this.constants.has(name));
+  ): string[] => [
+    ...constDecl.referencedNames.filter((name) => !this.constants.has(name)),
+    ...constDecl.libraryPaths
+      .filter(([library]) => this.HidesLibraryFromConstants(library!))
+      .map((path) => path.join(".")),
+  ];
 
   protected readonly RegisterConstantGlobals = (): void => {
     const visited = new Set<string>();
@@ -796,7 +829,7 @@ export class Story extends FlowBase {
       // Emit every constant this one reads first, so its initializer sees a
       // value rather than nil. A self-reference is deliberately NOT filtered
       // out here — walking it is what lets `onStack` detect it.
-      const refs = constDecl.referencedNames;
+      const refs = constDecl.dependencies;
       for (const ref of refs) {
         if (this.constants.has(ref)) {
           visit(ref);
