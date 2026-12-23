@@ -38,6 +38,7 @@ import type { LuauAstUnit, LuauSyntaxError } from "../../typecheck/bridge/readLu
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
+  admitsNil,
   functionBindings,
   mayAnswerDeclaration,
   rootDeclarationAnswer,
@@ -192,9 +193,11 @@ export function reportReadingErrors(
 }
 
 export function functionArguments(func: AstExprFunction): Argument[] {
-  const args = func.args.map(
-    (arg) => new Argument(new Identifier(arg.name), false, false),
-  );
+  const args = func.args.map(({ name, annotation }) => {
+    const arg = new Argument(new Identifier(name), false, false);
+    arg.admitsNil = admitsNil(annotation);
+    return arg;
+  });
   if (func.vararg) {
     args.push(
       new Argument(new Identifier(VARARGS_LOCAL_NAME), false, false, true),

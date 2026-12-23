@@ -287,7 +287,7 @@ const parametersOf = (flow: FlowBase) =>
   (flow.args ?? [])
     .map(
       (arg) =>
-        `${arg.identifier?.name ?? ""}${arg.isByReference ? "&" : ""}${arg.isVararg ? "..." : ""}${arg.isDivertTarget ? ">" : ""}`,
+        `${arg.identifier?.name ?? ""}${arg.isByReference ? "&" : ""}${arg.isVararg ? "..." : ""}${arg.isDivertTarget ? ">" : ""}${arg.admitsNil ? "?" : ""}`,
     )
     .join(",");
 
