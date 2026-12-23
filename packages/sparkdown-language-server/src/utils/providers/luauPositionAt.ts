@@ -34,7 +34,10 @@ const ALTERNATOR_NODE = /^Luau\w*Alternator(?:Block|LineStart)$/;
 const FUNCTION_NODE = /^Luau(?:FunctionDefinition|MethodDefinition|FunctionTypeDeclaration)$/;
 const TYPE_DECLARATION_NODE = /^Luau(?:SparkdownExplicit)?DataTypeDeclaration$/;
 const EXPRESSION_NODE = /^(?:LuauSparkdownExplicitUntilCondition|ChoiceCondition|TextCommandArgument)$/;
+const PARENTHESES_NODE = /^(?:LuauParenthetical|LuauFunctionCallParameters|DivertArguments)$/;
 const STORY_CONDITION_NODE = /^LuauSparkdownExplicit(?:If|Loop)Condition$/;
+const STORY_HEADER_GAP_NODE =
+  /^LuauSparkdown(?:(?:IfBlock|ElseifBlock|ForLoop|WhileLoop)_begin_c3|DoBlock_begin_c1)$/;
 const EMPTY_BRACES_NODE = /^(?:Punctuation|StringCharacter|UnquotedString)$/;
 const LAYOUT_BRACES_NODE = /^(?:LuauElementContentStringInterpolated|LuauSparklePropAttribute)$/;
 const LAYOUT_BLOCK_NODE = /^LuauSparkleBlock(?:If|Elseif|For|Match|Case)$/;
@@ -105,7 +108,7 @@ const layoutRegionAt = (stack: { node: SyntaxNode }[], offset: number, read: Rea
         stack.slice(0, index).some((part) => LAYOUT_HEADER_PART_NODE.test(part.node.name)) ||
         !read(from, offset).includes("\n");
       const to = Math.max(offset, stack[Math.max(0, index - 1)]!.node.to);
-      return inHeader ? { from, to, kind: "layoutHeader" } : undefined;
+      return inHeader ? { from, to, kind: "header" } : undefined;
     }
   }
   return undefined;
@@ -139,13 +142,16 @@ const regionAt = (tree: Tree, offset: number, read: Read, luauFile: boolean): Re
       region = { from: textStart(node, read) + 1, to: node.to, kind: "code" };
     } else if (node.name === "LuauSparkdownVariableDefinition" || TYPE_DECLARATION_NODE.test(node.name)) {
       region = { from: node.from, to: node.to, kind: "story" };
-    } else if (node.name === "LuauParenthetical" || node.name === "LuauFunctionCallParameters") {
+    } else if (PARENTHESES_NODE.test(node.name)) {
       region ??= groupAround(node, ")", offset, read);
     } else if (EXPRESSION_NODE.test(node.name)) {
       region = { from: node.from, to: node.to, kind: "group" };
     } else if (STORY_CONDITION_NODE.test(node.name)) {
       const statement = stack.slice(index + 1).find((n) => STORY_CONTROL_NODE.test(n.name));
       if (statement) region = { from: statement.from, to: node.to, kind: "story" };
+    } else if (STORY_HEADER_GAP_NODE.test(node.name)) {
+      const statement = stack.slice(index + 1).find((n) => STORY_CONTROL_NODE.test(n.name));
+      if (statement) region = { from: textStart(statement.node, read), to: node.to, kind: "header" };
     }
   }
   if (luauFile) return { from: 0, to: tree.length, kind: "code" };
@@ -293,8 +299,8 @@ export const luauPositionAt = (
   reader.closeFinishedIfExpressions();
   const { slot, top, block } = reader;
   const { hasValue, last: endsBlock } = block;
-  const inStory = (region.kind === "story" || region.kind === "layoutHeader") && block.owner === "file";
-  if (region.kind === "layoutHeader" && !inStory) return undefined;
+  const inStory = (region.kind === "story" || region.kind === "header") && block.owner === "file";
+  if (region.kind === "header" && !inStory) return undefined;
 
   if (after[0] && after[0].from < offset) {
     if (TYPE_NAME_BEFORE.test(read(after[0].from, offset)) && !TYPE_NAME_DEFINED.test(read(offset, after[0].to))) {
@@ -317,6 +323,7 @@ export const luauPositionAt = (
     return offer(false, ["function"]);
   }
   if (slot === "localName") return next && !(typed && next.kind === "word") ? nothing : offer(false, ["function"]);
+  if (slot === "loopName") return nothing;
   if (slot === "afterLoopName") return next?.kind === "symbol" ? nothing : offer(false, ["in"]);
   if (slot === "operator") {
     switch (top.kind) {

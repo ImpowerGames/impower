@@ -6,7 +6,7 @@ export interface LuauToken {
   lineBreak: boolean;
 }
 
-export type LuauCodeKind = "code" | "function" | "story" | "group" | "method" | "layoutHeader";
+export type LuauCodeKind = "code" | "function" | "story" | "group" | "method" | "header";
 
 type BlockOwner = "file" | "function" | "if" | "loop" | "repeat" | "do";
 
@@ -193,11 +193,11 @@ export class LuauStatementReader {
         this.openHeader("loop", "names");
         return;
       case "match":
-        if (this.kind !== "layoutHeader" || !startsStatement) break;
+        if (this.kind !== "header" || !startsStatement) break;
         this.openHeader("loop", "condition");
         return;
       case "case":
-        if (this.kind !== "layoutHeader" || !startsStatement) break;
+        if (this.kind !== "header" || !startsStatement) break;
         this.startStatement("operand");
         return;
       case "repeat":

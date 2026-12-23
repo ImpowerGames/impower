@@ -66,6 +66,17 @@ describe("names where nothing is typed in Luau code (I-574)", () => {
     ["a story `until`", "store gold = 5\nrepeat\nuntil @1\n"],
     ["a choice's condition", "store gold = 5\n* if (@1) Pick\n"],
     ["a divert's arguments", "store gold = 5\n-> shop(@1)\n"],
+    ["a dotted divert's arguments", "store gold = 5\n-> shop.counter(@1)\n"],
+    ["a dotted divert's second argument", "store gold = 5\n-> shop.counter(1, @1)\n"],
+    ["a story `if` with `then` written", "store gold = 5\nif @1 then\nend\n"],
+    ["a story `if` with nothing after it", "store gold = 5\nif @1\n"],
+    ["a story `if` above its body", "store gold = 5\nif @1\n  Hello.\nend\n"],
+    ["a scene's `if`", "store gold = 5\nscene a\n  if @1 then\n  end\nend\n"],
+    ["a story `elseif`", "store gold = 5\nif gold then\nelseif @1 then\nend\n"],
+    ["a story `while` with `do` written", "store gold = 5\nwhile @1 do\nend\n"],
+    ["a story `while` with nothing after it", "store gold = 5\nwhile @1\n"],
+    ["a story `for`'s bounds", "store gold = 5\nfor i = @1 do\nend\n"],
+    ["a story `for`'s iterator with `do` written", "store gold = 5\nfor i in @1 do\nend\n"],
   ])("%s", (_place, source) => {
     expect(labelsAt(source)).toEqual(expect.arrayContaining(["gold", "true"]));
   });
@@ -162,6 +173,12 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
     ["a story `while` after its condition", "store x = 1\nwhile x @1", ["and", "do", "or"]],
     ["a story `for` after its names", "for k, v @1", ["in"]],
     ["a choice's condition after its value", "store x = 1\n* if (x @1) Pick\n", ["and", "or"]],
+    ["a story `if` before a written `then`", "store x = 1\nif x @1 then\nend\n", ["and", "or", "then"]],
+    ["a story `while` before a written `do`", "store x = 1\nwhile x @1 do\nend\n", ["and", "do", "or"]],
+    ["a story `for` after its bounds", "for i = 1, 2 @1 do\nend\n", ["do"]],
+    ["a story `for` before its name", "for @1\n", []],
+    ["a story `for` before its second name", "for k, @1\n", []],
+    ["a dotted divert's argument after its value", "store x = 1\n-> shop.counter(x @1)\n", ["and", "or"]],
   ])("%s", (_place, source, expected) => {
     expect(keywordsAt(source)).toEqual(sorted(...expected));
   });
