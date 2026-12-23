@@ -13,7 +13,7 @@ import {
   ownKeywordNode,
 } from "../../syntax/defineSyntax";
 import { isCommentNode, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
-import type { InkDiagnostic } from "../../types/diagnosticTypes";
+import { BUILTIN_TYPE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { makeSource } from "../weave/debugMetadata";
 
@@ -233,6 +233,7 @@ export function validateDefineTypeShadow(
       `or rename this variable.`;
   ctx.diagnostics.push({
     message,
+    ...(isBuiltinType ? { code: BUILTIN_TYPE_NAME_CODE } : {}),
     severity: ErrorType.Warning,
     source: makeSource(range.from, range.to, ctx),
   });

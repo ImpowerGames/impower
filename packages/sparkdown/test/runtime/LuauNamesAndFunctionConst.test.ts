@@ -800,6 +800,6 @@ describe("a top-level `const` is still the story's published constant", () => {
 
   test("a second const of one name with another value is reported", (context) => {
     const { errors } = run(context, "const X = 1\nconst X = 2\nscene start\n  Go {X}.\nend\n");
-    expect(errors.some((m) => m.startsWith("Cannot redeclare const `X`"))).toBe(true);
+    expect(errors).toEqual(["Duplicate identifier `X`. A const named `X` already exists on line 1 of 'main'"]);
   });
 });

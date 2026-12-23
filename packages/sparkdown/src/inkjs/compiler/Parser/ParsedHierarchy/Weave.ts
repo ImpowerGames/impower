@@ -90,17 +90,6 @@ export class Weave extends ParsedObject {
     emitter.emitObjects(this.content);
   }
 
-  public readonly ResolveWeavePointNaming = (): void => {
-    this.NameWeavePoints([
-      ...this.FindAll<IWeavePoint>(Gather)(
-        (w) => !(w.name === null || w.name === undefined),
-      ),
-      ...this.FindAll<IWeavePoint>(Choice)(
-        (w) => !(w.name === null || w.name === undefined),
-      ),
-    ]);
-  };
-
   /** Names the weave's points: every named gather the weave holds at any
    *  depth, then every named choice, each in the order the weave holds it,
    *  reporting a label named twice. The program path's resolver passes them
@@ -261,9 +250,7 @@ export class Weave extends ParsedObject {
         const otherContentWithName =
           flow.ContentWithNameAtLevel(weavePointName);
         if (otherContentWithName && otherContentWithName !== weavePoint) {
-          const errorMsg = `Duplicate identifier \`${weavePointName}\`. A ${otherContentWithName
-            .GetType()
-            .toLowerCase()} named \`${weavePointName}\` already exists on ${
+          const errorMsg = `Duplicate identifier \`${weavePointName}\`. A ${otherContentWithName.authoredKind} named \`${weavePointName}\` already exists on ${
             otherContentWithName.debugMetadata
           }`;
           this.Error(errorMsg, weavePoint?.identifier || weavePoint);
