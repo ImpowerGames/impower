@@ -1,7 +1,7 @@
 import type { Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { TYPECHECK_MODE_NAMES } from "./LuauDocumentChecker";
 import { amendKeywordNode } from "../../syntax/amendSyntax";
+import { TYPECHECK_MODE_NAMES } from "../../types/typecheckModes";
 import { defineMemberContent, defineKindNode } from "../../syntax/defineSyntax";
 
 export interface TypecheckSetting {

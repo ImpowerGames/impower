@@ -63,6 +63,20 @@ describe("`override` and `replace` in the editor (#396)", { timeout: 60000 }, ()
     expect(at("replace layout.@1\n").labels).toEqual([]);
   });
 
+  it("offers neither a parent nor a brace after a target", () => {
+    for (const header of [
+      "override gadget.phone",
+      "replace gadget.phone",
+      "replace layout main",
+      "replace component card(title)",
+    ]) {
+      for (const rest of ["@1\n", "@1 {\n}\n", "a@1 {\n}\n"]) {
+        expect(at(`${header} ${rest}`).labels, header + rest).toEqual([]);
+      }
+    }
+    expect(at("define gadget.watch @1 {\n}\n").labels).toEqual(["as"]);
+  });
+
   it("offers no target inside a scene or a body", () => {
     expect(at("scene start\n  override @1\nend\n").labels).not.toContain("gadget");
     expect(at("function play()\n  override @1\nend\n").labels).not.toContain("gadget");

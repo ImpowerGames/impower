@@ -123,7 +123,7 @@ describe("the built-in chat layout (I-3293)", () => {
     const { h } = await play(3);
     const thread = h.overlay.querySelector<HTMLElement>(".chatthread");
     expect(thread?.getAttribute("data-stream-stack"), h.overlay.innerHTML).toBe("bottom");
-    expect(chatSettings(h)).toEqual({ advance: "auto", pause: 0.4, replace: undefined, carry: 0, stack: "bottom", clear: false });
+    expect(chatSettings(h)).toEqual({ advance: "auto", pause: 0.4, replace: undefined, carry: 0, stack: "bottom" });
   });
 
   test("a story's own `layout chat` sets the thread's pacing", async () => {

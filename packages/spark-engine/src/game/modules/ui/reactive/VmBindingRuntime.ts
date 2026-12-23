@@ -71,6 +71,8 @@ export class VmBindingRuntime {
     }
   }
 
+  protected _traps = false;
+
   passingNil<T>(work: () => T): T {
     const outer = this._passesNil;
     this._passesNil = true;
@@ -100,7 +102,7 @@ export class VmBindingRuntime {
       return undefined;
     }
     const called = this.attempt(what, () =>
-      this._port.vm().callTracked(exprId, params.map((name) => argumentOf(env?.[name]))),
+      this._port.vm().callTracked(exprId, params.map((name) => argumentOf(env?.[name])), { trapped: this._traps }),
     );
     if (called?.ok) {
       this.noteReads(called.reads);
@@ -183,6 +185,16 @@ export class VmBindingRuntime {
 
   quietly<T>(read: () => T): { value: T; failed: boolean } {
     return this._quiet.read(read);
+  }
+
+  trapped<T>(read: () => T): { value: T; failed: boolean } {
+    const outer = this._traps;
+    this._traps = true;
+    try {
+      return this.quietly(read);
+    } finally {
+      this._traps = outer;
+    }
   }
 
   withoutChanges<T>(work: () => T): T {

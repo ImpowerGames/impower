@@ -1401,6 +1401,7 @@ export class ProgramStory {
     fnValue: AbstractValue,
     args: AbstractValue[],
     counted = true,
+    maxSteps = 100000,
   ): {
     ok: boolean;
     values: AbstractValue[];
@@ -1418,7 +1419,7 @@ export class ProgramStory {
           errorMessage: "pcall: variable pointer references unresolved variable",
         };
       }
-      return this.CallLuauFunctionProtected(resolved, args, counted);
+      return this.CallLuauFunctionProtected(resolved, args, counted, maxSteps);
     }
 
     const state = this._state;
@@ -1465,7 +1466,7 @@ export class ProgramStory {
           for (let i = 0; i < callArgs.length; i++) state.PopEvaluationStack();
           const callHandler = readMetamethod(this, fnValue, "__call");
           if (callHandler != null && !(callHandler instanceof NullValue)) {
-            return this.CallLuauFunctionProtected(callHandler, [fnValue, ...args], this.countsMetamethods);
+            return this.CallLuauFunctionProtected(callHandler, [fnValue, ...args], this.countsMetamethods, maxSteps);
           }
           return {
             ok: false,
@@ -1493,7 +1494,6 @@ export class ProgramStory {
       }
       this.EnterFunction(target, counted);
 
-      const MAX_STEPS = 100000;
       const firstStep = this.stepCount;
       while (
         state.callStack.elements.length > suspended.depth &&
@@ -1515,7 +1515,7 @@ export class ProgramStory {
           errs.length = savedErrorCount;
           break;
         }
-        if (this.stepCount - firstStep > MAX_STEPS) {
+        if (this.stepCount - firstStep > maxSteps) {
           trappedError =
             "pcall: callback exceeded step limit (possible infinite loop)";
           break;

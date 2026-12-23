@@ -3,7 +3,6 @@ import type { ImageState } from "../types/ImageState";
 
 export interface LoadedPictures {
   image?: Record<string, ImageState[]>;
-  pictureCleared?: string[];
 }
 
 export class EmptiedPictures {
@@ -19,12 +18,12 @@ export class EmptiedPictures {
     loaded: LoadedPictures,
     pathOf: (el: Element) => string | undefined,
     targetsOf: (target: string) => readonly Element[],
+    cleared: (el: Element) => boolean,
   ): Set<Element> {
     const found = new Set<Element>();
     if (ownPaths.size === 0) {
       return found;
     }
-    const cleared = new Set(loaded.pictureCleared ?? []);
     const redrawn = new Set(
       Object.entries(loaded.image ?? {}).flatMap(([target, events]) =>
         events?.some((event) => event.assets?.length) ? targetsOf(target) : [],
@@ -32,7 +31,7 @@ export class EmptiedPictures {
     );
     const visit = (el: Element) => {
       const path = pathOf(el) ?? "";
-      if (this._emptied.has(el) && ownPaths.has(path) && (!redrawn.has(el) || cleared.has(path))) {
+      if (this._emptied.has(el) && ownPaths.has(path) && (!redrawn.has(el) || cleared(el))) {
         found.add(el);
       }
       el.children.forEach(visit);

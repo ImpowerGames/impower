@@ -295,7 +295,7 @@ export class ProgramMaterializer<
     program.definitionLayers = this._definitionLayers.build(
       this._host.builtinDefinitionLayers(),
       definitionLayers,
-      amendments.flatMap(({ layers }) => layers ?? []),
+      amendments.flatMap(({ layers }) => (layers ? [layers] : [])),
       commit,
     );
     this.recordTimedPass(program, "context", "buildContext", passSummaries, () =>
