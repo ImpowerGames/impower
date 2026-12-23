@@ -333,14 +333,14 @@
     "print": {
       "arity": "variadic"
     },
+    "warn": {
+      "arity": "variadic"
+    },
     "display": {
       "arity": "variadic"
     },
     "__unjoined": {
       "arity": 0
-    },
-    "log": {
-      "arity": "variadic"
     },
     "setmetatable": {
       "arity": 2,

@@ -54,7 +54,7 @@
   },
   "packages/spark-web-player/src/GamePlayerController.ts": {
     "max-lines": 4269,
-    "max-lines-per-function": 225,
+    "max-lines-per-function": 218,
     "complexity": 87
   },
   "packages/spark-web-player/src/SparkWebPlayer.tsx": {
