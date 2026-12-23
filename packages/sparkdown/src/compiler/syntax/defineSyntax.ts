@@ -211,6 +211,10 @@ export function isDefineMember(child: SyntaxNodeLike): boolean {
   return DEFINE_MEMBERS.has(child.name) && !isAnonymousFunction(child);
 }
 
+export function endsPropertyValue(child: SyntaxNodeLike): boolean {
+  return isDefineMember(child) || VALUE_ENDS.has(child.name) || REASSIGNMENT_NAMES.has(child.name);
+}
+
 export function isDefineStatementStart(child: SyntaxNodeLike, lineOf: (pos: number) => number): boolean {
   if (child.name === "LuauFunctionDefinition") return isAnonymousFunction(child);
   if (child.name === "LuauMethodDefinition") return isDefineMethodCall(child, lineOf);
@@ -330,7 +334,7 @@ export function readsDefineProperty(property: SyntaxNodeLike): boolean {
     }
   }
   if (!lineBreak) return false;
-  for (let next = property.nextSibling; next && !isDefineMember(next) && !VALUE_ENDS.has(next.name); next = next.nextSibling) {
+  for (let next = property.nextSibling; next && !endsPropertyValue(next); next = next.nextSibling) {
     if (!PROPERTY_VALUE_TRIVIA.has(next.name) && !next.name.endsWith("Comment")) return true;
   }
   return false;

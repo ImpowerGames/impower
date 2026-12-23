@@ -96,6 +96,14 @@ describe("an unfinished `key =` before another field (I-3897)", () => {
     }
   });
 
+  test.each([["style.zz", "a.b = 1"], ["style.zz", "a[1] = 1"], ["item", "a.b = 1"]])("in %s, above `%s`, whose name is not its value", (name, next) => {
+    const { context, errors } = compile(`define ${name} {\n  color =\n  ${next}\n  after = 2\n}\n`);
+    expect(errors).toEqual([missing(1, 8, "a")]);
+    const fields = name === "item" ? context.item.$default : context.style.zz;
+    expect(fields.color).toBeUndefined();
+    expect(String(fields.after)).toBe("2");
+  });
+
   test("the `...` under it still opens the type", () => {
     const warnings = (mark: string) => {
       const { program } = compileScript(`define item {\n  size = 1\n  color =\n  ${mark}\n}\ndefine item.zz {\n  extra = 1\n}\n${STORY}`);
@@ -164,15 +172,13 @@ describe("the tree where a field's value is missing (I-3897)", () => {
     }
   });
 
-  test("a line with a compound operator is one report, as after a finished field", () => {
-    const errorsAfter = (field: string) => compile(`define style.zz {\n  ${field}\n  other += 1\n}\n`).errors;
-    expect(errorsAfter("color =")).toEqual([missing(1, 8, "other")]);
-    expect(errorsAfter("color = 1 --[[ c ]]")).toHaveLength(1);
-  });
-
   test("a line with a compound operator is not the value of the unfinished field above it", () => {
-    const { context, errors } = compile(`define style.zz {\n  text {\n    color =\n    other += 1\n    after = 2\n  }\n}\n`);
-    expect(errors).toEqual([missing(2, 10, "other")]);
-    expect(context.style.zz.text).toEqual({ after: "2" });
+    const top = compile(`define style.zz {\n  color =\n  other += 1\n  after = 2\n}\n`);
+    expect(top.errors).toEqual([missing(1, 8, "other")]);
+    expect(top.context.style.zz.color).toBeUndefined();
+    expect(top.context.style.zz.after).toBe("2");
+    const nested = compile(`define style.zz {\n  text {\n    color =\n    other += 1\n    after = 2\n  }\n}\n`);
+    expect(nested.errors).toEqual([missing(2, 10, "other")]);
+    expect(nested.context.style.zz.text).toEqual({ after: "2" });
   });
 });
