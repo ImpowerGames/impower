@@ -60,12 +60,22 @@ export type ConfigField =
       kind: "field";
       key: string;
       keySpan: SourceSpan;
+      keyInBrackets?: true;
       declared?: SourceSpan;
+      modifiersFrom?: number;
       line: SourceSpan;
       value: ConfigValue;
     }
   | { kind: "item"; line: SourceSpan; value: ConfigValue }
-  | { kind: "pending"; key: string; keySpan: SourceSpan; declared?: SourceSpan; line: SourceSpan };
+  | {
+      kind: "pending";
+      key: string;
+      keySpan: SourceSpan;
+      keyInBrackets?: true;
+      declared?: SourceSpan;
+      modifiersFrom?: number;
+      line: SourceSpan;
+    };
 
 export interface ConfigEvaluation {
   body: Record<string, unknown>;

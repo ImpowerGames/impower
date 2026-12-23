@@ -404,6 +404,9 @@ const saveHost = (
           }
         : null;
     },
+    get consoleOpen() {
+      return parts.planner.consoleOpen;
+    },
     get simulatedFrom() {
       return parts.planner.simulation !== "none"
         ? parts.planner.simulateFlow
@@ -436,8 +439,9 @@ const saveHost = (
     reportDiagnostics: (diagnostics) =>
       parts.runner.reportDiagnostics(diagnostics),
     reportUnsavable: (message) => internals.report(message, ErrorType.Error),
-    restoreStory: (ended, simulatedFrom) => {
+    restoreStory: (ended, simulatedFrom, consoleOpen) => {
       parts.runner.restoreEnding(ended);
+      parts.planner.consoleOpen = consoleOpen;
       if (simulatedFrom) {
         parts.planner.simulation = "success";
         parts.planner.simulateFlow = simulatedFrom;

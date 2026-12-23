@@ -20,10 +20,9 @@ import {
 } from "../../typecheck/luau/Ast";
 import { ERROR_NAME } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
+import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { alternatorScopesOf } from "../display/alternators";
 import { offsetAt } from "./luauAst";
-
-export const VARARGS_LOCAL_NAME = "__varargs$";
 
 const UNNAMED_BINDING = "_";
 

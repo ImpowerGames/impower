@@ -16,6 +16,7 @@ import { GamePreviewedMessage } from "../classes/messages/GamePreviewedMessage";
 import { GameShownBeatMessage } from "../classes/messages/GameShownBeatMessage";
 import { GameStartedMessage } from "../classes/messages/GameStartedMessage";
 import { GameSteppedMessage } from "../classes/messages/GameSteppedMessage";
+import { GameToggledConsoleMessage } from "../classes/messages/GameToggledConsoleMessage";
 import { ErrorType } from "../enums/ErrorType";
 import type { ProgramView } from "../program/ProgramView";
 import type { RoutePlanner } from "../route/RoutePlanner";
@@ -45,6 +46,7 @@ export interface ReporterParts {
   readonly beats: Pick<BeatPresenter, "noteError" | "recordsRun" | "stopAt">;
   readonly planner: Pick<
     RoutePlanner,
+    | "consoleOpen"
     | "noteError"
     | "previewRoute"
     | "replaying"
@@ -109,6 +111,10 @@ export class RunReporter {
 
   started(): void {
     this._host.connection.emit(GameStartedMessage.type.notification({}));
+    const { simulation, consoleOpen } = this._parts.planner;
+    if (simulation === "success" && consoleOpen !== undefined) {
+      this.toggledConsole(consoleOpen);
+    }
   }
 
   finished(ending: GameEnding): void {
@@ -196,6 +202,17 @@ export class RunReporter {
         ...(made ?? {}),
       }),
     );
+  }
+
+  toggledConsole(open: boolean): void {
+    const { beats, planner } = this._parts;
+    if (planner.replaying) {
+      planner.consoleOpen = open;
+    } else if (beats.recordsRun()) {
+      this._host.connection.emit(
+        GameToggledConsoleMessage.type.notification({ open }),
+      );
+    }
   }
 
   executed(params: GameExecutedParams = this.executedParams()): void {

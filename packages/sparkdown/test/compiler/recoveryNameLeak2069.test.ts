@@ -110,6 +110,7 @@ describe("a name the author left out (I-2069)", () => {
       expect(errorsWithRanges(program).map((error) => error.slice(error.indexOf(" ") + 1))).toEqual([
         expect.stringMatching(/^Expected identifier when parsing method name, got /),
       ]);
+      expect(!!program.chunks).toBe(true);
       expect(holdsRecoveryName(program)).toBe(false);
     }
     const text = `${declaration}function held:\nend\nscene start\n  : got {${read}}\n  done\nend\n`;
