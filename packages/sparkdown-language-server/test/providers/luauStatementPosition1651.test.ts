@@ -252,6 +252,51 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
   });
 });
 
+describe("Luau code inside a layout (I-1651)", () => {
+  const inLayout = (body: string) => `store gold = 5\nlayout hud {\n${body}\n}\n`;
+
+  test.each([
+    ["an empty interpolation in an element's text", '  text "{@1}"', VALUE],
+    ["an empty prop value", "  field #value={@1}", VALUE],
+    ["an `if` before its condition", "  if @1 then\n    text\n  end", VALUE],
+    ["a condition on its second line", "  if gold and\n    @1 then\n    text\n  end", VALUE],
+    ["an `elseif` before its condition", "  if gold then\n    text\n  elseif @1 then\n  end", VALUE],
+    ["a `for` before its iterator", "  for item in @1 do\n    text\n  end", VALUE],
+    ["a `match` before its subject", "  match @1 do\n    case 1\n      text\n  end", VALUE],
+    ["a `case` before its value", "  match gold do\n    case @1\n      text\n  end", VALUE],
+    ["an empty handler", '  button "a" @click={ @1 }', STATEMENT],
+    ["a handler's second statement", '  button "a" @click={\n    gold = 1\n    @1\n  }', STATEMENT],
+    ["a value a handler assigns", "  field @input={ gold = @1 }", VALUE],
+    ["a function in a handler", '  button "a" @click={ function() @1 end }', STATEMENT],
+  ])("%s offers the names in scope and the keywords that fit", (_place, body, expected) => {
+    const source = inLayout(body);
+    expect(labelsAt(source, { at: "1" })).toContain("gold");
+    expect(keywordsAt(source, "1")).toEqual(sorted(...expected));
+  });
+
+  test.each([
+    ["an `if` after its condition", "  if gold @1\n    text\n  end", ["and", "or", "then"]],
+    ["a `for` after its names", "  for item @1\n    text\n  end", ["in"]],
+    ["a `for` after its iterator", "  for item in gold @1\n    text\n  end", ["do"]],
+    ["a `match` after its subject", "  match gold @1\n    case 1\n      text\n  end", ["and", "do", "or"]],
+    ["an `if` in a handler", '  button "a" @click={ if gold @1 }', ["and", "or", "then"]],
+  ])("%s offers only the keywords that fit", (_place, body, expected) => {
+    expect(labelsAt(inLayout(body), { at: "1" }).sort()).toEqual(expected);
+  });
+
+  test.each([
+    ["an empty layout", "  @1"],
+    ["an `if` body", "  if gold then\n    @1\n  end"],
+    ["a line after an element in an `if` body", '  if gold then\n    text "x"\n    @1\n  end'],
+    ["an escaped brace in an element's text", '  text "\\{@1} {gold}"'],
+    ["an element's single-quoted text", "  text '{@1}'"],
+  ])("%s offers no names and no keywords", (_place, body) => {
+    const source = inLayout(body);
+    expect(labelsAt(source, { at: "1" })).not.toContain("gold");
+    expect(keywordsAt(source, "1")).toEqual([]);
+  });
+});
+
 describe("comments and strings in Luau code (I-577)", () => {
   const source = [
     "store gold = 5",

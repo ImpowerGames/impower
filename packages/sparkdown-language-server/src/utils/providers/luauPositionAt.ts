@@ -35,6 +35,11 @@ const FUNCTION_NODE = /^Luau(?:FunctionDefinition|MethodDefinition|FunctionTypeD
 const TYPE_DECLARATION_NODE = /^Luau(?:SparkdownExplicit)?DataTypeDeclaration$/;
 const EXPRESSION_NODE = /^(?:LuauSparkdownExplicitUntilCondition|ChoiceCondition|TextCommandArgument)$/;
 const STORY_CONDITION_NODE = /^LuauSparkdownExplicit(?:If|Loop)Condition$/;
+const EMPTY_BRACES_NODE = /^(?:Punctuation|StringCharacter|UnquotedString)$/;
+const LAYOUT_BRACES_NODE = /^(?:LuauElementContentStringInterpolated|LuauSparklePropAttribute)$/;
+const LAYOUT_BLOCK_NODE = /^LuauSparkleBlock(?:If|Elseif|For|Match|Case)$/;
+const LAYOUT_ENTRY_NODE = /^LuauSparkle(?:Element|BlockAssign)$/;
+const LAYOUT_HEADER_PART_NODE = /(?:Condition|CaseValue|_begin)$/;
 const STORY_CLOSED_BY_END_NODE = /^LuauSparkdown(?:IfBlock|DoBlock)$/;
 const STORY_REPEAT_NODE = /^LuauSparkdown(?:Explicit)?RepeatLoop$/;
 const STORY_CONTROL_NODE = /^LuauSparkdown(?:Explicit)?(?:IfBlock|ElseifBlock|ForLoop|WhileLoop|Loop)$/;
@@ -87,13 +92,37 @@ const storyUntilBefore = (node: SyntaxNode, read: Read): Region | undefined => {
   return read(from, from + "until".length) === "until" ? { from, to: node.to, kind: "story" } : undefined;
 };
 
+const layoutRegionAt = (stack: { node: SyntaxNode }[], offset: number, read: Read): Region | undefined => {
+  for (const [index, { node }] of stack.entries()) {
+    if (node.name === "LuauSparkleHandlerClosure") {
+      const braces = groupAround(node, "}", offset, read);
+      return braces && { ...braces, kind: "code" };
+    }
+    if (LAYOUT_ENTRY_NODE.test(node.name)) return undefined;
+    if (LAYOUT_BLOCK_NODE.test(node.name)) {
+      const from = textStart(node, read);
+      const inHeader =
+        stack.slice(0, index).some((part) => LAYOUT_HEADER_PART_NODE.test(part.node.name)) ||
+        !read(from, offset).includes("\n");
+      const to = Math.max(offset, stack[Math.max(0, index - 1)]!.node.to);
+      return inHeader ? { from, to, kind: "layoutHeader" } : undefined;
+    }
+  }
+  return undefined;
+};
+
+const inEmptyBraces = (stack: { node: SyntaxNode }[], offset: number, read: Read): boolean => {
+  const innermost = stack[0]!.node;
+  if (!EMPTY_BRACES_NODE.test(innermost.name) || read(offset - 1, offset + 1) !== "{}") return false;
+  if (innermost.name === "Punctuation") return innermost.to === offset;
+  return stack.some(({ node }) => LAYOUT_BRACES_NODE.test(node.name));
+};
+
 const regionAt = (tree: Tree, offset: number, read: Read, luauFile: boolean): Region | undefined => {
   const stack = getStack(tree, offset, -1);
   const innermost = stack[0]?.node;
   if (!innermost) return undefined;
-  if (innermost.name === "Punctuation" && innermost.to === offset && read(offset - 1, offset + 1) === "{}") {
-    return { from: offset, to: offset, kind: "group" };
-  }
+  if (inEmptyBraces(stack, offset, read)) return { from: offset, to: offset, kind: "group" };
   let region: Region | undefined;
   for (const [index, { node }] of stack.entries()) {
     const interpolation = INTERPOLATION_NODE.test(node.name) ? groupAround(node, "}", offset, read) : undefined;
@@ -120,6 +149,7 @@ const regionAt = (tree: Tree, offset: number, read: Read, luauFile: boolean): Re
     }
   }
   if (luauFile) return { from: 0, to: tree.length, kind: "code" };
+  if (stack.some(({ node }) => node.name === "LuauView")) return layoutRegionAt(stack, offset, read) ?? region;
   return region ?? storyUntilBefore(innermost, read);
 };
 
@@ -263,7 +293,8 @@ export const luauPositionAt = (
   reader.closeFinishedIfExpressions();
   const { slot, top, block } = reader;
   const { hasValue, last: endsBlock } = block;
-  const inStory = region.kind === "story" && block.owner === "file";
+  const inStory = (region.kind === "story" || region.kind === "layoutHeader") && block.owner === "file";
+  if (region.kind === "layoutHeader" && !inStory) return undefined;
 
   if (after[0] && after[0].from < offset) {
     if (TYPE_NAME_BEFORE.test(read(after[0].from, offset)) && !TYPE_NAME_DEFINED.test(read(offset, after[0].to))) {
