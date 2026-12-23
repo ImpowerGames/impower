@@ -101,7 +101,7 @@ const ELEMENT_DESCRIPTIONS: Readonly<Record<string, string>> = {
   figure: "A picture or a diagram together with its `caption`.",
   caption: 'The caption of a `figure`: `caption "The old map"`.',
 
-  form: "Groups the controls the player fills in together. `@submit` runs when they send the form, by pressing its button or Enter in a field.",
+  form: "Groups the controls the player fills in together. Each control keeps what they enter through its own `@input` or `@change`.",
   fieldset: "Groups related controls of a `form`. A `legend` written first names the group.",
   legend: 'The name of a `fieldset`: `legend "Difficulty"`.',
   foldout:

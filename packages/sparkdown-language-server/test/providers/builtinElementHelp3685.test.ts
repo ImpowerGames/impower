@@ -191,6 +191,33 @@ describe("hover on a builtin element", () => {
     }
   });
 
+  test(
+    "every event a description names is one an element can handle",
+    async () => {
+      const events = new Set<string>();
+      for (const name of grammarNames()) {
+        const hover = await hoverOn(`view main {\n  ${cursorIn(name)}\n}\n`);
+        for (const [, event] of hover!.value.matchAll(/@([a-z]+)/g)) {
+          events.add(event!);
+        }
+      }
+      expect(events).toContain("click");
+      const refusalsOf = (event: string) =>
+        Object.values(
+          compileProject(projectWith(`view main {\n  box @${event}={ local x = 1 }\n}\n`))
+            .diagnostics ?? {},
+        )
+          .flat()
+          .map(({ message }) => JSON.stringify(message))
+          .filter((message) => message.includes("Unrecognized event"));
+      expect(refusalsOf("nonsense")).toHaveLength(1);
+      for (const event of events) {
+        expect(refusalsOf(event), event).toEqual([]);
+      }
+    },
+    HANG_GUARD,
+  );
+
   test.each(["view", "layout", "component", "screen"])(
     "a nested element in a %s body is described",
     async (keyword) => {
