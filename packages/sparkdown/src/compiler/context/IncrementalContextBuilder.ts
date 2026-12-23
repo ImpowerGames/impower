@@ -13,7 +13,9 @@ import { evaluatedIn } from "../diagnostics/passWork";
 import type { PassWork } from "../types/diagnosticTypes";
 import { profile } from "../diagnostics/profile";
 import { setContextEntry } from "../syntax/contextEntries";
-import { inheritDefaults, isStructMap } from "./inheritDefaults";
+import type { DefinitionAmendment } from "../types/definitionTypes";
+import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget } from "./contextAmendments";
+import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 
 export type Context = { [type: string]: { [name: string]: any } };
 type Diagnostics = { [uri: string]: SparkDiagnostic[] };
@@ -30,6 +32,7 @@ export interface ContextSources {
   uri: string;
   seed: Context;
   cloneSeed: boolean;
+  written?: () => Context;
   files: readonly File[];
   definitions: Context | undefined;
   bindings: ReadonlyMap<string, DefineBinding> | undefined;
@@ -53,7 +56,10 @@ export interface ContextBuild {
   diagnostics: Diagnostics;
   collisions: AssetCollisions;
   revision: string;
+  definedEntries: DefinedEntries;
 }
+
+export type DefinedEntries = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 
 interface Held {
   inputs: readonly unknown[];
@@ -88,6 +94,8 @@ interface Memory {
   seed: Context;
   cloneSeed: boolean;
   contributions: readonly Context[];
+  amendments: readonly DefinitionAmendment[];
+  definedEntries: DefinedEntries;
   files: readonly File[];
   bindings: string;
   stripImageData: boolean;
@@ -117,6 +125,9 @@ const nextBuilderOrdinal = (): number => {
 
 const sameItems = (a: readonly unknown[], b: readonly unknown[]): boolean =>
   a.length === b.length && a.every((item, i) => item === b[i]);
+
+const sameEntries = (a: readonly unknown[], b: readonly unknown[]): boolean =>
+  a.length === b.length && a.every((entry, i) => sameContextEntry(entry, b[i]));
 
 const sameTable = (a: { [name: string]: any } | undefined, b: { [name: string]: any }): boolean => {
   if (!a) return false;
@@ -206,6 +217,7 @@ class Build {
 export class IncrementalContextBuilder {
   protected _memory?: Memory;
   protected _pending: Context[] = [];
+  protected _amendments: readonly DefinitionAmendment[] = [];
   protected _baseBuilds = 0;
   protected _revisionCounter = 0;
   protected _serialCounter = 0;
@@ -218,12 +230,19 @@ export class IncrementalContextBuilder {
     return this._baseBuilds;
   }
 
-  begin(): void {
+  begin(amendments: readonly DefinitionAmendment[] = []): void {
     this._pending = [];
+    this._amendments = amendments;
   }
 
   contribute(contribution: Context): void {
     this._pending.push(contribution);
+  }
+
+  written(): Context {
+    const draft: Context = {};
+    this.merge(new Build(undefined), draft, this._memory?.contributions ?? []);
+    return draft;
   }
 
   authored(context: object | undefined): Context | undefined {
@@ -242,6 +261,7 @@ export class IncrementalContextBuilder {
     memory: Memory | undefined,
     sources: ContextSources,
     contributions: readonly Context[],
+    amendments: readonly DefinitionAmendment[],
     bindings: string,
   ): memory is Memory {
     return (
@@ -252,8 +272,8 @@ export class IncrementalContextBuilder {
       memory.stripImageData === sources.stripImageData &&
       memory.bindings === bindings &&
       sameItems(memory.files, sources.files) &&
-      memory.contributions.length === contributions.length &&
-      memory.contributions.every((contribution, i) => sameContextEntry(contribution, contributions[i])) &&
+      sameEntries(memory.contributions, contributions) &&
+      sameEntries(memory.amendments, amendments) &&
       memory.definedReads.every(([type, name, keys, answer]) => definedAnswer(sources.definitions, type, name, keys) === answer)
     );
   }
@@ -261,6 +281,7 @@ export class IncrementalContextBuilder {
   protected buildBase(
     sources: ContextSources,
     contributions: readonly Context[],
+    amendments: readonly DefinitionAmendment[],
     bindings: string,
     memory: Memory | undefined,
     options: ContextBuildOptions,
@@ -268,10 +289,13 @@ export class IncrementalContextBuilder {
     profile("start", options.profilerId, "buildContextBase", sources.uri);
     this._baseBuilds += 1;
     const run = new Build(memory?.held);
-    const draft = this.seed(run, sources);
+    const draft = this.seed(run, sources, new Set(amendments.map(({ type }) => type)));
     this.merge(run, draft, contributions);
+    const definedEntries: Context = {};
+    const fromFiles = this.amend(run, draft, amendmentsByTarget(draft, amendments), amendedByAll, definedEntries);
     const beside = this.assets(run, draft, sources, memory);
     this.implicitImages(run, draft);
+    this.amend(run, draft, fromFiles, amendedFile);
     this.ancestors(run, draft, sources.bindings);
     this.defaults(run, draft);
     const base = this.keep(draft, memory?.base);
@@ -288,6 +312,8 @@ export class IncrementalContextBuilder {
       seed: sources.seed,
       cloneSeed: sources.cloneSeed,
       contributions,
+      amendments,
+      definedEntries,
       files: sources.files,
       bindings,
       stripImageData: sources.stripImageData,
@@ -303,20 +329,22 @@ export class IncrementalContextBuilder {
     };
   }
 
-  build(sources: ContextSources, options: ContextBuildOptions): ContextBuild {
+  build(given: ContextSources, options: ContextBuildOptions): ContextBuild {
+    const amendments = this._amendments;
+    const sources = { ...given, definitions: amendedDefinitions(given.definitions, amendments) };
     const { uri } = sources;
     profile("start", options.profilerId, "buildContext", uri);
     const memory = this.reuses() ? this._memory : undefined;
     const contributions = this._pending;
     const bindings = bindingsSignature(sources.bindings);
     let next: Memory;
-    if (this.canReuseMemory(memory, sources, contributions, bindings)) {
-      next = { ...memory, contributions };
+    if (this.canReuseMemory(memory, sources, contributions, amendments, bindings)) {
+      next = { ...memory, contributions, amendments };
       let keys = 0;
       for (const table of Object.values(memory.base)) keys += Object.keys(table ?? {}).length;
       options.work.reused += keys;
     } else {
-      next = this.buildBase(sources, contributions, bindings, memory, options);
+      next = this.buildBase(sources, contributions, amendments, bindings, memory, options);
     }
     const layer = this.layer(next.base, next, sources, options);
     if (options.commit) {
@@ -328,12 +356,15 @@ export class IncrementalContextBuilder {
       diagnostics: next.diagnostics,
       collisions: next.collisions,
       revision: `${this._token}:${next.revision}:${layer.serial}`,
+      definedEntries: next.definedEntries,
     };
   }
 
-  protected seed(run: Build, sources: ContextSources): Context {
+  protected seed(run: Build, sources: ContextSources, amendedTypes: ReadonlySet<string>): Context {
     const draft: Context = {};
-    for (const [type, structs] of Object.entries(sources.seed)) {
+    const written = amendedTypes.size > 0 ? sources.written?.() : undefined;
+    for (const [type, inherited] of Object.entries(sources.seed)) {
+      const structs = (amendedTypes.has(type) && written?.[type]) || inherited;
       if (sources.cloneSeed) ensureTable(draft, type);
       for (const [name, struct] of Object.entries(structs ?? {})) {
         setContextEntry(
@@ -376,6 +407,38 @@ export class IncrementalContextBuilder {
       );
       setContextEntry(draft, type, name, merged);
     }
+  }
+
+  protected amend(
+    run: Build,
+    draft: Context,
+    targets: ReturnType<typeof amendmentsByTarget>,
+    apply: typeof amendedByAll,
+    definedEntries: Context = {},
+  ): ReturnType<typeof amendmentsByTarget> {
+    const missing: ReturnType<typeof amendmentsByTarget> = new Map();
+    for (const [key, amendments] of targets) {
+      const { type, name } = amendments[0];
+      const existing = getContextEntry(draft, type, name);
+      if (!isStructMap(existing)) {
+        missing.set(key, amendments);
+        continue;
+      }
+      setContextEntry(definedEntries, type, name, existing);
+      setContextEntry(
+        draft,
+        type,
+        name,
+        run.value(
+          `amend:${key}`,
+          key,
+          [existing, ...amendments],
+          () => apply(existing, amendments),
+          sameContextEntry,
+        ),
+      );
+    }
+    return missing;
   }
 
   protected fileFacts(file: File) {

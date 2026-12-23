@@ -28,6 +28,7 @@ import {
 } from "../diagnostics/loweringDiagnostics";
 import { evaluatedIn, type PassWorkCounter } from "../diagnostics/passWork";
 import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
+import type { SparkleTrees } from "../types/sparkleTypes";
 import type { SparkdownDocument } from "../documents/SparkdownDocument";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import { BINDING_ID_PREFIX } from "../lower/sparkle/sparkleExpressions";
@@ -36,6 +37,7 @@ import type { DefinitionLayerByName } from "../types/definitionTypes";
 import type { File, SparkProgram } from "../types/programTypes";
 import type { ChunkRecord, FlowRun, FlowRunCache } from "./FlowRunCache";
 import { rebasedSparkleSpans, rebaseSparkleSpans } from "./rebaseSparkleSpans";
+import { amendmentDeclarationIn, type PlacedAmendment } from "./placedAmendments";
 import { resolveRunWrapper } from "./runLuauResolution";
 import type { StatementMemoCoordinator } from "./StatementMemoCoordinator";
 import {
@@ -325,39 +327,26 @@ function placeWeave(flow: Weave, params: PlaceBlockContentParams): void {
   }
 }
 
-function publishSparkleBlock(params: {
-  sparkle: NonNullable<CompiledBlock["sparkle"]>;
-  sparkleCollides: boolean;
-  lineNumberOffset: number;
-  recFrom: number;
-  commit: boolean;
-  sparkleSpanOffset: WeakMap<object, { line: number; from: number }>;
-  program: SparkProgram;
-}): void {
-  const {
-    sparkle,
-    sparkleCollides,
-    lineNumberOffset,
-    recFrom,
-    commit,
-    sparkleSpanOffset,
-    program,
-  } = params;
+function placedSparkleTrees(
+  sparkle: SparkleTrees,
+  recFrom: number,
+  lineNumberOffset: number,
+  { commit, sparkleSpanOffset }: Pick<ChunkPassContext, "commit" | "sparkleSpanOffset">,
+): SparkleTrees {
   const stamped = sparkleSpanOffset.get(sparkle) ?? { line: 0, from: 0 };
   const deltaLines = lineNumberOffset - stamped.line;
   const deltaFrom = recFrom - stamped.from;
-  let publishedSparkle = sparkle;
-  if (deltaLines !== 0 || deltaFrom !== 0) {
-    if (commit) {
-      rebaseSparkleSpans(sparkle, deltaLines, deltaFrom);
-      sparkleSpanOffset.set(sparkle, { line: lineNumberOffset, from: recFrom });
-    } else {
-      publishedSparkle = rebasedSparkleSpans(sparkle, deltaLines, deltaFrom);
-    }
-  }
+  if (deltaLines === 0 && deltaFrom === 0) return sparkle;
+  if (!commit) return rebasedSparkleSpans(sparkle, deltaLines, deltaFrom);
+  rebaseSparkleSpans(sparkle, deltaLines, deltaFrom);
+  sparkleSpanOffset.set(sparkle, { line: lineNumberOffset, from: recFrom });
+  return sparkle;
+}
+
+function publishSparkleTrees(sparkle: SparkleTrees, program: SparkProgram): void {
   for (const kind of ["views", "screens", "components"] as const) {
-    const trees = publishedSparkle[kind];
-    if (trees && !sparkleCollides) {
+    const trees = sparkle[kind];
+    if (trees) {
       program.sparkle ??= {};
       program.sparkle[kind] ??= {};
       Object.defineProperties(
@@ -425,6 +414,7 @@ function reportStatementDiagnostics(
 export interface StoryContributions {
   readonly context: Record<string, any>[];
   readonly definitionLayers: DefinitionLayerByName[];
+  readonly amendments: PlacedAmendment[];
 }
 
 export interface ChunkPassContext {
@@ -647,6 +637,18 @@ function placeChunkContent(
   });
 }
 
+function contributeAmendment(ctx: ChunkPassContext, rec: ChunkRecord, lineNumberOffset: number): void {
+  const { amendment, content } = rec.block;
+  if (!amendment || ctx.injectingPrelude) return;
+  const { record, layers, sparkle } = amendment;
+  ctx.contributions.amendments.push({
+    record,
+    layers,
+    declaration: amendmentDeclarationIn(content),
+    sparkle: sparkle && placedSparkleTrees(sparkle, rec.from, lineNumberOffset, ctx),
+  });
+}
+
 export function processChunkRecord(
   ctx: ChunkPassContext,
   rec: ChunkRecord,
@@ -711,16 +713,10 @@ export function processChunkRecord(
     ctx.contributions.definitionLayers.push(definitionLayers);
   }
   if (sparkle && !ctx.injectingPrelude) {
-    publishSparkleBlock({
-      sparkle,
-      sparkleCollides,
-      lineNumberOffset,
-      recFrom: rec.from,
-      commit: ctx.commit,
-      sparkleSpanOffset: ctx.sparkleSpanOffset,
-      program: ctx.program,
-    });
+    const placed = placedSparkleTrees(sparkle, rec.from, lineNumberOffset, ctx);
+    if (!sparkleCollides) publishSparkleTrees(placed, ctx.program);
   }
+  contributeAmendment(ctx, rec, lineNumberOffset);
   if (defaultDefinitions && !ctx.injectingPrelude) {
     for (const [type, struct] of Object.entries(defaultDefinitions)) {
       ctx.state.defaultDefinitions ??= {};
