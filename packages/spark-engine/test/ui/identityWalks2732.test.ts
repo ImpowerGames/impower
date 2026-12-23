@@ -147,7 +147,7 @@ describe("every route that mounts an element from a node gives it the node's pat
         ? `    dropdown.probe_dropdown #clear {\n      option.probe_option #clear "A" #value="a"\n    }`
         : `    ${tag}.probe_${tag} #clear "Label"`,
     );
-    const h = createHarness(`view textbox {\n  textbox {\n${lines.join("\n")}\n    box.probe_box #clear { text }\n  }\n}\n\nscene start\n  Hello.\nend\n`);
+    const h = createHarness(`layout textbox {\n  textbox {\n${lines.join("\n")}\n    box.probe_box #clear { text }\n  }\n}\n\nscene start\n  Hello.\nend\n`);
     await h.ready;
     expect(h.errors).toEqual([]);
     const ui: any = h.game.module.ui;

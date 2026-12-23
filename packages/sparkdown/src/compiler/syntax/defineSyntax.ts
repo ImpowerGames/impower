@@ -17,7 +17,20 @@ import { REASSIGNMENT_NAMES, UNREAD_TOKENS } from "./ruleNames";
 
 const DEFINE_MEMBER_CONTENT =nodeNameSet(["LuauDefine_content", "LuauDefineBody_content"]);
 
-export const OWN_KEYWORD_KINDS: ReadonlySet<string> = new Set(["view", "component", "screen"]);
+export const OWN_KEYWORD_KINDS: ReadonlySet<string> = new Set(["view", "layout", "component", "screen"]);
+
+const OWN_KEYWORD_NODES: Readonly<Record<string, string>> = {
+  LuauView: "LuauViewKeyword",
+  LuauScreen: "LuauScreenKeyword",
+  LuauComponent: "LuauComponentKeyword",
+};
+
+export const isOwnKeywordDeclaration = (name: string): boolean => Object.hasOwn(OWN_KEYWORD_NODES, name);
+
+export const ownKeywordNode = (declaration: SyntaxNodeLike): SyntaxNodeLike | undefined =>
+  isOwnKeywordDeclaration(declaration.name)
+    ? getDescendent(OWN_KEYWORD_NODES[declaration.name]!, declaration)
+    : undefined;
 
 export type ConfigDefineKind = "style" | "animation" | "theme" | "framing" | "morph" | "texteffect";
 
@@ -202,6 +215,27 @@ export function isDefineStatementStart(child: SyntaxNodeLike, lineOf: (pos: numb
   return DEFINE_STATEMENT_STARTS.has(child.name) || REASSIGNMENT_NAMES.has(child.name) || UNREAD_TOKENS.has(child.name);
 }
 
+export function dottedKeyNodes(statement: SyntaxNodeLike): SyntaxNodeLike[] | null {
+  if (!REASSIGNMENT_NAMES.has(statement.name)) return null;
+  const path = getDescendent("LuauAccessPath", statement as LinkedNode);
+  const content = path ? findChildByName(path, "LuauAccessPath_content") : null;
+  const keys: SyntaxNodeLike[] = [];
+  for (let part = content?.firstChild ?? null; part; part = part.nextSibling) {
+    if (part.name !== "LuauAccessPart") continue;
+    const holder = part.firstChild?.name;
+    const nameNode = holder === "LuauVariable" ? "LuauVariableName" : holder === "LuauPropertyAccessor" ? "LuauPropertyName" : null;
+    const key = nameNode ? getDescendent(nameNode, part as LinkedNode) : null;
+    if (!key) return null;
+    keys.push(key);
+  }
+  return keys.length > 1 ? keys : null;
+}
+
+export const LIST_ITEM = "";
+
+export const nestedBlocks = (keys: readonly string[], inner: string): string =>
+  keys.reduceRight((inside, key) => (key === LIST_ITEM ? `{ ${inside} }` : `${key} { ${inside} }`), inner);
+
 export function readsDefineStatement(start: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
   return !finishesReadLine(start, read);
 }
@@ -303,8 +337,8 @@ export function readsDefineProperty(property: SyntaxNodeLike): boolean {
 const PROPERTY_OPERATORS: ReadonlySet<string> = new Set(["LuauAssignmentOperator", "LuauPropertyColonOperation_begin"]);
 
 const READ_ELSEWHERE = nodeNameSet([
-  "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineBlockAssignment", "LuauDefineKeywordKey", "LuauAccessModifier",
-  "LuauHyphenatedKeyAssignment",
+  "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineBlockAssignment", "LuauDefineKeywordKey", "LuauDeclareModifier",
+  "LuauAccessModifier", "LuauHyphenatedKeyAssignment",
 ]);
 
 const PROPERTY_VALUE_TRIVIA = nodeNameSet([

@@ -832,6 +832,10 @@ export class CompilerWorkspace {
         definitions: Record<string, any> | undefined,
         program: SparkProgram,
       ) => workspace.contextSources(definitions, program),
+      builtinDefinitionLayers: () =>
+        workspace.config.useBuiltinsPrelude
+          ? workspace._prelude.compiled().definitionLayers
+          : undefined,
     };
   }
 

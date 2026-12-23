@@ -12,7 +12,7 @@ export const BRACE_CHAPTERS = [
   "ControlFlow.md",
   "Components.md",
   "Widgets.md",
-  "Views.md",
+  "Layouts.md",
   "StyleProps.md",
   "AnimationTheme.md",
   "Loading.md",
@@ -59,14 +59,14 @@ export function guideExamples(chapter: string): GuideExample[] {
 }
 
 const TOP_LEVEL =
-  /^(view|component|style|animation|theme|screen|store|scene|function|define|morph|framing)\b/m;
+  /^(view|layout|component|style|animation|theme|screen|store|scene|function|define|morph|framing)\b/m;
 
 export function isViewFragment(code: string): boolean {
   if (TOP_LEVEL.test(code)) return false;
   return !/^(\[\[|->|<-|---)/m.test(code);
 }
 
-const WRAP_OPEN = "view guide_example {\n  box {\n";
+const WRAP_OPEN = "layout guide_example {\n  box {\n";
 const WRAP_CLOSE = "  }\n}\n";
 const WRAP_INDENT = "    ";
 

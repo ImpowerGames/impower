@@ -10,13 +10,13 @@ const LAYOUTS = `define style.panel {
   (@hide) { opacity = 0, transition_duration = "1500ms" }
 }
 
-view styled {
+layout styled {
   panel {
     text "Styled"
   }
 }
 
-view outgoing {
+layout outgoing {
   panel {
     text "Outgoing"
   }

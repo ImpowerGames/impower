@@ -23,7 +23,7 @@ describe("the compiled prelude is the only source of the builtin values the modu
     const game = gameWithPrelude((prelude) =>
       replaceOnce(
         replaceOnce(prelude, "predict_distance = 32", "predict_distance = 7"),
-        /^\s*loading_transition = "fade"\s*$/m,
+        /^\s*declare loading_transition = "fade"\s*$/m,
         "",
       ),
     );
@@ -34,7 +34,7 @@ describe("the compiled prelude is the only source of the builtin values the modu
   test("a removed or invalid assets number reads as 0, the value builtins.sd documents as off", () => {
     const game = gameWithPrelude((prelude) =>
       replaceOnce(
-        replaceOnce(prelude, /^\s*beat_timeout = 8\s*$/m, ""),
+        replaceOnce(prelude, /^\s*declare beat_timeout = 8\s*$/m, ""),
         "load_timeout = 30",
         "load_timeout = -1",
       ),
@@ -47,8 +47,8 @@ describe("the compiled prelude is the only source of the builtin values the modu
     const game = gameWithPrelude((prelude) =>
       replaceOnce(
         prelude,
-        'fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical", text_cue = "speakerparen" }',
-        'fallbacks = { layer = "backdrop" }',
+        /declare fallbacks {[^}]*}/,
+        'declare fallbacks { layer = "backdrop" }',
       ),
     );
     const interpreter = game.module.interpreter;

@@ -25,7 +25,7 @@ describe("input widget labels", () => {
   test("a slider's content renders as a label around the control", async () => {
     const h = createHarness(
       `store volume = 80
-view settings {
+layout settings {
   slider "Master Volume" #min=0 #max=100 #value={volume}
 }
 `,
@@ -44,7 +44,7 @@ view settings {
   test("a checkbox's content renders as a label after the box", async () => {
     const h = createHarness(
       `store music_muted = false
-view settings {
+layout settings {
   checkbox "Mute Music" #checked={music_muted}
 }
 `,
@@ -62,7 +62,7 @@ view settings {
   test("bound label content follows the store", async () => {
     const h = createHarness(
       `store who = "Ada"
-view settings {
+layout settings {
   switch "Notify {who}"
 }
 `,
@@ -84,7 +84,7 @@ view settings {
   test("a widget without content renders the bare control", async () => {
     const h = createHarness(
       `store volume = 80
-view settings {
+layout settings {
   slider #value={volume}
 }
 `,
@@ -99,7 +99,7 @@ view settings {
   test("hiding a labelled widget hides its label too", async () => {
     const h = createHarness(
       `store shown = true
-view settings {
+layout settings {
   slider "Private volume" #displayed={shown} #value=5
 }
 `,
@@ -147,7 +147,7 @@ function shown()
   calls = calls + 1
   return flag
 end
-view settings {
+layout settings {
   slider "Volume" #displayed={shown()} #value=40
 }
 `,
@@ -181,7 +181,7 @@ view settings {
   test("a widget that is not interactable is so as a whole", async () => {
     const h = createHarness(
       `store locked = true
-view settings {
+layout settings {
   checkbox "Locked checkbox" #interactable={not locked}
 }
 `,
@@ -215,7 +215,7 @@ view settings {
     const h = createHarness(
       `store locked = false
 store muted = false
-view settings {
+layout settings {
   checkbox "Mute Music" #interactable={not locked} #checked={muted} @change={ muted = event.checked }
   checkbox #checked={muted} @change={ muted = event.checked }
 }
@@ -253,7 +253,7 @@ view settings {
   test("only the ui marks a labelled widget's control", async () => {
     const h = createHarness(
       `store flag = "yes"
-view settings {
+layout settings {
   checkbox "Labelled"
   checkbox
   box "Author box" #data_widget_control="yes" #data_other="kept"
@@ -303,7 +303,7 @@ view settings {
     const h = createHarness(
       `store show = true
 store volume = 80
-view settings {
+layout settings {
   if show then
     slider "Volume" #value={volume} @input={ volume = event.value }
   end
@@ -326,7 +326,7 @@ view settings {
     const h = createHarness(
       `store show = true
 store n = 0
-view settings {
+layout settings {
   if show then
     row {
       button "Bump" @click={ n = n + 1 }
@@ -348,7 +348,7 @@ view settings {
   test("a labelled widget's order and growth place its label in the row", async () => {
     const h = createHarness(
       `store first = 2
-view settings {
+layout settings {
   row {
     slider "A" #order={first} #grow=1 #value=20
     slider "B" #order=1 #value=80
@@ -382,7 +382,7 @@ view settings {
 
   test("every spelling of a placement prop places the label", async () => {
     const h = createHarness(
-      `view settings {
+      `layout settings {
   column {
     checkbox "A" #self_align=end #position=absolute #i_l=40 #m_t=8
     checkbox "B" #align_self=end #left=40 #margin_top=8
@@ -416,7 +416,7 @@ view settings {
   test("a placement prop keeps its transition on the label", async () => {
     const h = createHarness(
       `store offset = 0
-view settings {
+layout settings {
   checkbox "Move me" #margin_left={offset} #transition_property="margin-left" #transition_duration="2s"
 }
 `,
@@ -438,7 +438,7 @@ view settings {
   test("a labelled widget's opacity, transforms, width and animation act on all of it", async () => {
     const h = createHarness(
       `store fade = 0.5
-view settings {
+layout settings {
   slider "Styled" #opacity={fade} #rotate="5deg" #scale=2 #width="40%" #animation="spin 1s" #value=5
 }
 `,
@@ -475,7 +475,7 @@ view settings {
       `define style.concealed {
   displayed = false
 }
-view settings {
+layout settings {
   slider.concealed "Secret volume" #value=5
 }
 `,
@@ -494,7 +494,7 @@ view settings {
 
   test("a labelled widget is found by its name", async () => {
     const h = createHarness(
-      `view settings {
+      `layout settings {
   checkbox.big "Big box"
 }
 `,
@@ -512,7 +512,7 @@ view settings {
 
   test("a widget's name finds it labelled or bare alike", async () => {
     const h = createHarness(
-      `view settings {
+      `layout settings {
   column {
     slider "Named volume" #value=50
     slider #value=50
@@ -535,7 +535,7 @@ view settings {
   test("style props act on the widget; attributes, bindings and write-back on the control", async () => {
     const h = createHarness(
       `store volume = 80
-view settings {
+layout settings {
   slider "Master Volume" #min=0 #max=100 #value={volume} #background_color="red" #margin_bottom=18 @input={ volume = event.value }
 }
 `,

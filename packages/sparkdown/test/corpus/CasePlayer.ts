@@ -314,7 +314,7 @@ export class CasePlayer {
 
   protected callTracked(step: StepOf<"callTracked">): RecordOf<"callTracked"> {
     const name = this.refNamer(step.as);
-    const called = this.vm.callTracked(step.name, step.args.map(this.argument));
+    const called = this.vm.callTracked(step.name, step.args.map(this.argument), { trapped: step.trapped });
     if (called.ok) {
       const reads = this.deps(called.reads);
       return {
@@ -651,7 +651,9 @@ export class CasePlayer {
       standing: this.standing(result.standing),
       ...this.callFields(result),
       ...(breakpoints !== undefined || options?.watches === "check" ? { breaks: result.breaks.map(this.break) } : {}),
-      ...(options?.recordExecuted ? { executed: result.executed.map(this.position) } : {}),
+      ...(options?.recordExecuted
+        ? { executed: result.executed.map(this.position), instructionStarts: result.instructionStarts }
+        : {}),
       ...(options?.recordBeatAddresses ? { beatAddresses: result.beatAddresses.map(this.position) } : {}),
     };
   }

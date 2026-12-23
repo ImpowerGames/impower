@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 const MAIN = "file:///proj/main.sd";
 
-const VIEWS = `view hud {
+const VIEWS = `layout hud {
   frame {
     text "HUD"
   }

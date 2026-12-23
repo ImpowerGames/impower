@@ -1,4 +1,4 @@
-import { KEYFRAMES_MIXED_CODE } from "../types/diagnosticTypes";
+import { IGNORED_LIST_FIELD_CODE, KEYFRAMES_MIXED_CODE } from "../types/diagnosticTypes";
 import type { DerivedTable, GroupValidator, LocalSyntaxRule, ProjectCheck, ScriptRule, StatementValidator } from "./contracts";
 import { REFERENCE_VALIDATOR } from "./referenceValidator";
 import { CHARACTER_ALIAS_TABLE, CHARACTER_NAME_OWNERS } from "./tables/characterNames";
@@ -22,6 +22,7 @@ import { AT_RULE_LISTS, BREAKPOINTS } from "./statement/atRuleLists";
 import { CLEAR_ANIMATIONS } from "./statement/clearAnimations";
 import { CLEAR_TARGETS } from "./statement/clearTargets";
 import { DEFINE_KINDS } from "./statement/defineKinds";
+import { DEFINITION_PROPERTIES } from "./statement/definitionProperties";
 import { MORPH_CLAUSES } from "./statement/morphClauses";
 import { PICTURE_CYCLES, PICTURE_DEFINES, PICTURE_LOOK, PICTURE_LOOK_FINDINGS, PICTURE_REFERENCES, PICTURE_VOCABULARY } from "./statement/pictureLooks";
 import { ENTRY_TEMPLATES, VIEW_VARIANT_CLAIMS, VIEW_VARIANT_LIMITS, SPEAKER_NAMES, VARIANT_VIEWS } from "./project/viewChecks";
@@ -40,6 +41,7 @@ import { CUE_VARIANTS } from "./syntax/cueVariants";
 import { DIRECTIVE_ILLEGAL_CHAR, DIRECTIVE_SYNTAX, UNCLOSED_DIRECTIVE } from "./syntax/directiveSyntax";
 import { HYPHENATED_NAMES } from "./syntax/hyphenatedNames";
 import { MORPH_CLAUSE_FORM } from "./syntax/morphClauseForm";
+import { OPEN_MARK_IN_TABLE } from "./syntax/openMarkInTable";
 import { SELECTOR_SYNTAX } from "./syntax/selectorSyntax";
 import { SHOWING_POSITION } from "./syntax/showingPosition";
 import { SPARKLE_PROP_SYNTAX, SPARKLE_TREE_SYNTAX } from "./syntax/sparkleSyntax";
@@ -49,6 +51,7 @@ import { STRAY_CLAUSES } from "./syntax/strayClauses";
 import { UNNAMED_CLEAR } from "./syntax/unnamedClear";
 import { USING_LINE_FORM } from "./syntax/usingLineForm";
 import { KIND_REACHED, TYPES_OF_NAME } from "./tables/defineKinds";
+import { KNOWN_PROPERTIES, PROPERTY_PATHS, RECURSIVE_TYPES } from "./tables/definitionProperties";
 import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, VIEW_NAMED, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./tables/viewElements";
 import { CLEARS_NO_STREAM, IMAGE_HOLDERS, LINE_VIEW_HOLDS_ELEMENT, REACHED_COMPONENTS, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/viewTrees";
 import { PICTURE_SPEECH, SPEECH_MORPH } from "./tables/pictureSpeech";
@@ -63,6 +66,7 @@ export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   HEADER_TRAILING_TEXT,
   HYPHENATED_NAMES,
   MORPH_CLAUSE_FORM,
+  OPEN_MARK_IN_TABLE,
   SELECTOR_SYNTAX,
   SHOWING_POSITION,
   SPARKLE_PROP_SYNTAX,
@@ -92,6 +96,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   CLEAR_ANIMATIONS,
   CLEAR_TARGETS,
   DEFINE_KINDS,
+  DEFINITION_PROPERTIES,
   MORPH_CLAUSES,
   PICTURE_DEFINES,
   PICTURE_REFERENCES,
@@ -110,7 +115,7 @@ export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY,
 export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES];
 
 export const PASS_SUPPRESSES: Readonly<Record<string, readonly string[]>> = {
-  validateMorphs: [KEYFRAMES_MIXED_CODE],
+  validateMorphs: [KEYFRAMES_MIXED_CODE, IGNORED_LIST_FIELD_CODE],
 };
 
 export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
@@ -131,6 +136,7 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   IMAGE_HOLDERS,
   IMAGE_OWNER,
   KIND_REACHED,
+  KNOWN_PROPERTIES,
   LAYER_NAME,
   VIEW_VARIANT_CLAIMS,
   VIEW_VARIANT_LIMITS,
@@ -141,6 +147,8 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   PICTURE_LOOK_FINDINGS,
   PICTURE_OWNERS,
   PICTURE_SPEECH,
+  PROPERTY_PATHS,
+  RECURSIVE_TYPES,
   REACHED_COMPONENTS,
   RESOLVED_SELECTOR,
   SCENE_DECLARED,

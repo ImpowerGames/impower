@@ -105,7 +105,7 @@ A table id or function id is good, which is to say it names its table or functio
 
 - While the story reaches the table or function.
 - From the operation that returned it until the script next runs, which is when the next `run`, `call`, `callTracked` or `textTracked` begins. It may be passed to that operation as an argument. So a list a binding built and returned can be read with `entries`, and handed to the next binding, though nothing in the story reaches it.
-- While a caller holds it. `holdRef` keeps one across any number of runs and `releaseRef` ends one hold. A caller holds what it keeps, as a view holds the items of a list it shows, and holds first what it passes to more than one call.
+- While a caller holds it. `holdRef` keeps one across any number of runs and `releaseRef` ends one hold. A caller holds what it keeps, as a layout holds the items of a list it shows, and holds first what it passes to more than one call.
 
 Outside these cases an id may be stale. When a VM reclaims what nothing reaches is its own concern, so whether such an id still answers differs between VMs and nothing depends on it. Every id goes stale when the story's tables are replaced (the table of ids above), whoever holds it, and that ends its holds.
 
@@ -215,7 +215,7 @@ Runs the story until it stops, and says why.
 | `callDepth` | no limit | the run stops with `depthLimit` once an instruction leaves the call stack deeper than this |
 | `history` | `"record"` | `"record"` keeps the start of the beat a run begins, which `captureBeat` and `toSave` give while the story is inside the beat, and records on the beat history the points the story rests at; `"skip"` does neither |
 | `tunnelAtBase` | `"error"` | what a tunnel return does when no caller is left on the stack: `"error"` raises an error, `"end"` ends the story, as a story started in the middle of a tunnel's body needs |
-| `recordExecuted` | `false` | fills `executed` |
+| `recordExecuted` | `false` | fills `executed` and `instructionStarts` |
 | `recordBeatAddresses` | `false` | fills `beatAddresses` |
 | `breakpoints` | none | the run stops once it has executed an instruction at one of these addresses |
 | `watches` | `"ignore"` | `"check"` stops the run once an instruction has assigned a watched variable; see [Debug](#debug) |
@@ -261,6 +261,7 @@ The rest of the result:
 | `breaks` | the breakpoints and watches the last instruction hit: `{ kind: "address", address }` for each breakpoint, in the order their instructions ran, and then `{ kind: "write", watch }` for each watch, in the order of the watch list. Empty unless the run asked for them |
 | `conditions` | each decision condition the run evaluated, in order: its `site` and the `value` it took, natural or forced. A choice's condition is listed whether or not it is marked a decision, a jump's only when it is |
 | `executed` | every address the run executed, in order |
+| `instructionStarts` | two lists, `executed` and `diagnostics`, with one entry each for every instruction of the story's own code the run executed, in order. The first is the index in the result's `executed` where the instruction's own address stands; the addresses after it, up to the next entry, are what a library function it called ran in the script it called back. A step at which the story runs out executes no address, and its entry is where the next address would stand. The second is how many of the result's `diagnostics` were raised before the instruction, so what the instruction raised runs from there to the next entry. Both are empty unless the run asked for `executed` |
 | `beatAddresses` | the addresses the run executed, each listed once its line is settled. An instruction the story runs after a line end, while it finds out whether the next line joins it, is held back until that is known: when the next line joins, it is listed with the beat it joined, and when it does not, with the beat that follows, by the run that settles it. What is held back is part of the story, so a snapshot holds it |
 | `draws` | how many times the run drew from the story's random generator |
 | `ambientReads` | how many times the run read something the story does not hold, so that running the same story again could answer differently: the host's time, clock or local time zone, and the identity `tostring` prints for a table or a function. The identity `textTracked` writes for a table is the one exception: it is not counted, as its section says. |
@@ -338,7 +339,7 @@ Assigns a global the value, copied in. The write is one the story could have mad
 
 Writes one field of a table in which the host publishes its own state to the script, as the engine does with `game.loading` and `game.ending`. `path`, a `HostFieldPath`, is a global's name followed by one or more field names; every name but the last is read as a table's own field, and the last names the field written. The value is copied in, and a `null` value removes the field.
 
-The write is the host's and not the story's. No snapshot records it, so restoring a snapshot does not undo it, the write summary does not count it, and a frozen table takes it. The changed set does record the table, so a view bound to it refreshes.
+The write is the host's and not the story's. No snapshot records it, so restoring a snapshot does not undo it, the write summary does not count it, and a frozen table takes it. The changed set does record the table, so a layout bound to it refreshes.
 
 The current VM differs. It copies a table into a snapshot or a save whole, so a snapshot or save it takes holds a host field's value as it stood. On the VM that wrote the field, the adapter writes the host's live value back after every restore and after every save checked, written or refused, so none of them undoes it there. A `loadSave` or `loadSaveValues` that succeeds replaces the story's tables, and the loaded tables hold the value the save held until the host writes the field again. The difference is one the exemption list of I-3011 carries: the current VM cannot tell the host's field from the story's when it copies a table without a change to how it copies snapshots, which the adapter does not make.
 
@@ -650,12 +651,21 @@ Declared in `VmReactive.ts`.
 
 `"on"` makes the VM record every global assigned and every table written in the changed set, and makes tracked calls record what they read. `"off"` stops both and empties the changed set.
 
-#### `callTracked(name, args)`
+#### `callTracked(name, args, options?)`
 
 Runs a function as `call` does, with two differences. Tables and functions cross by id: an `Argument` may pass one the VM holds, and one returned comes back as its id, not as a copy. And the result says what the call read.
 
 - **Returns:** `values`, each a `ValueRef`; `reads`, the names of the globals and the ids of the tables the call read, empty while change tracking is off; `diagnostics`, `conditions`, `draws` and `ambientReads`, as `call`. A reference to a scene or label returned as a value of its own comes back as text, as `call` gives it.
 - **Fails:** `unknownFunction`, `paused` and `raised`, each as `call` fails with it; and `staleArgument`, with the `index` of the first argument whose id is stale. Nothing has run then. A `raised` failure carries `reads` as well, what the call read before the error, so a caller evaluates the binding again when one of them changes.
+- **`options.trapped`:** `true` for a call whose error does not end the story. Left out or `false`, an error leaves the story `stopped`, as after `call`.
+
+A trapped call that raises nothing answers exactly as it would without the option. It takes no limit either. When the script raises an error the script does not catch itself:
+
+- The call fails with `raised`, with `reads`, `conditions`, `draws` and `ambientReads`, what the call did before the error. `diagnostics` holds the warnings raised before it and not the error, so the caller learns that the call raised and not the message. A caller that wants the message makes the call again without the option.
+- The story stands where it stood: `standing` gives the same `status`, `at`, `previous`, `restsAfter` and `callDepth`, the beat is the one it was, and a story that had ended keeps its ending. The next `run` goes on as if the call had not been made.
+- What the call wrote before the error stays written: a global it assigned and a table it wrote keep their new values and are in the changed set, and the draws it made from the story's random sequence are made. Nothing the script does is undone, as after an error `pcall` catches.
+
+A trapped call takes a function. For the name of a scene, which `callTracked` runs without the option, it fails with `unknownFunction`, and nothing has run.
 
 `reads.globals` follows what each read resolves to while the script runs, so every global whose assignment could change the result is listed:
 
@@ -679,9 +689,9 @@ A caller that evaluates several bindings for one element makes one tracked call 
 
 #### `textTracked(value)`
 
-Writes a value as text the way the story writes an interpolated `{value}`, which is the way Luau's `tostring` writes it: `nil`, `true` or `false`, a number in Luau's form, a string as itself, a function as `function: ` and its name, a table with a `__tostring` metamethod as the string or number the metamethod returns, and any other table as its identity. An identity is `table: 0x` and a number in lowercase hexadecimal, padded with zeros to eight digits. The VM numbers a table when it first writes that table's identity, whether for the script or for `textTracked`, from 1 in the order it does so, and the table keeps its number, so the first is `table: 0x00000001` in every VM. `value` is an `Argument`, so a table or function a tracked call returned passes by id. A `__tostring` metamethod runs as script, inside the operation, and its reads are tracked as a tracked call's are, so a view that shows a table writes it again when something its metamethod read changes. A scalar is written without running the script: it reads nothing and never fails.
+Writes a value as text the way the story writes an interpolated `{value}`, which is the way Luau's `tostring` writes it: `nil`, `true` or `false`, a number in Luau's form, a string as itself, a function as `function: ` and its name, a table with a `__tostring` metamethod as the string or number the metamethod returns, and any other table as its identity. An identity is `table: 0x` and a number in lowercase hexadecimal, padded with zeros to eight digits. The VM numbers a table when it first writes that table's identity, whether for the script or for `textTracked`, from 1 in the order it does so, and the table keeps its number, so the first is `table: 0x00000001` in every VM. `value` is an `Argument`, so a table or function a tracked call returned passes by id. A `__tostring` metamethod runs as script, inside the operation, and its reads are tracked as a tracked call's are, so a layout that shows a table writes it again when something its metamethod read changes. A scalar is written without running the script: it reads nothing and never fails.
 
-- **Returns:** `text`; `reads`, `diagnostics`, `conditions`, `draws` and `ambientReads`, as `callTracked`. The identity of a table is not counted as an ambient read, so a view that shows a table keeps its beat-only display; a later display may keep an identity that a rebuilt story would number differently. Running `__tostring` counts no visit, and neither does a metamethod that `__tostring` triggers, as in a tracked call.
+- **Returns:** `text`; `reads`, `diagnostics`, `conditions`, `draws` and `ambientReads`, as `callTracked`. The identity of a table is not counted as an ambient read, so a layout that shows a table keeps its beat-only display; a later display may keep an identity that a rebuilt story would number differently. Running `__tostring` counts no visit, and neither does a metamethod that `__tostring` triggers, as in a tracked call.
 - **Fails:** `paused`, as `call` fails with it, for a table or a function; `staleArgument`, with `index` 0, when the value's id is stale, and nothing has run then; and `raised`, with `reads`, when the metamethod raises or returns neither a string nor a number, which raises `'__tostring' must return a string`. The VM raises that error after the metamethod has returned, and `attempt to call a number value` (or the type it is) before a `__tostring` that cannot be called runs, so in both the diagnostic's `address` is `null`. When a script instruction writes the table instead, inside the metamethod or in a run or call, the `address` is that instruction's.
 
 #### `takeChanges()`
@@ -774,6 +784,14 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 **Alternative:** setters for breakpoints, the decision pause and the logs, as the hooks are fields today, which leaves the planner clearing and restoring the game's settings around a search. A result that always lists every executed address, which a shipped game pays for and never reads. A callback through the host for each instruction, which costs a crossing per instruction.
 
+### A run says where each instruction of the story starts
+
+**Decision:** a run that fills `executed` also fills `instructionStarts`, which divides `executed` and `diagnostics` by the instructions of the story's own code. It holds plain numbers.
+
+**Reason:** a caller that runs a whole line in one call still needs to know what belongs to the last instruction: the game reports that instruction's error before its warnings, and names the line the story stood on before it. The addresses alone do not say. A library function that calls the script back runs as part of one instruction, so `executed` lists what the script ran inside it beside what the story ran, and a recursive function that calls `table.sort` lists the address after the call before the outer call has returned. A function called through a variable may be the script's own, whose instructions are the story's, or the library's, whose callback is not, and both list the same addresses. The VM knows the division without work, since a run can stop at each one.
+
+**Alternative:** the caller dividing the list itself by following calls and returns through the program, which repeats the VM's rules in the engine, cannot tell the two calls through a variable apart, and would have to be right for every VM. Running one instruction at a time, which costs a call into the VM for each. An operation or an option of its own, which the lists do not need, since every caller that asks for `executed` can use them.
+
 ### How a restored ending reaches a resumed game
 
 **Decision:** the engine keeps the ending it shows, and the surface has no ending setter. The VM reports an ending once, in the `ended` stop of the run that ends the story. A snapshot and a save hold where the story stands, which for an ended story is nowhere, and no ending, so a story restored or loaded already stopped reports `ended` with an `ending` of `null`. The engine writes the ending beside the snapshot id in its checkpoint body and beside the save in its save data, as `SaveData.ending` holds it today, and reads it from there after `restore` and `loadSave`. A caller that hands such a story to another, as the game hands one to the planner's look-ahead, passes the ending with it as data.
@@ -834,9 +852,17 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 **Decision:** `callTracked` takes `Argument`s and returns `ValueRef`s, in both of which a table or a function is its id, and `entries` reads a table by id. `call` copies. An id is good while the story reaches what it names, from the operation that returned it until the script next runs, and for as long as the caller holds it with `holdRef`.
 
-**Reason:** a `for` region of a view keeps each item of the table it loops over, passes it to the bindings inside the loop and matches items across refreshes by which table each is (`UIModule.ts:5348-5370`). A copy would make every refresh rebuild every iteration, and a handler that changes its item would change a copy. The item can as well be a function, and the table can be one the binding has just built, which nothing in the story reaches. A VM that reclaims what the story no longer reaches needs to be told what a caller still keeps, which a JavaScript reference says today without being asked. A copy is still what a reader with no such need wants, and it is the form a recorded corpus step can hold, since an id means nothing in another VM.
+**Reason:** a `for` region of a layout keeps each item of the table it loops over, passes it to the bindings inside the loop and matches items across refreshes by which table each is (`UIModule.ts:5348-5370`). A copy would make every refresh rebuild every iteration, and a handler that changes its item would change a copy. The item can as well be a function, and the table can be one the binding has just built, which nothing in the story reaches. A VM that reclaims what the story no longer reaches needs to be told what a caller still keeps, which a JavaScript reference says today without being asked. A copy is still what a reader with no such need wants, and it is the form a recorded corpus step can hold, since an id means nothing in another VM.
 
-**Alternative:** copies everywhere, with the loop redesigned to address items by path. A table reference inside `Value`, which a map with the same keys could not be told from. An id that keeps its table until the caller releases it, which leaks every table a caller forgets. An id kept until the next `run`, which spares a caller the hold before a second call and lets a view that refreshes many times on one beat pile up every list its bindings built.
+**Alternative:** copies everywhere, with the loop redesigned to address items by path. A table reference inside `Value`, which a map with the same keys could not be told from. An id that keeps its table until the caller releases it, which leaks every table a caller forgets. An id kept until the next `run`, which spares a caller the hold before a second call and lets a layout that refreshes many times on one beat pile up every list its bindings built.
+
+### A trapped call does not end the story
+
+**Decision:** `callTracked` takes an option, `trapped`, with which an error the call raises is an answer and the story goes on from where it stands. It is off unless a caller asks for it.
+
+**Reason:** a layout reads some bindings of elements that are not on the page. An element with `#clear={card.brief}` inside `if card then` loses its text at a line where the value is true, whether or not the element shows at that line, as one with a written `#clear` does. While `card` is nil the element is hidden and its expression raises, which the author has guarded against and which is no error of theirs. Without the option that read would end the story with nothing on screen to say why. A binding of an element that shows still ends the story, so the option belongs to the call and not to the VM.
+
+**Alternative:** a snapshot before the call and a restore after a failure, which costs a capture for each such read, whether or not it raises, makes every table id stale at a restore, and undoes writes the caller has already seen in the changed set. Reading only what shows, which gives a hidden element with a live `#clear` another rule than one with a written mark. Compiling each such expression inside `pcall`, which puts the choice in the program, where the same expression is read both ways.
 
 ### The host's own fields are written apart from the story's
 
@@ -960,6 +986,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `stateIsPristine` | `Standing.untouched`, and `reseed` and `start` with a preset, which keep an untouched story's declared values. The current VM clears its flag on a write only when a global is assigned, so a field written into a table of an untouched story survives a preset start there. On the surface every write of the story's ends `untouched`, and the adapter holds that flag itself. |
 | `stepCount` | `RunResult.steps`. |
 | `stepLimit` | `RunOptions.steps` and `RunOptions.callbackSteps`, and the `stepLimit` stop in place of `StepLimitExceeded`. |
+| `currentStyledText` | `Beat.parts`. The styled text wrote each tag and directive as codes in its text, and `Beat.parts` holds each as a part of its own. |
 | `currentParts` | `Beat.parts`. |
 | `currentDisplayInstructions` | `Beat.display`. |
 | `currentChoices` | `choices` of a `choices` or `chose` stop. |

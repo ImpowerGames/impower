@@ -3,6 +3,7 @@ import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
 import { setStructField } from "../../../program/StructDefinition";
 import type { VariableLookup } from "../../syntax/contextEntries";
 import type { ConfigDefineKind } from "../../syntax/defineSyntax";
+import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { processLuauEscapes, stringLiteralValue, stripQuotes } from "../../syntax/literals";
 import {
   MORPH_LITERAL_KEYS,
@@ -35,7 +36,9 @@ import {
   type HeaderEntry,
   KEYFRAMES_KEY,
   keyframesFromPositionKeys,
+  type LooseEntry,
   newSource,
+  reportIgnoredFields,
   type SourceSpan,
   type StructSource,
 } from "./structSource";
@@ -46,15 +49,23 @@ export type ConfigValue =
       kind: "table";
       form: "block" | "table";
       fields: ConfigField[];
+      openKeys?: true;
       span: SourceSpan;
       open: number;
       close: number;
     };
 
 export type ConfigField =
-  | { kind: "field"; key: string; keySpan: SourceSpan; line: SourceSpan; value: ConfigValue }
+  | {
+      kind: "field";
+      key: string;
+      keySpan: SourceSpan;
+      declared?: SourceSpan;
+      line: SourceSpan;
+      value: ConfigValue;
+    }
   | { kind: "item"; line: SourceSpan; value: ConfigValue }
-  | { kind: "pending"; key: string; keySpan: SourceSpan; line: SourceSpan };
+  | { kind: "pending"; key: string; keySpan: SourceSpan; declared?: SourceSpan; line: SourceSpan };
 
 export interface ConfigEvaluation {
   body: Record<string, unknown>;
@@ -67,7 +78,7 @@ interface Evaluated {
   value: Record<string, unknown> | unknown[];
   headers: HeaderEntry[];
   hasArrayItems: boolean;
-  loose: { key: string; span: SourceSpan }[];
+  loose: LooseEntry[];
 }
 
 type ScalarReading = "typed" | "style" | "literal";
@@ -98,9 +109,6 @@ export const GLOBAL_NUMBERS: ReadonlyMap<string, number> = new Map([
 
 // value-level: an already-read string value, holding only a number
 export const NUMBER_TEXT = /^[-+]?(?:\d+(?:[.]\d*)?|[.]\d+)(?:[eE][-+]?\d+)?$/;
-
-// value-level: the already-read text of a keyframe key, naming its position
-const KEYFRAME_POSITION = /^(?:from|to|[-+]?(?:\d*[.])?\d+%)$/;
 
 export function evaluateConfigDefine(
   fields: ConfigField[],
@@ -269,8 +277,7 @@ function variableName(expr: AstExpr, reading: ScalarReading) {
 }
 
 function keyframeOffset(key: string): number | null {
-  // value-level: the already-read text of a keyframe key, naming its position
-  if (!KEYFRAME_POSITION.test(key)) return null;
+  if (!isKeyframePosition(key)) return null;
   if (key === "from") return 0;
   if (key === "to") return 1;
   return Number(key.slice(0, -1)) / 100;
@@ -342,7 +349,7 @@ function evaluateNamedField(
   state: {
     obj: Record<string, unknown>;
     headers: HeaderEntry[];
-    loose: { key: string; span: SourceSpan }[];
+    loose: LooseEntry[];
     source: StructSource;
   },
   defaults: unknown,
@@ -389,7 +396,7 @@ function evaluateNamedField(
   source.keys.set(key, keySpan);
   source.lines.set(key, line);
   source.values.set(key, field.value.span);
-  loose.push({ key, span: line });
+  loose.push({ key, keySpan, span: line });
 }
 
 function evaluate(
@@ -401,7 +408,7 @@ function evaluate(
 ): Evaluated {
   const obj: Record<string, unknown> = {};
   const headers: HeaderEntry[] = [];
-  const loose: { key: string; span: SourceSpan }[] = [];
+  const loose: LooseEntry[] = [];
   const source = newSource(containerLine);
   const literalItems = evalCtx.options.literalListKeys?.has(containerKey) ?? false;
   let arr: unknown[] | null = null;
@@ -415,6 +422,8 @@ function evaluate(
     }
   }
   const value = arr ?? obj;
+  const read = { value, headers, hasArrayItems: arr !== null, loose };
   evalCtx.sources.set(value, source);
-  return { value, headers, hasArrayItems: arr !== null, loose };
+  reportIgnoredFields(containerKey, read, source, evalCtx.ctx, evalCtx.diagnostics);
+  return read;
 }

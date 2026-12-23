@@ -11,7 +11,7 @@ async function render(src: string) {
 describe("a false boolean prop leaves the control usable", () => {
   test("input #disabled={false} is enabled", async () => {
     const h = await render(`store locked = false
-view main {
+layout main {
   input #disabled={locked}
 }
 `);
@@ -23,7 +23,7 @@ view main {
 
   test("textarea #readonly={false} is editable", async () => {
     const h = await render(`store locked = false
-view main {
+layout main {
   textarea #readonly={locked}
 }
 `);
@@ -34,7 +34,7 @@ view main {
 
   test("dropdown #disabled={false} is enabled", async () => {
     const h = await render(`store locked = false
-view main {
+layout main {
   dropdown #disabled={locked} {
     option "One"
     option "Two"
@@ -48,7 +48,7 @@ view main {
 
   test("option #disabled={false} is selectable", async () => {
     const h = await render(`store locked = false
-view main {
+layout main {
   dropdown {
     option "One" #disabled={locked}
   }
@@ -61,7 +61,7 @@ view main {
 
   test("input #disabled={true} is still disabled", async () => {
     const h = await render(`store locked = true
-view main {
+layout main {
   input #disabled={locked}
 }
 `);

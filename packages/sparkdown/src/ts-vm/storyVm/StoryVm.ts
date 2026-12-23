@@ -79,6 +79,7 @@ import type {
   ThreadInfo,
   TrackedCall,
   TrackedCallFailure,
+  TrackedCallOptions,
   TrackedText,
   TrackedTextFailure,
   Tracking,
@@ -1100,9 +1101,13 @@ export class StoryVm implements Vm {
     });
   }
 
-  callTracked(name: string, args: readonly Argument[]): TrackedCall | Failed<TrackedCallFailure> {
+  callTracked(
+    name: string,
+    args: readonly Argument[],
+    { trapped = false }: TrackedCallOptions = {},
+  ): TrackedCall | Failed<TrackedCallFailure> {
     return this.operate(() => {
-      const refused = this.refusedCall(name);
+      const refused = this.refusedCall(name, trapped);
       if (refused) {
         return fail(refused);
       }
@@ -1114,7 +1119,7 @@ export class StoryVm implements Vm {
         }
         values.push(value);
       }
-      const evaluated = this.evaluate(name, values, true);
+      const evaluated = this.evaluate(name, values, true, trapped);
       const record = {
         diagnostics: evaluated.diagnostics,
         conditions: evaluated.conditions,
@@ -1479,8 +1484,8 @@ export class StoryVm implements Vm {
     }
   }
 
-  protected refusedCall(name: string): { kind: "unknownFunction" } | { kind: "paused" } | null {
-    if (!this._story.HasFunction(name)) {
+  protected refusedCall(name: string, trapped = false): { kind: "unknownFunction" } | { kind: "paused" } | null {
+    if (!(trapped ? this._story.isFunction(name) : this._story.HasFunction(name))) {
       return { kind: "unknownFunction" };
     }
     return this._story.asyncContinueComplete ? null : { kind: "paused" };
@@ -1490,6 +1495,7 @@ export class StoryVm implements Vm {
     name: string,
     args: InkObject[],
     tracked: boolean,
+    trapped = false,
   ): {
     returned: InkObject[];
     raised: boolean;
@@ -1499,12 +1505,16 @@ export class StoryVm implements Vm {
     counted: VmCounts;
   } {
     const story = this._story;
-    let returned: InkObject[] = [];
+    let returned: InkObject[] | null = [];
     const evaluated = this.evaluateWith(() => {
+      if (trapped) {
+        returned = story.evaluateTrapped(name, args);
+        return;
+      }
       story.EvaluateFunction(name, args);
       returned = story.takeReturned();
     }, tracked);
-    return { returned, ...evaluated };
+    return { ...evaluated, returned: returned ?? [], raised: evaluated.raised || returned === null };
   }
 
   protected evaluateWith(
@@ -1731,6 +1741,7 @@ export class StoryVm implements Vm {
     const checkWatches = options.watches === "check" && this._watches.size > 0;
     const stopAtBeats = options.stopAtBeats ?? true;
     const executed: ProgramAddress[] = [];
+    const instructionStarts = { executed: [] as number[], diagnostics: [] as number[] };
     const beatAddresses: ProgramAddress[] = [];
     const stepLog: ProgramAddress[] = [];
     const extra: Diagnostic[] = [];
@@ -1765,6 +1776,7 @@ export class StoryVm implements Vm {
           }
         }
         const stepBefore = story.stepCount;
+        const diagnosticsBefore = options.recordExecuted ? story.diagnosticsWaiting : 0;
         stepLog.length = 0;
         breaks = [];
         story.stepLimit = callbackSteps === null ? null : stepBefore + 1 + callbackSteps;
@@ -1778,14 +1790,16 @@ export class StoryVm implements Vm {
         } finally {
           story.stepLimit = null;
         }
-        if (options.recordExecuted) {
-          for (const address of stepLog) {
-            executed.push(address);
-          }
-        }
         if (story.pausedBeforeCondition !== null && story.stepCount === stepBefore) {
           stop = this.decisionStop(story.pausedBeforeCondition);
           break;
+        }
+        if (options.recordExecuted) {
+          instructionStarts.executed.push(executed.length);
+          instructionStarts.diagnostics.push(diagnosticsBefore);
+          for (const address of stepLog) {
+            executed.push(address);
+          }
         }
         for (const address of stepLog) {
           if (breakpoints.has(address)) {
@@ -1825,6 +1839,7 @@ export class StoryVm implements Vm {
       breaks,
       conditions,
       executed,
+      instructionStarts,
       beatAddresses,
     };
   }

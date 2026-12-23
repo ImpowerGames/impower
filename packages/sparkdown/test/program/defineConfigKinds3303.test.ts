@@ -300,7 +300,7 @@ describe("the editor's readers of a define of the six kinds", () => {
 
   it("selector warnings in a parenthesised key name the at-rule list and the misplaced `@showing`", () => {
     const codes = (...lines: string[]) =>
-      Object.values(compiled("view hud {", "  column {", "  }", "}", ...lines).program.diagnostics ?? {})
+      Object.values(compiled("layout hud {", "  column {", "  }", "}", ...lines).program.diagnostics ?? {})
         .flat()
         .map((d) => String(d.code ?? ""))
         .filter((code) => code === "at-rule-list" || code === "showing-position")
@@ -312,7 +312,7 @@ describe("the editor's readers of a define of the six kinds", () => {
   });
 
   it("a parenthesised key in a define of another kind is a plain key with no selector warnings", () => {
-    const messages = Object.values(compiled("define character.hero {", "  (@foo) = 1", "  (a, @theme(x)) = 2", "}").program.diagnostics ?? {})
+    const messages = Object.values(compiled("define character.hero {", "  declare (@foo) = 1", "  declare (a, @theme(x)) = 2", "}").program.diagnostics ?? {})
       .flat()
       .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
     expect(messages.filter((m) => m.includes("@foo") || m.includes("@theme"))).toEqual([]);

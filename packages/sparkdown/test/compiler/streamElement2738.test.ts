@@ -23,7 +23,7 @@ function diagnosticsFor(source: string): string[] {
 
 describe("the stream element (#2738)", () => {
   test("a view with a stream and two templates compiles to a stream node holding both templates", () => {
-    const ast = viewAst(`view phone {
+    const ast = viewAst(`layout phone {
   thread {
     stream {
       template.dialogue.bubble { text }
@@ -71,7 +71,7 @@ describe("the stream element (#2738)", () => {
 
 describe("a stream keeps the settings written on it (#2738)", () => {
   test("its classes and inline props compile onto the stream node", () => {
-    const ast = viewAst(`view phone {
+    const ast = viewAst(`layout phone {
   stream.feed #height=44px #overflow=scroll #gap=8px {
     template.dialogue.bubble { text }
   }
@@ -91,7 +91,7 @@ describe("a stream keeps the settings written on it (#2738)", () => {
 
 describe("a stream says what it ignores (#2738)", () => {
   test("text on the stream and children that are not elements each get a warning, and the templates still compile", () => {
-    const source = `view phone {
+    const source = `layout phone {
   stream "hello" {
     for i = 1, 2 do
       action { text }
@@ -114,13 +114,13 @@ describe("a stream says what it ignores (#2738)", () => {
 });
 
 describe("clear names a view with a stream (#2738)", () => {
-  const VIEWS = `view phone {
+  const VIEWS = `layout phone {
   stream {
     template.dialogue { text }
   }
 }
 
-view card {
+layout card {
   dialogue { text }
 }
 `;

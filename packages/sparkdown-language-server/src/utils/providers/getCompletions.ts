@@ -106,6 +106,14 @@ import {
 } from "./styleImageHelp";
 import { getMorphCompletions } from "./getMorphCompletions";
 import {
+  addDeclaredPropertyCompletions,
+  isInDefineMethod,
+  isNamingNewProperty,
+  openMarkCompletions,
+  typedOpenMark,
+} from "./declaredPropertyHelp";
+import { getTypeDescription, isStructContainer, structPropertyCompletion } from "./structPropertyCompletion";
+import {
   ALTERNATOR_KEYWORDS,
   alternatorKeywordDocumentation,
   alternatorOptionStartAt,
@@ -189,7 +197,7 @@ const LOGICAL_KEYWORDS =
 const MODULE_KEYWORDS = GRAMMAR_DEFINITION.variables.LUAU_MODULE_KEYWORDS || [];
 const GLOBAL_DECLARATION_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LUAU_GLOBAL_DECLARATION_KEYWORDS || [];
-const INTERFACE_DECLARATION_KEYWORDS = ["view"];
+const INTERFACE_DECLARATION_KEYWORDS = ["layout"];
 const LOCAL_DECLARATION_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LUAU_LOCAL_DECLARATION_KEYWORDS || [];
 
@@ -1271,25 +1279,6 @@ const addRunCompletions = (
   }
 };
 
-const getTypeDescription = (v: unknown): string | undefined => {
-  if (
-    v &&
-    typeof v === "object" &&
-    "$type" in v &&
-    v.$type &&
-    typeof v.$type === "string"
-  ) {
-    return v.$type;
-  }
-  if (v && typeof v === "object" && Array.isArray(v)) {
-    return "[]";
-  }
-  if (typeof v === "object") {
-    return "{}";
-  }
-  return "<" + typeof v + ">";
-};
-
 const getTypeKind = (v: unknown): CompletionItemKind | undefined => {
   if (
     v &&
@@ -1347,38 +1336,19 @@ const addStructPropertyNameContextCompletions = (
         const description = getTypeDescription(optionValue);
         if (propName && Number.isNaN(Number(propName))) {
           if (!propName.startsWith("$") && !exclude?.includes(propName)) {
-            const isArray = Array.isArray(optionValue);
-            const isMap =
-              optionValue &&
-              typeof optionValue === "object" &&
-              !("$type" in optionValue) &&
-              !("$name" in optionValue);
-            if (modifier !== "optional" || isArray || isMap) {
+            const holdsFields = isStructContainer(optionValue);
+            if (modifier !== "optional" || holdsFields) {
               const container =
-                isArray ||
-                isMap ||
+                holdsFields ||
                 modifier === "schema" ||
                 modifier === "random" ||
                 modifier === "description";
-              const restOfEntry = /^[^;}]*/.exec(textAfterCursor)![0].trim();
-              const braced = container && !restOfEntry;
-              const insertSuffix = restOfEntry
-                ? ""
-                : braced
-                  ? " { $0 }"
-                  : valueAssignmentSeparator;
-              const completion: CompletionItem = {
-                label: propName,
-                insertText: propName + insertSuffix,
-                kind: CompletionItemKind.Property,
-                insertTextMode: InsertTextMode.asIs,
-                command: braced
-                  ? undefined
-                  : Command.create("suggest", "editor.action.triggerSuggest"),
-              };
-              if (braced) {
-                completion.insertTextFormat = InsertTextFormat.Snippet;
-              }
+              const completion = structPropertyCompletion(
+                propName,
+                container,
+                textAfterCursor,
+                valueAssignmentSeparator,
+              );
               if (includeTypeAsDetail) {
                 completion.labelDetails = { description };
               }
@@ -3254,6 +3224,23 @@ const completionsAt = (
         return buildCompletions();
       }
     }
+    const inMethod = isInDefineMethod(leftStack);
+    if (keying && !inMethod && isNamingNewProperty(propLineBefore)) {
+      return buildCompletions();
+    }
+    const openMark = keying && !inMethod ? typedOpenMark(entryBefore) : undefined;
+    if (openMark) {
+      const inTable = bodyCursor ? bodyCursor.container.form === "table" : insideDefineTable(tree, documentCursorOffset);
+      if (inTable || stringPartAt(tree, documentCursorOffset)) {
+        return buildCompletions();
+      }
+      const path = bodyCursor ? bodyCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
+      const range = document.range(documentCursorOffset - openMark.length, documentCursorOffset);
+      for (const item of openMarkCompletions(program, config, braceDefine, path, range)) {
+        completions.set(item.label, item);
+      }
+      return buildCompletions();
+    }
     if (
       keying &&
       (!configDefine || bodyCursor) &&
@@ -3278,6 +3265,17 @@ const completionsAt = (
         position,
         [],
       );
+      if (!inMethod) {
+        addDeclaredPropertyCompletions(
+          completions,
+          program,
+          config,
+          braceDefine,
+          blockPath,
+          lineText.slice(position.character),
+          bodyCursor?.container.form !== "table",
+        );
+      }
       const image = bodyCursor && braceDefine.type === "style" ? completions.get("image") : undefined;
       if (image) {
         completions.set("image", { ...image, documentation: DEFINE_STYLE_IMAGE_COMPLETION_DOCUMENTATION });

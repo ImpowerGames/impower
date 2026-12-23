@@ -27,7 +27,7 @@ const hoverAt = async (text: string, needle: string) => {
   };
 };
 
-const inStream = (head: string) => `view phone {\n  thread {\n    stream {\n      ${head}\n    }\n  }\n}\n`;
+const inStream = (head: string) => `layout phone {\n  thread {\n    stream {\n      ${head}\n    }\n  }\n}\n`;
 
 const labels = (source: string, trigger?: string) => completeAt(source, undefined, trigger).map((i) => i.label);
 
@@ -44,10 +44,10 @@ describe("`#add` in the editor (I-3171)", () => {
   });
 
   test.each([
-    ["an element in a view", "view phone {\n  strip #|\n}\n"],
+    ["an element in a view", "layout phone {\n  strip #|\n}\n"],
     ["an element inside a stream template", inStream("template.bubble { dialogue #| { text } }")],
-    ["a template inside a cast", "view main {\n  cast {\n    template.actor #| { portrait { image } }\n  }\n}\n"],
-    ["a template outside a stream", "view main {\n  template.bubble #|\n}\n"],
+    ["a template inside a cast", "layout main {\n  cast {\n    template.actor #| { portrait { image } }\n  }\n}\n"],
+    ["a template outside a stream", "layout main {\n  template.bubble #|\n}\n"],
   ])("`add` is not offered on %s", (_, source) => {
     const found = labels(source, "#");
     expect(found).not.toContain("add");
@@ -104,7 +104,7 @@ describe("`#add` in the editor (I-3171)", () => {
   });
 
   test("hover over `#add` on an element that is not a stream template says where it applies", async () => {
-    const hover = await hoverAt("view phone {\n  strip #add=after { text }\n}\n", "add=");
+    const hover = await hoverAt("layout phone {\n  strip #add=after { text }\n}\n", "add=");
     expect(hover?.value).toBe("`#add` only applies to a `template` inside a stream.");
   });
 
@@ -115,7 +115,7 @@ describe("`#add` in the editor (I-3171)", () => {
 
   test("hover over `#add` on a cast template says where it applies", async () => {
     const hover = await hoverAt(
-      "view main {\n  cast {\n    template.actor #add=after { portrait { image } }\n  }\n}\n",
+      "layout main {\n  cast {\n    template.actor #add=after { portrait { image } }\n  }\n}\n",
       "add=",
     );
     expect(hover?.value).toBe(

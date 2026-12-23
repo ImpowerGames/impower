@@ -49,15 +49,18 @@ function compile(source: string): {
 const DECLARATIONS = [
   {
     keyword: "view",
+    written: "layout",
     name: "form",
-    lines: ["view form {", '  text "G: {g}"', '  button "Go" @click={ g = 1 }', "}"],
+    lines: ["layout form {", '  text "G: {g}"', '  button "Go" @click={ g = 1 }', "}"],
   },
   { keyword: "component", name: "card", lines: ["component card {", "  box {", "  }", "}"] },
   { keyword: "style", name: "fancy", lines: ["define style.fancy {", '  color = "red"', "}"], offset: 7 },
   { keyword: "screen", name: "menu", lines: ["screen menu {", "}"] },
-  { keyword: "animation", name: "wobble", lines: ["define animation.wobble {", "  duration = 1", "}"], offset: 7 },
+  { keyword: "animation", name: "wobble", lines: ["define animation.wobble {", "  declare duration = 1", "}"], offset: 7 },
   { keyword: "theme", name: "dusk", lines: ["define theme.dusk {", "  g = 1", "}"], offset: 7 },
 ] as const;
+
+const writtenAs = (decl: (typeof DECLARATIONS)[number]) => ("written" in decl ? decl.written : decl.keyword);
 
 const indent = (lines: readonly string[], n: number) =>
   lines.map((line) => " ".repeat(n) + line);
@@ -166,12 +169,12 @@ describe("a top-level Sparkle declaration inside a function (I-1405)", () => {
         const { diags, context } = compile(shape.source(decl.lines));
         expect(diags).toEqual([
           {
-            message: message(decl.keyword),
+            message: message(writtenAs(decl)),
             severity: 1,
             startLine: shape.line,
             startCharacter: shape.column + ("offset" in decl ? decl.offset : 0),
             endLine: shape.line,
-            endCharacter: shape.column + ("offset" in decl ? decl.offset : 0) + decl.keyword.length,
+            endCharacter: shape.column + ("offset" in decl ? decl.offset : 0) + writtenAs(decl).length,
           },
         ]);
         expect(context[decl.keyword]?.[decl.name]).toBeUndefined();
@@ -210,7 +213,7 @@ describe("a top-level Sparkle declaration inside a function (I-1405)", () => {
       }));
       const { diags, context } = compile(script(indent(decl.lines, 2)));
       expect(diags).toEqual(
-        expect.arrayContaining([...shifted, expect.objectContaining({ message: message(decl.keyword), startLine: 2 })]),
+        expect.arrayContaining([...shifted, expect.objectContaining({ message: message(writtenAs(decl)), startLine: 2 })]),
       );
       expect(diags).toHaveLength(shifted.length + 1);
       expect(context[decl.keyword]?.[decl.name]).toBeUndefined();

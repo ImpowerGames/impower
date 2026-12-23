@@ -1,0 +1,13 @@
+define gadget {
+  ...
+  declare power = 1
+}
+
+define gadget.phone {
+  declare contacts {
+    ...
+    declare mum = "555"
+  }
+  declare store minutes = 3
+  apps { { declare icon = "x" }, { ... } }
+}

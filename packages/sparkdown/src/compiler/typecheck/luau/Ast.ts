@@ -433,6 +433,7 @@ export class AstExprError extends AstExpr {
 
 export abstract class AstStat extends AstNode {
   hasSemicolon = false;
+  hasExplicitMark = false;
 }
 
 export class AstStatBlock extends AstStat {
@@ -1000,6 +1001,7 @@ export class AstExprSparkdownFlowArgument extends AstExpr {
 
 export class AstStatSparkdownExplicit extends AstStat {
   readonly kind = "SparkdownExplicit";
+  override hasExplicitMark = true;
   constructor(
     location: Location,
     public statement: AstStat,

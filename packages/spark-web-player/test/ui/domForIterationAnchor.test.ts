@@ -7,7 +7,7 @@ store shown = ""
 function reveal()
   shown = "1"
 end
-view main {
+layout main {
   for r in rows do
     text "A{r}"
     if shown == r then

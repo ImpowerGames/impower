@@ -186,7 +186,7 @@ describe("the Sparkle guide's examples", () => {
 
 const style = (rule: string) =>
   `define style.dialogue {\n  (${rule}) { color = "red" }\n}\n`;
-const view = (body: string) => `view hud {\n  ${body}\n}\n`;
+const view = (body: string) => `layout hud {\n  ${body}\n}\n`;
 
 describe("the guide's form check", () => {
   test.each([

@@ -9,8 +9,8 @@ and refer to them by name.
 ## 8.1 Using animations
 
 The quickest way to animate is to name a transition with `using` when you open,
-close, or navigate a view, and an animation with `with` to play beside its
-arrival or departure (see [Views & Navigation](./Views.md)):
+close, or navigate a layout, and an animation with `with` to play beside its
+arrival or departure (see [Layouts & Navigation](./Layouts.md)):
 
 ```sparkdown
 scene start
@@ -202,7 +202,7 @@ turns.
 A picture that leaves is removed once the longest of its animations has ended.
 
 `open`, `close` and `navigate` play every `with` on their line together, beside
-the view's own arrival or departure. `load` and `play` take no `with`: they
+the layout's own arrival or departure. `load` and `play` take no `with`: they
 name their transition with `using`, and a `with` there is reported. Sound lines
 take one `with`, and a second is reported.
 
@@ -248,13 +248,13 @@ leaves, and on sound lines. `load` and `play` take `using` too, for the loading
 screen and the cutscene: see [Loading](./Loading.md) and [Video](./Video.md).
 
 `open`, `close` and `navigate` take `using` too. There it takes the place of the
-view's `@initial`, `@show` and `@hide` blocks, or of the built-in `show` and
-`hide` on a view with none, for that one change, and every `with` plays beside
+layout's `@initial`, `@show` and `@hide` blocks, or of the built-in `show` and
+`hide` on a layout with none, for that one change, and every `with` plays beside
 it. `[[open panel with shake]]` plays the panel's styled arrival and the shake
 together; `[[open panel using fade]]` fades it in instead of its styled arrival.
 On `navigate`, the departing half plays before the arriving half, each lasting
 as long as the stretched transition makes it, so `using fade over 2s` takes 4
-seconds in all, and `wait` holds until both have ended. See [Views & Navigation](./Views.md#64-transitions).
+seconds in all, and `wait` holds until both have ended. See [Layouts & Navigation](./Layouts.md#64-transitions).
 
 Pan and zoom are framings, not animations: see [Framings](./Framings.md). An
 animation is for an effect that plays and returns to rest, such as `shake`. A
@@ -376,6 +376,86 @@ define animation.fade {
 - Pick one form per block. Mixing position headers with bare `{ … }` entries,
   repeating a position, or writing a position outside `0%` to `100%` is
   reported as an error.
+- A `keyframes` block holds only its keyframes. A field written beside them,
+  such as `easing = "ease-in"`, is ignored and reported as a warning: write it
+  in `timing`, or inside the keyframe it belongs to.
+
+### Properties the type does not have
+
+A `define KIND.NAME { … }` may set the properties its kind has. A property the
+kind does not have is almost always a misspelling, so the editor warns about it
+and names the closest one:
+
+```sparkdown
+define animation.fade {
+  timing {
+    durtion = 0.4
+  }
+}
+```
+
+> Cannot add property `durtion` to animation `fade`. Did you mean `duration`?
+> To add it on purpose, write `declare durtion`.
+
+A property that belongs in another block is suggested with its place, as in
+`timing { duration }` for a `duration` written beside `timing`. The warning changes
+nothing else: the property is still stored with the value you gave it.
+
+A property is always written in its block. `timing.duration = 0.4` in a definition
+sets nothing, and the editor says to write `timing { duration = … }`.
+
+To add a property of your own, write `declare` before it:
+
+```sparkdown
+define character.villain {
+  name = "Vex"
+  declare lair = "Volcano"
+  declare hoard {
+    gold = 100
+    gems = 7
+  }
+}
+
+define character.henchman as villain {
+  lair = "Cellar"
+}
+```
+
+- `declare` on a block makes everything inside the block yours, so `gold` and
+  `gems` need no `declare` of their own.
+- A property you declare is known in every definition built on yours. The
+  henchman sets `lair` without `declare`, and the editor offers it while you
+  type.
+- `declare` on a property the kind or a parent already has is reported, since
+  setting a property that exists is what the line without `declare` does.
+- An inline table is checked like the same content written as a block.
+  `declare` is written in a block, so to add a property to `hoard = { … }`,
+  write it as `hoard { … }`.
+
+A definition that names a kind of its own, such as `define gadget { … }`, is where
+that kind's properties come from, so nothing in it is reported. Write `...` as
+an entry of its own to let anything be added at that level:
+
+```sparkdown
+define gadget {
+  power = 1
+  contacts {
+    ...
+  }
+}
+
+define gadget.phone {
+  power = 5
+  contacts {
+    mum = "555 0199"
+    work = "555 0142"
+  }
+}
+```
+
+A `...` directly in the body of the kind lets every definition of that kind have
+any property. A `...` inside a block opens that block alone. It opens nothing in an
+inline table, so `contacts = { ... }` is reported: write `contacts { ... }`.
 
 To make a layered portrait move between its drawn states, such as a blink, write a `morph` rather than an animation: see [Portrait Morphs](./PortraitMorphs.md).
 
