@@ -56,6 +56,22 @@ print(held.say(12))`,
     expect(result.output).toContain("12");
   });
 
+  test("reads the function assigned to its name without a warning", (context) => {
+    const result = runConformanceSource(
+      `local builtin = type
+type = function() return "replacement" end
+local held = type
+assert(builtin(print) == "function" and builtin(type) == "function")
+assert(held(1) == "replacement")
+type = builtin
+assert(type(print) == "function")`,
+      context,
+    );
+    expect(result.errorMessages).toEqual([]);
+    expect(result.warningMessages.filter((m) => m.includes("Cannot find"))).toEqual([]);
+    expect(result.returnedOK).toBe(true);
+  });
+
   test("shows in a display line without a warning", (context) => {
     const result = play(inScenes("Got {type(print)} {type(assert)}."), context);
     expect(result).toEqual({
