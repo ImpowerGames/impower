@@ -2888,7 +2888,6 @@ define style.progress {
   display = "inline-block"
   appearance = "none"
   overflow = "hidden"
-  border_width = 0
   (@bar) {
     background_color = "transparent"
   }

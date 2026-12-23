@@ -2080,7 +2080,6 @@ spark-web-player #game .progress {
   display: inline-block;
   appearance: none;
   overflow: hidden;
-  border-width: 0px;
   &::-webkit-progress-bar {
     background-color: transparent;
   }
@@ -2106,6 +2105,7 @@ spark-web-player #game .progress {
   accent-color: var(--theme-color-sky40);
   color: var(--theme-color-sky40);
   border-style: none;
+  border-width: 0px;
 }
 spark-web-player #game .progressfill {
   height: 100%;
