@@ -190,7 +190,7 @@ describe("a route replay", () => {
       return result;
     };
 
-    anyGame.simulateRoute(route);
+    anyGame._planner.simulateRoute(route);
 
     expect(canRun(game.vm)).toBe(false);
     expect(empty).toBeGreaterThan(0);

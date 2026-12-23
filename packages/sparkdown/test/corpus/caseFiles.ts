@@ -451,9 +451,10 @@ const checkRunReports = (id: string, steps: readonly Step[], expected: readonly 
       return;
     }
     const options = step.options ?? {};
-    const asked: [field: "breaks" | "executed" | "beatAddresses", asked: boolean][] = [
+    const asked: [field: "breaks" | "executed" | "instructionStarts" | "beatAddresses", asked: boolean][] = [
       ["breaks", options.breakpoints !== undefined || options.watches === "check"],
       ["executed", options.recordExecuted === true],
+      ["instructionStarts", options.recordExecuted === true],
       ["beatAddresses", options.recordBeatAddresses === true],
     ];
     for (const [field, wanted] of asked) {

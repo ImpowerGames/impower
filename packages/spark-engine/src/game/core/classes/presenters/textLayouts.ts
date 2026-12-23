@@ -30,10 +30,15 @@ const MENU_ELEMENT = "choice";
 
 export const MENU_LAYOUT = "choices";
 
+export type GameStage = Pick<
+  Game,
+  "context" | "module" | "program" | "startingDisplayMode"
+>;
+
 type LayoutReader = Pick<Game["module"]["ui"], "layoutHolds">;
 
 export function holdsPresentedText(
-  game: Game,
+  game: GameStage,
   layoutName: string,
   ui: LayoutReader = game.module.ui,
 ): boolean {
@@ -58,7 +63,7 @@ export function startingLayouts(
 }
 
 function configuredInitialLayouts(
-  game: Game,
+  game: GameStage,
   mode: StartingDisplayMode,
 ): unknown[] {
   const configured = game.context?.config?.["ui"]?.views_initial;
@@ -73,7 +78,7 @@ function configuredInitialLayouts(
 }
 
 export function initialLayouts(
-  game: Game,
+  game: GameStage,
   mode: StartingDisplayMode = game.startingDisplayMode,
 ): string[] {
   const ui = game.module.ui;
@@ -93,7 +98,7 @@ export function initialLayouts(
   return opened;
 }
 
-export function openInitialLayouts(game: Game, settle: boolean): void {
+export function openInitialLayouts(game: GameStage, settle: boolean): void {
   const ui = game.module.ui;
   if (ui.initialLayoutsOpened) {
     return;
@@ -203,7 +208,7 @@ interface TextKind {
 
 const MENU_KIND: TextKind = { element: MENU_ELEMENT, layout: MENU_LAYOUT };
 
-function lineKind(game: Game, instructions: Instructions): TextKind | undefined {
+function lineKind(game: GameStage, instructions: Instructions): TextKind | undefined {
   const cueParenTarget = game.context?.config?.["interpreter"]?.fallbacks?.text_cue;
   const line = Object.keys(instructions.text ?? {}).find(
     (target) =>
@@ -230,7 +235,7 @@ function lineKind(game: Game, instructions: Instructions): TextKind | undefined 
   };
 }
 
-function beatKinds(game: Game, instructions: Instructions): TextKind[] {
+function beatKinds(game: GameStage, instructions: Instructions): TextKind[] {
   if (!showsText(instructions)) {
     return [];
   }
@@ -242,7 +247,7 @@ function beatKinds(game: Game, instructions: Instructions): TextKind[] {
 }
 
 function opensByItself(
-  game: Game,
+  game: GameStage,
   kind: string,
   closedScreens: readonly string[],
 ): boolean {
@@ -255,12 +260,12 @@ function opensByItself(
   );
 }
 
-function isMenu(game: Game, instructions: Instructions): boolean {
+function isMenu(game: GameStage, instructions: Instructions): boolean {
   const kinds = beatKinds(game, instructions);
   return kinds.length === 1 && kinds[0] === MENU_KIND;
 }
 
-function menusBesideLine(game: Game, instructions: Instructions): string[] | undefined {
+function menusBesideLine(game: GameStage, instructions: Instructions): string[] | undefined {
   if (!isMenu(game, instructions)) {
     return undefined;
   }
@@ -272,7 +277,7 @@ function menusBesideLine(game: Game, instructions: Instructions): string[] | und
 }
 
 export function keptThroughMenu(
-  game: Game,
+  game: GameStage,
   instructions: Instructions,
   targets: readonly string[],
 ): string[] {
@@ -293,11 +298,11 @@ export function endsLinesIn(game: Game, instructions: Instructions, layout: stri
   return !menus || menus.includes(layout);
 }
 
-export function menuLeavesWithItsLayout(game: Game): boolean {
+export function menuLeavesWithItsLayout(game: GameStage): boolean {
   return game.module.ui.autoLayoutsAfter([]).includes(MENU_LAYOUT);
 }
 
-export function closeMenuAtEnd(game: Game, instant: boolean): void {
+export function closeMenuAtEnd(game: GameStage, instant: boolean): void {
   if (menuLeavesWithItsLayout(game)) {
     void game.module.ui.applyLayoutInstructions(
       [{ control: ViewVerb.close, name: MENU_LAYOUT, auto: true }],
@@ -307,7 +312,7 @@ export function closeMenuAtEnd(game: Game, instant: boolean): void {
 }
 
 export function routeLine(
-  game: Game,
+  game: GameStage,
   instructions: Instructions,
   prior: readonly LayoutInstruction[] = [],
 ): Instructions {

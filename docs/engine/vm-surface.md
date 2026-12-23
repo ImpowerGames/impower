@@ -215,7 +215,7 @@ Runs the story until it stops, and says why.
 | `callDepth` | no limit | the run stops with `depthLimit` once an instruction leaves the call stack deeper than this |
 | `history` | `"record"` | `"record"` keeps the start of the beat a run begins, which `captureBeat` and `toSave` give while the story is inside the beat, and records on the beat history the points the story rests at; `"skip"` does neither |
 | `tunnelAtBase` | `"error"` | what a tunnel return does when no caller is left on the stack: `"error"` raises an error, `"end"` ends the story, as a story started in the middle of a tunnel's body needs |
-| `recordExecuted` | `false` | fills `executed` |
+| `recordExecuted` | `false` | fills `executed` and `instructionStarts` |
 | `recordBeatAddresses` | `false` | fills `beatAddresses` |
 | `breakpoints` | none | the run stops once it has executed an instruction at one of these addresses |
 | `watches` | `"ignore"` | `"check"` stops the run once an instruction has assigned a watched variable; see [Debug](#debug) |
@@ -261,6 +261,7 @@ The rest of the result:
 | `breaks` | the breakpoints and watches the last instruction hit: `{ kind: "address", address }` for each breakpoint, in the order their instructions ran, and then `{ kind: "write", watch }` for each watch, in the order of the watch list. Empty unless the run asked for them |
 | `conditions` | each decision condition the run evaluated, in order: its `site` and the `value` it took, natural or forced. A choice's condition is listed whether or not it is marked a decision, a jump's only when it is |
 | `executed` | every address the run executed, in order |
+| `instructionStarts` | two lists, `executed` and `diagnostics`, with one entry each for every instruction of the story's own code the run executed, in order. The first is the index in the result's `executed` where the instruction's own address stands; the addresses after it, up to the next entry, are what a library function it called ran in the script it called back. A step at which the story runs out executes no address, and its entry is where the next address would stand. The second is how many of the result's `diagnostics` were raised before the instruction, so what the instruction raised runs from there to the next entry. Both are empty unless the run asked for `executed` |
 | `beatAddresses` | the addresses the run executed, each listed once its line is settled. An instruction the story runs after a line end, while it finds out whether the next line joins it, is held back until that is known: when the next line joins, it is listed with the beat it joined, and when it does not, with the beat that follows, by the run that settles it. What is held back is part of the story, so a snapshot holds it |
 | `draws` | how many times the run drew from the story's random generator |
 | `ambientReads` | how many times the run read something the story does not hold, so that running the same story again could answer differently: the host's time, clock or local time zone, and the identity `tostring` prints for a table or a function. The identity `textTracked` writes for a table is the one exception: it is not counted, as its section says. |
@@ -773,6 +774,14 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 **Reason:** no hook reads the VM when it fires. The game's record what they are given (`Game.ts:1276-1288`), and during a search the planner replaces them with ones that record nothing (`planRoute.ts:773-775`) and saves and restores each mode it changes (`planRoute.ts:738-746`, `planRoute.ts:1091-1096`). The game sets the step limit, the two logs and the write watch before every continue and clears them after (`Game.ts:3807-3839`). Each of those is an argument of one run, so passing it with the run removes the saving and restoring and lets the planner and the game share a VM without one's settings reaching the other's runs.
 
 **Alternative:** setters for breakpoints, the decision pause and the logs, as the hooks are fields today, which leaves the planner clearing and restoring the game's settings around a search. A result that always lists every executed address, which a shipped game pays for and never reads. A callback through the host for each instruction, which costs a crossing per instruction.
+
+### A run says where each instruction of the story starts
+
+**Decision:** a run that fills `executed` also fills `instructionStarts`, which divides `executed` and `diagnostics` by the instructions of the story's own code. It holds plain numbers.
+
+**Reason:** a caller that runs a whole line in one call still needs to know what belongs to the last instruction: the game reports that instruction's error before its warnings, and names the line the story stood on before it. The addresses alone do not say. A library function that calls the script back runs as part of one instruction, so `executed` lists what the script ran inside it beside what the story ran, and a recursive function that calls `table.sort` lists the address after the call before the outer call has returned. A function called through a variable may be the script's own, whose instructions are the story's, or the library's, whose callback is not, and both list the same addresses. The VM knows the division without work, since a run can stop at each one.
+
+**Alternative:** the caller dividing the list itself by following calls and returns through the program, which repeats the VM's rules in the engine, cannot tell the two calls through a variable apart, and would have to be right for every VM. Running one instruction at a time, which costs a call into the VM for each. An operation or an option of its own, which the lists do not need, since every caller that asks for `executed` can use them.
 
 ### How a restored ending reaches a resumed game
 

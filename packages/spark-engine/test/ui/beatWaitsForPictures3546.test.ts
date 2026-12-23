@@ -234,7 +234,7 @@ describe("a beat whose pictures wait for its motion tells the player about them 
     const [first] = batches(h);
     expect(first.params.waitsForPictures).toBeDefined();
     h.reset();
-    (h.game as any).endStory("fin");
+    (h.game as any)._beats.endStory("fin");
     await flushMicrotasks(40);
     const ui = h.game.module.ui as any;
     expect(ui.beginCompose("display")).toBe(true);
