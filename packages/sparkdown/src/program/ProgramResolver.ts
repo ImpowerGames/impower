@@ -283,6 +283,23 @@ const UNIT_PLACE = "@unit";
 
 const placed = (how: string, unit: Unit) => how.replaceAll(UNIT_PLACE, `@${unit.index}`);
 
+const LOWERING = "@lowering";
+const LOWERING_NUMBER = new RegExp(`${LOWERING}[0-9]+`);
+
+const withoutLowering = (how: string) => how.replace(LOWERING_NUMBER, "");
+
+const isUnbalanced = (
+  signed: readonly string[],
+  factOf: (how: string) => string,
+): boolean => {
+  const balance = new Map<string, number>();
+  for (const entry of signed) {
+    const fact = factOf(entry.slice(1));
+    balance.set(fact, (balance.get(fact) ?? 0) + (entry[0] === "+" ? 1 : -1));
+  }
+  return [...balance.values()].some((n) => n !== 0);
+};
+
 const sameMembers = (a: readonly ParsedObject[], b: readonly ParsedObject[]) =>
   a.length === b.length && a.every((obj, i) => obj === b[i]);
 
@@ -539,19 +556,18 @@ export class ProgramResolver {
       }
     }
     const changed: string[] = [];
+    const changedForMemos: string[] = [];
     for (const [name, list] of declared) {
-      const balance = new Map<string, number>();
-      for (const entry of list) {
-        const how = entry.slice(1);
-        balance.set(how, (balance.get(how) ?? 0) + (entry[0] === "+" ? 1 : -1));
-      }
-      if ([...balance.values()].some((n) => n !== 0)) {
+      if (isUnbalanced(list, (how) => how)) {
         changed.push(name);
+        if (isUnbalanced(list, withoutLowering)) {
+          changedForMemos.push(name);
+        }
       }
     }
     passes.changedNames = changed.length;
     this.changedNamesLastResolve = changed;
-    this.notedChanged(changed);
+    this.notedChanged(changedForMemos);
 
     if (!cold) {
       const gone = new Set<Unit>([...fresh, ...dropped]);
@@ -1194,11 +1210,11 @@ export class ProgramResolver {
         this._positionUnit.set(metadata, unit);
       }
     };
-    const flowSign = (flow: FlowBase) =>
-      `flow:${flow.flowLevel}:${flow.isFunction}:${parametersOf(flow)}:${loweringOf(flow)}`;
+    const flowSign = (flow: FlowBase, context: string) =>
+      `flow:${context}:${flow.flowLevel}:${flow.isFunction}:${parametersOf(flow)}${LOWERING}${loweringOf(flow)}`;
     const defFlow = (flow: FlowBase, context: string, owner = "") => {
       const parent = flow.parent instanceof FlowBase ? flowName(flow.parent) : "";
-      kinded(`flows:${parent}`, flowName(flow), flowSign(flow));
+      kinded(`flows:${parent}`, flowName(flow), flowSign(flow, context));
       for (const { identifier, isUpvalue } of flow.args ?? []) {
         def(identifier?.name && identifier.name + owner, `${isUpvalue ? "upvalue" : "arg"}:${context}`);
       }
