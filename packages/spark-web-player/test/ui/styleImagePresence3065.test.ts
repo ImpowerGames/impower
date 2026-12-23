@@ -252,12 +252,12 @@ describe("a box whose style sets `image` in `@show` (#3065)", () => {
     const arriving = new Promise<void>((resolve) => {
       arrive = resolve;
     });
-    const play = vi.spyOn(presence, "play").mockImplementation((async (element: HTMLElement, mark: string, marked?: () => void) => {
+    const play = vi.spyOn(presence, "play").mockImplementation((async (element: HTMLElement, mark: string) => {
       if (mark === "show" && element.getAttribute(PRESENCE) !== "initial") {
         return;
       }
       element.setAttribute(PRESENCE, mark);
-      marked?.();
+      presence.appeared(element);
       await arriving;
       if (element.getAttribute(PRESENCE) === "show") {
         element.removeAttribute(PRESENCE);
