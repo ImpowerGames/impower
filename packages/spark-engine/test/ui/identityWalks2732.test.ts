@@ -2,13 +2,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, test } from "vitest";
-import { INPUT_WIDGETS } from "../../src/game/modules/ui/classes/UIModule";
+import { INPUT_WIDGETS } from "../../src/game/modules/ui/reactive/SparkleDomRenderer";
 import { BODY_CHILDREN, bodyChildLists } from "../../src/game/modules/ui/utils/bodyChildren";
 import { createHarness } from "./harness/uiTestHarness";
 
 const REPO = join(__dirname, "../../../..");
 const NODE_TYPES = join(REPO, "packages/sparkdown/src/compiler/types/sparkleTypes.ts");
-const UI_MODULE = join(REPO, "packages/spark-engine/src/game/modules/ui/classes/UIModule.ts");
+const DOM_RENDERER = join(REPO, "packages/spark-engine/src/game/modules/ui/reactive/SparkleDomRenderer.ts");
 
 interface KindShape {
   kind: string;
@@ -127,14 +127,16 @@ describe("every node kind of the layout tree is walked the same way (I-2732)", (
 });
 
 describe("every route that mounts an element from a node gives it the node's path (I-2732)", () => {
-  const source = readFileSync(UI_MODULE, "utf8");
-  const body = source.slice(source.indexOf("  protected createNodeElement("), source.indexOf("    const style: Record<string, string | null> = {};"));
+  const source = readFileSync(DOM_RENDERER, "utf8");
+  const body = source.slice(source.indexOf("  protected createNodeElement("), source.indexOf("  protected labelsOf("));
   const routed = [...body.matchAll(/node\.tag === "([a-z_]+)"/g)].map((m) => m[1]!);
 
   test("createNodeElement is reached only through mountElement, which records the path", () => {
     expect(routed.length).toBeGreaterThan(0);
     expect(source.match(/this\.createNodeElement\(/g)).toHaveLength(1);
-    expect(source).toContain("return this.notePath(this.createNodeElement(parent, node, scope, before), node, scope);");
+    expect(source).toContain(
+      "const el = this.createNodeElement(parent, node, scope, before);\n    this._host.mounted(el, node, scope);\n    return el;",
+    );
     for (const route of ["mountInputWidget", "mountDropdown", "mountTextarea", "mountOption"]) {
       expect(source.match(new RegExp(`this\\.${route}\\(`, "g")), route).toHaveLength(1);
     }
