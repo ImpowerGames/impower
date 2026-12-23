@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { ErrorType } from "../../src/game/core/enums/ErrorType";
 import type { StreamState } from "../../src/game/modules/ui/types/StreamState";
-import { coordinator } from "./harness/reactiveDrivers";
-import { settle, storyWays, type Harness } from "./harness/storyWays";
+import { coordinator, tick } from "./harness/reactiveDrivers";
+import { settle, shownLine, storyWays, type Harness } from "./harness/storyWays";
 
 const { started, played, previewed, everyWay } = storyWays();
 
@@ -90,6 +90,16 @@ const pacing = (h: Harness) => {
   return { auto: Boolean(auto), pause };
 };
 
+async function followed(source: string, line: string) {
+  const h = await started(source);
+  for (let elapsed = 0; elapsed < 20000 && shownLine(h) !== line; elapsed += 50) {
+    await tick(h, 50);
+  }
+  expect(shownLine(h)).toBe(line);
+  await settle(h);
+  return h;
+}
+
 describe("a live prop of a stream that is hidden", () => {
   for (const [place, layouts] of Object.entries(PLACES)) {
     test.each(STREAM_PROPS)(`does not raise in ${place}: #%s`, async (prop) => {
@@ -131,6 +141,20 @@ MIA: three`;
     const { play, after } = await everyWay(source, "one", "three", held);
     expect(play).toMatchObject({ stack: "bottom", errors: [] });
     expect(after.errors).toEqual([]);
+  });
+
+  test.each([
+    ["is hidden", "& set_up()\nMIA: one\n& put_away()\nMIA: two\nMIA: three"],
+    ["comes back", "MIA: one\n& set_up()\nMIA: two\n& put_away()\nMIA: three"],
+  ])("does not raise in a run of lines during which the stream %s", async (_, lines) => {
+    const props = "#advance=auto #pause={cfg.pause} #replace={cfg.replace} #carry={cfg.carry} #stack={cfg.stack}";
+    const template = "#add={cfg.add} #from={cfg.from}";
+    const source = story(stage(guarded(props, template)), lines);
+    for (const line of ["one", "two", "three"]) {
+      const play = held(await followed(source, line));
+      expect(play.errors).toEqual([]);
+      expect({ line, held: held(await previewed(source, line)) }).toEqual({ line, held: play });
+    }
   });
 
   test("still sets a value that can be read", async () => {
