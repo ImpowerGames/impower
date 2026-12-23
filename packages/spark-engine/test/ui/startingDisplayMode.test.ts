@@ -10,7 +10,7 @@ import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
 
-const HUD = `view hud {
+const HUD = `layout hud {
   stat #clear {
     text
   }
