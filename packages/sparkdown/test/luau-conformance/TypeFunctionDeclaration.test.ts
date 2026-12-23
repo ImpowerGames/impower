@@ -469,6 +469,41 @@ end
     expect(scriptDiagnostics(text)).toEqual([]);
   });
 
+  const REQUIRES_LIST = "Type functions always require `<>` when referenced.";
+  const F = "type function F(t)\n  return t\nend\n";
+  const ALIAS_USES: [string, string, string][] = [
+    ["an alias of one", `${F}type U = F<string>\n`, `  local _x: U = "a"\n`],
+    ["an alias used twice", `${F}type U = F<string>\n`, `  local _x: U = "a"\n  local _y: U = "b"\n`],
+    ["an alias of an alias", `${F}type U = F<string>\ntype V = U\n`, `  local _x: V = "a"\n`],
+    ["an optional alias", `${F}type U = F<string>\n`, `  local _x: U? = "a"\n`],
+    ["an alias of one without parameters", "type function F()\n  return types.number\nend\ntype U = F<>\n", "  local _x: U = 1\n"],
+    ["an alias of a builtin type function that cannot be reduced", "type U = keyof<number>\n", `  local _x: U = "a"\n`],
+  ];
+
+  describe.each(["strict", "nonstrict"])("in %s mode", (mode) => {
+    const head = `---\ntypecheck: ${mode}\n---\n\n`;
+
+    test.each(ALIAS_USES)("%s reads the same in a scene as in a function", (_, declarations, body) => {
+      const inFunction = scriptDiagnostics(`${head}${declarations}function _f()\n${body}end\n\nscene start\nend\n`);
+      expect(scriptDiagnostics(`${head}${declarations}scene start\n${body}end\n`)).toEqual(inFunction);
+      expect(inFunction.join("\n")).not.toContain(REQUIRES_LIST);
+    });
+
+    test.each(ALIAS_USES)("%s reads the same in a branch as in a function", (_, declarations, body) => {
+      const inFunction = scriptDiagnostics(`${head}${declarations}function _f()\n\n${body}end\n\nscene start\nend\n`);
+      expect(scriptDiagnostics(`${head}${declarations}scene start\n  branch one\n${body}  end\nend\n`)).toEqual(inFunction);
+      expect(inFunction.join("\n")).not.toContain(REQUIRES_LIST);
+    });
+
+    test("one without parameters still needs its `<>` in a scene, as in a function", () => {
+      const declaration = "type function F()\n  return types.number\nend\n";
+      const body = "  local _x: F = 1\n";
+      const inFunction = scriptDiagnostics(`${head}${declaration}function _f()\n${body}end\n\nscene start\nend\n`);
+      expect(inFunction).toContain(`8:12-8:13 ${REQUIRES_LIST}`);
+      expect(scriptDiagnostics(`${head}${declaration}scene start\n${body}end\n`)).toEqual(inFunction);
+    });
+  });
+
   test("a script's top-level one that nothing uses reports nothing", () => {
     const text = `---
 typecheck: strict
