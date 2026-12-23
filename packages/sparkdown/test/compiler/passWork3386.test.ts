@@ -147,15 +147,23 @@ const quiet = <T>(fn: () => T): T => {
   }
 };
 
-const fixtureFiles = () =>
-  [...buildPreviewFixture().files].map(([path, text]) => {
+const sharedPicture = (folder: string) => {
+  const uri = `${ROOT}assets/${folder}/shared3386.png`;
+  return { uri, type: "image", name: "shared3386", ext: "png", src: uri, version: 1 };
+};
+
+const fixtureFiles = () => [
+  ...[...buildPreviewFixture().files].map(([path, text]) => {
     const leaf = path.slice(path.lastIndexOf("/") + 1);
     const name = leaf.slice(0, leaf.lastIndexOf("."));
     const ext = leaf.slice(leaf.lastIndexOf(".") + 1);
     return ext === "svg"
       ? { uri: `${ROOT}${path}`, type: "image", name, ext, src: `/src/${path}`, data: text, version: 1 }
       : { uri: `${ROOT}${path}`, type: "script", name, ext, text, version: 1, languageId: "sparkdown" };
-  });
+  }),
+  sharedPicture("one"),
+  sharedPicture("two"),
+];
 
 const positionOf = (text: string, offset: number) => {
   const before = text.slice(0, offset).split("\n");
