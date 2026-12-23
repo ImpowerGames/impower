@@ -457,6 +457,85 @@ A `...` directly in the body of the kind lets every definition of that kind have
 any property. A `...` inside a block opens that block alone. It opens nothing in an
 inline table, so `contacts = { ... }` is reported: write `contacts { ... }`.
 
+### Changing an existing definition
+
+`override` and `replace` change a definition that already exists, whether it is
+built in or written elsewhere in your project.
+
+`override KIND.NAME { … }` **merges**: the properties you write change, and every
+other property keeps its value.
+
+```sparkdown
+override color.slate80 {
+  value = "rgb(20, 24, 40)"
+}
+
+override animation.show {
+  timing {
+    duration = 0.25
+  }
+}
+```
+
+- A block inside the block is merged key by key, so `animation.show` above keeps
+  its other `timing` settings.
+- A list, such as `keyframes` or `tags = { "a", "b" }`, is replaced whole.
+
+`replace KIND.NAME { … }` **starts again**: everything the definition set is
+dropped. What you don't write comes from the kind's defaults.
+
+```sparkdown
+replace style.button {
+  background_color = "black"
+  text_color = "white"
+}
+```
+
+A layout, a screen or a component is a tree of elements, so it can only be
+replaced. Write the header as you would to define it, with its `in` or its
+parameters:
+
+```sparkdown
+replace layout main {
+  column {
+    text "hello"
+  }
+}
+
+replace layout dialogue in textbox {
+  dialogue #clear {
+    text
+  }
+}
+```
+
+To change the defaults of a whole kind, leave out the name. Every definition of the
+kind that doesn't set the property itself gets the new value:
+
+```sparkdown
+override typewriter {
+  bold_pitch_scale = 2
+}
+```
+
+A few rules hold for both words:
+
+- Every `define` in the project is read first, so a block can stand above the
+  definition it changes, or in another file.
+- Several blocks on one definition apply in the order they are written: an
+  `override` adds to what came before it, and a `replace` drops it.
+- They are written at the top level of a script, outside every `scene`, `branch`
+  and `function`.
+- A definition keeps the parent it was defined with, so neither word takes `as`.
+- A property the definition doesn't have still needs `declare`. The ones it
+  already declares don't, in a `replace` too.
+- A name that no definition has is reported, with the closest one, and the block
+  changes nothing.
+
+> Sparkdown's `override` keeps what you leave out. Docker Compose's `!override`
+> tag means the opposite: it drops everything the original had, which is what
+> `replace` does here.
+
 To make a layered portrait move between its drawn states, such as a blink, write a `morph` rather than an animation: see [Portrait Morphs](./PortraitMorphs.md).
 
 ---

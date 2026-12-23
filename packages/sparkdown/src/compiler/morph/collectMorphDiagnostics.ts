@@ -1,8 +1,8 @@
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { SourceSpan } from "../lower/define/structSource";
 import type { VariableLookup } from "../syntax/contextEntries";
 import { IGNORED_LIST_FIELD_CODE, KEYFRAMES_MIXED_CODE } from "../types/diagnosticTypes";
 import type { MorphProgramChannel } from "../../morph/types";
+import { definedMorphs, type DefinedMorph, type DefinedMorphs } from "./morphAmendments";
 import { bindMorph, morphImages, morphLooks, type MorphBinding } from "./bindMorph";
 import { isChangeMorph } from "./morphSchema";
 import { ambiguityIssues, coverageIssues } from "./morphCoverageWarnings";
@@ -90,10 +90,8 @@ interface MorphRunState {
   images: ReturnType<typeof morphImages>;
   looksOf: ReturnType<typeof morphLooks>;
   imagesKey: string;
-  written: Map<string, Record<string, unknown>>;
-  parents: Map<string, string>;
-  parentSpans: Map<WrittenMorph, SourceSpan>;
-  writtenBodies: Map<Record<string, unknown>, WrittenMorph>;
+  morphs: DefinedMorphs;
+  writtenBodies: Map<Record<string, unknown>, DefinedMorph>;
   base: Record<string, unknown> | undefined;
   context: MorphContext;
   declared: MorphContext;
@@ -115,28 +113,15 @@ function buildMorphRunState(
   const images = morphImages(context);
   const looksOf = morphLooks(context);
   const imagesKey = JSON.stringify(images.map((image) => [image.name, image.type, image.struct?.uri, vocabularyId(image.vocabulary)]));
-  const written = new Map<string, Record<string, unknown>>();
-  const parents = new Map<string, string>();
-  const parentSpans = new Map<WrittenMorph, SourceSpan>();
-  const writtenBodies = new Map(morphs.map((morph) => [morph.own.struct, morph]));
-  for (const morph of morphs) {
-    const parentNode = getDescendent("LuauDefineParentName", morph.node);
-    if (parentNode) parentSpans.set(morph, parentNode);
-    if (!morph.name) continue;
-    written.set(morph.name, morph.own.struct);
-    const script = scriptOf.get(morph.uri)!;
-    const parent = parentNode ? script.read(parentNode.from, parentNode.to).trim() : "";
-    if (parent) parents.set(morph.name, parent);
-  }
+  const defined = definedMorphs(morphs, inherit);
+  const writtenBodies = new Map([...defined.byName.values(), ...defined.amended.values()].map((morph) => [morph.own, morph]));
   const base = (context["morph"] ?? {})["$default"] as Record<string, unknown> | undefined;
   return {
     scriptOf,
     images,
     looksOf,
     imagesKey,
-    written,
-    parents,
-    parentSpans,
+    morphs: defined,
     writtenBodies,
     base,
     context,
@@ -244,7 +229,7 @@ function buildEvaluatedMorphInputs(
 ): EvaluatedMorphInputs {
   const parentEffective = ancestors[0]?.written ? effectiveMorph(state.base, ancestors.slice(1), ancestors[0].struct, state.inherit) : null;
   const keyframesLayer = ancestors.find((layer) => Object.hasOwn(layer.struct, "keyframes"));
-  const keyframesSupplier = keyframesLayer?.written ? state.writtenBodies.get(keyframesLayer.struct) : undefined;
+  const keyframesSupplier = keyframesLayer?.written ? state.writtenBodies.get(keyframesLayer.struct)?.keyframesFrom : undefined;
   return {
     ancestors,
     effective,
@@ -252,8 +237,8 @@ function buildEvaluatedMorphInputs(
     keyframesSupplier,
     suppliedFrames: keyframesSupplier?.own.struct["keyframes"],
     timingWritten: writtenTimingFields(ancestors, morph.own.struct, state.declared),
-    parentName: morph.name ? state.parents.get(morph.name) : undefined,
-    parentSpan: state.parentSpans.get(morph),
+    parentName: morph.parent || undefined,
+    parentSpan: morph.parentNode ?? undefined,
     nameSpan: morph.nameNode ?? { from: morph.node.from, to: morph.node.from + "morph".length },
     binding: isChangeMorph(effective)
       ? bindMorph(state.looksOf, withoutRest(effective), state.images, { perGroup: true })
@@ -277,8 +262,13 @@ function withdrawnFromChangeMorph(morph: WrittenMorph, unread: boolean): Withdra
 
 function checkSingleMorph(state: MorphRunState, morph: WrittenMorph): void {
   const { withdrawn, memo, checked } = state.options;
-  const ancestors = morph.name ? morphAncestorsThrough(contextMorphLookups(state.context, state.written, state.parents), morph.name) : [];
-  const effective = effectiveMorph(state.base, ancestors, morph.own.struct, state.inherit);
+  const target = state.morphs.amended.get(morph);
+  if (morph.amends && !target) return;
+  const inherited = morph.name ? morphAncestorsThrough(contextMorphLookups(state.context, state.morphs.byName), morph.name) : [];
+  const amended = morph.amends === "override" ? target : undefined;
+  const ancestors = amended ? [{ name: morph.name, struct: amended.own, written: true }, ...inherited] : inherited;
+  const own = amended ? state.inherit(amended.own, morph.own.struct) : morph.own.struct;
+  const effective = effectiveMorph(state.base, inherited, own, state.inherit);
   const unread = morph.unread || ancestors.some((layer) => layer.written && state.writtenBodies.get(layer.struct)?.unread);
   if (isChangeMorph(effective)) withdrawn?.push(...withdrawnFromChangeMorph(morph, unread));
   if (unread) {

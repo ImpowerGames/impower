@@ -1,5 +1,4 @@
 import type { Tree } from "@lezer/common";
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import {
   keepCompiledAndLatest,
   materializeMorphChannel,
@@ -7,7 +6,7 @@ import {
   rebaseMorphChannel,
   type MorphChannelBase,
 } from "../../morph/channel";
-import { inheritDefaults } from "../context/inheritDefaults";
+import { inheritDefaults } from "../syntax/inheritDefaults";
 import {
   topLevelNodeCount,
   type PassWorkCounter,
@@ -20,6 +19,7 @@ import {
   readWrittenMorphs,
   type MorphScript,
 } from "../morph/collectMorphDiagnostics";
+import { definedMorphs } from "../morph/morphAmendments";
 import {
   contextReadsFingerprint,
   holdContextReads,
@@ -169,17 +169,10 @@ export class MorphChannelMaterializer {
     }
     const variables = recordVariableReads(variableLiterals);
     const morphs = new Map<string, WrittenMorphInput>();
-    for (const morph of readWrittenMorphs(sources.scripts, variables.lookup)) {
-      if (!morph.name) continue;
-      const parentNode = getDescendent("LuauDefineParentName", morph.node);
-      const script = sources.scripts.find((s) => s.uri === morph.uri)!;
-      const parent = parentNode
-        ? script.read(parentNode.from, parentNode.to).trim()
-        : "";
-      morphs.set(morph.name, {
-        own: morph.own.struct,
-        parent: parent || (morphs.get(morph.name)?.parent ?? ""),
-      });
+    const written = readWrittenMorphs(sources.scripts, variables.lookup);
+    const defined = definedMorphs(written, inheritDefaults);
+    for (const [name, { own, parent }] of defined.byName) {
+      morphs.set(name, { own, parent });
     }
     if (commit) {
       this._keptWrittenMorphs = {

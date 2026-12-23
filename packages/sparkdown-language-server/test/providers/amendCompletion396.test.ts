@@ -1,0 +1,102 @@
+// @vitest-environment node
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { beforeAll, describe, expect, it } from "vitest";
+import { getHover } from "../../src/utils/providers/getHover";
+import { compileProject, complete } from "./completionHarness";
+
+const PROJECT = `define gadget {
+  power = 1
+}
+
+define gadget.phone {
+  declare ringtone = "chime"
+  declare size {
+    width = 7
+  }
+}
+
+component card(title) {
+  text title
+}
+
+`;
+
+let program: SparkProgram;
+
+const at = (body: string) => complete(PROJECT + body, { program });
+
+describe("`override` and `replace` in the editor (#396)", { timeout: 60000 }, () => {
+  beforeAll(() => {
+    program = compileProject(PROJECT);
+  }, 300000);
+
+  it("offers the kinds each keyword takes", () => {
+    const override = at("override @1\n").labels;
+    expect(override).toEqual(expect.arrayContaining(["gadget", "config", "style", "color"]));
+    for (const kind of ["layout", "screen", "component", "view"]) expect(override).not.toContain(kind);
+    const replace = at("replace @1\n").labels;
+    expect(replace).toEqual(expect.arrayContaining(["gadget", "config", "layout", "screen", "component"]));
+    expect(replace).not.toContain("view");
+    expect(at("override gad@1 {\n}\n").labels).toContain("gadget");
+  });
+
+  it("offers both keywords where a definition can start", () => {
+    expect(at("o@1\n").labels).toContain("override");
+    expect(at("r@1\n").labels).toContain("replace");
+  });
+
+  it("offers the definitions of a kind after its dot", () => {
+    expect(at("override gadget.@1\n").labels).toEqual(["phone"]);
+    expect(at("replace gadget.ph@1 {\n}\n").labels).toEqual(["phone"]);
+    expect(at("override config.@1\n").labels).toEqual(expect.arrayContaining(["ui", "assets"]));
+    expect(at("override style.but@1 {\n}\n").items.find((item) => item.label === "button")?.textEdit).toMatchObject({
+      newText: "button",
+      range: { start: { character: "override style.".length }, end: { character: "override style.but".length } },
+    });
+  });
+
+  it("offers layouts, screens and components after a space", () => {
+    expect(at("replace layout @1\n").labels).toEqual(expect.arrayContaining(["main", "dialogue"]));
+    expect(at("replace screen te@1\n").labels).toContain("textbox");
+    expect(at("replace component @1\n").labels).toContain("card");
+    expect(at("replace layout.@1\n").labels).toEqual([]);
+  });
+
+  it("offers no target inside a scene or a body", () => {
+    expect(at("scene start\n  override @1\nend\n").labels).not.toContain("gadget");
+    expect(at("function play()\n  override @1\nend\n").labels).not.toContain("gadget");
+  });
+
+  it("offers the target's properties inside the block, but not those it already writes", () => {
+    for (const keyword of ["override", "replace"]) {
+      expect(at(`${keyword} gadget.phone {\n  ri@1\n}\n`).labels).toEqual(
+        expect.arrayContaining(["power", "ringtone", "size", "declare"]),
+      );
+      expect(at(`${keyword} gadget.phone {\n  size {\n    wi@1\n  }\n}\n`).labels).toContain("width");
+      expect(at(`${keyword} config.assets {\n  pre@1\n}\n`).labels).toContain("predict_distance");
+    }
+    expect(at("override gadget {\n  po@1\n}\n").labels).toContain("power");
+  });
+
+  it("says what a block does to its target and what the target holds", async () => {
+    const text = `${PROJECT}override gadget.phone {\n  power = 4\n}\n\nreplace component card(title) {\n  text title\n}\n`;
+    const documents = new SparkdownDocumentRegistry(["references"]);
+    const uri = "file:///proj/main.sd";
+    documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
+    const document = documents.get(uri)!;
+    const changed = compileProject(text);
+    const hoverAt = async (offset: number) => {
+      const hover = await getHover(document, documents.tree(uri), documents.annotations(uri), changed, undefined, document.positionAt(offset));
+      return (hover?.contents as { value: string } | undefined)?.value ?? "";
+    };
+    for (const part of ["override", "gadget.phone {\n  power", "phone {\n  power"]) {
+      const value = await hoverAt(text.indexOf(part) + 1);
+      expect(value, part).toContain("and keeps the rest");
+      expect(value, part).toContain("power = 4");
+      expect(value, part).toContain('ringtone = "chime"');
+    }
+    expect(await hoverAt(text.indexOf("replace") + 1)).toContain("in the place of `component card`");
+    expect(await hoverAt(text.indexOf("define gadget.phone") + 9)).not.toContain("keeps the rest");
+  });
+});

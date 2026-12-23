@@ -18,6 +18,7 @@ import { MISPLACED_DECLARATIONS } from "./script/misplacedDeclarations";
 import { OPEN_BLOCKS } from "./script/openBlocks";
 import { SCENE_STRUCTURE } from "./script/sceneStructure";
 import { START_SCENE_PARAMETERS } from "./script/startSceneParameters";
+import { AMEND_TARGETS } from "./statement/amendTargets";
 import { AT_RULE_LISTS, BREAKPOINTS } from "./statement/atRuleLists";
 import { CLEAR_ANIMATIONS } from "./statement/clearAnimations";
 import { CLEAR_TARGETS } from "./statement/clearTargets";
@@ -92,6 +93,7 @@ export const SCRIPT_RULES: readonly ScriptRule[] = [
 
 export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   REFERENCE_VALIDATOR,
+  AMEND_TARGETS,
   AT_RULE_LISTS,
   CLEAR_ANIMATIONS,
   CLEAR_TARGETS,

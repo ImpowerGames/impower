@@ -3,6 +3,7 @@ import { closeMatchDataOf } from "../../diagnostics/messageFormatting";
 import { type ConfigField, type ConfigValue, readDefine } from "../../lower/define/configDefineReading";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import type { SourceSpan } from "../../lower/define/structSource";
+import { amendKeywordNode } from "../../syntax/amendSyntax";
 import { defineHeader, defineWrittenKindNode, LIST_ITEM, nestedBlocks, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import { luauKeyText } from "../../syntax/ruleNames";
 import {
@@ -14,6 +15,7 @@ import {
 } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { isRemovedUiSetting } from "../script/configUiScaling";
+import { isDefined } from "./amendTargets";
 import {
   hasFixedFields,
   isRecursiveType,
@@ -33,22 +35,36 @@ interface CheckedDefinition {
   text: (from: number, to: number) => string;
   base: number;
   keepsKeysBesideItems: boolean;
+  amends: boolean;
   outcomes: Outcome[];
 }
 
 const isReportedElsewhere = ({ type, name }: CheckedDefinition, path: readonly string[], key: string): boolean =>
   hasFixedFields(type) || isRemovedUiSetting(type, name, path, key);
 
+const KIND_DEFAULTS = "$default";
+
 const ownerText = ({ type, name }: PropertyOwner): string =>
-  name === undefined ? type : `${type} \`${name}\``;
+  name === undefined || name === KIND_DEFAULTS ? type : `${type} \`${name}\``;
+
+const checkedTarget = (node: NodeView): Required<PropertyOwner> | undefined => {
+  const kind = defineWrittenKindNode(node)?.text().trim();
+  const name = getDescendent("LuauDefineName", defineHeader(node) ?? node)?.text().trim();
+  if (!name) return undefined;
+  if (kind) return { type: kind, name };
+  return amendKeywordNode(node) ? { type: name, name: KIND_DEFAULTS } : undefined;
+};
 
 export const DEFINITION_PROPERTIES: StatementValidator<NodeView> = {
   name: "definition-properties",
   items: { nodes: ["LuauDefine"] },
   check(node, read) {
-    const type = defineWrittenKindNode(node)?.text().trim();
-    const name = getDescendent("LuauDefineName", defineHeader(node) ?? node)?.text().trim();
-    if (!type || !name || OWN_KEYWORD_KINDS.has(type) || isRecursiveType(read, type)) return [];
+    const target = checkedTarget(node);
+    if (!target) return [];
+    const { type, name } = target;
+    if (OWN_KEYWORD_KINDS.has(type) || isRecursiveType(read, type)) return [];
+    const amends = amendKeywordNode(node) !== null;
+    if (amends && name !== KIND_DEFAULTS && !isDefined(read, type, name)) return [];
     if (!knownDefinitionProperties(read, type, name).described) return [];
     return node.inTree((define, text) => {
       const reading = readDefine(define, text);
@@ -59,6 +75,7 @@ export const DEFINITION_PROPERTIES: StatementValidator<NodeView> = {
         text,
         base: define.from - node.from,
         keepsKeysBesideItems: !("kind" in reading),
+        amends,
         outcomes: [],
       };
       checkLevel(definition, reading.fields, []);
@@ -94,7 +111,7 @@ function checkField(
 ): void {
   const property = knownProperty(known, definition.type, field.key);
   if (field.declared) {
-    if (!property || property.ownedHere) return;
+    if (!property || (property.ownedHere && (!definition.amends || property.amended))) return;
     definition.outcomes.push(redundantDeclare(definition, field, field.declared, property.owner));
   } else if (!property) {
     if (!known.open && !isReportedElsewhere(definition, path, field.key)) {
@@ -155,7 +172,7 @@ function unknownProperty(
     expect: written,
     ...(suggestion && !suggestion.path && written === key ? closeMatchDataOf(key, suggestion.key) : {}),
   };
-  const problem = `Cannot add property \`${key}\` to ${type} \`${name}\`.`;
+  const problem = `Cannot add property \`${key}\` to ${ownerText({ type, name })}.`;
   const question = placed ? ` Did you mean \`${placed}\`?` : "";
   const remedy = tables.length
     ? `write it in a block instead of a table: \`${nestedBlocks(tables, `declare ${luauKeyText(key)} = …`)}\`.`

@@ -13,6 +13,7 @@ import {
   sceneStatementsAfterBranches,
   topLevelStatements,
 } from "../syntax/declarations";
+import { AMEND_KEYWORDS } from "../syntax/amendSyntax";
 import { configDefineKind, headerKindNode } from "../syntax/defineSyntax";
 import { KeywordIndex } from "../syntax/findKeywordNodes";
 import { hasLuauExtension } from "../syntax/parser";
@@ -53,6 +54,7 @@ const DEFINE_NODES = nodeNameSet(["LuauDefine"]);
 const UI_SPAN_KEYWORDS = [
   ...UI_DECLARATION_KEYWORDS.map(([, keyword]) => keyword),
   "define",
+  ...AMEND_KEYWORDS,
 ];
 const UI_DEFINE_TYPES = new Set(["config", "color"]);
 

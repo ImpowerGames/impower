@@ -1,6 +1,7 @@
 import type { Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { TYPECHECK_MODE_NAMES } from "./LuauDocumentChecker";
+import { amendKeywordNode } from "../../syntax/amendSyntax";
 import { defineMemberContent, defineKindNode } from "../../syntax/defineSyntax";
 
 export interface TypecheckSetting {
@@ -55,8 +56,9 @@ export function frontMatterSetting(frontMatter: SyntaxNodeLike, read: Read): Typ
 }
 
 export function configTypecheckSetting(tree: Tree, read: Read): TypecheckSetting | undefined {
+  let setting: TypecheckSetting | undefined;
   for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
-    if (node.name !== "LuauDefine") continue;
+    if (node.name !== "LuauDefine" || (setting && !amendKeywordNode(node))) continue;
     const name = descendant(node, "LuauDefineName");
     const kind = defineKindNode(node);
     if (!name || !kind || read(name.from, name.to) !== "typecheck" || read(kind.from, kind.to) !== "config") continue;
@@ -67,10 +69,11 @@ export function configTypecheckSetting(tree: Tree, read: Read): TypecheckSetting
       const assignment = descendant(property, "LuauAssignmentOperation");
       if (!variable || !assignment || read(variable.from, variable.to) !== "mode") continue;
       const operator = descendant(assignment, "LuauAssignmentOperator");
-      return trimmed(read, operator ? operator.to : assignment.from, assignment.to);
+      setting = trimmed(read, operator ? operator.to : assignment.from, assignment.to);
+      break;
     }
   }
-  return undefined;
+  return setting;
 }
 
 export function unknownModeMessage(value: string): string {

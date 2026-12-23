@@ -2,6 +2,7 @@ import type {
   Context,
   ContextSources,
   IncrementalContextBuilder,
+  DefinedDefaults,
 } from "../context/IncrementalContextBuilder";
 import { stampOrigin } from "../diagnostics/compilerDiagnostics";
 import type { PassWorkCounter } from "../diagnostics/passWork";
@@ -14,7 +15,7 @@ import type {
 } from "../syntax/contextEntries";
 import type { SparkdownCompilerConfig } from "../types/configTypes";
 import type { ScriptDeclarations } from "../types/declarationTypes";
-import type { DefinitionLayerByName } from "../types/definitionTypes";
+import type { DefinitionAmendment, DefinitionLayerByName } from "../types/definitionTypes";
 import type { DiagnosticOrigin } from "../types/diagnosticTypes";
 import type {
   File,
@@ -89,13 +90,21 @@ export interface MaterializeTablePort<
   }): Session;
 }
 
+export interface MaterializeContributions {
+  readonly context: readonly Context[];
+  readonly definitionLayers: readonly DefinitionLayerByName[];
+  readonly amendments: readonly {
+    readonly record: DefinitionAmendment;
+    readonly layers?: DefinitionLayerByName;
+  }[];
+}
+
 export interface MaterializePlan {
   readonly program: SparkProgram;
   readonly commit: boolean;
   readonly story: boolean;
   readonly compileThrew: boolean;
-  readonly contextContributions: readonly Context[];
-  readonly definitionLayers: readonly DefinitionLayerByName[];
+  readonly contributions: MaterializeContributions;
   readonly structDefinitions: Record<string, any> | undefined;
   readonly flowAssetAccum?: Map<string, SceneAssetCapture>;
   readonly capturedFlowUris?: ReadonlyMap<
@@ -143,6 +152,7 @@ export class ProgramMaterializer<
   protected _profilerId?: string;
   protected _workspaceChannels = new WorkspaceChannelCache();
   protected _definitionLayers = new DefinitionLayersChannel();
+  protected _definedDefaults: DefinedDefaults = {};
   protected _sceneAssets = new SceneAssetsChannel();
   protected _contextChannels = new ContextChannelCache();
   protected _morphs = new MorphChannelMaterializer();
@@ -280,15 +290,18 @@ export class ProgramMaterializer<
     passSummaries: MaterializePassSummary[],
   ): void {
     const { program, commit } = plan;
+    const { context, definitionLayers, amendments } = plan.contributions;
     const work = this._tables.work;
     program.definitionLayers = this._definitionLayers.build(
       this._host.builtinDefinitionLayers(),
-      plan.definitionLayers,
+      definitionLayers,
+      amendments.flatMap(({ layers }) => layers ?? []),
       commit,
     );
     this.recordTimedPass(program, "context", "buildContext", passSummaries, () =>
       this.buildProgramContext(
-        plan.contextContributions,
+        context,
+        amendments.map(({ record }) => record),
         plan.structDefinitions,
         program,
         commit,
@@ -350,6 +363,7 @@ export class ProgramMaterializer<
     const authoredContext =
       context.authored(program.context) ?? program.context;
     const implicitAdded = context.implicitAdded(program.context);
+    const definedDefaults = this._definedDefaults;
     const session = this._tables.openSession({
       commit,
       context: program.context && { ...program.context },
@@ -362,6 +376,7 @@ export class ProgramMaterializer<
         morphs: program.morphs,
         context: authoredContext,
         definitionLayers: program.definitionLayers,
+        definedDefaults,
         contextTypeOrder: contextTypeOrder(program.context),
         definitions: this._host.config.definitions,
         declaredParentTypes: this._host.declaredParentTypes(program, work),
@@ -402,12 +417,13 @@ export class ProgramMaterializer<
 
   protected buildProgramContext(
     contributions: readonly Context[],
+    amendments: readonly DefinitionAmendment[],
     definitions: Record<string, any> | undefined,
     program: SparkProgram,
     commit: boolean,
   ): void {
     const context = this._getContext();
-    context.begin();
+    context.begin(amendments);
     for (const contribution of contributions) {
       context.contribute(contribution);
     }
@@ -423,6 +439,7 @@ export class ProgramMaterializer<
     );
     program.context = built.context;
     program.contextRevision = built.revision;
+    this._definedDefaults = built.definedDefaults;
     profile("start", this._profilerId, "contextDiagnosticsReplay", program.uri);
     for (const [diagnosticUri, diagnostics] of Object.entries(
       built.diagnostics,

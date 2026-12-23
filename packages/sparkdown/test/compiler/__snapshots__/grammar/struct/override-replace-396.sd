@@ -1,0 +1,45 @@
+override gadget.phone {
+  power = 2
+  size {
+    height = 9
+  }
+}
+
+override gadget { power = 3 }
+
+override style.button {
+  text_color = "#fff"
+}
+
+replace gadget.phone {
+  declare tone = "soft"
+}
+
+replace layout main {
+  column {
+    text "hello"
+  }
+}
+
+replace layout dialogue in textbox {
+  text
+}
+
+replace screen textbox {
+  slot
+}
+
+replace component card(title) {
+  text title
+}
+
+function swap(override, replace)
+  override = replace
+  replace(override)
+  return { override = 1, replace = 2 }
+end
+
+scene start
+  replace the {lamp} with care
+  & replace = override
+end

@@ -65,6 +65,12 @@ export const DEFINITION_LAYERS: InputTable<readonly [type: string, name: string]
   equal: sameJson,
 };
 
+export const DEFINED_DEFAULTS: InputTable<string, unknown> = {
+  name: "definedDefaults",
+  input: (type, inputs) => own(inputs.definedDefaults, type),
+  equal: sameJson,
+};
+
 export const DECLARED_PARENT_TYPE: InputTable<string, boolean> = {
   name: "declaredParentType",
   input: (type, inputs) => inputs.declaredParentTypes?.has(type) ?? false,

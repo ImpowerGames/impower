@@ -1,4 +1,5 @@
 export * from "./alternators";
+export * from "./amendSyntax";
 export * from "./braceBlocks";
 export * from "./braceFormatting";
 export * from "./color";

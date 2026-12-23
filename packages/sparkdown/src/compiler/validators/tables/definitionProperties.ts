@@ -6,7 +6,7 @@ import { luauKeyText } from "../../syntax/ruleNames";
 import { isStyleProperty } from "../../syntax/styleProperties";
 import type { DefinitionLayer, DefinitionShape } from "../../types/definitionTypes";
 import type { DerivedTable, ProjectReadView } from "../contracts";
-import { CONFIGURED_DEFINITIONS, DEFINITION_LAYERS, sameJson } from "../inputTables";
+import { CONFIGURED_DEFINITIONS, DEFINED_DEFAULTS, DEFINITION_LAYERS, sameJson } from "../inputTables";
 
 export interface PropertyOwner {
   type: string;
@@ -17,6 +17,7 @@ export interface KnownProperty {
   key: string;
   owner: PropertyOwner;
   ownedHere: boolean;
+  amended?: boolean;
 }
 
 export interface KnownDefinitionProperties {
@@ -32,6 +33,7 @@ interface Layer {
   own: boolean;
   shape: DefinitionShape;
   introduced: boolean;
+  amended?: boolean;
 }
 
 type DefinitionKey = readonly [type: string, name: string, ...path: string[]];
@@ -74,7 +76,7 @@ const typeLayers = (read: ProjectReadView, type: string, name: string): Layer[] 
   const add = (shape: DefinitionShape | undefined) => {
     if (shape) layers.push({ owner, own: false, shape, introduced: true });
   };
-  const defaults = read.entry(type, "$default");
+  const defaults = read.get(DEFINED_DEFAULTS, type) ?? read.entry(type, "$default");
   const root = read.get(DEFINITION_LAYERS, [type, "$default"]);
   add(
     root?.builtin || root?.project || defaults
@@ -86,6 +88,9 @@ const typeLayers = (read: ProjectReadView, type: string, name: string): Layer[] 
   );
   if (layers.length === 0) return layers;
   for (const optionals of optionalValues(read, type, name)) add(shapeOfValue(optionals));
+  if (root?.amended?.shape) {
+    layers.push({ owner, own: name === "$default", shape: root.amended.shape, introduced: true, amended: true });
+  }
   return layers;
 };
 
@@ -106,7 +111,8 @@ const definitionLayers = (read: ProjectReadView, type: string, name: string, her
   const written = read.get(DEFINITION_LAYERS, [type, name]);
   const layerOf = (layer: DefinitionLayer | undefined, own: boolean): Layer[] =>
     layer?.shape ? [{ owner: { type, name }, own, shape: layer.shape, introduced: true }] : [];
-  return [...layerOf(written?.builtin, false), ...layerOf(written?.project, here)];
+  const amended = layerOf(written?.amended, here).map((layer): Layer => ({ ...layer, amended: true }));
+  return [...layerOf(written?.builtin, false), ...layerOf(written?.project, here), ...amended];
 };
 
 const stepInto = (layers: readonly Layer[], segment: string): Layer[] => {
@@ -130,11 +136,11 @@ const stepInto = (layers: readonly Layer[], segment: string): Layer[] => {
 
 const propertiesOf = (layers: readonly Layer[]): KnownProperty[] => {
   const properties = new Map<string, KnownProperty>();
-  for (const { shape, introduced, owner, own } of layers) {
+  for (const { shape, introduced, owner, own, amended } of layers) {
     for (const [key, { declares }] of Object.entries(shape.keys ?? {})) {
       if (key.startsWith("$") || properties.has(key)) continue;
       if (declares === "own" || (declares === "within" && introduced)) {
-        properties.set(key, { key, owner, ownedHere: own });
+        properties.set(key, { key, owner, ownedHere: own, ...(amended ? { amended } : {}) });
       }
     }
   }

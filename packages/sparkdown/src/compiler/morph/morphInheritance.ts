@@ -5,7 +5,9 @@ import { evaluateConfigDefine } from "../lower/define/configDefineEval";
 import { readConfigDefine } from "../lower/define/configDefineReading";
 import type { SourceSpan, StructSource } from "../lower/define/structSource";
 import { getContextEntry, type VariableLookup } from "../syntax/contextEntries";
-import { configDefineKind } from "../syntax/defineSyntax";
+import { amendModeOf } from "../syntax/amendSyntax";
+import { configDefineKind, defineParentNode } from "../syntax/defineSyntax";
+import type { AmendMode } from "../types/definitionTypes";
 import { findKeywordNodes } from "../syntax/findKeywordNodes";
 import { withoutMorphOwnFields } from "./morphSchema";
 import { isRecord } from "./morphValidationRules";
@@ -29,6 +31,9 @@ export interface WrittenMorph {
   node: SyntaxNode;
   name: string;
   nameNode: SyntaxNode | null;
+  parentNode: SyntaxNode | null;
+  parent: string;
+  amends?: AmendMode;
   own: MorphBody;
   unread: boolean;
 }
@@ -67,15 +72,11 @@ export const contextTypeOrder = (context: object | undefined): readonly string[]
 
 export const contextMorphLookups = (
   context: MorphContext,
-  written?: ReadonlyMap<string, Record<string, unknown>>,
-  parents?: ReadonlyMap<string, string>,
+  written?: ReadonlyMap<string, { own: Record<string, unknown>; parent: string }>,
 ): MorphLookups => {
   let types: readonly string[] | undefined;
   return {
-    written: (name) => {
-      const own = written?.get(name);
-      return own ? { own, parent: parents?.get(name) ?? "" } : undefined;
-    },
+    written: (name) => written?.get(name),
     typeOrder: () => (types ??= contextTypeOrder(context)),
     has: (type, name) => getContextEntry(context, type, name) !== undefined,
     entry: (type, name) => getContextEntry(context, type, name),
@@ -199,6 +200,8 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
     };
     for (const node of findMorphNodes(script.tree, script.read(0, script.tree.length))) {
       const nameNode = getDescendent("LuauDefineName", node);
+      const amends = amendModeOf(node, script.read);
+      const parentNode = amends ? null : defineParentNode(node);
       const shared = readConfigDefine(node, script.read)!;
       const read = lookup && shared.variables.length > 0 ? evaluateConfigDefine(shared.fields, "morph", ctx, { lookup }) : shared;
       const variables = lookup ? unreadVariables(read.body, read.sources, script.read, lookup) : { unread: false, issues: [] };
@@ -208,6 +211,9 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
         node,
         name: nameNode ? script.read(nameNode.from, nameNode.to).trim() : "",
         nameNode: nameNode ?? null,
+        parentNode,
+        parent: parentNode ? script.read(parentNode.from, parentNode.to).trim() : "",
+        ...(amends ? { amends } : {}),
         own,
         unread: variables.unread,
       });

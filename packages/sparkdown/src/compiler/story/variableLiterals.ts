@@ -7,6 +7,7 @@ import { Text } from "../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import type { VariableAssignment } from "../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VariableReference } from "../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { setStructField } from "../../program/StructDefinition";
+import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 import {
   holdsVariableReads,
   recordVariableReads,
@@ -18,6 +19,7 @@ import {
   type VariableLiterals,
   type VariableLookup,
 } from "../syntax/contextEntries";
+import type { DefinitionAmendment } from "../types/definitionTypes";
 
 export {
   holdsVariableReads,
@@ -73,4 +75,41 @@ export function defineVariablesOf(assignment: VariableAssignment): DefineVariabl
   if (typeof nameText !== "string" || typeof typeText !== "string") return null;
   const fields = variableFieldsOf(body);
   return Object.keys(fields).length > 0 ? { type: typeText, name: nameText, fields } : null;
+}
+
+const literalFields = (struct: Record<string, unknown>): Record<string, unknown> => {
+  const fields: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(struct)) {
+    if (!key.startsWith("$")) setStructField(fields, key, isStructMap(value) ? literalFields(value) : true);
+  }
+  return fields;
+};
+
+const withVariableFields = (fields: Record<string, unknown>, variables: Record<string, unknown>): Record<string, unknown> => {
+  const all = { ...fields };
+  for (const [key, variable] of Object.entries(variables)) {
+    const own = fields[key];
+    setStructField(all, key, isStructMap(own) && isStructMap(variable) ? withVariableFields(own, variable) : variable);
+  }
+  return all;
+};
+
+const variableFieldsIn = (fields: Record<string, unknown>): VariableFields => {
+  const named: VariableFields = {};
+  for (const [key, value] of Object.entries(fields)) {
+    const inner = isStructMap(value) ? variableFieldsIn(value) : value;
+    if (typeof inner === "string" || (isStructMap(inner) && Object.keys(inner).length > 0)) setStructField(named, key, inner);
+  }
+  return named;
+};
+
+export function amendStyleVariables(
+  styles: Map<string, VariableFields>,
+  { mode, name, struct, variables = {} }: DefinitionAmendment,
+): void {
+  const changed = withVariableFields(literalFields(struct), variables);
+  const held = mode === "override" ? styles.get(name) : undefined;
+  const fields = variableFieldsIn(held ? inheritDefaults(held, changed, true) : changed);
+  if (Object.keys(fields).length > 0) styles.set(name, fields);
+  else styles.delete(name);
 }

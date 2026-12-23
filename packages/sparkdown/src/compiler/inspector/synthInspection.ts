@@ -103,9 +103,10 @@ export function synthNumberFields(
   return fields;
 }
 
-export function synthBinding({ uri, name, defaultSynth, range }: SynthDeclaration, program: SparkProgram): string | undefined {
+export function synthBinding({ uri, name, defaultSynth, amends, range }: SynthDeclaration, program: SparkProgram): string | undefined {
   if (defaultSynth) return "$default";
   const key = synthBindingKey(name);
+  if (amends) return getContextEntry(program.context, SYNTH_TYPE, name) ? key : undefined;
   const site = program.defineBindings?.get(key)?.site;
   return site?.uri === uri && site.line === range.start.line ? key : undefined;
 }

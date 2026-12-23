@@ -1,0 +1,156 @@
+import {
+  AMEND_KEYWORDS,
+  amendKeywordNode,
+  FLOWS,
+  getContextEntry,
+  ownKeywordNode,
+} from "@impower/sparkdown/src/compiler/syntax";
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
+import { type Tree } from "@lezer/common";
+import { type CompletionItem, CompletionItemKind, type Hover, MarkupKind, type Position } from "vscode-languageserver";
+
+const HEADER = new RegExp(
+  String.raw`^([ \t]*)(${AMEND_KEYWORDS.join("|")})[ \t]+([\w-]*)(?:([.]|[ \t]+)([\w@-]*))?$`,
+);
+
+const TREE_KINDS: ReadonlyMap<string, string> = new Map([
+  ["layout", "view"],
+  ["screen", "screen"],
+  ["component", "component"],
+]);
+
+const TREE_TYPES: ReadonlySet<string> = new Set(TREE_KINDS.values());
+
+const isTopLevelLine = (tree: Tree, from: number): boolean => {
+  let depth = 0;
+  for (let node = tree.topNode.firstChild; node && node.from < from; node = node.nextSibling) {
+    if (node.to > from && !node.name.endsWith("Whitespace")) return false;
+    if (FLOWS.has(node.name)) depth += 1;
+    else if (node.name === "LuauEndKeyword") depth = Math.max(0, depth - 1);
+  }
+  return depth === 0;
+};
+
+const propertyKinds = (program: SparkProgram | undefined): string[] =>
+  Object.keys(program?.context ?? {})
+    .filter((type) => !type.startsWith("$") && !TREE_TYPES.has(type))
+    .sort();
+
+const namesOf = (program: SparkProgram | undefined, type: string): string[] =>
+  Object.keys(program?.context?.[type] ?? {})
+    .filter((name) => !name.startsWith("$"))
+    .sort();
+
+export const amendTargetCompletions = (
+  document: SparkdownDocument,
+  tree: Tree,
+  program: SparkProgram | undefined,
+  position: Position,
+): CompletionItem[] | undefined => {
+  const header = HEADER.exec(document.getLineText(position.line).slice(0, position.character));
+  if (!header) return undefined;
+  const [, indent = "", keyword, kind = "", separator, name = ""] = header;
+  if (!isTopLevelLine(tree, document.offsetAt({ line: position.line, character: indent.length }))) return undefined;
+  const items = (labels: readonly string[], description: string, typed: string): CompletionItem[] => {
+    const range = { start: { line: position.line, character: position.character - typed.length }, end: position };
+    return labels.map((label, index) => ({
+      label,
+      labelDetails: { description },
+      kind: CompletionItemKind.TypeParameter,
+      textEdit: { range, newText: label },
+      sortText: String(index).padStart(10, "0"),
+    }));
+  };
+  if (separator === undefined) {
+    return items([...(keyword === "replace" ? TREE_KINDS.keys() : []), ...propertyKinds(program)], "kind", kind);
+  }
+  const treeType = TREE_KINDS.get(kind);
+  if (separator === ".") return treeType ? [] : items(namesOf(program, kind), kind, name);
+  return treeType && keyword === "replace" ? items(namesOf(program, treeType), kind, name) : undefined;
+};
+
+const HEADER_PARTS: ReadonlySet<string> = new Set<SparkdownNodeName>([
+  "LuauAmendKeyword",
+  "LuauDefineKindName",
+  "LuauDefineName",
+  "LuauViewKeyword",
+  "LuauScreenKeyword",
+  "LuauComponentKeyword",
+]);
+
+const SHOWN_PROPERTIES = 20;
+
+const fieldsOf = (value: unknown): [string, unknown][] =>
+  Object.entries(value ?? {}).filter(([key]) => !key.startsWith("$"));
+
+const valueText = (value: unknown): string => {
+  if (value === null || typeof value !== "object") {
+    return typeof value === "string" ? JSON.stringify(value) : String(value);
+  }
+  const parts = Array.isArray(value)
+    ? value.map(valueText)
+    : fieldsOf(value).map(([key, field]) => `${key} = ${valueText(field)}`);
+  return parts.length > 0 ? `{ ${parts.join(", ")} }` : "{}";
+};
+
+const currentValues = (target: string, entry: unknown): string[] => {
+  const fields = fieldsOf(entry);
+  if (fields.length === 0) return [];
+  return [
+    "",
+    "With every change applied:",
+    "",
+    "```sparkdown",
+    `${target} {`,
+    ...fields.slice(0, SHOWN_PROPERTIES).map(([key, value]) => `  ${key} = ${valueText(value)}`),
+    ...(fields.length > SHOWN_PROPERTIES ? ["  -- …"] : []),
+    "}",
+    "```",
+  ];
+};
+
+const replacedTree = (target: string): string =>
+  `Puts this ${target.split(" ")[0]} in the place of \`${target}\`, wherever that is defined.`;
+
+const amendedDefinition = (mode: string, target: string, isKind: boolean): string => {
+  if (mode === "replace") {
+    return `Starts \`${target}\` again from the defaults of its kind and the properties written here. Everything its definition set is dropped.`;
+  }
+  return isKind
+    ? `Changes the defaults of every \`${target}\`. The defaults not written here stay as they are.`
+    : `Changes the properties written here in \`${target}\`, wherever it is defined, and keeps the rest.`;
+};
+
+export const getAmendHover = (
+  document: SparkdownDocument,
+  tree: Tree,
+  position: Position,
+  program: SparkProgram | undefined,
+): Hover | null => {
+  const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
+  const part = stack.find((node) => HEADER_PARTS.has(node.name));
+  const declaration = part && stack.find((node) => amendKeywordNode(node.node));
+  if (!declaration) return null;
+  const textOf = (node: { from: number; to: number } | null | undefined) =>
+    node ? document.read(node.from, node.to).trim() : "";
+  const mode = textOf(amendKeywordNode(declaration.node));
+  const keyword = textOf(ownKeywordNode(declaration.node));
+  const name = textOf(getDescendent("LuauDefineName", declaration.node));
+  const kind = keyword || textOf(getDescendent("LuauDefineKindName", declaration.node));
+  const type = TREE_KINDS.get(keyword) ?? kind;
+  const entry = type
+    ? getContextEntry(program?.context, type, name)
+    : getContextEntry(program?.context, name, "$default");
+  if (!name || !entry || (mode === "override" ? keyword : !kind)) return null;
+  const target = keyword ? `${keyword} ${name}` : kind ? `${kind}.${name}` : name;
+  const lines = keyword
+    ? [replacedTree(target)]
+    : [amendedDefinition(mode, target, !kind), ...currentValues(target, entry)];
+  return {
+    contents: { kind: MarkupKind.Markdown, value: lines.join("\n") },
+    range: document.range(part.from, part.to),
+  };
+};

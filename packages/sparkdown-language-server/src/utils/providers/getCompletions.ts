@@ -50,6 +50,7 @@ import { type GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import {
   configDeclarationAt,
+  amendKeywordNode,
   configDefineKind,
   defineBlockPathAt,
   defineHeader,
@@ -112,6 +113,7 @@ import {
   openMarkCompletions,
   typedOpenMark,
 } from "./declaredPropertyHelp";
+import { amendTargetCompletions } from "./amendTargetHelp";
 import { getTypeDescription, isStructContainer, structPropertyCompletion } from "./structPropertyCompletion";
 import {
   ALTERNATOR_KEYWORDS,
@@ -261,7 +263,7 @@ const STRUCT_KEYWORD_HEADER_END_NAMES = nodeNameSet([
 const getDefineContext = (
   leftStack: GrammarSyntaxNode<SparkdownNodeName>[],
   read: (from: number, to: number) => string,
-): { type: string; name: string } | null => {
+): { type: string; name: string; amends?: boolean } | null => {
   const structuralNode = leftStack.find((n) => STRUCTURAL_DEFINE_TYPE[n.name]);
   if (structuralNode) {
     const nameNode = getDescendent("LuauDefineName", structuralNode);
@@ -272,15 +274,16 @@ const getDefineContext = (
   }
   const defineNode = leftStack.find((n) => n.name === "LuauDefine");
   if (defineNode) {
+    const amends = amendKeywordNode(defineNode.node) !== null;
     const configKind = configDefineKind(defineNode.node, read);
     const kindNode = defineKindNode(defineNode.node);
     const nameNode = getDescendent("LuauDefineName", defineNode);
     if (configKind) {
-      return { type: configKind, name: nameNode ? read(nameNode.from, nameNode.to).trim() : "$default" };
+      return { type: configKind, name: nameNode ? read(nameNode.from, nameNode.to).trim() : "$default", amends };
     }
     const kind = kindNode ? read(kindNode.from, kindNode.to).trim() : "";
     const name = nameNode ? read(nameNode.from, nameNode.to).trim() : "";
-    return { type: kind || name, name: kind ? name : "$default" };
+    return { type: kind || name, name: kind ? name : "$default", amends };
   }
   return null;
 };
@@ -1971,6 +1974,11 @@ const completionsAt = (
 
   if (!leftStack[0]) {
     return null;
+  }
+
+  const amendTargets = amendTargetCompletions(document, tree, program, position);
+  if (amendTargets) {
+    return amendTargets;
   }
 
   const read = (from: number, to: number) => document.read(from, to);

@@ -88,7 +88,7 @@ export const addDeclaredPropertyCompletions = (
   completions: Map<string, CompletionItem>,
   program: SparkProgram | undefined,
   config: SparkdownCompilerConfig | undefined,
-  { type, name }: { type: string; name: string },
+  { type, name, amends }: { type: string; name: string; amends?: boolean },
   path: readonly string[],
   textAfterCursor: string,
   mayDeclare: boolean,
@@ -98,8 +98,8 @@ export const addDeclaredPropertyCompletions = (
   if (isRecursiveType(view, type)) return;
   const known = knownDefinitionProperties(view, type, name, path);
   if (!known.described) return;
-  for (const { key, ownedHere } of known.properties) {
-    if (ownedHere || completions.has(key)) continue;
+  for (const { key, ownedHere, amended } of known.properties) {
+    if ((ownedHere && (!amends || amended)) || completions.has(key)) continue;
     const value = definedValue(view, type, name, [...path, key]);
     completions.set(key, {
       ...structPropertyCompletion(key, isStructContainer(value), textAfterCursor, " = "),

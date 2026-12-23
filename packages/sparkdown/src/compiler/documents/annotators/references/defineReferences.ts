@@ -13,6 +13,7 @@ import {
   parenKeyText,
   propertyKeyNode,
 } from "../../../syntax/defineSyntax";
+import { amendKeywordNode } from "../../../syntax/amendSyntax";
 import { CHARACTER_ALIAS_ID } from "../../../syntax/dialogue";
 import { processLuauEscapes } from "../../../syntax/literals";
 import { nodeNameSet } from "../../../syntax/ruleNames";
@@ -51,6 +52,7 @@ export interface DefineTraversalState {
   defineType: string;
   defineName: string;
   inStructural: boolean;
+  amends: boolean;
   oopKind: string;
   oopKindWritten: boolean;
   defineBlockPaths: Map<number, string[] | null>;
@@ -61,6 +63,7 @@ export function createDefineTraversalState(): DefineTraversalState {
     defineType: "",
     defineName: "",
     inStructural: false,
+    amends: false,
     oopKind: "",
     oopKindWritten: false,
     defineBlockPaths: new Map(),
@@ -71,6 +74,7 @@ export function resetDefineTraversalState(state: DefineTraversalState): void {
   state.defineType = "";
   state.defineName = "";
   state.inStructural = false;
+  state.amends = false;
   state.oopKind = "";
   state.oopKindWritten = false;
 }
@@ -89,6 +93,7 @@ export function enterDefineBlockHeader(
 ): boolean {
   if (nodeRef.name === "LuauDefine") {
     resetDefineTraversalState(state);
+    state.amends = !!amendKeywordNode(nodeRef.node);
     const configKind = configDefineKind(nodeRef.node, (from, to) => read(from, to) ?? "");
     if (configKind) {
       state.inStructural = true;
@@ -116,6 +121,7 @@ export function enterDefineBlockHeader(
   if (structuralType) {
     resetDefineTraversalState(state);
     state.inStructural = true;
+    state.amends = !!amendKeywordNode(nodeRef.node);
     state.defineType = structuralType;
     const begin = findChildByName(nodeRef.node, `${nodeRef.name}_begin`);
     state.defineName = begin ? textOf(getDescendent("LuauDefineName", begin), read) : "";
@@ -124,11 +130,31 @@ export function enterDefineBlockHeader(
   return false;
 }
 
+function amendedTargetReference(
+  { name, from, to }: SparkdownSyntaxNodeRef,
+  state: DefineTraversalState,
+  read: ReadText,
+): RefRange | null | undefined {
+  if (name === "LuauDefineParentName") return null;
+  if (name === "LuauDefineKindName") {
+    return SparkdownAnnotation.mark<Reference>({ symbolIds: [read(from, to).trim()], kind: "read" }).range(from, to);
+  }
+  if (name !== "LuauDefineName") return undefined;
+  const target = read(from, to).trim();
+  const ofKind = !state.inStructural && !state.oopKind;
+  return SparkdownAnnotation.mark<Reference>({
+    symbolIds: [ofKind ? target : `${state.defineType}.${target}`],
+    kind: "read",
+    linkable: true,
+  }).range(from, to);
+}
+
 export function collectDefineHeaderNameReference(
   nodeRef: SparkdownSyntaxNodeRef,
   state: DefineTraversalState,
   read: ReadText,
 ): RefRange | null | undefined {
+  if (state.amends) return amendedTargetReference(nodeRef, state, read);
   if (nodeRef.name === "LuauDefineName") {
     const name = read(nodeRef.from, nodeRef.to).trim();
     if (state.inStructural) {

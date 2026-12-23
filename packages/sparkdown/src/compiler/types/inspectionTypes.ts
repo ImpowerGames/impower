@@ -1,6 +1,7 @@
 import type { RangeSet } from "@codemirror/state";
 import type { Tree } from "@lezer/common";
 import type { AnnotatedRangeValue, Range, ValidationMark } from "./diagnosticTypes";
+import type { AmendMode } from "./definitionTypes";
 import type { DiagnosticDocument } from "./documentTypes";
 import type { SparkProgram } from "./programTypes";
 
@@ -12,6 +13,7 @@ export interface DefinitionDeclaration {
   name: string;
   kind?: string;
   parent?: string;
+  amends?: AmendMode;
   property?: string;
   declarationId?: number;
   range: Range;

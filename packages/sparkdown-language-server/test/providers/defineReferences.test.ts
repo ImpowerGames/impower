@@ -84,6 +84,42 @@ raffles: Hello.
   });
 });
 
+describe("provider · references to the target of `override` and `replace` (I-396)", () => {
+  const source = `define ware.lamp {
+  price = 1
+}
+override ware.lamp {
+  price = 2
+}
+layout hud {
+  text "a"
+}
+replace layout hud {
+  text "b"
+}
+`;
+  for (const { name, define, amend } of [
+    { name: "lamp", define: 0, amend: 3 },
+    { name: "hud", define: 6, amend: 9 },
+  ]) {
+    test(`rename on ${name} rewrites the definition and the block that changes it, from either`, () => {
+      const { documents, workspace } = makeWorkspace(source);
+      for (const occurrence of [1, 2]) {
+        const edits = getRenameEdits(
+          undefined,
+          documents.get(URI),
+          documents.tree(URI),
+          undefined,
+          workspace,
+          "other",
+          posAt(source, name, occurrence),
+        );
+        expect(edits?.changes?.[URI]?.map((edit) => edit.range.start.line)).toEqual([define, amend]);
+      }
+    });
+  }
+});
+
 describe("provider · references through access paths and bindings (I-1969)", () => {
   const CAST = "file:///cast.sd";
   const CHAPTER = "file:///chapter.sd";

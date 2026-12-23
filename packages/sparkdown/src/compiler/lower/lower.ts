@@ -68,6 +68,7 @@ import { lowerSparkdownConditionalAlternatorBlock } from "./lowerers/lowerSparkd
 import { lowerSparkdownSequentialAlternatorBlock } from "./lowerers/lowerSparkdownSequentialAlternatorBlock";
 import { lowerTags } from "./lowerers/lowerTags";
 import { lowerThread } from "./lowerers/lowerThread";
+import { amendModeOf } from "../syntax/amendSyntax";
 import { isLineContinuation } from "../syntax/luauTreeHelpers";
 import {
   continuationParts,
@@ -88,6 +89,8 @@ import {
   type StatementShape,
 } from "./memo/statementShape";
 import type { CompiledBlock } from "./types";
+import { amendmentBlock } from "./define/definitionAmendment";
+import { amendRejection } from "./validation/validateAmendStructure";
 import { validateTopLevelDeclaration } from "./validation/validateDefineStructure";
 import { forwardBlockDiagnostics, unwrapBlockContent } from "./weave/blockWrappers";
 import {
@@ -183,6 +186,17 @@ type NodeLowerer = (nodeRef: SparkdownSyntaxNodeRef, ctx: LowerContext) => Compi
 
 const emptyBlock: NodeLowerer = () => ({});
 
+const amendable = (lowerDeclaration: NodeLowerer): NodeLowerer => (nodeRef, ctx) => {
+  const rejected = amendRejection(nodeRef.node, ctx);
+  if (rejected) {
+    ctx.diagnostics?.push(rejected);
+    return {};
+  }
+  const block = lowerDeclaration(nodeRef, ctx);
+  const mode = amendModeOf(nodeRef.node, (from, to) => ctx.read(from, to));
+  return mode && block ? amendmentBlock(block, mode, nodeRef.node, ctx) : block;
+};
+
 const lowerDefineNode: NodeLowerer = (nodeRef, ctx) => {
   const reading = readConfigDefine(nodeRef.node, (from, to) => ctx.read(from, to));
   const block = reading
@@ -226,10 +240,10 @@ const NODE_LOWERERS: Readonly<Partial<Record<SparkdownNodeName, NodeLowerer>>> =
   LuauSparkdownSingleLineConditionalAlternatorBlock: lowerSparkdownConditionalAlternatorBlock,
   LuauSparkdownSequentialAlternatorBlock: lowerSparkdownSequentialAlternatorBlock,
   LuauSparkdownSingleLineSequentialAlternatorBlock: lowerSparkdownSequentialAlternatorBlock,
-  LuauDefine: lowerDefineNode,
-  LuauView: (nodeRef, ctx) => lowerLuauUI(nodeRef, ctx, "view"),
-  LuauScreen: lowerLuauScreen,
-  LuauComponent: (nodeRef, ctx) => lowerLuauUI(nodeRef, ctx, "component"),
+  LuauDefine: amendable(lowerDefineNode),
+  LuauView: amendable((nodeRef, ctx) => lowerLuauUI(nodeRef, ctx, "view")),
+  LuauScreen: amendable(lowerLuauScreen),
+  LuauComponent: amendable((nodeRef, ctx) => lowerLuauUI(nodeRef, ctx, "component")),
   LuauExternalDeclaration: lowerLuauExternalDeclaration,
   LuauUntilCondition: emptyBlock,
   LuauSparkdownExplicitUntilCondition: emptyBlock,

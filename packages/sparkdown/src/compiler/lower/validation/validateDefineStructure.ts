@@ -1,6 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
+import { amendKeywordNode } from "../../syntax/amendSyntax";
 import { blockIsClosed } from "../../syntax/braceBlocks";
 import { findChildByName } from "../../syntax/cstTraversal";
 import {
@@ -16,6 +17,7 @@ import { isCommentNode, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../s
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { makeSource } from "../weave/debugMetadata";
+import { amendStructureProblems } from "./validateAmendStructure";
 
 const VOWELS: ReadonlySet<string> = new Set(["a", "e", "i", "o", "u"]);
 
@@ -36,6 +38,8 @@ export function validateDefineStructure(
 ): InkDiagnostic[] {
   const headerLine = lineTextSpan(node.from, node.to, ctx);
   if (!headerLine) return [];
+  const amended = amendStructureProblems(node, ctx, headerLine, firstUnexpectedHeaderToken(node));
+  if (amended) return amended;
   const error: DefineError = (message, from, to) => ({
     message,
     severity: ErrorType.Error,
@@ -244,6 +248,8 @@ function misplacedDeclaration(
   node: SyntaxNode,
   ctx: LowerContext,
 ): { keyword: string; at: { from: number; to: number } } | undefined {
+  const amend = amendKeywordNode(node);
+  if (amend) return { keyword: ctx.read(amend.from, amend.to), at: amend };
   if (node.name === "LuauDefine") {
     const kind = configDefineKind(node, (from, to) => ctx.read(from, to));
     return kind ? { keyword: kind, at: defineKindNode(node) ?? node } : undefined;

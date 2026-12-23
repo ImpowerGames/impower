@@ -701,6 +701,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
   };
 
   public AddNewVariableDeclaration =(varDecl: VariableAssignment): void => {
+    varDecl.NoteDeclared();
     const varName = varDecl.variableName;
     if (this.variableDeclarations.has(varName)) {
       const varab = this.variableDeclarations.get(varName)!;
