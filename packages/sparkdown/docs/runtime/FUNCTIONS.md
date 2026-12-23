@@ -196,7 +196,7 @@ statement never declares a hidden local of the function it is written in.
 - D3. Recursion: `local function f` creates the local before it builds the closure, so the closure captures the binding that will hold it.
 - D4. Anonymous function syntax: Luau's form only (`function(args) body end`), with no arrow form.
 - D5. Declaration placement: a script's top level holds declarations only, in `main.sd` as in every other script: a display line, a choice, a divert, an assignment, a call, an `if` / `for` / `while` / `do` block and a marked line that runs (`& x = 1`, `& f()`) are each a compile-time error there ("statement must be inside a scene or branch; the top level holds declarations only"), and the story starts in the scene named `start`, which any script may declare. A hoisted declaration (`store`, `const`, `define` and the definitions written like one, `function`, `type`) is written at a script's top level. Each one inside a scene or branch body, at any depth, is a compile-time error, since it takes effect when the story starts wherever it is written. The compiler accepts a `store` inside a function's body, where it declares the same global (see R1). A `const` or a `define` inside a function is the function's own, as in Luau. A top-level `run` declares too: its file runs once with the declarations when the story starts, after every global has its value, so the globals it defines exist in every scene a route enters; a `run` inside a scene or a branch runs its file where its line stands. A `local` binding is written inside a scene, branch, choice body or function; one at the top level, or in a block of the top level, is a compile-time error. Assignments to existing `store` variables are allowed in scenes, branches and functions, never at the top level: functions are the standard way to encapsulate state-mutating logic, and `& name = value` sets a store where a scene runs.
-- D6. Function value in a `store`: allowed. A store may be declared with a function literal (`store f = function(x) return x end`), be assigned any function value, or hold a table with functions anywhere in it, and a save keeps them.
+- D6. Function value in a `store`: allowed. A store may be declared with a function literal (`store f = function(x) return x end`) or a top-level function's name (`store f = double`), be assigned any function value, or hold a table with functions anywhere in it, and a save keeps them.
 - D7. Storage: a frame's scopes hold every `local`, and a captured one moves into its upvalue cell when its scope ends. The compiler does no escape analysis.
 - D8. Saves and functions: a save holds a function value wherever one is held, in a global, a table, a local of a scene or a closure's cell, and the closures a function built outlive its call in the save as they do in the story.
 
@@ -219,7 +219,7 @@ A `store` written in a function's body is not reported. It declares the same glo
 
 Assignments to existing `store` variables are allowed in scenes, branches and functions, never at a script's top level. Functions are the normal way to encapsulate game-state-mutating logic.
 
-R2: A `store` may hold a function value, directly or inside a table. An assignment or a save never refuses one. The declaration's own value may be a function literal or a table that holds functions, but not the bare name of a function or a builtin: `store f = double` is a compile error (`A variable must be initialized to a number, string, boolean, constant, or divert target.`), so declare the store and assign the name where the story runs.
+R2: A `store` may hold a function value, directly or inside a table. An assignment or a save never refuses one. The declaration's own value may be a function literal, the name of a top-level function of any script (`store f = double`, above or below `double`) or a table that holds functions. The bare name of a builtin, as in `store f = tostring`, is a compile error (`A variable must be initialized to a number, string, boolean, constant, or divert target.`), so declare the store and assign that name where the story runs.
 
 Examples:
 
@@ -261,6 +261,7 @@ end
 
 // R2: a store holds a function value
 store callback = function(x) return x end
+store on_new_day = advance_time
 
 // R2: a function value reaches a store through a table
 store handlers = {}

@@ -1,5 +1,6 @@
 import { ConstantDeclaration } from "../Declaration/ConstantDeclaration";
 import { Expression } from "../Expression/Expression";
+import { ClosestFlowBase } from "../Flow/ClosestFlowBase";
 import { FlowBase } from "../Flow/FlowBase";
 import { ParsedObject } from "../Object";
 import { Path } from "../Path";
@@ -247,6 +248,23 @@ export class VariableReference extends Expression {
       (this.unresolvedMember === null ||
         this.IsFoundNameInScope(this.name, context))
     );
+  }
+
+  public NamesTopLevelFunction(context: Story): boolean {
+    if (this.pathIdentifiers.length !== 1) {
+      return false;
+    }
+    const variable = context.ResolveVariableWithName(this.name, this);
+    const isDeclaredGlobal =
+      context.variableDeclarations.get(this.name)?.isDeclaration ?? false;
+    if (variable.found && (!variable.isGlobal || isDeclaredGlobal)) {
+      return false;
+    }
+    const flow = asOrNull(
+      new Path(this.pathIdentifiers).ResolveFromContext(this),
+      FlowBase,
+    );
+    return !!flow && flow.isFunction && ClosestFlowBase(flow) === context;
   }
 
   // An unresolved dotted path: `table.nogetn`, or the `table:nogetn()` a colon
