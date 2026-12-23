@@ -55,6 +55,7 @@ interface MemberSite {
 
 export interface MemberCompletions {
   items: CompletionItem[];
+  globalName?: string;
   globalPath?: string;
   typed?: string;
   written?: ReadonlySet<string>;
@@ -471,7 +472,8 @@ class MemberReader {
             this.collect({ ...define.parent, keys: [...define.parent.keys, ...keys] }, true);
           }
         } else if (startsWith(target, place.keys) && !(inherited && define)) {
-          this.collectAssigned(target[depth]!, target.length === depth + 1 && !define, value);
+          if (define) this.add(target[depth]!, "data", false);
+          else this.collectAssigned(target[depth]!, target.length === depth + 1, value);
         }
       }
     }
@@ -544,8 +546,9 @@ export const getMemberCompletions = (
       textEdit: { range, newText: name },
     });
   }
+  const globalName = reader.receiverIsLocal() ? undefined : site.receiver.name;
   const globalPath =
-    site.operator === "." && !reader.receiverIsLocal() ? [site.receiver.name, ...site.receiver.keys].join(".") : undefined;
+    site.operator === "." && globalName !== undefined ? [globalName, ...site.receiver.keys].join(".") : undefined;
   const typed = offset < site.to ? undefined : document.read(site.from, offset);
-  return { items, globalPath, typed, written: reader.writtenFields() };
+  return { items, globalName, globalPath, typed, written: reader.writtenFields() };
 };

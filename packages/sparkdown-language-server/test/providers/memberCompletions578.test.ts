@@ -925,3 +925,67 @@ describe("a value of a style, animation or morph whose receiver has no fields (I
     expect(offered(timing("animation.spin", "duration = math. @1"))).toEqual([]);
   });
 });
+
+describe("a defined asset that is only part of a style-like define's value (I-578)", () => {
+  const kinds = ["image", "audio", "font", "video", "layeredimage", "filteredimage"];
+  const assets = kinds.map((kind) => `define ${kind}.hero {\n}\n`).join("");
+  const globals = `store z = 1\n${assets}`;
+  const config = {
+    definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS, schemas: DEFAULT_SCHEMA_DEFINITIONS },
+  } as NonNullable<Parameters<typeof labelsAt>[1]>["config"];
+  const program = compileProject(globals);
+  const offered = (source: string) => labelsAt(globals + source, { config, program });
+  const style = (value: string) => `define style.card {\n  image = ${value}\n}\n`;
+  const places: Record<string, (value: string) => string> = {
+    style,
+    "a state of a style": (value) => `define style.card {\n  hovered {\n    image = ${value}\n  }\n}\n`,
+    animation: (value) => `define animation.spin {\n  timing {\n    iterations = ${value}\n  }\n}\n`,
+    theme: (value) => `define theme.dark {\n  colors {\n    x = ${value}\n  }\n}\n`,
+    framing: (value) => `define framing.close {\n  zoom = ${value}\n}\n`,
+    morph: (value) => `define morph.blink {\n  duration = ${value}\n}\n`,
+    texteffect: (value) => `define texteffect.wave {\n  duration = ${value}\n}\n`,
+  };
+
+  test.each([
+    "image.he@1:x()",
+    "image.@1:x()",
+    "image.he@1 :x()",
+    "image.he@1.x",
+    "image.he@1[1]",
+    "image.he@1()",
+    'image.he@1"s"',
+    "image.he@1 + 1",
+    "1 + image.he@1",
+    "image.he@1 .. z",
+    "z .. image.he@1",
+    "image.he@1 == z",
+    "z or image.he@1",
+    "not image.he@1",
+    "-image.he@1",
+    "f(image.he@1)",
+    "(image.he@1):x()",
+    '"{image.he@1}"',
+    "image.he@1 :: Foo",
+    "if z then image.he@1 else z",
+    'image["he@1"]',
+    "image['@1']",
+  ])("is not offered in %j", (value) => {
+    const offering = Object.keys(places).filter((place) => offered(places[place]!(value)).includes("hero"));
+    expect(offering).toEqual([]);
+  });
+
+  test.each(kinds)("is offered as a whole value and not as a part, for the kind %s", (kind) => {
+    expect(offered(style(`${kind}.he@1`))).toContain("hero");
+    for (const part of [`${kind}.he@1:x()`, `${kind}.he@1[1]`, `${kind}.he@1 .. z`, `f(${kind}.he@1)`, `${kind}["he@1"]`]) {
+      expect(offered(style(part)), part).not.toContain("hero");
+    }
+  });
+
+  test("leaves the fields written to a global of that name on offer", () => {
+    const store = "store image = { accent = 1 }\ndefine image.hero {\n}\n";
+    const compiled = compileProject(store);
+    for (const part of ["image.@1:x()", "rgb(image.@1)", "image.@1 .. 1", 'rgb(image["@1"])']) {
+      expect(labelsAt(store + style(part), { config, program: compiled }), part).toEqual(["accent"]);
+    }
+  });
+});

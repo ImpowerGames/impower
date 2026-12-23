@@ -1785,14 +1785,14 @@ const addWrittenMembers = (completions: Map<string, CompletionItem>, members: Me
 };
 
 const readsAssetKind = (members: MemberCompletions) =>
-  DEFINE_VALUE_ASSET_TYPES.has(members.globalPath?.split(".")[0] ?? "");
+  DEFINE_VALUE_ASSET_TYPES.has(members.globalName ?? "");
 
 const addAssetMembers = (
   completions: Map<string, CompletionItem>,
   program: SparkProgram | undefined,
   members: MemberCompletions,
 ) => {
-  if (members.typed !== undefined) {
+  if (members.globalPath && members.typed !== undefined) {
     const path = `${members.globalPath}.${members.typed}`;
     addStructAccessPathCompletions(completions, program, path, path.length);
   }
@@ -3476,8 +3476,11 @@ const completionsAt = (
     DEFINE_VALUE_ASSET_TYPES.has(getNodeText(accessPathNode).split(".")[0] ?? "") && !!getDefineContext(leftStack, read);
   const members = getMemberCompletions(document, tree, scripts, program, documentCursorOffset);
   if (members) {
-    if (readsAssetKind(members) && getDefineContext(leftStack, read)) addAssetMembers(completions, program, members);
-    else for (const member of members.items) completions.set(member.label, member);
+    if (members.globalPath && readsAssetKind(members) && getDefineContext(leftStack, read)) {
+      addAssetMembers(completions, program, members);
+    } else {
+      for (const member of members.items) completions.set(member.label, member);
+    }
     if (members.globalPath) {
       const path = `${members.globalPath}.`;
       const scopePath = getParentSectionPath(leftStack, read).join(".");
