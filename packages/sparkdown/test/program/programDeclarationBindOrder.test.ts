@@ -124,7 +124,7 @@ it.for<[string, string, number, number, string]>([
 ])("drops the value of a duplicate name given by %s", ([_, script, line, firstLine, expected], context) => {
   const { program } = compileScript(script);
   expect(errorsOf(program)).toEqual([
-    [line, `Duplicate identifier \`a\`. A var named \`a\` already exists on line ${firstLine} of 'main'`],
+    [line, `Duplicate identifier \`a\`. A store named \`a\` already exists on line ${firstLine} of 'main'`],
   ]);
   expect(storyBeats(recordedScript(script, context)).beats.map((b) => b.text)).toEqual([
     expected,

@@ -693,11 +693,10 @@ define morph.slow as base {
     expect(program.diagnostics?.[URI] ?? []).toEqual([]);
   });
 
-  test("the reserved `morph` root name warns like other builtin types", () => {
-    const found = diagnosticsOf("store morph = 1\n").find((d) =>
-      d.message.includes("'morph' is a reserved builtin type"),
+  test("the reserved `morph` root name is refused like other builtin types", () => {
+    expect(diagnosticsOf("store morph = 1\n").map((d) => d.message)).toContain(
+      "Duplicate identifier `morph`. A builtin define named `morph` already exists",
     );
-    expect(found).toBeDefined();
   });
 
   test("`morph.blink` stays a reference in an expression", () => {
