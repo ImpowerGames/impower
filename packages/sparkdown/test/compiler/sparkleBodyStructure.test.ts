@@ -9,7 +9,7 @@ function views(source: string): any {
 describe("an inline custom property", () => {
   test("parses, and does not swallow the props after it", () => {
     const props =
-      views(`view main {
+      views(`layout main {
   row #__my_var=4 #gap=12 {
     text "x"
   }

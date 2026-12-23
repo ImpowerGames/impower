@@ -21,10 +21,10 @@ function errors(text: string) {
 
 describe("struct bodies use blocks and ignore indentation", () => {
   test.each([
-    ["view", "A line in a view, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`)."],
-  ])("%s rejects colon headers and dash items", (type, colonMessage) => {
+    ["view", "layout", "A line in a view, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`)."],
+  ])("%s rejects colon headers and dash items", (_kind, keyword, colonMessage) => {
     for (const [line, token, message] of [["title:", ":", colonMessage], ["- title", "-", "Invalid syntax"]]) {
-      const text = `${type} example {\n  ${line}\n}\nscene start\nend`;
+      const text = `${keyword} example {\n  ${line}\n}\nscene start\nend`;
       const found = errors(text);
       expect(found).toHaveLength(1);
       expect(typeof found[0]!.message === "string" ? found[0]!.message : found[0]!.message.value).toBe(message);
@@ -35,7 +35,7 @@ describe("struct bodies use blocks and ignore indentation", () => {
   });
 
   test("each bare word starts an element, including on the same line", () => {
-    const source = 'view example {\n title { stroke text }\n text title "x"\n}\nscene start\nend';
+    const source = 'layout example {\n title { stroke text }\n text title "x"\n}\nscene start\nend';
     expect(errors(source)).toEqual([]);
     const entry = compileSource(source).find((e) => e.block?.sparkle?.views?.['example']);
     const view = entry!.block!.sparkle!.views!['example'] as any;

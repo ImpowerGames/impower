@@ -153,7 +153,7 @@ describe("text directives (write TARGET text) and (erase TARGET) compiler & guid
   });
 
   test("warns on unknown targets with write-target hints, accepts multi-file views, and warns on empty write naming erase", () => {
-    const source = `view hud {
+    const source = `layout hud {
   location { text }
   text.clock
 }
@@ -187,23 +187,23 @@ end
 
     const multi = compile({
       [URI]: "scene start\n  (write location Beach)\n  (erase location)\nend\n",
-      "file:///proj/hud.sd": "view hud {\n  location { text }\n}\n",
+      "file:///proj/hud.sd": "layout hud {\n  location { text }\n}\n",
     });
     expect(diagnosticsOf(multi)).toEqual([]);
 
     const cueLead = compile(
-      'store score = 42\ndefine character.mc {\n  name = "MC"\n}\nview hud {\n  banner { text }\n}\nscene start\n  (write banner Score: 42)\n  (write banner Score: {score}) MC: Hi!\n  (write banner Block: {score}) MC:\n    Block reply.\nend\n',
+      'store score = 42\ndefine character.mc {\n  name = "MC"\n}\nlayout hud {\n  banner { text }\n}\nscene start\n  (write banner Score: 42)\n  (write banner Score: {score}) MC: Hi!\n  (write banner Block: {score}) MC:\n    Block reply.\nend\n',
     );
     expect(diagnosticsOf(cueLead)).toEqual([]);
 
     const undeclaredCueBold = compile(
-      'define character.mc {\n  name = "MC"\n}\nview hud {\n  location { text }\n}\nscene start\n  (write locaton *Beach*) MC: Hi!\nend\n',
+      'define character.mc {\n  name = "MC"\n}\nlayout hud {\n  location { text }\n}\nscene start\n  (write locaton *Beach*) MC: Hi!\nend\n',
     );
     expect(diagnosticsOf(undeclaredCueBold).some((d) => d.code === "write-target")).toBe(true);
 
     const parenColonTree = stripAnsi(
       dumpTree(
-        'view hud {\n  banner { text }\n}\nscene start\n  Alice (write banner (a) b: c)\n  Alice (write banner Score:) foo: bar\n  Alice (write a note): Hello!\n  Alice (write (a) note): Hello!\nend\n',
+        'layout hud {\n  banner { text }\n}\nscene start\n  Alice (write banner (a) b: c)\n  Alice (write banner Score:) foo: bar\n  Alice (write a note): Hello!\n  Alice (write (a) note): Hello!\nend\n',
       ),
     );
     expect(parenColonTree.match(/\bAssetCommandControl\b/g)).toHaveLength(2);

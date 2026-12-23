@@ -758,7 +758,7 @@ describe("if expression without an else", () => {
 
   test("in a Sparkle prop binding", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `view main {\n  text "x" #opacity={if true then 1}\n}\n`, context,
+      `layout main {\n  text "x" #opacity={if true then 1}\n}\n`, context,
     );
     expect(ctx.errorMessages.filter((m) => m.includes(MISSING_ELSE))).toHaveLength(1);
   });
