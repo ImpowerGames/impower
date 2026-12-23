@@ -138,8 +138,7 @@ function validateKeyframeContainer(
   const containerLine = ctx.lineSpan(container) ?? ctx.keySpan(keyframe, key);
   const hasState = "state" in container;
   const hasProperty = MORPH_LAYER_PROPERTIES.some((p) => p in container);
-  const unread = ["state", ...MORPH_LAYER_PROPERTIES].some((field) => ctx.writtenUnread(container, field));
-  if (!hasState && !hasProperty && !unread) {
+  if (!hasState && !hasProperty) {
     ctx.push(
       containerLine,
       changeTrigger
@@ -225,7 +224,7 @@ export function validateOwnKeyframes(ctx: MorphValidationContext): void {
     if (offsetGroups.length === 0 || typeof keyframe["offset"] !== "object") previous = validateKeyframeOffset(ctx, keyframe, previous);
     const { poses, attempted } = validateKeyframeEntries(ctx, keyframe, changeTrigger);
     const explained = (changeTrigger && attempted > 0) || offsetGroups.length > 0 || (position !== undefined && losesPose.has(position));
-    if (poses === 0 && !explained && !written?.unreadKeys) {
+    if (poses === 0 && !explained) {
       ctx.push(itemLine ?? ctx.lineSpan(keyframe), "This keyframe poses nothing: add a container such as `eyes { state = … }`.");
     }
   });
@@ -252,7 +251,6 @@ export function validateOwnClips(ctx: MorphValidationContext): void {
     }
     for (const field of MORPH_CLIP_LIST_FIELDS) {
       const list = clip[field];
-      if (ctx.writtenUnread(clip, field) || ctx.src(list)?.unreadKeys) continue;
       if (list === undefined) {
         ctx.push(itemLine ?? ctx.lineSpan(clip), `This clip entry needs \`${field} { … }\` with at least one layer label.`);
         continue;
@@ -301,9 +299,9 @@ export function validateOwnPaints(ctx: MorphValidationContext): void {
     const entryLine = itemLine ?? ctx.lineSpan(entry);
     const targets = entry["targets"];
     if (targets === undefined) {
-      if (!ctx.writtenUnread(entry, "targets")) ctx.push(entryLine, "This `paints` entry needs `targets { … }` with at least one layer label.");
+      ctx.push(entryLine, "This `paints` entry needs `targets { … }` with at least one layer label.");
     } else if (!Array.isArray(targets) || targets.length === 0) {
-      if (!ctx.src(targets)?.unreadKeys) ctx.push(ctx.keySpan(entry, "targets"), "`targets` is a list of layer labels: `targets { \"eyelash-left\" }`.");
+      ctx.push(ctx.keySpan(entry, "targets"), "`targets` is a list of layer labels: `targets { \"eyelash-left\" }`.");
     } else {
       targets.forEach((label, i) => {
         if (typeof label !== "string" || label.trim() === "") {

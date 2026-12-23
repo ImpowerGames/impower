@@ -15,7 +15,7 @@ type Mistake =
 export interface UnassignedField<N extends SyntaxNodeLike> {
   keyFrom: number;
   key: SyntaxNodeLike;
-  named: boolean;
+  name: SyntaxNodeLike;
   last: NodeOf<N>;
   mistake: Mistake;
 }
@@ -28,7 +28,7 @@ export interface FieldText {
 interface WrittenKey {
   keyFrom: number;
   key: SyntaxNodeLike;
-  named: boolean;
+  name: SyntaxNodeLike;
   node: SyntaxNodeLike;
 }
 
@@ -83,16 +83,17 @@ function writtenKey(start: SyntaxNodeLike, { read, lineOf }: FieldText, config: 
   if (name) {
     const next = read(name.from, name.to) === "declare" ? nextPart(start) : null;
     const declared = next && lineOf(next.from) === lineOf(name.to) ? loneName(next) : null;
-    if (next && declared) return { keyFrom: name.from, key: declared, named: true, node: next };
-    return { keyFrom: name.from, key: name, named: true, node: start };
+    if (next && declared) return { keyFrom: name.from, key: declared, name: declared, node: next };
+    return { keyFrom: name.from, key: name, name, node: start };
   }
   if (start.name === "LuauVariableDefinition") {
     const modifier = getDescendent(["LuauScopeModifier", "LuauAccessModifier"], start);
     const key = getDescendent("LuauVariableName", start);
-    return modifier && key ? { keyFrom: (config ? key : modifier).from, key, named: true, node: start } : null;
+    return modifier && key ? { keyFrom: (config ? key : modifier).from, key, name: key, node: start } : null;
   }
   if (start.name === "LuauIndexerLineContinuation" || start.name === "LuauParenthetical") {
-    return { keyFrom: start.from, key: start, named: false, node: start };
+    const text = getDescendent(["LuauParenthetical_content", "LuauDoubleQuotedString_content", "LuauSingleQuotedString_content"], start);
+    return { keyFrom: start.from, key: start, name: text ?? start, node: start };
   }
   return null;
 }
@@ -116,8 +117,8 @@ function splitField<N extends SyntaxNodeLike>(
   if (!opener) return null;
   let last = opening;
   for (let next = nextPart(last); next && isLineContinuation(next); next = nextPart(last)) last = next;
-  const { keyFrom, key, named } = written;
-  return { keyFrom, key, named, last: last as NodeOf<N>, mistake: { kind: "split", opener } };
+  const { keyFrom, key, name } = written;
+  return { keyFrom, key, name, last: last as NodeOf<N>, mistake: { kind: "split", opener } };
 }
 
 function onSameLine(node: SyntaxNodeLike): SyntaxNodeLike | null {
@@ -137,9 +138,9 @@ function lastOnLine(node: SyntaxNodeLike): SyntaxNodeLike {
   return last;
 }
 
-function stringCallField<N extends SyntaxNodeLike>(start: N): UnassignedField<N> | null {
+function stringCallField<N extends SyntaxNodeLike>(start: N, config: boolean): UnassignedField<N> | null {
   const [call, ...rest] = pathParts(start);
-  if (!call || rest.length > 0 || call.name !== "LuauFunctionCall" || onSameLine(start)) return null;
+  if (!call || rest.length > 0 || call.name !== "LuauFunctionCall" || (!config && onSameLine(start))) return null;
   const content = findChildByName(call, "LuauFunctionCall_content");
   const argument = firstPart(content?.firstChild ?? null);
   const key = getDescendent("LuauFunctionName", call);
@@ -147,8 +148,8 @@ function stringCallField<N extends SyntaxNodeLike>(start: N): UnassignedField<N>
   return {
     keyFrom: key.from,
     key,
-    named: true,
-    last: start as NodeOf<N>,
+    name: key,
+    last: lastOnLine(start) as NodeOf<N>,
     mistake: { kind: "unassigned", valueIsName: true },
   };
 }
@@ -163,14 +164,14 @@ function colonField<N extends SyntaxNodeLike>(start: N): UnassignedField<N> | nu
   return {
     keyFrom: key.from,
     key,
-    named: true,
+    name: key,
     last: lastOnLine(start) as NodeOf<N>,
     mistake: { kind: "colon", colon },
   };
 }
 
 function unassignedField<N extends SyntaxNodeLike>(start: N, text: FieldText): UnassignedField<N> | null {
-  const call = stringCallField(start) ?? colonField(start);
+  const call = stringCallField(start, true) ?? colonField(start);
   if (call) return call;
   const key = loneName(start);
   const value = key && onSameLine(start);
@@ -180,7 +181,7 @@ function unassignedField<N extends SyntaxNodeLike>(start: N, text: FieldText): U
   return {
     keyFrom: key.from,
     key,
-    named: true,
+    name: key,
     last: lastOnLine(value) as NodeOf<N>,
     mistake: { kind: "unassigned", valueIsName: NAMES_OR_STRINGS.has(value.name) },
   };
@@ -191,7 +192,7 @@ export function bodyFieldWithoutAssignment<N extends SyntaxNodeLike>(
   text: FieldText,
   config: boolean,
 ): UnassignedField<N> | null {
-  const field = splitField(start, text, config) ?? (config ? unassignedField(start, text) : stringCallField(start));
+  const field = splitField(start, text, config) ?? (config ? unassignedField(start, text) : stringCallField(start, false));
   return field && readsDefineStatement(start, text.read) ? field : null;
 }
 

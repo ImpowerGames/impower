@@ -1,7 +1,7 @@
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { LowerContext } from "../lower/context";
-import { evaluateConfigDefine } from "../lower/define/configDefineEval";
+import { type ConfigField, evaluateConfigDefine } from "../lower/define/configDefineEval";
 import { readConfigDefine } from "../lower/define/configDefineReading";
 import type { SourceSpan, StructSource } from "../lower/define/structSource";
 import { getContextEntry, type VariableLookup } from "../syntax/contextEntries";
@@ -188,6 +188,11 @@ function unreadVariables(
   return { unread, issues };
 }
 
+const holdsUnreadField = (fields: readonly ConfigField[]): boolean =>
+  fields.some(
+    (field) => field.kind === "pending" || (field.value.kind === "table" && holdsUnreadField(field.value.fields)),
+  );
+
 export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string })[], lookup?: VariableLookup): WrittenMorph[] {
   const morphs: WrittenMorph[] = [];
   for (const script of scripts) {
@@ -209,7 +214,7 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
         name: nameNode ? script.read(nameNode.from, nameNode.to).trim() : "",
         nameNode: nameNode ?? null,
         own,
-        unread: variables.unread,
+        unread: variables.unread || holdsUnreadField(shared.fields),
       });
     }
   }

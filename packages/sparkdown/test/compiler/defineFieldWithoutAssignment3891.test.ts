@@ -48,6 +48,7 @@ describe("a config define's line without its `=` is reported on its own line (I-
     ["blend fade", "blend fade", missing("blend")],
     ["transition opacity ease", "transition opacity ease", missing("transition")],
     ["transition layout ease", "transition layout ease", missing("transition")],
+    ['font "Arial" serif', 'font "Arial" serif', missing("font")],
   ];
 
   test.each(LINES)("%s at the root", (line, at, message) => {
@@ -65,6 +66,13 @@ describe("a config define's line without its `=` is reported on its own line (I-
     expect(written(context["style"]?.["mine"])).toEqual({ opacity: "1" });
   });
 
+  test.each(["animation", "texteffect"])("a %s whose keyframes open on the next line has no other report", (kind) => {
+    const { reports } = compile(
+      `define ${kind}.mine {\n  timing { duration = 1 }\n  keyframes\n  {\n    (from) { opacity = 0 }\n    (to) { opacity = 1 }\n  }\n}\n`,
+    );
+    expect(reports).toEqual([[2, "error", "keyframes", split("keyframes", "{")]]);
+  });
+
   test("adding and removing one matches a cold compile", () => {
     expectIncrementalEqualsCold(`define style.mine {\n  before = 1\n  blend fade\n  (> text) { color: red }\n}\n${STORY}`);
   });
@@ -75,6 +83,7 @@ describe("a line without its `=` in a block of a config define keeps the block's
     ["color: red", ":", COLON],
     ['color "red"', 'color "red"', missingInBlock("color")],
     ["color red", "color red", missingInBlock("color")],
+    ['font "Arial" serif', 'font "Arial" serif', missingInBlock("font")],
     ["opacity 0.5", "opacity 0.5", missing("opacity")],
     ["color\n    = 1", "color", split("color", "=")],
     ["hover\n    { lit = 1 }", "hover", split("hover", "{")],
@@ -138,6 +147,36 @@ describe("a morph line without its `=` is the only report of the morph (I-1867)"
   test("keyframes whose `{` is on the next line are not also reported as absent", () => {
     const { reports } = compile(morph('method = "bend"', "keyframes", ...KEYFRAMES.map((line) => (line === "keyframes {" ? "{" : line))));
     expect(reports).toEqual([[2, "error", "keyframes", split("keyframes", "{")]]);
+  });
+
+  test.each([
+    ['paints {\n    { targets { "lash" }; state "eyes.closed"; fill = "#c9c9c9" }\n  }', 'state "eyes.closed"', missingInBlock("state")],
+    ['paints {\n    { targets { "lash" }; state = "eyes.closed"; opacity 0 }\n  }', "opacity 0", missing("opacity")],
+    ["rest {\n    eyes { state open }\n  }", "state open", missingInBlock("state")],
+    ['timing {\n    trigger speech; sync = "beep"\n  }', "trigger speech", missingInBlock("trigger")],
+  ])("no rule that needs the unread field is reported: %j", (member, at, message) => {
+    expect(compile(morph('method = "bend"', member, ...KEYFRAMES)).reports).toEqual([[3, "error", at, message]]);
+  });
+
+  test("a keyframe position whose `{` is on the next line is the only report", () => {
+    const { reports } = compile(
+      morph(
+        'method = "bend"',
+        'depth = "eyes.open"',
+        "keyframes {",
+        "  (from)",
+        '  { eyes { state = "open" } }',
+        '  (to) { eyes { state = "closed" } }',
+        "}",
+      ),
+    );
+    expect(reports).toEqual([[4, "error", "(from)", split("(from)", "{")]]);
+  });
+
+  test("a morph built on one with an unread field does not report the field either", () => {
+    const base = morph("method bend", ...KEYFRAMES);
+    const { reports } = compile(`${base}define morph.wink as blink {\n  blend = "morph"\n}\n`);
+    expect(reports).toEqual([[1, "error", "method bend", missing("method")]]);
   });
 
   test("two labels with no `,` between them are told both ways to write them, and the list is not also reported as empty", () => {

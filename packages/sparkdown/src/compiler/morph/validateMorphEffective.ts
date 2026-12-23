@@ -113,30 +113,6 @@ function validateChangeMorphKeyframes(ctx: MorphValidationContext): void {
   }
 }
 
-function validateFirstKeyframeStates(ctx: MorphValidationContext, effectiveKeyframes: unknown[]): void {
-  const { decl } = ctx;
-  const own = decl.own.struct;
-  const ordered = normalizeMorphKeyframes(effectiveKeyframes)
-    .map((frame, index) => ({ frame, index }))
-    .sort((a, b) => (a.frame["offset"] as number) - (b.frame["offset"] as number) || a.index - b.index);
-  const first = ordered[0]!.frame;
-  const stateOf = (frame: unknown, group: string) => {
-    const container = isRecord(frame) ? frame[group] : undefined;
-    return isRecord(container) && typeof container["state"] === "string" && container["state"] !== "";
-  };
-  const ownKeyframes = Array.isArray(own["keyframes"]) ? own["keyframes"] : [];
-  const ownFirst = ownKeyframes[ordered[0]!.index];
-  for (const group of ctx.driven.keys()) {
-    if (stateOf(first, group)) continue;
-    if (ctx.writtenUnread(ownFirst, group) || ctx.writtenUnread(ownFirst?.[group], "state")) continue;
-    const written = ownKeyframes.find((frame) => stateOf(frame, group)) as Record<string, unknown> | undefined;
-    ctx.push(
-      written ? ctx.valueSpan(written[group], "state") : (decl.parent ?? decl.name),
-      `\`${group}\` takes a \`state\` in a later keyframe but not in the first one. Each group a morph drives starts from the state written in its first keyframe: add \`${morphKey(group)} { state = … }\` to the first keyframe.`,
-    );
-  }
-}
-
 export function validateEffectiveKeyframes(ctx: MorphValidationContext): void {
   const { decl } = ctx;
   const own = decl.own.struct;
@@ -155,12 +131,29 @@ export function validateEffectiveKeyframes(ctx: MorphValidationContext): void {
   for (const entry of ctx.src(own["keyframes"])?.dropped ?? []) {
     if (entry.position) ctx.push(entry.span, droppedEntryProblem(entry));
   }
-  if (poseCount < 2 && !ctx.writtenUnread(own, "keyframes")) {
+  if (poseCount < 2) {
     const tooFew = "A morph needs at least two keyframes to move between.";
     const fromParent = decl.parent && !("keyframes" in own) && poseCount > 0;
     ctx.push(ctx.keySpan(own, "keyframes") ?? (fromParent ? decl.parent : decl.name), fromParent ? `\`keyframes\`, inherited: ${tooFew}` : tooFew);
   }
-  if (Array.isArray(effectiveKeyframes) && effectiveKeyframes.length > 0) validateFirstKeyframeStates(ctx, effectiveKeyframes);
+  if (!Array.isArray(effectiveKeyframes) || effectiveKeyframes.length === 0) return;
+  const ordered = normalizeMorphKeyframes(effectiveKeyframes)
+    .map((frame, index) => ({ frame, index }))
+    .sort((a, b) => (a.frame["offset"] as number) - (b.frame["offset"] as number) || a.index - b.index);
+  const first = ordered[0]!.frame;
+  const stateOf = (frame: unknown, group: string) => {
+    const container = isRecord(frame) ? frame[group] : undefined;
+    return isRecord(container) && typeof container["state"] === "string" && container["state"] !== "";
+  };
+  const ownKeyframes = Array.isArray(own["keyframes"]) ? own["keyframes"] : [];
+  for (const group of ctx.driven.keys()) {
+    if (stateOf(first, group)) continue;
+    const written = ownKeyframes.find((frame) => stateOf(frame, group)) as Record<string, unknown> | undefined;
+    ctx.push(
+      written ? ctx.valueSpan(written[group], "state") : (decl.parent ?? decl.name),
+      `\`${group}\` takes a \`state\` in a later keyframe but not in the first one. Each group a morph drives starts from the state written in its first keyframe: add \`${morphKey(group)} { state = … }\` to the first keyframe.`,
+    );
+  }
 }
 
 export function validateEffectiveBlendMethods(ctx: MorphValidationContext): void {
@@ -170,19 +163,16 @@ export function validateEffectiveBlendMethods(ctx: MorphValidationContext): void
   const rootBlend = effective["blend"] ?? "morph";
   const rootMethod = effective["method"];
   const methodHint = `Choose ${quoteValues(MORPH_METHODS)}.`;
-  const settled = !ctx.writtenUnread(own, "blend") && !ctx.writtenUnread(own, "method");
-  if (rootBlend === "morph" && rootMethod === undefined && settled) {
+  if (rootBlend === "morph" && rootMethod === undefined) {
     ctx.push(decl.name, `\`method\` is required when \`blend = "morph"\`. ${methodHint}`);
   }
   const effectiveLayers = effective["layers"];
-  if (!isRecord(effectiveLayers) || rootMethod !== undefined || !settled) return;
+  if (!isRecord(effectiveLayers) || rootMethod !== undefined) return;
   for (const [label, policy] of Object.entries(effectiveLayers)) {
     if (!isRecord(policy)) continue;
-    const ownLayers = own["layers"];
-    const written = isRecord(ownLayers) ? ownLayers[label] : undefined;
-    if (ctx.writtenUnread(written, "blend") || ctx.writtenUnread(written, "method")) continue;
     const blend = policy["blend"] ?? rootBlend;
     if (blend === "morph" && policy["method"] === undefined && rootBlend !== "morph") {
+      const ownLayers = own["layers"];
       ctx.push((isRecord(ownLayers) && ctx.keySpan(ownLayers, label)) || decl.name, `\`${label}\` morphs, so it needs a \`method\`. ${methodHint}`);
     }
   }
@@ -266,8 +256,8 @@ export function validateEffectiveTiming(ctx: MorphValidationContext): void {
   const spanOf = (field: string) => (ownTiming && ctx.keySpan(ownTiming, field)) || decl.parent || decl.name;
   const min = effectiveTiming["iteration_delay_min"];
   const max = effectiveTiming["iteration_delay_max"];
-  const minUnknown = min === undefined && !ctx.writtenUnread(ownTiming, "iteration_delay_min");
-  const maxUnknown = max === undefined && !ctx.writtenUnread(ownTiming, "iteration_delay_max");
+  const minUnknown = min === undefined && !ctx.writtenAsVariable(ownTiming, "iteration_delay_min");
+  const maxUnknown = max === undefined && !ctx.writtenAsVariable(ownTiming, "iteration_delay_max");
   if (minUnknown !== maxUnknown) {
     const missing = minUnknown ? "iteration_delay_min" : "iteration_delay_max";
     const present = minUnknown ? "iteration_delay_max" : "iteration_delay_min";
@@ -324,7 +314,7 @@ export function validateEffectiveReplay(ctx: MorphValidationContext): void {
       else if (mine || !decl.parent) ctx.push(at ?? replaySpan ?? decl.name, message, severity);
       else ctx.push(decl.parent, `\`replay\`, inherited: ${message}`, severity);
     };
-    if (!("chance" in range) && !ctx.writtenUnread(mine, "chance")) {
+    if (!("chance" in range) && !ctx.writtenAsVariable(mine, "chance")) {
       report([], `This \`replay\` ${kind} needs a \`chance\`: how likely each replay is, such as \`chance = "50%"\`.`);
     }
     if (decl.parent) {
@@ -334,7 +324,7 @@ export function validateEffectiveReplay(ctx: MorphValidationContext): void {
         if (problem) ctx.push(decl.parent, `\`replay.${field}\`, inherited: ${problem}`);
       }
     }
-    const variable = (field: string) => ctx.writtenUnread(mine, field);
+    const variable = (field: string) => ctx.writtenAsVariable(mine, field);
     for (const { field, message } of replayPairProblems(range, variable)) {
       report(field === "to" ? ["to", "from"] : [field, field === "delay_min" ? "delay_max" : "delay_min"], message);
     }

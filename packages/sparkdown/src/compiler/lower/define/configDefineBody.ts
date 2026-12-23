@@ -316,15 +316,13 @@ function readUnassignedField<N extends SyntaxNodeLike>(
   const field: UnassignedField<N> | null = read(child as N, fieldTextOf(ctx), true);
   if (!field) return null;
   reports?.unassigned(child as N, field, top);
-  const { key, keyFrom, last, named } = field;
-  if (named) {
-    fields.push({
-      kind: "pending",
-      key: ctx.read(key.from, key.to),
-      keySpan: { from: key.from, to: key.to },
-      line: { from: keyFrom, to: last.to },
-    });
-  }
+  const { key, keyFrom, last, name } = field;
+  fields.push({
+    kind: "pending",
+    key: ctx.read(name.from, name.to).trim(),
+    keySpan: { from: key.from, to: key.to },
+    line: { from: keyFrom, to: last.to },
+  });
   return last;
 }
 

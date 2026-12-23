@@ -57,10 +57,8 @@ function createValidationContext(decl: MorphDeclaration, issues: MorphIssue[]): 
   const keySpan = (obj: unknown, key: string): SourceSpan | undefined => src(obj)?.keys.get(key) ?? src(obj)?.lines.get(key);
   const valueSpan = (obj: unknown, key: string): SourceSpan | undefined => src(obj)?.values.get(key) ?? src(obj)?.lines.get(key);
   const lineSpan = (obj: unknown): SourceSpan | undefined => src(obj)?.line;
-  const writtenUnread = (obj: unknown, key: string): boolean =>
-    isRecord(obj) &&
-    !Object.hasOwn(obj, key) &&
-    (src(obj)?.values.get(key) !== undefined || src(obj)?.unreadKeys?.has(key) === true);
+  const writtenAsVariable = (obj: unknown, key: string): boolean =>
+    isRecord(obj) && !Object.hasOwn(obj, key) && src(obj)?.values.get(key) !== undefined;
   const checkFields = (obj: Record<string, unknown>, where: Where, ignore: (key: string) => boolean = () => false) => {
     for (const key of Object.keys(obj)) {
       if (ALLOWED[where].includes(key) || ignore(key)) continue;
@@ -107,7 +105,7 @@ function createValidationContext(decl: MorphDeclaration, issues: MorphIssue[]): 
       if (labels.indexOf(l) < i) push(itemSpan(i), `\`${l}\` is listed twice in \`partner\`; its first mention sets its rank.`, "warning");
     });
   };
-  return { decl, driven, edges, start, push, src, keySpan, valueSpan, lineSpan, writtenUnread, checkFields, checkPolicy, checkPartner };
+  return { decl, driven, edges, start, push, src, keySpan, valueSpan, lineSpan, writtenAsVariable, checkFields, checkPolicy, checkPartner };
 }
 
 export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
