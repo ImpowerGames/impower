@@ -392,6 +392,7 @@ export default function ProblemsPanel() {
         itemHeight={panelItemHeight}
         revealIndex={revealIndex}
         revealRequest={reveal?.serial}
+        keepRevealedUntilScroll
         renderItem={(row) => <PanelItemView row={row} all={all} played={played} />}
       />
     </section>
