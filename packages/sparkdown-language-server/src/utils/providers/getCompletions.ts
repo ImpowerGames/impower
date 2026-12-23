@@ -20,7 +20,7 @@ import { getProperty } from "@impower/sparkdown/src/compiler/syntax";
 import { viewNames, showingNames } from "@impower/sparkdown/src/compiler/syntax";
 import { picturedCharacters } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
-import { isLuauFile, nodeNameSet, structTypeKeyword } from "@impower/sparkdown/src/compiler/syntax";
+import { isLuauFile, nodeNameSet, propertyValueCandidates, structTypeKeyword } from "@impower/sparkdown/src/compiler/syntax";
 import { luauFileName } from "@impower/sparkdown/src/compiler/syntax";
 import { projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
 import {
@@ -2420,12 +2420,13 @@ const completionsAt = (
   );
   const attributeTable = leftStack.find((node) => isExplicitRuleName(node.name, "LuauTable"));
   const attributeProperty = leftStack.find((node) => node.name === "LuauPropertyDefinition");
+  const attributeValue = attributeProperty && propertyValueCandidates(attributeProperty.node).opNode;
   const attributeDefine = getDefineContext(leftStack, read);
   if (program?.context && quotedAttribute && attributeTable && attributeProperty &&
       attributeDefine?.type === "filteredimage" &&
       leftStack.filter((node) => isExplicitRuleName(node.name, "LuauTable")).length === 1 &&
       getNodeText(getDescendent("LuauVariableName", attributeProperty)) === "attributes" &&
-      getDescendent("LuauTable", attributeProperty)?.from === attributeTable.from) {
+      attributeValue && getDescendent("LuauTable", attributeValue)?.from === attributeTable.from) {
     const content = attributeTable.getChild("LuauTable_content");
     const entries: SyntaxNode[] = [];
     let literalList = !!content;
@@ -2463,7 +2464,7 @@ const completionsAt = (
   if (program?.context && quotedAttribute && attributeProperty &&
       attributeDefine?.type === "character" &&
       getNodeText(getDescendent("LuauVariableName", attributeProperty)) === "avatar" &&
-      getDescendent(["LuauDoubleQuotedString", "LuauSingleQuotedString"], attributeProperty)?.from === quotedAttribute.from) {
+      attributeValue && getDescendent(["LuauDoubleQuotedString", "LuauSingleQuotedString"], attributeValue)?.from === quotedAttribute.from) {
     const open = getDescendent(["PunctuationStringDoubleQuoteOpen", "PunctuationStringSingleQuoteOpen"], quotedAttribute);
     const close = getDescendent(["PunctuationStringDoubleQuoteClose", "PunctuationStringSingleQuoteClose"], quotedAttribute);
     if (open && documentCursorOffset >= open.to && (!close || documentCursorOffset <= close.from) &&

@@ -14,14 +14,14 @@ import {
 import {
   blockLevel,
   definitionAnnotations,
-  levelOpenAnnotation,
+  levelOpenAnnotations,
   propertyBlock,
   untypedDefinitionKind,
   unvaluedAnnotation,
 } from "../../syntax/definitionAnnotations";
 import { containerValueNodes } from "../../syntax/luauTreeHelpers";
 import { LuauTokenizer } from "./LuauTokenizer";
-import { appendAll, isNeutral, type LineIndex } from "./luauLexUtils";
+import { appendAll, isNeutral, readsNoValueToken, type LineIndex } from "./luauLexUtils";
 import type { LuauDocumentCache } from "./luauDocumentCache";
 import type { LuauSyntaxError, Token } from "./luauReadTypes";
 import { isWholeLuauType, readLuauExpression } from "./readLuauAst";
@@ -43,7 +43,7 @@ export interface DefinitionTokensRead {
   brokenTypes: readonly BrokenType[];
 }
 
-interface BrokenType {
+export interface BrokenType {
   first: Token;
   last: Token;
 }
@@ -82,9 +82,9 @@ class DefinitionTokens {
 
   private level(level: SyntaxNodeLike | null): void {
     if (!level) return;
-    const written = levelOpenAnnotation(level);
-    if (written) this.typeAlone(written);
-    const openType = written && this.isWhole(written) ? written : null;
+    const written = levelOpenAnnotations(level);
+    for (const annotation of written) this.typeAlone(annotation);
+    const openType = written[0] && this.isWhole(written[0]) ? written[0] : null;
     for (let child = level.firstChild; child; child = child.nextSibling) {
       if (child.name === "LuauPropertyDefinition") this.property(child, openType);
       else if (child.name === "LuauDefineBlock") this.level(blockLevel(child));
@@ -174,14 +174,18 @@ class DefinitionTokens {
     return this.value([...containerValueNodes(operation), ...siblingValues(property.nextSibling, false)]) !== undefined;
   }
 
+  private isBlank(node: SyntaxNodeLike): boolean {
+    return isNeutral(node) || readsNoValueToken(node, this.text);
+  }
+
   private value(nodes: readonly SyntaxNodeLike[]): number | undefined {
-    if (nodes.every(isNeutral)) return undefined;
+    if (nodes.every((node) => this.isBlank(node))) return undefined;
     const { expr, errors } = readLuauExpression(nodes, this.text, this.cache);
     const { end } = expr.location;
     if (errors.length > 0 || end.gt(this.index.position(this.define.to))) this.isSelfContained = false;
     const isPastValue = (node: SyntaxNodeLike) => this.index.position(node.from).ge(end);
     if (errors.length > 0) {
-      const after = nodes.findIndex((node) => isPastValue(node) && !isNeutral(node));
+      const after = nodes.findIndex((node) => isPastValue(node) && !this.isBlank(node));
       if (after < 1 || this.index.position(nodes[after]!.from).line === end.line) return undefined;
       return this.value(nodes.slice(0, after));
     }
@@ -204,7 +208,7 @@ class DefinitionTokens {
       } else if (child.name === "LuauDefineBlock") {
         if (!this.table(child)) return false;
         end = this.endField();
-      } else if (!VALUE_ENDS.has(child.name) && !isNeutral(child)) {
+      } else if (!VALUE_ENDS.has(child.name) && !this.isBlank(child)) {
         if (this.value(siblingValues(child, true)) === undefined) return false;
         end = this.endField();
       }
@@ -257,13 +261,17 @@ class DefinitionTokens {
   }
 }
 
+export function holdsCheckedTypes(define: SyntaxNodeLike, text: string): boolean {
+  const read = (from: number, to: number) => text.slice(from, to);
+  return definitionAnnotations(define, read).length > 0 && !untypedDefinitionKind(define, read);
+}
+
 export function readDefinitionTokens(
   define: SyntaxNodeLike,
   text: string,
   index: LineIndex,
   cache?: LuauDocumentCache,
 ): DefinitionTokensRead | undefined {
-  const read = (from: number, to: number) => text.slice(from, to);
-  if (untypedDefinitionKind(define, read) || definitionAnnotations(define, read).length === 0) return undefined;
+  if (!holdsCheckedTypes(define, text)) return undefined;
   return new DefinitionTokens(define, text, index, cache).read();
 }

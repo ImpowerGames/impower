@@ -1,5 +1,5 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { untypedDefinitionKind, withBlankSpan } from "@impower/sparkdown/src/compiler/syntax";
+import { ANNOTATION, nodeNameSet, untypedDefinitionKind, withBlankSpan } from "@impower/sparkdown/src/compiler/syntax";
 import { readLuauTrivia } from "@impower/sparkdown/src/compiler/typecheck";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { type CompletionItem, CompletionItemKind } from "vscode-languageserver";
@@ -47,6 +47,26 @@ export function typeBeforeCursor(line: string): { type: string; namesKey: boolea
   return { type, namesKey: open.at(-1) === "{" && /[,;]\s*\w*$/.test(type) };
 }
 
+const DEFINITION_LEVELS: ReadonlySet<string> = nodeNameSet([
+  "LuauDefine_content",
+  "LuauDefineBody",
+  "LuauDefineBody_content",
+  "LuauPropertyDefinition",
+  "LuauPropertyDefinition_content",
+  "LuauDefineBlockAssignment",
+  "LuauDefineBlockAssignment_content",
+  "LuauDefineBlock",
+  "LuauDefineBlock_content",
+]);
+
+function isInValueFromEarlierLine(inner: SyntaxNode, lineFrom: number): boolean {
+  for (let node: SyntaxNode | null = inner; node && node.name !== "LuauDefine"; node = node.parent) {
+    if (node.name === ANNOTATION) return false;
+    if (node.from < lineFrom && !DEFINITION_LEVELS.has(node.name)) return true;
+  }
+  return false;
+}
+
 export const definitionTypeCompletions = (
   document: SparkdownDocument,
   tree: Tree,
@@ -57,9 +77,7 @@ export const definitionTypeCompletions = (
   const lineFrom = document.offsetAt({ line: document.positionAt(offset).line, character: 0 });
   const typing = typeBeforeCursor(read(lineFrom, offset));
   if (!typing || stringPartAt(tree, offset)) return undefined;
-  for (let node: SyntaxNode | null = tree.resolveInner(offset, -1); node; node = node.parent) {
-    if (node.name === "LuauTable" && node.from < lineFrom) return undefined;
-  }
+  if (isInValueFromEarlierLine(tree.resolveInner(offset, -1), lineFrom)) return undefined;
   if (typing.namesKey || !TYPE_STARTS.test(typing.type) || untypedDefinitionKind(define, read)) return [];
   const { builtin, aliases } = typeNamesInScope(tree, offset, read);
   const item = (label: string, description: string, kind: CompletionItemKind): CompletionItem => ({

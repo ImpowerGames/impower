@@ -49,6 +49,10 @@ describe("type names complete after `:` in a definition (I-411)", () => {
     ["after the `=`", "  mood: Mood = @1"],
     ["in the value's table", "  mood = { hp: @1"],
     ["in the value's table on a later line", "  mood = {\n    hp: @1\n  }"],
+    ["in parentheses on a later line", "  hp = (\n    obj:@1\n  )"],
+    ["in a call on a later line", "  hp = compute(\n    obj:@1\n  )"],
+    ["in an `if` value on a later line", "  hp = if true then\n    obj:@1\n  else 1"],
+    ["in an item's call on a later line", "  stats {\n    compute(\n      obj:@1\n    )\n  }"],
     ["in a quoted type", '  mood: "ca@1"'],
     ["in a comment", "  -- mood: @1"],
     ["after a cast", "  mood = hp :: @1"],
@@ -58,6 +62,10 @@ describe("type names complete after `:` in a definition (I-411)", () => {
     ["in a method", "  function greet(name: @1)\n  end"],
   ])("not %s", (_, body) => {
     expect(inHero(body)).not.toContain("Mood");
+  });
+
+  it("in a definition inside a function", () => {
+    expect(labelsAt(`${ALIASES}function make()\n  define hero {\n    mood: @1\n  }\nend\n`).sort()).toEqual(TYPES);
   });
 
   it("not in a style, where a type does nothing", () => {

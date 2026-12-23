@@ -169,6 +169,23 @@ describe("`...: Type` types an open block's values (I-411)", () => {
     const added = "define hero.ann {\n  stats {\n    wit = 2\n  }\n}\n";
     expect(problems(define("stats {", "  ...: number", "  str = 1", "}") + added)).toEqual([]);
   });
+
+  test.each([
+    ["a line comment", ["-- note", "strength = 3"]],
+    ["a block comment", ["--[[ note ]]", "strength = 3"]],
+    ["a comment after a value", ["strength = 3 -- note"]],
+    ["a comment after a separator", ["strength = 3, -- note"]],
+  ])("a block is still one value with %s in it", (_, inside) => {
+    const source = define("...: string", "stats {", ...inside.map((line) => `  ${line}`), "}");
+    expect(problems(source)).toEqual([mismatch(`2:8-${3 + inside.length}:3`, "string", "{ strength: number }")]);
+  });
+
+  test("a second one in the same level resolves too, and the first types the values", () => {
+    expect(problems(define("stats {", "  ...: number", "  ...: Missing", '  strength = "x"', "}"))).toEqual([
+      "3:9-3:16 Unknown type 'Missing'",
+      mismatch("4:15-4:18", "number", "string"),
+    ]);
+  });
 });
 
 describe("a `type` alias resolves in an annotation (I-411)", () => {
@@ -250,6 +267,10 @@ describe("an annotation that cannot be read is an error where it is written (I-4
     expect(program.context?.["hero"]).toMatchObject({ $default: { mp: "x" } });
   });
 
+  test("a comment after a value leaves its check alone when the next line cannot be read", () => {
+    expect(problems(define("hp: string = 3 -- how strong", "foo bar"))).toContain(mismatch("1:15-1:16", "string", "number"));
+  });
+
   test("a value that cannot be read is reported as it is without the annotation", () => {
     const messages = (line: string) =>
       reportsOf(compile(define(line)))
@@ -291,6 +312,8 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     ["a list of words from a set", 'x: { "calm" | "angry" }', unset("1:2-1:25", "x", '{ "calm" | "angry" }')],
     ["a list of lists", "x: { { number } }", unset("1:2-1:19", "x", "{ { number } }")],
     ["a list of functions", "x: { (number) -> string }", unset("1:2-1:27", "x", "{ (number) -> string }")],
+    ["a map to read", "x: { read [string]: number }", unset("1:2-1:30", "x", "{ read [string]: number }")],
+    ["a choice in parentheses", 'x: ("a" | "b")', unset("1:2-1:16", "x", '("a" | "b")')],
     ["`nil`", "x: nil", unset("1:2-1:8", "x", "nil", "nil")],
     ["a key in brackets", '["max hp"]: number', unset("1:2-1:20", '["max hp"]', "number", "number")],
     ["a declared key in brackets", 'declare ["max hp"]: Mood?', unset("1:2-1:27", 'declare ["max hp"]', "Mood?")],
@@ -384,6 +407,41 @@ describe("a property with a type and no value says how to give it one (I-411)", 
   });
 });
 
+describe("a block comment between any two parts of an annotation changes nothing (I-411)", () => {
+  test.each([
+    ['"calm" | "angry"', '"mad"'],
+    ['("a" | "b")', '"c"'],
+    ["{ number }", '{ "x" }'],
+    ["{ hp: number }", '{ hp = "x" }'],
+    ["{ [string]: number }", '{ a = "x" }'],
+    ["{ read hp: number }", '{ hp = "x" }'],
+    ["{ read [string]: number }", '{ a = "x" }'],
+    ["{ { a: number? } }", '{ { a = "x" } }'],
+    ["(number) -> string", "3"],
+    ["Box<number>", '"x"'],
+  ])("%s", (type, value) => {
+    for (const property of [`stat: ${type} = ${value}`, `stat: ${type}`]) {
+      const gaps = [...property.matchAll(/"[^"]*"|->|\w+|[^\s\w]/g)].slice(1).map(({ index }) => index);
+      const commented = gaps.map((at) => `${property.slice(0, at)}--[[ "{ ]]${property.slice(at)}`);
+      const source = [property, ...commented].map((line, at) => `define hero${at} {\n  ${line}\n}\n`).join("");
+      const texts = reportsOf(compile(`type Box<T> = { of: T }\n${source}`)).map(({ text }) => text.replaceAll('--[[ "{ ]]', "").replace(/\s/g, ""));
+      expect(texts).toHaveLength(gaps.length + 1);
+      expect(new Set(texts).size, property).toBe(1);
+    }
+  });
+});
+
+describe("words in a type are never read as the property's value (I-411)", () => {
+  test("an `avatar` looks for the picture its value names", () => {
+    const source = 'define character.ann {\n  avatar: "hero" | "villain" = "villain"\n}\n';
+    expect(problems(source)).toEqual(["1:32-1:39 Cannot find image named `villain`"]);
+  });
+
+  test("`aliases` are the names in the value, not in a type", () => {
+    expect(problems('define character.ann {\n  aliases: typeof({ x = 1 }) | { string } = { "ANN" }\n}\n')).toEqual([]);
+  });
+});
+
 describe("an annotation where a type does nothing (I-411)", () => {
   const ignored = (at: string, written: string, kind = "style") =>
     `${at} A type does nothing in a ${kind}, because any property can be added to it. Remove \`${written}\`.`;
@@ -464,6 +522,68 @@ define hero.bob {
     const annotated = compile(define(...lines)).context?.["hero"];
     expect(annotated).toMatchObject({ $default: { at: 7, k: 8, "p q": 9, stats: { hp: 10 } } });
     expect(annotated).toEqual(compile(define(...lines.map((line) => line.replace(": typeof({ x = 1 })", "")))).context?.["hero"]);
+  });
+});
+
+describe("a definition inside a function is checked too (I-411)", () => {
+  const inside = (parameters: string, ...lines: string[]) =>
+    `function make(${parameters})\n${lines.map((line) => `  ${line}\n`).join("")}  return 1\nend\n`;
+  const typeErrors = (source: string) =>
+    reportsOf(compile(source))
+      .filter(({ code }) => TYPE_ERROR_KINDS.has(code))
+      .map(({ at, text }) => `${at} ${text}`);
+
+  test("its values check, with the function's parameters, locals and types in scope", () => {
+    const source = inside(
+      "power: number",
+      'local title = "Sir"',
+      "type Rank = number",
+      "define foe {",
+      "  hp: string = power",
+      "  name: number = title",
+      '  rank: Rank = "low"',
+      "  mp: number = power",
+      "  stats {",
+      "    ...: Missing",
+      "  }",
+      "}",
+    );
+    expect(typeErrors(source)).toEqual([
+      mismatch("4:17-4:22", "string", "number"),
+      mismatch("5:19-5:24", "number", "string"),
+      mismatch("6:17-6:22", "number", "string"),
+      "9:11-9:18 Unknown type 'Missing'",
+    ]);
+  });
+
+  test("a local stands in front of a `store` of the same name", () => {
+    const body = ["define foe {", "  name: string = score", "}"];
+    expect(typeErrors(`store score = 3\n${inside("score: string", ...body)}`)).toEqual([]);
+    expect(typeErrors(`store score = 3\n${inside("", ...body)}`)).toEqual([mismatch("3:19-3:24", "string", "number")]);
+  });
+
+  test("the rest of the function warns as it does without the types", () => {
+    const body = (type: string) => inside("power: number", "local label: string = power", `define foe { hp${type} = power }`, "missing()");
+    const plain = reportsOf(compile(body("")));
+    expect(plain.length).toBeGreaterThan(0);
+    expect(reportsOf(compile(body(": number")))).toEqual(plain);
+  });
+
+  test("a type that cannot be read is told of once, and the definition below checks", () => {
+    const source = inside("", "define foe {", "  hp: number | = 3", "}", 'define coin { worth: number = "x" }');
+    expect(problems(source).filter((problem) => !problem.includes("is never used"))).toEqual([
+      "2:16-2:18 Expected type, got '='",
+      mismatch("4:32-4:35", "number", "string"),
+    ]);
+  });
+
+  test("the function runs as it does without the types", () => {
+    const source = (a: string, b: string) =>
+      `define foe {\n  hp = 1\n  name = ""\n}\n${inside("power: number", "local bonus = 2", "define foe.big {", `  hp${a} = power + bonus`, `  name${b} = "Ogre"`, "}")}`;
+    const instructions = (text: string) => programContent(compile(text).chunks).filter((line) => /^ +\d+: /.test(line));
+    const plain = instructions(source("", ""));
+    expect(plain.length).toBeGreaterThan(20);
+    expect(instructions(source(": number", ": typeof({ hp = power })"))).toEqual(plain);
   });
 });
 

@@ -7,7 +7,7 @@ import { LuauDocumentCache } from "./luauDocumentCache";
 import { luauPositionOffset } from "./readLuauAst";
 import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "./LuauUnitNodes";
 import { syntaxErrorEnd } from "./syntaxErrorRange";
-import { inDocumentLines } from "./unitDiagnostics";
+import { inDocumentLines, reportsAt } from "./unitDiagnostics";
 
 export type { LuauSyntaxDiagnostic };
 
@@ -17,6 +17,7 @@ const MISSING_BLOCK_CLOSER = /^Expected '(?:end|until)' \(to close '(?:then|do|r
 
 function inReportOrder(unit: LuauUnit) {
   return unit.errors
+    .filter(({ location }) => reportsAt(unit, location.begin))
     .map((error, index) => ({ error, index }))
     .sort((a, b) => {
       const pa = a.error.location.begin;

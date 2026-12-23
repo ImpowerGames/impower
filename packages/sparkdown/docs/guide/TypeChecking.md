@@ -76,6 +76,8 @@ define hero {
 
 A value that does not match its type is underlined, so `name: string = 5` warns "Expected this to be 'string', but got 'number'". A property without a type is never warned about. The types change nothing in the story: the definition holds the same values with or without them.
 
+A definition inside a function is checked in the same way, and its types and values can name the function's parameters, locals and types.
+
 A property needs a value as well as a type: `hp: number` on its own is an error, and the editor shows how to write it.
 
 `= nil` works in a definition that names a kind, such as `define hero`. In a definition of that kind, such as `define hero.ann`, `= nil` is an error with or without a type, so leave the property out there: it keeps the kind's value.

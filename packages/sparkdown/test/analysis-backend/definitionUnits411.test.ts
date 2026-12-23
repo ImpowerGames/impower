@@ -111,6 +111,23 @@ describe("a definition's annotations are one unit of the document (I-411)", () =
     expect(work(step).checked).toBe(0);
   });
 
+  test("definitions in functions keep their own mismatches through edits around them", async () => {
+    const source =
+      'function make(power: number)\n  local bonus = 2\n  define foe { hp: string = bonus }\n  return power\nend\n\nscene start\n  & local rate = "x"\n  & local function pay(sum: number)\n      define coin { worth: number = rate, of: string = sum }\n      return sum\n    end\n  & pay(make(1))\n  A coin.\nend\n';
+    const session = await AnalysisSession.start(source);
+    const inMake = "2:28-2:33 TypeMismatch: Expected this to be 'string', but got 'number'";
+    const inPay = [
+      "9:36-9:40 TypeMismatch: Expected this to be 'number', but got 'string'",
+      "9:55-9:58 TypeMismatch: Expected this to be 'string', but got 'number'",
+    ];
+    expect(sameAsFresh(session, await session.step())).toEqual([inMake, ...inPay]);
+    expect(sameAsFresh(session, await session.edit("local bonus = 2", 'local bonus = "two"'))).toEqual(inPay);
+    const moved = await session.edit("function make", "\n\nfunction make");
+    expect(sameAsFresh(session, moved)).toEqual(inPay.map((line) => line.replace(/(\d+):(?=\d+[- ])/g, (_, row) => `${Number(row) + 2}:`)).sort());
+    const mended = await session.edit("worth: number = rate", "worth: string = rate");
+    expect(sameAsFresh(session, mended)).toHaveLength(1);
+  });
+
   test("the file's mode turns the script's strict checks and the definitions' checks on and off", async () => {
     const session = await AnalysisSession.start(STORY);
     const nonstrict = await session.edit("typecheck: strict", "typecheck: nonstrict");

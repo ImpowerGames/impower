@@ -458,34 +458,38 @@ variables:
   LUAU_DEFINE_KEY_ANNOTATION: (?:{{LUAU_DEFINE_TYPE_COLON}}{{LUAU_LINE_TRIVIA_AHEAD}}(?!{{LUAU_DEFINE_NO_WHOLE_TYPE}}){{LUAU_DEFINE_TYPE_START}})
   LUAU_DEFINE_NO_WHOLE_TYPE: (?:{{LUAU_DEFINE_LONE_VALUE}}|{{LUAU_DEFINE_VALUE_NAME}}|{{LUAU_DEFINE_UNFINISHED_TYPE}}{{LUAU_DEFINE_FIELD_END}})
   LUAU_DEFINE_TYPE_START: (?:[|&<{("']|->|{{LUAU_DEFINE_LONG_STRING_OPEN}}|nil{{LUAU_NAME_END}}|{{LUAU_DEFINE_TYPE_BOOLEAN}}|{{LUAU_IDENTIFIER}})
-  # lookaround: quoted text, `true`, `(...)`, `{...}` and `->` begin a type and a value alike, and no order of rules separates the two. They are a value, `LuauPropertyColonOperation`'s, unless an operator of a type or the `=` follows them, or the table's first entry is one only a type has.
-  LUAU_DEFINE_LONE_VALUE: (?:(?!{{LUAU_DEFINE_CLOSED_TYPE}}{{WS}}*{{LUAU_DEFINE_TYPE_FOLLOW}}){{LUAU_DEFINE_LONE_VALUE_START}})
+  # lookaround: quoted text, `true`, `(...)`, `{...}` and `->` begin a type and a value alike, and no order of rules separates the two. They are a value, `LuauPropertyColonOperation`'s, unless an operator of a type or the `=` follows them, the parentheses hold a `|` or an `&`, or the table's first entry is one only a type has.
+  LUAU_DEFINE_LONE_VALUE: (?:(?!{{LUAU_DEFINE_CLOSED_TYPE}}{{LUAU_DEFINE_TYPE_GAP}}{{LUAU_DEFINE_TYPE_FOLLOW}}|{{LUAU_DEFINE_GROUPED_CHOICE_START}}){{LUAU_DEFINE_LONE_VALUE_START}})
   # lookaround: as for `LUAU_DEFINE_LONE_VALUE`.
-  LUAU_DEFINE_LONE_VALUE_START: (?:["'(]|->|{{LUAU_DEFINE_LONG_STRING_OPEN}}|{{LUAU_DEFINE_TYPE_BOOLEAN}}|[{](?!{{WS}}*{{LUAU_DEFINE_TABLE_TYPE_START}}))
+  LUAU_DEFINE_LONE_VALUE_START: (?:["'(]|->|{{LUAU_DEFINE_LONG_STRING_OPEN}}|{{LUAU_DEFINE_TYPE_BOOLEAN}}|[{](?!{{LUAU_DEFINE_TYPE_GAP}}{{LUAU_DEFINE_TABLE_TYPE_START}}))
+  LUAU_DEFINE_GROUPED_CHOICE_START: (?:[(](?:{{LUAU_DEFINE_TYPE_QUOTED}}|{{LUAU_DEFINE_TYPE_COMMENT}}|[^()\[\]{}"'|&\r\n])*[|&])
   LUAU_DEFINE_LONG_STRING_OPEN: (?:\[=*\[)
   LUAU_DEFINE_CLOSED_TYPE: (?:{{LUAU_DEFINE_TYPE_LITERAL}}|{{LUAU_DEFINE_TYPE_GROUP}}|->)
   LUAU_DEFINE_TYPE_FOLLOW: (?:{{LUAU_DEFINE_TYPE_OPERATOR}}|{{LUAU_SINGLE_EQUALS}})
   LUAU_DEFINE_TYPE_OPERATOR: (?:[|&?]|->)
-  LUAU_DEFINE_TABLE_TYPE_START: (?:(?:{{LUAU_DEFINE_TYPE_KEY}}?{{WS}}*[{]{{WS}}*)*{{LUAU_DEFINE_TABLE_TYPE_ENTRY}})
-  LUAU_DEFINE_TABLE_TYPE_ENTRY: (?:\[[^\]\r\n]*\]{{WS}}*[:]|{{LUAU_DEFINE_TYPE_KEY}}{{LUAU_DEFINE_NOT_LONE_LITERAL}}|{{LUAU_DEFINE_CLOSED_TYPE}}{{WS}}*{{LUAU_DEFINE_TYPE_OPERATOR}}|{{LUAU_DEFINE_LISTED_TYPE}}|typeof{{WS}}*[(]|<)
+  LUAU_DEFINE_TABLE_TYPE_START: (?:(?:{{LUAU_DEFINE_TYPE_KEY}}?{{LUAU_DEFINE_TYPE_GAP}}[{]{{LUAU_DEFINE_TYPE_GAP}})*{{LUAU_DEFINE_TABLE_TYPE_ENTRY}})
+  LUAU_DEFINE_TABLE_TYPE_ENTRY: (?:{{LUAU_DEFINE_TYPE_KEY_ACCESS}}?{{LUAU_DEFINE_TYPE_INDEX}}{{LUAU_DEFINE_TYPE_GAP}}[:]|{{LUAU_DEFINE_TYPE_KEY}}{{LUAU_DEFINE_NOT_LONE_LITERAL}}|{{LUAU_DEFINE_CLOSED_TYPE}}{{LUAU_DEFINE_TYPE_GAP}}{{LUAU_DEFINE_TYPE_OPERATOR}}|{{LUAU_DEFINE_LISTED_TYPE}}|typeof{{LUAU_DEFINE_TYPE_GAP}}[(]|<)
   # lookaround: a key's own value in a table written with `:` (`{ hp: 3 }`) is a value of `LuauPropertyColonOperation`, as it is alone; a table after the key is told by its own first entry.
-  LUAU_DEFINE_NOT_LONE_LITERAL: (?!{{WS}}*(?:[-{.#0-9]|{{LUAU_DEFINE_TYPE_LITERAL}}{{WS}}*[,;}]))
-  LUAU_DEFINE_LISTED_TYPE: (?:{{LUAU_DEFINE_LISTED_TYPE_NAME}}{{LUAU_DEFINE_TYPE_ARGUMENTS}}?{{WS}}*(?:[}]|{{LUAU_DEFINE_TYPE_OPERATOR}}))
+  LUAU_DEFINE_NOT_LONE_LITERAL: (?!{{LUAU_DEFINE_TYPE_GAP}}(?:{{LUAU_ARITHMETIC_MINUS}}|[{.#0-9]|{{LUAU_DEFINE_TYPE_LITERAL}}{{LUAU_DEFINE_TYPE_GAP}}[,;}]))
+  LUAU_DEFINE_LISTED_TYPE: (?:{{LUAU_DEFINE_LISTED_TYPE_NAME}}{{LUAU_DEFINE_TYPE_ARGUMENTS}}?{{LUAU_DEFINE_TYPE_GAP}}(?:[}]|{{LUAU_DEFINE_TYPE_OPERATOR}}))
   # lookaround: a name alone, or before a type's operator, is a list's type; `true` or `false` alone is a value of `LuauPropertyColonOperation`.
   LUAU_DEFINE_LISTED_TYPE_NAME: (?:(?!{{LUAU_DEFINE_TYPE_BOOLEAN}}){{LUAU_WORD}}(?:[.]{{LUAU_WORD}})?)
   # lookaround: a group after a name is its arguments when it opens with `<`; the rival is a call in a list of values, which `LuauFunctionCall` reads.
-  LUAU_DEFINE_TYPE_ARGUMENTS: (?:{{WS}}*(?=<){{LUAU_DEFINE_TYPE_GROUP}})
-  LUAU_DEFINE_TYPE_KEY: (?:(?:{{LUAU_DEFINE_TYPE_KEY_ACCESS}}{{WS}}+)?{{LUAU_WORD}}{{WS}}*{{LUAU_DEFINE_TYPE_COLON}})
-  LUAU_DEFINE_TYPE_KEY_ACCESS: (?:read|write)
+  LUAU_DEFINE_TYPE_ARGUMENTS: (?:{{LUAU_DEFINE_TYPE_GAP}}(?=<){{LUAU_DEFINE_TYPE_GROUP}})
+  LUAU_DEFINE_TYPE_INDEX: (?:\[(?:{{LUAU_DEFINE_TYPE_COMMENT}}|[^\]\r\n])*\])
+  LUAU_DEFINE_TYPE_KEY: (?:{{LUAU_DEFINE_TYPE_KEY_ACCESS}}?{{LUAU_WORD}}{{LUAU_DEFINE_TYPE_GAP}}{{LUAU_DEFINE_TYPE_COLON}})
+  LUAU_DEFINE_TYPE_KEY_ACCESS: (?:(?:read|write){{LUAU_NAME_END}}{{LUAU_DEFINE_TYPE_GAP}})
   LUAU_DEFINE_TYPE_LITERAL: (?:{{LUAU_DEFINE_TYPE_QUOTED}}|{{LUAU_DEFINE_TYPE_BOOLEAN}})
   LUAU_DEFINE_TYPE_BOOLEAN: (?:true{{LUAU_NAME_END}}|false{{LUAU_NAME_END}})
   LUAU_DEFINE_TYPE_QUOTED: (?:"{{LUAU_DOUBLE_QUOTED_CHAR}}*"|'{{LUAU_SINGLE_QUOTED_CHAR}}*')
+  LUAU_DEFINE_TYPE_COMMENT: (?:{{LUAU_COMMENT_START}}\[{{LUAU_BLOCK_COMMENT_REST}})
+  LUAU_DEFINE_TYPE_GAP: (?:(?:{{WS}}|{{LUAU_DEFINE_TYPE_COMMENT}})*)
   LUAU_DOTTED_NAME_PART: (?:[.]{{LUAU_IDENTIFIER}})
   LUAU_DEFINE_UNFINISHED_TYPE: (?:{{LUAU_DEFINE_UNFINISHED_TYPE_PART}}*{{LUAU_DEFINE_LAST_TYPE_OPERATOR}})
   # lookaround: the `.` after a module's name (`Map.`), whose type's name is still to be written, is no part of a number (`LuauNumericDecimal`) or of `...` (`LuauDefineOpenMark`).
   LUAU_DEFINE_LAST_TYPE_OPERATOR: (?:{{LUAU_TYPE_BINARY_OPERATORS}}|(?<=[a-zA-Z_][0-9]*)[.])
   # lookaround: as for `LUAU_DEFINE_TYPE_CHAR`.
-  LUAU_DEFINE_UNFINISHED_TYPE_PART: (?:{{LUAU_DEFINE_TYPE_GROUP}}|{{LUAU_DEFINE_TYPE_QUOTED}}|->|-(?![->])|[^()\[\]{}<>,;="'\r\n-])
+  LUAU_DEFINE_UNFINISHED_TYPE_PART: (?:{{LUAU_DEFINE_TYPE_GROUP}}|{{LUAU_DEFINE_TYPE_QUOTED}}|{{LUAU_DEFINE_TYPE_COMMENT}}|->|-(?![->])|[^()\[\]{}<>,;="'\r\n-])
   # lookaround: what ends the field is left to the rule that reads it: `Newline`, `LuauComment`, the separators or the enclosing block's closer.
   LUAU_DEFINE_FIELD_END: (?={{LUAU_LINE_TRIVIA_AHEAD}}(?:{{LUAU_LINE_END}}|{{LUAU_LINE_COMMENT_START}}|[,;}]))
   # lookaround: the `:` before a type is one `:` alone; the rival is `LuauTypeCastOperation`, which reads `::`.
@@ -495,7 +499,7 @@ variables:
   LUAU_DEFINE_TYPE_GROUP_3: (?:[({<\[](?:{{LUAU_DEFINE_TYPE_CHAR}}|{{LUAU_DEFINE_TYPE_GROUP_4}})*[)}>\]])
   LUAU_DEFINE_TYPE_GROUP_4: (?:[({<\[]{{LUAU_DEFINE_TYPE_CHAR}}*[)}>\]])
   # lookaround: a `-` alone is a character of the type. Its rivals are `->`, a function type's arrow, tried before it so that its `>` closes no bracket of `LUAU_DEFINE_TYPE_GROUP`, and `--`, which begins a comment (`LuauComment`) and is no part of the type.
-  LUAU_DEFINE_TYPE_CHAR: (?:{{LUAU_DEFINE_TYPE_QUOTED}}|->|-(?![->])|[^()\[\]{}<>"'\r\n-])
+  LUAU_DEFINE_TYPE_CHAR: (?:{{LUAU_DEFINE_TYPE_QUOTED}}|{{LUAU_DEFINE_TYPE_COMMENT}}|->|-(?![->])|[^()\[\]{}<>"'\r\n-])
   # lookaround: LuauDefine ends at a closer, and LuauRepeatLoop and the
   # other blocks a reserved word begins read any word not before a lone `=`.
   LUAU_DEFINE_KEYWORD_KEY: (?:(?:{{LUAU_DEFINE_RESERVED_KEY}}|{{LUAU_DEFINE_LETTER_KEY}})(?={{LUAU_DEFINE_KEY_GAP}}{{LUAU_DEFINE_KEY_OPERATOR}}))

@@ -13,10 +13,14 @@ import {
 
 const DEFINE_OPEN_TYPE = "LuauDefineOpenType";
 
-export const levelOpenAnnotation = ((level: LinkedNode): LinkedNode | null => {
-  const open = findChildByName(level, DEFINE_OPEN_TYPE);
-  return (open && getDescendent(ANNOTATION, open)) ?? null;
-}) as <N extends SyntaxNodeLike>(level: N) => NodeOf<N> | null;
+export const levelOpenAnnotations = ((level: LinkedNode): LinkedNode[] => {
+  const annotations: LinkedNode[] = [];
+  for (let child = level.firstChild; child; child = child.nextSibling) {
+    const annotation = child.name === DEFINE_OPEN_TYPE && getDescendent(ANNOTATION, child);
+    if (annotation) annotations.push(annotation);
+  }
+  return annotations;
+}) as <N extends SyntaxNodeLike>(level: N) => NodeOf<N>[];
 
 export const lastOpenNode = ((mark: LinkedNode): LinkedNode => {
   const next = mark.nextSibling;
