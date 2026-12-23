@@ -8,7 +8,7 @@ import { modeFromName } from "../../typecheck/bridge/LuauDocumentChecker";
 import { Mode } from "../../typecheck/luau/Module";
 import type { SparkdownTypechecker } from "../../typecheck/bridge/SparkdownTypechecker";
 import {
-  configTypecheckSetting,
+  configTypecheckSettings,
   frontMatterTypecheckSetting,
   unknownModeMessage,
 } from "../../typecheck/bridge/typecheckSettings";
@@ -75,25 +75,23 @@ function resolveProjectMode(
     return mode;
   }
   const message = unknownModeMessage(String(configured));
-  let placed = false;
-  for (const scriptUri of userScripts) {
-    const doc = host.documents.get(scriptUri);
-    const tree = host.documents.tree(scriptUri);
-    const setting =
-      doc && tree
-        ? configTypecheckSetting(tree, (from, to) => doc.read(from, to))
-        : undefined;
-    if (doc && setting) {
-      report(
-        scriptUri,
-        doc.range(setting.from, setting.to),
-        "UnknownTypecheckMode",
-        message,
-      );
-      placed = true;
-    }
+  const scripts = userScripts.flatMap((uri) => {
+    const doc = host.documents.get(uri);
+    const tree = host.documents.tree(uri);
+    return doc && tree
+      ? [{ uri, doc, tree, read: (from: number, to: number) => doc.read(from, to) }]
+      : [];
+  });
+  const settings = configTypecheckSettings(scripts);
+  for (const { script, setting } of settings) {
+    report(
+      script.uri,
+      script.doc.range(setting.from, setting.to),
+      "UnknownTypecheckMode",
+      message,
+    );
   }
-  if (!placed) {
+  if (settings.length === 0) {
     report(
       program.uri,
       { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },

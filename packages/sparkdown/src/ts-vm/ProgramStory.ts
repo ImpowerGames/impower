@@ -192,6 +192,7 @@ const TEXT_BUILTINS = new Set([
   "plural.category",
   "__def",
   "__defs",
+  "__amend",
 ]);
 
 const entryBindings = (

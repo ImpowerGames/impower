@@ -1,4 +1,5 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { AMEND_KEYWORDS } from "../../syntax/amendSyntax";
 import { assignmentKeyNode, writtenKeyNode } from "../../syntax/declarations";
 import { LIST_ITEM, nestedBlocks, readsLineVarargs } from "../../syntax/defineSyntax";
 import { stringLiteralValue } from "../../syntax/literals";
@@ -9,7 +10,7 @@ import type { NodeView, Outcome, ScriptFacts, ScriptRule, ScriptStory } from "..
 
 const MARK = "...";
 
-const DEFINE_WORD = /\bdefine\b/;
+const DEFINE_WORD = new RegExp(`\\b(?:${["define", ...AMEND_KEYWORDS].join("|")})\\b`);
 
 const INSIDE_ASSIGNED_TABLE: ReadonlySet<string> = nodeNameSet([
   "LuauTable",
