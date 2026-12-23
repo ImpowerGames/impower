@@ -882,6 +882,17 @@ describe("in Chromium, a line starts what it removes and what it adds together (
     });
   }, 120_000);
 
+  test("the shadow of a box that arrives stays behind the box while something leaves", async () => {
+    const arriving = `(@before) { content = "''" position = "absolute" inset = "0" z_index = -1 background = "rgb(0, 0, 90)" }`;
+    await inPage(BEFORE({ ...STATIC, words: 'position = "relative"', arriving }), async (page) => {
+      await call(page, "press", [], 1);
+      const { x, y, old } = await call<{ x: number; y: number; old: number }>(page, "freezeWhenOver", ".action", ".dialogue");
+      expect(old).toBeGreaterThan(0.5);
+      const [, , blue] = await pixelAt(page, x, y);
+      expect(blue).toBe(0);
+    });
+  }, 120_000);
+
   test.each(["dialogue", "text"])("a decoration that `%s` places against the box around it keeps its corner while something leaves", async (name) => {
     const decoration = `(@before) { content = "''" position = "absolute" top = "0" right = "0" width = "30px" height = "30px" background = "rgb(255, 0, 255)" }`;
     const arriving = name === "dialogue" ? decoration : `(> text) { position = "static" ${decoration} }`;

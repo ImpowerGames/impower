@@ -137,11 +137,15 @@ const wanted = (children: readonly Painted[]): Slot[] => {
   return order;
 };
 
+const sinksBehindItself = ({ el, place, pinned }: Painted): boolean =>
+  !pinned && !place.context && paints(styleOf(el)) && sinks(el, placesIn(el));
+
 export const paintStyles = (parent: HTMLElement, children: readonly Painted[]): PaintStyles => {
   const styles: PaintStyles = new Map();
   let layered = false;
   let last: At = { z: Number.NEGATIVE_INFINITY, order: 0, positioned: false, index: -1 };
-  for (const { el, place, pinned, index } of wanted(children)) {
+  for (const slot of wanted(children)) {
+    const { el, place, pinned, index } = slot;
     const now: At = {
       z: place.z,
       order: pinned ? 0 : place.order,
@@ -155,6 +159,9 @@ export const paintStyles = (parent: HTMLElement, children: readonly Painted[]): 
     const raised = { ...now, z: last.z, positioned: true };
     if (compare(raised, last) < 0) {
       raised.z += 1;
+    }
+    if (sinksBehindItself(slot)) {
+      continue;
     }
     if (raised.z === now.z) {
       styles.set(el, { isolation: "isolate" });
