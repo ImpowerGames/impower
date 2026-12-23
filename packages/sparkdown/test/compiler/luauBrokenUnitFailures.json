@@ -1,0 +1,753 @@
+[
+  {
+    "ticket": 818,
+    "reason": "a line that continues nothing gets Sparkdown's message instead of Luau's error",
+    "states": {
+      "luau-access/leading-dot-continuation.sd function 1 | cut 6:10": [
+        "2 first error",
+        "4 Luau's words"
+      ],
+      "luau-access/leading-dot-continuation.sd function 1 | reserve 2:13 then": [
+        "4 Luau's words"
+      ],
+      "luau-declaration/union-past-comments.sd function 4 | cut 14:11": [
+        "2 first error",
+        "4 Luau's words"
+      ],
+      "typecheck/TypeInfer.singletons.test.cpp/table_properties_singleton_strings_mismatch | cut 14:14": [
+        "2 first error",
+        "4 Luau's words"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/index_expression_is_checked_against_the_indexer_type | delete 11:13": [
+        "2 first error",
+        "4 Luau's words"
+      ]
+    }
+  },
+  {
+    "ticket": 1639,
+    "reason": "an unfinished story statement or block reports its end in Sparkdown's words or at the wrong place",
+    "states": {
+      "luau-access/call-then-property.sd statement 1 | delete 2:14": [
+        "1 reported"
+      ],
+      "luau-access/chained-property.sd statement 1 | cut 2:21": [
+        "1 reported"
+      ],
+      "luau-access/compound-assignment-on-path.sd statement 1 | cut 2:15": [
+        "2 first error"
+      ],
+      "luau-declaration/local-value-list.sd statement 10 | cut 10:11": [
+        "2 first error",
+        "2 nothing before it"
+      ],
+      "luau-declaration/scoped-function-definition.sd statement 1 | delete 5:24": [
+        "1 reported",
+        "3 containment"
+      ],
+      "luau-forms/attribute-store-1329.sd statement 1 | delete 1:39": [
+        "2 first error",
+        "2 nothing before it",
+        "4 Luau's words"
+      ],
+      "luau-forms/loop-condition-next-line-1344.sd block 2 | duplicate 9:3": [
+        "2 first error",
+        "2 nothing before it",
+        "4 Luau's words"
+      ],
+      "luau-forms/loop-condition-next-line-1344.sd block 4 | duplicate 14:3": [
+        "2 first error",
+        "2 nothing before it",
+        "4 Luau's words"
+      ],
+      "luau-function/bounded-expression-family.sd statement 2 | cut 3:71": [
+        "2 nothing before it",
+        "4 Luau's words"
+      ],
+      "luau-function/bounded-expression-family.sd statement 4 | cut 5:13": [
+        "2 nothing before it",
+        "4 Luau's words"
+      ],
+      "luau-function/call-first-in-body.sd statement 1 | cut 5:38": [
+        "2 first error",
+        "2 nothing before it",
+        "4 Luau's words"
+      ],
+      "luau-function/call-first-in-body.sd statement 2 | cut 10:33": [
+        "2 first error",
+        "2 nothing before it",
+        "4 Luau's words"
+      ],
+      "luau-function/story-return-text.sd statement 2 | cut 7:16": [
+        "2 first error",
+        "2 nothing before it",
+        "4 Luau's words"
+      ],
+      "luau-function/story-return-text.sd statement 3 | cut 8:29": [
+        "2 first error",
+        "2 nothing before it",
+        "4 Luau's words"
+      ],
+      "luau-function/story-return-text.sd statement 4 | cut 9:30": [
+        "2 first error",
+        "2 nothing before it",
+        "4 Luau's words"
+      ]
+    }
+  },
+  {
+    "ticket": 1641,
+    "reason": "a story header or a stray word in a story statement is read past the statement",
+    "states": {
+      "a scene assignment closed by a square bracket | replace 4:9": [
+        "1 reported"
+      ],
+      "a scene if header closed by a square bracket | replace 4:8": [
+        "1 reported"
+      ],
+      "a scene while header closed by a brace | replace 4:11": [
+        "1 reported",
+        "3 containment"
+      ],
+      "boundary/trailing-whitespace-after-end.sd block 1 | cut 2:8": [
+        "3 containment"
+      ],
+      "flow/for-comment-before-condition.sd block 1 | cut 2:27": [
+        "3 containment"
+      ],
+      "flow/if-condition-next-line.sd block 1 | cut 3:9": [
+        "2 first error",
+        "2 nothing before it"
+      ],
+      "flow/if-condition-next-line.sd block 1 | delete 3:7": [
+        "2 first error",
+        "2 nothing before it"
+      ],
+      "luau-function/intersection-line.sd statement 5 | reserve 53:14 elseif": [
+        "2 first error",
+        "2 nothing before it",
+        "3 containment"
+      ],
+      "luau-function/return-before-prose.sd statement 2 | duplicate 7:5": [
+        "1 reported"
+      ]
+    }
+  },
+  {
+    "ticket": 1643,
+    "reason": "a backtick string that spans lines is described as malformed",
+    "states": {
+      "luau-string/backslash-line-continuation.sd statement 1 | delete 1:9": [
+        "2 first error"
+      ]
+    }
+  },
+  {
+    "ticket": 1649,
+    "reason": "a Luau loop header with no do, or a broken one, loses the loop's end",
+    "states": {
+      "conformance/pcall.luau | cut 137:114": [
+        "3 containment"
+      ],
+      "conformance/utf8.luau | cut 87:12": [
+        "3 containment"
+      ],
+      "flow/for-comment-before-condition.sd function 1 | cut 7:18": [
+        "3 containment"
+      ],
+      "flow/for-comment-before-condition.sd function 1 | reserve 10:19 end": [
+        "3 containment"
+      ],
+      "lint/LintCandidatesScope.test.ts/DeadLocalsUsed (adapted) | cut 12:23": [
+        "3 containment"
+      ],
+      "lint/LintForRange.test.ts/ForRangeBackwards | cut 13:13": [
+        "3 containment"
+      ],
+      "lint/LintForRange.test.ts/ForRangeImprecise | cut 13:16": [
+        "3 containment"
+      ],
+      "lint/LintForRange.test.ts/ForRangeTable | cut 15:6": [
+        "3 containment"
+      ],
+      "lint/LintForRange.test.ts/ForRangeZero | cut 16:8": [
+        "3 containment"
+      ],
+      "lint/LintPlaceholderRead.test.ts/PlaceholderWrite (3) | cut 10:20": [
+        "3 containment"
+      ],
+      "luau-declaration/union-past-comments.sd function 2 | reserve 7:10 for": [
+        "3 containment"
+      ],
+      "luau-function/if-expression-column0-then-arm-1098.sd function 1 | delete 4:6": [
+        "3 containment"
+      ],
+      "luau-function/store-as-name-1328.sd function 5 | cut 18:6": [
+        "3 containment"
+      ],
+      "luau-function/with-for-in-loop.sd function 1 | cut 2:30": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.annotations.test.cpp/for_loop_counter_annotation_is_checked | cut 9:15": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.anyerror.test.cpp/for_in_loop_iterator_is_any2 | cut 13:17": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.anyerror.test.cpp/for_in_loop_iterator_returns_any2 | cut 15:17": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/a_free_shape_can_turn_into_a_scalar_directly | cut 12:16": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/infer_array_2 | cut 14:23": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/only_ascribe_synthetic_names_at_module_scope | cut 14:19": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/table_function_check_use_after_free | cut 13:12": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/test_inferring_generalized_iteration_1 | cut 13:36": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/test_inferring_generalized_iteration_2 | cut 11:36": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.test.cpp/fuzz_generalize_one_remove_type_assert | cut 13:22": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.test.cpp/fuzzer_avoid_emplacing_blocked_types_you_dont_own check 2 | cut 13:20": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.test.cpp/fuzzer_derived_unsound_loops | cut 10:21": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.test.cpp/fuzzer_instantiate_iter_function | cut 13:59": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.test.cpp/fuzzer_missing_follow_in_checking_generic_mapping check 2 | cut 17:12": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.test.cpp/table_insert_and_unpack_generic_order_independence | cut 11:14": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.unknownnever.test.cpp/for_loop_over_never | cut 10:32": [
+        "3 containment"
+      ]
+    }
+  },
+  {
+    "ticket": 3923,
+    "reason": "an unfinished line right before a function, type or const statement reports no error",
+    "states": {
+      "autocomplete/autocompleteScope.test.ts/function_parameters (2) | cut 7:17": [
+        "1 reported"
+      ],
+      "autocomplete/autocompleteScope.test.ts/global_function_params (2) | cut 7:17": [
+        "1 reported"
+      ],
+      "autocomplete/autocompleteScope.test.ts/global_function_params (3) | cut 7:17": [
+        "1 reported"
+      ],
+      "lint/LintCandidatesScope.test.ts/FunctionUnused | cut 7:14": [
+        "1 reported"
+      ],
+      "lint/LintCandidatesScope.test.ts/LocalShadowGlobal | cut 11:9": [
+        "2 first error",
+        "2 nothing before it"
+      ],
+      "lint/LintCandidatesStdlib.test.ts/read_write_table_props | cut 14:15": [
+        "1 reported"
+      ],
+      "lint/LintUnreachableCode.test.ts/UnreachableCodeLoopRepeat | cut 7:9": [
+        "1 reported"
+      ],
+      "luau-forms/comments-as-trivia-1321.sd function 3 | cut 7:11": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.annotations.test.cpp/function_parameters_can_have_annotations | cut 7:9": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.annotations.test.cpp/function_return_annotation_should_continuously_parse_return_annotation_and_checked | cut 7:9": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.annotations.test.cpp/pulling_a_type_from_value_dont_falsely_create_occurs_check_failed | cut 7:17": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.annotations.test.cpp/too_many_type_params | cut 7:17": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.annotations.test.cpp/type_alias_should_alias_to_number | delete 7:17": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.annotations.test.cpp/typeof_variable_type_annotation_should_return_its_type | cut 10:28": [
+        "2 first error",
+        "2 nothing before it"
+      ],
+      "typecheck/TypeInfer.annotations.test.cpp/unknown_generic_type_pack_vararg_generates_one_error | cut 7:17": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.annotations.test.cpp/use_generic_type_alias | cut 7:14": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.annotations.test.cpp/use_type_required_from_another_file check 2 | cut 7:17": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.anyerror.test.cpp/CheckMethodsOfError | cut 10:16": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.anyerror.test.cpp/for_in_loop_iterator_is_error2 | cut 7:17": [
+        "2 first error",
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.anyerror.test.cpp/quantify_any_does_not_bind_to_itself | cut 10:14": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.const.test.cpp/basic_declarations_work | cut 7:17": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.const.test.cpp/const_recursive_function_works | cut 7:9": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.provisional.test.cpp/for_in_loop_with_zero_iterators | cut 7:17": [
+        "2 first error",
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.provisional.test.cpp/normalization_limit_in_unify_with_any | cut 19:11": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.singletons.test.cpp/enums_using_singletons_mismatch | cut 7:14": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.singletons.test.cpp/enums_using_singletons_subtyping | cut 10:21": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.singletons.test.cpp/parametric_tagged_union_alias | cut 10:19": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.singletons.test.cpp/widening_happens_almost_everywhere_except_for_tables | cut 10:17": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/bidirectional_inference_intersection_other_intersection_example | cut 10:13": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/bidirectional_union_mixed_table_and_non_table | cut 7:9": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/bigger_nested_table_causes_big_type_error | cut 7:14": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/casting_sealed_tables_with_props_into_table_with_indexer | cut 7:9": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/casting_unsealed_tables_with_props_into_table_with_indexer | cut 7:9": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/cli_184926_bidi_inference_pushes_into_lambda_return_type | cut 7:9": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/defining_a_method_for_a_local_unsealed_table_is_ok | cut 10:25": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/defining_a_self_method_for_a_builtin_sealed_table_must_fail | cut 7:9": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/defining_a_self_method_for_a_local_sealed_table_must_fail | delete 11:23": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/defining_a_self_method_for_a_local_unsealed_table_is_ok | cut 10:20": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/dont_seal_an_unsealed_table_by_passing_it_to_a_function_that_takes_a_sealed_table | cut 14:10": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/error_detailed_prop | cut 7:9": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/expected_indexer_value_type_extra_2 | cut 7:14": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/function_calls_produces_sealed_table_given_unsealed_table | cut 7:14": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/fuzz_match_literal_type_crash_again | cut 7:17": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/fuzz_table_unify_instantiated_table | cut 7:14": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/generalize_table_argument | cut 7:14": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/identify_all_problematic_table_fields | cut 7:14": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/indexers_get_quantified_too | cut 7:9": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/infer_type_when_indexing_from_a_table_indexer | cut 7:14": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/large_table_inference_does_not_bleed | cut 7:17": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/oop_indexer_works | cut 11:24": [
+        "2 first error",
+        "2 nothing before it"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/open_table_unification_2 | delete 11:15": [
+        "2 first error",
+        "2 nothing before it"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/open_table_unification_3 | cut 7:17": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/oss_1596_expression_in_table | cut 7:17": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/pairs_parameters_are_not_unsealed_tables | cut 7:14": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/pass_a_union_of_tables_to_a_function_that_requires_a_table | cut 10:40": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/pass_a_union_of_tables_to_a_function_that_requires_a_table_2 | cut 10:20": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/right_table_missing_key2 | cut 7:14": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/setprop_on_a_mutating_local_in_both_loops_and_functions | cut 13:14": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/table_access_indexer_via_name_expr | cut 7:17": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/table_subtyping_error_suppression | cut 11:43": [
+        "2 first error"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/table_unifies_into_map | cut 11:21": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/unsafe_bidirectional_mutation | cut 7:14": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/user_defined_table_types_are_named | cut 7:17": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/write_annotations_are_supported_with_the_new_solver | cut 7:9": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/write_to_read_only_property | cut 7:14": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.test.cpp/config_reader_example check 1 | delete 15:22": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.test.cpp/generic_P_with_intersection_props_and_partial_table | cut 10:13": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.test.cpp/iterate_over_table_with_optional_indexer_values | cut 12:22": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.test.cpp/leading_bar | cut 7:9": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.test.cpp/occurs_isnt_always_failure | cut 7:17": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.tryUnify.test.cpp/uninhabited_intersection_sub_anything | cut 7:9": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.unknownnever.test.cpp/index_on_union_of_tables_for_properties_that_is_never | cut 10:102": [
+        "1 reported"
+      ],
+      "typecheck/TypeInfer.unknownnever.test.cpp/index_on_union_of_tables_for_properties_that_is_sorta_never | cut 10:65": [
+        "1 reported"
+      ]
+    }
+  },
+  {
+    "ticket": 3924,
+    "reason": "an unclosed bracket makes the next block's end close the function",
+    "states": {
+      "conformance/bitwise.luau | cut 47:22": [
+        "3 containment"
+      ],
+      "conformance/closure.luau | cut 56:27": [
+        "3 containment"
+      ],
+      "conformance/constructs.luau | cut 111:29": [
+        "3 containment"
+      ],
+      "conformance/datetime.luau | cut 31:83": [
+        "3 containment"
+      ],
+      "conformance/events.luau | cut 458:15": [
+        "3 containment"
+      ],
+      "conformance/gc.luau | cut 15:4": [
+        "3 containment",
+        "4 Luau's words"
+      ],
+      "conformance/literals.luau | cut 40:34": [
+        "3 containment"
+      ],
+      "conformance/pm.luau | cut 289:19": [
+        "3 containment"
+      ],
+      "conformance/pm.luau | duplicate 135:19": [
+        "3 containment",
+        "4 Luau's words"
+      ],
+      "conformance/strings.luau | cut 98:32": [
+        "3 containment"
+      ],
+      "conformance/tpack.luau | cut 140:38": [
+        "3 containment"
+      ],
+      "conformance/userdata.luau | cut 19:33": [
+        "3 containment"
+      ],
+      "conformance/vector.luau | cut 46:28": [
+        "3 containment"
+      ],
+      "conformance/vector_library.luau | cut 221:94": [
+        "3 containment"
+      ],
+      "lint/LintCandidatesStyle.test.ts/ImplicitReturnInfiniteLoop | cut 11:14": [
+        "3 containment"
+      ],
+      "lint/LintUnreachableCode.test.ts/UnreachableCodeErrorReturnPropagate | cut 10:16": [
+        "3 containment"
+      ],
+      "luau-function/bare-assignment-in-body.sd function 1 | cut 1:16": [
+        "3 containment"
+      ],
+      "luau-function/define-as-name-1328.sd function 5 | cut 17:21": [
+        "3 containment"
+      ],
+      "luau-function/if-expression-column0-then-arm-1522.sd function 1 | duplicate 1:11": [
+        "3 containment"
+      ],
+      "luau-function/story-return-text.sd function 1 | cut 11:12": [
+        "3 containment"
+      ],
+      "luau-function/story-return-text.sd function 1 | delete 11:12": [
+        "3 containment"
+      ],
+      "luau-reassignment/trailing-comma-edge-shapes.sd function 1 | cut 15:7": [
+        "3 containment"
+      ],
+      "reserved-keywords/match-as-name-rejected.sd function 1 | delete 2:10": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.provisional.test.cpp/generic_type_leak_to_module_interface check 1 | cut 13:14": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.provisional.test.cpp/generic_type_leak_to_module_interface check 1 | duplicate 13:23": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.provisional.test.cpp/lvalue_equals_another_lvalue_with_no_overlap | cut 10:36": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.singletons.test.cpp/cli_184125 | cut 13:42": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/allow_indexing_into_error_or_not_nil | cut 11:28": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/cli_162179_avoid_exponential_blowup_in_normalization | cut 12:35": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/length_of_array_is_number | cut 10:48": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/only_ascribe_synthetic_names_at_module_scope | delete 11:27": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/oss_1797_intersection_of_tables_arent_disjoint | cut 20:47": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/result_like_tagged_union | cut 11:27": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.test.cpp/bad_iter_metamethod | cut 14:33": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.test.cpp/dcr_delays_expansion_of_function_containing_blocked_parameter_type | cut 14:26": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.test.cpp/free_types_introduced_within_control_flow_constructs_do_not_get_an_elevated_TypeLevel | cut 16:40": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.test.cpp/no_heap_use_after_free_error | cut 11:25": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.test.cpp/recursive_function_that_invokes_itself_with_a_refinement_of_its_parameter_2 | cut 10:34": [
+        "3 containment"
+      ]
+    }
+  },
+  {
+    "ticket": 3925,
+    "reason": "a repeated function keyword keeps the function open",
+    "states": {
+      "luau-declaration/union-past-comments.sd function 5 | duplicate 27:1": [
+        "3 containment"
+      ],
+      "luau-forms/generic-array-element-1370.sd function 1 | duplicate 1:1": [
+        "3 containment"
+      ],
+      "luau-function/store-as-name-1328.sd function 2 | duplicate 5:1": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.const.test.cpp/basic_declarations_work | duplicate 7:1": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.provisional.test.cpp/for_in_loop_with_zero_iterators | duplicate 7:1": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.provisional.test.cpp/refine_unknown_to_table_and_test_two_props | duplicate 10:15": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.singletons.test.cpp/bidirectionally_infer_indexers_errored | duplicate 7:1": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/quantifying_a_bound_var_works | duplicate 17:9": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/read_only_property_with_type_mismatch_reports_both_errors | duplicate 7:1": [
+        "3 containment"
+      ],
+      "typecheck/TypeInfer.tryUnify.test.cpp/uninhabited_table_sub_never | duplicate 10:9": [
+        "3 containment"
+      ]
+    }
+  },
+  {
+    "ticket": 3926,
+    "reason": "a function header cut short reports the wrong error or none",
+    "states": {
+      "conformance/explicit_type_instantiations.luau | cut 10:25": [
+        "2 first error",
+        "2 nothing before it"
+      ],
+      "luau-declaration/scoped-function-definition.sd function 3 | cut 4:20": [
+        "2 first error"
+      ],
+      "luau-declaration/store-function.sd function 1 | cut 1:15": [
+        "2 first error"
+      ],
+      "luau-forms/comments-as-trivia-1321.sd function 1 | delete 1:25": [
+        "2 first error"
+      ],
+      "luau-forms/header-comment-functions-1343.sd function 1 | cut 1:19": [
+        "2 first error",
+        "2 nothing before it"
+      ],
+      "luau-forms/spaced-generics-1378.sd function 1 | cut 2:23": [
+        "2 first error"
+      ],
+      "luau-forms/variadic-type-pack-876.sd function 1 | cut 5:26": [
+        "2 first error"
+      ],
+      "typecheck/TypeInfer.provisional.test.cpp/we_cannot_infer_functions_that_return_inconsistently | cut 10:29": [
+        "2 first error",
+        "2 nothing before it"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/bidirectional_inference_variadic_type_pack | cut 11:21": [
+        "2 first error"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/oss_2669_infer_read_only_indexers_4 | cut 10:33": [
+        "2 first error",
+        "2 nothing before it"
+      ],
+      "typecheck/TypeInfer.test.cpp/type_infer_recursion_limit_normalizer | cut 10:23": [
+        "2 first error",
+        "2 nothing before it"
+      ]
+    }
+  },
+  {
+    "ticket": 3927,
+    "reason": "an unfinished if condition reports the missing then instead of Luau's first error",
+    "states": {
+      "conformance/assert.luau | cut 12:58": [
+        "2 first error"
+      ],
+      "lint/LintDuplicateCondition.test.ts/DuplicateConditionsExpr | cut 13:18": [
+        "2 first error"
+      ],
+      "reserved-keywords/queue-as-access-path.sd statement 1 | reserve 1:15 if": [
+        "2 nothing before it",
+        "4 Luau's words"
+      ],
+      "typecheck/TypeInfer.provisional.test.cpp/assert_and_many_nested_typeof_contexts | duplicate 12:9": [
+        "2 first error"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/cmpeq_any_with_nil_ok_in_if | cut 20:3": [
+        "2 first error"
+      ],
+      "typecheck/TypeInfer.test.cpp/fuzz_missing_follow_table_freeze | cut 14:29": [
+        "2 first error"
+      ]
+    }
+  },
+  {
+    "ticket": 3928,
+    "reason": "a repeated -> or a += after an unfinished annotation is read as another token",
+    "states": {
+      "luau-forms/generic-function-return-1375.sd function 1 | duplicate 2:18": [
+        "2 first error"
+      ],
+      "typecheck/TypeInfer.tables.test.cpp/compound_assignment_writes_lhs | cut 14:19": [
+        "2 first error"
+      ],
+      "typecheck/TypeInfer.test.cpp/if_then_else_two_errors | duplicate 11:21": [
+        "2 first error"
+      ]
+    }
+  },
+  {
+    "ticket": 3929,
+    "reason": "a table item named define reads past its table",
+    "states": {
+      "luau-function/define-as-name-1328.sd function 6 | delete 24:21": [
+        "2 first error"
+      ]
+    }
+  },
+  {
+    "ticket": 3930,
+    "reason": "an unfinished recursive type alias makes the compile throw",
+    "states": {
+      "typecheck/TypeInfer.tables.test.cpp/instantiated_metatable_frozen_table_clone_mutation check 1 | cut 16:94": [
+        "1 compiles"
+      ]
+    }
+  },
+  {
+    "ticket": 3931,
+    "reason": "type errors after an edit differ from a new compile's",
+    "states": {
+      "conformance/calls.luau | cut 115:16": [
+        "5 stable"
+      ],
+      "luau-declaration/union-past-comments.sd function 4 | cut 14:11": [
+        "5 stable"
+      ]
+    }
+  },
+  {
+    "ticket": 3932,
+    "reason": "a broken value on the line after its = also reports a missing value",
+    "states": {
+      "typecheck/TypeInfer.test.cpp/fuzzer_attach_polarity_to_ret_free_type | cut 12:44": [
+        "2 nothing before it"
+      ]
+    }
+  }
+]
