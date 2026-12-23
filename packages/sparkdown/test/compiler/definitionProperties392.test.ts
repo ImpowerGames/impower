@@ -482,14 +482,14 @@ describe("the reported diagnostics", () => {
 
   test("a value changed in a definition checks none of the definitions built on it again", () => {
     const children = Array.from({ length: 5 }, (_, at) => `define spell.child${at} as parent {\n  powr = ${at}\n}\n`).join("\n");
-    const text = `${SPELL}define spell.parent {\n  power = 2\n}\n\n${children}`;
+    const text = `${SPELL}define spell.parent {\n  declare range = 2\n}\n\n${children}`;
     const compiler = configured(text);
     const params = { textDocument: { uri: MAIN } } as never;
     expect(reported(compiler.compile(params).program)).toHaveLength(5);
-    const line = (STORY + text).split("\n").indexOf("  power = 2");
+    const line = (STORY + text).split("\n").indexOf("  declare range = 2");
     compiler.updateDocument({
       textDocument: { uri: MAIN, version: 2 },
-      contentChanges: [{ range: { start: { line, character: 10 }, end: { line, character: 11 } }, text: "3" }],
+      contentChanges: [{ range: { start: { line, character: 18 }, end: { line, character: 19 } }, text: "3" }],
     } as never);
     expect(reported(compiler.compile(params).program)).toHaveLength(5);
     expect(compiler.validationWorkStats["definition-properties"]!.evaluated).toBeLessThanOrEqual(1);
