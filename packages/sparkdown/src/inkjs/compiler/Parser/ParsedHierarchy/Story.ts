@@ -36,9 +36,11 @@ import { IndexExpression } from "./Expression/IndexExpression";
 import { ObjectExpression } from "./Expression/ObjectExpression";
 import { VariableReference } from "./Variable/VariableReference";
 
+const isReferenceTo = (obj: ParsedObject | undefined, name: string): boolean =>
+  obj instanceof VariableReference && obj.path.length === 1 && obj.name === name;
+
 const isGlobalsTable = (obj: ParsedObject | undefined): boolean =>
-  (obj instanceof VariableReference && obj.path.length === 1 && obj.name === "_G") ||
-  (obj instanceof FunctionCall && obj.name === "getfenv");
+  isReferenceTo(obj, "_G") || (obj instanceof FunctionCall && obj.name === "getfenv");
 
 const isOnlyIndexed = (table: ParsedObject): boolean => {
   const holder = table.parent instanceof Divert ? table.parent.parent : table.parent;
@@ -58,6 +60,9 @@ const isOnlyIndexed = (table: ParsedObject): boolean => {
 export const globalsTableWrite = (obj: ParsedObject): string | null => {
   if (isGlobalsTable(obj)) {
     return isOnlyIndexed(obj) ? null : ANY_GLOBAL;
+  }
+  if (isReferenceTo(obj, "getfenv")) {
+    return ANY_GLOBAL;
   }
   if (obj instanceof StorePropertyAssignment) {
     const { base, key } = obj.writtenTarget ?? {

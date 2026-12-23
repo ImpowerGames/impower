@@ -117,6 +117,14 @@ describe("rebinding a top-level function through an alias of _G (I-1485)", () =>
   });
 
   it.for<[string, string]>([
+    ["a write through the result of getfenv held in a local", `${F}& local env = getfenv\n& env().f = ${G}\n${READ}`],
+    ["a write through the result of a parenthesized getfenv", `${F}& local G = (getfenv)()\n& G.f = ${G}\n${READ}`],
+    ["a write through what pcall of getfenv returns", `${F}& local ok, G = pcall(getfenv)\n& G.f = ${G}\n${READ}`],
+  ])("%s", ([_name, text], context) => {
+    expect(run(text, context).text).toBe("f is 2.\n");
+  });
+
+  it.for<[string, string]>([
     ["a field read", `${F}& n = 1\n& local m = _G['n']\n${READ}`],
     ["an index read", `${F}& local k = 'n'\n& local m = _G[k]\n${READ}`],
     ["a rawget", `${F}& local m = rawget(_G, 'n')\n${READ}`],
