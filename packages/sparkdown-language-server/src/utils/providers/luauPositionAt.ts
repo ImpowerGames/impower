@@ -29,9 +29,10 @@ const INTERPOLATION_NODE =
 const VALUE_NODE =
   /^Luau(?:(?:DoubleQuoted|SingleQuoted|Interpolated|Multiline)String|RegexLiteral|StoryTextLiteral|(?:SparkdownExplicit)?DivertTargetLiteral)$/;
 const TYPE_NODE =
-  /^Luau(?:SparkdownExplicit)?(?:TypeAnnotationOperation|TypeAnnotationMissingType|TypeCastOperation|FunctionReturnType|GenericsDeclaration|GenericsInstantiation|DataTypeDeclaration|FunctionTypeDeclaration)$/;
+  /^Luau(?:SparkdownExplicit)?(?:TypeAnnotationOperation|TypeAnnotationMissingType|TypeCastOperation|FunctionReturnType|GenericsDeclaration|GenericsInstantiation|DataTypeDeclaration)$/;
 const ALTERNATOR_NODE = /^Luau\w*Alternator(?:Block|LineStart)$/;
-const FUNCTION_NODE = /^Luau(?:Function|Method)Definition$/;
+const FUNCTION_NODE = /^Luau(?:FunctionDefinition|MethodDefinition|FunctionTypeDeclaration)$/;
+const TYPE_DECLARATION_NODE = /^Luau(?:SparkdownExplicit)?DataTypeDeclaration$/;
 const EXPRESSION_NODE = /^(?:LuauSparkdownExplicitUntilCondition|ChoiceCondition|TextCommandArgument)$/;
 const STORY_CONDITION_NODE = /^LuauSparkdownExplicit(?:If|Loop)Condition$/;
 const STORY_CLOSED_BY_END_NODE = /^LuauSparkdown(?:IfBlock|DoBlock)$/;
@@ -43,6 +44,8 @@ const TOKEN =
 const WORD = /^[\p{L}_]/u;
 const WORD_PART = /^[\p{L}\p{N}_]/u;
 const NUMBER = /^\.?\d/;
+const TYPE_NAME_BEFORE = /^(?:export\s+)?type\s+[\p{L}_][\p{L}\p{N}_]*$/u;
+const TYPE_NAME_DEFINED = /^\s*[=<]/;
 const TYPE_CONTINUES = /(?:[:|&,(<{]|->)$/;
 
 interface Region {
@@ -105,7 +108,7 @@ const regionAt = (tree: Tree, offset: number, read: Read, luauFile: boolean): Re
       region = { from: node.from, to: node.to, kind: node.name === "LuauMethodDefinition" ? "method" : "function" };
     } else if (node.name === "LuauSparkdownExplicitStatement") {
       region = { from: textStart(node, read) + 1, to: node.to, kind: "code" };
-    } else if (node.name === "LuauSparkdownVariableDefinition") {
+    } else if (node.name === "LuauSparkdownVariableDefinition" || TYPE_DECLARATION_NODE.test(node.name)) {
       region = { from: node.from, to: node.to, kind: "story" };
     } else if (node.name === "LuauParenthetical" || node.name === "LuauFunctionCallParameters") {
       region ??= groupAround(node, ")", offset, read);
@@ -251,7 +254,9 @@ export const luauPositionAt = (
   const before = tokens.filter((token) => token.to <= wordFrom);
   const after = tokens.slice(before.length);
   const last = before.at(-1);
-  if (region.kind === "function" && !last) return typed ? offer(false, [typed]) : undefined;
+  if (region.kind === "function" && !last) {
+    return STATEMENT_KEYWORDS.includes(typed) ? offer(false, STATEMENT_KEYWORDS) : undefined;
+  }
 
   const reader = new LuauStatementReader(region.kind);
   before.forEach((token, index) => reader.read(token, before[index + 1]));
@@ -261,6 +266,9 @@ export const luauPositionAt = (
   const inStory = region.kind === "story" && block.owner === "file";
 
   if (after[0] && after[0].from < offset) {
+    if (TYPE_NAME_BEFORE.test(read(after[0].from, offset)) && !TYPE_NAME_DEFINED.test(read(offset, after[0].to))) {
+      return offer(false, ["function"]);
+    }
     const inType = after[0].kind === "type" && (slot !== "operator" || after[0].text.startsWith("::"));
     return inType ? nothing : undefined;
   }
@@ -274,6 +282,9 @@ export const luauPositionAt = (
   const next = after[0]?.lineBreak ? undefined : after[0];
 
   if (slot === "operand") return offer(true, EXPRESSION_KEYWORDS);
+  if (last?.text === "type" && !newLine && slot === "operator" && top.kind === "block" && !hasValue) {
+    return offer(false, ["function"]);
+  }
   if (slot === "localName") return next && !(typed && next.kind === "word") ? nothing : offer(false, ["function"]);
   if (slot === "afterLoopName") return next?.kind === "symbol" ? nothing : offer(false, ["in"]);
   if (slot === "operator") {
