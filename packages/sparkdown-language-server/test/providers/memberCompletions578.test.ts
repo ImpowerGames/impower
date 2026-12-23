@@ -877,7 +877,8 @@ describe("a value of a style, animation or morph whose receiver has no fields (I
   const config = {
     definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS, schemas: DEFAULT_SCHEMA_DEFINITIONS },
   } as NonNullable<Parameters<typeof labelsAt>[1]>["config"];
-  const offered = (source: string) => labelsAt(globals + source, { config, program: compileProject(globals) }).sort();
+  const program = compileProject(globals);
+  const offered = (source: string) => labelsAt(globals + source, { config, program }).sort();
   const timing = (kind: string, field: string) => `define ${kind} {\n  timing {\n    ${field}\n  }\n}\n`;
 
   test.each([
