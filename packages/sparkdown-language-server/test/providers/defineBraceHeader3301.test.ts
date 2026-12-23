@@ -225,9 +225,8 @@ describe("completion in a brace define header", () => {
     expect(labels).not.toContain(outer);
   });
 
-  test("offers the body after the header", () => {
-    const { items } = complete("define character.hero @0\n", { program });
-    expect(items.map((item) => [item.label, item.insertText])).toEqual([["{", "{\n\t$0\n}"]]);
+  test("offers only `as` after the header", () => {
+    expect(complete("define character.hero @0\n", { program }).labels).toEqual(["as"]);
   });
 });
 

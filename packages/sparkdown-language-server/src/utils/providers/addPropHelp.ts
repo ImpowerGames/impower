@@ -52,6 +52,12 @@ const VALUE_AFTER_PROP = /#([A-Za-z_]+)\s*=\s*"?([A-Za-z]*)$/;
 
 export const STREAM_BODIES = new Set(["LuauView", "LuauScreen", "LuauComponent"]);
 
+export const PROP_ATTRIBUTES: ReadonlySet<string> = new Set([
+  "LuauSparklePropAttribute",
+  "LuauSparklePropClosureAttribute",
+  "LuauSparklePropParenAttribute",
+]);
+
 export const outsideString = (text: string) => (text.match(/"/g)?.length ?? 0) % 2 === 0;
 
 const VALUE_AFTER_CURSOR = /^[A-Za-z]*/;
@@ -103,7 +109,7 @@ export const streamTemplatePropHover = (
   documentation: string,
 ): Hover | null => {
   const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
-  const attribute = stack.find((node) => node.name === "LuauSparklePropAttribute");
+  const attribute = stack.find((node) => PROP_ATTRIBUTES.has(node.name));
   const name = attribute ? getDescendent("StyleAttributeName", attribute) : undefined;
   if (
     !name ||

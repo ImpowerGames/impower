@@ -312,7 +312,7 @@ describe("the editor's readers of a define of the six kinds", () => {
   });
 
   it("a parenthesised key in a define of another kind is a plain key with no selector warnings", () => {
-    const messages = Object.values(compiled("define character.hero {", "  (@foo) = 1", "  (a, @theme(x)) = 2", "}").program.diagnostics ?? {})
+    const messages = Object.values(compiled("define character.hero {", "  declare (@foo) = 1", "  declare (a, @theme(x)) = 2", "}").program.diagnostics ?? {})
       .flat()
       .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
     expect(messages.filter((m) => m.includes("@foo") || m.includes("@theme"))).toEqual([]);
@@ -454,8 +454,10 @@ describe("stored properties and methods in the six config kinds", () => {
         expect(errors).toHaveLength(1);
         expect(result.errors).toHaveLength(bare.errors.length + 1);
         expect(errors[0]!.line).toBe(1);
-        expect(errors[0]!.message).toContain(pair.kind);
-        expect(errors[0]!.message).toContain(modifier);
+        const article = /^[aeiou]/.test(pair.kind) ? "An" : "A";
+        expect(errors[0]!.message).toBe(
+          `${article} ${pair.kind} has no stored properties, so its fields cannot be marked \`${modifier}\`.`,
+        );
         expect(result.program.context?.[pair.kind]?.["probe"]).toBeDefined();
         expect(result.program.context?.[pair.kind]?.["probe"]).toEqual(bare.program.context?.[pair.kind]?.["probe"]);
         expect(result.code).toEqual(bare.code);

@@ -3,6 +3,7 @@ import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
 import { setStructField } from "../../../program/StructDefinition";
 import type { VariableLookup } from "../../syntax/contextEntries";
 import type { ConfigDefineKind } from "../../syntax/defineSyntax";
+import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { processLuauEscapes, stringLiteralValue, stripQuotes } from "../../syntax/literals";
 import {
   MORPH_LITERAL_KEYS,
@@ -49,15 +50,23 @@ export type ConfigValue =
       kind: "table";
       form: "block" | "table";
       fields: ConfigField[];
+      openKeys?: true;
       span: SourceSpan;
       open: number;
       close: number;
     };
 
 export type ConfigField =
-  | { kind: "field"; key: string; keySpan: SourceSpan; line: SourceSpan; value: ConfigValue }
+  | {
+      kind: "field";
+      key: string;
+      keySpan: SourceSpan;
+      declared?: SourceSpan;
+      line: SourceSpan;
+      value: ConfigValue;
+    }
   | { kind: "item"; line: SourceSpan; value: ConfigValue }
-  | { kind: "pending"; key: string; keySpan: SourceSpan; line: SourceSpan };
+  | { kind: "pending"; key: string; keySpan: SourceSpan; declared?: SourceSpan; line: SourceSpan };
 
 export interface ConfigEvaluation {
   body: Record<string, unknown>;
@@ -101,9 +110,6 @@ export const GLOBAL_NUMBERS: ReadonlyMap<string, number> = new Map([
 
 // value-level: an already-read string value, holding only a number
 export const NUMBER_TEXT = /^[-+]?(?:\d+(?:[.]\d*)?|[.]\d+)(?:[eE][-+]?\d+)?$/;
-
-// value-level: the already-read text of a keyframe key, naming its position
-const KEYFRAME_POSITION = /^(?:from|to|[-+]?(?:\d*[.])?\d+%)$/;
 
 export function evaluateConfigDefine(
   fields: ConfigField[],
@@ -272,8 +278,7 @@ function variableName(expr: AstExpr, reading: ScalarReading) {
 }
 
 function keyframeOffset(key: string): number | null {
-  // value-level: the already-read text of a keyframe key, naming its position
-  if (!KEYFRAME_POSITION.test(key)) return null;
+  if (!isKeyframePosition(key)) return null;
   if (key === "from") return 0;
   if (key === "to") return 1;
   return Number(key.slice(0, -1)) / 100;

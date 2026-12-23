@@ -1,0 +1,259 @@
+import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { describe, expect, test } from "vitest";
+import { CompletionItemKind, type MarkupContent } from "vscode-languageserver";
+import { getHover } from "../../src/utils/providers/getHover";
+import { compileProject, complete } from "./completionHarness";
+
+const HANG_GUARD = 120000;
+
+const REST = `
+view home {
+  home_page { text "Home" }
+}
+
+component card {
+  body { caption }
+}
+
+component badge {
+  text "New"
+}
+
+scene start
+end
+`;
+
+const projectWith = (body: string) => `${body}\n${REST}`;
+
+const typedIn = (keyword: string, typed: string, after = "") =>
+  projectWith(`${keyword} main {\n  ${typed}@0${after}\n}\n`);
+
+const compiled = (marked: string) => compileProject(marked.replace("@0", ""));
+
+const grammarNames = () => {
+  const { match } = GRAMMAR_DEFINITION.repository.BuiltinComponentName;
+  return /\(([a-z0-9_|]+)\)/.exec(match)![1]!.split("|");
+};
+
+describe("completion of the builtin elements", () => {
+  test.each([
+    ["ord", ["orderedlist"]],
+    ["tab", ["table", "tablehead", "tablebody", "tablefoot", "tablerow"]],
+    ["fold", ["foldout"]],
+  ])(
+    "`%s` offers its elements and not itself",
+    (typed, expected) => {
+      const source = typedIn("layout", typed);
+      const found = complete(source, { program: compiled(source) });
+      expect(found.labels).toEqual(expect.arrayContaining(expected));
+      expect(found.labels).not.toContain(typed);
+    },
+    HANG_GUARD,
+  );
+
+  test.each(["view", "layout", "component", "screen"])(
+    "a %s body offers every builtin element once, with its documentation",
+    (keyword) => {
+      const source = typedIn(keyword, "");
+      const { items } = complete(source, { program: compiled(source) });
+      for (const name of grammarNames()) {
+        const offered = items.filter((item) => item.label === name);
+        expect(offered, name).toHaveLength(1);
+        expect((offered[0]!.documentation as MarkupContent)?.value, name).toBeTruthy();
+        expect(offered[0]!.labelDetails?.description, name).toBe("element");
+      }
+    },
+    HANG_GUARD,
+  );
+
+  test("the elements are offered before a program has compiled", () => {
+    expect(complete(typedIn("view", "ord")).labels).toContain("orderedlist");
+  });
+
+  test("a class, a property value and content offer no elements", () => {
+    for (const typed of ["row.tab", "row #gap=tab", 'text "tab']) {
+      expect(complete(typedIn("view", typed)).labels, typed).not.toContain("table");
+    }
+  });
+});
+
+describe("the author's own elements beside the builtin ones", () => {
+  test(
+    "a word is not offered back from the program compiled before or after it was typed",
+    () => {
+      for (const [before, now] of [
+        ["or", "ord"],
+        ["orde", "ord"],
+        ["ord", "ord"],
+      ]) {
+        const { labels } = complete(typedIn("view", now!), {
+          program: compiled(typedIn("view", before!)),
+        });
+        expect(labels, before).toContain("orderedlist");
+        expect(labels, before).not.toContain(before);
+        expect(labels, before).not.toContain(now);
+      }
+    },
+    HANG_GUARD,
+  );
+
+  test(
+    "a cursor inside the word offers neither the word nor its part",
+    () => {
+      const source = typedIn("view", "or", "d");
+      const { labels } = complete(source, { program: compiled(source) });
+      expect(labels).not.toContain("ord");
+      expect(labels).not.toContain("or");
+    },
+    HANG_GUARD,
+  );
+
+  test(
+    "names written elsewhere stay offered, in the same view and in others",
+    () => {
+      const source = projectWith(
+        `view main {\n  toolbar { text "x" }\n  tool@0\n  sidebar { status_line }\n}\n`,
+      );
+      const { labels } = complete(source, { program: compiled(source) });
+      for (const name of ["toolbar", "sidebar", "status_line", "home_page", "body", "card"]) {
+        expect(labels).toContain(name);
+      }
+      expect(labels).not.toContain("tool");
+      for (const placement of ["slot", "fill", "template"]) {
+        expect(labels).not.toContain(placement);
+      }
+    },
+    HANG_GUARD,
+  );
+
+  test(
+    "a finished name stays offered when the same name is written elsewhere",
+    () => {
+      for (const body of [
+        "toolbar@0\n  row { toolbar }",
+        "home_page@0",
+      ]) {
+        const source = projectWith(`view main {\n  ${body}\n}\n`);
+        const { labels } = complete(source, { program: compiled(source) });
+        expect(labels).toContain(body.slice(0, body.indexOf("@0")));
+      }
+    },
+    HANG_GUARD,
+  );
+
+  test(
+    "a component named after a builtin element is offered as the component",
+    () => {
+      const source = `${typedIn("view", "tab")}\ncomponent table {\n  text "Mine"\n}\n`;
+      const { items } = complete(source, { program: compiled(source) });
+      const tables = items.filter((item) => item.label === "table");
+      expect(tables).toHaveLength(1);
+      expect(tables[0]!.kind).toBe(CompletionItemKind.Class);
+      expect(tables[0]!.documentation).toBeUndefined();
+    },
+    HANG_GUARD,
+  );
+});
+
+const hoverOn = async (marked: string, program?: SparkProgram) => {
+  const index = marked.indexOf("@0");
+  const text = marked.replace("@0", "");
+  const uri = "file:///element-hover.sd";
+  const documents = new SparkdownDocumentRegistry(["references"]);
+  documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
+  const document = documents.get(uri)!;
+  const hover = await getHover(
+    document,
+    documents.tree(uri),
+    documents.annotations(uri),
+    program,
+    undefined,
+    document.positionAt(index),
+  );
+  return hover
+    ? {
+        value: (hover.contents as MarkupContent).value,
+        marked: document.getText(hover.range!),
+      }
+    : null;
+};
+
+const cursorIn = (name: string) => `${name.slice(0, 1)}@0${name.slice(1)}`;
+
+describe("hover on a builtin element", () => {
+  test("every builtin element is described where it is written", async () => {
+    for (const name of grammarNames()) {
+      const hover = await hoverOn(`view main {\n  ${cursorIn(name)}\n}\n`);
+      expect(hover?.marked, name).toBe(name);
+      expect(hover?.value, name).toMatch(/\S/);
+    }
+  });
+
+  test(
+    "every event a description names is one an element can handle",
+    async () => {
+      const events = new Set<string>();
+      for (const name of grammarNames()) {
+        const hover = await hoverOn(`view main {\n  ${cursorIn(name)}\n}\n`);
+        for (const [, event] of hover!.value.matchAll(/@([a-z]+)/g)) {
+          events.add(event!);
+        }
+      }
+      expect(events).toContain("click");
+      const refusalsOf = (event: string) =>
+        Object.values(
+          compileProject(projectWith(`view main {\n  box @${event}={ local x = 1 }\n}\n`))
+            .diagnostics ?? {},
+        )
+          .flat()
+          .map(({ message }) => JSON.stringify(message))
+          .filter((message) => message.includes("Unrecognized event"));
+      expect(refusalsOf("nonsense")).toHaveLength(1);
+      for (const event of events) {
+        expect(refusalsOf(event), event).toEqual([]);
+      }
+    },
+    HANG_GUARD,
+  );
+
+  test.each(["view", "layout", "component", "screen"])(
+    "a nested element in a %s body is described",
+    async (keyword) => {
+      const hover = await hoverOn(
+        `${keyword} main {\n  table { ${cursorIn("tablefoot")}.totals { tablerow { cell "1" } } }\n}\n`,
+      );
+      expect(hover?.marked).toBe("tablefoot");
+      expect(hover?.value).toContain("tablerow");
+    },
+  );
+
+  test("foldout says that its quoted text becomes the label", async () => {
+    const hover = await hoverOn(`view main {\n  ${cursorIn("foldout")} "More" { text "x" }\n}\n`);
+    expect(hover?.marked).toBe("foldout");
+    expect(hover?.value).toContain("foldoutlabel");
+  });
+
+  test("the author's own names, classes and content are not described", async () => {
+    for (const body of [
+      "t@0oolbar { text }",
+      "table_@0view",
+      "tables@0",
+      "row.t@0able",
+      'text "t@0able"',
+      "row #gap=t@0able",
+    ]) {
+      expect(await hoverOn(`view main {\n  ${body}\n}\n`), body).toBeNull();
+    }
+  });
+
+  test(
+    "a component named after a builtin element is not described as the builtin one",
+    async () => {
+      const source = `view main {\n  ${cursorIn("table")}\n}\n\ncomponent table {\n  text "Mine"\n}\n`;
+      expect(await hoverOn(source, compiled(source))).toBeNull();
+    },
+    HANG_GUARD,
+  );
+});
