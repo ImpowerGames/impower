@@ -37,8 +37,8 @@ const bindingIds = (program: unknown): string[] => [
 describe("binding ids are unique across files", () => {
   const FILES = {
     main: `-> END\n`,
-    fa: `store a = 1\nview la {\n  text "{a}"\n}\n`,
-    fb: `store b = 2\nview lb {\n  text "{b}"\n}\n`,
+    fa: `store a = 1\nlayout la {\n  text "{a}"\n}\n`,
+    fb: `store b = 2\nlayout lb {\n  text "{b}"\n}\n`,
   };
 
   test("two files colliding on byte offset get distinct evaluators", () => {
@@ -62,7 +62,7 @@ describe("a shadowed loop variable is not a compile error", () => {
     const { diagnostics } = compileFiles({
       main: `store rows = { 1 }
 store cols = { 2 }
-view main {
+layout main {
   for i in rows do
     for i in cols do
       text "{i}"
@@ -84,7 +84,7 @@ component card(item) {
     text "{item}"
   end
 }
-view main {
+layout main {
   card(1)
 }
 `,

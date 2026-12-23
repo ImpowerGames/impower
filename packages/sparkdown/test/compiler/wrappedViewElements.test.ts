@@ -120,22 +120,22 @@ describe("an element's parts on later lines", () => {
   test.each([
     [
       "at the top of a view body",
-      (el: string) => `view hud {\n${el}\n  text "after"\n}\n`,
+      (el: string) => `layout hud {\n${el}\n  text "after"\n}\n`,
     ],
     [
       "inside a block",
       (el: string) =>
-        `view hud {\n  column {\n${el}\n    text "after"\n  }\n}\n`,
+        `layout hud {\n  column {\n${el}\n    text "after"\n  }\n}\n`,
     ],
     [
       "in an indented `if` branch",
       (el: string) =>
-        `view hud {\n  if score > 0 then\n${el}\n  end\n  text "after"\n}\n`,
+        `layout hud {\n  if score > 0 then\n${el}\n  end\n  text "after"\n}\n`,
     ],
     [
       "in a `for` branch inside a block",
       (el: string) =>
-        `view hud {\n  column {\n    for i in {1, 2} do\n${el}\n    end\n  }\n}\n`,
+        `layout hud {\n  column {\n    for i in {1, 2} do\n${el}\n    end\n  }\n}\n`,
     ],
     [
       "in a component body",
@@ -151,7 +151,7 @@ describe("an element's parts on later lines", () => {
 
   test("the element takes every part and its block", () => {
     const { tree, struct } = lowered(
-      `${STATE}\nview hud {\n${WRAPPED}\n}\n`,
+      `${STATE}\nlayout hud {\n${WRAPPED}\n}\n`,
       "view",
       "hud",
     );
@@ -171,15 +171,15 @@ describe("an element's parts on later lines", () => {
   });
 
   test("a leaf element's later content is its static value", () => {
-    const wrapped = `view hud {\n  text\n    .title\n    "Inventory"\n  image\n    #src=a.png\n}\n`;
-    const oneLine = `view hud {\n  text.title "Inventory"\n  image #src=a.png\n}\n`;
+    const wrapped = `layout hud {\n  text\n    .title\n    "Inventory"\n  image\n    #src=a.png\n}\n`;
+    const oneLine = `layout hud {\n  text.title "Inventory"\n  image #src=a.png\n}\n`;
     expect(everything(wrapped)).toEqual(everything(oneLine));
     expect(lowered(wrapped, "view", "hud").struct["text title"]).toBe("Inventory");
   });
 
   test("a component call, a `fill` and a parts line that ends with the block", () => {
     const wrapped = `${STATE}
-view hud {
+layout hud {
   card("Inventory")
     .wide
   {
@@ -195,7 +195,7 @@ view hud {
 }
 `;
     const oneLine = `${STATE}
-view hud {
+layout hud {
   card("Inventory").wide {
     fill { text "filled" }
   }
@@ -210,7 +210,7 @@ view hud {
 describe("where a wrapped element ends", () => {
   test("inside a block, a bare word on the next line starts a new element", () => {
     const { tree } = lowered(
-      `view hud {\n  column {\n    text\n    image\n      .icon\n  }\n}\n`,
+      `layout hud {\n  column {\n    text\n    image\n      .icon\n  }\n}\n`,
       "view",
       "hud",
     );
@@ -222,7 +222,7 @@ describe("where a wrapped element ends", () => {
   });
 
   test("a `name = value` line after an element ends the element and adds nothing to the block", () => {
-    const text = `view hud {
+    const text = `layout hud {
   column {
     text
       "a"
@@ -248,7 +248,7 @@ describe("where a wrapped element ends", () => {
   });
 
   test("a `\"name\" = value` line ends the element before it and adds nothing", () => {
-    const text = `view hud {
+    const text = `layout hud {
   column {
     button
     "color" = white
@@ -275,7 +275,7 @@ describe("where a wrapped element ends", () => {
 
   test("a control block, a block, a stray `-` or header, and the declaration's `}` end it", () => {
     const text = `store busy = false
-view hud {
+layout hud {
   column {
     text
     if busy then
@@ -291,7 +291,7 @@ view hud {
   text "last"
 }
 
-view tail {
+layout tail {
   text "a"
 }
 .after_end
@@ -311,7 +311,7 @@ view tail {
   });
 
   test("a comment or blank line between two parts does not end the element", () => {
-    const wrapped = `view hud {
+    const wrapped = `layout hud {
   column {
     text
       .title
@@ -325,7 +325,7 @@ view tail {
     #src=a.png
 }
 `;
-    const oneLine = `view hud {
+    const oneLine = `layout hud {
   column {
     text.title "Inventory"
   }
@@ -346,7 +346,7 @@ view tail {
     .header
 }
 
-view hud {
+layout hud {
   card("x") {
     fill
       .footer
@@ -369,7 +369,7 @@ view hud {
   slot.header
 }
 
-view hud {
+layout hud {
   card("x") {
     fill.footer { text "Hi" }
   }
@@ -391,7 +391,7 @@ view hud {
 describe("an event closure over several lines", () => {
   test("every statement lowers, wherever the closure starts", () => {
     const text = `${STATE}
-view hud {
+layout hud {
   button "Go" @click={
     score = score + 1
     combo = combo + 2
@@ -429,7 +429,7 @@ view hud {
   test("a long string, a long comment or a backtick interpolation on the closure's first line keeps it open", () => {
     const tick = "`";
     const text = `store message = ""
-view hud {
+layout hud {
   button "Set" @click={ message = [=[ready]=]
     message = message .. "!"
   }
@@ -453,7 +453,7 @@ view hud {
 
   test("parts glued to a closure's closing `}` are read as on one line", () => {
     const wrapped = `${STATE}
-view hud {
+layout hud {
   column {
     button @click={
       score = 1
@@ -471,7 +471,7 @@ view hud {
 }
 `;
     const oneLine = `${STATE}
-view hud {
+layout hud {
   column {
     button @click={ score = 1 }"Hi"
     button @click={ score = 2 } .wide #x=1 "There" {
@@ -494,7 +494,7 @@ view hud {
 
   test("a closure the line closes is read as before", () => {
     const text = `${STATE}
-view hud {
+layout hud {
   button @click={ score = 1 } "Go"
   row { button @click={ combo = 1 } "In"; text "after" }
 }

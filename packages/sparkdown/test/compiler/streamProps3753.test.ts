@@ -37,7 +37,7 @@ function reports(source: string): string[] {
 const warnings = (source: string): string[] =>
   reports(source).filter((line) => /`?#(advance|pause|replace|carry|stack)/.test(line));
 
-const view = (props: string) => `view phone {
+const view = (props: string) => `layout phone {
   stream.thread ${props} {
     template.dialogue.bubble { text }
   }
@@ -135,11 +135,11 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
       `thread { stream #${name}= }`,
     ];
     for (const head of heads) {
-      const found = warnings(`view phone {\n  ${head}\n}\n`);
+      const found = warnings(`layout phone {\n  ${head}\n}\n`);
       expect(found, head).toHaveLength(1);
       expect(found[0], head).toContain(`| ${VALUES[name]}`);
     }
-    expect(warnings(`view phone {\n  thread #${name}=\n}\n`)).toEqual([
+    expect(warnings(`layout phone {\n  thread #${name}=\n}\n`)).toEqual([
       `2 #${name}= | \`#${name}\` only applies to a \`stream\`.`,
     ]);
   });
@@ -154,13 +154,13 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
       "2 #stack=bottom | `#stack` only applies to a `stream`.",
     ];
     const places: Record<string, string> = {
-      "a plain element": `view phone {\n  thread ${props} {\n    dialogue { text }\n  }\n}\n`,
-      "a cast": `view phone {\n  cast ${props} {\n    template.actor { portrait { image } }\n  }\n}\n`,
-      "a stream's template": `view phone {\n  stream {\n    template.dialogue ${props} { text }\n  }\n}\n`,
-      "a cast's template": `view phone {\n  cast {\n    template.actor ${props} { portrait { image } }\n  }\n}\n`,
-      "an element inside a template": `view phone {\n  stream {\n    template.dialogue {\n      line ${props} { text }\n    }\n  }\n}\n`,
-      "a textstream": `view phone {\n  textstream ${props} { text }\n}\n`,
-      "an element in an `if`": `store open = true\nview phone {\n  if open then\n    thread ${props} { text }\n  end\n}\n`,
+      "a plain element": `layout phone {\n  thread ${props} {\n    dialogue { text }\n  }\n}\n`,
+      "a cast": `layout phone {\n  cast ${props} {\n    template.actor { portrait { image } }\n  }\n}\n`,
+      "a stream's template": `layout phone {\n  stream {\n    template.dialogue ${props} { text }\n  }\n}\n`,
+      "a cast's template": `layout phone {\n  cast {\n    template.actor ${props} { portrait { image } }\n  }\n}\n`,
+      "an element inside a template": `layout phone {\n  stream {\n    template.dialogue {\n      line ${props} { text }\n    }\n  }\n}\n`,
+      "a textstream": `layout phone {\n  textstream ${props} { text }\n}\n`,
+      "an element in an `if`": `store open = true\nlayout phone {\n  if open then\n    thread ${props} { text }\n  end\n}\n`,
       "a component's element": `component thread() {\n  panel ${props} {\n    slot\n  }\n}\n`,
       "a screen's element": `screen shell {\n  frame ${props} {\n    slot\n  }\n}\n`,
     };
@@ -170,7 +170,7 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
   });
 
   test("a wrong value away from a stream gets the placement warning alone", () => {
-    expect(warnings("view phone {\n  thread #advance=fast #pause { text }\n}\n")).toEqual([
+    expect(warnings("layout phone {\n  thread #advance=fast #pause { text }\n}\n")).toEqual([
       "2 #advance=fast | `#advance` only applies to a `stream`.",
       "2 #pause | `#pause` only applies to a `stream`.",
     ]);
@@ -179,7 +179,7 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
   test.each(["{setting}", '"{setting}"'])("a live value %s gets the placement warning away from a stream, and none on one", (value) => {
     const live = NAMES.map((name) => `#${name}=${value}`).join(" ");
     expect(warnings(`store setting = "auto"\n${view(live)}`)).toEqual([]);
-    expect(warnings(`store setting = "auto"\nview phone {\n  thread ${live} { text }\n}\n`)).toEqual(
+    expect(warnings(`store setting = "auto"\nlayout phone {\n  thread ${live} { text }\n}\n`)).toEqual(
       NAMES.map((name) => `2 #${name}=${value} | \`#${name}\` only applies to a \`stream\`.`),
     );
   });

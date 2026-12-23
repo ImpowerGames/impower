@@ -300,7 +300,7 @@ describe("the editor's readers of a define of the six kinds", () => {
 
   it("selector warnings in a parenthesised key name the at-rule list and the misplaced `@showing`", () => {
     const codes = (...lines: string[]) =>
-      Object.values(compiled("view hud {", "  column {", "  }", "}", ...lines).program.diagnostics ?? {})
+      Object.values(compiled("layout hud {", "  column {", "  }", "}", ...lines).program.diagnostics ?? {})
         .flat()
         .map((d) => String(d.code ?? ""))
         .filter((code) => code === "at-rule-list" || code === "showing-position")

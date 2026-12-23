@@ -118,8 +118,9 @@ define character.companion {
   test.each(["style", "screen", "component", "animation", "theme", "morph", "view"])(
     "does not accept a structural %s instance as an OOP parent",
     (keyword) => {
+      const headers: Record<string, string> = { screen: "screen card", component: "component card", view: "layout card" };
       const diagnostics = diagnosticsFor(
-        `${["screen", "component", "view"].includes(keyword) ? `${keyword} card` : `define ${keyword}.card`} {\n}\ndefine character.O as card {\n  name = "Orion"\n}\n`,
+        `${headers[keyword] ?? `define ${keyword}.card`} {\n}\ndefine character.O as card {\n  name = "Orion"\n}\n`,
       );
       expect(missingParent(diagnostics, "character", "card")).toBe(true);
     },

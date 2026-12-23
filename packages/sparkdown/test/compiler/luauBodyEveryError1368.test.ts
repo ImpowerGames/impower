@@ -60,25 +60,25 @@ describe("a Sparkle handler's closure reports every error Luau reports for its b
         .map((e) => e.replace(/^1:(\d+)-1:(\d+)/, "2:$1-2:$2"))
         .sort();
       expect(official.length, "the official parser reports the form").toBeGreaterThan(0);
-      expect(sparkdownErrors(`view main {\n  button @click={\n    ${line}\n  }\n}\n`)).toEqual(official);
+      expect(sparkdownErrors(`layout main {\n  button @click={\n    ${line}\n  }\n}\n`)).toEqual(official);
     });
   }
 
   test('"return 1 2" in a closure', () => {
-    expect(sparkdownErrors(`view main {\n  button @click={\n    return 1 2\n  }\n}\n`)).toEqual([
+    expect(sparkdownErrors(`layout main {\n  button @click={\n    return 1 2\n  }\n}\n`)).toEqual([
       "2:13-2:14 Expected 'end' (to close 'function' at line 2), got '2'",
     ]);
   });
 
   test('"local s = \\"abc" in a closure is reported once', () => {
-    const errors = sparkdownErrors('view main {\n  button @click={ local s = "abc }\n}\n');
+    const errors = sparkdownErrors('layout main {\n  button @click={ local s = "abc }\n}\n');
     expect(errors.filter((e) => e.endsWith("Malformed string; did you forget to finish it?")), errors.join("\n")).toHaveLength(1);
   });
 
   const closure = (body: string) =>
-    `store a, g, x = 0, 0, 0\nview form {\n  button "Go" @click={\n    ${body}\n  }\n}\n`;
+    `store a, g, x = 0, 0, 0\nlayout form {\n  button "Go" @click={\n    ${body}\n  }\n}\n`;
   const VIEW_OPEN =
-    "1:0-1:11 This view is missing its closing `}`. Without it, every line up to the next `scene` or `branch`, line that starts with `end`, `else`, `elseif` or `case`, or the end of the file is read as part of this view.";
+    "1:0-1:13 This layout is missing its closing `}`. Without it, every line up to the next `scene` or `branch`, line that starts with `end`, `else`, `elseif` or `case`, or the end of the file is read as part of this layout.";
   const HANDLER_OPEN = "2:21-2:22 This handler is missing its closing `}`.";
   const MISSING_AT_BRACE = "4:2-4:3 Expected identifier when parsing expression, got '}'";
   test.each([
@@ -100,7 +100,7 @@ describe("a Sparkle handler's closure reports every error Luau reports for its b
   });
 
   test('"a:" on the closure\'s line names only the `}`', () => {
-    expect(sparkdownErrors(`view main {\n  button @click={ a: }\n}\n`)).toEqual([
+    expect(sparkdownErrors(`layout main {\n  button @click={ a: }\n}\n`)).toEqual([
       "1:21-1:22 Expected identifier when parsing method name, got '}'",
     ]);
   });
@@ -118,7 +118,7 @@ describe("an alternator's arm in these bodies is reported as in a function (I-13
     });
   }
   test("a handler closure", () => {
-    expect(sparkdownErrors(`view main {\n  button @click={\n    ${ARM}\n  }\n}\n`)).toEqual([`2:28-2:29 ${MISSING}`]);
+    expect(sparkdownErrors(`layout main {\n  button @click={\n    ${ARM}\n  }\n}\n`)).toEqual([`2:28-2:29 ${MISSING}`]);
   });
 });
 
