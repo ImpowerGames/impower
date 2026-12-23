@@ -172,6 +172,7 @@ export class SparkdownAnalysis {
       if (superseded()) return { status: "superseded", documents: [], stats };
       const updated = await this.update(read, names, stats, request);
       if (updated && updated.status !== "ok") return this.failure(updated, stats);
+      if (superseded()) return { status: "superseded", documents: [], stats };
       const failed = await this.checkUnits(stats, request);
       if (failed) return failed;
       if (superseded()) return { status: "superseded", documents: [], stats };
@@ -282,7 +283,7 @@ export class SparkdownAnalysis {
   ): Promise<AnalysisQueryResult | undefined> {
     return this.enqueue(async () => {
       const document = this.documents.get(uri);
-      if (document?.version !== version) throw new Error("Stale analysis document");
+      if (!this.project.unitsChecked || document?.version !== version) throw new Error("Stale analysis document");
       for (const placed of document.units) {
         const line = placed.unit.lines.indexOf(position.line);
         if (line < 0) continue;

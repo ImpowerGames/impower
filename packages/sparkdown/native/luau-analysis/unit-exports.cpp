@@ -325,6 +325,14 @@ std::shared_ptr<UnitExports> captureExports(Frontend& frontend, const ModulePtr&
             if (exports->types.count(name)) continue;
             TypeFun copy = clone(alias, exports->arena, clones);
             persist(copy.type);
+            for (const GenericTypeDefinition& parameter : copy.typeParams) {
+                persist(parameter.ty);
+                if (parameter.defaultValue) persist(*parameter.defaultValue);
+            }
+            for (const GenericTypePackDefinition& parameter : copy.typePackParams) {
+                persist(parameter.tp);
+                if (parameter.defaultValue) persist(*parameter.defaultValue);
+            }
             exports->types.emplace(name, std::move(copy));
         }
 

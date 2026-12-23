@@ -439,7 +439,7 @@ scene a(x: number, ...)
   end
   -> b
 
-  branch inner(k: number)
+  branch inner(k: number, z: string, ...)
     local m: string = k
     local n = x
   end
@@ -462,5 +462,6 @@ end
       ]),
     );
     expect(step.warm.types).toEqual(expect.arrayContaining([`${URI} 8:12 StoryText`, `${URI} 10:20 string`, `${URI} 14:20 any`]));
+    expect(step.warm.types.filter((type) => type.startsWith(`${URI} 22:15 `) || type.startsWith(`${URI} 22:26 `))).toEqual([`${URI} 22:15 number`, `${URI} 22:26 string`]);
   });
 });

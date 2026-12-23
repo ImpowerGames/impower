@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import type { AnalysisProject, AnalysisUnit } from "../../src/analysis-backend/contract";
 import { createNodeAnalysisBackend } from "../../src/analysis-backend/node-loader";
 import { sparkdownUnits } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
-import { SparkdownAnalysis } from "../../src/compiler/typecheck/bridge/SparkdownAnalysis";
+import { SparkdownAnalysis, type SparkdownAnalysisResult } from "../../src/compiler/typecheck/bridge/SparkdownAnalysis";
 import { AstStatBlock, AstStatSparkdownStore } from "../../src/compiler/typecheck/luau/Ast";
 import { analyzedState, DEADLINE, disposeAnalyses, line, newAnalysis, newCompiler, observe, URI, type Analyzed } from "./analysisSession";
 
@@ -43,6 +43,14 @@ const newProject = async () => {
   projects.push(project);
   return project;
 };
+const beforeCalling = (project: AnalysisProject, operation: "update" | "checkUnits", run: () => void): AnalysisProject =>
+  new Proxy(project, {
+    get(target, key) {
+      if (key === operation) run();
+      const value = Reflect.get(target, key);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
 function unitsOf(text: string, version: number): AnalysisUnit[] {
   const { tree } = stateOf(text).documents[0]!;
   const { prelude, flows } = sparkdownUnits(tree, text);
@@ -64,14 +72,20 @@ describe("results belong to the version they were asked for", () => {
     expect(result.documents[0]!.diagnostics.map(line)).toEqual([WARNINGS[1]]);
   });
 
-  test("a check that a newer one overtakes while it runs publishes nothing", async () => {
-    const analysis = await newAnalysis();
-    const older = analysis.check(stateOf(SOURCE).documents, [], DEADLINE);
-    await new Promise((resolve) => setImmediate(resolve));
-    const newer = analysis.check(stateOf(SOURCE.replace('greet("Alpha")', "1"), 2).documents, [], DEADLINE);
-    expect(await older).toMatchObject({ status: "superseded", documents: [], stats: { sentUnits: 3, checkedUnits: 3 } });
-    const result = await newer;
-    expect(result).toMatchObject({ status: "ok", stats: { sentUnits: 1, checkedUnits: 1 } });
+  test.each([
+    { operation: "update", checkedUnits: 0, checkedNext: 3 },
+    { operation: "checkUnits", checkedUnits: 3, checkedNext: 1 },
+  ] as const)("a check that a newer one overtakes during $operation publishes nothing", async ({ operation, checkedUnits, checkedNext }) => {
+    let newer: Promise<SparkdownAnalysisResult> | undefined;
+    const analysis: SparkdownAnalysis = new SparkdownAnalysis(
+      beforeCalling(await newProject(), operation, () => {
+        newer ??= analysis.check(stateOf(SOURCE.replace('greet("Alpha")', "1"), 2).documents, [], DEADLINE);
+      }),
+    );
+    const older = await analysis.check(stateOf(SOURCE).documents, [], DEADLINE);
+    expect(older).toMatchObject({ status: "superseded", documents: [], stats: { sentUnits: 3, checkedUnits } });
+    const result = (await newer)!;
+    expect(result).toMatchObject({ status: "ok", stats: { sentUnits: 1, checkedUnits: checkedNext } });
     expect(result.documents[0]!.diagnostics.map(line)).toEqual([WARNINGS[1]]);
   });
 
@@ -87,6 +101,35 @@ describe("results belong to the version they were asked for", () => {
     await observe(analysis, stateOf(SOURCE.replace("scene alpha", "Somebody speaks.\nscene alpha"), 2));
     await expect(at(9, 1)).rejects.toThrow("Stale analysis document");
     expect(await analysis.queryType(URI, 2, { line: 10, character: 9 }, undefined, DEADLINE)).toMatchObject({ type: "number" });
+  });
+
+  test("a type query is refused at every place once nothing is checked", async () => {
+    const controller = new AbortController();
+    let interrupt = false;
+    const analysis = new SparkdownAnalysis(
+      beforeCalling(await newProject(), "checkUnits", () => {
+        if (interrupt) controller.abort();
+      }),
+    );
+    const refused = async (version: number) => {
+      for (const position of [{ line: 0, character: 0 }, { line: 9, character: 9 }]) {
+        await expect(analysis.queryType(URI, version, position, undefined, DEADLINE)).rejects.toThrow("Stale analysis document");
+      }
+    };
+    await refused(1);
+    await observe(analysis, stateOf(SOURCE));
+    expect(await analysis.queryType(URI, 1, { line: 0, character: 0 }, undefined, DEADLINE)).toBeUndefined();
+    expect(await analysis.reset(DEADLINE)).toMatchObject({ status: "ok" });
+    await refused(1);
+    interrupt = true;
+    const changed = stateOf(SOURCE.replace('greet("Alpha")', "1"), 2);
+    expect(await analysis.check(changed.documents, [], { ...DEADLINE, signal: controller.signal })).toMatchObject({ status: "cancelled" });
+    await refused(2);
+    interrupt = false;
+    expect(await analysis.reset(DEADLINE)).toMatchObject({ status: "ok" });
+    await observe(analysis, changed);
+    await analysis.dispose();
+    await refused(2);
   });
 
   test("the backend refuses old unit versions, units it does not hold, and queries between an update and its check", async () => {
