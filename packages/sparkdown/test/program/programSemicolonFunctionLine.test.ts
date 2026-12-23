@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
-import { posAt } from "./incrementalOracleHarness";
-import { programCompiler } from "./programHarness";
+import {
+  CONFIG,
+  coldSurface,
+  divergence,
+  posAt,
+  surface,
+  update,
+} from "./incrementalOracleHarness";
+import { MAIN_URI, programCompiler } from "./programHarness";
 
 const MAIN = "file://proj/main.sd";
 const A = "file://proj/scripts/a.sd";
@@ -113,4 +120,35 @@ describe("a function written after a semicolon on a script's line", () => {
     expect(incremental).toEqual(cold);
     expect(incremental).toContain(8);
   });
+});
+
+describe("an edit to one of the functions a semicolon separates", () => {
+  const oneLine = "& function f() return 1 end; function g() return 2 end";
+  const spread = "& function f()\n  return 1\nend; function g()\n  return 2\nend";
+  const edits: [string, string, string, string][] = [
+    ["the first function's body", oneLine, "return 1", "return 10"],
+    ["the second function's body", oneLine, "return 2", "return 20"],
+    ["the first function's name", oneLine, "function f()", "function h()"],
+    ["the second function's parameters", oneLine, "function g()", "function g(a)"],
+    ["a third function added", oneLine, "return 2 end", "return 2 end; function h() return 3 end"],
+    ["the semicolon spaced apart", oneLine, "1 end;", "1 end  ;"],
+    ["a store added after the functions", oneLine, "return 2 end", "return 2 end; store z = 1"],
+    ["a store's function added between them", oneLine, "; function g", "; store z = function() return 5 end; function g"],
+    ["the second function removed", oneLine, "; function g() return 2 end", ""],
+    ["a line added to the first function's body", spread, "  return 1", "  local x = 1\n  return x"],
+    ["a line added to the second function's body", spread, "  return 2", "  local x = 2\n  return x"],
+    ["a line added above", oneLine, "& function", "store z = 1\n& function"],
+  ];
+
+  it.each(edits)("builds what a cold compile builds: %s", (_, declared, find, insert) => {
+    const text = lines(declared, "scene start", "  Got {f()} {g()}.", "end");
+    const found = quiet(() => {
+      const c = programCompiler({ [MAIN_URI]: text }, CONFIG);
+      expect(c.compile().program.chunks).toBeDefined();
+      const at = text.indexOf(find);
+      const after = update(c.compiler, text, 2, at, at + find.length, insert);
+      return divergence(surface(c.compile().program), coldSurface(after));
+    });
+    expect(found).toBeUndefined();
+  }, 60_000);
 });

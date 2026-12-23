@@ -222,26 +222,28 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
       return;
     }
     const shape = record?.shape;
+    const lowered = flow._loweredFrom ?? flow;
     const writer = !shape
       ? undefined
-      : shape.bodies.some((b) => functionOfBody.has(b))
+      : bodyOfFunction(shape, lowered)
         ? shape
-        : writerOf(shape, flow);
+        : writerOf(shape, lowered);
     if (!header || !record || !writer || !record.lineAt || !record.text) {
       fail(flow.typeName, record?.uri ?? input.uri, record?.line ?? 0);
       return;
     }
     const name = flow.identifier?.name ?? "";
     const nested = writer !== shape;
-    const firstLine = nested
-      ? record.lineAt(firstNonSpace(record.text, writer))
-      : record.line;
+    const written = writer.bodies.length > 1 ? functionPartOf(writer, lowered) : writer;
+    const part = written !== writer;
+    const firstLine =
+      nested || part ? record.lineAt(firstNonSpace(record.text, written)) : record.line;
     const definition = statementOf(
-      nested ? writer : header,
+      part ? lowered : nested ? writer : header,
       [],
-      nested ? (flow.ownDebugMetadata ?? null) : record.range,
+      nested || part ? (flow.ownDebugMetadata ?? null) : record.range,
       firstLine,
-      writer,
+      written,
       record,
     );
     definition.defines = name;
@@ -250,7 +252,7 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
       kind: SymbolKind.Function,
       uri: record.uri,
       firstLine,
-      span: record.lineAt(Math.max(0, writer.to - 1)) + 1 - firstLine,
+      span: record.lineAt(Math.max(0, written.to - 1)) + 1 - firstLine,
       statements: [definition],
     });
   };
@@ -1102,13 +1104,25 @@ export const heldObjectsOf = (body: BodyShape): ParsedObject[] =>
 const isStoryFlow = (obj: ParsedObject): boolean =>
   obj instanceof FlowBase && obj.parent !== null && obj.parent === obj.story;
 
+const bodyOfFunction = (shape: StatementShape, flow: ParsedObject): BodyShape | undefined =>
+  shape.bodies.find((body) => functionOfBody.get(body) === flow);
+
+const functionPartOf = (
+  shape: StatementShape,
+  flow: ParsedObject,
+): StatementShape => {
+  const { body, from } = functionShapeOf.get(flow)!;
+  const later = shape.bodies.map((other) => other.headStart).filter((at) => at > from);
+  return { ...shape, from, to: Math.min(shape.to, ...later), bodies: [body] };
+};
+
 const writerOf = (
   shape: StatementShape,
   flow: ParsedObject,
 ): StatementShape | undefined => {
   for (const body of shape.bodies) {
     for (const statement of body.statements) {
-      if (statement.bodies.some((b) => functionOfBody.get(b) === flow)) {
+      if (bodyOfFunction(statement, flow)) {
         return statement;
       }
       const writer = writerOf(statement, flow);
