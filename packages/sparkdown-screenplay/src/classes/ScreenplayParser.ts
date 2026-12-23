@@ -41,7 +41,7 @@ const TEXT_UNPRINTED = new Set(["Glue", "SparkdownBlockComment", "Divert"]);
 
 const CHOICE_UNPRINTED = new Set(["SparkdownBlockComment", "SparkdownInlineComment", "Divert", "Tags", "Tag"]);
 
-const ARM_UNPRINTED = new Set(["ArmTag", "ArmDivert", "ArmTunnel", "ArmUnknown", "SparkdownBlockComment"]);
+const ARM_UNPRINTED = new Set(["ArmTag", "ArmDivert", "ArmTunnel", "ArmUnknown", "ArmLineComment", "ArmBlockComment", "SparkdownBlockComment"]);
 
 const TOKENS_ON_LEAVE = new Set(["DialogueCharacter", "Choice"]);
 

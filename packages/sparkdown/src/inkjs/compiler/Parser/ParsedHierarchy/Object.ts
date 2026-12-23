@@ -105,6 +105,10 @@ export abstract class ParsedObject {
 
   public readonly GetType = (): string => this.typeName;
 
+  get authoredKind(): string {
+    return this.typeName.toLowerCase();
+  }
+
   get story(): Story {
     let ancestor: ParsedObject = this;
     while (ancestor.parent) {

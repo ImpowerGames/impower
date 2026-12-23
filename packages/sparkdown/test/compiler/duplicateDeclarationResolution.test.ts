@@ -52,7 +52,7 @@ describe("a name declared twice", () => {
   it("still reports the errors below a store followed by a define", () => {
     const lines = listed(compile([...STORE, ...DEFINE, ...SCENE].join("\n")));
     expect(lines).toEqual([
-      duplicate("L2:7", "var"),
+      duplicate("L2:7", "store"),
       "L8:5 target not found: `-> nowhere`",
     ]);
     expect(consoleError).not.toHaveBeenCalled();
@@ -61,7 +61,7 @@ describe("a name declared twice", () => {
   it("still reports the errors below two defines", () => {
     const lines = listed(compile([...DEFINE, ...DEFINE, ...SCENE].join("\n")));
     expect(lines).toEqual([
-      duplicate("L4:7", "var"),
+      duplicate("L4:7", "define"),
       "L10:5 target not found: `-> nowhere`",
     ]);
     expect(consoleError).not.toHaveBeenCalled();
@@ -72,8 +72,8 @@ describe("a name declared twice", () => {
       compile([...DEFINE, ...DEFINE, ...STORE, ...SCENE].join("\n")),
     );
     expect(lines).toEqual([
-      duplicate("L4:7", "var"),
-      duplicate("L8:6", "var"),
+      duplicate("L4:7", "define"),
+      duplicate("L8:6", "define"),
       "L12:5 target not found: `-> nowhere`",
     ]);
     expect(consoleError).not.toHaveBeenCalled();
@@ -82,7 +82,7 @@ describe("a name declared twice", () => {
   it("still reports the errors below a define followed by a store", () => {
     const lines = listed(compile([...DEFINE, ...STORE, ...SCENE].join("\n")));
     expect(lines).toEqual([
-      duplicate("L4:6", "var"),
+      duplicate("L4:6", "define"),
       "L8:5 target not found: `-> nowhere`",
     ]);
     expect(consoleError).not.toHaveBeenCalled();
@@ -100,7 +100,7 @@ describe("a name declared twice", () => {
       ),
     );
     expect(lines).toEqual([
-      duplicate("L1:6", "var"),
+      duplicate("L1:6", "store"),
       "L5:5 target not found: `-> nowhere`",
     ]);
     expect(consoleError).not.toHaveBeenCalled();

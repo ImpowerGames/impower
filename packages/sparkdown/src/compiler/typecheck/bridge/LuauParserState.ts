@@ -49,8 +49,6 @@ export class LuauParserState {
   recursionCounter = 0;
   recursionContext = "block";
   typeFunctionDepth = 0;
-  readonly declaredExportBindings = new Map<string, Location>();
-  hasModuleReturn = false;
   returnFunction?: FunctionState;
   sparkdownDepth = 0;
   stringError = false;

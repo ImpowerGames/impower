@@ -13,7 +13,7 @@ import {
   ownKeywordNode,
 } from "../../syntax/defineSyntax";
 import { isCommentNode, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
-import type { InkDiagnostic } from "../../types/diagnosticTypes";
+import { BUILTIN_TYPE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { makeSource } from "../weave/debugMetadata";
 
@@ -222,9 +222,9 @@ export function validateDefineTypeShadow(
   if (!ctx.diagnostics) return;
   const trimmed = name.trim();
   const isInDocumentType = ctx.defineTypeNames?.has(trimmed) ?? false;
-  const isBuiltinType = !isInDocumentType && (ctx.builtinTypeNames?.has(trimmed) ?? false);
+  const isBuiltinType = ctx.builtinTypeNames?.has(trimmed) ?? false;
   if (!isInDocumentType && !isBuiltinType) return;
-  const message = isBuiltinType
+  const message = !isInDocumentType
     ? `'${trimmed}' is a reserved builtin type/namespace. The bare name now ` +
       `refers to this variable, which will break '${trimmed}.<member>' access — ` +
       `rename this variable.`
@@ -233,6 +233,7 @@ export function validateDefineTypeShadow(
       `or rename this variable.`;
   ctx.diagnostics.push({
     message,
+    ...(isBuiltinType ? { code: BUILTIN_TYPE_NAME_CODE } : {}),
     severity: ErrorType.Warning,
     source: makeSource(range.from, range.to, ctx),
   });

@@ -116,6 +116,7 @@ export class Divert extends ParsedObject {
   public isEmpty: boolean = false;
   public isTunnel: boolean = false;
   public isThread: boolean = false;
+  public writtenAt: DebugMetadata | null = null;
 
   get isEnd(): boolean {
     return Boolean(this.target && this.target.dotSeparatedComponents === "END");
@@ -1018,7 +1019,13 @@ export class Divert extends ParsedObject {
     if (this.isFunctionCall) {
       super.Error(`Function call ${message}`, source, isWarning, this, detail);
     } else {
-      super.Error(`Divert ${message}`, source, isWarning, this, detail);
+      super.Error(
+        `Divert ${message}`,
+        this.writtenAt ?? source,
+        isWarning,
+        this,
+        detail,
+      );
     }
   }
 
