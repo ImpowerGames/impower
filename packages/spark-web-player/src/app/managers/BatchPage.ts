@@ -11,6 +11,7 @@ import { ShowingMessage, type ShowingParams } from "../../../../spark-engine/src
 import { SweepReconcileMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SweepReconcileMessage";
 import { UpdateElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { COLOR_SCHEME_ATTRIBUTE } from "../../../../spark-dom/src/utils/getStyleContent";
+import { LEAVING_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/leavingCondition";
 import { copyUpdatedStyle, noteUpdatedStyle, undoUpdatedStyle } from "../utils/updatedStyle";
 
 type Identified = Element & { __sdId?: string; __sdCreate?: string; __sdAttrs?: string[]; __sdShowing?: Map<string, number> };
@@ -49,7 +50,9 @@ export const findTargets = (root: Element, target: string): HTMLElement[] => {
   if (!selector) {
     return [];
   }
-  const classed = Array.from(root.querySelectorAll(selector)) as HTMLElement[];
+  const classed = (Array.from(root.querySelectorAll(selector)) as HTMLElement[]).filter(
+    (el) => !el.parentElement?.closest(`[${LEAVING_ATTRIBUTE}]`),
+  );
   const named = classed.filter((el) => el.className === name);
   const matches = named.length > 0 ? named : classed;
   if (instance) {

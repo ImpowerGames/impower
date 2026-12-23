@@ -465,7 +465,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
       (coordinator as any)._onTick?.(100);
     }
     expect(p.sent.filter((m) => m?.method === "ui/presence").flatMap((m) => m.params.effects)).toEqual([
-      { element: box, presence: "hide" },
+      { element: box, presence: "hide", lifts: true },
     ]);
     const saved = structuredClone((ui as any)._state.styleImage?.[box]);
     expect(saved?.wrote).toBe("ui_box");
@@ -621,6 +621,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect(p.sent.filter((m) => m?.method === "ui/presence").flatMap((m) => m.params.effects)).toContainEqual({
       element: box,
       presence: "hide",
+      lifts: true,
     });
     expect(stalled.length).toBe(1);
     const hideSample = stalled.splice(0);
@@ -709,6 +710,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect(p.sent.filter((m) => m?.method === "ui/presence").flatMap((m) => m.params.effects)).toContainEqual({
       element: box,
       presence: "hide",
+      lifts: true,
     });
     const before = writesTo(p, "box").length;
     for (const message of arrivalSample) {

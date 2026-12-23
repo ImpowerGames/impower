@@ -3,18 +3,19 @@ import type { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
 import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordinator";
 import { anchorSelfTargeted, getCSSSelector } from "@impower/spark-dom/src/utils/getStyleContent";
 import { writeSparkleSelectorChecked } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { underMarks, whileStaying } from "./harness/rootMarks";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 
 const written = (selector: string) => anchorSelfTargeted(getCSSSelector(selector, {}));
 
 describe("@variant(name) and @speaker(name) compile to marks on the game's root (#2741)", () => {
   test("each tests its own attribute on the root", () => {
-    expect(written("@variant(shout)")).toBe(':where([data-line-variant="shout"]) &');
-    expect(written("@speaker(bunny)")).toBe(':where([data-line-speaker="bunny"]) &');
-    expect(written("@speaker(bunny@night)")).toBe(':where([data-line-speaker="bunny@night"]) &');
-    expect(written("@variant(left) @hovered")).toBe(':where([data-line-variant="left"]) &:hover');
+    expect(written("@variant(shout)")).toBe(underMarks('[data-line-variant="shout"]'));
+    expect(written("@speaker(bunny)")).toBe(underMarks('[data-line-speaker="bunny"]'));
+    expect(written("@speaker(bunny@night)")).toBe(underMarks('[data-line-speaker="bunny@night"]'));
+    expect(written("@variant(left) @hovered")).toBe(underMarks('[data-line-variant="left"]', "&:hover"));
     expect(written("@showing(exchange) @variant(left)")).toBe(
-      ':where([data-showing~="exchange"][data-line-variant="left"]) &',
+      underMarks('[data-showing~="exchange"][data-line-variant="left"]'),
     );
   });
 
@@ -79,7 +80,7 @@ const compiledRule = (h: DOMHarness, mark: string) => {
   const at = lines.findIndex((line) => line.includes(mark) && line.trim().endsWith("{"));
   expect(at, mark).toBeGreaterThanOrEqual(0);
   return {
-    selector: lines[at]!.trim().slice(0, -1).trim().replaceAll("&", ".frame"),
+    selector: whileStaying(lines[at]!.trim().slice(0, -1).trim()).replaceAll("&", ".frame"),
     body: lines[at + 1]!.trim(),
   };
 };

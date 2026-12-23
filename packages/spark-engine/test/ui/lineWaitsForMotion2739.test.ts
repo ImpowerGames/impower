@@ -204,31 +204,6 @@ describe("a line that makes an element arrive (#2739)", () => {
     expect(s.sounds).toEqual([500 + LEAD]);
   });
 
-  test("ends a leaving element's motion before an arriving element's begins", async () => {
-    const s = await scene();
-    const first = await play(s.h, { text: { dialogue: typed("Hi.") } });
-    await release(s, 300);
-    await tick(first, 1);
-    s.h.reset();
-
-    const coordinator = await play(s.h, { text: { action: typed("Then.") } });
-    expect(motions(s.h)).toEqual([{ element: s.dialogue, presence: "hide" }]);
-    expect(typedWrites(s.h, "action")).toEqual([]);
-
-    await release(s, 600);
-    expect(motions(s.h)).toEqual([
-      { element: s.dialogue, presence: "hide" },
-      { element: s.action, presence: "show" },
-    ]);
-    expect(presenceOf(s.h, s.dialogue)).toBeNull();
-    expect(typedWrites(s.h, "action")).toEqual([]);
-
-    await release(s, 900);
-    await tick(coordinator, 1);
-    const [write] = typedWrites(s.h, "action");
-    expect(write?.params.time).toBeGreaterThanOrEqual(900);
-  });
-
   test("shows a line at <speed=0> in full from the moment its element appears", async () => {
     const s = await scene();
     s.h.jumpToFlow("instant");
@@ -347,6 +322,19 @@ layout menu {
   }
 }
 
+layout notes {
+  panel {
+    text "Notes"
+  }
+}
+
+define style.panel {
+  opacity = 1
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "500ms" }
+  (@hide) { opacity = 0 }
+}
+
 scene picture
   [[show portrait SPRITE]]
 end
@@ -369,6 +357,10 @@ end
 
 scene menuOnly
   [[open menu using fade]]
+end
+
+scene notesAfterMenu
+  [[close menu]] [[open notes]]
 end
 `;
 
@@ -464,7 +456,7 @@ describe("everything a line changes waits for its motion (#2739)", () => {
     expect(typedOut(h).filter((m: any) => !m.params.held)).toHaveLength(1);
   });
 
-  test("a layout opened using a transition enters only after the outgoing text has left", async () => {
+  test("a layout opened using a transition enters while the outgoing text leaves", async () => {
     const h = await beside();
     h.jumpToFlow("words");
     await tick(new Coordinator(h.game, h.nextBeat()!));
@@ -475,28 +467,24 @@ describe("everything a line changes waits for its motion (#2739)", () => {
     h.jumpToFlow("menuOnly");
     await tick(new Coordinator(h.game, h.nextBeat()!));
     const animations = () => wire(h.messages).filter((m: any) => m?.method === "ui/animate");
-    expect(motions(h)).toEqual([{ element: action, presence: "hide" }]);
-    expect(animations()).toEqual([]);
-    h.releasePresence();
-    await flushMicrotasks(40);
+    expect(motions(h)).toEqual([{ element: action, presence: "hide", lifts: true }]);
     expect(animations()).toHaveLength(1);
   });
 
   test("a line that replaces a waiting one settles the arrival the waiting one had not played", async () => {
     const h = await beside();
-    h.jumpToFlow("words");
-    await tick(new Coordinator(h.game, h.nextBeat()!));
-    h.releasePresence();
-    await flushMicrotasks(40);
-    const [portrait] = h.game.module.ui.findIds("portrait");
+    const ui = h.game.module.ui as any;
+    await ui.openLayout("menu", undefined, true);
+    await flushMicrotasks(30);
     h.reset();
-    h.jumpToFlow("picture");
+    h.jumpToFlow("notesAfterMenu");
     await tick(new Coordinator(h.game, h.nextBeat()!));
-    expect(presenceOf(h, portrait!)).toBe("initial");
+    const notes = ui._mountedLayouts.get("notes").element.id;
+    expect(presenceOf(h, notes)).toBe("initial");
     expect(motions(h).filter((m: any) => m.presence === "show")).toEqual([]);
 
     await tick(new Coordinator(h.game, { end: 0, text: { action: typed("Next.") } } as any));
-    expect(presenceOf(h, portrait!)).toBeNull();
+    expect(presenceOf(h, notes)).toBeNull();
   });
 
   test("a line shown in a box and a stream at once holds the typing in both", async () => {
@@ -527,25 +515,25 @@ describe("every kind of line waits behind one gate (#2739)", () => {
       continuesOnClick: 0,
     },
     {
-      name: "a line with only a sound",
+      name: "a line that closes a layout under a sound",
       prior: true,
       beat: () => ({ audio: sound }),
       continuesOnClick: 0,
     },
     {
-      name: "a picture-only line",
+      name: "a picture-only line that closes a layout",
       prior: true,
       beat: () => ({ image: { portrait: [{ control: "show", assets: ["SPRITE"] }] } }),
       continuesOnClick: 1,
     },
     {
-      name: "a pause",
+      name: "a pause that closes a layout",
       prior: true,
       beat: () => ({ hold: true }),
       continuesOnClick: 0,
     },
     {
-      name: "an empty beat",
+      name: "a beat that only closes a layout",
       prior: true,
       beat: () => ({}),
       continuesOnClick: 1,
@@ -568,10 +556,13 @@ describe("every kind of line waits behind one gate (#2739)", () => {
         await tick(new Coordinator(h.game, h.nextBeat()!));
         h.releasePresence();
         await flushMicrotasks(40);
+        await h.game.module.ui.openLayout("menu", undefined, true);
+        await flushMicrotasks(30);
         h.reset();
         sounds.length = 0;
       }
-      const coordinator = new Coordinator(h.game, { end: 0, ...c.beat() } as any);
+      const closing = c.prior ? { layout: { menu: [{ control: "close", name: "menu" }] } } : {};
+      const coordinator = new Coordinator(h.game, { end: 0, ...c.beat(), ...closing } as any);
       await tick(coordinator);
       expect(h.heldPresence().length).toBeGreaterThan(0);
       for (let i = 0; i < 5; i += 1) {

@@ -119,6 +119,8 @@ import { keyframeScale, keyframesScale } from "@impower/spark-engine/src/game/mo
 import { ConfigureAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ConfigureAssetsMessage";
 import { DrawAheadMessage, type DrawAheadPicture } from "../../../../spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
 import { DrawAhead } from "./DrawAhead";
+import { LeavingElements } from "./LeavingElements";
+import { PresenceRequests } from "./PresenceRequests";
 import { getEventData } from "../utils/getEventData";
 import { typesLetters, type WriteParams } from "../utils/typesLetters";
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
@@ -836,18 +838,24 @@ export default class UIManager extends Manager {
 
   protected _motion: { before: WeakSet<globalThis.Animation> } = { before: new WeakSet() };
 
-  protected _presenting = 0;
   protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element));
 
   protected _heldAt?: number;
 
   protected _lag = 0;
 
-  protected _hiding = new Set<Element>();
+  protected _leaving = new LeavingElements({
+    overlay: () => this.app.overlay ?? undefined,
+    element: (id) => this.peekElement(id) ?? undefined,
+    motion: this._layoutMotion,
+  });
 
-  protected _hidden = new WeakSet<Element>();
-
-  protected _presenceTurn = new WeakMap<Element, Promise<void>>();
+  protected _presenceRequests = new PresenceRequests({
+    element: (id) => this.peekElement(id) ?? undefined,
+    presence: this._presence,
+    motion: this._layoutMotion,
+    leaving: this._leaving,
+  });
 
   protected _leaveCheck?: () => void;
 
@@ -1132,6 +1140,7 @@ export default class UIManager extends Manager {
       this.morphs?.releaseWithin(el);
       endTravelsWithin(el);
       this._presence.endWithin(el);
+      this._leaving.drop(el);
       el.remove();
     }
     this._staleIds.delete(id);
@@ -1400,7 +1409,8 @@ export default class UIManager extends Manager {
     this.endSpeech();
     this._layoutMotion.settle();
     this._presence.endAll();
-    this._hiding.clear();
+    this._leaving.clear();
+    this._presenceRequests.hiding.clear();
     this._leaveCheck = undefined;
     this._leaveCut = false;
     this._unfired?.drop();
@@ -2647,7 +2657,7 @@ export default class UIManager extends Manager {
     const waiting = () =>
       after.flatMap((id) => {
         const el = this.peekElement(id);
-        return el && el.isConnected && !this._hidden.has(el) ? [el] : [];
+        return el && el.isConnected && !this._presenceRequests.hidden.has(el) ? [el] : [];
       });
     if (!overlay || !view?.requestAnimationFrame || (waiting().length === 0 && layout().length === 0)) {
       return undefined;
@@ -2663,7 +2673,7 @@ export default class UIManager extends Manager {
           ? 0
           : Math.max(
               0,
-              ...hiding.map((el) => (this._hiding.has(el) ? remainingMs(el, true) : Infinity)),
+              ...hiding.map((el) => (this._presenceRequests.hiding.has(el) ? remainingMs(el, true) : Infinity)),
               ...layout().map((el) => remainingMs(el, false)),
             );
         if (remaining > PREPARED_FRAME_MS && this.documentNow() < giveUp) {
@@ -2681,7 +2691,7 @@ export default class UIManager extends Manager {
     });
   }
   protected endLeave(): void {
-    for (const el of this._hiding) {
+    for (const el of this._presenceRequests.hiding) {
       this._presence.settle(el);
     }
     this._layoutMotion.settle();
@@ -3596,7 +3606,7 @@ export default class UIManager extends Manager {
     return this._layoutMotion.measure(
       overlay,
       styling,
-      (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null || this.staged(el),
+      (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null || this.staged(el) || this._leaving.has(el),
       this.layoutChangesOf(params, ops, incoming),
     );
   }
@@ -3836,7 +3846,9 @@ export default class UIManager extends Manager {
 
   protected applyBatchOpsNow(params: BatchElementsParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
     this.showRedraws();
+    this._leaving.take(ops);
     const layouts = this.measureLayouts(params, ops);
+    this._leaving.pin();
     let revealed = this.revealStaged(params);
     for (const op of ops) {
       if (revealed && this.presentsWithin(op, revealed.roots)) {
@@ -3865,7 +3877,20 @@ export default class UIManager extends Manager {
     }
     this.refitAdopted();
     this.holdFollowedPlaces();
-    return this._layoutMotion.play(layouts, this.startsOf(ops, layouts));
+    const moves = this._layoutMotion.play(layouts, this.startsOf(ops, layouts));
+    this._leaving.follow();
+    return moves;
+  }
+
+  protected lifting<T>(ops: readonly IMessage[], apply: () => T): T {
+    if (this._applying > 0) {
+      return apply();
+    }
+    this._leaving.take(ops);
+    this._leaving.pin();
+    const applied = apply();
+    this._leaving.follow();
+    return applied;
   }
 
   protected startsOf(
@@ -4649,6 +4674,7 @@ export default class UIManager extends Manager {
         }
       }
       if (reused) {
+        this._leaving.restore(el);
         for (const name of updatedOnly(el, params.attributes)) {
           applyAttribute(el, name, null);
         }
@@ -4761,9 +4787,7 @@ export default class UIManager extends Manager {
           PRESENCE_ATTRIBUTE in params.attributes &&
           !deferred
         ) {
-          this._presenceTurn.delete(element);
-          this._hiding.delete(element);
-          this._hidden.delete(element);
+          this._presenceRequests.forget(element);
         }
         const settled =
           params.attributes && PRESENCE_ATTRIBUTE in params.attributes && !deferred
@@ -4892,41 +4916,7 @@ export default class UIManager extends Manager {
       return StyleImagesMessage.type.result(await this.answerStyleImages(msg.params.elements));
     }
     if (PresenceElementsMessage.type.isRequest(msg)) {
-      const played: string[] = [];
-      const motions: Promise<unknown>[] = [];
-      for (const effect of msg.params.effects) {
-        const element = effect.element ? this.getElement(effect.element) : undefined;
-        if (element?.isConnected && effect.arrival != null) {
-          motions.push(this._presence.arrive(element, effect.arrival).then((plays) => plays && played.push(effect.element)));
-        } else if (element?.isConnected) {
-          played.push(effect.element);
-          this._hidden.delete(element);
-          this._hiding.delete(element);
-          const presence = this._presence.play(element, effect.presence);
-          this._presenceTurn.set(element, presence);
-          if (effect.presence === "hide") {
-            this._hiding.add(element);
-            void presence.then(() => {
-              if (this._presenceTurn.get(element) === presence) {
-                this._hiding.delete(element);
-                this._hidden.add(element);
-              }
-            });
-          }
-          motions.push(
-            effect.presence === "hide"
-              ? presence.then(() => this._layoutMotion.finished(element))
-              : presence,
-          );
-        }
-      }
-      this._presenting += 1;
-      try {
-        await Promise.all(motions);
-      } finally {
-        this._presenting -= 1;
-      }
-      return PresenceElementsMessage.type.result(played);
+      return PresenceElementsMessage.type.result(await this.lifting([msg], () => this._presenceRequests.play(msg.params.effects)));
     }
     if (PlayCutsceneMessage.type.isRequest(msg)) {
       await this.playCutscene(msg.params, (msg as StreamMessage).epoch);
@@ -4956,7 +4946,7 @@ export default class UIManager extends Manager {
     const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
     return untilMotionEnds(
       () => this._motion !== motion,
-      () => this._heldAt != null || this.busy() || this._presenting > 0 || this._presence.arriving,
+      () => this._heldAt != null || this.busy() || this._presenceRequests.playing,
       () => this.playedAnimations().filter((animation) => !motion.before.has(animation)),
       () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
     );
@@ -5033,13 +5023,8 @@ export default class UIManager extends Manager {
       return;
     }
     if (BatchElementsMessage.type.isNotification(msg)) {
-      for (const inner of msg.params.messages as any[]) {
-        if (inner && typeof inner === "object" && "id" in inner) {
-          void this.onReceiveRequest(inner as RequestMessage);
-        } else {
-          this.onReceiveNotification(inner as NotificationMessage);
-        }
-      }
+      const ops = msg.params.messages as IMessage[];
+      this.lifting(ops, () => ops.forEach((inner) => this.applyBatchMessage(inner)));
       if (msg.params.settled && this._applying === 0 && this.app.overlay) {
         finishTransitions([this.app.overlay]);
       }
