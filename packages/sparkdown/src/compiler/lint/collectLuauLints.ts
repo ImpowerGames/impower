@@ -1,5 +1,5 @@
 import type { Tree } from "@lezer/common";
-import { AstExpr, AstExprFunction, AstStatIf, type AstLocal, type AstNode } from "../typecheck/luau/Ast";
+import { AstExprFunction, AstStatIf, type AstLocal, type AstNode } from "../typecheck/luau/Ast";
 import type { Location } from "../typecheck/luau/Location";
 import { readDocumentUnits } from "../typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";

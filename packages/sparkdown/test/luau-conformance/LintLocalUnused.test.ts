@@ -413,7 +413,7 @@ describe("a local read only by a property of a define in its function", () => {
     ["in a computed key", "[a] = 1"],
     ["in an interpolated string", "n = `is {a}`"],
     ["in a function value", "n = function() return a end"],
-    ["on the next line", "n =\n      a"],
+    ["on the next line", "n =\n      a + 1"],
   ])("is used when read %s", (_, property) => {
     expect(unusedNames(property)).toEqual([]);
   });

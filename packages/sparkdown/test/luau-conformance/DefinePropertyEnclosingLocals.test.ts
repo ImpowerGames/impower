@@ -108,6 +108,24 @@ describe("a property of a define written in a function", () => {
     expect(run(source, context)).toEqual(got("Got 7."));
   });
 
+  test("reads a local of the method around it in a top-level define", (context) => {
+    const source = [
+      "define thing {",
+      "  function get()",
+      "    local a = 7",
+      "    define other {",
+      "      n = a",
+      "    }",
+      "    return other.n",
+      "  end",
+      "}",
+      "scene start",
+      "  Got {thing.get()}.",
+      "end",
+    ];
+    expect(run(source, context)).toEqual(got("Got 7."));
+  });
+
   test("reads the `self` of the method around the define", (context) => {
     const source = outer([
       "define thing {",

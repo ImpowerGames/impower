@@ -263,9 +263,16 @@ function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauA
   return kept.map((reading) => reading.read());
 }
 
+const FUNCTION_NODES = nodeNameSet(["LuauFunctionDefinition", "LuauMethodDefinition", "LuauSparkleHandlerClosure"]);
+
+function isInFunction(node: SyntaxNode): boolean {
+  for (let at = node.parent; at; at = at.parent) if (FUNCTION_NODES.has(at.name)) return true;
+  return false;
+}
+
 function definePropertyValues(nodes: SyntaxNode[], text: string, cache: LuauDocumentCache): AstExpr[] {
   return nodes
-    .filter((node) => node.name === "LuauDefine")
+    .filter((node) => node.name === "LuauDefine" && isInFunction(node))
     .flatMap(definePropertyNodes)
     .flatMap(propertyExpressions)
     .map((parts) => readLuauExpression(parts, text, cache).expr);
