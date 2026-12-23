@@ -28,7 +28,7 @@ view inventory {
       fill.footer { button.secondary "Ok" @click=close_menu }
     }
     input #value = {x} #__custom_gap=4 @input=set_x
-    -- a line comment with a brace {
+    -- a plain comment with a brace {
     名前 { text "unicode" }
     button "Go" @click=use(item, max(1, min(2, x))) .wide
     text #x={ {a = {b = {c = 1}}} } "after" #font=a,b
