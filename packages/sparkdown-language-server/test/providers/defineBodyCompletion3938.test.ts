@@ -1,0 +1,178 @@
+import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
+import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
+import { describe, expect, test, vi } from "vitest";
+import { accept } from "./braceCompletionHarness";
+import { compileProject, complete } from "./completionHarness";
+
+vi.setConfig({ testTimeout: 120_000 });
+
+const config = { definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS, schemas: DEFAULT_SCHEMA_DEFINITIONS } };
+
+const TYPES = `define character.hero {
+  name = "Hero"
+}
+
+define spell {
+  power = 1
+  steps = 2
+  look = character.hero
+  aim { spread = 1 }
+}
+
+define grid {
+  plain = 0
+  ["my row"] = 1
+  ["then"] { cell = 1 }
+  ["a$b}"] { cell = 1 }
+  inner { ["then"] { cell = 1 } ["my row"] = 1 }
+}
+
+`;
+
+const FIELDS = ["power", "steps", "look", "aim"];
+
+const program = compileProject(TYPES, [{ name: "office", ext: "png", type: "image" }]);
+
+const at = (source: string) => complete(TYPES + source, { program, config });
+
+const labelsAt = (source: string) => at(source).labels;
+
+const inserted = (source: string, label: string) => {
+  const item = at(source).items.find((candidate) => candidate.label === label);
+  expect(item, `${label} in ${labelsAt(source).join(", ")}`).toBeDefined();
+  return accept((TYPES + source).replace("@1", "|"), item!).text.slice(TYPES.length);
+};
+
+describe("a define body offers its type's fields (I-579)", () => {
+  test.each([
+    ["an empty line", "define spell.mine {\n  @1\n}\n"],
+    ["an empty line between fields", "define spell.mine {\n  power = 3\n  @1\n  steps = 4\n}\n"],
+    ["a partly typed name", "define spell.mine {\n  po@1\n}\n"],
+    ["a body on one line", "define spell.mine { @1 }\n"],
+    ["after a comma", "define spell.mine {\n  power = 3, @1\n}\n"],
+    ["the line after a field with no value", "define spell.mine {\n  look =\n  @1\n}\n"],
+  ])("on %s", (_place, source) => {
+    expect(labelsAt(source)).toEqual(expect.arrayContaining(FIELDS));
+  });
+
+  test("offers a builtin type's fields", () => {
+    expect(labelsAt("define character.villain {\n  @1\n}\n")).toEqual(expect.arrayContaining(["name", "color"]));
+  });
+
+  test.each([
+    ["a block", "define spell.mine {\n  aim {\n    @1\n  }\n}\n"],
+    ["a table", "define spell.mine {\n  aim = { @1 }\n}\n"],
+  ])("inside %s offers that field's own fields", (_place, source) => {
+    const labels = labelsAt(source);
+    expect(labels).toContain("spread");
+    expect(labels).not.toContain("power");
+  });
+
+  test.each([
+    ["a space", "define spell.mine {\n  power = 3 @1\n}\n"],
+    ["a word", "define spell.mine {\n  power = 3 st@1\n}\n"],
+    ["a space in a style", "define style.card {\n  displayed = true @1\n}\n"],
+  ])("offers no field after a finished value and %s, where the compiler asks for a comma", (_place, source) => {
+    const labels = labelsAt(source);
+    for (const field of [...FIELDS, "displayed", "opacity"]) expect(labels).not.toContain(field);
+  });
+});
+
+describe("a field's value offers its options (I-579)", () => {
+  test.each([
+    ["nothing typed", "look = @1", "look = character.hero"],
+    ["no space after =", "look =@1", "look = character.hero"],
+    ["a partly typed name", "look = he@1", "look = character.hero"],
+  ])("a reference field offers the definitions of its type with %s", (_place, line, written) => {
+    const source = `define spell.mine {\n  ${line}\n}\n`;
+    expect(inserted(source, "hero")).toBe(`define spell.mine {\n  ${written}\n}\n`);
+  });
+
+  test("a value still offers the names the script declares", () => {
+    for (const typed of ["", "gr"]) {
+      expect(labelsAt(`define spell.mine {\n  look = ${typed}@1\n}\n`)).toContain("grid");
+    }
+  });
+
+  test.each(["look = character.@1", "power = 1@1", "look = pick(@1)", 'look = "@1"'])(
+    "offers no reference at %s",
+    (line) => {
+      expect(labelsAt(`define spell.mine {\n  ${line}\n}\n`)).not.toContain("hero");
+    },
+  );
+});
+
+describe("a method body offers none of the define's fields (I-3917)", () => {
+  const method = (body: string) => `define spell.mine {\n  function cast(self)\n${body}\n  end\n}\n`;
+
+  test.each([
+    ["a typed word", method("    po@1")],
+    ["an empty line", method("    @1")],
+    ["a type on its own line", method("    local t:\n      po@1")],
+    ["a member on the line after its dot", method("    self.\n      po@1")],
+    ["a name after an arrow", method("    ->\n    po@1")],
+    ["a method that is not closed yet", "define spell.mine {\n  function cast(self)\n    po@1\n}\n"],
+    ["a function value", "define spell.mine {\n  power = function()\n    po@1\n  end\n}\n"],
+  ])("at %s", (_place, source) => {
+    const labels = labelsAt(source);
+    for (const field of [...FIELDS, "declare"]) expect(labels).not.toContain(field);
+  });
+
+  test("a word typed there is offered the names and keywords of a statement", () => {
+    expect(labelsAt(method("    po@1"))).toEqual(expect.arrayContaining(["self", "local", "return"]));
+  });
+});
+
+describe("a completed key is written so that it reads back as the same key (I-3922)", () => {
+  test.each([
+    ["plain", "define grid.mine {\n  @1\n}\n", "define grid.mine {\n  plain = \n}\n"],
+    ["my row", "define grid.mine {\n  m@1\n}\n", 'define grid.mine {\n  ["my row"] = \n}\n'],
+    ["then", "define grid.mine {\n  @1\n}\n", 'define grid.mine {\n  ["then"] {  }\n}\n'],
+    ["my row", "define grid.mine {\n  inner = { @1 }\n}\n", 'define grid.mine {\n  inner = { ["my row"] =  }\n}\n'],
+    ["then", "define grid.mine {\n  inner = { @1 }\n}\n", 'define grid.mine {\n  inner = { ["then"] = {  } }\n}\n'],
+  ])("%s", (label, source, written) => {
+    expect(inserted(source, label)).toBe(written);
+  });
+
+  test("a mark that a snippet reads is escaped in a key that opens a block", () => {
+    const item = at("define grid.mine {\n  @1\n}\n").items.find(({ label }) => label === "a$b}");
+    expect(item?.insertText).toBe(String.raw`["a\$b\}"] { $0 }`);
+  });
+
+  test("the compiler reads the written keys back", () => {
+    const compiled = compileProject(`${TYPES}define grid.mine {\n  ["my row"] = 5\n  ["then"] { cell = 6 }\n}\n`);
+    expect(compiled.context?.["grid"]?.["mine"]).toMatchObject({ "my row": 5, then: { cell: 6 } });
+  });
+});
+
+describe("a define named only after its kind completes as a named one does (I-4015)", () => {
+  const forms = (kind: string, body: string) =>
+    [`define ${kind} {\n${body}\n}\n`, `define ${kind}.card {\n${body}\n}\n`].map((source) => labelsAt(source));
+
+  test.each([
+    ["style", "  color = rgb(image.@1)"],
+    ["style", "  background_image = image.@1"],
+    ["style", "  text_align = @1"],
+    ["style", "  @1"],
+    ["animation", "  @1"],
+    ["animation", "  target = @1"],
+    ["morph", "  @1"],
+  ])("%s: %s", (kind, body) => {
+    const [bare, named] = forms(kind, body);
+    expect(bare).toEqual(named!.filter((label) => label !== "declare"));
+  });
+
+  test("offers fields, options and pictures in the form with no name", () => {
+    expect(labelsAt("define style {\n  @1\n}\n")).toContain("text_align");
+    expect(labelsAt("define style {\n  text_align = @1\n}\n")).toContain("center");
+    expect(labelsAt("define style {\n  background_image = image.@1\n}\n")).toContain("office");
+  });
+
+  test("offers only the number names the compiler reads in each form", () => {
+    const [bare, named] = forms("animation", "  timing { iterations = @1 }");
+    expect(named).toEqual(expect.arrayContaining(["Infinity", "math.huge"]));
+    expect(bare).toContain("math.huge");
+    expect(bare).not.toContain("Infinity");
+    expect(bare).not.toContain("NaN");
+  });
+});

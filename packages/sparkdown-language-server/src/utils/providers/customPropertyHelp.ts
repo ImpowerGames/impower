@@ -4,7 +4,7 @@ import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { configKindAt } from "@impower/sparkdown/src/compiler/syntax";
-import { type ConfigDefineCursor, configCursorAt, configDefineKeyAt } from "./configCursor";
+import { type ConfigBodyCursor, configCursorAt, configDefineKeyAt } from "./configCursor";
 import { readDefineValue } from "./defineValueAt";
 import { type SparkleAttributeTyping } from "./sparkleAttributeHelp";
 import {
@@ -205,7 +205,7 @@ export const customPropertyTypingAt = (
   cursor: number,
   read: Read,
   attribute: SparkleAttributeTyping | undefined,
-  defineCursor?: ConfigDefineCursor | null,
+  defineCursor?: ConfigBodyCursor | null,
 ): Typing | undefined => {
   if (leftStack.some((node) => node.name.includes("Comment"))) {
     return undefined;
