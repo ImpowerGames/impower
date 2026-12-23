@@ -102,6 +102,7 @@ Common built-in elements:
 | `box`, `scroller`                                   | Group (and scroll) children                                   |
 | `button`, `link`                                    | Clickable controls                                            |
 | `field` / `input`, `slider`, `checkbox`, `dropdown` | Interactive widgets (see [Interactive Widgets](./Widgets.md)) |
+| `list`, `table`, `foldout`, `h1`, `quote`, …        | Parts of a page (see [Lists, Tables and Page Elements](./Elements.md)) |
 
 Story image directives such as `[[mia]]` can also select a layered portrait's expression, clothes, or props: `[[mia:happy:hat]]`. See [Character Portraits](./Portraits.md) for naming SVG layers, using image-file folders, and defining reusable looks. These directives belong to the story; an `image` element belongs to a UI view.
 

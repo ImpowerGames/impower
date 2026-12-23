@@ -63,6 +63,7 @@ import { addDefineNumberCompletions } from "./defineNumberFormHelp";
 import { type DefineValueReading, inWholeQuotedText, readDefineValue, stringPartAt } from "./defineValueAt";
 import { addDefineVariableCompletions } from "./defineVariableHelp";
 import { getAtLiteralCompletions } from "./atLiteralHelp";
+import { builtinElementCompletions } from "./builtinElementHelp";
 import {
   type ConfigDefineFieldAt,
   configDefineFields,
@@ -1414,10 +1415,31 @@ const addStructPropertyNameContextCompletions = (
 
 const SPARKLE_BODY_TYPES = new Set(["screen", "view", "component"]);
 
+const PLACEMENT_ELEMENTS: ReadonlySet<string> = new Set(["slot", "fill"]);
+
+const elementNamesBesideCursor = (
+  declaration: SyntaxNode,
+  cursorOffset: number,
+  read: (from: number, to: number) => string,
+): string[] => {
+  const names: string[] = [];
+  declaration.cursor().iterate((node) => {
+    if (
+      node.name === "LuauSparkleElementName" &&
+      (cursorOffset < node.from || cursorOffset > node.to)
+    ) {
+      names.push(read(node.from, node.to).trim());
+    }
+  });
+  return names.filter((name) => !PLACEMENT_ELEMENTS.has(name));
+};
+
 const addSparkleBodyCompletions = (
   completions: Map<string, CompletionItem>,
   program: SparkProgram | undefined,
   type: string,
+  editedName: string,
+  namesBesideCursor: readonly string[],
   owner: string | undefined,
 ) => {
   if (owner) {
@@ -1444,7 +1466,12 @@ const addSparkleBodyCompletions = (
       });
     }
   }
-  const tags = new Set<string>();
+  for (const item of builtinElementCompletions()) {
+    if (!completions.has(item.label)) {
+      completions.set(item.label, item);
+    }
+  }
+  const tags = new Set<string>(namesBesideCursor);
   const visit = (value: unknown) => {
     if (Array.isArray(value)) {
       value.forEach(visit);
@@ -1459,9 +1486,16 @@ const addSparkleBodyCompletions = (
     }
     Object.values(value).forEach(visit);
   };
-  visit(program?.sparkle?.views);
-  visit(program?.sparkle?.screens);
-  visit(program?.sparkle?.components);
+  const visitUnedited = (kind: string, bodies: object | undefined) => {
+    for (const [name, body] of Object.entries(bodies ?? {})) {
+      if (kind !== type || name !== editedName) {
+        visit(body);
+      }
+    }
+  };
+  visitUnedited("view", program?.sparkle?.views);
+  visitUnedited("screen", program?.sparkle?.screens);
+  visitUnedited("component", program?.sparkle?.components);
   tags.delete(TEMPLATE_ELEMENT);
   for (const tag of tags) {
     if (!completions.has(tag)) {
@@ -3216,10 +3250,13 @@ const completionsAt = (
       SPARKLE_BODY_TYPES.has(braceDefine.type) &&
       /^\s*(?:[A-Za-z_][\w-]*)?$/.test(entryBefore)
     ) {
+      const edited = leftStack.find((node) => STRUCTURAL_DEFINE_TYPE[node.name]);
       addSparkleBodyCompletions(
         completions,
         program,
         braceDefine.type,
+        braceDefine.name,
+        edited ? elementNamesBesideCursor(edited.node, documentCursorOffset, read) : [],
         templatedOwnerOf(braceBlock, read),
       );
       return buildCompletions();
