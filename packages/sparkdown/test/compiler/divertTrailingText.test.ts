@@ -36,8 +36,20 @@ const LINES = [
   "+ [Go -> later] # tag",
 ];
 
+const THREAD_LINES = [
+  "<- later",
+  "<- later -- note",
+  "<- later // note",
+  "<- later /* note */",
+  "<- later # tag",
+  "<- later more words",
+  "<- later > After",
+  "<- later -> later",
+  "<- > After",
+];
+
 describe("text after a divert on the same line", () => {
-  test.each(LINES)("%j scopes the same in both engines", async (line) => {
+  test.each([...LINES, ...THREAD_LINES])("%j scopes the same in both engines", async (line) => {
     const result = await compareEnginesFull(`${line}\n`);
     expect(
       result.divergences,

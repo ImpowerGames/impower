@@ -747,6 +747,7 @@
    ],
    "rt": [],
    "diags": [
+    "1@4:20-4:23 {\"kind\":\"markdown\",\"value\":\"Unexpected `} \\\\` after this divert's arrow.\"}",
     "2@4:15-4:17 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
    ],
    "scopes": "30d96ddc"
@@ -1014,7 +1015,8 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:19-4:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `<>` after this divert's arrow.\"}"
    ],
    "scopes": "96087551"
   },
@@ -1167,7 +1169,9 @@
    "choices": [],
    "runs": [],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:13-4:16 {\"kind\":\"markdown\",\"value\":\"Unexpected `{ -` after this divert's arrow.\"}"
+   ],
    "scopes": "67672011"
   },
   {
@@ -1596,6 +1600,7 @@
    "runs": [],
    "rt": [],
    "diags": [
+    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `=` after this divert's arrow.\"}",
     "2@4:9-4:10 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
    ],
    "scopes": "8f0855ec"
@@ -1919,6 +1924,7 @@
    ],
    "rt": [],
    "diags": [
+    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `=` after this divert's arrow.\"}",
     "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
    ],
    "scopes": "a8df591c"
@@ -3071,7 +3077,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:16-4:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `( _u_ ] =` after this divert's arrow.\"}"
+   ],
    "scopes": "fe6969f4"
   },
   {
@@ -3690,7 +3698,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:13-4:24 {\"kind\":\"markdown\",\"value\":\"Unexpected `}{\\\"->\\\"} { }` after this divert's arrow.\"}"
+   ],
    "scopes": "54ac540d"
   },
   {
@@ -4061,7 +4071,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `-` after this divert's arrow.\"}"
+   ],
    "scopes": "1a99bc96"
   },
   {
@@ -5064,7 +5076,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:21-4:28 {\"kind\":\"markdown\",\"value\":\"Unexpected `] - {1}` after this divert's arrow.\"}"
+   ],
    "scopes": "7f21f4ca"
   },
   {
@@ -5688,7 +5702,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:21-4:30 {\"kind\":\"markdown\",\"value\":\"Unexpected `@ -> next` after this divert's arrow.\"}"
+   ],
    "scopes": "aa89e06d"
   },
   {
@@ -5776,7 +5792,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:20-4:33 {\"kind\":\"markdown\",\"value\":\"Unexpected `#tag > <- {x}` after this divert's arrow.\"}"
+   ],
    "scopes": "c49cadf0"
   },
   {
@@ -5936,7 +5954,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:26-4:29 {\"kind\":\"markdown\",\"value\":\"Unexpected `| :` after this divert's arrow.\"}"
+   ],
    "scopes": "7b0aed2b"
   },
   {
@@ -6044,7 +6064,9 @@
    "choices": [],
    "runs": [],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:11-4:16 {\"kind\":\"markdown\",\"value\":\"Unexpected `] - {` after this divert's arrow.\"}"
+   ],
    "scopes": "71fd0004"
   },
   {
@@ -6487,7 +6509,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:12-4:14 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\]` after this divert's arrow.\"}"
+   ],
    "scopes": "9bf3dfee"
   },
   {
@@ -6674,7 +6698,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:14-4:23 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"[\\\"} :{)` after this divert's arrow.\"}"
+   ],
    "scopes": "70ce39b9"
   },
   {
@@ -6970,7 +6996,9 @@
    "choices": [],
    "runs": [],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:9-4:11 {\"kind\":\"markdown\",\"value\":\"Unexpected `<>` after this divert's arrow.\"}"
+   ],
    "scopes": "ece9bf18"
   },
   {
@@ -7167,7 +7195,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:18-4:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\]` after this divert's arrow.\"}"
+   ],
    "scopes": "e22968aa"
   },
   {
@@ -7194,7 +7224,9 @@
    "choices": [],
    "runs": [],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `]` after this divert's arrow.\"}"
+   ],
    "scopes": "24ee9660"
   },
   {
@@ -8400,7 +8432,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `(` after this divert's arrow.\"}"
+   ],
    "scopes": "de2760b3"
   },
   {
@@ -8665,7 +8699,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:29-4:31 {\"kind\":\"markdown\",\"value\":\"Unexpected `<-` after this divert's arrow.\"}"
+   ],
    "scopes": "c5c8d7d7"
   },
   {
@@ -9321,7 +9357,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Unexpected `)` after this divert's arrow.\"}"
+   ],
    "scopes": "bd299454"
   },
   {
@@ -9349,7 +9387,9 @@
    "choices": [],
    "runs": [],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:11-4:32 {\"kind\":\"markdown\",\"value\":\"Unexpected `{t[1]} )[] [[x]] ->->` after this divert's arrow.\"}"
+   ],
    "scopes": "b1a4b10a"
   },
   {
@@ -9487,7 +9527,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:23-4:36 {\"kind\":\"markdown\",\"value\":\"Unexpected `{t[1]} - .. [` after this divert's arrow.\"}"
+   ],
    "scopes": "0408b939"
   },
   {
@@ -10229,7 +10271,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:16-4:31 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\" -> [[x]] ->->` after this divert's arrow.\"}"
+   ],
    "scopes": "37bec047"
   },
   {
@@ -10294,7 +10338,9 @@
    "choices": [],
    "runs": [],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:14-4:19 {\"kind\":\"markdown\",\"value\":\"Unexpected `[[x]]` after this divert's arrow.\"}"
+   ],
    "scopes": "d9ec3ed4"
   },
   {
@@ -10312,7 +10358,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:13-4:18 {\"kind\":\"markdown\",\"value\":\"Unexpected `[[x]]` after this divert's arrow.\"}"
+   ],
    "scopes": "0e29335b"
   },
   {
@@ -10330,7 +10378,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:15-4:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\] | [[x]]` after this divert's arrow.\"}"
+   ],
    "scopes": "2d71a6ff"
   },
   {
@@ -10709,7 +10759,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:21-4:30 {\"kind\":\"markdown\",\"value\":\"Unexpected `=\\\\[ | {x}` after this divert's arrow.\"}"
+   ],
    "scopes": "25af2579"
   },
   {
@@ -10855,7 +10907,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:10-4:18 {\"kind\":\"markdown\",\"value\":\"Unexpected `[] [a] =` after this divert's arrow.\"}"
+   ],
    "scopes": "02607d97"
   },
   {
@@ -10895,7 +10949,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:12-4:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `<- home \\\\[ [a]` after this divert's arrow.\"}"
+   ],
    "scopes": "78e69707"
   },
   {
@@ -11184,7 +11240,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:23-4:30 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\ []*a*` after this divert's arrow.\"}"
+   ],
    "scopes": "f9f6573a"
   },
   {
@@ -11220,7 +11278,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:12-4:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `[a]` after this divert's arrow.\"}"
+   ],
    "scopes": "f40f398d"
   },
   {
@@ -11332,6 +11392,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to get length of a nil value"
    ],
    "diags": [
+    "1@4:17-4:22 {\"kind\":\"markdown\",\"value\":\"Unexpected `) [a]` after this divert's arrow.\"}",
     "1@4:8-4:14 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "2@4:11-4:14 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `tag`\"}"
    ],
@@ -11448,7 +11509,9 @@
    "choices": [],
    "runs": [],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:9-4:17 {\"kind\":\"markdown\",\"value\":\"Unexpected `[a] { <>` after this divert's arrow.\"}"
+   ],
    "scopes": "441a9ecc"
   },
   {
@@ -11459,7 +11522,9 @@
    "choices": [],
    "runs": [],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:9-4:16 {\"kind\":\"markdown\",\"value\":\"Unexpected `[[x]] |` after this divert's arrow.\"}"
+   ],
    "scopes": "f6a665ee"
   },
   {
@@ -11727,7 +11792,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:24-4:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `|` after this divert's arrow.\"}"
+   ],
    "scopes": "66c6081f"
   },
   {
@@ -11863,7 +11930,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:14-4:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `{t[1]}` after this divert's arrow.\"}"
+   ],
    "scopes": "9e55946f"
   },
   {
@@ -12438,7 +12507,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:12-4:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\"{t[1]}->` after this divert's arrow.\"}"
+   ],
    "scopes": "21b7721c"
   },
   {
@@ -12552,7 +12623,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:26-4:28 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\]` after this divert's arrow.\"}"
+   ],
    "scopes": "ed1335d4"
   },
   {
@@ -12570,7 +12643,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@4:25-4:30 {\"kind\":\"markdown\",\"value\":\"Unexpected `[[x]]` after this divert's arrow.\"}"
+   ],
    "scopes": "197d2f2e"
   },
   {
@@ -13309,7 +13384,9 @@
    "choices": [],
    "runs": [],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@3:10-3:11 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\"` after this divert's arrow.\"}"
+   ],
    "scopes": "35bc393d"
   },
   {
@@ -13319,7 +13396,9 @@
    "choices": [],
    "runs": [],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@3:10-3:11 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\"` after this divert's arrow.\"}"
+   ],
    "scopes": "71d81192"
   },
   {
@@ -13832,7 +13911,9 @@
    "choices": [],
    "runs": [],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@3:12-3:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\[ \\\\ {x} {\\\"[\\\"}` after this divert's arrow.\"}"
+   ],
    "scopes": "de129264"
   },
   {
@@ -13842,7 +13923,9 @@
    "choices": [],
    "runs": [],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@3:12-3:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\[ \\\\ {x} {\\\"[\\\"}` after this divert's arrow.\"}"
+   ],
    "scopes": "c06ff9a7"
   },
   {
@@ -14968,7 +15051,9 @@
    "choices": [],
    "runs": [],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@3:10-3:28 {\"kind\":\"markdown\",\"value\":\"Unexpected `[a] _u_ []{t[1]}\\\\]` after this divert's arrow.\"}"
+   ],
    "scopes": "b0f62c36"
   },
   {
@@ -15014,7 +15099,9 @@
    "choices": [],
    "runs": [],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@3:9-3:16 {\"kind\":\"markdown\",\"value\":\"Unexpected `]} a \\\")` after this divert's arrow.\"}"
+   ],
    "scopes": "bb7e80a0"
   },
   {
@@ -16301,7 +16388,9 @@
    "choices": [],
    "runs": [],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@5:12-5:14 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\]` after this divert's arrow.\"}"
+   ],
    "scopes": "13c89c1c"
   },
   {
@@ -16439,7 +16528,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@5:13-5:14 {\"kind\":\"markdown\",\"value\":\"Unexpected `)` after this divert's arrow.\"}"
+   ],
    "scopes": "a942db6f"
   },
   {
@@ -16735,7 +16826,9 @@
    "choices": [],
    "runs": [],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@5:9-5:10 {\"kind\":\"markdown\",\"value\":\"Unexpected `|` after this divert's arrow.\"}"
+   ],
    "scopes": "64835b88"
   },
   {
@@ -17022,7 +17115,9 @@
     }
    ],
    "rt": [],
-   "diags": [],
+   "diags": [
+    "1@5:10-5:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `) {1}` after this divert's arrow.\"}"
+   ],
    "scopes": "69722133"
   },
   {
@@ -17854,6 +17949,7 @@
    "diags": [
     "1@4:35-4:37 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:36-4:37 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
+    "1@4:39-4:53 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\"} away* {`a`}` after this divert's arrow.\"}",
     "2@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}",
     "2@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
    ],
@@ -21459,7 +21555,8 @@
    "rt": [],
    "diags": [
     "1@4:47-4:49 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:48-4:49 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}"
+    "1@4:48-4:49 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
+    "1@4:51-4:64 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\"} away* {x}*` after this divert's arrow.\"}"
    ],
    "scopes": "faec856d"
   },

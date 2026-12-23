@@ -3353,8 +3353,13 @@ repository:
       - { include: "#Annotation" }
       - { include: "#DivertLoad" }
       - { include: "#DivertTarget" }
+      - { include: "#SparkdownBlockComment" }
+      - { include: "#SparkdownInlineComment" }
+      - { include: "#LuauLineComment" }
+      - { include: "#DivertBracketEnd" }
       - { include: "#ExtraWhitespace" }
-    end: (?=$|[^\s{{IDENTIFIER_END_CHAR}}])
+      - { include: "#DivertUnknown" }
+    end: (?=$)
 
   DivertMark:
     tag: controlKeyword

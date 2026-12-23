@@ -138,6 +138,9 @@ describe("text after a divert's target is reported on that text", () => {
     ["->-> plain oops", "oops"],
     ["->-> plain -> plain", "-> plain"],
     ["<- plain oops", "oops"],
+    ["<- plain ! oops", "! oops"],
+    ["<- plain oops -- note", "oops"],
+    ["<- plain -> plain", "-> plain"],
     ["+ Go -> plain oops", "oops"],
     ["+ [Go] -> plain oops", "oops"],
     ["+ [Go -> plain] oops", "oops"],
@@ -153,6 +156,11 @@ describe("text after a divert's target is reported on that text", () => {
   test.each([
     ["->-> > After", "> After"],
     ["-> plain -> ! oops", "! oops"],
+    ["-> ! oops", "! oops"],
+    ["Go -> ! oops", "! oops"],
+    ["+ [Go] -> ! oops", "! oops"],
+    ["* -> ! oops", "! oops"],
+    ["<- ! oops", "! oops"],
   ])("%j has the text after an arrow with no target", (line, text) => {
     expectReports(line, [
       { message: `Unexpected \`${text}\` after this divert's arrow.`, text },
@@ -199,6 +207,14 @@ describe("what may follow a divert's target is not reported", () => {
     "+ [Go] -> plain # tag",
     "+ [Go] -> load plain",
     "+ -> plain",
+    "* ->",
+    "* -> -- note",
+    "<- plain",
+    "<- plain -- note",
+    "<- plain // note",
+    "<- plain /* note */",
+    "<- plain # tag",
+    "<- load plain",
   ])("%j", (line) => {
     expectReports(line, []);
   });

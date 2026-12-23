@@ -4950,10 +4950,25 @@
           "include": "#DivertTarget"
         },
         {
+          "include": "#SparkdownBlockComment"
+        },
+        {
+          "include": "#SparkdownInlineComment"
+        },
+        {
+          "include": "#LuauLineComment"
+        },
+        {
+          "include": "#DivertBracketEnd"
+        },
+        {
           "include": "#ExtraWhitespace"
+        },
+        {
+          "include": "#DivertUnknown"
         }
       ],
-      "end": "(?=$|[^\\s0-9_\\p{L}-])"
+      "end": "(?=$)"
     },
     "DivertMark": {
       "tag": "controlKeyword",

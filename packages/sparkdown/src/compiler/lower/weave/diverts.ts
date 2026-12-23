@@ -310,8 +310,7 @@ export function buildDivert(
   }
 
   if (options.isThread) {
-    const link = linkOf(divertNode);
-    const divert = link.target ? lowerLink(link, ctx, { takesTunnel: false }) : null;
+    const divert = lowerLink(linkOf(divertNode), ctx, { takesTunnel: false });
     if (!divert) return [];
     divert.isThread = true;
     return [divert];
@@ -319,10 +318,6 @@ export function buildDivert(
 
   const chain = collectDivertChain(divertNode);
   const lastTarget = chain.links.findLastIndex((link) => link.target);
-  if (lastTarget < 0) {
-    return [];
-  }
-
   const results: DivertLike[] = [];
   chain.links.forEach((link, i) => {
     const divert = lowerLink(link, ctx, { takesTunnel: true });
@@ -332,7 +327,7 @@ export function buildDivert(
     }
     results.push(divert);
   });
-  if (chain.trailingArrows >= 2) {
+  if (lastTarget >= 0 && chain.trailingArrows >= 2) {
     results.push(new TunnelOnwards());
   }
   return results;
