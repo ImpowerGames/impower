@@ -5,7 +5,7 @@ description: File a maintainer decision or maintainer task as a GitHub issue thr
 
 # Ask the maintainer
 
-A maintainer request is a Task issue in the tickets repository, labelled `maintainer: decision` or `maintainer: task`, assigned to the maintainer, with no parent, milestone or project entry. It blocks each ticket it names (`blocked_by`) and carries `Urgent` Priority while work waits on it. GitHub is the one list the maintainer reads, on phone or desktop. `maintainer-request.mjs` in this folder files it; never file or edit one by hand.
+A maintainer request is a Task issue in the tickets repository, labelled `maintainer: decision` or `maintainer: task`, assigned to the maintainer, with no parent or milestone. Its project is [Maintainer Requests](https://github.com/orgs/ImpowerGames/projects/12), whose own workflow adds it by label. It blocks each ticket it names (`blocked_by`) and carries `Urgent` Priority while work waits on it. GitHub is the one list the maintainer reads, on phone or desktop. `maintainer-request.mjs` in this folder files it; never file or edit one by hand.
 
 ## When to file
 
