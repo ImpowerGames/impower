@@ -196,11 +196,11 @@ const RETURN_KEYWORDS = GRAMMAR_DEFINITION.variables.LUAU_RETURN_KEYWORDS || [];
 const MODULE_KEYWORDS = GRAMMAR_DEFINITION.variables.LUAU_MODULE_KEYWORDS || [];
 const DECLARATION_WORDS: string[] = GRAMMAR_DEFINITION.variables.LUAU_FILE_SPARKDOWN_WORDS || [];
 const DECLARATION_WORD_DESCRIPTIONS: Record<string, string> = {
-  define: "style, animation, theme, morph…",
-  store: "a variable kept in saves",
+  define: "style, theme, morph…",
+  store: "a saved variable",
   layout: "a piece of interface",
   screen: "a group of layouts",
-  component: "a reusable part of a layout",
+  component: "a reusable piece",
 };
 const LOCAL_DECLARATION_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LUAU_LOCAL_DECLARATION_KEYWORDS || [];

@@ -51,6 +51,6 @@ describe("the words that start a declaration (I-1908)", () => {
     for (const description of descriptions) expect(description).toMatch(/\S/);
     expect(new Set(descriptions).size).toBe(WORDS.length);
     const define = descriptions[WORDS.indexOf("define")];
-    for (const kind of ["style", "animation", "theme", "morph"]) expect(define).toContain(kind);
+    for (const kind of ["style", "theme", "morph"]) expect(define).toContain(kind);
   });
 });
