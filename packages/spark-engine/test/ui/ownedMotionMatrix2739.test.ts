@@ -48,7 +48,7 @@ define style.panel {
   (@hide) { opacity = 0 }
 }
 
-view main {
+layout main {
   portrait #clear {
     image
   }
@@ -63,7 +63,7 @@ view main {
   }
 }
 
-view menu {
+layout menu {
   panel {
     text "Menu"
   }
@@ -768,11 +768,11 @@ const MENU = `define config.ui {
   views_initial = { }
 }
 
-view main {
+layout main {
   action #clear { text }
 }
 
-view menu {
+layout menu {
   panel { text "Menu" }
 }
 

@@ -27,7 +27,7 @@ define character.sam {
 }
 `;
 
-const castLayout = (portrait: string) => `view main {
+const castLayout = (portrait: string) => `layout main {
   stage {
     cast {
       template.actor {
@@ -193,7 +193,7 @@ end
   test("in a stream both speakers' pictures stay through the exchange, and empty when the stream is cleared", () => {
     const h = play(`${CHARACTERS}
 ${castLayout("portrait #clear")}
-view talk {
+layout talk {
   stream {
     template.dialogue.line { text }
   }
@@ -226,7 +226,7 @@ describe("an entry carries its character's newest variant (#2746)", () => {
   test("a speaker's entry is kept, with its variant cleared, when their unlabelled line follows an exchange", () => {
     const h = play(`${CHARACTERS}
 ${castLayout("portrait #clear")}
-view talk {
+layout talk {
   stream {
     template.dialogue.line { text }
   }
@@ -544,7 +544,7 @@ end
   test("two casts keep their own entries, and a picture for one cast's entry changes no entry of the other", async () => {
     const { castsOn } = await playThrough(`${CHARACTERS}
 ${castLayout("portrait")}
-view side {
+layout side {
   cast {
     template.actor {
       portrait { image }
@@ -576,7 +576,7 @@ end
 
   test("an entry copies every element written in the cast's template, so a name beside the picture goes to the speaker's entry", async () => {
     const source = `${CHARACTERS}
-view main {
+layout main {
   stage {
     cast {
       template.actor {
@@ -614,7 +614,7 @@ end
 
   test("a name inside a cast leaves the built-in dialogue box to show the line", async () => {
     const { h, ui } = await playThrough(`${CHARACTERS}
-view main {
+layout main {
   stage {
     cast {
       template.actor {
@@ -779,7 +779,7 @@ component actor_template {
   end
 }
 
-view main {
+layout main {
   stage {
     cast { template.entry { actor_template } }
   }

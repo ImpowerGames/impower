@@ -21,7 +21,7 @@ async function chunksOf(line: string): Promise<{ audio: string[]; image: string[
   return seen;
 }
 
-const LAYOUT = `view main {
+const LAYOUT = `layout main {
   textbox {
     dialogue #clear {
       text

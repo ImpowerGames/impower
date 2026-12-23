@@ -32,7 +32,7 @@ function findFirstBinding(sparkle: any): any {
 describe("VmBindingRuntime.evaluate", () => {
   test("evaluates a hoisted {expr} binding to its live value", async () => {
     const h = createHarness(`store hp = 100
-view hud {
+layout hud {
   text "HP: {hp}"
 }
 `);
@@ -44,7 +44,7 @@ view hud {
   });
 
   test("returns undefined for a binding the story never hoisted (HasFunction guard)", () => {
-    const h = createHarness(`view hud {
+    const h = createHarness(`layout hud {
   text "static"
 }
 `);

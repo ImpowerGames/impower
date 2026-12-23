@@ -179,11 +179,11 @@ screen textbox {
   }
 }
 
-view action in textbox {
+layout action in textbox {
   action #clear { text }
 }
 
-view led in textbox {
+layout led in textbox {
   led #clear { text }
 }
 
@@ -278,11 +278,11 @@ screen textbox {
   }
 }
 
-view action in textbox {
+layout action in textbox {
   action #clear { text }
 }
 
-view led in textbox {
+layout led in textbox {
   led #clear { text }
 }
 
@@ -368,11 +368,11 @@ screen textbox {
   }
 }
 
-view action in textbox {
+layout action in textbox {
   action #clear { text }
 }
 
-view display in textbox {
+layout display in textbox {
   display #clear { text }
 }
 
@@ -482,11 +482,11 @@ screen textbox {
   }
 }
 
-view action in textbox {
+layout action in textbox {
   action #clear { text }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
 }
 
