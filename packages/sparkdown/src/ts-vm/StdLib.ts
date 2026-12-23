@@ -81,7 +81,6 @@ export function readInheritedEntry(
   level: ObjectValue,
   key: string,
 ): AbstractValue | undefined {
-  readTable(story, level);
   if (isMemberNamed(level.value?.get(key), key)) {
     readMetatable(story, level);
     for (const fields of fieldTablesOf(level)) readTable(story, fields);
