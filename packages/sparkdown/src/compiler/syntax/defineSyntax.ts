@@ -187,13 +187,6 @@ export const propertyKeyNode = ((property: LinkedNode): LinkedNode | null => {
   return paren ? (getDescendent("LuauDefineParenKey", paren) ?? null) : null;
 }) as NodeStep;
 
-export const VALUE_ENDS = nodeNameSet([
-  "LuauDefineOpenMark",
-  "LuauDefineBlock",
-  "LuauCommaSeparator",
-  "LuauSemicolonSeparator",
-]);
-
 const OWN_OPERATION_NAMES: (
   | "LuauAssignmentOperation"
   | "LuauSparkdownExplicitAssignmentOperation"
@@ -228,7 +221,7 @@ export function propertyValueCandidates<N extends SyntaxNodeLike>(
   const candidates = [...valueNodes];
   for (let next = property.nextSibling; next; next = next.nextSibling) {
     if (opNode && next.to <= opNode.to) continue;
-    if (isDefineMember(next) || VALUE_ENDS.has(next.name)) break;
+    if (endsPropertyValue(next)) break;
     candidates.push(next as NodeOf<N>);
   }
   return { opNode, valueNodes, candidates };
@@ -312,6 +305,8 @@ const DEFINE_STATEMENT_STARTS = nodeNameSet([
   "LuauLengthOperation", "LuauLogicalOperation", "LuauParenthetical", "LuauUnitKeywords",
 ]);
 
+export const VALUE_ENDS = nodeNameSet(["LuauDefineOpenMark", "LuauDefineBlock", "LuauCommaSeparator", "LuauSemicolonSeparator"]);
+
 export const DEFINE_MEMBERS = nodeNameSet(["LuauPropertyDefinition", "LuauMethodDefinition", "LuauFunctionDefinition"]);
 
 function isAnonymousFunction(node: SyntaxNodeLike): boolean {
@@ -320,6 +315,10 @@ function isAnonymousFunction(node: SyntaxNodeLike): boolean {
 
 export function isDefineMember(child: SyntaxNodeLike): boolean {
   return DEFINE_MEMBERS.has(child.name) && !isAnonymousFunction(child);
+}
+
+export function endsPropertyValue(child: SyntaxNodeLike): boolean {
+  return isDefineMember(child) || VALUE_ENDS.has(child.name) || REASSIGNMENT_NAMES.has(child.name);
 }
 
 export function isDefineStatementStart(child: SyntaxNodeLike, lineOf: (pos: number) => number): boolean {
@@ -466,7 +465,7 @@ export function readsDefineProperty(property: SyntaxNodeLike): boolean {
     }
   }
   if (!lineBreak) return false;
-  for (let next = property.nextSibling; next && !isDefineMember(next); next = next.nextSibling) {
+  for (let next = property.nextSibling; next && !endsPropertyValue(next); next = next.nextSibling) {
     if (!PROPERTY_VALUE_TRIVIA.has(next.name) && !next.name.endsWith("Comment")) return true;
   }
   return false;
