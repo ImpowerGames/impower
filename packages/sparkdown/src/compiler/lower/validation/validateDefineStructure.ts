@@ -16,6 +16,7 @@ import {
   unreadHeaderToken,
 } from "../../syntax/defineSyntax";
 import { isCommentNode, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
+import { LAYOUT_STRUCT_TYPE } from "../../syntax/ruleNames";
 import { BUILTIN_TYPE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { makeSource } from "../weave/debugMetadata";
@@ -177,8 +178,11 @@ function validateBraceDefine(
   const kindNode = header ? (getDescendent("LuauDefineKindName", header) ?? null) : null;
   const parentNode = header ? (getDescendent("LuauDefineParentName", header) ?? null) : null;
   const nameNode = header ? (getDescendent("LuauDefineName", header) ?? null) : null;
+  const definesLayoutKind =
+    !kindNode && !!nameNode && ctx.read(nameNode.from, nameNode.to) === LAYOUT_STRUCT_TYPE;
   const kindError =
-    structKeywordKind(kindNode, ctx, error) ?? structKeywordKind(parentNode, ctx, error);
+    structKeywordKind(definesLayoutKind ? nameNode : kindNode, ctx, error) ??
+    structKeywordKind(parentNode, ctx, error);
   if (kindError) diagnostics.push(kindError);
   if (parentNode && !kindNode && nameNode) {
     diagnostics.push(

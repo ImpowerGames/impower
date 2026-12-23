@@ -1,7 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { MAIN_URI, programCompiler } from "../program/programHarness";
+import { MAIN_URI, programCompiler, scriptFiles } from "../program/programHarness";
 
 const compile = (files: Record<string, string>) => programCompiler(files).compile().program as any;
+
+const compileSeeded = (source: string) =>
+  programCompiler({}, { seedBuiltinsIntoStory: true, files: scriptFiles({ [MAIN_URI]: source }) as never }).compile().program as any;
 
 const reported = (files: Record<string, string>): string[] =>
   Object.values<any[]>(compile(files).diagnostics ?? {})
@@ -133,6 +136,7 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
     ],
     ["with no `}`", 'layout hud {\n  text "Hi"\n', "This layout is missing its closing `}`"],
     ["as a define's kind", "define layout.box {\n  color = 1\n}\n", "A layout is declared with its own keyword: `layout NAME { … }`."],
+    ["as the kind of a define with no name", "define layout {\n  color = 1\n}\n", "A layout is declared with its own keyword: `layout NAME { … }`."],
     ["that `[[open]]` cannot find", "scene start\n  [[open attic]]\n  Hi.\nend\n", "Cannot find layout named `attic`"],
     [
       "that `[[navigate]]` cannot find",
@@ -185,6 +189,25 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
     const scene = "\n\nscene start\n  Hi.\nend\n";
     expect(messages(`define ${word}.box {\n  color = 1\n}${scene}`)).toEqual([message]);
     expect(messages(`define box as ${word} {\n  color = 1\n}${scene}`).join("\n")).not.toContain("Cannot find type");
+  });
+
+  test.each([
+    ["a kind", "define view {\n  price = 1\n}\n", { $default: { price: 1 } }],
+    [
+      "a kind and a definition named `main`",
+      "define view {\n  price = 1\n}\n\ndefine view.main {\n  price = 2\n}\n",
+      { $default: { price: 1 }, main: { price: 2 } },
+    ],
+  ])("%s that the author names `view` holds what the author wrote and changes no layout", (_label, defines, held) => {
+    const scene = "\nscene start\n  Hi.\nend\n";
+    const plain = compileSeeded(scene);
+    const program = compileSeeded(defines + scene);
+    expect(messages(defines + scene)).toEqual([]);
+    expect(program.context.view).toMatchObject(held);
+    expect(Object.keys(program.context.view)).toEqual(Object.keys(held));
+    expect(plain.context.layout.main).toMatchObject({ $type: "layout", $name: "main", stage: { backdrop: { image: "transparent" } } });
+    expect(program.context.layout).toEqual(plain.context.layout);
+    expect(program.sparkle.layouts).toEqual(plain.sparkle.layouts);
   });
 
   test("one declared in two scripts", () => {
