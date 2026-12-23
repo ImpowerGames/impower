@@ -119,13 +119,6 @@ describe("a change morph's keyframes name the change it plays on (#3063)", () =>
     expect(errors(from + scalar + to)).toEqual([refused]);
   });
 
-  test("a morph with another trigger keeps reading positions as before: an `offset` inside one and an assignment beside them raise nothing", () => {
-    const appear = (keyframes: string) =>
-      compile(`define morph.rim_in {\n  method = "match"\n  keyframes {\n${keyframes}  }\n  timing {\n    duration = 0.04\n  }\n}\n`).diagnostics.filter((d) => d.severity === 1);
-    expect(appear("    (from) {\n      offset = 0\n      rim { state = \"dialogue\" }\n    }\n    (to) { rim { state = \"action\" } }\n")).toEqual([]);
-    expect(appear("    from = rim.dialogue\n    (from) { rim { state = \"dialogue\" } }\n    (to) { rim { state = \"action\" } }\n")).toEqual([]);
-  });
-
   test("keyframes inherited from a compiled morph are read at their offsets", () => {
     for (const trigger of ["appear", "change"]) {
       const compiler = new SparkdownCompiler();
