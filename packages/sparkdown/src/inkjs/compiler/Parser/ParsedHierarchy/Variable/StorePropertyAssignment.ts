@@ -53,7 +53,7 @@ export class StorePropertyAssignment extends ParsedObject {
   }
 
   static globalWrittenAt(key: Expression): string | null {
-    if (key instanceof StringExpression && key.isSingleString) {
+    if (key instanceof StringExpression && key.isSingleString && !key.library) {
       const name = key.toString();
       return !name || name === ANY_GLOBAL || name.startsWith("*") ? null : name;
     }

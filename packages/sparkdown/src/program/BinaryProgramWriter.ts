@@ -134,7 +134,7 @@ export interface StatementInput {
 }
 
 export interface DeclarationInput extends StatementInput {
-  globals: readonly { name: string; assignment: VariableAssignment }[];
+  globals: readonly { name: string | null; assignment: VariableAssignment }[];
 }
 
 export interface EmittedStatement {
@@ -237,7 +237,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
       const groups: (string | null)[][] = [];
       do {
         const { name, assignment } = globals[i]!;
-        if (declared !== i) {
+        if (declared !== i || name === null) {
           this.emit(Op.DeclareValue, i);
           declared = i;
         }
