@@ -1,5 +1,5 @@
 import { AstExprCall, AstExprConstantString, AstExprIndexExpr, AstExprIndexName, AstExprSparkdownCallShorthand } from "../typecheck/luau/Ast";
-import { indexProgramNames, type LuauNameFacts, type NameHolder, type NameRange, type ProgramNameReference } from "./luauNames";
+import type { LuauNameFacts, LuauProgramNames, NameHolder, NameRange, ProgramNameReference } from "./luauNames";
 
 export interface BuiltinTypeCall extends NameRange {
   uri: string;
@@ -24,10 +24,10 @@ const usedAsValue = ({ holder }: ProgramNameReference): boolean =>
   holder === undefined || (holder instanceof AstExprIndexName && holder.op === ":");
 
 export function findBuiltinTypeCalls(
+  program: LuauProgramNames,
   scripts: readonly { uri: string; names: LuauNameFacts; uncertainGlobalUses: ReadonlySet<number> }[],
   builtins: ReadonlySet<string>,
 ): BuiltinTypeCall[] {
-  const program = indexProgramNames(scripts);
   const uncertain = new Map(scripts.map(({ uri, uncertainGlobalUses }) => [uri, uncertainGlobalUses]));
   const makesCallable = scripts.some(({ names }) => names.namesCallMetamethod);
   const throughGlobals = (program.globals.get(GLOBALS_TABLE)?.reads ?? []).map(({ holder }) => memberName(holder));

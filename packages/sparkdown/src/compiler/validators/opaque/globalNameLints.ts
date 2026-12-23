@@ -34,9 +34,10 @@ type ScriptNames = { uri: string } & Pick<
   "names" | "globalShadows" | "uncertainGlobalUses" | "outermostLocals" | "mentionsUnplaced" | "mentionsUnplacedVariable" | "misreadStatements" | "topLevelMembers"
 >;
 
-function reportBuiltinTypeCalls(host: GlobalNameLintsHost, program: SparkProgram, scripts: readonly ScriptNames[]): void {
+function reportBuiltinTypeCalls(host: GlobalNameLintsHost, program: SparkProgram, names: LuauProgramNames, scripts: readonly ScriptNames[]): void {
   const authored = scripts.filter(({ uri }) => uri !== host.preludeUri);
-  for (const { uri, name, from, to } of findBuiltinTypeCalls(authored, host.builtinGlobalNames())) {
+  const authoredNames = authored.length === scripts.length ? names : indexProgramNames(authored);
+  for (const { uri, name, from, to } of findBuiltinTypeCalls(authoredNames, authored, host.builtinGlobalNames())) {
     const doc = host.documents.get(uri);
     if (!doc) continue;
     ((program.diagnostics ??= {})[uri] ??= []).push({
@@ -96,7 +97,7 @@ export function lintGlobalNames(host: GlobalNameLintsHost, program: SparkProgram
     }
     for (const { uri: scriptUri, lint } of lintGlobalsUsedAsLocals(names, scripts, builtins, lineOf)) report(scriptUri, lint);
   }
-  reportBuiltinTypeCalls(host, program, scripts);
+  reportBuiltinTypeCalls(host, program, names, scripts);
   for (const [scriptUri, list] of lints) {
     const doc = host.documents.get(scriptUri);
     if (!doc) continue;
