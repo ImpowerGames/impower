@@ -3,10 +3,12 @@ export {
   configDefineFields,
   configDefineKeyAt,
   readConfigDefine,
+  readDefine,
   type ConfigDefineCursor,
   type ConfigDefineFieldAt,
   type ConfigDefineValueAt,
   type ConfigField,
+  type DefineFields,
 } from "./define/configDefineReading";
 export {
   constantNumber,
