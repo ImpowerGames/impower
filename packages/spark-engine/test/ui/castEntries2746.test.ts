@@ -336,7 +336,7 @@ end
     end: 0,
     speaker: { character: speaker },
     text: { speakername: [{ text: speaker.toUpperCase() }], dialogue: [{ text }] },
-    ...(picture ? { image: { portrait: [{ control: "show", assets: [picture] }] } } : {}),
+    ...(picture ? { image: { portrait: [{ control: "show", assets: [picture], startsWithLine: true }] } } : {}),
   });
 
   const narration = (text: string) => ({ end: 0, text: { action: [{ text }] } });
