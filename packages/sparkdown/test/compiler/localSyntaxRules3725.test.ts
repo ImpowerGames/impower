@@ -143,12 +143,12 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       expect.arrayContaining([
         expect.stringContaining("Unrecognized event `@bogusevent`"),
         expect.stringContaining("Unrecognized prop `#bogusprop`"),
-        expect.stringContaining("`#clear` takes no bound value"),
         expect.stringContaining("`image_slice` values cannot be negative"),
         expect.stringContaining("This prop's braces hold no expression"),
         expect.stringContaining("Unrecognized rich text tag `<bogus>`"),
       ]),
     );
+    expect(propOutcomes.filter((o) => o.message.includes("#clear"))).toEqual([]);
 
     const treeSource = [
       "view hud {",
