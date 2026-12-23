@@ -336,6 +336,7 @@ variables:
     [
       "assert",
       "collectgarbage",
+      "display",
       "error",
       "gcinfo",
       "getfenv",
@@ -358,6 +359,7 @@ variables:
       "type",
       "typeof",
       "unpack",
+      "warn",
       "xpcall",
     ]
   LUAU_META_METHODS:
@@ -1652,7 +1654,7 @@ repository:
   LuauSparkleEventHandlerName:
     tag: heading
     name: keyword.control.divert.path.sd
-    match: ((?:[_\p{L}][0-9_\p{L}]*(?:[@][0-9_\p{L}]+)*{{LUAU_NAME_END}}))(?=(?:[^\S\n\r])*(?:[@#"']|--|//(?=$|[^\S\n\r])|$))
+    match: ((?:[_\p{L}][0-9_\p{L}]*(?:[@][0-9_\p{L}]+)*{{LUAU_NAME_END}}))(?=(?:[^\S\n\r])*(?:[@#"']|--|$))
 
   LuauEventAttribute:
     begin: ([@])({{LUAU_WORD}})({{WS}}*)([=])({{WS}}*)
@@ -1770,22 +1772,14 @@ repository:
     name: punctuation.separator.comma.sd
     match: ([,])
 
-  LuauStructBlockSlashComment:
-    tag: lineComment
-    name: comment.line.double-slash.sd
-    match: ({{WS}}*)([/]{2})(?={{WS}}|$)([^\n]*)
-    captures:
-      1:
-        patterns:
-          - { include: "#Whitespace" }
-      2:
-        name: punctuation.definition.comment.sd
-      3:
-        name: comment.line.double-slash.content.sd
+  LuauSparkleStraySlash:
+    tag: invalid
+    name: invalid.illegal.sparkle-stray-slash.sd
+    match: ({{SPARKLE_STRAY_SLASH}})
 
   LuauStructInvalidHeader:
-    # lookaround: the colon ends a header only before the end of its entry (a line end, `;`, a brace, `,` or a comment), which the lookahead reads and leaves for LuauStructBlockSeparator, the comment rules and the braces; a colon inside a line's text (`text "a:b"`) is not a header's.
-    match: ((?:{{STRUCT_BLOCK_QUOTED}}|{{STRUCT_BLOCK_BRACKET}}|{{STRUCT_BLOCK_LONE_BRACKET}}|[^\s{};"\[]|{{STRUCT_BLOCK_WS_IN_TEXT}})+?{{WS}}*)([:])(?={{WS}}*(?:$|[;{},]|{{STRUCT_BLOCK_COMMENT_AFTER_WS}}))
+    # lookaround: the colon ends a header only before the end of its entry (a line end, `;`, a brace, `,`, a comment, or a `//` after whitespace), which the lookahead reads and leaves for LuauStructBlockSeparator, LuauComment, LuauSparkleStraySlash and the braces; a colon inside a line's text (`text "a:b"`) or a URL (`#src=https://a.b`) is not a header's.
+    match: ((?:{{STRUCT_BLOCK_QUOTED}}|{{STRUCT_BLOCK_BRACKET}}|{{STRUCT_BLOCK_LONE_BRACKET}}|[^\s{};"\[/]|[/](?![/])|{{STRUCT_BLOCK_WS_IN_TEXT}})+?{{WS}}*)([:])(?={{WS}}*(?:$|[;{},]|{{LUAU_COMMENT_START}})|{{WS}}+[/][/])
     captures:
       2:
         patterns:
@@ -1804,7 +1798,7 @@ repository:
   LuauSparkleBlockEntries:
     patterns:
       - { include: "#LuauComment" }
-      - { include: "#LuauStructBlockSlashComment" }
+      - { include: "#LuauSparkleStraySlash" }
       - { include: "#LuauSparkleBlockAssign" }
       - { include: "#LuauSparkleElementContinuation" }
       - { include: "#Whitespace" }
@@ -2175,7 +2169,7 @@ repository:
     patterns:
       - { include: "#RequiredWhitespace" }
       - { include: "#LuauComment" }
-      - { include: "#LuauStructBlockSlashComment" }
+      - { include: "#LuauSparkleStraySlash" }
       - { include: "#LuauSparkleElementClass" }
       - { include: "#LuauSparkleEventAttribute" }
       - { include: "#LuauSparklePropAttribute" }
@@ -2360,7 +2354,6 @@ repository:
           - { include: "#Whitespace" }
     patterns:
       - { include: "#LuauComment" }
-      - { include: "#LuauStructBlockSlashComment" }
       - { include: "#LuauSparkleBlockAssignBraces" }
       - { include: "#LuauSparkleBlockAssignString" }
       - { include: "#LuauSparkleBlockAssignText" }
@@ -2387,7 +2380,6 @@ repository:
           - { include: "#LuauStructBlockOpen" }
     patterns:
       - { include: "#LuauComment" }
-      - { include: "#LuauStructBlockSlashComment" }
       - { include: "#LuauSparkleBlockAssignBraces" }
       - { include: "#LuauSparkleBlockAssignString" }
       - { include: "#LuauSparkleBlockAssignText" }

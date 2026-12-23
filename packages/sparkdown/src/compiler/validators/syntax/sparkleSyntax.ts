@@ -35,6 +35,9 @@ const VALID_SPARKLE_EVENTS = new Set([
 const TREE_LINE_FORM =
   "A line in a layout, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`).";
 
+const STRAY_SLASH =
+  "`//` is not read here. Start a comment with `--`, or put a value to compute in `{ }`, such as `#child_gap={n // 2}`.";
+
 const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauView", "LuauComponent", "LuauScreen"]);
 const VIEW_NAMES: ReadonlySet<string> = nodeNameSet(["LuauView"]);
 const TREE_LINE_OPERATOR: ReadonlySet<string> = nodeNameSet(["LuauSparkleBlockAssignOperator"]);
@@ -205,6 +208,7 @@ export const SPARKLE_TREE_SYNTAX: LocalSyntaxRule = {
     "LuauSparkleBlockAssign",
     "LuauSparkleElementEqual",
     "LuauStructInvalidColon",
+    "LuauSparkleStraySlash",
     ...INVALID_SPARKLE_BLOCK_TOKENS,
     ...INVALID_STRUCT_BLOCK_TOKENS,
   ],
@@ -226,6 +230,9 @@ export const SPARKLE_TREE_SYNTAX: LocalSyntaxRule = {
     }
     if (INVALID_SPARKLE_BLOCK_TOKENS.has(node.name) || INVALID_STRUCT_BLOCK_TOKENS.has(node.name)) {
       return [validationDiagnostic("Invalid syntax", node.from, node.to, DiagnosticSeverity.Error)];
+    }
+    if (node.name === "LuauSparkleStraySlash") {
+      return [validationDiagnostic(STRAY_SLASH, node.from, node.to, DiagnosticSeverity.Error)];
     }
     if (node.name === "LuauSparkleBlockAssign") {
       const name = firstDescendant(node, TREE_LINE_NAME);

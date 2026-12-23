@@ -29,6 +29,9 @@ export const NUMBERED_SYNTHETIC_NAMES = /__synth\$[^$\s]*\$\d+/g;
 
 const GENERATED_LABEL_PART = /^__[A-Za-z]\w*\$/;
 
+export const readableVariableName = (name: string): string =>
+  name === VARARGS_LOCAL_NAME ? "..." : name;
+
 export const readableSymbolLabel = (label: string): string =>
   label
     .split(".")
