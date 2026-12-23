@@ -141,7 +141,7 @@ const CLOCK = script(
   "end",
   "",
   "function shout(text)",
-  "  log(text)",
+  "  print(text)",
   "end",
 );
 
@@ -218,7 +218,7 @@ describe("the host's clock, offset and log", () => {
     expect(zoned(-5 * 3600)).toMatchObject({ ok: true, values: ["19:00"], ambientReads: 1 });
   });
 
-  test("log writes to the host", () => {
+  test("print writes to the host", () => {
     const lines: string[] = [];
     const host = fixedHost({ log: (_level, text) => lines.push(text) });
     expect(vmOf(CLOCK, {}, host).vm.call("shout", ["heard"])).toMatchObject({ ok: true });
@@ -235,7 +235,7 @@ describe("the host's clock, offset and log", () => {
     const printed = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
       const { vm } = vmOf(
-        script('store logged = log("init")', 'store info = { [os.date("%b")] = 1 }', "scene start", "  Hello.", "end"),
+        script('store logged = print("init")', 'store info = { [os.date("%b")] = 1 }', "scene start", "  Hello.", "end"),
         {},
         host,
       );

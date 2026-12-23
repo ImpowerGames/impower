@@ -26,6 +26,7 @@ export {
   sparkleElementParts,
   sparklePartNodes,
 } from "./sparkle/sparkleBlockEntries";
+export { partClassNodes } from "./sparkle/sparkleExpressions";
 export {
   readStructBodyEntries,
   type StructEntry,

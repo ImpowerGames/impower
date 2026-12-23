@@ -64,6 +64,10 @@ export const entryFromRuntimeError = (params: {
     : {}),
 });
 
+export const entryFromPrint = (
+  params: Omit<Parameters<typeof entryFromRuntimeError>[0], "type">,
+): ConsoleEntry => entryFromRuntimeError({ ...params, type: 3 });
+
 const pad = (value: number) => String(value).padStart(2, "0");
 
 export const formatConsoleTime = (time: number) => {
