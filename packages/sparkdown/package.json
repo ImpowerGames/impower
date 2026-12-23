@@ -4,6 +4,11 @@
   "description": "Sparkdown is a simple markup syntax for writing, editing, and sharing games and screenplays in plain, human-readable text.",
   "version": "0.0.1",
   "type": "module",
+  "sideEffects": [
+    "./src/compiler/typecheck/luau/BuiltinTypeFunctions.ts",
+    "./src/worker/morph.worker.ts",
+    "./src/worker/sparkdown.worker.ts"
+  ],
   "scripts": {
     "test": "vitest",
     "test:run": "vitest run",
@@ -11,11 +16,13 @@
   },
   "dependencies": {
     "@impower/jsonrpc": "file:../jsonrpc",
+    "@impower/spark-morph": "file:../spark-morph",
     "@impower/textmate-grammar-tree": "file:../textmate-grammar-tree",
     "vscode-languageserver-textdocument": "^1.0.12"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
+    "ajv": "^8.17.1",
     "fengari": "^0.1.5",
     "vitest": "^2.1.8",
     "vscode-oniguruma": "^2.0.1",

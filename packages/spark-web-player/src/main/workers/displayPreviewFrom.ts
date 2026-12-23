@@ -1,163 +1,168 @@
 import type { StoredCheckpoint } from "@impower/spark-engine/src/game/core/classes/CheckpointStore";
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import type { SimulationFailure } from "@impower/sparkdown/src/compiler/types/SimulationFailure";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { resolvePreviewPoint } from "./resolvePreviewPoint";
+import type { GameEnding } from "@impower/spark-engine/src/game/core/types/GameEnding";
+import type { PreviewRoute } from "@impower/spark-engine/src/game/core/types/PreviewRoute";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
+import type { SimulationFailure } from "@impower/sparkdown/src/route";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { resolvePreviewPoint, type PreviewFrom, type PreviewPoint } from "./resolvePreviewPoint";
 
-/** The game, as far as a display needs it. Structural so the order of the
- *  steps can be checked against a recording stand-in. */
 export interface DisplayingGame {
   readonly state: string;
-  readonly previewFrom: { file: string; line: number } | undefined;
+  readonly previewFrom: PreviewFrom | undefined;
   readonly previewAddress: ProgramAddress | undefined;
   readonly previewedAddress: ProgramAddress | undefined;
   reportsExecutedLines: boolean;
   simulateFlow: string | null | undefined;
   simulation: string | undefined;
   simulationFailure: SimulationFailure | undefined;
+  previewRoute: PreviewRoute | undefined;
+  previewEnding: GameEnding | null | undefined;
   markPreviewing(previewAddress?: ProgramAddress): void;
-  routeStartOf(address: ProgramAddress): string;
-  endSimulation(): void;
+  jumpStartOf(address: ProgramAddress): string;
   load(checkpoint: string): unknown;
   loadCheckpoint(checkpoint: StoredCheckpoint): unknown;
   connect(
     send: (message: Message, transfer?: ArrayBuffer[]) => void,
   ): Promise<void>;
-  /** The beat-only display's stand-in for `connect` (#657); a game without
-   *  it connects every display. */
   redisplay?(
     send: (message: Message, transfer?: ArrayBuffer[]) => void,
+    moved?: boolean,
   ): Promise<void>;
-  /** Why a display at `cursor` must connect, or null when it can be
-   *  beat-only, as far as the game knows (#657). */
   beatOnlyRefusal?(cursor: ProgramAddress | null | undefined): string | null;
-  preview(file: string, line: number): Promise<ProgramAddress | null>;
-  module: { ui: { forgetDisplayedImages(): void; sweepReconcile(): void } };
+  standsForMoveTo?(cursor: ProgramAddress | null | undefined): boolean;
+  preview(
+    file: string,
+    line: number,
+    runFrom?: ProgramAddress,
+    address?: ProgramAddress,
+    options?: { playId?: number },
+  ): Promise<ProgramAddress | null>;
+  module: {
+    ui: {
+      forgetDisplayedImages(): void;
+      sweepReconcile(): void;
+      losesOwnContent?(): boolean;
+    };
+  };
 }
 
-/** How a display went to the page (#657): beat-only, or connected in full
- *  for the reason `refused` names. */
 export type DisplayPath =
   | { beatOnly: true }
   | { beatOnly: false; refused: string };
 
 export interface DisplayRequest {
-  /** The program the game holds, which the display is for. */
   program: SparkProgram;
-  /** The game did not display this program last. */
   programChanged: boolean;
   file: string;
   line: number;
+  address?: ProgramAddress;
+  relocate?: (from: PreviewFrom) => PreviewFrom;
   speculative: boolean;
-  /** The route to the point: its checkpoint when it was replayed, and why
-   *  not when it was not. The worker's route hands the checkpoint over as
-   *  the value its game holds, which loads in place; a full save loads as a
-   *  save. */
   checkpoint?: string | StoredCheckpoint;
   simulationFailure?: SimulationFailure;
-  /** Whether the worker lets the display be beat-only (#657): `true`, or
-   *  the reason it does not (`classifyDisplay`). Absent, it connects. */
+  route?: PreviewRoute;
+  ending?: GameEnding;
+  runFrom?: ProgramAddress;
   beatOnly?: true | string;
-  /** Told how the display goes, once the game has classified it. */
+  playId?: number;
   onPath?: (path: DisplayPath) => void;
-  /** Where the game sends the page what it displays. */
   send: (message: Message, transfer?: ArrayBuffer[]) => void;
-  /** A later display, or a compile, took the game over. */
   superseded: () => boolean;
 }
 
-/**
- * Display a program's preview at a point from the worker's game. Answers
- * whether this display's frame is complete on the page: false when something
- * took it over while it waited, in which case it neither previews nor sweeps.
- *
- * A display the worker and the game both let be beat-only (#657) loads the
- * checkpoint as any display does, then redisplays in place of the connect:
- * the screen's structure stands and its content is restored, and the
- * preview and the sweep follow as they do after a connect.
- */
 export async function displayPreviewFrom(
   game: DisplayingGame,
   request: DisplayRequest,
 ): Promise<boolean> {
-  const { program, programChanged, speculative, send, superseded } = request;
+  const { program, programChanged, superseded } = request;
   const point = resolvePreviewPoint(
     program,
-    { file: request.file, line: request.line },
+    { file: request.file, line: request.line, address: request.address },
     programChanged,
     game,
+    request.relocate,
   );
-  const validPreviewFrom = point.from;
-  const resolvedPreviewAddress = point.address;
-  const validPreviewAddress = point.validAddress;
-
-  if (point.repeat) {
-    // A repeat of the preview that ran, whose image gate may still be
-    // pending: the engine answers with the same promise.
-    await game.preview(validPreviewFrom.file, validPreviewFrom.line);
+  if (point.repeat && request.playId == null) {
+    await game.preview(
+      point.from.file,
+      point.from.line,
+      undefined,
+      point.from.address,
+    );
     if (superseded()) {
       return false;
     }
-    // The display this repeats was taken over by this one before it could
-    // sweep, so this one sweeps for it: that sends the beat the display
-    // composed (#1820). With nothing left to sweep, the sweep changes nothing.
     game.module.ui.sweepReconcile();
     return true;
   }
 
-  // Classified before anything of the game changes: what the page shows
-  // and what the game last built are what the classification reads.
-  const path = classifyPath(game, request, resolvedPreviewAddress);
-  request.onPath?.(path);
+  return displayPoint(game, request, point);
+}
 
-  // A suggestion's report is not relayed to the editors, so the game leaves
-  // out what only they would read.
+async function displayPoint(
+  game: DisplayingGame,
+  request: DisplayRequest,
+  point: PreviewPoint,
+): Promise<boolean> {
+  const { speculative, send, superseded } = request;
+  const validPreviewFrom = point.from;
+  const resolvedPreviewAddress = point.address;
+  const validPreviewAddress = point.validAddress;
+
+  let path = classifyPath(game, request, resolvedPreviewAddress);
+
   game.reportsExecutedLines = !speculative;
-  // Before the load and the connect: the connect restores every module, and
-  // the audio module reads the mode there to decide whether to resume the
-  // route's music.
   game.markPreviewing(resolvedPreviewAddress ?? undefined);
-  // What the last preview displayed goes; the restore re-applies what this
-  // point has.
   game.module.ui.forgetDisplayedImages();
-  // The route search leaves the game simulating, and while it is, the
-  // modules restore as a simulation does.
-  game.endSimulation();
   const checkpoint = request.checkpoint;
+  game.previewRoute = checkpoint ? request.route : undefined;
+  game.previewEnding = checkpoint ? request.ending : undefined;
   if (typeof checkpoint === "string" && checkpoint) {
     game.load(checkpoint);
   } else if (checkpoint && typeof checkpoint === "object") {
-    // No save is written of the route's checkpoint and read back (#1758).
     game.loadCheckpoint(checkpoint);
   } else {
     if (validPreviewAddress != null) {
-      game.simulateFlow = game.routeStartOf(validPreviewAddress);
+      game.simulateFlow = game.jumpStartOf(validPreviewAddress);
     }
     game.simulation = "fail";
     game.simulationFailure = request.simulationFailure;
   }
+  const moved =
+    !path.beatOnly &&
+    request.beatOnly === true &&
+    path.refused === "checkpoint" &&
+    game.standsForMoveTo?.(resolvedPreviewAddress) === true;
+  if (moved) {
+    path = { beatOnly: true };
+  }
+  request.onPath?.(path);
   if (path.beatOnly) {
-    await game.redisplay!(send);
+    await game.redisplay!(send, moved);
   } else {
     await game.connect(send);
   }
   if (superseded()) {
     return false;
   }
-  // The preview waits for the beat's pictures before it writes the beat, so
-  // the sweep waits for the preview.
-  await game.preview(validPreviewFrom.file, validPreviewFrom.line);
+  await game.preview(
+    validPreviewFrom.file,
+    validPreviewFrom.line,
+    request.runFrom,
+    validPreviewFrom.address,
+    request.playId != null ? { playId: request.playId } : undefined,
+  );
   if (superseded()) {
     return false;
+  }
+  if (path.beatOnly && request.playId == null && game.module.ui.losesOwnContent?.()) {
+    return displayPoint(game, { ...request, beatOnly: "content" }, point);
   }
   game.module.ui.sweepReconcile();
   return true;
 }
 
-/** How a display goes: beat-only when the worker lets it and the game finds
- *  nothing against it, and otherwise connected in full, for the first
- *  reason found. */
 function classifyPath(
   game: DisplayingGame,
   request: DisplayRequest,

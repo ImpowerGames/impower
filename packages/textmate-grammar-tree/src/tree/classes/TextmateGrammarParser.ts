@@ -1,67 +1,66 @@
 import { type Input, NodeSet, NodeType, Parser, TreeFragment } from "@lezer/common";
 import { NodeID } from "../../core/enums/NodeID";
 import { Grammar } from "../../grammar/classes/Grammar";
+import { GrammarRegistry } from "../../grammar/classes/GrammarRegistry";
 import type {
 GrammarDefinition,
 RuleDefinition,
 } from "../../grammar/types/GrammarDefinition";
 import { defineNodeType } from "../utils/defineNodeType";
+import { recordExpandedScope } from "../utils/expandedScope";
 import { TextmateGrammarParse } from "./TextmateGrammarParse";
 
 export class TextmateGrammarParser extends Parser {
-  /** The resolved grammar. */
   declare grammar: Grammar;
 
-  /** The set of CodeMirror NodeTypes in the grammar. */
   declare nodeSet: NodeSet;
 
-  /**
-   * For a grammar whose rules stay open past the end of a line and decide
-   * at a later one: given the document and the position of an edit, the
-   * earliest position of a token whose node can depend on the text at that
-   * position. An
-   * incremental parse keeps the tokens before its restart point, so it
-   * restarts before this position. Without it, the parse restarts at the
-   * second split point before the edit, which holds only when no token
-   * before that point read the edited text.
-   */
   lookaheadStart?: (input: Input, pos: number) => number;
 
   constructor(
-    grammarDefinition: GrammarDefinition,
+    grammar: GrammarDefinition | GrammarRegistry,
     rootNodeType?: NodeType,
     getNodeType?: (
       topNode: NodeType,
       typeIndex: number,
       typeId: string,
       def: RuleDefinition,
+      namespace: string,
     ) => NodeType,
   ) {
     super();
     const nodeTypeProp = "nodeType";
+    const registry =
+      grammar instanceof GrammarRegistry
+        ? grammar
+        : new GrammarRegistry([grammar]);
     const validRootNodeType =
       rootNodeType ??
       NodeType.define({
         id: NodeID.top,
-        name: grammarDefinition.name?.toLowerCase(),
+        name: registry.home.name?.toLowerCase(),
         top: true,
       });
-    const validGetNodeType = getNodeType ?? defineNodeType;
     const declarator = (
       typeIndex: number,
       typeId: string,
       data: RuleDefinition,
+      namespace = "",
     ) => ({
-      [nodeTypeProp]: validGetNodeType(
-        validRootNodeType,
-        typeIndex,
-        typeId,
-        data,
-      ),
+      [nodeTypeProp]: getNodeType
+        ? getNodeType(validRootNodeType, typeIndex, typeId, data, namespace)
+        : defineNodeType(validRootNodeType, typeIndex, typeId, data),
     });
-    this.grammar = new Grammar(grammarDefinition, declarator);
-    const nodeTypes = this.grammar.nodes.map((n) => n.props[nodeTypeProp]);
+    this.grammar = new Grammar(registry, declarator);
+    const nodeTypes: NodeType[] = this.grammar.nodes.map(
+      (n) => n.props[nodeTypeProp],
+    );
     this.nodeSet = new NodeSet(nodeTypes);
+    this.grammar.onDerive = (node) => {
+      const type: NodeType = node.props[nodeTypeProp];
+      nodeTypes.push(type);
+      recordExpandedScope(type, node.props["name"]);
+    };
   }
 
   createParse(

@@ -1,4 +1,11 @@
+import { matchesSelector } from "@impower/sparkdown/src/compiler/syntax";
+
 export class Element {
+  protected static _revision = 0;
+  static get revision() {
+    return Element._revision;
+  }
+
   protected _parent: Element | null;
   get parent() {
     return this._parent;
@@ -24,11 +31,6 @@ export class Element {
     return this._name;
   }
 
-  /** Monotonic id-sequence per child base name. Never reuses a number even after
-   *  a child is removed, so structural ids stay collision-free under dynamic
-   *  `for`/`if` reconcile (where a new iteration is mounted before the displaced
-   *  one is destroyed). For a fresh build with no removals this is just the
-   *  positional index, so two identical (re)builds assign identical ids. */
   protected _childSeqByBase: Map<string, number> = new Map();
   nextChildIndex(base: string): number {
     const n = this._childSeqByBase.get(base) ?? 0;
@@ -63,11 +65,7 @@ export class Element {
   }
 
   isMatch(selector: string): boolean {
-    if (this.name === selector) {
-      return true;
-    }
-    const classes = selector.split(" ");
-    return classes.every((c) => this.name.split(" ").includes(c));
+    return matchesSelector(this.name, selector);
   }
 
   findChild(selector: string): Element | undefined {
@@ -89,14 +87,13 @@ export class Element {
   }
 
   appendChild(child: Element): Element {
+    Element._revision += 1;
     this._children.push(child);
     return child;
   }
 
-  /** Insert `child` immediately before sibling `before` (append if `before`
-   *  isn't a child here). Mirrors the DOM's `insertBefore` for positional
-   *  `ui/create`. */
   insertChildBefore(child: Element, before: Element | null): Element {
+    Element._revision += 1;
     const at = before ? this._children.indexOf(before) : -1;
     if (at < 0) {
       this._children.push(child);
@@ -111,18 +108,17 @@ export class Element {
     if (childIndex < 0) {
       return false;
     }
+    Element._revision += 1;
     this._children.splice(childIndex, 1);
     return true;
   }
 
-  /** Reorder an existing child to sit immediately before `before` (or to the end
-   *  when `before` is null). No-op if `child` isn't a child here. Used by keyed
-   *  `for` reconciliation to move a retained item's subtree. */
   moveChildBefore(child: Element, before: Element | null): boolean {
     const from = this._children.indexOf(child);
     if (from < 0) {
       return false;
     }
+    Element._revision += 1;
     this._children.splice(from, 1);
     const insertAt = before ? this._children.indexOf(before) : -1;
     if (insertAt < 0) {

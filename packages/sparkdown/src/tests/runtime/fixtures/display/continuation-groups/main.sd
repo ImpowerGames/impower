@@ -1,7 +1,0 @@
--> start
-
-scene start
-  HERO: A. ..
-  .. joined > After hero.
-  -> evil
-end

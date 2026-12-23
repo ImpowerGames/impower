@@ -1,33 +1,59 @@
 import type { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageConnection";
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
-import { isRunnableProgram } from "@impower/sparkdown/src/compiler/utils/programSummary";
+import { isRunnableProgram } from "@impower/sparkdown/src/compiler/workspace";
+import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { isNotification } from "@impower/jsonrpc/src/common/utils/isNotification";
 import { isRequest } from "@impower/jsonrpc/src/common/utils/isRequest";
 import { DISCONNECTED } from "@impower/spark-engine/src/game/core/classes/Connection";
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import type { StoredCheckpoint } from "@impower/spark-engine/src/game/core/classes/CheckpointStore";
 import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEncounteredRuntimeError";
-import type { DocumentLocation } from "@impower/spark-engine/src/game/core/types/DocumentLocation";
+import type { GameEnding } from "@impower/spark-engine/src/game/core/types/GameEnding";
+import type {
+  PreviewRoute,
+  RoutePin,
+  RunMenu,
+  ScriptSource,
+} from "@impower/spark-engine/src/game/core/types/PreviewRoute";
+import { SetRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
 import {
   installGameWorker,
   NoGameError,
 } from "@impower/spark-engine/src/worker/installGameWorker";
-import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/AddCompilerFileMessage";
-import { RemoveCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemoveCompilerFileMessage";
-import { SelectCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
-import { UpdateCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerFileMessage";
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
+import { RemoveCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
 import {
-  executionWatch,
-  type WatchedStory,
-} from "@impower/sparkdown/src/runtime/ExecutionWatch";
+  PreviewCompileProgramMessage,
+  type PreviewCompileProgramParams,
+} from "@impower/sparkdown/src/compiler/messages";
+import { SelectCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/messages";
+import { SetGameStartingValuesMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameStartingValuesMessage";
+import { SetStartingDisplayModeMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetStartingDisplayModeMessage";
+import { UpdateCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
+import {
+  TOP_LEVEL_START,
+  type ProgramAddress,
+} from "@impower/sparkdown/src/compiler/types";
+import type { SimulationError } from "@impower/sparkdown/src/route";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import type { ProgramVmBackend } from "@impower/sparkdown/src/program/ProgramVmBackend";
 import { installSparkdownWorker } from "@impower/sparkdown/src/worker/installSparkdownWorker";
+import { InspectDefinitionMessage } from "@impower/sparkdown/src/compiler/messages";
+import { EditDefinitionMessage } from "@impower/sparkdown/src/compiler/messages";
+import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
+import { RenderSynthMessage, TRACK_POINTS } from "./messages/RenderSynthMessage";
+import { createDefinitionResolver } from "../../inspector/createDefinitionResolver";
 import { profile } from "../../utils/profile";
 import { compiledElsewhere } from "../../utils/compiledElsewhere";
 import { programIdentity } from "../../utils/programIdentity";
-import { planPreviewHint, type PreviewHintState } from "../utils/previewHint";
+import { editedLines } from "../utils/editedLines";
+import {
+  planPreviewCompileHint,
+  planPreviewHint,
+  predictedBatches,
+  type PreviewHintItems,
+  type PreviewHintState,
+} from "../utils/previewHint";
 import { workerBeatOnly, type StandingDisplay } from "./classifyDisplay";
 import { displayPreviewFrom, type DisplayPath } from "./displayPreviewFrom";
 import {
@@ -38,11 +64,14 @@ import {
 import { PreviewHintMessage } from "./messages/PreviewHintMessage";
 import { ConnectPlayMessage } from "./messages/ConnectPlayMessage";
 import {
+  NO_BEAT_REFUSAL,
+  OUTSIDE_EVERY_SCENE_REFUSAL,
   PlayMessage,
   type PlayParams,
   type PlayResult,
 } from "./messages/PlayMessage";
 import { ProgramHeldMessage } from "./messages/ProgramHeldMessage";
+import { SetPreviewAudioMessage } from "./messages/SetPreviewAudioMessage";
 import { StartPlayMessage } from "./messages/StartPlayMessage";
 import { WorkerBusyMessage } from "./messages/WorkerBusyMessage";
 import {
@@ -50,50 +79,95 @@ import {
   type StopPlayParams,
   type StopPlayResult,
 } from "./messages/StopPlayMessage";
+import { LastRunMessage } from "./messages/LastRunMessage";
+import { EditSaveMessage } from "./messages/EditSaveMessage";
+import { SaveHereMessage } from "./messages/SaveHereMessage";
+import { SaveRefusalsMessage } from "./messages/SaveRefusalsMessage";
+import { PlayableSaveMessage } from "./messages/PlayableSaveMessage";
+import { SaveListingMessage } from "./messages/SaveListingMessage";
+import { SaveStartingValuesMessage } from "./messages/SaveStartingValuesMessage";
 import { putAtStartPoint } from "./putAtStartPoint";
+import { spansHold, startRefusalAt } from "../utils/startRefusal";
 import { planRouteForSelection, routeGameTo } from "./planRouteForSelection";
 import {
   RouteSearchLog,
+  type RouteSearchOutcome,
   type RouteSearchReportTarget,
 } from "./RouteSearchLog";
 import { searchRouteFor } from "./searchRouteTo";
 import { watchExecution } from "./watchExecution";
 
-/** A program the worker's game can display, and what the route searches run
- *  in it established. */
 interface DisplayableProgram {
   id: string;
   program: SparkProgram;
-  /** Its own: a search run in one program says nothing about another. The
-   *  newest real program's is `routeSearches`, whose searches the compiler
-   *  remembers the choices of; no other program's are remembered. */
   log: RouteSearchLog;
+  speculative?: true;
 }
 
-/**
- * Everything the Game Preview's worker does: the player's compiler, the game
- * that plans and replays the route to the author's line on every compile and
- * selection and displays the stopped preview (`player/displayPreview`), and
- * PLAY's game, which runs beside it (`player/play`). The page holds only each
- * program's summary and no game.
- */
-export function installPlayerWorker(connection: MessageConnection) {
+interface HintedSelection {
+  textDocument: { uri: string };
+  selectedRange: { start: { line: number } };
+}
+
+type StartPoint = { file: string; line: number; address?: ProgramAddress };
+
+const PLAY_SAVES = { saveHistory: 1, savesSceneEntries: true };
+
+export function installPlayerWorker(connection: MessageConnection, vmBackend?: ProgramVmBackend) {
   const player = {
-    /** How PLAY's game is put at its start point. */
     putAtStartPoint,
-    /** The identities of the programs the worker keeps to display, which
-     *  stay bounded however long the author browses and edits. */
     keptPrograms: (): string[] => [...displayable.keys()],
-    /** How the last display that went through to the game went (#657). */
     lastDisplayPath: (): DisplayPath | undefined => lastPath,
   };
-  // The warm-up is planned before the compiler handles the selection, which
-  // can recompile the real documents first, so the fetches start as soon as
-  // the selection arrives. Registered before the compiler's own listener,
-  // which the connection calls in the order they were added.
   let lastHint: PreviewHintState | undefined;
+  const resolveDefinition = createDefinitionResolver(() => gameState.game, vmBackend);
   connection.addEventListener("message", (e: MessageEvent) => {
     const message = e.data;
+    if (InspectDefinitionMessage.isRequest(message)) {
+      connection.sendResponse(message, () => {
+        const programs = [...displayable.values()].reverse()
+          .filter((entry) => !entry.speculative)
+          .map((entry) => entry.program);
+        if (latestCompile) programs.unshift(latestCompile);
+        const displayed = displayedId && displayable.get(displayedId);
+        if (displayed && !displayed.speculative) programs.unshift(displayed.program);
+        const held = heldId && displayable.get(heldId);
+        const owner = held && !held.speculative ? held.program : undefined;
+        if (owner) programs.unshift(owner);
+        const choices = owner && Object.hasOwn(owner.scripts, message.params.uri)
+          ? [...programs.filter(program => program.uri === owner.uri), ...programs.filter(program => program.uri !== owner.uri)]
+          : programs;
+        return compiler.inspectDefinition(message.params, choices, resolveDefinition);
+      });
+      return;
+    }
+    if (EditDefinitionMessage.isRequest(message)) {
+      connection.sendResponse(message, () => compiler.editDefinition(message.params));
+      return;
+    }
+    if (RenderSynthMessage.isRequest(message)) {
+      const { synth, sampleRate } = message.params;
+      let buffer: ReturnType<typeof renderSynthOneShot>;
+      try {
+        buffer = renderSynthOneShot(synth, sampleRate);
+      } catch (error) {
+        connection.sendResponse(message, () => { throw error; });
+        return;
+      }
+      const samples = buffer.soundBuffer;
+      const count = Math.min(TRACK_POINTS, buffer.length);
+      const sampleTrack = (track: Float32Array) =>
+        Array.from({ length: count }, (_, index) =>
+          track[Math.floor(index * (track.length - 1) / Math.max(1, count - 1))] ?? 0,
+        );
+      connection.sendResponse(message, {
+        samples,
+        sampleRate,
+        envelope: sampleTrack(buffer.volumeBuffer),
+        pitch: sampleTrack(buffer.pitchBuffer),
+      }, [samples.buffer]);
+      return;
+    }
     if (!message) {
       return;
     }
@@ -102,80 +176,58 @@ export function installPlayerWorker(connection: MessageConnection) {
       UpdateCompilerFileMessage.type.is(message) ||
       RemoveCompilerFileMessage.type.is(message)
     ) {
-      // A changed asset has a new signature, so every url resolved for it
-      // before is dead; the next selection asks for its window again.
-      lastHint = undefined;
+      forgetHint();
+      gameState.running?.module.assets.forgetPrediction();
       return;
     }
     if (SelectCompilerDocumentMessage.type.is(message)) {
       sendPreviewHint(message.params);
     }
+    if (
+      PreviewCompileProgramMessage.type.isRequest(message) &&
+      !gameState.running
+    ) {
+      sendPreviewCompileHint(message.params);
+    }
+    if (
+      SetGameStartingValuesMessage.type.isRequest(message) ||
+      SetStartingDisplayModeMessage.type.isRequest(message)
+    ) {
+      routeSearches.forget();
+      for (const entry of displayable.values()) {
+        entry.log.forget();
+      }
+      displayedId = undefined;
+    }
   });
 
-  const compilerState = installSparkdownWorker(connection, {
-    summarize: true,
-  });
-  const gameState = installGameWorker(connection);
+  const compilerState = installSparkdownWorker(connection, { summarize: true, vmBackend });
+  const gameState = installGameWorker(connection, vmBackend);
   const compiler = compilerState.compiler;
 
-  // P5: the PLAYER's compiler seeds the builtins prelude into the program
-  // (source-injection), so the engine can source `define` context from the
-  // live `__def` tables (runtime inheritance: authored `as animation` inherits
-  // the builtin `timing`, etc.). This is the player's OWN compiler instance —
-  // the editor's LSP diagnostics compiler is separate and stays unseeded, so
-  // keystroke latency is unaffected. configure() merges, so later editor
-  // configures (files, startFrom, …) leave this flag set.
-  //
-  // The compiler builds statement chunks and the games run them on the
-  // program engine, for every host of this worker: the web editor, the VS
-  // Code game webview and the player app (docs/engine/binary-program.md,
-  // section 9).
   compiler.configure({
     seedBuiltinsIntoStory: true,
   });
 
-  // The record of what the last route search in the real program the game
-  // holds established, and the rule for when that is safe to reuse. See
-  // RouteSearchLog for why neither a checkpoint's existence nor the checkpoint
-  // store's newest entry is evidence on its own. Each program a compile gives
-  // the game starts a new one.
+  const source: ScriptSource = {
+    lineText: (uri, line) => compiler.documents.get(uri)?.getLineText(line),
+    structure: (uri) => compiler.structureOf(uri),
+  };
+  gameState.scriptLineText = source.lineText;
+
   let routeSearches = new RouteSearchLog();
 
-  /** Plan a route to the address `to` and replay it for the real program.
-   *  Every search here records its checkpoint as the value the game holds,
-   *  which a display loads in place, and whose full save is written only for
-   *  PLAY's game (#1758). */
+  let routePins: RoutePin[] = [];
+
   const searchRealRouteTo = (game: Game, to: ProgramAddress) =>
     searchRouteFor(game, to, routeSearches, {
-      config: compiler.config,
       profilerId: compiler.profilerId,
+      source,
     });
 
-  // ---- The programs the game can display ----------------------------------
-  //
-  // The page names what it wants displayed and the game shows it from the
-  // program compiled for it: every real program the page can still name,
-  // which PLAY names too; the two newest suggestions, since the page asks
-  // for one after the next may have compiled; the suggestion the page
-  // shows, which a return to it displays again without compiling; the one
-  // displayed last, which the page takes as shown once its display answers;
-  // and the one the newest display asks for, from when its request arrives;
-  // the two newest real programs compiled for a script the point they route
-  // to is not in, which the game is not given but the page can still take
-  // (see `compiler/didCompile`); and the real program the page last said it
-  // holds. The worker keeps each of their programs, whose statement chunks stay as
-  // they were built, and the program the game holds, which the game runs
-  // until it is given another. Whatever nothing keeps is let go each time
-  // that changes: after a compile, a preview compile, a program the page
-  // takes, a display, PLAY, and a selection that gives the game the real
-  // program back.
   const displayable = new Map<string, DisplayableProgram>();
+  let latestCompile: SparkProgram | undefined;
   let canonicalId: string | undefined;
-  // The real programs the page can still name, oldest first: the last it
-  // named, by taking it or in a display or PLAY, and each compiled after it.
-  // Their summaries reach the page in the order they compiled, so it can
-  // come to hold any of those, and never again one compiled before the last
-  // it named.
   const nameableRealIds: string[] = [];
   const newestSuggestionIds: string[] = [];
   const newestElsewhereIds: string[] = [];
@@ -184,8 +236,6 @@ export function installPlayerWorker(connection: MessageConnection) {
   let requestedId: string | undefined;
   let heldId: string | undefined;
 
-  /** The page names `id` as the real program it holds, so none compiled
-   *  before it can be named again. */
   const pageHolds = (id: string | undefined) => {
     if (id) {
       heldId = id;
@@ -218,11 +268,6 @@ export function installPlayerWorker(connection: MessageConnection) {
     }
   };
 
-  // Counts what is done to the game outside a display: a program given to it
-  // in place, which cancels whatever it was previewing, and a route replayed
-  // on it, which changes the state a display under way reads. Either
-  // supersedes the display, however it came: a compile, a suggestion, a
-  // selection, a return to the real program, or PLAY taking the program.
   let gameTouches = 0;
   const updateGameProgram = (game: Game, program: SparkProgram) => {
     gameTouches += 1;
@@ -231,52 +276,36 @@ export function installPlayerWorker(connection: MessageConnection) {
     profile("end", compiler.profilerId + " " + "game/update");
   };
 
+  let previewAudio = false;
+
   const createOrUpdateGame = (program: SparkProgram) => {
     const profilerId = compiler.profilerId;
+    if (!gameState.hasStartingValues() && compiler.config.startingValues) {
+      gameState.setStartingValues(compiler.config.startingValues);
+    }
     if (!gameState.game) {
       profile("start", profilerId + " " + "game/create");
-      // Built with what the editor has asked of the preview's debugger so
-      // far.
       gameState.game = gameState.createGame({ program });
+      gameState.game.setRoutePins(routePins);
+      gameState.game.setPreviewAudio(previewAudio);
       profile("end", profilerId + " " + "game/create");
     } else if (gameState.game.program !== program) {
-      // A compile that changed nothing serves the program the game already
-      // holds, which needs no giving again.
       updateGameProgram(gameState.game, program);
     }
     return gameState.game;
   };
 
-  /** The point the preview's game was last asked to route to or display,
-   *  which the execution watch reports when a route or a display does not
-   *  yield: the page must not ask for it again (#679). */
   let routingTo: { file: string; line: number } | null = null;
 
   compiler.addEventListener("compiler/didCompile", (params) => {
+    latestCompile = params.program;
     if (params.program.startFrom) {
-      // A compile routes to the point compiles route to from now on, as a
-      // selection does (`rememberStartFrom` below): the workspace answers the
-      // selection an edit leaves itself, so that point reaches the compiler
-      // only with the edit's compile (#1881). A compile sent without a point
-      // was given this one.
       compiler.config.startFrom = params.program.startFrom;
     }
     if (
       params.produced &&
       compiledElsewhere(params.program, params.program.startFrom)
     ) {
-      // Compiled for a script the point it routes to is not in. The game
-      // keeps the program it holds, so the display under way is not taken
-      // over: on a cold start in VS Code a compile of each open script would
-      // otherwise cancel the first display, and the page, which does not take
-      // such a program, would never ask for it again (#1874). The program is
-      // still kept for the page to name: the page judges by its own preview
-      // point, which a selection the author did not make leaves where it was
-      // while the point here moves, so it can take a program judged
-      // elsewhere here. A display or PLAY that names it gives it to the game.
-      // Only the two newest are kept, and the one the page holds: the page
-      // need never take one of them, so none waits for the page to name a
-      // later program before it goes, as the real programs it can name do.
       const entry: DisplayableProgram = {
         id: programIdentity(params.program)!,
         program: params.program,
@@ -289,8 +318,6 @@ export function installPlayerWorker(connection: MessageConnection) {
         }
       }
       if (!displayable.has(entry.id)) {
-        // A compile that changed nothing serves a program already kept,
-        // whose log stays.
         retain(entry);
       }
       releaseUnneeded();
@@ -298,18 +325,9 @@ export function installPlayerWorker(connection: MessageConnection) {
     }
     routingTo = params.program.startFrom ?? null;
     if (!params.produced) {
-      // A compile that produced no program that runs, which is one that
-      // threw, leaves the game and the page with the program before it,
-      // whose searches still describe it.
       return;
     }
-    // Whatever the last search established was established against the OLD
-    // program, so nothing from before this
-    // compile may be reported for the new one. The old log stays with the old
-    // program, which the page can still ask to display until it has taken
-    // this one.
     routeSearches = new RouteSearchLog();
-    // The route below is replayed on the game.
     gameTouches += 1;
     const game = createOrUpdateGame(params.program);
     const entry: DisplayableProgram = {
@@ -324,36 +342,24 @@ export function installPlayerWorker(connection: MessageConnection) {
     retain(entry);
     releaseUnneeded();
 
-    // Plan and simulate route
     if (params.program.startFrom) {
       profile("start", compiler.profilerId + " " + "game/setStartFrom");
-      // The route ends at the beat the preview shows: a line's last beat.
       game.setStartFrom(params.program.startFrom, "last");
       profile("end", compiler.profilerId + " " + "game/setStartFrom");
       const to = game.startAddress;
       if (to != null) {
         searchRealRouteTo(game, to);
-        // Augment with what the search established about this start point.
-        // The checkpoint stays in the log as a value: the answer to the page
-        // leaves it out (`installSparkdownWorker`), and the display and PLAY
-        // read it there.
         routeSearches.report(params, to);
       }
     }
   });
 
-  // A preview compile answers one autocomplete suggestion. The game takes the
-  // hypothetical program so the route to the author's line is replayed in it,
-  // as it is for a real edit; the compiler recompiles the real documents
-  // before the next selection is routed against this game (see
-  // `selectDocument`).
   compiler.addEventListener("compiler/didPreviewCompile", (params) => {
     routingTo = params.startFrom;
     const profilerId = compiler.profilerId;
     if (!params.produced) {
       return;
     }
-    // The route below is replayed on the game.
     gameTouches += 1;
     const game = createOrUpdateGame(params.program);
     const log = new RouteSearchLog();
@@ -362,17 +368,14 @@ export function installPlayerWorker(connection: MessageConnection) {
     profile("end", profilerId + " " + "game/setStartFrom");
     const to = game.startAddress;
     if (to != null) {
-      searchRouteFor(game, to, log, {
-        config: compiler.config,
-        profilerId,
-        remember: false,
-      });
+      searchRouteFor(game, to, log, { profilerId, source });
       log.report(params, to);
     }
     const entry: DisplayableProgram = {
       id: programIdentity(params.program)!,
       program: params.program,
       log,
+      speculative: true,
     };
     newestSuggestionIds.push(entry.id);
     if (newestSuggestionIds.length > 2) {
@@ -393,16 +396,9 @@ export function installPlayerWorker(connection: MessageConnection) {
       file: params.textDocument.uri,
       line: params.selectedRange.start.line,
     };
-    // PLAY's game shares this thread, so while it runs the game above is
-    // left as it is and the selection replays no route (see
-    // `planRouteForSelection`).
     const running = gameState.running != null;
     if (!running) {
-      // The selection's route is replayed on the game.
       gameTouches += 1;
-      // A selection is routed against the real program. The game can be
-      // holding a suggestion it displayed again from its kept program, with
-      // no compile since to give it the real one back.
       const kept = canonicalId ? displayable.get(canonicalId) : undefined;
       if (kept && gameState.game && gameState.game.program !== kept.program) {
         createOrUpdateGame(kept.program);
@@ -421,16 +417,36 @@ export function installPlayerWorker(connection: MessageConnection) {
     });
   });
 
-  // ---- The scene warm-up --------------------------------------------------
+  let hintedSelection: HintedSelection | undefined;
+  let hintedCursor: string | undefined;
 
-  const sendPreviewHint = (params: {
-    textDocument: { uri: string };
-    selectedRange: { start: { line: number } };
-  }) => {
+  const sendHint = ({ cursor, predicted }: PreviewHintItems) => {
+    const cursorList = JSON.stringify(cursor);
+    const replaces =
+      predicted != null &&
+      (gameState.game?.module.assets.acceptHint(predictedBatches(predicted)) ??
+        true);
+    if (cursorList === hintedCursor && !replaces) {
+      return;
+    }
+    hintedCursor = cursorList;
+    connection.sendNotification(PreviewHintMessage.type, {
+      cursor,
+      predicted: replaces ? predicted : null,
+    });
+  };
+
+  const forgetHint = () => {
+    lastHint = undefined;
+    hintedCursor = undefined;
+    gameState.game?.module.assets.forgetPrediction();
+  };
+
+  const sendPreviewHint = (params: HintedSelection) => {
     try {
       const canonical = canonicalId ? displayable.get(canonicalId) : undefined;
       const program = canonical?.program;
-      if (!program?.sceneAssets) {
+      if (!program?.sceneAssets || gameState.running) {
         return;
       }
       const plan = planPreviewHint(
@@ -438,43 +454,49 @@ export function installPlayerWorker(connection: MessageConnection) {
         params.textDocument.uri,
         params.selectedRange.start.line,
         lastHint,
+        previewAudio,
       );
       if (!plan) {
         return;
       }
       lastHint = plan.state;
-      connection.sendNotification(PreviewHintMessage.type, {
-        cursor: plan.cursor,
-        near: plan.near,
-        rest: plan.rest,
-      });
+      hintedSelection = params;
+      sendHint(plan);
     } catch (e) {
-      // A hint is an optimization; it must never take the selection down.
       console.warn("Could not prefetch the selected scene's images:", e);
     }
   };
 
-  // ---- The display --------------------------------------------------------
+  const sendPreviewCompileHint = (params: PreviewCompileProgramParams) => {
+    try {
+      const program = canonicalId
+        ? displayable.get(canonicalId)?.program
+        : undefined;
+      const document = compiler.documents.get(params.textDocument.uri);
+      if (!program || document?.version !== params.textDocument.version) {
+        return;
+      }
+      const cursor = planPreviewCompileHint(
+        program,
+        params.textDocument.uri,
+        editedLines(document, params.contentChanges),
+        previewAudio,
+      );
+      if (cursor.length > 0) {
+        sendHint({ cursor, predicted: null });
+      }
+    } catch (e) {
+      console.warn("Could not prefetch the suggestion's images:", e);
+    }
+  };
 
   let displays = 0;
 
-  /** The display the page shows, once it went up whole (#657); gone while
-   *  one is under way, when one is taken over, and while PLAY holds the
-   *  page. */
   let standing: StandingDisplay | undefined;
   let lastPath: DisplayPath | undefined;
 
-  /** What the step the display under way runs raises, which its answer
-   *  carries with what the route raised, so the page reports the preview's
-   *  run whole rather than hearing part of it before it knows the display is
-   *  the one it shows. */
   let displayErrors: SimulationError[] | undefined;
 
-  // Everything the game sends while it displays goes to the page, and
-  // nothing while PLAY's game runs: the page shows that game alone, and a
-  // stream from this one would supersede it there. A request it makes then
-  // is answered here, as the page answers one it will not act on, so
-  // nothing the game does waits for an answer that will not come.
   const sendToPage = (message: Message, transfer?: ArrayBuffer[]) => {
     const game = gameState.game;
     if (!game || (!isRequest(message) && !isNotification(message))) {
@@ -502,23 +524,38 @@ export function installPlayerWorker(connection: MessageConnection) {
     connection.postMessage(message, transfer);
   };
 
-  /** What a route search established about a point, as the display and
-   *  PLAY read it. */
   type RouteReport = {
     checkpoint?: string | StoredCheckpoint;
     simulatedAddress?: ProgramAddress | null;
     simulatedProgramId?: string;
     simulationFailure?: any;
     simulationErrors?: SimulationError[];
+    shownFrom?: { file: string; line: number };
+    shownAddress?: ProgramAddress;
+    route?: PreviewRoute;
+    menus?: RunMenu[];
+    ending?: GameEnding;
   };
 
-  /** The route to `point`'s `beat` in `entry`, with the game holding the
-   *  entry's program: the search its log already holds for that path, or one
-   *  run now. */
+  const reportOf = (
+    log: RouteSearchLog,
+    to: ProgramAddress | null | undefined,
+  ): RouteReport => {
+    const report: RouteSearchReportTarget = {};
+    log.report(report, to);
+    return {
+      ...report,
+      checkpoint: log.checkpointFor(to),
+      route: log.outcomeFor(to)?.route,
+      menus: log.outcomeFor(to)?.menus,
+      ending: log.outcomeFor(to)?.ending ?? undefined,
+    };
+  };
+
   const routeTo = (
     game: Game,
     entry: DisplayableProgram,
-    point: { file: string; line: number },
+    point: StartPoint,
     beat: "first" | "last",
   ): RouteReport => {
     const to = routeGameTo(
@@ -526,19 +563,88 @@ export function installPlayerWorker(connection: MessageConnection) {
       point,
       beat,
       entry.log,
-      (searched, address) =>
-        searchRouteFor(searched, address, entry.log, {
-          config: compiler.config,
-          profilerId: compiler.profilerId,
-          remember: entry.log === routeSearches,
-        }),
+      searchIn(entry),
       compiler.profilerId,
     );
-    const report: RouteSearchReportTarget = {};
-    entry.log.report(report, to);
-    // The checkpoint as the log holds it, which `report` passes on only as a
-    // full save.
-    return { ...report, checkpoint: entry.log.checkpointFor(to) };
+    const outcome = entry.log.outcomeFor(to);
+    const shown =
+      outcome && !outcome.reachedTarget && !outcome.checkpoint
+        ? jumpedShownRoute(game, entry, outcome)
+        : undefined;
+    if (!shown) {
+      return reportOf(entry.log, to);
+    }
+    const log = new RouteSearchLog();
+    log.record(shown.outcome);
+    return {
+      ...reportOf(log, shown.outcome.address),
+      ending: undefined,
+      shownFrom: shown.point,
+      shownAddress: shown.outcome.address,
+    };
+  };
+
+  const searchIn =
+    (entry: DisplayableProgram) =>
+    (searched: Game, address: ProgramAddress) =>
+      searchRouteFor(searched, address, entry.log, {
+        profilerId: compiler.profilerId,
+        source,
+      });
+
+  const jumpedShownRoute = (
+    game: Game,
+    entry: DisplayableProgram,
+    outcome: RouteSearchOutcome,
+  ): RouteSearchOutcome["shown"] => {
+    if (outcome.jumpShows !== undefined) {
+      return outcome.shown;
+    }
+    const to = outcome.address;
+    const keep = (shown: RouteSearchOutcome["shown"], jumpShows: boolean) => {
+      entry.log.record({ ...outcome, jumpShows, shown });
+      return shown;
+    };
+    if (to === TOP_LEVEL_START || game.jumpShowsBeat(to)) {
+      return keep(undefined, true);
+    }
+    const locator = programLocator(entry.program);
+    const at = locator.locationOf(to);
+    const scene = locator.sceneAt(to);
+    if (!at) {
+      return keep(undefined, false);
+    }
+    const tried = new Set<ProgramAddress>([to]);
+    for (let line = at.startLine - 1; line >= 0; line -= 1) {
+      const address = locator.addressAt(at.uri, line, { beat: "last" });
+      if (address == null || tried.has(address)) {
+        continue;
+      }
+      tried.add(address);
+      const location = locator.locationOf(address);
+      if (!location || location.startLine > line) {
+        continue;
+      }
+      if (locator.sceneAt(address) !== scene) {
+        break;
+      }
+      if (!game.jumpShowsBeat(address)) {
+        continue;
+      }
+      const point = { file: at.uri, line };
+      const reached = entry.log.outcomeFor(
+        routeGameTo(
+          game,
+          point,
+          "last",
+          entry.log,
+          searchIn(entry),
+          compiler.profilerId,
+        ),
+      );
+      return keep(reached ? { point, outcome: reached } : undefined, false);
+    }
+    return keep(undefined, false);
   };
 
   const display = async (
@@ -550,12 +656,6 @@ export function installPlayerWorker(connection: MessageConnection) {
       shownSuggestionId = params.keep;
     }
     pageHolds(params.real);
-    // A held arrow key sends one display per selection, and working one out
-    // is a route replay, about a second of it on a long script. Let the
-    // requests the page has already sent arrive before taking any of this
-    // one's on: one that a newer request replaced while it waited its turn
-    // answers at once, so the newest is worked out after the display under
-    // way rather than after all of them (#680).
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     if (display !== displays) {
       return { displayed: false };
@@ -564,14 +664,14 @@ export function installPlayerWorker(connection: MessageConnection) {
     let fresh = params.fresh === true;
     for (;;) {
       const entry = displayable.get(params.program);
-      // Before any compile has given the game a program, the page can still
-      // name one compiled elsewhere (see `compiler/didCompile`), which builds
-      // the game.
       const game = entry
         ? (gameState.game ?? createOrUpdateGame(entry.program))
         : undefined;
       if (!entry || !game) {
         return { displayed: false, missing: true };
+      }
+      if (params.fresh) {
+        game.module.audio.forgetHeard();
       }
       const programChanged =
         fresh || displayedId !== entry.id || game.program !== entry.program;
@@ -579,22 +679,33 @@ export function installPlayerWorker(connection: MessageConnection) {
         updateGameProgram(game, entry.program);
       }
       const touches = gameTouches;
-      const route = routeTo(
-        game,
-        entry,
-        { file: params.file, line: params.line },
-        "last",
-      );
+      const shown = previewPoint(entry.program, {
+        file: params.file,
+        line: params.line,
+      });
+      if (!shown) {
+        displayedId = entry.id;
+        standing = undefined;
+        lastPath = undefined;
+        releaseUnneeded();
+        const displayed = await game.previewNothing(
+          sendToPage,
+          () => display !== displays || gameState.game !== game,
+        );
+        return {
+          displayed,
+          beatRefusal: OUTSIDE_EVERY_SCENE_REFUSAL,
+          shownBeatDescription: null,
+        };
+      }
+      const route = routeTo(game, entry, shown.point, shown.beat);
       displayedId = entry.id;
       releaseUnneeded();
       const stepErrors: SimulationError[] = [];
       displayErrors = stepErrors;
-      // Read before the display changes what the page shows; gone until
-      // this display goes up whole (#657).
       const beatOnly = workerBeatOnly(standing, {
         game,
         fresh,
-        speculative: params.speculative,
         checkpoint: route.checkpoint,
       });
       standing = undefined;
@@ -602,12 +713,20 @@ export function installPlayerWorker(connection: MessageConnection) {
       const displaying = displayPreviewFrom(game, {
         program: entry.program,
         programChanged,
-        file: params.file,
-        line: params.line,
+        file: shown.point.file,
+        line: shown.point.line,
+        address: shown.point.address,
+        relocate: (from) =>
+          startPoint(entry.program, { file: from.file, line: from.line }, "last")
+            ?.point ?? from,
         speculative: params.speculative,
         checkpoint: route.checkpoint,
         simulationFailure: route.simulationFailure,
+        route: route.route,
+        ending: route.ending,
+        runFrom: route.shownAddress,
         beatOnly,
+        playId: params.playId,
         onPath: (taken) => {
           path = taken;
         },
@@ -632,24 +751,26 @@ export function installPlayerWorker(connection: MessageConnection) {
         gameTouches !== touches &&
         programIdentity(game.program) === params.program
       ) {
-        // Something done to the game took the display over while the game
-        // still holds a program with the identity the page asked for: a
-        // compile of unchanged documents, as a selection makes after a
-        // suggestion, or a route replayed on it. The page has nothing newer to
-        // ask for, so the display runs again, in full, from the program the
-        // game now holds.
         fresh = true;
         continue;
       }
       const taken: DisplayPath | undefined = path;
       lastPath = taken;
       if (displayed) {
-        standing = { game, speculative: params.speculative };
+        standing = { game };
       }
       return displayed
         ? {
             displayed,
             errors: [...(route.simulationErrors ?? []), ...stepErrors],
+            ...(game.previewEnding ? { ending: game.previewEnding } : {}),
+            ...(params.playId != null ? { playing: game.playingBeat } : {}),
+            ...(game.previewShowsBeat
+              ? game.previewedAddress != null
+                ? { shownAddress: game.previewedAddress }
+                : {}
+              : { beatRefusal: NO_BEAT_REFUSAL }),
+            shownBeatDescription: game.previewShownDescription,
             ...(taken
               ? taken.beatOnly
                 ? { path: "beat" as const }
@@ -660,33 +781,19 @@ export function installPlayerWorker(connection: MessageConnection) {
     }
   };
 
-  // ---- PLAY ---------------------------------------------------------------
-  //
-  // PLAY's game is built beside the game above, with its own engine over the
-  // program's statement chunks, which no later compile changes. While it
-  // runs, the page shows it, hears from it and debugs it, and the game above
-  // sends the page nothing (`sendToPage`) and replays no route for a
-  // selection.
-
-  /** PLAY's game while it runs, with the run the page knows it by, a
-   *  settlement that STOP answers everything still waiting on it with, and
-   *  the channel it sends the page its stream on once connected. */
   let current:
     | {
         run: number;
         game: Game;
+        prefix: RunMenu[];
         stopped: Promise<void>;
         stop: () => void;
         channel?: BroadcastChannel;
       }
     | undefined;
   let runs = 0;
+  let lastRun: RunMenu[] = [];
 
-  /** Where PLAY's game `running` sends the page what it shows, while it
-   *  is the one that runs: a game STOP ended cannot write into the next
-   *  run's stream. It goes on the page's `channel` rather than the
-   *  connection, which Chromium holds after input (`WorkerGameLink`). No
-   *  game message carries a transfer, which a channel cannot take. */
   const sendFromPlay =
     (running: Game, channel: BroadcastChannel) => (message: Message) => {
       if (
@@ -698,18 +805,12 @@ export function installPlayerWorker(connection: MessageConnection) {
       channel.postMessage(message);
     };
 
-  /** Build PLAY's game for the program the page names, at the start point
-   *  along the route to it. Taking the program supersedes a display under
-   *  way. */
   const play = (params: PlayParams): PlayResult => {
     displays += 1;
-    // PLAY's game takes the page: the next display connects in full.
     standing = undefined;
     routingTo = params.startFrom ?? null;
     pageHolds(params.program);
     const entry = displayable.get(params.program);
-    // As a display does, PLAY builds the game from a program compiled
-    // elsewhere when no compile has given it one.
     const game = entry
       ? (gameState.game ?? createOrUpdateGame(entry.program))
       : undefined;
@@ -717,31 +818,49 @@ export function installPlayerWorker(connection: MessageConnection) {
       return { built: false };
     }
     stopPlay({});
-    // PLAY's game runs the program's statement chunks, which stay as they
-    // were built however many compiles follow.
+    game.stopBeatPlay();
     const program = entry.program;
     if (game.program !== entry.program) {
       updateGameProgram(game, entry.program);
     }
-    // PLAY from a line starts at its first beat (#721).
-    const route: RouteReport = params.startFrom
-      ? routeTo(game, entry, params.startFrom, "first")
+    if (params.save !== undefined) {
+      return playSave(game, program, params.save);
+    }
+    const refusal = params.startFrom
+      ? startRefusalAt(program, params.startFrom)
+      : null;
+    if (refusal) {
+      return {
+        built: true,
+        compiled: isRunnableProgram(program),
+        refusal,
+      };
+    }
+    const start = params.startFrom
+      ? startPoint(program, params.startFrom, "first")
+      : undefined;
+    const route: RouteReport = start
+      ? routeTo(game, entry, start.point, start.beat)
       : {};
+    lastRun = [];
     releaseUnneeded();
     profile("start", compiler.profilerId + " " + "play/create");
     const running = gameState.createGame({
       program,
       startFrom: params.startFrom,
       restarted: params.restarted,
+      ...PLAY_SAVES,
     });
+    running.setRoutePins(routePins);
     profile("end", compiler.profilerId + " " + "play/create");
+    if (route.shownFrom) {
+      running.setStartFrom(route.shownFrom, "last");
+    } else if (start && start.point !== params.startFrom) {
+      running.setStartFrom(start.point, start.beat);
+    }
     const errors = player.putAtStartPoint(
       running,
-      params.simulationOptions,
       {
-        // PLAY's game is a game of its own, whose story loads the route's
-        // checkpoint from its full save, written here by the game that ran
-        // the route, which holds the program it ran it in.
         checkpoint:
           typeof route.checkpoint === "object"
             ? (game.checkpointJson(route.checkpoint) ?? undefined)
@@ -753,36 +872,175 @@ export function installPlayerWorker(connection: MessageConnection) {
       },
       compiler.profilerId,
     );
-    gameState.running = running;
-    let stop!: () => void;
-    const stopped = new Promise<void>((resolve) => (stop = resolve));
-    current = { run: ++runs, game: running, stopped, stop };
     return {
       built: true,
       compiled: isRunnableProgram(program),
-      run: current.run,
+      run: beginRun(running, route.menus ?? []),
       errors,
     };
   };
 
-  /** End PLAY's game, answering where it last executed: the run the page
-   *  names, or whichever runs when it names none. A run already replaced is
-   *  left alone. */
+  const beginRun = (running: Game, prefix: RunMenu[]): number => {
+    gameState.running = running;
+    running.module.assets.forgetPrediction();
+    let stop!: () => void;
+    const stopped = new Promise<void>((resolve) => (stop = resolve));
+    const run = ++runs;
+    current = { run, game: running, prefix, stopped, stop };
+    return run;
+  };
+
+  const playSave = (
+    game: Game,
+    program: SparkProgram,
+    save: string,
+  ): PlayResult => {
+    const compiled = isRunnableProgram(program);
+    const refusal = game.saveRefusal(save);
+    if (refusal) {
+      return { built: true, compiled, refusal };
+    }
+    lastRun = [];
+    releaseUnneeded();
+    const running = gameState.createGame({
+      program,
+      ...PLAY_SAVES,
+    });
+    if (!running.loadToResume(save)) {
+      running.destroy();
+      return { built: true, compiled, refusal: "The save could not be loaded." };
+    }
+    return { built: true, compiled, run: beginRun(running, []), errors: [] };
+  };
+
+  const startPoint = (
+    program: SparkProgram,
+    point: StartPoint,
+    beat: "first" | "last",
+  ): { point: StartPoint; beat: "first" | "last" } | undefined =>
+    spansHold(program.sceneSpans, point)
+      ? startPointInScene(program, point, beat)
+      : undefined;
+
+  let lastScenePoint: { scene: string; offset: number } | undefined;
+
+  const sceneHeaderOf = (program: SparkProgram, scene: string) => {
+    const location = program.sceneLocations?.[scene];
+    const file = location ? Object.keys(program.scripts)[location[0]] : undefined;
+    return location && file ? { file, line: location[1] } : undefined;
+  };
+
+  const sceneNameAt = (program: SparkProgram, point: StartPoint) => {
+    const span = (program.sceneSpans?.[point.file] ?? []).find(
+      ([header, last]) => header <= point.line && point.line <= last,
+    );
+    return span
+      ? Object.keys(program.sceneLocations ?? {}).find((scene) => {
+          const header = sceneHeaderOf(program, scene);
+          return header?.file === point.file && header.line === span[0];
+        })
+      : undefined;
+  };
+
+  const previewPoint = (
+    program: SparkProgram,
+    point: StartPoint,
+  ): { point: StartPoint; beat: "first" | "last" } | undefined => {
+    const shown = startPoint(program, point, "last");
+    if (shown) {
+      const scene = sceneNameAt(program, point);
+      const header = scene ? sceneHeaderOf(program, scene) : undefined;
+      lastScenePoint =
+        scene && header ? { scene, offset: point.line - header.line } : undefined;
+      return shown;
+    }
+    if (!spansHold(program.uiSpans, point)) {
+      return undefined;
+    }
+    const kept = lastScenePoint
+      ? sceneHeaderOf(program, lastScenePoint.scene)
+      : undefined;
+    const keptPoint =
+      kept && lastScenePoint
+        ? { file: kept.file, line: kept.line + lastScenePoint.offset }
+        : undefined;
+    if (keptPoint && sceneNameAt(program, keptPoint) === lastScenePoint?.scene) {
+      return startPointInScene(program, keptPoint, "last");
+    }
+    const start = sceneHeaderOf(program, "start");
+    return start ? startPointInScene(program, start, "last") : undefined;
+  };
+
+  const startPointInScene = (
+    program: SparkProgram,
+    point: StartPoint,
+    beat: "first" | "last",
+  ): { point: StartPoint; beat: "first" | "last" } => {
+    const locator = programLocator(program);
+    const ends = program.flowEnds?.[point.file] ?? [];
+    const closed = ends.find(([, end]) => end === point.line);
+    if (!closed && locator.addressAt(point.file, point.line, { beat }) != null) {
+      return { point, beat };
+    }
+    const lineAbove = (
+      from: number,
+      floor: number,
+      skipped: readonly (readonly [number, number])[],
+    ) => {
+      for (let line = from; line > floor; line -= 1) {
+        if (skipped.some(([header, end]) => header <= line && line <= end)) {
+          continue;
+        }
+        const closedAbove = ends.find(
+          ([header, end]) =>
+            end === line &&
+            !ends.some(([h, e]) => h < header && end < e),
+        );
+        if (closedAbove) {
+          return startPointInScene(program, { file: point.file, line }, "last");
+        }
+        const address = locator.addressAt(point.file, line, { beat: "last" });
+        const location = locator.locationOf(address);
+        if (location && location.startLine <= line) {
+          return { point: { file: point.file, line }, beat: "last" as const };
+        }
+      }
+      return undefined;
+    };
+    if (closed) {
+      const [header] = closed;
+      const address = program.chunks?.flowEndAddress(point.file, header);
+      if (address !== undefined) {
+        return { point: { ...point, address }, beat: "last" };
+      }
+      const nested = ends.filter(([h, e]) => h > header && e < point.line);
+      const own = lineAbove(point.line - 1, header, nested);
+      if (own) {
+        return own;
+      }
+    }
+    const scene = (program.sceneSpans?.[point.file] ?? []).find(
+      ([header, last]) => header <= point.line && point.line <= last,
+    );
+    return lineAbove(point.line - 1, scene ? scene[0] - 1 : -1, []) ?? { point, beat };
+  };
+
   const stopPlay = (params: StopPlayParams): StopPlayResult => {
     const ending = current;
     if (!ending || (params.run != null && params.run !== ending.run)) {
       return { location: null };
     }
     const location = ending.game.getLastExecutedDocumentLocation();
+    lastRun = ending.game.runMenus(ending.prefix);
     current = undefined;
     gameState.running = undefined;
+    forgetHint();
     ending.game.destroy();
     ending.channel?.close();
     ending.stop();
-    return { location };
+    return { location, choices: lastRun.length };
   };
 
-  /** PLAY's game for the run the page names, if it still runs. */
   const runningAs = (run: number) => {
     if (!current || current.run !== run) {
       throw new NoGameError();
@@ -790,55 +1048,19 @@ export function installPlayerWorker(connection: MessageConnection) {
     return current;
   };
 
-  // ---- The execution watch -----------------------------------------------
-  //
-  // Everything above runs on this one thread, so a story that never yields
-  // (a loop that does not end, in a preview's route or in PLAY's game)
-  // leaves every request the page sends unanswered, STOP's among them. The
-  // page cannot hear that from silence, which a long compile shares; it hears
-  // it from these notices, which only a story running without a break sends,
-  // and restarts the worker (`WorkerWatchdog`, #679).
-
-  /** The program `story` runs, as far as the worker can tell. */
-  const programOf = (story: WatchedStory): SparkProgram | undefined => {
-    for (const game of [gameState.running, gameState.game]) {
-      if (game && (game.story as unknown) === story) {
-        return game.program;
-      }
-    }
-    return canonicalId ? displayable.get(canonicalId)?.program : undefined;
-  };
-
-  executionWatch.listener = watchExecution({
+  const busy = watchExecution<{ game: Game; at: ProgramAddress | null }>({
     now: () => performance.now(),
     afterYield: (callback) => queueMicrotask(callback),
-    notice: (story, busyMs) => {
-      let location: DocumentLocation | null = null;
-      try {
-        const program = programOf(story);
-        if (program) {
-          location = Game.storyLocation(story as never, program);
-        }
-        // A story that stands nowhere (the program engine's, once its flow
-        // has ended) is placed where its game last ran.
-        location ??=
-          [gameState.running, gameState.game]
-            .find((game) => game && (game.story as unknown) === story)
-            ?.getLastExecutedDocumentLocation() ?? null;
-      } catch (e) {
-        // Where it is matters less than that it is still running.
-        console.warn("Could not locate the running story:", e);
-      }
-      const playing =
-        gameState.running != null &&
-        (gameState.running.story as unknown) === story;
+    notice: ({ game, at }, busyMs) => {
       connection.sendNotification(WorkerBusyMessage.type, {
         busyMs: Math.round(busyMs),
-        location,
-        routingTo: playing ? null : routingTo,
+        location:
+          game.documentLocationOf(at) ?? game.getLastExecutedDocumentLocation(),
+        routingTo: gameState.running === game ? null : routingTo,
       });
     },
   });
+  gameState.systemConfiguration.progress = (game, at) => busy({ game, at });
 
   connection.addEventListener("message", (e: MessageEvent) => {
     const message = e.data;
@@ -850,6 +1072,17 @@ export function installPlayerWorker(connection: MessageConnection) {
       connection.sendResponse(message, () => play(message.params));
       return;
     }
+    if (SetPreviewAudioMessage.type.isRequest(message)) {
+      connection.sendResponse(message, () => {
+        previewAudio = message.params.enabled;
+        if (hintedSelection) {
+          sendPreviewHint(hintedSelection);
+        }
+        gameState.game?.setPreviewAudio(previewAudio);
+        return {};
+      });
+      return;
+    }
     if (ConnectPlayMessage.type.isRequest(message)) {
       connection.sendResponse(message, async () => {
         const running = runningAs(message.params.run);
@@ -857,35 +1090,128 @@ export function installPlayerWorker(connection: MessageConnection) {
         running.channel?.close();
         const channel = new BroadcastChannel(message.params.channel);
         running.channel = channel;
-        // A game STOP ends while it connects never finishes its restore:
-        // what the page answers from then on is not delivered to it.
-        await Promise.race([
-          game.connect(sendFromPlay(game, channel)),
-          stopped,
+        const connected = await Promise.race([
+          game.connect(sendFromPlay(game, channel), { holdForFirstBeat: true }).then(() => true),
+          stopped.then(() => false),
         ]);
+        if (connected) {
+          game.module.ui.sweepReconcile();
+        }
         return {};
       });
       return;
     }
     if (StartPlayMessage.type.isRequest(message)) {
       connection.sendResponse(message, () => {
-        const { run, paused, seconds } = message.params;
+        const { run, paused } = message.params;
         const { game } = runningAs(run);
-        // Before its first frame, so a game the editor paused while PLAY
-        // started never runs a frame unpaused.
         if (paused) {
           game.pause();
         }
         game.start();
-        if (seconds) {
-          game.skip(seconds);
-        }
         return {};
+      });
+      return;
+    }
+    if (LastRunMessage.type.isRequest(message)) {
+      connection.sendResponse(message, () => {
+        const game = gameState.game;
+        return {
+          run:
+            game && !gameState.running && lastRun.length > 0
+              ? game.runMeetings(lastRun)
+              : null,
+        };
       });
       return;
     }
     if (StopPlayMessage.type.isRequest(message)) {
       connection.sendResponse(message, () => stopPlay(message.params));
+      return;
+    }
+    if (SaveHereMessage.type.isRequest(message)) {
+      connection.sendResponse(message, () => ({
+        save: runningAs(message.params.run).game.saveHere(),
+      }));
+      return;
+    }
+    if (SaveRefusalsMessage.type.isRequest(message)) {
+      connection.sendResponse(message, () => {
+        const game = gameState.game;
+        if (!game) {
+          throw new NoGameError();
+        }
+        const refusals: Record<string, string> = {};
+        for (const { id, data } of message.params.saves) {
+          const refusal = game.saveRefusal(data);
+          if (refusal) {
+            refusals[id] = refusal;
+          }
+        }
+        return { refusals };
+      });
+      return;
+    }
+    if (SaveListingMessage.type.isRequest(message)) {
+      connection.sendResponse(message, () => {
+        const game = gameState.game;
+        if (!game) {
+          throw new NoGameError();
+        }
+        return {
+          listed: game.saveListing(
+            message.params.save,
+            message.params.start,
+            message.params.keep,
+          ),
+        };
+      });
+      return;
+    }
+    if (SaveStartingValuesMessage.type.isRequest(message)) {
+      connection.sendResponse(message, () => {
+        const game = gameState.game;
+        if (!game) {
+          throw new NoGameError();
+        }
+        return { values: game.saveStartingValuesOf(message.params.save, message.params.start) };
+      });
+      return;
+    }
+    if (EditSaveMessage.type.isRequest(message)) {
+      connection.sendResponse(message, () => {
+        const game = gameState.game;
+        if (!game) {
+          throw new NoGameError();
+        }
+        return { save: game.editSave(message.params.save, message.params.key, message.params.value) };
+      });
+      return;
+    }
+    if (PlayableSaveMessage.type.isRequest(message)) {
+      connection.sendResponse(message, () => {
+        const game = gameState.game;
+        if (!game) {
+          throw new NoGameError();
+        }
+        return { save: game.playableSave(message.params.save) };
+      });
+      return;
+    }
+    if (SetRoutePinsMessage.type.isRequest(message)) {
+      connection.sendResponse(message, () => {
+        routePins = message.params.pins;
+        gameState.game?.setRoutePins(routePins);
+        for (const entry of displayable.values()) {
+          entry.log = new RouteSearchLog();
+        }
+        routeSearches =
+          (canonicalId && displayable.get(canonicalId)?.log) ||
+          new RouteSearchLog();
+        displayedId = undefined;
+        standing = undefined;
+        return {};
+      });
       return;
     }
     if (ProgramHeldMessage.type.isRequest(message)) {

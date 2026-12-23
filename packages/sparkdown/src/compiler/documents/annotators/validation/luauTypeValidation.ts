@@ -1,0 +1,385 @@
+import type { SyntaxNode } from "@lezer/common";
+import { TYPE_NAME_EXTRA_QUALIFIER } from "../../../lower/luau/lineContinuation";
+import { authoredIslandEnd, nextSignificantToken } from "../../../lower/validation/validateAssignmentValue";
+import { firstDescendant } from "../../../syntax/cstTraversal";
+import { ownAssignmentOperation, VARIABLE_DEFINITION_CONTENT_NAMES } from "../../../syntax/declarations";
+import { isTrivia, soleVariableName } from "../../../syntax/luauTreeHelpers";
+import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../../syntax/ruleNames";
+import { isReadLuau, loweredExpressionOf, RESERVED } from "../../../typecheck/bridge/LuauUnitNodes";
+import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
+import {
+  checkerReadsOnToInHost,
+  endOfTokenBefore,
+  inPureLuau,
+  lineBreakEnd,
+  LUAU_NON_TYPE_KEYWORDS,
+  luauTokenAfter,
+  luauTokenAt,
+  MISSING_EXPRESSION,
+  MISSING_TYPE,
+  missingTypeEnd,
+  startBeforeBlockComments,
+  STRAY_OPTIONAL,
+  tokenAfterTrivia,
+  type LuauValidationHost,
+} from "./luauScanContext";
+
+const LUAU_TYPE_END_BEFORE_OPTIONAL = /(?:[\w)}"'`?]|[^-]>)$/;
+const HEADER_METHOD_COLON_NAMES: SparkdownNodeName[] = ["LuauLoopHeaderMethodColon", "LuauIfHeaderMethodColon"];
+const HEADER_METHOD_COLONS = nodeNameSet(HEADER_METHOD_COLON_NAMES);
+const METHOD_RECEIVERS = nodeNameSet([
+  "LuauAccessPath",
+  "LuauParenthetical",
+  "LuauChainedFunctionCall",
+  "LuauChainedPropertyAccess",
+]);
+const TYPE_ERROR_TOKENS = nodeNameSet([
+  "LuauTypeStrayOptionalOperator",
+  "LuauTypeStrayColon",
+  "LuauTypeAnnotationMissingType",
+  ...HEADER_METHOD_COLON_NAMES,
+  "LuauTypeBinaryOperatorMissingType",
+  "LuauFunctionReturnMissingType",
+  "LuauTargetTypeCastOperator",
+  "LuauTypeOptionalOperator",
+]);
+const MISSING_TYPE_NODES = nodeNameSet([
+  "LuauTypeAnnotationMissingType",
+  ...HEADER_METHOD_COLON_NAMES,
+  "LuauTypeBinaryOperatorMissingType",
+  "LuauFunctionReturnMissingType",
+]);
+const DECLARATION_COMMA = nodeNameSet(["LuauCommaSeparator", "LuauCommaLineBreak"]);
+const DECLARATION_ASSIGNMENT = nodeNameSet(["LuauAssignmentOperation"]);
+const EMPTY_AT_END_OPERATIONS = nodeNameSet(["LuauTypeAnnotationOperation", "LuauFunctionReturnType"]);
+const TYPE_COLON_BEGINS = nodeNameSet(["LuauTypeAnnotationOperator_begin", "LuauFunctionReturnType_begin"]);
+const LUAU_TYPE_LITERAL = nodeNameSet(["LuauTypeLiteral"]);
+
+const MISSING_METHOD_NAME = "Expected identifier when parsing method name";
+const TARGET_TYPECAST = "Expected identifier when parsing expression, got '::'";
+const MISSING_VARIABLE_NAME = "Expected identifier when parsing variable name";
+const NAME_ON_LATER_LINE =
+  "Expected identifier after '.' on the same line\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line";
+
+function backtickLexeme(text: string): string {
+  return /^`(?:[^`{\\\r\n]|\\.)*[`{]?/.exec(text)?.[0] ?? "";
+}
+
+function followsForBinding(node: SyntaxNode): boolean {
+  let path = node.prevSibling;
+  while (path && isTrivia(path)) path = path.prevSibling;
+  if (!path || !isExplicitRuleName(path.name, "LuauAccessPath") || path.parent?.name !== "LuauForCondition_content") {
+    return false;
+  }
+  const content = findExplicitChild(path, `${path.name}_content`);
+  const part = content?.firstChild;
+  let after = part?.nextSibling;
+  while (after && isTrivia(after)) after = after.nextSibling;
+  if (!part || !isExplicitRuleName(part.name, "LuauAccessPart") || after) return false;
+  for (let before = path.prevSibling; before; before = before.prevSibling) {
+    if (before.name === "LuauInKeyword" || isExplicitRuleName(before.name, "LuauAssignmentOperation")) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function followsMethodReceiver(node: SyntaxNode): boolean {
+  let value: SyntaxNode | null = node.prevSibling;
+  while (value && isTrivia(value)) value = value.prevSibling;
+  while (value) {
+    if (METHOD_RECEIVERS.has(value.name)) return true;
+    let last = value.lastChild;
+    while (last && isTrivia(last)) last = last.prevSibling;
+    value = last;
+  }
+  return false;
+}
+
+function isMethodColon(node: SyntaxNode): boolean {
+  if (HEADER_METHOD_COLONS.has(node.name)) return true;
+  const part = node.parent;
+  if (!part || !isExplicitRuleName(part.name, "LuauAccessPart")) return false;
+  let path: SyntaxNode | null = part.parent;
+  while (path && !isExplicitRuleName(path.name, "LuauAccessPath")) path = path.parent;
+  if (!path || path.parent?.name !== "LuauForCondition_content") return true;
+  if (!part.prevSibling || !isExplicitRuleName(part.prevSibling.name, "LuauAccessPart") || part.prevSibling.prevSibling) {
+    return true;
+  }
+  for (let before = path.prevSibling; before; before = before.prevSibling) {
+    if (before.name === "LuauInKeyword" || isExplicitRuleName(before.name, "LuauAssignmentOperation")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function declarationTargetBefore(node: SyntaxNode): SyntaxNode | null | undefined {
+  let before: SyntaxNode | null = null;
+  for (let sibling = node.prevSibling; sibling; sibling = sibling.prevSibling) {
+    if (
+      DECLARATION_ASSIGNMENT.has(sibling.name) ||
+      (isExplicitRuleName(sibling.name, "LuauVariableAssignment") && ownAssignmentOperation(sibling))
+    ) {
+      return undefined;
+    }
+    if (!before && !isTrivia(sibling)) before = sibling;
+  }
+  return before;
+}
+
+function validateMissingTypeOrMethodColon(
+  host: LuauValidationHost,
+  nodeRef: SparkdownSyntaxNodeRef,
+  checkerReportsType: boolean,
+): void {
+  if (HEADER_METHOD_COLONS.has(nodeRef.name) && (inPureLuau(host, nodeRef.node) || !followsMethodReceiver(nodeRef.node))) {
+    return;
+  }
+  const methodColon = isMethodColon(nodeRef.node);
+  const authoredEnd = methodColon ? authoredIslandEnd(nodeRef.node, host.documentText()) : undefined;
+  if (
+    checkerReportsType &&
+    (!methodColon || checkerReadsOnToInHost(host, nodeRef.node, luauTokenAt(host, nodeRef.to, authoredEnd)?.from))
+  ) {
+    return;
+  }
+  if (methodColon && loweredExpressionOf(nodeRef.node)) return;
+  if (!methodColon) {
+    const operator = /^\s*(->|[:|&])/.exec(host.read(nodeRef.from, nodeRef.to));
+    const from = nodeRef.from + (operator?.[0].length ?? 0);
+    const islandEnd = authoredIslandEnd(nodeRef.node, host.documentText());
+    const inIsland = islandEnd === undefined ? undefined : luauTokenAt(host, nodeRef.to, islandEnd);
+    const got =
+      inIsland === null
+        ? { text: null, to: lineBreakEnd(host, islandEnd!) }
+        : inIsland
+          ? { text: inIsland.text, to: inIsland.from + inIsland.text.length }
+          : luauTokenAfter(host, nodeRef.to);
+    if (!got) return;
+    host.error(
+      `${MISSING_TYPE}, got ${got.text == null ? "<eof>" : `'${got.text}'`}`,
+      from,
+      missingTypeEnd(host, from, got.to),
+    );
+    return;
+  }
+  const token = tokenAfterTrivia(host, nodeRef.to, authoredEnd);
+  const got = token ? luauTokenAt(host, nodeRef.to, authoredEnd) : null;
+  host.error(
+    `${MISSING_METHOD_NAME}, got ${token ? `'${token}'` : "<eof>"}`,
+    got?.from ?? nodeRef.from,
+    got ? got.from + got.text.length : nodeRef.to,
+  );
+}
+
+function validateFunctionParamTypeOp(
+  host: LuauValidationHost,
+  nodeRef: SparkdownSyntaxNodeRef,
+  operator: ":" | "::",
+): boolean {
+  if (isReadLuau(nodeRef.node, (from, to) => host.read(from, to))) return false;
+  const from = nodeRef.from + host.read(nodeRef.from, nodeRef.to).indexOf(operator);
+  let before = nodeRef.node.prevSibling;
+  while (before && isTrivia(before)) before = before.prevSibling;
+  if (!before || before.name === "LuauCommaSeparator") {
+    host.error(`${MISSING_VARIABLE_NAME}, got '${operator}'`, from, from + operator.length);
+    return true;
+  }
+  const parameters = nodeRef.node.parent!.parent;
+  if (operator === "::" && parameters) {
+    const column = parameters.from - (host.text?.lineAt(parameters.from).from ?? 0) + 1;
+    host.error(`Expected ')' (to close '(' at column ${column}), got '::'`, from, from + operator.length);
+    return true;
+  }
+  return false;
+}
+
+function validateVarDeclTypeOp(
+  host: LuauValidationHost,
+  nodeRef: SparkdownSyntaxNodeRef,
+  operator: ":" | "::",
+): boolean {
+  const from = nodeRef.from + host.read(nodeRef.from, nodeRef.to).indexOf(operator);
+  const before = declarationTargetBefore(nodeRef.node);
+  if (before === null || (before && DECLARATION_COMMA.has(before.name))) {
+    host.error(`${MISSING_VARIABLE_NAME}, got '${operator}'`, from, from + operator.length);
+    return true;
+  }
+  const comma = before && declarationTargetBefore(before);
+  if (
+    operator === "::" &&
+    before &&
+    isExplicitRuleName(before.name, "LuauAccessPath") &&
+    soleVariableName(before) &&
+    comma &&
+    DECLARATION_COMMA.has(comma.name)
+  ) {
+    host.error(TARGET_TYPECAST, from, from + operator.length);
+    return true;
+  }
+  return false;
+}
+
+function validateTypeCastOrAnnotation(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): boolean {
+  const isCast = isExplicitRuleName(nodeRef.name, "LuauTypeCastOperation");
+  const isAnnotation = isExplicitRuleName(nodeRef.name, "LuauTypeAnnotationOperation");
+  if (!isCast && !isAnnotation) return false;
+  const parentName = nodeRef.node.parent?.name ?? "";
+  const operator = isCast ? "::" : ":";
+  if (parentName === "LuauFunctionParameters_content") {
+    return validateFunctionParamTypeOp(host, nodeRef, operator);
+  }
+  if (VARIABLE_DEFINITION_CONTENT_NAMES.has(parentName)) {
+    return validateVarDeclTypeOp(host, nodeRef, operator);
+  }
+  return false;
+}
+
+function validateEmptyAtEndOperation(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): boolean {
+  if (!EMPTY_AT_END_OPERATIONS.has(nodeRef.name) || isReadLuau(nodeRef.node, (from, to) => host.read(from, to))) {
+    return false;
+  }
+  const colon = firstDescendant(nodeRef.node, TYPE_COLON_BEGINS);
+  const token = colon ? tokenAfterTrivia(host, colon.to) : undefined;
+  if (!colon || !((token && LUAU_NON_TYPE_KEYWORDS.has(token)) || !firstDescendant(nodeRef.node, LUAU_TYPE_LITERAL))) {
+    return false;
+  }
+  const from = colon.from + host.read(colon.from, colon.to).indexOf(":") + 1;
+  const got = luauTokenAfter(host, from);
+  if (!got) return true;
+  host.error(
+    `${MISSING_TYPE}, got ${got.text == null ? "<eof>" : `'${got.text}'`}`,
+    from,
+    missingTypeEnd(host, from, got.to),
+  );
+  return true;
+}
+
+function validateDanglingAccessor(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): void {
+  const got = nextSignificantToken(
+    nodeRef.node,
+    nodeRef.to,
+    (from, to) => host.read(from, to),
+    () => host.documentText(),
+    undefined,
+    host.luauCache,
+  );
+  const nameOnLaterLine =
+    got != null &&
+    /^[A-Za-z_]/.test(got.text) &&
+    !RESERVED.has(got.text) &&
+    host.read(nodeRef.to, got.from).includes("\n");
+  if (nameOnLaterLine) {
+    host.error(NAME_ON_LATER_LINE, nodeRef.to - 1, nodeRef.to);
+  } else if (!checkerReadsOnToInHost(host, nodeRef.node, got?.from)) {
+    const backtick =
+      got?.text === "`"
+        ? backtickLexeme(host.read(got.from, host.text?.lineAt(got.from).to ?? got.from))
+        : undefined;
+    const finished = backtick !== undefined && backtick.length > 1 && /[`{]$/.test(backtick);
+    const description =
+      got == null ? "<eof>" : backtick !== undefined ? (finished ? backtick : "malformed string") : `'${got.text}'`;
+    const length = backtick !== undefined ? backtick.length : (got?.text.length ?? 0);
+    host.error(`Expected identifier, got ${description}`, got?.from ?? nodeRef.to - 1, got ? got.from + length : nodeRef.to);
+  }
+}
+
+function validateSimpleTypeToken(
+  host: LuauValidationHost,
+  nodeRef: SparkdownSyntaxNodeRef,
+  checkerReportsType: boolean,
+): boolean {
+  if (nodeRef.name === "LuauTypeStrayOptionalOperator") {
+    if (!checkerReportsType) host.error(STRAY_OPTIONAL, endOfTokenBefore(host, nodeRef.from), nodeRef.to);
+    return true;
+  }
+  if (nodeRef.name === "LuauTypeStrayColon") {
+    if (!checkerReportsType) {
+      const colon = findExplicitChild(nodeRef.node, "LuauTypeStrayColon_c1")!;
+      host.error(`${MISSING_TYPE}, got '${host.read(colon.from, colon.to)}'`, endOfTokenBefore(host, colon.from), colon.to);
+    }
+    return true;
+  }
+  if (nodeRef.name === "LuauTargetTypeCastOperator") {
+    if (!checkerReportsType) host.error(TARGET_TYPECAST, nodeRef.from, nodeRef.to);
+    return true;
+  }
+  if (nodeRef.name === "LuauTypeAnnotationOperator") {
+    let previous = nodeRef.node.prevSibling;
+    while (previous && isTrivia(previous)) previous = previous.prevSibling;
+    if (previous?.name === "LuauTypeAnnotationOperator") {
+      const colonEnd = (node: SyntaxNode) => node.from + host.read(node.from, node.to).indexOf(":") + 1;
+      host.error(`${MISSING_TYPE}, got ':'`, colonEnd(previous), colonEnd(nodeRef.node));
+      return true;
+    }
+    return false;
+  }
+  if (nodeRef.name === "LuauTypeOptionalOperator" && !checkerReportsType) {
+    const operator = findExplicitChild(nodeRef.node, "LuauTypeOptionalOperator_c2")!;
+    const before = startBeforeBlockComments(host, operator.from);
+    if (before !== null && !LUAU_TYPE_END_BEFORE_OPTIONAL.test(host.read(Math.max(0, before - 2), before))) {
+      host.error(STRAY_OPTIONAL, endOfTokenBefore(host, operator.from), operator.to);
+    }
+    return true;
+  }
+  return false;
+}
+
+function validateMissingOperand(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): void {
+  const lineStart = host.text?.lineAt(nodeRef.from).from ?? nodeRef.from;
+  const afterAnnotationColon = /(?:^|[^:]):\s*$/.test(host.read(lineStart, nodeRef.from));
+  const authoredEnd = authoredIslandEnd(nodeRef.node, host.documentText());
+  const got = luauTokenAt(host, nodeRef.to, authoredEnd);
+  if (afterAnnotationColon || checkerReadsOnToInHost(host, nodeRef.node, got?.from)) return;
+  const eof = authoredEnd === undefined ? undefined : { from: authoredEnd, to: lineBreakEnd(host, authoredEnd) };
+  host.error(
+    `${MISSING_EXPRESSION}, got ${got ? `'${got.text}'` : "<eof>"}`,
+    got?.from ?? eof?.from ?? nodeRef.from,
+    got ? got.from + got.text.length : (eof?.to ?? nodeRef.to),
+  );
+}
+
+function validateKeywordMethodName(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): void {
+  if (inPureLuau(host, nodeRef.node) || loweredExpressionOf(nodeRef.node)) return;
+  const accessor = nodeRef.node.parent?.parent;
+  if (
+    accessor &&
+    isExplicitRuleName(accessor.name, "LuauExpressionKeywordMethodAccessor") &&
+    (followsForBinding(accessor) || !followsMethodReceiver(accessor))
+  ) {
+    return;
+  }
+  host.error(`${MISSING_METHOD_NAME}, got '${host.read(nodeRef.from, nodeRef.to)}'`, nodeRef.from, nodeRef.to);
+}
+
+export function validateLuauTypeAndAccess(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): boolean {
+  const checkerReportsType = TYPE_ERROR_TOKENS.has(nodeRef.name) && isReadLuau(nodeRef.node, (from, to) => host.read(from, to));
+  if (validateSimpleTypeToken(host, nodeRef, checkerReportsType)) return true;
+  if (isExplicitRuleName(nodeRef.name, "LuauOperatorMissingOperand")) {
+    validateMissingOperand(host, nodeRef);
+    return true;
+  }
+  if (nodeRef.name === "LuauKeywordMethodName") {
+    validateKeywordMethodName(host, nodeRef);
+    return true;
+  }
+  if (MISSING_TYPE_NODES.has(nodeRef.name)) {
+    validateMissingTypeOrMethodColon(host, nodeRef, checkerReportsType);
+    return true;
+  }
+  if (validateTypeCastOrAnnotation(host, nodeRef)) return true;
+  if (validateEmptyAtEndOperation(host, nodeRef)) return true;
+  if (nodeRef.name === "LuauDanglingAccessor") {
+    validateDanglingAccessor(host, nodeRef);
+    return true;
+  }
+  if (nodeRef.name === "LuauTypeNameExtraQualifier" || isExplicitRuleName(nodeRef.name, "LuauTypeNameExtraQualifierContinuation")) {
+    const to = isExplicitRuleName(nodeRef.name, "LuauTypeNameExtraQualifierContinuation")
+      ? nodeRef.from + host.read(nodeRef.from, nodeRef.to).trimEnd().length
+      : nodeRef.to;
+    host.error(TYPE_NAME_EXTRA_QUALIFIER, nodeRef.from, to);
+    return true;
+  }
+  return false;
+}

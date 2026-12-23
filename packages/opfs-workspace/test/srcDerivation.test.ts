@@ -1,22 +1,9 @@
+import { getResourcePathFromUrl } from "@impower/sparkdown/src/workspace/utils/resourceUrl";
 import { describe, expect, it } from "vitest";
 import { getPathFromUri } from "../src/utils/getPathFromUri";
 import { getSrcFromUri } from "../src/utils/getSrcFromUri";
 import { getUriFromPath } from "../src/utils/getUriFromPath";
 
-// AREA 6: Asset src derivation + service-worker path resolution.
-//
-// `getSrcFromUri` IS importable (opfs-workspace util). The service worker
-// (impower-dev/src/workers/sw.ts) is a ServiceWorker entry with top-level
-// `self.addEventListener(...)` and no exports, so its `splitPath` and the
-// `url.pathname.replace(RESOURCE_PROTOCOL, "")` path-derivation are replicated
-// verbatim below. The contract under test: an asset uri maps to a
-// `/file:/<path>` URL whose pathname round-trips back to the SAME OPFS location
-// (the path segments getFileHandleByPath would walk), including for nested
-// paths.
-
-const RESOURCE_PROTOCOL = "/file:/"; // sw.ts + getSrcFromUri
-
-// --- replicated verbatim from impower-dev/src/workers/sw.ts ---
 function splitPath(path: string) {
   return path
     .split("/")
@@ -24,14 +11,30 @@ function splitPath(path: string) {
     .filter(Boolean);
 }
 
-// handleLocalAssetRequest derives the OPFS path from the request URL like this:
 function pathFromRequestUrl(requestUrl: string) {
-  const url = new URL(requestUrl);
-  return url.pathname.replace(RESOURCE_PROTOCOL, "");
+  return getResourcePathFromUrl(new URL(requestUrl));
 }
-// --- end replication ---
 
 const ORIGIN = "https://example.test";
+
+describe("asset src round-trip through the browser's URL parse", () => {
+  it.each([
+    ["ASCII", "local/assets/Backdrops/beach.png"],
+    ["non-ASCII", "local/assets/Backdrops/café.png"],
+    ["non-ASCII folder", "local/assets/Fonds/été/plage.png"],
+    ["space", "local/assets/Backdrops/my pic.png"],
+    ["percent sign", "local/assets/Backdrops/100% done.png"],
+    ["percent escape lookalike", "local/assets/Backdrops/caf%C3%A9.png"],
+    ["plus sign", "local/assets/Sounds/a+b.mp3"],
+    ["question mark and hash", "local/assets/Backdrops/what?#1.png"],
+    ["nested folders", "local/assets/Portraits/cast/hero/smile.png"],
+  ])("%s: %s", (_label, path) => {
+    const src = getSrcFromUri(getUriFromPath(path)) + "?v=1-2";
+    const requested = new URL(src, ORIGIN);
+    expect(getResourcePathFromUrl(requested)).toBe(path);
+    expect(getResourcePathFromUrl(requested.href)).toBe(path);
+  });
+});
 
 describe("getSrcFromUri", () => {
   it("maps a flat asset uri to a /file:/ resource URL", () => {
@@ -48,7 +51,7 @@ describe("getSrcFromUri", () => {
 describe("service-worker path round-trip", () => {
   it("recovers the OPFS path from a flat asset src", () => {
     const uri = "file://proj/logo.png";
-    const src = getSrcFromUri(uri); // what the FileData.src points at
+    const src = getSrcFromUri(uri);
     const path = pathFromRequestUrl(ORIGIN + src);
     expect(path).toBe(getPathFromUri(uri));
   });
@@ -71,7 +74,6 @@ describe("service-worker path round-trip", () => {
     const uri = "file://proj/images/ui/btn.png";
     const src = getSrcFromUri(uri);
     const path = pathFromRequestUrl(ORIGIN + src);
-    // getFileHandleByPath pops the filename and walks the parent dirs.
     expect(splitPath(path)).toEqual(["proj", "images", "ui", "btn.png"]);
   });
 

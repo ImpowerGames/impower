@@ -1,0 +1,15 @@
+define --[[ note ]] style.banner {
+  color = "red"
+}
+
+view --[[ note ]] hud {
+  text "hi"
+}
+
+component --[[ note ]] card {
+  text "card"
+}
+
+scene start
+  The rain stops on the rooftop.
+end

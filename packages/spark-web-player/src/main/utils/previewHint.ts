@@ -1,169 +1,227 @@
-import { assetsBuiltinDefinitions } from "@impower/spark-engine/src/game/modules/assets/assetsBuiltinDefinitions";
+import { type PredictedBatch } from "@impower/spark-engine/src/game/modules/assets/pins/AssetPinCoordinator";
+import { resolvedAudioItems } from "@impower/spark-engine/src/game/modules/assets/resolve/AssetItemResolver";
 import { type AssetItem } from "@impower/spark-engine/src/game/modules/assets/types/AssetItem";
+import { itemsByLine } from "@impower/spark-engine/src/game/modules/assets/utils/itemsByLine";
+import {
+  loads,
+  shownIndex,
+} from "@impower/spark-engine/src/game/modules/assets/utils/loadingBeats";
 import {
   beatIndexIn,
-  previewWindow,
-} from "@impower/spark-engine/src/game/modules/assets/utils/previewWindow";
-import { type SceneBeat } from "@impower/sparkdown/src/compiler/types/SceneAssets";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
-import { resolveImageSrcs } from "./resolveImageSrcs";
+  predictedBeats,
+} from "@impower/spark-engine/src/game/modules/assets/utils/predictedBeats";
+import { AudioAssetCatalog } from "@impower/spark-engine/src/game/modules/audio/catalog/AudioAssetCatalog";
+import {
+  createSceneAssetCapture,
+  type SceneBeat,
+} from "@impower/sparkdown/src/compiler/types";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
+import { sharedSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
+import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
+import { readDirectiveNode } from "@impower/sparkdown/src/compiler/syntax";
+import { scanCompiledDirective } from "@impower/sparkdown/src/compiler/syntax";
+import { sortFilteredName } from "@impower/sparkdown/src/compiler/syntax";
+import { compileDirective } from "@impower/sparkdown/src/display/storyParts";
+import { resolveImageItems } from "./resolveImageItems";
 
-/**
- * How many beats the hint guesses a preview at the cursor writes: the beat
- * at or before the cursor and the one after it. The engine's gate is exact,
- * since the preview runs the beat and waits for the pictures it flushed
- * before it writes them; the hint is issued before the route is even
- * planned, when nothing can run, so it guesses. A hint's loads hold express slots the gate then finds taken, so a
- * guess too wide costs the gate the concurrency the lane exists to give it,
- * while one too narrow costs the overlap the hint exists for. Two image
- * lines in a row is the common shape that displays together; a third is
- * more often the next scrub's, and the window covers it at its own priority.
- */
-export const HINT_BEATS = 2;
-
-/** Where the cursor last was, as far as the hint is concerned. */
 export interface PreviewHintState {
   uri: string;
   version: number | undefined;
-  scene: string;
+  scene: string | undefined;
   beat: number;
-  line: number;
-  /** The beat the last window was centred on, in this scene. */
-  nearBeat: number;
+  audio: boolean;
 }
 
-/** What the page asks the cache for after a cursor move. */
-export interface PreviewHintPlan {
-  state: PreviewHintState;
-  /** The hint's guess at what a preview at the cursor writes: the express lane. */
+export interface PreviewPrediction {
+  next: AssetItem[];
+  scene: AssetItem[];
+  successors: AssetItem[];
+  lines: { next: number[]; scene: number[]; successors: number[] };
+}
+
+export interface PreviewHintItems {
   cursor: AssetItem[];
-  /** The window around the cursor, at the window's priority; empty while
-   *  the cursor stays inside half of the last window sent. */
-  near: AssetItem[];
-  /** The rest of the scene at background priority; only when the cursor
-   *  entered a scene it was not in. */
-  rest: AssetItem[] | null;
+  predicted: PreviewPrediction | null;
 }
 
-/** The slice of the cache a plan is applied to. */
+export interface PreviewHintPlan extends PreviewHintItems {
+  state: PreviewHintState;
+}
+
 export interface PreviewHintCache {
   hint(items: AssetItem[]): void;
-  prefetch(items: AssetItem[], priority: 2 | 3): void;
+  predict(
+    items: AssetItem[],
+    priority: 1 | 2 | 3,
+    replace: boolean,
+    lines?: number[],
+  ): void;
 }
 
-/** The program's `predict_distance`, as the engine will read it. */
 export const predictDistanceOf = (program: SparkProgram): number => {
-  const authored = (program.context as Record<string, any> | undefined)?.[
+  const value = (program.context as Record<string, any> | undefined)?.[
     "config"
   ]?.["assets"]?.["predict_distance"];
-  return typeof authored === "number" &&
-    Number.isFinite(authored) &&
-    authored >= 0
-    ? authored
-    : assetsBuiltinDefinitions().config.assets.predict_distance;
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? value
+    : 0;
 };
 
-/**
- * Plan the page's cursor hint, the prefetch issued the moment the cursor
- * lands and before the route to it is planned, so the fetches overlap the
- * planning. Returns nothing for the same line of the same program. Within
- * one program, the same beat asks for nothing again; after a recompile the
- * same beat asks for its own pictures again (an edit may have changed them)
- * and nothing else. The window is resolved when the cursor moves more than
- * half its reach from where the last one was centred, and the rest of the
- * scene once per scene entered: resolving every name in a long scene costs
- * tens of milliseconds on the thread that paints the preview. A cursor the
- * program cannot place, or one inside a function, hints nothing, as the
- * engine gates nothing for it.
- */
+const resolveAudioItems = (
+  context: SparkProgram["context"],
+  names: readonly string[],
+): AssetItem[] =>
+  resolvedAudioItems(
+    new AudioAssetCatalog(() => context).resolveLoadParams("sound", [
+      ...new Set(names.filter((name) => name && name !== "none")),
+    ]),
+  );
+
 export function planPreviewHint(
   program: SparkProgram,
   uri: string,
   line: number,
   last: PreviewHintState | undefined,
+  audio: boolean,
 ): PreviewHintPlan | null {
   const sceneAssets = program.sceneAssets;
   if (!sceneAssets) {
     return null;
   }
-  const sameProgram =
-    last != null &&
-    last.uri === uri &&
-    last.version !== undefined &&
-    last.version === program.version;
-  if (sameProgram && last!.line === line) {
-    return null;
-  }
   const locator = programLocator(program);
   const address = locator.addressAt(uri, line, { beat: "last" });
-  const scene = locator.sceneAt(address) ?? "0";
-  const entry = sceneAssets[scene];
-  const known = locator.locationOf(address) !== undefined;
-  const beat =
-    entry && known
-      ? Math.max(0, beatIndexIn(entry.beats, locator, address))
-      : 0;
-  const sameScene = last != null && last.uri === uri && last.scene === scene;
-  const sameBeat = sameScene && last!.beat === beat;
-  const state: PreviewHintState = {
-    uri,
-    version: program.version,
-    scene,
-    beat,
-    line,
-    nearBeat: sameScene ? last!.nearBeat : beat,
-  };
-  const nothing = { state, cursor: [], near: [], rest: null };
-  if (!entry || !known || entry.kind === "function") {
-    return nothing;
+  const named =
+    locator.locationOf(address) === undefined ? undefined : locator.sceneAt(address);
+  const entry = named === undefined ? undefined : sceneAssets[named];
+  const scene = entry && entry.kind !== "function" ? named : undefined;
+  const beats = scene === undefined ? [] : entry!.beats;
+  const shown = shownIndex(beats);
+  const at = Math.max(0, beatIndexIn(beats, locator, address));
+  const beat = shown.lastIndexOf(shown[at]!);
+  if (
+    last &&
+    last.version !== undefined &&
+    last.version === program.version &&
+    last.uri === uri &&
+    last.scene === scene &&
+    last.beat === beat &&
+    last.audio === audio
+  ) {
+    return null;
   }
-  if (sameBeat && sameProgram) {
-    return nothing;
-  }
-  const items = (names: Iterable<string>): AssetItem[] =>
-    resolveImageSrcs(program.context, [...names]).map((src) => ({
-      kind: "image" as const,
-      src,
-    }));
-  const namesOf = (beats: SceneBeat[]) => beats.flatMap((b) => b.image ?? []);
-  const cursor = items(namesOf(entry.beats.slice(beat, beat + HINT_BEATS)));
-  if (sameBeat) {
-    // A recompile with the cursor on its beat: its own pictures again, in
-    // case the edit changed them; the window and the scene stand.
-    return { state, cursor, near: [], rest: null };
-  }
-  const distance = predictDistanceOf(program);
-  const { near, rest } = previewWindow(entry, beat, distance);
-  const nearNames = new Set(namesOf(near));
-  const moved =
-    !sameScene ||
-    Math.abs(beat - last!.nearBeat) > Math.floor(distance / 2);
-  if (moved) {
-    state.nearBeat = beat;
-  }
+  const itemsOf = (chosen: readonly SceneBeat[]): AssetItem[] => [
+    ...resolveImageItems(program, chosen.flatMap((b) => b.image ?? [])),
+    ...(audio
+      ? resolveAudioItems(program.context, chosen.flatMap((b) => b.audio ?? []))
+      : []),
+  ];
+  const together = beats.filter((b, i) => shown[i] === shown[at] && loads(b));
+  const before = beats.slice(0, beat + 1).findLast(loads);
+  const ahead =
+    scene === undefined
+      ? { next: [], scene: [], successors: [] }
+      : predictedBeats(sceneAssets, scene, beat + 1, predictDistanceOf(program));
+  const [next, inScene, successors] = itemsByLine(
+    [ahead.next, ahead.scene, ahead.successors],
+    itemsOf,
+  );
   return {
-    state,
-    cursor,
-    near: moved ? items(nearNames) : [],
-    rest: sameScene
-      ? null
-      : items(namesOf(rest).filter((name) => !nearNames.has(name))),
+    state: { uri, version: program.version, scene, beat, audio },
+    cursor: itemsOf(together.length > 0 || !before ? together : [before]),
+    predicted: {
+      next: next!.items,
+      scene: inScene!.items,
+      successors: successors!.items,
+      lines: {
+        next: next!.lines,
+        scene: inScene!.lines,
+        successors: successors!.lines,
+      },
+    },
   };
 }
 
-/** Hand a plan to the cache: the cursor's beats as the hint (always, an
- *  empty hint is what retires the last one's leftovers), the window at 2,
- *  the rest of the scene at 3. */
+type PictureContext = { [type: string]: { [name: string]: any } };
+
+const withImplicitLooks = (
+  context: PictureContext,
+  names: readonly string[],
+): PictureContext => {
+  const looks: Record<string, unknown> = {};
+  for (const name of names) {
+    const [base, ...attributes] = name.split(":");
+    if (
+      attributes.length > 0 &&
+      !getContextEntry(context, "filteredimage", name)
+    ) {
+      looks[name] = {
+        $type: "filteredimage",
+        $name: name,
+        image: { $name: base },
+        attributes,
+      };
+    }
+  }
+  return Object.keys(looks).length > 0
+    ? { ...context, filteredimage: { ...context["filteredimage"], ...looks } }
+    : context;
+};
+
+export function planPreviewCompileHint(
+  program: SparkProgram,
+  uri: string,
+  lines: readonly string[],
+  audio: boolean,
+): AssetItem[] {
+  const capture = createSceneAssetCapture();
+  const parser = sharedSparkdownParser(uri);
+  for (const line of lines) {
+    const cursor = parser.parse(line).cursor();
+    do {
+      const reading = readDirectiveNode(cursor.node, (from, to) => line.slice(from, to));
+      if (reading) {
+        scanCompiledDirective(compileDirective(reading), 0, capture);
+      }
+    } while (cursor.next());
+  }
+  const names = new Set(
+    capture.beats.flatMap((beat) => beat.image ?? []).map(sortFilteredName),
+  );
+  if (!program.context) {
+    return [];
+  }
+  const context = withImplicitLooks(program.context, [...names]);
+  return [
+    ...resolveImageItems({ context, morphs: program.morphs }, names),
+    ...(audio
+      ? resolveAudioItems(
+          context,
+          capture.beats.flatMap((beat) => beat.audio ?? []),
+        )
+      : []),
+  ];
+}
+
+export const predictedBatches = ({
+  next,
+  scene,
+  successors,
+  lines,
+}: PreviewPrediction): PredictedBatch[] => [
+  { items: next, priority: 1, lines: lines.next },
+  { items: scene, priority: 2, lines: lines.scene },
+  { items: successors, priority: 3, lines: lines.successors },
+];
+
 export function applyPreviewHint(
   cache: PreviewHintCache,
-  plan: PreviewHintPlan | Omit<PreviewHintPlan, "state">,
+  { cursor, predicted }: PreviewHintItems,
 ): void {
-  cache.hint(plan.cursor);
-  if (plan.near.length > 0) {
-    cache.prefetch(plan.near, 2);
-  }
-  if (plan.rest && plan.rest.length > 0) {
-    cache.prefetch(plan.rest, 3);
+  cache.hint(cursor);
+  if (predicted) {
+    predictedBatches(predicted).forEach(({ items, priority, lines }, index) => {
+      cache.predict(items, priority, index === 0, lines);
+    });
   }
 }

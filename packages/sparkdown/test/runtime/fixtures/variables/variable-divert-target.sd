@@ -1,0 +1,13 @@
+store x = -> here
+scene start
+  -> there
+end
+
+scene there
+  -> x
+
+end
+scene here
+  Here.
+  done
+end

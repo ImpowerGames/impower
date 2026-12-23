@@ -5,18 +5,25 @@
 import { GrammarNode } from "./GrammarNode";
 import { GrammarStack } from "./GrammarStack";
 
-type CallFrame = { ruleId: string; position: number };
+export type CallFrame = { ruleId: string; position: number; scoped: boolean };
 
-/** Internal state for a {@link Grammar}. */
 export class GrammarState {
   stack: GrammarStack = new GrammarStack([
     {
       node: GrammarNode.None,
       beginCaptures: [],
+      enclosingAnchor: -1,
+      beginCapturedLineBreak: false,
     },
   ]);
 
+  anchor = -1;
+
+  protected _anchorLineStart = -1;
+
   visited: CallFrame[] = [];
+
+  enclosing: CallFrame[] = [];
 
   str: string;
 
@@ -26,17 +33,15 @@ export class GrammarState {
 
   protected _matchDepth: number = 0;
 
-  /** Start of the cached line in `str` (see {@link line}). */
   protected _lineStart = 0;
 
-  /** End of the cached line in `str`, after its line break. */
   protected _lineEnd = -1;
 
-  /** Text of the cached line, its line break included. */
   protected _lineText = "";
 
-  /** Length of `str` when the cached line was read. */
   protected _lineStrLength = -1;
+
+  protected _exhaustedAt = -1;
 
   constructor(
     str: string,
@@ -48,18 +53,20 @@ export class GrammarState {
     this.absolutePos = absolutePos;
   }
 
-  /**
-   * A state over `str`, which is part of one line, with no line break but at
-   * its end, so {@link line} reads it as that line without searching for
-   * where it starts.
-   */
-  static ofLine(str: string) {
-    const state = new GrammarState(str);
-    state._lineStart = 0;
-    state._lineEnd = str.length;
-    state._lineText = str;
-    state._lineStrLength = str.length;
-    return state;
+  resetToLine(line: string, absolutePos: number, enclosing: CallFrame[]) {
+    this.stack.close(1);
+    this.anchor = -1;
+    this._anchorLineStart = -1;
+    this.visited.length = 0;
+    this.enclosing = enclosing;
+    this.str = line;
+    this.absolutePos = absolutePos;
+    this._matchDepth = 0;
+    this._lineStart = 0;
+    this._lineEnd = line.length;
+    this._lineText = line;
+    this._lineStrLength = line.length;
+    this._exhaustedAt = -1;
   }
 
   advance() {
@@ -70,21 +77,22 @@ export class GrammarState {
     this.str += next;
   }
 
-  /**
-   * Reads the line of `str` that holds `from`, with its line break (`\r\n`,
-   * `\r` or `\n`), into {@link lineStart} and {@link lineText}. Rules match each regex against this text only, as
-   * vscode-textmate does, so no match, lookahead or lookbehind sees or
-   * consumes another line, however much of the document `str` holds.
-   * A position just after a line break starts the next line.
-   */
-  line(from: number) {
+  exhaustLineAt(at: number) {
+    this._exhaustedAt = at;
+  }
+
+  get exhaustedAt() {
+    return this._exhaustedAt;
+  }
+
+  line(at: number) {
     const str = this.str;
+    const from = at === this._exhaustedAt ? at - 1 : at;
     if (
       from >= this._lineStart &&
       (from < this._lineEnd ||
         (from === this._lineEnd &&
           (this._lineEnd === this._lineStart ||
-            // The end of `str`, on a line no break has ended yet.
             (this._lineEnd === str.length && !endsWithBreak(this._lineText))))) &&
       str.length === this._lineStrLength
     ) {
@@ -93,10 +101,10 @@ export class GrammarState {
     let start = from;
     while (start > 0) {
       const c = str.charCodeAt(start - 1);
-      if (c === 10 /* \n */) {
+      if (c === 10) {
         break;
       }
-      if (c === 13 /* \r */ && str.charCodeAt(start) !== 10) {
+      if (c === 13 && str.charCodeAt(start) !== 10) {
         break;
       }
       start--;
@@ -105,10 +113,10 @@ export class GrammarState {
     while (end < str.length) {
       const c = str.charCodeAt(end);
       end++;
-      if (c === 10 /* \n */) {
+      if (c === 10) {
         break;
       }
-      if (c === 13 /* \r */ && str.charCodeAt(end) !== 10) {
+      if (c === 13 && str.charCodeAt(end) !== 10) {
         break;
       }
     }
@@ -118,43 +126,127 @@ export class GrammarState {
     this._lineStrLength = str.length;
   }
 
-  /** Start in `str` of the line last read by {@link line}. */
   get lineStart() {
     return this._lineStart;
   }
 
-  /** Text of the line last read by {@link line}, its line break included. */
   get lineText() {
     return this._lineText;
   }
 
-  possibleStackOverflow(ruleId: string, position: number): boolean {
+  protected syncAnchor(from: number) {
+    this.line(from);
+    if (this._lineStart !== this._anchorLineStart) {
+      this._anchorLineStart = this._lineStart;
+      this.anchor = this.stack.at(-1)?.beginCapturedLineBreak
+        ? this._lineStart
+        : -1;
+    }
+  }
+
+  isAnchor(from: number) {
+    this.syncAnchor(from);
+    return this.anchor === from;
+  }
+
+  pushScope(
+    node: GrammarNode,
+    beginCaptures: string[],
+    from: number,
+    to: number,
+  ) {
+    this.syncAnchor(from);
+    this.stack.push(
+      node,
+      beginCaptures,
+      this.anchor,
+      to === this._lineEnd && endsWithBreak(this._lineText),
+    );
+    this.anchor = to;
+  }
+
+  popScope(at: number) {
+    this.syncAnchor(at);
+    const popped = this.stack.pop();
+    if (popped) {
+      this.anchor = popped.enclosingAnchor;
+    }
+    return popped;
+  }
+
+  exceedsDepth(): boolean {
     if (this.visited.length > 10000) {
       console.warn("Possible stack overflow!", this.visited);
       return true;
     }
-    const hasVisited = this.visited.some(
-      (frame) => frame.ruleId === ruleId && frame.position === position,
-    );
-    if (hasVisited) {
-      console.warn("Infinite recursion detected!", ruleId, position);
-    }
-    return hasVisited;
+    return false;
   }
 
-  enter(ruleId: string, position: number) {
-    this.visited.push({ ruleId, position });
+  possibleStackOverflow(ruleId: string, position: number): boolean {
+    if (this.exceedsDepth()) {
+      return true;
+    }
+    const visited = this.visited;
+    for (let i = visited.length - 1; i >= 0; i--) {
+      const frame = visited[i]!;
+      if (frame.position < position) {
+        return false;
+      }
+      if (frame.position === position && frame.ruleId === ruleId) {
+        console.warn("Infinite recursion detected!", ruleId, position);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  enter(ruleId: string, position: number, scoped = false) {
+    this.visited.push({ ruleId, position, scoped });
+  }
+
+  enclosingAt(lineStart: number, captureId: string, captureAt: number) {
+    const position = captureAt - lineStart;
+    const frames: CallFrame[] = [
+      { ruleId: captureId, position, scoped: true },
+    ];
+    const visited = this.visited;
+    for (let i = visited.length - 1; i >= 0; i--) {
+      const frame = visited[i]!;
+      if (!frame.scoped) {
+        continue;
+      }
+      if (frame.position !== captureAt) {
+        return frames.reverse();
+      }
+      frames.push({ ruleId: frame.ruleId, position, scoped: true });
+    }
+    const enclosing = this.enclosing;
+    for (let i = enclosing.length - 1; i >= 0; i--) {
+      const frame = enclosing[i]!;
+      if (frame.position !== captureAt) {
+        break;
+      }
+      frames.push({ ruleId: frame.ruleId, position, scoped: true });
+    }
+    return frames.reverse();
   }
 
   exit(ruleId: string, position: number) {
-    const idx = this.visited.findIndex(
-      (f) => f.ruleId === ruleId && f.position === position,
-    );
-    if (idx >= 0) this.visited.splice(idx, 1);
+    const visited = this.visited;
+    for (let i = visited.length - 1; i >= 0; i--) {
+      const frame = visited[i]!;
+      if (frame.ruleId === ruleId && frame.position === position) {
+        for (let j = i + 1; j < visited.length; j++) {
+          visited[j - 1] = visited[j]!;
+        }
+        visited.pop();
+        return;
+      }
+    }
   }
 }
 
 const endsWithBreak = (text: string) => {
   const c = text.charCodeAt(text.length - 1);
-  return c === 10 /* \n */ || c === 13 /* \r */;
+  return c === 10 || c === 13;
 };

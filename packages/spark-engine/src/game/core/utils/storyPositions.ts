@@ -1,68 +1,88 @@
 import {
   TOP_LEVEL_START,
   type ProgramAddress,
-  type ProgramLocator,
-} from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { rootLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
-import type { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
-import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
+} from "@impower/sparkdown/src/compiler/types";
+import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
+import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
+import type {
+  Literal,
+  SaveValue,
+  StartFailure,
+  StartPreset,
+  Vm,
+} from "@impower/sparkdown/src/vm";
 
-/**
- * Where a game's story stands, in the program engine's addresses
- * (docs/engine/binary-program.md, section 8): the positions a game records,
- * routes to and jumps to, and the accessor that places them in the source.
- * The engine names a position by a chunk id and an offset.
- */
+export type PositionedVm = Pick<Vm, "standing" | "stack" | "start" | "applySaveValues">;
+
 export interface StoryPositions {
-  /** The accessor for the program the story runs. */
-  readonly locator: ProgramLocator;
-  /** The address of the position the story's last step ran, or nothing
-   *  before one has. */
   previous(): ProgramAddress | undefined;
-  /** The address of the position the story runs next, or nothing when it
-   *  stands nowhere. */
   current(): ProgramAddress | undefined;
-  /** The addresses the story will come back to: where every open tunnel,
-   *  thread and function call returns, with the position. */
-  stack(): ProgramAddress[];
-  /** Moves the story to an address; `TOP_LEVEL_START` is the top of the
-   *  top-level content. */
-  jumpTo(address: ProgramAddress): void;
-  /** Moves the story to the top of a flow named by its qualified name (a
-   *  route's start), `"0"` for the top-level content. */
-  jumpToFlow(flow: string): void;
-  /** Whether the program holds the address. */
-  holds(address: ProgramAddress | null | undefined): boolean;
+  scene(): string | undefined;
+  stack(): readonly ProgramAddress[];
+  jumpTo(
+    address: ProgramAddress,
+    args?: readonly Literal[],
+    preset?: StartPreset,
+  ): StartFailure | null;
+  startFlow(
+    flow: string,
+    args?: readonly Literal[],
+    preset?: StartPreset,
+  ): StartFailure | null;
 }
 
-/** The positions of a story on the program engine. */
-const programPositions = (story: ProgramStory): StoryPositions => ({
-  locator: rootLocator(story.root),
-  previous: () => {
-    const address = story.previousAddress;
-    return address >= 0 ? address : undefined;
-  },
-  current: () => {
-    const address = story.currentAddress;
-    return address >= 0 ? address : undefined;
-  },
-  stack: () => story.stackAddresses(),
-  jumpTo: (address) => {
-    if (address === TOP_LEVEL_START) {
-      story.ChoosePathString("0");
-    } else {
-      story.ChooseAddress(address);
-    }
-  },
-  jumpToFlow: (flow) => story.ChoosePathString(flow),
-  holds: (address) =>
-    address != null &&
-    story.root.position(chunkOfAddress(address)) !== undefined,
-});
+export const presetOrder = (values: readonly SaveValue[]): SaveValue[] => {
+  const stores = values.map(({ key }) => key).filter((key) => key.startsWith("store:"));
+  const within = (key: string): number =>
+    key.startsWith("store:")
+      ? stores.filter((other) => key.startsWith(`${other}.`) || key.startsWith(`${other}[`)).length
+      : 0;
+  return values
+    .map((value, at) => ({ value, at, within: within(value.key) }))
+    .sort((a, b) => a.within - b.within || a.at - b.at)
+    .map(({ value }) => value);
+};
 
-/** The positions of `story`, which runs `program`. */
 export const storyPositions = (
-  story: ProgramStory,
-  _program: SparkProgram,
-): StoryPositions => programPositions(story);
+  vm: PositionedVm,
+  root: ProgramRoot,
+): StoryPositions => {
+  const startFlow = (
+    flow: string,
+    args?: readonly Literal[],
+    preset?: StartPreset,
+  ): StartFailure | null => {
+    if (flow === START_FLOW_NAME && !args?.length) {
+      if (preset && preset.values.length > 0) {
+        vm.applySaveValues(presetOrder(preset.values));
+      }
+      return null;
+    }
+    const started = vm.start({ kind: "flow", name: flow, args: args ?? [] }, preset);
+    return started.ok ? null : started.failure;
+  };
+  return {
+    previous: () => vm.standing().previous ?? undefined,
+    current: () => vm.standing().at ?? undefined,
+    scene: () => {
+      const standing = vm.standing();
+      if (standing.status === "stopped" || standing.status === "choosing") {
+        return undefined;
+      }
+      const address = standing.at ?? standing.restsAfter ?? standing.previous;
+      return address === null ? undefined : root.sceneAt(address);
+    },
+    stack: () => vm.stack(),
+    jumpTo: (address, args, preset) => {
+      if (address === TOP_LEVEL_START) {
+        return startFlow(START_FLOW_NAME, args, preset);
+      }
+      const started = vm.start(
+        { kind: "address", address, ...(args ? { args } : {}) },
+        preset,
+      );
+      return started.ok ? null : started.failure;
+    },
+    startFlow,
+  };
+};

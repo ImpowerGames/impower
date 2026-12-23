@@ -18,6 +18,10 @@ export type Node =
 
 export type Document = Node | Node[];
 
+const RENDERED_TEXT_ROOTS = new Set(["text", "foreignObject"]);
+
+const localName = (tagName: string) => tagName.slice(tagName.indexOf(":") + 1);
+
 export function parse(
   S: string,
   options?: {
@@ -36,6 +40,7 @@ export function parse(
   var pos = options.pos || 0;
   var keepComments = !!options.keepComments;
   var keepWhitespace = !!options.keepWhitespace;
+  var renderedTextDepth = 0;
 
   var openBracket = "<";
   var openBracketCC = "<".charCodeAt(0);
@@ -144,12 +149,12 @@ export function parse(
         }
       } else {
         var text = parseText();
-        if (keepWhitespace) {
+        if (keepWhitespace || renderedTextDepth > 0) {
           if (text.length > 0) {
             children.push(text);
           }
         } else {
-          var trimmed = text.trim();
+          var trimmed = trimXML(text);
           if (trimmed.length > 0) {
             children.push(trimmed);
           }
@@ -253,7 +258,10 @@ export function parse(
         pos += 8;
       } else if (NoChildNodes.indexOf(tagName) === -1) {
         pos++;
+        var rendersText = RENDERED_TEXT_ROOTS.has(localName(tagName));
+        if (rendersText) renderedTextDepth++;
         children = parseChildren(tagName);
+        if (rendersText) renderedTextDepth--;
       } else {
         pos++;
       }
@@ -351,6 +359,13 @@ export function traverse(
 }
 
 /**
+ * Trims XML whitespace only. Other whitespace, a no-break space among it, is
+ * part of an attribute's value: CSS does not skip it, so a presentation
+ * attribute or inline style padded with it reads differently once trimmed.
+ */
+const trimXML = (value: string) => value.replace(/^[ \t\n\r]+|[ \t\n\r]+$/g, "");
+
+/**
  * stringify a previously parsed string object.
  * this is useful,
  *  1. to remove whitespace
@@ -375,7 +390,7 @@ export function stringify(
         for (var i = 0; i < O.length; i++) {
           const c = O[i]!;
           if (typeof c == "string") {
-            out += c!.trim();
+            out += c;
           } else {
             writeNode(c);
           }
@@ -391,11 +406,11 @@ export function stringify(
         if (n.attributes[i] === null) {
           out += " " + i;
         } else if (n.attributes[i]!.indexOf('"') >= 0) {
-          out += " " + i + "='" + n.attributes[i]!.trim() + "'";
+          out += " " + i + "='" + trimXML(n.attributes[i]!) + "'";
         } else if (quote === "'" && n.attributes[i]!.indexOf("'") >= 0) {
-          out += " " + i + '="' + n.attributes[i]!.trim() + '"';
+          out += " " + i + '="' + trimXML(n.attributes[i]!) + '"';
         } else {
-          out += " " + i + `=${quote}` + n.attributes[i]!.trim() + `${quote}`;
+          out += " " + i + `=${quote}` + trimXML(n.attributes[i]!) + `${quote}`;
         }
       }
       if (n.tagName[0] === "?") {

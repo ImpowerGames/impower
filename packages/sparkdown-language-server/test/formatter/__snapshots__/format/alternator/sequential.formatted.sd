@@ -1,0 +1,7 @@
+scene start
+  queue
+    | First arm.
+    | Second arm.
+    | Third arm.
+  end
+end

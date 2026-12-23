@@ -1,0 +1,5 @@
+const CONST_STR = "ConstantString"
+store varStr = CONST_STR
+scene start
+  {varStr == CONST_STR and "success" or ""}
+end

@@ -17,15 +17,6 @@ export default class SingletonPromise<
   async get(...args: Parameters<T>): Promise<Awaited<ReturnType<T>>> {
     if (this._value === undefined) {
       if (!this._promise) {
-        // A rejected attempt must not stay cached. Without this, `_promise`
-        // keeps pointing at the rejected promise and every later `get()`
-        // re-awaits the same rejection — so one transient failure (a script
-        // load that dropped, a read that lost a race) permanently disables
-        // whatever is being memoized for the rest of the session, with no way
-        // back short of an explicit `reset()` that nothing calls.
-        //
-        // Callers already in flight still share this single attempt; only
-        // callers arriving after it fails get to start a fresh one.
         const attempt: Promise<Awaited<ReturnType<T>>> = this._func(
           ...args
         ).then(undefined, (e: unknown) => {
@@ -39,6 +30,10 @@ export default class SingletonPromise<
       this._value = await this._promise;
     }
     return this._value;
+  }
+
+  async settled(): Promise<void> {
+    await this._promise?.catch(() => undefined);
   }
 
   reset() {

@@ -1,6 +1,6 @@
 import { Expression } from "./Expression";
 import { NumberExpression } from "./NumberExpression";
-import { asOrNull } from "../../../../../runtime/TypeAssertion";
+import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
 
@@ -50,8 +50,6 @@ export class UnaryExpression extends Expression {
           return new NumberExpression(!innerNumber.value, "bool");
         }
       }
-
-      throw new Error("Unexpected operation or number type");
     }
 
     // Normal fallback

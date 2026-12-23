@@ -1,27 +1,18 @@
-// Typing benchmark for the language server's compiler (#704). Replays what
-// the language server's compiler worker does on a keystroke without a
-// browser: the document update, the compile with the configuration the
-// language server gives its compiler (validation on, no builtins seeded into
-// the story, the start position the workspace routes to) and the encoding of
-// the program it answers the language server with (`ProgramTransportEncoder`).
-// It runs no game: the language server runs none.
-//
-// Run through language-server-bench.mjs, which bundles this file with
-// esbuild and runs it in a process of its own; it passes the configuration as
-// one JSON argument: { project, line, word, options, samples, warmup, json }.
 import * as fs from "node:fs";
 import { performance } from "node:perf_hooks";
-import { SparkdownCompiler } from "../../packages/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "../../packages/sparkdown/src/compiler/types/SparkProgram";
-import { setRetainProfilerEntries } from "../../packages/sparkdown/src/compiler/utils/profile";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { FLOW_RUNS } from "@impower/sparkdown/src/compiler/diagnostics";
+import { setRetainProfilerEntries } from "@impower/sparkdown/src/compiler/diagnostics";
 import { ProgramTransportEncoder } from "../../packages/sparkdown/src/workspace/utils/programTransport";
 import { DEFAULT_DESCRIPTION_DEFINITIONS } from "../../packages/spark-engine/src/game/modules/DEFAULT_DESCRIPTION_DEFINITIONS";
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "../../packages/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { DEFAULT_SCHEMA_DEFINITIONS } from "../../packages/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
-import { MAIN_URI, loadProjectFiles, silenceConsole, stats } from "./benchProject";
+import { MAIN_URI, committedReplacements, loadProjectFiles, silenceConsole, stats } from "./benchProject";
 
 interface BenchConfig {
   project: string;
+  file: string;
   line: number;
   word: string;
   options: string[];
@@ -34,8 +25,6 @@ const config: BenchConfig = JSON.parse(process.argv[2] ?? "null");
 if (!config?.project) throw new Error("run through scripts/bench/language-server-bench.mjs");
 const PROFILER_ID = "bench";
 
-// The profiler's measures since the last call, summed per method. Names are
-// `<profilerId> <method> <uri>`.
 function takeMeasures(): Record<string, number> {
   const sums: Record<string, number> = {};
   for (const entry of performance.getEntriesByType("measure")) {
@@ -65,17 +54,30 @@ const diagnosticsOf = (program: SparkProgram): string[] =>
     .sort()
     .flatMap((uri) => (program.diagnostics![uri] ?? []).map((d) => `${uri.replace("file:///local/", "")} ${stable(d)}`));
 
+const evaluatedWork = (reading: SparkdownCompiler["validationWorkStats"]): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(reading)
+      .filter(([, work]) => work.evaluated > 0)
+      .map(([name, work]) => [name, `${work.evaluated} of ${work.evaluated + work.reused} ${work.unit}`]),
+  );
+
+const flowRunsOf = (reading: SparkdownCompiler["validationWorkStats"]) => {
+  const work = reading[FLOW_RUNS];
+  return { constructed: work?.evaluated ?? 0, reused: work?.reused ?? 0 };
+};
+
 let realLog = console.log;
 
 async function main() {
   setRetainProfilerEntries(true);
-  // The files as the language server's workspace hands them to its compiler.
   const files = loadProjectFiles(config.project);
   const mainUri = MAIN_URI;
-  const mainFile = files.find((f) => f.uri === mainUri);
-  if (!mainFile) throw new Error(`${config.project} has no main.sd`);
+  if (!files.some((f) => f.uri === mainUri)) throw new Error(`${config.project} has no main.sd`);
+  const editUri = "file:///local/" + config.file;
+  const editFile = files.find((f) => f.uri === editUri);
+  if (!editFile || typeof editFile.text !== "string") throw new Error(`${config.project} has no script ${config.file}`);
   const line0 = config.line - 1;
-  const lineText: string = mainFile.text.split(/\r?\n/)[line0] ?? "";
+  const lineText: string = editFile.text.split(/\r?\n/)[line0] ?? "";
   const wordAt = lineText.indexOf(config.word);
   if (wordAt < 0) throw new Error(`"${config.word}" is not on line ${config.line}: ${JSON.stringify(lineText)}`);
   let start = wordAt;
@@ -83,15 +85,13 @@ async function main() {
   while (start > 0 && /\w/.test(lineText[start - 1]!)) start--;
   while (end < lineText.length && /\w/.test(lineText[end]!)) end++;
   const token = lineText.slice(start, end);
-  const options = config.options.filter((o) => o !== token);
+  const options = committedReplacements(token, [...new Set(config.options)].filter((o) => o !== token));
   if (!options.length) throw new Error(`no replacement for ${token}: pass --options`);
 
   realLog = silenceConsole();
   const compiler = new SparkdownCompiler();
   compiler.profilerId = PROFILER_ID;
-  const startFrom = { file: mainUri, line: line0 };
-  // What the language server's hosts send (`initializationOptions`), less
-  // what the workspace keeps for itself.
+  const startFrom = { file: editUri, line: line0 };
   compiler.configure({
     files,
     definitions: {
@@ -107,7 +107,7 @@ async function main() {
   const cold = compiler.compile({ textDocument: { uri: mainUri }, startFrom } as any).program;
   transport.encode(cold);
   const coldDiagnostics = diagnosticsOf(cold).length;
-  const coldReferences = { ...compiler.referenceValidationStats };
+  const coldWork = evaluatedWork(compiler.validationWorkStats);
   const fallback = compiler.lastProgramBuild?.unsupported?.construct ?? null;
   takeMeasures();
 
@@ -119,31 +119,35 @@ async function main() {
     const contentChanges = [{ range: { start: { line: line0, character: start }, end: { line: line0, character: start + current.length } }, text: option }];
     const runsBefore = compiler.chunkStore?.initializerRuns ?? 0;
     version += 1;
+    const cpu0 = process.cpuUsage();
     const t0 = performance.now();
-    compiler.updateDocument({ textDocument: { uri: mainUri, version }, contentChanges } as any);
+    compiler.updateDocument({ textDocument: { uri: editUri, version }, contentChanges } as any);
     current = option;
     const program = compiler.compile({ textDocument: { uri: mainUri }, startFrom } as any).program;
     const t1 = performance.now();
     transport.encode(program);
     const t2 = performance.now();
+    const cpu = process.cpuUsage(cpu0);
     const phases = takeMeasures();
     if (i < config.warmup) continue;
     samples.push({
       option,
       wall: { compile: t1 - t0, "transport encode": t2 - t1, together: t2 - t0 },
+      cpu: { user: cpu.user / 1000, system: cpu.system / 1000, total: (cpu.user + cpu.system) / 1000 },
       phases,
       passes: {
         initializerRuns: (compiler.chunkStore?.initializerRuns ?? 0) - runsBefore,
         emitted: compiler.chunkStore?.emittedLastBuild,
         fallback: compiler.lastProgramBuild?.unsupported?.construct ?? null,
-        // References `validateReferences` validated, and those it served
-        // from the chunks it kept (#411).
-        references: { ...compiler.referenceValidationStats },
       },
+      work: evaluatedWork(compiler.validationWorkStats),
+      flowRuns: flowRunsOf(compiler.validationWorkStats),
+      compare: { ...compiler.validationRunner.lastRun.compare },
     });
   }
   const report = {
     project: config.project,
+    file: config.file,
     line: config.line,
     lineText,
     token,
@@ -151,8 +155,17 @@ async function main() {
     warmup: config.warmup,
     samples: samples.length,
     diagnostics: coldDiagnostics,
-    coldReferences,
+    coldWork,
+    compare: stats(samples.map((s) => s.compare.ms)),
+    comparedReads: stats(samples.map((s) => s.compare.reads)),
+    flowRuns: {
+      constructed: stats(samples.map((s) => s.flowRuns.constructed)),
+      reused: stats(samples.map((s) => s.flowRuns.reused)),
+    },
     wall: Object.fromEntries(Object.keys(samples[0]?.wall ?? {}).map((k) => [k, stats(samples.map((s) => s.wall[k]))])),
+    cpu: Object.fromEntries(Object.keys(samples[0]?.cpu ?? {}).map((k) => [k, stats(samples.map((s) => s.cpu[k]))])),
+    cpuMean: Object.fromEntries(Object.keys(samples[0]?.cpu ?? {}).map((k) => [k, samples.reduce((sum, s) => sum + s.cpu[k], 0) / samples.length])),
+    wallMean: samples.reduce((sum, s) => sum + s.wall.together, 0) / samples.length,
     phases: Object.fromEntries(
       [...new Set(samples.flatMap((s) => Object.keys(s.phases)))].map((k) => [k, stats(samples.map((s) => s.phases[k] ?? 0))]),
     ),
@@ -166,12 +179,24 @@ function printReport(report: any) {
   const row = (label: string, s: { min: number; median: number; max: number }) =>
     `  ${label.padEnd(40)} ${s.min.toFixed(1).padStart(9)} ${s.median.toFixed(1).padStart(9)} ${s.max.toFixed(1).padStart(9)}`;
   const out = [
-    `language server compile: line ${report.line} ${JSON.stringify(report.lineText)}, replacing ${report.token}`,
+    `language server compile: ${report.file} line ${report.line} ${JSON.stringify(report.lineText)}, replacing ${report.token}`,
     `${report.samples} samples after ${report.warmup} warm-up${report.fallback ? ` (the program was not built: ${report.fallback})` : ""}; ${report.diagnostics} diagnostics`,
-    `references validated by the first compile: ${JSON.stringify(report.coldReferences)}`,
+    `work the first compile evaluated: ${JSON.stringify(report.coldWork)}`,
     "",
     `  ${"wall clock (ms)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
     ...Object.entries(report.wall).map(([k, s]: any) => row(k, s)),
+    "",
+    `  ${"process CPU across together (ms)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
+    ...Object.entries(report.cpu).map(([k, s]: any) => row(k, s)),
+    `  mean per edit over all ${report.samples} samples: CPU ${report.cpuMean.total.toFixed(1)} ms (user ${report.cpuMean.user.toFixed(1)}, system ${report.cpuMean.system.toFixed(1)}) against ${report.wallMean.toFixed(1)} ms wall clock`,
+    "",
+    `  ${"validation runner (per sample)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
+    row("comparing recorded reads (ms)", report.compare),
+    row("recorded reads compared", report.comparedReads),
+    "",
+    `  ${"flow runs (per sample)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
+    row("constructed", report.flowRuns.constructed),
+    row("reused", report.flowRuns.reused),
     "",
     `  ${"profiler phases (ms per sample)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
     ...Object.entries(report.phases)
@@ -182,6 +207,10 @@ function printReport(report: any) {
   const passes = report.perSample?.map((s: any) => s.passes).filter(Boolean);
   if (passes?.length) {
     out.push("", "  chunk store, per sample:", ...passes.map((p: any) => `    ${JSON.stringify(p)}`));
+  }
+  const work = report.perSample?.map((s: any) => s.work).filter(Boolean);
+  if (work?.length) {
+    out.push("", "  work each sample evaluated (evaluated of evaluated + reused):", ...work.map((w: any) => `    ${JSON.stringify(w)}`));
   }
   realLog(out.join("\n"));
 }

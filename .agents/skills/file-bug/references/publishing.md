@@ -35,7 +35,7 @@ gh issue create --repo <tickets> --title "<title>" --body-file ticket.md --type 
 
 One call creates the issue with its type and labels, so it never exists untyped. Always supply the type in the creation call, whether hooks run or not: `gh issue create --type` or a REST creation call with `type=`. `-F body=@ticket.md` reads the body from the file; never pass `--body @-` or `-f body=@-`, which `gh` takes as literal text. Read the body back and check that it is the body you wrote.
 
-Labels: `system: sparkdown` (language, compiler, engine), `system: sparkle-ui` (layout, components, styles, reactive engine, DOM renderer), `app: web-editor` (editor and web player), `app: vscode-extension`, `documentation`. Apply every area the bug touches.
+Labels: `system: sparkdown` (language, compiler, engine), `system: sparkle-ui` (layout, components, styles, reactive engine, DOM renderer), `app: web-editor` (editor and web player), `app: vscode-extension`, `documentation`, plus `test: flake` (`node .agents/repos.mjs flake-label`) alongside `workflow: testing` and `workflow: ci` on intermittent test failures placed under the standing Test Flakes umbrella (`node .agents/repos.mjs flakes`). Apply every area the bug touches.
 
 Then put the number into the session title, so the session and the ticket can be matched up later. Use the runner's optional session-renaming capability, keeping the summary from section 1 and replacing the word `bug` with the number:
 

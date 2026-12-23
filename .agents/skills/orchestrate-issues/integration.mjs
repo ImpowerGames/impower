@@ -1,91 +1,30 @@
-// Integration of an orchestrated parent issue. The merge gate decides whether the
-// coordinator may merge one slice's PR now; the merge itself records its
-// intent, calls GitHub with the expected head and reads the result back; and
-// the parent issue's own acceptance criteria are verified on main before the
-// coordinator closes the parent issue. GitHub stays the authority for PR state,
-// heads, checks and protection: every command reads them afresh, and the run
-// record keeps only the intent, the observed outcome and the evidence.
-//
-// The gate checks what can be checked: authority, scope, review state from
-// the launcher's journals, published decisions, CI on the head, main's own CI
-// and GitHub's merge state. Whether a criterion's evidence really shows it is met is the
-// coordinator's judgement; the helper only refuses a criterion without any.
-//
-//   node .agents/skills/orchestrate-issues/integration.mjs <command> --option value ...
-//
-// Commands: gate, merge, criteria, verify-issue, close-issue.
-
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { readJson } from "../../../scripts/review-job-store.mjs";
-import { readRepos } from "../../repos.mjs";
-import { readRecord, updateRecord, branchTicket, coordinatorMerges, parseCriteria, verificationGaps, closedBeforeRun, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs } from "./issue-run.mjs";
+import { readJson } from "../../scripts/review-job-store.mjs";
+import { removeJobDir } from "../clean-worktrees/clean-worktrees.mjs";
+import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, withDeliveries, deliveryText, deliveryIdentities, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, observeWriterMachine } from "./issue-run.mjs";
+import { assertLiveWatch } from "./watch-liveness.mjs";
 import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch } from "./checkpoint.mjs";
-import { FIRST_CHECKPOINT_ROUND, roundState, readJournals, restore, acceptanceApplies, checkpointEvidence, trustedCoordinators, writersOf, localGit, threadName } from "./review-checkpoint.mjs";
+import { approvalOf, approverLogin, readApproval } from "../review-pr/approval.mjs";
+import { SUITE_FILE, SUITE_GATES, SUITE_WORKFLOW, classifyChecks, collectPriorFailedSuiteAttempts, countedChecks, foreignReason, priorAttemptBlockers, rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
+import { readRepos } from "../../repos.mjs";
+import { restore, acceptanceApplies, trustedCoordinators, writersOf, localGit } from "./review-checkpoint.mjs";
 
-export { parseCriteria };
+export { parseCriteria, mainVerdict };
 
-// Every slice merges into main, the branch the snapshot measures delivery on.
-export const TARGET = "main";
-// The repository's own required gate: the Test Suite workflow's gate job,
-// which passes whether its package jobs ran or were skipped. Branch
-// protection and rulesets may name more; the gate reads them on every run.
-export const REPOSITORY_GATES = ["test-suite"];
-// The workflow whose push runs on main are the integration check: a head is
-// admitted without containing the current main, so what shows the combination
-// that landed is main's own run after the merge, and a red main freezes merges.
-export const REPOSITORY_WORKFLOW = "Test Suite";
+export const TARGET = MAIN_BRANCH;
+export const REPOSITORY_GATES = SUITE_GATES;
+export const REPOSITORY_WORKFLOW = SUITE_WORKFLOW;
 const MERGEABLE = new Set(["CLEAN", "HAS_HOOKS"]);
 const OPEN = new Set(["intent", "uncertain"]);
 const SHA = /^[0-9a-f]{40}$/;
 const short = (sha) => String(sha ?? "none").slice(0, 9);
 const present = (value) => typeof value === "string" && value.trim().length > 0;
 const norm = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
-const sameCommit = (a, b) => typeof a === "string" && typeof b === "string" && a.length >= 7 && b.length >= 7 && (a.startsWith(b) || b.startsWith(a));
-// A writer's report has nothing outstanding when its findings field says None
-// or lists nothing.
-const noneOutstanding = (findings) => (Array.isArray(findings) ? findings.length === 0 : /^none\.?$/i.test(norm(findings)));
 
-// --- Authority ----------------------------------------------------------------
-
-// The recorded invocation names the skill and the parent issue. Whether the user
-// asked for orchestration or only discussed it is read from that quote by the
-// coordinator that recorded it; a quote that names neither grants nothing.
-// Once the record names a tickets repository apart from the code repository,
-// the parent may also be named with the autolink prefix, as #<prefix>N or
-// <prefix>N. Every form refuses a longer number, and the bare form a longer word.
-export const invokes = (record, repos = readRepos()) => {
-  const text = record.invocation?.text ?? "";
-  if (!/orchestrate-issues/i.test(text)) return false;
-  const prefix = String(repos.autolinkPrefix ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  // A bare <prefix>N must start a token, so FIXI-40 does not name I-40.
-  const ref = repositoriesOf(record).split && prefix ? `(?:#|#${prefix}|(?<![A-Za-z0-9_])${prefix})` : "#";
-  return new RegExp(`${ref}${record.issue}(?![0-9])`).test(text);
-};
-
-// --- CI -------------------------------------------------------------------------
-
-const PASSED = new Set(["SUCCESS", "NEUTRAL"]);
-const PENDING = new Set(["", "PENDING", "QUEUED", "IN_PROGRESS", "EXPECTED", "WAITING", "REQUESTED"]);
-// Each check's latest run on the head, as passed, skipped (it did not run),
-// pending or failed. Any other conclusion (cancelled, timed out, stale,
-// action required) is a failure until it is diagnosed and run again.
-export function classifyChecks(checks, required) {
-  const when = (c) => Date.parse(c.startedAt ?? c.completedAt ?? "") || 0;
-  const latest = new Map();
-  for (const c of checks) {
-    const key = `${c.workflow ?? ""}/${c.name}`, seen = latest.get(key);
-    if (!seen || when(c) >= when(seen)) latest.set(key, c);
-  }
-  return [...latest.values()].map((c) => {
-    const s = String(c.state ?? "").toUpperCase();
-    const result = PASSED.has(s) ? "passed" : s === "SKIPPED" ? "skipped" : PENDING.has(s) ? "pending" : "failed";
-    return { name: c.name, workflow: c.workflow ?? null, state: c.state ?? null, result, required: required.includes(c.name) };
-  });
-}
 const label = (c) => (c.workflow ? `${c.workflow} / ${c.name}` : c.name);
 function ciBlockers(checks, required, head) {
   const out = [];
@@ -101,19 +40,24 @@ function ciBlockers(checks, required, head) {
   return out;
 }
 
-// Main's own CI, from its push runs newest first. The verdict is the latest
-// completed run that was not cancelled (a superseded run is cancelled by the
-// workflow's concurrency and says nothing): green, red, or none when no such
-// run exists or main's runs could not be read. A pending run on the newest
-// main does not hold the gate; a red main does, until it is fixed or
-// reverted and the next run is green.
-export function mainVerdict(runs) {
-  if (!Array.isArray(runs)) return { verdict: "none", reason: typeof runs === "string" ? runs : "main's workflow runs could not be read" };
-  const sorted = [...runs].sort((a, b) => (Date.parse(b.createdAt ?? "") || 0) - (Date.parse(a.createdAt ?? "") || 0));
-  const decided = sorted.find((r) => String(r.status).toLowerCase() === "completed" && !["cancelled", "skipped"].includes(String(r.conclusion).toLowerCase()));
-  if (!decided) return { verdict: "none", reason: sorted.length ? `no completed, uncancelled push run of ${REPOSITORY_WORKFLOW} on ${TARGET}` : `no push run of ${REPOSITORY_WORKFLOW} on ${TARGET}` };
-  const green = PASSED.has(String(decided.conclusion).toUpperCase());
-  return { verdict: green ? "green" : "red", head: decided.headSha ?? null, run: decided.id ?? null, conclusion: decided.conclusion ?? null, url: decided.url ?? null };
+export function redRepair(verdict, client, git, head) {
+  if (verdict.verdict !== "red") return null;
+  const containsRed = SHA.test(verdict.head ?? "") ? git.isAncestor(verdict.head, head) : false;
+  return { containsRed, failedJobs: failedJobsOf(client, verdict.run) };
+}
+
+function repairGaps(verdict, repair, checks, head) {
+  if (!repair) return [`the red run's jobs were not read`];
+  const gaps = [];
+  if (!repair.containsRed) gaps.push(`head ${short(head)} does not contain ${short(verdict.head)}, the commit main's run failed on`);
+  if (typeof repair.failedJobs === "string") return [...gaps, repair.failedJobs];
+  if (!repair.failedJobs.length) return [...gaps, `no failed job of run ${verdict.run} could be read`];
+  for (const name of repair.failedJobs) {
+    const c = checks.find((x) => x.workflow === REPOSITORY_WORKFLOW && x.name === name);
+    if (!c) gaps.push(`job ${name} has not run on ${short(head)}`);
+    else if (c.result !== "passed") gaps.push(`job ${name} was ${c.result} on ${short(head)}`);
+  }
+  return gaps;
 }
 
 const MERGE_STATES = {
@@ -125,135 +69,187 @@ const MERGE_STATES = {
 };
 const mergeStateBlocker = (s) => MERGE_STATES[s] ?? `GitHub has not settled whether the PR can merge (${s ?? "no merge state"}); read it again shortly`;
 
-// --- Facts and the gate -----------------------------------------------------
-
-// Everything the gate decides on, read afresh: the PR as GitHub shows it, the
-// branch's protection, the comments on the PR's review thread (the PR, or the
-// ticket once tickets live apart), the review journals on this machine,
-// main's own push runs, and, read last so the slower reads cannot outdate it,
-// main as the remote holds it with the chain of clean main merges at the
-// branch's head and the main commit the head's CI covered (the merge base of
-// the head and main, which is main itself when the head contains it).
 export function gatherFacts({ record, ticket, pr, client, git }) {
   const pull = client.pull(pr);
   const protection = client.protection(TARGET), comments = client.comments(pr, ticket);
-  const state = roundState(readJournals(path.join(`${record.checkout}.review-jobs`, `pr-${pr}`)));
   let mainRuns;
   try { mainRuns = client.mainRuns(TARGET); } catch (error) { mainRuns = `${TARGET}'s workflow runs could not be read: ${String(error.stderr || error.message).trim().split("\n")[0]}`; }
+  const filed = Object.fromEntries(completingTickets(record, ticket).map((e) => { try { return [e.number, client.issue(e.number).state]; } catch (error) { return [e.number, `unreadable (${String(error.stderr || error.message).trim().split("\n")[0]})`]; } }));
   git.fetch(pr);
   const originMain = git.main();
   const containsMain = git.isAncestor(originMain, pull.head);
-  return { pull, originMain, protection, comments, state, mainRuns, chain: git.cleanChain(pull.head, originMain), containsMain, ciMain: containsMain ? originMain : git.mergeBase(pull.head, originMain) };
+  const redRepairFacts = redRepair(mainVerdict(mainRuns), client, git, pull.head);
+  const chain = git.cleanChain(pull.head, originMain);
+  const treeIdentical = typeof git.treeIdenticalInChain === "function"
+    ? git.treeIdenticalInChain(pull.head, chain)
+    : typeof git.treeIdenticalChain === "function"
+      ? git.treeIdenticalChain(pull.head)
+      : [pull.head];
+  let priorFailedAttempts = [];
+  let flakeIssues = [];
+  let ownedFlakes = new Set();
+  let priorAttemptsError = null;
+  if (typeof client.suiteRunsForSha === "function" && typeof client.attemptJobs === "function") {
+    try {
+      priorFailedAttempts = collectPriorFailedSuiteAttempts({
+        codeRepo: repositoriesOf(record).code,
+        pr,
+        head: pull.head,
+        treeIdenticalShas: treeIdentical,
+        checks: pull.checks ?? [],
+        runsForSha: (sha) => client.suiteRunsForSha(sha),
+        attemptJobs: (runId, attempt) => client.attemptJobs(runId, attempt),
+      });
+      if (priorFailedAttempts.length && typeof client.flakeIssues === "function") {
+        flakeIssues = client.flakeIssues();
+        ownedFlakes = collectOwnedFlakes(record, client);
+      }
+    } catch (error) {
+      priorAttemptsError = String(error.stderr || error.message).trim().split("\n")[0];
+    }
+  }
+  return { pull, originMain, protection, comments, mainRuns, redRepair: redRepairFacts, filed, chain, treeIdentical, priorFailedAttempts, priorAttemptsError, flakeIssues, ownedFlakes, containsMain, ciMain: containsMain ? originMain : git.mergeBase(pull.head, originMain) };
 }
 
-// An acceptance applies to the head, or to a commit the head reaches through
-// clean merges of main alone.
+export function collectOwnedFlakes(record, client = null, machine = null) {
+  const owned = new Set();
+  for (const [n, t] of Object.entries(record.tickets ?? {})) {
+    if (t && (t.owner || t.pending)) owned.add(Number(n));
+  }
+  let observed = machine;
+  if (!observed && record.checkout) {
+    try { observed = observeWriterMachine(record); } catch {}
+  }
+  for (const entry of observed?.records ?? []) {
+    const other = entry?.record;
+    if (!other) continue;
+    for (const [n, t] of Object.entries(other.tickets ?? {})) {
+      if (t && (t.owner || t.pending)) owned.add(Number(n));
+    }
+  }
+  if (typeof client?.openFlakePullTickets === "function") {
+    for (const n of client.openFlakePullTickets() ?? []) owned.add(Number(n));
+  }
+  return owned;
+}
+
 function acceptanceOn(decisions, chain) {
   const direct = acceptanceApplies(decisions, chain[0]);
   if (direct.applies || !direct.decision || !chain.includes(direct.decision.head)) return direct;
   const there = acceptanceApplies(decisions, direct.decision.head);
-  return there.applies ? { ...there, reason: `${there.reason}; the head adds only clean merges of ${TARGET} after it` } : direct;
+  return there.applies ? { ...there, reason: `${there.reason}; the head adds only clean merges of ${TARGET} and tree-identical commits after it` } : direct;
 }
 
-// The merge gate. It admits the PR's current head only when every condition
-// holds, and otherwise names each one that fails; it never changes anything.
+const requiresDependencies = (record, t, ticket) => t.number === ticket || (!t.delivered && !closedBeforeRun(record, t));
+
+export function dependencyBlockers(record, snapshot, { t, number, pr, pull }) {
+  snapshot = withDeliveries(record, snapshot);
+  const blockers = [];
+  const delivered = snapshot.tickets.filter((x) => x.deliveredBy?.ticket === number);
+  const carried = new Set([number, ...delivered.map((x) => x.number)]);
+  const historic = new Set(snapshot.tickets.filter((x) => closedBeforeRun(record, x)).map((x) => x.number));
+  for (const n of finishedContainers(record, snapshot).closed) historic.add(n);
+  for (const x of [t, ...delivered].filter(Boolean)) {
+    const dependencies = requiresDependencies(record, x, number);
+    if (!dependencies && !x.recordedDelivery) continue;
+    if (dependencies) for (const b of x.blockers ?? []) {
+      if (b.delivered || requestMet(b) || historic.has(b.number) || (x.number !== number && carried.has(b.number))) continue;
+      blockers.push(b.request ? `#${x.number} is held by maintainer request #${b.number}, which is open; PR #${pr} merges once the maintainer closes it or it goes ahead without them` : `#${x.number} is blocked by #${b.number} (${b.state}); its deliverable must be on origin/${TARGET} before PR #${pr} merges`);
+    }
+    if (x.number === number) continue;
+    if (dependencies && !(pull.closes ?? []).includes(x.number)) blockers.push(`PR #${pr} delivers #${x.number} but does not close it`);
+    const held = record.tickets[x.number] ?? {};
+    if (held.owner || held.pending || (x.worktrees?.length && !writerKnownEnded(held))) blockers.push(`#${x.number}, delivered by #${number}, still holds a writer, pending start or unsettled worktree`);
+  }
+  return blockers;
+}
+
 export function admission(record, { ticket: number, pr, snapshot, facts, git, running = null }) {
-  const { pull, state, comments, originMain, chain, protection, ciMain, containsMain } = facts;
+  snapshot = withDeliveries(record, snapshot);
+  const { pull, comments, originMain, chain, protection, ciMain, containsMain } = facts;
   const head = pull.head, blockers = [];
-  // Authority: the invocation granted the merge, did not stop at ready, and
-  // the coordinator never wrote for this ticket.
   if (record.invocation?.merging !== "coordinator") blockers.push(`the run records that the maintainer merges (merging ${record.invocation?.merging ?? "not recorded"}), so no PR of this run merges here`);
   else if (!coordinatorMerges(record)) blockers.push(`the run's recorded grant ("${record.authority?.merge}") or its quoted request ("${record.invocation?.text}") does not let the coordinator merge`);
   if (!record.checkpoints) blockers.push("checkpoints are not enabled for this run, so a merge's intent could not be saved where another machine finds it; run checkpoint.mjs enable first");
-  if (!invokes(record)) blockers.push(`the recorded invocation "${record.invocation?.text ?? ""}" does not name orchestrate-issues and issue #${record.issue}; only an explicit invocation grants a merge, and discussing the skill is not one`);
   const own = record.tickets[number];
   let writers = [];
   if (own) { try { writers = writersOf(own, number); } catch (error) { writers = null; blockers.push(error.message); } }
   if (writers?.includes(record.coordinator.session)) blockers.push(`${record.coordinator.session} wrote for #${number}, and a writer never merges its own work`);
-  // Scope: a sub-issue of this parent issue, and its one open PR.
-  const t = snapshot.repository === record.repository && snapshot.issue?.number === record.issue ? snapshot.tickets.find((x) => x.number === number) : undefined;
+  const isFlakeLane = Boolean(record.flakes?.[number]);
+  const reposConfig = readRepos();
+  const t = snapshot.repository === record.repository && snapshot.issue?.number === record.issue
+    ? (isFlakeLane ? (snapshot.flakes ?? []).find((x) => x.number === number) : snapshot.tickets.find((x) => x.number === number))
+    : undefined;
   if (snapshot.repository !== record.repository || snapshot.issue?.number !== record.issue) blockers.push("the snapshot is of another repository or parent issue");
-  else if (!t) blockers.push(`#${number} is not a sub-issue of issue #${record.issue} in the snapshot of ${snapshot.observedAt}`);
+  else if (!t) blockers.push(isFlakeLane ? `flake Bug #${number} is missing from the snapshot of ${snapshot.observedAt}; snapshot again` : `#${number} is not a sub-issue of issue #${record.issue} in the snapshot of ${snapshot.observedAt}`);
+  else if (isFlakeLane && t.parent !== reposConfig.testFlakesUmbrella) blockers.push(`flake Bug #${number} is ${t.parent ? `parented under #${t.parent}` : "unparented"}, not a sub-issue of the standing Test Flakes umbrella #${reposConfig.testFlakesUmbrella}`);
+  else if (isFlakeLane && (t.type !== "Bug" || !(t.labels ?? []).includes(reposConfig.flakeLabel))) blockers.push(`flake Bug #${number} must have issue type Bug and carry label "${reposConfig.flakeLabel}" (found type=${t.type ?? "none"}, labels=[${(t.labels ?? []).join(", ")}])`);
   else if (t.container) blockers.push(`#${number} is a container; its sub-issues merge their own PRs`);
   else if (t.deliveredBy) blockers.push(`#${number} is delivered by #${t.deliveredBy.ticket}'s PR; the merge is #${t.deliveredBy.ticket}'s`);
   else if (!t.prs.some((p) => p.number === pr)) blockers.push(`PR #${pr} is not one of #${number}'s PRs in the snapshot of ${snapshot.observedAt}`);
   else if (t.prs.filter((p) => p.state === "OPEN").length > 1) blockers.push(`#${number} has open PRs ${t.prs.filter((p) => p.state === "OPEN").map((p) => `#${p.number}`).join(", ")}; which one delivers it is the maintainer's decision`);
   if (branchTicket(pull.branch) !== number) blockers.push(`PR #${pr}'s branch ${pull.branch} is not #${number}'s`);
-  // The client keeps only closing references to the tickets repository.
   const names = repositoriesOf(record), ref = names.split ? `${names.tickets}#${number}` : `#${number}`;
   if (!(pull.closes ?? []).includes(number)) blockers.push(`PR #${pr} does not close ${ref} (its body has no Closes ${ref}), so merging it would leave the ticket open`);
-  // The PR itself.
+  blockers.push(...dependencyBlockers(record, snapshot, { t, number, pr, pull }));
+  for (const e of completingTickets(record, number)) {
+    const fref = names.split ? `${names.tickets}#${e.number}` : `#${e.number}`;
+    if (e.outcome.kind === "maintainer") { const asked = e.outcome.maintainerRequest; blockers.push(`${fref}, filed during the run, waits on the maintainer's answer to "${e.outcome.question}"${asked ? ` in maintainer request ${names.split ? `${names.tickets}#${asked.number}` : `#${asked.number}`} (${asked.url})` : ""}, and the PR holds until it is recorded (triage, or interim for an accepted narrow fix)`); continue; }
+    const seen = facts.filed?.[e.number] ?? "unread";
+    if (seen === "closed" || (pull.closes ?? []).includes(e.number)) continue;
+    blockers.push(`${fref}, filed during the run, completes #${number}'s fix (${e.outcome.reason}) and is ${seen}, but PR #${pr} does not close it; send the PR back to its writer for the proper fix with Closes ${fref}, or record the maintainer's interim decision with issue-run.mjs interim`);
+  }
   if (pull.state !== "OPEN") blockers.push(`PR #${pr} is ${pull.state}`);
-  if (pull.isDraft) blockers.push(`PR #${pr} is a draft; it merges only once marked ready`);
+  if (pull.isDraft) blockers.push(`PR #${pr} is a draft; it merges only once it is ready and approved at its head`);
+  else if (pull.approved !== true) blockers.push(`PR #${pr} is ready but carries no approval of its head ${head} by ${pull.approver ?? "the App"}, so it is still under review or unfinished; its writer approves the head through review-pr's approval tool once every readiness condition holds`);
   if (pull.base !== TARGET) blockers.push(`PR #${pr} targets ${pull.base}, not ${TARGET}`);
   for (const op of (record.operations ?? []).filter((o) => o.pr === pr && o.kind !== "close" && OPEN.has(o.state) && o.id !== running)) blockers.push(`${operationText(op)} ${op.id} at ${op.expectHead} is ${op.state}; settle it with checkpoint.mjs reconcile-operations before any new merge`);
-  // Review: every planned reviewer exited and every report is adjudicated,
-  // read through the same accounting as the review checkpoints; then the
-  // head is the last reviewed one, or a published acceptance covers it.
-  // With the ticket's writers unknown, no decision is trusted.
   const trusted = writers === null ? [] : trustedCoordinators(record, number);
-  const e = checkpointEvidence({ pr, state, pull: { ...pull, checks: [] }, comments, git, trusted, record, firstRound: 1, ci: false, ...(names.split && { where: threadName(names.thread(pr, number)) }) });
-  blockers.push(...e.blockers, ...e.audit.map((a) => `review audit: ${a}`));
   const decisions = restore(comments, { trusted, record, pr });
-  let disposition = null, covered = null, acceptance = null;
-  if (e.reviewedHead && chain.includes(e.reviewedHead)) { disposition = "reviewed"; covered = e.reviewedHead; }
-  else {
-    const a = acceptanceOn(decisions, chain);
-    if (a.applies) { disposition = "accepted-unreviewed"; covered = a.decision.head; acceptance = { id: a.decision.id, comment: a.decision.comment, head: a.decision.head, range: a.decision.range }; }
-    else {
-      const unreviewed = e.range?.commits?.length ? `; unreviewed after it: ${e.range.commits.map((c) => `${short(c.sha)} ${c.subject}`).join("; ")}` : "";
-      blockers.push(`head ${head} is not the last independently reviewed head ${e.reviewedHead ?? "(none)"} or a clean merge of ${TARGET} on top of it${unreviewed}, and no acceptance covers it (${a.reason}); the writer's next review round, or a checkpoint decision on this head, settles it`);
-    }
-  }
-  // From round 3 on, every completed round ends at the coordinator's
-  // checkpoint: the PR merges only under that round's published finish or an
-  // acceptance that applies, and never while a repair, an extension or a
-  // question to the maintainer is the decision in force.
   const latest = decisions.filter((d) => d.effective).at(-1);
-  if (latest && ["maintainer", "repair"].includes(latest.kind)) blockers.push(`decision ${latest.id} (${latest.kind} after round ${latest.round}) is in force; ${latest.kind === "maintainer" ? "the ticket waits for the maintainer's answer" : "the repair is decided again once it is verified"}, and a later checkpoint decision replaces it`);
-  else if (e.completedRound >= FIRST_CHECKPOINT_ROUND && !(latest && latest.verified && latest.round === e.completedRound && ["finish", "accept-unreviewed"].includes(latest.kind))) blockers.push(`round ${e.completedRound}'s checkpoint has no published finish or acceptance decided at it${latest ? ` (the decision in force is ${latest.id}, ${latest.kind} after round ${latest.round}${latest.verified ? "" : ", not verified by this record"})` : ""}; decide it with review-checkpoint.mjs before the merge`);
-  // A reviewed completion also needs the writer's final report on that head
-  // with nothing outstanding: an unresolved finding or a material
-  // verification gap keeps the PR from merging.
-  if (disposition === "reviewed") {
-    const report = [...(own?.results ?? [])].reverse().find((r) => Number(r.report?.pr) === pr)?.report;
-    if (!report) blockers.push(`the run record holds no writer report for PR #${pr}; read the writer's final report and record it with issue-run.mjs result`);
-    else {
-      if (!sameCommit(report.reviewedHead, e.reviewedHead)) blockers.push(`the writer's report names ${report.reviewedHead} as its last reviewed commit, not ${e.reviewedHead}`);
-      if (!noneOutstanding(report.findings)) blockers.push(`the writer's report lists outstanding findings or verification gaps: ${typeof report.findings === "string" ? report.findings : JSON.stringify(report.findings)}`);
-    }
-  }
-  // CI on the current head: every check complete, none failed, and each
-  // required gate run and passed.
+  if (latest && ["maintainer", "repair"].includes(latest.kind)) blockers.push(`decision ${latest.id} (${latest.kind}) is in force; ${latest.kind === "maintainer" ? `the ticket waits for the maintainer's answer${latest.maintainerRequest ? ` in maintainer request #${latest.maintainerRequest.number} (${latest.maintainerRequest.url})` : ""}` : "the repair is decided again once it is verified"}, and a later coordinator decision replaces it`);
+  const a = acceptanceOn(decisions, chain);
+  const disposition = a.applies ? "accepted-unreviewed" : "reviewed";
+  const covered = a.applies ? a.decision.head : head;
+  const acceptance = a.applies ? { id: a.decision.id, comment: a.decision.comment, head: a.decision.head } : null;
   const required = [...new Set([...REPOSITORY_GATES, ...protection.required])];
-  const checks = classifyChecks(pull.checks, required);
+  const where = { pr, head };
+  const counted = countedChecks(pull.checks, where);
+  const checks = classifyChecks(counted, required);
   blockers.push(...ciBlockers(checks, required, head));
-  // Integration: GitHub's own merge state admits the head, and main's own CI
-  // is not red. The head need not contain the current main: its CI covered
-  // the code as of ciMain, and main's push run after the merge checks the
-  // combination that lands, which the outcome and the final report name.
-  const mainCi = mainVerdict(facts.mainRuns);
-  if (mainCi.verdict === "red") blockers.push(`${TARGET}'s own CI is red: the latest completed push run of ${REPOSITORY_WORKFLOW} on ${TARGET} concluded ${mainCi.conclusion} at ${mainCi.head ?? "an unknown commit"}${mainCi.url ? ` (${mainCi.url})` : ""}; no merge lands on a red ${TARGET}, so fix or revert it and let its run go green first`);
+  if (facts.priorAttemptsError) {
+    blockers.push(`prior ${REPOSITORY_WORKFLOW} attempts on ${short(head)} could not be read (${facts.priorAttemptsError}); read the pull request again`);
+  } else if (Array.isArray(facts.priorFailedAttempts) && facts.priorFailedAttempts.length) {
+    const owned = facts.ownedFlakes instanceof Set ? facts.ownedFlakes : collectOwnedFlakes(record);
+    blockers.push(...priorAttemptBlockers({
+      failures: facts.priorFailedAttempts,
+      flakeIssues: facts.flakeIssues ?? [],
+      requireClaim: true,
+      ownedFlakes: owned,
+    }));
+  }
+  const foreign = pull.checks.filter((c) => !counted.includes(c));
+  if (pull.checks.some((c) => c.runUnread)) blockers.push(`a ${REPOSITORY_WORKFLOW} run in PR #${pr}'s checks could not be read, so it may be the PR's own run of ${head} and newer than any run that passed; read the pull request again`);
+  if (foreign.length && suiteGate(pull.checks, where).result !== "passed") blockers.push(`only the PR's own ${REPOSITORY_WORKFLOW} run counts, a pull_request run of ${head} that names PR #${pr}, and the checks here come from ${[...new Set(foreign.map((c) => foreignReason(c, where)))].join("; ")}; a dispatched run informs its writer but never stands in for the PR's own run, which starts when the PR is marked ready on that head`);
+  const verdict = mainVerdict(facts.mainRuns);
+  const unrepaired = verdict.verdict === "red" ? repairGaps(verdict, facts.redRepair, checks, head) : [];
+  const mainCi = verdict.verdict === "red" ? { ...verdict, repair: unrepaired.length === 0 } : verdict;
+  if (unrepaired.length) blockers.push(`${TARGET}'s own CI is red: the latest completed push run of ${REPOSITORY_WORKFLOW} on ${TARGET} concluded ${mainCi.conclusion} at ${mainCi.head ?? "an unknown commit"}${mainCi.url ? ` (${mainCi.url})` : ""}; only a PR that repairs it merges on a red ${TARGET}, and this one does not: ${unrepaired.join("; ")}`);
   if (pull.mergeable === "CONFLICTING") blockers.push(`PR #${pr} conflicts with ${TARGET}`);
   if (!MERGEABLE.has(pull.mergeState)) blockers.push(mergeStateBlocker(pull.mergeState));
   if (protection.mergeQueue) blockers.push(`${TARGET} requires a merge queue, which this gate does not drive; the maintainer merges`);
   const unique = [...new Set(blockers)];
   return {
     ticket: number, pr, head, base: pull.base, originMain, admitted: unique.length === 0,
-    disposition, reviewedHead: e.reviewedHead, completedRound: e.completedRound, ...(acceptance && { acceptance }),
+    disposition, ...(acceptance && { acceptance }),
     mergedSince: covered ? chain.slice(0, chain.indexOf(covered)) : [],
     ciMain, containsMain, mainCi,
     checks, required, requiredFrom: protection.source, blockers: unique,
   };
 }
 
-const gateSummary = (g) => ({ disposition: g.disposition, reviewedHead: g.reviewedHead, completedRound: g.completedRound, ...(g.acceptance && { acceptance: g.acceptance }), mergedSince: g.mergedSince, originMain: g.originMain, ciMain: g.ciMain, containsMain: g.containsMain, mainCi: g.mainCi, checks: g.checks.map(({ name, workflow, result }) => ({ name, workflow, result })) });
+export const gateSummary = (g) => ({ disposition: g.disposition, ...(g.acceptance && { acceptance: g.acceptance }), mergedSince: g.mergedSince, originMain: g.originMain, ciMain: g.ciMain, containsMain: g.containsMain, mainCi: g.mainCi, checks: g.checks.map(({ name, workflow, result }) => ({ name, workflow, result })) });
 
-// --- The final gate ----------------------------------------------------------
-
-// Whether this record's coordinator still owns the parent issue on its state
-// branch, with this operation's intent saved there, read from the remote. A
-// takeover, or an intent that never reached the remote, refuses the call.
 export function remoteOwnership(record, opId) {
   const state = fetchState(record.checkout, record.checkpoints.remote, record.repository, record.issue, repositoriesOf(record).tickets);
   if (!state) return [`${stateBranch(record.issue)} is missing on ${record.checkpoints.remote}`];
@@ -262,56 +258,57 @@ export function remoteOwnership(record, opId) {
   return [];
 }
 
-// The one sequence in front of every irreversible GitHub call, which no
-// caller orders itself. It reads ownership of the parent issue and this
-// operation's saved intent from the state branch, then a fresh snapshot, then
-// the caller's premises on that snapshot (which may make reads of their own),
-// then the parent issue's scope once more (its slices, then its acceptance
-// section), then main, last; the call is made only when every read holds.
-// The scope read catches a slice or criterion that changed while the snapshot
-// and the premises' slower reads ran, which the snapshot alone would miss.
-// `current` reads the run record as it is now. A read that fails leaves the
-// call unmade. A call that throws was made and may still land, so its error
-// is returned for the caller's outcome rule rather than thrown. The caller's
-// call is the GitHub write alone, with any lookup it needs done before the
-// gate. integration.test.mjs runs every reordering and removal of these five
-// reads and requires each to fail.
-export function finalGate({ current, opId, ownership, takeSnapshot, premises, readScope, git, main, call }) {
-  let owned, snapshot, held, scope, now;
-  try {
-    owned = ownership(current(), opId);
-    snapshot = takeSnapshot();
-    held = premises(current(), snapshot);
-    scope = readScope();
-    now = (git.fetch(), git.main());
-  } catch (error) { return { called: false, error }; }
-  const judged = snapshotScope(snapshot);
-  const moved = [
-    ...(scope.slices.join() === judged.slices.join() ? [] : [`the parent issue's slices changed during the final checks, from ${judged.slices.join(", ") || "none"} to ${scope.slices.join(", ") || "none"}`]),
-    ...(scope.acceptanceSha256 === judged.acceptanceSha256 ? [] : ["the parent issue's acceptance criteria changed during the final checks"]),
-  ];
-  const blockers = [...owned, ...held.blockers, ...moved, ...(now === main ? [] : [`origin/${TARGET} moved from ${main} to ${now}`])];
-  if (blockers.length) return { called: false, blockers, held };
-  try { return { called: true, value: call(), held }; }
-  catch (error) { return { called: true, error, held }; }
+export function finalGate({ current, opId, ownership, takeSnapshot, premises, readScope, git, main, call, scopeOf = snapshotScope, refreshMain = false, lastCheck = () => [] }) {
+  for (;;) {
+    let owned, snapshot, held, scope, now;
+    try {
+      owned = ownership(current(), opId);
+      snapshot = takeSnapshot();
+      held = premises(current(), snapshot);
+      scope = readScope();
+      now = (git.fetch(), git.main());
+    } catch (error) { return { called: false, error }; }
+    const judged = scopeOf(snapshot);
+    const moved = [
+      ...(scope.slices.join() === judged.slices.join() ? [] : [`the parent issue's slices changed during the final checks, from ${judged.slices.join(", ") || "none"} to ${scope.slices.join(", ") || "none"}`]),
+      ...(scope.acceptanceSha256 === judged.acceptanceSha256 ? [] : ["the parent issue's acceptance criteria changed during the final checks"]),
+    ];
+    const admittedMain = refreshMain ? held.again.originMain : main;
+    if (refreshMain && !owned.length && (now !== admittedMain || (snapshot.originMain && snapshot.originMain !== now))) continue;
+    const blockers = [...owned, ...held.blockers, ...moved, ...(now === admittedMain ? [] : [`origin/${TARGET} moved from ${admittedMain} to ${now}`])];
+    if (blockers.length) return { called: false, blockers, held };
+    const late = lastCheck();
+    if (late.length) return { called: false, blockers: late, held };
+    try { return { called: true, value: call(), held }; }
+    catch (error) { return { called: true, error, held }; }
+  }
 }
 
-// --- Merge -------------------------------------------------------------------
+export function mergeScope(snapshot, ticket, record = {}) {
+  snapshot = withDeliveries(record, snapshot);
+  const allTickets = [...(snapshot.tickets ?? []), ...(snapshot.flakes ?? [])];
+  const members = allTickets.filter((t) => t.number === ticket || t.deliveredBy?.ticket === ticket);
+  const history = (t) => t ? {
+    state: t.state, stateReason: t.stateReason ?? null, closedAt: t.closedAt ?? null,
+    prs: (t.prs ?? []).filter((p) => branchTicket(p.branch) === t.number && ["OPEN", "MERGED"].includes(p.state)).map((p) => [p.number, p.state]).sort((a, b) => a[0] - b[0]),
+    worktrees: t.worktrees?.length ?? 0,
+  } : null;
+  const finished = finishedContainers(record, snapshot).closed;
+  const slices = members.map((t) => JSON.stringify({
+    number: t.number, state: t.state, stateReason: t.stateReason ?? null, closedAt: t.closedAt ?? null,
+    container: t.container, deliveredBy: t.deliveredBy ? { ticket: t.deliveredBy.ticket, via: t.deliveredBy.via, pr: t.deliveredBy.pr } : null,
+    blockers: [...(requiresDependencies(record, t, ticket) ? t.blockers ?? [] : [])].sort((a, b) => a.number - b.number).map((b) => ({ ...b, history: history(allTickets.find((x) => x.number === b.number)), finishedContainer: finished.has(b.number) })),
+    delivered: t.delivered ?? false, recorded: t.recordedDelivery ? `${t.recordedDelivery.closedAt} ${t.recordedDelivery.time}` : null, worktrees: (t.worktrees ?? []).map((w) => w.path).sort(),
+    prs: (t.prs ?? []).map((p) => ({ number: p.number, state: p.state, head: p.head, branch: p.branch })).sort((a, b) => a.number - b.number),
+  })).sort();
+  return { slices, acceptanceSha256: null };
+}
 
-// Merges an admitted PR. The gate runs on a fresh snapshot and fresh facts,
-// the intent is recorded and saved to the state branch, and the final gate
-// reads everything again before the call, so a takeover, or a scope, head or
-// main that changed while the intent was saved, stops the merge before GitHub
-// is called. The call names the head the gate admitted, so a push in between
-// makes GitHub refuse it. The outcome is what GitHub reads back afterwards,
-// never what the call said: an unreadable or contradictory result is
-// uncertain and is settled by reconcile-operations before any retry. A merge
-// commit whose first parent is not the main the head's CI covered landed a
-// combination CI never checked, and the outcome says so.
-export function mergeAdmitted(file, { coordinator, expectRevision, ticket, pr, takeSnapshot, readScope, client, git, afterIntent, ownership = remoteOwnership }) {
+export function mergeAdmitted(file, { coordinator, expectRevision, ticket, pr, expectHead, takeSnapshot, readScope, client, git, afterIntent, ownership = remoteOwnership, checkWatch = () => {} }) {
   const record = readRecord(file);
   if (record.coordinator.session !== coordinator) throw new Error(`Issue #${record.issue} is coordinated by ${record.coordinator.session}; ${coordinator} may not merge for it`);
-  const gate = admission(record, { ticket, pr, snapshot: takeSnapshot(), facts: gatherFacts({ record, ticket, pr, client, git }), git });
+  let gate = admission(record, { ticket, pr, snapshot: takeSnapshot(), facts: gatherFacts({ record, ticket, pr, client, git }), git });
+  if (expectHead !== undefined && gate.head !== expectHead) gate = { ...gate, admitted: false, blockers: [...gate.blockers, `the head moved from ${expectHead}, whose checks were awaited, to ${gate.head}`] };
   if (!gate.admitted) return { admitted: false, merged: false, gate };
   const planned = updateRecord(file, { expectRevision, coordinator }, (r) => {
     const op = intent(r, { kind: "merge", ticket, pr, expectHead: gate.head, evidence: `admitted as ${gate.disposition}` });
@@ -323,13 +320,20 @@ export function mergeAdmitted(file, { coordinator, expectRevision, ticket, pr, t
   try { afterIntent?.(); }
   catch (error) { notRun(error.message); throw error; }
   const final = finalGate({
-    current: () => readRecord(file), opId: op.id, ownership, takeSnapshot, readScope, git, main: gate.originMain,
+    current: () => readRecord(file), opId: op.id, ownership, takeSnapshot, git, main: gate.originMain,
+    readScope: () => mergeScope(takeSnapshot(), ticket, readRecord(file)), scopeOf: (snapshot) => mergeScope(snapshot, ticket, readRecord(file)), refreshMain: true,
     premises: (rec, snapshot) => {
       const again = admission(rec, { ticket, pr, snapshot, facts: gatherFacts({ record: rec, ticket, pr, client, git }), git, running: op.id });
-      const blockers = !again.admitted ? again.blockers : again.head !== gate.head ? [`the head moved from ${gate.head} to ${again.head}`] : again.originMain !== gate.originMain ? [`origin/${TARGET} moved from ${gate.originMain} to ${again.originMain}`] : [];
+      const blockers = !again.admitted ? again.blockers : again.head !== gate.head ? [`the head moved from ${gate.head} to ${again.head}`] : [];
       return { blockers, again };
     },
-    call: () => client.merge(pr, gate.head),
+    lastCheck: () => { try { checkWatch(); return []; } catch (error) { return [error.message]; } },
+    call: () => {
+      let last;
+      try { last = client.approval(pr); } catch (error) { return { ok: false, notCalled: true, message: `right before the merge call PR #${pr}'s state and approval could not be read (${String(error.stderr || error.message).trim().split("\n")[0]})` }; }
+      if (last.state !== "OPEN" || last.isDraft || last.approved !== true || last.head !== gate.head) return { ok: false, notCalled: true, message: `right before the merge call PR #${pr} was ${last.state === "OPEN" ? (last.isDraft ? "a draft" : last.approved !== true ? "ready without an approval of its head" : "ready") : last.state} at ${last.head}, not ready and approved at ${gate.head}` };
+      return client.merge(pr, gate.head);
+    },
   });
   if (!final.called && final.error) { notRun(`the gate could not be checked again after the intent was saved: ${final.error.message}`); throw final.error; }
   if (!final.called) {
@@ -337,15 +341,15 @@ export function mergeAdmitted(file, { coordinator, expectRevision, ticket, pr, t
     notRun(`while the intent was saved, ${why}; run the gate again`);
     return { admitted: true, merged: false, operation: op.id, state: "failed", evidence: `not run: ${why}`, gate, recheck: final.held?.again };
   }
+  gate = final.held.again;
   const call = final.error ? { ok: false, interrupted: true, message: final.error.message } : final.value;
   let back = null, readError = null;
   try { back = client.pull(pr); } catch (error) { readError = error.message; }
-  // Only GitHub's own refusal shows the request did not apply; a call that was
-  // interrupted, or failed without GitHub's answer, may still land.
   const refused = !call.ok && !call.interrupted && GITHUB_REFUSAL.test(call.message ?? "");
   const said = call.ok ? "returned success" : `${refused ? "was refused by GitHub" : call.interrupted ? "was interrupted" : "failed without GitHub's answer"} (${call.message})`;
   let state, evidence, merged = null;
-  if (!back) { state = "uncertain"; evidence = `the merge call ${said}, and PR #${pr} could not be read back (${readError})`; }
+  if (call.notCalled) { state = "failed"; evidence = `not run: ${call.message}; nothing was merged`; }
+  else if (!back) { state = "uncertain"; evidence = `the merge call ${said}, and PR #${pr} could not be read back (${readError})`; }
   else if (back.state === "MERGED" && back.head === gate.head && back.mergeCommit) {
     let onMain = null;
     try { git.fetch(); onMain = git.isAncestor(back.mergeCommit, git.main()); } catch (error) { onMain = null; readError = error.message; }
@@ -353,56 +357,55 @@ export function mergeAdmitted(file, { coordinator, expectRevision, ticket, pr, t
     state = "confirmed";
     evidence = `PR #${pr} reads back merged as ${back.mergeCommit} at ${gate.head}${onMain ? `; the merge commit is on origin/${TARGET}` : onMain === false ? `; the merge commit is not on origin/${TARGET} yet` : `; whether it is on origin/${TARGET} could not be read (${readError})`}${landingText(merged, gate.ciMain)}`;
   } else if (back.state === "MERGED") { state = "uncertain"; evidence = `PR #${pr} reads back merged at ${back.head}, not at ${gate.head}; reconcile-operations settles it`; }
-  // A merge that was called is failed only on GitHub's own refusal; every
-  // other result short of a confirmed merge is uncertain until reconciled.
   else if (refused) { state = "failed"; evidence = `the merge call ${said}, and PR #${pr} reads back ${back.state} at ${back.head}; nothing was merged`; }
   else { state = "uncertain"; evidence = `the merge call ${said}, and PR #${pr} reads back ${back.state} at ${back.head}; the request may still land, so reconcile-operations settles it`; }
-  const settled = updateRecord(file, { expectRevision: planned.record.revision, coordinator }, (r) => { const o = outcome(r, { id: op.id, state, evidence }); if (merged) Object.assign(o, merged); });
+  const settled = updateRecord(file, { expectRevision: planned.record.revision, coordinator }, (r) => { const o = outcome(r, { id: op.id, state, evidence }); o.gate = gateSummary(gate); if (merged) Object.assign(o, merged); });
   return { admitted: true, merged: state === "confirmed", operation: op.id, state, evidence, ...(merged ?? {}), revision: settled.record.revision, gate };
 }
 
-// --- The parent issue's acceptance -------------------------------------------------
-
-// What the run merged, and how: through this run's gate with its
-// disposition, or outside it.
 function slices(record, snapshot) {
-  // A delivered ticket's PR and merge are its deliverer's; its own list may
-  // lack that PR once tickets live apart.
+  snapshot = withDeliveries(record, snapshot);
   const prOf = (t) => (t.deliveredBy?.pr ? snapshot.tickets.find((x) => x.number === t.deliveredBy.ticket)?.prs.find((p) => p.number === t.deliveredBy.pr) ?? null : null);
   return snapshot.tickets.filter((t) => !t.container).map((t) => {
     const viaDeliverer = prOf(t);
-    const prs = t.deliveredBy ? (viaDeliverer ? [viaDeliverer] : []) : t.prs;
+    const prs = t.recordedDelivery ? [] : t.deliveredBy ? (viaDeliverer ? [viaDeliverer] : []) : t.prs;
     const merged = prs.find((p) => p.state === "MERGED" && p.mergeCommit);
     const op = merged && (record.operations ?? []).find((o) => o.kind === "merge" && o.pr === merged.number && o.state === "confirmed");
     const history = !(t.state === "closed" && t.delivered) && closedBeforeRun(record, t);
-    return { number: t.number, title: t.title, deliveredBy: t.deliveredBy ?? null, history, delivered: (t.state === "closed" && t.delivered) || history, pr: merged?.number ?? prs.find((p) => p.state === "OPEN")?.number ?? null, mergeCommit: merged?.mergeCommit ?? null, gate: op?.gate ?? null, operation: op?.id ?? null, baseMoved: op ? op.baseMoved ?? null : false, mergedOnto: op?.mergedOnto ?? null, state: t.state, open: prs.filter((p) => p.state === "OPEN").map((p) => p.number) };
+    return { number: t.number, title: t.title, deliveredBy: t.deliveredBy ?? null, recorded: t.recordedDelivery ?? null, history, delivered: (t.state === "closed" && t.delivered) || history, pr: merged?.number ?? prs.find((p) => p.state === "OPEN")?.number ?? null, mergeCommit: merged?.mergeCommit ?? null, gate: op?.gate ?? null, operation: op?.id ?? null, baseMoved: op ? op.baseMoved ?? null : false, mergedOnto: op?.mergedOnto ?? null, state: t.state, open: prs.filter((p) => p.state === "OPEN").map((p) => p.number) };
   });
 }
 
-// Every acceptance of unreviewed corrections the record published, with
-// whether its head is what merged.
+function containerLines(record, snapshot) {
+  const finished = finishedContainers(record, snapshot).closed;
+  return snapshot.tickets.filter((t) => t.container).map((t) => {
+    const op = (record.operations ?? []).filter((o) => o.kind === "close" && o.pr === t.number && o.state === "confirmed").at(-1);
+    if (t.state !== "closed") return `- #${t.number}: open${record.containers?.[t.number] ? `; ${record.containers[t.number].unmet.map((c) => `unmet on ${TARGET} \`${short(record.containers[t.number].mainSha)}\`: ${c.criterion} (${norm(c.gap)})`).join("; ")}` : ""}`;
+    if (!finished.has(t.number)) return `- #${t.number}: closed before all of its sub-issues were delivered`;
+    if (!op?.container) return `- #${t.number}: closed outside this run's helper, with every sub-issue delivered`;
+    const moved = op.container.criteria.filter((c) => c.status === "moved").map((c) => `; "${c.criterion}" moved to #${c.movedTo}`).join("");
+    return `- #${t.number}: closed by the coordinator, with every sub-issue delivered and its criteria checked on ${TARGET} \`${short(op.container.mainSha)}\`${moved}`;
+  });
+}
+
 function acceptances(record, snapshot) {
   const merged = new Map(snapshot.tickets.flatMap((t) => t.prs.filter((p) => p.state === "MERGED").map((p) => [p.number, p.head])));
-  return Object.entries(record.tickets).flatMap(([n, t]) => (t.checkpoints ?? []).filter((d) => d.kind === "accept-unreviewed" && d.state === "published").map((d) => ({ ticket: Number(n), pr: d.pr, id: d.id, comment: d.published.comment, head: d.head, range: d.range, merged: merged.has(d.pr) ? merged.get(d.pr) : null })));
+  return Object.entries(record.tickets).filter(([n]) => !record.flakes?.[n]).flatMap(([n, t]) => (t.checkpoints ?? []).filter((d) => d.kind === "accept-unreviewed" && d.state === "published").map((d) => ({ ticket: Number(n), pr: d.pr, id: d.id, comment: d.published.comment, head: d.head, reason: d.reason ?? null, merged: merged.has(d.pr) ? merged.get(d.pr) : null })));
 }
 
 const REPORT_MARK = (id) => `<!-- orchestrate-issues final report: verification ${id} -->`;
 export function finalReport(record, snapshot, v) {
-  // A decision's comment is on its PR's review thread.
   const names = repositoriesOf(record), link = (a) => names.commentUrl(names.thread(a.pr, a.ticket), a.comment);
   const rows = slices(record, snapshot).map((s) => {
-    const how = s.history ? HISTORY : !s.mergeCommit ? (s.open.length ? `open: PR ${s.open.map((p) => `#${p}`).join(", ")}` : "no merged PR")
+    const how = s.history ? HISTORY : s.recorded ? `recorded delivery, not merged through this run: ${deliveryText(s.recorded)}` : !s.mergeCommit ? (s.open.length ? `open: PR ${s.open.map((p) => `#${p}`).join(", ")}` : "no merged PR")
       : !s.gate ? `merged as \`${short(s.mergeCommit)}\` outside this run's merge gate (by the maintainer or before this run merged)`
-      : s.gate.disposition === "reviewed" ? `merged by the coordinator as \`${short(s.mergeCommit)}\`; independently reviewed through \`${short(s.gate.reviewedHead)}\`${s.gate.mergedSince.length ? ` plus ${s.gate.mergedSince.length} clean merge${s.gate.mergedSince.length > 1 ? "s" : ""} of ${TARGET}` : ""}`
-      : `merged by the coordinator as \`${short(s.mergeCommit)}\` under acceptance \`${s.gate.acceptance.id}\`: reviewed through \`${short(s.gate.reviewedHead)}\`, \`${short(s.gate.acceptance.range?.from)}..${short(s.gate.acceptance.range?.to)}\` accepted unreviewed`;
+      : s.gate.disposition === "reviewed" ? `merged by the coordinator as \`${short(s.mergeCommit)}\`${s.gate.mergedSince.length ? ` plus ${s.gate.mergedSince.length} content-preserving commit${s.gate.mergedSince.length > 1 ? "s" : ""} (clean merges of ${TARGET} or tree-identical commits)` : ""}`
+      : `merged by the coordinator as \`${short(s.mergeCommit)}\` under acceptance \`${s.gate.acceptance.id}\``;
     const landed = !s.gate ? "" : s.baseMoved ? `; it landed on ${TARGET} \`${short(s.mergedOnto)}\`, while its CI covered ${TARGET} \`${short(s.gate.ciMain ?? s.gate.originMain)}\`, so CI never ran on that combination before ${TARGET}'s own run` : s.baseMoved === null ? `; where it landed on ${TARGET} could not be read` : "";
-    // The report is on the parent issue, in the tickets repository, so its pull
-    // requests name the code repository once tickets live apart; the
-    // criteria and their evidence stay as the coordinator wrote them.
-    const by = s.deliveredBy && !s.history ? `delivered by #${s.deliveredBy.ticket}'s PR: ` : "";
+    const by = s.deliveredBy && !s.history && !s.recorded ? `delivered by #${s.deliveredBy.ticket}'s PR: ` : "";
     return `| #${s.number} | ${s.delivered ? "delivered" : s.state} | ${s.pr ? prRef(names, s.pr) : ""} | ${qualifyPrs(names, by + how + landed).replace(/\|/g, "/")} |`;
   });
-  const accepted = acceptances(record, snapshot);
+  const accepted = acceptances(record, snapshot), containers = containerLines(record, snapshot).map((line) => qualifyPrs(names, line));
   const missing = [...v.incomplete.map((t) => `- #${t.number}: ${t.action}`), ...v.unsettled.map((o) => `- unsettled ${o}`)].map((line) => qualifyPrs(names, line));
   return [
     REPORT_MARK(v.id),
@@ -416,9 +419,13 @@ export function finalReport(record, snapshot, v) {
     "| --- | --- | --- | --- |",
     ...rows,
     "",
+    "### Containers",
+    "",
+    ...(containers.length ? containers : ["None."]),
+    "",
     "### Accepted unreviewed corrections",
     "",
-    ...(accepted.length ? accepted.map((a) => `- #${a.ticket}, PR ${prRef(names, a.pr)}: decision \`${a.id}\` ([comment](${link(a)})) accepted \`${short(a.range?.from)}..${short(a.range?.to)}\` (${a.range?.commits?.length ?? 0} commit${a.range?.commits?.length === 1 ? "" : "s"}) unreviewed on head \`${short(a.head)}\`; ${a.merged === null ? "the PR is not merged" : a.merged === a.head ? "that head merged" : `the PR merged at \`${short(a.merged)}\`, another head`}.`) : ["None."]),
+    ...(accepted.length ? accepted.map((a) => `- #${a.ticket}, PR ${prRef(names, a.pr)}: decision \`${a.id}\` ([comment](${link(a)})) accepted head \`${short(a.head)}\`${a.reason ? ` (${a.reason})` : ""}; ${a.merged === null ? "the PR is not merged" : a.merged === a.head ? "that head merged" : `the PR merged at \`${short(a.merged)}\`, another head`}.`) : ["None."]),
     "",
     "### Acceptance criteria",
     "",
@@ -430,64 +437,30 @@ export function finalReport(record, snapshot, v) {
     "",
     "### Next action",
     "",
-    v.verdict === "complete" ? `None: every slice is delivered on ${TARGET} and every criterion has evidence, so this report accompanies the parent issue's closure.` : `The parent issue stays open. Resolve the incomplete work and the unmet criteria above, then verify again.`,
+    v.verdict === "complete" ? `None: every slice is delivered, on ${TARGET} or as the Slices table records, and every criterion has evidence, so this report accompanies the parent issue's closure.` : `The parent issue stays open. Resolve the incomplete work and the unmet criteria above, then verify again.`,
   ].join("\n");
 }
 
-// Records one verification of the parent issue's acceptance criteria against main
-// as it is now. It is complete only when every slice is delivered on main,
-// no operation is unsettled, and every criterion is met with evidence; any
-// other verdict keeps the parent issue open with its gaps named.
 export function verifyIssue(record, { snapshot, evidence, mainSha }) {
   if (snapshot.repository !== record.repository || snapshot.issue?.number !== record.issue) throw new Error("The snapshot is of another repository or parent issue");
-  // The criteria checked and the section the verification is bound to come
-  // from the same read of the parent issue.
   const criteria = snapshot.issue.criteria ?? [];
   if (!SHA.test(mainSha ?? "")) throw new Error("The verified main commit must be a full SHA");
   if (snapshot.originMain !== mainSha) throw new Error(`The snapshot saw origin/${TARGET} at ${snapshot.originMain}, but it is now ${mainSha}; snapshot again so the tickets and ${TARGET} agree`);
-  // A parent is verified only against its own "Acceptance criteria" section,
-  // which the Feature and Task templates carry and the Bug template does not;
-  // merged PRs alone never complete it.
   if (snapshot.issue.acceptanceSha256 == null) throw new Error(`Issue #${record.issue} has no "Acceptance criteria" section, so nothing can be verified and the parent issue stays open on its merged PRs alone; add a heading named Acceptance criteria with the checklist to verify, then verify again`);
   if (!criteria.length) throw new Error(`Issue #${record.issue} lists no checklist under its "Acceptance criteria" heading, so nothing can be verified; add the criteria there, then verify again`);
-  const given = evidence?.criteria;
-  if (!Array.isArray(given)) throw new Error("--evidence must hold { \"criteria\": [ { \"criterion\", \"status\": \"met\" | \"unmet\", \"evidence\": [...], \"gap\" } ] }");
-  const unknown = given.filter((g) => !criteria.some((c) => norm(c.text) === norm(g?.criterion)));
-  if (unknown.length) throw new Error(`The evidence names criteria the parent issue does not list: ${unknown.map((g) => JSON.stringify(g?.criterion)).join(", ")}`);
-  const rows = criteria.map((c) => {
-    const matches = given.filter((g) => norm(g.criterion) === norm(c.text));
-    if (matches.length !== 1) throw new Error(`The evidence ${matches.length ? `lists criterion ${c.index} ${matches.length} times` : `omits criterion ${c.index}`}: "${c.text}"`);
-    const g = matches[0];
-    if (g.status === "met") {
-      if (!Array.isArray(g.evidence) || !g.evidence.length || !g.evidence.every(present)) throw new Error(`Criterion ${c.index} is met only with evidence: list what shows it (a test, a check, a live run, a merged commit)`);
-      return { index: c.index, criterion: c.text, status: "met", evidence: g.evidence };
-    }
-    if (g.status === "unmet") {
-      if (!present(g.gap)) throw new Error(`Criterion ${c.index} is unmet; name the gap in gap`);
-      return { index: c.index, criterion: c.text, status: "unmet", gap: g.gap, ...(Array.isArray(g.evidence) && { evidence: g.evidence }) };
-    }
-    throw new Error(`Criterion ${c.index}'s status must be met or unmet`);
-  });
+  const rows = judgeCriteria(criteria, evidence, { shape: "{ \"criteria\": [ { \"criterion\", \"status\": \"met\" | \"unmet\", \"evidence\": [...], \"gap\" } ] }", owner: "the parent issue", shows: "list what shows it (a test, a check, a live run, a merged commit)", statuses: "met or unmet" });
   const incomplete = slices(record, snapshot).filter((s) => !s.delivered).map((s) => ({ number: s.number, action: s.state === "closed" ? `closed without a merged deliverable on ${TARGET}` : s.open.length ? `open, PR ${s.open.map((p) => `#${p}`).join(", ")} not merged` : "open with no merged PR" }));
+  incomplete.push(...filedActions(record).map((f) => ({ number: f.number, action: f.unplaced ? "triaged separate with no umbrella it was attached under" : f.action === "triage-filed" ? "filed during the run, with no triage outcome" : `named as filed in #${f.from}'s writer's report, not confirmed and triaged` })));
   const unsettled = (record.operations ?? []).filter((o) => OPEN.has(o.state)).map((o) => `${operationText(o)} ${o.id} (${o.state})`);
   const verdict = !incomplete.length && !unsettled.length && rows.every((r) => r.status === "met") ? "complete" : "incomplete";
   const v = { id: randomUUID().slice(0, 8), time: new Date().toISOString(), coordinator: record.coordinator.session, mainSha, snapshotAt: snapshot.observedAt, verdict, criteria: rows, acceptanceSha256: snapshot.issue.acceptanceSha256 ?? null, incomplete, unsettled, tickets: snapshot.tickets.filter((t) => !t.container).map((t) => t.number) };
+  v.deliveries = deliveryIdentities(record, snapshot);
   v.report = finalReport(record, snapshot, v);
   (record.verifications ??= []).push(v);
   record.log.push({ time: v.time, event: "issue-verification", id: v.id, verdict, mainSha });
   return { id: v.id, verdict, report: v.report };
 }
 
-// Closes the parent issue after a complete verification that still holds: main is
-// the commit it verified, the parent issue has the acceptance section and slices
-// it covered, each slice is still delivered and no operation is unsettled.
-// Every premise is read on a fresh snapshot, with main read last, before the
-// intent is saved; after it is saved, the final gate stands in front of both
-// GitHub writes, posting the final report (or finding it, if an earlier
-// attempt posted it) and the close call. The outcome is the issue state
-// GitHub reads back: a close that was called is failed only on GitHub's own
-// refusal, and every other result short of a closed parent issue is uncertain
-// until reconciled, since the request may still land.
 export function closeIssue(file, { coordinator, expectRevision, verification: id, takeSnapshot, readScope, client, git, afterIntent, ownership = remoteOwnership }) {
   const record = readRecord(file);
   if (record.coordinator.session !== coordinator) throw new Error(`Issue #${record.issue} is coordinated by ${record.coordinator.session}; ${coordinator} may not close it`);
@@ -509,77 +482,271 @@ export function closeIssue(file, { coordinator, expectRevision, verification: id
   try { afterIntent?.(); }
   catch (error) { notRun(error.message); throw error; }
   const gated = (call) => finalGate({ current: () => readRecord(file), opId: op.id, ownership, takeSnapshot, readScope, git, main: v.mainSha, premises: (rec, snapshot) => gaps(rec, snapshot, op.id), call });
-  // The final report: a copy an earlier attempt posted is looked up before
-  // the final gate, so the gated call is the write alone; the comment is read
-  // back after it.
   let existing;
   try { existing = client.comments(record.issue).find((c) => (c.body ?? "").includes(REPORT_MARK(v.id))) ?? null; }
   catch (error) { notRun(`the parent issue's comments could not be read for an earlier copy of the report: ${error.message}`); throw error; }
-  const report = gated(() => existing ?? client.createComment(record.issue, v.report));
-  if (!report.called && report.error) { notRun(`the verification could not be checked again after the intent was saved: ${report.error.message}`); throw report.error; }
-  if (!report.called) {
-    notRun(`while the intent was saved, ${report.blockers.join("; ")}; verify the parent issue again`);
-    return { closed: false, operation: op.id, state: "failed", evidence: `not run: ${report.blockers.join("; ")}`, comment: null };
-  }
+  return closeWithComment(file, { coordinator, planned, op, client, number: record.issue, body: v.report, existing, gated, notRun, text: {
+    report: "the report",
+    recheck: (when, error) => `the verification could not be checked again ${when === "post" ? "after the intent was saved" : "before the close call"}: ${error.message}`,
+    stop: (blockers, comment) => (comment ? `after the report was posted in comment ${comment.id}, ${blockers.join("; ")}; that report's verification no longer holds, so verify the parent issue again` : `while the intent was saved, ${blockers.join("; ")}; verify the parent issue again`),
+    notPosted: "the final report was not posted",
+    subject: "the parent issue",
+    evidence: ({ issue, comment, problem, called, state }) => (issue?.state === "closed" ? `Issue #${record.issue} reads back closed${comment ? `, with the final report in comment ${comment.id}` : ""}` : `${issue ? `Issue #${record.issue} reads back ${issue.state}` : "the parent issue was not read back"}${problem ? `: ${problem}` : called ? ": the close call returned success" : ""}${state === "uncertain" ? "; the request may still land, so reconcile-operations settles it" : ""}`),
+  } });
+}
+
+function closeWithComment(file, { coordinator, planned, op, client, number, body, existing, gated, notRun, text }) {
+  const stopped = (result, comment) => { notRun(text.stop(result.blockers, comment)); return { closed: false, operation: op.id, state: "failed", evidence: `not run: ${result.blockers.join("; ")}`, comment }; };
+  const posted = gated(() => existing ?? client.createComment(number, body));
+  if (!posted.called && posted.error) { notRun(text.recheck("post", posted.error)); throw posted.error; }
+  if (!posted.called) return stopped(posted, null);
   let comment = null, problem = null, called = false, refused = false;
   try {
-    if (report.error) throw report.error;
-    const back = client.getComment(report.value.id);
-    if (norm(back.body) !== norm(v.report)) throw new Error(`comment ${report.value.id} does not read back as the report`);
+    if (posted.error) throw posted.error;
+    const back = client.getComment(posted.value.id);
+    if (norm(back.body) !== norm(body)) throw new Error(`comment ${posted.value.id} does not read back as ${text.report}`);
     comment = { id: back.id, url: back.url, reused: Boolean(existing) };
-  } catch (error) { problem = `the final report was not posted, so the close was not called: ${error.message}`; }
+  } catch (error) { problem = `${text.notPosted}, so the close was not called: ${error.message}`; }
   if (comment) {
-    // The close call, through the final gate again, after the report's
-    // GitHub requests.
-    const close = gated(() => client.closeIssue(record.issue));
-    if (!close.called && close.error) { notRun(`the verification could not be checked again before the close call: ${close.error.message}`); throw close.error; }
-    if (!close.called) {
-      notRun(`after the report was posted in comment ${comment.id}, ${close.blockers.join("; ")}; that report's verification no longer holds, so verify the parent issue again`);
-      return { closed: false, operation: op.id, state: "failed", evidence: `not run: ${close.blockers.join("; ")}`, comment };
-    }
+    const close = gated(() => client.closeIssue(number));
+    if (!close.called && close.error) { notRun(text.recheck("close", close.error)); throw close.error; }
+    if (!close.called) return stopped(close, comment);
     called = true;
     if (close.error) { refused = GITHUB_REFUSAL.test(`${close.error.stderr ?? ""} ${close.error.message}`); problem = `the close call ${refused ? "was refused by GitHub" : "failed without GitHub's answer"}: ${close.error.message}`; }
   }
   let issue = null;
-  try { issue = client.issue(record.issue); } catch (error) { problem = `${problem ? `${problem}; ` : ""}the parent issue could not be read back: ${error.message}`; }
+  try { issue = client.issue(number); } catch (error) { problem = `${problem ? `${problem}; ` : ""}${text.subject} could not be read back: ${error.message}`; }
   const state = issue?.state === "closed" ? "confirmed" : !called || refused ? "failed" : "uncertain";
-  const evidence = issue?.state === "closed" ? `Issue #${record.issue} reads back closed${comment ? `, with the final report in comment ${comment.id}` : ""}` : `${issue ? `Issue #${record.issue} reads back ${issue.state}` : "the parent issue was not read back"}${problem ? `: ${problem}` : called ? ": the close call returned success" : ""}${state === "uncertain" ? "; the request may still land, so reconcile-operations settles it" : ""}`;
+  const evidence = text.evidence({ issue, comment, problem, called, state });
   const settled = updateRecord(file, { expectRevision: planned.record.revision, coordinator }, (r) => { const o = outcome(r, { id: op.id, state, evidence }); if (comment) o.comment = comment; });
   return { closed: state === "confirmed", operation: op.id, state, evidence, comment, revision: settled.record.revision };
 }
 
-// --- GitHub and Git ---------------------------------------------------------
+const containerProblems = (record, snapshot, number, running = null) => {
+  if (snapshot.repository !== record.repository || snapshot.issue?.number !== record.issue) throw new Error("The snapshot is of another repository or parent issue");
+  const t = snapshot.tickets.find((x) => x.number === number);
+  if (!t?.container) return [`#${number} is not a container in issue #${record.issue}'s tree`];
+  const own = record.tickets?.[number] ?? {};
+  return [
+    ...(t.state === "closed" ? [`#${number} is already closed`] : !finishedContainers(record, snapshot).ready.has(number) ? [`#${number} still has a sub-issue that is not closed with its deliverable on ${TARGET}`] : []),
+    ...(t.claimedContainer ? [`a closing reference still claims #${number}`] : []),
+    ...(own.owner || own.pending || t.worktrees?.length || t.prs?.some((p) => p.state === "OPEN") ? [`#${number} still has a writer, pending start, worktree or open PR`] : []),
+    ...(record.operations ?? []).filter((o) => o.kind === "close" && o.pr === number && o.id !== running && OPEN_STATES.has(o.state)).map((o) => `${operationText(o)} (${o.id}) is ${o.state}; settle it with checkpoint.mjs reconcile-operations`),
+  ];
+};
 
-// The merge call: a merge commit, the head the gate admitted, and no flag
-// that bypasses protection or defers the merge. A failed call counts as
-// GitHub's refusal only when its message is GitHub's answer: a GraphQL error
-// or a 4xx status, such as a moved head or an unmet branch policy.
+function judgeCriteria(criteria, evidence, { shape, owner, shows, statuses, other = null }) {
+  const given = evidence?.criteria;
+  if (!Array.isArray(given)) throw new Error(`--evidence must hold ${shape}`);
+  const unknown = given.filter((g) => !criteria.some((c) => norm(c.text) === norm(g?.criterion)));
+  if (unknown.length) throw new Error(`The evidence names criteria ${owner} does not list: ${unknown.map((g) => JSON.stringify(g?.criterion)).join(", ")}`);
+  return criteria.map((c) => {
+    const matches = given.filter((g) => norm(g.criterion) === norm(c.text));
+    if (matches.length !== 1) throw new Error(`The evidence ${matches.length ? `lists criterion ${c.index} ${matches.length} times` : `omits criterion ${c.index}`}: "${c.text}"`);
+    const g = matches[0], row = { index: c.index, criterion: c.text, status: g.status };
+    if (g.status === "met") {
+      if (!Array.isArray(g.evidence) || !g.evidence.length || !g.evidence.every(present)) throw new Error(`Criterion ${c.index} is met only with evidence: ${shows}`);
+      return { ...row, evidence: g.evidence };
+    }
+    if (g.status === "unmet") {
+      if (!present(g.gap)) throw new Error(`Criterion ${c.index} is unmet; name the gap in gap`);
+      return { ...row, gap: g.gap, ...(Array.isArray(g.evidence) && { evidence: g.evidence }) };
+    }
+    const extra = other?.(c, g, row);
+    if (extra) return extra;
+    throw new Error(`Criterion ${c.index}'s status must be ${statuses}`);
+  });
+}
+
+const movedOwnerHolds = (snapshot, number, to) => { const t = snapshot.tickets.find((x) => x.number === to); return Boolean(t) && t.state !== "closed" && (t.blockers ?? []).some((b) => b.number === number); };
+
+function judgeContainer(number, criteria, evidence, snapshot) {
+  return judgeCriteria(criteria, evidence, {
+    shape: '{ "criteria": [ { "criterion", "status": "met" | "unmet" | "moved", "evidence": [...], "gap", "movedTo", "reason" } ] }',
+    owner: `#${number}`, shows: `list what on ${TARGET} shows it`, statuses: "met, unmet or moved",
+    other: (c, g, row) => {
+      if (g.status !== "moved") return null;
+      if (!movedOwnerHolds(snapshot, number, g.movedTo)) throw new Error(`Criterion ${c.index} can move only to an open ticket in the tree that #${number} blocks; #${g.movedTo} is not one`);
+      if (!present(g.reason)) throw new Error(`Criterion ${c.index} moves to #${g.movedTo}; say why in reason`);
+      return { ...row, movedTo: g.movedTo, reason: g.reason };
+    },
+  });
+}
+
+export function containerComment(number, rows, mainSha, coordinator) {
+  return [
+    `<!-- orchestrate-issues container closure: #${number} at ${mainSha} -->`,
+    "## Container closed",
+    "",
+    `Every sub-issue is closed with its deliverable on ${TARGET} or a delivery the run recorded with the maintainer's confirmation. Coordinator \`${coordinator}\` checked this container's acceptance criteria on ${TARGET} at \`${mainSha}\`.`,
+    "",
+    ...(rows.length ? rows.map((r) => (r.status === "met" ? `- [x] ${r.criterion} Evidence: ${r.evidence.map(norm).join("; ")}` : `- [ ] ${r.criterion} Moved to #${r.movedTo}, which this container blocks and which now owns this criterion: ${norm(r.reason)}`)) : ["This container lists no acceptance criteria."]),
+  ].join("\n");
+}
+
+export function closeContainer(file, { coordinator, expectRevision, ticket, evidence, takeSnapshot, readScope, client, git, afterIntent, ownership = remoteOwnership }) {
+  const record = readRecord(file);
+  if (record.coordinator.session !== coordinator) throw new Error(`Issue #${record.issue} is coordinated by ${record.coordinator.session}; ${coordinator} may not close its containers`);
+  if (!record.checkpoints) throw new Error("Checkpoints are not enabled for this run, so the closure's intent could not be saved where another machine finds it; run checkpoint.mjs enable first");
+  const snapshot = takeSnapshot();
+  const problems = containerProblems(record, snapshot, ticket);
+  if (problems.length) throw new Error(`#${ticket} cannot close: ${problems.join("; ")}; nothing was recorded`);
+  git.fetch();
+  const mainSha = git.main();
+  if (snapshot.originMain !== mainSha) throw new Error(`The snapshot saw origin/${TARGET} at ${snapshot.originMain}, but it is now ${mainSha}; check the criteria on the new ${TARGET} and run this again`);
+  const judgedBody = client.issue(ticket).body;
+  const acceptance = acceptanceHash(judgedBody);
+  const rows = judgeContainer(ticket, parseCriteria(judgedBody), evidence, snapshot);
+  const unmet = rows.filter((r) => r.status === "unmet").map((r) => ({ criterion: r.criterion, gap: r.gap }));
+  if (unmet.length) {
+    const held = updateRecord(file, { expectRevision, coordinator }, (r) => {
+      (r.containers ??= {})[ticket] = { mainSha, time: new Date().toISOString(), unmet };
+      r.log.push({ time: r.containers[ticket].time, event: "container-held", ticket, mainSha });
+    });
+    return { closed: false, verdict: "unmet", unmet, revision: held.record.revision };
+  }
+  const body = containerComment(ticket, rows, mainSha, coordinator);
+  const planned = updateRecord(file, { expectRevision, coordinator }, (r) => {
+    const o = intent(r, { kind: "close", ticket, pr: ticket, expectHead: mainSha, evidence: "container criteria checked" });
+    o.container = { mainSha, acceptanceSha256: acceptance, criteria: rows };
+    if (r.containers) delete r.containers[ticket];
+    return o;
+  });
+  const op = planned.output;
+  const notRun = (reason) => updateRecord(file, { expectRevision: planned.record.revision, coordinator }, (r) => { outcome(r, { id: op.id, state: "failed", evidence: `not run: ${reason}` }); });
+  try { afterIntent?.(); }
+  catch (error) { notRun(error.message); throw error; }
+  const checked = (rec, snap) => [
+    ...containerProblems(rec, snap, ticket, op.id),
+    ...(acceptanceHash(client.issue(ticket).body) === acceptance ? [] : [`#${ticket}'s acceptance criteria changed after they were checked; check them again`]),
+    ...rows.filter((r) => r.status === "moved" && !movedOwnerHolds(snap, ticket, r.movedTo)).map((r) => `#${r.movedTo}, which was to own criterion ${r.index}, is no longer an open ticket that #${ticket} blocks`),
+  ];
+  const scopeOf = (snap, hash = acceptance) => {
+    const base = snapshotScope(snap);
+    const tree = new Set([ticket]);
+    for (let grew = true; grew;) { grew = false; for (const t of snap.tickets) if (tree.has(t.parent) && !tree.has(t.number)) { tree.add(t.number); grew = true; } }
+    const members = snap.tickets.filter((t) => tree.has(t.number) && t.number !== ticket).map((t) => `#${t.number} under #${t.parent} ${t.state} ${t.stateReason ?? "-"} ${t.delivered ? "delivered" : "undelivered"}`).sort();
+    members.push(`#${ticket} ready ${finishedContainers(readRecord(file), snap).ready.has(ticket)}`);
+    const root = snap.tickets.find((t) => t.number === ticket);
+    const self = `#${ticket} ${root?.state} ${root?.container ? "container" : "not-container"} claimed ${Boolean(root?.claimedContainer)} worktrees ${(root?.worktrees ?? []).map((w) => w.path).sort().join(",")} open ${(root?.prs ?? []).filter((p) => p.state === "OPEN").map((p) => p.number).sort().join(",")}`;
+    const owners = rows.filter((r) => r.status === "moved").map((r) => `#${r.movedTo} owns criterion ${r.index} ${movedOwnerHolds(snap, ticket, r.movedTo) ? "holds" : "lost"}`);
+    return { ...base, slices: [...base.slices, ...members, self, ...owners, `#${ticket} acceptance ${hash}`] };
+  };
+  const gated = (call) => finalGate({ current: () => readRecord(file), opId: op.id, ownership, takeSnapshot, readScope: () => scopeOf(takeSnapshot(), acceptanceHash(client.issue(ticket).body)), scopeOf, git, main: mainSha, premises: (rec, snap) => ({ blockers: checked(rec, snap) }), call });
+  let existing;
+  try { existing = client.comments(ticket).find((c) => norm(c.body) === norm(body)) ?? null; }
+  catch (error) { notRun(`the container's comments could not be read: ${error.message}`); throw error; }
+  return closeWithComment(file, { coordinator, planned, op, client, number: ticket, body, existing, gated, notRun, text: {
+    report: "the closure comment",
+    recheck: (_, error) => error.message,
+    stop: (blockers) => blockers.join("; "),
+    notPosted: "the closure comment was not posted",
+    subject: "the container",
+    evidence: ({ issue, comment, problem }) => (issue?.state === "closed" ? `#${ticket} reads back closed, with comment ${comment?.id}` : `#${ticket} ${issue ? `reads back ${issue.state}` : "was not read back"}${problem ? `: ${problem}` : ""}`),
+  } });
+}
+
+const OPEN_STATES = new Set(["intent", "uncertain"]);
+const within = (child, parent) => { const rel = path.relative(path.resolve(parent), path.resolve(child)); return rel === "" || (Boolean(rel) && !rel.startsWith("..") && !path.isAbsolute(rel)); };
+
+export function retireBlockers(record, snapshot) {
+  const blockers = [];
+  for (const [n, t] of Object.entries(record.tickets ?? {})) {
+    if (t.owner) blockers.push(`#${n} still has a writer; release it first`);
+    if (t.pending) blockers.push(`#${n} has a pending start; settle it first`);
+  }
+  for (const op of record.operations ?? []) if (OPEN_STATES.has(op.state)) blockers.push(`${operationText(op)} (${op.id}) is ${op.state}; settle it with checkpoint.mjs reconcile-operations`);
+  if (snapshot.repository !== record.repository || snapshot.issue?.number !== record.issue) throw new Error("The snapshot is of another repository or parent issue");
+  for (const t of snapshot.tickets ?? []) if (!t.container && t.state !== "closed") blockers.push(`slice #${t.number} is open`);
+  const flakeByNumber = new Map((snapshot.flakes ?? []).map((f) => [f.number, f]));
+  for (const [n, meta] of Object.entries(record.flakes ?? {})) {
+    if (!meta?.claimed) continue;
+    if (record.handoff?.state === "ready") continue;
+    const num = Number(n);
+    const snap = flakeByNumber.get(num);
+    if (!snap) blockers.push(`claimed flake Bug #${num} is missing from the snapshot; snapshot again before retiring`);
+    else if (snap.state !== "closed" || (!snap.delivered && snap.stateReason !== "completed")) {
+      blockers.push(`claimed flake Bug #${num} is ${snap.state}${snap.state === "closed" ? " without a merged fix on origin/main" : ""}; finish and merge its PR (or complete a planned handoff) before retiring`);
+    }
+  }
+  return blockers;
+}
+
+export function retireRun(file, { coordinator, expectRevision, evidence, snapshot, save, removeDir = removeJobDir }) {
+  const record = readRecord(file);
+  if (record.coordinator.session !== coordinator) throw new Error(`Issue #${record.issue} is coordinated by ${record.coordinator.session}; ${coordinator} may not retire its run`);
+  if (!evidence) throw new Error("--evidence must say why the run is finished");
+  const blockers = retireBlockers(record, snapshot);
+  if (blockers.length) throw new Error(`Issue #${record.issue}'s run cannot retire: ${blockers.join("; ")}; nothing was changed`);
+  const dir = path.dirname(path.resolve(file));
+  let owner = null;
+  try { owner = readJson(path.join(dir, "owner.json")); } catch { owner = null; }
+  if (owner?.issue !== record.issue) throw new Error(`${dir} holds no owner.json naming #${record.issue}, so it is not the coordinator's private record folder; nothing was changed`);
+  if (within(record.checkout, dir) || within(dir, record.checkout)) throw new Error(`${dir} overlaps the checkout ${record.checkout}; nothing was changed`);
+  const pointer = pointerFile(record.checkout, repositoriesOf(record).tickets, record.issue);
+  let named = null;
+  try { named = readJson(pointer); } catch (error) { if (error.code !== "ENOENT") throw new Error(`The coordinator pointer ${pointer} is unreadable; preserve it and inspect it`); }
+  if (named && path.resolve(String(named.record)) !== path.resolve(file)) throw new Error(`The coordinator pointer ${pointer} names ${named.record}, not this record; nothing was changed`);
+  let revision = record.revision;
+  if (!record.retired) {
+    if (!named) throw new Error(`The coordinator pointer ${pointer} is missing, so this record no longer coordinates #${record.issue}; nothing was changed`);
+    revision = updateRecord(file, { expectRevision, coordinator }, (r) => {
+      r.retired = { time: new Date().toISOString(), evidence };
+      r.log.push({ time: r.retired.time, event: "retired", evidence });
+    }).record.revision;
+  }
+  const checkpoint = record.checkpoints ? save() : null;
+  if (checkpoint && !checkpoint.saved) throw new Error(`The retirement is recorded at revision ${revision}, but its checkpoint was not saved (${checkpoint.reason}); the pointer and the record folder stay. Run retire again once the remote is reachable`);
+  const releaseRecord = acquire(file);
+  try {
+    const now = readRecord(file);
+    const late = now.retired ? retireBlockers(now, snapshot) : ["the record is no longer marked retired"];
+    if (now.revision !== revision || late.length) throw new Error(`The run record changed during retirement (revision ${now.revision}, retired at ${revision}${late.length ? `; ${late.join("; ")}` : ""}); the pointer and the record folder stay`);
+  } finally { releaseRecord(); }
+  if (named) {
+    const release = acquire(pointer);
+    try {
+      let now = null;
+      try { now = readJson(pointer); } catch (error) { if (error.code !== "ENOENT") throw new Error(`The coordinator pointer ${pointer} became unreadable during retirement; preserve it and inspect it`); }
+      if (now && (path.resolve(String(now.record)) !== path.resolve(file) || now.coordinator !== named.coordinator || now.since !== named.since)) throw new Error(`The coordinator pointer ${pointer} was replaced during retirement and now names ${now.record} (coordinator ${now.coordinator}); it and the record folder stay`);
+      if (now) fs.unlinkSync(pointer);
+    } finally { release(); }
+  }
+  let removed = true, reason = null;
+  try {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === "owner.json") continue;
+      const target = path.join(dir, entry.name);
+      if (entry.isDirectory() && !entry.isSymbolicLink()) removeDir(target);
+      else fs.unlinkSync(target);
+    }
+  } catch (error) { removed = false; reason = `${error.message}; clean-worktrees removes what is left, since no pointer names it`; }
+  return { retired: true, revision, ...(checkpoint && { checkpoint }), pointer, folder: dir, removed, ...(reason && { reason }) };
+}
+
 export const GITHUB_REFUSAL = /GraphQL:|HTTP 4[0-9][0-9]/;
 export const mergeArgs = (repository, pr, head) => ["pr", "merge", String(pr), "--repo", repository, "--merge", "--match-head-commit", head];
 
-// The gate's GitHub calls, given the record: the pull request, its checks,
-// protection, main's runs and the merge on the code repository; the parent issue,
-// its comments and its closure, and a pull request's review thread
-// (`comments(pr, ticket)`), on the tickets repository. `comments(n)` without
-// a ticket reads issue n there. A pull request closes a ticket only by a
-// closing reference to the tickets repository's issue of that number.
-export function integrationClient(names, checkout, { exec = execFileSync, spawn = spawnSync } = {}) {
+export function integrationClient(names, checkout, { exec = execFileSync, spawn = spawnSync, approver = approverLogin(readRepos()) } = {}) {
   const { code: repository, tickets, split, thread } = repositoriesOf(names);
   const run = (args, input) => exec("gh", args, { cwd: checkout, encoding: "utf8", windowsHide: true, maxBuffer: 256 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"], ...(input !== undefined && { input }) });
   const shape = (c) => ({ id: c.id, body: c.body ?? "", url: c.html_url });
   return {
     pull: (pr) => {
       const p = JSON.parse(run(["pr", "view", String(pr), "--repo", repository, "--json", "state,isDraft,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,mergeCommit,closingIssuesReferences,statusCheckRollup"]));
+      const reviews = JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/pulls/${pr}/reviews?per_page=100`])).flat();
+      const runs = suiteRunsOf(p.statusCheckRollup, (id) => JSON.parse(run(["api", `repos/${repository}/actions/runs/${id}`])));
       return {
-        state: p.state, isDraft: p.isDraft, head: p.headRefOid, branch: p.headRefName, base: p.baseRefName, mergeable: p.mergeable, mergeState: p.mergeStateStatus, mergeCommit: p.mergeCommit?.oid ?? null,
+        state: p.state, isDraft: p.isDraft, head: p.headRefOid, approver, approved: approvalOf(reviews, { login: approver, head: p.headRefOid }) !== null, branch: p.headRefName, base: p.baseRefName, mergeable: p.mergeable, mergeState: p.mergeStateStatus, mergeCommit: p.mergeCommit?.oid ?? null,
         closes: (split ? closingIn(p.closingIssuesReferences, tickets, repository) : p.closingIssuesReferences ?? []).map((r) => r.number),
-        checks: (p.statusCheckRollup ?? []).map((c) => ({ name: c.name ?? c.context, workflow: c.workflowName ?? null, state: c.conclusion || c.state || c.status, startedAt: c.startedAt ?? null, completedAt: c.completedAt ?? null })),
+        checks: rollupChecks(p.statusCheckRollup, runs),
       };
     },
+    approval: (pr) => {
+      const read = readApproval(pr, { repos: { code: repository }, login: approver, run });
+      return { state: read.state, isDraft: read.isDraft, head: read.head, approved: read.approval !== null };
+    },
     comments: (n, ticket) => { const t = ticket === undefined ? { repo: tickets, number: n } : thread(n, ticket); return JSON.parse(run(["api", "--paginate", "--slurp", `repos/${t.repo}/issues/${t.number}/comments`])).flat(); },
-    // Required checks from classic branch protection and from rulesets, and
-    // whether a ruleset requires a merge queue. Protection a token cannot read
-    // is noted; GitHub's merge state still reflects it.
     protection: (branch) => {
       const required = new Set(), sources = [];
       try {
@@ -599,8 +766,29 @@ export function integrationClient(names, checkout, { exec = execFileSync, spawn 
       sources.push("rulesets");
       return { required: [...required], mergeQueue, source: sources.join("; ") };
     },
-    // Main's push runs of the Test Suite workflow, newest first.
-    mainRuns: (branch) => JSON.parse(run(["run", "list", "--repo", repository, "--workflow", REPOSITORY_WORKFLOW, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
+    mainRuns: (branch) => JSON.parse(run(["run", "list", "--repo", repository, "--workflow", SUITE_FILE, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
+    mainRunJobs: (id) => JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/actions/runs/${id}/jobs?per_page=100`])).flatMap((p) => p.jobs ?? []).map((j) => ({ name: j.name, conclusion: j.conclusion })),
+    suiteRunsForSha: (sha) => JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/actions/workflows/${SUITE_FILE}/runs?head_sha=${sha}&event=pull_request&per_page=100`])).flatMap((p) => p?.workflow_runs ?? []),
+    attemptJobs: (id, attempt) => JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/actions/runs/${id}/attempts/${attempt}/jobs?per_page=100`])).flatMap((p) => p?.jobs ?? []),
+    flakeIssues: () => {
+      const flakeLabel = encodeURIComponent(readRepos().flakeLabel ?? "test: flake");
+      const raw = JSON.parse(run(["api", "--paginate", "--slurp", `repos/${tickets}/issues?state=all&labels=${flakeLabel}&per_page=100`])).flat().filter((i) => !i.pull_request);
+      return raw.map((issue) => ({
+        ...issue,
+        comments: issue.comments > 0 ? JSON.parse(run(["api", "--paginate", "--slurp", `repos/${tickets}/issues/${issue.number}/comments?per_page=100`])).flat() : [],
+      }));
+    },
+    openFlakePullTickets: () => {
+      const openPrs = JSON.parse(run(["pr", "list", "--repo", repository, "--state", "open", "--limit", "100", "--json", "headRefName,closingIssuesReferences"]));
+      const out = new Set();
+      for (const p of openPrs) {
+        const b = branchTicket(p.headRefName);
+        if (b) out.add(b);
+        const refs = split ? closingIn(p.closingIssuesReferences, tickets, repository) : p.closingIssuesReferences ?? [];
+        for (const r of refs) if (Number.isSafeInteger(r.number)) out.add(r.number);
+      }
+      return [...out];
+    },
     merge: (pr, head) => {
       const r = spawn("gh", mergeArgs(repository, pr, head), { cwd: checkout, encoding: "utf8", windowsHide: true, timeout: 120000 });
       if (r.error) throw r.error;
@@ -613,8 +801,6 @@ export function integrationClient(names, checkout, { exec = execFileSync, spawn 
   };
 }
 
-// The review checkpoint's Git reader, plus main, ancestry and the chain of
-// clean main merges at a branch's head.
 export function integrationGit(checkout, { fetch, main } = {}) {
   const git = (...args) => execFileSync("git", args, { cwd: checkout, encoding: "utf8", windowsHide: true, maxBuffer: 256 * 1024 * 1024 }).trim();
   const isAncestor = (a, b) => spawnSync("git", ["merge-base", "--is-ancestor", a, b], { cwd: checkout, windowsHide: true }).status === 0;
@@ -624,23 +810,33 @@ export function integrationGit(checkout, { fetch, main } = {}) {
     ...localGit(checkout, { fetch, base: main }), fetch, main, isAncestor,
     firstParent: (sha) => git("rev-parse", `${sha}^1`),
     mergeBase: (a, b) => git("merge-base", a, b),
-    // The head, then each first parent reached through a clean merge of the
-    // target: two parents, the second on the target, and an empty remerge
-    // diff, so the merge changed nothing a clean merge would not.
     cleanChain(head, target) {
       const chain = [head];
       for (let at = head; ;) {
         const parents = git("rev-list", "--parents", "-n", "1", at).split(" ").slice(1);
+        if (parents.length === 1 && git("rev-parse", `${at}^{tree}`) === git("rev-parse", `${parents[0]}^{tree}`)) { chain.push(parents[0]); at = parents[0]; continue; }
         if (parents.length !== 2 || !isAncestor(parents[1], target)) return chain;
         if (git("show", "--remerge-diff", "--format=", at) !== "") return chain;
         chain.push(parents[0]);
         at = parents[0];
       }
     },
+    treeIdenticalChain(head) {
+      const headTree = git("rev-parse", `${head}^{tree}`);
+      const chain = [head];
+      for (let at = head; ;) {
+        const parents = git("rev-list", "--parents", "-n", "1", at).split(" ").slice(1);
+        if (parents.length !== 1 || git("rev-parse", `${parents[0]}^{tree}`) !== headTree) return chain;
+        chain.push(parents[0]);
+        at = parents[0];
+      }
+    },
+    treeIdenticalInChain(head, chain) {
+      const headTree = git("rev-parse", `${head}^{tree}`);
+      return (chain ?? [head]).filter((sha) => git("rev-parse", `${sha}^{tree}`) === headTree);
+    },
   };
 }
-
-// --- Command line -----------------------------------------------------------
 
 function parse(argv) {
   const [command, ...rest] = argv, o = {};
@@ -655,27 +851,51 @@ function parse(argv) {
 const int = (v, name) => { const n = Number(v); if (!Number.isSafeInteger(n) || n <= 0) throw new Error(`--${name} must be a positive integer`); return n; };
 const abs = (v, name) => { if (typeof v !== "string" || !path.isAbsolute(v)) throw new Error(`--${name} must be an absolute path`); return v; };
 
-// The parent issue's snapshot, taken afresh each time a command needs one.
-const liveSnapshot = (record) => () => takeSnapshot({ repository: record.repository, issue: record.issue, tickets: repositoriesOf(record).tickets }, githubClient(record, record.checkout));
+const liveSnapshot = (record, scope = null) => () => takeSnapshot({ repository: record.repository, issue: record.issue, tickets: repositoriesOf(record).tickets, scope, flakeNumbers: Object.keys(record.flakes ?? {}).map(Number) }, githubClient(record, record.checkout));
+
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+export function waitForChecks({ client, pr, seconds, interval = 15, sleep = pause, now = Date.now }) {
+  const deadline = now() + seconds * 1000;
+  const first = client.pull(pr).head;
+  for (;;) {
+    const pull = client.pull(pr);
+    if (pull.head !== first) return { head: first, moved: pull.head, pending: [] };
+    const pending = classifyChecks(countedChecks(pull.checks, { pr, head: pull.head }), []).filter((c) => c.result === "pending").map(label);
+    if (!pending.length || now() >= deadline) return { head: first, pending };
+    sleep(Math.min(interval * 1000, Math.max(0, deadline - now())));
+  }
+}
 const liveScope = (record) => () => readIssueScope({ issue: record.issue, tickets: repositoriesOf(record).tickets, split: repositoriesOf(record).split }, githubClient(record, record.checkout));
 
-export function main(argv, { clientFor = integrationClient, gitFor = integrationGit, github, snapshotFor = liveSnapshot, scopeFor = liveScope } = {}) {
+export function main(argv, { clientFor = integrationClient, gitFor = integrationGit, github, snapshotFor = liveSnapshot, scopeFor = liveScope, liveness = {}, merge = mergeAdmitted } = {}) {
   const { command, o } = parse(argv);
+  if (command === "merge") assertLiveWatch(readRecord(abs(o.record, "record")), abs(o.record, "record"), liveness);
   const file = () => abs(o.record, "record");
   const context = () => { const record = readRecord(file()); return { record, client: clientFor(record, record.checkout), git: gitFor(record.checkout), snapshotNow: snapshotFor(record), scopeNow: scopeFor(record) }; };
   const saved = () => ensureSaved(file(), { coordinator: o.coordinator, github });
+  const retireSave = () => autoCheckpoint(file(), { coordinator: o.coordinator, transition: "retiring the run", github });
   const checkpointAfter = (transition) => { const c = autoCheckpoint(file(), { coordinator: o.coordinator, transition, github }); return c ? { checkpoint: c } : {}; };
   switch (command) {
     case "gate": {
-      const { record, client, git, snapshotNow } = context(), pr = int(o.pr, "pr"), ticket = int(o.ticket, "ticket");
-      return admission(record, { ticket, pr, snapshot: snapshotNow(), facts: gatherFacts({ record, ticket, pr, client, git }), git });
+      const { record, client, git } = context(), pr = int(o.pr, "pr"), ticket = int(o.ticket, "ticket");
+      return admission(record, { ticket, pr, snapshot: snapshotFor(record, ticket)(), facts: gatherFacts({ record, ticket, pr, client, git }), git });
     }
     case "merge": {
-      const { client, git, snapshotNow, scopeNow } = context(), pr = int(o.pr, "pr");
-      const result = mergeAdmitted(file(), { coordinator: o.coordinator, expectRevision: int(o.expectRevision, "expect-revision"), ticket: int(o.ticket, "ticket"), pr, takeSnapshot: snapshotNow, readScope: scopeNow, client, git, afterIntent: saved });
+      const { record, client, git, scopeNow } = context(), pr = int(o.pr, "pr"), ticket = int(o.ticket, "ticket");
+      const expectRevision = int(o.expectRevision, "expect-revision");
+      let waited = null;
+      if (o.wait !== undefined) {
+        const seconds = Number(o.wait);
+        if (!Number.isFinite(seconds) || seconds < 0) throw new Error("--wait must be a number of seconds, 0 or more");
+        waited = waitForChecks({ client, pr, seconds });
+        assertLiveWatch(readRecord(file()), file(), liveness);
+        if (waited.moved) return { admitted: false, merged: false, waited, gate: { blockers: [`the head moved from ${waited.head} to ${waited.moved} while its checks were awaited`] } };
+      }
+      const result = merge(file(), { coordinator: o.coordinator, expectRevision, ticket, pr, expectHead: waited?.head, takeSnapshot: snapshotFor(record, ticket), readScope: scopeNow, client, git, afterIntent: saved, checkWatch: () => assertLiveWatch(readRecord(file()), file(), liveness) });
+      if (waited) result.waited = waited;
       return result.admitted ? { ...result, ...checkpointAfter(`the merge of PR #${pr} (${result.state})`) } : result;
     }
-    case "criteria": { const { record, client } = context(); return { issue: record.issue, criteria: parseCriteria(client.issue(record.issue).body) }; }
+    case "criteria": { const { record, client } = context(), issue = o.ticket === undefined ? record.issue : int(o.ticket, "ticket"); return { issue, criteria: parseCriteria(client.issue(issue).body) }; }
     case "verify-issue": {
       const { git, snapshotNow } = context();
       const snapshot = snapshotNow(), evidence = readJson(abs(o.evidence, "evidence"));
@@ -688,9 +908,21 @@ export function main(argv, { clientFor = integrationClient, gitFor = integration
     case "close-issue": {
       const { client, git, snapshotNow, scopeNow } = context();
       const result = closeIssue(file(), { coordinator: o.coordinator, expectRevision: int(o.expectRevision, "expect-revision"), verification: o.verification, takeSnapshot: snapshotNow, readScope: scopeNow, client, git, afterIntent: saved });
-      return { ...result, ...checkpointAfter(`closing the parent issue (${result.state})`) };
+      const closed = { ...result, ...checkpointAfter(`closing the parent issue (${result.state})`) };
+      if (!result.closed || closed.checkpoint?.saved === false) return closed;
+      try { return { ...closed, retire: retireRun(file(), { coordinator: o.coordinator, expectRevision: result.revision, evidence: closed.evidence, snapshot: snapshotNow(), save: retireSave }) }; }
+      catch (error) { return { ...closed, retire: { retired: false, reason: error.message } }; }
     }
-    default: throw new Error("Usage: integration.mjs gate|merge|criteria|verify-issue|close-issue --option value ...");
+    case "close-container": {
+      const { client, git, snapshotNow, scopeNow } = context(), ticket = int(o.ticket, "ticket");
+      const result = closeContainer(file(), { coordinator: o.coordinator, expectRevision: int(o.expectRevision, "expect-revision"), ticket, evidence: readJson(abs(o.evidence, "evidence")), takeSnapshot: snapshotNow, readScope: scopeNow, client, git, afterIntent: saved });
+      return { ...result, ...checkpointAfter(`closing container #${ticket} (${result.state ?? result.verdict})`) };
+    }
+    case "retire": {
+      const { snapshotNow } = context();
+      return retireRun(file(), { coordinator: o.coordinator, expectRevision: int(o.expectRevision, "expect-revision"), evidence: o.evidence, snapshot: snapshotNow(), save: retireSave });
+    }
+    default: throw new Error("Usage: integration.mjs gate|merge|criteria|close-container|verify-issue|close-issue|retire --option value ...");
   }
 }
 
@@ -698,10 +930,9 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
   try {
     const output = main(process.argv.slice(2));
     console.log(JSON.stringify(output, null, 2));
-    // Not admitted: nothing was recorded. Not confirmed: the outcome is
-    // recorded as failed or uncertain. Not saved: the change is local only.
     if (output?.admitted === false) process.exitCode = 2;
     else if (output?.state && output.state !== "confirmed") process.exitCode = 1;
+    if (output?.retire?.retired === false || output?.retire?.removed === false || output?.removed === false) process.exitCode ||= 1;
     if (output?.checkpoint?.saved === false) { console.error(`The record changed locally, but its checkpoint was not saved: ${output.checkpoint.reason}`); process.exitCode = 3; }
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

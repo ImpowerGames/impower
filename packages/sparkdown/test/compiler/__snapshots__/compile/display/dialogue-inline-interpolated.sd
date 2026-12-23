@@ -1,0 +1,3 @@
+scene start
+  N: Hi {name}, you have {count} messages.
+end

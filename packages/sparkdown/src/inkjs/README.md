@@ -2,7 +2,7 @@
 
 Sparkdown began as a modified version of the [inkjs](https://github.com/y-lohse/inkjs/) compiler and engine, a JavaScript port of inkle's [ink](https://github.com/inkle/ink) scripting language.
 
-What stays of that fork in this directory is the parsed hierarchy (`compiler/Parser/ParsedHierarchy/`), whose classes the lowerer builds from the syntax tree and which emit the statement chunks a story runs as (`EmitProgram`), and `compiler/Parser/ErrorType.ts`. The inkjs engine is gone (#705): stories run on the binary program engine, `../program/ProgramStory.ts`, on the value layer kept from the inkjs runtime in `../runtime/` (see [its README](../runtime/README.md)). The [Sparkdown Runtime Guide](../../docs/runtime/RUNTIME.md) describes how a story runs.
+What stays of that fork in this directory is the parsed hierarchy (`compiler/Parser/ParsedHierarchy/`), whose classes the lowerer builds from the syntax tree and which emit the statement chunks a story runs as (`EmitProgram`), and `compiler/Parser/ErrorType.ts`. The inkjs engine is gone (#705): stories run on the binary program engine, `../ts-vm/ProgramStory.ts`, on the value layer kept from the inkjs runtime in `../ts-vm/` (see [its README](../ts-vm/README.md)). `../compiler/diagnostics/DebugMetadata.ts`, `../compiler/types/Error.ts`, `../compiler/types/INamedContent.ts`, `../compiler/types/TypeAssertion.ts` and `../program/StructDefinition.ts` came from that runtime too, under the same MIT license (`LICENSE`). The [Sparkdown Runtime Guide](../../docs/runtime/RUNTIME.md) describes how a story runs.
 
 The sections below record how the fork diverged from standard inkjs. The engine changes are history. The compiler changes describe the fork's ink parser, which the lowerer has since replaced, and much of the syntax they show has changed with it; [`DIVERGENCES.md`](../../docs/runtime/DIVERGENCES.md) describes the language as it is.
 
@@ -14,7 +14,7 @@ Since whitespace is syntactically relevant in sparkdown, the inkjs engine was ch
 
 This way we can continue using the number of spaces to determine things like the length of pauses between words when text is typing out.
 
-The program engine keeps this: a game turns off `collapseWhitespace` and `processEscapes` on its story (`cleanOutputWhitespace` in `../runtime/outputWhitespace.ts`).
+The program engine keeps this: a game turns off `collapseWhitespace` and `processEscapes` on its story (`cleanOutputWhitespace` in `../ts-vm/outputWhitespace.ts`).
 
 ### 2. Story had an onWriteRuntimeObject callback
 
@@ -136,59 +136,59 @@ contact:
 
 ---
 
-### 6. You can define objects and arrays with `define`
+### 6. You can define objects with `define`
 
-The new compiler supports using yaml-esque syntax to define constant objects and arrays:
+A `define` block opens with `define <name> {`, lists its properties one per line, and closes with `}`. A property can hold a list written as a table of values:
 
 ```
-define alison:
+define alison {
   first_name = "Alison"
   last_name = "Smith"
   nickname = "Allie"
-
-define fears:
-  - "spiders"
-  - "heights"
-  - "darkness"
+  fears = { "spiders", "heights", "darkness" }
+}
 ```
 
 ---
 
-### 7. You can specify an object's type with `DEFINE type.name`
+### 7. You can give an object a type
 
-An object's type can be specified by prefixing its name with a type and a dot separator
+An object's type is the word before the dot in its header: `define character.alison {` makes `alison` a `character`.
 
-This will ensure that the object inherits all properties from the defined type (and overrides them if specified).
+The object inherits every property of that type and overrides the ones it sets itself.
 
 ```
-define character:
+define character {
   first_name = "???"
   last_name = "???"
   nickname = "???"
   voice = "mid"
   color = "#FFFFFF"
+}
 
-define character.alison:
+define character.alison {
   first_name = "Alison"
   last_name = "Smith"
   nickname = "Alice"
   voice = "high"
+}
 
-define character.robert:
+define character.robert {
   first_name = "Robert"
   last_name = "Smith"
   nickname = "Bob"
   voice = "low"
+}
 ```
 
-Defines can't be set at runtime and aren't saved in the save state.
-So they are mostly useful for configuration:
+Defines can't be set at runtime and aren't saved in the save state. So they are mostly useful for configuration:
 
 ```
-define style.dialogue:
+define dialogue_box {
   color = "#FFFFFF"
   background_color = "#0000FF"
   border = "1px solid #000000"
+}
 ```
 
 ---

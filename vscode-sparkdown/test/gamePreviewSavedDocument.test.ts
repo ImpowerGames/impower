@@ -1,20 +1,14 @@
 // @vitest-environment jsdom
 
-// The game webview saves the script its preview shows, for VS Code to restore
-// its panel with when the workspace reopens. It had stopped saving it, so a
-// restored panel had no script to resume (#1886). These load the webview's
-// own script, with the player and its workers stubbed out, and read what it
-// hands VS Code's `setState`.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  /** Every state the webview saved, in order. */
   saved: [] as any[],
-  /** What VS Code hands the webview from its last session. */
   restored: undefined as unknown,
-  /** Delivers a message from the extension to the webview. */
   receive: (_message: unknown) => {},
+  posted: [] as unknown[],
+  reducesMotion: false,
+  motionListeners: [] as (() => void)[],
 }));
 
 vi.mock("@impower/jsonrpc/src/browser/classes/WindowMessageConnection", () => ({
@@ -37,6 +31,7 @@ vi.mock("@impower/jsonrpc/src/browser/classes/WindowMessageConnection", () => ({
 vi.mock("@impower/spark-web-player/src/index.js", () => ({
   SparkWebPlayerElement: { register: async () => {} },
   setWorkspace: () => {},
+  whenControllerListening: () => Promise.resolve(),
 }));
 vi.mock(
   "@impower/spark-web-player/src/main/workers/installWorkspaceWorker",
@@ -69,28 +64,38 @@ const select = (uri: string, userEvent: boolean) => ({
   },
 });
 
-/** The player reporting its canvas height, as it bubbles up to the window. */
-const resized = (height: number) => {
+const resized = (height: number, fit: "auto" | "ratio" | "height" = "height") => {
   document.body.dispatchEvent(
     new CustomEvent("jsonrpc", {
       bubbles: true,
-      detail: { jsonrpc: "2.0", method: "game/resized", params: { height } },
+      detail: {
+        jsonrpc: "2.0",
+        method: "game/resized",
+        params: { width: 400, height, aspectRatio: null, fit },
+      },
     }),
   );
 };
 
 const lastSaved = () => state.saved.at(-1);
 
-/** Load the webview's script, as VS Code does when a panel opens or is
- *  restored, handing it what `restored` holds. */
 const load = async () => {
   vi.resetModules();
-  // The scripts of earlier tests still listen on the window, so each load
-  // records into its own list.
   const saves: unknown[] = [];
   state.saved = saves;
+  state.posted = [];
+  state.motionListeners = [];
+  window.matchMedia = ((media: string) => ({
+    media,
+    get matches() {
+      return state.reducesMotion;
+    },
+    addEventListener: (_type: string, listener: () => void) => {
+      state.motionListeners.push(listener);
+    },
+  })) as unknown as typeof window.matchMedia;
   (globalThis as any).acquireVsCodeApi = () => ({
-    postMessage: () => {},
+    postMessage: (message: unknown) => state.posted.push(message),
     getState: () => state.restored,
     setState: (saved: unknown) => saves.push(JSON.parse(JSON.stringify(saved))),
   });
@@ -100,6 +105,7 @@ const load = async () => {
 beforeEach(() => {
   state.saved = [];
   state.restored = undefined;
+  state.reducesMotion = false;
 });
 
 describe("saving the Game Preview's script", () => {
@@ -150,6 +156,24 @@ describe("saving the Game Preview's script", () => {
       canvasHeight: 300,
     });
   });
+
+  it("forgets the canvas height once the game fills the pane again, and saves nothing for an unchanged one", async () => {
+    await load();
+    state.receive(initialize("file:///project/main.sd"));
+    resized(240);
+    const saves = state.saved.length;
+    resized(700, "auto");
+
+    expect(state.saved).toHaveLength(saves + 1);
+    expect(lastSaved()).toEqual({
+      textDocument: { uri: "file:///project/main.sd" },
+    });
+
+    resized(650, "auto");
+    resized(400, "ratio");
+
+    expect(state.saved).toHaveLength(saves + 1);
+  });
 });
 
 describe("restoring the Game Preview's saved state", () => {
@@ -177,5 +201,47 @@ describe("restoring the Game Preview's saved state", () => {
       textDocument: { uri: "file:///project/main.sd" },
       canvasHeight: 300,
     });
+  });
+});
+
+describe("the Game Preview webview's host reports", () => {
+  const motionReports = () =>
+    state.posted.filter(
+      (m): m is { systemReducesMotion: boolean } =>
+        typeof (m as any)?.systemReducesMotion === "boolean",
+    );
+
+  it("tells the extension whether the system reduces motion when it loads", async () => {
+    state.reducesMotion = true;
+    await load();
+    expect(motionReports()).toEqual([{ systemReducesMotion: true }]);
+  });
+
+  it("tells the extension again when the system's motion setting changes", async () => {
+    await load();
+    state.reducesMotion = true;
+    state.motionListeners.forEach((listener) => listener());
+    state.reducesMotion = false;
+    state.motionListeners.forEach((listener) => listener());
+    expect(motionReports()).toEqual([
+      { systemReducesMotion: false },
+      { systemReducesMotion: true },
+      { systemReducesMotion: false },
+    ]);
+  });
+
+  it("labels the Replay beat control with its shortcut", async () => {
+    const player = document.createElement("spark-web-player");
+    document.body.append(player);
+    try {
+      await load();
+      expect(player.getAttribute("replay-shortcut")).toBe(
+        /Mac|iPhone|iPad/.test(navigator.userAgent)
+          ? "⌥⌘Enter"
+          : "Ctrl+Alt+Enter",
+      );
+    } finally {
+      player.remove();
+    }
   });
 });

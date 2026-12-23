@@ -1,0 +1,15 @@
+scene start
+  -> main
+end
+scene main
+  -> emitX ->
+  if true then
+    x
+  end
+  fin
+
+end
+scene emitX
+  X
+  ->->
+end

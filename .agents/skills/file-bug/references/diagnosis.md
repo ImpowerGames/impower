@@ -4,7 +4,7 @@ All commands run from the worktree root unless stated otherwise.
 
 ## 2. Build the reproduction
 
-Delegated filing uses the [checked reproduction lifecycle](../../references/runner-filing.md#checked-reproduction-lifecycle) for its isolated worktree, independent dependencies, ownership artifacts and guarded cleanup.
+Delegated filing uses the [checked reproduction lifecycle](../../references/runner-filing.md#checked-reproduction-lifecycle) for its isolated worktree, independent dependencies, ownership artifacts and guarded cleanup. Pass the reproduction base or head to `create --commit <commit>`; never move HEAD or the owned branch inside that tree.
 
 The technique here is adapted from Matt Pocock's diagnosing-bugs skill (github.com/mattpocock/skills, MIT): build a tight pass/fail signal first, then minimise. The repo has three seams that reach most bugs. Any report, from a person or from a reviewer subagent, is a claim to reproduce before filing; a reviewer's finding gets the same loop as a user's.
 
@@ -18,7 +18,7 @@ VS Code extension bug (label `app: vscode-extension`): invoke `/drive-vscode-web
 
 Performance bug: the symptom is a number. Measure it with a harness (a script that times the operation, or the driver with a probe) before and, if you have one, on a control case, and record how each figure was taken and on what. A perception ("feels slow") is a report, not a reproduction.
 
-Non-deterministic bug: raise the rate rather than hunting for a clean repro. Loop the trigger, add stress, narrow timing, and report the rate you reached ("fails 40 of 100 runs").
+Non-deterministic bug or CI test flake: raise the rate rather than hunting for a clean single-shot repro. Loop the trigger, add stress, narrow timing, and report the rate you reached ("fails 40 of 100 runs"). When the report comes with a preserved CI failure (the run and attempt URL, commit SHA, job or shard name, failing test file/name, and assertion or worker-crash log excerpt) or a `scripts/test-suite.mjs` fail-to-pass marker on the same tree hash, that preserved failure is already confirmed evidence of the intermittent bug—never decline to file or mark it "Not reproduced" just because a local run passed once. File it with the `test: flake` label under the standing Test Flakes umbrella (`node .agents/repos.mjs flakes`), quoting the exact CI attempt URL and log excerpt in Reproduction and Actual behavior, and link any closed prior flake Bug for the same test as a recurrence rather than reopening a closed umbrella.
 
 Then minimise. Cut inputs, steps, and script lines one at a time, re-running after each cut, until every remaining element is load-bearing. A minimal repro is the ticket's Reproduction section and, unchanged, the fixer's regression test.
 
@@ -36,7 +36,7 @@ If the user, told that, still wants a ticket now, file it with the Reproduction 
 
 With a red loop in hand, spend a bounded effort (an hour of work, not a day) on where the bug comes from. Read the code the loop exercises; form two or three hypotheses that make different predictions; probe the one the loop can distinguish fastest. The repo's tickets routinely carry this, naming the line and quoting it, and it is what makes resolve-issue's fast path possible.
 
-When the symptom is wrong output, read the compiled artifact before attributing the cause to a stage. A probe that shows correct output clears only what runs before the probe, not the rest of that stage and not the stage after it, so a fault in a later step of the same component looks like a fault downstream. `JSON.stringify(ctx.compiledJson)` prints what the compiler emitted, where `ctx` is what `makeRuntimeStoryFromSource` or `makeRuntimeStoryFromFile` in `packages/sparkdown/src/tests/runtime/runtimeTestHarness.ts` returns; a repro that runs through a driver gets the same artifact from a runtime test on the same source.
+When the symptom is wrong output, read the compiled artifact before attributing the cause to a stage. A probe that shows correct output clears only what runs before the probe, not the rest of that stage and not the stage after it, so a fault in a later step of the same component looks like a fault downstream. `JSON.stringify(ctx.compiledJson)` prints what the compiler emitted, where `ctx` is what `makeRuntimeStoryFromSource` or `makeRuntimeStoryFromFile` in `packages/sparkdown/test/runtime/runtimeTestHarness.ts` returns; a repro that runs through a driver gets the same artifact from a runtime test on the same source.
 
 Report it honestly. "Confirmed" means the loop turned green when you changed that line and red when you changed it back, or the value you predicted appeared where you predicted it. Anything less is "suspected", and the ticket says which. Reference code as `file:line` at a specific commit, with a permalink, because code moves and tickets go stale.
 

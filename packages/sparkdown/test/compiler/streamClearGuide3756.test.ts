@@ -1,0 +1,65 @@
+import { expect, test } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { marksClear } from "../../src/compiler/syntax/streamProps";
+import { viewStreams } from "../../src/compiler/syntax/viewStreams";
+import { asScript, guideExamples } from "./guideExamples";
+
+const URI = "file:///main.sd";
+
+const compile = (text: string) => {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+  } as never);
+  return compiler.compile({ textDocument: { uri: URI } }).program;
+};
+
+const diagnosticsOf = (text: string) =>
+  Object.values(
+    compile(text.includes("scene start") ? text : `${text}\nscene start\n  Hello.\nend\n`).diagnostics ?? {},
+  ).flat();
+
+test("the guide's example of `#clear` on a stream compiles with no diagnostics and marks the stream (I-3756)", () => {
+  const examples = guideExamples("Streams.md").filter(({ code }) => /stream\.thread [^{]*#clear/.test(code));
+  expect(examples).toHaveLength(1);
+  const example = `define character.MIA {\n  name = "MIA"\n}\n\n${examples[0]!.code}`;
+  expect(diagnosticsOf(example)).toEqual([]);
+  expect(viewStreams(compile(example).sparkle, "phone").map(marksClear)).toEqual([true]);
+});
+
+test("the guide's example of `#clear` on an element compiles with no diagnostics (I-3756)", () => {
+  const examples = guideExamples("Structure.md").filter(({ code }) => code.includes("#clear"));
+  expect(examples.length).toBeGreaterThan(0);
+  for (const { code } of examples) {
+    expect(diagnosticsOf(asScript(code)), code).toEqual([]);
+  }
+});
+
+test.each([
+  ["a stream", "stream.thread PROP { template.dialogue.bubble { text } }"],
+  ["a template", "stream.thread { template.dialogue.bubble PROP { text } }"],
+  ["an element", "title PROP { text }"],
+])("a value `#clear` does not take is warned about on %s (I-3756)", (_place, body) => {
+  const messages = (prop: string) =>
+    diagnosticsOf(`view phone {\n  ${body.replace("PROP", prop)}\n}\n`)
+      .map((diagnostic) => JSON.stringify(diagnostic))
+      .filter((diagnostic) => diagnostic.includes("should be written with no value"));
+  for (const prop of ["#clear=run", '#clear="run"', "#clear=1", "#clear={}"]) {
+    expect(messages(prop), prop).toHaveLength(1);
+  }
+  for (const prop of ["#clear", "#clear=true", "#clear=false", "#clear={shown}"]) {
+    expect(messages(prop), prop).toEqual([]);
+  }
+});
+
+test("a `#clear=` with nothing after it is warned about (I-3756)", () => {
+  const messages = JSON.stringify(diagnosticsOf("view phone {\n  portrait #clear=\n}\n"));
+  expect(messages).toContain("should be written with no value");
+});
+
+test.each(["#clear", "#clear=true", "#clear=false"])("`%s` on a stream's own head has no warning, and on an element inside its template keeps its warning (I-3756)", (prop) => {
+  const view = (head: string, inner: string) =>
+    `view phone {\n  stream.thread ${head} {\n    template.bubble { dialogue ${inner} { text } }\n  }\n}\n`;
+  expect(diagnosticsOf(view(prop, ""))).toEqual([]);
+  expect(JSON.stringify(diagnosticsOf(view("", "#clear")))).toContain("#clear");
+});

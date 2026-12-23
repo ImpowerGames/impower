@@ -1,5 +1,5 @@
-import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/classes/SparkdownCombinedAnnotator";
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
+import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type Tree } from "@lezer/common";
 import { DocumentLink } from "vscode-languageserver";
 import { SparkdownLanguageServerWorkspace } from "../../classes/SparkdownLanguageServerWorkspace";
@@ -17,7 +17,6 @@ export const getDocumentLinks = (
   const result: DocumentLink[] = [];
 
   if (document && annotations) {
-    // Each link is a `run` operand, opening the `.luau` file it names.
     const cur = annotations.links.iter();
     while (cur.value) {
       const range = document.range(cur.from, cur.to);

@@ -1,5 +1,3 @@
-// F5 owns the complete runtime build graph. Producers finish their first
-// build before the extension starts copying their workers; all stay watching.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,7 +7,7 @@ import { createInterface } from "node:readline";
 export const runtimeBuilders = [
   ["packages/sparkdown-language-server", "esbuild.js"],
   ["packages/sparkdown-screenplay-pdf", "esbuild.js"],
-  ...["game", "screenplay", "screen", "inspector"].map(name =>
+  ...["game", "screenplay", "inspector"].map(name =>
     [`vscode-sparkdown/webviews/${name}-webview`, "esbuild.js"]),
 ];
 
@@ -61,7 +59,7 @@ export async function watchRuntime(root, { start = spawn, log = console.log, io 
       const copied = io.readFileSync(path.join(out, "workers", `${worker}.js`));
       if (!built.equals(copied)) throw new Error(`F5 copied a stale ${worker}`);
     }
-    for (const name of ["game", "screenplay", "screen", "inspector"]) {
+    for (const name of ["game", "screenplay", "inspector"]) {
       if (!io.statSync(path.join(out, "webviews", `${name}-webview.js`)).size) throw new Error(`Empty ${name} webview`);
     }
     log("[watch] F5: build finished");

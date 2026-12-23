@@ -1,7 +1,7 @@
 import { Expression } from "./Expression";
-import { NativeFunctionCall } from "../../../../../runtime/NativeFunctionCall";
+import { NativeOperator } from "../../../../../program/stdlib/nativeFunctions";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
-import { KEEP_OR, Op } from "../../../../../program/ProgramInstructions";
+import { KEEP_DECISION, KEEP_OR, Op } from "../../../../../program/ProgramInstructions";
 
 export class BinaryExpression extends Expression {
   public readonly leftExpression: Expression;
@@ -32,14 +32,14 @@ export class BinaryExpression extends Expression {
     this.rightExpression.PrepareIntoContainer();
   }
 
-  // `and` and `or` keep the left value and jump past the right when it
-  // decides the result, as `ShortCircuit` does, and the right value adjusts
-  // to one value. Any other operator is its native function.
   public override EmitExpression(emitter: ProgramEmitter): void {
     const op = this.NativeNameForOp(this.opName);
     emitter.emitObject(this.leftExpression);
     if (op === "and" || op === "or") {
-      const decided = emitter.jump(Op.JumpIfKeep, op === "or" ? KEEP_OR : 0);
+      const decided = emitter.jump(
+        Op.JumpIfKeep,
+        (op === "or" ? KEEP_OR : 0) | (emitter.inDecisionTest ? 0 : KEEP_DECISION),
+      );
       emitter.emitObject(this.rightExpression);
       emitter.emit(Op.Unpack, 1);
       emitter.bind(decided);
@@ -69,11 +69,11 @@ export class BinaryExpression extends Expression {
       return "%";
     }
     if (opName === "^") {
-      return NativeFunctionCall.Pow;
+      return NativeOperator.Pow;
     }
     if (opName === "~=") {
       // Luau not-equal — the runtime registers the C-style `!=` form.
-      return NativeFunctionCall.NotEquals;
+      return NativeOperator.NotEquals;
     }
 
     return opName;

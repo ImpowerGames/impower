@@ -1,0 +1,3 @@
+view hud {
+  text "x" #label="HP: {hp}"
+}

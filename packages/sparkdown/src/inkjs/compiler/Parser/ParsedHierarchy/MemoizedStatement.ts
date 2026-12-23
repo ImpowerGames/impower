@@ -1,4 +1,4 @@
-import { DebugMetadata } from "../../../../runtime/DebugMetadata";
+import { DebugMetadata } from "../../../../compiler/diagnostics/DebugMetadata";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import { ParsedObject } from "./Object";
 import { resolutionTap } from "./ResolutionTap";
@@ -98,7 +98,7 @@ export const memoResolve = (obj: ParsedObject): void => {
 
 /**
  * A statement of a block's body that the compilation annotator served from
- * its memo instead of lowering it (#656, `compiler/lower/statementMemo.ts`).
+ * its memo instead of lowering it (#656, `compiler/lower/memo/StatementMemoSession.ts`).
  * It stands where the statement's objects would stand, and holds none of
  * them: the memo holds the statement's program chunk, which the chunk store
  * keeps, and what its generation and resolution reported and read, which the

@@ -1,4 +1,4 @@
-import type { INamedContent } from "../../../../../runtime/INamedContent";
+import type { INamedContent } from "../../../../../compiler/types/INamedContent";
 import type { IWeavePoint } from "../IWeavePoint";
 import { ParsedObject } from "../Object";
 import { Story } from "../Story";
@@ -22,6 +22,8 @@ export class Gather extends ParsedObject implements INamedContent, IWeavePoint {
   // when the block offered a choice, enters it inline otherwise, and runs
   // on out of it, so it is never a loose end.
   public endsChooseBlock = false;
+
+  public endLinesAfterBody = 0;
 
   constructor(
     identifier: Identifier | null,

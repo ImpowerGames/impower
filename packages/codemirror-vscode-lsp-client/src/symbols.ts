@@ -14,7 +14,11 @@ import {
 import { EditorView, ViewPlugin, ViewUpdate } from "@codemirror/view";
 import { highlightCode } from "@lezer/highlight";
 import type * as lsp from "vscode-languageserver-protocol";
-import { pullInBackground } from "./backgroundPull";
+import {
+  cancelBackgroundPull,
+  pullInBackground,
+  scheduleBackgroundPull,
+} from "./backgroundPull";
 import { LSPClient, LSPClientExtension } from "./client";
 import { LSPPlugin } from "./plugin";
 import { escHTML } from "./text";
@@ -27,16 +31,12 @@ export const stickyScrollTheme = EditorView.theme({
     right: 0,
     zIndex: 10,
     backgroundColor: "inherit",
-    boxShadow: "0 2px 4px rgba(0,0,0,0.7)",
+    boxShadow: "0 2px 4px var(--editor-sticky-shadow)",
     display: "flex",
     flexDirection: "column",
   },
   ".cm-sticky-header-row": {
     display: "flex",
-    // Explicit: the host page's global reset makes `column` the effective
-    // default, which stacks the cloned gutter above the header text instead
-    // of beside it -- a double-height row with the text flush to the edge.
-    flexDirection: "row",
     backgroundColor: "inherit",
     width: "100%",
   },
@@ -44,16 +44,16 @@ export const stickyScrollTheme = EditorView.theme({
     paddingLeft: 0,
     whiteSpace: "pre",
     flex: 1,
-    pointerEvents: "auto", // Enable clicking
+    pointerEvents: "auto",
     cursor: "pointer",
   },
 
   ".cm-sticky-header-row .cm-sticky-header-text.cm-line:active": {
-    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    backgroundColor: "var(--control-hover)",
   },
   "@media (hover: hover) and (pointer: fine)": {
     ".cm-sticky-header-row .cm-sticky-header-text.cm-line:hover": {
-      backgroundColor: "rgba(255, 255, 255, 0.06)",
+      backgroundColor: "var(--control-hover)",
     },
   },
 });
@@ -69,11 +69,9 @@ export interface DocumentSymbol extends Omit<
   children?: DocumentSymbol[];
 }
 
-// Effect triggered when new symbols arrive from the LSP server
 export const updateDocumentSymbolsEffect =
   StateEffect.define<DocumentSymbol[]>();
 
-// State field holding the hierarchical symbol tree
 export const documentSymbolsField = StateField.define<DocumentSymbol[]>({
   create() {
     return [];
@@ -133,8 +131,6 @@ export async function updateDocumentSymbols(client: LSPClient, uri: string) {
   >("textDocument/documentSymbol", {
     textDocument: { uri: plugin.uri },
   });
-  // A result for a version the editor has moved past is dropped: the change
-  // that moved it pulled again (#1785).
   if (client.workspace.getFile(uri)?.version !== version) return;
   if (LSPPlugin.get(view) !== plugin) return;
   if (result) {
@@ -147,7 +143,6 @@ export async function updateDocumentSymbols(client: LSPClient, uri: string) {
   }
 }
 
-// Compartment for dynamically configuring top scroll margins
 export const stickyScrollMargin = new Compartment();
 
 export const stickyScrollPlugin = ViewPlugin.fromClass(
@@ -162,7 +157,6 @@ export const stickyScrollPlugin = ViewPlugin.fromClass(
       this.dom.className = "cm-sticky-headers";
       this.view.dom.appendChild(this.dom);
 
-      // Listen to native scroll events to handle pixel-perfect removal
       this.view.scrollDOM.addEventListener("scroll", this.onScroll);
     }
 
@@ -237,14 +231,23 @@ export const stickyScrollPlugin = ViewPlugin.fromClass(
             );
           }
 
-          // Dynamically adjust the top margin based on the new DOM height
           const newHeight = this.dom.offsetHeight;
           if (this.lastHeight !== newHeight) {
             this.lastHeight = newHeight;
+            const headers = this.dom;
             window.requestAnimationFrame(() => {
               this.view.dispatch({
                 effects: stickyScrollMargin.reconfigure(
-                  EditorView.scrollMargins.of(() => ({ top: newHeight })),
+                  EditorView.scrollMargins.of((view) => ({
+                    top: Math.max(
+                      0,
+                      Math.min(
+                        newHeight,
+                        headers.getBoundingClientRect().bottom -
+                          view.scrollDOM.getBoundingClientRect().top,
+                      ),
+                    ),
+                  })),
                 ),
               });
             });
@@ -287,30 +290,25 @@ export const stickyScrollPlugin = ViewPlugin.fromClass(
         const row = this.dom.appendChild(document.createElement("div"));
         row.className = "cm-sticky-header-row";
 
-        // Gutters Container
         const guttersEl = row.appendChild(document.createElement("div"));
         guttersEl.className = "cm-gutters";
         guttersEl.style.width = `${contentOffsetLeft}px`;
 
-        // Gutter For Line Numbers
         const lineNumbersGutterEl = guttersEl.appendChild(
           document.createElement("div"),
         );
         lineNumbersGutterEl.className = "cm-gutter cm-lineNumbers";
         lineNumbersGutterEl.style.width = `${lineNumbersGutterWidth}px`;
 
-        // Gutter Line Number
         const lineNumberEl = lineNumbersGutterEl.appendChild(
           document.createElement("div"),
         );
         lineNumberEl.className = "cm-gutterElement";
         lineNumberEl.textContent = line.number.toString();
 
-        // Code
         const textEl = row.appendChild(document.createElement("div"));
         textEl.className = "cm-sticky-header-text cm-line";
         textEl.innerHTML = this.renderCode(line.text);
-        // Navigation Click Handler
         textEl.onclick = (e) => {
           e.preventDefault();
           const stickyHeight = this.dom.offsetHeight;
@@ -366,6 +364,7 @@ export function serverDocumentSymbols(): LSPClientExtension {
         client,
         params: lsp.DidOpenTextDocumentParams,
       ) => {
+        cancelBackgroundPull(client, params.textDocument.uri, "documentSymbol");
         pullInBackground(client, params.textDocument.uri, () =>
           updateDocumentSymbols(client, params.textDocument.uri),
         );
@@ -374,15 +373,18 @@ export function serverDocumentSymbols(): LSPClientExtension {
         client,
         params: lsp.DidChangeTextDocumentParams,
       ) => {
-        pullInBackground(client, params.textDocument.uri, () =>
-          updateDocumentSymbols(client, params.textDocument.uri),
+        scheduleBackgroundPull(
+          client,
+          params.textDocument.uri,
+          "documentSymbol",
+          () => updateDocumentSymbols(client, params.textDocument.uri),
         );
       },
       "textDocument/publishDiagnostics": (
         client,
         params: lsp.PublishDiagnosticsParams,
       ) => {
-        pullInBackground(client, params.uri, () =>
+        scheduleBackgroundPull(client, params.uri, "documentSymbol", () =>
           updateDocumentSymbols(client, params.uri),
         );
       },
@@ -391,7 +393,6 @@ export function serverDocumentSymbols(): LSPClientExtension {
       documentSymbolsField,
       stickyScrollPlugin,
       stickyScrollTheme,
-      // Initialize the compartment with a 0 margin
       stickyScrollMargin.of(EditorView.scrollMargins.of(() => ({ top: 0 }))),
     ],
   };

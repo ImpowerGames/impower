@@ -1,95 +1,16 @@
 #!/usr/bin/env node
-// Removes the worktrees whose work is already on origin/main and keeps every
-// other one, printing the reason for each. Run from the main checkout; a dry
-// run is the default, and --apply names the checkout it is to act on:
-//
-//   node .agents/skills/clean-worktrees/clean-worktrees.mjs                        # classify, remove nothing
-//   node .agents/skills/clean-worktrees/clean-worktrees.mjs --apply --root <main>  # remove the removable ones
-//
-// Git never removes a worktree on its own: merging a pull request and deleting
-// its branch on GitHub deletes the remote copy only, and the directory under
-// ../<repo>.worktrees/, its local branch and its node_modules stay until
-// `git worktree remove` runs. Each holds about a gigabyte, and the
-// resolve-issue preflight refuses to start a ticket below 6 GB free.
-//
-// A worktree is removed only when every commit on its branch and on its
-// remote is on origin/main, its tree is clean, and nothing is using it.
-// Everything else is kept, with every reason that applies: the main checkout
-// and any other path outside the worktrees directory, the default branch
-// (main, and whatever origin/HEAD names) wherever it is checked out, a locked
-// worktree, one git no longer sees as a worktree or whose directory is gone,
-// an unborn head, a detached head whose commit is not on origin/main, or one
-// with an operation in progress (a stopped rebase or bisect), commits only its
-// HEAD reflog or per-worktree refs reach, or HEAD moved within the last day (a checkout a session
-// may be about to use), uncommitted changes, commits on neither
-// origin/main nor the branch's remote, commits on the remote that are not on
-// origin/main, a branch with no commit made on it (a fresh worktree a session
-// may be working in: its tip sits on origin/main's first-parent line, where a
-// merged branch's tip never does, or its reflog holds its creation and no
-// commit since), a branch whose reflog has expired while its tip is off that
-// line (whether a commit was made on it cannot be told, so it is left for a
-// person), dev servers that the worktree's own driver reports up or
-// launching, a running process whose command line names the directory, a
-// worktree git cannot answer for, and one holding a symlink or junction that
-// points outside it, or a directory that cannot be read. Directories under
-// the worktrees root that are not worktrees are listed too, so a tree an
-// interrupted removal left behind is never out of sight, and so is a branch
-// whose worktree an earlier run removed without managing to delete it.
-//
-// --apply first drops the records of worktrees whose directory is gone (`git
-// worktree prune`), unless a `<path>.removing` probe leftover sits beside a
-// dead record. `--apply --root <main> --remove <path>` removes the one
-// directory it names, registered worktree or leftover, unmerged or not, and
-// never its branch; see removeOne for what it refuses.
-//
-// --apply must be given --root with the main checkout's absolute path, and
-// refuses when that is not the checkout the current directory belongs to, so
-// the repository acted on always comes from the command line. Every row of
-// an --apply run is appended to .git/clean-worktrees.log in the main checkout
-// as it is decided, with a `removing` row before each removal starts, so a
-// run that is killed leaves its record, and a later run reads that record to
-// say which branch a failed or interrupted removal left behind.
-//
-// Removal is `git worktree remove`, which deletes a tree's entries in
-// directory order, stops at the first it cannot delete, drops its own record
-// whatever it managed, and on Windows follows a junction and deletes what it
-// points at, wherever that is; so before it runs, the walk that sizes the
-// tree reads every link in it and keeps the tree when one leads outside it,
-// the tree is re-verified (still clean, still on its branch, still no commits
-// of its own; a detached tree still detached at the same commit, still on
-// origin/main, still with nothing in progress) and the directory is renamed and renamed back, which Windows
-// refuses while any process has a file open or its current directory inside
-// it. When git still stops part-way, the directory is no longer a worktree,
-// the rest of it goes directly, and a row says what is left and where. The
-// branch, when there is one, goes with -D after that re-verification, and an empty type directory
-// goes with it.
-//
-// After the worktrees, the web editor driver's directory for each worktree
-// the run removes goes too, unless a session in it may still be in use; the
-// driver-profiles section below says how.
-//
-// After those, the review job directories under
-// <parent>/<repo>.review-jobs are classified and, under --apply, the
-// removable ones removed; the review-jobs section below says how. Then the
-// redgreen snapshots under the system temp directory and the test-suite runs
-// under the main checkout's .git/test-suites, as the scratch section says.
-//
-// Everything that touches the system goes through `deps` (git, the drivers
-// and the process listing through `exec` and `processes`, the file system
-// through the rest), so clean-worktrees.test.mjs runs the whole command
-// in-process against stubbed output, and classify and serversFrom take their
-// inputs as parameters so their tables are pinned without even that.
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, checkoutStateFiles, driverHome } from "../drive-web-editor/session-dir.mjs";
-import { jobRootOf } from "../../../scripts/review-job-root.mjs";
+import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, checkoutStateFiles, driverHome } from "../drive-web-editor/session-dir.mjs";
+import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
+import { ticketsRepo } from "../../repos.mjs";
+import { NOT_JOB_STATE, jobRootOf } from "../../scripts/review-job-root.mjs";
 import { processIdentity } from "../../../scripts/reviewer-slots.mjs";
+import { removeTreeEntries } from "../../scripts/link-safe-removal.mjs";
 
-// Windows paths compare without case, and git prints them with forward slashes.
 const norm = (p) => {
   const r = path.resolve(p);
   return process.platform === "win32" ? r.toLowerCase() : r;
@@ -101,8 +22,6 @@ const isUnder = (child, parent) => {
 };
 const n = (count, noun, plural = `${noun}s`) => `${count} ${count === 1 ? noun : plural}`;
 
-// Signal 0 delivers nothing and only asks whether the pid exists; EPERM means
-// it exists under another user.
 export function pidAlive(pid, kill = process.kill) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
@@ -113,14 +32,6 @@ export function pidAlive(pid, kill = process.kill) {
   }
 }
 
-// What is under a directory: the bytes in it, symlinks not followed and a
-// file that cannot be read counting as nothing; every symlink or junction in
-// it with the absolute path it points at (a junction's target comes back with
-// a `\\?\` prefix on some systems, which is dropped); and every directory or
-// link that could not be read, since a link inside one is then unknown. A
-// worktree's node_modules is some fifty thousand files, and one stat at a
-// time takes six seconds of it on Windows, so the reads run in batches
-// through the thread pool, which takes it to about two.
 const BATCH = 32;
 export async function scanTree(dir) {
   const dirs = [dir];
@@ -160,9 +71,6 @@ export async function scanTree(dir) {
   return { bytes, links, unreadable };
 }
 
-// Why a tree the walk read cannot be removed: a link in it leading outside
-// it, which `git worktree remove` would follow on Windows, or a directory it
-// could not read, which may hold one. Null when the tree can go.
 export function linkReason(scan, dir) {
   const rel = (p) => path.relative(dir, p);
   const out = scan.links.filter((l) => !samePath(l.target, dir) && !isUnder(l.target, dir));
@@ -171,32 +79,127 @@ export function linkReason(scan, dir) {
   return null;
 }
 
-// Every process on the machine with its parent, its age in milliseconds (how
-// long it has run, so a larger age is an older process) and its command line,
-// so the worktrees a running server or shell names can be found without
-// asking any driver. Windows keeps a dead parent's pid in ParentProcessId and
-// hands the pid to a new process, so the age is what tells a real parent from
-// a recycled one.
-// `exec` is deps.exec, which hides the console window.
+const MAX_EXEC_BUFFER = 64 * 1024 * 1024;
+const GIT_CONCURRENCY = 8;
+const GH_CONCURRENCY = 4;
+
+function createLimiter(limit) {
+  let active = 0;
+  const queue = [];
+  const next = () => {
+    if (active >= limit || !queue.length) return;
+    active++;
+    const { fn, resolve, reject } = queue.shift();
+    Promise.resolve()
+      .then(fn)
+      .then(resolve, reject)
+      .finally(() => {
+        active--;
+        next();
+      });
+  };
+  return (fn) =>
+    new Promise((resolve, reject) => {
+      queue.push({ fn, resolve, reject });
+      next();
+    });
+}
+
+async function mapLimit(items, limit, fn) {
+  if (!items.length) return [];
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < items.length) {
+      const i = nextIndex++;
+      results[i] = await fn(items[i], i);
+    }
+  };
+  const count = Math.min(limit, items.length);
+  await Promise.all(Array.from({ length: count }, worker));
+  return results;
+}
+
+function spawnAsync(cmd, args, cwd, timeout) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolve(result);
+    };
+    let child;
+    try {
+      child = spawn(cmd, args, { cwd, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    } catch (err) {
+      finish({ status: null, out: "", err: String(err?.message ?? err).trim() });
+      return;
+    }
+    const outChunks = [];
+    const errChunks = [];
+    let outBytes = 0;
+    let errBytes = 0;
+    let extraErr = "";
+    const timer = timeout
+      ? setTimeout(() => {
+          extraErr = "ETIMEDOUT";
+          try { child.kill(); } catch {}
+          finish({ status: null, out: Buffer.concat(outChunks).toString("utf8").trim(), err: (Buffer.concat(errChunks).toString("utf8") + extraErr).trim() });
+        }, timeout)
+      : null;
+    child.stdout?.on("data", (chunk) => {
+      outBytes += chunk.length;
+      if (outBytes <= MAX_EXEC_BUFFER) outChunks.push(chunk);
+      else {
+        extraErr = "stdout maxBuffer length exceeded";
+        try { child.kill(); } catch {}
+      }
+    });
+    child.stderr?.on("data", (chunk) => {
+      errBytes += chunk.length;
+      if (errBytes <= MAX_EXEC_BUFFER) errChunks.push(chunk);
+      else {
+        extraErr = "stderr maxBuffer length exceeded";
+        try { child.kill(); } catch {}
+      }
+    });
+    child.on("error", (err) => {
+      finish({ status: null, out: Buffer.concat(outChunks).toString("utf8").trim(), err: (Buffer.concat(errChunks).toString("utf8") + (err?.message ?? String(err))).trim() });
+    });
+    child.on("close", (code) => {
+      finish({ status: code, out: Buffer.concat(outChunks).toString("utf8").trim(), err: (Buffer.concat(errChunks).toString("utf8") + extraErr).trim() });
+    });
+  });
+}
+
 function listProcesses(exec) {
   const r =
     process.platform === "win32"
-      ? /* windows-hide: caller */ exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", '$all = Get-CimInstance Win32_Process; $now = [DateTime]::UtcNow; $all | ForEach-Object { "$($_.ProcessId)`t$($_.ParentProcessId)`t$(if ($_.CreationDate) { [int64]($now - $_.CreationDate.ToUniversalTime()).TotalMilliseconds })`t$($_.Name)`t$($_.CommandLine)" }'], undefined, 60_000)
+      ? /* windows-hide: caller */ exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", '$starts = @{}; Get-Process | ForEach-Object { try { if ($null -ne $_.StartTime) { $starts[$_.Id] = $_.StartTime.ToUniversalTime().Ticks.ToString() } } catch {} }; $all = Get-CimInstance Win32_Process; $now = [DateTime]::UtcNow; $all | ForEach-Object { "$($_.ProcessId)`t$($_.ParentProcessId)`t$(if ($_.CreationDate) { [int64]($now - $_.CreationDate.ToUniversalTime()).TotalMilliseconds })`t$($starts[[int]$_.ProcessId])`t$($_.Name)`t$($_.CommandLine)" }'], undefined, 60_000)
       : /* windows-hide: caller */ exec("ps", ["-eo", "pid=,ppid=,etimes=,comm=,args="], undefined, 60_000);
   if (r.status !== 0) return { ok: false, err: r.err || `exit ${r.status}` };
   return { ok: true, list: parseProcesses(r.out) };
 }
 
-// One process per line of the listing `listProcesses` asks for. The clock is
-// read after the enumeration, so a process that started meanwhile has a
-// negative age; it is kept, with its age clamped to zero, since dropping the
-// line would hide a process that may name a tree.
 export function parseProcesses(text, win = process.platform === "win32") {
   const list = [];
   for (const line of text.split(/\r?\n/)) {
-    const m = win ? /^(\d+)\t(\d*)\t(-?\d*)\t([^\t]*)\t(.*)$/.exec(line) : /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s*(.*)$/.exec(line);
+    if (win) {
+      const m6 = /^(\d+)\t(\d*)\t(-?\d*)\t(\d*)\t([^\t]*)\t(.*)$/.exec(line);
+      if (m6) {
+        const row = { pid: Number(m6[1]), ppid: m6[2] === "" ? null : Number(m6[2]), age: m6[3] === "" ? null : Math.max(0, Number(m6[3])), name: m6[5], cmd: m6[6] };
+        if (m6[4]) row.start = m6[4];
+        list.push(row);
+        continue;
+      }
+      const m5 = /^(\d+)\t(\d*)\t(-?\d*)\t([^\t]*)\t(.*)$/.exec(line);
+      if (m5) list.push({ pid: Number(m5[1]), ppid: m5[2] === "" ? null : Number(m5[2]), age: m5[3] === "" ? null : Math.max(0, Number(m5[3])), name: m5[4], cmd: m5[5] });
+      continue;
+    }
+    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s*(.*)$/.exec(line);
     if (!m) continue;
-    list.push({ pid: Number(m[1]), ppid: m[2] === "" ? null : Number(m[2]), age: m[3] === "" ? null : Math.max(0, Number(m[3])) * (win ? 1 : 1000), name: m[4], cmd: m[5] });
+    list.push({ pid: Number(m[1]), ppid: Number(m[2]), age: Math.max(0, Number(m[3])) * 1000, name: m[4], cmd: m[5] });
   }
   return list;
 }
@@ -207,16 +210,15 @@ export const liveDeps = {
   cwd: () => process.cwd(),
   pid: () => process.pid,
   now: () => new Date().toISOString(),
-  // `exec` runs git, the worktree drivers and the process listing; `out` and
-  // `err` are trimmed, and a command that could not start reports its error as
-  // `err` with a null status.
   exec(cmd, args, cwd, timeout) {
-    const r = spawnSync(cmd, args, { cwd, encoding: "utf8", windowsHide: true, timeout, maxBuffer: 64 * 1024 * 1024 });
+    const r = spawnSync(cmd, args, { cwd, encoding: "utf8", windowsHide: true, timeout, maxBuffer: MAX_EXEC_BUFFER });
     return { status: r.status, out: (r.stdout ?? "").trim(), err: ((r.stderr ?? "") + (r.error ? r.error.message : "")).trim() };
+  },
+  execAsync(cmd, args, cwd, timeout) {
+    return spawnAsync(cmd, args, cwd, timeout);
   },
   processes: () => listProcesses(liveDeps.exec),
   exists: (p) => fs.existsSync(p),
-  tmpdir: () => os.tmpdir(),
   mtimeMs: (p) => {
     try {
       return fs.statSync(p).mtimeMs;
@@ -224,8 +226,6 @@ export const liveDeps = {
       return null;
     }
   },
-  // A scratch directory is removed the way a job directory is, unlinking any
-  // link inside it first so no target is followed.
   removeScratch: (p) => removeJobDir(p),
   unlinkLinks: (p) => unlinkLinksIn(p),
   isLink: (p) => fs.lstatSync(p).isSymbolicLink(),
@@ -244,6 +244,17 @@ export const liveDeps = {
   rename: (from, to) => fs.renameSync(from, to),
   removeDir: (p) => fs.rmSync(p, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 }),
   removeEmptyDir: (p) => fs.rmdirSync(p),
+  listFiles: (p) => {
+    try {
+      return fs
+        .readdirSync(p, { withFileTypes: true })
+        .filter((d) => d.isFile())
+        .map((d) => d.name);
+    } catch {
+      return [];
+    }
+  },
+  removeFile: (p) => fs.unlinkSync(p),
   scan: scanTree,
   freeSpace(dir) {
     try {
@@ -254,9 +265,6 @@ export const liveDeps = {
     }
   },
   pidAlive,
-  // The start time processIdentity records for a pid: null when it is gone,
-  // and it throws when it cannot be read.
-  // Each lookup spawns PowerShell on Windows, so a pid is asked about once.
   processStart: (() => {
     const seen = new Map();
     return (pid) => {
@@ -264,15 +272,11 @@ export const liveDeps = {
       return seen.get(pid);
     };
   })(),
-  // Where the web editor driver keeps each checkout's session directories,
-  // and the reads that judge them; both throw on any error, so an entry that
-  // cannot be read is never taken for one that is not there.
   driverHome: () => driverHome(),
+  tmpdir: () => systemTemp(),
   readEntries: (p) => fs.readdirSync(p, { withFileTypes: true }),
   lstat: (p) => fs.lstatSync(p),
   realpath: (p) => fs.realpathSync.native(p),
-  // The record of every --apply run, one JSON object per line, in the main
-  // checkout's .git so it is never committed.
   readLog: (p) => {
     try {
       return fs.readFileSync(p, "utf8");
@@ -281,8 +285,6 @@ export const liveDeps = {
     }
   },
   appendLog: (p, line) => fs.appendFileSync(p, `${line}\n`),
-  // Rows print through a synchronous write so each is on the screen before
-  // the next removal starts, whatever stdout is connected to.
   log: (...a) => {
     const line = `${a.join(" ")}\n`;
     try {
@@ -298,7 +300,6 @@ const die = (msg) => {
   throw new Refusal(msg);
 };
 
-// One entry per `worktree` stanza of `git worktree list --porcelain`.
 export function parseWorktreeList(text) {
   const entries = [];
   let cur = null;
@@ -324,13 +325,6 @@ export function parseWorktreeList(text) {
   return entries;
 }
 
-// What a worktree's driver said about its dev servers. `UP` is up; `DOWN`
-// names a record whose URL does not answer, which is a tree still launching
-// while its pid lives and a stale record otherwise; `down` is no record; a
-// line saying the state file could not be read, whatever word it starts
-// with, is a driver that could not answer, since the record may name a live
-// server; and so is any other output, with the first line that names an
-// error as the detail (a load failure prints a Node frame before the error).
 export function serversFrom(output, alive = pidAlive) {
   const lines = output.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const line = lines.find((l) => /^(UP|DOWN|down)\b/.test(l));
@@ -343,11 +337,6 @@ export function serversFrom(output, alive = pidAlive) {
   return { state: alive(pid) ? "launching" : "down", url, pid };
 }
 
-// The processes whose command line names the directory or something under
-// it, this script's own excluded. Command lines are compared with the path's
-// separators and case folded, because Windows prints them either way, and
-// the match ends at a path boundary so a directory never claims the
-// processes of one whose name extends its own.
 export function usersOf(dir, processes, selfPid, platform = process.platform) {
   const win = platform === "win32";
   const fold = (s) => win ? s.replaceAll("\\", "/").toLowerCase() : s;
@@ -359,7 +348,6 @@ export function usersOf(dir, processes, selfPid, platform = process.platform) {
 
 const listSome = (items, max) => (items.length > max ? `${items.slice(0, max).join(", ")} and ${items.length - max} more` : items.join(", "));
 
-// Why a detached head on origin/main still stays, from detachedHistory's facts.
 function detachedKeeps(facts) {
   const keep = [];
   if (facts.inProgress?.length) keep.push(`an operation is in progress in it (${facts.inProgress.join(", ")}); finish or abort it first`);
@@ -369,10 +357,6 @@ function detachedKeeps(facts) {
   return keep;
 }
 
-// The decision for one worktree from the facts gathered about it. Every
-// reason to keep is listed, so a dirty tree on a merged branch says both. The
-// main checkout is the one path outside the worktrees directory that is
-// always there, so it shares the rule and gets its own wording.
 export function classify(entry, facts) {
   const keep = [];
   if (!facts.insideRoot) keep.push(facts.isMain ? "the main checkout" : `outside ${facts.root}`);
@@ -380,21 +364,22 @@ export function classify(entry, facts) {
   if (entry.locked) keep.push(`locked (${entry.locked})`);
   if (facts.missing) keep.push(facts.probeLeft ? `its directory is gone and ${path.resolve(entry.path)}${PROBE_SUFFIX} is beside it, which is what an interrupted run's probe leaves; rename it back by hand, and do not run \`git worktree prune\`, which would drop the record the renamed tree points at` : "its directory is gone; `git worktree prune` drops the record");
   else if (entry.prunable) keep.push(`git no longer sees it as a worktree (${entry.prunable}) but the directory is still there, so whether it has uncommitted changes cannot be told; check it by hand, then delete it by hand`);
-  // A detached head has no branch or remote to say where its commits went, so
-  // it is removable only when its commit is already on origin/main.
   if (entry.detached && !facts.headOnMain) keep.push("detached head, no branch, and its commit is not known to be on origin/main; left for a person");
   if (facts.unborn) keep.push("unborn branch with no commits; left for a person");
   const remote = `origin/${entry.branch}`;
   if ((entry.branch || facts.headOnMain) && !facts.isMain && !facts.isDefault && !entry.prunable && !facts.missing && !facts.unborn) {
     const remoteState = facts.remoteExists ? `${remote} exists` : `no ${remote}`;
     if (facts.dirty > 0) keep.push(`uncommitted changes (${n(facts.dirty, "file")})`);
+    const freshIdle = !facts.committed && (facts.onFirstParent || facts.created) && facts.dirty === 0 && !facts.remoteExists && facts.headIdleMs != null && facts.headIdleMs >= DETACHED_IDLE_MS;
     if (!entry.branch) keep.push(...detachedKeeps(facts));
-    else if (facts.unpushed > 0) keep.push(facts.remoteExists ? `${n(facts.unpushed, "commit")} on neither origin/main nor ${remote}` : `${n(facts.unpushed, "commit")} not on origin/main, and no ${remote} holds them`);
-    else if (facts.ownCommits > 0) keep.push(`${n(facts.ownCommits, "commit")} not on origin/main (all on ${remote}; a pull request may be open)`);
-    else if (facts.remoteAhead > 0) keep.push(`${remote} has ${n(facts.remoteAhead, "commit")} not on origin/main and this branch is behind it; a pull request may be open`);
-    else if (!facts.committed && facts.onFirstParent) keep.push(`no commit was made on the branch: its tip is on origin/main's first-parent line and its reflog records none (${remoteState}); a fresh worktree a session may be working in, so remove it by hand when it is done`);
-    else if (!facts.committed && facts.created) keep.push(`no commit was made on the branch: its reflog holds its creation and no commit since (${remoteState}); a fresh worktree a session may be working in, so remove it by hand when it is done`);
-    else if (!facts.committed) keep.push(`its reflog records neither a commit nor its creation, so whether a commit was made on it cannot be told, and its tip is off origin/main's first-parent line (${remoteState}); left for a person, and \`git worktree remove\` plus \`git branch -D\` by hand once its commits are checked`);
+    else if (!facts.mergedPr && !freshIdle) {
+      if (facts.unpushed > 0) keep.push(facts.remoteExists ? `${n(facts.unpushed, "commit")} on neither origin/main nor ${remote}` : `${n(facts.unpushed, "commit")} not on origin/main, and no ${remote} holds them`);
+      else if (facts.ownCommits > 0) keep.push(`${n(facts.ownCommits, "commit")} not on origin/main (all on ${remote}; a pull request may be open)`);
+      else if (facts.remoteAhead > 0) keep.push(`${remote} has ${n(facts.remoteAhead, "commit")} not on origin/main and this branch is behind it; a pull request may be open`);
+      else if (!facts.committed && facts.onFirstParent) keep.push(`no commit was made on the branch: its tip is on origin/main's first-parent line and its reflog records none (${remoteState}); a fresh worktree a session may be working in, so remove it by hand when it is done`);
+      else if (!facts.committed && facts.created) keep.push(`no commit was made on the branch: its reflog holds its creation and no commit since (${remoteState}); a fresh worktree a session may be working in, so remove it by hand when it is done`);
+      else if (!facts.committed) keep.push(`its reflog records neither a commit nor its creation, so whether a commit was made on it cannot be told, and its tip is off origin/main's first-parent line (${remoteState}); left for a person, and \`git worktree remove\` plus \`git branch -D\` by hand once its commits are checked`);
+    }
     for (const s of serverRows(facts.servers)) {
       const via = s.driver ? ` through ${s.driver}` : "";
       if (s.state === "up") keep.push(`dev servers up at ${s.url} (pid ${s.pid})${via}`);
@@ -408,10 +393,95 @@ export function classify(entry, facts) {
   if (keep.length) return { remove: false, reasons: keep };
   const ignored = facts.ignored.length ? `; takes ${n(facts.ignored.length, "ignored path")} with it (${facts.ignored.join(", ")})` : "";
   if (entry.detached) return { remove: true, reasons: [`detached head at a commit already on origin/main${ignored}`] };
-  return { remove: true, reasons: [`merged into origin/main; ${facts.remoteExists ? `${remote} still exists` : `no ${remote}`}${ignored}`] };
+  const remoteState = facts.remoteExists ? `${remote} still exists` : `no ${remote}`;
+  if (facts.mergedPr) return { remove: true, reasons: [`merged by pull request #${facts.mergedPr.number}, squashed or rebased onto origin/main at this tip; ${remoteState}${ignored}`] };
+  if (!facts.committed && (facts.onFirstParent || facts.created)) return { remove: true, reasons: [`no commit was made on the branch and nothing changed in it, and its HEAD last moved ${hours(facts.headIdleMs)} ago, over ${DETACHED_IDLE_MS / 3600000} hours; ${remoteState}${ignored}`] };
+  return { remove: true, reasons: [`merged into origin/main; ${remoteState}${ignored}`] };
 }
 
-// ------------------------------------------------------------------ facts ---
+const tryExec = (deps, cmd, args, cwd, timeout) => {
+  try {
+    return deps.exec(cmd, args, cwd, timeout);
+  } catch (err) {
+    return { status: null, out: "", err: String(err?.message ?? err).split("\n")[0] };
+  }
+};
+
+const runExec = (deps, cmd, args, cwd, timeout) =>
+  deps.execAsync && (deps.exec === liveDeps.exec || deps.execAsync !== liveDeps.execAsync)
+    ? deps.execAsync(cmd, args, cwd, timeout)
+    : Promise.resolve(deps.exec(cmd, args, cwd, timeout));
+
+const tryExecAsync = async (deps, cmd, args, cwd, timeout) => {
+  try {
+    return await runExec(deps, cmd, args, cwd, timeout);
+  } catch (err) {
+    return { status: null, out: "", err: String(err?.message ?? err).split("\n")[0] };
+  }
+};
+
+const ghLimitOf = (ctx) => (ctx.ghLimit ??= createLimiter(GH_CONCURRENCY));
+
+function githubRepo(ctx, deps) {
+  if (ctx.github === undefined) {
+    const url = tryExec(deps, "git", ["config", "--get", "remote.origin.url"], ctx.mainRoot);
+    const m = url.status === 0 ? /github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/.exec(url.out) : null;
+    ctx.github = m ? { owner: m[1], name: m[2] } : false;
+  }
+  return ctx.github;
+}
+
+function parseMergedPrOutput(out, tip) {
+  for (const line of out.split(/\r?\n/)) {
+    const m = /^(\d+) ([0-9a-f]{40})$/.exec(line.trim());
+    if (m && m[2] === tip) return { number: Number(m[1]) };
+  }
+  return null;
+}
+
+export function mergedPullRequest(branch, tip, ctx, deps, { fresh = false } = {}) {
+  const repo = githubRepo(ctx, deps);
+  if (!repo || !tip) return null;
+  const key = `${branch}\0${tip}`;
+  ctx.mergedPrs ??= new Map();
+  if (!fresh && ctx.mergedPrs.has(key)) return ctx.mergedPrs.get(key);
+  const query = `repos/{owner}/{repo}/pulls?state=closed&per_page=30&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`;
+  const r = tryExec(deps, "gh", ["api", query, "--jq", '.[] | select(.merged_at != null) | "\\(.number) \\(.head.sha)"'], ctx.mainRoot, 60_000);
+  const result = r.status === 0 ? parseMergedPrOutput(r.out, tip) : null;
+  ctx.mergedPrs.set(key, result);
+  return result;
+}
+
+async function mergedPullRequestAsync(branch, tip, ctx, deps) {
+  const repo = githubRepo(ctx, deps);
+  if (!repo || !tip) return null;
+  const key = `${branch}\0${tip}`;
+  ctx.mergedPrs ??= new Map();
+  if (ctx.mergedPrs.has(key)) return ctx.mergedPrs.get(key);
+  ctx.mergedPrPromises ??= new Map();
+  if (ctx.mergedPrPromises.has(key)) return ctx.mergedPrPromises.get(key);
+  const query = `repos/{owner}/{repo}/pulls?state=closed&per_page=30&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`;
+  const promise = ghLimitOf(ctx)(async () => {
+    const r = await tryExecAsync(deps, "gh", ["api", query, "--jq", '.[] | select(.merged_at != null) | "\\(.number) \\(.head.sha)"'], ctx.mainRoot, 60_000);
+    const result = r.status === 0 ? parseMergedPrOutput(r.out, tip) : null;
+    ctx.mergedPrs.set(key, result);
+    return result;
+  });
+  ctx.mergedPrPromises.set(key, promise);
+  return promise;
+}
+
+export function headIdle(abs, deps) {
+  const log = tryExec(deps, "git", ["reflog", "show", "--date=unix", "--format=%gd", "-n", "1", "HEAD"], abs);
+  const at = log.status === 0 ? /@\{(\d+)\}/.exec(log.out)?.[1] : null;
+  return at ? Date.parse(deps.now()) - Number(at) * 1000 : null;
+}
+
+async function headIdleAsync(abs, deps) {
+  const log = await tryExecAsync(deps, "git", ["reflog", "show", "--date=unix", "--format=%gd", "-n", "1", "HEAD"], abs);
+  const at = log.status === 0 ? /@\{(\d+)\}/.exec(log.out)?.[1] : null;
+  return at ? Date.parse(deps.now()) - Number(at) * 1000 : null;
+}
 
 const gitOrDie = (deps, args, cwd) => {
   const r = deps.exec("git", args, cwd);
@@ -419,38 +489,61 @@ const gitOrDie = (deps, args, cwd) => {
   return r.out;
 };
 
-// Every driver a worktree may hold, each with its own server and the places
-// it keeps its state file, in the order it looks: the web editor driver
-// reads the file beside itself and otherwise the one under `resolve-issue/`,
-// where it lived in older worktrees and where a server launched from there
-// is still recorded. Its `sessions` records live outside the worktree, one
-// per agent session, and `status --all` reports every one of them.
+const gitOrDieAsync = async (deps, args, cwd) => {
+  const r = await runExec(deps, "git", args, cwd);
+  if (r.status !== 0) die(`git ${args.join(" ")} failed in ${cwd}: ${r.err || r.out}`);
+  return r.out;
+};
+
 const DRIVERS = [
   { driver: ".agents/skills/drive-web-editor/driver.mjs", sessions: true, states: [".agents/skills/drive-web-editor/.state.json", ".agents/skills/resolve-issue/.state.json", ".claude/skills/drive-web-editor/.state.json", ".claude/skills/resolve-issue/.state.json"] },
   { driver: ".agents/skills/drive-vscode-web/driver.mjs", states: [".agents/skills/drive-vscode-web/.state.json", ".claude/skills/drive-vscode-web/.state.json"] },
   { driver: ".agents/skills/resolve-issue/driver.mjs", states: [".agents/skills/resolve-issue/.state.json"] },
 ];
 
-// Migration discovery includes worktrees that still run the other layout.
 const LEGACY_DRIVERS = DRIVERS.map((d) => ({
   driver: d.driver.replace(".agents", ".claude"),
   states: [...new Set(d.states.map((s) => s.replace(".agents", ".claude")))],
 }));
 
-// The state file a driver would read: the first of its places that exists,
-// or the first of them when none does.
 const stateFileOf = (worktree, d, exists) => {
   const files = d.states.map((s) => path.join(worktree, s));
   return files.find(exists) ?? files[0];
 };
 
-// Asks every driver the worktree has for its servers and returns each
-// answer, named by the driver, so a row can say which driver's `down`
-// settles it. A driver that could not answer is judged by its own state
-// file instead.
-export function probeServers(worktree, deps) {
+function driverHasCandidateState(worktree, d, deps) {
+  for (const s of d.states) {
+    const file = path.join(worktree, s);
+    if (deps.lstat) {
+      try {
+        deps.lstat(file);
+        return { needed: true, sessionFiles: null };
+      } catch (err) {
+        if (err?.code !== "ENOENT") return { needed: true, sessionFiles: null };
+      }
+    } else {
+      try {
+        if (deps.exists(file)) return { needed: true, sessionFiles: null };
+      } catch {
+        return { needed: true, sessionFiles: null };
+      }
+    }
+  }
+  if (d.sessions) {
+    try {
+      const sessionFiles = (deps.sessionStates ?? checkoutStateFiles)(worktree);
+      if (sessionFiles.length > 0) return { needed: true, sessionFiles };
+      return { needed: false, sessionFiles: [] };
+    } catch {
+      return { needed: true, sessionFiles: null };
+    }
+  }
+  return { needed: false, sessionFiles: [] };
+}
+
+function activeDrivers(worktree, deps) {
   const seen = new Set();
-  const drivers = [...DRIVERS, ...LEGACY_DRIVERS].filter((d) => {
+  return [...DRIVERS, ...LEGACY_DRIVERS].filter((d) => {
     const file = path.join(worktree, d.driver);
     if (!deps.exists(file)) return false;
     let identity = file;
@@ -459,21 +552,45 @@ export function probeServers(worktree, deps) {
     seen.add(identity);
     return true;
   });
-  return drivers.map((d) => {
+}
+
+function judgeDriverProbe(worktree, d, r, sessionFiles, deps) {
+  const answer = serversFrom(`${r.out}\n${r.err}`, deps.pidAlive);
+  let judged = answer;
+  if (answer.state === "unknown") {
+    let extra = sessionFiles;
+    if (extra === null && d.sessions) {
+      try {
+        extra = (deps.sessionStates ?? checkoutStateFiles)(worktree);
+      } catch (err) {
+        return { state: "unknown", detail: `${answer.detail}; session state directory could not be read (${String(err?.code ?? err?.message ?? err).split("\n")[0]})`, driver: path.basename(path.dirname(d.driver)) };
+      }
+    }
+    judged = recordedServers([stateFileOf(worktree, d, deps.exists), ...(extra ?? [])], deps, answer.detail);
+  }
+  return { ...judged, driver: path.basename(path.dirname(d.driver)) };
+}
+
+export function probeServers(worktree, deps) {
+  return activeDrivers(worktree, deps).map((d) => {
+    const candidate = driverHasCandidateState(worktree, d, deps);
+    if (!candidate.needed) return { state: "down", driver: path.basename(path.dirname(d.driver)) };
     const r = deps.exec(process.execPath, [path.join(worktree, d.driver), "status", ...(d.sessions ? ["--all"] : [])], worktree, 60_000);
-    const answer = serversFrom(`${r.out}\n${r.err}`, deps.pidAlive);
-    const judged = answer.state === "unknown" ? recordedServers([stateFileOf(worktree, d, deps.exists), ...(d.sessions ? (deps.sessionStates ?? checkoutStateFiles)(worktree) : [])], deps, answer.detail) : answer;
-    return { ...judged, driver: path.basename(path.dirname(d.driver)) };
+    return judgeDriverProbe(worktree, d, r, candidate.sessionFiles, deps);
   });
 }
 
-// What a driver that could not answer (a load failure, a `status` that hung)
-// would have said, read from the state file it writes at launch and removes
-// when its server is stopped: no file is no server; a file naming a pid
-// still alive is a server that may be up, reported with the URL the file
-// records; a file naming a dead pid is a stale record; a file that cannot be
-// read, or names no server, leaves the driver unknown. `detail` is why the
-// driver could not answer, and goes into the row.
+async function probeServersAsync(worktree, deps) {
+  return Promise.all(
+    activeDrivers(worktree, deps).map(async (d) => {
+      const candidate = driverHasCandidateState(worktree, d, deps);
+      if (!candidate.needed) return { state: "down", driver: path.basename(path.dirname(d.driver)) };
+      const r = await runExec(deps, process.execPath, [path.join(worktree, d.driver), "status", ...(d.sessions ? ["--all"] : [])], worktree, 60_000);
+      return judgeDriverProbe(worktree, d, r, candidate.sessionFiles, deps);
+    })
+  );
+}
+
 export function recordedServer(stateFile, deps, detail) {
   if (!deps.exists(stateFile)) return { state: "down", detail };
   let record;
@@ -487,42 +604,28 @@ export function recordedServer(stateFile, deps, detail) {
   return { state: "recorded", url: record.url, pid: record.pid, detail };
 }
 
-// The web editor driver keeps one record per agent session, outside the
-// worktree (drive-web-editor/session-dir.mjs), as well as any record beside
-// itself. A driver that could not answer is judged by all of them: the first
-// that may name a live server decides, and otherwise the first file's answer
-// stands.
 export function recordedServers(stateFiles, deps, detail) {
   const judged = stateFiles.map((file) => recordedServer(file, deps, detail));
   return judged.find((j) => j.state !== "down") ?? judged[0];
 }
 
-// The answers that become rows: every driver's answer but a definite
-// `down`, each its own row, so a person stopping one server is told about
-// the other. One driver's answer says nothing about another driver's
-// servers, so a driver's `down` never removes another's row.
 export function serverRows(results) {
   return results.filter((s) => s.state !== "down");
 }
 
-// `git status --porcelain --ignored=matching`: the tree's changes, untracked
-// files included, and the ignored paths (`!!`) that go with the directory.
-// `matching` names a directory that an ignore pattern matches without walking
-// it, which is what keeps this as fast as a plain status over node_modules.
-function statusOf(worktree, deps) {
-  const lines = gitOrDie(deps, ["status", "--porcelain", "--ignored=matching"], worktree).split(/\r?\n/).filter(Boolean);
+function parseStatusOutput(text) {
+  const lines = text.split(/\r?\n/).filter(Boolean);
   return { dirty: lines.filter((l) => !l.startsWith("!!")).length, ignored: lines.filter((l) => l.startsWith("!!")).map((l) => l.slice(3)) };
 }
 
-// The branch's reflog as git keeps it (newest first, entries expire after
-// ninety days by default), read for what was done on the branch: a `commit`,
-// `cherry-pick` or `merge ...: Merge made by` entry is a commit made here,
-// and a `branch: Created from` entry anywhere in it means the reflog reaches
-// back to the branch's creation, so a reflog holding that and no commit entry
-// is a branch no commit was ever made on. A fast-forward, a rebase onto
-// origin/main with nothing to replay, a pull or a reset moves the tip without
-// either. The creation entry is the oldest, so it is the first to expire; a
-// reflog without it says nothing about what expired before its first entry.
+function statusOf(worktree, deps) {
+  return parseStatusOutput(gitOrDie(deps, ["status", "--porcelain", "--ignored=matching"], worktree));
+}
+
+async function statusOfAsync(worktree, deps) {
+  return parseStatusOutput(await gitOrDieAsync(deps, ["status", "--porcelain", "--ignored=matching"], worktree));
+}
+
 export function readReflog(text) {
   const entries = text.split(/\r?\n/).filter(Boolean).map((l) => {
     const tab = l.indexOf("\t");
@@ -534,13 +637,6 @@ export function readReflog(text) {
   };
 }
 
-// A detached head has no branch to say what was done in the tree, so the
-// worktree's own git directory and HEAD reflog do: an operation left in
-// progress (a stopped rebase or bisect detaches HEAD at a clean commit),
-// commits made and then left behind by checking out another commit, which the
-// reflog alone still reaches, or held only by a per-worktree ref, and when HEAD last moved, since a checkout made
-// moments ago is one a session may be about to use. Any answer git does not
-// give keeps the tree.
 const DETACHED_IDLE_MS = 24 * 60 * 60 * 1000;
 const IN_PROGRESS = ["rebase-merge", "rebase-apply", "BISECT_LOG", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"];
 const MAX_HEAD_LOG = 200;
@@ -555,8 +651,6 @@ export function detachedHistory(abs, ctx, deps) {
     }
     if (deps.exists(path.resolve(abs, r.out))) facts.inProgress.push(name);
   }
-  // %gd under --date=unix reads HEAD@{<when the entry was written>}; %ct would
-  // be the commit's own date, which says nothing about when HEAD moved.
   const log = deps.exec("git", ["reflog", "show", "--date=unix", "--format=%H%x09%gd", "HEAD"], abs);
   if (log.status !== 0) {
     facts.headLogUnknown = `its HEAD reflog could not be read (${log.err || log.out || `exit ${log.status}`})`;
@@ -573,16 +667,53 @@ export function detachedHistory(abs, ctx, deps) {
     return facts;
   }
   facts.headIdleMs = Date.parse(deps.now()) - newest * 1000;
-  // A per-worktree ref (refs/worktree, and the bisect and rebase refs) is
-  // deleted with the tree just as the reflog is, so what it holds counts too.
   const own = deps.exec("git", ["for-each-ref", "--format=%(objectname)", "refs/worktree", "refs/bisect", "refs/rewritten"], abs);
   if (own.status !== 0) {
     facts.headLogUnknown = `its per-worktree refs could not be read (${own.err || own.out || `exit ${own.status}`})`;
     return facts;
   }
   const held = [...new Set([...hashes, ...own.out.split(/\r?\n/).filter(Boolean)])];
-  // Only what no branch, remote or tag also reaches would be left unreferenced.
   const alone = deps.exec("git", ["rev-list", "--count", ...held, "--not", "refs/remotes/origin/main", "--branches", "--remotes", "--tags"], ctx.mainRoot);
+  if (alone.status !== 0) facts.headLogUnknown = `whether its HEAD reflog holds commits nothing else reaches could not be read (${alone.err || alone.out})`;
+  else facts.headLogOrphans = Number(alone.out);
+  return facts;
+}
+
+async function detachedHistoryAsync(abs, ctx, deps) {
+  const facts = { inProgress: [], headLogUnknown: null, headLogOrphans: 0, headIdleMs: null };
+  for (const name of IN_PROGRESS) {
+    const r = await runExec(deps, "git", ["rev-parse", "--git-path", name], abs);
+    if (r.status !== 0 || !r.out) {
+      facts.headLogUnknown = `git could not locate its ${name} state (${r.err || r.out || `exit ${r.status}`})`;
+      return facts;
+    }
+    if (deps.exists(path.resolve(abs, r.out))) facts.inProgress.push(name);
+  }
+  const [log, own] = await Promise.all([
+    runExec(deps, "git", ["reflog", "show", "--date=unix", "--format=%H%x09%gd", "HEAD"], abs),
+    runExec(deps, "git", ["for-each-ref", "--format=%(objectname)", "refs/worktree", "refs/bisect", "refs/rewritten"], abs),
+  ]);
+  if (log.status !== 0) {
+    facts.headLogUnknown = `its HEAD reflog could not be read (${log.err || log.out || `exit ${log.status}`})`;
+    return facts;
+  }
+  const rows = log.out.split(/\r?\n/).filter(Boolean).map((l) => {
+    const [hash, sel] = l.split("\t");
+    return [hash, /@\{(\d+)\}$/.exec(sel ?? "")?.[1]];
+  });
+  const hashes = [...new Set(rows.map((r) => r[0]))];
+  const newest = Math.max(...rows.map((r) => Number(r[1])));
+  if (!rows.length || !Number.isFinite(newest) || hashes.length > MAX_HEAD_LOG) {
+    facts.headLogUnknown = rows.length ? "its HEAD reflog is too long or unreadable to check" : "its HEAD reflog is empty, so when it was last used cannot be told";
+    return facts;
+  }
+  facts.headIdleMs = Date.parse(deps.now()) - newest * 1000;
+  if (own.status !== 0) {
+    facts.headLogUnknown = `its per-worktree refs could not be read (${own.err || own.out || `exit ${own.status}`})`;
+    return facts;
+  }
+  const held = [...new Set([...hashes, ...own.out.split(/\r?\n/).filter(Boolean)])];
+  const alone = await runExec(deps, "git", ["rev-list", "--count", ...held, "--not", "refs/remotes/origin/main", "--branches", "--remotes", "--tags"], ctx.mainRoot);
   if (alone.status !== 0) facts.headLogUnknown = `whether its HEAD reflog holds commits nothing else reaches could not be read (${alone.err || alone.out})`;
   else facts.headLogOrphans = Number(alone.out);
   return facts;
@@ -604,6 +735,8 @@ export function gatherFacts(entry, ctx, deps) {
     unpushed: 0,
     remoteExists: false,
     remoteAhead: 0,
+    mergedPr: null,
+    headIdleMs: null,
     headOnMain: false,
     onFirstParent: false,
     committed: false,
@@ -632,17 +765,82 @@ export function gatherFacts(entry, ctx, deps) {
     ? Number(gitOrDie(deps, ["rev-list", "--count", ref, "^refs/remotes/origin/main", `^${remoteRef}`], ctx.mainRoot))
     : facts.ownCommits;
   facts.remoteAhead = facts.remoteExists ? Number(gitOrDie(deps, ["rev-list", "--count", remoteRef, "^refs/remotes/origin/main"], ctx.mainRoot)) : 0;
+  facts.mergedPr = facts.ownCommits > 0 ? mergedPullRequest(entry.branch, entry.head, ctx, deps) : null;
   facts.onFirstParent = ctx.firstParent.has(entry.head);
   const reflog = deps.exec("git", ["reflog", "show", "--format=%H%x09%gs", ref], ctx.mainRoot);
   Object.assign(facts, readReflog(reflog.status === 0 ? reflog.out : ""));
+  if (!facts.committed && facts.dirty === 0) facts.headIdleMs = headIdle(abs, deps);
   facts.servers = probeServers(abs, deps);
   facts.users = ctx.processes.ok ? usersOf(abs, ctx.processes.list, deps.pid()) : null;
   return facts;
 }
 
-// Directories under the worktrees root, one or two levels down, that are not
-// registered worktrees and hold none: what an interrupted removal or add
-// leaves behind, which no git command lists.
+async function gatherFactsAsync(entry, ctx, deps) {
+  const abs = path.resolve(entry.path);
+  const facts = {
+    isMain: samePath(abs, ctx.mainRoot),
+    isDefault: false,
+    insideRoot: isUnder(abs, ctx.root),
+    root: ctx.root,
+    missing: !deps.exists(abs),
+    probeLeft: false,
+    unborn: /^0+$/.test(entry.head ?? ""),
+    dirty: 0,
+    ignored: [],
+    ownCommits: 0,
+    unpushed: 0,
+    remoteExists: false,
+    remoteAhead: 0,
+    mergedPr: null,
+    headIdleMs: null,
+    headOnMain: false,
+    onFirstParent: false,
+    committed: false,
+    created: false,
+    servers: [],
+    users: [],
+  };
+  facts.isDefault = !facts.isMain && Boolean(entry.branch) && ctx.defaultBranches.has(entry.branch);
+  facts.probeLeft = facts.missing && deps.exists(`${abs}${PROBE_SUFFIX}`);
+  if (facts.isMain || facts.isDefault || entry.prunable || facts.missing || facts.unborn) return facts;
+  if (entry.detached) {
+    facts.headOnMain = (await runExec(deps, "git", ["merge-base", "--is-ancestor", entry.head, "refs/remotes/origin/main"], ctx.mainRoot)).status === 0;
+    if (!facts.headOnMain) return facts;
+    const [history, status, servers] = await Promise.all([detachedHistoryAsync(abs, ctx, deps), statusOfAsync(abs, deps), probeServersAsync(abs, deps)]);
+    Object.assign(facts, history, status);
+    facts.servers = servers;
+    facts.users = ctx.processes.ok ? usersOf(abs, ctx.processes.list, deps.pid()) : null;
+    return facts;
+  }
+  const ref = `refs/heads/${entry.branch}`;
+  const remoteRef = `refs/remotes/origin/${entry.branch}`;
+  const [status, remoteCheck, ownStr, reflog, servers] = await Promise.all([
+    statusOfAsync(abs, deps),
+    runExec(deps, "git", ["rev-parse", "--verify", "-q", remoteRef], ctx.mainRoot),
+    gitOrDieAsync(deps, ["rev-list", "--count", ref, "^refs/remotes/origin/main"], ctx.mainRoot),
+    runExec(deps, "git", ["reflog", "show", "--format=%H%x09%gs", ref], ctx.mainRoot),
+    probeServersAsync(abs, deps),
+  ]);
+  Object.assign(facts, status);
+  facts.remoteExists = remoteCheck.status === 0;
+  facts.ownCommits = Number(ownStr);
+  facts.onFirstParent = ctx.firstParent.has(entry.head);
+  Object.assign(facts, readReflog(reflog.status === 0 ? reflog.out : ""));
+  const [unpushedStr, remoteAheadStr, mergedPr, idleMs] = await Promise.all([
+    facts.remoteExists ? gitOrDieAsync(deps, ["rev-list", "--count", ref, "^refs/remotes/origin/main", `^${remoteRef}`], ctx.mainRoot) : Promise.resolve(null),
+    facts.remoteExists ? gitOrDieAsync(deps, ["rev-list", "--count", remoteRef, "^refs/remotes/origin/main"], ctx.mainRoot) : Promise.resolve("0"),
+    facts.ownCommits > 0 ? mergedPullRequestAsync(entry.branch, entry.head, ctx, deps) : Promise.resolve(null),
+    !facts.committed && facts.dirty === 0 ? headIdleAsync(abs, deps) : Promise.resolve(null),
+  ]);
+  facts.unpushed = facts.remoteExists ? Number(unpushedStr) : facts.ownCommits;
+  facts.remoteAhead = Number(remoteAheadStr);
+  facts.mergedPr = mergedPr;
+  facts.headIdleMs = idleMs;
+  facts.servers = servers;
+  facts.users = ctx.processes.ok ? usersOf(abs, ctx.processes.list, deps.pid()) : null;
+  return facts;
+}
+
 export function strayDirs(entries, root, listDirs) {
   const registered = entries.map((e) => path.resolve(e.path));
   const known = (p) => registered.some((r) => samePath(r, p));
@@ -665,16 +863,18 @@ export function strayDirs(entries, root, listDirs) {
 
 const PROBE_SUFFIX = ".removing";
 
-// The removals the log says did not finish: for each path the log's last row
-// about it, kept when that row is `failed` or a `removing` that no outcome
-// row followed, which is a run killed while git was removing it. The same by
-// branch, for the branch such a removal left local: keyed by the branch, so
-// that a worktree recreated at the old path does not stand as the last word
-// on the branch the earlier removal stranded there.
+const parseLog = (log) => {
+  if (log && typeof log === "object" && Array.isArray(log.rows)) return log;
+  return { rows: readLogRows(typeof log === "string" ? log : ""), unfinishedPath: null, unfinishedBranch: null };
+};
+
 const unfinished = (log, key) => {
+  const snap = parseLog(log);
+  const slot = key === "path" ? "unfinishedPath" : "unfinishedBranch";
+  if (snap[slot]) return snap[slot];
   const last = new Map();
-  for (const r of readLogRows(log)) if (r.decision && r.path && (key === "path" || r.branch)) last.set(key === "path" ? norm(r.path) : r.branch, r);
-  return [...last.values()].filter((r) => r.decision === "failed" || r.decision === "removing");
+  for (const r of snap.rows) if (r.decision && r.path && (key === "path" || r.branch)) last.set(key === "path" ? norm(r.path) : r.branch, r);
+  return (snap[slot] = [...last.values()].filter((r) => r.decision === "failed" || r.decision === "removing"));
 };
 export const unfinishedRemovals = (log) => unfinished(log, "path");
 export const strandedBranches = (log) => unfinished(log, "branch");
@@ -685,12 +885,8 @@ const unfinishedNote = (r, deps, ctx, object) => {
   return `${unfinishedWhat(r, object)}${branchStays ? `; its branch ${r.branch} is still local` : ""}`;
 };
 
-// Why a stray directory is there, from its name and from the log of earlier
-// --apply runs: the probe's leftover names the worktree it was renamed from,
-// and a removal that failed or was interrupted names the branch it left
-// behind, whether the directory listed is the leftover itself or the type
-// directory holding it.
 export function strayReason(p, entries, log, deps, ctx) {
+  log = parseLog(log);
   const rel = (q) => path.relative(path.dirname(ctx.mainRoot), q);
   const base = p.endsWith(PROBE_SUFFIX) ? p.slice(0, -PROBE_SUFFIX.length) : null;
   if (base && entries.some((e) => samePath(e.path, base))) {
@@ -706,13 +902,13 @@ export function strayReason(p, entries, log, deps, ctx) {
 }
 
 export function readLogRows(text) {
+  if (text && typeof text === "object" && Array.isArray(text.rows)) return text.rows;
   const rows = [];
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of String(text ?? "").split(/\r?\n/)) {
     if (!line.trim()) continue;
     try {
       rows.push(JSON.parse(line));
     } catch {
-      /* a line the log did not write whole */
     }
   }
   return rows;
@@ -730,24 +926,6 @@ export function formatBytes(bytes) {
   return `${i === 0 ? v : v.toFixed(1)} ${units[i]}`;
 }
 
-// ---------------------------------------------------------------- removal ---
-
-// Removes one worktree and reports what happened: `removed`, `kept` when a
-// re-check refused before anything was touched, or `failed` with the
-// directory's state in the note. The rename probe is the check git lacks on
-// Windows: the system refuses to rename a directory while any process has a
-// file open or its current directory inside it, and refuses without touching
-// a file, where `git worktree remove` deletes what sorts before the held
-// entry and drops its record before it reports the failure. The branch is
-// deleted with -D only after the same commit count that justified the
-// removal is read again, so -D never deletes work committed since the
-// classification. Git follows a junction inside the tree, so the walk that
-// sized the tree moments before this runs has read every link in it and kept
-// the tree if one leads outside it. The direct directory removal is the one
-// destructive call here that git does not guard, so it is made only under
-// the root and only on a directory git has already stopped treating as a
-// worktree, which a listing that failed cannot establish: an unknown answer
-// keeps the tree.
 const bytesUnder = async (dir, deps) => (await deps.scan(dir)).bytes;
 
 function registration(abs, ctx, deps) {
@@ -756,12 +934,7 @@ function registration(abs, ctx, deps) {
   return { known: true, registered: parseWorktreeList(r.out).some((e) => samePath(e.path, abs)) };
 }
 
-// The rename probe, the check git lacks on Windows: the system refuses to
-// rename a directory while any process has a file open or its current
-// directory inside it, and refuses without touching a file, where `git
-// worktree remove` deletes what sorts before the held entry and drops its
-// record before it reports the failure. Null when nothing holds the directory,
-// otherwise the outcome that stops the removal.
+// workaround(git): on Windows `git worktree remove` deletes entries before a held one and drops its record before reporting the failure (seen with Git 2.56.0.windows.4)
 async function probeHeld(abs, deps) {
   const kept = (note) => ({ outcome: "kept", note, remaining: null });
   const failed = (note, remaining) => ({ outcome: "failed", note, remaining });
@@ -780,21 +953,14 @@ async function probeHeld(abs, deps) {
   return null;
 }
 
-// Removes what is left of a directory git no longer treats as a worktree and
-// returns the bytes still there, or null when it is gone.
 async function removeDirect(abs, deps) {
   try {
     deps.removeDir(abs);
   } catch {
-    /* reported from what is left */
   }
   return deps.exists(abs) ? bytesUnder(abs, deps) : null;
 }
 
-// `git worktree remove` and what follows a refusal or a part-way stop. Null
-// when the directory is gone and git holds no record of it, otherwise the
-// outcome that stops the removal; `notes` collects what happened on the way,
-// and `afterHand` ends the advice for a directory that could not be finished.
 async function gitRemoveTree(abs, ctx, deps, notes, afterHand) {
   const kept = (note) => ({ outcome: "kept", note, remaining: null });
   const failed = (note, remaining) => ({ outcome: "failed", note, remaining });
@@ -806,20 +972,12 @@ async function gitRemoveTree(abs, ctx, deps, notes, afterHand) {
     const reg = registration(abs, ctx, deps);
     if (!reg.known) return failed(`git worktree remove failed (${gitErr}) and whether git still holds its record could not be read (git worktree list failed: ${reg.err}); nothing more was touched; check the directory and \`git worktree list\` by hand${afterHand ? "; the branch stays until then" : ""}`, await bytesUnder(abs, deps));
     if (reg.registered) {
-      // Git checks the lock, the submodules and the tree's changes before
-      // it deletes anything and drops its record after deleting, so a
-      // record still there is a refusal; nothing more is done to the tree.
       return kept(`git worktree remove refused (${gitErr}) and kept its record; nothing more was touched`);
     }
-    // Git deleted the directory's entries in order until one it could not
-    // delete, then dropped its record: the directory is no longer a
-    // worktree, whatever is left in it, so the rest goes directly.
     const remaining = await removeDirect(abs, deps);
     if (remaining !== null) return failed(`git worktree remove stopped part-way (${gitErr}) and dropped its record, so ${abs} is no longer a worktree; ${formatBytes(remaining)} remain there; delete the directory by hand once nothing holds it${afterHand}`, remaining);
     notes.push(`git worktree remove stopped part-way (${gitErr}) and dropped its record; the rest of the directory was removed directly`);
   }
-  // Git drops the record itself when it fails past its checks; when the
-  // record is still there, removing the now-missing path drops it.
   if (registration(abs, ctx, deps).registered !== false) {
     const again = deps.exec("git", ["worktree", "remove", abs], ctx.mainRoot);
     if (again.status !== 0) notes.push(`its record could not be dropped (${again.err || again.out}); \`git worktree prune\` drops it`);
@@ -827,7 +985,6 @@ async function gitRemoveTree(abs, ctx, deps, notes, afterHand) {
   return null;
 }
 
-// The type directory an emptied worktree leaves behind goes with it.
 function removeEmptyParent(abs, ctx, deps, notes) {
   const parent = path.dirname(abs);
   if (!isUnder(parent, ctx.root) || !deps.isEmptyDir(parent)) return;
@@ -840,7 +997,7 @@ function removeEmptyParent(abs, ctx, deps, notes) {
   }
 }
 
-export async function removeWorktree(entry, ctx, deps) {
+export async function removeWorktree(entry, ctx, deps, { mergedPr = null } = {}) {
   const abs = path.resolve(entry.path);
   const kept = (note) => ({ outcome: "kept", note, remaining: null });
   const failed = (note, remaining) => ({ outcome: "failed", note, remaining });
@@ -853,7 +1010,6 @@ export async function removeWorktree(entry, ctx, deps) {
   const ref = `refs/heads/${entry.branch}`;
   const head = deps.exec("git", ["symbolic-ref", "-q", "HEAD"], abs);
   if (entry.detached) {
-    // Still detached at the commit it was classified at, and that commit is still on origin/main.
     if (head.status === 0) return kept(`changed since it was classified: now on ${head.out.replace(/^refs\/heads\//, "")}; the tree is untouched`);
     const tip = deps.exec("git", ["rev-parse", "HEAD"], abs);
     if (tip.status !== 0 || tip.out !== entry.head) return kept(`changed since it was classified: HEAD is ${tip.status === 0 ? tip.out : tip.err || tip.out}; the tree is untouched`);
@@ -864,7 +1020,12 @@ export async function removeWorktree(entry, ctx, deps) {
   } else {
     if (head.status !== 0 || head.out !== ref) return kept(`changed since it was classified: ${head.status === 0 && head.out ? `now on ${head.out.replace(/^refs\/heads\//, "")}` : "detached head"}; the tree is untouched`);
     const own = deps.exec("git", ["rev-list", "--count", ref, "^refs/remotes/origin/main"], ctx.mainRoot);
-    if (own.status !== 0 || Number(own.out) > 0) return kept(`changed since it was classified: ${own.status === 0 ? `${n(Number(own.out), "commit")} not on origin/main` : own.err || own.out}; the tree is untouched`);
+    if (own.status !== 0 || (Number(own.out) > 0 && !mergedPr)) return kept(`changed since it was classified: ${own.status === 0 ? `${n(Number(own.out), "commit")} not on origin/main` : own.err || own.out}; the tree is untouched`);
+    if (Number(own.out) > 0) {
+      const tip = tryExec(deps, "git", ["rev-parse", ref], ctx.mainRoot);
+      const still = tip.status === 0 && tip.out === entry.head ? mergedPullRequest(entry.branch, tip.out, ctx, deps, { fresh: true }) : null;
+      if (still?.number !== mergedPr.number) return kept(`changed since it was classified: ${n(Number(own.out), "commit")} not on origin/main and the tip is no longer the head pull request #${mergedPr.number} merged; the tree is untouched`);
+    }
   }
   const held = await probeHeld(abs, deps);
   if (held) return held;
@@ -877,15 +1038,6 @@ export async function removeWorktree(entry, ctx, deps) {
   return { outcome: "removed", note: notes.join("; "), remaining: 0 };
 }
 
-// ---------------------------------------------------- dead worktree records ---
-
-// Drops the records git holds for worktrees it can no longer find (`git
-// worktree prune`), so a dead record never blocks the deletion of a branch
-// that shares its name or shows as a row that only says to run the command.
-// Pruning drops every dead record at once, so it waits when a `<path>.removing`
-// sits beside any of them: that is the directory an interrupted probe renamed,
-// and the record it points at must survive until it is renamed back. Returns
-// the paths pruned, or why nothing was.
 function pruneDeadRecords(entries, ctx, deps) {
   if (!entries.some((e) => e.prunable)) return { pruned: [] };
   const inventory = registeredWorktrees(ctx, deps);
@@ -911,26 +1063,6 @@ function pruneDeadRecords(entries, ctx, deps) {
   return { pruned: dead.map((e) => path.resolve(e.path)) };
 }
 
-// ------------------------------------------------- one named directory ---
-
-// `--apply --root <main> --remove <path>`: removes the one directory named,
-// registered worktree or leftover, and never its branch, so a ticket whose
-// pull request is still open or abandoned can give its disk back. It refuses
-// what must not be done: the main checkout, a path outside the worktrees root,
-// an interrupted probe's `.removing` directory, one holding another worktree
-// or sitting inside one, the default branch, a locked worktree, a directory
-// that is gone, a target that is itself a link, one with uncommitted changes,
-// a worktree git can no longer read or an unregistered directory holding a
-// `.git` of its own (git status cannot answer for either),
-// one a process or driver is using or that the rename probe finds held, one
-// holding a link that leads outside it (named) or a directory that cannot be
-// read. The shell that ran this command does not count as a user, though its
-// command line names the path: only an ancestor whose own command line runs
-// this script with --remove, and only while each parent is at least as old as
-// its child (`ancestorsOf`). Otherwise every link inside is unlinked without
-// being followed, and the tree goes: through `git worktree remove` when git
-// still knows it, directly when git has already dropped it. Returns the exit
-// code; a refusal is thrown before anything is touched.
 async function removeOne(target, ctx, deps, entries, record) {
   const log = deps.log;
   const abs = path.resolve(target);
@@ -946,9 +1078,6 @@ async function removeOne(target, ctx, deps, entries, record) {
   if (entry?.locked) die(`${rel} is locked (${entry.locked}); nothing was touched`);
   if (!deps.exists(abs)) die(entry ? `${abs} is already gone and git still holds its record; run this without --remove and it prunes the record` : `${abs} does not exist; nothing was touched`);
   if (deps.isLink(abs)) die(`${rel} is itself a link, and unlinking the links inside it would act on what it points at, wherever that is; remove the link by hand; nothing was touched`);
-  // git status is the only check for uncommitted work, so a tree it cannot
-  // answer for is refused: a worktree git can no longer read, and a
-  // directory that still holds a `.git` of its own.
   if (entry?.prunable) die(`${rel} is a worktree git can no longer read (${entry.prunable}), so whether it has uncommitted changes cannot be told; check it by hand, then delete it by hand; nothing was touched`);
   if (!entry && deps.exists(path.join(abs, ".git"))) die(`${rel} holds a .git but is not a registered worktree, so whether it has uncommitted changes cannot be told; check it by hand, then delete it by hand; nothing was touched`);
   const live = Boolean(entry);
@@ -961,10 +1090,6 @@ async function removeOne(target, ctx, deps, entries, record) {
   const holds = [];
   if (!ctx.processes.ok) holds.push("the processes on this machine could not be listed, so whether one is using it is unknown");
   else {
-    // The shell that ran this command names the path it was typed with, and
-    // the same path is the argument it hands the script; that is not a use of
-    // the tree. Only an ancestor whose own command line runs this script
-    // counts as that shell, so an editor opened on the tree stays a user.
     const mine = ancestorsOf(deps.pid(), ctx.processes.list);
     const users = usersOf(abs, ctx.processes.list, deps.pid()).filter((p) => !(mine.has(p.pid) && RUNS_SCRIPT.test(p.cmd)));
     if (users.length) holds.push(`its path is on the command line of ${listSome(users.map((p) => `pid ${p.pid} (${p.name})`), 2)}`);
@@ -980,8 +1105,6 @@ async function removeOne(target, ctx, deps, entries, record) {
     record({ decision, path: abs, why: note });
     return decision === "failed" ? 1 : 0;
   };
-  // Before anything is unlinked or deleted: a directory a process holds is
-  // refused whole, where git would delete what sorts before the held entry.
   const held = await probeHeld(abs, deps);
   if (held?.outcome === "kept") die(`${rel}: ${held.note}; nothing was touched`);
   if (held) {
@@ -1013,15 +1136,8 @@ async function removeOne(target, ctx, deps, entries, record) {
   return finish("removed", [...notes, entry?.branch ? `its branch ${entry.branch} stays` : ""].filter(Boolean).join("; "), scan.bytes);
 }
 
-// A command line that runs this script to remove one directory. The file name
-// and the option, not the skill's name, which a worktree's own path can hold
-// (a branch is named after its ticket).
 const RUNS_SCRIPT = /clean-worktrees\.mjs"?\s.*--remove\b/;
 
-// The pids of a process and the parents above it. A parent counts only when it
-// is at least as old as its child: on Windows a dead parent's pid is handed to
-// a new process, which is younger than the child that names it, and the walk
-// stops there. A process whose age is unknown ends the walk too.
 function ancestorsOf(pid, list) {
   const byPid = new Map(list.map((p) => [p.pid, p]));
   const chain = new Set([pid]);
@@ -1034,15 +1150,6 @@ function ancestorsOf(pid, list) {
   return chain;
 }
 
-// ------------------------------------------------------ driver profiles ---
-
-// The web editor driver keeps a directory per checkout under driverHome(),
-// named by a hash of the checkout's path, holding one directory per agent
-// session with its server record (state.json) and its Chromium profile
-// (drive-web-editor/session-dir.mjs). A hash cannot be read back into a path,
-// so a directory is tied to a worktree only by hashing that worktree's path.
-// The driver hashes the path it was started from, whose drive letter may be
-// in either case, so both spellings are hashed.
 export function checkoutSpellings(p) {
   const r = path.resolve(p);
   const out = new Set([r]);
@@ -1053,18 +1160,9 @@ export function checkoutSpellings(p) {
   return [...out];
 }
 
-// Why a checkout's driver directory must stay, one reason per session that
-// may still be in use: a server record naming a live pid, a profile claim
-// younger than the driver's takeover window, a claim lock younger than the
-// driver's stale-lock window, a running process whose command line names the
-// directory (a browser names its profile), or anything that cannot be read:
-// the directory's or a session's entries, a record or claim, or one of them
-// that is a link rather than a file. Empty when it can go.
 export function driverDirKeeps(dir, deps, nowMs, processes) {
   const keep = [];
   const why = (err) => String(err?.code ?? err?.message ?? err).split("\n")[0];
-  // A file's lstat, null when it is not there; a link, dangling or not, and
-  // anything but ENOENT are reasons to keep.
   const inspect = (file, label) => {
     try {
       const st = deps.lstat(file);
@@ -1091,6 +1189,7 @@ export function driverDirKeeps(dir, deps, nowMs, processes) {
   for (const entry of entries) {
     const name = entry.name;
     if (!entry.isDirectory()) {
+      if (name === CHECKOUT_OWNER_FILE && entry.isFile()) continue;
       keep.push(`${name} is not a session directory; left for a person`);
       continue;
     }
@@ -1129,13 +1228,33 @@ export function driverDirKeeps(dir, deps, nowMs, processes) {
   return keep;
 }
 
-// Lists every checkout directory under the driver home that belongs to no
-// worktree left after this run. One whose worktree this run removes (or, in
-// a dry run, would remove) goes under --apply unless driverDirKeeps names a
-// reason; one that matches no worktree at all is listed with its size and
-// left for a person, since which checkout it served cannot be told. The
-// directories of worktrees that stay are not listed. Returns the count of
-// failed removals.
+export function recordedCheckout(dir, deps) {
+  const why = (err) => String(err?.code ?? err?.message ?? err).split("\n")[0];
+  const file = path.join(dir, CHECKOUT_OWNER_FILE);
+  let st;
+  try {
+    st = deps.lstat(file);
+  } catch (err) {
+    if (err?.code === "ENOENT") return { legacy: "it matches no worktree and holds no owner record, which every driver launch writes, so no driver has run in it since records began" };
+    return { keep: `its owner record could not be inspected (${why(err)})` };
+  }
+  if (!st.isFile()) return { keep: "its owner record is not a file" };
+  let checkout;
+  try {
+    checkout = JSON.parse(deps.readFile(file))?.checkout;
+  } catch (err) {
+    return { keep: `its owner record could not be read (${why(err)})` };
+  }
+  if (typeof checkout !== "string" || !path.isAbsolute(checkout)) return { keep: "its owner record names no absolute checkout path" };
+  try {
+    deps.lstat(checkout);
+    return { keep: `its recorded checkout ${checkout} still exists` };
+  } catch (err) {
+    if (err?.code === "ENOENT") return { checkout };
+    return { keep: `whether its recorded checkout ${checkout} still exists could not be told (${why(err)})` };
+  }
+}
+
 export async function cleanDriverDirs(ctx, deps, apply, record, rows) {
   const home = deps.driverHome?.();
   if (!home) return { failed: 0, rows: [] };
@@ -1159,19 +1278,21 @@ export async function cleanDriverDirs(ctx, deps, apply, record, rows) {
     const size = await deps.scan(dir).then((s) => s.bytes, () => null);
     let decision;
     let why;
-    if (worktree === undefined) {
+    const recorded = worktree === undefined ? recordedCheckout(dir, deps) : null;
+    const subject = recorded ? recorded.legacy ?? `its recorded checkout ${recorded.checkout} no longer exists` : `the driver directory of ${rel(worktree)}, which ${apply ? "was" : "would be"} removed`;
+    if (recorded?.keep) {
       decision = apply ? "kept" : "keep";
-      why = "matches no worktree, so which checkout it served cannot be told; delete it by hand once no session uses it";
+      why = recorded.keep;
     } else {
       const keep = driverDirKeeps(dir, deps, nowMs, ctx.processes);
       if (keep.length) {
         decision = apply ? "kept" : "keep";
-        why = `the driver directory of ${rel(worktree)}, which ${apply ? "was" : "would be"} removed; ${keep.join("; ")}`;
+        why = `${subject}; ${keep.join("; ")}`;
       } else if (!apply) {
         decision = "remove";
-        why = `the driver directory of ${rel(worktree)}, which would be removed; no session in it is in use`;
+        why = `${subject}; no session in it is in use`;
       } else {
-        why = `the driver directory of ${rel(worktree)}, which was removed; no session in it is in use`;
+        why = `${subject}; no session in it is in use`;
         record({ decision: "removing", path: dir, why });
         try {
           deps.removeDir(dir);
@@ -1197,18 +1318,8 @@ export async function cleanDriverDirs(ctx, deps, apply, record, rows) {
   return { failed, rows: out };
 }
 
-// ---------------------------------------------------------- review jobs ---
-
-// Review job directories live in <parent>/<repo>.review-jobs/pr-<P>/, one per
-// pull request, with a round-<R> directory per review round inside it (see
-// scripts/review-job-root.mjs). A pr-<P> directory is the unit of removal. A
-// test-* directory is a standalone check's scratch folder, which needs a
-// location outside TEMP for the same reason review jobs do.
 export { jobRootOf };
 
-// Every *.jsonl file under a job directory, never entering a link, a probe
-// checkout's node_modules or a .git directory, with the directories that
-// could not be read.
 export function jobJournals(dir) {
   const journals = [];
   const unreadable = [];
@@ -1222,25 +1333,18 @@ export function jobJournals(dir) {
       unreadable.push(`${d}: ${err.code ?? err.message}`);
       continue;
     }
+    if (d !== dir && items.some((it) => it.name.toLowerCase() === ".git")) continue;
     for (const it of items) {
       const p = path.join(d, it.name);
       if (it.isSymbolicLink()) continue;
       if (it.isDirectory()) {
-        if (it.name !== "node_modules" && it.name !== ".git") pending.push(p);
+        if (!NOT_JOB_STATE.test(it.name)) pending.push(p);
       } else if (it.isFile() && it.name.endsWith(".jsonl")) journals.push(p);
     }
   }
   return { journals, unreadable };
 }
 
-// Every process a journal records, keyed by pid: a row's own `pid`, and the
-// `pid` of any identity object it holds (processIdentity, childIdentity,
-// identity), each with the process start times the journal recorded for it
-// (an identity object's `start`, which processIdentity writes beside every
-// coordinator and child pid). A pid with no recorded start maps to an empty
-// set and is judged by its number alone. Null when a line is not JSON, since
-// what that line recorded cannot be told; a launcher appends whole lines, so
-// a torn last line is treated the same way.
 export function journalProcesses(text) {
   const procs = new Map();
   const visit = (value) => {
@@ -1263,34 +1367,26 @@ export function journalProcesses(text) {
   return procs;
 }
 
-// Whether a process a journal recorded is still that process: the pid exists
-// and, when the journal recorded a start time, the process now holding the
-// number started then. Windows hands out finished processes' pids to unrelated
-// programs, so the number alone proves nothing. A start time that cannot be
-// read now, or a pid with none recorded, keeps the number's word.
-export function recordedProcessAlive(pid, starts, deps) {
+export function recordedProcessAlive(pid, starts, deps, processStarts = null) {
   if (!deps.pidAlive(pid)) return false;
   if (!starts.size || !deps.processStart) return true;
+  if (processStarts?.has(pid)) return starts.has(processStarts.get(pid));
   let now;
   try {
     now = deps.processStart(pid);
   } catch {
-    // Windows will not read the start time of a service or another user's
-    // process; whether it is the recorded one cannot be told, so the number
-    // keeps the directory, and the caller says why.
     return "unreadable";
   }
   return now !== null && starts.has(now);
 }
 
-// The state of pull request (or issue) N on GitHub: "open", "closed", or
-// null with the reason it could not be read. It goes through the REST issues
-// endpoint, which answers for a pull request too (with a `pull_request`
-// field) and whose {owner}/{repo} gh fills in from the checkout's origin.
-// `gh pr view` and `gh issue view` read through GraphQL, which a cloud
-// container's network policy can block while REST goes through, and a lookup
-// that fails keeps the directory. A merged pull request reports closed, the
-// state that lets its directory go.
+function processStartsOf(processes) {
+  if (!processes?.ok || !Array.isArray(processes.list)) return null;
+  const starts = new Map();
+  for (const p of processes.list) if (typeof p.start === "string" && p.start) starts.set(p.pid, p.start);
+  return starts.size ? starts : null;
+}
+
 export function numberState(number, deps, cwd) {
   const r = deps.exec("gh", ["api", `repos/{owner}/{repo}/issues/${number}`, "--jq", '.state + " " + (if .pull_request then "PR" else "issue" end)'], cwd, 60_000);
   const m = r.status === 0 ? /^(open|closed) (PR|issue)$/.exec(r.out) : null;
@@ -1298,13 +1394,13 @@ export function numberState(number, deps, cwd) {
   return { state: null, err: r.err || (r.status === 0 ? `unexpected output ${JSON.stringify(r.out)}` : "no output") };
 }
 
-// The decision for one entry under the job root. It is removable only when
-// its PR (or issue) is closed, every journal in it is readable, and no process
-// a journal names or whose command line names the directory is running. A
-// pid whose journal recorded a start time counts only while the process
-// holding it started then; one recorded bare, or whose start time cannot be
-// read now, is taken at its number's word, which keeps a directory rather than
-// removing one in use.
+async function numberStateAsync(number, deps, ctx) {
+  const r = await ghLimitOf(ctx)(() => tryExecAsync(deps, "gh", ["api", `repos/{owner}/{repo}/issues/${number}`, "--jq", '.state + " " + (if .pull_request then "PR" else "issue" end)'], ctx.mainRoot, 60_000));
+  const m = r.status === 0 ? /^(open|closed) (PR|issue)$/.exec(r.out) : null;
+  if (m) return { state: m[1], kind: m[2] };
+  return { state: null, err: r.err || (r.status === 0 ? `unexpected output ${JSON.stringify(r.out)}` : "no output") };
+}
+
 function registeredWorktrees(ctx, deps) {
   let inventory;
   try { inventory = deps.exec("git", ["worktree", "list", "--porcelain"], ctx.mainRoot); }
@@ -1314,8 +1410,15 @@ function registeredWorktrees(ctx, deps) {
   return { entries, reason };
 }
 
-// Registrations may name a missing checkout. Resolve its nearest existing
-// ancestor so ownership survives both missing markers and parent aliases.
+function worktreeInventory(ctx, deps) {
+  const { entries, reason } = registeredWorktrees(ctx, deps);
+  const resolved = entries.map((entry) => {
+    try { return { entry, physical: physicalPath(entry.path, deps), physicalErr: null }; }
+    catch (err) { return { entry, physical: null, physicalErr: err }; }
+  });
+  return { entries, reason, resolved };
+}
+
 function physicalPath(value, deps) {
   let current = path.resolve(value);
   const suffix = [];
@@ -1329,97 +1432,47 @@ function physicalPath(value, deps) {
   }
 }
 
-// Why a non-bare clone at `clone` (one holding a `.git` directory) must be
-// kept, or null when it holds nothing origin/main lacks: it answers as its own
-// repository, `git status` lists no change or untracked file (ignored files,
-// a probe's install among them, are scratch), and every commit the clone holds
-// outside its remote-tracking refs is an ancestor of the main checkout's
-// origin/main: HEAD, every local branch, stash and other ref, every tag the
-// main checkout does not hold with the same object, and every commit the
-// reflogs of HEAD and every non-remote ref reach. A clone with a linked
-// worktree of its own, or with an unfinished Git operation, is kept. A reviewer's probe clone of a merged PR passes;
-// anything git cannot answer for, an unreadable HEAD included, is kept.
-function embeddedCloneReason(clone, deps, ctx) {
-  const kept = (why) => `protected embedded Git repository ${clone} (${why})`;
-  const git = (args, cwd = clone) => {
-    try { return deps.exec("git", args, cwd, 60_000); }
-    catch (err) { return { status: null, out: "", err: err.message }; }
-  };
-  const top = git(["rev-parse", "--show-toplevel"]);
-  let own = false;
-  if (top.status === 0) {
-    try { own = samePath(physicalPath(top.out, deps), physicalPath(clone, deps)); } catch {}
+export function embeddedRepoDependency(repo, kind, jobDir, deps) {
+  const why = (err) => String(err?.code ?? err?.message ?? err).split("\n")[0];
+  const readFile = deps.readFile ?? liveDeps.readFile;
+  const readEntries = deps.readEntries ?? liveDeps.readEntries;
+  const outside = (p) => !samePath(p, jobDir) && !isUnder(p, jobDir);
+  if (kind === "file") {
+    let text;
+    try { text = readFile(path.join(repo, ".git")); }
+    catch (err) { return `its .git file could not be read (${why(err)})`; }
+    const m = /^gitdir:\s*(.+?)\s*$/m.exec(text);
+    if (!m) return "its .git file names no gitdir";
+    const gitDir = path.resolve(repo, m[1]);
+    return outside(gitDir) ? `it is a worktree of a repository outside the job directory (${gitDir})` : null;
   }
-  if (!own) return kept(`it does not answer as its own repository${top.err ? `: ${top.err}` : ""}`);
-  const status = git(["status", "--porcelain", "--untracked-files=all"]);
-  if (status.status !== 0) return kept(`git status could not be read${status.err ? `: ${status.err}` : ""}`);
-  if (status.out) return kept("it has uncommitted or untracked files");
-  // Status skips a file marked assume-unchanged (a lowercase tag) or
-  // skip-worktree (`S`), so a change to one would not show above.
-  const flagged = git(["ls-files", "-v"]);
-  if (flagged.status !== 0) return kept(`its index could not be read${flagged.err ? `: ${flagged.err}` : ""}`);
-  if (flagged.out.split("\n").some((line) => /^[a-zS] /.test(line))) return kept("it has files marked assume-unchanged or skip-worktree, whose changes status does not show");
-  // An unfinished rebase, am, merge, bisect, cherry-pick or revert keeps its
-  // pending work in the Git directory, where status does not show it.
-  for (const name of [...IN_PROGRESS, "sequencer"]) {
-    const where = git(["rev-parse", "--git-path", name]);
-    if (where.status !== 0 || !where.out) return kept(`git could not locate its ${name} state${where.err ? `: ${where.err}` : ""}`);
-    if ((deps.exists ?? liveDeps.exists)(path.resolve(clone, where.out))) return kept(`a git operation is unfinished in it (${name})`);
-  }
-  // A worktree the clone registered elsewhere shares its object database, so
-  // removing the clone would take that checkout's repository with it.
-  const linked = git(["worktree", "list", "--porcelain"]);
-  if (linked.status !== 0) return kept(`its worktrees could not be listed${linked.err ? `: ${linked.err}` : ""}`);
-  const others = parseWorktreeList(linked.out).filter((entry) => { try { return !samePath(physicalPath(entry.path, deps), physicalPath(clone, deps)); } catch { return true; } });
-  if (others.length) return kept(`it has linked worktrees: ${others.map((entry) => entry.path).join(", ")}`);
-  const head = git(["rev-parse", "--verify", "-q", "HEAD^{commit}"]);
-  if (head.status !== 0 || !head.out) return kept(`its HEAD could not be read${head.err ? `: ${head.err}` : ""}`);
-  const refs = git(["for-each-ref", "--format=%(objectname) %(*objectname) %(refname)"]);
-  if (refs.status !== 0) return kept(`its refs could not be listed${refs.err ? `: ${refs.err}` : ""}`);
-  const tips = new Set([head.out]);
-  for (const line of refs.out.split("\n").filter(Boolean)) {
-    const [object, peeled, name] = line.split(" ");
-    // Remote-tracking refs record what the clone fetched, not work made in it.
-    if (!name || name.startsWith("refs/remotes/")) continue;
-    // A tag the main checkout holds with the same object was fetched, not made here.
-    if (name.startsWith("refs/tags/") && git(["rev-parse", "-q", "--verify", name], ctx.mainRoot).out === object) continue;
-    tips.add(peeled || object);
-  }
-  // Commits only a reflog still reaches, after a reset or a deleted branch, in
-  // every local ref namespace.
-  const reflogs = git(["log", "-g", "--format=%H", "--exclude=refs/remotes/*", "--all", "HEAD"]);
-  if (reflogs.status !== 0) return kept(`its reflogs could not be read${reflogs.err ? `: ${reflogs.err}` : ""}`);
-  for (const commit of reflogs.out.split(/\s+/).filter(Boolean)) tips.add(commit);
-  for (const tip of tips) {
-    // A commit the main checkout has never seen is local to the clone.
-    if (git(["cat-file", "-e", `${tip}^{commit}`], ctx.mainRoot).status !== 0) return kept(`commit ${tip.slice(0, 12)} is not on origin/main`);
-    const on = git(["merge-base", "--is-ancestor", tip, "refs/remotes/origin/main"], ctx.mainRoot);
-    if (on.status === 1) return kept(`commit ${tip.slice(0, 12)} is not on origin/main`);
-    if (on.status !== 0) return kept(`whether commit ${tip.slice(0, 12)} is on origin/main could not be told${on.err ? `: ${on.err}` : ""}`);
+  const gitDir = kind === "dir" ? path.join(repo, ".git") : repo;
+  const worktrees = path.join(gitDir, "worktrees");
+  let entries;
+  try { entries = readEntries(worktrees); }
+  catch (err) { return err?.code === "ENOENT" ? null : `its linked worktrees could not be listed (${why(err)})`; }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const file = path.join(worktrees, entry.name, "gitdir");
+    let text;
+    try { text = readFile(file); }
+    catch (err) { return `its linked worktree record ${file} could not be read (${why(err)})`; }
+    const linked = path.dirname(path.resolve(gitDir, text.trim()));
+    if (outside(linked)) return `its linked worktree ${linked} is outside the job directory`;
   }
   return null;
 }
 
-// `judgeClones` is set for the directory of a closed PR: an embedded clone
-// there is scratch unless embeddedCloneReason finds something to keep. Every
-// other embedded repository, a bare layout or a `.git` file or link, and any
-// registered worktree inside the directory keep it. Classification passes
-// `approved`, a set it fills with each clone found disposable; the removal's
-// repeated checks pass that set back as `trusted`, so a clone judged moments
-// before is not judged again after the removal has unlinked links inside it
-// (a tracked symbolic link then reads as a deletion). A repository that
-// appears during the removal is not in the set and is judged as usual.
-function jobProtection(dir, deps, ctx, { judgeClones = false, approved, trusted } = {}) {
+function jobProtection(dir, deps, ctx, { judgeClones = false, fresh = false } = {}) {
   const reasons = [];
-  const { entries, reason } = registeredWorktrees(ctx, deps);
+  const inv = !fresh && ctx.worktreeInventory ? ctx.worktreeInventory : worktreeInventory(ctx, deps);
+  const { resolved, reason } = inv;
   if (reason) reasons.push(reason);
   let physicalDir;
   try { physicalDir = physicalPath(dir, deps); }
   catch (err) { reasons.push(`job ownership path could not be resolved at ${dir}: ${err.code ?? err.message}`); }
-  for (const entry of entries) {
-    let physicalEntry;
-    try { physicalEntry = physicalPath(entry.path, deps); }
-    catch (err) { reasons.push(`registered ownership path could not be resolved at ${entry.path}: ${err.code ?? err.message}`); }
+  for (const { entry, physical: physicalEntry, physicalErr } of resolved) {
+    if (physicalErr) reasons.push(`registered ownership path could not be resolved at ${entry.path}: ${physicalErr.code ?? physicalErr.message}`);
     if (samePath(entry.path, dir) || isUnder(entry.path, dir) || (physicalDir && physicalEntry && (samePath(physicalEntry, physicalDir) || isUnder(physicalEntry, physicalDir)))) reasons.push(`protected registered worktree ${path.resolve(entry.path)}`);
   }
   const pending = [dir];
@@ -1433,18 +1486,14 @@ function jobProtection(dir, deps, ctx, { judgeClones = false, approved, trusted 
       }
       const children = (deps.readEntries ?? liveDeps.readEntries)(current);
       const names = new Set(children.map((entry) => entry.name.toLowerCase()));
-      // Bare repositories have metadata at their root. Retain even a partial
-      // marker layout rather than guessing that repository state is disposable.
-      if (names.has("head") && names.has("objects") && names.has("refs")) reasons.push(`protected embedded Git repository ${current}`);
+      const protect = (kind) => {
+        const why = judgeClones ? kind === "link" ? "its .git is a link" : embeddedRepoDependency(current, kind, dir, deps) : "";
+        if (why !== null) reasons.push(`protected embedded Git repository ${current}${why ? ` (${why})` : ""}`);
+      };
+      if (names.has("head") && names.has("objects") && names.has("refs")) protect("bare");
       for (const entry of children) {
         const child = path.join(current, entry.name);
-        if (entry.name.toLowerCase() === ".git") {
-          const clone = judgeClones && entry.isDirectory() && !entry.isSymbolicLink();
-          const key = path.resolve(current);
-          const why = !clone ? `protected embedded Git repository ${current}` : trusted?.has(key) ? null : embeddedCloneReason(current, deps, ctx);
-          if (why) reasons.push(why);
-          else approved?.add(key);
-        }
+        if (entry.name.toLowerCase() === ".git") protect(entry.isSymbolicLink() ? "link" : entry.isDirectory() ? "dir" : "file");
         else if (entry.isDirectory() && !entry.isSymbolicLink()) pending.push(child);
       }
     } catch (err) {
@@ -1454,25 +1503,20 @@ function jobProtection(dir, deps, ctx, { judgeClones = false, approved, trusted 
   return reasons.join("; ");
 }
 
-export function classifyJob(name, dir, deps, ctx) {
-  const m = /^pr-(\d+)$/.exec(name);
-  const test = /^test-/.test(name);
-  if (!m && !test) return { remove: false, reason: "not a pr-<N> or test-* job directory; left for a person" };
+function finishClassifyJob(m, test, github, dir, deps, ctx) {
   const keep = [];
-  let github = null;
   if (m) {
-    github = numberState(Number(m[1]), deps, ctx.mainRoot);
     if (github.state === null) keep.push(`the state of #${m[1]} could not be read (${github.err})`);
     else if (github.state === "open") keep.push(`${github.kind} #${m[1]} is open`);
   }
-  const judgeClones = github?.state === "closed";
-  const approvedClones = new Set();
-  const protection = jobProtection(dir, deps, ctx, { judgeClones, approved: approvedClones });
+  const judgeClones = test || github?.state === "closed";
+  const protection = jobProtection(dir, deps, ctx, { judgeClones });
   if (protection) keep.unshift(protection);
   const { journals, unreadable } = jobJournals(dir);
   if (unreadable.length) keep.push(`${n(unreadable.length, "directory", "directories")} inside it could not be read (${listSome(unreadable, 2)})`);
   const live = new Set();
   const unreadableStart = new Set();
+  const processStarts = ctx.processStarts ?? processStartsOf(ctx.processes);
   for (const journal of journals) {
     let procs;
     try {
@@ -1484,7 +1528,7 @@ export function classifyJob(name, dir, deps, ctx) {
     else {
       for (const [pid, starts] of procs) {
         if (pid === deps.pid()) continue;
-        const alive = recordedProcessAlive(pid, starts, deps);
+        const alive = recordedProcessAlive(pid, starts, deps, processStarts);
         if (alive === "unreadable") unreadableStart.add(pid);
         else if (alive) live.add(pid);
       }
@@ -1494,19 +1538,33 @@ export function classifyJob(name, dir, deps, ctx) {
   if (live.size) keep.push(`its journal records ${n(live.size, "process", "processes")} still running (pid ${[...live].join(", ")})`);
   const using = commandLineReason(dir, deps, ctx);
   if (using) keep.push(using);
-  // A test's scratch directory names its own process in an owner journal
-  // when it is created; without one, whose it is cannot be told.
   if (test && !journals.length) keep.push("a test directory with no journal naming its process; left for a person");
   if (keep.length) return { remove: false, reason: keep.join("; ") };
   const why = m ? `${github.kind} #${m[1]} is closed and` : "a test's scratch directory, and";
-  return { remove: true, judgeClones, approvedClones, reason: `${why} no process its journals record is running; ${n(journals.length, "journal")}` };
+  return { remove: true, judgeClones, reason: `${why} no process its journals record is running; ${n(journals.length, "journal")}` };
 }
 
-// Removes a job directory without following any link in it: every symlink
-// and junction is unlinked first (a reviewer probe checkout holds node_modules
-// junctions into live worktrees), the tree is walked again to confirm none is
-// left, and only then is the rest deleted, which then holds plain files and
-// directories only.
+export function classifyJob(name, dir, deps, ctx) {
+  const m = /^pr-(\d+)$/.exec(name);
+  const test = /^test-/.test(name);
+  if (!m && !test) return { remove: false, reason: "not a pr-<N> or test-* job directory; left for a person" };
+  const github = m ? numberState(Number(m[1]), deps, ctx.mainRoot) : null;
+  return finishClassifyJob(m, test, github, dir, deps, ctx);
+}
+
+async function classifyJobAsync(name, dir, deps, ctx) {
+  const m = /^pr-(\d+)$/.exec(name);
+  const test = /^test-/.test(name);
+  if (!m && !test) return { remove: false, reason: "not a pr-<N> or test-* job directory; left for a person" };
+  const github = m ? await numberStateAsync(Number(m[1]), deps, ctx) : null;
+  return finishClassifyJob(m, test, github, dir, deps, ctx);
+}
+
+const jobRemovalRetry = {
+  delays: Array.from({ length: 10 }, (_, attempt) => (attempt + 1) * 250),
+  retryCodes: new Set(["EBUSY", "EMFILE", "ENFILE", "ENOTEMPTY", "EPERM"]),
+};
+
 export function removeJobDir(dir, guard = () => {}) {
   let changed = 0;
   const check = () => {
@@ -1522,49 +1580,32 @@ export function removeJobDir(dir, guard = () => {}) {
   check();
   if (unlinkLinksIn(dir, check, removedLink) !== 0) throw new Error(`a link reappeared inside ${dir} while it was being removed; nothing further was deleted`);
   check();
-  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
+  removeTreeEntries(dir, { ...jobRemovalRetry, force: true, refuseLinks: true, retryTree: true });
   return unlinked;
 }
 
-// Unlinks every symlink and junction under a directory and returns how many,
-// never following one: a directory junction or symlink on Windows is removed
-// with rmdir, which deletes the reparse point and never its target.
 function unlinkLinksIn(dir, guard = () => {}, removedLink = () => {}) {
   let found = 0;
-  const pending = [dir];
-  while (pending.length) {
-    const d = pending.pop();
-    for (const it of fs.readdirSync(d, { withFileTypes: true })) {
-      const p = path.join(d, it.name);
-      if (it.isSymbolicLink()) {
-        guard();
-        found++;
-        try {
-          fs.unlinkSync(p);
-        } catch {
-          fs.rmdirSync(p);
-        }
-        removedLink();
-      } else if (it.isDirectory()) pending.push(p);
-    }
-  }
+  removeTreeEntries(dir, {
+    ...jobRemovalRetry,
+    linksOnly: true,
+    beforeUnlink: guard,
+    onRemoved: () => {
+      found++;
+      removedLink();
+    },
+  });
   return found;
 }
 
-// Classifies every entry under the job root, prints a row each, and under
-// --apply removes the removable ones. Returns the count of failed removals.
-export function cleanJobs(ctx, deps, apply, record) {
-  const root = jobRootOf(ctx.mainRoot);
-  const names = deps.listDirs(root);
+function settleJobs(root, names, verdicts, ctx, deps, apply, record) {
   const log = deps.log;
-  if (!names.length) return { failed: 0, rows: [] };
-  log("");
-  log(`review job directories under ${root}:`);
   const rows = [];
   let failed = 0;
-  for (const name of names) {
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
     const dir = path.join(root, name);
-    const verdict = classifyJob(name, dir, deps, ctx);
+    const verdict = verdicts[i];
     let decision = verdict.remove ? "remove" : "keep";
     let why = verdict.reason;
     if (apply) {
@@ -1573,7 +1614,7 @@ export function cleanJobs(ctx, deps, apply, record) {
         record({ decision: "removing", path: dir, why });
         try {
           const unlinked = removeJobDir(dir, () => {
-            const protection = jobProtection(dir, deps, ctx, { judgeClones: verdict.judgeClones, trusted: verdict.approvedClones });
+            const protection = jobProtection(dir, deps, ctx, { judgeClones: verdict.judgeClones, fresh: true });
             if (protection) throw new Refusal(protection);
           });
           decision = "removed";
@@ -1594,19 +1635,119 @@ export function cleanJobs(ctx, deps, apply, record) {
   return { failed, rows };
 }
 
-// ------------------------------------------------------ scratch directories ---
+export function cleanJobs(ctx, deps, apply, record) {
+  const root = jobRootOf(ctx.mainRoot);
+  const names = deps.listDirs(root);
+  if (!names.length) return { failed: 0, rows: [] };
+  deps.log("");
+  deps.log(`review job directories under ${root}:`);
+  const jobCtx = { ...ctx, worktreeInventory: ctx.worktreeInventory ?? worktreeInventory(ctx, deps) };
+  const verdicts = names.map((name) => classifyJob(name, path.join(root, name), deps, jobCtx));
+  return settleJobs(root, names, verdicts, ctx, deps, apply, record);
+}
 
-// Two scratch locations the regression workflow writes and nothing else
-// removes. `runRedGreen` (drive-web-editor/redgreen.mjs) makes a redgreen-*
-// directory under the system temp directory for its snapshot and its red and
-// green logs, and leaves it for the report to cite. `test-suite.mjs start`
-// (refused by the local-test hook, but runs left by earlier sessions remain
-// and `resume` continues them) writes each run under
-// <git-dir>/test-suites/<uuid>/; a linked worktree's git
-// dir goes with the worktree, and the main checkout's is pruned here.
+async function cleanJobsAsync(ctx, deps, apply, record) {
+  const root = jobRootOf(ctx.mainRoot);
+  const names = deps.listDirs(root);
+  if (!names.length) return { failed: 0, rows: [] };
+  deps.log("");
+  deps.log(`review job directories under ${root}:`);
+  const jobCtx = { ...ctx, worktreeInventory: ctx.worktreeInventory ?? worktreeInventory(ctx, deps) };
+  const verdicts = await mapLimit(names, GH_CONCURRENCY, (name) => classifyJobAsync(name, path.join(root, name), deps, jobCtx));
+  return settleJobs(root, names, verdicts, ctx, deps, apply, record);
+}
+
+export const filerJobRootOf = (mainRoot) => `${path.resolve(mainRoot)}.filer-jobs`;
+
+export function classifyFilerJob(dir, deps, ctx) {
+  const why = (err) => String(err?.code ?? err?.message ?? err).split("\n")[0];
+  const file = path.join(dir, "owner.json");
+  let record;
+  try {
+    if (!deps.lstat(file).isFile()) return { remove: false, reason: "its owner.json is not a file; left for a person" };
+    record = JSON.parse(deps.readFile(file));
+  } catch (err) {
+    return { remove: false, reason: err?.code === "ENOENT" ? "holds no owner.json, so whose run it was cannot be told; left for a person" : `its owner.json could not be read (${why(err)})` };
+  }
+  const keep = [];
+  const protection = jobProtection(dir, deps, ctx);
+  if (protection) keep.push(protection);
+  let lock = null;
+  try {
+    lock = deps.readFile(`${file}.lock`);
+  } catch (err) {
+    if (err?.code !== "ENOENT") keep.push(`its ownership lock could not be read (${why(err)})`);
+  }
+  if (lock !== null) {
+    let pid;
+    try { pid = JSON.parse(lock)?.pid; } catch { pid = undefined; }
+    if (!Number.isSafeInteger(pid)) keep.push("its ownership lock names no process");
+    else if (deps.pidAlive(pid) && pid !== deps.pid()) keep.push(`its ownership lock names pid ${pid}, still running`);
+  }
+  let finished;
+  if (record?.state === "removed") finished = "its run removed its tree";
+  else if (typeof record?.tree !== "string" || !path.isAbsolute(record.tree)) keep.push("its owner.json names no absolute tree and does not report it removed");
+  else if (ctx.worktrees.reason) keep.push(ctx.worktrees.reason);
+  else if (ctx.worktrees.entries.some((entry) => samePath(entry.path, record.tree))) keep.push(`its tree ${record.tree} is still a registered worktree`);
+  else if (deps.exists(record.tree)) keep.push(`its tree ${record.tree} is still there`);
+  else finished = `its tree ${record.tree} is gone and registered nowhere`;
+  const using = commandLineReason(dir, deps, ctx);
+  if (using) keep.push(using);
+  if (keep.length) return { remove: false, reason: keep.join("; ") };
+  return { remove: true, reason: `a finished filing run: ${finished}` };
+}
+
+export async function cleanFilerJobs(ctx, deps, apply, record) {
+  const root = filerJobRootOf(ctx.mainRoot);
+  const names = deps.listDirs(root);
+  if (!names.length) return { failed: 0, rows: [] };
+  const log = deps.log;
+  log("");
+  log(`filer job directories under ${root}:`);
+  const inventory = ctx.worktreeInventory ?? worktreeInventory(ctx, deps);
+  const jobCtx = { ...ctx, worktrees: inventory, worktreeInventory: inventory };
+  const rows = [];
+  let failed = 0;
+  let removable = 0;
+  let bytes = 0;
+  for (const name of names) {
+    const dir = path.join(root, name);
+    const verdict = classifyFilerJob(dir, deps, jobCtx);
+    const size = await deps.scan(dir).then((s) => s.bytes, () => null);
+    let decision = verdict.remove ? "remove" : "keep";
+    let why = verdict.reason;
+    if (verdict.remove) {
+      removable++;
+      bytes += size ?? 0;
+    }
+    if (apply) {
+      if (!verdict.remove) decision = "kept";
+      else {
+        record({ decision: "removing", path: dir, why });
+        try {
+          removeJobDir(dir, () => {
+            const freshInv = worktreeInventory(ctx, deps);
+            const again = classifyFilerJob(dir, deps, { ...jobCtx, worktrees: freshInv, worktreeInventory: freshInv });
+            if (!again.remove) throw new Refusal(again.reason);
+          });
+          decision = "removed";
+        } catch (err) {
+          if (err instanceof Refusal) decision = "kept";
+          else { failed++; decision = "failed"; }
+          why = `${err.message}; the directory is ${deps.exists(dir) ? "still there" : "gone"}; ${why}`;
+        }
+      }
+      record({ decision, path: dir, why });
+    }
+    rows.push({ name, decision, why, size });
+    log(`${decision.padEnd(DECISION_WIDTH)}  ${name}  ${formatBytes(size).padEnd(SIZE_WIDTH)}  ${why}`);
+  }
+  log(`${n(names.length, "filer job directory", "filer job directories")}: ${removable} ${apply ? "removable" : "to remove"} (${formatBytes(bytes)}), ${names.length - removable} kept.`);
+  return { failed, rows };
+}
+
 const REDGREEN_AGE_MS = 24 * 60 * 60 * 1000;
 
-// Shared by both: a directory named on a running command line is in use.
 function commandLineReason(dir, deps, ctx) {
   if (!ctx.processes.ok) return "the processes on this machine could not be listed, so whether one is using it is unknown";
   const users = usersOf(dir, ctx.processes.list, deps.pid());
@@ -1621,28 +1762,24 @@ export function classifyRedgreen(dir, deps, ctx) {
   const age = mtime == null ? null : Date.parse(deps.now()) - mtime;
   if (age == null) keep.push("its age could not be read");
   else if (age < REDGREEN_AGE_MS) keep.push(`written ${hours(age)} ago, under the ${hours(REDGREEN_AGE_MS)} threshold; a run's report may still cite its logs`);
-  // runRedGreen names its own process in owner.json; its command line never
-  // names the directory it generated, so this is what shows a run still
-  // holding the snapshot it restores from. A directory without the file is
-  // judged by age alone.
   let owner = null;
   try {
-    owner = JSON.parse(deps.readFile(path.join(dir, "owner.json")))?.pid;
+    owner = JSON.parse(deps.readFile(path.join(dir, "owner.json")));
   } catch {
-    /* no owner record */
   }
-  if (deps.pidAlive(owner) && owner !== deps.pid()) keep.push(`its owner.json names pid ${owner}, which is running; a red/green run may still be restoring from it`);
+  const ownerPid = owner?.pid;
+  if (ownerPid !== deps.pid()) {
+    const starts = typeof owner?.start === "string" && owner.start ? new Set([owner.start]) : new Set();
+    const alive = recordedProcessAlive(ownerPid, starts, deps);
+    if (alive === true) keep.push(`its owner.json names pid ${ownerPid}, which is running; a red/green run may still be restoring from it`);
+    else if (alive === "unreadable") keep.push(`its owner.json names pid ${ownerPid}, whose start time cannot be read, so whether it is the recorded one is unknown; a red/green run may still be restoring from it`);
+  }
   const using = commandLineReason(dir, deps, ctx);
   if (using) keep.push(using);
   if (keep.length) return { remove: false, reason: keep.join("; ") };
   return { remove: true, reason: `a redgreen snapshot last written ${hours(age)} ago` };
 }
 
-// A run is finished when run.json says its coordinator released it (`active`
-// false, written before the reservation is released) or the coordinator it
-// names is dead, and no attempt's child it records is still running. A
-// missing or unreadable run.json keeps the directory: `start` writes it right
-// after creating the directory, so its absence may be a run starting.
 export function classifyTestRun(dir, deps, ctx) {
   let run;
   try {
@@ -1653,23 +1790,33 @@ export function classifyTestRun(dir, deps, ctx) {
   const keep = [];
   const ownerPid = run?.owner?.pid;
   if (run?.active !== false) {
-    if (deps.pidAlive(ownerPid)) keep.push(`run.json reports it active and its coordinator pid ${ownerPid} is running`);
+    const starts = typeof run?.owner?.start === "string" && run.owner.start ? new Set([run.owner.start]) : new Set();
+    const alive = recordedProcessAlive(ownerPid, starts, deps);
+    if (alive === true) keep.push(`run.json reports it active and its coordinator pid ${ownerPid} is running`);
+    else if (alive === "unreadable") keep.push(`run.json reports it active and its coordinator pid ${ownerPid}'s start time cannot be read, so whether it is the recorded one is unknown`);
     else if (!Number.isInteger(ownerPid)) keep.push("run.json reports it active and names no coordinator pid");
   }
-  const children = (Array.isArray(run?.attempts) ? run.attempts : []).filter((a) => !["passed", "failed", "interrupted"].includes(a?.status)).map((a) => a?.child?.pid).filter((pid) => deps.pidAlive(pid));
+  const children = [];
+  const unreadableChildren = [];
+  for (const a of Array.isArray(run?.attempts) ? run.attempts : []) {
+    if (["passed", "failed", "interrupted"].includes(a?.status)) continue;
+    const pid = a?.child?.pid;
+    const starts = typeof a?.child?.start === "string" && a.child.start ? new Set([a.child.start]) : new Set();
+    const alive = recordedProcessAlive(pid, starts, deps);
+    if (alive === true) children.push(pid);
+    else if (alive === "unreadable") unreadableChildren.push(pid);
+  }
   if (children.length) keep.push(`an unfinished attempt's child is still running (pid ${children.join(", ")})`);
+  if (unreadableChildren.length) keep.push(`an unfinished attempt's child pid's start time cannot be read, so whether it is the recorded one is unknown (pid ${unreadableChildren.join(", ")})`);
   const using = commandLineReason(dir, deps, ctx);
   if (using) keep.push(using);
   if (keep.length) return { remove: false, reason: keep.join("; ") };
   return { remove: true, reason: run.active === false ? "a finished test-suite run" : `a test-suite run whose coordinator pid ${ownerPid} is dead` };
 }
 
-// The redgreen directories under the temp directory and the runs under the
-// main checkout's .git/test-suites, each classified, printed with its size,
-// and under --apply removed when removable. Returns the count of failures.
 export async function cleanScratch(ctx, deps, apply, record) {
   const log = deps.log;
-  const tmp = deps.tmpdir();
+  const tmp = path.join(ctx.mainRoot, ".tmp");
   const suites = path.join(ctx.mainRoot, ".git", "test-suites");
   const groups = [
     { label: `redgreen snapshots under ${tmp}`, root: tmp, names: deps.listDirs(tmp).filter((d) => /^redgreen-/.test(d)), classify: classifyRedgreen },
@@ -1716,12 +1863,434 @@ export async function cleanScratch(ctx, deps, apply, record) {
   return { failed, rows };
 }
 
-// ------------------------------------------------------------------ table ---
+export function classifyBranch(branch, tip, ctx, deps) {
+  const remote = `origin/${branch}`;
+  const remoteExists = tryExec(deps, "git", ["rev-parse", "--verify", "-q", `refs/remotes/${remote}`], ctx.mainRoot).status === 0;
+  const remoteState = remoteExists ? `${remote} still exists` : `no ${remote}`;
+  const own = tryExec(deps, "git", ["rev-list", "--count", `refs/heads/${branch}`, "^refs/remotes/origin/main"], ctx.mainRoot);
+  if (own.status !== 0) return { remove: false, reason: `whether its commits are on origin/main could not be read (${own.err || own.out}); left for a person` };
+  const count = Number(own.out);
+  if (count === 0) return { remove: true, reason: `every commit on it is on origin/main and no worktree holds it; ${remoteState}` };
+  const pr = mergedPullRequest(branch, tip, ctx, deps);
+  if (pr) return { remove: true, reason: `merged by pull request #${pr.number}, squashed or rebased onto origin/main at this tip, and no worktree holds it; ${remoteState}` };
+  const unpushed = remoteExists ? tryExec(deps, "git", ["rev-list", "--count", `refs/heads/${branch}`, "^refs/remotes/origin/main", `^refs/remotes/${remote}`], ctx.mainRoot) : own;
+  const pushed = unpushed.status === 0 && Number(unpushed.out) === 0;
+  return { remove: false, reason: `${n(count, "commit")} not on origin/main${remoteExists ? pushed ? ` (all on ${remote}; a pull request may be open)` : ` (${unpushed.status === 0 ? n(Number(unpushed.out), "commit") : "some"} on neither origin/main nor ${remote})` : `, and no ${remote} holds them`}; no worktree holds it; left for a person` };
+}
 
-// One row per worktree or stray directory. Rows print as they are decided, so
-// a failure part-way through an --apply leaves the record of everything
-// before it on the screen; the columns are sized from what is known before
-// the first row prints.
+async function classifyBranchAsync(branch, tip, ctx, deps) {
+  const remote = `origin/${branch}`;
+  const [remoteCheck, own] = await Promise.all([
+    tryExecAsync(deps, "git", ["rev-parse", "--verify", "-q", `refs/remotes/${remote}`], ctx.mainRoot),
+    tryExecAsync(deps, "git", ["rev-list", "--count", `refs/heads/${branch}`, "^refs/remotes/origin/main"], ctx.mainRoot),
+  ]);
+  const remoteExists = remoteCheck.status === 0;
+  const remoteState = remoteExists ? `${remote} still exists` : `no ${remote}`;
+  if (own.status !== 0) return { remove: false, reason: `whether its commits are on origin/main could not be read (${own.err || own.out}); left for a person` };
+  const count = Number(own.out);
+  if (count === 0) return { remove: true, reason: `every commit on it is on origin/main and no worktree holds it; ${remoteState}` };
+  const pr = await mergedPullRequestAsync(branch, tip, ctx, deps);
+  if (pr) return { remove: true, reason: `merged by pull request #${pr.number}, squashed or rebased onto origin/main at this tip, and no worktree holds it; ${remoteState}` };
+  const unpushed = remoteExists ? await tryExecAsync(deps, "git", ["rev-list", "--count", `refs/heads/${branch}`, "^refs/remotes/origin/main", `^refs/remotes/${remote}`], ctx.mainRoot) : own;
+  const pushed = unpushed.status === 0 && Number(unpushed.out) === 0;
+  return { remove: false, reason: `${n(count, "commit")} not on origin/main${remoteExists ? pushed ? ` (all on ${remote}; a pull request may be open)` : ` (${unpushed.status === 0 ? n(Number(unpushed.out), "commit") : "some"} on neither origin/main nor ${remote})` : `, and no ${remote} holds them`}; no worktree holds it; left for a person` };
+}
+
+function settleBranches(rows, ctx, deps, apply, record) {
+  const log = deps.log;
+  if (!rows.length) return { failed: 0, rows: [] };
+  log("");
+  log(`local branches no worktree holds in ${ctx.mainRoot}:`);
+  const width = Math.max(...rows.map((r) => r.branch.length));
+  let failed = 0;
+  for (const r of rows) {
+    r.decision = r.remove ? "remove" : "keep";
+    if (apply) {
+      if (!r.remove) r.decision = "kept";
+      else {
+        record({ decision: "removing", branch: r.branch, why: r.reason });
+        const again = classifyBranch(r.branch, r.tip, ctx, deps);
+        if (!again.remove) {
+          r.decision = "kept";
+          r.reason = `changed since it was classified: ${again.reason}`;
+        } else {
+          const del = deps.exec("git", ["branch", "-D", r.branch], ctx.mainRoot);
+          r.decision = del.status === 0 ? "removed" : "failed";
+          if (del.status !== 0) {
+            failed++;
+            r.reason = `git branch -D ${r.branch} failed (${del.err || del.out}); ${r.reason}`;
+          }
+        }
+      }
+      record({ decision: r.decision, branch: r.branch, why: r.reason });
+    }
+    log(`${r.decision.padEnd(DECISION_WIDTH)}  ${r.branch.padEnd(width)}  ${r.reason}`);
+  }
+  const gone = rows.filter((r) => r.decision === "remove" || r.decision === "removed").length;
+  log(`${n(rows.length, "local branch", "local branches")} no worktree holds: ${gone} ${apply ? "removed" : "to remove"}, ${rows.length - gone} kept${failed ? `, ${failed} failed` : ""}.`);
+  return { failed, rows };
+}
+
+export function cleanBranches(ctx, deps, apply, record, entries, stranded = []) {
+  const log = deps.log;
+  const list = tryExec(deps, "git", ["for-each-ref", "--format=%(refname:short)%09%(objectname)", "refs/heads"], ctx.mainRoot);
+  if (list.status !== 0) {
+    log("");
+    log(`local branches could not be listed (${list.err || list.out}); none was judged`);
+    return { failed: 0, rows: [] };
+  }
+  const held = new Set([...entries.map((e) => e.branch), ...stranded].filter(Boolean));
+  const candidates = [];
+  for (const line of list.out.split(/\r?\n/)) {
+    const [branch, tip] = line.split("\t");
+    if (!branch || ctx.defaultBranches.has(branch) || held.has(branch)) continue;
+    candidates.push({ branch, tip });
+  }
+  const rows = candidates.map(({ branch, tip }) => ({ branch, tip, ...classifyBranch(branch, tip, ctx, deps) }));
+  return settleBranches(rows, ctx, deps, apply, record);
+}
+
+async function cleanBranchesAsync(ctx, deps, apply, record, entries, stranded = []) {
+  const log = deps.log;
+  const list = await tryExecAsync(deps, "git", ["for-each-ref", "--format=%(refname:short)%09%(objectname)", "refs/heads"], ctx.mainRoot);
+  if (list.status !== 0) {
+    log("");
+    log(`local branches could not be listed (${list.err || list.out}); none was judged`);
+    return { failed: 0, rows: [] };
+  }
+  const held = new Set([...entries.map((e) => e.branch), ...stranded].filter(Boolean));
+  const candidates = [];
+  for (const line of list.out.split(/\r?\n/)) {
+    const [branch, tip] = line.split("\t");
+    if (!branch || ctx.defaultBranches.has(branch) || held.has(branch)) continue;
+    candidates.push({ branch, tip });
+  }
+  const rows = await mapLimit(candidates, GIT_CONCURRENCY, async ({ branch, tip }) => ({ branch, tip, ...(await classifyBranchAsync(branch, tip, ctx, deps)) }));
+  return settleBranches(rows, ctx, deps, apply, record);
+}
+
+const ROOT_FILE_AGE_MS = 24 * 60 * 60 * 1000;
+
+export function classifyRootFile(file, deps, ctx) {
+  const keep = [];
+  const mtime = deps.mtimeMs(file);
+  const age = mtime == null ? null : Date.parse(deps.now()) - mtime;
+  if (age == null) keep.push("its age could not be read");
+  else if (age < ROOT_FILE_AGE_MS) keep.push(`written ${hours(age)} ago, under the ${hours(ROOT_FILE_AGE_MS)} threshold; a session may still be writing it`);
+  const using = commandLineReason(file, deps, ctx);
+  if (using) keep.push(using);
+  if (keep.length) return { remove: false, reason: keep.join("; ") };
+  return { remove: true, reason: `a file under the worktrees root, where only worktrees live, last written ${hours(age)} ago` };
+}
+
+export function cleanRootFiles(ctx, deps, apply, record) {
+  const names = deps.listFiles?.(ctx.root) ?? [];
+  if (!names.length) return { failed: 0, rows: [] };
+  const log = deps.log;
+  log("");
+  log(`files under ${ctx.root}:`);
+  const rows = [];
+  let failed = 0;
+  let removable = 0;
+  let bytes = 0;
+  for (const name of names) {
+    const file = path.join(ctx.root, name);
+    const verdict = classifyRootFile(file, deps, ctx);
+    let size = null;
+    try { size = deps.lstat(file).size; } catch { size = null; }
+    let decision = verdict.remove ? "remove" : "keep";
+    let why = verdict.reason;
+    if (verdict.remove) {
+      removable++;
+      bytes += size ?? 0;
+    }
+    if (apply) {
+      if (!verdict.remove) decision = "kept";
+      else {
+        record({ decision: "removing", path: file, why });
+        try {
+          deps.removeFile(file);
+          decision = "removed";
+        } catch (err) {
+          failed++;
+          decision = "failed";
+          why = `${err.code ?? err.message}; the file is ${deps.exists(file) ? "still there" : "gone"}; ${why}`;
+        }
+      }
+      record({ decision, path: file, why });
+    }
+    rows.push({ name, decision, why, size });
+    log(`${decision.padEnd(DECISION_WIDTH)}  ${name}  ${formatBytes(size).padEnd(SIZE_WIDTH)}  ${why}`);
+  }
+  log(`${n(names.length, "file")} under the worktrees root: ${removable} ${apply ? "removable" : "to remove"} (${formatBytes(bytes)}), ${names.length - removable} kept.`);
+  return { failed, rows };
+}
+
+export const sessionScratchRoot = (mainRoot, tmpdir) => path.join(tmpdir, "claude", path.resolve(mainRoot).replace(/[^A-Za-z0-9]/g, "-"));
+
+function ticketState(issue, ctx, deps) {
+  ctx.ticketStates ??= new Map();
+  if (!ctx.ticketStates.has(issue)) {
+    let repo = null;
+    try { repo = ticketsRepo(); } catch { repo = null; }
+    const r = repo ? tryExec(deps, "gh", ["api", `repos/${repo}/issues/${issue}`, "--jq", ".state"], ctx.mainRoot, 60_000) : { status: null, err: "the tickets repository could not be read from .agents/repos.json" };
+    ctx.ticketStates.set(issue, /^(open|closed)$/.test(r.out) && r.status === 0 ? { repo, state: r.out } : { repo, err: r.err || `unexpected output ${JSON.stringify(r.out)}` });
+  }
+  return ctx.ticketStates.get(issue);
+}
+
+async function prefetchTicketStates(items, ctx, deps) {
+  const issues = new Set();
+  for (const item of items) {
+    for (const dir of item.dirs) {
+      const [, kind, number] = SESSION_ARTIFACT.exec(path.basename(dir)) ?? [null, "writer", null];
+      if (kind !== "writer") {
+        const issue = Number(number);
+        if (Number.isSafeInteger(issue) && issue >= 1) issues.add(issue);
+      } else {
+        const owner = readOwner(dir, deps);
+        if (Number.isSafeInteger(owner?.issue) && owner.issue >= 1 && typeof owner?.worktree === "string" && path.isAbsolute(owner.worktree)) {
+          try {
+            deps.lstat(owner.worktree);
+            issues.add(owner.issue);
+          } catch {}
+        }
+      }
+    }
+  }
+  ctx.ticketStates ??= new Map();
+  const missing = [...issues].filter((issue) => !ctx.ticketStates.has(issue));
+  if (!missing.length) return;
+  let repo = null;
+  try { repo = ticketsRepo(); } catch { repo = null; }
+  await mapLimit(missing, GH_CONCURRENCY, async (issue) => {
+    const r = repo
+      ? await ghLimitOf(ctx)(() => tryExecAsync(deps, "gh", ["api", `repos/${repo}/issues/${issue}`, "--jq", ".state"], ctx.mainRoot, 60_000))
+      : { status: null, err: "the tickets repository could not be read from .agents/repos.json" };
+    ctx.ticketStates.set(issue, /^(open|closed)$/.test(r.out) && r.status === 0 ? { repo, state: r.out } : { repo, err: r.err || `unexpected output ${JSON.stringify(r.out)}` });
+  });
+}
+
+const DESKTOP_PROJECT = /^[0-9a-f]{16}$/;
+const SESSION_ARTIFACT = /^(writer|launch|resume)-(\d+)-/;
+const within = (child, parent) => {
+  const rel = path.relative(path.resolve(parent), path.resolve(child));
+  return rel === "" || (Boolean(rel) && !rel.startsWith("..") && !path.isAbsolute(rel));
+};
+const worktreesRootOf = (ctx) => ctx.root ?? path.join(path.dirname(ctx.mainRoot), `${path.basename(ctx.mainRoot)}.worktrees`);
+const namesCheckout = (worktree, ctx) => typeof worktree === "string" && path.isAbsolute(worktree) && (within(worktree, ctx.mainRoot) || within(worktree, worktreesRootOf(ctx)));
+const readOwner = (dir, deps) => {
+  try { return JSON.parse(deps.readFile(path.join(dir, "owner.json"))); } catch { return null; }
+};
+
+export function sessionArtifactDirs(scratch, deps) {
+  const parents = [scratch, ...deps.listDirs(scratch).filter((name) => !SESSION_ARTIFACT.test(name)).map((name) => path.join(scratch, name))];
+  const dirs = [];
+  for (const parent of parents) for (const name of deps.listDirs(parent)) if (SESSION_ARTIFACT.test(name)) dirs.push(path.join(parent, name));
+  return dirs;
+}
+
+export function sessionScratches(ctx, deps) {
+  const tmpdir = deps.tmpdir?.();
+  if (!tmpdir) return [];
+  const sessions = [];
+  const cli = sessionScratchRoot(ctx.mainRoot, tmpdir);
+  for (const session of deps.listDirs(cli)) sessions.push({ layout: "cli", root: cli, scratch: path.join(cli, session, "scratchpad") });
+  const claude = path.join(tmpdir, "claude");
+  for (const project of deps.listDirs(claude).filter((name) => DESKTOP_PROJECT.test(name))) {
+    const root = path.join(claude, project);
+    for (const session of deps.listDirs(root)) {
+      const scratch = path.join(root, session, "scratchpad");
+      const worktrees = sessionArtifactDirs(scratch, deps).map((dir) => readOwner(dir, deps)?.worktree).filter((w) => typeof w === "string");
+      if (worktrees.some((w) => namesCheckout(w, ctx))) sessions.push({ layout: "desktop", root, scratch });
+    }
+  }
+  return sessions;
+}
+
+export function runPointers(ctx, deps) {
+  const dir = path.join(ctx.mainRoot, ".git", "orchestrate-issues");
+  const records = [];
+  const unreadable = [];
+  let names;
+  try {
+    names = deps.readEntries ? deps.readEntries(dir).filter((e) => e.isFile()).map((e) => e.name) : deps.listFiles?.(dir) ?? [];
+  } catch (err) {
+    if (err?.code === "ENOENT") names = [];
+    else return { records, unreadable: [{ pointer: dir, why: String(err?.code ?? err?.message ?? err).split("\n")[0] }] };
+  }
+  for (const name of names) {
+    if (!name.endsWith(".json")) continue;
+    const pointer = path.join(dir, name);
+    try {
+      const record = JSON.parse(deps.readFile(pointer))?.record;
+      if (typeof record !== "string" || !path.isAbsolute(record)) throw new Error("it names no absolute run record");
+      records.push({ pointer, record });
+    } catch (err) {
+      unreadable.push({ pointer, why: String(err?.code ?? err?.message ?? err).split("\n")[0] });
+    }
+  }
+  return { records, unreadable };
+}
+
+function pointerReason(dir, pointers) {
+  const named = pointers.records.filter((p) => within(p.record, dir));
+  if (named.length) return named.map((p) => `the coordinator pointer ${p.pointer} names its run record ${p.record}`).join("; ");
+  if (pointers.unreadable.length) return `the coordinator pointer ${pointers.unreadable[0].pointer} could not be read (${pointers.unreadable[0].why}), so whether it names a run record here cannot be told`;
+  return null;
+}
+
+export function classifyWriterArtifacts(dir, deps, ctx, layout = "cli", foreign = null) {
+  const why = (err) => String(err?.code ?? err?.message ?? err).split("\n")[0];
+  ctx.pointers ??= runPointers(ctx, deps);
+  const [, kind, number] = SESSION_ARTIFACT.exec(path.basename(dir)) ?? [null, "writer", null];
+  const keep = [];
+  let finished = null;
+  let issue = Number(number);
+  if (kind !== "writer") {
+    if (foreign) return { remove: false, reason: `its session also holds an owner.json naming ${foreign}, outside this checkout, so whose launch this was cannot be told` };
+    const ticket = ticketState(issue, ctx, deps);
+    if (ticket.state === "closed") finished = `whose issue ${ticket.repo}#${issue} is closed`;
+    else keep.push(ticket.state === "open" ? `its issue ${ticket.repo}#${issue} is open` : `the state of its issue #${issue} could not be read (${ticket.err})`);
+  } else {
+    let owner;
+    try { owner = JSON.parse(deps.readFile(path.join(dir, "owner.json"))); }
+    catch (err) { return { remove: false, reason: err?.code === "ENOENT" ? "holds no owner.json, so whose it was cannot be told; left for a person" : `its owner.json could not be read (${why(err)})` }; }
+    issue = owner?.issue;
+    if (typeof owner?.worktree !== "string" || !path.isAbsolute(owner.worktree)) keep.push("its owner.json names no absolute worktree");
+    else if (layout === "desktop" && !namesCheckout(owner.worktree, ctx)) return { remove: false, reason: `its owner.json names ${owner.worktree}, which is neither this checkout nor one of its worktrees; another checkout's cleanup owns it` };
+    else {
+      let present = false;
+      try {
+        deps.lstat(owner.worktree);
+        present = true;
+      } catch (err) {
+        if (err?.code !== "ENOENT") keep.push(`whether its worktree ${owner.worktree} still exists could not be told (${why(err)})`);
+        else finished = `whose worktree ${owner.worktree} is gone`;
+      }
+      if (present) {
+        if (!Number.isSafeInteger(owner.issue) || owner.issue < 1) keep.push(`its worktree ${owner.worktree} is still there and its owner.json names no issue`);
+        else {
+          const ticket = ticketState(owner.issue, ctx, deps);
+          if (ticket.state === "closed") finished = `whose issue ${ticket.repo}#${owner.issue} is closed`;
+          else keep.push(`its worktree ${owner.worktree} is still there and ${ticket.state === "open" ? `its issue ${ticket.repo}#${owner.issue} is open` : `the state of its issue #${owner.issue} could not be read (${ticket.err})`}`);
+        }
+      }
+    }
+  }
+  const pointed = pointerReason(dir, ctx.pointers);
+  if (pointed) keep.push(pointed);
+  const using = commandLineReason(dir, deps, ctx);
+  if (using) keep.push(using);
+  if (keep.length) return { remove: false, reason: keep.join("; ") };
+  const what = kind === "writer" ? "a writer's private artifacts" : kind === "launch" ? "a writer launch's streams" : "a writer resume's streams";
+  return { remove: true, reason: `${what} for #${issue}, ${finished}` };
+}
+
+export function classifySessionFiles(scratch, verdicts, deps, ctx, layout = "cli") {
+  ctx.pointers ??= runPointers(ctx, deps);
+  const keep = [];
+  if (layout === "desktop") {
+    const foreign = sessionArtifactDirs(scratch, deps).map((dir) => readOwner(dir, deps)?.worktree).filter((w) => typeof w === "string" && !namesCheckout(w, ctx));
+    if (foreign.length) keep.push(`an owner.json in it names ${foreign[0]}, outside this checkout`);
+  }
+  if (!verdicts.some((v) => v.writer)) keep.push("it holds no writer directory whose owner.json says whose session it was, so whether the session finished cannot be told");
+  else if (verdicts.some((v) => !v.remove)) keep.push("a directory in it is kept, so its session's work is not finished");
+  const pointed = pointerReason(scratch, ctx.pointers);
+  if (pointed) keep.push(pointed);
+  const using = commandLineReason(scratch, deps, ctx);
+  if (using) keep.push(using);
+  if (keep.length) return { remove: false, reason: keep.join("; ") };
+  return { remove: true, reason: "files left at the top of a finished session's scratchpad, whose every writer directory goes" };
+}
+
+export async function cleanWriterArtifacts(ctx, deps, apply, record) {
+  const sessions = sessionScratches(ctx, deps);
+  ctx.pointers = runPointers(ctx, deps);
+  const items = [];
+  for (const session of sessions) {
+    const dirs = sessionArtifactDirs(session.scratch, deps);
+    const files = deps.listFiles?.(session.scratch) ?? [];
+    if (dirs.length || files.length) items.push({ ...session, dirs, files });
+  }
+  if (!items.length) return { failed: 0, rows: [] };
+  await prefetchTicketStates(items, ctx, deps);
+  const log = deps.log;
+  const rows = [];
+  let failed = 0;
+  let removable = 0;
+  let bytes = 0;
+  let count = 0;
+  let shownRoot = null;
+  const recheck = (classify) => () => {
+    ctx.pointers = runPointers(ctx, deps);
+    const again = classify();
+    if (!again.remove) throw new Refusal(again.reason);
+  };
+  const settle = async (entry, verdict, size, remove) => {
+    count++;
+    let decision = verdict.remove ? "remove" : "keep";
+    let why = verdict.reason;
+    if (verdict.remove) {
+      removable++;
+      bytes += size ?? 0;
+    }
+    if (apply) {
+      if (!verdict.remove) decision = "kept";
+      else {
+        record({ decision: "removing", path: entry, why });
+        try {
+          remove();
+          decision = "removed";
+        } catch (err) {
+          if (err instanceof Refusal) decision = "kept";
+          else { failed++; decision = "failed"; }
+          why = `${err.message}; ${deps.exists(entry) ? "it is still there" : "it is gone"}; ${why}`;
+        }
+      }
+      record({ decision, path: entry, why });
+    }
+    return { decision, why };
+  };
+  for (const item of items) {
+    if (item.root !== shownRoot) {
+      shownRoot = item.root;
+      log("");
+      log(`session scratch under ${item.root} (${item.layout === "cli" ? "the CLI's checkout folder" : "a desktop app project folder"}):`);
+    }
+    const verdicts = [];
+    const foreignOf = () => (item.layout === "desktop" ? sessionArtifactDirs(item.scratch, deps).map((d) => readOwner(d, deps)?.worktree).find((w) => typeof w === "string" && !namesCheckout(w, ctx)) ?? null : null);
+    const foreign = foreignOf();
+    for (const dir of item.dirs) {
+      const verdict = classifyWriterArtifacts(dir, deps, ctx, item.layout, foreign);
+      const writer = path.basename(dir).startsWith("writer-") && readOwner(dir, deps) !== null;
+      const size = await deps.scan(dir).then((s) => s.bytes, () => null);
+      const { decision, why } = await settle(dir, verdict, size, () => removeJobDir(dir, recheck(() => classifyWriterArtifacts(dir, deps, ctx, item.layout, foreignOf()))));
+      verdicts.push({ writer, remove: decision === "remove" || decision === "removed" });
+      rows.push({ path: dir, decision, why, size });
+      log(`${decision.padEnd(DECISION_WIDTH)}  ${path.relative(item.root, dir)}  ${formatBytes(size).padEnd(SIZE_WIDTH)}  ${why}`);
+    }
+    if (item.files.length) {
+      const verdict = classifySessionFiles(item.scratch, verdicts, deps, ctx, item.layout);
+      let size = 0;
+      for (const name of item.files) { try { size += deps.lstat(path.join(item.scratch, name)).size ?? 0; } catch {} }
+      const label = path.join(path.relative(item.root, item.scratch), `(${n(item.files.length, "file")})`);
+      const { decision, why } = await settle(item.scratch, verdict, size, () => {
+        const fresh = { ...ctx, pointers: runPointers(ctx, deps), processes: deps.processes?.() ?? ctx.processes };
+        const now = sessionArtifactDirs(item.scratch, deps).map((dir) => ({ ...classifyWriterArtifacts(dir, deps, fresh, item.layout, foreignOf()), writer: path.basename(dir).startsWith("writer-") && readOwner(dir, deps) !== null }));
+        const again = classifySessionFiles(item.scratch, [...verdicts.filter((v) => v.writer && v.remove), ...now], deps, fresh, item.layout);
+        if (!again.remove) throw new Refusal(again.reason);
+        if (now.length) throw new Refusal("a directory is still in it at removal time, so its session's work is not finished");
+        for (const name of item.files) deps.removeFile(path.join(item.scratch, name));
+      });
+      rows.push({ path: item.scratch, files: item.files, decision, why, size });
+      log(`${decision.padEnd(DECISION_WIDTH)}  ${label}  ${formatBytes(size).padEnd(SIZE_WIDTH)}  ${why}`);
+    }
+  }
+  log(`${n(count, "session scratch entry", "session scratch entries")}: ${removable} ${apply ? "removable" : "to remove"} (${formatBytes(bytes)}), ${count - removable} kept.`);
+  return { failed, rows };
+}
+
 const DECISION_WIDTH = "removed".length;
 const SIZE_WIDTH = "1023.9 MB".length;
 function rowPrinter(rows, ctx, log) {
@@ -1751,8 +2320,6 @@ export function parseArgs(argv) {
   return opts;
 }
 
-// Runs the command and returns its exit code: 1 when a removal failed, and a
-// refusal to run at all is thrown before anything is touched.
 export async function main(argv, deps = liveDeps) {
   const { apply, root: namedRoot, remove } = parseArgs(argv);
   const log = deps.log;
@@ -1774,10 +2341,6 @@ export async function main(argv, deps = liveDeps) {
     defaultBranches: new Set(["main"]),
     processes: { ok: false, err: "not listed" },
   };
-  // The default branch is never removed wherever it is checked out: main,
-  // and whatever origin/HEAD names. A clone records origin/HEAD; a repository
-  // built with `git init` and `git remote add` has none, and what its default
-  // branch is cannot be told, so --apply waits for it to be recorded.
   const originHead = deps.exec("git", ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"], mainRoot);
   if (originHead.status === 0 && originHead.out.startsWith("refs/remotes/origin/")) ctx.defaultBranches.add(originHead.out.slice("refs/remotes/origin/".length));
   else if (apply) die(`origin/HEAD is not recorded in ${mainRoot}, so which branch is the default cannot be told beyond main; \`git remote set-head origin --auto\` records it; nothing was touched`);
@@ -1800,8 +2363,6 @@ export async function main(argv, deps = liveDeps) {
 
   log("fetching origin with --prune ...");
   gitOrDie(deps, ["fetch", "--prune", "origin"], mainRoot);
-  // Dead records are dropped before anything is classified, so they neither
-  // show as rows that only name the command nor block a branch deletion.
   if (apply) {
     const dropped = pruneDeadRecords(entries, ctx, deps);
     if (dropped.pruned.length) {
@@ -1813,33 +2374,26 @@ export async function main(argv, deps = liveDeps) {
   }
   ctx.firstParent = new Set(gitOrDie(deps, ["rev-list", "--first-parent", "refs/remotes/origin/main"], mainRoot).split(/\s+/).filter(Boolean));
   ctx.processes = deps.processes();
+  ctx.processStarts = processStartsOf(ctx.processes);
   record({ run: argv.join(" "), main: mainRoot });
 
-  // A worktree git cannot answer for is kept and said so, rather than
-  // stopping the run for every other one.
-  const rows = [];
-  for (const entry of entries) {
+  const rows = await mapLimit(entries, GIT_CONCURRENCY, async (entry) => {
     let facts = null;
     let verdict;
     try {
-      facts = gatherFacts(entry, ctx, deps);
+      facts = await gatherFactsAsync(entry, ctx, deps);
       verdict = classify(entry, facts);
     } catch (err) {
       if (!(err instanceof Refusal)) throw err;
       verdict = { remove: false, reasons: [`git could not judge it (${err.message}); left for a person`] };
     }
-    rows.push({ entry, verdict, stray: false, sized: verdict.remove || Boolean(entry.prunable && facts && !facts.missing), size: null, decision: verdict.remove ? "remove" : "keep", why: verdict.reasons.join("; ") });
-  }
-  const earlier = deps.readLog(logPath);
+    return { entry, verdict, facts, stray: false, sized: verdict.remove || Boolean(entry.prunable && facts && !facts.missing), size: null, decision: verdict.remove ? "remove" : "keep", why: verdict.reasons.join("; ") };
+  });
+  const earlier = parseLog(deps.readLog(logPath));
   const strayPaths = strayDirs(entries, ctx.root, deps.listDirs);
   for (const p of strayPaths) {
     rows.push({ entry: { path: p, branch: null, detached: false }, verdict: { remove: false }, stray: true, sized: true, size: null, decision: "keep", why: strayReason(p, entries, earlier, deps, ctx) });
   }
-  // A branch an earlier run's removal left local with no worktree is listed
-  // by the log alone, since nothing else on disk names it: not one a
-  // registered worktree holds, which has its own row, nor one a stray row
-  // names. Its commits are read again before -D is advised, since the log's
-  // reason is from an earlier run.
   for (const r of strandedBranches(earlier)) {
     if (entries.some((e) => e.branch === r.branch) || strayPaths.some((p) => samePath(p, r.path) || isUnder(r.path, p))) continue;
     if (deps.exec("git", ["rev-parse", "--verify", "-q", `refs/heads/${r.branch}`], mainRoot).status !== 0) continue;
@@ -1851,11 +2405,6 @@ export async function main(argv, deps = liveDeps) {
   const print = rowPrinter(rows, ctx, log);
   let freed = 0;
   let failed = 0;
-  // A row whose sizing fails is not removed; a row whose removal throws is
-  // `failed` with the directory's state, so a throw part-way through the run
-  // costs one row and not the table. The walk that sizes a removable tree
-  // also reads every link in it, and a link leading outside the tree turns
-  // the row into a keep before anything is recorded or touched.
   const sizeError = (row) => (err) => {
     row.sizeNote = `could not be sized (${err.message})`;
     return null;
@@ -1872,10 +2421,8 @@ export async function main(argv, deps = liveDeps) {
     if (!apply) return row.sizeNote ? { outcome: row.decision, note: row.sizeNote, remaining: null } : null;
     if (!row.verdict.remove) return { outcome: "kept", note: row.sizeNote ?? "", remaining: null };
     if (row.sizeNote) return { outcome: "kept", note: `${row.sizeNote}; the tree is untouched`, remaining: null };
-    // Recorded before git starts, so a run killed during the removal has
-    // left the row that names the branch it may have stranded.
     record({ decision: "removing", path: path.resolve(row.entry.path), branch: row.entry.branch, why: row.why });
-    return removeWorktree(row.entry, ctx, deps);
+    return removeWorktree(row.entry, ctx, deps, { mergedPr: row.facts?.mergedPr ?? null });
   };
   for (const row of rows) {
     const r = await settle(row).catch(rowError(row));
@@ -1886,9 +2433,6 @@ export async function main(argv, deps = liveDeps) {
       if (r.note) row.why = r.outcome === "removed" ? `${row.why}; ${r.note}` : `${r.note}; ${row.why}`;
     }
     print(row);
-    // A stray or stranded row is read from the log, never written to it: a
-    // row of its own would stand as the last word on that path and hide the
-    // failed or interrupted removal it reports.
     if (!row.stray) record({ decision: row.decision, path: path.resolve(row.entry.path), branch: row.entry.branch, why: row.why });
   }
 
@@ -1916,10 +2460,17 @@ export async function main(argv, deps = liveDeps) {
     log(summary);
     record({ summary });
   }
+  const postLog = apply ? parseLog(deps.readLog(logPath)) : earlier;
+  const branchEntries = apply ? parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd)) : entries;
+  const branches = await cleanBranchesAsync(ctx, deps, apply, record, branchEntries, [...unfinishedRemovals(postLog), ...strandedBranches(postLog)].map((r) => r.branch));
+  const rootFiles = cleanRootFiles(ctx, deps, apply, record);
   const drivers = await cleanDriverDirs(ctx, deps, apply, record, rows);
-  const jobs = cleanJobs(ctx, deps, apply, record);
+  ctx.worktreeInventory = worktreeInventory(ctx, deps);
+  const jobs = await cleanJobsAsync(ctx, deps, apply, record);
+  const filerJobs = await cleanFilerJobs(ctx, deps, apply, record);
   const scratch = await cleanScratch(ctx, deps, apply, record);
-  return failed || drivers.failed || jobs.failed || scratch.failed ? 1 : 0;
+  const artifacts = await cleanWriterArtifacts(ctx, deps, apply, record);
+  return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || artifacts.failed ? 1 : 0;
 }
 
 if (process.argv[1] && samePath(fs.realpathSync(fileURLToPath(import.meta.url)), fs.realpathSync(process.argv[1]))) {

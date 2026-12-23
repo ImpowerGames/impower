@@ -1,0 +1,46 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css";
+@import "../../impower-ui/src/mappings.css";
+@source "../../impower-ui/src/components/button";
+@source "../../impower-ui/src/components/list-row";
+@source "../../impower-ui/src/components/panel-head";
+@source "../../impower-ui/src/components/popover";
+@source "../../impower-ui/src/components/tabs";
+@source "./route";
+@source "./saves";
+@source not "../../impower-ui/src/**/*.test.{ts,tsx}";
+@source not "../../impower-ui/src/**/*.gallery.tsx";
+@source not "./route/**/*.test.{ts,tsx}";
+@source not "./saves/**/*.test.{ts,tsx}";
+
+body spark-web-player :where([data-panel-head], [data-impower-ui]),
+body spark-web-player :where([data-panel-head], [data-impower-ui]) *,
+body spark-web-player :where([data-panel-head], [data-impower-ui]) *::before,
+body spark-web-player :where([data-panel-head], [data-impower-ui]) *::after {
+  position: static;
+  display: revert;
+  flex-direction: row;
+  align-items: normal;
+}
+
+spark-web-player :where([data-panel-head], [data-impower-ui], #route-list, #saves-menu, #save-note) :focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+body spark-web-player :where([data-panel-head], [data-impower-ui]) .focus-inset:focus-visible {
+  outline: 1px solid var(--accent);
+}
+
+spark-web-player :where(#route-list, #saves-menu) :is(.sv-input, .sv-search, .saves-rename):focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 0;
+}
+
+@media (forced-colors: active) {
+  spark-web-player :where([data-panel-head], [data-impower-ui], #route-list, #saves-menu, #save-note) :focus-visible,
+  body spark-web-player :where([data-panel-head], [data-impower-ui]) .focus-inset:focus-visible,
+  spark-web-player :where(#route-list, #saves-menu) :is(.sv-input, .sv-search, .saves-rename):focus-visible {
+    outline-color: Highlight;
+  }
+}

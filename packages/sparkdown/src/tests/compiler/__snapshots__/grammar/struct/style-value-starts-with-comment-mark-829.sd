@@ -1,6 +1,0 @@
-style card with
-  gap = --gap
-  margin = --gap -- note
-  padding = 1 -- note
-  g { gap = --gap }
-end

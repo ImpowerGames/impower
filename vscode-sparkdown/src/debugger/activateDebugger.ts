@@ -1,12 +1,13 @@
 /*---------------------------------------------------------
  * Copyright (C) Microsoft Corporation. All rights reserved.
  *--------------------------------------------------------*/
-/*
- * activateMockDebug.ts containes the shared extension code that can be executed both in node.js and the browser.
- */
 
 "use strict";
 
+import {
+  FileAccessor,
+  SparkDebugSession,
+} from "@impower/spark-debug-adapter/src/SparkDebugSession";
 import * as vscode from "vscode";
 import {
   CancellationToken,
@@ -16,11 +17,11 @@ import {
 } from "vscode";
 import { SparkdownDebugManager } from "../managers/SparkdownDebugManager";
 import { SparkdownPreviewGamePanelManager } from "../managers/SparkdownPreviewGamePanelManager";
+import { SparkProgramManager } from "../managers/SparkProgramManager";
 import { getActiveOrVisibleEditor } from "../utils/getActiveOrVisibleEditor";
 import { getEditor } from "../utils/getEditor";
-import { FileAccessor, SparkDebugSession } from "./SparkDebugSession";
 import { debugPathToUri, debugUriToPath } from "./debugUriMapping";
-import { evaluatableExpressionRange } from "./evaluatableExpressionRange";
+import { evaluatableExpressionRange } from "@impower/sparkdown/src/compiler/syntax";
 
 export const activateDebugger = (
   context: vscode.ExtensionContext,
@@ -87,13 +88,11 @@ export const activateDebugger = (
     }),
   );
 
-  // register a configuration provider for 'mock' debug type
   const provider = new MockConfigurationProvider();
   context.subscriptions.push(
     vscode.debug.registerDebugConfigurationProvider("game", provider),
   );
 
-  // register a dynamic configuration provider for 'mock' debug type
   context.subscriptions.push(
     vscode.debug.registerDebugConfigurationProvider(
       "game",
@@ -137,9 +136,6 @@ export const activateDebugger = (
     context.subscriptions.push(factory as { dispose: () => any });
   }
 
-  // The debug hover evaluates the variable, or dotted path, under the cursor
-  // (#1845); a name the selected frame does not have falls through to the
-  // language hover (`SparkDebugSession.evaluateRequest`).
   context.subscriptions.push(
     vscode.languages.registerEvaluatableExpressionProvider("sparkdown", {
       provideEvaluatableExpression(
@@ -158,7 +154,6 @@ export const activateDebugger = (
     }),
   );
 
-  // override VS Code's default implementation of the "inline values" feature"
   context.subscriptions.push(
     vscode.languages.registerInlineValuesProvider("sparkdown", {
       provideInlineValues(
@@ -174,7 +169,7 @@ export const activateDebugger = (
           l++
         ) {
           const line = document.lineAt(l);
-          var regExp = /\$([a-z][a-z0-9]*)/gi; // variables are words starting with '$'
+          var regExp = /\$([a-z][a-z0-9]*)/gi;
           do {
             var m = regExp.exec(line.text);
             if (m) {
@@ -186,16 +181,10 @@ export const activateDebugger = (
                 m.index + varName.length,
               );
 
-              // some literal text
-              //allValues.push(new vscode.InlineValueText(varRange, `${varName}: ${viewport.start.line}`));
-
-              // value found via variable lookup
               allValues.push(
                 new vscode.InlineValueVariableLookup(varRange, varName, false),
               );
 
-              // value determined via expression evaluation
-              //allValues.push(new vscode.InlineValueEvaluatableExpression(varRange, varName));
             }
           } while (m);
         }
@@ -207,16 +196,11 @@ export const activateDebugger = (
 };
 
 class MockConfigurationProvider implements vscode.DebugConfigurationProvider {
-  /**
-   * Massage a debug configuration just before a debug session is being launched,
-   * e.g. add all missing attributes to the debug configuration.
-   */
   resolveDebugConfiguration(
     _folder: WorkspaceFolder | undefined,
     config: DebugConfiguration,
     _token?: CancellationToken,
   ): ProviderResult<DebugConfiguration> {
-    // if launch.json is missing or empty
     if (!config.type && !config.request && !config.name) {
       const editor = getActiveOrVisibleEditor();
       if (editor && editor.document.languageId === "sparkdown") {
@@ -232,10 +216,24 @@ class MockConfigurationProvider implements vscode.DebugConfigurationProvider {
       return vscode.window
         .showInformationMessage("Cannot find a program to debug")
         .then((_) => {
-          return undefined; // abort launch
+          return undefined;
         });
     }
 
+    return config;
+  }
+
+  resolveDebugConfigurationWithSubstitutedVariables(
+    _folder: WorkspaceFolder | undefined,
+    config: DebugConfiguration,
+  ): ProviderResult<DebugConfiguration> {
+    const refusal = SparkProgramManager.instance.playRefusal(
+      pathToUri(config["program"]),
+    );
+    if (refusal) {
+      vscode.window.showErrorMessage(refusal);
+      return undefined;
+    }
     return config;
   }
 }
@@ -337,8 +335,6 @@ class InlineDebugAdapterFactory
         const uri = pathToUri(path);
         const workspaceFolder = vscode.workspace.getWorkspaceFolder(uri);
         if (workspaceFolder) {
-          // Spelled like the source paths uriToPath produces, so a source's
-          // name is its path relative to the folder on every scheme.
           return debugUriToPath(vscode.Uri, workspaceFolder.uri.toString());
         }
         return undefined;
@@ -349,6 +345,11 @@ class InlineDebugAdapterFactory
       new SparkDebugSession(
         fileAccessor,
         SparkdownPreviewGamePanelManager.instance.connection,
+        {
+          get syncCursorToExecution() {
+            return SparkdownDebugManager.instance.syncCursorToExecution;
+          },
+        },
       ),
     );
   }

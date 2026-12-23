@@ -1,4 +1,4 @@
-import type { INamedContent } from "../../../../../runtime/INamedContent";
+import type { INamedContent } from "../../../../../compiler/types/INamedContent";
 import { ParsedObject } from "../Object";
 import { Identifier } from "../Identifier";
 import { resolutionTap } from "../ResolutionTap";

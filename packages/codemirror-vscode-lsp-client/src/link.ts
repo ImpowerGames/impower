@@ -13,7 +13,11 @@ import {
   ViewPlugin,
 } from "@codemirror/view";
 import type * as lsp from "vscode-languageserver-protocol";
-import { pullInBackground } from "./backgroundPull";
+import {
+  cancelBackgroundPull,
+  pullInBackground,
+  scheduleBackgroundPull,
+} from "./backgroundPull";
 import { LSPClient, LSPClientExtension } from "./client";
 import { LSPPlugin } from "./plugin";
 
@@ -23,21 +27,20 @@ const documentLinkTheme = EditorView.baseTheme({
   },
   ".cm-lsp-link-tooltip": {
     display: "flex",
-    flexDirection: "row",
     gap: "4px",
     padding: "5px 9px",
   },
-  ".cm-lsp-link-follow": { color: "#4e94ce", cursor: "pointer" },
-  ".cm-lsp-link-shortcut": { color: "#808080" },
+  ".cm-lsp-link-follow": { color: "var(--editor-link)", cursor: "pointer" },
+  ".cm-lsp-link-shortcut": { color: "var(--editor-faint)" },
 
   ".cm-mod-pressed .cm-lsp-link:active span": {
     cursor: "pointer",
-    color: "#4daafc",
+    color: "var(--editor-link-active)",
   },
   "@media (hover: hover) and (pointer: fine)": {
     ".cm-mod-pressed .cm-lsp-link:hover span": {
       cursor: "pointer",
-      color: "#4daafc",
+      color: "var(--editor-link-active)",
     },
   },
 });
@@ -66,8 +69,6 @@ const documentLinksState = StateField.define<DecorationSet>({
     decorations = decorations.map(tr.changes);
     for (const effect of tr.effects) {
       if (effect.is(updateDocumentLinksEffect)) {
-        // A link whose text an edit since the request deleted maps to an
-        // empty range, which no mark may have.
         const marks = effect.value.filter((link) => link.from < link.to).map((link) => {
           return Decoration.mark({
             class: "cm-lsp-link",
@@ -98,7 +99,6 @@ async function documentLinkTooltipSource(
   view: EditorView,
   pos: number,
 ): Promise<Tooltip | null> {
-  // Iterate through decorations at the hovered position
   const activeDecorations = view.state.field(documentLinksState);
   let foundRange: { from: number; to: number } | null = null;
 
@@ -140,7 +140,6 @@ async function documentLinkTooltipSource(
         if (link!.target) {
           followLink(view, link!.target);
         } else {
-          // Resolve if the target wasn't provided initially
           followEl.style.opacity = "0.5";
           const plugin = LSPPlugin.get(view);
           plugin!.client
@@ -267,8 +266,6 @@ export async function updateDocumentLinks(client: LSPClient, uri: string) {
   >("textDocument/documentLink", {
     textDocument: { uri: plugin.uri },
   });
-  // A result for a version the editor has moved past is dropped: the change
-  // that moved it pulled again (#1785).
   if (client.workspace.getFile(uri)?.version !== version) return;
   if (LSPPlugin.get(view) !== plugin) return;
   view.dispatch(
@@ -293,6 +290,7 @@ export function serverDocumentLinks(): LSPClientExtension {
         client,
         params: lsp.DidOpenTextDocumentParams,
       ) => {
+        cancelBackgroundPull(client, params.textDocument.uri, "documentLink");
         pullInBackground(client, params.textDocument.uri, () =>
           updateDocumentLinks(client, params.textDocument.uri),
         );
@@ -301,15 +299,18 @@ export function serverDocumentLinks(): LSPClientExtension {
         client,
         params: lsp.DidChangeTextDocumentParams,
       ) => {
-        pullInBackground(client, params.textDocument.uri, () =>
-          updateDocumentLinks(client, params.textDocument.uri),
+        scheduleBackgroundPull(
+          client,
+          params.textDocument.uri,
+          "documentLink",
+          () => updateDocumentLinks(client, params.textDocument.uri),
         );
       },
       "textDocument/publishDiagnostics": (
         client,
         params: lsp.PublishDiagnosticsParams,
       ) => {
-        pullInBackground(client, params.uri, () =>
+        scheduleBackgroundPull(client, params.uri, "documentLink", () =>
           updateDocumentLinks(client, params.uri),
         );
       },

@@ -1,11 +1,20 @@
 import { ParsedObject } from "./Object";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import { Op } from "../../../../program/ProgramInstructions";
+import { type LuauBytes, luauStringText } from "../../../../program/luauBytes";
 
 export class Text extends ParsedObject {
-  constructor(public text: string) {
+  constructor(
+    public text: string,
+    public readonly bytes: Uint8Array | null = null,
+  ) {
     super();
   }
+
+  static ofBytes(value: LuauBytes): Text {
+    return new Text(luauStringText(value), value.raw ? value.bytes : null);
+  }
+
   override get typeName(): string {
     return "Text";
   }
@@ -25,7 +34,10 @@ export class Text extends ParsedObject {
     if (this.text === "\n") {
       emitter.emit(Op.Newline);
     } else {
-      emitter.emit(Op.Text, emitter.string(this.text));
+      emitter.emit(
+        Op.Text,
+        this.bytes ? emitter.bytes(this.bytes) : emitter.string(this.text),
+      );
     }
   }
 

@@ -1,13 +1,13 @@
-import { lookupStateAwareStdLib } from "../../../../runtime/StdLib";
+import { NATIVE_FUNCTION_ARITIES, isNativeFunction } from "../../../../program/stdlib/nativeFunctions";
+import { VARIADIC_ARITY, isStateAwareStdLib } from "../../../../program/stdlib/StdLibSignatures";
 import { Divert } from "./Divert/Divert";
 import { DivertTarget } from "./Divert/DivertTarget";
 import { Expression } from "./Expression/Expression";
-import { NativeFunctionCall } from "../../../../runtime/NativeFunctionCall";
 import { Path } from "./Path";
 import { Story } from "./Story";
 import { VariableReference } from "./Variable/VariableReference";
 import { Identifier } from "./Identifier";
-import { asOrNull } from "../../../../runtime/TypeAssertion";
+import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import {
   CALL_DISCARD,
@@ -35,24 +35,15 @@ const INK_LIST_BUILTINS: ReadonlySet<string> = new Set([
 
 export class FunctionCall extends Expression {
   public static readonly IsBuiltIn = (name: string): boolean => {
-    if (NativeFunctionCall.CallExistsWithName(name)) {
+    if (isNativeFunction(name)) {
       return true;
     }
 
     return (
-      // Legacy per-function ControlCommand builtins that still have
-      // compile-time setup not yet migrated to the STDLIB
-      // dispatcher: TURNS_SINCE / READ_COUNT take their target's
-      // count; the LIST_* builtins are reported unsupported.
       name === "TURNS_SINCE" ||
       name === "READ_COUNT" ||
       INK_LIST_BUILTINS.has(name) ||
-      // State-aware Luau globals + namespaced state-aware functions
-      // (e.g. `plural.category`, `math.random`, `assert`, ...)
-      // registered in `STDLIB` in StdLib.ts. Adding a new
-      // entry there immediately makes it a recognized builtin here
-      // — no list to update.
-      lookupStateAwareStdLib(name) !== null
+      isStateAwareStdLib(name)
     );
   };
 
@@ -92,12 +83,8 @@ export class FunctionCall extends Expression {
     return this.name === "READ_COUNT";
   }
 
-  // True when `this.name` is registered as a state-aware global in
-  // `STDLIB` (StdLib.ts). Used by `EmitExpression` to route the call
-  // through the generic `CallStd` dispatch instead of treating it as a
-  // user-defined knot reference.
   get isStateAwareStdLib(): boolean {
-    return lookupStateAwareStdLib(this.name) !== null;
+    return isStateAwareStdLib(this.name);
   }
 
   /** Whether the call calls a function of the story, or what a variable of
@@ -108,7 +95,7 @@ export class FunctionCall extends Expression {
       !this.isReadCount &&
       !this.isListBuiltin &&
       !this.isStateAwareStdLib &&
-      !NativeFunctionCall.CallExistsWithName(this.name)
+      !isNativeFunction(this.name)
     );
   }
 
@@ -119,6 +106,17 @@ export class FunctionCall extends Expression {
 
     this.identifier = functionName;
     this._proxyDivert = new Divert([functionName], args);
+    this._proxyDivert.isFunctionCall = true;
+    this.AddContent(this._proxyDivert);
+  }
+
+  protected retarget(functionName: Identifier): void {
+    const at = this.content.indexOf(this._proxyDivert);
+    if (at >= 0) {
+      this.content.splice(at, 1);
+    }
+    this.identifier = functionName;
+    this._proxyDivert = new Divert([functionName], []);
     this._proxyDivert.isFunctionCall = true;
     this.AddContent(this._proxyDivert);
   }
@@ -176,7 +174,7 @@ export class FunctionCall extends Expression {
       for (const arg of this.args) {
         arg.PrepareIntoContainer();
       }
-    } else if (NativeFunctionCall.CallExistsWithName(this.name)) {
+    } else if (isNativeFunction(this.name)) {
       // The check of its number of arguments waits for resolution
       // (`ResolveWith`), which knows the story's assignments.
       for (let ii = 0; ii < this.args.length; ii += 1) {
@@ -238,7 +236,7 @@ export class FunctionCall extends Expression {
   /** The check of a native call's number of arguments, which resolution
    *  makes. */
   protected CheckNativeArity(
-    nativeCall: NativeFunctionCall,
+    arity: number,
     story: Story,
   ): void {
     // Variadic natives (currently the `__method_*` builtin-method
@@ -250,12 +248,12 @@ export class FunctionCall extends Expression {
     // namespace from the assignment, so no arity of the native's
     // describes the call (I-1375).
     if (
-      !nativeCall.isVariadic &&
-      nativeCall.numberOfParameters !== this.args.length &&
+      arity !== VARIADIC_ARITY &&
+      arity !== this.args.length &&
       !this.namespaceAssigned(story)
     ) {
-      let msg = `${this.name} should take ${nativeCall.numberOfParameters} parameter`;
-      if (nativeCall.numberOfParameters > 1) {
+      let msg = `${this.name} should take ${arity} parameter`;
+      if (arity > 1) {
         msg += "s";
       }
       msg += `, got ${this.args.length}`;
@@ -322,17 +320,17 @@ export class FunctionCall extends Expression {
       );
       return;
     }
-    if (NativeFunctionCall.CallExistsWithName(this.name)) {
-      const native = NativeFunctionCall.CallWithName(this.name);
+    const arity = NATIVE_FUNCTION_ARITIES.get(this.name);
+    if (arity !== undefined) {
       for (const arg of this.args) {
         emitter.emitObject(arg);
       }
-      const callArgs = !native.isVariadic && this.name.includes(".");
-      if (!native.isVariadic && !callArgs) {
-        for (let i = this.args.length; i < native.numberOfParameters; i += 1) {
+      const callArgs = arity !== VARIADIC_ARITY && this.name.includes(".");
+      if (arity !== VARIADIC_ARITY && !callArgs) {
+        for (let i = this.args.length; i < arity; i += 1) {
           emitter.emit(Op.Const, 0, ConstValue.Void);
         }
-        for (let i = native.numberOfParameters; i < this.args.length; i += 1) {
+        for (let i = arity; i < this.args.length; i += 1) {
           emitter.emit(Op.Pop);
         }
       }
@@ -367,6 +365,7 @@ export class FunctionCall extends Expression {
     }
 
     // A native call, as preparation classified it.
+    const arity = NATIVE_FUNCTION_ARITIES.get(this.name);
     if (
       !this.isTurnsSince &&
       !this.isReadCount &&
@@ -374,9 +373,9 @@ export class FunctionCall extends Expression {
       !this.isListRandom &&
       !this.isListBuiltin &&
       !this.isStateAwareStdLib &&
-      NativeFunctionCall.CallExistsWithName(this.name)
+      arity !== undefined
     ) {
-      this.CheckNativeArity(NativeFunctionCall.CallWithName(this.name), context);
+      this.CheckNativeArity(arity, context);
     }
 
     if (this._divertTargetToCount) {

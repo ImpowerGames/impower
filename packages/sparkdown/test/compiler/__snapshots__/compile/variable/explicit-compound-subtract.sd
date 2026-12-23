@@ -1,0 +1,3 @@
+scene start
+  & trust -= 1
+end

@@ -1,0 +1,16 @@
+function f(x: number
+    | string): number?
+    | string
+  local v: number?
+    | string
+    | boolean = 1
+  type T = number
+
+    | string
+  local s: string
+  return x
+end
+scene main
+  local w: number
+  Hello.
+end

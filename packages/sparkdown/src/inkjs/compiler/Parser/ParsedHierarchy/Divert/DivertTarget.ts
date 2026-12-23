@@ -11,7 +11,7 @@ import { Identifier } from "../Identifier";
 import { MultipleConditionExpression } from "../Expression/MultipleConditionExpression";
 import { Story } from "../Story";
 import { VariableReference } from "../Variable/VariableReference";
-import { asOrNull } from "../../../../../runtime/TypeAssertion";
+import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
 
@@ -159,8 +159,6 @@ export class DivertTarget extends Expression {
         // Luau-superset semantics: an authored `-> target` used as a
         // value in a non-call expression is only a hint that the user
         // forgot the `()`, so it is a warning rather than an error.
-        // Function values (`isFunctionValue`) are called through
-        // `CallValueAsFunction` / closure dispatch and get no hint.
         this.Error(
           `Can't use a divert target like that. Did you intend to call \`${this.divert.target}\` as a function: \`likeThis()\`, or check the read count: \`likeThis\`, with no arrows?`,
           this.targetName,

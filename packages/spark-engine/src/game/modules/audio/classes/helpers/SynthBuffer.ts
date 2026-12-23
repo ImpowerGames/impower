@@ -1,5 +1,6 @@
 import type { Synth } from "../../types/Synth";
 import type { Tone } from "../../types/Tone";
+import { getTonesDurationInSamples } from "../../utils/fillArrayWithTone";
 import { fillArrayWithTones } from "../../utils/fillArrayWithTones";
 
 export class SynthBuffer {
@@ -39,22 +40,7 @@ export class SynthBuffer {
 
   constructor(synth: Synth, tones: Tone[], sampleRate: number) {
     this._tones = tones;
-    const duration =
-      tones?.length > 0
-        ? Math.max(
-            ...tones.map(
-              (t) =>
-                (t?.time ?? 0) +
-                (t?.duration ??
-                  (synth?.envelope?.attack ?? 0) +
-                    (synth?.envelope?.decay ?? 0) +
-                    (synth?.envelope?.sustain ?? 0) +
-                    (synth?.envelope?.release ?? 0)) /
-                  (t?.speed ?? 1),
-            ),
-          )
-        : 0;
-    this._durationInSamples = Math.max(1, sampleRate * duration);
+    this._durationInSamples = getTonesDurationInSamples(tones, synth, sampleRate);
     this._soundBuffer = new Float32Array(this._durationInSamples);
     this._volumeBuffer = new Float32Array(this._durationInSamples);
     this._pitchBuffer = new Float32Array(this._durationInSamples);

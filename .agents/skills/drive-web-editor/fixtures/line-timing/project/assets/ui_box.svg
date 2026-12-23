@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="200" viewBox="0 0 800 200" preserveAspectRatio="none">
+  <g data-name="shape.dialogue default"><path d="M0 20L790 0L800 185L10 200Z" fill="#a4581c"/><path d="M12 32L780 13L788 175L22 188Z" fill="#f7f0df"/></g>
+  <g data-name="shape.action"><path d="M12 0L800 22L784 200L0 180Z" fill="#a4581c"/><path d="M24 13L786 34L772 187L13 169Z" fill="#f7f0df"/></g>
+</svg>

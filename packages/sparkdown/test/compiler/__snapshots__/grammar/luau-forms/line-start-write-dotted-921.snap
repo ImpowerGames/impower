@@ -1,0 +1,48 @@
+sparkdown [0..35]
+ ├─ Scene [0..11]
+ │   ├─ Scene_begin [0..6]
+ │   │   ├─ Scene_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   └─ Scene_begin_c3 [5..6]
+ │   │       └─ RequiredWhitespace [5..6]: " "
+ │   ├─ Scene_content [6..11]
+ │   │   └─ SceneWithoutParametersDeclaration [6..11]
+ │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
+ │   │       │   └─ SceneDeclarationName [6..11]: "start"
+ │   │       └─ SceneWithoutParametersDeclaration_c2 11
+ │   └─ Scene_end 11
+ ├─ Newline [11..12]: "\n"
+ ├─ InlineWrite [12..30]
+ │   ├─ InlineWrite_begin [12..26]
+ │   │   ├─ InlineWrite_begin_c1 [12..14]
+ │   │   │   └─ OptionalWhitespace [12..14]: "  "
+ │   │   ├─ InlineWrite_begin_c2 [14..15]
+ │   │   │   └─ WriteMark [14..15]: "@"
+ │   │   ├─ InlineWrite_begin_c3 15
+ │   │   │   └─ InlineWrite_begin_c3 15
+ │   │   │       └─ OptionalWhitespace 15
+ │   │   ├─ InlineWrite_begin_c4 [15..24]
+ │   │   │   └─ WriteTarget [15..24]: "hud.panel"
+ │   │   ├─ InlineWrite_begin_c5 [24..25]
+ │   │   │   └─ ColonSeparator [24..25]: ":"
+ │   │   ├─ InlineWrite_begin_c6 [25..26]
+ │   │   │   └─ RequiredWhitespace [25..26]: " "
+ │   │   └─ InlineWrite_begin_c7 26
+ │   ├─ InlineWrite_content [26..30]
+ │   │   └─ LineEnd [26..30]
+ │   │       ├─ LineEnd_begin 26
+ │   │       │   └─ LineEnd_begin_c1 26
+ │   │       │       └─ OptionalWhitespace 26
+ │   │       ├─ LineEnd_content [26..30]
+ │   │       │   └─ TextChunk [26..30]
+ │   │       │       ├─ TextChunk_begin 26
+ │   │       │       ├─ TextChunk_content [26..30]
+ │   │       │       │   └─ Word [26..30]: "text"
+ │   │       │       └─ TextChunk_end 30
+ │   │       └─ LineEnd_end 30
+ │   └─ InlineWrite_end 30
+ ├─ Newline [30..31]: "\n"
+ ├─ LuauEndKeyword [31..34]: "end"
+ └─ Newline [34..35]: "\n"

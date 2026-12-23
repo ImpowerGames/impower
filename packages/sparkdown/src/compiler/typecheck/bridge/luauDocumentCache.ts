@@ -1,0 +1,172 @@
+import { Location } from "../luau/Location";
+import { LuauTokenizer } from "./LuauTokenizer";
+import { LineIndex } from "./luauLexUtils";
+import type { DocumentEdit, Token } from "./luauReadTypes";
+
+const NO_LOCATION = new Location();
+const RESUME_GAP = 64;
+const LEX_LOOKAHEAD = 64;
+
+export class AheadTokenizer extends LuauTokenizer {
+  constructor(text: string, tokens: Token[]) {
+    super(text, new LineIndex("", [0]));
+    (this as { tokens: Token[] }).tokens = tokens;
+    this.interpBraces = [...(tokens[tokens.length - 1]?.openInterpolations ?? [])];
+  }
+
+  override location(): Location {
+    return NO_LOCATION;
+  }
+
+  override lexOne(i: number, to: number): number {
+    const count = this.tokens.length;
+    const end = super.lexOne(i, to);
+    const last = this.tokens[this.tokens.length - 1];
+    if (last && this.tokens.length > count && this.interpBraces.length > 0) last.openInterpolations = [...this.interpBraces];
+    return end;
+  }
+}
+
+interface Ahead {
+  readonly text: string;
+  readonly tokenizer: AheadTokenizer;
+  at: number;
+  readonly resumes: number[];
+}
+
+function editedLineIndex(last: LineIndex, text: string, edit: DocumentEdit): LineIndex {
+  const old = last.text;
+  const prefix = edit.from;
+  const suffix = edit.suffix;
+  const oldEnd = old.length - suffix;
+  const newEnd = text.length - suffix;
+  const delta = text.length - old.length;
+  const oldStarts = last.starts;
+  const kept = last.lineAt(prefix) + 1;
+  const starts = oldStarts.slice(0, kept);
+  for (let i = text.indexOf("\n", prefix); i >= 0 && i < newEnd; i = text.indexOf("\n", i + 1)) starts.push(i + 1);
+  let from = kept;
+  while (from < oldStarts.length && oldStarts[from]! <= oldEnd) from++;
+  for (let i = from; i < oldStarts.length; i++) starts.push(oldStarts[i]! + delta);
+  return new LineIndex(text, starts);
+}
+
+function followEdit(
+  read: string | undefined,
+  edit: DocumentEdit | undefined,
+  before: string,
+  after: string,
+  from: number,
+  suffix: number,
+): DocumentEdit | undefined {
+  if (edit && edit.text === before) return { text: after, from: Math.min(edit.from, from), suffix: Math.min(edit.suffix, suffix) };
+  if (read !== undefined && read === before) return { text: after, from, suffix };
+  return undefined;
+}
+
+function editTo(edit: DocumentEdit | undefined, text: string): DocumentEdit | undefined {
+  return edit && edit.text === text ? edit : undefined;
+}
+
+function countUpTo<T>(items: readonly T[], offset: (item: T) => number, limit: number): number {
+  let count = 0;
+  let hi = items.length;
+  while (count < hi) {
+    const mid = (count + hi) >> 1;
+    if (offset(items[mid]!) <= limit) count = mid + 1;
+    else hi = mid;
+  }
+  return count;
+}
+
+export function firstTokenFrom(tokens: readonly Token[], from: number): number {
+  let lo = 0;
+  let hi = tokens.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (tokens[mid]!.from < from) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+export class LuauDocumentCache {
+  private lastIndex: LineIndex | undefined;
+  private indexEdit: DocumentEdit | undefined;
+  private lastAhead: Ahead | undefined;
+  private aheadEdit: DocumentEdit | undefined;
+
+  noteEdit(before: string, after: string, from: number, toA: number, toB: number): void {
+    const suffix = before.length - toA;
+    const valid = from >= 0 && from <= toA && from <= toB && suffix >= 0 && suffix === after.length - toB;
+    this.indexEdit = valid ? followEdit(this.lastIndex?.text, this.indexEdit, before, after, from, suffix) : undefined;
+    this.aheadEdit = valid ? followEdit(this.lastAhead?.text, this.aheadEdit, before, after, from, suffix) : undefined;
+  }
+
+  lineIndex(text: string): LineIndex {
+    const last = this.lastIndex;
+    if (last?.text === text) {
+      last.text = text;
+      return last;
+    }
+    const edit = editTo(this.indexEdit, text);
+    this.indexEdit = undefined;
+    this.lastIndex = last && edit ? editedLineIndex(last, text, edit) : new LineIndex(text);
+    return this.lastIndex;
+  }
+
+  private aheadOf(documentText: string): Ahead {
+    const last = this.lastAhead;
+    if (last?.text === documentText) return last;
+    let kept: Token[] = [];
+    let resumes: number[] = [];
+    const edit = editTo(this.aheadEdit, documentText);
+    this.aheadEdit = undefined;
+    if (last && edit) {
+      const limit = edit.from - LEX_LOOKAHEAD - 1;
+      kept = last.tokenizer.tokens;
+      kept.length = countUpTo(kept, (token) => token.to, limit);
+      resumes = last.resumes;
+      resumes.length = countUpTo(resumes, (offset) => offset, limit);
+    }
+    const at = Math.max(kept[kept.length - 1]?.to ?? 0, resumes[resumes.length - 1] ?? 0);
+    const ahead: Ahead = { text: documentText, tokenizer: new AheadTokenizer(documentText, kept), at, resumes };
+    this.lastAhead = ahead;
+    return ahead;
+  }
+
+  lexAhead(documentText: string, target: number): Token[] {
+    const ahead = this.aheadOf(documentText);
+    const tokens = ahead.tokenizer.tokens;
+    const resumes = ahead.resumes;
+    const end = documentText.length;
+    while (ahead.at < end) {
+      const last = tokens[tokens.length - 1];
+      if (last && last.from >= target) break;
+      const count = tokens.length;
+      ahead.at = ahead.tokenizer.lexOne(ahead.at, end);
+      if (tokens.length === count && ahead.at < end && ahead.at - Math.max(last?.to ?? 0, resumes[resumes.length - 1] ?? 0) >= RESUME_GAP) {
+        resumes.push(ahead.at);
+      }
+    }
+    return tokens;
+  }
+}
+
+export function lexAheadOnce(documentText: string, target: number, cache?: LuauDocumentCache): Token[] {
+  if (cache) return cache.lexAhead(documentText, target);
+  const tokenizer = new AheadTokenizer(documentText, []);
+  const tokens = tokenizer.tokens;
+  let at = 0;
+  const end = documentText.length;
+  while (at < end) {
+    const last = tokens[tokens.length - 1];
+    if (last && last.from >= target) break;
+    at = tokenizer.lexOne(at, end);
+  }
+  return tokens;
+}
+
+export function lineIndexFor(documentText: string, cache?: LuauDocumentCache): LineIndex {
+  return cache ? cache.lineIndex(documentText) : new LineIndex(documentText);
+}

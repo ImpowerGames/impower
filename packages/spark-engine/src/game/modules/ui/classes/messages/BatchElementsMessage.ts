@@ -1,22 +1,26 @@
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import { MessageProtocolNotificationType } from "@impower/jsonrpc/src/common/classes/MessageProtocolNotificationType";
+import type { DocumentLocation } from "../../../../core/types/DocumentLocation";
 
 export type BatchElementsMethod = typeof BatchElementsMessage.method;
 
 export interface BatchElementsParams {
-  /** An ordered run of fire-and-forget UI op messages (create / update /
-   *  destroy / move / observe / unobserve / set-theme) coalesced from one
-   *  synchronous emit burst. The consumer dispatches each in order through its
-   *  normal per-op handling. Awaited ops (write-text / write-image / animate)
-   *  are NOT batched — they stay individual requests, emitted after the pending
-   *  batch is flushed so ordering is preserved. */
   messages: IMessage[];
+  beat?: number;
+  time?: number;
+  sweep?: boolean;
+  swap?: boolean;
+  settled?: boolean;
+  after?: string[];
+  waitsForSwap?: boolean;
+  waitsForPictures?: IMessage[];
+  settledBy?: IMessage[];
+  settledPictures?: IMessage[];
+  source?: DocumentLocation;
 }
 
-// `ui/batch` is a NOTIFICATION: the coalesced ops are all fire-and-forget, so
-// the batch needs no response. Batching cuts the per-turn message volume the
-// reactive runtime emits (one envelope instead of N create/update round-trips)
-// and gives a single flush boundary for a future worker/Unity transport.
+export const isPlainBatch = (params: BatchElementsParams): boolean => params.beat === undefined;
+
 export class BatchElementsMessage {
   static readonly method = "ui/batch";
   static readonly type = new MessageProtocolNotificationType<

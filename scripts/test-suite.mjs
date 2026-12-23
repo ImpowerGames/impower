@@ -1,18 +1,120 @@
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { execFileSync } from "node:child_process";
 import { randomUUID, createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { acquireWaiting, releaseKeeping, waitForCensus, atomic, read, processIdentity, reservationState, vitestProcesses, same } from "./test-suite-process.mjs";
+import { acquireWaiting, waitForUnit, runPool, releaseKeeping, releaseDiagnostic, recoverReservations, atomic, read, processIdentity, reservationState, vitestProcesses, same, supervisorPublication, terminalSupervisorEvidence } from "./test-suite-process.mjs";
 import { git, tracked, fingerprinter, canonicalPath, childEnvironment, isWithinDirectory } from "./test-suite-identity.mjs";
-import { prepareOwnedRuntime, prepareOwnedChild, runOwnedChild, readTreeProof, assertAttemptBinding } from "./test-suite-child.mjs";
+import { prepareOwnedRuntime, prepareOwnedChild, runOwnedChild, readTreeProof, assertAttemptBinding, confirmedNoHelper } from "./test-suite-child.mjs";
 import { openReceipt } from "./test-suite-receipt.mjs";
+import { useWorktreeTemp, worktreeTempDir } from "../.agents/skills/drive-web-editor/worktree-temp.mjs";
 
 const engine = path.join(path.dirname(fileURLToPath(import.meta.url)), "suite-engine.mjs");
 const now = () => new Date().toISOString();
 const manifestHash = files => createHash("sha256").update(JSON.stringify(files)).digest("hex");
 const clean = text => text.replace(/\x1b\[[0-9;]*m/g, "");
+
+export const FLAKE_MARKER_FILE = "test-suite-flakes.json";
+
+export function worktreeTreeHash(packageRoot) {
+  const quietGit = (cwd, args) => execFileSync("git", args, { cwd, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+  try {
+    const root = canonicalPath(quietGit(packageRoot, ["rev-parse", "--show-toplevel"]).trim());
+    const headTree = quietGit(root, ["rev-parse", "HEAD^{tree}"]).trim();
+    const statusRaw = quietGit(root, ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=normal"]);
+    const hash = createHash("sha256");
+    hash.update(`headTree:${headTree}\n`);
+    const parts = statusRaw.split("\0").filter(Boolean);
+    for (let i = 0; i < parts.length; i++) {
+      const entry = parts[i];
+      const code = entry.slice(0, 2);
+      const rel = entry.slice(3);
+      if (code.includes("R") || code.includes("C")) i++;
+      hash.update(`${code}:${rel}\n`);
+      const full = path.join(root, rel);
+      try {
+        const stat = fs.lstatSync(full);
+        if (stat.isFile()) hash.update(createHash("sha256").update(fs.readFileSync(full)).digest("hex") + "\n");
+        else if (stat.isSymbolicLink()) hash.update(`link:${fs.readlinkSync(full)}\n`);
+      } catch {
+        hash.update("deleted\n");
+      }
+    }
+    return { root, treeHash: hash.digest("hex") };
+  } catch {
+    return null;
+  }
+}
+
+export function flakeMarkerPath(worktreeRoot) {
+  return path.join(worktreeTempDir(worktreeRoot), FLAKE_MARKER_FILE);
+}
+
+export function readFlakeMarkers(worktreeRoot) {
+  const file = flakeMarkerPath(worktreeRoot);
+  try {
+    const parsed = read(file);
+    if (parsed?.version === 1 && typeof parsed.pendingFailures === "object" && Array.isArray(parsed.markers)) return parsed;
+  } catch {}
+  return { version: 1, pendingFailures: {}, markers: [] };
+}
+
+export function recordLocalFlakeObservation({ worktreeRoot, treeHash, attempts = [] }) {
+  if (!worktreeRoot || !treeHash || !Array.isArray(attempts) || !attempts.length) return [];
+  const state = readFlakeMarkers(worktreeRoot);
+  const newlyConfirmed = [];
+  let changed = false;
+  for (const attempt of attempts) {
+    if (!attempt?.file || !["run", "run-direct"].includes(attempt.mode)) continue;
+    const key = canonicalPath(attempt.file);
+    if (attempt.status === "failed" || attempt.status === "timed-out") {
+      state.pendingFailures[key] = {
+        file: key,
+        treeHash,
+        status: attempt.status,
+        failedAt: attempt.endedAt ?? now(),
+        attemptId: attempt.id ?? null,
+        evidence: attempt.directory ?? null,
+        failures: (attempt.failures ?? []).slice(0, 10).map((f) => ({ name: f.name ?? "", messages: (f.messages ?? []).slice(0, 2) })),
+        problems: (attempt.problems ?? []).slice(0, 5),
+      };
+      changed = true;
+    } else if (attempt.status === "passed") {
+      const prior = state.pendingFailures[key];
+      if (prior && prior.treeHash === treeHash) {
+        const marker = {
+          file: key,
+          treeHash,
+          failedStatus: prior.status,
+          failedAt: prior.failedAt,
+          passedAt: attempt.endedAt ?? now(),
+          failedAttemptId: prior.attemptId,
+          passedAttemptId: attempt.id ?? null,
+          failedEvidence: prior.evidence,
+          passedEvidence: attempt.directory ?? null,
+          failures: prior.failures ?? [],
+          problems: prior.problems ?? [],
+        };
+        const already = state.markers.some((m) => m.file === marker.file && m.treeHash === marker.treeHash && m.failedAttemptId === marker.failedAttemptId);
+        if (!already) {
+          state.markers.push(marker);
+          newlyConfirmed.push(marker);
+        }
+        delete state.pendingFailures[key];
+        changed = true;
+      } else if (prior && prior.treeHash !== treeHash) {
+        delete state.pendingFailures[key];
+        changed = true;
+      }
+    }
+  }
+  if (changed) {
+    try { atomic(flakeMarkerPath(worktreeRoot), state); } catch {}
+  }
+  return newlyConfirmed;
+}
 
 export function verifyResult(file, exit, signal, report, output, expectedFiles = 1) {
   const problems = [], failures = [], skips = [];
@@ -95,10 +197,8 @@ function loadEvidence(run, identify = processIdentity) {
       try {assertAttemptBinding(attempt.supervision,attempt);}
       catch(error){attempt.status="unknown";attempt.containmentError=error.message;continue;}
     }
-    // A coordinator may exit after persisting the per-file result but before
-    // updating the aggregate journal. Recover only matching, terminal evidence.
     let saved;
-    try { saved = read(path.join(attempt.directory, "attempt.json")); } catch { /* missing evidence remains incomplete */ }
+    try { saved = read(path.join(attempt.directory, "attempt.json")); } catch {}
     const terminal = ["passed", "failed", "timed-out", "not-run", "interrupted"];
     if (saved?.id === attempt.id && saved.file === attempt.file && saved.directory === attempt.directory && saved.mode === attempt.mode
       && saved.endedAt && terminal.includes(saved.status)) {
@@ -129,7 +229,7 @@ function loadEvidence(run, identify = processIdentity) {
           if (selection.version !== 1 || selection.requested !== attempt.file || selection.status !== "not-run"
             || !Array.isArray(selection.specifications) || selection.specifications.length) throw new Error("Unverified configured empty selection");
           attempt.status = "not-run"; attempt.configuredSelection = selection;
-        } else attempt.status = "passed"; // structured verification below decides the actual test result
+        } else attempt.status = "passed";
       }
       catch (error) { attempt.status = "unknown"; attempt.containmentError = error.message; }
     }
@@ -142,13 +242,9 @@ function loadEvidence(run, identify = processIdentity) {
   }
 }
 
-// Both output streams go directly to one UTF-8 file: surviving children retain
-// their handles after coordinator interruption, with no shell encoding conversion.
 function settleNoChild(reservation, evidence) {
   if (reservation.record.phase !== "launching") return;
-  // Spawn has definitely not returned a child. This is a token-checked cleanup
-  // transition, never an admission retry or a claim about any running child.
-  try { reservation.update({ phase: "exited", child: null }); }
+  try { reservation.update(supervisorPublication(evidence.supervision, { terminal: true, child: null })); }
   catch (error) { evidence.reservationCleanupError = error.message; }
 }
 
@@ -211,8 +307,7 @@ async function childRun(run, mode, file, reservation, save, { enginePath = engin
       const earlier = attempt.supervision?.authorizationPhase;
       if (["may-launch", "root-started"].includes(earlier) && authorizationPhase === "no-launch") authorizationPhase = earlier;
       attempt.supervision = { ...attempt.supervision, ...metadata, authorizationPhase };
-      if (!update({ phase: authorizationPhase === "root-started" ? "running" : "launching",
-        supervision: attempt.supervision, child: metadata.root ?? null,
+      if (!update({ ...supervisorPublication(attempt.supervision),
         ...(metadata.startedAt ? { unitStartedAt: metadata.startedAt } : {}) })) throw new Error(attempt.reservationError);
       if (attempt.journalError) throw new Error(attempt.journalError);
       publish(() => { save(); atomic(path.join(directory, "attempt.json"), attempt); });
@@ -220,10 +315,8 @@ async function childRun(run, mode, file, reservation, save, { enginePath = engin
       try { receipt?.attempt({ id, mode, file, directory, supervision: attempt.supervision }); }
       catch (error) { attempt.journalError = error.message; onJournalError(error.message); throw error; }
     };
-    // Persist possible helper launch before calling a function that can spawn.
-    // Missing identities after a crash remain unknown, never reserved/no-child.
     persist({version:1,directory,attemptId:id,reservationToken:reservation.record.token,
-      launchNonce:prepared.launchNonce,proofFile:prepared.proofFile,platform:prepared.platform,
+      launchNonce:prepared.launchNonce,proofFile:path.join(directory,"tree-proof.json"),platform:prepared.platform,
       helperLaunchPhase:"may-start"},"no-launch");
     helperInvoked=true;
     result = await ownedChild({ prepared, reservationToken: reservation.record.token, env: invocationEnvironment, identify,
@@ -235,16 +328,11 @@ async function childRun(run, mode, file, reservation, save, { enginePath = engin
         attempt.status = "running";
         try { persist(value, "root-started"); }
         catch (error) {
-          // Authorization already happened after validated identity/bindings.
-          // A shared-write availability fault latches admission, but cannot
-          // replace the original bounded child result by causing cancellation.
           if (!attempt.reservationError && !attempt.journalError) throw error;
         }
       }, onPoll: () => {
         try { progress(); }
         catch (error) {
-          // As at root-start, a latched shared-write fault stops admission and
-          // further writes while the original authorized unit completes.
           if (!attempt.reservationError && !attempt.journalError) throw error;
         }
       } });
@@ -255,14 +343,12 @@ async function childRun(run, mode, file, reservation, save, { enginePath = engin
       onReservationError(error.message);
       return { attempt, report: null };
     }
-    // Only explicit pre-helper failure can settle the launching phase. This
-    // live observation is not a recovery shortcut for abandoned partial state.
     update({ phase: reservation.record.phase, child: null });
-    settleNoChild(reservation, attempt);
     Object.assign(attempt, { status: "not-run", endedAt: now() });
     if (!helperInvoked || error.helperLaunched === false) {
       attempt.supervision = { ...attempt.supervision, helperLaunched: false, launchAuthorized: false,
         exitConfirmed: true, status: "not-run" };
+      settleNoChild(reservation, attempt);
       try { receipt?.attempt({ id, terminal: true, supervision: attempt.supervision }); }
       catch (failure) { attempt.journalError = failure.message; onJournalError(failure.message); }
     }
@@ -270,18 +356,19 @@ async function childRun(run, mode, file, reservation, save, { enginePath = engin
   }
   Object.assign(attempt, { containment: result, exit: result.exit, signal: result.signal,
     timedOut: result.timedOut === true, endedAt: now() });
-  attempt.supervision = { ...attempt.supervision, ...result,
-    authorizationPhase: ["may-launch", "root-started"].includes(attempt.supervision?.authorizationPhase) ? "may-launch" : "no-launch" };
+  attempt.supervision = terminalSupervisorEvidence(attempt.supervision, result);
   if (!result.exitConfirmed) {
     attempt.status = "unknown";
     attempt.containmentError = result.protocolError || result.coordinationError || "Owned tree exit is unconfirmed";
     onReservationError(attempt.containmentError);
-    // Never clear supervision or make an exited transition on helper PID death.
     return { attempt, report: null };
   }
   try { receipt?.attempt({ id, terminal: true, supervision: attempt.supervision }); }
   catch (error) { attempt.journalError = error.message; onJournalError(error.message); }
-  update({ phase: "exited", supervision: attempt.supervision, exit: result.exit, signal: result.signal });
+  if (!attempt.reservationError) {
+    update({ ...supervisorPublication(attempt.supervision, { terminal: true, child: reservation.record.child ?? null }),
+      exit: result.exit, signal: result.signal });
+  }
   if (!attempt.reservationError && !attempt.journalError) {
     try { progress(); } catch (error) { attempt.journalError = error.message; onJournalError(error.message); }
   }
@@ -308,29 +395,26 @@ async function childRun(run, mode, file, reservation, save, { enginePath = engin
         verificationError: error.message, problems: ["Result verification failed: " + error.message] });
     }
   }
-  // Actual proof/outcome is still verified when its publication failed; known
-  // complete results survive final availability faults just as #797 requires.
   publish(() => { atomic(path.join(directory, "attempt.json"), attempt); save(); });
   return { attempt, report };
 }
 
 const reportWait = value => console.log(JSON.stringify({ status: "waiting", ...value }));
 
-// Nothing has run when the reservation cannot be taken; the error says so, so
-// callers never read a refusal as a test result.
-// Once taken, the run says so on its own line: the reviewer execution service
-// starts a delegated run's timeout from it, not from the launch.
 export const reservationAcquiredLine = JSON.stringify({ status: "acquired" });
-const queue = async (run, options) => {
-  const reservation = await acquireWaiting(run, { ...options, onWait: reportWait })
+const queue = async (run, { pool = "writer", ...options }) => {
+  const reservation = await acquireWaiting(run, { ...options, pool, onWait: reportWait })
     .catch(error => { throw Object.assign(error, { notRun: true }); });
+  console.log(JSON.stringify({ status: "admitted", pool, slot: reservation.slot, freeMb: reservation.freeMb }));
   console.log(reservationAcquiredLine);
   return reservation;
 };
 
-// The exit status and marker line for a failed command. 75 (EX_TEMPFAIL) and
-// the marker say no test ran and the same command can be run again; the
-// red/green driver reads the marker.
+const underUnit = async (reservation, { waitMs = 0, ...dependencies }, unit) => {
+  await waitForUnit(reservation, { ...dependencies, deadline: Date.now() + waitMs, onWait: reportWait });
+  return unit();
+};
+
 export function notRunExit(error, write = console.error) {
   if (!error?.notRun) { write(error?.stack ?? String(error)); return error?.exitCode === 124 ? 124 : 1; }
   write(`test-suite: not run: ${error.message}`);
@@ -343,7 +427,7 @@ export async function execute({ directory, packageRoot, retry = [], waitMs = 0, 
   packageRoot = canonicalPath(packageRoot ?? read(path.join(directory, "run.json")).packageRoot);
   let invocationEnvironment;
   try { invocationEnvironment = (dependencies.environment ?? childEnvironment)(); }
-  catch(error) { throw Object.assign(error,{notRun:true}); } // no preparation or engine could launch
+  catch(error) { throw Object.assign(error,{notRun:true}); }
   const runtimeDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "impower-suite-runtime-"));
   const invocationRuntime = await (dependencies.prepareRuntime ?? prepareOwnedRuntime)({
     directory: runtimeDirectory, env: invocationEnvironment });
@@ -376,9 +460,6 @@ export async function execute({ directory, packageRoot, retry = [], waitMs = 0, 
     if (!error) return false;
     attemptError = error;
     reservationError ||= attempt.reservationError;
-    // These observed results are for this invocation only, never reusable
-    // durable evidence. After uncertainty, a token read followed by rename
-    // would not establish ownership of any shared journal.
     if (attempt.reservationError || attempt.journalError || attempt.containmentError) unpersistedAttempts.push({ ...attempt });
     console.error(JSON.stringify({ attemptError: attempt }));
     if (!childAttempted) throw Object.assign(new Error(error), { notRun: true, attempt, unpersistedAttempts });
@@ -386,8 +467,6 @@ export async function execute({ directory, packageRoot, retry = [], waitMs = 0, 
   };
   let semanticRefusal;
   const refuseStale = message => {
-    // The inputs are already known to be unusable, even if publishing that
-    // fact fails. A journal error cannot turn this refusal into an admission retry.
     semanticRefusal = new Error(message);
     run.stale = true;
     try { save(); }
@@ -399,9 +478,16 @@ export async function execute({ directory, packageRoot, retry = [], waitMs = 0, 
   };
   const finish = () => {
     summary = aggregate(run);
+    if (run?.root && run?.identity) {
+      const localTree = (dependencies.treeIdentity ?? worktreeTreeHash)(run.root);
+      const confirmedFlakes = localTree
+        ? recordLocalFlakeObservation({ worktreeRoot: localTree.root, treeHash: localTree.treeHash, attempts: observedAttempts })
+        : [];
+      if (confirmedFlakes.length) summary.failToPassFlakes = confirmedFlakes;
+    }
     if (!reservationError && !journalError && !attemptError) {
       try { publish(() => atomic(path.join(directory, "summary.json"), summary)); }
-      catch { /* The original outcome remains returned beside journalError. */ }
+      catch {}
     }
     if (reservationError || journalError || attemptError) {
       if (!run.identity && summary.status !== "timed-out" && summary.status !== "unknown") summary.status = "incomplete";
@@ -424,7 +510,6 @@ export async function execute({ directory, packageRoot, retry = [], waitMs = 0, 
       if (run.stale || run.manifestHash !== manifestHash(run.files) || run.identity !== fingerprint(run.root, [])) {
         refuseStale("Source/configuration/dependency identity changed; start a new run (old attempts preserved)");
       }
-      // Acquisition reconciled both the previous coordinator and its child.
       for (const attempt of run.attempts) if (!["passed", "failed", "timed-out", "not-run", "interrupted"].includes(attempt.status)) {
         attempt.status = "interrupted";
         attempt.reconciledAt = now();
@@ -437,14 +522,13 @@ export async function execute({ directory, packageRoot, retry = [], waitMs = 0, 
     } else {
       packageRoot = canonicalPath(packageRoot);
       const root = canonicalPath(git(packageRoot, ["rev-parse", "--show-toplevel"]).trim());
-      // Journals must live outside the source inventory, even with custom paths.
       const gitDir = canonicalPath(path.resolve(packageRoot, git(packageRoot, ["rev-parse", "--git-dir"]).trim()));
       if (!isWithinDirectory(gitDir, directory)) throw new Error("Place run directories below this worktree's Git directory");
       fs.mkdirSync(directory, { recursive: true });
       run = { version: 2, directory, root, packageRoot, owner: reservation.record.owner, token: reservation.record.token, active: true, createdAt: now(), files: [], attempts: [] };
       save();
       const beforeDiscovery = fingerprint(root, []);
-      const { attempt, report } = await childRun(run, "discover", null, reservation, save, childDependencies);
+      const { attempt, report } = await underUnit(reservation, { ...dependencies, census, waitMs }, () => childRun(run, "discover", null, reservation, save, childDependencies));
       if (retain(attempt)) return finish();
       if (attempt.status !== "passed") throw Object.assign(new Error(`Discovery ${attempt.status}; start a new run and inspect ${attempt.directory}`),
         { exitCode: attempt.status === "timed-out" ? 124 : 1, attempt });
@@ -465,28 +549,23 @@ export async function execute({ directory, packageRoot, retry = [], waitMs = 0, 
       const previous = run.attempts.filter(a => a.file === file).at(-1);
       if (previous && (previous.status === "passed" || ["failed", "timed-out"].includes(previous.status) && !retry.includes(file))) continue;
       if (fingerprint(run.root, []) !== run.identity) refuseStale("Inputs changed during suite; start a new run");
-      await waitForCensus({ deadline: Date.now() + waitMs, pollMs: dependencies.pollMs, census, onWait: reportWait });
-      const { attempt } = await childRun(run, "run", file, reservation, save, childDependencies);
+      const { attempt } = await underUnit(reservation, { ...dependencies, census, waitMs }, () => childRun(run, "run", file, reservation, save, childDependencies));
       if (retain(attempt)) return finish();
       if (["unknown", "timed-out", "interrupted"].includes(attempt.status)) return finish();
     }
     if (fingerprint(run.root, []) !== run.identity) {
       run.stale = true;
       try { save(); }
-      catch { /* finish retains the known stale summary beside journalError. */ }
+      catch {}
     }
     return finish();
   } catch (error) {
-    // Coordinator publication can fail between children or after aggregation.
-    // Stop admission and retain every result this invocation already observed.
     if (journalError && childAttempted && !semanticRefusal) return finish();
     failureInFlight = error;
     Object.assign(error, { observedAttempts, unpersistedAttempts });
     if (!semanticRefusal && !childAttempted && (journalError || error.code)) error.notRun = true;
     throw error;
   } finally {
-    // Persist while still owning the reservation: a successor may acquire it
-    // immediately after release and must never be overwritten by this owner.
     try {
       if (!reservationError && !journalError && run?.token === reservation.record.token) { run.active = false; save(); }
     } catch (error) {
@@ -495,28 +574,22 @@ export async function execute({ directory, packageRoot, retry = [], waitMs = 0, 
       if (failureInFlight) failureInFlight.journalError = error.message;
       console.error(`Final journal save failed before release: ${error.message}`);
     }
-    // A failed release never replaces the summary or the error already in
-    // flight. summary.json is already written, and after the release attempt
-    // this owner writes nothing more, so the failure goes on the returned summary only.
     try { reservation.release(); }
     catch (error) {
-      if (summary) summary.releaseError = error.message;
-      if (failureInFlight) failureInFlight.releaseError = error.message;
-      console.error(`Reservation not released; the next acquirer recovers it: ${error.message}`);
+      const diagnostic = releaseDiagnostic(reservation, error);
+      if (summary) summary.releaseError = diagnostic;
+      if (failureInFlight) failureInFlight.releaseError = diagnostic;
+      console.error(`Reservation release failed: ${diagnostic}`);
     }
   }
 }
 
-// A direct Vitest run under the machine-wide reservation, so single-file runs
-// and suites queue behind each other instead of racing.
 export async function runVitest({ packageRoot, files = [], waitMs = 0, stdio = "inherit", ...dependencies }) {
   packageRoot = canonicalPath(packageRoot);
   files = [...new Set(files.map(file => canonicalPath(path.resolve(packageRoot, file))))];
   const receipt = dependencies.receiptPath ? openReceipt(dependencies.receiptPath,
     { packageRoot, files, waitMs, fileTimeoutMs: dependencies.fileTimeoutMs ?? 1800000 }) : undefined;
   let vitestVersion, invocationEnvironment;
-  // This branch precedes every preparation/spawn-capable call. A refusal can
-  // authenticate no launch; an interrupted or partial receipt cannot.
   try {
     vitestVersion = JSON.parse(fs.readFileSync(createRequire(path.join(packageRoot, "package.json"))
       .resolve("vitest/package.json"), "utf8")).version;
@@ -551,28 +624,30 @@ export async function runVitest({ packageRoot, files = [], waitMs = 0, stdio = "
   const stopped = attempt => !!(reservationError || journalError || attempt.setupError
     || ["unknown", "timed-out", "interrupted"].includes(attempt.status));
   const attempt = async (mode, file, extra = {}) => {
-    const value = await childRun(run, mode, file, reservation, save, { ...childDependencies, ...extra });
+    const value = await underUnit(reservation, { ...dependencies, census, waitMs }, () => childRun(run, mode, file, reservation, save, { ...childDependencies, ...extra }));
     if (stdio === "inherit") {
       try { process.stdout.write(fs.readFileSync(path.join(value.attempt.directory, "output.log"), "utf8")); }
       catch (error) { value.attempt.outputError = error.message; }
     }
     return value;
   };
+  const localTree = (dependencies.treeIdentity ?? worktreeTreeHash)(packageRoot);
   const finish = (complete = false) => {
     const summary = aggregate(run);
+    const confirmedFlakes = localTree
+      ? recordLocalFlakeObservation({ worktreeRoot: localTree.root, treeHash: localTree.treeHash, attempts: run.attempts })
+      : [];
     const unknown = run.attempts.some(value => value.status === "unknown");
     const timedOut = run.attempts.some(value => value.status === "timed-out");
     const failed = run.attempts.some(value => value.status === "failed");
     const whollyNotRun = run.selection && !run.selection.specifications.some(spec => files.includes(spec.file));
-    const definiteNoEngine = run.attempts.length > 0 && run.attempts.every(value => value.status === "not-run"
-      && (value.engineAdmissionRefused === true || value.containment?.exitConfirmed === true && value.containment.root === null
-        || value.supervision?.helperLaunched===false && value.supervision.launchAuthorized===false
-          && value.supervision.exitConfirmed===true && value.supervision.status==="not-run"));
+    const definiteNoEngine = run.attempts.length > 0 && run.attempts.every(value => {
+      const proof = value.containment;
+      return value.status === "not-run" && (value.engineAdmissionRefused === true || confirmedNoHelper(value.supervision)
+        || proof?.exitConfirmed === true && (proof.root === null || proof.root === undefined && proof.launchAuthorized === false));
+    });
     result = { exit: unknown ? 1 : timedOut ? 124 : whollyNotRun || definiteNoEngine ? 75 : !complete || failed || summary.status !== "passed" ? 1 : 0,
-      signal: null, directory, ...summary, reservationError, journalError, observedAttempts: run.attempts };
-    // A terminal timeout stops later execution by design. Preserve it when
-    // every requested file already has a confirmed outcome; a publication
-    // fault that prevents still-requested files remains an incomplete failure.
+      signal: null, directory, ...summary, ...(confirmedFlakes.length ? { failToPassFlakes: confirmedFlakes } : {}), reservationError, journalError, observedAttempts: run.attempts };
     if ((reservationError || journalError) && !complete && !timedOut && !definiteNoEngine) result.exit = 1;
     try { receipt?.finished({ exit: result.exit, status: result.status, complete }); }
     catch (error) { result.receiptError = error.message; }
@@ -593,7 +668,6 @@ export async function runVitest({ packageRoot, files = [], waitMs = 0, stdio = "
         save();
         continue;
       }
-      await waitForCensus({ deadline: Date.now() + waitMs, pollMs: dependencies.pollMs, census, onWait: reportWait });
       const value = await attempt("run-direct", file, { expectedFiles: specifications.length });
       if (stopped(value.attempt)) return finish();
       const actualSelection = read(path.join(value.attempt.directory, "selection.json"));
@@ -613,8 +687,6 @@ export async function runVitest({ packageRoot, files = [], waitMs = 0, stdio = "
     const requestFile = path.join(directory, "aggregate-request.json"), bytes = JSON.stringify(request);
     fs.writeFileSync(requestFile, bytes, { flag: "wx" });
     const final = await attempt("merge", requestFile, { engineArguments: [createHash("sha256").update(bytes).digest("hex")] });
-    // Admission latches and terminal evidence answer different questions. No
-    // successor is permitted after a fault, but this is the final unit already.
     return finish(final.attempt.containment?.exitConfirmed === true
       && ["passed", "failed"].includes(final.attempt.status));
   } catch (error) {
@@ -623,12 +695,14 @@ export async function runVitest({ packageRoot, files = [], waitMs = 0, stdio = "
     result = finish(); result.coordinationError = error.message;
     return result;
   } finally {
-    // A publication fault never erases independently verified complete results.
-    // It also never authorizes further attempts or writes into a peer's journal.
     try { if (!reservationError && !journalError) { run.active = false; save(); } }
     catch (error) { if (result) result.journalError = error.message; }
     try { reservation.release(); }
-    catch (error) { if (result) result.releaseError = error.message; console.error("Reservation not released: " + error.message); }
+    catch (error) {
+      const diagnostic = releaseDiagnostic(reservation, error);
+      if (result) result.releaseError = diagnostic;
+      console.error("Reservation release failed: " + diagnostic);
+    }
   }
 }
 
@@ -664,9 +738,15 @@ export function status(directory, { identify = processIdentity, fingerprint = fi
   loadEvidence(run, identify);
   for (const attempt of run.attempts) {
     if (!["passed", "failed", "timed-out", "not-run", "interrupted"].includes(attempt.status)) {
-      try { if(run.version===2&&attempt.supervision)assertAttemptBinding(attempt.supervision,attempt);
-        attempt.status = reservationState({ version: run.version, run:run.directory, attempt:attempt.id, token: attempt.supervision?.reservationToken,
-        supervision: attempt.supervision, owner: attempt.owner, child: attempt.child, phase: attempt.child ? "running" : "launching" }, identify); }
+      try {
+        const { supervision, child, owner } = attempt;
+        if (run.version === 2 && supervision) assertAttemptBinding(supervision, attempt);
+        const published = run.version === 2 && supervision?.authorizationPhase !== undefined
+          ? supervisorPublication(supervision, { terminal: supervision.exitConfirmed === true, child: child ?? null })
+          : { phase: child ? "running" : "launching", child, supervision };
+        attempt.status = reservationState({ version: run.version, run: run.directory, attempt: attempt.id,
+          token: supervision?.reservationToken, owner, ...published }, identify);
+      }
       catch { attempt.status = "unknown"; }
     }
   }
@@ -674,8 +754,6 @@ export function status(directory, { identify = processIdentity, fingerprint = fi
   try {
     live ||= !!(run.active && run.owner && same(run.owner, identify(run.owner.pid)));
   } catch { unknown = true; }
-  // Observing an active process must stay cheap. Reusable evidence is checked
-  // once it is terminal; a live/unknown run cannot be reported as passed.
   run.stale = !!run.stale || !live && !unknown && !!run.identity && (run.manifestHash !== manifestHash(run.files) || run.identity !== fingerprint(run.root, []));
   const summary = aggregate(run);
   if (live) summary.status = "running";
@@ -684,20 +762,13 @@ export function status(directory, { identify = processIdentity, fingerprint = fi
   return { run: run.directory, ...summary, identityChecked: !live && !unknown && !!run.identity, attempts: run.attempts };
 }
 
-// The most test files one local `run` may name. A change under work touches
-// a handful of test files; a longer list is a package run spelled out, which
-// the Test Suite workflow already runs for the pushed head while this machine
-// is shared with other sessions. There is no override; a wrapper script or a
-// `--test` string handed to the redgreen driver reaches this check even when
-// the local-test hook, which reads only literal command text, does not see
-// it. The hook's copy of this bound (.agents/hooks/local-test-hook.mjs) must
-// match so direct Vitest calls are refused at the same width.
 export const MAX_RUN_FILES = 8;
 
 export function directTerminalSummary(direct, fileTimeoutMs) {
   return { status: direct.exit === 75 ? "not-run" : direct.status, exit: direct.exit, fileTimeoutMs,
     expected: direct.expected, completed: direct.completed, unfinished: direct.unfinished, notRun: direct.notRun,
     timedOut: direct.unitTimeouts, unitFailures: direct.unitFailures, evidence: direct.directory,
+    ...(direct.failToPassFlakes?.length ? { failToPassFlakes: direct.failToPassFlakes } : {}),
     attemptDiagnostics: (direct.observedAttempts ?? []).flatMap(attempt => {
       const diagnostics = Object.fromEntries(["containmentError", "setupError", "verificationError", "reportError", "outputError"]
         .filter(key => attempt[key]).map(key => [key, attempt[key]]));
@@ -708,7 +779,6 @@ export function directTerminalSummary(direct, fileTimeoutMs) {
       .filter(key => direct[key]).map(key => [key, direct[key]])) };
 }
 
-// Validate the whole request before dependency lookup or queue admission.
 function validateTestFiles(packageRoot, files) {
   for (const requested of files) {
     const escaped = JSON.stringify(requested)?.replace(/[\u007f-\u009f\u2028\u2029]/g, value => `\\u${value.charCodeAt(0).toString(16).padStart(4, "0")}`);
@@ -726,7 +796,6 @@ function validateTestFiles(packageRoot, files) {
   }
 }
 
-// Refuse mistaken workspace names before dependency lookup or queue admission.
 function packageDirectory(target) {
   const directory = path.resolve(target);
   try {
@@ -741,24 +810,31 @@ function packageDirectory(target) {
   throw new Error(`Expected a package directory containing a package.json file: ${directory}. Use the package's directory, such as packages/sparkdown, rather than its workspace name.`);
 }
 
-// The command line. `dependencies` is the test seam for the reservation store,
-// census and child programs; the entry point below passes none.
 export async function main(argv, dependencies = {}) {
   const [command, target, ...rest] = argv;
+  if (command === "recover-reservation") {
+    if (target || rest.length) throw new Error("recover-reservation takes no arguments");
+    console.log(JSON.stringify({ status: "recovered", reservations: recoverReservations(dependencies) }));
+    return 0;
+  }
+  if (command === "flakes") {
+    if (rest.length) throw new Error("flakes takes at most one optional worktree path");
+    const root = canonicalPath(git(path.resolve(target ?? "."), ["rev-parse", "--show-toplevel"]).trim());
+    const markers = readFlakeMarkers(root);
+    console.log(JSON.stringify({ worktree: root, markerFile: flakeMarkerPath(root), markers: markers.markers }, null, 2));
+    return 0;
+  }
   const waited = waitOption(rest);
   const budget = fileTimeoutOption(waited.args), { args, receiptPath } = receiptOption(budget.args);
   const { fileTimeoutMs } = budget, { waitMs } = waited;
   if (receiptPath && command !== "run") throw new Error("Caller-authored receipt requires an exact named-file run");
   let result;
   if (command === "run" && target) {
-    // Local runs name the files under work; the Test Suite workflow gives the
-    // package result. `start` remains for resumable runs, but the local-test
-    // hook refuses it.
     if (!args.length) throw new Error("Name the test files under work; the package result comes from the Test Suite workflow on the pushed head");
     if (args.length > MAX_RUN_FILES) throw new Error(`run takes at most ${MAX_RUN_FILES} test files (${args.length} named): a longer list is a package run, which the Test Suite workflow runs for the pushed head; run only the test files under work locally`);
     const packageRoot = packageDirectory(target);
     validateTestFiles(packageRoot, args);
-    const direct = await runVitest({ ...dependencies, packageRoot, files: args, waitMs, fileTimeoutMs, receiptPath });
+    const direct = await runVitest({ ...dependencies, pool: runPool({ directory: packageRoot }), packageRoot, files: args, waitMs, fileTimeoutMs, receiptPath });
     const { exit, signal, launchError } = direct;
     console.log(JSON.stringify(directTerminalSummary(direct, fileTimeoutMs)));
     if (launchError) throw new Error(launchError);
@@ -769,13 +845,13 @@ export async function main(argv, dependencies = {}) {
     const gitDir = canonicalPath(path.resolve(packageRoot, git(packageRoot, ["rev-parse", "--git-dir"]).trim()));
     const directory = path.join(gitDir, "test-suites", randomUUID());
     console.log(JSON.stringify({ run: directory, status: "starting", coordinator: processIdentity(process.pid) }));
-    result = await execute({ ...dependencies, directory, packageRoot, waitMs, fileTimeoutMs });
+    result = await execute({ ...dependencies, pool: runPool({ directory: packageRoot }), directory, packageRoot, waitMs, fileTimeoutMs });
   } else if (command === "resume" && target) {
     if (args.length && args[0] !== "--retry") throw new Error("Use --retry followed by explicit failed paths");
     const run = read(path.join(target, "run.json"));
-    result = await execute({ ...dependencies, directory: target, waitMs, fileTimeoutMs, retry: args.slice(1).map(f => path.resolve(run.packageRoot, f)) });
+    result = await execute({ ...dependencies, pool: runPool({ directory: run.packageRoot }), directory: target, waitMs, fileTimeoutMs, retry: args.slice(1).map(f => path.resolve(run.packageRoot, f)) });
   } else if (command === "status" && target && !args.length) result = status(target);
-  else throw new Error("Usage: node scripts/test-suite.mjs run <package-dir> <test-file> [<test-file> ...] [--wait <seconds>] [--file-timeout <seconds>] | start <package-dir> [--wait <seconds>] [--file-timeout <seconds>] | status <run-directory> | resume <run-directory> [--retry <failed-file> ...] [--wait <seconds>] [--file-timeout <seconds>]; <package-dir> is a directory such as packages/sparkdown");
+  else throw new Error("Usage: node scripts/test-suite.mjs run <package-dir> <test-file> [<test-file> ...] [--wait <seconds>] [--file-timeout <seconds>] | start <package-dir> [--wait <seconds>] [--file-timeout <seconds>] | status <run-directory> | resume <run-directory> [--retry <failed-file> ...] [--wait <seconds>] [--file-timeout <seconds>] | flakes [<worktree-dir>] | recover-reservation; <package-dir> is a directory such as packages/sparkdown");
   console.log(JSON.stringify(result, null, 2));
   if (result.status === "unknown" || result.status === "stale") return 1;
   if (result.unitTimeouts?.length) return 124;
@@ -783,7 +859,14 @@ export async function main(argv, dependencies = {}) {
   return result.status === "passed" ? 0 : 1;
 }
 
+export function tolerateClosedOutput(stream = process.stdout) {
+  stream.on("error", error => { if (error.code !== "EPIPE") throw error; });
+}
+
 if (process.argv[1] && canonicalPath(process.argv[1]) === canonicalPath(fileURLToPath(import.meta.url))) {
+  tolerateClosedOutput();
+  tolerateClosedOutput(process.stderr);
+  useWorktreeTemp();
   try { process.exitCode = await main(process.argv.slice(2)); }
   catch (error) { process.exitCode = notRunExit(error); }
 }

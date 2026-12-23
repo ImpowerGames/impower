@@ -2,7 +2,7 @@
 
 The lowerer translates the **Lezer parse tree** (produced by the grammar — see [`GRAMMAR.md`](./GRAMMAR.md)) into the **inkjs `ParsedHierarchy`**, which the program path's resolver resolves and the program writer emits as statement chunks (`docs/engine/binary-program.md`). It's the layer that decides "what does this construct *mean*?" — every grammar node either becomes a `ParsedObject` of some kind, becomes part of a parent's ParsedObject, or is intentionally discarded.
 
-If the grammar is "shape of the syntax," the lowerer is "shape of the runtime semantics." When they agree well, the lowerer is short and obvious. When they don't, the lowerer ends up doing parse-tree archaeology — which is a sign the grammar layer needs more structure (see [GRAMMAR.md §2 "Golden Rule"](./GRAMMAR.md#2-the-golden-rule)).
+If the grammar is "shape of the syntax," the lowerer is "shape of the runtime semantics." When they agree well, the lowerer is short and obvious. When they don't, the lowerer ends up doing parse-tree archaeology — which is a sign the grammar layer needs more structure (see [GRAMMAR.md §5 "The Golden Rule"](./GRAMMAR.md#5-the-golden-rule)).
 
 > **Companion docs:** [`GRAMMAR.md`](./GRAMMAR.md) covers the TextMate grammar layer. [`RUNTIME.md`](../runtime/RUNTIME.md) covers the binary-program interpreter.
 
@@ -14,6 +14,7 @@ If the grammar is "shape of the syntax," the lowerer is "shape of the runtime se
 packages/sparkdown/src/compiler/lower/
 ├── lower.ts                       # top-level dispatcher (the switch)
 ├── context.ts                     # LowerContext: read/lineNumber/characterNumber
+├── types.ts                       # CompiledBlock, RunOperand, RecordedRead, CompilationConfig
 ├── lowerers/
 │   ├── lowerScene.ts              # one file per node-name handler
 │   ├── lowerBranch.ts
@@ -21,24 +22,24 @@ packages/sparkdown/src/compiler/lower/
 │   ├── lowerDisplay.ts
 │   ├── lowerDivert.ts
 │   ├── lowerExplicitStatement.ts
-│   ├── lowerImplicitAssignmentStatement.ts
 │   ├── lowerLuauFunctionDefinition.ts
 │   ├── lowerSparkdownIfBlock.ts
 │   └── ...
 ├── expression/
-│   ├── lowerExpression.ts         # value-expression lowering (Pratt parser)
+│   ├── lowerExpression.ts         # value-expression lowering
+│   ├── lowerFunction.ts
 │   ├── lowerTable.ts
 │   └── ...
-└── utils/
-    ├── alternatorArms.ts          # shared arm-walking helper
-    ├── lowerPropertyTargetAssignment.ts
-    ├── wrapInWeave.ts
-    ├── wrapInScope.ts
-    ├── debugMetadata.ts
-    └── ...
+├── memo/                          # statement memoization, read recording and shape tracking
+├── display/                       # display calls, spans, cues, parts, tags and alternators
+├── define/                        # define reading, properties, methods, scalars and structs
+├── sparkle/                       # Sparkle UI block entries, continuations and expressions
+├── luau/                          # Luau AST reading, function bindings, const and continuations
+├── validation/                    # assignment, define, block-end and Sparkle structural checks
+└── weave/                         # Ink weave wrappers, diverts and debug metadata
 ```
 
-The pattern: **one file per grammar node-type** the lowerer handles. Files in `lowerers/` are leaves of the dispatch tree. Files in `utils/` are helpers shared across lowerers.
+The pattern: **one file per grammar node-type** the lowerer handles. Files in `lowerers/` are leaves of the dispatch tree. Domain folders (`memo/`, `display/`, `define/`, `sparkle/`, `luau/`, `validation/`, `weave/`) hold cohesive lowering helpers shared across lowerers.
 
 ---
 
@@ -85,7 +86,7 @@ A `ParsedObject[]` is the standard return shape. The caller (usually `lowerState
 Many lowerers wrap their result in a `Weave`:
 
 ```typescript
-import { wrapInWeave } from "../utils/wrapInWeave";
+import { wrapInWeave } from "../weave/blockWrappers";
 
 return wrapInWeave([variableAssignment]);
 ```
@@ -157,7 +158,7 @@ function lowerThing(
 }
 ```
 
-`SparkdownNodeName` is auto-derived from `keyof typeof GRAMMAR_DEFINITION.repository` in `src/compiler/types/SparkdownNodeName.ts`, so it stays in sync with the grammar JSON automatically. Every time you add or rename a rule and rebuild, the type updates.
+`SparkdownNodeName` is auto-derived from `keyof typeof GRAMMAR_DEFINITION.repository` in `src/compiler/types/documentTypes.ts`, so it stays in sync with the grammar JSON automatically. Every time you add or rename a rule and rebuild, the type updates.
 
 Top-level lowerers already receive `SparkdownSyntaxNodeRef` (which contains a `GrammarSyntaxNode<SparkdownNodeName>` under `.node`) from the dispatcher. **Always preserve that typing as you pass nodes around** — when you write a helper, parameter, or local variable, use `GrammarSyntaxNode<SparkdownNodeName>` rather than the bare `SyntaxNode`. Don't widen back to `SyntaxNode` just because the helper "doesn't need the name."
 
@@ -273,6 +274,8 @@ For most lowerers you only need the entry points; you'll rarely modify the Pratt
 2. Add the node name to `PRIMARY_NODES` (for primaries) or to the `BINARY_OPS` precedence table (for operators).
 3. If a new primary type needs special handling, add a case in `lowerPrimary`.
 
+A story-text literal (`` @`…` ``, `AstExprSparkdownStoryText`) lowers to the same parts a display line's text does (`lowerStoryText` in `expression/lowerStoryText.ts`): `collectStoryParts` and `writePartRange` read its spans, tags and directives from its node, each interpolation between them lowers as a value, and the whole is a `PartsExpression`, a capture whose `EndString` carries `STRING_RUNS`, so the literal evaluates to a `PartsValue`. A `define` field written as a literal with no interpolation and no directive is that literal's parts in the program's `context`, as `{ $parts: StoryText }` (`staticStoryText`, `storyTextData`), at the top of the define or inside one of its tables. A field written as a literal with an interpolation is refused (`StructPropertyDefinition`), and such a literal inside one of a define's tables is left out of the context. A literal anywhere in a define's values that holds a directive is refused (`reportStoryTextDirectives` in `lowerLuauDefine.ts`), outside the define's functions and calls, whose literals are code.
+
 ---
 
 ## 8. Three layers of "what to do with a node"
@@ -346,7 +349,7 @@ Real example: alternator arms come in `LuauSparkdownAlternatorArm` (block form, 
 
 ### 10.2 Keep one file per node-type
 
-One file per top-level node-type handler. Shared utilities go in `utils/`. Don't bundle `lowerScene` and `lowerBranch` together "because they're similar" — the similarity belongs in a `utils/lowerFlowBase.ts` helper they both call.
+One file per top-level node-type handler in `lowerers/`. Shared helpers live in their cohesive domain subfolder (`memo/`, `display/`, `define/`, `sparkle/`, `luau/`, `validation/`, `weave/`). Don't bundle `lowerScene` and `lowerBranch` together "because they're similar" — the similarity belongs in shared domain helpers such as `weave/debugMetadata.ts` and `luau/functionBindings.ts` that they both call.
 
 ### 10.3 Wrap in `Weave` for statement-shaped things
 
@@ -357,7 +360,7 @@ If your lowerer emits a single ParsedObject for a statement, `wrapInWeave` is al
 For block bodies that introduce a lexical scope (`if`, `for`, `while`, `do`), wrap the lowered body in `BeginScope` / `EndScope` control commands via `wrapInScope`:
 
 ```typescript
-import { wrapInScope } from "../utils/wrapInScope";
+import { wrapInScope } from "../weave/blockWrappers";
 
 const body = wrapInScope(lowerStatements(content, ctx, skipNames));
 ```
@@ -374,14 +377,16 @@ A function body, branch body, or block body with no content should still parse a
 
 ### 10.7 Visible text is a `display()` call
 
-Every producer of visible text lowers to a call of the `display` stdlib function with a table (`utils/displayCall.ts`): display statements (`lowerers/lowerDisplay.ts`), standalone asset lines, a `load` arrow's `[[load …]]` directive, single-line alternator arms, bare `{expr}` lines, and a picked choice's echoed words. No lowerer emits visible text to the stream directly.
+Every producer of visible text lowers to a call of the `display` stdlib function with a table (`display/displayCall.ts`): display statements (`lowerers/lowerDisplay.ts`), standalone asset lines, a `load` arrow's `[[load …]]` directive, single-line alternator arms, bare `{expr}` lines, and a picked choice's echoed words. No lowerer emits visible text to the stream directly.
 
-- `buildDisplayCall(target, character, body, range, ctx, tags, { pause, extend, glue, inherit, group, open, continues })` makes `display({ target?, character?, text, pause?, extend?, glue?, inherit?, group?, open?, continues?, tags? })`. The routing is resolved at compile time: a dialogue line names `target = "dialogue"` and its cue as `character` (the name, then the parenthetical written after it, `readCue`), a write line names its layer, and every other line type names itself. A table with no `target` renders on the default target. `text` is a `StringExpression` over the body's ParsedObjects, so interpolations are evaluated when the call runs. The call is stamped with `range`, which gives its beat a path location.
+- `buildDisplayCall(target, cue, body, range, ctx, tags, { pause, extend, glue, inherit, repeats, group, open, continues })` makes `display({ target?, cue?, text, pause?, extend?, glue?, inherit?, repeats?, group?, open?, continues?, tags? })`. The routing is resolved at compile time: a dialogue line names `target = "dialogue"` and its cue as `cue`, a write line names its layer, and every other line type names itself. The cue is read from the grammar's `DialogueCharacter` nodes (`readCueNode` in `display/cueSource.ts`): `name` holds the parts of `DialogueCharacterName`, after the parts of any `DialogueCharacterDirectives` before it, `speaker` the `as` name, `parenthetical` the parts of `DialogueCharacterParenthetical`, and `variant` the position read by `cueVariant`. `name` and `parenthetical` are `StoryText`s like the body's text (below), so a directive or tag in a cue plays where it is written. Every beat of a dialogue line carries the whole cue; when the cue holds a directive, the beats after the first carry `repeats`, and the engine drops a cue's directive parts for a beat whose table carries `repeats` or `inherit`, so they run once, on the beat that wrote them. A table with no `target` renders on the default target. `text` is a `PartsExpression` over the body's ParsedObjects (`display/partObjects.ts`), so interpolations are evaluated when the call runs. The call is stamped with `range`, which gives its beat a path location.
 - `buildLoadCall` makes `display({ load })` for a `load <names>` line, and `buildOrderedDisplayCall` makes `display({ parts })` for a picked choice whose `# tag`s sit between its words, so text and tags evaluate in the order written.
+- A picked choice whose option opens with a speaker cue (`ChoiceCue`) echoes as a dialogue line: `lowerChoice` reads the cue with `readCueNode`, as a dialogue line's is read, and both echo calls, `buildDisplayCall` and `buildOrderedDisplayCall`, carry `target = "dialogue"` and the cue as `cue` when the echo writes words. `echoWritesWords` reads that from the tree: the start text and the inner text (the regions the echo shows) hold a node of some width that is not whitespace, outside any text, sound or image command, carry, divert, thread, span mark, tag or comment; an interpolation and a glued alternator count as written. A styled span writes only what it holds, so `*<wait=1>*` writes nothing. Glue and a literal directive opener (`* BUNNY [send]: ..`, `* BUNNY [send]: ((`) are written, so their echo is the speaker's line. An echo that writes none, such as a fully suppressed option whose only other text is a command or a tag before its divert (`* BUNNY [send]: [Say nothing] ((play chime)) -> next`), carries neither, as without a cue, so the line the divert joins keeps its own speaker. The cue is no part of the choice's text, so the menu omits it and the bracket regions after it split the menu and the echo as they do without one. An option without a cue echoes with neither entry.
+- A display table's text is a `StoryText`, a list of parts (`StoryPart` in `src/vm/StoryPart.ts`): `{ kind: "text", text }`, `{ kind: "raw", text }`, `{ kind: "tag", tag }` and `{ kind: "directive", directive }`. The lowerer reads them from the grammar's nodes (`collectStoryParts` and `writePartRange` in `display/displaySpans.ts`), and the strings it writes hold only the script's own text, so a private use character in a script is text like any other. A span node (`Bold`, `Italic`, `Underline`, `Strikethrough`, `Centered`, `EmphasisTilde` and `EmphasisColon`, their `Nested` copies inside another span, and each region's copies, whose marks are the named rules `SpanOpenMark` and `SpanCloseMark` at its edges; `SPAN_NODES` in `display/displaySpans.ts`) becomes the tag it stands for (`markTags` in `display/shorthandTags.ts`): a tag part that opens it where its text begins (`b=1` for `*`, `i=2` for `//`, `s` for `-`, `s=2` for `--`, `align=center` for `^`, `wavy=1` for `~~`, GRAMMAR.md §11.8) and one that closes it at its closing mark (`/b`). The grammar opens a span only where its closing mark follows, so every span node ends at one, and a mark that opens none is text. A span never crosses a beat break or a line (GRAMMAR.md §11.8), so a range the lowerer writes holds each span whole. A `TextCommand` node (`<b>` or `<speed=0.5>`) becomes a tag part; an unknown tag becomes a tag part named by its written content, which the player ignores. `compileTag` (`display/storyParts.ts`) reads a tag once: its name, the argument as written, its stress or effect level (`storyTagLevel`), its number for `speed`, `pitch` and `wait`, its formatting class name (`tagClass` in `display/tagLooks.ts`), and its value-tag look's style keys (`tagLook` in `display/tagLooks.ts`). A `Raw` span becomes one raw part holding the text between its backticks as written. An `ImageCommand` or `AudioCommand` node, up to its closing mark, becomes a directive part (the whitespace the grammar gives the node after that mark stays text), read from its child nodes (`readDirectiveNode` in `compiler/syntax/directives.ts`: `AssetCommandControl`, `AssetCommandTarget`, `AssetCommandName`, `AssetCommandNoneName`, `AssetCommandClauseKeyword` and `AssetCommandClauseValue`) and carried by `compileDirective`, which converts `after` and `over` to seconds and `to` to a number (an image's `to` names its framing) and gives each `with` its own clauses. A `TextDirective` node (`(write TARGET text)` or `(erase TARGET)`, read by `readTextDirectiveNode` in `compiler/syntax/directives.ts`) lowers in `appendTextDirectiveSegment` (`display/displaySegments.ts`) against the project's declared view element names (`CompilerWorkspace.syncViewElementNames`, recorded per block in `CompiledBlock.viewElementReads` so view edits re-lower only blocks whose lookups changed): an undeclared target stays its original story text (preserving inner marks, tags and `{values}`), a declared `erase` emits a `directive` part with `kind: "text"`, a declared `write` with an empty body emits nothing (and `WRITE_TARGETS` warns naming `(erase TARGET)`), and a declared `write` with body text wraps its lowered body parts between `RunKind.DirectiveOpen` and `RunKind.DirectiveClose` marks (`PartObject` / `PartMarker` with `{ kind: "directiveOpen", directive }` and `"directiveClose"` in `display/partObjects.ts`), which `PartsBuilder` folds into one `{ kind: "directive", directive: { kind: "text", control: "write", target, text } }` part holding the evaluated `StoryText`. A tag or directive part is emitted as a `Run` instruction (`PartObject`) naming its entry in the program table's `tags` or `directives` pool, and a raw part as one naming its text. A standalone asset line lowers to its directive parts (`lowerAssetLine.ts`), and a `load` arrow to a `load` directive part (`withDivertLoad`). Everything in a display table's text that the compiler does not write as script text is a value: `displayText` (`display/displayCall.ts`) puts every piece that is not text or a part (an interpolation, an inline conditional, a braced alternator, a function call) between `Run` instructions that open and close a value, except a glued alternator, whose arms are the script's own text and parts (`authoredAlternator`). The runtime writes a value's text as one text part whose backslashes it doubles (`valuePart`), so the escapes the player reads leave it as written, and a story-text value joins its own parts. `displayValueConfinement.test.ts` in `packages/spark-engine` sends values written with marks, tags and directives through every producer of display text and checks that each shows them as written, and keeps an inventory of the producer sites, so a new producer fails until it has a case. Escapes stay as written, for the engine to read. The same parts carry a cue's name and parenthetical, the text of an alternator arm (`lowerArmContent`) and choice text. `lowerChoice` writes the start, suppressed and inner text each from its own region's nodes, so a span never runs past a bracket, and puts a value in the menu text through `displayText` as the echo's call does; a glued alternator in choice text is lowered as on a display line (`lowerInlineGluedAlternator`). The writer captures a choice's start and suppressed text as parts, and the engine gives a choice its parts.
 - A line's `# tag`s ride the table's `tags` (`separateTags`), because a tag cannot end inside a captured string. An inline-glued alternator arm's tag is a runtime `Tag` object instead (see `lowerArmContent`).
-- A `>` break anywhere in a display statement, spaced or touching the words around it, splits it into one call per beat (`splitBodyRangeAtBreaks`), and each beat a break ends carries `pause`. A break with no text before it adds a text-free beat in an inline line, stamped where the break stands, and only splits a block. The tags written after a break that ends its line stay with the beat before it. Glue joins two lines only when both are marked, and every mark lowers from its own line alone, so a line's calls never depend on the lines around it. A beat whose text ends with `..` carries `glue`, or `extend` when a `>` break ends the beat (`A .. >`), and a beat whose text begins with `..` carries `continues`: the statement's own mark (`statementLeads`, which also reads the first line of a block body), a mark that begins the part after a mid-line break (`A .. > .. B`, `MID_LINE_LEAD`), or one that begins the block line after a break that ends its line. `display` joins the two as the story runs (`docs/runtime/RUNTIME.md` §3.1). Inside a block body both lines are known, and `joinMidBodyGlue` resolves the marks in the captured text: a line that ends with `..` joins the next when that one begins with `..`, and a mark without its partner is dropped, keeping the line break, and each lone leading mark gets a `__unjoined()` call before the beat's, stamped with the mark, which raises the same runtime warning as a `continues` line that joins nothing, on the mark's own line. An action line that begins with `..` is a glued continuation, whose calls name no target so that it takes the routing of the beat it joins. Its calls carry `group`, which names the continuation by its file and the offset it starts at, since offsets start again in every script. Its beats after one of its breaks also carry `inherit`, because their routing is that of the beat the continuation joins, which only the run knows; they name the routing the source reads for the line before the continuation (`lexicalRouting`, which follows chains of continuations back through `precedingConstruct`) as the answer for a run that never joined them. A continuation that names a speaker keeps its own routing. A `..` that ends a line after a break (`A > ..`) begins no part, so it marks nothing. A `load` line ending with `..` is a reported error, and no join lowers to a `Glue` object. A beat of text after a break in a `load` statement joins as any other. A `..` line with nothing after it but tags or a comment lowers to nothing. A line that starts with an interpolation is a display statement like any other (#1746): the grammar no longer reads the interpolation as a statement of its own at top level, so its marks, breaks and tags lower through the display statement path above. `lineEndMarks` and the top-level `lowerLuauInterpolatedStringExpression` entry remain for a top-level interpolation node, which the grammar no longer produces.
+- A `>` break anywhere in a display statement, spaced or touching the words around it, splits it into one call per beat (`splitBodyRangeAtBreaks`), and each beat a break ends carries `pause`. A break with no text before it adds a text-free beat in an inline line, stamped where the break stands, and only splits a block. The tags written after a break that ends its line stay with the beat before it. Glue joins two lines only when both are marked, and every mark lowers from its own line alone, so a line's calls never depend on the lines around it. A beat whose text ends with `..` carries `glue`, or `extend` when a `>` break ends the beat (`A .. >`), and a beat whose text begins with `..` carries `continues`: the statement's own mark (`statementLeads`, which also reads the first line of a block body), a mark that begins the part after a mid-line break (`A .. > .. B`, `MID_LINE_LEAD`), or one that begins the block line after a break that ends its line. `display` joins the two as the story runs (`docs/runtime/RUNTIME.md` §3.1). Inside a block body both lines are known, and `joinMidBodyGlue` resolves the marks in the captured text: a line that ends with `..` joins the next when that one begins with `..`, and a mark without its partner is dropped, keeping the line break, and each lone leading mark gets a `__unjoined()` call before the beat's, stamped with the mark, which raises the same runtime warning as a `continues` line that joins nothing, on the mark's own line. An action line that begins with `..` is a glued continuation, whose calls name no target so that it takes the routing of the beat it joins. Its calls carry `group`, which names the continuation by its file and the offset it starts at, since offsets start again in every script. Its beats after one of its breaks also carry `inherit`, because their routing is that of the beat the continuation joins, which only the run knows; they name the routing the source reads for the line before the continuation (`lexicalRouting`, which follows chains of continuations back through `precedingConstruct`) as the answer for a run that never joined them. A continuation that names a speaker keeps its own routing. A `..` that ends a line after a break (`A > ..`) begins no part, so it marks nothing. A `load` line ending with `..` is a reported error, and no join lowers to a `Glue` object. A beat of text after a break in a `load` statement joins as any other. A `..` line with nothing after it but tags or a comment lowers to nothing. A line that starts with an interpolation is a display statement like any other: the grammar reads no interpolation as a statement of its own, so its marks, breaks and tags lower through the display statement path above.
 - A mid-line divert follows the line's call, which is `open`, so the target's first line joins the beat. Text after the divert is dropped: the line's call is already made. A picked choice's call is `open` when an arrow follows it or its flow ends after it, and so is a single-line alternator arm's call when a divert follows it.
-- The display lines of a `choose` block before its first choice are its caption. The last caption call carries `caption` (`markCaption` in `lowerSparkdownChooseBlock.ts`, `captionDisplayCall` in `utils/displayCall.ts`), and a call already `open` keeps `open` instead. Whether anything between the caption and the choices shows something is decided by the run, not the compiler: `display` leaves the caption's newline pending, and the engine writes it before the first output that shows something (`docs/runtime/RUNTIME.md` §3.1).
+- The display lines of a `choose` block before its first choice are its caption. The last caption call carries `caption` (`markCaption` in `lowerSparkdownChooseBlock.ts`, `captionDisplayCall` in `display/displayCall.ts`), and a call already `open` keeps `open` instead. Whether anything between the caption and the choices shows something is decided by the run, not the compiler: `display` leaves the caption's newline pending, and the engine writes it before the first output that shows something (`docs/runtime/RUNTIME.md` §3.1).
 
 The runtime side of the table, and how the engine builds a beat from it, is in `docs/runtime/RUNTIME.md` §3.1.
 
@@ -391,7 +396,7 @@ The runtime side of the table, and how the engine builds a beat from it, is in `
 
 ### 11.1 Snapshot tests
 
-`src/tests/compiler/compileSnapshot.test.ts` walks `src/tests/compiler/__snapshots__/compile/**` and snapshots the **lowered ParsedHierarchy JSON** (the input to the program path's resolver and writer). When you change a lowerer, these are the tests that catch regressions.
+`test/compiler/compileSnapshot.test.ts` walks `test/compiler/__snapshots__/compile/**` and snapshots the **lowered ParsedHierarchy JSON** (the input to the program path's resolver and writer). When you change a lowerer, these are the tests that catch regressions.
 
 Reading a failing compile snapshot diff requires familiarity with the inkjs ParsedObject vocabulary (`VariableAssignment`, `FunctionCall`, `Conditional`, `Divert`, etc.). The same advice as grammar snapshots applies: **read the diff**. Don't reflexively regenerate.
 
@@ -440,9 +445,9 @@ You'll see the compiled `ProgramRoot`: its sequences, typed-array chunks, and in
    - One ParsedObject → write a lowerer, add a `case`, return `wrapInWeave([obj])`.
    - Part of a parent's ParsedObject → the parent's lowerer should walk to it via `getDescendent` and consume its content.
    - Nothing → add `case "Foo": return {};` if it might come up in `lowerStatements`, otherwise omit.
-3. **Reuse helpers** from `utils/`. `lowerPropertyTargetAssignment`, `wrapInWeave`, `wrapInScope`, `findChildByName`, etc.
-4. **Write a snapshot fixture** under `src/tests/compiler/__snapshots__/compile/<category>/<name>.sd` for compile output. Snapshot the lowered JSON.
-5. **Write a runtime test** under `src/tests/runtime/<Category>.test.ts` that exercises the behavior end-to-end.
+3. **Reuse helpers** from the domain folders (`weave/blockWrappers.ts`, `luau/propertyTargetAssignment.ts`, `syntax/cstTraversal.ts`, etc.).
+4. **Write a snapshot fixture** under `test/compiler/__snapshots__/compile/<category>/<name>.sd` for compile output. Snapshot the lowered JSON.
+5. **Write a runtime test** under `test/runtime/<Category>.test.ts` that exercises the behavior end-to-end.
 6. **Verify** with `dumpTree` + bytecode inspection that the actual emit matches expectations. Don't trust passing tests if the bytecode isn't what you intended — they may be passing for the wrong reason.
 
 ---
@@ -464,10 +469,10 @@ You'll see the compiled `ProgramRoot`: its sequences, typed-array chunks, and in
 
 - `src/compiler/lower/lower.ts` — the dispatcher and `lowerStatements`.
 - `src/compiler/lower/context.ts` — the `LowerContext` and how it's built.
-- `src/compiler/lower/utils/wrapInWeave.ts`, `wrapInScope.ts` — the two most common wrappers.
-- `src/compiler/lower/expression/lowerExpression.ts` — Pratt parser for value expressions.
+- `src/compiler/lower/weave/blockWrappers.ts` — `wrapInWeave` and `wrapInScope`, the two most common wrappers.
+- `src/compiler/lower/expression/lowerExpression.ts` — value-expression lowering.
 - `src/compiler/lower/lowerers/lowerScene.ts`, `lowerBranch.ts` — flow-base lowering (good starting examples).
 - `src/compiler/lower/lowerers/lowerSparkdownIfBlock.ts` — block-with-scopes, multiple body sections.
 - `src/compiler/lower/lowerers/lowerExplicitStatement.ts` — statement dispatch with sub-form routing.
-- `src/compiler/lower/utils/lowerPropertyTargetAssignment.ts` — non-trivial expression target lowering.
+- `src/compiler/lower/luau/propertyTargetAssignment.ts` — non-trivial expression target lowering.
 - `src/inkjs/compiler/Parser/ParsedHierarchy/` — the inkjs ParsedObject classes the lowerer produces.

@@ -1,8 +1,20 @@
-import type { ChunkChanges } from "../compiler/types/ProgramChangeSummary";
-import { functionChunksOf, type BuildRecord } from "./ChunkStore";
-import type { ProgramRoot } from "./ProgramRoot";
+import type {
+  ChunkChanges,
+  RewrittenChunk,
+} from "../compiler/types/programTypes";
+import type { BuildRecord } from "./ChunkStore";
+import { sameDeclarationCode } from "./declarationCode";
+import { CHOICE_ONCE, Op, flagsOf, opOf } from "./ProgramInstructions";
+import type { ChunkPosition, ProgramRoot } from "./ProgramRoot";
 import {
+  B_BREAK,
+  B_RESUME,
+  B_SCOPES_FLAGS,
+  B_SEQUENCE,
+  HEADER_WORDS,
+  blockField,
   chunkId,
+  codeWords,
   exportCount,
   exportSymbol,
   type ProgramChunk,
@@ -10,7 +22,6 @@ import {
 
 const ascending = (a: number, b: number) => a - b;
 
-/** Where a root defines a symbol: the chunk, the offset and the sequence. */
 const definitionKey = (root: ProgramRoot, symbol: number): string => {
   const at = root.place(symbol);
   if (!at) {
@@ -20,33 +31,128 @@ const definitionKey = (root: ProgramRoot, symbol: number): string => {
   return `${at.sequence.id}:${chunk ? chunkId(chunk) : -1}:${at.offset}`;
 };
 
-/** Whether two roots run the declarations in the same order. */
-const sameInitialization = (before: ProgramRoot, after: ProgramRoot) =>
-  before.initialization.length === after.initialization.length &&
-  before.initialization.every((chunk, i) => chunk === after.initialization[i]);
+const sameBlock = (
+  was: ProgramChunk,
+  now: ProgramChunk,
+  block: number,
+): boolean =>
+  [B_SEQUENCE, B_RESUME, B_BREAK, B_SCOPES_FLAGS].every(
+    (field) => blockField(was, block, field) === blockField(now, block, field),
+  );
 
-/**
- * What a compile changed in the program's statement chunks, from the root it
- * built and the root it is measured against (`ProgramChangeSummary.chunks`).
- * Chunk ids never go back, so a chunk held by both roots is one statement
- * whose code neither compile changed, and every other is one the compile
- * emitted or dropped. The ids are in ascending order.
- *
- * When `build` is the store's record of the build that made `after` from
- * `before` (`ChunkStore.lastBuild`), the changes are read from it in work
- * proportional to the edit; otherwise (a first compile, a compile measured
- * against a preview's root, a preview measured against an older root) the two
- * whole roots are compared. Both give the same result.
- */
+const sameChoiceCount = (
+  was: ProgramChunk,
+  now: ProgramChunk,
+  entry: number,
+): boolean =>
+  was[HEADER_WORDS + entry] === now[HEADER_WORDS + entry] &&
+  was[HEADER_WORDS + entry + 1] === now[HEADER_WORDS + entry + 1];
+
+const sameReads = (
+  was: ProgramChunk,
+  now: ProgramChunk,
+  offset: number,
+): boolean => {
+  const w0 = now[HEADER_WORDS + offset]!;
+  const arg = now[HEADER_WORDS + offset + 1]!;
+  switch (opOf(w0)) {
+    case Op.EnterBlock:
+      return sameBlock(was, now, arg);
+    case Op.Choice:
+      return (
+        (flagsOf(w0) & CHOICE_ONCE) === 0 ||
+        sameChoiceCount(was, now, offset + 2 + arg)
+      );
+    default:
+      return true;
+  }
+};
+
+const sharedCodeWords = (was: ProgramChunk, now: ProgramChunk): number => {
+  const words = Math.min(codeWords(was), codeWords(now));
+  for (let offset = 0; offset < words; offset += 2) {
+    const at = HEADER_WORDS + offset;
+    if (
+      was[at] !== now[at] ||
+      was[at + 1] !== now[at + 1] ||
+      !sameReads(was, now, offset)
+    ) {
+      return offset;
+    }
+  }
+  return words;
+};
+
+const bySequence = (
+  root: ProgramRoot,
+  ids: readonly number[],
+): Map<number, ProgramChunk[]> => {
+  const places = new Map<number, ChunkPosition[]>();
+  for (const id of ids) {
+    const at = root.position(id);
+    if (at) {
+      const listed = places.get(at.sequence.id);
+      if (listed) {
+        listed.push(at);
+      } else {
+        places.set(at.sequence.id, [at]);
+      }
+    }
+  }
+  return new Map(
+    [...places].map(([sequence, listed]) => [
+      sequence,
+      listed
+        .sort((a, b) => a.entry - b.entry)
+        .map((at) => at.sequence.arrays.chunks[at.entry]!),
+    ]),
+  );
+};
+
+const rewrittenChunks = (
+  before: ProgramRoot,
+  after: ProgramRoot,
+  dropped: readonly number[],
+  emitted: readonly number[],
+): RewrittenChunk[] => {
+  if (
+    dropped.length === 0 ||
+    emitted.length === 0 ||
+    before.generation !== after.generation
+  ) {
+    return [];
+  }
+  const rewritten: RewrittenChunk[] = [];
+  const old = bySequence(before, dropped);
+  for (const [sequence, chunks] of bySequence(after, emitted)) {
+    const were = old.get(sequence) ?? [];
+    for (let i = 0; i < Math.min(were.length, chunks.length); i += 1) {
+      const sharedWords = sharedCodeWords(were[i]!, chunks[i]!);
+      if (sharedWords > 0) {
+        rewritten.push({
+          from: chunkId(were[i]!),
+          to: chunkId(chunks[i]!),
+          sharedWords,
+        });
+      }
+    }
+  }
+  return rewritten.sort((a, b) => a.to - b.to);
+};
+
 export const rootChanges = (
   before: ProgramRoot | undefined,
   after: ProgramRoot,
   build?: BuildRecord,
 ): ChunkChanges => {
-  // A compile that served the root it measured against (a cached compile)
-  // changed nothing.
   if (before === after) {
-    return { dropped: [], emitted: [], moved: [], initializers: false };
+    return {
+      dropped: [],
+      emitted: [],
+      rewritten: [],
+      moved: [],
+      initializers: false,
+    };
   }
   if (
     before &&
@@ -60,11 +166,6 @@ export const rootChanges = (
   return wholeRootChanges(before, after);
 };
 
-/** The changes read from the store's record of the build that made `after`
- *  from `before`: the chunks it dropped, those it placed that `before` does
- *  not hold, and the symbols that a dropped or placed chunk exports or that
- *  name the flow of a sequence it built again or removed, which are the only
- *  definitions a build writes (`ChunkStore.definitionArrays`). */
 const buildChanges = (
   build: BuildRecord,
   before: ProgramRoot,
@@ -105,12 +206,12 @@ const buildChanges = (
   return {
     dropped: dropped.sort(ascending),
     emitted: emitted.sort(ascending),
+    rewritten: rewrittenChunks(before, after, dropped, emitted),
     moved: moved.sort(ascending),
     initializers: build.declarationsChanged,
   };
 };
 
-/** Every chunk a root holds, with its id. */
 const chunksOf = (root: ProgramRoot): Map<number, ProgramChunk> => {
   const out = new Map<number, ProgramChunk>();
   for (const row of root.sequences()) {
@@ -121,11 +222,6 @@ const chunksOf = (root: ProgramRoot): Map<number, ProgramChunk> => {
   return out;
 };
 
-/** The changes found by comparing the two whole roots. The declarations ran
- *  again (`initializers`) when the declaration chunks or their order differ,
- *  or a chunk holds a function's code in one root and not the other
- *  (`functionChunksOf`), which is the store's rule for a build
- *  (`ProgramBuild.declarationsChanged`). */
 const wholeRootChanges = (
   before: ProgramRoot | undefined,
   after: ProgramRoot,
@@ -144,13 +240,6 @@ const wholeRootChanges = (
       emitted.push(id);
     }
   }
-  let initializers = !before || !sameInitialization(before, after);
-  if (!initializers) {
-    const was = functionChunksOf(before!);
-    const is = functionChunksOf(after);
-    initializers =
-      was.size !== is.size || [...is].some((chunk) => !was.has(chunk));
-  }
   const moved: number[] = [];
   if (before && before.generation === after.generation) {
     const symbols = Math.max(
@@ -162,15 +251,12 @@ const wholeRootChanges = (
         moved.push(symbol);
       }
     }
-  } else if (before) {
-    // A reseed renumbered every symbol, and the compile emitted every chunk
-    // again: nothing measured against the older root holds.
-    initializers = true;
   }
   return {
     dropped: dropped.sort(ascending),
     emitted: emitted.sort(ascending),
+    rewritten: before ? rewrittenChunks(before, after, dropped, emitted) : [],
     moved,
-    initializers,
+    initializers: !before || !sameDeclarationCode(before, after),
   };
 };

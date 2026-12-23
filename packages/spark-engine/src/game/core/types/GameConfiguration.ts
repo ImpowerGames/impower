@@ -1,3 +1,6 @@
+import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
+import type { StartingDisplayMode } from "../classes/messages/SetStartingDisplayModeMessage";
+
 export interface GameConfiguration {
   restarted?: boolean;
   /** The game's own version string, which a save of a game on the program
@@ -23,6 +26,10 @@ export interface GameConfiguration {
   breakpoints?: { file: string; line: number }[];
   functionBreakpoints?: { name: string }[];
   dataBreakpoints?: { dataId: string }[];
-  /** Beats between the checkpoints' keyframe images. Default 50. */
+  startingValues?: StartingValues;
+  startingDisplayMode?: StartingDisplayMode;
+  savesSceneEntries?: boolean;
+  /** Beats between the checkpoints' keyframe snapshots. Default 50. */
   checkpointBaseInterval?: number;
+  checkpointByteBudget?: number;
 }

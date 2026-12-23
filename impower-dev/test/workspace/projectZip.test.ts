@@ -1,26 +1,17 @@
 import { FileData } from "@impower/spark-editor-protocol/src/types";
 import { unzipSync, zipSync } from "fflate";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildZippable,
   parseUnzipEntries,
 } from "../../../packages/opfs-workspace/src/utils/assetArchive";
 
+import { LAYOUT_MARKER } from "../../src/modules/spark-editor/utils/fileTree";
+import {
+  ProjectImportError,
+  REFUSED_BEFORE_CHANGE,
+} from "../../src/modules/spark-editor/workspace/projectImport";
 import WorkspaceFileSystem from "../../src/modules/spark-editor/workspace/WorkspaceFileSystem";
-
-// AREAS 2 & 3: project zip + asset bundle round-trip, exercised through the
-// REAL WorkspaceFileSystem.readProjectZip / writeProjectZip /
-// readProjectAssetBundle / writeProjectAssetBundle (and their delete-set
-// logic), with the OPFS worker replaced by an in-memory fake that mirrors the
-// worker's zip/unzip strategy via the REAL opfs-workspace assetArchive helpers
-// (buildZippable / parseUnzipEntries), i.e. PROJECT-RELATIVE-PATH keying.
-// createFiles / deleteFiles mutate the same in-memory OPFS map.
-//
-// This lets us assert the export->import contract (content + folder path intact,
-// nested dirs preserved, import deletes files absent from the zip) against the
-// genuine class behavior. The "known gaps on main" nested-path specs FAIL on
-// main (basename keying flattens folders) and PASS here (the worker now keys by
-// the relative path — commit 2f79eb510).
 
 const PROJECT = "proj1";
 const enc = new TextEncoder();
@@ -30,8 +21,8 @@ const basename = (uri: string) => uri.split("/").slice(-1).join("");
 
 interface Harness {
   fs: WorkspaceFileSystem;
-  opfs: Map<string, Uint8Array>; // uri -> bytes
-  files: Record<string, FileData>; // FileData cache the class reads via getFiles
+  opfs: Map<string, Uint8Array>;
+  files: Record<string, FileData>;
 }
 
 function makeFileData(uri: string, bytes: Uint8Array): FileData {
@@ -39,7 +30,6 @@ function makeFileData(uri: string, bytes: Uint8Array): FileData {
   const dot = fn.lastIndexOf(".");
   const name = dot >= 0 ? fn.slice(0, dot) : fn;
   const ext = dot >= 0 ? fn.slice(dot + 1) : "";
-  // text vs binary: treat .sd / .txt as text, everything else binary.
   const isText = ext === "sd" || ext === "txt";
   return {
     uri,
@@ -65,20 +55,34 @@ function makeHarness(initial: Record<string, Uint8Array>): Harness {
     getRelativePath: WorkspaceFileSystem.prototype.getRelativePath,
     _scheme: "file://",
     getFiles: async () => files,
+    getFolders: async () => [],
+    listFolders: async () => [],
+    createFolders: async () => [],
+    deleteFolders: async () => [],
+    writeProjectMetadata: async () => {},
+    foldersOutside: (WorkspaceFileSystem.prototype as any).foldersOutside,
+    replaceFiles: (WorkspaceFileSystem.prototype as any).replaceFiles,
+    folderPlan: (WorkspaceFileSystem.prototype as any).folderPlan,
+    isStored: (WorkspaceFileSystem.prototype as any).isStored,
+    storedFiles: (WorkspaceFileSystem.prototype as any).storedFiles,
 
-    // --- in-memory replicas of the OPFS worker, mirroring the FIXED worker via
-    // the REAL assetArchive helpers (project-relative-path keying). readProjectZip
-    // now supplies a `path` per file. ---
+    _unstoredUris: new Set<string>(),
     zipFiles: async ({
       files: list,
+      entries = [],
     }: {
       files: { uri: string; path?: string }[];
+      entries?: { path: string; data: ArrayBuffer }[];
     }) => {
-      const refs = list.map(({ uri, path }) => ({
-        path: path ?? basename(uri),
-        data: opfs.get(uri)!,
-      }));
-      return zipSync(buildZippable(refs), { level: 0 }).buffer;
+      const refs = list.map(({ uri, path }) => {
+        const data = opfs.get(uri);
+        if (!data) {
+          throw new Error(`NotFoundError: ${uri} was not found`);
+        }
+        return { path: path ?? basename(uri), data };
+      });
+      return zipSync(buildZippable([...refs, ...entries]), { level: 0 })
+        .buffer;
     },
     unzipFiles: async ({ data }: { data: ArrayBuffer }) =>
       parseUnzipEntries(unzipSync(new Uint8Array(data))),
@@ -99,6 +103,20 @@ function makeHarness(initial: Record<string, Uint8Array>): Harness {
         delete files[uri];
       }
     },
+    applyWorkspaceEdit: async (edit: {
+      documentChanges: { kind: string; uri: string; data?: ArrayBuffer; folder?: boolean }[];
+    }) => {
+      const changes = edit.documentChanges;
+      await fs.deleteFiles({
+        files: changes.filter((c) => c.kind === "delete" && !c.folder).map(({ uri }) => ({ uri })),
+      });
+      await fs.createFiles({
+        files: changes
+          .filter((c) => c.kind === "create" && !c.folder && !c.uri.endsWith("/.folders"))
+          .map(({ uri, data }) => ({ uri, data: data! })),
+      });
+      return { applied: true };
+    },
   } as unknown as WorkspaceFileSystem;
 
   return { fs, opfs, files };
@@ -108,15 +126,6 @@ const readProjectZip = (h: Harness) =>
   WorkspaceFileSystem.prototype.readProjectZip.call(h.fs, PROJECT);
 const writeProjectZip = (h: Harness, content: ArrayBuffer) =>
   WorkspaceFileSystem.prototype.writeProjectZip.call(h.fs, PROJECT, content);
-const readAssetBundle = (h: Harness) =>
-  WorkspaceFileSystem.prototype.readProjectAssetBundle.call(h.fs, PROJECT);
-const writeAssetBundle = (h: Harness, content: ArrayBuffer) =>
-  WorkspaceFileSystem.prototype.writeProjectAssetBundle.call(
-    h.fs,
-    PROJECT,
-    content,
-  );
-
 const u = (uri: string) => `file://${PROJECT}/${uri}`;
 
 describe("project zip round-trip (readProjectZip <-> writeProjectZip)", () => {
@@ -127,7 +136,6 @@ describe("project zip round-trip (readProjectZip <-> writeProjectZip)", () => {
     });
     const zip = await readProjectZip(src);
 
-    // Import into a fresh empty project.
     const dst = makeHarness({});
     await writeProjectZip(dst, zip);
 
@@ -136,12 +144,10 @@ describe("project zip round-trip (readProjectZip <-> writeProjectZip)", () => {
   });
 
   it("import DELETES files not present in the imported zip", async () => {
-    // Existing project has an extra stale file.
     const dst = makeHarness({
       [u("main.sd")]: enc.encode("OLD"),
       [u("stale.sd")]: enc.encode("REMOVE ME"),
     });
-    // Build a zip that only contains main.sd (+new content).
     const src = makeHarness({ [u("main.sd")]: enc.encode("NEW") });
     const zip = await readProjectZip(src);
 
@@ -149,6 +155,53 @@ describe("project zip round-trip (readProjectZip <-> writeProjectZip)", () => {
 
     expect(dec.decode(dst.opfs.get(u("main.sd"))!)).toBe("NEW");
     expect(dst.opfs.has(u("stale.sd"))).toBe(false);
+  });
+
+  it("the layout marker survives export->import", async () => {
+    const src = makeHarness({
+      [u("main.sd")]: enc.encode("MAIN"),
+      [u(LAYOUT_MARKER)]: enc.encode("1"),
+      [u(".name")]: enc.encode("Title"),
+    });
+    const zip = await readProjectZip(src);
+    expect(Object.keys(unzipSync(new Uint8Array(zip))).sort()).toEqual([
+      LAYOUT_MARKER,
+      "main.sd",
+    ]);
+    const dst = makeHarness({});
+    await writeProjectZip(dst, zip);
+    expect(dec.decode(dst.opfs.get(u(LAYOUT_MARKER))!)).toBe("1");
+  });
+
+  it("importing a zip without the layout marker drops the project's marker", async () => {
+    const dst = makeHarness({
+      [u("main.sd")]: enc.encode("OLD"),
+      [u(LAYOUT_MARKER)]: enc.encode("1"),
+    });
+    const src = makeHarness({ [u("main.sd")]: enc.encode("NEW") });
+    await writeProjectZip(dst, await readProjectZip(src));
+    expect(dst.opfs.has(u(LAYOUT_MARKER))).toBe(false);
+  });
+
+  it("exports the starter script of a fresh project that was never saved", async () => {
+    const src = makeHarness({});
+    const fs = src.fs as any;
+    Object.assign(fs, {
+      _files: src.files,
+      withProjectLock: (WorkspaceFileSystem.prototype as any).withProjectLock,
+      openProjectStore: async () => ({ files: [], folders: [] }),
+      purgeExpiredTrash: async () => {},
+      _ls: { connection: { onRequest: () => {} }, start: async () => {} },
+    });
+    URL.createObjectURL ??= () => "blob:starter";
+    await (WorkspaceFileSystem.prototype as any).loadInitialFiles.call(
+      fs,
+      PROJECT,
+    );
+    expect(src.opfs.has(u("main.sd"))).toBe(false);
+    const entries = unzipSync(new Uint8Array(await readProjectZip(src)));
+    expect(Object.keys(entries)).toEqual(["main.sd"]);
+    expect(dec.decode(entries["main.sd"])).toBe("scene start\n  \nend\n");
   });
 
   describe("known gaps on main", () => {
@@ -160,9 +213,6 @@ describe("project zip round-trip (readProjectZip <-> writeProjectZip)", () => {
       const zip = await readProjectZip(src);
       const dst = makeHarness({});
       await writeProjectZip(dst, zip);
-      // DESIRED: the nested asset lands back at its nested uri. On main the
-      // worker keys the zip by basename, so it round-trips to
-      // file://proj1/btn.png (folder lost).
       expect(dst.opfs.has(u("images/ui/btn.png"))).toBe(true);
       expect(Array.from(dst.opfs.get(u("images/ui/btn.png"))!)).toEqual([
         9, 8, 7,
@@ -178,63 +228,84 @@ describe("project zip round-trip (readProjectZip <-> writeProjectZip)", () => {
       const zip = await readProjectZip(src);
       const dst = makeHarness({});
       await writeProjectZip(dst, zip);
-      // DESIRED: both nested logos survive. On main both zip under "logo.png"
-      // and one overwrites the other.
       expect(dst.opfs.has(u("images/logo.png"))).toBe(true);
       expect(dst.opfs.has(u("icons/logo.png"))).toBe(true);
     });
   });
 });
 
-describe("asset bundle round-trip (readProjectAssetBundle <-> writeProjectAssetBundle)", () => {
-  it("bundles ONLY binary assets (skips scripts/text)", async () => {
-    const src = makeHarness({
-      [u("main.sd")]: enc.encode("MAIN"), // text -> excluded
-      [u("logo.png")]: new Uint8Array([1, 2, 3]),
+describe("replacing a project from a backup zip", () => {
+  const BS = String.fromCharCode(92);
+  const project = () =>
+    makeHarness({
+      [u("main.sd")]: enc.encode("OLD"),
+      [u("keep.sd")]: enc.encode("KEEP"),
     });
-    const zip = await readAssetBundle(src);
-    const entries = unzipSync(new Uint8Array(zip));
-    // Asset bundle filters file.text == null (binary only).
-    expect(Object.keys(entries)).toEqual(["logo.png"]);
+  const backup = (entries: Record<string, Uint8Array>) =>
+    zipSync(entries, { level: 0 }).buffer as ArrayBuffer;
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
-  it("binary assets survive export->import with bytes intact", async () => {
-    const src = makeHarness({
-      [u("logo.png")]: new Uint8Array([5, 6, 7, 200, 0]),
+  it("refuses a backup that needs more room than storage has left, before deleting anything", async () => {
+    vi.stubGlobal("navigator", {
+      storage: { estimate: async () => ({ quota: 100, usage: 90 }) },
     });
-    const zip = await readAssetBundle(src);
-    const dst = makeHarness({ [u("main.sd")]: enc.encode("KEEP ME") });
-    await writeAssetBundle(dst, zip);
-    expect(Array.from(dst.opfs.get(u("logo.png"))!)).toEqual([
-      5, 6, 7, 200, 0,
-    ]);
-    // Asset import must NOT delete the script (it only reconciles binary assets).
-    expect(dst.opfs.has(u("main.sd"))).toBe(true);
+    const dst = project();
+    const err = await writeProjectZip(
+      dst,
+      backup({
+        "main.sd": enc.encode("NEW"),
+        "big.png": new Uint8Array(64),
+      }),
+    ).catch((e) => e);
+    expect(err).toBeInstanceOf(ProjectImportError);
+    expect(err.reason).toBe("no_room");
+    expect(REFUSED_BEFORE_CHANGE.has(err.reason)).toBe(true);
+    expect(dec.decode(dst.opfs.get(u("main.sd"))!)).toBe("OLD");
+    expect(dec.decode(dst.opfs.get(u("keep.sd"))!)).toBe("KEEP");
   });
 
-  it("asset import deletes stale binary assets but leaves scripts alone", async () => {
-    const dst = makeHarness({
-      [u("main.sd")]: enc.encode("SCRIPT"),
-      [u("old.png")]: new Uint8Array([9]),
-    });
-    const src = makeHarness({ [u("new.png")]: new Uint8Array([1]) });
-    const zip = await readAssetBundle(src);
-    await writeAssetBundle(dst, zip);
-    expect(dst.opfs.has(u("new.png"))).toBe(true);
-    expect(dst.opfs.has(u("old.png"))).toBe(false);
-    expect(dst.opfs.has(u("main.sd"))).toBe(true);
+  it("stores entries whose folder or file names hold a backslash under the shared storage name", async () => {
+    const dst = project();
+    const refusing = dst.fs.createFiles.bind(dst.fs);
+    (dst.fs as any).createFiles = async (args: {
+      files: { uri: string; data: ArrayBuffer }[];
+    }) => {
+      if (args.files.some(({ uri }) => uri.includes(BS))) {
+        throw new TypeError("Name is not allowed.");
+      }
+      return refusing(args);
+    };
+    await writeProjectZip(
+      dst,
+      backup({
+        "My Story/main.sd": enc.encode("NEW"),
+        [`My Story/Assets${BS}Images/a.png`]: new Uint8Array([1]),
+        [`My Story/b${BS}c.png`]: new Uint8Array([2]),
+      }),
+    );
+    expect([...dst.opfs.keys()].sort()).toEqual(
+      [u("Assets_Images/a.png"), u("b_c.png"), u("main.sd")].sort(),
+    );
+    expect(dec.decode(dst.opfs.get(u("main.sd"))!)).toBe("NEW");
   });
 
-  describe("known gaps on main", () => {
-    it("nested asset paths are preserved through the asset bundle", async () => {
-      const src = makeHarness({
-        [u("audio/music/theme.mp3")]: new Uint8Array([3, 1, 4, 1, 5]),
-      });
-      const zip = await readAssetBundle(src);
-      const dst = makeHarness({});
-      await writeAssetBundle(dst, zip);
-      // DESIRED: nested asset round-trips to its nested uri.
-      expect(dst.opfs.has(u("audio/music/theme.mp3"))).toBe(true);
-    });
+  it.each([
+    ["a folder and a file", { [`a${BS}b/`]: new Uint8Array(), a_b: new Uint8Array([1]) }],
+    ["two files", { [`a${BS}b.png`]: new Uint8Array([1]), "a_b.png": new Uint8Array([2]) }],
+    ["a file under a file", { "x.png": new Uint8Array([1]), "x.png/y.png": new Uint8Array([2]) }],
+  ])("refuses a backup whose cleaned names clash as %s, before deleting anything", async (_, entries) => {
+    const dst = project();
+    const err = await writeProjectZip(
+      dst,
+      backup({ "main.sd": enc.encode("NEW"), ...entries }),
+    ).catch((e) => e);
+    expect(err).toBeInstanceOf(ProjectImportError);
+    expect(err.reason).toBe("name_clash");
+    expect(REFUSED_BEFORE_CHANGE.has(err.reason)).toBe(true);
+    expect(dec.decode(dst.opfs.get(u("main.sd"))!)).toBe("OLD");
+    expect(dec.decode(dst.opfs.get(u("keep.sd"))!)).toBe("KEEP");
   });
 });

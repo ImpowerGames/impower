@@ -1,0 +1,12 @@
+view hud
+  {
+    row { text "a" }
+  }
+
+define style.after {
+  corner = "4px"
+}
+
+define theme.bare {
+  color = "red"
+}

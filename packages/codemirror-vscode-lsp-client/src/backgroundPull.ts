@@ -1,19 +1,55 @@
 import { LSPClient, RequestTimeoutError } from "./client";
 
-/**
- * Runs a pull the editor starts on its own (on open, on change, on a
- * publish or a server refresh) rather than one a user action awaits. Nobody
- * awaits it, so a failure must end here instead of as an uncaught rejection.
- *
- * A pull that times out is asked again while the document is still at the
- * version it pulled: on a cold start the server answers a document's first
- * pulls only once its compiler is ready, which can take longer than the
- * request timeout, and the late answer to the timed-out request is dropped.
- * Without asking again the document keeps no result until something else
- * happens to pull it (#1785). Once the document has moved on, the change
- * that moved it pulled again, so a busy server is not sent the stale pull
- * a second time.
- */
+export const DEFAULT_BACKGROUND_PULL_DELAY = 250;
+
+const scheduledByClient = new WeakMap<
+  LSPClient,
+  Map<string, ReturnType<typeof setTimeout>>
+>();
+
+function timerKey(key: string, uri: string): string {
+  return `${key}\0${uri}`;
+}
+
+export function cancelBackgroundPull(
+  client: LSPClient,
+  uri: string,
+  key: string,
+): void {
+  const timers = scheduledByClient.get(client);
+  if (!timers) return;
+  const fullKey = timerKey(key, uri);
+  const timer = timers.get(fullKey);
+  if (timer !== undefined) {
+    clearTimeout(timer);
+    timers.delete(fullKey);
+  }
+}
+
+export function cancelBackgroundPullsForUri(
+  client: LSPClient,
+  uri: string,
+): void {
+  const timers = scheduledByClient.get(client);
+  if (!timers) return;
+  const suffix = `\0${uri}`;
+  for (const [fullKey, timer] of timers) {
+    if (fullKey.endsWith(suffix)) {
+      clearTimeout(timer);
+      timers.delete(fullKey);
+    }
+  }
+}
+
+export function cancelAllBackgroundPulls(client: LSPClient): void {
+  const timers = scheduledByClient.get(client);
+  if (!timers) return;
+  for (const timer of timers.values()) {
+    clearTimeout(timer);
+  }
+  timers.clear();
+}
+
 export function pullInBackground(
   client: LSPClient,
   uri: string,
@@ -35,4 +71,29 @@ export function pullInBackground(
     }
     console.error("LSP pull failed:", err);
   });
+}
+
+export function scheduleBackgroundPull(
+  client: LSPClient,
+  uri: string,
+  key: string,
+  pull: () => Promise<unknown>,
+): void {
+  const delay = client.config.backgroundPullDelay ?? DEFAULT_BACKGROUND_PULL_DELAY;
+  cancelBackgroundPull(client, uri, key);
+  if (delay <= 0) {
+    pullInBackground(client, uri, pull);
+    return;
+  }
+  let timers = scheduledByClient.get(client);
+  if (!timers) {
+    timers = new Map();
+    scheduledByClient.set(client, timers);
+  }
+  const fullKey = timerKey(key, uri);
+  const timer = setTimeout(() => {
+    timers.delete(fullKey);
+    pullInBackground(client, uri, pull);
+  }, delay);
+  timers.set(fullKey, timer);
 }

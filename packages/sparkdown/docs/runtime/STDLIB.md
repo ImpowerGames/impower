@@ -5,7 +5,7 @@ authors can use the same functions they're familiar with from Luau /
 Roblox / Lua 5.1. This document tracks what's implemented today and what
 still needs to land.
 
-**Source of truth**: [`src/runtime/StdLib.ts`](src/runtime/StdLib.ts).
+**Source of truth**: [`src/ts-vm/StdLib.ts`](src/ts-vm/StdLib.ts).
 The unified `STDLIB` table holds every Luau stdlib function keyed by its
 dotted full name (`"math.abs"`, `"plural.category"`, `"assert"`, ...).
 Each entry is `{arity, pure?, fn(story, args)}`. Pure entries
@@ -61,7 +61,8 @@ lowerer also emits an Information-severity LSP diagnostic tagged
 ## Constants
 
 Identifier accesses that evaluate to a fixed value (e.g. `math.pi`,
-`_VERSION`). Implemented via `STDLIB_CONSTANTS` in StdLib.ts — the
+`_VERSION`). Implemented via `STDLIB_CONSTANTS` in
+`src/program/stdlib/stdLibConstants.ts` — the
 lowerer detects the dotted path and emits the value directly as a
 literal expression at compile time (no runtime dispatch). Top-level
 constants like `_G` / `_VERSION` are tagged by `LuauStdLibGlobals`
@@ -415,11 +416,11 @@ in `STDLIB` (StdLib.ts) as state-aware entries.
 | `setfenv(f, table)`           | 5.1 |  ❌  |   ⛔   | Removed in Lua 5.2 and not in Luau.                                                                                                                                                                          |
 | `setmetatable(t, mt)`         | ✅  |  ✅  |   ✅   | Attaches `mt` (or nil to clear) to `t`'s metatable slot. Errors if `t` is not a table, `mt` is neither nil nor a table, or `t`'s existing metatable carries `__metatable` (protection).                      |
 | `tonumber(e [, base])`        | ✅  |  ✅  |   ✅   | Returns `nil` (null) on failure. Optional `base` arg for integer parsing.                                                                                                                                    |
-| `tostring(v)`                 | ✅  |  ✅  |   ✅   |                                                                                                                                                                                                              |
+| `tostring(v)`                 | ✅  |  ✅  |   ✅   | A `{v}` interpolation in a line, a choice, a tag, an alternator arm or a view writes the same text.                                                                                                                 |
 | `type(v)`                     | ✅  |  ✅  |   ✅   | Returns `"nil"`/`"number"`/`"string"`/`"boolean"`/`"table"`/`"userdata"`.                                                                                                                                    |
 | `typeof(v)`                   | ❌  |  ✅  |   ✅   | Luau-only. Currently identical to `type` (no userdata typeNames yet).                                                                                                                                        |
 | `unpack(t [, i [, j]])`       | 5.1 |  ✅  |   ✅   | **Deprecated** — use `table.unpack(t, ...)`. Moved to `table.unpack` in Lua 5.2; the global is kept in Luau for compat.                                                                                      |
-| `xpcall(f, msgh, ...)`        | ✅  |  ✅  |   ✅   | Protected call with custom message handler. On error, `msgh(err)` runs with the error message or the value `error` raised (also via `CallLuauFunctionProtected` — if handler itself errors, the raw error is returned).                                      |
+| `xpcall(f, msgh, ...)`        | ✅  |  ✅  |   ✅   | Protected call with custom message handler. On error, `msgh(err)` runs with the error message or the value `error` raised (also via `CallLuauFunctionProtected` — if the handler itself errors, the error is the string `error in error handling`).          |
 
 ---
 
@@ -427,14 +428,14 @@ in `STDLIB` (StdLib.ts) as state-aware entries.
 
 | Name                                                          | Lua  | Luau | Status | Notes                                                                                                                                                                                                                                                                     |
 | ------------------------------------------------------------- | :--: | :--: | :----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `__add`, `__sub`, `__mul`, `__div`, `__mod`, `__pow`, `__unm` |  ✅  |  ✅  |   ✅   | Arithmetic metamethods. Fire when either operand is a table; LHS metatable consulted first, then RHS. Function-form handlers dispatched via `story.CallLuauFunction`.                                                                                                     |
+| `__add`, `__sub`, `__mul`, `__div`, `__mod`, `__pow`, `__unm` |  ✅  |  ✅  |   ✅   | Arithmetic metamethods. Fire when either operand is a table; LHS metatable consulted first, then RHS. Function-form handlers dispatched via `story.CallMetamethod`.                                                                                                     |
 | `__idiv`                                                      | 5.3+ |  ✅  |   ⬜   | Floor-division metamethod (Lua 5.3+ / Luau). Sparkdown's grammar doesn't expose `//` yet.                                                                                                                                                                                 |
 | `__concat`                                                    |  ✅  |  ✅  |   ⚠️   | Sparkdown maps `..` and `+` to the same runtime native (`Add`), so `__concat` and `__add` collapse — concat-style `t .. s` triggers `__add`. Acceptable trade-off until the lowerer keeps the ops distinct.                                                               |
 | `__len`                                                       | 5.2+ |  ✅  |   ✅   | Unary `#t` consults the metatable before the built-in object-size path. A `__len` that is not a function raises `attempt to call a ... value`; one that returns no number raises `'__len' must return a number`.                                                                                                                                                                                                   |
 | `__eq`, `__lt`, `__le`                                        |  ✅  |  ✅  |   ✅   | Each fires only when both operands are tables with the same handler (Luau's `get_compTM` / `call_orderTM`); `__eq` fires even for a table compared with itself. `a <= b` with no shared `__le` is `not (b < a)` through `__lt`. `>` / `>=` swap args and call `__lt` / `__le` respectively. `!=` inverts `__eq`.                                                                                                                         |
 | `__index`, `__newindex`                                       |  ✅  |  ✅  |   ✅   | Table-form chains lookup (Lua-style class inheritance via `{__index = parent}`). Function-form calls `__index(t, key)` / `__newindex(t, key, val)` with the key as written; a nil or NaN key, and a key absent from a frozen table, reach a `__newindex` function before the raw write raises. Hooked at the `IndexValue` / `StoreIndex` bytecode ops and at the dotted-path variable-lookup fallback.               |
 | `__call`                                                      |  ✅  |  ✅  |   ⚠️   | Closure-form handlers infer arg count from `__closure_user_arity`. Bare DivertTarget handlers default to "1 arg = self" — user args pushed at the call site stay on the eval stack. Authors needing multi-arg `__call` with a bare-knot handler should wrap as a closure. |
-| `__tostring`                                                  |  ✅  |  ✅  |   ✅   | `tostring(t)` consults `__tostring` before the default representation. A number return is its text; any other non-string return raises `'__tostring' must return a string`, as in Luau.                                                                                                                                                    |
+| `__tostring`                                                  |  ✅  |  ✅  |   ✅   | `tostring(t)` and a `{t}` interpolation consult `__tostring` before the default representation. A number return is its text; any other non-string return raises `'__tostring' must return a string`, as in Luau.                                                                                                                         |
 | `__metatable`                                                 |  ✅  |  ✅  |   ✅   | When the metatable has `__metatable`, `getmetatable(t)` returns that field's value (instead of the real metatable) and `setmetatable(t, ...)` errors.                                                                                                                     |
 | `__mode`                                                      |  ✅  |  ✅  |   ⛔   | Weak-table mode (`"k"`/`"v"`/`"kv"`). Needs GC hooks — no JS equivalent.                                                                                                                                                                                                  |
 | `__iter`                                                      |  ❌  |  ✅  |   ⬜   | Luau-only. Would need generic-for to detect table-typed iter-expression and substitute with `__iter(t)`. Deferred.                                                                                                                                                        |
@@ -450,8 +451,9 @@ can land in `STDLIB`:
   `string.match`, `string.gmatch`, `string.gsub` (string + table +
   function replacement forms) cover the full Lua-pattern surface
   including `%f[]` frontier, `()` position capture, and `%b{xy}`
-  balanced match. Patterns translate via `luaPatternToJs` →
-  `executeLuaPattern` (`runtime/LuaPatterns.ts`). Function-form
+  balanced match. Patterns translate via `luaPatternToJs`
+  (`program/stdlib/LuaPatterns.ts`) → `executeLuaPattern`
+  (`ts-vm/executeLuaPattern.ts`). Function-form
   `gsub` calls the user fn via `story.CallLuauFunction` per match.
 
 - **Protected call (LANDED)** — `pcall` / `xpcall` use
@@ -500,7 +502,7 @@ can land in `STDLIB`:
 ## How to add a new entry
 
 The single source of truth is the `STDLIB` table in
-[`src/runtime/StdLib.ts`](src/runtime/StdLib.ts). Every
+[`src/ts-vm/StdLib.ts`](src/ts-vm/StdLib.ts). Every
 entry has `{arity, pure?, fn(story, args)}`.
 
 ### Pure (auto-mounted on `NativeFunctionCall`)
@@ -597,9 +599,9 @@ strikethrough.
 ### After adding the entry
 
 1. Update this file's status table.
-2. Add a runtime test (`src/tests/luau-conformance/Stdlib.test.ts` or
+2. Add a runtime test (`test/luau-conformance/Stdlib.test.ts` or
    the relevant feature test). For deprecated entries, also add a
-   case in `src/tests/luau-conformance/DeprecatedStdLib.test.ts`.
+   case in `test/luau-conformance/DeprecatedStdLib.test.ts`.
 
 No grammar, lowerer, or runtime-engine changes needed for entries
 that fit the registry shape. Categories in the _Special cases_

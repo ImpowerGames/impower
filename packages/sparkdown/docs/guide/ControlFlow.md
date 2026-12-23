@@ -16,7 +16,7 @@ Show one branch depending on a condition:
 ```sparkdown
 store player = { dead = false, hp = 8 }
 
-layout hud with
+view hud {
   if player.dead then
     text "GAME OVER"
   elseif player.hp < 10 then
@@ -24,7 +24,7 @@ layout hud with
   else
     text "HP: {player.hp}"
   end
-end
+}
 ```
 
 - The condition is any Luau expression.
@@ -39,18 +39,20 @@ end
 Render one copy of a block per item:
 
 ```sparkdown
-layout bag with
+view bag {
   for key, item in player.inventory do
-    row #child-gap=16 {
+    row #child_gap=16 {
       text "{item.name}"
       button "Use" @click=use_item(key, item)
     }
   else
     text "Your bag is empty."
   end
-end
+}
 
-[[open bag]]
+scene start
+  [[open bag]]
+end
 
 store player = {
   inventory = {
@@ -106,7 +108,7 @@ cleanly than a chain of `elseif`s:
 ```sparkdown
 store player = { class = "knight" }
 
-layout badge with
+view badge {
   match player.class do
     case "knight"
       text "⚔ Knight"
@@ -115,7 +117,7 @@ layout badge with
     else
       text "Adventurer"
   end
-end
+}
 ```
 
 - **`match <expr> do  case <value> …  end`** — the first matching `case` wins.
@@ -130,10 +132,10 @@ Control-flow blocks nest freely inside each other and inside elements:
 ```sparkdown
 store party = { { name = "Ana", hp = 10 }, { name = "Bo", hp = 0 } }
 
-layout roster with
-  column #child-gap=8 {
+view roster {
+  column #child_gap=8 {
     for member in party do
-      row #child-gap=8 {
+      row #child_gap=8 {
         text "{member.name}"
         if member.hp <= 0 then
           text.down "(down)"
@@ -141,7 +143,7 @@ layout roster with
       }
     end
   }
-end
+}
 ```
 
 Next up: [Components](./Components.md) — packaging UI you reuse.

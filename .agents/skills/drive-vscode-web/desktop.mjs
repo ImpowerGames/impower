@@ -16,25 +16,41 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const sha = data => createHash("sha256").update(data).digest("hex");
 const readJson = file => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } };
 const files = dir => fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]) : [];
+const windowsMaxPath = 260;
+const windowsProfileLogBudget = windowsMaxPath - 20;
+const languageServerLog = "profile/logs/20000101T000000/window1/exthost/webWorker/output_logging_20000101T000000/1-Sparkdown Language Server.log";
 
-// These exact messages come from VS Code's bundled Copilot proposal metadata,
-// even with Copilot disabled. A changed message/version remains a failure.
+const vscode1140JsDebugErrors = new Set([
+  "9bcae2997bddf4f5218482494baa9370f6bd0728e2019395e447e67722202e4b",
+  "8f30347620adf6b6b4f0ba8a87480fc544089385d39012ea715ba40e55b3b77c",
+]);
+const copilotProposalMismatch = /^Extension 'github\.copilot-chat' appears in product\.json but enables LESS API proposals than the extension wants\.\r?\npackage\.json \(LOSES\): \w+(?:\r?\n\w+)*\r?\nproduct\.json \(WINS\): (?:\w+(?:\r?\n\w+)*)?\r?\nDELTA: (\w+(?:\r?\n\w+)*)$/;
+
 export function classifyRuntimeErrors(errors, version) {
-  const known = new Set([
-    "31c71b74177b9336e5e354733a837c043e8a6ff2607ceb05e8baeb4a57952493",
-    "18c29dc5005de398295c54f2de68f73e81f0b3f46d3112a2e77d2f4f5c025bde",
-  ]);
-  const jsDebug = new Set([
-    "9bcae2997bddf4f5218482494baa9370f6bd0728e2019395e447e67722202e4b",
-    "8f30347620adf6b6b4f0ba8a87480fc544089385d39012ea715ba40e55b3b77c",
-  ]);
-  const classify = error => version !== "1.140.0" ? null
-    : known.has(sha(error)) ? "vscode1140BundledCopilotProposals"
-    : jsDebug.has(sha(error.replace(/node:[0-9]+/g, "node:PID"))) ? "vscode1140JsDebugUrlParseDeprecation" : null;
-  return {
-    noise: errors.filter(e => classify(e.error)).map(e => ({ ...e, classification: classify(e.error) })),
-    unexpected: errors.filter(e => !classify(e.error)),
-  };
+  const noise = [];
+  const unexpected = [];
+  const expectedFollowups = new Map();
+  for (const entry of errors) {
+    const { target, error } = entry;
+    const message = error.replace(/^%c\s+ERR color: #[\da-f]+ /i, "");
+    const expectedFollowup = expectedFollowups.get(target);
+    expectedFollowups.delete(target);
+
+    const mismatch = copilotProposalMismatch.exec(message);
+    if (mismatch) {
+      const proposals = mismatch[1].split(/\r?\n/).join(", ");
+      expectedFollowups.set(target, `Proceeding with EXTRA proposals (${proposals}) because extension is in development mode. Still, this EXTENSION WILL BE BROKEN unless product.json is updated.`);
+    }
+
+    if (mismatch || message === expectedFollowup) {
+      noise.push({ ...entry, classification: "bundledCopilotProposals" });
+    } else if (version === "1.140.0" && vscode1140JsDebugErrors.has(sha(error.replace(/node:[0-9]+/g, "node:PID")))) {
+      noise.push({ ...entry, classification: "vscode1140JsDebugUrlParseDeprecation" });
+    } else {
+      unexpected.push(entry);
+    }
+  }
+  return { noise, unexpected };
 }
 
 export function diagnosticFailures(actual, expected, project) {
@@ -72,8 +88,6 @@ export function scriptProvenance(url, source, checkout, io = fs) {
   const loadedPath = decodeURIComponent(new URL(url).pathname);
   const fromCheckout = normalizePath(loadedPath) === normalizePath(expectedPath.startsWith("/") ? expectedPath : "/" + expectedPath);
   const disk = io.readFileSync(artifact, "utf8");
-  // VS Code's web worker host loads CommonJS through new Function. CDP
-  // includes this exact host wrapper and sourceURL around the original bytes.
   const wrapped = `(function anonymous(module,exports,require\n) {\n${disk}\n//# sourceURL=${url}\n})`;
   return { url, artifact, sha256: loaded, artifactSha256: sha(disk), bytes: Buffer.byteLength(source), matches: fromCheckout && (loaded === sha(disk) || relative === "extension.js" && loaded === sha(wrapped)) };
 }
@@ -116,9 +130,10 @@ export function validateScenario(spec) {
   if (!spec.preview?.text || !Array.isArray(spec.preview.steps) || !spec.preview.steps.length) throw new Error("Scenario needs preview.text and at least one preview interaction step");
   for (const d of spec.expectedDiagnostics) if (!["file", "message", "severity", "source"].every(k => typeof d[k] === "string")) throw new Error("Expected diagnostics need file, message, severity and source");
   for (const s of spec.preview.steps) if (!(s.selector || s.textButton) || !s.text) throw new Error("Each preview step needs a selector or textButton and resulting text");
+  if (spec.ending !== undefined && (typeof spec.ending?.badge !== "string" || typeof spec.ending?.restartText !== "string")) throw new Error("An ending check needs the badge text the last step ends on and the text Restart shows");
 }
 
-async function freePort() {
+export async function freePort() {
   const server = net.createServer();
   await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
   const port = server.address().port;
@@ -130,8 +145,6 @@ export async function command(page, title, id) {
   const deadline = Date.now() + 60000;
   for (;;) {
     await page.keyboard.press("Escape");
-    // Reopen the palette while extensions register their commands: an already
-    // open command list is a snapshot and does not gain late contributions.
     await page.locator(".part.statusbar").click({ position: { x: 200, y: 10 }, timeout: 10000 });
     await page.keyboard.press("F1");
     await page.locator(".quick-input-widget input").fill(">" + title);
@@ -146,19 +159,32 @@ export async function command(page, title, id) {
 export async function ensurePreviewVisible(page, reveal = () => command(page, "Sparkdown: Preview Game", "sparkdown.previewGame")) {
   const frame = page.locator("iframe.webview");
   const tab = page.getByRole("tab", { name: /^Game Preview/ }).first();
-  // Debugger navigation into an included script can cover the preview tab.
-  // Revealing the existing panel preserves its running game and context.
   if (await tab.getAttribute("aria-selected") !== "true" || !await frame.isVisible()) await reveal();
   return await tab.getAttribute("aria-selected") === "true" && await frame.isVisible();
 }
 
-// Runs in the webview's outer document. Its active frame owns the actual
-// extension content; never count hidden text or a mounted empty panel as ready.
+export function settledText(read, text) {
+  let last = null;
+  return async () => {
+    const state = await read();
+    const shown = state?.visible && !state.loading && (!state.playing || state.beatFinished) && state.text?.includes(text) ? state.text : null;
+    const steady = shown !== null && shown === last;
+    last = shown;
+    return steady ? state : null;
+  };
+}
+
 export function previewRead(step) {
   const frame = document.getElementById("active-frame");
   const d = frame?.contentDocument;
   if (!d?.querySelector("spark-web-player")) return null;
   const w = d.defaultView;
+  if (!w.__impowerDesktopDriver) {
+    const watch = w.__impowerDesktopDriver = { gameState: null };
+    w.addEventListener("jsonrpc", e => {
+      if (e.detail?.method === "preview/didChangeGameState") watch.gameState = e.detail.params;
+    });
+  }
   const visible = el => {
     if (!el || !el.getBoundingClientRect().width || !el.getBoundingClientRect().height) return false;
     for (let p = el; p; p = p.parentElement) {
@@ -167,14 +193,27 @@ export function previewRead(step) {
     }
     return true;
   };
+  const reachable = el => {
+    const box = el.getBoundingClientRect();
+    const top = d.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return !!top && el.contains(top);
+  };
   const leafText = [...d.querySelectorAll("#game span, #game .text")].filter(el => visible(el) && !el.querySelector("span, .text")).map(el => el.textContent).join("");
   let element;
   if (step?.selector) element = d.querySelector(step.selector);
-  if (step?.textButton) element = [...d.querySelectorAll(".choice, button, [role=button]")].find(el => visible(el) && el.textContent.trim() === step.textButton);
+  if (step?.textButton) element = [...d.querySelectorAll(".choice, button, [role=button]")].find(el => visible(el) && el.textContent.trim() === step.textButton && reachable(el));
   const box = element?.getBoundingClientRect();
+  const game = d.querySelector("#game")?.getBoundingClientRect();
+  const hit = game ? d.elementFromPoint(game.x + game.width / 2, game.y + game.height / 2) : null;
   return {
+    beatFinished: w.__impowerDesktopDriver.gameState?.shownBeatFinished === true,
+    center: hit ? { id: hit.id, tag: hit.tagName.toLowerCase(), inPlayer: !!hit.closest("#game-view, #game-ui") } : null,
     visible: visible(d.querySelector("spark-web-player")), text: leafText,
-    playing: d.querySelector("#play-button")?.style?.display === "none",
+    playing: d.querySelector("#run-button:not([data-loading])")?.textContent === "Stop" && !d.querySelector("#restart-button"),
+    loading: !!d.querySelector("#run-button[data-loading]"),
+    restart: visible(d.querySelector("#restart-button")),
+    runLabel: d.querySelector("#run-button")?.textContent ?? null,
+    ending: visible(d.querySelector("#ending-status")) && d.querySelector("#ending-status").getBoundingClientRect().right <= w.innerWidth ? d.querySelector("#ending-status").textContent : null,
     bodyText: d.body.innerText, bodyClass: d.body.className,
     target: box && visible(element) ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null,
     images: [...d.images].filter(visible).map(img => ({ src: img.src, width: img.getBoundingClientRect().width, height: img.getBoundingClientRect().height, loaded: img.complete && img.naturalWidth > 0 })),
@@ -190,7 +229,13 @@ export async function desktop(args) {
   const spec = readJson(path.resolve(opts["--scenario"] ?? path.join(here, "fixtures/desktop/scenario.json")));
   validateScenario(spec);
   if (!fs.statSync(project).isDirectory() || !fs.statSync(path.resolve(project, spec.file)).isFile()) throw new Error("Project or scenario script is missing");
-  const evidence = opts["--out"] ? path.resolve(opts["--out"]) : fs.mkdtempSync(path.join(os.tmpdir(), "impower-desktop-"));
+  const requestedEvidence = opts["--out"] ? path.resolve(opts["--out"]) : null;
+  const tempPrefix = path.resolve(os.tmpdir(), "impower-desktop-");
+  const projectedEvidence = requestedEvidence ?? `${tempPrefix}XXXXXX`;
+  if (process.platform === "win32" && path.join(projectedEvidence, languageServerLog).length > windowsProfileLogBudget) {
+    throw new Error(`Windows desktop profile logs need room under the ${windowsMaxPath}-character path limit. Use a shorter --out (at most ${windowsProfileLogBudget - languageServerLog.length - 1} characters after resolution): ${projectedEvidence}`);
+  }
+  const evidence = requestedEvidence ?? fs.mkdtempSync(tempPrefix);
   if (fs.existsSync(path.join(evidence, "scenario.json"))) throw new Error(`Evidence directory already used: ${evidence}`);
   fs.mkdirSync(evidence, { recursive: true });
   const report = { mode, project, file: spec.file, executable: path.resolve(opts["--code"]), evidence, failed: [], unavailable: [] };
@@ -255,7 +300,7 @@ export async function desktop(args) {
         } catch (error) {
           const current = await wire.send("Target.getTargets");
           if (current.targetInfos.some(t => t.targetId === target.targetId)) throw error;
-          targets.delete(target.targetId); // A short-lived worker ended during attachment.
+          targets.delete(target.targetId);
         }
       }
     };
@@ -273,8 +318,6 @@ export async function desktop(args) {
     if (mode === "f5") {
       await command(page, "View: Run and Debug", "workbench.view.debug");
       await page.getByText("Launch vscode-sparkdown", { exact: true }).waitFor({ timeout: 30000 });
-      // Invoke F5's command after command registration; an early synthetic
-      // key can be consumed while the Run and Debug view is still loading.
       await command(page, "Debug: Start Debugging", "workbench.action.debug.start");
       console.log("desktop: waiting for the F5 task and development host");
       page = await wait(async () => {
@@ -302,26 +345,53 @@ export async function desktop(args) {
       return result.result.value;
     };
     report.preview = { steps: [] };
-    const textVisible = async text => {
+    const textVisible = text => settledText(async () => {
       const state = await readPreview();
       report.preview.last = state;
-      return state?.visible && state.text?.includes(text) ? state : null;
-    };
-    await wait(() => textVisible(spec.preview.text), `Game Preview never displayed expected text: ${spec.preview.text}`);
+      return state;
+    }, text);
+    await wait(textVisible(spec.preview.text), `Game Preview never displayed expected text: ${spec.preview.text}`);
     await page.screenshot({ path: path.join(evidence, "preview.png") });
+    report.preview.center = (await readPreview())?.center ?? null;
     for (const step of spec.preview.steps) {
       const bounds = await page.locator("iframe.webview").boundingBox();
       if (bounds) await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
       const state = await wait(async () => { const s = await readPreview(step); return s?.target ? s : null; }, `Preview control unavailable: ${step.selector ?? step.textButton}`);
       const outer = await page.locator("iframe.webview").boundingBox();
       if (!outer) throw new Error("Preview iframe has no visible bounds");
-      if (step.selector === "#play-button") await page.screenshot({ path: path.join(evidence, "run-control.png") });
+      if (step.selector === "#run-button") await page.screenshot({ path: path.join(evidence, "run-control.png") });
       await page.mouse.click(outer.x + state.target.x, outer.y + state.target.y);
-      if (step.selector === "#play-button") await wait(async () => (await readPreview())?.playing, "RUN never entered playback");
+      if (step.selector === "#run-button" && state.restart) await wait(async () => { const s = await readPreview(); return s && !s.playing && !s.loading && !s.restart && s.runLabel === "Run" ? s : null; }, "Stop on the ended run never returned the preview to editing");
+      else if (step.selector === "#run-button") await wait(async () => (await readPreview())?.playing, "RUN never entered playback");
+      if (step.selector === "#restart-button") await wait(async () => { const s = await readPreview(); return s?.playing && !s.ending ? s : null; }, "Restart never replayed the run");
       if (step.textButton) await wait(async () => !(await readPreview(step))?.target, "Choice did not advance");
-      const after = await wait(() => textVisible(step.text), `Preview interaction never displayed: ${step.text}`);
+      const after = await wait(textVisible(step.text), `Preview interaction never displayed: ${step.text}`);
       report.preview.steps.push({ action: step.selector ?? step.textButton, after });
       await page.screenshot({ path: path.join(evidence, `preview-step-${report.preview.steps.length}.png`) });
+    }
+    if (spec.ending) {
+      report.ending = { badge: await wait(async () => (await readPreview())?.ending === spec.ending.badge ? spec.ending.badge : null, `Game Preview never showed the badge: ${spec.ending.badge}`) };
+      await page.screenshot({ path: path.join(evidence, "ending.png") });
+      await command(page, "View: Run and Debug", "workbench.view.debug");
+      report.ending.callStack = await wait(async () => {
+        const text = await page.locator(".pane-header").filter({ hasText: "Call Stack" }).first().innerText().catch(() => "");
+        return /paused on end/i.test(text) ? text : null;
+      }, "The Call Stack never showed the session paused on end");
+      await page.screenshot({ path: path.join(evidence, "ending-debug.png") });
+      await command(page, "Impower Driver: Verify Ending", "impower.driver.ending");
+      report.ending.session = await wait(() => readJson(path.join(evidence, "ending-report.json")), "Ending verification timed out");
+      report.failed.push(...report.ending.session.failed);
+      report.ending.restarted = await wait(async () => { const s = await readPreview(); return s?.playing && !s.ending && s.text?.includes(spec.ending.restartText) ? s : null; }, `Restart never replayed to: ${spec.ending.restartText}`);
+      report.ending.callStackAfterRestart = await wait(async () => {
+        const text = await page.locator(".pane-header").filter({ hasText: "Call Stack" }).first().innerText().catch(() => null);
+        return text != null && /paused on awaiting interaction/i.test(text) ? text : null;
+      }, "The Call Stack never showed the replay paused on awaiting interaction after Restart");
+      await page.screenshot({ path: path.join(evidence, "ending-restarted.png") });
+      await command(page, "Impower Driver: Stop After Ending", "impower.driver.endingStop");
+      report.ending.stop = await wait(() => readJson(path.join(evidence, "ending-stop-report.json")), "Stop verification timed out");
+      report.failed.push(...report.ending.stop.failed);
+      report.ending.stopped = await wait(async () => { const s = await readPreview(); return s && !s.playing && !s.loading && !s.ending ? s : null; }, "Stop never returned the preview to editing");
+      await page.screenshot({ path: path.join(evidence, "ending-stopped.png") });
     }
     if (spec.debug) {
       await command(page, "Impower Driver: Verify Debugger", "impower.driver.debug");
@@ -371,7 +441,6 @@ export async function desktop(args) {
         for (const [index, page] of browser.contexts().flatMap(c => c.pages()).entries()) await page.screenshot({ path: path.join(evidence, `final-${index}.png`), timeout: 5000 }).catch(() => {});
       }
     } catch (error) { report.failed.push(`Desktop evidence collection failed: ${error.message}`); }
-    // Evidence I/O failure must not bypass shutdown of the owned host.
     if (browser) await browser.close().catch(error => report.failed.push(`Desktop browser disconnect failed: ${error.message}`));
     try { wire?.close(); } catch (error) { report.failed.push(`Desktop observer disconnect failed: ${error.message}`); }
     if (child) {

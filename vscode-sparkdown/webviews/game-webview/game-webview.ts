@@ -8,19 +8,26 @@ import { GameResizedMessage } from "@impower/spark-engine/src/game/core/classes/
 import {
   SparkWebPlayerElement,
   setWorkspace,
+  whenControllerListening,
 } from "@impower/spark-web-player/src/index.js";
 import { installWorkspaceWorker } from "@impower/spark-web-player/src/main/workers/installWorkspaceWorker";
+import { ensureStylesheet } from "@impower/spark-web-player/src/utils/useStylesheet";
+import impowerUiCss from "../../../packages/spark-web-player/src/impower-ui.css?tw";
 import { previewedDocumentUri } from "./previewedDocumentUri";
 import { revealsPreview } from "./revealsPreview";
+import {
+  replayBeatShortcut,
+  systemMotionReport,
+} from "../../src/utils/gamePreviewWebview";
 
 console.log("running game-webview");
+
+ensureStylesheet(document, "spark-web-player-impower-ui-css", impowerUiCss);
 
 declare var acquireVsCodeApi: any;
 
 const vscode = acquireVsCodeApi();
 
-// What a panel vscode restores is handed. Starts from what was saved before,
-// so saving one field does not drop the other until it is reported again.
 const saved = vscode.getState();
 const state: {
   textDocument: { uri: string };
@@ -35,32 +42,28 @@ const connection = new WindowMessageConnection((message: any) =>
 );
 connection.listen();
 
-const workspaceState = installWorkspaceWorker(connection);
+const workspaceState = installWorkspaceWorker(
+  connection,
+  whenControllerListening(),
+);
 
 connection.addEventListener("message", async (e: MessageEvent) => {
   const message = e.data;
   if (isMessage(message)) {
-    // Forward protocol messages from vscode extension to window
     sendProtocolMessage(message);
   }
   const uri = previewedDocumentUri(message);
   if (uri) {
-    // Save the script the preview shows so a panel vscode restores resumes
-    // it (#1886)
     state.textDocument.uri = uri;
     vscode.setState(state);
   }
 });
 
-// Stays a raw bus listener (not the typed `onProtocolMessage` helper): it
-// relays every message bubbling up from the player (`e.target !== window`) to
-// the vscode extension, discriminating on target rather than message type.
 window.addEventListener(MessageProtocol.event, (e) => {
   if (e instanceof CustomEvent) {
     const message = e.detail;
     if (e.target !== window) {
       if (isMessage(message)) {
-        // Forward responses and notifications from player to vscode extension
         connection.postMessage(message);
       }
       if (revealsPreview(message)) {
@@ -68,22 +71,28 @@ window.addEventListener(MessageProtocol.event, (e) => {
       }
     }
     if (GameResizedMessage.type.isNotification(message)) {
-      // Save canvas height so it can be restored after vscode is shut down
-      const { height } = message.params;
-      state.canvasHeight = height;
-      vscode.setState(state);
+      const { height, fit } = message.params;
+      const canvasHeight = fit === "height" ? height : undefined;
+      if (canvasHeight !== state.canvasHeight) {
+        state.canvasHeight = canvasHeight;
+        vscode.setState(state);
+      }
     }
   }
 });
 
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const reportMotion = () =>
+  vscode.postMessage(systemMotionReport(reducedMotion.matches));
+reducedMotion.addEventListener("change", reportMotion);
+
 const load = async () => {
   setWorkspace(workspaceState.workspace);
-  // Post an empty message to let vscode know this webview's script has
-  // loaded, before the player is registered: the player announces itself
-  // once it has mounted, through this same channel, so the extension always
-  // hears this first and can let go of an initialization still under way
-  // for the webview this one replaced (#1874).
+  document
+    .querySelector("spark-web-player")
+    ?.setAttribute("replay-shortcut", replayBeatShortcut(navigator.userAgent));
   vscode.postMessage({});
+  reportMotion();
   await Promise.allSettled([SparkWebPlayerElement.register()]);
 };
 

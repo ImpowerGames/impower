@@ -1,18 +1,12 @@
-import * as chokidar from "chokidar";
 import * as esbuild from "esbuild";
 import fs from "fs";
 import path from "path";
+import { impowerUiBuildOptions } from "../impowerUiBuildOptions.mjs";
 
 const PRODUCTION = process.argv.includes("--production");
 const WATCH = process.argv.includes("--watch");
 
-/**
- * Honor Vite's `?raw` query in esbuild: resolve a `*?raw` import to the real
- * file in a dedicated namespace, then load its contents as a text string.
- * Gives esbuild parity with Vite/vitest (which support `?raw` natively) so the
- * same `import text from "./some.file?raw"` works in code bundled by either.
- * @type {import('esbuild').Plugin}
- */
+/** @type {import('esbuild').Plugin} */
 const rawPlugin = {
   name: "raw",
   setup(build) {
@@ -34,9 +28,6 @@ const rawPlugin = {
 
 const LOG_PREFIX =
   (WATCH ? "[watch] " : "") + `${path.basename(process.cwd())}: `;
-
-const SPARKDOWN_STRUCT_INSPECTOR_SRC_PATH =
-  "../../../packages/sparkdown-inspector/src";
 
 /** @type {import('esbuild').Plugin} **/
 const esbuildInlineWorkerPlugin = (extraConfig) => ({
@@ -105,28 +96,20 @@ const config = {
   target: "es2020",
   platform: "browser",
   format: "esm",
+  ...impowerUiBuildOptions,
   entryPoints: ["./inspector-webview.ts"],
   outfile: "../../out/webviews/inspector-webview.js",
   plugins: [rawPlugin, esbuildInlineWorkerPlugin(), esbuildProblemMatcher()],
+  metafile: WATCH,
 };
 
 async function main() {
   const ctx = await esbuild.context(config);
   if (WATCH) {
-    await ctx.watch();
-    chokidar
-      .watch(SPARKDOWN_STRUCT_INSPECTOR_SRC_PATH, {
-        ignoreInitial: true,
-        persistent: true,
-        depth: 99,
-      })
-      .on("all", async () => {
-        console.log(
-          LOG_PREFIX +
-            `detected change in ${SPARKDOWN_STRUCT_INSPECTOR_SRC_PATH}, rebuilding...`,
-        );
-        await ctx.rebuild();
-      });
+    const { watchBuild } = await import("../../../scripts/esbuild-watch.mjs");
+    await watchBuild(ctx, {
+      onError: (e) => console.error(LOG_PREFIX + "rebuild failed:", e?.message ?? e),
+    });
   } else {
     await ctx.rebuild();
     await ctx.dispose();

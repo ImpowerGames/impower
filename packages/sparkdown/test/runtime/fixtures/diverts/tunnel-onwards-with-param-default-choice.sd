@@ -1,0 +1,17 @@
+scene start
+  -> main
+end
+scene main
+  -> tunnel ->
+
+end
+scene tunnel
+  choose
+    * ->-> elsewhere(8)
+  end
+
+end
+scene elsewhere(x)
+  {x}
+  done
+end

@@ -8,7 +8,7 @@ import {
   tapResolution,
 } from "./ResolutionTap";
 import { ConstantDeclaration } from "./Declaration/ConstantDeclaration";
-import type { ErrorHandler } from "../../../../runtime/Error";
+import type { DiagnosticDetail, ErrorHandler } from "../../../../compiler/types/Error";
 import { ErrorType } from "../ErrorType";
 import { ExternalDeclaration } from "./Declaration/ExternalDeclaration";
 import { FlowBase } from "./Flow/FlowBase";
@@ -19,17 +19,18 @@ import { StructDefinition } from "./Struct/StructDefinition";
 import { ParsedObject } from "./Object";
 import { SymbolType } from "./SymbolType";
 import { Text } from "./Text";
-import { StructDefinition as RuntimeStructDefinition } from "../../../../runtime/StructDefinition";
+import { StructDefinition as RuntimeStructDefinition } from "../../../../program/StructDefinition";
 import { Identifier } from "./Identifier";
-import { asOrNull } from "../../../../runtime/TypeAssertion";
+import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import { ClosestFlowBase } from "./Flow/ClosestFlowBase";
 import { FunctionCall } from "./FunctionCall";
 import { Path } from "./Path";
 import { StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
 import { VariableAssignment } from "./Variable/VariableAssignment";
-import { DebugMetadata } from "../../../../runtime/DebugMetadata";
+import { DebugMetadata } from "../../../../compiler/diagnostics/DebugMetadata";
 import { Stitch } from "./Stitch";
-import { RESERVED } from "../../../../compiler/typecheck/LuauUnitNodes";
+import { RESERVED } from "../../../../compiler/typecheck/bridge/LuauUnitNodes";
+import { ClosureExpression } from "./Expression/ClosureExpression";
 import { ObjectExpression } from "./Expression/ObjectExpression";
 import { VariableReference } from "./Variable/VariableReference";
 
@@ -228,9 +229,10 @@ export class Story extends FlowBase {
    *  captures every `-> name` divert as a variable divert, exactly as the
    *  real global does in a seeded compile, so a name that is not a runtime
    *  global would make a same-named scene unreachable. The compiler reports
-   *  each divert so captured, and each top-level scene or function that
-   *  shares a real global's name
-   *  (SparkdownCompiler.reportBuiltinGlobalCollisions). */
+   *  each divert so captured and each function of a `.luau` file that shares
+   *  a real global's name (SparkdownCompiler.reportBuiltinGlobalCollisions),
+   *  and each top-level scene, function or branch outside a scene that does
+   *  (validators/script/builtinGlobalNames). */
   public DeclareBuiltinGlobals(names: Iterable<string>): void {
     const declared = new Set<string>();
     for (const name of names) {
@@ -556,6 +558,7 @@ export class Story extends FlowBase {
             if (
               prop.expression &&
               !(prop.expression instanceof ObjectExpression) &&
+              !(prop.expression instanceof ClosureExpression) &&
               !(prop.expression instanceof VariableReference)
             ) {
               const variableIdentifier = new Identifier(
@@ -821,6 +824,7 @@ export class Story extends FlowBase {
     // Node that raised the diagnostic (see `ParsedObject.Error`). Defaults to
     // `source` for the direct callers that don't bubble through a parent.
     raiser?: ParsedObject,
+    detail?: DiagnosticDetail,
   ) => {
     let errorType: ErrorType = isWarning ? ErrorType.Warning : ErrorType.Error;
 
@@ -828,10 +832,15 @@ export class Story extends FlowBase {
     this._hadWarning = errorType === ErrorType.Warning;
 
     if (this._errorHandler !== null) {
-      const hidden =
-        source instanceof ParsedObject && locatedOnlyByEnclosingFlow(source);
-      const reportedAt =
+      const sourcePosition =
         source instanceof DebugMetadata ? source : source?.debugMetadata;
+      const located = sourcePosition
+        ? source instanceof ParsedObject
+          ? source
+          : null
+        : (raiser ?? null);
+      const hidden = !!located && locatedOnlyByEnclosingFlow(located);
+      const reportedAt = sourcePosition ?? raiser?.debugMetadata;
       resolutionTap()?.diagnostic(
         raiser ?? null,
         message,
@@ -839,8 +848,9 @@ export class Story extends FlowBase {
         !!isWarning,
         hidden ? null : (reportedAt ?? null),
         true,
+        detail,
       );
-      if (source instanceof ParsedObject && hidden) {
+      if (hidden) {
         // The only position this diagnostic has is the declaration of the
         // flow around it, which does not point at what it reports, so it is
         // not passed to the handler. It is logged the way the compiler's
@@ -848,7 +858,7 @@ export class Story extends FlowBase {
         // the 0-based position it would have had, so tests and maintainers
         // can still find it. It also still counts above: it sets `hadError`
         // or `hadWarning`.
-        const position = source.debugMetadata;
+        const position = reportedAt;
         console.warn(
           "HIDDEN",
           message,
@@ -872,7 +882,7 @@ export class Story extends FlowBase {
             endCharacterNumber: debugMetadata.endCharacterNumber,
           }
         : null;
-      this._errorHandler(message, errorType, metadata);
+      this._errorHandler(message, errorType, metadata, detail ?? null);
     } else {
       let sb = "";
       if (source instanceof AuthorWarning) {
@@ -1026,6 +1036,7 @@ export class Story extends FlowBase {
           if (
             symbolType === SymbolType.Temp ||
             symbolType === SymbolType.Arg ||
+            symbolType === SymbolType.Struct ||
             (obj instanceof FlowBase && !obj.isFunction)
           ) {
             continue;
@@ -1109,7 +1120,7 @@ export class Story extends FlowBase {
         }
         // A project OVERRIDING a builtin of the SAME type. The incumbent came
         // from the source-injected builtins prelude, which exists to be
-        // overridden — so this is the intended `define slate_80 as color` /
+        // overridden — so this is the intended `define slate80 as color` /
         // `define ui as config` re-theme, not a collision. The struct registry
         // is a SECOND collision check, independent of the declaration one in
         // FlowBase.AddNewVariableDeclaration; both have to agree or an override
@@ -1123,6 +1134,11 @@ export class Story extends FlowBase {
         // depending on registration order, so compare provenance rather than
         // assuming the builtin is the one already registered.
         if (fromPrelude(value) !== fromPrelude(obj)) {
+          continue;
+        }
+        const refused = (o: any): boolean =>
+          Boolean(o?.isRefusedAsDuplicate ?? o?.variableAssignment?.isRefusedAsDuplicate);
+        if (refused(value) || refused(obj)) {
           continue;
         }
         this.NameConflictError(obj, identifier, value.identifier || value);

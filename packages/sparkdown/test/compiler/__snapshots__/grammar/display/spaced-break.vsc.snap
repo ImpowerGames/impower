@@ -1,0 +1,141 @@
+text.source.sparkdown [0..184]
+ ├─ keyword.control.scene.sd [0..5]: "scene"
+ ├─ punctuation.whitespace.required.sd [5..6]: " "
+ ├─ keyword.control.section.sd [6..11]: "start"
+ ├─ Newline [11..12]: "\n"
+ ├─ string.display.dialogue.inline.sd [12..30]
+ │   ├─ punctuation.whitespace.optional.sd [12..14]: "  "
+ │   ├─ entity.name.type.dialogue.character.name.sd [14..18]
+ │   │   └─ markup.raw.text.sd [14..18]: "HERO"
+ │   ├─ meta.template.expression.operator.colon.sd [18..19]: ":"
+ │   ├─ punctuation.whitespace.required.sd [19..20]: " "
+ │   ├─ string.display.text.chunk.sd [20..23]
+ │   │   ├─ markup.raw.text.sd [20..22]: "Hi"
+ │   │   └─ markup.raw.punctuation.sd [22..23]: "."
+ │   ├─ meta.break.sd [23..26]
+ │   │   └─ keyword.other.break.sd [23..26]: " > "
+ │   └─ string.display.text.chunk.sd [26..30]
+ │       ├─ markup.raw.text.sd [26..29]: "Bye"
+ │       └─ markup.raw.punctuation.sd [29..30]: "."
+ ├─ Newline [30..31]: "\n"
+ ├─ string.display.dialogue.inline.sd [31..44]
+ │   ├─ punctuation.whitespace.optional.sd [31..33]: "  "
+ │   ├─ entity.name.type.dialogue.character.name.sd [33..37]
+ │   │   └─ markup.raw.text.sd [33..37]: "HERO"
+ │   ├─ meta.template.expression.operator.colon.sd [37..38]: ":"
+ │   ├─ punctuation.whitespace.required.sd [38..39]: " "
+ │   ├─ string.display.text.chunk.sd [39..42]
+ │   │   ├─ markup.raw.text.sd [39..41]: "Hi"
+ │   │   └─ markup.raw.punctuation.sd [41..42]: "."
+ │   └─ meta.break.sd [42..44]
+ │       └─ keyword.other.break.sd [42..44]: " >"
+ ├─ Newline [44..45]: "\n"
+ ├─ punctuation.whitespace.optional.sd [45..47]: "  "
+ ├─ meta.break.sd [47..48]
+ │   └─ keyword.other.break.sd [47..48]: ">"
+ ├─ Newline [48..49]: "\n"
+ ├─ punctuation.whitespace.optional.sd [49..51]: "  "
+ ├─ meta.break.sd [51..53]
+ │   └─ keyword.other.break.sd [51..53]: "> "
+ ├─ string.display.text.chunk.sd [53..58]
+ │   └─ markup.raw.text.sd [53..58]: "Hello"
+ ├─ Newline [58..59]: "\n"
+ ├─ punctuation.whitespace.optional.sd [59..61]: "  "
+ ├─ string.display.text.chunk.sd [61..75]
+ │   └─ meta.image.sd [61..75]
+ │       ├─ keyword.operator.expression.begin.image.sd [61..63]: "[["
+ │       ├─ variable.other.constant.asset.file.sd [63..72]: "cg_sunset"
+ │       ├─ keyword.operator.expression.end.image.sd [72..74]: "]]"
+ │       └─ punctuation.whitespace.optional.sd [74..75]: " "
+ ├─ meta.break.sd [75..76]
+ │   └─ keyword.other.break.sd [75..76]: ">"
+ ├─ Newline [76..77]: "\n"
+ ├─ punctuation.whitespace.optional.sd [77..79]: "  "
+ ├─ string.display.text.chunk.sd [79..85]
+ │   ├─ markup.raw.text.sd [79..80]: "A"
+ │   ├─ markup.raw.space.sd [80..81]: " "
+ │   ├─ constant.character.escape.sd [81..82]: "\\"
+ │   ├─ markup.raw.text.sd [82..83]: ">"
+ │   ├─ markup.raw.space.sd [83..84]: " "
+ │   └─ markup.raw.text.sd [84..85]: "B"
+ ├─ Newline [85..86]: "\n"
+ ├─ string.display.title.inline.sd [86..96]
+ │   ├─ punctuation.whitespace.optional.sd [86..88]: "  "
+ │   ├─ punctuation.title.mark.sd [88..89]: "^"
+ │   ├─ meta.template.expression.operator.colon.sd [89..90]: ":"
+ │   ├─ punctuation.whitespace.required.sd [90..91]: " "
+ │   ├─ string.display.text.chunk.sd [91..92]
+ │   │   └─ markup.raw.text.sd [91..92]: "C"
+ │   ├─ meta.break.sd [92..95]
+ │   │   └─ keyword.other.break.sd [92..95]: " > "
+ │   └─ string.display.text.chunk.sd [95..96]
+ │       └─ markup.raw.text.sd [95..96]: "D"
+ ├─ Newline [96..97]: "\n"
+ ├─ string.display.heading.inline.sd [97..107]
+ │   ├─ punctuation.whitespace.optional.sd [97..99]: "  "
+ │   ├─ punctuation.heading.mark.sd [99..100]: "$"
+ │   ├─ meta.template.expression.operator.colon.sd [100..101]: ":"
+ │   ├─ punctuation.whitespace.required.sd [101..102]: " "
+ │   ├─ string.display.text.chunk.sd [102..103]
+ │   │   └─ markup.raw.text.sd [102..103]: "E"
+ │   ├─ meta.break.sd [103..106]
+ │   │   └─ keyword.other.break.sd [103..106]: " > "
+ │   └─ string.display.text.chunk.sd [106..107]
+ │       └─ markup.raw.text.sd [106..107]: "F"
+ ├─ Newline [107..108]: "\n"
+ ├─ string.display.transitional.inline.sd [108..118]
+ │   ├─ punctuation.whitespace.optional.sd [108..110]: "  "
+ │   ├─ punctuation.transitional.mark.sd [110..111]: "%"
+ │   ├─ meta.template.expression.operator.colon.sd [111..112]: ":"
+ │   ├─ punctuation.whitespace.required.sd [112..113]: " "
+ │   ├─ string.display.text.chunk.sd [113..114]
+ │   │   └─ markup.raw.text.sd [113..114]: "G"
+ │   ├─ meta.break.sd [114..117]
+ │   │   └─ keyword.other.break.sd [114..117]: " > "
+ │   └─ string.display.text.chunk.sd [117..118]
+ │       └─ markup.raw.text.sd [117..118]: "H"
+ ├─ Newline [118..119]: "\n"
+ ├─ string.display.write.inline.sd [119..138]
+ │   ├─ punctuation.whitespace.optional.sd [119..121]: "  "
+ │   ├─ keyword.action.mark.sd [121..122]: "@"
+ │   ├─ punctuation.whitespace.optional.sd [122..123]: " "
+ │   ├─ variable.other.property.write.target.sd [123..131]: "portrait"
+ │   ├─ meta.template.expression.operator.colon.sd [131..132]: ":"
+ │   ├─ punctuation.whitespace.required.sd [132..133]: " "
+ │   ├─ string.display.text.chunk.sd [133..134]
+ │   │   └─ markup.raw.text.sd [133..134]: "I"
+ │   ├─ meta.break.sd [134..137]
+ │   │   └─ keyword.other.break.sd [134..137]: " > "
+ │   └─ string.display.text.chunk.sd [137..138]
+ │       └─ markup.raw.text.sd [137..138]: "J"
+ ├─ Newline [138..139]: "\n"
+ ├─ string.display.dialogue.block.sd [139..146]
+ │   ├─ punctuation.whitespace.optional.sd [139..141]: "  "
+ │   ├─ entity.name.type.dialogue.character.name.sd [141..145]
+ │   │   └─ markup.raw.text.sd [141..145]: "HERO"
+ │   └─ meta.template.expression.operator.colon.sd [145..146]: ":"
+ ├─ Newline [146..147]: "\n"
+ ├─ string.display.dialogue.block.sd [147..162]
+ │   ├─ punctuation.whitespace.optional.sd [147..151]: "    "
+ │   ├─ string.display.text.chunk.sd [151..155]
+ │   │   ├─ markup.raw.text.sd [151..154]: "One"
+ │   │   └─ markup.raw.punctuation.sd [154..155]: "."
+ │   ├─ meta.break.sd [155..158]
+ │   │   └─ keyword.other.break.sd [155..158]: " > "
+ │   └─ string.display.text.chunk.sd [158..162]
+ │       ├─ markup.raw.text.sd [158..161]: "Two"
+ │       └─ markup.raw.punctuation.sd [161..162]: "."
+ ├─ Newline [162..163]: "\n"
+ ├─ string.display.dialogue.block.sd [163..168]
+ │   ├─ punctuation.whitespace.optional.sd [163..167]: "    "
+ │   └─ meta.break.sd [167..168]
+ │       └─ keyword.other.break.sd [167..168]: ">"
+ ├─ Newline [168..169]: "\n"
+ ├─ string.display.dialogue.block.sd [169..179]
+ │   ├─ punctuation.whitespace.optional.sd [169..173]: "    "
+ │   └─ string.display.text.chunk.sd [173..179]
+ │       ├─ markup.raw.text.sd [173..178]: "Three"
+ │       └─ markup.raw.punctuation.sd [178..179]: "."
+ ├─ Newline [179..180]: "\n"
+ ├─ keyword.control.end.luau [180..183]: "end"
+ └─ Newline [183..184]: "\n"

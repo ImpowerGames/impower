@@ -7,26 +7,28 @@ Every issue follows a template under `.agents/templates/issues/` and every pull 
 | Bug (wrong behavior, crash, hang, regression)   | `.agents/templates/issues/bug_report.md`      |
 | Feature (new functionality or changed behavior) | `.agents/templates/issues/feature_request.md` |
 | Task (refactor, tooling, perf, docs, follow-up) | `.agents/templates/issues/task.md`            |
+| Maintainer decision (filed by ask-maintainer)   | `.agents/templates/issues/maintainer_decision.md` |
+| Maintainer task (filed by ask-maintainer)       | `.agents/templates/issues/maintainer_task.md` |
 | Pull request                                    | `.github/PULL_REQUEST_TEMPLATE.md`            |
 | PR report (once the cutover switch is on)       | `.agents/templates/pr-report.md`              |
 
-Until the cutover below, the public issue form under `.github/ISSUE_TEMPLATE/` serves identical copies of the three issue templates; edit a template under `.agents/templates/issues/` and mirror it there, which `.agents/templates/templates.test.mjs` checks. At the cutover the public form changes to the human-facing bug report and feature request under `.agents/templates/public/`, and the pull request template to the shrunk one staged there as `PULL_REQUEST_TEMPLATE.md`.
+A maintainer request is never filed by hand: [ask-maintainer](../ask-maintainer/SKILL.md)'s tool builds its body from the template and refuses an incomplete one. Until the cutover below, the public issue form under `.github/ISSUE_TEMPLATE/` serves identical copies of the Bug, Feature and Task templates; edit a template under `.agents/templates/issues/` and mirror it there, which `.agents/test/templates/templates.test.mjs` checks. At the cutover the public form changes to the human-facing bug report and feature request under `.agents/templates/public/`, and the pull request template to the shrunk one staged there as `PULL_REQUEST_TEMPLATE.md`.
 
 ## The tickets repository
 
-Tickets (issues, their comments, fields, dependencies and the feedback inbox) live in the tickets repository; code, CI and pull requests always live in the code repository. `.agents/repos.json` names both and holds a cutover switch. While the switch is off, the tickets repository is the code repository; once the cutover commit turns it on, tickets live in the internal repository that file names. `node .agents/repos.mjs tickets` prints the tickets repository for the switch as committed, and `node .agents/repos.mjs inbox` the feedback inbox number. Scripts read the same values.
+Tickets (issues, their comments, fields, dependencies and the feedback inbox) live in the tickets repository; code, CI and pull requests always live in the code repository. `.agents/repos.json` names both and holds a cutover switch. While the switch is off, the tickets repository is the code repository; once the cutover commit turns it on, tickets live in the internal repository that file names. `node .agents/repos.mjs tickets` prints the tickets repository for the switch as committed, `node .agents/repos.mjs inbox` the feedback inbox number, `node .agents/repos.mjs flakes` the standing Test Flakes umbrella number (#3741), and `node .agents/repos.mjs flake-label` the dedicated flake label (`test: flake`). Scripts read the same values.
 
 Commands in the skills write `<tickets>` for that slug and `<inbox>` for the inbox number: substitute the printed value literally, not through a shell substitution, which the typed-issue guard cannot read. Give every `gh issue` command `-R <tickets>`, and read tickets through `gh issue -R <tickets>` or the REST API (`gh api repos/<tickets>/issues/N`), never `gh api graphql`, which the guard refuses for ticket reads once the switch is on. A `#N` written inside a ticket names a ticket; written in a pull request body after the cutover it names a pull request.
 
 ### The review thread
 
-A pull request's review conversation lives on its review thread: the round state, every reviewer report (including one posted on a reviewer's behalf), the adjudications, the notes that explain `gh pr ready --undo`, the outstanding-work statement and the PR report below. While the switch is off, the review thread is the pull request itself, number `P` in the code repository. Once it is on, it is the internal ticket the pull request resolves, or the umbrella of several, and nothing is posted on the public pull request: `gh pr ready` and `gh pr ready --undo` still run there, with no comment. `reviewThread` in `.agents/repos.mjs` resolves it for the scripts.
+A pull request's review conversation lives on its review thread: the round state, every reviewer report (including one posted on a reviewer's behalf), the adjudications, the notes that explain each return to draft (`gh pr ready --undo`) and dismissed approval, the outstanding-work statement and the PR report below. While the switch is off, the review thread is the pull request itself, number `P` in the code repository. Once it is on, it is the internal ticket the pull request resolves, or the umbrella of several, and nothing is posted on the public pull request: `gh pr ready` and `gh pr ready --undo` still run there, with no comment. `reviewThread` in `.agents/repos.mjs` resolves it for the scripts.
 
 Commands write `<T>` for the thread's number: `P` while the switch is off, the internal ticket's number once it is on. Its repository is always `<tickets>`:
 
 ```sh
 gh issue comment <T> -R <tickets> --body-file comment.md                                                        # post; prints the comment's URL, ending in its id
-gh api repos/<tickets>/issues/<T>/comments --paginate --jq '.[] | [.id, (.body | split("\n")[0])] | @tsv'    # list ids and first lines
+gh api repos/<tickets>/issues/<T>/comments --paginate --jq '.[] | [.id, ((.body // ([]|implode)) | split([10]|implode)[0] | rtrimstr([13]|implode))] | @tsv'    # list ids and first lines
 gh api repos/<tickets>/issues/comments/<id> --jq .body                                                         # read one back by id
 ```
 
@@ -46,9 +48,36 @@ gh api -X POST repos/<tickets>/issues -f title="<title>" -F body=@ticket.md -f t
 
 The shared typed-issue guard in `.agents/hooks/typed-issue-hook.mjs` refuses untyped issue creation through direct CLI and REST calls and refuses GraphQL createIssue mutations. Harness hook definitions invoke the same policy; see `../RUNNERS.md` for activation and coverage. The guard reads command text statically: an endpoint or method built from a shell variable, an alias or a wrapper script is outside its coverage. The typed-creation rule applies even when hooks are unavailable or not trusted.
 
-Keep every heading, write "None", "Unknown", or "Not applicable" with a short reason under one you cannot fill, tick only the issue template's checkbox items you actually did, fill in the pull request template's Type of change and Checklist lines as plain text rather than checkboxes, and strip the HTML comments before filing. After filing, read the artifact back (`gh issue view N -R <tickets> --json body`, `gh pr view N --json body`).
+Keep every heading, write "None", "Unknown", or "Not applicable" with a short reason under one you cannot fill, tick only the issue template's checkbox items you actually did, fill in the pull request template's Type of change and Checklist lines as plain text rather than checkboxes, and strip the HTML comments before filing. A maintainer request keeps its last line, the hidden `<!-- maintainer-request {...} -->` data line its tool writes and reads back; stripping the template's comments never removes it. After filing, read the artifact back (`gh issue view N -R <tickets> --json body`, `gh pr view N --json body`).
 
-A pull request that resolves an issue must carry a closing reference in its body (the template's line under Summary): `Closes #N` while the cutover switch is off, and `Closes <tickets>#N` once it is on, since a bare `#N` in the code repository then names a pull request. GitHub closes the issue on merge only when a closing keyword and the reference appear together in the body; the issue number in the title is a mention and closes nothing. The "Check Linked Issue" workflow reads the switch and fails any pull request whose body has neither a closing reference (once the switch is on, at least one to the tickets repository; a bare `#N` passes only beside one) nor the sentence "No linked issue."; the check is `.github/scripts/check-linked-issue.mjs`, runnable locally with `PR_BODY="$(cat pr-body.md)" node .github/scripts/check-linked-issue.mjs`.
+A pull request that resolves an issue must carry a closing reference in its body (the template's line under Summary): `Closes #N` while the cutover switch is off, and `Closes <tickets>#N` once it is on, since a bare `#N` in the code repository then names a pull request. GitHub closes the issue on merge only when a closing keyword and the reference appear together in the body; the issue number in the title is a mention and closes nothing. To add a closing line after the pull request has opened, write the whole new body to a file with an editor capability, run `gh pr edit <P> -R <code repo> --body-file <file>`, and read the body back with `gh pr view <P> -R <code repo> --json body`; the public-repository guard permits `--title`, `--body` and `--body-file` edits. The PR's writer makes the edit while it holds the PR, and an orchestrate-issues coordinator makes it once the writer is released. The "Check Linked Issue" workflow reads the switch and fails any pull request whose body has neither a closing reference (once the switch is on, at least one to the tickets repository; a bare `#N` passes only beside one) nor the sentence "No linked issue."; the check is `.github/scripts/check-linked-issue.mjs`, runnable locally with `PR_BODY="$(cat pr-body.md)" node .github/scripts/check-linked-issue.mjs`.
+
+## Place a filed ticket
+
+A Bug or Task, other than a maintainer request (below), is fully filed only when it has an open parent whose Scope covers it, carries that parent's milestone, and both are read back from the tracker. Every filing route finishes this step before it reports the ticket filed; a reused open issue that already has a parent keeps it. Pick an open parent from the tracker: the Feature or umbrella that owns the area, or the standing umbrellas for flaky tests (#3741, `node .agents/repos.mjs flakes`, with label `test: flake`), tooling defects (#1243), tooling maintenance (#1259), missing checks (#1260) and skill-process feedback (`<inbox>`). An orchestrate-issues coordinator that files or triages during its run places the ticket through its [triage](../orchestrate-issues/references/writer-reports.md#tickets-filed-during-the-run), which ends in the same read-back.
+
+```sh
+gh api repos/<tickets>/issues/<parent> --jq .state                                       # confirm the parent is open
+gh api repos/<tickets>/issues/<N> --jq .id                                                # the database id, not the #number
+gh api -X POST repos/<tickets>/issues/<parent>/sub_issues -F sub_issue_id=<id>          # attach
+gh api repos/<tickets>/issues/<parent> --jq .milestone.number                            # the parent's milestone
+gh api -X PATCH repos/<tickets>/issues/<N> -F milestone=<number>                         # copy it
+gh api repos/<tickets>/issues/<N>/parent --jq .number                                    # read back the parent
+gh api repos/<tickets>/issues/<N> --jq .milestone.number                                 # read back the milestone
+```
+
+The parent read-back answers `No parent issue found (HTTP 404)` when the attach did not land. Then append a line to the parent's Scope, `Added on <date> from <where it was found>: #<N> (<summary>)`, through an editor-authored body file, and read the parent's body back. A parent with no milestone gives none to copy; say so in the report. Never attach a ticket under a closed parent or reopen a closed umbrella to place one. When no open issue's Scope covers the ticket, report the ticket as filed without a parent and name the missing placement for the maintainer rather than claiming it fully filed.
+
+A maintainer request (label `maintainer: decision` or `maintainer: task`, filed by [ask-maintainer](../ask-maintainer/SKILL.md)) is the stated exception: it takes no parent, no milestone and no project entry, because a sub-issue would be planned as work to hand to a writer. Its tool sets its Priority to `Urgent` while it holds up tickets (clearing it when a decision's fallback goes ahead without the maintainer or when a request is withdrawn) and links it to each ticket it holds up with a `blocked_by` dependency instead, and that link is its placement.
+
+A root Feature filed by `file-feature` has no parent: it needs a milestone, set with the same PATCH call and read back, and the filing agent adds it to the project board itself. Any agent may add any ticket to a project. Project membership follows the parent link, so a sub-issue is normally on its parent's board already; when its timeline shows no `added_to_project_v2` event, add it the same way as a root ticket.
+
+```sh
+gh project list --owner ImpowerGames                                                      # find the project number
+gh project item-add <project-number> --owner ImpowerGames --url https://github.com/<tickets-owner>/<tickets-repo>/issues/<N>
+```
+
+These calls need the `project` scope. When `gh` answers that the scope is missing, run `gh auth refresh --hostname github.com --scopes project` once and complete the browser authorization (an interactive step: stop and ask the maintainer to do it, then continue); never report the board step as impossible or leave it to the maintainer.
 
 ## Multi-line bodies for `gh` and `git` (silent-corruption footgun)
 

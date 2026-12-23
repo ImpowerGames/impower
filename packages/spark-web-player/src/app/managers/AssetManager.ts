@@ -2,6 +2,7 @@ import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/Noti
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import { AssetsProgressMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/AssetsProgressMessage";
 import { ConfigureAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ConfigureAssetsMessage";
+import { GiveUpAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/GiveUpAssetsMessage";
 import { LoadAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/LoadAssetsMessage";
 import { PrefetchAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/PrefetchAssetsMessage";
 import { ReleaseAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ReleaseAssetsMessage";
@@ -9,21 +10,11 @@ import { type AssetsProgressParams } from "../../../../spark-engine/src/game/mod
 import { AssetCache } from "../assets/AssetCache";
 import { createDomAssetCacheDeps } from "../assets/domAssetCacheDeps";
 import { Manager } from "../Manager";
-import { pendingBeatImageSrcs } from "./UIManager";
+import { pendingBatchImageSrcs } from "./UIManager";
 
-/**
- * The page's side of the asset protocol (docs/engine/asset-preloading-spec.md).
- *
- * The engine decides what to load, in what order, pinned under which pin, and
- * what to wait for; this manager hands those decisions to the shared
- * `AssetCache`, answers every `assets/load` (an unanswered request would hang
- * the engine's wait), reports progress back, and tells the cache what the page
- * itself keeps alive: the images in the overlay and the audio that is playing.
- */
 export default class AssetManager extends Manager {
   protected _cache?: AssetCache;
 
-  /** Pins this manager has been asked to hold, released on dispose. */
   protected _pins = new Set<string>();
 
   protected _unsubscribe?: () => void;
@@ -34,8 +25,6 @@ export default class AssetManager extends Manager {
 
   protected _exposedProbe?: () => unknown;
 
-  /** What this manager installed on the shared cache, so dispose withdraws
-   *  exactly that and never a successor's. */
   protected _derivedPinsProvider?: () => Iterable<string>;
 
   protected _audioDecoder?: (
@@ -63,11 +52,6 @@ export default class AssetManager extends Manager {
     this.exposeProbe();
   }
 
-  /** What the page keeps alive on its own: every layer of every image in
-   *  the overlay, every video in it, and every audio player that is playing.
-   *  A displayed image paints all its layers through its span's background,
-   *  and only the first layer has an element, so the layers come from the
-   *  srcs the write that built the span resolved (`__sdSrcs`). */
   derivedPins(): Set<string> {
     const keys = new Set<string>();
     const overlay = this.app.overlay;
@@ -96,9 +80,40 @@ export default class AssetManager extends Manager {
           keys.add(src);
         }
       }
+      if (this._cache?.hasResidentFonts()) {
+        const view = overlay.ownerDocument?.defaultView;
+        if (view) {
+          const families = new Set<string>();
+          const recordFont = (el: Element) => {
+            const family = view.getComputedStyle(el).fontFamily;
+            if (!family) {
+              return;
+            }
+            for (const part of family.split(",")) {
+              const cleaned = part.trim().replace(/^["']|["']$/g, "");
+              if (cleaned) {
+                families.add(cleaned);
+              }
+            }
+          };
+          recordFont(overlay);
+          for (const el of Array.from(overlay.querySelectorAll("*"))) {
+            const tag = el.tagName.toUpperCase();
+            if (tag === "STYLE" || tag === "SCRIPT") {
+              continue;
+            }
+            if (tag === "SPAN" && !el.className && !el.getAttribute("style")) {
+              continue;
+            }
+            recordFont(el);
+          }
+          for (const key of this._cache.residentFontKeysFor(families)) {
+            keys.add(key);
+          }
+        }
+      }
     }
-    // A beat waiting for its commit paints its images in no layer yet.
-    for (const src of pendingBeatImageSrcs(overlay)) {
+    for (const src of pendingBatchImageSrcs(overlay)) {
       keys.add(src);
     }
     for (const key of this.app.audio?.playingKeys?.() ?? []) {
@@ -108,8 +123,6 @@ export default class AssetManager extends Manager {
   }
 
   protected queueProgress(params: AssetsProgressParams): void {
-    // Coalesce per pin per turn: a burst of settlements becomes one
-    // notification per pin.
     this._pendingProgress.set(params.pin, params);
     if (this._flushScheduled) {
       return;
@@ -125,18 +138,12 @@ export default class AssetManager extends Manager {
     });
   }
 
-  /** `window.__assetCache()` reports what is resident, like `__audioProbe`:
-   *  a plain global, so anyone at a console can ask without finding a
-   *  setting first. */
   protected exposeProbe(): void {
     if (typeof window === "undefined") {
       return;
     }
     this._exposedProbe = () => this.cache.stats();
     (window as any).__assetCache = this._exposedProbe;
-    // The application and cache behind the stats, for a console that needs
-    // to poke at the live page (same audience as `__audioProbe`). Neither
-    // reaches into the game, so this works wherever the game runs.
     (window as any).__assetProbe = () => ({ app: this.app, cache: this.cache });
   }
 
@@ -145,9 +152,17 @@ export default class AssetManager extends Manager {
       this.cache.configure({
         predictBytes: msg.params.predictBytes,
         loadBytes: msg.params.loadBytes,
+        trimLayers: msg.params.trimLayers,
       });
     } else if (PrefetchAssetsMessage.type.isNotification(msg)) {
-      this.cache.prefetch(msg.params.items, msg.params.priority);
+      const { items, priority, replace, lines, more } = msg.params;
+      if (replace === undefined) {
+        this.cache.prefetch(items, priority);
+      } else {
+        this.cache.predict(items, priority, replace, lines, more);
+      }
+    } else if (GiveUpAssetsMessage.type.isNotification(msg)) {
+      this.cache.giveUp(msg.params.pin);
     } else if (ReleaseAssetsMessage.type.isNotification(msg)) {
       for (const pin of msg.params.pins) {
         this._pins.delete(pin);
@@ -167,20 +182,15 @@ export default class AssetManager extends Manager {
   }
 
   override onDispose(): void {
-    // Unpin without dropping: the cache outlives this application (STOP then
-    // PLAY must not re-fetch), and the next one re-pins what it needs.
     if (this._pins.size > 0) {
       this.cache.release([...this._pins], false);
       this._pins.clear();
     }
     this._unsubscribe?.();
     this._unsubscribe = undefined;
-    // The cache outlives this application: what it was told about this one
-    // (its overlay, its audio graph) must go with it, and a failure caused by
-    // the teardown must not blacklist the next session's first requests.
     if (this._cache) {
       if (this._derivedPinsProvider) {
-        this._cache.clearDerivedPins(this._derivedPinsProvider);
+        this._cache.handOffDerivedPins(this._derivedPinsProvider);
       }
       if (this._audioDecoder) {
         this._cache.clearAudioDecoder(this._audioDecoder);

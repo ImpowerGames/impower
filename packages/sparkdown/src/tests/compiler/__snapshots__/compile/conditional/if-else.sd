@@ -1,5 +1,0 @@
-if trust >= 1 then
-  -> Alley
-else
-  fin
-end

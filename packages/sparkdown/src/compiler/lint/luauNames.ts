@@ -5,28 +5,18 @@ import {
   AstStatFunction, AstStatIf, AstStatLocal, AstStatLocalFunction, AstStatRepeat, AstStatSparkdownStore, AstStatWhile,
   AstType, AstTypePack, visitAst,
   type AstLocal, type AstNode,
-} from "../typecheck/Ast";
-import type { Location } from "../typecheck/Location";
+} from "../typecheck/luau/Ast";
+import type { Location } from "../typecheck/luau/Location";
 
 export interface NameRange { from: number; to: number }
 export interface LuauNameReference extends NameRange {
   name: string;
   node: AstExprGlobal | AstExprLocal;
-  /** The runtime local's converter identity; absent for global accesses. Const
-   * checking bindings can shadow this identity without declaring a local. */
   local?: AstLocal;
   access: "read" | "write" | "readwrite";
   enclosingFunction?: AstExprFunction;
-  /** Every authored function around the reference, outermost first;
-   * `enclosingFunction` is the last. */
   enclosingFunctions: readonly AstExprFunction[];
-  /** A global read (a compound write included) that a plain write of the
-   * global earlier in `enclosingFunction` always precedes, as Luau's
-   * GlobalUsedAsLocal tracks it: a write inside an `if`, a loop or a nested
-   * function does not count, nor one by the statement whose values hold the
-   * read. */
   dominated?: boolean;
-  /** Written in a type (`typeof(x)`), which Luau's linter does not walk. */
   inType?: boolean;
 }
 export interface LuauNameDeclaration extends NameRange {
@@ -36,11 +26,7 @@ export interface LuauNameDeclaration extends NameRange {
   enclosingFunction?: AstExprFunction;
   function?: AstExprFunction;
   scope?: AstStatBlock;
-  /** Declared in its unit's outermost block, outside every authored
-   * function, nested block and Sparkle handler body, so later units can
-   * still see it. */
   outermost?: boolean;
-  /** The document offset where `scope` ends; absent without a scope. */
   scopeTo?: number;
 }
 export interface LuauGlobalDefinition extends NameRange {
@@ -51,9 +37,6 @@ export interface LuauGlobalDefinition extends NameRange {
   function?: AstExprFunction;
   scope?: AstStatBlock;
 }
-/** An authored function statement; receiver/member definitions do not write
- * their receiver's global. Scope is AST block identity, so separate branch
- * arms are distinguishable without reconstructing a scope system. */
 export interface LuauFunctionDefinition extends NameRange {
   name: string;
   target: AstExpr | AstLocal;
@@ -70,10 +53,7 @@ export interface LuauNameFacts {
   references: LuauNameReference[];
   globals: LuauGlobalDefinition[];
   functions: LuauFunctionDefinition[];
-  /** Syntax occurrences absent from the AST. They establish no read, write
-   * or binding; absence-based conclusions must conservatively consult them. */
   uncertainNames: LuauUncertainName[];
-  /** The document offset where each authored function begins. */
   functionStarts: Map<AstExprFunction, number>;
 }
 export interface LuauUncertainName extends NameRange {
@@ -83,175 +63,314 @@ export interface LuauUncertainName extends NameRange {
 export interface NameRoot {
   root: AstNode;
   offsets: { range(location: Location): NameRange };
-  /** The converter's flow wrapper, identified by unit provenance, never by name. */
   syntheticFunction?: AstStatLocalFunction;
-  /** The root is the body of a function (a Sparkle handler's statements), so a `const` in it is a local, never the story's published constant. */
   functionBody?: boolean;
 }
 
-/** Missing identifiers have this recovery name in the converter, never in authored code. */
 export function isAuthoredLuauName(name: string): boolean {
   return !name.includes("%error-id%");
 }
 
-/** Names over the existing converter AST. The walk classifies assignment
- * targets without treating their receivers/indexes as written, and keeps
- * AstLocal identity rather than resolving names with another scope reader. */
+interface RootWalkState {
+  readonly text: string;
+  readonly facts: LuauNameFacts;
+  readonly seen: Set<AstNode>;
+  readonly locals: Set<AstLocal>;
+  readonly published: Set<AstLocal>;
+  readonly root: AstNode;
+  readonly offsets: { range(location: Location): NameRange };
+  readonly syntheticFunction: AstStatLocalFunction | undefined;
+  readonly functionBody: boolean | undefined;
+  readonly unitBlocks: Set<AstNode>;
+  enclosingFunction: AstExprFunction | undefined;
+  enclosingFunctions: readonly AstExprFunction[];
+  written: Set<string> | undefined;
+  conditional: boolean;
+  inType: boolean;
+  scope: AstStatBlock | undefined;
+  nested: number;
+}
+
+function isConditionalControl(node: AstNode): boolean {
+  return (
+    node instanceof AstStatIf ||
+    node instanceof AstStatWhile ||
+    node instanceof AstStatRepeat ||
+    node instanceof AstStatFor ||
+    node instanceof AstStatForIn
+  );
+}
+
+function resolveBinding(state: RootWalkState, node: AstExprLocal | AstExprGlobal): AstLocal | undefined {
+  let local = node instanceof AstExprLocal ? node.local : undefined;
+  while (local && state.published.has(local)) local = local.shadow;
+  return local === state.syntheticFunction?.name ? undefined : local;
+}
+
+function recordDeclaration(
+  state: RootWalkState,
+  local: AstLocal,
+  kind: LuauNameDeclaration["kind"],
+  fn?: AstExprFunction,
+  stat?: AstNode,
+  declarationScope = state.scope,
+): void {
+  if (!isAuthoredLuauName(local.name) || state.locals.has(local)) return;
+  state.locals.add(local);
+  const outermost = !state.enclosingFunction && !state.functionBody;
+  if (local.isConst && outermost) {
+    state.published.add(local);
+    state.facts.globals.push({
+      name: local.name,
+      kind: "const",
+      ...state.offsets.range(local.location),
+      node: stat ?? fn ?? state.root,
+      enclosingFunction: state.enclosingFunction,
+      function: fn,
+      scope: declarationScope,
+    });
+    return;
+  }
+  state.facts.declarations.push({
+    name: local.name,
+    local,
+    kind,
+    ...state.offsets.range(local.location),
+    enclosingFunction: state.enclosingFunction,
+    function: fn,
+    scope: declarationScope,
+    outermost: outermost && state.nested === 0 && (kind === "local" || kind === "function"),
+    scopeTo: declarationScope && state.offsets.range(declarationScope.location).to,
+  });
+}
+
+function recordReference(state: RootWalkState, node: AstExprGlobal | AstExprLocal, access: LuauNameReference["access"]): void {
+  const local = resolveBinding(state, node);
+  const name = node instanceof AstExprLocal ? node.local.name : node.name;
+  if (!isAuthoredLuauName(name)) return;
+  const found: LuauNameReference = {
+    name,
+    node,
+    local,
+    access,
+    ...state.offsets.range(node.location),
+    enclosingFunction: state.enclosingFunction,
+    enclosingFunctions: state.enclosingFunctions,
+  };
+  if (!local && access !== "write" && state.written?.has(name)) found.dominated = true;
+  if (state.inType) found.inType = true;
+  state.facts.references.push(found);
+}
+
+function globalTargetName(state: RootWalkState, expr: AstExpr): string | undefined {
+  if (expr instanceof AstExprError && expr.expressions.length === 1) return globalTargetName(state, expr.expressions[0]!);
+  if (expr instanceof AstExprGlobal) return expr.name;
+  if (expr instanceof AstExprLocal && !resolveBinding(state, expr)) return expr.local.name;
+  return undefined;
+}
+
+function visitWriteTarget(
+  state: RootWalkState,
+  visitor: { visit(node: AstNode): boolean },
+  expr: AstExpr,
+  access: "write" | "readwrite",
+  stat: AstNode,
+  fn?: AstExprFunction,
+  explicitStore = false,
+): void {
+  if (expr instanceof AstExprError && expr.expressions.length === 1) {
+    visitWriteTarget(state, visitor, expr.expressions[0]!, access, stat, fn, explicitStore);
+    return;
+  }
+  if (expr instanceof AstExprLocal || expr instanceof AstExprGlobal) {
+    const name = expr instanceof AstExprLocal ? expr.local.name : expr.name;
+    if (!isAuthoredLuauName(name)) return;
+    recordReference(state, expr, access);
+    if (!resolveBinding(state, expr)) {
+      const range = state.offsets.range(expr.location);
+      const start = state.offsets.range(stat.location).from;
+      const store = explicitStore || /^store\b/.test(state.text.slice(start, start + 6));
+      state.facts.globals.push({
+        name,
+        kind: store ? "store" : fn ? "function" : "assignment",
+        node: stat,
+        ...range,
+        enclosingFunction: state.enclosingFunction,
+        function: fn,
+        scope: state.scope,
+      });
+    }
+    return;
+  }
+  visitAst(expr, visitor);
+}
+
+function visitFunctionExpr(state: RootWalkState, visitor: { visit(node: AstNode): boolean }, node: AstExprFunction): void {
+  const outer = {
+    enclosingFunction: state.enclosingFunction,
+    enclosingFunctions: state.enclosingFunctions,
+    written: state.written,
+    conditional: state.conditional,
+  };
+  if (node !== state.syntheticFunction?.func) {
+    state.enclosingFunction = node;
+    state.enclosingFunctions = [...state.enclosingFunctions, node];
+    state.written = new Set();
+    state.conditional = false;
+    state.facts.functionStarts.set(node, state.offsets.range(node.location).from);
+  }
+  if (node.self) recordDeclaration(state, node.self, "parameter", undefined, node, node.body);
+  for (const local of node.args) recordDeclaration(state, local, "parameter", undefined, node, node.body);
+  for (const local of node.args) if (local.annotation) visitAst(local.annotation, visitor);
+  if (node.varargAnnotation) visitAst(node.varargAnnotation, visitor);
+  if (node.returnAnnotation) visitAst(node.returnAnnotation, visitor);
+  visitAst(node.body, visitor);
+  state.enclosingFunction = outer.enclosingFunction;
+  state.enclosingFunctions = outer.enclosingFunctions;
+  state.written = outer.written;
+  state.conditional = outer.conditional;
+}
+
+function visitAssignOrStore(state: RootWalkState, visitor: { visit(node: AstNode): boolean }, node: AstStatAssign | AstStatSparkdownStore): void {
+  const isStore = node instanceof AstStatSparkdownStore;
+  for (let i = 0; i < node.vars.length; i++) {
+    const fn = node.values[i] instanceof AstExprFunction ? (node.values[i] as AstExprFunction) : undefined;
+    visitWriteTarget(state, visitor, node.vars[i]!, "write", node, fn, isStore);
+  }
+  if (isStore) {
+    for (const annotation of node.annotations) if (annotation) visitAst(annotation, visitor);
+  }
+  for (const value of node.values) visitAst(value, visitor);
+  if (!isStore && state.written && !state.conditional) {
+    for (const variable of node.vars) {
+      const name = globalTargetName(state, variable);
+      if (name) state.written.add(name);
+    }
+  }
+}
+
+function visitStatementOrExpr(state: RootWalkState, visitor: { visit(node: AstNode): boolean }, node: AstNode): boolean {
+  if (node instanceof AstStatLocal) {
+    for (let i = 0; i < node.vars.length; i++) {
+      const fn = node.values[i] instanceof AstExprFunction ? (node.values[i] as AstExprFunction) : undefined;
+      recordDeclaration(state, node.vars[i]!, "local", fn, node);
+    }
+  } else if (node instanceof AstStatLocalFunction && node !== state.syntheticFunction) {
+    recordDeclaration(state, node.name, "function", node.func, node);
+    if (isAuthoredLuauName(node.name.name)) {
+      const publishedConst = node.name.isConst && !state.enclosingFunction && !state.functionBody;
+      state.facts.functions.push({
+        name: node.name.name,
+        target: node.name,
+        local: publishedConst ? undefined : node.name,
+        method: false,
+        function: node.func,
+        node,
+        scope: state.scope,
+        enclosingFunction: state.enclosingFunction,
+        ...state.offsets.range(node.name.location),
+      });
+    }
+  } else if (node instanceof AstStatFor) {
+    recordDeclaration(state, node.variable, "loop", undefined, node, node.body);
+  } else if (node instanceof AstStatForIn) {
+    for (const local of node.vars) recordDeclaration(state, local, "loop", undefined, node, node.body);
+  } else if (node instanceof AstStatAssign || node instanceof AstStatSparkdownStore) {
+    visitAssignOrStore(state, visitor, node);
+    return false;
+  } else if (node instanceof AstStatCompoundAssign) {
+    visitWriteTarget(state, visitor, node.variable, "readwrite", node);
+    visitAst(node.value, visitor);
+    return false;
+  } else if (node instanceof AstStatFunction) {
+    const name = getFunctionNameAsString(node.name);
+    if (name && isAuthoredLuauName(name)) {
+      state.facts.functions.push({
+        name,
+        target: node.name,
+        local: node.name instanceof AstExprLocal ? resolveBinding(state, node.name) : undefined,
+        receiver: node.name instanceof AstExprIndexName ? node.name.expr : undefined,
+        method: !!node.func.self,
+        function: node.func,
+        node,
+        scope: state.scope,
+        enclosingFunction: state.enclosingFunction,
+        ...state.offsets.range(node.name.location),
+      });
+    }
+    visitWriteTarget(state, visitor, node.name, "write", node, node.func);
+    visitAst(node.func, visitor);
+    return false;
+  } else if (node instanceof AstExprLocal || node instanceof AstExprGlobal) {
+    recordReference(state, node, "read");
+  }
+  return true;
+}
+
+function walkNameRoot(state: RootWalkState): void {
+  const visitor = {
+    visit(node: AstNode): boolean {
+      if ((node instanceof AstType || node instanceof AstTypePack) && !state.inType && !state.seen.has(node)) {
+        state.inType = true;
+        visitAst(node, visitor);
+        state.inType = false;
+        return false;
+      }
+      if (state.written && !state.conditional && !state.seen.has(node) && isConditionalControl(node)) {
+        state.conditional = true;
+        visitAst(node, visitor);
+        state.conditional = false;
+        return false;
+      }
+      if (state.seen.has(node)) return false;
+      state.seen.add(node);
+      if (node instanceof AstStatBlock) {
+        const outer = state.scope;
+        const inner = !state.unitBlocks.has(node);
+        state.scope = node;
+        if (inner) state.nested++;
+        for (const stat of node.body) visitAst(stat, visitor);
+        if (inner) state.nested--;
+        state.scope = outer;
+        return false;
+      }
+      if (node instanceof AstExprFunction) {
+        visitFunctionExpr(state, visitor, node);
+        return false;
+      }
+      return visitStatementOrExpr(state, visitor, node);
+    },
+  };
+  visitAst(state.root, visitor);
+}
+
 export function collectNameFacts(roots: NameRoot[], text: string): LuauNameFacts {
   const facts: LuauNameFacts = { declarations: [], references: [], globals: [], functions: [], uncertainNames: [], functionStarts: new Map() };
   const seen = new Set<AstNode>();
   const locals = new Set<AstLocal>();
-  // The consts declared outside every function, the story's published
-  // constants (`lower/utils/publishesConst.ts`), each declared before any
-  // name that reads it.
   const published = new Set<AstLocal>();
   for (const { root, offsets, syntheticFunction, functionBody } of roots) {
-    let enclosingFunction: AstExprFunction | undefined;
-    let enclosingFunctions: readonly AstExprFunction[] = [];
-    // The globals plain writes of `enclosingFunction` have written so far,
-    // and whether the walk is inside one of its `if`s or loops, whose
-    // writes may not run (Luau's `dominatedGlobals`, `conditionalExecution`).
-    let written: Set<string> | undefined;
-    let conditional = false;
-    let inType = false;
-    let scope: AstStatBlock | undefined;
-    // Blocks entered below the unit's own (its root or its flow wrapper's body).
-    let nested = 0;
     const unitBlocks = new Set<AstNode>([root]);
     if (syntheticFunction) unitBlocks.add(syntheticFunction.func.body);
-    // A flow's checking wrapper has no runtime binding. Keep the original
-    // expression node while classifying accesses to that exact binding as
-    // globals; a real authored local of the same spelling remains local.
-    const binding = (node: AstExprLocal | AstExprGlobal): AstLocal | undefined => {
-      let local = node instanceof AstExprLocal ? node.local : undefined;
-      // A const outside every function is global at runtime. Its
-      // checking-only local preserves the binding it shadows, which still
-      // wins over that global at runtime. A const in a function is a local.
-      while (local && published.has(local)) local = local.shadow;
-      return local === syntheticFunction?.name ? undefined : local;
-    };
-    const declaration = (local: AstLocal, kind: LuauNameDeclaration["kind"], fn?: AstExprFunction, stat?: AstNode, declarationScope = scope) => {
-      if (!isAuthoredLuauName(local.name)) return;
-      if (locals.has(local)) return;
-      locals.add(local);
-      if (local.isConst && !enclosingFunction && !functionBody) {
-        published.add(local);
-        facts.globals.push({ name: local.name, kind: "const", ...offsets.range(local.location), node: stat ?? fn ?? root, enclosingFunction, function: fn, scope: declarationScope });
-      }
-      else facts.declarations.push({ name: local.name, local, kind, ...offsets.range(local.location), enclosingFunction, function: fn, scope: declarationScope, outermost: !enclosingFunction && !functionBody && nested === 0 && (kind === "local" || kind === "function"), scopeTo: declarationScope && offsets.range(declarationScope.location).to });
-    };
-    const reference = (node: AstExprGlobal | AstExprLocal, access: LuauNameReference["access"]) => {
-      const local = binding(node);
-      const name = node instanceof AstExprLocal ? node.local.name : node.name;
-      if (!isAuthoredLuauName(name)) return;
-      const found: LuauNameReference = { name, node, local, access, ...offsets.range(node.location), enclosingFunction, enclosingFunctions };
-      if (!local && access !== "write" && written?.has(name)) found.dominated = true;
-      if (inType) found.inType = true;
-      facts.references.push(found);
-    };
-    const target = (expr: AstExpr, access: "write" | "readwrite", stat: AstNode, fn?: AstExprFunction, explicitStore = false): void => {
-      if (expr instanceof AstExprError && expr.expressions.length === 1) return target(expr.expressions[0]!, access, stat, fn, explicitStore);
-      if (expr instanceof AstExprLocal || expr instanceof AstExprGlobal) {
-        if (!isAuthoredLuauName(expr instanceof AstExprLocal ? expr.local.name : expr.name)) return;
-        reference(expr, access);
-        if (!binding(expr)) {
-          const range = offsets.range(expr.location);
-          // Store lowering retains the original statement location; the
-          // store-function form likewise starts at its authored keyword.
-          const start = offsets.range(stat.location).from;
-          const store = explicitStore || /^store\b/.test(text.slice(start, start + 6));
-          facts.globals.push({ name: expr instanceof AstExprGlobal ? expr.name : expr.local.name, kind: store ? "store" : fn ? "function" : "assignment", node: stat, ...range, enclosingFunction, function: fn, scope });
-        }
-      } else visitAst(expr, visitor);
-    };
-    /** The global a plain assignment target names, if it names one. */
-    const globalTarget = (expr: AstExpr): string | undefined => {
-      if (expr instanceof AstExprError && expr.expressions.length === 1) return globalTarget(expr.expressions[0]!);
-      if (expr instanceof AstExprGlobal) return expr.name;
-      if (expr instanceof AstExprLocal && !binding(expr)) return expr.local.name;
-      return undefined;
-    };
-    const visitor = {
-      visit(node: AstNode): boolean {
-        // A type, and an `if` or a loop in a function, are walked again
-        // with their flag set, before `seen` records them.
-        if ((node instanceof AstType || node instanceof AstTypePack) && !inType && !seen.has(node)) {
-          inType = true;
-          visitAst(node, visitor);
-          inType = false;
-          return false;
-        }
-        if (written && !conditional && !seen.has(node) && (node instanceof AstStatIf || node instanceof AstStatWhile || node instanceof AstStatRepeat || node instanceof AstStatFor || node instanceof AstStatForIn)) {
-          conditional = true;
-          visitAst(node, visitor);
-          conditional = false;
-          return false;
-        }
-        if (seen.has(node)) return false;
-        seen.add(node);
-        if (node instanceof AstStatBlock) {
-          const outer = scope;
-          const inner = !unitBlocks.has(node);
-          scope = node;
-          if (inner) nested++;
-          for (const stat of node.body) visitAst(stat, visitor);
-          if (inner) nested--;
-          scope = outer;
-          return false;
-        }
-        if (node instanceof AstExprFunction) {
-          const outer = { enclosingFunction, enclosingFunctions, written, conditional };
-          if (node !== syntheticFunction?.func) {
-            enclosingFunction = node;
-            enclosingFunctions = [...enclosingFunctions, node];
-            written = new Set();
-            conditional = false;
-            facts.functionStarts.set(node, offsets.range(node.location).from);
-          }
-          if (node.self) declaration(node.self, "parameter", undefined, node, node.body);
-          for (const local of node.args) declaration(local, "parameter", undefined, node, node.body);
-          for (const local of node.args) if (local.annotation) visitAst(local.annotation, visitor);
-          if (node.varargAnnotation) visitAst(node.varargAnnotation, visitor);
-          if (node.returnAnnotation) visitAst(node.returnAnnotation, visitor);
-          visitAst(node.body, visitor);
-          ({ enclosingFunction, enclosingFunctions, written, conditional } = outer);
-          return false;
-        }
-        if (node instanceof AstStatLocal) for (let i = 0; i < node.vars.length; i++) declaration(node.vars[i]!, "local", node.values[i] instanceof AstExprFunction ? node.values[i] as AstExprFunction : undefined, node);
-        else if (node instanceof AstStatLocalFunction && node !== syntheticFunction) {
-          declaration(node.name, "function", node.func, node);
-          if (isAuthoredLuauName(node.name.name)) facts.functions.push({ name: node.name.name, target: node.name, local: node.name.isConst && !enclosingFunction && !functionBody ? undefined : node.name, method: false, function: node.func, node, scope, enclosingFunction, ...offsets.range(node.name.location) });
-        }
-        else if (node instanceof AstStatFor) declaration(node.variable, "loop", undefined, node, node.body);
-        else if (node instanceof AstStatForIn) for (const local of node.vars) declaration(local, "loop", undefined, node, node.body);
-        else if (node instanceof AstStatAssign || node instanceof AstStatSparkdownStore) {
-          for (let i = 0; i < node.vars.length; i++) target(node.vars[i]!, "write", node, node.values[i] instanceof AstExprFunction ? node.values[i] as AstExprFunction : undefined, node instanceof AstStatSparkdownStore);
-          if (node instanceof AstStatSparkdownStore) for (const annotation of node.annotations) if (annotation) visitAst(annotation, visitor);
-          for (const value of node.values) visitAst(value, visitor);
-          // Luau marks the targets written before it reads the values; they
-          // are marked after, so `x = x + 1` still reads `x` first.
-          if (node instanceof AstStatAssign && written && !conditional) {
-            for (const variable of node.vars) {
-              const name = globalTarget(variable);
-              if (name) written.add(name);
-            }
-          }
-          return false;
-        } else if (node instanceof AstStatCompoundAssign) {
-          target(node.variable, "readwrite", node);
-          visitAst(node.value, visitor);
-          return false;
-        } else if (node instanceof AstStatFunction) {
-          const name = getFunctionNameAsString(node.name);
-          if (name && isAuthoredLuauName(name)) facts.functions.push({ name, target: node.name, local: node.name instanceof AstExprLocal ? binding(node.name) : undefined, receiver: node.name instanceof AstExprIndexName ? node.name.expr : undefined, method: !!node.func.self, function: node.func, node, scope, enclosingFunction, ...offsets.range(node.name.location) });
-          target(node.name, "write", node, node.func);
-          visitAst(node.func, visitor);
-          return false;
-        } else if (node instanceof AstExprLocal || node instanceof AstExprGlobal) reference(node, "read");
-        return true;
-      },
-    };
-    visitAst(root, visitor);
+    walkNameRoot({
+      text,
+      facts,
+      seen,
+      locals,
+      published,
+      root,
+      offsets,
+      syntheticFunction,
+      functionBody,
+      unitBlocks,
+      enclosingFunction: undefined,
+      enclosingFunctions: [],
+      written: undefined,
+      conditional: false,
+      inType: false,
+      scope: undefined,
+      nested: 0,
+    });
   }
   facts.references.sort((a, b) => a.from - b.from || a.to - b.to);
   facts.globals.sort((a, b) => a.from - b.from || a.to - b.to);
@@ -270,12 +389,9 @@ export interface LuauProgramNames {
   scripts: Map<string, LuauNameFacts>;
   globals: Map<string, ProgramGlobalName>;
   functions: (LuauFunctionDefinition & { uri: string })[];
-  /** Kept separate: an uncertain occurrence cannot establish a global use. */
   uncertainNames: Map<string, ProgramUncertainName[]>;
 }
 
-/** Recombine the current script set each time: no removed script/use survives
- * an edit, and unchanged scripts retain their cached AST/binding identities. */
 export function indexProgramNames(scripts: Iterable<{ uri: string; names: LuauNameFacts }>): LuauProgramNames {
   const index: LuauProgramNames = { scripts: new Map(), globals: new Map(), functions: [], uncertainNames: new Map() };
   const global = (name: string) => {

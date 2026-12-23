@@ -1,0 +1,3 @@
+scene start
+  obj.subtable[key]
+end

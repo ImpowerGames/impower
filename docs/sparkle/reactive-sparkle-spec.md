@@ -1,28 +1,29 @@
 # Reactive Sparkle UI — Language & Engine Specification
 
 **Status:** Draft for review · v1 · 2026-06-16
-**Scope:** the `layout` / `component` / `style` / `animation` / `theme` sublanguage of Sparkdown ("Sparkle"), made fully reactive.
+**Scope:** the `view` / `component` / `style` / `animation` / `theme` sublanguage of Sparkdown ("Sparkle"), made fully reactive.
 **Audience of the *language*:** non-technical game authors. **Audience of *this doc*:** us.
 
 > This is a design spec, not yet an implementation. Sections marked **[DECISION]** are
 > genuine forks with a recommendation; please redline. Sections marked **[DIVERGES]**
 > change behaviour that exists in the repo today and imply a migration.
 
-> **Terminology (post-spec rename, commit `cfb300cff`).** This doc originally called the
-> mountable element-tree block `screen`. It is now the **`layout`** keyword
-> (`layout NAME [in SCREEN] with … end`); the AST node is `LayoutNode (kind "layout")`.
-> The word **`screen`** is now a *separate* top-level keyword — an explicit navigation group
-> that layouts join via `in SCREEN`, driven by `[[open]]` / `[[close]]` /
-> `[[navigate SCREEN to LAYOUT]]`. That navigation feature postdates this reactive spec and
-> is not covered here; this doc has been swept so every old "screen" that meant the
-> element-tree block now reads "layout". (Genuine non-keyword uses kept: the
-> `sparkle-screen-renderer` package, the `screen` structural-overlay builtin style, CSS
-> `@screen-size`/`@container`.)
+> **Terminology.** The mountable element-tree block is declared with the **`view`** keyword
+> (`view NAME [in SCREEN] { … }`); its AST node is `ViewNode (kind "view")`.
+> The word **`screen`** is a *separate* top-level keyword — an explicit navigation group
+> that views join via `in SCREEN`, driven by `[[open]]` / `[[close]]` /
+> `[[navigate SCREEN to VIEW]]`. That navigation feature postdates this reactive spec and
+> is not covered here. (Other uses of the word "screen" in this doc: the
+> `sparkle-screen-renderer` package (archived at commit `b4a21638d9`), the `screen` structural-overlay builtin style, CSS
+> `@screen_size`/`@container`.)
 
 > **Brace bodies ([#1222](https://github.com/ImpowerGames/impower/issues/1222)).** Bodies
-> no longer nest by indentation. An element's children, a style's nested rules and an
-> animation's keyframes go in `{ … }` blocks whose entries are separated by a newline or
-> `;`, and a class is written with a dot (`button.primary`). Section 4.1's indentation
+> nest by braces. An element's children go in `{ … }` blocks whose entries are separated
+> by a newline or `;`, and a class is written with a dot (`button.primary`). A data or
+> config kind, a style or an animation among them, is declared with
+> `define KIND.NAME { … }`, with a style's nested rules and an animation's keyframes as
+> parenthesised keys (`(@hovered) { … }`, `(50%) { … }`), and `view`, `component` and
+> `screen` are declared with `KIND NAME { … }`. Section 4.1's indentation
 > rule, decision D1 (the trailing `:`) and section 4.2's class rule are marked
 > **SUPERSEDED** where they stand, and the examples are written in the brace form. The
 > author-facing guide is `packages/sparkdown/docs/guide/`.
@@ -38,7 +39,7 @@ game state automatically. From the existing Sparkle docs, the promises we are co
   `player.hp` changes — no author wiring.
 - **Events do things:** `button "Use" @click=use_item` runs game logic.
 - **Control flow is dynamic:** `if` / `for` / `match` add and remove UI as state changes.
-- **Structure first, style second:** the tree says *what/where*; `style` blocks say *how it looks*.
+- **Structure first, style second:** the tree says *what/where*; styles say *how it looks*.
 - **Built for games, not webpages:** menus, HUDs, dialogs, inventories.
 
 Design principles that constrain every decision below:
@@ -62,7 +63,7 @@ Design principles that constrain every decision below:
 
 ```
 .sd source
-  │  grammar (definitions/yaml/sparkdown.language-grammar.yaml)
+  │  grammar (definitions/yaml/sparkdown-luau.language-grammar.yaml, LuauSparkle*)
   ▼
 parse tree
   │  lowerer (packages/sparkdown/src/compiler/lower/lowerers/lowerLuauUI.ts, …)
@@ -87,11 +88,11 @@ path and migrates to runtime Luau objects only after reactivity is verified.
 
 | # | Decision | Source |
 |---|----------|--------|
-| L1 | Block header is `keyword NAME [as PARENT] with … end`. `as` = inherits. | current grammar + formatter |
-| L2 | `layout` / `screen` / `component` / `style` / `animation` / `theme` are top-level keywords (not `define`). Written inside a function's body, at any depth (a nested function, a block, a define's method), one is a compile error on its keyword, `'layout' is a top-level declaration and cannot be written inside a function`, and registers nothing. | grammar; I-1405 |
+| L1 | A `view`, `screen` or `component` header is `KIND NAME [as PARENT] { … }`; a data or config kind, `style`, `animation` and `theme` among them, is `define KIND.NAME [as PARENT] { … }`. `as` = inherits. | current grammar + formatter |
+| L2 | `view` / `screen` / `component` are top-level keywords. Written inside a function's body, at any depth (a nested function, a block, a define's method), one is a compile error on its keyword, `'view' is a top-level declaration and cannot be written inside a function`, and registers nothing. | grammar; I-1405 |
 | L3 | Reactivity is **engine-side**, emitting the `ElementMessage` protocol. | this session |
 | L4 | Expressions evaluate through **Luau**, not JS. | this session |
-| L5 | Build grammar + lowerer **from scratch**; the `sparkle-screen-renderer` prototype is **reference only**. | user, this session |
+| L5 | Build grammar + lowerer **from scratch**; the `sparkle-screen-renderer` prototype (archived at commit `b4a21638d9`) is **reference only**. | user, this session |
 | L6 | **One-way** binding (`{expr}` → UI). Form controls write back only via explicit `@input` / `@change`. | user, this session |
 | L7 | `@event=` accepts a **named fn**, a **call with args**, **and an inline closure** `{ … }`. | user, this session |
 | L8 | Reactive runtime is a **full rewrite** of the prototype runtime (see audit). | review verdict, this session |
@@ -103,18 +104,18 @@ path and migrates to runtime Luau objects only after reactivity is verified.
 ### 4.1 Block headers
 
 ```
-layout    NAME [in SCREEN] [as PARENT] with … end
-screen    NAME with … end
-component NAME [as PARENT] with … end
-style     NAME [as PARENT] with … end
-animation NAME with … end
-theme     NAME with … end
+view      NAME [in SCREEN] [as PARENT] { … }
+screen    NAME { … }
+component NAME [as PARENT] { … }
+define    style.NAME [as PARENT] { … }
+define    animation.NAME { … }
+define    theme.NAME { … }
 ```
 
 - `NAME` is a Luau identifier (snake_case recommended for authors).
 - `as PARENT` makes this block inherit from another block of the same kind, or from a
-  builtin root (`as button`, `as layout`).
-- `layout … in SCREEN` puts the layout in an explicit navigation group (the `screen`); see
+  builtin root (`as button`, `as view`).
+- `view … in SCREEN` puts the view in an explicit navigation group (the `screen`); see
   the terminology note above. The navigation behaviour is out of scope for this reactive spec.
 - ~~Body indentation is significant and preserved by the formatter.~~
   **SUPERSEDED ([#1222](https://github.com/ImpowerGames/impower/issues/1222)):** bodies
@@ -123,7 +124,7 @@ theme     NAME with … end
 
 ### 4.2 Elements
 
-The atom of a `layout`/`component` body is an **element**:
+The atom of a `view`/`component` body is an **element**:
 
 ```
 <tag>[.class[.class…]] [ "content {interp}" ] [ #prop=value … ] [ @event=handler … ] [ { children } ]
@@ -132,11 +133,11 @@ The atom of a `layout`/`component` body is an **element**:
 - **`tag`** — a builtin (`text`, `button`, `row`, `image`, …; §7) or an authored
   `component`. A bare authored component name renders that component (`my_card` ≡ `my_card()`).
   Any other name makes a plain container named after it (`stage { … }`).
-- **`class`** — CSS classes that `style` blocks target (`button.primary.large`).
+- **`class`** — CSS classes that styles target (`button.primary.large`).
   ~~Classes are bare words after the tag (not dot-prefixed): `button primary`, `text title`.~~
   **SUPERSEDED ([#1222](https://github.com/ImpowerGames/impower/issues/1222)):** each class
   is written with a dot after the tag: `button.primary`, `row.hud`.
-  Tag-as-class: the tag name is itself a class, so `style button with …` styles every button.
+  Tag-as-class: the tag name is itself a class, so `define style.button { … }` styles every button.
 - **`"content"`** — quoted text content (for text-like elements) or `src`/value for
   `image`/`mask`. May contain `{interp}` (§4.4). Exactly one content string per element.
 - **`#prop=value`** — an inline style/attribute (the inline equivalent of a `style` rule).
@@ -163,7 +164,7 @@ The atom of a `layout`/`component` body is an **element**:
 Example:
 
 ```
-layout inventory with
+view inventory {
   column.panel #gap=16 {
     text.headline "Inventory"
     row {
@@ -171,7 +172,7 @@ layout inventory with
       button "Drop" @click=drop_item
     }
   }
-end
+}
 ```
 
 ### 4.3 Named structural elements
@@ -180,15 +181,15 @@ A leading name turns a generic container into a named, styleable node (this is t
 dialogue/stage pattern the production `ui.sd` uses):
 
 ```
-layout main with
+view main {
   stage {
     backdrop { image "black" }
-    portrait {
+    portrait #clear {
       mask.shadow_1
       image
     }
   }
-end
+}
 ```
 
 `stage` / `backdrop` / `portrait` are builtin structural styles (§7). `mask.shadow_1` is a
@@ -199,12 +200,10 @@ Literal text inside a target that beats write to (`dialogue { text "Says:" }`) i
 placeholder: it shows until the first write reaches the target and is replaced by it, so a
 fixed prefix belongs in a sibling element outside the written target.
 
-> **[DIVERGES — D2] Content delimiter.** The wired struct grammar writes element content as
-> `image = "black"` (a `key = value` property). The (dead) element grammar and the docs use
-> adjacency: `image "black"`. **Recommend adjacency** (`tag "content"`) — it reads better,
-> matches the docs non-technical users will see, and cleanly separates *content* (quoted,
-> positional) from *props* (`#k=v`) and *events* (`@e=h`). This re-migrates the existing
-> `ui.sd` (the migration pipeline already exists). `=` stays for `style` properties and
+> **[D2] Content delimiter.** Element content is written by adjacency: `image "black"`
+> (`tag "content"`). It reads better, matches the docs non-technical users will see, and
+> cleanly separates *content* (quoted, positional) from *props* (`#k=v`) and *events*
+> (`@e=h`). `=` is for the fields of a `define`, a style's properties among them, and for
 > `#prop=value` inline props.
 
 ### 4.4 Interpolation
@@ -214,7 +213,7 @@ fixed prefix belongs in a sibling element outside the written target.
 ```
 text "Level {player.level} — {player.hp}/{player.max_hp} HP"
 image #src={player.portrait}
-row #background-color={team_color}
+row #background_color={team_color}
 ```
 
 - The braces' contents are compiled as a Luau expression and re-evaluated when any state it
@@ -305,29 +304,29 @@ end
 ### 4.7 Components & slots
 
 ```
-component stat_row(label, value) with
+component stat_row(label, value) {
   row.stat {
     text.label "{label}"
     text.value "{value}"
   }
-end
+}
 
-component card(title) with
+component card(title) {
   box.card {
     text.card_title "{title}"
     slot -- default slot: where children passed to <card> land
     slot.footer -- named slot
   }
-end
+}
 
-layout sheet with
+view sheet {
   card("Inventory") {
     text "10 / 20 slots" -- fills the default slot
     fill.footer {
       button "Sort" @click=sort_bag
     }
   }
-end
+}
 ```
 
 - **Parameters** `component name(p1, p2)` are in scope inside the body as reactive values.
@@ -337,30 +336,28 @@ end
 
 ### 4.8 `style`, `animation`, `theme`
 
-`style` blocks keep the CSS-like body that exists today (this part is already good):
+A style is a `define style.NAME { … }` whose fields are its properties and whose parenthesised keys are its nested rules:
 
 ```
-style dialogue with
-  height = 100%
-  @screen-size(sm) { width = 100% }
-  > text {
-    color = black
-    font-size = 3cqh
+define style.dialogue {
+  height = "100%"
+  (@screen_size(sm)) { width = "100%" }
+  (> text) {
+    color = "black"
+    font_size = "3cqh"
   }
-  > text.headline { font-size = 4cqh }
-end
+  (> text.headline) { font_size = "4cqh" }
+}
 ```
 
-- `key = value` properties; `> selector { … }` nested rules, with a selector's classes
-  written with a dot (`> text.headline`, `&.secondary`); `@pseudo { … }` /
-  `@breakpoint { … }` directives. (Before
-  [#1222](https://github.com/ImpowerGames/impower/issues/1222) these were `selector:` headers
-  over indented lines.)
+- `key = value` properties; `(> selector) { … }` nested rules, with a selector's classes
+  written with a dot (`(> text.headline)`, `(&.secondary)`); `(@pseudo) { … }` /
+  `(@breakpoint) { … }` directives.
 - Selectors, pseudo-aliases (`@hovered`→`:hover`), breakpoints, and `prop→CSS` come from
   `spark-dom`/`sparkle-style-transformer` (§7).
 - Style values are evaluated **once** at compile/first-render (they rarely change per frame).
   Dynamic styling is expressed inline on elements (`#prop={expr}`) or via toggled classes,
-  not by re-running `style` blocks. *(v1 scope.)*
+  not by re-running styles. *(v1 scope.)*
 
 `animation` and `theme` keep their current struct shape; they are static authoring config and
 not reactive in v1.
@@ -374,18 +371,18 @@ The single sources of truth, imported — never copied:
 - `packages/sparkle-style-transformer/src/constants/STYLE_TRANSFORMERS.ts` — ~130 canonical
   props (layout, corner, border, anchor, spacing, flex/grid children, text*, background*,
   effects, transform, transition, animation, form-control CSS vars).
-- `STYLE_ALIASES.ts` / `CSS_ALIASES.ts` — short forms (`c`,`m`,`p`,`w`,`h`,`bg-color`,…) and
-  web-name aliases (`display`→`displayed`, `gap`→`child-gap`).
+- `STYLE_ALIASES.ts` / `CSS_ALIASES.ts` — short forms (`c`,`m`,`p`,`w`,`h`,`bg_color`,…) and
+  web-name aliases (`display`→`displayed`, `gap`→`child_gap`).
 - `packages/spark-dom/src/utils/getStyleContent.ts` — `getCSSSelector` (pseudo-aliases, `>>`
   descendant, `#a=v`→`[a=v]`, breakpoints), `getStyleContent` (struct→CSS).
 - `getCssEquivalent` — prop→CSS, including 1→many expansions.
 
 **Bindable (dynamic) surfaces:** element text/content, `value`/`checked`/`src`, and any
-numeric/color style prop (`width`, `opacity`, `text-color`, `translate`, …).
+numeric/color style prop (`width`, `opacity`, `text_color`, `translate`, …).
 **Static surfaces:** selectors, pseudo-aliases, breakpoints, `animation`/`theme`/`font` defs.
 
 > **[BUG — B1] Breakpoint mismatch.** `getStyleContent.DEFAULT_BREAKPOINTS` is
-> `xs400 sm600 md960 lg1280 xl1920`, but `uiBuiltinDefinitions().config.ui.breakpoints` is
+> `xs400 sm600 md960 lg1280 xl1920`, but the prelude's `config.ui.breakpoints` (`builtins.sd`) is
 > `xs400 sm640 md768 lg1024 xl1280`. These must be one source of truth. **Recommend** the
 > engine `config.ui.breakpoints` wins and `getStyleContent` takes them as a parameter (it
 > already accepts a `breakpoints` arg — just always pass the engine's).
@@ -428,12 +425,12 @@ interface EventBinding {
 }
 
 type SparkleNode =
-  | LayoutNode | ComponentNode | StyleNode | AnimationNode | ThemeNode  // roots
+  | ViewNode | ComponentNode | StyleNode | AnimationNode | ThemeNode  // roots
   | ElementNode
   | IfNode | ForNode | MatchNode
   | SlotNode | FillNode;
 
-interface LayoutNode    { kind: "layout";    name: string; extends?: string; screen?: string; children: BodyNode[] }
+interface ViewNode      { kind: "view";      name: string; extends?: string; screen?: string; children: BodyNode[] }
 interface ComponentNode { kind: "component"; name: string; extends?: string; params: string[]; children: BodyNode[] }
 interface StyleNode     { kind: "style";     name: string; extends?: string; rules: StyleRule[] }
 interface AnimationNode { kind: "animation"; name: string; /* keyframes/timing struct */ }
@@ -486,15 +483,16 @@ Notes:
 
 ## 7. Builtins inventory
 
-Two existing inventories must be reconciled. The **engine** (`uiBuiltinDefinitions.ts`)
+Two existing inventories must be reconciled. The **engine** prelude (`builtins.sd`)
 defines structural styles used by the running game; the **prototype** defined widget
-templates. v1 builtins = the union the reactive layouts need.
+templates. v1 builtins = the union the reactive views need.
 
 **Structural / text (exist as engine styles today):** `screen`, `stage`, `backdrop`,
-`portrait`, `choices`, `choice`, `textbox` (+ `textbox_background`, `textbox_content`),
-`character_info`/`character_name`/`character_parenthetical`, `title`, `heading`,
-`transitional`, `dialogue`, `action`, `continue_indicator`, `row`, `column`, `stack`,
-`overlay`, `text`, `stroke`, `image`, `mask`, `object`, `loading`/`loading_backdrop`/`loading_content`/`loading_bar`/`loading_fill`.
+`portrait`, `choices`, `choice`, `textbox` (+ `textboxbackground`, `textboxcontent`),
+`speakerinfo`/`speakername`/`speakerparen`, `title`, `heading`,
+`transitional`, `dialogue`, `action`, `continuemark`, `row`, `column`, `stack`,
+`overlay`, `text`, `stroke`, `image`, `mask`, `object`, `loading`/`loadingbackdrop`/`loadingcontent`/`loadingbar`/`loadingfill`,
+`cutscene`/`cutscenevideo` (the full-screen `[[play NAME]]` overlay, `z_index` 2000 above `loading`, and the video inside it).
 
 **Layout/text generic:** `box` (generic container), `span`, `scroller`, `label`, `divider`.
 
@@ -515,7 +513,7 @@ Each builtin declares its **surfaces**:
 | `box`,`row`,`column`,`stack`,`scroller`,`overlay` | — (children) | — | layout containers |
 
 > **[DECISION D8] Widget builtins source.** The new interactive widgets need engine-side
-> default styles (in `uiBuiltinDefinitions.ts`) and structural templates. **Recommend**
+> default styles (in `builtins.sd`) and structural templates. **Recommend**
 > porting the prototype's `builtins.ts` HTML templates into engine builtin *definitions*
 > (data, not DOM) so both web and Unity can realize them. Confirm scope for v1 (e.g. ship
 > `button`/`field`/`checkbox`/`slider` first; `dropdown` later).
@@ -544,7 +542,7 @@ which state it read; on the next change to that state, only that effect re-runs.
 - **The missing primitive:** table-field writes (`player.hp = 5`) fire **no** notification
   today (whole-global reassignment is the only existing signal). v1's hard prerequisite is a
   fine-grained change emitter at those write sites. *(Interim fallback: re-evaluate all
-  bindings of a shown layout on the existing per-turn `onDidContinue` boundary — correct but
+  bindings of a shown view on the existing per-turn `onDidContinue` boundary — correct but
   coarse; upgrade to per-field tracking for performance.)*
 
 > **[DECISION D9] Start coarse or fine?** Recommend shipping P1–P3 on the coarse
@@ -601,13 +599,13 @@ justified by today's code:
    microtask), **NOT** the per-beat flush: `text.write`/`image.write` straddle
    `await animateElements()` (`UIModule.ts:1099-1106`), so creates and post-animation destroys
    are different time slices. Precedent exists twice: `AnimateElementsMessage.effects[]` and
-   `audio/update` (`UpdateAudioPlayersMessage`).
+   `audio/batch` (`BatchAudioPlayersMessage`).
 2. **[D12] Notifications, not requests (+ fixes a real leak).** Create/Update/Destroy/Observe/
    Unobserve return nothing the engine uses (it mints ids itself). Make them notifications
    (folding into the batch does this automatically). This also fixes a **live bug**: `observe`/
    `unobserve` never send a response, so their resolve/reject callbacks in `Connection`
    (`Connection.ts:128-151`) **leak forever per observed element** — reactive observe churn
-   multiplies it. Keep `AnimateElements` (and `audio/update`) as real requests.
+   multiplies it. Keep `AnimateElements` (and `audio/batch`) as real requests.
 3. **[D13] Consumer id→element map.** `UIManager.getElement` does `querySelector('#'+id)`
    per op (`UIManager.ts:29-34`). Replace with a `Map<id, element>` populated on create,
    deleted on destroy. O(1), free correctness, and the only lookup primitive that ports to
@@ -630,8 +628,8 @@ tables — opportunistic cleanup, not a pre-reactive gate.
 #### 9.1.1 Text (and instructions) realized renderer-side — [D14]
 
 Today the engine (`UIModule.Text.process`, `UIModule.ts:941-1035`) turns a typewriter
-`TextInstruction[]` into hundreds of DOM spans (`text_line`/`text_word`/`text_space`/
-`text_letter`), emitting one `CreateElement` **per glyph** plus a per-glyph reveal animation —
+`TextInstruction[]` into hundreds of DOM spans (`textline`/`textword`/`textspace`/
+`textletter`), emitting one `CreateElement` **per glyph** plus a per-glyph reveal animation —
 the single highest-volume UI path and the source of the §9.2 inline-layout port risk.
 
 **Decision:** ship the `TextInstruction[]` over the wire and let each renderer realize it.
@@ -644,7 +642,7 @@ span/whitespace/text-align decomposition + the per-char reveal (move `process()`
 (rich-text tags cover bold/italic/color; the inline-span layout never crosses the wire).
 
 Why this is the right shape:
-- **Follows the existing audio precedent.** `audio/update` already ships an `AudioInstruction[]`
+- **Follows the existing audio precedent.** `audio/batch` already ships an `AudioInstruction[]`
   and lets the audio manager build players; text should mirror it. The interpreter's output is
   already `Instructions { text/image/audio: Record<target, Instruction[]> }` — we forward that
   semantic output instead of pre-building DOM.
@@ -669,7 +667,7 @@ create→reveal→swap lifecycle), so text rides its own message, not the §9.1 
 
 The D14 pattern generalizes to every *time-sequenced content stream* the interpreter emits per
 beat (`Instructions { text, image, audio, load }`):
-- **audio** already does this (`UpdateAudioPlayersMessage` ships `AudioInstruction[]`; the audio
+- **audio** already does this (`BatchAudioPlayersMessage` ships `AudioInstruction[]`; the audio
   manager builds players) — the precedent.
 - **text** = D14.
 - **image** = next: `image.write` (`UIModule.ts:1529`) currently builds web-only DOM in the
@@ -679,7 +677,7 @@ beat (`Instructions { text, image, audio, load }`):
 - **load** = forward `LoadInstruction[]` so the renderer owns preloading (web `<img>`/audio
   buffer warmup vs Unity asset load).
 
-**Boundary — do NOT convert structure to instructions.** The layout/component *element tree*
+**Boundary — do NOT convert structure to instructions.** The view/component *element tree*
 stays on the abstract id-keyed element protocol (`Create/Update/Destroy/Observe/Move/Batch`) —
 that IS the renderer-neutral representation and the protocol's biggest Unity asset. `style`
 blocks become structured style rules (§9.2); `choices` are structural (buttons + events). The
@@ -702,14 +700,14 @@ Genuinely Unity-shaped, touches the most code; doing it speculatively is prematu
   `display:inline`/`inline-block` + whitespace collapsing, which has **no USS analog** —
   **resolved by [D14]** (ship `TextInstruction[]`; the web consumer does span layout, Unity
   builds a text element), so this stops being an engine-emitted concern.
-- **Structured stylesheet rules, not a CSS string.** `style` blocks today become a hidden
+- **Structured stylesheet rules, not a CSS string.** Styles today become a hidden
   `<style>` element whose textContent is a full stylesheet (`getStyleContent`: descendant
   combinators, `:hover`, `@media`/`@container`, `&`-nesting). **Unity cannot compile an
   arbitrary runtime stylesheet string**; USS lacks `@media`/`@container`/`&`-nesting/attribute
   selectors. This is the one part that does *not* port at all. Replace with
   `DefineStyleRules { rules: { selector:{classes,state?,breakpoint?}, declarations: StyleMap }[] }`;
   web reassembles `getStyleContent` from it, Unity maps class+state to `AddToClassList` against
-  a pre-authored `.uss`. Isolated to `define…as style`; not a prerequisite for the reactive
+  a pre-authored `.uss`. Isolated to `define style.NAME { … }`; not a prerequisite for the reactive
   element/binding layer.
 - **Type keyframes** as `{offset, style: StyleMap}[]` (today `any[]`); move fonts to a typed
   `RegisterFont` message (Unity loads font assets, not `@font-face`).
@@ -723,13 +721,12 @@ Genuinely Unity-shaped, touches the most code; doing it speculatively is prematu
 
 The lowerer (rewritten from scratch, L5) must:
 
-1. Parse element lines, control flow, slots via **new grammar rules** (replace the
-   unreachable `LuauUIAttribute`/`LuauUIContent` rules; `LuauUIElement` was removed in #1277;
-   add `if/for/match/slot/fill`).
+1. Parse element lines, attributes, content, control flow and slots via **new grammar
+   rules** (add `if/for/match/slot/fill`).
    Preserve `LuauStructBodyLine`'s leading-indent capture the formatter relies on. (Since
    [#1222](https://github.com/ImpowerGames/impower/issues/1222), brace bodies are read by
-   `LuauSparkleBlockLine` and `LuauStructBlockLine`, and the formatter indents them by
-   block depth.)
+   `LuauSparkleBraceBody` and its `LuauSparkleBlockEntries`, and the formatter indents them
+   by block depth.)
 2. Produce the typed AST (§6).
 3. Compile every `{expr}`, condition, iterable, `case` value, and `@event` handler into a
    Luau expression/closure (reuse the working display-text path
@@ -745,36 +742,36 @@ The lowerer (rewritten from scratch, L5) must:
 
 **HUD (interpolation):**
 ```
-layout hud with
+view hud {
   row.hud #gap=12 {
     text "❤ {player.hp}/{player.max_hp}"
     text "⛀ {player.gold}"
   }
-end
+}
 ```
 
 **Settings (events + form controls, one-way):**
 ```
-layout settings with
+view settings {
   column.menu #gap=16 {
     text.headline "Settings"
     slider "Master Volume" #min=0 #max=100 #value={volume} @input={ volume = event.value }
     checkbox "Mute Music" #checked={music_muted} @change={ music_muted = event.checked }
-    row #gap=16 #child-justify=space-between {
+    row #gap=16 #child_justify=space-between {
       button "Back" @click=go_back
       button "Apply" @click=save_settings
     }
   }
-end
+}
 ```
 
 **Inventory (control flow + keyed list):**
 ```
-layout inventory with
+view inventory {
   column.panel #gap=8 {
     text.headline "Inventory"
     for item in player.bag do
-      row.item {
+      row.item #clear {
         image #src={item.icon} #width=32 #height=32
         text "{item.name}"
         if item.equipped then
@@ -786,7 +783,7 @@ layout inventory with
       text.empty "Your bag is empty."
     end
   }
-end
+}
 ```
 
 ---
@@ -832,7 +829,7 @@ end
 ## 14. Non-goals (v1)
 
 - Two-way binding (L6 — one-way + explicit handlers only).
-- Reactive `style`/`animation`/`theme` blocks (static authoring config).
+- Reactive styles, animations and themes (static authoring config).
 - Unity renderer (protocol must stay portable, but no Unity code in v1).
 - Grid layout where Unity USS can't follow (deferred until USS supports it).
 ```

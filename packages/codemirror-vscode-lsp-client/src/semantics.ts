@@ -8,15 +8,17 @@ import {
 } from "@codemirror/state";
 import { Decoration, DecorationSet, EditorView } from "@codemirror/view";
 import type * as lsp from "vscode-languageserver-protocol";
-import { pullInBackground } from "./backgroundPull";
+import {
+  cancelBackgroundPull,
+  pullInBackground,
+  scheduleBackgroundPull,
+} from "./backgroundPull";
 import { LSPClient, LSPClientExtension } from "./client";
 import { LSPPlugin } from "./plugin";
 import { coalesceRequest } from "./requestCoalescer";
 
 export interface SemanticTokens {
-  /** (Optional) For delta updates; this extension ignores deltas and expects full sets */
   resultId?: string;
-  /** 5-tuples: [deltaLine, deltaStart, length, tokenType, tokenModifiersBitset, ...] */
   data: number[];
 }
 
@@ -40,7 +42,6 @@ const semanticField = StateField.define<DecorationSet>({
         return e.value;
       }
     }
-    // Map through document changes
     if (tr.docChanged) {
       return value.map(tr.changes);
     }
@@ -117,14 +118,12 @@ export function convertFromServerSemanticTokens(
   return result;
 }
 
-/** Simple range builder that collects decorations efficiently */
 class RangeBuilder {
   private ranges: { from: number; to: number; deco: any }[] = [];
   add(from: number, to: number, deco: any) {
     this.ranges.push({ from, to, deco });
   }
   finish(): DecorationSet {
-    // Sort by from position to avoid overlapping order surprises
     this.ranges.sort((a, b) => a.from - b.from || a.to - b.to);
     const decos = this.ranges.map((r) => r.deco.range(r.from, r.to));
     return Decoration.set(decos, true);
@@ -159,10 +158,6 @@ export function setDocumentSemanticHighlighting(
 }
 
 export interface ServerSemanticHighlightingConfig {
-  /**
-   * Build a className for a token given its type and modifiers.
-   * Default yields: "lsp-semantic-token lsp-type-<type> lsp-modifier-<mod> ..."
-   */
   classNameForToken?: (type: string, modifiers: string[]) => string;
 }
 
@@ -196,8 +191,6 @@ export async function updateDocumentSemanticHighlighting(
     >("textDocument/semanticTokens/full", {
       textDocument: { uri },
     });
-    // A result for a version the editor has moved past is dropped: the change
-    // that moved it pulled again (#1785).
     if (client.workspace.getFile(uri)?.version !== version) return;
     if (LSPPlugin.get(view) !== plugin) return;
     view.dispatch(
@@ -263,6 +256,7 @@ export function serverSemanticHighlighting(
     requestHandlers: {
       "workspace/semanticTokens/refresh": (client): null => {
         for (const file of client.workspace.files) {
+          cancelBackgroundPull(client, file.uri, "semanticTokens");
           pullInBackground(client, file.uri, () =>
             updateDocumentSemanticHighlighting(client, file.uri),
           );
@@ -275,6 +269,7 @@ export function serverSemanticHighlighting(
         client,
         params: lsp.DidOpenTextDocumentParams,
       ) => {
+        cancelBackgroundPull(client, params.textDocument.uri, "semanticTokens");
         pullInBackground(client, params.textDocument.uri, () =>
           updateDocumentSemanticHighlighting(client, params.textDocument.uri),
         );
@@ -283,15 +278,19 @@ export function serverSemanticHighlighting(
         client,
         params: lsp.DidChangeTextDocumentParams,
       ) => {
-        pullInBackground(client, params.textDocument.uri, () =>
-          updateDocumentSemanticHighlighting(client, params.textDocument.uri),
+        scheduleBackgroundPull(
+          client,
+          params.textDocument.uri,
+          "semanticTokens",
+          () =>
+            updateDocumentSemanticHighlighting(client, params.textDocument.uri),
         );
       },
       "textDocument/publishDiagnostics": (
         client,
         params: lsp.PublishDiagnosticsParams,
       ) => {
-        pullInBackground(client, params.uri, () =>
+        scheduleBackgroundPull(client, params.uri, "semanticTokens", () =>
           updateDocumentSemanticHighlighting(client, params.uri),
         );
       },

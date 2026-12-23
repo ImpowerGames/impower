@@ -220,7 +220,7 @@ on the alternator block instead.
 
 Only the keyword form is exposed in the grammar; the runtime's
 `NativeFunctionCall` opcodes were renamed to match
-([`NativeFunctionCall.ts:42-54`](src/runtime/NativeFunctionCall.ts)). Error
+([`NativeFunctionCall.ts:42-54`](src/ts-vm/NativeFunctionCall.ts)). Error
 messages mention the operator the user actually wrote. Short-circuit semantics
 for `and` / `or` are honored as in Luau.
 
@@ -243,7 +243,7 @@ list-specific arithmetic (`(a, b) + (c)`) is not.
 Sparkdown does not support ink's dedicated membership operators (`?` / `!?`
 and the `has` / `hasnt`).
 Instead use the builtin membership methods (see
-[`MethodDispatch.ts`](src/runtime/MethodDispatch.ts)):
+[`MethodDispatch.ts`](src/ts-vm/MethodDispatch.ts)):
 
 | ink            | sparkdown                                        |
 | -------------- | ------------------------------------------------ |
@@ -266,41 +266,40 @@ The grammar no longer reserves `has` / `hasnt` as keywords, so authors
 can use those words as identifiers (`local has = ...`, `function
 hasnt() end`, etc.).
 
-### `local` is block-scoped (unlike ink's `temp`)
+### `local` is block-scoped, and a scene's locals are the scene's (unlike ink's `temp`)
 
-In ink, `temp x = ...` is **function-scoped** — there's one temp-var bag
-per call-stack frame, and re-declarations within nested branches collide.
-In Luau, `local x = ...` is **block-scoped** — an inner `local x` creates
-a new binding that shadows any outer `x` for the rest of the inner
-block, and the outer `x` is visible again after the block exits.
+In ink, `temp x = ...` is function-scoped: there is one temp-var bag per call-stack frame, and re-declarations within nested branches collide. In Luau, `local x = ...` is block-scoped: an inner `local x` creates a new binding that shadows any outer `x` for the rest of the inner block, and the outer `x` is visible again after the block exits.
 
-Sparkdown follows Luau. The compiler emits new `BeginScope` / `EndScope`
-control commands around every block body (`if` / `elseif` / `else`, and
-future `for` / `while` / `repeat` / `do`), and the runtime's
-`CallStack.Element` carries a stack of temp-var maps (innermost-last)
-instead of ink's single map. `local x = ...` adds to the innermost
-frame; reassignment without `local` walks innermost → outermost to find
-the existing binding.
+Sparkdown follows Luau. The compiler brackets every block body (`if` / `elseif` / `else`, `for`, `while`, `repeat`, `do`) with `BeginScope` / `EndScope`, and the runtime's `CallStack.Element` carries a stack of temp-var maps, innermost last. `local x = ...` adds to the innermost scope; reassignment without `local` walks innermost to outermost to find the existing binding.
 
 ```sparkdown
-local x = 1
-if true then
-  local x = 2
-  {x}           -- 2
+scene start
+  local x = 1
+  if true then
+    local x = 2
+    {x}           -- 2
+  end
+  {x}             -- 1
 end
-{x}             -- 1
 ```
 
-vs. ink's `temp` would either error on re-declaration or treat both as
-the same binding. The reserved-bytecode change touches `ControlCommand`,
-`CallStack.Element`, `Story` (the new command handlers), and the JSON
-save format (`temp` → `temps`, an array of maps). Pre-existing saved
-states with the legacy single-`temp` format still round-trip — the
-loader treats them as a one-element scope stack.
+A `local` lives inside a scene, a branch, a choice's body or a function. A scene opens a scope of its own, and a branch opens one nested in its scene's, so a scene's locals and parameters belong to that scene as a function's belong to the function:
 
-The trade-off: function-scoped `temp` (ink's idiom) is no longer
-available — there's no separate keyword for the old shape. If you want
-a variable that survives across a block, declare it in the outer scope.
+```sparkdown
+scene start
+  local greeting = "Hello"
+  {greeting}.
+  -> forest
+end
+
+scene forest
+  {tostring(greeting)}   -- nil: the start scene's local is not in scope here
+end
+```
+
+A scene runs its own lines and skips its branches, the lines after a branch's `end` included, and a branch runs only when the story goes to it and ends at its `end` without returning to the scene; a scene that starts with a branch does not enter it, unlike an ink knot, which falls into its first stitch. A flow's `end` reached through a tunnel ends the story, since a tunnel returns only through `->->`, and one reached through a thread ends the thread. A divert to a scene, or to a branch of another scene, opens fresh scopes for it, so a local the flow declared earlier is nil there, as Lua refuses a `goto` into a local's scope; a jump to a label inside the same flow keeps the flow's locals. A divert or a tunnel from a scene or one of its branches into a branch of that scene, to a label in one or to a label in the scene's own body, keeps the scene's parameters and locals readable and writable there, since a branch runs as part of its scene; a divert from a branch to a label in the scene's own body closes the branch's locals. Any other tunnel runs its flow in a frame of its own and leaves the caller's locals as they were when it returns, and a thread enters its flow with fresh scopes. A closure written in the flow (a function value, a `local function`, an inline handler) captures the flow's locals as upvalues, and a function or a `define`'s method written at the top level reads the global of the name, as a Luau function cannot read another function's locals ([`FUNCTIONS.md`](./FUNCTIONS.md)).
+
+ink's `temp` either errors on a re-declaration or treats both as the same binding, and keeps one bag for a whole knot. There is no keyword for that shape in Sparkdown: a variable that must survive across blocks is declared in the outer scope, and one that must survive across scenes is a `store`. A save holds every scope of each frame as an array of maps (`temps`); a save in the single-`temp` format loads as a one-element scope stack.
 
 ### Functions are expression-only
 
@@ -375,9 +374,10 @@ The grammar's `Glue` rule matches only a `..` that ends a line of display text o
 ### `&` prefix for bare statements at the top level
 
 Bare reassignments outside function bodies must be prefixed with `&` because
-without it they'd parse as `ImplicitAction` display text. Declarations
-(`store` / `local` / `const`) work without `&` because they start with a
-recognizable keyword.
+without it they'd parse as `ImplicitAction` display text. Declarations work
+without `&` because they start with a recognizable keyword: `store` and
+`const` at a script's top level, and `local` in a scene, a branch or a
+choice's body.
 
 ### `store` declaration keyword
 
@@ -385,12 +385,22 @@ Sparkdown adds `store` alongside Luau's `local`. `store` declares a
 ink-style global variable (persisted in save state); `local` is a per-scope
 binding (see below). Standard Luau has no `store`.
 
-### `const` outside a function is a published constant; inside one it is Luau's
+A `store` is declared at a script's top level and initialized when the story
+starts. Inside a scene or a branch, at any depth, a declaration is an error,
+``store declaration must be at the top level; assign it here with & name =
+value instead``, and the scene sets the store where it runs with
+`& name = value`. A `local` at a script's top level, or in a block the top
+level opens, is an error too: ``local declaration must be inside a scene,
+branch or function; use store or const at the top level``.
 
-A `const` outside every function (in the story, a scene or a branch) is the
-story's published constant: a global that does not change, declared with the
-story's globals before it starts. It takes one name and one value (``A `const`
-takes one name and one value``), its value must be a constant expression
+### `const` at the top level is a published constant; inside a function it is Luau's
+
+A `const` at a script's top level is the story's published constant: a
+global that does not change, declared with the story's globals before it
+starts. A `const` inside a scene or a branch is an error, ``const declaration
+must be at the top level``. A top-level `const` takes one name and one value
+(``A `const` takes one name and one value``), its value must be a constant
+expression
 (``A const must be initialized to a constant expression``), a second `const`
 of its name with another value is an error (``Cannot redeclare const``), and
 assigning to it, inside a function or out, is ``Cannot re-assign the const``.
@@ -440,12 +450,12 @@ library names rather than ink's `FLOOR` / `CEILING` / etc. conventions:
 | `SEED_RANDOM(s)` | `math.randomseed(s)` |
 
 The single source of truth is the [`STDLIB`
-table](src/runtime/StdLib.ts) — a plain `{ namespace: { method: fn } }`
+table](src/ts-vm/StdLib.ts) — a plain `{ namespace: { method: fn } }`
 object of JS implementations. At engine init, `NativeFunctionCall` walks
 the table and registers each function under its dotted full name (e.g.
 `"math.floor"`), inferring arity from `fn.length` and registering for
 both int and float operand types. The lowerer's
-[`stdlibMapping`](src/compiler/lower/utils/stdlibMapping.ts) reads the
+[`mapStdLibCallToBuiltin`](src/compiler/lower/luau/luauAst.ts) reads the
 same table via `lookupStdLibBuiltin(receiver, method)`, so adding a new
 function is a one-line change in `StdLib.ts` — the compiler picks it up
 automatically.
@@ -477,13 +487,13 @@ reference point"), disambiguated by whether a reference point was
 provided. Mirrors `math.log(x)` / `math.log(x, base)` in standard Luau.
 
 `count` is registered as a stdlib namespace
-([`LUAU_STANDARD_LIB_CONSTANTS`](definitions/yaml/sparkdown.language-grammar.yaml)),
+([`LUAU_STANDARD_LIB_CONSTANTS`](definitions/yaml/sparkdown-luau.language-grammar.yaml)),
 which means it's **reserved as an identifier** — users can't declare a
 variable named `count`. Syntax highlighting tags the name as stdlib at
 the source level so the reserved status is visible.
 
 The mappings live in `INK_BUILTIN_ALIASES.count` in
-[`StdLib.ts`](src/runtime/StdLib.ts). Unlike the `STDLIB` table
+[`StdLib.ts`](src/ts-vm/StdLib.ts). Unlike the `STDLIB` table
 (which holds JS implementations registered with `NativeFunctionCall`),
 these alias entries point at _existing_ ink runtime builtin names —
 `FunctionCall.GenerateIntoContainer` already routes those through
@@ -545,7 +555,7 @@ the planned design.
 Inside a `define` block, method bodies omit the `function` keyword:
 
 ```sparkdown
-define Penguin as Bird with
+define Bird.Penguin {
   canFly = false
   fly()
     print("Penguins can't fly...")
@@ -553,7 +563,7 @@ define Penguin as Bird with
   swim()
     self.isSwimming = true
   end
-end
+}
 ```
 
 Standard Luau requires `function name() ... end`. Sparkdown's grammar adds a
@@ -563,7 +573,7 @@ drops these methods (see DEFERRED.md _Function members in defines_).
 
 ### No `class` declarations
 
-Luau's user-defined classes (`class Name ... end`, `class Child extends Base`, with `public` fields) are an experiment behind its `DebugLuauUserDefinedClasses` flag and not part of the language Luau ships. Sparkdown does not read them: `class` is an ordinary name, so `class Name` is two names in a row, which the grammar cannot finish reading. Sparkdown's classes are `define` blocks (`define Name as Base with ... end`). Upstream's `classes.luau` conformance fixture is skipped for this reason, and so are the type-checker cases that declare a class.
+Luau's user-defined classes (`class Name ... end`, `class Child extends Base`, with `public` fields) are an experiment behind its `DebugLuauUserDefinedClasses` flag and not part of the language Luau ships. Sparkdown does not read them: `class` is an ordinary name, so `class Name` is two names in a row, which the grammar cannot finish reading. Sparkdown's classes are `define` blocks (`define Base.Name { ... }`). Upstream's `classes.luau` conformance fixture is skipped for this reason, and so are the type-checker cases that declare a class.
 
 ### Loops are stubbed
 
@@ -607,7 +617,7 @@ convenient quotes.
 
 Malformed interpolations follow Luau, and are checked against Luau's own
 parser tests (ported to
-[`InterpolatedStringErrors.test.ts`](src/tests/luau-conformance/InterpolatedStringErrors.test.ts)):
+[`InterpolatedStringErrors.test.ts`](test/luau-conformance/InterpolatedStringErrors.test.ts)):
 
 | source | diagnostic |
 | --- | --- |
@@ -629,7 +639,7 @@ nested backtick strings inside an interpolation are legal Luau
 `stringinterp.luau`), so the content patterns must get first refusal before
 the boundary is consulted.
 
-An unfinished backtick string is reported as unfinished, but its scope does not end at its line the way Luau's `BrokenString` does: it runs to the end of the enclosing block, so a `}` on a later line belongs to the string rather than to an enclosing table. Luau's lexer tests for this and for `{{` (sparkdown's function-call shorthand, #223, so never a broken token) are ported to [`LexerConformance.test.ts`](src/tests/luau-conformance/LexerConformance.test.ts) and kept as skipped cases there.
+An unfinished backtick string is reported as unfinished, but its scope does not end at its line the way Luau's `BrokenString` does: it runs to the end of the enclosing block, so a `}` on a later line belongs to the string rather than to an enclosing table. Luau's lexer tests for this and for `{{` (sparkdown's function-call shorthand, #223, so never a broken token) are ported to [`LexerConformance.test.ts`](test/luau-conformance/LexerConformance.test.ts) and kept as skipped cases there.
 
 Both diagnostics apply to `"..."` exactly as they do to `` `...` ``: a
 double-quoted string is not a weaker dialect of a backtick one. A string that
@@ -639,7 +649,7 @@ genuinely holds braces — a Lua pattern like `%b{}`, or JSON — uses `'...'` o
 That has a cost worth stating: because Luau never interpolates `"..."`,
 upstream fixtures write brace-containing values with double quotes, and those
 lines now need rewriting to the literal form. They are patched at read time in
-[`upstreamPatches.ts`](src/tests/luau-conformance/upstreamPatches.ts) rather
+[`upstreamPatches.ts`](test/luau-conformance/upstreamPatches.ts) rather
 than edited in place, because re-vendoring is an `rm -rf` + fresh copy
 (see `upstream/VENDORING.md`) that would silently discard an in-place edit.
 If that patch list grows beyond a handful of lines, treat it as evidence to
@@ -689,11 +699,11 @@ not fixed. The runtime conformance harness also skips these two files
 because they require Luau's native integer implementation. The decision in
 #1309 and this section remain their tracking references after issue closure.
 Active diagnostic coverage lives in
-[`UnsupportedIntegerLiterals1309.test.ts`](../../src/tests/luau-conformance/UnsupportedIntegerLiterals1309.test.ts).
+[`UnsupportedIntegerLiterals1309.test.ts`](../../test/luau-conformance/UnsupportedIntegerLiterals1309.test.ts).
 
 ### Malformed literals and statements are diagnosed in Luau's words
 
-Luau's parser tests for malformed input are ported under [`src/tests/luau-conformance/`](src/tests/luau-conformance/) (`*Errors.test.ts`), one file per area, with every upstream snippet and message quoted verbatim. A case sparkdown does not match is a `describe.skip` whose name states the reason, so the gap is visible in the test report rather than silently absent.
+Luau's parser tests for malformed input are ported under [`test/luau-conformance/`](test/luau-conformance/) (`*Errors.test.ts`), one file per area, with every upstream snippet and message quoted verbatim. A case sparkdown does not match is a `describe.skip` whose name states the reason, so the gap is visible in the test report rather than silently absent.
 
 Literal-level diagnostics match Luau's wording exactly:
 
@@ -707,7 +717,7 @@ Literal-level diagnostics match Luau's wording exactly:
 | `123x`, `0b123`, `0xg`, `1..2` | Malformed number |
 | `--[[unfinished` | Expected identifier when parsing expression, got unfinished comment |
 
-Luau's lexer fails these as `BrokenString` / `BrokenComment` / a number that does not convert; a TextMate grammar cannot fail a token, so the [`ValidationAnnotator`](src/compiler/classes/annotators/ValidationAnnotator.ts) recognizes the shapes instead: a string node that ends at its line with no closing quote, a block-comment node with no closing part, an escape node whose digits are missing or out of range, a number whose next character is a letter, digit, `_` or `.` (the grammar reads `123x` as the number `123` followed by `x`, so the diagnostic is what tells the author). A string with no closing quote ends at its line, as Luau's lexer ends it, so the function around it keeps its `end` and the lines after it are read as written (I-1318). The number check applies wherever a Luau number appears, which includes `define` and `config` field values (`version = 1.0.0` is malformed there, as it is in Luau); `style` and `theme` values are unit values rather than Luau numbers, and the inline text command's control argument is excluded, so `8px`, `1rem` and `<1.5x:...>` are not flagged.
+Luau's lexer fails these as `BrokenString` / `BrokenComment` / a number that does not convert; a TextMate grammar cannot fail a token, so the [`ValidationAnnotator`](../../src/compiler/documents/annotators/ValidationAnnotator.ts) recognizes the shapes instead: a string node that ends at its line with no closing quote, a block-comment node with no closing part, an escape node whose digits are missing or out of range, a number whose next character is a letter, digit, `_` or `.` (the grammar reads `123x` as the number `123` followed by `x`, so the diagnostic is what tells the author). A string with no closing quote ends at its line, as Luau's lexer ends it, so the function around it keeps its `end` and the lines after it are read as written (I-1318). The number check applies wherever a Luau number appears, which includes `define` and `config` field values (`version = 1.0.0` is malformed there, as it is in Luau); `style` and `theme` values are unit values rather than Luau numbers, and the inline text command's control argument is excluded, so `8px`, `1rem` and `<1.5x:...>` are not flagged.
 
 These literal cases are deliberately different:
 
@@ -729,7 +739,7 @@ The grammar decides this from the `return`'s own line, and narrative code reache
 In Luau, an if expression reads across line breaks like any expression. Sparkdown reads it across a line break only where the next line begins the clause that comes next or continues the one before it: a condition continues onto a line that begins with its `then`, and a `then` arm onto a line that begins with its `else` or `elseif`, and either continues onto a line that begins with `.name`, `:name`, `[`, `-`, another binary operator or `::`. After the `else` arm's value, a line that continues a value in Luau code (a function or other Luau block, where the same lines continue any value) extends the `else` arm, which runs to the end of the expression as it does in Luau (`else 2` then `+ 1` reads as `else 2 + 1`). In a narrative body, a line after the expression is narrative, as it is after any other value. A `then` or `else` at the end of its line takes its value from the next line, unless that line begins a statement (`end`, `until`, `local`, `return`, `break`, `do`, `while`, `repeat`, `for`, `;` or a named `function`). A value on the line after a `then` must be indented: at the start of a line it reads as the line after the expression, and the `then` arm is reported as having no value. An `if` that begins a line where a value is read, such as a nested if expression on the line after `then`, begins an if expression.
 
 ```sparkdown
-local y = if c
+store y = if c
   then 1
   elseif d
   then 2
@@ -802,38 +812,25 @@ These don't exist in stock Luau:
 - **Front matter** — `---` delimited block at the top of a file; each field
   becomes a `# key: value` tag.
 - **`define` blocks** — sparkdown's OOP shorthand for typed structs with
-  properties and methods. Inheritance via `define X as Y with ...`.
+  properties and methods. Inheritance via `define KIND.X as Y { ... }`.
 - **`\` line-join** — preserves a single newline between two lines while
   treating the second as plain text. Like glue but newline-preserving.
 
 ---
 
-## Known divergence: root font-size is fixed, Pico's is responsive
+## Resolved divergence: Pico root font-size vs. `config.ui.reference_resolution`
 
-The Pico showcase (`docs/sparkle/pico-showcase.sd`) is matched against the
-reference page property by property, with one deliberate exception: **our root
-font-size is a fixed 16px, Pico's scales with the viewport**
-(100% / 106.25% / 112.5% / 118.75% / 125% / 131.25% at its breakpoints). At the
-width the showcase is compared at, Pico resolves to 18px.
+Historically, the Pico showcase (`docs/sparkle/pico-showcase.sd`) differed from
+the Pico CSS reference page because `builtins.sd` used `rem` pinned to a fixed
+`16px` document root font-size (adjusted only via the now-retired
+`config.ui.root_text_size`), while Pico's root font-size scaled with the
+viewport (`100%` to `131.25%`, resolving to `18px` at the comparison width).
 
-Everything in the sheet is `rem`, so this is a uniform 12.5% difference in TEXT
-and in every rem-derived padding, corner and border — not a difference in any
-individual rule. Measuring with the root temporarily forced to 18px collapses
-the residual difference list to ~30 items, of which most are artifacts of how
-the two pages nest (see the commit that introduced the measurement rig), which
-is the evidence that the rest of the port is faithful.
-
-It is left as a divergence on purpose. Matching it means an `html`-level
-responsive rule, and because our stylesheet is injected into the document
-hosting `<spark-web-player>`, that would rescale type in EVERY game — a product
-decision, not a showcase one. If it is ever wanted, it is one rule mirroring
-Pico's breakpoints, and it is trivially revertible.
-
-**Do not try to fix this by setting a font-size on a container.** `rem` resolves
-against the document root, never against an ancestor, so a container-level size
-scales only text that INHERITS it. Headings (`h1: 2rem` … `h6: 1rem`) and every
-rem padding would stay pinned to the 16px root, and the type scale would break
-rather than match.
+`builtins.sd` now authors its UI in `1920×1080` logical `px` with
+`config.ui.scale_with_screen_size = true`, and `config.ui.root_text_size` has
+been removed. `docs/sparkle/pico-showcase.sd` rescales uniformly to match
+Pico's `18px` comparison density via `config.ui.reference_resolution = { width = 1707, height = 960 }`
+without mutating the host document's root font-size.
 
 ---
 
@@ -846,7 +843,7 @@ compiled bytecode or driving the runtime directly.
 
 The JSON wire format distinguishes `7` (int) from `7.0` (float) by emitting
 the latter as the string `"7.0f"` rather than the bare number `7`.
-[`SimpleJson.Writer.WriteFloat`](src/runtime/SimpleJson.ts) emits the
+[`SimpleJson.Writer.WriteFloat`](src/ts-vm/SimpleJson.ts) emits the
 marker; `JsonSerialisation.JTokenToRuntimeObject` recognizes it (via
 `/^([0-9]+.[0-9]+f)$/`) on the way back in. Without this, `7 / 3.0`'s `2.333…`
 would round-trip as `2`.

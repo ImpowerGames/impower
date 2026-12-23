@@ -1,0 +1,13 @@
+view   hud{
+text "Hi"
+}
+
+view home   in   menu {
+      text "Hi"
+}
+
+view sheet  as  home{
+  text "Hi"
+}
+
+view letter in menu as home { row {text "Hi"} }

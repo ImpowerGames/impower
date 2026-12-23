@@ -1,0 +1,42 @@
+{
+  "content": [
+    {
+      "type": "Knot",
+      "name": "start",
+      "args": [],
+      "isFunction": false
+    }
+  ]
+}
+
+{
+  "content": [
+    {
+      "type": "Weave",
+      "content": [
+        {
+          "type": "VariableAssignment",
+          "kind": "reassign",
+          "name": "trust",
+          "expression": {
+            "type": "BinaryExpression",
+            "op": "-",
+            "left": {
+              "type": "VariableReference",
+              "path": [
+                "trust"
+              ]
+            },
+            "right": {
+              "type": "NumberExpression",
+              "value": 1,
+              "subtype": "int"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
+
+{}

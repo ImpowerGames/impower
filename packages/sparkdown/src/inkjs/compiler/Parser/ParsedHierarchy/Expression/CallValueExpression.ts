@@ -1,6 +1,6 @@
 import { Expression } from "./Expression";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
-import { CALL_METHOD, Op } from "../../../../../program/ProgramInstructions";
+import { CALL_METHOD, CALL_RECEIVER_LAST, Op } from "../../../../../program/ProgramInstructions";
 
 // Call an arbitrary expression value (closure, symbol value, or
 // `__call`-equipped table) with a list of pre-evaluated args. The
@@ -28,6 +28,7 @@ export class CallValueExpression extends Expression {
     target: Expression,
     args: Expression[],
     public readonly methodName: string | null = null,
+    public readonly receiverLast: boolean = false,
   ) {
     super();
     this.targetExpression = this.AddContent(target) as Expression;
@@ -45,11 +46,11 @@ export class CallValueExpression extends Expression {
     this.targetExpression.PrepareIntoContainer();
   }
 
-  // The arguments, the callable, then `CallValue` with the number of
-  // arguments, naming the method of a colon call, and `Pop` where the value
-  // is discarded.
   public override EmitExpression(emitter: ProgramEmitter): void {
-    for (const arg of this.args) {
+    const ordered = this.receiverLast
+      ? [...this.args.slice(1), ...this.args.slice(0, 1)]
+      : this.args;
+    for (const arg of ordered) {
       emitter.emitObject(arg);
     }
     emitter.emitObject(this.targetExpression);
@@ -58,7 +59,7 @@ export class CallValueExpression extends Expression {
         Op.CallValue,
         emitter.string(this.methodName),
         this.args.length,
-        CALL_METHOD,
+        this.receiverLast ? CALL_METHOD | CALL_RECEIVER_LAST : CALL_METHOD,
       );
     } else {
       emitter.emit(Op.CallValue, 0, this.args.length);

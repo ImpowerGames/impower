@@ -1,0 +1,14 @@
+store x = "global"
+scene start
+  choose
+    do
+      local x = "local"
+      * Inner {x}
+        Chose inner {x}.
+    end
+    Pre {x}.
+    * Outer {x}
+  end
+  After {x}.
+  done
+end

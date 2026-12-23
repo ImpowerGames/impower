@@ -34,28 +34,35 @@ const disposeUnconfirmed=child=>{
   return errors;
 };
 
-// Exit ownership and test success are separate. This validator proves only the
-// recorded supervisor lifecycle; callers still verify complete test evidence.
 export function assertAttemptBinding(expected,{id,directory}={}) {
   if(!expected||!uuid(id)||expected.attemptId!==id
     ||directory!==undefined&&expected.directory!==directory)
     throw new Error('Supervisor proof does not match the enclosing attempt');
 }
 
+export const confirmedNoHelper = evidence => evidence?.helperLaunched === false && evidence.launchAuthorized === false
+  && evidence.exitConfirmed === true && evidence.status === 'not-run';
+
 export function readTreeProof(expected,{identify=processIdentity,close}={}) {
   if(!identity(expected.launcher))throw new Error('Recorded launcher identity is missing or invalid');
   if(expected.platform==='linux'&&!same(expected.launcher,expected.helper))throw new Error('Linux launcher/helper identity differs');
-  const current=pid=>{
-    const value=identify(pid);
-    if(value!==null&&!identity(value))throw new Error('Process identity inspection is unknown');
-    return value;
-  };
   const directory=fs.realpathSync.native(expected.directory);
   if(directory!==expected.directory)throw new Error('Recorded attempt directory changed');
   if(path.resolve(expected.proofFile)!==path.join(path.resolve(expected.directory),'tree-proof.json'))throw new Error('Unexpected tree-proof path');
   ordinary(expected.proofFile);
   if(path.dirname(fs.realpathSync.native(expected.proofFile))!==directory)throw new Error('Tree proof redirected outside its attempt');
   const proof=JSON.parse(fs.readFileSync(expected.proofFile,'utf8'));
+  return validateTreeProof(expected,proof,{identify,close});
+}
+
+function validateTreeProof(expected,proof,{identify=processIdentity,close}={}) {
+  if(!identity(expected.launcher)||!identity(expected.helper))throw new Error('Recorded supervisor identity missing');
+  if(expected.platform==='linux'&&!same(expected.launcher,expected.helper))throw new Error('Linux launcher/helper identity differs');
+  const current=pid=>{
+    const value=identify(pid);
+    if(value!==null&&!identity(value))throw new Error('Process identity inspection is unknown');
+    return value;
+  };
   if(proof.version!==1||!uuid(expected.attemptId)||!uuid(expected.reservationToken)||!uuid(expected.launchNonce)
     ||['attemptId','reservationToken','launchNonce'].some(key=>proof[key]!==expected[key])
     ||!same(proof.helper,expected.helper))throw new Error('Tree proof does not match the recorded attempt/token/helper identity');
@@ -90,6 +97,15 @@ export function readTreeProof(expected,{identify=processIdentity,close}={}) {
   return proof;
 }
 
+export function readRecordedTreeProof(expected,{identify=processIdentity}={}) {
+  if(expected.exitConfirmed!==true||typeof expected.launchAuthorized!=='boolean'
+    ||expected.helperExitEvidence?.observation!=='original-identity-absent'
+    ||!same(expected.helperExitEvidence.identity,expected.helper)
+    ||!path.isAbsolute(expected.directory)||expected.proofFile!==path.join(expected.directory,'tree-proof.json'))
+    throw new Error('Missing independently confirmed recorded tree proof');
+  return validateTreeProof(expected,expected,{identify,close:expected.launcherClose});
+}
+
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const environmentDigest=env=>digest(JSON.stringify(Object.entries(env).sort(([a],[b])=>a.localeCompare(b))));
 const fileBinding=file=>{
@@ -102,6 +118,42 @@ const validateBindings=bindings=>{
     if(current.file!==binding.file||current.sha256!==binding.sha256)throw new Error('Prepared supervisor artifact changed');
   }
 };
+export function readWindowsJobRecovery(expected) {
+  if(process.platform!=='win32'||expected.platform!=='win32'||!identity(expected.helper)
+    ||!identity(expected.launcher)||!uuid(expected.reservationToken)||!uuid(expected.launchNonce))
+    throw new Error('Missing Windows job identity/binding');
+  const directory=fs.realpathSync.native(expected.directory);
+  if(directory!==expected.directory||expected.proofFile!==path.join(directory,'tree-proof.json'))
+    throw new Error('Recovery attempt directory/proof binding changed');
+  try {fs.lstatSync(expected.proofFile);throw new Error('Existing terminal proof must be validated');}
+  catch(error) {if(error.code!=='ENOENT')throw error;}
+  const load=name=>{
+    const file=path.join(directory,name);ordinary(file);
+    if(fs.realpathSync.native(file)!==file)throw new Error('Recovery artifact redirected');
+    return JSON.parse(fs.readFileSync(file,'utf8'));
+  };
+  const prepared=load('prepared.json'),request=load('child-request.json');
+  if(prepared.version!==1||prepared.status!=='prepared'||prepared.platform!=='win32'
+    ||['attemptId','launchNonce','directory'].some(key=>prepared[key]!==expected[key])
+    ||['attemptId','launchNonce','reservationToken','directory','proofFile','platform'].some(key=>request[key]!==expected[key])
+    ||['command','args','cwd','timeoutMs','startupMs'].some(key=>JSON.stringify(request[key])!==JSON.stringify(prepared[key]))
+    ||prepared.runtime?.version!==1||prepared.runtime.status!=='prepared'||prepared.runtime.platform!=='win32'
+    ||prepared.helper!==prepared.runtime.helper||prepared.executable!==prepared.runtime.executable
+    ||JSON.stringify(prepared.bindings)!==JSON.stringify(prepared.runtime.bindings))
+    throw new Error('Recovery preparation/request binding changed');
+  validateBindings(prepared.bindings);
+  const includes=binding=>prepared.bindings.some(saved=>saved.file===binding.file&&saved.sha256===binding.sha256);
+  for(const name of ['test-suite-child-windows.cs','test-suite-child-windows.ps1','detached-launch.mjs']) {
+    const audited=fileBinding(path.join(here,name));
+    const matches=prepared.bindings.filter(saved=>path.basename(saved.file)===name&&saved.sha256===audited.sha256);
+    if(matches.length!==1||name==='test-suite-child-windows.ps1'&&matches[0].file!==prepared.helper
+      ||name==='test-suite-child-windows.cs'&&path.dirname(matches[0].file)!==path.dirname(prepared.helper))
+      throw new Error('Recovery requires audited Windows job artifacts');
+  }
+  if(!includes(fileBinding(prepared.executable)))throw new Error('Recovery assembly binding missing');
+  validateAssembly(prepared.executable,fs.realpathSync.native(prepared.runtime.directory));
+  return {mechanism:'windows-job',observation:'sole-non-inherited-job-handle-owner-exited'};
+}
 const validateAssembly=(assembly,directory)=>{
   ordinary(assembly);
   const descriptor=fs.openSync(assembly,'r'),signature=Buffer.alloc(2);
@@ -127,8 +179,6 @@ export function validatePreparedChild(prepared,{env=process.env,consumed=false}=
   return prepared;
 }
 
-// This completes before acquiring a machine test reservation. Uncertain
-// compilation/capability processes remain preparation evidence, not test owners.
 export async function prepareOwnedRuntime({directory,cwd=directory,env=process.env,
   invocationId=randomUUID(),platform=process.platform,startupMs=60000,cleanupMs=10000,
   identify=processIdentity,helperScript,onPreparation=()=>{},onLifecycle=()=>{}}) {
@@ -136,8 +186,6 @@ export async function prepareOwnedRuntime({directory,cwd=directory,env=process.e
   if(!Number.isSafeInteger(startupMs)||startupMs<100||startupMs>60000
     ||!Number.isSafeInteger(cleanupMs)||cleanupMs<100||cleanupMs>10000)throw new Error('Invalid supervisor startup/cleanup bounds');
   if(!uuid(invocationId)||!path.isAbsolute(directory)||!path.isAbsolute(cwd))throw new Error('Invalid owned-runtime preparation');
-  // One monotonic budget covers compilation AND capability admission. Sync
-  // filesystem/identity work cannot be interrupted here, but cannot renew it.
   const deadline=performance.now()+startupMs;
   const remaining=()=>Math.max(0,Math.ceil(deadline-performance.now()));
   directory=fs.realpathSync.native(directory);
@@ -200,8 +248,6 @@ export async function prepareOwnedRuntime({directory,cwd=directory,env=process.e
   }
   const evidence={preparationProcess,preparationClose:closed===boundary?null:closed,
     preparationTimedOut,launchError,diagnostics,output};
-  // Disposition precedes publication. A write failure cannot leave live pipes
-  // referenced or turn an unobserved close into confirmed process/tree exit.
   if(closed===boundary)evidence.preparationDisposalErrors=disposeUnconfirmed(child);
   try {synchronous(onLifecycle,{kind:preparationKind,phase:closed===boundary?'unknown':'closed',
     process:preparationProcess,close:evidence.preparationClose,timedOut:preparationTimedOut});}
@@ -297,8 +343,6 @@ export function validatePreparedRuntime(runtime,{env=process.env}={}) {
   return runtime;
 }
 
-// One invocation prepares immutable bytes before acquiring. Reserved discovery
-// and later files each create fresh one-use state without compiling again.
 export async function prepareOwnedChild({directory,command,args=[],cwd,env=process.env,timeoutMs,
   attemptId=randomUUID(),runtime,...options}) {
   if(!Number.isSafeInteger(timeoutMs)||timeoutMs<100||timeoutMs>7200000)throw new Error('Invalid bounded file timeout');
@@ -339,12 +383,7 @@ export async function runOwnedChild({prepared,reservationToken,env=process.env,i
   if(!remainingStartup())return {...expected,status:'not-run',exit:null,signal:null,exitConfirmed:true,
     launchAuthorized:false,helperLaunched:false,launchError:'Supervisor startup deadline expired before helper launch'};
   const launchArgs=platform==='win32'?[requestFile]:[helper,requestFile];
-  // libuv's ordinary Windows child Job kills the supervisor when Node dies,
-  // preventing its EOF cleanup/proof. The central detached launcher keeps
-  // a hidden Node wrapper alive until the managed helper exits. Its own Job
-  // owns tests; keep all pipes and both identities through actual close.
-  // Linux also needs its own session: an outer coordinator-group cancellation
-  // must leave the subreaper alive to own EOF cleanup and final proof.
+  // workaround(node): libuv puts Windows children in a kill-on-close Job, so the supervisor dies with Node before its EOF cleanup (seen with Node 26.13.0)
   const child=beforeHelper(()=>spawnDetached(executable,launchArgs,{cwd,env,stdio:['pipe','pipe','pipe']}));
   let launchError,coordinationError,protocolError,buffer='',diagnostics='',authorized=false,authorizationAttempted=false,readyResolve;
   let startedMetadata=null;
@@ -388,7 +427,6 @@ export async function runOwnedChild({prepared,reservationToken,env=process.env,i
   if(readyRow===boundary) {
     protocolError='Supervisor startup deadline expired before launch authorization';
     disconnect();
-    // Before authorization, the helper cannot start a test. Require actual close.
     try { child.kill(); } catch(error) { coordinationError??=error.message; }
   } else if(readyRow) {
     try {
@@ -401,15 +439,13 @@ export async function runOwnedChild({prepared,reservationToken,env=process.env,i
       validatePreparedChild(prepared,{env,consumed:true});
       validateBindings([requestBinding]);
       requireStartup();
-      authorizationAttempted=true; // a failed callback may already have persisted may-launch
-      synchronous(onAuthorize,expected); // persist may-launch before sending the nonce
-      requireStartup(); // synchronous persistence can exhaust the remaining time
+      authorizationAttempted=true;
+      synchronous(onAuthorize,expected);
+      requireStartup();
       authorized=true;
       child.stdin.write(expected.launchNonce+'\n');
     } catch(error) { coordinationError??=error.message;disconnect(); }
   }
-  // Polling is coordinator persistence batching, never an engine heartbeat.
-  // Callback failure disconnects the helper so it retains cleanup ownership.
   const poll=setInterval(()=>{
     try {synchronous(onPoll,expected);}
     catch(error) {coordinationError??=error.message;disconnect();}
@@ -420,8 +456,6 @@ export async function runOwnedChild({prepared,reservationToken,env=process.env,i
   if(close===boundary) {
     protocolError??='Supervisor exit unavailable; preserve the owned-tree reservation';
     disconnect();
-    // Never terminate an authorized Linux subreaper as a cleanup substitute.
-    // Its eventual proof may enable safe recovery; absence alone may not.
     child.stdout.destroy();child.stderr.destroy();child.stdin.destroy();child.unref();
     return {...expected,status:'unknown',exit:null,signal:null,exitConfirmed:false,
       launchAuthorized:authorized,launchError,coordinationError,protocolError,diagnostics};
@@ -445,7 +479,7 @@ export async function runOwnedChild({prepared,reservationToken,env=process.env,i
       const launcherNow=identity(expected.launcher)?identify(expected.launcher.pid):undefined;
       confirmed=helperNow===null&&launcherNow===null;
     } catch(error) {protocolError??=error.message;}
-    return {...expected,status:confirmed?'not-run':'unknown',exit:null,signal:null,exitConfirmed:confirmed,
+    return {...expected,helper:confirmed?helper:expected.helper,status:confirmed?'not-run':'unknown',exit:null,signal:null,exitConfirmed:confirmed,
       launchAuthorized:false,launcherClose:close,helperExitEvidence:confirmed?{identity:helper,observation:'original-identity-absent'}:null,
       launchError,coordinationError,protocolError,diagnostics};
   }

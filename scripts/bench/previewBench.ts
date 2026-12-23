@@ -1,66 +1,40 @@
-// Worker-path benchmark for the Game Preview (#646, #647). Replays
-// packages/spark-web-player/src/main/workers/workspace.worker.ts without a
-// browser and times each phase of a highlighted suggestion (`preview`) or an
-// accepted edit (`edit`) at one line of a project.
-//
-// It models the player as it ships: the worker's game runs the program engine
-// on the compile's statement chunks, the game that searched the route loads
-// its own checkpoint, connects to a sink
-// and previews, and only the messages it emits are cloned, as they are on
-// their way to the page. The compiler certifies an edit's changes as confined
-// with its `ink/flowShapes` walk, so the route search resumes from its last
-// route.
-//
-// Run through preview-bench.mjs, which bundles this file with esbuild and runs
-// one configuration per process; it passes the configuration as one JSON
-// argument: { project, line, word, options, structural, mode, samples, warmup,
-// json, gaps }.
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as v8 from "node:v8";
 import { performance } from "node:perf_hooks";
-import { SparkdownCompiler } from "../../packages/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { ProgramAddress } from "../../packages/sparkdown/src/compiler/types/ProgramAddress";
-import { profile, setRetainProfilerEntries } from "../../packages/sparkdown/src/compiler/utils/profile";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
+import { profile, setRetainProfilerEntries } from "@impower/sparkdown/src/compiler/diagnostics";
 import { ParsedObject } from "../../packages/sparkdown/src/inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Game } from "../../packages/spark-engine/src/game/core/classes/Game";
 import { assetItemKey } from "../../packages/spark-engine/src/game/modules/assets/types/AssetItem";
 import { RouteSearchLog } from "../../packages/spark-web-player/src/main/workers/RouteSearchLog";
 import { searchRouteFor } from "../../packages/spark-web-player/src/main/workers/searchRouteTo";
+import { routeGameTo } from "../../packages/spark-web-player/src/main/workers/planRouteForSelection";
 import { workerBeatOnly, type StandingDisplay } from "../../packages/spark-web-player/src/main/workers/classifyDisplay";
 import type { StoredCheckpoint } from "../../packages/spark-engine/src/game/core/classes/CheckpointStore";
-import { MAIN_URI, benchSystem, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats } from "./benchProject";
+import { MAIN_URI, benchSystem, committedReplacements, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats, tokenReplacements } from "./benchProject";
 import { totalLength, uncovered } from "./phaseGaps.mjs";
+import { dialogueEditProblem, dialoguePaintProblem, dialogueShown } from "./dialogue-edit.mjs";
 
 interface BenchConfig {
   project: string;
   line: number;
   word: string;
   options: string[];
-  // A structural edit in place of a replacement (#1672): the samples
-  // alternately apply `insert`, which adds `inserted` as a line after `line`,
-  // and `remove`, which takes it out again (`structuralEdits` in
-  // preview-bench.mjs).
   structural?: { lineText: string; inserted: string; insert: ContentChange; remove: ContentChange };
-  // `cold`: each sample compiles the project on a compiler of its own, with
-  // no game (#1712).
-  mode: "preview" | "edit" | "cold";
+  dialogue?: { spot: { line: number; start: number; word: string; lineText: string }; words: string[]; opening?: string };
+  mode: "preview" | "edit" | "cold" | "select";
+  from?: number;
   samples: number;
   warmup: number;
   json?: string;
-  // Where to write, for profile-shares.mjs --gaps, the stretches of each
-  // measured sample's worker time that no phase covers.
   gaps?: string;
-  // Refuse the compiler's parsed-flow reuse (`tryReuseFlowRun`) on every
-  // compile, as `_disableFlowReuseNextCompile` does for one (#1712).
   noFlowReuse?: boolean;
-  // After the last sample, a heap snapshot at `<heapProbe>.heapsnapshot` and
-  // the parsed classes alive then at `<heapProbe>.parsed.json`, for
-  // heap-retained.mjs (#1712).
   heapProbe?: string;
-  // Where to write, for profile-shares.mjs --windows, the stretch of each
-  // measured sample's compile, so that a profile leaves out the warm-up and
-  // the first compile (#1712).
   windows?: string;
+  startingValues?: Record<string, Record<string, string>>;
+  highPriority?: boolean;
 }
 
 interface ContentChange {
@@ -77,28 +51,105 @@ const config: BenchConfig = JSON.parse(process.argv[2] ?? "null");
 if (!config?.project) throw new Error("run through scripts/bench/preview-bench.mjs");
 const PROFILER_ID = "bench";
 
+let priorityRefusal: string | undefined;
+if (config.highPriority) {
+  try {
+    os.setPriority(os.constants.priority.PRIORITY_HIGH);
+  } catch (error) {
+    priorityRefusal = (error as NodeJS.ErrnoException).code ?? String(error);
+  }
+}
+const PRIORITY_NAMES: Record<number, string> = Object.fromEntries(Object.entries(os.constants.priority).map(([name, value]) => [value, name]));
+const cpuStats = (a: number[]) => ({ ...stats(a), mean: a.reduce((sum, v) => sum + v, 0) / Math.max(1, a.length) });
+const priorityRead = () => {
+  const value = os.getPriority();
+  const name = PRIORITY_NAMES[value] ?? String(value);
+  return priorityRefusal ? `${name} (PRIORITY_HIGH refused: ${priorityRefusal})` : name;
+};
+
 type Interval = [number, number];
 
-// The profiler's measures since the last call, summed per method, and the
-// stretch each one covered. Names are `<profilerId> <method> <uri>`.
-function takeMeasures(): { sums: Record<string, number>; intervals: Interval[] } {
+const cpuNow = () => {
+  const used = process.cpuUsage();
+  return (used.user + used.system) / 1000;
+};
+
+const methodOf = (name: string) => name.split(" ")[1] ?? name;
+const cpuStarts = new Map<string, number[]>();
+let cpuSums: Record<string, number> = {};
+const markWall = performance.mark.bind(performance);
+performance.mark = ((name: string, options?: PerformanceMarkOptions) => {
+  const at = cpuNow();
+  if (name.endsWith(" start")) {
+    const phase = name.slice(0, -" start".length);
+    const starts = cpuStarts.get(phase);
+    if (starts) starts.push(at);
+    else cpuStarts.set(phase, [at]);
+  } else if (name.endsWith(" end")) {
+    const phase = name.slice(0, -" end".length);
+    const start = cpuStarts.get(phase)?.pop();
+    if (start !== undefined) {
+      const method = methodOf(phase);
+      cpuSums[method] = (cpuSums[method] ?? 0) + at - start;
+    }
+  }
+  return markWall(name, options);
+}) as typeof performance.mark;
+
+function takeMeasures(): { sums: Record<string, number>; cpu: Record<string, number>; intervals: Interval[] } {
   const sums: Record<string, number> = {};
   const intervals: Interval[] = [];
   for (const entry of performance.getEntriesByType("measure")) {
-    const method = entry.name.split(" ")[1] ?? entry.name;
+    const method = methodOf(entry.name);
     sums[method] = (sums[method] ?? 0) + entry.duration;
     intervals.push([entry.startTime, entry.startTime + entry.duration]);
   }
   performance.clearMeasures();
   performance.clearMarks();
-  return { sums, intervals };
+  const cpu = cpuSums;
+  cpuSums = {};
+  return { sums, cpu, intervals };
 }
 
-// The report and a failure print here; main silences everything else.
+class StepClock {
+  wall = 0;
+  cpu = 0;
+  intervals: Interval[] = [];
+
+  reset() {
+    this.wall = this.cpu = 0;
+    this.intervals = [];
+  }
+
+  time<T>(run: () => T): T {
+    const t0 = performance.now();
+    const c0 = cpuNow();
+    try {
+      return run();
+    } finally {
+      const t1 = performance.now();
+      this.cpu += cpuNow() - c0;
+      this.wall += t1 - t0;
+      this.intervals.push([t0, t1]);
+    }
+  }
+
+  async timeAsync<T>(run: () => Promise<T>): Promise<T> {
+    const t0 = performance.now();
+    const c0 = cpuNow();
+    try {
+      return await run();
+    } finally {
+      const t1 = performance.now();
+      this.cpu += cpuNow() - c0;
+      this.wall += t1 - t0;
+      this.intervals.push([t0, t1]);
+    }
+  }
+}
+
 let realLog = console.log;
 
-// What the page answers each request with (UIManager, AudioManager,
-// WorldManager, the asset loader), with every asset resident.
 function pageResult(method: string, params: any): unknown {
   switch (method) {
     case "ui/write-text":
@@ -119,17 +170,17 @@ function pageResult(method: string, params: any): unknown {
   }
 }
 
-// The page's end of a game's connection. Every message the game emits is
-// counted, and goes through v8.serialize and v8.deserialize first, as a
-// postMessage to the page does; the answer to a request is cloned on its way
-// back. Only messages sent while `open` are what a display sends;
-// anything else is residue of the work before it.
+interface TakenPath {
+  refused: string | null;
+  moved: boolean;
+}
+
 class PageSink {
   open = false;
   count = 0;
   bytesOut = 0;
   bytesIn = 0;
-  cloneMs = 0;
+  clone = new StepClock();
   outside: Record<string, number> = {};
   unanswered = new Set<string>();
   largest = { method: "", bytes: 0 };
@@ -140,7 +191,8 @@ class PageSink {
   constructor(readonly forbiddenStrings: () => string[]) {}
 
   reset() {
-    this.count = this.bytesOut = this.bytesIn = this.cloneMs = 0;
+    this.count = this.bytesOut = this.bytesIn = 0;
+    this.clone.reset();
     this.unanswered.clear();
     this.largest = { method: "", bytes: 0 };
     this.forbidden.clear();
@@ -164,9 +216,8 @@ class PageSink {
     return game.connect(this.send(game));
   }
 
-  // A beat-only display's stand-in for the connect (#657).
-  redisplay(game: Game) {
-    return game.redisplay(this.send(game));
+  redisplay(game: Game, moved: boolean) {
+    return game.redisplay(this.send(game), moved);
   }
 
   protected send(game: Game) {
@@ -175,10 +226,10 @@ class PageSink {
         this.outside[sent.method] = (this.outside[sent.method] ?? 0) + 1;
         return;
       }
-      const t0 = performance.now();
-      const wire = v8.serialize(sent);
-      const msg = v8.deserialize(wire);
-      this.cloneMs += performance.now() - t0;
+      const { wire, msg } = this.clone.time(() => {
+        const wire = v8.serialize(sent);
+        return { wire, msg: v8.deserialize(wire) };
+      });
       this.count += 1;
       this.bytesOut += wire.length;
       this.bytesByMethod[msg.method] = (this.bytesByMethod[msg.method] ?? 0) + wire.length;
@@ -189,25 +240,18 @@ class PageSink {
       const result = pageResult(msg.method, msg.params);
       if (result === undefined) this.unanswered.add(msg.method);
       const response = { jsonrpc: "2.0", id: msg.id, method: msg.method, result: result ?? "" };
-      // Answered on a later microtask, as a page's answer arrives after the
-      // turn that sent the request.
       queueMicrotask(() => {
-        const t1 = performance.now();
-        const back = v8.serialize(response);
-        const received = v8.deserialize(back);
-        this.cloneMs += performance.now() - t1;
+        const { back, received } = this.clone.time(() => {
+          const back = v8.serialize(response);
+          return { back, received: v8.deserialize(back) };
+        });
         this.bytesIn += back.length;
         game.connection.receive(received);
       });
     };
   }
 
-  // Records any key or string in a message that only the program, the
-  // checkpoint or the path locations would carry.
   protected inspect(value: any, method: string) {
-    // Asked for only when a message carries a string that long: the
-    // checkpoint's full save is written for the comparison alone, which a
-    // display no longer writes (#1758).
     let forbiddenStrings: string[] | undefined;
     const walk = (v: any) => {
       if (typeof v === "string") {
@@ -224,11 +268,6 @@ class PageSink {
   }
 }
 
-// The parsed objects alive after full collections, counted by class, and,
-// with `heapProbe`, a heap snapshot beside them: heap-retained.mjs reads the
-// two and measures what only parsed objects hold (#1712). A class's name is
-// its constructor's name in this bundle, which is the name the snapshot gives
-// its instances.
 function probeParsedObjects(): Record<string, unknown> {
   const gc = (globalThis as { gc?: () => void }).gc;
   gc?.();
@@ -240,7 +279,6 @@ function probeParsedObjects(): Record<string, unknown> {
   }
   const probe: Record<string, unknown> = {
     heapUsedMB: Math.round(process.memoryUsage().heapUsed / 104857.6) / 10,
-    // Each class's prototype is listed once among them.
     parsedObjects: Object.values(byClass).reduce((a, b) => a + b, 0),
     byClass,
   };
@@ -251,8 +289,6 @@ function probeParsedObjects(): Record<string, unknown> {
   return probe;
 }
 
-// A cold compile: a compiler of its own for each sample, configured and
-// compiled as the worker's first compile is, with no game listening.
 async function coldMain() {
   setRetainProfilerEntries(true);
   const files = loadProjectFiles(config.project);
@@ -282,6 +318,7 @@ async function coldMain() {
   const probe = probeParsedObjects();
   const report = {
     mode: "cold",
+    priority: priorityRead(),
     project: config.project,
     warmup: config.warmup,
     samples: samples.length,
@@ -297,7 +334,7 @@ async function coldMain() {
     `  ${label.padEnd(40)} ${s.min.toFixed(1).padStart(9)} ${s.median.toFixed(1).padStart(9)} ${s.max.toFixed(1).padStart(9)}`;
   realLog(
     [
-      `mode cold: ${report.samples} samples after ${report.warmup} warm-up, a compiler of its own each`,
+      `mode cold: ${report.samples} samples after ${report.warmup} warm-up, a compiler of its own each; process priority ${report.priority}`,
       `after the last: ${probe.heapUsedMB} MB after full collections, ${probe.parsedObjects} parsed objects alive`,
       "",
       `  ${"wall clock (ms)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
@@ -310,7 +347,6 @@ async function coldMain() {
         .map(([k, s]: any) => row(k, s)),
     ].join("\n"),
   );
-  // Held until here, so the probe sees the last compile's objects.
   void compiler;
 }
 
@@ -324,74 +360,62 @@ async function main() {
   const line0 = config.line - 1;
   const lineText: string = mainFile.text.split(/\r?\n/)[line0] ?? "";
   const structural = config.structural;
+  const dialogue = config.dialogue;
   let start = 0;
   let token = "";
   let options: string[] = [];
-  if (!structural) {
-    const wordAt = lineText.indexOf(config.word);
-    if (wordAt < 0) throw new Error(`"${config.word}" is not on line ${config.line}: ${JSON.stringify(lineText)}`);
-    // The whole identifier the word belongs to is what a suggestion replaces.
-    start = wordAt;
-    let end = wordAt + config.word.length;
-    while (start > 0 && /\w/.test(lineText[start - 1]!)) start--;
-    while (end < lineText.length && /\w/.test(lineText[end]!)) end++;
-    token = lineText.slice(start, end);
-    options = config.options.filter((o) => o !== token);
-    if (!options.length) throw new Error(`no replacement for ${token}: pass --options`);
+  const selecting = config.mode === "select";
+  if (selecting) {
+    options = [lineText];
+  } else if (dialogue) {
+    if (dialogue.spot.lineText !== lineText) throw new Error(`line ${config.line} changed since the dialogue edit was made for it: ${JSON.stringify(lineText)}`);
+    start = dialogue.spot.start;
+    token = dialogue.spot.word;
+    options = dialogue.words;
+  } else if (!structural) {
+    ({ start, token, options } = tokenReplacements(lineText, config.line, config.word, config.options));
+    if (config.mode !== "preview") options = committedReplacements(token, options);
   } else if (structural.lineText !== lineText) {
     throw new Error(`line ${config.line} changed since the structural edit was made for it: ${JSON.stringify(lineText)}`);
   }
-  // The document's text as the compiler holds it, which every structural
-  // removal has to give back byte for byte. The compiler's documents hold
-  // line breaks as `\n` whatever the file has, so the text to compare with is
-  // the compiler's own from before the first sample, not the file's.
   const documentText = () => compiler.documents.get(mainUri)?.getText();
 
   realLog = silenceConsole();
   const compiler = new SparkdownCompiler();
   compiler.profilerId = PROFILER_ID;
-  // The worker's game composes each display into one `ui/beat`, as
-  // `installGameWorker` has it (#1820).
   const system = { ...benchSystem, composeBeats: true };
 
-  // The worker: one game kept across compiles, and the route searched to the
-  // cursor after each, as workspace.worker.ts does.
   let workerGame: Game | undefined;
-  let workerGameMs = 0;
-  // Each update's stretch, which counts as covered: it has no phase of its own.
-  let workerGameIntervals: Interval[] = [];
+  const gameClock = new StepClock();
+  const routeClock = new StepClock();
   let routeSteps = 0;
-  const updateWorkerGame = (program: any) => {
-    const t0 = performance.now();
-    if (!workerGame) {
-      workerGame = new Game({ program, ...system } as any);
-    } else {
-      workerGame.updateProgram(program);
-    }
-    const t1 = performance.now();
-    workerGameMs += t1 - t0;
-    workerGameIntervals.push([t0, t1]);
-    return workerGame;
-  };
-  // Under the phase the worker gives it: it builds the program's path lookup
-  // indexes the first time a program is asked for a path.
-  const setStartFrom = (game: Game, startFrom: { file: string; line: number }) => {
-    profile("start", PROFILER_ID, "game/setStartFrom");
-    // The line's last beat, which the worker routes a preview to
-    // (`installPlayerWorker.ts`, both compile handlers).
-    game.setStartFrom(startFrom, "last");
-    profile("end", PROFILER_ID, "game/setStartFrom");
-  };
-  // The last route search's target and the checkpoint it produced.
-  // The checkpoint is the value the worker's route hands its display
-  // (`searchRouteFor`), which the display loads in place (#1758).
+  const updateWorkerGame = (program: any) =>
+    gameClock.time(() => {
+      if (!workerGame) {
+        workerGame = new Game({ program, ...system } as any);
+        if (config.startingValues) {
+          workerGame.setStartingValues(config.startingValues);
+        }
+      } else {
+        workerGame.updateProgram(program);
+      }
+      return workerGame;
+    });
+  const setStartFrom = (game: Game, startFrom: { file: string; line: number }) =>
+    routeClock.time(() => {
+      profile("start", PROFILER_ID, "game/setStartFrom");
+      game.setStartFrom(startFrom, "last");
+      profile("end", PROFILER_ID, "game/setStartFrom");
+    });
   let searched: { to: ProgramAddress; checkpoint?: StoredCheckpoint } | undefined;
-  const search = (game: Game, to: ProgramAddress, log: RouteSearchLog, remember: boolean) => {
-    const checkpoint = searchRouteFor(game, to, log, { config: (compiler as any).config, profilerId: PROFILER_ID, remember });
-    routeSteps = (game as any)._plannedRoute?.steps?.length ?? 0;
-    searched = { to, checkpoint };
-  };
+  const search = (game: Game, to: ProgramAddress, log: RouteSearchLog) =>
+    routeClock.time(() => {
+      const checkpoint = searchRouteFor(game, to, log, { profilerId: PROFILER_ID });
+      routeSteps = (game as any)._plannedRoute?.steps?.length ?? 0;
+      searched = { to, checkpoint };
+    });
   const routeSearches = new RouteSearchLog();
+  const selectSearch = (game: Game, to: ProgramAddress) => search(game, to, routeSearches);
   compiler.addEventListener("compiler/didCompile", (params: any) => {
     routeSearches.forget();
     const game = updateWorkerGame(params.program);
@@ -399,8 +423,7 @@ async function main() {
       setStartFrom(game, params.program.startFrom);
       const to = game.startAddress;
       if (to != null) {
-        search(game, to, routeSearches, true);
-        // Attaches the route's checkpoint to the result, as the worker does.
+        search(game, to, routeSearches);
         routeSearches.report(params, to);
       }
     }
@@ -411,61 +434,70 @@ async function main() {
     const to = game.startAddress;
     if (to != null) {
       const log = new RouteSearchLog();
-      search(game, to, log, false);
+      search(game, to, log);
       log.report(params, to);
     }
   });
 
-  const startFrom = { file: mainUri, line: line0 };
+  const startFrom = { file: mainUri, line: selecting ? config.from! - 1 : line0 };
   configurePlayerCompiler(compiler, files, startFrom);
+  const firstT0 = performance.now();
   compiler.compile({ textDocument: { uri: mainUri }, startFrom } as any);
+  const firstCompile = {
+    ms: performance.now() - firstT0,
+    planRouteMs: takeMeasures().sums["game/planRoute"] ?? 0,
+  };
   const originalText = documentText();
 
-  // A preview's display, in the order the worker's display runs it
-  // (`displayPreviewFrom`): declare the preview, drop the last preview's
-  // images, end the route search's simulation, load the route's checkpoint,
-  // connect, preview.
   let lastCheckpoint: (() => string) | undefined;
   const sink = new PageSink(() => (lastCheckpoint ? [lastCheckpoint()] : []));
-  //
-  // What the route search leaves on the game, which the display ends through
-  // the engine: `system.simulating` stays set, and while it is set the
-  // modules restore as a simulation does (the asset module prefetches
-  // nothing, the ui module writes instantly). Every entry is a call the
-  // engine offers; the benchmark resets no field by hand.
-  const CALLS = ["game.endSimulation()"];
-  const prepare = (game: Game, checkpoint: StoredCheckpoint | undefined) => {
-    // What a preview displays is a suggestion, whose report the player takes
-    // without what only the editors read.
-    game.reportsExecutedLines = config.mode !== "preview";
+  const CALLS: string[] = [];
+  const loadClock = new StepClock();
+  const connectClock = new StepClock();
+  const previewClock = new StepClock();
+  const prepare = (game: Game, checkpoint: StoredCheckpoint | undefined, speculative: boolean) => {
+    game.reportsExecutedLines = !speculative;
     game.markPreviewing(searched?.to);
     game.module.ui.forgetDisplayedImages();
-    game.endSimulation();
-    const t0 = performance.now();
-    if (checkpoint) game.loadCheckpoint(checkpoint);
-    return performance.now() - t0;
+    loadClock.reset();
+    loadClock.time(() => {
+      if (checkpoint) game.loadCheckpoint(checkpoint);
+    });
   };
-  // A display connects, or redisplays when it is beat-only (#657), previews
-  // and sweeps, as `displayPreviewFrom` does.
-  const display = async (game: Game, beatOnly: boolean, line: number) => {
+  const display = async (game: Game, { refused, moved }: TakenPath, line: number) => {
     sink.reset();
     sink.open = true;
-    const t0 = performance.now();
-    await (beatOnly ? sink.redisplay(game) : sink.connect(game));
-    const t1 = performance.now();
-    const previewed = await game.preview(mainUri, line);
-    game.module.ui.sweepReconcile();
-    const t2 = performance.now();
-    // The composed display goes once what it realizes is in, a few
-    // microtasks after the sweep; it is counted, not timed.
+    connectClock.reset();
+    previewClock.reset();
+    await connectClock.timeAsync(() => (refused === null ? sink.redisplay(game, moved) : sink.connect(game)));
+    const previewed = await previewClock.timeAsync(async () => {
+      const previewed = await game.preview(mainUri, line);
+      game.module.ui.sweepReconcile();
+      return previewed;
+    });
     await new Promise((resolve) => setImmediate(resolve));
     sink.open = false;
-    return { connect: t1 - t0, preview: t2 - t1, previewed };
+    return { previewed };
   };
-  // The display the page shows, as the worker records it (`classifyDisplay`).
   let standing: StandingDisplay | undefined;
-  // What the route search left on the game the display is from, read before
-  // the display prepares it.
+  const refusalFor = (game: Game, checkpoint: StoredCheckpoint | undefined) => {
+    const offered = workerBeatOnly(standing, { game, fresh: false, checkpoint });
+    return offered === true ? game.beatOnlyRefusal(searched?.to) : offered;
+  };
+  const prepareOn = (game: Game, checkpoint: StoredCheckpoint | undefined, speculative: boolean): TakenPath => {
+    const refused = refusalFor(game, checkpoint);
+    prepare(game, checkpoint, speculative);
+    const moved = checkpoint !== undefined && refused === "checkpoint" && loadClock.time(() => game.standsForMoveTo(searched?.to));
+    return { refused: moved ? null : refused, moved };
+  };
+  const showUntimed = async (game: Game, speculative: boolean, line: number) => {
+    const checkpoint = searched?.checkpoint;
+    lastCheckpoint = () => (checkpoint && game.checkpointJson(checkpoint)) || "";
+    await display(game, prepareOn(game, checkpoint, speculative), line);
+    standing = { game };
+    takeMeasures();
+  };
+  const acceptsPreview = config.mode === "edit" && !structural && (!dialogue || dialogue.opening != null);
   const residueOf = (game: any) => ({
     state: game.state,
     simulation: game._simulation,
@@ -477,11 +509,7 @@ async function main() {
   takeMeasures();
 
   const samples: any[] = [];
-  // The heap the process holds after full collections (the launcher exposes
-  // `gc`), in MB: after the first measured sample, when the warm-up has
-  // filled the caches, after every 50th, and after the last, so that a run
-  // of N samples says whether N highlights left the worker holding more, and
-  // whether what it holds grows with them or settles.
+  const strayed: string[] = [];
   const heapNow = () => {
     const gc = (globalThis as { gc?: () => void }).gc;
     gc?.();
@@ -490,36 +518,62 @@ async function main() {
   };
   let heapAfterFirst = 0;
   const heapEvery50: number[] = [];
-  // The profile's clock is process.hrtime in microseconds; performance.now()
-  // is milliseconds from a later origin on the same clock.
   const clockOriginUs = Number(process.hrtime.bigint() / 1000n) - performance.now() * 1000;
   const gapsBySample: Interval[][] = [];
-  // Each measured sample's compile, game and route, for --windows.
   const windowsBySample: Interval[] = [];
   let version = 1;
   let current = token;
   let residue: any;
   let lastStream: string[] = [];
   let restoredMatches: boolean | undefined;
+  const replaceWord = (from: number, text: string): ContentChange => ({
+    range: { start: { line: line0, character: start + from }, end: { line: line0, character: start + current.length } },
+    text,
+  });
+  const keystrokes = dialogue && !dialogue.opening ? dialogue.words.flatMap((word) => [...word].map((key, at) => ({ key, word, typed: word.slice(0, at + 1) }))) : undefined;
   for (let i = 0; i < config.warmup + config.samples; i++) {
-    // A structural sample inserts the line or removes it, alternately, and
-    // previews where the editor leaves the caret: on the inserted line after
-    // an insert, on the measured line after a removal (#1672).
+    const untimedShown: { opening?: string; suggestion?: string } = {};
     const direction = structural ? (i % 2 === 0 ? "insert" : "remove") : undefined;
-    const option = direction ?? options[i % options.length]!;
+    const keystroke = keystrokes?.[i % keystrokes.length];
+    const option = direction ?? keystroke?.typed ?? options[i % options.length]!;
+    if (dialogue?.opening) {
+      version += 1;
+      compiler.updateDocument({ textDocument: { uri: mainUri, version }, contentChanges: [replaceWord(0, dialogue.opening)] } as any);
+      current = dialogue.opening;
+      compiler.compile({ textDocument: { uri: mainUri }, startFrom: { file: mainUri, line: line0 } } as any);
+      await showUntimed(workerGame!, false, line0);
+      untimedShown.opening = dialogueShown(sink.stream);
+    }
     const contentChanges = direction
       ? [structural![direction]]
+      : keystroke
+        ? [keystroke.typed.length === 1 ? replaceWord(0, keystroke.key) : replaceWord(current.length, keystroke.key)]
       : [{ range: { start: { line: line0, character: start }, end: { line: line0, character: start + current.length } }, text: option }];
     const previewLine = direction === "insert" ? line0 + 1 : line0;
     const startFrom = { file: mainUri, line: previewLine };
-    workerGameMs = 0;
-    workerGameIntervals = [];
-    // The store counts the declarations' runs over its lifetime; a sample
-    // reports the runs its own compile made.
+    if (selecting) {
+      const park = config.from! - 1;
+      const game = workerGame!;
+      routeGameTo(game, { file: mainUri, line: park }, "last", routeSearches, selectSearch, PROFILER_ID);
+      await showUntimed(game, false, park);
+    }
+    if (acceptsPreview) {
+      compiler.previewCompile({ textDocument: { uri: mainUri, version }, contentChanges, root: { uri: mainUri }, startFrom } as any);
+      await showUntimed(workerGame!, true, previewLine);
+      if (dialogue) untimedShown.suggestion = dialogueShown(sink.stream);
+    }
+    gameClock.reset();
+    routeClock.reset();
     const runsBefore = compiler.chunkStore?.initializerRuns ?? 0;
-    if (config.noFlowReuse) (compiler as any)._disableFlowReuseNextCompile = true;
+    if (config.noFlowReuse) (compiler as any)._story.disableFlowReuseNextCompile = true;
     const t0 = performance.now();
-    if (config.mode === "preview") {
+    const c0 = cpuNow();
+    let selected: { reached: boolean; failure?: unknown } | undefined;
+    if (selecting) {
+      const to = routeGameTo(workerGame!, startFrom, "last", routeSearches, selectSearch, PROFILER_ID);
+      const outcome = routeSearches.outcomeFor(to);
+      selected = { reached: Boolean(outcome?.reachedTarget), ...(outcome?.simulationFailure ? { failure: outcome.simulationFailure } : {}) };
+    } else if (config.mode === "preview") {
       compiler.previewCompile({ textDocument: { uri: mainUri, version }, contentChanges, root: { uri: mainUri }, startFrom } as any);
     } else {
       version += 1;
@@ -527,39 +581,35 @@ async function main() {
       current = option;
       compiler.compile({ textDocument: { uri: mainUri }, startFrom } as any);
     }
+    const c1 = cpuNow();
     const t1 = performance.now();
-    // The document's line count after the edit, and after a removal whether
-    // it is the document as it was before the first sample.
     let edited: { lines: number; restored?: boolean } | undefined;
     if (direction) {
       const text = documentText() ?? "";
       edited = { lines: text.split(/\r?\n/).length };
       if (direction === "remove") restoredMatches = edited.restored = text === originalText;
     }
-    // What each pass of the chunk store and of the program resolver visited
-    // for this sample's compile.
+    const editProblem = dialogue ? dialogueEditProblem(originalText ?? "", documentText() ?? "", dialogue.spot, option) : null;
     const store = compiler.chunkStore;
     const passes = { ...store?.passesLastBuild, initializerRuns: (store?.initializerRuns ?? 0) - runsBefore, fallback: compiler.lastProgramBuild?.unsupported?.construct ?? null };
     const resolver = compiler.programResolver?.passesLastResolve;
-    // What the scoping of the user's defines walked and classified (#709).
     const defineScope = compiler.defineScopeStats ? { ...compiler.defineScopeStats } : undefined;
     const game = workerGame!;
     const before = residueOf(game);
     const checkpoint = searched?.checkpoint;
     let written: string | undefined;
     lastCheckpoint = () => (written ??= (checkpoint && workerGame?.checkpointJson(checkpoint)) || "");
-    // Classified as the worker classifies it, before anything of the game
-    // changes (#657).
     const speculative = config.mode === "preview";
-    const offered = workerBeatOnly(standing, { game, fresh: false, speculative, checkpoint });
-    const refused = offered === true ? game.beatOnlyRefusal(searched?.to) : offered;
+    const taken = prepareOn(game, checkpoint, speculative);
     standing = undefined;
-    const load = prepare(game, searched?.checkpoint);
-    const shown = await display(game, refused === null, previewLine);
-    standing = { game, speculative };
-    const { sums: phases, intervals } = takeMeasures();
+    const shown = await display(game, taken, previewLine);
+    standing = { game };
+    const { sums: phases, cpu: cpuPhases, intervals } = takeMeasures();
+    const problem = dialogue ? (editProblem ?? dialoguePaintProblem(sink.stream, mainUri, dialogue.spot, keystroke ? { typed: keystroke.typed } : untimedShown)) : null;
+    if (problem) strayed.push(problem);
     if (i < config.warmup) continue;
-    const gaps = uncovered([t0, t1], [...intervals, ...workerGameIntervals]);
+    const gaps = uncovered([t0, t1], [...intervals, ...gameClock.intervals]);
+    const route = selecting ? { wall: t1 - t0, cpu: c1 - c0 } : { wall: routeClock.wall, cpu: routeClock.cpu };
     gapsBySample.push(gaps);
     windowsBySample.push([t0, t1]);
     residue = { calls: CALLS, beforeDisplay: before, afterDisplay: residueOf(game), outsideMessages: { ...sink.outside }, previewed: shown.previewed };
@@ -567,19 +617,35 @@ async function main() {
     samples.push({
       option,
       ...(direction ? { direction, previewLine: previewLine + 1, ...edited } : {}),
-      // How the display went: beat-only, or in full and why (#657).
-      path: refused === null ? "beat" : `full: ${refused}`,
+      ...(keystroke ? { key: keystroke.key, word: keystroke.word } : {}),
+      ...(dialogue ? { lineText: documentText()?.split("\n")[line0], ...(problem ? { problem } : {}) } : {}),
+      ...(selected ? { selected } : {}),
+      path: taken.refused === null ? "beat" : `full: ${taken.refused}`,
       wall: {
         "worker compile, game and route": t1 - t0,
-        "(of which worker game.updateProgram)": workerGameMs,
+        "(of which compile)": t1 - t0 - gameClock.wall - route.wall,
+        "(of which worker game.updateProgram)": gameClock.wall,
+        "(of which route)": route.wall,
         "(of which unattributed)": totalLength(gaps),
-        "worker game.load": load,
-        "worker connect": shown.connect,
-        "worker preview": shown.preview,
-        "(of which message clone)": sink.cloneMs,
-        "total without the DOM": t1 - t0 + load + sink.cloneMs,
+        "worker game.load": loadClock.wall,
+        "worker connect": connectClock.wall,
+        "worker preview": previewClock.wall,
+        "(of which message clone)": sink.clone.wall,
+        "total without the DOM": t1 - t0 + loadClock.wall + sink.clone.wall,
+      },
+      cpu: {
+        "worker compile, game and route": c1 - c0,
+        "(of which compile)": c1 - c0 - gameClock.cpu - route.cpu,
+        "(of which worker game.updateProgram)": gameClock.cpu,
+        "(of which route)": route.cpu,
+        "worker game.load": loadClock.cpu,
+        "worker connect": connectClock.cpu,
+        "worker preview": previewClock.cpu,
+        "(of which message clone)": sink.clone.cpu,
+        "total without the DOM": c1 - c0 + loadClock.cpu + sink.clone.cpu,
       },
       phases,
+      cpuPhases,
       messages: sink.stats(),
       passes,
       ...(resolver ? { resolver } : {}),
@@ -589,12 +655,15 @@ async function main() {
     else if ((i - config.warmup + 1) % 50 === 0) heapEvery50.push(heapNow());
   }
   if (structural) {
-    // A run that ended on an insert takes it out again, untimed, so the
-    // document the run leaves is the one it found.
     if ((config.warmup + config.samples) % 2 === 1) {
       version += 1;
       compiler.updateDocument({ textDocument: { uri: mainUri, version }, contentChanges: [structural.remove] } as any);
     }
+    restoredMatches = documentText() === originalText;
+  }
+  if (dialogue) {
+    version += 1;
+    compiler.updateDocument({ textDocument: { uri: mainUri, version }, contentChanges: [replaceWord(0, token)] } as any);
     restoredMatches = documentText() === originalText;
   }
   const heapAtEnd = heapNow();
@@ -607,24 +676,31 @@ async function main() {
     project: config.project,
     line: config.line,
     lineText,
+    ...(selecting ? { from: config.from, fromText: mainFile.text.split(/\r?\n/)[config.from! - 1] ?? "" } : {}),
     token,
     options,
+    ...(acceptsPreview ? { acceptsPreview } : {}),
     ...(structural ? { structural: { inserted: structural.inserted, linesBefore: (originalText ?? "").split("\n").length }, restoredMatches } : {}),
+    ...(dialogue ? { dialogue: { form: dialogue.opening ? "accepted" : "typed", ...(dialogue.opening ? { opening: dialogue.opening } : {}) }, restoredMatches } : {}),
     warmup: config.warmup,
     samples: samples.length,
     routeSteps,
+    firstCompile,
     heapUsedMB: Math.round(process.memoryUsage().heapUsed / 1048576),
-    // After full collections, when the launcher exposes them.
     heapAfterFirstSampleMB: heapAfterFirst,
     heapAfterLastSampleMB: heapAtEnd,
     heapEvery50SamplesMB: heapEvery50,
     noFlowReuse: Boolean(config.noFlowReuse),
+    priority: priorityRead(),
     ...(parsedProbe ? { parsedProbe } : {}),
-    // How many displays were beat-only, and why each other one was not (#657).
     paths: samples.reduce((counts: Record<string, number>, s) => ({ ...counts, [s.path]: (counts[s.path] ?? 0) + 1 }), {}),
     wall: Object.fromEntries(Object.keys(samples[0]?.wall ?? {}).map((k) => [k, stats(samples.map((s) => s.wall[k]))])),
+    cpu: Object.fromEntries(Object.keys(samples[0]?.cpu ?? {}).map((k) => [k, cpuStats(samples.map((s) => s.cpu[k]))])),
     phases: Object.fromEntries(
       [...new Set(samples.flatMap((s) => Object.keys(s.phases)))].map((k) => [k, stats(samples.map((s) => s.phases[k] ?? 0))]),
+    ),
+    cpuPhases: Object.fromEntries(
+      [...new Set(samples.flatMap((s) => Object.keys(s.cpuPhases)))].map((k) => [k, cpuStats(samples.map((s) => s.cpuPhases[k] ?? 0))]),
     ),
     messages: withMessages.length
       ? {
@@ -638,7 +714,6 @@ async function main() {
         }
       : undefined,
     residue,
-    // The last sample's display, message by message.
     displayStream: lastStream,
     perSample: samples,
   };
@@ -650,25 +725,37 @@ async function main() {
   if (config.json) fs.writeFileSync(config.json, JSON.stringify(report, null, 2));
   printReport(report);
   if (structural && !restoredMatches) throw new Error("the structural removals did not give the document back as it was");
+  if (dialogue && !restoredMatches) throw new Error("typing the word back did not give the document back as it was");
+  if (strayed.length > 0) throw new Error(`${strayed.length} of ${config.warmup + config.samples} dialogue edits, warm-up included, failed: ${strayed[0]}`);
+  const missed = samples.filter((s) => s.selected && !s.selected.reached);
+  if (missed.length > 0) throw new Error(`${missed.length} of ${samples.length} selections did not reach line ${config.line}: ${JSON.stringify(missed.map((s) => s.selected))}`);
 }
 
 function printReport(report: any) {
   const row = (label: string, s: { min: number; median: number; max: number }) =>
     `  ${label.padEnd(40)} ${s.min.toFixed(1).padStart(9)} ${s.median.toFixed(1).padStart(9)} ${s.max.toFixed(1).padStart(9)}`;
   const s = report.structural;
+  const d = report.dialogue;
   const out = [
-    s
+    d
+      ? `mode ${report.mode}, dialogue ${d.form}: line ${report.line} ${JSON.stringify(report.lineText)}, ${
+          d.form === "typed"
+            ? `${report.options.join(", ")} typed over ${report.token}, one key per sample`
+            : `${report.options.join(", ")} accepted after ${d.opening} in place of ${report.token}, each displayed as a speculative preview first, untimed`
+        }`
+      : s
       ? `mode ${report.mode}, structural: line ${report.line} ${JSON.stringify(report.lineText)}, inserting ${JSON.stringify(s.inserted)} after it and removing it, alternately`
-      : `mode ${report.mode}: line ${report.line} ${JSON.stringify(report.lineText)}, replacing ${report.token}`,
-    `${report.samples} samples after ${report.warmup} warm-up; route ${report.routeSteps} steps; heap ${report.heapUsedMB} MB`,
+      : report.mode === "select"
+        ? `mode select: line ${report.line} ${JSON.stringify(report.lineText)}, selected after the caret stood on line ${report.from} ${JSON.stringify(report.fromText)}`
+        : `mode ${report.mode}: line ${report.line} ${JSON.stringify(report.lineText)}, replacing ${report.token}${report.acceptsPreview ? ", each replacement displayed as a speculative preview first, untimed, and then accepted" : ""}`,
+    `${report.samples} samples after ${report.warmup} warm-up; route ${report.routeSteps} steps; heap ${report.heapUsedMB} MB; process priority ${report.priority}`,
+    `first compile and route search, from the top: ${report.firstCompile.ms.toFixed(1)} ms (game/planRoute ${report.firstCompile.planRouteMs.toFixed(1)} ms)`,
     `heap after full collections: ${report.heapAfterFirstSampleMB} MB after the first sample, ${report.heapEvery50SamplesMB.map((mb: number) => `${mb} MB`).join(", ") || "-"} after every 50th, ${report.heapAfterLastSampleMB} MB after the last`,
     ...(report.noFlowReuse ? ["parsed-flow reuse refused on every compile (--no-flow-reuse)"] : []),
     ...(report.parsedProbe ? [`parsed objects alive after the last sample: ${report.parsedProbe.parsedObjects}`] : []),
     `display paths over the samples: ${Object.entries(report.paths ?? {}).map(([path, n]) => `${path} ${n}`).join(", ") || "-"}`,
     ...(s
       ? [
-          // Each sample's edit, the document's line count after it, where it
-          // previewed, how the display went and the worker's time.
           `structural samples (main.sd had ${s.linesBefore} lines):`,
           ...report.perSample.map(
             (p: any, i: number) =>
@@ -677,32 +764,39 @@ function printReport(report: any) {
           `restoredMatches: ${report.restoredMatches} (the compiler's document after the run against its text before the first sample; main.sd itself is never written)`,
         ]
       : []),
+    ...(d
+      ? [
+          "dialogue samples:",
+          ...report.perSample.map(
+            (p: any, i: number) =>
+              `  ${String(i + 1).padStart(3)} ${p.key ? `key ${JSON.stringify(p.key)}, ` : ""}${JSON.stringify(p.lineText?.trim())}, ${p.path}, worker ${p.wall["worker compile, game and route"].toFixed(1)} ms, total without the DOM ${p.wall["total without the DOM"].toFixed(1)} ms${p.problem ? `, FAILED: ${p.problem}` : ""}`,
+          ),
+          `restoredMatches: ${report.restoredMatches} (the compiler's document after the run against its text before the first sample; main.sd itself is never written)`,
+        ]
+      : []),
     "",
     `  ${"wall clock (ms)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
     ...Object.entries(report.wall).map(([k, s]: any) => row(k, s)),
     "",
-    `  ${"profiler phases (ms per sample)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
+    `  ${"process CPU time (ms)".padEnd(40)} ${"min".padStart(9)} ${"mean".padStart(9)} ${"max".padStart(9)}`,
+    ...Object.entries(report.cpu).map(([k, s]: any) => row(k, { ...s, median: s.mean })),
+    "",
+    `  ${"profiler phases (ms per sample)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)} ${"cpu mean".padStart(11)}`,
     ...Object.entries(report.phases)
       .sort((a: any, b: any) => b[1].median - a[1].median)
       .filter(([, s]: any) => s.max >= 0.3)
-      .map(([k, s]: any) => row(k, s)),
+      .map(([k, s]: any) => `${row(k, s)} ${(report.cpuPhases[k]?.mean ?? 0).toFixed(1).padStart(11)}`),
   ];
   const passes = report.perSample?.map((s: any) => s.passes).filter(Boolean);
   if (passes?.length) {
-    // What each pass of the chunk store visited, per sample
-    // (`ChunkStore.passesLastBuild`).
     out.push("", "  chunk store passes, per sample:", ...passes.map((p: any) => `    ${JSON.stringify(p)}`));
   }
   const resolves = report.perSample?.map((s: any) => s.resolver).filter(Boolean);
   if (resolves?.length) {
-    // What the program path's resolver visited, per sample
-    // (`ProgramResolver.passesLastResolve`, #1607).
     out.push("", "  resolver passes, per sample:", ...resolves.map((p: any) => `    ${JSON.stringify(p)}`));
   }
   const scopes = report.perSample?.map((s: any) => s.defineScope).filter(Boolean);
   if (scopes?.length) {
-    // The chunks and objects the scoping of the user's defines walked, and
-    // the declarations it classified (`SparkdownCompiler.defineScopeStats`).
     out.push("", "  define scoping, per sample:", ...scopes.map((p: any) => `    ${JSON.stringify(p)}`));
   }
   const m = report.messages;
@@ -725,7 +819,7 @@ function printReport(report: any) {
     const r = report.residue;
     out.push(
       "",
-      `  engine calls before each display: ${r.calls.join(", ")}; fields reset by hand: none`,
+      `  engine calls before each display: ${r.calls.join(", ") || "none"}; fields reset by hand: none`,
       `  the route game before the display: ${JSON.stringify(r.beforeDisplay)}`,
       `  after it: ${JSON.stringify(r.afterDisplay)}`,
       `  messages it sent outside a display, over the run: ${JSON.stringify(r.outsideMessages)}; previewed ${r.previewed}`,
@@ -734,7 +828,6 @@ function printReport(report: any) {
   realLog(out.join("\n"));
 }
 
-// The games leave timers behind, so the process exits on its own terms.
 main().then(
   () => process.exit(0),
   (error) => {

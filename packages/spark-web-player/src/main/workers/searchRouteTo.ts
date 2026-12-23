@@ -1,47 +1,20 @@
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import type { StoredCheckpoint } from "@impower/spark-engine/src/game/core/classes/CheckpointStore";
+import type { ScriptSource } from "@impower/spark-engine/src/game/core/types/PreviewRoute";
 import type {
   RoutePlan,
   RouteResumePoint,
-} from "@impower/sparkdown/src/compiler/utils/planRoute";
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+} from "@impower/sparkdown/src/route";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { profile } from "../../utils/profile";
 import { programIdentity } from "../../utils/programIdentity";
 import type { RouteSearchLog } from "./RouteSearchLog";
 
-type SimulationOptions = Record<
-  string,
-  {
-    favoredConditions?: (boolean | undefined)[];
-    favoredChoices?: (number | undefined)[];
-  }
->;
-
 export interface RouteSearchSettings {
-  /** The compiler's configuration. Every search reads the choices it favors,
-   *  and a search that remembers writes the ones its route took. */
-  config: { simulationOptions?: SimulationOptions };
   profilerId?: string;
-  /** False for a search the real program must not learn from. */
-  remember?: boolean;
+  source?: ScriptSource;
 }
 
-/** Plan a route to the address `to` and replay it, recording what the search
- *  established in `log`. Returns the full save of the checkpoint it
- *  produced, if any, which the log holds as a value (`searchRouteFor`). A
- *  route
- *  replayed for a preview compile passes its own log and `remember: false`,
- *  so nothing it finds is kept for the real program: not the search record a
- *  later PLAY reuses, and not the choices the next real route would favor.
- *
- *  Most compiles arrive with a route already planned through the program before
- *  them, and most edits cannot have changed anything the story does ahead of
- *  the line being edited. So the work is arranged cheapest first: replay the
- *  route already planned; failing that, search onward from where it stopped
- *  being valid; failing that, search the scene from the top. The first two are
- *  attempts rather than decisions — either can come back empty or replay to
- *  somewhere other than the target, and the next one down then runs — so what
- *  is reported is always what a search from the top would have reported. */
 export const searchRouteTo = (
   game: Game,
   to: ProgramAddress,
@@ -51,22 +24,31 @@ export const searchRouteTo = (
   game.checkpointJson(searchRouteFor(game, to, log, settings) ?? null) ??
   undefined;
 
-/** `searchRouteTo`, returning the checkpoint as the value the log holds,
- *  which the worker's display loads in place (`Game.loadCheckpoint`): the
- *  route hands it to the display with no save written or read back
- *  (#1758). */
 export const searchRouteFor = (
   game: Game,
   to: ProgramAddress,
   log: RouteSearchLog,
   settings: RouteSearchSettings,
 ): StoredCheckpoint | undefined => {
-  const { config, profilerId, remember = true } = settings;
-  const from = game.routeStartOf(to);
-  // Asked before anything replaces the planned route, because every question it
-  // answers is about that route. Measured under its own name: it walks the
-  // route's steps and reads a checkpoint back, so it is work in its own right
-  // and a reader comparing a before and an after needs to see it.
+  const starts = game.routeStartsOf(to);
+  let checkpoint: StoredCheckpoint | undefined;
+  for (const from of starts) {
+    checkpoint = searchRouteFrom(game, from, to, log, settings);
+    if (log.outcomeFor(to)?.simulationFailure !== "exhausted") {
+      break;
+    }
+  }
+  return checkpoint;
+};
+
+const searchRouteFrom = (
+  game: Game,
+  from: string,
+  to: ProgramAddress,
+  log: RouteSearchLog,
+  settings: RouteSearchSettings,
+): StoredCheckpoint | undefined => {
+  const { profilerId, source } = settings;
   profile("start", profilerId + " " + "game/routeResumption");
   const resumption = game.routeResumption(from, to);
   profile("end", profilerId + " " + "game/routeResumption");
@@ -74,17 +56,14 @@ export const searchRouteFor = (
 
   const planRouteTo = (resumeFrom?: RouteResumePoint) => {
     profile("start", profilerId + " " + "game/planRoute");
-    const route = Game.planRoute(
-      game.story,
-      game.program,
-      from,
-      to,
-      config.simulationOptions,
-      // `replayPatchedRoute` below loads a checkpoint or jumps to the route's
-      // start, so a route found here can be left where the search stopped rather
-      // than resetting the story into a state nothing reads.
-      { callerResetsStory: true, resumeFrom },
-    );
+    const budget = {
+      callerResetsStory: true,
+      resumeFrom,
+      levelZeroStore: game.levelZeroStore,
+      startPlans: game.startPlans,
+      pins: game.pinnedOptions,
+    };
+    const route = game.searchRoute(from, to, budget);
     profile("end", profilerId + " " + "game/planRoute");
     return route;
   };
@@ -102,28 +81,19 @@ export const searchRouteFor = (
     checkpoint: StoredCheckpoint | null | undefined,
   ) => {
     const reachedTarget = game.simulation === "success";
+    const report = reachedTarget ? game.previewRouteOf(route, source) : undefined;
     log.record({
       address: to,
       programId,
       reachedTarget,
       checkpoint: checkpoint ?? undefined,
-      // A route existed, so any failure here happened during the replay rather
-      // than the search; the game recorded which (`"diverged"`).
       simulationFailure: reachedTarget ? undefined : game.simulationFailure,
       errors: game.routeErrors,
+      shows: reachedTarget ? game.routeTargetShows : undefined,
+      ending: reachedTarget ? game.routeTargetEnding : undefined,
+      route: report,
+      menus: reachedTarget ? Game.routeMenus(route) : undefined,
     });
-    if (checkpoint && remember) {
-      // Cache favored conditions and choices
-      const conditions = game.runtimeState.conditionsEncountered;
-      const choices = game.runtimeState.choicesEncountered;
-      const favoredConditions = conditions.map((c) => c.selected);
-      const favoredChoices = choices.map((c) => c.selected);
-      config.simulationOptions ??= {};
-      config.simulationOptions[route.from] = {
-        favoredConditions,
-        favoredChoices,
-      };
-    }
     return checkpoint ?? undefined;
   };
 
@@ -140,59 +110,44 @@ export const searchRouteFor = (
     if (game.simulation === "success") {
       return finish(plannedRoute, checkpoint);
     }
-    // The route no longer ends where it ended. Everything below searches for
-    // one that does.
   }
 
   let route: RoutePlan | null = null;
   let resumedSearch = false;
-  if (resumption.resumeFrom) {
+  if (
+    resumption.resumeFrom &&
+    (plannedRoute?.fallback || !game.searchesFromLevelZeroWork(from, to))
+  ) {
     route = planRouteTo(resumption.resumeFrom);
     resumedSearch = route != null;
   }
   if (!route) {
-    // Either there was nothing to resume from, or resuming found no way to the
-    // target — which it cannot rule out, having only ever looked at the branches
-    // reachable from one position. The scene as a whole still has to be searched
-    // before anything is reported about it.
     route = planRouteTo();
   }
   if (!route) {
-    // No route to this start point exists at all — a definite answer, and the
-    // one most worth passing on: a client that repeats this search pays the
-    // same (unbounded until the work ceiling) cost to reach the same verdict.
-    //
-    // Asked immediately after the search that failed, because the planner's
-    // account of how it ended is what separates "there is no way there" from
-    // "I gave up looking" — and only the first is the script's fault (#379).
     log.record({
       address: to,
       programId,
       reachedTarget: false,
       simulationFailure: game.describeFailedRouteSearch(to),
-      // Nothing was replayed; an error that stopped the search is why.
       errors: game.searchErrors(),
     });
     return undefined;
   }
 
-  // What the resumption established is a bound on the replay too: the same
-  // checkpoint that was too deep for a search to resume from is too deep for a
-  // replay to start from. A program that says nothing about what it changed
-  // supplies no bound, and the replay decides as it always has.
   const limits =
     resumption.validSteps == null
       ? undefined
       : {
           steps: resumption.validSteps,
-          checkpoint: resumption.checkpointIndex ?? -1,
+          checkpoint:
+            resumption.replayCheckpointIndex ??
+            resumption.checkpointIndex ??
+            -1,
         };
   const found = route;
   let checkpoint = simulate(() => game.replayPatchedRoute(found, limits));
   if (game.simulation !== "success" && resumedSearch) {
-    // A resumed route replayed to somewhere other than the target. A search of
-    // the whole scene may still find one that does not, and the verdict has to
-    // be the one that search reaches rather than the one a shortcut stopped at.
     const fromTop = planRouteTo();
     if (fromTop) {
       route = fromTop;

@@ -1,10 +1,19 @@
+import { globToRegex } from "@impower/jsonrpc/src/common/utils/globToRegex";
 import { ErrorCodes } from "@impower/spark-editor-protocol/src/enums/ErrorCodes";
 import { normalizeSVGAttributeNames } from "@impower/sparkdown/src/attributes";
+import { getOrCreateThumbnail } from "@impower/sparkdown/src/thumbnails/composeThumbnail";
+import { RESOURCE_PROTOCOL } from "@impower/sparkdown/src/workspace/utils/resourceUrl";
 import { FileChangeType } from "@impower/spark-editor-protocol/src/enums/FileChangeType";
-import { ApplyWorkspaceEditMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ApplyWorkspaceEditMessage";
+import {
+  ApplyWorkspaceEditMessage,
+  WorkspaceEditAction,
+} from "@impower/spark-editor-protocol/src/protocols/workspace/ApplyWorkspaceEditMessage";
 import { ConfigurationMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ConfigurationMessage";
+import { ConfirmWorkspaceEditMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ConfirmWorkspaceEditMessage";
 import { DidChangeConfigurationMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeConfigurationMessage";
+import { DidChangeDirectoriesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeDirectoriesMessage";
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
+import { DirectoriesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DirectoriesMessage";
 import { DidCreateFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidCreateFilesMessage";
 import { DidDeleteFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidDeleteFilesMessage";
 import { DidRenameFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidRenameFilesMessage";
@@ -13,39 +22,53 @@ import { ReadDirectoryFilesMessage } from "@impower/spark-editor-protocol/src/pr
 import { ReadFileMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ReadFileMessage";
 import { UnzipFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/UnzipFilesMessage";
 import { WillCreateFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/WillCreateFilesMessage";
-import { WillDeleteFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/WillDeleteFilesMessage";
+import {
+  TRASH_BATCH_KEY,
+  WillDeleteFilesMessage,
+  type WillDeleteFilesRefusal,
+} from "@impower/spark-editor-protocol/src/protocols/workspace/WillDeleteFilesMessage";
 import { WillRenameFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/WillRenameFilesMessage";
 import {
   TrashFilesMessage,
   TrashFilesResult,
 } from "@impower/spark-editor-protocol/src/protocols/workspace/TrashFilesMessage";
-import { TrashBatch } from "@impower/spark-editor-protocol/src/types/workspace/TrashBatch";
+import { TrashBatch, TrashReason } from "@impower/spark-editor-protocol/src/types/workspace/TrashBatch";
 import { WillWriteFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/WillWriteFilesMessage";
 import { ZipFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ZipFilesMessage";
 import {
   AnnotatedTextEdit,
-  CreateFile,
-  DeleteFile,
+  FileCommit,
+  FileCommits,
   FileCreate,
   FileData,
   FileEvent,
-  RenameFile,
+  RenameFileOptions,
   TextDocumentEdit,
   TextEdit,
 } from "@impower/spark-editor-protocol/src/types";
+import {
+  compareFileCommits,
+  isSupersededCommit,
+} from "@impower/spark-editor-protocol/src/utils/fileCommits";
+import { withParams } from "@impower/spark-editor-protocol/src/utils/withParams";
 import { NotificationMessage } from "@impower/spark-editor-protocol/src/types/base/NotificationMessage";
 import { ResponseMessage } from "@impower/spark-editor-protocol/src/types/base/ResponseMessage";
 import { unzipSync, zipSync } from "fflate";
-import {
-  TextDocument,
-  TextDocumentContentChangeEvent,
-} from "vscode-languageserver-textdocument";
+import { TextDocument } from "vscode-languageserver-textdocument";
 import { buildZippable, parseUnzipEntries } from "./utils/assetArchive";
+import { allocateCommit, readCommitSequence } from "./utils/commitSequence";
+import { withLock, withSharedLock } from "./utils/locks";
 import debounce from "./utils/debounce";
-import { getAllFilesRecursive } from "./utils/getAllFilesRecursive";
+import {
+  createDirectory,
+  deleteEmptyDirectory,
+  entriesOf,
+  findDirectory,
+  getAllDirectoriesRecursive,
+  getAllFilePathsRecursive,
+} from "./utils/directories";
 import { getDirectoryHandleFromPath } from "./utils/getDirectoryHandleFromPath";
 import { getFileExtension } from "./utils/getFileExtension";
-import { getFileHandleFromUri } from "./utils/getFileHandleFromUri";
 import { getFileName } from "./utils/getFileName";
 import { getName } from "./utils/getName";
 import { getParentPath } from "./utils/getParentPath";
@@ -63,45 +86,58 @@ const NEWLINE_REGEX = /\r\n|\r|\n/g;
 
 const LANGUAGE_ID = "sparkdown";
 
-/** The language of a script file: a `.luau` file a `run` statement reads is
- *  Luau, registered as a text document so the compiler can resolve it
- *  (#1389), and every other script is Sparkdown. */
 const languageIdOf = (uri: string): string =>
   uri.endsWith(".luau") ? "luau" : LANGUAGE_ID;
 
-// Recycle-bin: a user delete MOVES files here (reversible) instead of hard
-// removeEntry. Lives at `<project>/.trash/<batchId>/<originalRelPath>` with a
-// per-batch `__manifest.json`. Excluded from the normal file pipeline by
-// getAllFilesRecursive([TRASH_DIR]) so it never leaks into bundles/sync/UI.
 const TRASH_DIR = ".trash";
 const TRASH_MANIFEST = "__manifest.json";
-// Trashed batches older than this are purged on project load (local-only trash).
 const DEFAULT_TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
-// Import-time thumbnail generation. When an image is written we decode + resize
-// it here (off the page's main thread) and stash a webp in the shared
-// `asset-thumbnails` Cache Storage bucket, under the SAME key the service worker
-// computes when it serves `?thumb=<w>` — so the file list never has to decode
-// art while the user scrolls. Keep these in sync with `impower-dev/src/workers/
-// sw.ts` (cache name, width, tv, key format).
 const THUMB_CACHE_NAME = "asset-thumbnails";
 const THUMB_WIDTH = 144;
-const THUMB_VERSION = 2;
 const RASTER_IMAGE_REGEX = /[.](png|jpe?g|gif|webp)$/i;
 const THUMBNAILS_SUPPORTED =
   typeof createImageBitmap === "function" &&
   typeof OffscreenCanvas === "function" &&
   typeof caches !== "undefined";
 
-const globToRegex = (glob: string) => {
-  return RegExp(
-    glob
-      .replace(/[.]/g, "[.]")
-      .replace(/[*]/g, ".*")
-      .replace(/[{](.*)[}]/g, (_match, $1) => `(${$1.replace(/[,]/g, "|")})`),
-    "i",
-  );
-};
+interface WriteResult {
+  file: FileData;
+  created: boolean;
+  local: number;
+  commit?: FileCommit;
+  origin?: string;
+}
+
+interface DeleteResult {
+  uri: string;
+  file?: FileData;
+  local: number;
+  commit?: FileCommit;
+}
+
+interface RenameOutcome {
+  oldUri: string;
+  newUri: string;
+  options?: RenameFileOptions;
+  file?: FileData;
+  write?: WriteResult;
+  deleted?: DeleteResult;
+  error?: unknown;
+}
+
+interface WriteBatch {
+  buffer: DataView | Uint8Array;
+  version: number;
+  origin?: string;
+  due: boolean;
+  settled: Promise<void>;
+  settle: () => void;
+  listeners: {
+    resolve(result: WriteResult): void;
+    reject(error: unknown): void;
+  }[];
+}
 
 abstract class State {
   static imageFilePattern?: RegExp;
@@ -113,25 +149,733 @@ abstract class State {
     string,
     {
       handler: (uri: string) => void;
-      version: number;
-      buffer: DataView | Uint8Array;
-      writing?: boolean;
-      listeners: { resolve(result: { file: FileData; created: boolean }): void; reject(error: unknown): void }[];
+      batches: WriteBatch[];
+      writing?: WriteBatch;
     }
   >();
   static files = new Map<string, FileData>();
   static documents = new Map<string, TextDocument>();
+  static commits = new Map<string, FileCommit>();
+  static directoryFloors = new Map<string, FileCommit>();
+  static localVersions = new Map<string, number>();
+  static localClock = 0;
+  static clock = 0;
+  static writer = crypto.randomUUID();
+}
+
+const commitWatchers = new Set<(uris: string[], local: number) => void>();
+
+const touch = (uris: string[]) => {
+  State.localClock += 1;
+  for (const uri of uris) {
+    State.localVersions.set(uri, State.localClock);
+  }
+  commitWatchers.forEach((watch) => watch(uris, State.localClock));
+  return State.localClock;
+};
+
+const isLocalLatest = (uri: string, local: number) =>
+  State.localVersions.get(uri) === local;
+
+const SETTLED_WRITER = "\uffff";
+
+const observeCommit = (commit: FileCommit) => {
+  State.clock = Math.max(State.clock, commit.sequence);
+};
+
+const heldCommit = (uri: string) => {
+  let held = State.commits.get(uri);
+  for (const [directoryUri, floor] of State.directoryFloors) {
+    if (
+      uri.startsWith(`${directoryUri}/`) &&
+      (!held || compareFileCommits(floor, held) > 0)
+    ) {
+      held = floor;
+    }
+  }
+  return held;
+};
+
+const NO_COMMIT: FileCommit = { sequence: -1, writer: "" };
+
+const removeDirectoryTree = (directoryUri: string, commit: FileCommit) => {
+  raiseDirectoryFloor(directoryUri, commit);
+  const evicted: string[] = [];
+  for (const uri of [...State.files.keys()]) {
+    if (
+      uri.startsWith(`${directoryUri}/`) &&
+      isNotNewer(uri, commit)
+    ) {
+      evictFile(uri);
+      evicted.push(uri);
+    }
+  }
+  if (evicted.length > 0) {
+    touch(evicted);
+  }
+};
+
+const isNotNewer = (uri: string, commit: FileCommit) =>
+  compareFileCommits(State.commits.get(uri) ?? NO_COMMIT, commit) <= 0;
+
+const raiseDirectoryFloor = (directoryUri: string, floor: FileCommit) => {
+  const held = State.directoryFloors.get(directoryUri);
+  if (!held || compareFileCommits(floor, held) > 0) {
+    State.directoryFloors.set(directoryUri, floor);
+  }
+};
+
+const isCurrentCommit = (uri: string, commit: FileCommit | undefined) =>
+  !isSupersededCommit(commit, heldCommit(uri));
+
+const acceptCommit = (uri: string, commit: FileCommit | undefined) => {
+  if (!commit) {
+    return true;
+  }
+  observeCommit(commit);
+  if (!isCurrentCommit(uri, commit)) {
+    return false;
+  }
+  State.commits.set(uri, commit);
+  return true;
+};
+
+const withAncestors = (uri: string) => {
+  const uris = [uri];
+  for (
+    let path = getParentPath(getPathFromUri(uri));
+    path;
+    path = getParentPath(path)
+  ) {
+    uris.push(getUriFromPath(path));
+  }
+  return uris;
+};
+
+const commitLockName = (uri: string) => `opfs-workspace:commit:${uri}`;
+
+const withCommitLocks = <T>(uris: readonly string[], task: () => Promise<T>) => {
+  const exclusive = new Set(uris);
+  const names = [
+    ...new Set(uris.flatMap((uri) => withAncestors(uri))),
+  ].sort();
+  const lockFrom = (index: number): Promise<T> => {
+    const uri = names[index];
+    if (uri === undefined) {
+      return task();
+    }
+    const next = () => lockFrom(index + 1);
+    return exclusive.has(uri)
+      ? withLock(commitLockName(uri), next)
+      : withSharedLock(commitLockName(uri), next);
+  };
+  return lockFrom(0);
+};
+
+const withCommitLock = <T>(uri: string, task: () => Promise<T>) =>
+  withCommitLocks([uri], task);
+
+let sequenceRoot: Promise<FileSystemDirectoryHandle> | undefined;
+
+const commitSequenceRoot = () =>
+  (sequenceRoot ??= navigator.storage.getDirectory().catch((err) => {
+    sequenceRoot = undefined;
+    throw err;
+  }));
+
+const commitChange = <T>(
+  lockUri: string,
+  change: () => Promise<T>,
+  changedUris: (result: T) => string[] = () => [lockUri],
+) =>
+  withCommitLock(lockUri, async () => {
+    const result = await change();
+    const uris = changedUris(result);
+    if (uris.length === 0) {
+      return { result, commit: undefined, local: undefined };
+    }
+    const commit = await allocateCommit(
+      await commitSequenceRoot(),
+      State.writer,
+      State.clock,
+    );
+    if (commit) {
+      for (const uri of uris) {
+        acceptCommit(uri, commit);
+      }
+    }
+    return { result, commit, local: touch(uris) };
+  });
+
+class CommitLog {
+  latest = new Map<string, { local: number; commit?: FileCommit }>();
+  writes = new Map<string, WriteResult>();
+  unordered = new Map<string, boolean>();
+
+  record(
+    uri: string,
+    local: number | undefined,
+    commit?: FileCommit,
+    directory = false,
+  ) {
+    if (local == null) {
+      return;
+    }
+    if (!commit) {
+      this.unordered.set(uri, directory || (this.unordered.get(uri) ?? false));
+      return;
+    }
+    const held = this.latest.get(uri);
+    if (!held || local > held.local) {
+      this.latest.set(uri, { local, commit });
+    }
+  }
+
+  restored = new Set<string>();
+
+  restoredAbsent = new Set<string>();
+
+  wrote(result: WriteResult, restored = false) {
+    const uri = result.file.uri;
+    this.record(uri, result.local, result.commit);
+    const held = this.writes.get(uri);
+    if (!held || result.local > held.local) {
+      this.writes.set(uri, result);
+      if (restored) {
+        this.restored.add(uri);
+      } else {
+        this.restored.delete(uri);
+      }
+    }
+  }
+
+  reconcile(uri: string, directory: boolean) {
+    this.unordered.set(uri, directory || (this.unordered.get(uri) ?? false));
+  }
+
+  isCurrent(uri: string) {
+    if (this.unordered.has(uri)) {
+      return false;
+    }
+    const latest = this.latest.get(uri);
+    return !latest || isLocalLatest(uri, latest.local);
+  }
+
+  isLatest(uri: string, local: number | undefined) {
+    const latest = this.latest.get(uri);
+    return (
+      !this.unordered.has(uri) &&
+      local != null &&
+      latest?.local === local &&
+      isLocalLatest(uri, local)
+    );
+  }
+
+  stamp(uris: Iterable<string>): FileCommits {
+    const commits: FileCommits = {};
+    for (const uri of uris) {
+      const commit = this.latest.get(uri)?.commit;
+      if (commit) {
+        commits[uri] = commit;
+      }
+    }
+    return commits;
+  }
 }
 
 const channel = new BroadcastChannel("opfs-workspace");
+let remoteMessages = Promise.resolve();
+const remoteRestoredTexts = new Map<string, string>();
+const remoteRestoredAbsent = new Set<string>();
+const rememberRemoteRestores = (message: unknown, accepted: Set<string>) => {
+  if (DidDeleteFilesMessage.type.isNotification(message)) {
+    for (const file of message.params.files) {
+      if (!accepted.has(file.uri)) {
+        continue;
+      }
+      if (message.params.restored?.includes(file.uri)) {
+        remoteRestoredAbsent.add(file.uri);
+      } else {
+        remoteRestoredAbsent.delete(file.uri);
+      }
+    }
+    return;
+  }
+  if (!DidWriteFilesMessage.type.isNotification(message)) {
+    return;
+  }
+  for (const file of message.params.files) {
+    if (accepted.has(file.uri)) {
+      remoteRestoredAbsent.delete(file.uri);
+    }
+  }
+  const restored = restoredTextsOf(message.params.files, message.params.restored);
+  for (const file of message.params.files) {
+    if (!accepted.has(file.uri)) {
+      continue;
+    }
+    const text = restored.get(file.uri);
+    if (text === undefined) {
+      remoteRestoredTexts.delete(file.uri);
+    } else {
+      remoteRestoredTexts.set(file.uri, text);
+    }
+  }
+};
 channel.onmessage = (event) => {
-  postMessage(event.data);
+  remoteMessages = remoteMessages
+    .then(async () => {
+      const { forward, unordered } = await reconcileRemoteMessage(event.data);
+      rememberRemoteRestores(
+        event.data,
+        new Set([
+          ...(DidWriteFilesMessage.type.isNotification(forward) ||
+          DidDeleteFilesMessage.type.isNotification(forward)
+            ? forward.params.files.map((file) => file.uri)
+            : []),
+          ...unordered.map((entry) => entry.uri),
+        ]),
+      );
+      if (forward) {
+        postMessage(forward);
+      }
+      if (unordered.length > 0) {
+        announceSettled(await settlePaths(unordered), {
+          local: false,
+          restoredTexts: new Map(remoteRestoredTexts),
+          restoredAbsent: new Set(remoteRestoredAbsent),
+        });
+      }
+    })
+    .catch((err) => console.error(err));
 };
 const broadcast = (message: NotificationMessage<string, object>) => {
   postMessage(message);
   const remoteMessage = structuredClone(message);
   remoteMessage.params.remote = true;
   channel.postMessage(remoteMessage);
+};
+const broadcastWrites = (log: CommitLog) => {
+  const filesByOrigin = new Map<string | undefined, FileData[]>();
+  for (const [uri, result] of log.writes) {
+    if (!log.isLatest(uri, result.local)) {
+      continue;
+    }
+    const origin = result.origin;
+    filesByOrigin.set(origin, [
+      ...(filesByOrigin.get(origin) ?? []),
+      result.file,
+    ]);
+  }
+  if (filesByOrigin.size === 0) {
+    filesByOrigin.set(undefined, []);
+  }
+  filesByOrigin.forEach((files, origin) => {
+    const restored = files
+      .map((f) => f.uri)
+      .filter((uri) => log.restored.has(uri));
+    broadcast(
+      DidWriteFilesMessage.type.notification({
+        files,
+        remote: false,
+        origin,
+        commits: log.stamp(files.map((f) => f.uri)),
+        ...(restored.length > 0 ? { restored } : {}),
+      }),
+    );
+  });
+};
+const broadcastCreates = (log: CommitLog, results: WriteResult[]) => {
+  const files = results
+    .filter((r) => r.created && log.isCurrent(r.file.uri))
+    .map((r) => ({ uri: r.file.uri }));
+  if (files.length > 0) {
+    broadcast(
+      DidCreateFilesMessage.type.notification({
+        files,
+        commits: log.stamp(files.map((f) => f.uri)),
+      }),
+    );
+  }
+};
+const broadcastDeletes = (log: CommitLog, results: DeleteResult[]) => {
+  const files = results
+    .filter((r) => log.isLatest(r.uri, r.local))
+    .map((r) => ({ uri: r.uri }));
+  if (files.length > 0) {
+    const restored = files
+      .map((f) => f.uri)
+      .filter((uri) => log.restoredAbsent.has(uri));
+    broadcast(
+      DidDeleteFilesMessage.type.notification({
+        files,
+        commits: log.stamp(files.map((f) => f.uri)),
+        ...(restored.length > 0 ? { restored } : {}),
+      }),
+    );
+  }
+};
+const broadcastFolders = (log: CommitLog, created: string[], deleted: string[]) => {
+  const current = (uris: string[]) => [...new Set(uris)].filter((uri) => log.isCurrent(uri));
+  const fresh = { created: current(created), deleted: current(deleted) };
+  if (fresh.created.length + fresh.deleted.length > 0) {
+    broadcast(
+      DidChangeDirectoriesMessage.type.notification({
+        ...fresh,
+        commits: log.stamp([...fresh.created, ...fresh.deleted]),
+      }),
+    );
+  }
+};
+const broadcastRenames = (log: CommitLog, outcomes: RenameOutcome[]) => {
+  const files = outcomes
+    .filter((o) => o.deleted && log.isLatest(o.oldUri, o.deleted.local))
+    .map((o) => ({ oldUri: o.oldUri, newUri: o.newUri }));
+  if (files.length > 0) {
+    broadcast(
+      DidRenameFilesMessage.type.notification({
+        files,
+        commits: log.stamp(files.flatMap((f) => [f.oldUri, f.newUri])),
+      }),
+    );
+  }
+};
+const broadcastWatchedChanges = (log: CommitLog, events: FileEvent[]) => {
+  const changes = events.filter((e) => log.isCurrent(e.uri));
+  if (changes.length > 0) {
+    const restored = changes
+      .filter((c) => c.type === FileChangeType.Deleted && log.restoredAbsent.has(c.uri))
+      .map((c) => c.uri);
+    broadcast(
+      DidChangeWatchedFilesMessage.type.notification({
+        changes,
+        commits: log.stamp(changes.map((c) => c.uri)),
+        ...(restored.length > 0 ? { restored } : {}),
+      }),
+    );
+  }
+};
+
+const isMissingEntry = (err: unknown) => {
+  const name = (err as DOMException)?.name;
+  return name === "NotFoundError" || name === "TypeMismatchError";
+};
+
+const findFileHandle = async (uri: string) => {
+  const relativePath = getPathFromUri(uri);
+  const directory = await findDirectory(
+    await navigator.storage.getDirectory(),
+    getParentPath(relativePath),
+  );
+  try {
+    return await directory?.getFileHandle(getFileName(relativePath), {
+      create: false,
+    });
+  } catch (err) {
+    if (isMissingEntry(err)) {
+      return undefined;
+    }
+    throw err;
+  }
+};
+
+const isStoredDirectory = async (uri: string) =>
+  (await findDirectory(
+    await navigator.storage.getDirectory(),
+    getPathFromUri(uri),
+  )) != null;
+
+const raiseHeld = (uri: string, commit: FileCommit) => {
+  observeCommit(commit);
+  const held = State.commits.get(uri);
+  if (!held || compareFileCommits(commit, held) > 0) {
+    State.commits.set(uri, commit);
+  }
+};
+
+const observeExists = (uri: string, commit: FileCommit | undefined) => {
+  const uris = withAncestors(uri);
+  if (commit) {
+    uris.forEach((u) => raiseHeld(u, commit));
+  }
+  return touch(uris);
+};
+
+const observeAbsent = (
+  uri: string,
+  commit: FileCommit | undefined,
+  directory: boolean,
+) => {
+  if (commit) {
+    raiseHeld(uri, commit);
+  }
+  evictFile(uri);
+  const changed = [uri];
+  if (directory) {
+    if (commit) {
+      raiseDirectoryFloor(uri, commit);
+    }
+    for (const cached of [...State.files.keys()]) {
+      if (
+        cached.startsWith(`${uri}/`) &&
+        (!commit || isNotNewer(cached, commit))
+      ) {
+        evictFile(cached);
+        changed.push(cached);
+      }
+    }
+  }
+  return touch(changed);
+};
+
+interface SettledPath {
+  uri: string;
+  local: number;
+  directory: boolean;
+  exists: boolean;
+  created: boolean;
+  file?: FileData;
+  floor?: FileCommit;
+}
+
+const settlePath = (uri: string, directory: boolean) =>
+  withCommitLock(uri, async (): Promise<SettledPath> => {
+    const floor = await readFloor(await navigator.storage.getDirectory());
+    if (directory) {
+      const exists = await isStoredDirectory(uri);
+      const local = exists
+        ? observeExists(uri, floor)
+        : observeAbsent(uri, floor, true);
+      return { uri, local, directory, exists, created: false, floor };
+    }
+    const handle = await findFileHandle(uri);
+    if (!handle) {
+      const local = observeAbsent(uri, floor, false);
+      return { uri, local, directory, exists: false, created: false, floor };
+    }
+    const created = !State.files.has(uri);
+    const fileRef = await handle.getFile();
+    if (needsTextAtEnumeration(uri)) {
+      updateFileCache(uri, await fileRef.arrayBuffer(), true, undefined, fileRef.lastModified);
+      await enrichUrlAssetType(uri);
+    } else {
+      updateFileMetaCache(uri, fileRef.size, fileRef.lastModified);
+    }
+    const local = observeExists(uri, floor);
+    return { uri, local, directory, exists: true, created, file: State.files.get(uri), floor };
+  });
+
+const settlePaths = async (paths: { uri: string; directory: boolean }[]) => {
+  const unique = new Map<string, boolean>();
+  for (const path of paths) {
+    unique.set(path.uri, path.directory || (unique.get(path.uri) ?? false));
+  }
+  const settled: SettledPath[] = [];
+  for (const [uri, directory] of unique) {
+    settled.push(await settlePath(uri, directory));
+  }
+  return settled;
+};
+
+const restoredTextsOf = (files: FileData[], restored: string[] = []) =>
+  new Map(
+    files.flatMap((file) =>
+      restored.includes(file.uri) && file.text != null
+        ? [[file.uri, file.text] as const]
+        : [],
+    ),
+  );
+
+const announceSettled = (
+  observed: SettledPath[],
+  {
+    local,
+    restoredTexts = new Map(),
+    restoredAbsent = new Set(),
+  }: {
+    local: boolean;
+    restoredTexts?: Map<string, string>;
+    restoredAbsent?: Set<string>;
+  },
+) => {
+  const settled = observed.filter((e) => isLocalLatest(e.uri, e.local));
+  const commitsOf = (entries: SettledPath[]): FileCommits =>
+    Object.fromEntries(
+      entries.flatMap((e) => (e.floor ? [[e.uri, e.floor]] : [])),
+    );
+  const files = settled.filter((e) => !e.directory && e.exists && e.file);
+  const absent = settled.filter((e) => !e.directory && !e.exists);
+  const createdDirectories = settled.filter((e) => e.directory && e.exists);
+  const deletedDirectories = settled.filter((e) => e.directory && !e.exists);
+  const watched = settled.filter((e) => !e.directory);
+  const absentRestored = absent
+    .filter((e) => restoredAbsent.has(e.uri))
+    .map((e) => e.uri);
+  const restoredMark = absentRestored.length > 0 ? { restored: absentRestored } : {};
+  const messages: NotificationMessage<string, any>[] = [];
+  if (files.length > 0) {
+    const restored = files
+      .filter((e) => e.file!.text != null && restoredTexts.get(e.uri) === e.file!.text)
+      .map((e) => e.uri);
+    messages.push(
+      DidWriteFilesMessage.type.notification({
+        files: files.map((e) => e.file!),
+        remote: !local,
+        commits: commitsOf(files),
+        ...(restored.length > 0 ? { restored } : {}),
+      }),
+    );
+  }
+  if (absent.length > 0) {
+    messages.push(
+      DidDeleteFilesMessage.type.notification({
+        files: absent.map((e) => ({ uri: e.uri })),
+        remote: !local,
+        commits: commitsOf(absent),
+        ...restoredMark,
+      }),
+    );
+  }
+  if (createdDirectories.length + deletedDirectories.length > 0) {
+    messages.push(
+      DidChangeDirectoriesMessage.type.notification({
+        created: createdDirectories.map((e) => e.uri),
+        deleted: deletedDirectories.map((e) => e.uri),
+        remote: !local,
+        commits: commitsOf([...createdDirectories, ...deletedDirectories]),
+      }),
+    );
+  }
+  if (watched.length > 0) {
+    messages.push(
+      DidChangeWatchedFilesMessage.type.notification({
+        changes: watched.map((e) => ({
+          uri: e.uri,
+          type: !e.exists
+            ? FileChangeType.Deleted
+            : e.created
+              ? FileChangeType.Created
+              : FileChangeType.Changed,
+        })),
+        remote: !local,
+        commits: commitsOf(watched),
+        ...restoredMark,
+      }),
+    );
+  }
+  for (const message of messages) {
+    postMessage(message);
+    if (local) {
+      const unordered = structuredClone(message);
+      unordered.params.remote = true;
+      delete unordered.params.commits;
+      channel.postMessage(unordered);
+    }
+  }
+};
+
+const announceUnordered = async (log: CommitLog) => {
+  if (log.unordered.size === 0) {
+    return;
+  }
+  announceSettled(
+    await settlePaths(
+      [...log.unordered].map(([uri, directory]) => ({ uri, directory })),
+    ),
+    {
+      local: true,
+      restoredTexts: restoredTextsOf(
+        [...log.writes.values()].map((write) => write.file),
+        [...log.restored],
+      ),
+      restoredAbsent: log.restoredAbsent,
+    },
+  );
+};
+
+const reconcileRemoteMessage = async (
+  message: any,
+): Promise<{ forward: any; unordered: { uri: string; directory: boolean }[] }> => {
+  const commits: FileCommits | undefined = message?.params?.commits;
+  if (commits) {
+    Object.values(commits).forEach(observeCommit);
+  }
+  const unordered: { uri: string; directory: boolean }[] = [];
+  const fresh = (uri: string) => acceptCommit(uri, commits?.[uri]);
+  const stamped = (uri: string, directory = false) => {
+    if (commits?.[uri] != null) {
+      return true;
+    }
+    unordered.push({ uri, directory });
+    return false;
+  };
+  const keep = <T>(original: T[], kept: T[], params: object) => ({
+    forward:
+      original.length === 0 || kept.length > 0
+        ? withParams(message, params)
+        : null,
+    unordered,
+  });
+  if (DidWriteFilesMessage.type.isNotification(message)) {
+    const files = message.params.files.filter(
+      (f) => stamped(f.uri) && fresh(f.uri),
+    );
+    for (const file of files) {
+      State.files.set(file.uri, { ...file });
+      observeExists(file.uri, commits![file.uri]);
+    }
+    return keep(message.params.files, files, { files });
+  }
+  if (DidCreateFilesMessage.type.isNotification(message)) {
+    const files = message.params.files.filter(
+      (f) => stamped(f.uri) && fresh(f.uri),
+    );
+    return keep(message.params.files, files, { files });
+  }
+  if (DidDeleteFilesMessage.type.isNotification(message)) {
+    const files = message.params.files.filter(
+      (f) => stamped(f.uri) && fresh(f.uri),
+    );
+    for (const file of files) {
+      observeAbsent(file.uri, commits![file.uri], false);
+    }
+    return keep(message.params.files, files, { files });
+  }
+  if (DidRenameFilesMessage.type.isNotification(message)) {
+    const files = message.params.files.filter((f) => {
+      if (!stamped(f.oldUri)) {
+        unordered.push({ uri: f.newUri, directory: false });
+        return false;
+      }
+      return fresh(f.oldUri);
+    });
+    for (const file of files) {
+      observeAbsent(file.oldUri, commits![file.oldUri], false);
+    }
+    return keep(message.params.files, files, { files });
+  }
+  if (DidChangeWatchedFilesMessage.type.isNotification(message)) {
+    const changes = message.params.changes.filter(
+      (c) => stamped(c.uri) && fresh(c.uri),
+    );
+    return keep(message.params.changes, changes, { changes });
+  }
+  if (DidChangeDirectoriesMessage.type.isNotification(message)) {
+    const created = message.params.created.filter(
+      (uri) => stamped(uri, true) && fresh(uri),
+    );
+    created.forEach((uri) => observeExists(uri, commits![uri]));
+    const deleted = message.params.deleted.filter(
+      (uri) => stamped(uri, true) && fresh(uri),
+    );
+    deleted.forEach((uri) => observeAbsent(uri, commits![uri], true));
+    return keep(
+      [...message.params.created, ...message.params.deleted],
+      [...created, ...deleted],
+      { created, deleted },
+    );
+  }
+  return { forward: message, unordered };
 };
 const respond = (message: ResponseMessage, transfer?: Transferable[]) => {
   if (transfer) {
@@ -146,8 +890,22 @@ const initialConfigurationMessage = ConfigurationMessage.type.request({
 });
 postMessage(initialConfigurationMessage);
 
+const confirmations = new Map<number | string, (refusal: string | undefined) => void>();
+
+const confirmEdit = (edit: number | string) =>
+  new Promise<string | undefined>((resolve) => {
+    const request = ConfirmWorkspaceEditMessage.type.request({ edit });
+    confirmations.set(request.id, resolve);
+    postMessage(request);
+  });
+
 onmessage = async (e) => {
   const message = e.data;
+  if (ConfirmWorkspaceEditMessage.type.isResponse(message)) {
+    const settle = confirmations.get(message.id);
+    confirmations.delete(message.id);
+    settle?.(message.error ? message.error.message : message.result?.refusal);
+  }
   if (ConfigurationMessage.type.isResponse(message)) {
     if (message.id === initialConfigurationMessage.id) {
       const settings = message.result?.[0];
@@ -176,10 +934,47 @@ onmessage = async (e) => {
       respond(response);
     }
   }
+  if (DirectoriesMessage.type.isRequest(message)) {
+    try {
+      const params = message.params;
+      const log = new CommitLog();
+      let uris: string[];
+      if (params.action === "list") {
+        uris = await listDirectories(params.directory.uri);
+      } else if (params.action === "create") {
+        uris = await createDirectories(params.uris, log);
+      } else {
+        uris = await deleteEmptyDirectories(params.uris, log);
+      }
+      respond(DirectoriesMessage.type.response(message.id, { uris }));
+      const changed = uris.filter((uri) => log.isCurrent(uri));
+      if (params.action !== "list" && changed.length > 0) {
+        broadcast(
+          DidChangeDirectoriesMessage.type.notification({
+            created: params.action === "create" ? changed : [],
+            deleted: params.action === "delete" ? changed : [],
+            commits: log.stamp(changed),
+          }),
+        );
+      }
+      await announceUnordered(log);
+    } catch (err: any) {
+      console.error(err, err.stack);
+      respond(
+        DirectoriesMessage.type.error(message.id, {
+          code: ErrorCodes.InternalError,
+          message: err.message,
+        }),
+      );
+    }
+  }
   if (ReadFileMessage.type.isRequest(message)) {
     try {
-      const { file } = message.params;
-      const buffer = await readFile(file.uri);
+      const { file, length } = message.params;
+      const buffer =
+        length === undefined
+          ? await readFile(file.uri)
+          : await readFileStart(file.uri, length);
       const response = ReadFileMessage.type.response(message.id, buffer);
       respond(response, [buffer]);
     } catch (err: any) {
@@ -192,9 +987,9 @@ onmessage = async (e) => {
     }
   }
   if (ZipFilesMessage.type.isRequest(message)) {
-    const { files } = message.params;
+    const { files, directories, entries } = message.params;
     try {
-      const buffer = (await zipFiles(files)) as ArrayBuffer;
+      const buffer = (await zipFiles(files, directories, entries)) as ArrayBuffer;
       const response = ZipFilesMessage.type.response(message.id, buffer);
       respond(response, [buffer]);
     } catch (err: any) {
@@ -226,27 +1021,24 @@ onmessage = async (e) => {
   }
   if (WillWriteFilesMessage.type.isRequest(message)) {
     try {
-      const { files } = message.params;
-      const result = await writeFiles(files);
+      const { files, origin } = message.params;
+      const result = await writeFiles(files, origin);
       const response = WillWriteFilesMessage.type.response(
         message.id,
         result.map((r) => r.file),
       );
       respond(response);
-      broadcast(
-        DidWriteFilesMessage.type.notification({
-          files: result.map((r) => r.file),
-          remote: false,
-        }),
+      const log = new CommitLog();
+      result.forEach((r) => log.wrote(r));
+      broadcastWrites(log);
+      broadcastWatchedChanges(
+        log,
+        result.map((r) => ({
+          uri: r.file.uri,
+          type: FileChangeType.Changed,
+        })),
       );
-      broadcast(
-        DidChangeWatchedFilesMessage.type.notification({
-          changes: result.map((r) => ({
-            uri: r.file.uri,
-            type: FileChangeType.Changed,
-          })),
-        }),
-      );
+      await announceUnordered(log);
     } catch (err: any) {
       console.error(err, err.stack);
       const response = WillWriteFilesMessage.type.error(message.id, {
@@ -265,30 +1057,18 @@ onmessage = async (e) => {
         result.map((r) => r.file),
       );
       respond(response);
-      broadcast(
-        DidWriteFilesMessage.type.notification({
-          files: result.map((r) => r.file),
-          remote: false,
-        }),
+      const log = new CommitLog();
+      result.forEach((r) => log.wrote(r));
+      broadcastWrites(log);
+      broadcastCreates(log, result);
+      broadcastWatchedChanges(
+        log,
+        result.map((r) => ({
+          uri: r.file.uri,
+          type: r.created ? FileChangeType.Created : FileChangeType.Changed,
+        })),
       );
-      const createdResult = result.filter((r) => r.created);
-      if (createdResult.length > 0) {
-        broadcast(
-          DidCreateFilesMessage.type.notification({
-            files: createdResult.map((r) => ({
-              uri: r.file.uri,
-            })),
-          }),
-        );
-      }
-      broadcast(
-        DidChangeWatchedFilesMessage.type.notification({
-          changes: result.map((r) => ({
-            uri: r.file.uri,
-            type: r.created ? FileChangeType.Created : FileChangeType.Changed,
-          })),
-        }),
-      );
+      await announceUnordered(log);
     } catch (err: any) {
       console.error(err, err.stack);
       const response = WillCreateFilesMessage.type.error(message.id, {
@@ -300,32 +1080,42 @@ onmessage = async (e) => {
   }
   if (WillDeleteFilesMessage.type.isRequest(message)) {
     try {
-      const { files, mode } = message.params;
-      // User deletes ("trash") move the bytes to the recycle bin instead of
-      // hard-removing them; everything else (bundle/sync diff-deletes, the
-      // default) permanently removes. Either way the broadcasts below describe
-      // only the originals leaving their project location.
-      let removed = files;
-      let deletedFiles;
+      const { files, mode, folders, batchKey } = message.params;
+      if (batchKey !== undefined && !TRASH_BATCH_KEY.test(batchKey)) {
+        throw new Error(`Invalid bin batch key ${JSON.stringify(batchKey)}`);
+      }
+      let deleted: DeleteResult[];
+      let skipped: string[] = [];
+      let batchId: string | undefined;
       let failure: PromiseRejectedResult | undefined;
       if (mode === "trash") {
-        deletedFiles = await moveFilesToTrash(files);
+        ({ deleted, skipped, batchId } = await moveFilesToTrash(files, folders, batchKey));
       } else {
-        // Each removal is independent: publish every actual deletion even if
-        // another path fails, and wait for all outcomes before answering.
         const outcomes = await Promise.allSettled(files.map(file => deleteFiles([file])));
-        removed = files.filter((_file, index) => outcomes[index]?.status === "fulfilled");
-        deletedFiles = outcomes.flatMap(outcome => outcome.status === "fulfilled" ? outcome.value : []);
+        deleted = outcomes.flatMap(outcome => outcome.status === "fulfilled" ? outcome.value : []);
         failure = outcomes.find((outcome): outcome is PromiseRejectedResult => outcome.status === "rejected");
       }
-      if (removed.length) {
-        broadcast(DidDeleteFilesMessage.type.notification({ files: removed }));
-        broadcast(DidChangeWatchedFilesMessage.type.notification({
-          changes: removed.map(file => ({ uri: file.uri, type: FileChangeType.Deleted })),
-        }));
-      }
+      const log = new CommitLog();
+      deleted.forEach((d) => log.record(d.uri, d.local, d.commit));
+      broadcastDeletes(log, deleted);
+      broadcastWatchedChanges(log, deleted.map(d => ({ uri: d.uri, type: FileChangeType.Deleted })));
+      await announceUnordered(log);
       if (failure) throw failure.reason;
-      respond(WillDeleteFilesMessage.type.response(message.id, deletedFiles.filter((d): d is FileData => d != null)));
+      const deletedFiles = deleted.flatMap((d) => d.file ? [d.file] : []);
+      if (skipped.length > 0) {
+        const refusal: WillDeleteFilesRefusal = batchId
+          ? { files: deletedFiles, skipped, batchId }
+          : { files: deletedFiles, skipped };
+        respond(
+          WillDeleteFilesMessage.type.error(message.id, {
+            code: ErrorCodes.InternalError,
+            message: `Cannot move ${skipped.join(", ")} to the bin`,
+            data: refusal,
+          }),
+        );
+      } else {
+        respond(WillDeleteFilesMessage.type.response(message.id, deletedFiles));
+      }
     } catch (err: any) {
       console.error(err, err.stack);
       const response = WillDeleteFilesMessage.type.error(message.id, {
@@ -339,10 +1129,16 @@ onmessage = async (e) => {
     try {
       const { projectId, action, batchId, retentionMs } = message.params;
       let result: TrashFilesResult = {};
+      const restored: WriteResult[] = [];
+      const folderLog = new CommitLog();
+      const folderUris: string[] = [];
       if (action === "list") {
         result = { batches: await listTrash(projectId) };
       } else if (action === "restore" && batchId) {
-        result = { restored: await restoreTrashBatch(projectId, batchId) };
+        const { written, folders, restoredFolders } = await restoreTrashBatch(projectId, batchId, folderLog);
+        restored.push(...written);
+        folderUris.push(...folders);
+        result = { restored: restored.map((r) => r.file), restoredFolders };
       } else if (action === "deleteBatch" && batchId) {
         await removeTrashBatch(projectId, batchId);
       } else if (action === "empty") {
@@ -354,27 +1150,29 @@ onmessage = async (e) => {
         );
       }
       respond(TrashFilesMessage.type.response(message.id, result));
-      // A restore re-creates files at their original locations — tell the page
-      // (and the LSP) so its _files cache + the file list pick them back up.
-      if (action === "restore" && result.restored && result.restored.length > 0) {
+      const createdFolders = folderUris.filter((uri) => folderLog.isCurrent(uri));
+      if (createdFolders.length > 0) {
         broadcast(
-          DidWriteFilesMessage.type.notification({
-            files: result.restored,
-            remote: false,
+          DidChangeDirectoriesMessage.type.notification({
+            created: createdFolders,
+            deleted: [],
+            commits: folderLog.stamp(createdFolders),
           }),
         );
-        broadcast(
-          DidChangeWatchedFilesMessage.type.notification({
-            // `Changed`, not `Created` — a restored file is reappearing, not a
-            // brand-new authored one. (FileList opens single-`.sd` *Created*
-            // events straight into inline rename; a restore must not do that,
-            // or an Escape would re-delete the just-recovered file.)
-            changes: result.restored.map((f) => ({
-              uri: f.uri,
-              type: FileChangeType.Changed,
-            })),
-          }),
+        await announceUnordered(folderLog);
+      }
+      if (restored.length > 0) {
+        const log = new CommitLog();
+        restored.forEach((r) => log.wrote(r));
+        broadcastWrites(log);
+        broadcastWatchedChanges(
+          log,
+          restored.map((r) => ({
+            uri: r.file.uri,
+            type: FileChangeType.Changed,
+          })),
         );
+        await announceUnordered(log);
       }
     } catch (err: any) {
       console.error(err, err.stack);
@@ -389,43 +1187,35 @@ onmessage = async (e) => {
   if (WillRenameFilesMessage.type.isRequest(message)) {
     try {
       const { files } = message.params;
-      const renamedFiles = await renameFiles(files);
+      const outcomes = await renameFiles(files);
+      const log = new CommitLog();
+      for (const o of outcomes) {
+        if (o.write) log.wrote(o.write);
+        if (o.deleted) log.record(o.deleted.uri, o.deleted.local, o.deleted.commit);
+      }
+      broadcastWrites(log);
+      broadcastRenames(log, outcomes);
+      const moved = outcomes.filter((o) => o.deleted);
+      const written = outcomes.filter((o) => o.write);
+      broadcastWatchedChanges(log, [
+        ...moved.map(
+          (o): FileEvent => ({ uri: o.oldUri, type: FileChangeType.Deleted }),
+        ),
+        ...written.map(
+          (o): FileEvent => ({ uri: o.newUri, type: FileChangeType.Changed }),
+        ),
+        ...written.map(
+          (o): FileEvent => ({ uri: o.newUri, type: FileChangeType.Created }),
+        ),
+      ]);
+      await announceUnordered(log);
+      const failed = outcomes.find((o) => o.error != null);
+      if (failed) throw failed.error;
       const response = WillRenameFilesMessage.type.response(
         message.id,
-        renamedFiles.map((f) => f.file),
+        outcomes.flatMap((o) => (o.file ? [o.file] : [])),
       );
       respond(response);
-      broadcast(
-        DidWriteFilesMessage.type.notification({
-          files: files.map((r) => State.files.get(r.newUri)!),
-          remote: false,
-        }),
-      );
-      broadcast(DidRenameFilesMessage.type.notification({ files }));
-      broadcast(
-        DidChangeWatchedFilesMessage.type.notification({
-          changes: [
-            ...files.map(
-              (file): FileEvent => ({
-                uri: file.oldUri,
-                type: FileChangeType.Deleted,
-              }),
-            ),
-            ...files.map(
-              (file): FileEvent => ({
-                uri: file.newUri,
-                type: FileChangeType.Changed,
-              }),
-            ),
-            ...files.map(
-              (file): FileEvent => ({
-                uri: file.newUri,
-                type: FileChangeType.Created,
-              }),
-            ),
-          ],
-        }),
-      );
     } catch (err: any) {
       console.error(err, err.stack);
       const response = WillRenameFilesMessage.type.error(message.id, {
@@ -436,149 +1226,760 @@ onmessage = async (e) => {
     }
   }
   if (ApplyWorkspaceEditMessage.type.isRequest(message)) {
-    // TODO: Use zenfs to support workspace.workspaceEdit.failureHandling === "transactional"
-    // Currently only supports workspace.workspaceEdit.failureHandling === "abort"
-    const { edit } = message.params;
+    const { edit, expectedTexts, metadata, confirm } = message.params;
+    const log = new CommitLog();
+    const { effects, failure } = await applyWorkspaceEdit(edit, log, {
+      expectedTexts,
+      action: metadata?.action,
+      confirm: confirm ? () => confirmEdit(message.id) : undefined,
+    });
 
-    const writeFileMap = new Map<string, FileData>();
-    const fileEvents: FileEvent[] = [];
-    const createEvents: CreateFile[] = [];
-    const deleteEvents: DeleteFile[] = [];
-    const renameEvents: RenameFile[] = [];
+    broadcastFolders(log, effects.foldersCreated, effects.foldersDeleted);
+    broadcastCreates(log, effects.created);
+    broadcastDeletes(log, effects.deleted);
+    broadcastRenames(log, effects.renamed);
+    broadcastWrites(log);
+    broadcastWatchedChanges(log, effects.fileEvents);
+    await announceUnordered(log);
 
-    let changeIndex = 0;
-
-    try {
-      if (edit.documentChanges) {
-        for (const c of edit.documentChanges) {
-          if ("kind" in c && !("textDocument" in c)) {
-            if (c.kind === "create") {
-              const result = await createFiles([c]);
-              const created = result.filter((r) => r.created);
-              const changed = result.filter((r) => !r.created);
-              for (const create of created) {
-                const uri = create.file.uri;
-                createEvents.push(c);
-                fileEvents.push({
-                  uri,
-                  type: FileChangeType.Created,
-                });
-                const file = State.files.get(uri);
-                if (file) {
-                  writeFileMap.set(uri, file);
-                }
-              }
-              for (const change of changed) {
-                const uri = change.file.uri;
-                fileEvents.push({
-                  uri,
-                  type: FileChangeType.Changed,
-                });
-                const file = State.files.get(uri);
-                if (file) {
-                  writeFileMap.set(uri, file);
-                }
-              }
-            } else if (c.kind === "delete") {
-              await deleteFiles([c]);
-              const uri = c.uri;
-              deleteEvents.push(c);
-              fileEvents.push({ uri, type: FileChangeType.Deleted });
-            } else if (c.kind === "rename") {
-              await renameFiles([c]);
-              renameEvents.push(c);
-              fileEvents.push({
-                uri: c.oldUri,
-                type: FileChangeType.Deleted,
-              });
-              fileEvents.push({
-                uri: c.newUri,
-                type: FileChangeType.Created,
-              });
-              const file = State.files.get(c.newUri);
-              if (file) {
-                writeFileMap.set(c.newUri, file);
-              }
+    respond(
+      ApplyWorkspaceEditMessage.type.response(
+        message.id,
+        failure
+          ? {
+              applied: false,
+              failureReason: failure.reason,
+              ...(failure.change !== undefined
+                ? { failedChange: failure.change }
+                : {}),
+              rollback: failure.rollback,
             }
-          } else {
-            const uri = c.textDocument.uri;
-            await editTextFiles([c]);
-            fileEvents.push({
-              uri: uri,
-              type: FileChangeType.Changed,
-            });
-            const file = State.files.get(uri);
-            if (file) {
-              writeFileMap.set(uri, file);
-            }
-          }
-          changeIndex++;
-        }
-      } else if (edit.changes) {
-        for (const [uri, edits] of Object.entries(edit.changes)) {
-          const beforeVersion = State.files.get(uri)?.version ?? 0;
-          await editTextFiles([
-            { textDocument: { uri, version: beforeVersion }, edits },
-          ]);
-          fileEvents.push({
-            uri: uri,
-            type: FileChangeType.Changed,
-          });
-          const file = State.files.get(uri);
-          if (file) {
-            writeFileMap.set(uri, file);
-          }
-        }
-      }
+          : { applied: true },
+      ),
+    );
+  }
+};
 
-      if (createEvents.length > 0) {
-        broadcast(
-          DidCreateFilesMessage.type.notification({
-            files: createEvents,
-          }),
-        );
-      }
-      if (deleteEvents.length > 0) {
-        broadcast(
-          DidDeleteFilesMessage.type.notification({
-            files: deleteEvents,
-          }),
-        );
-      }
-      if (renameEvents.length > 0) {
-        broadcast(
-          DidRenameFilesMessage.type.notification({
-            files: renameEvents,
-          }),
-        );
-      }
+type WorkspaceEditChange = NonNullable<
+  ApplyWorkspaceEditMessage.Request["params"]["edit"]["documentChanges"]
+>[number];
 
-      broadcast(
-        DidWriteFilesMessage.type.notification({
-          files: Array.from(writeFileMap.values()),
-          remote: false,
-        }),
-      );
+interface EditEffects {
+  created: WriteResult[];
+  deleted: DeleteResult[];
+  renamed: RenameOutcome[];
+  fileEvents: FileEvent[];
+  foldersCreated: string[];
+  foldersDeleted: string[];
+}
 
-      broadcast(
-        DidChangeWatchedFilesMessage.type.notification({
-          changes: fileEvents,
-        }),
-      );
+interface PriorEntry {
+  uri: string;
+  bytes?: ArrayBuffer;
+  directory: boolean;
+  folder?: boolean;
+  version?: number;
+  document?: TextDocument;
+}
 
-      const response = ApplyWorkspaceEditMessage.type.response(message.id, {
-        applied: true,
-      });
-      respond(response);
-    } catch (err: any) {
-      console.error(err, err.stack);
-      const response = ApplyWorkspaceEditMessage.type.response(message.id, {
-        applied: false,
-        failureReason: err.message,
-        failedChange: changeIndex,
-      });
-      respond(response);
+const noEffects = (): EditEffects => ({
+  created: [],
+  deleted: [],
+  renamed: [],
+  fileEvents: [],
+  foldersCreated: [],
+  foldersDeleted: [],
+});
+
+const isFolderChange = (
+  change: WorkspaceEditChange,
+): change is WorkspaceEditChange & {
+  kind: "create" | "delete";
+  uri: string;
+  folder: true;
+} => "folder" in change && change.folder === true;
+
+interface Unchanged {
+  bytes?: ArrayBuffer;
+  local?: number;
+}
+
+interface Restoring {
+  entry: PriorEntry;
+  current?: ArrayBuffer;
+  local?: number;
+}
+
+interface TrashCopy {
+  uri: string;
+  relPath: string;
+  originalUri: string;
+  type: string;
+  bytes: ArrayBuffer;
+  local: number;
+}
+
+const isUnchanged = async (uri: string, unchanged: Unchanged) =>
+  (!("local" in unchanged) ||
+    State.localVersions.get(uri) === unchanged.local) &&
+  sameStored(await readStored(uri), unchanged.bytes);
+
+const readStored = async (uri: string) => {
+  const handle = await findFileHandle(uri);
+  return handle ? (await handle.getFile()).arrayBuffer() : undefined;
+};
+
+const storedBytes = (uri: string) => withCommitLock(uri, () => readStored(uri));
+
+const sameStored = (a?: ArrayBuffer, b?: ArrayBuffer) =>
+  a && b ? sameBytes(a, b) : !a && !b;
+
+const missingDirectories = async (uri: string) => {
+  const missing: string[] = [];
+  for (
+    let path = getParentPath(getPathFromUri(uri));
+    path && !(await isStoredDirectory(getUriFromPath(path)));
+    path = getParentPath(path)
+  ) {
+    missing.push(getUriFromPath(path));
+  }
+  return missing;
+};
+
+class UndoLog {
+  prior = new Map<string, PriorEntry>();
+  directories = new Set<string>();
+  own = new Set<number>();
+  seen = new Map<string, Set<number>>();
+  copies: TrashCopy[] = [];
+  written = new Map<string, ArrayBuffer | null | "folder">();
+  folderHandles = new Map<string, FileSystemDirectoryHandle>();
+  trashDirectories = new Set<string>();
+  trashBatch?: { projectId: string; deletedAt: number; id: string };
+
+  constructor(readonly action?: WorkspaceEditAction) {}
+
+  watch = (uris: string[], local: number) => {
+    for (const uri of uris) {
+      this.seen.get(uri)?.add(local);
     }
+  };
+
+  async record(change: WorkspaceEditChange) {
+    const uris =
+      "textDocument" in change
+        ? [change.textDocument.uri]
+        : change.kind === "rename"
+          ? [change.oldUri, change.newUri]
+          : [change.uri];
+    for (const uri of uris) {
+      if (this.prior.has(uri)) {
+        if (isFolderChange(change) && !(await isStoredDirectory(uri))) {
+          this.directories.add(uri);
+        }
+        continue;
+      }
+      if (isFolderChange(change)) {
+        this.seen.set(uri, new Set());
+        const directory = await isStoredDirectory(uri);
+        this.prior.set(uri, { uri, directory, folder: true });
+        for (const missing of [
+          ...(directory ? [] : [uri]),
+          ...(await missingDirectories(uri)),
+        ]) {
+          this.directories.add(missing);
+        }
+        continue;
+      }
+      await drainWrites(uri);
+      this.seen.set(uri, new Set());
+      const bytes = await storedBytes(uri);
+      this.prior.set(uri, {
+        uri,
+        bytes,
+        directory: !bytes && (await isStoredDirectory(uri)),
+        version: State.files.get(uri)?.version,
+        document: State.documents.get(uri),
+      });
+      for (const directory of await missingDirectories(uri)) {
+        this.directories.add(directory);
+      }
+    }
+  }
+
+  commit(local: number) {
+    this.own.add(local);
+  }
+
+  movedOn(entry: PriorEntry) {
+    return this.changedElsewhere(entry.uri);
+  }
+
+  changedElsewhere(uri: string) {
+    return [...(this.seen.get(uri) ?? [])].some((local) => !this.own.has(local));
+  }
+
+  expect(uri: string, state: ArrayBuffer | null | "folder") {
+    this.written.set(uri, state);
+  }
+
+  async holdFolders() {
+    const root = await navigator.storage.getDirectory();
+    for (const uri of this.directories) {
+      if (!this.folderHandles.has(uri)) {
+        const handle = await findDirectory(root, getPathFromUri(uri));
+        if (handle) {
+          this.folderHandles.set(uri, handle);
+        }
+      }
+    }
+  }
+
+  rewrote(uris: string[]) {
+    for (const uri of uris) {
+      this.written.delete(uri);
+    }
+  }
+
+  replacedElsewhere(uri: string, current?: ArrayBuffer) {
+    if (!this.written.has(uri)) {
+      return false;
+    }
+    const written = this.written.get(uri);
+    if (written === null || written === "folder" || written === undefined) {
+      return !!current;
+    }
+    return !current || !sameStored(current, written);
+  }
+
+  async removeOwnFolders(uris: string[], log: CommitLog) {
+    const depth = (uri: string) => uri.split("/").length;
+    const removed: string[] = [];
+    const left: string[] = [];
+    for (const uri of [...new Set(uris)].sort((a, b) => depth(b) - depth(a))) {
+      const held = this.folderHandles.get(uri);
+      const local = await removeEmptyFolder(
+        uri,
+        log,
+        async (directory) =>
+          !this.changedElsewhere(uri) &&
+          (!held || (await held.isSameEntry(directory))),
+      );
+      if (local !== undefined) {
+        this.commit(local);
+        removed.push(uri);
+      } else if (await isStoredDirectory(uri)) {
+        left.push(uri);
+      }
+    }
+    return { removed, left };
+  }
+
+  async copyToTrash(target: Restoring) {
+    const originalUri = target.entry.uri;
+    const path = getPathFromUri(originalUri);
+    const projectId = path.split("/")[0]!;
+    if (!this.trashBatch) {
+      const deletedAt = Date.now();
+      this.trashBatch = {
+        projectId,
+        deletedAt,
+        id: `${deletedAt}__${crypto.randomUUID()}`,
+      };
+    }
+    const relPath = path.slice(projectId.length + 1);
+    const uri = getUriFromPath(
+      `${this.trashBatch.projectId}/${TRASH_DIR}/${this.trashBatch.id}/${relPath}`,
+    );
+    for (const directory of await missingDirectories(uri)) {
+      this.trashDirectories.add(directory);
+    }
+    this.seen.set(uri, new Set());
+    const result = (await commitWrite(uri, new Uint8Array(target.current!), 0))!;
+    this.commit(result.local);
+    const copy: TrashCopy = {
+      uri,
+      relPath,
+      originalUri,
+      type: State.files.get(originalUri)?.type ?? getFileType(originalUri),
+      bytes: target.current!,
+      local: result.local,
+    };
+    this.copies.push(copy);
+    return copy;
+  }
+
+  async discardCopy(copy: TrashCopy) {
+    try {
+      const removed = await removeFile(copy.uri, {
+        bytes: copy.bytes,
+        local: copy.local,
+      });
+      if (removed) {
+        this.commit(removed.local);
+        this.copies = this.copies.filter((c) => c !== copy);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async settleTrash(clean: () => boolean) {
+    const unchanged = () =>
+      clean() && !this.copies.some((c) => this.changedElsewhere(c.uri));
+    for (const copy of [...this.copies]) {
+      if (!unchanged()) {
+        break;
+      }
+      await this.discardCopy(copy);
+    }
+    if (this.copies.length === 0) {
+      try {
+        await deleteEmptyDirectories([...this.trashDirectories], new CommitLog());
+      } catch (err) {
+        console.error(err);
+      }
+      return { trashed: [], unlisted: [] };
+    }
+    const { projectId, deletedAt, id } = this.trashBatch!;
+    const reason: TrashReason = { kind: "failed-edit", action: this.action };
+    const manifest = JSON.stringify({
+      deletedAt,
+      entries: this.copies.map(({ relPath, originalUri, type }) => ({
+        relPath,
+        originalUri,
+        type,
+      })),
+      reason,
+    });
+    try {
+      await createFiles([
+        {
+          uri: getUriFromPath(`${projectId}/${TRASH_DIR}/${id}/${TRASH_MANIFEST}`),
+          data: new TextEncoder().encode(manifest).buffer as ArrayBuffer,
+        },
+      ]);
+    } catch (err) {
+      console.error(err);
+      return { trashed: [], unlisted: this.copies.map((c) => c.uri) };
+    }
+    return { trashed: this.copies.map((c) => c.originalUri), unlisted: [] };
+  }
+
+  async put(target: Restoring, log: CommitLog, effects: EditEffects) {
+    const { entry, current, local } = target;
+    const unchanged = { bytes: current, local };
+    if (entry.bytes) {
+      const result = await commitWrite(
+        entry.uri,
+        new Uint8Array(entry.bytes),
+        entry.version ?? 0,
+        unchanged,
+      );
+      if (!result) {
+        return false;
+      }
+      this.commit(result.local);
+      log.wrote(result, true);
+      effects.fileEvents.push({ uri: entry.uri, type: FileChangeType.Changed });
+      return true;
+    }
+    const removed = await removeFile(entry.uri, { ...unchanged, bytes: current! });
+    if (!removed) {
+      return false;
+    }
+    this.commit(removed.local);
+    log.record(removed.uri, removed.local, removed.commit);
+    log.restoredAbsent.add(removed.uri);
+    effects.deleted.push(removed);
+    effects.fileEvents.push({ uri: entry.uri, type: FileChangeType.Deleted });
+    return true;
+  }
+
+  async restore(log: CommitLog) {
+    const effects = noEffects();
+    const unknown: string[] = [];
+    const kept: string[] = [];
+    const restored: string[] = [];
+    const entries = [...this.prior.values()].reverse();
+    const settle = async (target: Restoring) => {
+      try {
+        const done = await this.put(target, log, effects);
+        (done ? restored : kept).push(target.entry.uri);
+        return done ? "restored" : "refused";
+      } catch (err) {
+        console.error(err);
+        unknown.push(target.entry.uri);
+        return "failed";
+      }
+    };
+    const destroy = async (target: Restoring) => {
+      let copy: TrashCopy;
+      try {
+        copy = await this.copyToTrash(target);
+      } catch (err) {
+        console.error(err);
+        unknown.push(target.entry.uri);
+        return;
+      }
+      if ((await settle(target)) === "refused") {
+        await this.discardCopy(copy);
+      }
+    };
+    for (const entry of entries.filter((e) => e.directory)) {
+      try {
+        if (this.movedOn(entry)) {
+          kept.push(entry.uri);
+          continue;
+        }
+        if (await isStoredDirectory(entry.uri)) {
+          continue;
+        }
+        await drainWrites(entry.uri);
+        const current = await storedBytes(entry.uri);
+        if (current) {
+          if (this.replacedElsewhere(entry.uri, current)) {
+            kept.push(entry.uri);
+            continue;
+          }
+          await destroy({
+            entry: { uri: entry.uri, directory: false },
+            current,
+            local: State.localVersions.get(entry.uri),
+          });
+          if (await storedBytes(entry.uri)) {
+            continue;
+          }
+        }
+        await createDirectories([entry.uri], log);
+        this.commit(State.localVersions.get(entry.uri)!);
+        effects.foldersCreated.push(entry.uri);
+      } catch (err) {
+        console.error(err);
+        unknown.push(entry.uri);
+      }
+    }
+    const creates: Restoring[] = [];
+    const overwrites: Restoring[] = [];
+    let removals: Restoring[] = [];
+    const replacedByFolder: PriorEntry[] = [];
+    for (const entry of entries.filter((e) => !e.directory && !e.folder)) {
+      try {
+        await drainWrites(entry.uri);
+        if (entry.bytes && (await isStoredDirectory(entry.uri))) {
+          if (this.movedOn(entry)) {
+            kept.push(entry.uri);
+          } else {
+            replacedByFolder.push(entry);
+          }
+          continue;
+        }
+        const local = State.localVersions.get(entry.uri);
+        const current = await storedBytes(entry.uri);
+        if (this.movedOn(entry)) {
+          kept.push(entry.uri);
+          continue;
+        }
+        const target = { entry, current, local };
+        if (sameStored(current, entry.bytes)) {
+          restored.push(entry.uri);
+        } else if (this.replacedElsewhere(entry.uri, current)) {
+          kept.push(entry.uri);
+        } else if (!current) {
+          creates.push(target);
+        } else if (entry.bytes) {
+          overwrites.push(target);
+        } else {
+          removals.push(target);
+        }
+      } catch (err) {
+        console.error(err);
+        unknown.push(entry.uri);
+      }
+    }
+    for (const entry of replacedByFolder) {
+      const inside = (uri: string) =>
+        uri === entry.uri || uri.startsWith(`${entry.uri}/`);
+      try {
+        for (const target of removals.filter((t) => inside(t.entry.uri))) {
+          await destroy(target);
+        }
+        removals = removals.filter((t) => !inside(t.entry.uri));
+        effects.foldersDeleted.push(
+          ...(await this.removeOwnFolders([...this.directories].filter(inside), log)).removed,
+        );
+        if (await isStoredDirectory(entry.uri)) {
+          unknown.push(entry.uri);
+        } else {
+          creates.push({ entry, local: State.localVersions.get(entry.uri) });
+        }
+      } catch (err) {
+        console.error(err);
+        unknown.push(entry.uri);
+      }
+    }
+    for (const target of creates) {
+      await settle(target);
+    }
+    if (unknown.length > 0) {
+      unknown.push(...overwrites.map((t) => t.entry.uri));
+    } else {
+      for (const target of overwrites) {
+        await destroy(target);
+      }
+    }
+    if (unknown.length > 0 || entries.some((e) => kept.includes(e.uri) && e.bytes)) {
+      unknown.push(...removals.map((t) => t.entry.uri));
+    } else {
+      for (const target of removals) {
+        await destroy(target);
+      }
+    }
+    const promote = () => {
+      for (const entry of entries) {
+        if (
+          this.movedOn(entry) &&
+          !kept.includes(entry.uri) &&
+          !unknown.includes(entry.uri)
+        ) {
+          kept.push(entry.uri);
+          const at = restored.indexOf(entry.uri);
+          if (at >= 0) {
+            restored.splice(at, 1);
+          }
+        }
+      }
+      return unknown.length === 0 && kept.length === 0;
+    };
+    try {
+      const { removed, left } = await this.removeOwnFolders([...this.directories], log);
+      effects.foldersDeleted.push(...removed);
+      kept.push(...left.filter((uri) => !kept.includes(uri) && !unknown.includes(uri)));
+    } catch (err) {
+      console.error(err);
+      unknown.push(...this.directories);
+    }
+    promote();
+    const { trashed, unlisted } = await this.settleTrash(promote);
+    promote();
+    for (const uri of unknown) {
+      log.reconcile(
+        uri,
+        this.directories.has(uri) || !!this.prior.get(uri)?.directory,
+      );
+    }
+    for (const entry of entries) {
+      if (!restored.includes(entry.uri)) {
+        continue;
+      }
+      if (entry.document) {
+        State.documents.set(entry.uri, entry.document);
+      } else {
+        State.documents.delete(entry.uri);
+      }
+    }
+    return { effects, unknown, kept, trashed, unlisted };
+  }
+}
+
+const applyChange = async (
+  change: WorkspaceEditChange,
+  log: CommitLog,
+  effects: EditEffects,
+  undo: UndoLog,
+  expectedTexts?: Record<string, string>,
+) => {
+  const wrote = (result: WriteResult) => {
+    undo.commit(result.local);
+    log.wrote(result);
+    if (result.created) {
+      effects.created.push(result);
+    }
+    effects.fileEvents.push({
+      uri: result.file.uri,
+      type: result.created ? FileChangeType.Created : FileChangeType.Changed,
+    });
+  };
+  const changed =
+    "textDocument" in change
+      ? [change.textDocument.uri]
+      : change.kind === "rename"
+        ? [change.oldUri, change.newUri]
+        : [change.uri];
+  const lastOwn = new Map(
+    changed
+      .filter((uri) => undo.written.has(uri))
+      .map((uri) => [uri, undo.written.get(uri)!] as const),
+  );
+  undo.rewrote(changed);
+  if (isFolderChange(change) && change.kind === "create") {
+    await createDirectories([change.uri], log, (uri, directory) => {
+      if (directory && undo.directories.has(uri)) {
+        undo.folderHandles.set(uri, directory);
+      }
+    });
+    undo.commit(State.localVersions.get(change.uri)!);
+    undo.expect(change.uri, "folder");
+    effects.foldersCreated.push(change.uri);
+  } else if (isFolderChange(change)) {
+    const local = await removeEmptyFolder(change.uri, log);
+    undo.expect(change.uri, null);
+    if (local !== undefined) {
+      undo.commit(local);
+      effects.foldersDeleted.push(change.uri);
+    }
+  } else if ("textDocument" in change) {
+    const [written] = await editTextFiles([change], expectedTexts);
+    if (written) {
+      wrote(written);
+    } else {
+      effects.fileEvents.push({
+        uri: change.textDocument.uri,
+        type: FileChangeType.Changed,
+      });
+    }
+  } else if (change.kind === "create") {
+    const data = change.data ?? new ArrayBuffer(0);
+    const stored = storedForm(change.uri, new Uint8Array(data));
+    const expected =
+      stored.byteLength === data.byteLength && stored.buffer === data
+        ? data
+        : (stored.buffer.slice(stored.byteOffset, stored.byteOffset + stored.byteLength) as ArrayBuffer);
+    undo.expect(
+      change.uri,
+      lastOwn.has(change.uri)
+        ? lastOwn.get(change.uri)!
+        : (undo.prior.get(change.uri)?.bytes ?? null),
+    );
+    (await createFiles([change])).forEach(wrote);
+    undo.expect(change.uri, expected);
+  } else if (change.kind === "delete") {
+    const [result] = await deleteFiles([change]);
+    undo.expect(change.uri, null);
+    if (result) {
+      undo.commit(result.local);
+      log.record(result.uri, result.local, result.commit);
+      effects.deleted.push(result);
+      effects.fileEvents.push({ uri: change.uri, type: FileChangeType.Deleted });
+    }
+  } else if (change.kind === "rename") {
+    const [outcome] = await renameFiles([change]);
+    if (outcome?.write) {
+      undo.commit(outcome.write.local);
+      log.wrote(outcome.write);
+    }
+    if (outcome?.deleted) {
+      undo.commit(outcome.deleted.local);
+      log.record(outcome.deleted.uri, outcome.deleted.local, outcome.deleted.commit);
+      effects.renamed.push(outcome);
+      effects.fileEvents.push({ uri: change.oldUri, type: FileChangeType.Deleted });
+    }
+    if (outcome?.write) {
+      effects.fileEvents.push({ uri: change.newUri, type: FileChangeType.Created });
+    }
+    if (outcome?.error != null) {
+      throw outcome.error;
+    }
+  }
+};
+
+const applyWorkspaceEdit = async (
+  edit: ApplyWorkspaceEditMessage.Request["params"]["edit"],
+  log: CommitLog,
+  {
+    expectedTexts,
+    action,
+    confirm,
+  }: {
+    expectedTexts?: Record<string, string>;
+    action?: WorkspaceEditAction;
+    confirm?: () => Promise<string | undefined>;
+  } = {},
+) => {
+  const changes: WorkspaceEditChange[] =
+    edit.documentChanges ??
+    Object.entries(edit.changes ?? {}).map(([uri, edits]) => ({
+      textDocument: { uri, version: State.files.get(uri)?.version ?? 0 },
+      edits,
+    }));
+  const changed = Object.keys(expectedTexts ?? {}).find(
+    (uri) => !matchesExpectedText(uri, expectedTexts),
+  );
+  if (changed) {
+    return {
+      effects: noEffects(),
+      failure: {
+        change: 0,
+        reason: `${changed.split("/").pop()} changed before the edit could be applied`,
+        rollback: { complete: true, failed: [], kept: [] },
+      },
+    };
+  }
+  const undo = new UndoLog(action);
+  const effects = noEffects();
+  const rollBack = async (change: number | undefined, reason: string) => {
+    const { effects, unknown, kept, trashed, unlisted } = await undo
+      .restore(log)
+      .catch((restoreError) => {
+        console.error(restoreError);
+        return {
+          effects: noEffects(),
+          unknown: [...undo.prior.keys()],
+          kept: [] as string[],
+          trashed: [] as string[],
+          unlisted: undo.copies.map((c) => c.uri),
+        };
+      });
+    const partial = [
+      ...(unknown.length > 0
+        ? [`restoring the earlier changes failed, so these may be left changed: ${unknown.join(", ")}`]
+        : []),
+      ...(kept.length > 0
+        ? [`these were changed by another save while the edit ran, so they were left as they are: ${kept.join(", ")}`]
+        : []),
+      ...(trashed.length > 0
+        ? [`copies of what the rollback replaced or removed are in the Trash: ${trashed.join(", ")}`]
+        : []),
+      ...(unlisted.length > 0
+        ? [`copies of what the rollback replaced or removed could not be listed in the Trash; they are stored at: ${unlisted.join(", ")}`]
+        : []),
+    ];
+    return {
+      effects,
+      failure: {
+        change,
+        reason:
+          partial.length === 0
+            ? reason
+            : `${reason}; the edit was partly applied: ${partial.join("; ")}`,
+        rollback: {
+          complete: partial.length === 0,
+          failed: [...unknown, ...unlisted],
+          kept,
+          ...(trashed.length > 0 ? { trashed } : {}),
+        },
+      },
+    };
+  };
+  commitWatchers.add(undo.watch);
+  try {
+    for (const [index, change] of changes.entries()) {
+      try {
+        await undo.record(change);
+        await applyChange(change, log, effects, undo, expectedTexts);
+        await undo.holdFolders();
+      } catch (err: any) {
+        console.error(err, err?.stack);
+        return await rollBack(index, err?.message ?? String(err));
+      }
+    }
+    const refusal = await confirm?.();
+    if (refusal !== undefined) {
+      return await rollBack(undefined, refusal);
+    }
+    return { effects, failure: undefined };
+  } finally {
+    commitWatchers.delete(undo.watch);
   }
 };
 
@@ -608,91 +2009,264 @@ const loadConfiguration = (settings: any) => {
 const readDirectoryFiles = async (directoryUri: string) => {
   const root = await navigator.storage.getDirectory();
   const directoryPath = getPathFromUri(directoryUri);
-  const directoryHandle = await getDirectoryHandleFromPath(root, directoryPath);
-  const directoryEntries = await getAllFilesRecursive(
-    directoryHandle,
-    directoryPath,
-    // Trashed files live in `<project>/.trash/`; keep them out of the normal
-    // file pipeline (_files, bundles, sync, UI). The trash is read separately.
-    [TRASH_DIR],
+  const directoryHandle = await findDirectory(root, directoryPath);
+  const floor = await readFloor(root);
+  const listedPaths = directoryHandle
+    ? await getAllFilePathsRecursive(directoryHandle, directoryPath, [TRASH_DIR])
+    : [];
+  const listed = new Set(listedPaths.map(getUriFromPath));
+  if (floor) {
+    observeCommit(floor);
+    raiseDirectoryFloor(directoryUri, floor);
+  }
+  const unlisted = [...State.files.keys()].filter(
+    (uri) =>
+      uri.startsWith(`${directoryUri}/`) &&
+      !uri.includes(`/${TRASH_DIR}/`) &&
+      !listed.has(uri),
   );
   const files = await Promise.all(
-    directoryEntries.map(async (entry) => {
-      const uri = getUriFromPath(entry.path);
-      if (!State.files.get(uri)) {
-        // Enumerate binary assets from metadata; only read what needs text.
-        if (needsTextAtEnumeration(uri)) {
-          await readFile(uri);
-        } else {
-          await statFile(uri);
+    [...listed].map(async (uri) => {
+      const stale =
+        floor != null &&
+        isSupersededCommit(State.commits.get(uri) ?? NO_COMMIT, floor);
+      if (!State.files.get(uri) || stale) {
+        try {
+          if (needsTextAtEnumeration(uri)) {
+            await readFile(uri);
+          } else {
+            await statFile(uri);
+          }
+        } catch (err) {
+          if (!isMissingEntry(err)) {
+            throw err;
+          }
+          unlisted.push(uri);
+          return undefined;
         }
       }
-      return State.files.get(uri)!;
+      return State.files.get(uri);
     }),
   );
-  return files;
+  const settled = await settlePaths(
+    unlisted.map((uri) => ({ uri, directory: false })),
+  );
+  return [...files, ...settled.map((e) => e.file)].filter(
+    (file): file is FileData => file != null,
+  );
 };
 
-/**
- * Which files must have their BYTES read at enumeration time.
- *
- * Only text matters here: the compiler needs script and text contents, SVG
- * source (it filters/recolors the markup rather than just showing the file),
- * and a `.url` file's body IS its remote URL. Everything else -- images,
- * audio, video, fonts -- is served straight from OPFS by the resource
- * protocol, so reading it now buys nothing.
- */
+const readFloor = async (
+  root: FileSystemDirectoryHandle,
+): Promise<FileCommit | undefined> => {
+  const sequence = await readCommitSequence(root);
+  return sequence == null ? undefined : { sequence, writer: SETTLED_WRITER };
+};
+
+const announceStoredChange = (
+  uri: string,
+  before: FileData | undefined,
+  floor: FileCommit | undefined,
+) => {
+  const after = State.files.get(uri);
+  if (
+    !before ||
+    !after ||
+    (before.text ?? null) === (after.text ?? null) && before.size === after.size
+  ) {
+    return;
+  }
+  touch([uri]);
+  postMessage(
+    DidWriteFilesMessage.type.notification({
+      files: [after],
+      remote: true,
+      commits: floor ? { [uri]: floor } : {},
+    }),
+  );
+};
+
+const adoptStoredBytes = (uri: string, floor: FileCommit | undefined) => {
+  if (!floor) {
+    return true;
+  }
+  observeCommit(floor);
+  const held = heldCommit(uri);
+  if (held && compareFileCommits(held, floor) > 0) {
+    return false;
+  }
+  State.commits.set(uri, floor);
+  return true;
+};
+
+const listDirectories = async (directoryUri: string) => {
+  const root = await navigator.storage.getDirectory();
+  const directoryPath = getPathFromUri(directoryUri);
+  const directoryHandle = await findDirectory(root, directoryPath);
+  if (!directoryHandle) {
+    return [];
+  }
+  const paths = await getAllDirectoriesRecursive(
+    directoryHandle,
+    directoryPath,
+    [TRASH_DIR],
+  );
+  return paths.map(getUriFromPath);
+};
+
+const createDirectories = async (
+  uris: string[],
+  log: CommitLog,
+  onCreated?: (uri: string, directory: FileSystemDirectoryHandle | undefined) => void,
+) => {
+  const root = await navigator.storage.getDirectory();
+  const created: string[] = [];
+  for (const uri of new Set(uris)) {
+    console.log(MAGENTA, "MKDIR", uri);
+    const { commit, local } = await commitChange(
+      uri,
+      async () => {
+        await createDirectory(root, getPathFromUri(uri));
+        onCreated?.(uri, await findDirectory(root, getPathFromUri(uri)));
+      },
+      () => withAncestors(uri),
+    );
+    log.record(uri, local, commit, true);
+    created.push(uri);
+  }
+  return created;
+};
+
+const deleteEmptyDirectories = async (uris: string[], log: CommitLog) => {
+  const root = await navigator.storage.getDirectory();
+  const paths = [...new Set(uris.map(getPathFromUri))].sort(
+    (a, b) => b.split("/").length - a.split("/").length,
+  );
+  const removed: string[] = [];
+  for (const path of paths) {
+    console.log(MAGENTA, "RMDIR", path);
+    const { result, commit, local } = await commitChange(
+      getUriFromPath(path),
+      () => deleteEmptyDirectory(root, path),
+      (paths) => paths.map(getUriFromPath),
+    );
+    for (const removedPath of result) {
+      log.record(getUriFromPath(removedPath), local, commit, true);
+      if (commit) {
+        removeDirectoryTree(getUriFromPath(removedPath), commit);
+      }
+    }
+    removed.push(...result);
+  }
+  return removed.map(getUriFromPath);
+};
+
+const removeEmptyFolder = async (
+  uri: string,
+  log: CommitLog,
+  mayRemove: (directory: FileSystemDirectoryHandle) => boolean | Promise<boolean> = () => true,
+) => {
+  const root = await navigator.storage.getDirectory();
+  const path = getPathFromUri(uri);
+  console.log(MAGENTA, "RMDIR", path);
+  const { result, commit, local } = await commitChange(
+    uri,
+    async () => {
+      const parent = await findDirectory(root, getParentPath(path));
+      const directory = parent && (await findDirectory(parent, getFileName(path)));
+      if (
+        !parent ||
+        !directory ||
+        !(await mayRemove(directory)) ||
+        (await entriesOf(directory)).length > 0
+      ) {
+        return false;
+      }
+      try {
+        await parent.removeEntry(getFileName(path));
+      } catch (err) {
+        const name = (err as DOMException).name;
+        if (name === "InvalidModificationError" || name === "NotFoundError") {
+          return false;
+        }
+        throw err;
+      }
+      return true;
+    },
+    (removed) => (removed ? [uri] : []),
+  );
+  if (!result) {
+    return undefined;
+  }
+  log.record(uri, local, commit, true);
+  if (commit) {
+    removeDirectoryTree(uri, commit);
+  }
+  return local;
+};
+
 const needsTextAtEnumeration = (fileUri: string) => {
   const ext = getFileExtension(fileUri);
   const type = getFileType(fileUri);
   return type === "script" || type === "text" || ext === "svg" || ext === "url";
 };
 
-/**
- * Records a file WITHOUT reading its contents (#227).
- *
- * `src` is derived from the uri (`getSrcFromUri`), never from the bytes, so a
- * binary asset is fully usable from metadata alone -- the resource protocol
- * fetches it from OPFS when something actually renders it. Size and mtime come
- * off the file handle, which does not read the file either.
- *
- * On the real Raffles & Bunny project this is the difference between reading
- * 187MB and 7.5MB to open a project: 539 of its 630 files are binary assets.
- */
-const statFile = async (fileUri: string) => {
-  const root = await navigator.storage.getDirectory();
-  const fileHandle = await getFileHandleFromUri(root, fileUri, false);
-  const fileRef = await fileHandle.getFile();
-  return updateFileMetaCache(fileUri, fileRef.size, fileRef.lastModified);
+const storedFileHandle = async (uri: string) => {
+  const handle = await findFileHandle(uri);
+  if (!handle) {
+    throw new DOMException(`${uri} was not found`, "NotFoundError");
+  }
+  return handle;
 };
 
-const readFile = async (fileUri: string) => {
-  const root = await navigator.storage.getDirectory();
-  const fileHandle = await getFileHandleFromUri(root, fileUri, false);
-  const fileRef = await fileHandle.getFile();
-  const buffer = await fileRef.arrayBuffer();
-  updateFileCache(fileUri, buffer, false, undefined, fileRef.lastModified);
-  // Refine an extension-less `.url` asset's type via a HEAD probe before the
-  // caller reads it back out of the cache.
-  await enrichUrlAssetType(fileUri);
-  return buffer;
-};
+const statFile = (fileUri: string) =>
+  withCommitLock(fileUri, async () => {
+    const fileHandle = await storedFileHandle(fileUri);
+    const fileRef = await fileHandle.getFile();
+    const floor = await readFloor(await navigator.storage.getDirectory());
+    if (adoptStoredBytes(fileUri, floor)) {
+      const before = State.files.get(fileUri);
+      updateFileMetaCache(fileUri, fileRef.size, fileRef.lastModified);
+      announceStoredChange(fileUri, before, floor);
+    }
+  });
 
-const zipFiles = async (files: { uri: string; path?: string }[]) => {
-  const root = await navigator.storage.getDirectory();
+const readFile = (fileUri: string) =>
+  withCommitLock(fileUri, async () => {
+    const fileHandle = await storedFileHandle(fileUri);
+    const fileRef = await fileHandle.getFile();
+    const buffer = await fileRef.arrayBuffer();
+    const floor = await readFloor(await navigator.storage.getDirectory());
+    if (adoptStoredBytes(fileUri, floor)) {
+      const before = State.files.get(fileUri);
+      updateFileCache(fileUri, buffer, false, undefined, fileRef.lastModified);
+      await enrichUrlAssetType(fileUri);
+      announceStoredChange(fileUri, before, floor);
+    }
+    return buffer;
+  });
+
+const readFileStart = (fileUri: string, length: number) =>
+  withCommitLock(fileUri, async () => {
+    const fileHandle = await storedFileHandle(fileUri);
+    const fileRef = await fileHandle.getFile();
+    return fileRef.slice(0, length).arrayBuffer();
+  });
+
+const zipFiles = async (
+  files: { uri: string; path?: string }[],
+  directories: string[] = [],
+  entries: { path: string; data: ArrayBuffer }[] = [],
+) => {
   const refs = await Promise.all(
     files.map(async ({ uri, path }) => {
-      const fileHandle = await getFileHandleFromUri(root, uri, false);
+      const fileHandle = await storedFileHandle(uri);
       const fileRef = await fileHandle.getFile();
       const data = await fileRef.arrayBuffer();
-      // Key by the caller-provided project-relative path so folders survive;
-      // fall back to the bare filename for path-less (legacy) callers. NOTE: the
-      // field MUST be `data` — buildZippable reads `entry.data`; a `{arrayBuffer}`
-      // here silently zipped EMPTY entries (new Uint8Array(undefined)).
       return { path: path || fileRef.name, data };
     }),
   );
-  const zipped = zipSync(buildZippable(refs), {
+  const zipped = zipSync(buildZippable([...refs, ...entries], directories), {
     level: 0,
   });
   console.log(
@@ -705,9 +2279,6 @@ const zipFiles = async (files: { uri: string; path?: string }[]) => {
 
 const unzipFiles = async (data: ArrayBuffer) => {
   const unzipped = unzipSync(new Uint8Array(data));
-  // Keep the full archive path as `filename` so nested folders survive (callers
-  // rebuild the uri via getFileUri(projectId, filename)); pure-directory entries
-  // are dropped inside parseUnzipEntries.
   const files = parseUnzipEntries(unzipped);
   console.log(MAGENTA, "UNZIPPED", `${files.length} files`);
   return files;
@@ -737,7 +2308,18 @@ const dataUrlToBytes = async (dataUrl: string) => {
   return new Uint8Array(arrayBuffer);
 };
 
-const editTextFiles = async (textDocumentEdits: TextDocumentEdit[]) => {
+const latestTextOf = (uri: string) =>
+  (pendingText(uri) ?? State.files.get(uri)?.text)?.replace(NEWLINE_REGEX, "\n");
+
+const matchesExpectedText = (uri: string, expectedTexts?: Record<string, string>) => {
+  const expected = expectedTexts?.[uri];
+  return expected === undefined || latestTextOf(uri) === expected.replace(NEWLINE_REGEX, "\n");
+};
+
+const editTextFiles = async (
+  textDocumentEdits: TextDocumentEdit[],
+  expectedTexts?: Record<string, string>,
+) => {
   const result = await Promise.all(
     textDocumentEdits.map(async (textDocumentEdit) => {
       const td = textDocumentEdit.textDocument;
@@ -745,55 +2327,39 @@ const editTextFiles = async (textDocumentEdits: TextDocumentEdit[]) => {
         (e): e is TextEdit | AnnotatedTextEdit => "newText" in e,
       );
       if (changes.length === 0) {
-        return {
-          file: { uri: td.uri } as FileData,
-          created: false,
-        };
+        return null;
       }
       let syncedDocument = State.documents.get(td.uri);
-      if (!syncedDocument) {
+      if (!matchesExpectedText(td.uri, expectedTexts)) {
+        throw new Error(`${td.uri.split("/").pop()} changed before the edit could be applied`);
+      }
+      const latestText = latestTextOf(td.uri);
+      if (!syncedDocument && latestText == null) {
         throw new Error(`File does not exist: ${td.uri}`);
       }
-      // The edit's ranges were computed by the language server against the
-      // document's CURRENT text. `State.documents` is only seeded at load and
-      // mutated by this function — editor autosaves land in `State.files` (via
-      // writeFiles → updateFileCache) WITHOUT refreshing it, so it can lag the
-      // real content. Applying ranges to a stale snapshot clamps/corrupts (a
-      // multi-line reference edit applied to a one-line snapshot wipes the
-      // tail). Re-sync from the latest saved text before applying so the ranges
-      // line up with what the server saw.
-      const latestText = State.files.get(td.uri)?.text;
       if (
-        latestText != null &&
-        latestText.replace(NEWLINE_REGEX, "\n") !== syncedDocument.getText()
+        !syncedDocument ||
+        (latestText != null && latestText !== syncedDocument.getText())
       ) {
         syncedDocument = TextDocument.create(
           td.uri,
           languageIdOf(td.uri),
-          syncedDocument.version,
-          latestText.replace(NEWLINE_REGEX, "\n"),
+          syncedDocument?.version ?? State.files.get(td.uri)?.version ?? 0,
+          latestText ?? "",
         );
         State.documents.set(td.uri, syncedDocument);
       }
-      const beforeVersion = syncedDocument.version;
-      const normalizedChanges: TextDocumentContentChangeEvent[] = [];
-      for (const c of changes) {
-        const normalizedText = c.newText.replace(NEWLINE_REGEX, "\n");
-        if ("range" in c) {
-          normalizedChanges.push({
-            range: c.range,
-            text: normalizedText,
-          });
-        } else {
-          normalizedChanges.push({
-            text: normalizedText,
-          });
-        }
-      }
       const afterVersion = syncedDocument.version + 1;
+      const edited = TextDocument.applyEdits(
+        syncedDocument,
+        changes.map((c) => ({
+          range: c.range,
+          newText: c.newText.replace(NEWLINE_REGEX, "\n"),
+        })),
+      );
       syncedDocument = TextDocument.update(
         syncedDocument,
-        normalizedChanges,
+        [{ text: edited }],
         afterVersion,
       );
       const content = syncedDocument.getText();
@@ -807,37 +2373,81 @@ const editTextFiles = async (textDocumentEdits: TextDocumentEdit[]) => {
   return result;
 };
 
+const pendingText = (fileUri: string) => {
+  const entry = State.writeQueue.get(fileUri);
+  const batch = entry?.batches[entry.batches.length - 1] ?? entry?.writing;
+  return batch ? new TextDecoder().decode(batch.buffer) : undefined;
+};
+
+const writeQueueEntry = (fileUri: string) => {
+  let entry = State.writeQueue.get(fileUri);
+  if (!entry) {
+    entry = {
+      batches: [],
+      handler: debounce((uri: string) => {
+        State.writeQueue.get(uri)?.batches.forEach((b) => {
+          b.due = true;
+        });
+        void write(uri);
+      }, WRITE_DEBOUNCE_DELAY),
+    };
+    State.writeQueue.set(fileUri, entry);
+  }
+  return entry;
+};
+
+const storedForm = (fileUri: string, buffer: DataView | Uint8Array) => {
+  if (/\.svg$/i.test(fileUri)) {
+    const source = new TextDecoder().decode(buffer);
+    const normalized = normalizeSVGAttributeNames(source);
+    if (normalized !== source) return new TextEncoder().encode(normalized);
+  }
+  return buffer;
+};
+
 const enqueueWrite = async (
   fileUri: string,
   version: number,
   buffer: DataView | Uint8Array,
   immediate = false,
+  origin?: string,
 ) => {
-  if (/\.svg$/i.test(fileUri)) {
-    const source = new TextDecoder().decode(buffer);
-    const normalized = normalizeSVGAttributeNames(source);
-    if (normalized !== source) buffer = new TextEncoder().encode(normalized);
-  }
-  return new Promise<{ file: FileData; created: boolean }>((resolve, reject) => {
-    if (!State.writeQueue.get(fileUri)) {
-      State.writeQueue.set(fileUri, {
+  buffer = storedForm(fileUri, buffer);
+  return new Promise<WriteResult>((resolve, reject) => {
+    const entry = writeQueueEntry(fileUri);
+    const last = entry.batches[entry.batches.length - 1];
+    if (last && origin != null && last.origin === origin) {
+      last.buffer = buffer;
+      last.version = version;
+      last.due ||= immediate;
+      last.listeners.push({ resolve, reject });
+    } else {
+      if (last) {
+        last.due = true;
+      }
+      let settle!: () => void;
+      const settled = new Promise<void>((done) => {
+        settle = done;
+      });
+      entry.batches.push({
         buffer,
         version,
-        listeners: [],
-        handler: debounce(write, WRITE_DEBOUNCE_DELAY),
+        origin,
+        due: immediate,
+        settled,
+        settle,
+        listeners: [{ resolve, reject }],
       });
     }
-    const entry = State.writeQueue.get(fileUri);
-    entry!.buffer = buffer;
-    entry!.version = version;
-    entry!.listeners.push({ resolve, reject });
-    if (immediate) void write(fileUri);
-    else entry!.handler(fileUri);
+    if (entry.batches[0]?.due) {
+      void write(fileUri);
+    }
+    if (!entry.batches[entry.batches.length - 1]?.due) {
+      entry.handler(fileUri);
+    }
   });
 };
 
-// Generation runs one image at a time so a bulk import (hundreds of files at
-// once) doesn't fire hundreds of concurrent decodes.
 let thumbnailChain: Promise<void> = Promise.resolve();
 
 const enqueueThumbnail = (fileUri: string): Promise<void> => {
@@ -855,15 +2465,12 @@ const generateThumbnail = async (fileUri: string): Promise<void> => {
   const relativePath = getPathFromUri(fileUri);
   const directoryPath = getParentPath(relativePath);
   const filename = getFileName(relativePath);
-  // Re-read the just-written file (its write lock is already released) rather
-  // than holding the import buffer around — and read its actual lastModified/
-  // size for the cache key so it matches what the SW computes.
   let file: File;
   try {
-    const directoryHandle = await getDirectoryHandleFromPath(
-      root,
-      directoryPath,
-    );
+    const directoryHandle = await findDirectory(root, directoryPath);
+    if (!directoryHandle) {
+      return;
+    }
     const fileHandle = await directoryHandle.getFileHandle(filename, {
       create: false,
     });
@@ -871,66 +2478,36 @@ const generateThumbnail = async (fileUri: string): Promise<void> => {
   } catch {
     return;
   }
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(file, {
-      resizeWidth: THUMB_WIDTH,
-      resizeQuality: "low",
-    });
-  } catch {
-    return; // not a decodable raster image
-  }
-  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    bitmap.close();
-    return;
-  }
-  ctx.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  const webp = await canvas.convertToBlob({
-    type: "image/webp",
-    quality: 0.75,
-  });
-  const key = `/file:/${relativePath}?thumb=${THUMB_WIDTH}&sig=${file.lastModified}-${file.size}&tv=${THUMB_VERSION}`;
   const cache = await caches.open(THUMB_CACHE_NAME);
-  await cache.put(
-    key,
-    new Response(webp, {
-      headers: {
-        "Content-Type": "image/webp",
-        "Content-Length": String(webp.size),
-        "Cache-Control": "max-age=31536000, immutable",
-      },
-    }),
+  await getOrCreateThumbnail(
+    cache,
+    relativePath,
+    file,
+    String(THUMB_WIDTH),
+    RESOURCE_PROTOCOL,
   );
 };
 
 const writeFiles = async (
   files: { uri: string; version: number; data: ArrayBuffer }[],
+  origin?: string,
 ) => {
   const result = await Promise.all(
     files.map(async (file) => {
       const buffer = new DataView(file.data);
-      return enqueueWrite(file.uri, file.version, buffer);
+      return enqueueWrite(file.uri, file.version, buffer, false, origin);
     }),
   );
   return result;
 };
 
-const write = async (fileUri: string) => {
-  console.log(MAGENTA, "WRITE", fileUri);
-  const queued = State.writeQueue.get(fileUri)!;
-  if (queued.writing || !queued.listeners.length) return;
-  queued.writing = true;
-  const buffer = queued.buffer;
-  const version = queued.version;
-  const listeners = queued.listeners.splice(0);
+const writeToDisk = async (fileUri: string, buffer: DataView | Uint8Array) => {
   const relativePath = getPathFromUri(fileUri);
   const directoryPath = getParentPath(relativePath);
   const filename = getFileName(relativePath);
   let directoryHandle: FileSystemDirectoryHandle | undefined;
   let syncAccessHandle: FileSystemSyncAccessHandle | undefined;
+  let previous: Uint8Array | undefined;
   let created = false;
   try {
     const root = await navigator.storage.getDirectory();
@@ -947,100 +2524,208 @@ const write = async (fileUri: string) => {
     });
     created = missing;
     syncAccessHandle = await fileHandle.createSyncAccessHandle();
+    if (!missing) {
+      const backup = new Uint8Array(syncAccessHandle.getSize());
+      const read = syncAccessHandle.read(backup, { at: 0 });
+      if (read !== backup.byteLength) {
+        throw new Error(`Read ${read} of ${backup.byteLength} bytes before overwriting`);
+      }
+      previous = backup;
+    }
     syncAccessHandle.truncate(0);
     const written = syncAccessHandle.write(buffer, { at: 0 });
     if (written !== buffer.byteLength) throw new Error(`Wrote ${written} of ${buffer.byteLength} bytes`);
     syncAccessHandle.flush();
     syncAccessHandle.close();
     syncAccessHandle = undefined;
-    const arrayBuffer = buffer.buffer as ArrayBuffer;
-    // A fresh write happened now — stamp the modified time accordingly.
-    const file = updateFileCache(fileUri, arrayBuffer, true, version, Date.now());
-    // Refine an extension-less `.url` asset's type via a HEAD probe so listeners
-    // (the URLs panel/preview) get the right media kind on first notification.
-    await enrichUrlAssetType(fileUri);
-    const notifyFile = State.files.get(fileUri) ?? file;
-    // Import completion must survive an immediate page/worker reload.
-    await enqueueThumbnail(fileUri);
-    listeners.forEach((l) => {
-      l.resolve({ file: notifyFile, created });
-    });
+    return created;
   } catch (err: any) {
     let failure = err;
+    try {
+      if (syncAccessHandle && previous) {
+        syncAccessHandle.truncate(0);
+        const restored = syncAccessHandle.write(previous, { at: 0 });
+        if (restored !== previous.byteLength) {
+          throw new Error(`Restored ${restored} of ${previous.byteLength} bytes`);
+        }
+        syncAccessHandle.flush();
+      }
+    } catch (restoreError) {
+      failure = new Error(
+        `${String(err)}; restoring the previous bytes failed: ${String(restoreError)}`,
+      );
+    }
     try {
       syncAccessHandle?.close();
       if (created) await directoryHandle?.removeEntry(filename);
     } catch (cleanupError) {
-      failure = new Error(`${String(err)}; cleanup failed: ${String(cleanupError)}`);
+      failure = new Error(`${String(failure)}; cleanup failed: ${String(cleanupError)}`);
     }
-    listeners.forEach((listener) => listener.reject(failure));
-  } finally {
-    queued.writing = false;
-    // Writes queued during an awaited operation own a separate completion.
-    if (queued.listeners.length) queued.handler(fileUri);
+    throw failure;
   }
+};
+
+const commitWrite = async (
+  fileUri: string,
+  buffer: DataView | Uint8Array,
+  version: number,
+  unchangedSince?: Unchanged,
+): Promise<WriteResult | undefined> => {
+  const { result: created, commit, local } = await commitChange(
+    fileUri,
+    async () =>
+      unchangedSince && !(await isUnchanged(fileUri, unchangedSince))
+        ? null
+        : writeToDisk(fileUri, buffer),
+    (created) => (created === null ? [] : withAncestors(fileUri)),
+  );
+  if (created === null) {
+    return undefined;
+  }
+  const arrayBuffer = buffer.buffer as ArrayBuffer;
+  const current = isLocalLatest(fileUri, local!);
+  const file = current
+    ? updateFileCache(fileUri, arrayBuffer, true, version, Date.now())
+    : describeFile(fileUri, arrayBuffer, true, version, Date.now());
+  if (current) {
+    await enrichUrlAssetType(fileUri);
+  }
+  const committedFile = isLocalLatest(fileUri, local!)
+    ? (State.files.get(fileUri) ?? file)
+    : file;
+  await enqueueThumbnail(fileUri);
+  return { file: committedFile, created, local: local!, commit };
+};
+
+const write = async (fileUri: string) => {
+  const entry = State.writeQueue.get(fileUri);
+  const batch = entry?.batches[0];
+  if (!entry || entry.writing || !batch?.due) return;
+  entry.batches.shift();
+  entry.writing = batch;
+  console.log(MAGENTA, "WRITE", fileUri);
+  const { buffer, version, origin, listeners } = batch;
+  try {
+    const result = (await commitWrite(fileUri, buffer, version))!;
+    listeners.forEach((l) => {
+      l.resolve({ ...result, origin });
+    });
+  } catch (err: any) {
+    listeners.forEach((listener) => listener.reject(err));
+  } finally {
+    entry.writing = undefined;
+    batch.settle();
+    if (entry.batches[0]?.due) void write(fileUri);
+  }
+};
+
+const drainWrites = async (fileUri: string) => {
+  const entry = State.writeQueue.get(fileUri);
+  if (!entry) {
+    return;
+  }
+  const pending = [
+    ...(entry.writing ? [entry.writing] : []),
+    ...entry.batches,
+  ];
+  entry.batches.forEach((b) => {
+    b.due = true;
+  });
+  void write(fileUri);
+  await Promise.all(pending.map((b) => b.settled));
 };
 
 const createFiles = async (files: (FileCreate & { data?: ArrayBuffer })[]) => {
   const result = await Promise.all(
     files.map(async (file) => {
       const buffer = new DataView(file.data ?? new ArrayBuffer());
-      // Explicit file creation/import is not a stream of incremental edits.
       return enqueueWrite(file.uri, 0, buffer, true);
     }),
   );
   return result;
 };
 
-// Move files into the project trash (a REVERSIBLE delete). The bytes are
-// copied to `<project>/.trash/<batchId>/<originalRelPath>` and the originals
-// hard-removed; a `__manifest.json` records each entry's original uri + type so
-// restore is exact (incl. nested folder substructure). Returns the originals'
-// FileData[] (for the delete response). Does NOT broadcast — the caller
-// (WillDeleteFiles handler) emits the Did* notifications for the originals only,
-// so the trash copies never enter the page's _files cache / LSP / bundles.
-const moveFilesToTrash = async (files: { uri: string }[]) => {
-  const deleted: (FileData | undefined)[] = [];
-  if (files.length === 0) {
-    return deleted;
+const removeTrashCopy = async (trashUri: string) => {
+  for (let attempt = 1; attempt <= MOVE_ATTEMPTS; attempt += 1) {
+    try {
+      await removeFile(trashUri);
+      return true;
+    } catch (e) {
+      if (isMissingEntry(e)) return true;
+      console.error(`moveFilesToTrash: cannot remove ${trashUri}`, e);
+    }
   }
-  // De-dup uris defensively: trashing the same path twice would read a
-  // now-deleted source on the second pass (and previously aborted the whole
-  // batch before its manifest was written — see the try/catch + finally below).
+  return false;
+};
+
+const moveFilesToTrash = async (
+  files: { uri: string }[],
+  folders: { uri: string }[] = [],
+  batchKey: string = crypto.randomUUID(),
+): Promise<{ deleted: DeleteResult[]; skipped: string[]; batchId?: string }> => {
+  const deleted: DeleteResult[] = [];
+  const skipped: string[] = [];
+  const first = files[0] ?? folders[0];
+  if (!first) {
+    return { deleted, skipped };
+  }
   const seen = new Set<string>();
   const uniqueFiles = files.filter((f) =>
     seen.has(f.uri) ? false : (seen.add(f.uri), true),
   );
-  // One OPFS root for all uris; projectId is the first path segment.
-  const projectId = getPathFromUri(uniqueFiles[0]!.uri).split("/")[0]!;
+  const projectId = getPathFromUri(first.uri).split("/")[0]!;
+  const folderPaths = [
+    ...new Set(
+      folders.map((f) => getPathFromUri(f.uri).slice(projectId.length + 1)),
+    ),
+  ].filter(Boolean);
+  if (uniqueFiles.length === 0 && folderPaths.length === 0) {
+    return { deleted, skipped };
+  }
   const deletedAt = Date.now();
-  // `<deletedAt>__<uuid>` — the uuid makes two deletes in the same millisecond
-  // collision-proof (deletedAt is still parseable for purge).
-  const batchId = `${deletedAt}__${crypto.randomUUID()}`;
+  const batchId = `${deletedAt}__${batchKey}`;
+  if (await trashBatchExists(projectId, batchId)) {
+    throw new Error(`Bin batch ${batchId} already exists`);
+  }
   const trashPrefix = `${projectId}/${TRASH_DIR}/${batchId}`;
   const entries: { relPath: string; originalUri: string; type: string }[] = [];
+  const leftovers: string[] = [];
   for (const file of uniqueFiles) {
-    // Tolerate a missing/unreadable source (a stale or duplicate uri): skip it
-    // rather than abort the batch. An abort here used to escape BEFORE the
-    // manifest write, stranding a manifest-less batch — listTrash skips those,
-    // so every already-copied original became unrestorable (data loss).
+    const relPath = getPathFromUri(file.uri).slice(projectId.length + 1);
+    const trashUri = getUriFromPath(`${trashPrefix}/${relPath}`);
+    const type = State.files.get(file.uri)?.type ?? getFileType(file.uri);
+    let copied = false;
     try {
-      const relPath = getPathFromUri(file.uri).slice(projectId.length + 1);
-      const existing = State.files.get(file.uri);
-      const type = existing?.type ?? getFileType(file.uri);
-      const data = await readFile(file.uri);
-      const trashUri = getUriFromPath(`${trashPrefix}/${relPath}`);
-      await createFiles([{ uri: trashUri, data }]);
-      await deleteFiles([{ uri: file.uri }]);
+      deleted.push(
+        await copyThenRemove(file.uri, trashUri, () => {
+          copied = true;
+        }),
+      );
       entries.push({ relPath, originalUri: file.uri, type });
-      deleted.push(existing);
     } catch (e) {
       console.error(`moveFilesToTrash: skipping ${file.uri}`, e);
+      if (await findFileHandle(file.uri).then(Boolean, () => true)) {
+        skipped.push(file.uri);
+      }
+      const leftover =
+        copied || (await findFileHandle(trashUri).then(Boolean, () => true));
+      if (leftover && !(await removeTrashCopy(trashUri))) {
+        leftovers.push(relPath);
+      }
     }
   }
-  // Always write the manifest (even if some entries were skipped) so the batch is
-  // listable/restorable and never stranded.
-  const manifest = JSON.stringify({ deletedAt, entries });
+  if (entries.length === 0 && (skipped.length > 0 || folderPaths.length === 0)) {
+    await removeTrashBatch(projectId, batchId);
+    if (!(await trashBatchExists(projectId, batchId))) {
+      return { deleted, skipped };
+    }
+  }
+  const manifest = JSON.stringify({
+    deletedAt,
+    entries,
+    ...(folderPaths.length && skipped.length === 0 ? { folders: folderPaths } : {}),
+    ...(leftovers.length ? { leftovers } : {}),
+  });
   const manifestUri = getUriFromPath(`${trashPrefix}/${TRASH_MANIFEST}`);
   await createFiles([
     {
@@ -1048,17 +2733,25 @@ const moveFilesToTrash = async (files: { uri: string }[]) => {
       data: new TextEncoder().encode(manifest).buffer as ArrayBuffer,
     },
   ]);
-  return deleted;
+  return { deleted, skipped, batchId };
 };
 
 const getTrashDirHandle = async (projectId: string) =>
-  getDirectoryHandleFromPath(
+  findDirectory(
     await navigator.storage.getDirectory(),
     `${projectId}/${TRASH_DIR}`,
   );
 
-// Evict any cached State.files entries under a trash path (so a removed batch
-// doesn't leave stale entries behind).
+const trashBatchExists = async (projectId: string, batchId: string) => {
+  const trash = await getTrashDirHandle(projectId);
+  return trash
+    ? trash.getDirectoryHandle(batchId).then(
+        () => true,
+        (err) => !isMissingEntry(err),
+      )
+    : false;
+};
+
 const evictTrashCache = (uriPrefix: string) => {
   for (const uri of [...State.files.keys()]) {
     if (uri.startsWith(uriPrefix)) {
@@ -1067,10 +2760,12 @@ const evictTrashCache = (uriPrefix: string) => {
   }
 };
 
-// Every trash batch (newest first), read from each batch's manifest.
 const listTrash = async (projectId: string): Promise<TrashBatch[]> => {
   const trash = await getTrashDirHandle(projectId);
   const batches: TrashBatch[] = [];
+  if (!trash) {
+    return batches;
+  }
   // @ts-ignore - values() exists
   for await (const handle of trash.values()) {
     if (handle.kind !== "directory") {
@@ -1080,9 +2775,17 @@ const listTrash = async (projectId: string): Promise<TrashBatch[]> => {
       const dir = handle as FileSystemDirectoryHandle;
       const file = await (await dir.getFileHandle(TRASH_MANIFEST)).getFile();
       const m = JSON.parse(await file.text()) as Omit<TrashBatch, "batchId">;
-      batches.push({ batchId: handle.name, deletedAt: m.deletedAt, entries: m.entries });
+      if (m.entries.length === 0 && !m.folders?.length && !m.reason) {
+        continue;
+      }
+      batches.push({
+        batchId: handle.name,
+        deletedAt: m.deletedAt,
+        entries: m.entries,
+        ...(m.folders?.length ? { folders: m.folders } : {}),
+        ...(m.reason?.kind === "failed-edit" ? { reason: m.reason } : {}),
+      });
     } catch {
-      // Incomplete/corrupt batch (no readable manifest) — skip it.
     }
   }
   batches.sort((a, b) => b.deletedAt - a.deletedAt);
@@ -1092,21 +2795,15 @@ const listTrash = async (projectId: string): Promise<TrashBatch[]> => {
 const removeTrashBatch = async (projectId: string, batchId: string) => {
   evictTrashCache(getUriFromPath(`${projectId}/${TRASH_DIR}/${batchId}/`));
   const trash = await getTrashDirHandle(projectId);
-  await trash.removeEntry(batchId, { recursive: true }).catch(() => {});
+  await trash?.removeEntry(batchId, { recursive: true }).catch(() => {});
 };
 
-const fileExists = async (uri: string): Promise<boolean> => {
-  try {
-    const root = await navigator.storage.getDirectory();
-    await getFileHandleFromUri(root, uri, false);
-    return true;
-  } catch {
-    return false;
-  }
-};
+const fileExists = async (uri: string): Promise<boolean> =>
+  (await findFileHandle(uri)) != null;
 
-// A non-colliding restore target — `name (restored).ext`, then `(restored 2)`,
-// … — so restoring NEVER clobbers a file the user recreated at the same path.
+const entryExists = async (uri: string): Promise<boolean> =>
+  (await fileExists(uri)) || (await isStoredDirectory(uri));
+
 const deconflictRestoreUri = async (uri: string): Promise<string> => {
   const path = getPathFromUri(uri);
   const slash = path.lastIndexOf("/");
@@ -1118,63 +2815,113 @@ const deconflictRestoreUri = async (uri: string): Promise<string> => {
   for (let i = 1; ; i++) {
     const suffix = i === 1 ? " (restored)" : ` (restored ${i})`;
     const candidate = getUriFromPath(`${dir}${base}${suffix}${ext}`);
-    if (!(await fileExists(candidate))) {
+    if (!(await entryExists(candidate))) {
       return candidate;
     }
   }
 };
 
-// Move a batch's files back to their original locations, then drop the batch.
-// Returns the restored FileData[] so the page can update its caches/UI. A file
-// already living at an entry's original path is NOT overwritten — that entry
-// restores to a `(restored)` name instead. Tolerant of an already-gone batch.
 const restoreTrashBatch = async (
   projectId: string,
   batchId: string,
-): Promise<FileData[]> => {
+  folderLog: CommitLog,
+): Promise<{ written: WriteResult[]; folders: string[]; restoredFolders: string[] }> => {
   const trash = await getTrashDirHandle(projectId);
+  if (!trash) {
+    return { written: [], folders: [], restoredFolders: [] };
+  }
   let batchHandle: FileSystemDirectoryHandle;
   try {
     batchHandle = await trash.getDirectoryHandle(batchId);
   } catch {
-    // The batch was already restored/emptied (e.g. via the Trash panel) — a
-    // no-op so a stale undo action still resolves cleanly.
-    return [];
+    return { written: [], folders: [], restoredFolders: [] };
   }
   const manifestFile = await (
     await batchHandle.getFileHandle(TRASH_MANIFEST)
   ).getFile();
   const m = JSON.parse(await manifestFile.text()) as {
     entries: { relPath: string; originalUri: string }[];
+    folders?: string[];
   };
-  const restored: FileData[] = [];
+  const recorded = m.folders ?? [];
+  const directories = new Map<string, string>();
+  const claimed = new Set<string>();
+  const sources = new Set(
+    [...recorded, ...m.entries.map((e) => e.relPath)].flatMap((p) => {
+      const parts = p.split("/");
+      return parts.map((_, i) => parts.slice(0, i + 1).join("/"));
+    }),
+  );
+  const restoredDirectory = async (path: string): Promise<string> => {
+    if (!path) {
+      return "";
+    }
+    const known = directories.get(path);
+    if (known !== undefined) {
+      return known;
+    }
+    const slash = path.lastIndexOf("/");
+    const parent = await restoredDirectory(slash >= 0 ? path.slice(0, slash) : "");
+    const name = slash >= 0 ? path.slice(slash + 1) : path;
+    const at = (leaf: string) => (parent ? `${parent}/${leaf}` : leaf);
+    const taken = async (candidate: string) =>
+      claimed.has(candidate) ||
+      (candidate !== path && sources.has(candidate)) ||
+      (await fileExists(getUriFromPath(`${projectId}/${candidate}`)));
+    let target = at(name);
+    for (let i = 1; await taken(target); i++) {
+      target = at(`${name}${i === 1 ? " (restored)" : ` (restored ${i})`}`);
+    }
+    directories.set(path, target);
+    claimed.add(target);
+    return target;
+  };
+  const restoredPath = async (relPath: string) => {
+    const slash = relPath.lastIndexOf("/");
+    if (slash < 0) {
+      return relPath;
+    }
+    return `${await restoredDirectory(relPath.slice(0, slash))}/${relPath.slice(slash + 1)}`;
+  };
+  const restoredFolders: string[] = [];
+  for (const folder of recorded) {
+    restoredFolders.push(await restoredDirectory(folder));
+  }
+  const folders = await createDirectories(
+    restoredFolders.map((f) => getUriFromPath(`${projectId}/${f}`)),
+    folderLog,
+  );
+  const restored: WriteResult[] = [];
   const trashPrefix = `${projectId}/${TRASH_DIR}/${batchId}`;
   for (const entry of m.entries) {
     const data = await readFile(getUriFromPath(`${trashPrefix}/${entry.relPath}`));
-    const targetUri = (await fileExists(entry.originalUri))
-      ? await deconflictRestoreUri(entry.originalUri)
-      : entry.originalUri;
+    const originalUri = getUriFromPath(`${projectId}/${await restoredPath(entry.relPath)}`);
+    const targetUri = (await entryExists(originalUri))
+      ? await deconflictRestoreUri(originalUri)
+      : originalUri;
     const [created] = await createFiles([{ uri: targetUri, data }]);
-    if (created?.file) {
-      restored.push(created.file);
+    if (created) {
+      restored.push(created);
     }
   }
   await removeTrashBatch(projectId, batchId);
-  return restored;
+  return { written: restored, folders, restoredFolders };
 };
 
 const emptyTrash = async (projectId: string) => {
   evictTrashCache(getUriFromPath(`${projectId}/${TRASH_DIR}/`));
-  const proj = await getDirectoryHandleFromPath(
+  const proj = await findDirectory(
     await navigator.storage.getDirectory(),
     projectId,
   );
-  await proj.removeEntry(TRASH_DIR, { recursive: true }).catch(() => {});
+  await proj?.removeEntry(TRASH_DIR, { recursive: true }).catch(() => {});
 };
 
-// Drop batches older than retentionMs (deletedAt is encoded in the batch name).
 const purgeExpiredTrash = async (projectId: string, retentionMs: number) => {
   const trash = await getTrashDirHandle(projectId);
+  if (!trash) {
+    return;
+  }
   const cutoff = Date.now() - retentionMs;
   const expired: string[] = [];
   // @ts-ignore - values() exists
@@ -1192,39 +2939,264 @@ const purgeExpiredTrash = async (projectId: string, retentionMs: number) => {
   }
 };
 
-const deleteFiles = async (files: { uri: string }[]) => {
+const evictFile = (uri: string) => {
+  const existingFile = State.files.get(uri);
+  if (existingFile) {
+    URL.revokeObjectURL(existingFile.src);
+    State.files.delete(uri);
+  }
+  State.documents.delete(uri);
+};
+
+const removeFile = async (
+  uri: string,
+  unchangedSince?: Unchanged & { bytes: ArrayBuffer },
+): Promise<DeleteResult | undefined> => {
+  console.log(MAGENTA, "DELETE", uri);
   const root = await navigator.storage.getDirectory();
-  return Promise.all(
-    files.map(async (file) => {
-      console.log(MAGENTA, "DELETE", file.uri);
-      const relativePath = getPathFromUri(file.uri);
-      const directoryPath = getParentPath(relativePath);
-      const directoryHandle = await getDirectoryHandleFromPath(
+  const relativePath = getPathFromUri(uri);
+  const { result: existingFile, commit, local } = await commitChange(
+    uri,
+    async () => {
+      const directoryHandle = await findDirectory(
         root,
-        directoryPath,
+        getParentPath(relativePath),
       );
-      await directoryHandle.removeEntry(getFileName(relativePath));
-      const existingFile = State.files.get(file.uri);
-      if (existingFile) {
-        URL.revokeObjectURL(existingFile.src);
-        State.files.delete(file.uri);
+      if (!directoryHandle) {
+        throw new DOMException(`${uri} was not found`, "NotFoundError");
       }
-      return existingFile;
-    }),
+      if (unchangedSince) {
+        const stored = await (
+          await (
+            await directoryHandle.getFileHandle(getFileName(relativePath))
+          ).getFile()
+        ).arrayBuffer();
+        if (
+          !sameBytes(stored, unchangedSince.bytes) ||
+          ("local" in unchangedSince &&
+            State.localVersions.get(uri) !== unchangedSince.local)
+        ) {
+          return null;
+        }
+      }
+      await directoryHandle.removeEntry(getFileName(relativePath));
+      return State.files.get(uri);
+    },
+    (removed) => (removed === null ? [] : [uri]),
+  );
+  if (existingFile === null) {
+    return undefined;
+  }
+  if (isLocalLatest(uri, local!)) {
+    evictFile(uri);
+  }
+  return { uri, file: existingFile, local: local!, commit };
+};
+
+const sameBytes = (a: ArrayBuffer, b: ArrayBuffer) => {
+  if (a.byteLength !== b.byteLength) {
+    return false;
+  }
+  const left = new Uint8Array(a);
+  const right = new Uint8Array(b);
+  return left.every((byte, index) => byte === right[index]);
+};
+
+const deleteFiles = async (
+  files: { uri: string }[],
+): Promise<DeleteResult[]> =>
+  Promise.all(files.map(async (file) => (await removeFile(file.uri))!));
+
+const MOVE_ATTEMPTS = 3;
+
+const moveFile = async (move: RenameOutcome) => {
+  console.log(MAGENTA, "RENAME", move.oldUri, move.newUri);
+  if (move.oldUri === move.newUri) {
+    if (!State.files.get(move.oldUri)) {
+      await readFile(move.oldUri);
+    }
+    move.file = State.files.get(move.oldUri);
+    return;
+  }
+  if (!move.options?.overwrite) {
+    await drainWrites(move.newUri);
+    if (await findFileHandle(move.newUri)) {
+      if (move.options?.ignoreIfExists) {
+        return;
+      }
+      throw new Error(
+        `Cannot rename ${move.oldUri} to ${move.newUri}: ${move.newUri} already exists`,
+      );
+    }
+    const renamed = await renameStoredFile(move.oldUri, move.newUri);
+    if (renamed) {
+      await enrichUrlAssetType(move.newUri);
+      move.write = renamed.write;
+      move.file = renamed.write.file;
+      move.deleted = renamed.deleted;
+      return;
+    }
+  }
+  move.deleted = await copyThenRemove(move.oldUri, move.newUri, (write) => {
+    move.write = write;
+    move.file = write?.file;
+  });
+};
+
+const hasQueuedWrites = (uri: string) => {
+  const entry = State.writeQueue.get(uri);
+  return !!entry && (entry.writing !== undefined || entry.batches.length > 0);
+};
+
+const renameStoredFile = async (
+  sourceUri: string,
+  destinationUri: string,
+): Promise<{ write: WriteResult; deleted: DeleteResult } | undefined> => {
+  await drainWrites(sourceUri);
+  return withCommitLocks([sourceUri, destinationUri], async () => {
+    const source: FileSystemFileHandle & {
+      move?: (parent: FileSystemDirectoryHandle, name: string) => Promise<void>;
+    } = await storedFileHandle(sourceUri);
+    if (!source.move || (await findFileHandle(destinationUri))) {
+      return undefined;
+    }
+    const destinationPath = getPathFromUri(destinationUri);
+    const directory = await getDirectoryHandleFromPath(
+      await navigator.storage.getDirectory(),
+      getParentPath(destinationPath),
+    );
+    const stored = await source.getFile();
+    const buffer = needsTextAtEnumeration(destinationUri)
+      ? await stored.arrayBuffer()
+      : undefined;
+    const root = await commitSequenceRoot();
+    const allocate = () =>
+      allocateCommit(root, State.writer, State.clock).catch(() => undefined);
+    const [writeCommit, removeCommit] = await Promise.all([
+      allocate(),
+      allocate(),
+    ]);
+    if (hasQueuedWrites(sourceUri)) {
+      return undefined;
+    }
+    await source.move(directory, getFileName(destinationPath));
+    const written = withAncestors(destinationUri);
+    if (writeCommit) {
+      for (const uri of written) {
+        acceptCommit(uri, writeCommit);
+      }
+    }
+    const writeLocal = touch(written);
+    if (removeCommit) {
+      acceptCommit(sourceUri, removeCommit);
+    }
+    const removeLocal = touch([sourceUri]);
+    const sourceFile = State.files.get(sourceUri);
+    evictFile(sourceUri);
+    evictFile(destinationUri);
+    const file = buffer
+      ? updateFileCache(destinationUri, buffer, true, 0, stored.lastModified)
+      : updateFileMetaCache(destinationUri, stored.size, stored.lastModified, 0);
+    return {
+      write: {
+        file,
+        created: true,
+        local: writeLocal,
+        commit: writeCommit,
+      },
+      deleted: {
+        uri: sourceUri,
+        file: sourceFile,
+        local: removeLocal,
+        commit: removeCommit,
+      },
+    };
+  });
+};
+
+const copyThenRemove = async (
+  sourceUri: string,
+  destinationUri: string,
+  copied?: (write: WriteResult | undefined) => void,
+) => {
+  for (let attempt = 1; attempt <= MOVE_ATTEMPTS; attempt += 1) {
+    await drainWrites(sourceUri);
+    const data = await readFile(sourceUri);
+    const [write] = await createFiles([{ uri: destinationUri, data }]);
+    copied?.(write);
+    const deleted = await removeFile(sourceUri, { bytes: data });
+    if (deleted) {
+      return deleted;
+    }
+  }
+  throw new Error(
+    `Cannot move ${sourceUri} to ${destinationUri}: ${sourceUri} kept changing during the move`,
   );
 };
 
-const renameFiles = async (files: { oldUri: string; newUri: string }[]) => {
-  const result = await Promise.all(
-    files.map(async (f) => {
-      console.log(MAGENTA, "RENAME", f.oldUri, f.newUri);
-      const data = await readFile(f.oldUri);
-      await deleteFiles([{ uri: f.oldUri }]);
-      const r = await createFiles([{ uri: f.newUri, data }]);
-      return r[0]!;
-    }),
+const renameFiles = async (
+  files: { oldUri: string; newUri: string; options?: RenameFileOptions }[],
+): Promise<RenameOutcome[]> => {
+  const outcomes: RenameOutcome[] = files.map((f) => ({
+    oldUri: f.oldUri,
+    newUri: f.newUri,
+    options: f.options,
+  }));
+  const targets = new Set<string>();
+  for (const o of outcomes) {
+    if (targets.has(o.newUri)) {
+      o.error = new Error(`More than one file in this rename targets ${o.newUri}`);
+    }
+    targets.add(o.newUri);
+  }
+  const occupied = new Set(
+    outcomes.filter((o) => o.error != null).map((o) => o.oldUri),
   );
-  return result;
+  let pending = outcomes.filter((o) => o.error == null);
+  while (pending.length > 0) {
+    let blocked = true;
+    while (blocked) {
+      blocked = false;
+      for (const o of pending) {
+        if (o.error == null && o.oldUri !== o.newUri && occupied.has(o.newUri)) {
+          o.error = new Error(
+            `Cannot rename ${o.oldUri} to ${o.newUri}: ${o.newUri} could not be moved away`,
+          );
+          occupied.add(o.oldUri);
+          blocked = true;
+        }
+      }
+      pending = pending.filter((o) => o.error == null);
+    }
+    const sources = new Set(pending.map((o) => o.oldUri));
+    const ready = pending.filter(
+      (o) => o.oldUri === o.newUri || !sources.has(o.newUri),
+    );
+    if (ready.length === 0) {
+      for (const o of pending) {
+        o.error = new Error(
+          `Cannot rename ${o.oldUri} to ${o.newUri}: the rename moves files in a cycle`,
+        );
+      }
+      break;
+    }
+    await Promise.all(
+      ready.map(async (o) => {
+        try {
+          await moveFile(o);
+        } catch (err) {
+          o.error = err;
+        }
+      }),
+    );
+    for (const o of ready) {
+      if (o.error != null && !o.deleted) {
+        occupied.add(o.oldUri);
+      }
+    }
+    pending = pending.filter((o) => !ready.includes(o));
+  }
+  return outcomes;
 };
 
 const getFileType = (uri: string): string => {
@@ -1251,13 +3223,8 @@ const getMimeType = (type: string, ext: string) => {
   return `${type}/${encoding}`;
 };
 
-// HEAD-probed media category per remote URL (`""` = probed but unresolvable).
-// A `.url` whose target has no path extension (e.g. a CDN URL like
-// `https://img.host/abc123`) can't infer its type from the path, so we ask the
-// server via a HEAD request and map the `Content-Type` header to a category.
 const headTypeCache = new Map<string, string>();
 
-/** Map a `Content-Type` header to one of our media categories (`""` if none). */
 const categoryFromContentType = (contentType: string): string => {
   const t = (contentType.split(";")[0] || "").trim().toLowerCase();
   if (t.startsWith("image/")) return "image";
@@ -1268,11 +3235,6 @@ const categoryFromContentType = (contentType: string): string => {
   return "";
 };
 
-/**
- * Resolve a remote URL's media category from a HEAD request's `Content-Type`,
- * memoized per URL. Bounded by a 4s timeout and swallows all errors (CORS,
- * network, timeout) — an unresolvable probe caches `""` so we never re-request.
- */
 const resolveUrlTypeViaHead = async (url: string): Promise<string> => {
   const cached = headTypeCache.get(url);
   if (cached !== undefined) {
@@ -1292,13 +3254,6 @@ const resolveUrlTypeViaHead = async (url: string): Promise<string> => {
   return category;
 };
 
-/**
- * Refine a `.url` asset's `type` for an extension-less remote URL via a HEAD
- * probe, then patch the cached file. No-op when the URL already carries a path
- * extension (type is known) or the probe can't resolve a category. Awaited
- * before the file is surfaced so the URLs panel/preview never flash the wrong
- * media kind.
- */
 const enrichUrlAssetType = async (uri: string): Promise<void> => {
   if (getFileExtension(uri) !== "url") {
     return;
@@ -1310,29 +3265,15 @@ const enrichUrlAssetType = async (uri: string): Promise<void> => {
   }
   const urlPath = url.split(/[?#]/)[0] || "";
   if (getFileExtension(urlPath)) {
-    return; // URL path has an extension → type already inferred from it.
+    return;
   }
   const category = await resolveUrlTypeViaHead(url);
-  // Re-check identity: the file may have been replaced/deleted during the await.
   if (category && State.files.get(uri) === file) {
     file.type = category;
     State.files.set(uri, file);
   }
 };
 
-/**
- * Cache entry for a file whose bytes were never read (#227).
- *
- * Deliberately mirrors the non-`.url` tail of `updateFileCache`, minus the
- * text decode: `src` is uri-derived, `size`/`modified` come from the file
- * handle. `text` stays undefined, which is what every consumer already
- * expects for a binary asset -- `updateFileCache` only ever set it for
- * script/text/svg.
- *
- * If this file is later read for real, `updateFileCache` overwrites the entry
- * and preserves `src` (it reuses `existingFile.src`), so warming an asset does
- * not change its identity or bust the resource URL.
- */
 const updateFileMetaCache = (
   uri: string,
   size: number,
@@ -1343,14 +3284,6 @@ const updateFileMetaCache = (
   const name = getName(uri);
   const ext = getFileExtension(uri);
   const type = getFileType(uri);
-  // The `?v=` stamp is the file's CONTENT SIGNATURE (mtime-size), not a
-  // mint-time timestamp. The stamp's job is to bust the service worker's
-  // `immutable` responses when the bytes change — a signature does that
-  // while staying IDENTICAL across sessions for an unchanged file, so the
-  // browser's HTTP/renderer caches (and any URL-keyed downstream cache) keep
-  // working across reloads instead of re-fetching every asset because every
-  // load minted a fresh `Date.now()`. Falls back to a mint-time stamp only
-  // when no mtime is known (degrades to the old always-fresh behavior).
   const resolvedModified = modified ?? existingFile?.modified ?? Date.now();
   let src = existingFile?.src || "";
   if (name && !src) {
@@ -1379,28 +3312,37 @@ const updateFileCache = (
   version?: number,
   modified?: number,
 ) => {
+  const file = describeFile(uri, buffer, overwrite, version, modified);
+  State.files.set(uri, file);
+  if (getFileExtension(uri) !== "url" && file.type === "script") {
+    const content = (file.text ?? "").replace(NEWLINE_REGEX, "\n");
+    if (!State.documents.get(uri)) {
+      State.documents.set(
+        uri,
+        TextDocument.create(uri, languageIdOf(uri), version ?? 0, content),
+      );
+    }
+  }
+  return file;
+};
+
+const describeFile = (
+  uri: string,
+  buffer: ArrayBuffer,
+  overwrite: boolean,
+  version?: number,
+  modified?: number,
+): FileData => {
   const existingFile = State.files.get(uri);
   let src = existingFile?.src || "";
   const name = getName(uri);
   const ext = getFileExtension(uri);
   const type = getFileType(uri);
 
-  // A `.url` file is a remote/CDN asset reference: its text content IS the
-  // remote URL, and its media type is inferred from that URL's own extension
-  // (not the `.url` extension). The asset name/identity is the filename minus
-  // `.url` (already computed above as `name`). Resolving `src` straight to the
-  // remote URL means the service worker is never involved and everything
-  // downstream — the compiler's populateAssets, the runtime <img>/<audio>/
-  // <video> elements — is transparent. This is Layer A1 of
-  // docs/file-manager/url-assets-plan.md.
   if (ext === "url") {
     const url = new TextDecoder("utf-8").decode(buffer).trim();
-    // Infer type/ext from the URL's path only (ignore query/hash so signed
-    // URLs don't false-match on a `.png` hiding in a token).
     const urlPath = url.split(/[?#]/)[0] || "";
     const urlExt = getFileExtension(urlPath);
-    // No extension in the URL path (a bare CDN URL): fall back to a HEAD-probed
-    // content-type if `enrichUrlAssetType` has resolved one for this URL.
     const headType = !urlExt ? headTypeCache.get(url) : undefined;
     const file = {
       uri,
@@ -1410,24 +3352,13 @@ const updateFileCache = (
       src: url,
       version: version ?? existingFile?.version ?? 0,
       languageId: null,
-      // Keep the raw URL as text so the URL editor (preview pane) can read it.
       text: url,
-      // The on-disk file is the URL string; surface its byte size + mtime so the
-      // URLs pane caption ("Modified <age> | <size>") renders like other assets.
       size: buffer.byteLength,
       modified: modified ?? existingFile?.modified ?? Date.now(),
     };
-    State.files.set(uri, file);
     return file;
   }
 
-  // Content-signature stamp (see updateFileMetaCache). On a write the caller
-  // passes the write time as `modified`, so the signature — and therefore the
-  // URL — advances and busts the `immutable` caches; on load it derives from
-  // the OPFS file's lastModified, so an unchanged file keeps the SAME url
-  // across sessions. (A write session stamps its own clock time, which can
-  // differ from the mtime OPFS persists by a few ms — costing at most one
-  // extra bust on the next load, never a stale serve.)
   const resolvedModified = modified ?? existingFile?.modified ?? Date.now();
   if (name) {
     if (!src || overwrite) {
@@ -1446,24 +3377,10 @@ const updateFileCache = (
     type,
     src,
     version: version ?? existingFile?.version ?? 0,
-    // Size from the buffer; modified from the OPFS file's lastModified on load
-    // or the write time on a fresh write (falls back to the cached value).
     size: buffer.byteLength,
     modified: resolvedModified,
     languageId: type === "script" ? languageIdOf(uri) : null,
     text,
   };
-  State.files.set(uri, file);
-
-  if (type === "script") {
-    const content = (text ?? "").replace(NEWLINE_REGEX, "\n");
-    if (!State.documents.get(uri)) {
-      State.documents.set(
-        uri,
-        TextDocument.create(uri, languageIdOf(uri), version ?? 0, content),
-      );
-    }
-  }
-
   return file;
 };

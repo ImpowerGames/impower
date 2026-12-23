@@ -1,10 +1,11 @@
+import { DUPLICATE_NAME_CODE } from "../../../../../compiler/types/diagnosticTypes";
 import { Argument } from "../Argument";
 import { Choice } from "../Choice";
 import { Divert } from "../Divert/Divert";
 import { DivertTarget } from "../Divert/DivertTarget";
 import { FlowLevel } from "./FlowLevel";
 import { Gather } from "../Gather/Gather";
-import type { INamedContent } from "../../../../../runtime/INamedContent";
+import type { INamedContent } from "../../../../../compiler/types/INamedContent";
 // import { Knot } from '../Knot';
 import { ParsedObject } from "../Object";
 import { ReturnType } from "../ReturnType";
@@ -15,14 +16,13 @@ import { VariableAssignment } from "../Variable/VariableAssignment";
 import { Weave } from "../Weave";
 import { ClosestFlowBase } from "./ClosestFlowBase";
 import { Identifier } from "../Identifier";
-import { asOrNull } from "../../../../../runtime/TypeAssertion";
-import { DebugMetadata } from "../../../../../runtime/DebugMetadata";
-import { ControlCommand as RuntimeControlCommand } from "../../../../../runtime/ControlCommand";
+import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
+import { DebugMetadata } from "../../../../../compiler/diagnostics/DebugMetadata";
 import { Wrap } from "../Wrap";
 import { Conditional } from "../Conditional/Conditional";
 import { RecordingMap, recordRead, resolutionTap } from "../ResolutionTap";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
-import { isLuauFile } from "../../../../../compiler/typecheck/LuauUnitNodes";
+import { isLuauFile } from "../../../../../compiler/syntax/parser";
 
 // Where the enclosing code creates the value of `flow`, a function the
 // lowering names itself (an anonymous function, a `local function`, a
@@ -91,7 +91,7 @@ function definitionSite(
   parentFlow: FlowBase,
   flow: FlowBase,
 ): { parent: ParsedObject; end: number } | null {
-  const root = parentFlow._rootWeave;
+  const root = parentFlow._weave;
   const start = flow.ownDebugMetadata ?? flow.identifier?.debugMetadata;
   if (!root || !start) {
     return null;
@@ -275,14 +275,9 @@ function* openObjects(
   for (let i = end - 1; i >= 0; i--) {
     const obj = content[i]!;
     if (obj instanceof Wrap) {
-      const command = asOrNull(obj.wrapped, RuntimeControlCommand)
-        ?.commandType;
-      if (command === RuntimeControlCommand.CommandType.EndScope) {
+      if (obj.marker.kind === "endScope") {
         closedScopes++;
-      } else if (
-        command === RuntimeControlCommand.CommandType.BeginScope &&
-        closedScopes > 0
-      ) {
+      } else if (obj.marker.kind === "beginScope" && closedScopes > 0) {
         closedScopes--;
       }
     } else if (
@@ -307,7 +302,7 @@ type VariableResolveResult = {
 export abstract class FlowBase extends ParsedObject implements INamedContent {
   public abstract readonly flowLevel: FlowLevel;
 
-  public _rootWeave: Weave | null = null;
+  public _weave: Weave | null = null;
   // Set when the flow's own declaration holds its whole body, closed by its
   // `end` or by a following `scene` or `branch`, so the chunks after the
   // declaration are not part of it.
@@ -473,8 +468,8 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     const finalContent: ParsedObject[] = [];
 
     if (weaveObjs.length > 0) {
-      this._rootWeave = new Weave(weaveObjs, 0);
-      finalContent.push(this._rootWeave);
+      this._weave = new Weave(weaveObjs, 0);
+      finalContent.push(this._weave);
     }
 
     if (subFlowObjs.length > 0) {
@@ -582,6 +577,18 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
 
         return result;
       }
+
+      const sceneBinding = this.SceneBindingOfBranch(varName, ownerFlow);
+      if (sceneBinding) {
+        result.found = true;
+        result.ownerFlow = sceneBinding.scene;
+        if (sceneBinding.isArgument) {
+          result.isArgument = true;
+        } else {
+          result.isTemporary = true;
+        }
+        return result;
+      }
     }
 
     // Global
@@ -653,6 +660,9 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     if (arg && !arg.isUpvalue) {
       return true;
     }
+    if (!arg && this.SceneBindingOfBranch(varName, flow)) {
+      return true;
+    }
     if (!arg && !this.story.variableDeclarations.has(varName)) {
       return false;
     }
@@ -671,7 +681,26 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     return !site || this.IsLocalInScopeAt(varName, site.parent, site.end);
   };
 
-  public AddNewVariableDeclaration = (varDecl: VariableAssignment): void => {
+  private SceneBindingOfBranch = (
+    varName: string,
+    flow: FlowBase,
+  ): { scene: FlowBase; isArgument: boolean } | null => {
+    const scene = flow.isFunction
+      ? null
+      : (ClosestFlowBase(flow) as FlowBase | null);
+    if (!scene || scene === this.story || scene.isFunction) {
+      return null;
+    }
+    if (scene.args?.some((a) => a.identifier?.name === varName)) {
+      return { scene, isArgument: true };
+    }
+    if (scene.variableDeclarations.has(varName)) {
+      return { scene, isArgument: false };
+    }
+    return null;
+  };
+
+  public AddNewVariableDeclaration =(varDecl: VariableAssignment): void => {
     const varName = varDecl.variableName;
     if (this.variableDeclarations.has(varName)) {
       const varab = this.variableDeclarations.get(varName)!;
@@ -744,7 +773,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
       // source-injected builtins prelude, the newcomer from a user file. The
       // prelude is injected first purely so its declarations exist to be
       // overridden, so first-writer-wins is exactly backwards here — it made
-      // every `define slate_80 as color` / `define ui as config` a compile
+      // every `define slate80 as color` / `define ui as config` a compile
       // error instead of a re-theme. Hand the slot to the authored declaration.
       //
       // The incumbent must NOT be dropped from `variableDeclarations`: its
@@ -798,11 +827,22 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
       }
 
       if (!varDecl.isPropertyDeclaration) {
+        let shownName = varDecl.structDefinition?.key;
+        if (!shownName && varDecl.isDefineDeclaration && varName.startsWith("$")) {
+          const sep = varName.indexOf("_", 1);
+          if (sep > 1 && sep < varName.length - 1) {
+            shownName = `${varName.slice(1, sep)}.${varName.slice(sep + 1)}`;
+          }
+        }
+        shownName = shownName || varName;
         this.Error(
-          `Duplicate identifier \`${varName}\`. A ${varab.typeName.toLowerCase()} named \`${varName}\` already exists on ${
-            varab.debugMetadata
+          `Duplicate identifier \`${shownName}\`. A ${varab.typeName.toLowerCase()} named \`${shownName}\` already exists on ${
+            varab.identifier?.debugMetadata ?? varab.debugMetadata
           }`,
           varDecl.identifier!.debugMetadata,
+          false,
+          this,
+          { code: DUPLICATE_NAME_CODE },
         );
       }
 
@@ -814,7 +854,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
   };
 
   /** Registers an authored ROOT define that overrides the prelude's root
-   *  define held under `key` (`define game with … end`, #454), and reports
+   *  define held under `key` (`define game { … }`, #454), and reports
    *  whether it did; a second authored override of the same root is reported
    *  as a duplicate. The prelude's root keeps its key and its place in the
    *  init order, so the prelude's members register into its table as they
@@ -854,8 +894,8 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
   public ResolveWeavePointNaming = (): void => {
     // Find all weave points and organise them by name ready for
     // diverting. Also detect naming collisions.
-    if (this._rootWeave) {
-      this._rootWeave.ResolveWeavePointNaming();
+    if (this._weave) {
+      this._weave.ResolveWeavePointNaming();
     }
 
     for (const [, value] of this._subFlowsByName) {
@@ -915,19 +955,10 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         this.ReportReturnOutsideFunction(foundReturn);
       }
     } else if (this.flowLevel === FlowLevel.Story) {
-      // Explicit Luau return nodes are only valid inside a function body:
-      // their PopFunction needs an active function-call frame. Bare return
-      // lines in narrative scope are ordinary prose and produce no return
-      // node; misplaced marked returns are validated at runtime export.
-      //
-      // `_rootWeave` holds the Story's free-floating top-level content
-      // (everything outside a `scene` / `branch` / `function`). Search the
-      // weave with the same ownership predicate as child flows, so returns
-      // belonging to functions remain valid.
-      if (this._rootWeave !== null) {
+      if (this._weave !== null) {
         const rootReturn =
-          this._rootWeave.Find(ReturnType)(belongsToThisFlow) ??
-          this._rootWeave.Find(MultiReturnType)(belongsToThisFlow);
+          this._weave.Find(ReturnType)(belongsToThisFlow) ??
+          this._weave.Find(MultiReturnType)(belongsToThisFlow);
         if (rootReturn !== null) {
           this.ReportReturnOutsideFunction(rootReturn);
         }
@@ -996,11 +1027,9 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
       }
     }
 
-    // Weave points live in this._rootWeave and are at level WeavePoint.
-    // They satisfy any `level <= WeavePoint` search.
     if (ambiguousLevel || level! <= FlowLevel.WeavePoint) {
-      if (this._rootWeave) {
-        const weavePointResult = this._rootWeave.WeavePointNamed(
+      if (this._weave) {
+        const weavePointResult = this._weave.WeavePointNamed(
           name,
         ) as ParsedObject;
         if (weavePointResult) {
@@ -1128,16 +1157,11 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
       );
     }
 
-    // Empty function bodies (`function() end`) produce no _rootWeave
-    // — there's no content to construct one from. That's a valid Lua
-    // form (returns nothing, takes no effect), so just skip the
-    // contained-divert / contained-return checks below; there's
-    // nothing to check.
-    if (!this._rootWeave) {
+    if (!this._weave) {
       return;
     }
 
-    const allDiverts = this._rootWeave.FindAll<Divert>(Divert)();
+    const allDiverts = this._weave.FindAll<Divert>(Divert)();
     for (const divert of allDiverts) {
       if (!divert.isFunctionCall && !(divert.parent instanceof DivertTarget)) {
         // Allow non-function-call diverts whose target is a weave point
@@ -1156,7 +1180,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
       }
     }
 
-    const allChoices = this._rootWeave.FindAll<Choice>(Choice)();
+    const allChoices = this._weave.FindAll<Choice>(Choice)();
     for (const choice of allChoices) {
       this.Error(
         `Functions may not contain choices, but saw \`${choice}\``,
@@ -1173,13 +1197,13 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
   public readonly divertTargetsInternalWeavePoint = (
     divert: Divert,
   ): boolean => {
-    if (!this._rootWeave) return false;
+    if (!this._weave) return false;
     const target = divert.target;
     if (!target || target.numberOfComponents !== 1) return false;
     const targetName = target.firstComponent;
     if (!targetName) return false;
-    if (this._rootWeave.WeavePointNamed(targetName)) return true;
-    const nestedWeaves = this._rootWeave.FindAll<Weave>(Weave)();
+    if (this._weave.WeavePointNamed(targetName)) return true;
+    const nestedWeaves = this._weave.FindAll<Weave>(Weave)();
     for (const w of nestedWeaves) {
       if (w.WeavePointNamed(targetName)) return true;
     }
@@ -1189,7 +1213,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
   public readonly WarningInTermination = (terminatingObject: ParsedObject) => {
     let message: string =
       "Apparent loose end exists where the flow runs out. Do you need a '-> DONE' statement, choice or divert?";
-    if (terminatingObject.parent === this._rootWeave && this._firstChildFlow) {
+    if (terminatingObject.parent === this._weave && this._firstChildFlow) {
       message = `${message} Note that if you intend to enter \`${this._firstChildFlow.identifier}\` next, you need to divert to it explicitly.`;
     }
 

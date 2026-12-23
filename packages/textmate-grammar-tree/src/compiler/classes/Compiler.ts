@@ -7,27 +7,25 @@ import { Grammar } from "../../grammar";
 import { type TokenizerResume } from "../../grammar/classes/ResumableTokenizer";
 
 import { SpecialRecord } from "../enums/SpecialRecord";
+import type { IReusedRecords } from "../types/IReusedRecords";
 import type { ITreeBuffer } from "../types/ITreeBuffer";
-import { Chunk } from "./Chunk";
+
+export type ReusedNode = ITreeBuffer | IReusedRecords;
+import { Chunk, Shift } from "./Chunk";
 import { CompileStack } from "./CompileStack";
 import { FlatBufferCursor } from "./FlatBufferCursor";
-import { Packet } from "./Packet";
+import { Packet, type RebasedChunk } from "./Packet";
 
-/**
- * If true, the parser will try to close off incomplete nodes at the end of
- * the syntax tree.
- */
 export const FINISH_INCOMPLETE_NODES = true;
 
-/**
- * Sets the initial array size of the compiler's buffer, and how much to
- * grow it if it's full.
- */
 export const COMPILER_ARRAY_INTERVAL = 32768;
 
 export const DEFAULT_MAX_TREE_BUFFER_LENGTH = 1024;
 
-/** What a chunk holds, to compare a reparsed chunk with the one it replaced. */
+const RUN_PENDING = -1;
+
+const IN_RUN = -1;
+
 type ChunkRecord = {
   from: number;
   to: number;
@@ -61,38 +59,160 @@ function sameChunk(chunk: Chunk, record: ChunkRecord): boolean {
   return true;
 }
 
-/**
- * The last epoch any compiler was given. Epochs are drawn from one sequence
- * so that a compiler rolled back to an earlier epoch (see
- * {@link Compiler.rollback}) never reaches the epoch of a tree the rolled-back
- * parse built: the next destructive reuse moves past both.
- */
+function settledChunk(chunks: Chunk[]): { index: number; chunk?: Chunk } {
+  let index = chunks.length;
+  while (index > 0 && chunks[index - 1]!.compilerNodeCount === IN_RUN) {
+    index--;
+  }
+  return { index, chunk: chunks[index - 1] };
+}
+
+function cachedRunEnd(chunks: Chunk[], start: number): number {
+  const first = chunks[start]!;
+  if (!first.run || start + first.run.members.length > chunks.length) {
+    return -1;
+  }
+  const { members, versions, reused } = first.run;
+  const { offsets } = reused;
+  for (let k = 0; k < members.length; k++) {
+    const chunk = chunks[start + k]!;
+    if (
+      members[k] !== chunk ||
+      versions[k] !== chunk.version ||
+      offsets[k] !== chunk.from - first.from
+    ) {
+      return -1;
+    }
+  }
+  return start + members.length - 1;
+}
+
+function lastRun(chunks: readonly Chunk[], end: number): IReusedRecords | undefined {
+  for (let i = end - 1; i >= 0; i--) {
+    const run = chunks[i]!.run;
+    if (run) {
+      return run.reused;
+    }
+  }
+  return undefined;
+}
+
+function runReused(
+  chunks: Chunk[],
+  start: number,
+  end: number,
+  edited: IReusedRecords | undefined,
+): IReusedRecords {
+  const first = chunks[start]!;
+  if (cachedRunEnd(chunks, start) === end) {
+    return first.run!.reused;
+  }
+  const members = chunks.slice(start, end + 1);
+  const versions = new Int32Array(members.length);
+  const offsets = new Int32Array(members.length);
+  const contents = new Int32Array(members.length);
+  const starts = new Int32Array(members.length + 1);
+  for (let k = 0; k < members.length; k++) {
+    const chunk = members[k]!;
+    versions[k] = chunk.version;
+    offsets[k] = chunk.from - first.from;
+    contents[k] = chunk.contentVersion;
+    starts[k + 1] = starts[k]! + chunk.nodeCount;
+  }
+  const before = first.run?.reused ?? edited;
+  const reused: IReusedRecords = {
+    members,
+    offsets,
+    contents,
+    starts,
+    length: chunks[end]!.to - first.from,
+    previous: before?.tree ? before : before?.previous,
+  };
+  first.run = { members, versions, reused };
+  return reused;
+}
+
+interface AheadOutput {
+  chunks: readonly Chunk[];
+  nodeCountBefore: number;
+  reusedCountBefore: number;
+  compiled: Int32Array;
+  reused: readonly ReusedNode[];
+  offset: number;
+}
+
+interface CarriedOutput {
+  appendedAt: number;
+  start: number;
+  chunks: readonly Chunk[];
+  last: Chunk;
+  version: number;
+  nodeCount: number;
+  reusedCount: number;
+  endNodeCount: number;
+  endReusedCount: number;
+  compiled: Int32Array;
+  reused: readonly ReusedNode[];
+  offset: number;
+}
+
+function carriedOutput(
+  ahead: AheadOutput,
+  appended: readonly Chunk[],
+  packetLength: number,
+): CarriedOutput | undefined {
+  const { chunks } = ahead;
+  const skipped = chunks.length - appended.length;
+  const last = chunks[chunks.length - 1];
+  if (skipped < 0 || !last || chunks[skipped] !== appended[0]) {
+    return undefined;
+  }
+  let first = skipped;
+  while (first < chunks.length && !chunks[first]!.startsPure) {
+    first++;
+  }
+  const before = chunks[first - 1];
+  const nodeCount = before ? before.compilerNodeCount : ahead.nodeCountBefore;
+  const reusedCount = before ? before.compilerReusedCount : ahead.reusedCountBefore;
+  if (first >= chunks.length || nodeCount === IN_RUN || last.compilerNodeCount === IN_RUN) {
+    return undefined;
+  }
+  return {
+    appendedAt: packetLength,
+    start: packetLength + first - skipped,
+    chunks: first === 0 ? chunks : chunks.slice(first),
+    last,
+    version: last.version,
+    nodeCount,
+    reusedCount,
+    endNodeCount: last.compilerNodeCount,
+    endReusedCount: last.compilerReusedCount,
+    compiled: ahead.compiled,
+    reused: ahead.reused,
+    offset: ahead.offset,
+  };
+}
+
 let lastReuseEpoch = 0;
 
-/**
- * What a compiler and its chunks held before a journaled parse began, and how
- * to undo each change the parse made since, in the order it made them (see
- * {@link Compiler.beginJournal}).
- */
-class CompilerJournal {
-  /** The undo of each change, in the order the changes were made. */
+type JournalKind = "snapshot" | "parse";
+
+export class CompilerJournal {
+  finished = false;
   undo: (() => void)[] = [];
-  /** Where the records of the compiled buffer the journal began with that a
-   *  parse overwrote start, and what they held up to its end
-   *  (`journalCompiled`). */
   savedFrom = Infinity;
   saved?: Int32Array;
-  /** The chunks whose token stream was saved before a token was added. */
   savedContent = new Set<Chunk>();
 
   constructor(
+    readonly kind: JournalKind,
     readonly packet: Packet,
     readonly chunks: Chunk[],
     readonly chunkCount: number,
     readonly pendingSplits: ReturnType<Packet["scheduledSplits"]>,
     readonly compiled: Int32Array,
     readonly nodeCount: number,
-    readonly reused: ITreeBuffer[],
+    readonly reused: ReusedNode[],
     readonly index: number,
     readonly reparsedFrom: number | undefined,
     readonly reparsedTo: number | undefined,
@@ -109,25 +229,15 @@ export class Compiler {
   declare packet: Packet;
   declare compiled: Int32Array;
   declare nodeCount: number;
-  declare reused: ITreeBuffer[];
+  declare reused: ReusedNode[];
   declare index: number;
   declare reparsedFrom?: number;
   declare reparsedTo?: number;
   declare ahead?: Packet;
   declare maxTreeBufferLength: number;
 
-  /**
-   * When {@link reuse} restarts from an in-scope split point, this holds
-   * the tokenizer snapshot needed to resume there (consumed by the parse).
-   */
   declare resumeState?: TokenizerResume;
 
-  /**
-   * The chunks holding nodes that a parse reparses only for a lookahead
-   * into the edit, as they were before it: from packet index `index` up to
-   * position `to`, where the edit alone would restart. `reparsedFrom` is
-   * what the edit alone gives (see {@link settleReparsedFrom}).
-   */
   declare retokenized?: {
     index: number;
     to: number;
@@ -139,19 +249,19 @@ export class Compiler {
     grammar: Grammar,
     packet?: Packet,
     compiled?: Int32Array,
-    reused?: ITreeBuffer[],
+    reused?: ReusedNode[],
   ) {
     this.grammar = grammar;
     this.packet = packet || new Packet([]);
     this.compiled = compiled || new Int32Array(COMPILER_ARRAY_INTERVAL);
+    const settled = packet ? settledChunk(packet.chunks) : null;
     this.reused =
-      packet && reused ? reused.slice(0, packet.compilerReusedCount) : [];
-    this.nodeCount = packet && compiled ? (packet.compilerNodeCount ?? 0) : 0;
-    this.maxTreeBufferLength =
-      packet && compiled
-        ? (packet.compilerMaxTreeBufferLength ?? DEFAULT_MAX_TREE_BUFFER_LENGTH)
-        : DEFAULT_MAX_TREE_BUFFER_LENGTH;
-    this.index = packet && compiled ? packet.chunks.length : 0;
+      packet && reused ? reused.slice(0, settled?.chunk?.compilerReusedCount) : [];
+    this.nodeCount = compiled ? (settled?.chunk?.compilerNodeCount ?? 0) : 0;
+    this.maxTreeBufferLength = compiled
+      ? (settled?.chunk?.compilerMaxTreeBufferLength ?? DEFAULT_MAX_TREE_BUFFER_LENGTH)
+      : DEFAULT_MAX_TREE_BUFFER_LENGTH;
+    this.index = compiled ? (settled?.index ?? 0) : 0;
   }
 
   get done() {
@@ -159,6 +269,8 @@ export class Compiler {
   }
 
   reset() {
+    this.runScan = undefined;
+    this.releasePreviousParse();
     this.compiled = new Int32Array(COMPILER_ARRAY_INTERVAL);
     this.packet = new Packet([]);
     this.index = 0;
@@ -167,57 +279,83 @@ export class Compiler {
   }
 
   rewind(index: number) {
+    this.runScan = undefined;
     const { left, right } = this.packet.split(index);
     this.packet = left;
-    this.index = left.chunks.length;
-    this.nodeCount = left.compilerNodeCount ?? 0;
-    if (this._journal) {
-      // The journal holds the array as it was; the parse fills a copy.
-      this.reused = this.reused.slice(0, left.compilerReusedCount ?? 0);
-    } else {
-      this.reused.length = left.compilerReusedCount ?? 0;
-    }
+    const settled = settledChunk(left.chunks);
+    this.index = settled.index;
+    this.nodeCount = settled.chunk?.compilerNodeCount ?? 0;
+    this.reused = this.reused.slice(0, settled.chunk?.compilerReusedCount ?? 0);
+    const kept = this.compiled.subarray(0, this.nodeCount * 4);
+    this.compiled = new Int32Array(kept.length + COMPILER_ARRAY_INTERVAL);
+    this.compiled.set(kept);
     this.maxTreeBufferLength =
-      left.compilerMaxTreeBufferLength ?? DEFAULT_MAX_TREE_BUFFER_LENGTH;
+      settled.chunk?.compilerMaxTreeBufferLength ?? DEFAULT_MAX_TREE_BUFFER_LENGTH;
     this.reparsedFrom = left.last?.to ?? 0;
+    this.resumeRunScan(left.chunks, settled.index);
     return right;
   }
 
-  /**
-   * Bumped on every DESTRUCTIVE reuse (rewind/slide/detach). Each finished
-   * parse stamps its tree with the epoch it left the compiler in; a later
-   * parse only reuses the compiler if the stamp still matches — a mismatch
-   * means some other parse (possibly abandoned mid-flight) mutated the
-   * compiler since that tree was built, so its fragments no longer
-   * describe this state and the parse must start from scratch.
-   */
+  private resumeRunScan(chunks: Chunk[], start: number) {
+    const next = chunks.length - 1;
+    const first = chunks[start];
+    if (first && next > start) {
+      this.runScan = {
+        chunks,
+        start: first,
+        next,
+        counted: chunks[next - 1]!,
+        length: first.nodeCount * 4,
+      };
+    }
+  }
+
   reuseEpoch = 0;
 
-  /** The journal of the parse in progress, while one is kept. */
+  protected readonly shift = new Shift();
+
+  protected editedRun?: IReusedRecords;
+
+  protected aheadOutput?: AheadOutput;
+
+  protected carried?: CarriedOutput;
+
+  private releasePreviousParse() {
+    this.editedRun = undefined;
+    this.aheadOutput = undefined;
+    this.carried = undefined;
+  }
+
   protected _journal?: CompilerJournal;
 
-  /**
-   * Start recording what the parses from now on change, so that
-   * {@link rollback} can put this compiler and every chunk it holds back as
-   * they are now.
-   *
-   * An incremental parse mutates the compiler it reuses in place: it rewinds
-   * the packet, slides every chunk after the edit by the edit's offset,
-   * detaches a restart snapshot, patches the baked close records of a
-   * mid-scope splice and restamps the compiler counts of every chunk it
-   * steps. Each of those is recorded as it is made, with its undo, so the
-   * rollback costs what the parse touched rather than a copy of the whole
-   * packet. Of the compiled buffer, which the parse overwrites from its
-   * restart point on, the records from there to its end are saved on the
-   * parse's first write (`journalCompiled`).
-   *
-   * Journals do not nest: one begun while another is kept is refused.
-   */
   beginJournal(): boolean {
-    if (this._journal) {
+    if (this._journal?.kind === "snapshot") {
       return false;
     }
-    this._journal = new CompilerJournal(
+    this._journal = this.openJournal("snapshot");
+    return true;
+  }
+
+  beginParseJournal(): CompilerJournal | undefined {
+    if (this._journal?.kind === "snapshot") {
+      return undefined;
+    }
+    this._journal = this.openJournal("parse");
+    return this._journal;
+  }
+
+  canRollBackTo(epoch: number): boolean {
+    return (
+      this._journal?.kind === "parse" &&
+      this._journal.finished &&
+      this._journal.reuseEpoch === epoch &&
+      epoch !== this.reuseEpoch
+    );
+  }
+
+  protected openJournal(kind: JournalKind): CompilerJournal {
+    return new CompilerJournal(
+      kind,
       this.packet,
       this.packet.chunks,
       this.packet.chunks.length,
@@ -234,19 +372,16 @@ export class Compiler {
       this.retokenized,
       this.reuseEpoch,
     );
-    return true;
   }
 
-  /**
-   * Undo everything the parses since {@link beginJournal} changed, and stop
-   * recording. A compiler with no journal is left as it is.
-   */
   rollback() {
     const journal = this._journal;
     if (!journal) {
       return;
     }
     this._journal = undefined;
+    this.runScan = undefined;
+    this.releasePreviousParse();
     for (let i = journal.undo.length - 1; i >= 0; i--) {
       journal.undo[i]!();
     }
@@ -270,21 +405,10 @@ export class Compiler {
     this.reuseEpoch = journal.reuseEpoch;
   }
 
-  /** Stop recording and keep what the parses since {@link beginJournal}
-   *  changed. */
   commitJournal() {
     this._journal = undefined;
   }
 
-  /**
-   * Save the records of the compiled buffer the journal began with that a
-   * write at `idx` is about to overwrite. A parse writes forward from its
-   * restart point, so what it can overwrite is the buffer's live records from
-   * there to their end, which are saved once; a later parse of the same
-   * journal that restarts further back saves the stretch before them too.
-   * Once a write outgrows the buffer it moves to a new one, and the journal's
-   * buffer takes no more writes.
-   */
   protected journalCompiled(idx: number) {
     const journal = this._journal!;
     if (this.compiled !== journal.compiled || idx >= journal.savedFrom) {
@@ -305,40 +429,53 @@ export class Compiler {
     journal.savedFrom = idx;
   }
 
-  /** Record the compiler counts and tree buffer `chunk` holds before a step
-   *  restamps them. */
-  protected journalStep(chunk: Chunk) {
-    const nodeCount = chunk.compilerNodeCount;
-    const reusedCount = chunk.compilerReusedCount;
-    const maxTreeBufferLength = chunk.compilerMaxTreeBufferLength;
-    const treeBuffer = chunk.treeBuffer;
-    this._journal!.undo.push(() => {
-      chunk.compilerNodeCount = nodeCount;
-      chunk.compilerReusedCount = reusedCount;
-      chunk.compilerMaxTreeBufferLength = maxTreeBufferLength;
-      chunk.treeBuffer = treeBuffer;
-    });
+  protected settleStep(
+    chunk: Chunk,
+    nodeCount: number,
+    reusedCount: number,
+    maxTreeBufferLength: number,
+    treeBufferBefore: Chunk["treeBuffer"],
+  ) {
+    const nodeCountBefore = chunk.compilerNodeCount;
+    const reusedCountBefore = chunk.compilerReusedCount;
+    const maxTreeBufferLengthBefore = chunk.compilerMaxTreeBufferLength;
+    if (
+      this._journal &&
+      (nodeCountBefore !== nodeCount ||
+        reusedCountBefore !== reusedCount ||
+        maxTreeBufferLengthBefore !== maxTreeBufferLength ||
+        treeBufferBefore !== chunk.treeBuffer)
+    ) {
+      this._journal.undo.push(() => {
+        chunk.compilerNodeCount = nodeCountBefore;
+        chunk.compilerReusedCount = reusedCountBefore;
+        chunk.compilerMaxTreeBufferLength = maxTreeBufferLengthBefore;
+        chunk.treeBuffer = treeBufferBefore;
+      });
+    }
+    chunk.compilerNodeCount = nodeCount;
+    chunk.compilerReusedCount = reusedCount;
+    chunk.compilerMaxTreeBufferLength = maxTreeBufferLength;
   }
 
-  /** Record the token stream `chunk` holds before a token is added to it:
-   *  the end of the packet a parse resumes is a chunk it may keep adding
-   *  to. Saved once per chunk; what an add writes past `nodeCount` is never
-   *  read once the count is put back. */
   protected journalContent(chunk: Chunk) {
     const journal = this._journal!;
     if (journal.savedContent.has(chunk)) {
       return;
     }
     journal.savedContent.add(chunk);
-    const { to, length, nodeCount, compiled, treeBuffer, inheritedCloseRecords } = chunk;
+    const { length, nodeCount, compiled, treeBuffer, inheritedCloseRecords } = chunk;
     const closes = inheritedCloseRecords?.length ?? 0;
     const scopes = chunk.scopes;
     const scopesCopy = scopes?.slice();
     const stack = chunk.stack;
-    const { ids, positions, children } = stack;
-    const stackCopy = new CompileStack(stack);
+    const entries = stack.entries;
+    const stackLength = stack.length;
+    const stackAdded = stack.added;
+    const entriesCopy = entries.slice(0, stackLength * 3);
     journal.undo.push(() => {
-      chunk.to = to;
+      chunk.version++;
+      chunk.contentVersion++;
       chunk.length = length;
       chunk.nodeCount = nodeCount;
       chunk.compiled = compiled;
@@ -352,25 +489,19 @@ export class Compiler {
         scopes.push(...scopesCopy!);
       }
       chunk.scopes = scopes;
-      ids.set(stackCopy.ids);
-      positions.set(stackCopy.positions);
-      children.set(stackCopy.children);
-      stack.ids = ids;
-      stack.positions = positions;
-      stack.children = children;
-      stack.length = stackCopy.length;
+      entries.set(entriesCopy);
+      stack.entries = entries;
+      stack.length = stackLength;
+      stack.added = stackAdded;
       chunk.stack = stack;
     });
   }
 
-  /** Record what a mid-scope splice patches in `chunk` (see
-   *  {@link spliceFixup}) before it patches it. */
   protected journalFixup(chunk: Chunk) {
     const seeds = chunk.entrySeeds;
     const seedChildren = seeds?.children.slice();
-    const seedPositions = seeds?.absPositions.slice();
-    const frames = chunk.resume?.frames;
-    const frameOpenings = frames?.map((f) => f.openedAtAbs);
+    const openedAt = chunk.resume?.openedAt;
+    const frameOpenings = openedAt?.slice();
     const compiled = chunk.compiled;
     const closes = chunk.inheritedCloseRecords?.map((rec) => [
       rec.offset,
@@ -378,71 +509,36 @@ export class Compiler {
       compiled[rec.offset + 3]!,
     ]);
     const stack = chunk.stack;
-    const stackChildren = stack.children.slice();
-    const stackPositions = stack.positions.slice();
+    const entriesCopy = stack.entries.slice(0, stack.length * 3);
+    const stackAdded = stack.added;
     this._journal!.undo.push(() => {
+      chunk.version++;
       if (seeds) {
         seedChildren!.forEach((n, i) => (seeds.children[i] = n));
-        seedPositions!.forEach((n, i) => (seeds.absPositions[i] = n));
       }
-      frames?.forEach((f, i) => {
-        f.openedAtAbs = frameOpenings![i]!;
-      });
+      frameOpenings?.forEach((n, i) => (openedAt![i] = n));
       for (const [offset, position, size] of closes ?? []) {
         compiled[offset! + 1] = position!;
         compiled[offset! + 3] = size!;
       }
-      stack.children.set(stackChildren);
-      stack.positions.set(stackPositions);
+      stack.entries.set(entriesCopy);
+      stack.added = stackAdded;
     });
   }
 
-  /**
-   * Rewinds the packet to a restart point before the edit and keeps the
-   * chunks after it aside to splice back in. Returns the restart position,
-   * or null when nothing can be reused.
-   *
-   * `lookaheadStart` gives, for an edit at a position, the earliest position
-   * whose tokens a lookahead into the edit can have come from (see
-   * `TextmateGrammarParser.lookaheadStart`); the restart point lies before it.
-   */
   reuse(
     editedFrom: number,
     editedTo: number,
     editedOffset: number,
     lookaheadStart?: (editedFrom: number) => number,
   ) {
-    // Clear any `reparsedTo` left over from a PREVIOUS incremental parse.
-    // `reparsedTo` is only meaningful when this parse reuses chunks AHEAD
-    // of the edit (set by `append`). If it isn't reset here, an edit that
-    // reuses-ahead (e.g. a mid-document change) leaves `reparsedTo`
-    // populated, and a subsequent edit that does NOT reuse ahead (e.g. an
-    // append at end-of-document) would inherit that stale value. The
-    // annotator then re-annotates the inverted/empty range
-    // `[reparsedFrom, staleReparsedTo]` instead of `[reparsedFrom, end]`,
-    // silently dropping every annotation for the newly appended content.
     this.reparsedTo = undefined;
     this.resumeState = undefined;
     this.retokenized = undefined;
-    // A leftover `ahead` from a previous (possibly abandoned) parse is in
-    // that parse's coordinates — if it survives here it can be spliced into
-    // a future tree at a stale offset, resurrecting deleted text.
     this.ahead = undefined;
-    // a stale split request from a previous parse run must not leak into
-    // this one
+    this.releasePreviousParse();
     this.packet.clearScheduledSplit();
-    // No-op "edit" (the fragment analysis produces a zero-width, zero-offset
-    // edit at the document end for scroll-continuation parses): if the
-    // packet ends EXACTLY at that point, EVERY cached chunk is still
-    // valid — reuse them all without rewinding. Rewinding here would
-    // discard everything after the last split point behind the document end
-    // and force the NEXT parse to re-tokenize it, which is most of the
-    // document when a giant root scope has no internal pure boundaries.
-    // Strict equality is load-bearing: a DELETION at the document tail also
-    // reaches here as a zero-width zero-offset edit at the (new) document
-    // end, and its packet ends PAST that point — those stale chunks must be
-    // rewound away, not reused (they would put phantom nodes past the end
-    // of the document and permanently poison the packet).
+    const { compiled, reused } = this;
     const packetEnd = this.packet.last?.to ?? 0;
     if (
       editedOffset === 0 &&
@@ -453,20 +549,13 @@ export class Compiler {
       this.reparsedFrom = packetEnd;
       return packetEnd;
     }
-    // Every path below mutates the packet — invalidate all other trees
-    // holding this compiler (see reuseEpoch).
     this.reuseEpoch = ++lastReuseEpoch;
     const editOnly = this.restartPoint(editedFrom);
     let splitBehind = editOnly;
     const earliest = lookaheadStart?.(editedFrom);
     if (earliest != null && earliest < (editOnly.chunk?.from ?? 0)) {
-      // Tokens from `earliest` on may have read the edit through a
-      // lookahead: restart at or before it.
       splitBehind = this.restartableSplitPoint(earliest + 1);
       if (editOnly.index != null && splitBehind.index != null) {
-        // The chunks up to the edit's own restart point are reparsed only
-        // for that lookahead. Keep a copy, so that when they come out the
-        // same the parse reports its changes from where the edit's do.
         this.retokenized = {
           index: splitBehind.index,
           to: editOnly.chunk?.from ?? 0,
@@ -481,10 +570,7 @@ export class Compiler {
     if (splitBehind.index != null) {
       const right = this.rewind(splitBehind.index);
       const from = splitBehind.chunk?.from ?? 0;
-      // Capture the restart snapshot for in-scope split points, and detach
-      // it from the discarded chunk BEFORE the slide below — the restart
-      // point is behind the edit, so its positions must not shift.
-      this.resumeState = splitBehind.chunk?.resume;
+      this.resumeState = splitBehind.chunk?.absoluteResume();
       if (splitBehind.chunk) {
         const chunk = splitBehind.chunk;
         const resume = chunk.resume;
@@ -493,35 +579,38 @@ export class Compiler {
         });
         chunk.resume = undefined;
       }
-      if (this._journal && editedOffset) {
-        // Sliding is its own inverse with the offset negated.
-        const slid = right.chunks;
-        this._journal.undo.push(() => {
-          for (const chunk of slid) {
-            chunk.offset(-editedOffset);
+      const shift = this.shift;
+      const rebased: RebasedChunk[] | undefined = this._journal ? [] : undefined;
+      right.slide(editedOffset, shift, this.packet.chunks, rebased);
+      if (rebased && editedOffset) {
+        this._journal!.undo.push(() => {
+          shift.delta -= editedOffset;
+          for (const { chunk, start, shift: before } of rebased) {
+            chunk.start = start;
+            chunk.shift = before;
           }
         });
       }
-      right.slide(0, editedOffset, true);
       const splitAhead = right.findAheadSplitPoint(editedTo);
+      this.editedRun = lastRun(right.chunks, splitAhead.index ?? right.chunks.length);
       if (splitAhead.chunk && splitAhead.index != null) {
+        const before = right.get(splitAhead.index - 1) ?? this.packet.last;
         const aheadSplitBuffer = right.split(splitAhead.index);
         this.ahead = aheadSplitBuffer.right;
+        this.aheadOutput = {
+          chunks: aheadSplitBuffer.right.chunks,
+          nodeCountBefore: before?.compilerNodeCount ?? 0,
+          reusedCountBefore: before?.compilerReusedCount ?? 0,
+          compiled,
+          reused,
+          offset: editedOffset,
+        };
       }
       return from;
     }
     return null;
   }
 
-  /**
-   * The stretch of the text a parse of an edit at `pos` would parse again:
-   * from the split point it restarts at to the first split point after `pos`
-   * it can splice the old chunks back in at, or the end of the packet.
-   *
-   * A from-scratch parse mints no split points inside a block, so an edit
-   * inside a long block reparses all of it until an incremental parse has
-   * minted them.
-   */
   reparseRange(pos: number): { from: number; to: number } {
     const behind = this.restartPoint(pos);
     const ahead = this.packet.findAheadSplitPoint(pos);
@@ -530,25 +619,13 @@ export class Compiler {
     return { from, to: Math.max(from, to) };
   }
 
-  /**
-   * The split point a parse restarts from for an edit at `pos`: the second
-   * split point before it, walked back to one that can be restarted from.
-   */
   private restartPoint(pos: number) {
     const splitPointBeforeEdit = this.packet.findBehindSplitPoint(pos);
     return this.restartableSplitPoint(splitPointBeforeEdit.chunk?.from ?? 0);
   }
 
-  /** The last split point before `pos` that a parse can restart from. */
   private restartableSplitPoint(pos: number) {
     let splitBehind = this.packet.findBehindSplitPoint(pos);
-    // An in-scope split point is only restartable with its resume snapshot;
-    // without one, restarting there would reparse mid-block with an empty
-    // scope stack (the wrong-tree failure mode). Walk further back.
-    // A split point right after zero-width nodes at its own position is not
-    // restartable either: the steps that matched empty there are made again
-    // by a parse that restarts at that position (the tokenizer's empty-match
-    // count starts over), so keeping them would hold them twice (#1614).
     while (
       splitBehind.chunk &&
       ((!splitBehind.chunk.startsPure && !splitBehind.chunk.resume) ||
@@ -559,7 +636,6 @@ export class Compiler {
     return splitBehind;
   }
 
-  /** True if the chunk before `index` holds nodes and ends where it starts, at `index`'s position. */
   private followsZeroWidthNodes(index: number) {
     const chunk = this.packet.chunks[index];
     const before = this.packet.chunks[index - 1];
@@ -572,20 +648,12 @@ export class Compiler {
     );
   }
 
-  /**
-   * After a parse that restarted early for a lookahead (see {@link reuse}),
-   * moves `reparsedFrom` up to where the edit alone would have restarted
-   * when every chunk reparsed before that point came out as it was, so
-   * that what reads `reparsedFrom` redoes only what changed.
-   */
   settleReparsedFrom() {
     const retokenized = this.retokenized;
     this.retokenized = undefined;
     if (!retokenized) {
       return;
     }
-    // Compare the chunks that hold nodes: a restart point's own empty split
-    // chunk is not minted again at the restart.
     const reparsed: Chunk[] = [];
     for (
       let i = retokenized.index;
@@ -608,24 +676,13 @@ export class Compiler {
 
   append(aheadBuffer: Packet) {
     this.reparsedTo = aheadBuffer.first!.from;
+    this.carried =
+      this.aheadOutput &&
+      carriedOutput(this.aheadOutput, aheadBuffer.chunks, this.packet.chunks.length);
+    this.aheadOutput = undefined;
     this.packet.append(aheadBuffer);
   }
 
-  /**
-   * After splicing reused chunks in MID-scope, rebases everything those
-   * chunks baked in about the scopes that SPAN the splice point (opened
-   * behind it, closed within the spliced region): their accumulated child
-   * counts changed by `deltas[i]` (the reparse emitted a different number
-   * of records behind the splice) and their true open positions are now
-   * `trueAbs[i]`. Patches, walking chunks from `startIndex` until every
-   * spanning scope has closed:
-   * - each chunk's entry seeds (the baseline future splices diff against);
-   * - the compiled close records of spanning scopes (baked size/position);
-   * - each chunk's residual live stack (used by future inherits/finish);
-   * - each restart snapshot's frame open positions (`frameOpenPositions`
-   *   is tokenizer-frame-level; `frameGroupSizes` maps chunk-level seed
-   *   prefixes to whole frames).
-   */
   spliceFixup(
     startIndex: number,
     deltas: number[],
@@ -643,13 +700,11 @@ export class Compiler {
       if (this._journal) {
         this.journalFixup(chunk);
       }
+      chunk.version++;
       const prefix = Math.min(m, seeds.ids.length);
       for (let i = 0; i < prefix; i++) {
         seeds.children[i]! += deltas[i]!;
-        seeds.absPositions[i] = trueAbs[i]!;
       }
-      // The restart snapshot describes the state ENTERING this chunk —
-      // patch the frames that are spanning at entry.
       if (chunk.resume) {
         let consumed = 0;
         let groups = 0;
@@ -661,13 +716,11 @@ export class Compiler {
             break;
           }
         }
-        for (let i = 0; i < groups && i < chunk.resume.frames.length; i++) {
-          chunk.resume.frames[i]!.openedAtAbs = frameOpenPositions[i]!;
+        const openedAt = chunk.resume.openedAt;
+        for (let i = 0; i < groups && i < openedAt.length; i++) {
+          openedAt[i] = frameOpenPositions[i]! - chunk.from;
         }
       }
-      // Baked closes of spanning scopes: fix size + position; a close at
-      // seed index i also cut every deeper seed (CompileStack.close), so
-      // the spanning set shrinks to i.
       let mNext = m;
       if (chunk.inheritedCloseRecords) {
         for (const rec of chunk.inheritedCloseRecords) {
@@ -679,12 +732,10 @@ export class Compiler {
           }
         }
       }
-      // Residual live stack: entries below mNext are still open spanning
-      // scopes (a preserved bottom prefix).
       const stackPrefix = Math.min(mNext, chunk.stack.length);
       for (let i = 0; i < stackPrefix; i++) {
-        chunk.stack.children[i]! += deltas[i]!;
-        chunk.stack.positions[i] = trueAbs[i]! - chunk.from;
+        chunk.stack.addChildren(i, deltas[i]!);
+        chunk.stack.setPosition(i, trueAbs[i]! - chunk.from);
       }
       m = mNext;
     }
@@ -693,8 +744,6 @@ export class Compiler {
   add(token: GrammarToken) {
     const last = this.packet.last;
     if (this._journal && last && !last.endsPure) {
-      // The token may join the packet's last chunk, which can be one the
-      // journal began with.
       this.journalContent(last);
     }
     const addedChunk = this.packet.add(token);
@@ -710,21 +759,32 @@ export class Compiler {
   }
 
   step(force = false) {
-    // Never compile the packet's final chunk unless forced: the parse may
-    // still be adding tokens to it. (The whole-construct matcher preserved
-    // this implicitly — its token batches always ended at pure boundaries,
-    // so a completed chunk always existed ahead of the compiler. The
-    // stepping tokenizer adds tokens one at a time, leaving the last chunk
-    // under construction until the next chunk begins.)
     const limit = force
       ? this.packet.chunks.length
       : this.packet.chunks.length - 1;
+    if (this.carried?.start === this.index) {
+      if (!force) {
+        return false;
+      }
+      const carried = this.carried;
+      this.carried = undefined;
+      if (this.canReplay(carried)) {
+        this.replay(carried);
+        return true;
+      }
+    }
     if (this.index < limit) {
-      const chunk = this.packet.chunks[this.index]!;
-      if (this._journal) {
-        this.journalStep(chunk);
+      const runEnd = this.runEnd(this.index, limit, force);
+      if (runEnd === RUN_PENDING) {
+        return false;
+      }
+      if (runEnd > this.index) {
+        this.stepRun(this.index, runEnd);
+        return true;
       }
 
+      const chunk = this.packet.chunks[this.index]!;
+      const treeBufferBefore = chunk.treeBuffer;
       const treeBuffer = chunk.tryForTreeBuffer();
       if (treeBuffer) {
         this.emitTreeBuffer(chunk, treeBuffer);
@@ -739,14 +799,179 @@ export class Compiler {
         }
       }
 
-      chunk.compilerNodeCount = this.nodeCount;
-      chunk.compilerReusedCount = this.reused.length;
-      chunk.compilerMaxTreeBufferLength = this.maxTreeBufferLength;
+      this.settleStep(
+        chunk,
+        this.nodeCount,
+        this.reused.length,
+        this.maxTreeBufferLength,
+        treeBufferBefore,
+      );
 
       this.index++;
       return true;
     }
     return false;
+  }
+
+  protected runScan?: {
+    chunks: Chunk[];
+    start: Chunk;
+    next: number;
+    counted: Chunk;
+    length: number;
+  };
+
+  protected cachedRun?: Chunk;
+
+  private runEnd(start: number, limit: number, force: boolean): number {
+    this.cachedRun = undefined;
+    const chunks = this.packet.chunks;
+    const first = chunks[start]!;
+    if (!first.startsPure || first.endsPure) {
+      return start;
+    }
+    const scan = this.runScan;
+    let next = start + 1;
+    let length = first.nodeCount * 4;
+    if (
+      scan &&
+      scan.chunks === chunks &&
+      scan.start === first &&
+      scan.next <= chunks.length &&
+      chunks[scan.next - 1] === scan.counted
+    ) {
+      next = scan.next;
+      length = scan.length;
+    } else {
+      const cachedEnd = cachedRunEnd(chunks, start);
+      if (cachedEnd >= 0 && cachedEnd < limit) {
+        this.cachedRun = first;
+        return cachedEnd;
+      }
+    }
+    const carried = this.carried;
+    this.runScan = undefined;
+    for (let i = next; i < chunks.length; i++) {
+      if (carried && i >= carried.appendedAt && i < carried.start) {
+        i = carried.start - 1;
+      }
+      const chunk = chunks[i]!;
+      if (chunk.startsPure) {
+        return start;
+      }
+      if (i >= limit) {
+        this.runScan = { chunks, start: first, next: i, counted: chunks[i - 1]!, length };
+        return RUN_PENDING;
+      }
+      length += chunk.nodeCount * 4;
+      if (chunk.endsPure) {
+        return chunk.stack.length === 0 && length > 0 ? i : start;
+      }
+    }
+    if (force) {
+      return start;
+    }
+    this.runScan = {
+      chunks,
+      start: first,
+      next: chunks.length,
+      counted: chunks[chunks.length - 1]!,
+      length,
+    };
+    return RUN_PENDING;
+  }
+
+  private stepRun(start: number, end: number) {
+    const chunks = this.packet.chunks;
+    const first = chunks[start]!;
+    const last = chunks[end]!;
+    const reused =
+      this.cachedRun === first ? first.run!.reused : runReused(chunks, start, end, this.editedRun);
+    this.cachedRun = undefined;
+    this.emitNode(this.reused.length, first.from, last.to, SpecialRecord.Reuse);
+    this.reused.push(reused);
+    for (let i = start; i < end; i++) {
+      const chunk = chunks[i]!;
+      if (
+        chunk.compilerNodeCount !== IN_RUN ||
+        chunk.compilerReusedCount !== IN_RUN ||
+        chunk.compilerMaxTreeBufferLength !== IN_RUN
+      ) {
+        this.settleStep(chunk, IN_RUN, IN_RUN, IN_RUN, chunk.treeBuffer);
+      }
+    }
+    this.settleStep(
+      last,
+      this.nodeCount,
+      this.reused.length,
+      this.maxTreeBufferLength,
+      last.treeBuffer,
+    );
+    this.index = end + 1;
+  }
+
+  private canReplay(carried: CarriedOutput): boolean {
+    const chunks = this.packet.chunks;
+    const end = this.index + carried.chunks.length - 1;
+    return (
+      chunks[this.index] === carried.chunks[0] &&
+      chunks[end] === carried.last &&
+      carried.last.version === carried.version
+    );
+  }
+
+  private replay(carried: CarriedOutput) {
+    const nodeDelta = this.nodeCount - carried.nodeCount;
+    const reusedDelta = this.reused.length - carried.reusedCount;
+    const from = carried.nodeCount * 4;
+    const to = carried.endNodeCount * 4;
+    const at = this.nodeCount * 4;
+    if (at + to - from > this.compiled.length) {
+      const old = this.compiled;
+      this.compiled = new Int32Array(at + to - from + COMPILER_ARRAY_INTERVAL);
+      this.compiled.set(old.subarray(0, at));
+    }
+    const compiled = this.compiled;
+    const before = carried.compiled;
+    for (let i = from, j = at; i < to; i += 4, j += 4) {
+      const size = before[i + 3]!;
+      compiled[j] = before[i]! + (size === SpecialRecord.Reuse ? reusedDelta : 0);
+      compiled[j + 1] = before[i + 1]! + carried.offset;
+      compiled[j + 2] = before[i + 2]! + carried.offset;
+      compiled[j + 3] = size;
+    }
+    this.nodeCount += (to - from) / 4;
+    for (let i = carried.reusedCount; i < carried.endReusedCount; i++) {
+      this.reused.push(carried.reused[i]!);
+    }
+    const chunks = carried.chunks;
+    const maxBefore = this._journal && new Int32Array(chunks.length);
+    for (let i = 0; i < chunks.length; i++) {
+      const chunk = chunks[i]!;
+      if (chunk.compilerNodeCount === IN_RUN) {
+        continue;
+      }
+      if (maxBefore) {
+        maxBefore[i] = chunk.compilerMaxTreeBufferLength;
+      }
+      chunk.compilerNodeCount += nodeDelta;
+      chunk.compilerReusedCount += reusedDelta;
+      chunk.compilerMaxTreeBufferLength = this.maxTreeBufferLength;
+    }
+    if (maxBefore) {
+      this._journal!.undo.push(() => {
+        for (let i = 0; i < chunks.length; i++) {
+          const chunk = chunks[i]!;
+          if (chunk.compilerNodeCount === IN_RUN) {
+            continue;
+          }
+          chunk.compilerNodeCount -= nodeDelta;
+          chunk.compilerReusedCount -= reusedDelta;
+          chunk.compilerMaxTreeBufferLength = maxBefore[i]!;
+        }
+      });
+    }
+    this.index += chunks.length;
   }
 
   private emitTreeBuffer(chunk: Chunk, treeBuffer: ITreeBuffer) {
@@ -762,7 +987,6 @@ export class Compiler {
       this.journalCompiled(idx);
     }
 
-    // we may need to resize the array
     if (idx + 4 > this.compiled.length) {
       const old = this.compiled;
       this.compiled = new Int32Array(old.length + COMPILER_ARRAY_INTERVAL);
@@ -784,27 +1008,23 @@ export class Compiler {
 
   finish(length: number): {
     cursor: FlatBufferCursor;
-    reused: ITreeBuffer[];
+    reused: ReusedNode[];
     maxBufferLength: number;
   } | null {
+    this.advanceFully();
+    this.releasePreviousParse();
+
     if (!this.packet.chunks.length) {
       return null;
     }
 
-    this.advanceFully();
-
     if (FINISH_INCOMPLETE_NODES) {
       const lastChunk = this.packet.last;
       if (lastChunk && lastChunk.stack.length > 0) {
-        // Pop a CLONE — the chunk (and its residual stack) is cached and
-        // may seed a future parse's inherit; draining it in place would
-        // corrupt that state.
         const stack = new CompileStack(lastChunk.stack);
         while (stack.length > 0) {
-          // emit an error token
           this.emitNode(NodeID.incomplete, length, length, 4);
 
-          // finish the last element in the stack
           const s = stack.pop()!;
           const node = s[0]!;
           const pos = s[1]!;
@@ -824,44 +1044,5 @@ export class Compiler {
       reused,
       maxBufferLength,
     };
-  }
-
-  compile(source: string) {
-    this.reset();
-    let pos = 0;
-    while (pos < source.length) {
-      const next = () => "";
-      const match = this.grammar.match(source, next, pos, pos);
-      let matchTokens: GrammarToken[] | null = null;
-      let matchLength = 0;
-      if (match) {
-        matchTokens = match.compile();
-        matchLength = match.length;
-      } else {
-        // if we didn't match, we'll advance to prevent getting stuck
-        matchTokens = [[NodeID.unrecognized, pos, pos + 1]];
-        matchLength = 1;
-      }
-      // console.log(
-      //   "full parse match",
-      //   matchTokens?.map((t) => [
-      //     this.grammar.nodeNames[t[0]!],
-      //     JSON.stringify(source.slice(t[1], t[2])),
-      //     t[3]?.map((o) => this.grammar.nodeNames[o]).join(","),
-      //     t[4]?.map((c) => this.grammar.nodeNames[c]).join(","),
-      //   ]),
-      //   JSON.stringify(source.slice(pos, pos + matchLength))
-      // );
-      for (let idx = 0; idx < matchTokens!.length; idx++) {
-        const token = matchTokens![idx]!;
-        this.packet.add(token);
-      }
-      pos += matchLength;
-    }
-    const result = this.finish(source.length);
-    if (result) {
-      return result;
-    }
-    return null;
   }
 }

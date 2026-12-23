@@ -1,0 +1,4 @@
+define style.panel {
+  position = "absolute"
+  font_size = "3.4cqh"
+}
