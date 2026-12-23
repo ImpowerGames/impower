@@ -26,6 +26,10 @@
     "STORY_TEXT_OUTSIDE_COMMENT": "(?:(?!{{STORY_COMMENT_START}})[^\\r\\n])",
     "STORY_TEXT_UNIT": "(?:{{CHOICE_PLAIN_INTERPOLATION}}|{{STORY_TEXT_OUTSIDE_COMMENT}})",
     "DIVERT_STRAY_CHARACTER": "(?:(?!{{TAG_START}}|{{COMMENT_START}}){{STORY_TEXT_UNIT}})",
+    "ARM_TEXT_END": "(?:{{WS}}*[|]|{{WS}}+{{ALTERNATOR_GLUE}}|{{WS}}*{{LUAU_NAME_START}}end(?:$|{{WS}})|{{WS}}*$)",
+    "ARM_CHARACTER": "(?:(?!{{ARM_TEXT_END}})[^\\r\\n])",
+    "ARM_BLOCK_COMMENT_CHARACTER": "(?:(?!{{ARM_TEXT_END}}){{BLOCK_COMMENT_CHARACTER}})",
+    "ARM_STRAY_CHARACTER": "(?:(?!{{WS}}*{{COMMENT_START}}|{{STORY_COMMENT_START}}){{ARM_CHARACTER}})",
     "DISPLAY_CHAIN_TEXT_BEFORE_TAG": "(?:{{CHOICE_PLAIN_INTERPOLATION}}|(?!{{STORY_COMMENT_START}}|{{TAG_START}}|{{CHOICE_PLAIN_INTERPOLATION}})[^\\r\\n])",
     "DISPLAY_CHAIN_TAG": "(?:{{TAG_START}}[^\\r\\n]*?)",
     "DISPLAY_CHAIN_TEXT": "(?:{{DISPLAY_CHAIN_TEXT_BEFORE_TAG}}*?{{DISPLAY_CHAIN_TAG}}?)",
@@ -1804,6 +1808,12 @@
           "include": "#DivertTarget"
         },
         {
+          "include": "#ArmLineComment"
+        },
+        {
+          "include": "#ArmBlockComment"
+        },
+        {
           "include": "#ExtraWhitespace"
         },
         {
@@ -1845,6 +1855,12 @@
           "include": "#DivertTarget"
         },
         {
+          "include": "#ArmLineComment"
+        },
+        {
+          "include": "#ArmBlockComment"
+        },
+        {
           "include": "#ExtraWhitespace"
         },
         {
@@ -1856,7 +1872,50 @@
     "ArmUnknown": {
       "tag": "invalid",
       "name": "invalid.illegal.unknown-statement.sd",
-      "match": "((?:(?!(?:[^\\S\\n\\r])*[|]|(?:[^\\S\\n\\r])+(?:(?<=^|(?:[^\\S\\n\\r]))[.][.](?=$|(?:[^\\S\\n\\r])))|(?:[^\\S\\n\\r])*(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)end(?:$|(?:[^\\S\\n\\r]))|(?:[^\\S\\n\\r])*$)[^\\r\\n])+)"
+      "match": "((?:(?!(?:[^\\S\\n\\r])*(?:[-][-])|(?:(?:[^\\S\\n\\r])*(?:[/][*])|(?:[^\\S\\n\\r])*(?:[/]{2}(?=$|(?:[^\\S\\n\\r])))))(?:(?!(?:(?:[^\\S\\n\\r])*[|]|(?:[^\\S\\n\\r])+(?:(?<=^|(?:[^\\S\\n\\r]))[.][.](?=$|(?:[^\\S\\n\\r])))|(?:[^\\S\\n\\r])*(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)end(?:$|(?:[^\\S\\n\\r]))|(?:[^\\S\\n\\r])*$))[^\\r\\n]))+)"
+    },
+    "ArmLineComment": {
+      "tag": "lineComment",
+      "name": "comment.line.sd",
+      "match": "((?:[^\\S\\n\\r])*)((?:[-][-])|(?:[/]{2}(?=$|(?:[^\\S\\n\\r]))))((?:(?!(?:(?:[^\\S\\n\\r])*[|]|(?:[^\\S\\n\\r])+(?:(?<=^|(?:[^\\S\\n\\r]))[.][.](?=$|(?:[^\\S\\n\\r])))|(?:[^\\S\\n\\r])*(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)end(?:$|(?:[^\\S\\n\\r]))|(?:[^\\S\\n\\r])*$))[^\\r\\n])*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        },
+        "2": {
+          "name": "punctuation.definition.comment.sd"
+        },
+        "3": {
+          "name": "comment.line.content.sd"
+        }
+      }
+    },
+    "ArmBlockComment": {
+      "tag": "blockComment",
+      "name": "comment.block.sd",
+      "match": "((?:[^\\S\\n\\r])*)((?:[/][*]))((?:(?!(?:(?:[^\\S\\n\\r])*[|]|(?:[^\\S\\n\\r])+(?:(?<=^|(?:[^\\S\\n\\r]))[.][.](?=$|(?:[^\\S\\n\\r])))|(?:[^\\S\\n\\r])*(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)end(?:$|(?:[^\\S\\n\\r]))|(?:[^\\S\\n\\r])*$))(?:[^*\\r\\n]|[*](?![/])))*)([*][/])?",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        },
+        "2": {
+          "name": "punctuation.definition.comment.begin.sd"
+        },
+        "3": {
+          "name": "comment.block.content.sd"
+        },
+        "4": {
+          "name": "punctuation.definition.comment.end.sd"
+        }
+      }
     },
     "ArmTag": {
       "tag": "docComment",

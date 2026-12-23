@@ -36,6 +36,21 @@ const LINES = [
   "+ [Go -> later] # tag",
 ];
 
+const ARM_LINES = [
+  "queue | -> later -- note | b end",
+  "queue | -> later // note | b end",
+  "queue | -> later /* note */ | b end",
+  "queue | -> later /* note | b end",
+  "queue | -> later /* note */ more | b end",
+  "queue | -> later !oops -- note | b end",
+  "queue | -> later !oops // note end",
+  "queue | -> later -> later -- note | b end",
+  "queue | -> later ! # tag | b end",
+  "x .. queue|-> later -- note|b .. z",
+  "x .. queue|-> later /* note */ .. z",
+  "x .. queue|-> later !oops -- note .. z",
+];
+
 const THREAD_LINES = [
   "<- later",
   "<- later -- note",
@@ -49,7 +64,7 @@ const THREAD_LINES = [
 ];
 
 describe("text after a divert on the same line", () => {
-  test.each([...LINES, ...THREAD_LINES])("%j scopes the same in both engines", async (line) => {
+  test.each([...LINES, ...ARM_LINES, ...THREAD_LINES])("%j scopes the same in both engines", async (line) => {
     const result = await compareEnginesFull(`${line}\n`);
     expect(
       result.divergences,

@@ -79,8 +79,14 @@ const onChoiceLine = (line: string) =>
   ["scene start", "  choose", `    ${line}`, "      Body.", "  then", "    After.", "  end", "end", ...TARGETS].join("\n");
 const CHOICE_LINE = 2;
 
+const onArmOfBlock = (line: string) =>
+  ["scene start", "  queue", "    | One.", `    ${line}`, "    | Three.", "  end", "end", ...TARGETS].join("\n");
+const ARM_LINE = 3;
+
 const place = (line: string) =>
-  line.startsWith("+") || line.startsWith("*")
+  line.startsWith("|")
+    ? { text: onArmOfBlock(line), at: ARM_LINE }
+    : line.startsWith("+") || line.startsWith("*")
     ? { text: onChoiceLine(line), at: CHOICE_LINE }
     : { text: onStoryLine(line), at: STORY_LINE };
 
@@ -181,6 +187,61 @@ describe("text after a divert's target is reported on that text", () => {
   test("an argument error and the text after the target are both reported", () => {
     const { text } = place("-> pair(1) oops");
     expect(cold(text).map((d) => d.text).sort()).toEqual(["-> pair(1)", "oops"]);
+  });
+});
+
+const ARM_FORMS = (arm: string) => [
+  `| ${arm}`,
+  `queue | One. | ${arm} | Three. end`,
+  `Go .. queue|One.|${arm}|Three. .. on.`,
+];
+
+describe("text after the target of a divert in an alternator's arm is reported on that text", () => {
+  test.each(
+    [
+      ["-> plain !oops", "!oops"],
+      ["-> plain ! oops", "! oops"],
+      ["-> plain oops", "oops"],
+      ["-> plain -> plain !oops", "!oops"],
+      ["-> plain -> plain oops", "oops"],
+      ["->-> plain !oops", "!oops"],
+      ["-> plain !oops -- note", "!oops"],
+      ["-> plain !oops // note", "!oops"],
+      ["-> plain !oops /* note */", "!oops"],
+      ["-> plain /* note */ !oops", "!oops"],
+      ["-> plain oops -- note", "oops"],
+    ].flatMap(([arm, text]) => ARM_FORMS(arm!).map((line) => [line, text!] as const)),
+  )("%j", (line, text) => {
+    expectReports(line, [
+      { message: `Unexpected \`${text}\` after this divert's target.`, text },
+    ]);
+  });
+
+  test.each(ARM_FORMS("-> pair(1)"))("%j has its argument error on the divert", (line) => {
+    expectReports(line, [{ message: TOO_FEW, text: "-> pair(1)" }]);
+  });
+
+  test.each(ARM_FORMS("-> ! oops"))("%j has the text after its arrow", (line) => {
+    expectReports(line, [
+      { message: "Unexpected `! oops` after this divert's arrow.", text: "! oops" },
+    ]);
+  });
+
+  test.each(
+    [
+      "-> plain",
+      "-> plain ->",
+      "-> load plain",
+      "-> plain # tag",
+      "-> plain -- note",
+      "-> plain // note",
+      "-> plain /* note */",
+      "-> plain -> plain -- note",
+      "-> plain -> plain // note",
+      "-> plain -> plain /* note */",
+    ].flatMap(ARM_FORMS),
+  )("%j reports nothing", (line) => {
+    expectReports(line, []);
   });
 });
 

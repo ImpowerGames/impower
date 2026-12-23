@@ -177,7 +177,12 @@ function reportExtraText(
   );
 }
 
-const STRAY_TEXT = nodeNameSet(["DivertTarget", "DivertUnknown", "DivertLoad"]);
+const STRAY_TEXT = nodeNameSet([
+  "DivertTarget",
+  "DivertUnknown",
+  "ArmUnknown",
+  "DivertLoad",
+]);
 const TUNNELS = nodeNameSet(["Tunnel", "ArmTunnel"]);
 
 function closesChoiceBracket(bracketEnd: SyntaxNode): boolean {
