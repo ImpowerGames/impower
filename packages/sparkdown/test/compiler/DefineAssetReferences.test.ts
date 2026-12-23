@@ -235,6 +235,7 @@ describe("asset references in define bodies", () => {
         "  (mask) = filteredimage.missing",
         "  shade =",
         "    image.missing",
+        '  ["cover"] = image.missing',
         "}",
       ],
       [asset("backdrop.png")],
@@ -243,6 +244,7 @@ describe("asset references in define bodies", () => {
       [3, "Cannot find image named `missing`"],
       [4, "Cannot find filteredimage named `missing`"],
       [6, "Cannot find image named `missing`"],
+      [7, "Cannot find image named `missing`"],
     ]);
   });
 

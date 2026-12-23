@@ -126,8 +126,11 @@ define animation.glow as show { }
   hover {
     not = color.gone4
     (border_color) = color.gone5
+    ["fill"] = color.gone6
   }
-  table = { in = framing.gone6, ["key"] = color.gone7 }
+  table = { in = framing.gone7, ["key"] = color.gone8 }
+  ["shade"] = color.gone9
+  ["shades"] = { color.gone10 }
 }
 `),
     ).toEqual([
@@ -136,8 +139,11 @@ define animation.glow as show { }
       "Cannot find color named `gone3`",
       "Cannot find color named `gone4`",
       "Cannot find color named `gone5`",
-      "Cannot find framing named `gone6`",
-      "Cannot find color named `gone7`",
+      "Cannot find color named `gone6`",
+      "Cannot find framing named `gone7`",
+      "Cannot find color named `gone8`",
+      "Cannot find color named `gone9`",
+      "Cannot find color named `gone10`",
     ]);
   });
 
