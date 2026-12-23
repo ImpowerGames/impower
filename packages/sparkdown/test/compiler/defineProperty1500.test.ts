@@ -194,6 +194,14 @@ describe("a define property whose key Luau cannot assign to reports every Luau e
     expect(errors(define(`  ${key} = print(1 2 3)\n`))).toEqual(official(`  ${"y".repeat(key.length)} = print(1 2 3)\n`));
   });
 
+  test("a mistake inside a computed key is reported beside the value's", () => {
+    for (const [key, at, token] of [["[1 +]", 6, "]"], ["[not]", 6, "]"], ["[f(1 +)]", 8, ")"], ["[{ a = 1 + }]", 13, "}"]] as const) {
+      const error = `1:${at}-1:${at + 1} Expected identifier when parsing expression, got '${token}'`;
+      expect(errors(define(`  ${key} = 3\n`)), key).toContain(error);
+      expect(errors(define(`  ${key} = print(1 2 3)\n`)), key).toEqual([error, ...official(`  ${"y".repeat(key.length)} = print(1 2 3)\n`)]);
+    }
+  });
+
   test("a hyphen in a config table's key is one error on the key, beside the table's other errors", () => {
     const name = "1:15-1:18 A name holds letters, digits and underscores, not hyphens: write `_` where this name has `-`.";
     const styled = (body: string) => define(body).replace("define X", "define style.s");

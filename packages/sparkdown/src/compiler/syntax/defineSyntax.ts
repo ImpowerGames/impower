@@ -313,7 +313,9 @@ export function loweredDefineStatementOf(node: SyntaxNodeLike | null, read: (fro
 
 export function loweredDefinePropertyOf(node: SyntaxNodeLike | null, read: (from: number, to: number) => string): SyntaxNodeLike | null {
   const start = defineReadingOf(node, read);
-  return start?.name === "LuauPropertyDefinition" && readsDefineProperty(start) ? start : null;
+  if (!node || start?.name !== "LuauPropertyDefinition" || !readsDefineProperty(start)) return null;
+  const content = findChildByName(start, "LuauPropertyDefinition_content");
+  return content && node.from < enclosedKeyEnd(content) ? null : start;
 }
 
 export function startsLuauStatement(property: SyntaxNodeLike): boolean {
