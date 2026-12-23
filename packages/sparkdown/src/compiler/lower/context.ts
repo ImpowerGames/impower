@@ -23,6 +23,7 @@ export interface LowerContext {
   lineNumber: (pos: number) => number;
   characterNumber: (pos: number) => number;
   filePath?: string;
+  isBuiltinsScript?: boolean;
   chunkFrom?: number;
   sparkleOwner?: string;
   sparkleInScreen?: boolean;

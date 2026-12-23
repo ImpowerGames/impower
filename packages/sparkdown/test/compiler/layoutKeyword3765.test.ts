@@ -201,6 +201,7 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
   ])("%s that the author names `view` holds what the author wrote and changes no layout", (_label, defines, held) => {
     const scene = "\nscene start\n  Hi.\nend\n";
     const plain = compileSeeded(scene);
+    expect(Object.values(plain.diagnostics ?? {}).flat()).toEqual([]);
     const program = compileSeeded(defines + scene);
     expect(messages(defines + scene)).toEqual([]);
     expect(program.context.view).toMatchObject(held);

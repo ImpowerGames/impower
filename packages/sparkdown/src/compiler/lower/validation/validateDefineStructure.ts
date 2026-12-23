@@ -177,8 +177,9 @@ function validateBraceDefine(
   const kindNode = header ? (getDescendent("LuauDefineKindName", header) ?? null) : null;
   const parentNode = header ? (getDescendent("LuauDefineParentName", header) ?? null) : null;
   const nameNode = header ? (getDescendent("LuauDefineName", header) ?? null) : null;
+  const wholeKindNode = kindNode || ctx.isBuiltinsScript ? null : nameNode;
   const kindError =
-    structKeywordKind(kindNode ?? nameNode, ctx, error) ?? structKeywordKind(parentNode, ctx, error);
+    structKeywordKind(kindNode ?? wholeKindNode, ctx, error) ?? structKeywordKind(parentNode, ctx, error);
   if (kindError) diagnostics.push(kindError);
   if (parentNode && !kindNode && nameNode) {
     diagnostics.push(
