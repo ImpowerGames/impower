@@ -55,7 +55,8 @@ sparkdown [0..341]
  │   │       │   │   │       └─ OptionalWhitespace [27..28]: " "
  │   │       │   │   ├─ LuauAlternatorSeparator_c4 [28..29]
  │   │       │   │   │   └─ LuauAlternatorKeyValue [28..29]
- │   │       │   │   │       └─ LuauAlternatorKeyValue_c1 [28..29]
+ │   │       │   │   │       ├─ LuauAlternatorKeyValue_c1 28
+ │   │       │   │   │       └─ LuauAlternatorKeyValue_c2 [28..29]
  │   │       │   │   │           └─ LuauNumericDecimal [28..29]
  │   │       │   │   │               ├─ LuauNumericDecimal_c1 [28..29]: "1"
  │   │       │   │   │               └─ LuauNumericDecimal_c2 29
@@ -95,24 +96,11 @@ sparkdown [0..341]
  │   │       │   │   │       └─ OptionalWhitespace [42..43]: " "
  │   │       │   │   ├─ LuauAlternatorSeparator_c4 [43..47]
  │   │       │   │   │   └─ LuauAlternatorKeyValue [43..47]
- │   │       │   │   │       └─ LuauAlternatorKeyValue_c1 [43..47]
- │   │       │   │   │           └─ LuauArithmeticOperation [43..47]
- │   │       │   │   │               ├─ LuauArithmeticOperation_begin 43
- │   │       │   │   │               │   └─ LuauArithmeticOperation_begin_c1 43
- │   │       │   │   │               ├─ LuauArithmeticOperation_content [43..47]
- │   │       │   │   │               │   ├─ LuauArithmeticOperator [43..44]
- │   │       │   │   │               │   │   ├─ LuauArithmeticOperator_begin [43..44]
- │   │       │   │   │               │   │   │   ├─ LuauArithmeticOperator_begin_c1 43
- │   │       │   │   │               │   │   │   │   └─ OptionalWhitespace 43
- │   │       │   │   │               │   │   │   ├─ LuauArithmeticOperator_begin_c2 [43..44]: "-"
- │   │       │   │   │               │   │   │   └─ LuauArithmeticOperator_begin_c3 44
- │   │       │   │   │               │   │   │       └─ LuauArithmeticOperator_begin_c3 44
- │   │       │   │   │               │   │   │           └─ OptionalWhitespace 44
- │   │       │   │   │               │   │   └─ LuauArithmeticOperator_end 44
- │   │       │   │   │               │   └─ LuauNumericDecimal [44..47]
- │   │       │   │   │               │       ├─ LuauNumericDecimal_c1 [44..47]: "1.5"
- │   │       │   │   │               │       └─ LuauNumericDecimal_c2 47
- │   │       │   │   │               └─ LuauArithmeticOperation_end 47
+ │   │       │   │   │       ├─ LuauAlternatorKeyValue_c1 [43..44]: "-"
+ │   │       │   │   │       └─ LuauAlternatorKeyValue_c2 [44..47]
+ │   │       │   │   │           └─ LuauNumericDecimal [44..47]
+ │   │       │   │   │               ├─ LuauNumericDecimal_c1 [44..47]: "1.5"
+ │   │       │   │   │               └─ LuauNumericDecimal_c2 47
  │   │       │   │   ├─ LuauAlternatorSeparator_c5 [47..48]
  │   │       │   │   │   └─ LuauAlternatorSeparator_c5 [47..48]
  │   │       │   │   │       └─ OptionalWhitespace [47..48]: " "
@@ -149,7 +137,8 @@ sparkdown [0..341]
  │   │       │   │   │       └─ OptionalWhitespace [61..62]: " "
  │   │       │   │   ├─ LuauAlternatorSeparator_c4 [62..74]
  │   │       │   │   │   └─ LuauAlternatorKeyValue [62..74]
- │   │       │   │   │       └─ LuauAlternatorKeyValue_c1 [62..74]
+ │   │       │   │   │       ├─ LuauAlternatorKeyValue_c1 62
+ │   │       │   │   │       └─ LuauAlternatorKeyValue_c2 [62..74]
  │   │       │   │   │           └─ LuauDoubleQuotedString [62..74]
  │   │       │   │   │               ├─ LuauDoubleQuotedString_begin [62..63]
  │   │       │   │   │               │   └─ LuauDoubleQuotedString_begin_c1 [62..63]
@@ -198,7 +187,8 @@ sparkdown [0..341]
  │   │       │   │   │       └─ OptionalWhitespace [90..91]: " "
  │   │       │   │   ├─ LuauAlternatorSeparator_c4 [91..95]
  │   │       │   │   │   └─ LuauAlternatorKeyValue [91..95]
- │   │       │   │   │       └─ LuauAlternatorKeyValue_c1 [91..95]
+ │   │       │   │   │       ├─ LuauAlternatorKeyValue_c1 91
+ │   │       │   │   │       └─ LuauAlternatorKeyValue_c2 [91..95]
  │   │       │   │   │           └─ LuauBoolean [91..95]
  │   │       │   │   │               ├─ LuauBoolean_c1 [91..95]: "true"
  │   │       │   │   │               └─ LuauBoolean_c2 95
@@ -775,7 +765,8 @@ sparkdown [0..341]
  │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [310..311]: " "
  │   │       │       │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c4 [311..314]
  │   │       │       │   │   │       │       │   │   │   └─ LuauAlternatorKeyValue [311..314]
- │   │       │       │   │   │       │       │   │   │       └─ LuauAlternatorKeyValue_c1 [311..314]
+ │   │       │       │   │   │       │       │   │   │       ├─ LuauAlternatorKeyValue_c1 311
+ │   │       │       │   │   │       │       │   │   │       └─ LuauAlternatorKeyValue_c2 [311..314]
  │   │       │       │   │   │       │       │   │   │           └─ LuauSingleQuotedString [311..314]
  │   │       │       │   │   │       │       │   │   │               ├─ LuauSingleQuotedString_begin [311..312]
  │   │       │       │   │   │       │       │   │   │               │   └─ LuauSingleQuotedString_begin_c1 [311..312]
@@ -807,7 +798,8 @@ sparkdown [0..341]
  │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [321..322]: " "
  │   │       │       │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c4 [322..326]
  │   │       │       │   │   │       │       │   │   │   └─ LuauAlternatorKeyValue [322..326]
- │   │       │       │   │   │       │       │   │   │       └─ LuauAlternatorKeyValue_c1 [322..326]
+ │   │       │       │   │   │       │       │   │   │       ├─ LuauAlternatorKeyValue_c1 322
+ │   │       │       │   │   │       │       │   │   │       └─ LuauAlternatorKeyValue_c2 [322..326]
  │   │       │       │   │   │       │       │   │   │           └─ LuauNumericHex [322..326]
  │   │       │       │   │   │       │       │   │   │               ├─ LuauNumericHex_c1 [322..326]: "0x10"
  │   │       │       │   │   │       │       │   │   │               └─ LuauNumericHex_c2 326

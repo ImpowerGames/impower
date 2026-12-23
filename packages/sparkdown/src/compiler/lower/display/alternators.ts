@@ -209,23 +209,14 @@ export interface AlternatorArm {
   body: ParsedObject[];
 }
 
-const KEY_VALUES: SparkdownNodeName[] = [
-  "LuauArithmeticOperation",
-  "LuauNumericDecimal",
-  "LuauNumericHex",
-  "LuauNumericBinary",
-  "LuauDoubleQuotedString",
-  "LuauSingleQuotedString",
-  "LuauBoolean",
-];
+const KEY_NUMBERS: SparkdownNodeName[] = ["LuauNumericDecimal", "LuauNumericHex", "LuauNumericBinary"];
 
 function readArmKey(separator: SyntaxNode, ctx: LowerContext): AlternatorKey | null {
   const keyValue = getDescendent("LuauAlternatorKeyValue", separator);
-  const value = keyValue ? getDescendent(KEY_VALUES, keyValue) : null;
-  if (value) {
+  if (keyValue) {
     return {
-      isNumber: isBareNumber(value),
-      lowerValue: () => lowerExpressionFromNodes([value], ctx, null),
+      isNumber: getDescendent(KEY_NUMBERS, keyValue) != null,
+      lowerValue: () => lowerExpressionFromNodes([keyValue], ctx, null),
     };
   }
   const name = getDescendent("LuauAlternatorAssignmentName", separator);

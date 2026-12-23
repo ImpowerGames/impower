@@ -494,7 +494,8 @@ variables:
   # lookaround: `LuauCompareOperation` reads the `==` after a value that is no
   # key (`| 1 == 1`).
   LUAU_ALTERNATOR_KEY: (?:{{LUAU_IDENTIFIER}}|{{LUAU_ALTERNATOR_KEY_VALUE}}(?={{WS}}*{{LUAU_SINGLE_EQUALS}}))
-  LUAU_ALTERNATOR_KEY_VALUE: (?:-?{{SCAN_LUAU_NUMBER}}|{{SCAN_LUAU_DOUBLE_QUOTED}}|{{SCAN_LUAU_SINGLE_QUOTED}}|{{BOOLEAN_WORD}}{{LUAU_NAME_END}})
+  LUAU_ALTERNATOR_KEY_VALUE: (?:-{{SCAN_LUAU_NUMBER}}|{{LUAU_ALTERNATOR_KEY_LITERAL}})
+  LUAU_ALTERNATOR_KEY_LITERAL: (?:{{SCAN_LUAU_NUMBER}}|{{SCAN_LUAU_DOUBLE_QUOTED}}|{{SCAN_LUAU_SINGLE_QUOTED}}|{{BOOLEAN_WORD}}{{LUAU_NAME_END}})
   # lookaround: `LuauAlternatorHead`'s end consumed the separator.
   LUAU_AFTER_HEAD_SEPARATOR: (?<={{LUAU_NAME_START_BEHIND}}end[|]{{WS}}*{{LUAU_ARM_KEY_BEHIND}}?)
   LUAU_ARM_KEY_BEHIND: (?:(?:{{LUAU_NAME_BEHIND}}|{{LUAU_ARM_KEY_VALUE_BEHIND}}){{WS}}*[=]{{WS}}*)
@@ -5538,11 +5539,13 @@ repository:
     match: ([-][>])
 
   LuauAlternatorKeyValue:
-    match: ({{LUAU_ALTERNATOR_KEY_VALUE}})
+    match: ([-])?({{LUAU_ALTERNATOR_KEY_LITERAL}})
     captures:
       1:
+        tag: arithmeticOperator
+        name: keyword.operator.arithmetic.luau
+      2:
         patterns:
-          - { include: "#LuauArithmeticOperation" }
           - { include: "#LuauNumber" }
           - { include: "#LuauDoubleQuotedString" }
           - { include: "#LuauSingleQuotedString" }
