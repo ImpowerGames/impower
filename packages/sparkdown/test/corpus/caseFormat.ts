@@ -164,7 +164,13 @@ export type Step =
   | { readonly op: "trackWrites"; readonly tracking: Tracking }
   | { readonly op: "takeWriteSummary" }
   | { readonly op: "trackChanges"; readonly tracking: Tracking }
-  | { readonly op: "callTracked"; readonly name: string; readonly args: readonly ArgumentStep[]; readonly as: string }
+  | {
+      readonly op: "callTracked";
+      readonly name: string;
+      readonly args: readonly ArgumentStep[];
+      readonly trapped?: boolean;
+      readonly as: string;
+    }
   | { readonly op: "textTracked"; readonly value: ArgumentStep }
   | { readonly op: "takeChanges"; readonly as: string }
   | { readonly op: "restoreChanges"; readonly changes: string };
