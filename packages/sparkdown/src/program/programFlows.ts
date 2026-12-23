@@ -35,6 +35,7 @@ import type { ProgramEmitter } from "./ProgramEmitter";
 import { parameterKinds } from "./ProgramFacts";
 import { Op } from "./ProgramInstructions";
 import { SymbolKind } from "./ProgramSymbols";
+import { bodyOfFunction, functionPartOf, writerOf } from "./functionStatement";
 
 export interface StatementRecord {
   uri: string;
@@ -314,25 +315,7 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
     visitFlow(flow, "");
   }
 
-  for (const flow of flows) {
-    const close = closes.get(flow);
-    if (close !== undefined && flow.kind === SymbolKind.Branch) {
-      flow.span = Math.max(0, close + 1 - flow.firstLine);
-      continue;
-    }
-    const after = close === undefined ? flow.firstLine : close + 1;
-    let end = input.lineCount(flow.uri);
-    for (const header of headerLines) {
-      if (
-        header.uri === flow.uri &&
-        header.line >= after &&
-        header.line < end
-      ) {
-        end = header.line;
-      }
-    }
-    flow.span = Math.max(0, end - flow.firstLine);
-  }
+  setFlowSpans(flows, closes, headerLines, (uri) => input.lineCount(uri));
   flows.push(...functionFlows);
 
   let current: { block: object; source: DeclarationSource } | undefined;
@@ -424,6 +407,33 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
   }
   out.declarations.push(...withoutBodiesOf(writes, globalFunctions));
   return out;
+};
+
+const setFlowSpans = (
+  flows: readonly FlowSource[],
+  closes: ReadonlyMap<FlowSource, number>,
+  headerLines: readonly { uri: string; line: number }[],
+  lineCount: (uri: string) => number,
+): void => {
+  for (const flow of flows) {
+    const close = closes.get(flow);
+    if (close !== undefined && flow.kind === SymbolKind.Branch) {
+      flow.span = Math.max(0, close + 1 - flow.firstLine);
+      continue;
+    }
+    const after = close === undefined ? flow.firstLine : close + 1;
+    let end = lineCount(flow.uri);
+    for (const header of headerLines) {
+      if (
+        header.uri === flow.uri &&
+        header.line >= after &&
+        header.line < end
+      ) {
+        end = header.line;
+      }
+    }
+    flow.span = Math.max(0, end - flow.firstLine);
+  }
 };
 
 interface WalkedPiece {
@@ -1103,36 +1113,6 @@ export const heldObjectsOf = (body: BodyShape): ParsedObject[] =>
 
 const isStoryFlow = (obj: ParsedObject): boolean =>
   obj instanceof FlowBase && obj.parent !== null && obj.parent === obj.story;
-
-const bodyOfFunction = (shape: StatementShape, flow: ParsedObject): BodyShape | undefined =>
-  shape.bodies.find((body) => functionOfBody.get(body) === flow);
-
-const functionPartOf = (
-  shape: StatementShape,
-  flow: ParsedObject,
-): StatementShape => {
-  const { body, from } = functionShapeOf.get(flow)!;
-  const later = shape.bodies.map((other) => other.headStart).filter((at) => at > from);
-  return { ...shape, from, to: Math.min(shape.to, ...later), bodies: [body] };
-};
-
-const writerOf = (
-  shape: StatementShape,
-  flow: ParsedObject,
-): StatementShape | undefined => {
-  for (const body of shape.bodies) {
-    for (const statement of body.statements) {
-      if (bodyOfFunction(statement, flow)) {
-        return statement;
-      }
-      const writer = writerOf(statement, flow);
-      if (writer) {
-        return writer;
-      }
-    }
-  }
-  return undefined;
-};
 
 const isDeclaration = (obj: ParsedObject): boolean =>
   (obj instanceof VariableAssignment && obj.isGlobalDeclaration) ||
