@@ -125,7 +125,7 @@ import {
   alternatorOptionStartAt,
 } from "./alternatorKeywordHelp";
 import { isViewVerb, VIEW_VERBS, ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
-import { viewDirectiveTargetNames } from "@impower/sparkdown/src/compiler/syntax";
+import { insideFlow, viewDirectiveTargetNames } from "@impower/sparkdown/src/compiler/syntax";
 import { VIEW_CONTROL_DESCRIPTIONS } from "./viewControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
 import {
@@ -194,9 +194,14 @@ const REPEAT_BLOCK_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LUAU_REPEAT_BLOCK_KEYWORDS || [];
 const RETURN_KEYWORDS = GRAMMAR_DEFINITION.variables.LUAU_RETURN_KEYWORDS || [];
 const MODULE_KEYWORDS = GRAMMAR_DEFINITION.variables.LUAU_MODULE_KEYWORDS || [];
-const GLOBAL_DECLARATION_KEYWORDS =
-  GRAMMAR_DEFINITION.variables.LUAU_GLOBAL_DECLARATION_KEYWORDS || [];
-const INTERFACE_DECLARATION_KEYWORDS = ["layout"];
+const DECLARATION_WORDS: string[] = GRAMMAR_DEFINITION.variables.LUAU_FILE_SPARKDOWN_WORDS || [];
+const DECLARATION_WORD_DESCRIPTIONS: Record<string, string> = {
+  define: "style, animation, theme, morph…",
+  store: "a variable kept in saves",
+  layout: "a piece of interface",
+  screen: "a group of layouts",
+  component: "a reusable part of a layout",
+};
 const LOCAL_DECLARATION_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LUAU_LOCAL_DECLARATION_KEYWORDS || [];
 const LUAU_KEYWORD_DESCRIPTIONS: Record<string, string> = {
@@ -3730,20 +3735,17 @@ const completionsAt = (
             contentNode,
             read,
           );
-          addTriggeredKeywordCompletions(
-            completions,
-            "declare",
-            GLOBAL_DECLARATION_KEYWORDS,
-            contentNode,
-            read,
-          );
-          addTriggeredKeywordCompletions(
-            completions,
-            "declare",
-            INTERFACE_DECLARATION_KEYWORDS,
-            contentNode,
-            read,
-          );
+          if (!insideFlow(rootLevelNode.node)) {
+            for (const word of DECLARATION_WORDS) {
+              addTriggeredKeywordCompletions(
+                completions,
+                DECLARATION_WORD_DESCRIPTIONS[word] ?? "declare",
+                [word],
+                contentNode,
+                read,
+              );
+            }
+          }
         }
       }
       return buildCompletions();
