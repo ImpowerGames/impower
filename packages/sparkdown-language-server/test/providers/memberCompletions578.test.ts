@@ -1004,3 +1004,72 @@ describe("a defined asset that is only part of a style-like define's value (I-57
     }
   });
 });
+
+describe("a global named like an asset kind that holds a define (I-578)", () => {
+  const kinds = ["image", "audio", "font", "video", "layeredimage", "filteredimage"];
+  const defines =
+    'define character.ALICE {\n  name = "Alice"\n}\ndefine weapon {\n  power = 1\n}\ndefine weapon.sword {\n  length = 4\n}\ndefine image.hero {\n  width = 10\n}\n';
+  const program = compileProject(defines);
+  const inStyle = (value: string) => `define style.card {\n  color = ${value}\n}\n`;
+  const inMethod = (value: string) => `define card {\n  go()\n    return ${value}\n  end\n}\n`;
+  const offered = (store: string, place: string) => labelsAt(defines + store + place, { program }).sort();
+
+  test.each(kinds)("offers the inherited fields and the defines of a kind for %s", (kind) => {
+    for (const place of [(value: string) => inStyle(`rgb(${value})`), inMethod]) {
+      const instance = offered(`store ${kind} = new character.ALICE()\n`, place(`${kind}.@1`));
+      expect(instance).toEqual(expect.arrayContaining(["aliases", "avatar", "name"]));
+      const group = offered(`store ${kind} = weapon\n`, place(`${kind}.@1`));
+      expect(group).toEqual(expect.arrayContaining(["power", "sword"]));
+      const nested = offered(`store ${kind} = { sub = new character.ALICE() }\n`, place(`${kind}.sub.@1`));
+      expect(nested).toEqual(["aliases", "avatar", "name"]);
+    }
+  });
+
+  test("a defined asset offers its own and its built-in fields in a style too", () => {
+    expect(offered("", inStyle("image.hero.@1"))).toEqual(["data", "src", "width"]);
+    expect(offered("", inMethod("image.hero.@1"))).toEqual(["data", "src", "width"]);
+    expect(offered("", inStyle("rgb(image.@1)"))).toEqual([]);
+  });
+});
+
+describe("a member on the line after its dot or colon (I-578)", () => {
+  const HERO = "store hero = { hp = 10, go = function() end }\nstore score = 1\n";
+  const inMain = (body: string) => `${HERO}function main()\n  ${body}\nend\n`;
+
+  test.each([
+    ["a field", inMain("return hero.\n    h@1"), ["go", "hp"]],
+    ["a field not yet typed", inMain("return hero.\n    @1"), ["go", "hp"]],
+    ["a method", inMain("hero:\n    g@1()"), ["go"]],
+    ["an argument", inMain("foo(hero.\n    h@1)"), ["go", "hp"]],
+    ["a table's field", inMain("local t = {\n    a = hero.\n      h@1\n  }"), ["go", "hp"]],
+    ["a define's method", `${HERO}define card {\n  go()\n    return hero.\n      h@1\n  end\n}\n`, ["go", "hp"]],
+  ])("is offered for %s", (_name, source, expected) => {
+    expect(members(source)).toEqual(expected);
+  });
+
+  test.each([
+    ["a keyword that ends the block", inMain("hero.").replace("\nend", "\ne@1nd")],
+    ["a type", inMain("local n:\n    h@1")],
+    ["the story line after a marked statement", `${HERO}scene s\n  & x = hero.\n  h@1\nend\n`],
+    ["the line after a store", `${HERO}store x = hero.\n  h@1\n`],
+    ["the next field of a define", `${HERO}define card {\n  x = hero.\n  h@1\n}\n`],
+    ["the next field of a style", `${HERO}define style.card {\n  color = hero.\n  h@1\n}\n`],
+  ])("is not read for %s", (_name, source) => {
+    expect(members(source)).not.toContain("hp");
+  });
+
+  test("is offered in a Luau file outside any function", () => {
+    const uri = "file:///proj/lib.luau";
+    const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
+    const text = "local hero = { hp = 10 }\nreturn hero.\n  h";
+    documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
+    const document = documents.get(uri)!;
+    const scripts = getAnnotatedScripts(uri, { [uri]: 1 }, {
+      document: (each: string) => documents.get(each),
+      annotations: (each: string) => documents.annotations(each),
+      tree: (each: string) => documents.tree(each),
+    });
+    const items = getCompletions(document, documents.tree(uri), scripts, undefined, undefined, document.positionAt(text.length), undefined);
+    expect((items ?? []).map((item) => item.label)).toEqual(["hp"]);
+  });
+});

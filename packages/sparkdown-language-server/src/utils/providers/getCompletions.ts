@@ -1843,9 +1843,9 @@ const addFrontMatterValueCompletions = (
   }
 };
 
-const addWrittenMembers = (completions: Map<string, CompletionItem>, members: MemberCompletions | undefined) => {
+const addFieldMembers = (completions: Map<string, CompletionItem>, members: MemberCompletions | undefined) => {
   for (const member of members?.items ?? []) {
-    if (members?.written?.has(member.label) && !completions.has(member.label)) completions.set(member.label, member);
+    if (members?.fieldNames?.has(member.label) && !completions.has(member.label)) completions.set(member.label, member);
   }
 };
 
@@ -1861,7 +1861,7 @@ const addAssetMembers = (
     const path = `${members.globalPath}.${members.typed}`;
     addStructAccessPathCompletions(completions, program, path, path.length);
   }
-  addWrittenMembers(completions, members);
+  addFieldMembers(completions, members);
 };
 
 const isWithinSection = (scopePath: string, path: string) =>
@@ -2292,7 +2292,7 @@ const completionsAt = (
       DEFINE_VALUE_REFERENCE.test(read(configValue!.typedFrom, documentCursorOffset)) &&
       read(documentCursorOffset, Math.max(documentCursorOffset, configValue!.to)).trim() === "";
     if (wholeValue) addAssetMembers(completions, program, configValueMembers);
-    else addWrittenMembers(completions, configValueMembers);
+    else addFieldMembers(completions, configValueMembers);
   } else {
     for (const member of configValueMembers?.items ?? []) completions.set(member.label, member);
   }
@@ -3280,6 +3280,7 @@ const completionsAt = (
       ? entryCursor.entryText
       : braceEntryAt(tree, documentCursorOffset, document.offsetAt({ line: position.line, character: 0 }), read);
     const keying =
+      !(members && isInDefineMethod(leftStack)) &&
       !entryInsideValue(entryBefore) &&
       !insideElementValue(tree, documentCursorOffset);
     const parenKey = leftStack.some((node) => node.name === "LuauDefine")

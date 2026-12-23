@@ -1,5 +1,6 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import {
+  ASSET_TYPES,
   assignmentValues,
   containerValueNodes,
   defineKindNode,
@@ -12,6 +13,7 @@ import {
   isDefineMemberContent,
   isDefineMethodCall,
   isExplicitRuleName,
+  isLuauFile,
   isTrivia,
   LOCAL_SCOPE_NODES,
   LocalBindings,
@@ -58,7 +60,7 @@ export interface MemberCompletions {
   globalName?: string;
   globalPath?: string;
   typed?: string;
-  written?: ReadonlySet<string>;
+  fieldNames?: ReadonlySet<string>;
 }
 
 interface Script {
@@ -87,7 +89,7 @@ const MAX_PLACES = 256;
 
 const FUNCTION: LuauValueShape = { kind: "function" };
 
-const MEMBER_BEFORE = /([.:])[ \t]*([A-Za-z_0-9]*)$/;
+const MEMBER_BEFORE = /([.:])\s*([A-Za-z_0-9]*)$/;
 
 const WORD_AFTER = /^[A-Za-z_0-9]*/;
 
@@ -104,6 +106,10 @@ const ESCAPED_IN_QUOTES = /[\\{}\r\n]/;
 const READS_ONLY: ReadonlySet<string> = nodeNameSet(["LuauParenthetical", "LuauTypeofFunction", "LuauFunctionBody"]);
 
 const CLOSED_SCOPES: ReadonlySet<string> = new Set(["LuauFunctionDefinition", "LuauDefine"]);
+
+const FUNCTIONS: ReadonlySet<string> = new Set(["LuauFunctionDefinition", "LuauMethodDefinition"]);
+
+const ASSET_KINDS: ReadonlySet<string> = new Set(ASSET_TYPES);
 
 const CONTINUES: ReadonlySet<string> = nodeNameSet([
   "LuauChainedPropertyAccess",
@@ -233,7 +239,15 @@ const quotedIndexSite = (tree: Tree, offset: number, read: Read): MemberSite | n
   };
 };
 
-const memberSiteAt = (tree: Tree, offset: number, read: Read): MemberSite | null => {
+const continuesOnNextLine = (operator: SyntaxNode, offset: number, luauFile: boolean): boolean => {
+  for (let node: SyntaxNode | null = operator; node; node = node.parent) {
+    if (FUNCTIONS.has(node.name)) return node.to >= offset;
+    if (EXPLICIT.has(node.name) || node.name === "LuauDefine") return false;
+  }
+  return luauFile;
+};
+
+const memberSiteAt = (tree: Tree, offset: number, read: Read, luauFile: boolean): MemberSite | null => {
   const quoted = quotedIndexSite(tree, offset, read);
   if (quoted) return quoted;
   if (stringPartNodeAt(tree, offset)?.part === "text") return null;
@@ -242,12 +256,10 @@ const memberSiteAt = (tree: Tree, offset: number, read: Read): MemberSite | null
   const operatorFrom = offset - member[0].length;
   const operator = tree.resolveInner(operatorFrom, 1);
   if (operator.from !== operatorFrom || !readsMember(operator)) return null;
-  return {
-    receiver: readReceiver(tree, operatorFrom, read),
-    operator: member[1] as "." | ":",
-    from: offset - member[2]!.length,
-    to: offset + WORD_AFTER.exec(read(offset, offset + 256))![0].length,
-  };
+  const from = offset - member[2]!.length;
+  const to = offset + WORD_AFTER.exec(read(offset, offset + 256))![0].length;
+  if (member[0].includes("\n") && (RESERVED.has(read(from, to)) || !continuesOnNextLine(operator, offset, luauFile))) return null;
+  return { receiver: readReceiver(tree, operatorFrom, read), operator: member[1] as "." | ":", from, to };
 };
 
 const holdsAssignment = (node: SyntaxNode | null, step: "prevSibling" | "nextSibling"): boolean => {
@@ -284,6 +296,7 @@ class MemberReader {
   private readonly writes = new Map<string, PlacedWrite[]>();
   private readonly script: Script | undefined;
   private readonly written = new Set<string>();
+  private readonly named = new Set<string>();
 
   constructor(
     scripts: Iterable<AnnotatedScript>,
@@ -306,8 +319,8 @@ class MemberReader {
     return this.fields;
   }
 
-  writtenFields(): ReadonlySet<string> {
-    return this.written;
+  fieldNames(): ReadonlySet<string> {
+    return this.named;
   }
 
   receiverIsLocal(): boolean {
@@ -472,7 +485,7 @@ class MemberReader {
             this.collect({ ...define.parent, keys: [...define.parent.keys, ...keys] }, true);
           }
         } else if (startsWith(target, place.keys) && !(inherited && define)) {
-          if (define) this.add(target[depth]!, "data", false);
+          if (define) this.add(target[depth]!, "data", false, this.holdsAssets(place));
           else this.collectAssigned(target[depth]!, target.length === depth + 1, value);
         }
       }
@@ -501,19 +514,25 @@ class MemberReader {
     }
   }
 
-  private collectContext({ name, keys }: Place, inherited: boolean) {
+  private collectContext(place: Place, inherited: boolean) {
+    const { name, keys } = place;
     const entries = this.context?.[name];
     const defaults = entries?.["$default"];
     for (const root of inherited && keys.length === 0 ? [defaults] : [entries, defaults]) {
       let value = root;
       for (const key of keys) value = value != null && typeof value === "object" ? value[key] : undefined;
       if (value == null || typeof value !== "object" || Array.isArray(value)) continue;
-      for (const key of Object.keys(value)) if (!key.startsWith("$")) this.add(key, "data", false);
+      for (const key of Object.keys(value)) if (!key.startsWith("$")) this.add(key, "data", false, this.holdsAssets(place));
     }
   }
 
-  private add(key: string, field: Field, written = true) {
+  private holdsAssets({ name, binding, keys }: Place): boolean {
+    return binding === null && keys.length === 0 && ASSET_KINDS.has(name);
+  }
+
+  private add(key: string, field: Field, written = true, asset = false) {
     if (written) this.written.add(key);
+    if (!asset) this.named.add(key);
     const known = this.fields.get(key);
     if (known === undefined || field === "function" || (known === "data" && field === "unknown")) this.fields.set(key, field);
   }
@@ -532,7 +551,7 @@ export const getMemberCompletions = (
   program: SparkProgram | undefined,
   offset: number,
 ): MemberCompletions | undefined => {
-  const site = memberSiteAt(tree, offset, (from, to) => document.read(from, to));
+  const site = memberSiteAt(tree, offset, (from, to) => document.read(from, to), isLuauFile(document.uri));
   if (!site) return undefined;
   if (!site.receiver) return { items: [] };
   const range = document.range(site.from, site.to);
@@ -550,5 +569,5 @@ export const getMemberCompletions = (
   const globalPath =
     site.operator === "." && globalName !== undefined ? [globalName, ...site.receiver.keys].join(".") : undefined;
   const typed = offset < site.to ? undefined : document.read(site.from, offset);
-  return { items, globalName, globalPath, typed, written: reader.writtenFields() };
+  return { items, globalName, globalPath, typed, fieldNames: reader.fieldNames() };
 };
