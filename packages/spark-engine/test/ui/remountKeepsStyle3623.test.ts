@@ -15,7 +15,7 @@ const SOURCE = `define config.ui {
 
 store flag = true
 
-view main {
+layout main {
   title {
     text
   }
@@ -127,7 +127,7 @@ define character.BUNNY {
 
 store flag = true
 
-view main {
+layout main {
   thread {
     stream {
       template.dialogue.bubble {
@@ -161,7 +161,7 @@ define character.BUNNY {
 
 store flag = true
 
-view main {
+layout main {
   thread {
     if flag then
       stream {

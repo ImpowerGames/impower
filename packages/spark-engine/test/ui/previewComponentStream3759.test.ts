@@ -61,7 +61,7 @@ ${`${opening}${lines.trim()}`
 end
 `;
 
-const view = (body: string, name = "phone") => `view ${name} {
+const view = (body: string, name = "phone") => `layout ${name} {
   ${body}
 }`;
 

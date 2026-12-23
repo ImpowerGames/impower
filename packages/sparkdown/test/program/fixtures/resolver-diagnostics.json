@@ -540,8 +540,8 @@
   "fallback": null,
   "diagnostics": []
  },
- "newlines/external-fallback.sd": {
-  "fallback": "external",
+ "newlines/function-call-condition.sd": {
+  "fallback": null,
   "diagnostics": []
  },
  "newlines/newline-at-start-of-multiline-conditional.sd": {

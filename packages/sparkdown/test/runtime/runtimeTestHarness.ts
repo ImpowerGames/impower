@@ -199,6 +199,27 @@ export function runToEnd(story: { ContinueMaximally(): string }): string {
   return story.ContinueMaximally();
 }
 
+export function playPicking(
+  story: {
+    readonly currentChoices: readonly { readonly text: string }[];
+    ContinueMaximally(): string;
+    ChooseChoiceIndex(index: number): void;
+  },
+  picks: readonly number[],
+): { shown: string[]; menus: string[][] } {
+  const shown = [story.ContinueMaximally()];
+  const menus: string[][] = [];
+  for (const pick of picks) {
+    menus.push(story.currentChoices.map((choice) => choice.text));
+    story.ChooseChoiceIndex(pick);
+    shown.push(story.ContinueMaximally());
+  }
+  if (story.currentChoices.length > 0) {
+    menus.push(story.currentChoices.map((choice) => choice.text));
+  }
+  return { shown, menus };
+}
+
 export function continueShowedSomething(story: {
   readonly continueShowedSomething: boolean;
 }): boolean {

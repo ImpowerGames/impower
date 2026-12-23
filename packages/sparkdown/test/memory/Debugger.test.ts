@@ -30,6 +30,45 @@ const HURT = lines(
   "end",
 );
 
+const CALLED_BACK = lines(
+  "store t = {2, 1}",
+  "store held = nil",
+  "store n = 0",
+  "",
+  "function less(a, b)",
+  "  return a < b",
+  "end",
+  "",
+  "function warned(k)",
+  "  if k == 0 then",
+  "    return 0",
+  "  end",
+  "  table.sort(t, function(a, b)",
+  "    if k == 2 then",
+  "      local joined = __unjoined()",
+  "      warned(1)",
+  "      local missing = nil",
+  "      return missing.name",
+  "    end",
+  "    return a < b",
+  "  end)",
+  "  n = n + 1",
+  "  return n",
+  "end",
+  "",
+  "scene start",
+  "  First.",
+  "  & held = table.sort",
+  "  & held(t, less)",
+  "  & held = less",
+  "  & held(1, 2)",
+  "  Held.",
+  "  & local joined = __unjoined()",
+  "  & warned(2)",
+  "  Never.",
+  "end",
+);
+
 const LOCAL_LEFT = "main.sd:5:3";
 const ASSIGN_HEALTH = "main.sd:6:3";
 const RETURN_LEFT = "main.sd:7:3";
@@ -134,5 +173,31 @@ describe("a debugged run", () => {
     expect(executed.indexOf(ASSIGN_HEALTH)).toBeGreaterThan(executed.indexOf(LOCAL_LEFT));
     expect(executed.indexOf(RETURN_LEFT)).toBeGreaterThan(executed.indexOf(ASSIGN_HEALTH));
     expect(logged.beatAddresses!.length).toBeGreaterThan(0);
+    expect(logged.instructionStarts!.executed).toEqual(executed.map((_, index) => index));
+  });
+
+  test("divides what a run executed by the story's own instructions, whether a call through a variable reaches the library or the script", (context) => {
+    const story = memoryStory(CALLED_BACK, context);
+    story.perform({ op: "run" });
+    const { executed, instructionStarts } = story.perform({ op: "run", options: { recordExecuted: true } });
+    const starts = instructionStarts!.executed;
+    const inLess = executed!.flatMap((position, index) => (position.startsWith("main.sd:6:") ? [index] : []));
+    const own = inLess.filter((index) => starts.includes(index));
+    expect(own.length).toBeGreaterThan(0);
+    expect(own.length).toBeLessThan(inLess.length);
+    expect(own).toEqual(inLess.slice(-own.length));
+  });
+
+  test("keeps a callback that calls its own function again in one instruction, and says which instruction warned", (context) => {
+    const story = memoryStory(CALLED_BACK, context);
+    story.perform({ op: "run" });
+    story.perform({ op: "run" });
+    const { executed, instructionStarts, diagnostics } = story.perform({ op: "run", options: { recordExecuted: true } });
+    const last = instructionStarts!.executed.at(-1)!;
+    expect(executed![last]).toMatch(/^main\.sd:13:/);
+    expect(executed!.slice(last)).toContain("main.sd:22:3");
+    expect(diagnostics.map(({ severity }) => severity)).toEqual(["warning", "warning", "error"]);
+    expect(instructionStarts!.diagnostics.at(-1)).toBe(1);
+    expect(instructionStarts!.diagnostics[0]).toBe(0);
   });
 });

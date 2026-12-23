@@ -27,6 +27,8 @@ export interface ConnectionConfig {
   >;
 }
 
+export type SendMessage = (message: Message, transfer?: ArrayBuffer[]) => void;
+
 export class Connection {
   protected _send?: (message: Message, transfer?: ArrayBuffer[]) => void;
 
@@ -73,7 +75,7 @@ export class Connection {
     return this._epoch;
   }
 
-  connectOutput(onSend: (message: Message, transfer?: ArrayBuffer[]) => void) {
+  connectOutput(onSend: SendMessage) {
     this._send = onSend;
     this._page += 1;
   }

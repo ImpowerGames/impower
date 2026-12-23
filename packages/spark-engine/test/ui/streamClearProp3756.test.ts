@@ -20,7 +20,7 @@ const PLAIN = "template.dialogue.bubble { text }";
 const REPLIES = `template.dialogue.incoming #variant=receive { text }
     template.dialogue.outgoing #variant=send #add=after { text }`;
 
-const phone = (props: string, templates = PLAIN, beside = "") => `view phone {
+const phone = (props: string, templates = PLAIN, beside = "") => `layout phone {
   stream.thread ${props} {
     ${templates}
   }
@@ -287,7 +287,7 @@ describe("`#clear`, `#replace=run` and `#carry` together (I-3756)", () => {
   test("two streams of one view that take different lines: each marked `#clear` empties at a line only the other takes", async () => {
     const h = await play(
       script(
-        `view phone {
+        `layout phone {
   stream.left #clear #carry=1 { template.dialogue.bubble #speaker=MIA { text } }
   stream.right { template.dialogue.bubble #speaker=SAM { text } }
 }
@@ -306,7 +306,7 @@ describe("`#clear`, `#replace=run` and `#carry` together (I-3756)", () => {
   test("in a gathered run, the emptied stream keeps the room of its lines still to come", async () => {
     const h = await play(
       script(
-        `view phone {
+        `layout phone {
   stream.left #advance=auto #pause=0.2s #replace=run #clear { template.dialogue.bubble #speaker=MIA { text } }
   stream.right #advance=auto #pause=0.2s { template.dialogue.bubble #speaker=SAM #add=after { text } }
 }

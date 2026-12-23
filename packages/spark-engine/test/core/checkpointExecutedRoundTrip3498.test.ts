@@ -52,7 +52,7 @@ const instructionAddresses = (root: ProgramRoot): number[] => {
 };
 
 const answers = (game: Game, addresses: readonly number[]) => {
-  const executed = (game as any)._runtimeState.pathsExecutedThisFrame;
+  const executed = (game as any)._runner._runtimeState.pathsExecutedThisFrame;
   return addresses.map((address) => executed.has(address));
 };
 

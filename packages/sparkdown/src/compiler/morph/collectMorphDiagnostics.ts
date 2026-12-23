@@ -1,6 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { SourceSpan } from "../lower/define/structSource";
 import type { VariableLookup } from "../syntax/contextEntries";
+import { IGNORED_LIST_FIELD_CODE, KEYFRAMES_MIXED_CODE } from "../types/diagnosticTypes";
 import type { MorphProgramChannel } from "../../morph/types";
 import { bindMorph, morphImages, morphLooks, type MorphBinding } from "./bindMorph";
 import { isChangeMorph } from "./morphSchema";
@@ -43,8 +44,15 @@ interface CheckedMorph {
 
 export type MorphCheckMemo = Map<string, CheckedMorph>;
 
+export interface WithdrawnDiagnostic {
+  uri: string;
+  from: number;
+  to: number;
+  code: string;
+}
+
 export interface MorphCheckOptions {
-  withdrawn?: { uri: string; from: number; to: number }[];
+  withdrawn?: WithdrawnDiagnostic[];
   lookup?: VariableLookup;
   memo?: { previous: MorphCheckMemo | undefined; next: MorphCheckMemo };
   checked?: (uri: string, evaluated: boolean) => void;
@@ -257,14 +265,23 @@ function buildEvaluatedMorphInputs(
   };
 }
 
+function withdrawnFromChangeMorph(morph: WrittenMorph, unread: boolean): WithdrawnDiagnostic[] {
+  const keyframes = morph.own.struct["keyframes"];
+  const source = keyframes && typeof keyframes === "object" ? morph.own.sources.get(keyframes) : undefined;
+  const at = ({ from, to }: SourceSpan, code: string) => ({ uri: morph.uri, from, to, code });
+  return [
+    ...(source?.mixed?.reported ? [at(source.mixed.span, KEYFRAMES_MIXED_CODE)] : []),
+    ...(unread ? [] : (source?.ignored ?? []).map((span) => at(span, IGNORED_LIST_FIELD_CODE))),
+  ];
+}
+
 function checkSingleMorph(state: MorphRunState, morph: WrittenMorph): void {
   const { withdrawn, memo, checked } = state.options;
   const ancestors = morph.name ? morphAncestorsThrough(contextMorphLookups(state.context, state.written, state.parents), morph.name) : [];
   const effective = effectiveMorph(state.base, ancestors, morph.own.struct, state.inherit);
-  const ownKeyframes = morph.own.struct["keyframes"];
-  const mixed = Array.isArray(ownKeyframes) ? morph.own.sources.get(ownKeyframes)?.mixed : undefined;
-  if (mixed?.reported && isChangeMorph(effective)) withdrawn?.push({ uri: morph.uri, from: mixed.span.from, to: mixed.span.to });
-  if (morph.unread || ancestors.some((layer) => layer.written && state.writtenBodies.get(layer.struct)?.unread)) {
+  const unread = morph.unread || ancestors.some((layer) => layer.written && state.writtenBodies.get(layer.struct)?.unread);
+  if (isChangeMorph(effective)) withdrawn?.push(...withdrawnFromChangeMorph(morph, unread));
+  if (unread) {
     state.unchecked.add(morph.name);
     if (morph.own.issues.length > 0) state.result.set(morph.uri, [...(state.result.get(morph.uri) ?? []), ...morph.own.issues]);
     checked?.(morph.uri, false);
