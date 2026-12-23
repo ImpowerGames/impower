@@ -1,4 +1,5 @@
 import type { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
+import type { DefinitionLayerByName } from "../types/definitionTypes";
 import type { SourceMetadata } from "../types/Error";
 import type { InkDiagnostic } from "../types/diagnosticTypes";
 import type { LoweringRead } from "./context";
@@ -23,6 +24,7 @@ export interface CompiledBlock {
   context?: {
     [type: string]: { [name: string]: any };
   };
+  definitionLayers?: DefinitionLayerByName;
   sparkle?: {
     views?: { [name: string]: any };
     screens?: { [name: string]: any };

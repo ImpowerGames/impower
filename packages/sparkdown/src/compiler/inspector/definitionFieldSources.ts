@@ -5,7 +5,7 @@ import { AstExprCall, AstExprConstantBool, AstExprConstantNumber, AstExprConstan
 import { LuauDocumentCache, readLuauExpressionAfter, readLuauTrivia } from "../typecheck/bridge/readLuauAst";
 import { findWithin } from "../syntax/declarations";
 import { formatFieldNumber } from "../diagnostics/messageFormatting";
-import { isLuauName, RESERVED, luauNumberText, quoteLuauString } from "../syntax/ruleNames";
+import { luauKeyText, luauNumberText, quoteLuauString } from "../syntax/ruleNames";
 import { readPropertyKey } from "./definitionDeclarationAt";
 import { defineBody, defineMemberContent } from "../syntax/defineSyntax";
 
@@ -165,7 +165,11 @@ function listBlockValue(document: DiagnosticDocument, block: SyntaxNode, content
   return { kind: "list", open: block.from, close: block.to - 1, entries };
 }
 
+const propertyStart = (property: SyntaxNode): number =>
+  findWithin(property, "LuauPropertyDefinition_begin_c1")?.to ?? property.from;
+
 const BLOCK_TRIVIA = new Set([
+  "LuauDefineOpenMark",
   "Newline",
   "ExtraWhitespace",
   "Whitespace",
@@ -183,10 +187,9 @@ function propertyEntry(document: DiagnosticDocument, property: SyntaxNode, cache
   if (blockAssignment) {
     const block = blockAssignment.getChild("LuauDefineBlockAssignment_content")?.getChild("LuauDefineBlock");
     if (!key || !block) return undefined;
-    const begin = property.getChild("LuauPropertyDefinition_begin");
     return {
       key,
-      from: begin ? begin.to : property.from,
+      from: propertyStart(property),
       to: block.to,
       valueFrom: block.from,
       valueTo: block.to,
@@ -202,8 +205,7 @@ function propertyEntry(document: DiagnosticDocument, property: SyntaxNode, cache
   while (valueTo > operator.to && /\s/.test(text[valueTo - 1]!)) valueTo -= 1;
   let valueFrom = operator.to;
   while (valueFrom < valueTo && /\s/.test(text[valueFrom]!)) valueFrom += 1;
-  const begin = property.getChild("LuauPropertyDefinition_begin");
-  const from = begin ? begin.to : property.from;
+  const from = propertyStart(property);
   const { expr, errors } = readLuauExpressionAfter(valueFrom, text, valueTo, cache);
   const value: Value = errors.length ? { kind: "expression" } : readValue(document, expr, valueFrom, valueTo, cache);
   return { key, from, to: valueTo, valueFrom, valueTo, value };
@@ -281,7 +283,7 @@ function writtenText(value: FieldSetValue): string {
   if (typeof value === "string") return quoteLuauString(value);
   const entries = isList(value)
     ? value.map(writtenText)
-    : Object.entries(value).map(([key, item]) => `${keyText(key)} = ${writtenText(item)}`);
+    : Object.entries(value).map(([key, item]) => `${luauKeyText(key)} = ${writtenText(item)}`);
   return entries.length ? `{ ${entries.join(", ")} }` : "{}";
 }
 
@@ -300,12 +302,9 @@ function blockText(value: FieldSetValue, indent: string): string {
   if (isList(value)) return holdsRecords(value) ? multilineText(value, indent) : writtenText(value);
   if (!isRecord(value) || !holdsRecords(value)) return writtenText(value);
   const inner = `${indent}  `;
-  const entries = Object.entries(value).map(([key, item]) => `${inner}${keyText(key)} = ${blockText(item, inner)}`);
+  const entries = Object.entries(value).map(([key, item]) => `${inner}${luauKeyText(key)} = ${blockText(item, inner)}`);
   return `{\n${entries.join(",\n")}\n${indent}}`;
 }
-
-const keyText = (key: string) =>
-  isLuauName(key) && !RESERVED.has(key) ? key : `[${quoteLuauString(key)}]`;
 
 const isList = (value: FieldSetValue): value is readonly FieldSetValue[] => Array.isArray(value);
 

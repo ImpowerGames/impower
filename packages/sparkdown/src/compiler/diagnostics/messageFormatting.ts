@@ -34,10 +34,13 @@ export const closeMatchData = (
   measured?: () => void,
 ): CloseMatchData | undefined => {
   const match = closeMatch(name, candidates, measured);
-  return match === undefined
-    ? undefined
-    : { closeMatch: { name, match }, expect: name };
+  return match === undefined ? undefined : closeMatchDataOf(name, match);
 };
+
+export const closeMatchDataOf = (name: string, match: string): CloseMatchData => ({
+  closeMatch: { name, match },
+  expect: name,
+});
 
 export const closeMatchOf = (
   data: unknown,
