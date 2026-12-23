@@ -262,8 +262,9 @@ describe("a header cut or split after any of its words", () => {
       for (const [name, place] of Object.entries(PLACES)) {
         const whole = inPlace(place, [header]);
 
-        if (rest && !OPERATOR_BEFORE_INNER_LOOP.test(`${name} ${words[cut - 1]}`)) {
-          test(`\`${header}\` cut after \`${first}\`, ${name}`, () => {
+        if (rest) {
+          const [run, issue] = OPERATOR_BEFORE_INNER_LOOP.test(`${name} ${words[cut - 1]}`) ? [test.skip, " (impower-internal#3991)"] : [test, ""];
+          run(`\`${header}\` cut after \`${first}\`, ${name}${issue}`, () => {
             const text = inPlace(place, [first]);
             expect(blockOfEachEnd(text)).toEqual(blockOfEachEnd(whole));
             expect(syntaxErrors(text).sort()).toEqual([...officialErrorsInReportOrder(text)].sort());
