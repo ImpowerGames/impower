@@ -8,6 +8,7 @@ import {
 } from "../../documents/stylePictureProp";
 import { firstDescendant, hasAncestorNamed } from "../../syntax/cstTraversal";
 import { findExplicitChild, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
+import { SPARKLE_EVENTS } from "../../syntax/sparkleEvents";
 import { isStyleProperty } from "../../syntax/styleProperties";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
 
@@ -16,21 +17,6 @@ import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule, NodeView, Outcome, ScriptPlace } from "../contracts";
 import { documentOrStatementReader, statementReader } from "../viewReader";
 import { validationDiagnostic } from "./validationOutcome";
-
-const VALID_SPARKLE_EVENTS = new Set([
-  "click", "mousedown", "mouseenter", "mouseleave", "mousemove", "mouseout",
-  "mouseover", "mouseup",
-  "pointercancel", "pointerdown", "pointerenter", "pointerleave", "pointermove",
-  "pointerout", "pointerover", "pointerup", "gotpointercapture",
-  "lostpointercapture",
-  "touchcancel", "touchend", "touchmove", "touchstart",
-  "drag", "dragend", "dragenter", "dragleave", "dragover", "dragstart", "drop",
-  "wheel",
-  "scroll", "scrollend",
-  "input", "change",
-  "keydown", "keyup", "keypress",
-  "focus", "focusin", "focusout", "blur",
-]);
 
 const TREE_LINE_FORM =
   "A line in a layout, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`).";
@@ -173,7 +159,7 @@ export const SPARKLE_PROP_SYNTAX: LocalSyntaxRule = {
     if (inPlainDefineKey(node, statementReader(node))) return [];
     if (node.name === "EventAttributeName") {
       const name = node.text().trim();
-      if (!name || VALID_SPARKLE_EVENTS.has(name)) return [];
+      if (!name || SPARKLE_EVENTS.has(name)) return [];
       return [
         validationDiagnostic(
           `Unrecognized event \`@${name}\` — Sparkle dispatches a fixed set of events, so this handler never fires\n> e.g. \`@click\`, \`@input\`, \`@change\`, \`@keydown\``,
