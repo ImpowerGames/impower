@@ -155,7 +155,7 @@ export function readsLineVarargs(
   read: (from: number, to: number) => string,
   builtinTypes: NameSet | undefined,
 ): boolean {
-  if (!isInVarargFunction(node)) return false;
+  if (!isInVarargFunction(node) || configDefineBodyKindAround(node, read)) return false;
   let define: SyntaxNodeLike | null = node;
   while (define && define.name !== "LuauDefine") define = define.parent;
   const header = define ? defineHeader(define) : null;

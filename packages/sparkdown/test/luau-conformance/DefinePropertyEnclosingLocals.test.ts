@@ -303,9 +303,9 @@ describe("a property of a define written in a function", () => {
       "define thing {",
       "  (key) = v",
       "}",
-      "return thing[key] or thing.key",
+      'return tostring(thing[key]) .. " " .. thing.key',
     ]);
-    expect(run(source, context)).toEqual(got("Got 7."));
+    expect(run(source, context)).toEqual(got("Got nil 7."));
   });
 
   test("reads a local for a define of a kind", (context) => {

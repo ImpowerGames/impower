@@ -107,6 +107,17 @@ describe("a `...` with no values to read", () => {
   });
 
   test.each<[string, string, string]>([
+    ["a value", "color = ...", DEFINE_VARARGS],
+    ["a computed key", "[...] = 1", DEFINE_VARARGS],
+    ["a table", "color = {...}", "`...` opens a block, not a table."],
+  ])("%s of a style is reported in a function that takes `...` without the builtins too", (_name, property, message) => {
+    const compiler = compilerOf(["function f(...)", "  define style.kit {", `    ${property}`, "  }", "end", ""].join("\n"));
+    compiler.configure({ useBuiltinsPrelude: false });
+    const found = reportsOf(compiler.compile({ textDocument: { uri: URI } }).program).map(([, , text]) => text);
+    expect(found.filter((text) => text.includes("`...`"))).toEqual([expect.stringContaining(message)]);
+  });
+
+  test.each<[string, string, string]>([
     ["a property", "define character.kit {\n  name = {...}\n}\n", "1:10-1:13"],
     ["a property in a function that takes `...`", "function f(...)\n  define character.kit {\n    name = {...}\n  }\nend\n", "2:12-2:15"],
     ["a style's property", "define style.kit {\n  color = {...}\n}\n", "1:11-1:14"],
