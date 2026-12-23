@@ -187,6 +187,9 @@ export class VariableReference extends Expression {
     if (this.name === "_G" && this.unresolvedMember === null) {
       return;
     }
+    if (isStdLibFunctionName(this.name) && this.unresolvedMember === null) {
+      return;
+    }
     if (this.readsVarargs) {
       if (!this.isInLuauDocument() && !this.isInStartupValue()) {
         this.Error(OUTSIDE_VARARG_MESSAGE, this.diagnosticSource, false, this, {
