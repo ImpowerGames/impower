@@ -20,7 +20,7 @@ import {
   untilKeywordOf,
 } from "../../syntax/storyBlocks";
 import { luauReportsOpenBlockAt } from "../../typecheck/bridge/LuauUnitNodes";
-import type { InkDiagnostic } from "../../types/diagnosticTypes";
+import { UNCLOSED_BLOCK_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
@@ -49,6 +49,7 @@ function report(
   if (!line) return;
   diagnostics.push({
     message,
+    code: UNCLOSED_BLOCK_CODE,
     severity: ErrorType.Error,
     source: makeSource(line.from, line.to, ctx),
   });

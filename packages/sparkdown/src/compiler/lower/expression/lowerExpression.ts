@@ -75,7 +75,8 @@ import { type SparkdownNodeName } from "../../types/documentTypes";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
 import { buildDebugMetadata, stampDebugMetadata } from "../weave/debugMetadata";
-import { syntheticId, VARARGS_LOCAL_NAME } from "../luau/functionBindings";
+import { syntheticId } from "../luau/functionBindings";
+import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { lowerDivertPath } from "../weave/diverts";
 import {
   enclosingNode,
