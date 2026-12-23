@@ -108,10 +108,8 @@ function createValidationContext(decl: MorphDeclaration, issues: MorphIssue[]): 
   return { decl, driven, edges, start, push, src, keySpan, valueSpan, lineSpan, writtenAsVariable, checkFields, checkPolicy, checkPartner };
 }
 
-export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
-  const issues: MorphIssue[] = [...decl.own.issues];
-  const ctx = createValidationContext(decl, issues);
-  const own = decl.own.struct;
+function validateOwnBody(ctx: MorphValidationContext): void {
+  const own = ctx.decl.own.struct;
   ctx.checkFields(own, "root");
   ctx.checkPolicy(own);
   validateOwnLayers(ctx);
@@ -122,6 +120,18 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
   validateOwnPaints(ctx);
   validateOwnConditions(ctx);
   validateOwnRest(ctx);
+}
+
+export function validateMorphDefaults(decl: MorphDeclaration): MorphIssue[] {
+  const issues: MorphIssue[] = [...decl.own.issues];
+  validateOwnBody(createValidationContext(decl, issues));
+  return issues;
+}
+
+export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
+  const issues: MorphIssue[] = [...decl.own.issues];
+  const ctx = createValidationContext(decl, issues);
+  validateOwnBody(ctx);
   validateInheritedRest(ctx);
   validateEffectiveKeyframes(ctx);
   validateEffectiveBlendMethods(ctx);

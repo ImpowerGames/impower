@@ -587,6 +587,29 @@ describe("a definition inside a function is checked too (I-411)", () => {
   });
 });
 
+describe("types in `override` and `replace` (I-411)", () => {
+  const TARGETS = 'define item {\n  worth = 1\n  name = ""\n}\ndefine item.coin {\n  worth = 2\n}\n';
+  const amended = (header: string, worth: string, name: string) =>
+    `${TARGETS}${header} {\n  worth${worth} = 3\n  name${name} = "Gold"\n}\n`;
+  const HEADERS = ["override item.coin", "replace item.coin", "override item"];
+
+  test.each(HEADERS)("`%s` checks the values it gives", (header) => {
+    expect(problems(amended(header, ": string", ": string"))).toEqual([mismatch("8:18-8:19", "string", "number")]);
+    expect(problems(amended(header, ": number", ": string"))).toEqual([]);
+  });
+
+  test.each(HEADERS)("`%s` gives the same definitions as without the types", (header) => {
+    const listed = (program: ReturnType<typeof compile>) =>
+      programContent(program.chunks).filter((line) => /^ +\d+: /.test(line));
+    const plain = compile(amended(header, "", ""));
+    const typed = compile(amended(header, ": number", ": string"));
+    const before = compile(TARGETS);
+    expect(plain.context).not.toEqual(before.context);
+    expect(typed.context).toEqual(plain.context);
+    expect(listed(typed)).toEqual(listed(plain));
+  });
+});
+
 describe("modes (I-411)", () => {
   const WRONG = define("name: string = 5", "stats {", "  ...: number", '  str = "x"', "}");
   const CODE = "local count: number = \"x\"\n";

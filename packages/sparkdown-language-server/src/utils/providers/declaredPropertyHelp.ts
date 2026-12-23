@@ -1,3 +1,4 @@
+import { readDefine } from "@impower/sparkdown/src/compiler/lower";
 import { type SparkdownCompilerConfig, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import {
   definedValue,
@@ -60,13 +61,13 @@ export const typedOpenMark = (entryBefore: string): string | undefined => TYPED_
 export const openMarkCompletions = (
   program: SparkProgram | undefined,
   config: SparkdownCompilerConfig | undefined,
-  { type, name }: { type: string; name: string },
+  { type, name, amends }: { type: string; name: string; amends?: boolean },
   path: readonly string[],
   range: Range,
 ): CompletionItem[] => {
   const view = finishedProgramView(program, { definitions: config?.definitions });
   if (!takesMarks(type) || isRecursiveType(view, type)) return [];
-  const { open, listed } = knownDefinitionProperties(view, type, name, path);
+  const { open, listed } = knownDefinitionProperties(view, type, name, path, amends);
   if (open || listed) return [];
   return [
     {
@@ -80,6 +81,29 @@ export const openMarkCompletions = (
   ];
 };
 
+export const writtenKeysAt = (
+  tree: Tree,
+  offset: number,
+  path: readonly string[],
+  read: (from: number, to: number) => string,
+): string[] => {
+  const define = getStack<SparkdownNodeName>(tree, offset, -1).find((node) => node.name === "LuauDefine");
+  if (!define) return [];
+  let { fields } = readDefine(define.node, read);
+  for (const segment of path) {
+    const inner = fields.find((field) =>
+      field.kind === "item"
+        ? segment === "0" && field.value.span.from <= offset && offset <= field.value.span.to
+        : field.kind === "field" && field.key === segment,
+    );
+    if (!inner || inner.kind === "pending" || inner.value.kind !== "table") return [];
+    ({ fields } = inner.value);
+  }
+  return fields.flatMap((field) =>
+    field.kind === "field" && !(field.keySpan.from <= offset && offset <= field.keySpan.to) ? [field.key] : [],
+  );
+};
+
 const NAMING_A_NEW_PROPERTY = /(?:^|[\s{;,])declare[ \t]+(?:(?:store|local|const|read|write)[ \t]+)*[\w-]*$/;
 
 export const isNamingNewProperty = (lineBefore: string): boolean => NAMING_A_NEW_PROPERTY.test(lineBefore);
@@ -88,18 +112,18 @@ export const addDeclaredPropertyCompletions = (
   completions: Map<string, CompletionItem>,
   program: SparkProgram | undefined,
   config: SparkdownCompilerConfig | undefined,
-  { type, name }: { type: string; name: string },
+  { type, name, amends }: { type: string; name: string; amends?: boolean },
   path: readonly string[],
   textAfterCursor: string,
   mayDeclare: boolean,
 ): void => {
-  if (name === "$default") return;
+  if (name === "$default" && !amends) return;
   const view = finishedProgramView(program, { definitions: config?.definitions });
   if (isRecursiveType(view, type)) return;
-  const known = knownDefinitionProperties(view, type, name, path);
+  const known = knownDefinitionProperties(view, type, name, path, amends);
   if (!known.described) return;
   for (const { key, ownedHere } of known.properties) {
-    if (ownedHere || completions.has(key)) continue;
+    if ((ownedHere && !amends) || completions.has(key)) continue;
     const value = definedValue(view, type, name, [...path, key]);
     completions.set(key, {
       ...structPropertyCompletion(key, isStructContainer(value), textAfterCursor, " = "),

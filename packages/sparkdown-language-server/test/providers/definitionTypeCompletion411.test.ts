@@ -68,6 +68,10 @@ describe("type names complete after `:` in a definition (I-411)", () => {
     expect(labelsAt(`${ALIASES}function make()\n  define hero {\n    mood: @1\n  }\nend\n`).sort()).toEqual(TYPES);
   });
 
+  it.each(["override hero.ann", "replace hero.ann", "override hero"])("in `%s`", (header) => {
+    expect(labelsAt(`${ALIASES}define hero.ann {\n  mood = 1\n}\n${header} {\n  mood: @1\n}\n`).sort()).toEqual(TYPES);
+  });
+
   it("not in a style, where a type does nothing", () => {
     expect(labelsAt(`${ALIASES}define style.big {\n  color: @1\n}\n`)).toEqual([]);
   });

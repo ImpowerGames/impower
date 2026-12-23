@@ -4,7 +4,6 @@ import { declaredGlobalNames, lintBuiltinNames, PRELUDE_PROVIDER } from "./compi
 import { CompileSessionTracker } from "./CompileSessionTracker";
 import { buildDefinesContext, readProgramDefine } from "./context/buildContextFromStory";
 import { IncrementalContextBuilder } from "./context/IncrementalContextBuilder";
-import { inheritDefaults } from "./context/inheritDefaults";
 import { profile } from "./diagnostics/profile";
 import { DefinitionInspectorService, type DefinitionInspection } from "./inspector/DefinitionInspectorService";
 import { ProgramMaterializer } from "./materialize/ProgramMaterializer";
@@ -14,6 +13,7 @@ import { RemovedCompilerFileMessage, SelectedCompilerDocumentMessage, type AddCo
 import { StoryAssembler } from "./story/StoryAssembler";
 import { StoryChunkBuilder } from "./story/StoryChunkBuilder";
 import { getContextEntry } from "./syntax/contextEntries";
+import { inheritDefaults } from "./syntax/inheritDefaults";
 import type { SparkdownCompilerConfig } from "./types/configTypes";
 import { SYNTH_TYPE, type DefinitionEditResult, type InspectDefinitionResponse, type InspectSynthParams, type InspectSynthResponse, type TypedDefinitionResolver } from "./types/inspectionTypes";
 import type { SparkProgram } from "./types/programTypes";
@@ -120,6 +120,7 @@ export class SparkdownCompiler {
     return removed;
   }
 
+  writtenDefinitions() { return this._context.written(); }
   isProgramOutdated(): boolean { return this._session.isProgramOutdated(this.documents); }
   registerDefinitionInspection(type: string, inspection: DefinitionInspection): () => void { return this._inspector.registerInspection(type, inspection); }
   inspectDefinition(params: InspectDefinitionParams, programs: Iterable<SparkProgram>, resolve: TypedDefinitionResolver): InspectDefinitionResponse { return this._inspector.inspectDefinition(params, programs, resolve); }
@@ -204,8 +205,7 @@ export class SparkdownCompiler {
       commit,
       story: assembly.story,
       compileThrew: assembly.compileThrew,
-      contextContributions: assembly.contributions.context,
-      definitionLayers: assembly.contributions.definitionLayers,
+      contributions: assembly.contributions,
       structDefinitions: assembly.state.structDefinitions,
       flowAssetAccum: assembly.flowAssetAccum,
       capturedFlowUris: assembly.capturedSceneAssets?.flows,
