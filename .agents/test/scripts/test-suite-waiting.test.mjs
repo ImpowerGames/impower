@@ -274,23 +274,27 @@ test("a memory reading that fails when the turn comes refuses the run at once", 
 
 test("a run whose turn comes before it has a waiting row writes one before it leaves the guard", async () => {
   const peer = { pid: 4051001, start: "639335993000051001" }, dead = { pid: 4051002, start: "639335993000051002" };
-  for (const [reason, name, content] of [["guard", "guard.json", { owner: peer }],
-    ["unknown reservation", "reservation.json", { version: 2, token: "run-1", owner: dead, run: "run 1", pool: "writer", slot: 1, phase: "launching" }]]) {
-    const root = store(`no-row-behind-${name}`), base = { ...options(root), identify: pid => pid === own.pid ? own : pid === peer.pid ? peer : null }, reasons = [];
+  const rename = fs.renameSync;
+  for (const [reasons, name, content] of [[["guard"], "guard.json", { owner: peer }], [["guard", "reservation files"], "guard.json", { owner: peer }],
+    [["unknown reservation"], "reservation.json", { version: 2, token: "run-1", owner: dead, run: "run 1", pool: "writer", slot: 1, phase: "launching" }]]) {
+    const root = store(`no-row-behind-${reasons.join("-").replaceAll(" ", "-")}`), base = { ...options(root), identify: pid => pid === own.pid ? own : pid === peer.pid ? peer : null }, waits = [];
     const rows = () => fs.readdirSync(root).filter(entry => entry.startsWith("waiting-")).map(entry => read(path.join(root, entry)).run);
     fs.writeFileSync(path.join(root, name), JSON.stringify(content));
-    let readings = 0;
-    const admitted = await withReservationClock(() => acquireWaiting("next run", { ...base, waitMs: 60000, guardWaitMs: 200,
-      memory: () => {
-        if (++readings === 2) {
-          assert.deepEqual(rows(), ["next run"]);
-          assert.throws(() => acquire("run without a wait", base), /Queued behind the writer run next run/);
-        }
-        return 64000;
-      },
-      onWait: row => { reasons.push(row.waiting);fs.unlinkSync(path.join(root, name)); } }));
-    assert.deepEqual({ reasons, readings, rows: rows() }, { reasons: [reason], readings: 2, rows: [] });
-    admitted.release();
+    let readings = 0, refusals = reasons.filter(reason => reason === "reservation files").length;
+    fs.renameSync = (from, to) => { if (path.basename(to).startsWith("waiting-") && refusals-- > 0) throw Object.assign(new Error("rename EPERM"), { code: "EPERM" });return rename(from, to); };
+    try {
+      const admitted = await withReservationClock(() => acquireWaiting("next run", { ...base, waitMs: 60000, guardWaitMs: 200,
+        memory: () => {
+          if (++readings === 2) {
+            assert.deepEqual(rows(), ["next run"]);
+            assert.throws(() => acquire("run without a wait", base), /Queued behind the writer run next run/);
+          }
+          return 64000;
+        },
+        onWait: row => { waits.push(row.waiting);fs.rmSync(path.join(root, name), { force: true }); } }));
+      assert.deepEqual({ waits, readings, rows: rows() }, { waits: reasons, readings: 2, rows: [] });
+      admitted.release();
+    } finally { fs.renameSync = rename; }
   }
 });
 

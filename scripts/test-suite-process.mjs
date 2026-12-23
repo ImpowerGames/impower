@@ -865,8 +865,9 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = q
     const preferred = admissible.filter(row => row.pool !== last?.pool);
     const next = (preferred.length ? preferred : admissible)[0];
     if (next && (!mine || next.token !== mine.token)) throw blocked("queue", `Queued behind the ${next.pool} run ${next.run}`);
+    if (carried) publishRow();
     if (waiting) waiting.turn = true;
-    if (carried) { publishRow();return null; }
+    if (carried) return null;
     if (freeMb < requiredMb) throw blocked("memory", `Free memory ${freeMb} MB is below the ${requiredMb} MB required for admission`);
     if (countForeign()) throw blocked("vitest processes", `Vitest processes already running: ${foreign.join(", ")}`);
     const index = Array.from({ length: slots }, (_, at) => at + 1).find(at => !holders.some(holder => holder.index === at));
