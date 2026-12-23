@@ -134,6 +134,13 @@ describe("a define that writes one block twice (I-3963)", () => {
     expect(repeatsOf("morph", `  keyframes {\n    (from) { offset = 0, offset = 1 }\n  }`)).toEqual([]);
   });
 
+  it("reports a morph entry's second `offset` number when an `offset` group is written before them", () => {
+    const body = `  keyframes {
+    { offset { state = "on" }, offset = 0, offset = 1 }
+  }`;
+    expect(repeatsOf("morph", body)).toEqual([once("3:44-50", "offset")]);
+  });
+
   it("reports an `offset` written twice in a list entry, and in any animation keyframe", () => {
     const entry = `  keyframes {
     { offset = 0, offset = 1 }
