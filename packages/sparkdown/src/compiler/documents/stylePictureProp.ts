@@ -193,10 +193,23 @@ export const readImageElementContent = (
 
 const SPARKLE_HOSTS = new Set(["LuauView", "LuauComponent", "LuauScreen"]);
 
-const continuedElement = (continuation: SyntaxNode, owners: ContinuationOwners): SyntaxNode | null => {
-  let host = continuation.parent;
+const sparkleHostBody = (node: SyntaxNode): SyntaxNode | null => {
+  let host = node.parent;
   while (host && !SPARKLE_HOSTS.has(host.name)) host = host.parent;
-  const body = host ? childNamed(host, `${host.name}_content`) : null;
+  return host ? childNamed(host, `${host.name}_content`) : null;
+};
+
+export const elementLines = (element: SyntaxNode): SyntaxNode[] => {
+  const body = sparkleHostBody(element);
+  const continuations = body ? joinSparkleContinuations(body).continuations.get(element.from) : undefined;
+  return [element, ...(continuations ?? [])];
+};
+
+export const continuedElement = (
+  continuation: SyntaxNode,
+  owners: ContinuationOwners = new Map(),
+): SyntaxNode | null => {
+  const body = sparkleHostBody(continuation);
   if (!body) return null;
   let byLine = owners.get(body.from);
   if (!byLine) {
