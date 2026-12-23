@@ -493,13 +493,13 @@ test("a release looks up a run that has held the guard for 1.5 of the release's 
   const [first, second, third, reused, ended, gone] = [1, 2, 3, 4, 5, 6].map(index => ({ pid: 4046000 + index, start: `63933599300004600${index}` }));
   const before = { pid: own.pid, start: "639335993000046007" }, machine = new Map(), guard = "guard.json", claim = "guard-recovery.json", rename = fs.renameSync;
   start(machine, first, second, third);
-  for (const { pid } of [reused, ended]) machine.set(pid, anotherStart);
+  machine.set(ended.pid, anotherStart);
   const cases = {
     "a guard held for a second": { events: [[0, guard, first], [1000, guard]], took: 1000 },
     "a guard held for four seconds": { events: [[0, guard, first], [4000, guard]], took: 4000, asked: [[first, 1500]] },
     "a guard that passes from run to run": { events: [[0, guard, first], [1000, guard, second], [2000, guard, third], [3000, guard]], took: 3000 },
     "a guard that passes to a run that ends": { events: [[0, guard, first], [1700, guard, reused]], took: 3200, asked: [[first, 1500], [reused, 3200]], setAside: [reused] },
-    "a guard whose owner another run is judging": { events: [[0, guard, first], [0, claim, second], [1000, claim], [4000, guard]], took: 4000, asked: [[first, 2500]] },
+    "a guard whose owner another run is judging": { events: [[0, guard, first], [0, claim, second], [2000, claim], [4000, guard]], took: 4000, asked: [[first, 3500]] },
     "a wait of one second": { events: [[0, guard, reused]], waitMs: 1000, took: 300, asked: [[reused, 300]], setAside: [reused] },
     "a guard that cannot be set aside at once": { events: [[0, guard, reused]], refusals: 1, took: 1500, asked: [[reused, 1500]], setAside: [reused] },
     "a run that is gone": { events: [[0, guard, gone], [0, claim, gone]], took: 0, setAside: [gone] },
@@ -520,6 +520,9 @@ test("a release looks up a run that has held the guard for 1.5 of the release's 
       exists: pid => { happen();return pid === own.pid || machine.has(pid); },
       identify: pid => { if (pid === own.pid) return own;lookups.push([pid, performance.now() - began]);return lookUp(machine, pid); },
     });
+    start(machine, reused);
+    identify(reused.pid);
+    machine.set(reused.pid, anotherStart);
     identify(ended.pid, ended);
     const holder = acquire("holder", { ...options(root), identify, guardWaitMs: waitMs });
     fs.renameSync = (...files) => { if (refused++ < refusals) throw Object.assign(new Error("rename EPERM"), { code: "EPERM" });return rename(...files); };
