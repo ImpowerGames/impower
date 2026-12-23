@@ -31,6 +31,7 @@ import {
   getStreamEntryStateHover,
   getTemplatedElementHover,
 } from "./streamElementHelp";
+import { getBuiltinElementHover } from "./builtinElementHelp";
 import { getAlternatorKeywordHover } from "./alternatorKeywordHelp";
 import { getDefineMarkHover } from "./declaredPropertyHelp";
 import { getAddPropHover } from "./addPropHelp";
@@ -532,6 +533,10 @@ export const getHover = async (
     const streamHover = getTemplatedElementHover(document, tree, position);
     if (streamHover) {
       return streamHover;
+    }
+    const builtinElementHover = getBuiltinElementHover(document, tree, position, program);
+    if (builtinElementHover) {
+      return builtinElementHover;
     }
     const screenKeywordHover = getScreenKeywordHover(document, tree, position);
     if (screenKeywordHover) {
