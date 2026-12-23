@@ -164,11 +164,6 @@ describe("messages about a piece of interface call it a view (I-3770)", () => {
       "`using` names how a view arrives or leaves, and `clear` opens and closes none",
     ],
     [
-      "whose `#clear` is bound",
-      "store wipes = true\n\nview hud {\n  hud #clear={wipes} {\n    text\n  }\n}\n",
-      "the mark is read once when the view is built",
-    ],
-    [
       "that `@showing` names",
       "define style.box {\n  (@showing(attic)) {\n    opacity = 1\n  }\n}\n",
       "No view or element is named `attic`.",

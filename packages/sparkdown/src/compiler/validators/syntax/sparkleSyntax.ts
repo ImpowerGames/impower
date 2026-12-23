@@ -59,13 +59,7 @@ const LUAU_SPARKLE_PROP_ATTRIBUTES: ReadonlySet<string> = nodeNameSet([
   "LuauSparklePropClosureAttribute",
   "LuauSparklePropParenAttribute",
 ]);
-const PROP_ATTRIBUTE_NAME: ReadonlySet<string> = nodeNameSet(["StyleAttributeName"]);
 const STYLE_ATTRIBUTE: ReadonlySet<string> = new Set(["StyleAttribute"]);
-const BOUND_PROP_VALUE: ReadonlySet<string> = nodeNameSet([
-  "LuauSparklePropClosure",
-  "LuauInterpolatedStringExpression",
-  "LuauFunctionCallShorthand",
-]);
 
 function elementBeforeOnLine(name: NodeView): NodeView | null {
   let element: NodeView | null = name.parent;
@@ -157,20 +151,6 @@ function checkPropAttributeNode(node: NodeView, place: ScriptPlace): Outcome[] {
           validationDiagnostic(imageSliceDiagnosticMessage(prop.result), prop.value.from, prop.value.to, DiagnosticSeverity.Warning),
         );
       }
-    }
-  }
-  if (LUAU_SPARKLE_PROP_ATTRIBUTES.has(node.name)) {
-    const nameNode = firstDescendant(node, PROP_ATTRIBUTE_NAME);
-    const bound = firstDescendant(node, BOUND_PROP_VALUE);
-    if (nameNode && bound && nameNode.text().trim().replace(/^#/, "") === "clear") {
-      outcomes.push(
-        validationDiagnostic(
-          "`#clear` takes no bound value; the mark is read once when the view is built, so this element is never emptied after its line. Write `#clear` bare, or `#clear=true` or `#clear=false`.",
-          node.from,
-          node.to,
-          DiagnosticSeverity.Error,
-        ),
-      );
     }
   }
   return outcomes;

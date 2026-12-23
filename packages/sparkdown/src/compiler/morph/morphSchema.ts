@@ -126,10 +126,10 @@ export const MORPH_CHANGE_KEYFRAME_POSITIONS = "A change morph's keyframes hold 
 
 export const MORPH_CHANGE_KEYFRAME_MOVEMENT = "A change morph's keyframes name states, not movement.";
 
-export const MORPH_CHANGE_KEYFRAME_OFFSET_GROUP =
+export const MORPH_KEYFRAME_OFFSET_GROUP =
   "A keyframe cannot pose a group named `offset`: in a keyframe `offset` is its position, so this pose is lost. Rename the group in the artwork.";
 
-export const changeKeyframeItemProblem = (written: string) => {
+export const keyframeItemProblem = (written: string) => {
   const qualified = /^([\w-]+)\.([\w-]+)$/.exec(written);
   return qualified
     ? `\`${written}\` is not a pose. Write \`${morphKey(qualified[1]!)} { state = "${qualified[2]}" }\`.`
@@ -139,7 +139,7 @@ export const changeKeyframeItemProblem = (written: string) => {
 export const changeKeyframeEntryProblem = (key: string) =>
   `\`${key}\` is not a keyframe. Write each keyframe as a position holding its pose, such as \`(from) { eyes { state = "closed" } }\`.`;
 
-export const changeKeyframeOffsetProblem = (position: string) =>
+export const keyframeOffsetProblem = (position: string) =>
   `A keyframe written as \`(${position})\` takes its offset from that position. Remove \`offset\`.`;
 
 export type MorphChangeEnd = "from" | "to";

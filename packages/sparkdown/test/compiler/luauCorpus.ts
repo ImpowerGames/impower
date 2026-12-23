@@ -18,7 +18,7 @@ export interface CorpusInput {
 
 export const CORPUS_INVENTORY: Record<CorpusSource, number> = {
   conformance: 54,
-  typecheck: 851,
+  typecheck: 1427,
   lint: 89,
   autocomplete: 77,
 };
@@ -33,7 +33,20 @@ export interface KnownCorpusFailure {
   reason: string;
 }
 
-export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [];
+export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
+  {
+    input: "typecheck/TypeInfer.refinements.test.cpp/refinements_table_intersection_limits",
+    check: "extent",
+    issue: 3944,
+    reason: "a `for` loop with no `do` leaves its `end` to the enclosing function, which closes one `end` early",
+  },
+  {
+    input: "typecheck/TypeInfer.generics.test.cpp/follow_bound_type_packs_in_generic_type_visitor",
+    check: "incomplete",
+    issue: 3945,
+    reason: "the `...` in `x.n0<A...>(l0)` is left unread",
+  },
+];
 
 const HEADER = "function run()";
 const VARARG_HEADER = "function run(...)";

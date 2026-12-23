@@ -651,12 +651,21 @@ Declared in `VmReactive.ts`.
 
 `"on"` makes the VM record every global assigned and every table written in the changed set, and makes tracked calls record what they read. `"off"` stops both and empties the changed set.
 
-#### `callTracked(name, args)`
+#### `callTracked(name, args, options?)`
 
 Runs a function as `call` does, with two differences. Tables and functions cross by id: an `Argument` may pass one the VM holds, and one returned comes back as its id, not as a copy. And the result says what the call read.
 
 - **Returns:** `values`, each a `ValueRef`; `reads`, the names of the globals and the ids of the tables the call read, empty while change tracking is off; `diagnostics`, `conditions`, `draws` and `ambientReads`, as `call`. A reference to a scene or label returned as a value of its own comes back as text, as `call` gives it.
 - **Fails:** `unknownFunction`, `paused` and `raised`, each as `call` fails with it; and `staleArgument`, with the `index` of the first argument whose id is stale. Nothing has run then. A `raised` failure carries `reads` as well, what the call read before the error, so a caller evaluates the binding again when one of them changes.
+- **`options.trapped`:** `true` for a call whose error does not end the story. Left out or `false`, an error leaves the story `stopped`, as after `call`.
+
+A trapped call that raises nothing answers exactly as it would without the option. It takes no limit either. When the script raises an error the script does not catch itself:
+
+- The call fails with `raised`, with `reads`, `conditions`, `draws` and `ambientReads`, what the call did before the error. `diagnostics` holds the warnings raised before it and not the error, so the caller learns that the call raised and not the message. A caller that wants the message makes the call again without the option.
+- The story stands where it stood: `standing` gives the same `status`, `at`, `previous`, `restsAfter` and `callDepth`, the beat is the one it was, and a story that had ended keeps its ending. The next `run` goes on as if the call had not been made.
+- What the call wrote before the error stays written: a global it assigned and a table it wrote keep their new values and are in the changed set, and the draws it made from the story's random sequence are made. Nothing the script does is undone, as after an error `pcall` catches.
+
+A trapped call takes a function. For the name of a scene, which `callTracked` runs without the option, it fails with `unknownFunction`, and nothing has run.
 
 `reads.globals` follows what each read resolves to while the script runs, so every global whose assignment could change the result is listed:
 
@@ -705,6 +714,7 @@ Declared in `Host.ts`. A VM is constructed with a host and reaches its environme
 | `unixTime()` | seconds since the Unix epoch, for `os.time`, `os.date` and a seed that was not given |
 | `clock()` | seconds on a clock that never goes back, for `os.clock` |
 | `localOffset(unixTime)` | seconds east of UTC in effect at that time, for `os.date` in local time |
+| `toggleConsole(open)` | nothing: the script asks for the player's console to open, `true`, which is what `debug.console.open` calls, or to close, `false`, which is what `debug.console.close` calls. The host decides whether to act on it |
 | `progress(at)` | nothing: it is how the host hears that the VM is still running. The VM calls it once in every 1,024 instructions it executes, whichever operation is running them, with the address of the instruction it is at, or `null` when there is none. A host that reads its own clock there can tell when one operation has run for long, and where |
 
 The VM calls the host only while the script runs, in the operations [Rules](#rules) lists. A host function returns its answer and calls nothing on the VM.
@@ -846,6 +856,14 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 **Reason:** a `for` region of a layout keeps each item of the table it loops over, passes it to the bindings inside the loop and matches items across refreshes by which table each is (`UIModule.ts:5348-5370`). A copy would make every refresh rebuild every iteration, and a handler that changes its item would change a copy. The item can as well be a function, and the table can be one the binding has just built, which nothing in the story reaches. A VM that reclaims what the story no longer reaches needs to be told what a caller still keeps, which a JavaScript reference says today without being asked. A copy is still what a reader with no such need wants, and it is the form a recorded corpus step can hold, since an id means nothing in another VM.
 
 **Alternative:** copies everywhere, with the loop redesigned to address items by path. A table reference inside `Value`, which a map with the same keys could not be told from. An id that keeps its table until the caller releases it, which leaks every table a caller forgets. An id kept until the next `run`, which spares a caller the hold before a second call and lets a layout that refreshes many times on one beat pile up every list its bindings built.
+
+### A trapped call does not end the story
+
+**Decision:** `callTracked` takes an option, `trapped`, with which an error the call raises is an answer and the story goes on from where it stands. It is off unless a caller asks for it.
+
+**Reason:** a layout reads some bindings of elements that are not on the page. An element with `#clear={card.brief}` inside `if card then` loses its text at a line where the value is true, whether or not the element shows at that line, as one with a written `#clear` does. While `card` is nil the element is hidden and its expression raises, which the author has guarded against and which is no error of theirs. Without the option that read would end the story with nothing on screen to say why. A binding of an element that shows still ends the story, so the option belongs to the call and not to the VM.
+
+**Alternative:** a snapshot before the call and a restore after a failure, which costs a capture for each such read, whether or not it raises, makes every table id stale at a restore, and undoes writes the caller has already seen in the changed set. Reading only what shows, which gives a hidden element with a live `#clear` another rule than one with a written mark. Compiling each such expression inside `pcall`, which puts the choice in the program, where the same expression is read both ways.
 
 ### The host's own fields are written apart from the story's
 

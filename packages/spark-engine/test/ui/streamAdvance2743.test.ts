@@ -420,7 +420,7 @@ describe("the game reads every pause the compiler accepts as written (I-2743)", 
     await h.ready;
     expect(h.errors).toEqual([]);
     expect(pauses.map((_, i) => settingsOf(h, `log${i}`))).toEqual(
-      pauses.map(([, seconds]) => ({ advance: "auto", pause: seconds, replace: undefined, carry: 0, stack: "top", clear: false })),
+      pauses.map(([, seconds]) => ({ advance: "auto", pause: seconds, replace: undefined, carry: 0, stack: "top" })),
     );
   });
 });
