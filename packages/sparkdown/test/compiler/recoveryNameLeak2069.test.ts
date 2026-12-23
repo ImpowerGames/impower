@@ -87,6 +87,7 @@ describe("a name the author left out (I-2069)", () => {
   test.for<[ending: string, luau: string]>([
     ["a colon", "function greet:\nend\n"],
     ["a dot", "function greet.\nend\n"],
+    ["a colon before a call", "function greet:\n  print(1)\nend\n"],
   ])("a function header ending in %s defines the function it names", ([, luau], context) => {
     const text = `${luau}scene start\n  & greet()\n  : hi\n  done\nend\n`;
     const { program, logged } = compileQuietly(text);
@@ -113,6 +114,23 @@ describe("a name the author left out (I-2069)", () => {
     }
     const text = `${declaration}function held:\nend\nscene start\n  : got {${read}}\n  done\nend\n`;
     expect(play(text, context)).toEqual({ text: output, errors: [] });
+  });
+
+  test("a method name on the line after its colon still names the method", (context) => {
+    const text = "store t = { a = 1 }\nfunction t:\n  go()\n  return self.a + 1\nend\nscene start\n  : got {t:go()}\n  done\nend\n";
+    expect(errorsWithRanges(compileQuietly(text).program)).toEqual([]);
+    expect(play(text, context)).toEqual({ text: "got 2\n", errors: [] });
+  });
+
+  test.for<[kind: string, header: string]>([
+    ["on one line", "function greet:go()"],
+    ["with its method on the next line", "function greet:\n  go()"],
+  ])("a complete header %s still fails on a receiver that does not exist", ([, header], context) => {
+    const luau = `function run()\n  ${header}\n  end\n  return 1\nend\n`;
+    expect(officialErrorList(luau)).toEqual([]);
+    const text = `${luau}${STORY}`;
+    expect(errorsWithRanges(compileQuietly(text).program)).toEqual([]);
+    expect(play(text, context).errors).toEqual([expect.stringContaining("attempt to index nil with 'go'")]);
   });
 
   test("a store with no name declares nothing", (context) => {

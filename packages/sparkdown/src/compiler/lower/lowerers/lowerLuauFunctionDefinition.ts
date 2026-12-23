@@ -213,13 +213,19 @@ function lowerPropertyTargetFunctionDefinition(
     userArity,
     rootCaptureSlots(rootReads, upvals, ctx),
   );
-  if (name.index === ERROR_NAME) {
+  if (isCutShort(name, func)) {
     return name.expr instanceof AstExprGlobal
       ? defineUnlessHeld(name.expr.name, closureValue)
       : {};
   }
   const keyExpr = new StringExpression([new Text(name.index)]);
   return defineMember(baseExpr, keyExpr, closureValue);
+}
+
+function isCutShort(name: AstExprIndexName, func: AstExprFunction): boolean {
+  if (name.index === ERROR_NAME) return true;
+  const nameOnLaterLine = name.indexLocation.begin.line > name.opPosition.line;
+  return nameOnLaterLine && !func.argLocation;
 }
 
 function defineMember(base: Expression, key: Expression, value: Expression): CompiledBlock {
