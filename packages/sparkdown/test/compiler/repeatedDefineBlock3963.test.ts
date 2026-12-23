@@ -108,6 +108,43 @@ describe("a define that writes one block twice (I-3963)", () => {
     expect(repeatsOf("animation", body)).toHaveLength(1);
   });
 
+  it.each(["morph", "animation", "theme"])(
+    "leaves an assignment beside keyframe positions, and one beside list items, to the report that it is ignored in a %s",
+    (kind) => {
+      for (const body of [
+        `  keyframes {
+    from = 1
+    (from) { opacity = 0 }
+    (to) { opacity = 1 }
+  }`,
+        `  keyframes {
+    { opacity = 0 }
+    stray = 1
+    stray = 2
+  }`,
+      ]) {
+        expect(repeatsOf(kind, body)).toEqual([]);
+        expect(diagnosticsOf(kind, body).some((d) => d.message.includes("is ignored here"))).toBe(true);
+      }
+    },
+  );
+
+  it("leaves a morph keyframe's `offset` number and `offset` group to their own reports", () => {
+    expect(repeatsOf("morph", `  keyframes {\n    { offset = 0, offset { state = "on" } }\n  }`)).toEqual([]);
+    expect(repeatsOf("morph", `  keyframes {\n    (from) { offset = 0, offset = 1 }\n  }`)).toEqual([]);
+  });
+
+  it("reports an `offset` written twice in a list entry, and in any animation keyframe", () => {
+    const entry = `  keyframes {
+    { offset = 0, offset = 1 }
+  }`;
+    expect(repeatsOf("morph", entry)).toEqual([once("3:19-25", "offset")]);
+    expect(repeatsOf("animation", entry)).toEqual([once("3:19-25", "offset")]);
+    expect(
+      repeatsOf("animation", `  keyframes {\n    (from) { offset = 0, offset = 1 }\n  }`),
+    ).toEqual([once("3:26-32", "offset")]);
+  });
+
   it("reports a plain field and a block written twice in a framing", () => {
     expect(repeatsOf("framing", "  zoom = 1\n  zoom = 2")).toEqual([once("3:3-7", "zoom")]);
     expect(repeatsOf("framing", "  a { x = 1 }\n  a { y = 1 }")).toEqual([block("3:3-4", "a")]);

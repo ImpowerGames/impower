@@ -162,7 +162,7 @@ export function evaluateConfigDefine(
   if (body !== evaluated.value) sources.set(body, newSource());
   if (diagnostics) {
     if (kind === "style") reportReorderedStyleBlocks(fields, body, dropped, ctx, diagnostics);
-    else reportRepeatedFields(fields, dropped, ctx, diagnostics);
+    else reportRepeatedFields(fields, kind, dropped, ctx, diagnostics);
   }
   const issues = kind === "morph" ? settleMorphPoseStates(body, sources) : [];
   return { body, sources, issues, variables: named };
