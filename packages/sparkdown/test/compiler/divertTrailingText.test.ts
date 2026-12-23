@@ -24,6 +24,16 @@ const LINES = [
   "->-> > After",
   "A -> later more words",
   "A -> later",
+  "A -> later -- note",
+  "-> later ! After -- note",
+  "-> later ! After # tag",
+  "-> later -> later -- note",
+  "+ [Go -> later]",
+  "+ [Go -> later] After",
+  "+ [Go -> later] -> later",
+  "+ [Go -> later] -- note",
+  "+ [Go -> later] ! After -- note",
+  "+ [Go -> later] # tag",
 ];
 
 describe("text after a divert on the same line", () => {
@@ -53,6 +63,26 @@ describe("text after a divert on the same line", () => {
     expect(diverts).toEqual([
       { from: expect.any(Number), to: line.length },
     ]);
+  });
+
+  test.each([
+    "A -> later -- note",
+    "-> later ! After -- note",
+    "+ [Go -> later] -- note",
+    "+ [Go -> later] ! After -- note",
+  ])("%j scopes its `-- note` as a comment", async (line) => {
+    const source = `${line}\n`;
+    const vscode = await vscodeScopeStacksPerChar(source);
+    const tree = parseSource(source);
+    for (let offset = line.indexOf("--"); offset < line.length; offset++) {
+      const at = `${JSON.stringify(source[offset])} @ ${offset}`;
+      expect(vscode[offset], `vscode ${at}`).toContain(
+        "comment.line.double-dash.luau",
+      );
+      expect(treeScopeStackAt(tree, offset), `tree ${at}`).toContain(
+        "comment.line.double-dash.luau",
+      );
+    }
   });
 
   test.each([

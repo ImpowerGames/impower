@@ -22,6 +22,12 @@ variables:
   # first; DivertUnknown stops there for the same comments.
   STORY_TEXT_OUTSIDE_COMMENT: (?:(?!{{STORY_COMMENT_START}})[^\r\n])
   STORY_TEXT_UNIT: (?:{{CHOICE_PLAIN_INTERPOLATION}}|{{STORY_TEXT_OUTSIDE_COMMENT}})
+  # lookaround: Annotation and LuauLineComment read the tag or the `--` comment
+  # that ends a divert's line, so the stray text DivertUnknown and
+  # DivertBracketEnd read before one stops at its opener. Ordering cannot do
+  # this: stray text read one character at a time would let Divert's own
+  # DivertTarget and Tunnel read a word or an arrow inside it as a target.
+  DIVERT_STRAY_CHARACTER: (?:(?!{{TAG_START}}|{{COMMENT_START}}){{STORY_TEXT_UNIT}})
   # lookaround: Annotation's Tag reads a tag from its first marker to the line's
   # end, comment openers included, so the chain text before a tag stops at the
   # first tag marker and DISPLAY_CHAIN_TAG takes the rest once. Letting the text
@@ -3258,6 +3264,8 @@ repository:
       - { include: "#DivertTarget" }
       - { include: "#SparkdownBlockComment" }
       - { include: "#SparkdownInlineComment" }
+      - { include: "#LuauLineComment" }
+      - { include: "#DivertBracketEnd" }
       - { include: "#DivertStrayTextSpace" }
       - { include: "#ExtraWhitespace" }
       - { include: "#DivertUnknown" }
@@ -3266,7 +3274,24 @@ repository:
   DivertUnknown:
     tag: invalid
     name: invalid.illegal.unknown-statement.sd
-    match: ({{STORY_TEXT_UNIT}}+)
+    match: ({{DIVERT_STRAY_CHARACTER}}+)
+
+  DivertBracketEnd:
+    match: (\])({{WS}}*)({{DIVERT_STRAY_CHARACTER}}*)
+    captures:
+      1:
+        patterns:
+          - { include: "#DivertBracketClose" }
+      2:
+        patterns:
+          - { include: "#Whitespace" }
+      3:
+        patterns:
+          - { include: "#DivertUnknown" }
+
+  DivertBracketClose:
+    tag: invalid
+    name: invalid.illegal.unknown-statement.sd
 
   DivertStrayTextSpace:
     match: ({{WS}}+)(?=\S)
@@ -3309,6 +3334,8 @@ repository:
       - { include: "#DivertTarget" }
       - { include: "#SparkdownBlockComment" }
       - { include: "#SparkdownInlineComment" }
+      - { include: "#LuauLineComment" }
+      - { include: "#DivertBracketEnd" }
       - { include: "#ExtraWhitespace" }
       - { include: "#DivertUnknown" }
     end: (?=$)
