@@ -109,7 +109,7 @@ end
     expect: [
       { errors: 1 },
       { error: 0, location: [6, 8, 6, 13] },
-      { error: 0, code: "CannotExtendTable", fields: { tableType: "{ prop: number }", prop: "foo", context: "Property" } },
+      { error: 0, code: "CannotExtendTable", fields: { tableType: "{ prop: number }", prop: "foo", context: "Property" }, fieldOptions: { tableType: { exhaustive: true } } },
     ],
   },
   {
@@ -1043,6 +1043,7 @@ end
   {
     name: "pass_incompatible_union_to_a_generic_table_without_crashing",
     fixture: "Fixture",
+    skip: { newSolver: "upstream forces the old solver with `DebugLuauForceOldSolver`" },
     source: `
         -- must be in this specific order, and with (roughly) those exact properties!
         type A = {x: number, [any]: any} | {}
@@ -1225,7 +1226,7 @@ end
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "TypeMismatch", fields: { wantedType: "string", givenType: "number" } },
+      { error: 0, code: "TypeMismatch", fields: { wantedType: "string", givenType: "number" }, fieldOptions: { wantedType: { exhaustive: true }, givenType: { exhaustive: true } } },
       { error: 0, location: [2, 50, 2, 51] },
     ],
   },
@@ -1240,7 +1241,7 @@ end
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "TypeMismatch", fields: { givenType: "{ foo: number }" } },
+      { error: 0, code: "TypeMismatch", fields: { wantedType: "{ [string]: string }", givenType: "{ foo: number }" }, fieldOptions: { wantedType: { exhaustive: true }, givenType: { exhaustive: true } } },
     ],
   },
   {
@@ -2497,20 +2498,16 @@ local baz = foo[bar]
   {
     name: "dont_invalidate_the_properties_iterator_of_free_table_when_rolled_back",
     fixture: "Fixture",
-    checks: [
-      {
-        module: "Module/Backend/Types",
-        source: `
+    moduleSources: {
+      "Module/Backend/Types": `
         export type Fiber = {
             return_: Fiber?
         }
         return {}
     `,
-        expect: [],
-      },
-      {
-        module: "Module/Backend",
-        source: `
+    },
+    module: "Module/Backend",
+    source: `
         local Types = require(script.Types)
         type Fiber = Types.Fiber
         type ReactRenderer = { findFiberByHostInstance: () -> Fiber? }
@@ -2534,9 +2531,7 @@ local baz = foo[bar]
 
         return culprit
     `,
-        expect: [],
-      },
-    ],
+    expect: [],
   },
   {
     name: "checked_prop_too_early",
@@ -2825,7 +2820,7 @@ local b = a.x
     expect: [
       { errors: 1 },
       { error: 0, code: "TypeMismatch" },
-      { error: 0, location: [10, 10, 10, 11], fields: { wantedType: "{ m: (number) -> number }" } },
+      { error: 0, location: [10, 10, 10, 11], fields: { wantedType: "{ m: (number) -> number }", givenType: "{ m: <T>(T) -> T }" }, fieldOptions: { givenType: { exhaustive: true } } },
     ],
   },
   {
@@ -3319,7 +3314,11 @@ end
             return t
         end
     `,
-    expect: [{ errors: 1 }],
+    expect: [
+      { errors: 1 },
+      { error: 0, messageContains: "Expected property `woof` to be `number`, but got `string`" },
+      { error: 0, messageContains: "`woof` is a read-only property in the latter type, but the former type requires a read-write property" },
+    ],
   },
   {
     name: "read_only_property_subtype_mismatch_error_message",
@@ -3643,10 +3642,8 @@ end
   {
     name: "instantiated_metatable_frozen_table_clone_mutation",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        module: "game/worker",
-        source: `
+    moduleSources: {
+      "game/worker": `
 type WorkerImpl<T..., R...> = {
     destroy: (self: Worker<T..., R...>) -> boolean,
 }
@@ -3657,20 +3654,16 @@ export type Worker<T..., R...> = typeof(setmetatable({} :: WorkerProps, {} :: Wo
 
 return {}
     `,
-        expect: [],
-      },
-      {
-        module: "game/library",
-        source: `
+    },
+    module: "game/library",
+    source: `
 local Worker = require(game.worker)
 
 export type Worker<T..., R...> = Worker.Worker<T..., R...>
 
 return {}
     `,
-        expect: [{ errors: 0 }],
-      },
-    ],
+    expect: [{ errors: 0 }],
   },
   {
     name: "setprop_on_a_mutating_local_in_both_loops_and_functions",

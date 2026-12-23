@@ -1,0 +1,492 @@
+import { afterEach, describe, expect, test, vi } from "vitest";
+import {
+  checkOfficialLuau,
+  checkWithOfficialLuau,
+  OfficialSession,
+  type OfficialCheckResult,
+  type OfficialSelector,
+} from "./officialCheck";
+import {
+  FixtureFailure,
+  fixtureBuildProblems,
+  fixturePin,
+  OfficialFixture,
+  readFixtureBuild,
+  readFixtureFile,
+} from "./officialFixture";
+import { runPortedCase, type PortedCase } from "./typecheck/portedCases";
+import {
+  createLuauCheckSession,
+  type LuauCheckSession,
+} from "./typecheckTestHarness";
+
+const changedFlags = () =>
+  OfficialFixture.open().call<string[]>("changedFlags");
+
+const failureOf = (run: () => unknown): FixtureFailure => {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof FixtureFailure) return error;
+    throw error;
+  }
+  throw new Error("nothing failed");
+};
+
+const runOfficially = (c: PortedCase) => {
+  vi.stubEnv("LUAU_OFFICIAL_AREAS", "synthetic");
+  const skip = vi.fn();
+  runPortedCase("synthetic", c, skip, checkOfficialLuau);
+  expect(skip).not.toHaveBeenCalled();
+};
+
+const codes = (result: OfficialCheckResult) =>
+  result.diagnostics.map((d) => d.code);
+
+let shared: LuauCheckSession | undefined;
+const checkShared = (
+  source: string,
+  options: Parameters<typeof checkWithOfficialLuau>[1] = {},
+) => {
+  shared ??= createLuauCheckSession();
+  return checkWithOfficialLuau(source, { session: shared, ...options });
+};
+
+afterEach(() => {
+  shared?.official?.dispose();
+  shared = undefined;
+  vi.unstubAllEnvs();
+});
+
+const TWO_ALIASES = `
+    type A = { x: number }
+    local a: A = { x = 1 }
+    local b = { a = a, n = 5, s = "hi" }
+`;
+
+describe("flags and limits stay inside the case that sets them", () => {
+  const settings = {
+    flags: { DebugLuauMagicTypes: true },
+    limits: { LuauTypeInferRecursionLimit: 7 },
+  };
+  const settingNames = ["DebugLuauMagicTypes", "LuauTypeInferRecursionLimit"];
+  const FIXTURE_FLAGS = [
+    "DebugLuauAlwaysShowConstraintSolvingIncomplete",
+    "DebugLuauFreezeArena",
+  ];
+
+  test("they apply while the session is open and are undone when it closes", () => {
+    const session = new OfficialSession(settings);
+    expect(changedFlags().sort()).toEqual([...FIXTURE_FLAGS, ...settingNames]);
+    session.dispose();
+    expect(changedFlags()).toEqual([]);
+  });
+
+  test("a case whose expectation fails leaves none behind", () => {
+    expect(() =>
+      runOfficially({
+        name: "wrong expectation",
+        fixture: "Fixture",
+        ...settings,
+        source: "local x = 1",
+        expect: [{ errors: 3 }],
+      }),
+    ).toThrow("expected 3 errors");
+    expect(changedFlags()).toEqual([]);
+  });
+
+  test("a case that Luau stops with an internal error leaves none behind", () => {
+    const ice: PortedCase = {
+      name: "luau_ice",
+      fixture: "Fixture",
+      source: "local a: _luau_ice = 55",
+      expect: [{ error: 0, code: "UnknownSymbol" }],
+    };
+    expect(failureOf(() => runOfficially({ ...ice, ...settings })).kind).toBe(
+      "internal-error",
+    );
+    expect(changedFlags()).toEqual([]);
+    runOfficially(ice);
+  });
+
+  test("a case that fails a Luau assertion leaves none behind", () => {
+    const session = new OfficialSession(settings);
+    failureOf(() => session.call("failAssertion"));
+    expect(changedFlags()).toEqual([]);
+  });
+
+  test("opening a session closes one that was left open", () => {
+    const left = new OfficialSession(settings);
+    const next = new OfficialSession();
+    expect(changedFlags().sort()).toEqual(FIXTURE_FLAGS);
+    expect(left.isOpen).toBe(false);
+    expect(failureOf(() => left.check("MainModule")).message).toContain(
+      "this session has been disposed",
+    );
+    next.dispose();
+  });
+
+  test("a flag or limit Luau does not have is refused, and nothing it came with stays set", () => {
+    for (const options of [
+      { flags: { DebugLuauMagicTypes: true, LuauNoSuchFlag: true } },
+      { ...settings, limits: { LuauNoSuchLimit: 1 } },
+    ]) {
+      const failure = failureOf(() => new OfficialSession(options));
+      expect(failure.kind).toBe("request");
+      expect(failure.message).toMatch(/Luau has no (flag|limit) LuauNoSuch/);
+      expect(changedFlags()).toEqual([]);
+    }
+  });
+
+  test("the old solver is refused", () => {
+    expect(
+      failureOf(() =>
+        checkWithOfficialLuau("local x = 1", {
+          flags: { DebugLuauForceOldSolver: true },
+        }),
+      ).message,
+    ).toContain("would run Luau's old solver");
+    expect(changedFlags()).toEqual([]);
+  });
+});
+
+describe("a failed Luau assertion", () => {
+  const tooComplicated: PortedCase = {
+    name: "limits that stop the builtin definitions from loading",
+    fixture: "BuiltinsFixture",
+    limits: { LuauTarjanChildLimit: 1, LuauTypeInferIterationLimit: 1 },
+    source: "local x = 1",
+    expect: [],
+  };
+
+  test("fails its own case with Luau's message, and the next case runs", () => {
+    const failure = failureOf(() => runOfficially(tooComplicated));
+    expect(failure.kind).toBe("assertion");
+    expect(failure.message).toMatch(
+      /loadResult\.success \(BuiltinDefinitions\.cpp:\d+, registerBuiltinGlobals\)/,
+    );
+    runOfficially({
+      name: "the next case",
+      fixture: "BuiltinsFixture",
+      source: "local x = math.abs(1)",
+      expect: [{ errors: 0 }, { type: "x", equals: "number" }],
+    });
+  });
+
+  test("does not happen once the frontend is loaded before the limits, as upstream does it", () => {
+    runOfficially({ ...tooComplicated, frontendFirst: true });
+  });
+
+  test("discards the instance, so its session and types answer nothing more", () => {
+    const result = checkShared("local x = 1");
+    const x = result.find({ type: "x" });
+    const session = shared!.official!;
+    failureOf(() => session.call("failAssertion"));
+    expect(session.isOpen).toBe(false);
+    expect(failureOf(() => x.print()).kind).toBe("request");
+  });
+});
+
+describe("type handles", () => {
+  const typeNames: OfficialSelector[] = [{ type: "b" }, { alias: "A" }];
+
+  test("answer until the next check, then are refused as stale", () => {
+    const first = checkShared(TWO_ALIASES);
+    const types = typeNames.map((selector) => first.find(selector));
+    expect(types.map((t) => t.print({ exhaustive: true }))).toEqual([
+      "{ a: { x: number }, n: number, s: string }",
+      "{ x: number }",
+    ]);
+    const second = checkShared(TWO_ALIASES);
+    for (const old of types) {
+      const current = second.find({ type: "b" });
+      for (const ask of [
+        () => old.print(),
+        () => old.refresh(),
+        () => old.results,
+        () => old.is(current),
+        () => current.is(old),
+        () => current.subtypeOf(old),
+      ])
+        expect(failureOf(ask).message).toMatch(/stale type handle \d+/);
+    }
+  });
+
+  test("go stale when a source, a definition or the setup changes before the next check", () => {
+    for (const change of [
+      (s: OfficialSession) => s.source("MainModule", "local y = 1"),
+      (s: OfficialSession) => s.define("declare y: number"),
+      (s: OfficialSession) => s.setup("someExternTypes"),
+      (s: OfficialSession) => s.call("clear"),
+    ]) {
+      const type = checkShared(TWO_ALIASES).find({ type: "b" });
+      change(shared!.official!);
+      expect(failureOf(() => type.print()).message).toMatch(/stale/);
+      expect(
+        failureOf(() => shared!.official!.select({ type: "b" })).message,
+      ).toContain("nothing has been checked since the last change");
+      shared!.official!.dispose();
+      shared = undefined;
+    }
+  });
+
+  test("of globals and builtins last as long as the session", () => {
+    const first = checkShared("local x = 1", { fixture: "BuiltinsFixture" });
+    const math = first.find({ global: "math" });
+    const number = first.find({ builtin: "number" });
+    const second = checkShared("local y = 2");
+    expect(second.find({ global: "math" }).sameObject(math)).toBe(true);
+    expect(second.find({ type: "y" }).is(number)).toBe(true);
+    shared!.official!.dispose();
+    expect(failureOf(() => math.print()).message).toContain("disposed");
+  });
+
+  test("of another session are refused", () => {
+    const number = checkWithOfficialLuau("local x = 1").find({ type: "x" });
+    const other = checkWithOfficialLuau("local x = 1");
+    expect(failureOf(() => other.find({ type: "x" }).is(number)).message).toBe(
+      "request: the type is from another session",
+    );
+    other.dispose!();
+  });
+
+  test("tell one object from an equal one", () => {
+    const result = checkShared(`
+        type A = { x: number }
+        type B = { x: number }
+        local a: A = { x = 1 }
+        local a2: A = a
+    `);
+    const [a, b] = [result.find({ alias: "A" }), result.find({ alias: "B" })];
+    expect(result.find({ type: "a" }).is(a)).toBe(true);
+    expect(result.find({ type: "a2" }).is(a)).toBe(true);
+    expect(a.is(b)).toBe(false);
+    expect(a.print({ exhaustive: true })).toBe(b.print({ exhaustive: true }));
+    expect(a.subtypeOf(b) && b.subtypeOf(a)).toBe(true);
+  });
+});
+
+describe("native state a snippet alone cannot give", () => {
+  const READ_CYCLIC = `
+        function f(x: BadCyclicUnion)
+            return x[0]
+        end
+    `;
+
+  test("the cyclic union is a real cycle, and is missing without its setup", () => {
+    const result = checkWithOfficialLuau(READ_CYCLIC, {
+      setup: ["cyclicUnion"],
+    });
+    const union = result.find({ globalAlias: "BadCyclicUnion" });
+    expect(union.kind).toBe("UnionType");
+    expect(union.official.optionCount).toBe(2);
+    const inside = (option: number) =>
+      result.find({ globalAlias: "BadCyclicUnion", path: [{ option }] } as OfficialSelector);
+    expect(inside(0).sameObject(union)).toBe(true);
+    expect(inside(1).sameObject(union)).toBe(false);
+    expect(inside(1).kind).toBe("TableType");
+    expect(codes(result)).not.toContain("UnknownSymbol");
+
+    const without = checkWithOfficialLuau(READ_CYCLIC);
+    expect(codes(without)).toContain("UnknownSymbol");
+    expect(
+      without.findOptional({ globalAlias: "BadCyclicUnion" }),
+    ).toBeUndefined();
+    without.dispose!();
+  });
+
+  test("the read and write types of an extern type's property differ, and are inherited", () => {
+    const result = checkWithOfficialLuau(
+      `
+        script.Parent.Part.Parent = script
+        local parent = script.Parent
+        script.Parent.Script = script
+        local wrong: string = script.Parent
+      `,
+      { setup: ["readWriteExternTypes"] },
+    );
+    const script = result.find({ global: "script" });
+    expect(script.official.propertyDirections).toEqual({ Parent: "separate" });
+    const at = (path: object[]) =>
+      result.find({ global: "script", path } as OfficialSelector);
+    expect(at([{ property: "Parent" }]).name).toBe("Workspace");
+    expect(at([{ writeProperty: "Parent" }]).name).toBe("Instance");
+    expect(at([{ parent: true }]).name).toBe("Instance");
+    expect(
+      at([{ property: "Parent" }]).official.propertyDirections,
+    ).toEqual({ Script: "read", Part: "read" });
+    expect(script.subtypeOf(at([{ parent: true }]))).toBe(true);
+    expect(at([{ parent: true }]).subtypeOf(script)).toBe(false);
+    expect(result.typeOf("parent")).toBe("Workspace");
+    expect(result.diagnostics.map((d) => [d.line, d.code])).toEqual([
+      [3, "PropertyAccessViolation"],
+      [4, "TypeMismatch"],
+    ]);
+    result.dispose!();
+  });
+
+  test("a missing binding is absent rather than guessed", () => {
+    const result = checkShared("local x = 1");
+    expect(result.findOptional({ type: "missing" })).toBeUndefined();
+    expect(result.findOptional({ global: "math" })).toBeUndefined();
+    expect(() => result.find({ type: "missing" })).toThrow("no type for");
+  });
+
+  test("a captured function's level is Luau's own number, unchanged by a check", () => {
+    const frexp: OfficialSelector = {
+      global: "math",
+      path: [{ property: "frexp" }],
+    };
+    const before = checkShared("local x = 1", {
+      fixture: "BuiltinsFixture",
+    }).find(frexp);
+    const result = checkShared("local a = math.frexp");
+    expect(result.diagnostics).toEqual([]);
+    expect(before.official.level).toHaveLength(2);
+    expect(before.refresh().official.level).toEqual(before.official.level);
+    expect(result.typeOf("a")).toBe(before.print());
+  });
+
+  test("a table's state comes from Luau", () => {
+    const result = checkShared(TWO_ALIASES);
+    expect(result.find({ alias: "A" }).official.tableState).toBe("Sealed");
+    expect(result.find({ type: "a" }).name).toBe("A");
+  });
+
+  test("the size of a module's arenas grows with the program", () => {
+    const small = checkShared("local x = 1").moduleFacts();
+    const large = checkShared(
+      Array.from({ length: 50 }, (_, i) => `local t${i} = { x = ${i} }`).join(
+        "\n",
+      ),
+    ).moduleFacts();
+    expect(small.name).toBe("MainModule");
+    expect(small.checkedInNewSolver).toBe(true);
+    expect(large.internalTypes).toBeGreaterThan(small.internalTypes + 50);
+  });
+
+  test("a diagnostic's types can be compared with the program's", () => {
+    const result = checkShared(`
+        local s = "text"
+        local n: number = s
+    `);
+    const [number, string] = [
+      result.find({ builtin: "number" }),
+      result.find({ builtin: "string" }),
+    ];
+    expect(result.mismatchEquals(0, number, string)).toBe(true);
+    expect(result.mismatchEquals(0, string, number)).toBe(false);
+  });
+
+  test("strict and nonstrict mode give different answers", () => {
+    const source = "local x: number = 1\nx = true";
+    expect(codes(checkShared(source, { mode: "strict" }))).toEqual([
+      "TypeMismatch",
+    ]);
+    expect(codes(checkShared(source, { mode: "nonstrict" }))).toEqual([]);
+  });
+});
+
+describe("definition files", () => {
+  test("one that does not parse is reported and declares nothing", () => {
+    const session = new OfficialSession();
+    const load = session.define("declare foo: number\ndeclare bar: =");
+    expect(load.success).toBe(false);
+    expect(load.checked).toBe(false);
+    expect(load.parseErrors.length).toBeGreaterThan(0);
+    expect(new Set(load.parseErrors.map((e) => e.location[0]))).toEqual(
+      new Set([1]),
+    );
+    session.source("MainModule", "local x = foo");
+    expect(session.check("MainModule").map((d) => d.code)).toEqual([
+      "UnknownSymbol",
+    ]);
+    session.dispose();
+  });
+
+  test("one that does not check is reported and declares nothing", () => {
+    const session = new OfficialSession();
+    const load = session.define("declare foo: Missing");
+    expect(load.success).toBe(false);
+    expect(load.parseErrors).toEqual([]);
+    expect(load.errors.map((e) => e.code)).toEqual(["UnknownSymbol"]);
+    expect(session.define("declare good: number").success).toBe(true);
+    session.source("MainModule", "local x: number = good\nlocal y = foo");
+    expect(
+      session.check("MainModule").map((d) => [d.line, d.code]),
+    ).toEqual([[1, "UnknownSymbol"]]);
+    session.dispose();
+  });
+
+  test("what one session declares is gone in the next", () => {
+    const options = { definitions: ["declare foo: number"] };
+    const first = checkWithOfficialLuau("local x = foo", options);
+    expect(first.diagnostics).toEqual([]);
+    expect(first.typeOf("x")).toBe("number");
+    const second = checkWithOfficialLuau("local x = foo");
+    expect(codes(second)).toEqual(["UnknownSymbol"]);
+    second.dispose!();
+  });
+});
+
+describe("modules that require each other", () => {
+  const A = "local B = require(game.B)\nreturn { hello = B.hello }";
+  const B = "local A = require(game.A)\nreturn { hello = A.hello }";
+  const check = (b: string) =>
+    checkShared(A, {
+      fixture: "BuiltinsFixture",
+      module: "game/A",
+      moduleSources: { "game/B": b },
+    });
+
+  test("report the cycle in each module, until the dependency changes", () => {
+    const cyclic = check(B);
+    expect(
+      cyclic.diagnostics.map((d) => [d.module, d.code, d.fields!({})["cycle"]]),
+    ).toEqual([
+      ["game/B", "ModuleHasCyclicDependency", ["game/A", "game/B"]],
+      ["game/A", "ModuleHasCyclicDependency", ["game/B", "game/A"]],
+    ]);
+    const fixed = check("return { hello = 42 }");
+    expect(fixed.diagnostics).toEqual([]);
+    expect(fixed.find({ moduleReturn: true }).print()).toBe(
+      "{ hello: number }",
+    );
+    expect(fixed.moduleFacts("game/B").errors).toEqual([]);
+    const changed = check('return { hello = "text" }');
+    expect(changed.find({ moduleReturn: true }).print()).toBe(
+      "{ hello: string }",
+    );
+  });
+});
+
+describe("the native build", () => {
+  const build = readFixtureBuild();
+  const pin = fixturePin();
+
+  test("is of the sources checked in here, at the cases' pin", () => {
+    expect(fixtureBuildProblems(build, pin, readFixtureFile)).toEqual([]);
+  });
+
+  test("is refused for another Luau, another compiler or a changed file", () => {
+    expect(
+      fixtureBuildProblems(build, "0".repeat(40), readFixtureFile),
+    ).toEqual([expect.stringContaining("but the cases are pinned to")]);
+    expect(
+      fixtureBuildProblems(
+        { ...build, emscripten: "4.0.9" },
+        pin,
+        readFixtureFile,
+      ),
+    ).toEqual([expect.stringContaining("built with Emscripten 4.0.9")]);
+    for (const file of [
+      ...Object.keys(build.sources),
+      ...Object.keys(build.artifacts),
+    ])
+      expect(
+        fixtureBuildProblems(build, pin, (name) =>
+          name === file ? Buffer.from("changed") : readFixtureFile(name),
+        ),
+      ).toEqual([`${file} is not the file that was built`]);
+  });
+});

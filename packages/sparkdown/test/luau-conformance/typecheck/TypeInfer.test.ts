@@ -1777,10 +1777,8 @@ end
   {
     name: "config_reader_example",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        module: "game/ConfigReader",
-        source: `
+    moduleSources: {
+      "game/ConfigReader": `
         --!strict
         local ConfigReader = {}
         ConfigReader.Defaults = {}
@@ -1812,44 +1810,32 @@ end
 
         return ConfigReader
     `,
-        expect: [],
-      },
-      {
-        module: "game/Util",
-        source: `
+    },
+    module: "game/Util",
+    source: `
         --!strict
         local ConfigReader = require(script.Parent.ConfigReader)
         local _ = ConfigReader:read("foobar")()
     `,
-        expect: [{ errors: "some" }],
-      },
-    ],
+    expect: [{ errors: "some" }],
   },
   {
     name: "is_safe_integer_example",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        module: "game/isInteger",
-        source: `
+    moduleSources: {
+      "game/isInteger": `
         --!strict
         return function(value)
             return type(value) == "number" and value ~= math.huge and value == math.floor(value)
         end
     `,
-        expect: [],
-      },
-      {
-        module: "game/MAX_SAFE_INTEGER",
-        source: `
+      "game/MAX_SAFE_INTEGER": `
         --!strict
         return 42
     `,
-        expect: [],
-      },
-      {
-        module: "game/Util",
-        source: `
+    },
+    module: "game/Util",
+    source: `
         --!strict
         local isInteger = require(script.Parent.isInteger)
         local MAX_SAFE_INTEGER = require(script.Parent.MAX_SAFE_INTEGER)
@@ -1857,9 +1843,7 @@ end
         	return isInteger(value) and math.abs(value) <= MAX_SAFE_INTEGER
         end
     `,
-        expect: [{ errors: 0 }],
-      },
-    ],
+    expect: [{ errors: 0 }],
   },
   {
     name: "type_remover_heap_use_after_free",

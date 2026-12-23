@@ -43,6 +43,7 @@ import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../src/compiler/types/documentTypes";
 import { nodeNameSet } from "../../src/compiler/syntax/ruleNames";
 import { diagnosticMessage } from "./diagnosticTestHarness";
+import type { OfficialSession } from "./officialCheck";
 
 export type LuauMode = "strict" | "nonstrict" | "nocheck";
 
@@ -88,6 +89,7 @@ export type TypePathStep =
 export type TypeSelector = (
   | { type: string }
   | { global: string }
+  | { globalAlias: string }
   | { alias: string }
   | { exportedAlias: string }
   | { importedAlias: [moduleAlias: string, name: string] }
@@ -160,7 +162,22 @@ export interface LuauCheckResult {
     imports: Record<string, string>;
     location: LocationTuple;
   }[];
+  dispose?(): void;
 }
+
+export const FIXTURE_SETUPS = [
+  "someExternTypes",
+  "cyclicUnion",
+  "readWriteExternTypes",
+  "globalTableAlias",
+  "variadicFunctions",
+  "nonStrictBuiltins",
+  "secondBuiltinsFixture",
+  "newSolver",
+] as const;
+export type FixtureSetup = (typeof FIXTURE_SETUPS)[number];
+export const SOURCE_TYPES = ["none", "module", "script"] as const;
+export type SourceType = (typeof SOURCE_TYPES)[number];
 
 export interface CheckLuauOptions {
   mode?: LuauMode;
@@ -170,9 +187,14 @@ export interface CheckLuauOptions {
   definitions?: string[];
   globals?: Record<string, string>;
   hiddenTypes?: true;
+  setup?: FixtureSetup[];
+  sourceTypes?: Record<string, SourceType>;
   retainFullTypeGraphs?: false;
   flags?: Record<string, boolean>;
+  limits?: Record<string, number>;
+  frontendFirst?: true;
   clearModules?: true;
+  parseOnly?: true;
   session?: LuauCheckSession;
 }
 
@@ -182,12 +204,13 @@ export interface LuauCheckSession {
   modules: Map<string, ReturnType<typeof checkLuauUnit>>;
   sources?: Map<string, ReturnType<typeof compileSource>>;
   traces?: Map<string, ReturnType<typeof traceFixtureRequires>>;
+  official?: OfficialSession;
 }
 export function createLuauCheckSession(): LuauCheckSession {
   return { modules: new Map() };
 }
 
-const parseDefinitions = await loadOfficialLuau("typecheck");
+export const parseDefinitions = await loadOfficialLuau("typecheck");
 const upstreamPin = "7d5f73364fdbbaa984fa545071630eba73cfea98";
 
 export function validateLuauFlags(
@@ -244,7 +267,7 @@ const MAIN_URI = "inmemory:///main.sd";
 const SNIPPET_URI = `inmemory:///${SNIPPET_NAME}.luau`;
 const MAIN_MODULE_NAME = "MainModule";
 
-function compileSource(source: string) {
+export function compileSource(source: string) {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     files: [
@@ -309,15 +332,29 @@ export function checkLuau(
 ): LuauCheckResult {
   const prepared = compileSource(source);
   validateLuauFlags(options.flags, [prepared.unit.root]);
+  const nativeOnly = [
+    ...(options.frontendFirst ? ["loading the frontend first"] : []),
+    ...Object.entries(options.limits ?? {}).map(([k, v]) => `${k} set to ${v}`),
+    ...(options.setup ?? []).map((name) => `the setup ${name}`),
+    ...Object.entries(options.sourceTypes ?? {}).map(([k, v]) => `${k} as a ${v}`),
+  ];
+  if (nativeOnly.length)
+    throw new NotImplemented(
+      `${nativeOnly.join(" and ")}; only the official checker can do this`,
+    );
   const { syntaxDiagnostics, compilerMessages } = prepared;
   const session = options.session ?? createLuauCheckSession();
   const fixture = options.fixture ?? "Fixture";
   if (session.frontend && session.fixture !== fixture)
     throw new Error("shared fixture session cannot change fixture");
   const frontend = session.frontend ?? freshFixtureFrontend(fixture);
-  if (!frontend) {
+  if (!frontend || options.parseOnly) {
     const missing = (): never => {
-      throw new NotImplemented(`the globals of the fixture ${options.fixture}`);
+      throw new NotImplemented(
+        options.parseOnly
+          ? "queries on a source that was only parsed"
+          : `the globals of the fixture ${options.fixture}`,
+      );
     };
     return {
       syntaxDiagnostics,
