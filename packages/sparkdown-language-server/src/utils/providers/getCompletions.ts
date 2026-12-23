@@ -61,6 +61,7 @@ import {
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
 import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
 import { type FrontMatterValueAt, frontMatterValueAt } from "./frontMatterValueAt";
+import { addConfigSettingCompletions, configSettingCursorAt } from "./configSettingHelp";
 import { addDefineNumberCompletions } from "./defineNumberFormHelp";
 import { type DefineValueReading, inWholeQuotedText, NAME_AFTER, readDefineValue, stringPartAt } from "./defineValueAt";
 import { addDefineVariableCompletions } from "./defineVariableHelp";
@@ -3227,8 +3228,10 @@ const completionsAt = (
     const lineText = document.getLineText(position.line);
     const configDefine = isConfigDefineKind(braceDefine.type) && leftStack.some((node) => node.name === "LuauDefine");
     const bodyCursor = configDefine ? configCursor() : null;
-    const entryBefore = bodyCursor
-      ? bodyCursor.entryText
+    const settingCursor = configSettingCursorAt(tree, documentCursorOffset, read);
+    const entryCursor = bodyCursor ?? settingCursor;
+    const entryBefore = entryCursor
+      ? entryCursor.entryText
       : braceEntryAt(tree, documentCursorOffset, document.offsetAt({ line: position.line, character: 0 }), read);
     const keying =
       !entryInsideValue(entryBefore) &&
@@ -3371,11 +3374,11 @@ const completionsAt = (
     }
     const openMark = keying && !inMethod ? typedOpenMark(entryBefore) : undefined;
     if (openMark) {
-      const inTable = bodyCursor ? bodyCursor.container.form === "table" : insideDefineTable(tree, documentCursorOffset);
+      const inTable = entryCursor ? entryCursor.container.form === "table" : insideDefineTable(tree, documentCursorOffset);
       if (inTable || stringPartAt(tree, documentCursorOffset)) {
         return buildCompletions();
       }
-      const path = bodyCursor ? bodyCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
+      const path = entryCursor ? entryCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
       const range = document.range(documentCursorOffset - openMark.length, documentCursorOffset);
       for (const item of openMarkCompletions(program, config, braceDefine, path, range)) {
         completions.set(item.label, item);
@@ -3385,13 +3388,13 @@ const completionsAt = (
     if (
       keying &&
       (!configDefine || bodyCursor) &&
-      (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (bodyCursor && /^\s*$/.test(entryBefore))) &&
+      (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (entryCursor && /^\s*$/.test(entryBefore))) &&
       !stringPartAt(tree, documentCursorOffset)
     ) {
-      if (!bodyCursor && insideDefineTable(tree, documentCursorOffset)) {
+      if (!entryCursor && insideDefineTable(tree, documentCursorOffset)) {
         return buildCompletions();
       }
-      const blockPath = bodyCursor ? bodyCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
+      const blockPath = entryCursor ? entryCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
       addStructPropertyNameCompletions(
         completions,
         program,
@@ -3414,8 +3417,11 @@ const completionsAt = (
           braceDefine,
           blockPath,
           lineText.slice(position.character),
-          bodyCursor?.container.form !== "table",
+          entryCursor?.container.form !== "table",
         );
+      }
+      if (settingCursor && !inMethod) {
+        addConfigSettingCompletions(completions, config, settingCursor, documentCursorOffset, read);
       }
       const image = bodyCursor && braceDefine.type === "style" ? completions.get("image") : undefined;
       if (image) {
