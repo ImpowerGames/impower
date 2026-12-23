@@ -1,5 +1,6 @@
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { ConstValue, JUMP_LUAU, Op } from "../../../../../program/ProgramInstructions";
+import { isStateAwareStdLib } from "../../../../../program/stdlib/StdLibSignatures";
 import type { Story } from "../Story";
 
 export function emitLibraryMember(
@@ -58,7 +59,8 @@ export class LibraryConstant {
     emitter.recordResolution(key);
     emitLibraryMember(emitter, this.path, emitConstant, () => {
       for (const operator of this._operators) {
-        emitter.emit(Op.Native, emitter.string(operator), 1);
+        const op = isStateAwareStdLib(operator) ? Op.CallStd : Op.Native;
+        emitter.emit(op, emitter.string(operator), 1);
       }
     });
   }

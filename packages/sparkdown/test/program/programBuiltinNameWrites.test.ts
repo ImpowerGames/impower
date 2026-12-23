@@ -108,6 +108,36 @@ describe("an edit of what a constant's library name means", () => {
     ]);
   });
 
+  it("follows the name in a constant that calls the library's function", () => {
+    const lines = (top: string) =>
+      `${top}\nconst whole = math.floor(1.5)\nscene start\n  Got {whole}.\nend\n`;
+    const NOT_CONST = "A const must be initialized to a constant expression; `math.floor` is not a const.";
+    let previous = "const other = 1";
+    const s = programSession(lines(previous));
+    expect(shown(s)).toEqual(["Got 1."]);
+    const steps: [string, string, string[]][] = [
+      ["const math = { floor = function() return 99 end }", "Got 99.", []],
+      ["store math = { floor = function() return 99 end }", "Got nil.", [NOT_CONST]],
+      ["function math() return 1 end", "Got nil.", [NOT_CONST]],
+      [
+        "const math = { floor = missing }",
+        "Got nil.",
+        [
+          "A const must be initialized to a constant expression; `missing` is not a const.",
+          "A const must be initialized to a constant expression; `math` is not a valid const.",
+        ],
+      ],
+      ["const other = 1", "Got 1.", []],
+    ];
+    for (const [top, line, errors] of steps) {
+      s.edit(previous, top);
+      previous = top;
+      sameAsCold(s);
+      expect(shown(s)).toEqual([line]);
+      expect(errorsOf(s.program).map(([, message]) => message)).toEqual(errors);
+    }
+  });
+
   it("reports a constant that reads a function through the name, and one built on it", () => {
     const s = programSession(
       "function other() return 1 end\nconst half = math.pi\nconst double = half * 2\nscene start\n  Got {double}.\nend\n",
@@ -145,6 +175,21 @@ describe("an edit of what a constant's library name means", () => {
     s.edit("local math", "local other");
     sameAsCold(s);
     expect(shown(s)).toEqual(["Got 4 4."]);
+  });
+});
+
+describe("a loop bounded by a library's constant", () => {
+  const loop = (top: string) =>
+    `${top}\nfunction sum()\n  local n = 0\n  for i = 1, math.pi do n = n + i end\n  return n\nend\nscene start\n  Got {sum()}.\nend\n`;
+
+  it("reads a numeric string of the script's library as a number", () => {
+    const { program } = compileScript(loop('store math = { pi = "4" }'));
+    expect(storyBeats(new ProgramStory(program.chunks!)).beats.map((beat) => beat.text.trim())).toEqual(["Got 10."]);
+  });
+
+  it("converts nothing in a script that does not take the library's name", () => {
+    const { program } = compileScript(loop('store other = { pi = "4" }'));
+    expect(JSON.stringify(describeRoot(program.chunks!))).not.toContain("tonumber");
   });
 });
 

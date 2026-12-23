@@ -104,6 +104,12 @@ export class FunctionCall extends Expression {
 
   public builtinPath: readonly string[] | null = null;
 
+  get libraryPath(): readonly string[] | null {
+    return this.builtinPath && this.builtinPath.length > 1
+      ? this.builtinPath
+      : null;
+  }
+
   private _readsScriptValue: boolean = false;
 
   get resolutionKey(): string | null {
@@ -378,20 +384,18 @@ export class FunctionCall extends Expression {
   private emitScriptValue(emitter: ProgramEmitter): void {
     const emitBuiltin = () =>
       emitter.emit(Op.GetVar, emitter.variable(this.name));
-    if (this.builtinPath!.length === 1) {
-      emitBuiltin();
+    if (this.libraryPath) {
+      emitLibraryMember(emitter, this.libraryPath, emitBuiltin);
     } else {
-      emitLibraryMember(emitter, this.builtinPath!, emitBuiltin);
+      emitBuiltin();
     }
   }
 
   private readsScriptValue(story: Story): boolean {
-    if (!this.builtinPath) {
-      return false;
+    if (this.libraryPath) {
+      return story.HidesLibrary(this.libraryPath[0]!);
     }
-    return this.builtinPath.length === 1
-      ? story.assignsGlobally(this.name)
-      : story.HidesLibrary(this.builtinPath[0]!);
+    return this.builtinPath !== null && story.assignsGlobally(this.name);
   }
 
   public override ResolveWith(context: Story): void {

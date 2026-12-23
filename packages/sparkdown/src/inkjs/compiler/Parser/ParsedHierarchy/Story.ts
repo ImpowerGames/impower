@@ -761,9 +761,9 @@ export class Story extends FlowBase {
     constDecl: ConstantDeclaration,
   ): string[] => [
     ...constDecl.referencedNames.filter((name) => !this.constants.has(name)),
-    ...constDecl.libraryConstants
-      .filter(({ library }) => this.HidesLibraryFromConstants(library))
-      .map(({ path }) => path.join(".")),
+    ...constDecl.libraryPaths
+      .filter(([library]) => this.HidesLibraryFromConstants(library!))
+      .map((path) => path.join(".")),
   ];
 
   protected readonly RegisterConstantGlobals = (): void => {

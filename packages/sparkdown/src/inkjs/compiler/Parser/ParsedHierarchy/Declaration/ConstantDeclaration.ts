@@ -1,7 +1,7 @@
 import { Expression } from "../Expression/Expression";
-import type { LibraryConstant } from "../Expression/LibraryConstant";
 import { NumberExpression } from "../Expression/NumberExpression";
 import { StringExpression } from "../Expression/StringExpression";
+import { FunctionCall } from "../FunctionCall";
 import { ParsedObject } from "../Object";
 import { Story } from "../Story";
 import { SymbolType } from "../SymbolType";
@@ -58,21 +58,22 @@ export class ConstantDeclaration extends ParsedObject {
     return names;
   }
 
-  private _libraryConstants: LibraryConstant[] | null = null;
+  private _libraryPaths: (readonly string[])[] | null = null;
 
-  get libraryConstants(): readonly LibraryConstant[] {
-    this._libraryConstants ??= [
-      ...this.expression.FindAll(NumberExpression)(),
-      ...this.expression.FindAll(StringExpression)(),
-    ].flatMap(({ library }) => library ?? []);
-    return this._libraryConstants;
+  get libraryPaths(): readonly (readonly string[])[] {
+    this._libraryPaths ??= [
+      ...this.expression.FindAll(NumberExpression)().map((n) => n.library?.path),
+      ...this.expression.FindAll(StringExpression)().map((s) => s.library?.path),
+      ...this.expression.FindAll(FunctionCall)().map((call) => call.libraryPath),
+    ].filter((path) => path != null);
+    return this._libraryPaths;
   }
 
   get dependencies(): string[] {
     return [
       ...this.referencedNames,
-      ...this.libraryConstants
-        .map(({ library }) => library)
+      ...this.libraryPaths
+        .map(([library]) => library!)
         .filter((library) => library !== this.constantName),
     ];
   }
