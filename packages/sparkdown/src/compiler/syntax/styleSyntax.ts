@@ -7,7 +7,7 @@ import { configDefineBodyKindAround } from "./defineSyntax";
 import { findChildByName } from "./cstTraversal";
 import type { ElementNode, PropValue } from "../types/sparkleTypes";
 import type { SparkRange, SparkProgram, StyleImageConditions } from "../types/programTypes";
-import { ViewVerb } from "../../../language/sparkdown.view-verbs";
+import { LayoutVerb } from "../../../language/sparkdown.layout-verbs";
 
 export type { StyleImageConditions };
 
@@ -407,7 +407,7 @@ export const propSpan = (prop: unknown): SparkRange | undefined =>
 export type LayoutDirectiveTargetType = "layout" | "screen";
 
 export const layoutDirectiveTargetTypes = (control: string): readonly LayoutDirectiveTargetType[] =>
-  control === ViewVerb.navigate ? ["screen"] : ["layout", "screen"];
+  control === LayoutVerb.navigate ? ["screen"] : ["layout", "screen"];
 
 export const layoutDirectiveTargetNames = (
   program: SparkProgram | undefined,

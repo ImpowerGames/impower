@@ -50,7 +50,7 @@ export const addPropPlace = (
 
 const VALUE_AFTER_PROP = /#([A-Za-z_]+)\s*=\s*"?([A-Za-z]*)$/;
 
-export const STREAM_BODIES = new Set(["LuauView", "LuauScreen", "LuauComponent"]);
+export const STREAM_BODIES = new Set(["LuauLayout", "LuauScreen", "LuauComponent"]);
 
 export const PROP_ATTRIBUTES: ReadonlySet<string> = new Set([
   "LuauSparklePropAttribute",

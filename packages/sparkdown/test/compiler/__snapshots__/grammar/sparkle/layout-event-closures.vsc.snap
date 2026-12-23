@@ -1,13 +1,13 @@
 text.source.sparkdown [0..226]
- ├─ meta.view.luau [0..13]
- │   ├─ keyword.control.view.luau [0..6]: "layout"
+ ├─ meta.layout.luau [0..13]
+ │   ├─ keyword.control.layout.luau [0..6]: "layout"
  │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
  │   └─ meta.embedded.block.luau [7..13]
  │       ├─ entity.name.type.define.luau [7..11]: "form"
  │       ├─ punctuation.whitespace.sd [11..12]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [12..13]: "{"
  ├─ Newline [13..14]: "\n"
- ├─ meta.view.luau [14..51]
+ ├─ meta.layout.luau [14..51]
  │   └─ meta.embedded.block.luau [14..51]
  │       ├─ punctuation.whitespace.sd [14..16]: "  "
  │       ├─ entity.name.type.class.view.sd [16..21]: "field"
@@ -27,7 +27,7 @@ text.source.sparkdown [0..226]
  │       ├─ punctuation.whitespace.extra.sd [49..50]: " "
  │       └─ punctuation.definition.template-expression.end.sd [50..51]: "}"
  ├─ Newline [51..52]: "\n"
- ├─ meta.view.luau [52..96]
+ ├─ meta.layout.luau [52..96]
  │   └─ meta.embedded.block.luau [52..96]
  │       ├─ punctuation.whitespace.sd [52..54]: "  "
  │       ├─ keyword.other.component.builtin.name.sd [54..62]: "checkbox"
@@ -47,7 +47,7 @@ text.source.sparkdown [0..226]
  │       ├─ punctuation.whitespace.extra.sd [94..95]: " "
  │       └─ punctuation.definition.template-expression.end.sd [95..96]: "}"
  ├─ Newline [96..97]: "\n"
- ├─ meta.view.luau [97..145]
+ ├─ meta.layout.luau [97..145]
  │   └─ meta.embedded.block.luau [97..145]
  │       ├─ punctuation.whitespace.sd [97..99]: "  "
  │       ├─ keyword.other.component.builtin.name.sd [99..105]: "button"
@@ -81,7 +81,7 @@ text.source.sparkdown [0..226]
  │       ├─ punctuation.whitespace.extra.sd [143..144]: " "
  │       └─ punctuation.definition.template-expression.end.sd [144..145]: "}"
  ├─ Newline [145..146]: "\n"
- ├─ meta.view.luau [146..190]
+ ├─ meta.layout.luau [146..190]
  │   └─ meta.embedded.block.luau [146..190]
  │       ├─ punctuation.whitespace.sd [146..148]: "  "
  │       ├─ entity.name.type.class.view.sd [148..153]: "field"
@@ -103,7 +103,7 @@ text.source.sparkdown [0..226]
  │       ├─ punctuation.whitespace.extra.sd [188..189]: " "
  │       └─ punctuation.definition.template-expression.end.sd [189..190]: "}"
  ├─ Newline [190..191]: "\n"
- ├─ meta.view.luau [191..223]
+ ├─ meta.layout.luau [191..223]
  │   └─ meta.embedded.block.luau [191..223]
  │       ├─ punctuation.whitespace.sd [191..193]: "  "
  │       ├─ keyword.other.component.builtin.name.sd [193..199]: "button"
@@ -126,7 +126,7 @@ text.source.sparkdown [0..226]
  │       ├─ punctuation.whitespace.extra.sd [221..222]: " "
  │       └─ punctuation.definition.template-expression.end.sd [222..223]: "}"
  ├─ Newline [223..224]: "\n"
- ├─ meta.view.luau [224..225]
+ ├─ meta.layout.luau [224..225]
  │   └─ meta.embedded.block.luau [224..225]
  │       └─ punctuation.definition.template-expression.end.sd [224..225]: "}"
  └─ Newline [225..226]: "\n"

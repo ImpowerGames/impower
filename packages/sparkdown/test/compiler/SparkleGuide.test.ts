@@ -14,7 +14,7 @@ import {
 
 const DECLARATIONS = new Set([
   "LuauDefine",
-  "LuauView",
+  "LuauLayout",
   "LuauComponent",
 ]);
 

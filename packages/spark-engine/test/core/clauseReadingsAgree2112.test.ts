@@ -1,5 +1,5 @@
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
-import { VIEW_VERBS } from "@impower/sparkdown/language/sparkdown.view-verbs";
+import { LAYOUT_VERBS } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { createSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
 import {
@@ -73,7 +73,7 @@ const KIND_ROWS: Row[] = KINDS.flatMap(([kind, bracket, plain]): Row[] => {
   ];
 });
 
-const CONTROL_ROWS: Row[] = [...DIRECTIVE_CONTROL_WORDS, ...VIEW_VERBS].flatMap((control): Row[] => [
+const CONTROL_ROWS: Row[] = [...DIRECTIVE_CONTROL_WORDS, ...LAYOUT_VERBS].flatMap((control): Row[] => [
   [`control \`${control}\` in an image directive`, "image", `${control} pane mia with shake`],
   [`control \`${control}\` in an audio directive`, "audio", `${control} music theme with echo`],
   [`control \`${control}\` before a clause word`, "image", `${control} with mia`],
@@ -243,7 +243,7 @@ const lineOf = (i: number) => 1 + i * 2;
 const variables = GRAMMAR_DEFINITION.variables as unknown as Record<string, string[]>;
 const BRACKET_CONTROLS = [
   ...variables["IMAGE_CONTROL_KEYWORDS"]!,
-  ...VIEW_VERBS,
+  ...LAYOUT_VERBS,
   ...variables["LOAD_CONTROL_KEYWORDS"]!,
   ...variables["MOVIE_CONTROL_KEYWORDS"]!,
 ];

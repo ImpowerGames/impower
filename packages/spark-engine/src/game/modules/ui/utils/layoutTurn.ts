@@ -1,4 +1,4 @@
-import { ViewVerb, isViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
+import { LayoutVerb, isLayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { OpenLayout } from "../state/UIStateStore";
 
@@ -37,14 +37,14 @@ export function layoutTurn(
   };
   for (const run of runs) {
     for (const event of run) {
-      if (!isViewVerb(event.control)) {
+      if (!isLayoutVerb(event.control)) {
         continue;
       }
       reached = nextLayouts(reached, event);
       if (restored && event.auto) {
         continue;
       }
-      const navigates = event.control === ViewVerb.navigate;
+      const navigates = event.control === LayoutVerb.navigate;
       if (navigates) {
         keepScreens();
       }

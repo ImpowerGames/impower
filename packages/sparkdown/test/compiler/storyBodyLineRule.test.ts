@@ -564,7 +564,7 @@ describe("the story statement rules", () => {
     "LuauAttributedFunctionValue",
     "LuauFunctionTypeDeclaration",
     "LuauDefine",
-    "LuauView",
+    "LuauLayout",
     "LuauScreen",
     "LuauComponent",
   ]);

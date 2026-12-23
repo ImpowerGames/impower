@@ -85,7 +85,7 @@ export const templateElementCompletion = (owner: string): CompletionItem => ({
   documentation: { kind: MarkupKind.Markdown, value: TEMPLATE_ELEMENT_DESCRIPTION },
 });
 
-const LAYOUT_BODIES = new Set<string>(["LuauView", "LuauComponent"]);
+const LAYOUT_BODIES = new Set<string>(["LuauLayout", "LuauComponent"]);
 
 export const templatedElementCompletions = (): CompletionItem[] => [
   ...[...TEMPLATED_ELEMENTS].map(([label, value]) => ({

@@ -74,7 +74,7 @@ variables:
   AUDIO_CONTROL_KEYWORDS: ["play", "stop", "fade", "queue", "await"]
   AUDIO_CLAUSE_KEYWORDS:
     ["over", "after", "to", "loop", "once", "mute", "unmute", "now"]
-  VIEW_CONTROL_KEYWORDS: ["open", "close", "navigate", "clear"]
+  LAYOUT_CONTROL_KEYWORDS: ["open", "close", "navigate", "clear"]
   NAVIGATE_CONTROL_KEYWORDS: ["navigate"]
   NAVIGATE_DESTINATION_KEYWORDS: ["to"]
   LOAD_CONTROL_KEYWORDS: ["load"]
@@ -129,7 +129,7 @@ variables:
   DIRECTIVE_DESTINATION: (?:{{NAVIGATE_DESTINATION_KEYWORDS}}{{DIRECTIVE_NEXT_WORD}}?)
   DIRECTIVE_TAG: (?:[#]+(?:{{DIRECTIVE_SEPARATOR}}.*?)?)
   DIRECTIVE_CONTROL: (?:{{IMAGE_CONTROL_KEYWORDS}}|{{AUDIO_CONTROL_KEYWORDS}}|{{LOAD_CONTROL_KEYWORDS}}|{{MOVIE_CONTROL_KEYWORDS}}|{{WRITE_CONTROL_KEYWORDS}})
-  IMAGE_DIRECTIVE_CONTROL: (?:{{DIRECTIVE_CONTROL}}|{{VIEW_CONTROL_KEYWORDS}})
+  IMAGE_DIRECTIVE_CONTROL: (?:{{DIRECTIVE_CONTROL}}|{{LAYOUT_CONTROL_KEYWORDS}})
   DIRECTIVE_NAME_TEXT: (?:[^ \t\r\n+]+)
   ASSET_FILTERS: (?:(?:[:][^:~+\s]+)+)
   _DIRECTIVE_END_: ({{DIRECTIVE_SPACE}}*)$
@@ -1271,9 +1271,9 @@ variables:
   STRUCT_BLOCK_BRACKET_BODY: (?:{{STRUCT_BLOCK_QUOTED}}|{{STRUCT_BLOCK_SQUOTED}}|{{STRUCT_BLOCK_WS_IN_TEXT}}|[^\]\s"'{}])*
   STRUCT_BLOCK_BRACKET: (?:[\[]{{STRUCT_BLOCK_BRACKET_BODY}}[\]])
   STRUCT_BLOCK_LONE_BRACKET: (?:[\[](?!{{STRUCT_BLOCK_BRACKET_BODY}}[\]]))
-  # lookaround: LuauSparkleBraceBody reads the `}` of a view, screen or component, and the keyword's block ends right after it; the rival is the header still waiting for its `{`, which no `}` precedes, so only the character behind the position tells a closed body from an open header.
+  # lookaround: LuauSparkleBraceBody reads the `}` of a layout, screen or component, and the keyword's block ends right after it; the rival is the header still waiting for its `{`, which no `}` precedes, so only the character behind the position tells a closed body from an open header.
   STRUCT_KEYWORD_BRACE_CLOSED: (?<=[}])
-  # lookaround: a define, view, screen or component whose header opens no `{` ends at the first later line that is not blank, a comment or a `{`; the rival is the body rule (LuauDefineBody, LuauSparkleBraceBody) or the table that takes a `{` opening a later line, so the end reads the line without consuming it.
+  # lookaround: a define, layout, screen or component whose header opens no `{` ends at the first later line that is not blank, a comment or a `{`; the rival is the body rule (LuauDefineBody, LuauSparkleBraceBody) or the table that takes a `{` opening a later line, so the end reads the line without consuming it.
   HEADER_WITHOUT_BODY_LINE: ^(?!{{WS}}*(?:[{]|$|{{LUAU_COMMENT_START}}))
   STRUCT_BLOCK_TRAILING_COMMA: (?:[,]{{WS}}*(?:$|[;}]|{{STRUCT_BLOCK_COMMENT_AFTER_WS}}))
   SPARKLE_SQUOTED: (?:'(?:\\.|[^'\\\n])*')

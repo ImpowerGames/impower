@@ -1,5 +1,5 @@
 import type { Range } from "@codemirror/state";
-import { ViewVerb } from "../../../../../language/sparkdown.view-verbs";
+import { LayoutVerb } from "../../../../../language/sparkdown.layout-verbs";
 import {
   DIRECTIVE_KINDS_WITH_SEVERAL_WITHS,
   directiveOwners,
@@ -73,7 +73,7 @@ function targetDirectiveReferences(directive: SourceDirective): RefRange[] {
   const references: RefRange[] = [];
   const { kind, target } = directive;
   const control = directive.control?.text;
-  if (kind === "layout" && control === ViewVerb.navigate) {
+  if (kind === "layout" && control === LayoutVerb.navigate) {
     if (target) references.push(shownReference(target, [...layoutDirectiveTargetTypes(control)], "screen"));
     if (directive.destination && directiveValueKind(directive.destination.text) === "name") {
       references.push(shownReference(directive.destination, ["layout"], "layout"));

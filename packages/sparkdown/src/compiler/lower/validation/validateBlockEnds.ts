@@ -267,7 +267,7 @@ export function holdsCheckedBlock(node: GrammarSyntaxNode<SparkdownNodeName>): b
 }
 
 const BRACE_HEADERS: Readonly<Partial<Record<SparkdownNodeName, string>>> = {
-  LuauView: "NAME [in SCREEN] [as PARENT] {",
+  LuauLayout: "NAME [in SCREEN] [as PARENT] {",
   LuauScreen: "NAME {",
   LuauComponent: "NAME[(PARAMETERS)] [as PARENT] {",
 };

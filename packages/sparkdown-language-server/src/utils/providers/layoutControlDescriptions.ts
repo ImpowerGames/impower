@@ -1,6 +1,6 @@
-import type { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
+import type { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 
-export const LAYOUT_CONTROL_DESCRIPTIONS: Record<ViewVerb, string> = {
+export const LAYOUT_CONTROL_DESCRIPTIONS: Record<LayoutVerb, string> = {
   open: "Shows the layout on screen, with its enter transition if one is named.",
   close: "Takes the layout off screen, with its exit transition if one is named.",
   navigate:

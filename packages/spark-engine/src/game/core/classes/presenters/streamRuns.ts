@@ -1,4 +1,4 @@
-import { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
+import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import {
   layoutStreams,
   readsLiveProps,
@@ -265,12 +265,12 @@ const restarts = (own: LayoutInstruction[], layout: string): boolean =>
   own.some(
     (event) =>
       event.name === layout &&
-      (event.control === ViewVerb.clear || event.control === ViewVerb.close),
+      (event.control === LayoutVerb.clear || event.control === LayoutVerb.close),
   );
 
 function layoutsRead(game: GameStage, { own, after }: RunLine): string[] {
   const opened = game.module.ui.openedLayoutsAfter(after);
-  const closed = own.filter((event) => event.control === ViewVerb.close).map((event) => event.name);
+  const closed = own.filter((event) => event.control === LayoutVerb.close).map((event) => event.name);
   const { live } = layoutsWithStreams(game);
   return [...opened, ...live.filter((layout) => closed.includes(layout) && !opened.includes(layout))];
 }

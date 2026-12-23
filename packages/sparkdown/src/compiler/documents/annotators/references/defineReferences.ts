@@ -39,7 +39,7 @@ export const BARE_ASSET_TYPES = [
 export const DEFINE_MEMBER_KINDS = ["color", "framing", "ease", "animation"];
 
 export const STRUCTURAL_TYPE_BY_NODE: Partial<Record<SparkdownNodeName, string>> = {
-  LuauView: "layout",
+  LuauLayout: "layout",
   LuauScreen: "screen",
   LuauComponent: "component",
 };

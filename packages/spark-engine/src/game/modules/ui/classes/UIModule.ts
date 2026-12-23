@@ -16,10 +16,10 @@ import {
   type UIState,
 } from "../state/UIStateStore";
 import {
-  VIEW_VERBS,
-  ViewVerb,
-  isViewVerb,
-} from "@impower/sparkdown/language/sparkdown.view-verbs";
+  LAYOUT_VERBS,
+  LayoutVerb,
+  isLayoutVerb,
+} from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { PICTURE_ELEMENT_NAME } from "@impower/sparkdown/src/compiler/syntax";
 import type { ImageLayer } from "@impower/sparkdown/src/compiler/syntax";
 import { MorphNeedMessage } from "./messages/MorphNeedMessage";
@@ -1130,7 +1130,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const epoch = this._game.connection.epoch;
       const presentation = this._presentation;
       const mounted = this.applyLayoutInstructions(
-        missing.map((name) => ({ control: ViewVerb.open, name, auto: true })),
+        missing.map((name) => ({ control: LayoutVerb.open, name, auto: true })),
         true,
       );
       this.composeWait(
@@ -6774,7 +6774,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this.composeWait(
       this.applyLayoutInstructions(
-        closed.map((name) => ({ control: ViewVerb.open, name })),
+        closed.map((name) => ({ control: LayoutVerb.open, name })),
         settle,
       ),
     );
@@ -6856,7 +6856,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     for (const event of events) {
-      const opens = event.control === ViewVerb.open || event.control === ViewVerb.navigate;
+      const opens = event.control === LayoutVerb.open || event.control === LayoutVerb.navigate;
       const layout = opens ? sparkle.layouts[event.name] : undefined;
       if (!layout || this._mountedLayouts.has(event.name) || !templatesReadScope(sparkle, event.name)) {
         continue;
@@ -7644,13 +7644,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return [...(list ?? []), { name, ...(screen ? { screen } : {}), ...(auto ? { auto } : {}) }];
     };
     switch (e.control) {
-      case ViewVerb.clear:
+      case LayoutVerb.clear:
         return state;
-      case ViewVerb.close:
+      case LayoutVerb.close:
         return this.isScreen(e.name)
           ? state?.filter((s) => s.screen !== e.name)
           : state?.filter((s) => s.name !== e.name);
-      case ViewVerb.navigate:
+      case LayoutVerb.navigate:
         if (!e.name) {
           return state;
         }
@@ -7660,7 +7660,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           ),
           e.name,
         );
-      case ViewVerb.open:
+      case LayoutVerb.open:
         return recordOpen(state, e.name, e.auto);
       default:
         this.reportUnknownLayoutVerb(e.control);
@@ -7669,14 +7669,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected nextScreensClosed(closed: string[] | undefined, e: LayoutInstruction): string[] | undefined {
-    const name = e.control === ViewVerb.navigate ? e.screen : e.name;
+    const name = e.control === LayoutVerb.navigate ? e.screen : e.name;
     if (!name || !this.isScreen(name)) {
       return closed;
     }
-    if (e.control === ViewVerb.close) {
+    if (e.control === LayoutVerb.close) {
       return closed?.includes(name) ? closed : [...(closed ?? []), name];
     }
-    if (e.control === ViewVerb.open || e.control === ViewVerb.navigate) {
+    if (e.control === LayoutVerb.open || e.control === LayoutVerb.navigate) {
       return closed?.filter((screen) => screen !== name);
     }
     return closed;
@@ -7706,7 +7706,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._unknownLayoutVerbs.add(name);
     const code = (word: string) => "`" + word + "`";
     this._game.log(
-      `${code(name)} is not a layout command, so it was skipped; the layout commands are ${VIEW_VERBS.map(code).join(", ")}.`,
+      `${code(name)} is not a layout command, so it was skipped; the layout commands are ${LAYOUT_VERBS.map(code).join(", ")}.`,
       "warning",
     );
   }
@@ -7837,11 +7837,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     instant: boolean,
   ): Promise<void> {
     const instructions = layout.filter((e) => {
-      if (!isViewVerb(e.control)) {
+      if (!isLayoutVerb(e.control)) {
         this.reportUnknownLayoutVerb(e.control as never);
         return false;
       }
-      return e.control !== ViewVerb.clear;
+      return e.control !== LayoutVerb.clear;
     });
     for (const e of instructions) {
       this.saveLayoutState(e);
@@ -7876,7 +7876,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ...entries.map((entry) => ({ with: entry.name, ...this.withTiming(entry) })),
       ];
       const { parts, ridesArrival } =
-        e.control === ViewVerb.clear
+        e.control === LayoutVerb.clear
           ? { parts: [], ridesArrival: false }
           : this.transitionPartEffects(e, clauses, instant);
       if (!ridesArrival) {
@@ -7890,15 +7890,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       parts: { element: Element; animations: Animation[] }[],
     ): Promise<void> => {
       switch (e.control) {
-        case ViewVerb.open:
+        case LayoutVerb.open:
           return this.openLayout(e.name, clauses, instant, Boolean(e.auto), parts);
-        case ViewVerb.close:
+        case LayoutVerb.close:
           return this.isScreen(e.name)
             ? this.closeScreen(e.name, clauses, instant)
             : this.closeLayout(e.name, clauses, instant, Boolean(e.auto));
-        case ViewVerb.navigate:
+        case LayoutVerb.navigate:
           return this.navigateScreen(e.name, e.screen, clauses, instant, parts);
-        case ViewVerb.clear:
+        case LayoutVerb.clear:
           return Promise.resolve();
         default:
           this.reportUnknownLayoutVerb(e.control);
@@ -7909,7 +7909,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const opened = (events: LayoutInstruction[]): string[] => [
       ...new Set(
         events.flatMap((e) => {
-          const screen = e.control === ViewVerb.open ? layouts?.[e.name]?.screen : undefined;
+          const screen = e.control === LayoutVerb.open ? layouts?.[e.name]?.screen : undefined;
           return screen ? [screen] : [];
         }),
       ),
@@ -7917,7 +7917,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const epoch = this._game.connection.epoch;
     const segments: LayoutInstruction[][] = [[]];
     for (const e of instructions) {
-      if (e.control === ViewVerb.navigate) {
+      if (e.control === LayoutVerb.navigate) {
         segments.push([e], []);
       } else {
         segments[segments.length - 1]!.push(e);
@@ -7930,7 +7930,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (segment.length === 0) {
         continue;
       }
-      if (segment.length === 1 && segment[0]!.control === ViewVerb.navigate) {
+      if (segment.length === 1 && segment[0]!.control === LayoutVerb.navigate) {
         await run(segment[0]!);
         continue;
       }
@@ -7960,7 +7960,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected departingLayouts(e: LayoutInstruction): { closing: string[]; changes: boolean } {
-    if (e.control === ViewVerb.close) {
+    if (e.control === LayoutVerb.close) {
       if (this.isScreen(e.name)) {
         const names = this.screenTargets(e.name);
         return {
@@ -7973,7 +7973,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         changes: this.layoutShown(e.name) || this.openPending(e.name),
       };
     }
-    if (e.control === ViewVerb.navigate) {
+    if (e.control === LayoutVerb.navigate) {
       const { toClose, pending } = this.navigateTargets(e.name, e.screen);
       return {
         closing: toClose,
@@ -8002,8 +8002,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const { closing, changes } = this.departingLayouts(e);
     const departing = closing.flatMap((name) => this._mountedLayouts.get(name)?.element ?? []);
     const ridesArrival =
-      e.control === ViewVerb.open ||
-      (e.control === ViewVerb.navigate && departing.length === 0 && !this.layoutShown(e.name));
+      e.control === LayoutVerb.open ||
+      (e.control === LayoutVerb.navigate && departing.length === 0 && !this.layoutShown(e.name));
     if (!changes) {
       return { parts: [], ridesArrival };
     }
@@ -10288,7 +10288,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._beat = aheadLine(instructions);
         for (const layout of $.openedLayoutsAfter(events)) {
           const own = events.filter((event) => event.name === layout);
-          const closed = own.some((event) => event.control === ViewVerb.close);
+          const closed = own.some((event) => event.control === LayoutVerb.close);
           const lines = layoutStreams(sparkle, layout).map((node, index) => {
             const id = streamKey(layout, index);
             const at = { layout, index };
@@ -11759,7 +11759,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const showing = this.linesShowing(opened);
         for (const layout of opened) {
           const closed = events.some(
-            (event) => event.name === layout && event.control === ViewVerb.close,
+            (event) => event.name === layout && event.control === LayoutVerb.close,
           );
           layoutCasts(sparkle, layout).forEach((node, index) => {
             const key = streamKey(layout, index);

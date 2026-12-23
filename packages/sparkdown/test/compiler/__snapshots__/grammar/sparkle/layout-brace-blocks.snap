@@ -130,22 +130,22 @@ sparkdown [0..2596]
  │       └─ LuauComponent_end_c1 95
  ├─ Newline [95..96]: "\n"
  ├─ Newline [96..97]: "\n"
- ├─ LuauView [97..1421]
- │   ├─ LuauView_begin [97..104]
- │   │   ├─ LuauView_begin_c1 97
+ ├─ LuauLayout [97..1421]
+ │   ├─ LuauLayout_begin [97..104]
+ │   │   ├─ LuauLayout_begin_c1 97
  │   │   │   └─ OptionalWhitespace 97
- │   │   ├─ LuauView_begin_c2 [97..103]
- │   │   │   └─ LuauViewKeyword [97..103]: "layout"
- │   │   └─ LuauView_begin_c3 [103..104]
- │   │       └─ LuauView_begin_c3 [103..104]
+ │   │   ├─ LuauLayout_begin_c2 [97..103]
+ │   │   │   └─ LuauLayoutKeyword [97..103]: "layout"
+ │   │   └─ LuauLayout_begin_c3 [103..104]
+ │   │       └─ LuauLayout_begin_c3 [103..104]
  │   │           └─ OptionalWhitespace [103..104]: " "
- │   ├─ LuauView_content [104..1421]
- │   │   ├─ LuauViewNameAndInheritance [104..114]
- │   │   │   ├─ LuauViewNameAndInheritance_begin [104..113]
- │   │   │   │   └─ LuauViewNameAndInheritance_begin_c1 [104..113]
+ │   ├─ LuauLayout_content [104..1421]
+ │   │   ├─ LuauLayoutNameAndInheritance [104..114]
+ │   │   │   ├─ LuauLayoutNameAndInheritance_begin [104..113]
+ │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [104..113]
  │   │   │   │       └─ LuauDefineName [104..113]: "inventory"
- │   │   │   └─ LuauViewNameAndInheritance_end [113..114]
- │   │   │       └─ LuauViewNameAndInheritance_end_c1 [113..114]
+ │   │   │   └─ LuauLayoutNameAndInheritance_end [113..114]
+ │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [113..114]
  │   │   │           └─ Whitespace [113..114]: " "
  │   │   └─ LuauSparkleBraceBody [114..1421]
  │   │       ├─ LuauSparkleBraceBody_begin [114..115]
@@ -2409,26 +2409,26 @@ sparkdown [0..2596]
  │   │       └─ LuauSparkleBraceBody_end [1420..1421]
  │   │           └─ LuauSparkleBraceBody_end_c1 [1420..1421]
  │   │               └─ LuauStructBlockClose [1420..1421]: "}"
- │   └─ LuauView_end 1421
- │       └─ LuauView_end_c1 1421
+ │   └─ LuauLayout_end 1421
+ │       └─ LuauLayout_end_c1 1421
  ├─ Newline [1421..1422]: "\n"
  ├─ Newline [1422..1423]: "\n"
- ├─ LuauView [1423..2595]
- │   ├─ LuauView_begin [1423..1430]
- │   │   ├─ LuauView_begin_c1 1423
+ ├─ LuauLayout [1423..2595]
+ │   ├─ LuauLayout_begin [1423..1430]
+ │   │   ├─ LuauLayout_begin_c1 1423
  │   │   │   └─ OptionalWhitespace 1423
- │   │   ├─ LuauView_begin_c2 [1423..1429]
- │   │   │   └─ LuauViewKeyword [1423..1429]: "layout"
- │   │   └─ LuauView_begin_c3 [1429..1430]
- │   │       └─ LuauView_begin_c3 [1429..1430]
+ │   │   ├─ LuauLayout_begin_c2 [1423..1429]
+ │   │   │   └─ LuauLayoutKeyword [1423..1429]: "layout"
+ │   │   └─ LuauLayout_begin_c3 [1429..1430]
+ │   │       └─ LuauLayout_begin_c3 [1429..1430]
  │   │           └─ OptionalWhitespace [1429..1430]: " "
- │   ├─ LuauView_content [1430..2595]
- │   │   ├─ LuauViewNameAndInheritance [1430..1437]
- │   │   │   ├─ LuauViewNameAndInheritance_begin [1430..1436]
- │   │   │   │   └─ LuauViewNameAndInheritance_begin_c1 [1430..1436]
+ │   ├─ LuauLayout_content [1430..2595]
+ │   │   ├─ LuauLayoutNameAndInheritance [1430..1437]
+ │   │   │   ├─ LuauLayoutNameAndInheritance_begin [1430..1436]
+ │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [1430..1436]
  │   │   │   │       └─ LuauDefineName [1430..1436]: "values"
- │   │   │   └─ LuauViewNameAndInheritance_end [1436..1437]
- │   │   │       └─ LuauViewNameAndInheritance_end_c1 [1436..1437]
+ │   │   │   └─ LuauLayoutNameAndInheritance_end [1436..1437]
+ │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [1436..1437]
  │   │   │           └─ Whitespace [1436..1437]: " "
  │   │   └─ LuauSparkleBraceBody [1437..2595]
  │   │       ├─ LuauSparkleBraceBody_begin [1437..1438]
@@ -4327,6 +4327,6 @@ sparkdown [0..2596]
  │   │       └─ LuauSparkleBraceBody_end [2594..2595]
  │   │           └─ LuauSparkleBraceBody_end_c1 [2594..2595]
  │   │               └─ LuauStructBlockClose [2594..2595]: "}"
- │   └─ LuauView_end 2595
- │       └─ LuauView_end_c1 2595
+ │   └─ LuauLayout_end 2595
+ │       └─ LuauLayout_end_c1 2595
  └─ Newline [2595..2596]: "\n"

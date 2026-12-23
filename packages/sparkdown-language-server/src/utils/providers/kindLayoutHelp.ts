@@ -56,7 +56,7 @@ export const getKindLayoutHover = (
   const offset = document.offsetAt(position);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
   const name = stack.find((node) => node.name === "LuauDefineName");
-  if (!name || !stack.some((node) => node.name === "LuauViewNameAndInheritance")) {
+  if (!name || !stack.some((node) => node.name === "LuauLayoutNameAndInheritance")) {
     return null;
   }
   const text = document.read(name.from, name.to).trim();

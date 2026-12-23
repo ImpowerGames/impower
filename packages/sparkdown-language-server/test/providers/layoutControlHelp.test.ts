@@ -1,5 +1,5 @@
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
-import { VIEW_VERBS } from "@impower/sparkdown/language/sparkdown.view-verbs";
+import { LAYOUT_VERBS } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { describe, expect, it } from "vitest";
 import { LAYOUT_CONTROL_DESCRIPTIONS } from "../../src/utils/providers/layoutControlDescriptions";
 import { getHover } from "../../src/utils/providers/getHover";
@@ -31,18 +31,18 @@ const hoverAt = async (text: string, index: number) => {
 
 describe("layout verb help (#1991)", () => {
   it("the grammar's layout verbs are open, close, navigate and clear, and each has a description", () => {
-    expect(VIEW_VERBS).toEqual(["open", "close", "navigate", "clear"]);
-    for (const verb of VIEW_VERBS) {
+    expect(LAYOUT_VERBS).toEqual(["open", "close", "navigate", "clear"]);
+    for (const verb of LAYOUT_VERBS) {
       expect(LAYOUT_CONTROL_DESCRIPTIONS[verb], verb).toBeTruthy();
     }
     expect(Object.keys(LAYOUT_CONTROL_DESCRIPTIONS).sort()).toEqual(
-      [...VIEW_VERBS].sort(),
+      [...LAYOUT_VERBS].sort(),
     );
   });
 
   it("offers every layout verb after [[, each documented with its description", () => {
     const at = complete("[[@0]]");
-    for (const verb of VIEW_VERBS) {
+    for (const verb of LAYOUT_VERBS) {
       const item = at.items.find((i) => i.label === verb);
       expect(item, verb).toBeDefined();
       expect((item!.documentation as { value: string }).value).toBe(

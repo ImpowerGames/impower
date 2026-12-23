@@ -88,7 +88,7 @@ export const getLayoutPropCompletions = (
   place: AddPropPlace = "elsewhere",
 ): CompletionItem[] => {
   const typed = PROP_AFTER_HEAD.exec(lineBeforeCursor)?.[1];
-  const inLayout = leftStack.some((node) => node.name === "LuauView");
+  const inLayout = leftStack.some((node) => node.name === "LuauLayout");
   if (
     typed == null ||
     !leftStack.some((node) => STREAM_BODIES.has(node.name)) ||

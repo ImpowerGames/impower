@@ -83,7 +83,7 @@ export function lowerLuauUI(
 
   const screenNode =
     uiType === "layout"
-      ? getDescendent("LuauViewScreenName", nodeRef.node)
+      ? getDescendent("LuauLayoutScreenName", nodeRef.node)
       : undefined;
   const screen = screenNode
     ? ctx.read(screenNode.from, screenNode.to).trim()
@@ -94,7 +94,7 @@ export function lowerLuauUI(
 
   const contentNode = findChildByName(
     nodeRef.node,
-    `Luau${uiType === "layout" ? "View" : "Component"}_content`,
+    `Luau${uiType === "layout" ? "Layout" : "Component"}_content`,
   );
   const body = parseStructBody(readStructBodyEntries(contentNode), ctx);
 

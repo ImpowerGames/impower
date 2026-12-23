@@ -519,7 +519,7 @@ variables:
   # `--`, so only a lone `-` is the operator.
   LUAU_ARITHMETIC_MINUS: (?:-(?![>-]))
   # lookaround: without a name after it `LuauAccessPath` reads the keyword
-  # as a name; the name is the block's own (`LuauViewNameAndInheritance`
+  # as a name; the name is the block's own (`LuauLayoutNameAndInheritance`
   # and the like read it), so the begin only looks for it.
   LUAU_STRUCTURE_NAME_AHEAD: (?={{LUAU_HEADER_COMMENTS}}?{{LUAU_STRUCTURE_NAME}})
   # lookaround: as LUAU_STRUCTURE_NAME_AHEAD, the name's first character,
@@ -641,8 +641,8 @@ variables:
   LUAU_SCREEN_OPERATION_AHEAD: (?:in{{LUAU_NAME_END}}{{WS}}*{{LUAU_NAME_OR_LINE_END}})
   # lookaround: LuauInheritanceOperation reads an `as` clause after a define's or struct's name; the name header ends at any other text, which `LuauDefine` and the struct rules then read, since a header that cannot read a character would otherwise pass over it.
   LUAU_NAME_HEADER_STOP: (?=\S)(?!{{LUAU_INHERITANCE_AHEAD}})
-  # lookaround: LuauInheritanceOperation and LuauViewScreenOperation read a view's `as` and `in` clauses; the header ends at any other text, which `LuauView` then reads.
-  LUAU_VIEW_HEADER_STOP: (?=\S)(?!{{LUAU_INHERITANCE_AHEAD}}|{{LUAU_SCREEN_OPERATION_AHEAD}})
+  # lookaround: LuauInheritanceOperation and LuauLayoutScreenOperation read a layout's `as` and `in` clauses; the header ends at any other text, which `LuauLayout` then reads.
+  LUAU_LAYOUT_HEADER_STOP: (?=\S)(?!{{LUAU_INHERITANCE_AHEAD}}|{{LUAU_SCREEN_OPERATION_AHEAD}})
   # lookaround: LuauInheritanceOperation and LuauFunctionParameters read a component's `as` clause and parameters; the header ends at any other text, which `LuauComponent` then reads.
   LUAU_COMPONENT_HEADER_STOP: (?=\S)(?!{{LUAU_INHERITANCE_AHEAD}}|[(])
   LUAU_DECLARATION_STOP: (?:(?:end|else|elseif|until|return|break|goto|local|do|while|repeat|for){{LUAU_NAME_END}}|{{LUAU_NAMED_DECLARATION_WORD}}|(?:export{{WS}}+)?type{{WS}}+{{LUAU_IDENTIFIER}})
@@ -746,7 +746,7 @@ variables:
   LUAU_PLAIN_BLOCK_COMMENT_LEVEL_3: ===\[(?:{{LUAU_PLAIN_COMMENT_CHAR}}|\][^=\r\n]|\]=[^=\r\n]|\]==[^=\r\n]|\]==={{LUAU_PLAIN_COMMENT_CHAR}})*(?:\]={0,2})?\]===\]
   LUAU_PLAIN_BLOCK_COMMENTS: (?:{{WS}}*(?:{{LUAU_PLAIN_BLOCK_COMMENT}}{{WS}}*)+)
   LUAU_HEADER_COMMENTS: (?:{{LUAU_PLAIN_BLOCK_COMMENTS}})
-  # lookaround: `(?!\]\6\])` reads a comment's text up to the close of its own level, as LuauBlockComment's end does with its `\3`, so a header's begin takes each comment whole and LuauViewNameAndInheritance and the other header names open after it; the level is the sixth group of the begins that use it (LuauView and the other structures, LuauDefine).
+  # lookaround: `(?!\]\6\])` reads a comment's text up to the close of its own level, as LuauBlockComment's end does with its `\3`, so a header's begin takes each comment whole and LuauLayoutNameAndInheritance and the other header names open after it; the level is the sixth group of the begins that use it (LuauLayout and the other structures, LuauDefine).
   _LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_: (?:--\[(=*)\[(?:(?!\]\6\])[^\r\n])*\]\6\]{{WS}}*)+
   # lookaround: as _LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_, for LuauFunctionTypeDeclaration, whose comments' level is its tenth group, so LuauTypeFunctionName opens after them.
   _LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_10_: (?:--\[(=*)\[{{LUAU_COMMENT_CHAR_BEFORE_GROUP_10_CLOSE}}*\]\10\]{{WS}}*)+
@@ -1083,7 +1083,7 @@ repository:
   LuauExpressionDeclarations:
     patterns:
       - { include: "#LuauShebang" }
-      - { include: "#LuauView" }
+      - { include: "#LuauLayout" }
       - { include: "#LuauScreen" }
       - { include: "#LuauComponent" }
       - { include: "#LuauDefine" }
@@ -2574,9 +2574,9 @@ repository:
 
 
 
-  LuauView:
+  LuauLayout:
     tag: meta
-    name: meta.view.luau
+    name: meta.layout.luau
     contentName: meta.embedded.block.luau
     begin: ({{WS}}*)(layout)({{WS}}+)(({{_LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_}})?){{LUAU_STRUCTURE_NAME_AHEAD}}
     beginCaptures:
@@ -2585,7 +2585,7 @@ repository:
           - { include: "#OptionalWhitespace" }
       2:
         patterns:
-          - { include: "#LuauViewKeyword" }
+          - { include: "#LuauLayoutKeyword" }
       3:
         emit: true
         patterns:
@@ -2595,7 +2595,7 @@ repository:
           - { include: "#LuauComment" }
     patterns:
       - { include: "#LuauComment" }
-      - { include: "#LuauViewNameAndInheritance" }
+      - { include: "#LuauLayoutNameAndInheritance" }
       - { include: "#LuauSparkleBraceBody" }
       - { include: "#ExtraWhitespace" }
       - { include: "#Newline" }
@@ -2684,7 +2684,7 @@ repository:
         patterns:
           - { include: "#LuauComment" }
 
-  LuauViewNameAndInheritance:
+  LuauLayoutNameAndInheritance:
     begin: \G({{LUAU_IDENTIFIER}})
     beginCaptures:
       1:
@@ -2692,9 +2692,9 @@ repository:
           - { include: "#LuauDefineName" }
     patterns:
       - { include: "#LuauInheritanceOperation" }
-      - { include: "#LuauViewScreenOperation" }
+      - { include: "#LuauLayoutScreenOperation" }
       - { include: "#ExtraWhitespace" }
-    end: (?={{BEAT}})|({{WS}}*)(?=[{])|$|{{LUAU_VIEW_HEADER_STOP}}
+    end: (?={{BEAT}})|({{WS}}*)(?=[{])|$|{{LUAU_LAYOUT_HEADER_STOP}}
     endCaptures:
       1:
         patterns:
@@ -2731,7 +2731,7 @@ repository:
         patterns:
           - { include: "#LuauStructBlockClose" }
 
-  LuauViewScreenOperation:
+  LuauLayoutScreenOperation:
     match: ({{WS}}*)(in){{LUAU_NAME_END}}({{WS}}*)($|{{LUAU_IDENTIFIER}})($|{{WS}}*)
     captures:
       1:
@@ -2746,15 +2746,15 @@ repository:
           - { include: "#OptionalWhitespace" }
       4:
         patterns:
-          - { include: "#LuauViewScreenName" }
+          - { include: "#LuauLayoutScreenName" }
       5:
         emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
 
-  LuauViewKeyword:
+  LuauLayoutKeyword:
     tag: controlKeyword
-    name: keyword.control.view.luau
+    name: keyword.control.layout.luau
     match: (layout){{LUAU_NAME_END}}
 
   LuauScreenKeyword:
@@ -2844,9 +2844,9 @@ repository:
     name: entity.name.type.define.kind.luau
     match: ({{LUAU_IDENTIFIER}})
 
-  LuauViewScreenName:
+  LuauLayoutScreenName:
     tag: typeName
-    name: entity.name.type.view.screen.luau
+    name: entity.name.type.layout.screen.luau
     match: ({{LUAU_IDENTIFIER}})
 
   LuauFunctionDefinition:
@@ -4864,7 +4864,7 @@ repository:
   LuauSparkdownExplicitExpressionDeclarations:
     patterns:
       - { include: "#LuauShebang" }
-      - { include: "#LuauView" }
+      - { include: "#LuauLayout" }
       - { include: "#LuauScreen" }
       - { include: "#LuauComponent" }
       - { include: "#LuauDefine" }

@@ -1,4 +1,4 @@
-import { ViewVerb } from "../../../../language/sparkdown.view-verbs";
+import { LayoutVerb } from "../../../../language/sparkdown.layout-verbs";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { readSourceDirective } from "../../syntax/directives";
 import type { LocalSyntaxRule } from "../contracts";
@@ -12,7 +12,7 @@ export const UNNAMED_CLEAR: LocalSyntaxRule = {
   check(node) {
     const directive = readSourceDirective(node, viewReader(node));
     const control = directive?.control;
-    if (directive?.kind !== "layout" || control?.text !== ViewVerb.clear || directive.target) return [];
+    if (directive?.kind !== "layout" || control?.text !== LayoutVerb.clear || directive.target) return [];
     return [
       {
         kind: "diagnostic",

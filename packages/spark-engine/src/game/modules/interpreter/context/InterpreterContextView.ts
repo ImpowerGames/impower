@@ -1,4 +1,4 @@
-import { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
+import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { SparkProgram, TextEffect } from "@impower/sparkdown/src/compiler/types";
 import {
   type CharacterNames,
@@ -266,7 +266,7 @@ export class InterpreterContextView {
     const sparkle = this.sparkle;
     const styles = (this.context as unknown as AnimationContext | undefined)
       ?.style;
-    const navigates = chunk.control === ViewVerb.navigate;
+    const navigates = chunk.control === LayoutVerb.navigate;
     const names = (direction: "enter" | "exit") =>
       navigates
         ? direction === "exit"

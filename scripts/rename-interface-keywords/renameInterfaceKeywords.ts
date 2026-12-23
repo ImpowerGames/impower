@@ -12,7 +12,7 @@ export interface RenameResult {
 }
 
 const PASSES = {
-  piece: { node: "LuauView", keyword: "LuauViewKeyword", from: "view", to: "layout" },
+  piece: { node: "LuauLayout", keyword: "LuauLayoutKeyword", from: "view", to: "layout" },
 } as const;
 
 const parser = createSparkdownParser();

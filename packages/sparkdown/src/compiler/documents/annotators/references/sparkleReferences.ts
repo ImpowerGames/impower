@@ -182,7 +182,7 @@ export function collectSparkleStructureReferences(
     if (content) pushClassWordReferences(references, state.defineType, sparklePartWords(content), read);
     return references;
   }
-  if (nodeRef.name === "LuauViewScreenName") {
+  if (nodeRef.name === "LuauLayoutScreenName") {
     const name = read(nodeRef.from, nodeRef.to).trim();
     return [
       SparkdownAnnotation.mark<Reference>({

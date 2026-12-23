@@ -1,5 +1,5 @@
 import { ASSET_VALUE_CLAUSE_WORDS } from "../../../language/sparkdown.clause-words";
-import { ViewVerb, isViewVerb } from "../../../language/sparkdown.view-verbs";
+import { LayoutVerb, isLayoutVerb } from "../../../language/sparkdown.layout-verbs";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { MORPH_PICK_NONE } from "../../morph/types";
 import { sortFilteredName } from "./imageResolution";
@@ -146,14 +146,14 @@ export function directiveKind(bracket: DirectiveBracket, content: string): Direc
   const verb = content.replaceAll("\t", " ").trimStart().split(" ")[0];
   if (!verb) return "image";
   if (DIRECTIVE_LOAD_WORDS.includes(verb)) return "load";
-  if (isViewVerb(verb)) return "layout";
+  if (isLayoutVerb(verb)) return "layout";
   if (DIRECTIVE_MOVIE_WORDS.includes(verb)) return "cutscene";
   return "image";
 }
 
 export function isDirectiveControl(kind: DirectiveKind, word: string): boolean {
   if (kind === "text") return word === "write" || word === "erase";
-  return kind === "layout" ? isViewVerb(word) : DIRECTIVE_CONTROL_WORDS.includes(word);
+  return kind === "layout" ? isLayoutVerb(word) : DIRECTIVE_CONTROL_WORDS.includes(word);
 }
 
 function splitNames(word: DirectiveWord): DirectiveWord[] {
@@ -173,7 +173,7 @@ export function readDirective(
 ): DirectiveReading {
   const words = directiveWords(content);
   const reading: DirectiveReading = { bracket, kind, words, names: [], clauses: [], values: {} };
-  if (kind === "layout" && words[0]?.text === ViewVerb.navigate) {
+  if (kind === "layout" && words[0]?.text === LayoutVerb.navigate) {
     reading.control = words[0];
     let i = 1;
     const screen = words[i];
@@ -252,7 +252,7 @@ export function readDirectiveNode(
         ? "image"
         : DIRECTIVE_LOAD_WORDS.includes(control.text)
           ? "load"
-          : isViewVerb(control.text)
+          : isLayoutVerb(control.text)
             ? "layout"
             : DIRECTIVE_MOVIE_WORDS.includes(control.text)
               ? "cutscene"
@@ -267,7 +267,7 @@ export function readDirectiveNode(
   const clauseWords = found
     .filter((entry) => entry.kind === "AssetCommandClauseKeyword" || entry.kind === "AssetCommandClauseValue")
     .map((entry) => entry.word);
-  const navigates = kind === "layout" && control?.text === ViewVerb.navigate;
+  const navigates = kind === "layout" && control?.text === LayoutVerb.navigate;
   const controlAt = found.findIndex((entry) => entry.kind === "AssetCommandControl");
   const toAt = found[controlAt + 1]?.kind === "AssetCommandTarget" ? controlAt + 2 : controlAt + 1;
   const destinationAt =
@@ -549,7 +549,7 @@ export const usingRefusalOf = (directive: {
 }): UsingRefusal | undefined =>
   directive.bracket === "audio"
     ? "sound"
-    : directive.kind === "layout" && directive.control?.text === ViewVerb.clear
+    : directive.kind === "layout" && directive.control?.text === LayoutVerb.clear
       ? "clear"
       : directive.control?.text === "animate" && directive.names.length === 0
         ? "animate"

@@ -49,7 +49,7 @@ export const getVariantPropHover = (
   const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
   const name = stack.find((node) => node.name === "StyleAttributeName");
   const attribute = stack.find((node) => node.name === "LuauSparklePropAttribute");
-  const layoutNode = stack.find((node) => node.name === "LuauView");
+  const layoutNode = stack.find((node) => node.name === "LuauLayout");
   if (!name || !attribute || !layoutNode || document.read(name.from, name.to) !== "variant") {
     return null;
   }

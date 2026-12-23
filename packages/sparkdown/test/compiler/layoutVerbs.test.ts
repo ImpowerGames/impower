@@ -3,10 +3,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import YAML from "yaml";
 import {
-  VIEW_VERBS,
-  ViewVerb,
-  isViewVerb,
-} from "../../language/sparkdown.view-verbs";
+  LAYOUT_VERBS,
+  LayoutVerb,
+  isLayoutVerb,
+} from "../../language/sparkdown.layout-verbs";
 
 function findUp(rel: string): string {
   let dir = resolve(process.cwd());
@@ -32,38 +32,38 @@ const VSCODE = JSON.parse(
 );
 const STALE = `Run \`npm run language\` from definitions/ to regenerate it.`;
 
-describe("the layout verbs have one definition, the grammar's VIEW_CONTROL_KEYWORDS", () => {
+describe("the layout verbs have one definition, the grammar's LAYOUT_CONTROL_KEYWORDS", () => {
   test("the generated verbs module lists the YAML variable's verbs in order", () => {
-    expect([...VIEW_VERBS], STALE).toEqual(
-      SOURCE.variables.VIEW_CONTROL_KEYWORDS,
+    expect([...LAYOUT_VERBS], STALE).toEqual(
+      SOURCE.variables.LAYOUT_CONTROL_KEYWORDS,
     );
   });
 
   test("both generated grammar copies carry the same verbs", () => {
-    expect(GENERATED.variables.VIEW_CONTROL_KEYWORDS, STALE).toEqual([
-      ...VIEW_VERBS,
+    expect(GENERATED.variables.LAYOUT_CONTROL_KEYWORDS, STALE).toEqual([
+      ...LAYOUT_VERBS,
     ]);
-    expect(VSCODE.variables.VIEW_CONTROL_KEYWORDS, STALE).toEqual([
-      ...VIEW_VERBS,
+    expect(VSCODE.variables.LAYOUT_CONTROL_KEYWORDS, STALE).toEqual([
+      ...LAYOUT_VERBS,
     ]);
   });
 
   test("the player and VS Code copies of the verbs module are identical", () => {
     expect(
-      read(join("vscode-sparkdown", "language", "sparkdown.view-verbs.ts")),
+      read(join("vscode-sparkdown", "language", "sparkdown.layout-verbs.ts")),
       STALE,
-    ).toBe(read(join("packages", "sparkdown", "language", "sparkdown.view-verbs.ts")));
+    ).toBe(read(join("packages", "sparkdown", "language", "sparkdown.layout-verbs.ts")));
   });
 
   test("each verb is a named member and is recognised; nothing else is", () => {
-    expect(Object.entries(ViewVerb)).toEqual(
-      VIEW_VERBS.map((verb) => [verb, verb]),
+    expect(Object.entries(LayoutVerb)).toEqual(
+      LAYOUT_VERBS.map((verb) => [verb, verb]),
     );
-    for (const verb of VIEW_VERBS) {
-      expect(isViewVerb(verb), verb).toBe(true);
+    for (const verb of LAYOUT_VERBS) {
+      expect(isLayoutVerb(verb), verb).toBe(true);
     }
     for (const other of ["show", "play", "load", "Open", "open "]) {
-      expect(isViewVerb(other), other).toBe(false);
+      expect(isLayoutVerb(other), other).toBe(false);
     }
   });
 });

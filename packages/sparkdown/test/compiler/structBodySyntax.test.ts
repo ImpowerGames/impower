@@ -50,7 +50,7 @@ test.each(["none", "uniform", "random"])("builtins struct bodies compile identic
   const tree = parseSource(text);
   const lines = text.split("\n");
   const bodyLines = new Set<number>();
-  const types = new Set(["LuauView", "LuauComponent", "LuauScreen", "LuauDefine"]);
+  const types = new Set(["LuauLayout", "LuauComponent", "LuauScreen", "LuauDefine"]);
   const cursor = tree.cursor();
   do {
     if (!types.has(cursor.name)) continue;

@@ -24,7 +24,7 @@ import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
 import { own } from "@impower/sparkdown/src/morph/own";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
-import { isViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
+import { isLayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { LAYOUT_CONTROL_DESCRIPTIONS } from "./layoutControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
 import {
@@ -113,7 +113,7 @@ const getLayoutControlHover = (
     return null;
   }
   const verb = document.getText(document.range(control.from, control.to)).trim();
-  if (!isViewVerb(verb)) {
+  if (!isLayoutVerb(verb)) {
     return null;
   }
   return {

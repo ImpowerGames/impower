@@ -1,13 +1,13 @@
 text.source.sparkdown [0..66]
- ├─ meta.view.luau [0..12]
- │   ├─ keyword.control.view.luau [0..6]: "layout"
+ ├─ meta.layout.luau [0..12]
+ │   ├─ keyword.control.layout.luau [0..6]: "layout"
  │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
  │   └─ meta.embedded.block.luau [7..12]
  │       ├─ entity.name.type.define.luau [7..10]: "hud"
  │       ├─ punctuation.whitespace.sd [10..11]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [11..12]: "{"
  ├─ Newline [12..13]: "\n"
- ├─ meta.view.luau [13..36]
+ ├─ meta.layout.luau [13..36]
  │   └─ meta.embedded.block.luau [13..36]
  │       ├─ punctuation.whitespace.sd [13..15]: "  "
  │       ├─ keyword.other.component.builtin.name.sd [15..19]: "text"
@@ -26,7 +26,7 @@ text.source.sparkdown [0..66]
  │       ├─ keyword.operator.assignment.sd [34..35]: "="
  │       └─ constant.numeric.sd [35..36]: "3"
  ├─ Newline [36..37]: "\n"
- ├─ meta.view.luau [37..63]
+ ├─ meta.layout.luau [37..63]
  │   └─ meta.embedded.block.luau [37..63]
  │       ├─ punctuation.whitespace.sd [37..39]: "  "
  │       ├─ keyword.other.component.builtin.name.sd [39..45]: "button"
@@ -45,7 +45,7 @@ text.source.sparkdown [0..66]
  │           ├─ markup.raw.whitespace.sd [61..62]: "i"
  │           └─ punctuation.definition.string.end.sd [62..63]: "\""
  ├─ Newline [63..64]: "\n"
- ├─ meta.view.luau [64..65]
+ ├─ meta.layout.luau [64..65]
  │   └─ meta.embedded.block.luau [64..65]
  │       └─ punctuation.definition.template-expression.end.sd [64..65]: "}"
  └─ Newline [65..66]: "\n"

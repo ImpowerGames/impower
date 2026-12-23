@@ -86,7 +86,7 @@ const POSITIONS: [string, (depth: number) => string][] = [
 
 describe("a struct brace body closes at its own } however deep a line's parentheses nest", () => {
   for (const [keyword, node] of [
-    ["layout", "LuauView"],
+    ["layout", "LuauLayout"],
     ["component", "LuauComponent"],
   ] as const) {
     for (const [position, head] of POSITIONS) {
@@ -100,7 +100,7 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
   test.each(POSITIONS)("an unclosed parenthesis in %s stops before the block's `}`", (_, head) => {
     const line = head(1).replace(/[)]+$/, "");
     const source = twoStructs("layout", `row { ${line} "Over"; text "after" }`);
-    expect(topLevelNames(source)).toEqual(["LuauView", "LuauView"]);
+    expect(topLevelNames(source)).toEqual(["LuauLayout", "LuauLayout"]);
   });
 
   test.each(POSITIONS)("an unclosed parenthesis in %s ends at its line", (_, head) => {

@@ -69,7 +69,7 @@ const DEPTHS = [8, 9, 12, 20];
 
 describe("a struct brace body closes at its own } however deep an inner value nests", () => {
   for (const [keyword, node] of [
-    ["layout", "LuauView"],
+    ["layout", "LuauLayout"],
     ["component", "LuauComponent"],
   ] as const) {
     test.each(DEPTHS)(`${keyword}: an event handler holding a depth-%i table`, (depth) => {

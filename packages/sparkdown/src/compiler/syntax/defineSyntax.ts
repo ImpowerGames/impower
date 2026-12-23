@@ -20,7 +20,7 @@ const DEFINE_MEMBER_CONTENT =nodeNameSet(["LuauDefine_content", "LuauDefineBody_
 export const OWN_KEYWORD_KINDS: ReadonlySet<string> = new Set(["layout", "component", "screen"]);
 
 const OWN_KEYWORD_NODES: Readonly<Record<string, string>> = {
-  LuauView: "LuauViewKeyword",
+  LuauLayout: "LuauLayoutKeyword",
   LuauScreen: "LuauScreenKeyword",
   LuauComponent: "LuauComponentKeyword",
 };

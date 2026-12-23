@@ -1,6 +1,6 @@
 import type { ProgramAddress } from "../types/programAddress";
 import GRAMMAR_DEFINITION from "../../../language/sparkdown.language-grammar.json";
-import { ViewVerb } from "../../../language/sparkdown.view-verbs";
+import { LayoutVerb } from "../../../language/sparkdown.layout-verbs";
 import type { SceneAssetCapture, SceneBeat, SceneImageWrite } from "../types/programTypes";
 import type { CompiledDirective } from "../../display/storyParts";
 
@@ -23,7 +23,7 @@ const NON_LOADING_CONTROLS = new Set<string>([
   "stop",
   "fade",
   "await",
-  ViewVerb.close,
+  LayoutVerb.close,
   "write",
 ]);
 
@@ -95,9 +95,9 @@ const scanCompiled = (directive: CompiledDirective, names: ScannedNames): void =
     return;
   }
   if (directive.kind === "layout") {
-    if (control === ViewVerb.navigate) {
+    if (control === LayoutVerb.navigate) {
       names.layouts.push(...directive.assets);
-    } else if (control === ViewVerb.open && directive.target) {
+    } else if (control === LayoutVerb.open && directive.target) {
       names.layouts.push(directive.target);
     }
     return;
