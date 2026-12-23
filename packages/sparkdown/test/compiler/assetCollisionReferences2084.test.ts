@@ -165,6 +165,7 @@ describe("every way a script names the asset (I-2084)", () => {
     ];
     const program = programOf(compilerOf(lines, files));
     expect(marked(program, lines)).toEqual(["1:ava"]);
+    expect(collisionsOn(program, MAIN)[0].message.value).toContain("`ava` (image) is provided");
     for (const { uri } of files) expect(collisionsOn(program, uri)).toEqual([]);
   });
 

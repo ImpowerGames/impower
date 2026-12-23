@@ -378,7 +378,7 @@ function collisionOf(reference: Reference, read: ProjectReadView): AssetCollisio
       image?.$name === name
         ? typedImageTypes(image.$type ?? "image").find((table) => read.has(table, name))
         : type;
-    return collisions.find((collision) => collision.type === shown);
+    return collisions.find((collision) => collision.table === shown);
   }
   return undefined;
 }
@@ -405,7 +405,7 @@ const checkReference = (
   const collision = collisionOf(reference, read);
   if (collision) {
     outcomes.push({ kind: "diagnostic", from, to, code: ASSET_COLLISION_CODE, ...assetCollisionReport(collision) });
-    emit(`${collision.type}/${collision.name}`, true);
+    emit(`${collision.table}/${collision.name}`, true);
   }
   if (reference.usage === "handler") {
     const name = reference.symbolIds?.[0];

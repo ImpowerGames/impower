@@ -116,6 +116,7 @@ function findLuauNameCollisions(
     .filter(([, uris]) => uris.length > 1)
     .map(([name, uris]) => ({
       type: "luau",
+      table: "luau",
       name,
       files: uris.map((uri) => ({ uri, path: displayScriptPath(uri, mainUri, asWritten) })),
     }));

@@ -9,7 +9,7 @@ export const UNREFERENCED_COLLISIONS: ProjectCheck<string> = {
   check: (name, read) =>
     read
       .get(ASSET_COLLISIONS, name)
-      .filter(({ type }) => !read.get(REFERENCED_COLLISION, `${type}/${name}`))
+      .filter(({ table }) => !read.get(REFERENCED_COLLISION, `${table}/${name}`))
       .map((collision) => {
         const { uri } = collision.files[0]!;
         return {

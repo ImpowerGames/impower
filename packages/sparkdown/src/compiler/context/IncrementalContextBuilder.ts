@@ -196,9 +196,9 @@ class Build {
   collectCollisions(displayPath: (uri: string) => string, layered: ReadonlySet<string>): void {
     for (const { type, name, uris } of this.claims.values()) {
       if (uris.size < 2) continue;
-      const collision: AssetCollision = { type, name, files: [...uris].map((uri) => ({ uri, path: displayPath(uri) })) };
-      const shown = type === "image" && layered.has(name) ? { ...collision, type: "layeredimage" } : collision;
-      this.collisions.set(name, [...(this.collisions.get(name) ?? []), shown]);
+      const table = type === "image" && layered.has(name) ? "layeredimage" : type;
+      const files = [...uris].map((uri) => ({ uri, path: displayPath(uri) }));
+      this.collisions.set(name, [...(this.collisions.get(name) ?? []), { type, table, name, files }]);
     }
   }
 }

@@ -169,6 +169,7 @@ export interface DiagnosticRelatedInformation {
 
 export interface AssetCollision {
   type: string;
+  table: string;
   name: string;
   files: readonly { uri: string; path: string }[];
 }
