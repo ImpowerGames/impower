@@ -1,40 +1,22 @@
-// Luau tests/TypeInfer.loops.test.cpp at 7d5f73364fdbbaa984fa545071630eba73cfea98.
-// Sources and expectations follow the new-solver CI branches at this pin.
+import { NEW_SOLVER_GUARD_REASON, portUpstreamFile } from "./portedCases";
 
-import { portUpstreamFile, type PortedCase } from "./portedCases";
-
-export const cases: PortedCase[] = [
-  // TypeInfer.loops.test.cpp:23 TEST_CASE_FIXTURE(Fixture, "for_loop")
+portUpstreamFile("TypeInfer.loops.test.cpp", [
   {
     name: "for_loop",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    source: `
         local q
         for i=0, 50, 2 do
             q = i
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "q",
-            equals: "number?",
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }, { type: "q", equals: "number?" }],
   },
-  // TypeInfer.loops.test.cpp:44 TEST_CASE_FIXTURE(BuiltinsFixture, "iteration_no_table_passed")
   {
     name: "iteration_no_table_passed",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    flags: { DebugLuauForceOldSolver: false },
+    source: `
 
 type Iterable = typeof(setmetatable(
     {},
@@ -47,32 +29,15 @@ local t: Iterable
 
 for a, b in t do end
 `,
-        expect: [
-          {
-            errors: 1,
-          },
-          {
-            error: 0,
-            code: "GenericError",
-          },
-          {
-            error: 0,
-            code: "GenericError",
-            fields: {
-              message: "__iter metamethod must return (next[, table[, state]])",
-            },
-          }
-        ],
-      }
+    expect: [
+      { errors: 1 },
+      { error: 0, code: "GenericError", fields: { message: "__iter metamethod must return (next[, table[, state]])" } },
     ],
   },
-  // TypeInfer.loops.test.cpp:72 TEST_CASE_FIXTURE(BuiltinsFixture, "iteration_regression_issue_69967")
   {
     name: "iteration_regression_issue_69967",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         type Iterable = typeof(setmetatable(
             {},
             {}::{
@@ -84,21 +49,12 @@ for a, b in t do end
 
         for a, b in t do end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:93 TEST_CASE_FIXTURE(BuiltinsFixture, "iteration_regression_issue_69967_alt")
   {
     name: "iteration_regression_issue_69967_alt",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         type Iterable = typeof(setmetatable(
             {},
             {}::{
@@ -114,29 +70,12 @@ for a, b in t do end
             y = b
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "x",
-            equals: "number?",
-          },
-          {
-            type: "y",
-            equals: "string?",
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }, { type: "x", equals: "number?" }, { type: "y", equals: "string?" }],
   },
-  // TypeInfer.loops.test.cpp:129 TEST_CASE_FIXTURE(BuiltinsFixture, "for_in_loop")
   {
     name: "for_in_loop",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         local n
         local s
         for i, v in pairs({ "foo" }) do
@@ -145,37 +84,18 @@ for a, b in t do end
             print(i, v)
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "n",
-            equals: "number?",
-          },
-          {
-            type: "s",
-            equals: "string?",
-          },
-          {
-            typeAt: [6, 18],
-            equals: "number",
-          },
-          {
-            typeAt: [6, 21],
-            equals: "string",
-          }
-        ],
-      }
+    expect: [
+      { errors: 0 },
+      { type: "n", equals: "number?" },
+      { type: "s", equals: "string?" },
+      { typeAt: [6, 18], equals: "number" },
+      { typeAt: [6, 21], equals: "string" },
     ],
   },
-  // TypeInfer.loops.test.cpp:157 TEST_CASE_FIXTURE(BuiltinsFixture, "for_in_loop_with_next")
   {
     name: "for_in_loop_with_next",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         local n
         local s
         for i, v in next, { "foo" } do
@@ -184,37 +104,18 @@ for a, b in t do end
             print(i, v)
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "n",
-            equals: "number?",
-          },
-          {
-            type: "s",
-            equals: "string?",
-          },
-          {
-            typeAt: [6, 18],
-            equals: "number",
-          },
-          {
-            typeAt: [6, 21],
-            equals: "string",
-          }
-        ],
-      }
+    expect: [
+      { errors: 0 },
+      { type: "n", equals: "number?" },
+      { type: "s", equals: "string?" },
+      { typeAt: [6, 18], equals: "number" },
+      { typeAt: [6, 21], equals: "string" },
     ],
   },
-  // TypeInfer.loops.test.cpp:184 TEST_CASE_FIXTURE(BuiltinsFixture, "for_in_loop_with_next_and_multiple_elements")
   {
     name: "for_in_loop_with_next_and_multiple_elements",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         local n
         local s
         for i, v in next, { "foo", "bar" } do
@@ -223,81 +124,41 @@ for a, b in t do end
             print(i, v)
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "n",
-            equals: "number?",
-          },
-          {
-            type: "s",
-            equals: "string?",
-          },
-          {
-            typeAt: [6, 18],
-            equals: "number",
-          },
-          {
-            typeAt: [6, 21],
-            equals: "string",
-          }
-        ],
-      }
+    expect: [
+      { errors: 0 },
+      { type: "n", equals: "number?" },
+      { type: "s", equals: "string?" },
+      { typeAt: [6, 18], equals: "number" },
+      { typeAt: [6, 21], equals: "string" },
     ],
   },
-  // TypeInfer.loops.test.cpp:212 TEST_CASE_FIXTURE(Fixture, "for_in_with_an_iterator_of_type_any")
   {
     name: "for_in_with_an_iterator_of_type_any",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    source: `
         local it: any
         local a, b
         for i, v in it do
             a, b = i, v
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:225 TEST_CASE_FIXTURE(Fixture, "for_in_loop_should_fail_with_non_function_iterator")
   {
     name: "for_in_loop_should_fail_with_non_function_iterator",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    source: `
         local foo = "bar"
         for i, v in foo do
         end
     `,
-        expect: [
-          {
-            errors: 1,
-          },
-          {
-            error: 0,
-            message: "Cannot call a value of type string",
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 1 }, { error: 0, message: "Cannot call a value of type string" }],
   },
-  // TypeInfer.loops.test.cpp:238 TEST_CASE_FIXTURE(BuiltinsFixture, "for_in_with_just_one_iterator_is_ok")
   {
     name: "for_in_with_just_one_iterator_is_ok",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    ignoreMissingAnnotations: true,
+    source: `
         local function keys(dictionary)
             local new = {}
             local index = 1
@@ -310,51 +171,26 @@ for a, b in t do end
             return new
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-        ignoreMissingAnnotations: true,
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:258 TEST_CASE_FIXTURE(BuiltinsFixture, "for_in_loop_with_zero_iterators_dcr")
   {
     name: "for_in_loop_with_zero_iterators_dcr",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    flags: { DebugLuauForceOldSolver: false },
+    source: `
         function no_iter() end
         for key in no_iter() do end
     `,
-        expect: [
-          {
-            errors: 1,
-          },
-          {
-            error: 0,
-            code: "GenericError",
-          },
-          {
-            error: 0,
-            code: "GenericError",
-            fields: {
-              message: "for..in loops require at least one value to iterate over.  Got zero",
-            },
-          }
-        ],
-      }
+    expect: [
+      { errors: 1 },
+      { error: 0, code: "GenericError", fields: { message: "for..in loops require at least one value to iterate over.  Got zero" } },
     ],
   },
-  // TypeInfer.loops.test.cpp:273 TEST_CASE_FIXTURE(BuiltinsFixture, "for_in_with_a_custom_iterator_should_type_check")
   {
     name: "for_in_with_a_custom_iterator_should_type_check",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    ignoreMissingAnnotations: true,
+    source: `
         local function range(l, h): () -> number
             return function()
                 return l
@@ -365,22 +201,13 @@ for a, b in t do end
             print(n)
         end
     `,
-        expect: [
-          {
-            errors: 1,
-          }
-        ],
-        ignoreMissingAnnotations: true,
-      }
-    ],
+    expect: [{ errors: 1 }],
   },
-  // TypeInfer.loops.test.cpp:291 TEST_CASE_FIXTURE(Fixture, "for_in_loop_on_error")
   {
     name: "for_in_loop_on_error",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    ignoreMissingAnnotations: true,
+    source: `
         function f(x)
             gobble.prop = x.otherprop
         end
@@ -392,50 +219,24 @@ for a, b in t do end
             part.thirdprop = false
         end
     `,
-        expect: [
-          {
-            errors: 2,
-          },
-          {
-            type: "p",
-            equals: "*error-type*?",
-          }
-        ],
-        ignoreMissingAnnotations: true,
-      }
-    ],
+    expect: [{ errors: 2 }, { type: "p", equals: "*error-type*?" }],
   },
-  // TypeInfer.loops.test.cpp:316 TEST_CASE_FIXTURE(Fixture, "for_in_loop_on_non_function")
   {
     name: "for_in_loop_on_non_function",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    source: `
         local bad_iter = 5
 
         for a in bad_iter() do
         end
     `,
-        expect: [
-          {
-            errors: 1,
-          },
-          {
-            error: 0,
-            code: "CannotCallNonFunction",
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 1 }, { error: 0, code: "CannotCallNonFunction" }],
   },
-  // TypeInfer.loops.test.cpp:330 TEST_CASE_FIXTURE(BuiltinsFixture, "for_in_loop_error_on_factory_not_returning_the_right_amount_of_values")
   {
     name: "for_in_loop_error_on_factory_not_returning_the_right_amount_of_values",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    skip: { newSolver: NEW_SOLVER_GUARD_REASON },
+    source: `
         local function hasDivisors(value: number, table)
             return false
         end
@@ -467,40 +268,27 @@ for a, b in t do end
 
         for p in primes3() do print(p) end -- no error
     `,
-        expect: [],
-      }
-    ],
-    skip: {
-      newSolver: "does not pass on Luau's new solver upstream",
-    },
+    expect: [],
   },
-  // TypeInfer.loops.test.cpp:382 TEST_CASE_FIXTURE(BuiltinsFixture, "for_in_loop_error_on_iterator_requiring_args_but_none_given")
   {
     name: "for_in_loop_error_on_iterator_requiring_args_but_none_given",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    skip: { newSolver: NEW_SOLVER_GUARD_REASON },
+    source: `
         function prime_iter(state, index)
             return 1
         end
 
         for p in prime_iter do print(p) end
     `,
-        expect: [],
-      }
-    ],
-    skip: {
-      newSolver: "does not pass on Luau's new solver upstream",
-    },
+    expect: [],
   },
-  // TypeInfer.loops.test.cpp:404 TEST_CASE_FIXTURE(Fixture, "for_in_loop_with_incompatible_args_to_iterator")
   {
     name: "for_in_loop_with_incompatible_args_to_iterator",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    flags: { DebugLuauForceOldSolver: false },
+    ignoreMissingAnnotations: true,
+    source: `
         function my_iter(state: string, index: number)
             return state, index
         end
@@ -512,30 +300,13 @@ for a, b in t do end
         for a, b in my_iter, my_state, first_index do
         end
     `,
-        expect: [
-          {
-            errors: 1,
-          },
-          {
-            error: 0,
-            code: "TypeMismatch",
-          },
-          {
-            error: 0,
-            location: [9, 20, 9, 27],
-          }
-        ],
-        ignoreMissingAnnotations: true,
-      }
-    ],
+    expect: [{ errors: 1 }, { error: 0, code: "TypeMismatch", location: [9, 20, 9, 27] }],
   },
-  // TypeInfer.loops.test.cpp:442 TEST_CASE_FIXTURE(Fixture, "for_in_loop_with_custom_iterator")
   {
     name: "for_in_loop_with_custom_iterator",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    ignoreMissingAnnotations: true,
+    source: `
         function primes()
             return function (state: number) end,  2
         end
@@ -544,126 +315,62 @@ for a, b in t do end
             q = ""
         end
     `,
-        expect: [
-          {
-            errors: 1,
-          },
-          {
-            error: 0,
-            code: "TypeMismatch",
-          },
-          {
-            diagnosticType: [0, "wantedType"],
-            sameAs: {
-              builtin: "number",
-            },
-          },
-          {
-            diagnosticType: [0, "givenType"],
-            sameAs: {
-              builtin: "string",
-            },
-          }
-        ],
-        ignoreMissingAnnotations: true,
-      }
+    expect: [
+      { errors: 1 },
+      { error: 0, code: "TypeMismatch" },
+      { diagnosticType: [0, "wantedType"], sameAs: { builtin: "number" } },
+      { diagnosticType: [0, "givenType"], sameAs: { builtin: "string" } },
     ],
   },
-  // TypeInfer.loops.test.cpp:463 TEST_CASE_FIXTURE(Fixture, "while_loop")
   {
     name: "while_loop",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    source: `
         local i
         while true do
             i = 8
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "i",
-            equals: "number?",
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }, { type: "i", equals: "number?" }],
   },
-  // TypeInfer.loops.test.cpp:480 TEST_CASE_FIXTURE(Fixture, "repeat_loop")
   {
     name: "repeat_loop",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    source: `
         local i
         repeat
             i = 'hi'
         until true
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "i",
-            equals: "string?",
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }, { type: "i", equals: "string?" }],
   },
-  // TypeInfer.loops.test.cpp:497 TEST_CASE_FIXTURE(Fixture, "repeat_loop_condition_binds_to_its_block")
   {
     name: "repeat_loop_condition_binds_to_its_block",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    source: `
         repeat
             local x = true
         until x
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:508 TEST_CASE_FIXTURE(BuiltinsFixture, "symbols_in_repeat_block_should_not_be_visible_beyond_until_condition")
   {
     name: "symbols_in_repeat_block_should_not_be_visible_beyond_until_condition",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         repeat
             local x = true
         until x
 
         print(x)
     `,
-        expect: [
-          {
-            errors: 1,
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 1 }],
   },
-  // TypeInfer.loops.test.cpp:521 TEST_CASE_FIXTURE(BuiltinsFixture, "varlist_declared_by_for_in_loop_should_be_free")
   {
     name: "varlist_declared_by_for_in_loop_should_be_free",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    ignoreMissingAnnotations: true,
+    source: `
         local T = {}
 
         function T.f(p)
@@ -672,28 +379,14 @@ for a, b in t do end
             end
         end
     `,
-        expect: [
-          {
-            errors: 1,
-          },
-          {
-            error: 0,
-            code: "TypeMismatch",
-          }
-        ],
-        ignoreMissingAnnotations: true,
-      }
-    ],
+    expect: [{ errors: 1 }, { error: 0, code: "TypeMismatch" }],
   },
-  // TypeInfer.loops.test.cpp:547 TEST_CASE_FIXTURE(BuiltinsFixture, "iter_constraint_before_loop_body")
   {
     name: "iter_constraint_before_loop_body",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         local T = {
-    \t    fields = {},
+    	    fields = {},
         }
 
         function f()
@@ -702,157 +395,73 @@ for a, b in t do end
             end
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:564 TEST_CASE_FIXTURE(BuiltinsFixture, "rbxl_place_file_crash_for_wrong_constraints")
   {
     name: "rbxl_place_file_crash_for_wrong_constraints",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
 local VehicleParameters = {
     -- These are default values in the case the package structure is broken
-\tStrutSpringStiffnessFront = 28000,
+	StrutSpringStiffnessFront = 28000,
 }
 
 local function updateFromConfiguration()
-\tfor property, value in pairs(VehicleParameters) do
+	for property, value in pairs(VehicleParameters) do
         VehicleParameters[property] = value
-\tend
+	end
 end
 `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:582 TEST_CASE_FIXTURE(BuiltinsFixture, "properly_infer_iteratee_is_a_free_table")
   {
     name: "properly_infer_iteratee_is_a_free_table",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         for iter in pairs({}) do
             iter:g().p = true
         end
     `,
-        expect: [
-          {
-            errors: 1,
-          },
-          {
-            error: 0,
-            code: "UnknownProperty",
-          },
-          {
-            error: 0,
-            location: [2, 12, 2, 18],
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 1 }, { error: 0, code: "UnknownProperty", location: [2, 12, 2, 18] }],
   },
-  // TypeInfer.loops.test.cpp:603 TEST_CASE_FIXTURE(BuiltinsFixture, "correctly_scope_locals_while")
   {
     name: "correctly_scope_locals_while",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         while true do
             local a = 1
         end
 
         print(a) -- oops!
     `,
-        expect: [
-          {
-            errors: 1,
-          },
-          {
-            error: 0,
-            code: "UnknownSymbol",
-          },
-          {
-            error: 0,
-            code: "UnknownSymbol",
-            fields: {
-              name: "a",
-            },
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 1 }, { error: 0, code: "UnknownSymbol", fields: { name: "a" } }],
   },
-  // TypeInfer.loops.test.cpp:620 TEST_CASE_FIXTURE(BuiltinsFixture, "trivial_ipairs_usage")
   {
     name: "trivial_ipairs_usage",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         local next, t, s = ipairs({1, 2, 3})
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "next",
-            equals: "({number}, number) -> (number?, number)",
-          },
-          {
-            type: "t",
-            equals: "{number}",
-          },
-          {
-            type: "s",
-            equals: "number",
-          }
-        ],
-      }
+    expect: [
+      { errors: 0 },
+      { type: "next", equals: "({number}, number) -> (number?, number)" },
+      { type: "t", equals: "{number}" },
+      { type: "s", equals: "number" },
     ],
   },
-  // TypeInfer.loops.test.cpp:633 TEST_CASE_FIXTURE(BuiltinsFixture, "ipairs_produces_integral_indices")
   {
     name: "ipairs_produces_integral_indices",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         local key
         for i, e in ipairs({}) do key = i end
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "key",
-            equals: "number?",
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }, { type: "key", equals: "number?" }],
   },
-  // TypeInfer.loops.test.cpp:648 TEST_CASE_FIXTURE(Fixture, "for_in_loop_where_iteratee_is_free")
   {
     name: "for_in_loop_where_iteratee_is_free",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    source: `
         --!nonstrict
         function _:_(...)
         end
@@ -867,16 +476,15 @@ end
         for _ in _() do
         end
     `,
-        expect: [],
-      }
-    ],
+    expect: [],
   },
-  // TypeInfer.loops.test.cpp:668 TEST_CASE_FIXTURE(BuiltinsFixture, "unreachable_code_after_infinite_loop")
   {
     name: "unreachable_code_after_infinite_loop",
     fixture: "BuiltinsFixture",
+    shareFixture: true,
     checks: [
       {
+        ignoreMissingAnnotations: true,
         source: `
             function unreachablecodepath(a): number
                 while true do
@@ -886,14 +494,10 @@ end
             end
             unreachablecodepath(4)
         `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-        ignoreMissingAnnotations: true,
+        expect: [{ errors: 0 }],
       },
       {
+        ignoreMissingAnnotations: true,
         source: `
             function reachablecodepath(a): number
                 while true do
@@ -905,18 +509,10 @@ end
             end
             reachablecodepath(4)
         `,
-        expect: [
-          {
-            errors: "some",
-          },
-          {
-            error: 0,
-            code: "FunctionExitsWithoutReturning",
-          }
-        ],
-        ignoreMissingAnnotations: true,
+        expect: [{ errors: "some" }, { error: 0, code: "FunctionExitsWithoutReturning" }],
       },
       {
+        ignoreMissingAnnotations: true,
         source: `
             function unreachablecodepath(a): number
                 repeat
@@ -927,14 +523,10 @@ end
             end
             unreachablecodepath(4)
         `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-        ignoreMissingAnnotations: true,
+        expect: [{ errors: 0 }],
       },
       {
+        ignoreMissingAnnotations: true,
         source: `
             function reachablecodepath(a, b): number
                 repeat
@@ -947,18 +539,10 @@ end
             end
             reachablecodepath(4)
         `,
-        expect: [
-          {
-            errors: "some",
-          },
-          {
-            error: 0,
-            code: "FunctionExitsWithoutReturning",
-          }
-        ],
-        ignoreMissingAnnotations: true,
+        expect: [{ errors: "some" }, { error: 0, code: "FunctionExitsWithoutReturning" }],
       },
       {
+        ignoreMissingAnnotations: true,
         source: `
             function unreachablecodepath(a: number?): number
                 repeat
@@ -969,48 +553,27 @@ end
             end
             unreachablecodepath(4)
         `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-        ignoreMissingAnnotations: true,
-      }
+        expect: [{ errors: 0 }],
+      },
     ],
-    shareFixture: true,
   },
-  // TypeInfer.loops.test.cpp:755 TEST_CASE_FIXTURE(BuiltinsFixture, "loop_typecheck_crash_on_empty_optional")
-  // Upstream returns before checking on the new solver: if (!FFlag::DebugLuauForceOldSolver) return;. Source and old-solver expectations remain as provenance and do not execute as new-solver assertions.
   {
     name: "loop_typecheck_crash_on_empty_optional",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    skip: { newSolver: "upstream returns before checking: CLI-116498 Sometimes you can iterate over tables with no indexers." },
+    source: `
         local t = {}
         for _ in t do
             for _ in assert(missing()) do
             end
         end
     `,
-        expect: [
-          {
-            errors: 1,
-          }
-        ],
-      }
-    ],
-    skip: {
-      newSolver: "upstream returns before checking: CLI-116498 Sometimes you can iterate over tables with no indexers.",
-    },
+    expect: [],
   },
-  // TypeInfer.loops.test.cpp:772 TEST_CASE_FIXTURE(Fixture, "fuzz_fail_missing_instantitation_follow")
   {
     name: "fuzz_fail_missing_instantitation_follow",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    source: `
         --!nonstrict
         function _(l0:number)
         return _
@@ -1018,35 +581,21 @@ end
         for _ in _(8) do
         end
     `,
-        expect: [],
-      }
-    ],
+    expect: [],
   },
-  // TypeInfer.loops.test.cpp:785 TEST_CASE_FIXTURE(BuiltinsFixture, "for_in_with_generic_next")
   {
     name: "for_in_with_generic_next",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         for k: number, v: number in next, {1, 2, 3} do
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:795 TEST_CASE_FIXTURE(Fixture, "loop_iter_basic")
   {
     name: "loop_iter_basic",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    source: `
         local t: {string} = {}
         local key
         for k: number in t do
@@ -1057,252 +606,133 @@ end
             key = k
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "key",
-            equals: "number?",
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }, { type: "key", equals: "number?" }],
   },
-  // TypeInfer.loops.test.cpp:822 TEST_CASE_FIXTURE(Fixture, "loop_iter_trailing_nil")
   {
     name: "loop_iter_trailing_nil",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    skip: { newSolver: NEW_SOLVER_GUARD_REASON },
+    source: `
         local t: {string} = {}
         local extra
         for k, v, e in t do
             extra = e
         end
     `,
-        expect: [],
-      }
-    ],
-    skip: {
-      newSolver: "does not pass on Luau's new solver upstream",
-    },
+    expect: [],
   },
-  // TypeInfer.loops.test.cpp:839 TEST_CASE_FIXTURE(Fixture, "loop_iter_no_indexer_strict")
   {
     name: "loop_iter_no_indexer_strict",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    skip: { newSolver: NEW_SOLVER_GUARD_REASON },
+    source: `
         local t = {}
         for k, v in t do
         end
     `,
-        expect: [],
-      }
-    ],
-    skip: {
-      newSolver: "does not pass on Luau's new solver upstream",
-    },
+    expect: [],
   },
-  // TypeInfer.loops.test.cpp:853 TEST_CASE_FIXTURE(Fixture, "loop_iter_no_indexer_nonstrict")
   {
     name: "loop_iter_no_indexer_nonstrict",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    mode: "nonstrict",
+    source: `
         local t = {}
         for k, v in t do
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-        mode: "nonstrict",
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:864 TEST_CASE_FIXTURE(BuiltinsFixture, "loop_iter_metamethod_nil")
-  // Upstream compiles this case header, but its entire body is preprocessor-disabled. This empty check asserts nothing upstream; the exact disabled body follows for provenance.
-  // #if 0 // CLI-116499 Free types persisting until typechecking time.
-  //     if (FFlag::DebugLuauForceOldSolver)
-  //         return;
-  //
-  //     CheckResult result = check(R"(
-  //         local t = setmetatable({}, { __iter = function(o) return next, nil end, })
-  //         for k: number, v: string in t do
-  //         end
-  //     )");
-  //
-  //     LUAU_REQUIRE_ERROR_COUNT(1, result);
-  //     CHECK(toString(result.errors[0]) == "Type 'nil' could not be converted into '{- [a]: b -}'");
-  // #endif
   {
     name: "loop_iter_metamethod_nil",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: "",
-        expect: [],
-      }
+    skip: { newSolver: "upstream compiles none of the case's body, which is in `#if 0`: CLI-116499 Free types persisting until typechecking time" },
+    source: `
+        local t = setmetatable({}, { __iter = function(o) return next, nil end, })
+        for k: number, v: string in t do
+        end
+    `,
+    expect: [
+      { errors: 1 },
+      { error: 0, message: "Type 'nil' could not be converted into '{- [a]: b -}'" },
     ],
   },
-  // TypeInfer.loops.test.cpp:881 TEST_CASE_FIXTURE(BuiltinsFixture, "loop_iter_metamethod_not_enough_returns")
-  // Upstream compiles this case header, but its entire body is preprocessor-disabled. This empty check asserts nothing upstream; the exact disabled body follows for provenance.
-  // #if 0 // CLI-116500
-  //     if (FFlag::DebugLuauForceOldSolver)
-  //         return;
-  //
-  //     CheckResult result = check(R"(
-  //         local t = setmetatable({}, { __iter = function(o) end })
-  //         for k: number, v: string in t do
-  //         end
-  //     )");
-  //
-  //     LUAU_REQUIRE_ERROR_COUNT(1, result);
-  //     CHECK(
-  //         result.errors[0] == TypeError{
-  //                                 Location{{2, 36}, {2, 37}},
-  //                                 GenericError{"__iter must return at least one value"},
-  //                             }
-  //     );
-  // #endif
   {
     name: "loop_iter_metamethod_not_enough_returns",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: "",
-        expect: [],
-      }
+    skip: { newSolver: "upstream compiles none of the case's body, which is in `#if 0`: CLI-116500" },
+    source: `
+        local t = setmetatable({}, { __iter = function(o) end })
+        for k: number, v: string in t do
+        end
+    `,
+    expect: [
+      { errors: 1 },
+      { error: 0, code: "GenericError", location: [2, 36, 2, 37], fields: { message: "__iter must return at least one value" } },
     ],
   },
-  // TypeInfer.loops.test.cpp:903 TEST_CASE_FIXTURE(BuiltinsFixture, "loop_iter_metamethod_ok")
-  // Upstream compiles this case header, but its entire body is preprocessor-disabled. This empty check asserts nothing upstream; the exact disabled body follows for provenance.
-  // #if 0 // CLI-116500
-  //     if (FFlag::DebugLuauForceOldSolver)
-  //         return;
-  //
-  //     CheckResult result = check(R"(
-  //         local t = setmetatable({
-  //             children = {"foo"}
-  //         }, { __iter = function(o) return next, o.children end })
-  //         for k: number, v: string in t do
-  //         end
-  //     )");
-  //
-  //     LUAU_REQUIRE_ERROR_COUNT(0, result);
-  // #endif
   {
     name: "loop_iter_metamethod_ok",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: "",
-        expect: [],
-      }
-    ],
+    skip: { newSolver: "upstream compiles none of the case's body, which is in `#if 0`: CLI-116500" },
+    source: `
+        local t = setmetatable({
+            children = {"foo"}
+        }, { __iter = function(o) return next, o.children end })
+        for k: number, v: string in t do
+        end
+    `,
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:921 TEST_CASE_FIXTURE(BuiltinsFixture, "loop_iter_metamethod_ok_with_inference")
-  // Upstream compiles this case header, but its entire body is preprocessor-disabled. This empty check asserts nothing upstream; the exact disabled body follows for provenance.
-  // #if 0 // CLI-116500
-  //     if (FFlag::DebugLuauForceOldSolver)
-  //         return;
-  //
-  //     CheckResult result = check(R"(
-  //         local t = setmetatable({
-  //             children = {"foo"}
-  //         }, { __iter = function(o) return next, o.children end })
-  //
-  //         local a, b
-  //         for k, v in t do
-  //             a = k
-  //             b = v
-  //         end
-  //     )");
-  //
-  //     LUAU_REQUIRE_NO_ERRORS(result);
-  //     CHECK(toString(requireType("a")) == "number");
-  //     CHECK(toString(requireType("b")) == "string");
-  // #endif
   {
     name: "loop_iter_metamethod_ok_with_inference",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: "",
-        expect: [],
-      }
-    ],
+    skip: { newSolver: "upstream compiles none of the case's body, which is in `#if 0`: CLI-116500" },
+    source: `
+        local t = setmetatable({
+            children = {"foo"}
+        }, { __iter = function(o) return next, o.children end })
+
+        local a, b
+        for k, v in t do
+            a = k
+            b = v
+        end
+    `,
+    expect: [{ errors: 0 }, { type: "a", equals: "number" }, { type: "b", equals: "string" }],
   },
-  // TypeInfer.loops.test.cpp:945 TEST_CASE_FIXTURE(Fixture, "for_loop_lower_bound_is_string")
   {
     name: "for_loop_lower_bound_is_string",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    source: `
         for i: unknown = 1, 10 do end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:954 TEST_CASE_FIXTURE(Fixture, "for_loop_lower_bound_is_string_2")
   {
     name: "for_loop_lower_bound_is_string_2",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    source: `
         for i: never = 1, 10 do end
     `,
-        expect: [
-          {
-            errors: 1,
-          },
-          {
-            error: 0,
-            message: "Expected this to be unreachable, but got 'number'",
-          }
-        ],
-      }
+    expect: [
+      { errors: 1 },
+      { error: 0, message: "Expected this to be unreachable, but got 'number'" },
     ],
   },
-  // TypeInfer.loops.test.cpp:964 TEST_CASE_FIXTURE(Fixture, "for_loop_lower_bound_is_string_3")
   {
     name: "for_loop_lower_bound_is_string_3",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    source: `
         for i: number | string = 1, 10 do end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:973 TEST_CASE_FIXTURE(BuiltinsFixture, "cli_68448_iterators_need_not_accept_nil")
-  // Upstream returns before checking on the new solver: if (!FFlag::DebugLuauForceOldSolver) return;. Source and old-solver expectations remain as provenance and do not execute as new-solver assertions.
   {
     name: "cli_68448_iterators_need_not_accept_nil",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    skip: { newSolver: "upstream returns before checking: CLI-116500" },
+    source: `
         local function makeEnum(members)
             local enum = {}
             for _, memberName in ipairs(members) do
@@ -1311,31 +741,13 @@ end
             return enum
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "makeEnum",
-            options: {
-              exhaustive: true,
-            },
-            equals: "<T>({T}) -> { [T]: T }",
-          }
-        ],
-      }
-    ],
-    skip: {
-      newSolver: "upstream returns before checking: CLI-116500",
-    },
+    expect: [],
   },
-  // TypeInfer.loops.test.cpp:995 TEST_CASE_FIXTURE(Fixture, "iterate_over_free_table")
   {
     name: "iterate_over_free_table",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    ignoreMissingAnnotations: true,
+    source: `
         function print(x) end
 
         function dump(tbl)
@@ -1346,43 +758,25 @@ end
             end
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-        ignoreMissingAnnotations: true,
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:1013 TEST_CASE_FIXTURE(BuiltinsFixture, "dcr_iteration_explore_raycast_minimization")
   {
     name: "dcr_iteration_explore_raycast_minimization",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         local testResults = {}
         for _, testData in pairs(testResults) do
         end
 
         table.insert(testResults, {})
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:1026 TEST_CASE_FIXTURE(BuiltinsFixture, "dcr_iteration_minimized_fragmented_keys_1")
   {
     name: "dcr_iteration_minimized_fragmented_keys_1",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    ignoreMissingAnnotations: true,
+    source: `
         local function rawpairs(t)
             return next, t, nil
         end
@@ -1393,66 +787,39 @@ end
             end
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-        ignoreMissingAnnotations: true,
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:1044 TEST_CASE_FIXTURE(BuiltinsFixture, "dcr_iteration_minimized_fragmented_keys_2")
   {
     name: "dcr_iteration_minimized_fragmented_keys_2",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    ignoreMissingAnnotations: true,
+    source: `
         local function getFragmentedKeys(tbl)
             local _ = rawget(tbl, 0)
             for _ in next, tbl, nil do
             end
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-        ignoreMissingAnnotations: true,
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:1058 TEST_CASE_FIXTURE(BuiltinsFixture, "dcr_iteration_minimized_fragmented_keys_3")
   {
     name: "dcr_iteration_minimized_fragmented_keys_3",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    ignoreMissingAnnotations: true,
+    source: `
         local function getFragmentedKeys(tbl)
             local _ = rawget(tbl, 0)
             for _ in pairs(tbl) do
             end
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-        ignoreMissingAnnotations: true,
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:1072 TEST_CASE_FIXTURE(BuiltinsFixture, "dcr_iteration_fragmented_keys")
   {
     name: "dcr_iteration_fragmented_keys",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    ignoreMissingAnnotations: true,
+    source: `
         local function isIndexKey(k, contiguousLength)
             return true
         end
@@ -1484,23 +851,13 @@ end
             return keys, keysLength, tableLength
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-        ignoreMissingAnnotations: true,
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:1111 TEST_CASE_FIXTURE(BuiltinsFixture, "dcr_xpath_candidates")
-  // Upstream returns before checking on the new solver: if (!FFlag::DebugLuauForceOldSolver) return;. Source and old-solver expectations remain as provenance and do not execute as new-solver assertions.
   {
     name: "dcr_xpath_candidates",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    skip: { newSolver: "upstream returns before checking: CLI-116500" },
+    source: `
         type Instance = {}
         local function findCandidates(instances: { Instance },  path: { string })
             for _, name in ipairs(path) do
@@ -1511,49 +868,25 @@ end
         local canditates = findCandidates({}, {})
         for _, canditate in ipairs(canditates) do end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-      }
-    ],
-    skip: {
-      newSolver: "upstream returns before checking: CLI-116500",
-    },
+    expect: [],
   },
-  // TypeInfer.loops.test.cpp:1132 TEST_CASE_FIXTURE(BuiltinsFixture, "dcr_iteration_on_never_gives_never")
   {
     name: "dcr_iteration_on_never_gives_never",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         local iter: never
         local ans
         for xs in iter do
             ans = xs
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "ans",
-            equals: "nil",
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }, { type: "ans", equals: "nil" }],
   },
-  // TypeInfer.loops.test.cpp:1153 TEST_CASE_FIXTURE(BuiltinsFixture, "iterate_over_properties")
   {
     name: "iterate_over_properties",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    skip: { newSolver: NEW_SOLVER_GUARD_REASON },
+    source: `
         local function f()
             local t = { p = 5, q = "hello" }
             for k, v in t do
@@ -1565,20 +898,12 @@ end
 
         local k, v = f()
     `,
-        expect: [],
-      }
-    ],
-    skip: {
-      newSolver: "does not pass on Luau's new solver upstream",
-    },
+    expect: [],
   },
-  // TypeInfer.loops.test.cpp:1177 TEST_CASE_FIXTURE(BuiltinsFixture, "iterate_over_properties_nonstrict")
   {
     name: "iterate_over_properties_nonstrict",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         --!nonstrict
         local function f()
             local t = { p = 5, q = "hello" }
@@ -1591,21 +916,12 @@ end
 
         local k, v = f()
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:1196 TEST_CASE_FIXTURE(BuiltinsFixture, "pairs_should_not_retroactively_add_an_indexer")
   {
     name: "pairs_should_not_retroactively_add_an_indexer",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         --!strict
         local prices = {
             hat = 1,
@@ -1616,40 +932,22 @@ end
         end
         print(prices.wwwww)
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:1221 TEST_CASE_FIXTURE(BuiltinsFixture, "lti_fuzzer_uninitialized_loop_crash")
   {
     name: "lti_fuzzer_uninitialized_loop_crash",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         for l0=_,_ do
             return _()
         end
     `,
-        expect: [
-          {
-            errors: 3,
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 3 }],
   },
-  // TypeInfer.loops.test.cpp:1232 TEST_CASE_FIXTURE(BuiltinsFixture, "iterate_array_of_singletons")
   {
     name: "iterate_array_of_singletons",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         --!strict
         type Direction = "Left" | "Right" | "Up" | "Down"
         local Instructions: { Direction } = { "Left", "Down" }
@@ -1659,21 +957,12 @@ end
             print(dir)
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:1251 TEST_CASE_FIXTURE(BuiltinsFixture, "iter_mm_results_are_lvalue")
   {
     name: "iter_mm_results_are_lvalue",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         local foo = setmetatable({}, {
             __iter = function()
                 return pairs({1, 2, 3})
@@ -1683,50 +972,30 @@ end
         for k, v in foo do
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:1267 TEST_CASE_FIXTURE(BuiltinsFixture, "forin_metatable_no_iter_mm")
   {
     name: "forin_metatable_no_iter_mm",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    flags: { DebugLuauForceOldSolver: false },
+    source: `
         local t = setmetatable({1, 2, 3}, {})
 
         for i, v in t do
             print(i, v)
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            typeAt: [4, 18],
-            equals: "number",
-          },
-          {
-            typeAt: [4, 21],
-            equals: "number",
-          }
-        ],
-      }
+    expect: [
+      { errors: 0 },
+      { typeAt: [4, 18], equals: "number" },
+      { typeAt: [4, 21], equals: "number" },
     ],
   },
-  // TypeInfer.loops.test.cpp:1285 TEST_CASE_FIXTURE(BuiltinsFixture, "forin_metatable_iter_mm")
   {
     name: "forin_metatable_iter_mm",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    flags: { DebugLuauForceOldSolver: false },
+    source: `
         type Iterable<T...> = typeof(setmetatable({}, {} :: {
             __iter: (Iterable<T...>) -> () -> T...
         }))
@@ -1735,122 +1004,66 @@ end
             print(i, v)
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            typeAt: [6, 18],
-            equals: "number",
-          },
-          {
-            typeAt: [6, 21],
-            equals: "number",
-          }
-        ],
-        unparsed: {
-          defect: 876,
-        },
-      }
+    expect: [
+      { errors: 0 },
+      { typeAt: [6, 18], equals: "number" },
+      { typeAt: [6, 21], equals: "number" },
     ],
   },
-  // TypeInfer.loops.test.cpp:1305 TEST_CASE_FIXTURE(BuiltinsFixture, "iteration_preserves_error_suppression")
   {
     name: "iteration_preserves_error_suppression",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    flags: { DebugLuauForceOldSolver: false },
+    source: `
         function first(x: any)
             for k, v in pairs(x) do
                 print(k, v)
             end
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            typeAt: [3, 22],
-            equals: "*error-type* | ~nil",
-          },
-          {
-            typeAt: [3, 25],
-            equals: "any",
-          }
-        ],
-      }
+    expect: [
+      { errors: 0 },
+      { typeAt: [3, 22], equals: "*error-type* | ~nil" },
+      { typeAt: [3, 25], equals: "any" },
     ],
   },
-  // TypeInfer.loops.test.cpp:1323 TEST_CASE_FIXTURE(BuiltinsFixture, "tryDispatchIterableFunction_under_constrained_loop_should_not_assert")
   {
     name: "tryDispatchIterableFunction_under_constrained_loop_should_not_assert",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
 local function foo(Instance)
     for _, Child in next, Instance:GetChildren() do
     end
 end
     `,
-        expect: [],
-      }
-    ],
+    expect: [],
   },
-  // TypeInfer.loops.test.cpp:1333 TEST_CASE_FIXTURE(BuiltinsFixture, "for_in_surprising_iterator")
   {
     name: "for_in_surprising_iterator",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
 function broken(): (...() -> ())
     return function() end, function() end
 end
 
 for p in broken() do print(p) end
     `,
-        expect: [
-          {
-            errors: "some",
-          }
-        ],
-        unparsed: {
-          defect: 876,
-        },
-      }
-    ],
+    expect: [{ errors: "some" }],
   },
-  // TypeInfer.loops.test.cpp:1346 TEST_CASE_FIXTURE(BuiltinsFixture, "for_in_require")
   {
     name: "for_in_require",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    flags: { DebugLuauForceOldSolver: false },
+    source: `
         for _ in require do
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-        unparsed: {
-          defect: 879,
-        },
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:1356 TEST_CASE_FIXTURE(Fixture, "oss_1480")
   {
     name: "oss_1480",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    source: `
         type Part = { Parent: Part? }
         type Instance = Part
 
@@ -1861,18 +1074,12 @@ for p in broken() do print(p) end
             currentParent = currentParent.Parent
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:1371 TEST_CASE_FIXTURE(BuiltinsFixture, "oss_1413")
   {
     name: "oss_1413",
     fixture: "BuiltinsFixture",
+    shareFixture: true,
     checks: [
       {
         source: `
@@ -1888,11 +1095,7 @@ for p in broken() do print(p) end
             return sum
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
+        expect: [{ errors: 0 }],
       },
       {
         source: `
@@ -1910,11 +1113,7 @@ for p in broken() do print(p) end
             end
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
+        expect: [{ errors: 0 }],
       },
       {
         source: `
@@ -1933,22 +1132,15 @@ for p in broken() do print(p) end
             end
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-      }
+        expect: [{ errors: 0 }],
+      },
     ],
-    shareFixture: true,
   },
-  // TypeInfer.loops.test.cpp:1421 TEST_CASE_FIXTURE(BuiltinsFixture, "while_loop_error_in_body")
   {
     name: "while_loop_error_in_body",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    ignoreMissingAnnotations: true,
+    source: `
         local function foo()
             local x = ""
             while math.random () > 0.5 do
@@ -1958,26 +1150,14 @@ for p in broken() do print(p) end
             return x
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "foo",
-            equals: "() -> string",
-          }
-        ],
-        ignoreMissingAnnotations: true,
-      }
-    ],
+    expect: [{ errors: 0 }, { type: "foo", equals: "() -> string" }],
   },
-  // TypeInfer.loops.test.cpp:1442 TEST_CASE_FIXTURE(BuiltinsFixture, "while_loop_assign_different_type")
   {
     name: "while_loop_assign_different_type",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    flags: { DebugLuauForceOldSolver: false },
+    ignoreMissingAnnotations: true,
+    source: `
         local function takesString(_: string) end
         local function takesNil(_: nil) end
         local function foo()
@@ -1990,76 +1170,36 @@ for p in broken() do print(p) end
             return x
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "foo",
-            equals: "() -> string?",
-          }
-        ],
-        ignoreMissingAnnotations: true,
-      }
-    ],
+    expect: [{ errors: 0 }, { type: "foo", equals: "() -> string?" }],
   },
-  // TypeInfer.loops.test.cpp:1465 TEST_CASE_FIXTURE(BuiltinsFixture, "repeat_loop_assignment")
   {
     name: "repeat_loop_assignment",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         local x = nil
         repeat
             x = 42
         until math.random() > 0.5
         local y = x
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "y",
-            equals: "number",
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }, { type: "y", equals: "number" }],
   },
-  // TypeInfer.loops.test.cpp:1478 TEST_CASE_FIXTURE(BuiltinsFixture, "repeat_loop_assignment_with_break")
   {
     name: "repeat_loop_assignment_with_break",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         local x = nil
         repeat
             x = 42
         until math.random() > 0.5
         local y = x
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "y",
-            equals: "number",
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }, { type: "y", equals: "number" }],
   },
-  // TypeInfer.loops.test.cpp:1491 TEST_CASE_FIXTURE(BuiltinsFixture, "repeat_unconditionally_fires_error")
   {
     name: "repeat_unconditionally_fires_error",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         local x = nil
         repeat
             x = 42
@@ -2068,25 +1208,12 @@ for p in broken() do print(p) end
         -- above will _always_ run.
         local y = x
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "y",
-            equals: "number",
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }, { type: "y", equals: "number" }],
   },
-  // TypeInfer.loops.test.cpp:1506 TEST_CASE_FIXTURE(BuiltinsFixture, "repeat_is_linearish")
   {
     name: "repeat_is_linearish",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         local x = nil
         if math.random () > 0.5 then
             x = ""
@@ -2098,25 +1225,12 @@ for p in broken() do print(p) end
         -- this should _always_ be \`nil\`
         local y = x
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "y",
-            equals: "nil",
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }, { type: "y", equals: "nil" }],
   },
-  // TypeInfer.loops.test.cpp:1527 TEST_CASE_FIXTURE(Fixture, "ensure_local_in_loop_does_not_escape")
   {
     name: "ensure_local_in_loop_does_not_escape",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    source: `
         local x = 42
         repeat
             local x = ""
@@ -2125,25 +1239,12 @@ for p in broken() do print(p) end
         -- outside the loop.
         local y = x
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            type: "y",
-            equals: "number",
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }, { type: "y", equals: "number" }],
   },
-  // TypeInfer.loops.test.cpp:1542 TEST_CASE_FIXTURE(Fixture, "oss_1851_union_of_many_strings")
   {
     name: "oss_1851_union_of_many_strings",
     fixture: "Fixture",
-    checks: [
-      {
-        source: `
+    source: `
 --!strict
 type union = "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
 
@@ -2152,21 +1253,12 @@ local example: { [union]: number } = {}
 for key in example do
 end
     `,
-        expect: [
-          {
-            errors: 0,
-          }
-        ],
-      }
-    ],
+    expect: [{ errors: 0 }],
   },
-  // TypeInfer.loops.test.cpp:1555 TEST_CASE_FIXTURE(BuiltinsFixture, "any_type_in_for_loop_should_propagate")
   {
     name: "any_type_in_for_loop_should_propagate",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         --!strict
         function my_iter(): any
             return {}
@@ -2176,29 +1268,16 @@ end
             print(index, value)
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            typeAt: [7, 18],
-            equals: "number",
-          },
-          {
-            typeAt: [7, 25],
-            equals: "string",
-          }
-        ],
-      }
+    expect: [
+      { errors: 0 },
+      { typeAt: [7, 18], equals: "number" },
+      { typeAt: [7, 25], equals: "string" },
     ],
   },
-  // TypeInfer.loops.test.cpp:1574 TEST_CASE_FIXTURE(BuiltinsFixture, "explicit_types_in_for_loop_should_propagate")
   {
     name: "explicit_types_in_for_loop_should_propagate",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         --!strict
         function my_iter(): {[number]: string}
             return {}
@@ -2208,29 +1287,16 @@ end
             print(index, value)
         end
     `,
-        expect: [
-          {
-            errors: 0,
-          },
-          {
-            typeAt: [7, 18],
-            equals: "number",
-          },
-          {
-            typeAt: [7, 25],
-            equals: "string",
-          }
-        ],
-      }
+    expect: [
+      { errors: 0 },
+      { typeAt: [7, 18], equals: "number" },
+      { typeAt: [7, 25], equals: "string" },
     ],
   },
-  // TypeInfer.loops.test.cpp:1593 TEST_CASE_FIXTURE(BuiltinsFixture, "incorrect_type_annotation_types_in_loop_should_propagate_with_errors")
   {
     name: "incorrect_type_annotation_types_in_loop_should_propagate_with_errors",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         --!strict
         function my_iter(): any
             return {}
@@ -2240,39 +1306,15 @@ end
             print(index)
         end
     `,
-        expect: [
-          {
-            errors: 1,
-          },
-          {
-            error: 0,
-            code: "TypeMismatch",
-          },
-          {
-            error: 0,
-            code: "TypeMismatch",
-            fields: {
-              wantedType: "number",
-            },
-          },
-          {
-            error: 0,
-            code: "TypeMismatch",
-            fields: {
-              givenType: "string",
-            },
-          }
-        ],
-      }
+    expect: [
+      { errors: 1 },
+      { error: 0, code: "TypeMismatch", fields: { wantedType: "number", givenType: "string" } },
     ],
   },
-  // TypeInfer.loops.test.cpp:1614 TEST_CASE_FIXTURE(BuiltinsFixture, "for_in_loop_annotations_apply_to_function_expressions")
   {
     name: "for_in_loop_annotations_apply_to_function_expressions",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         --!strict
         function my_iter(): any
             return {}
@@ -2284,39 +1326,15 @@ end
             takesString(index)
         end
     `,
-        expect: [
-          {
-            errors: 1,
-          },
-          {
-            error: 0,
-            code: "TypeMismatch",
-          },
-          {
-            error: 0,
-            code: "TypeMismatch",
-            fields: {
-              wantedType: "string",
-            },
-          },
-          {
-            error: 0,
-            code: "TypeMismatch",
-            fields: {
-              givenType: "number",
-            },
-          }
-        ],
-      }
+    expect: [
+      { errors: 1 },
+      { error: 0, code: "TypeMismatch", fields: { wantedType: "string", givenType: "number" } },
     ],
   },
-  // TypeInfer.loops.test.cpp:1637 TEST_CASE_FIXTURE(BuiltinsFixture, "for_in_loop_annotations_apply_inside_lambdas")
   {
     name: "for_in_loop_annotations_apply_inside_lambdas",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        source: `
+    source: `
         --!strict
         function my_iter(): any
             return {}
@@ -2329,32 +1347,9 @@ end
             fn()
         end
     `,
-        expect: [
-          {
-            errors: 1,
-          },
-          {
-            error: 0,
-            code: "TypeMismatch",
-          },
-          {
-            error: 0,
-            code: "TypeMismatch",
-            fields: {
-              wantedType: "number",
-            },
-          },
-          {
-            error: 0,
-            code: "TypeMismatch",
-            fields: {
-              givenType: "string",
-            },
-          }
-        ],
-      }
+    expect: [
+      { errors: 1 },
+      { error: 0, code: "TypeMismatch", fields: { wantedType: "number", givenType: "string" } },
     ],
   },
-];
-
-portUpstreamFile("TypeInfer.loops.test.cpp", cases);
+]);
