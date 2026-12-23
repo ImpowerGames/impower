@@ -1418,9 +1418,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     };
     if (paths.text.size > 0 || paths.image.size > 0) {
       const visit = (el: Element) => {
-        const keys = this.clears.keysOf(el);
         for (const kind of ["text", "image"] as const) {
-          if (keys.some((key) => paths[kind].has(key))) {
+          if (this.clears.emptiedIn(el, paths[kind])) {
             changed[kind].add(el);
           }
         }
@@ -2002,6 +2001,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     releaseEnv: (env) => this.bindings.refs.releaseScope(env),
     updateClears: (line, changed) => this.clears.update(line, changed),
     loopPasses: (node, env, entries) => this.clears.loopPasses(node, env, entries),
+    nodePath: (node) => this.catalog.nodePath(node),
   });
 
   readonly clears: LiveClears = new LiveClears({
@@ -2026,7 +2026,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected pictureEmptied(el: Element, emptied: readonly string[] | undefined = this._state.pictureCleared): boolean {
-    return emptied !== undefined && this.clears.keysOf(el).some((key) => emptied.includes(key));
+    return emptied !== undefined && this.clears.emptiedIn(el, new Set(emptied));
   }
 
   protected withoutEmptiedLive(target: string): Element[] | undefined {
@@ -2750,8 +2750,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!cleared || !this.pictureEmptied(element) || this.inside(element, this._leavingRoots)) {
       return;
     }
-    const keys = this.clears.keysOf(element);
-    const kept = cleared.filter((entry) => !keys.includes(entry));
+    const kept = this.clears.refilledElement(cleared, element);
     if (kept.length > 0) {
       this._state.pictureCleared = kept;
     } else {

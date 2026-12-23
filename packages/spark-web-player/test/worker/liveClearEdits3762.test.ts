@@ -180,4 +180,48 @@ describe("the preview across an edit of `#clear` (I-3762)", () => {
     }
     close(h);
   }, 240_000);
+
+  const LOOPED = LIVE.replace(
+    "store flag = true\n",
+    "store flag = true\nstore items = { { brief = true }, { brief = false }, { brief = true } }\n",
+  ).replace(
+    "  photo.brief #clear={flag} { image }\n  photo.kept { image }\n",
+    "  for item in items do\n    photo #clear={item.brief} { image }\n  end\n",
+  );
+
+  it.each([
+    ["the words of a later line", (text: string) => text.replace("HERO: Three.", "HERO: Three!"), ["Two.", "The wind rises."]],
+    ["the words of the line shown", (text: string) => text.replace("HERO: Two.", "HERO: Two!"), ["Two"]],
+    ["the words of an earlier line", (text: string) => text.replace("Rain falls.", "Rain fell."), ["Two.", "Three."]],
+    ["the view", (text: string) => text.replace("  action.right { text }", "  action.right.wide { text }"), ["Two.", "Three."]],
+    [
+      "an item's value",
+      (text: string) => text.replace("{ brief = false }, { brief = true } }", "{ brief = true }, { brief = false } }"),
+      ["Two.", "Three."],
+    ],
+    [
+      "a line that reorders the items",
+      (text: string) => text.replace("  The wind rises.", "  items = { items[3], items[2] }"),
+      ["Three."],
+    ],
+  ])("a picture emptied for some of a loop's tables shows what a fresh preview shows after an edit of %s", async (_, edit, lines) => {
+    const to = edit(LOOPED);
+    const clicks = ["HERO: Two", "HERO: Three", "HERO: One", "HERO: Three"];
+    const fresh = new Map<string, unknown>();
+    for (const words of new Set([...lines, ...clicks])) {
+      fresh.set(words, await freshAt(to, words));
+    }
+    for (const words of lines) {
+      const h = await openedAt(LOOPED, words);
+      expect(frameOf(h).pictures, words).toEqual([false, true, false]);
+      await rewrite(h, LOOPED, to);
+      expect(frameOf(h), words).toEqual(fresh.get(words));
+      for (const next of clicks) {
+        await h.select(lineOf(to, next));
+        await settle(40);
+        expect(frameOf(h), `${words} then ${next}`).toEqual(fresh.get(next));
+      }
+      close(h);
+    }
+  }, 240_000);
 });

@@ -1,5 +1,8 @@
 import {
+  controlFlowBodies,
+  fillsOf,
   isStream,
+  isTemplated,
   liveEntryProps,
   liveStreamProps,
   templatedPaths,
@@ -11,6 +14,7 @@ import {
 } from "@impower/sparkdown/src/compiler/syntax";
 import type {
   Binding,
+  BodyNode,
   ComponentNode,
   ElementNode,
   ForNode,
@@ -22,6 +26,7 @@ import type {
 } from "@impower/sparkdown/src/compiler/types";
 import type { Deps } from "@impower/sparkdown/src/vm";
 import type { Instructions, SurroundingReads } from "../../../core/types/Instructions";
+import { callBase, type ElementPlace } from "../inspect/LayoutCatalog";
 import type { LoopEntry } from "./loopItems";
 
 export type ScopeEnv = Record<string, unknown>;
@@ -44,13 +49,20 @@ export interface ScopeReads {
   holdEntries(entries: [unknown, unknown][]): () => void;
   releaseEnv(env: ScopeEnv): void;
   updateClears(line: Instructions, changed: Deps): void;
+  nodePath(node: ElementNode): string | undefined;
 }
 
 interface Frame {
   env: ScopeEnv;
   pass: string;
-  turns: readonly number[];
   caller?: Frame;
+}
+
+interface DrawnFrom {
+  env: ScopeEnv;
+  pass: string;
+  base: string | undefined;
+  slots?: ReadonlyMap<string, { children: readonly BodyNode[]; from: DrawnFrom }>;
 }
 
 export type PathChoice = "showing" | "every";
@@ -353,8 +365,8 @@ export class TemplatedScopes {
     }
   }
 
-  *showingAt(path: ViewTreePath): Generator<Pick<Frame, "pass" | "turns">> {
-    yield* this.frames(path);
+  drawnPlaces(nodes: readonly BodyNode[] | undefined, base: string | undefined): ElementPlace[] {
+    return this.drawnFrom(nodes, { env: {}, pass: "", base });
   }
 
   showsAt(path: ViewTreePath): boolean {
@@ -630,10 +642,75 @@ export class TemplatedScopes {
     return env;
   }
 
+  protected drawnFrom(nodes: readonly BodyNode[] | undefined, from: DrawnFrom): ElementPlace[] {
+    return (nodes ?? []).flatMap((node): ElementPlace[] => {
+      switch (node.kind) {
+        case "if":
+        case "match":
+          return this.drawnFrom(controlFlowBodies(node).at(this.branchAt(node, from.env)), from);
+        case "for":
+          return this.drawnEach(node, from);
+        case "slot": {
+          const slot = from.slots?.get(node.name ?? "");
+          return from.slots
+            ? this.drawnFrom(slot?.children, { ...(slot?.from ?? from), pass: from.pass })
+            : [{ certain: true, children: [] }];
+        }
+        case "element":
+          return isTemplated(node) ? [] : this.drawnElement(node, from);
+        default:
+          return [];
+      }
+    });
+  }
+
+  protected drawnElement(node: ElementNode, from: DrawnFrom): ElementPlace[] {
+    const components = this._reads.sparkle()?.components ?? {};
+    const component = Object.hasOwn(components, node.tag) ? components[node.tag] : undefined;
+    const own = this._reads.nodePath(node);
+    if (!component) {
+      return [
+        {
+          name: [node.tag, ...node.classes].join(" "),
+          ...(from.base === undefined || own === undefined ? {} : { path: `${from.base}${own}` }),
+          pass: from.pass,
+          certain: true,
+          children: this.drawnFrom(node.children, from),
+        },
+      ];
+    }
+    const env = this.bound({});
+    this._reads.bindParams(component, node, from.env, env);
+    return this.drawnFrom(component.children, {
+      env,
+      pass: from.pass,
+      base: from.base === undefined || own === undefined ? undefined : callBase(from.base, own, component.name),
+      slots: new Map([...fillsOf(node)].map(([name, children]) => [name, { children, from }])),
+    });
+  }
+
+  protected drawnEach(node: ForNode, from: DrawnFrom): ElementPlace[] {
+    const entries = this._reads.forEntries(node, from.env);
+    if (entries.length === 0) {
+      return this.drawnFrom(node.else, from);
+    }
+    const release = this._reads.holdEntries(entries);
+    try {
+      const passes = this._reads.loopPasses(node, from.env, entries);
+      return entries.flatMap(([key, value], at) => {
+        const env = this.bound({ ...from.env });
+        this._reads.bindLoop(node, env, key, value);
+        return this.drawnFrom(node.children, { ...from, env, pass: from.pass + passes[at]! });
+      });
+    } finally {
+      release();
+    }
+  }
+
   protected *frames(
     path: ViewTreePath,
     index = 0,
-    frame: Frame = { env: {}, pass: "", turns: [] },
+    frame: Frame = { env: {}, pass: "" },
     choice: PathChoice = "showing",
   ): Generator<Frame> {
     const step = path[index];
@@ -642,10 +719,10 @@ export class TemplatedScopes {
     } else if (step.kind === "call") {
       const env = this.bound({});
       this._reads.bindParams(step.component, step.node, frame.env, env);
-      yield* this.frames(path, index + 1, { env, pass: frame.pass, turns: frame.turns, caller: frame }, choice);
+      yield* this.frames(path, index + 1, { env, pass: frame.pass, caller: frame }, choice);
     } else if (step.kind === "slot") {
       if (frame.caller) {
-        yield* this.frames(path, index + 1, { ...frame.caller, pass: frame.pass, turns: frame.turns }, choice);
+        yield* this.frames(path, index + 1, { ...frame.caller, pass: frame.pass }, choice);
       }
     } else if (step.kind === "branch") {
       if (choice === "every" || this.branchAt(step.node, frame.env) === step.branch) {
@@ -676,7 +753,7 @@ export class TemplatedScopes {
       for (const [at, [key, value]] of entries.entries()) {
         const env = this.bound({ ...frame.env });
         this._reads.bindLoop(node, env, key, value);
-        yield* this.frames(path, index + 1, { ...frame, env, pass: frame.pass + passes[at]!, turns: [...frame.turns, at] }, choice);
+        yield* this.frames(path, index + 1, { ...frame, env, pass: frame.pass + passes[at]! }, choice);
       }
     } finally {
       release();

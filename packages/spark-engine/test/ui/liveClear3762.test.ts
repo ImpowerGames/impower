@@ -640,10 +640,12 @@ describe("a value that is neither true, false nor nil (I-3762)", () => {
   };
 
   test.each([
-    ["element", "3", "3", ["Rain falls."]],
-    ["element", '"yes"', "yes", ["Rain falls."]],
-    ["stream", "3", "3", ["Rain falls."]],
-    ["cast", "3", "3", ["mia@happy"]],
+    ["element", "3", "`3`", ["Rain falls."]],
+    ["element", '"yes"', "`yes`", ["Rain falls."]],
+    ["element", "{ brief = true }", "a table", ["Rain falls."]],
+    ["element", "let_go", "a function", ["Rain falls."]],
+    ["stream", "3", "`3`", ["Rain falls."]],
+    ["cast", "3", "`3`", ["mia@happy"]],
   ] as const)("on the %s, `%s` is one warning at the prop and the content stays", async (kind, value, got, content) => {
     const source = story(views[kind], `flag = ${value}\n${lines[kind]}`);
     const rows = source.split("\n");
@@ -652,7 +654,7 @@ describe("a value that is neither true, false nor nil (I-3762)", () => {
     const found = notices(h);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({
-      message: `\`#clear\` got \`${got}\`. It should be \`true\` or \`false\`. This element keeps its content.`,
+      message: `\`#clear\` got ${got}. It should be \`true\` or \`false\`. This element keeps its content.`,
       type: ErrorType.Warning,
       state: "running",
     });
@@ -827,6 +829,20 @@ describe("a gathered line reports the value it was reached with (I-3762)", () =>
     expect(notices(h)).toEqual([]);
   });
 
+  test.each([
+    ["a table that cannot be written as text", "{other and mute or false}", "a table"],
+    ["text with such a table in it", '"so {other and mute}"', "`so {other and mute}`"],
+  ])("%s is refused without being written", async (_, value, got) => {
+    const views = RAISES.replace("{not (other and raise())}", value);
+    const h = await started(story(views, "Rain falls.\nMIA: One.\nother = true\nMIA: Two.\nMIA: Three."));
+    await playTo(h, "One.");
+    await follow(h, "Three.");
+    expect(drawn("action")(h)).toEqual({ action: ["Rain falls."] });
+    expect(notices(h).map(({ type, message }) => [type, message])).toEqual([
+      [ErrorType.Warning, `\`#clear\` got ${got}. It should be \`true\` or \`false\`. This element keeps its content.`],
+    ]);
+  });
+
   test("a button that breaks it and one that mends it leave nothing to report", async () => {
     const h = await started(story(RAISES, "Rain falls.\nMIA: One.\nMIA: Two. >\nMIA: Three."));
     await playTo(h, "One.");
@@ -996,6 +1012,18 @@ describe("one element of a `for` loop is filled again (I-3762)", () => {
     ["elements of a component's slot", "twice {\n    photo.a #clear={flag} { image }\n    photo.b { image }\n  }", 1, ["", "sea", "", "sky"]],
     ["elements a component's loop repeats from a slot", "twice {\n    photo.a #clear={flag} { image }\n    photo.b { image }\n  }", 2, ["", "sky", "sea", "sky"]],
     ["elements in a loop whose values are all the same", "for n in list do\n    photo.a #clear={flag} { image }\n  end\n  photo.b { image }", 1, ["", "sea", "", "sky"]],
+    ["elements in a loop over the same number twice", "for n in { 1, 1 } do\n    photo.a #clear={flag} { image }\n  end\n  photo.b { image }", 0, ["sea", "", "sky"]],
+    ["elements in a loop over the same table twice", "for each in { card, card } do\n    photo.a #clear={each.brief} { image }\n  end\n  photo.b { image }", 1, ["", "sea", "sky"]],
+    ["elements a component repeats by writing its slot twice", "both {\n    photo.a #clear={flag} { image }\n  }\n  photo.b { image }", 0, ["sea", "", "sky"]],
+    ["two elements in a slot written twice", "both {\n    photo.a #clear={flag} { image }\n    photo.b { image }\n  }", 1, ["", "sea", "", "sky"]],
+    ["elements in a slot above the component's own", "lead {\n    photo.a #clear={flag} { image }\n  }", 0, ["sea", "sky"]],
+    ["elements in a slot above the component's own, in its loop", "leads {\n    photo.a #clear={flag} { image }\n  }", 2, ["", "sky", "sea", ""]],
+    ["elements of named slots in another order than their fills", "flip {\n    fill.first { photo.a #clear={flag} { image } }\n    fill.second { photo.b #clear={flag} { image } }\n  }\n  photo.c { image }", 0, ["sea", "", "sky"]],
+    ["elements beside a hidden one with the bare name", "if other then\n    photo { image }\n  end\n  for n in { 1, 2 } do\n    photo.a #clear={flag and n == 2} { image }\n  end", 1, ["sky", "sea"]],
+    ["elements beside a cast that draws its own", "cast {\n    template.actor { photo { image } }\n  }\n  for n in { 1, 2 } do\n    photo.a #clear={flag and n == 2} { image }\n  end", 1, ["sky", "sea"]],
+    ["elements of a loop inside a loop", "for i in { 1, 2 } do\n    photo.a #clear={flag and i == 1} { image }\n    for j in { 1, 2 } do\n      photo.b #clear={flag and i == 2 and j == 1} { image }\n    end\n  end", 4, ["", "sky", "sky", "sky", "sea", "sky"]],
+    ["elements of a component's loop inside a loop", "for i in { 1, 2 } do\n    pair(i)\n  end", 3, ["", "sky", "sky", "sea"]],
+    ["elements of a list that has no such index", "for n in list do\n    photo.a #clear={flag} { image }\n  end\n  photo.b { image }", 9, ["", "", "", "sky"]],
   ])("a picture sent to one of %s fills no other", async (_, body, index, drawnThen) => {
     const source = story(
       `component pair(emptied) {
@@ -1008,16 +1036,74 @@ component twice() {
     slot
   end
 }
+component both() {
+  slot
+  slot
+}
+component lead() {
+  slot
+  photo.after { image }
+}
+component leads() {
+  for n in { 1, 2 } do
+    slot
+    photo.after #clear={flag and n == 2} { image }
+  end
+}
+component flip() {
+  slot.second
+  slot.first
+}
 view stage_ui {
   ${body}
   dialogue #clear { text }
 }
 `,
-      `[[show photo sky]]\nMIA: One.\nMIA: Two.\nflag = false\n[[show photo#${index} sea]]\nMIA: Three.\nMIA: Four.`,
+      `card = { brief = true }\n[[show photo sky]]\nMIA: One.\nMIA: Two.\nflag = false\ncard.brief = false\n[[show photo#${index} sea]]\nMIA: Three.\nMIA: Four.`,
     );
     const { play, after } = await everyWay(source, "Three.", "Four.", drawn("photo"));
     expect(play).toEqual({ photo: drawnThen });
     expect(after).toEqual(play);
+  });
+
+  test("a picture sent to one element of a screen that two views share fills no other", async () => {
+    const source = story(
+      `screen frame {
+  for n in { 1, 2 } do
+    photo.s #clear={flag and n == 2} { image }
+  end
+  slot
+}
+view stage_ui in frame {
+  photo.a #clear={flag} { image }
+  dialogue #clear { text }
+}
+view extra_ui in frame {
+  photo.b { image }
+}
+`,
+      "[[open extra_ui]]\n[[show photo sky]]\nMIA: One.\nMIA: Two.\nflag = false\n[[show photo#2 sea]]\nMIA: Three.\nMIA: Four.",
+    );
+    const { play, after } = await everyWay(source, "Three.", "Four.", drawn("photo"));
+    expect(play).toEqual({ photo: ["sky", "", "sea", "sky"] });
+    expect(after).toEqual(play);
+  });
+
+  test("a picture sent to one element with the written mark fills no other until the next line", async () => {
+    const source = story(
+      `view stage_ui {
+  for n in list do
+    photo.a #clear { image }
+  end
+  photo.b { image }
+  dialogue #clear { text }
+}
+`,
+      "[[show photo sky]]\nMIA: One.\nMIA: Two.\n[[show photo#1 sea]]\nMIA: Three.\nMIA: Four.",
+    );
+    const { play, after } = await everyWay(source, "Three.", "Four.", drawn("photo"));
+    expect(play).toEqual({ photo: ["", "sea", "", "sky"] });
+    expect(after).toEqual({ photo: ["", "", "", "sky"] });
   });
 
   test("an emptied element stays empty when a line that only animates brings back the others", async () => {

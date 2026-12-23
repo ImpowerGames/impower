@@ -26,12 +26,15 @@ export const MANAGED_LAYOUTS: ReadonlySet<string> = new Set(["main", "loading", 
 
 export type ContentKind = "text" | "image";
 
-interface ElementPlace {
+export interface ElementPlace {
   name?: string;
   path?: string;
+  pass?: string;
   certain: boolean;
   children: ElementPlace[];
 }
+
+export type PlacesIn = (nodes: readonly BodyNode[] | undefined, root: string | undefined) => ElementPlace[];
 
 export const CONTENT_TAGS: ReadonlySet<string> = new Set(["text", "stroke", "image", "mask"]);
 
@@ -482,28 +485,30 @@ export class LayoutCatalog {
   }
 
   protected placeTrees(): ReadonlyMap<string, readonly ElementPlace[]> {
-    if (!this._placeTrees) {
-      const sparkle = this.sparkle;
-      const trees = new Map<string, readonly ElementPlace[]>();
-      const add = (kind: string, name: string, rootName: string, nodes: readonly BodyNode[] | undefined) => {
-        const root = this._roots.get(`${kind}:${name}`);
-        trees.set(`${kind}:${name}`, [
-          { name: rootName, certain: true, children: this.elementPlaces(nodes, root, "", [], true) },
-        ]);
-      };
-      for (const [name, layout] of Object.entries(sparkle?.views ?? {})) {
-        if (layout && (name === "main" || !MANAGED_LAYOUTS.has(name))) {
-          add("layout", name, this.layoutRootName(name), layout.children);
-        }
-      }
-      for (const [name, screen] of Object.entries(sparkle?.screens ?? {})) {
-        if (screen) {
-          add("screen", name, this.screenRootName(screen), screen.children);
-        }
-      }
-      this._placeTrees = trees;
-    }
+    this._placeTrees ??= this.treesOf((nodes, root) => this.elementPlaces(nodes, root, "", [], true));
     return this._placeTrees;
+  }
+
+  protected treesOf(placesIn: PlacesIn, wanted?: ReadonlySet<string>): Map<string, readonly ElementPlace[]> {
+    const sparkle = this.sparkle;
+    const trees = new Map<string, readonly ElementPlace[]>();
+    const add = (kind: string, name: string, rootName: string, nodes: readonly BodyNode[] | undefined) => {
+      const key = `${kind}:${name}`;
+      if (!wanted || wanted.has(key)) {
+        trees.set(key, [{ name: rootName, certain: true, children: placesIn(nodes, this._roots.get(key)) }]);
+      }
+    };
+    for (const [name, layout] of Object.entries(sparkle?.views ?? {})) {
+      if (layout && (name === "main" || !MANAGED_LAYOUTS.has(name))) {
+        add("layout", name, this.layoutRootName(name), layout.children);
+      }
+    }
+    for (const [name, screen] of Object.entries(sparkle?.screens ?? {})) {
+      if (screen) {
+        add("screen", name, this.screenRootName(screen), screen.children);
+      }
+    }
+    return trees;
   }
 
   protected placesNamed(name: string, places: readonly ElementPlace[], found: ElementPlace[] = []): ElementPlace[] {
@@ -535,8 +540,7 @@ export class LayoutCatalog {
     return places;
   }
 
-  protected openPlaces(layouts: readonly OpenLayout[]): ElementPlace[] {
-    const trees = this.placeTrees();
+  protected openPlaces(layouts: readonly OpenLayout[], trees: ReadonlyMap<string, readonly ElementPlace[]>): ElementPlace[] {
     const roots = new Map<string, ElementPlace[]>([["layout:main", []]]);
     for (const { name, screen } of layouts) {
       const tree = trees.get(`layout:${name}`) ?? [];
@@ -575,7 +579,7 @@ export class LayoutCatalog {
     target: string,
     layouts: readonly OpenLayout[],
   ): string | null | undefined {
-    const { places, certain } = this.numberedPlaces(target, layouts);
+    const { places, certain } = this.numberedPlaces(target, this.openPlaces(layouts, this.placeTrees()));
     if (!certain) {
       return undefined;
     }
@@ -583,16 +587,18 @@ export class LayoutCatalog {
     return place ? place.path : null;
   }
 
-  numberedPaths(target: string, layouts: readonly OpenLayout[]): string[] {
-    return this.numberedPlaces(target, layouts).places.flatMap(({ path }) => path ?? []);
+  drawnPlaces(target: string, layouts: readonly OpenLayout[], placesIn: PlacesIn): ElementPlace[] {
+    const open = layouts.flatMap(({ name, screen }) => [`layout:${name}`, ...(screen ? [`screen:${screen}`] : [])]);
+    const trees = this.treesOf(placesIn, new Set(["layout:main", ...open]));
+    return this.numberedPlaces(target, this.openPlaces(layouts, trees)).places;
   }
 
   protected numberedPlaces(
     target: string,
-    layouts: readonly OpenLayout[],
+    open: readonly ElementPlace[],
   ): { places: ElementPlace[]; certain: boolean } {
     const name = target.split("#")[0]!;
-    const matches = this.placesNamed(name, this.openPlaces(layouts));
+    const matches = this.placesNamed(name, open);
     const named = matches.filter((place) => place.name === name);
     return {
       places:

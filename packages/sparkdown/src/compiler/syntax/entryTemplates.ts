@@ -93,7 +93,7 @@ export const refusedAdd = (got: string | number | boolean): string =>
   `\`#add\` got \`${got}\`. It should be \`after\`, where the entry is added when its line ends. This entry is added when its line starts.`;
 
 export const refusedClear = (got: string): string =>
-  `\`#clear\` got \`${got}\`. It should be \`true\` or \`false\`. This element keeps its content.`;
+  `\`#clear\` got ${got}. It should be \`true\` or \`false\`. This element keeps its content.`;
 
 export const UNREAD_CLEAR =
   "`#clear` could not be read at this line, because its value raised an error. This element keeps its content.";

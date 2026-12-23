@@ -14,10 +14,11 @@ import { initialLayouts, layoutEvents, routeLine } from "../../../core/classes/p
 import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { ClearReading, Instructions } from "../../../core/types/Instructions";
 import type { Element } from "../classes/helpers/Element";
-import type { ContentKind, LayoutCatalog } from "../inspect/LayoutCatalog";
+import type { ContentKind, LayoutCatalog, PlacesIn } from "../inspect/LayoutCatalog";
 import type { LineText, OpenLayout, UIState } from "../state/UIStateStore";
 import type { CastEntry } from "../types/CastState";
-import { ClearPlaces, inDrawnOrder, type ClearPlace } from "./liveClearPlaces";
+import { isStoryRef } from "../reactive/storyValues";
+import { ClearPlaces, type ClearPlace } from "./liveClearPlaces";
 import { LoopItems, type LoopEntry } from "./loopItems";
 import { RefusedProps } from "./refusedProps";
 import type { PathChoice, ScopeEnv, TemplatedScopes } from "./templatedScopes";
@@ -30,9 +31,10 @@ export interface PlaceLink {
   within?: PlaceLink;
 }
 
-interface DrawnKey {
+interface DrawnElement {
   key: string;
   pass: string;
+  nth: number;
 }
 
 export interface LiveClearReads {
@@ -87,6 +89,30 @@ const passesUpTo = (place: PlaceLink | undefined, ends: (link: PlaceLink) => boo
   }
   return { passes, entry: false };
 };
+
+const entryOf = ({ key, pass, nth }: DrawnElement): string => `${key}|~${nth}${pass}`;
+
+const entriesOf = (drawn: DrawnElement): string[] => [drawn.key, `${drawn.key}${drawn.pass}`, entryOf(drawn)];
+
+const numbered = (drawn: readonly Omit<DrawnElement, "nth">[]): DrawnElement[] => {
+  const met = new Map<string, number>();
+  return drawn.map(({ key, pass }) => {
+    const nth = met.get(`${key}${pass}`) ?? 0;
+    met.set(`${key}${pass}`, nth + 1);
+    return { key, pass, nth };
+  });
+};
+
+const withoutElement = (cleared: readonly string[], filled: DrawnElement, alike: readonly DrawnElement[]): string[] => {
+  const gone = new Set(entriesOf(filled));
+  const others = alike
+    .map((drawn) => ({ own: entryOf(drawn), entries: entriesOf(drawn) }))
+    .filter(({ own, entries }) => own !== entryOf(filled) && entries.some((entry) => gone.has(entry) && cleared.includes(entry)));
+  return [...new Set([...cleared.filter((entry) => !gone.has(entry)), ...others.map(({ own }) => own)])];
+};
+
+const contentAsWritten = (prop: Extract<PropValue, { kind: "content" }>): string =>
+  prop.content.map((part) => (part.kind === "literal" ? part.text : part.binding.source)).join("");
 
 const covers = (name: string, target: string): boolean => {
   const words = name.split(" ");
@@ -170,34 +196,46 @@ export class LiveClears {
     ];
   }
 
-  refilled(cleared: readonly string[], target: string): string[] {
-    const [name, index] = target.split("#") as [string, string];
-    const keysOf = (of: string): DrawnKey[] =>
-      this._reads
-        .elements(of)
-        .map((el) => ({ key: this._reads.elementPath(el) ?? "", pass: this.placeOf(el)?.passes ?? "" }));
-    const mounted = this._reads.mounted();
-    const drawn = mounted ? keysOf(name) : this.drawnKeys(name);
-    const filled = mounted ? keysOf(target) : drawn.slice(Number(index), Number(index) + 1);
-    const gone = new Set(filled.flatMap(({ key, pass }) => [key, `${key}${pass}`]));
-    const others = drawn
-      .filter(({ key }) => gone.has(key) && cleared.includes(key))
-      .map(({ key, pass }) => `${key}${pass}`);
-    return [...new Set([...cleared, ...others])].filter((key) => !gone.has(key));
+  emptiedIn(el: Element, cleared: ReadonlySet<string>): boolean {
+    if (this.keysOf(el).some((key) => cleared.has(key))) {
+      return true;
+    }
+    const path = this._reads.elementPath(el);
+    if (path === undefined || ![...cleared].some((entry) => entry.startsWith(`${path}|~`))) {
+      return false;
+    }
+    const drawn = this.alike(el).get(el);
+    return drawn !== undefined && cleared.has(entryOf(drawn));
   }
 
-  protected drawnKeys(name: string): DrawnKey[] {
-    const { places } = this;
-    const layouts = this._reads.layouts();
-    const views = ["main", ...layouts.map((layout) => layout.name)];
-    const drawn = this.trapped(() =>
-      [...new Set(this._reads.catalog().numberedPaths(name, layouts))].flatMap((key, order) =>
-        places.pathsTo(key, views).flatMap((path) =>
-          [...this._reads.scopes().showingAt(path)].map(({ pass, turns }) => ({ key, path, turns, pass, order })),
-        ),
-      ),
-    ).value;
-    return drawn.sort(inDrawnOrder).map(({ key, pass }) => ({ key, pass: places.get(key) ? pass : "" }));
+  refilled(cleared: readonly string[], target: string): string[] {
+    if (this._reads.mounted()) {
+      const el = this._reads.elements(target)[0];
+      return el ? this.refilledElement(cleared, el) : [...cleared];
+    }
+    const drawn = this.drawnInReplay(target);
+    const filled = drawn[Number(target.split("#")[1])];
+    return filled ? withoutElement(cleared, filled, drawn.filter(({ key }) => key === filled.key)) : [...cleared];
+  }
+
+  refilledElement(cleared: readonly string[], el: Element): string[] {
+    const alike = this.alike(el);
+    const filled = alike.get(el);
+    return filled ? withoutElement(cleared, filled, [...alike.values()]) : [...cleared];
+  }
+
+  protected alike(el: Element): Map<Element, DrawnElement> {
+    const key = this._reads.elementPath(el);
+    const elements = key === undefined ? [] : this._reads.elements(el.name).filter((other) => this._reads.elementPath(other) === key);
+    const drawn = numbered(elements.map((other) => ({ key: key!, pass: this.placeOf(other)?.passes ?? "" })));
+    return new Map(elements.map((other, index) => [other, drawn[index]!]));
+  }
+
+  protected drawnInReplay(target: string): DrawnElement[] {
+    const scopes = this._reads.scopes();
+    const placesIn: PlacesIn = (nodes, root) => scopes.drawnPlaces(nodes, root);
+    const drawn = this.trapped(() => this._reads.catalog().drawnPlaces(target, this._reads.layouts(), placesIn)).value;
+    return numbered(drawn.map(({ path = "", pass = "" }) => ({ key: path, pass: this.places.get(path) ? pass : "" })));
   }
 
   live(el: Element): boolean {
@@ -476,8 +514,9 @@ export class LiveClears {
   }
 
   protected readPass(place: ClearPlace, reading: ClearReading, env: ScopeEnv, pass: string, shows: () => boolean): void {
-    if (place.prop.kind === "content" && !shows()) {
+    if (place.prop.kind === "content") {
       reading.off.push(pass);
+      this.refuse(reading, `\`${contentAsWritten(place.prop)}\``, shows);
       return;
     }
     const { value, failed } = this._reads.trapped(() => this._reads.resolve(place.prop, env));
@@ -488,8 +527,14 @@ export class LiveClears {
     reading.off.push(pass);
     if (failed) {
       reading.failed = reading.failed || shows() || undefined;
-    } else if (value != null && value !== false && shows()) {
-      reading.got = [...new Set([...(reading.got ?? []), this._reads.text(value)])];
+    } else if (value != null && value !== false) {
+      this.refuse(reading, isStoryRef(value) ? `a ${value.kind}` : `\`${this._reads.text(value)}\``, shows);
+    }
+  }
+
+  protected refuse(reading: ClearReading, got: string, shows: () => boolean): void {
+    if (shows()) {
+      reading.got = [...new Set([...(reading.got ?? []), got])];
     }
   }
 
@@ -521,7 +566,9 @@ export class LiveClears {
   protected raise(place: ClearPlace): void {
     this._reads.scopes().apart(() => {
       for (const { env } of this.passes(place, "showing")) {
-        this._reads.resolve(place.prop, env);
+        if (place.prop.kind !== "content") {
+          this._reads.resolve(place.prop, env);
+        }
       }
     });
   }
