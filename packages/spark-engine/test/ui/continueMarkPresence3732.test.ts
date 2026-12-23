@@ -221,7 +221,7 @@ describe("continuemark presence lifecycle (#3732)", () => {
     expect((h.game.module.ui as any)._state.attributes?.continuemark?.["data-presence"]).toBe("initial");
 
     h.reset();
-    (h.game as any).endStory("fin");
+    (h.game as any)._beats.endStory("fin");
     await flushMicrotasks(20);
 
     expect((h.game.module.ui as any)._state.style?.continuemark?.display).toBe("none");

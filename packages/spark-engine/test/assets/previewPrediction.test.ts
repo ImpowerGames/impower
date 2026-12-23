@@ -731,7 +731,7 @@ end
       1,
       {
         prepare: (game) => {
-          (game as any)._executionStepLimit = 400;
+          (game as any)._runner._executionStepLimit = 400;
         },
       },
     );

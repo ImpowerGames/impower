@@ -343,7 +343,7 @@ describe("a game that simulates for itself records the same reason", () => {
     const route = Game.planRoute(game.vm, program.chunks!, "start", toPath);
     expect(route).not.toBeNull();
 
-    game.simulateRoute({ ...route, to: NO_SUCH_ADDRESS }, 0);
+    game._planner.simulateRoute({ ...route, to: NO_SUCH_ADDRESS }, 0);
 
     expect(game.simulation).toBe("fail");
     expect(game.simulationFailure).toBe("diverged");
@@ -355,7 +355,7 @@ describe("a game that simulates for itself records the same reason", () => {
     const toPath = startAddressForLine(program, 4);
     const route = Game.planRoute(game.vm, program.chunks!, "start", toPath);
 
-    game.simulateRoute(route, 0);
+    game._planner.simulateRoute(route, 0);
 
     expect(game.simulation).toBe("success");
     expect(game.simulationFailure).toBeUndefined();
