@@ -162,6 +162,8 @@ const COMMENTED: Record<string, string[]> = {
   "a comment after `for`": ["for --[[c]] k in t do"],
   "a comment and a break after `in`": ["for k in -- c", "    t do"],
   "a comment and a break after `=`": ["for k = -- c", "    1, 10 do"],
+  "a comment and an if expression after `=`": ["for k = -- c", "    if a then 1 else 2, 10 do"],
+  "a comment before the value on the line after `=`": ["for k =", "    --[[c]] 1, 10 do"],
   "an if expression after `=`": ["for k =", "    if a then 1 else 2, 10 do"],
 };
 
@@ -209,6 +211,24 @@ describe("a header with a comment or a value `if` reads as it does on one line",
       expect(split).toEqual(layoutFor(joined(lines)));
     });
   }
+});
+
+const VALUES = [
+  "e", "...", "a, ...", "(...)", "f(...)", "{ ... }", "... or e", "a.b", "a[1]", "f()", "a:b()", 'f"s"', '".."', "'+'", "`+`", "nil",
+  "a :: any", "a :: { x: any }", "a :: () -> ()", "a :: string?", "if a then b else ...", "function() end", "-a", "not a", "#a", "a .. b",
+  "a --[[c]]", "a -- c", "/x/g",
+];
+
+describe("a loop with no `do` binds its variable in a body that begins with a name", () => {
+  for (const value of VALUES) {
+    test.each(["for k in", "for k = 1,"])(`%s ${value.replace(/%/g, "%%")}`, (header) => {
+      expect(boundVariable(`function run(...)\n  ${header} ${value}\n    print(k)\n  end\nend\n`)).toBe("k");
+    });
+  }
+
+  test.each(["for k in f(", "for k in (", "for k in {", "for k in a["])("but not while a bracket is open: %s", (header) => {
+    expect(boundVariable(placed(`  ${header}`, "    print(k)", "  end"))).toBeNull();
+  });
 });
 
 const HEADERS = [

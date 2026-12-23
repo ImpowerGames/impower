@@ -2,6 +2,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
 import { firstDescendant } from "../../syntax/cstTraversal";
+import { isSyntaxTrivia, lineBreakValues } from "../../syntax/luauTreeHelpers";
 import { recordDroppedEntries, type DroppedEntry } from "../../syntax/viewStreams";
 import { isTemplated, TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/viewTree";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
@@ -389,8 +390,7 @@ function parseNumericForHeader(
   let cc = asnContent?.firstChild ?? null;
   while (cc) {
     if (cc.name === "LuauAssignmentLineBreak") {
-      const value = firstDescendant(cc, nodeNameSet(["LuauTernaryExpression"]));
-      if (value) fromNodes.push(value);
+      fromNodes.push(...lineBreakValues(cc).filter((value) => !isSyntaxTrivia(value)));
     } else if (cc.name !== "LuauAssignmentOperator" && !WS_NODE_NAMES.has(cc.name)) {
       fromNodes.push(cc);
     }

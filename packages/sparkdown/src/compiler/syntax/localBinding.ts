@@ -3,6 +3,7 @@ import { ancestorMatching, findChildByName } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 import { EXPLICIT, VARIABLE_DEFINITION_NAMES, isBareDeclarationTarget, valueListAssignmentName } from "./declarations";
 import { isExplicitRuleName, luauNameAtStart } from "./ruleNames";
+import { VALUE_EXPECTED_TOKENS } from "./luauTreeHelpers";
 import { getLocalScope, LOCAL_SCOPE_NODES, localModifiers } from "./localScopes";
 import { CHOOSE_BLOCKS, THEN_CLAUSES } from "./rootLocalParts";
 import { rootLocalsOf } from "./rootLocals";
@@ -23,7 +24,7 @@ const {
 } = LOCAL_SCOPE_NODES;
 const FLOW_CONTAINERS = new Set([...CHOOSE_BLOCKS, ...THEN_CLAUSES, ...EXPLICIT]);
 const FUNCTION_PARAMETER = nodeNameSet(["LuauFunctionParameter"]);
-const VALUE_EXPECTED_AFTER = /^(?:and|or|not|in|then|else|[-+*/%^=<>~#,.:]+)$/;
+const VALUE_EXPECTED_AFTER = new Set([...VALUE_EXPECTED_TOKENS, ".", ":", "::"]);
 
 function isTrivia(node: SyntaxNode): boolean {
   return node.name.endsWith("Whitespace") || node.name.endsWith("Comment") || node.name === "Newline";
@@ -98,7 +99,7 @@ function bodyStartWithoutDo(condition: SyntaxNode, read: Read): number {
   for (const child of significantChildren(findChildByName(condition, `${condition.name}_content`))) {
     if (inValues && before && isExplicitRuleName(child.name, "LuauAccessPath")) {
       const token = lastToken(before);
-      if (token && !VALUE_EXPECTED_AFTER.test(read(token.from, token.to).trim())) return child.from;
+      if (token && !VALUE_EXPECTED_AFTER.has(read(token.from, token.to).trim())) return child.from;
     }
     inValues ||= child.name === "LuauInKeyword" || isExplicitRuleName(child.name, "LuauAssignmentOperation");
     before = child;
