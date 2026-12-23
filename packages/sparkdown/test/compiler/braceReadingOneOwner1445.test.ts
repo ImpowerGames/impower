@@ -73,6 +73,15 @@ interface Place {
 const STORY: Place = { name: "story text", wrap: (e) => `scene start\n  Hello {${e}}.\nend\n`, line: 1, column: 9, end: "}" };
 const DIALOGUE: Place = { name: "dialogue", wrap: (e) => `scene start\n  @ BOB\n  Hi {${e}}.\nend\n`, line: 2, column: 6, end: "}" };
 const CHOICE: Place = { name: "choice text", wrap: (e) => `scene start\n  choose\n    * Go {${e}}.\n      Hi.\n  end\nend\n`, line: 2, column: 10, end: "}" };
+const CHOICE_INNER: Place = { name: "a choice's inner text", wrap: (e) => `scene start\n  choose\n    * Go [now] {${e}}.\n      Hi.\n  end\nend\n`, line: 2, column: 16, end: "}" };
+const CHOICE_INNER_SPAN: Place = {
+  name: "a styled span in a choice's inner text",
+  wrap: (e) => `scene start\n  choose\n    * Go [now] **so {${e}}**.\n      Hi.\n  end\nend\n`,
+  line: 2,
+  column: 21,
+  end: "}",
+};
+const CHOICES = [CHOICE, CHOICE_INNER, CHOICE_INNER_SPAN];
 const ARM: Place = { name: "a store's arm", wrap: (e) => `store s = cycle | ${e} | 3 end\n`, line: 0, column: 18, end: "|" };
 const BRACE_ARM: Place = { name: "a story brace's arm", wrap: (e) => `scene start\n  Hello {cycle | ${e} | 3 end}.\nend\n`, line: 1, column: 17, end: "|" };
 const MATCH_HEAD: Place = { name: "a story brace's match condition", wrap: (e) => `scene start\n  Hello {match ${e} | 1 = 2 end}.\nend\n`, line: 1, column: 15, end: "|" };
@@ -153,12 +162,12 @@ const VALUE_FORMS = [
 
 const SIDE_BY_SIDE = ["1 2", "x y", "(if true then 1 else 2) 3", "1 `a {} b`"];
 
-const BRACE_ONLY = ["x ==", "x:", "x::", "if true", "if then 1 else 2", "if true then else 2", "if true then 1 else (2 3)", "if (1 2) then 1 else 2"];
+const BRACE_ONLY = ["x ==", "x:", "x:end()", "x::", "if true", "if then 1 else 2", "if true then else 2", "if true then 1 else (2 3)", "if (1 2) then 1 else 2"];
 
 describe("story braces, dialogue and choice text: the reading reports Luau's errors", () => {
-  for (const place of [STORY, DIALOGUE, CHOICE]) {
+  for (const place of [STORY, DIALOGUE, ...CHOICES]) {
     for (const expr of [...VALUE_FORMS, ...SIDE_BY_SIDE, ...BRACE_ONLY]) {
-      if (place === CHOICE && expr.includes("[")) continue;
+      if (CHOICES.includes(place) && expr.includes("[")) continue;
       test(`${place.name}: {${expr}}`, () => expectLuauErrors(place, expr));
     }
   }
@@ -243,7 +252,7 @@ describe("a keyword member name is Sparkdown's", () => {
 });
 
 describe("a brace's if expression may leave out its else", () => {
-  for (const place of [STORY, DIALOGUE, CHOICE]) {
+  for (const place of [STORY, DIALOGUE, ...CHOICES]) {
     for (const expr of ["if true then 1", "if true then 1 elseif false then 2"]) {
       test(`${place.name}: {${expr}} reports nothing`, () => {
         const text = place.wrap(expr);
