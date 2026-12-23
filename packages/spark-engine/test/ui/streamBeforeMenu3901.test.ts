@@ -2,8 +2,9 @@ import { describe, expect, test } from "vitest";
 import type { StreamState } from "../../src/game/modules/ui/types/StreamState";
 import { finishThenPress } from "./harness/reactiveDrivers";
 import { settle, shownLine, storyWays, type Harness } from "./harness/storyWays";
+import { createHarness, MAIN_URI } from "./harness/uiTestHarness";
 
-const { everyWay, loaded, resumed, played, started, previewed } = storyWays();
+const { everyWay, loaded, resumed, played, playTo, started, previewed } = storyWays();
 
 const story = (props: string, first = "One.") => `store mode = "auto"
 
@@ -69,4 +70,29 @@ describe("a run of lines gathered up to a menu (I-3901)", () => {
     },
     60_000,
   );
+
+  test("shows a line once after a resume from a breakpoint that stopped the story behind it", async () => {
+    const source = story("#advance=auto", "One. >").replace(
+      "  MIA: Three.\n",
+      "  mode = \"click\"\n  mode = \"auto\"\n  MIA: Three.\n",
+    );
+    const line = source.split("\n").findIndex((text) => text === "  mode = \"auto\"");
+    const h = await started(source);
+    h.game.setBreakpoints([{ file: MAIN_URI, line }]);
+    await finishThenPress(h);
+    await settle(h);
+    expect(read(h)).toEqual({ line: "Two.", thread: ["One.", "Two."], waiting: [] });
+    const saved = h.game.saveHere()!.data;
+    const next = createHarness(source, 0, {
+      autoOpenAll: false,
+      beforeConnect: (game) => expect(game.loadToResume(saved)).toBe(true),
+    });
+    await next.ready;
+    next.game.context.system.previewing = undefined;
+    next.game.start();
+    await settle(next);
+    expect(read(next)).toEqual({ line: "Two.", thread: ["One.", "Two."], waiting: ["Three."] });
+    await playTo(next, "Three.");
+    expect(thread(next)).toEqual(["One.", "Two.", "Three."]);
+  }, 60_000);
 });

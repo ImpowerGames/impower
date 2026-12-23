@@ -255,7 +255,10 @@ export class StoryRunner {
     }
     const { interpreter, queued } = this._beatStart;
     const shown = queued - this._host.interpreter.queuedBeats.length;
-    const passed = Math.min(shown, queued - 1);
+    const passed =
+      this._vm.standing().status === "choosing"
+        ? Math.min(shown, queued - 1)
+        : shown;
     return passed > 0
       ? { ...interpreter, buffer: interpreter.buffer?.slice(passed) }
       : interpreter;
