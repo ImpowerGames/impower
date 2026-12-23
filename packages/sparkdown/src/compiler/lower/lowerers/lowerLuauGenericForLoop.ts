@@ -92,7 +92,8 @@ export function lowerLuauGenericForLoop(
   const ctrlName = `__forIn_${id}_ctrl`;
   const loopLabel = `__forIn_${id}_loop`;
   const breakLabel = `__forIn_${id}_break`;
-  const firstVarName = stat.vars[0]!.name;
+  const variables = stat.vars.map((v) => astIdentifier(v, ctx));
+  const firstVarName = variables[0]!.name;
 
   const [initTuple, adjustTuple] = buildGenericForInit(
     iterName,
@@ -125,7 +126,7 @@ export function lowerLuauGenericForLoop(
     ],
   );
   const callAndUnpack = new MultiVariableAssignment(
-    stat.vars.map((v) => astIdentifier(v, ctx)),
+    variables,
     [iterCall],
     true,
   );

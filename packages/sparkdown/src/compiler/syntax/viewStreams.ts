@@ -318,6 +318,15 @@ export function templatedPaths(
   return paths;
 }
 
+export const canHide = (
+  sparkle: SparkProgram["sparkle"] | undefined,
+  viewName: string,
+  node: StreamNode,
+): boolean =>
+  (templatedPaths(sparkle, viewName).owners.get(node) ?? []).every((path) =>
+    path.some((step) => step.kind === "branch" || step.kind === "loop"),
+  );
+
 type ViewWords = Map<string, Set<ElementNode | undefined>>;
 
 const wordsBySparkle = new WeakMap<object, Map<string, ViewWords>>();

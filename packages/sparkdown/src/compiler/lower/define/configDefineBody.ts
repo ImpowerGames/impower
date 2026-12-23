@@ -81,10 +81,10 @@ export interface ConfigDefineReport {
 export interface DefineFields {
   fields: ConfigField[];
   openKeys: boolean;
+  content: SourceSpan | null;
 }
 
 export interface ConfigDefineBody extends ConfigEvaluation, DefineFields {
-  content: SourceSpan | null;
   report: ConfigDefineReport | null;
 }
 
@@ -198,6 +198,9 @@ function emptyBodySpan(define: SyntaxNodeLike): SourceSpan | null {
   return { from: begin.to, to: end && end.to > end.from ? end.from : body.to };
 }
 
+const memberSpan = (define: SyntaxNodeLike, content: SyntaxNodeLike | null): SourceSpan | null =>
+  content ? { from: content.from, to: content.to } : emptyBodySpan(define);
+
 export function readConfigDefineBody(
   define: SyntaxNode,
   kind: ConfigDefineKind,
@@ -233,6 +236,7 @@ export function readDefineFields(
   return {
     fields: readConfigMembers({ storesValues: true, ctx, reports: null }, content, true),
     openKeys: holdsOpenMark(content),
+    content: memberSpan(define, content),
   };
 }
 
@@ -248,7 +252,7 @@ function readBody<N extends SyntaxNodeLike>(
     ...evaluateConfigDefine(fields, kind, ctx),
     fields,
     openKeys: holdsOpenMark(contentNode),
-    content: contentNode ? { from: contentNode.from, to: contentNode.to } : emptyBodySpan(define),
+    content: memberSpan(define, contentNode),
   };
 }
 

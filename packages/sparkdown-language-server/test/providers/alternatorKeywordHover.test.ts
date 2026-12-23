@@ -55,6 +55,16 @@ describe("alternator keyword hover", () => {
     }
   });
 
+  it("shows an option named by a number for `match` and `plural`", async () => {
+    for (const [text, example] of [
+      ["match(score) | 10 = A. | other = B. end", "match(score) | 10 = Perfect. | other = Close. end"],
+      ["plural(coins) | 0 = A. | other = B. end", "plural(coins) | 0 = No coins. | one = A coin. | other = Some coins. end"],
+    ] as const) {
+      expect((await hoverAt(text, 1))?.value, text).toContain("`" + example + "`");
+      expect((await hoverAt(example, 1))?.marked, example).toBe(example.split("(")[0]);
+    }
+  });
+
   it("advertises only examples that open the set they describe", async () => {
     for (const keyword of ALTERNATOR_KEYWORDS) {
       const documentation = alternatorKeywordDocumentation(keyword);
