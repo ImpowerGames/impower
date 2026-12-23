@@ -252,7 +252,7 @@ export function validateOwnClips(ctx: MorphValidationContext): void {
     }
     for (const field of MORPH_CLIP_LIST_FIELDS) {
       const list = clip[field];
-      if (ctx.writtenUnread(clip, field)) continue;
+      if (ctx.writtenUnread(clip, field) || ctx.src(list)?.unreadKeys) continue;
       if (list === undefined) {
         ctx.push(itemLine ?? ctx.lineSpan(clip), `This clip entry needs \`${field} { … }\` with at least one layer label.`);
         continue;
@@ -303,7 +303,7 @@ export function validateOwnPaints(ctx: MorphValidationContext): void {
     if (targets === undefined) {
       if (!ctx.writtenUnread(entry, "targets")) ctx.push(entryLine, "This `paints` entry needs `targets { … }` with at least one layer label.");
     } else if (!Array.isArray(targets) || targets.length === 0) {
-      ctx.push(ctx.keySpan(entry, "targets"), "`targets` is a list of layer labels: `targets { \"eyelash-left\" }`.");
+      if (!ctx.src(targets)?.unreadKeys) ctx.push(ctx.keySpan(entry, "targets"), "`targets` is a list of layer labels: `targets { \"eyelash-left\" }`.");
     } else {
       targets.forEach((label, i) => {
         if (typeof label !== "string" || label.trim() === "") {
