@@ -152,13 +152,18 @@ describe("a picture line's own show or hide plays beside every `with` (I-2884)",
     ]);
   });
 
-  it("the arriving picture's `show` starts from the `hide` look, while the layer's reveal keeps the `show` look alone", async () => {
+  it("the arriving picture's `show` starts from the `hide` look, while the layer plays nothing and lets go of its held opacity at that moment", async () => {
     const { instruction } = await played("show backdrop bg_room after 5s over 1s with shake");
     expect(instruction.content.enterAnimations[0].keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
     expect(instruction.content.previousHideAnimations[0].keyframes).toEqual([{ opacity: 0 }]);
-    const reveal = instruction.targetAnimations.find((animation: any) => animation.$name === "show");
-    expect(reveal.keyframes).toEqual([{ opacity: 1 }]);
-    expect(reveal.timing.delay).toBe("5s");
+    expect(instruction.targetAnimations).toEqual([
+      expect.objectContaining({
+        $name: "release_opacity",
+        releases: "opacity",
+        keyframes: [],
+        timing: expect.objectContaining({ delay: "5s", duration: "0s", fill: "none" }),
+      }),
+    ]);
   });
 
   it("an instant own hide waits for every leaving `with` that sets the same property, and for no other", async () => {
