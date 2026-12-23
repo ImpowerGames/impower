@@ -2,7 +2,9 @@ import { describe, expect, test } from "vitest";
 import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
-import { errorsOf, MAIN_URI, programCompiler, programSession, warningsOf } from "../program/programHarness";
+import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
+import { Op } from "../../src/program/ProgramInstructions";
+import { errorsOf, MAIN_URI, programCompiler, programSession, rootChunks, warningsOf } from "../program/programHarness";
 
 type Tables = Record<string, Record<string, any>>;
 
@@ -240,4 +242,31 @@ describe("a name reported as a duplicate", () => {
     expect(reports([LAMP, block, block].join("\n"))).toEqual([twice]);
     expect(messages(block, LAMP, block)).toEqual([twice!.message]);
   });
+});
+
+test("a block is no store into the table of globals, and leaves one its effect", () => {
+  const callsByVariable = (block: string, store: string) => {
+    const text = `function f()
+  return 7
+end
+
+${WARES}
+${block}
+
+scene start
+${store}  f is {f()}.
+  fin
+end
+`;
+    const { program } = programCompiler({ [MAIN_URI]: text }, { seedBuiltinsIntoStory: true }).compile();
+    expect(errorsOf(program)).toEqual([]);
+    const reader = new BinaryProgramReader(program.chunks!);
+    return rootChunks(program.chunks!).some((chunk) => [...reader.instructions(chunk)].some(({ op }) => op === Op.CallVar));
+  };
+  const STORE = "  & local G = _G\n  & G.f = function() return 2 end\n";
+  for (const target of ["override ware.lamp", "replace ware.lamp", "override ware"]) {
+    const block = `${target} {\n  price = 2\n}`;
+    expect(callsByVariable(block, ""), target).toBe(false);
+    expect(callsByVariable(block, STORE), target).toBe(true);
+  }
 });
