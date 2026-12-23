@@ -134,6 +134,31 @@ override crate {
   });
 });
 
+describe("a block or a definition that reads a built-in name the script declares gets the script's value", () => {
+  const valuesWith = (head: string, value: string) => {
+    const text = `${head}${WARES}define ware.stand {\n  price = ${value}\n}\n`;
+    const read = (source: string) => {
+      const program = programCompiler({ [MAIN_URI]: source + SCENE }, { seedBuiltinsIntoStory: true }).compile().program;
+      return live(program)["ware"]!;
+    };
+    const defined = read(text)["stand"].price;
+    return ["override", "replace"].flatMap((word) => {
+      const { lamp, stand } = read(`${text}${word} ware.lamp {\n  price = ${value}\n}\n`);
+      return [lamp.price, stand.price];
+    }).concat(defined);
+  };
+
+  test.each([
+    ["store math = { pi = 3 }\n", "math.pi", 3],
+    ["store math = { pi = 3 }\n", "-math.pi", -3],
+    ["function twelve()\n  return 12\nend\nstore math = { floor = twelve }\n", "math.floor(2.5)", 12],
+    ["store base = 9\nfunction read_base()\n  return base\nend\nstore math = { floor = read_base }\n", "math.floor(2.5)", 9],
+    ["", "math.floor(2.5)", 2],
+  ])("%j read as `%s`", (head, value, expected) => {
+    expect(valuesWith(head, value)).toEqual([expected, expected, expected, expected, expected]);
+  });
+});
+
 test("each edit of what a block reads matches a cold compile", () => {
   const session = programSession(`store base = 4
 
@@ -160,6 +185,10 @@ ${SCENE}`);
   expect(costAfter("price + 1", "price + base")).toBe(26);
   expect(costAfter("Hello.", "Hello again.")).toBe(26);
   expect(costAfter("override ware.lamp { price = 20 }\n", "")).toBe(16);
+  expect(costAfter("price + base", "price + math.floor(2.5) + math.pi")).toBeCloseTo(15.14);
+  expect(costAfter("store base", "function twelve()\n  return 12\nend\nstore math = { pi = 3, floor = twelve }\nstore base")).toBe(25);
+  expect(costAfter("pi = 3, ", "pi = 4, ")).toBe(26);
+  expect(costAfter("store math = { pi = 4, floor = twelve }\n", "")).toBeCloseTo(15.14);
 });
 
 const reports = (block: string) => {

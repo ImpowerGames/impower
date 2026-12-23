@@ -706,6 +706,7 @@ export class Story extends FlowBase {
     return withAmendments(
       this.variableDeclarations,
       this.amendments.filter((amendment) => this._declaredAmendments.has(amendment)),
+      (name) => this.variableDeclarations.has(name) || !!this._subFlowsByName.get(name)?.isFunction,
     );
   }
 
