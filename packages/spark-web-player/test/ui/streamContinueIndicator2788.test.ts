@@ -11,7 +11,7 @@ const STORY = `define character.RAFFLES {
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   thread {
     stream {
       template.dialogue.bubble { text; continuemark }

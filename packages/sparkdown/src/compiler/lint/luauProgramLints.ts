@@ -65,6 +65,7 @@ export function lintUnusedGlobalFunctions(
   for (const definition of program.functions) {
     if (definition.local || definition.receiver || definition.method || !(definition.target instanceof AstExprGlobal || definition.target instanceof AstExprLocal)) continue;
     targets.add(definition.target);
+    if (definition.inType) continue;
     let list = definitions.get(definition.name);
     if (!list) definitions.set(definition.name, (list = []));
     list.push(definition);
@@ -202,7 +203,8 @@ export function lintBuiltinGlobalWrites(program: LuauProgramNames): { uri: strin
     for (const [uri, names] of program.scripts) {
       for (const d of names.declarations) if (d.name === name && d.outermost) locals.push({ uri, from: d.from, scope: d.scope });
     }
-    for (const { uri, from, to, kind, scope } of global.definitions) {
+    for (const { uri, from, to, kind, scope, inType } of global.definitions) {
+      if (inType) continue;
       const hidden = locals.some((local) => !(local.uri === uri && local.scope === scope && to <= local.from));
       if (hidden && kind !== "store" && kind !== "const") continue;
       found.push({ uri, lint: { code: "BuiltinGlobalWrite", from, to, message: `Built-in global '${name}' is overwritten here; consider using a local or changing the name` } });

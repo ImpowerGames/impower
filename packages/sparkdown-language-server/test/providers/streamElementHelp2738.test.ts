@@ -7,7 +7,7 @@ import { compileProject, complete } from "./completionHarness";
 
 const URI = "file:///proj/main.sd";
 
-const VIEWS = `view phone {
+const VIEWS = `layout phone {
   thread {
     stream {
       template.dialogue.bubble { text }
@@ -15,7 +15,7 @@ const VIEWS = `view phone {
   }
 }
 
-view card {
+layout card {
   dialogue { text }
 }
 `;
@@ -54,8 +54,8 @@ const hoverAt = async (text: string, needle: string) => {
 describe("editor help for the stream element (#2738)", () => {
   it("offers stream as an element in a view body and in an element's body", () => {
     for (const source of [
-      "view log {\n  str@0\n}\n",
-      "view log {\n  frame {\n    str@0\n  }\n}\n",
+      "layout log {\n  str@0\n}\n",
+      "layout log {\n  frame {\n    str@0\n  }\n}\n",
     ]) {
       const item = complete(source, { program }).items.find((i) => i.label === "stream");
       expect(item, source).toBeDefined();

@@ -10,7 +10,7 @@ let beatNumber = 0;
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const SOURCE = `view main {
+const SOURCE = `layout main {
   stage {
     backdrop {
       image

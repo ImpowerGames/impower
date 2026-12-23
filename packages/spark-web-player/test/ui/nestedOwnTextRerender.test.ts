@@ -9,7 +9,7 @@ import { createDOMHarness, flushMicrotasks, installJSDOM } from "./domTestHarnes
 
 let beatNumber = 0;
 
-const src = `view main {
+const src = `layout main {
   textbox {
     dialogue.outer {
       text

@@ -31,7 +31,7 @@ function diagnosticsFor(source: string): string[] {
 
 const inStart = (line: string) => `scene start\n  ${line}\nend\n`;
 
-const VIEW = `view hud {
+const VIEW = `layout hud {
   text "HP"
 }
 `;
@@ -76,10 +76,10 @@ describe("view lifecycle directive validation ([[open/close VIEW]])", () => {
 
 const MENU = `screen menu {
 }
-view pause in menu {
+layout pause in menu {
   text "Paused"
 }
-view settings in menu {
+layout settings in menu {
   text "Settings"
 }
 `;
@@ -126,13 +126,13 @@ describe("screen navigation directive validation ([[navigate SCREEN to VIEW]])",
 describe("view `in SCREEN` clause validation", () => {
   test("`in` referencing a defined screen is clean", () => {
     expect(
-      diagnosticsFor(`screen menu {\n}\nview pause in menu {\n  text "x"\n}\n\nscene start\nend\n`),
+      diagnosticsFor(`screen menu {\n}\nlayout pause in menu {\n  text "x"\n}\n\nscene start\nend\n`),
     ).toEqual([]);
   });
 
   test("`in` referencing an undefined screen warns (typo guard)", () => {
     const diags = diagnosticsFor(
-      `view pause in menyu {\n  text "x"\n}\n`,
+      `layout pause in menyu {\n  text "x"\n}\n`,
     );
     expect(diags.some((m) => m.includes("Cannot find screen"))).toBe(true);
   });
