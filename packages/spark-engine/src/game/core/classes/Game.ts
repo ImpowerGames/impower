@@ -225,7 +225,9 @@ export class Game<T extends M = {}> extends GameSurface {
     this._vm.trackChanges(program.sparkle?.views ? "on" : "off");
     this._preview.noteChangedFlows(before, program);
     this._runner.useProgram(root);
-    this.reportDeclared(declared);
+    if (!created) {
+      this._runner.declarations.report(declared);
+    }
     this._breakpoints.resolve();
     if (this._moduleNames.length > 0) {
       this.syncContextChannels();
@@ -255,7 +257,7 @@ export class Game<T extends M = {}> extends GameSurface {
         options,
       ),
     );
-    this._runner.holdDeclared(diagnostics);
+    this._runner.declarations.hold(diagnostics);
     this._declarationsRun += 1;
   }
 
@@ -457,7 +459,7 @@ export class Game<T extends M = {}> extends GameSurface {
       this.holdingPrints(() => this.jumpTo(startAddress));
       this._scenes.observe(startAddress);
     }
-    this._runner.reportHeldDeclared();
+    this._runner.declarations.reportHeld();
     this.reportPrintsBeforeRun();
     this._saves.noteFirstScene();
     this._beats.firstBeatStill = held;

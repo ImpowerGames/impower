@@ -18,7 +18,7 @@ import type {
   RoutePlan,
   SimulationError,
 } from "@impower/sparkdown/src/route";
-import type { CallRecord, DeclarationDiagnostic, Diagnostic, Vm } from "@impower/sparkdown/src/vm";
+import type { CallRecord, Diagnostic, Vm } from "@impower/sparkdown/src/vm";
 import type { BreakpointRegistry } from "../debug/BreakpointRegistry";
 import type { DebugInspector } from "../debug/DebugInspector";
 import type { BeatPresenter } from "../execution/BeatPresenter";
@@ -226,10 +226,6 @@ export abstract class GameSurface {
 
   reportDiagnostics(diagnostics: readonly Diagnostic[]): void {
     this._runner.reportDiagnostics(diagnostics);
-  }
-
-  protected reportDeclared(diagnostics: readonly DeclarationDiagnostic[]): void {
-    this._runner.reportDeclared(diagnostics);
   }
 
   autoAdvancedToContinue() {

@@ -12,7 +12,6 @@ import {
 import type {
   CallRecord,
   Choice,
-  DeclarationDiagnostic,
   Diagnostic,
   Ending as StoryEnding,
   RunResult,
@@ -35,6 +34,7 @@ import { storyRuns } from "../utils/storyRuns";
 import type { BeatPresenter } from "./BeatPresenter";
 import type { RunHistoryController } from "./RunHistoryController";
 import type { SceneObserver } from "./SceneObserver";
+import { DeclarationReporter } from "./DeclarationReporter";
 import { WarningsInOrder } from "./WarningsInOrder";
 
 export type Traversal = "in" | "out" | "over" | "continue";
@@ -186,6 +186,8 @@ export class StoryRunner {
 
   protected readonly _warnings = new WarningsInOrder();
 
+  readonly declarations: DeclarationReporter;
+
   protected _positions: StoryPositions;
   get positions(): StoryPositions {
     return this._positions;
@@ -286,6 +288,10 @@ export class StoryRunner {
     this._scenes = parts.scenes;
     this._beats = parts.beats;
     this._host = host;
+    this.declarations = new DeclarationReporter(parts.view, {
+      report: (...report) => host.report(...report),
+      reportWarnings: (warnings) => this.reportDiagnostics(warnings),
+    });
     this._positions = storyPositions(parts.vm, parts.view.root);
     this._executionStepLimit = options?.stepLimit ?? EXECUTION_STEP_LIMIT;
     this._executionStepsRemaining = this._executionStepLimit;
@@ -373,7 +379,7 @@ export class StoryRunner {
     for (const condition of conditions) {
       this._runtimeState.recordCondition(condition.value);
     }
-    this.reportDeclared(diagnostics);
+    this.declarations.report(diagnostics);
     this._host.storyReset();
     this._storyEnded = null;
     this._storyEndedAt = null;
@@ -915,32 +921,6 @@ export class StoryRunner {
     this.reportDiagnostics(
       record.diagnostics,
       this._warnings.takeReported(record.diagnostics),
-    );
-  }
-
-  protected _heldDeclared: readonly DeclarationDiagnostic[] = [];
-
-  holdDeclared(diagnostics: readonly DeclarationDiagnostic[]): void {
-    this._heldDeclared = diagnostics;
-  }
-
-  reportHeldDeclared(): void {
-    this.reportDeclared(this._heldDeclared);
-  }
-
-  reportDeclared(diagnostics: readonly DeclarationDiagnostic[]): void {
-    this._heldDeclared = [];
-    for (const { severity, message, declaration } of diagnostics) {
-      const location = this._view.scriptLocationOf(declaration) ?? null;
-      if (
-        severity === "error" &&
-        !this._view.reportsErrorAt(this._view.documentLocation(location))
-      ) {
-        this._host.report(message, ErrorType.Error, location, false);
-      }
-    }
-    this.reportDiagnostics(
-      diagnostics.filter(({ severity }) => severity === "warning"),
     );
   }
 
