@@ -1,0 +1,47 @@
+#pragma once
+#include "sparkdown-types.h"
+#include "unit-exports.h"
+#include <functional>
+#include <optional>
+
+namespace SparkdownAnalysis {
+
+struct Unit {
+    std::shared_ptr<Luau::SourceModule> source;
+    Luau::Mode mode = Luau::Mode::Nonstrict;
+    std::string prelude;
+    std::set<std::string> mentions;
+    bool declaresTypeFunctions = false;
+    Luau::ModulePtr module;
+    std::shared_ptr<UnitExports> environment;
+    std::shared_ptr<UnitExports> exports;
+    Luau::ModulePtr exported;
+    bool stale = true;
+};
+
+class Units {
+public:
+    using Report = std::function<void(const std::string&, const Luau::Module&)>;
+
+    void setSource(const std::string& name, std::shared_ptr<Luau::SourceModule> source);
+    void setContext(const std::string& name, Luau::Mode mode, const std::string& prelude);
+    void remove(const std::string& name) { units.erase(name); }
+    void setProgramNames(std::set<std::string> names);
+    void forgetChecks();
+
+    std::size_t check(Luau::Frontend& frontend, const SparkdownTypes& types, double seconds, const Report& report);
+    const Unit& checked(const std::string& name) const;
+    std::size_t size() const { return units.size(); }
+
+private:
+    std::map<std::string, Unit> units;
+    std::set<std::string> programNames;
+    Luau::ScopePtr programScope;
+    std::size_t nextSerial = 0;
+
+    void prepareProgramScope(Luau::Frontend& frontend, const SparkdownTypes& types);
+    void checkUnit(Luau::Frontend& frontend, const std::string& name, Unit& unit, double seconds);
+    void refreshExports(Luau::Frontend& frontend, const std::string& name, Unit& prelude);
+};
+
+}

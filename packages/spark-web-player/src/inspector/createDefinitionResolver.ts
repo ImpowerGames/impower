@@ -10,6 +10,7 @@ const DEFINES_HOST: Host = {
   unixTime: () => Date.now() / 1000,
   clock: () => performance.now() / 1000,
   localOffset: (unixTime) => -new Date(unixTime * 1000).getTimezoneOffset() * 60,
+  toggleConsole: () => {},
   progress: () => {},
 };
 

@@ -1,3 +1,5 @@
+import type { AstStatBlock } from "../compiler/typecheck/luau/Ast";
+
 export type AnalysisMode = "strict" | "nonstrict" | "nocheck";
 export type AnalysisStatus = "ok" | "cancelled" | "deadline" | "memory-limit" | "error" | "requires-reset";
 export interface AnalysisConfiguration {
@@ -10,11 +12,15 @@ export interface AnalysisDiagnostic {
   module: string;
   documentVersion: number;
   code: number;
+  kind: string;
+  unknownGlobal?: string;
   message: string;
   range: AnalysisRange;
 }
 export interface AnalysisDocument { module: string; version: number; source: string }
 export interface AnalysisDefinition { name: string; version: number; source: string }
+export interface AnalysisUnitContext { name: string; mode: AnalysisMode; prelude?: string }
+export interface AnalysisUnit extends AnalysisUnitContext { version: number; source: string; root: AstStatBlock }
 export interface AnalysisUpdate {
   projectVersion: number;
   documents?: AnalysisDocument[];
@@ -22,6 +28,10 @@ export interface AnalysisUpdate {
   definitions?: AnalysisDefinition[];
   removeDefinitions?: string[];
   configuration?: AnalysisConfiguration;
+  units?: AnalysisUnit[];
+  unitContexts?: AnalysisUnitContext[];
+  removeUnits?: string[];
+  programNames?: string[];
 }
 export interface AnalysisTiming {
   initializationMs: number;
@@ -40,6 +50,7 @@ export interface AnalysisOutcome {
   message?: string;
   timings: AnalysisTiming;
   diagnostics?: AnalysisDiagnostic[];
+  decodedUnits?: number;
 }
 export interface AnalysisRequest { deadlineMs?: number; signal?: AbortSignal }
 export interface AnalysisHandle { sessionId: string; module: string; documentVersion: number; projectVersion: number }
@@ -49,13 +60,23 @@ export interface AnalysisCheckResult extends AnalysisOutcome {
   documents: AnalysisHandle[];
   checkedModules: number;
 }
+export interface AnalysisUnitDiagnostics { name: string; version: number; diagnostics: AnalysisDiagnostic[] }
+export interface AnalysisUnitsResult extends AnalysisOutcome {
+  units: AnalysisUnitDiagnostics[];
+  checkedUnits: number;
+  reusedUnits: number;
+  parsedModules: number;
+}
 export interface AnalysisQueryResult extends AnalysisOutcome { type: string | null; truncated: boolean }
 export interface AnalysisProject {
   readonly projectVersion: number;
   readonly initialization: AnalysisTiming;
+  readonly unitsChecked: boolean;
   update(update: AnalysisUpdate, request?: AnalysisRequest): Promise<AnalysisOutcome>;
   check(module: string, request?: AnalysisRequest): Promise<AnalysisCheckResult>;
   queryType(handle: AnalysisHandle, position: AnalysisPosition, maxLength?: number, request?: AnalysisRequest): Promise<AnalysisQueryResult>;
+  checkUnits(request?: AnalysisRequest): Promise<AnalysisUnitsResult>;
+  queryUnitType(name: string, version: number, position: AnalysisPosition, maxLength?: number, request?: AnalysisRequest): Promise<AnalysisQueryResult>;
   reset(request?: AnalysisRequest): Promise<AnalysisOutcome>;
   dispose(): Promise<void>;
 }

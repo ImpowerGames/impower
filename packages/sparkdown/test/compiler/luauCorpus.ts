@@ -18,7 +18,7 @@ export interface CorpusInput {
 
 export const CORPUS_INVENTORY: Record<CorpusSource, number> = {
   conformance: 54,
-  typecheck: 1510,
+  typecheck: 1740,
   lint: 89,
   autocomplete: 77,
 };
@@ -39,6 +39,12 @@ export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
     check: "extent",
     issue: 3944,
     reason: "a `for` loop with no `do` leaves its `end` to the enclosing function, which closes one `end` early",
+  },
+  {
+    input: "typecheck/TypeInfer.generics.test.cpp/follow_bound_type_packs_in_generic_type_visitor",
+    check: "incomplete",
+    issue: 3945,
+    reason: "the `...` in `x.n0<A...>(l0)` is left unread",
   },
 ];
 
