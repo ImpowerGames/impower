@@ -347,9 +347,9 @@ export default class WorkspaceFileSystem {
       await this.deleteFolders(projectId, plan.staleFolders);
       folders = await this.listFolders(projectId);
     }
-    const interrupted = writeLayoutMarker
-      ? this.interruptedLayoutPlan(projectId, files)
-      : undefined;
+    const interrupted = paths.includes(LAYOUT_MARKER)
+      ? undefined
+      : this.interruptedLayoutPlan(projectId, files);
     const { batches, emptyFolders, repairs } =
       interrupted ?? (await this.planLayout(projectId, files, folders));
     for (const [index, batch] of batches.entries()) {
@@ -441,9 +441,16 @@ export default class WorkspaceFileSystem {
       layoutSubtreeFor,
       emptyFolders,
     );
-    const repairs = await planScriptRepairs(entries, batches, paths, (path) =>
-      this.readFile({ file: { uri: this.getFileUri(projectId, path) } }),
-    );
+    const journalPaths = [LAYOUT_JOURNAL, ...batches.map((_, i) => batchDoneMarker(i))];
+    const blocked = journalPaths.find((path) => folders.includes(path));
+    if (blocked) {
+      console.warn(`[workspace] run paths were not checked: ${blocked} is a folder`);
+    }
+    const repairs = blocked
+      ? []
+      : await planScriptRepairs(entries, batches, paths, (path) =>
+          this.readFile({ file: { uri: this.getFileUri(projectId, path) } }),
+        );
     const plan = { batches, emptyFolders, repairs };
     if (repairs.length > 0) {
       await this.removeLayoutJournal(projectId, paths);

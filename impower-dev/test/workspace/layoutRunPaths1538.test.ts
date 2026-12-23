@@ -361,7 +361,7 @@ describe("an interrupted layout migration finishes on the next open", () => {
   it.each([JOURNAL, `${JOURNAL}.0`])("opens and migrates a project that has a folder named %s", async (folder) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const root = await migrated({ ...TICKET, [`${folder}/notes.txt`]: "mine" });
-    expect(stored(root)).toEqual([`${folder}/notes.txt`, ...TICKET_FILES].sort());
+    expect(stored(root)).toEqual([`assets/${folder}/notes.txt`, ...TICKET_FILES].sort());
     expect(textOf(root, "main.sd")).toBe(TICKET["main.sd"]);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining(`${folder} is a folder`));
   });
