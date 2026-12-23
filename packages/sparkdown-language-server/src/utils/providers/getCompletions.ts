@@ -2333,7 +2333,7 @@ const completionsAt = (
       {
         startLine: morphCursor ? position.line - 1 : document.positionAt(morphNode.from).line,
         endLine: morphCursor ? position.line + 1 : document.positionAt(morphNode.from).line,
-        name: morphDeclaration?.name ?? "",
+        name: configDeclaration?.name ?? "",
       },
       program,
       position,
