@@ -33,6 +33,7 @@ export interface SurroundingReads {
   branches: (number | null)[];
   props: (string | number | null | false)[][];
   params: Record<string, string | number | boolean>[];
+  shows?: boolean[];
 }
 
 export interface ClearReading {

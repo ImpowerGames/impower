@@ -139,7 +139,7 @@ The props belong to the stream they are written on, so two streams in one layout
 
 A stream that advances by itself starts each line `#pause` after the one before it finishes typing. It waits for a click at the last line before the story leaves the layout's streams, where the next line goes elsewhere, a menu comes up or the story ends, and at any line that ends with `>`, the mark that already means "wait for a click". A click before a wait shows every line up to that wait at once. A line that ends with `>>` is followed at once by the next one, with no `#pause` (see [Carrying on without a click](./JoiningLines.md#133-carrying-on-without-a-click)).
 
-When more than one stream takes the same line, the line follows on by itself only when every stream that takes it has `#advance=auto`, and it waits the longest of their pauses. If any of them waits for a click, the line waits.
+When more than one stream takes the same line, the line follows on by itself only when every stream that shows and takes it has `#advance=auto`, and it waits the longest of their pauses. If any of them waits for a click, the line waits. A stream that is hidden, such as one inside an `if` that is not true, keeps collecting its lines and does not set the pace. When none of the streams that take a line shows, all of them set the pace.
 
 ### Runs are gathered
 
@@ -153,7 +153,7 @@ The game reads a run's lines before it shows any of them, as it reads a menu's o
 - With `#replace=run`, a stream is gathered to its next replace, in a layout that opened by itself as well as in one you opened, so each page is sized on its own.
 - A line that ends with `>>` is not a wait, so a run is gathered through it, in a stream that waits for a click as well.
 - Reading stops at a menu.
-- The game reads at most 100 lines ahead. A longer run, such as lines written in an endless loop, is gathered in parts of up to 100 lines, and each part makes its room when its first line starts, so the stream grows once at the 101st line, once at the 201st, and so on. A stream that advances by itself goes on into the next part with no click. A click shows the lines up to the end of the part on screen, not past it, and a click on a part's last line moves to the next line as at a wait. In a stream that waits for a click, a run gathered through lines that end with `>>` waits at its hundredth line, and that wait ends the run. In a layout with more than one stream, a line waits there only when it is the hundredth line of a stream that takes it and waits for a click.
+- The game reads at most 100 lines ahead. A longer run, such as lines written in an endless loop, is gathered in parts of up to 100 lines, and each part makes its room when its first line starts, so the stream grows once at the 101st line, once at the 201st, and so on. A stream that advances by itself goes on into the next part with no click. A click shows the lines up to the end of the part on screen, not past it, and a click on a part's last line moves to the next line as at a wait. In a stream that waits for a click, a run gathered through lines that end with `>>` waits at its hundredth line, and that wait ends the run. In a layout with more than one stream, a line waits there only when it is the hundredth line of a stream that shows, takes it and waits for a click.
 
 Pictures, sounds and directives written on a line happen when that line starts, not when it is read. Game logic between gathered lines runs before the first of them shows; to make a line wait for that logic, end the line before it with `>`.
 
