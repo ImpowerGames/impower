@@ -48,6 +48,7 @@ const tree = (source: string, kind = "views") => withoutPlaces(compiled(source).
 
 describe("a `//` no interface body reads", () => {
   test.each([
+    ["layout", "views"],
     ["view", "views"],
     ["component", "components"],
     ["screen", "screens"],
