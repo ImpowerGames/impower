@@ -1,0 +1,36 @@
+// view notes {
+store view_count = 1
+
+screen menu {
+  panel {
+    slot
+  }
+}
+
+view home in menu {
+  text "The view main { is text."
+}
+
+view sheet as home { row { text "One line" } }
+
+view --[[ why ]] letter in menu as home
+{
+  text "A header with a comment, and its brace on the next line"
+}
+
+layout done in menu {
+  text "Written with the new word"
+}
+
+component card(title) {
+  text title
+}
+
+define style.sheet {
+  transition = "layout 0.3s"
+}
+
+scene start
+  The view is calm.
+  [[open sheet]]
+end

@@ -35,31 +35,1080 @@ spark-web-player *::after {
   align-items: stretch;
 }
 
-/*
-The UI overlay is transparent to the pointer, so a click on empty layout
-space reaches the game canvas underneath it.
+spark-web-player :where([data-stream-stack="bottom"]) {
+  justify-content: safe flex-end;
+}
 
-Set ONCE, here, and INHERITED -- `pointer-events` is an inherited property.
-That is the whole design: an interactive control sets `pointer-events: auto`
-on itself and everything inside it becomes clickable with it, because the
-value flows down.
+spark-web-player [data-follow="end"]:is([data-stream-stack="bottom"], :has(> [data-stream-stack="bottom"])) {
+  overflow-anchor: none;
+}
 
-It used to be `* { pointer-events: none }`, which sets the property EXPLICITLY
-on every element and so defeats inheritance entirely. A control could opt
-itself back in but not its own label, so the span covering most of a button
-was not a hit target and the click landed on nothing. That produced four
-separate defects -- an ungrabbable table scrollbar, a dead checkbox label, a
-button that ignored clicks on its text, and a tooltip that never appeared
-because `:hover` could not fire -- none of which looked like a pointer
-problem, and each of which was patched individually before the cause was
-clear.
-*/
+spark-web-player [data-follow="end"]:is([data-stream-stack="bottom"], :has(> [data-stream-stack="bottom"])),
+spark-web-player [data-follow="end"]:is([data-stream-stack="bottom"], :has(> [data-stream-stack="bottom"])) * {
+  touch-action: pan-y;
+}
+
+spark-web-player [data-stream-stack="bottom"] > [data-stream-reserved] {
+  order: -2147483648 !important;
+}
+
+spark-web-player [data-held-room],
+spark-web-player [data-held-room]::before,
+spark-web-player [data-held-room]::after,
+spark-web-player [data-held-room] *,
+spark-web-player [data-held-room] *::before,
+spark-web-player [data-held-room] *::after,
+spark-web-player [data-presence="waiting"],
+spark-web-player [data-presence="waiting"]::before,
+spark-web-player [data-presence="waiting"]::after,
+spark-web-player [data-presence="waiting"] *,
+spark-web-player [data-presence="waiting"] *::before,
+spark-web-player [data-presence="waiting"] *::after {
+  visibility: hidden !important;
+}
+
 spark-web-player #game-ui {
   pointer-events: none;
 }
 
+spark-web-player #game-ui[inert] {
+  opacity: 0;
+}
+
+spark-web-player .synth-inspector {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  container-type: inline-size;
+  background: var(--panel, Canvas);
+  color: var(--ink, CanvasText);
+  font-family: var(--vscode-font-family, inherit);
+  font-size: var(--tab-font-size, 0.875rem);
+}
+
+spark-web-player .synth-inspector-header {
+  flex: none;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--panel-head-gap, 0.375rem);
+  padding: 0.375rem var(--panel-head-padding-x, 0.625rem);
+  min-height: var(--panel-head-height, 2.5rem);
+  border-bottom-width: 1px;
+  border-color: var(--edge, GrayText);
+}
+
+spark-web-player .synth-inspector-header strong {
+  margin-inline-end: auto;
+  overflow-wrap: anywhere;
+}
+
+spark-web-player .synth-inspector-header :is(button, .synth-inspector-tab) {
+  justify-content: center;
+  align-items: center;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--edge, GrayText);
+  border-radius: var(--control-radius, 0.25rem);
+  background: var(--panel, Canvas);
+}
+
+spark-web-player .synth-inspector-tabs {
+  flex-direction: row;
+  gap: var(--panel-head-gap, 0.375rem);
+}
+
+spark-web-player .synth-inspector-header .synth-inspector-tab[aria-selected="true"] {
+  background: var(--tint, ButtonFace);
+  border-color: var(--accent, Highlight);
+}
+
+spark-web-player .synth-inspector-header button:enabled:hover {
+  background: var(--control-hover, ButtonFace);
+}
+
+spark-web-player .synth-inspector-header button:enabled:active {
+  background: var(--tint, ButtonFace);
+}
+
+spark-web-player .synth-inspector-header button:disabled {
+  color: var(--muted, GrayText);
+}
+
+spark-web-player .synth-inspector-header button:focus-visible {
+  outline: 2px solid var(--swp-focus-color, Highlight);
+  outline-offset: 1px;
+}
+
+spark-web-player .synth-wave {
+  flex: none;
+  margin: 0;
+  padding: 0.4rem var(--panel-head-padding-x, 0.625rem) 0.5rem;
+  border-bottom-width: 1px;
+  border-color: var(--edge, GrayText);
+  color: var(--muted, GrayText);
+}
+
+spark-web-player .synth-inspector canvas {
+  width: 100%;
+  height: clamp(2.5rem, 10cqw, 5.5rem);
+  color: var(--accent, LinkText);
+}
+
+spark-web-player .synth-tracks {
+  --synth-track-gutter: 3.625rem;
+}
+
+spark-web-player .synth-track-plots {
+  gap: 2px;
+}
+
+spark-web-player .synth-track {
+  display: grid;
+  grid-template-columns: calc(var(--synth-track-gutter) - 0.375rem) minmax(0, 1fr);
+  align-items: stretch;
+  column-gap: 0.375rem;
+}
+
+spark-web-player .synth-track-label {
+  justify-content: center;
+  font-size: 0.8em;
+  line-height: 1.15;
+  color: var(--ink, CanvasText);
+}
+
+spark-web-player .synth-track-label small {
+  display: none;
+  font-size: 0.9em;
+  color: var(--muted, GrayText);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+spark-web-player .synth-tracks[data-scales] .synth-track-label small {
+  display: block;
+}
+
+spark-web-player .synth-track-plot {
+  height: clamp(1.75rem, 6.5cqw, 3.25rem);
+  overflow: hidden;
+  border-radius: var(--control-radius, 0.25rem);
+  background: color-mix(in srgb, var(--tint, ButtonFace) 60%, transparent);
+}
+
+spark-web-player .synth-track-plot canvas {
+  height: 100%;
+}
+
+spark-web-player .synth-track[data-track-row="pitch"] .synth-track-plot {
+  height: clamp(2.25rem, 8cqw, 4rem);
+}
+
+spark-web-player .synth-tracks[data-zoomed] .synth-track-plot {
+  cursor: grab;
+}
+
+spark-web-player .synth-tracks[data-panning],
+spark-web-player .synth-tracks[data-panning] * {
+  cursor: grabbing !important;
+}
+
+spark-web-player .synth-time-axis {
+  display: grid;
+  grid-template-columns: calc(var(--synth-track-gutter) - 0.375rem) minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: "scales start view end";
+  align-items: center;
+  column-gap: 0.375rem;
+  margin-top: 2px;
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+}
+
+spark-web-player :is(.synth-time-start, .synth-time-end) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+spark-web-player .synth-time-start {
+  grid-area: start;
+}
+
+spark-web-player .synth-time-end {
+  grid-area: end;
+  text-align: end;
+}
+
+spark-web-player .synth-track-view {
+  grid-area: view;
+  flex-direction: row;
+  align-items: center;
+  gap: 1px;
+}
+
+spark-web-player .synth-track-view .synth-icon {
+  width: 1.375rem;
+  height: 1.375rem;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+spark-web-player .synth-track-view output {
+  min-width: 2rem;
+  text-align: center;
+  align-items: center;
+}
+
+spark-web-player .synth-scales {
+  grid-area: scales;
+  justify-self: start;
+  padding: 0.125rem 0.25rem;
+  border-radius: var(--control-radius, 0.25rem);
+  background: transparent;
+  color: var(--muted, GrayText);
+  cursor: pointer;
+}
+
+spark-web-player .synth-scales:hover,
+spark-web-player .synth-scales[aria-pressed="true"] {
+  background: var(--control-hover, ButtonFace);
+  color: var(--ink, ButtonText);
+}
+
+spark-web-player :is(.synth-track-view button, .synth-scales, .synth-piano button):focus-visible {
+  outline: 2px solid var(--swp-focus-color, Highlight);
+  outline-offset: 1px;
+}
+
+spark-web-player .synth-play[data-held] {
+  background: var(--tint, ButtonFace);
+}
+
+spark-web-player .synth-piano {
+  margin-top: 0.5rem;
+  gap: 0.25rem;
+}
+
+spark-web-player .synth-piano-bar {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.375rem;
+  min-height: 1.75rem;
+  font-size: 0.85em;
+  color: var(--muted, GrayText);
+}
+
+spark-web-player .synth-piano-range {
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+spark-web-player .synth-piano-range > span {
+  min-width: 4.5rem;
+  text-align: center;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+spark-web-player .synth-base {
+  display: grid;
+  justify-self: end;
+  min-width: 0;
+  max-width: 100%;
+}
+
+spark-web-player :is(.synth-base-readout, .synth-base-action) {
+  grid-area: 1 / 1;
+  justify-self: end;
+  align-self: center;
+  max-width: 100%;
+  visibility: hidden;
+}
+
+spark-web-player :is(.synth-base-readout, .synth-base-action)[data-shown] {
+  visibility: visible;
+}
+
+spark-web-player .synth-base-readout {
+  padding: 0.25rem 0.5rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+
+spark-web-player .synth-base-action {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--control-radius, 0.25rem);
+  background: transparent;
+  color: var(--accent, LinkText);
+  line-height: 1;
+  cursor: pointer;
+}
+
+spark-web-player .synth-base-action > span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+spark-web-player .synth-base-action:enabled:hover {
+  background: var(--control-hover, ButtonFace);
+}
+
+spark-web-player .synth-base-action:disabled {
+  color: var(--muted, GrayText);
+  cursor: default;
+}
+
+spark-web-player .synth-keys {
+  --synth-key-natural: #f4f4f4;
+  --synth-key-natural-label: #5c5c5c;
+  --synth-key-sharp: #1c1c1c;
+  flex-direction: row;
+  height: 3rem;
+  margin-top: 0.25rem;
+}
+
+spark-web-player .synth-key {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+spark-web-player .synth-key-white {
+  flex: 1;
+  justify-content: flex-end;
+  align-items: center;
+  padding-bottom: 0.125rem;
+  border: 1px solid var(--edge, GrayText);
+  border-inline-start-width: 0;
+  background: var(--synth-key-natural);
+  color: var(--synth-key-natural-label);
+  font-size: 0.65rem;
+}
+
+spark-web-player .synth-key-white:first-child {
+  border-inline-start-width: 1px;
+  border-start-start-radius: var(--control-radius, 0.25rem);
+  border-end-start-radius: var(--control-radius, 0.25rem);
+}
+
+spark-web-player .synth-key-white:last-child {
+  border-start-end-radius: var(--control-radius, 0.25rem);
+  border-end-end-radius: var(--control-radius, 0.25rem);
+}
+
+spark-web-player .synth-key-black {
+  position: absolute;
+  top: 0;
+  left: calc(var(--at) * 100% / 14 - 2.4%);
+  z-index: 1;
+  width: 4.8%;
+  height: 58%;
+  border-end-start-radius: 2px;
+  border: 1px solid var(--edge, GrayText);
+  border-block-start-width: 0;
+  border-end-end-radius: 2px;
+  background: var(--synth-key-sharp);
+}
+
+spark-web-player .synth-key[data-base]::after {
+  content: "";
+  position: absolute;
+  inset: auto 20% 0.125rem;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent, Highlight);
+}
+
+spark-web-player .synth-key-white[data-base]::after {
+  inset: auto 25% 1rem;
+}
+
+spark-web-player .synth-key-white:hover {
+  background: color-mix(in srgb, var(--synth-key-natural) 80%, var(--accent, Highlight));
+}
+
+spark-web-player .synth-key-black:hover {
+  background: color-mix(in srgb, var(--synth-key-sharp) 80%, var(--accent, Highlight));
+}
+
+spark-web-player .synth-key::before {
+  content: attr(data-name);
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  z-index: 2;
+  display: none;
+  padding: 0 0.25rem;
+  border: 1px solid var(--edge, GrayText);
+  border-radius: 2px;
+  background: var(--accent, Highlight);
+  color: var(--accent-ink, var(--panel, Canvas));
+  font-size: 0.65rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+spark-web-player .synth-key:hover::before,
+spark-web-player .synth-key:focus-visible::before {
+  display: block;
+}
+
+spark-web-player .synth-key[data-held],
+spark-web-player .synth-key[data-held]:hover {
+  background: var(--accent, Highlight);
+  color: var(--accent-ink, var(--panel, Canvas));
+}
+
+spark-web-player .synth-keys[data-disabled] .synth-key {
+  cursor: default;
+  opacity: 0.6;
+}
+
+@media (pointer: coarse) {
+  spark-web-player .synth-keys {
+    height: 4rem;
+    margin-top: 0.5rem;
+  }
+
+  spark-web-player .synth-piano-bar {
+    min-height: 2.75rem;
+  }
+
+  spark-web-player .synth-base-action,
+  spark-web-player .synth-base-readout {
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+  }
+
+  spark-web-player .synth-base-readout {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  spark-web-player .synth-time-axis {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "scales start end" "view view view";
+  }
+
+  spark-web-player .synth-track-view {
+    justify-self: center;
+  }
+
+  spark-web-player .synth-track-view .synth-icon,
+  spark-web-player .synth-scales {
+    min-width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+spark-web-player .synth-status {
+  position: absolute;
+  inset: auto 0 0 var(--synth-track-gutter);
+  display: block;
+  max-height: 100%;
+  margin: 0;
+  padding: 0.15rem 0.35rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  touch-action: pan-y;
+  font-size: 0.85em;
+  background: color-mix(in srgb, var(--panel, Canvas) 88%, transparent);
+}
+
+spark-web-player .synth-track-plots:not(:has(canvas)) .synth-status {
+  inset: 0 0 0 var(--synth-track-gutter);
+  display: flex;
+  justify-content: safe center;
+  background: none;
+}
+
+spark-web-player .synth-status:focus-visible {
+  outline: 2px solid var(--swp-focus-color, Highlight);
+  outline-offset: -2px;
+}
+
+spark-web-player .synth-status:empty {
+  padding: 0;
+  background: none;
+}
+
+spark-web-player :is(.synth-track-plot canvas, .synth-inspector-fields) {
+  transition: opacity 0.15s;
+}
+
+spark-web-player :is(.synth-wave[data-stale] .synth-track-plot canvas, .synth-inspector-fields[data-stale]) {
+  opacity: 0.6;
+  transition-delay: 0.4s;
+}
+
+spark-web-player .synth-inspector-fields {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+spark-web-player .synth-inspector-fields[hidden] {
+  display: none;
+}
+
+spark-web-player .synth-inspector-fields * {
+  touch-action: pan-y;
+}
+
+spark-web-player .synth-randomize {
+  gap: 0.5rem;
+  padding: 0.5rem var(--panel-head-padding-x, 0.625rem);
+}
+
+spark-web-player .synth-randomize-help {
+  margin: 0;
+  color: var(--muted, GrayText);
+}
+
+spark-web-player .synth-families {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.375rem;
+}
+
+spark-web-player .synth-family {
+  justify-content: center;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--edge, GrayText);
+  border-radius: var(--control-radius, 0.25rem);
+  background: var(--panel, Canvas);
+  color: var(--ink, CanvasText);
+  cursor: pointer;
+}
+
+spark-web-player .synth-family:not([aria-disabled="true"]):hover {
+  background: var(--control-hover, ButtonFace);
+}
+
+spark-web-player .synth-family:not([aria-disabled="true"]):active {
+  background: var(--tint, ButtonFace);
+}
+
+spark-web-player .synth-family[aria-disabled="true"] {
+  color: var(--muted, GrayText);
+  cursor: default;
+}
+
+spark-web-player .synth-inspector-fields .synth-keys,
+spark-web-player .synth-inspector-fields .synth-keys * {
+  touch-action: none;
+}
+
+spark-web-player .synth-group {
+  flex: none;
+  padding: 0.25rem var(--panel-head-padding-x, 0.625rem) 0.5rem;
+  border-bottom-width: 1px;
+  border-color: var(--edge, GrayText);
+}
+
+spark-web-player .synth-group:not([data-on]) {
+  padding-bottom: 0.25rem;
+}
+
+spark-web-player .synth-group-header {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.875rem;
+}
+
+spark-web-player .synth-group h3 {
+  flex: 1;
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+spark-web-player .synth-group-body {
+  display: grid;
+  gap: 0.5rem;
+}
+
+@container (width >= 520px) {
+  spark-web-player .synth-group-body:has(canvas) {
+    grid-template-columns: minmax(0, 1fr) minmax(8rem, 0.45fr);
+    align-items: start;
+  }
+}
+
+spark-web-player .synth-group-body canvas {
+  min-height: 3.5rem;
+  background: var(--tint, ButtonFace);
+  border-radius: var(--control-radius, 0.25rem);
+}
+
+spark-web-player .synth-fields {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, max-content) minmax(3rem, 1fr) 4.75rem 2.25rem 1.75rem;
+  column-gap: 0.375rem;
+  row-gap: 0.125rem;
+  align-items: center;
+}
+
+spark-web-player .synth-field {
+  display: contents;
+}
+
+spark-web-player .synth-field > label {
+  min-height: clamp(1.5rem, var(--list-row-compact-height, 1.5rem), 1.875rem);
+  justify-content: center;
+  overflow-wrap: anywhere;
+}
+
+spark-web-player .synth-field[data-source="inherited"] > label {
+  color: var(--muted, GrayText);
+}
+
+spark-web-player .synth-field input[type="range"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--accent, Highlight);
+  touch-action: pan-y;
+  cursor: ew-resize;
+}
+
+spark-web-player .synth-field input[type="range"]:disabled {
+  cursor: default;
+}
+
+spark-web-player :is(.synth-field, .synth-record) :is(.synth-number, select) {
+  display: block;
+  min-width: 0;
+  height: clamp(1.375rem, var(--control-size, 1.5rem), 1.75rem);
+  padding: 0 0.25rem;
+  border: 1px solid var(--swp-route-field-border-color, var(--field-edge, var(--edge, GrayText)));
+  border-radius: var(--control-radius, 0.25rem);
+  background: var(--swp-route-field-background-color, var(--panel, Field));
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+
+spark-web-player :is(.synth-field, .synth-record) .synth-number {
+  text-align: end;
+  -moz-appearance: textfield;
+}
+
+spark-web-player :is(.synth-field, .synth-record) .synth-number::-webkit-inner-spin-button,
+spark-web-player :is(.synth-field, .synth-record) .synth-number::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+spark-web-player .synth-choice select {
+  grid-column: 2 / 4;
+  flex-direction: row;
+  align-items: center;
+}
+
+spark-web-player .synth-unit {
+  display: block;
+  color: var(--muted, GrayText);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+spark-web-player .synth-field-note {
+  grid-column: 2 / -1;
+  color: var(--muted, GrayText);
+  font-size: 0.85em;
+}
+
+spark-web-player :is(.synth-field, .synth-record) :disabled {
+  opacity: 0.6;
+}
+
+spark-web-player .synth-records {
+  --record-index-width: 1.75rem;
+  --record-action-width: 1.75rem;
+  container-type: inline-size;
+  max-width: 29rem;
+  margin-top: 0.5rem;
+  padding-top: 0.25rem;
+  border-top-width: 1px;
+  border-color: var(--edge, GrayText);
+}
+
+spark-web-player .synth-records-bar {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem;
+  min-height: 1.875rem;
+}
+
+spark-web-player :is(.synth-records-toggle, .synth-records-add) {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 1.75rem;
+  padding: 0 0.375rem 0 0.125rem;
+  border-radius: var(--control-radius, 0.25rem);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+spark-web-player .synth-records-toggle {
+  font-weight: 600;
+}
+
+spark-web-player .synth-records-toggle svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  transition: transform 0.12s;
+}
+
+spark-web-player .synth-records-toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+spark-web-player .synth-records-toggle:disabled {
+  cursor: default;
+}
+
+spark-web-player .synth-records-toggle:disabled svg {
+  visibility: hidden;
+}
+
+spark-web-player .synth-records-count {
+  color: var(--muted, GrayText);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+spark-web-player .synth-records-add {
+  padding-inline: 0.375rem;
+  color: var(--accent, LinkText);
+  white-space: nowrap;
+}
+
+spark-web-player :is(.synth-records-toggle, .synth-records-add):enabled:hover {
+  background: var(--control-hover, ButtonFace);
+}
+
+spark-web-player .synth-records-add:disabled {
+  color: var(--muted, GrayText);
+  cursor: default;
+}
+
+spark-web-player .synth-records-table[hidden] {
+  display: none;
+}
+
+spark-web-player .synth-record {
+  display: grid;
+  grid-template-columns: var(--record-columns);
+  column-gap: 0.375rem;
+  align-items: center;
+  padding-block: 0.0625rem;
+  border-radius: var(--control-radius, 0.25rem);
+}
+
+spark-web-player .synth-record > * {
+  min-width: 0;
+}
+
+spark-web-player .synth-record-head {
+  padding-bottom: 0.125rem;
+  border-bottom-width: 1px;
+  border-color: var(--edge, GrayText);
+  border-radius: 0;
+  color: var(--muted, GrayText);
+  font-size: 0.85em;
+}
+
+spark-web-player .synth-record > :first-child,
+spark-web-player .synth-record > [role="cell"]:has(> .synth-icon) {
+  align-items: center;
+  color: var(--muted, GrayText);
+  font-variant-numeric: tabular-nums;
+}
+
+spark-web-player .synth-record[data-active] {
+  background: var(--tint, ButtonFace);
+}
+
+spark-web-player .synth-record :is(.synth-number, select) {
+  width: 100%;
+}
+
+spark-web-player .synth-record select[data-inherited] {
+  color: var(--muted, GrayText);
+}
+
+spark-web-player .synth-record-note {
+  grid-column: 1 / -1;
+  padding-inline-start: var(--record-index-width);
+}
+
+spark-web-player .synth-record-actions {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+}
+
+@container (max-width: 26rem) {
+  spark-web-player .synth-records[data-wrap="2"] .synth-record {
+    grid-template-columns: var(--record-index-width) minmax(0, 1fr) minmax(0, 1.5fr) var(--record-actions-width);
+    row-gap: 0.125rem;
+  }
+
+  spark-web-player .synth-records[data-wrap="2"] .synth-record > [data-column="2"] {
+    grid-area: 2 / 2;
+  }
+
+  spark-web-player .synth-records[data-wrap="2"] .synth-record > [data-column="3"] {
+    grid-area: 2 / 3;
+  }
+
+  spark-web-player .synth-records[data-wrap="2"] .synth-record > [data-actions] {
+    grid-area: 1 / 4;
+  }
+}
+
+spark-web-player .synth-icon {
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border-radius: var(--control-radius, 0.25rem);
+  background: transparent;
+  color: var(--muted, GrayText);
+  cursor: pointer;
+}
+
+spark-web-player .synth-icon svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+spark-web-player .synth-icon:enabled:hover {
+  background: var(--control-hover, ButtonFace);
+  color: var(--ink, ButtonText);
+}
+
+spark-web-player .synth-icon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+spark-web-player .synth-field .synth-icon:disabled {
+  opacity: 0;
+}
+
+@media (pointer: coarse) {
+  spark-web-player .synth-icon {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  spark-web-player .synth-fields {
+    grid-template-columns: minmax(4.5rem, max-content) minmax(3rem, 1fr) 4.75rem 2.25rem 2.75rem;
+  }
+
+  spark-web-player .synth-records {
+    --record-action-width: 2.75rem;
+  }
+
+  spark-web-player :is(.synth-records-toggle, .synth-records-add) {
+    min-height: 2.75rem;
+  }
+
+  spark-web-player .synth-record :is(.synth-number, select) {
+    height: 2.75rem;
+    font-size: 16px;
+  }
+}
+
+spark-web-player .synth-switch {
+  flex: none;
+  width: 2rem;
+  height: 1.125rem;
+  padding: 0.125rem;
+  border: 1px solid var(--field-edge, var(--edge, GrayText));
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+
+spark-web-player .synth-switch-thumb {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 999px;
+  background: var(--muted, GrayText);
+  transition: transform 0.12s;
+}
+
+spark-web-player .synth-switch[aria-checked="true"],
+spark-web-player .synth-switch[aria-checked="true"]:hover {
+  border-color: var(--accent, Highlight);
+  background: var(--accent, Highlight);
+}
+
+spark-web-player .synth-switch[aria-checked="true"] .synth-switch-thumb {
+  transform: translateX(0.875rem);
+  background: var(--accent-ink, var(--panel, Canvas));
+}
+
+spark-web-player .synth-switch[aria-checked="false"]:enabled:hover {
+  background: var(--control-hover, ButtonFace);
+}
+
+spark-web-player .synth-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+spark-web-player .synth-inspector-footer {
+  flex: none;
+  align-items: flex-start;
+  padding: 0.5rem var(--panel-head-padding-x, 0.625rem) 0.75rem;
+}
+
+spark-web-player .synth-reset-all {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--edge, GrayText);
+  border-radius: var(--control-radius, 0.25rem);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+spark-web-player .synth-reset-all svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+spark-web-player .synth-reset-all:enabled:hover {
+  background: var(--control-hover, ButtonFace);
+}
+
+spark-web-player .synth-reset-all:disabled {
+  color: var(--muted, GrayText);
+  cursor: default;
+}
+
+spark-web-player .synth-inspector-fields :is(button, input, select):focus-visible {
+  outline: 2px solid var(--swp-focus-color, var(--accent, Highlight));
+  outline-offset: 1px;
+}
+
+@media (forced-colors: active) {
+  spark-web-player .synth-switch[aria-checked="true"],
+  spark-web-player .synth-switch[aria-checked="true"]:hover {
+    background: Highlight;
+    border-color: Highlight;
+  }
+
+  spark-web-player .synth-switch[aria-checked="true"] .synth-switch-thumb {
+    background: HighlightText;
+  }
+
+  spark-web-player .synth-inspector-fields :is(button, input, select):focus-visible {
+    outline-color: Highlight;
+  }
+
+  spark-web-player .synth-inspector-header .synth-inspector-tab[aria-selected="true"] {
+    border-color: Highlight;
+  }
+
+  spark-web-player .synth-keys {
+    --synth-key-natural: Canvas;
+    --synth-key-natural-label: CanvasText;
+    --synth-key-sharp: CanvasText;
+  }
+}
+
+spark-web-player .preview-audio-menu {
+  z-index: 3;
+  flex: none;
+  justify-content: center;
+}
+
+spark-web-player .preview-audio-menu summary {
+  cursor: pointer;
+  padding: 0.25rem;
+}
+
+spark-web-player .preview-audio-menu summary:focus-visible {
+  outline: 2px solid var(--swp-focus-color, Highlight);
+  outline-offset: -2px;
+}
+
+spark-web-player .preview-audio-options {
+  position: absolute;
+  inset-block-end: 100%;
+  min-width: max-content;
+  padding: 0.375rem;
+  background: var(--panel, Canvas);
+  border: 1px solid var(--edge, GrayText);
+  border-radius: var(--control-radius, 0.25rem);
+}
+
+spark-web-player .preview-audio-menu:not([open]) .preview-audio-options {
+  display: none;
+}
+
+spark-web-player .preview-audio-options label {
+  flex-direction: row;
+  gap: 0.375rem;
+  align-items: center;
+  padding: 0.25rem;
+}
+
+spark-web-player .preview-audio-options label:has(input:focus-visible) {
+  outline: 2px solid var(--swp-focus-color, Highlight);
+  outline-offset: -2px;
+}
+
 spark-web-player *:focus-visible {
   outline: none;
+}
+
+spark-web-player :is(.toolbar-button, .route-button, .saves-button):focus-visible {
+  outline: 2px solid var(--swp-focus-color);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  spark-web-player :is(.toolbar-button, .route-button, .saves-button):focus-visible {
+    outline-color: Highlight;
+  }
 }
 
 spark-web-player .pause-game *,
@@ -68,67 +1117,37 @@ spark-web-player .pause-game *::after {
   animation-play-state: paused !important;
 }
 
-/*
-Reset links to optimize for opt-in styling instead of opt-out.
-*/
 spark-web-player a {
   color: inherit;
   text-decoration: inherit;
 }
 
-/*
-Add the correct font weight in Edge and Safari.
-*/
 spark-web-player b,
 spark-web-player strong {
   font-weight: bolder;
 }
 
-/*
-Reset default styling for dialogs.
-*/
 spark-web-player dialog {
   padding: 0;
 }
 
-/*
-1. Change the font styles in all browsers.
-2. Remove the margin in Firefox and Safari.
-3. Remove default padding in all browsers.
-*/
 spark-web-player button,
 spark-web-player input,
 spark-web-player optgroup,
 spark-web-player select,
 spark-web-player textarea {
-  font-family: inherit; /* 1 */
-  font-feature-settings: inherit; /* 1 */
-  font-variation-settings: inherit; /* 1 */
-  font-size: 100%; /* 1 */
-  font-weight: inherit; /* 1 */
-  line-height: inherit; /* 1 */
-  letter-spacing: inherit; /* 1 */
-  color: inherit; /* 1 */
-  margin: 0; /* 2 */
-  padding: 0; /* 3 */
+  font-family: inherit;
+  font-feature-settings: inherit;
+  font-variation-settings: inherit;
+  font-size: 100%;
+  font-weight: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  margin: 0;
+  padding: 0;
 }
 
-/*
-Remove the UA's typographic margins.
-
-This is the preflight rule this file was otherwise derived from, and its
-absence leaked: `blockquote` and `figure` keep `1em 40px`, `ul`/`ol` and `p`
-keep `1em 0`, so those elements arrived with a rhythm step nobody wrote. Every
-builtin that renders one has been zeroing it by hand, which reads as redundant
-and gets "cleaned up" — reintroducing an 18px gap that looks like a spacing bug
-several layers away.
-
-MARGIN ONLY, for now. Preflight also drops `list-style` and `padding` from
-lists. That USED to be unsafe here, because `list` carried the bullets; it no
-longer does — `list` is bare and `bulleted` / `ordered_list` opt a marker back
-in explicitly — so taking preflight's full rule would now just make `list`'s own
-`list-style: none; padding-left: 0` redundant rather than break anything.
-*/
 spark-web-player blockquote,
 spark-web-player dl,
 spark-web-player dd,
@@ -148,17 +1167,6 @@ spark-web-player menu {
   margin: 0;
 }
 
-/*
-Put the inline semantic tags back INTO the text flow.
-
-The universal `display: flex` above is right for layout elements and wrong for
-these: a <sub> or a <code> is a run of text inside a line, and as a flex column
-it breaks onto its own line instead. `strong`/`emphasis` solve this in their own
-builtin style; these cannot, because their style class is SHARED with the
-non-tag spelling — `.small` is on both `<small>` and the `<div class="text
-small">` that `text small "…"` still produces, and putting `display: inline`
-there would flatten the div too. The TAG selector hits only the real element.
-*/
 spark-web-player code,
 spark-web-player kbd,
 spark-web-player sub,
@@ -167,44 +1175,26 @@ spark-web-player small {
   display: inline;
 }
 
-/*
-`<pre>` is the opposite case: a block whose whitespace is the content.
-*/
 spark-web-player pre {
   display: block;
   white-space: pre;
 }
 
-/*
-1. Use the user's configured monospace stack.
-2. Correct the odd `em` font sizing in all browsers — a UA renders monospace at
-   a SMALLER size than the surrounding text (the "monospace font-size quirk"),
-   so `1em` inside <code> is not the 1em outside it.
-*/
+/* workaround(chromium): UAs render monospace at a smaller size than the surrounding text, so 1em inside code differs (monospace font-size quirk, all browsers) (seen with Chrome 157.0.8103.39) */
 spark-web-player code,
 spark-web-player kbd,
 spark-web-player samp,
 spark-web-player pre {
   font-family:
     ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono",
-    monospace; /* 1 */
-  font-size: 1em; /* 2 */
+    monospace;
+  font-size: 1em;
 }
 
-/*
-Add the correct font size in all browsers.
-*/
 spark-web-player small {
   font-size: 80%;
 }
 
-/*
-Prevent `sub` and `sup` elements from affecting the line height in all browsers.
-
-`line-height: 0` is the load-bearing part: without it the raised/lowered run
-grows the line box it sits in, so one superscript nudges every following line
-of that paragraph down.
-*/
 spark-web-player sub,
 spark-web-player sup {
   font-size: 75%;
@@ -213,21 +1203,14 @@ spark-web-player sup {
   vertical-align: baseline;
 }
 
-spark-web-player sub {
+spark-web-player sub:not(.sub) {
   bottom: -0.25em;
 }
 
-spark-web-player sup {
+spark-web-player sup:not(.sup) {
   top: -0.5em;
 }
 
-/*
-Headings take their size from their style class, never from the UA.
-
-Now that `h1`-`h6` are real tags, the UA's own `font-size`/`font-weight` would
-otherwise be the value a heading falls back to when a project restyles one —
-silently reintroducing browser defaults into a themed layout.
-*/
 spark-web-player h1,
 spark-web-player h2,
 spark-web-player h3,
@@ -238,99 +1221,53 @@ spark-web-player h6 {
   font-weight: inherit;
 }
 
-/*
-Remove the inheritance of text transform in Edge and Firefox.
-*/
 spark-web-player button,
 spark-web-player select {
   text-transform: none;
 }
 
-/*
-Prevent resizing textareas horizontally by default.
-*/
 spark-web-player textarea {
   resize: vertical;
 }
 
-/*
-1. Reset the default placeholder opacity in Firefox. (https://github.com/tailwindlabs/tailwindcss/issues/3300)
-2. Set the default placeholder color to the user's configured gray 400 color.
-*/
 spark-web-player input::placeholder,
 spark-web-player textarea::placeholder {
-  opacity: 1; /* 1 */
-  color: theme("colors.gray.400", #9ca3af); /* 2 */
+  opacity: 1;
+  color: theme("colors.gray.400", #9ca3af);
 }
 
-/*
-1. Correct the inability to style clickable types in iOS and Safari.
-2. Remove default button styles.
-*/
 spark-web-player button,
 spark-web-player input:where([type="button"]),
 spark-web-player input:where([type="reset"]),
 spark-web-player input:where([type="submit"]) {
-  -webkit-appearance: button; /* 1 */
-  background-color: transparent; /* 2 */
-  background-image: none; /* 2 */
+  -webkit-appearance: button;
+  background-color: transparent;
+  background-image: none;
 }
 
-/*
-Correct the odd appearance in Chrome and Safari, and the outline style in
-Safari. Without it a search field keeps its native decorations — a rounded
-track and a clear "x" — that no other field has and nothing here styles.
-*/
 spark-web-player input:where([type="search"]) {
   -webkit-appearance: textfield;
   outline-offset: -2px;
 }
 
-/*
-Remove the inner padding in Chrome and Safari on macOS.
-*/
 spark-web-player ::-webkit-search-decoration {
   -webkit-appearance: none;
 }
 
-/*
-Correct the cursor style of increment and decrement buttons in Safari.
-*/
 spark-web-player ::-webkit-inner-spin-button,
 spark-web-player ::-webkit-outer-spin-button {
   height: auto;
 }
 
-/*
-1. Correct the inability to style clickable types in iOS and Safari.
-2. Change font properties to `inherit` in Safari.
-
-The file input's button lives in a shadow root, so it is unreachable from
-anything an author writes — it is the one control whose font does NOT follow
-the field around it unless this says so.
-*/
 spark-web-player ::-webkit-file-upload-button {
-  -webkit-appearance: button; /* 1 */
-  font: inherit; /* 2 */
+  -webkit-appearance: button;
+  font: inherit;
 }
 
-/*
-Add the correct vertical alignment in Chrome and Firefox.
-*/
 spark-web-player progress {
   vertical-align: baseline;
 }
 
-/*
-Reset the fieldset box.
-
-`margin`/`padding` are preflight. `min-inline-size` is NOT, and is the reason
-this rule earns its place: the UA sets `min-inline-size: min-content` on
-fieldset alone, so a fieldset REFUSES to shrink below its widest child. Inside
-a flex or grid column — which is every container here — that turns one long
-label into horizontal overflow of the whole layout, and the fieldset is the
-last place anyone thinks to look.
-*/
 spark-web-player fieldset {
   margin: 0;
   padding: 0;
@@ -341,76 +1278,58 @@ spark-web-player legend {
   padding: 0;
 }
 
-/*
-Remove the additional `:invalid` styles in Firefox.
-(https://github.com/mozilla/gecko-dev/blob/2f9eacd9d3d995c937b4251a5557d95d494c9be1/layout/style/res/forms.css#L728-L737)
-*/
 spark-web-player :-moz-ui-invalid {
   box-shadow: none;
 }
 
-/*
-Set the default cursor for buttons.
-*/
 spark-web-player button,
 spark-web-player [role="button"] {
   cursor: pointer;
 }
 
-/*
-Make sure disabled buttons don't get the pointer cursor.
-*/
 spark-web-player :disabled {
   cursor: default;
 }
 
-/* Make elements with the HTML hidden attribute stay hidden by default */
 spark-web-player [hidden] {
   display: none !important;
 }
 spark-web-player {
-  /* ===== Design Tokens ===== */
   --swp-background-color: inherit;
   --swp-foreground-color: currentColor;
   --swp-error-color: #f14c4c;
 
-  /* Colors */
   --swp-game-background-color: #000;
   --swp-accent-color: #66baff;
+  --swp-focus-color: var(--swp-accent-color);
   --swp-pause-color: #ffcc00;
+  --swp-run-color: #89d185;
   --swp-resize-handle-color: #888;
   --swp-toolbar-border-color: rgba(255, 255, 255, 0.15);
   --swp-toolbar-button-hover-color: rgba(255, 255, 255, 0.12);
   --swp-toolbar-button-active-color: rgba(255, 255, 255, 0.18);
-  --swp-play-button-color: #0e639c;
-  --swp-play-button-hover-color: #1177bb;
-  --swp-play-overlay-color: rgba(0, 0, 0, 0.75);
 
-  /* Sizing */
   --swp-toolbar-height: 28px;
   --swp-toolbar-font-size: 11px;
   --swp-toolbar-icon-size: 16px;
-  --swp-play-icon-size: 6rem;
 
-  /* Spacing */
   --swp-toolbar-button-gap: 6px;
   --swp-toolbar-items-gap: 10px;
   --swp-toolbar-label-padding: 0 3px;
 
-  /* Resize Handle */
   --swp-resize-handle-height: 4px;
   --swp-resize-handle-width: 32px;
   --swp-resize-handle-radius: 2px;
 
-  /* Fullscreen */
   --swp-toolbar-fullscreen-gradient: linear-gradient(
     to bottom,
     rgba(0, 0, 0, 0) 0%,
     rgba(0, 0, 0, 0.5) 25%,
     rgba(0, 0, 0, 1) 100%
   );
+  --swp-toolbar-fullscreen-ink: #ffffffde;
+  --swp-toolbar-fullscreen-control: #fff;
 
-  /* Transitions */
   --swp-transition-fast: 0.15s;
   --swp-transition-med: 0.2s ease;
 
@@ -428,13 +1347,14 @@ spark-web-player #viewport {
 spark-web-player #game {
   position: relative;
   height: 100%;
-  container-type: size;
-  container-name: screen;
   resize: none;
+  overflow: clip;
 }
 
 spark-web-player .fullscreen #game {
+  width: 100% !important;
   height: 100% !important;
+  align-self: stretch !important;
 }
 
 spark-web-player #game-background {
@@ -448,48 +1368,34 @@ spark-web-player #game-view {
   inset: 0;
 }
 
+spark-web-player #viewport:has(#game-view[inert]) {
+  background-color: var(--panel, Canvas);
+}
+
+spark-web-player :is(#game-background, #game-view)[inert] {
+  visibility: hidden;
+}
+
+spark-web-player #game-background:empty,
+spark-web-player #game-view:empty {
+  pointer-events: none;
+}
+
 spark-web-player #game-ui {
   position: absolute;
   inset: 0;
+  container-type: size;
+  container-name: screen;
   display: flex;
   flex-direction: column;
 }
 
-spark-web-player #game-ui.pause-game::after {
+spark-web-player #game:has(> #game-ui.pause-game)::after {
   border: 1px solid var(--swp-pause-color);
   content: "";
   position: absolute;
   inset: 0;
-}
-
-spark-web-player #play-button {
-  position: absolute;
-  inset: 0;
-  cursor: pointer;
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--swp-play-overlay-color);
-  font-weight: 700;
-  font-size: 2.25rem; /* keep text size explicit */
-  color: var(--swp-play-button-color);
-  opacity: 0;
-  transition:
-    opacity var(--swp-transition-fast),
-    color var(--swp-transition-fast);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  spark-web-player #play-button:hover {
-    opacity: 1;
-    color: var(--swp-play-button-hover-color);
-  }
-}
-
-spark-web-player #play-icon {
-  width: var(--swp-play-icon-size);
-  height: var(--swp-play-icon-size);
+  pointer-events: none;
 }
 
 spark-web-player #toolbar {
@@ -516,6 +1422,8 @@ spark-web-player .fullscreen #toolbar {
   border-color: transparent;
   background-color: transparent;
   background-image: var(--swp-toolbar-fullscreen-gradient);
+  color: var(--swp-toolbar-fullscreen-ink);
+  --swp-toolbar-color: var(--swp-toolbar-fullscreen-control);
   pointer-events: none;
   cursor: default;
 }
@@ -526,9 +1434,10 @@ spark-web-player #toolbar.snapping {
 
 spark-web-player #resize-handle {
   position: absolute;
-  top: 50%;
+  top: 0;
   left: 50%;
-  transform: translate(-50%, -50%);
+  z-index: 2;
+  transform: translateX(-50%);
   width: var(--swp-resize-handle-width);
   height: var(--swp-resize-handle-height);
   border-radius: var(--swp-resize-handle-radius);
@@ -539,6 +1448,85 @@ spark-web-player .fullscreen #resize-handle {
   display: none;
 }
 
+spark-web-player #route-button {
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+spark-web-player #viewport.route-open:not(.fullscreen) {
+  display: flex;
+  flex-direction: column;
+}
+
+spark-web-player #viewport.route-open:not(.fullscreen) #game {
+  flex: 1 1 0;
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+spark-web-player #viewport.route-open:not(.fullscreen) #toolbar {
+  flex: none;
+}
+
+spark-web-player #route-list {
+  flex: none;
+  max-height: 50%;
+  overflow: auto;
+  pointer-events: auto;
+  background-color: var(--swp-background-color);
+  border-top: 1px solid var(--swp-toolbar-border-color);
+  font-size: var(--swp-toolbar-font-size);
+}
+
+spark-web-player .fullscreen #route-list {
+  display: none;
+}
+
+spark-web-player #saves-button {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+}
+
+spark-web-player .fullscreen #saves-button {
+  display: none;
+}
+
+spark-web-player #saves-menu {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+spark-web-player #save-note {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+spark-web-player #save-note[data-hosted] {
+  top: auto;
+  bottom: 8px;
+}
+
+@keyframes swp-save-note {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 spark-web-player #left-items,
 spark-web-player #right-items {
   background-color: inherit;
@@ -547,11 +1535,17 @@ spark-web-player #right-items {
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  pointer-events: none;
 }
 
 spark-web-player #left-items {
   gap: var(--swp-toolbar-items-gap);
+  min-width: 0;
+  overflow: hidden;
+  justify-content: flex-start;
+}
+
+spark-web-player #right-items {
+  flex: none;
 }
 
 spark-web-player #location-items {
@@ -574,21 +1568,25 @@ spark-web-player #launch-state-icon {
   margin-right: var(--swp-toolbar-button-gap);
 }
 
-spark-web-player #launch-state-icon:not([icon]) {
+spark-web-player #launch-state-icon:not([data-state]) {
   display: none;
 }
 
-spark-web-player #launch-state-icon[icon="preview"] {
+spark-web-player #launch-state-icon[data-state="preview"] {
   mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M7.99993 6.00316C9.47266 6.00316 10.6666 7.19708 10.6666 8.66981C10.6666 10.1426 9.47266 11.3365 7.99993 11.3365C6.52715 11.3365 5.33324 10.1426 5.33324 8.66981C5.33324 7.19708 6.52715 6.00316 7.99993 6.00316ZM7.99993 7.00315C7.07946 7.00315 6.33324 7.74935 6.33324 8.66981C6.33324 9.59028 7.07946 10.3365 7.99993 10.3365C8.9204 10.3365 9.6666 9.59028 9.6666 8.66981C9.6666 7.74935 8.9204 7.00315 7.99993 7.00315ZM7.99993 3.66675C11.0756 3.66675 13.7307 5.76675 14.4673 8.70968C14.5344 8.97755 14.3716 9.24908 14.1037 9.31615C13.8358 9.38315 13.5643 9.22041 13.4973 8.95248C12.8713 6.45205 10.6141 4.66675 7.99993 4.66675C5.38454 4.66675 3.12664 6.45359 2.50182 8.95555C2.43491 9.22341 2.16348 9.38635 1.89557 9.31948C1.62766 9.25255 1.46471 8.98115 1.53162 8.71321C2.26701 5.76856 4.9229 3.66675 7.99993 3.66675Z"/></svg>');
 }
 
-spark-web-player #launch-state-icon[icon="play"] {
+spark-web-player #launch-state-icon[data-state="play"] {
   mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.25 3l1.166-.624 8 5.333v1.248l-8 5.334-1.166-.624V3zm1.5 1.401v7.864l5.898-3.932L5.75 4.401z"/></svg>');
 }
 
-spark-web-player #launch-state-icon[icon="pause"] {
+spark-web-player #launch-state-icon[data-state="pause"] {
   color: var(--swp-pause-color);
   mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M4.5 3H6v10H4.5V3zm7 0v10H10V3h1.5z"/></svg>');
+}
+
+spark-web-player #launch-state-icon[data-state="ended"] {
+  mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M4 4h8v8H4z"/></svg>');
 }
 
 spark-web-player #fullscreen-icon {
@@ -638,20 +1636,6 @@ spark-web-player #location-items.error {
   color: var(--swp-error-color);
 }
 
-/* The row carries a `title` explaining why the preview could not be simulated,
-   and a browser only shows a tooltip for an element the pointer can actually
-   hit. #left-items turns pointer events off for the whole group so the toolbar
-   can be dragged by its labels; turn them back on for this row alone, and only
-   while it is in its failed state, so the tooltip is reachable.
-
-   Dragging still works: the resize listeners live on #toolbar and these events
-   bubble up to it. Fullscreen is excluded on purpose — there the toolbar is a
-   transparent overlay lying across the game, and any part of it that takes
-   pointer events stops taking them for the game underneath. */
-spark-web-player #viewport:not(.fullscreen) #location-items.error {
-  pointer-events: auto;
-}
-
 spark-web-player #toolbar.snapping #size-label,
 spark-web-player #toolbar.snapping #aspect-ratio-label {
   color: var(--swp-accent-color);
@@ -677,6 +1661,166 @@ spark-web-player .toolbar-button:active {
   background-color: var(--swp-toolbar-button-active-color);
 }
 
+spark-web-player #transport-items {
+  height: 100%;
+  flex-direction: row;
+  align-items: center;
+  background-color: inherit;
+}
+
+spark-web-player .transport-button[data-pressed] {
+  background-color: var(--swp-toolbar-button-active-color);
+}
+
+spark-web-player .transport-button:disabled {
+  cursor: default;
+  opacity: 0.4;
+  background-color: transparent;
+}
+
+spark-web-player #run-button,
+spark-web-player #restart-button {
+  flex: none;
+  border-right: 1px solid var(--swp-toolbar-border-color);
+}
+
+spark-web-player #run-button[aria-disabled="true"],
+spark-web-player #restart-button[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.4;
+  background-color: transparent;
+}
+
+spark-web-player .transport-icon[data-icon="run"] {
+  color: var(--swp-run-color);
+  mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.25 3l1.166-.624 8 5.333v1.248l-8 5.334-1.166-.624V3zm1.5 1.401v7.864l5.898-3.932L5.75 4.401z"/></svg>');
+}
+
+spark-web-player .transport-icon[data-icon="stop"] {
+  color: var(--swp-stop-color, var(--swp-error-color));
+  mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M4 4h8v8H4z"/></svg>');
+}
+
+spark-web-player .transport-icon[data-icon="restart"] {
+  color: var(--swp-run-color);
+  mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M12.75 8a4.5 4.5 0 0 1-8.61 1.834l-1.391.565A6.001 6.001 0 0 0 14.25 8 6 6 0 0 0 3.5 4.334V2.5H2v4l.75.75h3.5v-1.5H4.352A4.5 4.5 0 0 1 12.75 8z"/></svg>');
+}
+
+spark-web-player #replay-beat-button {
+  flex: none;
+}
+
+spark-web-player #replay-beat-button[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.4;
+  background-color: transparent;
+}
+
+spark-web-player .transport-icon[data-icon="replay-beat"] {
+  color: var(--swp-run-color);
+  mask-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 1 0 2.05-4.95"/><path d="M7 3v4.05h4.05"/><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/></svg>');
+}
+
+spark-web-player .transport-icon {
+  background-color: currentColor;
+  width: var(--swp-toolbar-icon-size);
+  height: var(--swp-toolbar-icon-size);
+}
+
+spark-web-player .run-icon {
+  position: relative;
+  flex: none;
+  width: var(--swp-toolbar-icon-size);
+  height: var(--swp-toolbar-icon-size);
+}
+
+spark-web-player #run-button[data-loading] .transport-icon {
+  animation: swp-loading-icon 0.15s 0.3s linear both;
+}
+
+spark-web-player #run-button[data-loading] .transport-icon[data-icon="run"] {
+  --swp-loading-icon-scale: 0.45;
+}
+
+spark-web-player .loading-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--swp-run-color);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  pointer-events: none;
+  animation:
+    swp-loading-fade 0.15s 0.3s linear both,
+    swp-loading-turn 1s linear infinite;
+}
+
+spark-web-player .transport-icon[data-icon="stop"] + .loading-ring {
+  color: var(--swp-stop-color, var(--swp-error-color));
+}
+
+spark-web-player .loading-ring [data-part="track"] {
+  opacity: 0.25;
+}
+
+spark-web-player .loading-ring [data-part="turning"] {
+  stroke-dasharray: 1 3;
+}
+
+.vscode-reduce-motion spark-web-player .loading-ring {
+  animation: swp-loading-fade 0.15s 0.3s linear both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  spark-web-player .loading-ring {
+    animation: swp-loading-fade 0.15s 0.3s linear both;
+  }
+}
+
+@keyframes swp-loading-icon {
+  to {
+    transform: scale(var(--swp-loading-icon-scale, 0.6));
+  }
+}
+
+@keyframes swp-loading-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes swp-loading-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+spark-web-player .transport-icon[data-icon="skip-back"] {
+  mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M3 3h1.5v10H3V3zm10 .5v9L5.75 8 13 3.5z"/></svg>');
+}
+
+spark-web-player .transport-icon[data-icon="skip-forward"] {
+  mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M11.5 3H13v10h-1.5V3zM3 3.5v9L10.25 8 3 3.5z"/></svg>');
+}
+
+spark-web-player .transport-icon[data-icon="pause"] {
+  mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M4.5 3H6v10H4.5V3zm7 0v10H10V3h1.5z"/></svg>');
+}
+
+spark-web-player .transport-icon[data-icon="resume"] {
+  mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.25 3l1.166-.624 8 5.333v1.248l-8 5.334-1.166-.624V3zm1.5 1.401v7.864l5.898-3.932L5.75 4.401z"/></svg>');
+}
+
+spark-web-player .transport-icon[data-icon="step-into"] {
+  mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M7.25 1.5h1.5v6.69l2.47-2.47 1.06 1.06L8 11.06 3.72 6.78l1.06-1.06 2.47 2.47V1.5zM8 12.25a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5z"/></svg>');
+}
+
+spark-web-player .transport-icon[data-icon="step-out"] {
+  mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M7.25 10.5V3.81L4.78 6.28 3.72 5.22 8 .94l4.28 4.28-1.06 1.06-2.47-2.47v6.69h-1.5zM8 12.25a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5z"/></svg>');
+}
+
 spark-web-player #middle-items {
   flex: 1;
   min-width: 0;
@@ -684,18 +1828,12 @@ spark-web-player #middle-items {
   display: flex;
   flex-direction: row;
   align-items: center;
-  pointer-events: none;
 }
 
-/* The autocomplete suggestion preview's state. It sits in the toolbar's free
-   space so it never covers the game, and it truncates rather than pushing the
-   size readout off the toolbar. */
 spark-web-player #completion-status {
   overflow: hidden;
   text-overflow: ellipsis;
   padding: var(--swp-toolbar-label-padding);
-  /* Drawn over the centred resize grip, which a long message would otherwise
-     run through; the whole toolbar stays draggable. */
   position: relative;
   z-index: 1;
   background-color: var(--swp-background-color);
@@ -706,9 +1844,37 @@ spark-web-player #completion-status[hidden] {
   display: none;
 }
 
-spark-web-player #completion-status[state="unavailable"],
-spark-web-player #completion-status[state="stale"] {
+spark-web-player #completion-status[data-state="unavailable"],
+spark-web-player #completion-status[data-state="stale"] {
   color: var(--swp-pause-color);
+}
+
+spark-web-player #ending-status {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: var(--swp-toolbar-label-padding);
+  position: relative;
+  z-index: 1;
+  background-color: var(--swp-background-color);
+  color: color-mix(in srgb, currentColor 80%, transparent);
+}
+
+spark-web-player #viewport:not(.fullscreen) #ending-status {
+  pointer-events: auto;
+}
+
+spark-web-player #ending-status[hidden] {
+  display: none;
+}
+
+spark-web-player #middle-items:has(#ending-status:not([hidden])) {
+  flex: 1 0 auto;
+}
+
+spark-web-player #ending-status[data-kind="error"] {
+  color: var(--swp-error-color);
 }
 
 spark-web-player #toolbar .choice {
@@ -741,4 +1907,185 @@ spark-web-player #toolbar select {
   display: flex;
   flex-direction: row;
   align-items: center;
+}
+
+spark-web-player #console-drawer {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: 50%;
+  padding: 8px;
+  overflow: auto;
+  touch-action: pan-y;
+  pointer-events: auto;
+  background-color: var(--swp-background-color);
+  color: var(--swp-toolbar-color);
+  border-top: 1px solid var(--swp-console-border-color);
+}
+
+spark-web-player #console-drawer * {
+  touch-action: pan-y;
+  user-select: text;
+}
+
+spark-web-player #console-drawer[hidden] {
+  display: none;
+}
+
+:where(:root) {
+  --swp-console-border-color: rgba(255, 255, 255, 0.15);
+  --swp-console-hover-color: rgba(255, 255, 255, 0.12);
+  --swp-console-active-color: rgba(255, 255, 255, 0.18);
+  --swp-console-muted-color: rgba(255, 255, 255, 0.6);
+  --swp-console-error-color: #f14c4c;
+  --swp-console-warning-color: #ffcc00;
+  --swp-console-info-color: #66baff;
+  --swp-console-link-color: #66baff;
+}
+
+.swp-console {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: inherit;
+}
+
+.swp-console-toolbar {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.swp-console-filters,
+.swp-console-actions {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+}
+
+.swp-console-button,
+.swp-console-jump {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--swp-console-border-color);
+  border-radius: 4px;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.swp-console-location {
+  padding: 0 4px;
+  color: var(--swp-console-muted-color);
+}
+
+.swp-console-jump {
+  border-color: transparent;
+  padding: 0 4px;
+  color: var(--swp-console-link-color);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .swp-console-button:hover,
+  .swp-console-jump:hover {
+    background-color: var(--swp-console-hover-color);
+  }
+}
+
+.swp-console-button:active,
+.swp-console-jump:active,
+.swp-console-filter[aria-pressed="true"] {
+  background-color: var(--swp-console-active-color);
+}
+
+.swp-console-filter[aria-pressed="false"] {
+  color: var(--swp-console-muted-color);
+}
+
+.swp-console-count {
+  color: var(--swp-console-muted-color);
+}
+
+.swp-console-note:empty {
+  display: none;
+}
+
+.swp-console-note {
+  color: var(--swp-console-muted-color);
+}
+
+.swp-console-entries {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.swp-console-entry {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 0;
+  border-bottom: 1px solid var(--swp-console-border-color);
+}
+
+.swp-console-time {
+  color: var(--swp-console-muted-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.swp-console-message {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.swp-console-title {
+  font-weight: 600;
+  margin-right: 6px;
+}
+
+.swp-console-empty {
+  margin: 0;
+  color: var(--swp-console-muted-color);
+}
+
+.swp-severity-glyph {
+  flex: none;
+  align-self: center;
+  width: 12px;
+  height: 12px;
+  background-color: currentColor;
+  mask-size: contain;
+}
+
+.swp-severity-glyph[data-severity="error"] {
+  color: var(--swp-console-error-color);
+  mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path fill-rule="evenodd" d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM5.47 4.41 8 6.94l2.53-2.53 1.06 1.06L9.06 8l2.53 2.53-1.06 1.06L8 9.06l-2.53 2.53-1.06-1.06L6.94 8 4.41 5.47z"/></svg>');
+}
+
+.swp-severity-glyph[data-severity="warning"] {
+  color: var(--swp-console-warning-color);
+  mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path fill-rule="evenodd" d="M8 1.5 15 14H1L8 1.5zM7.25 6v4h1.5V6zm0 5v1.5h1.5V11z"/></svg>');
+}
+
+.swp-severity-glyph[data-severity="info"] {
+  color: var(--swp-console-info-color);
+  mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path fill-rule="evenodd" d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM7.25 7v5h1.5V7zm0-3v1.5h1.5V4z"/></svg>');
 }

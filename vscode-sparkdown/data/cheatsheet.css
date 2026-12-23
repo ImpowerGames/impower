@@ -151,6 +151,9 @@ details[open] > summary::before {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.strikethrough {
+  text-decoration: line-through;
+}
 .inline {
   display: inline;
 }
@@ -162,6 +165,11 @@ details[open] > summary::before {
 .shaky {
   position: relative;
   animation: shaky 300ms ease-in-out infinite;
+  display: inline-block;
+}
+.rainbow {
+  position: relative;
+  animation: rainbow 2000ms linear infinite;
   display: inline-block;
 }
 .linebreak {
@@ -183,59 +191,72 @@ details[open] > summary::before {
 
 @keyframes wavy {
   0% {
-    transform: translateY(0);
+    transform: translate(0, 0);
   }
   50% {
-    transform: translateY(-15%);
+    transform: translate(0, -15%);
   }
   100% {
-    transform: translateY(0);
+    transform: translate(0, 0);
   }
 }
 
 @keyframes shaky {
   0% {
-    left: calc(1em / 60);
-    top: calc(1em / 60);
+    transform: translate(0.016667em, 0.016667em);
   }
   10% {
-    left: calc(-1em / 60);
-    top: calc(-2em / 60);
+    transform: translate(-0.016667em, -0.033333em);
   }
   20% {
-    left: calc(-2em / 60);
-    top: calc(0em / 60);
+    transform: translate(-0.033333em, 0em);
   }
   30% {
-    left: calc(2em / 60);
-    top: calc(2em / 60);
+    transform: translate(0.033333em, 0.033333em);
   }
   40% {
-    left: calc(1em / 60);
-    top: calc(-1em / 60);
+    transform: translate(0.016667em, -0.016667em);
   }
   50% {
-    left: calc(-1em / 60);
-    top: calc(2em / 60);
+    transform: translate(-0.016667em, 0.033333em);
   }
   60% {
-    left: calc(-2em / 60);
-    top: calc(1em / 60);
+    transform: translate(-0.033333em, 0.016667em);
   }
   70% {
-    left: calc(2em / 60);
-    top: calc(1em / 60);
+    transform: translate(0.033333em, 0.016667em);
   }
   80% {
-    left: calc(-1em / 60);
-    top: calc(-1em / 60);
+    transform: translate(-0.016667em, -0.016667em);
   }
   90% {
-    left: calc(1em / 60);
-    top: calc(2em / 60);
+    transform: translate(0.016667em, 0.033333em);
   }
   100% {
-    left: calc(1em / 60);
-    top: calc(-2em / 60);
+    transform: translate(0.016667em, -0.033333em);
+  }
+}
+
+@keyframes rainbow {
+  0% {
+    color: #ff0000;
+  }
+  16.6667% {
+    color: #ffff00;
+  }
+  33.3333% {
+    color: #00ff00;
+  }
+  50% {
+    color: #00ffff;
+  }
+  66.6667% {
+    color: #0000ff;
+  }
+  83.3333% {
+    color: #ff00ff;
+  }
+  100% {
+    color: #ff0000;
   }
 }

@@ -1,0 +1,304 @@
+import type { RangeValue } from "@codemirror/state";
+import type { ErrorType, SourceMetadata } from "./Error";
+
+export const LOWERING_CODE = "lowering";
+export const VALIDATION_CODE = "validation";
+export const SYNTAX_ERROR_CODE = "SyntaxError";
+export const STORE_VARARGS_CODE = "store-varargs";
+export const UNCLOSED_BLOCK_CODE = "unclosed-block";
+export const DUPLICATE_NAME_CODE = "duplicate-name";
+
+export const UNRESOLVED_VARIABLE_CODE = "unresolved-variable";
+export const UNRESOLVED_PATH_CODE = "unresolved-path";
+export const KEYFRAMES_MIXED_CODE = "keyframes-mixed";
+export const UNKNOWN_PROPERTY_CODE = "unknown-property";
+export const REDUNDANT_DECLARE_CODE = "redundant-declare";
+export const OPEN_MARK_IN_TABLE_CODE = "open-mark-in-table";
+export const IGNORED_STATEMENT_CODE = "ignored-statement";
+export const IGNORED_LIST_FIELD_CODE = "ignored-list-field";
+
+export const TOP_LEVEL_STATEMENT_CODE = "top-level-statement";
+export const DECLARATION_PLACEMENT_CODE = "declaration-placement";
+export const NO_START_SCENE_CODE = "no-start-scene";
+export const START_SCENE_PARAMETERS_CODE = "start-scene-parameters";
+
+export const UNRESOLVED_NAME_CODES: ReadonlySet<string> = new Set([UNRESOLVED_VARIABLE_CODE, UNRESOLVED_PATH_CODE]);
+
+export const PLACEMENT_CODES: ReadonlySet<string> = new Set([TOP_LEVEL_STATEMENT_CODE, DECLARATION_PLACEMENT_CODE]);
+
+export const START_SCENE_CODES: ReadonlySet<string> = new Set([NO_START_SCENE_CODE, START_SCENE_PARAMETERS_CODE]);
+
+export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([
+  UNRESOLVED_VARIABLE_CODE,
+  KEYFRAMES_MIXED_CODE,
+  IGNORED_LIST_FIELD_CODE,
+]);
+
+export interface UnknownPropertyData {
+  unknownProperty: { name: string; suggestion?: string; declareBefore?: string };
+  expect: string;
+}
+
+export const unknownPropertyOf = (data: unknown): UnknownPropertyData["unknownProperty"] | undefined => {
+  const found = (data as Partial<UnknownPropertyData> | null | undefined)?.unknownProperty;
+  return typeof found?.name === "string" ? found : undefined;
+};
+
+export interface OpenMarkInTableData {
+  openMarkInTable: { name: string };
+  expect: string;
+}
+
+export interface RedundantDeclareData {
+  redundantDeclare: { name: string };
+  expect: string;
+}
+
+export const redundantDeclareOf = (data: unknown): RedundantDeclareData["redundantDeclare"] | undefined => {
+  const found = (data as Partial<RedundantDeclareData> | null | undefined)?.redundantDeclare;
+  return typeof found?.name === "string" ? found : undefined;
+};
+
+export interface UnresolvedNameData {
+  unresolved: string;
+}
+
+export const unresolvedNameOf = (data: unknown): string | undefined => {
+  const name = (data as Partial<UnresolvedNameData> | null | undefined)?.unresolved;
+  return typeof name === "string" ? name : undefined;
+};
+
+export const FAST_TIER_ORIGIN = "fast-tier";
+
+const PROJECT_ORIGINS_BEFORE_TYPES = [
+  "parse",
+  "start-scene",
+  "resolve",
+  "unreachable-branches",
+  "builtin-global-collisions",
+  "chunks",
+  "files",
+  "shared-luau-names",
+  "declaration-locations",
+  "scene-assets",
+  "context",
+  "engine-channels",
+  "image-things",
+  "style-images",
+  "morph-channel",
+  "references",
+  "define-kinds",
+  "definition-properties",
+  "picture-defines",
+  "picture-references",
+  "picture-vocabulary",
+  "picture-cycles",
+  "morph-clauses",
+  "using-lines",
+  "clear-animations",
+  "unseen-hides",
+  "morphs",
+  "write-targets",
+  "showing-names",
+  "style-image-values",
+  "at-rule-lists",
+  "clear-targets",
+  "variant-views",
+  "speaker-names",
+  "entry-templates",
+  "lints",
+] as const;
+
+const PROJECT_ORIGINS_FROM_TYPES = [
+  "types",
+  "synth-fields",
+  "unsupported-construct",
+  "declaration-warnings",
+  "compile-throw",
+] as const;
+
+export type DiagnosticOrigin =
+  | typeof FAST_TIER_ORIGIN
+  | (typeof PROJECT_ORIGINS_BEFORE_TYPES)[number]
+  | (typeof PROJECT_ORIGINS_FROM_TYPES)[number];
+
+export const DIAGNOSTIC_ORIGINS: readonly DiagnosticOrigin[] = [
+  FAST_TIER_ORIGIN,
+  ...PROJECT_ORIGINS_BEFORE_TYPES,
+  ...PROJECT_ORIGINS_FROM_TYPES,
+];
+
+export const COVERS_LUAU_SYNTAX: ReadonlySet<DiagnosticOrigin> = new Set(PROJECT_ORIGINS_BEFORE_TYPES);
+
+export interface Position {
+  line: number;
+  character: number;
+}
+
+export interface Range {
+  start: Position;
+  end: Position;
+}
+
+export interface Location {
+  uri: string;
+  range: Range;
+}
+
+export enum DiagnosticSeverity {
+  Error = 1,
+  Warning = 2,
+  Information = 3,
+  Hint = 4,
+}
+
+export enum DiagnosticTag {
+  Unnecessary = 1,
+  Deprecated = 2,
+}
+
+export interface CodeDescription {
+  href: string;
+}
+
+export interface DiagnosticRelatedInformation {
+  location: Location;
+  message: string;
+}
+
+export type MarkupKind = "plaintext" | "markdown";
+
+export interface MarkupContent {
+  kind: MarkupKind;
+  value: string;
+}
+
+export interface SparkDiagnostic {
+  range: Range;
+  severity?: DiagnosticSeverity;
+  code?: number | string;
+  codeDescription?: CodeDescription;
+  source?: string;
+  message: string | MarkupContent;
+  tags?: DiagnosticTag[];
+  relatedInformation?: DiagnosticRelatedInformation[];
+  data?: any;
+  origin?: DiagnosticOrigin;
+}
+
+export interface OutcomeSpan {
+  from: number;
+  to: number;
+}
+
+export interface SuppressionScope<Span = OutcomeSpan> {
+  within: Span;
+  spans: readonly Span[];
+  sameWords?: readonly Span[];
+}
+
+export const mapScope = <A, B>({ within, spans, sameWords }: SuppressionScope<A>, place: (span: A) => B): SuppressionScope<B> => ({
+  within: place(within),
+  spans: spans.map(place),
+  ...(sameWords ? { sameWords: sameWords.map(place) } : {}),
+});
+
+export type Outcome =
+  | {
+      kind: "diagnostic";
+      from: number;
+      to: number;
+      code: string;
+      severity: DiagnosticSeverity;
+      message: string | MarkupContent;
+      supersedes?: readonly string[];
+      suppressedBy?: readonly string[];
+      suppressedAt?: SuppressionScope;
+      relatedInformation?: DiagnosticRelatedInformation[];
+      tags?: DiagnosticTag[];
+      data?: unknown;
+    }
+  | { kind: "suppress"; from: number; to: number; code: string }
+  | { kind: "color"; from: number; to: number };
+
+export interface PlacedOutcome {
+  uri: string;
+  range: Range;
+  validator: string;
+  outcome: Outcome;
+}
+
+export interface RuleDiagnostic {
+  severity: DiagnosticSeverity;
+  message: string | MarkupContent;
+  rule?: string;
+  supersedes?: readonly string[];
+  suppressedBy?: readonly string[];
+  suppressedAt?: SuppressionScope;
+  tags?: DiagnosticTag[];
+  data?: unknown;
+  messageLinesAbove?: number;
+}
+
+export interface AnnotatedRangeValue<T> extends RangeValue {
+  type: T;
+}
+
+export interface ValidationMark {
+  message?: string;
+  severity?: "error" | "warning" | "info";
+  code?: string;
+  rule?: RuleDiagnostic;
+}
+
+export interface InkDiagnostic {
+  message: string;
+  code?: string;
+  severity: ErrorType;
+  source: SourceMetadata | null;
+  tags?: number[];
+  messageLinesInChunk?: true;
+}
+
+export interface LoweredBlockLike {
+  diagnostics?: InkDiagnostic[];
+  onlyDeclares?: boolean;
+}
+
+export interface LuauSyntaxDiagnostic {
+  start: Position;
+  end: Position;
+  message: string;
+  ofString?: true;
+}
+
+export type PassWorkUnit =
+  | "statements"
+  | "top-level nodes"
+  | "keys"
+  | "files"
+  | "marks"
+  | "flow runs";
+
+export interface PassWork {
+  readonly unit: PassWorkUnit;
+  evaluated: number;
+  reused: number;
+  readonly evaluatedIn: Record<string, number>;
+}
+
+export type PassWorkReading = Readonly<Record<string, Readonly<PassWork>>>;
+
+export interface PassWorkRecorder {
+  pass(name: string, unit: PassWorkUnit): PassWork;
+}
+
+export interface DeferredStoryDiagnostic {
+  readonly uri: string;
+  readonly diagnostic: SparkDiagnostic;
+  readonly suppressIfErrorInLines?: {
+    readonly startLine: number;
+    readonly endLine: number;
+    readonly matchMessage?: string;
+  };
+}

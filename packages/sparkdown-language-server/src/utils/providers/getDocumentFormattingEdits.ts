@@ -1,11 +1,18 @@
-import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/utils/explicitRuleNames";
-import { CALL_LIKE_OPENERS } from "@impower/sparkdown/src/compiler/utils/callLikeOpeners";
-import { nodeNameSet } from "@impower/sparkdown/src/compiler/utils/nodeNameSet";
-import { oneLineTableBraces } from "@impower/sparkdown/src/compiler/utils/oneLineTableBraces";
-import { FormatType } from "@impower/sparkdown/src/compiler/classes/annotators/FormattingAnnotator";
-import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/classes/SparkdownCombinedAnnotator";
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
+import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
+import { ALTERNATOR_CANDIDATES, opensAlternator } from "@impower/sparkdown/src/compiler/syntax";
+import { KEYWORD_BRACE_BODY_NAMES } from "@impower/sparkdown/src/compiler/syntax";
+import { CALL_LIKE_OPENERS } from "@impower/sparkdown/src/compiler/syntax";
+import { isNameChar, JOINING_PAIRS } from "@impower/sparkdown/src/compiler/syntax";
+import { nodeNameSet } from "@impower/sparkdown/src/compiler/syntax";
+import { oneLineTableBraces } from "@impower/sparkdown/src/compiler/syntax";
+import { reassignmentParts } from "@impower/sparkdown/src/compiler/syntax";
+import { isStatementNodeName } from "@impower/sparkdown/src/compiler/lower";
+import { createSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
+import { type TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
+import { FormatType } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, Tree } from "@lezer/common";
@@ -15,22 +22,57 @@ import {
   type TextEdit,
 } from "vscode-languageserver";
 import { type Range } from "vscode-languageserver-textdocument";
-import { collectRedundantDiscardEdits } from "./collectRedundantDiscardEdits";
 
 const WHITESPACE_REGEX = /[\t ]*/;
 const INDENT_REGEX: RegExp = /^[ \t]*/;
 
-// Right-side: nextChar = these → never insert space BEFORE them.
 const NO_SPACE_BEFORE = new Set([")", "]", "}", ",", ";", ":", "."]);
-// Left-side: prevChar = these → never insert space AFTER them.
 const NO_SPACE_AFTER = new Set(["(", "[", "{", "."]);
-// Openers that "attach" to a preceding word — `foo(`, `arr[`, `obj{`
-// — but DON'T attach to a preceding operator (`a * (b)` wants space).
-// `FormattingAnnotator` reads the same set to force the space after a
-// keyword (`return {1}`).
 
 function isWordChar(c: string): boolean {
   return /[a-zA-Z0-9_]/.test(c);
+}
+
+const FORMATTER_ONLY_JOINING_PAIRS = new Set([".="]);
+
+const NUMBER_NODE_REGEX = /^(?:LuauNumeric[A-Za-z]*|NumberLiteral|NumberValue)(?:_|$)/;
+
+const VERBATIM_LINES_NODE_REGEX = /String$|^SparkdownBlockComment$/;
+const LITERAL_NODE_REGEX = /(?:String|Comment)$/;
+
+function insideNode(tree: Tree, pos: number, regex: RegExp): boolean {
+  for (let n: SyntaxNode | null = tree.resolveInner(pos, 1); n; n = n.parent) {
+    if (n.from < pos && regex.test(n.name)) return true;
+  }
+  return false;
+}
+
+function endsNumberAt(tree: Tree | undefined, offset: number): boolean {
+  const node = tree?.resolveInner(offset, -1);
+  return Boolean(
+    node &&
+      (NUMBER_NODE_REGEX.test(node.name) ||
+        (node.parent != null && NUMBER_NODE_REGEX.test(node.parent.name))),
+  );
+}
+
+function mustKeepSpaceBetween(
+  prevChar: string,
+  nextChar: string,
+  afterNumber: boolean,
+): boolean {
+  const nextIsName = isNameChar(nextChar);
+  if (
+    nextIsName &&
+    (isNameChar(prevChar) || prevChar === ")" || prevChar === "]")
+  ) {
+    return true;
+  }
+  if (afterNumber && (nextIsName || nextChar === ".")) return true;
+  return (
+    JOINING_PAIRS.has(prevChar + nextChar) ||
+    FORMATTER_ONLY_JOINING_PAIRS.has(prevChar + nextChar)
+  );
 }
 
 function shouldInsertSpaceBetween(
@@ -45,11 +87,6 @@ function shouldInsertSpaceBetween(
   return true;
 }
 
-// Every grammar rule that visually indents its body content by one level.
-// The body is recognized as the `_content` child of the named root —
-// e.g. `LuauSparkdownIfBlock_content`. The header / footer (`_begin` /
-// `_end`) stays at the parent level, so the closing `end` keyword
-// aligns with the opening `if`.
 const INDENTING_BLOCKS = nodeNameSet([
   "BlockTitle",
   "BlockHeading",
@@ -59,10 +96,6 @@ const INDENTING_BLOCKS = nodeNameSet([
   "BlockAction",
   "LuauFunctionDefinition",
   "LuauFunctionTypeDeclaration",
-  // `for`/`while`/`repeat` loops are NOT in this set: their grammar
-  // rules end at `$` / `until`, so the inner `DoBlock` (which owns
-  // the visible `end` keyword) is what we count. Listing both the
-  // loop and the DoBlock would double-indent.
   "LuauSparkdownRepeatLoop",
   "LuauSparkdownDoBlock",
   "LuauSparkdownIfBlock",
@@ -79,38 +112,24 @@ const INDENTING_BLOCKS = nodeNameSet([
   "LuauSparkdownSequentialAlternatorBlock",
   "LuauSequentialAlternatorBlock",
   "LuauConditionalAlternatorBlock",
+  "LuauSequentialAlternatorLineStart",
+  "LuauConditionalAlternatorLineStart",
   "LuauSparkleBlockIf",
   "LuauSparkleBlockElseif",
   "LuauSparkleBlockElse",
   "LuauSparkleBlockFor",
   "LuauSparkleBlockMatch",
   "LuauSparkleBlockCase",
-  "LuauSparkleIfBlock",
-  "LuauSparkleElseifBlock",
-  "LuauSparkleElseBlock",
-  "LuauSparkleForLoop",
-  "LuauSparkleMatchBlock",
-  "LuauSparkleCaseClause",
   "LuauDefine",
+  "LuauDefineBody",
+  "LuauDefineBlock",
   "LuauMethodDefinition",
   "LuauTable",
   "LuauParenthetical",
-  // Multi-line function-call arg lists (`foo(\n  arg1,\n  arg2,\n)`)
-  // and function-definition parameter lists indent their body one
-  // level past the opener — same shape as `LuauParenthetical` and
-  // `LuauTable`.
   "LuauFunctionCallParameters",
   "LuauFunctionParameters",
-  // NOTE: `Scene` and `Branch` end at the colon — they're single-line
-  // tree nodes, not body wrappers. Their indent contributions are
-  // tracked via `sceneActive` / `branchActive` state (see below)
-  // since the body lines are top-level siblings in the tree.
 ] as SparkdownNodeName[]);
 
-// When a sibling clause (`else`, `elseif`, `then` after a `choose`)
-// shows up inside the parent block's body, the parent's contribution
-// is replaced by the sibling's own — otherwise both would stack and
-// the clause body would indent +1 too deep.
 const SIBLING_CLAUSES: Partial<Record<SparkdownNodeName, SparkdownNodeName[]>> = {
   LuauSparkdownIfBlock: [
     "LuauSparkdownElseifBlock",
@@ -119,16 +138,9 @@ const SIBLING_CLAUSES: Partial<Record<SparkdownNodeName, SparkdownNodeName[]>> =
   LuauIfBlock: ["LuauElseifBlock", "LuauElseBlock"],
   LuauSparkleBlockIf: ["LuauSparkleBlockElseif", "LuauSparkleBlockElse"],
   LuauSparkleBlockFor: ["LuauSparkleBlockElse"],
-  LuauSparkleIfBlock: ["LuauSparkleElseifBlock", "LuauSparkleElseBlock"],
-  LuauSparkleForLoop: ["LuauSparkleElseBlock"],
   LuauSparkdownChooseBlock: ["LuauSparkdownChooseThenClause"],
 };
 
-// Walking back past one of these aborts the choice-body lookup.
-// `Choice` ends at the marker line's EOL so a free-standing `Scene`,
-// `LuauFunctionDefinition` or `LuauFunctionTypeDeclaration` after
-// some top-level choices isn't inside any choice's "body" — it's
-// started a new top-level scope.
 const CHOICE_SCOPE_TERMINATORS = nodeNameSet([
   "Scene",
   "Branch",
@@ -138,27 +150,14 @@ const CHOICE_SCOPE_TERMINATORS = nodeNameSet([
   "FrontMatter",
 ]);
 
-// Counts the number of "I'm in a Choice's body" levels active at
-// `pos`. The tree models Choice as a single-line node that ends at
-// EOL, so the body lines that follow are tree-level *siblings* of
-// the marker. We walk each ancestor's prevSibling chain looking for
-// a preceding Choice; stops at scope-changing constructs so a
-// function declaration written after top-level choices doesn't
-// get credited with their indent.
 function countChoiceBodies(
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
 ): number {
   let count = 0;
   for (const node of stack) {
     if (!node || !node.node) continue;
-    // Skip Choice itself (we're ON a marker line, not in a body)
-    // and ChooseThenClause (the `then` keyword line replaces the
-    // body of preceding choices — it's at the choose's level, not
-    // the choice's body).
     if (node.name === "Choice") continue;
     if (node.name === "LuauSparkdownChooseThenClause") continue;
-    // Hitting a scope-changing construct in our ancestor chain means
-    // the choice bodies before it don't apply to us — break out.
     if (CHOICE_SCOPE_TERMINATORS.has(node.name)) break;
 
     let sibling = node.node.prevSibling;
@@ -174,11 +173,6 @@ function countChoiceBodies(
   return count;
 }
 
-// `ElseBlock` whose only content is a single `IfBlock` collapses to
-// `elseif`. Both Sparkdown and non-Sparkdown variants. Returns true
-// when this node is one of those merge-eligible else blocks so the
-// indent logic can treat it as transparent (and the post-format
-// rewrite pass deletes the outer `end` and joins keywords).
 const MERGEABLE_ELSE_BLOCKS = nodeNameSet([
   "LuauSparkdownElseBlock",
   "LuauElseBlock",
@@ -197,9 +191,6 @@ function isElseBlockMergeableIntoIf(
   if (!contentNode) return false;
   const expectedIfName = MATCHING_IF_BLOCK[node.name];
   if (!expectedIfName) return false;
-  // Walk content's direct children. Exactly one must be the expected
-  // `IfBlock`, and everything else must be insignificant (newlines /
-  // whitespace nodes the parser keeps for layout).
   let ifBlockChild: GrammarSyntaxNode<SparkdownNodeName> | undefined;
   let child = contentNode.node.firstChild;
   while (child) {
@@ -214,8 +205,6 @@ function isElseBlockMergeableIntoIf(
       if (child.name === expectedIfName && !ifBlockChild) {
         ifBlockChild = child.node as GrammarSyntaxNode<SparkdownNodeName>;
       } else {
-        // Either a second meaningful child, or a non-If first child —
-        // not eligible for elseif collapse.
         return false;
       }
     }
@@ -224,20 +213,12 @@ function isElseBlockMergeableIntoIf(
   return !!ifBlockChild;
 }
 
-// A line whose first non-whitespace token is a header-opener
-// keyword (`then` for an if-block, `do` for a loop's do-block)
-// should indent at the HEADER's level, not the body's level. The
-// grammar buries these keywords inside `*_content`, so the default
-// "in content → +1" rule would put them one level too deep. This
-// helper detects the case so `computeBlockIndent` can suppress the
-// enclosing block's contribution.
 function isHeaderOpenerLine(
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
   block: GrammarSyntaxNode<SparkdownNodeName>,
 ): boolean {
   const leaf = stack[0];
   if (!leaf) return false;
-  // `then` belongs to an `IfBlock` / `ElseifBlock`.
   if (
     leaf.name === "LuauThenKeyword" &&
     (block.name === "LuauSparkdownIfBlock" ||
@@ -250,33 +231,6 @@ function isHeaderOpenerLine(
   return false;
 }
 
-// Continuation-line indent bump: a line whose first non-WS token is
-// the operator of a binary `Luau*Operator` rule (arithmetic, compare,
-// logical, concat, type-cast, accessor for method chains) sits inside
-// an expression that started on a previous line. The structural tree
-// has no block boundary at the line-break — `computeBlockIndent` would
-// return the parent's depth and leave the continuation line aligned
-// with the opening line.
-//
-// Prettier and Lua's stylua both indent these continuations one level
-// past the opener:
-//
-//   local x = a + b
-//     + c + d
-//
-//   local s = "hello"
-//     .. "world"
-//
-//   obj
-//     :method1()
-//     :method2()
-//
-// Detection: the leaf at line-start sits underneath one of the
-// `Luau*Operator` rules whose own begin is on THIS line — meaning the
-// operator itself opens the line. Lines that merely happen to be
-// inside an operator scope (e.g. the RHS operand on the same line as
-// the operator) don't trigger; only lines that LEAD with the operator
-// token do.
 const CONTINUATION_OPERATOR_RULES = nodeNameSet([
   "LuauArithmeticOperator",
   "LuauCompareOperator",
@@ -288,49 +242,30 @@ const CONTINUATION_OPERATOR_RULES = nodeNameSet([
 function isContinuationLine(
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
   lineStart: number,
+  source: ListSource,
 ): boolean {
   for (const node of stack) {
     if (!node) continue;
     if (!CONTINUATION_OPERATOR_RULES.has(node.name)) continue;
-    // Operator's own opening must be on the current line — i.e.
-    // its node.from >= lineStart. If the operator started on an
-    // earlier line, we're inside its scope but not leading with it.
     if (node.from >= lineStart) return true;
   }
-  return isCommaContinuationLine(stack);
+  return isCommaContinuationLine(stack, source);
 }
 
-// The statements whose value list continues after a comma that ends its line.
 const COMMA_CONTINUED_CONTENT = new Set<string>([
   "LuauVariableDefinition_content",
   "LuauReassignment_content",
 ]);
 
-// A declaration or reassignment list continued after a comma that ends its
-// line (`LuauCommaLineBreak`) indents its later lines one level past the
-// statement, as stylua does:
-//
-//   local a, b = 1,
-//     2
-//   a, b = 3,
-//     4
-//
-// The comment-only lines between sit inside the line break. Everything the
-// statement holds after a line break is on a continued line, so it takes
-// the extra level on every line it spans, and a table, call or function
-// started there keeps its body one level deeper than its opener:
-//
-//   local a, t = 1,
-//     {
-//       k = 5,
-//     }
 function isCommaContinuationLine(
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
+  source: ListSource,
 ): boolean {
   for (let i = 0; i < stack.length; i++) {
     const node = stack[i];
     if (!node) continue;
     if (isExplicitRuleName(node.name, "LuauCommaLineBreak")) return true;
+    if (continuesReassignmentList(node, source)) return true;
     if (!COMMA_CONTINUED_CONTENT.has(stack[i + 1]?.name ?? "")) continue;
     for (let prev = node.prevSibling; prev; prev = prev.prevSibling) {
       if (isExplicitRuleName(prev.name, "LuauCommaLineBreak") && spansLineBreak(prev)) {
@@ -341,8 +276,140 @@ function isCommaContinuationLine(
   }
   return false;
 }
-// A comma followed by a block comment and the value on its own line
-// (`1, --[[c]] 2`) does not continue the list onto another line.
+const LINE_TRIVIA = new Set(["Newline", "ExtraWhitespace", "Whitespace", "OptionalWhitespace"]);
+interface ListSource {
+  text: string;
+  lists: Map<number, number>;
+  blocks: Map<string, IndentedReading>;
+}
+
+interface IndentedReading {
+  tree: Tree;
+  sourceStarts: number[];
+  indentedStarts: number[];
+  statements: Map<number, SyntaxNode>;
+}
+
+let listParser: TextmateGrammarParser | undefined;
+
+function beginsListEndingStatement(node: SyntaxNode): boolean {
+  if (node.name === "LuauFunctionDefinition") return functionHeaderName(node) !== null;
+  return node.name !== "LuauReassignment" && isStatementNodeName(node.name);
+}
+
+function functionHeaderName(node: SyntaxNode): SyntaxNode | null {
+  const content = node.getChild("LuauFunctionDefinition_content");
+  for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
+    if (child.name === "LuauFunctionParameters") return null;
+    if (child.name === "LuauFunctionDeclarationName" || isExplicitRuleName(child.name, "LuauAccessPath")) return child;
+  }
+  return null;
+}
+
+function listEnd(reassignment: SyntaxNode, source: ListSource): number {
+  const cached = source.lists.get(reassignment.from);
+  if (cached !== undefined) return cached;
+  let blockStart = reassignment.from;
+  for (let prev = reassignment.prevSibling; prev; prev = prev.prevSibling) blockStart = prev.from;
+  let blockEnd = reassignment.to;
+  for (let next = reassignment.nextSibling; next; next = next.nextSibling) blockEnd = next.to;
+  const key = `${blockStart}:${blockEnd}`;
+  let block = source.blocks.get(key);
+  if (!block) {
+    block = readIndented(source.text, blockStart, blockEnd);
+    source.blocks.set(key, block);
+  }
+  let reading = block;
+  let reassigned = sharedStatement(reassignment, source.text, block);
+  if (!reassigned) {
+    if (reassignment.from !== blockStart) reading = readIndented(source.text, reassignment.from, blockEnd);
+    reassigned = firstNodeNamed(reading, reassignment.name);
+  }
+  let end = reassignment.to;
+  if (reassigned) {
+    const { sourceStarts, indentedStarts } = reading;
+    let line = indentedStarts.length - 1;
+    while (line > 0 && indentedStarts[line]! > reassigned.to) line -= 1;
+    end = Math.max(end, sourceStarts[line]! + Math.max(0, reassigned.to - indentedStarts[line]!));
+  }
+  source.lists.set(reassignment.from, end);
+  return end;
+}
+
+const LIST_PREFIX = "function __list()\n";
+
+function readIndented(text: string, from: number, to: number): IndentedReading {
+  const lines = text.slice(from, to).split("\n");
+  const sourceStarts: number[] = [];
+  const indentedStarts: number[] = [];
+  const lineStarts = new Map<number, number>();
+  let sourceAt = from;
+  let indented = LIST_PREFIX;
+  lines.forEach((line, i) => {
+    sourceStarts.push(sourceAt);
+    lineStarts.set(indented.length, i);
+    const added = i === 0 ? (/^\s/.test(line) ? "" : " ") : line.trim() ? "  " : "";
+    indentedStarts.push(indented.length + added.length);
+    indented += added + line + "\n";
+    sourceAt += line.length + 1;
+  });
+  indented += "end\n";
+  listParser ??= createSparkdownParser();
+  const tree = listParser.parse(indented);
+  const statements = new Map<number, SyntaxNode>();
+  const body = tree.topNode
+    .getChild("LuauFunctionDefinition")
+    ?.getChild("LuauFunctionDefinition_content")
+    ?.getChild("LuauFunctionBody")
+    ?.getChild("LuauFunctionBody_content");
+  for (let child = body?.firstChild ?? null; child; child = child.nextSibling) {
+    const line = lineStarts.get(child.from);
+    if (line !== undefined) statements.set(line, child);
+  }
+  return { tree, sourceStarts, indentedStarts, statements };
+}
+
+function sharedStatement(reassignment: SyntaxNode, text: string, block: IndentedReading): SyntaxNode | null {
+  const { sourceStarts } = block;
+  let line = sourceStarts.length - 1;
+  while (line > 0 && sourceStarts[line]! > reassignment.from) line -= 1;
+  if (line === 0 && reassignment.from !== sourceStarts[0]) return null;
+  if (text.slice(sourceStarts[line]!, reassignment.from).trim()) return null;
+  const statement = block.statements.get(line);
+  return statement?.name === reassignment.name ? statement : null;
+}
+
+function firstNodeNamed(reading: IndentedReading, name: string): SyntaxNode | null {
+  let found: SyntaxNode | null = null;
+  reading.tree.iterate({
+    enter(node) {
+      if (found) return false;
+      if (node.name === name && node.from >= LIST_PREFIX.length) {
+        found = node.node;
+        return false;
+      }
+      return undefined;
+    },
+  });
+  return found;
+}
+
+const LIST_STATEMENTS = new Set(["LuauReassignment", "LuauVariableDefinition"]);
+
+function continuesReassignmentList(node: SyntaxNode, source: ListSource): boolean {
+  if (beginsListEndingStatement(node)) return false;
+  let prev = node.prevSibling;
+  while (prev && !LIST_STATEMENTS.has(prev.name)) {
+    if (beginsListEndingStatement(prev)) return false;
+    prev = prev.prevSibling;
+  }
+  if (!prev) return false;
+  const parts = reassignmentParts(prev).filter((part) => !LINE_TRIVIA.has(part.name));
+  const last = parts[parts.length - 1];
+  if (!last || !isExplicitRuleName(last.name, "LuauCommaLineBreak") || !spansLineBreak(last)) return false;
+  return node.from < listEnd(prev, source);
+}
+
 function spansLineBreak(lineBreak: SyntaxNode) {
   const gap = lineBreak
     .getChild("LuauCommaLineBreak_content")
@@ -354,9 +421,6 @@ function spansLineBreak(lineBreak: SyntaxNode) {
   return false;
 }
 
-// Tree-walking indent: returns the count of ancestor blocks whose
-// `_content` contains `pos`, minus header/footer adjustments. No
-// stack state, no annotation queue — just the tree.
 function computeBlockIndent(
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
 ): number {
@@ -366,83 +430,45 @@ function computeBlockIndent(
     if (!node) continue;
     if (!INDENTING_BLOCKS.has(node.name)) continue;
 
-    // `getStack` returns leaf-first: stack[i-1] is the immediate
-    // child of stack[i] on the path to the leaf. We're in this
-    // block's body iff that immediate child is its `_content`.
     const innerChild = stack[i - 1];
     if (!innerChild) continue;
     if (innerChild.name !== `${node.name}_content`) continue;
 
-    // Sibling-clause override: when the immediate child of this
-    // block's `_content` is one of its sibling clauses (`ElseBlock`
-    // for `IfBlock`, `ChooseThenClause` for `ChooseBlock`), the
-    // clause owns the indent — our `+1` would double-count. We
-    // check stack[i-2] (the direct child of stack[i-1]=content) so
-    // a clause nested inside a deeper instance of the SAME rule
-    // doesn't suppress this outer one.
     const siblings = SIBLING_CLAUSES[node.name];
     if (siblings) {
       const directChild = stack[i - 2];
       if (directChild && siblings.includes(directChild.name)) continue;
     }
 
-    // `else if … end end` → `elseif … end` transparency. When an
-    // `ElseBlock`'s only meaningful content is a single `IfBlock`,
-    // the two collapse visually into one `elseif` clause. The
-    // `ElseBlock` itself contributes 0 — the inner `IfBlock`'s
-    // header/body/end align with the outer `if`'s siblings, exactly
-    // as a real `elseif` would. The textual rewrite (see post-format
-    // tree walk) deletes the outer `end` and merges `else if` →
-    // `elseif`; this rule keeps indent correct so both passes
-    // agree.
     if (isElseBlockMergeableIntoIf(node, stack[i - 1])) continue;
 
-    // Header-opener line (e.g. `then` on its own line inside an
-    // if-block whose condition was too long to inline). Such lines
-    // sit inside `IfBlock_content` but visually belong to the
-    // header — indent them at the block's level, not body level.
+    if (ALTERNATOR_CANDIDATES.has(node.name) && !opensAlternator(node)) continue;
+
+    const arms = stack[i - 2];
+    if (arms && isExplicitRuleName(arms.name, "LuauAlternatorArms") && stack[i - 3]?.name === `${arms.name}_end`) continue;
+
     if (isHeaderOpenerLine(stack, node)) continue;
+
+    if (node.name === "LuauDefine" && stack[i - 2]?.name === "LuauDefineBody") continue;
 
     level += 1;
   }
   return level;
 }
 
-// A body line that holds a brace (#1222): it nests by its braces, and may
-// span lines up to the `}` of its last block.
-const BRACE_LINES = nodeNameSet(["LuauSparkleBlockLine", "LuauStructBlockLine"]);
-
-// The index in `stack` (leaf first) of the outermost brace line around the
-// leaf, or -1.
-function findBraceLine(stack: GrammarSyntaxNode<SparkdownNodeName>[]): number {
-  for (let i = stack.length - 1; i >= 0; i--) {
-    const node = stack[i];
-    if (node && BRACE_LINES.has(node.name)) return i;
-  }
-  return -1;
-}
-
-// What indents a line inside a brace line by one level, when the line starts
-// inside the node's `_content`: a block's braces, a multi-line handler
-// closure, an `if` / `for` / `match` in a block and each of their branches,
-// and a continuation line, whose parts, block and closure sit one level past
-// the element they continue. A header's own line and a closing `}` or `end`
-// are outside the `_content`, so they stay at the level around it.
 const BRACE_INDENTERS = nodeNameSet([
   "LuauSparkleElementBlock",
-  "LuauStructBlockBody",
-  "LuauStructListBlock",
+  "LuauSparkleBraceBody",
   "LuauSparkleHandlerClosure",
+  "LuauSparklePropClosure",
   "LuauSparkleElementContinuation",
 ]);
 
-// The depth of a line below the first line of the brace line at
-// `stack[braceLineIndex]`: the braces, branches and continuations it starts
-// inside, and any Luau block it starts inside within a handler closure.
 function braceDepth(
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
   braceLineIndex: number,
   lineStart: number,
+  source: ListSource,
 ): number {
   const inner = stack.slice(0, braceLineIndex);
   let depth = 0;
@@ -453,15 +479,10 @@ function braceDepth(
     depth += 1;
   }
   depth += computeBlockIndent(inner);
-  if (isContinuationLine(inner, lineStart)) depth += 1;
+  if (isContinuationLine(inner, lineStart, source)) depth += 1;
   return depth;
 }
 
-// The next line after `line` that is neither blank nor a comment (`end`, or
-// the line count when there is none), and whether it continues an element
-// (#1225): a comment between an element and its continuation lines lines up
-// with them. Every comment line before `end` shares the answer, so the
-// caller reads it once per run of comments.
 function continuationAfterComments(
   document: SparkdownDocument,
   tree: Tree,
@@ -475,8 +496,6 @@ function continuationAfterComments(
     if (rest.startsWith("--") || rest.startsWith("//")) continue;
     const lineStart = document.offsetAt({ line: l, character: 0 });
     const pos = lineStart + first;
-    // The continuation must begin on that line, not merely hold it (a
-    // closure's statements sit inside the continuation that opened it).
     const continues = getStack<SparkdownNodeName>(tree, pos, 1).some(
       (n) =>
         n?.name === "LuauSparkleElementContinuation" && n.from >= lineStart,
@@ -484,6 +503,34 @@ function continuationAfterComments(
     return { end: l, continues };
   }
   return { end: document.lineCount, continues: false };
+}
+
+function sceneSpans(
+  tree: Tree,
+): { from: number; to: number; closed: boolean }[] {
+  const spans: { from: number; to: number; closed: boolean }[] = [];
+  const open: { kind: "scene" | "branch"; from: number }[] = [];
+  const setAsideScene = (to: number) => {
+    const scene = open.find((entry) => entry.kind === "scene");
+    if (scene) spans.push({ from: scene.from, to, closed: false });
+    open.length = 0;
+  };
+  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+    if (node.name === "Scene") {
+      setAsideScene(node.from);
+      open.push({ kind: "scene", from: node.from });
+    } else if (node.name === "Branch") {
+      while (open.length > 0 && open.at(-1)!.kind !== "scene") open.pop();
+      open.push({ kind: "branch", from: node.from });
+    } else if (node.name === "LuauEndKeyword") {
+      const closed = open.pop();
+      if (closed?.kind === "scene") {
+        spans.push({ from: closed.from, to: node.to, closed: true });
+      }
+    }
+  }
+  setAsideScene(tree.length);
+  return spans;
 }
 
 const isInRange = (
@@ -508,10 +555,6 @@ export const getFormatting = (
   options: FormattingOptions,
   formattingRange?: Range | Position,
   formattingOnType?: Position,
-  // Incremental (delta) formatting: the byte range that changed since
-  // the last format. The formatter reprocesses only the top-level
-  // construct(s) the change touched — see the region computation below.
-  // Mutually exclusive with an explicit `formattingRange` / `formattingOnType`.
   incrementalDirtyRange?: { from: number; to: number },
 ) => {
   const edits: (TextEdit & {
@@ -526,27 +569,18 @@ export const getFormatting = (
 
   const lines: { range: Range; text: string }[] = [];
 
-  // Persistent state across lines — only for things the tree alone
-  // can't tell us:
-  //   - `Scene` / `Branch` aren't body wrappers; their bodies are
-  //     top-level siblings in the tree. We track them as booleans
-  //     that flip on scene_begin / branch_begin and back off when
-  //     the implicit body ends (next scene, top-level Luau decl, or
-  //     a stray `end` keyword closing the scope).
-  //   - `Choice` body indent is derived from the tree by walking
-  //     prev-siblings (see `countChoiceBodies`). No state needed.
   let sceneActive = false;
   let branchActive = false;
+  let scenes: { from: number; to: number; closed: boolean }[] | undefined;
+  const sceneAt = (pos: number) => {
+    if (!tree) return undefined;
+    scenes ??= sceneSpans(tree);
+    return scenes.find((span) => span.from < pos && pos < span.to);
+  };
+  const endsSceneBody = (pos: number) => !sceneAt(pos)?.closed;
 
-  // Track the enclosing struct body to reset display indentation state.
   let sparkleContentFrom: number | undefined = undefined;
-  // Record each line’s base level; explicit blocks determine deeper levels.
-  let braceLineLevels = new Map<number, number>();
-  // The level of the last element line at the top of the body, which a
-  // continuation line or a `{` on its own line there is placed against.
   let lastElementLevel: number | undefined = undefined;
-  // The run of comment and blank lines last looked past for a continuation:
-  // a comment line after `start` and before `end` shares its answer.
   let commentRun: { start: number; end: number; continues: boolean } | null =
     null;
 
@@ -567,14 +601,6 @@ export const getFormatting = (
     }
   };
 
-  // Ensures exactly one blank line precedes `pos`. If the previous
-  // line is non-blank (and we're not at the file start), inserts a
-  // `\n` at the start of the line containing `pos`. Used to enforce
-  // visual separation between top-level constructs (scenes,
-  // functions, defines) — prettier-style.
-  //
-  // Exception: doc comments (`-- …`) directly above a construct stay
-  // attached to it without an inserted blank line.
   const ensureBlankLineBefore = (pos: number) => {
     const line = document.positionAt(pos).line;
     if (line <= 0) return;
@@ -591,9 +617,9 @@ export const getFormatting = (
     });
   };
 
+  const listSource: ListSource = { text: document.getText(), lists: new Map(), blocks: new Map() };
+
   const processIndent = (from: number, to: number) => {
-    // Zero-width indent at end-of-doc — skip so we don't emit a
-    // ghost trailing-whitespace line.
     if (from === to && from >= document.length) {
       return;
     }
@@ -613,11 +639,6 @@ export const getFormatting = (
     tempIndentLevel = undefined;
 
     if (tree) {
-      // Use the first non-whitespace character on this line as the
-      // tree-context anchor. Reading the stack at the leading-WS
-      // position would credit the enclosing block's `_content`
-      // contribution even for the closing `}` / `)` / `end` keyword,
-      // which should align with the OPENING line one level shallower.
       const lineStart = document.offsetAt({
         line: range.start.line,
         character: 0,
@@ -626,24 +647,20 @@ export const getFormatting = (
         line: range.start.line + 1,
         character: 0,
       });
+      if (insideNode(tree, lineStart, VERBATIM_LINES_NODE_REGEX)) return;
       const lineText = document.read(lineStart, lineEnd);
       const firstNonWs = lineText.search(/\S/);
       const stackPos = firstNonWs >= 0 ? lineStart + firstNonWs : from;
       const stack = getStack<SparkdownNodeName>(tree, stackPos, 1);
 
-      // Struct bodies nest by braces; each brace level adds one display indent.
       const sparkleContentNode =
         firstNonWs >= 0
           ? stack.find(
               (n) =>
                 n &&
-                (n.name === "LuauStyle_content" ||
-                  n.name === "LuauLayout_content" ||
+                (n.name === "LuauView_content" ||
                   n.name === "LuauScreen_content" ||
-                  n.name === "LuauComponent_content" ||
-                  n.name === "LuauAnimation_content" ||
-                  n.name === "LuauTheme_content" ||
-                  n.name === "LuauMorph_content"),
+                  n.name === "LuauComponent_content"),
             )
           : undefined;
       if (sparkleContentNode) {
@@ -661,18 +678,18 @@ export const getFormatting = (
             });
           }
         };
-        // Reset cached brace and continuation levels for each body.
+        const bodyLevel =
+          computeBlockIndent(stack) +
+          1 +
+          (sceneActive ? 1 : 0) +
+          (branchActive ? 1 : 0);
         if (sparkleContentFrom !== sparkleContentNode.from) {
           sparkleContentFrom = sparkleContentNode.from;
-          braceLineLevels = new Map();
           lastElementLevel = undefined;
         }
-        // Braces and control scopes determine each body's display levels.
         const trimmedLine = lineText.trimStart();
         const isCommentLine =
           trimmedLine.startsWith("--") || trimmedLine.startsWith("//");
-        // A comment between an element and the lines that continue it lines
-        // up with those lines.
         let commentsContinuation = false;
         if (isCommentLine) {
           const line = range.start.line;
@@ -684,60 +701,35 @@ export const getFormatting = (
           }
           commentsContinuation = commentRun.continues;
         }
-        const braceLineIndex = findBraceLine(stack);
-        const braceLine =
-          braceLineIndex >= 0 ? stack[braceLineIndex] : undefined;
-        if (braceLine && braceLineIndex >= 0) {
-          const depth = braceDepth(stack, braceLineIndex, lineStart);
-          if (braceLine.from < lineStart) {
-            // A later line of the brace line: its depth below the first.
-            const base = braceLineLevels.get(braceLine.from);
-            if (base != null) {
-              emitLevel(base + depth + (commentsContinuation ? 1 : 0));
-            }
-            return;
-          }
-          // A continuation line, or a `{` on its own line, belongs to the
-          // element above it whatever its column (#1225): the continuation
-          // one level past the element, the `{` at the element's level.
-          if (
-            braceLine.name === "LuauSparkleBlockLine" &&
-            (lineText[firstNonWs] === "{" ||
-              stack.some(
-                (n, i) =>
-                  i < braceLineIndex &&
-                  n?.name === "LuauSparkleElementContinuation",
-              ))
-          ) {
-            const base = lastElementLevel ?? computeBlockIndent(stack) + 1;
-            braceLineLevels.set(braceLine.from, base);
-            emitLevel(base + depth);
-            return;
-          }
+        const keywordBodyIndex = stack.findIndex(
+          (n) => !!n && KEYWORD_BRACE_BODY_NAMES.has(n.name),
+        );
+        if (keywordBodyIndex >= 0) {
+          const headerLevel =
+            computeBlockIndent(stack.slice(keywordBodyIndex)) +
+            (sceneActive ? 1 : 0) +
+            (branchActive ? 1 : 0);
+          emitLevel(
+            headerLevel +
+              braceDepth(stack, keywordBodyIndex + 1, lineStart, listSource) +
+              (commentsContinuation ? 1 : 0),
+          );
+          return;
         }
-        // A comment before a continuation uses the preceding element's level.
         if (commentsContinuation && lastElementLevel != null) {
           emitLevel(lastElementLevel + 1);
           return;
         }
-        const bodyLevel = computeBlockIndent(stack) + 1;
-        if (braceLine) braceLineLevels.set(braceLine.from, bodyLevel);
         if (!isCommentLine) lastElementLevel = bodyLevel;
         emitLevel(bodyLevel);
         return;
       }
 
       newIndentLevel = computeBlockIndent(stack);
-      // Continuation lines: a line that LEADS with a binary operator
-      // (`+`, `..`, `:`, `and`, etc.) belongs to an expression that
-      // started on the previous line and should indent one level past
-      // the opener (see `isContinuationLine`'s comment).
-      if (isContinuationLine(stack, lineStart)) {
+      if (isContinuationLine(stack, lineStart, listSource)) {
         newIndentLevel += 1;
       }
 
-      // Blank lines: leave them entirely empty; don't sprinkle
-      // ghost-indent whitespace on otherwise-empty rows.
       if (firstNonWs < 0) {
         const expectedIndentation = "";
         if (currentIndentation !== expectedIndentation) {
@@ -752,15 +744,6 @@ export const getFormatting = (
         return;
       }
 
-      // Stray `end` closing scene/branch: sparkdown's `Scene` /
-      // `Branch` grammar rules end at the colon, so a top-level
-      // `end` keyword written by the user (intending to close the
-      // scope) is just a free-standing token in the tree.
-      // Recognize it via the leaf token's grammar type
-      // (`LuauEndKeyword`) rather than a source-text regex — the
-      // regex would silently misfire on top-level `end` keywords
-      // the parser DID match to a block (e.g. an if-block whose
-      // recognition we hadn't predicted).
       const leaf = stack[0];
       const isStrayEnd =
         !!leaf &&
@@ -785,9 +768,6 @@ export const getFormatting = (
       newIndentLevel += branchActive ? 1 : 0;
       newIndentLevel += countChoiceBodies(stack);
 
-      // FrontMatter is special-cased: field bodies are at level 1,
-      // headers at level 0. Anything inside an `Unknown` node (a
-      // parse failure region) keeps the source's existing indent.
       const frontMatterNode = stack.find(
         (n) => n && n.name === "FrontMatter",
       );
@@ -821,20 +801,8 @@ export const getFormatting = (
     }
   };
 
-  // Incremental (delta) formatting. The only cross-line formatting
-  // state — `sceneActive` / `branchActive` — resets at every
-  // `scene_begin` / `top_level_begin` boundary, and per-line indent is
-  // computed position-locally from the tree. So starting the scan AT the
-  // nearest such boundary ≤ the dirty start (with the same fresh initial
-  // state the function already begins with) yields byte-for-byte the same
-  // output as a full format for that span — while skipping the untouched
-  // rest of the file. We bound the EMIT range to [boundaryBefore,
-  // boundaryAfter) (reusing the existing `formattingRange` machinery) and
-  // start the iterator at the boundary.
   let iterStart = 0;
   let reachesDocEnd = true;
-  // When set (incremental path), bound the structural `tree.iterate`
-  // passes to the reprocessed region so they don't walk the whole tree.
   let treeIterFrom: number | undefined;
   let treeIterTo: number | undefined;
   if (
@@ -848,7 +816,10 @@ export const getFormatting = (
     while (b.value) {
       if (
         b.value.type === "scene_begin" ||
-        b.value.type === "top_level_begin"
+        (b.value.type === "top_level_begin" &&
+          !sceneAt(b.from) &&
+          document.positionAt(b.from).character === 0 &&
+          !/\s/.test(document.read(b.from, b.from + 1)))
       ) {
         boundaries.push(b.from);
       }
@@ -879,21 +850,63 @@ export const getFormatting = (
     };
   }
 
-  const cur = annotations.formatting.iter(iterStart);
-  const aheadCur = annotations.formatting.iter(iterStart);
   const formattingTo = formattingRange
     ? "end" in formattingRange
       ? document.offsetAt(formattingRange.end)
       : document.length
     : undefined;
+
+  const insertsSpaceAt = new Set<number>();
+  const separatorAt = new Set<number>();
+  const insertCur = annotations.formatting.iter(iterStart);
+  while (insertCur.value) {
+    if (formattingTo != null && insertCur.from > formattingTo) break;
+    if (insertCur.from === insertCur.to) {
+      if (insertCur.value.type === "keyword_separator") {
+        insertsSpaceAt.add(insertCur.from);
+      } else if (insertCur.value.type === "separator") {
+        separatorAt.add(insertCur.from);
+      }
+    }
+    insertCur.next();
+  }
+  const charBefore = (from: number) => {
+    const char =
+      Array.from(document.read(Math.max(0, from - 2), from)).pop() ?? "";
+    return char === "." && document.read(from - 3, from) === "..." ? "_" : char;
+  };
+  const charAfter = (to: number) => {
+    const char = Array.from(document.read(to, to + 2))[0] ?? "";
+    return char === "." && document.read(to, to + 3) === "..." ? "_" : char;
+  };
+  const insertsSeparatorSpace = (from: number, to: number) =>
+    shouldInsertSpaceBetween(charBefore(from), charAfter(to));
+  const separatorKeepsSpace = (from: number, to: number) =>
+    from !== to &&
+    (separatorAt.has(from) || separatorAt.has(to)) &&
+    insertsSeparatorSpace(from, to);
+  const keepsJoiningSpace = (from: number, to: number) => {
+    if (from === to || insertsSpaceAt.has(from) || insertsSpaceAt.has(to)) {
+      return false;
+    }
+    const nextChar = charAfter(to);
+    const prevChar = charBefore(from);
+    return mustKeepSpaceBetween(
+      prevChar,
+      nextChar,
+      (isNameChar(nextChar) || nextChar === ".") &&
+        endsNumberAt(tree, from),
+    );
+  };
+
+  const cur = annotations.formatting.iter(iterStart);
+  const aheadCur = annotations.formatting.iter(iterStart);
   aheadCur.next();
 
   while (cur.value) {
     if (formattingTo != null && cur.from > formattingTo) {
       break;
     }
-    // Lookahead — drives sol_comment indent-matching and (just for
-    // resets) scene/branch transitions.
     while (aheadCur.value) {
       if (aheadCur.value.type === "sol_comment") {
         if (!matchNextIndentLevel) {
@@ -913,17 +926,14 @@ export const getFormatting = (
           );
         }
       } else if (aheadCur.value.type === "scene_begin") {
-        // New scene declaration — reset prior scene/branch state.
         sceneActive = false;
         branchActive = false;
       } else if (aheadCur.value.type === "branch_begin") {
-        // New branch declaration. Branches sit inside a scene body
-        // (sceneActive stays as-is). Reset any prior branch state.
         branchActive = false;
-      } else if (aheadCur.value.type === "top_level_begin") {
-        // Top-level Luau decl (function / define) ends any implicit
-        // scene/branch body — they have no explicit terminator in
-        // the grammar.
+      } else if (
+        aheadCur.value.type === "top_level_begin" &&
+        endsSceneBody(aheadCur.from)
+      ) {
         sceneActive = false;
         branchActive = false;
       }
@@ -943,29 +953,19 @@ export const getFormatting = (
         indentsToProcessLater.push({ from: cur.from, to: cur.to });
       }
     } else if (cur.value.type === "separator") {
-      // Separator decision is the same whether the span is empty
-      // (insert one space?) or already-spaces (collapse to what?):
-      // look at the neighboring characters and let
-      // `shouldInsertSpaceBetween` decide. If it says no, collapse
-      // to empty; if yes, normalize to exactly one space.
       const atLineStart =
         range.start.character === 0 && cur.from === cur.to;
       let expectedText: string;
       if (atLineStart) {
-        // Zero-width separator at column 0 — never insert leading
-        // whitespace (`indent` handles the row's leading WS).
         expectedText = "";
       } else {
-        const nextChar = document.read(cur.to, cur.to + 1);
-        const prevChar = document.read(cur.from - 1, cur.from);
-        expectedText = shouldInsertSpaceBetween(prevChar, nextChar)
-          ? " "
-          : "";
+        expectedText =
+          insertsSeparatorSpace(cur.from, cur.to) ||
+          keepsJoiningSpace(cur.from, cur.to)
+            ? " "
+            : "";
       }
-      // Skip the no-op zero-width insert (avoid creating a useless
-      // empty-text edit).
       if (cur.from === cur.to && expectedText === "") {
-        // no-op
       } else {
         const text = document.getText(range);
         if (text !== expectedText) {
@@ -979,9 +979,6 @@ export const getFormatting = (
         }
       }
     } else if (cur.value.type === "keyword_separator") {
-      // Always exactly one space — bypasses the call-like-opener
-      // tightening that would otherwise glue `if`/`for`/`match` to
-      // a following `(`.
       const text = document.getText(range);
       const expectedText = " ";
       if (text !== expectedText) {
@@ -995,7 +992,11 @@ export const getFormatting = (
       }
     } else if (cur.value.type === "extra") {
       const text = document.getText(range);
-      const expectedText = "";
+      const expectedText =
+        keepsJoiningSpace(cur.from, cur.to) ||
+        separatorKeepsSpace(cur.from, cur.to)
+          ? " "
+          : "";
       if (text !== expectedText) {
         pushIfInRange({
           lineNumber: range.start.line + 1,
@@ -1020,9 +1021,6 @@ export const getFormatting = (
     } else if (cur.value.type === "choice_mark") {
       const text = document.getText(range);
       const marks = text.split(WHITESPACE_REGEX).filter((m) => Boolean(m));
-      // Normalize the marker text itself ("*  " → "* ") — the indent
-      // for the marker line is already computed from the tree by
-      // `processIndent` above.
       const expectedText = marks.join(" ") + " ";
       if (text !== expectedText) {
         const editRange = {
@@ -1046,19 +1044,13 @@ export const getFormatting = (
           .getLineText(document.range(cur.from, cur.to).start.line + 1)
           .trim()
       ) {
-        // Blank line after a divert outdents by 1 (visual paragraph
-        // break before the next statement). Stay at 0 if we're
-        // already at the outermost level.
         tempIndentLevel = 0;
       }
     } else if (cur.value.type === "scene_begin") {
-      // After processing the scene declaration line itself, the
-      // implicit body begins. Subsequent lines indent +1 until the
-      // scope closes (next scene, top-level Luau decl, stray `end`).
       sceneActive = true;
       ensureBlankLineBefore(cur.from);
     } else if (cur.value.type === "top_level_begin") {
-      ensureBlankLineBefore(cur.from);
+      if (endsSceneBody(cur.from)) ensureBlankLineBefore(cur.from);
     } else if (cur.value.type === "branch_begin") {
       branchActive = true;
     } else if (cur.value.type === "newline") {
@@ -1100,7 +1092,7 @@ export const getFormatting = (
       document.length > 0
         ? document.read(document.length - 1, document.length)
         : "";
-    if (lastChar !== "\n" && lastChar !== "\r") {
+    if (/\S/.test(document.getText()) && lastChar !== "\n" && lastChar !== "\r") {
       const editRange = {
         start: lastPosition,
         end: lastPosition,
@@ -1133,119 +1125,7 @@ export const getFormatting = (
     }
   }
 
-  // Inline alternator comma-form → pipe-form. The grammar accepts
-  // both `plural(n){one="is",other="are"}` (table-literal sugar)
-  // and `plural(n)|one="is"|other="are"` as identical alternator
-  // expressions; we normalize to pipe-form. This is a structural
-  // rewrite (removes braces, swaps commas for pipes), so we drive
-  // it off the parse tree, not source regex.
   if (tree) {
-    // Inline alternators (the ones without `Sparkdown` in the name)
-    // wrap their pipe-or-table arms via these block names. When the
-    // parser saw a `{...}` arm-table instead of `|`, the LuauTable
-    // shows up as a descendant — we walk up the ancestor chain to
-    // see if it's inside one of these constructs.
-    const INLINE_ALTERNATOR_BLOCKS = nodeNameSet([
-      "LuauConditionalAlternatorBlock",
-      "LuauSequentialAlternatorBlock",
-    ]);
-    tree.iterate({
-      from: treeIterFrom,
-      to: treeIterTo,
-      enter: (nodeRef) => {
-        if (!isExplicitRuleName(nodeRef.name, "LuauTable")) return;
-        // Walk up the ancestor chain looking for an inline-alternator
-        // wrapper. If found, this table represents the alternator's
-        // arms and gets rewritten to pipe-form.
-        let ancestor = nodeRef.node.parent;
-        let insideInlineAlternator = false;
-        while (ancestor) {
-          if (INLINE_ALTERNATOR_BLOCKS.has(ancestor.name)) {
-            insideInlineAlternator = true;
-            break;
-          }
-          ancestor = ancestor.parent;
-        }
-        if (!insideInlineAlternator) return;
-        const tableNode = nodeRef.node;
-        // Compute the boundary positions: `{` of LuauTable_begin,
-        // each top-level `,` (LuauCommaSeparator) inside content,
-        // and `}` of LuauTable_end.
-        let openBracePos: number | undefined;
-        let closeBracePos: number | undefined;
-        const commaPositions: { from: number; to: number }[] = [];
-        tableNode.cursor().iterate((inner) => {
-          if (inner.node === tableNode) return true;
-          if (isExplicitRuleName(inner.name, "LuauTable_begin")) {
-            // Find the `{` character at the begin range start.
-            if (document.read(inner.from, inner.from + 1) === "{") {
-              openBracePos = inner.from;
-            }
-            return false;
-          }
-          if (isExplicitRuleName(inner.name, "LuauTable_end")) {
-            if (document.read(inner.from, inner.from + 1) === "}") {
-              closeBracePos = inner.from;
-            }
-            return false;
-          }
-          if (inner.name === "LuauCommaSeparator") {
-            // Top-level comma between arms — find the `,` character.
-            let c = inner.from;
-            while (c < inner.to && document.read(c, c + 1) !== ",") c += 1;
-            if (document.read(c, c + 1) === ",") {
-              commaPositions.push({ from: c, to: c + 1 });
-            }
-            return false;
-          }
-          // Don't descend into nested tables / function calls — their
-          // commas are unrelated to our alternator arms.
-          if (isExplicitRuleName(inner.name, "LuauTable") || isExplicitRuleName(inner.name, "LuauFunctionCall")) {
-            return false;
-          }
-          return true;
-        });
-        if (openBracePos == null || closeBracePos == null) return;
-        const pushTreeEdit = (
-          from: number,
-          to: number,
-          newText: string,
-          type: string,
-        ) => {
-          const range: Range = {
-            start: document.positionAt(from),
-            end: document.positionAt(to),
-          };
-          pushIfInRange({
-            lineNumber: range.start.line + 1,
-            range,
-            oldText: document.getText(range),
-            newText,
-            type,
-          });
-        };
-        pushTreeEdit(
-          openBracePos,
-          openBracePos + 1,
-          "|",
-          "alternator_open",
-        );
-        for (const c of commaPositions) {
-          pushTreeEdit(c.from, c.to, "|", "alternator_comma");
-        }
-        pushTreeEdit(
-          closeBracePos,
-          closeBracePos + 1,
-          "",
-          "alternator_close",
-        );
-      },
-    });
-    // `else if X then BODY end end` → `elseif X then BODY end`. The
-    // indent-suppression rule above (`isElseBlockMergeableIntoIf`)
-    // already aligns indents as if these were a single `elseif`;
-    // here we make the source text match by joining the keywords
-    // and dropping the now-redundant outer `end`.
     tree.iterate({
       from: treeIterFrom,
       to: treeIterTo,
@@ -1253,7 +1133,6 @@ export const getFormatting = (
         if (!MERGEABLE_ELSE_BLOCKS.has(nodeRef.name as SparkdownNodeName))
           return;
         const elseNode = nodeRef.node;
-        // Find begin / content / end children.
         let beginNode, contentNode, endNode;
         let child = elseNode.firstChild;
         while (child) {
@@ -1262,14 +1141,8 @@ export const getFormatting = (
           else if (child.name.endsWith("_end")) endNode = child;
           child = child.nextSibling;
         }
-        // We only need begin + content for `else if` → `elseif`.
-        // ElseBlock's own `_end` is zero-width (lookahead on `end`)
-        // — the actual `end` keyword that becomes redundant is the
-        // INNER if's `end`. After conversion the outer `if`'s `end`
-        // continues to close the whole chain.
         if (!beginNode || !contentNode) return;
         void endNode;
-        // Verify the eligible pattern (single inner IfBlock).
         const expectedIfName =
           MATCHING_IF_BLOCK[nodeRef.name as SparkdownNodeName] ?? "";
         let innerIfNode;
@@ -1292,7 +1165,6 @@ export const getFormatting = (
           c = c.nextSibling;
         }
         if (!innerIfNode) return;
-        // Locate the inner `if` keyword and inner `end` keyword.
         type Span = { from: number; to: number };
         let elseKeyword: Span | undefined;
         let innerIfKeyword: Span | undefined;
@@ -1304,10 +1176,6 @@ export const getFormatting = (
           }
           return true;
         });
-        // Find the inner if's own _end child (direct child of
-        // innerIfNode). We can't just iterate the whole subtree —
-        // a nested if-statement inside the body would have its own
-        // _end too, and we'd grab the wrong one.
         let innerEndChild;
         let ec = innerIfNode.firstChild;
         while (ec) {
@@ -1334,18 +1202,6 @@ export const getFormatting = (
           return true;
         });
         if (!elseKeyword || !innerIfKeyword || !innerEndKeyword) return;
-        // Edit 1: collapse `else…if` into `<indent>elseif`. We
-        // extend the range back to the start of the `else` line so
-        // the leading whitespace is absorbed too — the elseif chain
-        // sits at the OUTER if's level (sibling clauses share their
-        // header indent), and absorbing the original WS lets us
-        // produce that indent here in one edit (instead of relying
-        // on a separate, possibly-conflicting indent edit on the
-        // same line).
-        //
-        // Safety check: only extend back to column 0 if everything
-        // before `else` on its line is whitespace. Otherwise we'd
-        // clobber preceding content.
         const elseLine = document.positionAt(elseKeyword.from).line;
         const elseLineStart = document.offsetAt({
           line: elseLine,
@@ -1353,11 +1209,6 @@ export const getFormatting = (
         });
         const elsePrelude = document.read(elseLineStart, elseKeyword.from);
         const elsePreludeIsAllWs = /^[ \t]*$/.test(elsePrelude);
-        // Indent to emit. The else block is "transparent" per
-        // `isElseBlockMergeableIntoIf`, so the elseif keyword sits
-        // at the level the else WOULD sit at — which equals the
-        // outer if's level. We compute it by looking at the
-        // ancestor stack of the `else` keyword's position.
         const elseStack = getStack<SparkdownNodeName>(
           tree,
           elseKeyword.from,
@@ -1382,9 +1233,6 @@ export const getFormatting = (
           newText: joinPrefix + "elseif",
           type: "elseif_join",
         });
-        // Edit 2: delete the inner `end`'s entire line (leading
-        // indent + `end` keyword + trailing newline). The outer if's
-        // own `end` continues to close the chain.
         const endLine = document.positionAt(innerEndKeyword.from).line;
         const lineStart: Position = { line: endLine, character: 0 };
         const nextLineStart: Position = { line: endLine + 1, character: 0 };
@@ -1398,11 +1246,6 @@ export const getFormatting = (
         });
       },
     });
-    // Empty-block compaction. `function f()\n\nend` → `function f() end`,
-    // same for `define`. Body-bearing blocks whose body contains
-    // nothing meaningful collapse onto one line. Skips blocks that
-    // already have a single-line body and ones with comments / any
-    // real statement inside.
     const EMPTY_COMPACTABLE_BLOCKS = nodeNameSet([
       "LuauFunctionDefinition",
       "LuauDefine",
@@ -1414,28 +1257,26 @@ export const getFormatting = (
       enter: (nodeRef) => {
         if (!EMPTY_COMPACTABLE_BLOCKS.has(nodeRef.name)) return;
         const node = nodeRef.node;
-        let contentNode, endNode;
+        let beginNode, contentNode, endNode;
         let child = node.firstChild;
         while (child) {
-          if (child.name === `${nodeRef.name}_content`) contentNode = child;
+          if (child.name === `${nodeRef.name}_begin`) beginNode = child;
+          else if (child.name === `${nodeRef.name}_content`) contentNode = child;
           else if (child.name === `${nodeRef.name}_end`) endNode = child;
           child = child.nextSibling;
         }
         if (!contentNode || !endNode) return;
-        // Find the signature: the part of `_content` that represents
-        // the declaration (name + params for function/method, name +
-        // inheritance for define). Everything after the signature
-        // until `_end` is the body. We pick the LAST signature-like
-        // child as the boundary.
-        // A method's name sits in its `_begin` capture, so inside `_content`
-        // the signature is the parameters and the return type.
+        if (endNode.from === endNode.to) return;
         const SIGNATURE_NAMES = nodeNameSet([
           "LuauFunctionParameters",
           "LuauFunctionReturnType",
           "LuauFunctionDeclarationName",
-          "LuauDefineNameAndInheritance",
         ]);
-        let signatureEnd: number | undefined;
+        let signatureEnd: number | undefined =
+          nodeRef.name === "LuauDefine" && beginNode
+            ? beginNode.from +
+              document.read(beginNode.from, beginNode.to).trimEnd().length
+            : undefined;
         let bodyHasContent = false;
         const isInsignificant = (name: string): boolean =>
           name === "Newline" ||
@@ -1447,17 +1288,9 @@ export const getFormatting = (
         let cc = contentNode.firstChild;
         while (cc) {
           if (SIGNATURE_NAMES.has(cc.name)) {
-            // A return type takes in the line breaks after it (it may go on
-            // as a union on the next line), so the signature ends where
-            // its text does.
             signatureEnd =
               cc.from + document.read(cc.from, cc.to).trimEnd().length;
           } else if (cc.name === "LuauFunctionBody") {
-            // After the LuauFunctionBody wrapper landed, body
-            // statements live one level deeper (inside
-            // LuauFunctionBody_content) instead of as direct children
-            // of `_content`. Descend so we can still tell whether the
-            // wrapped body is truly empty.
             let bb = cc.firstChild;
             while (bb) {
               if (bb.name === "LuauFunctionBody_content") {
@@ -1483,11 +1316,12 @@ export const getFormatting = (
         if (bodyHasContent) return;
         if (signatureEnd == null) signatureEnd = contentNode.from;
         const replaceFrom = signatureEnd;
-        const replaceTo = endNode.from;
+        const endText = document.read(endNode.from, endNode.to);
+        const replaceTo = endNode.from + endText.length - endText.trimStart().length;
         if (replaceFrom >= replaceTo) return;
         const text = document.read(replaceFrom, replaceTo);
-        if (text === " ") return; // already compact
-        if (text.trim() !== "") return; // body actually has content
+        if (text === " ") return;
+        if (text.trim() !== "") return;
         const range: Range = {
           start: document.positionAt(replaceFrom),
           end: document.positionAt(replaceTo),
@@ -1501,29 +1335,49 @@ export const getFormatting = (
         });
       },
     });
-    // Block-opener keyword line-join. Any multi-line Luau header
-    // (`if`/`for`/`while`/`repeat` ... `then`/`do`) folds onto a
-    // single line. The opener (`then`/`do`) is the anchor; we scan
-    // backwards through preceding whitespace+content lines until we
-    // hit the loop/conditional header keyword (or, for `then`, the
-    // enclosing if-block's `if`), then collapse everything between
-    // into single spaces.
-    //
-    // This handles three cases at once:
-    //   `if X\n  then`        → `if X then`
-    //   `if\n  X\n  then`     → `if X then`
-    //   `while\n  X\n  do`    → `while X do`
-    //
-    // Pure Luau semantics: newlines are interchangeable with spaces
-    // anywhere inside a header. The grammar doesn't quite model
-    // this (loop rules terminate at `$`), so the formatter does the
-    // visual normalization itself.
-    //
-    // `then` is overloaded — it also opens the *result* clause of a
-    // `choose ... then ... end` construct, where it MUST stay on
-    // its own line (separates choices from the result body). Skip
-    // join when the keyword sits inside a `LuauSparkdownChooseThenClause`.
+    const EMPTY_BRACE_BODIES = nodeNameSet(["LuauDefineBody", "LuauDefineBlock"]);
+    tree.iterate({
+      from: treeIterFrom,
+      to: treeIterTo,
+      enter: (nodeRef) => {
+        if (!EMPTY_BRACE_BODIES.has(nodeRef.name)) return;
+        const begin = nodeRef.node.getChild(`${nodeRef.name}_begin`);
+        const end = nodeRef.node.getChild(`${nodeRef.name}_end`);
+        if (!begin || !end || end.to === end.from) return;
+        const inner = document.read(begin.to, end.from);
+        if (!inner.includes("\n") || inner.trim() !== "") return;
+        const range: Range = {
+          start: document.positionAt(begin.to),
+          end: document.positionAt(end.from),
+        };
+        pushIfInRange({
+          lineNumber: range.start.line + 1,
+          range,
+          oldText: inner,
+          newText: "",
+          type: "empty_block_compact",
+        });
+      },
+    });
     const BLOCK_OPENER_KEYWORDS = nodeNameSet(["LuauDoKeyword", "LuauThenKeyword"]);
+    const afterLineComment = (pos: number) => {
+      for (let n: SyntaxNode | null = tree.resolveInner(pos, -1); n; n = n.parent) {
+        if (/Comment$/.test(n.name)) {
+          return !/^--\[=*\[/.test(document.read(n.from, n.to));
+        }
+      }
+      return false;
+    };
+    const afterKeywordOrOperator = (from: number, to: number) => {
+      for (
+        let n: SyntaxNode | null = tree.resolveInner(from, -1);
+        n && n.to <= to;
+        n = n.parent
+      ) {
+        if (/(?:Keyword|Operator)$/.test(n.name)) return true;
+      }
+      return false;
+    };
     const LOOP_CONTENT_NAMES = nodeNameSet([
       "LuauSparkdownForLoop_content",
       "LuauSparkdownWhileLoop_content",
@@ -1538,10 +1392,6 @@ export const getFormatting = (
       enter: (nodeRef) => {
         if (!BLOCK_OPENER_KEYWORDS.has(nodeRef.name)) return;
         if (nodeRef.name === "LuauThenKeyword") {
-          // `then` is overloaded — `choose ... then ... end` uses
-          // it to open the RESULT clause, which must stay on its
-          // own line. Skip when the keyword sits inside
-          // ChooseThenClause.
           let walker = nodeRef.node.parent;
           let isChooseThen = false;
           while (walker) {
@@ -1562,27 +1412,23 @@ export const getFormatting = (
           if (isChooseThen) return;
         }
         const kwFrom = nodeRef.from;
-        // Find the START of the matching header keyword (`if` /
-        // `elseif` / `for` / `while` / `repeat`). We collapse all
-        // whitespace/newlines between header-start and this opener.
-        //
-        // For `then`: tree gives us the enclosing if/elseif block.
-        // For `do`: tree often doesn't (the loop's content ends at
-        // `$` so the DoBlock is parsed as a sibling). Fall back to
-        // a line-by-line scan looking for `for`/`while`/`repeat`.
         let headerStart: number | undefined;
         if (nodeRef.name === "LuauThenKeyword") {
-          // Walk up to enclosing IfBlock or ElseifBlock and use
-          // its begin's `.to` as the header-start.
           let walker = nodeRef.node.parent;
           while (walker) {
+            if (isExplicitRuleName(walker.name, "LuauTernaryExpression")) {
+              return;
+            }
             if (
               walker.name === "LuauSparkdownIfBlock" ||
+              walker.name === "LuauSparkdownElseifBlock"
+            ) {
+              return;
+            }
+            if (
               walker.name === "LuauIfBlock" ||
-              walker.name === "LuauSparkdownElseifBlock" ||
               walker.name === "LuauElseifBlock"
             ) {
-              // The begin of this block ends right after `if`/`elseif`.
               let c = walker.firstChild;
               while (c) {
                 if (c.name.endsWith("_begin")) {
@@ -1596,117 +1442,59 @@ export const getFormatting = (
             walker = walker.parent;
           }
         } else {
-          // LuauDoKeyword: walk up to LuauForLoop / LuauWhileLoop /
-          // LuauRepeatLoop (nested form) first.
-          let walker = nodeRef.node.parent;
-          while (walker) {
-            if (
-              walker.name === "LuauSparkdownForLoop" ||
-              walker.name === "LuauForLoop" ||
-              walker.name === "LuauSparkdownWhileLoop" ||
-              walker.name === "LuauWhileLoop" ||
-              walker.name === "LuauSparkdownRepeatLoop" ||
-              walker.name === "LuauRepeatLoop"
-            ) {
-              let c = walker.firstChild;
-              while (c) {
-                if (c.name.endsWith("_begin")) {
-                  headerStart = c.to;
-                  break;
-                }
-                c = c.nextSibling;
-              }
-              break;
-            }
-            walker = walker.parent;
+          let block = nodeRef.node.parent;
+          while (block && block.name !== "LuauDoBlock") {
+            if (!block.name.startsWith("LuauDoBlock_")) return;
+            block = block.parent;
           }
-          // Sibling fallback: walk back through lines looking for
-          // a header keyword (`for`/`while`/`repeat`). Skip blank
-          // lines and condition-continuation lines (no `=`, `;`,
-          // and not starting with another statement keyword). Bail
-          // out on any line that looks like a separate statement
-          // — that's our signal the `do` is bare and shouldn't
-          // join with the preceding line. Cap the search at 10
-          // lines so we don't reach into unrelated code if the
-          // user's header is broken.
-          if (headerStart == null) {
-            const kwLine = document.positionAt(kwFrom).line;
-            const STATEMENT_STARTERS = [
-              "local ",
-              "function ",
-              "define ",
-              "scene ",
-              "branch ",
-              "const ",
-              "store ",
-              "return ",
-              "if ",
-              "if",
-              "end",
-              "do",
-              "else",
-              "elseif ",
-              "elseif",
-            ];
-            for (let line = kwLine - 1; line >= 0 && line > kwLine - 10; line--) {
-              const text = document.getLineText(line);
-              const trimmed = text.trim();
-              if (trimmed === "") continue;
-              if (
-                trimmed.startsWith("for ") ||
-                trimmed.startsWith("while ") ||
-                trimmed.startsWith("repeat ") ||
-                trimmed === "for" ||
-                trimmed === "while" ||
-                trimmed === "repeat"
-              ) {
-                const lineStart = document.offsetAt({
-                  line,
-                  character: 0,
-                });
-                const kwIdx = text.search(/\S/);
-                const kwMatch = text
-                  .slice(kwIdx)
-                  .match(/^(for|while|repeat)\b/);
-                if (kwMatch) {
-                  headerStart = lineStart + kwIdx + kwMatch[0].length;
+          const content = block?.parent;
+          const loop = content?.parent;
+          const header =
+            loop?.name === "LuauWhileLoop"
+              ? {
+                  content: "LuauWhileLoop_content",
+                  condition: "LuauWhileCondition",
+                  begin: "LuauWhileLoop_begin",
                 }
-                break;
-              }
-              // If line clearly starts a separate statement (local,
-              // function, end, etc.), the `do` is bare.
-              if (
-                STATEMENT_STARTERS.some(
-                  (s) => trimmed === s.trim() || trimmed.startsWith(s),
-                )
-              ) {
-                break;
-              }
-              // Otherwise treat as a condition-continuation line
-              // and keep scanning back.
-            }
+              : loop?.name === "LuauForLoop"
+                ? {
+                    content: "LuauForLoop_content",
+                    condition: "LuauForCondition",
+                    begin: "LuauForLoop_begin",
+                  }
+                : undefined;
+          if (
+            !loop ||
+            !header ||
+            content?.name !== header.content ||
+            block?.prevSibling?.name !== header.condition
+          ) {
+            return;
           }
+          headerStart = loop.getChild(header.begin)?.to;
         }
         if (headerStart == null) return;
         if (headerStart >= kwFrom) return;
 
-        // Only join if there's actually a newline in the span (no
-        // need to rewrite single-line `if X then`).
         const between = document.read(headerStart, kwFrom);
         if (!between.includes("\n")) return;
 
-        // Collapse every WS-or-newline run to a single space. No
-        // trim — the outer slice already accounts for whatever
-        // boundary whitespace was actually present in the source,
-        // so collapsing in-place preserves single-line idempotency
-        // (`if cond then` round-trips identically).
-        const newText = between.replace(/\s+/g, " ");
+        const breaks: { from: number; to: number; newText: string }[] = [];
+        for (const run of between.matchAll(/\s+/g)) {
+          if (!run[0].includes("\n")) continue;
+          const from = headerStart + run.index;
+          const to = from + run[0].length;
+          if (insideNode(tree, from, LITERAL_NODE_REGEX)) continue;
+          if (afterLineComment(from)) return;
+          const spaced =
+            afterKeywordOrOperator(from, to) ||
+            ["..", "::"].includes(document.read(to, to + 2)) ||
+            insertsSeparatorSpace(from, to) ||
+            keepsJoiningSpace(from, to);
+          breaks.push({ from, to, newText: spaced ? " " : "" });
+        }
+        if (breaks.length === 0) return;
 
-        // Line-length budget. If collapsing the whole header would
-        // exceed the budget, keep it multi-line — the opener stays
-        // on its own line at header-level indent (see
-        // `isHeaderOpenerLine` in `computeBlockIndent` for the
-        // indent fix).
         const HEADER_LINE_BUDGET = 100;
         const headerKwLine = document.positionAt(headerStart).line;
         const headerLineStart = document.offsetAt({
@@ -1719,28 +1507,21 @@ export const getFormatting = (
           .replace(/\s+/g, " ");
         if (wouldBe.length > HEADER_LINE_BUDGET) return;
 
-        const range: Range = {
-          start: document.positionAt(headerStart),
-          end: document.positionAt(kwFrom),
-        };
-        pushIfInRange({
-          lineNumber: range.start.line + 1,
-          range,
-          oldText: document.getText(range),
-          newText,
-          type: "opener_join",
-        });
+        for (const { from, to, newText } of breaks) {
+          const range: Range = {
+            start: document.positionAt(from),
+            end: document.positionAt(to),
+          };
+          pushIfInRange({
+            lineNumber: range.start.line + 1,
+            range,
+            oldText: document.getText(range),
+            newText,
+            type: "opener_join",
+          });
+        }
       },
     });
-    // Quote normalization. Convert single-quoted Luau strings
-    // (`'foo'`) to double-quoted (`"foo"`) — prettier-style. Skip
-    // when the content contains a `"` already (would require
-    // re-escaping; keep the user's chosen form). Interpolated
-    // template strings (backticks) are NOT touched: they have
-    // different semantics (interpolation evaluation). Display-text
-    // quotes (`N: "hello"`) live as plain text in dialogue nodes,
-    // NOT as `LuauSingleQuotedString` / `LuauDoubleQuotedString`,
-    // so they're untouched too.
     tree.iterate({
       from: treeIterFrom,
       to: treeIterTo,
@@ -1757,23 +1538,12 @@ export const getFormatting = (
         }
         if (!beginNode || !contentNode || !endNode) return;
         const contentText = document.read(contentNode.from, contentNode.to);
-        // If the content contains a literal `"`, keep single-quoted
-        // form — converting would require escape rewrites which
-        // risk subtle semantic changes (raw `\` sequences, etc.).
-        if (contentText.includes('"')) return;
-        // Strip redundant `\'` escapes — single-quote doesn't need
-        // escaping inside a double-quoted string.
+        if (contentText.includes('"') || contentText.includes("{")) return;
         const newContent = contentText.split("\\'").join("'");
-        // Stop at the closing quote: the node also holds the whitespace
-        // after it, which belongs to the separator edits around the next
-        // operator (`'x' .. 'y'`), and replacing it here would drop them.
-        const quoteEnd =
-          document.read(endNode.from, endNode.from + 1) === "'"
-            ? endNode.from + 1
-            : endNode.from;
+        if (document.read(endNode.from, endNode.from + 1) !== "'") return;
         const range: Range = {
           start: document.positionAt(node.from),
-          end: document.positionAt(quoteEnd),
+          end: document.positionAt(endNode.from + 1),
         };
         pushIfInRange({
           lineNumber: range.start.line + 1,
@@ -1784,29 +1554,19 @@ export const getFormatting = (
         });
       },
     });
-    // Trailing-comma policy for multi-line `LuauTable` literals.
-    // Prettier-style: multi-line → add trailing comma after the last
-    // field; single-line → strip any trailing comma. Skips empty
-    // tables and tables that got rewritten by the alternator pass
-    // above (no `{` / `}` left).
     tree.iterate({
       from: treeIterFrom,
       to: treeIterTo,
       enter: (nodeRef) => {
         if (!isExplicitRuleName(nodeRef.name, "LuauTable")) return;
         const tableNode = nodeRef.node;
-        // Find content range. If begin/end aren't `{` / `}` in the
-        // source (e.g. inline alternator that we just rewrote),
-        // bail out.
         if (document.read(tableNode.from, tableNode.from + 1) !== "{") return;
         if (document.read(tableNode.to - 1, tableNode.to) !== "}") return;
         const contentFrom = tableNode.from + 1;
         const contentTo = tableNode.to - 1;
         const contentText = document.read(contentFrom, contentTo);
-        // Empty table — nothing to do.
         if (!contentText.trim()) return;
         const isMultiline = contentText.includes("\n");
-        // Locate the last non-whitespace position inside the content.
         let lastNonWs = contentText.length - 1;
         while (
           lastNonWs >= 0 &&
@@ -1821,12 +1581,6 @@ export const getFormatting = (
         const hasTrailingComma = contentText[lastNonWs] === ",";
         const lastNonWsOffset = contentFrom + lastNonWs;
         if (isMultiline && !hasTrailingComma) {
-          // Insert `,` immediately after the last field value AND
-          // absorb any trailing spaces/tabs through end-of-line so
-          // the trailing-whitespace trim pass can't fire on what
-          // we just produced (would non-idempotent: pass 1 leaves
-          // `0, `, pass 2 trims to `0,`). The range stretches to
-          // the next `\n` (or content end) and we emit just `,`.
           const insertFrom = lastNonWsOffset + 1;
           let insertTo = insertFrom;
           while (
@@ -1848,10 +1602,6 @@ export const getFormatting = (
             type: "trailing_comma_insert",
           });
         } else if (!isMultiline && hasTrailingComma) {
-          // Delete the trailing `,` plus the whitespace that was
-          // before AND after it inside the table braces — otherwise
-          // the surrounding whitespace gets normalized on a second
-          // pass (`b = 2 ` vs `b = 2`) and we lose idempotency.
           const commaIdx = lastNonWs;
           let leftBound = commaIdx;
           while (
@@ -1873,9 +1623,6 @@ export const getFormatting = (
             start: document.positionAt(contentFrom + leftBound),
             end: document.positionAt(contentFrom + rightBound),
           };
-          // A spaced one-line table keeps its space before the `}`
-          // (`{ 1, 2 }`): the deletion outranks the space the
-          // annotator forces there, so it writes that space itself.
           const reachesClose = contentFrom + rightBound === contentTo;
           const spaced =
             reachesClose &&
@@ -1907,18 +1654,7 @@ export const getFormatting = (
   };
 };
 
-// Edit-type precedence. When two overlapping edits can't merge,
-// the higher-precedence one wins. Adding a new edit type? Drop one
-// entry here and the conflict logic does the rest.
-//
-// Slots are spaced (10s) to leave room for future types without
-// renumbering. Equal precedence is fine — they'll fall to the
-// merge/adjacent-concat fallback.
 const PRECEDENCE: Record<string, number> = {
-  // Targeted character rewrites that nothing else should touch.
-  alternator_open: 100,
-  alternator_close: 100,
-  alternator_comma: 100,
   trailing_comma_insert: 100,
   trailing_comma_delete: 100,
   quote_normalize: 100,
@@ -1928,13 +1664,10 @@ const PRECEDENCE: Record<string, number> = {
   elseif_join: 110,
   elseif_drop_end: 110,
   choice_mark: 100,
-  // Structural line-level edits.
   blankline_insert: 100,
   blankline: 90,
   newline: 90,
-  // Whitespace normalization at the leading column.
   indent: 80,
-  // Mid-line whitespace.
   keyword_separator: 70,
   separator: 60,
   extra: 50,
@@ -1943,34 +1676,18 @@ const PRECEDENCE: Record<string, number> = {
 
 const precedence = (type: string) => PRECEDENCE[type] ?? 0;
 
-// Pairs that can merge their ranges into one edit (rather than one
-// winning and the other being dropped). The winner's `newText` is
-// kept; the loser's range is unioned in.
 const MERGEABLE: Set<string> = new Set([
-  // Same-type unions: two adjacent whitespace dispatches at the same
-  // boundary should fuse into one edit, not stay as two adjacent edits.
   "separator|separator",
   "extra|extra",
-  // Cross-type mergeables: when both edits target overlapping
-  // whitespace and their normalized intents are compatible.
   "keyword_separator|separator",
   "keyword_separator|keyword_separator",
   "separator|extra",
-  // A keyword's forced space replaces the extra whitespace after it
-  // (`with  (x)`) instead of being inserted beside it on every pass.
   "keyword_separator|extra",
 ]);
 
 const isMergeable = (a: string, b: string) =>
   MERGEABLE.has(`${a}|${b}`) || MERGEABLE.has(`${b}|${a}`);
 
-// Folds quote rewrites into already-resolved edits. An edit that only
-// touches a rewrite changes different characters (`'x' .. 'y'` rewrites
-// `'x'` and the space after it), so the two are joined into one edit,
-// since touching edits are not applied independently. An edit that
-// overlaps a rewrite gives way to it, as the rewrite outranks every
-// whitespace edit. Both lists are in document order, so one merge pass
-// folds them.
 const foldQuoteRewrites = (
   resolved: (TextEdit & { type: string })[],
   quotes: (TextEdit & { type: string })[],
@@ -1983,21 +1700,16 @@ const foldQuoteRewrites = (
     const q = structuredClone(quote);
     const from = start(q);
     const to = end(q);
-    // Everything that ends at or before the rewrite comes first.
     while (i < resolved.length && end(resolved[i]!) <= from) {
       result.push(resolved[i]!);
       i++;
     }
-    // An edit (or an earlier folded rewrite) ending where this one
-    // starts is joined in front of it.
     const last = result.at(-1);
     if (last && end(last) === from) {
       result.pop();
       q.newText = last.newText + q.newText;
       q.range.start = last.range.start;
     }
-    // Edits overlapping the rewrite give way to it; one starting where
-    // it ends is joined behind it.
     while (i < resolved.length && start(resolved[i]!) <= to) {
       const other = resolved[i]!;
       if (start(other) === to) {
@@ -2023,11 +1735,6 @@ export const resolveFormattingConflicts = (
   const start = (e: TextEdit) => document.offsetAt(e.range.start);
   const end = (e: TextEdit) => document.offsetAt(e.range.end);
 
-  // A quote rewrite (`'x'` → `"x"`) changes only the string's own
-  // characters, so it is folded in after the whitespace edits around it
-  // have been resolved against each other: folding it in first would
-  // join each of them to the rewrite, and two edits at one boundary
-  // (`'a'|'b'`) would both keep their space.
   if (edits.some((e) => e.type === "quote_normalize")) {
     const rest = resolveFormattingConflicts(
       edits.filter((e) => e.type !== "quote_normalize"),
@@ -2038,7 +1745,6 @@ export const resolveFormattingConflicts = (
     return foldQuoteRewrites(rest, quotes, start, end);
   }
 
-  // Union the prev edit's range with curr's, keeping prev's `newText`.
   const unionInto = (
     keep: TextEdit & { type: string },
     other: TextEdit & { type: string },
@@ -2051,55 +1757,45 @@ export const resolveFormattingConflicts = (
     const curr = structuredClone(edits[i])!;
     const prev = result.at(-1);
     if (!prev || end(prev) < start(curr)) {
-      // No overlap — just push. Touching edits (prev.end === curr.start)
-      // ARE treated as conflicts here: VS Code's edit applier won't
-      // accept adjacent non-overlapping ranges as independent edits,
-      // so we collapse them through the same precedence/merge logic
-      // below.
       result.push(curr);
       continue;
     }
 
-    // blankline + indent is special: deleting a blank line AND
-    // formatting the next line's indent should combine into ONE edit
-    // covering both spans, with the indent text appended (so the
-    // next line gets its leading whitespace right after the deletion).
-    // Skip the concat in trim-and-keep cases where the blank line
-    // itself was the body content (no text to indent).
     const blanklineIndentMerge =
       (prev.type === "blankline" && curr.type === "indent") ||
       (prev.type === "indent" && curr.type === "blankline");
     if (blanklineIndentMerge) {
       const blankline = prev.type === "blankline" ? prev : curr;
       const indent = prev.type === "indent" ? prev : curr;
-      // Use the indent edit's *content line* as the trim check: if
-      // that line has visible characters (or we're formatting-on-type
-      // and need to preserve indent at the cursor), concat the
-      // indent text after the blankline deletion. Otherwise the
-      // blank-line removal stands alone.
       const indentLineHasContent =
         document.getLineText(indent.range.start.line).trim() !== "";
       const shouldConcat = indentLineHasContent || formattingOnType;
       unionInto(prev, curr);
       if (shouldConcat) {
-        // The blankline edit deletes; the indent edit inserts WS.
-        // After unioning ranges, the deletion + insertion = blankline-deleted-then-indent.
         if (prev.type === "blankline") prev.newText += indent.newText;
         else prev.newText = blankline.newText + prev.newText;
       } else {
-        // Just the deletion. prev keeps its newText if it's the
-        // blankline; otherwise replace.
         if (prev.type === "indent") prev.newText = blankline.newText;
       }
-      // Force prev's type to whichever should dominate for downstream
-      // (immaterial after this — the edit is final).
       prev.type = "blankline";
       continue;
     }
 
+    const blanklineInsertIndent =
+      (prev.type === "blankline_insert" && curr.type === "indent") ||
+      (prev.type === "indent" && curr.type === "blankline_insert");
+    if (blanklineInsertIndent) {
+      const insert = prev.type === "blankline_insert" ? prev : curr;
+      const indent = prev.type === "indent" ? prev : curr;
+      if (start(insert) === start(indent) && end(insert) === start(insert)) {
+        prev.range = indent.range;
+        prev.newText = insert.newText + indent.newText;
+        prev.type = "blankline_insert";
+        continue;
+      }
+    }
+
     if (isMergeable(prev.type, curr.type)) {
-      // Mergeable overlap — keep whichever has higher precedence
-      // (its `newText` wins); union ranges.
       if (precedence(curr.type) > precedence(prev.type)) {
         unionInto(curr, prev);
         result.pop();
@@ -2110,8 +1806,6 @@ export const resolveFormattingConflicts = (
       continue;
     }
 
-    // Not mergeable — higher precedence wins, lower is dropped.
-    // (Ties: drop curr, keep prev — arbitrary but stable.)
     if (precedence(curr.type) > precedence(prev.type)) {
       result.pop();
       result.push(curr);
@@ -2121,12 +1815,6 @@ export const resolveFormattingConflicts = (
       continue;
     }
 
-    // Equal precedence, not mergeable, overlapping. Two cases:
-    //   - Pure deletions adjacent / overlapping: fuse the range, keep "".
-    //   - Touching (prev.end === curr.start) but otherwise unrelated:
-    //     fuse text into prev.
-    // Anything else is a real conflict the formatter has produced —
-    // log and drop curr to keep going.
     if (curr.newText === "" && prev.newText === "") {
       prev.range.end = curr.range.end;
       continue;
@@ -2183,11 +1871,5 @@ export const getDocumentFormattingEdits = (
   );
 
   const result = resolveFormattingConflicts(edits, document, formattingOnType);
-
-  // Post-pass: strip redundant `& ` prefixes from explicit statements
-  // inside function bodies. Runs after the whitespace formatter so
-  // the discard-strip's delete edits don't interact with whitespace
-  // edits on the same line — the formatter is done by this point.
-  const discardEdits = collectRedundantDiscardEdits(document, tree);
-  return [...(result ?? []), ...discardEdits];
+  return result ?? [];
 };

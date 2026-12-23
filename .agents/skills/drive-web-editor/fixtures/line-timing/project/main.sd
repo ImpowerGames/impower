@@ -1,0 +1,140 @@
+define character.iris {
+  name = "IRIS"
+}
+
+define character.toby {
+  name = "TOBY"
+}
+
+layout main {
+  stage {
+    backdrop { image }
+    cast {
+      template.actor { portrait #clear { image } }
+    }
+  }
+}
+
+screen textbox {
+  frame {
+    box { image }
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  speakername #clear { text }
+  dialogue #clear { text }
+}
+
+layout action in textbox {
+  action #clear { text }
+}
+
+define style.cast {
+  position = "absolute"
+  inset = 0
+}
+
+define style.actor {
+  position = "absolute"
+  top = "6%"
+  bottom = 0
+  left = "30%"
+  width = "40%"
+}
+
+define style.portrait {
+  position = "absolute"
+  inset = 0
+  opacity = 1
+  transition = "opacity 0.22s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+
+define style.textbox {
+  position = "absolute"
+  inset = 0
+  display = "flex"
+  flex_direction = "column"
+  justify_content = "flex-end"
+  align_items = "center"
+}
+
+define style.frame {
+  position = "relative"
+  width = "70%"
+  height = "240px"
+  margin_bottom = "36px"
+  color = "#1b1b1b"
+  transition = "layout 0.2s"
+  (@showing(action)) { width = "50%" }
+}
+
+define style.box {
+  position = "absolute"
+  inset = 0
+  image = "ui_box"
+  (@showing(action)) { image = "ui_box:shape.action" }
+}
+
+define style.speakername {
+  position = "absolute"
+  top = "44px"
+  left = "9%"
+  padding = 0
+  color = "#a4581c"
+  font_weight = 700
+}
+
+define style.dialogue {
+  position = "absolute"
+  top = "96px"
+  left = "9%"
+  right = "9%"
+  padding = 0
+}
+
+define style.action {
+  position = "absolute"
+  top = "84px"
+  left = "9%"
+  right = "9%"
+  padding = 0
+  font_style = "italic"
+}
+
+define morph.box_shape {
+  method = "match"
+  timing {
+    trigger = "change"
+    duration = 0.08
+  }
+}
+
+scene start
+  [[show backdrop street]]
+  IRIS:
+    [[iris]]
+    Follow me.
+
+  TOBY:
+    [[toby]]
+    Where to?
+
+  TOBY:
+    [[toby:face.smile]]
+    Is it far?
+
+  They slip out of the window.
+
+  The street is empty.
+
+  [[show backdrop garden]]
+  A garden opens behind the wall.
+
+  IRIS:
+    [[iris]]
+    Here we are.
+end

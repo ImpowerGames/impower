@@ -1,0 +1,62 @@
+sparkdown [0..45]
+ ├─ Scene [0..11]
+ │   ├─ Scene_begin [0..6]
+ │   │   ├─ Scene_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   └─ Scene_begin_c3 [5..6]
+ │   │       └─ RequiredWhitespace [5..6]: " "
+ │   ├─ Scene_content [6..11]
+ │   │   └─ SceneWithoutParametersDeclaration [6..11]
+ │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
+ │   │       │   └─ SceneDeclarationName [6..11]: "start"
+ │   │       └─ SceneWithoutParametersDeclaration_c2 11
+ │   └─ Scene_end 11
+ ├─ Newline [11..12]: "\n"
+ ├─ ImplicitAction [12..40]
+ │   ├─ ImplicitAction_begin [12..14]
+ │   │   └─ ImplicitAction_begin_c1 [12..14]
+ │   │       └─ OptionalWhitespace [12..14]: "  "
+ │   ├─ ImplicitAction_content [14..40]
+ │   │   └─ ActionLineEnd [14..40]
+ │   │       ├─ ActionLineEnd_begin 14
+ │   │       │   └─ ActionLineEnd_begin_c1 14
+ │   │       │       └─ OptionalWhitespace 14
+ │   │       ├─ ActionLineEnd_content [14..40]
+ │   │       │   └─ TextChunk [14..40]
+ │   │       │       ├─ TextChunk_begin 14
+ │   │       │       ├─ TextChunk_content [14..40]
+ │   │       │       │   ├─ Word [14..15]: "x"
+ │   │       │       │   ├─ Space [15..16]: " "
+ │   │       │       │   ├─ Punctuation [16..17]: "."
+ │   │       │       │   ├─ Punctuation [17..18]: "."
+ │   │       │       │   ├─ Space [18..19]: " "
+ │   │       │       │   ├─ Word [19..25]: "plural"
+ │   │       │       │   ├─ Punctuation [25..26]: "."
+ │   │       │       │   ├─ Word [26..34]: "category"
+ │   │       │       │   ├─ TextDirective [34..37]
+ │   │       │       │   │   ├─ TextDirective_c1 [34..35]
+ │   │       │       │   │   │   └─ TextDirectiveBeginMark [34..35]: "("
+ │   │       │       │   │   ├─ TextDirective_c2 35
+ │   │       │       │   │   ├─ TextDirective_c3 35
+ │   │       │       │   │   ├─ TextDirective_c4 35
+ │   │       │       │   │   ├─ TextDirective_c5 35
+ │   │       │       │   │   ├─ TextDirective_c6 35
+ │   │       │       │   │   ├─ TextDirective_c7 35
+ │   │       │       │   │   ├─ TextDirective_c8 [35..36]
+ │   │       │       │   │   │   └─ TextDirectiveBody [35..36]
+ │   │       │       │   │   │       └─ TextDirectiveBody_c1 [35..36]
+ │   │       │       │   │   │           └─ Word [35..36]: "n"
+ │   │       │       │   │   └─ TextDirective_c9 [36..37]
+ │   │       │       │   │       └─ TextDirectiveEndMark [36..37]: ")"
+ │   │       │       │   └─ Glue [37..40]
+ │   │       │       │       ├─ Glue_c1 [37..38]
+ │   │       │       │       │   └─ Whitespace [37..38]: " "
+ │   │       │       │       └─ Glue_c2 [38..40]: ".."
+ │   │       │       └─ TextChunk_end 40
+ │   │       └─ ActionLineEnd_end 40
+ │   └─ ImplicitAction_end 40
+ ├─ Newline [40..41]: "\n"
+ ├─ LuauEndKeyword [41..44]: "end"
+ └─ Newline [44..45]: "\n"

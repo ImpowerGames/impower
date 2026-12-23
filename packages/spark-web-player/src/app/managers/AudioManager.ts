@@ -1,27 +1,33 @@
+import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import AudioMixer from "../../../../spark-dom/src/classes/AudioMixer";
 import AudioPlayer from "../../../../spark-dom/src/classes/AudioPlayer";
 import AudioProbe from "./AudioProbe";
+import { ConfigureAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ConfigureAssetsMessage";
 import { SynthBuffer } from "../../../../spark-engine/src/game/modules/audio/classes/helpers/SynthBuffer";
+import { AudioReleasedMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/AudioReleasedMessage";
+import { AudioSampleRateMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/AudioSampleRateMessage";
 import { ConfigureAudioMixerMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/ConfigureAudioMixerMessage";
 import { LoadAudioPlayerMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/LoadAudioPlayerMessage";
-import { UpdateAudioPlayersMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/UpdateAudioPlayersMessage";
+import { BatchAudioPlayersMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/BatchAudioPlayersMessage";
 import type { AudioPlayerUpdate } from "../../../../spark-engine/src/game/modules/audio/types/AudioPlayerUpdate";
 import type { ConfigureAudioMixerParams } from "../../../../spark-engine/src/game/modules/audio/types/ConfigureAudioMixerParams";
 import type { LoadAudioPlayerParams } from "../../../../spark-engine/src/game/modules/audio/types/LoadAudioPlayerParams";
 import type { Midi } from "../../../../spark-engine/src/game/modules/audio/types/Midi";
 import type { ToneSequence } from "../../../../spark-engine/src/game/modules/audio/types/ToneSequence";
-import type { UpdateAudioPlayersParams } from "../../../../spark-engine/src/game/modules/audio/types/UpdateAudioPlayersParams";
+import type { BatchAudioPlayersParams } from "../../../../spark-engine/src/game/modules/audio/types/BatchAudioPlayersParams";
 import { convertMidiToToneSequences } from "../../../../spark-engine/src/game/modules/audio/utils/convertMidiToToneSequences";
 import { parseMidi } from "../../../../spark-engine/src/game/modules/audio/utils/parseMidi";
 import { Manager } from "../Manager";
+import { markAudioStarted } from "../utils/AudioStartMarks";
+import { decodeAudioBytes } from "../utils/decodeAudioBytes";
+
+export interface LiveClip {
+  startedAt: number;
+  ended: Promise<unknown>;
+}
 
 export default class AudioManager extends Manager {
-  /**
-   * This audio context may not be allowed to run,
-   * but it can still be used for things like decoding and creating buffers
-   * or checking output latency
-   */
   protected _unsafeAudioContext?: AudioContext;
   protected get unsafeAudioContext() {
     if (!this._unsafeAudioContext) {
@@ -30,41 +36,33 @@ export default class AudioManager extends Manager {
     return this._unsafeAudioContext!;
   }
 
-  /** Keys of players built from synth data. A synth buffer is generated per
-   *  line with a tone suffix in its key, so nothing ever asks for it again:
-   *  its player is dropped as soon as its sound has ended, or every line
-   *  leaks one buffer. File-backed buffers live in the shared asset cache. */
   protected _synthKeys = new Set<string>();
 
   protected _audioMixers = new Map<string, AudioMixer>();
 
   protected _audioChannels = new Map<string, Map<string, AudioPlayer>>();
 
-  /**
-   * Measures what each mixer is actually outputting (#273). Audio is the one
-   * part of the engine that otherwise can only be checked by listening to it,
-   * which is how #268 -- every authored character voice silent -- went
-   * unnoticed. Started on demand; it costs nothing until someone asks.
-   */
-  protected _audioProbe = new AudioProbe(() => this._audioMixers.entries());
+  protected _audioProbe = new AudioProbe((): [string, AudioMixer][] => [
+    ...this._audioMixers.entries(),
+    ...(this._output ? [["$output", this._output] as [string, AudioMixer]] : []),
+  ]);
   get audioProbe() {
     return this._audioProbe;
   }
 
   override async onInit(): Promise<void> {
     this.exposeAudioProbe();
+    this.reportSampleRate();
   }
 
-  /**
-   * Publishes the probe as `window.__audioProbe()` (#273).
-   *
-   * Deliberately a plain global rather than something behind the debugging
-   * toggle: the whole point is that anyone -- a developer at a console, or an
-   * agent that cannot hear -- can ask "is this making a sound?" in one call,
-   * without first having to find and enable a setting. It starts the sampler
-   * on first use, so it costs nothing until asked.
-   */
-  /** The exact function this manager published, so it can tell its own apart. */
+  protected reportSampleRate() {
+    const sampleRate =
+      this.app.audioContext?.sampleRate ?? this.app.audioClock?.sampleRate;
+    if (sampleRate) {
+      this.app.emit(AudioSampleRateMessage.type.notification({ sampleRate }));
+    }
+  }
+
   protected _exposedProbe?: () => unknown;
 
   protected exposeAudioProbe(): void {
@@ -76,8 +74,6 @@ export default class AudioManager extends Manager {
         this._audioProbe.start();
       }
       return {
-        // Null means the game has no audio graph yet, which is a different
-        // problem from "the graph is silent" and worth telling apart.
         audioContext: this.app.audioContext ? this.app.audioContext.state : null,
         mixers: this._audioProbe.sample(),
       };
@@ -87,11 +83,6 @@ export default class AudioManager extends Manager {
 
   override onDispose() {
     this._audioProbe.stop();
-    // Only retract our own. The controller replaces the Application after a
-    // detach and for each PLAY, and an application a detach overtook while it
-    // was built is disposed of after its replacement has published its probe:
-    // deleting unconditionally would then wipe a live probe and leave
-    // `window.__audioProbe` undefined for the rest of the session.
     if (
       typeof window !== "undefined" &&
       (window as any).__audioProbe === this._exposedProbe
@@ -99,6 +90,11 @@ export default class AudioManager extends Manager {
       delete (window as any).__audioProbe;
     }
     this._audioMixers.clear();
+    this._output = undefined;
+    this._mixerGains.clear();
+    this._waitingMovies.clear();
+    this._heldMovies.clear();
+    this._pendingPlayers.clear();
     this._synthKeys.clear();
     for (const c of this._audioChannels.values()) {
       for (const p of c.values()) {
@@ -111,13 +107,18 @@ export default class AudioManager extends Manager {
   protected async loadAudioBuffer(
     params: LoadAudioPlayerParams,
   ): Promise<AudioBuffer> {
-    // An audio context can be used to decode and create buffers,
-    // even if it is not allowed to start running yet
     const audioContext = this.app.audioContext || this.unsafeAudioContext;
     if (params.src) {
       const response = await fetch(params.src);
-      const buffer = await response.arrayBuffer();
-      const audioBuffer = await audioContext.decodeAudioData(buffer);
+      return decodeAudioBytes(audioContext, await response.arrayBuffer());
+    }
+    if (params.samples && params.sampleRate) {
+      const audioBuffer = audioContext.createBuffer(
+        1,
+        Math.max(1, params.samples.length),
+        params.sampleRate,
+      );
+      audioBuffer.copyToChannel(params.samples, 0);
       return audioBuffer;
     }
     if (params.synth && params.tones) {
@@ -131,9 +132,6 @@ export default class AudioManager extends Manager {
         synthBuffer.soundBuffer.length,
         audioContext.sampleRate,
       );
-      // `soundBuffer` is a bare `Float32Array` (TS 5.7+ widens this to
-      // `Float32Array<ArrayBufferLike>`), but `copyToChannel` wants the
-      // `<ArrayBuffer>` form; the runtime buffer is always a plain ArrayBuffer.
       audioBuffer.copyToChannel(
         synthBuffer.soundBuffer as Float32Array<ArrayBuffer>,
         0,
@@ -143,14 +141,10 @@ export default class AudioManager extends Manager {
     return audioContext.createBuffer(1, 1, audioContext.sampleRate);
   }
 
-  /** Decode (or synthesize) the buffer for these parameters. The asset cache
-   *  calls this to make audio resident ahead of need. */
   decodeAudioBuffer(params: LoadAudioPlayerParams): Promise<AudioBuffer> {
     return this.loadAudioBuffer(params);
   }
 
-  /** Keys of every player currently making sound: what the cache must keep
-   *  whatever else it evicts. */
   playingKeys(): string[] {
     const keys: string[] = [];
     for (const channel of this._audioChannels.values()) {
@@ -163,28 +157,128 @@ export default class AudioManager extends Manager {
     return keys;
   }
 
+  liveClips(channel: string): LiveClip[] {
+    const context = this.app.audioContext;
+    const players = this._audioChannels.get(channel);
+    if (!context || context.state !== "running" || !players) {
+      return [];
+    }
+    const now = context.currentTime;
+    return [...players.values()].flatMap((player) =>
+      player.instances
+        .filter((instance) => instance.stoppedAt == null || instance.stoppedAt > now)
+        .map(({ startedAt, ended }) => ({ startedAt, ended })),
+    );
+  }
+
+  protected _clipStartListeners = new Map<string, Set<(clip: LiveClip) => void>>();
+
+  onClipStart(channel: string, listener: (clip: LiveClip) => void): () => void {
+    let listeners = this._clipStartListeners.get(channel);
+    if (!listeners) {
+      listeners = new Set();
+      this._clipStartListeners.set(channel, listeners);
+    }
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }
+
+  protected clipStarted(
+    channel: string | undefined,
+    instance: AudioPlayer["instances"][number],
+  ) {
+    const context = this.app.audioContext;
+    const listeners = channel ? this._clipStartListeners.get(channel) : undefined;
+    if (!context || context.state !== "running" || !listeners?.size) {
+      return;
+    }
+    const clip = { startedAt: instance.startedAt, ended: instance.ended };
+    for (const listener of [...listeners]) {
+      listener(clip);
+    }
+  }
+
   protected async getAudioBuffer(
     params: LoadAudioPlayerParams,
   ): Promise<AudioBuffer> {
     if (params.synth && params.tones) {
-      // Never cached; see `_synthKeys`.
       return this.loadAudioBuffer(params);
     }
     const cache = this.app.assets?.cache;
     if (!cache || !params.src) {
       return this.loadAudioBuffer(params);
     }
-    const resident = cache.getAudio(params.key);
+    const resident = cache.getAudio(params.key, params.src);
     if (resident) {
       return resident;
     }
-    // Through the cache, so a buffer decoded for playback is the one a later
-    // preload finds resident, and the reverse. The player's own pin lasts
-    // only until the buffer is in hand; from then on "playing" keeps it.
     const pin = `play:${params.key}`;
+    const overdue =
+      this._beatTimeout > 0
+        ? setTimeout(() => cache.giveUp(pin), this._beatTimeout * 1000)
+        : undefined;
     await cache.request([{ kind: "audio", params }], 0, pin);
+    clearTimeout(overdue);
+    await cache.whenLoaded(params.key);
     cache.release([pin], false);
-    return cache.getAudio(params.key) ?? this.loadAudioBuffer(params);
+    return (
+      cache.getAudio(params.key, params.src) ?? this.loadAudioBuffer(params)
+    );
+  }
+
+  protected _beatTimeout = 0;
+
+  protected _mixerGains = new Map<string, number>();
+
+  protected _output?: AudioMixer;
+
+  protected _outputOpen = !this.app.previewing;
+
+  protected _playsAudio = false;
+  private _newSourcesHeld = false;
+
+  setPlaysAudio(plays: boolean): void {
+    this._playsAudio = plays;
+  }
+
+  setOutputOpen(open: boolean): void {
+    const context = this.app.audioContext;
+    if (open && !this._outputOpen && this.app.previewing && context) {
+      const now = context.currentTime;
+      for (const channel of this._audioChannels.values()) {
+        for (const player of channel.values()) {
+          player.finishDueStops(now);
+        }
+      }
+    }
+    this._outputOpen = open;
+    if (this._output) {
+      this._output.gain = open ? 1 : 0;
+    }
+  }
+
+  setNewSourcesHeld(held: boolean): void {
+    if (held === this._newSourcesHeld) return;
+    this._newSourcesHeld = held;
+    for (const channel of this._audioChannels.values()) {
+      for (const player of channel.values()) {
+        player.setNewSourcesHeld(held);
+      }
+    }
+    if (!held) {
+      this._heldMovies.clear();
+      this.routeWaitingMovies();
+    }
+  }
+
+  protected getOutput(audioContext: AudioContext): AudioMixer {
+    if (!this._output) {
+      this._output = new AudioMixer(audioContext);
+      this._output.gain = this._outputOpen ? 1 : 0;
+    }
+    return this._output;
   }
 
   protected getAudioMixer(
@@ -198,18 +292,14 @@ export default class AudioManager extends Manager {
     if (this.app.audioContext) {
       const destination =
         mixer === "main"
-          ? this.app.audioContext.destination
-          : this.getAudioMixer("main", gain)?.volumeNode;
+          ? this.getOutput(this.app.audioContext).volumeNode
+          : this.getAudioMixer("main")?.volumeNode;
       const audioMixer = new AudioMixer(this.app.audioContext, destination);
-      if (gain != null) {
-        audioMixer.gain = gain;
+      const initialGain = this._mixerGains.get(mixer) ?? gain;
+      if (initialGain != null) {
+        audioMixer.gain = initialGain;
       }
       this._audioMixers.set(mixer, audioMixer);
-      // Begin sampling as soon as there is an audio graph at all. Starting it
-      // lazily on the first `__audioProbe()` call would be too late to be
-      // useful: by the time anyone thinks to ask whether a line beeped, the
-      // beep is over, and `lastNonSilentAt` -- the field that exists to answer
-      // exactly that -- would still read null.
       this._audioProbe.start();
       return audioMixer;
     }
@@ -226,8 +316,6 @@ export default class AudioManager extends Manager {
     return audioChannel;
   }
 
-  /** Drop a synth player once its sound has ended: its buffer was generated
-   *  for this one line and nothing will ask for it again. */
   protected pruneWhenDone(channel: string, key: string, player: AudioPlayer) {
     if (!this._synthKeys.has(key)) {
       return;
@@ -245,8 +333,16 @@ export default class AudioManager extends Manager {
         audioChannel.delete(key);
         this._synthKeys.delete(key);
         player.dispose();
+        this.app.emit(AudioReleasedMessage.type.notification({ channel, key }));
       }
     });
+  }
+
+  protected holds(params: LoadAudioPlayerParams): boolean {
+    return (
+      this.getAudioChannel(params.channel).has(params.key) ||
+      this._pendingPlayers.has(`${params.channel}/${params.key}`)
+    );
   }
 
   protected async getAudioPlayer(
@@ -256,37 +352,62 @@ export default class AudioManager extends Manager {
     if (audioChannel.get(params.key)) {
       return audioChannel.get(params.key)!;
     }
+    if (
+      params.synth &&
+      this._pendingPlayers.has(`${params.channel}/${params.key}`)
+    ) {
+      return undefined;
+    }
     const audioBuffer = await this.getAudioBuffer(params);
     if (audioChannel.get(params.key)) {
       return audioChannel.get(params.key)!;
     }
-    // The engine resolves which mixer the channel plays through and the gain
-    // it starts at, and sends both with the load.
-    const mixerName = params.mixer || params.channel || "sound";
-    const audioMixer = this.getAudioMixer(mixerName, params.mixerGain ?? 1);
-    if (audioBuffer && this.app.audioContext) {
-      const audioPlayer = new AudioPlayer(audioBuffer, this.app.audioContext, {
-        volume: params.volume,
-        cues: params.cues,
-        loop: params.loop,
-        loopStart: params.loopStart,
-        loopEnd: params.loopEnd,
-        destination: audioMixer?.volumeNode,
-      });
-      audioChannel.set(params.key, audioPlayer);
-      if (params.synth && params.tones) {
-        this._synthKeys.add(params.key);
-      }
-      return audioPlayer;
+    if (!audioBuffer) {
+      return undefined;
     }
-    return undefined;
+    if (!this.app.audioContext) {
+      this._pendingPlayers.set(`${params.channel}/${params.key}`, {
+        params,
+        audioBuffer,
+      });
+      return undefined;
+    }
+    return this.createAudioPlayer(params, audioBuffer, this.app.audioContext);
   }
 
-  /**
-   * Applies `update` `after` seconds past `startTime`. An update whose moment
-   * has already passed by `currentTime` happens at once, and a sound it starts
-   * starts that far in, so it stays in step with the rest of its beat.
-   */
+  protected _pendingPlayers = new Map<
+    string,
+    { params: LoadAudioPlayerParams; audioBuffer: AudioBuffer }
+  >();
+
+  protected createAudioPlayer(
+    params: LoadAudioPlayerParams,
+    audioBuffer: AudioBuffer,
+    audioContext: AudioContext,
+  ): AudioPlayer {
+    const audioChannel = this.getAudioChannel(params.channel);
+    const existing = audioChannel.get(params.key);
+    if (existing) {
+      return existing;
+    }
+    const mixerName = params.mixer || params.channel;
+    const audioMixer = this.getAudioMixer(mixerName, params.mixerGain ?? 1);
+    const audioPlayer = new AudioPlayer(audioBuffer, audioContext, {
+      volume: params.volume,
+      cues: params.cues,
+      loop: params.loop,
+      loopStart: params.loopStart,
+      loopEnd: params.loopEnd,
+      destination: audioMixer?.volumeNode,
+    });
+    audioPlayer.setNewSourcesHeld(this._newSourcesHeld);
+    audioChannel.set(params.key, audioPlayer);
+    if (params.synth && params.tones) {
+      this._synthKeys.add(params.key);
+    }
+    return audioPlayer;
+  }
+
   protected async updateAudioPlayer(
     audioPlayer: AudioPlayer,
     update: AudioPlayerUpdate,
@@ -301,10 +422,6 @@ export default class AudioManager extends Manager {
     const when = update.now ? due : audioPlayer.getNextCueTime(due);
     const over = update.over;
     const gain = update.to;
-    // A start that plays when it is due, rather than at a later cue, is that
-    // far into its sound. A looping player's cue rebuilds the due time from
-    // its own arithmetic, so "when it is due" allows a microsecond, far less
-    // than one sample.
     const playsWhenDue = when - due < 1e-6;
     const at =
       lateness > 0 && playsWhenDue ? (update.at ?? 0) + lateness : update.at;
@@ -312,7 +429,19 @@ export default class AudioManager extends Manager {
       audioPlayer.loop = update.loop;
     }
     if (update.control === "start") {
-      audioPlayer.start(when, over, gain, at);
+      if (this.app.previewing && !this._playsAudio) {
+        return;
+      }
+      const instance = audioPlayer.start(when, over, gain, at);
+      if (this._playersPaused && this.app.previewing) {
+        audioPlayer.pause(currentTime);
+      } else if (channel && key && !this._synthKeys.has(key)) {
+        markAudioStarted(
+          `${channel}:${key}`,
+          (instance.startedAt - currentTime) * 1000,
+        );
+      }
+      this.clipStarted(channel, instance);
       if (channel && key) {
         this.pruneWhenDone(channel, key, audioPlayer);
       }
@@ -325,7 +454,118 @@ export default class AudioManager extends Manager {
     }
   }
 
+  protected _waitingMovies = new Map<
+    HTMLMediaElement,
+    { mixer: string; mixerGain: number }
+  >();
+  private _heldMovies = new Set<HTMLMediaElement>();
+  private _confirmedMovies = new WeakSet<HTMLMediaElement>();
+  private _retiredMovies = new WeakSet<HTMLMediaElement>();
+
+  confirmPreviewMovie(video: HTMLMediaElement) {
+    this._confirmedMovies.add(video);
+    this._heldMovies.delete(video);
+  }
+
+  discardHeldMovies() {
+    for (const video of this._heldMovies) {
+      this._waitingMovies.delete(video);
+      this._retiredMovies.add(video);
+    }
+    this._heldMovies.clear();
+  }
+
+  connectMovie(video: HTMLMediaElement, mixer: string, mixerGain: number) {
+    if (this.routeMovie(video, mixer, mixerGain)) {
+      if ((video as any).__sdUnrouted) {
+        delete (video as any).__sdUnrouted;
+        video.muted = false;
+      }
+    } else if (this.app.previewing && !video.muted) {
+      (video as any).__sdUnrouted = true;
+      video.muted = true;
+    }
+  }
+
+  protected routeMovie(
+    video: HTMLMediaElement,
+    mixer: string,
+    mixerGain: number,
+  ): boolean {
+    if (this._retiredMovies.has(video)) return false;
+    if (this._newSourcesHeld && !this._confirmedMovies.has(video) && !(video as any).__sdAudioTarget &&
+        (!this._waitingMovies.has(video) || this._heldMovies.has(video))) {
+      this._heldMovies.add(video);
+      this._waitingMovies.set(video, { mixer, mixerGain });
+      return false;
+    }
+    const audioContext = this.app.audioContext;
+    if (!audioContext) {
+      this._waitingMovies.set(video, { mixer, mixerGain });
+      return false;
+    }
+    this._waitingMovies.delete(video);
+    const audioMixer = this.getAudioMixer(mixer, mixerGain);
+    if (!audioMixer) {
+      return false;
+    }
+    let source = (video as any).__sdAudioSource as
+      | MediaElementAudioSourceNode
+      | undefined;
+    if (source && source.context !== audioContext) {
+      return false;
+    }
+    if (!source) {
+      source = audioContext.createMediaElementSource(video);
+      (video as any).__sdAudioSource = source;
+    }
+    if ((video as any).__sdAudioTarget !== audioMixer.volumeNode) {
+      source.disconnect();
+      source.connect(audioMixer.volumeNode);
+      (video as any).__sdAudioTarget = audioMixer.volumeNode;
+    }
+    return true;
+  }
+
+  disconnectMovie(video: HTMLMediaElement) {
+    this._waitingMovies.delete(video);
+    this._heldMovies.delete(video);
+    this._confirmedMovies.delete(video);
+    this._retiredMovies.delete(video);
+    delete (video as any).__sdUnrouted;
+    ((video as any).__sdAudioSource as AudioNode | undefined)?.disconnect();
+    delete (video as any).__sdAudioTarget;
+  }
+
+  onAudioContextRunning() {
+    this.reportSampleRate();
+    const audioContext = this.app.audioContext;
+    if (audioContext) {
+      const pending = [...this._pendingPlayers.values()];
+      this._pendingPlayers.clear();
+      for (const { params, audioBuffer } of pending) {
+        this.createAudioPlayer(params, audioBuffer, audioContext);
+      }
+      for (const [mixer, gain] of this._mixerGains) {
+        this.getAudioMixer(mixer, gain);
+      }
+    }
+    this.routeWaitingMovies();
+  }
+
+  private routeWaitingMovies() {
+    for (const [video, { mixer, mixerGain }] of this._waitingMovies) {
+      if (video.isConnected) {
+        this.connectMovie(video, mixer, mixerGain);
+      } else {
+        this._waitingMovies.delete(video);
+        this._heldMovies.delete(video);
+      }
+    }
+  }
+
   protected async onConfigureAudioMixer(params: ConfigureAudioMixerParams) {
+    this._mixerGains.set(params.mixer, params.gain);
     const mixer = this.getAudioMixer(params.mixer, params.gain);
     if (mixer) {
       mixer.gain = params.gain;
@@ -336,11 +576,9 @@ export default class AudioManager extends Manager {
     return this.getAudioPlayer(params);
   }
 
-  protected async onUpdateAudioPlayers(params: UpdateAudioPlayersParams) {
+  protected async onBatchAudioPlayers(params: BatchAudioPlayersParams) {
     if (this.app.audioContext) {
       let currentTime = this.app.audioContext.currentTime;
-      // A beat's updates count from the beat's start time, which may already
-      // have passed; updates that follow a queue count from when it ends.
       let startTime =
         (params.time != null
           ? this.app.audioClock.toContextTime(params.time)
@@ -390,9 +628,6 @@ export default class AudioManager extends Manager {
                     instance.queueCreatedAt !== queueCreatedAt,
                 )
               ) {
-                // An instance was forcedly stopped, disposed, or interrupted by a new queue
-                // (instead of naturally finishing).
-                // So, skip the remaining queued updates
                 break;
               }
               currentTime = this.app.audioContext.currentTime;
@@ -404,18 +639,18 @@ export default class AudioManager extends Manager {
     }
   }
 
-  override onSkip(seconds: number): void {
-    if (this.app.audioContext) {
-      const scheduledTime = this.app.audioContext.currentTime;
-      for (const c of this._audioChannels.values()) {
-        for (const p of c.values()) {
-          p.step(scheduledTime, seconds);
-        }
-      }
-    }
+  override onPause(): void {
+    this.pausePlayers();
   }
 
-  override onPause(): void {
+  override onUnpause(): void {
+    this.unpausePlayers();
+  }
+
+  protected _playersPaused = false;
+
+  pausePlayers(): void {
+    this._playersPaused = true;
     if (this.app.audioContext) {
       const scheduledTime = this.app.audioContext.currentTime;
       for (const c of this._audioChannels.values()) {
@@ -426,7 +661,8 @@ export default class AudioManager extends Manager {
     }
   }
 
-  override onUnpause(): void {
+  unpausePlayers(): void {
+    this._playersPaused = false;
     if (this.app.audioContext) {
       const scheduledTime = this.app.audioContext.currentTime;
       for (const c of this._audioChannels.values()) {
@@ -443,8 +679,8 @@ export default class AudioManager extends Manager {
     return this.onLoadAudioPlayer(params);
   }
 
-  updateAudioPlayers(params: UpdateAudioPlayersParams): Promise<void> {
-    return this.onUpdateAudioPlayers(params);
+  batchAudioPlayers(params: BatchAudioPlayersParams): Promise<void> {
+    return this.onBatchAudioPlayers(params);
   }
 
   parseMidi(arrayBuffer: ArrayBuffer): Midi {
@@ -458,18 +694,31 @@ export default class AudioManager extends Manager {
     );
   }
 
+  override onReceiveNotification(msg: NotificationMessage): void {
+    if (ConfigureAssetsMessage.type.isNotification(msg)) {
+      this._beatTimeout = msg.params.beatTimeout;
+    }
+  }
+
   override async onReceiveRequest(msg: RequestMessage) {
     if (ConfigureAudioMixerMessage.type.isRequest(msg)) {
       await this.onConfigureAudioMixer(msg.params);
       return ConfigureAudioMixerMessage.type.result(msg.params);
     }
     if (LoadAudioPlayerMessage.type.isRequest(msg)) {
+      const { samples, ...loaded } = msg.params;
+      if (msg.params.held && !this.holds(msg.params)) {
+        return LoadAudioPlayerMessage.type.result({
+          ...loaded,
+          needsSamples: true,
+        });
+      }
       await this.onLoadAudioPlayer(msg.params);
-      return LoadAudioPlayerMessage.type.result(msg.params);
+      return LoadAudioPlayerMessage.type.result(loaded);
     }
-    if (UpdateAudioPlayersMessage.type.isRequest(msg)) {
-      await this.onUpdateAudioPlayers(msg.params);
-      return UpdateAudioPlayersMessage.type.result(msg.params);
+    if (BatchAudioPlayersMessage.type.isRequest(msg)) {
+      await this.onBatchAudioPlayers(msg.params);
+      return BatchAudioPlayersMessage.type.result(msg.params);
     }
     return undefined;
   }

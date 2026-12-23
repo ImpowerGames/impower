@@ -1,0 +1,7 @@
+store x = 5
+scene start
+  & x += one()
+  done
+end
+
+function one() return 1 end

@@ -1,0 +1,3 @@
+scene start
+  & opts.color = "red"
+end

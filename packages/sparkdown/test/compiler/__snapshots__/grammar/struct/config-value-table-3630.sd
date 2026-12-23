@@ -1,0 +1,10 @@
+define animation.table_form {
+  timing = { duration = "0.3s", easing = "cubic-bezier(0.4, 0, 0.2, 1)" }
+  keyframes = { { opacity = "0" }, { opacity = "1" } }
+}
+define style.list {
+  margins { "4px", "8px" }
+}
+define character.hero {
+  stats = { speed = "0.3s" }
+}

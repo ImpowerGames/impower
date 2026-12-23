@@ -1,0 +1,27 @@
+{
+  "content": [
+    {
+      "type": "Knot",
+      "name": "start",
+      "args": [],
+      "isFunction": false
+    }
+  ]
+}
+
+{
+  "content": [
+    {
+      "type": "Weave",
+      "content": [
+        {
+          "type": "Gather",
+          "name": "afterEnding",
+          "depth": 0
+        }
+      ]
+    }
+  ]
+}
+
+{}

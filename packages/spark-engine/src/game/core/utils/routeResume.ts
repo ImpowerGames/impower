@@ -1,76 +1,169 @@
-import type { ProgramChangeSummary } from "@impower/sparkdown/src/compiler/types/ProgramChangeSummary";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import type { RouteStep } from "@impower/sparkdown/src/compiler/utils/planRoute";
-import { pathLocation } from "@impower/sparkdown/src/compiler/utils/pathLocationTable";
+import type { ProgramChangeSummary } from "@impower/sparkdown/src/compiler/types";
+import type {
+  LevelZeroWork,
+  RouteStep,
+} from "@impower/sparkdown/src/route";
+import type {
+  ChunkPosition,
+  ProgramRoot,
+} from "@impower/sparkdown/src/program/ProgramRoot";
+import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
 
-/**
- * How much of a route planned in one program still describes the next one.
- *
- * The answer is a count of leading steps, because what a caller needs from it
- * is a prefix: a checkpoint records the whole story so far, so it may only be
- * resumed from while EVERYTHING before it is still what it was. One changed
- * statement anywhere earlier invalidates every checkpoint after it, however far
- * down the route they sit.
- *
- * A step survives two questions. First, does its path still point where it
- * pointed — an edit that lowers to more or fewer runtime objects renumbers the
- * index-addressed paths after it, so a path above the edit can come to name
- * different content, and a checkpoint records visit counts and a callstack by
- * path. Second, was the text it came from left alone: its recorded line has to
- * be above the first line its script changed at, because an edit that replaces
- * a word with another of the same length moves no path at all.
- *
- * Nothing is reusable unless the summary both claims to be confined and is
- * measured against the very program this route was replayed in. The second is
- * not a formality: a compile that produced no route of its own leaves the route
- * a program older than the one the next summary compares with, and the
- * positions in it would then be read against text they never described.
- */
-export const validRoutePrefixLength = (
+export const validAddressPrefixLength = (
   steps: ReadonlyArray<RouteStep>,
-  program: SparkProgram,
+  before: ProgramRoot | undefined,
+  after: ProgramRoot,
   changes: ProgramChangeSummary | undefined,
   routedChangeId: number | undefined,
 ): number => {
-  if (!changes?.confined) {
+  const chunks = changes?.chunks;
+  if (!chunks || !before || chunks.initializers) {
     return 0;
   }
   if (routedChangeId == null || changes.since !== routedChangeId) {
     return 0;
   }
-  const locations = program.pathLocations;
-  const changedFrom = changes.changedFrom;
-  for (let i = 0; i < steps.length; i += 1) {
-    const step = steps[i]!;
-    if (!step.stamped) {
-      // A step the replay never reached, so nothing is known about where it
-      // pointed. Everything from here on is a guess.
-      return i;
+  const places = new Map<
+    number,
+    { was: ChunkPosition | undefined; now: ChunkPosition | undefined }
+  >();
+  const placeOf = (id: number) => {
+    let place = places.get(id);
+    if (!place) {
+      place = { was: before.position(id), now: after.position(id) };
+      places.set(id, place);
     }
-    const was = step.location;
-    const now = pathLocation(locations, step.path);
-    if (was == null || now == null) {
-      if (was !== now) {
-        return i;
-      }
+    return place;
+  };
+  const held = new Map<number, Set<number>>();
+  let previous = -1;
+  for (let i = 0; i < steps.length; i += 1) {
+    const id = chunkOfAddress(steps[i]!.address);
+    if (id === previous) {
       continue;
     }
-    if (
-      now[0] !== was[0] ||
-      now[1] !== was[1] ||
-      now[2] !== was[2] ||
-      now[3] !== was[3] ||
-      now[4] !== was[4]
-    ) {
+    if (previous >= 0 && held.get(previous)?.has(id)) {
+      previous = id;
+      continue;
+    }
+    const place = placeOf(id);
+    if (!place.was || !place.now) {
       return i;
     }
-    const uri = step.uri;
-    if (uri != null) {
-      const from = changedFrom[uri];
-      if (from != null && was[1] >= from) {
+    if (previous < 0) {
+      if ((place.was.entry === 0) !== (place.now.entry === 0)) {
         return i;
+      }
+    } else {
+      const from = placeOf(previous);
+      if (!from.was || !from.now || !sameMove(from.was, place.was, from.now, place.now)) {
+        return i;
+      }
+    }
+    if (previous >= 0) {
+      let to = held.get(previous);
+      if (!to) {
+        to = new Set();
+        held.set(previous, to);
+      }
+      to.add(id);
+    }
+    previous = id;
+  }
+  return steps.length;
+};
+
+export const levelZeroHolds = (
+  work: Pick<LevelZeroWork, "chunks" | "moves" | "first" | "ends">,
+  before: ProgramRoot,
+  after: ProgramRoot,
+  changes: ProgramChangeSummary | undefined,
+  heldChangeId: number | undefined,
+): boolean => {
+  const chunks = changes?.chunks;
+  if (!chunks || chunks.initializers || chunks.moved.length > 0) {
+    return false;
+  }
+  if (heldChangeId == null || changes.since !== heldChangeId) {
+    return false;
+  }
+  const places = new Map<
+    number,
+    { was: ChunkPosition | undefined; now: ChunkPosition | undefined }
+  >();
+  const placeOf = (id: number) => {
+    let place = places.get(id);
+    if (!place) {
+      place = { was: before.position(id), now: after.position(id) };
+      places.set(id, place);
+    }
+    return place;
+  };
+  for (const id of work.chunks) {
+    const place = placeOf(id);
+    if (!place.was || !place.now) {
+      return false;
+    }
+  }
+  if (work.first != null) {
+    const place = placeOf(work.first);
+    if ((place.was!.entry === 0) !== (place.now!.entry === 0)) {
+      return false;
+    }
+  }
+  const lastOf = (at: ChunkPosition) =>
+    at.entry === at.sequence.arrays.chunks.length - 1;
+  for (const end of work.ends) {
+    for (let id = end; ; ) {
+      const place = placeOf(id);
+      if (!place.was || !place.now) {
+        return false;
+      }
+      if (!lastOf(place.was)) {
+        break;
+      }
+      if (!lastOf(place.now)) {
+        return false;
+      }
+      const owner = place.was.sequence.owner;
+      if (owner < 0) {
+        break;
+      }
+      id = owner;
+    }
+  }
+  for (const [from, tos] of work.moves) {
+    const a = placeOf(from);
+    for (const to of tos) {
+      const b = placeOf(to);
+      if (!sameMove(a.was!, b.was!, a.now!, b.now!)) {
+        return false;
       }
     }
   }
-  return steps.length;
+  return true;
+};
+
+const sameMove = (
+  a: ChunkPosition,
+  b: ChunkPosition,
+  a2: ChunkPosition,
+  b2: ChunkPosition,
+): boolean => {
+  const next =
+    a.sequence.id === b.sequence.id && b.entry === a.entry + 1;
+  const next2 =
+    a2.sequence.id === b2.sequence.id && b2.entry === a2.entry + 1;
+  if (next !== next2) {
+    return false;
+  }
+  if ((b.entry === 0) !== (b2.entry === 0)) {
+    return false;
+  }
+  const last = a.entry === a.sequence.arrays.chunks.length - 1;
+  const last2 = a2.entry === a2.sequence.arrays.chunks.length - 1;
+  if (!next && a.sequence.id !== b.sequence.id && last !== last2) {
+    return false;
+  }
+  return true;
 };

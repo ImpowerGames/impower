@@ -91,10 +91,12 @@ function make_counter()
   end
 end
 
-local c = make_counter()
-c() -- 1
-c() -- 2
-c() -- 3
+function count_to_three()
+  local c = make_counter()
+  c() -- 1
+  c() -- 2
+  return c() -- 3
+end
 ```
 
 The returned closure holds a reference to `make_counter`'s `n`
@@ -121,11 +123,39 @@ closure points at it. Each invocation reads and writes the same slot.
   closures share environment references, mutations are visible to all
   closures that captured the same frame.
 
-**`store` and `const` are exempt** — they're global, not lexically
-scoped. References to `store`/`const` go straight to globals, not
-through the environment chain.
+**`store` and a top-level `const` are exempt** — they're global, not
+lexically scoped. References to them go straight to globals, not
+through the environment chain. A `const` inside a function is a local
+of its block, like Luau's (`docs/runtime/DIVERGENCES.md`).
 
-> **Note on iteration variables**: numeric `for` (e.g. `for i = 1, 10 do`) drives a hidden index, and the user variable `i` is a fresh copy of it each iteration, so a body write to `i` does not change how the loop iterates (`src/tests/luau-conformance/LuaLoops.test.ts`). Loop variables are declared by the loop itself, so numeric and generic `for` loops compile inside anonymous functions and may shadow an outer local (`src/tests/luau-conformance/ForLoopVarCapture.test.ts`).
+**A scene and a branch** hold their locals as a function holds its own. A scene opens a scope of its own in the frame it runs in, and a branch opens one nested in its scene's (`flowScopesOf`, `ts-vm/ProgramStoryState.ts`). A flow's parameters, its `local`s and its `local function`s are bound in its scope, and a `choose` block's choices declare in the scope around the block, each choice's body holding its locals up to the next choice. After the block, and in its `then` clause for any choice but the last, a closure captures a choice body's local by name, so it reads the local only when that choice ran, and a call through a name the local shares with a stdlib namespace (`math`) reaches the builtin. A scene never enters a branch by itself: its own lines skip its branches, and a branch runs only when the story goes to it. A divert to a scene, or to a branch of another scene, closes the flow scopes the frame holds and opens fresh ones (`ProgramStory.keptFlowScopes`), so the locals the flow declared earlier are nil there, as Lua refuses a `goto` into a local's scope; a jump to a label of the same flow keeps them. A divert from a scene or one of its branches to a branch of that scene, or to a label in one, keeps the scene's scope and opens a fresh one for the branch, so the branch reads the scene's parameters and locals as the scene's own lines do; a divert from one of its branches to a label in the scene's own body keeps the scene's scope and closes the branch's, so the label's lines read the scene's values and the branch's locals are nil there. A closure written in a branch captures its scene's parameters and the locals the scene's lines declare above it, as a closure in a nested function captures its enclosing function's locals; in a branch another scene's divert enters, those are nil. A tunnel runs in a frame of its own, so its flow reads none of the caller's locals and leaves them as they were when it returns, except that a tunnel from a scene or one of its branches into a branch of that scene, to a label in one or to a label in the scene's own body, binds each name of the caller's scene scope in its own scene scope as a cell on the caller's binding (`ProgramStory.shareSceneScope`), so the branch reads and writes the scene's values. A thread enters its flow with fresh flow scopes, so it reads none of the spawning flow's locals, even in a branch of the spawning scene. A save holds every scope of each frame, the flows' among them.
+
+**A function or a `define`'s method written at the top level** reads the global of each name its body reads that none of its own scopes binds, or the builtin of a stdlib name (`count`, `math`, `table`), as a Luau function cannot read another function's locals: a `local` at the top level is a compile error, and a scene's or a branch's locals are that flow's. A define's method captures the names its body reads when its table is built, a pointer at the global of each name, so a closure of the method that a save holds passes the parameters the method binds. The root frame is the story's own frame, where scenes and branches run. The compiler decides which of its scenes' and branches' locals and parameters each name a closure reads takes (`RootLocals`), and records the answer, so an incremental compile lowers a closure again when a `local` written, removed or moved above it changes it. A scene's or a branch's `local` or parameter, written outside a function and a block, whose name the document declares more than once that way keeps the cell of its binding in a slot (`name$<ordinal>$<document tag>`), which a later declaration of the name closes on its value and leaves in place, and a closure built in the root frame captures the slot of the declaration it reads (`VarPtr` with `ROOT_SLOT`); such a declaration costs two more instructions (a `VarPtr` of the name and a `SetVar` of its slot). A save written before the slots holds none: a closure captures the binding of the name by name, as the engine that wrote it did, until a declaration of the name runs, which keeps that binding's cell in the slot `name$0` before it replaces it.
+
+**A closure** (a function value, a `local function` in a scene, a branch or a function, `function t.f`) is built where it is written and captures there the locals it reads, as Luau's does (#822), the flow's locals in scope among them: it reads and writes them, shares their cells with every other closure over them, and keeps them once the flow has moved on. A `local function` is a local bound to its closure from the line after its own, as Luau's is, so a line above it reads the global of its name. A scene's local named like a scene reads the local, in a closure as in the scene's own lines, not that scene's visit count. A save that holds a closure built inside a scene's or a branch's `local function`, written by an engine that made such a function a story function, names a function this program does not have: the load warns that the function value names nothing, and calling it fails. A name the document declares only where it is not in scope at the closure (another scene's `local`, or one declared below the closure) is captured at the global. A name a `store`, a `const`, a top-level function or a stdlib entry would answer is captured like any other where a local of the flow takes it at the closure, so a closure written after a `local` of the name reads the local (I-1365), and one written before it reads what the name names there. A top-level `local` is a compile error, so the `local` that shadows a `store` or a `const` is a scene's, a branch's or a choice's.
+
+**Inside a block a statement of a flow's body opens** (an `if`, a `do`, a loop, an `&` line's `for` or `while`), a closure, and a function written there, captures its names by name until I-1468: a closure captures a name it reads, which reaches the block's own local or loop variable, and a name a `store`, a `const`, a top-level function or a stdlib entry would answer is captured where a local of the block or of a flow around it is in scope at the read (`rootLocalAnswerIgnoringBlocks`). A function statement written there captures nothing and reads the global. The converter reads a block's later statements apart from its earlier ones, so a later statement reads the block's locals as globals, and the compiler does not follow the block's own bindings: inside the block a name reads whatever binding of it the frame holds as the closure is built, the flow's own or a block's around it, and the global where neither binds it. Code on the same line after the block's `end` reads the flow's `local` in scope again.
+
+A `define` written in a function has its methods read
+that function's locals through a global cell for each
+(`DefineCellBinding`), which the define's line points at the running
+call's local, so they read the locals of the last call that ran it,
+and a save keeps the cell. The converter's reading of a function's
+body leaves a define out, so each function's capture scan reads the
+methods of the defines written in it too (`defineMethodReads`), at
+the define, where a local of the function or of a function between
+it and the define binds a name as Luau scopes it: the functions
+between a method and a local of a function further out capture that
+local (I-1373). A define written in
+another define's method is read with that method, so each scan reads
+each define once. A top-level define's method leaves out the names
+only the defines written in it read, so its captured parameters,
+which a save of its closure passes, stay what its own body reads. A direct call of a stdlib
+name or a member of a stdlib namespace (`type(x)`, `math.abs(x)`)
+still calls the builtin whatever local takes its name, in a function
+as in a scene.
+
+> **Note on iteration variables**: numeric `for` (e.g. `for i = 1, 10 do`) drives a hidden index, and the user variable `i` is a fresh copy of it each iteration, so a body write to `i` does not change how the loop iterates (`test/luau-conformance/LuaLoops.test.ts`). Loop variables are declared by the loop itself, so numeric and generic `for` loops compile inside anonymous functions and may shadow an outer local (`test/luau-conformance/ForLoopVarCapture.test.ts`).
 
 ### Decision 2: Function value runtime representation — new `FunctionValue` ✅
 
@@ -163,15 +193,19 @@ position starts an anonymous function; at statement position it starts
 a named definition.
 
 ```sparkdown
-local double = function(x) return x * 2 end
-arr:filter(function(x) return x > 10 end)
+function examples(arr)
+  local double = function(x) return x * 2 end
+  return arr:filter(function(x) return x > 10 end)
+end
 ```
 
 ### Decision 4: Nested function definitions
 
-Once anonymous functions land, named nested functions
-(`function inner() ... end` inside another `function`) reduce to
-sugar:
+Once anonymous functions land, named nested functions reduce to sugar
+over the anonymous form, as Luau's do. A `local function inner()`
+inside another function declares a local, `local inner; inner =
+function() ... end`. A plain `function inner()` declares nothing: it is
+the assignment `inner = function() ... end` (I-1422).
 ```sparkdown
 function outer()
   function inner()  -- syntactic sugar
@@ -183,14 +217,23 @@ end
 desugars to:
 ```sparkdown
 function outer()
-  local inner = function()  -- the anonymous form
+  inner = function()  -- the anonymous form
     ...
   end
   return inner
 end
 ```
 
-No separate design needed — falls out of anonymous-function support.
+So `inner` is the variable the name resolves to where the statement is
+written:
+- a local of `outer`, or a parameter;
+- a local of a function around `outer` (I-1349);
+- otherwise the global `inner`, which every other function and line of
+  the story reads once `outer` has run.
+
+A `store`, a top-level `function` and any other global
+of the name, in this script or another, are all assigned. A function
+statement never declares a hidden local of the function it is written in.
 
 ### Decision 5: Chained method calls on function results
 
@@ -223,7 +266,7 @@ first, then layering syntactic surfaces on top.
 | 1 | Runtime: `Environment` heap object + per-call environment chain. Variable lookup/mutation walks the chain. **No new syntax** — invisible refactor of how `local`s are stored. | Self-contained. Existing tests should all still pass; this is plumbing only. |
 | 2 | Runtime: `FunctionValue` type (path + captured environment). Compile-time: function references at expression position (`local f = some_named_function`). Runtime: invoking a `FunctionValue`. | Builds on 1. |
 | 3 | Grammar + lowerer: anonymous function expressions (`function(args) body end`). Each anonymous function definition snapshots the current environment as its static link. Closures work automatically because of Phase 1+2 machinery. | Builds on 2. |
-| 4 | Grammar + lowerer: nested `function name() ... end` blocks. Sugar over `local name = function() ... end` (with the Luau pre-declaration trick for recursion). | Tiny once 3 lands. |
+| 4 | Grammar + lowerer: nested `function name() ... end` blocks. Sugar over `name = function() ... end`, and `local function name` over `local name = function() ... end` (with the Luau pre-declaration trick for recursion). | Tiny once 3 lands. |
 | 5 | Implement deferred predicate methods (`:map`, `:filter`, `:reduce`, `:find(fn)`, `:findindex`, `:foreach`, predicate `:sort`, `:some(fn)` / `:every(fn)`, `:gsub(pat, fn)`). | Builds on 3. Each is ~10 lines in MethodDispatch.ts. |
 
 Order rationale:
@@ -249,16 +292,7 @@ Order rationale:
   special-casing needed at the engine level. ✅
 - **D4. Anonymous function syntax**: Luau-form only
   (`function(args) body end`). No arrow-form. ✅
-- **D5. `store` *declaration* placement**: top-level, scene-body, and
-  branch-body positions are all allowed. `store` declarations inside a
-  `function` or a block (`if` / `for` / `while` / `do`) raise a
-  compile-time error. Scene/branch placement is purely lexical — the
-  variable still lives in the global namespace; the placement just
-  controls *when* the declaration initializes. **Assignments to
-  existing `store` variables are allowed everywhere**, including inside
-  functions — functions are the standard way to encapsulate state-
-  mutating logic. The rule is only about introducing new bindings, not
-  about updating them. ✅
+- **D5. Declaration placement**: a script's top level holds declarations only, in `main.sd` as in every other script: a display line, a choice, a divert, an assignment, a call, an `if` / `for` / `while` / `do` block and a marked line that runs (`& x = 1`, `& f()`) are each a compile-time error there ("statement must be inside a scene or branch; the top level holds declarations only"), and the story starts in the scene named `start`, which any script may declare. A hoisted declaration (`store`, `const`, `define` and the definitions written like one, `function`, `type`) is written at a script's top level. Each one inside a scene or branch body, at any depth, is a compile-time error, since it takes effect when the story starts wherever it is written; a `store` declaration inside a `function` or a block (`if` / `for` / `while` / `do`) is one too. A `const` or a `define` inside a function is the function's own, as in Luau. A top-level `run` declares too: its file runs once with the declarations when the story starts, after every global has its value, so the globals it defines exist in every scene a route enters; a `run` inside a scene or a branch runs its file where its line stands. A `local` binding is written inside a scene, branch, choice body or function; one at the top level, or in a block of the top level, is a compile-time error. Assignments to existing `store` variables are allowed in scenes, branches and functions, never at the top level: functions are the standard way to encapsulate state-mutating logic, and `& name = value` sets a store where a scene runs. ✅
 - **D6. Function value in a `store`** (deep): forbidden — `FunctionValue`
   cannot appear anywhere reachable from a store (including nested
   tables). Compile-time error for the literal case
@@ -284,8 +318,8 @@ Order rationale:
 Sparkdown draws a sharp line between **persistent state** and
 **transient runtime state**:
 
-- **`store` and `const`** are the only persistent variable kinds. They
-  declare top-level globals. Save state contains exactly the
+- **`store` and a top-level `const`** are the only persistent variable
+  kinds. They declare top-level globals. Save state contains exactly the
   top-level `store` values (plus narrative flow position, read counts,
   random seed, etc. — all already handled by inkjs's existing
   serializer).
@@ -308,17 +342,18 @@ assignment to a variable whose binding was declared elsewhere).
 > means the variable only "exists" when the function is called, which
 > doesn't make sense for persistent state.
 >
-> **Assignments to existing `store` variables ARE allowed everywhere**,
-> including inside functions. Functions are the normal way to encapsulate
-> game-state-mutating logic.
+> Assignments to existing `store` variables are allowed in scenes,
+> branches and functions, never at a script's top level. Functions are the
+> normal way to encapsulate game-state-mutating logic.
 >
-> `store` declarations ARE allowed inside `scene` and `branch` bodies
-> (narrative flow nodes). Authors often want to declare scene-specific
-> persistent state close to where it's used rather than scattering
-> everything at the top of the file. Lexical placement in a scene is
-> just organization; the variable lives in the global namespace
-> semantically, and is initialized when the declaration's flow point
-> is reached.
+> `store` declarations cannot appear inside a `scene` or `branch` body
+> either, at any depth: _store declaration must be at the top level;
+> assign it here with & name = value instead_. A store is initialized
+> when the story starts, wherever it is written, so a declaration in a
+> scene would claim a timing it does not have. A scene sets a store's
+> value where it runs with an assignment, `& name = value`, which the
+> editor's "Change to an assignment" quick fix writes in place of the
+> declaration.
 
 > **R2: A function value cannot be written to anything `store`-reachable.**
 > Closures are runtime-only values whose captured environments are
@@ -329,26 +364,27 @@ assignment to a variable whose binding was declared elsewhere).
 Examples:
 
 ```sparkdown
--- Allowed: store declaration at top level
+// Allowed: store declaration at top level
 store player_name = "Alex"
 store currentTimeOfDay = 1
+store visited_intro = false
 
--- Allowed: store declaration inside a scene
+// Allowed: a scene or a branch assigns an existing store
 scene intro
-  store visited_intro = true
+  & visited_intro = true
   & player_name = "Hero"
   -> hub
+end
 
--- Allowed: store declaration inside a branch
+// R1 violation — store declaration inside a scene or a branch:
 scene hub
   branch first_visit
-    store first_visit_done = true
+    store first_visit_done = true          -- compile error: declaration
     -> story
-  branch later_visit
-    & player_name = player_name .. " (returning)"  -- assignment to existing
-    -> story
+  end
+end
 
--- Allowed: function MUTATES existing stores (this is the common pattern)
+// Allowed: function MUTATES existing stores (this is the common pattern)
 function advance_time(count: number)
   currentTimeOfDay += count                -- assignment to existing store: OK
   if currentTimeOfDay > #TIME_OF_DAY then
@@ -356,32 +392,33 @@ function advance_time(count: number)
   end
 end
 
--- R1 violation — store DECLARATION inside a function:
+// R1 violation — store DECLARATION inside a function:
 function init()
   store x = 5                              -- compile error: declaration
 end
 
--- R1 violation — store declaration inside a block:
+// R1 violation — store declaration inside a block of a scene:
 scene intro
   if has_save then
     store loaded = true                    -- compile error: declaration
   end
+end
 
--- R2 violation — function value into a store:
+// R2 violation — function value into a store:
 store callback = function(x) return x end  -- compile error
 
--- R2 violation — function value reaching a store via a table:
+// R2 violation — function value reaching a store via a table:
 store handlers = {}
 function register(h)
   handlers.click = h                       -- runtime error: deep R2 violation
 end
 
--- Workaround for "persistent callable":
+// Workaround for "persistent callable":
 function callback(x)                       -- named function — code, not data
   return x
 end
 
--- Workaround for "persistent target":
+// Workaround for "persistent target":
 store on_chapter_end = -> credits          -- divert-target value: OK in store
 ```
 

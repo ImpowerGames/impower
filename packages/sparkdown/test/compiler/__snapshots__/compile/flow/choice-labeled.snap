@@ -1,0 +1,75 @@
+{
+  "content": [
+    {
+      "type": "Knot",
+      "name": "start",
+      "args": [],
+      "isFunction": false
+    }
+  ]
+}
+
+{
+  "content": [
+    {
+      "type": "Weave",
+      "content": [
+        {
+          "type": "Weave",
+          "content": [
+            {
+              "type": "Choice",
+              "label": "firstChoice",
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "PartsExpression",
+                            "content": [
+                              " "
+                            ]
+                          }
+                        },
+                        {
+                          "key": "open",
+                          "value": {
+                            "type": "NumberExpression",
+                            "value": true,
+                            "subtype": "bool"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Divert",
+                  "path": [
+                    "Foo"
+                  ],
+                  "isTunnel": false,
+                  "isThread": false
+                }
+              ]
+            },
+            {
+              "type": "Gather",
+              "name": null,
+              "depth": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+{}

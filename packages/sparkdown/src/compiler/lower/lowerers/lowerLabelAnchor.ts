@@ -1,19 +1,11 @@
-import { identifierAt } from "../utils/debugMetadata";
+import { buildDebugMetadata, identifierAt, statementBounds } from "../weave/debugMetadata";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { Gather } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import type { CompiledBlock } from "../types";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { wrapInWeave } from "../utils/wrapInWeave";
+import { wrapInWeave } from "../weave/blockWrappers";
 
-// Lowers a `label NAME` line — a non-weave named divert target.
-// Replaces the legacy `- (label)` syntax. Subsequent sibling lines
-// (on the same or following indented lines) get attached as the
-// label's body by inkjs's Weave assembly, same as the old form.
-//
-// Reuses the inkjs `Gather` ParsedHierarchy class at depth 0 since
-// the runtime shape (named container that can be diverted to) is
-// identical — only the surface syntax changed.
 export function lowerLabelAnchor(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
@@ -22,5 +14,7 @@ export function lowerLabelAnchor(
   if (!nameNode) return {};
   const identifier = identifierAt(nameNode, ctx);
   const gather = new Gather(identifier, 0);
+  const { from, to } = statementBounds(nodeRef.from, nodeRef.to, ctx);
+  gather.debugMetadata = buildDebugMetadata(from, to, ctx);
   return wrapInWeave([gather]);
 }

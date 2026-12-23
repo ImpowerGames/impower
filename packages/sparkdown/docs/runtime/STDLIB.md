@@ -5,7 +5,7 @@ authors can use the same functions they're familiar with from Luau /
 Roblox / Lua 5.1. This document tracks what's implemented today and what
 still needs to land.
 
-**Source of truth**: [`src/inkjs/engine/StdLib.ts`](src/inkjs/engine/StdLib.ts).
+**Source of truth**: [`src/ts-vm/StdLib.ts`](src/ts-vm/StdLib.ts).
 The unified `STDLIB` table holds every Luau stdlib function keyed by its
 dotted full name (`"math.abs"`, `"plural.category"`, `"assert"`, ...).
 Each entry is `{arity, pure?, fn(story, args)}`. Pure entries
@@ -61,7 +61,8 @@ lowerer also emits an Information-severity LSP diagnostic tagged
 ## Constants
 
 Identifier accesses that evaluate to a fixed value (e.g. `math.pi`,
-`_VERSION`). Implemented via `STDLIB_CONSTANTS` in StdLib.ts — the
+`_VERSION`). Implemented via `STDLIB_CONSTANTS` in
+`src/program/stdlib/stdLibConstants.ts` — the
 lowerer detects the dotted path and emits the value directly as a
 literal expression at compile time (no runtime dispatch). Top-level
 constants like `_G` / `_VERSION` are tagged by `LuauStdLibGlobals`
@@ -111,7 +112,7 @@ Reference: https://luau-lang.org/library#math-library
 | `math.pow(a, b)`                            | 5.1–5.2 |  ✅  |   ✅   | **Deprecated** — use the `^` exponentiation operator (`a ^ b`). Removed in Lua 5.3; kept in Luau for compat.                                                                      |
 | `math.rad(x)`                               |   ✅    |  ✅  |   ✅   |                                                                                                                                                                                   |
 | `math.random([m [, n]])`                    |   ✅    |  ✅  |   ✅   | All three forms: 0-arg → float in `[0, 1)`; 1-arg → integer in `[1, m]`; 2-arg → integer in `[m, n]`. Shared deterministic PRNG.                                                  |
-| `math.randomseed([seed])`                   |   ✅    |  ✅  |   ✅   | 0-arg form (Luau) seeds from `Date.now()` (non-deterministic across saves). Always resets `previousRandom` to 0.                                                                  |
+| `math.randomseed(seed)`                     |   ✅    |  ✅  |   ✅   | The seed is required, as in Luau. Always resets `previousRandom` to 0.                                                                                                            |
 | `math.round(x)`                             |   ❌    |  ✅  |   ✅   | Luau-only.                                                                                                                                                                        |
 | `math.sign(x)`                              |   ❌    |  ✅  |   ✅   | Luau-only.                                                                                                                                                                        |
 | `math.sin(x)`                               |   ✅    |  ✅  |   ✅   |                                                                                                                                                                                   |
@@ -134,13 +135,13 @@ Reference: https://luau-lang.org/library#string-library
 | `string.contains(s, sub)`                    |  ❌  |  ❌  |   ✅   | Sparkdown-only convenience (mirrors JS `String.includes`). Pure substring check, no patterns. Returns boolean.                                                                                                     |
 | `string.endswith(s, suffix)`                 |  ❌  |  ❌  |   ✅   | Sparkdown-only (mirrors JS `String.endsWith`). Returns boolean.                                                                                                                                                    |
 | `string.find(s, pattern [, init [, plain]])` |  ✅  |  ✅  |   ✅   | Multi-return `(start, end, …captures)`. Full Lua-pattern surface including `%b{}` balanced match, `%f[]` frontier, `()` position capture. Translated via `luaPatternToJs` → `executeLuaPattern`.                   |
-| `string.format(fmt, ...)`                    |  ✅  |  ✅  |   ✅   | Variadic. Supports `d i u o x X e E f g G c s q %` conversions plus `[flags][width][.precision]` modifiers (`- + space 0 #`).                                                                                      |
+| `string.format(fmt, ...)`                    |  ✅  |  ✅  |   ✅   | Variadic. Supports `d i u o x X e E f g G c s q %` conversions plus `[flags][width][.precision]` modifiers (`- + space 0 #`), and Luau's `%*` (any value, as `tostring` writes it), which takes no modifier.                                                                                      |
 | `string.gmatch(s, pattern)`                  |  ✅  |  ✅  |   ✅   | Generic-for iterator over every non-overlapping match. Yields captures (or whole match if no captures). Full Lua-pattern surface (including `%b{}` / `%f[]` / `()`).                                               |
 | `string.gsub(s, pattern, repl [, n])`        |  ✅  |  ✅  |   ✅   | All three replacement forms supported: string template (`%0`–`%9`, `%%`), table lookup by first capture, and function called per match (return string/number to substitute, nil/false to keep the original match). |
 | `string.len(s)`                              |  ✅  |  ✅  |   ✅   | Covered by `#s` length operator too.                                                                                                                                                                               |
 | `string.lower(s)`                            |  ✅  |  ✅  |   ✅   |                                                                                                                                                                                                                    |
 | `string.match(s, pattern [, init])`          |  ✅  |  ✅  |   ✅   | Returns the captures (or whole match if none). Same matcher as `string.find` — full Lua-pattern surface.                                                                                                           |
-| `string.pack(fmt, ...)`                      | 5.3+ |  ✅  |   ✅   | Binary packing via DataView. Supports `< > = ! ( )`, `b B h H i[N] I[N] l L j J T f d n s[N] z c[N] x[N]`. Output is a byte string (each char ∈ [0, 255]) round-tripping with `string.byte` / `char`.              |
+| `string.pack(fmt, ...)`                      | 5.3+ |  ✅  |   ✅   | Binary packing via DataView. Supports `< > = ![N]`, space, `b B h H i[N] I[N] l L j J T f d n s[N] z cN x Xop`. Output is a byte string (each char ∈ [0, 255]) round-tripping with `string.byte` / `char`.              |
 | `string.packsize(fmt)`                       | 5.3+ |  ✅  |   ✅   | Byte size of a fixed-width format. Errors on variable-width specs (`s`, `z`).                                                                                                                                      |
 | `string.rep(s, n [, sep])`                   |  ✅  |  ✅  |   ✅   | Optional `sep` (Lua 5.3+) inserted between copies.                                                                                                                                                                 |
 | `string.reverse(s)`                          |  ✅  |  ✅  |   ✅   |                                                                                                                                                                                                                    |
@@ -220,7 +221,7 @@ Reference: https://luau-lang.org/library#os-library
 | Method                       | Lua | Luau | Status | Notes                                                                                                                                                                                                                                      |
 | ---------------------------- | :-: | :--: | :----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `os.clock()`                 | ✅  |  ✅  |   ✅   | Uses `performance.now()` / 1000 when available, else `Date.now()` / 1000. Wall-clock, not CPU time.                                                                                                                                        |
-| `os.date([format [, time]])` | ✅  |  ✅  |   ✅   | strftime-style formatting. Supports `%a %A %b %B %c %d %H %I %j %M %m %p %S %w %x %X %y %Y %Z %%`. `*t` returns a table with year/month/day/hour/min/sec/wday/yday/isdst fields. `!` prefix selects UTC. English-only month/weekday names. |
+| `os.date([format [, time]])` | ✅  |  ✅  |   ✅   | strftime-style formatting. Supports `%a %A %b %h %B %c %d %H %I %j %M %m %p %S %w %x %X %y %Y %Z %%`. `*t` returns a table with year/month/day/hour/min/sec/wday/yday/isdst fields. `!` prefix selects UTC. English-only month/weekday names. |
 | `os.difftime(t2, t1)`        | ✅  |  ✅  |   ✅   |                                                                                                                                                                                                                                            |
 | `os.time([t])`               | ✅  |  ✅  |   ✅   | No-arg form returns current Unix timestamp. Table form `{year, month, day [, hour, min, sec]}` treats fields as local time (matches Lua); month is 1-indexed. Accepts both `{year = ...}` and `{["year"] = ...}` table-key shapes.         |
 
@@ -340,6 +341,8 @@ runtime already tracks a call stack.
 | -------------------------------------- | :-: | :--: | :----: | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `debug.info(level, options)`           | ❌  |  ✅  |   ✅   | Luau-only. Returns multi-value matching `options` codes: `s` (path), `l` (-1, no line info), `n` (leaf name), `a` (0), `f` (nil), `r` (-1, -1).          |
 | `debug.traceback([message [, level]])` | ✅  |  ✅  |   ✅   | Returns the current call-stack dump (delegated to `CallStack.callStackTrace`). Optional `message` is prepended. `level` accepted for compat but ignored. |
+| `debug.console.open()`                 | ❌  |  ❌  |   ✅   | Sparkdown only. Asks the player to open its console. Does nothing in a scrubbed preview. PLAY from a later line starts as the last earlier call left it. |
+| `debug.console.close()`                | ❌  |  ❌  |   ✅   | Sparkdown only. Asks the player to close its console, under the same rule.                                                                               |
 
 ---
 
@@ -395,7 +398,7 @@ in `STDLIB` (StdLib.ts) as state-aware entries.
 | ----------------------------- | :-: | :--: | :----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `assert(v [, message])`       | ✅  |  ✅  |   ✅   | Falsy `v` raises a runtime error via `story.AddError`. Lua truthiness: only `nil` and `false` are falsy (`0` and `""` pass).                                                                                 |
 | `collectgarbage([opt])`       | ✅  |  ✅  |   ⛔   | No JS GC hook.                                                                                                                                                                                               |
-| `error(message [, level])`    | ✅  |  ✅  |   ✅   | `level` arg ignored; force-ends the story. Sparkdown doesn't track call-frame depth.                                                                                                                         |
+| `error(message [, level])`    | ✅  |  ✅  |   ✅   | `level` arg ignored; force-ends the story. Sparkdown doesn't track call-frame depth. A string or number message gets the host formatter's position; any other value (a table, nil, a boolean, a function) is raised unchanged and `pcall` returns it. |
 | `gcinfo()`                    | ❌  |  ✅  |   ⛔   | Luau-specific (Roblox GC stat). No JS equivalent.                                                                                                                                                            |
 | `getfenv([f])`                | 5.1 |  ❌  |   ⛔   | Removed in Lua 5.2 and not in Luau. No first-class environments.                                                                                                                                             |
 | `getmetatable(t)`             | ✅  |  ✅  |   ✅   | Returns `t`'s metatable, or its `__metatable` field if set (Luau metatable protection). Non-table args return nil.                                                                                           |
@@ -404,21 +407,22 @@ in `STDLIB` (StdLib.ts) as state-aware entries.
 | `newproxy([metatable])`       | 5.1 |  ✅  |   ✅   | Returns a fresh ObjectValue. `newproxy(true)` gives it an empty metatable; passing a table sets the new proxy's metatable to it.                                                                             |
 | `next(t [, index])`           | ✅  |  ✅  |   ✅   | Returns the next key/value pair after `index` in insertion order, or nil when iteration ends.                                                                                                                |
 | `pairs(t)`                    | ✅  |  ✅  |   ✅   | Generic-for iterator over every key in insertion order. Uses builtin-iterator dispatch (`__builtin_iter` marker).                                                                                            |
-| `pcall(f, ...)`               | ✅  |  ✅  |   ✅   | Protected call. Catches `story.Error` thrown by stdlib (`assert`, `error`, etc.) and returns `(false, errMsg)`. Trapped errors don't surface to the host. Implementation: `Story.CallLuauFunctionProtected`. |
+| `pcall(f, ...)`               | ✅  |  ✅  |   ✅   | Protected call. Catches `story.Error` thrown by stdlib (`assert`, `error`, etc.) and VM errors and returns `(false, errMsg)`, or `(false, v)` for a non-string value `v` that `error(v)` raised. Trapped errors don't surface to the host. Implementation: `Story.CallLuauFunctionProtected`. |
 | `print(...)`                  | ✅  |  ✅  |   ✅   | Variadic; currently a no-op. Sparkdown's narrative runtime has no implicit stdout.                                                                                                                           |
 | `rawequal(a, b)`              | ✅  |  ✅  |   ✅   | Strict `===` on underlying values; bypasses `__eq`.                                                                                                                                                          |
 | `rawget(t, k)`                | ✅  |  ✅  |   ✅   | Bypasses `__index` — returns the field stored directly on `t`, or nil if absent.                                                                                                                             |
+| `rawlen(v)`                   | ✅  |  ✅  |   ✅   | A table's border or a string's length; bypasses `__len`. Anything else raises `table or string expected`. |
 | `rawset(t, k, v)`             | ✅  |  ✅  |   ✅   | Bypasses `__newindex` — writes directly to `t`. Returns `t`.                                                                                                                                                 |
 | `require(modname)`            | ✅  |  ✅  |   ⬜   | Sparkdown's `run "path"` covers .luau loading; `require` for module-return-values still TBD.                                                                                                                 |
 | `select(n, ...)`              | ✅  |  ✅  |   ✅   | `select("#", ...)` → count (single int). `select(n, ...)` → multi-return tail starting at 1-indexed `n` (negative counts from end).                                                                          |
 | `setfenv(f, table)`           | 5.1 |  ❌  |   ⛔   | Removed in Lua 5.2 and not in Luau.                                                                                                                                                                          |
 | `setmetatable(t, mt)`         | ✅  |  ✅  |   ✅   | Attaches `mt` (or nil to clear) to `t`'s metatable slot. Errors if `t` is not a table, `mt` is neither nil nor a table, or `t`'s existing metatable carries `__metatable` (protection).                      |
 | `tonumber(e [, base])`        | ✅  |  ✅  |   ✅   | Returns `nil` (null) on failure. Optional `base` arg for integer parsing.                                                                                                                                    |
-| `tostring(v)`                 | ✅  |  ✅  |   ✅   |                                                                                                                                                                                                              |
+| `tostring(v)`                 | ✅  |  ✅  |   ✅   | A `{v}` interpolation in a line, a choice, a tag, an alternator arm or a layout writes the same text.                                                                                                                 |
 | `type(v)`                     | ✅  |  ✅  |   ✅   | Returns `"nil"`/`"number"`/`"string"`/`"boolean"`/`"table"`/`"userdata"`.                                                                                                                                    |
 | `typeof(v)`                   | ❌  |  ✅  |   ✅   | Luau-only. Currently identical to `type` (no userdata typeNames yet).                                                                                                                                        |
 | `unpack(t [, i [, j]])`       | 5.1 |  ✅  |   ✅   | **Deprecated** — use `table.unpack(t, ...)`. Moved to `table.unpack` in Lua 5.2; the global is kept in Luau for compat.                                                                                      |
-| `xpcall(f, msgh, ...)`        | ✅  |  ✅  |   ✅   | Protected call with custom message handler. On error, `msgh(errMsg)` runs (also via `CallLuauFunctionProtected` — if handler itself errors, the raw error is returned).                                      |
+| `xpcall(f, msgh, ...)`        | ✅  |  ✅  |   ✅   | Protected call with custom message handler. On error, `msgh(err)` runs with the error message or the value `error` raised (also via `CallLuauFunctionProtected` — if the handler itself errors, the error is the string `error in error handling`).          |
 
 ---
 
@@ -426,14 +430,14 @@ in `STDLIB` (StdLib.ts) as state-aware entries.
 
 | Name                                                          | Lua  | Luau | Status | Notes                                                                                                                                                                                                                                                                     |
 | ------------------------------------------------------------- | :--: | :--: | :----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `__add`, `__sub`, `__mul`, `__div`, `__mod`, `__pow`, `__unm` |  ✅  |  ✅  |   ✅   | Arithmetic metamethods. Fire when either operand is a table; LHS metatable consulted first, then RHS. Function-form handlers dispatched via `story.CallLuauFunction`.                                                                                                     |
+| `__add`, `__sub`, `__mul`, `__div`, `__mod`, `__pow`, `__unm` |  ✅  |  ✅  |   ✅   | Arithmetic metamethods. Fire when either operand is a table; LHS metatable consulted first, then RHS. Function-form handlers dispatched via `story.CallMetamethod`.                                                                                                     |
 | `__idiv`                                                      | 5.3+ |  ✅  |   ⬜   | Floor-division metamethod (Lua 5.3+ / Luau). Sparkdown's grammar doesn't expose `//` yet.                                                                                                                                                                                 |
 | `__concat`                                                    |  ✅  |  ✅  |   ⚠️   | Sparkdown maps `..` and `+` to the same runtime native (`Add`), so `__concat` and `__add` collapse — concat-style `t .. s` triggers `__add`. Acceptable trade-off until the lowerer keeps the ops distinct.                                                               |
-| `__len`                                                       | 5.2+ |  ✅  |   ✅   | Unary `#t` consults the metatable before the built-in object-size path.                                                                                                                                                                                                   |
-| `__eq`, `__lt`, `__le`                                        |  ✅  |  ✅  |   ✅   | `__eq` fires only when both operands are tables (Luau-fidelity). `>` / `>=` swap args and call `__lt` / `__le` respectively. `!=` inverts `__eq`.                                                                                                                         |
-| `__index`, `__newindex`                                       |  ✅  |  ✅  |   ✅   | Table-form chains lookup (Lua-style class inheritance via `{__index = parent}`). Function-form calls `__index(t, key)` / `__newindex(t, key, val)`. Hooked at the `IndexValue` / `StoreIndex` bytecode ops and at the dotted-path variable-lookup fallback.               |
+| `__len`                                                       | 5.2+ |  ✅  |   ✅   | Unary `#t` consults the metatable before the built-in object-size path. A `__len` that is not a function raises `attempt to call a ... value`; one that returns no number raises `'__len' must return a number`.                                                                                                                                                                                                   |
+| `__eq`, `__lt`, `__le`                                        |  ✅  |  ✅  |   ✅   | Each fires only when both operands are tables with the same handler (Luau's `get_compTM` / `call_orderTM`); `__eq` fires even for a table compared with itself. `a <= b` with no shared `__le` is `not (b < a)` through `__lt`. `>` / `>=` swap args and call `__lt` / `__le` respectively. `!=` inverts `__eq`.                                                                                                                         |
+| `__index`, `__newindex`                                       |  ✅  |  ✅  |   ✅   | Table-form chains lookup (Lua-style class inheritance via `{__index = parent}`). Function-form calls `__index(t, key)` / `__newindex(t, key, val)` with the key as written; a nil or NaN key, and a key absent from a frozen table, reach a `__newindex` function before the raw write raises. Hooked at the `IndexValue` / `StoreIndex` bytecode ops and at the dotted-path variable-lookup fallback.               |
 | `__call`                                                      |  ✅  |  ✅  |   ⚠️   | Closure-form handlers infer arg count from `__closure_user_arity`. Bare DivertTarget handlers default to "1 arg = self" — user args pushed at the call site stay on the eval stack. Authors needing multi-arg `__call` with a bare-knot handler should wrap as a closure. |
-| `__tostring`                                                  |  ✅  |  ✅  |   ✅   | `tostring(t)` consults `__tostring` before the default representation. Non-string returns fall through to the default.                                                                                                                                                    |
+| `__tostring`                                                  |  ✅  |  ✅  |   ✅   | `tostring(t)` and a `{t}` interpolation consult `__tostring` before the default representation. A number return is its text; any other non-string return raises `'__tostring' must return a string`, as in Luau.                                                                                                                         |
 | `__metatable`                                                 |  ✅  |  ✅  |   ✅   | When the metatable has `__metatable`, `getmetatable(t)` returns that field's value (instead of the real metatable) and `setmetatable(t, ...)` errors.                                                                                                                     |
 | `__mode`                                                      |  ✅  |  ✅  |   ⛔   | Weak-table mode (`"k"`/`"v"`/`"kv"`). Needs GC hooks — no JS equivalent.                                                                                                                                                                                                  |
 | `__iter`                                                      |  ❌  |  ✅  |   ⬜   | Luau-only. Would need generic-for to detect table-typed iter-expression and substitute with `__iter(t)`. Deferred.                                                                                                                                                        |
@@ -449,8 +453,9 @@ can land in `STDLIB`:
   `string.match`, `string.gmatch`, `string.gsub` (string + table +
   function replacement forms) cover the full Lua-pattern surface
   including `%f[]` frontier, `()` position capture, and `%b{xy}`
-  balanced match. Patterns translate via `luaPatternToJs` →
-  `executeLuaPattern` (`inkjs/engine/LuaPatterns.ts`). Function-form
+  balanced match. Patterns translate via `luaPatternToJs`
+  (`program/stdlib/LuaPatterns.ts`) → `executeLuaPattern`
+  (`ts-vm/executeLuaPattern.ts`). Function-form
   `gsub` calls the user fn via `story.CallLuauFunction` per match.
 
 - **Protected call (LANDED)** — `pcall` / `xpcall` use
@@ -499,7 +504,7 @@ can land in `STDLIB`:
 ## How to add a new entry
 
 The single source of truth is the `STDLIB` table in
-[`src/inkjs/engine/StdLib.ts`](src/inkjs/engine/StdLib.ts). Every
+[`src/ts-vm/StdLib.ts`](src/ts-vm/StdLib.ts). Every
 entry has `{arity, pure?, fn(story, args)}`.
 
 ### Pure (auto-mounted on `NativeFunctionCall`)
@@ -596,9 +601,9 @@ strikethrough.
 ### After adding the entry
 
 1. Update this file's status table.
-2. Add a runtime test (`src/tests/luau-conformance/Stdlib.test.ts` or
+2. Add a runtime test (`test/luau-conformance/Stdlib.test.ts` or
    the relevant feature test). For deprecated entries, also add a
-   case in `src/tests/luau-conformance/DeprecatedStdLib.test.ts`.
+   case in `test/luau-conformance/DeprecatedStdLib.test.ts`.
 
 No grammar, lowerer, or runtime-engine changes needed for entries
 that fit the registry shape. Categories in the _Special cases_

@@ -1,0 +1,5 @@
+scene start
+  a = # TIME_OF_DAY
+  b = #  arr
+  c = #obj
+end

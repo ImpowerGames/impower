@@ -6,6 +6,14 @@ import PdfWriteStream from "./classes/PdfWriteStream";
 import ScreenplayPrinter from "./classes/ScreenplayPrinter";
 import EmojiSvgProvider from "./emoji/EmojiSvgProvider";
 import { setEmojiProvider } from "./emoji/emojiText";
+import { startUnprintableLog } from "./utils/unprintableCharacters";
+import { registerFallbackFonts } from "./utils/fallbackFonts";
+import type { FallbackFontFaces } from "./utils/fallbackFontSources";
+
+export interface BuiltPDF {
+  pdf: ArrayBuffer;
+  unprintable: string[];
+}
 
 export const buildPDF = async (
   scripts: string[],
@@ -24,7 +32,8 @@ export const buildPDF = async (
     message?: string;
     percentage?: number;
   }) => void,
-) => {
+  fallbackFonts?: FallbackFontFaces[],
+): Promise<BuiltPDF> => {
   let currentProgress = 0;
 
   const progress = (kind: "begin" | "report" | "end", percentage: number) => {
@@ -61,13 +70,13 @@ export const buildPDF = async (
   }
   if (fonts) {
     for (const [fontName, fontBuffer] of Object.entries(fonts)) {
-      // The color emoji font is never used as a pdfkit text font (its glyphs
-      // are empty outlines); it is drawn as vector SVG via EmojiSvgProvider.
       if (fontName === "emoji" || !fontBuffer) {
         continue;
       }
       doc.registerFont(fontName, fontBuffer);
     }
+    const { emoji: _emoji, ...faces } = fonts;
+    registerFallbackFonts(doc, faces, fallbackFonts);
     if (fonts.normal) {
       doc.font(fonts.normal);
     }
@@ -78,7 +87,6 @@ export const buildPDF = async (
           setEmojiProvider(doc, provider);
         }
       } catch (e) {
-        // If the emoji font can't be parsed, emoji simply fall back to text.
         console.warn("Failed to initialize emoji SVG provider:", e);
       }
     }
@@ -87,6 +95,7 @@ export const buildPDF = async (
 
   progress("report", 5);
 
+  const unprintable = startUnprintableLog(doc);
   const progressBeforeGenerate = currentProgress;
   const printer = new ScreenplayPrinter(
     doc,
@@ -113,9 +122,9 @@ export const buildPDF = async (
   const arrayBuffer = array.buffer.slice(
     array.byteOffset,
     array.byteLength + array.byteOffset,
-  );
+  ) as ArrayBuffer;
 
   progress("end", 100);
 
-  return arrayBuffer;
+  return { pdf: arrayBuffer, unprintable: [...unprintable] };
 };

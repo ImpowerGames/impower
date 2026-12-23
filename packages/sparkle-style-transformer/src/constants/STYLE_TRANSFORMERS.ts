@@ -1,3 +1,4 @@
+import { getCssImageSlice } from "../utils/imageSlice.js";
 import {
   getCssAnchorVisibility,
   getCssAnimation,
@@ -25,6 +26,7 @@ import {
   getCssGlow,
   getCssGrow,
   getCssImage,
+  getCssPictureName,
   getCssInteractable,
   getCssIterations,
   getCssMask,
@@ -57,10 +59,28 @@ import {
   getCssVisible,
   getCssZ,
 } from "../utils/transformers.js";
+import type {
+  StyleTransformer,
+  ThemeVariables,
+} from "../types/themeVariables.js";
+import { getCssWideKeyword } from "../utils/getCssWideKeyword.js";
 
 const get = (v: string) => v;
 
-export const STYLE_TRANSFORMERS = {
+const duration = (v: string) => getCssDuration(v);
+
+const keepCssWideKeywords = <T extends Record<string, StyleTransformer>>(
+  transformers: T,
+): T =>
+  Object.fromEntries(
+    Object.entries(transformers).map(([name, transform]) => [
+      name,
+      (value: any, theme: ThemeVariables) =>
+        getCssWideKeyword(value) ?? transform(value, theme),
+    ]),
+  ) as T;
+
+export const STYLE_TRANSFORMERS = keepCssWideKeywords({
   displayed: getCssDisplay,
 
   position: getCssPosition,
@@ -137,11 +157,6 @@ export const STYLE_TRANSFORMERS = {
   "child-layout": getCssChildLayout,
   "child-columns": getCssChildColumns,
   "child-gap": getCssSize,
-  // A marker is a KEYWORD (`disc` / `decimal` / `none` / …), so it passes
-  // through unchanged. The entry is still required: `CSS_UTILITIES` supplies an
-  // empty placeholder value and `getCssEquivalent` drops any declaration whose
-  // value is still empty — so a utility with no transformer emits NOTHING, with
-  // no error anywhere.
   "list-mark": get,
   "child-align": getCssChildAlign,
   "child-justify": getCssChildJustify,
@@ -154,6 +169,10 @@ export const STYLE_TRANSFORMERS = {
   shrink: getCssShrink,
   basis: getCssBasis,
   order: getCssOrder,
+
+  fill: getCssColor,
+  stroke: getCssColor,
+  "stroke-width": getCssSize,
 
   visible: getCssVisible,
   interactable: getCssInteractable,
@@ -186,6 +205,8 @@ export const STYLE_TRANSFORMERS = {
 
   mask: getCssMask,
 
+  clip: get,
+
   shadow: getCssShadow,
   "shadow-inset": getCssShadowInset,
   glow: getCssGlow,
@@ -204,14 +225,15 @@ export const STYLE_TRANSFORMERS = {
 
   pivot: get,
 
-  "transition-delay": getCssDuration,
-  "transition-duration": getCssDuration,
+  "transition-delay": duration,
+  "transition-duration": duration,
   "transition-easing": getCssEase,
   "transition-property": getCssProperty,
+  transition: getCssProperty,
 
   animation: getCssAnimation,
-  "animation-delay": getCssDuration,
-  "animation-duration": getCssDuration,
+  "animation-delay": duration,
+  "animation-duration": duration,
   "animation-easing": getCssEase,
   "animation-iterations": getCssIterations,
   "animation-direction": get,
@@ -227,20 +249,13 @@ export const STYLE_TRANSFORMERS = {
   "thumb-border-color": getCssColor,
   "thumb-size": getCssSize,
 
-  // `content` takes a QUOTED string. Authors write it bare (`content = ""` for
-  // a pseudo-element box, `content = "New"` for a label), and an unquoted value
-  // is invalid CSS — which renders as nothing at all, silently.
   content: getCssContent,
 
-  // Native form-control tints. These name a theme color like any other color
-  // prop, so they must resolve to `var(--theme-color-…)` — without this,
-  // `accent-color = sky_60` emitted the bare token `sky_60`, which is not a
-  // valid CSS color, so checkbox/radio/slider/progress tints silently did
-  // nothing.
   "accent-color": getCssColor,
   "caret-color": getCssColor,
 
-  // The spinner's colour names a theme token like any other color prop, even
-  // though it lands in a custom property rather than a real CSS property.
   "spinner-color": getCssColor,
-} as const;
+
+  image: getCssPictureName,
+  "image-slice": getCssImageSlice,
+} as const);

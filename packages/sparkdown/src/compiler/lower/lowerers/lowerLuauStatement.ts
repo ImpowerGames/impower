@@ -1,22 +1,5 @@
-// Luau statements lowered from the converter's AST (`typecheck/readLuauAst.ts`).
-//
-// The converter reads a block's statement nodes as Luau's parser reads the
-// statements' text: where each statement ends (a value list that goes on
-// after a line-ending comma, a line that begins with `.` or an operator and
-// continues the value before it, a `repeat`'s `until` line), how its targets
-// and values divide, and its expressions' structure. Each statement is
-// recorded with the syntax nodes it was read from, so the block's walk
-// (`lowerStatements`) lowers the statements that begin in a node and skips
-// the nodes they continue into. A statement that holds a body (a function, a
-// loop, an `if`) lowers its body from its own syntax nodes, which hold the
-// Sparkdown lines among its Luau.
-//
-// The validators that report a list or a value missing (`validateAssignmentValue.ts`)
-// read the statement's syntax node, whose operators and commas their
-// diagnostics are placed on.
-
 import { type SyntaxNode } from "@lezer/common";
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import {
   AstStat,
@@ -38,27 +21,30 @@ import {
   AstStatSparkdownExplicit,
   AstStatSparkdownStore,
   AstStatWhile,
-} from "../../typecheck/Ast";
-import type { LuauStatementSource } from "../../typecheck/readLuauAst";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import { nodeNameSet } from "../../utils/nodeNameSet";
-import { REASSIGNMENT_NAMES } from "../../utils/reassignmentNames";
-import { VARIABLE_DEFINITION_NAMES } from "../../utils/variableDefinitionNames";
+} from "../../typecheck/luau/Ast";
+import type { LuauStatementSource } from "../../typecheck/bridge/readLuauAst";
+import type { CompiledBlock } from "../types";
+import { nodeNameSet } from "../../syntax/ruleNames";
+import { REASSIGNMENT_NAMES } from "../../syntax/ruleNames";
+import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
 import type { LowerContext } from "../context";
 import { stampStatement } from "../lower";
+import { reportReadingErrors } from "../expression/lowerFunction";
 import {
   documentText,
   nodeAfterAttributes,
   offsetAt,
   readBlockAst,
   type LuauSource,
-} from "../utils/luauAst";
+} from "../luau/luauAst";
 import {
   forwardBlockDiagnostics,
   unwrapBlockContent,
-} from "../utils/unwrapBlock";
-import { validateStatementNode } from "../utils/validateAssignmentValue";
-import { wrapInWeave } from "../utils/wrapInWeave";
+  wrapInWeave,
+} from "../weave/blockWrappers";
+import { makeSource } from "../weave/debugMetadata";
+import { validateStatementNode } from "../validation/validateAssignmentValue";
+import { armRunAlternator, soleLocalAlternators } from "../display/alternators";
 import { lowerExplicitStatement } from "./lowerExplicitStatement";
 import { lowerLuauBreakStatement, lowerLuauContinueStatement } from "./lowerLuauBreakContinue";
 import { lowerLuauDoBlock } from "./lowerLuauDoBlock";
@@ -76,20 +62,14 @@ import {
 import { lowerLuauIfBlock } from "./lowerSparkdownIfBlock";
 import { lowerVariableDefinition } from "./lowerVariableDefinition";
 
-/**
- * The statement nodes whose Luau the converter reads, wherever they stand:
- * a scene's or the top level's own nodes, and a block's children. A `choose`
- * block is Sparkdown's, with its choices, and lowers its Luau children one
- * by one.
- */
 export const LUAU_STATEMENT_NODES: ReadonlySet<string> = nodeNameSet([
   "LuauVariableDefinition",
   "LuauSparkdownVariableDefinition",
-  "LuauExplicitStatement",
   "LuauSparkdownExplicitStatement",
   "LuauSparkdownExplicitBlockStatement",
   "LuauReassignment",
   "LuauSparkdownReassignment",
+  "LuauFunctionAttributes",
   "LuauFunctionDefinition",
   "LuauIfBlock",
   "LuauSparkdownIfBlock",
@@ -112,29 +92,17 @@ export const LUAU_STATEMENT_NODES: ReadonlySet<string> = nodeNameSet([
   "LuauContinueStatement",
 ]);
 
-/**
- * Where a statement was read from: the syntax node it begins in, and what
- * the AST was read from.
- */
 export interface StatementSite {
-  /** The block's node the statement begins in. */
   node: SyntaxNode;
   source: LuauSource;
 }
 
-/**
- * The syntax node a statement of one of `names` was read from: the
- * outermost such node, at or inside the node the statement begins in, that
- * begins with the statement (after its line's indentation).
- */
 export function statementNodeAt(
   stat: AstStat,
   site: StatementSite,
   names: ReadonlySet<string>,
   ctx: LowerContext,
 ): SyntaxNode | null {
-  // A function statement's attributes (`@native function f()`) are nodes
-  // of their own before the function's.
   if (stat instanceof AstStatFunction || stat instanceof AstStatLocalFunction) {
     const node = nodeAfterAttributes(stat.func, site.source, names, ctx);
     if (node !== undefined) return node;
@@ -155,7 +123,28 @@ export function statementNodeAt(
   return found;
 }
 
-/** The document range of a statement: from its first token to its last, no further than the nodes it was read from. */
+export function unreadStatement(
+  stat: AstStat,
+  site: StatementSite,
+  keyword: string,
+  ctx: LowerContext,
+): CompiledBlock {
+  const from = offsetAt(stat.location.begin, ctx);
+  const to = offsetAt(stat.location.end, ctx);
+  const explained = site.source.errors.some((error) => {
+    const at = offsetAt(error.location.begin, ctx);
+    return at >= from && at <= to;
+  });
+  if (!explained) {
+    ctx.diagnostics?.push({
+      message: `This \`${keyword}\` statement cannot run here: its line is not read as a \`${keyword}\` statement.`,
+      severity: ErrorType.Error,
+      source: makeSource(from, from + keyword.length, ctx),
+    });
+  }
+  return {};
+}
+
 export function statementRange(
   stat: AstStat,
   nodes: readonly { from: number; to: number }[],
@@ -167,14 +156,6 @@ export function statementRange(
   return { from, to: Math.max(from, Math.min(offsetAt(stat.location.end, ctx), end)) };
 }
 
-/**
- * The statements that begin in a node, without those the converter read
- * only while recovering from a syntax error earlier in the node (`a, g +=
- * 1` reads as `a, g = <error>` and then `<error> += 1`): the first
- * statement, and each one after it that begins before the node's first
- * error. The type checker reports the error; lowering what the recovery
- * read would run code the author did not write.
- */
 export function readStatements(
   node: SyntaxNode,
   statements: readonly LuauStatementSource[],
@@ -192,15 +173,10 @@ export function readStatements(
   );
 }
 
-/**
- * Lowers a statement node on its own: a top-level node of a scene or of the
- * document, or a child of a block that lowers its children one by one (a
- * `choose` block, an alternator's arm). A `repeat` loop's `until` line is a
- * node of its own after it, which the loop reads with it.
- */
 export function lowerLuauStatementNode(
   node: SyntaxNode,
   ctx: LowerContext,
+  report = true,
 ): CompiledBlock {
   const nodes = [node];
   if (node.name === "LuauRepeatLoop" || node.name === "LuauSparkdownRepeatLoop") {
@@ -209,6 +185,7 @@ export function lowerLuauStatementNode(
   }
   const reading = readBlockAst(nodes, ctx);
   if (!reading) return {};
+  if (report) reportReadingErrors(reading.source.errors, node, ctx, "string");
   return lowerLuauStatementsAt(
     node,
     readStatements(node, reading.unit.statements, reading.source, ctx),
@@ -217,13 +194,6 @@ export function lowerLuauStatementNode(
   );
 }
 
-/**
- * Lowers the statements that begin in one node of a block (one, or several
- * on one line: `local a = 1 a = 2`), and runs the validators of the
- * statement nodes they were read from, once each. A single statement's
- * block is returned as it is, for the caller to stamp; several are merged
- * into one weave, each stamped with its own range.
- */
 export function lowerLuauStatementsAt(
   node: SyntaxNode,
   statements: readonly LuauStatementSource[],
@@ -231,9 +201,6 @@ export function lowerLuauStatementsAt(
   ctx: LowerContext,
 ): CompiledBlock {
   validateStatements(node, statements, site, ctx);
-  // The validator reports this invalid line. Its recovery AST must not
-  // execute or add runtime name warnings for a statement the author did not write.
-  if (node.name === "LuauInvalidStatement") return {};
   if (statements.length === 1) {
     return lowerLuauStatement(statements[0]!.statement, site, ctx);
   }
@@ -250,12 +217,10 @@ export function lowerLuauStatementsAt(
   return wrapInWeave(content);
 }
 
-// The statement nodes the validators read.
 const VALIDATED_NODES: ReadonlySet<string> = new Set([
   ...REASSIGNMENT_NAMES,
   ...VARIABLE_DEFINITION_NAMES,
   ...nodeNameSet([
-    "LuauExplicitStatement",
     "LuauSparkdownExplicitStatement",
     "LuauSparkdownExplicitBlockStatement",
     "LuauAccessPath",
@@ -263,9 +228,6 @@ const VALIDATED_NODES: ReadonlySet<string> = new Set([
   ]),
 ]);
 
-// Runs the validators of each statement node the statements were read
-// from, once each. The nodes after `node` that the statements continue into
-// are the lines that continue the last of them.
 function validateStatements(
   node: SyntaxNode,
   statements: readonly LuauStatementSource[],
@@ -298,7 +260,6 @@ function validateStatements(
   });
 }
 
-// The sibling of `node`, after it, that a statement's source names.
 function siblingNode(
   node: SyntaxNode,
   ref: { name: string; from: number },
@@ -310,12 +271,13 @@ function siblingNode(
   return null;
 }
 
-/** Lowers one statement of the converter's AST. */
 export function lowerLuauStatement(
   stat: AstStat,
   site: StatementSite,
   ctx: LowerContext,
 ): CompiledBlock {
+  const runs = armRunAlternator(stat);
+  if (runs) soleLocalAlternators.add(runs);
   if (stat instanceof AstStatSparkdownExplicit) {
     return lowerExplicitStatement(stat, site, ctx);
   }
@@ -344,9 +306,6 @@ export function lowerLuauStatement(
   if (stat instanceof AstStatBreak) return lowerLuauBreakStatement(ctx);
   if (stat instanceof AstStatContinue) return lowerLuauContinueStatement(ctx);
   if (stat instanceof AstStatError) {
-    // A loop's body is read on its own, where its `break` or `continue`
-    // stands outside any loop the reading sees; the loop it is in is the
-    // lowering's (`ctx.loopStack`), which lowers it or drops it.
     const [only] = stat.statements;
     if (
       stat.statements.length === 1 &&
@@ -355,19 +314,9 @@ export function lowerLuauStatement(
       return lowerLuauStatement(only, site, ctx);
     }
   }
-  // A type declaration does not reach the runtime, and a statement Luau
-  // cannot read is the type checker's to report.
   return {};
 }
 
-/**
- * Whether a statement takes the nodes after the one it begins in, which
- * the block's walk then skips. A statement the converter could not read
- * takes none, and nor does one whose `then`, `do`, `in`, `end` or `until`
- * is missing: the grammar ended it at its line, and the converter, reading
- * on as Luau does, took the lines after it into its body, which the walk
- * lowers as the statements they are.
- */
 export function takesLines(stat: AstStat): boolean {
   if (stat instanceof AstStatSparkdownExplicit) return takesLines(stat.statement);
   if (stat instanceof AstStatError) return false;
@@ -389,9 +338,4 @@ export function takesLines(stat: AstStat): boolean {
     return stat.func.body.hasEnd;
   }
   return true;
-}
-
-/** The `LuauSparkdownVariableDefinition` an explicit statement declares with, if it is a declaration. */
-export function explicitDeclaration(node: SyntaxNode): SyntaxNode | null {
-  return getDescendent(["LuauSparkdownVariableDefinition", "LuauSparkdownExplicitStoryVariableDefinition"], node) ?? null;
 }

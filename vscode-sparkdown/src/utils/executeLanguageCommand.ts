@@ -1,4 +1,5 @@
 import { bytesToBase64 } from "@impower/sparkdown/src/thumbnails/composeThumbnail";
+import { IMAGE_HEADER_BYTES, imageSizeOf, type ImageSize } from "@impower/sparkdown/src/workspace/utils/imageSize";
 import * as vscode from "vscode";
 import { type LSPAny } from "vscode-languageserver-protocol";
 import { SparkdownPreviewGamePanelManager } from "../managers/SparkdownPreviewGamePanelManager";
@@ -11,23 +12,33 @@ const getFileText = async (uri: string) => {
   return text;
 };
 
-/**
- * Raw bytes as base64, for the language server's asset previews.
- *
- * The server runs in a worker and cannot `fetch` a workspace uri, and a hover
- * cannot render one either — so previews are inlined `data:` URIs built from
- * bytes read here. Base64 because the LSP transport is JSON.
- *
- * Which workspace uris need this is measured, not assumed — see the scheme
- * allowlist in `getImageComposite`. The short version: the markdown sanitizer
- * strips `vscode-vfs:` (VS Code for Web's workspace scheme) and its relatives
- * off the element, so those need inlining. A desktop `file:` uri does not:
- * the workbench rewrites it to `vscode-file:` and renders it, so desktop keeps
- * its original image and never reaches this command.
- */
+// workaround(vscode): the hover markdown sanitizer strips vscode-vfs: and related image schemes, so previews are inlined as base64 data: URIs (https://github.com/microsoft/vscode/blob/main/src/vs/base/browser/markdownRenderer.ts)
 const getFileBytes = async (uri: string) => {
   const buffer = await vscode.workspace.fs.readFile(vscode.Uri.parse(uri));
   return bytesToBase64(buffer);
+};
+
+const imageSizes = new Map<string, { stamp: string; size: Promise<ImageSize | null> }>();
+
+const readImageSize = async (fileUri: vscode.Uri) => {
+  const buffer = await vscode.workspace.fs.readFile(fileUri);
+  return imageSizeOf(buffer.subarray(0, IMAGE_HEADER_BYTES)) ?? null;
+};
+
+const getFileImageSize = async (uri: string) => {
+  const fileUri = vscode.Uri.parse(uri);
+  const stat = await vscode.workspace.fs.stat(fileUri);
+  const stamp = `${stat.mtime}:${stat.size}`;
+  const known = imageSizes.get(uri);
+  if (known?.stamp === stamp) {
+    return known.size;
+  }
+  const size = readImageSize(fileUri);
+  imageSizes.set(uri, { stamp, size });
+  size.catch(() => {
+    if (imageSizes.get(uri)?.size === size) imageSizes.delete(uri);
+  });
+  return size;
 };
 
 const getFileSrc = (uri: string) => {
@@ -76,6 +87,12 @@ export const executeLanguageCommand = async <T>(params: {
     const [uri] = params.arguments || [];
     if (uri && typeof uri === "string") {
       return getFileBytes(uri) as T;
+    }
+  }
+  if (params.command === "sparkdown.getFileImageSize") {
+    const [uri] = params.arguments || [];
+    if (uri && typeof uri === "string") {
+      return getFileImageSize(uri).catch(() => null) as T;
     }
   }
   if (params.command === "sparkdown.getFileVersion") {

@@ -1,8 +1,9 @@
-import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/classes/SparkdownCombinedAnnotator";
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
+import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type Tree } from "@lezer/common";
 import { SymbolKind, type DocumentSymbol } from "vscode-languageserver";
 import { Position, Range } from "vscode-languageserver-textdocument";
+import { getChoiceMenus, type ChoiceMenu } from "../annotations/getChoiceMenus";
 import {
   getDeclarationHeadings,
   type DeclarationHeading,
@@ -32,8 +33,6 @@ const SYMBOL_KINDS: Record<DeclarationHeading["type"], SymbolKind> = {
 
 const toSymbol = (heading: DeclarationHeading): DocumentSymbol => {
   const { nameRange } = heading;
-  // A label is just its name; a scene, branch or function spans from the
-  // start of its declaration line to where its extent ends.
   const selectionRange =
     heading.type === "label"
       ? nameRange
@@ -56,6 +55,42 @@ const toSymbol = (heading: DeclarationHeading): DocumentSymbol => {
   return symbol;
 };
 
+const comparePositions = (a: Position, b: Position) =>
+  a.line - b.line || a.character - b.character;
+
+const menuSymbol = (menu: ChoiceMenu): DocumentSymbol => ({
+  name: menu.name,
+  kind: SymbolKind.Enum,
+  range: menu.range,
+  selectionRange: menu.selectionRange,
+  children: menu.options.map((option) => ({
+    name: option.name,
+    kind: SymbolKind.EnumMember,
+    range: option.range,
+    selectionRange: option.selectionRange,
+  })),
+});
+
+const placeMenu = (symbols: DocumentSymbol[], menu: DocumentSymbol) => {
+  let siblings = symbols;
+  for (;;) {
+    const parent = siblings.find(
+      (s) =>
+        s.kind !== SymbolKind.EnumMember &&
+        isRangeContained(s.range, menu.range),
+    );
+    if (!parent) {
+      break;
+    }
+    parent.children ??= [];
+    siblings = parent.children;
+  }
+  const index = siblings.findIndex(
+    (s) => comparePositions(s.range.start, menu.range.start) > 0,
+  );
+  siblings.splice(index < 0 ? siblings.length : index, 0, menu);
+};
+
 export const getDocumentSymbols = (
   document: SparkdownDocument | undefined,
   annotations: SparkdownAnnotations | undefined,
@@ -64,10 +99,14 @@ export const getDocumentSymbols = (
   if (!document || !annotations) {
     return [];
   }
-  return getDeclarationHeadings(document, annotations, tree)
-    .map(toSymbol)
-    .filter(
-      (s) =>
-        Boolean(s.name) && Boolean(isRangeContained(s.range, s.selectionRange)),
-    );
+  const symbols = getDeclarationHeadings(document, annotations, tree).map(
+    toSymbol,
+  );
+  for (const menu of getChoiceMenus(document, tree)) {
+    placeMenu(symbols, menuSymbol(menu));
+  }
+  return symbols.filter(
+    (s) =>
+      Boolean(s.name) && Boolean(isRangeContained(s.range, s.selectionRange)),
+  );
 };

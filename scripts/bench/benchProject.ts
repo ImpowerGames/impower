@@ -1,10 +1,7 @@
-// What the benchmarks under scripts/bench share: a project directory read the
-// way the player's workspace hands it to its compiler, the compiler configured
-// as the player configures it, and min/median/max over samples.
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { performance } from "node:perf_hooks";
-import { SparkdownCompiler } from "../../packages/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { ImageVocabularyCache, imageFileForCompiler } from "../../packages/sparkdown/src/workspace/utils/prepareImageFile";
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "../../packages/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { DEFAULT_SCHEMA_DEFINITIONS } from "../../packages/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
@@ -27,8 +24,6 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-// The files as the player's workspace hands them to its compiler: images
-// prepared by the vocabulary cache, then stripped of their data.
 export function loadProjectFiles(project: string) {
   const vocab = new ImageVocabularyCache();
   const files: any[] = [];
@@ -72,7 +67,22 @@ export function configurePlayerCompiler(compiler: SparkdownCompiler, files: any[
   } as any);
 }
 
-// What a Game needs from its host, with nothing behind it.
+export function tokenReplacements(lineText: string, line: number, word: string, candidates: readonly string[]) {
+  const wordAt = lineText.indexOf(word);
+  if (wordAt < 0) throw new Error(`"${word}" is not on line ${line}: ${JSON.stringify(lineText)}`);
+  let start = wordAt;
+  let end = wordAt + word.length;
+  while (start > 0 && /\w/.test(lineText[start - 1]!)) start--;
+  while (end < lineText.length && /\w/.test(lineText[end]!)) end++;
+  const token = lineText.slice(start, end);
+  const options = [...new Set(candidates)].filter((o) => o !== token);
+  if (!options.length) throw new Error(`no replacement for ${token}: pass --options`);
+  return { start, token, options };
+}
+
+export const committedReplacements = (token: string, options: readonly string[]): string[] =>
+  options.length === 1 ? [...options, token] : [...options];
+
 export const benchSystem = {
   now: () => performance.now(),
   setTimeout: (h: any, t?: number, ...a: any[]) => setTimeout(h, t, ...a) as any,
@@ -86,8 +96,6 @@ export const stats = (a: number[]) => {
   return { min: s[0] ?? 0, median: s[Math.floor(s.length / 2)] ?? 0, max: s.at(-1) ?? 0 };
 };
 
-// The compiler, the games and the route search log to the console as they
-// run; a benchmark prints its own report through the returned function.
 export function silenceConsole() {
   const realLog = console.log;
   console.log = console.warn = console.error = console.info = console.debug = () => {};

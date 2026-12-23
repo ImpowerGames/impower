@@ -1,0 +1,3 @@
+define character.companion {
+  store trust = 0
+}

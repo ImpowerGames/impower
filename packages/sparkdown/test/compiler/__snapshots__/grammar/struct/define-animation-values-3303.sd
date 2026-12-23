@@ -1,0 +1,9 @@
+define animation.pulse {
+  target = layer.self
+  keyframes {
+    (from) { opacity = "0.4" }
+    (50%) { opacity = 1 }
+    (to) { opacity = fade }
+  }
+  timing { duration = 0.8, iterations = "infinite" }
+}

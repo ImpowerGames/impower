@@ -1,30 +1,19 @@
-// The program engine (#694) against the story engine on the beats scene.
-//
-// Run through engine-bench.mjs, one candidate per process, with the
-// configuration as one JSON argument: { project, candidate, samples, warmup,
-// json }. A candidate is an engine (`engine`, the shipped Story, or `program`,
-// ProgramStory running the scene's statement chunks) and how it is driven
-// (`step`, one call per step as the route planner drives a story, or `line`,
-// one call per line as a game does). Every candidate runs scene MAIN from its
-// top to its end, timed from the first step, and reports a digest of every
-// line's text, tags and display tables; engine-bench.mjs fails the run unless
-// the digests are equal, and unless the program engine's steps are the
-// instructions of the scene's chunks and the one step that finds the scene
-// ended, so that every display beat ran once.
-import "../../packages/sparkdown/src/inkjs/engine/Container";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import { performance } from "node:perf_hooks";
-import { SparkdownCompiler } from "../../packages/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { Story } from "../../packages/sparkdown/src/inkjs/engine/Story";
-import { ProgramStory } from "../../packages/sparkdown/src/program/ProgramStory";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { plainText } from "../../packages/sparkdown/src/display/storyParts";
+import { ProgramStory } from "../../packages/sparkdown/src/ts-vm/ProgramStory";
 import type { ProgramRoot } from "../../packages/sparkdown/src/program/ProgramRoot";
-import { codeWords } from "../../packages/sparkdown/src/program/StatementChunk";
+import { codeWords } from "../../packages/sparkdown/src/program/ProgramChunk";
+import { createStoryVm } from "../../packages/sparkdown/src/ts-vm/storyVm/StoryVm";
+import { copyOut } from "../../packages/sparkdown/src/ts-vm/storyVm/storyValues";
+import type { Beat, Host, Value } from "../../packages/sparkdown/src/vm";
 import { MAIN_URI, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats } from "./benchProject";
 
 interface ProgramBenchConfig {
   project: string;
-  candidate: "engine-step" | "engine-line" | "program-step" | "program-line";
+  candidate: "program-step" | "program-line" | "surface-run";
   samples: number;
   warmup: number;
   json?: string;
@@ -36,22 +25,20 @@ if (!config?.project) throw new Error("run through scripts/bench/engine-bench.mj
 const SCENE = "MAIN";
 const NOOP = () => {};
 
-// A line as plain data, the same from either engine.
-type Line = [text: string, tags: string[], display: [string, unknown][][]];
+type Line = [text: string, tags: string[], display: Value[]];
 
 interface Run {
   steps: number;
   lines: Line[];
 }
 
-// Either engine presents these members under the same names.
 interface Engine {
   canContinue: boolean;
   asyncContinueComplete: boolean;
   stepCount: number;
   currentText: string | null;
   currentTags: string[];
-  currentDisplayInstructions: { value: Map<string, { value?: unknown }> | null }[];
+  currentDisplayInstructions: Parameters<typeof copyOut>[0][];
   onError: unknown;
   ResetState(): void;
   ChoosePathString(path: string): void;
@@ -64,13 +51,9 @@ function candidate(story: Engine, perStep: boolean) {
   const take = (): Line => [
     story.currentText ?? "",
     [...story.currentTags],
-    story.currentDisplayInstructions.map((table) =>
-      [...(table.value ?? [])].map(([key, v]): [string, unknown] => [key, v?.value]),
-    ),
+    story.currentDisplayInstructions.map(copyOut),
   ];
   return {
-    // Untimed: ResetState runs the program's global initializers, which is
-    // engine stepping of its own and no part of the scene.
     prepare() {
       story.ResetState();
       story.ChoosePathString(SCENE);
@@ -94,7 +77,42 @@ function candidate(story: Engine, perStep: boolean) {
   };
 }
 
-// The instructions of the scene's statement chunks.
+const QUIET_HOST: Host = {
+  log: NOOP,
+  unixTime: () => 0,
+  clock: () => 0,
+  localOffset: () => 0,
+  toggleConsole: NOOP,
+  progress: NOOP,
+};
+
+function surfaceCandidate(root: ProgramRoot) {
+  const { vm } = createStoryVm(root, QUIET_HOST, { processEscapes: true, collapseWhitespace: true });
+  const lineOf = (beat: Beat): Line => [plainText(beat.parts), [...beat.tags], [...beat.display]];
+  return {
+    prepare() {
+      vm.reset();
+      vm.start({ kind: "flow", name: SCENE });
+    },
+    run(): Run {
+      const lines: Line[] = [];
+      let steps = 0;
+      for (;;) {
+        const { stop, steps: ran } = vm.run({ history: "skip" });
+        steps += ran;
+        if (stop.kind === "beat") {
+          lines.push(lineOf(stop.beat));
+        } else if (stop.kind === "ended") {
+          if (stop.last) lines.push(lineOf(stop.last));
+          return { steps, lines };
+        } else {
+          throw new Error(`the surface run stopped at ${stop.kind}`);
+        }
+      }
+    },
+  };
+}
+
 const instructionsOf = (root: ProgramRoot): number =>
   root
     .flowNamed(SCENE)!
@@ -103,26 +121,17 @@ const instructionsOf = (root: ProgramRoot): number =>
 function main() {
   const realLog = silenceConsole();
   const startFrom = { file: MAIN_URI, line: 0 };
-  const [engine, drive] = config.candidate.split("-");
+  const drive = config.candidate.split("-")[1];
   const compiler = new SparkdownCompiler();
-  configurePlayerCompiler(compiler, loadProjectFiles(config.project), startFrom, {
-    programChunks: engine === "program",
-  });
+  configurePlayerCompiler(compiler, loadProjectFiles(config.project), startFrom);
   const cold: any = compiler.compile({ textDocument: { uri: MAIN_URI }, startFrom } as any);
   const program = cold.program;
-  let story: Engine;
-  let instructions: number | undefined;
-  if (engine === "program") {
-    if (!program.chunks) {
-      throw new Error(`the scene falls back for ${JSON.stringify(program.fallback)}`);
-    }
-    story = new ProgramStory(program.chunks) as unknown as Engine;
-    instructions = instructionsOf(program.chunks);
-  } else {
-    if (!program.compiled) throw new Error("the project did not compile");
-    story = new Story(program.compiled) as unknown as Engine;
-  }
-  const bench = candidate(story, drive === "step");
+  if (!program.chunks) throw new Error("the project did not compile");
+  const instructions = instructionsOf(program.chunks);
+  const bench =
+    drive === "run"
+      ? surfaceCandidate(program.chunks)
+      : candidate(new ProgramStory(program.chunks) as unknown as Engine, drive === "step");
   const totals: number[] = [];
   let last: Run = { steps: 0, lines: [] };
   for (let i = 0; i < config.warmup + config.samples; i++) {
@@ -132,9 +141,6 @@ function main() {
     const t1 = performance.now();
     if (i >= config.warmup) totals.push(t1 - t0);
   }
-  // A continue returns at its line's newline, so the one after the scene's
-  // last line completes with no text and no table. The game makes no beat of
-  // it, and neither does the digest.
   const plain = last.lines.filter(([text, , display]) => text !== "" || display.length > 0);
   const report = {
     candidate: config.candidate,
@@ -154,7 +160,7 @@ function main() {
   const f = (n: number, d = 1) => n.toFixed(d).padStart(9);
   realLog(
     [
-      `candidate ${report.candidate}: scene ${SCENE}, ${report.lines} lines, ${report.displayTables} display tables, ${report.steps} steps${instructions ? ` over ${instructions} instructions` : ""}; ${report.samples} samples after ${report.warmup} warm-up`,
+      `candidate ${report.candidate}: scene ${SCENE}, ${report.lines} lines, ${report.displayTables} display tables, ${report.steps} steps over ${instructions} instructions; ${report.samples} samples after ${report.warmup} warm-up`,
       `  output digest ${report.outputDigest}`,
       `  ${"".padEnd(28)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
       `  ${"scene, top to end (ms)".padEnd(28)} ${f(report.totalMs.min, 2)} ${f(report.totalMs.median, 2)} ${f(report.totalMs.max, 2)}`,

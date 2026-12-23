@@ -1,36 +1,14 @@
 name: Test Suite
 
-# Runs every package's vitest suite on pull requests and on pushes to main,
-# one package per job so the packages run side by side on separate
-# machines. The full suite is serial and slow on a development machine because
-# the local runner starts a fresh process per test file and the machine allows
-# one vitest process at a time; a separate runner per package sidesteps that
-# constraint while keeping each job under the same heap cap and single-worker
-# settings the repository requires, so a test that passes here also fits the
-# local limits.
-#
-# Writer agents run only their regression test locally and cite this
-# workflow's result for the pushed head. Readiness for human review requires a
-# green run on the reviewed head; agent reviewers start without waiting for it.
-#
-# The `test-suite` job at the end is the required status check. It always
-# runs, so it always reports; the workflow has no trigger path filter, because
-# a filtered-out workflow reports nothing and leaves the pull request blocked.
-# The `changes` job decides whether the package suites need to run, and the
-# gate passes when they all passed or were all skipped as irrelevant, and
-# fails when any failed or when detection itself failed. Requiring the gate
-# rather than the package jobs also keeps the required names stable: a matrix
-# job skipped before expansion reports under its bare job id, not the
-# per-package names.
-
 on:
   pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
   push:
     branches: [main]
+  workflow_dispatch:
 
-# A superseded PR run is of no interest; keep only the newest per branch.
 concurrency:
-  group: test-suite-${{ github.ref }}
+  group: test-suite-${{ github.event_name }}-${{ github.ref }}${{ github.event.pull_request.draft && '-draft' || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -39,6 +17,7 @@ permissions:
 
 jobs:
   changes:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     uses: ./.github/workflows/changed-paths.yml
     with:
       patterns: |
@@ -46,11 +25,16 @@ jobs:
         impower-dev/**
         definitions/**
         vscode-sparkdown/**
+        corpus/**
         package.json
         package-lock.json
         .github/workflows/test-suite.yml
         .github/workflows/changed-paths.yml
         .github/scripts/changed-paths.mjs
+        .github/scripts/vitest-packages.sh
+        scripts/vitest-duration-shards.mjs
+        scripts/vitest-rpc-safe-runner.mjs
+        scripts/test-durations.json
 
   vitest:
     needs: changes
@@ -58,26 +42,35 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Every workspace with a vitest.config.ts. Add a package here when it
-        # gains one; .github/scripts/test-suite-matrix.test.mjs fails the
-        # tooling checks when this list and the tracked configs differ.
-        package:
-          - impower-dev
-          - packages/jsonrpc
-          - packages/opfs-workspace
-          - packages/spark-editor-protocol
-          - packages/spark-engine
-          - packages/spark-morph
-          - packages/spark-web-player
-          - packages/sparkdown
-          - packages/sparkdown-document-views
-          - packages/sparkdown-language-server
-          - vscode-sparkdown
-    name: ${{ matrix.package }}
+        include:
+          - { package: impower-dev, shard: 1, shards: 2 }
+          - { package: impower-dev, shard: 2, shards: 2 }
+          - { name: small packages, package: packages/codemirror-vscode-lsp-client packages/impower-ui packages/jsonrpc packages/opfs-workspace packages/spark-debug-adapter packages/spark-editor-protocol packages/spark-morph vscode-sparkdown, shard: 1, shards: 1 }
+          - { package: packages/spark-engine, shard: 1, shards: 6 }
+          - { package: packages/spark-engine, shard: 2, shards: 6 }
+          - { package: packages/spark-engine, shard: 3, shards: 6 }
+          - { package: packages/spark-engine, shard: 4, shards: 6 }
+          - { package: packages/spark-engine, shard: 5, shards: 6 }
+          - { package: packages/spark-engine, shard: 6, shards: 6 }
+          - { package: packages/spark-web-player, shard: 1, shards: 5 }
+          - { package: packages/spark-web-player, shard: 2, shards: 5 }
+          - { package: packages/spark-web-player, shard: 3, shards: 5 }
+          - { package: packages/spark-web-player, shard: 4, shards: 5 }
+          - { package: packages/spark-web-player, shard: 5, shards: 5 }
+          - { package: packages/sparkdown, shard: 1, shards: 8 }
+          - { package: packages/sparkdown, shard: 2, shards: 8 }
+          - { package: packages/sparkdown, shard: 3, shards: 8 }
+          - { package: packages/sparkdown, shard: 4, shards: 8 }
+          - { package: packages/sparkdown, shard: 5, shards: 8 }
+          - { package: packages/sparkdown, shard: 6, shards: 8 }
+          - { package: packages/sparkdown, shard: 7, shards: 8 }
+          - { package: packages/sparkdown, shard: 8, shards: 8 }
+          - { package: packages/sparkdown-document-views, shard: 1, shards: 2 }
+          - { package: packages/sparkdown-document-views, shard: 2, shards: 2 }
+          - { package: packages/sparkdown-language-server, shard: 1, shards: 1 }
+    name: ${{ matrix.name || matrix.package }}${{ matrix.shards > 1 && format(' ({0}/{1})', matrix.shard, matrix.shards) || '' }}
     runs-on: ubuntu-latest
-    # Sparkdown's growing conformance suite can exceed 30 minutes on a
-    # slower hosted runner with one worker. Keep other package bounds.
-    timeout-minutes: ${{ matrix.package == 'packages/sparkdown' && 45 || 30 }}
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -85,86 +78,93 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          # Matches the version the other workflows build with.
           node-version: 24
           cache: npm
 
-      # The Playwright browser download is not needed for vitest.
       - name: Install dependencies
         run: npm ci
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
 
-      # Definitions use the oracle's pinned WASM at build time. Reparse the
-      # source aggregates and require byte-for-byte generated JSON agreement.
+      - name: Install Chromium for the real-browser tests
+        if: contains(format(' {0} ', matrix.package), ' packages/sparkdown-document-views ') || contains(format(' {0} ', matrix.package), ' impower-dev ') || contains(format(' {0} ', matrix.package), ' packages/impower-ui ') || contains(format(' {0} ', matrix.package), ' vscode-sparkdown ') || contains(format(' {0} ', matrix.package), ' packages/spark-web-player ')
+        run: npx playwright install --with-deps --only-shell chromium
+
       - name: Verify generated definition ASTs
-        if: matrix.package == 'packages/sparkdown'
+        if: matrix.package == 'packages/sparkdown' && matrix.shard == 1
         run: node packages/sparkdown/scripts/buildDefinitionAst.mjs --check
 
-      - name: Restore validated native conformance object cache
-        if: matrix.package == 'packages/sparkdown'
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/luau-conformance-objects
-          key: ${{ runner.os }}-luau-conformance-assert-v1-7d5-emsdk4.0.10-${{ hashFiles('packages/sparkdown/native/luau-conformance/build.mjs', 'packages/sparkdown/native/luau-conformance/compile-profile.mjs') }}
-          restore-keys: ${{ runner.os }}-luau-conformance-assert-v1-7d5-emsdk4.0.10-
-
-      - name: Build native conformance fixture artifact
-        if: matrix.package == 'packages/sparkdown'
-        run: node packages/sparkdown/native/luau-conformance/prepare-ci.mjs
-
-      # The package's own vitest.config.ts stays in force (pool, environment,
-      # setup files). The heap cap and single worker match the repository's
-      # resource gate; passWithNoTests stays off so an empty include is a
-      # failure rather than a silent pass. The output is kept for the summary
-      # check and the uploaded log.
       - name: Run vitest
-        working-directory: ${{ matrix.package }}
         env:
           NODE_OPTIONS: --max-old-space-size=1024
-          # Vitest colours its output on CI even through a pipe; the summary
-          # check below matches plain text.
           NO_COLOR: 1
-        run: |
-          set -o pipefail
-          npx vitest run --no-file-parallelism --reporter=default 2>&1 | tee "$RUNNER_TEMP/vitest.log"
+          PACKAGES: ${{ matrix.package }}
+          SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
+          IMPOWER_DURATION_SHARDS: 1
+        run: bash .github/scripts/vitest-packages.sh run
 
-      # A worker killed by the OS can leave vitest exiting 0 with no summary,
-      # which must read as a failure rather than a pass. The same rules as the
-      # local suite runner apply: both summary lines present, at least one
-      # file and one test passed, nothing failed, and no crash or
-      # partial-result diagnostic anywhere in the log. Escape codes are
-      # stripped before matching in case a reporter ignores NO_COLOR.
-      # .github/scripts/test-suite-guard.test.sh runs this exact step body
-      # against sample logs in the tooling checks.
       - name: Require summary lines
         if: always()
-        run: |
-          log="$RUNNER_TEMP/vitest.log"
-          test -f "$log" || { echo "No vitest log was written"; exit 1; }
-          plain=$(sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' "$log")
-          files=$(grep -E '^[[:space:]]*Test Files[[:space:]]+.*\([0-9]+\)' <<<"$plain" | tail -n 1)
-          tests=$(grep -E '^[[:space:]]*Tests[[:space:]]+.*\([0-9]+\)' <<<"$plain" | tail -n 1)
-          test -n "$files" || { echo "Missing 'Test Files' summary line"; exit 1; }
-          test -n "$tests" || { echo "Missing 'Tests' summary line"; exit 1; }
-          grep -Eq '[[:space:]][1-9][0-9]*[[:space:]]+passed' <<<"$files" || { echo "No test file passed: $files"; exit 1; }
-          grep -Eq '[[:space:]][1-9][0-9]*[[:space:]]+passed' <<<"$tests" || { echo "No test passed: $tests"; exit 1; }
-          if grep -Eq '[[:space:]][0-9]+[[:space:]]+failed' <<<"$files$tests"; then echo "Failures reported: $files / $tests"; exit 1; fi
-          if grep -Eiq 'Worker exited unexpectedly|heap out of memory|Unhandled (Error|Rejection)|Some tests are still running|unhandled error' <<<"$plain"; then echo "Worker crash, unhandled error or partial-result diagnostic in the log"; exit 1; fi
+        env:
+          PACKAGES: ${{ matrix.package }}
+        run: bash .github/scripts/vitest-packages.sh check
 
       - name: Upload log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: vitest-${{ strategy.job-index }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/vitest.log
+          path: ${{ runner.temp }}/vitest-logs/
           if-no-files-found: warn
 
-  # The required status check. `always()` keeps it reporting when the package
-  # jobs were skipped or when detection failed; the step then decides.
+  luau-corpus-gate:
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    name: Luau corpus gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+
+      - name: Run vitest
+        working-directory: packages/sparkdown
+        env:
+          NODE_OPTIONS: --max-old-space-size=1024
+          NO_COLOR: 1
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/vitest-logs/packages/sparkdown"
+          npx vitest run --minWorkers=1 --maxWorkers=2 --reporter=default test/compiler/luauCorpusGate.test.ts test/compiler/luauSyntaxAgreement.test.ts 2>&1 | tee "$RUNNER_TEMP/vitest-logs/packages/sparkdown/vitest.log"
+
+      - name: Require summary lines
+        if: always()
+        env:
+          PACKAGES: packages/sparkdown
+        run: bash .github/scripts/vitest-packages.sh check
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitest-luau-corpus-gate-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vitest-logs/
+          if-no-files-found: warn
+
   test-suite:
-    needs: [changes, vitest]
-    if: always()
+    needs: [changes, vitest, luau-corpus-gate]
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -172,6 +172,7 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           VITEST: ${{ needs.vitest.result }}
+          CORPUS: ${{ needs.luau-corpus-gate.result }}
         run: |
           test "$CHANGES" = "success" || { echo "Change detection did not succeed: $CHANGES"; exit 1; }
           case "$VITEST" in
@@ -179,3 +180,5 @@ jobs:
             skipped) echo "Package suites skipped: the change touches nothing they cover";;
             *) echo "Package suites did not pass: $VITEST"; exit 1;;
           esac
+          test "$CORPUS" = "$VITEST" || { echo "The Luau corpus gate ($CORPUS) and the package suites ($VITEST) must both pass or both be skipped"; exit 1; }
+          echo "Luau corpus gate: $CORPUS"

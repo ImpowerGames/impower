@@ -1,34 +1,18 @@
 import { type AssetCacheDeps, type WarmHandle } from "./AssetCache";
+import { workerTrimmer, type LayerTrimmer } from "../morph/layerTrim";
+import { dataUrlBytes, pictureFileTraits, streamInflate } from "../morph/pictureFileTraits";
 
-/** The id of the hidden container that holds every warmed image. */
 export const WARM_CONTAINER_ID = "spark-asset-warm";
 
-/** A url as a CSS `url("…")` string. Quotes and backslashes are escaped the
- *  way CSS strings escape them; a control character has no place in a url
- *  and would end the string, so it is dropped. */
 export const cssUrl = (src: string): string =>
   `url("${src
     .replace(/[\u0000-\u001f\u007f]/g, "")
     .replace(/\\/g, "\\\\")
     .replace(/"/g, '\\"')}")`;
 
-/**
- * The image half of {@link AssetCacheDeps} for a real document: an `Image`
- * object per load, and a hidden element per resident image that keeps the
- * picture in the document as a CSS background.
- *
- * The container is one absolutely positioned pixel, transparent and inert,
- * appended to the body (or, before the body exists, the root element) the
- * first time an image is warmed. Its children are never displayed; they
- * exist so that the browser holds each picture in the form its renderer
- * reuses (see `AssetCacheDeps.warmImage`). An element with `display: none`
- * would load nothing, so the container hides by opacity. When there is
- * nowhere to put an element, `warmImage` says so by returning nothing, and
- * the cache loads through the `Image` object alone.
- */
 export const createDomAssetCacheDeps = (
   doc: Document | null = typeof document === "undefined" ? null : document,
-): Pick<AssetCacheDeps, "createImage" | "warmImage"> => {
+): Pick<AssetCacheDeps, "createImage" | "warmImage" | "inspectImage"> => {
   let container: HTMLElement | undefined;
   const containerOf = (): HTMLElement | undefined => {
     const root = doc?.body ?? doc?.documentElement;
@@ -50,8 +34,32 @@ export const createDomAssetCacheDeps = (
     }
     return container;
   };
+  const view = doc?.defaultView as (Window & typeof globalThis) | null | undefined;
+  let trimmer: LayerTrimmer | undefined | null = null;
   return {
     createImage: () => new Image(),
+    inspectImage: view
+      ? async (src: string, trim: boolean) => {
+          const bytes = /^data:/i.test(src)
+            ? dataUrlBytes(src)
+            : await view.fetch(src).then(
+                async (response) => (response.ok ? new Uint8Array(await response.arrayBuffer()) : undefined),
+                () => undefined,
+              );
+          if (!bytes) {
+            return undefined;
+          }
+          const traits = await pictureFileTraits(bytes, streamInflate(view));
+          if (!trim || traits.animated || traits.profile || traits.unread) {
+            return traits;
+          }
+          if (trimmer === null) {
+            trimmer = workerTrimmer(view);
+          }
+          const trimmed = await trimmer?.(bytes).catch(() => undefined);
+          return trimmed ? { ...traits, trimmed } : traits;
+        }
+      : undefined,
     warmImage: doc
       ? (src: string): WarmHandle | undefined => {
           const host = containerOf();

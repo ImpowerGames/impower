@@ -1,0 +1,5 @@
+scene start
+  choose
+    + [Answers.] -> WishAnswers
+  end
+end

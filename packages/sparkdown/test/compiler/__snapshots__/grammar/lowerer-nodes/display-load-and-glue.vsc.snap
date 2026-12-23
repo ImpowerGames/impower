@@ -1,0 +1,106 @@
+text.source.sparkdown [0..193]
+ ├─ keyword.control.scene.sd [0..5]: "scene"
+ ├─ punctuation.whitespace.required.sd [5..6]: " "
+ ├─ keyword.control.section.sd [6..11]: "start"
+ ├─ Newline [11..12]: "\n"
+ ├─ punctuation.whitespace.optional.sd [12..14]: "  "
+ ├─ keyword.control.asset.control.sd [14..18]: "load"
+ ├─ punctuation.whitespace.required.sd [18..19]: " "
+ ├─ string.display.text.chunk.sd [19..25]
+ │   └─ markup.raw.text.sd [19..25]: "forest"
+ ├─ Newline [25..26]: "\n"
+ ├─ punctuation.whitespace.optional.sd [26..28]: "  "
+ ├─ meta.template.expression.operator.colon.sd [28..29]: ":"
+ ├─ punctuation.whitespace.required.sd [29..30]: " "
+ ├─ keyword.control.asset.control.sd [30..34]: "load"
+ ├─ punctuation.whitespace.required.sd [34..35]: " "
+ ├─ string.display.text.chunk.sd [35..41]
+ │   └─ markup.raw.text.sd [35..41]: "forest"
+ ├─ Newline [41..42]: "\n"
+ ├─ punctuation.whitespace.optional.sd [42..44]: "  "
+ ├─ meta.glue.leading.sd [44..46]
+ │   └─ keyword.other.glue.sd [44..46]: ".."
+ ├─ punctuation.whitespace.optional.sd [46..47]: " "
+ ├─ keyword.control.asset.control.sd [47..51]: "load"
+ ├─ punctuation.whitespace.required.sd [51..52]: " "
+ ├─ string.display.text.chunk.sd [52..58]
+ │   └─ markup.raw.text.sd [52..58]: "forest"
+ ├─ Newline [58..59]: "\n"
+ ├─ punctuation.whitespace.optional.sd [59..61]: "  "
+ ├─ string.display.text.chunk.sd [61..65]
+ │   ├─ markup.raw.text.sd [61..62]: "A"
+ │   └─ meta.glue.sd [62..65]
+ │       ├─ punctuation.whitespace.sd [62..63]: " "
+ │       └─ keyword.other.glue.sd [63..65]: ".."
+ ├─ meta.break.sd [65..68]
+ │   └─ keyword.other.break.sd [65..68]: " > "
+ ├─ meta.glue.leading.sd [68..70]
+ │   └─ keyword.other.glue.sd [68..70]: ".."
+ ├─ string.display.text.chunk.sd [70..72]
+ │   ├─ markup.raw.space.sd [70..71]: " "
+ │   └─ markup.raw.text.sd [71..72]: "B"
+ ├─ Newline [72..73]: "\n"
+ ├─ punctuation.whitespace.optional.sd [73..75]: "  "
+ ├─ string.display.text.chunk.sd [75..76]
+ │   └─ markup.raw.text.sd [75..76]: "A"
+ ├─ meta.break.sd [76..79]
+ │   └─ keyword.other.break.sd [76..79]: " > "
+ ├─ keyword.control.asset.control.sd [79..83]: "load"
+ ├─ punctuation.whitespace.required.sd [83..84]: " "
+ ├─ string.display.text.chunk.sd [84..90]
+ │   └─ markup.raw.text.sd [84..90]: "forest"
+ ├─ Newline [90..91]: "\n"
+ ├─ string.display.dialogue.inline.sd [91..110]
+ │   ├─ punctuation.whitespace.optional.sd [91..93]: "  "
+ │   ├─ entity.name.type.dialogue.character.name.sd [93..97]
+ │   │   └─ markup.raw.text.sd [93..97]: "HERO"
+ │   ├─ meta.template.expression.operator.colon.sd [97..98]: ":"
+ │   ├─ punctuation.whitespace.required.sd [98..99]: " "
+ │   └─ string.display.text.chunk.sd [99..110]
+ │       ├─ markup.raw.text.sd [99..103]: "load"
+ │       ├─ markup.raw.space.sd [103..104]: " "
+ │       └─ markup.raw.text.sd [104..110]: "forest"
+ ├─ Newline [110..111]: "\n"
+ ├─ punctuation.whitespace.optional.sd [111..113]: "  "
+ ├─ string.display.text.chunk.sd [113..119]
+ │   └─ markup.raw.text.sd [113..119]: "Before"
+ ├─ meta.break.sd [119..122]
+ │   └─ keyword.other.break.sd [119..122]: " > "
+ ├─ meta.glue.leading.sd [122..124]
+ │   └─ keyword.other.glue.sd [122..124]: ".."
+ ├─ punctuation.whitespace.optional.sd [124..125]: " "
+ ├─ keyword.control.asset.control.sd [125..129]: "load"
+ ├─ punctuation.whitespace.required.sd [129..130]: " "
+ ├─ string.display.text.chunk.sd [130..136]
+ │   └─ markup.raw.text.sd [130..136]: "forest"
+ ├─ Newline [136..137]: "\n"
+ ├─ punctuation.whitespace.optional.sd [137..139]: "  "
+ ├─ string.display.text.chunk.sd [139..148]
+ │   ├─ markup.raw.text.sd [139..145]: "Before"
+ │   └─ meta.glue.sd [145..148]
+ │       ├─ punctuation.whitespace.sd [145..146]: " "
+ │       └─ keyword.other.glue.sd [146..148]: ".."
+ ├─ meta.break.sd [148..151]
+ │   └─ keyword.other.break.sd [148..151]: " > "
+ ├─ meta.glue.leading.sd [151..153]
+ │   └─ keyword.other.glue.sd [151..153]: ".."
+ ├─ punctuation.whitespace.optional.sd [153..154]: " "
+ ├─ keyword.control.asset.control.sd [154..158]: "load"
+ ├─ punctuation.whitespace.required.sd [158..159]: " "
+ ├─ string.display.text.chunk.sd [159..165]
+ │   └─ markup.raw.text.sd [159..165]: "forest"
+ ├─ Newline [165..166]: "\n"
+ ├─ punctuation.whitespace.optional.sd [166..168]: "  "
+ ├─ meta.template.expression.operator.colon.sd [168..169]: ":"
+ ├─ Newline [169..170]: "\n"
+ ├─ punctuation.whitespace.optional.sd [170..174]: "    "
+ ├─ meta.glue.leading.sd [174..176]
+ │   └─ keyword.other.glue.sd [174..176]: ".."
+ ├─ punctuation.whitespace.optional.sd [176..177]: " "
+ ├─ keyword.control.asset.control.sd [177..181]: "load"
+ ├─ punctuation.whitespace.required.sd [181..182]: " "
+ ├─ string.display.text.chunk.sd [182..188]
+ │   └─ markup.raw.text.sd [182..188]: "forest"
+ ├─ Newline [188..189]: "\n"
+ ├─ keyword.control.end.luau [189..192]: "end"
+ └─ Newline [192..193]: "\n"

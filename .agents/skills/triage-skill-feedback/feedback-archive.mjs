@@ -9,6 +9,8 @@ const validHash = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(va
 const validId = value => Number.isSafeInteger(value) && value > 0;
 const normalize = body => body.replace(/\r\n/g, '\n');
 
+export class ReportsIndexResolutionError extends Error {}
+
 function locate(body, isFenced) {
   const offsets = [...body.matchAll(/<!-- skill-feedback-reports/g)].map(match => match.index).filter(offset => !isFenced(body, offset));
   if (offsets.length > 1) throw new Error('Multiple live reports manifests; reconcile before writing.');
@@ -48,12 +50,11 @@ function chunkPayload(comment, hash, part) {
   return payload;
 }
 
-// comments must be the complete paginated list from this same inbox.
 export function inspectReportsArchive(body, comments, isFenced = () => false) {
   const prior = locate(body, isFenced);
   if (prior?.pointer) {
     const matches = comments.filter(comment => comment.id === prior.pointer.id);
-    if (matches.length !== 1) throw new Error(`Reports index comment #${prior.pointer.id} is missing or ambiguous in this inbox.`);
+    if (matches.length !== 1) throw new ReportsIndexResolutionError(`Reports index comment #${prior.pointer.id} is ${matches.length === 0 ? 'missing' : 'ambiguous'} in this inbox.`);
     const indexText = typeof matches[0].body === 'string' ? normalize(matches[0].body) : '';
     const match = indexText.match(/^<!-- skill-feedback-archive-index:v1 [a-f0-9]{64} -->\n\nReports archive index\. Referenced comments hold full problem records\.\n\n```json\n([\s\S]*)\n```$/);
     if (!match || digest(match[1]) !== prior.pointer.hash || indexBody(match[1]) !== indexText) throw new Error(`Reports index comment #${prior.pointer.id} failed its hash or exact body check.`);
@@ -69,7 +70,6 @@ export function inspectReportsArchive(body, comments, isFenced = () => false) {
     return chunkPayload(matches[0], chunk.hash, part);
   }).join('');
   if (digest(text) !== prior.manifest.hash) throw new Error('Reports archive complete-ledger hash mismatch.');
-  // Reuse the inline format validator, including duplicate JSON key checks.
   return { ...metadata, problems: readReports(`<!-- skill-feedback-reports:v1 ${Buffer.from(text, 'utf8').toString('base64')} -->`) };
 }
 
@@ -99,13 +99,11 @@ export function prepareReports(ledger) {
   return { text, chunks };
 }
 
-// api.comments() lists this inbox; api.postComment(body) posts only to this inbox.
-// Returns a body for the caller to persist; never writes the body or deletes comments.
 export async function persistReports(body, ledger, api, isFenced = () => false) {
   const prior = locate(body, isFenced);
   let comments = await api.comments();
   const old = hydrateReports(body, comments, isFenced);
-  writeReports(inline(old), ledger); // Validate and enforce append-only IDs/sessions before posting.
+  writeReports(inline(old), ledger);
   if (!prior && Object.keys(ledger).length === 0) return body;
   const { text, chunks } = prepareReports(ledger);
   const references = [];

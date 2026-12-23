@@ -3,6 +3,7 @@ import { RequestMessage } from "../../types/base/RequestMessage";
 import { ResponseMessage } from "../../types/base/ResponseMessage";
 import { InitializeParams, InitializeResult } from "../InitializeMessage";
 import { MessageProtocolRequestType } from "../MessageProtocolRequestType";
+import type { EditorRoutePin } from "./ChangedEditorRoutePinsMessage";
 
 export type LoadEditorMethod = typeof LoadEditorMessage.method;
 
@@ -14,6 +15,8 @@ export interface LoadEditorParams {
   breakpointLines?: number[];
   pinpointLines?: number[];
   highlightLines?: number[];
+  startingValueLines?: number[];
+  routePins?: EditorRoutePin[];
   languageServerInitializeParams: InitializeParams;
   languageServerInitializeResult: InitializeResult;
   preserveEditor?: boolean;

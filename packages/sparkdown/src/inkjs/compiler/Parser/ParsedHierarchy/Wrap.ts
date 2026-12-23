@@ -1,30 +1,32 @@
 import { ParsedObject } from "./Object";
-import { ControlCommand } from "../../../engine/ControlCommand";
-import { InkObject as RuntimeObject } from "../../../engine/Object";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import { Op } from "../../../../program/ProgramInstructions";
 
-export class Wrap<T extends RuntimeObject> extends ParsedObject {
-  constructor(private _objToWrap: T) {
+export type WrappedMarker =
+  | { readonly kind: "beginScope" }
+  | { readonly kind: "endScope" }
+  | { readonly kind: "tag"; readonly text: string };
+
+export class Wrap extends ParsedObject {
+  constructor(readonly marker: WrappedMarker) {
     super();
   }
 
-  public readonly GenerateRuntimeObject = (): RuntimeObject => this._objToWrap;
+  protected override Prepare(): boolean {
+    return true;
+  }
 
-  // A block's scope markers are the instructions of the same names. Any
-  // other wrapped runtime object is not emitted yet.
   public override EmitProgram(emitter: ProgramEmitter): void {
-    const wrapped = this._objToWrap;
-    if (wrapped instanceof ControlCommand) {
-      if (wrapped.commandType === ControlCommand.CommandType.BeginScope) {
+    switch (this.marker.kind) {
+      case "beginScope":
         emitter.emit(Op.BeginScope);
         return;
-      }
-      if (wrapped.commandType === ControlCommand.CommandType.EndScope) {
+      case "endScope":
         emitter.emit(Op.EndScope);
         return;
-      }
+      case "tag":
+        emitter.emit(Op.Tag, emitter.string(this.marker.text));
+        return;
     }
-    emitter.unsupported(this.typeName);
   }
 }

@@ -1,0 +1,4 @@
+define character.hero {
+  name = "Hero"
+  store trust = 0
+}

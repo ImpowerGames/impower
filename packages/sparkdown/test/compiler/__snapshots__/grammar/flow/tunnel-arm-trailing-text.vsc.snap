@@ -1,0 +1,435 @@
+text.source.sparkdown [0..556]
+ ├─ keyword.control.scene.sd [0..5]: "scene"
+ ├─ punctuation.whitespace.required.sd [5..6]: " "
+ ├─ keyword.control.section.sd [6..11]: "start"
+ ├─ Newline [11..12]: "\n"
+ ├─ punctuation.whitespace.optional.sd [12..14]: "  "
+ ├─ keyword.control.divert.mark.sd [14..16]: "->"
+ ├─ keyword.control.divert.path.sd [16..18]
+ │   ├─ punctuation.whitespace.optional.sd [16..17]: " "
+ │   └─ keyword.control.divert.path.sd [17..18]
+ │       └─ keyword.control.divert.path.sd [17..18]: "a"
+ ├─ punctuation.whitespace.optional.sd [18..19]: " "
+ ├─ keyword.control.divert.mark.sd [19..21]: "->"
+ ├─ keyword.control.divert.path.sd [21..23]
+ │   ├─ punctuation.whitespace.optional.sd [21..22]: " "
+ │   └─ keyword.control.divert.path.sd [22..23]
+ │       └─ keyword.control.divert.path.sd [22..23]: "b"
+ ├─ punctuation.whitespace.extra.sd [23..24]: " "
+ ├─ invalid.illegal.unknown-statement.sd [24..31]: "> After"
+ ├─ Newline [31..32]: "\n"
+ ├─ punctuation.whitespace.optional.sd [32..34]: "  "
+ ├─ string.display.text.chunk.sd [34..49]
+ │   ├─ markup.raw.text.sd [34..35]: "A"
+ │   ├─ punctuation.whitespace.optional.sd [35..36]: " "
+ │   ├─ keyword.control.divert.mark.sd [36..38]: "->"
+ │   ├─ keyword.control.divert.path.sd [38..40]
+ │   │   ├─ punctuation.whitespace.optional.sd [38..39]: " "
+ │   │   └─ keyword.control.divert.path.sd [39..40]
+ │   │       └─ keyword.control.divert.path.sd [39..40]: "a"
+ │   ├─ punctuation.whitespace.optional.sd [40..41]: " "
+ │   ├─ keyword.control.divert.mark.sd [41..43]: "->"
+ │   ├─ keyword.control.divert.path.sd [43..45]
+ │   │   ├─ punctuation.whitespace.optional.sd [43..44]: " "
+ │   │   └─ keyword.control.divert.path.sd [44..45]
+ │   │       └─ keyword.control.divert.path.sd [44..45]: "b"
+ │   ├─ punctuation.whitespace.extra.sd [45..46]: " "
+ │   └─ invalid.illegal.unknown-statement.sd [46..49]: "> c"
+ ├─ Newline [49..50]: "\n"
+ ├─ punctuation.whitespace.optional.sd [50..52]: "  "
+ ├─ keyword.control.divert.mark.sd [52..54]: "->"
+ ├─ keyword.control.divert.path.sd [54..56]
+ │   ├─ punctuation.whitespace.optional.sd [54..55]: " "
+ │   └─ keyword.control.divert.path.sd [55..56]
+ │       └─ keyword.control.divert.path.sd [55..56]: "a"
+ ├─ punctuation.whitespace.optional.sd [56..57]: " "
+ ├─ keyword.control.divert.mark.sd [57..59]: "->"
+ ├─ punctuation.whitespace.extra.sd [59..60]: " "
+ ├─ invalid.illegal.unknown-statement.sd [60..67]: "> After"
+ ├─ Newline [67..68]: "\n"
+ ├─ punctuation.whitespace.optional.sd [68..70]: "  "
+ ├─ keyword.control.divert.mark.sd [70..72]: "->"
+ ├─ keyword.control.divert.path.sd [72..74]
+ │   ├─ punctuation.whitespace.optional.sd [72..73]: " "
+ │   └─ keyword.control.divert.path.sd [73..74]
+ │       └─ keyword.control.divert.path.sd [73..74]: "a"
+ ├─ punctuation.whitespace.optional.sd [74..75]: " "
+ ├─ keyword.control.divert.mark.sd [75..77]: "->"
+ ├─ keyword.control.divert.path.sd [77..79]
+ │   ├─ punctuation.whitespace.optional.sd [77..78]: " "
+ │   └─ keyword.control.divert.path.sd [78..79]
+ │       └─ keyword.control.divert.path.sd [78..79]: "b"
+ ├─ comment.line.double-slash.sd [79..87]
+ │   ├─ punctuation.whitespace.optional.sd [79..80]: " "
+ │   ├─ punctuation.definition.comment.sd [80..82]: "//"
+ │   └─ comment.line.double-slash.content.sd [82..87]: " note"
+ ├─ Newline [87..88]: "\n"
+ ├─ punctuation.whitespace.optional.sd [88..90]: "  "
+ ├─ keyword.control.divert.mark.sd [90..92]: "->"
+ ├─ keyword.control.divert.path.sd [92..94]
+ │   ├─ punctuation.whitespace.optional.sd [92..93]: " "
+ │   └─ keyword.control.divert.path.sd [93..94]
+ │       └─ keyword.control.divert.path.sd [93..94]: "a"
+ ├─ punctuation.whitespace.optional.sd [94..95]: " "
+ ├─ keyword.control.divert.mark.sd [95..97]: "->"
+ ├─ keyword.control.divert.path.sd [97..105]
+ │   ├─ punctuation.whitespace.optional.sd [97..98]: " "
+ │   ├─ entity.name.function.luau [98..99]: "b"
+ │   └─ meta.parameter.luau [99..105]
+ │       ├─ punctuation.definition.template-expression.begin.sd [99..100]: "("
+ │       ├─ constant.numeric.decimal.luau [100..101]: "1"
+ │       ├─ keyword.operator.comma.luau [101..102]: ","
+ │       ├─ punctuation.whitespace.optional.sd [102..103]: " "
+ │       ├─ constant.numeric.decimal.luau [103..104]: "2"
+ │       └─ punctuation.definition.template-expression.end.sd [104..105]: ")"
+ ├─ punctuation.whitespace.extra.sd [105..106]: " "
+ ├─ invalid.illegal.unknown-statement.sd [106..113]: "> After"
+ ├─ Newline [113..114]: "\n"
+ ├─ punctuation.whitespace.optional.sd [114..116]: "  "
+ ├─ keyword.control.divert.mark.sd [116..118]: "->"
+ ├─ keyword.control.divert.path.sd [118..120]
+ │   ├─ punctuation.whitespace.optional.sd [118..119]: " "
+ │   └─ keyword.control.divert.path.sd [119..120]
+ │       └─ keyword.control.divert.path.sd [119..120]: "a"
+ ├─ punctuation.whitespace.optional.sd [120..121]: " "
+ ├─ keyword.control.divert.mark.sd [121..123]: "->"
+ ├─ keyword.control.divert.path.sd [123..125]
+ │   ├─ punctuation.whitespace.optional.sd [123..124]: " "
+ │   └─ keyword.control.divert.path.sd [124..125]
+ │       └─ keyword.control.divert.path.sd [124..125]: "b"
+ ├─ punctuation.whitespace.optional.sd [125..126]: " "
+ ├─ keyword.control.divert.mark.sd [126..128]: "->"
+ ├─ keyword.control.divert.mark.sd [128..130]: "->"
+ ├─ Newline [130..131]: "\n"
+ ├─ punctuation.whitespace.optional.sd [131..133]: "  "
+ ├─ string.display.text.chunk.sd [133..134]
+ │   └─ markup.raw.text.sd [133..134]: "x"
+ ├─ punctuation.whitespace.sd [134..135]: " "
+ ├─ keyword.other.glue.sd [135..137]: ".."
+ ├─ punctuation.whitespace.extra.sd [137..138]: " "
+ ├─ keyword.control.luau [138..143]: "queue"
+ ├─ keyword.operator.alternator.luau [143..144]: "|"
+ ├─ meta.divert [144..152]
+ │   ├─ keyword.control.divert.mark.sd [144..146]: "->"
+ │   ├─ keyword.control.divert.path.sd [146..148]
+ │   │   ├─ punctuation.whitespace.optional.sd [146..147]: " "
+ │   │   └─ keyword.control.divert.path.sd [147..148]
+ │   │       └─ keyword.control.divert.path.sd [147..148]: "A"
+ │   ├─ punctuation.whitespace.extra.sd [148..149]: " "
+ │   └─ invalid.illegal.unknown-statement.sd [149..152]: "> y"
+ ├─ keyword.operator.alternator.luau [152..153]: "|"
+ ├─ markup.raw.text.sd [153..154]: "b"
+ ├─ punctuation.whitespace.extra.sd [154..155]: " "
+ ├─ keyword.other.glue.sd [155..157]: ".."
+ ├─ string.display.text.chunk.sd [157..159]
+ │   ├─ markup.raw.space.sd [157..158]: " "
+ │   └─ markup.raw.text.sd [158..159]: "z"
+ ├─ Newline [159..160]: "\n"
+ ├─ punctuation.whitespace.optional.sd [160..162]: "  "
+ ├─ string.display.text.chunk.sd [162..163]
+ │   └─ markup.raw.text.sd [162..163]: "x"
+ ├─ punctuation.whitespace.sd [163..164]: " "
+ ├─ keyword.other.glue.sd [164..166]: ".."
+ ├─ punctuation.whitespace.extra.sd [166..167]: " "
+ ├─ keyword.control.luau [167..172]: "queue"
+ ├─ keyword.operator.alternator.luau [172..173]: "|"
+ ├─ meta.divert [173..186]
+ │   ├─ keyword.control.divert.mark.sd [173..175]: "->"
+ │   ├─ keyword.control.divert.path.sd [175..177]
+ │   │   ├─ punctuation.whitespace.optional.sd [175..176]: " "
+ │   │   └─ keyword.control.divert.path.sd [176..177]
+ │   │       └─ keyword.control.divert.path.sd [176..177]: "a"
+ │   ├─ punctuation.whitespace.optional.sd [177..178]: " "
+ │   ├─ keyword.control.divert.mark.sd [178..180]: "->"
+ │   ├─ keyword.control.divert.path.sd [180..182]
+ │   │   ├─ punctuation.whitespace.optional.sd [180..181]: " "
+ │   │   └─ keyword.control.divert.path.sd [181..182]
+ │   │       └─ keyword.control.divert.path.sd [181..182]: "b"
+ │   ├─ punctuation.whitespace.extra.sd [182..183]: " "
+ │   └─ invalid.illegal.unknown-statement.sd [183..186]: "> y"
+ ├─ keyword.operator.alternator.luau [186..187]: "|"
+ ├─ markup.raw.text.sd [187..188]: "c"
+ ├─ punctuation.whitespace.extra.sd [188..189]: " "
+ ├─ keyword.other.glue.sd [189..191]: ".."
+ ├─ string.display.text.chunk.sd [191..193]
+ │   ├─ markup.raw.space.sd [191..192]: " "
+ │   └─ markup.raw.text.sd [192..193]: "z"
+ ├─ Newline [193..194]: "\n"
+ ├─ punctuation.whitespace.optional.sd [194..196]: "  "
+ ├─ string.display.text.chunk.sd [196..197]
+ │   └─ markup.raw.text.sd [196..197]: "x"
+ ├─ punctuation.whitespace.sd [197..198]: " "
+ ├─ keyword.other.glue.sd [198..200]: ".."
+ ├─ punctuation.whitespace.extra.sd [200..201]: " "
+ ├─ keyword.control.luau [201..206]: "queue"
+ ├─ keyword.operator.alternator.luau [206..207]: "|"
+ ├─ meta.divert [207..216]
+ │   ├─ keyword.control.divert.mark.sd [207..209]: "->"
+ │   ├─ keyword.control.divert.path.sd [209..211]
+ │   │   ├─ punctuation.whitespace.optional.sd [209..210]: " "
+ │   │   └─ keyword.control.divert.path.sd [210..211]
+ │   │       └─ keyword.control.divert.path.sd [210..211]: "a"
+ │   ├─ punctuation.whitespace.optional.sd [211..212]: " "
+ │   ├─ keyword.control.divert.mark.sd [212..214]: "->"
+ │   └─ keyword.control.divert.path.sd [214..216]
+ │       ├─ punctuation.whitespace.optional.sd [214..215]: " "
+ │       └─ keyword.control.divert.path.sd [215..216]
+ │           └─ keyword.control.divert.path.sd [215..216]: "b"
+ ├─ keyword.operator.alternator.luau [216..217]: "|"
+ ├─ markup.raw.text.sd [217..218]: "c"
+ ├─ punctuation.whitespace.extra.sd [218..219]: " "
+ ├─ keyword.other.glue.sd [219..221]: ".."
+ ├─ string.display.text.chunk.sd [221..223]
+ │   ├─ markup.raw.space.sd [221..222]: " "
+ │   └─ markup.raw.text.sd [222..223]: "z"
+ ├─ Newline [223..224]: "\n"
+ ├─ punctuation.whitespace.optional.sd [224..226]: "  "
+ ├─ keyword.control.luau [226..231]: "queue"
+ ├─ punctuation.whitespace.optional.sd [231..232]: " "
+ ├─ keyword.operator.alternator.luau [232..233]: "|"
+ ├─ punctuation.whitespace.optional.sd [233..234]: " "
+ ├─ meta.divert [234..243]
+ │   ├─ keyword.control.divert.mark.sd [234..236]: "->"
+ │   ├─ keyword.control.divert.path.sd [236..238]
+ │   │   ├─ punctuation.whitespace.optional.sd [236..237]: " "
+ │   │   └─ keyword.control.divert.path.sd [237..238]
+ │   │       └─ keyword.control.divert.path.sd [237..238]: "A"
+ │   ├─ punctuation.whitespace.extra.sd [238..239]: " "
+ │   ├─ invalid.illegal.unknown-statement.sd [239..242]: "> y"
+ │   └─ punctuation.whitespace.extra.sd [242..243]: " "
+ ├─ keyword.operator.alternator.luau [243..244]: "|"
+ ├─ punctuation.whitespace.optional.sd [244..245]: " "
+ ├─ markup.raw.text.sd [245..246]: "b"
+ ├─ punctuation.whitespace.optional.sd [246..247]: " "
+ ├─ keyword.control.end.luau [247..250]: "end"
+ ├─ Newline [250..251]: "\n"
+ ├─ punctuation.whitespace.optional.sd [251..253]: "  "
+ ├─ keyword.control.luau [253..258]: "queue"
+ ├─ punctuation.whitespace.optional.sd [258..259]: " "
+ ├─ keyword.operator.alternator.luau [259..260]: "|"
+ ├─ punctuation.whitespace.optional.sd [260..261]: " "
+ ├─ meta.divert [261..275]
+ │   ├─ keyword.control.divert.mark.sd [261..263]: "->"
+ │   ├─ keyword.control.divert.path.sd [263..265]
+ │   │   ├─ punctuation.whitespace.optional.sd [263..264]: " "
+ │   │   └─ keyword.control.divert.path.sd [264..265]
+ │   │       └─ keyword.control.divert.path.sd [264..265]: "a"
+ │   ├─ punctuation.whitespace.optional.sd [265..266]: " "
+ │   ├─ keyword.control.divert.mark.sd [266..268]: "->"
+ │   ├─ keyword.control.divert.path.sd [268..270]
+ │   │   ├─ punctuation.whitespace.optional.sd [268..269]: " "
+ │   │   └─ keyword.control.divert.path.sd [269..270]
+ │   │       └─ keyword.control.divert.path.sd [269..270]: "b"
+ │   ├─ punctuation.whitespace.extra.sd [270..271]: " "
+ │   ├─ invalid.illegal.unknown-statement.sd [271..274]: "> y"
+ │   └─ punctuation.whitespace.extra.sd [274..275]: " "
+ ├─ keyword.operator.alternator.luau [275..276]: "|"
+ ├─ punctuation.whitespace.optional.sd [276..277]: " "
+ ├─ markup.raw.text.sd [277..278]: "c"
+ ├─ punctuation.whitespace.optional.sd [278..279]: " "
+ ├─ keyword.control.end.luau [279..282]: "end"
+ ├─ Newline [282..283]: "\n"
+ ├─ punctuation.whitespace.optional.sd [283..285]: "  "
+ ├─ keyword.control.luau [285..290]: "queue"
+ ├─ punctuation.whitespace.optional.sd [290..291]: " "
+ ├─ keyword.operator.alternator.luau [291..292]: "|"
+ ├─ punctuation.whitespace.optional.sd [292..293]: " "
+ ├─ meta.divert [293..303]
+ │   ├─ keyword.control.divert.mark.sd [293..295]: "->"
+ │   ├─ keyword.control.divert.path.sd [295..297]
+ │   │   ├─ punctuation.whitespace.optional.sd [295..296]: " "
+ │   │   └─ keyword.control.divert.path.sd [296..297]
+ │   │       └─ keyword.control.divert.path.sd [296..297]: "a"
+ │   ├─ punctuation.whitespace.optional.sd [297..298]: " "
+ │   ├─ keyword.control.divert.mark.sd [298..300]: "->"
+ │   ├─ keyword.control.divert.path.sd [300..302]
+ │   │   ├─ punctuation.whitespace.optional.sd [300..301]: " "
+ │   │   └─ keyword.control.divert.path.sd [301..302]
+ │   │       └─ keyword.control.divert.path.sd [301..302]: "b"
+ │   └─ punctuation.whitespace.extra.sd [302..303]: " "
+ ├─ keyword.operator.alternator.luau [303..304]: "|"
+ ├─ punctuation.whitespace.optional.sd [304..305]: " "
+ ├─ markup.raw.text.sd [305..306]: "c"
+ ├─ punctuation.whitespace.optional.sd [306..307]: " "
+ ├─ keyword.control.end.luau [307..310]: "end"
+ ├─ Newline [310..311]: "\n"
+ ├─ punctuation.whitespace.optional.sd [311..313]: "  "
+ ├─ string.display.text.chunk.sd [313..314]
+ │   └─ markup.raw.text.sd [313..314]: "x"
+ ├─ punctuation.whitespace.sd [314..315]: " "
+ ├─ keyword.other.glue.sd [315..317]: ".."
+ ├─ punctuation.whitespace.extra.sd [317..318]: " "
+ ├─ keyword.control.luau [318..323]: "queue"
+ ├─ keyword.operator.alternator.luau [323..324]: "|"
+ ├─ meta.divert [324..334]
+ │   ├─ keyword.control.divert.mark.sd [324..326]: "->"
+ │   ├─ keyword.control.divert.path.sd [326..328]
+ │   │   ├─ punctuation.whitespace.optional.sd [326..327]: " "
+ │   │   └─ keyword.control.divert.path.sd [327..328]
+ │   │       └─ keyword.control.divert.path.sd [327..328]: "A"
+ │   ├─ punctuation.whitespace.extra.sd [328..329]: " "
+ │   └─ invalid.illegal.unknown-statement.sd [329..334]: "> y z"
+ ├─ keyword.operator.alternator.luau [334..335]: "|"
+ ├─ markup.raw.text.sd [335..336]: "b"
+ ├─ punctuation.whitespace.extra.sd [336..337]: " "
+ ├─ keyword.other.glue.sd [337..339]: ".."
+ ├─ string.display.text.chunk.sd [339..341]
+ │   ├─ markup.raw.space.sd [339..340]: " "
+ │   └─ markup.raw.text.sd [340..341]: "z"
+ ├─ Newline [341..342]: "\n"
+ ├─ punctuation.whitespace.optional.sd [342..344]: "  "
+ ├─ keyword.control.luau [344..349]: "queue"
+ ├─ punctuation.whitespace.optional.sd [349..350]: " "
+ ├─ keyword.operator.alternator.luau [350..351]: "|"
+ ├─ punctuation.whitespace.optional.sd [351..352]: " "
+ ├─ meta.divert [352..367]
+ │   ├─ keyword.control.divert.mark.sd [352..354]: "->"
+ │   ├─ keyword.control.divert.path.sd [354..356]
+ │   │   ├─ punctuation.whitespace.optional.sd [354..355]: " "
+ │   │   └─ keyword.control.divert.path.sd [355..356]
+ │   │       └─ keyword.control.divert.path.sd [355..356]: "A"
+ │   ├─ punctuation.whitespace.extra.sd [356..357]: " "
+ │   ├─ invalid.illegal.unknown-statement.sd [357..366]: "> blend x"
+ │   └─ punctuation.whitespace.extra.sd [366..367]: " "
+ ├─ keyword.operator.alternator.luau [367..368]: "|"
+ ├─ punctuation.whitespace.optional.sd [368..369]: " "
+ ├─ markup.raw.text.sd [369..370]: "b"
+ ├─ punctuation.whitespace.optional.sd [370..371]: " "
+ ├─ keyword.control.end.luau [371..374]: "end"
+ ├─ Newline [374..375]: "\n"
+ ├─ punctuation.whitespace.optional.sd [375..377]: "  "
+ ├─ keyword.control.luau [377..382]: "queue"
+ ├─ punctuation.whitespace.optional.sd [382..383]: " "
+ ├─ keyword.operator.alternator.luau [383..384]: "|"
+ ├─ punctuation.whitespace.optional.sd [384..385]: " "
+ ├─ meta.divert [385..393]
+ │   ├─ keyword.control.divert.mark.sd [385..387]: "->"
+ │   ├─ keyword.control.divert.path.sd [387..389]
+ │   │   ├─ punctuation.whitespace.optional.sd [387..388]: " "
+ │   │   └─ keyword.control.divert.path.sd [388..389]
+ │   │       └─ keyword.control.divert.path.sd [388..389]: "A"
+ │   ├─ punctuation.whitespace.extra.sd [389..390]: " "
+ │   └─ invalid.illegal.unknown-statement.sd [390..393]: "> y"
+ ├─ punctuation.whitespace.optional.sd [393..394]: " "
+ ├─ keyword.control.end.luau [394..397]: "end"
+ ├─ Newline [397..398]: "\n"
+ ├─ punctuation.whitespace.optional.sd [398..400]: "  "
+ ├─ keyword.control.luau [400..405]: "queue"
+ ├─ punctuation.whitespace.optional.sd [405..406]: " "
+ ├─ keyword.operator.alternator.luau [406..407]: "|"
+ ├─ punctuation.whitespace.optional.sd [407..408]: " "
+ ├─ meta.divert [408..414]
+ │   ├─ keyword.control.divert.mark.sd [408..410]: "->"
+ │   ├─ keyword.control.divert.path.sd [410..412]
+ │   │   ├─ punctuation.whitespace.optional.sd [410..411]: " "
+ │   │   └─ keyword.control.divert.path.sd [411..412]
+ │   │       └─ keyword.control.divert.path.sd [411..412]: "A"
+ │   ├─ punctuation.whitespace.extra.sd [412..413]: " "
+ │   └─ invalid.illegal.unknown-statement.sd [413..414]: ">"
+ ├─ keyword.control.end.luau [414..417]: "end"
+ ├─ Newline [417..418]: "\n"
+ ├─ punctuation.whitespace.optional.sd [418..420]: "  "
+ ├─ string.display.text.chunk.sd [420..421]
+ │   └─ markup.raw.text.sd [420..421]: "x"
+ ├─ punctuation.whitespace.sd [421..422]: " "
+ ├─ keyword.other.glue.sd [422..424]: ".."
+ ├─ punctuation.whitespace.extra.sd [424..425]: " "
+ ├─ keyword.control.luau [425..430]: "queue"
+ ├─ keyword.operator.alternator.luau [430..431]: "|"
+ ├─ meta.divert [431..437]
+ │   ├─ keyword.control.divert.mark.sd [431..433]: "->"
+ │   ├─ keyword.control.divert.path.sd [433..435]
+ │   │   ├─ punctuation.whitespace.optional.sd [433..434]: " "
+ │   │   └─ keyword.control.divert.path.sd [434..435]
+ │   │       └─ keyword.control.divert.path.sd [434..435]: "A"
+ │   ├─ punctuation.whitespace.extra.sd [435..436]: " "
+ │   └─ invalid.illegal.unknown-statement.sd [436..437]: ">"
+ ├─ markup.raw.text.sd [437..440]: "end"
+ ├─ markup.raw.space.sd [440..441]: " "
+ ├─ markup.raw.text.sd [441..442]: "z"
+ ├─ keyword.operator.alternator.luau [442..443]: "|"
+ ├─ markup.raw.text.sd [443..444]: "b"
+ ├─ punctuation.whitespace.extra.sd [444..445]: " "
+ ├─ keyword.other.glue.sd [445..447]: ".."
+ ├─ string.display.text.chunk.sd [447..449]
+ │   ├─ markup.raw.space.sd [447..448]: " "
+ │   └─ markup.raw.text.sd [448..449]: "z"
+ ├─ Newline [449..450]: "\n"
+ ├─ punctuation.whitespace.optional.sd [450..452]: "  "
+ ├─ string.display.text.chunk.sd [452..453]
+ │   └─ markup.raw.text.sd [452..453]: "x"
+ ├─ punctuation.whitespace.sd [453..454]: " "
+ ├─ keyword.other.glue.sd [454..456]: ".."
+ ├─ punctuation.whitespace.extra.sd [456..457]: " "
+ ├─ keyword.control.luau [457..462]: "queue"
+ ├─ keyword.operator.alternator.luau [462..463]: "|"
+ ├─ meta.divert [463..473]
+ │   ├─ keyword.control.divert.mark.sd [463..465]: "->"
+ │   ├─ keyword.control.divert.path.sd [465..467]
+ │   │   ├─ punctuation.whitespace.optional.sd [465..466]: " "
+ │   │   └─ keyword.control.divert.path.sd [466..467]
+ │   │       └─ keyword.control.divert.path.sd [466..467]: "A"
+ │   ├─ punctuation.whitespace.extra.sd [467..468]: " "
+ │   └─ invalid.illegal.unknown-statement.sd [468..473]: "> {y}"
+ ├─ keyword.operator.alternator.luau [473..474]: "|"
+ ├─ markup.raw.text.sd [474..475]: "b"
+ ├─ punctuation.whitespace.extra.sd [475..476]: " "
+ ├─ keyword.other.glue.sd [476..478]: ".."
+ ├─ string.display.text.chunk.sd [478..480]
+ │   ├─ markup.raw.space.sd [478..479]: " "
+ │   └─ markup.raw.text.sd [479..480]: "z"
+ ├─ Newline [480..481]: "\n"
+ ├─ string.display.dialogue.inline.sd [481..509]
+ │   ├─ punctuation.whitespace.optional.sd [481..483]: "  "
+ │   ├─ entity.name.type.dialogue.character.name.sd [483..487]
+ │   │   └─ markup.raw.text.sd [483..487]: "HERO"
+ │   ├─ meta.template.expression.operator.colon.sd [487..488]: ":"
+ │   ├─ punctuation.whitespace.required.sd [488..489]: " "
+ │   └─ string.display.text.chunk.sd [489..509]
+ │       ├─ markup.raw.text.sd [489..491]: "Go"
+ │       ├─ punctuation.whitespace.optional.sd [491..492]: " "
+ │       ├─ keyword.control.divert.mark.sd [492..494]: "->"
+ │       ├─ keyword.control.divert.path.sd [494..496]
+ │       │   ├─ punctuation.whitespace.optional.sd [494..495]: " "
+ │       │   └─ keyword.control.divert.path.sd [495..496]
+ │       │       └─ keyword.control.divert.path.sd [495..496]: "a"
+ │       ├─ punctuation.whitespace.optional.sd [496..497]: " "
+ │       ├─ keyword.control.divert.mark.sd [497..499]: "->"
+ │       ├─ keyword.control.divert.path.sd [499..501]
+ │       │   ├─ punctuation.whitespace.optional.sd [499..500]: " "
+ │       │   └─ keyword.control.divert.path.sd [500..501]
+ │       │       └─ keyword.control.divert.path.sd [500..501]: "b"
+ │       ├─ punctuation.whitespace.extra.sd [501..502]: " "
+ │       └─ invalid.illegal.unknown-statement.sd [502..509]: "> After"
+ ├─ Newline [509..510]: "\n"
+ ├─ punctuation.whitespace.optional.sd [510..512]: "  "
+ ├─ keyword.control.luau [512..517]: "queue"
+ ├─ Newline [517..518]: "\n"
+ ├─ punctuation.whitespace.extra.sd [518..522]: "    "
+ ├─ keyword.operator.alternator.luau [522..523]: "|"
+ ├─ punctuation.whitespace.optional.sd [523..524]: " "
+ ├─ keyword.control.divert.mark.sd [524..526]: "->"
+ ├─ keyword.control.divert.path.sd [526..528]
+ │   ├─ punctuation.whitespace.optional.sd [526..527]: " "
+ │   └─ keyword.control.divert.path.sd [527..528]
+ │       └─ keyword.control.divert.path.sd [527..528]: "a"
+ ├─ punctuation.whitespace.optional.sd [528..529]: " "
+ ├─ keyword.control.divert.mark.sd [529..531]: "->"
+ ├─ keyword.control.divert.path.sd [531..533]
+ │   ├─ punctuation.whitespace.optional.sd [531..532]: " "
+ │   └─ keyword.control.divert.path.sd [532..533]
+ │       └─ keyword.control.divert.path.sd [532..533]: "b"
+ ├─ punctuation.whitespace.extra.sd [533..534]: " "
+ ├─ invalid.illegal.unknown-statement.sd [534..537]: "> y"
+ ├─ Newline [537..538]: "\n"
+ ├─ punctuation.whitespace.extra.sd [538..542]: "    "
+ ├─ keyword.operator.alternator.luau [542..543]: "|"
+ ├─ punctuation.whitespace.optional.sd [543..544]: " "
+ ├─ string.display.text.chunk.sd [544..545]
+ │   └─ markup.raw.text.sd [544..545]: "c"
+ ├─ Newline [545..546]: "\n"
+ ├─ punctuation.whitespace.optional.sd [546..548]: "  "
+ ├─ keyword.control.end.luau [548..551]: "end"
+ ├─ Newline [551..552]: "\n"
+ ├─ keyword.control.end.luau [552..555]: "end"
+ └─ Newline [555..556]: "\n"

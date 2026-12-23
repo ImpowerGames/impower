@@ -1,0 +1,55 @@
+{
+  "content": [
+    {
+      "type": "Knot",
+      "name": "start",
+      "args": [],
+      "isFunction": false
+    }
+  ]
+}
+
+{
+  "content": [
+    {
+      "type": "Weave",
+      "content": [
+        {
+          "type": "FunctionCall",
+          "name": "display",
+          "args": [
+            {
+              "type": "ObjectExpression",
+              "entries": [
+                {
+                  "key": "text",
+                  "value": {
+                    "type": "PartsExpression",
+                    "content": [
+                      {
+                        "part": {
+                          "kind": "directive",
+                          "directive": {
+                            "kind": "audio",
+                            "control": "play",
+                            "target": "music",
+                            "assets": [
+                              "stars"
+                            ],
+                            "clauses": {}
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+{}
