@@ -5,7 +5,7 @@ import {
   flushMicrotasks,
 } from "./harness/uiTestHarness";
 
-const SCREEN = `view main {
+const SCREEN = `layout main {
   textbox {
     speakerinfo {
       speakername #clear {

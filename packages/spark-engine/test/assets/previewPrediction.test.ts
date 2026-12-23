@@ -496,7 +496,7 @@ describe("preview prediction and gate", () => {
   it("updates a binding the beat changes with the beat's writes, not while it waits", async () => {
     const story = `store hp = 100
 
-view hud {
+layout hud {
   text "HP {hp}"
 }
 
@@ -731,7 +731,7 @@ end
       1,
       {
         prepare: (game) => {
-          (game as any)._executionStepLimit = 400;
+          (game as any)._runner._executionStepLimit = 400;
         },
       },
     );
@@ -1010,7 +1010,7 @@ end
 function heal()
   hp = hp + 5
 end
-view hud {
+layout hud {
   text "HP: {hp}"
   button "Heal" @click=heal
 }
@@ -1256,7 +1256,7 @@ store pings = 0
 function ping()
   pings = pings + 1
 end
-view hud {
+layout hud {
   text "HP {hp}"
   text "P {pings}"
   button "Ping" @click=ping

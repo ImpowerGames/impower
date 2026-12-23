@@ -9,6 +9,16 @@ import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import { RecordingMap } from "./ResolutionTap";
 
+const inSourceOrderIfRepeated = (points: IWeavePoint[]): IWeavePoint[] => {
+  const names = new Set(points.map((point) => point.identifier?.name));
+  if (names.size === points.length) {
+    return points;
+  }
+  const lineOf = (point: IWeavePoint) =>
+    point.identifier?.debugMetadata?.startLineNumber ?? 0;
+  return [...points].sort((a, b) => lineOf(a) - lineOf(b));
+};
+
 // Used by the FlowBase when constructing the weave flow from
 // a flat list of content objects.
 export class Weave extends ParsedObject {
@@ -99,7 +109,7 @@ export class Weave extends ParsedObject {
   public readonly NameWeavePoints = (namedWeavePoints: IWeavePoint[]): void => {
     this._namedWeavePoints = new RecordingMap(() => "labels");
 
-    for (const weavePoint of namedWeavePoints) {
+    for (const weavePoint of inSourceOrderIfRepeated(namedWeavePoints)) {
       // Check for weave point naming collisions
       const existingWeavePoint: IWeavePoint | null | undefined =
         this.namedWeavePoints.get(weavePoint.identifier?.name || "");
@@ -110,7 +120,7 @@ export class Weave extends ParsedObject {
         const existingObj: ParsedObject = existingWeavePoint;
 
         this.Error(
-          `A ${typeName} with the same label name \`${weavePoint.name}\` already exists on ${existingObj.debugMetadata}`,
+          `A ${typeName} with the same label name \`${weavePoint.name}\` already exists on ${existingObj.identifier?.debugMetadata ?? existingObj.debugMetadata}`,
           weavePoint.identifier,
         );
       }

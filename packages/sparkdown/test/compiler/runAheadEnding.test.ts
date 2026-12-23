@@ -102,6 +102,7 @@ describe("running ahead from a line answers how the run ends", () => {
           breaks: [],
           conditions: [],
           executed: [],
+          instructionStarts: { executed: [], diagnostics: [] },
           beatAddresses: [],
         };
       },

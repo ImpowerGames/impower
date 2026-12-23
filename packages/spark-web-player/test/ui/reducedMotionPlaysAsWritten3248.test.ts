@@ -15,7 +15,7 @@ define style.actor {
   (@showing(action)) { left = "26%", filter = "brightness(55%)" }
 }
 
-view main {
+layout main {
   actor {
     dialogue {
       text

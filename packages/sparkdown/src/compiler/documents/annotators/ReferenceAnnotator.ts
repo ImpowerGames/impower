@@ -56,6 +56,7 @@ export interface Reference {
   castTarget?: boolean;
   colorKeyword?: boolean;
   asset?: { types: string[]; name: string; typed?: boolean };
+  member?: { kind: string; name: string };
   otherKind?: { word: string; kind: string; refusal?: Exclude<UsingRefusal, "sound">; beside?: string };
   root?: number;
   look?: string;

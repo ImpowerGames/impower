@@ -7,14 +7,14 @@ import {
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `store hp = 100
-view main {
+layout main {
   textbox {
     dialogue #clear {
       text
     }
   }
 }
-view hud {
+layout hud {
   text "HP: {hp}"
 }
 
@@ -113,14 +113,14 @@ describe("screen lifecycle ([[open/close SCREEN]])", () => {
 
   test("the line's using, over, after and ease reach the enter animation", async () => {
     const h = createHarness(
-      `view main {
+      `layout main {
   textbox {
     dialogue #clear {
       text
     }
   }
 }
-view hud {
+layout hud {
   text "static"
 }
 
@@ -150,14 +150,14 @@ end
 
   test("`wait` clause inflates the beat duration so advance blocks", async () => {
     const h = createHarness(
-      `view main {
+      `layout main {
   textbox {
     dialogue #clear {
       text
     }
   }
 }
-view hud {
+layout hud {
   text "static"
 }
 
@@ -198,7 +198,7 @@ end
 });
 
 const NAV_SOURCE = `store hp = 100
-view main {
+layout main {
   textbox {
     dialogue #clear {
       text
@@ -209,13 +209,13 @@ screen overlay {
 }
 screen menu {
 }
-view hud in overlay {
+layout hud in overlay {
   text "HP: {hp}"
 }
-view pause in menu {
+layout pause in menu {
   text "Paused"
 }
-view settings in menu {
+layout settings in menu {
   text "Settings"
 }
 
@@ -290,14 +290,14 @@ describe("screen navigation ([[navigate <container> to <screen>]])", () => {
 
   test("incomplete `[[navigate <container>]]` (no `to`) is a runtime no-op", async () => {
     const h = createHarness(
-      `view main {
+      `layout main {
   textbox {
     dialogue #clear {
       text
     }
   }
 }
-view pause in menu {
+layout pause in menu {
   text "Paused"
 }
 

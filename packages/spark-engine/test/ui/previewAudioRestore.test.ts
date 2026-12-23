@@ -5,7 +5,7 @@ const SOURCE = `define audio.theme {
   src = "https://example.com/theme.wav"
 }
 
-view main {
+layout main {
   textbox {
     dialogue #clear {
       text
@@ -75,7 +75,7 @@ describe("previewing does not resume the scene's audio", () => {
     const path = await game.preview("inmemory:///main.sd", 0);
     expect(path).toBeTruthy();
     game.markPreviewing(path);
-    game._previewedAddress = undefined;
+    game._preview._previewedAddress = undefined;
     h.reset();
     expect(await game.preview("inmemory:///main.sd", 0)).toBe(path);
     expect(h.messages.length).toBeGreaterThan(0);

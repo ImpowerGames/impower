@@ -7,7 +7,7 @@ import { compileProject, complete } from "./completionHarness";
 
 const URI = "file:///proj/main.sd";
 
-const SOURCE = `view phone {
+const SOURCE = `layout phone {
   stream {
     template.dialogue.bubble {
       avatar { image }
@@ -50,7 +50,7 @@ const styles = { context: { style: { bubble: { $type: "style", $name: "bubble" }
 
 describe("editor help for the built-in chat's names (I-3293)", () => {
   it("offers `avatar` with its description in a template's body", () => {
-    const item = complete("view phone {\n  stream {\n    template.dialogue.bubble {\n      ava@0\n    }\n  }\n}\n", {
+    const item = complete("layout phone {\n  stream {\n    template.dialogue.bubble {\n      ava@0\n    }\n  }\n}\n", {
       program,
     }).items.find((i) => i.label === "avatar");
     expect(item).toBeDefined();

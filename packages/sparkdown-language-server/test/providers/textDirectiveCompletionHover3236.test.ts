@@ -39,13 +39,13 @@ const hoverAt = async (text: string, needle: string, from = 0, offsetInNeedle = 
   };
 };
 
-const COMPLETION_SOURCE = (line: string) => `view hud {
+const COMPLETION_SOURCE = (line: string) => `layout hud {
   location { text }
   day { text }
   badge_box.only_class { text }
 }
 
-view sidebar {
+layout sidebar {
   location { text }
   status { text }
 }
@@ -106,7 +106,7 @@ describe("text directive completion (I-3236)", { timeout: 60_000 }, () => {
 
 describe("text directive and typewriter hover (I-3236)", { timeout: 60_000 }, () => {
   it("explains write and erase on hover", async () => {
-    const text = `view hud {
+    const text = `layout hud {
   location { text }
   day { text }
 }
@@ -128,7 +128,7 @@ end
   });
 
   it("names the declaring view when hovering a text directive target", async () => {
-    const text = `view hud {
+    const text = `layout hud {
   location { text }
   day { text }
 }
@@ -159,7 +159,7 @@ end
   });
 
   it("explains a bare (text) when a view declares the fallback element", async () => {
-    const text = `view hud {
+    const text = `layout hud {
   parenthetical #clear { text }
 }
 
@@ -234,7 +234,7 @@ define config.interpreter {
   fallbacks = { text = "", text_cue = "" }
 }
 
-view hud {
+layout hud {
   parenthetical { text }
 }
 

@@ -6,7 +6,7 @@ function save() end
 
 screen   hud{}
 
-view settings   in   hud as base{
+layout settings   in   hud as base{
 column.menu   #child_gap=16   {
       text .title "Settings"
   row{button "Back" @click=go_back;button "Apply" @click=save}
@@ -22,4 +22,4 @@ column.menu   #child_gap=16   {
         end
 }
 
-view badge{text "New"}
+layout badge{text "New"}
