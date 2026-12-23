@@ -1,3 +1,4 @@
+import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
@@ -10,7 +11,7 @@ function compile(source: string, schema?: Record<string, unknown>, seedBuiltinsI
   compiler.configure({
     useBuiltinsPrelude: true,
     seedBuiltinsIntoStory,
-    ...(schema ? { definitions: { schemas: { synth: { $schema: schema } } } } : {}),
+    definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS, ...(schema ? { schemas: { synth: { $schema: schema } } } : {}) },
     files: [
       { uri: URI, type: "script", name: "main", ext: "sd", text: STORY + source, version: 1, languageId: "sparkdown" },
     ],
@@ -47,7 +48,15 @@ describe("synth define field values are reported as script problems", () => {
 define synth.bigcoin as coin {
   volume = 0.5
 }
-`, schema, false))).toEqual([{ message: "envelope.points[1].level expects a finite number.", severity: 1, line: 4 }]);
+`, schema, false))).toEqual([
+      {
+        message:
+          "Cannot add property `lelevel` to synth `coin`. Did you mean `level`? To add it on purpose, write it in a block instead of a table: `envelope { points { { declare lelevel = … } } }`.",
+        severity: 2,
+        line: 5,
+      },
+      { message: "envelope.points[1].level expects a finite number.", severity: 1, line: 4 },
+    ]);
     expect(problems(compile(`define synth {
   volume = 0.4
 }

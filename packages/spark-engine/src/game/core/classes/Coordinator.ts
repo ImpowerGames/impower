@@ -538,7 +538,7 @@ export class Coordinator<G extends Game> {
     if (!this._routed) {
       this._routed = true;
       game.module.ui.premountOpened(layoutEvents(this._instructions));
-      this._instructions = routeLine(game, this._instructions);
+      this._instructions = game.module.ui.clears.show(this._instructions, routeLine(game, this._instructions));
     }
     const instructions = this._instructions;
 

@@ -171,6 +171,35 @@ describe("state written before a layout edit (I-2732)", () => {
   });
 });
 
+describe("an edit between a written mark and a live one (I-3762)", () => {
+  const LIVE = (k: Kind) => layout("textbox", `    ${k.tag} #clear={shown} ${k.body}\n    ${k.tag} ${k.body}`);
+
+  describe.each(Object.entries(KINDS))("%s", (_, k) => {
+    test.each([
+      ["a written mark to a live one", BEFORE, LIVE],
+      ["a live mark to a written one", LIVE, BEFORE],
+    ])("a save made before %s resumes with the same content", async (_edit, before, after) => {
+      const original = await playToSecondLine(PREFIX + before(k) + k.scene);
+      const shown = (h: UIHarness) =>
+        ((h.game.module.ui as any).textElements(k.tag) as any[])
+          .filter((el) => inLayout((h.game.module.ui as any).elementPath(el), "textbox"))
+          .map((el) => shownOn(h, k, el.id));
+      expect(shown(original)).toEqual([false, true]);
+      const saved = original.game.saveHere()!.data;
+      const h = createHarness(PREFIX + after(k) + k.scene, 0, {
+        beforeConnect: (game) => expect(game.loadToResume(saved)).toBe(true),
+      });
+      await h.ready;
+      expect(h.errors).toEqual([]);
+      expect(shown(h)).toEqual([false, true]);
+      h.game.context.system.previewing = undefined;
+      h.game.start();
+      await settle(h);
+      expect(shown(h)).toEqual([false, true]);
+    });
+  });
+});
+
 describe("two element structures whose fingerprints agree in their first 32 bits (I-2732)", () => {
   const pair = (classes: string, children: string) => `
 view textbox {
@@ -257,40 +286,8 @@ describe("where an element's #clear identity comes from (I-2732)", () => {
     expect(ui.getTransientTargets()).toEqual([]);
   });
 
-  test.each([
-    ["closure", "#clear={shown}"],
-    ["interpolation", '#clear="{shown}"'],
-  ])("a #clear given a bound value (%s) is refused with an error naming the literal spellings", (_kind, prop) => {
-    const source = PREFIX + layout("textbox", `    title ${prop} { text }`) + KINDS.text.scene;
-    const { program, errors } = compileUI(source);
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain("`#clear` takes no bound value");
-    expect(errors[0]).toContain("`#clear=true` or `#clear=false`");
-    const diagnostic = Object.values((program as any).diagnostics)
-      .flat()
-      .find((d: any) => (d.message?.value ?? d.message) === errors[0]) as any;
-    const lines = source.split("\n");
-    const line = lines.findIndex((l) => l.includes(prop));
-    const { start, end } = diagnostic.range;
-    expect(start.line).toBe(line);
-    expect(end.line).toBe(line);
-    expect(lines[line]?.slice(start.character, end.character)).toBe(prop);
-  });
-
-  test.each(["#clear", "#clear=true", "#clear=false"])("a literal %s compiles without a diagnostic", (prop) => {
+  test.each(["#clear", "#clear=true", "#clear=false", "#clear={shown}", '#clear="{shown}"'])("%s compiles without a diagnostic", (prop) => {
     const source = PREFIX + layout("textbox", `    title ${prop} { text }`) + KINDS.text.scene;
     expect(compileUI(source).errors).toEqual([]);
-  });
-
-  test("a #clear given a bound value is unmarked whatever the value", async () => {
-    const source = PREFIX + layout("textbox", "    title #clear={shown} { text }") + KINDS.text.scene;
-    const { program } = compileUI(source);
-    const title = (program as any).sparkle.views.textbox.children[0].children[0];
-    expect(title.props.clear.kind).toBe("binding");
-    const h = await playToSecondLine(source, 1);
-    const ui: any = h.game.module.ui;
-    expect(ui.catalog.markedPaths("title").filter((path: string) => inLayout(path, "textbox"))).toEqual([]);
-    const [el] = (ui.textElements("title") as any[]).filter((e) => inLayout(ui.elementPath(e), "textbox"));
-    expect(shownOn(h, KINDS.text, el.id)).toBe(true);
   });
 });

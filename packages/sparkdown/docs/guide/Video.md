@@ -52,7 +52,7 @@ A video with an alpha channel shows the layers behind it through its transparent
 
 ## 14.3 Cutscenes
 
-`play` inside `[[ ]]` plays a video full screen, above every view and the loading screen:
+`play` inside `[[ ]]` plays a video full screen, above every layout and the loading screen:
 
 ```sparkdown
 scene start

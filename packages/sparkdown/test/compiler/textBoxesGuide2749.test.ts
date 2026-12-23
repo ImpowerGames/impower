@@ -66,7 +66,7 @@ const SECTIONS = [
   "22.2 How an element appears and leaves",
   "22.3 Reacting to what is showing",
   "22.4 Changes of place and size",
-  "22.5 A view for each kind of text",
+  "22.5 A layout for each kind of text",
   "22.6 Variants and speakers",
   "22.7 Streams",
   "22.8 An exchange, step by step",
@@ -99,15 +99,15 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
     }
   });
 
-  test("the exchange and thread stories compile with the views their sections build", () => {
-    const [exchangeView, lineStyle, frameAndNames, exchangeStory] = sparkdownBlocks(section("22.8 An exchange, step by step"));
-    const exchange = compile(`${CHARACTERS}\n${exchangeView}\n${lineStyle}\n${frameAndNames}\n${exchangeStory}`);
+  test("the exchange and thread stories compile with the layouts their sections build", () => {
+    const [exchangeLayout, lineStyle, frameAndNames, exchangeStory] = sparkdownBlocks(section("22.8 An exchange, step by step"));
+    const exchange = compile(`${CHARACTERS}\n${exchangeLayout}\n${lineStyle}\n${frameAndNames}\n${exchangeStory}`);
     expect(diagnosticsOf(exchange)).toEqual([]);
     expect(exchange.context?.["style"]?.["names"]).toMatchObject({ display: "flex", "flex_direction": "row", "justify_content": "space-between" });
-    const [threadView, dots, bubble, typewriters, threadStory] = sparkdownBlocks(section("22.9 A message thread, step by step"));
+    const [threadLayout, dots, bubble, typewriters, threadStory] = sparkdownBlocks(section("22.9 A message thread, step by step"));
     const [streamExample] = sparkdownBlocks(section("22.7 Streams"));
     const [receive] = sparkdownBlocks(section("22.6 Variants and speakers"));
-    const thread = compile(`${CHARACTERS}\n${receive}\n${threadView}\n${dots}\n${bubble}\n${typewriters}\n${threadStory}`);
+    const thread = compile(`${CHARACTERS}\n${receive}\n${threadLayout}\n${dots}\n${bubble}\n${typewriters}\n${threadStory}`);
     expect(diagnosticsOf(thread)).toEqual([]);
     expect(streamPropsOf(thread, "phone")).toEqual(streamPropsOf(compile(withStory(streamExample!)), "phone"));
     expect(streamPropsOf(exchange, "exchange")).toEqual({ advance: "auto" });
@@ -125,7 +125,7 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
     expect(frame?.["@show"]?.["transition_duration"]).toBe("0.28s, 0.08s, 0.2s, 0.2s");
   });
 
-  test("the worked views, streams and stories are the sample's own text", () => {
+  test("the worked layouts, streams and stories are the sample's own text", () => {
     const sampleLines = new Set(SAMPLE_SCRIPT.split("\n").map((line) => line.trim()));
     for (const block of sparkdownBlocks(TEXT_BOXES)) {
       if (/^define style[.]/.test(block)) {
