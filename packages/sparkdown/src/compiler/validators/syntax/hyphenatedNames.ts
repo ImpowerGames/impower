@@ -93,7 +93,6 @@ const COMMENT_NODES: ReadonlySet<string> = new Set<SparkdownNodeName>([
   "LuauBlockComment",
   "LuauLineComment",
   "LuauDocLineComment",
-  "LuauStructBlockSlashComment",
   "SparkdownBlockComment",
   "SparkdownInlineComment",
   "SparkdownLineComment",

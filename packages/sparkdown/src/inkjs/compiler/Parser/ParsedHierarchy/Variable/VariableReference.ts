@@ -1,19 +1,31 @@
+import { ConstantDeclaration } from "../Declaration/ConstantDeclaration";
 import { Expression } from "../Expression/Expression";
 import { FlowBase } from "../Flow/FlowBase";
 import { ParsedObject } from "../Object";
 import { Path } from "../Path";
 import { Story } from "../Story";
 import { Identifier } from "../Identifier";
+import { VariableAssignment } from "./VariableAssignment";
 import { asOrNull, filterUndef } from "../../../../../compiler/types/TypeAssertion";
 import {
   isStdLibConstantName,
   isStdLibFunctionName,
   isStdLibNamespaceName,
 } from "../../../../../program/stdlib/StdLibSignatures";
+import { isLuauDocument } from "../../../../../compiler/syntax/parser";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
-import { UNRESOLVED_PATH_CODE, UNRESOLVED_VARIABLE_CODE } from "../../../../../compiler/types/diagnosticTypes";
-import { NUMBERED_SYNTHETIC_NAME, VARARGS_LOCAL_NAME } from "../../../../../program/ProgramSymbols";
+import {
+  OUTSIDE_VARARG_MESSAGE,
+  SYNTAX_ERROR_CODE,
+  UNRESOLVED_PATH_CODE,
+  UNRESOLVED_VARIABLE_CODE,
+} from "../../../../../compiler/types/diagnosticTypes";
+import {
+  NUMBERED_SYNTHETIC_NAME,
+  readableVariableName,
+  VARARGS_LOCAL_NAME,
+} from "../../../../../program/ProgramSymbols";
 
 export class VariableReference extends Expression {
   // - Normal variables have a single item in their "path"
@@ -25,6 +37,10 @@ export class VariableReference extends Expression {
 
   get path(): string[] {
     return this.pathIdentifiers.map((id) => id.name!).filter(filterUndef);
+  }
+
+  get readsVarargs(): boolean {
+    return this.name === VARARGS_LOCAL_NAME;
   }
 
   /**
@@ -148,7 +164,7 @@ export class VariableReference extends Expression {
         if (
           baseResolve.found &&
           this.IsFoundNameInScope(baseName, context) &&
-          !context.constants.has(baseName) &&
+          !context.variableDeclarations.get(baseName)?.isConstantDeclaration &&
           // `companion.O` — the base is a `define` runtime table, so
           // the dotted access walks it at runtime. Pure data structs
           // (no runtime table) stay blocked as before.
@@ -169,7 +185,12 @@ export class VariableReference extends Expression {
     if (this.name === "_G" && this.unresolvedMember === null) {
       return;
     }
-    if (this.name === VARARGS_LOCAL_NAME) {
+    if (this.readsVarargs) {
+      if (!this.isInLuauDocument() && !this.isInStartupValue()) {
+        this.Error(OUTSIDE_VARARG_MESSAGE, this.diagnosticSource, false, this, {
+          code: SYNTAX_ERROR_CODE,
+        });
+      }
       return;
     }
     if (!this.IsResolvedVariable(context)) {
@@ -193,6 +214,22 @@ export class VariableReference extends Expression {
         { code: UNRESOLVED_VARIABLE_CODE, data: { unresolved: this.name } },
       );
     }
+  }
+
+  private isInLuauDocument(): boolean {
+    return isLuauDocument(this.identifier?.debugMetadata?.filePath ?? "");
+  }
+
+  private isInStartupValue(): boolean {
+    for (let node = this.parent; node && !(node instanceof FlowBase); node = node.parent) {
+      if (
+        node instanceof ConstantDeclaration ||
+        (node instanceof VariableAssignment && node.isGlobalDeclaration)
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // A local named like a library (`local table = {...}`) is found from
@@ -281,7 +318,8 @@ export class VariableReference extends Expression {
     return `${name}:${this.resolvedAs}`;
   }
 
-  public override readonly toString = (): string => `{${this.path.join(".")}}`;
+  public override readonly toString = (): string =>
+    `{${readableVariableName(this.name)}}`;
 
   override OnResetRuntime(): void {
     this._preparedReference = false;

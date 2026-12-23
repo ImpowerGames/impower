@@ -397,8 +397,8 @@ const FIXTURES: [label: string, body: string, beats: Beat[]][] = [
     [{ text: { action: ["12"] } }, { text: { action: ["After."] } }],
   ],
   [
-    "print() call",
-    `  & f()\n  After.\nend\n\nfunction f()\nprint("hi")\nprint("two")`,
+    "display(text) call",
+    `  & f()\n  After.\nend\n\nfunction f()\ndisplay("hi")\ndisplay("two")`,
     [
       { text: { action: ["hi"] } },
       { text: { action: ["two"] } },
@@ -440,8 +440,8 @@ const FIXTURES: [label: string, body: string, beats: Beat[]][] = [
     ],
   ],
   [
-    "print() ending a function, then a dialogue line",
-    `  & f()\n  HERO: After.\nend\n\nfunction f()\nprint("printed")`,
+    "display(text) ending a function, then a dialogue line",
+    `  & f()\n  HERO: After.\nend\n\nfunction f()\ndisplay("printed")`,
     [
       { text: { action: ["printed"] } },
       { text: { dialogue: ["After."], speakername: ["HERO"] } },
@@ -543,7 +543,7 @@ describe("display() load beats", () => {
 
   for (const [label, body] of [
     ["a layerless write", `  store verb = "load"\n  @: {verb} the cart`],
-    ["a print() call", `  & f()\nend\n\nfunction f()\nprint("load the cart")`],
+    ["a display(text) call", `  & f()\nend\n\nfunction f()\ndisplay("load the cart")`],
   ] as const) {
     test(`${label} beginning with load renders as text`, async () => {
       const [beat] = await beats(body);

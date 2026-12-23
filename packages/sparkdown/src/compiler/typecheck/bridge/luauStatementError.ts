@@ -1,6 +1,7 @@
 import { readLuauStatementCandidate, luauPositionOffset, nextLuauToken } from "./readLuauAst";
 import { LuauDocumentCache } from "./luauDocumentCache";
 import type { SyntaxNode } from "@lezer/common";
+import type { ReadOptions } from "./luauReadTypes";
 import type { Location } from "../luau/Location";
 import { braceBodyParts } from "../../syntax/braceBlocks";
 
@@ -89,6 +90,7 @@ export function luauStatementErrors(
   nodeEnd: number = from,
   document: (() => string) | undefined = undefined,
   cache?: LuauDocumentCache,
+  options: ReadOptions = {},
 ): { errors: LuauStatementError[]; to: number } {
   const docCache = cache ?? new LuauDocumentCache();
   const documentText = resolveDocumentText(node, read, document);
@@ -98,7 +100,7 @@ export function luauStatementErrors(
     const next = nextLuauToken(lineEnd, documentText, documentText.length, docCache);
     const to = next ? endOfLine(next.from + next.text.length, read) : lineEnd;
     const text = read(from, to);
-    const result = readLuauStatementCandidate(node, documentText, from, to, {}, docCache);
+    const result = readLuauStatementCandidate(node, documentText, from, to, options, docCache);
     const collected = collectCandidateErrors(result, {
       from,
       nodeEnd,
