@@ -243,6 +243,24 @@ describe("a failed Luau assertion", () => {
   });
 });
 
+describe("a check that runs out of time", () => {
+  test("fails with the module's name, discards the instance and closes a shared session", () => {
+    checkShared("local x = 1");
+    const session = shared!.official!;
+    session.call("timeLimit", "0");
+    const failure = failureOf(() =>
+      checkShared("local x = 2", { module: "game/A" }),
+    );
+    expect(failure.kind).toBe("time-limit");
+    expect(failure.message).toContain("game/A");
+    expect(session.isOpen).toBe(false);
+    expect(failureOf(() => checkShared("local x = 3")).message).toContain(
+      "this session has been disposed",
+    );
+    expect(checkWithOfficialLuau("local x = 4").typeOf("x")).toBe("number");
+  });
+});
+
 describe("a shared session answers for the options of each check", () => {
   const REASSIGNED = "local x: number = 1\nx = true\nreturn {}";
   const named = { module: "game/A" };
@@ -315,6 +333,29 @@ describe("a shared session answers for the options of each check", () => {
       );
     expect(check({})).toEqual(["UnknownRequire"]);
     expect(check({ "game/M": "return 1" })).toEqual([]);
+  });
+
+  test("a source type for a module without a source in the check is refused", () => {
+    const source = "local M = require(game.M)";
+    const options = { fixture: "BuiltinsFixture", module: "game/Main" };
+    checkShared(source, {
+      ...options,
+      moduleSources: { "game/M": "return 1" },
+      sourceTypes: { "game/M": "script" },
+    });
+    expect(() =>
+      checkShared(source, { ...options, sourceTypes: { "game/M": "module" } }),
+    ).toThrow(
+      "sourceTypes names modules this check gives no source for: game/M",
+    );
+    expect(
+      codes(
+        checkShared(source, {
+          ...options,
+          sourceTypes: { "game/Main": "module" },
+        }),
+      ),
+    ).toEqual(["IllegalRequire"]);
   });
 
   test("clearing the modules drops their sources and source types, and keeps the globals", () => {
@@ -777,6 +818,30 @@ describe("definition files", () => {
     expect(
       session.check("MainModule").map((d) => [d.line, d.code]),
     ).toEqual([[1, "UnknownSymbol"]]);
+    session.dispose();
+  });
+
+  test("the types in its errors live until the next change", () => {
+    const session = new OfficialSession();
+    const names = Array.from({ length: 40 }, (_, i) => `prop_${i}`);
+    const table = names.map((name) => `${name}: T`).join(", ");
+    const load = session.define(
+      `export type Foo<T> = { ${table} } declare x: Foo<number, string>`,
+    );
+    expect(load.errors.map((e) => e.code)).toEqual([
+      "IncorrectGenericParameterCount",
+    ]);
+    const print = () =>
+      load.errors[0]!.fields!({ typeFun: { exhaustive: true } })["typeFun"];
+    const printed = print();
+    for (const name of names) expect(printed).toContain(`${name}: T`);
+    for (let i = 0; i < 20; i++)
+      expect(
+        failureOf(() => session.call("describe", "x".repeat(65536))).kind,
+      ).toBe("request");
+    expect(print()).toBe(printed);
+    session.define("declare y: number");
+    expect(failureOf(print).message).toContain("stale type handle");
     session.dispose();
   });
 

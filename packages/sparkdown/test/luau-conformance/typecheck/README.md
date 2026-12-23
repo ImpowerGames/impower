@@ -21,7 +21,7 @@ A file that `CHECKED_AREAS` or `LUAU_TYPECHECK_AREAS` also names runs on both ch
 - It sets any `flags` and `limits` the case names, and undoes them when the case ends, also after a failure. A name Luau does not have, and the old solver, are refused.
 - `frontendFirst: true` loads the fixture's frontend before the flags and limits, for a case that calls `getFrontend()` above them.
 - `setup` names types upstream builds in C++ (`FIXTURE_SETUPS` in `../typecheckTestHarness.ts`): a union that contains itself, extern types whose properties read and write different types, and others. No Luau source or alias can stand in for them.
-- `sourceTypes` marks a module as a module or a script, as upstream's file resolver does.
+- `sourceTypes` marks a module as a module or a script, as upstream's file resolver does. It may only name modules the same check gives a source for.
 - `error: { at: [line, column] }` takes the first error that begins there, as upstream's nonstrict macros do. Use it also where upstream sorts the errors first.
 - `globalAlias` selects a type alias of the fixture's globals.
 
@@ -29,7 +29,7 @@ A selector's `official` property holds facts the shared result has no field for,
 
 The checks of a `shareFixture` case run in one session, and each answers for its own options. A check without a `mode` is strict (nonstrict for the main module of `NonStrictTypeCheckerFixture`), whatever the check before it used. A change of mode, definitions, setup or `retainFullTypeGraphs` checks every module again, and so does a module the session did not have before. A changed source or source type checks its module and the ones that require it. `clearModules` drops the modules' sources and source types; definitions, setups and hidden types stay until the session closes. `NonStrictTypeCheckerFixture` declares its own globals at each check, after the case's definitions, because upstream's `checkNonStrict` does. A check that names another fixture, flags or limits than its session was opened with is refused.
 
-A failed Luau assertion, a trap or a time limit fails the case with Luau's message and throws the module's memory away; the next case starts a new one. An internal compiler error fails the case and leaves the module, and a shared session, usable.
+A failed Luau assertion, a trap or a time limit fails the case with Luau's message and throws the module's memory away, which also closes a shared session; the next case starts a new one. An internal compiler error fails the case and leaves the module, and a shared session, usable.
 
 The order of errors between sibling modules follows the hash tables of wasm32 and Emscripten's libc++, so it is not the order every platform gives.
 

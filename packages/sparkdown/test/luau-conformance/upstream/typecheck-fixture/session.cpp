@@ -828,6 +828,7 @@ void Session::forgetResults()
     for (auto i = handles.begin(); i != handles.end();)
         i = i->second.lasting ? std::next(i) : handles.erase(i);
     queryArenas.clear();
+    definitions.reset();
 }
 
 void Session::recheckModules()
@@ -960,6 +961,7 @@ std::string Session::define(const std::string& text)
     unfreeze(globals.globalTypes);
     LoadDefinitionFileResult result = fixture().getFrontend().loadDefinitionFile(globals, globals.globalScope, text, "@test", false, false);
     freeze(globals.globalTypes);
+    definitions = result.module;
 
     const std::vector<TypeError> none;
     return Object{}
@@ -1018,6 +1020,8 @@ std::string Session::check(const std::string& moduleName, const std::string& mod
     else
         next.result = fixture().getFrontend().check(moduleName);
     requireNewSolver();
+    if (!next.result.timeoutHits.empty())
+        throw TimeLimitError(next.result.timeoutHits.front());
     checked = std::move(next);
     return Object{}
         .add(
@@ -1030,7 +1034,6 @@ std::string Session::check(const std::string& moduleName, const std::string& mod
                 }
             )
         )
-        .add("timeouts", array(checked->result.timeoutHits, quote))
         .done();
 }
 
@@ -1575,6 +1578,11 @@ std::string Session::run(const Request& request)
         fixture().fileResolver.source.clear();
         fixture().fileResolver.sourceTypes.clear();
         frontend().clear();
+        return "null";
+    }
+    if (operation == "timeLimit")
+    {
+        frontend().options.moduleTimeLimitSec = double(index(request.at(1)));
         return "null";
     }
     if (operation == "retainGraphs")

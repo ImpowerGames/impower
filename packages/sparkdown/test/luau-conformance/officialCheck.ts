@@ -219,15 +219,11 @@ export class OfficialSession {
   }
 
   check(module: string, mode = ""): LuauDiagnostic[] {
-    const result = this.call<{
-      errors: NativeDiagnostic[];
-      timeouts: string[];
-    }>("check", module, mode);
-    if (result.timeouts.length)
-      throw new FixtureFailure(
-        "time-limit",
-        `Luau ran out of time checking ${result.timeouts.join(", ")}`,
-      );
+    const result = this.call<{ errors: NativeDiagnostic[] }>(
+      "check",
+      module,
+      mode,
+    );
     return result.errors.map((e) => this.diagnostic(e));
   }
 
@@ -385,6 +381,17 @@ function runCheck(
   source: string,
   options: CheckLuauOptions,
 ): OfficialCheckResult {
+  const entry = options.module ?? MAIN_MODULE;
+  const { moduleSources = {}, sourceTypes = {} } = options;
+  if (Object.hasOwn(moduleSources, entry))
+    throw new Error(`entry module ${entry} is duplicated in moduleSources`);
+  const withoutSource = Object.keys(sourceTypes).filter(
+    (name) => name !== entry && !Object.hasOwn(moduleSources, name),
+  );
+  if (withoutSource.length)
+    throw new Error(
+      `sourceTypes names modules this check gives no source for: ${withoutSource.join(", ")}`,
+    );
   if (options.clearModules) session.call("clear");
   if (options.hiddenTypes) session.registerHiddenTypes();
   for (const setup of options.setup ?? []) session.setup(setup);
@@ -401,13 +408,9 @@ function runCheck(
       );
   });
   session.call("retainGraphs", String(options.retainFullTypeGraphs !== false));
-  const entry = options.module ?? MAIN_MODULE;
-  for (const [name, text] of Object.entries(options.moduleSources ?? {})) {
-    if (name === entry)
-      throw new Error(`entry module ${entry} is duplicated in moduleSources`);
-    session.source(name, text, options.sourceTypes?.[name]);
-  }
-  session.source(entry, source, options.sourceTypes?.[entry]);
+  for (const [name, text] of Object.entries(moduleSources))
+    session.source(name, text, sourceTypes[name]);
+  session.source(entry, source, sourceTypes[entry]);
   const diagnostics = session.check(entry, options.mode);
 
   const findOptional = (selector: OfficialSelector) => session.select(selector);

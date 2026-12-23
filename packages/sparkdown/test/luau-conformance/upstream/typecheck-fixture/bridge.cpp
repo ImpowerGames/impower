@@ -120,7 +120,7 @@ EMSCRIPTEN_KEEPALIVE const char* fixture_call(const char* bytes, int length)
     }
     catch (const Luau::TimeLimitError& e)
     {
-        response = failure("time-limit", e.what());
+        response = failure("time-limit", std::string(e.what()) + " (" + e.moduleName.value_or("no module") + ")");
     }
     catch (const Luau::InternalCompilerError& e)
     {
