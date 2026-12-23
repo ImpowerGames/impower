@@ -4,7 +4,7 @@ import { type ConfigField, type ConfigValue, readDefine } from "../../lower/defi
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import type { SourceSpan } from "../../lower/define/structSource";
 import { defineHeader, defineWrittenKindNode, LIST_ITEM, nestedBlocks, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
-import { luauKeyText } from "../../syntax/ruleNames";
+import { luauKeyText, quoteLuauString } from "../../syntax/ruleNames";
 import {
   DiagnosticSeverity,
   REDUNDANT_DECLARE_CODE,
@@ -41,6 +41,9 @@ const isReportedElsewhere = ({ type, name }: CheckedDefinition, path: readonly s
 
 const ownerText = ({ type, name }: PropertyOwner): string =>
   name === undefined ? type : `${type} \`${name}\``;
+
+const oneOf = (names: readonly string[]): string =>
+  `${names.length > 1 ? "one of " : ""}${names.map((name) => `\`${name}\``).join(", ")}`;
 
 export const DEFINITION_PROPERTIES: StatementValidator<NodeView> = {
   name: "definition-properties",
@@ -141,25 +144,32 @@ function redundantDeclare(
 
 function unknownProperty(
   definition: CheckedDefinition,
-  { key, keySpan }: KeyedField,
+  { key, keySpan, keyInBrackets, modifiersFrom }: KeyedField,
   path: readonly string[],
   tables: readonly string[],
 ): Outcome {
   const { read, type, name, text } = definition;
   const written = text(keySpan.from, keySpan.to);
+  const modifiers = modifiersFrom === undefined ? "" : text(modifiersFrom, keySpan.from);
   const suggestion = suggestedProperty(read, type, name, path, key);
   const suggested = suggestion?.path?.join(".") ?? suggestion?.key;
-  const placed = suggestion?.blocks ? nestedBlocks(suggestion.blocks, luauKeyText(suggestion.key)) : suggested;
+  const close = suggestion && !suggestion.path ? [suggestion.key, ...(suggestion.others ?? [])] : [];
+  const placed = suggestion?.blocks ? [nestedBlocks(suggestion.blocks, luauKeyText(suggestion.key))] : close;
+  const [match, ...others] = close.map(keyInBrackets ? quoteLuauString : luauKeyText);
   const data: UnknownPropertyData = {
-    unknownProperty: { name: key, ...(suggested ? { suggestion: suggested } : {}) },
+    ...(match === undefined ? {} : closeMatchDataOf(key, match, others)),
+    unknownProperty: {
+      name: key,
+      ...(suggested ? { suggestion: suggested } : {}),
+      ...(tables.length === 0 ? { declareBefore: modifiers } : {}),
+    },
     expect: written,
-    ...(suggestion && !suggestion.path && written === key ? closeMatchDataOf(key, suggestion.key) : {}),
   };
   const problem = `Cannot add property \`${key}\` to ${type} \`${name}\`.`;
-  const question = placed ? ` Did you mean \`${placed}\`?` : "";
+  const question = placed.length > 0 ? ` Did you mean ${oneOf(placed)}?` : "";
   const remedy = tables.length
     ? `write it in a block instead of a table: \`${nestedBlocks(tables, `declare ${luauKeyText(key)} = …`)}\`.`
-    : `write \`declare ${written}\`.`;
+    : `write \`declare ${modifiers}${written}\`.`;
   return {
     kind: "diagnostic",
     from: keySpan.from - definition.base,

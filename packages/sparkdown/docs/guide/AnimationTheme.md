@@ -432,6 +432,15 @@ define character.henchman as villain {
   `declare` is written in a block, so to add a property to `hoard = { … }`,
   write it as `hoard { … }`.
 
+The editor can write these for you. Put the cursor on the underlined word and press
+Ctrl+. (Cmd+. on a Mac), or press the lightbulb beside the line, then choose:
+
+- **Use duration instead** changes the name to the suggested one. When several
+  names are close, each is offered, the closest first.
+- **Write `declare lair`** adds `declare` before the property. It is not offered
+  inside an inline table, where `declare` cannot be written.
+- **Remove `declare`** takes a `declare` that is not needed off the line.
+
 A definition that names a kind of its own, such as `define gadget { … }`, is where
 that kind's properties come from, so nothing in it is reported. Write `...` as
 an entry of its own to let anything be added at that level:
