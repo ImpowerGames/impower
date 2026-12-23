@@ -57,6 +57,7 @@ export interface LowerContext {
 
 export interface SiblingSubFlowInfo {
   rebound: true;
+  closuresOnly?: true;
 }
 
 export function createLowerContextFromSource(
