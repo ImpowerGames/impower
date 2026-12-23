@@ -31,7 +31,9 @@ import {
   getStreamEntryStateHover,
   getTemplatedElementHover,
 } from "./streamElementHelp";
+import { getBuiltinElementHover } from "./builtinElementHelp";
 import { getAlternatorKeywordHover } from "./alternatorKeywordHelp";
+import { getDefineMarkHover } from "./declaredPropertyHelp";
 import { getAddPropHover } from "./addPropHelp";
 import { getStreamPropHover } from "./streamPropHelp";
 import { getFromPropHover } from "./fromPropHelp";
@@ -47,6 +49,7 @@ import { getTextDirectiveHover } from "./textDirectiveHelp";
 import { getDefineNumberHover } from "./defineNumberFormHelp";
 import { getDefineVariableHover } from "./defineVariableHelp";
 import { getAtLiteralHover } from "./atLiteralHelp";
+import { getStoryTagHelp } from "./storyTagHelp";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
 import {
   MarkupKind,
@@ -438,6 +441,26 @@ const textEffectHover = (effect: Record<string, unknown>): string => {
   ].join("\n\n");
 };
 
+const getStoryTagHover = (
+  document: SparkdownDocument,
+  tree: Tree,
+  position: Position,
+  program: SparkProgram | undefined,
+): Hover | null => {
+  const help = getStoryTagHelp(document, tree, position);
+  if (!help) {
+    return null;
+  }
+  const effect = help.effect ? program?.context?.["texteffect"]?.[help.effect] : undefined;
+  return {
+    contents: {
+      kind: MarkupKind.Markdown,
+      value: [help.text, ...(effect ? [textEffectHover(effect)] : [])].join("\n\n"),
+    },
+    range: help.range,
+  };
+};
+
 const transitionHover = (transition: Record<string, unknown>, context: SparkProgram["context"]): string => {
   const animationName = (value: unknown): string | undefined =>
     typeof value === "string" ? value : typeof (value as { $name?: unknown })?.$name === "string" ? (value as { $name: string }).$name : undefined;
@@ -480,6 +503,10 @@ export const getHover = async (
     if (carryHover) {
       return carryHover;
     }
+    const storyTagHover = getStoryTagHover(document, tree, position, program);
+    if (storyTagHover) {
+      return storyTagHover;
+    }
     const showingHover = getShowingHover(document, tree, position);
     if (showingHover) {
       return showingHover;
@@ -491,6 +518,10 @@ export const getHover = async (
     const alternatorHover = getAlternatorKeywordHover(document, tree, position);
     if (alternatorHover) {
       return alternatorHover;
+    }
+    const defineMarkHover = getDefineMarkHover(document, tree, position);
+    if (defineMarkHover) {
+      return defineMarkHover;
     }
     const viewControlHover = getViewControlHover(document, tree, position);
     if (viewControlHover) {
@@ -527,6 +558,10 @@ export const getHover = async (
     const streamHover = getTemplatedElementHover(document, tree, position);
     if (streamHover) {
       return streamHover;
+    }
+    const builtinElementHover = getBuiltinElementHover(document, tree, position, program);
+    if (builtinElementHover) {
+      return builtinElementHover;
     }
     const screenKeywordHover = getScreenKeywordHover(document, tree, position);
     if (screenKeywordHover) {

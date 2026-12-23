@@ -1,4 +1,3 @@
-import { hyphenateName } from "../../../../../sparkle-style-transformer/src/utils/hyphenateName";
 import {
   imageSliceDiagnosticMessage,
   isPictureWithOptions,
@@ -9,14 +8,8 @@ import {
 } from "../../documents/stylePictureProp";
 import { firstDescendant, hasAncestorNamed } from "../../syntax/cstTraversal";
 import { findExplicitChild, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
-import {
-  CUSTOM_PROPERTY_ALIASES,
-  ENGINE_PROPS,
-  isAliasedAttributeProp,
-  isReservedAttribute,
-} from "../../syntax/styleConstants";
+import { isStyleProperty } from "../../syntax/styleProperties";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
-import VALID_STYLE_PROPS_DATA from "../../syntax/validStyleProps.json";
 
 const FIELD_COLON = "Expected '=' when parsing field, got ':'";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
@@ -38,8 +31,6 @@ const VALID_SPARKLE_EVENTS = new Set([
   "keydown", "keyup", "keypress",
   "focus", "focusin", "focusout", "blur",
 ]);
-
-const VALID_STYLE_PROPS = new Set<string>(VALID_STYLE_PROPS_DATA.props);
 
 const TREE_LINE_FORM =
   "A line in a view, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`).";
@@ -71,20 +62,7 @@ const LUAU_SPARKLE_PROP_ATTRIBUTES: ReadonlySet<string> = nodeNameSet([
   "LuauSparklePropClosureAttribute",
   "LuauSparklePropParenAttribute",
 ]);
-const PROP_ATTRIBUTE_NAME: ReadonlySet<string> = nodeNameSet(["StyleAttributeName"]);
 const STYLE_ATTRIBUTE: ReadonlySet<string> = new Set(["StyleAttribute"]);
-const BOUND_PROP_VALUE: ReadonlySet<string> = nodeNameSet([
-  "LuauSparklePropClosure",
-  "LuauInterpolatedStringExpression",
-  "LuauFunctionCallShorthand",
-]);
-
-function normalizeStylePropName(name: string): string {
-  return name
-    .replace(/_/g, "-")
-    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
-    .toLowerCase();
-}
 
 function elementBeforeOnLine(name: NodeView): NodeView | null {
   let element: NodeView | null = name.parent;
@@ -99,17 +77,7 @@ function elementBeforeOnLine(name: NodeView): NodeView | null {
 function checkStyleAttributeName(node: NodeView): Outcome[] {
   if (hasAncestorNamed(node, STYLE_ATTRIBUTE)) return [];
   const name = node.text().trim().replace(/^#/, "");
-  const hyphenated = hyphenateName(name);
-  const isPassThrough =
-    (name.length > 2 && name.startsWith("__")) ||
-    (hyphenated.startsWith("data-") && !isReservedAttribute(hyphenated)) ||
-    hyphenated.startsWith("aria-") ||
-    isAliasedAttributeProp(name) ||
-    ENGINE_PROPS.has(name) ||
-    CUSTOM_PROPERTY_ALIASES.has(normalizeStylePropName(name));
-  if (!name || isPassThrough || VALID_STYLE_PROPS.has(name) || VALID_STYLE_PROPS.has(normalizeStylePropName(name))) {
-    return [];
-  }
+  if (!name || isStyleProperty(name)) return [];
   const customName = name.replace(/^_+/, "") || "name";
   return [
     validationDiagnostic(
@@ -186,20 +154,6 @@ function checkPropAttributeNode(node: NodeView, place: ScriptPlace): Outcome[] {
           validationDiagnostic(imageSliceDiagnosticMessage(prop.result), prop.value.from, prop.value.to, DiagnosticSeverity.Warning),
         );
       }
-    }
-  }
-  if (LUAU_SPARKLE_PROP_ATTRIBUTES.has(node.name)) {
-    const nameNode = firstDescendant(node, PROP_ATTRIBUTE_NAME);
-    const bound = firstDescendant(node, BOUND_PROP_VALUE);
-    if (nameNode && bound && nameNode.text().trim().replace(/^#/, "") === "clear") {
-      outcomes.push(
-        validationDiagnostic(
-          "`#clear` takes no bound value; the mark is read once when the view is built, so this element is never emptied after its line. Write `#clear` bare, or `#clear=true` or `#clear=false`.",
-          node.from,
-          node.to,
-          DiagnosticSeverity.Error,
-        ),
-      );
     }
   }
   return outcomes;

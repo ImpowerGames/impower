@@ -159,7 +159,7 @@ describe("static config.ui scaling validation (#3718)", () => {
       "  reference_resolution {",
       "    width = 0",
       "    height = -1080",
-      "    nested {",
+      "    declare nested {",
       "      width = 0",
       "    }",
       "  }",
