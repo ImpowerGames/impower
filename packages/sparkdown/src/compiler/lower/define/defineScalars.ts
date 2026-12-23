@@ -199,15 +199,20 @@ export function holdsStructRef(expr: Expression | null): boolean {
   );
 }
 
-function structReference(expr: VariableReference): ObjectExpression | null {
+function referenceTable(expr: VariableReference): ObjectExpression | null {
   const path = structRefPath(expr);
-  if (!path) return null;
-  const [type, name] = path;
-  const reference = new ObjectExpression([
-    new ObjectExpressionEntry("$type", nameExpression(type)),
-    new ObjectExpressionEntry("$name", nameExpression(name)),
-  ]);
-  if (!type && expr.identifier?.debugMetadata) {
+  return (
+    path &&
+    new ObjectExpression([
+      new ObjectExpressionEntry("$type", nameExpression(path[0])),
+      new ObjectExpressionEntry("$name", nameExpression(path[1])),
+    ])
+  );
+}
+
+function structReference(expr: VariableReference): ObjectExpression | null {
+  const reference = referenceTable(expr);
+  if (reference && !structRefPath(expr)?.[0] && expr.identifier?.debugMetadata) {
     reference.AddContent(new VariableReference(expr.pathIdentifiers));
   }
   return reference;
@@ -217,7 +222,7 @@ export const readsOneOf = (expr: VariableReference, names: ReadonlySet<string>):
   names.has(expr.path[0] ?? "");
 
 export function withoutReadsOf(expr: Expression, names: ReadonlySet<string>): Expression | null {
-  if (expr instanceof VariableReference && readsOneOf(expr, names)) return null;
+  if (expr instanceof VariableReference) return readsOneOf(expr, names) ? null : referenceTable(expr);
   if (!(expr instanceof ObjectExpression) || expr.entries.length === 0) return withStructRefs(expr);
   const entries: ObjectExpressionEntry[] = [];
   for (const entry of expr.entries) {
