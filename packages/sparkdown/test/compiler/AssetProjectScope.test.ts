@@ -114,7 +114,7 @@ describe("assets scoped to the project of the compiled script", () => {
     expect(collisionsOn(program, a)).toHaveLength(1);
     expect(collisionsOn(program, b)).toHaveLength(0);
     expect(msg(collisionsOn(program, a)[0])).toBe(
-      "Asset name collision: `forest` (image) is provided by more than one file: `backgrounds/forest.png` and `scripts/chapters/forest.png`. Asset names are shared across the project, so a script that references `forest` is ambiguous — rename or remove one of the files.",
+      "Asset name collision: `forest` (image) is provided by more than one file.\n`backgrounds/forest.png` and `scripts/chapters/forest.png` share the name, so a script that references `forest` is ambiguous. Rename or remove one of them.",
     );
   });
 

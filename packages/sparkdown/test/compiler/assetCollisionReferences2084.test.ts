@@ -64,7 +64,7 @@ describe("a script reference to an asset name more than one file provides (I-208
     const [warning] = collisionsOn(program, MAIN);
     expect(warning.severity).toBe(2);
     expect(warning.message.value).toBe(
-      "Asset name collision: `beach` (image) is provided by more than one file: `Assets/Backdrops/beach.png` and `Assets/Portraits/beach.png`. Asset names are shared across the project, so a script that references `beach` is ambiguous — rename or remove one of the files.",
+      "Asset name collision: `beach` (image) is provided by more than one file.\n`Assets/Backdrops/beach.png` and `Assets/Portraits/beach.png` share the name, so a script that references `beach` is ambiguous. Rename or remove one of them.",
     );
     expect(warning.relatedInformation.map((info: any) => info.location.uri)).toEqual(BEACHES.map((file) => file.uri));
   });

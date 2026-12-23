@@ -119,7 +119,7 @@ export const assetCollisionReport = (
   return {
     severity: DiagnosticSeverity.Warning,
     message: {
-      value: `Asset name collision: \`${name}\` (${type}) is provided by more than one file: ${paths.slice(0, -1).join(", ")} and ${paths.at(-1)}. Asset names are shared across the project, so a script that references \`${name}\` is ambiguous — rename or remove one of the files.`,
+      value: `Asset name collision: \`${name}\` (${type}) is provided by more than one file.\n${paths.slice(0, -1).join(", ")} and ${paths.at(-1)} share the name, so a script that references \`${name}\` is ambiguous. Rename or remove one of them.`,
       kind: "markdown",
     },
     relatedInformation: files
