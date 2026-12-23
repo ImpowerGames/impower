@@ -6,10 +6,9 @@ import SPARKDOWN_LUAU_CONFIG from "../../../language/sparkdown-luau.language-con
 import SPARKDOWN_CONFIG from "../../../language/sparkdown.language-config.json";
 import SPARKDOWN_LUAU_SNIPPETS from "../../../language/sparkdown-luau.language-snippets.json";
 import SPARKDOWN_SNIPPETS from "../../../language/sparkdown.language-snippets.json";
+import { RUN_QUERY } from "../../program/runDocument";
 
 export const LUAU_EXTENSION = ".luau";
-
-export const RUN_QUERY = "?run=";
 
 export const RUN_WRAPPER_SUFFIX = "\nend\n";
 

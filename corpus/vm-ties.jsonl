@@ -142,6 +142,7 @@
 {"file":"packages/sparkdown/test/program/programStoreValues.test.ts","fate":"compile-side","reason":"It checks that an incremental compile builds the program a cold compile does, and plays both on a story of this VM. It plays them through the surface."}
 {"file":"packages/sparkdown/test/program/programStringEvaluation.test.ts","fate":"deleted","reason":"It watches this VM's output stream while a string is evaluated."}
 {"file":"packages/sparkdown/test/program/programTrace.ts","fate":"deleted","reason":"It traces this VM's stack after each instruction, for the tests that check it."}
+{"file":"packages/sparkdown/test/program/runFileErrorLine3890.test.ts","fate":"rewritten","reason":"Its test of the line in this VM's raised text goes. The rest checks the compiler's reports and stays."}
 {"file":"packages/sparkdown/test/program/runMarksAtLineEnd3275.test.ts","fate":"deleted","reason":"It runs hand-written programs instruction by instruction to check where this VM marks a line's end."}
 {"file":"packages/sparkdown/test/program/runtimeFixtureTestsOnPackedPrograms.ts","fate":"compile-side","reason":"It checks that a packed program is the program it was packed from, and plays both through this VM. It plays them through the factory."}
 {"file":"packages/sparkdown/test/program/startScene1750.test.ts","fate":"rewritten","reason":"Its tests that read the seed a story takes from a stubbed clock go. The rest stays and plays through the surface."}

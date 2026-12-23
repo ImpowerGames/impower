@@ -48,6 +48,7 @@ import { STORY_VM_BACKEND, type ProgramVmBackend } from "./ProgramVmBackend";
 import { exportsLabel, sameDeclarationCode } from "./declarationCode";
 import type { DeclarationDiagnostic, Define, Diagnostic, Host, Vm } from "../vm";
 import { processHost } from "./processHost";
+import { lastLineOf, locateDeclarationDiagnostic, raisedInRunFile, type DeclarationSite, type SourceLine } from "./declarationSites";
 import { StepLimitExceeded } from "./StepLimitExceeded";
 import { declaresGlobal } from "./declaresGlobal";
 import {
@@ -97,6 +98,7 @@ import {
   H_REFERENCE_ROWS,
   REFERENCE_ROW_WORDS,
   type ProgramChunk,
+  offsetOfAddress,
 } from "./ProgramChunk";
 
 export interface StatementSource {
@@ -172,11 +174,6 @@ const emitFailure = (
     ? e
     : new StatementFailure(uri, statement.firstLine, e, lastLineOf(statement));
 
-const lastLineOf = (statement: StatementSource): number =>
-  statement.range
-    ? Math.max(statement.firstLine, statement.range.endLineNumber - 1)
-    : statement.firstLine;
-
 const labelClash = (
   root: ProgramRoot,
   flows: readonly FlowSource[],
@@ -205,17 +202,6 @@ const exportLine = (root: ProgramRoot, id: number, offset: number): SourceLine =
   const line = root.rangeAt(sequence, entry, offset)?.startLine ?? root.lineOf(sequence, entry);
   return { uri: sequence.uri, line };
 };
-
-interface SourceLine {
-  readonly uri: string;
-  readonly line: number;
-}
-
-interface DeclarationSite {
-  readonly uri: string;
-  readonly line: number;
-  readonly endLine: number;
-}
 
 const DECLARATION_SECONDS = 5;
 
@@ -249,37 +235,6 @@ class DeclarationHost implements Host {
     }
   }
 }
-
-const declarationSiteOf = (
-  source: DeclarationSource | undefined,
-  globalIndex: number,
-): DeclarationSite | undefined => {
-  if (!source) {
-    return undefined;
-  }
-  const metadata = source.globals[globalIndex]?.assignment.debugMetadata;
-  if (!metadata) {
-    return { uri: source.uri, line: source.firstLine, endLine: lastLineOf(source) };
-  }
-  const line = metadata.startLineNumber - 1;
-  return { uri: source.uri, line, endLine: Math.max(line, metadata.endLineNumber - 1) };
-};
-
-const locateDeclarationDiagnostic = (
-  diagnostic: DeclarationDiagnostic,
-  sources: ReadonlyMap<number, DeclarationSource>,
-  root: ProgramRoot,
-): DeclarationSite | undefined => {
-  const site = declarationSiteOf(
-    sources.get(chunkOfAddress(diagnostic.declaration)),
-    diagnostic.global,
-  );
-  if (site) {
-    return site;
-  }
-  const at = diagnostic.address === null ? undefined : root.locationOf(diagnostic.address);
-  return at ? { uri: at.uri, line: at.startLine, endLine: at.startLine } : undefined;
-};
 
 const isError = (diagnostic: Diagnostic): boolean => diagnostic.severity === "error";
 
@@ -317,7 +272,13 @@ interface FailedDeclarations {
   readonly diagnostics: readonly {
     readonly diagnostic: DeclarationDiagnostic;
     readonly entry: number;
+    readonly raised?: { readonly chunk: number; readonly offset: number };
   }[];
+}
+
+interface DeclarationInputs {
+  readonly texts: readonly string[];
+  readonly chunks: readonly ProgramChunk[];
 }
 
 interface FunctionPart {
@@ -1025,7 +986,9 @@ export class ChunkStore {
       if (failure) {
         const error = new Error(failure.message);
         const site = locate(failure);
-        throw site ? new StatementFailure(site.uri, site.line, error, site.endLine) : error;
+        throw site
+          ? new StatementFailure(site.uri, site.line, error, site.endLine, raisedInRunFile(failure, root))
+          : error;
       }
     }
     if (commit) {
@@ -1061,11 +1024,11 @@ export class ChunkStore {
   ): readonly DeclarationDiagnostic[] {
     const failed = this._failedDeclarations;
     const inputs = failed && this.declarationInputs(root);
-    if (failed && inputs && sameTexts(failed.inputs, inputs)) {
-      return failed.diagnostics.map(({ diagnostic, entry }) => ({
+    if (failed && inputs && sameTexts(failed.inputs, inputs.texts)) {
+      return failed.diagnostics.map(({ diagnostic, entry, raised }) => ({
         ...diagnostic,
         declaration: addressOf(chunkId(root.initialization[entry]!), 0),
-        address: null,
+        address: raised ? addressOf(chunkId(inputs.chunks[raised.chunk]!), raised.offset) : null,
       }));
     }
     this.initializerRuns += 1;
@@ -1075,23 +1038,34 @@ export class ChunkStore {
     }
     if (commit && diagnostics.some(isError)) {
       const entries = new Map(root.initialization.map((chunk, entry) => [chunkId(chunk), entry] as const));
+      const { texts, chunks } = inputs ?? this.declarationInputs(root);
+      const raisedIn = ({ address }: DeclarationDiagnostic) => {
+        if (address === null) {
+          return undefined;
+        }
+        const chunk = chunks.findIndex((held) => chunkId(held) === chunkOfAddress(address));
+        return chunk < 0 ? undefined : { chunk, offset: offsetOfAddress(address) };
+      };
       this._failedDeclarations = {
-        inputs: inputs ?? this.declarationInputs(root),
+        inputs: texts,
         diagnostics: diagnostics.map((diagnostic) => ({
           diagnostic,
           entry: entries.get(chunkOfAddress(diagnostic.declaration))!,
+          raised: raisedIn(diagnostic),
         })),
       };
     }
     return diagnostics;
   }
 
-  protected declarationInputs(root: ProgramRoot): readonly string[] {
-    const inputs: string[] = [root.tables?.luauEntry ? "luau" : "sparkdown"];
+  protected declarationInputs(root: ProgramRoot): DeclarationInputs {
+    const held: ProgramChunk[] = [];
+    const texts: string[] = [root.tables?.luauEntry ? "luau" : "sparkdown"];
     const add = (chunks: readonly ProgramChunk[]) => {
-      inputs.push(String(chunks.length));
+      texts.push(String(chunks.length));
       for (const chunk of chunks) {
-        inputs.push(this.chunkIdentity(chunk) ?? String(chunkId(chunk)), this.namedFactsOf(chunk));
+        held.push(chunk);
+        texts.push(this.chunkIdentity(chunk) ?? String(chunkId(chunk)), this.namedFactsOf(chunk));
         for (let k = 0; k < blockCount(chunk); k += 1) {
           add(root.body(chunk, k)?.arrays.chunks ?? []);
         }
@@ -1100,11 +1074,11 @@ export class ChunkStore {
     add(root.initialization);
     for (const row of root.flowSequences()) {
       if (row.kind === SymbolKind.Function) {
-        inputs.push(this.table.symbols[row.flow]!);
+        texts.push(this.table.symbols[row.flow]!);
         add(row.arrays.chunks);
       }
     }
-    return inputs;
+    return { texts, chunks: held };
   }
 
   protected namedFactsOf(chunk: ProgramChunk): string {
