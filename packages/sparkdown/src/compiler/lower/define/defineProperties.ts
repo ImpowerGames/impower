@@ -7,6 +7,7 @@ import {
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { findChildByName } from "../../syntax/cstTraversal";
+import { propertyNameNode } from "../../syntax/declarations";
 import {
   danglingDots,
   defineStatementLast,
@@ -409,14 +410,7 @@ export function readPropertyKeyAndValue(
       return null;
     }
   } else {
-    const begin = findChildByName(propNode, "LuauPropertyDefinition_begin");
-    const keywordKey = begin ? getDescendent("LuauDefineKeywordKey", begin) : null;
-    const variableAssignment = keywordKey
-      ? null
-      : getDescendent(["LuauVariableAssignment", "LuauPropertyColonAssignment"], propNode);
-    const nameNode =
-      keywordKey ??
-      (variableAssignment ? getDescendent("LuauVariableName", variableAssignment) : null);
+    const nameNode = propertyNameNode(propNode);
     if (!nameNode) {
       if (!reported) reportUnreadValueErrors(propNode, ctx);
       return null;

@@ -456,6 +456,53 @@ describe("the built-in types", () => {
     expect(found).toEqual([HYPHENATED]);
   });
 
+  test("a hyphenated name in a configuration kind does not take a name from its value", () => {
+    const refused = "Initial value must be a number, string, boolean, or reference";
+    const written = "function()\n    local _inner = 1\n  end";
+    expect(problems(`define animation.mine {\n  my_parts = ${written}\n}\n`)).toEqual([refused, unknown("my_parts", "animation `mine`")]);
+    expect(problems(`define animation.mine {\n  my-parts = ${written}\n}\n`)).toEqual([HYPHENATED]);
+  });
+
+  const KEYS = [
+    "store kept = 1",
+    "plain = 2",
+    "made = function()\n    local inner = 1\n    return inner\n  end",
+    "table = { inner = 4 }",
+    "é = 5",
+    "if = 6",
+    '["a b"] = 7',
+    "level {\n    deep = 8\n    then = 9\n  }",
+    "(c d) = 10",
+    "(e f) {\n    deep = 11\n  }",
+  ];
+  const stored = (lines: readonly string[]) => {
+    const program = compile(`define gadget {}\n\ndefine gadget.mine {\n  ${lines.join("\n  ")}\n}\n`);
+    return { errors: reported(program).filter(({ severity }) => severity === DiagnosticSeverity.Error), mine: program.context?.["gadget"]?.["mine"] };
+  };
+
+  test("a define compiles every form of key to the property it names", () => {
+    const { errors, mine } = stored(KEYS);
+    expect(errors).toEqual([]);
+    expect(mine).toEqual({
+      $type: "gadget",
+      $name: "mine",
+      kept: 1,
+      plain: 2,
+      table: { inner: 4 },
+      é: 5,
+      if: 6,
+      "a b": 7,
+      level: { deep: 8, then: 9 },
+      "c d": 10,
+      "e f": { deep: 11 },
+    });
+  });
+
+  test("a define compiles no property for a hyphenated name", () => {
+    const { mine } = stored(["plain = 2", "level {\n    my-parts = function()\n      local inner = 1\n    end\n  }"]);
+    expect(mine).toEqual({ $type: "gadget", $name: "mine", plain: 2, level: {} });
+  });
+
   test("a name before a colon does not take a name from its value", () => {
     expect(problems("define character.hero {\n  foo: function()\n    local aliases = 1\n    return aliases\n  end\n}\n")).toEqual([
       "Expected '=' when parsing field, got ':'",
