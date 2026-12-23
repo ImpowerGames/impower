@@ -179,7 +179,11 @@ const TEMPLATE_OUTSIDE =
 const STREAM_CLEAR_IGNORED =
   "A stream entry keeps its content for as long as the entry stays, so `#clear` has no effect inside a stream.";
 
-const STREAM_CLEAR_PROP = nodeNameSet(["LuauSparklePropAttribute"]);
+const STREAM_CLEAR_PROP = nodeNameSet([
+  "LuauSparklePropAttribute",
+  "LuauSparklePropClosureAttribute",
+  "LuauSparklePropParenAttribute",
+]);
 
 function streamClearProps(container: SyntaxNode, ctx: LowerContext): SyntaxNode[] {
   const found: SyntaxNode[] = [];
