@@ -34,15 +34,15 @@ const namedAfterKind = (program: SparkProgram | undefined, name: string): boolea
 export const kindViewDocumentation = (name: string): string => {
   if (name === MENU_VIEW) {
     return [
-      "`choices` opens by itself when a menu comes up and no open view holds its option buttons, the elements named `choice`. The line that asks the question stays in its own view.",
+      "`choices` opens by itself when a menu comes up and no open layout holds its option buttons, the elements named `choice`. The line that asks the question stays in its own layout.",
       "It closes when an option is picked. `[[open choices]]` keeps it open until `[[close choices]]`.",
       `[Layouts](${LAYOUTS_GUIDE})`,
     ].join("\n\n");
   }
   const line = BUILT_IN_KINDS.get(name) ?? `A line written with \`@${name}:\``;
   return [
-    `\`${name}\` is named after a kind of text, so it opens by itself. ${line} opens it when no open view holds an element named \`${name}\`, and goes to every open view that does.`,
-    `It closes when the next line belongs in a different view, or at a beat that shows no text. \`[[open ${name}]]\` keeps it open until \`[[close ${name}]]\`.`,
+    `\`${name}\` is named after a kind of text, so it opens by itself. ${line} opens it when no open layout holds an element named \`${name}\`, and goes to every open layout that does.`,
+    `It closes when the next line belongs in a different layout, or at a beat that shows no text. \`[[open ${name}]]\` keeps it open until \`[[close ${name}]]\`.`,
     `[Layouts](${LAYOUTS_GUIDE})`,
   ].join("\n\n");
 };

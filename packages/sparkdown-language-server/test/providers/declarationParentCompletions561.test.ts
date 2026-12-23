@@ -27,7 +27,6 @@ describe("`as` after a finished declaration header", () => {
     "layout title @0 { }",
     "layout title in menu @0",
     "layout title @0 in menu",
-    "view title @0",
     "component card @0",
     "component card(title) @0",
     "component card(title) @0 { }",
@@ -102,7 +101,6 @@ describe("the body's opening brace", () => {
   const NAMES = {
     define: ["character.hero", "style.card", "hero"],
     layout: ["title", "title in menu"],
-    view: ["title", "title in menu"],
     component: ["card", "card(title)"],
     screen: ["menu"],
   };

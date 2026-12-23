@@ -12,7 +12,7 @@ define character.raffles {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 layout textbox {
@@ -89,7 +89,7 @@ define character.raffles {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 layout textbox {

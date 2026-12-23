@@ -12,7 +12,7 @@ import { callInStory } from "../harness/gameUnderTest";
 const PRESENCE = "data-presence";
 
 const SOURCE = `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 
 store expanded = true

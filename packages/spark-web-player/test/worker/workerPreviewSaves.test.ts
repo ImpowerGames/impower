@@ -78,7 +78,7 @@ const advanceTo = async (h: any, text: string) => {
 };
 
 const ENDING = "scene start\n  First.\n  Last.\n  fin\nend\n";
-const OPEN_TEXTSTREAM = 'define config.ui {\n  views_initial = { "textstream" }\n}\n\n';
+const OPEN_TEXTSTREAM = 'define config.ui {\n  layouts_initial = { "textstream" }\n}\n\n';
 
 describe("a save taken at the ending (#2189)", () => {
   for (const [mode, prelude] of [
