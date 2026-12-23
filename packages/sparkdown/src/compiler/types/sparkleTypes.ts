@@ -1,5 +1,11 @@
 import type { SparkRange } from "./programTypes";
 
+export interface SparkleTrees {
+  views?: { [name: string]: any };
+  screens?: { [name: string]: any };
+  components?: { [name: string]: any };
+}
+
 export interface Binding {
   exprId: string;
   source: string;

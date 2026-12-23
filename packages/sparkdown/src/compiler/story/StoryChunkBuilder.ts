@@ -31,6 +31,7 @@ import type {
 } from "../types/programTypes";
 import { runFileRecord } from "./runWrapper";
 import {
+  amendStyleVariables,
   defineVariablesOf,
   variableLiteralOf,
   type VariableFields,
@@ -96,6 +97,9 @@ function extractStoryBindings(
     ) {
       program.authoredDefaultSynth = site;
     }
+  }
+  for (const { amends } of parsedStory.amendments) {
+    if (amends?.type === "style") amendStyleVariables(styleVariables, amends);
   }
   program.defineBindings = defineBindings;
   return { variableLiterals: literals, styleVariables };

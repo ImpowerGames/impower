@@ -158,6 +158,25 @@ describe("the settings of a built-in config define (#3547)", { timeout: 60000 },
     }
   });
 
+  it.each(["override", "replace"])("offers and explains the settings in the body of `%s config.ui`", async (word) => {
+    const inside = (...body: string[]) => `${word} config.ui {\n${body.map((line) => `  ${line}\n`).join("")}}\n`;
+    const itemIn = (source: string, key: string) => at(source).items.find(({ label }) => label === key);
+    for (const source of [inside("match = 0", "@1"), inside("@1", "match = 0"), inside("match = 0", "ma@1")]) {
+      const { items } = at(source);
+      expect(settingsIn(items).sort(), source).toEqual(Object.keys(SETTINGS["ui"]!).filter((key) => key !== "match").sort());
+      const item = items.find(({ label }) => label === "color_scheme");
+      expect(item?.insertText, source).toBe('color_scheme = "system"');
+      expect(textOf(item).split("\n\n").length, source).toBe(3);
+    }
+    expect(itemIn(inside("color_sch@1 = 1"), "color_scheme")?.insertText).toBe("color_scheme");
+    const sizes = at(inside("breakpoints {", "  xs = 1", "  @1", "}")).items;
+    expect(settingsIn(sizes).sort()).toEqual(["lg", "md", "sm", "xl"]);
+    expect(sizes.find(({ label }) => label === "sm")?.insertText).toBe("sm = 960");
+    const hover = await hoverAt(inside('color_@1scheme = "dark"'));
+    expect(hover).toEqual(await hoverAt('define config.ui {\n  color_@1scheme = "dark"\n}\n'));
+    expect(hover?.value).toContain('Default `"system"`.');
+  });
+
   it("offers no setting where a value or a new property's name is written", () => {
     for (const source of [
       "define config.assets {\n  beat_timeout = @1\n}\n",

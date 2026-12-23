@@ -444,8 +444,12 @@ export class SparkDebugSession extends LoggingDebugSession {
       this.getRelativePath(rootPath, filePath) ||
       this.getFilename(filePath) ||
       filePath;
+    const line = this.convertDebuggerLineToClient(location.range.start.line);
+    const column = this.convertDebuggerColumnToClient(
+      location.range.start.character,
+    );
     this.sendLocatedOutputEvent(
-      `    at ${file}:${location.range.start.line}:${location.range.start.character}:`,
+      `    at ${file}:${line}:${column}:`,
       "stderr",
       location,
     );

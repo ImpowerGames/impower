@@ -3,7 +3,9 @@ import type { DerivedTable, GroupValidator, LocalSyntaxRule, ProjectCheck, Scrip
 import { REFERENCE_VALIDATOR } from "./referenceValidator";
 import { CHARACTER_ALIAS_TABLE, CHARACTER_NAME_OWNERS } from "./tables/characterNames";
 import {
+  AMENDED_VALUE_TYPE,
   ASSIGNED_VALUE_TYPE,
+  DEFINED_VALUE_TYPE,
   EXPECTED_PROPERTY_VALUE,
   EXPECTED_SELECTOR_TYPES,
   SCHEMA_SCALAR_TYPES,
@@ -19,6 +21,7 @@ import { OPEN_BLOCKS } from "./script/openBlocks";
 import { OPEN_MARK_IN_TABLE } from "./script/openMarkInTable";
 import { SCENE_STRUCTURE } from "./script/sceneStructure";
 import { START_SCENE_PARAMETERS } from "./script/startSceneParameters";
+import { AMEND_TARGETS } from "./statement/amendTargets";
 import { AT_RULE_LISTS, BREAKPOINTS } from "./statement/atRuleLists";
 import { CLEAR_ANIMATIONS } from "./statement/clearAnimations";
 import { CLEAR_TARGETS } from "./statement/clearTargets";
@@ -37,6 +40,7 @@ import { UNSEEN_HIDES } from "./statement/unseenHides";
 import { USING_LINES } from "./statement/usingLines";
 import { WRITE_TARGETS } from "./statement/writeTargets";
 import { ALIAS_FORM } from "./syntax/aliasForm";
+import { AMEND_HEADER_FORM } from "./syntax/amendHeaderForm";
 import { BARE_GLUED_VALUES } from "./syntax/bareGluedValues";
 import { BUILTIN_TYPE_CONFLICT } from "./syntax/builtinTypeConflict";
 import { CUE_VARIANTS } from "./syntax/cueVariants";
@@ -59,6 +63,7 @@ import { PICTURE_SPEECH, SPEECH_MORPH } from "./tables/pictureSpeech";
 
 export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   ALIAS_FORM,
+  AMEND_HEADER_FORM,
   BARE_GLUED_VALUES,
   BUILTIN_TYPE_CONFLICT,
   CUE_VARIANTS,
@@ -93,6 +98,7 @@ export const SCRIPT_RULES: readonly ScriptRule[] = [
 
 export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   REFERENCE_VALIDATOR,
+  AMEND_TARGETS,
   AT_RULE_LISTS,
   CLEAR_ANIMATIONS,
   CLEAR_TARGETS,
@@ -120,6 +126,7 @@ export const PASS_SUPPRESSES: Readonly<Record<string, readonly string[]>> = {
 };
 
 export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
+  AMENDED_VALUE_TYPE,
   ASSIGNED_VALUE_TYPE,
   BREAKPOINTS,
   CALLABLE,
@@ -128,6 +135,7 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   CLEARS_NO_STREAM,
   CLOSE_MATCH,
   CONTENT_NAMED,
+  DEFINED_VALUE_TYPE,
   ELEMENT_CLOSE_MATCH,
   ELEMENT_LABEL,
   ELEMENT_NAMED,

@@ -30,6 +30,7 @@ import type { DeferredStoryDiagnostic, DiagnosticOrigin } from "../types/diagnos
 import type { File, SceneAssetCapture, SparkProgram } from "../types/programTypes";
 import { DefineScopeRecord, type DefineScopeStats } from "./DefineScopeRecord";
 import { FlowRunCache, type ChunkRecord, type FlowRun } from "./FlowRunCache";
+import { placeAmendments } from "./placedAmendments";
 import { autoTerminateFlow, collectChunkRecords, processChunkRecord, type ChunkPassContext, type StoryContributions } from "./parseStoryWeave";
 import { scopeDefineInstances } from "./scopeDefineInstances";
 import { StatementMemoCoordinator } from "./StatementMemoCoordinator";
@@ -300,7 +301,7 @@ export class StoryAssembler {
       memoBlocks: new Set(),
       memoCandidates: new Map(),
       nextFlowRuns: new Map(),
-      contributions: { context: [], definitionLayers: [] },
+      contributions: { context: [], definitionLayers: [], amendments: [] },
       censusEntries: [],
       flowReuseDisabled,
       attempt,
@@ -347,6 +348,8 @@ export class StoryAssembler {
         ctx,
         story,
       );
+      const builtins = this._workspace.config.useBuiltinsPrelude ? this._prelude.compiled().context : undefined;
+      placeAmendments(parsedStory, program, ctx.contributions, builtins);
       enter("resolve");
       profile("end", this._profilerId, "ink/parse", uri);
       this.scopeStoryDefines(parsedStory, uri, ctx);

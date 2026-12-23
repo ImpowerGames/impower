@@ -13,7 +13,8 @@ import {
   sceneStatementsAfterBranches,
   topLevelStatements,
 } from "../syntax/declarations";
-import { configDefineKind, headerKindNode } from "../syntax/defineSyntax";
+import { AMEND_KEYWORDS, amendKeywordNode, configKindOf } from "../syntax/amendSyntax";
+import { headerKindNode } from "../syntax/defineSyntax";
 import { KeywordIndex } from "../syntax/findKeywordNodes";
 import { hasLuauExtension } from "../syntax/parser";
 import { nodeNameSet } from "../syntax/ruleNames";
@@ -52,6 +53,7 @@ const DEFINE_NODES = nodeNameSet(["LuauDefine"]);
 const UI_SPAN_KEYWORDS = [
   ...UI_DECLARATION_KEYWORDS.map(([, keyword]) => keyword),
   "define",
+  ...AMEND_KEYWORDS,
 ];
 const UI_DEFINE_TYPES = new Set(["config", "color"]);
 
@@ -152,13 +154,12 @@ function isUiSpanNode(doc: SparkdownDocument, node: SyntaxNode): boolean {
   if (!DEFINE_NODES.has(node.name)) {
     return false;
   }
+  const read = (from: number, to: number) => doc.read(from, to);
   const header = getDescendent("LuauDefineNameAndInheritance", node);
-  const typeNode = headerKindNode(header);
-  const defineType = typeNode ? doc.read(typeNode.from, typeNode.to).trim() : "";
-  return (
-    UI_DEFINE_TYPES.has(defineType) ||
-    !!configDefineKind(node, (from, to) => doc.read(from, to))
-  );
+  const amends = amendKeywordNode(node) !== null;
+  const typeNode = headerKindNode(header) ?? (amends && header ? getDescendent("LuauDefineName", header) : undefined);
+  const defineType = typeNode ? read(typeNode.from, typeNode.to).trim() : "";
+  return UI_DEFINE_TYPES.has(defineType) || configKindOf(node, read) !== null;
 }
 
 function extractDeclarations(

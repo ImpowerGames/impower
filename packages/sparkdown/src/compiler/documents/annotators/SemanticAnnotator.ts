@@ -6,7 +6,7 @@ import { type SyntaxNode, Tree } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../../language/sparkdown.language-grammar.json";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { VARIABLE_DEFINITION_NAMES, isValueListName, valueListAssignmentName } from "../../syntax/declarations";
-import { configDefineKind } from "../../syntax/defineSyntax";
+import { configKindOf } from "../../syntax/amendSyntax";
 import { type ConfigField, type ConfigValue, readConfigDefine } from "../../lower/define/configDefineReading";
 import { AstExprGlobal, AstExprIndexName, AstExprLocal } from "../../typecheck/luau/Ast";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
@@ -554,7 +554,7 @@ export class SemanticAnnotator extends SparkdownAnnotator<
     const read = (from: number, to: number) => this.read(from, to) ?? "";
     for (let parent = node.parent; parent; parent = parent.parent) {
       if (parent.name === "LuauDefine") {
-        if (configDefineKind(parent, read)) return null;
+        if (configKindOf(parent, read)) return null;
         break;
       }
     }
