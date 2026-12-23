@@ -622,6 +622,7 @@ variables:
   # digit, or after a digit and a dot, is the tail of a number (LuauNumber:
   # `1e2`, `0x1`, `1_2`), whose `[` is no index either.
   SCAN_LUAU_ACCESS: (?:(?<![0-9])(?<![0-9][.])(?!{{SCAN_LUAU_LITERAL_WORD}}){{SCAN_LUAU_NAME}}{{SCAN_LUAU_ACCESS_STEP}}+)
+  BOOLEAN_WORD: (?:true|false)
   SCAN_LUAU_LITERAL_WORD: (?:(?:true|false|nil|and|or|not){{LUAU_NAME_END}})
   SCAN_LUAU_ACCESS_STEP: (?:{{SCAN_LUAU_INDEX}}|{{SCAN_LUAU_METHOD}})
   # lookaround: as SCAN_LUAU_ACCESS; a method's name is a name that is no literal
@@ -7668,7 +7669,7 @@ repository:
     name: constant.numeric.sd
 
   InlinePropBooleanValue:
-    match: (?:true|false)$
+    match: "{{BOOLEAN_WORD}}$"
     tag: bool
     name: constant.language.boolean.sd
 

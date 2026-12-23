@@ -50,10 +50,11 @@ entirely.
 ```sparkdown
 & store x = 5      # top-level declaration (explicit form)
 store x = 5        # equivalent — implicit form, also works at top level
-& total = total + 1  # top-level reassignment needs the &
+& total = total + 1  # reassignment (explicit form)
+total = total + 1    # equivalent, in a scene or a branch
 ```
 
-Without `&`, a bare reassignment at the top level would parse as [`ImplicitAction`](definitions/yaml/sparkdown.language-grammar.yaml) text. The declaration form `store x = 5` parses as `LuauSparkdownVariableDefinition` either way, because `LuauSparkdownExplicitStatement` includes a declaration rule ahead of the rest of its content, which is why `& store x = 5` and `store x = 5` are interchangeable. Inside a function body there is no `&` marker: the body is Luau, and a reassignment is written `total = total + 1` (#1374). See [`lowerExplicitStatement.ts`](src/compiler/lower/lowerers/lowerExplicitStatement.ts).
+A story line that starts with `name = value` is a reassignment with or without `&` (`LuauSparkdownReassignment`), so `total = total + 1` in a scene changes `total` and shows nothing. An option of an alternator written on its own line is a story line and reads the same way. An option of a set written on one line or glued into a line holds text, so `cycle | n = n + 1 end` shows `n = n + 1`. The declaration form `store x = 5` parses as `LuauSparkdownVariableDefinition` either way, because `LuauSparkdownExplicitStatement` includes a declaration rule ahead of the rest of its content, which is why `& store x = 5` and `store x = 5` are interchangeable. Inside a function body there is no `&` marker: the body is Luau, and a reassignment is written `total = total + 1` (#1374). See [`lowerExplicitStatement.ts`](src/compiler/lower/lowerers/lowerExplicitStatement.ts).
 
 ### Weaves use `choose ... then ... end` blocks, not mark-counting
 
@@ -373,11 +374,12 @@ In Luau, `..` is always string concatenation. In sparkdown it has three meanings
 
 The grammar's `Glue` rule matches only a `..` that ends a line of display text or stands before a break, and its `LeadingGlue` rule one that begins a line of display text; inside `{...}` or a logic line, `..` is always concatenation. An inline alternator in display text is also written between `..` marks (`.. queue|a|b ..`), and those marks are part of the alternator.
 
-### `&` prefix for bare statements at the top level
+### `&` prefix for statements in a scene
 
-Bare reassignments outside function bodies must be prefixed with `&` because
-without it they'd parse as `ImplicitAction` display text. Declarations work
-without `&` because they start with a recognizable keyword: `store` and
+A call outside a function body must be prefixed with `&`, because without it
+the line is display text. A reassignment works with or without `&`, since a
+line that starts with `name = value` is read as one. Declarations work without
+`&` because they start with a recognizable keyword: `store` and
 `const` at a script's top level, and `local` in a scene, a branch or a
 choice's body.
 
