@@ -87,7 +87,7 @@ The editor marks lines the story can never run with the hint "Unreachable statem
 
 **Elements** are the building blocks of a layout.
 
-They're things you can **see** (like `text` and `image`) or **interact with** (like `button` and `field`). You add one just by writing its name:
+They're things you can **see** (like `text` and `image`) or **interact with** (like `button` and `input`). You add one just by writing its name:
 
 ```sparkdown
 button "Press me!"
@@ -101,7 +101,8 @@ Common built-in elements:
 | `image`, `mask`                                     | Display an image                                              |
 | `box`, `scroller`                                   | Group (and scroll) children                                   |
 | `button`, `link`                                    | Clickable controls                                            |
-| `field` / `input`, `slider`, `checkbox`, `dropdown` | Interactive widgets (see [Interactive Widgets](./Widgets.md)) |
+| `input`, `slider`, `checkbox`, `dropdown`           | Interactive widgets (see [Interactive Widgets](./Widgets.md)) |
+| `list`, `table`, `foldout`, `h1`, `quote`, …        | Parts of a page (see [Lists, Tables and Page Elements](./Elements.md)) |
 
 Story image directives such as `[[mia]]` can also select a layered portrait's expression, clothes, or props: `[[mia:happy:hat]]`. See [Character Portraits](./Portraits.md) for naming SVG layers, using image-file folders, and defining reusable looks. These directives belong to the story; an `image` element belongs to a UI layout.
 
@@ -248,7 +249,7 @@ slider "Volume" #min=0 #max=100 #value={volume}
 Props are separated by spaces; add as many or as few as you like. If a value contains spaces, quote it:
 
 ```sparkdown
-field #placeholder="Who are you?"
+input #placeholder="Who are you?"
 ```
 
 To bind a prop to **dynamic** game state, wrap the value in `{ }` — just like content. It updates automatically:
@@ -330,12 +331,12 @@ button "Hit" @click=take_damage(10) -- a call with arguments
 button "Reset" @click={ score = 0; combo = 0 } -- an inline block of statements
 ```
 
-Common events: `@click`, `@input`, `@change`, `@focus`, `@blur`, `@submit`, `@keydown`.
+Common events: `@click`, `@input`, `@change`, `@focus`, `@blur`, `@keydown`.
 
 Inside an inline handler (and in a widget's write-back), `event` is in scope — `event.value`, `event.checked`, `event.key`. That's how form controls send input back into your state:
 
 ```sparkdown
-field #value={name} @input={ name = event.value }
+input #value={name} @input={ name = event.value }
 ```
 
 _(You'll define what named handlers like `save` do using Sparkdown's narrative flow — the same functions your story logic uses.)_
@@ -384,7 +385,7 @@ store score = 0
 store best = 0
 
 layout arcade {
-  field #value={
+  input #value={
     score > best and "New best!" or "Keep going"
   }
 }
