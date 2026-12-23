@@ -16,13 +16,16 @@ const either = (whenTrue: string, whenFalse: string) => `layout stage_ui {
 }`;
 
 const story = (layouts: string, lines: string, open = "[[open stage_ui]]") => `store cfg = nil
+store rows = {}
 
 function set_up()
   cfg = true
+  rows = { 1 }
 end
 
 function put_away()
   cfg = nil
+  rows = {}
 end
 
 define character.MIA {
@@ -208,5 +211,63 @@ MIA: six`,
       await playTo(h, line);
       expect({ line, ...pacing(h) }).toEqual({ line, ...WAITS });
     }
+  });
+
+  const looped = `layout stage_ui {
+  for row in rows do
+    stream ${TEMPLATE}
+  end
+  stream #advance=auto ${TEMPLATE}
+}`;
+
+  describe.each([
+    ["an `if`", either("", "#advance=auto")],
+    ["a `for`", looped],
+  ])("in a layout that opened by itself, which is read past its waits, with %s", (_, layout) => {
+    const LINES_READ_AHEAD = `MIA: one
+MIA: two >
+& set_up()
+MIA: three
+MIA: four >
+& put_away()
+MIA: five
+MIA: six
+[[clear dialogue]]
+MIA: seven`;
+    const byItself = story(layout.replace("stage_ui", "dialogue"), LINES_READ_AHEAD).replace(
+      "  [[open stage_ui]]\n",
+      "",
+    );
+    const AUTO = { auto: true, pause: 0.4 };
+    const READ_AHEAD = { one: AUTO, two: WAITS, three: WAITS, four: WAITS, five: AUTO, six: WAITS };
+
+    test("each line keeps the pace of the streams that show when it is read", async () => {
+      const h = await started(byItself);
+      for (const [line, paced] of Object.entries(READ_AHEAD)) {
+        if (line === "two" || line === "six") {
+          await followedTo(h, line);
+        } else {
+          await playTo(h, line);
+        }
+        expect({ line, ...pacing(h) }).toEqual({ line, ...paced });
+      }
+    });
+
+    test.each(["two", "three", "four"])("a loaded save on `%s` keeps it", async (line) => {
+      for (const h of [await loaded(byItself, line, "six"), await resumed(byItself, line)]) {
+        expect(pacing(h)).toEqual(READ_AHEAD[line as keyof typeof READ_AHEAD]);
+        await playTo(h, "five");
+        expect(pacing(h)).toEqual(AUTO);
+      }
+    });
+  });
+
+  test("a button that shows a stream reaches the lines that have not started", async () => {
+    const layout = either("", "#advance=auto").replace(/\}$/, '  button "Show" @click=set_up\n}');
+    const h = await started(story(layout, LINES));
+    expect(pacing(h)).toEqual({ auto: true, pause: 0.4 });
+    h.emitEvent("click", h.observedElementIds()[0]!);
+    await followedTo(h, "two");
+    expect(pacing(h)).toEqual(WAITS);
   });
 });
