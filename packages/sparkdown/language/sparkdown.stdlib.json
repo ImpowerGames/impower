@@ -992,6 +992,12 @@
         "string"
       ]
     },
+    "debug.console.open": {
+      "arity": 0
+    },
+    "debug.console.close": {
+      "arity": 0
+    },
     "assert": {
       "arity": "variadic"
     }

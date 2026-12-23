@@ -477,7 +477,11 @@ export class LuauParserState {
       this.closeWrittenBlock(closed);
       return false;
     }
-    this.expectMatchAndConsumeFail(text, begin, this.endMismatchSuggestion(begin), misplacedElseBranch ? "statement" : undefined);
+    if (!this.writtenOpener(begin) && this.current().kind === "keyword" && this.blockFollow(this.current())) {
+      this.report(this.rejected().location, `Expected <eof>, got ${describe(this.current())}`, "statement");
+    } else {
+      this.expectMatchAndConsumeFail(text, begin, this.endMismatchSuggestion(begin), misplacedElseBranch ? "statement" : undefined);
+    }
     if (this.current().kind === "unfinishedComment") {
       this.next();
       return false;
