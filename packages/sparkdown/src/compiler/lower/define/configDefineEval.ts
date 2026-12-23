@@ -39,6 +39,7 @@ import {
   keyframesFromPositionKeys,
   type LooseEntry,
   newSource,
+  recordOffsetEntries,
   reportIgnoredFields,
   type SourceSpan,
   type StructSource,
@@ -355,8 +356,12 @@ function evaluateItemField(
     return;
   }
   const reading = literalItems ? "literal" : evalCtx.options.reading;
+  const name = variableName(field.value.expr, reading);
   const resolved = evaluateScalarConfigValue(field.value, reading, defaultItem(defaults), evalCtx);
-  if (!resolved.ok) return;
+  if (!resolved.ok) {
+    if (name) (source.unresolvedItems ??= []).push({ name: name[0]!.name, span: field.line });
+    return;
+  }
   arr.push(resolved.value);
   source.items.push(field.line);
   source.itemValues.push(field.value.span);
@@ -441,6 +446,7 @@ function evaluate(
   }
   const value = arr ?? obj;
   const read = { value, headers, hasArrayItems: arr !== null, loose };
+  recordOffsetEntries(source, read);
   evalCtx.sources.set(value, source);
   reportIgnoredFields(containerKey, read, source, evalCtx.ctx, evalCtx.diagnostics);
   return read;
