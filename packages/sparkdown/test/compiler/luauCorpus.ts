@@ -23,17 +23,71 @@ export const CORPUS_INVENTORY: Record<CorpusSource, number> = {
   autocomplete: 77,
 };
 
-export type CorpusCheck = "incomplete" | "extent" | "syntax";
+export type CorpusCheck = "incomplete" | "extent" | "syntax" | "statements" | "incremental";
 
 export interface KnownCorpusFailure {
   input: string;
   check: CorpusCheck;
   issue?: number;
   divergence?: string;
+  limit?: string;
   reason: string;
 }
 
-export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [];
+const INTEGER_DIVERGENCE = "docs/runtime/DIVERGENCES.md#luaus-native-64-bit-integers-are-unsupported";
+const INTEGER_REASON = "Luau accepts the literals; Sparkdown deliberately rejects native 64-bit integers";
+const LOOP_HEADER_REASON = "a function value in a `for … in` header closes the loop at the function's `end`, since the loop's rule ends after any `end`";
+const STRAY_BRACKET_REASON = "a story block's condition with a stray bracket in an open parenthesis compiles with no error";
+const UNREAD_CHARACTER_REASON = "a character Luau has no token for, after a returned name in a scene, gets no syntax error";
+
+export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
+  { input: "conformance/native.luau", check: "statements", issue: 1579, reason: LOOP_HEADER_REASON },
+  { input: "file/native.luau", check: "statements", issue: 1579, reason: LOOP_HEADER_REASON },
+  { input: "file/integers.luau", check: "syntax", divergence: INTEGER_DIVERGENCE, reason: INTEGER_REASON },
+  { input: "file/integers_regspill.luau", check: "syntax", divergence: INTEGER_DIVERGENCE, reason: INTEGER_REASON },
+  {
+    input: "sd/compiler/__snapshots__/grammar/luau-function/intersection-line.sd:41",
+    check: "statements",
+    issue: 1647,
+    reason: "a statement written directly after the closing brace of a type on its line is read into the type",
+  },
+  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:6", check: "syntax", issue: 1639, reason: STRAY_BRACKET_REASON },
+  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:11", check: "syntax", issue: 1639, reason: STRAY_BRACKET_REASON },
+  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:14", check: "syntax", issue: 1639, reason: STRAY_BRACKET_REASON },
+  { input: "sd/compiler/__snapshots__/grammar/flow/explicit-return-name-then-non-ascii-1528.sd:2", check: "syntax", issue: 1648, reason: UNREAD_CHARACTER_REASON },
+  { input: "sd/compiler/__snapshots__/grammar/flow/explicit-return-name-then-non-ascii-1528.sd:5", check: "syntax", issue: 1648, reason: UNREAD_CHARACTER_REASON },
+];
+
+export interface UnrepresentedUnit {
+  input: string;
+  reason: string;
+}
+
+const EXTERNAL_REASON = "`external` declares a function the game supplies, and Luau has no such statement";
+
+export const UNREPRESENTED_UNITS: UnrepresentedUnit[] = [
+  ...[
+    "compiler/__snapshots__/grammar/luau-forms/header-comment-other-blocks-1343.sd:21",
+    "compiler/__snapshots__/grammar/luau-function/external-declaration.sd:1",
+    "compiler/__snapshots__/grammar/luau-function/external-declaration.sd:2",
+    "compiler/__snapshots__/grammar/luau-function/external-declaration.sd:3",
+    "runtime/fixtures/bindings/external-binding.sd:1",
+    "runtime/fixtures/bindings/external-binding.sd:2",
+    "runtime/fixtures/bindings/external-binding.sd:3",
+    "runtime/fixtures/bindings/game-ink-back-and-forth.sd:1",
+    "runtime/fixtures/bindings/lookup-safe-or-not-with-post-glue.sd:1",
+    "runtime/fixtures/bindings/lookup-safe-or-not.sd:1",
+    "runtime/fixtures/newlines/external-fallback.sd:1",
+  ].map((unit) => ({ input: `sd/${unit}`, reason: EXTERNAL_REASON })),
+  {
+    input: "sd/compiler/__snapshots__/grammar/boundary/inline-content-after-end.sd:2",
+    reason: "the text after the loop's `end` is a line of story, which the unit's lines hold as written",
+  },
+  {
+    input: "sd/compiler/__snapshots__/grammar/names/at-behind-loop-end-2109.sd:23",
+    reason: "an `&` line that is only `end` closes a loop opened on an earlier `&` line, so it is no statement on its own; Sparkdown reports the loop",
+  },
+];
 
 const HEADER = "function run()";
 const VARARG_HEADER = "function run(...)";
