@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import grammar from "../../language/sparkdown.language-grammar.json";
-import { compileScript } from "../program/programHarness";
+import type { RecordingContext } from "../corpus/recordedStory";
+import { compileScript, recordedScript, storyBeats } from "../program/programHarness";
 import { editAndReparse } from "../incremental/incremental";
 import { treeScopes, vscodeScopes } from "../textmate-conformance/engineScopes";
 
@@ -118,6 +119,53 @@ describe("an unfinished `key =` before another field (I-3897)", () => {
     expect(errors).toEqual(["1:22 Put `,` or `;` between fields written on the same line."]);
     expect(context.style.zz).toMatchObject({ color: "1", width: "2" });
   });
+});
+
+const IN_A_FUNCTION: [next: string, shown: string, value: string, got: string][] = [
+  ["other = READ", "thing.other", "7", "other"],
+  ["(other) = READ", "thing.other", "7", "("],
+  ["[key] = READ", "thing.other", "7", "["],
+  ["other { a = READ }", "thing.other.a", "7", "other"],
+  ["a.b = READ", "a.b", "0", "a"],
+  [", other = READ", "thing.other", "7", ","],
+  ["...", "thing.other", "nil", "."],
+];
+
+describe("an unfinished `key =` in a define written in a function (I-3897, I-1437)", () => {
+  const play = (read: string, next: string, shown: string, context: RecordingContext) => {
+    const source = [
+      `function outer(${read})`,
+      '  local key = "other"',
+      "  local a = { b = 0 }",
+      "  define thing {",
+      `    first = ${read}`,
+      "    color =",
+      `    ${next.replace("READ", read)}`,
+      `    last = ${read}`,
+      "  }",
+      `  return tostring(thing.first) .. " " .. tostring(thing.color) .. " " .. tostring(${shown}) .. " " .. tostring(thing.last) .. a.b .. #key`,
+      "end",
+      "scene start",
+      "  Got {outer(7)}.",
+      "end",
+      "",
+    ].join("\n");
+    const { program } = compileScript(source);
+    const reports = Object.values(program.diagnostics ?? {})
+      .flat()
+      .map((d) => `${d.range.start.line}:${d.range.start.character} ${typeof d.message === "string" ? d.message : d.message.value}`);
+    return { reports, texts: storyBeats(recordedScript(source, context)).beats.map((beat) => beat.text.trim()) };
+  };
+
+  for (const [name, read] of [["its `...`", "..."], ["a local", "v"]] as const) {
+    for (const [next, shown, value, got] of IN_A_FUNCTION) {
+      test(`above \`${next}\` is reported, and the other fields that read ${name} keep their values`, (context) => {
+        const { reports, texts } = play(read, next, shown, context);
+        expect(reports).toEqual([missing(5, 10, got)]);
+        expect(texts).toEqual([`Got 7 nil ${value} 705.`]);
+      });
+    }
+  }
 });
 
 describe("a value on the line after its `=` is still the field's value (I-3897)", () => {

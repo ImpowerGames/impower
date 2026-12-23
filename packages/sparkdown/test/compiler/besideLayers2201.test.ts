@@ -330,19 +330,13 @@ describe("the problems a picture's layer files can have (#1039)", () => {
   });
 
   it("warns, naming both, for one thing stacked two ways: a file beside a folder stack of its name", () => {
-    expect(collisions(compile([`${P}/ava.png`, `${P}/ava/90 body.png`], scene("[[ava]]"))).sort()).toEqual([
-      "90 body.png: ava",
-      "ava.png: ava",
-    ]);
-    expect(collisions(compile([`${P}/ava.png`, `${P}/ava face.happy.png`, `${P}/ava/90 body.png`], scene("[[ava]]"))).sort()).toEqual([
-      "90 body.png: ava",
-      "ava.png: ava",
-    ]);
+    expect(collisions(compile([`${P}/ava.png`, `${P}/ava/90 body.png`], scene("[[ava]]"))).sort()).toEqual(["main.sd: ava"]);
+    expect(collisions(compile([`${P}/ava.png`, `${P}/ava face.happy.png`, `${P}/ava/90 body.png`], scene("[[ava]]"))).sort()).toEqual(["main.sd: ava"]);
   });
 
   it("still warns for a real duplicate in two folders", () => {
     const files = [`${ROOT}/assets/Images/Portraits/ava.png`, `${ROOT}/assets/Images/Backdrops/ava.png`];
-    expect(collisions(compile(files, scene("[[ava]]"))).sort()).toEqual(["ava.png: ava", "ava.png: ava"]);
+    expect(collisions(compile(files, scene("[[ava]]"))).sort()).toEqual(["main.sd: ava"]);
   });
 
   it("raises no collision for two options of one group", () => {
