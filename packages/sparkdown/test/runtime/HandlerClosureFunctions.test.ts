@@ -13,7 +13,7 @@ end
 
 function f()
   local a = 1
-  view form {
+  layout form {
     button "Go" @click={ ${handler} }
   }
   return a
@@ -21,7 +21,7 @@ end
 `, context);
     const text = ctx.story.Continue();
     expect([...ctx.errorMessages]).toEqual([
-      "'view' is a top-level declaration and cannot be written inside a function",
+      "'layout' is a top-level declaration and cannot be written inside a function",
     ]);
     expect(text).toBe("Go 1.\n");
   });

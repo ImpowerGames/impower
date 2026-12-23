@@ -304,7 +304,7 @@ end
   opacity = 0.5
 }
 
-view main {
+layout main {
   box.card@night
 }
 

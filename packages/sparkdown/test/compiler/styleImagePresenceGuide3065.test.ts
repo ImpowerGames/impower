@@ -42,7 +42,7 @@ describe("the guide's `image` in `@initial`, `@show` and `@hide` (#3065)", () =>
   });
 
   test("an `image` in `@show`, and one in a block nested under `@initial`, are listed too", () => {
-    const program = compile(`view menu {
+    const program = compile(`layout menu {
   frame {
     box { image }
   }

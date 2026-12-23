@@ -12,7 +12,7 @@ const story = (count: number, props: string) => {
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   thread {
     stream #advance=auto #pause=0 ${props} {
       template.dialogue.bubble { text }
@@ -108,7 +108,7 @@ describe("a stream that advances by itself past its 100th line (I-3259)", () => 
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   thread {
     stream #advance=auto #pause=0.6s {
       template.dialogue.bubble { text }
@@ -150,7 +150,7 @@ end
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   thread {
     stream #advance=auto #pause=5s {
       template.dialogue.bubble { text }
@@ -186,7 +186,7 @@ describe("a stream that waits for a click at its 100th line (I-3259)", () => {
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   thread {
     stream #replace=run #carry=1 {
       template.dialogue.bubble { text }

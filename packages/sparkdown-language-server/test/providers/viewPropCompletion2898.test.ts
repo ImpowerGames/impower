@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { accept, completeAt } from "./braceCompletionHarness";
 
-const inView = (head: string) => `view main {\n  stage {\n    ${head}\n  }\n}\n`;
+const inView = (head: string) => `layout main {\n  stage {\n    ${head}\n  }\n}\n`;
 
 const labels = (source: string) => completeAt(source, undefined, "#").map((i) => i.label);
 

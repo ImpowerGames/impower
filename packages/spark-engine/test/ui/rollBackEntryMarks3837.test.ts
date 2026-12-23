@@ -6,7 +6,7 @@ const SOURCE = `define character.RAFFLES {
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   continuemark { text "▼" }
   thread {
     stream #advance=auto #pause=0.3s {
