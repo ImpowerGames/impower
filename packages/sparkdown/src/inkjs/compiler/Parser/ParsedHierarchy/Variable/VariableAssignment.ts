@@ -103,11 +103,6 @@ export class VariableAssignment extends ParsedObject {
    *  (an error). See {@link FlowBase.AddNewVariableDeclaration}. */
   public isPreludeDeclaration: boolean = false;
 
-  // The compile epoch (see CompileEpoch.ts) in which the story refused this
-  // global declaration because its name was already declared. A refused
-  // declaration is never prepared, so its contents have nothing to resolve
-  // against. Parsed nodes are reused across compiles, so the
-  // refusal holds only for the compile that made it.
   private _refusedEpoch: number = 0;
 
   public RefuseAsDuplicate(): void {
@@ -116,6 +111,15 @@ export class VariableAssignment extends ParsedObject {
 
   get isRefusedAsDuplicate(): boolean {
     return this._refusedEpoch === currentCompileEpoch();
+  }
+
+  get isRefusedStore(): boolean {
+    return (
+      this.isRefusedAsDuplicate &&
+      this.typeName === "var" &&
+      !this.isDefineDeclaration &&
+      !this.isPropertyDeclaration
+    );
   }
 
   override get typeName() {
@@ -317,7 +321,7 @@ export class VariableAssignment extends ParsedObject {
     // Resolving a refused declaration's contents would read what preparation
     // never made (a `define`'s `__def` call throws on its unprepared divert)
     // and end resolution for the rest of the story.
-    if (!this.isRefusedAsDuplicate) {
+    if (!this.isRefusedAsDuplicate || this.isRefusedStore) {
       super.ResolveWith(context);
     }
 
@@ -340,7 +344,8 @@ export class VariableAssignment extends ParsedObject {
       if (
         variableReference &&
         !variableReference.isConstantReference &&
-        !variableReference.readsVarargs
+        !variableReference.readsVarargs &&
+        !variableReference.NamesFunction(context)
       ) {
         this.Error(
           "A variable must be initialized to a number, string, boolean, constant, or divert target.",
