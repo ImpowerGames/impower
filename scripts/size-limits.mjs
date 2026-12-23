@@ -71,18 +71,15 @@ export const sizeLimitConfigs = (baseline) => [
   })),
 ];
 
-export const measureOverLimit = async (root) => {
+const lintCounts = async (root, files, configs) => {
   const eslint = new ESLint({
     cwd: root,
     allowInlineConfig: false,
     overrideConfigFile: true,
-    overrideConfig: [
-      { files: SIZE_LIMITS_FILES, languageOptions: { parser: tsParser } },
-      ...sizeLimitConfigs({}),
-    ],
+    overrideConfig: [{ files, languageOptions: { parser: tsParser } }, ...configs],
   });
   const measured = {};
-  for (const { filePath, messages } of await eslint.lintFiles(SIZE_LIMITS_FILES)) {
+  for (const { filePath, messages } of await eslint.lintFiles(files)) {
     const file = path.relative(root, filePath).replaceAll(path.sep, "/");
     for (const { ruleId, message } of messages) {
       const count = Number(COUNT_PATTERNS[ruleId]?.exec(message)?.[1]);
@@ -96,24 +93,59 @@ export const measureOverLimit = async (root) => {
   return measured;
 };
 
-export const baselineProblems = (baseline, measured, root) =>
+export const measureOverLimit = (root) =>
+  lintCounts(root, SIZE_LIMITS_FILES, sizeLimitConfigs({}));
+
+export const measureBaselineFiles = async (baseline, root) => {
+  const files = Object.keys(baseline).filter((file) => existsSync(path.join(root, file)));
+  const zeroLimits = Object.fromEntries(Object.keys(DEFAULT_LIMITS).map((rule) => [rule, 0]));
+  return files.length === 0
+    ? {}
+    : lintCounts(root, files, [{ files, rules: sizeRules(zeroLimits) }]);
+};
+
+const isSizeLimit = (rule) => Object.hasOwn(DEFAULT_LIMITS, rule);
+
+export const baselineErrors = (baseline) =>
+  Object.entries(baseline).flatMap(([file, limits]) =>
+    Object.keys(limits)
+      .filter((rule) => !isSizeLimit(rule))
+      .map((rule) => `${file} names ${rule}, which is not a size limit`),
+  );
+
+const staleReason = (rule, ceiling, overLimit, count) => {
+  if (overLimit === undefined) {
+    return count > DEFAULT_LIMITS[rule]
+      ? "the file is exempt from the size limits"
+      : `within the default limit of ${DEFAULT_LIMITS[rule]}`;
+  }
+  return rule === "max-lines" && ceiling > overLimit + MAX_LINES_SLACK
+    ? `more than ${MAX_LINES_SLACK} lines below the ceiling`
+    : undefined;
+};
+
+export const baselineWarnings = (baseline, overLimit, counts, root) =>
   Object.entries(baseline).flatMap(([file, limits]) => {
+    const ceilings = Object.entries(limits).filter(([rule]) => isSizeLimit(rule));
+    const fix = `Run "${SIZE_LIMITS_COMMAND}" and commit the result.`;
     if (!existsSync(path.join(root, file))) {
-      return [`${file} does not exist`];
+      const listed = ceilings.map(([rule, ceiling]) => `${rule} ${ceiling}`).join(", ");
+      return [`${file} does not exist, but has ceilings in the size limits baseline (${listed}). ${fix}`];
     }
-    return Object.entries(limits).flatMap(([rule, ceiling]) => {
-      if (!Object.hasOwn(DEFAULT_LIMITS, rule)) {
-        return [`${file} names ${rule}, which is not a size limit`];
-      }
-      const actual = measured[file]?.[rule];
-      if (actual === undefined) {
-        return [`${file} is within the default ${rule} limit of ${DEFAULT_LIMITS[rule]}, or exempt`];
-      }
-      return rule === "max-lines" && ceiling > actual + MAX_LINES_SLACK
-        ? [`${file} has a ${rule} ceiling of ${ceiling}, more than ${MAX_LINES_SLACK} above its ${actual} lines`]
-        : [];
+    return ceilings.flatMap(([rule, ceiling]) => {
+      const count = counts[file]?.[rule] ?? 0;
+      const reason = staleReason(rule, ceiling, overLimit[file]?.[rule], count);
+      const measured = LINE_RULES.has(rule) ? `${count} lines` : `a count of ${count}`;
+      return reason === undefined
+        ? []
+        : [`${file} has a ${rule} ceiling of ${ceiling} and ${measured}: ${reason}. ${fix}`];
     });
   });
+
+export const warningLine = (warning, inGitHubActions) =>
+  inGitHubActions
+    ? `::warning file=scripts/size-limits-baseline.json::${warning}`
+    : `warning: ${warning}`;
 
 const mapLimits = (measured, ceilingFor) =>
   Object.fromEntries(
