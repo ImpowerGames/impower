@@ -1,5 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { amendKeywordNode } from "../../syntax/amendSyntax";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { defineHeader, defineParentNode, defineWrittenKindNode, isConfigDefineKind, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
@@ -21,7 +22,7 @@ export const DEFINE_KINDS: StatementValidator<NodeView> = {
   check(node, read) {
     const kindNode = defineWrittenKindNode(node);
     const kind = kindNode?.text().trim();
-    if (!kindNode || !kind || OWN_KEYWORD_KINDS.has(kind)) return [];
+    if (!kindNode || !kind || OWN_KEYWORD_KINDS.has(kind) || amendKeywordNode(node)) return [];
     const config = isConfigDefineKind(kind);
     if (!config && !read.has(kind, "$default")) {
       return [

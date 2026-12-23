@@ -6,6 +6,7 @@ export const BUILTINS_PRELUDE_URI = "file:///__builtins__.sd";
 
 export interface CompiledPrelude {
   context: Record<string, any>;
+  written: Record<string, any>;
   definitionLayers: DefinitionLayerByName;
   root: ProgramRoot | undefined;
   sparkle: Record<string, any>;
