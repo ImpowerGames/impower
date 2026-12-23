@@ -1,4 +1,3 @@
-import { STORE_VARARGS_CODE } from "../../types/diagnosticTypes";
 import { ErrorType } from "../../types/Error";
 import { ConstantDeclaration } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
 import { MultiVariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
@@ -127,7 +126,7 @@ export function lowerVariableDefinition(
   }
 
   if (scope === "store") {
-    reportStartupVarargs("store", stat.values, ctx, STORE_VARARGS_CODE);
+    reportStartupVarargs("store", stat.values, ctx);
   }
   const expressions = lowerCallArguments(stat.values, site.source, ctx);
   const targetIdentifiers = targets.map((t) => astIdentifier(t, ctx));
