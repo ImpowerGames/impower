@@ -44,4 +44,10 @@ describe("Newlines (ported from inkjs)", () => {
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("A\nB\nA\n3\nB\n");
   });
+
+  test("a line inside an if a function call gates starts on its own line (rewrite of inkjs `newlines_trimming_with_func_external_fallback`)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("newlines", "function-call-condition", context);
+    expect(ctx.errorMessages).toEqual([]);
+    expect(ctx.story.ContinueMaximally()).toBe("Phrase 1\nPhrase 2\n");
+  });
 });
