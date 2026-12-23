@@ -13,11 +13,13 @@ import {
   defineStatementLast,
   defineStatementThrough,
   dottedKeyNodes,
+  isDefineMember,
   nestedBlocks,
   parenKeyText,
   propertyKeyNode,
   readsDefineProperty,
   readsDefineStatement,
+  startsLuauStatement,
 } from "../../syntax/defineSyntax";
 import { containerValueNodes, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { nodeNameSet } from "../../syntax/ruleNames";
@@ -152,6 +154,18 @@ function reportIgnoredStatement(start: SyntaxNode, last: SyntaxNode, ctx: LowerC
   });
 }
 
+function fieldAfter(node: SyntaxNode): number {
+  let next = node.nextSibling;
+  while (next && !isDefineMember(next) && !VALUE_ENDS.has(next.name)) next = next.nextSibling;
+  return next ? next.from : Infinity;
+}
+
+function errorsWithin(errors: LuauStatementError[], nextField: number): LuauStatementError[] {
+  const own = errors.filter((error) => error.from <= nextField);
+  if (own.length > 0 || errors.length === 0) return own;
+  return [errors.reduce((first, error) => (error.from < first.from ? error : first))];
+}
+
 export function reportDefineProperty(
   propNode: SyntaxNode,
   ctx: LowerContext,
@@ -159,10 +173,10 @@ export function reportDefineProperty(
   valuesOf: () => PropertyValues,
 ): number | null {
   if (!readsDefineProperty(propNode)) return null;
-  const { opNode, consumed, reading } = valuesOf();
+  const { opNode, consumed, reading: whole } = valuesOf();
   const last = consumed[consumed.length - 1];
   if (!last || (!findAssignmentValueNode(opNode ?? null) && last.to <= propNode.to)) return null;
-  const value = reading ?? readExpressionAst(consumed, ctx);
+  const value = whole ?? readExpressionAst(consumed, ctx);
   if (value && value.source.errors.length === 0) return null;
   const end = Math.max(propNode.to, last.to);
   const colon = getDescendent("LuauStructInvalidColon", propNode);
@@ -174,7 +188,17 @@ export function reportDefineProperty(
   const documentText = colon
     ? () => withEquals(ctx.documentText?.() ?? ctx.read(0, end), 0)
     : ctx.documentText;
-  const { errors } = luauStatementErrors(propNode, propNode.from, read, end, documentText, colon ? undefined : ctx.luauCache);
+  const unnamed = opNode && !startsLuauStatement(propNode) ? opNode : null;
+  const reading = luauStatementErrors(
+    propNode,
+    unnamed?.from ?? propNode.from,
+    read,
+    end,
+    documentText,
+    colon ? undefined : ctx.luauCache,
+    unnamed ? { targetName: "_" } : {},
+  );
+  const errors = errorsWithin(reading.errors, fieldAfter(last.from >= propNode.to ? last : propNode));
   if (errors.length === 0 && value) return null;
   reportStatementErrors(
     propNode,
