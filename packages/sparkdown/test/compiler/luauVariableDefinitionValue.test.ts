@@ -55,19 +55,25 @@ describe("the two declaration rules", () => {
 });
 
 describe("the narrative assignment rules", () => {
-  test("a narrative name assignment is the Luau one but for its operation, its end at a later line's first token and its stop before an `&`", () => {
+  test("a narrative name assignment is the Luau one but for its operation, its end at a later line's first token, its stop before an `&` and the line break a bare target carries", () => {
     const luau = repository["LuauVariableAssignment"]!;
     const narrative = repository["LuauSparkdownVariableAssignment"]!;
-    expect(narrative.begin).toBe(luau.begin);
+    expect(luau.begin!.startsWith(narrative.begin!)).toBe(true);
+    const mark = luau.begin!.slice(narrative.begin!.length);
+    expect(mark.startsWith("(?=") && mark.endsWith("(\\n)|)")).toBe(true);
     expect(narrative.beginCaptures).toEqual(luau.beginCaptures);
+    expect(luau.patterns![0]).toEqual({ include: "#LuauTargetLineBreak" });
     expect(
-      luau.patterns!.map((p) => p.include === "#LuauAssignmentOperation" ? { include: "#LuauSparkdownAssignmentOperation" } : bounded(p)),
+      luau.patterns!.slice(1).map((p) => p.include === "#LuauAssignmentOperation" ? { include: "#LuauSparkdownAssignmentOperation" } : bounded(p)),
     ).toEqual(narrative.patterns);
     expect(narrative.end!).toContain(NARRATIVE_CLOSERS);
     const narrativeEnd = narrative.end!.replace(NARRATIVE_CLOSERS, CLOSERS);
     const afterComment = narrativeEnd.lastIndexOf("|(?<=\\]=*\\])");
     expect(afterComment).toBeGreaterThan(0);
-    expect(luau.end!.startsWith(`${narrativeEnd.slice(0, afterComment)}|(?<=^`)).toBe(true);
+    const lineEnd = "|(?=$)(?=\\3\\n)";
+    expect(luau.end!).toContain(lineEnd);
+    const luauEnd = luau.end!.replace(lineEnd, "").replace("(?=^|(?:", "(?=^|$|(?:");
+    expect(luauEnd.startsWith(`${narrativeEnd.slice(0, afterComment)}|(?<=^`)).toBe(true);
   });
 
   test("a narrative assignment operation is the Luau one without the line break and its ends, and with a stop before an `&`", () => {

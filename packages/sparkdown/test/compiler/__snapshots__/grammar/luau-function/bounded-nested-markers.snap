@@ -801,10 +801,14 @@ sparkdown [0..320]
  │   │   │   └─ LuauFunctionParameters_end [289..290]
  │   │   │       └─ LuauFunctionParameters_end_c1 [289..290]
  │   │   │           └─ PunctuationParenClose [289..290]: ")"
- │   │   └─ LuauFunctionBody [290..316]
- │   │       ├─ LuauFunctionBody_begin 290
- │   │       ├─ LuauFunctionBody_content [290..316]
- │   │       │   ├─ Newline [290..291]: "\n"
+ │   │   ├─ LuauFunctionHeaderLineBreak [290..291]
+ │   │   │   ├─ LuauFunctionHeaderLineBreak_begin 290
+ │   │   │   ├─ LuauFunctionHeaderLineBreak_content [290..291]
+ │   │   │   │   └─ Newline [290..291]: "\n"
+ │   │   │   └─ LuauFunctionHeaderLineBreak_end 291
+ │   │   └─ LuauFunctionBody [291..316]
+ │   │       ├─ LuauFunctionBody_begin 291
+ │   │       ├─ LuauFunctionBody_content [291..316]
  │   │       │   ├─ LuauReturnStatement [291..315]
  │   │       │   │   ├─ LuauReturnStatement_begin [291..300]
  │   │       │   │   │   ├─ LuauReturnStatement_begin_c1 [291..293]

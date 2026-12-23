@@ -152,10 +152,14 @@ sparkdown [0..875]
  │   │   │   └─ LuauFunctionParameters_end [95..96]
  │   │   │       └─ LuauFunctionParameters_end_c1 [95..96]
  │   │   │           └─ PunctuationParenClose [95..96]: ")"
- │   │   └─ LuauFunctionBody [96..112]
- │   │       ├─ LuauFunctionBody_begin 96
- │   │       ├─ LuauFunctionBody_content [96..112]
- │   │       │   ├─ Newline [96..97]: "\n"
+ │   │   ├─ LuauFunctionHeaderLineBreak [96..97]
+ │   │   │   ├─ LuauFunctionHeaderLineBreak_begin 96
+ │   │   │   ├─ LuauFunctionHeaderLineBreak_content [96..97]
+ │   │   │   │   └─ Newline [96..97]: "\n"
+ │   │   │   └─ LuauFunctionHeaderLineBreak_end 97
+ │   │   └─ LuauFunctionBody [97..112]
+ │   │       ├─ LuauFunctionBody_begin 97
+ │   │       ├─ LuauFunctionBody_content [97..112]
  │   │       │   ├─ LuauReturnStatement [97..111]
  │   │       │   │   ├─ LuauReturnStatement_begin [97..106]
  │   │       │   │   │   ├─ LuauReturnStatement_begin_c1 [97..99]
@@ -227,10 +231,14 @@ sparkdown [0..875]
          │   └─ LuauFunctionParameters_end [140..141]
          │       └─ LuauFunctionParameters_end_c1 [140..141]
          │           └─ PunctuationParenClose [140..141]: ")"
-         └─ LuauFunctionBody [141..875]
-             ├─ LuauFunctionBody_begin 141
-             └─ LuauFunctionBody_content [141..875]
-                 ├─ Newline [141..142]: "\n"
+         ├─ LuauFunctionHeaderLineBreak [141..142]
+         │   ├─ LuauFunctionHeaderLineBreak_begin 141
+         │   ├─ LuauFunctionHeaderLineBreak_content [141..142]
+         │   │   └─ Newline [141..142]: "\n"
+         │   └─ LuauFunctionHeaderLineBreak_end 142
+         └─ LuauFunctionBody [142..875]
+             ├─ LuauFunctionBody_begin 142
+             └─ LuauFunctionBody_content [142..875]
                  ├─ LuauForLoop [142..203]
                  │   ├─ LuauForLoop_begin [142..148]
                  │   │   ├─ LuauForLoop_begin_c1 [142..144]
@@ -1708,10 +1716,14 @@ sparkdown [0..875]
                  │   │   │   └─ LuauFunctionParameters_end [818..819]
                  │   │   │       └─ LuauFunctionParameters_end_c1 [818..819]
                  │   │   │           └─ PunctuationParenClose [818..819]: ")"
-                 │   │   └─ LuauFunctionBody [819..837]
-                 │   │       ├─ LuauFunctionBody_begin 819
-                 │   │       ├─ LuauFunctionBody_content [819..837]
-                 │   │       │   ├─ Newline [819..820]: "\n"
+                 │   │   ├─ LuauFunctionHeaderLineBreak [819..820]
+                 │   │   │   ├─ LuauFunctionHeaderLineBreak_begin 819
+                 │   │   │   ├─ LuauFunctionHeaderLineBreak_content [819..820]
+                 │   │   │   │   └─ Newline [819..820]: "\n"
+                 │   │   │   └─ LuauFunctionHeaderLineBreak_end 820
+                 │   │   └─ LuauFunctionBody [820..837]
+                 │   │       ├─ LuauFunctionBody_begin 820
+                 │   │       ├─ LuauFunctionBody_content [820..837]
                  │   │       │   ├─ LuauReturnStatement [820..836]
                  │   │       │   │   ├─ LuauReturnStatement_begin [820..829]
                  │   │       │   │   │   ├─ LuauReturnStatement_begin_c1 [820..822]

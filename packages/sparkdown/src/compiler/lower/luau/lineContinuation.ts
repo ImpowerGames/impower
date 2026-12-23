@@ -396,6 +396,7 @@ function reportUntakenLineContinuation(
     if (!isLineContinuation(node) && !isExplicitRuleName(node.name, "LuauAccessPart")) {
       continue;
     }
+    if (firstContentChild(node)?.name === "LuauLineStartKeywordMethodAccessor") continue;
     const raw = ctx.read(node.from, node.to);
     const text = raw.trim();
     const from = node.from + raw.length - raw.trimStart().length;

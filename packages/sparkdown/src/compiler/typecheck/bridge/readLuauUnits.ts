@@ -534,15 +534,28 @@ export function readLuauRunFile(tree: Tree, documentText: string, options: ReadO
     }
   }
   const wrapped = wrapper && findChildByName(wrapper, "LuauFunctionDefinition_content");
-  const body = wrapped && findChildByName(wrapped, "LuauFunctionBody");
-  if (!wrapper || !body) return undefined;
+  const headerEnd =
+    wrapped && (findChildByName(wrapped, "LuauFunctionHeaderLineBreak") ?? findChildByName(wrapped, "LuauFunctionBody"));
+  if (!wrapper || !headerEnd) return undefined;
   const tokenizer = new LuauTokenizer(documentText, index);
   tokenizer.luauThroughout = true;
   const nodes: TreeNodeRef[] = [];
-  readBodyStatements(tokenizer, nodes, body);
+  let bodyEnd = headerEnd.from;
+  for (let part: SyntaxNodeLike | null = headerEnd; part; part = part.nextSibling) {
+    if (part.from > bodyEnd) tokenizer.lex(bodyEnd, part.from);
+    if (part.name === "LuauFunctionHeaderLineBreak" || part.name === "LuauFunctionBody") {
+      readBodyStatements(tokenizer, nodes, part);
+    } else {
+      tokenizer.source = nodes.length;
+      nodes.push(ref(part));
+      tokenizer.read(part);
+      tokenizer.source = -1;
+    }
+    bodyEnd = Math.max(bodyEnd, part.to);
+  }
   const fileEnd = documentText.endsWith(RUN_WRAPPER_SUFFIX) ? documentText.length - RUN_WRAPPER_SUFFIX.length : undefined;
   if (fileEnd !== undefined && wrapper.to < fileEnd) {
-    tokenizer.lex(body.to, wrapper.to);
+    tokenizer.lex(bodyEnd, wrapper.to);
     let at = wrapper.to;
     for (let node = wrapper.nextSibling; node && node.from < fileEnd; node = node.nextSibling) {
       if (node.from > at) tokenizer.lex(at, node.from);
@@ -560,7 +573,7 @@ export function readLuauRunFile(tree: Tree, documentText: string, options: ReadO
     tokenizer.tokens.length = 0;
     appendAll(tokenizer.tokens, inFile);
   }
-  return readUnit("file", tokenizer, nodes, 1, new Position(index.lineAt(body.from) + 1, 0), options, fileEnd);
+  return readUnit("file", tokenizer, nodes, 1, new Position(index.lineAt(headerEnd.from) + 1, 0), options, fileEnd);
 }
 
 export function readLuauFile(tree: Tree, documentText: string, options: ReadOptions = {}, cache?: LuauDocumentCache): LuauAstUnit {

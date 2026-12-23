@@ -96,8 +96,9 @@ describe("comments", () => {
   test("comment_skipped: `--  `", () => {
     const body = "--  ";
     expect(onlyNode(body, "LuauLineComment").text).toBe("--  ");
-    const content = onlyNode(body, "LuauFunctionBody_content");
+    const content = onlyNode(body, "LuauFunctionHeaderLineBreak_content");
     expect(content.text).toBe("\n--  \n");
+    expect(findNodes(body, "LuauFunctionBody")).toEqual([]);
     expect(diagnoseInFunction(body)).toEqual([]);
   });
 
