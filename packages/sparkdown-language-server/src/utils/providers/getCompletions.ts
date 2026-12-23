@@ -59,6 +59,7 @@ import {
 } from "@impower/sparkdown/src/compiler/syntax";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
 import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
+import { type FrontMatterValueAt, frontMatterValueAt } from "./frontMatterValueAt";
 import { addDefineNumberCompletions } from "./defineNumberFormHelp";
 import { type DefineValueReading, inWholeQuotedText, readDefineValue, stringPartAt } from "./defineValueAt";
 import { addDefineVariableCompletions } from "./defineVariableHelp";
@@ -245,18 +246,50 @@ const STRUCTURAL_DEFINE_TYPE: Partial<Record<SparkdownNodeName, string>> = {
 
 const STRUCTURAL_DEFINE_TYPES: ReadonlySet<string> = new Set(Object.values(STRUCTURAL_DEFINE_TYPE));
 
-const STRUCT_KEYWORD_HEADER_NAMES = nodeNameSet([
+const PARENT_HEADER_NAMES: SparkdownNodeName[] = [
   "LuauDefineNameAndInheritance",
   "LuauViewNameAndInheritance",
   "LuauComponentNameAndInheritance",
-  "LuauScreenNameHeader",
-]);
+];
 
-const STRUCT_KEYWORD_HEADER_END_NAMES = nodeNameSet([
-  "LuauDefineName",
-  "LuauDefineParentName",
-  "LuauViewScreenName",
-]);
+const DECLARATION_HEADER_NAMES: SparkdownNodeName[] = [...PARENT_HEADER_NAMES, "LuauScreenNameHeader"];
+
+const DECLARATION_NAMES = nodeNameSet(["LuauDefine", "LuauView", "LuauComponent", "LuauScreen"]);
+
+const DECLARATION_HEADER_END_NAMES = nodeNameSet(["LuauDefineName", "LuauDefineParentName", "LuauViewScreenName"]);
+
+const HEADER_WORD_NAMES = nodeNameSet(["LuauUnreadName", "LuauAsKeyword", "ERROR_UNRECOGNIZED"]);
+
+const PARENT_CLAUSE_AHEAD = /^(?:(?!--)[^({\r\n])*(?<!\w)as(?!\w)/;
+
+const wordAfterDeclarationName = (
+  leftStack: GrammarSyntaxNode<SparkdownNodeName>[],
+  prevNode: GrammarSyntaxNode<SparkdownNodeName>,
+  cursor: number,
+  read: (from: number, to: number) => string,
+): { typed: string; takesParent: boolean } | undefined => {
+  const node = leftStack[0];
+  const declaration = leftStack.find((n) => DECLARATION_NAMES.has(n.name));
+  const header = declaration && getDescendent(DECLARATION_HEADER_NAMES, declaration);
+  if (!node || !header || leftStack.some((n) => n.name === "LuauFunctionParameters")) return undefined;
+  const writing = HEADER_WORD_NAMES.has(node.name);
+  if (writing) {
+    if (cursor < node.to || (node.from > header.to && !/^[ \t]*$/.test(read(header.to, node.from)))) return undefined;
+  } else if (
+    !isWhitespaceNode(node.name) ||
+    cursor > header.to ||
+    !(DECLARATION_HEADER_END_NAMES.has(prevNode.name) || read(node.from - 1, node.from) === ")")
+  ) {
+    return undefined;
+  }
+  const asKeyword = getDescendent("LuauAsKeyword", header);
+  const namesParent =
+    !!getDescendent("LuauDefineParentName", header) || (!!asKeyword && !(writing && asKeyword.from === node.from));
+  return {
+    typed: writing ? read(node.from, cursor) : "",
+    takesParent: PARENT_HEADER_NAMES.includes(header.name) && !namesParent,
+  };
+};
 
 const getDefineContext = (
   leftStack: GrammarSyntaxNode<SparkdownNodeName>[],
@@ -1739,6 +1772,29 @@ const addStructPropertyValueCompletions = (
   }
 };
 
+const addFrontMatterValueCompletions = (
+  completions: Map<string, CompletionItem>,
+  program: SparkProgram | undefined,
+  config: SparkdownCompilerConfig | undefined,
+  value: FrontMatterValueAt,
+  range: Range,
+  context: CompletionContext | undefined,
+) => {
+  const options = new Map<string, CompletionItem>();
+  addConfigValueCompletions(options, program, config, "metadata", "", value.field, "none", "", range, context, new Set(), value.spacing);
+  const descriptions = getProperty<Record<string, string>>(
+    config?.definitions?.descriptions?.["metadata"]?.["$description"],
+    `.${value.field}`,
+  );
+  for (const [option, item] of options) {
+    const description = descriptions?.[option];
+    completions.set(
+      option,
+      description ? { ...item, documentation: { kind: MarkupKind.Markdown, value: description } } : item,
+    );
+  }
+};
+
 const isWithinSection = (scopePath: string, path: string) =>
   !path || scopePath === path || scopePath.startsWith(path + ".");
 
@@ -2429,6 +2485,21 @@ const completionsAt = (
   const nextNode = nextCursor.node as GrammarSyntaxNode<SparkdownNodeName>;
   const prevText = getNodeText(prevNode);
 
+  const frontMatterValue = frontMatterValueAt(leftStack, documentCursorOffset, read);
+  if (frontMatterValue) {
+    addFrontMatterValueCompletions(
+      completions,
+      program,
+      config,
+      frontMatterValue,
+      document.range(frontMatterValue.from, frontMatterValue.to),
+      context,
+    );
+    if (completions.size > 0) {
+      return buildCompletions();
+    }
+  }
+
   if (
     leftStack.some((n) => n.name === "FrontMatter") &&
     leftStack[0]?.name === "Newline"
@@ -3065,19 +3136,18 @@ const completionsAt = (
     return buildCompletions();
   }
 
-  if (
-    isWhitespaceNode(leftStack[0]?.name) &&
-    leftStack.some((n) => STRUCT_KEYWORD_HEADER_NAMES.has(n.name)) &&
-    (STRUCT_KEYWORD_HEADER_END_NAMES.has(prevNode?.name) ||
-      read(leftStack[0].from - 1, leftStack[0].from) === ")")
-  ) {
-    completions.set("{", {
-      label: "{",
-      insertText: "{\n\t$0\n}",
-      insertTextFormat: InsertTextFormat.Snippet,
-      labelDetails: { description: "body" },
-      kind: CompletionItemKind.Keyword,
-    });
+  const headerWord = wordAfterDeclarationName(leftStack, prevNode, documentCursorOffset, read);
+  if (headerWord) {
+    const restOfLine = document.getLineText(position.line).slice(position.character);
+    if (headerWord.takesParent && "as".startsWith(headerWord.typed) && !PARENT_CLAUSE_AHEAD.test(restOfLine)) {
+      completions.set("as", {
+        label: "as",
+        insertText: "as ",
+        labelDetails: { description: "parent" },
+        kind: CompletionItemKind.Keyword,
+        command: Command.create("suggest", "editor.action.triggerSuggest"),
+      });
+    }
     return buildCompletions();
   }
 

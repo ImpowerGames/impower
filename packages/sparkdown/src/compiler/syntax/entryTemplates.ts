@@ -82,7 +82,7 @@ export const refusedStreamProp = (name: StreamPropName, got: string | number): s
   `\`#${name}\` got \`${got}\`. It should be ${STREAM_PROP_TAKES[name]}. This stream ${STREAM_PROP_FALLBACK[name]}.`;
 
 export const CLEAR_VALUE =
-  "`#clear` should be written with no value, or as `#clear=true` or `#clear=false`; any other value is ignored\n> e.g. `#clear`";
+  "`#clear` should be written with no value, as `#clear=true` or `#clear=false`, or with a value in `{ }`, such as `#clear={flag}`; any other value is ignored\n> e.g. `#clear`";
 
 export const onlyOnStream = (key: string) => `\`#${key}\` only applies to a \`stream\`.`;
 
@@ -91,6 +91,12 @@ export const fromNamesNothing = (view: string, word: string) =>
 
 export const refusedAdd = (got: string | number | boolean): string =>
   `\`#add\` got \`${got}\`. It should be \`after\`, where the entry is added when its line ends. This entry is added when its line starts.`;
+
+export const refusedClear = (got: string): string =>
+  `\`#clear\` got ${got}. It should be \`true\` or \`false\`. This element keeps its content.`;
+
+export const UNREAD_CLEAR =
+  "`#clear` could not be read at this line, because its value raised an error. This element keeps its content.";
 
 export const refusedFrom = (got: string | number | boolean, view: string, word: string | undefined): string => {
   const reason =
