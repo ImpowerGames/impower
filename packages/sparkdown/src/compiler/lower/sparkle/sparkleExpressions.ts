@@ -547,14 +547,16 @@ const CLOSURE_ATTRIBUTES = nodeNameSet([
 
 const HEAD_CLASS_NAMES = nodeNameSet(["LuauSparkleClassName"]);
 
-export function partClasses(parts: SyntaxNode[], ctx: LowerContext): string[] {
+export function partClassNodes(parts: SyntaxNode[]): SyntaxNode[] {
   return parts.flatMap((part) =>
-    CLOSURE_ATTRIBUTES.has(part.name)
-      ? []
-      : descendants(part, HEAD_CLASS_NAMES)
-          .map((t) => ctx.read(t.from, t.to).trim())
-          .filter(Boolean),
+    CLOSURE_ATTRIBUTES.has(part.name) ? [] : descendants(part, HEAD_CLASS_NAMES),
   );
+}
+
+export function partClasses(parts: SyntaxNode[], ctx: LowerContext): string[] {
+  return partClassNodes(parts)
+    .map((t) => ctx.read(t.from, t.to).trim())
+    .filter(Boolean);
 }
 
 export function readParts(parts: SyntaxNode[], ctx: LowerContext): ElementParts {
