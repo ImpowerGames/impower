@@ -471,6 +471,28 @@ view stage_ui {
     });
   });
 
+  test("in a screen's own body it follows the variable, in play and in the preview", async () => {
+    const views = `screen desk {
+  photo #clear={flag} { image }
+  action #clear={flag} { text }
+  slot
+}
+view stage_ui in desk {
+  dialogue #clear { text }
+}
+`;
+    const source = story(views, `[[show photo sky]]\n${LINES}`);
+    const read = drawn("action", "photo");
+    expect(await everyWay(source, "One.", "The wind rises.", read)).toEqual({
+      play: { action: [""], photo: [""] },
+      after: { action: ["The wind rises."], photo: [""] },
+    });
+    expect(await everyWay(source.replace("The wind rises.", "[[show photo sea]]\n  The wind rises."), "Two.", "Three.", read)).toEqual({
+      play: { action: ["The wind rises."], photo: ["sea"] },
+      after: { action: [""], photo: [""] },
+    });
+  });
+
   test("inside a `for` body each pass reads its own loop variable, in play and in the preview", async () => {
     const views = `view stage_ui {
   for n in list do
