@@ -489,7 +489,6 @@ describe("wrong and unfinished input after a table (I-578)", () => {
   const inMain = (body: string) => `${HERO}function main()\n  ${body}\nend\n`;
 
   test.each([
-    ["a concatenation", "return hero..@1"],
     ["a type assertion", "return hero::@1"],
     ["a colon after a number", "score:@1"],
     ["a colon after a number field", "hero.hp:@1"],
@@ -497,6 +496,22 @@ describe("wrong and unfinished input after a table (I-578)", () => {
     ["a name in the wrong case", "return Hero.@1"],
   ])("%s offers nothing", (_name, body) => {
     expect(members(inMain(body))).toEqual([]);
+  });
+
+  test("a concatenation offers names and no fields", () => {
+    const labels = members(inMain("return hero..@1"));
+    expect(labels).toContain("score");
+    expect(labels).not.toContain("hp");
+  });
+
+  test.each([
+    ["a field", "return hero.h@1p", ["hp", "stats"]],
+    ["a field that is not written yet", "hero.fre@1sh = 5", ["hp", "stats"]],
+    ["a field spelled like a keyword", "local a = { done = 1 }\n  return a.d@1o", ["done"]],
+    ["a method", "local t = {}\n  function t:go() end\n  t:g@1o()", ["go"]],
+    ["a quoted key", 'return hero["h@1p"]', ["hp", "stats"]],
+  ])("a cursor inside %s still offers the members", (_name, body, expected) => {
+    expect(members(inMain(body))).toEqual(expected);
   });
 
   test("a table left unclosed offers only its own fields", () => {

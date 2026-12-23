@@ -3174,7 +3174,10 @@ const completionsAt = (
   };
 
   const lineStartOffset = document.offsetAt({ line: position.line, character: 0 });
-  const luauPosition = luauPositionAt(tree, documentCursorOffset, lineStartOffset, read, isLuauFile(document.uri));
+  const members = getMemberCompletions(document, tree, scripts, program, documentCursorOffset);
+  const luauPosition = members
+    ? undefined
+    : luauPositionAt(tree, documentCursorOffset, lineStartOffset, read, isLuauFile(document.uri));
   if (luauPosition) {
     const { typed, names, keywords } = luauPosition;
     if (names) {
@@ -3568,7 +3571,6 @@ const completionsAt = (
   const accessPathNode = leftStack.find((n) => isExplicitRuleName(n.type.name, "LuauAccessPath"));
   const inDefineAssetReference =
     DEFINE_VALUE_ASSET_TYPES.has(getNodeText(accessPathNode).split(".")[0] ?? "") && !!getDefineContext(leftStack, read);
-  const members = getMemberCompletions(document, tree, scripts, program, documentCursorOffset);
   if (members) {
     if (members.globalPath && readsAssetKind(members) && getDefineContext(leftStack, read)) {
       addAssetMembers(completions, program, members);
