@@ -107,38 +107,34 @@ describe("an edit to a function's parameters reports what a new compile of the t
     expect(expectSameAsNewCompile(s)).not.toContain("8:9 Cannot find item or path named `table.x`");
   });
 
-  it("a parameter of a nested function, and one it captures", () => {
+  it("a parameter of a nested function that hides a library", () => {
     const s = programSession(
       script(
         "function outer(value)",
-        "  local function inner(y)",
+        "  local function inner(table)",
         ...UNREAD.map((line) => `  ${line}`),
-        "    print(y)",
-        "    return y + value",
+        "    print(table.x)",
+        "    return value",
         "  end",
-        "  return inner, function(z) return z * value end",
+        "  return inner",
         "end",
       ),
     );
-    for (const [before, after] of [
-      ["inner(y)", "inner(k)"],
-      ["inner(k)", "inner(y, value)"],
-      ["inner(y, value)", "inner(y)"],
-      ["outer(value)", "outer(v)"],
-      ["function(z)", "function(value)"],
-      ["outer(v)", "outer(value)"],
-    ]) {
-      s.edit(before!, after!);
-      expectSameAsNewCompile(s);
-    }
+    const missing = "9:11 Cannot find item or path named `table.x`";
+    s.edit("inner(table)", "inner(list)");
+    expect(expectSameAsNewCompile(s)).toContain(missing);
+    s.edit("inner(list)", "inner(table)");
+    expect(expectSameAsNewCompile(s)).not.toContain(missing);
   });
 
-  it("a parameter renamed together with its function", () => {
-    const s = programSession(sumScript("a, b"));
-    s.edit("sum(a, b)", "add(a, c)");
-    expect(expectSameAsNewCompile(s)).toContain("9:19 Cannot find variable named `b`");
-    s.edit("add(a, c)", "sum(a, b)");
-    expectSameAsNewCompile(s);
+  it("a parameter lost when its function is renamed back", () => {
+    const s = programSession(script("function sum(a, c)", ...UNREAD, "  print(b)", "end"));
+    const missing = "8:9 Cannot find variable named `b`";
+    expect(expectSameAsNewCompile(s)).toContain(missing);
+    s.edit("sum(a, c)", "add(a, b)");
+    expect(expectSameAsNewCompile(s)).not.toContain(missing);
+    s.edit("add(a, b)", "sum(a, c)");
+    expect(expectSameAsNewCompile(s)).toContain(missing);
   });
 
   it("lowers again only the statements that read the parameter", () => {

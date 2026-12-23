@@ -1222,8 +1222,8 @@ export class ProgramResolver {
     const defFlow = (flow: FlowBase, context: string, owner = "") => {
       const parent = flow.parent instanceof FlowBase ? flowName(flow.parent) : "";
       kinded(`flows:${parent}`, flowName(flow), flowSign(flow, context));
-      for (const { identifier, isUpvalue } of flow.args ?? []) {
-        def(identifier?.name && identifier.name + owner, `${isUpvalue ? "upvalue" : "arg"}:${context}`);
+      for (const { identifier } of flow.args ?? []) {
+        def(identifier?.name && identifier.name + owner, `arg:${context}`);
       }
     };
 

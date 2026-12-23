@@ -1,7 +1,6 @@
 import { memoOf } from "../../../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
 import type { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import type { LowerContext, LoweringRead } from "../context";
-import type { StatementReading } from "../luau/statementReading";
 import type { CompiledBlock } from "../types";
 import { holdsCheckedBlock } from "../validation/validateBlockEnds";
 import {
@@ -86,12 +85,12 @@ export class StatementMemoSession {
     this.unchanged = options.unchanged ?? (() => false);
   }
 
-  syntaxOf(node: SparkdownNode, ctx: LowerContext, to = node.to, reading?: StatementReading): string {
+  syntaxOf(node: SparkdownNode, ctx: LowerContext, to = node.to, reading = ""): string {
     return [
       namesOf(node, to),
       ancestorsOf(node),
       ctx.characterNumber(node.from),
-      reading ? `${reading.extent}:${reading.bindings}` : "",
+      reading,
       ctx.read(node.from, to),
     ].join("\u0000");
   }
@@ -190,7 +189,7 @@ export class StatementMemoSession {
     shape: StatementShape,
     lower: (ctx: LowerContext) => CompiledBlock | undefined,
     to = node.to,
-    reading?: StatementReading,
+    reading = "",
   ): CompiledBlock | undefined {
     if (MEMO_TRIVIA.has(node.name) || node.name === "Run") {
       return lower(owned);
@@ -215,7 +214,7 @@ export class StatementMemoSession {
         ? this.inside(node, ctx, shape, this._pending.slice(pendingBefore))
         : undefined;
     shape.reads.recorded = JSON.stringify([
-      reading?.bindings ?? "",
+      reading,
       ...recording.reads.map((read) => JSON.stringify(read)).sort(),
     ]);
     this._pending.push({
