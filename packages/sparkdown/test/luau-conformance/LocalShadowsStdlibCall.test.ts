@@ -131,7 +131,7 @@ describe("a scene's local of a stdlib name", () => {
     ).toEqual(got("Got mine."));
   });
 
-  test("leaves the builtin to a direct call inside a block of the scene", (context) => {
+  test("hides the library from a direct call inside a block of the scene", (context) => {
     expect(
       play(
         inScene(
@@ -143,7 +143,7 @@ describe("a scene's local of a stdlib name", () => {
         ),
         context,
       ),
-    ).toEqual(got("Got custom number."));
+    ).toEqual(got("Got custom custom."));
   });
 
   test("leaves the builtin to a top-level function", (context) => {
