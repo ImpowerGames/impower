@@ -115,12 +115,10 @@ export class Weave extends ParsedObject {
         this.namedWeavePoints.get(weavePoint.identifier?.name || "");
 
       if (existingWeavePoint) {
-        const typeName =
-          existingWeavePoint instanceof Gather ? "gather" : "choice";
         const existingObj: ParsedObject = existingWeavePoint;
 
         this.Error(
-          `A ${typeName} with the same label name \`${weavePoint.name}\` already exists on ${existingObj.identifier?.debugMetadata ?? existingObj.debugMetadata}`,
+          `A ${existingObj.authoredKind} with the same label name \`${weavePoint.name}\` already exists on ${existingObj.identifier?.debugMetadata ?? existingObj.debugMetadata}`,
           weavePoint.identifier,
         );
       }
