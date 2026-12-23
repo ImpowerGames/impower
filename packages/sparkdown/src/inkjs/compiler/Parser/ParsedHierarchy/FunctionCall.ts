@@ -313,11 +313,7 @@ export class FunctionCall extends Expression {
       for (const arg of this.args) {
         emitter.emitObject(arg);
       }
-      this.emitScriptValue(emitter);
-      emitter.emit(Op.CallValue, 0, this.args.length);
-      if (this.shouldPopReturnedValue) {
-        emitter.emit(Op.Pop);
-      }
+      this.emitScriptCall(emitter);
       return;
     }
     if (this.isTurnsSince || this.isReadCount) {
@@ -334,10 +330,21 @@ export class FunctionCall extends Expression {
     if (this.isListBuiltin) {
       emitter.unsupported("list");
     }
-    if (this.isStateAwareStdLib) {
+    if (this.isStateAwareStdLib || NATIVE_FUNCTION_ARITIES.has(this.name)) {
       for (const arg of this.args) {
         emitter.emitObject(arg);
       }
+      this.emitBuiltinCall(emitter);
+      return;
+    }
+    this._proxyDivert.EmitCall(emitter);
+    if (this.shouldPopReturnedValue) {
+      emitter.emit(Op.Pop);
+    }
+  }
+
+  private emitBuiltinCall(emitter: ProgramEmitter): void {
+    if (this.isStateAwareStdLib) {
       let flags = this.shouldPopReturnedValue ? CALL_DISCARD : 0;
       if (this.name === "display" && displayLeavesLineOpen(this.args)) {
         flags |= CALL_OPEN;
@@ -350,44 +357,41 @@ export class FunctionCall extends Expression {
       );
       return;
     }
-    const arity = NATIVE_FUNCTION_ARITIES.get(this.name);
-    if (arity !== undefined) {
-      for (const arg of this.args) {
-        emitter.emitObject(arg);
+    const arity = NATIVE_FUNCTION_ARITIES.get(this.name)!;
+    const callArgs = arity !== VARIADIC_ARITY && this.name.includes(".");
+    if (arity !== VARIADIC_ARITY && !callArgs) {
+      for (let i = this.args.length; i < arity; i += 1) {
+        emitter.emit(Op.Const, 0, ConstValue.Void);
       }
-      const callArgs = arity !== VARIADIC_ARITY && this.name.includes(".");
-      if (arity !== VARIADIC_ARITY && !callArgs) {
-        for (let i = this.args.length; i < arity; i += 1) {
-          emitter.emit(Op.Const, 0, ConstValue.Void);
-        }
-        for (let i = arity; i < this.args.length; i += 1) {
-          emitter.emit(Op.Pop);
-        }
-      }
-      emitter.emit(
-        Op.Native,
-        emitter.string(this.name),
-        this.args.length,
-        callArgs ? NATIVE_CALL_ARGS : 0,
-      );
-      if (this.shouldPopReturnedValue) {
+      for (let i = arity; i < this.args.length; i += 1) {
         emitter.emit(Op.Pop);
       }
-      return;
     }
-    this._proxyDivert.EmitCall(emitter);
+    emitter.emit(
+      Op.Native,
+      emitter.string(this.name),
+      this.args.length,
+      callArgs ? NATIVE_CALL_ARGS : 0,
+    );
     if (this.shouldPopReturnedValue) {
       emitter.emit(Op.Pop);
     }
   }
 
-  private emitScriptValue(emitter: ProgramEmitter): void {
-    const emitBuiltin = () =>
-      emitter.emit(Op.GetVar, emitter.variable(this.name));
+  private emitScriptCall(emitter: ProgramEmitter): void {
+    const emitCall = () => {
+      emitter.emit(Op.CallValue, 0, this.args.length);
+      if (this.shouldPopReturnedValue) {
+        emitter.emit(Op.Pop);
+      }
+    };
     if (this.libraryPath) {
-      emitLibraryMember(emitter, this.libraryPath, emitBuiltin);
+      emitLibraryMember(emitter, this.libraryPath, () =>
+        emitter.emit(Op.GetVar, emitter.variable(this.name)),
+      );
+      emitCall();
     } else {
-      emitBuiltin();
+      emitLibraryMember(emitter, [this.name], () => this.emitBuiltinCall(emitter), emitCall);
     }
   }
 

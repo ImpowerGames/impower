@@ -276,15 +276,9 @@ end
       ["Got number 1 inf."],
     ],
     [
-      "calls nothing when the new value is nil",
-      `function attempt() return (pcall(function() return type(1) end)) end
-scene start
-  Got {attempt()}.
-  & type = nil
-  Got {attempt()}.
-end
-`,
-      ["Got true.", "Got false."],
+      "calls the builtin again once a scene sets the name to nil",
+      `scene start\n  & type = ${NEW}\n  Got {type(1)}.\n  & type = nil\n  Got {type(1)}.\nend\n`,
+      ["Got new.", "Got number."],
     ],
   ]);
 });
@@ -318,6 +312,54 @@ describe("a store in the globals table under a library constant's value", () => 
       "writes the library's own value when nothing hides it",
       stores("Luau", "", `_G[_VERSION] = ${NEW}`),
       ["Got new."],
+    ],
+  ]);
+});
+
+describe("a builtin's name set to nil", () => {
+  const f = "local f = function() return type(1) end\n";
+
+  passes([
+    ["is the builtin later in the same function", `type = nil\nassert(type(1) == "number")`],
+    ["is the builtin after a store in the globals table", `_G.type = nil\nassert(type(1) == "number")`],
+    [
+      "is the builtin after a function held the name",
+      `type = ${NEW}\nassert(type(1) == "new")\ntype = nil\nassert(type(1) == "number")`,
+    ],
+    [
+      "is the builtin in a closure written above",
+      `${f}type = ${NEW}\nlocal before = f()\ntype = nil\nassert(before == "new" and f() == "number")`,
+    ],
+    ["is the builtin in a closure after a store in the globals table", `${f}_G.type = nil\nassert(f() == "number")`],
+    ["is the builtin after rawset", `${f}rawset(_G, "type", nil)\nassert(f() == "number")`],
+    [
+      "is the builtin after a store through another name of the globals table",
+      `${f}local G = _G\nG.type = nil\nassert(f() == "number")`,
+    ],
+    ["is not the builtin when the value is false", `${f}type = false\nassert(pcall(f) == false)`],
+    [
+      "takes and gives as many values as the builtin does",
+      `local two = function() return 5, 6 end
+local count = function() return select("#", two()) end
+local try = function() return pcall(two) end
+select = nil
+pcall = nil
+local ok, first, second = try()
+assert(count() == 2 and ok == true and first == 5 and second == 6)`,
+    ],
+    [
+      "is the builtin in a call whose result is dropped",
+      `local t = {}\nlocal set = function() rawset(t, "x", 1) end\nrawset = nil\nset()\nassert(t.x == 1)`,
+    ],
+    [
+      "gives a library its constants and functions back",
+      `local read = function() return math.pi, math.floor(1.5) end
+math = { pi = 3, floor = function() return 9 end }
+local pi, floor = read()
+assert(pi == 3 and floor == 9)
+math = nil
+pi, floor = read()
+assert(pi > 3.14 and floor == 1 and math.pi > 3.14 and math.floor(1.5) == 1)`,
     ],
   ]);
 });

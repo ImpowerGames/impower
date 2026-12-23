@@ -35,8 +35,9 @@ export function resolveCallableBinding(
   const locals = ctx.declaredLocalsStack ?? [];
   const siblings = ctx.siblingSubFlowNamesStack ?? [];
   const depth = Math.max(locals.length, siblings.length);
+  const isBuiltin = lookupGlobalStdLibBuiltin(name) !== null;
   for (let i = depth - 1; i >= 0; i--) {
-    const rebind = siblings[i]?.get(name);
+    const rebind = isBuiltin ? undefined : siblings[i]?.get(name);
     if (rebind && !(rebind.closuresOnly && i === siblings.length - 1)) {
       recordSiblingRead(ctx, `call:${name}=local`);
       return "local";
