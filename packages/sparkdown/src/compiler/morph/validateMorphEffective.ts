@@ -1,4 +1,4 @@
-import type { SourceSpan } from "../lower/define/structSource";
+import type { SourceSpan, StructSource } from "../lower/define/structSource";
 import { parseMorphEasing } from "../../morph/easing";
 import { morphReplayStretch } from "../../morph/timeline";
 import { morphRequirements } from "./bindMorph";
@@ -6,10 +6,10 @@ import {
   MORPH_BEEP_EXCLUDED_TIMING,
   MORPH_CHANGE_EXCLUDED_TIMING,
   MORPH_CHANGE_KEYFRAME_MOVEMENT,
-  MORPH_CHANGE_KEYFRAME_OFFSET_GROUP,
   MORPH_CHANGE_KEYFRAME_POSITIONS,
   MORPH_CHANGE_UNUSED_REPLAY,
   MORPH_DURATION_MINIMUM_PROBLEM,
+  MORPH_KEYFRAME_OFFSET_GROUP,
   MORPH_LAYER_PROPERTIES,
   MORPH_METHODS,
   MORPH_REPLAY_FIELDS,
@@ -17,10 +17,10 @@ import {
   MORPH_TIMING_DEFAULTS,
   changeKeyframeEnd,
   changeKeyframeEntryProblem,
-  changeKeyframeItemProblem,
-  changeKeyframeOffsetProblem,
   changeKeyframeStates,
   isChangeMorph,
+  keyframeItemProblem,
+  keyframeOffsetProblem,
   morphKey,
   parseMorphQualifiedState,
   readMorphReplayRange,
@@ -61,6 +61,12 @@ export function validateInheritedRest(ctx: MorphValidationContext): void {
   }
 }
 
+function droppedEntryProblem({ key, position, group, item }: NonNullable<StructSource["dropped"]>[number]): string {
+  if (item) return keyframeItemProblem(key);
+  if (group) return MORPH_KEYFRAME_OFFSET_GROUP;
+  return position ? keyframeOffsetProblem(position) : changeKeyframeEntryProblem(key);
+}
+
 function reportChangeKeyframeListIssues(
   listSource: ReturnType<MorphValidationContext["src"]>,
   report: (span: Span | undefined | null, message: string) => void,
@@ -68,18 +74,7 @@ function reportChangeKeyframeListIssues(
   for (const header of listSource?.mixed?.headers ?? []) {
     if (header.key !== "from" && header.key !== "to") report(header.span, MORPH_CHANGE_KEYFRAME_POSITIONS);
   }
-  for (const { key, span, position, group, item } of listSource?.dropped ?? []) {
-    report(
-      span,
-      item
-        ? changeKeyframeItemProblem(key)
-        : group
-          ? MORPH_CHANGE_KEYFRAME_OFFSET_GROUP
-          : position
-            ? changeKeyframeOffsetProblem(position)
-            : changeKeyframeEntryProblem(key),
-    );
-  }
+  for (const entry of listSource?.dropped ?? []) report(entry.span, droppedEntryProblem(entry));
 }
 
 function validateChangeMorphKeyframes(ctx: MorphValidationContext): void {
@@ -129,6 +124,9 @@ export function validateEffectiveKeyframes(ctx: MorphValidationContext): void {
       ctx.push(replaySpan ?? decl.parent ?? decl.name, "replay" in own ? MORPH_CHANGE_UNUSED_REPLAY : `\`replay\`, inherited: ${MORPH_CHANGE_UNUSED_REPLAY}`);
     }
     return;
+  }
+  for (const entry of ctx.src(own["keyframes"])?.dropped ?? []) {
+    if (entry.position) ctx.push(entry.span, droppedEntryProblem(entry));
   }
   if (poseCount < 2) {
     const tooFew = "A morph needs at least two keyframes to move between.";

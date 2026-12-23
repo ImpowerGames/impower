@@ -38,6 +38,7 @@ import {
   keyframesFromPositionKeys,
   type LooseEntry,
   newSource,
+  recordOffsetEntries,
   reportIgnoredFields,
   type SourceSpan,
   type StructSource,
@@ -423,6 +424,7 @@ function evaluate(
   }
   const value = arr ?? obj;
   const read = { value, headers, hasArrayItems: arr !== null, loose };
+  recordOffsetEntries(source, read);
   evalCtx.sources.set(value, source);
   reportIgnoredFields(containerKey, read, source, evalCtx.ctx, evalCtx.diagnostics);
   return read;

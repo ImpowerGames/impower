@@ -9,12 +9,18 @@ export interface SourceSpan {
   to: number;
 }
 
+export interface OffsetEntry {
+  span: SourceSpan;
+  group?: true;
+}
+
 export interface StructSource {
   line?: SourceSpan;
   position?: string;
   dropped?: { key: string; span: SourceSpan; position?: string; group?: true; item?: true }[];
   mixed?: { span: SourceSpan; headers: { key: string; span: SourceSpan }[]; reported?: true };
   ignored?: SourceSpan[];
+  offsets?: OffsetEntry[];
   keys: Map<string, SourceSpan>;
   values: Map<string, SourceSpan>;
   lines: Map<string, SourceSpan>;
@@ -34,6 +40,7 @@ export function newSource(line?: SourceSpan): StructSource {
 }
 
 export const KEYFRAMES_KEY = "keyframes";
+const OFFSET_KEY = "offset";
 
 export function keyframesAsList(value: unknown, emptyAsArray = false): unknown {
   return normalizeKeyframes(value, emptyAsArray);
@@ -51,6 +58,17 @@ export interface HeaderEntry {
   keyNode: SourceSpan;
   offset: number | null;
   value: unknown;
+}
+
+export function recordOffsetEntries(
+  source: StructSource,
+  { headers, loose }: { headers: HeaderEntry[]; loose: LooseEntry[] },
+): void {
+  if (!source.lines.has(OFFSET_KEY)) return;
+  source.offsets = [
+    ...headers.filter((h) => h.key === OFFSET_KEY).map((h) => ({ span: h.node, group: true as const })),
+    ...loose.filter((entry) => entry.key === OFFSET_KEY).map((entry) => ({ span: entry.span })),
+  ];
 }
 
 function diagnose(
@@ -171,23 +189,16 @@ function recordKeyframeSources(
   const dropped: NonNullable<StructSource["dropped"]> = [...loose];
   for (const f of frames) {
     const body = f.header.value;
-    const bodySource =
-      body && typeof body === "object" && "offset" in body ? sources.get(body) : undefined;
-    const span = bodySource?.lines.get("offset");
-    if (span) {
-      dropped.push({
-        key: "offset",
-        span,
-        position: f.header.key,
-        ...(bodySource!.values.has("offset") ? {} : { group: true as const }),
-      });
-    }
+    const bodySource = body && typeof body === "object" ? sources.get(body) : undefined;
     if (Array.isArray(body)) {
-      const itemsSource = sources.get(body);
       body.forEach((item, index) => {
-        const itemSpan = itemsSource?.items[index] ?? f.header.node;
+        const itemSpan = bodySource?.items[index] ?? f.header.node;
         dropped.push({ key: writtenItem(item), span: itemSpan, position: f.header.key, item: true });
       });
+    } else {
+      for (const entry of bodySource?.offsets ?? []) {
+        dropped.push({ key: OFFSET_KEY, position: f.header.key, ...entry });
+      }
     }
   }
   if (dropped.length) list.dropped = dropped;
@@ -201,8 +212,8 @@ function recordKeyframeSources(
       line: f.header.node,
       position: f.header.key,
     };
-    frameSource.keys.set("offset", f.header.keyNode);
-    frameSource.lines.set("offset", f.header.node);
+    frameSource.keys.set(OFFSET_KEY, f.header.keyNode);
+    frameSource.lines.set(OFFSET_KEY, f.header.node);
     sources.set(f.frame, frameSource);
     list.items.push(f.header.node);
     list.itemValues.push(null);
