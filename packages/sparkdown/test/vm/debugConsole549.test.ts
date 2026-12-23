@@ -25,6 +25,16 @@ const CALLS = script(
   "  return seen",
   "end",
   "",
+  "function shadowedColon()",
+  "  local debug = { console = { open = function(self) return self.name end, name = 'mine' } }",
+  "  return debug.console:open()",
+  "end",
+  "",
+  "function shadowedString()",
+  "  local string = 'abc'",
+  "  return string:upper()",
+  "end",
+  "",
   "function misspelled()",
   "  debug.console.opne()",
   "end",
@@ -55,12 +65,19 @@ describe("debug.console", () => {
     expect(toggles).toEqual([]);
   });
 
+  test("a colon call on a local named after a library calls the local's own member", () => {
+    const { result, toggles } = called("shadowedColon");
+    expect(result).toMatchObject({ ok: true, values: ["mine"] });
+    expect(toggles).toEqual([]);
+    expect(called("shadowedString").result).toMatchObject({ ok: true, values: ["ABC"] });
+  });
+
   test("a name it does not have is reported by its whole path, and calls nil", () => {
-    const messages = Object.values(compileScript(CALLS).program.diagnostics ?? {})
+    const unresolved = Object.values(compileScript(CALLS).program.diagnostics ?? {})
       .flat()
-      .map((diagnostic) => String((diagnostic as { message: unknown }).message));
-    expect(messages).toHaveLength(1);
-    expect(messages[0]).toContain("debug.console.opne");
+      .map(({ message }) => (typeof message === "string" ? message : message.value))
+      .filter((message) => message.startsWith("Cannot find"));
+    expect(unresolved).toEqual(["Cannot find item or path named `debug.console.opne`"]);
     const { result, toggles } = called("misspelled");
     expect(result).toMatchObject({ ok: false });
     expect(JSON.stringify(result)).toContain("attempt to call a nil value");

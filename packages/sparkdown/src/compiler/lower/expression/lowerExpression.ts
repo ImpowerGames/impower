@@ -537,10 +537,10 @@ function resolveStdlibMethodCall(
   const builtin = mapStdLibCallToBuiltin(receiverName, methodName, args.length);
   const isNamespace = STDLIB_NAMESPACES.has(receiverName) || isStdLibNamespaceName(receiverName);
   if (
-    !isColonForm &&
     (builtin || isNamespace) &&
-    localHidesStdLib(receiverName, ctx, offsetAt(receiverNames![0]!.location.begin, ctx))
+    localHidesStdLib(receiverNames![0]!.name, ctx, offsetAt(receiverNames![0]!.location.begin, ctx))
   ) {
+    if (isColonForm) return { stdlibMember: null };
     const receiver = lowerExpression(func.expr, source, ctx);
     const lowered = receiver
       ? new CallValueExpression(
