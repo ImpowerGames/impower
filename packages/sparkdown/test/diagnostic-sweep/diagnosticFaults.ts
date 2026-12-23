@@ -11,7 +11,7 @@ export interface ScriptReports {
 }
 
 const NAME = /#?[\w$]+/g;
-const PLACEHOLDER_TYPE = /\*[a-z-]+-\d+\*/g;
+const PLACEHOLDER_TYPE = /\*(?:blocked|blocked-tp|pending-expansion)-\d+\*/g;
 
 const isGenerated = (name: string): boolean => name.includes("$") || name.startsWith("__");
 

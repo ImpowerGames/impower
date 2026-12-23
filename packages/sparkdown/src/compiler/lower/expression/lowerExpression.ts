@@ -415,6 +415,19 @@ export function astIdentifier(
   return identifier;
 }
 
+export function lowerPlacedExpression(
+  expr: AstExpr,
+  source: LuauSource,
+  ctx: LowerContext,
+): Expression | null {
+  const lowered = lowerExpression(expr, source, ctx);
+  if (lowered) {
+    const { from, to } = rangeOf(expr.location, ctx);
+    stampDebugMetadata([lowered], from, to, ctx);
+  }
+  return lowered;
+}
+
 export function lowerNamePath(
   names: PathName[],
   location: Location,

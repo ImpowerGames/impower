@@ -25,7 +25,7 @@ describe("the sweep finds each fault", () => {
     ["a define's scoped key", [1, 2, 1, 7], "Duplicate `$character_thing`.", "generated name $character_thing: 1:2-1:7 Duplicate `$character_thing`."],
     ["a synthesized flow", [1, 2, 1, 7], "target not found: `-> __synth$f$4`", "generated name __synth$f$4: 1:2-1:7 target not found: `-> __synth$f$4`"],
     ["the local that holds `...`", [1, 2, 1, 7], "Cannot find `__varargs$`", "generated name __varargs$: 1:2-1:7 Cannot find `__varargs$`"],
-    ["a type the checker had not solved", [1, 2, 1, 7], "given a *blocked-110*", "generated name *blocked-110*: 1:2-1:7 given a *blocked-110*"],
+    ["a type the checker had not solved", [1, 2, 1, 7], "*blocked-1* *blocked-tp-2* *pending-expansion-3*", "generated name *blocked-1*, *blocked-tp-2*, *pending-expansion-3*: 1:2-1:7 *blocked-1* *blocked-tp-2* *pending-expansion-3*"],
   ] as [string, [number, number, number, number], string, string][])("%s", (_name, at, message, fault) => {
     expect(faults(report(at, message))).toEqual([fault]);
   });
@@ -100,7 +100,7 @@ describe.each([
   });
 
   test("an inference that stops before it completes warns on the expression it stopped at", () => {
-    const reports = new ScriptSweeper(seeded).reports(lines("scene start", "  & x = math.abs(x)", "end"));
+    const reports = new ScriptSweeper(seeded).reports(lines("scene start", "  & y = math.abs(z)", "  & z = math.abs(y)", "end"));
     expect(written(reports)).toContain(
       "1:8-1:16 Type inference failed to complete, you may see some confusing types and type errors.",
     );

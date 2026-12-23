@@ -15,7 +15,7 @@ import type { CompiledBlock } from "../types";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { AstStatFor } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
-import { astIdentifier, lowerExpression } from "../expression/lowerExpression";
+import { astIdentifier, lowerPlacedExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
 import { findLoopDoBlock, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";
@@ -44,13 +44,13 @@ function lowerForBounds(
   site: StatementSite,
   ctx: LowerContext,
 ): { start: Expression; stop: Expression; step: Expression } | null {
-  const rawStart = lowerExpression(stat.from, site.source, ctx);
+  const rawStart = lowerPlacedExpression(stat.from, site.source, ctx);
   if (!rawStart) return null;
-  const rawStop = lowerExpression(stat.to, site.source, ctx);
+  const rawStop = lowerPlacedExpression(stat.to, site.source, ctx);
   if (!rawStop) return null;
   const step = stat.step
     ? coerceNumericBound(
-        lowerExpression(stat.step, site.source, ctx) ?? new NumberExpression(1, "int"),
+        lowerPlacedExpression(stat.step, site.source, ctx) ?? new NumberExpression(1, "int"),
       )
     : new NumberExpression(1, "int");
   return {
