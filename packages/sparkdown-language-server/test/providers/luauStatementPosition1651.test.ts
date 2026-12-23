@@ -483,7 +483,7 @@ describe("the value before an alternator's first arm (I-1651)", () => {
 
   test.each([
     ["a story block", TYPED, (code: string) => `scene a\n  ${code}\n    | One\n  end\nend\n`],
-    ["a function's statement", [""], (code: string) => `function f()\n  ${code}\n    | 1\n  end\nend\n`],
+    ["a function's statement", ["", "g", "a"], (code: string) => `function f()\n  ${code}\n    | 1\n  end\nend\n`],
   ])("%s takes any value after `match` and `plural` and none after the others", (_place, typedAfter, wrap) => {
     for (const head of ["match", "plural"]) {
       expect(offered(wrap(`${head} @1`)), head).toEqual({ names: ALL_NAMES, keywords: sorted(...VALUE) });
@@ -501,6 +501,21 @@ describe("the value before an alternator's first arm (I-1651)", () => {
     expect(offered(inFunction(`${name}(1)\n  @1`))).toEqual({ names: ALL_NAMES, keywords: sorted(...STATEMENT) });
     expect(offered(inFunction(`return ${name}(1) @1`))).toEqual({ names: [], keywords: ["and", "or"] });
     expect(offered(inFunction(`if ${name}(1) @1`))).toEqual({ names: [], keywords: ["and", "or", "then"] });
+  });
+
+  test("the line between a head and its arms takes no value", () => {
+    for (const head of ["match", "plural"]) {
+      expect(labelsAt(`${STORED}function f()\n  ${head}\n    @1\n    | true = 1\n    | other = 2\n  end\nend\n`), head).toEqual([]);
+    }
+  });
+
+  test("a head that starts a Luau file takes any value", () => {
+    expect(labelsInLuauFile("match @1\n  | true = 1\n  | other = 2\nend\n")).toEqual(expect.arrayContaining(VALUE));
+  });
+
+  test("a keyword typed after `match` with no arms is narrowed like any other", () => {
+    expect(labelsAt("store functional = 1\nfunction f()\n  match function@1()\nend\n")).toEqual([]);
+    expect(keywordsAt("function f()\n  if\n  match then@1\nend\n")).toEqual(["then"]);
   });
 
   test("a head called with its value and followed by arms is an alternator", () => {
@@ -582,13 +597,44 @@ describe("an alternator word with no arms is an ordinary name (I-1651)", () => {
         expect(labels(source, word), `${word}: ${source}`).toEqual(ordinary);
       }
       for (const word of ["match", "plural"]) {
-        expect(labels(source, word), `${word}: ${source}`).toEqual(expect.arrayContaining(ordinary));
+        const offered = labels(source, word);
+        expect(offered, `${word}: ${source}`).toEqual(expect.arrayContaining(ordinary));
+        expect(offered.filter((label) => KEYWORDS.includes(label)), `${word}: ${source}`).toEqual(
+          ordinary.filter((label) => KEYWORDS.includes(label)),
+        );
+      }
+    }
+  });
+
+  const DEFINED = "function ordinary(a)\n  return a\nend\n";
+  test.each([
+    ["a call in an if-expression", `${DEFINED}function f()\n  return if ordinary(1) then 1 else 2\nend\n`],
+    ["a string call in an if-expression", `${DEFINED}function f()\n  return if ordinary"a" then 1 else 2\nend\n`],
+    ["a table call in an if-expression", `${DEFINED}function f()\n  return if ordinary{1} then 1 else 2\nend\n`],
+    ["a call after `elseif`", `${DEFINED}function f(b)\n  return if b then 1 elseif ordinary(1) then 2 else 3\nend\n`],
+    ["statements that call it", `${DEFINED}function f()\n  ordinary(1)\n  ordinary"a"\n  ordinary{1}\nend\n`],
+    ["conditions on a parameter", "function f(ordinary)\n  if ordinary then\n    return 1\n  end\n  while ordinary do\n  end\nend\n"],
+    ["a story `if`", "store ordinary = 1\nscene a\n  if ordinary then\n    Hi {ordinary}.\n  end\nend\n"],
+  ])("%s offers the same around it at every offset", (_place, script) => {
+    const labels = (part: number, offset: number, word: string) =>
+      labelsAt(
+        script
+          .split("ordinary")
+          .map((text, index) => (index === part ? `${text.slice(0, offset)}@1${text.slice(offset)}` : text))
+          .join(word),
+      ).map((label) => (label === word ? "ordinary" : label));
+    for (const [part, text] of script.split("ordinary").entries()) {
+      for (let offset = 0; offset <= text.length; offset += 1) {
+        const place = `part ${part}, offset ${offset}`;
+        const ordinary = labels(part, offset, "ordinary").sort();
+        expect(labels(part, offset, "queue").sort(), place).toEqual(ordinary);
+        expect(labels(part, offset, "match"), place).toEqual(expect.arrayContaining(ordinary));
       }
     }
   });
 });
 
-describe("the value keywords after `match` and `plural` are the ones the compiler takes (I-1651)", () => {
+describe.each(["match", "plural"])("the value keywords after `%s` are the ones the compiler takes (I-1651)", (head) => {
   const STORED = "store gold = 5\nstore flag = true\n";
   const VALUES = {
     true: "true",
@@ -604,7 +650,7 @@ describe("the value keywords after `match` and `plural` are the ones the compile
   const errorsIn = (text: string) => {
     const compiler = new SparkdownCompiler();
     compiler.configure({
-      files: [{ uri, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+      files: [{ uri, type: "script", name: "main", ext: "sd", text: `${text}scene start\nend\n`, version: 1, languageId: "sparkdown" }],
     } as never);
     const { program } = compiler.compile({ textDocument: { uri } } as never);
     return Object.values(program.diagnostics ?? {})
@@ -616,6 +662,7 @@ describe("the value keywords after `match` and `plural` are the ones the compile
     ["an interpolation", (code) => `scene a\n  You {${code} ${ON_THE_LINE}}.\nend\n`],
     ["a stored value", (code) => `store y = ${code} ${ON_THE_LINE}\n`],
     ["a `return`", (code) => `function f()\n  return ${code} ${ON_THE_LINE}\nend\n`],
+    ["a `return` after a comment that ends on its line", (code) => `function f()\n  return --[[\n    a\n  ]] ${code} ${ON_THE_LINE}\nend\n`],
     ["a local", (code) => `function f()\n  local a = ${code} ${ON_THE_LINE}\n  return a\nend\n`],
     ["parentheses", (code) => `function f()\n  return (${code} ${ON_THE_LINE})\nend\n`],
     ["parentheses, on its own line", (code) => `function f()\n  return (\n    ${code}${BELOW}\n  )\nend\n`],
@@ -631,15 +678,13 @@ describe("the value keywords after `match` and `plural` are the ones the compile
     ["a prop value, on its own line", (code) => `layout hud {\n  field #value={\n    ${code}${BELOW}\n  }\n}\n`],
     ["an element's text", (code) => `layout hud {\n  text "a {${code} ${ON_THE_LINE}}"\n}\n`],
   ])("in %s", (_place, wrap) => {
-    for (const head of ["match", "plural"]) {
-      const accepted = errorsIn(STORED + wrap(`${head} gold`));
-      const taken = Object.entries(VALUES)
-        .filter(([, value]) => errorsIn(STORED + wrap(`${head} ${value}`)) === accepted)
-        .map(([keyword]) => keyword);
-      const labels = labelsAt(STORED + wrap(`${head} @1`));
-      expect(labels, head).toContain("gold");
-      expect(Object.keys(VALUES).filter((keyword) => labels.includes(keyword)), head).toEqual(taken);
-    }
+    expect(errorsIn(STORED + wrap(`${head} gold`))).toBe(0);
+    const taken = Object.entries(VALUES)
+      .filter(([, value]) => errorsIn(STORED + wrap(`${head} ${value}`)) === 0)
+      .map(([keyword]) => keyword);
+    const labels = labelsAt(STORED + wrap(`${head} @1`));
+    expect(labels).toContain("gold");
+    expect(Object.keys(VALUES).filter((keyword) => labels.includes(keyword))).toEqual(taken);
   });
 });
 

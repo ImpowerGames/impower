@@ -1,5 +1,5 @@
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
-import { COMMENT, isOneLineStorySet, opensAlternator } from "@impower/sparkdown/src/compiler/syntax";
+import { COMMENT, isOneLineStorySet, opensAlternator, STORY_SETS, storyAlternatorArms } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { STREAM_BODIES } from "./addPropHelp";
@@ -42,9 +42,7 @@ const STORY_CONDITION_NODE = /^LuauSparkdownExplicit(?:If|Loop)Condition$/;
 const STORY_HEADER_GAP_NODE =
   /^LuauSparkdown(?:(?:IfBlock|ElseifBlock|ForLoop|WhileLoop)_begin_c3|DoBlock_begin_c1)$/;
 const STORY_ASSIGNMENT_NODE = /^LuauSparkdown(?:Reassignment|VariableDefinition)$/;
-const STORY_ALTERNATOR_NODE = /^LuauSparkdown(?:SingleLine)?ConditionalAlternatorBlock$/;
 const STORY_ALTERNATOR_HEAD = /^\s*(?:match|plural)/;
-const STORY_ALTERNATOR_ARMS_NODE = /^LuauSparkdown(?:AlternatorArmLines|SingleLineAlternatorArms)$/;
 const EMPTY_BRACES_NODE = /^(?:Punctuation|StringCharacter|UnquotedString)$/;
 const LAYOUT_STRING_NODE = "LuauElementContentStringInterpolated";
 const LAYOUT_PROP_NODE = "LuauSparklePropAttribute";
@@ -119,9 +117,8 @@ const storyAlternatorHead = (node: SyntaxNode, offset: number, read: Read): Regi
   if (offset <= from || read(from, offset).includes("\n")) return undefined;
   const end = node.getChild(`${node.name}_end`);
   if (end && offset > textStart(end, read)) return undefined;
-  let part = node.getChild(`${node.name}_content`)?.firstChild;
-  while (part && !STORY_ALTERNATOR_ARMS_NODE.test(part.name)) part = part.nextSibling;
-  if (part && offset > textStart(part, read)) return undefined;
+  const arms = storyAlternatorArms(node);
+  if (arms && offset > textStart(arms, read)) return undefined;
   return { from, to: offset, kind: "group", nameOnly: isOneLineStorySet(node) };
 };
 
@@ -192,7 +189,7 @@ const regionAt = (
       region = { from: node.from, to: node.to, kind: "story" };
     } else if (node.name === "LuauStrayUntilStatement") {
       region = { from: textStart(node, read), to: node.to, kind: "story" };
-    } else if (STORY_ALTERNATOR_NODE.test(node.name)) {
+    } else if (STORY_SETS.has(node.name)) {
       region = storyAlternatorHead(node, offset, read) ?? region;
     } else if (node.name === "LuauFunctionParameters") {
       const parentheses = groupAround(node, ")", offset, read);
@@ -225,7 +222,7 @@ const trailingComment = (node: SyntaxNode, read: Read): SyntaxNode | undefined =
 
 const tokensIn = (tree: Tree, region: Region, offset: number, wordFrom: number, read: Read): LuauToken[] => {
   const tokens: LuauToken[] = [];
-  const alternators = new Set<number>();
+  const alternators = new Map<number, "alternator" | "lineAlternator">();
   let at = region.from;
   let lineBreak = false;
   const push = (text: string, from: number, kind: LuauToken["kind"]) => {
@@ -240,14 +237,8 @@ const tokensIn = (tree: Tree, region: Region, offset: number, wordFrom: number, 
       end = match.index + match[0].length;
       const start = from + match.index;
       if (start === wordFrom && start < offset) continue;
-      const kind = alternators.has(start)
-        ? "alternator"
-        : WORD.test(match[0])
-          ? "word"
-          : NUMBER.test(match[0])
-            ? "number"
-            : "symbol";
-      push(match[0], start, kind);
+      const kind = WORD.test(match[0]) ? "word" : NUMBER.test(match[0]) ? "number" : "symbol";
+      push(match[0], start, alternators.get(start) ?? kind);
     }
     lineBreak ||= text.slice(end).includes("\n");
   };
@@ -273,12 +264,12 @@ const tokensIn = (tree: Tree, region: Region, offset: number, wordFrom: number, 
         readWhole(ref.node, kind);
         return false;
       }
-      if (ALTERNATOR_NODE.test(name)) {
+      if (ALTERNATOR_NODE.test(name) && opensAlternator(ref.node)) {
         if (offset <= from || offset > to) {
           readWhole(ref.node, "value");
           return false;
         }
-        if (opensAlternator(ref.node)) alternators.add(textStart(ref.node, read));
+        alternators.set(textStart(ref.node, read), name.endsWith("LineStart") ? "lineAlternator" : "alternator");
       }
       return true;
     },
@@ -332,7 +323,7 @@ const loopKeywords = (blocks: LuauBlock[]): string[] => {
   return nearest && nearest.owner !== "function" ? LOOP_KEYWORDS : [];
 };
 
-export const luauPositionAt = (
+const fittingAt = (
   tree: Tree,
   offset: number,
   lineFrom: number,
@@ -343,14 +334,9 @@ export const luauPositionAt = (
   if (!region) return undefined;
   const typed = NAME_BEFORE.exec(read(Math.max(lineFrom, region.from), offset))![0];
   const wordFrom = offset - typed.length;
-  const following = read(offset, offset + 1);
-  const offer = (names: boolean, keywords: string[]): LuauPosition => {
-    if (!keywords.includes(typed)) return { typed, names, keywords };
-    if (following === "(") return { typed, names: false, keywords: [] };
-    return { typed, names, keywords: keywords.filter((keyword) => keyword.startsWith(typed)) };
-  };
+  const offer = (names: boolean, keywords: string[]): LuauPosition => ({ typed, names, keywords });
   const nothing = offer(false, []);
-  if (typed && (NUMBER.test(typed) || WORD_PART.test(following))) return nothing;
+  if (typed && (NUMBER.test(typed) || WORD_PART.test(read(offset, offset + 1)))) return nothing;
 
   const tokens = tokensIn(tree, region, offset, wordFrom, read);
   const before = tokens.filter((token) => token.to <= wordFrom);
@@ -386,8 +372,9 @@ export const luauPositionAt = (
 
   if (region.nameOnly && top.kind === "group" && !top.closer) return offer(slot === "operand", []);
   if (slot === "beforeArms") return nothing;
-  const headValue = offer(true, last?.lineBreak ? EXPRESSION_KEYWORDS : []);
-  if (last?.kind === "alternator") return headValue;
+  if (last?.kind === "alternator" || last?.kind === "lineAlternator") {
+    return newLine ? nothing : offer(true, last.kind === "lineAlternator" ? EXPRESSION_KEYWORDS : []);
+  }
 
   const asOrdinaryName = (): LuauPosition | undefined => {
     if (slot === "operand") return offer(true, EXPRESSION_KEYWORDS);
@@ -442,6 +429,19 @@ export const luauPositionAt = (
 
   const { afterValueHead } = reader;
   const ordinary = asOrdinaryName();
-  if (!ordinary || !afterValueHead || newLine) return ordinary;
-  return { typed, names: true, keywords: [...new Set([...ordinary.keywords, ...headValue.keywords])] };
+  return ordinary && afterValueHead && !newLine ? { ...ordinary, names: true } : ordinary;
+};
+
+export const luauPositionAt = (
+  tree: Tree,
+  offset: number,
+  lineFrom: number,
+  read: Read,
+  luauFile: boolean,
+): LuauPosition | undefined => {
+  const position = fittingAt(tree, offset, lineFrom, read, luauFile);
+  if (!position?.keywords.includes(position.typed)) return position;
+  const { typed, names, keywords } = position;
+  if (read(offset, offset + 1) === "(") return { typed, names: false, keywords: [] };
+  return { typed, names, keywords: keywords.filter((keyword) => keyword.startsWith(typed)) };
 };

@@ -2,7 +2,7 @@ export interface LuauToken {
   text: string;
   from: number;
   to: number;
-  kind: "word" | "number" | "value" | "symbol" | "type" | "alternator";
+  kind: "word" | "number" | "value" | "symbol" | "type" | "alternator" | "lineAlternator";
   lineBreak: boolean;
 }
 
@@ -113,6 +113,7 @@ export class LuauStatementReader {
       case "type":
         break;
       case "alternator":
+      case "lineAlternator":
         this.frames.push({ kind: "alternator" });
         this.slot = ALTERNATOR_VALUE_HEADS.has(token.text) ? "operand" : "beforeArms";
         break;
