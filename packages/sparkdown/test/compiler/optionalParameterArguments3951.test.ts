@@ -1,4 +1,4 @@
-import { describe, expect, it, test } from "vitest";
+import { describe, expect, it, test, vi } from "vitest";
 import {
   compileScript,
   errorsOf,
@@ -16,6 +16,21 @@ const divertTo = (params: string, divert: string, end = "fin") =>
 
 const errors = (text: string) =>
   errorsOf(compileScript(text).program).map(([, message]) => message);
+
+const raised = (text: string) => {
+  const spies = (["log", "warn", "error"] as const).map((level) =>
+    vi.spyOn(console, level).mockImplementation(() => {}),
+  );
+  try {
+    const shown = errors(text);
+    const logged = spies.flatMap((spy) => spy.mock.calls.flat());
+    return [...shown, ...logged].filter(
+      (message) => typeof message === "string" && message.includes("requires"),
+    );
+  } finally {
+    spies.forEach((spy) => spy.mockRestore());
+  }
+};
 
 const none = (count: string) =>
   `Function call to \`g\` requires ${count}, but there weren't any passed to it`;
@@ -80,6 +95,28 @@ describe("a call may leave out trailing parameters whose type admits nil (I-3951
       ],
     });
     expect(messages()).toEqual(second);
+  });
+});
+
+describe("a divert still has to pass the parameters that do not admit nil (I-3951)", () => {
+  test.for([
+    ["a: number, x: number?", "-> two", "2 arguments, but there weren't any passed to it"],
+    ["x: number", "-> two()", "1 argument, but there weren't any passed to it"],
+    ["x", "-> two", "1 argument, but there weren't any passed to it"],
+    ["x: number?, b: number", "-> two(1)", "2 arguments, but only got 1"],
+    ["a: number, x: number?", "-> two(1, 2, 3)", "2 arguments, but got 3"],
+    ["a: number, x: number?", "-> two ->", "2 arguments, but there weren't any passed to it"],
+  ] as const)("scene two(%s) reached by %s", ([params, divert, message]) => {
+    expect(raised(divertTo(params, divert))).toEqual([
+      expect.stringContaining(`Divert to \`two\` requires ${message}`),
+    ]);
+  });
+
+  test.for([
+    ["a: number, x: number?", "-> two(1)"],
+    ["x: number?", "-> two"],
+  ] as const)("scene two(%s) reached by %s raises nothing", ([params, divert]) => {
+    expect(raised(divertTo(params, divert))).toEqual([]);
   });
 });
 
