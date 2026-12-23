@@ -4,6 +4,7 @@ import type {
   InspectorPreview,
   PlayerBarView,
 } from "./GamePlayerController";
+import ConsoleDrawer from "./components/PlayerConsole/ConsoleDrawer";
 import PlayerBar from "./components/PlayerBar/PlayerBar";
 import { requestReplayBeat } from "./components/PlayerBar/replayBeat";
 import {
@@ -21,6 +22,7 @@ export const propDefaults = {
   stepButtons: false,
   hostDisplay: false,
   placeholders: false,
+  consoleDrawer: false,
 };
 
 export type SparkWebPlayerProps = Partial<typeof propDefaults>;
@@ -38,6 +40,7 @@ export default function SparkWebPlayer({
   stepButtons,
   hostDisplay,
   placeholders,
+  consoleDrawer,
 }: SparkWebPlayerProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<HTMLDivElement>(null);
@@ -76,9 +79,7 @@ export default function SparkWebPlayer({
     import("./GamePlayerController").then(({ GamePlayerController }) => {
       if (cancelled) return;
 
-      const realHost = viewport.closest(
-        "spark-web-player",
-      ) as HTMLElement | null;
+      const realHost = viewport.closest<HTMLElement>("spark-web-player");
       if (!realHost) return;
 
       const controller = new GamePlayerController(
@@ -144,6 +145,7 @@ export default function SparkWebPlayer({
           />
         ) : null}
         {strip ? <div id="saves-menu" ref={savesMenuRef} /> : null}
+        {flag(consoleDrawer) && !flag(hostDisplay) ? <ConsoleDrawer /> : null}
       </div>
       {strip ? (
         <PlayerBar

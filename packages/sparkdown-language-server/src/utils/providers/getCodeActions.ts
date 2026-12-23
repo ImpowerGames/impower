@@ -1,4 +1,5 @@
 import {
+  closeMatchesOf,
   closeMatchOf,
   expectedTextOf,
   stillExpected,
@@ -25,6 +26,7 @@ import {
   runFixesOf,
   type RunFix,
 } from "@impower/sparkdown/src/compiler/story";
+import { redundantDeclareOf, unknownPropertyOf } from "@impower/sparkdown/src/compiler/types";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import {
   CodeAction,
@@ -165,6 +167,10 @@ const reportedFixes = (
   startSceneMissingIn?: SyntaxNode,
   projectRoot?: string,
 ): CodeAction[] => {
+  const property = propertyFixes(document, diagnostic);
+  if (property) {
+    return property;
+  }
   const byMessage = QUICK_FIXES.get(messageOf(diagnostic));
   if (byMessage) {
     return byMessage(document, diagnostic, startSceneMissingIn);
@@ -184,25 +190,75 @@ const reportedFixes = (
   if (usingLine) {
     return usingLineFixes(document, diagnostic, usingLine.transition);
   }
-  const close = closeMatchOf(diagnostic.data);
+  const close = suggestionFixes(document, diagnostic);
   const missing = missingAssetOf(diagnostic.data);
-  if (close || missing) {
+  if (close.length > 0 || missing) {
     return [
-      ...(close
-        ? [
-            quickFix(
-              `Use ${close.match} instead`,
-              `Changed to ${close.match}.`,
-              document,
-              diagnostic,
-              [{ range: diagnostic.range, newText: close.match }],
-            ),
-          ]
-        : []),
+      ...close,
       ...(missing ? [addAssetFix(diagnostic, missing, projectRoot)] : []),
     ];
   }
   return runQuickFixes(document, diagnostic);
+};
+
+const suggestionFixes = (
+  document: TextDocument,
+  diagnostic: ActionableDiagnostic,
+): CodeAction[] => {
+  const { start } = diagnostic.range;
+  const touchesWord = /\w$/.test(document.getText({ start: { line: start.line, character: 0 }, end: start }));
+  return closeMatchesOf(diagnostic.data).map((match, at) =>
+    quickFix(
+      `Use ${match} instead`,
+      `Changed to ${match}.`,
+      document,
+      diagnostic,
+      [{ range: diagnostic.range, newText: touchesWord && /^\w/.test(match) ? ` ${match}` : match }],
+      at === 0,
+    ),
+  );
+};
+
+const propertyFixes = (
+  document: TextDocument,
+  diagnostic: ActionableDiagnostic,
+): CodeAction[] | undefined => {
+  if (redundantDeclareOf(diagnostic.data)) {
+    const { start, end } = diagnostic.range;
+    const rest = document.getText({ start: end, end: { line: end.line + 1, character: 0 } });
+    const space = /^[ \t]*/.exec(rest)![0].length;
+    return [
+      quickFix("Remove `declare`", "Removed `declare`.", document, diagnostic, [
+        { range: { start, end: { line: end.line, character: end.character + space } }, newText: "" },
+      ]),
+    ];
+  }
+  const unknown = unknownPropertyOf(diagnostic.data);
+  if (!unknown) {
+    return undefined;
+  }
+  const { declareBefore } = unknown;
+  const name = document.offsetAt(diagnostic.range.start);
+  const at = document.positionAt(name - (declareBefore?.length ?? 0));
+  const ahead = document.getText({ start: { line: at.line, character: 0 }, end: at });
+  const declared = `declare ${document.getText({ start: at, end: diagnostic.range.end })}`;
+  return [
+    ...suggestionFixes(document, diagnostic),
+    ...(declareBefore !== undefined &&
+    declared.startsWith(`declare ${declareBefore}`) &&
+    !/\bdeclare\s+$/.test(ahead)
+      ? [
+          quickFix(
+            `Write \`${declared}\``,
+            `Changed to \`${declared}\`.`,
+            document,
+            diagnostic,
+            [{ range: { start: at, end: at }, newText: "declare " }],
+            unknown.suggestion === undefined,
+          ),
+        ]
+      : []),
+  ];
 };
 
 export const getDiagnosticActions = (
@@ -251,7 +307,9 @@ const addAssetFix = (
 const fixKindOf = (diagnostic: ActionableDiagnostic): FixKind | undefined =>
   diagnostic.source === TODO_NOTE_SOURCE
     ? "note"
-    : closeMatchOf(diagnostic.data)
+    : closeMatchOf(diagnostic.data) ||
+        unknownPropertyOf(diagnostic.data) ||
+        redundantDeclareOf(diagnostic.data)
       ? "name"
       : undefined;
 

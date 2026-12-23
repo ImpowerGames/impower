@@ -13,7 +13,7 @@ import { isExplicitRuleName, isLuauName, nodeNameSet } from "../../../syntax/rul
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
 import type { Reference } from "../ReferenceAnnotator";
-import { DEFINE_ASSET_TYPES, DEFINE_MEMBER_KINDS } from "./defineReferences";
+import { BARE_ASSET_TYPES, DEFINE_ASSET_TYPES, DEFINE_MEMBER_KINDS } from "./defineReferences";
 
 type ReadText = (from: number, to: number) => string;
 type RefRange = Range<SparkdownAnnotation<Reference>>;
@@ -117,7 +117,7 @@ function accessPartsOf(path: SyntaxNode): SyntaxNode[] | null {
 }
 
 function isBareDefineValue(path: SyntaxNode | null | undefined): boolean {
-  return path?.name === "LuauAccessPath" && accessPartsOf(path)?.length === 1 && isPropertyValueNode(path);
+  return path?.name === "LuauAccessPath" && accessPartsOf(path)?.length === 1 && isDefineValueNode(path);
 }
 
 function defineValueKind(path: SyntaxNode | null | undefined, read: ReadText): string | null {
@@ -282,7 +282,7 @@ function collectVariableNameReferences(nodeRef: SparkdownSyntaxNodeRef, read: Re
     ];
   }
   const bare = isBareDefineValue(nodeRef.node.parent?.parent?.parent?.parent?.parent);
-  const asset = bare ? { types: DEFINE_ASSET_TYPES, name } : undefined;
+  const asset = bare ? { types: BARE_ASSET_TYPES, name } : undefined;
   const references: RefRange[] = [
     SparkdownAnnotation.mark<Reference>({
       symbolIds: ["." + name, name],
