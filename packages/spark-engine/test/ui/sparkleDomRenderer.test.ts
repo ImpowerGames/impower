@@ -40,6 +40,7 @@ function rendererOver(globals: Globals = {}) {
   const log: string[] = [];
   const calls: unknown[] = [];
   const listeners = new Map<string, (event: Event) => void>();
+  const mounted: string[] = [];
   const vm = {
     callTracked: (name: string, args: unknown[]) => {
       if (args.length > 0) calls.push([name, args]);
@@ -83,8 +84,10 @@ function rendererOver(globals: Globals = {}) {
     updateElement: (el, state) => log.push(`update ${label(el)} ${JSON.stringify(state)}`),
     createImage: (parent, images, property) => log.push(`image in ${label(parent)} ${property} ${JSON.stringify(images)}`),
     mountChildren: (parent, children, scope) => {
-      for (const child of children) mount(child as ElementNode, scope, parent);
+      for (const child of children) renderer.mountElement(parent, child as ElementNode, scope, null);
     },
+    created: (el, node, _scope, { labels }) => log.push(`created ${label(el)} ${node.tag} ${JSON.stringify(labels)}`),
+    mounted: (el) => mounted.push(label(el)),
     listen: (el, event, respond) => {
       log.push(`listen ${label(el)} ${event}`);
       listeners.set(event, respond);
@@ -92,19 +95,11 @@ function rendererOver(globals: Globals = {}) {
   });
   const root = new Element(null, "root", "div", "");
   const newScope = (): ElementScope => ({ env: {}, texts: [], attrs: [], styles: [], sliderFills: [] });
-  const mount = (node: ElementNode, scope = newScope(), parent = root, before: Element | null = null) => {
-    const name = [node.tag, ...node.classes].join(" ");
-    const widget = INPUT_WIDGETS[node.tag];
-    const el = widget
-      ? renderer.mountInputWidget(parent, node, scope, name, widget, before)
-      : node.tag === "dropdown"
-        ? renderer.mountDropdown(parent, node, scope, name, before)
-        : node.tag === "textarea"
-          ? renderer.mountTextarea(parent, node, scope, name, before)
-          : renderer.mountOption(parent, node, scope, name, before);
-    return { el, scope };
-  };
-  return { renderer, mount, log, calls, listeners, root, newScope };
+  const mount = (node: ElementNode, scope = newScope(), before: Element | null = null) => ({
+    el: renderer.mountElement(root, node, scope, before),
+    scope,
+  });
+  return { renderer, mount, log, calls, listeners, mounted, root, newScope };
 }
 
 const every = {
@@ -131,6 +126,78 @@ const created = (name: string, attributes: object, style?: object) =>
   JSON.stringify({ name, attributes, ...(style ? { style } : {}) });
 
 describe("SparkleDomRenderer", () => {
+  test.each([
+    ["box", "div"],
+    ["button", "button"],
+    ["orderedlist", "ol"],
+    ["modal", "dialog"],
+  ])("a %s keeps its styles, attributes, labels and handler, then mounts its content and children", (tag, type) => {
+    const { mount, log, mounted } = rendererOver(GLOBALS);
+    const { scope } = mount(
+      element(tag, {
+        props: { ...every, variant: bound("who"), clear: literal(true) },
+        content: [text("Hi")],
+        events: CHANGE,
+        children: [element("span")],
+      }),
+    );
+    expect(log).toEqual([
+      `create ${type}#1 in root ${JSON.stringify({
+        name: `${tag} own`,
+        style: STYLE,
+        attributes: { ...ATTRIBUTES, "data-variant": "Ada" },
+      })}`,
+      `created ${type}#1 ${tag} {"variant":"Ada"}`,
+      `create span#2 in 1 ${JSON.stringify({ name: "", content: { text: "Hi" }, style: { display: "inline" } })}`,
+      `listen ${type}#1 change`,
+      `create span#3 in 1 ${JSON.stringify({ name: "span own" })}`,
+      "created span#3 span {}",
+    ]);
+    expect(mounted).toEqual(["span#3", `${type}#1`]);
+    expect(styled(scope)).toEqual([[type, "background_color", "blue"]]);
+    expect(attributed(scope)).toEqual([
+      [type, "data-tooltip", "Ada", false],
+      [type, "hidden", null, true],
+      [type, "data-variant", "Ada", false],
+    ]);
+  });
+
+  test("an entry's labels replace those of the element made for it, and only of that one", () => {
+    const { mount, log, root, newScope } = rendererOver(GLOBALS);
+    const scope: ElementScope = { ...newScope(), labels: { parent: root, entry: { speaker: "Bo" } as never } };
+    const props = { variant: literal("plain"), speaker: literal("Ada") };
+    mount(element("box", { props, children: [element("box", { props })] }), scope);
+    expect(log).toEqual([
+      `create div#1 in root ${created("box own", { "data-speaker": "Bo" })}`,
+      'created div#1 box {"speaker":"Bo"}',
+      `create div#2 in 1 ${created("box own", { "data-variant": "plain", "data-speaker": "Ada" })}`,
+      'created div#2 box {"variant":"plain","speaker":"Ada"}',
+    ]);
+  });
+
+  test("an element is placed before the one it is given", () => {
+    const { mount, root } = rendererOver();
+    const { el: second } = mount(element("box"));
+    const { el: first } = mount(element("textarea"), undefined, second);
+    expect(root.children).toEqual([first, second]);
+  });
+
+  test("a foldout's content goes in its summary, and a picture's in an image", () => {
+    const { mount, log } = rendererOver(GLOBALS);
+    mount(element("foldout", { content: [text("Open")] }));
+    mount(element("image", { content: [shown("tone")] }));
+    mount(element("mask"));
+    expect(log.filter((line) => !line.startsWith("created"))).toEqual([
+      `create details#1 in root ${JSON.stringify({ name: "foldout own" })}`,
+      `create summary#2 in 1 ${JSON.stringify({ name: "foldoutlabel" })}`,
+      `create span#3 in 2 ${JSON.stringify({ name: "", content: { text: "Open" }, style: { display: "inline" } })}`,
+      `create div#4 in root ${JSON.stringify({ name: "image own" })}`,
+      'image in div#4 background_image ["blue"]',
+      `create div#5 in root ${JSON.stringify({ name: "mask own" })}`,
+      "image in div#5 mask_image [null]",
+    ]);
+  });
+
   test.each([
     ["input", "input", { type: "text" }],
     ["checkbox", "input", { type: "checkbox" }],
@@ -298,7 +365,7 @@ describe("SparkleDomRenderer", () => {
   });
 
   test("styled runs of text become one element each inside the text's span", () => {
-    const { renderer, log, root, newScope } = rendererOver();
+    const { renderer, log, root } = rendererOver();
     renderer.mountRichTextSegments(root, [
       { text: "a", tag: "strong" },
       { text: "b", classes: ["loud", "red"], style: { color: "red" } },
@@ -307,11 +374,13 @@ describe("SparkleDomRenderer", () => {
       `create strong#1 in root ${JSON.stringify({ name: "", content: { text: "a" }, style: { display: "inline" } })}`,
       `create span#2 in root ${JSON.stringify({ name: "loud red", content: { text: "b" }, style: { display: "inline", color: "red" } })}`,
     ]);
-    const scope = newScope();
-    renderer.mountTextContent(root, [], scope);
-    renderer.mountTextContent(root, undefined, scope);
-    renderer.mountTextContent(root, [text("still")], scope);
-    expect(log).toHaveLength(3);
+  });
+
+  test("empty content makes no element, and written content is never updated", () => {
+    const { mount, log } = rendererOver();
+    mount(element("box", { content: [] }));
+    const { scope } = mount(element("box", { content: [text("still")] }));
+    expect(log.filter((line) => line.startsWith("create "))).toHaveLength(3);
     expect(scope.texts).toEqual([]);
   });
 });

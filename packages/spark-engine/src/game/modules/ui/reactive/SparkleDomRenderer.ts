@@ -18,6 +18,7 @@ import { hyphenateName } from "../../../../../../sparkle-style-transformer/src/u
 import type { Event } from "../../../core/types/Event";
 import type { Element } from "../classes/helpers/Element";
 import type { ElementState } from "../types/ElementState";
+import type { StreamEntry } from "../types/StreamState";
 import { isPlainRichText, type RichTextSegment } from "../utils/parseRichText";
 import { contentHasBinding, isReactiveProp, type PropResolver } from "./PropResolver";
 import type { ReactiveDeps, ReactiveEnv } from "./storyValues";
@@ -56,12 +57,24 @@ export interface ReactiveStyle {
   deps: ReactiveDeps;
 }
 
+export interface EntryLabels {
+  parent: Element;
+  entry: StreamEntry;
+}
+
 export interface ElementScope {
   env: ReactiveEnv;
   texts: ReactiveText[];
   attrs: ReactiveAttr[];
   styles: ReactiveStyle[];
   sliderFills: ReactiveSliderFill[];
+  labels?: EntryLabels;
+}
+
+export interface CreatedProps {
+  labels: { variant?: unknown; speaker?: unknown };
+  style: Record<string, string | null>;
+  attributes: Record<string, string | null>;
 }
 
 export interface SparkleDomHost<Scope extends ElementScope> {
@@ -70,6 +83,8 @@ export interface SparkleDomHost<Scope extends ElementScope> {
   createImage(parent: Element, images: unknown[], property: string): void;
   mountChildren(parent: Element, children: BodyNode[], scope: Scope): void;
   listen(element: Element, event: string, respond: (event: Event) => void): void;
+  created(element: Element, node: ElementNode, scope: Scope, props: CreatedProps): void;
+  mounted(element: Element, node: ElementNode, scope: Scope): void;
 }
 
 export interface InputWidget {
@@ -85,7 +100,7 @@ export const INPUT_WIDGETS: Record<string, InputWidget> = {
   switch: { inputType: "checkbox", attributes: { role: "switch" } },
 };
 
-export const ELEMENT_TAGS: Record<string, string> = {
+const ELEMENT_TAGS: Record<string, string> = {
   link: "a",
   button: "button",
   label: "label",
@@ -133,20 +148,21 @@ export const ELEMENT_TAGS: Record<string, string> = {
   progress: "progress",
 };
 
-export const IMPLICIT_LABEL_TAGS: Record<string, { type: string; name: string }> = {
+const IMPLICIT_LABEL_TAGS: Record<string, { type: string; name: string }> = {
   foldout: { type: "summary", name: "foldoutlabel" },
 };
 
 type PropEntry = [prop: string, propValue: PropValue];
 
 interface ElementProps {
+  resolved: Record<string, unknown>;
   style: Record<string, string | null>;
   attributes: Record<string, string | null>;
   styles: Omit<ReactiveStyle, "element">[];
   attrs: Omit<ReactiveAttr, "element">[];
 }
 
-export const renderedProps = (node: ElementNode): PropEntry[] =>
+const renderedProps = (node: ElementNode): PropEntry[] =>
   Object.entries(node.props).filter(([prop]) => !ENGINE_PROPS.has(prop));
 
 const attributeNameOf = (prop: string): string | undefined =>
@@ -198,7 +214,78 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
     protected readonly _host: SparkleDomHost<Scope>,
   ) {}
 
-  mountInputWidget(
+  mountElement(parent: Element, node: ElementNode, scope: Scope, before: Element | null): Element {
+    const el = this.createNodeElement(parent, node, scope, before);
+    this._host.mounted(el, node, scope);
+    return el;
+  }
+
+  protected createNodeElement(parent: Element, node: ElementNode, scope: Scope, before: Element | null): Element {
+    const name = [node.tag, ...node.classes].join(" ");
+    const widget = INPUT_WIDGETS[node.tag];
+    if (widget) {
+      return this.mountInputWidget(parent, node, scope, name, widget, before);
+    }
+    if (node.tag === "dropdown") {
+      return this.mountDropdown(parent, node, scope, name, before);
+    }
+    if (node.tag === "textarea") {
+      return this.mountTextarea(parent, node, scope, name, before);
+    }
+    if (node.tag === "option") {
+      return this.mountOption(parent, node, scope, name, before);
+    }
+    const props = this.evaluateElementProps(renderedProps(node), scope.env);
+    const { style, attributes } = props;
+    const labels = this.labelsOf(props, scope.labels?.parent === parent ? scope.labels.entry : undefined);
+    const el = this._host.createElement(
+      parent,
+      {
+        type: ELEMENT_TAGS[node.tag] ?? "div",
+        name,
+        ...styleState(style),
+        ...(Object.keys(attributes).length > 0 ? { attributes } : {}),
+      },
+      before,
+    );
+    this._host.created(el, node, scope, { labels, style, attributes });
+    this.bindProps(el, props, scope);
+    this.mountContent(el, node, scope);
+    this.mountEvents(el, node.events, scope);
+    this._host.mountChildren(el, node.children, scope);
+    return el;
+  }
+
+  protected labelsOf({ resolved, attributes }: ElementProps, entry: StreamEntry | undefined): CreatedProps["labels"] {
+    if (!entry) {
+      return { variant: resolved["variant"], speaker: resolved["speaker"] };
+    }
+    const { variant, speaker } = entry;
+    for (const [prop, value] of Object.entries({ variant, speaker })) {
+      if (value) {
+        attributes[toDataAttributeName(prop)] = value;
+      } else {
+        delete attributes[toDataAttributeName(prop)];
+      }
+    }
+    return { variant, speaker };
+  }
+
+  protected mountContent(el: Element, node: ElementNode, scope: Scope): void {
+    const implicitLabel = IMPLICIT_LABEL_TAGS[node.tag];
+    if (implicitLabel && node.content && node.content.length > 0) {
+      const labelEl = this._host.createElement(el, { name: implicitLabel.name, type: implicitLabel.type });
+      this.mountTextContent(labelEl, node.content, scope);
+    } else if (node.tag === "image") {
+      this.mountImageContent(el, node.content, "background_image", scope.env);
+    } else if (node.tag === "mask") {
+      this.mountImageContent(el, node.content, "mask_image", scope.env);
+    } else {
+      this.mountTextContent(el, node.content, scope);
+    }
+  }
+
+  protected mountInputWidget(
     parent: Element,
     node: ElementNode,
     scope: Scope,
@@ -228,7 +315,7 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
     return label;
   }
 
-  mountTextarea(
+  protected mountTextarea(
     parent: Element,
     node: ElementNode,
     scope: Scope,
@@ -246,7 +333,7 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
     return el;
   }
 
-  mountDropdown(
+  protected mountDropdown(
     parent: Element,
     node: ElementNode,
     scope: Scope,
@@ -271,7 +358,7 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
     return el;
   }
 
-  mountOption(
+  protected mountOption(
     parent: Element,
     node: ElementNode,
     scope: Scope,
@@ -290,13 +377,13 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
     return el;
   }
 
-  mountEvents(el: Element, events: EventBinding[], scope: Scope): void {
+  protected mountEvents(el: Element, events: EventBinding[], scope: Scope): void {
     for (const ev of events) {
       this.mountEvent(el, ev, scope);
     }
   }
 
-  mountTextContent(parent: Element, content: ContentPart[] | undefined, scope: Scope): void {
+  protected mountTextContent(parent: Element, content: ContentPart[] | undefined, scope: Scope): void {
     if (!content || content.length === 0) {
       return;
     }
@@ -326,7 +413,7 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
     }
   }
 
-  mountImageContent(
+  protected mountImageContent(
     parent: Element,
     content: ContentPart[] | undefined,
     property: string,
@@ -353,10 +440,11 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
     env: ReactiveEnv,
     attributeOf: (prop: string) => string | undefined = attributeNameOf,
   ): ElementProps {
-    const props: ElementProps = { style: {}, attributes: {}, styles: [], attrs: [] };
+    const props: ElementProps = { resolved: {}, style: {}, attributes: {}, styles: [], attrs: [] };
     for (const [prop, propValue] of entries) {
       const { value: resolved, deps } = this._bindings.tracked(() => this._props.resolveShown(propValue, env));
       const reactive = isReactiveProp(propValue);
+      props.resolved[prop] = resolved;
       const attribute = attributeOf(prop);
       if (attribute === undefined) {
         const last = resolved == null ? null : String(resolved);

@@ -37,12 +37,10 @@ import { TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
-  BOOLEAN_ATTRIBUTES,
   DISPLAY_TARGET_ATTRIBUTE,
   DISPLAY_TARGETS,
   HANDLER_ATTRIBUTE,
   HELD_ROOM_ATTRIBUTE,
-  isAttributeProp,
   PRESENCE_ATTRIBUTE,
   STREAM_FROM_ATTRIBUTE,
   STREAM_ORIGIN_ATTRIBUTE,
@@ -176,18 +174,9 @@ import {
   type RichTextSegment,
 } from "../utils/parseRichText";
 import { callBase, CONTENT_TAGS, LayoutCatalog, MANAGED_LAYOUTS } from "../inspect/LayoutCatalog";
-import { isReactiveProp, isTruthy, PropResolver } from "../reactive/PropResolver";
+import { isTruthy, PropResolver } from "../reactive/PropResolver";
 import { RegionLifetimes, type LivedRegion } from "../reactive/RegionLifetimes";
-import {
-  ELEMENT_TAGS,
-  IMPLICIT_LABEL_TAGS,
-  INPUT_WIDGETS,
-  renderedProps,
-  SparkleDomRenderer,
-  type ElementScope,
-  type ReactiveAttr,
-  type ReactiveStyle,
-} from "../reactive/SparkleDomRenderer";
+import { SparkleDomRenderer, type ElementScope, type EntryLabels } from "../reactive/SparkleDomRenderer";
 import {
   depsOf,
   isStoryRef,
@@ -584,7 +573,6 @@ interface ReactiveScope extends ElementScope {
   slots?: SlotMap;
   base?: string;
   place?: PlaceLink;
-  labels?: EntryLabels;
 }
 
 const isLive = (region: ReactiveRegion): boolean => !region.ended;
@@ -595,11 +583,6 @@ const keepOnly = <T>(items: T[], keeps: (item: T) => boolean): void => {
     items.splice(0, items.length, ...kept);
   }
 };
-
-interface EntryLabels {
-  parent: Element;
-  entry: StreamEntry;
-}
 
 type ScopeContext = Pick<ReactiveScope, "slots" | "base" | "place" | "labels">;
 
@@ -856,6 +839,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     createImage: (parent, images, property) => this.createImage(parent, images, property),
     mountChildren: (parent, children, scope) => this.mountChildren(parent, children, scope, null),
     listen: (element, event, respond) => this.listen(element, event as keyof EventMap, respond),
+    created: (element, node, scope, { labels, style, attributes }) => {
+      this.limit(element, labels);
+      this.clearEntryUpdates(element, style, attributes);
+      this.clears.mount(element, node, scope.place);
+    },
+    mounted: (element, node, scope) => this.notePath(element, node, scope),
   });
 
   protected readonly regions = new RegionLifetimes<Element, ReactiveRegion>((region) => this.releaseRegion(region));
@@ -5728,7 +5717,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (this._game.program?.sparkle?.components?.[node.tag]) {
         return this.mountComponent(parent, node, scope, before);
       }
-      return this.mountElement(parent, node, scope, before);
+      return this.dom.mountElement(parent, node, scope, before);
     }
     if (node.kind === "if" || node.kind === "match") {
       return this.mountCondRegion(parent, node, scope, before);
@@ -5755,7 +5744,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     before: Element | null,
   ): Element {
     const follow = { "data-follow": "end" };
-    const el = this.mountElement(parent, node, scope, before);
+    const el = this.dom.mountElement(parent, node, scope, before);
     this.updateElement(el, { attributes: follow });
     this._streamElements.add(el);
     if (parent.parent) {
@@ -5822,7 +5811,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     scope: ReactiveScope,
     before: Element | null,
   ): Element {
-    const el = this.mountElement(parent, node, scope, before);
+    const el = this.dom.mountElement(parent, node, scope, before);
     this._castElements.add(el);
     const key = this.templatedKeyOf(parent, node, viewCasts)?.key;
     if (key) {
@@ -5868,123 +5857,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     return group;
-  }
-
-  protected mountElement(
-    parent: Element,
-    node: ElementNode,
-    scope: ReactiveScope,
-    before: Element | null,
-  ): Element {
-    return this.notePath(this.createNodeElement(parent, node, scope, before), node, scope);
-  }
-
-  protected createNodeElement(
-    parent: Element,
-    node: ElementNode,
-    scope: ReactiveScope,
-    before: Element | null,
-  ): Element {
-    const name = [node.tag, ...node.classes].join(" ");
-    const widget = INPUT_WIDGETS[node.tag];
-    if (widget) {
-      return this.dom.mountInputWidget(parent, node, scope, name, widget, before);
-    }
-    if (node.tag === "dropdown") {
-      return this.dom.mountDropdown(parent, node, scope, name, before);
-    }
-    if (node.tag === "textarea") {
-      return this.dom.mountTextarea(parent, node, scope, name, before);
-    }
-    if (node.tag === "option") {
-      return this.dom.mountOption(parent, node, scope, name, before);
-    }
-    const style: Record<string, string | null> = {};
-    const attributes: Record<string, string | null> = {};
-    const reactiveStyles: Omit<ReactiveStyle, "element">[] = [];
-    const reactiveAttrs: Omit<ReactiveAttr, "element">[] = [];
-    const labels: Record<string, unknown> = {};
-    const propEntries = renderedProps(node);
-    if (propEntries.length > 0) {
-      for (const [prop, propValue] of propEntries) {
-        const { value: resolved, deps } = this.bindings.tracked(() =>
-          this.props.resolveShown(propValue, scope.env),
-        );
-        if (prop === "variant" || prop === "speaker") {
-          labels[prop] = resolved;
-        }
-        if (isAttributeProp(prop)) {
-          const boolean = BOOLEAN_ATTRIBUTES.has(prop);
-          const attrVal = this.props.propToAttr(resolved, boolean);
-          const attr = toDataAttributeName(prop);
-          attributes[attr] = attrVal;
-          if (isReactiveProp(propValue)) {
-            reactiveAttrs.push({
-              prop: attr,
-              propValue,
-              boolean,
-              last: attrVal,
-              deps,
-            });
-          }
-          continue;
-        }
-        const val = resolved == null ? null : String(resolved);
-        style[prop] = val;
-        if (isReactiveProp(propValue)) {
-          reactiveStyles.push({ prop, propValue, last: val, deps });
-        }
-      }
-    }
-    const entry = scope.labels?.parent === parent ? scope.labels.entry : undefined;
-    if (entry) {
-      for (const [prop, value] of [["variant", entry.variant], ["speaker", entry.speaker]] as const) {
-        if (value) {
-          attributes[toDataAttributeName(prop)] = value;
-          labels[prop] = value;
-        } else {
-          delete attributes[toDataAttributeName(prop)];
-          delete labels[prop];
-        }
-      }
-    }
-    const type = ELEMENT_TAGS[node.tag] ?? "div";
-    const el = this.createElement(
-      parent,
-      {
-        type,
-        name,
-        ...(Object.keys(style).length > 0 ? { style } : {}),
-        ...(Object.keys(attributes).length > 0 ? { attributes } : {}),
-      },
-      before,
-    );
-    this.limit(el, labels);
-    this.clearEntryUpdates(el, style, attributes);
-    this.clears.mount(el, node, scope.place);
-    for (const r of reactiveStyles) {
-      scope.styles.push({ element: el, ...r });
-    }
-    for (const r of reactiveAttrs) {
-      scope.attrs.push({ element: el, ...r });
-    }
-    const implicitLabel = IMPLICIT_LABEL_TAGS[node.tag];
-    if (implicitLabel && node.content && node.content.length > 0) {
-      const labelEl = this.createElement(el, {
-        name: implicitLabel.name,
-        type: implicitLabel.type,
-      });
-      this.dom.mountTextContent(labelEl, node.content, scope);
-    } else if (node.tag === "image") {
-      this.dom.mountImageContent(el, node.content, "background_image", scope.env);
-    } else if (node.tag === "mask") {
-      this.dom.mountImageContent(el, node.content, "mask_image", scope.env);
-    } else {
-      this.dom.mountTextContent(el, node.content, scope);
-    }
-    this.dom.mountEvents(el, node.events, scope);
-    this.mountChildren(el, node.children, scope, null);
-    return el;
   }
 
   protected listen(el: Element, event: keyof EventMap, respond: (event: Event) => void): void {
@@ -8439,12 +8311,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this._elementPaths.get(el);
   }
 
-  protected notePath(el: Element, node: ElementNode, scope: ReactiveScope): Element {
+  protected notePath(el: Element, node: ElementNode, scope: ReactiveScope): void {
     const path = this.catalog.nodePath(node);
     if (path !== undefined && scope.base !== undefined) {
       this._elementPaths.set(el, `${scope.base}${path}`);
     }
-    return el;
   }
 
   isSlotElement(el: Element): boolean {
