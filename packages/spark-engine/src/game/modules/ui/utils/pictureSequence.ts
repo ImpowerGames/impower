@@ -7,7 +7,7 @@ export const pictureHide = (
 ): "plain" | "timed" | undefined => {
   let hide: "plain" | "timed" | undefined;
   for (const e of sequence) {
-    if (e.control === "show" && e.assets?.length) {
+    if (e.control === "show") {
       hide = undefined;
     } else if (e.control === "hide" && !e.assets?.length) {
       hide = timed(e) ? "timed" : "plain";

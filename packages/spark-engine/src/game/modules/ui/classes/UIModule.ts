@@ -35,6 +35,9 @@ import {
 import { aheadLine, firstNamed, holdsWords, knownAfter, lineEntry, lineLabelled, numberEntries, streamAt, streamEntry, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
 import { TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
+import { LaterArrivals } from "../utils/laterArrivals";
+import { PresenceRecords, type HeldPresence } from "../utils/presenceRecords";
+import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
   DISPLAY_TARGET_ATTRIBUTE,
@@ -333,7 +336,7 @@ interface Leave {
   moves: boolean;
 }
 
-interface PresenceRecord {
+interface PresenceRecord extends HeldPresence {
   presence: PresenceMotion;
   leave?: Leave;
   retiring?: Retirement;
@@ -342,22 +345,6 @@ interface PresenceRecord {
 
 const presenceAttributes = (mark: Record<string, string | null>) =>
   Object.keys(mark).length > 0 ? { attributes: mark } : {};
-
-type MotionPhase = "leave" | "move" | "arrive";
-
-interface OwnedMotion {
-  phase: MotionPhase;
-  removes?: boolean;
-  drops?: boolean;
-  ahead?: boolean;
-  hides?: Element[];
-  late?: boolean;
-  resumes?: boolean;
-  started?: Promise<unknown>;
-  start: () => Promise<unknown>;
-  finish: () => void;
-  settle: () => void;
-}
 
 interface BeatPicture {
   elements: Element[];
@@ -715,7 +702,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _slots = new WeakMap<Element, Element[]>();
 
-  protected _presence = new Map<Element, PresenceRecord>();
+  protected _presence = new PresenceRecords<Element, PresenceRecord>();
 
   protected _leaving = new Map<Element, Leave>();
 
@@ -1882,6 +1869,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     resolve: (prop, env) => this.bindings.passingNil(() => this.props.resolveProp(prop, env)),
     text: (value) => this.props.textOf(value),
     quietly: (read) => this.bindings.quietly(read),
+    trapped: (read) => this.bindings.trapped(read),
+    sparing: (spares, read) => this.bindings.sparing(spares, read),
     tracked: (read) => this.bindings.tracked(read),
     vm: () => this.bindings,
     bindParams: (component, call, caller, env) => this.applyComponentParams(component, call, caller, env),
@@ -1944,7 +1933,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   readonly streamSettings = new LiveStreamSettings({
     game: () => this._game,
     scopes: () => this.scopes,
-    quietly: (read) => this.bindings.quietly(read),
+    trapped: (read) => this.bindings.trapped(read),
     envAt: (node, at) => this.streams.scopeEnv(node, at),
     stackOf: ({ layout, index }) => this._state.streams?.[streamKey(layout, index)]?.stack,
   });
@@ -2959,9 +2948,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected ownsPresence(bend: StyleBend, element: Element): boolean {
     for (let node: Element | null = element; node; node = node.parent) {
-      const record = this._presence.get(node);
-      if (record) {
-        return record.bend === bend;
+      const records = this._presence.all(node);
+      if (records.length > 0) {
+        return records.some((record) => record.bend === bend);
       }
     }
     return false;
@@ -4630,7 +4619,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (outgoing && (outgoing.kind !== kind || (pending && kind === "text"))) {
       outgoing.hide(true);
     }
-    const shown = Boolean(pending) || contents.size > 0;
+    const shown = Boolean(pending) || (contents.size > 0 && !this._presence.waits(element));
     contents.add(kind);
     return !shown && moving && this.styled("show", [element]);
   }
@@ -4649,7 +4638,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return true;
     }
     const contents = this.contentsOf(element);
-    if (!contents.delete(kind) || contents.size > 0 || !this.moving()) {
+    if (!contents.delete(kind) || contents.size > 0 || !this.moving() || this._presence.waits(element)) {
       return false;
     }
     const moves = this.styled("hide", [element]);
@@ -4715,9 +4704,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected settlePresenceRecord(element: Element, motion: PresenceRecord): void {
-    if (this._presence.get(element) === motion) {
-      this._presence.delete(element);
-    }
+    this._presence.remove(element, motion);
     if (motion.retiring) {
       this.retire(motion.retiring, "presence");
     } else if (!this.attached(element)) {
@@ -4734,13 +4721,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected presenceMark(
     element: Element,
     arrives: boolean,
+    later?: "drop" | "wait",
   ): Record<string, string | null> {
     this._leaving.delete(element);
     if (arrives) {
       this._presence.delete(element);
       return { [PRESENCE_ATTRIBUTE]: "initial" };
     }
-    if (this._presence.get(element)?.presence === "hide") {
+    if (later === "wait") {
+      return this._presence.wait(element);
+    }
+    if (this._presence.get(element)?.presence === "hide" || (later && this._presence.hasLater(element))) {
       this._presence.delete(element);
       return { [PRESENCE_ATTRIBUTE]: null };
     }
@@ -4772,12 +4763,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (bend && owner) {
       bend.number = owner.number;
     }
-    const starting = bend && presence === "show" ? [...bend.elements].filter((element) => this.presenceImages(element).has("initial")) : [];
+    const starting = bend && presence === "show" && !motions.get(elements[0]!)?.arrival ? [...bend.elements].filter((element) => this.presenceImages(element).has("initial")) : [];
     const initial = starting.length > 0 ? this.sampleStyleBend(bend!, false, () => true, starting) : undefined;
     const play = initial
       ? () =>
           initial.then(() => {
-            const owned = elements.filter((element) => this._presence.get(element) === motions.get(element));
+            const owned = elements.filter((element) => this._presence.holds(element, motions.get(element)));
             return bend!.settled || owned.length === 0
               ? new Set<Element>()
               : this.emitPresence(owned, presence, motions, bend);
@@ -4793,7 +4784,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       done = true;
       for (const [element, motion] of motions) {
-        if (this._presence.get(element) === motion) {
+        if (this._presence.holds(element, motion)) {
           this.settleElement(element, motion);
         }
       }
@@ -4843,19 +4834,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     bend?: StyleBend,
   ): Promise<Set<Element>> {
     this.flushUIBatch();
+    const later = motions.get(elements[0]!)?.arrival != null;
     const showing =
-      bend && presence === "show" ? [...bend.elements].filter((element) => this.presenceImages(element).has("show")) : [];
+      bend && presence === "show" ? [...bend.elements].filter((element) => later || this.presenceImages(element).has("show")) : [];
     const rest = bend ? [...bend.elements].filter((element) => !showing.includes(element)) : [];
     if (bend && showing.length > 0) {
       bend.showing = { elements: new Set(showing), writes: [] };
     }
-    const played = this.emitSettled(
-      PresenceElementsMessage.type.request({
-        effects: elements.map((element) => ({
-          element: element.id,
-          presence,
-        })),
-      }),
+    const played = this._presence.play(elements, motions, (effects) =>
+      this.emitSettled(
+        PresenceElementsMessage.type.request({
+          effects: effects.map(({ element, ...arrival }) => ({ element, presence, ...arrival })),
+        }),
+      ),
     );
     const bent =
       bend && rest.length > 0 && !bend.settled
@@ -4870,8 +4861,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return Promise.all([played, bent, returned]).then(() => {
       const ended = new Set<Element>();
       for (const [element, motion] of motions) {
-        if (this._presence.get(element) === motion) {
-          this._presence.delete(element);
+        if (this._presence.remove(element, motion)) {
           ended.add(element);
         }
       }
@@ -6799,7 +6789,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           element,
           line,
           (node) => this.scopes.branchOf(layoutName, node, () => this.mountedBranch(layoutName, node)),
-          (template, key) => this.scopes.labelOf(template, key, () => this.streams.envOf(layoutName, template)),
+          (template, key) => this.scopes.labelOf(layoutName, template, key, () => this.streams.envOf(layoutName, template)),
         )
       : this.layoutHolds(layoutName, [element], true);
   }
@@ -6812,7 +6802,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       element,
       line,
       (node) => (closed ? undefined : this.scopes.branchOf(layoutName, node, () => this.mountedBranch(layoutName, node))),
-      (template, key) => this.scopes.labelOf(template, key, () => (closed ? {} : this.streams.envOf(layoutName, template))),
+      (template, key) => this.scopes.labelOf(layoutName, template, key, () => (closed ? {} : this.streams.envOf(layoutName, template))),
     );
   }
 
@@ -9481,26 +9471,30 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.supersedeBeatPictures(leaving);
         }
         const writing = targetEls.filter((el) => !leaving.includes(el));
+        const later = new LaterArrivals<Element>(moving && revealLayer && !animateOnly ? (sequence ?? []) : [], time != null, $.context as AnimationContext);
         for (const targetEl of departing ? [] : writing) {
-          if (hides) {
+          const unseen = revealLayer && $._presence.waits(targetEl);
+          const contents = $.contentsOf(targetEl);
+          const waits = later.waits(targetEl, $._leaving.has(targetEl) || (contents.size > 0 && !unseen));
+          if (sequence && !animateOnly) {
             $.noteHidden(targetEl, false);
-            const contents = $.contentsOf(targetEl);
-            contents.delete("image");
-            $.updateElementUncounted(targetEl, {
-              style: { display: null },
-              ...presenceAttributes(
-                contents.size === 0 ? $.settleMark(targetEl) : {},
-              ),
-            });
-          } else if (sequence && !animateOnly) {
-            $.noteHidden(targetEl, false);
-            const arrives = $.arrives(targetEl, "image", moving);
+            const arrives = (!hides || later.opens) && (revealLayer || !$._presence.waits(targetEl)) && $.arrives(targetEl, "image", moving) && !waits;
             if (arrives) {
               arriving.push(targetEl);
             }
+            if (hides) {
+              contents.delete("image");
+            }
+            const settles = hides && !arrives && !waits;
             $.updateElementUncounted(targetEl, {
-              style: { display: null },
-              ...presenceAttributes($.presenceMark(targetEl, arrives)),
+              style: { display: settles && unseen ? "none" : null },
+              ...presenceAttributes(
+                !settles
+                  ? $.presenceMark(targetEl, arrives, waits ? "wait" : revealLayer ? "drop" : undefined)
+                  : contents.size === 0
+                    ? $.settleMark(targetEl)
+                    : {},
+              ),
             });
           } else if (!sequence && $.contentsOf(targetEl).size === 0 && !$._heldRoom.has(targetEl)) {
             $.noteHidden(targetEl, true);
@@ -9527,6 +9521,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (arriving.length > 0) {
           void $.present(arriving, "show");
         }
+        for (const ids of later.motions) {
+          void $.present([...ids.keys()], "show", (el) => ({ arrival: ids.get(el) }), null, $.composingBeat());
+        }
         const plays =
           !instant &&
           (writing.some((el) => !arriving.includes(el)) ||
@@ -9538,7 +9535,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const at = part.startsWithLine ? time : $.wordsTime(time);
           const request = WriteImageMessage.type.request({
             target,
-            instructions: this.resolve(part.sequence, instant, partView, targetEls[0]?.name, revealLayer),
+            instructions: later.into(part.sequence, this.resolve(part.sequence, instant, partView, targetEls[0]?.name, revealLayer)),
             instant,
             ...(at != null ? { time: at } : {}),
             ...(part.startsWithLine ? { startsWithLine: true as const } : {}),
@@ -10609,7 +10606,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const caller = scope?.slots ? $.slotCaller(scope.slots) : viewStreamCallers(sparkle, at.layout)[at.index];
         const cueParenTarget = $.context?.config?.["interpreter"]?.fallbacks?.text_cue;
         return streamTemplate(node, instructions, {
-          labelOf: (child, key) => $.scopes.labelOf(child, key, envOf),
+          labelOf: (child, key) => $.scopes.labelOf(at.layout, child, key, envOf),
           ...(sparkle?.components ? { components: sparkle.components } : {}),
           ...(caller ? { caller } : {}),
           ...(cueParenTarget ? { cueParenTarget } : {}),
@@ -12102,7 +12099,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected chosen(node: StreamNode, owner: string, key: string): number {
         const envOf = () => $.scopes.envOf(streamAt(key).layout, node, $.attachedMount(this._mounted.get(key))?.scope.env);
-        return chooseCastTemplate(node, owner, (template, label) => $.scopes.labelOf(template, label, envOf));
+        return chooseCastTemplate(node, owner, (template, label) => $.scopes.labelOf(streamAt(key).layout, template, label, envOf));
       }
 
       protected templateOf(
