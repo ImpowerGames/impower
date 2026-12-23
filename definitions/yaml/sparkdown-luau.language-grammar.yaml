@@ -450,9 +450,15 @@ variables:
   LUAU_NO_END_ON_LINE: (?!.*{{LUAU_NAME_START}}end{{LUAU_NAME_END}})
   LUAU_LOOP_BODY_FIRST_WORD: (?:{{LUAU_STATEMENT_LINE_START_WITHOUT_DO}}|{{LUAU_LOOP_BODY_IF}})
   # lookaround: the function or block around a loop takes an `end` the loop leaves, so a loop that has no `do` takes its own: one at the indentation of the loop's line (`\4`, `_LUAU_LINE_INDENTATION_BEHIND_IN_GROUP_4_`), or one on the line the loop begins. An `end` at any other indentation, and one at the start of its line, where a function's own `end` stands, is left to the block around the loop.
-  LUAU_LOOP_OWN_END_AHEAD: (?:^(?={{WS}})(?=\4end{{LUAU_NAME_END}})|{{LUAU_LOOP_END_ON_HEADER_LINE}})
+  LUAU_LOOP_OWN_END_AHEAD: (?:{{LUAU_LOOP_END_AT_INDENTATION}}|{{LUAU_LOOP_END_ON_HEADER_LINE}})
+  # lookaround: as for LUAU_LOOP_OWN_END_AHEAD. A rule that carries an unfinished header over a line break (`for k in`, `while a and`) reads the indentation of the next line before it ends, so the loop finds its `end` either before that indentation or right after it.
+  LUAU_LOOP_END_AT_INDENTATION: (?:^(?={{WS}})(?=\4end{{LUAU_NAME_END}})|(?<=^\4)(?<=^{{WS}}+)(?=end{{LUAU_NAME_END}}))
   # lookaround: as for LUAU_LOOP_OWN_END_AHEAD. LuauLoopBodyWithoutDo takes this `end` itself, since the loop ends after any `end` it stands behind, which may be that of a block in the body (`while a if b then c() end end`).
-  LUAU_LOOP_END_ON_HEADER_LINE: (?<={{LUAU_NAME_START_BEHIND}}{{LUAU_CONDITION_LOOP_KEYWORDS}}(?:[^a-zA-Z0-9_@].*)?)
+  LUAU_LOOP_END_ON_HEADER_LINE: (?<=^{{LUAU_CODE_BEFORE_LOOP_BEHIND}}{{LUAU_CONDITION_LOOP_KEYWORDS}}(?:[^a-zA-Z0-9_@].*)?)
+  # lookaround: read only in a lookbehind, with no lookaround of its own. It steps over strings and block comments, so a `for` or `while` in one is not a loop.
+  LUAU_CODE_BEFORE_LOOP_BEHIND: (?:(?:{{LUAU_CODE_TOKEN_BEHIND}}*{{LUAU_CODE_TOKEN_BEFORE_WORD_BEHIND}})?)
+  LUAU_CODE_TOKEN_BEFORE_WORD_BEHIND: (?:[^a-zA-Z0-9_@"'`-]|{{LUAU_QUOTED_STRING_BEHIND}}|{{LUAU_LEVEL_BLOCK_COMMENT_BEHIND}})
+  LUAU_CODE_TOKEN_BEHIND: (?:{{LUAU_QUOTED_STRING_BEHIND}}|{{LUAU_LEVEL_BLOCK_COMMENT_BEHIND}}|[^\n\r"'`-]|-[^\n\r"'`-])
   # lookaround: as for `_LUAU_LINE_INDENTATION_BEHIND_IN_GROUP_3_`; the capture is the fourth group of the loop's begin.
   _LUAU_LINE_INDENTATION_BEHIND_IN_GROUP_4_: (?<=^((?:{{WS}}?){{WS}}*?)(?:\S.*)?)
   # lookaround: LuauBlockComment reads a `--[[`.

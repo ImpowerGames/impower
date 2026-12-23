@@ -72,6 +72,12 @@ const YIELDS: Record<string, string[]> = {
   "a loop in an if": ["  if a then", "    while b", "      print(1)", "  end"],
 };
 
+const UNFINISHED = [
+  "for", "for k,", "for k in", "for k in -- c", "for k in t,", "for k in f(", "for i =", "for i = 1,",
+  "while", "while a and", "while a ==", "while not", "while -", "while a ..", "while f(", "while a.", "while a:",
+  "while if a then", "while if a then b else",
+];
+
 const VALID: Record<string, string[]> = {
   "a name list on two lines": ["  for k,", "    v in pairs({}) do", "    print(k, v)", "  end"],
   "`in` and the values on their own lines": ["  for k", "    in", "    pairs({}) do", "    print(k)", "  end"],
@@ -117,6 +123,22 @@ describe("a loop with no `do` (I-3944)", () => {
     const fn = runFunction(luau);
     expect([fn.from, fn.to]).toEqual([0, luau.indexOf("end") + "end".length]);
     expect(officialErrorsInReportOrder(luau)).toHaveLength(1);
+  });
+
+  describe("takes the `end` below a header that is not finished", () => {
+    for (const header of UNFINISHED) {
+      test(`\`${header}\``, () => {
+        const luau = placed(`  ${header}`, "  end", "  print(1)");
+        const text = `${luau}store after = 1\n`;
+        expect(runFunction(text).to).toBe(luau.length - 1);
+        expect(syntaxErrors(text).sort()).toEqual([...officialErrorsInReportOrder(luau)].sort());
+      });
+    }
+  });
+
+  test("does not take a loop word in a comment for the loop's line", () => {
+    const luau = "function run()\n  while a\n    print(1)\n--[[ for ]] end\n";
+    expect(runFunction(`${luau}store after = 1\n`).to).toBe(luau.length - 1);
   });
 
   test("reads its body as statements", () => {
