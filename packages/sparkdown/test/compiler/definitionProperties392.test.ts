@@ -426,18 +426,19 @@ describe("the built-in types", () => {
       opened("an item of `points`", "envelope { points { { … } } }"),
     );
     expect(problems("define gadget {\n  parts = {}\n}\n\ndefine gadget.mine {\n  my-parts = { ... }\n}\n")).toContain(
-      opened("`my-parts`", "my-parts { … }"),
+      opened("`my-parts`", '["my-parts"] { … }'),
     );
     expect(problems("define gadget {\n  parts = {}\n}\n\ndefine gadget.mine {\n  [\"my parts\"] = { ... }\n}\n")).toContain(
       opened("`[\"my parts\"]`", "[\"my parts\"] { … }"),
     );
     expect(problems("define gadget {\n  parts = {}\n}\n\ndefine gadget.mine {\n  (parts) = { ... }\n}\n")).toContain(
-      opened("`(parts)`", "(parts) { … }"),
+      opened("`(parts)`", "parts { … }"),
     );
-    for (const key of ["my-parts", "(parts)", '["my parts"]', "parts"]) {
+    const forms = [["my-parts", '["my-parts"]'], ["(parts)", "parts"], ['["my parts"]', '["my parts"]'], ["parts", "parts"]] as const;
+    for (const [key, block] of forms) {
       const mine = (table: string) => problems(`define gadget {\n  parts = {}\n}\n\ndefine gadget.mine {\n  ${key} = ${table}\n}\n`);
-      expect(mine("{ inner = { ... } }"), key).toContain(opened("`inner`", `${key} { inner { … } }`));
-      expect(mine("{ power, ... }"), key).toContain(opened(`\`${key}\``, `${key} { … }`));
+      expect(mine("{ inner = { ... } }"), key).toContain(opened("`inner`", `${block} { inner { … } }`));
+      expect(mine("{ power, ... }"), key).toContain(opened(`\`${key}\``, `${block} { … }`));
     }
   });
 
@@ -529,7 +530,7 @@ describe("the built-in types", () => {
   test("a hyphenated name inside a table is the level a `...` there opens", () => {
     const opens = problems("define animation.mine {\n  timing = { my-parts = { power, ... } }\n}\n").filter((problem) => problem.startsWith("`...`"));
     expect(opens).toEqual([
-      "`...` opens a block, not a table. To let any property be added to `my-parts`, write `timing { my-parts { … } }` without the `=`.",
+      "`...` opens a block, not a table. To let any property be added to `my-parts`, write `timing { [\"my-parts\"] { … } }` without the `=`.",
     ]);
   });
 
@@ -549,6 +550,56 @@ describe("the built-in types", () => {
         `Cannot add property \`the cell\` to grid \`mine\`. Did you mean \`${written} { ["the cell"] }\`? To add it on purpose, write \`declare ["the cell"]\`.`,
       ]);
     }
+  });
+
+  const errorsIn = (text: string) => reported(compile(text)).filter(({ severity }) => severity === DiagnosticSeverity.Error);
+
+  test.each([
+    ['["0"]', '["0"]'],
+    ['["my row"]', '["my row"]'],
+    ["if", '["if"]'],
+    ["local", '["local"]'],
+    ["(:hover)", '[":hover"]'],
+    ["é", '["é"]'],
+    ['["my-row"]', '["my-row"]'],
+    [`['a"b']`, '["a\\"b"]'],
+    ["store", "store"],
+    ["row", "row"],
+  ])("what is written instead of a table is a block that can be written: %s", (key, block) => {
+    const grid = `define grid {\n  ${key} = { cell = 1 }\n}\n\n`;
+    const mine = (body: string) => `${grid}define grid.mine {\n  ${body}\n}\n`;
+    expect(problems(mine(`${key} = { zzqx = 2 }`))).toEqual([unknownInTable("zzqx", "grid `mine`", `${block} { … }`)]);
+    expect(problems(mine(`${block} { declare zzqx = 2 }`))).toEqual([]);
+    const [opened] = problems(mine(`${key} = { ... }`)).filter((problem) => problem.startsWith("`...`"));
+    const written = /write `(.*)` without/.exec(opened!)![1]!;
+    expect(errorsIn(mine(written.replace("…", "...")))).toEqual([]);
+  });
+
+  test.each([
+    ['["0"] = { zzqx = 2 }', 'row { ["0"] { declare zzqx = … } }', "zzqx"],
+    ['["my row"] = 2', 'row { declare ["my row"] = … }', "my row"],
+  ])("a bracketed key inside a table keeps its brackets in the block to write: %s", (entry, block, key) => {
+    const grid = 'define grid {\n  row {\n    ["0"] {\n      cell = 1\n    }\n  }\n}\n\n';
+    expect(problems(`${grid}define grid.mine {\n  row = { ${entry} }\n}\n`)).toEqual([
+      `Cannot add property \`${key}\` to grid \`mine\`. To add it on purpose, write it in a block instead of a table: \`${block}\`.`,
+    ]);
+    expect(problems(`${grid}define grid.mine {\n  ${block.replace("…", "2")}\n}\n`)).toEqual([]);
+  });
+
+  test("a computed key around a `...` stays as it was written", () => {
+    const [opened] = problems('define gadget.mine {\n  ["a" .. "b"] = { ... }\n}\n').filter((problem) => problem.startsWith("`...`"));
+    expect(opened).toContain('write `["a" .. "b"] { … }` without');
+  });
+
+  test("a bracketed key with a letter outside ASCII is the same key in a table and in a block", () => {
+    const grid = 'define grid {\n  row {\n    ["é"] = 1\n  }\n}\n\n';
+    expect(problems(`${grid}define grid.mine {\n  row = { ["é"] = 2 }\n}\n`)).toEqual([]);
+    const timing = (key: string) => compile(`define animation.mine {\n  timing = { ["${key}"] = 1 }\n}\n`).context?.["animation"]?.["mine"]?.["timing"];
+    expect(timing("é")).toMatchObject({ é: 1 });
+    expect(Object.keys(timing("é"))).not.toContain("Ã©");
+    expect(timing("duration")).toMatchObject({ duration: 1 });
+    expect(timing("a b")).toMatchObject({ "a b": 1 });
+    expect(Object.keys(timing("\\255"))).toContain("ÿ");
   });
 
   test("a property known only in a block is suggested with its place", () => {

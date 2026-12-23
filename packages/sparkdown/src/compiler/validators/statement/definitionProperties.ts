@@ -104,8 +104,7 @@ function checkField(
   }
   if (field.kind === "field") {
     const inline = field.value.kind === "table" && field.value.form === "table";
-    const { from, to } = field.keySpan;
-    checkValue(definition, field.value, [...path, field.key], inline ? [...tables, definition.text(from, to)] : tables);
+    checkValue(definition, field.value, [...path, field.key], inline ? [...tables, luauKeyText(field.key)] : tables);
   }
 }
 
@@ -159,7 +158,7 @@ function unknownProperty(
   const problem = `Cannot add property \`${key}\` to ${type} \`${name}\`.`;
   const question = placed ? ` Did you mean \`${placed}\`?` : "";
   const remedy = tables.length
-    ? `write it in a block instead of a table: \`${nestedBlocks(tables, `declare ${written} = …`)}\`.`
+    ? `write it in a block instead of a table: \`${nestedBlocks(tables, `declare ${luauKeyText(key)} = …`)}\`.`
     : `write \`declare ${written}\`.`;
   return {
     kind: "diagnostic",

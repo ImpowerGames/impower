@@ -23,7 +23,6 @@ import {
 import { UNREAD_TOKENS } from "../../syntax/ruleNames";
 import {
   type AstExpr,
-  AstExprConstantString,
   AstExprGroup,
   AstExprTable,
   TableItemKind,
@@ -628,7 +627,6 @@ function readConfigExpression<N extends SyntaxNodeLike>(
 }
 
 function readTableKey(ctx: LowerContext, key: AstExpr): string | null {
-  if (key instanceof AstExprConstantString) return key.value;
   const text = scalarText(key, ctx);
   return typeof text === "string" ? text : null;
 }
