@@ -1,9 +1,12 @@
-import { DUPLICATE_NAME_CODE } from "../../../../../compiler/types/diagnosticTypes";
 import { Argument } from "../Argument";
 import { Choice } from "../Choice";
 import { Divert } from "../Divert/Divert";
 import { DivertTarget } from "../Divert/DivertTarget";
 import { FlowLevel } from "./FlowLevel";
+import {
+  reportDuplicateIdentifier,
+  type NamedDeclaration,
+} from "../DuplicateIdentifier";
 import { Gather } from "../Gather/Gather";
 import type { INamedContent } from "../../../../../compiler/types/INamedContent";
 // import { Knot } from '../Knot';
@@ -328,6 +331,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
   public _authoredName: string | null = null;
   public variableDeclarations: Map<string, VariableAssignment> =
     FlowBase.declarationTable();
+  protected _firstDeclarations = new Map<string, NamedDeclaration>();
 
   /** A table of the flow's sub-flows by name, whose lookups a resolution of
    *  the program path records (`RecordingMap`). Going through it whole reads
@@ -358,6 +362,28 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     }
 
     return String(this.flowLevel);
+  }
+
+  override get authoredKind(): string {
+    if (this.isFunction) {
+      return "function";
+    }
+    if (this.flowLevel === FlowLevel.Knot) {
+      return "scene";
+    }
+    return this.flowLevel === FlowLevel.Stitch ? "branch" : super.authoredKind;
+  }
+
+  get childFlows(): FlowBase[] {
+    return (this.content ?? []).filter((obj) => obj instanceof FlowBase);
+  }
+
+  get firstOfName(): FlowBase {
+    return (
+      asOrNull(this.parent, FlowBase)?.childFlows.find(
+        (flow) => flow.name === this.name,
+      ) ?? this
+    );
   }
 
   get name(): string | null {
@@ -704,6 +730,10 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     const varName = varDecl.variableName;
     if (this.variableDeclarations.has(varName)) {
       const varab = this.variableDeclarations.get(varName)!;
+      const declared = (declaration: VariableAssignment) =>
+        (declaration.isConstantDeclaration &&
+          this.story.firstConstantNamed(varName)) ||
+        declaration;
 
       // Luau lets a `local` be declared again, in a nested block or in the
       // same one; the new binding shadows the old one from that point on.
@@ -815,14 +845,15 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         return;
       }
 
-      // A collision with a constant is already reported — with real source
-      // provenance — by `Story.CheckForNamingCollisions`, which the colliding
-      // declaration runs during ResolveReferences. The synthetic declaration
-      // minted per constant by `Story.RegisterConstantGlobals` carries no
-      // debugMetadata, so reporting here too would only add an
-      // indistinguishable duplicate pointing at a null location.
-      if (varab.isConstantDeclaration && !varDecl.isConstantDeclaration) {
-        this.RefuseDeclaration(varDecl);
+      if (varab.isConstantDeclaration && varDecl.isPreludeDeclaration) {
+        reportDuplicateIdentifier({
+          name: varName,
+          first: varDecl,
+          second: declared(varab),
+          raiser: this,
+        });
+        this.variableDeclarations.delete(varName);
+        this.variableDeclarations.set(varName, varDecl);
         return;
       }
 
@@ -834,15 +865,14 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
             shownName = `${varName.slice(1, sep)}.${varName.slice(sep + 1)}`;
           }
         }
-        shownName = shownName || varName;
-        this.Error(
-          `Duplicate identifier \`${shownName}\`. A ${varab.typeName.toLowerCase()} named \`${shownName}\` already exists on ${
-            varab.identifier?.debugMetadata ?? varab.debugMetadata
-          }`,
-          varDecl.identifier!.debugMetadata,
-          false,
-          this,
-          { code: DUPLICATE_NAME_CODE },
+        this._firstDeclarations.set(
+          varName,
+          reportDuplicateIdentifier<NamedDeclaration, NamedDeclaration>({
+            name: shownName || varName,
+            first: this._firstDeclarations.get(varName) ?? declared(varab),
+            second: declared(varDecl),
+            raiser: this,
+          }),
         );
       }
 
@@ -890,29 +920,17 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     const overrideKey = `$override_${key}`;
     const earlier = this.variableDeclarations.get(overrideKey);
     if (earlier) {
-      this.Error(
-        `Duplicate identifier \`${varDecl.variableName}\`. A ${earlier.typeName.toLowerCase()} named \`${varDecl.variableName}\` already exists on ${earlier.debugMetadata}`,
-        varDecl.identifier!.debugMetadata,
-      );
+      reportDuplicateIdentifier({
+        name: varDecl.variableName,
+        first: earlier,
+        second: varDecl,
+        raiser: this,
+      });
       varDecl.RefuseAsDuplicate();
       return true;
     }
     this.variableDeclarations.set(overrideKey, varDecl);
     return true;
-  };
-
-  public ResolveWeavePointNaming = (): void => {
-    // Find all weave points and organise them by name ready for
-    // diverting. Also detect naming collisions.
-    if (this._weave) {
-      this._weave.ResolveWeavePointNaming();
-    }
-
-    for (const [, value] of this._subFlowsByName) {
-      if (value.hasOwnProperty("ResolveWeavePointNaming")) {
-        value.ResolveWeavePointNaming();
-      }
-    }
   };
 
   /** The flow's checks of its own control flow (a function's diverts, choices
@@ -927,10 +945,10 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         obj.prepare();
         const name = obj.identifier?.name as string;
         const existing = children.get(name);
-        if (existing) {
-          this.ReportDuplicateChildFlow(obj, existing.debugMetadata);
-        }
-        children.set(name, obj);
+        children.set(
+          name,
+          existing ? this.ReportDuplicateChildFlow(obj, existing) : obj,
+        );
       } else if (obj) {
         obj.prepare();
       }
@@ -1000,15 +1018,16 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     );
   }
 
-  /** Reports a flow written under this one with the name of one before it,
-   *  whose position `existing` is. */
   public ReportDuplicateChildFlow(
     childFlow: FlowBase,
-    existing: DebugMetadata | null,
-  ): void {
-    const name = childFlow.identifier?.name as string;
-    const errorMsg = `Duplicate identifier \`${name}\`. ${this.GetType()} already contains flow named \`${name}\` on ${existing}`;
-    this.Error(errorMsg, childFlow?.identifier || childFlow);
+    existing: FlowBase,
+  ): FlowBase {
+    return reportDuplicateIdentifier({
+      name: childFlow.identifier?.name as string,
+      first: existing,
+      second: childFlow,
+      raiser: this,
+    });
   }
 
   public readonly ContentWithNameAtLevel = (

@@ -63,6 +63,7 @@ export class LuauTokenizer {
   readonly storyIslandEnds: { from: number; end: number; source: number; loop?: true; continued?: true; unclosed?: true }[] = [];
   source = -1;
   luauThroughout = false;
+  hyphenatedNamesWhole = false;
   wholePastCut?: { token: Token; cut: number };
   private closedBefore?: { at: number; owned: ReadonlySet<string> };
   private headerOnlyLoopEnd?: number;
@@ -174,6 +175,10 @@ export class LuauTokenizer {
     }
     if (this.readSpecialOrEmpty(node)) return;
     const [from, to] = trimmedRange(this.text, node.from, node.to);
+    if (this.hyphenatedNamesWhole && node.name === "LuauSparkleHyphenatedName") {
+      this.push("name", from, to, node);
+      return;
+    }
     if (this.readSparkdownNode(node, from, to)) return;
     if (this.readLuauLeafOrStructure(node, from, to)) return;
     this.readChildren(node);

@@ -36,7 +36,7 @@ define character.JON {
 `;
 
 const OPEN_TEXTSTREAM = `define config.ui {
-  views_initial = { "textstream" }
+  layouts_initial = { "textstream" }
 }
 `;
 
@@ -44,7 +44,7 @@ const withColorScheme = (colorScheme: string) =>
   OPEN_TEXTSTREAM.replace(/\}\n$/, `  color_scheme = "${colorScheme}"\n}\n`);
 
 const OPEN_BOTH =`define config.ui {
-  views_initial = { "textbox", "textstream" }
+  layouts_initial = { "textbox", "textstream" }
 }
 `;
 
@@ -651,7 +651,7 @@ end
     const page = (h: UIHarness) => {
       const flat = h.snapshotFiltered("ui/") as any[];
       const at = flat.findIndex(
-        (m) => m.method === "ui/create" && m.params?.name === "viewtextstream",
+        (m) => m.method === "ui/create" && m.params?.name === "layouttextstream",
       );
       expect(at).toBeGreaterThanOrEqual(0);
       const slice = flat.slice(at, at + 4);
@@ -748,7 +748,7 @@ end
   test("a column in a layout of another name, with no textstream ancestor, marks the column's parent", async () => {
     const h = createHarness(
       `define config.ui {
-  views_initial = { "reader_page" }
+  layouts_initial = { "reader_page" }
 }
 
 layout reader_page {

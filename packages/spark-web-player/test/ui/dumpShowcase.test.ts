@@ -23,7 +23,7 @@ describe.skipIf(!OUT)("dump showcase", () => {
     await flushMicrotasks();
     const doc = h.overlay.ownerDocument;
 
-    const layouts = h.overlay.querySelector(".views") as HTMLElement | null;
+    const layouts = h.overlay.querySelector(".layouts") as HTMLElement | null;
     if (layouts) {
       layouts.style.opacity = "1";
     }

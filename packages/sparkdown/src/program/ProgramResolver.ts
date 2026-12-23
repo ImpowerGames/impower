@@ -1309,7 +1309,7 @@ export class ProgramResolver {
         if (flow._weave) {
           shape.naming.set(key, namedPointsOf(flow._weave));
         }
-        for (const sub of flow._subFlowsByName.values()) {
+        for (const sub of flow.childFlows) {
           name(sub, sub);
         }
       };
@@ -1320,11 +1320,10 @@ export class ProgramResolver {
 
   protected nameFlow(flow: FlowBase): void {
     const at = this._flows.get(flow);
-    if (at instanceof Unit) {
-      this.nameFunction(at, flow, null);
+    if (!at || at instanceof Unit) {
       return;
     }
-    if (flow._weave && at) {
+    if (flow._weave) {
       const gathers: ParsedObject[] = [];
       const choices: ParsedObject[] = [];
       for (const item of at.items) {
@@ -1335,23 +1334,19 @@ export class ProgramResolver {
         }
       }
       flow._weave.NameWeavePoints([...gathers, ...choices] as any[]);
-    } else if (flow._weave) {
-      flow._weave.ResolveWeavePointNaming();
     }
-    for (const sub of flow._subFlowsByName.values()) {
-      this.nameFlow(sub);
+    for (const item of at.items) {
+      if (item.kind === "function") {
+        this.nameFunction(item.unit, item.flow);
+      } else if (item.kind === "flow") {
+        this.nameFlow(item.node.flow);
+      }
     }
   }
 
-  protected nameFunction(unit: Unit, flow: FlowBase, key: FlowBase | null): void {
-    if (flow._weave) {
-      const points = this.shape(unit).naming.get(key);
-      flow._weave.NameWeavePoints(
-        (points ?? namedPointsOf(flow._weave)) as any[],
-      );
-    }
-    for (const sub of flow._subFlowsByName.values()) {
-      this.nameFunction(unit, sub, sub);
+  protected nameFunction(unit: Unit, flow: FlowBase): void {
+    for (const [nested, points] of this.shape(unit).naming) {
+      (nested ?? flow)._weave?.NameWeavePoints(points as any[]);
     }
   }
 
@@ -1394,10 +1389,10 @@ export class ProgramResolver {
     const child = (sub: FlowBase) => {
       const name = sub.identifier?.name as string;
       const existing = children.get(name);
-      if (existing) {
-        flow.ReportDuplicateChildFlow(sub, existing.debugMetadata);
-      }
-      children.set(name, sub);
+      children.set(
+        name,
+        existing ? flow.ReportDuplicateChildFlow(sub, existing) : sub,
+      );
     };
     for (const item of node.items) {
       switch (item.kind) {

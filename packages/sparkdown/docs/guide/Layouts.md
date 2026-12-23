@@ -116,15 +116,15 @@ define style.textbox {
 
 A project whose own open layout holds the option buttons, such as its own `layout main`, keeps its menus there and `choices` does not open. While the text page is open its menus are on the page.
 
-`ui.views_initial` names the layouts and screens that are open when a run or a preview starts, besides `main`. With `"textbox"` in it, as it is by default, text shows in the built-in boxes from the start:
+`ui.layouts_initial` names the layouts and screens that are open when a run or a preview starts, besides `main`. With `"textbox"` in it, as it is by default, text shows in the built-in boxes from the start:
 
 ```sparkdown
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 ```
 
-A project that keeps its text elements in a layout of its own, such as its own `layout main`, keeps them there: by the first rule a line goes to the open layout that holds its kind, and no box opens beside it. Only a kind that no open layout holds opens a built-in box. A layout in `ui.views_initial` that holds a dialogue box (a `textbox` or `dialogue` element) is not opened at the start when `main` already holds text elements, so a project with its own `layout main` and its own `layout textbox` shows each line once.
+A project that keeps its text elements in a layout of its own, such as its own `layout main`, keeps them there: by the first rule a line goes to the open layout that holds its kind, and no box opens beside it. Only a kind that no open layout holds opens a built-in box. A layout in `ui.layouts_initial` that holds a dialogue box (a `textbox` or `dialogue` element) is not opened at the start when `main` already holds text elements, so a project with its own `layout main` and its own `layout textbox` shows each line once.
 
 Each part of the built-in boxes is marked [`#clear`](./Structure.md#clear-content-that-lasts-one-line), so it shows only what the current line puts in it. A box of your own needs the same marks on every part a line can leave out, or the last speaker's name stays up through a line of action:
 
@@ -149,9 +149,9 @@ scene start
 end
 ```
 
-Leaving `"textbox"` out of `ui.views_initial` starts the run with the screen closed in the same way.
+Leaving `"textbox"` out of `ui.layouts_initial` starts the run with the screen closed in the same way.
 
-Image cues and layout directives still apply while no open layout holds a beat's text. The text and choices are not shown, and the play log says once per run: "No open view shows this text. Open textbox or textstream." A beat whose text has no open layout waits for a click like any other beat. A menu still shows while the `textbox` screen is closed, because `choices` is not in that screen; only a menu that no layout can show, such as one whose own `layout choices` is placed in a closed screen, waits for a pick that cannot arrive.
+Image cues and layout directives still apply while no open layout holds a beat's text. The text and choices are not shown, and the play log says once per run: "No open layout shows this text. Open textbox or textstream." A beat whose text has no open layout waits for a click like any other beat. A menu still shows while the `textbox` screen is closed, because `choices` is not in that screen; only a menu that no layout can show, such as one whose own `layout choices` is placed in a closed screen, waits for a pick that cannot arrive.
 
 A layout's name styles its root unless the layout holds an element of that name, in which case the name reaches the element. The same goes for a screen: the `textbox` screen's body holds an element named `textbox`, so its root is `screentextbox`, and `define style.textbox { … }` styles the box itself.
 
@@ -390,11 +390,11 @@ The directive's picture stays through the next dialogue line, because nothing th
 
 ### The `textstream` layout: Interactive Fiction
 
-The built-in `textstream` layout shows the story as a page of text and choices that keeps growing, the way interactive fiction reads. Open it at any point with `[[open textstream]]`, and the page covers the stage. While it is open it holds every kind of line, so no box opens. `[[close textstream]]` goes back to the stage and the boxes. The run carries on either way. To start a game on the page, name it in `ui.views_initial`:
+The built-in `textstream` layout shows the story as a page of text and choices that keeps growing, the way interactive fiction reads. Open it at any point with `[[open textstream]]`, and the page covers the stage. While it is open it holds every kind of line, so no box opens. `[[close textstream]]` goes back to the stage and the boxes. The run carries on either way. To start a game on the page, name it in `ui.layouts_initial`:
 
 ```sparkdown
 define config.ui {
-  views_initial = { "textstream" }
+  layouts_initial = { "textstream" }
 }
 ```
 
@@ -430,7 +430,7 @@ A clear after a menu is a good place for one, when the next part of the story re
 
 The page follows the newest entry. Scroll up to reread, and it stays where you are until you scroll back to the bottom.
 
-With both `textbox` and `textstream` in `ui.views_initial`, every beat goes to the page and no box opens until `[[close textstream]]`.
+With both `textbox` and `textstream` in `ui.layouts_initial`, every beat goes to the page and no box opens until `[[close textstream]]`.
 
 The page draws every colour from five styles, so a game re-themes the whole page by redefining them:
 
@@ -563,7 +563,7 @@ Layouts join the screen with `in <screen>`, and referencing a screen you never d
 
 ### The screen's own elements and `slot`
 
-A screen's body holds elements that its layouts share. They stay on screen while any of the screen's layouts is open: they appear when the first one opens, stay the same elements while `navigate` swaps one layout for another, and leave when none is open. A frame, a heading or a backdrop written here keeps its place across the swap instead of being rebuilt with every page. A text or picture part here follows [`#clear`](./Structure.md#clear-content-that-lasts-one-line) as a layout's does. A [stream](./Streams.md) or a cast belongs in a layout: one written in the screen's body shows nothing, and the editor warns "A stream belongs in a view." or "A cast belongs in a view."
+A screen's body holds elements that its layouts share. They stay on screen while any of the screen's layouts is open: they appear when the first one opens, stay the same elements while `navigate` swaps one layout for another, and leave when none is open. A frame, a heading or a backdrop written here keeps its place across the swap instead of being rebuilt with every page. A text or picture part here follows [`#clear`](./Structure.md#clear-content-that-lasts-one-line) as a layout's does. A [stream](./Streams.md) or a cast belongs in a layout: one written in the screen's body shows nothing, and the editor warns "A stream belongs in a layout." or "A cast belongs in a layout."
 
 The open layout is placed where the body writes `slot`, the same word a component uses for its caller's content, so a shared frame can wrap the layout and fit it:
 
@@ -616,7 +616,7 @@ define morph.box_shape {
 
 The box bends to its action shape while an action line shows and back when a dialogue line follows, and each line's text waits for the bend. [The `image` property](./StyleProps.md#image) describes the values it takes and how it shares the box with a script line's picture.
 
-The screen's root element is named after the screen, so `define style.menu { … }` styles it, unless the body holds an element of that name, in which case the root is named `screenmenu`. A layout's root follows the same rule with the prefix `view`, and a layout or screen named after a kind of text such as `title` or `heading` always takes the prefixed root, `viewtitle` or `screenheading`, so `define style.title { … }` styles the title text and `define style.viewtitle { … }` styles the root. Checkpoints and saves restore a screen's elements with its open layout.
+The screen's root element is named after the screen, so `define style.menu { … }` styles it, unless the body holds an element of that name, in which case the root is named `screenmenu`. A layout's root follows the same rule with the prefix `layout`, and a layout or screen named after a kind of text such as `title` or `heading` always takes the prefixed root, `layouttitle` or `screenheading`, so `define style.title { … }` styles the title text and `define style.layouttitle { … }` styles the root. Checkpoints and saves restore a screen's elements with its open layout.
 
 Move to a layout within a screen with **`[[navigate <screen> to <layout>]]`** — this is full-screen routing: it replaces whatever that screen was showing.
 

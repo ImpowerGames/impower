@@ -76,10 +76,10 @@ function targetDirectiveReferences(directive: SourceDirective): RefRange[] {
   if (kind === "view" && control === ViewVerb.navigate) {
     if (target) references.push(shownReference(target, [...viewDirectiveTargetTypes(control)], "screen"));
     if (directive.destination && directiveValueKind(directive.destination.text) === "name") {
-      references.push(shownReference(directive.destination, ["view"]));
+      references.push(shownReference(directive.destination, ["view"], "layout"));
     }
   } else if (kind === "view") {
-    if (target) references.push(shownReference(target, [...viewDirectiveTargetTypes(control ?? "")], "view"));
+    if (target) references.push(shownReference(target, [...viewDirectiveTargetTypes(control ?? "")], "layout"));
   } else if (kind === "load") {
     if (target) references.push(loadTargetReference(target.text, target));
   } else if (kind === "cutscene") {
