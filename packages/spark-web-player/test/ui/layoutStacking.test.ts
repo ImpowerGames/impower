@@ -66,7 +66,7 @@ function paintsAbove(a: Element, b: Element, root: Element): boolean {
 describe("the stacking of the built-in layouts, each layout root a stacking context as its opening animation makes it", () => {
   test("the main layout's screen paints above the textbox screen, and a later overlay above the screen", async () => {
     const h = createDOMHarness(
-      `view hud {
+      `layout hud {
   stats {
     text "HP"
   }
@@ -122,7 +122,7 @@ end
   views_initial = { "textstream" }
 }
 
-view hud {
+layout hud {
   stats {
     text "HP"
   }

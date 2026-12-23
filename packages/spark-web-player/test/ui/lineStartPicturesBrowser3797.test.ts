@@ -32,7 +32,7 @@ define image.dusk {
   src = "https://example.com/dusk.png"
 }
 
-view panel {
+layout panel {
   note { text "Panel" }
 }
 
@@ -42,7 +42,7 @@ define style.note {
   (@initial) { opacity = 0 }
 }
 
-view main {
+layout main {
   backdrop {
     image
   }
