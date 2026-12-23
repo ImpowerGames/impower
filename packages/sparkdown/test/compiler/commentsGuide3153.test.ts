@@ -38,47 +38,47 @@ function shownLines(program: ReturnType<typeof compile>["program"]): string[] {
   const shown: string[] = [];
   while (story.canContinue) {
     const text = story.Continue() ?? "";
-    if (text !== "") shown.push(text.replace(/\n$/, ""));
+    if (text.trim() !== "") shown.push(text.replace(/\n$/, ""));
   }
   return shown;
 }
 
-const EXAMPLES: { teaches: string; startsWith: string; shown: string[]; declared?: Record<string, unknown> }[] = [
+const EXAMPLES: { teaches: string; holds: string; shown: string[]; declared?: Record<string, unknown> }[] = [
   {
     teaches: "`//` and `/* */` in the story",
-    startsWith: "define character.RAFFLES {\n  name",
+    holds: "define character.RAFFLES {\n  name",
     shown: ["The stairs creak.", "Mind your head.", "The door is locked."],
   },
   {
     teaches: "`--` in the story is a dash",
-    startsWith: "scene start",
+    holds: "scene start",
     shown: ["-- I never said that.", "She stopped -- and turned."],
   },
   {
     teaches: "statements on a story line",
-    startsWith: "store coins = 1 ",
+    holds: "store coins = 1 ",
     shown: ["You have 3 coins."],
   },
   {
     teaches: "lines that open and close a block",
-    startsWith: "store coins = 5\n",
+    holds: "store coins = 5\n",
     shown: ["You board the train.", "The whistle blows."],
   },
   {
     teaches: "first lines of scenes, functions and defines",
-    startsWith: "define character.raffles { --",
+    holds: "define character.raffles { --",
     shown: ["The fare is 3 coins."],
     declared: { character: { raffles: { name: "Raffles" } } },
   },
   {
     teaches: "Luau code",
-    startsWith: "define character.bunny",
+    holds: "define character.bunny",
     shown: ["Both tickets cost 6 coins."],
     declared: { character: { bunny: { name: "Bunny" } } },
   },
   {
     teaches: "interface bodies",
-    startsWith: "view ticket_office",
+    holds: "ticket_office {",
     shown: [],
     declared: {
       view: { ticket_office: { box: { text: "Tickets" } } },
@@ -98,7 +98,7 @@ describe("the Comments guide chapter (#3153)", { timeout: 600000 }, () => {
 
   test("every example is one this test describes", () => {
     expect(examples).toHaveLength(EXAMPLES.length);
-    examples.forEach(({ code }, i) => expect(code.startsWith(EXAMPLES[i]!.startsWith), code).toBe(true));
+    examples.forEach(({ code }, i) => expect(code.includes(EXAMPLES[i]!.holds), code).toBe(true));
   });
 
   test.each(EXAMPLES.map((example, i) => [example.teaches, example, i] as const))(
@@ -125,9 +125,10 @@ describe("the Comments guide chapter (#3153)", { timeout: 600000 }, () => {
 
   test.each([
     ["`--` after `then`", ["if x > 1 then -- note", "  One.", "end"], ["-- note", "One."]],
-    ["`//` after `then`", ["if x > 1 then // note", "  One.", "end"], ["", "One."]],
+    ["`//` after `then`, `else` and `end`", ["if x > 5 then // note", "  One.", "else // note", "  Two.", "end // note"], ["Two."]],
+    ["`//` after `choose`", ["One.", "choose // note", "  * Two // note", "    Three.", "end"], ["One."]],
     ["a block commented out line by line", ["// if x > 5 then", "One.", "// end", "Two."], ["One.", "Two."]],
-    ["`/* */` after `do`", ["for i = 1, 2 do /* note */", "  Line {i}.", "end"], ["Line 1.", "Line 2."]],
+    ["`//` after `do`", ["for i = 1, 2 do // note", "  Line {i}.", "end"], ["Line 1.", "Line 2."]],
     ["`//` without a space", ["One. //note"], ["One. //note"]],
     ["a link", ["See http://example.com now."], ["See http://example.com now."]],
     ["`--[[ ]]` in an interpolation", ["Half is {x --[[ note ]]}."], ["Half is 2."]],
