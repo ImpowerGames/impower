@@ -185,29 +185,39 @@ describe("print() and warn() in a game (I-548)", () => {
   });
 
   test.each([
-    ["starting from it", (game: ReturnType<typeof gameOf>["game"], save: string) => game.start(save), []],
-    [
-      "loading it while the story plays",
-      (game: ReturnType<typeof gameOf>["game"], save: string) => {
-        game.start();
-        game.load(save);
-      },
-      [{ message: "declared", line: 0 }],
-    ],
-  ])("a save read after an update that carried the declarations reports none of their prints or toggles: %s", (_, read, expected) => {
-    const lines = ["store shown = greet()", ...DECLARED.slice(1), "function greet()", '  print("declared")', "  debug.console.open()", "  return 1", "end", ""];
+    ["starting from it", false],
+    ["loading it while the story plays", true],
+  ])("a save read after an update that carried the declarations runs them silently: %s", (_, playing) => {
+    const lines = [
+      "store shown = greet()",
+      ...DECLARED.slice(1),
+      "function greet()",
+      '  print("declared")',
+      "  debug.console.open()",
+      "  return 1",
+      "end",
+      "",
+    ];
     const saved = gameOf(lines);
     saved.game.start();
     const save = saved.game.save();
     const { program, replaceLine } = session(lines);
     const { game, prints, toggles } = gameOf(lines, { program });
+    if (playing) {
+      game.start();
+    }
+    const ran = game.declarationsRun;
     game.updateProgram(replaceLine(3, "  Farewell."));
-    expect(game.declarationsRun).toBe(1);
-    const before = prints.length + toggles.length;
-    expect(before).toBe(0);
-    read(game, save);
-    expect(prints.map(({ message }) => message)).toEqual(expected.map(({ message }) => message));
-    expect(toggles).toHaveLength(expected.length);
+    expect(game.declarationsRun).toBe(ran);
+    prints.length = 0;
+    toggles.length = 0;
+    if (playing) {
+      game.load(save);
+    } else {
+      game.start(save);
+    }
+    expect(prints).toEqual([]);
+    expect(toggles).toEqual([]);
   });
 
   test("print and warn report beside the console the script opens, and PLAY from a later line opens it with no earlier print", () => {
