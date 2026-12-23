@@ -79,6 +79,7 @@ import type {
   ThreadInfo,
   TrackedCall,
   TrackedCallFailure,
+  TrackedCallOptions,
   TrackedText,
   TrackedTextFailure,
   Tracking,
@@ -1100,11 +1101,18 @@ export class StoryVm implements Vm {
     });
   }
 
-  callTracked(name: string, args: readonly Argument[]): TrackedCall | Failed<TrackedCallFailure> {
+  callTracked(
+    name: string,
+    args: readonly Argument[],
+    { trapped = false }: TrackedCallOptions = {},
+  ): TrackedCall | Failed<TrackedCallFailure> {
     return this.operate(() => {
       const refused = this.refusedCall(name);
       if (refused) {
         return fail(refused);
+      }
+      if (trapped && !this._story.isFunction(name)) {
+        return fail({ kind: "unknownFunction" });
       }
       const values: InkObject[] = [];
       for (let index = 0; index < args.length; index += 1) {
@@ -1114,7 +1122,7 @@ export class StoryVm implements Vm {
         }
         values.push(value);
       }
-      const evaluated = this.evaluate(name, values, true);
+      const evaluated = this.evaluate(name, values, true, trapped);
       const record = {
         diagnostics: evaluated.diagnostics,
         conditions: evaluated.conditions,
@@ -1490,6 +1498,7 @@ export class StoryVm implements Vm {
     name: string,
     args: InkObject[],
     tracked: boolean,
+    trapped = false,
   ): {
     returned: InkObject[];
     raised: boolean;
@@ -1499,12 +1508,16 @@ export class StoryVm implements Vm {
     counted: VmCounts;
   } {
     const story = this._story;
-    let returned: InkObject[] = [];
+    let returned: InkObject[] | null = [];
     const evaluated = this.evaluateWith(() => {
+      if (trapped) {
+        returned = story.evaluateTrapped(name, args);
+        return;
+      }
       story.EvaluateFunction(name, args);
       returned = story.takeReturned();
     }, tracked);
-    return { returned, ...evaluated };
+    return { ...evaluated, returned: returned ?? [], raised: evaluated.raised || returned === null };
   }
 
   protected evaluateWith(

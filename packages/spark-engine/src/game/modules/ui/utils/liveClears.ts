@@ -31,6 +31,7 @@ export interface LiveClearReads {
   forEntries(node: ForNode, env: ScopeEnv): readonly LoopEntry[];
   text(value: unknown): string;
   quietly<T>(read: () => T): { value: T; failed: boolean };
+  trapped<T>(read: () => T): { value: T; failed: boolean };
   tracked<T>(read: () => T): { value: T; deps: { globals: ReadonlySet<string>; tables: ReadonlySet<unknown> } };
   elementPath(el: Element): string | undefined;
 }
@@ -215,7 +216,7 @@ export class LiveClears {
       return marksClear(node);
     }
     const places = [...this.places.all()].filter((place) => place.kind === "stream" && place.owner === key);
-    places.forEach((place) => this.warn(place));
+    places.forEach((place) => this.warnRefused(place));
     return places.some((place) => this.onKeys(place).length > 0);
   }
 
@@ -299,7 +300,14 @@ export class LiveClears {
     beat.clears = clears;
     this.settle(clears);
     this.noteItems();
-    [...this.places.all()].filter(({ kind }) => kind !== "stream").forEach((place) => this.warn(place));
+    for (const place of this.places.all()) {
+      if (this.reading(place)?.failed) {
+        this.raise(place);
+      }
+      if (place.kind !== "stream") {
+        this.warnRefused(place);
+      }
+    }
     return routed === beat ? beat : { ...routed, clears };
   }
 
@@ -384,19 +392,20 @@ export class LiveClears {
     const reading: ClearReading = { on: [], off: [] };
     if (!place.readsScope) {
       this.readPass(place, reading, NO_ENV, EVERY_PASS, () => this.shows(place));
-      return reading;
-    }
-    if (this.readPasses(place, reading, "showing")) {
-      return { ...reading, off: [...reading.off, EVERY_PASS], failed: true };
-    }
-    if (place.byPass || reading.on.length + reading.off.length === 0) {
+    } else if (this.readPasses(place, reading, "showing")) {
+      reading.off.push(EVERY_PASS);
+      reading.failed = true;
+    } else if (place.byPass || reading.on.length + reading.off.length === 0) {
       this.readPasses(place, reading, "every");
+    }
+    if (reading.failed) {
+      this._reads.quietly(() => this.raise(place));
     }
     return reading;
   }
 
   protected readPasses(place: ClearPlace, reading: ClearReading, choice: PathChoice): boolean {
-    return this.quietly(() => {
+    return this.trapped(() => {
       for (const { env, pass } of this.passes(place, choice)) {
         if (!reading.on.includes(pass) && !reading.off.includes(pass)) {
           this.readPass(place, reading, env, pass, () => choice === "showing");
@@ -406,7 +415,7 @@ export class LiveClears {
   }
 
   protected readPass(place: ClearPlace, reading: ClearReading, env: ScopeEnv, pass: string, shows: () => boolean): void {
-    const { value, failed } = this._reads.quietly(() => this._reads.resolve(place.prop, env));
+    const { value, failed } = this._reads.trapped(() => this._reads.resolve(place.prop, env));
     if (!failed && value === true) {
       reading.on.push(pass);
       return;
@@ -432,16 +441,24 @@ export class LiveClears {
     }
   }
 
-  protected quietly<T>(read: () => T): { value: T; failed: boolean } {
-    return this._reads.quietly(() => this._reads.scopes().apart(read));
+  protected trapped<T>(read: () => T): { value: T; failed: boolean } {
+    return this._reads.trapped(() => this._reads.scopes().apart(read));
+  }
+
+  protected raise(place: ClearPlace): void {
+    this._reads.scopes().apart(() => {
+      for (const { env } of this.passes(place, "showing")) {
+        this._reads.resolve(place.prop, env);
+      }
+    });
   }
 
   protected shows(place: ClearPlace): boolean {
-    return this.quietly(() => place.paths.some(({ path }) => this._reads.scopes().showsAt(path))).value;
+    return this.trapped(() => place.paths.some(({ path }) => this._reads.scopes().showsAt(path))).value;
   }
 
   protected walk(place: ClearPlace): boolean {
-    return this.quietly(() => {
+    return this.trapped(() => {
       for (const { path, owner } of place.paths) {
         [...this._reads.scopes().passesAt(path, owner, "every")];
       }
@@ -472,20 +489,8 @@ export class LiveClears {
     };
   }
 
-  protected warn(place: ClearPlace): void {
-    const { failed, got } = this.reading(place) ?? NO_PASSES;
-    if (failed) {
-      this._reads.scopes().apart(() => {
-        for (const { env } of this.passes(place, "showing")) {
-          this._reads.resolve(place.prop, env);
-        }
-      });
-    }
-    this.report(place, got ?? []);
-  }
-
-  protected report(place: ClearPlace, got: readonly string[]): void {
-    for (const value of got) {
+  protected warnRefused(place: ClearPlace): void {
+    for (const value of this.reading(place)?.got ?? []) {
       this._refused.report(place.key, refusedClear(value), place.prop);
     }
   }

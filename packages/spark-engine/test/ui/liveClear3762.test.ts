@@ -21,6 +21,7 @@ const HEAD = `store flag = true
 store other = false
 store list = {1, 2, 3}
 store cards = {}
+store card = nil
 
 function let_go()
   flag = true
@@ -769,7 +770,7 @@ describe("a gathered line reports the value it was reached with (I-3762)", () =>
     expect(notices(h)).toHaveLength(1);
   });
 
-  test("an expression that raises an error leaves the line's content, whatever a later line would read", async () => {
+  test("an expression that raises an error stops the story at its own line, whose content stays", async () => {
     const h = await started(
       story(
         `view stage_ui {
@@ -783,9 +784,58 @@ describe("a gathered line reports the value it was reached with (I-3762)", () =>
       ),
     );
     await playTo(h, "One.");
+    expect(notices(h).map(({ type }) => type)).toEqual([ErrorType.Error]);
+    expect(notices(h)[0].message).toContain("no flag");
     expect(drawn("action")(h)).toEqual({ action: ["Rain falls."] });
-    await follow(h, "Two.");
-    expect(drawn("action")(h)).toEqual({ action: [""] });
+  });
+});
+
+describe("an element that is hidden while a line shows (I-3762)", () => {
+  test("is empty when it is back, if its value was true at that line", async () => {
+    const source = story(
+      `view stage_ui {
+  if not other then
+    action #clear={flag} { text }
+    photo #clear={flag} { image }
+  end
+  dialogue #clear { text }
+}
+`,
+      `[[show photo sky]]
+       Rain falls.
+       other = true
+       MIA: One.
+       flag = false
+       other = false
+       MIA: Two.
+       MIA: Three.`,
+    );
+    const { play, after } = await everyWay(source, "Two.", "Three.", drawn("action", "photo"));
+    expect(play).toEqual({ action: [""], photo: [""] });
+    expect(after).toEqual(play);
+  });
+
+  test.each([
+    ["its own value", "action #clear={card.brief == 1} { text }"],
+    ["the argument of its component", "note(card.brief)"],
+    ["the list of its loop", "for n in card.list do\n      action #clear={n == 1} { text }\n    end"],
+  ])("does not stop the story when %s cannot be read there", async (_, body) => {
+    const source = story(
+      `component note(brief) {
+  action #clear={brief} { text }
+}
+view stage_ui {
+  if card then
+    ${body}
+  end
+  dialogue #clear { text }
+}
+`,
+      "MIA: One.\nMIA: Two.\nMIA: Three.",
+    );
+    const h = await played(source, "Three.");
+    expect(notices(h)).toEqual([]);
+    expect((await previewed(source, "Three.")).game.routeErrors).toEqual([]);
   });
 });
 
@@ -798,6 +848,16 @@ describe("a stream's value counts only where a line leaves the stream (I-3762)",
     const h = await played(source, "Rain falls.");
     expect(entries(h)).toEqual(["One."]);
     expect(notices(h)).toEqual([]);
+  });
+
+  test("an expression that raises an error there is still a run-time error", async () => {
+    const source = story(
+      "view stage_ui {\n  stream #clear={raise()} { template.dialogue { text } }\n}\n",
+      "MIA: One.\nMIA: Two.",
+    );
+    const h = await started(source);
+    expect(notices(h).map(({ type }) => type)).toEqual([ErrorType.Error]);
+    expect(notices(h)[0].message).toContain("no flag");
   });
 });
 
@@ -896,9 +956,9 @@ describe("one element of a `for` loop is filled again (I-3762)", () => {
 
 describe("an element of a `for` loop over tables follows its table (I-3762)", () => {
   const VIEWS = `view stage_ui {
-  for card in cards do
-    action #clear={card.brief} { text }
-    photo #clear={card.brief} { image }
+  for each in cards do
+    action #clear={each.brief} { text }
+    photo #clear={each.brief} { image }
   end
   dialogue #clear { text }
 }

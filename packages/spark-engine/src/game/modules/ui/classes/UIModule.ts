@@ -2013,6 +2013,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     resolve: (prop, env) => this.bindings.passingNil(() => this.resolveProp(prop, env)),
     text: (value) => this.textOf(value),
     quietly: (read) => this.bindings.quietly(read),
+    trapped: (read) => this.bindings.trapped(read),
     tracked: (read) => this.bindings.tracked(read),
     elementPath: (el) => this.elementPath(el),
   });
