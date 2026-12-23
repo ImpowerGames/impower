@@ -1,6 +1,5 @@
 import { Expression } from "../Expression/Expression";
 import { StringExpression } from "../Expression/StringExpression";
-import { VariableReference } from "./VariableReference";
 import { ParsedObject } from "../Object";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
@@ -53,29 +52,7 @@ export class StorePropertyAssignment extends ParsedObject {
     return "StorePropertyAssignment";
   }
 
-  /** The global a store into `table` at `key` writes when `table` is the
-   *  globals table (`_G.f = v`, `_G['f'] = v`), which the runtime writes as
-   *  the global `f` itself: the key's name when it is a string literal
-   *  (I-1091), {@link ANY_GLOBAL} for a key the compiler cannot name
-   *  (`_G[k]`, `_G[key()]`), whichever global it names when it runs
-   *  (I-1394), and null for any other table. A plain assignment of that name
-   *  writes the same global, so a call of a top-level function `f` calls
-   *  what it holds. A literal key no name spells (empty, {@link ANY_GLOBAL}
-   *  itself, or one starting with `*`, the resolver's keys for whole tables)
-   *  writes a global no call reads, and is left out too, so that it stands
-   *  for none of those. */
-  static globalWrittenAt(
-    table: Expression | undefined,
-    key: Expression | undefined,
-  ): string | null {
-    if (
-      !(table instanceof VariableReference) ||
-      table.path.length !== 1 ||
-      table.name !== "_G" ||
-      !key
-    ) {
-      return null;
-    }
+  static globalWrittenAt(key: Expression): string | null {
     if (key instanceof StringExpression && key.isSingleString) {
       const name = key.toString();
       return !name || name === ANY_GLOBAL || name.startsWith("*") ? null : name;

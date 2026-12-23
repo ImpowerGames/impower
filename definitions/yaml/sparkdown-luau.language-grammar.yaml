@@ -1636,9 +1636,8 @@ repository:
       - { include: "#LuauAssignmentOperation" }
       - { include: "#LuauPropertyColonOperation" }
       - { include: "#LuauTypeAnnotationOperation" }
-    applyEndPatternLast: true
-    # lookaround: `LuauComment` reads a comment that follows the value, so the field stays open for it.
-    end: (?={{BEAT}})|(?=$|{{WS}}*(?!{{LUAU_COMMENT_START}}))
+    # lookaround: `LuauComment` reads a comment that follows the value, and `LuauAssignmentOperation` and `LuauPropertyColonOperation` the operator after a key, so the field stays open for them. `\G` holds only where the begin stopped, at the key the patterns read; any later key starts the next field. The begin also stops at a name before a compound operator, which none of the patterns reads, so the field ends there without a key, and the line is passed over as one empty field. The rival is `LuauExpression`, which reads the name in a nested `LuauDefineBlock`: a begin tightened to leave the line to it makes the name the value of a `color =` left unfinished on the line above.
+    end: (?={{BEAT}})|(?!\G)(?!{{WS}}*(?:{{LUAU_COMMENT_START}}|{{LUAU_ASSIGNMENT_OPERATORS}}|[:]))|\G(?={{LUAU_IDENTIFIER}}{{WS}}*(?!=){{LUAU_ASSIGNMENT_OPERATORS}})
 
   LuauPropertyColonAssignment:
     # lookaround: `LuauVariableAssignment` reads the same name before an `=`, after this rule in `LuauPropertyDefinition`, and before an annotation (`LUAU_DEFINE_KEY_ANNOTATION`); the `:` stays unconsumed for `LuauPropertyColonOperation`, which reads it with its own captures.

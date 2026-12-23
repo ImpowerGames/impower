@@ -29,6 +29,7 @@ export * from "./rootLocals";
 export * from "./ruleNames";
 export * from "./scanAssetDirectives";
 export * from "./serialization";
+export * from "./sparkleEvents";
 export * from "./storyBlocks";
 export * from "./streamProps";
 export * from "./styleConstants";

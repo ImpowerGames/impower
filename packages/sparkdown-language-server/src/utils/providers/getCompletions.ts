@@ -94,9 +94,10 @@ import {
   type DeclarationScopes,
 } from "../annotations/getDeclarationScopes";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";
-import { addPropPlace, getPropValueCompletions } from "./addPropHelp";
+import { addPropPlace, getPropValueCompletions, innermostElement } from "./addPropHelp";
 import { getFromValueCompletions, viewWords } from "./fromPropHelp";
 import { getViewPropCompletions } from "./clearPropHelp";
+import { getSparkleEventCompletions, sparkleAttributeTypingAt } from "./sparkleAttributeHelp";
 import { getSynthFieldCompletions, insideDefineTable } from "./synthFieldHelp";
 import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
 import {
@@ -2411,7 +2412,8 @@ const completionsAt = (
   const propPlace = addPropPlace(leftStack, read);
   const propLineBefore = read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset);
   const propLineAfter = document.getLineText(position.line).slice(position.character);
-  const customPropertyTyping = customPropertyTypingAt(leftStack, propLineBefore, documentCursorOffset, read, leftStack.some((node) => node.name === "LuauDefine") ? configCursor() : null);
+  const attributeTyping = sparkleAttributeTypingAt(tree, propLineBefore, propLineAfter, documentCursorOffset);
+  const customPropertyTyping = customPropertyTypingAt(leftStack, propLineBefore, documentCursorOffset, read, attributeTyping, leftStack.some((node) => node.name === "LuauDefine") ? configCursor() : null);
   if (customPropertyTyping) {
     for (const item of getCustomPropertyCompletions(program, customPropertyTyping, propLineAfter, (from, to) => document.range(from, to))) {
       completions.set(String(item.label), item);
@@ -2433,7 +2435,7 @@ const completionsAt = (
   }
   const fromValues = getFromValueCompletions(
     propPlace,
-    () => viewWords(program?.sparkle, leftStack, read, propLineBefore),
+    () => viewWords(program?.sparkle, leftStack, read, innermostElement(leftStack)),
     propLineBefore,
     propLineAfter,
     documentCursorOffset,
@@ -2445,17 +2447,14 @@ const completionsAt = (
     }
     return buildCompletions();
   }
-  const viewProps = getViewPropCompletions(
-    leftStack,
-    propLineBefore,
-    propLineAfter,
-    documentCursorOffset,
-    (from, to) => document.range(from, to),
-    propPlace,
-  );
-  if (viewProps.length > 0) {
-    for (const prop of viewProps) {
-      completions.set(prop.label, prop);
+  if (attributeTyping) {
+    const attributeRange = (from: number, to: number) => document.range(from, to);
+    const attributes =
+      attributeTyping.sigil === "@"
+        ? getSparkleEventCompletions(attributeTyping, attributeRange)
+        : getViewPropCompletions(attributeTyping, attributeRange, propPlace);
+    for (const attribute of attributes) {
+      completions.set(attribute.label, attribute);
     }
     return buildCompletions();
   }
