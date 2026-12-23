@@ -3,7 +3,7 @@ import { COMMENT } from "@impower/sparkdown/src/compiler/syntax/ruleNames";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { STREAM_BODIES } from "./addPropHelp";
-import { NAME_BEFORE } from "./defineValueAt";
+import { insideString, NAME_BEFORE, stringPartNodeAt } from "./defineValueAt";
 import { LuauStatementReader, type LuauBlock, type LuauCodeKind, type LuauToken } from "./luauStatementReader";
 
 type Read = (from: number, to: number) => string;
@@ -143,9 +143,11 @@ const layoutRegionAt = (stack: { node: SyntaxNode }[], offset: number, read: Rea
   return undefined;
 };
 
-const inEmptyBraces = (stack: { node: SyntaxNode }[], offset: number, read: Read): boolean => {
+const inEmptyBraces = (tree: Tree, stack: { node: SyntaxNode }[], offset: number, read: Read): boolean => {
   const innermost = stack[0]!.node;
   if (!EMPTY_BRACES_NODE.test(innermost.name) || read(offset - 1, offset + 1) !== "{}") return false;
+  const string = stringPartNodeAt(tree, offset)?.node.name;
+  if (string && string !== "LuauStoryTextLiteral") return false;
   if (innermost.name === "Punctuation") return innermost.to === offset;
   return stack.some(({ node }) => LAYOUT_BRACES_NODE.test(node.name));
 };
@@ -154,7 +156,8 @@ const regionAt = (tree: Tree, offset: number, read: Read, luauFile: boolean): Re
   const stack = getStack(tree, offset, -1);
   const innermost = stack[0]?.node;
   if (!innermost) return undefined;
-  if (inEmptyBraces(stack, offset, read)) return { from: offset, to: offset, kind: "group" };
+  if (inEmptyBraces(tree, stack, offset, read)) return { from: offset, to: offset, kind: "group" };
+  if (insideString(tree, offset)) return undefined;
   let region: Region | undefined;
   for (const [index, { node }] of stack.entries()) {
     const interpolation = INTERPOLATION_NODE.test(node.name) ? groupAround(node, "}", offset, read) : undefined;

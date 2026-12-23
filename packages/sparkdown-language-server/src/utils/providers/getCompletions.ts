@@ -3099,10 +3099,7 @@ const completionsAt = (
     addDivertPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
   };
 
-  const luauPosition =
-    stringPartAt(tree, documentCursorOffset) === "text"
-      ? undefined
-      : luauPositionAt(tree, documentCursorOffset, lineStartOffset, read, isLuauFile(document.uri));
+  const luauPosition = luauPositionAt(tree, documentCursorOffset, lineStartOffset, read, isLuauFile(document.uri));
   if (luauPosition) {
     const { typed, names, keywords } = luauPosition;
     if (names) {

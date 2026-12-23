@@ -93,6 +93,7 @@ describe("names where nothing is typed in Luau code (I-574)", () => {
     ["a story `plural`", "store gold = 5\nscene a\n  plural @1\n    | one = One\n    | other = Many\n  end\nend\n"],
     ["an `until` with no loop", "store gold = 5\nscene a\n  until @1\nend\n"],
     ["a text command's value", "store gold = 5\nscene a\n  Hello <wait=@1>.\nend\n"],
+    ["an empty interpolation in a story-text literal", "store gold = 5\nstore line = @`You have {@1}.`\n"],
   ])("%s", (_place, source) => {
     expect(labelsAt(source)).toEqual(expect.arrayContaining(["gold", "true"]));
   });
@@ -412,6 +413,10 @@ describe("comments and strings in Luau code (I-577)", () => {
   test("code after a block comment and in a string's interpolation still completes", () => {
     expect(labelsAt(source, { at: "3" })).toEqual(expect.arrayContaining(["gold", "local"]));
     expect(labelsAt(source, { at: "7" })).toEqual(expect.arrayContaining(["gold", "true"]));
+  });
+
+  test.each(["'{@1}'", "[[{@1}]]", "@/a{@1}/"])("empty braces in the text of %s offer nothing", (text) => {
+    expect(labelsAt(inMain(`  local a = ${text}`))).toEqual([]);
   });
 
   test("an unclosed block comment offers nothing", () => {
