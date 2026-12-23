@@ -1,16 +1,19 @@
 import type { SourceSpan } from "../lower/define/structSource";
+import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import type { VariableLookup } from "../syntax/contextEntries";
 import { IGNORED_LIST_FIELD_CODE, KEYFRAMES_MIXED_CODE } from "../types/diagnosticTypes";
 import type { MorphProgramChannel } from "../../morph/types";
 import { definedMorphs, type DefinedMorph, type DefinedMorphs } from "./morphAmendments";
 import { bindMorph, morphImages, morphLooks, type MorphBinding } from "./bindMorph";
 import { isChangeMorph } from "./morphSchema";
+import { validateMorphDefaults } from "./validateMorph";
 import { ambiguityIssues, coverageIssues } from "./morphCoverageWarnings";
 import {
   contextMorphLookups,
   effectiveMorph,
   inheritedFields,
   morphAncestorsThrough,
+  morphDefaults,
   readWrittenMorphs,
   validateWithUnwrittenParents,
   writtenTimingFields,
@@ -30,6 +33,7 @@ export {
   findMorphNodes,
   isMorphNode,
   morphAncestorsThrough,
+  morphDefaults,
   readWrittenMorphs,
   type LocatedMorphIssue,
   type MorphLayer,
@@ -115,7 +119,7 @@ function buildMorphRunState(
   const imagesKey = JSON.stringify(images.map((image) => [image.name, image.type, image.struct?.uri, vocabularyId(image.vocabulary)]));
   const defined = definedMorphs(morphs, inherit);
   const writtenBodies = new Map([...defined.byName.values(), ...defined.amended.values()].map((morph) => [morph.own, morph]));
-  const base = (context["morph"] ?? {})["$default"] as Record<string, unknown> | undefined;
+  const base = morphDefaults(context["morph"]?.[KIND_DEFAULTS], defined.defaults, inherit);
   return {
     scriptOf,
     images,
@@ -260,8 +264,31 @@ function withdrawnFromChangeMorph(morph: WrittenMorph, unread: boolean): Withdra
   ];
 }
 
+const reportIssues = ({ result }: MorphRunState, { uri }: WrittenMorph, issues: readonly LocatedMorphIssue[]): void => {
+  if (issues.length > 0) result.set(uri, [...(result.get(uri) ?? []), ...issues]);
+};
+
+function checkMorphDefaults(state: MorphRunState, morph: WrittenMorph): void {
+  if (morph.unread) {
+    reportIssues(state, morph, morph.own.issues);
+    return;
+  }
+  const { struct } = morph.own;
+  const issues = validateMorphDefaults({
+    name: morph.nameNode ?? morph.node,
+    parent: null,
+    block: morph.node,
+    own: morph.own,
+    effective: effectiveMorph(state.base, [], struct, state.inherit),
+    parentEffective: null,
+    timingWritten: writtenTimingFields([], struct, state.declared),
+  });
+  reportIssues(state, morph, issues);
+}
+
 function checkSingleMorph(state: MorphRunState, morph: WrittenMorph): void {
   const { withdrawn, memo, checked } = state.options;
+  if (morph.name === KIND_DEFAULTS) return checkMorphDefaults(state, morph);
   const target = state.morphs.amended.get(morph);
   if (morph.amends && !target) return;
   const inherited = morph.name ? morphAncestorsThrough(contextMorphLookups(state.context, state.morphs.byName), morph.name) : [];
@@ -273,7 +300,7 @@ function checkSingleMorph(state: MorphRunState, morph: WrittenMorph): void {
   if (isChangeMorph(effective)) withdrawn?.push(...withdrawnFromChangeMorph(morph, unread));
   if (unread) {
     state.unchecked.add(morph.name);
-    if (morph.own.issues.length > 0) state.result.set(morph.uri, [...(state.result.get(morph.uri) ?? []), ...morph.own.issues]);
+    reportIssues(state, morph, morph.own.issues);
     checked?.(morph.uri, false);
     return;
   }
@@ -288,8 +315,7 @@ function checkSingleMorph(state: MorphRunState, morph: WrittenMorph): void {
     checked?.(morph.uri, false);
   }
   memo?.next.set(key, found);
-  const issues = found.issues.map((issue) => shifted(issue, at));
-  if (issues.length > 0) state.result.set(morph.uri, [...(state.result.get(morph.uri) ?? []), ...issues]);
+  reportIssues(state, morph, found.issues.map((issue) => shifted(issue, at)));
 }
 
 export function collectMorphIssues(

@@ -616,10 +616,12 @@ definition starts from the changed value, unless a `define` or a block needs the
 value of that `store` first or calls a function of the script.
 
 Neither word is reserved. Each is a declaration only at the start of a line that
-goes on as such a header does: a dotted target that ends the line or comes before
-a `{`, a kind before a `{` that opens a body, or a `layout`, `screen` or
-`component` with a name. Everywhere else it is a name, so `replace = 2`,
-`override(x)` and `{ override = 1 }` read as they do in Luau.
+goes on as such a header does: a target and then a `{` on the same line, whatever
+the braces hold, or a dotted target or a `layout`, `screen` or `component` with a
+name that ends the line. Everywhere else it is a name, so `replace = 2`,
+`override(x)` and `{ override = 1 }` read as they do in Luau. In a scene,
+`replace the lamp` is story text and `replace the {lamp}` is reported as a
+declaration out of place, as `define the {lamp}` is.
 
 ### No `class` declarations
 

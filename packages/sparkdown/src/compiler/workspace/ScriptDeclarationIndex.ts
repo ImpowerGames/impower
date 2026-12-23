@@ -13,8 +13,8 @@ import {
   sceneStatementsAfterBranches,
   topLevelStatements,
 } from "../syntax/declarations";
-import { AMEND_KEYWORDS, amendKeywordNode } from "../syntax/amendSyntax";
-import { configDefineBodyKind, configDefineKind, headerKindNode } from "../syntax/defineSyntax";
+import { AMEND_KEYWORDS, amendKeywordNode, configKindOf } from "../syntax/amendSyntax";
+import { headerKindNode } from "../syntax/defineSyntax";
 import { KeywordIndex } from "../syntax/findKeywordNodes";
 import { hasLuauExtension } from "../syntax/parser";
 import { nodeNameSet } from "../syntax/ruleNames";
@@ -160,7 +160,7 @@ function isUiSpanNode(doc: SparkdownDocument, node: SyntaxNode): boolean {
   const amends = amendKeywordNode(node) !== null;
   const typeNode = headerKindNode(header) ?? (amends && header ? getDescendent("LuauDefineName", header) : undefined);
   const defineType = typeNode ? read(typeNode.from, typeNode.to).trim() : "";
-  return UI_DEFINE_TYPES.has(defineType) || !!(amends ? configDefineBodyKind : configDefineKind)(node, read);
+  return UI_DEFINE_TYPES.has(defineType) || configKindOf(node, read) !== null;
 }
 
 function extractDeclarations(

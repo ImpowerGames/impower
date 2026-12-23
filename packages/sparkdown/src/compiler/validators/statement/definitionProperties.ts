@@ -3,7 +3,7 @@ import { closeMatchDataOf } from "../../diagnostics/messageFormatting";
 import { type ConfigField, type ConfigValue, readDefine } from "../../lower/define/configDefineReading";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import type { SourceSpan } from "../../lower/define/structSource";
-import { amendKeywordNode } from "../../syntax/amendSyntax";
+import { amendKeywordNode, KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { defineHeader, defineWrittenKindNode, LIST_ITEM, nestedBlocks, OWN_KEYWORD_KINDS, readsToItsBody } from "../../syntax/defineSyntax";
 import { luauKeyText, quoteLuauString } from "../../syntax/ruleNames";
 import {
@@ -41,8 +41,6 @@ interface CheckedDefinition {
 
 const isReportedElsewhere = ({ type, name }: CheckedDefinition, path: readonly string[], key: string): boolean =>
   hasFixedFields(type) || isRemovedUiSetting(type, name, path, key);
-
-const KIND_DEFAULTS = "$default";
 
 const ownerText = ({ type, name }: PropertyOwner): string =>
   name === undefined || name === KIND_DEFAULTS ? type : `${type} \`${name}\``;

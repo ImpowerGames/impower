@@ -1,4 +1,5 @@
 import type { Tree } from "@lezer/common";
+import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import {
   keepCompiledAndLatest,
   materializeMorphChannel,
@@ -174,6 +175,7 @@ export class MorphChannelMaterializer {
     for (const [name, { own, parent }] of defined.byName) {
       morphs.set(name, { own, parent });
     }
+    if (defined.defaults) morphs.set(KIND_DEFAULTS, { own: defined.defaults, parent: "" });
     if (commit) {
       this._keptWrittenMorphs = {
         scripts: sources.signature,
@@ -192,6 +194,7 @@ export class MorphChannelMaterializer {
     const morphs = new Map<string, Record<string, unknown>>();
     const placed = new Map<string, Record<string, unknown>>();
     for (const name of writtenMorphs.keys()) {
+      if (name === KIND_DEFAULTS) continue;
       const fields = read.get(this._morphTables.effective, name);
       if (fields) morphs.set(name, fields);
       const entry = read.get(this._morphTables.placed, name);

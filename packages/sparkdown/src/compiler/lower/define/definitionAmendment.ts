@@ -14,6 +14,7 @@ import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarc
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { setStructField } from "../../../program/StructDefinition";
+import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { assignmentValues, propertyNameNode } from "../../syntax/declarations";
 import { defineMemberContent, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import { writtenKeys } from "../../syntax/inheritDefaults";
@@ -23,8 +24,6 @@ import type { CompiledBlock } from "../types";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { buildDebugMetadata } from "../weave/debugMetadata";
 import { contextValueToExpression } from "./defineScalars";
-
-export const KIND_DEFAULTS = "$default";
 
 const isListed = ({ entries }: ObjectExpression): boolean =>
   entries.length > 0 && entries.every(({ key }) => typeof key === "number");
@@ -106,7 +105,7 @@ export function amendmentBlock(
   }
   const { $extends: _ignoredParent, ...fields } = struct;
   const table = definedTable(content);
-  const variables = type === "style" && name !== KIND_DEFAULTS ? variableNames(table) : {};
+  const variables = type === "style" ? variableNames(table) : {};
   const record: DefinitionAmendment = {
     mode,
     type,

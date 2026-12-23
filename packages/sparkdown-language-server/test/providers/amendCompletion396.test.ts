@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
@@ -20,11 +21,26 @@ component card(title) {
   text title
 }
 
+define crate {
+  stages {
+    {
+      alpha = 1
+      beta = 2
+    }
+  }
+}
+
+define crate.pine {
+}
+
+${["animation", "style", "theme", "framing", "morph", "texteffect"].map((kind) => `define ${kind}.box {\n}\n`).join("\n")}
 `;
 
 let program: SparkProgram;
 
 const at = (body: string) => complete(PROJECT + body, { program });
+
+const config = { definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS } } as never;
 
 describe("`override` and `replace` in the editor (#396)", { timeout: 60000 }, () => {
   beforeAll(() => {
@@ -128,6 +144,39 @@ describe("`override` and `replace` in the editor (#396)", { timeout: 60000 }, ()
       expect(labelsIn(`${keyword} style.button`, '  text_color = "red"\n  te@1')).not.toContain("text_color");
     }
     expect(labelsIn("override gadget", "  power = 2\n  po@1")).toEqual(["declare"]);
+  });
+
+  it.each([
+    ["animation", "@1", "timing"],
+    ["animation", "ti@1", "timing"],
+    ["animation", "de@1", "declare"],
+    ["animation", "timing {\n    duration = 2\n    d@1\n  }", "delay"],
+    ["animation", "keyframes {\n    (from) {\n      op@1\n    }\n  }", "opacity"],
+    ["style", "@1", "text_color"],
+    ["style", "co@1", "text_color"],
+    ["style", "(@h@1", "@hide"],
+    ["style", "(@hover) {\n    co@1\n  }", "text_color"],
+    ["framing", "zoom = 1\n  x@1", "x"],
+    ["morph", "@1", "timing"],
+    ["morph", 'blend = "@1"', "fade"],
+    ["morph", "timing {\n    @1\n  }", "duration"],
+    ["texteffect", "ti@1", "timing"],
+    ["texteffect", "timing {\n    st@1\n  }", "stagger_delay"],
+    ["theme", "breakpoints {\n    @1\n  }", null],
+  ])("offers in `override %s` at %j what a block on one definition offers", (kind, body, offered) => {
+    const labelsIn = (target: string) => complete(`${PROJECT}override ${target} {\n  ${body}\n}\n`, { program, config }).labels;
+    const labels = labelsIn(kind);
+    expect(labels).toEqual(labelsIn(`${kind}.box`));
+    if (offered) expect(labels).toContain(offered);
+    else expect(labels).toEqual([]);
+  });
+
+  it("leaves out in a list item only what that item writes", () => {
+    for (const target of ["crate", "crate.pine"]) {
+      const labelsIn = (items: string) => at(`override ${target} {\n  stages {\n${items}\n  }\n}\n`).labels;
+      expect(labelsIn("    {\n      alpha = 10\n    }\n    {\n      beta = 20\n      al@1\n    }")).toEqual(["alpha", "declare"]);
+      expect(labelsIn("    {\n      alpha = 10\n      be@1\n    }\n    {\n      beta = 20\n    }")).toEqual(["beta", "declare"]);
+    }
   });
 
   it("says what a block does to its target and what the target holds", async () => {

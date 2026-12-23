@@ -52,7 +52,8 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import {
   configDeclarationAt,
   amendKeywordNode,
-  configDefineKind,
+  configDefinitionName,
+  configKindOf,
   defineBlockPathAt,
   defineHeader,
   defineKindNode,
@@ -312,11 +313,11 @@ const getDefineContext = (
   const defineNode = leftStack.find((n) => n.name === "LuauDefine");
   if (defineNode) {
     const amends = amendKeywordNode(defineNode.node) !== null;
-    const configKind = configDefineKind(defineNode.node, read);
+    const configKind = configKindOf(defineNode.node, read);
     const kindNode = defineKindNode(defineNode.node);
     const nameNode = getDescendent("LuauDefineName", defineNode);
     if (configKind) {
-      return { type: configKind, name: nameNode ? read(nameNode.from, nameNode.to).trim() : "$default", amends };
+      return { type: configKind, name: configDefinitionName(defineNode.node, read), amends };
     }
     const kind = kindNode ? read(kindNode.from, kindNode.to).trim() : "";
     const name = nameNode ? read(nameNode.from, nameNode.to).trim() : "";
@@ -498,7 +499,7 @@ const writtenMorphTrigger = (
     tree.iterate({
       enter: (ref) => {
         if (found) return false;
-        if (ref.name === "LuauDefine" && configDefineKind(ref.node, script.read) !== "morph") return false;
+        if (ref.name === "LuauDefine" && (amendKeywordNode(ref.node) || configKindOf(ref.node, script.read) !== "morph")) return false;
         if (ref.name !== "LuauDefine") return undefined;
         const nameNode = getDescendent("LuauDefineName", ref.node);
         if (nameNode && script.read(nameNode.from, nameNode.to).trim() === name) found = ref.node;
@@ -2199,8 +2200,6 @@ const completionsAt = (
   const morphNode = morphDeclaration?.kind === "morph" ? morphDeclaration.node : null;
   if (morphNode) {
     const morphCursor = configCursor();
-    const nameNode = getDescendent("LuauDefineName", morphNode);
-    const morphName = nameNode ? getNodeText(nameNode).trim() : "";
     const defineEntry = morphCursor ? defineMorphEntry(morphCursor, documentCursorOffset, read) : null;
     if (morphCursor && !defineEntry) {
       return [];
@@ -2220,7 +2219,7 @@ const completionsAt = (
       {
         startLine: morphCursor ? position.line - 1 : document.positionAt(morphNode.from).line,
         endLine: morphCursor ? position.line + 1 : document.positionAt(morphNode.from).line,
-        name: morphName,
+        name: morphDeclaration?.name ?? "",
       },
       program,
       position,

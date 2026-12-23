@@ -470,4 +470,42 @@ describe("incremental compiles", () => {
       [REPLACED_HUD.replace('"b"', '"c"'), ""],
     ]);
   });
+
+  test("adding, editing and removing a block on a whole kind matches a cold compile", () => {
+    const morph = `define morph.nod {
+  method = "bend"
+  keyframes {
+    (from) { head { state = "up" } }
+    (to) { head { state = "down" } }
+  }
+}
+`;
+    const block = 'override morph {\n  timing { duration = 2 }\n}\n';
+    run(`${morph}${SCENE}`, [
+      ["scene start", `${block}\nscene start`],
+      ["duration = 2", "duration = 3"],
+      ["Hello.", "Hello again."],
+      ["duration = 3 }", "duration = 3 }\n  speed = 1"],
+      ["override morph", "override animation"],
+      ["override animation", "override style"],
+      ["override style", "override morph"],
+      ['method = "bend"', 'method = "trace"'],
+      ["  speed = 1\n", ""],
+      ["override morph {\n  timing { duration = 3 }\n}\n", ""],
+    ]);
+  });
+
+  test("a header that is corrected, and a name that becomes a layout, match a cold compile", () => {
+    run(`${HUD}${WARES}${SCENE}`, [
+      ["scene start", "replace hud {\n  stage\n}\n\nscene start"],
+      ["layout hud", "layout hod"],
+      ["layout hod", "layout hud"],
+      ["replace hud", "replace layout hud"],
+      ["replace layout hud", "replace ware lamp"],
+      ["replace ware lamp", "replace ware.lamp"],
+      ["replace ware.lamp", "replace ware"],
+      ["Hello.", "replace the {1} now"],
+      ["replace the {1} now", "replace the one now"],
+    ]);
+  });
 });

@@ -5,8 +5,8 @@ import { evaluateConfigDefine } from "../lower/define/configDefineEval";
 import { readConfigDefine } from "../lower/define/configDefineReading";
 import type { SourceSpan, StructSource } from "../lower/define/structSource";
 import { getContextEntry, type VariableLookup } from "../syntax/contextEntries";
-import { amendModeOf } from "../syntax/amendSyntax";
-import { configDefineKind, defineParentNode, readsToItsBody } from "../syntax/defineSyntax";
+import { amendModeOf, configDefinitionName, configKindOf } from "../syntax/amendSyntax";
+import { defineParentNode, readsToItsBody } from "../syntax/defineSyntax";
 import type { AmendMode } from "../types/definitionTypes";
 import { findKeywordNodes } from "../syntax/findKeywordNodes";
 import { withoutMorphOwnFields } from "./morphSchema";
@@ -54,7 +54,7 @@ export interface MorphLookups {
 export const MORPH_WORDS = ["morph"];
 
 export const isMorphNode = (node: SyntaxNode, read: (from: number, to: number) => string): boolean =>
-  node.name === "LuauDefine" && configDefineKind(node, read) === "morph";
+  node.name === "LuauDefine" && configKindOf(node, read) === "morph";
 
 const morphNodesByTree = new WeakMap<Tree, { text: string; nodes: SyntaxNode[] }>();
 
@@ -126,6 +126,15 @@ export function morphAncestorsThrough(lookups: MorphLookups, name: string): Morp
   }
   return layers;
 }
+
+export const morphDefaults = (
+  compiled: unknown,
+  written: Record<string, unknown> | undefined,
+  inherit: (base: any, override: any) => any,
+): Record<string, unknown> | undefined => {
+  const base = isRecord(compiled) ? compiled : undefined;
+  return written ? inherit(base ?? {}, written) : base;
+};
 
 export function effectiveMorph(
   base: Record<string, unknown> | undefined,
@@ -210,7 +219,7 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
       morphs.push({
         uri: script.uri,
         node,
-        name: nameNode ? script.read(nameNode.from, nameNode.to).trim() : "",
+        name: configDefinitionName(node, script.read),
         nameNode: nameNode ?? null,
         parentNode,
         parent: parentNode ? script.read(parentNode.from, parentNode.to).trim() : "",

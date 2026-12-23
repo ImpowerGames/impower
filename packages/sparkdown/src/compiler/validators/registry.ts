@@ -38,6 +38,7 @@ import { UNSEEN_HIDES } from "./statement/unseenHides";
 import { USING_LINES } from "./statement/usingLines";
 import { WRITE_TARGETS } from "./statement/writeTargets";
 import { ALIAS_FORM } from "./syntax/aliasForm";
+import { AMEND_HEADER_FORM } from "./syntax/amendHeaderForm";
 import { BARE_GLUED_VALUES } from "./syntax/bareGluedValues";
 import { BUILTIN_TYPE_CONFLICT } from "./syntax/builtinTypeConflict";
 import { CUE_VARIANTS } from "./syntax/cueVariants";
@@ -61,6 +62,7 @@ import { PICTURE_SPEECH, SPEECH_MORPH } from "./tables/pictureSpeech";
 
 export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   ALIAS_FORM,
+  AMEND_HEADER_FORM,
   BARE_GLUED_VALUES,
   BUILTIN_TYPE_CONFLICT,
   CUE_VARIANTS,

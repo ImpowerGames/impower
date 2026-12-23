@@ -58,19 +58,6 @@ export function configKindAt(
   return null;
 }
 
-export function configDeclarationAt(
-  stack: readonly SyntaxNode[],
-  read: (from: number, to: number) => string,
-): { kind: ConfigDefineKind; node: SyntaxNode } | null {
-  for (const node of stack) {
-    if (node.name === "LuauDefine") {
-      const kind = configDefineKind(node, read);
-      return kind ? { kind, node } : null;
-    }
-  }
-  return null;
-}
-
 export function configDefineKind(
   define: SyntaxNodeLike,
   read: (from: number, to: number) => string,

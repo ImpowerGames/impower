@@ -51,6 +51,12 @@ override gadget { declare (tone) = "soft"; power = 2 }
 
 override gadget { cost(): number return 2 end }
 
+override gadget { cost():number return 2 end }
+
+override gadget { cost(); return 2 end }
+
+override animation { timing { duration = 2 } }
+
 override gadget. { power = 2 }
 
 override gadget.phone.size.deep {
@@ -64,12 +70,13 @@ function swap(override, replace)
 end
 
 scene start
-  replace the {lamp} with care
   replace layout after layout with care
-  replace layout after layout with {care}
   replace component hero a day
+  replace the well-known lamp
+  replace the lamp -- {care}
+  replace the {lamp} with care
+  replace the well-{care}
   replace the {lamp()} and the {lamp() and care}
   replace the {.5} and the {read == 1}
-  replace item {if amount == 1 then "a" else "b"}
   & replace = override
 end

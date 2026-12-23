@@ -543,39 +543,18 @@ variables:
   LUAU_DEFINE_WITHOUT_NAME_AHEAD: (?!{{WS}}*(?:{{LUAU_EXPRESSION_GOES_ON}}|[(\[]))
   LUAU_DEFINE_AHEAD: (?:{{LUAU_DECLARATION_NAME_AHEAD}}|{{LUAU_DEFINE_WITHOUT_NAME_AHEAD}})
   # lookaround: `override` and `replace` open `LuauDefine` only on a line that
-  # goes on as a header does: a dotted target at the line's end or before a
-  # `{`, or a kind, and any text a header cannot read, before a `{` that a
-  # body follows. The rivals are `LuauAccessPath`, which reads the word as a
-  # name (`replace = 2`, `override(x)`), and the story text rules, which read a
-  # line that begins with the word (`replace the {lamp}`). They cannot be
-  # ordered instead, for the reasons `LUAU_DECLARATION_NAME_AHEAD` gives. Its
-  # rule that the token after the word decides cannot hold here: both words
-  # are ordinary words of story text, so the token after them is a word in
-  # both readings, and only the first `{` and what it holds tell them apart
-  # (`LUAU_AMEND_BODY_START`).
-  LUAU_AMEND_TARGET_AHEAD: (?={{WS}}+{{LUAU_HEADER_COMMENTS}}?{{LUAU_IDENTIFIER}}(?:{{LUAU_AMEND_PATH_REST}}|{{LUAU_AMEND_TEXT_REST}}))
-  LUAU_AMEND_PATH_REST: (?:{{LUAU_DOTTED_NAME}}+{{WS}}*(?:{{LUAU_LINE_END_OR_COMMENT}}|[{]))
-  LUAU_AMEND_TEXT_REST: (?:[^{\r\n=(]*{{LUAU_AMEND_BODY_START}})
-  # lookaround: `LUAU_SINGLE_EQUALS` keeps `{x == 1}`, an interpolation of the
-  # story text, from being taken for a body whose first property is `x`. A
-  # body's `{` ends its line, closes at once, or holds a property, a block, a
-  # method, a separator or an element with its text, none of which an
-  # interpolation begins with.
-  LUAU_AMEND_BODY_START: (?:[{]{{WS}}*{{LUAU_AMEND_BODY_FIRST}})
-  LUAU_AMEND_BODY_FIRST: (?:{{LUAU_LINE_END_OR_COMMENT}}|[};,@]|{{LUAU_AMEND_DOTS}}|{{LUAU_AMEND_MEMBER_START}}|{{LUAU_AMEND_MODIFIED_MEMBER}}|{{LUAU_AMEND_METHOD_START}})
-  # lookaround: `LuauStoryTextInterpolation` reads `{.5}`, a number.
-  LUAU_AMEND_DOTS: (?:[.](?![0-9]))
-  LUAU_AMEND_MODIFIED_MEMBER: (?:{{LUAU_AMEND_MEMBER_WORD}}{{WS}}+{{LUAU_AMEND_MODIFIED_NAME}})
-  LUAU_AMEND_MEMBER_WORD: (?:{{LUAU_DECLARE_KEYWORDS}}|{{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}|function)
-  LUAU_AMEND_MODIFIED_NAME: (?:{{LUAU_IDENTIFIER}}|{{LUAU_AMEND_MEMBER_START}}|function{{LUAU_NAME_END}})
-  LUAU_AMEND_METHOD_START: (?:{{LUAU_IDENTIFIER}}{{WS}}*{{LUAU_AMEND_METHOD_PARAMETERS}}{{LUAU_AMEND_METHOD_REST}})
-  LUAU_AMEND_METHOD_PARAMETERS: (?:[(][^(){}\r\n]*(?:[(][^(){}\r\n]*[)][^(){}\r\n]*)*[)])
-  # lookaround: `LuauStoryTextInterpolation` reads `{cost() and 1}`, a call in an
-  # expression; a method goes on to its result type or its first statement.
-  LUAU_AMEND_METHOD_REST: (?:{{WS}}*[:]{{WS}}|{{WS}}+(?!(?:and|or){{LUAU_NAME_END}})[_\p{L}]|{{LUAU_AMEND_LINE_REST}})
-  LUAU_AMEND_MEMBER_START: (?:{{LUAU_AMEND_KEY}}{{LUAU_AMEND_VALUE_START}})
-  LUAU_AMEND_VALUE_START: (?:{{LUAU_DEFINE_KEY_GAP}}(?:{{LUAU_DEFINE_KEY_OPERATOR}}|[{"]))
-  LUAU_AMEND_KEY: (?:{{SPARKLE_HYPHEN_JOINED_ELEMENT_NAME}}|{{LUAU_DEFINE_NAME_OR_BRACKET_KEY}}|{{LUAU_DEFINE_KEYWORD_KEY}}|{{LUAU_DEFINE_LETTER_KEY}}|{{LUAU_DEFINE_PAREN_KEY}})
+  # goes on as a header does: a dotted target at the line's end, or a target
+  # and any text a header cannot read, before a `{`. The rivals are
+  # `LuauAccessPath`, which reads the word as a name (`replace = 2`,
+  # `override(x)`), and the story text rules, which read a line that begins
+  # with the word (`replace the lamp`). They cannot be ordered instead, for the
+  # reasons `LUAU_DECLARATION_NAME_AHEAD` gives. Its rule that the token after
+  # the word decides cannot hold here: both words are ordinary words of story
+  # text, so the token after them is a word in both readings, and only a dotted
+  # target or a `{` tells them apart.
+  LUAU_AMEND_TARGET_AHEAD: (?={{WS}}+{{LUAU_HEADER_COMMENTS}}?{{LUAU_IDENTIFIER}}(?:{{LUAU_DOTTED_NAME}}+{{LUAU_AMEND_LINE_REST}}|{{LUAU_AMEND_BODY_BRACE}}))
+  LUAU_AMEND_BODY_BRACE: (?:{{LUAU_AMEND_HEADER_TEXT}}*[-]?[{])
+  LUAU_AMEND_HEADER_TEXT: (?:[^{\r\n-]|[-][^{\r\n-]|{{LUAU_PLAIN_BLOCK_COMMENT}})
   LUAU_AMEND_LINE_REST: (?:{{WS}}*{{LUAU_LINE_END_OR_COMMENT}})
   # lookaround: as `LUAU_AMEND_TARGET_AHEAD`, before the word of a `layout`,
   # `screen` or `component` whose header follows; `LuauView`, `LuauScreen`
@@ -583,9 +562,9 @@ variables:
   # one only when nothing but its own words (`as`, `in` and their names) runs
   # to the line's end, so a line of story text that goes on in other words
   # (`replace component hero a day`) stays story text.
-  LUAU_AMEND_ELEMENTS_AHEAD: (?={{WS}}+(?:view|layout|screen|component){{WS}}+{{LUAU_HEADER_COMMENTS}}?{{LUAU_IDENTIFIER}}(?:{{LUAU_AMEND_HEADER_REST}}|[^{\r\n]*{{LUAU_AMEND_BODY_START}}))
+  LUAU_AMEND_ELEMENTS_AHEAD: (?={{WS}}+(?:view|layout|screen|component){{WS}}+{{LUAU_HEADER_COMMENTS}}?{{LUAU_IDENTIFIER}}(?:{{LUAU_AMEND_HEADER_REST}}|{{LUAU_AMEND_BODY_BRACE}}))
   LUAU_AMEND_HEADER_REST: (?:{{LUAU_AMEND_PARAMETERS}}?{{LUAU_AMEND_PLACE}}*{{LUAU_AMEND_HEADER_END}})
-  LUAU_AMEND_HEADER_END: (?:{{WS}}*[{]|{{LUAU_AMEND_LINE_REST}}|{{WS}}+a{{LUAU_AMEND_LINE_REST}})
+  LUAU_AMEND_HEADER_END: (?:{{LUAU_AMEND_LINE_REST}}|{{WS}}+a{{LUAU_AMEND_LINE_REST}})
   LUAU_AMEND_PARAMETERS: (?:{{WS}}*[(][^{()\r\n]*[)])
   LUAU_AMEND_PLACE: (?:{{WS}}+{{LUAU_AMEND_PLACE_WORD}}{{LUAU_AMEND_PLACE_NAME}}?)
   LUAU_AMEND_PLACE_WORD: (?:(?:as|in){{LUAU_NAME_END}})

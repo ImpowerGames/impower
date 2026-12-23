@@ -1,3 +1,4 @@
+import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import type { WrittenMorph } from "./morphInheritance";
 
 type Struct = Record<string, unknown>;
@@ -14,6 +15,7 @@ export interface DefinedMorph {
 export interface DefinedMorphs {
   byName: ReadonlyMap<string, DefinedMorph>;
   amended: ReadonlyMap<WrittenMorph, DefinedMorph>;
+  defaults?: Struct;
 }
 
 const amendedMorph = (target: DefinedMorph, morph: WrittenMorph, inherit: Inherit): DefinedMorph => {
@@ -39,11 +41,13 @@ export function definedMorphs(morphs: readonly WrittenMorph[], inherit: Inherit)
       unread: morph.unread,
     });
   }
+  let defaults: Struct | undefined;
   for (const morph of morphs) {
+    if (morph.name === KIND_DEFAULTS) defaults = defaults ? inherit(defaults, morph.own.struct) : morph.own.struct;
     const target = morph.amends && byName.get(morph.name);
     if (!target) continue;
     amended.set(morph, target);
     byName.set(morph.name, amendedMorph(target, morph, inherit));
   }
-  return { byName, amended };
+  return { byName, amended, ...(defaults ? { defaults } : {}) };
 }

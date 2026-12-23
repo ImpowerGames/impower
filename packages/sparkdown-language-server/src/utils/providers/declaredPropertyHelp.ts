@@ -92,7 +92,9 @@ export const writtenKeysAt = (
   let { fields } = readDefine(define.node, read);
   for (const segment of path) {
     const inner = fields.find((field) =>
-      field.kind === "item" ? segment === "0" : field.kind === "field" && field.key === segment,
+      field.kind === "item"
+        ? segment === "0" && field.value.span.from <= offset && offset <= field.value.span.to
+        : field.kind === "field" && field.key === segment,
     );
     if (!inner || inner.kind === "pending" || inner.value.kind !== "table") return [];
     ({ fields } = inner.value);
