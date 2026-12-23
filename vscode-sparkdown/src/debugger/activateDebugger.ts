@@ -30,6 +30,14 @@ export const activateDebugger = (
   SparkdownDebugManager.activate(context);
 
   context.subscriptions.push(
+    vscode.debug.onDidTerminateDebugSession((session) => {
+      if (session.type === "game") {
+        SparkdownPreviewGamePanelManager.instance.notifyEndedDebugSession();
+      }
+    }),
+  );
+
+  context.subscriptions.push(
     vscode.commands.registerCommand("sparkdown.runGame", () => {
       if (SparkdownPreviewGamePanelManager.instance.document) {
         SparkdownDebugManager.instance.syncCursorToExecution = true;
@@ -54,7 +62,7 @@ export const activateDebugger = (
     vscode.commands.registerCommand("sparkdown.debugGame", () => {
       if (SparkdownPreviewGamePanelManager.instance.document) {
         SparkdownDebugManager.instance.syncCursorToExecution = true;
-        vscode.debug.startDebugging(undefined, {
+        return vscode.debug.startDebugging(undefined, {
           type: "game",
           name: "Debug File",
           request: "launch",
@@ -65,6 +73,7 @@ export const activateDebugger = (
           stopOnEntry: true,
         });
       }
+      return false;
     }),
   );
 
@@ -349,6 +358,8 @@ class InlineDebugAdapterFactory
           get syncCursorToExecution() {
             return SparkdownDebugManager.instance.syncCursorToExecution;
           },
+          takeMessagesBeforeSession: () =>
+            SparkdownPreviewGamePanelManager.instance.takeMessagesBeforeSession(),
         },
       ),
     );
