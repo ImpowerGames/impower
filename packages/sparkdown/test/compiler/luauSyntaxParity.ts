@@ -172,13 +172,13 @@ function preSliceSyntax(text: string, tree: Tree, checks: readonly LuauUnitCheck
       const written = missingDo ? placeOf(missingDo.to) : documentPosition(unit, error.location.end);
       const end = syntaxErrorEnd(start, written, message, () => lineStartsOf().length);
       if (!missingDo && isSparkdownSyntax(end)) continue;
-      const inPureLuau = pureLuau || !!missingDo || inFunction(start) || (inCutIsland(start) && !inStoryStore(start));
+      const inPureLuau = pureLuau || inFunction(start) || (inCutIsland(start) && !inStoryStore(start));
       const stoppedAt = syntaxError?.pastChunkEnd;
       if (stoppedAt && (pureLuau || topLevelAt(start) === topLevelAt(documentPosition(unit, stoppedAt.begin)))) continue;
       if (!inPureLuau) {
         if (inStoryStore(start)) continue;
         if (!syntaxError?.malformed && MISSING_BLOCK_CLOSER.test(message)) continue;
-        const owned = syntaxError?.malformed || syntaxError?.unread || syntaxError?.ofString || inBacktickString(start);
+        const owned = missingDo || syntaxError?.malformed || syntaxError?.unread || syntaxError?.ofString || inBacktickString(start);
         if (!owned && !isCheckedLuauAt(tree.topNode, offsetOf(start), read)) continue;
       }
       const key = `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;
