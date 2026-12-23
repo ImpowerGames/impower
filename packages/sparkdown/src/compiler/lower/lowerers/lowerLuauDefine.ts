@@ -53,7 +53,6 @@ import {
 } from "../define/defineScalars";
 import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
 import { rangeOf } from "../luau/luauAst";
-import { reportStartupVarargs } from "../luau/startupVarargs";
 import type { CompiledBlock } from "../types";
 import { validateDefineStructure } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
@@ -255,11 +254,6 @@ export function lowerLuauDefine(
     structureErrors,
   );
   if (!nameNode) return {};
-  reportStartupVarargs(
-    "define",
-    properties.flatMap((prop) => (prop.value ? [prop.value.expr] : [])),
-    ctx,
-  );
 
   const nameIdentifier = identifierAt(nameNode, ctx);
   const kindNode = defineKindNode(nodeRef.node);

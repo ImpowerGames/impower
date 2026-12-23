@@ -1,4 +1,5 @@
 import { MALFORMED_NUMBER } from "../../syntax/literals";
+import { OUTSIDE_VARARG_MESSAGE } from "../../types/diagnosticTypes";
 import {
   AstAttr,
   AstAttrType,
@@ -448,7 +449,7 @@ function parseSimpleExpr(p: LuauParserState): AstExpr {
   if (p.is("...")) {
     p.next();
     if (p.currentFunction().vararg) return new AstExprVarargs(start);
-    return p.reportExprError(start, [], "Cannot use '...' outside of a vararg function");
+    return p.reportExprError(start, [], OUTSIDE_VARARG_MESSAGE);
   }
   if (p.is("{")) return parseTableConstructor(p);
   if (p.is("if")) return parseIfElseExpr(p);

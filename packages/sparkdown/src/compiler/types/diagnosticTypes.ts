@@ -1,6 +1,8 @@
 import type { RangeValue } from "@codemirror/state";
 import type { ErrorType, SourceMetadata } from "./Error";
 
+export const OUTSIDE_VARARG_MESSAGE = "Cannot use '...' outside of a vararg function";
+
 export const LOWERING_CODE = "lowering";
 export const VALIDATION_CODE = "validation";
 export const SYNTAX_ERROR_CODE = "SyntaxError";

@@ -86,8 +86,42 @@ describe("a `...` with no values to read", () => {
     ["in a function that takes `...`", "function f(...)\n  define character.kit {\n    name = ...\n  }\nend\n", "2:11-2:14"],
     ["in a table", "define character.kit {\n  name = {...}\n}\n", "1:10-1:13"],
     ["in a table in a table", "define kit {\n  foo = {a = {b = ...}}\n}\n", "1:18-1:21"],
+    ["in a block", "define kit {\n  foo {\n    a = ...\n  }\n}\n", "2:8-2:11"],
+    ["as an item of a block", "define kit {\n  foo {\n    ...\n  }\n}\n", "2:4-2:7"],
+    ["as an item of a block in a block", "define kit {\n  foo {\n    {\n      ...\n    }\n  }\n}\n", "3:6-3:9"],
+    ["as a computed key", "define kit {\n  [...] = 1\n}\n", "1:3-1:6"],
+    ["as the computed key of a block", "define kit {\n  [...] {\n    a = 1\n  }\n}\n", "1:3-1:6"],
   ])("a define property set to it %s gives one error on the `...`", (_name, source, range) => {
     expect(reports(source)).toEqual([[range, ERROR, DEFINE_VARARGS]]);
+  });
+
+  test("a line of story reading it in a scene that takes none is reported by Luau's error", () => {
+    expect(reports("scene start()\n  Say {...}.\n  -> other(...)\nend\nscene other(a)\n  Hi {a}.\nend\n")).toEqual([
+      ["1:7-1:10", ERROR, LUAU_VARARGS],
+      ["2:11-2:14", ERROR, LUAU_VARARGS],
+    ]);
+  });
+
+  test("a line of story reading it in a scene and a branch that take it reports nothing", () => {
+    expect(
+      reports("scene start()\n  -> two(1)\nend\nscene two(...)\n  Say {...}.\n  -> inner(2)\n  branch inner(x)\n    Say {...}.\n  end\nend\n"),
+    ).toEqual([]);
+  });
+
+  test("a Luau file reads its own arguments at its top level", () => {
+    const compiler = testCompiler();
+    const luau = "inmemory:///a.luau";
+    compiler.configure({
+      files: [
+        { uri: URI, type: "script", name: "main", ext: "sd", text: 'run "a.luau"\nscene start()\n  Hi.\nend\n', version: 1, languageId: "sparkdown" },
+        { uri: luau, type: "script", name: "a", ext: "luau", text: "local t = {...}\nfunction g() return ... end\nreturn t\n", version: 1, languageId: "luau" },
+      ],
+    });
+    const { program } = compiler.compile({ textDocument: { uri: URI } });
+    const found = Object.entries(program.diagnostics ?? {}).flatMap(([uri, list]) =>
+      list.filter((d) => diagnosticMessage(d) === LUAU_VARARGS).map((d) => [uri, d.range.start.line]),
+    );
+    expect(found).toEqual([[luau, 1]]);
   });
 
   test("a store holding a function that takes `...` reports nothing", () => {
