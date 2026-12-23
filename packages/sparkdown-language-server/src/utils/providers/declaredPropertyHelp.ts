@@ -6,7 +6,7 @@ import {
   isRecursiveType,
   knownDefinitionProperties,
 } from "@impower/sparkdown/src/compiler/validators";
-import { OWN_KEYWORD_KINDS } from "@impower/sparkdown/src/compiler/syntax/defineSyntax";
+import { OWN_KEYWORD_KINDS } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";

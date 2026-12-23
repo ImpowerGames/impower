@@ -15,8 +15,9 @@ import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../
 import { isRemovedUiSetting } from "../script/configUiScaling";
 import {
   hasFixedFields,
-  isIndex,
   isRecursiveType,
+  isWithin,
+  ITEM,
   knownDefinitionProperties,
   type KnownDefinitionProperties,
   knownProperty,
@@ -141,8 +142,7 @@ function redundantDeclare(
 }
 
 function blocksFrom(path: readonly string[], property: readonly string[]): string[] {
-  const inside = path.every((segment, at) => property[at] === segment);
-  return property.slice(inside ? path.length : 0, -1).map((segment) => (isIndex(segment) ? LIST_ITEM : segment));
+  return property.slice(isWithin(path, property) ? path.length : 0, -1).map((segment) => (segment === ITEM ? LIST_ITEM : segment));
 }
 
 function unknownProperty(

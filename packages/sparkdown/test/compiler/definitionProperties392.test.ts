@@ -433,6 +433,11 @@ describe("the built-in types", () => {
     expect(problems("define gadget {\n  parts = {}\n}\n\ndefine gadget.mine {\n  (parts) = { ... }\n}\n")).toContain(
       opened("`(parts)`", "(parts) { … }"),
     );
+    for (const key of ["my-parts", "(parts)", '["my parts"]', "parts"]) {
+      const mine = (table: string) => problems(`define gadget {\n  parts = {}\n}\n\ndefine gadget.mine {\n  ${key} = ${table}\n}\n`);
+      expect(mine("{ inner = { ... } }"), key).toContain(opened("`inner`", `${key} { inner { … } }`));
+      expect(mine("{ power, ... }"), key).toContain(opened(`\`${key}\``, `${key} { … }`));
+    }
   });
 
   test("a property known only in a block is suggested with its place", () => {
@@ -447,6 +452,11 @@ describe("the built-in types", () => {
     expect(problems(`${tool}define tool.mine {\n  blade {\n    size = 2\n  }\n}\n`)).toEqual([
       unknown("size", "tool `mine`", "parts { grip { size } }"),
     ]);
+    for (const key of ["grip", "gripp", "parts"]) {
+      expect(problems(`${tool}define tool.mine {\n  parts {\n    grip {\n      ${key} = 2\n    }\n  }\n}\n`)).toEqual([
+        unknown(key, "tool `mine`"),
+      ]);
+    }
   });
 
   test("a property known only at the top is not suggested in a block", () => {

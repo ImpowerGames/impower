@@ -211,6 +211,7 @@ export const scopeOf = (
 };
 
 const VARIABLE_DECL_SITE = nodeNameSet(["LuauVariableAssignment_begin", "LuauDefineBlockAssignment_begin"]);
+const UNNAMED_KEY_ASSIGNMENTS = nodeNameSet(["LuauBracketKeyAssignment", "LuauHyphenatedKeyAssignment"]);
 const PROPERTY_DEFINITION = nodeNameSet(["LuauPropertyDefinition"]);
 const PARAMETER_OWNER = nodeNameSet(["LuauFunctionDefinition", "LuauFunctionTypeDeclaration"]);
 
@@ -235,7 +236,9 @@ export const assignmentValues = valuesOf as <N extends SyntaxNodeLike>(property:
 
 export const propertyNameNode = ((property: LinkedNode): LinkedNode | null => {
   const content = findChildByName(property, "LuauPropertyDefinition_content");
-  if (content && findChildByName(content, "LuauBracketKeyAssignment")) return null;
+  for (let child = content?.firstChild; child; child = child.nextSibling) {
+    if (UNNAMED_KEY_ASSIGNMENTS.has(child.name)) return null;
+  }
   const blockKey = propertyKeyNode(property);
   if (blockKey && blockKey.name !== "LuauVariableName" && blockKey.name !== "LuauDefineKeywordKey") return null;
   const ownBegin = findChildByName(property, "LuauPropertyDefinition_begin");

@@ -49,7 +49,7 @@ const ownValue = (value: unknown, key: string): unknown =>
     ? (value as Record<string, unknown>)[key]
     : undefined;
 
-export const isIndex = (segment: string): boolean => segment !== "" && !Number.isNaN(Number(segment));
+const isIndex = (segment: string): boolean => segment !== "" && !Number.isNaN(Number(segment));
 
 const itemPath = (type: string, path: readonly string[]): readonly string[] =>
   type === "animation" && path[0] === KEYFRAMES && path[1] !== undefined && isKeyframePosition(path[1])
@@ -227,7 +227,10 @@ export interface PropertySuggestion {
   path?: readonly string[];
 }
 
-const ITEM = "0";
+export const ITEM = "0";
+
+export const isWithin = (block: readonly string[], path: readonly string[]): boolean =>
+  block.every((segment, at) => path[at] === segment);
 
 export const suggestedProperty = (
   read: ProjectReadView,
@@ -242,12 +245,12 @@ export const suggestedProperty = (
     const wanted = knownProperty(inItem, type, key)?.key ?? closeMatch(key, inItem.properties.map((property) => property.key));
     return wanted ? { key: wanted, path: [...path, ITEM, wanted] } : undefined;
   }
-  const paths = read.get(PROPERTY_PATHS, [type, name]).filter((path) => path.length > 1);
+  const paths = read.get(PROPERTY_PATHS, [type, name]).filter((place) => place.length > 1 && !isWithin(place, path));
   const placed = (wanted: string): PropertySuggestion | undefined => {
-    const found = paths.filter((path) => path.at(-1) === wanted);
+    const found = paths.filter((place) => place.at(-1) === wanted);
     return found.length === 1 ? { key: wanted, path: found[0]! } : undefined;
   };
   const here = closeMatch(key, known.properties.map((property) => property.key));
-  const elsewhere = closeMatch(key, new Set(paths.map((path) => path.at(-1)!)));
+  const elsewhere = closeMatch(key, new Set(paths.map((place) => place.at(-1)!)));
   return placed(key) ?? (here ? { key: here } : elsewhere ? placed(elsewhere) : undefined);
 };
