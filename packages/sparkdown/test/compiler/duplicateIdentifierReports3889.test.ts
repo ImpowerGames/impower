@@ -196,6 +196,8 @@ describe("two kinds of declaration share a name", () => {
     ["a label, a store and a const", "scene q\n  label X\n  Hi.\nend\nstore X = 1\nconst X = 2\n", [duplicate("7:6-7:7", "X", "label", 5), duplicate("8:6-8:7", "X", "store", 8)]],
     ["a branch, a store and a const", "scene q\n  -> X\n  branch X\n    Hi.\n  end\nend\nstore X = 1\nconst X = 2\n", [duplicate("9:6-9:7", "X", "branch", 6), duplicate("10:6-10:7", "X", "store", 10)]],
     ["a store, a label and a const", "store X = 1\nscene q\n  label X\n  Hi.\nend\nconst X = 2\n", [duplicate("5:8-5:9", "X", "store", 4), duplicate("8:6-8:7", "X", "store", 4)]],
+    ["a const, a branch and a scene", `const X = 1\nscene q\n  -> X\n  branch X\n    Hi.\n  end\nend\n${scene}`, [duplicate("6:9-6:10", "X", "const", 4), duplicate("10:6-10:7", "X", "const", 4)]],
+    ["a store, a label and a scene", `store X = 1\nscene q\n  label X\n  Hi.\nend\n${scene}`, [duplicate("5:8-5:9", "X", "store", 4), duplicate("8:6-8:7", "X", "store", 4)]],
     ["a label, then two scenes", `scene q\n  label X\n  Hi.\nend\n${scene}${scene}`, [duplicate("7:6-7:7", "X", "label", 5), duplicate("10:6-10:7", "X", "scene", 8)]],
   ])("%s: each later name reports once", (_name, text, expected) => {
     expect(compiled(`${START}${text}`).sort()).toEqual([...expected].sort());
