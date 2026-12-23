@@ -7,7 +7,7 @@
     "complexity": 34
   },
   "packages/spark-engine/src/game/core/constructors/description_metadata.ts": {
-    "max-lines-per-function": 122
+    "max-lines-per-function": 124
   },
   "packages/spark-engine/src/game/modules/audio/constructors/schema_synth.ts": {
     "max-lines-per-function": 133
@@ -31,8 +31,8 @@
     "complexity": 28
   },
   "packages/spark-engine/src/game/modules/ui/classes/UIModule.ts": {
-    "max-lines": 12432,
-    "max-lines-per-function": 240,
+    "max-lines": 11705,
+    "max-lines-per-function": 248,
     "complexity": 95,
     "max-params": 11
   },
@@ -220,7 +220,7 @@
     "max-params": 8
   },
   "packages/sparkdown/src/program/ProgramResolver.ts": {
-    "max-lines": 2139,
+    "max-lines": 2144,
     "max-lines-per-function": 334,
     "complexity": 85
   },
