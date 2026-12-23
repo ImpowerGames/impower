@@ -402,7 +402,7 @@ must be at the top level``. A top-level `const` takes one name and one value
 (``A `const` takes one name and one value``), its value must be a constant
 expression
 (``A const must be initialized to a constant expression``), a second `const`
-of its name with another value is an error (``Cannot redeclare const``), and
+of its name is an error on that second name (``Duplicate identifier``), and
 assigning to it, inside a function or out, is ``Cannot re-assign the const``.
 
 A `const` inside a function, at any depth of its blocks, is Luau's: a local
