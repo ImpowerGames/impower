@@ -68,11 +68,21 @@ async function tick(ms: number) {
   await frame();
 }
 
-async function start(source: string, css: string, frame: string) {
-  ({ game, ui } = await bootPlayer(source, css, frame, (booted) => {
+async function start(source: string, css: string, frame: string, replace = false) {
+  const connected = (booted: any) => {
     ui = booted;
     watchMotion();
-  }));
+  };
+  ({ game, ui } = await bootPlayer(
+    source,
+    css,
+    frame,
+    connected,
+    undefined,
+    undefined,
+    undefined,
+    replace ? { game, ui } : undefined,
+  ));
   for (let i = 0; i < 10 && !shown(); i += 1) {
     await tick(0);
   }

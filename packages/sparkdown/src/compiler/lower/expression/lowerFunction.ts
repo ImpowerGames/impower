@@ -39,6 +39,7 @@ import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   admitsNil,
+  bindingName,
   functionBindings,
   mayAnswerDeclaration,
   rootDeclarationAnswer,
@@ -194,7 +195,7 @@ export function reportReadingErrors(
 
 export function functionArguments(func: AstExprFunction): Argument[] {
   const args = func.args.map(({ name, annotation }) => {
-    const arg = new Argument(new Identifier(name), false, false);
+    const arg = new Argument(new Identifier(bindingName(name)), false, false);
     arg.admitsNil = admitsNil(annotation);
     return arg;
   });
