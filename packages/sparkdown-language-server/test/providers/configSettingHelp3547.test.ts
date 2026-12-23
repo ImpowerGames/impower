@@ -19,8 +19,8 @@ const config = {
 const SETTINGS: Record<string, Record<string, string>> = {
   ui: {
     styles_element_name: '"styles"',
-    views_element_name: '"views"',
-    views_initial: '{ "textbox" }',
+    layouts_element_name: '"layouts"',
+    layouts_initial: '{ "textbox" }',
     breakpoints: "{ xs = 600, sm = 960, md = 1152, lg = 1536, xl = 1920 }",
     scale_with_screen_size: "true",
     reference_resolution: "{ width = 1920, height = 1080 }",

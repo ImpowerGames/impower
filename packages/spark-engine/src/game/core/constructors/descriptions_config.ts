@@ -12,15 +12,15 @@ type SettingDescriptions<T> = { [K in keyof T]-?: SettingDescription<NonNullable
 
 const ui: SettingDescriptions<UIConfig> = {
   styles_element_name: { "": "Name of the element the game puts its styles in." },
-  views_element_name: { "": "Name of the element the game puts every view in." },
-  views_initial: { "": "Views and screens that are open when a run or a preview starts, besides `main`." },
+  layouts_element_name: { "": "Name of the element the game puts every layout in." },
+  layouts_initial: { "": "Layouts and screens that are open when a run or a preview starts, besides `main`." },
   breakpoints: {
     "": "Widths, in the same pixels as the styles, that `@screen_size(name)` blocks compare with. A block applies up to the width with its name.",
-    xs: { "": "Widest a view can be for `@screen_size(xs)` to apply." },
-    sm: { "": "Widest a view can be for `@screen_size(sm)` to apply." },
-    md: { "": "Widest a view can be for `@screen_size(md)` to apply." },
-    lg: { "": "Widest a view can be for `@screen_size(lg)` to apply." },
-    xl: { "": "Widest a view can be for `@screen_size(xl)` to apply." },
+    xs: { "": "Widest a layout can be for `@screen_size(xs)` to apply." },
+    sm: { "": "Widest a layout can be for `@screen_size(sm)` to apply." },
+    md: { "": "Widest a layout can be for `@screen_size(md)` to apply." },
+    lg: { "": "Widest a layout can be for `@screen_size(lg)` to apply." },
+    xl: { "": "Widest a layout can be for `@screen_size(xl)` to apply." },
   },
   scale_with_screen_size: {
     "": "Whether the whole UI is scaled to the screen, measured against `reference_resolution`. `false` keeps `1px` at one CSS pixel.",
@@ -39,7 +39,7 @@ const ui: SettingDescriptions<UIConfig> = {
   color_scheme: {
     "": 'Color scheme the game uses: `"light"`, `"dark"`, or `"system"` to follow the reader\'s device.',
   },
-  ending_transition: { "": "Transition the `ending` view opens with when the story ends with `fin`." },
+  ending_transition: { "": "Transition the `ending` layout opens with when the story ends with `fin`." },
 };
 
 const interpreter: SettingDescriptions<InterpreterConfig> = {
@@ -86,12 +86,12 @@ const assets: SettingDescriptions<AssetsConfig> = {
   },
   load_distance: { "": "Beats of a scene a `load` waits for. `0` means the whole scene." },
   beat_timeout: {
-    "": "Seconds a line may wait for its pictures and sounds before displaying anyway. A checkpoint restore and an opening view wait under the same limit. `0` means never time out.",
+    "": "Seconds a line may wait for its pictures and sounds before displaying anyway. A checkpoint restore and an opening layout wait under the same limit. `0` means never time out.",
   },
   load_timeout: { "": "Seconds a `load` may wait before giving up and continuing. `0` means never give up." },
-  loading_min: { "": "Fewest seconds the `loading` view stays up once a `load` opened it." },
+  loading_min: { "": "Fewest seconds the `loading` layout stays up once a `load` opened it." },
   loading_transition: {
-    "": "Transition that opens and closes the `loading` view when the `load` names none with `using`.",
+    "": "Transition that opens and closes the `loading` layout when the `load` names none with `using`.",
   },
 };
 
