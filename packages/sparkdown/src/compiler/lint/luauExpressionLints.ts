@@ -144,6 +144,7 @@ export function lintDuplicateConditions(root: AstNode, offsets: Offsets, out: Lu
   };
   const visitor = {
     visit(node: AstNode): boolean {
+      if (node instanceof AstType || node instanceof AstTypePack) return false;
       if (node instanceof AstStatIf) {
         if (!(node.elsebody instanceof AstStatIf)) return true;
         const conditions: AstExpr[] = [];
@@ -217,6 +218,7 @@ const BACKWARDS = "For loop should iterate backwards; did you forget to specify 
 export function lintForRanges(root: AstNode, offsets: Offsets, out: LuauLint[]): void {
   visitAst(root, {
     visit(node) {
+      if (node instanceof AstType || node instanceof AstTypePack) return false;
       if (!(node instanceof AstStatFor) || node.step) return true;
       const fc = constantOf(node.from);
       const tc = constantOf(node.to);

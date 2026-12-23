@@ -102,6 +102,7 @@ export function lintUnreachable(fn: AstExprFunction, offsets: Offsets, out: Luau
   };
   visitAst(fn, {
     visit(node) {
+      if (node instanceof AstType || node instanceof AstTypePack) return false;
       if (node instanceof AstExprFunction) travel(node.body);
       return true;
     },
@@ -380,6 +381,7 @@ export function lintPlaceholderReads(fn: AstExprFunction, offsets: Offsets, out:
   const isPlaceholder = (expr: AstExpr) => (expr instanceof AstExprLocal && expr.local.name === "_") || (expr instanceof AstExprGlobal && expr.name === "_"); // not a node name
   visitAst(fn, {
     visit(node) {
+      if (node instanceof AstType || node instanceof AstTypePack) return false;
       if (node instanceof AstStatAssign) {
         for (const target of node.vars) if (!isPlaceholder(target)) visitAst(target, this);
         for (const value of node.values) visitAst(value, this);
@@ -523,7 +525,7 @@ export function lintStatementLayout(root: AstNode, offsets: Offsets, out: LuauLi
   const complete = (stat: AstStat) => !errors.some((error) => stat.location.overlaps(error.location));
   visitAst(root, {
     visit(node) {
-      if (node instanceof AstStatError || node instanceof AstExprError) return false;
+      if (node instanceof AstType || node instanceof AstTypePack || node instanceof AstStatError || node instanceof AstExprError) return false;
       if (node instanceof AstExprFunction && !readToEnd(node)) return false;
       if (node instanceof AstStat && !(node instanceof AstStatBlock) && !complete(node)) return false;
       if (!(node instanceof AstStatBlock)) return true;
@@ -543,7 +545,7 @@ export function lintStatementLayout(root: AstNode, offsets: Offsets, out: LuauLi
   });
   const visitor = {
     visit(node: AstNode): boolean {
-      if (node instanceof AstStatError || node instanceof AstExprError) return false;
+      if (node instanceof AstType || node instanceof AstTypePack || node instanceof AstStatError || node instanceof AstExprError) return false;
       if (node instanceof AstExprFunction && !readToEnd(node)) return false;
       if (node instanceof AstStatBlock) {
         if (!node.hasEnd) return false;
