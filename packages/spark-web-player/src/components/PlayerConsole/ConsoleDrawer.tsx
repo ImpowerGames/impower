@@ -2,6 +2,10 @@ import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/ga
 import { GameToggledConsoleMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameToggledConsoleMessage";
 import { onProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import { DidChangeGameStateMessage } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
+import {
+  RuntimeDiagnosticsMessage,
+  type RuntimeDiagnosticsParams,
+} from "@impower/spark-editor-protocol/src/protocols/workspace/RuntimeDiagnosticsMessage";
 import { useEffect, useRef, useState } from "preact/hooks";
 import PlayerConsole from "./PlayerConsole";
 import {
@@ -10,9 +14,22 @@ import {
   type ConsoleEntry,
 } from "./consoleEntries";
 
+const routeEntries = ({ diagnostics }: RuntimeDiagnosticsParams): ConsoleEntry[] =>
+  Object.entries(diagnostics).flatMap(([uri, raised]) =>
+    raised.map(({ message, severity, range }) => ({
+      ...entryFromRuntimeError({
+        message: typeof message === "string" ? message : message.value,
+        type: severity ?? 1,
+        location: { uri, range },
+      }),
+      time: Date.now(),
+    })),
+  );
+
 export default function ConsoleDrawer() {
   const drawerRef = useRef<HTMLDivElement>(null);
   const runRef = useRef<number | null>(null);
+  const awaitsRouteRef = useRef(false);
   const [entries, setEntries] = useState<readonly ConsoleEntry[]>([]);
   const [open, setOpen] = useState(false);
 
@@ -27,8 +44,19 @@ export default function ConsoleDrawer() {
         ({ params }) => {
           if (params.run != null && params.run !== runRef.current) {
             runRef.current = params.run;
+            awaitsRouteRef.current = true;
             setEntries([]);
             setOpen(false);
+          }
+        },
+        player,
+      ),
+      onProtocolMessage(
+        RuntimeDiagnosticsMessage.type,
+        ({ params }) => {
+          if (awaitsRouteRef.current) {
+            awaitsRouteRef.current = false;
+            setEntries(routeEntries(params).slice(-CONSOLE_LIMIT));
           }
         },
         player,

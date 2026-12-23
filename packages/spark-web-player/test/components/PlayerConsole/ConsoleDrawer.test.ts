@@ -5,6 +5,7 @@ import { GameToggledConsoleMessage } from "@impower/spark-engine/src/game/core/c
 import { ErrorType } from "@impower/spark-engine/src/game/core/enums/ErrorType";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import { DidChangeGameStateMessage } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
+import { RuntimeDiagnosticsMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/RuntimeDiagnosticsMessage";
 import { afterEach, expect, it, vi } from "vitest";
 import SparkWebPlayer, { type SparkWebPlayerProps } from "../../../src/SparkWebPlayer";
 
@@ -52,6 +53,22 @@ const mount = (props: SparkWebPlayerProps = { consoleDrawer: true }) => {
         (button) => button.textContent === label,
       )!,
     run: (run: number) => send(DidChangeGameStateMessage.type.notification({ run } as any)),
+    diagnose: (message: string, line: number) =>
+      send(
+        RuntimeDiagnosticsMessage.type.notification({
+          program: { uri: "file:///local/main.sd", scripts: {} },
+          diagnostics: {
+            "file:///local/main.sd": [
+              {
+                message,
+                severity: 2,
+                source: "runtime",
+                range: { start: { line, character: 0 }, end: { line, character: 4 } },
+              },
+            ],
+          },
+        }),
+      ),
     raise: (type: ErrorType, message: string, line: number, state = "running") =>
       send(
         GameEncounteredRuntimeErrorMessage.type.notification({
@@ -116,6 +133,17 @@ it("starts each run hidden and empty, and lists nothing a preview raises", () =>
   p.toggle(true);
   expect(p.rows()).toEqual([]);
   expect(player!.querySelector(".swp-console-empty")!.textContent).toBe("No messages");
+});
+
+it("lists what the route to the run's first line raised, once, before what the run raises", () => {
+  const p = mount();
+  p.diagnose("Previewed", 1);
+  p.run(1);
+  p.diagnose("On the route", 2);
+  p.raise(ErrorType.Warning, "Gold is low", 3);
+  p.diagnose("Reported again", 2);
+  p.toggle(true);
+  expect(p.rows().map((row) => row[1])).toEqual(["On the route", "Gold is low"]);
 });
 
 it("keeps a key pressed in the drawer from the game, which hears keys on the window", () => {
