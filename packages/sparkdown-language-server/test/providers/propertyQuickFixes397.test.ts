@@ -261,9 +261,9 @@ describe("in an `override` or a `replace`", () => {
     const targets = (text: string) =>
       (compile(text).diagnostics?.[MAIN] ?? []).filter(({ code }) => code === "amend-target");
     const textOf = (written: string) => `${MINE}component card {\n  stage\n}\n\n${written} {\n}\n`;
-    const [diagnostic, ...others] = targets(textOf(header));
-    expect(others).toEqual([]);
-    expect(fixes(textOf(header), diagnostic!)).toEqual([quickfix(`Use ${name} instead`, true, textOf(right))]);
+    const found = targets(textOf(header));
+    expect(found).toHaveLength(1);
+    expect(fixes(textOf(header), found[0]!)).toEqual([quickfix(`Use ${name} instead`, true, textOf(right))]);
     expect(targets(textOf(right))).toEqual([]);
   });
 });
