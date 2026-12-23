@@ -136,7 +136,6 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
     ],
     ["with no `}`", 'layout hud {\n  text "Hi"\n', "This layout is missing its closing `}`"],
     ["as a define's kind", "define layout.box {\n  color = 1\n}\n", "A layout is declared with its own keyword: `layout NAME { … }`."],
-    ["as the kind of a define with no name", "define layout {\n  color = 1\n}\n", "A layout is declared with its own keyword: `layout NAME { … }`."],
     ["that `[[open]]` cannot find", "scene start\n  [[open attic]]\n  Hi.\nend\n", "Cannot find layout named `attic`"],
     [
       "that `[[navigate]]` cannot find",
@@ -188,6 +187,7 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
     const message = expect.stringMatching(`^A ${word} is declared with its own keyword`);
     const scene = "\n\nscene start\n  Hi.\nend\n";
     expect(messages(`define ${word}.box {\n  color = 1\n}${scene}`)).toEqual([message]);
+    expect(messages(`define ${word} {\n  color = 1\n}${scene}`)).toEqual([message]);
     expect(messages(`define box as ${word} {\n  color = 1\n}${scene}`).join("\n")).not.toContain("Cannot find type");
   });
 
