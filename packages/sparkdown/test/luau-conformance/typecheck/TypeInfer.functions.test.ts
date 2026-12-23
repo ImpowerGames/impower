@@ -2174,6 +2174,7 @@ _ = _
   {
     name: "fuzzer_bug_missing_follow_causes_assertion",
     fixture: "Fixture",
+    malformed: "`if _ then \"\"` has no else",
     source: `
 local _ = ({_=function()
 return _
@@ -2262,6 +2263,7 @@ return _
   {
     name: "fuzzer_normalizer_out_of_resources",
     fixture: "BuiltinsFixture",
+    malformed: "the fuzzer's `Module 'l0':` header is not Luau, and `if _ then _ elseif _ then _` has no else",
     source: `
  Module 'l0':
 local _ = true,...,_
@@ -2520,6 +2522,7 @@ local u,v = id(3), id(id(44))
     name: "function_calls_should_not_crash",
     fixture: "BuiltinsFixture",
     flags: { DebugLuauForceOldSolver: false },
+    malformed: "statements follow the `return` that ends its block",
     source: `
         return {
             StartAPI = function()
@@ -3547,7 +3550,6 @@ a.create()
     skip: {
       notApplicable: "uses `export local`, which is off by default in Luau, behind the LuauExportValueSyntax flag",
     },
-    malformed: "`export local` is off by default in Luau, behind the LuauExportValueSyntax flag",
     source: `
         function abs(a: number): number
             return if a < 0 then -a else a
@@ -3574,7 +3576,6 @@ a.create()
     skip: {
       notApplicable: "uses `export function`, which is off by default in Luau, behind the LuauExportValueSyntax flag",
     },
-    malformed: "`export function` is off by default in Luau, behind the LuauExportValueSyntax flag",
     source: `
         export function id(x)
             return x
@@ -3593,7 +3594,6 @@ a.create()
     skip: {
       notApplicable: "uses `export function`, which is off by default in Luau, behind the LuauExportValueSyntax flag",
     },
-    malformed: "`export function` is off by default in Luau, behind the LuauExportValueSyntax flag",
     source: `
         function abs(a: number): number
             return if a < 0 then -a else a
@@ -3628,7 +3628,6 @@ a.create()
     skip: {
       notApplicable: "uses `export function`, which is off by default in Luau, behind the LuauExportValueSyntax flag",
     },
-    malformed: "`export function` is off by default in Luau, behind the LuauExportValueSyntax flag",
     source: `
         function abs(a: number)
             return if a < 0 then -a else a
@@ -3662,7 +3661,6 @@ a.create()
     skip: {
       notApplicable: "uses `export function`, which is off by default in Luau, behind the LuauExportValueSyntax flag",
     },
-    malformed: "`export function` is off by default in Luau, behind the LuauExportValueSyntax flag",
     source: `
         function abs(a: number): number
             return if a < 0 then -a else a
@@ -3694,7 +3692,6 @@ a.create()
     skip: {
       notApplicable: "uses `export function`, which is off by default in Luau, behind the LuauExportValueSyntax flag",
     },
-    malformed: "`export function` is off by default in Luau, behind the LuauExportValueSyntax flag",
     source: `
         export function sum(a, ...): number
             if a == nil then
@@ -3729,7 +3726,6 @@ a.create()
     skip: {
       notApplicable: "uses `export function`, which is off by default in Luau, behind the LuauExportValueSyntax flag",
     },
-    malformed: "`export function` is off by default in Luau, behind the LuauExportValueSyntax flag",
     source: `
         local abs: (number) -> number = function(a: number)
             return if a < 0 then -a else a

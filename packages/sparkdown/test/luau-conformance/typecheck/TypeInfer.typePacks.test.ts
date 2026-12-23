@@ -746,6 +746,7 @@ local d: Y<number, string, ...boolean, ...() -> ()>
   {
     name: "type_alias_default_type_errors5",
     fixture: "Fixture",
+    malformed: "the type parameter `V` has no default, after one that has",
     source: `
         type Y<T, U = T, V> = { a: T }
         local a: Y<number>
@@ -755,6 +756,7 @@ local d: Y<number, string, ...boolean, ...() -> ()>
   {
     name: "type_alias_default_type_errors6",
     fixture: "Fixture",
+    malformed: "the type pack `V...` has no default, after one that has",
     source: `
         type Y<T..., U... = T..., V...> = { a: T }
         local a: Y<...number>
