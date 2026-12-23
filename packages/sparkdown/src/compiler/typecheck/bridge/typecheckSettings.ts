@@ -1,7 +1,7 @@
 import type { Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { TYPECHECK_MODE_NAMES } from "../../types/typecheckModes";
-import { defineMemberContent, defineKindNode } from "../../syntax/defineSyntax";
+import { defineMemberContent, defineKindNode, propertyAssignment } from "../../syntax/defineSyntax";
 
 export interface TypecheckSetting {
   value: string;
@@ -64,7 +64,7 @@ export function configTypecheckSetting(tree: Tree, read: Read): TypecheckSetting
     for (let property = members?.firstChild ?? null; property; property = property.nextSibling) {
       if (property.name !== "LuauPropertyDefinition") continue;
       const variable = descendant(property, "LuauVariableName");
-      const assignment = descendant(property, "LuauAssignmentOperation");
+      const assignment = propertyAssignment(property);
       if (!variable || !assignment || read(variable.from, variable.to) !== "mode") continue;
       const operator = descendant(assignment, "LuauAssignmentOperator");
       return trimmed(read, operator ? operator.to : assignment.from, assignment.to);

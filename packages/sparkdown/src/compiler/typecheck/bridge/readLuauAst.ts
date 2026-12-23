@@ -25,6 +25,7 @@ import {
   LuauDocumentCache,
 } from "./luauDocumentCache";
 import {
+  appendAll,
   findDescendant,
   hasInterpolation,
   isFinished,
@@ -185,6 +186,16 @@ export function readLuauExpression(
   const last = list[list.length - 1];
   if (tokenizer.tokens.length === 0 && last) tokenizer.synthetic("eof", "", last.to);
   return parseLoneTokens(tokenizer, documentText, index);
+}
+
+export function isWholeLuauType(annotation: SyntaxNodeLike, documentText: string, index: LineIndex): boolean {
+  const tokenizer = new LuauTokenizer(documentText, index);
+  tokenizer.synthetic("keyword", "nil", annotation.from);
+  tokenizer.synthetic("symbol", "::", annotation.from);
+  const type = new LuauTokenizer(documentText, index);
+  type.read(annotation);
+  appendAll(tokenizer.tokens, type.tokens.slice(1));
+  return parseLoneTokens(tokenizer, documentText, index).errors.length === 0;
 }
 
 export function lexLuauDocumentForTesting(documentText: string): readonly { kind: string; text: string; from: number; to: number }[] {

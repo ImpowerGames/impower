@@ -31,6 +31,10 @@ describe("type names complete after `:` in a definition (I-411)", () => {
     ["after an open mark", "  stats {\n    ...: @1\n  }"],
     ["in a block on one line", "  stats { hp: @1 }"],
     ["in a nested block", "  stats {\n    hp: @1\n  }"],
+    ["after an escaped quote", '  mood: "\\"" | @1'],
+    ["after a comment", "  mood: --[[how]] @1"],
+    ["after a comment that holds a quote", '  mood --[["]]: @1'],
+    ["after a type in brackets that holds a quote", `  mood: { "it's" } | @1`],
   ])("%s", (_, body) => {
     expect(typesIn(body)).toEqual(TYPES);
   });
@@ -48,6 +52,9 @@ describe("type names complete after `:` in a definition (I-411)", () => {
     ["in a quoted type", '  mood: "ca@1"'],
     ["in a comment", "  -- mood: @1"],
     ["after a cast", "  mood = hp :: @1"],
+    ["after two colons", "  mood:: @1"],
+    ["in a comment after the colon", "  mood: -- @1"],
+    ["in a block comment still open", "  mood: --[[ @1"],
     ["in a method", "  function greet(name: @1)\n  end"],
   ])("not %s", (_, body) => {
     expect(inHero(body)).not.toContain("Mood");

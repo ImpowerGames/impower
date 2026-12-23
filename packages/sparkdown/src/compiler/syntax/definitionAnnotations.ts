@@ -1,26 +1,17 @@
 import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findChildByName } from "./cstTraversal";
-import { defineHeader, defineKindNode, defineMemberContent, OWN_KEYWORD_KINDS } from "./defineSyntax";
-import { nodeNameSet } from "./ruleNames";
-
-const ANNOTATION = "LuauTypeAnnotationOperation";
-
-const KEY_HOLDERS: ReadonlySet<string> = nodeNameSet(["LuauVariableAssignment", "LuauVariableAssignment_content"]);
+import {
+  ANNOTATION,
+  defineHeader,
+  defineKindNode,
+  defineMemberContent,
+  OWN_KEYWORD_KINDS,
+  propertyAnnotation,
+  propertyAssignment,
+} from "./defineSyntax";
 
 const DEFINE_OPEN_TYPE = "LuauDefineOpenType";
-
-export const propertyAnnotation = ((property: LinkedNode): LinkedNode | null => {
-  let content = findChildByName(property, "LuauPropertyDefinition_content");
-  for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
-    if (child.name === ANNOTATION) return child;
-    if (!KEY_HOLDERS.has(child.name)) continue;
-    content = findChildByName(child, `${child.name}_content`);
-    const annotation = content && findChildByName(content, ANNOTATION);
-    if (annotation) return annotation;
-  }
-  return null;
-}) as <N extends SyntaxNodeLike>(property: N) => NodeOf<N> | null;
 
 export const levelOpenAnnotation = ((level: LinkedNode): LinkedNode | null => {
   const open = findChildByName(level, DEFINE_OPEN_TYPE);
@@ -71,11 +62,14 @@ export function definitionAnnotations<N extends SyntaxNodeLike>(define: N): Node
 
 export const unvaluedAnnotation = ((property: LinkedNode): LinkedNode | null => {
   const annotation = property.name === "LuauPropertyDefinition" ? propertyAnnotation(property) : null;
-  return annotation && !propertyBlock(property) && !getDescendent("LuauAssignmentOperation", property) ? annotation : null;
+  return annotation && !propertyBlock(property) && !propertyAssignment(property) ? annotation : null;
 }) as <N extends SyntaxNodeLike>(property: N) => NodeOf<N> | null;
 
 export const openMissingType = ((mark: LinkedNode): LinkedNode | null =>
   getDescendent("LuauDefineOpenMissingType", lastOpenNode(mark)) ?? null) as <N extends SyntaxNodeLike>(mark: N) => NodeOf<N> | null;
+
+export const unfinishedTypeOperator = ((node: LinkedNode): LinkedNode | null =>
+  getDescendent("LuauDefineLastTypeOperator", node) ?? null) as <N extends SyntaxNodeLike>(node: N) => NodeOf<N> | null;
 
 export function untypedDefinitionKind(
   define: SyntaxNodeLike,

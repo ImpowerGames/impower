@@ -2,37 +2,36 @@ import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/typ
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { propertyNameNode } from "../../syntax/declarations";
-import { defineMemberContent, isDefineMember, parenKeyText, propertyKeyNode } from "../../syntax/defineSyntax";
+import {
+  defineMemberContent,
+  endsPropertyValue,
+  parenKeyText,
+  propertyAnnotation,
+  propertyAssignment,
+  propertyKeyNode,
+  VALUE_ENDS,
+} from "../../syntax/defineSyntax";
 import {
   blockLevel,
   definitionAnnotations,
   levelOpenAnnotation,
-  propertyAnnotation,
   propertyBlock,
   untypedDefinitionKind,
   unvaluedAnnotation,
 } from "../../syntax/definitionAnnotations";
 import { containerValueNodes } from "../../syntax/luauTreeHelpers";
-import { nodeNameSet } from "../../syntax/ruleNames";
 import { LuauTokenizer } from "./LuauTokenizer";
 import { appendAll, isNeutral, type LineIndex } from "./luauLexUtils";
 import type { LuauDocumentCache } from "./luauDocumentCache";
-import { readLuauExpression } from "./readLuauAst";
-
-const VALUE_ENDS: ReadonlySet<string> = nodeNameSet([
-  "LuauDefineOpenMark",
-  "LuauDefineOpenType",
-  "LuauDefineBlock",
-  "LuauCommaSeparator",
-  "LuauSemicolonSeparator",
-]);
+import type { LuauSyntaxError, Token } from "./luauReadTypes";
+import { isWholeLuauType, readLuauExpression } from "./readLuauAst";
 
 const LOCAL_NAME = "_";
 
 function siblingValues(first: SyntaxNodeLike | null, endsAtLine: boolean): SyntaxNodeLike[] {
   const nodes: SyntaxNodeLike[] = [];
   for (let node = first; node; node = node.nextSibling) {
-    if (VALUE_ENDS.has(node.name) || isDefineMember(node) || (endsAtLine && node.name === "Newline")) break;
+    if (endsPropertyValue(node) || (endsAtLine && node.name === "Newline")) break;
     nodes.push(node);
   }
   return nodes;
@@ -41,11 +40,29 @@ function siblingValues(first: SyntaxNodeLike | null, endsAtLine: boolean): Synta
 export interface DefinitionTokensRead {
   tokenizer: LuauTokenizer;
   isSelfContained: boolean;
+  brokenTypes: readonly BrokenType[];
+}
+
+interface BrokenType {
+  first: Token;
+  last: Token;
+}
+
+export function withOneErrorPerType(errors: LuauSyntaxError[], brokenTypes: readonly BrokenType[]): LuauSyntaxError[] {
+  const reported = new Set<BrokenType>();
+  return errors.filter(({ location: { begin } }) => {
+    const broken = brokenTypes.find(({ first, last }) => begin.ge(first.location.begin) && last.location.end.ge(begin));
+    if (!broken) return true;
+    if (reported.has(broken)) return false;
+    reported.add(broken);
+    return true;
+  });
 }
 
 class DefinitionTokens {
   private readonly out: LuauTokenizer;
   private isSelfContained = true;
+  private readonly brokenTypes: BrokenType[] = [];
 
   constructor(
     private readonly define: SyntaxNodeLike,
@@ -60,13 +77,14 @@ class DefinitionTokens {
   read(): DefinitionTokensRead | undefined {
     this.level(defineMemberContent(this.define));
     if (this.out.tokens.length === 0) return undefined;
-    return { tokenizer: this.out, isSelfContained: this.isSelfContained };
+    return { tokenizer: this.out, isSelfContained: this.isSelfContained, brokenTypes: this.brokenTypes };
   }
 
   private level(level: SyntaxNodeLike | null): void {
     if (!level) return;
-    const openType = levelOpenAnnotation(level);
-    if (openType) this.typeAlone(openType);
+    const written = levelOpenAnnotation(level);
+    if (written) this.typeAlone(written);
+    const openType = written && this.isWhole(written) ? written : null;
     for (let child = level.firstChild; child; child = child.nextSibling) {
       if (child.name === "LuauPropertyDefinition") this.property(child, openType);
       else if (child.name === "LuauDefineBlock") this.level(blockLevel(child));
@@ -78,7 +96,9 @@ class DefinitionTokens {
     const block = propertyBlock(property);
     const own = propertyAnnotation(property);
     const annotation = own ?? openType;
-    if (annotation) {
+    if (own && !this.isWhole(own)) {
+      this.typeAlone(own, property);
+    } else if (annotation) {
       const mark = this.out.tokens.length;
       this.beginLocal(property, annotation);
       const read = block ? this.table(block) : this.assignedValue(property);
@@ -101,21 +121,32 @@ class DefinitionTokens {
     this.out.push("name", key.from, key.to);
     this.out.tokens.at(-1)!.text = LOCAL_NAME;
     this.type(annotation);
-    const assignment = this.assignmentOf(property);
+    this.equals(property);
+  }
+
+  private equals(property: SyntaxNodeLike | undefined): void {
+    const assignment = property && this.assignmentOf(property);
     const equals = assignment ? this.text.indexOf("=", assignment.from) : -1;
     if (assignment && equals >= 0 && equals < assignment.to) this.out.push("symbol", equals, equals + 1);
     else this.out.synthetic("symbol", "=", this.out.tokens.at(-1)!.to);
   }
 
-  private typeAlone(annotation: SyntaxNodeLike): void {
+  private isWhole(annotation: SyntaxNodeLike): boolean {
+    return isWholeLuauType(annotation, this.text, this.index);
+  }
+
+  private typeAlone(annotation: SyntaxNodeLike, property?: SyntaxNodeLike): void {
+    const start = this.out.tokens.length;
     this.out.synthetic("keyword", "do", annotation.from);
     this.out.synthetic("keyword", "local", annotation.from);
     this.out.synthetic("name", LOCAL_NAME, annotation.from);
     this.type(annotation);
+    this.equals(property);
     const at = this.out.tokens.at(-1)!.to;
-    for (const [kind, text] of [["symbol", "="], ["keyword", "nil"], ["symbol", "::"], ["name", "any"], ["keyword", "end"]] as const) {
+    for (const [kind, text] of [["keyword", "nil"], ["symbol", "::"], ["name", "any"], ["keyword", "end"]] as const) {
       this.out.synthetic(kind, text, at);
     }
+    if (!this.isWhole(annotation)) this.brokenTypes.push({ first: this.out.tokens[start]!, last: this.out.tokens.at(-1)! });
   }
 
   private type(annotation: SyntaxNodeLike, colon = true): void {
@@ -134,9 +165,7 @@ class DefinitionTokens {
   }
 
   private assignmentOf(property: SyntaxNodeLike): SyntaxNodeLike | null {
-    const content = findChildByName(property, "LuauPropertyDefinition_content");
-    if (!content || propertyBlock(property)) return null;
-    return getDescendent("LuauAssignmentOperation", content) ?? null;
+    return propertyBlock(property) ? null : propertyAssignment(property);
   }
 
   private assignedValue(property: SyntaxNodeLike): boolean {
@@ -190,7 +219,7 @@ class DefinitionTokens {
     const block = propertyBlock(property);
     if (block) return this.table(block);
     const annotation = propertyAnnotation(property);
-    if (!annotation) return this.assignedValue(property);
+    if (!annotation || !this.isWhole(annotation)) return this.assignedValue(property);
     this.symbols(property.from, "(", "(");
     if (!this.assignedValue(property)) return false;
     const { to } = this.out.tokens.at(-1)!;

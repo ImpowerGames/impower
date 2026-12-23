@@ -31,7 +31,7 @@ import type {
   Token,
   TreeNodeRef,
 } from "./luauReadTypes";
-import { readDefinitionTokens } from "./readDefinitionTokens";
+import { readDefinitionTokens, withOneErrorPerType } from "./readDefinitionTokens";
 import { parseChunk, readsAsParameterList } from "./readLuauStatements";
 
 const COMMENT_NODE = /^Luau(?!(?:SparkdownExplicit)?TargetTypeCastAfterComment$)\w*Comment$/;
@@ -338,19 +338,22 @@ function readDefinitionUnits(
   const kept = new Map<string, KeptDefinition>();
   for (const define of defines) {
     const line = index.lineAt(define.from);
-    const text = documentText.slice(index.starts[line], index.starts[index.lineAt(define.to) + 1]);
-    const before = options.unitLines && !kept.has(text) ? cache?.definitions.get(text) : undefined;
+    const lineStart = index.starts[line]!;
+    const lines = documentText.slice(lineStart, index.starts[index.lineAt(define.to) + 1]);
+    const key = `${define.from - lineStart} ${define.to - lineStart} ${lines}`;
+    const before = options.unitLines && !kept.has(key) ? cache?.definitions.get(key) : undefined;
     if (before) {
       const unit = movedUnit(before.unit, line - before.line, define.from - before.from);
-      kept.set(text, { unit, line, from: define.from });
+      kept.set(key, { unit, line, from: define.from });
       units.push(unit);
       continue;
     }
     const read = readDefinitionTokens(define, documentText, index, cache);
     if (!read) continue;
     const unit = readUnit("definition", read.tokenizer, [ref(define)], 1, new Position(line, 0), options);
+    unit.errors = withOneErrorPerType(unit.errors, read.brokenTypes);
     units.push(unit);
-    if (read.isSelfContained && unit.errors.length === 0) kept.set(text, { unit, line, from: define.from });
+    if (read.isSelfContained && unit.errors.length === 0) kept.set(key, { unit, line, from: define.from });
   }
   if (cache && options.unitLines) cache.definitions = kept;
   return units;

@@ -1,5 +1,6 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { untypedDefinitionKind } from "@impower/sparkdown/src/compiler/syntax";
+import { untypedDefinitionKind, withBlankSpan } from "@impower/sparkdown/src/compiler/syntax";
+import { readLuauTrivia } from "@impower/sparkdown/src/compiler/typecheck";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { type CompletionItem, CompletionItemKind } from "vscode-languageserver";
 import { stringPartAt } from "./defineValueAt";
@@ -9,46 +10,40 @@ const ANNOTATED = /^\s*(?:(?:[A-Za-z]+\s+)*(?:[\p{L}_][\p{L}\p{N}_-]*|\[[^\]]*\]
 
 const TYPE_STARTS = /(?:^|[|&<({[,:]|->)\s*(?:[A-Za-z_]\w*)?$/;
 
-const OPENERS = "({<[";
-const CLOSERS = ")}>]";
-const QUOTES = "\"'`";
+const OPENERS = new Set(["(", "{", "<", "["]);
+const CLOSERS = new Set([")", "}", ">", "]"]);
+const FIELD_BREAKS = new Set(["{", "}", ",", ";"]);
 
 export function typeBeforeCursor(line: string): { type: string; namesKey: boolean } | undefined {
+  const { tokens, comments } = readLuauTrivia(line, 0, line.length);
+  if (comments.some(({ from, to, line: toLineEnd }) => toLineEnd || !/\]=*\]\s*$/.test(line.slice(from, to)))) return undefined;
+  const code = comments.reduce((text, { from, to }) => withBlankSpan(text, from, to), line);
   let entryFrom = 0;
   let typeFrom = -1;
   let valueDepth = 0;
   let open: string[] = [];
-  for (let at = 0; at < line.length; at++) {
-    const char = line[at]!;
-    if (QUOTES.includes(char)) {
-      const close = line.indexOf(char, at + 1);
-      if (close < 0) return undefined;
-      at = close;
-    } else if (line.startsWith("--", at)) {
-      return undefined;
-    } else if (line.startsWith("->", at)) {
-      at += 1;
-    } else if (typeFrom >= 0 && OPENERS.includes(char)) {
-      open.push(char);
+  for (const { from, to, text } of tokens) {
+    if (typeFrom >= 0 && OPENERS.has(text)) {
+      open.push(text);
     } else if (typeFrom >= 0 && open.length > 0) {
-      if (CLOSERS.includes(char)) open.pop();
+      if (CLOSERS.has(text)) open.pop();
     } else if (valueDepth > 0) {
-      if (char === "{") valueDepth += 1;
-      else if (char === "}") valueDepth -= 1;
-    } else if (char === "{" && line.slice(entryFrom, at).includes("=")) {
+      if (text === "{") valueDepth += 1;
+      else if (text === "}") valueDepth -= 1;
+    } else if (text === "{" && code.slice(entryFrom, from).includes("=")) {
       valueDepth = 1;
-    } else if ("{},;".includes(char)) {
-      entryFrom = at + 1;
+    } else if (FIELD_BREAKS.has(text)) {
+      entryFrom = to;
       typeFrom = -1;
-    } else if (char === "=") {
+    } else if (text === "=") {
       typeFrom = -1;
-    } else if (char === ":" && typeFrom < 0 && ANNOTATED.test(line.slice(entryFrom, at))) {
-      typeFrom = at + 1;
+    } else if (text === ":" && typeFrom < 0 && ANNOTATED.test(code.slice(entryFrom, from))) {
+      typeFrom = to;
       open = [];
     }
   }
   if (typeFrom < 0) return undefined;
-  const type = line.slice(typeFrom);
+  const type = code.slice(typeFrom);
   return { type, namesKey: open.at(-1) === "{" && /[,;]\s*\w*$/.test(type) };
 }
 

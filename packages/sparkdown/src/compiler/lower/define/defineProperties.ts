@@ -11,9 +11,9 @@ import { findChildByName } from "../../syntax/cstTraversal";
 import { propertyNameNode } from "../../syntax/declarations";
 import {
   lastOpenNode,
-  propertyAnnotation,
   untypedDefinitionKind,
   openMissingType,
+  unfinishedTypeOperator,
   unvaluedAnnotation,
   withBlankSpan,
 } from "../../syntax/definitionAnnotations";
@@ -25,6 +25,7 @@ import {
   isDefineMember,
   nestedBlocks,
   parenKeyText,
+  propertyAnnotation,
   propertyKeyNode,
   readsDefineProperty,
   readsDefineStatement,
@@ -115,11 +116,22 @@ function loneType(annotation: SyntaxNode, ctx: LowerContext): { text: string; to
 
 function endsAtColon(property: SyntaxNode, ctx: LowerContext): boolean {
   const colon = getDescendent("LuauStructInvalidColon", property);
-  return !!colon && ctx.read(colon.to, property.to).trim() === "";
+  return !!colon && !nextLuauToken(0, ctx.read(colon.to, property.to));
+}
+
+function reportUnfinishedType(node: SyntaxNode, ctx: LowerContext): boolean {
+  const operator = unfinishedTypeOperator(node);
+  if (!operator) return false;
+  ctx.diagnostics?.push({
+    message: `Expected a type after \`${ctx.read(operator.from, operator.to)}\`.`,
+    severity: ErrorType.Error,
+    source: makeSource(operator.from, operator.to, ctx),
+  });
+  return true;
 }
 
 export function reportUnvaluedProperty(property: SyntaxNode, ctx: LowerContext): boolean {
-  if (endsAtColon(property, ctx)) return true;
+  if (endsAtColon(property, ctx) || reportUnfinishedType(property, ctx)) return true;
   const annotation = unvaluedAnnotation(property);
   if (!annotation) return false;
   const before = ctx.read(property.from, annotation.from);
@@ -142,6 +154,7 @@ export function reportAfterOpenMark(mark: SyntaxNode, ctx: LowerContext): Syntax
   const report = (message: string, from: number, to: number) =>
     ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, to, ctx) });
   const last = lastOpenNode(mark);
+  if (reportUnfinishedType(last, ctx)) return last;
   const missing = openMissingType(mark);
   if (missing) report("Expected a type after `...:`, as in `...: number`.", mark.from, missing.to);
   const after = last === mark ? null : lineTextSpan(last.to, mark.parent?.to ?? last.to, ctx);

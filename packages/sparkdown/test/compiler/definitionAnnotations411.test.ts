@@ -64,6 +64,8 @@ describe("an annotated property checks its default (I-411)", () => {
     ["a name outside ASCII", 'größe: number = "x"', mismatch("1:18-1:21", "number", "string")],
     ["a bracket key", '["max hp"]: number = "x"', mismatch("1:23-1:26", "number", "string")],
     ["a parenthesised key", '(max hp): number = "x"', mismatch("1:21-1:24", "number", "string")],
+    ["a comment before the type", 'hp: --[[how strong]] number = "x"', mismatch("1:32-1:35", "number", "string")],
+    ["`typeof` a table", 'at: typeof({ x = 1 }) = { x = "x" }', mismatch("1:32-1:35", "number", "string")],
   ])("%s", (_, line, expected) => {
     expect(problems(define(line))).toEqual([expected]);
   });
@@ -193,6 +195,8 @@ describe("`key: Type = value` is a property, never a block header (I-411)", () =
     'timing: "slow" | "fast" = "slow"',
     "timing: (number) -> number = nil",
     "timing: List<{ number }>? = nil",
+    "timing: <T>(T) -> T = nil",
+    "timing: {} = {}",
   ];
 
   test.each(annotated)("%s", (line) => {
@@ -217,6 +221,33 @@ describe("an annotation that cannot be read is an error where it is written (I-4
       mismatch("2:15-2:18", "number", "string"),
     ]);
     expect(program.context?.["hero"]).toMatchObject({ $default: { hp: 3, mp: "x" } });
+  });
+
+  test("a type that cannot be read is told of once, whatever it is written over", () => {
+    expect(problems(define("stats {", "  ...: 5", "  strength = 3", "  charm = 4", "}"))).toEqual(["2:8-2:10 Expected type, got '5'"]);
+    expect(problems(define("...: { hp: number }", "stats {", "  hp: number | = 3", "}"))).toEqual(["3:16-3:18 Expected type, got '='"]);
+    const twice = problems(define("hp: { 5 } = 3", 'mp: number | = 4, sp: number = "x"'));
+    expect(twice.filter((problem) => problem.includes("Expected type"))).toHaveLength(2);
+    expect(twice.at(-1)).toBe(mismatch("2:33-2:36", "number", "string"));
+    expect(twice).toHaveLength(3);
+  });
+
+  test.each([
+    ["hp: number |", "1:13-1:14", "|"],
+    ["hp: number | -- or what", "1:13-1:14", "|"],
+    ['hp: "a" | "b" |, sp = 1', "1:16-1:17", "|"],
+    ["hp: Named &", "1:12-1:13", "&"],
+    ["hp: (number) ->", "1:15-1:17", "->"],
+    ["hp: Map.", "1:9-1:10", "."],
+    ["(max hp): number |", "1:19-1:20", "|"],
+    ["...: number |", "1:14-1:15", "|"],
+  ])("a type still being written asks for the rest of it, and the property below stays: `%s`", (line, at, operator) => {
+    const program = compile(define(line, 'mp: number = "x"'));
+    expect(reportsOf(program).map((report) => `${report.at} ${report.text}`)).toEqual([
+      `${at} Expected a type after \`${operator}\`.`,
+      mismatch("2:15-2:18", "number", "string"),
+    ]);
+    expect(program.context?.["hero"]).toMatchObject({ $default: { mp: "x" } });
   });
 
   test("a value that cannot be read is reported as it is without the annotation", () => {
@@ -253,6 +284,13 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     ["a function", "on: (number) -> (string, number)", unset("1:2-1:34", "on", "(number) -> (string, number)")],
     ["a module's type", "at: Map.Place", unset("1:2-1:15", "at", "Map.Place")],
     ["`typeof`", "at: typeof(1)", unset("1:2-1:15", "at", "typeof(1)")],
+    ["`typeof` a table", "at: typeof({ x = 1 })", unset("1:2-1:23", "at", "typeof({ x = 1 })")],
+    ["a function with a type of its own", "id: <T>(T) -> T", unset("1:2-1:17", "id", "<T>(T) -> T")],
+    ["a table with a field to read", "x: { read a: number }", unset("1:2-1:23", "x", "{ read a: number }")],
+    ["an empty table or nothing", "x: {} | nil", unset("1:2-1:13", "x", "{} | nil")],
+    ["a list of words from a set", 'x: { "calm" | "angry" }', unset("1:2-1:25", "x", '{ "calm" | "angry" }')],
+    ["a list of lists", "x: { { number } }", unset("1:2-1:19", "x", "{ { number } }")],
+    ["a list of functions", "x: { (number) -> string }", unset("1:2-1:27", "x", "{ (number) -> string }")],
     ["`nil`", "x: nil", unset("1:2-1:8", "x", "nil", "nil")],
     ["a key in brackets", '["max hp"]: number', unset("1:2-1:20", '["max hp"]', "number", "number")],
     ["a declared key in brackets", 'declare ["max hp"]: Mood?', unset("1:2-1:27", 'declare ["max hp"]', "Mood?")],
@@ -263,7 +301,7 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     expect(problems(`define animation.a {\n  ${line}\n}\n`)).toEqual([expected]);
   });
 
-  test.each(["x:", "x: ", "declare x:", '["max hp"]: number', '["max hp"]:', '["max hp"]: Pair<number>', "reach: Pair<number>", "...:", "(max hp): number"])(
+  test.each(["x:", "x: ", "x: -- c", "x: --[[c]]", "x:,", "x: Map.", "x: number |", "declare x:", '["max hp"]: number', '["max hp"]:', '["max hp"]: Pair<number>', "reach: Pair<number>", "...:", "(max hp): number"])(
     "the fields and blocks after `%s` stay in the definition",
     (line) => {
       const source = define("stats {", `  ${line}`, "  after = 1", "}", "inner {", "  ...: number", '  bad = "x"', "}");
@@ -281,7 +319,15 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     ["a table of values", "x: { 1, 2 }"],
     ["a table of words", 'x: { "a", "b" }'],
     ["an empty table", "x: {}"],
+    ["a table with a key in brackets", 'x: { ["a"] = 1 }'],
+    ["a table of tables of values", "x: { { 1, 2 } }"],
+    ["a word in quotes, before a comment", 'x: "calm" -- now'],
+    ["a number after a comment", "x: --[[c]] 5"],
+    ["a number with no space before it", "x:5"],
     ["nothing", "x:"],
+    ["nothing before a comment", "x: -- how strong"],
+    ["nothing before a block comment", "x: --[[how strong]]"],
+    ["nothing before another field", "x:, c = 2"],
     ["nothing, after a key in brackets", '["max hp"]:', "1:12-1:13"],
   ])("a value after `:` is told to use `=`: %s", (_, line, at = "1:3-1:4") => {
     expect(problems(define(line, "b = 1"))).toEqual([`${at} Expected '=' when parsing field, got ':'`]);
@@ -307,6 +353,8 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     const missing = `${row}:${column}-${row}:${column + 4} Expected a type after \`...:\`, as in \`...: number\`.`;
     expect(problems(within("...:"))).toEqual([missing]);
     expect(problems(within("...:, declare c = 2"))).toEqual([missing]);
+    expect(problems(within("...: --[[any]]"))).toEqual([missing]);
+    expect(problems(within("...: --[[any]] number"))).toEqual([]);
     const value = `${row}:${column + 12}-${row}:${column + 15} \`...\` takes no value: it lets any property be added here. Write the property itself, as in \`key = value\`.`;
     expect(problems(within("...: number = 0"))).toEqual([value]);
     expect(problems(within("...:number=0, c = 2"))).toEqual([value.replace(/^\S+/, `${row}:${column + 10}-${row}:${column + 19}`)]);
@@ -410,6 +458,13 @@ define hero.bob {
       bob: { name: "Bob" },
     });
   });
+
+  test("a table inside a type is never the value", () => {
+    const lines = ["at: typeof({ x = 1 }) = 7", '["k"]: typeof({ x = 1 }) = 8', "(p q): typeof({ x = 1 }) = 9", "stats { hp: typeof({ x = 1 }) = 10 }"];
+    const annotated = compile(define(...lines)).context?.["hero"];
+    expect(annotated).toMatchObject({ $default: { at: 7, k: 8, "p q": 9, stats: { hp: 10 } } });
+    expect(annotated).toEqual(compile(define(...lines.map((line) => line.replace(": typeof({ x = 1 })", "")))).context?.["hero"]);
+  });
 });
 
 describe("modes (I-411)", () => {
@@ -506,8 +561,8 @@ describe("annotations are highlighted as types (I-411)", () => {
     ["with a value", source.slice(source.indexOf("define")), "string string Mood number string number Pair number string string number number number"],
     [
       "with no value yet",
-      define("hp: number", "alt: Mood | string, on: (number) -> string", '["max hp"]: Pair<number>', "a: red.blue()", 'b: "red"', "c: { red, blue }", "stats { hp: string }"),
-      "number Mood string number string Pair number string",
+      define("hp: number", "alt: Mood | string, on: (number) -> string", '["max hp"]: Pair<number>', "a: red.blue()", 'b: "red"', "c: { red, blue }", "stats { hp: string }", "e: --[[a]] Mood", "f: Mood | string |"),
+      "number Mood string number string Pair number string Mood Mood string",
     ],
   ])("both parsers read every name in a definition's types, and no other word, as a type: %s", async (_, define, names) => {
     const written = names.split(" ");

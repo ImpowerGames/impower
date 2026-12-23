@@ -97,6 +97,20 @@ describe("a definition's annotations are one unit of the document (I-411)", () =
     expect(work(removed)).toEqual({ checked: 0, reused: 4, sent: 0 });
   });
 
+  test("definitions on one line keep each its own mismatch through an edit elsewhere", async () => {
+    const pair = 'define a { hp: number = "x" } define b { mp: string = 1 }\ndefine c { hp = 1 } define d { mp: string = 1 }\n\nscene start\n  A coin.\nend\n';
+    const session = await AnalysisSession.start(pair);
+    const found = [
+      "0:24-0:27 TypeMismatch: Expected this to be 'number', but got 'string'",
+      "0:54-0:55 TypeMismatch: Expected this to be 'string', but got 'number'",
+      "1:44-1:45 TypeMismatch: Expected this to be 'string', but got 'number'",
+    ];
+    expect(sameAsFresh(session, await session.step())).toEqual(found);
+    const step = await session.edit("  A coin.", "  Two coins.");
+    expect(sameAsFresh(session, step)).toEqual(found);
+    expect(work(step).checked).toBe(0);
+  });
+
   test("the file's mode turns the script's strict checks and the definitions' checks on and off", async () => {
     const session = await AnalysisSession.start(STORY);
     const nonstrict = await session.edit("typecheck: strict", "typecheck: nonstrict");

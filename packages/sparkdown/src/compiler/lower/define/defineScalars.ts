@@ -16,7 +16,7 @@ import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarch
 import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
 import { findChildByName, findFrom } from "../../syntax/cstTraversal";
-import { enclosedKeyEnd, endsPropertyValue, VALUE_ENDS } from "../../syntax/defineSyntax";
+import { endsPropertyValue, propertyKeyEnd, VALUE_ENDS } from "../../syntax/defineSyntax";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import {
@@ -359,8 +359,8 @@ const OWN_OPERATION_NAMES: (
 ];
 const OWN_OPERATIONS = nodeNameSet(OWN_OPERATION_NAMES);
 
-function ownAssignmentOperation(content: SyntaxNodeLike): SyntaxNodeLike | null {
-  const keyEnd = enclosedKeyEnd(content);
+function ownAssignmentOperation(property: SyntaxNodeLike, content: SyntaxNodeLike): SyntaxNodeLike | null {
+  const keyEnd = propertyKeyEnd(property);
   if (keyEnd > content.from) {
     return findFrom(content, (node) => node.from >= keyEnd && OWN_OPERATIONS.has(node.name));
   }
@@ -382,7 +382,7 @@ export function propertyValueNodes<N extends SyntaxNodeLike>(
   reading: ReturnType<typeof readExpressionAst<NodeOf<N>>>;
 } {
   const own = findChildByName(propNode, "LuauPropertyDefinition_content");
-  const opNode = (own && ownAssignmentOperation(own)) ?? undefined;
+  const opNode = (own && ownAssignmentOperation(propNode, own)) ?? undefined;
   const valueNodes = (opNode ? containerValueNodes(opNode) : []) as NodeOf<N>[];
   const candidates = [...valueNodes];
   for (let next = propNode.nextSibling; next; next = next.nextSibling) {
