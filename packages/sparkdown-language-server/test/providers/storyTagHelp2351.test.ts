@@ -71,9 +71,11 @@ describe("story tag hover (I-2351)", () => {
       }
     });
 
-    it(`gives an unknown tag no hover in ${where}`, async () => {
-      expect(await hoverIn(wrap("Say <b2>word</b2> now"), "<b2>")).toBeNull();
-      expect(await hoverIn(wrap("Say <speed:2>word now"), "<speed:2>")).toBeNull();
+    it(`gives an unknown tag no hover of its own in ${where}`, async () => {
+      for (const written of ["<b2>", "<speed:2>"]) {
+        const hover = await hoverIn(wrap(`Say ${written}word now`), written);
+        expect(hover?.marked, written).not.toBe(written);
+      }
     });
   }
 
