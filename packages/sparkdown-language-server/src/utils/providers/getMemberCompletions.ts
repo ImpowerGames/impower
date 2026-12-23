@@ -41,6 +41,8 @@ import { holdsCode, stringPartNodeAt } from "./defineValueAt";
 
 type Quote = '"' | "'";
 
+type Read = (from: number, to: number) => string;
+
 interface MemberSite {
   receiver: LuauNamePath | null;
   operator: "." | ":" | Quote;
@@ -99,7 +101,13 @@ const READS_ONLY: ReadonlySet<string> = nodeNameSet(["LuauParenthetical", "LuauT
 
 const CLOSED_SCOPES: ReadonlySet<string> = new Set(["LuauFunctionDefinition", "LuauDefine"]);
 
-const CONTINUES: ReadonlySet<string> = nodeNameSet(["LuauChainedPropertyAccess", "LuauLineContinuation"]);
+const CONTINUES: ReadonlySet<string> = nodeNameSet([
+  "LuauChainedPropertyAccess",
+  "LuauLineContinuation",
+  "LuauIndexerLineContinuation",
+]);
+
+const COMMENT = /(?:Line|Block)Comment$/;
 
 const CALLEE_END = /[)\]}"'`]$/;
 
@@ -115,14 +123,22 @@ const significantChild = (node: SyntaxNode | null | undefined, last = false): Sy
   return child ?? null;
 };
 
-const codeEndBefore = (at: number, read: (from: number, to: number) => string) =>
-  Math.max(0, at - 256) + read(Math.max(0, at - 256), at).trimEnd().length;
+const codeEndBefore = (tree: Tree, at: number, read: Read): number => {
+  const from = Math.max(0, at - 256);
+  const end = from + read(from, at).trimEnd().length;
+  for (let node: SyntaxNode | null = tree.resolveInner(end, -1); node; node = node.parent) {
+    if (COMMENT.test(node.name) && node.from < end) return codeEndBefore(tree, node.from, read);
+  }
+  return end;
+};
 
-const isCallArguments = (tree: Tree, parenthetical: SyntaxNode, read: (from: number, to: number) => string): boolean => {
-  const before = read(Math.max(0, parenthetical.from - 256), parenthetical.from).split("\n").at(-1)!.trimEnd();
+const isCallArguments = (tree: Tree, parenthetical: SyntaxNode, read: Read): boolean => {
+  const end = codeEndBefore(tree, parenthetical.from, read);
+  if (read(end, parenthetical.from).includes("\n")) return false;
+  const before = read(Math.max(0, end - 256), end);
   const word = WORD_BEFORE.exec(before)?.[0];
   if (!word) return CALLEE_END.test(before);
-  const { name } = tree.resolveInner(codeEndBefore(parenthetical.from, read), -1);
+  const { name } = tree.resolveInner(end, -1);
   return !RESERVED.has(word) && (!name.endsWith("Keyword") || name === "LuauSelfKeyword");
 };
 
@@ -134,30 +150,37 @@ const accessPathAround = (name: SyntaxNode): SyntaxNode | null => {
   return null;
 };
 
-const receiverBefore = (tree: Tree, at: number, read: (from: number, to: number) => string): SyntaxNode | null => {
-  const end = codeEndBefore(at, read);
+const expressionBefore = (tree: Tree, at: number, read: Read): SyntaxNode | null => {
+  const end = codeEndBefore(tree, at, read);
   for (let node: SyntaxNode | null = tree.resolveInner(end, -1); node; node = node.parent) {
-    if (CONTINUES.has(node.name)) return node.from < at ? receiverBefore(tree, node.from, read) : null;
-    if (node.name === "LuauParenthetical" && node.to === end) return isCallArguments(tree, node, read) ? null : node;
+    if (CONTINUES.has(node.name)) return node.from < at ? expressionBefore(tree, node.from, read) : null;
+    if (node.name === "LuauParenthetical" && read(end, node.to).trim() === "") return node;
     if (isExplicitRuleName(node.name, "LuauAccessPath")) return node;
   }
   return null;
 };
 
-const readsMember = (operator: SyntaxNode, receiver: SyntaxNode | null): boolean => {
+const readReceiver = (tree: Tree, expression: SyntaxNode | null, end: number, read: Read): LuauNamePath | null => {
+  if (!expression || expression.parent?.name === "LuauFunctionDefinition_content") return null;
+  if (expression.name === "LuauParenthetical" && isCallArguments(tree, expression, read)) return null;
+  return readLuauNamePath(read(expression.from, end), expression.from);
+};
+
+const readsMember = (operator: SyntaxNode, expression: SyntaxNode | null): boolean => {
   if (operator.name.startsWith("LuauDanglingAccessor")) return true;
-  const parenthesized = receiver?.name === "LuauParenthetical";
+  const followsExpression =
+    !!expression && (expression.name === "LuauParenthetical" || expression.to <= operator.from);
   const colonWithoutCall = isExplicitRuleName(operator.name, "LuauTypeAnnotationMissingType");
-  if (colonWithoutCall) return parenthesized || isExplicitRuleName(operator.parent?.name, "LuauAccessPart");
+  if (colonWithoutCall) return followsExpression || isExplicitRuleName(operator.parent?.name, "LuauAccessPart");
   for (let node: SyntaxNode | null = operator; node; node = node.parent) {
     if (DOTTED_NAMES.has(node.name)) return false;
-    if (isExplicitRuleName(node.name, "LuauTypeAnnotationOperation")) return parenthesized;
+    if (isExplicitRuleName(node.name, "LuauTypeAnnotationOperation")) return followsExpression;
     if (isExplicitRuleName(node.name, "LuauAccessPart")) return true;
   }
   return operator.name === "LuauAccessorOperator";
 };
 
-const quotedIndexSite = (tree: Tree, offset: number, read: (from: number, to: number) => string): MemberSite | null => {
+const quotedIndexSite = (tree: Tree, offset: number, read: Read): MemberSite | null => {
   const string = stringPartNodeAt(tree, offset);
   const node = string?.node;
   if (string?.part !== "text" || !node || holdsCode(node)) return null;
@@ -166,17 +189,17 @@ const quotedIndexSite = (tree: Tree, offset: number, read: (from: number, to: nu
   const quote = read(node.from, node.from + 1);
   if (quote !== '"' && quote !== "'") return null;
   if (significantChild(content)?.from !== node.from || significantChild(content, true)?.to !== node.to) return null;
-  const path = receiverBefore(tree, content.parent!.from, read);
+  const indexer = content.parent!.from;
   const end = node.getChild(`${node.name}_end`);
   return {
-    receiver: path && readLuauNamePath(read(path.from, content.parent!.from), path.from),
+    receiver: readReceiver(tree, expressionBefore(tree, indexer, read), indexer, read),
     operator: quote,
     from: node.from + 1,
     to: end && end.from < end.to && read(end.from, end.to) === quote ? end.from : offset,
   };
 };
 
-const memberSiteAt = (tree: Tree, offset: number, read: (from: number, to: number) => string): MemberSite | null => {
+const memberSiteAt = (tree: Tree, offset: number, read: Read): MemberSite | null => {
   const quoted = quotedIndexSite(tree, offset, read);
   if (quoted) return quoted;
   if (stringPartNodeAt(tree, offset)?.part === "text") return null;
@@ -184,11 +207,10 @@ const memberSiteAt = (tree: Tree, offset: number, read: (from: number, to: numbe
   if (!member) return null;
   const operatorFrom = offset - member[0].length;
   const operator = tree.resolveInner(operatorFrom, 1);
-  const path = receiverBefore(tree, operatorFrom, read);
-  if (operator.from !== operatorFrom || !readsMember(operator, path)) return null;
-  const declaresFunction = path?.parent?.name === "LuauFunctionDefinition_content";
+  const expression = expressionBefore(tree, operatorFrom, read);
+  if (operator.from !== operatorFrom || !readsMember(operator, expression)) return null;
   return {
-    receiver: path && !declaresFunction ? readLuauNamePath(read(path.from, operatorFrom), path.from) : null,
+    receiver: readReceiver(tree, expression, operatorFrom, read),
     operator: member[1] as "." | ":",
     from: offset - member[2]!.length,
     to: offset + WORD_AFTER.exec(read(offset, offset + 256))![0].length,
@@ -196,7 +218,7 @@ const memberSiteAt = (tree: Tree, offset: number, read: (from: number, to: numbe
 };
 
 const holdsAssignment = (node: SyntaxNode | null, step: "prevSibling" | "nextSibling"): boolean => {
-  for (let sibling = node; sibling; sibling = sibling[step]) {
+  for (let sibling = node; sibling && sibling.name !== "LuauSemicolonSeparator"; sibling = sibling[step]) {
     if (isExplicitRuleName(sibling.name, "LuauAssignmentOperation")) return true;
   }
   return false;

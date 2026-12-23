@@ -681,6 +681,10 @@ describe("a field that a declaration of several names reads (I-578)", () => {
     expect(members(`store t = { a = 1 }\n${writes}${main}`)).toEqual(["a", "b", "c", "d", "e"]);
   });
 
+  test("every statement on an explicit line counts", () => {
+    expect(members(`store t = { a = 1 }\nscene s\n  & t.b = 2; t.c = 3\nend\n${main}`)).toEqual(["a", "b", "c"]);
+  });
+
   test("a field whose value is not written yet is offered", () => {
     expect(members("function main()\n  local t = { a = 1 }\n  t.b =\n  return t.@1\nend\n")).toEqual(["a", "b"]);
   });
@@ -700,6 +704,8 @@ describe("a parenthesis before a member (I-578)", () => {
     "return (a.b) :g@1",
     "local n = (a).b:@1",
     "return a.b\n    :g@1",
+    "return a.b\n    :@1",
+    "return (a).b --[[ note ]]:@1",
   ])("offers methods in %j", (body) => {
     expect(members(inMain(body))).toEqual(["go"]);
   });
@@ -715,6 +721,9 @@ describe("a parenthesis before a member (I-578)", () => {
     "return (a)\n    .b.@1",
     "return a\n    .b.@1",
     "print(q)\n  (a).b.@1",
+    'return a\n    ["b"].@1',
+    "return --[[ note ]](a).b.@1",
+    "return a -- note\n    .b.@1",
   ])("offers fields in %j", (body) => {
     expect(members(inMain(body))).toEqual(["c", "go"]);
   });
@@ -739,6 +748,10 @@ describe("a parenthesis before a member (I-578)", () => {
     '(a).b.go(q)["x"].@1',
     'a.b.go(q)["@1"]',
     "print(q)\n    .x.@1",
+    "a.b.go(q):a@1",
+    "(a).b.go(q):a@1",
+    "(a.b.go)(q):a@1",
+    "print --[[ note ]](q).x.@1",
   ])("is no receiver when it holds a call's arguments, as in %j", (body) => {
     expect(members(inMain(body))).toEqual([]);
   });
