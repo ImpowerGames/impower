@@ -96,7 +96,7 @@ describe("a brace body lowers as its multiline blocks", () => {
   });
 
   test("trailing comments preserve both text children and block ownership", () => {
-    const source = 'layout main {\ncolumn { // ignored }\ntext "First" // ignored }\ntext "Last"\n}\n}\n';
+    const source = 'layout main {\ncolumn { -- ignored }\ntext "First" -- ignored }\ntext "Last"\n}\n}\n';
     const column = lowered(source, "view", "main").tree.children[0];
     expect(column.children.map((child: any) => child.content)).toEqual([
       [{ kind: "literal", text: "First" }],
@@ -797,7 +797,7 @@ layout after {
         .sort((a, b) => (a[1] as number) - (b[1] as number)),
     ).toEqual([
       ["Invalid syntax", 2, "-"],
-      [expect.stringMatching(/^A line in a view, component or screen is an element or a control block:/), 3, ":"],
+      [expect.stringMatching(/^A line in a layout, component or screen is an element or a control block:/), 3, ":"],
       ["Invalid syntax", 4, "{"],
     ]);
   });

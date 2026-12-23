@@ -60,7 +60,7 @@ define layeredimage.duo {
 ${blinkScript()}
 ${TALK}
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 screen textbox {

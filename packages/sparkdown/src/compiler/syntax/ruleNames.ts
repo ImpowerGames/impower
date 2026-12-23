@@ -265,6 +265,8 @@ export const NO_NAMES: NameSet = { has: () => false };
 
 export const VIEW_STRUCT_TYPE = "view";
 
+export const structTypeKeyword = (type: string): string => (type === VIEW_STRUCT_TYPE ? "layout" : type);
+
 const typeNameSets = new WeakMap<object, NameSet>();
 
 export function builtinTypeNames(builtins: object | undefined): NameSet {

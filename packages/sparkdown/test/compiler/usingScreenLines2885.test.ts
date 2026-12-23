@@ -60,7 +60,7 @@ describe("`using` on `open`, `close` and `navigate` (I-2885)", () => {
     "`using` on `%s` is an error on `using`, since `clear` opens and closes no view",
     (line) => {
       expect(issuesOn(line).filter((issue) => issue.startsWith("error using:"))).toEqual([
-        "error using: `using` names how a view arrives or leaves, and `clear` opens and closes none\n> e.g. `[[close inventory using fade]]`",
+        "error using: `using` names how a layout arrives or leaves, and `clear` opens and closes none\n> e.g. `[[close inventory using fade]]`",
       ]);
     },
   );
