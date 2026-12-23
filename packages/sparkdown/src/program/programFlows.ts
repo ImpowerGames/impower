@@ -375,7 +375,7 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
       out.declarations.push(current.source);
     }
     (current.source.globals as DeclaredGlobal[]).push({
-      name,
+      name: declaration.isRefusedStore ? null : name,
       assignment: declaration,
     });
     (current.source.objects as ParsedObject[]).push(declaration.expression);

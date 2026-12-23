@@ -126,7 +126,7 @@ export interface BodySource {
 }
 
 export interface DeclaredGlobal {
-  name: string;
+  name: string | null;
   assignment: VariableAssignment;
 }
 
@@ -371,9 +371,11 @@ interface FunctionPlan {
   how: (HandedOn | undefined)[];
 }
 
+const REFUSED_NAME = "$refused";
+
 const assignedNames = (statement: StatementSource): string | undefined =>
   "globals" in statement
-    ? (statement as DeclarationSource).globals.map((g) => g.name).join("\u0000")
+    ? (statement as DeclarationSource).globals.map((g) => g.name ?? REFUSED_NAME).join("\u0000")
     : undefined;
 
 const assigns = (names: string | undefined, statement: StatementSource): boolean => {
@@ -392,7 +394,7 @@ const assigns = (names: string | undefined, statement: StatementSource): boolean
       }
       at += 1;
     }
-    const name = globals[g]!.name;
+    const name = globals[g]!.name ?? REFUSED_NAME;
     if (!names.startsWith(name, at)) {
       return false;
     }
