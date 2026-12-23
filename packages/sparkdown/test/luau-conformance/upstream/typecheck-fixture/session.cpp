@@ -393,14 +393,14 @@ struct ErrorFields
     {
         field("op", toString(e.op));
         field("suggestedToAnnotate", e.suggestedToAnnotate);
-        field("opKind", size_t(e.kind));
+        field("kind", size_t(e.kind));
     }
 
     void operator()(const SwappedGenericTypeParameter& e)
     {
         static const char* kinds[] = {"Type", "Pack"};
         field("name", e.name);
-        field("genericKind", kinds[e.kind]);
+        field("kind", kinds[e.kind]);
     }
 
     void operator()(const OptionalValueAccess& e)
