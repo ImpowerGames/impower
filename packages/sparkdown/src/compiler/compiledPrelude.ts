@@ -5,8 +5,10 @@ import { flagsOf, Op, opOf, SET_DECLARE, SET_GLOBAL } from "../program/ProgramIn
 import type { ProgramRoot } from "../program/ProgramRoot";
 import BUILTINS_PRELUDE from "./builtins/builtins.sd?raw";
 import { BUILTINS_PRELUDE_URI, type CompiledPrelude, type PreludeProvider } from "./builtins/preludeTypes";
+import { projectLayersOf } from "./materialize/definitionLayersChannel";
 import { SparkdownCompiler } from "./SparkdownCompiler";
 import { VIEW_STRUCT_TYPE } from "./syntax/ruleNames";
+import type { DefinitionLayerByName } from "./types/definitionTypes";
 import { LANGUAGE_NAME, type ParsedText } from "./types/documentTypes";
 
 interface WeakParsedText {
@@ -17,6 +19,7 @@ interface WeakParsedText {
 
 interface CachedPrelude {
   context: Record<string, any>;
+  definitionLayers: DefinitionLayerByName;
   root: ProgramRoot | undefined;
   sparkle: Record<string, any>;
   parsed: WeakParsedText | undefined;
@@ -45,6 +48,7 @@ export function getCompiledPrelude(): CompiledPrelude {
   if (_cachedPrelude) {
     return {
       context: _cachedPrelude.context,
+      definitionLayers: _cachedPrelude.definitionLayers,
       root: _cachedPrelude.root,
       sparkle: _cachedPrelude.sparkle,
       parsed: heldParse(_cachedPrelude.parsed),
@@ -73,12 +77,14 @@ export function getCompiledPrelude(): CompiledPrelude {
   });
   _cachedPrelude = {
     context: program.context ?? {},
+    definitionLayers: projectLayersOf(program.definitionLayers),
     root: program.chunks,
     sparkle: program.sparkle ?? {},
     parsed: weakParse(compiler.documents.parsedText(BUILTINS_PRELUDE_URI)),
   };
   return {
     context: _cachedPrelude.context,
+    definitionLayers: _cachedPrelude.definitionLayers,
     root: _cachedPrelude.root,
     sparkle: _cachedPrelude.sparkle,
     parsed: heldParse(_cachedPrelude.parsed),

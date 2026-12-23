@@ -1424,6 +1424,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       diagnostics,
       this.startSceneMissingIn(uri),
       this.projectRootOf(uri),
+      this.tree(uri),
     );
     return actions.map((action) =>
       action.diagnostics
@@ -1446,6 +1447,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
     const startSceneMissingIn = this.startSceneMissingIn(uri, program);
     const projectRoot = this.projectRootOf(uri, program);
+    const tree = this.tree(uri);
     return diagnostics.map((diagnostic) => {
       const written =
         typeof diagnostic.message === "string"
@@ -1456,6 +1458,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         written ? { ...diagnostic, message: written } : diagnostic,
         startSceneMissingIn,
         projectRoot,
+        tree,
       );
       if (actions.length > 0) {
         return { ...diagnostic, data: actions };

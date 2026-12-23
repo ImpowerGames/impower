@@ -27,7 +27,7 @@ const allDisplayParts = (source: string): (readonly StoryPart[])[] => {
 describe("text directive parts transport through the binary program and VM (#3233)", () => {
   test("carries text directive kind, control, target, place and body parts", () => {
     const source = script(
-      "view hud {",
+      "layout hud {",
       "  location { text }",
       "  day { text }",
       "}",
@@ -78,7 +78,7 @@ describe("text directive parts transport through the binary program and VM (#323
   test("carries marks, <tags>, {values}, nested parentheses and mid-line placement", () => {
     const source = script(
       'store place = "Cove"',
-      "view hud {",
+      "layout hud {",
       "  location { text }",
       "}",
       "scene start",
@@ -111,7 +111,7 @@ describe("text directive parts transport through the binary program and VM (#323
 
   test("compiles undeclared write targets as bare text directives and drops empty declared write", () => {
     const source = script(
-      "view hud {",
+      "layout hud {",
       "  location { text }",
       "}",
       "scene start",
@@ -151,7 +151,7 @@ describe("text directive parts transport through the binary program and VM (#323
   test("keeps a {value} holding (write ...) as plain text part, never a directive", () => {
     const source = script(
       'store note = "(write location Beach)"',
-      "view hud {",
+      "layout hud {",
       "  location { text }",
       "}",
       "scene start",
@@ -176,7 +176,7 @@ describe("text directive parts transport through the binary program and VM (#323
     };
 
     const session = programSession(
-      script("view hud {", "  day { text }", "}", "scene start", "  (write location Beach)", "end"),
+      script("layout hud {", "  day { text }", "}", "scene start", "  (write location Beach)", "end"),
     );
     expect(readDirectives(session.root)).toMatchObject([
       {
@@ -225,7 +225,7 @@ describe("text directive parts transport through the binary program and VM (#323
       "define character.mc {",
       '  name = "MC"',
       "}",
-      "view hud {",
+      "layout hud {",
       "  banner { text }",
       "}",
       "scene start",

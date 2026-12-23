@@ -73,10 +73,11 @@ function lintFunctionsIn(run: ScriptLintRun, functions: AstExprFunction[], offse
     const broken = errors.some((error) => fn.location.overlaps(error.location));
     lintUnusedLocals(fn, run.tree, run.text, offsets, run.out, broken, run.methods.filter((method) => method.expr !== fn));
     lintLocalShadows(fn, run.tree, run.text, offsets, run.out, run.globalShadows, run.published);
+    if (typeOnlyFunctions.has(fn)) continue;
     lintPlaceholderReads(fn, offsets, run.out);
-    if (!typeOnlyFunctions.has(fn)) lintUninitializedLocals(fn, run.tree, run.text, offsets, run.out, broken);
+    lintUninitializedLocals(fn, run.tree, run.text, offsets, run.out, broken);
     lintUnreachable(fn, offsets, run.out);
-    if (!broken && !typeOnlyFunctions.has(fn)) lintImplicitReturns(fn, offsets, run.out);
+    if (!broken) lintImplicitReturns(fn, offsets, run.out);
   }
 }
 

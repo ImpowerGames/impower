@@ -14,7 +14,7 @@ define character.SAM {
   name = "SAM"
 }
 
-view phone {
+layout phone {
   handset {
     stream.thread ${props} {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -312,7 +312,7 @@ MIA [receive]: three
   name = "MIA"
 }
 
-view phone {
+layout phone {
   stream.thread {
     template.dialogue.bubble { text }
   }
@@ -841,7 +841,7 @@ MIA [receive]: later
   name = "SAM"
 }
 
-view stage {
+layout stage {
   cast.actors {
     template.actor {
       dialogue #clear { text }
@@ -1075,7 +1075,7 @@ MIA [receive]: three
   });
 
   test("a beat with no words is not part of a stream's run, so the line before it waits for a click", async () => {
-    const source = `view phone {
+    const source = `layout phone {
   stream.thread ${AUTO} {
     template.action.note { text }
   }
@@ -1240,7 +1240,7 @@ MIA [receive]: one
 SAM [send]: Got it. >
 [[close phone]] [[open speech]] MIA: Hello.
 `,
-        `${PHONE_HIDE}\nview speech {\n  speakername { text }\n  dialogue { text }\n}\n`,
+        `${PHONE_HIDE}\nlayout speech {\n  speakername { text }\n  dialogue { text }\n}\n`,
       ),
       "Got it.",
     );
@@ -1261,7 +1261,7 @@ define character.SAM {
   name = "SAM"
 }
 
-view phone {
+layout phone {
   handset {
     stream.primary ${AUTO} {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -1446,7 +1446,7 @@ define image.avatar {
   src = "avatar.png"
 }
 
-view phone {
+layout phone {
   handset {
     banner #clear { image }
     stream.thread ${AUTO} {
@@ -1502,7 +1502,7 @@ describe("the story's end clears like the next line, and a closing layout's draf
 MIA [receive]: one
 SAM [send]: Got it. >
 `,
-        `${MOVING}\nview narrator {\n  box {\n    dialogue { text }\n  }\n}\n`,
+        `${MOVING}\nlayout narrator {\n  box {\n    dialogue { text }\n  }\n}\n`,
       ),
       "Got it.",
     );
@@ -1526,7 +1526,7 @@ define character.SAM {
   name = "SAM"
 }
 
-view phone {
+layout phone {
   handset {
     header {
       dialogue.last_received #variant=receive { text }
@@ -1633,7 +1633,7 @@ define image.avatar {
   src = "avatar.png"
 }
 
-view phone {
+layout phone {
   handset {
     stream.thread ${AUTO} {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -1648,7 +1648,7 @@ view phone {
   }
 }
 
-view speech {
+layout speech {
   speakername { text }
   dialogue { text }
 }
@@ -1740,7 +1740,7 @@ SAM [send]: Got it. >
 
   test.each([
     ["only `#clear` elements", MOVING],
-    ["an unmarked element of the same name in another layout", `${MOVING}\nview narrator {\n  box {\n    dialogue { text }\n  }\n}\n`],
+    ["an unmarked element of the same name in another layout", `${MOVING}\nlayout narrator {\n  box {\n    dialogue { text }\n  }\n}\n`],
   ])("a reconnect at the story's end keeps the reply joined once and the draft empty, with %s", async (_, styles) => {
     const h = await startHeld(
       script(
@@ -1847,7 +1847,7 @@ define config.ui {
   ending_transition = ""
 }
 
-view ending {
+layout ending {
   panel {
     text "The End"
   }

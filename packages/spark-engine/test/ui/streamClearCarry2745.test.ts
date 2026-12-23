@@ -25,7 +25,7 @@ define character.BUNNY {
   name = "BUNNY"
 }
 
-view phone {
+layout phone {
   thread {
     stream ${phone} {
       template.dialogue.bubble { text }
@@ -33,7 +33,7 @@ view phone {
   }
 }
 
-view note {
+layout note {
   stream ${note} {
     template.note.memo { text }
   }
@@ -177,7 +177,6 @@ describe("the stream props `#replace` and `#carry` (I-2745)", () => {
       replace: "run",
       carry: 2,
       stack: "top",
-      clear: false,
     });
     expect(settingsOf(h, "note")).toEqual({
       advance: "click",
@@ -185,7 +184,6 @@ describe("the stream props `#replace` and `#carry` (I-2745)", () => {
       replace: undefined,
       carry: 0,
       stack: "top",
-      clear: false,
     });
   });
 });
@@ -512,11 +510,11 @@ describe("a line that continues the newest entry across a close (I-2745)", () =>
   name = "RAFFLES"
 }
 
-view main {
+layout main {
   cast { template.actor { portrait #clear { image } } }
 }
 
-view phone {
+layout phone {
   stream #carry=2 {
     template.dialogue.bubble { text }
   }
@@ -565,11 +563,11 @@ describe("a cast picture shown with a carried line (I-2745)", () => {
   name = "RAFFLES"
 }
 
-view main {
+layout main {
   cast { template.actor { portrait #clear { image } } }
 }
 
-view phone {
+layout phone {
   stream #replace=run #carry=1 {
     template.dialogue.bubble { text }
   }

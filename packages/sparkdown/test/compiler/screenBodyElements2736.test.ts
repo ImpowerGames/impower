@@ -42,11 +42,11 @@ screen menu {
   }
 }
 
-view title in menu {
+layout title in menu {
   button "Play" @click=play
 }
 
-view settings in menu {
+layout settings in menu {
   button "Back" @click=go_back
 }
 
@@ -99,7 +99,7 @@ describe("a screen's body holds elements and a slot", () => {
     const { program, diagnostics } = compile(`screen menu {
 }
 
-view title in menu {
+layout title in menu {
   text "Title"
 }
 
@@ -121,7 +121,7 @@ describe("a screen's elements are layers a directive can name", () => {
   slot
 }
 
-view home in menu {
+layout home in menu {
   home_page
 }
 

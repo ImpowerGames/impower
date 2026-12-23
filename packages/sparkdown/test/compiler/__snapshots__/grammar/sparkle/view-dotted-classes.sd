@@ -1,4 +1,4 @@
-view main {
+layout main {
   stage {
     mask.shadow_1
     choice.0 {

@@ -75,6 +75,8 @@ A tag goes in angle brackets, and a closing tag with a `/` ends it: `<b>word</b>
 
 A bare `<b>`, `<i>` or `<u>` only changes the look: its strength is 0, and a character's voice does not stress it. A bare `<s>`, `<wavy>` or `<shaky>` has strength 1. The strength of `<b>`, `<i>`, `<u>` and `<s>` is a number of at least 0, and that of `<wavy>` and `<shaky>` a number greater than 0. Any other value, such as `<u=abc>` or `<wavy=0>`, is reported as a warning, and the tag takes its bare strength.
 
+Typing `<` in a line or a choice lists every tag, and pointing at a tag or a mark in the editor says what it does and what value it takes.
+
 A tag lasts until its closing tag, or until its line ends. A line ends at a new line, at a `\` that starts a new line, and at a `>` or `>>` break, so `<b>First > second` shows only `First` in bold, just as writing `<b>First` and `second` on two lines would. The `<speed>`, `<pitch>` and `<wait>` tags end there too ([Joining Lines](./JoiningLines.md) 13.4).
 
 ## 23.4 How a voice stresses a mark
@@ -140,4 +142,4 @@ define character.mia {
 }
 ```
 
-A literal also styles a view's `text {x}`, and a stored literal is kept in a save.
+A literal also styles a layout's `text {x}`, and a stored literal is kept in a save.
