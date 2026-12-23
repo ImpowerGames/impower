@@ -614,6 +614,10 @@ Neither mark changes the compiled value. A kind marked
 
 Luau's user-defined classes (`class Name ... end`, `class Child extends Base`, with `public` fields) are an experiment behind its `DebugLuauUserDefinedClasses` flag and not part of the language Luau ships. Sparkdown does not read them: `class` is an ordinary name, so `class Name` is two names in a row, which the grammar cannot finish reading. Sparkdown's classes are `define` blocks (`define Base.Name { ... }`). Upstream's `classes.luau` conformance fixture is skipped for this reason, and so are the type-checker cases that declare a class.
 
+### No `export local`, `export const` or `export function`
+
+Luau's value exports share a file's locals and functions with the files that load it, without a returned table. Luau has written them but keeps them switched off by default, behind its `LuauExportValueSyntax` flag, so they are not part of the language Luau ships. Sparkdown reads them as Luau does with the flag off: the word `export` is an incomplete statement, reported where it stands, and the `local`, `const` or `function` after it is read as a statement of its own. After an attribute (`@native export function`), the error says that the attribute cannot mark `export`. `export type` is not affected. A `.luau` file that a script loads with `run` shares a function by declaring it without `local`. The type-checker cases that export a value are skipped for this reason.
+
 ### No `if local` or `if const`
 
 Luau can name a value and test it in one line (`if local x = value then`, `if const x = value then`, and the same after `elseif`), with the name in scope only inside that `if`. The syntax is behind its `DebugLuauIfLocalSyntax` flag, off by default, and not part of the language Luau ships. Sparkdown does not read it. Declare the local on the line before and test it with a plain `if`. The type-checker cases that use either form are skipped for this reason.
