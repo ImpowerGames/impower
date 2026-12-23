@@ -37,21 +37,21 @@ The order of errors between sibling modules follows the hash tables of wasm32 an
 
 These facts can be asked of the fixture, and `../officialLuau.test.ts` asks some of them directly, but no field of a ported case states them. The case fields come first, one ticket after the other because both change `portedCases.ts`, and then the files that need them.
 
-For definition files (#906):
+For definition files and modules (#906):
 
 - the result of each `loadDefinition`, in order and between checks: success, parse errors, check errors, and source and checked module names;
 - documentation symbols of a binding, a type and a property;
 - the module that defines an extern type;
-- which direction a property allows (`propertyDirections`), and the write type or the parent of an extern type as a path step.
+- which direction a property allows (`propertyDirections`), and the write type or the parent of an extern type as a path step;
+- a bound on the number of types in a module's arena;
+- a divergence recorded for one module of a check rather than for its whole snippet.
 
-For builtins, nonstrict mode and the rest (#908):
+For builtins and nonstrict mode (#908):
 
 - a table's state (`Sealed`, `Unsealed`, `Free` or `Generic`);
 - a check that Luau is expected to stop with an internal error, and its message;
 - whether a `TypeMismatch` equals one built from two given types (`mismatchEquals`);
-- a function's level read before a check and compared after it;
-- a bound on the number of types in a module's arena;
-- a divergence recorded for one module of a check rather than for its whole snippet.
+- a function's level read before a check and compared after it.
 
 ## The upstream cases
 
