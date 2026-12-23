@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { inheritDefaults } from "../../src/compiler/context/inheritDefaults";
+import { inheritDefaults } from "../../src/compiler/syntax/inheritDefaults";
 
 function context(text: string): Record<string, Record<string, any>> {
   const uri = "file://proj/main.sd";

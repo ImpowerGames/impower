@@ -586,6 +586,26 @@ define gadget.phone {
 Neither mark changes the compiled value. A kind marked
 `["$recursive"] = true`, such as `style`, is not checked.
 
+### `override` and `replace`
+
+`override KIND.NAME { … }` and `override KIND { … }` merge properties into a
+definition or into a kind's defaults, and `replace KIND.NAME { … }` starts a
+definition again from its kind's defaults. `replace layout`, `replace screen` and
+`replace component` put a new tree in the place of an old one. Every block applies
+after every `define`, in script order, before the story runs, so a block may read
+a definition written below it. A `store` or `const` whose value reads a changed
+definition starts from the changed value, unless a `define` or a block needs the
+value of that `store` first or calls a function of the script.
+
+Neither word is reserved. Each is a declaration only at the start of a line that
+goes on as such a header does: a target and then a `{` on the same line, whatever
+the braces hold, or a dotted target or a `layout`, `screen` or `component` with a
+name that ends the line. Everywhere else it is a name, so `replace = 2`,
+`override(x)` and `{ override = 1 }` read as they do in Luau. In a scene,
+`replace the lamp` is story text and `replace the {lamp}` is reported as a
+declaration out of place, as `define the {lamp}` is. A `{` inside a comment
+(`replace the lamp // {why}`) does not count.
+
 ### No `class` declarations
 
 Luau's user-defined classes (`class Name ... end`, `class Child extends Base`, with `public` fields) are an experiment behind its `DebugLuauUserDefinedClasses` flag and not part of the language Luau ships. Sparkdown does not read them: `class` is an ordinary name, so `class Name` is two names in a row, which the grammar cannot finish reading. Sparkdown's classes are `define` blocks (`define Base.Name { ... }`). Upstream's `classes.luau` conformance fixture is skipped for this reason, and so are the type-checker cases that declare a class.
