@@ -57,12 +57,12 @@ variables:
   LUAU_SHARED_SEQUENTIAL_HEAD: "(?:{{LUAU_SEQUENTIAL_MODIFIER_KEYWORDS}}|{{LUAU_SEQUENTIAL_ALTERNATOR_KEYWORDS}})"
   # lookaround: a head that read no word leaves the word to LuauAccessPath.
   LUAU_AFTER_SEQUENTIAL_HEAD: "(?<=[a-zA-Z0-9_])"
-  # lookaround: LuauAccessPath owns dotted keyword members; LuauSequentialAlternatorBlock accepts only standalone keywords.
-  LUAU_SHARED_ALTERNATOR_NON_MEMBER: "(?!{{WS}}*[.])"
+  # lookaround: LuauAccessPath owns dotted and indexed keyword members; LuauSequentialAlternatorBlock accepts only standalone keywords.
+  LUAU_SHARED_ALTERNATOR_NON_MEMBER: "(?!{{WS}}*(?:[.]|{{LUAU_INDEXER_START}}))"
   # lookaround: `LuauNumericDecimal` reads a `.` that begins a number (`plural .5`).
   LUAU_STORY_MEMBER_DOT: "(?:[.](?![0-9]))"
-  # lookaround: `LuauAccessPath` reads a story `match` or `plural` followed by a member's `.`.
-  LUAU_STORY_CONDITIONAL_ALTERNATOR_NON_MEMBER: "(?!{{WS}}*{{LUAU_STORY_MEMBER_DOT}})"
+  # lookaround: `LuauAccessPath` reads a story `match` or `plural` followed by a member's `.` or an index's `[`.
+  LUAU_STORY_CONDITIONAL_ALTERNATOR_NON_MEMBER: "(?!{{WS}}*(?:{{LUAU_STORY_MEMBER_DOT}}|{{LUAU_INDEXER_START}}))"
   # lookaround: LuauIfBlock and LuauLineContinuation own following clauses and expression continuations respectively.
   LUAU_SHARED_THEN_NEXT_LINE_GUARD: "(?!{{WS}}*{{LUAU_IF_BLOCK_KEYWORDS}}|{{LUAU_EXPRESSION_LINE_CONTINUATION}})"
   LUAU_SHARED_THEN_ARM_END: "(?:else{{LUAU_NAME_END}}|elseif{{LUAU_NAME_END}}|[)}\\],;])"
@@ -516,7 +516,7 @@ variables:
   LUAU_LINE_AFTER_ALTERNATOR_HEAD: ^(?!{{WS}}*(?:--|$))
   # lookaround: `LuauAlternatorArms` opens at a `|` beginning the line.
   LUAU_LINE_WITHOUT_ALTERNATOR_ARMS: ^(?!{{WS}}*(?:[|]|--|$))
-  LUAU_EXPRESSION_GOES_ON: (?:[)\]},;:=.+*/%^<>~#]|{{LUAU_ARITHMETIC_MINUS}}|{{LUAU_KEYWORD}})
+  LUAU_EXPRESSION_GOES_ON: (?:[)\]},;:=.+*/%^<>~#]|{{LUAU_INDEXER_START}}|{{LUAU_ARITHMETIC_MINUS}}|{{LUAU_KEYWORD}})
   # lookaround: `LuauDivertTargetLiteral` reads `->` and `LuauComment` reads
   # `--`, so only a lone `-` is the operator.
   LUAU_ARITHMETIC_MINUS: (?:-(?![>-]))
