@@ -232,9 +232,9 @@
     "complexity": 26
   },
   "packages/sparkdown/src/program/programFlows.ts": {
-    "max-lines": 1093,
-    "max-lines-per-function": 340,
-    "complexity": 41
+    "max-lines": 1087,
+    "max-lines-per-function": 302,
+    "complexity": 37
   },
   "packages/sparkdown/src/program/programSceneAssets.ts": {
     "max-lines-per-function": 254,
