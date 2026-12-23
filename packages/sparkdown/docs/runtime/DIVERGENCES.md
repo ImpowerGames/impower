@@ -194,8 +194,8 @@ end
 ```
 
 Lowered by [`lowerSparkdownIfBlock`](src/compiler/lower/lowerers/lowerSparkdownIfBlock.ts).
-The `if x then y else z` expression form (inside `return (...)`) is **not yet
-implemented** — see DEFERRED.md.
+Luau's `if x then y else z` expression is a value wherever an expression stands
+(see [below](#an-if-expression-continues-on-a-line-that-begins-its-next-clause)).
 
 ### Alternators: `once / cycle / stopping / shuffle` → `queue / cycle / chain / shuffle`
 
@@ -378,7 +378,8 @@ The grammar's `Glue` rule matches only a `..` that ends a line of display text o
 
 A call outside a function body must be prefixed with `&`, because without it
 the line is display text. A reassignment works with or without `&`, since a
-line that starts with `name = value` is read as one. Declarations work without
+line that starts with `name = value` is read as one, and so is one that assigns
+several names (`x, y = 1, 2`). Declarations work without
 `&` because they start with a recognizable keyword: `store` and
 `const` at a script's top level, and `local` in a scene, a branch or a
 choice's body.
@@ -504,21 +505,6 @@ these alias entries point at _existing_ ink runtime builtin names —
 dedicated `ControlCommand`s, so the alias table just needs to translate
 the source-level name and the runtime path takes over.
 
-### `#` length applies to objects too
-
-In Luau, `#x` returns the length of a string or array-style table. Sparkdown
-extends `#` to also work on `ObjectValue` (returning the entry count), so
-`#{a=1, b=2}` is `2`. The dispatch lives in `NativeFunctionCall.Length` /
-`AddObjectUnaryOp`. See the resolved entry in DEFERRED.md for details.
-
-### Nil
-
-`nil` parses as `LuauNil` but currently lowers to `NumberExpression(0, "int")`
-— ink has no distinct nil/null value, and ink treats `0` as falsy, so
-`x == nil` and `if not x` work without a separate type. A dedicated
-`NilValue` is deferred until a scenario actually needs to distinguish nil
-from numeric zero.
-
 ### A malformed type annotation is reported only where its type cannot begin
 
 Missing closing delimiters in otherwise readable function, return-pack, table, indexer, generic and `typeof`
@@ -531,32 +517,26 @@ other malformed type forms.
 
 `a :: SomeType` lowers to just the expression `a`. Type-only annotation.
 
-### Functions are global, no first-class function values
+### Functions are Luau's, except where one may be written
 
-- `function name() ... end` declares a global function only. There is no
-  scoped `local function name()` lowering (the `LuauScopeModifier` is parsed
-  but ignored).
-- Anonymous function expressions (`return function(...) ... end`) and currying
-  aren't supported — ink has no first-class function values. Lambdas in
-  expression context produce empty content today.
-- No closures.
+Functions are values, `local function` declares a local, and a closure captures variables by reference, as in Luau: `local function add(a) return function(b) return a + b end end` and then `add(1)(2)` gives 3. [`FUNCTIONS.md`](./FUNCTIONS.md) describes how. What differs is where a function may be declared:
+
+- `function name() ... end` in a scene's or a branch's body is an error, ``function declaration must be at the top level``. Write `local function name() ... end` there.
+- `local function name() ... end` at a script's top level is an error, as any `local` there is (see "`store` declaration keyword" above). Write `function name() ... end` there, which declares a global.
 
 ### `print` writes to the console, and `warn` follows Roblox
 
 `print(...)` hands its text to the player's console rather than to a standard output, and joins its arguments with a space where Luau writes a tab. It never shows text in the story; a function shows text with `display("text")`. `warn(...)` is not in Luau's own library: it follows Roblox's, as a runtime warning the story carries on from.
 
-### No multiple assignment
+### Methods: strings and tables have builtin ones
 
-Luau's `x, y = 1, 2` is parsed but not lowered. Use single assignments.
+`obj:method(args)` looks the method up on `obj`, through its metatable's `__index` chain, and passes `obj` as the first argument, as in Luau. So `penguin:fly()` on a `new Bird.Penguin()` calls `Bird.Penguin`'s `fly`, or `Bird`'s when it defines none, and a global function is not a method: `t:bump()` raises `attempt to call missing method 'bump' of table` whether or not a global `bump` exists.
 
-### Methods: `obj:method(args)` desugars to `method(obj, args)`
+What differs is the builtin methods ([`METHODS.md`](./METHODS.md)), which Sparkdown calls on a string or a table:
 
-Call-site sugar works (the `:` becomes an implicit first-parameter pass).
-Receiver-type dispatch (so that `p:swim()` on a `Penguin` looks up
-`Penguin.swim` specifically, falling back through `as Bird`) is **not yet
-implemented**. Today, write methods as plain global functions whose first
-parameter is the receiver. See the _Method calls_ entry in DEFERRED.md for
-the planned design.
+- Tables have methods without a metatable (`t:find(x)`, `t:sort()`). They return a new value and leave `t` as it was, where `table.sort(t)` and `table.insert(t, x)` change `t`.
+- `s:gsub(old, new)` replaces plain text and returns only the new string, and `s:match(pattern)` returns only the first capture. `string.gsub` and `string.match` follow Luau.
+- A builtin method's name is taken before the receiver is looked at, so neither `t:find(x)` nor `t.find(x)` reaches a table's or a `define`'s own function of that name (`find`, `sort`, `insert`, `len` and the rest). Give the method another name.
 
 ### Method shorthand inside `define`
 
@@ -576,8 +556,9 @@ define Bird.Penguin {
 
 Standard Luau requires `function name() ... end`. Sparkdown's grammar adds a
 `LuauMethodDefinition` rule scoped to `LuauDefine` only — at the top level,
-`name()` is still a function-call expression. Note: the lowerer currently
-drops these methods (see DEFERRED.md _Function members in defines_).
+`name()` is still a function-call expression. Each method is a closure with an
+implicit `self` parameter, stored in the define's table under its name, and
+`new Bird.Penguin()` makes an instance to call it on.
 
 ### `declare` and `...` inside `define`
 
@@ -623,13 +604,6 @@ Luau's value exports share a file's locals and functions with the files that loa
 ### No `if local` or `if const`
 
 Luau can name a value and test it in one line (`if local x = value then`, `if const x = value then`, and the same after `elseif`), with the name in scope only inside that `if`. The syntax is behind its `DebugLuauIfLocalSyntax` flag, off by default, and not part of the language Luau ships. Sparkdown does not read it. Declare the local on the line before and test it with a plain `if`. The type-checker cases that use either form are skipped for this reason.
-
-### Loops are stubbed
-
-`for` / `while` / `repeat` / `do ... end` parse correctly and produce a
-`LuauForLoop` / etc. node, but the lowerer is a no-op stub (the body is
-dropped). Ink has no native loop primitives; real lowering needs either
-desugaring to recursive knots or extending the runtime with loop primitives.
 
 ### `"..."` interpolates; `'...'` does not
 
