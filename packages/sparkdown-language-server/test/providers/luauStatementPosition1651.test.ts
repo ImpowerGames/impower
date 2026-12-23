@@ -92,8 +92,9 @@ describe("names where nothing is typed in Luau code (I-574)", () => {
     ["a story `match` on one line", "store gold = 5\nscene a\n  match @1 | 1 = One | other = Many end\nend\n"],
     ["a story `plural`", "store gold = 5\nscene a\n  plural @1\n    | one = One\n    | other = Many\n  end\nend\n"],
     ["an `until` with no loop", "store gold = 5\nscene a\n  until @1\nend\n"],
-    ["a text command's value", "store gold = 5\nscene a\n  Hello <wait=@1>.\nend\n"],
     ["an empty interpolation in a story-text literal", "store gold = 5\nstore line = @`You have {@1}.`\n"],
+    ["an inline `match`", "store gold = 5\nYou have {match @1}.\n"],
+    ["an inline `cycle`", "store gold = 5\nYou have {cycle @1}.\n"],
   ])("%s", (_place, source) => {
     expect(labelsAt(source)).toEqual(expect.arrayContaining(["gold", "true"]));
   });
@@ -182,6 +183,8 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
     ["a parameter's type", "function main(a: @1)\nend", []],
     ["a local's type", "function main()\n  local a: @1\nend", []],
     ["after a local's name", "function main()\n  local a @1\nend", []],
+    ["a type declaration's type", "function main()\n  type T = @1\nend", []],
+    ["a generic type declaration's type", "function main()\n  type T<U> = @1\nend", []],
     ["the start of a marked statement", "scene a\n  & @1\nend\n", MARKED_STATEMENT],
     ["a block in a marked statement", "scene a\n  & do @1 end\nend\n", MARKED_STATEMENT],
     ["a function in a marked statement", "scene a\n  & local f = function() @1 end\nend\n", STATEMENT],
@@ -204,6 +207,12 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
     ["a story assignment being typed", "store x = 1\nscene a\n  x = t@1\nend\n", VALUE],
     ["a story assignment after its value", "store x = 1\nscene a\n  x = x @1\nend\n", ["and", "or"]],
     ["a stored value's end", "store x = 1\nstore y = x @1\n", ["and", "or"]],
+    ["a stored value's end with a letter typed", "store x = 1\nstore y = x a@1\n", ["and", "or"]],
+    ["a stored string's end with a letter typed", 'store y = "x" o@1\n', ["and", "or"]],
+    ["a scene's local with a letter typed after its value", "store x = 1\nscene a\n  local y = x a@1\nend\n", ["and", "or"]],
+    ["a scene's constant with a letter typed after its value", "store x = 1\nscene a\n  const y = x a@1\nend\n", ["and", "or"]],
+    ["a word on the line after a stored value", "store x = 1\nstore y = x\na@1\n", []],
+    ["a text command's value, which is text", "store x = 1\nscene a\n  Hello <wait=@1>.\nend\n", []],
     ["a scene's local after its value", "store x = 1\nscene a\n  local y = x @1\n  Hello.\nend\n", ["and", "or"]],
     ["a line after a story assignment", "store x = 1\nscene a\n  x = x\n  @1\nend\n", []],
     ["a story `match` after its subject", "store x = 1\nscene a\n  match x @1\n    | 1 = One\n  end\nend\n", ["and", "or"]],
@@ -211,6 +220,8 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
     ["a story `match`'s arm", "store x = 1\nscene a\n  match x\n    | 1 = One @1\n  end\nend\n", []],
     ["the `end` of a story `match`", "store x = 1\nscene a\n  match x\n    | 1 = One\n  end@1\nend\n", []],
     ["the `end` of a one-line `match`", "store x = 1\nscene a\n  match x | 1 = One end@1\nend\n", []],
+    ["the `end` of a `match` with no arms", "store x = 1\nscene a\n  match x end@1\nend\n", []],
+    ["the `end` of a `plural` with no arms", "store x = 1\nscene a\n  plural x end@1\nend\n", []],
     ["a `do` in a story `if`", "store x = 1\nscene a\n  if x then\n    do\n      e@1\n    end\n  end\nend\n", ["end"]],
     ["a story `if` after its `do`", "store x = 1\nscene a\n  if x then\n    do\n    end\n    e@1\n  end\nend\n", ["else", "elseif", "end"]],
     ["a `do` in a story `repeat`", "repeat\n  do\n    u@1\n  end\n", []],
@@ -230,6 +241,20 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
 
   test("a branch keyword typed before its condition is offered at a story line's start", () => {
     expect(keywordsAt("store x = 1\nif x then\n  Hello.\ne@1 x == 2 then\n  Bye.\nend\n")).toEqual(["else", "elseif"]);
+  });
+
+  test.each([
+    ["match x", "| 1 = One"],
+    ["plural x", "| one = One"],
+    ["cycle", "| One"],
+    ["queue", "| One"],
+    ["shuffle", "| One"],
+    ["chain", "| One"],
+    ["choose", "* One"],
+  ])("a `%s` in a story `if` offers `end` and not the branches of the `if`", (head, arm) => {
+    const source = `store x = 1\nscene a\n  if x then\n    ${head}\n      ${arm}\n      e@1\n    end\n    e@2\n  end\nend\n`;
+    expect(keywordsAt(source, "1")).toEqual(["end"]);
+    expect(keywordsAt(source, "2")).toEqual(["else", "elseif", "end"]);
   });
 
   test.each([
@@ -354,6 +379,9 @@ describe.each([
     ["a handler call's argument", '  button "a" @click=go(@1)', VALUE],
     ["a handler in parentheses", '  button "a" @click=(@1)', VALUE],
     ["a `case` after a `match` with no `do`", "  match gold\n    case @1\n      text\n  end", VALUE],
+    ["an empty interpolation in a component call's text", '  badge("a {@1}")', VALUE],
+    ["a component call's argument after a text with an open parenthesis", '  badge("a ({gold}", @1)', VALUE],
+    ["an empty prop value with text after it", "  field #value={@1}a", VALUE],
   ])("%s offers the names in scope and the keywords that fit", (_place, body, expected) => {
     const source = inLayout(body);
     expect(labelsAt(source, { at: "1" })).toContain("gold");
@@ -368,6 +396,8 @@ describe.each([
     ["an `if` in a handler", '  button "a" @click={ if gold @1 }', ["and", "or", "then"]],
     ["a prop value after its value", "  field #value={\n    gold @1\n  }", ["and", "or"]],
     ["a component call after an argument", "  badge(gold @1)", ["and", "or"]],
+    ["a component call after a text argument", '  badge("a {gold}" @1)', ["and", "or"]],
+    ["an interpolation in a component call's text", '  badge("a {gold @1}")', ["and", "or"]],
     ["a `case` after its value", "  match gold do\n    case 1 @1\n      text\n  end", ["and", "or"]],
     ["a `case` after its value with no `do` before", "  match gold\n    case 1 @1\n      text\n  end", ["and", "or"]],
   ])("%s offers only the keywords that fit", (_place, body, expected) => {
@@ -381,6 +411,14 @@ describe.each([
     ["an escaped brace in an element's text", '  text "\\{@1} {gold}"'],
     ["an element's single-quoted text", "  text '{@1}'"],
     ["a parenthesized prop value, which is text", "  field #value=(@1)"],
+    ["a prop value with text before its braces", "  field #value=a{@1}"],
+    ["a single-quoted prop value", "  field #value='{@1}'"],
+    ["the text of a component call's argument", '  badge("hello @1 {gold}")'],
+    ["a word in the text of a component call's argument", '  badge("hello g@1 {gold}")'],
+    ["the text after an interpolation in a component call", '  badge("hello {gold} @1")'],
+    ["an escaped brace in a component call's text", '  badge("hello \\{@1} {gold}")'],
+    ["a `case` in a `match` with no `do`", "  match gold\n    case@1\n  end"],
+    ["the line after a `match` with no `do`", "  match gold\n    @1\n  end"],
     ["an `else` in an `if`", "  if gold then\n    text\n  else@1\n    text\n  end"],
     ["an `else` in a `match`", "  match gold do\n    case 1\n      text\n    else@1\n      text\n  end"],
   ])("%s offers no names and no keywords", (_place, body) => {

@@ -529,7 +529,7 @@ const morphParentTrigger = (
   return { parent, parentTrigger: typeof trigger === "string" ? trigger : null };
 };
 
-const STORY_BLOCK_NODES = nodeNameSet([
+const STORY_BLOCK_NODE_NAMES: SparkdownNodeName[] = [
   "LuauSparkdownIfBlock",
   "LuauSparkdownElseifBlock",
   "LuauSparkdownElseBlock",
@@ -537,6 +537,15 @@ const STORY_BLOCK_NODES = nodeNameSet([
   "LuauSparkdownWhileLoop",
   "LuauSparkdownRepeatLoop",
   "LuauSparkdownDoBlock",
+];
+
+const STORY_BLOCK_NODES = nodeNameSet(STORY_BLOCK_NODE_NAMES);
+
+const STORY_ENDED_BLOCK_NODES = nodeNameSet([
+  ...STORY_BLOCK_NODE_NAMES,
+  "LuauSparkdownChooseBlock",
+  "LuauSparkdownConditionalAlternatorBlock",
+  "LuauSparkdownSequentialAlternatorBlock",
 ]);
 
 const STORY_LOOP_NODES = nodeNameSet([
@@ -555,7 +564,7 @@ const closedByUntil = (repeat: SyntaxNode) => {
 };
 
 const storyBlockKeywords = (stack: GrammarSyntaxNode<SparkdownNodeName>[], offset: number): string[] => {
-  const blocks = stack.filter((node) => STORY_BLOCK_NODES.has(node.name));
+  const blocks = stack.filter((node) => STORY_ENDED_BLOCK_NODES.has(node.name));
   const innermost = blocks[0];
   const keywords: string[] = [];
   if (innermost?.name === "LuauSparkdownIfBlock" || innermost?.name === "LuauSparkdownElseifBlock") {
@@ -3121,6 +3130,7 @@ const completionsAt = (
     addDivertPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
   };
 
+  const lineStartOffset = document.offsetAt({ line: position.line, character: 0 });
   const luauPosition = luauPositionAt(tree, documentCursorOffset, lineStartOffset, read, isLuauFile(document.uri));
   if (luauPosition) {
     const { typed, names, keywords } = luauPosition;

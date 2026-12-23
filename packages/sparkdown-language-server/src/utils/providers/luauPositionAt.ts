@@ -4,7 +4,7 @@ import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { STREAM_BODIES } from "./addPropHelp";
 import { insideString, NAME_BEFORE, stringPartNodeAt } from "./defineValueAt";
-import { LuauStatementReader, type LuauBlock, type LuauCodeKind, type LuauToken } from "./luauStatementReader";
+import { ALTERNATOR_HEADS, LuauStatementReader, type LuauBlock, type LuauCodeKind, type LuauToken } from "./luauStatementReader";
 
 type Read = (from: number, to: number) => string;
 
@@ -30,7 +30,7 @@ const COMMENT_CLOSER_NODE = /CommentClose$/;
 const INTERPOLATION_NODE =
   /^Luau(?:(?:SparkdownExplicit)?InterpolatedStringExpression|(?:DoubleQuoted|Backtick)StringInterpolation|(?:DoubleQuoted|Backtick)?FunctionCallShorthand|StoryTextInterpolation)$/;
 const VALUE_NODE =
-  /^Luau(?:(?:DoubleQuoted|SingleQuoted|Interpolated|Multiline)String|RegexLiteral|StoryTextLiteral|(?:SparkdownExplicit)?DivertTargetLiteral)$/;
+  /^Luau(?:(?:DoubleQuoted|SingleQuoted|Interpolated|Multiline)String|ElementContentStringInterpolated|RegexLiteral|StoryTextLiteral|(?:SparkdownExplicit)?DivertTargetLiteral)$/;
 const TYPE_NODE =
   /^Luau(?:SparkdownExplicit)?(?:TypeAnnotationOperation|TypeAnnotationMissingType|TypeCastOperation|FunctionReturnType|GenericsDeclaration|GenericsInstantiation|DataTypeDeclaration)$/;
 const ALTERNATOR_NODE = /^Luau\w*Alternator(?:Block|LineStart)$/;
@@ -45,9 +45,9 @@ const STORY_ASSIGNMENT_NODE = /^LuauSparkdown(?:Reassignment|VariableDefinition)
 const STORY_ALTERNATOR_NODE = /^LuauSparkdown(?:SingleLine)?ConditionalAlternatorBlock$/;
 const STORY_ALTERNATOR_HEAD = /^\s*(?:match|plural)/;
 const STORY_ALTERNATOR_ARMS_NODE = /^LuauSparkdown(?:AlternatorArmLines|SingleLineAlternatorArms)$/;
-const TEXT_COMMAND_VALUE_START = /^[^ =]+ *=(?:.*,)? *$/;
 const EMPTY_BRACES_NODE = /^(?:Punctuation|StringCharacter|UnquotedString)$/;
-const LAYOUT_BRACES_NODE = /^(?:LuauElementContentStringInterpolated|LuauSparklePropAttribute)$/;
+const LAYOUT_STRING_NODE = "LuauElementContentStringInterpolated";
+const LAYOUT_PROP_NODE = "LuauSparklePropAttribute";
 const LAYOUT_PARENTHESES_NODE = /^LuauSparkle(?:CallArguments|ValueParens)$/;
 const LAYOUT_BLOCK_NODE = /^LuauSparkleBlock(?:If|Elseif|For|Match|Case)$/;
 const LAYOUT_ENTRY_NODE = /^LuauSparkle(?:Element|BlockAssign|BlockElse)$/;
@@ -63,7 +63,7 @@ const WORD_PART = /^[\p{L}\p{N}_]/u;
 const NUMBER = /^\.?\d/;
 const TYPE_NAME_BEFORE = /^(?:export\s+)?type\s+[\p{L}_][\p{L}\p{N}_]*$/u;
 const TYPE_NAME_DEFINED = /^\s*[=<]/;
-const TYPE_CONTINUES = /(?:[:|&,(<{]|->)$/;
+const TYPE_CONTINUES = /(?:[=:|&,(<{]|->)$/;
 
 interface Region {
   from: number;
@@ -97,21 +97,27 @@ const groupAround = (node: SyntaxNode, closer: string, offset: number, read: Rea
   return offset >= from && offset <= to ? { from, to, kind: "group" } : undefined;
 };
 
-const storyStatementBefore = (node: SyntaxNode, read: Read): Region | undefined => {
+const storyStatementBefore = (tree: Tree, offset: number, lineFrom: number, read: Read): Region | undefined => {
+  const wordFrom = offset - NAME_BEFORE.exec(read(lineFrom, offset))![0].length;
+  const node = getStack(tree, wordFrom, -1)[0]?.node;
+  if (!node) return undefined;
   const gap = read(node.from, node.to);
   if (gap.trim() || gap.includes("\n")) return undefined;
   let before = node.prevSibling;
   for (let up = node.parent; !before && up?.from === node.from; up = up.parent) before = up.prevSibling;
   if (!before) return undefined;
-  if (STORY_ASSIGNMENT_NODE.test(before.name)) return { from: before.from, to: node.to, kind: "story" };
+  const to = Math.max(node.to, offset);
+  if (STORY_ASSIGNMENT_NODE.test(before.name)) return { from: before.from, to, kind: "story" };
   if (!STORY_REPEAT_NODE.test(before.name)) return undefined;
   const from = textEnd(before, read) - "until".length;
-  return read(from, from + "until".length) === "until" ? { from, to: node.to, kind: "story" } : undefined;
+  return read(from, from + "until".length) === "until" ? { from, to, kind: "story" } : undefined;
 };
 
 const storyAlternatorHead = (node: SyntaxNode, offset: number, read: Read): Region | undefined => {
   const from = node.from + STORY_ALTERNATOR_HEAD.exec(read(node.from, node.to))![0].length;
   if (offset <= from || read(from, offset).includes("\n")) return undefined;
+  const end = node.getChild(`${node.name}_end`);
+  if (end && offset > textStart(end, read)) return undefined;
   let part = node.getChild(`${node.name}_content`)?.firstChild;
   while (part && !STORY_ALTERNATOR_ARMS_NODE.test(part.name)) part = part.nextSibling;
   return part && offset > textStart(part, read) ? undefined : { from, to: offset, kind: "group" };
@@ -149,10 +155,17 @@ const inEmptyBraces = (tree: Tree, stack: { node: SyntaxNode }[], offset: number
   const string = stringPartNodeAt(tree, offset)?.node.name;
   if (string && string !== "LuauStoryTextLiteral") return false;
   if (innermost.name === "Punctuation") return innermost.to === offset;
-  return stack.some(({ node }) => LAYOUT_BRACES_NODE.test(node.name));
+  const startsValue = read(innermost.from, offset).trim() === "{";
+  return stack.some(({ node }) => node.name === LAYOUT_STRING_NODE || (startsValue && node.name === LAYOUT_PROP_NODE));
 };
 
-const regionAt = (tree: Tree, offset: number, read: Read, luauFile: boolean): Region | undefined => {
+const regionAt = (
+  tree: Tree,
+  offset: number,
+  lineFrom: number,
+  read: Read,
+  luauFile: boolean,
+): Region | undefined => {
   const stack = getStack(tree, offset, -1);
   const innermost = stack[0]?.node;
   if (!innermost) return undefined;
@@ -165,6 +178,7 @@ const regionAt = (tree: Tree, offset: number, read: Read, luauFile: boolean): Re
       const owner = stack.slice(index).find((n) => n.name === "LuauDefine" || FUNCTION_NODE.test(n.name));
       return owner?.name === "LuauDefine" ? region : interpolation;
     }
+    if (node.name === LAYOUT_STRING_NODE && groupAround(node, '"', offset, read)) return undefined;
     if (node.name === "LuauDefine") {
       return region?.kind === "function" || region?.kind === "method" ? region : undefined;
     }
@@ -178,8 +192,6 @@ const regionAt = (tree: Tree, offset: number, read: Read, luauFile: boolean): Re
       region = { from: textStart(node, read), to: node.to, kind: "story" };
     } else if (STORY_ALTERNATOR_NODE.test(node.name)) {
       region = storyAlternatorHead(node, offset, read) ?? region;
-    } else if (node.name === "TextCommandContent") {
-      if (TEXT_COMMAND_VALUE_START.test(read(node.from, offset))) region = { from: offset, to: offset, kind: "group" };
     } else if (node.name === "LuauFunctionParameters") {
       const parentheses = groupAround(node, ")", offset, read);
       region = parentheses && { ...parentheses, kind: "parameters" };
@@ -197,7 +209,7 @@ const regionAt = (tree: Tree, offset: number, read: Read, luauFile: boolean): Re
   }
   if (luauFile) return { from: 0, to: tree.length, kind: "code" };
   if (stack.some(({ node }) => STREAM_BODIES.has(node.name))) return layoutRegionAt(stack, offset, read) ?? region;
-  return region ?? storyStatementBefore(innermost, read);
+  return region ?? storyStatementBefore(tree, offset, lineFrom, read);
 };
 
 const trailingComment = (node: SyntaxNode, read: Read): SyntaxNode | undefined => {
@@ -325,7 +337,7 @@ export const luauPositionAt = (
   read: Read,
   luauFile: boolean,
 ): LuauPosition | undefined => {
-  const region = regionAt(tree, offset, read, luauFile);
+  const region = regionAt(tree, offset, lineFrom, read, luauFile);
   if (!region) return undefined;
   const typed = NAME_BEFORE.exec(read(Math.max(lineFrom, region.from), offset))![0];
   const wordFrom = offset - typed.length;
@@ -380,13 +392,16 @@ export const luauPositionAt = (
   if (slot === "operator") {
     switch (top.kind) {
       case "group":
-        return offer(false, LOGICAL_KEYWORDS);
+        return !typed && before.length === 1 && ALTERNATOR_HEADS.has(before[0]!.text)
+          ? offer(true, [...LOGICAL_KEYWORDS, ...EXPRESSION_KEYWORDS])
+          : offer(false, LOGICAL_KEYWORDS);
       case "alternator":
         return offer(false, [...LOGICAL_KEYWORDS, "end"]);
       case "ifExpression":
         if (top.phase === "condition") return offer(false, [...LOGICAL_KEYWORDS, "then"]);
         return typed === "else" ? nothing : offer(false, [...LOGICAL_KEYWORDS, "elseif", "else"]);
       case "header":
+        if (newLine && before[0]?.text === "match") return undefined;
         if (top.phase === "condition") {
           return offer(false, [...LOGICAL_KEYWORDS, top.block.owner === "if" ? "then" : "do"]);
         }

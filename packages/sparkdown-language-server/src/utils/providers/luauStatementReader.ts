@@ -50,7 +50,7 @@ const ASSIGNMENT = new Set(["=", "+=", "-=", "*=", "/=", "//=", "%=", "^=", "..=
 const STATEMENT_WORDS = new Set(["local", "for", "while", "repeat", "return", "break"]);
 const CLOSING_WORDS = new Set(["end", "until", "else", "elseif", "then", "do"]);
 const DECLARATION_MODIFIERS = new Set(["local", "const", "store"]);
-const ALTERNATOR_HEADS = new Set(["match", "plural", "queue", "cycle", "chain", "shuffle"]);
+export const ALTERNATOR_HEADS: ReadonlySet<string> = new Set(["match", "plural", "queue", "cycle", "chain", "shuffle"]);
 const CLOSER_OF: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
 
 const isBlock = (frame: Frame): frame is LuauBlock => frame.kind === "block";
