@@ -98,13 +98,20 @@ describe("choice lines without a comment that read differently from main, as the
   });
 
   test("D: an arrow before or inside a bracket pair ends the choice text and diverts", (context) => {
+    const stray = (text: string) => [
+      {
+        message: `Unexpected \`${text}\` after this divert's target.`,
+        line: CHOICE_LINE,
+        endLine: CHOICE_LINE,
+      },
+    ];
     expect(outcome(context, "+ [Go -> next] x")).toEqual({
-      errors: [],
+      errors: stray("x"),
       choices: ["[Go"],
       chosen: "[Go Next.\n",
     });
     expect(outcome(context, "+ Go -> next [a] b")).toEqual({
-      errors: [],
+      errors: stray("[a] b"),
       choices: ["Go"],
       chosen: "Go Next.\n",
     });

@@ -36,7 +36,7 @@ describe("builtin display target, typewriter, cutscene and layout sub-style name
     expect(h.overlay.querySelector(".screentextbox")).not.toBeNull();
     expect(h.overlay.querySelector(".textboxbackground")).not.toBeNull();
     expect(h.overlay.querySelector(".textboxcontent")).not.toBeNull();
-    expect(h.overlay.querySelector(".viewdialogue")).not.toBeNull();
+    expect(h.overlay.querySelector(".layoutdialogue")).not.toBeNull();
     expect(h.overlay.querySelector(".speakerinfo")).not.toBeNull();
 
     const speakerName = h.overlay.querySelector(".speakername") as HTMLElement | null;
@@ -103,14 +103,14 @@ end
     expect(h.overlay.querySelector(".exchange .exchangelines")).not.toBeNull();
     expect(h.overlay.querySelector(".chat .chatwindow .chatthread")).not.toBeNull();
     expect(h.overlay.querySelector(".chat .chatreplies .chatreply")).not.toBeNull();
-    expect(h.overlay.querySelector(".viewtextstream .textstreamcolumn")).not.toBeNull();
-    expect(h.overlay.querySelector(".viewchoices")).not.toBeNull();
-    expect(h.overlay.querySelector(".viewtransitional")).not.toBeNull();
+    expect(h.overlay.querySelector(".layouttextstream .textstreamcolumn")).not.toBeNull();
+    expect(h.overlay.querySelector(".layoutchoices")).not.toBeNull();
+    expect(h.overlay.querySelector(".layouttransitional")).not.toBeNull();
   });
 
-  test("`define style.viewdialogue` styles the root of the built-in `dialogue` view (I-3770)", async () => {
+  test("`define style.layoutdialogue` styles the root of the built-in `dialogue` layout (I-3860)", async () => {
     const h = createDOMHarness(
-      `define style.viewdialogue {
+      `define style.layoutdialogue {
   background_color = "rgb(1, 2, 3)"
 }
 
@@ -123,13 +123,13 @@ ${STORY}`,
     new Coordinator(h.game, h.nextBeat()!).onUpdate({ deltaMS: 0 } as Clock);
     await flushMicrotasks(30);
 
-    const root = h.overlay.querySelector<HTMLElement>(".viewdialogue");
+    const root = h.overlay.querySelector<HTMLElement>(".layoutdialogue");
     expect(root, h.overlay.innerHTML).not.toBeNull();
     expect(root!.querySelector(".dialogue")?.textContent).toContain("Hello world!");
     const css = [...h.overlay.querySelectorAll("style")]
       .map((style) => style.textContent ?? "")
       .join("\n");
-    expect(css).toMatch(/\.viewdialogue \{[^}]*background-color: rgb\(1, 2, 3\)/);
+    expect(css).toMatch(/\.layoutdialogue \{[^}]*background-color: rgb\(1, 2, 3\)/);
   });
 
   test("creates cutscene video elements with the cutscenevideo class", () => {

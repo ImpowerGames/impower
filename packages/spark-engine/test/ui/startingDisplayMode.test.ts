@@ -18,7 +18,7 @@ const HUD = `layout hud {
 `;
 
 const WITH_HUD = `define config.ui {
-  views_initial = { "textbox", "hud" }
+  layouts_initial = { "textbox", "hud" }
 }
 `;
 
@@ -41,7 +41,7 @@ end
 `;
 
 const WITH_BOTH = `define config.ui {
-  views_initial = { "textbox", "textstream" }
+  layouts_initial = { "textbox", "textstream" }
 }
 `;
 
@@ -149,9 +149,9 @@ describe("the starting display mode chooses the text layout a game opens with (#
     ]);
   });
 
-  test("`views_initial` naming textstream starts the run on the text page (I-3770)", () => {
+  test("`layouts_initial` naming textstream starts the run on the text page (I-3860)", () => {
     const h = play(`define config.ui {
-  views_initial = { "textstream" }
+  layouts_initial = { "textstream" }
 }
 
 ${STORY}`);
