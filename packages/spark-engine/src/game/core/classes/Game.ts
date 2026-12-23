@@ -91,6 +91,8 @@ export class Game<T extends M = {}> extends GameSurface {
     | { message: string; at: ProgramAddress | null }[]
     | null = [];
 
+  protected _holdsPrints = false;
+
   protected _declarationsRun = 0;
   get declarationsRun() {
     return this._declarationsRun;
@@ -205,7 +207,10 @@ export class Game<T extends M = {}> extends GameSurface {
     if (created) {
       this.createStory(root, created);
     } else {
-      const set = this._vmBackend.update(this._vm, root);
+      const held = this._printsBeforeRun;
+      const set = this.holdingPrints(() =>
+        this._vmBackend.update(this._vm, root),
+      );
       declared = set.diagnostics;
       this._runner.forgetSeed();
       this._planner.loseTargetWatch();
@@ -213,6 +218,7 @@ export class Game<T extends M = {}> extends GameSurface {
       if (set.declarations === "rerun") {
         this._declarationsRun += 1;
       } else {
+        this._printsBeforeRun = held;
         this._saveValueEditor.carryListedStores(before);
       }
     }
@@ -231,12 +237,14 @@ export class Game<T extends M = {}> extends GameSurface {
 
   protected createStory(root: ProgramRoot, options: GameConfiguration): void {
     const saveHistory = options.saveHistory ?? 16;
-    const { vm, diagnostics } = this._vmBackend.create(root, this._host, {
-      saveHistory,
-      rewindBeats: options.rewindBeats ?? 128,
-      processEscapes: false,
-      collapseWhitespace: false,
-    });
+    const { vm, diagnostics } = this.holdingPrints(() =>
+      this._vmBackend.create(root, this._host, {
+        saveHistory,
+        rewindBeats: options.rewindBeats ?? 128,
+        processEscapes: false,
+        collapseWhitespace: false,
+      }),
+    );
     const refused = diagnostics[0];
     if (refused) {
       throw new Error(refused.message);
@@ -389,6 +397,7 @@ export class Game<T extends M = {}> extends GameSurface {
     this.checkpoints.dropKept();
     this._runHistory.run.clear();
     this._state = "running";
+    this._printsBeforeRun ??= [];
     this._beats.forgetEnding();
     this._reporter.started();
     this._context.system.previewing = undefined;
@@ -418,7 +427,7 @@ export class Game<T extends M = {}> extends GameSurface {
   }
 
   protected startResumed(resumed: Instructions | null): void {
-    this.reportPrintsBeforeRun();
+    this._printsBeforeRun = null;
     this._beats.firstBeatStill = true;
     this._scenes.observeStanding();
     this._saves.noteSceneEntry(null);
@@ -436,20 +445,18 @@ export class Game<T extends M = {}> extends GameSurface {
       this._scenes.observeStanding();
     } else if (simulation === "fail") {
       this.module.interpreter.clearQueuedBeats();
-      this._printsBeforeRun = [];
-      this._runner.rewindStory();
+      this.holdingPrints(() => this._runner.rewindStory());
       this.clearChoices("leave choices");
       if (startAddress != null) {
-        this._printsBeforeRun = [];
-        this.jumpTo(startAddress, true);
+        this.holdingPrints(() => this.jumpTo(startAddress, true));
       }
       this._scenes.observe(startAddress);
     } else if (save) {
+      this._printsBeforeRun = null;
       this.load(save);
       this._scenes.observeStanding();
     } else if (startAddress != null) {
-      this._printsBeforeRun = [];
-      this.jumpTo(startAddress);
+      this.holdingPrints(() => this.jumpTo(startAddress));
       this._scenes.observe(startAddress);
     }
     this.reportPrintsBeforeRun();
@@ -562,11 +569,23 @@ export class Game<T extends M = {}> extends GameSurface {
   }
 
   print(message: string, at: ProgramAddress | null): void {
-    const beforeRun = !this._reporter || this._state === "running";
-    if (this._printsBeforeRun && beforeRun) {
-      this._printsBeforeRun.push({ message, at });
+    if (this._holdsPrints) {
+      this._printsBeforeRun?.push({ message, at });
     } else {
       this._reporter.printed(message, at);
+    }
+  }
+
+  protected holdingPrints<R>(runDeclarations: () => R): R {
+    if (!this._printsBeforeRun) {
+      return runDeclarations();
+    }
+    this._printsBeforeRun = [];
+    this._holdsPrints = true;
+    try {
+      return runDeclarations();
+    } finally {
+      this._holdsPrints = false;
     }
   }
 

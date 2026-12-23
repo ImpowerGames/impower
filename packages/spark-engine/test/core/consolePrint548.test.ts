@@ -133,6 +133,34 @@ describe("print() and warn() in a game (I-548)", () => {
     expect(prints).toEqual([{ message: "declared", line: 0 }]);
   });
 
+  const DECLARED = ['store ready = print("declared")', "scene start", "  Hello.", "  Bye.", "end", ""];
+
+  test("a run resumed from a save reports nothing its declarations print", () => {
+    const saved = gameOf(DECLARED);
+    saved.game.start();
+    const save = saved.game.save();
+    const resumed = gameOf(DECLARED);
+    expect(resumed.game.loadToResume(save)).toBe(true);
+    resumed.game.start();
+    expect(resumed.prints).toEqual([]);
+    const loaded = gameOf(DECLARED);
+    loaded.game.start(save);
+    expect(loaded.prints).toEqual([]);
+  });
+
+  test.each([
+    ["changed", ['store ready = print("changed")', ...DECLARED.slice(1)], [{ message: "changed", line: 0 }]],
+    ["removed", ["store ready = 1", ...DECLARED.slice(1)], []],
+    ["left alone", [...DECLARED.slice(0, 3), "  Farewell.", "end", ""], [{ message: "declared", line: 0 }]],
+  ])("a declaration's print %s by an update before the run is reported as the new program has it", (_, lines, expected) => {
+    const { game, prints } = gameOf(DECLARED, { startFrom: { file: MAIN, line: 3 } });
+    game.updateProgram(compile(lines));
+    game.simulate();
+    expect(game.simulation).toBe("success");
+    game.start();
+    expect(prints).toEqual(expected);
+  });
+
   test("PLAY from a line no route reaches reports what a declaration prints once", () => {
     const { game, prints } = gameOf(
       [

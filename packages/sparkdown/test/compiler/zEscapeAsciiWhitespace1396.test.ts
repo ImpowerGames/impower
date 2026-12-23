@@ -40,7 +40,7 @@ describe("compiled strings keep a Unicode space after the z escape", () => {
     expect(output).toBe(`Value is a${nbsp}b1\n`);
   });
 
-  test("a print", (context) => {
+  test("a display call", (context) => {
     const { output } = run(`scene start\n  & display("a${bs}z${nbsp}b")\nend\n`, context);
     expect(output).toContain(`a${nbsp}b`);
   });

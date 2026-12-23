@@ -1,4 +1,4 @@
-{"case":"a-print","marks":{"area":"z-escape-ascii-whitespace-1396","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/compiler/zEscapeAsciiWhitespace1396.test.ts","test":"compiled strings keep a Unicode space after the z escape > a print"}}}
+{"case":"a-display-call","marks":{"area":"z-escape-ascii-whitespace-1396","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/compiler/zEscapeAsciiWhitespace1396.test.ts","test":"compiled strings keep a Unicode space after the z escape > a display call"}}}
 {"file":"main.sd","text":"scene start\n  & display(\"a\\z b\")\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}}
