@@ -13,7 +13,7 @@ component card(title) {
   }
 }
 
-view sheet {
+layout sheet {
   card("Inventory") {
     text "10 / 20 slots"
     fill.footer {

@@ -1,4 +1,4 @@
-view panel {
+layout panel {
   column #gap=16 #child_align=center {
     text "Inventory"
     row #background_color={team_color} {

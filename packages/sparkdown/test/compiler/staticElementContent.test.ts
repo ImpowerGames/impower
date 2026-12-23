@@ -3,7 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { compileSource } from "./compileSnapshot";
 
 function struct(type: "view" | "component", body: string): any {
-  const source = `${type} hud {\nrow {\n${body}\n}\n}\n\nscene start\nend\n`;
+  const source = `${type === "view" ? "layout" : type} hud {\nrow {\n${body}\n}\n}\n\nscene start\nend\n`;
   const uri = "file:///main.sd";
   const compiler = new SparkdownCompiler();
   compiler.configure({ files: [{

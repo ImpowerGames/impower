@@ -6,7 +6,7 @@ store busy = true
 `;
 
 const BRACED = `${STATE}
-view hud {
+layout hud {
   column.panel #child_gap=8 {
     text.title "Inventory"
     for item in items do
