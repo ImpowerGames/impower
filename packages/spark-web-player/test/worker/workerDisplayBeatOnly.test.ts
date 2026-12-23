@@ -1103,7 +1103,7 @@ describe("a beat-only display", () => {
     async ({ find }) => {
       const { a, full } = await twins(ALTERNATING, lineIn(ALTERNATING, find), async (p) => {
         const layouts = () =>
-          [...p.h.overlay.querySelectorAll("[class^='view']:not(.views)")].map((el) => [el.className, (el as any).__sdId]);
+          [...p.h.overlay.querySelectorAll("[class^='layout']:not(.layouts)")].map((el) => [el.className, (el as any).__sdId]);
         const start = { ...after(p), layouts: layouts() };
         await p.edit(find, `Now, ${find}`);
         const edited = { ...after(p), layouts: layouts() };
