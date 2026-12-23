@@ -15,22 +15,28 @@ const quiet = <T>(run: () => T): T => {
 const cold = (lines: readonly string[]) =>
   quiet(() => errorsOf(programCompiler({ [MAIN_URI]: lines.join("\n") }).compile().program));
 
-const afterInserting = (lines: readonly string[], line: number) =>
+const beforeAndAfter = (
+  lines: readonly string[],
+  line: number,
+  removed: number,
+  text: string,
+) =>
   quiet(() => {
-    const c = programCompiler({
-      [MAIN_URI]: lines.filter((_, l) => l !== line).join("\n"),
-    });
-    expect(errorsOf(c.compile().program)).toEqual([]);
+    const c = programCompiler({ [MAIN_URI]: lines.join("\n") });
+    const before = errorsOf(c.compile().program);
     c.compiler.updateDocument({
       textDocument: { uri: MAIN_URI, version: 2 },
       contentChanges: [
         {
-          range: { start: { line, character: 0 }, end: { line, character: 0 } },
-          text: `${lines[line]}\n`,
+          range: {
+            start: { line, character: 0 },
+            end: { line: line + removed, character: 0 },
+          },
+          text: `${text}\n`,
         },
       ],
     });
-    return errorsOf(c.compile().program);
+    return { before, after: errorsOf(c.compile().program) };
   });
 
 const REPORTED = [
@@ -106,6 +112,60 @@ const NAMED_THEN = [
   "",
 ];
 
+const PREAMBLE = [
+  "scene start",
+  "  label extra",
+  "  choose",
+  "    Text before the choices.",
+  "    label extra",
+  "    * [Pick]",
+  "      Picked.",
+  "  end",
+  "end",
+  "",
+];
+
+const CHOICE_FIRST = [
+  "scene start",
+  "  Opening line.",
+  "  choose",
+  "    * (extra) [Pick]",
+  "      Picked.",
+  "    * [Pass]",
+  "      label extra",
+  "      Passed.",
+  "  end",
+  "end",
+  "",
+];
+
+const THEN_FIRST = [
+  "scene start",
+  "  Opening line.",
+  "  choose",
+  "    * [Pick]",
+  "      Picked.",
+  "  then (extra)",
+  "    choose",
+  "      * (extra) [Again]",
+  "        Again.",
+  "    end",
+  "  end",
+  "end",
+  "",
+];
+
+const SAME_SEQUENCE = [
+  "scene start",
+  "  Opening line.",
+  "  label extra",
+  "  Middle line.",
+  "  label extra",
+  "  Line last.",
+  "end",
+  "",
+];
+
 const LABEL_AND_BRANCH = [
   "scene start",
   "  Opening line.",
@@ -127,22 +187,47 @@ const LABEL_AND_BRANCH = [
 const linesWith = (lines: readonly string[]) =>
   lines.flatMap((text, line) => (text.includes("extra") ? [line] : []));
 
+const afterRepeating = (lines: readonly string[], line: number) => {
+  const apart = lines.map((text, l) => (l === line ? text.replace("extra", "other") : text));
+  return beforeAndAfter(apart, line, 1, lines[line]!);
+};
+
+const SHAPES: [string, string[]][] = [
+  ["a choice body, then the clause that holds it", REPORTED],
+  ["a scene, then a choice body", OUTER_FIRST],
+  ["a choice body, then a later choice's own name", NAMED_CHOICE],
+  ["a scene, then a then clause's own name", NAMED_THEN],
+  ["a scene, then the lines before a choose block's choices", PREAMBLE],
+  ["a choice's own name, then a later choice's body", CHOICE_FIRST],
+  ["a then clause's own name, then a choice inside it", THEN_FIRST],
+  ["two labels of one scene", SAME_SEQUENCE],
+];
+
 describe("a label named as another inside a block's body (impower-internal#1140)", () => {
-  it.each([
-    ["a choice body, then the clause that holds it", REPORTED],
-    ["a scene, then a choice body", OUTER_FIRST],
-    ["a choice body, then a later choice's own name", NAMED_CHOICE],
-    ["a scene, then a then clause's own name", NAMED_THEN],
-  ])("is one error on the later definition: %s", (_, lines) => {
+  it.each(SHAPES)("is one error on the later definition: %s", (_, lines) => {
     const [first, second] = linesWith(lines);
     const errors = cold(lines);
     expect(errors).toEqual([
-      [second, expect.stringMatching(/same label name `extra` already exists/)],
+      [
+        second,
+        expect.stringContaining(
+          `same label name \`extra\` already exists on line ${first! + 1} of 'main'`,
+        ),
+      ],
     ]);
-    expect(afterInserting(lines, second!)).toEqual(errors);
-    if (lines[first!]!.trim() === "label extra") {
-      expect(afterInserting(lines, first!)).toEqual(errors);
+    for (const line of [first!, second!]) {
+      expect(afterRepeating(lines, line)).toEqual({ before: [], after: errors });
     }
+  });
+
+  it.each(SHAPES)("follows both definitions when a line is added above them: %s", (_, lines) => {
+    const at = lines.indexOf("scene start") + 1;
+    const added = "  An added line.";
+    const moved = [...lines.slice(0, at), added, ...lines.slice(at)];
+    expect(beforeAndAfter(lines, at, 0, added)).toEqual({
+      before: cold(lines),
+      after: cold(moved),
+    });
   });
 
   it("is on the label when the other definition is a branch", () => {
@@ -151,6 +236,6 @@ describe("a label named as another inside a block's body (impower-internal#1140)
     expect(errors).toEqual([
       [label, "This statement cannot be compiled: a label named as another."],
     ]);
-    expect(afterInserting(LABEL_AND_BRANCH, label!)).toEqual(errors);
+    expect(afterRepeating(LABEL_AND_BRANCH, label!)).toEqual({ before: [], after: errors });
   });
 });
