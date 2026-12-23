@@ -558,14 +558,24 @@ variables:
   LUAU_AMEND_TEXT_REST: (?:[^{\r\n=(]*{{LUAU_AMEND_BODY_START}})
   # lookaround: `LUAU_SINGLE_EQUALS` keeps `{x == 1}`, an interpolation of the
   # story text, from being taken for a body whose first property is `x`. A
-  # body's `{` ends its line, closes at once, or holds a property, a block or
-  # an element with its text, none of which an interpolation begins with.
+  # body's `{` ends its line, closes at once, or holds a property, a block, a
+  # method, a separator or an element with its text, none of which an
+  # interpolation begins with.
   LUAU_AMEND_BODY_START: (?:[{]{{WS}}*{{LUAU_AMEND_BODY_FIRST}})
-  LUAU_AMEND_BODY_FIRST: (?:{{LUAU_LINE_END_OR_COMMENT}}|[}]|{{LUAU_AMEND_MEMBER_START}}|{{LUAU_AMEND_MEMBER_WORD}}{{WS}}+{{LUAU_IDENTIFIER}}|[.][.][.])
-  LUAU_AMEND_MEMBER_WORD: (?:declare|store|const|function)
-  LUAU_AMEND_MEMBER_START: (?:{{LUAU_AMEND_KEY}}{{WS}}*{{LUAU_AMEND_VALUE_START}})
-  LUAU_AMEND_VALUE_START: (?:{{LUAU_SINGLE_EQUALS}}|[{"])
-  LUAU_AMEND_KEY: (?:{{SPARKLE_HYPHEN_JOINED_ELEMENT_NAME}}|{{LUAU_IDENTIFIER}}|\[[^\]\r\n]*\])
+  LUAU_AMEND_BODY_FIRST: (?:{{LUAU_LINE_END_OR_COMMENT}}|[};,@]|{{LUAU_AMEND_DOTS}}|{{LUAU_AMEND_MEMBER_START}}|{{LUAU_AMEND_MODIFIED_MEMBER}}|{{LUAU_AMEND_METHOD_START}})
+  # lookaround: `LuauStoryTextInterpolation` reads `{.5}`, a number.
+  LUAU_AMEND_DOTS: (?:[.](?![0-9]))
+  LUAU_AMEND_MODIFIED_MEMBER: (?:{{LUAU_AMEND_MEMBER_WORD}}{{WS}}+{{LUAU_AMEND_MODIFIED_NAME}})
+  LUAU_AMEND_MEMBER_WORD: (?:{{LUAU_DECLARE_KEYWORDS}}|{{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}|function)
+  LUAU_AMEND_MODIFIED_NAME: (?:{{LUAU_IDENTIFIER}}|{{LUAU_AMEND_MEMBER_START}}|function{{LUAU_NAME_END}})
+  LUAU_AMEND_METHOD_START: (?:{{LUAU_IDENTIFIER}}{{WS}}*{{LUAU_AMEND_METHOD_PARAMETERS}}{{LUAU_AMEND_METHOD_REST}})
+  LUAU_AMEND_METHOD_PARAMETERS: (?:[(][^(){}\r\n]*(?:[(][^(){}\r\n]*[)][^(){}\r\n]*)*[)])
+  # lookaround: `LuauStoryTextInterpolation` reads `{cost() and 1}`, a call in an
+  # expression; a method goes on to its result type or its first statement.
+  LUAU_AMEND_METHOD_REST: (?:{{WS}}*[:]{{WS}}|{{WS}}+(?!(?:and|or){{LUAU_NAME_END}})[_\p{L}]|{{LUAU_AMEND_LINE_REST}})
+  LUAU_AMEND_MEMBER_START: (?:{{LUAU_AMEND_KEY}}{{LUAU_AMEND_VALUE_START}})
+  LUAU_AMEND_VALUE_START: (?:{{LUAU_DEFINE_KEY_GAP}}(?:{{LUAU_DEFINE_KEY_OPERATOR}}|[{"]))
+  LUAU_AMEND_KEY: (?:{{SPARKLE_HYPHEN_JOINED_ELEMENT_NAME}}|{{LUAU_DEFINE_NAME_OR_BRACKET_KEY}}|{{LUAU_DEFINE_KEYWORD_KEY}}|{{LUAU_DEFINE_LETTER_KEY}}|{{LUAU_DEFINE_PAREN_KEY}})
   LUAU_AMEND_LINE_REST: (?:{{WS}}*{{LUAU_LINE_END_OR_COMMENT}})
   # lookaround: as `LUAU_AMEND_TARGET_AHEAD`, before the word of a `layout`,
   # `screen` or `component` whose header follows; `LuauView`, `LuauScreen`

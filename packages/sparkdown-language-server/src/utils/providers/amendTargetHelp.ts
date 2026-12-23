@@ -3,11 +3,12 @@ import {
   amendKeywordNode,
   FLOWS,
   getContextEntry,
+  isReadAmendment,
   ownKeywordNode,
-  unreadHeaderToken,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { definitionKinds, finishedProgramView, isDefinitionKind } from "@impower/sparkdown/src/compiler/validators";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
@@ -23,8 +24,6 @@ const TREE_KINDS: ReadonlyMap<string, string> = new Map([
   ["component", "component"],
 ]);
 
-const TREE_TYPES: ReadonlySet<string> = new Set(TREE_KINDS.values());
-
 const isTopLevelLine = (tree: Tree, lineFrom: number): boolean => {
   let depth = 0;
   for (let node = tree.topNode.firstChild; node && node.from < lineFrom; node = node.nextSibling) {
@@ -34,11 +33,6 @@ const isTopLevelLine = (tree: Tree, lineFrom: number): boolean => {
   }
   return depth === 0;
 };
-
-const propertyKinds = (program: SparkProgram | undefined): string[] =>
-  Object.keys(program?.context ?? {})
-    .filter((type) => !type.startsWith("$") && !TREE_TYPES.has(type))
-    .sort();
 
 const namesOf = (program: SparkProgram | undefined, type: string): string[] =>
   Object.keys(program?.context?.[type] ?? {})
@@ -65,11 +59,12 @@ export const amendTargetCompletions = (
       sortText: String(index).padStart(10, "0"),
     }));
   };
+  const view = finishedProgramView(program);
   if (separator === undefined) {
-    return items([...(keyword === "replace" ? TREE_KINDS.keys() : []), ...propertyKinds(program)], "kind", kind);
+    return items([...(keyword === "replace" ? TREE_KINDS.keys() : []), ...definitionKinds(view)], "kind", kind);
   }
   const treeType = TREE_KINDS.get(kind);
-  if (separator === ".") return treeType ? [] : items(namesOf(program, kind), kind, name);
+  if (separator === ".") return treeType || !isDefinitionKind(view, kind) ? [] : items(namesOf(program, kind), kind, name);
   return treeType && keyword === "replace" ? items(namesOf(program, treeType), kind, name) : undefined;
 };
 
@@ -134,7 +129,7 @@ export const getAmendHover = (
   const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
   const part = stack.find((node) => HEADER_PARTS.has(node.name));
   const declaration = part && stack.find((node) => amendKeywordNode(node.node));
-  if (!declaration || unreadHeaderToken(declaration.node)) return null;
+  if (!declaration || !isReadAmendment(declaration.node)) return null;
   const textOf = (node: { from: number; to: number } | null | undefined) =>
     node ? document.read(node.from, node.to).trim() : "";
   const mode = textOf(amendKeywordNode(declaration.node));
@@ -142,6 +137,7 @@ export const getAmendHover = (
   const name = textOf(getDescendent("LuauDefineName", declaration.node));
   const kind = keyword || textOf(getDescendent("LuauDefineKindName", declaration.node));
   const type = TREE_KINDS.get(keyword) ?? kind;
+  if (!keyword && !isDefinitionKind(finishedProgramView(program), kind || name)) return null;
   const entry = type
     ? getContextEntry(program?.context, type, name)
     : getContextEntry(program?.context, name, "$default");

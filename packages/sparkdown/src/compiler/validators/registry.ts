@@ -3,6 +3,7 @@ import type { DerivedTable, GroupValidator, LocalSyntaxRule, ProjectCheck, Scrip
 import { REFERENCE_VALIDATOR } from "./referenceValidator";
 import { CHARACTER_ALIAS_TABLE, CHARACTER_NAME_OWNERS } from "./tables/characterNames";
 import {
+  AMENDED_VALUE_TYPE,
   ASSIGNED_VALUE_TYPE,
   DEFINED_VALUE_TYPE,
   EXPECTED_PROPERTY_VALUE,
@@ -122,6 +123,7 @@ export const PASS_SUPPRESSES: Readonly<Record<string, readonly string[]>> = {
 };
 
 export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
+  AMENDED_VALUE_TYPE,
   ASSIGNED_VALUE_TYPE,
   BREAKPOINTS,
   CALLABLE,

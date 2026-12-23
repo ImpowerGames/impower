@@ -39,6 +39,8 @@ describe("`override` and `replace` in the editor (#396)", { timeout: 60000 }, ()
     expect(replace).toEqual(expect.arrayContaining(["gadget", "config", "layout", "screen", "component"]));
     expect(replace).not.toContain("view");
     expect(at("override gad@1 {\n}\n").labels).toContain("gadget");
+    for (const labels of [override, replace]) expect(labels).not.toContain("script");
+    expect(at("override script.@1\n").labels).toEqual([]);
   });
 
   it("offers both keywords where a definition can start", () => {
@@ -111,11 +113,25 @@ describe("`override` and `replace` in the editor (#396)", { timeout: 60000 }, ()
       expect(at(`${keyword} gadget.phone {\n  size {\n    wi@1\n  }\n}\n`).labels).toContain("width");
       expect(at(`${keyword} config.assets {\n  pre@1\n}\n`).labels).toContain("predict_distance");
     }
-    expect(at("override gadget {\n  po@1\n}\n").labels).toContain("power");
+    expect(at("override gadget {\n  po@1\n}\n").labels).toEqual(["power", "declare"]);
+  });
+
+  it("offers no property the block already writes", () => {
+    const labelsIn = (header: string, body: string) => at(`${header} {\n${body}\n}\n`).labels.sort();
+    for (const keyword of ["override", "replace"]) {
+      expect(labelsIn(`${keyword} gadget.phone`, "  power = 2\n  po@1")).toEqual(["declare", "ringtone", "size"]);
+      expect(labelsIn(`${keyword} gadget.phone`, '  ri@1\n  ringtone = "bell"')).toEqual(["declare", "power", "size"]);
+      expect(labelsIn(`${keyword} gadget.phone`, "  size {\n    width = 1\n  }\n  si@1")).toEqual(["declare", "power", "ringtone"]);
+      expect(labelsIn(`${keyword} gadget.phone`, "  size {\n    width = 1\n    wi@1\n  }")).toEqual(["declare"]);
+      expect(labelsIn(`${keyword} gadget.phone`, "  ringtone = \"bell\"\n  po@1 = 2")).toContain("power");
+      expect(labelsIn(`${keyword} config.assets`, "  predict_distance = 2\n  pre@1")).not.toContain("predict_distance");
+      expect(labelsIn(`${keyword} style.button`, '  text_color = "red"\n  te@1')).not.toContain("text_color");
+    }
+    expect(labelsIn("override gadget", "  power = 2\n  po@1")).toEqual(["declare"]);
   });
 
   it("says what a block does to its target and what the target holds", async () => {
-    const text = `${PROJECT}override gadget.phone {\n  power = 4\n}\n\noverride gadget tablet {\n}\n\nreplace component card(title) {\n  text title\n}\n`;
+    const text = `${PROJECT}override gadget.phone {\n  power = 4\n}\n\noverride gadget tablet {\n}\n\nreplace component card(title) {\n  text title\n}\n\nreplace layout main extra {\n  stage\n}\n\nreplace screen textbox\n\noverride script.main {\n}\n`;
     const documents = new SparkdownDocumentRegistry(["references"]);
     const uri = "file:///proj/main.sd";
     documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
@@ -134,5 +150,9 @@ describe("`override` and `replace` in the editor (#396)", { timeout: 60000 }, ()
     expect(await hoverAt(text.indexOf("gadget tablet") + 1)).not.toContain("defaults of every");
     expect(await hoverAt(text.indexOf("replace") + 1)).toContain("in the place of `component card`");
     expect(await hoverAt(text.indexOf("define gadget.phone") + 9)).not.toContain("keeps the rest");
+    for (const header of ["replace layout main extra", "replace screen textbox"]) {
+      expect(await hoverAt(text.indexOf(header) + 1), header).not.toContain("in the place of");
+    }
+    expect(await hoverAt(text.indexOf("override script") + 1)).not.toContain("keeps the rest");
   });
 });

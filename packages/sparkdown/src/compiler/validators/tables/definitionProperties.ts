@@ -36,7 +36,7 @@ interface Layer {
   amended?: boolean;
 }
 
-type DefinitionKey = readonly [type: string, name: string, ...path: string[]];
+type DefinitionKey = readonly [amends: boolean, type: string, name: string, ...path: string[]];
 
 const KEYFRAMES = "keyframes";
 
@@ -147,17 +147,19 @@ const propertiesOf = (layers: readonly Layer[]): KnownProperty[] => {
   return [...properties.values()];
 };
 
-const chainOf = (read: ProjectReadView, type: string, name: string): Layer[] => {
+const chainOf = (read: ProjectReadView, amends: boolean, type: string, name: string): Layer[] => {
   const base = typeLayers(read, type, name);
-  return base.length > 0
-    ? [...base, ...namesInChain(read, type, name).flatMap((link) => definitionLayers(read, type, link, link === name))]
-    : base;
+  const layers =
+    base.length > 0
+      ? [...base, ...namesInChain(read, type, name).flatMap((link) => definitionLayers(read, type, link, link === name))]
+      : base;
+  return amends ? layers : layers.filter(({ own, amended }) => !(own && amended));
 };
 
 export const KNOWN_PROPERTIES: DerivedTable<DefinitionKey, KnownDefinitionProperties> = {
   name: "knownDefinitionProperties",
-  compute: ([type, name, ...path], read) => {
-    let layers = chainOf(read, type, name);
+  compute: ([amends, type, name, ...path], read) => {
+    let layers = chainOf(read, amends, type, name);
     for (const segment of path) layers = stepInto(layers, segment);
     if (layers.length === 0) return NOTHING_KNOWN;
     const properties = propertiesOf(layers);
@@ -173,9 +175,12 @@ export const KNOWN_PROPERTIES: DerivedTable<DefinitionKey, KnownDefinitionProper
   equal: sameJson,
 };
 
-export const PROPERTY_PATHS: DerivedTable<readonly [type: string, name: string], readonly (readonly string[])[]> = {
+export const PROPERTY_PATHS: DerivedTable<
+  readonly [amends: boolean, type: string, name: string],
+  readonly (readonly string[])[]
+> = {
   name: "definitionPropertyPaths",
-  compute: ([type, name], read) => {
+  compute: ([amends, type, name], read) => {
     const paths: string[][] = [];
     const walk = (layers: readonly Layer[], path: readonly string[]) => {
       for (const { key } of propertiesOf(layers)) {
@@ -184,7 +189,7 @@ export const PROPERTY_PATHS: DerivedTable<readonly [type: string, name: string],
         walk(stepInto(layers, key), inner);
       }
     };
-    walk(chainOf(read, type, name), []);
+    walk(chainOf(read, amends, type, name), []);
     return paths;
   },
   equal: sameJson,
@@ -206,7 +211,8 @@ export const knownDefinitionProperties = (
   type: string,
   name: string,
   path: readonly string[] = [],
-): KnownDefinitionProperties => read.get(KNOWN_PROPERTIES, [type, name, ...itemPath(type, path)]);
+  amends = false,
+): KnownDefinitionProperties => read.get(KNOWN_PROPERTIES, [amends, type, name, ...itemPath(type, path)]);
 
 export const definedValue = (
   read: ProjectReadView,
@@ -247,14 +253,15 @@ export const suggestedProperty = (
   name: string,
   path: readonly string[],
   key: string,
+  amends = false,
 ): PropertySuggestion | undefined => {
-  const known = knownDefinitionProperties(read, type, name, path);
+  const known = knownDefinitionProperties(read, type, name, path, amends);
   if (known.listed) {
-    const inItem = knownDefinitionProperties(read, type, name, [...path, ITEM]);
+    const inItem = knownDefinitionProperties(read, type, name, [...path, ITEM], amends);
     const wanted = knownProperty(inItem, type, key)?.key ?? closeMatch(key, inItem.properties.map((property) => property.key));
     return wanted ? { key: wanted, path: [...path, ITEM, wanted], blocks: [LIST_ITEM] } : undefined;
   }
-  const paths = read.get(PROPERTY_PATHS, [type, name]).filter((place) => place.length > 1 && !isWithin(place, path));
+  const paths = read.get(PROPERTY_PATHS, [amends, type, name]).filter((place) => place.length > 1 && !isWithin(place, path));
   const placed = (wanted: string): PropertySuggestion | undefined => {
     const [found, ...others] = paths.filter((place) => place.at(-1) === wanted);
     if (!found || others.length > 0) return undefined;

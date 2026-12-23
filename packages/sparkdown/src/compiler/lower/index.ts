@@ -3,6 +3,7 @@ export {
   configDefineFields,
   configDefineKeyAt,
   readConfigDefine,
+  readDefine,
   type ConfigDefineCursor,
   type ConfigDefineFieldAt,
   type ConfigDefineValueAt,

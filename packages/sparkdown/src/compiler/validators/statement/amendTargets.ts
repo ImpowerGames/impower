@@ -1,6 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { closeMatchData } from "../../diagnostics/messageFormatting";
-import { amendKeywordNode } from "../../syntax/amendSyntax";
+import { amendKeywordNode, isReadAmendment } from "../../syntax/amendSyntax";
 import {
   defineHeader,
   defineKindNode,
@@ -9,9 +9,7 @@ import {
   isConfigDefineKind,
   OWN_KEYWORD_KINDS,
   ownKeywordNode,
-  readsToItsBody,
 } from "../../syntax/defineSyntax";
-import { keywordBraceBody, skippedHeaderToken } from "../../syntax/braceBlocks";
 import { VIEW_STRUCT_TYPE } from "../../syntax/ruleNames";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
@@ -31,7 +29,7 @@ export const amendsWholeKind = (node: NodeView): boolean =>
 export const isDefined = (read: ProjectReadView, kind: string, name: string): boolean =>
   !name.startsWith("$") && read.has(kind, name);
 
-const definitionKinds = (read: ProjectReadView): string[] =>
+export const definitionKinds = (read: ProjectReadView): string[] =>
   read.types().filter((type) => !type.startsWith("$") && !OWN_KEYWORD_KINDS.has(type) && isDefinitionKind(read, type));
 
 const warning = (at: NodeView, code: string, message: string, data?: unknown): Outcome => ({
@@ -80,16 +78,14 @@ export const AMEND_TARGETS: StatementValidator<NodeView> = {
   items: { nodes: ["LuauDefine", "LuauView", "LuauScreen", "LuauComponent"] },
   check(node, read) {
     const mode = amendKeywordNode(node)?.text().trim();
-    if (!mode) return [];
+    if (!mode || !isReadAmendment(node)) return [];
     const keyword = ownKeywordNode(node) as NodeView | undefined;
     if (keyword) {
       const nameNode = getDescendent("LuauDefineName", node);
       const kind = keyword.text().trim();
       const type = node.name === "LuauView" ? VIEW_STRUCT_TYPE : kind;
-      const isApplied = mode === "replace" && keywordBraceBody(node) && !skippedHeaderToken(node);
-      return isApplied && nameNode ? unknownName(read, nameNode, type, kind) : [];
+      return mode === "replace" && nameNode ? unknownName(read, nameNode, type, kind) : [];
     }
-    if (!readsToItsBody(node)) return [];
     const nameNode = getDescendent("LuauDefineName", defineHeader(node) ?? node);
     const kindNode = defineWrittenKindNode(node);
     const kind = (kindNode ?? nameNode)?.text().trim();

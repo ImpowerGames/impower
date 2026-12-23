@@ -30,7 +30,7 @@ function amendmentDeclarations(
   builtins: Definitions | undefined,
 ): VariableAssignment[] {
   const defined = (name: string) =>
-    !builtins || [builtins, ...definitions].some((source) => Object.hasOwn(source["style"] ?? {}, name));
+    [builtins, ...definitions].some((source) => Object.hasOwn(source?.["style"] ?? {}, name));
   return amendments.flatMap(({ record, declaration }) =>
     declaration && (record.type !== "style" || defined(record.name)) ? [declaration] : [],
   );

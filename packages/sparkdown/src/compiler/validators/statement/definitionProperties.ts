@@ -66,7 +66,7 @@ export const DEFINITION_PROPERTIES: StatementValidator<NodeView> = {
     const amends = amendKeywordNode(node) !== null;
     if (amends && !readsToItsBody(node)) return [];
     if (amends && name !== KIND_DEFAULTS && !isDefined(read, type, name)) return [];
-    if (!knownDefinitionProperties(read, type, name).described) return [];
+    if (!knownDefinitionProperties(read, type, name, [], amends).described) return [];
     return node.inTree((define, text) => {
       const reading = readDefine(define, text);
       const definition: CheckedDefinition = {
@@ -91,7 +91,7 @@ function checkLevel(
   path: readonly string[],
   tables: readonly string[] = [],
 ): void {
-  const known = knownDefinitionProperties(definition.read, definition.type, definition.name, path);
+  const known = knownDefinitionProperties(definition.read, definition.type, definition.name, path, definition.amends);
   if (!known.described) return;
   const ignoresKeys = !definition.keepsKeysBesideItems && fields.some((field) => field.kind === "item");
   for (const field of fields) {
@@ -163,9 +163,9 @@ function unknownProperty(
   path: readonly string[],
   tables: readonly string[],
 ): Outcome {
-  const { read, type, name, text } = definition;
+  const { read, type, name, text, amends } = definition;
   const written = text(keySpan.from, keySpan.to);
-  const suggestion = suggestedProperty(read, type, name, path, key);
+  const suggestion = suggestedProperty(read, type, name, path, key, amends);
   const suggested = suggestion?.path?.join(".") ?? suggestion?.key;
   const placed = suggestion?.blocks ? nestedBlocks(suggestion.blocks, luauKeyText(suggestion.key)) : suggested;
   const data: UnknownPropertyData = {

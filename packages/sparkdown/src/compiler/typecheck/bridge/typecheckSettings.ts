@@ -75,20 +75,38 @@ function definesTypecheck(node: SyntaxNodeLike, read: Read): boolean {
   return !!name && !!kind && read(name.from, name.to) === "typecheck" && read(kind.from, kind.to) === "config";
 }
 
-export function configTypecheckSetting(tree: Tree, read: Read): TypecheckSetting | undefined {
-  let setting: TypecheckSetting | undefined;
-  const amendments: SyntaxNodeLike[] = [];
-  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
-    if (!definesTypecheck(node, read)) continue;
-    if (amendModeOf(node, read)) amendments.push(node);
-    else setting ??= writtenMode(node, read);
+export interface SettingScript {
+  tree: Tree;
+  read: Read;
+}
+
+export interface ScriptSetting<Script extends SettingScript> {
+  script: Script;
+  setting: TypecheckSetting;
+}
+
+export function configTypecheckSettings<Script extends SettingScript>(
+  scripts: readonly Script[],
+): readonly ScriptSetting<Script>[] {
+  let settings: ScriptSetting<Script>[] = [];
+  const amendments: { script: Script; node: SyntaxNodeLike }[] = [];
+  for (const script of scripts) {
+    const { tree, read } = script;
+    let defined: TypecheckSetting | undefined;
+    for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+      if (!definesTypecheck(node, read)) continue;
+      if (amendModeOf(node, read)) amendments.push({ script, node });
+      else defined ??= writtenMode(node, read);
+    }
+    if (defined) settings.push({ script, setting: defined });
   }
-  for (const amendment of amendments) {
-    if (!readsToItsBody(amendment)) continue;
-    const mode = writtenMode(amendment, read);
-    if (mode || amendModeOf(amendment, read) === "replace") setting = mode;
+  for (const { script, node } of amendments) {
+    if (!readsToItsBody(node)) continue;
+    const setting = writtenMode(node, script.read);
+    if (setting) settings = [{ script, setting }];
+    else if (amendModeOf(node, script.read) === "replace") settings = [];
   }
-  return setting;
+  return settings;
 }
 
 export function unknownModeMessage(value: string): string {

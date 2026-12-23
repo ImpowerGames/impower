@@ -14,7 +14,8 @@ import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarc
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { setStructField } from "../../../program/StructDefinition";
-import { OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
+import { assignmentValues, propertyNameNode } from "../../syntax/declarations";
+import { defineMemberContent, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import { writtenKeys } from "../../syntax/inheritDefaults";
 import type { AmendMode, DefinitionAmendment } from "../../types/definitionTypes";
 import type { LowerContext } from "../context";
@@ -49,6 +50,18 @@ function variableNames(table: ObjectExpression | undefined): Record<string, unkn
     else setStructField(names, key, true);
   }
   return names;
+}
+
+function writtenValues(node: SyntaxNode, ctx: LowerContext): Record<string, string> {
+  const written: Record<string, string> = {};
+  for (let member = defineMemberContent(node)?.firstChild ?? null; member; member = member.nextSibling) {
+    if (member.name !== "LuauPropertyDefinition") continue;
+    const name = propertyNameNode(member);
+    const values = assignmentValues(member);
+    const [first, last] = [values[0], values.at(-1)];
+    if (name && first && last) setStructField(written, ctx.read(name.from, name.to).trim(), ctx.read(first.from, last.to));
+  }
+  return written;
 }
 
 const textExpression = (text: string): Expression => new StringExpression([new Text(text)]);
@@ -89,7 +102,7 @@ export function amendmentBlock(
   const [name, struct] = Object.entries(structs ?? {})[0] ?? [];
   if (!type || !name || !struct) return rest;
   if (OWN_KEYWORD_KINDS.has(type)) {
-    return { ...rest, content: [], amendment: { record: { mode, type, name, struct }, ...(sparkle ? { sparkle } : {}) } };
+    return { ...rest, content: [], amendment: { record: { mode, type, name, struct, written: {} }, ...(sparkle ? { sparkle } : {}) } };
   }
   const { $extends: _ignoredParent, ...fields } = struct;
   const table = definedTable(content);
@@ -99,6 +112,7 @@ export function amendmentBlock(
     type,
     name,
     struct: fields,
+    written: writtenValues(node, ctx),
     ...(Object.keys(variables).length > 0 ? { variables } : {}),
   };
   const nameNode = getDescendent("LuauDefineName", node) ?? node;

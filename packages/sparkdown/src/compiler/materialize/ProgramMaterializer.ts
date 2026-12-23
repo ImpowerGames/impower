@@ -378,6 +378,7 @@ export class ProgramMaterializer<
         context: authoredContext,
         definitionLayers: program.definitionLayers,
         definedEntries,
+        amendments: plan.contributions.amendments.map(({ record }) => record),
         contextTypeOrder: contextTypeOrder(program.context),
         definitions: this._host.config.definitions,
         declaredParentTypes: this._host.declaredParentTypes(program, work),

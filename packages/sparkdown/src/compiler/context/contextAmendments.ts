@@ -30,23 +30,31 @@ function withoutMarks(struct: Struct): Struct {
   return kept;
 }
 
-export function mergedAmendment(existing: Struct, { type, struct, variables }: DefinitionAmendment): Struct {
+function mergedAmendment(existing: Struct, { type, struct, variables }: DefinitionAmendment): Struct {
   const merged = variables
     ? withoutMarks(inheritDefaults(existing, withVariables(struct, variables), type === "style"))
     : inheritDefaults(existing, struct, type === "style");
   return { ...hiddenFields(existing), ...merged };
 }
 
-export function amendedEntry(existing: Struct, amendment: DefinitionAmendment): Struct {
+function amendedEntry(existing: Struct, amendment: DefinitionAmendment): Struct {
   const { mode, type, struct } = amendment;
   if (mode === "override") return mergedAmendment(existing, amendment);
   if (OWN_KEYWORD_KINDS.has(type) || existing["$extends"] === undefined) return struct;
   return { $extends: existing["$extends"], ...struct };
 }
 
-export function amendmentsByTarget(
-  amendments: readonly DefinitionAmendment[],
-): Map<string, readonly [DefinitionAmendment, ...DefinitionAmendment[]]> {
+type TargetAmendments = readonly [DefinitionAmendment, ...DefinitionAmendment[]];
+
+export const amendedByAll = (existing: Struct, amendments: TargetAmendments): Struct =>
+  amendments.reduce(amendedEntry, existing);
+
+export const amendedFile = (existing: Struct, amendments: TargetAmendments): Struct =>
+  amendments
+    .slice(Math.max(0, amendments.findLastIndex(({ mode }) => mode === "replace")))
+    .reduce(mergedAmendment, existing);
+
+export function amendmentsByTarget(amendments: readonly DefinitionAmendment[]): Map<string, TargetAmendments> {
   const targets = new Map<string, [DefinitionAmendment, ...DefinitionAmendment[]]>();
   for (const amendment of amendments) {
     const key = `${amendment.type}/${amendment.name}`;

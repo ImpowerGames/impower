@@ -115,6 +115,7 @@ import {
   isNamingNewProperty,
   openMarkCompletions,
   typedOpenMark,
+  writtenKeysAt,
 } from "./declaredPropertyHelp";
 import { amendTargetCompletions } from "./amendTargetHelp";
 import { getTypeDescription, isStructContainer, structPropertyCompletion } from "./structPropertyCompletion";
@@ -3339,6 +3340,9 @@ const completionsAt = (
           lineText.slice(position.character),
           bodyCursor?.container.form !== "table",
         );
+      }
+      if (braceDefine.amends) {
+        for (const key of writtenKeysAt(tree, documentCursorOffset, blockPath, read)) completions.delete(key);
       }
       const image = bodyCursor && braceDefine.type === "style" ? completions.get("image") : undefined;
       if (image) {

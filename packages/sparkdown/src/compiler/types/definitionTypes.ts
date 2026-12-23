@@ -27,5 +27,6 @@ export interface DefinitionAmendment {
   type: string;
   name: string;
   struct: Record<string, unknown>;
+  written: Record<string, string>;
   variables?: Record<string, unknown>;
 }

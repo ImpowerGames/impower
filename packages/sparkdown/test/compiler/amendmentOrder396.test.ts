@@ -185,6 +185,22 @@ describe("a value a definition cannot hold", () => {
     }
   });
 
+  test("each block is checked by what it writes itself", () => {
+    const blocks = (...values: string[]) =>
+      values.map((value) => `override ware.lamp {\n  price = ${value}\n}`).join("\n");
+    const [wrong] = reports(blocks('"tall"'));
+    const below = (lines: number) => ({
+      message: wrong!.message,
+      range: {
+        start: { ...wrong!.range.start, line: wrong!.range.start.line + lines },
+        end: { ...wrong!.range.end, line: wrong!.range.end.line + lines },
+      },
+    });
+    expect(reports(blocks("10", '"tall"'))).toEqual([below(3)]);
+    expect(reports(blocks('"tall"', "10"))).toEqual([wrong]);
+    expect(reports(blocks('"tall"', "10", '"tall"'))).toEqual([wrong, below(6)]);
+  });
+
   test("no definition is reported when a block changes the type of its kind's default", () => {
     expect(reports('override ware {\n  price = "cheap"\n}')).toEqual([]);
   });

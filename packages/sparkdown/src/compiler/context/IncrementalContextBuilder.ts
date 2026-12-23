@@ -15,7 +15,7 @@ import type { PassWork } from "../types/diagnosticTypes";
 import { profile } from "../diagnostics/profile";
 import { setContextEntry } from "../syntax/contextEntries";
 import type { DefinitionAmendment } from "../types/definitionTypes";
-import { amendedDefinitions, amendedEntry, amendmentsByTarget, mergedAmendment } from "./contextAmendments";
+import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget } from "./contextAmendments";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 
 export type Context = { [type: string]: { [name: string]: any } };
@@ -271,10 +271,10 @@ export class IncrementalContextBuilder {
     const draft = this.seed(run, sources, new Set(amendments.map(({ type }) => type)));
     this.merge(run, draft, contributions);
     const definedEntries: Context = {};
-    const fromFiles = this.amend(run, draft, amendmentsByTarget(amendments), amendedEntry, definedEntries);
+    const fromFiles = this.amend(run, draft, amendmentsByTarget(amendments), amendedByAll, definedEntries);
     const beside = this.assets(run, draft, sources, memory);
     this.implicitImages(run, draft);
-    this.amend(run, draft, fromFiles, mergedAmendment);
+    this.amend(run, draft, fromFiles, amendedFile);
     this.ancestors(run, draft, sources.bindings);
     this.defaults(run, draft);
     const base = this.keep(draft, memory?.base);
@@ -390,7 +390,7 @@ export class IncrementalContextBuilder {
     run: Build,
     draft: Context,
     targets: ReturnType<typeof amendmentsByTarget>,
-    apply: typeof amendedEntry,
+    apply: typeof amendedByAll,
     definedEntries: Context = {},
   ): ReturnType<typeof amendmentsByTarget> {
     const missing: ReturnType<typeof amendmentsByTarget> = new Map();
@@ -410,7 +410,7 @@ export class IncrementalContextBuilder {
           `amend:${key}`,
           key,
           [existing, ...amendments],
-          () => amendments.reduce<Record<string, unknown>>(apply, existing),
+          () => apply(existing, amendments),
           sameContextEntry,
         ),
       );

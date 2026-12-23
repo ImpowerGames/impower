@@ -204,21 +204,56 @@ describe("an unknown type checking mode", () => {
     expect(modeLines(`${DEFINED}replace config.typecheck\n`)).toEqual([1]);
   });
 
-  test("is not reported on a mode that a `replace` drops", () => {
-    const files = { [MAIN_URI]: `${DEFINED}replace config.typecheck {\n}\n${SCENE}`, [OTHER]: 'override config.typecheck {\n  mode = "fast"\n}\n' };
+  const reportedIn = (main: string, other: string) => {
+    const files = { [MAIN_URI]: main + SCENE, [OTHER]: other };
     const { program } = programCompiler(files, { seedBuiltinsIntoStory: true }).compile();
-    const reported = Object.entries(program.diagnostics ?? {}).flatMap(([uri, list]) =>
+    return Object.entries(program.diagnostics ?? {}).flatMap(([uri, list]) =>
       list.filter(({ code }) => code === "UnknownTypecheckMode").map(({ range }) => [uri, range.start.line]),
     );
-    expect(reported).toEqual([[OTHER, 1]]);
+  };
+  const modeBlock = (word: string, mode: string) => `${word} config.typecheck {\n  mode = "${mode}"\n}\n`;
+
+  test("is not reported on a mode that a `replace` drops", () => {
+    expect(reportedIn(`${DEFINED}replace config.typecheck {\n}\n`, modeBlock("override", "fast"))).toEqual([[OTHER, 1]]);
+  });
+
+  test("is reported only in the file whose block sets it", () => {
+    expect(reportedIn(modeBlock("define", "strict"), modeBlock("override", "fast"))).toEqual([[OTHER, 1]]);
+    expect(reportedIn(modeBlock("override", "fast"), modeBlock("define", "strict"))).toEqual([[MAIN_URI, 1]]);
+    expect(reportedIn(modeBlock("override", "strict"), modeBlock("override", "fast"))).toEqual([[OTHER, 1]]);
+    expect(reportedIn(modeBlock("override", "fast"), modeBlock("override", "strict"))).toEqual([]);
   });
 });
 
-test("a file keeps its source when its picture is overridden", () => {
+describe("a picture that comes from a file", () => {
   const picture = { uri: "inmemory:///fern.png", type: "image", name: "fern", ext: "png", src: "/fern.png", version: 1 };
-  const program = compile("override image.fern {\n  declare tint = \"green\"\n}\n", [picture]);
-  expect(errorsOf(program)).toEqual([]);
-  expect((program.context as Tables)["image"]!["fern"]).toMatchObject({ src: "/fern.png", tint: "green" });
+  const TINT = 'override image.fern {\n  declare tint = "green"\n  src = "/other.png"\n}\n';
+  const GLOW = 'replace image.fern {\n  declare glow = "soft"\n}\n';
+  const fernAfter = (text: string) => {
+    const program = compile(text, [picture]);
+    expect(errorsOf(program)).toEqual([]);
+    const { src, tint, glow } = (program.context as Tables)["image"]!["fern"];
+    return { src, tint, glow };
+  };
+
+  test("keeps its source when a block does not write one", () => {
+    expect(fernAfter('override image.fern {\n  declare tint = "green"\n}\n')).toEqual({ src: "/fern.png", tint: "green" });
+  });
+
+  test("starts again from the file when it is replaced", () => {
+    expect(fernAfter(TINT + GLOW)).toEqual({ src: "/fern.png", glow: "soft" });
+    expect(fernAfter(GLOW + TINT)).toEqual({ src: "/other.png", glow: "soft", tint: "green" });
+    expect(fernAfter(TINT + GLOW + TINT)).toEqual({ src: "/other.png", glow: "soft", tint: "green" });
+  });
+});
+
+test("an unknown style takes nothing, also when the built-ins are not seeded", () => {
+  const text = ['store tint = "red"', 'define style.crate {\n  text_color = "white"\n}'].concat(
+    ["crad", "crate"].map((name) => `override style.${name} {\n  background_color = tint\n}`),
+  );
+  const { program } = programCompiler({ [MAIN_URI]: text.join("\n") + SCENE }, { useBuiltinsPrelude: false }).compile();
+  expect(live(program)["style"]!["crad"]).toBeUndefined();
+  expect(live(program)["style"]!["crate"]).toMatchObject({ background_color: "red" });
 });
 
 describe("a header or body that cannot be used", () => {
@@ -344,7 +379,29 @@ end
   });
 
   test("a body on the header's line may begin with any member", () => {
-    for (const member of ["store price = 9", "const price = 9", "declare note = 9", "...", "function cost() return 9 end"]) {
+    for (const member of [
+      "store price = 9",
+      "const price = 9",
+      "local price = 9",
+      "read price = 9",
+      "write price = 9",
+      "store read price = 9",
+      "declare note = 9",
+      "declare 名 = 9",
+      "declare size { width = 9 }",
+      "declare (note) = 9",
+      '["price"] = 9',
+      "price --[[ now ]] = 9",
+      "; price = 9",
+      "...",
+      "function cost() return 9 end",
+      "store function cost() return 9 end",
+      "@native function cost() return 9 end",
+      "cost() return 9 end",
+      "cost() end",
+      "cost(more, less) return more end",
+      "cost(more: (number) -> number): number return more(9) end",
+    ]) {
       const shapeOf = (block: string) => {
         const program = clean(`${LAMP}\n${block}\n`);
         return { context: program.context, live: live(program) };
@@ -362,9 +419,17 @@ end
       'replace item {if amount == 1 then "a" else "b"}',
       "replace item {amount == 1}",
       "replace the {care}",
+      "replace the {.5}",
+      "replace the {_cost(2)}",
+      "replace the {_cost(2) and care}",
+      "replace the {_cost(_cost(1)) or 2}",
+      "replace the {read}",
+      "replace the {read == 1}",
+      "replace the {read and write or care}",
+      "replace the {(amount) == 1}",
       "override it all",
     ]) {
-      const program = compile(`store care = "care"\nstore amount = 1\n\nscene shop\n  ${line}\n  fin\nend\n`);
+      const program = compile(`store care = "care"\nstore amount = 1\nstore read = 1\nstore write = 1\nfunction _cost(more)\n  return 9\nend\n\nscene shop\n  ${line}\n  fin\nend\n`);
       expect([...errorsOf(program), ...warningsOf(program)], line).toEqual([]);
     }
   });

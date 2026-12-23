@@ -365,6 +365,17 @@ ${mode} ware.torch {
       ).toEqual([]);
     }
   });
+
+  test("a name only a block declares is still reported in the definition", () => {
+    const torch = "define ware.torch {\n  glow = 1\n}\n";
+    const plain = messages(torch);
+    expect(plain).toEqual([expect.stringContaining("Cannot add property `glow` to ware `torch`.")]);
+    for (const mode of ["override", "replace"]) {
+      expect(messages(`${torch}\n${mode} ware.torch {\n  declare glow = 2\n}\n`), mode).toEqual(plain);
+      expect(messages(`${torch}\n${mode} ware.torch {\n  declare gloe = 2\n}\n`), mode).toEqual(plain);
+    }
+    expect(messages(`${torch}\noverride ware {\n  declare glow = 2\n}\n`)).toEqual([]);
+  });
 });
 
 describe("what stays as it was", () => {

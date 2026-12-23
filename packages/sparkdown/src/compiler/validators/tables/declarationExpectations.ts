@@ -8,7 +8,7 @@ import {
 import { readProperty } from "../../syntax/propertyPath";
 import { storyTextOf } from "../../../display/storyParts";
 import type { DerivedTable } from "../contracts";
-import { DEFINED_ENTRY, sameStrings } from "../inputTables";
+import { DEFINED_ENTRY, sameStrings, TARGET_AMENDMENTS } from "../inputTables";
 
 export type DeclarationKey = readonly [type: string, name: string, property: string];
 
@@ -62,6 +62,17 @@ export const DEFINED_VALUE_TYPE: DerivedTable<DeclarationKey, AssignedValueType 
     const [type, name, property] = declaration;
     const defined = type && property ? read.get(DEFINED_ENTRY, [type, name || "$default"]) : undefined;
     return defined === undefined ? read.get(ASSIGNED_VALUE_TYPE, declaration) : valueTypeIn(defined, property);
+  },
+  equal: sameValueType,
+};
+
+export const AMENDED_VALUE_TYPE: DerivedTable<readonly [...DeclarationKey, written: string], AssignedValueType | undefined> = {
+  name: "amendedValueType",
+  compute: ([type, name, property, written], read) => {
+    const amendment = read
+      .get(TARGET_AMENDMENTS, [type, name])
+      .find((block) => Object.hasOwn(block.written, property) && block.written[property] === written);
+    return amendment && valueTypeIn(amendment.struct, property);
   },
   equal: sameValueType,
 };

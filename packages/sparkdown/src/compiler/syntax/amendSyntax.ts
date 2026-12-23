@@ -1,7 +1,8 @@
 import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { AmendMode } from "../types/definitionTypes";
+import { keywordBraceBody, skippedHeaderToken } from "./braceBlocks";
 import { findChildByName, findFrom } from "./cstTraversal";
-import { isOwnKeywordDeclaration } from "./defineSyntax";
+import { isOwnKeywordDeclaration, readsToItsBody } from "./defineSyntax";
 
 export const AMEND_KEYWORDS: readonly AmendMode[] = ["override", "replace"];
 
@@ -12,6 +13,11 @@ export function amendKeywordNode<N extends SyntaxNodeLike>(declaration: N): Node
   const begin = findChildByName(declaration, `${declaration.name}_begin`);
   return begin && (findFrom(begin, ({ name }) => name === "LuauAmendKeyword") as NodeOf<N> | null);
 }
+
+export const isReadAmendment = (declaration: SyntaxNodeLike): boolean =>
+  isOwnKeywordDeclaration(declaration.name)
+    ? keywordBraceBody(declaration) !== null && skippedHeaderToken(declaration) === null
+    : readsToItsBody(declaration);
 
 export function namesAmendedTarget(name: SyntaxNodeLike): boolean {
   for (let above = name.parent; above; above = above.parent) {

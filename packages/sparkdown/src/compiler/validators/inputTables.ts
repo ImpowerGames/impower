@@ -1,4 +1,4 @@
-import type { DefinitionLayers } from "../types/definitionTypes";
+import type { DefinitionAmendment, DefinitionLayers } from "../types/definitionTypes";
 import type { InputTable, ProjectInputs } from "./contracts";
 
 export const sameJson = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -68,6 +68,13 @@ export const DEFINITION_LAYERS: InputTable<readonly [type: string, name: string]
 export const DEFINED_ENTRY: InputTable<readonly [type: string, name: string], unknown> = {
   name: "definedEntry",
   input: ([type, name], inputs) => own(own(inputs.definedEntries, type) as object | undefined, name),
+  equal: sameJson,
+};
+
+export const TARGET_AMENDMENTS: InputTable<readonly [type: string, name: string], readonly DefinitionAmendment[]> = {
+  name: "targetAmendments",
+  input: ([type, name], inputs) =>
+    (inputs.amendments ?? []).filter((amendment) => amendment.type === type && amendment.name === name),
   equal: sameJson,
 };
 

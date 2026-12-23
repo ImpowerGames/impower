@@ -45,6 +45,12 @@ override gadget { store power = 2 }
 
 override gadget { ... }
 
+override gadget { read power = 2 }
+
+override gadget { declare (tone) = "soft"; power = 2 }
+
+override gadget { cost(): number return 2 end }
+
 override gadget. { power = 2 }
 
 override gadget.phone.size.deep {
@@ -62,6 +68,8 @@ scene start
   replace layout after layout with care
   replace layout after layout with {care}
   replace component hero a day
+  replace the {lamp()} and the {lamp() and care}
+  replace the {.5} and the {read == 1}
   replace item {if amount == 1 then "a" else "b"}
   & replace = override
 end
