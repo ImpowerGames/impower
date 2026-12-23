@@ -1,13 +1,13 @@
-view hud {
+layout hud {
   text "Hi"
 }
 
-view home in menu {
+layout home in menu {
   text "Hi"
 }
 
-view sheet as home {
+layout sheet as home {
   text "Hi"
 }
 
-view letter in menu as home { row { text "Hi" } }
+layout letter in menu as home { row { text "Hi" } }

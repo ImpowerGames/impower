@@ -27,7 +27,7 @@ function ruleBlock(css: string, selector: string): string {
 
 describe("native display", () => {
   test("the table family lays out as a real table", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   table {
     tablehead {
       tablerow {
@@ -52,7 +52,7 @@ describe("native display", () => {
 
   test("list + foldout builtins declare their native display", async () => {
     const css = sheet(
-      await render(`view main {
+      await render(`layout main {
   list {
     item "a"
   }
@@ -69,7 +69,7 @@ describe("native display", () => {
   });
 
   test("`prose` is a non-flex box so children can flow inline", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   box.prose {
     text "See "
     link "the docs" #href="#"
@@ -81,7 +81,7 @@ describe("native display", () => {
   });
 
   test("divider renders a real rule", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   divider
 }
 `);

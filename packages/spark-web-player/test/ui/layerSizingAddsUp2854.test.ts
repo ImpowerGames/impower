@@ -29,7 +29,7 @@ define transition.stagegrow {
   stage = animation.growself
 }
 
-view main {
+layout main {
   stage {
     portrait {
       image

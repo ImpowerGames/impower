@@ -27,7 +27,7 @@ define character.sam {
   name = "SAM"
 }
 
-view main {
+layout main {
   stage {
     cast {
       template.actor {
@@ -37,7 +37,7 @@ view main {
   }
 }
 
-view talk {
+layout talk {
 ${talk}
 }
 

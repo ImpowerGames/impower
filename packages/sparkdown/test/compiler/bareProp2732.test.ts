@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { compileScript, errorsOf } from "../program/programHarness";
 
-const SOURCE = `view main {
+const SOURCE = `layout main {
   stage {
     backdrop { image }
     portrait #clear { image }
@@ -56,7 +56,7 @@ describe("a bare prop on a view element (I-2732)", () => {
 
   test("marks an element with no block $clear", () => {
     const { program } = compileScript(
-      "view hud {\n  title #clear\n  note\n}\n\nscene start\n  Hello.\nend\n",
+      "layout hud {\n  title #clear\n  note\n}\n\nscene start\n  Hello.\nend\n",
     );
     expect((program as any).context?.view?.hud).toMatchObject({
       title: { $clear: true },
@@ -66,7 +66,7 @@ describe("a bare prop on a view element (I-2732)", () => {
 
   test("marks #clear=true $clear and leaves #clear=false unmarked", () => {
     const { program } = compileScript(
-      "view hud {\n  title #clear=true { text }\n  note #clear=false { text }\n}\n\nscene start\n  Hello.\nend\n",
+      "layout hud {\n  title #clear=true { text }\n  note #clear=false { text }\n}\n\nscene start\n  Hello.\nend\n",
     );
     expect((program as any).context?.view?.hud).toMatchObject({
       title: { text: {}, $clear: true },
@@ -77,7 +77,7 @@ describe("a bare prop on a view element (I-2732)", () => {
 
   test("the last #clear written on an element decides, on its line or a continuation", () => {
     const { program } = compileScript(
-      "view hud {\n  first #clear=true #clear=false { text }\n  second #clear=false #clear { text }\n  third #clear\n    #clear=false { text }\n  fourth #clear=false\n    #clear { text }\n}\n\nscene start\n  Hello.\nend\n",
+      "layout hud {\n  first #clear=true #clear=false { text }\n  second #clear=false #clear { text }\n  third #clear\n    #clear=false { text }\n  fourth #clear=false\n    #clear { text }\n}\n\nscene start\n  Hello.\nend\n",
     );
     const hud = (program as any).context?.view?.hud;
     expect(hud.first).not.toHaveProperty("$clear");
@@ -99,15 +99,15 @@ describe("a bare prop on a view element (I-2732)", () => {
   };
 
   test("warns when clear is written without # after an element on the same line", () => {
-    const warnings = warningsOf("view main {\n  stage {\n    portrait clear { image }\n  }\n}");
+    const warnings = warningsOf("layout main {\n  stage {\n    portrait clear { image }\n  }\n}");
     expect(warnings).toHaveLength(1);
     expect(warnings[0]!.slice(0, 2)).toEqual([2, 13]);
     expect(warnings[0]![2]).toContain("Write `portrait #clear`");
   });
 
   test.each([
-    ["a ; between the two elements", "view main {\n  stage {\n    portrait; clear { image }\n  }\n}"],
-    ["clear on a line of its own", "view main {\n  stage {\n    portrait\n    clear { image }\n  }\n}"],
+    ["a ; between the two elements", "layout main {\n  stage {\n    portrait; clear { image }\n  }\n}"],
+    ["clear on a line of its own", "layout main {\n  stage {\n    portrait\n    clear { image }\n  }\n}"],
     ["a component body", "component card {\n  portrait clear { image }\n}"],
   ])("does not warn about an element named clear with %s", (_, view) => {
     expect(warningsOf(view)).toEqual([]);

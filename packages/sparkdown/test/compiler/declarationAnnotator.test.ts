@@ -34,7 +34,7 @@ function greet(who, times)
   const BAR = 2
   local msg = "hi"
 end
-view hud {
+layout hud {
   text
 }
 `);
@@ -115,7 +115,7 @@ end
     const decls = collectDeclarations(`define style.banner {
 --[[ note ]] "accidental"
 }
-view hud {
+layout hud {
   text "hi"
 --[[ note ]] stray
 }

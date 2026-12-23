@@ -6,16 +6,16 @@ import { compileProject } from "./completionHarness";
 const URI = "file:///proj/main.sd";
 
 const NOTE_CASES: [string, string, boolean][] = [
-  ["an element in the view", "view note {\n  note { text }\n}", true],
-  ["an element in the view's screen body", "screen paper {\n  note { text }\n  slot\n}\n\nview note in paper {\n  margin\n}", true],
-  ["an element in a component", "component memo {\n  note { text }\n}\n\nview note {\n  memo\n}", true],
-  ["a stream template in the view", "view note {\n  stream {\n    template.note { text }\n  }\n}", true],
-  ["an element nested inside a stream template", "view note {\n  stream {\n    template.memo {\n      note { text }\n    }\n  }\n}", true],
-  ["a stream template in the view's screen body", "screen paper {\n  stream {\n    template.note { text }\n  }\n  slot\n}\n\nview note in paper {\n  margin\n}", false],
-  ["a cast template in the view", "view note {\n  cast {\n    template.actor {\n      note { text }\n    }\n  }\n}", true],
-  ["an element matched by its class, not its tag", "view note {\n  memo.note { text }\n}", true],
-  ["an element given to a component with no slot", "component memo {\n  margin\n}\n\nview note {\n  memo {\n    note { text }\n  }\n}", false],
-  ["an element placed by a component's slot", "component memo {\n  margin { slot }\n}\n\nview note {\n  memo {\n    note { text }\n  }\n}", true],
+  ["an element in the view", "layout note {\n  note { text }\n}", true],
+  ["an element in the view's screen body", "screen paper {\n  note { text }\n  slot\n}\n\nlayout note in paper {\n  margin\n}", true],
+  ["an element in a component", "component memo {\n  note { text }\n}\n\nlayout note {\n  memo\n}", true],
+  ["a stream template in the view", "layout note {\n  stream {\n    template.note { text }\n  }\n}", true],
+  ["an element nested inside a stream template", "layout note {\n  stream {\n    template.memo {\n      note { text }\n    }\n  }\n}", true],
+  ["a stream template in the view's screen body", "screen paper {\n  stream {\n    template.note { text }\n  }\n  slot\n}\n\nlayout note in paper {\n  margin\n}", false],
+  ["a cast template in the view", "layout note {\n  cast {\n    template.actor {\n      note { text }\n    }\n  }\n}", true],
+  ["an element matched by its class, not its tag", "layout note {\n  memo.note { text }\n}", true],
+  ["an element given to a component with no slot", "component memo {\n  margin\n}\n\nlayout note {\n  memo {\n    note { text }\n  }\n}", false],
+  ["an element placed by a component's slot", "component memo {\n  margin { slot }\n}\n\nlayout note {\n  memo {\n    note { text }\n  }\n}", true],
 ];
 
 describe("the hover for a view named after a kind holds what the engine holds (I-2744)", { timeout: 60000 }, () => {
@@ -31,7 +31,7 @@ describe("the hover for a view named after a kind holds what the engine holds (I
       documents.annotations(URI),
       program,
       undefined,
-      document.positionAt(text.indexOf("view note") + "view n".length),
+      document.positionAt(text.indexOf("layout note") + "layout n".length),
     );
     const value = (hover?.contents as { value: string } | undefined)?.value ?? "";
     expect(value.includes("is named after a kind of text")).toBe(holds);

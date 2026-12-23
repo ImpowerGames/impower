@@ -33,7 +33,7 @@ define framing.sofa {
   zoom = 1.2
 }
 
-view main {
+layout main {
   stage {
     backdrop #clear {
       image

@@ -14,7 +14,7 @@ const SOURCE = `define character.hero {
   name = "HERO"
 }
 
-view card {
+layout card {
   box {
     image
   }
