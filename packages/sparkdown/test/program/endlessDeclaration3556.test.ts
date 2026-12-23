@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
-import { StringValue } from "../../src/ts-vm/Value";
+import { NullValue, StringValue } from "../../src/ts-vm/Value";
 import { MAIN_URI, errorsOf, programCompiler, programSession, scriptFiles } from "./programHarness";
 
 const MOST_STEPS = 10_500_000;
@@ -117,6 +117,17 @@ describe("a declaration that never ends", () => {
     const top = { line: 0, character: 0 };
     expect(previewErrors(s, 4, top, top, "\n")).toEqual([[STORE_LINE(s.text) + 1, ENDLESS]]);
     expect(steps).toBe(0);
+  });
+
+  it("is not run by a story of a program whose compile found it, nor of the next program", () => {
+    const s = programSession(script("while true do end"));
+    expect(errorsOf(s.program)).toEqual([[STORE_LINE(s.text), ENDLESS]]);
+    steps = 0;
+    const story = new ProgramStory(s.root);
+    expect(story.variablesState.$("before")).toBe(2);
+    expect(story.variablesState.GetVariableWithName("x")).toBeInstanceOf(NullValue);
+    new ProgramStory(s.edit("Hello.", "Hello there."));
+    expect(steps).toBeLessThan(1_000);
   });
 
   it("is still remembered after a suggestion that fails another way", () => {

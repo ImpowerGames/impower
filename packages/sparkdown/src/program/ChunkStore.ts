@@ -47,6 +47,7 @@ import { exportsLabel, sameDeclarationCode } from "./declarationCode";
 import type { DeclarationDiagnostic, Define, Diagnostic, Host, Vm } from "../vm";
 import { processHost } from "./processHost";
 import { StepLimitExceeded } from "./StepLimitExceeded";
+import { carryOverruns } from "./declarationOverruns";
 import { declaresGlobal } from "./declaresGlobal";
 import type { SourceLocation } from "../compiler/types/programAddress";
 import {
@@ -970,6 +971,9 @@ export class ChunkStore {
         (statement) =>
           build.placedFor?.get(statement) ?? build.chunkOf.get(statement),
       );
+    }
+    if (!declarationsChanged) {
+      carryOverruns(previous, root);
     }
     const diagnostics = declarationsChanged
       ? this.declarationDiagnostics(root, commit)

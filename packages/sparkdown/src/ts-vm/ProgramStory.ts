@@ -48,6 +48,7 @@ import { CallStack } from "./CallStack";
 import type { StructDefinitionTable } from "../program/StructDefinition";
 import { Void } from "./Void";
 import { BinaryProgramReader } from "../program/BinaryProgramReader";
+import { overrunsOf } from "../program/declarationOverruns";
 import {
   BEAT_WAITED,
   checkSave,
@@ -2442,11 +2443,12 @@ export class ProgramStory {
           state.callStack.elements.length <= this._declarationDepth
         ) {
           this._valueGuards.push({
-            start: position.offset,
+            start: position.offset - 2,
             end: position.offset + arg,
             values: auxOf(w0),
             height: state.evaluationStack.length,
           });
+          this.refuseOverrun(addressOf(chunkId(chunk), position.offset + arg));
         }
         break;
       case Op.Index: {
@@ -3413,16 +3415,28 @@ export class ProgramStory {
       };
       this.stepLimit = this.stepCount + DECLARATION_STEPS;
       while (!finished()) {
-        if (state.callStack.elements.length <= depth) {
+        const own = state.callStack.elements.length <= depth;
+        if (own) {
           this._declarationOffset = state.position!.offset;
         }
+        let failure: unknown;
         try {
+          if (own && this._declarationOffset === 0) {
+            this.refuseOverrun(addressOf(chunkId(chunk), codeWords(chunk)));
+          }
           this.Step();
           continue;
         } catch (e) {
+          failure = e;
           this.reportDeclarationFailure(e);
         }
         const guard = this.leaveFailedValue(depth);
+        if (failure instanceof StepLimitExceeded) {
+          overrunsOf(this.root).set(
+            addressOf(chunkId(chunk), guard?.end ?? codeWords(chunk)),
+            this._declarationOffset,
+          );
+        }
         if (!guard) {
           break;
         }
@@ -3443,6 +3457,14 @@ export class ProgramStory {
     state.evaluationStack.length = 0;
     this._declarationsClean = !state.hasWarning;
     this.reportErrors();
+  }
+
+  protected refuseOverrun(end: ProgramAddress): void {
+    const offset = overrunsOf(this.root).get(end);
+    if (offset !== undefined) {
+      this._declarationOffset = offset;
+      throw new StepLimitExceeded();
+    }
   }
 
   protected reportDeclarationFailure(e: unknown): void {
