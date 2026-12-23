@@ -328,13 +328,9 @@ function parseSpecialStat(p: LuauParserState, token: Token): AstStat | undefined
 function parseContextualIdentStat(p: LuauParserState, expr: AstExpr): AstStat | undefined {
   const ident = expr instanceof AstExprGlobal ? expr.name : expr instanceof AstExprLocal ? expr.local.name : undefined;
   if (ident === "type") return parseTypeAlias(p, expr.location, false);
-  if (ident === "export") {
-    const current = p.current();
-    if (p.is("local") || p.is("function") || (p.isName() && current.text === "const")) return parseExportValue(p, expr.location, []);
-    if (p.isName() && current.text === "type") {
-      p.next();
-      return parseTypeAlias(p, expr.location, true);
-    }
+  if (ident === "export" && p.isName() && p.current().text === "type") {
+    p.next();
+    return parseTypeAlias(p, expr.location, true);
   }
   if (ident === "continue") return parseContinue(p, expr.location);
   if (ident === "const") return parseLocal(p, expr.location, [], true);
@@ -428,10 +424,6 @@ function parseAttributeStat(p: LuauParserState): AstStat {
   const start = attributes[0]?.location ?? startLocation;
   if (p.is("function")) return parseFunctionStat(p, attributes);
   if (p.is("local")) return parseLocal(p, start, attributes, false);
-  if (p.isName() && p.current().text === "export") {
-    p.next();
-    return parseExportValue(p, start, attributes);
-  }
   if (p.isName() && p.current().text === "const") {
     p.next();
     return parseLocal(p, start, attributes, true);
@@ -443,59 +435,6 @@ function parseAttributeStat(p: LuauParserState): AstStat {
     `Expected 'function', 'local function', 'const function', 'declare function' or a function type declaration after attribute, but got ${describe(p.current())} instead`,
     "attribute",
   );
-}
-
-function parseExportValue(p: LuauParserState, start: Location, attributes: AstAttr[]): AstStat {
-  if (p.functionStack.length !== 1 || p.recursionCounter !== 1) p.report(start, "'export' may only be applied to top-level statements");
-  if (p.hasModuleReturn) p.report(start, "Exporting values is not compatible with top-level return (export/return conflict)");
-  const checkDuplicateExport = (name: string, location: Location): boolean => {
-    if (p.declaredExportBindings.has(name)) return false;
-    p.declaredExportBindings.set(name, location);
-    return true;
-  };
-  const exportLocalStat = (stat: AstStat, keywordLocation: Location): AstStat => {
-    if (stat instanceof AstStatLocal) {
-      stat.isExported = true;
-      for (const local of stat.vars) {
-        if (!checkDuplicateExport(local.name, local.location)) {
-          p.report(local.location, `Duplicate exported identifier '${local.name}'`);
-          continue;
-        }
-        local.isExported = true;
-      }
-      stat.keywordLocation = keywordLocation;
-    }
-    return stat;
-  };
-  if (attributes.length !== 0 && !p.is("function")) {
-    p.report(p.rejected().location, `Expected 'function' after export declaration with attribute, but got ${describe(p.current())} instead`, "attribute");
-  }
-  if (p.is("local")) {
-    const keywordLocation = p.current().location;
-    if (p.is("function", p.lookahead())) {
-      p.report(start, "'export' must be followed by an identifier or 'function'; try removing 'local'");
-      return parseLocal(p, start, [], true);
-    }
-    return exportLocalStat(parseLocal(p, start, [], false), keywordLocation);
-  }
-  if (p.is("function")) {
-    const funcStat = parseLocal(p, start, attributes, true);
-    if (!(funcStat instanceof AstStatLocalFunction)) return funcStat;
-    if (!checkDuplicateExport(funcStat.name.name, funcStat.name.location)) p.report(funcStat.name.location, `Duplicate exported identifier '${funcStat.name.name}'`);
-    funcStat.name.isExported = true;
-    funcStat.name.isConst = true;
-    return funcStat;
-  }
-  if (p.isName() && p.current().text === "const") {
-    const keywordLocation = p.current().location;
-    p.next();
-    if (p.is("function")) {
-      p.report(start, "'export' must be followed by an identifier or 'function'");
-      return parseLocal(p, start, [], true);
-    }
-    return exportLocalStat(parseLocal(p, start, [], true), keywordLocation);
-  }
-  return p.reportStatError(start, [], [], "'export' must be followed by an identifier or 'function'");
 }
 
 function parseIf(p: LuauParserState): AstStat {
@@ -762,10 +701,6 @@ function parseReturn(p: LuauParserState): AstStat {
   if (delimiter) {
     node.hasSemicolon = true;
     node.location = new Location(node.location.begin, delimiter.location.end);
-  }
-  if (p.functionStack.length === 1) {
-    if (p.declaredExportBindings.size !== 0) p.report(node.location, "Exporting values is not compatible with top-level return (export/return conflict)");
-    p.hasModuleReturn = true;
   }
   return node;
 }

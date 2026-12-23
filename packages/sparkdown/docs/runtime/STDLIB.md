@@ -398,6 +398,7 @@ in `STDLIB` (StdLib.ts) as state-aware entries.
 | ----------------------------- | :-: | :--: | :----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `assert(v [, message])`       | ✅  |  ✅  |   ✅   | Falsy `v` raises a runtime error via `story.AddError`. Lua truthiness: only `nil` and `false` are falsy (`0` and `""` pass).                                                                                 |
 | `collectgarbage([opt])`       | ✅  |  ✅  |   ⛔   | No JS GC hook.                                                                                                                                                                                               |
+| `display(...)`                | ❌  |  ❌  |   ✅   | Shows a line of text. `display("text")` is the same as `display({ text = "text" })`; story text (`` @`…` ``) keeps its styling, any other value shows as `tostring` writes it, and several values join with a space. After a table, the rest of the arguments are not read. Inside a line's interpolation, `display("text")` adds its text to the line where the call stands, with no line break. |
 | `error(message [, level])`    | ✅  |  ✅  |   ✅   | `level` arg ignored; force-ends the story. Sparkdown doesn't track call-frame depth. A string or number message gets the host formatter's position; any other value (a table, nil, a boolean, a function) is raised unchanged and `pcall` returns it. |
 | `gcinfo()`                    | ❌  |  ✅  |   ⛔   | Luau-specific (Roblox GC stat). No JS equivalent.                                                                                                                                                            |
 | `getfenv([f])`                | 5.1 |  ❌  |   ⛔   | Removed in Lua 5.2 and not in Luau. No first-class environments.                                                                                                                                             |
@@ -408,7 +409,7 @@ in `STDLIB` (StdLib.ts) as state-aware entries.
 | `next(t [, index])`           | ✅  |  ✅  |   ✅   | Returns the next key/value pair after `index` in insertion order, or nil when iteration ends.                                                                                                                |
 | `pairs(t)`                    | ✅  |  ✅  |   ✅   | Generic-for iterator over every key in insertion order. Uses builtin-iterator dispatch (`__builtin_iter` marker).                                                                                            |
 | `pcall(f, ...)`               | ✅  |  ✅  |   ✅   | Protected call. Catches `story.Error` thrown by stdlib (`assert`, `error`, etc.) and VM errors and returns `(false, errMsg)`, or `(false, v)` for a non-string value `v` that `error(v)` raised. Trapped errors don't surface to the host. Implementation: `Story.CallLuauFunctionProtected`. |
-| `print(...)`                  | ✅  |  ✅  |   ✅   | Variadic; currently a no-op. Sparkdown's narrative runtime has no implicit stdout.                                                                                                                           |
+| `print(...)`                  | ✅  |  ✅  |   ✅   | Writes its arguments to the console, each as `tostring` writes it, joined by a space. Shows nothing on screen, and adds nothing to a line it is called in. A game reports it while it plays, with the line of the call, and not in a scrubbed preview or for the lines PLAY replays to reach the line it starts on. |
 | `rawequal(a, b)`              | ✅  |  ✅  |   ✅   | Strict `===` on underlying values; bypasses `__eq`.                                                                                                                                                          |
 | `rawget(t, k)`                | ✅  |  ✅  |   ✅   | Bypasses `__index` — returns the field stored directly on `t`, or nil if absent.                                                                                                                             |
 | `rawlen(v)`                   | ✅  |  ✅  |   ✅   | A table's border or a string's length; bypasses `__len`. Anything else raises `table or string expected`. |
@@ -422,6 +423,7 @@ in `STDLIB` (StdLib.ts) as state-aware entries.
 | `type(v)`                     | ✅  |  ✅  |   ✅   | Returns `"nil"`/`"number"`/`"string"`/`"boolean"`/`"table"`/`"userdata"`.                                                                                                                                    |
 | `typeof(v)`                   | ❌  |  ✅  |   ✅   | Luau-only. Currently identical to `type` (no userdata typeNames yet).                                                                                                                                        |
 | `unpack(t [, i [, j]])`       | 5.1 |  ✅  |   ✅   | **Deprecated** — use `table.unpack(t, ...)`. Moved to `table.unpack` in Lua 5.2; the global is kept in Luau for compat.                                                                                      |
+| `warn(...)`                   | ❌  |  ❌  |   ✅   | As in Roblox. Raises a runtime warning whose text is its arguments, each as `tostring` writes it, joined by a space. The story goes on, and `pcall` does not catch it. The warning is reported at the call, in PLAY and in a scrubbed preview, and says so when it has no text. |
 | `xpcall(f, msgh, ...)`        | ✅  |  ✅  |   ✅   | Protected call with custom message handler. On error, `msgh(err)` runs with the error message or the value `error` raised (also via `CallLuauFunctionProtected` — if the handler itself errors, the error is the string `error in error handling`).          |
 
 ---
@@ -567,7 +569,7 @@ assert: {
     if (!isTruthy(cond)) story.AddError(coerceString(msg) ?? "assertion failed");
   },
 },
-print: { arity: -1, fn: (_, _args) => { /* variadic, host-defined */ } },
+warn: { arity: -1, fn: (story, args) => story.Warning(spacedText(story, args)) },
 ```
 
 State-aware entries (`pure` omitted/false) route through the generic

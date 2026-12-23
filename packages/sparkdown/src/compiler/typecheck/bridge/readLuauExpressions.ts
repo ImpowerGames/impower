@@ -1,4 +1,5 @@
 import { MALFORMED_NUMBER } from "../../syntax/literals";
+import { OUTSIDE_VARARG_MESSAGE } from "../../types/diagnosticTypes";
 import {
   AstAttr,
   AstAttrType,
@@ -448,7 +449,7 @@ function parseSimpleExpr(p: LuauParserState): AstExpr {
   if (p.is("...")) {
     p.next();
     if (p.currentFunction().vararg) return new AstExprVarargs(start);
-    return p.reportExprError(start, [], "Cannot use '...' outside of a vararg function");
+    return p.reportExprError(start, [], OUTSIDE_VARARG_MESSAGE);
   }
   if (p.is("{")) return parseTableConstructor(p);
   if (p.is("if")) return parseIfElseExpr(p);
@@ -472,9 +473,12 @@ function parseNew(p: LuauParserState): AstExpr {
   const className = classNode ? p.ctx.text.slice(classNode.from, classNode.to) : "";
   const kindNode = node ? findDescendant(node, "LuauNewKindName") : undefined;
   const kindName = kindNode ? p.ctx.text.slice(kindNode.from, kindNode.to) : "";
+  const locationOf = (name: { from: number; to: number }) =>
+    new Location(p.ctx.index.position(name.from), p.ctx.index.position(name.to));
   const classLocation = classNode
-    ? new Location(p.ctx.index.position(classNode.from), p.ctx.index.position(classNode.to))
+    ? locationOf(classNode)
     : new Location(token.location.end, token.location.end);
+  const kindLocation = kindNode ? locationOf(kindNode) : undefined;
   if (p.is("(")) {
     const matchParen = p.current();
     p.next();
@@ -482,9 +486,9 @@ function parseNew(p: LuauParserState): AstExpr {
     if (!p.is(")")) parseExprList(p, args);
     const end = p.current().location;
     p.expectMatchAndConsume(")", matchParen);
-    return new AstExprSparkdownNew(Location.span(token.location, end), className, classLocation, args, true, kindName);
+    return new AstExprSparkdownNew(Location.span(token.location, end), className, classLocation, args, true, kindName, kindLocation);
   }
-  return new AstExprSparkdownNew(token.location, className, classLocation, [], false, kindName);
+  return new AstExprSparkdownNew(token.location, className, classLocation, [], false, kindName, kindLocation);
 }
 
 function parseFunctionArgs(p: LuauParserState, func: AstExpr, self: boolean): AstExpr {
