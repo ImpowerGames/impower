@@ -1,6 +1,7 @@
 import type { Presence } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import type { AttributeVocabulary } from "../../attributes/types";
 import type { ProgramAddress } from "./programAddress";
+import type { DefinitionLayersByName } from "./definitionTypes";
 import type { Range, SparkDiagnostic } from "./diagnosticTypes";
 import type { MorphProgramChannel } from "../../morph/types";
 import type { ProgramRoot } from "../../program/ProgramRoot";
@@ -191,6 +192,7 @@ export interface SparkProgram {
     [type: string]: { [name: string]: any };
   };
   contextRevision?: string;
+  definitionLayers?: DefinitionLayersByName;
   defineBindings?: ReadonlyMap<string, DefineBinding>;
   authoredDefaultSynth?: DefineSite;
   views?: { [name: string]: any };

@@ -187,6 +187,7 @@ describe("a compile whose statement throws", () => {
         declarationWarnings: [],
         variableLiterals: new Map(),
         styleVariables: new Map(),
+        contributions: { context: [], definitionLayers: [] },
         censusEntries: [],
         memoBlocks: new Set(),
       },

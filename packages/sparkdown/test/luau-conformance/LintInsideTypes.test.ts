@@ -53,6 +53,31 @@ describe.each(PLACES)("a function written in %s", (_, place) => {
   });
 });
 
+describe("a global function named only inside a type is unused (I-3934)", () => {
+  const unused = (source: string) =>
+    diagnoseDetailed(source)
+      .filter((d) => d.code === "FunctionUnused" && !d.message.startsWith("Function 'run' "))
+      .map((d) => ({ message: d.message, start: d.range!.start }));
+  const warning = { message: "Function 'used' is never used; prefix with '_' to silence", start: { line: 0, character: 9 } };
+  const define = (use: string) => `function used()\nend\n${use}`;
+
+  test.each([
+    ["a name in typeof", "used"],
+    ["a call in a function in typeof", "function() used(); return 1 end"],
+    ["a write in a function in typeof", "function() used = nil; return 1 end"],
+  ])("%s", (_, expr) => {
+    expect(unused(define(`function _probe(x: typeof(${expr})?)\nend\n`))).toEqual([warning]);
+  });
+
+  test.each(PLACES)("a call in %s", (_, place) => {
+    expect(unused(define(place("function() used(); return 1 end")))).toEqual([warning]);
+  });
+
+  test("a use outside the type keeps it used", () => {
+    expect(unused(define("function _probe(x: typeof(used)?)\nused()\nend\n"))).toEqual([]);
+  });
+});
+
 describe("the same function written as a value", () => {
   test.each([...SILENT_IN_TYPES, ...REPORTED_IN_TYPES])("%s is reported: %s", (code, fn) => {
     expect(codes(`function run()\nlocal x = (${fn})\nprint(x)\nend\n`)).toContain(code);

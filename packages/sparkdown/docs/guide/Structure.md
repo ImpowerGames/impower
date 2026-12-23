@@ -290,6 +290,19 @@ layout main {
 
 An ordinary element marked `#clear` beside a stream lasts one line, whether or not that line's entry stays in the stream. To keep a speaker's picture up for as long as their message, put it in a cast.
 
+`#clear` takes a value in `{ }`, as any prop does, in each of the three places. The value is read when a line shows: `true` empties the content at that line, as a plain `#clear` does, and `false` or nil keeps it. Any other value keeps it too, and is reported while the game runs, as a warning in the Problems panel.
+
+```sparkdown
+store narration_stays = false
+
+layout stage_ui {
+  action #clear={not narration_stays} { text }
+  dialogue #clear { text }
+}
+```
+
+Here an action line's text is gone when a dialogue line shows. Once the story sets `narration_stays` to `true`, action text stays on screen under the dialogue lines that follow. A new value counts from the next line that shows: content that is already gone stays gone, and content that is on screen stays until a line shows while the value is `true`.
+
 A text part that a line can leave out, such as the speaker's name, a cue parenthetical (`speakerparen`) or a layout's own `parenthetical` element ([Writing Text to the Screen](./WritingText.md#bare-parentheses-text-and-the-text-fallback)), needs `#clear`, or it keeps showing the last one. The built-in text box marks each of its parts `#clear`. Leaving it off gives a heading or a caption that stays until the next one.
 
 In the editor, typing `#` after an element in a layout offers `clear`, and hovering over `#clear` describes it.

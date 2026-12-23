@@ -25,9 +25,43 @@ const STORY = script(
   "function made()",
   "  return {1, 2}",
   "end",
+  "",
+  "function raises()",
+  "  local seen = hp",
+  "  error('no')",
+  "end",
+  "",
+  "function edge(t)",
+  "  return t.sword.edge",
+  "end",
 );
 
 describe("the story VM's reactive operations over ProgramStory", () => {
+  test("a trapped call that raises leaves the story where it stands, and says so with what it read", () => {
+    const { vm } = vmOf(STORY);
+    vm.trackChanges("on");
+    const before = vm.standing();
+    const trapped = vm.callTracked("raises", [], { trapped: true });
+    expect(trapped).toMatchObject({ ok: false, failure: { kind: "raised", diagnostics: [] } });
+    if (trapped.ok || trapped.failure.kind !== "raised") throw new Error("raises did not raise");
+    expect(trapped.failure.reads.globals).toEqual(["hp"]);
+    expect(vm.callTracked("edge", [{ kind: "value", value: 3 }], { trapped: true })).toMatchObject({ ok: false });
+    expect({ ...vm.standing(), untouched: true }).toEqual(before);
+    runToStop(vm);
+    expect(vm.takeChanges().globals).toContain("hp");
+  });
+
+  test("a trapped call that raises nothing answers as an untrapped one does", () => {
+    const { vm } = vmOf(STORY);
+    vm.trackChanges("on");
+    expect(vm.callTracked("view", [], { trapped: true })).toEqual(vm.callTracked("view", []));
+    const bag = vm.callTracked("bag", [], { trapped: true });
+    if (!bag.ok) throw new Error("bag failed");
+    expect(vm.callTracked("swords", [bag.values[0] as never], { trapped: true })).toEqual(
+      vm.callTracked("swords", [bag.values[0] as never]),
+    );
+  });
+
   test("returns what a tracked call read, and a later write to it appears in the changed set", () => {
     const { vm } = vmOf(STORY);
     vm.trackChanges("on");

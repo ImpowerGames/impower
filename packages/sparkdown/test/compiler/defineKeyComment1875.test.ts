@@ -5,7 +5,7 @@ import { compareEnginesFull, formatDivergences } from "./scopeEquality";
 const URI = "inmemory:///main.sd";
 
 function read(define: string) {
-  const source = `define gadget {\n}\n${define}scene start\n  Hi.\nend\n`;
+  const source = `define gadget {\n  ...\n}\n${define}scene start\n  Hi.\nend\n`;
   const compiler = new SparkdownCompiler();
   compiler.configure({
     files: [{ uri: URI, type: "script", name: "main", ext: "sd", text: source, version: 1, languageId: "sparkdown" }],
