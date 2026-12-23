@@ -258,6 +258,21 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
   });
 
   test.each([
+    ["match x", "| 1 = One"],
+    ["plural x", "| one = One"],
+    ["cycle", "| One"],
+    ["choose", "* One"],
+  ])("an `if` and a loop in the arm of a story `%s` offer their own keywords", (head, arm) => {
+    const inArm = (body: string) => `store x = 1\nscene a\n  ${head}\n    ${arm}\n${body}\n  end\nend\n`;
+    expect(keywordsAt(inArm("      if x then\n        Hi.\n      e@1\n      end"))).toEqual(["else", "elseif", "end"]);
+    expect(keywordsAt(inArm("      while x do\n        b@1\n      end"))).toEqual(["break"]);
+  });
+
+  test.each(["cycle", "queue", "chain", "shuffle"])("the line below a story `%s` with no arm offers nothing", (head) => {
+    expect(labelsAt(`store x = 1\nscene a\n  ${head}\n    @1\n  end\nend\n`)).toEqual([]);
+  });
+
+  test.each([
     ["a scene", "scene a\n  function f()\n    e@1\n  The room.\nend\n"],
     ["a branch", "scene a\n  branch b\n    function f()\n      e@1\n  end\nend\n"],
     ["a story `if`", "scene a\n  if true then\n    function f()\n      e@1\n  end\nend\n"],
