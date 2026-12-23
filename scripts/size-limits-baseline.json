@@ -211,7 +211,7 @@
     "complexity": 55
   },
   "packages/sparkdown/src/program/ChunkStore.ts": {
-    "max-lines": 3808,
+    "max-lines": 3745,
     "max-lines-per-function": 590,
     "complexity": 71,
     "max-params": 8

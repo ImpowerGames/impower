@@ -14,7 +14,7 @@ define typewriter.earlier {
   letter_pause = 0
 }
 
-view main {
+layout main {
   stage {
     cast {
       template.actor {
@@ -30,20 +30,20 @@ screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-view action in textbox {
+layout action in textbox {
   action #clear { text }
 }
 
-view heading {
+layout heading {
   heading { text }
 }
 
-view exchange in textbox {
+layout exchange in textbox {
   names {
     speakername #variant=left { text }
     speakername #variant=right { text }
@@ -54,7 +54,7 @@ view exchange in textbox {
   }
 }
 
-view phone {
+layout phone {
   handset {
     stream.thread #advance=auto #pause=0.6s #replace=run #carry=1 {
       template.dialogue.bubble.incoming.typing #variant=receive {

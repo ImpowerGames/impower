@@ -29,7 +29,7 @@ Square brackets split an option's text between the menu and the echo. Text befor
 
 ## An option spoken by a character
 
-An option can start with a speaker cue, written as on a dialogue line: the character's name, then optionally a parenthetical such as `(O.S.)` and a variant in brackets such as `[send]`, then a colon and a space. The menu shows the option's text without the cue. When the option is picked, its echo plays as that character's dialogue line, with the cue's variant, so views and styles that look at a line's speaker or variant treat it as they treat that character's other lines. An option without a cue echoes as narration.
+An option can start with a speaker cue, written as on a dialogue line: the character's name, then optionally a parenthetical such as `(O.S.)` and a variant in brackets such as `[send]`, then a colon and a space. The menu shows the option's text without the cue. When the option is picked, its echo plays as that character's dialogue line, with the cue's variant, so layouts and styles that look at a line's speaker or variant treat it as they treat that character's other lines. An option without a cue echoes as narration.
 
 In the example above, the first option shows `Pick the lock` in the menu, and picking it plays `BUNNY [send]: Pick the lock`. The brackets work on the text after the cue: the second option shows `Wait` in the menu and plays `BUNNY [send]: Let's just wait for help.`. The third option has no cue and echoes nothing.
 
@@ -41,4 +41,4 @@ A cue's name holds no square brackets, `#`, `<`, `>` or braces; its only bracket
 
 In the editor, typing a name at the start of an option offers the characters the story knows, and picking one writes its colon and space, as at the start of a dialogue line.
 
-For how a variant changes where and how a line shows, see [Variants](./Variants.md); for the menu's buttons, see "Menus: the `choices` view" in [Views & Navigation](./Views.md).
+For how a variant changes where and how a line shows, see [Variants](./Variants.md); for the menu's buttons, see "Menus: the `choices` layout" in [Layouts & Navigation](./Layouts.md).

@@ -239,7 +239,7 @@ describe("image_slice vector resize and active morph playback (#3743)", () => {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
 }
 
@@ -458,7 +458,7 @@ end
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
 }
 
@@ -594,7 +594,7 @@ end
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
 }
 
