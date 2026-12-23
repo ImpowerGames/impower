@@ -29706,8 +29706,7 @@
    "rt": [],
    "diags": [
     "1@4:15-4:22 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got ']'\"}"
+    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
    "scopes": "083bcf3c"
   },
@@ -30357,8 +30356,7 @@
    "rt": [],
    "diags": [
     "1@4:15-4:22 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got ')'\"}"
+    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
    "scopes": "922eebd3"
   },
