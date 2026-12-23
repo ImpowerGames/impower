@@ -1,4 +1,6 @@
+import { assetCollisionReport } from "../diagnostics/compilerDiagnostics";
 import type { Reference } from "../documents/annotators/ReferenceAnnotator";
+import { BARE_ASSET_TYPES } from "../documents/annotators/references/defineReferences";
 import {
   formatList,
   missingAssetData,
@@ -15,6 +17,7 @@ import { typedImageTypes } from "../syntax/imageResolution";
 import {
   DiagnosticSeverity,
   UNRESOLVED_VARIABLE_CODE,
+  type AssetCollision,
 } from "../types/diagnosticTypes";
 import type { SparkSelector } from "../types/programTypes";
 import type {
@@ -23,7 +26,7 @@ import type {
   ProjectReadView,
   StatementValidator,
 } from "./contracts";
-import { DECLARED_PARENT_TYPE } from "./inputTables";
+import { ASSET_COLLISIONS, DECLARED_PARENT_TYPE } from "./inputTables";
 import {
   CHARACTER_ALIAS_TABLE,
   CHARACTER_NAME_OWNERS,
@@ -47,6 +50,8 @@ import {
 import { PICTURED_CHARACTER } from "./tables/pictureOwners";
 
 const isNoPicture = (type: string, name: string) => type === "image" && name === "none";
+
+export const ASSET_COLLISION_CODE = "asset-collision";
 
 export const REFERENCE_CODES = {
   missingHandler: "missing-handler",
@@ -345,9 +350,43 @@ function checkPropertyValue(
   }
 }
 
+function referencedAsset(reference: Reference): { types: readonly string[]; name: string } | undefined {
+  if (reference.asset) return reference.asset;
+  if (reference.usage || reference.kind !== "read") return undefined;
+  const types: string[] = [];
+  let name = "";
+  for (const id of reference.symbolIds ?? []) {
+    const dot = id.indexOf(".");
+    const type = id.slice(0, Math.max(dot, 0));
+    if (!BARE_ASSET_TYPES.includes(type)) continue;
+    types.push(type);
+    name = id.slice(dot + 1);
+  }
+  return name ? { types, name } : undefined;
+}
+
+function collisionOf(reference: Reference, read: ProjectReadView): AssetCollision | undefined {
+  const asset = referencedAsset(reference);
+  if (!asset) return undefined;
+  const { types, name } = asset;
+  const collisions = read.get(ASSET_COLLISIONS, name);
+  if (collisions.length === 0) return undefined;
+  for (const type of types.flatMap(typedImageTypes)) {
+    if (!read.has(type, name)) continue;
+    const image = type === "filteredimage" ? read.entry(type, name)?.image : undefined;
+    const shown =
+      image?.$name === name
+        ? typedImageTypes(image.$type ?? "image").find((table) => read.has(table, name))
+        : type;
+    return collisions.find((collision) => collision.table === shown);
+  }
+  return undefined;
+}
+
 const checkReference = (
   item: AnnotationItem<Reference>,
   read: ProjectReadView,
+  emit: (key: string, fact: true) => void,
 ): Outcome[] => {
   const reference = item.value;
   const outcomes: Outcome[] = [];
@@ -363,6 +402,11 @@ const checkReference = (
       ...(data ? { data } : {}),
     });
   };
+  const collision = collisionOf(reference, read);
+  if (collision) {
+    outcomes.push({ kind: "diagnostic", from, to, code: ASSET_COLLISION_CODE, ...assetCollisionReport(collision) });
+    emit(`${collision.table}/${collision.name}`, true);
+  }
   if (reference.usage === "handler") {
     const name = reference.symbolIds?.[0];
     if (name && !read.get(CALLABLE, name)) {
@@ -420,10 +464,11 @@ const checkReference = (
 };
 
 export const REFERENCE_VALIDATOR: StatementValidator<
-  AnnotationItem<Reference>
+  AnnotationItem<Reference>,
+  true
 > = {
   name: "references",
   items: { annotations: "references" },
   suppresses: [UNRESOLVED_VARIABLE_CODE],
-  check: (item, read) => checkReference(item, read),
+  check: checkReference,
 };

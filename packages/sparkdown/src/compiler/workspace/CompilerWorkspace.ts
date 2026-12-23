@@ -857,6 +857,7 @@ export class CompilerWorkspace {
       scripts: Object.keys(program.scripts).filter((scriptUri) =>
         this.documents.get(scriptUri),
       ),
+      displayPath: (fileUri: string) => this.displayScriptPath(fileUri, uri),
       implicits: (scriptUri: string) =>
         this.documents.annotations(scriptUri).implicits.iter(),
       read: (scriptUri: string, from: number, to: number) =>

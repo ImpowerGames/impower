@@ -1,4 +1,5 @@
 import type {
+  AssetCollisions,
   Context,
   ContextSources,
   IncrementalContextBuilder,
@@ -186,8 +187,8 @@ export class ProgramMaterializer<
   materialize(plan: MaterializePlan): MaterializeResult<Session> {
     const passSummaries: MaterializePassSummary[] = [];
     this.materializeWorkspaceAndAssets(plan, passSummaries);
-    this.materializeContextAndChannels(plan, passSummaries);
-    return this.materializeDerivedFields(plan, passSummaries);
+    const collisions = this.materializeContextAndChannels(plan, passSummaries);
+    return this.materializeDerivedFields(plan, passSummaries, collisions);
   }
 
   protected recordTimedPass(
@@ -278,22 +279,23 @@ export class ProgramMaterializer<
   protected materializeContextAndChannels(
     plan: MaterializePlan,
     passSummaries: MaterializePassSummary[],
-  ): void {
+  ): AssetCollisions | undefined {
     const { program, commit } = plan;
     const work = this._tables.work;
+    let collisions: AssetCollisions | undefined;
     program.definitionLayers = this._definitionLayers.build(
       this._host.builtinDefinitionLayers(),
       plan.definitionLayers,
       commit,
     );
-    this.recordTimedPass(program, "context", "buildContext", passSummaries, () =>
-      this.buildProgramContext(
+    this.recordTimedPass(program, "context", "buildContext", passSummaries, () => {
+      collisions = this.buildProgramContext(
         plan.contextContributions,
         plan.structDefinitions,
         program,
         commit,
-      ),
-    );
+      );
+    });
     this.recordTimedPass(
       program,
       "engine-channels",
@@ -328,11 +330,13 @@ export class ProgramMaterializer<
           work,
         ),
     );
+    return collisions;
   }
 
   protected materializeDerivedFields(
     plan: MaterializePlan,
     passSummaries: MaterializePassSummary[],
+    assetCollisions: AssetCollisions | undefined,
   ): MaterializeResult<Session> {
     const { program, commit, story } = plan;
     const work = this._tables.work;
@@ -367,6 +371,7 @@ export class ProgramMaterializer<
         declaredParentTypes: this._host.declaredParentTypes(program, work),
         implicitNames: buildImplicitNamesMap(implicitAdded),
         writtenMorphs,
+        assetCollisions,
       }),
     });
     const recordField = (name: string, execute: () => void) => {
@@ -405,7 +410,7 @@ export class ProgramMaterializer<
     definitions: Record<string, any> | undefined,
     program: SparkProgram,
     commit: boolean,
-  ): void {
+  ): AssetCollisions {
     const context = this._getContext();
     context.begin();
     for (const contribution of contributions) {
@@ -434,5 +439,6 @@ export class ProgramMaterializer<
       }
     }
     profile("end", this._profilerId, "contextDiagnosticsReplay", program.uri);
+    return built.collisions;
   }
 }
