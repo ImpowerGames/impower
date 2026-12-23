@@ -76,17 +76,65 @@ describe("debug.console.open() and debug.console.close()", () => {
     }
   });
 
-  test("tell the player nothing while PLAY replays the route to its first line", () => {
+  test("carry the last call on the route to PLAY's first line into PLAY", () => {
     const { game, toggles } = gameOf(compile(TOGGLES), {
       startFrom: { file: MAIN, line: 3 },
     });
     game.simulate();
     expect(game.simulation).toBe("success");
-    game.start();
     expect(toggles).toEqual([]);
-    for (let i = 0; i < 8 && toggles.length < 1; i += 1) {
+    game.start();
+    expect(toggles).toEqual([true]);
+    for (let i = 0; i < 8 && toggles.length < 2; i += 1) {
       game.clickedToContinue();
     }
-    expect(toggles).toEqual([false]);
+    expect(toggles).toEqual([true, false]);
+  });
+
+  test("open the console when the call comes before PLAY's first line, or inside it", () => {
+    const before = ["scene start", "  & debug.console.open()", "  Hello.", "end", ""];
+    const inside = [
+      "function peek()",
+      "  debug.console.open()",
+      '  return "Hello"',
+      "end",
+      "",
+      "scene start",
+      "  {peek()}.",
+      "end",
+      "",
+    ];
+    for (const [lines, line] of [[before, 0], [inside, 6]] as const) {
+      const { game, toggles } = gameOf(compile([...lines]), {
+        startFrom: { file: MAIN, line },
+      });
+      game.simulate();
+      game.start();
+      expect(toggles).toEqual([true]);
+    }
+  });
+
+  test("reach PLAY through the checkpoint another game's route search left", () => {
+    const program = compile(TOGGLES);
+    const searched = gameOf(program, { startFrom: { file: MAIN, line: 3 } });
+    searched.game.simulate();
+    const checkpoint = searched.game.checkpointJson(searched.game.newestCheckpoint());
+    const { game, toggles } = gameOf(program, { startFrom: { file: MAIN, line: 3 } });
+    expect(game.load(checkpoint!)).toBe(true);
+    game.start();
+    expect(toggles).toEqual([true]);
+    expect(searched.toggles).toEqual([]);
+  });
+
+  test("leave a player's save without the console, so loading it opens nothing", () => {
+    const program = compile(TOGGLES);
+    const { game } = gameOf(program, { startFrom: { file: MAIN, line: 3 } });
+    game.simulate();
+    game.start();
+    const save = game.saveHere();
+    const loaded = gameOf(program);
+    expect(loaded.game.loadToResume(save!.data)).toBe(true);
+    loaded.game.start();
+    expect(loaded.toggles).toEqual([]);
   });
 });

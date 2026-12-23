@@ -46,6 +46,7 @@ export interface ReporterParts {
   readonly beats: Pick<BeatPresenter, "noteError" | "recordsRun" | "stopAt">;
   readonly planner: Pick<
     RoutePlanner,
+    | "consoleOpen"
     | "noteError"
     | "previewRoute"
     | "replaying"
@@ -110,6 +111,10 @@ export class RunReporter {
 
   started(): void {
     this._host.connection.emit(GameStartedMessage.type.notification({}));
+    const { simulation, consoleOpen } = this._parts.planner;
+    if (simulation === "success" && consoleOpen !== undefined) {
+      this.toggledConsole(consoleOpen);
+    }
   }
 
   finished(ending: GameEnding): void {
@@ -200,7 +205,10 @@ export class RunReporter {
   }
 
   toggledConsole(open: boolean): void {
-    if (this._parts.beats.recordsRun()) {
+    const { beats, planner } = this._parts;
+    if (planner.replaying) {
+      planner.consoleOpen = open;
+    } else if (beats.recordsRun()) {
       this._host.connection.emit(
         GameToggledConsoleMessage.type.notification({ open }),
       );
