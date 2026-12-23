@@ -149,6 +149,22 @@ describe("two kinds of declaration share a name", () => {
     ]);
   });
 
+  test.each<[string, string, string]>([
+    ["a label, then a scene", "scene start\n  label foo\n  Hi.\nend\nscene foo\n  B.\nend\n", duplicate("4:6-4:9", "foo", "label", 2)],
+    ["a scene, then a label", "scene foo\n  B.\nend\nscene start\n  label foo\n  Hi.\nend\n", duplicate("4:8-4:11", "foo", "scene", 1)],
+    ["a scene and a label it holds", "scene start\n  label start\n  Hi.\nend\n", duplicate("1:8-1:13", "start", "scene", 1)],
+    ["a label, then a store", "scene start\n  label foo\n  Hi.\nend\nstore foo = 1\n", duplicate("4:6-4:9", "foo", "label", 2)],
+  ])("%s", (_name, text, expected) => {
+    expect(compiled(text)).toEqual([expected]);
+  });
+
+  test("a store after two consts of its name is compared with the first", () => {
+    expect(compiled(`const X = 1\nconst X = 2\nstore X = 3\n${START}`)).toEqual([
+      duplicate("2:6-2:7", "X", "const", 1),
+      duplicate("1:6-1:7", "X", "const", 1),
+    ].sort());
+  });
+
   test("a function's parameter and a store it holds", () => {
     expect(compiled(`function f(X)\n  store X = 1\n  return X\nend\n${START}`)).toContain(
       duplicate("1:8-1:9", "X", "parameter", 1),

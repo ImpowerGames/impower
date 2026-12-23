@@ -1,6 +1,7 @@
 import { Choice } from "./Choice";
 import { FlowBase } from "./Flow/FlowBase";
 import { Gather } from "./Gather/Gather";
+import { reportDuplicateIdentifier } from "./DuplicateIdentifier";
 import type { IWeavePoint } from "./IWeavePoint";
 import { ParsedObject } from "./Object";
 import { Story } from "./Story";
@@ -250,10 +251,12 @@ export class Weave extends ParsedObject {
         const otherContentWithName =
           flow.ContentWithNameAtLevel(weavePointName);
         if (otherContentWithName && otherContentWithName !== weavePoint) {
-          const errorMsg = `Duplicate identifier \`${weavePointName}\`. A ${otherContentWithName.authoredKind} named \`${weavePointName}\` already exists on ${
-            otherContentWithName.debugMetadata
-          }`;
-          this.Error(errorMsg, weavePoint?.identifier || weavePoint);
+          reportDuplicateIdentifier({
+            name: weavePointName,
+            first: otherContentWithName,
+            second: weavePoint as unknown as ParsedObject,
+            raiser: this,
+          });
         }
       }
     }

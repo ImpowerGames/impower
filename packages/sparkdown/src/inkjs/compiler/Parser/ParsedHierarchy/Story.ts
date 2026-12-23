@@ -211,6 +211,8 @@ export class Story extends FlowBase {
   public constants: Map<string, ConstantDeclaration> = new RecordingMap(
     () => "consts",
   );
+  protected _firstConstants: Map<string, ConstantDeclaration> =
+    new RecordingMap(() => "consts");
   public externals: Map<string, ExternalDeclaration> = new RecordingMap(
     () => "externals",
   );
@@ -509,11 +511,11 @@ export class Story extends FlowBase {
     // Find all constants before main export begins, so that VariableReferences know
     // whether to generate a runtime variable reference or the literal value
     this.constants = new RecordingMap(() => "consts");
-    const firstConstants = new Map<string, ConstantDeclaration>();
+    this._firstConstants = new RecordingMap(() => "consts");
     for (const constDecl of constDecls) {
       const name = constDecl.constantName!;
-      const existing = firstConstants.get(name);
-      firstConstants.set(
+      const existing = this._firstConstants.get(name);
+      this._firstConstants.set(
         name,
         existing
           ? reportDuplicateIdentifier({
@@ -1165,7 +1167,7 @@ export class Story extends FlowBase {
 
     // Global variable collision
     const constDecl =
-      (identifier?.name && this.constants.get(identifier.name)) || null;
+      (identifier?.name && this._firstConstants.get(identifier.name)) || null;
     if (
       constDecl &&
       !(obj instanceof ConstantDeclaration) &&
