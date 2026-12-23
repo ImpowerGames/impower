@@ -9,8 +9,8 @@ and refer to them by name.
 ## 8.1 Using animations
 
 The quickest way to animate is to name a transition with `using` when you open,
-close, or navigate a view, and an animation with `with` to play beside its
-arrival or departure (see [Views & Navigation](./Views.md)):
+close, or navigate a layout, and an animation with `with` to play beside its
+arrival or departure (see [Layouts & Navigation](./Layouts.md)):
 
 ```sparkdown
 scene start
@@ -202,7 +202,7 @@ turns.
 A picture that leaves is removed once the longest of its animations has ended.
 
 `open`, `close` and `navigate` play every `with` on their line together, beside
-the view's own arrival or departure. `load` and `play` take no `with`: they
+the layout's own arrival or departure. `load` and `play` take no `with`: they
 name their transition with `using`, and a `with` there is reported. Sound lines
 take one `with`, and a second is reported.
 
@@ -248,13 +248,13 @@ leaves, and on sound lines. `load` and `play` take `using` too, for the loading
 screen and the cutscene: see [Loading](./Loading.md) and [Video](./Video.md).
 
 `open`, `close` and `navigate` take `using` too. There it takes the place of the
-view's `@initial`, `@show` and `@hide` blocks, or of the built-in `show` and
-`hide` on a view with none, for that one change, and every `with` plays beside
+layout's `@initial`, `@show` and `@hide` blocks, or of the built-in `show` and
+`hide` on a layout with none, for that one change, and every `with` plays beside
 it. `[[open panel with shake]]` plays the panel's styled arrival and the shake
 together; `[[open panel using fade]]` fades it in instead of its styled arrival.
 On `navigate`, the departing half plays before the arriving half, each lasting
 as long as the stretched transition makes it, so `using fade over 2s` takes 4
-seconds in all, and `wait` holds until both have ended. See [Views & Navigation](./Views.md#64-transitions).
+seconds in all, and `wait` holds until both have ended. See [Layouts & Navigation](./Layouts.md#64-transitions).
 
 Pan and zoom are framings, not animations: see [Framings](./Framings.md). An
 animation is for an effect that plays and returns to rest, such as `shake`. A

@@ -468,7 +468,7 @@ describe("the guide's stream and cast examples use template and compile clean (#
   const blocks = (file: string) =>
     [...readFileSync(resolve(GUIDE, file), "utf8").matchAll(/^```sparkdown\n([\s\S]*?)^```$/gm)].map((m) => m[1]!);
 
-  test.each(["Streams.md", "TextBoxes.md", "Variants.md", "Views.md", "JoiningLines.md"])(
+  test.each(["Streams.md", "TextBoxes.md", "Variants.md", "Layouts.md", "JoiningLines.md"])(
     "%s has no stream or cast child that is not a template, and no template warning",
     (file) => {
       for (const block of blocks(file).filter((b) => /\b(stream|cast)[.#\w=-]* *\{/.test(b))) {
