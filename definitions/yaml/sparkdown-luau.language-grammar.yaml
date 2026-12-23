@@ -387,7 +387,8 @@ variables:
   LUAU_GLUEABLE_OPERAND_END: (?:[)\]}"'`]|\.\.\.|/[dgimsuvy]{0,8})
   LUAU_THEN_BEHIND: (?:{{LUAU_NAME_START_BEHIND}}then|/[dgimsuvy]{1,8}then)
   LUAU_GLUED_THEN_BEHIND: (?:{{LUAU_GLUEABLE_OPERAND_END}}then)
-  LUAU_STATEMENT_LINE_START: (?:(?:end|until|local|return|break|do|while|repeat|for){{LUAU_NAME_END}}|;|function{{WS}}+{{LUAU_IDENTIFIER}})
+  LUAU_STATEMENT_LINE_START: (?:do{{LUAU_NAME_END}}|{{LUAU_STATEMENT_LINE_START_WITHOUT_DO}})
+  LUAU_STATEMENT_LINE_START_WITHOUT_DO: (?:(?:end|until|local|return|break|while|repeat|for){{LUAU_NAME_END}}|;|function{{WS}}+{{LUAU_IDENTIFIER}})
   LUAU_LIST_LINE_START_STATEMENT: (?:{{LUAU_DECLARATION_STOP}}|{{LUAU_STATEMENT_LINE_START}}|then{{LUAU_NAME_END}}|[:][:]|(?:define|view|layout|screen|component){{LUAU_NAME_END}}{{WS}}+{{LUAU_IDENTIFIER}})
   # lookaround: the `(?!…)` leaves the line to the rules that read on to
   # it: `LuauThenExpression` and `LuauTernaryExpression` read a line that
@@ -434,9 +435,9 @@ variables:
   # lookaround: LuauForCondition and LuauWhileCondition would read the body of a loop that has no `do` as more of the header, and its first inner block would lose its `end` to the loop. They end before an indented line that begins with a word only a statement begins with, and LuauLoopBodyWithoutDo reads the lines from there. A header may go on over any other line. An `if` may also begin a value, and a value on a line after `for`, `while`, `in`, `,` or `=` is read by the rule that carries that line break (`LuauConditionLeadingBreak`, `LuauInLineBreak`, `LuauCommaLineBreak`, `LuauAssignmentLineBreak`), so an `if` begins the body here unless its line shows a value (`LUAU_LOOP_BODY_IF`).
   LUAU_LOOP_BODY_LINE_WITHOUT_DO: ^(?={{WS}}+{{LUAU_LOOP_BODY_FIRST_WORD}})
   LUAU_LOOP_BODY_WITHOUT_DO: (?:{{LUAU_LOOP_BODY_LINE_WITHOUT_DO}}|{{LUAU_LOOP_BODY_ON_HEADER_LINE}})
-  # lookaround: as for LUAU_LOOP_BODY_LINE_WITHOUT_DO, for a body on the header's own line (`while a if b then c() end end`). No value goes on at one of these words after a complete value, so the word begins the body there; after `and`, `or`, `not`, `in`, an operator or a comma, an `if` is the value LuauTernaryExpression reads. A `]]` may close a comment, so the header reads on after one.
+  # lookaround: as for LUAU_LOOP_BODY_LINE_WITHOUT_DO, for a body on the header's own line (`while a if b then c() end end`). No value goes on at one of these words after a complete value, so the word begins the body there; after `and`, `or`, `not`, `in`, an operator or a comma, an `if` is the value LuauTernaryExpression reads. A `]]` or `=]` may close a comment, so the header reads on after one.
   LUAU_LOOP_BODY_ON_HEADER_LINE: (?<={{LUAU_HEADER_VALUE_END}}{{WS}}+)(?<!{{LUAU_NAME_START_BEHIND}}{{LUAU_HEADER_VALUE_EXPECTED_KEYWORDS}}{{WS}}+)(?={{LUAU_LOOP_BODY_HEADER_LINE_WORD}})
-  LUAU_HEADER_VALUE_END: (?:[a-zA-Z0-9_)}"'`]|[^\]]\])
+  LUAU_HEADER_VALUE_END: (?:[a-zA-Z0-9_)}"'`]|[^\]=]\])
   LUAU_HEADER_VALUE_EXPECTED_KEYWORDS: (?:and|or|not|in|for|while)
   LUAU_LOOP_BODY_HEADER_LINE_WORD: (?:{{LUAU_LOOP_BODY_HEADER_LINE_KEYWORDS}}{{LUAU_NAME_END}}|function{{WS}}+{{LUAU_IDENTIFIER}})
   LUAU_LOOP_BODY_HEADER_LINE_KEYWORDS: (?:local|return|break|while|repeat|for|if)
@@ -445,12 +446,11 @@ variables:
   LUAU_IF_ELSE_WITHOUT_END: (?:{{LUAU_NAME_START}}else{{LUAU_NAME_END}}{{LUAU_NO_END_ON_LINE}})
   # lookaround: as for LUAU_LOOP_BODY_IF.
   LUAU_NO_END_ON_LINE: (?!.*{{LUAU_NAME_START}}end{{LUAU_NAME_END}})
-  # lookaround: a `do` at the start of a line is the loop's own, which LuauDoBlock reads.
-  LUAU_LOOP_BODY_FIRST_WORD: (?:(?!do{{LUAU_NAME_END}}){{LUAU_STATEMENT_LINE_START}}|{{LUAU_LOOP_BODY_IF}})
+  LUAU_LOOP_BODY_FIRST_WORD: (?:{{LUAU_STATEMENT_LINE_START_WITHOUT_DO}}|{{LUAU_LOOP_BODY_IF}})
   # lookaround: the function or block around a loop takes an `end` the loop leaves, so a loop that has no `do` takes its own: one at the indentation of the loop's line (`\4`, `_LUAU_LINE_INDENTATION_BEHIND_IN_GROUP_4_`), or one on the line the loop begins. An `end` at any other indentation, and one at the start of its line, where a function's own `end` stands, is left to the block around the loop.
   LUAU_LOOP_OWN_END_AHEAD: (?:^(?={{WS}})(?=\4end{{LUAU_NAME_END}})|{{LUAU_LOOP_END_ON_HEADER_LINE}})
   # lookaround: as for LUAU_LOOP_OWN_END_AHEAD. LuauLoopBodyWithoutDo takes this `end` itself, since the loop ends after any `end` it stands behind, which may be that of a block in the body (`while a if b then c() end end`).
-  LUAU_LOOP_END_ON_HEADER_LINE: (?:(?<=^{{WS}}*{{LUAU_CONDITION_LOOP_KEYWORDS}}(?:[^a-zA-Z0-9_@].*)?)(?={{WS}}*end{{LUAU_NAME_END}}))
+  LUAU_LOOP_END_ON_HEADER_LINE: (?<=^{{WS}}*{{LUAU_CONDITION_LOOP_KEYWORDS}}(?:[^a-zA-Z0-9_@].*)?)
   # lookaround: as for `_LUAU_LINE_INDENTATION_BEHIND_IN_GROUP_3_`; the capture is the fourth group of the loop's begin.
   _LUAU_LINE_INDENTATION_BEHIND_IN_GROUP_4_: (?<=^((?:{{WS}}?){{WS}}*?)(?:\S.*)?)
   # lookaround: LuauBlockComment reads a `--[[`.

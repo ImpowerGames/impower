@@ -78,6 +78,8 @@ const VALID: Record<string, string[]> = {
   "an if expression after `while`": ["  local a = 1", "  while", "    if a then a else a do", "    print(1)", "  end"],
   "an if expression on the header's line": ["  local a = 1", "  while a and if a then a else a do", "    print(1)", "  end"],
   "an if expression after `in`": ["  local a = {}", "  for k in", "    if a then a else a do", "    print(k)", "  end"],
+  "an if expression after `in` and a levelled comment": ["  local a = {}", "  for k in --[=[c]=] if a then a else a do", "    print(k)", "  end"],
+  "an if expression after `while` and a levelled comment": ["  local a = 1", "  while --[=[c]=] if a then a else a do", "    print(1)", "  end"],
   "a string argument on the next line": ["  local f = print", "  while f", "    \"a\" do", "    print(1)", "  end"],
   "a type on the next line": ["  for k:", "    number, v: string", "    in pairs({}) do", "    print(k, v)", "  end"],
   "values at the start of their lines": ["for i = 1,", "10 do", "print(i)", "end"],
