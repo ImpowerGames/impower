@@ -33,6 +33,7 @@ type Slot =
   | "statement"
   | "last"
   | "operand"
+  | "beforeArms"
   | "returnValue"
   | "operator"
   | "localName"
@@ -50,7 +51,8 @@ const ASSIGNMENT = new Set(["=", "+=", "-=", "*=", "/=", "//=", "%=", "^=", "..=
 const STATEMENT_WORDS = new Set(["local", "for", "while", "repeat", "return", "break"]);
 const CLOSING_WORDS = new Set(["end", "until", "else", "elseif", "then", "do"]);
 const DECLARATION_MODIFIERS = new Set(["local", "const", "store"]);
-export const ALTERNATOR_HEADS: ReadonlySet<string> = new Set(["match", "plural", "queue", "cycle", "chain", "shuffle"]);
+const ALTERNATOR_VALUE_HEADS = new Set(["match", "plural"]);
+const ALTERNATOR_HEADS = new Set([...ALTERNATOR_VALUE_HEADS, "queue", "cycle", "chain", "shuffle"]);
 const CLOSER_OF: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
 
 const isBlock = (frame: Frame): frame is LuauBlock => frame.kind === "block";
@@ -71,6 +73,7 @@ const newBlock = (owner: BlockOwner, asValue = false): LuauBlock => ({
 
 export class LuauStatementReader {
   slot: Slot = "statement";
+  alternatorHead: { takesValue: boolean; asStatement: boolean } | undefined;
 
   private frames: Frame[] = [newBlock("file")];
 
@@ -99,19 +102,29 @@ export class LuauStatementReader {
     return this.frames.filter(isBlock).reverse();
   }
 
+  private get expectsOperand(): boolean {
+    return this.slot === "operand" || this.slot === "returnValue";
+  }
+
+  private readAlternatorHead(text: string): void {
+    this.alternatorHead = { takesValue: ALTERNATOR_VALUE_HEADS.has(text), asStatement: !this.expectsOperand };
+  }
+
   closeFinishedIfExpressions(): void {
     if (this.slot !== "operator") return;
     while (this.top.kind === "ifExpression" && this.top.phase === "else") this.frames.pop();
   }
 
   read(token: LuauToken, next: LuauToken | undefined): void {
+    this.alternatorHead = undefined;
     if (this.readSignature(token)) return;
     switch (token.kind) {
       case "type":
         break;
       case "alternator":
+        this.readAlternatorHead(token.text);
         this.frames.push({ kind: "alternator" });
-        this.slot = "operand";
+        this.slot = ALTERNATOR_VALUE_HEADS.has(token.text) ? "operand" : "beforeArms";
         break;
       case "word":
         this.readWord(token, next);
@@ -153,7 +166,7 @@ export class LuauStatementReader {
       this.slot === "statement" ||
       this.slot === "last" ||
       ((this.slot === "operator" || this.slot === "afterLocalName") && (this.top.kind === "block" || token.lineBreak));
-    const expectsOperand = this.slot === "operand" || this.slot === "returnValue";
+    const { expectsOperand } = this;
     const beforeName = !next || (next.kind === "word" && !next.lineBreak);
 
     if (DECLARATION_MODIFIERS.has(text) && (text === "local" || (startsStatement && beforeName))) {
@@ -230,15 +243,12 @@ export class LuauStatementReader {
       this.block.last = true;
     } else if (text === "case" && this.top.kind === "alternator") {
       this.slot = "operand";
-    } else if (expectsOperand && (text === "not" || (text === "new" && beforeName) || this.isAlternatorHead(text))) {
+    } else if (expectsOperand && (text === "not" || (text === "new" && beforeName))) {
       this.slot = "operand";
     } else {
+      if (ALTERNATOR_HEADS.has(text) && (expectsOperand || startsStatement)) this.readAlternatorHead(text);
       this.readOperand(token);
     }
-  }
-
-  private isAlternatorHead(text: string): boolean {
-    return this.top.kind === "alternator" && ALTERNATOR_HEADS.has(text);
   }
 
   private readSymbol(token: LuauToken): void {

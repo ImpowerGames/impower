@@ -4,7 +4,7 @@ import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { STREAM_BODIES } from "./addPropHelp";
 import { insideString, NAME_BEFORE, stringPartNodeAt } from "./defineValueAt";
-import { ALTERNATOR_HEADS, LuauStatementReader, type LuauBlock, type LuauCodeKind, type LuauToken } from "./luauStatementReader";
+import { LuauStatementReader, type LuauBlock, type LuauCodeKind, type LuauToken } from "./luauStatementReader";
 
 type Read = (from: number, to: number) => string;
 
@@ -42,6 +42,8 @@ const STORY_CONDITION_NODE = /^LuauSparkdownExplicit(?:If|Loop)Condition$/;
 const STORY_HEADER_GAP_NODE =
   /^LuauSparkdown(?:(?:IfBlock|ElseifBlock|ForLoop|WhileLoop)_begin_c3|DoBlock_begin_c1)$/;
 const STORY_ASSIGNMENT_NODE = /^LuauSparkdown(?:Reassignment|VariableDefinition)$/;
+const ALTERNATOR_ARMS_NODE = /^Luau(?:SparkdownExplicit)?AlternatorArms$/;
+const HEAD_CALLED = /^\s*\w+\s*\(/;
 const STORY_ALTERNATOR_NODE = /^LuauSparkdown(?:SingleLine)?ConditionalAlternatorBlock$/;
 const STORY_ALTERNATOR_HEAD = /^\s*(?:match|plural)/;
 const STORY_ALTERNATOR_ARMS_NODE = /^LuauSparkdown(?:AlternatorArmLines|SingleLineAlternatorArms)$/;
@@ -221,6 +223,12 @@ const trailingComment = (node: SyntaxNode, read: Read): SyntaxNode | undefined =
   return comment;
 };
 
+const hasArms = (node: SyntaxNode): boolean => {
+  let part = node.getChild(`${node.name}_content`)?.firstChild;
+  while (part && !ALTERNATOR_ARMS_NODE.test(part.name)) part = part.nextSibling;
+  return !!part;
+};
+
 const tokensIn = (tree: Tree, region: Region, offset: number, wordFrom: number, read: Read): LuauToken[] => {
   const tokens: LuauToken[] = [];
   const alternators = new Set<number>();
@@ -276,7 +284,7 @@ const tokensIn = (tree: Tree, region: Region, offset: number, wordFrom: number, 
           readWhole(ref.node, "value");
           return false;
         }
-        alternators.add(textStart(ref.node, read));
+        if (hasArms(ref.node) || !HEAD_CALLED.test(read(from, to))) alternators.add(textStart(ref.node, read));
       }
       return true;
     },
@@ -382,6 +390,10 @@ export const luauPositionAt = (
   const newLine = !!last && read(last.to, offset).includes("\n");
   const next = after[0]?.lineBreak ? undefined : after[0];
 
+  const head = newLine && top.kind === "block" ? undefined : reader.alternatorHead;
+  if (head?.asStatement) return head.takesValue ? offer(true, EXPRESSION_KEYWORDS) : nothing;
+  if (head) return offer(head.takesValue, next?.text === "|" ? [] : LOGICAL_KEYWORDS);
+  if (slot === "beforeArms") return nothing;
   if (slot === "operand") return offer(true, EXPRESSION_KEYWORDS);
   if (last?.text === "type" && !newLine && slot === "operator" && top.kind === "block" && !hasValue) {
     return offer(false, ["function"]);
@@ -392,9 +404,7 @@ export const luauPositionAt = (
   if (slot === "operator") {
     switch (top.kind) {
       case "group":
-        return !typed && before.length === 1 && ALTERNATOR_HEADS.has(before[0]!.text)
-          ? offer(true, [...LOGICAL_KEYWORDS, ...EXPRESSION_KEYWORDS])
-          : offer(false, LOGICAL_KEYWORDS);
+        return offer(false, LOGICAL_KEYWORDS);
       case "alternator":
         return offer(false, [...LOGICAL_KEYWORDS, "end"]);
       case "ifExpression":

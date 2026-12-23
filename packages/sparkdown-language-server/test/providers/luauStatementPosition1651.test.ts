@@ -93,8 +93,8 @@ describe("names where nothing is typed in Luau code (I-574)", () => {
     ["a story `plural`", "store gold = 5\nscene a\n  plural @1\n    | one = One\n    | other = Many\n  end\nend\n"],
     ["an `until` with no loop", "store gold = 5\nscene a\n  until @1\nend\n"],
     ["an empty interpolation in a story-text literal", "store gold = 5\nstore line = @`You have {@1}.`\n"],
-    ["an inline `match`", "store gold = 5\nYou have {match @1}.\n"],
-    ["an inline `cycle`", "store gold = 5\nYou have {cycle @1}.\n"],
+    ["an inline `cycle`'s first arm", "store gold = 5\nYou have {cycle | @1}.\n"],
+    ["an inline `cycle`'s second arm", "store gold = 5\nYou have {cycle | gold | @1}.\n"],
   ])("%s", (_place, source) => {
     expect(labelsAt(source)).toEqual(expect.arrayContaining(["gold", "true"]));
   });
@@ -425,6 +425,70 @@ describe.each([
     const source = inLayout(body);
     expect(labelsAt(source, { at: "1" })).not.toContain("gold");
     expect(keywordsAt(source, "1")).toEqual([]);
+  });
+});
+
+describe("the value before an alternator's first arm (I-1651)", () => {
+  const ALL_NAMES = ["gold", "note", "iffy", "trust"];
+  const STORED = "store gold = 5\nstore note = 1\nstore iffy = 2\nstore trust = 3\n";
+  const TYPED = ["", "g", "a", "not", "if", "true"];
+  const offered = (source: string) => {
+    const labels = labelsAt(STORED + source);
+    return { names: ALL_NAMES.filter((name) => labels.includes(name)), keywords: keywordsAt(STORED + source) };
+  };
+  const EXPRESSIONS: [string, (code: string) => string][] = [
+    ["an interpolation", (code) => `You have {${code}}.\n`],
+    ["a stored value", (code) => `store y = ${code}\n`],
+    ["a `return`", (code) => `function f()\n  return ${code}\nend\n`],
+    ["parentheses", (code) => `function f()\n  local a = (${code})\nend\n`],
+    ["a call", (code) => `function f(g)\n  g(1, ${code})\nend\n`],
+    ["a layout's call", (code) => `component badge(label) {\n}\nlayout hud {\n  badge(${code})\n}\n`],
+  ];
+
+  test.each(EXPRESSIONS)("`match` and `plural` in %s take a name and no value keyword", (_place, wrap) => {
+    for (const head of ["match", "plural"]) {
+      for (const typed of TYPED) {
+        expect(offered(wrap(`${head} ${typed}@1`)), `${head} ${typed}`).toEqual({ names: ALL_NAMES, keywords: ["and", "or"] });
+      }
+    }
+  });
+
+  test.each(EXPRESSIONS)("`cycle`, `queue`, `chain` and `shuffle` in %s take no value", (_place, wrap) => {
+    for (const head of ["cycle", "queue", "chain", "shuffle"]) {
+      for (const typed of TYPED) {
+        expect(offered(wrap(`${head} ${typed}@1`)), `${head} ${typed}`).toEqual({ names: [], keywords: ["and", "or"] });
+      }
+      expect(offered(wrap(`${head} @1 | 1 end`)), head).toEqual({ names: [], keywords: [] });
+      expect(offered(wrap(`shuffle ${head} @1`)), head).toEqual({ names: [], keywords: [] });
+      expect(offered(wrap(`${head} | @1`)), head).toEqual({ names: ALL_NAMES, keywords: sorted(...VALUE) });
+    }
+  });
+
+  test.each([
+    ["a story block", (code: string) => `scene a\n  ${code}\n    | One\n  end\nend\n`],
+    ["a function's statement", (code: string) => `function f()\n  ${code}\n    | 1\n  end\nend\n`],
+  ])("%s takes any value after `match` and `plural` and none after the others", (_place, wrap) => {
+    for (const head of ["match", "plural"]) {
+      expect(offered(wrap(`${head} @1`)), head).toEqual({ names: ALL_NAMES, keywords: sorted(...VALUE) });
+      expect(offered(wrap(`${head} not@1`)), head).toEqual({ names: ALL_NAMES, keywords: ["not"] });
+    }
+    for (const head of ["cycle", "queue", "chain", "shuffle"]) {
+      for (const typed of TYPED) {
+        expect(offered(wrap(`${head} ${typed}@1`)), `${head} ${typed}`).toEqual({ names: [], keywords: [] });
+      }
+    }
+  });
+
+  test.each(["match", "cycle", "queue", "chain", "shuffle"])("a call to a function named `%s` is a call", (name) => {
+    const inFunction = (body: string) => `function ${name}(a)\nend\nfunction f()\n  ${body}\nend\n`;
+    expect(offered(inFunction(`${name}(1)\n  @1`))).toEqual({ names: ALL_NAMES, keywords: sorted(...STATEMENT) });
+    expect(offered(inFunction(`return ${name}(1) @1`))).toEqual({ names: [], keywords: ["and", "or"] });
+    expect(offered(inFunction(`if ${name}(1) @1`))).toEqual({ names: [], keywords: ["and", "or", "then"] });
+  });
+
+  test("a head called with its value and followed by arms is an alternator", () => {
+    expect(offered("store y = match(gold) | 5 = 1 | @1 end\n")).toEqual({ names: ALL_NAMES, keywords: sorted(...VALUE) });
+    expect(offered("function f()\n  return match(gold) | 5 = 1 @1 end\nend\n")).toEqual({ names: [], keywords: ["and", "end", "or"] });
   });
 });
 
