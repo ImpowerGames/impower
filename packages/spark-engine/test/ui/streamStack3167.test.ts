@@ -9,7 +9,7 @@ const DEFS = (props: string) => `define character.RAFFLES {
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   thread {
     stream ${props} {
       template.dialogue.bubble { text }

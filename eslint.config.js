@@ -529,8 +529,15 @@ const UI_RECORD_SYNTAX = importFormSyntax(
   "UIStateStore.ts and LayoutCatalog.ts hold records and program facts only: import neither Connection, message classes nor Element there.",
 );
 
+const GAME_CORE_FILES = ["packages/spark-engine/src/game/core/**"];
+
+const GAME_VM_SYNTAX = importFormSyntax(
+  "/(^|[\\\\/])sparkdown[\\\\/]src[\\\\/]ts-vm([\\\\/]|$)/",
+  "Files under packages/spark-engine/src/game/core reach the story through the VM's surface: import nothing from packages/sparkdown/src/ts-vm there; take @impower/sparkdown/src/vm instead.",
+);
+
 const GAME_COLLABORATOR_FILES = [
-  "packages/spark-engine/src/game/core/{program,execution,route,saves,debug}/**",
+  "packages/spark-engine/src/game/core/{program,execution,route,saves,preview,debug}/**",
 ];
 
 const GAME_PURE_FILES = [
@@ -539,9 +546,28 @@ const GAME_PURE_FILES = [
 ];
 
 const GAME_UPWARD_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])Game(\\.[cm]?[jt]s)?$/",
-  "Collaborators under packages/spark-engine/src/game/core/{program,execution,route,saves,debug} hold no reference back to the game that owns them: import Game nowhere there; take the Vm, the ProgramView or a narrow structural port instead.",
+  "/(^|[\\\\/])(Game|GameSurface|gameCollaborators)(\\.[cm]?[jt]s)?$/",
+  "Collaborators under packages/spark-engine/src/game/core/{program,execution,route,saves,preview,debug} hold no reference back to the game that owns them: import neither Game, GameSurface nor gameCollaborators there; take the Vm, the ProgramView or a narrow structural port instead.",
 );
+
+const GAME_COORDINATOR_FILES = [
+  "packages/spark-engine/src/game/core/classes/{Game,GameSurface,gameCollaborators,gameContext}.ts",
+];
+
+const GAME_REVERSE_MESSAGE =
+  "Game.ts, GameSurface.ts, gameCollaborators.ts and gameContext.ts coordinate the collaborators under packages/spark-engine/src/game/core/{program,execution,route,saves,preview,debug}: leave route planning, save value listing, breakpoint resolution and story positions to them instead of importing planRoute, planRouteFallback, routeResume, listedSaveValues, startingValueListing, programBreakpoints or storyPositions directly.";
+
+const GAME_REVERSE_SYNTAX = [
+  ...importFormSyntax(
+    "/(^|[\\\\/])(planRoute|planRouteFallback|routeResume|routeResumePoints|listedSaveValues|startingValueListing|programBreakpoints|storyPositions)(\\.[cm]?[jt]s)?$/",
+    GAME_REVERSE_MESSAGE,
+  ),
+  ...forbiddenBarrelExportSyntax(
+    "/^@impower\\/sparkdown\\/src\\/route$/",
+    "/^(planRoute|planRouteFallback)$/",
+    GAME_REVERSE_MESSAGE,
+  ),
+];
 
 const GAME_PURE_SYNTAX = importFormSyntax(
   "/^@impower\\/jsonrpc([\\\\/].*)?$|(^|[\\\\/])(Connection|DEFAULT_MODULES|[A-Za-z]*Module|[A-Za-z0-9_]+Message)(\\.[cm]?[jt]s)?$|(^|[\\\\/])messages([\\\\/]|$)/",
@@ -1068,6 +1094,18 @@ export default withVitestRetryRules([
     },
   },
   {
+    files: GAME_CORE_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...GAME_VM_SYNTAX,
+      ],
+    },
+  },
+  {
     files: GAME_COLLABORATOR_FILES,
     rules: {
       "no-restricted-syntax": [
@@ -1075,6 +1113,7 @@ export default withVitestRetryRules([
         ...RADIX_SYNTAX,
         ...ROUTE_BARREL_SYNTAX,
         ...COMPILER_BARREL_SYNTAX,
+        ...GAME_VM_SYNTAX,
         ...GAME_UPWARD_SYNTAX,
       ],
     },
@@ -1087,8 +1126,22 @@ export default withVitestRetryRules([
         ...RADIX_SYNTAX,
         ...ROUTE_BARREL_SYNTAX,
         ...COMPILER_BARREL_SYNTAX,
+        ...GAME_VM_SYNTAX,
         ...GAME_UPWARD_SYNTAX,
         ...GAME_PURE_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: GAME_COORDINATOR_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...GAME_VM_SYNTAX,
+        ...GAME_REVERSE_SYNTAX,
       ],
     },
   },

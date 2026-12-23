@@ -100,7 +100,7 @@ define animation.bob {
 }
 `;
 
-const castLayout = (portrait: string) => `view main {
+const castLayout = (portrait: string) => `layout main {
   backdrop { image }
   stage {
     cast {

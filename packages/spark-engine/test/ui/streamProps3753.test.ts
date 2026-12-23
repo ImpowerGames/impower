@@ -13,13 +13,13 @@ const ACTOR = `define character.RAFFLES {
 }
 `;
 
-const phone = (...streams: string[]) => `view phone {
+const phone = (...streams: string[]) => `layout phone {
   thread {
 ${streams.map((props) => `    stream ${props} {\n      template.dialogue.bubble { text }\n      template.phone { text }\n    }\n`).join("")}  }
 }
 `;
 
-const NOTE = `view note {
+const NOTE = `layout note {
   note { text }
 }
 `;
@@ -268,7 +268,7 @@ describe("two streams in one layout that differ (I-3753)", () => {
     expect(shown(h)).toBe("two");
   });
 
-  const alternating = (dialogue: string, action: string) => `view phone {
+  const alternating = (dialogue: string, action: string) => `layout phone {
   stream ${dialogue} {
     template.dialogue { text }
   }
@@ -314,7 +314,7 @@ describe("two streams in one layout that differ (I-3753)", () => {
   test("an element beside them holds room for the lines the furthest-gathered one read", async () => {
     const h = await play(
       selfOpened(
-        `view phone {
+        `layout phone {
   handset {
     stream #advance=auto #replace=run {
       template.phone { text }
@@ -428,7 +428,7 @@ describe("where a run ends (I-3753)", () => {
   const numbered = (from: number, to: number, mark = "") =>
     Array.from({ length: to - from + 1 }, (_, i) => `RAFFLES: <speed=0>l${from + i}${mark}`).join("\n");
 
-  const apart = `view phone {
+  const apart = `layout phone {
   stream #advance=auto #pause=0.6s #replace=run {
     template.phone { text }
     template.dialogue { text }
@@ -468,7 +468,7 @@ end
     );
     await press(h);
     await clickTo(h, "tick");
-    (h.game as any)._executionStepLimit = 3000;
+    (h.game as any)._runner._executionStepLimit = 3000;
     await finishThenPress(h);
     expect(h.game.ending).toBeNull();
     expect(h.errors).toEqual([]);
@@ -494,7 +494,7 @@ end
     expect(entries(h, 0)).toEqual(["l101"]);
   });
 
-  const clickBesideAuto = `view phone {
+  const clickBesideAuto = `layout phone {
   stream #advance=click #replace=run {
     template.phone { text }
     template.dialogue { text }
@@ -544,7 +544,7 @@ end
   test("the lines read ahead in a save from before streams kept their own runs hold no room in any layout", async () => {
     const source = story(
       `${phone("#advance=auto")}
-view phon {
+layout phon {
   compose {
     dialogue.draft #variant=send { text }
   }

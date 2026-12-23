@@ -68,7 +68,7 @@ function executedLinesAt(lines: string[], line: number): number[] {
   game.setStartFrom({ file: URI, line: line - 1 });
   game.simulate();
   expect(game.simulation).toBe("success");
-  const ranges = game.executedParams().executedLines?.[URI]?.ranges ?? [];
+  const ranges = game._reporter.executedParams().executedLines?.[URI]?.ranges ?? [];
   return expandLineRanges(ranges).map((l: number) => l + 1);
 }
 

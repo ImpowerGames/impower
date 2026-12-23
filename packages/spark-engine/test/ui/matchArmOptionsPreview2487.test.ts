@@ -56,7 +56,7 @@ const previewed = async (source: string, line: number) => {
   const h = createHarness(source, 0, { reactive: true, autoOpenAll: false });
   await h.ready;
   await h.preview(line);
-  return (h.game as any)._previewShownDescription;
+  return (h.game as any)._preview._previewShownDescription;
 };
 
 describe("a choose block whose preamble holds a match with option arms (#2487)", () => {

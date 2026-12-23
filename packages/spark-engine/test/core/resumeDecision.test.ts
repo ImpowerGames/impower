@@ -151,7 +151,7 @@ describe("deciding whether Resume advances the story", () => {
     const address = game.vm.standing().previous;
     game.clickedToContinue();
     for (let i = 0; i < 20 && game.vm.standing().previous !== address; i += 1) {
-      game.step();
+      game.vm.run({ steps: 1 });
     }
     expect(game.vm.standing().previous).toBe(address);
     expect(game.awaitingResume).toBe(false);
