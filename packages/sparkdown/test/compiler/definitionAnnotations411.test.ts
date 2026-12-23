@@ -297,7 +297,7 @@ describe("an annotation where a type does nothing (I-411)", () => {
       const [report, ...rest] = reportsOf(compile(`${keyword} main {\n  title: string = "a"\n}\n`));
       expect(rest).toEqual([]);
       expect(report).toMatchObject({ code: "validation", severity: DiagnosticSeverity.Error });
-      expect(report!.text).toMatch(/^A line in a view, component or screen is an element or a control block/);
+      expect(report!.text).toMatch(/^A line in a layout, component or screen is an element or a control block/);
     }
   });
 });
