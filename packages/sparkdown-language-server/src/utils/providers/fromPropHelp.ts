@@ -1,8 +1,9 @@
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { elementLines, type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { partClassNodes, sparkleElementParts, sparklePartNodes } from "@impower/sparkdown/src/compiler/lower";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { type BodyNode, type ElementNode } from "@impower/sparkdown/src/compiler/types";
 import { writtenWords } from "@impower/sparkdown/src/compiler/syntax";
-import { type Tree } from "@lezer/common";
+import { type SyntaxNode, type Tree } from "@lezer/common";
 import { CompletionItemKind, type CompletionItem, type Hover, type Position, type Range } from "vscode-languageserver";
 import { outsideString, STREAM_BODIES, streamTemplatePropHover, type AddPropPlace } from "./addPropHelp";
 
@@ -25,17 +26,23 @@ const BODY_HEAD = /^\s*(layout|screen|component)\s+([\w-]+)/;
 
 const BODY_KINDS = { layout: "layouts", screen: "screens", component: "components" } as const;
 
+const elementWords = (element: SyntaxNode, read: (from: number, to: number) => string): string[] => {
+  const { name } = sparkleElementParts(element);
+  const classes = partClassNodes(elementLines(element).flatMap(sparklePartNodes));
+  return [...(name ? [name] : []), ...classes].map((node) => read(node.from, node.to).trim());
+};
+
 export const layoutWords = (
   sparkle: SparkProgram["sparkle"] | undefined,
   stack: readonly { name: string; from: number; to: number }[],
   read: (from: number, to: number) => string,
-  lineBeforeCursor: string,
+  element: SyntaxNode | null,
 ): string[] => {
   const body = stack.find((node) => STREAM_BODIES.has(node.name));
   const head = body ? BODY_HEAD.exec(read(body.from, Math.min(body.to, body.from + 200))) : undefined;
   const root = head ? sparkle?.[BODY_KINDS[head[1] as keyof typeof BODY_KINDS]]?.[head[2]!] : undefined;
-  const ownHead = ELEMENT_HEAD.exec(lineBeforeCursor)?.[1] ?? "";
-  const ownWords = ownHead.split(".").filter((word) => word !== "template").join(".");
+  const ownHead = element ? (ELEMENT_HEAD.exec(read(element.from, element.to))?.[1] ?? "") : "";
+  const ownWords = (element ? elementWords(element, read) : []).filter((word) => word !== "template").join(".");
   const isOwn = (node: ElementNode, template: boolean) =>
     template && [node.tag, ...node.classes].filter((word) => word !== "template").join(".") === ownWords;
   const children = (root as { children?: BodyNode[] } | undefined)?.children;

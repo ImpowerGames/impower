@@ -102,6 +102,16 @@ describe("editor help for the template element (#3206)", { timeout: 60000 }, () 
     }
   });
 
+  it.each([
+    ["a stream's template", "stream {\n    template.bubble", "limits this template to lines"],
+    ["a cast's template", "cast {\n    template.actor", "template"],
+  ])("describes #variant on a line that continues %s as on its own line (I-580)", async (_, head, wording) => {
+    const source = (gap: string) => `layout phone {\n  ${head}${gap}#variant=receive { text }\n  }\n}\n`;
+    const own = await hoverAt(source(" "), "#variant=receive");
+    expect(own?.value).toContain(wording);
+    expect(await hoverAt(source("\n      "), "#variant=receive")).toEqual(own);
+  });
+
   it("describes template on hover", async () => {
     const source = "layout phone {\n  stream {\n    template.dialogue { text }\n  }\n}\n";
     expect(await hoverAt(source, "template.")).toEqual({ value: TEMPLATE_ELEMENT_DESCRIPTION, marked: "template" });

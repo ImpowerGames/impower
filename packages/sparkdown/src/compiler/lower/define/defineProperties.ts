@@ -1,6 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
+import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import {
   ObjectExpression,
   ObjectExpressionEntry,
@@ -31,6 +32,7 @@ import type { LowerContext } from "../context";
 import { asOneValue, lowerExpression } from "../expression/lowerExpression";
 import { reportReadingErrors } from "../expression/lowerFunction";
 import { positionAt, rangeOf, readExpressionAst } from "../luau/luauAst";
+import { reportStartupVarargs } from "../luau/startupVarargs";
 import { validateAssignmentValue } from "../validation/validateAssignmentValue";
 import { makeSource, stampDebugMetadata } from "../weave/debugMetadata";
 import {
@@ -284,13 +286,21 @@ function reportStatementErrors(
 const readParenKey = (keyNode: SyntaxNode, ctx: LowerContext): string =>
   parenKeyText(keyNode, (from, to) => ctx.read(from, to));
 
+function lowerDefineExpression(
+  reading: NonNullable<ReturnType<typeof readExpressionAst<SyntaxNode>>>,
+  ctx: LowerContext,
+): Expression | null {
+  reportStartupVarargs("define", [reading.expr], ctx);
+  return lowerExpression(reading.expr, reading.source, ctx);
+}
+
 function readBracketKey(indexNode: SyntaxNode, ctx: LowerContext): DefineKey | null {
   const key = readExpressionAst(containerValueNodes(indexNode), ctx);
   if (key) reportReadingErrors(key.source.errors, indexNode, ctx, "string");
   const constant = constantBracketKey(key?.expr, ctx);
   if (constant) return constant;
   if (!key) return null;
-  const keyExpr = lowerExpression(key.expr, key.source, ctx);
+  const keyExpr = lowerDefineExpression(key, ctx);
   if (!keyExpr) return null;
   stampDebugMetadata([keyExpr], indexNode.from, indexNode.to, ctx);
   return { name: "", keyExpr };
@@ -392,7 +402,7 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
       const reading = readExpressionAst(candidates, ctx);
       if (reading) {
         reportReadingErrors(reading.source.errors, child, ctx, "expression");
-        const value = lowerExpression(reading.expr, reading.source, ctx);
+        const value = lowerDefineExpression(reading, ctx);
         if (value) {
           entries.push(new ObjectExpressionEntry(index++, value));
           spreadsLast = true;
@@ -470,7 +480,7 @@ export function readPropertyDefinition(
   const { name, nameBytes, keyExpr } = parts.key;
   const { opNode, consumed } = parts.values;
   const reading = parts.reading;
-  const expr = reading ? lowerExpression(reading.expr, reading.source, ctx) : null;
+  const expr = reading ? lowerDefineExpression(reading, ctx) : null;
   if (!expr || !reading) return null;
   const value: DefineValue = {
     expr: reading.expr,

@@ -16,7 +16,7 @@ import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarch
 import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
 import { findChildByName, findFrom } from "../../syntax/cstTraversal";
-import { enclosedKeyEnd, isDefineMember } from "../../syntax/defineSyntax";
+import { enclosedKeyEnd, endsPropertyValue, VALUE_ENDS } from "../../syntax/defineSyntax";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import {
@@ -179,6 +179,7 @@ export const nameExpression = (name: string, bytes?: Uint8Array): StringExpressi
   new StringExpression([bytes ? Text.ofBytes({ bytes, raw: true }) : new Text(name)]);
 
 function structRefPath(expr: VariableReference): [string, string] | null {
+  if (expr.readsVarargs) return null;
   const path = expr.path;
   if (path.length === 1) return ["", path[0] ?? ""];
   if (path.length === 2) return [path[0] ?? "", path[1] ?? ""];
@@ -315,12 +316,7 @@ export function contextValueToExpression(value: unknown): Expression {
 
 export const OPEN_MARK: SparkdownNodeName = "LuauDefineOpenMark";
 
-export const VALUE_ENDS = nodeNameSet([
-  OPEN_MARK,
-  "LuauDefineBlock",
-  "LuauCommaSeparator",
-  "LuauSemicolonSeparator",
-]);
+export { VALUE_ENDS };
 
 export const BLOCK_SEPARATORS = nodeNameSet([
   "LuauCommaSeparator",
@@ -391,7 +387,7 @@ export function propertyValueNodes<N extends SyntaxNodeLike>(
   const candidates = [...valueNodes];
   for (let next = propNode.nextSibling; next; next = next.nextSibling) {
     if (opNode && next.to <= opNode.to) continue;
-    if (isDefineMember(next) || VALUE_ENDS.has(next.name)) break;
+    if (endsPropertyValue(next)) break;
     candidates.push(next as NodeOf<N>);
   }
   const plain = valueNodes.some((node) => !isTrivia(node))

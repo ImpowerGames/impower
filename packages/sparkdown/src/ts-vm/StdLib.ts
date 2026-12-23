@@ -2295,6 +2295,24 @@ function mergeIntoRootTable(
   return target;
 }
 
+const spacedText = (story: any, args: readonly any[]): string =>
+  args.map((arg) => luauAnyToDisplayString(story, arg)).join(" ");
+
+const displayedText = (
+  story: any,
+  args: readonly any[],
+): PartsValue | StringValue => {
+  if (!args.some((arg) => arg instanceof PartsValue)) {
+    return new StringValue(spacedText(story, args));
+  }
+  const texts = args.map((arg) =>
+    arg instanceof PartsValue
+      ? arg
+      : new StringValue(luauAnyToDisplayString(story, arg)),
+  );
+  return joinedStoryTextList(texts, new StringValue(" "), luauNumberToString)!;
+};
+
 function joinDisplayParts(table: Map<string, AbstractValue>): boolean {
   const parts = table.get("parts");
   if (!(parts instanceof ObjectValue) || !parts.value) return false;
@@ -2585,23 +2603,28 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
   },
 
   print: (story, args) => {
-    const text = args
-      .map((a) => luauAnyToDisplayString(story, a))
-      .join(" ");
-    if (story.state.inStringEvaluation) {
-      story.state.PushToOutputStream(new StringValue(text));
-      return;
-    }
-    const table = new ObjectValue(
-      new Map<string, AbstractValue>([
-        ["text", new PartsValue(text ? [valuePart(text)] : [])],
-      ]),
+    story.context.host.log(
+      "info",
+      spacedText(story, args),
+      story.runningAddress() ?? null,
     );
-    story.state.PushToOutputStream(table);
-    story.state.PushToOutputStream(new StringValue("\n"));
+  },
+  warn: (story, args) => {
+    story.Warning(spacedText(story, args));
   },
   display: (story, args) => {
-    const payload = args[0];
+    const shown = args[0];
+    const text =
+      shown === undefined || shown instanceof ObjectValue
+        ? null
+        : displayedText(story, args);
+    if (text && story.state.inStringEvaluation) {
+      story.state.PushToOutputStream(text);
+      return;
+    }
+    const payload = text
+      ? new ObjectValue(new Map<string, AbstractValue>([["text", text]]))
+      : shown;
     if (payload instanceof ObjectValue && payload.value) {
       story.state.variablesState.PrepareTableWrite?.(payload);
       if (joinDisplayParts(payload.value)) {
@@ -2660,12 +2683,6 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
   },
   __unjoined: (story) => {
     story.Warning(NOT_JOINED);
-  },
-  log: (story, args) => {
-    const text = args
-      .map((a) => luauAnyToDisplayString(story, a))
-      .join(" ");
-    story.context.host.log("info", text);
   },
 
   setmetatable: (story, [t, mt]) => {

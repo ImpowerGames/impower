@@ -966,6 +966,7 @@
     "LUAU_STANDARD_LIB_FUNCTIONS": [
       "assert",
       "collectgarbage",
+      "display",
       "error",
       "gcinfo",
       "getfenv",
@@ -988,6 +989,7 @@
       "type",
       "typeof",
       "unpack",
+      "warn",
       "xpcall"
     ],
     "LUAU_META_METHODS": [
@@ -14113,8 +14115,7 @@
           "include": "#LuauPropertyColonOperation"
         }
       ],
-      "applyEndPatternLast": true,
-      "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|(?=$|(?:[^\\S\\n\\r])*(?!(?:[-][-])))",
+      "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|(?!\\G)(?!(?:[^\\S\\n\\r])*(?:(?:[-][-])|(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=))|[:]))|\\G(?=(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[^\\S\\n\\r])*(?!=)(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))",
       "node": "LuauPropertyDefinition"
     },
     "LuauConfigHyphenatedKeyAssignment": {
@@ -14890,8 +14891,7 @@
           "include": "#LuauPropertyColonOperation"
         }
       ],
-      "applyEndPatternLast": true,
-      "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|(?=$|(?:[^\\S\\n\\r])*(?!(?:[-][-])))"
+      "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|(?!\\G)(?!(?:[^\\S\\n\\r])*(?:(?:[-][-])|(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=))|[:]))|\\G(?=(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[^\\S\\n\\r])*(?!=)(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))"
     },
     "LuauPropertyColonAssignment": {
       "begin": "((?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))((?:(?:[^\\S\\n\\r])*(?:(?:[-][-])\\[(?:(?:\\[(?:[^\\]\\n]|\\](?!\\]))*\\]\\]|=\\[(?:[^\\]\\n]|\\](?!=\\]))*\\]=\\]|==\\[(?:[^\\]\\n]|\\](?!==\\]))*\\]==\\]|===\\[(?:[^\\]\\n]|\\](?!===\\]))*\\]===\\])|(?:(?:====\\[(?:[^\\]\\r\\n]|\\](?!====\\]))*\\]====\\])|(?:=====\\[(?:[^\\]\\r\\n]|\\](?!=====\\]))*\\]=====\\])|(?:======\\[(?:[^\\]\\r\\n]|\\](?!======\\]))*\\]======\\])|(?:=======\\[(?:[^\\]\\r\\n]|\\](?!=======\\]))*\\]=======\\])|(?:========\\[(?:[^\\]\\r\\n]|\\](?!========\\]))*\\]========\\]))|(?:=========+\\[(?:[^\\]\\r\\n]|\\](?!=========+\\]))*\\]=========+\\]))(?:[^\\S\\n\\r])*)*))(?=[:](?:[^\\S\\n\\r]))",
@@ -23994,7 +23994,7 @@
     "LuauStdLibFunctions": {
       "tag": "standard(function(name))",
       "name": "support.function.luau",
-      "match": "((?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:assert|collectgarbage|error|gcinfo|getfenv|getmetatable|ipairs|loadstring|newproxy|next|pairs|pcall|print|rawequal|rawset|require|select|setfenv|setmetatable|tonumber|tostring|type|typeof|unpack|xpcall)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))"
+      "match": "((?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:assert|collectgarbage|display|error|gcinfo|getfenv|getmetatable|ipairs|loadstring|newproxy|next|pairs|pcall|print|rawequal|rawset|require|select|setfenv|setmetatable|tonumber|tostring|type|typeof|unpack|warn|xpcall)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))"
     },
     "LuauStdLibConstants": {
       "tag": "standard(variableName)",

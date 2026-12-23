@@ -1,6 +1,5 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
-import { sparkleElementParts } from "@impower/sparkdown/src/compiler/lower";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { notOnCastTemplate, onlyOnTemplateItself } from "@impower/sparkdown/src/compiler/syntax";
 import { TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/syntax";
@@ -9,6 +8,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import { MarkupKind, type Hover, type Position } from "vscode-languageserver";
+import { enclosingElementNames } from "./addPropHelp";
 
 const VARIANTS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Variants.md#a-layout-that-opens-for-a-variant";
@@ -58,12 +58,7 @@ export const getVariantPropHover = (
     return null;
   }
   const range = document.range(attribute.from, attribute.to);
-  const [own, owner, ...outer] = stack
-    .filter((node) => node.name === "LuauSparkleElement")
-    .map((node) => {
-      const name = sparkleElementParts(node).name;
-      return name ? document.read(name.from, name.to).trim() : "";
-    });
+  const [own, owner, ...outer] = enclosingElementNames(stack, (from, to) => document.read(from, to));
   if (own === TEMPLATE_TAG && owner === "cast") {
     return { contents: { kind: MarkupKind.Markdown, value: notOnCastTemplate("variant") }, range };
   }

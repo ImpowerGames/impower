@@ -32,6 +32,13 @@ const inStream = (head: string) => `layout phone {\n  thread {\n    stream {\n  
 const labels = (source: string, trigger?: string) => completeAt(source, undefined, trigger).map((i) => i.label);
 
 describe("`#add` in the editor (I-3171)", () => {
+  test("hovering `#add` on a line that continues a stream's template describes it as on the template's own line (I-580)", async () => {
+    const own = await hoverAt(inStream("template.dialogue.bubble #add=after { text }"), "#add");
+    const continued = await hoverAt(inStream("template.dialogue.bubble\n        #add=after { text }"), "#add");
+    expect(own?.value).toContain("adds its entry when its line ends");
+    expect(continued).toEqual(own);
+  });
+
   test.each([
     "template.dialogue.bubble #|",
     "template.dialogue.bubble #ad|",

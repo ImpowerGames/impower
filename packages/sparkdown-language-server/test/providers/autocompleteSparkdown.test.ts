@@ -186,12 +186,12 @@ describe("autocomplete · sparkdown surfaces", () => {
   describe("Sparkle attributes", () => {
     const program = compileProject("");
 
-    sparkdownBug(BUG.sparkleAttributes, "a `#` after an element offers its props", () => {
+    test("a `#` after an element offers its props", () => {
       const labels = labelsAt("layout hud {\n  row #@1\n}\n", { program });
-      expect(labels).toContain("child-gap");
+      expect(labels).toContain("child_gap");
     });
 
-    sparkdownBug(BUG.sparkleAttributes, "an `@` after an element offers its events", () => {
+    test("an `@` after an element offers its events", () => {
       const labels = labelsAt('layout hud {\n  button "Go" @@1\n}\n', { program });
       expect(labels).toContain("click");
     });

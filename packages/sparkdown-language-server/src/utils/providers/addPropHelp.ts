@@ -1,4 +1,4 @@
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { continuedElement, type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { sparkleElementParts } from "@impower/sparkdown/src/compiler/lower";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { notOnCastTemplate, onlyOnStreamTemplate } from "@impower/sparkdown/src/compiler/syntax";
@@ -29,16 +29,34 @@ export const ADD_VALUE_DOCUMENTATION = "The entry is added when its line ends.";
 
 export type AddPropPlace = "stream" | "stream-template" | "cast-template" | "elsewhere";
 
+const headedElement = (node: { name: string }): SyntaxNode | null =>
+  node.name === "LuauSparkleElementContinuation"
+    ? continuedElement(node as SyntaxNode)
+    : (node as SyntaxNode);
+
+const elementNodes = <T extends { name: string }>(stack: readonly T[]): T[] =>
+  stack.filter((node) => node.name === "LuauSparkleElement" || node.name === "LuauSparkleElementContinuation");
+
+export const innermostElement = (stack: readonly { name: string }[]): SyntaxNode | null => {
+  const [own] = elementNodes(stack);
+  return own ? headedElement(own) : null;
+};
+
+export const enclosingElementNames = (
+  stack: readonly { name: string }[],
+  read: (from: number, to: number) => string,
+): string[] =>
+  elementNodes(stack).map((node) => {
+    const element = headedElement(node);
+    const name = element ? sparkleElementParts(element).name : undefined;
+    return name ? read(name.from, name.to).trim() : "";
+  });
+
 export const addPropPlace = (
   stack: readonly { name: string }[],
   read: (from: number, to: number) => string,
 ): AddPropPlace => {
-  const [own, owner] = stack
-    .filter((node) => node.name === "LuauSparkleElement")
-    .map((node) => {
-      const name = sparkleElementParts(node as SyntaxNode).name;
-      return name ? read(name.from, name.to).trim() : "";
-    });
+  const [own, owner] = enclosingElementNames(stack, read);
   if (own === "stream") {
     return "stream";
   }
