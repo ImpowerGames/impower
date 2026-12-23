@@ -220,8 +220,8 @@ export function validateLuauFlags(
             else if (node instanceof AstStatError)
               hasValueExport ||= node.expressions.some(
                 (e) =>
-                  (e instanceof AstExprGlobal && e.name === "export") ||
-                  (e instanceof AstExprLocal && e.local.name === "export"),
+                  (e instanceof AstExprGlobal && e.name === "export") || // not a node name
+                  (e instanceof AstExprLocal && e.local.name === "export"), // not a node name
               );
             return true;
           },
