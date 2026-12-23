@@ -818,7 +818,15 @@ void Session::forgetResults()
     queryArenas.clear();
 }
 
-uint64_t Session::keep(Value kept)
+void Session::recheckModules()
+{
+    forgetResults();
+    if (holder->frontend())
+        for (const auto& [moduleName, _] : fixture().fileResolver.source)
+            frontend().markDirty(moduleName);
+}
+
+uint64_t Session::keep(Value kept, bool lasting)
 {
     static uint64_t last = 0;
     if (std::visit(
@@ -830,7 +838,7 @@ uint64_t Session::keep(Value kept)
         ))
         throw RequestError("Luau answered with no type");
     const std::string arena = arenaOf(kept);
-    handles[++last] = Handle{kept, arena == "global" || arena == "builtin"};
+    handles[++last] = Handle{kept, lasting && (arena == "global" || arena == "builtin")};
     return last;
 }
 
@@ -907,18 +915,25 @@ std::string Session::source(const std::string& moduleName, const std::string& te
         {"script", SourceCode::Script},
     };
     auto& resolver = fixture().fileResolver;
+    std::optional<SourceCode::Type> wantedType;
     if (!type.empty())
     {
         auto found = types.find(type);
         if (found == types.end())
             throw RequestError("unknown source type " + type);
-        resolver.sourceTypes[moduleName] = found->second;
+        wantedType = found->second;
     }
     auto existing = resolver.source.find(moduleName);
-    if (existing != resolver.source.end() && existing->second == text)
+    auto existingType = resolver.sourceTypes.find(moduleName);
+    const bool sameType = existingType == resolver.sourceTypes.end() ? !wantedType : wantedType == existingType->second;
+    if (existing != resolver.source.end() && existing->second == text && sameType)
         return "false";
     forgetResults();
     resolver.source[moduleName] = text;
+    if (wantedType)
+        resolver.sourceTypes[moduleName] = *wantedType;
+    else
+        resolver.sourceTypes.erase(moduleName);
     if (holder->frontend())
         frontend().markDirty(moduleName);
     return "true";
@@ -926,7 +941,7 @@ std::string Session::source(const std::string& moduleName, const std::string& te
 
 std::string Session::define(const std::string& text)
 {
-    forgetResults();
+    recheckModules();
     GlobalTypes& globals = fixture().getFrontend().globals;
     unfreeze(globals.globalTypes);
     LoadDefinitionFileResult result = fixture().getFrontend().loadDefinitionFile(globals, globals.globalScope, text, "@test", false, false);
@@ -957,6 +972,7 @@ std::string Session::define(const std::string& text)
             )
         )
         .add("sourceModuleName", quote(result.sourceModule.name))
+        .add("sourceHumanReadableName", quote(result.sourceModule.humanReadableName))
         .add("moduleName", result.module ? quote(result.module->name) : "null")
         .done();
 }
@@ -968,6 +984,12 @@ std::string Session::check(const std::string& moduleName, const std::string& mod
     if (text == resolver.source.end())
         throw RequestError("no source for module " + moduleName);
     const bool nonStrict = name == "NonStrictTypeCheckerFixture";
+    const Mode wantedMode = mode.empty() ? (nonStrict ? Mode::Nonstrict : Mode::Strict) : modeOf(mode);
+    if (Mode& current = fixture().configResolver.defaultConfig.mode; current != wantedMode)
+    {
+        current = wantedMode;
+        recheckModules();
+    }
     forgetResults();
     requireNewSolver();
     if (nonStrict && !fixture().loadDefinition(NonStrictTypeCheckerFixture::definitions).success)
@@ -978,13 +1000,9 @@ std::string Session::check(const std::string& moduleName, const std::string& mod
     Checked next;
     next.entry = moduleName;
     if (moduleName == kMainModule)
-        next.result = fixture().check(mode.empty() ? (nonStrict ? Mode::Nonstrict : Mode::Strict) : modeOf(mode), std::string(text->second));
+        next.result = fixture().check(wantedMode, std::string(text->second));
     else
-    {
-        if (!mode.empty())
-            fixture().configResolver.defaultConfig.mode = modeOf(mode);
         next.result = fixture().getFrontend().check(moduleName);
-    }
     requireNewSolver();
     checked = std::move(next);
     return Object{}
@@ -1236,7 +1254,8 @@ std::string Session::select(const Request& request)
         selected = normalizer.typeFromNormal(*normal);
         queryArenas.push_back(std::move(arena));
     }
-    return describe(keep(*selected), alias && !stepped ? &*alias : nullptr, binding && !stepped ? &*binding : nullptr);
+    const bool lasting = subject == "global" || subject == "globalAlias" || subject == "builtin";
+    return describe(keep(*selected, lasting), alias && !stepped ? &*alias : nullptr, binding && !stepped ? &*binding : nullptr);
 }
 
 std::string Session::describe(uint64_t handle, const TypeFun* alias, const Binding* binding)
@@ -1414,6 +1433,7 @@ std::string Session::print(uint64_t handle, const Request& request)
 std::string Session::results(uint64_t handle)
 {
     const Value found = value(handle);
+    const bool lasting = handles.at(handle).lasting;
     std::vector<TypeId> head;
     if (auto pack = std::get_if<TypePackId>(&found))
         head = flatten(*pack).first;
@@ -1425,7 +1445,7 @@ std::string Session::results(uint64_t handle)
         head,
         [&](TypeId type)
         {
-            return describe(keep(type));
+            return describe(keep(type, lasting));
         }
     );
 }
@@ -1530,7 +1550,7 @@ std::string Session::run(const Request& request)
     };
     if (operation == "setup")
     {
-        forgetResults();
+        recheckModules();
         if (!runSetup(fixture(), request.at(1)))
             throw RequestError("unknown setup " + request.at(1));
         return "null";
@@ -1543,7 +1563,12 @@ std::string Session::run(const Request& request)
     }
     if (operation == "retainGraphs")
     {
-        frontend().options.retainFullTypeGraphs = request.at(1) == "true";
+        const bool wanted = request.at(1) == "true";
+        if (bool& current = frontend().options.retainFullTypeGraphs; current != wanted)
+        {
+            current = wanted;
+            recheckModules();
+        }
         return "null";
     }
     if (operation == "source")

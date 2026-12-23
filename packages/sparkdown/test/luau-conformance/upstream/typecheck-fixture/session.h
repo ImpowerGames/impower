@@ -63,7 +63,7 @@ struct Session
     bool subtype(uint64_t left, uint64_t right);
     bool mismatchEquals(size_t index, uint64_t wanted, uint64_t given);
 
-    uint64_t keep(Value value);
+    uint64_t keep(Value value, bool lasting = false);
     Value value(uint64_t handle) const;
     Luau::TypeId type(uint64_t handle) const;
     std::string error(const Luau::TypeError& error, std::map<std::string, uint64_t>* handles = nullptr);
@@ -75,6 +75,7 @@ struct Session
     Luau::SourceModule& sourceModule(const std::string& name);
     void requireNewSolver();
     void forgetResults();
+    void recheckModules();
 
     std::string name;
     std::unique_ptr<Holder> holder;

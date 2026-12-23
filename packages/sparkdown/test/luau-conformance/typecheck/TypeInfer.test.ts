@@ -469,6 +469,7 @@ end`,
     expect: [
       { errors: 1 },
       { error: 0, code: "TypeMismatch", fields: { wantedType: "number", givenType: "(boolean | number | string)?" } },
+      { diagnosticType: [0, "wantedType"], sameAs: { builtin: "number" } },
     ],
   },
   {
@@ -944,7 +945,7 @@ end
             local e: string = n -- error here.  n /: string
         end)
     `,
-    expect: [{ errors: 1 }, { error: 0, line: 4 }],
+    expect: [{ errors: 1 }, { error: 0, line: 4, endLine: 4 }],
   },
   {
     name: "it_is_ok_to_have_inconsistent_number_of_return_values_in_nonstrict",
@@ -1173,6 +1174,7 @@ end
   {
     name: "typeof_cannot_refine_builtin_alias",
     fixture: "Fixture",
+    setup: ["globalTableAlias"],
     source: `
         function foo(x)
             if typeof(x) == 'GlobalTable' then

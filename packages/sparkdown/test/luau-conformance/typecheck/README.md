@@ -25,13 +25,15 @@ A file that `CHECKED_AREAS` or `LUAU_TYPECHECK_AREAS` also names runs on both ch
 - `error: { at: [line, column] }` takes the first error that begins there, as upstream's nonstrict macros do. Use it also where upstream sorts the errors first.
 - `globalAlias` selects a type alias of the fixture's globals.
 
-A selector's `official` property holds facts the shared result has no field for, such as a table's state, a function's level, documentation symbols and which arena holds the type; `sameObject` compares two types without following bound types, where `sameAs` follows them. `moduleFacts` gives a module's errors and the size of its arenas. A handle stops working at the next check or change of sources in its session, unless its type is a global or a builtin, and every handle stops when the session closes. One session is open at a time.
+A selector's `official` property holds facts the shared result has no field for, such as a table's state, a function's level, documentation symbols and which arena holds the type; `sameObject` compares two types without following bound types, where `sameAs` follows them. `moduleFacts` gives a module's errors and the size of its arenas. A handle stops working at the next check or change of sources in its session, and every handle stops when the session closes. Only a type selected with `global`, `globalAlias` or `builtin` lasts for the whole session; a program's type or an error's field does not, also when Luau answers with a builtin. One session is open at a time.
+
+The checks of a `shareFixture` case run in one session, and each answers for its own options. A check without a `mode` is strict (nonstrict in `NonStrictTypeCheckerFixture`), whatever the check before it used. A change of mode, definitions, setup or `retainFullTypeGraphs` checks every module again, and a change of a module's source type checks that module and the ones that require it. A check that names another fixture, flags or limits than its session was opened with is refused.
 
 A failed Luau assertion, a trap or a time limit fails the case with Luau's message and throws the module's memory away; the next case starts a new one. An internal compiler error fails the case and leaves the module usable.
 
 The order of errors between sibling modules follows the hash tables of wasm32 and Emscripten's libc++, so it is not the order every platform gives.
 
-`../officialParity.test.ts` is a different comparison: it checks a program through Sparkdown's production path (`SparkdownAnalysis` on the shipped backend) and in the fixture, and expects the same errors and expression types. The production path has no other queries, so everything else here says what Luau does, not what the shipped backend exposes.
+`../officialParity.test.ts` is a different comparison: it checks a program through Sparkdown's production path (`SparkdownAnalysis` on the shipped backend) and in the fixture, and expects the same errors and expression types. The production path sorts a module's errors by position, so the fixture's are sorted for this comparison. The production path has no other queries, so everything else here says what Luau does, not what the shipped backend exposes.
 
 ### What the case format cannot say yet
 
@@ -48,7 +50,8 @@ For definition files and modules (#906):
 
 For builtins and nonstrict mode (#908):
 
-- a table's state (`Sealed`, `Unsealed`, `Free` or `Generic`);
+- a table's state (`Sealed`, `Unsealed`, `Free` or `Generic`), and that a table has no indexer;
+- the metatable or the table of a metatable type as a path step;
 - a check that Luau is expected to stop with an internal error, and its message (the two `luau_ice_…` cases of the annotations port also wait for this);
 - whether a `TypeMismatch` equals one built from two given types (`mismatchEquals`);
 - a function's level read before a check and compared after it.

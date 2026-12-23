@@ -70,6 +70,7 @@ export interface OfficialDefinitionLoad {
   checked: boolean;
   errors: LuauDiagnostic[];
   sourceModuleName: string;
+  sourceHumanReadableName: string;
   moduleName: string | null;
 }
 
@@ -135,17 +136,31 @@ export interface OfficialSessionOptions {
   limits?: Record<string, number>;
 }
 
+const settingText = (setting: unknown): string =>
+  JSON.stringify(
+    typeof setting === "object" && setting
+      ? Object.entries(setting).sort(([a], [b]) => (a < b ? -1 : 1))
+      : (setting ?? null),
+  );
+
+export function closeOfficialSession(): void {
+  open?.dispose();
+}
+
 export class OfficialSession {
+  private readonly settings: OfficialSessionOptions;
   private readonly native: OfficialFixture;
   private readonly handles = new WeakMap<CheckedType, number>();
   private hiddenTypes = false;
 
   constructor(options: OfficialSessionOptions = {}) {
     open?.dispose();
+    const { fixture = "Fixture", frontendFirst, flags, limits } = options;
+    this.settings = { fixture, frontendFirst, flags, limits };
     this.native = OfficialFixture.open();
     this.native.call(
       "create",
-      options.fixture ?? "Fixture",
+      fixture,
       options.frontendFirst ? "frontendFirst" : "",
       ...Object.entries({ ...options.flags, ...options.limits }).flatMap(
         ([name, value]) => [name, String(value)],
@@ -156,6 +171,15 @@ export class OfficialSession {
 
   get isOpen(): boolean {
     return open === this;
+  }
+
+  requireSettings(options: OfficialSessionOptions): void {
+    for (const key of ["fixture", "frontendFirst", "flags", "limits"] as const)
+      if (
+        options[key] !== undefined &&
+        settingText(options[key]) !== settingText(this.settings[key])
+      )
+        throw new Error(`shared fixture session cannot change ${key}`);
   }
 
   dispose(): void {
@@ -338,6 +362,7 @@ export function checkWithOfficialLuau(
   options: CheckLuauOptions = {},
 ): OfficialCheckResult {
   const shared = options.session;
+  shared?.official?.requireSettings(options);
   const session =
     shared?.official ??
     new OfficialSession({

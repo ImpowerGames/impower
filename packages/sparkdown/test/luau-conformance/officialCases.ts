@@ -173,7 +173,17 @@ export const OFFICIAL_CASES: Record<string, PortedCase[]> = {
           sameAs: { builtin: "number" },
         },
         { diagnosticType: [0, "givenType"], sameAs: { builtin: "string" } },
-        { error: 1, location: [4, 29, 4, 30] },
+        {
+          error: 1,
+          code: "TypeMismatch",
+          location: [4, 29, 4, 30],
+          fields: { wantedType: "string", givenType: "number" },
+        },
+        {
+          diagnosticType: [1, "wantedType"],
+          sameAs: { builtin: "string" },
+        },
+        { diagnosticType: [1, "givenType"], sameAs: { builtin: "number" } },
       ],
     },
   ],
@@ -379,6 +389,19 @@ end
       expect: [{ errors: 0 }],
     },
   ],
+  "TypeInfer.primitives.test.cpp": [
+    {
+      name: "singleton_types",
+      checks: [
+        {
+          fixture: "BuiltinsFixture",
+          setup: ["secondBuiltinsFixture"],
+          source: "local s: string = 'hello' local t = s:lower()",
+          expect: [{ errors: 0 }],
+        },
+      ],
+    },
+  ],
   "NonStrictTypeChecker.test.cpp": [
     {
       name: "interesting_checked_functions",
@@ -421,6 +444,16 @@ optionalArg(3)
         LuauCheckRecursionLimit: 750,
       },
       source: "do ".repeat(250) + "local a = 1" + " end".repeat(250),
+      expect: [{ errors: 0 }],
+    },
+    {
+      name: "nonstrict_method_calls",
+      fixture: "NonStrictTypeCheckerFixture",
+      setup: ["nonStrictBuiltins"],
+      source: `
+        local test = "test"
+        test:lower()
+    `,
       expect: [{ errors: 0 }],
     },
   ],

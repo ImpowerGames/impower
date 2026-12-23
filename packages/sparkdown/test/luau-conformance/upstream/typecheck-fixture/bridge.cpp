@@ -22,8 +22,6 @@ using namespace LuauFixture;
 std::unique_ptr<Session> session;
 std::string response;
 char assertionText[4096];
-bool catchAssertions = false;
-size_t caughtAssertions = 0;
 
 struct AssertionFailure : std::exception
 {
@@ -36,11 +34,6 @@ struct AssertionFailure : std::exception
 int onAssertion(const char* expression, const char* file, int line, const char* function)
 {
     snprintf(assertionText, sizeof(assertionText), "%s (%s:%d, %s)", expression, file, line, function);
-    if (catchAssertions)
-    {
-        ++caughtAssertions;
-        return 0;
-    }
     throw AssertionFailure();
 }
 
@@ -77,19 +70,10 @@ std::string run(const Request& request)
     if (operation == "dispose")
     {
         session.reset();
-        catchAssertions = false;
-        caughtAssertions = 0;
         return "null";
     }
     if (operation == "changedFlags")
         return changedFlags();
-    if (operation == "catchAssertions")
-    {
-        catchAssertions = true;
-        return "null";
-    }
-    if (operation == "caughtAssertions")
-        return std::to_string(caughtAssertions);
     if (operation == "failAssertion")
     {
         LUAU_ASSERT(!"requested by the test");
@@ -121,6 +105,7 @@ int __wrap_munmap(void* address, size_t length)
 EMSCRIPTEN_KEEPALIVE const char* fixture_call(const char* bytes, int length)
 {
     Luau::assertHandler() = onAssertion;
+    assertionText[0] = 0;
     try
     {
         response = "{\"value\":" + run(decode(bytes, size_t(length))) + "}";

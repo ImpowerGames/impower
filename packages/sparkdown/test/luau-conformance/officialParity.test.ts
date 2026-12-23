@@ -8,11 +8,14 @@ import {
   newCompiler,
   URI,
 } from "../analysis-backend/analysisSession";
-import { checkWithOfficialLuau } from "./officialCheck";
+import { checkWithOfficialLuau, closeOfficialSession } from "./officialCheck";
 import type { LuauMode } from "./typecheckTestHarness";
 
 vi.setConfig({ testTimeout: 60000 });
-afterEach(disposeAnalyses);
+afterEach(async () => {
+  closeOfficialSession();
+  await disposeAnalyses();
+});
 
 const HEADER_LINES = 3;
 
@@ -43,6 +46,11 @@ const diagnosticLine = (
   code: string,
   message: string,
 ) => `${line}:${column}-${endLine}:${endColumn} ${code}: ${message}`;
+
+type Place = { line: number; column: number };
+
+const byPosition = (a: Place, b: Place) =>
+  a.line - b.line || a.column - b.column;
 
 async function integrated(
   luau: string,
@@ -92,7 +100,7 @@ function native(
   });
   try {
     return {
-      diagnostics: result.diagnostics.map((d) =>
+      diagnostics: [...result.diagnostics].sort(byPosition).map((d) =>
         diagnosticLine(
           d.line,
           d.column,
@@ -152,6 +160,12 @@ function read(point: Point, key: keyof<Point>): index<Point, "x">
   return value
 end
 `,
+  "arguments a checked built-in refuses": `function shout(): string
+  local count: number = 5
+  local text = string.lower(count)
+  return string.rep(text, "many")
+end
+`,
   "a type function the program defines": `type function optional(value)
   return types.unionof(value, types.singleton(nil))
 end
@@ -169,7 +183,7 @@ describe("the production path agrees with Luau's own fixture on the same Luau", 
       expect(places.length).toBeGreaterThan(2);
       expect(Object.values(production.types)).not.toContain(undefined);
       expect(production).toEqual(native(luau, mode, places));
-      if (mode === "strict")
+      if (mode === "strict" || name === "arguments a checked built-in refuses")
         expect(production.diagnostics.length).toBeGreaterThan(0);
     });
 

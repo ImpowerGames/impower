@@ -3,6 +3,7 @@ import { OFFICIAL_CASES } from "./officialCases";
 import {
   checkOfficialLuau,
   checkWithOfficialLuau,
+  closeOfficialSession,
   OfficialSession,
   type OfficialCheckResult,
   type OfficialSelector,
@@ -58,7 +59,7 @@ const checkShared = (
 };
 
 afterEach(() => {
-  shared?.official?.dispose();
+  closeOfficialSession();
   shared = undefined;
   vi.unstubAllEnvs();
 });
@@ -112,6 +113,26 @@ describe("flags and limits stay inside the case that sets them", () => {
     );
     expect(changedFlags()).toEqual([]);
     runOfficially(ice);
+  });
+
+  test("a case of several checks leaves none behind, whichever check ends it", () => {
+    const right: PortedCheck = { source: "local x = 1", expect: [{ errors: 0 }] };
+    const wrong: PortedCheck = { source: "local x = 1", expect: [{ errors: 3 }] };
+    const guarded: PortedCheck = { ...right, doesNotPassNewSolver: true };
+    const run = (...checks: PortedCheck[]) =>
+      runOfficially({
+        name: "several checks",
+        fixture: "Fixture",
+        shareFixture: true,
+        ...settings,
+        checks,
+      });
+    expect(() => run(wrong, right)).toThrow("expected 3 errors");
+    expect(changedFlags()).toEqual([]);
+    run(right, guarded);
+    expect(changedFlags()).toEqual([]);
+    run(right, right);
+    expect(changedFlags()).toEqual([]);
   });
 
   test("a case that fails a Luau assertion leaves none behind", () => {
@@ -192,6 +213,139 @@ describe("a failed Luau assertion", () => {
   });
 });
 
+describe("a shared session answers for the options of each check", () => {
+  const REASSIGNED = "local x: number = 1\nx = true\nreturn {}";
+  const named = { module: "game/A" };
+
+  test("a check without a mode is strict, also after a nonstrict one", () => {
+    checkShared("local a = 1", { mode: "nonstrict" });
+    expect(codes(checkShared(REASSIGNED, named))).toEqual(["TypeMismatch"]);
+  });
+
+  test("an unchanged module is checked again when only the mode changes", () => {
+    const inMode = (mode: "strict" | "nonstrict") =>
+      codes(checkShared(REASSIGNED, { ...named, mode }));
+    expect(inMode("nonstrict")).toEqual([]);
+    expect(inMode("strict")).toEqual(["TypeMismatch"]);
+    expect(inMode("nonstrict")).toEqual([]);
+  });
+
+  test("an unchanged dependency is checked again when only the mode changes", () => {
+    const modules = (mode: "strict" | "nonstrict") =>
+      checkShared("local A = require(game.A)", {
+        fixture: "BuiltinsFixture",
+        module: "game/Main",
+        moduleSources: { "game/A": REASSIGNED },
+        mode,
+      }).diagnostics.map((d) => [d.module, d.code]);
+    expect(modules("nonstrict")).toEqual([]);
+    expect(modules("strict")).toEqual([["game/A", "TypeMismatch"]]);
+  });
+
+  test("an unchanged module is checked again when only its source type changes", () => {
+    const required = (type?: "module" | "script") =>
+      codes(
+        checkShared("local M = require(game.M)", {
+          fixture: "BuiltinsFixture",
+          module: "game/Main",
+          moduleSources: { "game/M": "return 1" },
+          ...(type ? { sourceTypes: { "game/M": type } } : {}),
+        }),
+      );
+    expect(required("module")).toEqual([]);
+    expect(required("script")).toEqual(["IllegalRequire"]);
+    expect(required()).toEqual([]);
+  });
+
+  test("an unchanged module is checked again when a definition, a setup or the kept graphs change", () => {
+    const named = (options = {}) =>
+      checkShared("local x = foo\nlocal y: BadCyclicUnion", {
+        module: "game/A",
+        ...options,
+      });
+    expect(codes(named())).toEqual(["UnknownSymbol", "UnknownSymbol"]);
+    expect(codes(named({ definitions: ["declare foo: number"] }))).toEqual([
+      "UnknownSymbol",
+    ]);
+    const complete = named({ setup: ["cyclicUnion"] });
+    expect(codes(complete)).toEqual([]);
+    expect(complete.typeOf("x")).toBe("number");
+    named({ retainFullTypeGraphs: false });
+    expect(named().typeOf("x")).toBe("number");
+  });
+
+  test("another fixture, flag or limit is refused, and repeating them is not", () => {
+    const options = {
+      fixture: "BuiltinsFixture",
+      flags: { DebugLuauMagicTypes: true },
+      limits: { LuauTypeInferRecursionLimit: 100 },
+    };
+    checkShared("local a = 1", options);
+    expect(checkShared("local b = math.abs(1)", options).diagnostics).toEqual(
+      [],
+    );
+    for (const [key, change] of Object.entries({
+      fixture: { fixture: "Fixture" },
+      flags: { flags: { DebugLuauMagicTypes: false } },
+      limits: { limits: {} },
+      frontendFirst: { frontendFirst: true as const },
+    }))
+      expect(() => checkShared("local c = 1", change)).toThrow(
+        `shared fixture session cannot change ${key}`,
+      );
+  });
+});
+
+describe("an error's index in a case that ignores missing annotations", () => {
+  test("counts the errors that are left, in every kind of selector", () => {
+    const c: PortedCase = {
+      name: "ignored annotation before a mismatch",
+      fixture: "Fixture",
+      flags: { DebugLuauWarnOnUnannotatedTopLevelFunctions: true },
+      ignoreMissingAnnotations: true,
+      source: `
+        function f(x)
+            return x
+        end
+        local n: number = "bad"
+    `,
+      expect: [
+        { errors: 1 },
+        { error: 0, code: "TypeMismatch" },
+        { diagnosticType: [0, "wantedType"], sameAs: { builtin: "number" } },
+        { builtin: "string", sameAs: { diagnosticType: [0, "givenType"] } },
+        { builtin: "string", notSameAs: { diagnosticType: [0, "wantedType"] } },
+        {
+          builtin: "number",
+          printedSameAs: { diagnosticType: [0, "wantedType"] },
+        },
+        {
+          builtin: "never",
+          subtypeOf: { diagnosticType: [0, "wantedType"] },
+          isSubtype: true,
+        },
+      ],
+    };
+    runOfficially(c);
+    const { ignoreMissingAnnotations: _ignored, ...unfiltered } = c;
+    expect(() =>
+      runOfficially({
+        ...unfiltered,
+        expect: [
+          { errors: 2 },
+          { diagnosticType: [1, "wantedType"], sameAs: { builtin: "number" } },
+        ],
+      }),
+    ).not.toThrow();
+    expect(() =>
+      runOfficially({
+        ...c,
+        expect: [{ diagnosticType: [1, "wantedType"] }],
+      } as PortedCase),
+    ).toThrow("no error at index 1");
+  });
+});
+
 describe("type handles", () => {
   const typeNames: OfficialSelector[] = [{ type: "b" }, { alias: "A" }];
 
@@ -235,12 +389,47 @@ describe("type handles", () => {
     }
   });
 
+  test("of a program's types and errors go stale also when Luau answers with a builtin", () => {
+    const check = () =>
+      checkShared(`
+        local x: number = 1
+        local n: number = "bad"
+        local function f(): number return 1 end
+    `);
+    const takeHandles = (result: OfficialCheckResult) => [
+      result.find({ type: "x" }),
+      result.find({ diagnosticType: [0, "wantedType"] }),
+      result.find({ typeAt: [1, 26] }),
+      result.find({ type: "f" }).results![0]!,
+    ];
+    for (const change of [
+      () => check(),
+      () => shared!.official!.source("MainModule", "local y = 1"),
+      () => shared!.official!.call("clear"),
+    ]) {
+      const result = check();
+      const [field] = result.diagnostics;
+      const types = takeHandles(result);
+      expect(types.map((t) => [t.print(), t.official.arena])).toEqual(
+        types.map(() => ["number", "builtin"]),
+      );
+      change();
+      for (const type of types)
+        expect(failureOf(() => type.print()).message).toMatch(/stale/);
+      expect(
+        failureOf(() => field!.fields!({ wantedType: {} })).message,
+      ).toMatch(/stale/);
+    }
+  });
+
   test("of globals and builtins last as long as the session", () => {
     const first = checkShared("local x = 1", { fixture: "BuiltinsFixture" });
     const math = first.find({ global: "math" });
+    const abs = first.find({ global: "math", path: [{ property: "abs" }] });
     const number = first.find({ builtin: "number" });
     const second = checkShared("local y = 2");
     expect(second.find({ global: "math" }).sameObject(math)).toBe(true);
+    expect(abs.results!.map((t) => t.print())).toEqual(["number"]);
     expect(second.find({ type: "y" }).is(number)).toBe(true);
     shared!.official!.dispose();
     expect(failureOf(() => math.print()).message).toContain("disposed");

@@ -1055,7 +1055,7 @@ export function runPortedCase(
     !!c.skip || checks.some((ch) => ch.unparsed) || !areaIsChecked(file);
   const official = check === checkOfficialLuau;
   const withoutLimits = !!c.limits && !official;
-  for (const ch of checks) {
+  const runCheck = (ch: PortedCheck): void => {
     const asserted =
       !skipped &&
       !withoutLimits &&
@@ -1109,8 +1109,13 @@ export function runPortedCase(
       }
       if (asserted) runAssertions(result, ch);
     } finally {
-      if (!session || ch === checks.at(-1)) result.dispose?.();
+      if (!session) result.dispose?.();
     }
+  };
+  try {
+    checks.forEach(runCheck);
+  } finally {
+    session?.official?.dispose();
   }
 
   if (skipped) {
@@ -1140,6 +1145,19 @@ export function runAssertions(
     ? result.diagnostics.filter((d) => d.code !== "TypeAnnotationRequired")
     : result.diagnostics;
   const listed = all.map(describeDiagnostic);
+  const find = (selector: TypeSelector) => {
+    const wanted = selectorOf(selector);
+    if (!("diagnosticType" in wanted) || wanted.module !== undefined)
+      return result.find(wanted);
+    const [index, field] = wanted.diagnosticType;
+    const diagnostic = all[index];
+    if (!diagnostic)
+      throw new Error(`no error at index ${index}: ${JSON.stringify(listed)}`);
+    return result.find({
+      ...wanted,
+      diagnosticType: [result.diagnostics.indexOf(diagnostic), field],
+    });
+  };
   for (const a of check.expect) {
     if ("errors" in a) {
       if (a.errors === "some")
@@ -1211,25 +1229,25 @@ export function runAssertions(
         expect(scope?.aliases[fact.name]).toEqual(fact.location);
       }
     } else {
-      const t = result.find(selectorOf(a));
+      const t = find(a);
       if (a.equals !== undefined) expect(t.print(a.options)).toBe(a.equals);
       if (a.notEquals !== undefined)
         expect(t.print(a.options)).not.toBe(a.notEquals);
       if (a.kind !== undefined) expect(t.kind).toBe(a.kind);
       if (a.sameAs)
         expect(
-          t.is(result.find(selectorOf(a.sameAs))),
+          t.is(find(a.sameAs)),
           `same type as ${JSON.stringify(a.sameAs)}`,
         ).toBe(true);
       if (a.notSameAs)
-        expect(t.is(result.find(selectorOf(a.notSameAs)))).toBe(false);
+        expect(t.is(find(a.notSameAs))).toBe(false);
       if (a.printedSameAs)
         expect(t.print(a.options)).toBe(
-          result.find(selectorOf(a.printedSameAs)).print(a.options),
+          find(a.printedSameAs).print(a.options),
         );
       if (a.subtypeOf)
         expect(
-          t.subtypeOf(result.find(selectorOf(a.subtypeOf))),
+          t.subtypeOf(find(a.subtypeOf)),
           `subtype of ${JSON.stringify(a.subtypeOf)}`,
         ).toBe(a.isSubtype);
       if (a.results)

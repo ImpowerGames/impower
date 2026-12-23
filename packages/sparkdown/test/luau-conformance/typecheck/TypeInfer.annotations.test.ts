@@ -501,7 +501,7 @@ portUpstreamFile("TypeInfer.annotations.test.cpp", [
 
         local aa:A
     `,
-    expect: [{ type: "aa", equals: "number" }, { errors: 0 }],
+    expect: [{ type: "aa", equals: "number", sameAs: { builtin: "number" } }, { errors: 0 }],
   },
   {
     name: "interface_types_belong_to_interface_arena",

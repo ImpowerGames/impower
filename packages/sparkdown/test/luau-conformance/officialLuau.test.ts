@@ -2,11 +2,17 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { OFFICIAL_CASES } from "./officialCases";
 import {
   checkWithOfficialLuau,
+  closeOfficialSession,
   OfficialSession,
   type OfficialPathStep,
   type OfficialSelector,
 } from "./officialCheck";
 import { loadManifest, runPortedCase } from "./typecheck/portedCases";
+
+afterEach(() => {
+  closeOfficialSession();
+  vi.unstubAllEnvs();
+});
 
 describe("real upstream cases run in the official checker", () => {
   for (const [file, cases] of Object.entries(OFFICIAL_CASES))
@@ -46,7 +52,6 @@ describe("class syntax, which Sparkdown does not read, still runs in the officia
 
 describe("upstream assertions on facts the case format has no field for", () => {
   let session: OfficialSession | undefined;
-  afterEach(() => session?.dispose());
   const define = (source: string, options = {}) => {
     session = new OfficialSession(options);
     return session.define(source);
@@ -93,8 +98,11 @@ describe("upstream assertions on facts the case format has no field for", () => 
 
         declare function myFunc(): MyClass
     `);
-    expect(globalAlias("MyClass").official.propertyDocumentation).toEqual({
-      myMethod: "@test/globaltype/MyClass.myMethod",
+    expect(globalAlias("MyClass").official).toMatchObject({
+      documentation: "@test/globaltype/MyClass",
+      propertyDocumentation: {
+        myMethod: "@test/globaltype/MyClass.myMethod",
+      },
     });
     expect(
       globalAlias("MyClass", { property: "myMethod" }).official.definition,
@@ -121,7 +129,9 @@ describe("upstream assertions on facts the case format has no field for", () => 
         end
     `);
     expect(load.success).toBe(false);
-    expect(load.parseErrors).toHaveLength(1);
+    expect(load.parseErrors.map((e) => e.message)).toEqual([
+      String.raw`String literal contains malformed escape sequence or \0`,
+    ]);
   });
 
   test("TypeInfer.definitions.test.cpp definition_file_has_source_module_name_set", () => {
@@ -130,7 +140,11 @@ describe("upstream assertions on facts the case format has no field for", () => 
         declare extern type Foo with
         end
     `),
-    ).toMatchObject({ success: true, sourceModuleName: "@test" });
+    ).toMatchObject({
+      success: true,
+      sourceModuleName: "@test",
+      sourceHumanReadableName: "@test",
+    });
     expect(globalAlias("Foo").official.definitionModule).toBe("@test");
   });
 
@@ -143,6 +157,52 @@ describe("upstream assertions on facts the case format has no field for", () => 
       ).moduleFacts().internalTypes;
     expect(calls(18)).toBeLessThanOrEqual(80);
     expect(calls(60)).toBeGreaterThan(80);
+  });
+
+  test("TypeInfer.tables.test.cpp dont_quantify_table_that_belongs_to_outer_scope", () => {
+    const result = checkWithOfficialLuau(
+      `
+        local Counter = {}
+        Counter.__index = Counter
+
+        function Counter.new()
+            local self = setmetatable({count=0}, Counter)
+            return self
+        end
+
+        function Counter:incr()
+            self.count = 1
+            return self.count
+        end
+
+        local self = Counter.new()
+        print(self:incr())
+    `,
+      { fixture: "BuiltinsFixture" },
+    );
+    const metatable = result.find({
+      type: "Counter",
+      path: [{ property: "new" }, { result: 0 }, { metatable: true }],
+    });
+    expect(metatable.propertyNames).toContain("incr");
+    expect(metatable.is(result.find({ type: "Counter" }))).toBe(true);
+  });
+
+  test("TypeInfer.tables.test.cpp assigning_to_an_unsealed_table_with_string_literal_should_infer_new_properties_over_indexer", () => {
+    const indexerOf = (source: string) =>
+      checkWithOfficialLuau(source).findOptional({
+        type: "t",
+        path: [{ indexer: "key" }],
+      });
+    expect(
+      indexerOf(`
+        local t = {}
+        t["a"] = "foo"
+
+        local a = t.a
+    `),
+    ).toBeUndefined();
+    expect(indexerOf("local t: { [string]: string } = {}")).toBeDefined();
   });
 
   test("NonStrictTypeChecker.test.cpp non_testable_type_throws_ice", () => {
