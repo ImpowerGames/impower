@@ -52,6 +52,8 @@ const OWN_END: Record<string, string[]> = {
   "comments before the body": ["  while cond -- c", "    -- d", "", "    print(1)", "  end"],
   "tabs": ["\twhile cond", "\t\tprint(1)", "\tend", "\tprint(2)"],
   "one line": ["  while cond print(1) end", "  print(2)"],
+  "one line with a block in the body": ["  while cond if a then print(1) end end", "  print(2)"],
+  "one line with a loop in the body": ["  for k in t for i = 1, 2 do print(i) end end", "  print(2)"],
 };
 
 const YIELDS: Record<string, string[]> = {
@@ -74,6 +76,7 @@ const VALID: Record<string, string[]> = {
   "a condition on several lines": ["  local a, b = 1, 2", "  while", "    a and", "    b", "    or a", "  do", "    print(1)", "  end"],
   "`not` at the end of its line": ["  local a = 1", "  while not", "    a do", "    print(1)", "  end"],
   "an if expression after `while`": ["  local a = 1", "  while", "    if a then a else a do", "    print(1)", "  end"],
+  "an if expression on the header's line": ["  local a = 1", "  while a and if a then a else a do", "    print(1)", "  end"],
   "an if expression after `in`": ["  local a = {}", "  for k in", "    if a then a else a do", "    print(k)", "  end"],
   "a string argument on the next line": ["  local f = print", "  while f", "    \"a\" do", "    print(1)", "  end"],
   "a type on the next line": ["  for k:", "    number, v: string", "    in pairs({}) do", "    print(k, v)", "  end"],
@@ -100,6 +103,13 @@ describe("a loop with no `do` (I-3944)", () => {
         expectOwnEnd(placed(...lines));
       });
     }
+  });
+
+  test("ends the function at the loop's `end` when both start their lines", () => {
+    const luau = placed("while cond", "print(1)", "end");
+    const fn = runFunction(luau);
+    expect([fn.from, fn.to]).toEqual([0, luau.indexOf("end") + "end".length]);
+    expect(officialErrorsInReportOrder(luau)).toHaveLength(1);
   });
 
   test("reads its body as statements", () => {

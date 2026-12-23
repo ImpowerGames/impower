@@ -8,6 +8,7 @@ function run()
     end
   end
   while cond print(1) end
+  while cond if a then print(1) end end
   for k in
     t do
     print(k)
