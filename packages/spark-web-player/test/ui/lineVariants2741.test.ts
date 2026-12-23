@@ -44,7 +44,7 @@ const SOURCE = `define character.bunny {
 }
 
 define config.ui {
-  views_initial = { "textbox", "hud" }
+  layouts_initial = { "textbox", "hud" }
 }
 
 layout hud {

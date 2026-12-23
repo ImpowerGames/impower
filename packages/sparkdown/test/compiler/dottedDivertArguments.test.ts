@@ -134,6 +134,10 @@ const script = (line: string) =>
     "    Second {n}.",
     "    ->->",
     "  end",
+    "  branch third(n, m)",
+    "    Third {n}.",
+    "    ->->",
+    "  end",
     "end",
     "scene start",
     "end",
@@ -160,7 +164,6 @@ describe("text after a divert's one argument list is reported", () => {
 
   test.each([
     ["-> second(1).x", ".x"],
-    ["-> second \"x\"", "\"x\""],
     ["-> outer.second(1).x", ".x"],
   ])("%j reports %j as unexpected", (line, extra) => {
     expect(errorsOf(script(line))).toEqual([
@@ -168,6 +171,22 @@ describe("text after a divert's one argument list is reported", () => {
         message: `Unexpected \`${extra}\` after this divert's target.`,
         line: 2,
         text: extra,
+      },
+    ]);
+  });
+
+  test("text in place of an argument list is reported, and so are the missing arguments", () => {
+    expect(errorsOf(script("-> second \"x\""))).toEqual([
+      {
+        message:
+          "Divert to `second` requires 1 argument, but there weren't any passed to it",
+        line: 2,
+        text: "-> second",
+      },
+      {
+        message: "Unexpected `\"x\"` after this divert's target.",
+        line: 2,
+        text: "\"x\"",
       },
     ]);
   });
@@ -187,8 +206,8 @@ describe("text after a divert's one argument list is reported", () => {
 describe("a bracketed argument list spans lines in every spelling (#1655)", () => {
   test.each([
     "-> outer.second(\n      1\n    )",
-    "-> outer.second(1,\n      2)",
-    "-> second(1,\n      2)",
+    "-> outer.third(1,\n      2)",
+    "-> third(1,\n      2)",
     "<- outer.second(\n      1)",
   ])("%j reports nothing", (line) => {
     expect(errorsOf(script(line))).toEqual([]);

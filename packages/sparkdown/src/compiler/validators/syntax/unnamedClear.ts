@@ -20,7 +20,7 @@ export const UNNAMED_CLEAR: LocalSyntaxRule = {
         to: control.to,
         code: UNNAMED_CLEAR_CODE,
         severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value: "Incomplete `clear`: name the view to clear\n> e.g. `[[clear textstream]]`" },
+        message: { kind: "markdown", value: "Incomplete `clear`: name the layout to clear\n> e.g. `[[clear textstream]]`" },
       },
     ];
   },

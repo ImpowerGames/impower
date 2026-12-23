@@ -154,7 +154,7 @@ const LINE_HOVERS: ReadonlyMap<string, string> = new Map([
 ]);
 
 const VARIANT_HOVER =
-  "A variant labels the line: a view's `#variant=name` element takes only lines with that label, a style's `@variant(name)` applies while such a line is the newest, and a typewriter named after the variant types it. `[<]` is short for `[left]` and `[>]` for `[right]`. A variant uses letters, digits and `_`.";
+  "A variant labels the line: a layout's `#variant=name` element takes only lines with that label, a style's `@variant(name)` applies while such a line is the newest, and a typewriter named after the variant types it. `[<]` is short for `[left]` and `[>]` for `[right]`. A variant uses letters, digits and `_`.";
 
 const getLineHover = (
   document: SparkdownDocument,
@@ -183,11 +183,11 @@ const getLineHover = (
 };
 
 export const SCREEN_KEYWORD_DESCRIPTION = [
-  "`screen` groups views that take turns: `view settings in menu { … }` puts a view in the `menu` screen, and `[[navigate menu to settings]]` shows it in place of the screen's other views.",
+  "`screen` groups layouts that take turns: `layout settings in menu { … }` puts a layout in the `menu` screen, and `[[navigate menu to settings]]` shows it in place of the screen's other layouts.",
   "",
-  "Elements written in the screen's body stay on screen while any of its views is open. They appear when the first one opens, stay the same elements while `navigate` swaps one view for another, and leave when none is open.",
+  "Elements written in the screen's body stay on screen while any of its layouts is open. They appear when the first one opens, stay the same elements while `navigate` swaps one layout for another, and leave when none is open.",
   "",
-  "The open view is placed where the body writes `slot`, so a shared frame can wrap it. With no `slot`, the view is placed after the screen's own elements.",
+  "The open layout is placed where the body writes `slot`, so a shared frame can wrap it. With no `slot`, the layout is placed after the screen's own elements.",
   "",
   "```sparkdown",
   "screen menu {",

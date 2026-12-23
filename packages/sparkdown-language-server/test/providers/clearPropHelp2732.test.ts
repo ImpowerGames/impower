@@ -34,7 +34,7 @@ describe("#clear in the editor (I-2732)", () => {
     "portrait #| { image }",
     "portrait.left #gap=4 #cl| { image }",
   ])("completion offers clear after # on a view element: %s", (head) => {
-    const source = `view main {\n  stage {\n    ${head}\n  }\n}\n`;
+    const source = `layout main {\n  stage {\n    ${head}\n  }\n}\n`;
     const item = completeAt(source, undefined, "#").find((i) => i.label === "clear");
     expect(item).toBeDefined();
     const result = accept(source, item!);
@@ -55,7 +55,7 @@ describe("#clear in the editor (I-2732)", () => {
   });
 
   test("hover over #clear describes when the element empties", async () => {
-    const source = "view main {\n  stage {\n    portrait #clear { image }\n  }\n}\n";
+    const source = "layout main {\n  stage {\n    portrait #clear { image }\n  }\n}\n";
     const hover = await hoverAt(source, "clear");
     expect(hover?.marked).toBe("#clear");
     expect(hover?.value).toContain("lasts as long as the line that put it there");
@@ -69,7 +69,7 @@ describe("#clear in the editor (I-2732)", () => {
     ["an element, over several lines", "portrait #clear={\n      flag}\n { image }", "`true` empties the content at that line"],
     ["a stream", "stream #clear={flag} { template { text } }", "`true` empties the stream"],
   ])("hover over a live #clear on %s describes the value it takes (I-3762)", async (_place, head, sentence) => {
-    const source = `store flag = true\nview main {\n  stage {\n    ${head}\n  }\n}\n`;
+    const source = `store flag = true\nlayout main {\n  stage {\n    ${head}\n  }\n}\n`;
     const hover = await hoverAt(source, "clear");
     expect(hover?.marked).toBe("#clear");
     expect(hover?.value).toContain(sentence);
@@ -77,7 +77,7 @@ describe("#clear in the editor (I-2732)", () => {
   });
 
   test("hover over another prop is not the #clear description", async () => {
-    const source = "view main {\n  stage {\n    portrait #gap=4 { image }\n  }\n}\n";
+    const source = "layout main {\n  stage {\n    portrait #gap=4 { image }\n  }\n}\n";
     const hover = await hoverAt(source, "gap");
     expect(hover?.value ?? "").not.toContain("lasts as long as the line");
   });

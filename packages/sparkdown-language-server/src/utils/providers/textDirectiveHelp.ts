@@ -48,12 +48,12 @@ const UNCLOSED_TEXT_DIRECTIVE = /(^|[^(])\(([ \t]*(?:write|erase)[ \t]+)([^() \t
 
 const CONTROL_DOCS: Readonly<Record<"write" | "erase", string>> = {
   write: [
-    "`(write TARGET text)` writes `text` into the view element named `TARGET`, replacing its text. It adds no click and never opens or closes a view.",
+    "`(write TARGET text)` writes `text` into the layout element named `TARGET`, replacing its text. It adds no click and never opens or closes a layout.",
     "The typewriter named after the target (`typewriter.TARGET`) types the text, using its `letter_pause`, `prefix` and `suffix`.",
     `[Writing text to the screen](${WRITING_TEXT_GUIDE})`,
   ].join("\n\n"),
   erase: [
-    "`(erase TARGET)` empties the view element named `TARGET`. It adds no click and never opens or closes a view.",
+    "`(erase TARGET)` empties the layout element named `TARGET`. It adds no click and never opens or closes a layout.",
     "The typewriter named after the target (`typewriter.TARGET`) types writes to that element; `(erase TARGET)` clears it immediately.",
     `[Writing text to the screen](${WRITING_TEXT_GUIDE})`,
   ].join("\n\n"),
@@ -75,34 +75,34 @@ const TYPEWRITER_PAIR_DOCS: Readonly<Record<"prefix" | "suffix", string>> = {
 const FALLBACK_FIELD_DOCS: Readonly<Record<"text" | "text_cue", string>> = {
   text: [
     "**`fallbacks.text`** · interpreter fallback",
-    "Sets the target element and typewriter name used by a bare `(text)` directive in story text (shorthand for `(write T text)`). When any view declares an element with this name, bare `(text)` writes to that element; otherwise it is typed where written as part of its line. Built-in default: `\"parenthetical\"`.",
+    "Sets the target element and typewriter name used by a bare `(text)` directive in story text (shorthand for `(write T text)`). When any layout declares an element with this name, bare `(text)` writes to that element; otherwise it is typed where written as part of its line. Built-in default: `\"parenthetical\"`.",
     `[Writing text to the screen](${WRITING_TEXT_GUIDE})`,
   ].join("\n\n"),
   text_cue: [
     "**`fallbacks.text_cue`** · interpreter fallback",
-    "Sets the target element and typewriter name used by a speaker cue parenthetical `NAME (text):` (shorthand for `(write C text)`). When any view declares an element with this name, the cue parenthetical writes to that element; otherwise it is typed at the start of its box's text. Built-in default: `\"speakerparen\"`.",
+    "Sets the target element and typewriter name used by a speaker cue parenthetical `NAME (text):` (shorthand for `(write C text)`). When any layout declares an element with this name, the cue parenthetical writes to that element; otherwise it is typed at the start of its box's text. Built-in default: `\"speakerparen\"`.",
     `[Writing text to the screen](${WRITING_TEXT_GUIDE})`,
   ].join("\n\n"),
 };
 
 const BUILTIN_OWNER_KEYS: ReadonlySet<string> = new Set([
-  "view:loading",
-  "view:ending",
-  "view:main",
-  "view:dialogue",
-  "view:action",
-  "view:title",
-  "view:heading",
-  "view:transitional",
-  "view:exchange",
-  "view:chat",
-  "view:choices",
-  "view:textstream",
+  "layout:loading",
+  "layout:ending",
+  "layout:main",
+  "layout:dialogue",
+  "layout:action",
+  "layout:title",
+  "layout:heading",
+  "layout:transitional",
+  "layout:exchange",
+  "layout:chat",
+  "layout:choices",
+  "layout:textstream",
   "screen:textbox",
 ]);
 
 interface ElementOwner {
-  kind: "view" | "screen" | "component";
+  kind: "layout" | "screen" | "component";
   name: string;
 }
 
@@ -131,7 +131,7 @@ const declaredElementViews = (
   const sparkle = program?.sparkle;
   if (sparkle) {
     const groups: readonly (readonly ["views" | "screens" | "components", ElementOwner["kind"]])[] = [
-      ["views", "view"],
+      ["views", "layout"],
       ["screens", "screen"],
       ["components", "component"],
     ];
@@ -149,7 +149,7 @@ const declaredElementViews = (
     if (viewName.startsWith("$")) continue;
     for (const name of structElementNames(entry).named) {
       if (name.startsWith("$")) continue;
-      addOwner(map, name, { kind: "view", name: viewName });
+      addOwner(map, name, { kind: "layout", name: viewName });
     }
   }
   return map;
@@ -174,7 +174,7 @@ const buildElementCompletions = (program: SparkProgram | undefined): CompletionI
       labelDetails: { description },
       documentation: {
         kind: MarkupKind.Markdown,
-        value: `View element \`${name}\`, declared in ${formatOwnersMarkdown(owners)}.`,
+        value: `Layout element \`${name}\`, declared in ${formatOwnersMarkdown(owners)}.`,
       },
     };
     (isAuthor ? authorItems : builtinItems).push(item);
@@ -343,8 +343,8 @@ const bareDirectiveHoverMarkdown = (
     owners && owners.length > 0
       ? `\`${target}\` is declared in ${formatOwnersMarkdown(owners)}, so this is written to \`${target}\` using \`typewriter.${target}\`.`
       : isCue
-        ? `No view declares \`${target}\`, so this is typed where written at the start of its box's text using \`typewriter.${target}\`.`
-        : `No view declares \`${target}\`, so this is typed where written as part of its line using \`typewriter.${target}\`.`;
+        ? `No layout declares \`${target}\`, so this is typed where written at the start of its box's text using \`typewriter.${target}\`.`
+        : `No layout declares \`${target}\`, so this is typed where written as part of its line using \`typewriter.${target}\`.`;
   return [intro, placement, `[Writing text to the screen](${WRITING_TEXT_GUIDE})`].join("\n\n");
 };
 

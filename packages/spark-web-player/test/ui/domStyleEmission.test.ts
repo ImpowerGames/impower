@@ -177,7 +177,7 @@ layout main {
   text "Abbr." #tooltip="Abbreviation"
 }
 `);
-    const block = out.slice(out.indexOf(".views"));
+    const block = out.slice(out.indexOf(".layouts"));
     const rule = block.slice(0, block.indexOf("\n}\n") + 3);
     expect(rule).toContain("[data-tooltip]");
     expect(rule).toContain("content: attr(data-tooltip);");
@@ -213,7 +213,7 @@ layout main {
   text "Abbr." #tooltip="Abbreviation"
 }
 `);
-    const block = out.slice(out.indexOf(".views"));
+    const block = out.slice(out.indexOf(".layouts"));
     const rule = block.slice(0, block.indexOf("\n}\n") + 3);
     expect(rule).toContain("[data-tooltip]");
     expect(rule).not.toMatch(/\[tooltip[\]=]/);
