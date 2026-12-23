@@ -53,6 +53,7 @@ const fixedHost = (
     unixTime: () => 0,
     clock: () => 0,
     localOffset: () => 0,
+    toggleConsole: () => {},
     progress: (at) => {
       calls += 1;
       if (calls % 256 === 0) {
