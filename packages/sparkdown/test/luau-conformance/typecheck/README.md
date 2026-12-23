@@ -92,7 +92,7 @@ A case upstream asserts nothing about still has a check with an empty `expect`: 
 
 A case's `skip` says why its type assertions never run:
 
-- `{ newSolver: NEW_SOLVER_GUARD_REASON }` for a case under `DOES_NOT_PASS_NEW_SOLVER_GUARD`, whose expectations are the old solver's and are not ported. A case that returns before checking on the new solver is skipped with `newSolver` and the upstream reason. When the guard covers only a block within a case, the checks in that block are marked `doesNotPassNewSolver: true` instead, and the rest of the case runs.
+- `{ newSolver: NEW_SOLVER_GUARD_REASON }` for a case under `DOES_NOT_PASS_NEW_SOLVER_GUARD`, whose expectations are the old solver's and are not ported. A case that returns before checking on the new solver is skipped with `newSolver` and the upstream reason. So is a case whose body upstream puts in `#if 0`, leaving a compiled test that checks nothing; it keeps the body's snippet and the new solver's expectations. When the guard covers only a block within a case, the checks in that block are marked `doesNotPassNewSolver: true` instead, and the rest of the case runs.
 - `{ notApplicable: "..." }`, with the specific reason, for a case that cannot apply to Sparkdown.
 - `{ disabledUpstream: true }` for a case upstream never compiles, in an `#if 0` region or a comment.
 
