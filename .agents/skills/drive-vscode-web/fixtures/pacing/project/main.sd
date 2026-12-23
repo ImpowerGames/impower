@@ -56,7 +56,7 @@ define framing.vista_close {
   zoom = 1.2
 }
 
-view main {
+layout main {
   stage {
     animation
     backdrop {

@@ -10,7 +10,7 @@ import { createDOMHarness, untilShown } from "./domTestHarness";
 
 let beatNumber = 0;
 
-const source = `view main {
+const source = `layout main {
   stage {
     badge #clear {
       image

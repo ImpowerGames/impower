@@ -4,7 +4,7 @@ import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 describe("preview of a UI-only layout reveals it in the player DOM", () => {
   test("preview() reveals the layouts layer (no manual reveal)", async () => {
     const src = `store hp = 5
-view main {
+layout main {
   column #child_gap=8 #padding=24 {
     text.h1 "Sparkle x Pico"
     text "HP: {hp}"

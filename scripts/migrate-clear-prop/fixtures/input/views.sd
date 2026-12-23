@@ -11,7 +11,7 @@ screen menu {
   slot
 }
 
-view board {
+layout board {
   stage {
     backdrop { image }
     portrait {
@@ -73,7 +73,7 @@ view board {
   text
 }
 
-view chat {
+layout chat {
   heading { text }
   thread {
     stream {
