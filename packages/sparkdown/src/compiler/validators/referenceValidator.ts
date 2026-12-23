@@ -392,6 +392,18 @@ const checkReference = (
       );
     }
   }
+  if (reference.member) {
+    const { kind, name } = reference.member;
+    if (!read.has(kind, name)) {
+      report(
+        REFERENCE_CODES.unresolvedName,
+        DiagnosticSeverity.Warning,
+        `Cannot find ${kind} named \`${name}\``,
+        missingAmong(read, name, kind, [kind]),
+      );
+    }
+    return outcomes;
+  }
   const declaration = declarationKeyOf(reference.assigned);
   const expectedSelectorTypes = read.get(EXPECTED_SELECTOR_TYPES, declaration);
   if (!reference.prop && expectedSelectorTypes.includes("color")) {
