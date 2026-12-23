@@ -76,6 +76,7 @@ interface Case {
   fn: [string, number, number];
   output: string;
   luau: string;
+  errors?: string[];
 }
 
 const CASES: Record<string, Case> = {
@@ -132,6 +133,7 @@ const CASES: Record<string, Case> = {
     fn: ["f", 0, 3],
     output: "1\n",
     luau: "function f()\n  export local a = 1\n  return a\nend\n",
+    errors: ["1:2-1:8 Incomplete statement: expected assignment or a function call"],
   },
   "#1318 another language's operators": {
     text: "function f(a, b)\n  local x = a && b\n  local y = a != b\n  return x\nend\nscene start\n  : {f(true, false)}\nend\n",
@@ -220,7 +222,7 @@ describe("a function holding Luau the grammar has no rule for keeps its own end"
       const [path, first, last] = c.fn;
       expect(reading.functions.filter((f) => f.path === path)).toEqual([{ path, lines: [0, first, last] }]);
       expect(reading.output).toBe(c.output);
-      expect(reading.errors).toEqual(officialErrors(c.luau));
+      expect(reading.errors).toEqual(c.errors ?? officialErrors(c.luau));
       expect(reading.warnings.filter((w) => w.includes("empty matches"))).toEqual([]);
     });
   }
@@ -244,7 +246,7 @@ describe("the errors are Luau's, in Luau's words at Luau's ranges", () => {
 
   it("#1318 reports the export and the other language's operators", (context) => {
     expect(read(context, CASES["#1318 export inside a function"]!.text).errors).toEqual([
-      "1:2-1:8 'export' may only be applied to top-level statements",
+      "1:2-1:8 Incomplete statement: expected assignment or a function call",
     ]);
     expect(read(context, CASES["#1318 another language's operators"]!.text).errors).toEqual([
       "1:14-1:16 Unexpected '&&'; did you mean 'and'?",
@@ -340,12 +342,12 @@ describe("each error has one reader", () => {
 
   it("a sparkle closure's body is read as a function's body", (context) => {
     const starts = (errors: string[]) => errors.map((e) => e.replace(/-\d+:\d+ /, " "));
-    for (const [statement, luau] of [
-      ["export local x = 1", "local f = function() export local x = 1 end\n"],
-      ["local x = ... @", "local f = function() local x = ... @ end\n"],
-    ] as const) {
+    for (const [statement, errors] of [
+      ["export local x = 1", ["0:21-0:27 Incomplete statement: expected assignment or a function call"]],
+      ["local x = ... @", officialErrors("local f = function() local x = ... @ end\n")],
+    ] as [string, string[]][]) {
       const shift = "  button @click={ ".length - "local f = function() ".length;
-      const expected = officialErrors(luau).map((e) => e.replace(/^0:(\d+)-0:\d+/, (_, from) => `1:${Number(from) + shift}`));
+      const expected = errors.map((e) => e.replace(/^0:(\d+)-0:\d+/, (_, from) => `1:${Number(from) + shift}`));
       expect(expected.length).toBeGreaterThan(0);
       expect(starts(read(context, `layout main {\n  button @click={ ${statement} }\n}\n`).errors)).toEqual(expected);
     }

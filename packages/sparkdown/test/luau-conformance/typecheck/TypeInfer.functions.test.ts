@@ -3550,6 +3550,7 @@ a.create()
     skip: {
       notApplicable: "uses `export local`, which is off by default in Luau, behind the LuauExportValueSyntax flag",
     },
+    unparsed: { divergence: "No `export local`, `export const` or `export function`" },
     source: `
         function abs(a: number): number
             return if a < 0 then -a else a
@@ -3576,6 +3577,7 @@ a.create()
     skip: {
       notApplicable: "uses `export function`, which is off by default in Luau, behind the LuauExportValueSyntax flag",
     },
+    unparsed: { divergence: "No `export local`, `export const` or `export function`" },
     source: `
         export function id(x)
             return x
@@ -3594,6 +3596,7 @@ a.create()
     skip: {
       notApplicable: "uses `export function`, which is off by default in Luau, behind the LuauExportValueSyntax flag",
     },
+    unparsed: { divergence: "No `export local`, `export const` or `export function`" },
     source: `
         function abs(a: number): number
             return if a < 0 then -a else a
@@ -3628,6 +3631,7 @@ a.create()
     skip: {
       notApplicable: "uses `export function`, which is off by default in Luau, behind the LuauExportValueSyntax flag",
     },
+    unparsed: { divergence: "No `export local`, `export const` or `export function`" },
     source: `
         function abs(a: number)
             return if a < 0 then -a else a
@@ -3661,6 +3665,7 @@ a.create()
     skip: {
       notApplicable: "uses `export function`, which is off by default in Luau, behind the LuauExportValueSyntax flag",
     },
+    unparsed: { divergence: "No `export local`, `export const` or `export function`" },
     source: `
         function abs(a: number): number
             return if a < 0 then -a else a
@@ -3692,6 +3697,7 @@ a.create()
     skip: {
       notApplicable: "uses `export function`, which is off by default in Luau, behind the LuauExportValueSyntax flag",
     },
+    unparsed: { divergence: "No `export local`, `export const` or `export function`" },
     source: `
         export function sum(a, ...): number
             if a == nil then
@@ -3726,6 +3732,7 @@ a.create()
     skip: {
       notApplicable: "uses `export function`, which is off by default in Luau, behind the LuauExportValueSyntax flag",
     },
+    unparsed: { divergence: "No `export local`, `export const` or `export function`" },
     source: `
         local abs: (number) -> number = function(a: number)
             return if a < 0 then -a else a

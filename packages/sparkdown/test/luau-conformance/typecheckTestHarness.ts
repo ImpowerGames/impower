@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import { expect, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import {
+  AstExprGlobal,
+  AstStatError,
   AstStatLocal,
   AstStatLocalFunction,
   visitAst,
@@ -209,14 +211,15 @@ export function validateLuauFlags(
       for (const root of roots)
         visitAst(root, {
           visit: (node) => {
-            if (node instanceof AstStatLocal) {
+            if (
+              node instanceof AstStatLocal ||
+              node instanceof AstStatLocalFunction
+            )
               hasConst ||= node.isConst;
-              hasValueExport ||=
-                node.isExported || node.vars.some((v) => v.isExported);
-            } else if (node instanceof AstStatLocalFunction) {
-              hasConst ||= node.isConst;
-              hasValueExport ||= node.name.isExported;
-            }
+            else if (node instanceof AstStatError)
+              hasValueExport ||= node.expressions.some(
+                (e) => e instanceof AstExprGlobal && e.name === "export",
+              );
             return true;
           },
         });

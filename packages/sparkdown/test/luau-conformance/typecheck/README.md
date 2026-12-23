@@ -16,7 +16,7 @@ LUAU_TYPECHECK_AREAS=all node scripts/test-suite.mjs run packages/sparkdown test
 
 ## How a case is ported
 
-- The case's `name` is the upstream name, exactly, and a comment above it gives the upstream file, line and header. A name upstream uses twice is ported twice.
+- The case's `name` is the upstream name, exactly, and the cases stand in upstream order, so a case is found upstream by its name in the file its port is named after. A name upstream uses twice is ported twice.
 - `fixture` is the upstream fixture, which decides the globals and types in scope; a plain `TEST_CASE` has none, and gives the fixture it builds to each check.
 - The Luau source is carried verbatim. A case with one check writes it as `source`; a case that checks several sources, or needs a field on one of them, lists them under `checks`. `module` records the name upstream gives a source it resolves with `require`.
 - `mode` is the mode passed to `check(mode, source)`. Without one, a snippet is checked in strict mode, as Luau's test fixture checks it, and a `--!` directive in the snippet overrides that as it does in Luau.
@@ -25,7 +25,7 @@ LUAU_TYPECHECK_AREAS=all node scripts/test-suite.mjs run packages/sparkdown test
 - `ignoreMissingAnnotations: true` stands for `ignoreMissingAnnotations(result)`: `TypeAnnotationRequired` errors are dropped before any assertion.
 - Where a case branches on `FFlag::DebugLuauForceOldSolver`, only the new-solver branch is ported. A branch on any other flag, or an `#if 0` block, is resolved as Luau's CI runs the new solver, with `--fflags=true`: every flag the case does not set is on, except the `Debug` and `Test` flags, and the `#else` part is the one compiled.
 - A source upstream builds in C++ (repeating a fragment up to a recursion limit, or appending generated declarations) is built the same way in TypeScript, with the limit Luau uses in an optimized build without sanitizers.
-- Upstream checks about Luau's internals rather than the checked program (which type arena holds a type, internal-error handlers, the print hook) are left out, and a comment on the case names them. Program checks expressible by the expectations below remain executable data even when the harness cannot yet answer their query.
+- Upstream checks about Luau's internals rather than the checked program (which type arena holds a type, internal-error handlers, the print hook) are left out. Program checks expressible by the expectations below remain executable data even when the harness cannot yet answer their query.
 
 ### Expectations
 
@@ -82,7 +82,7 @@ The frontend has fixed new-solver semantics rather than mutable FastFlags. Only 
 | LuauNewTypePathErrorMessages | true | TypeChecker2.explainReasonings uses metadata-aware traversal/rendering, including the enclosing-negation diagnostic branch |
 | LuauFixSuperNegationTypePaths | true | Subtyping's super-negation leaf branches attach the Negated path component, matching the pinned true branches |
 
-`LuauExportValueSyntax=true` has a narrower audited equivalence: the actual AST must contain a const declaration and no exported value/local-function nodes in the entry or supplied dependencies. Pinned Parser.cpp::parseAssignment/parseCompoundAssignment use reportLValueError for const assignment when true; readLuauAst implements that same diagnostic path unconditionally. The const ports execute their exact readonly diagnostics and inferred-type assertions. Value exports and requests without the audited const setup still fail explicitly; their design decision remains pending. This does not claim general export-value syntax support.
+`LuauExportValueSyntax=true` has a narrower audited equivalence: the actual AST must contain a const declaration and no value export in the entry or supplied dependencies. Pinned Parser.cpp::parseAssignment/parseCompoundAssignment use reportLValueError for const assignment when true; readLuauAst implements that same diagnostic path unconditionally. The const ports execute their exact readonly diagnostics and inferred-type assertions. Requests without the audited const setup fail explicitly, and so does a snippet with a value export: Sparkdown leaves `export local`, `export const` and `export function` out until Luau switches them on, and reads the word `export` before them as an incomplete statement (`DIVERGENCES.md`, "No `export local`, `export const` or `export function`").
 
 Other recorded requests (including annotation warnings, experimental if-local, compound assignment seeding and iterative search), and opposite values for fixed settings, fail with their exact name/value until their behavior or configuration is implemented or separately scoped. Per-area activation Tasks #1360–#1367 retain that work; metadata is not evidence of a tested setting. Numeric limits remain unsupported.
 

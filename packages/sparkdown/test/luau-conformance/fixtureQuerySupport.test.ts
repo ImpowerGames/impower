@@ -1484,9 +1484,16 @@ describe("faithful fixture and query execution", () => {
       },
     });
     expect(n.diagnostics[0]?.message).toContain("cannot be `~(false?)`");
-    expect(() =>
-      checkLuau("export const x=1", { flags: { LuauExportValueSyntax: true } }),
-    ).toThrow(/not implemented.*LuauExportValueSyntax/);
+    for (const source of [
+      "export const x=1",
+      "const x=1\nexport local y=x",
+      "const x=1\nexport function f() end",
+      "const x=1\n@native export function f() end",
+    ])
+      expect(
+        () => checkLuau(source, { flags: { LuauExportValueSyntax: true } }),
+        source,
+      ).toThrow(/not implemented.*LuauExportValueSyntax/);
     expect(() =>
       checkLuau("local a=1", {
         flags: { LuauFixSuperNegationTypePaths: false },
