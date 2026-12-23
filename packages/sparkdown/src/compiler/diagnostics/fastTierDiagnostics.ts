@@ -7,6 +7,7 @@ import {
   PLACEMENT_CODES,
   START_SCENE_CODES,
   SYNTAX_ERROR_CODE,
+  UNCLOSED_BLOCK_CODE,
   VALIDATION_CODE,
   type AnnotatedRangeValue,
   type LuauSyntaxDiagnostic,
@@ -180,6 +181,8 @@ function coversAsError(d: SparkDiagnostic): boolean {
   return d.severity === DiagnosticSeverity.Error && !PLACEMENT_CODES.has(code) && !START_SCENE_CODES.has(code);
 }
 
+const holdsLuauSyntaxAt = (e: SparkDiagnostic, token: Range["start"]) => e.code !== UNCLOSED_BLOCK_CODE && rangeContains(e.range, token);
+
 export function validationDiagnostics(
   uri: string,
   document: DiagnosticDocument,
@@ -311,7 +314,7 @@ function settleLuauSyntax(
   for (const entry of luauSyntax) {
     if (entry.replacing || entry.ofString) continue;
     const token = lastTokenOf(entry.diagnostic.range);
-    entry.held = covering.some((e) => rangeContains(e.range, token));
+    entry.held = covering.some((e) => holdsLuauSyntaxAt(e, token));
   }
   return { replaced, luauSyntax };
 }
@@ -354,7 +357,7 @@ export function reconcileLuauSyntax(
     }
     if (entry.held || entry.replacing || entry.ofString) continue;
     const token = lastTokenOf(entry.diagnostic.range);
-    if (covering.some((e) => !superseded.has(e) && rangeContains(e.range, token))) withheld.add(entry.diagnostic);
+    if (covering.some((e) => !superseded.has(e) && holdsLuauSyntaxAt(e, token))) withheld.add(entry.diagnostic);
   }
   for (const copy of copiesOfMarks(fast, covering)) superseded.add(copy);
   return { withheld, superseded, restored };

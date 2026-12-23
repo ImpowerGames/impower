@@ -1,8 +1,13 @@
 import {
+  CONSOLE_LIMIT,
   CONSOLE_SEVERITIES,
   consoleLocation,
   countBySeverity,
+  entryFromRuntimeError,
   formatConsoleLog,
+  projectPath,
+  severityOf,
+  splitMessage,
   type ConsoleEntry,
   type ConsoleSeverity,
 } from "@impower/spark-web-player/src/components/PlayerConsole/consoleEntries";
@@ -18,7 +23,15 @@ import type { ReadonlySignal } from "@preact/signals";
 import type { Diagnostic, Range } from "vscode-languageserver-protocol";
 
 export type { ConsoleEntry, ConsoleSeverity };
-export { CONSOLE_SEVERITIES, consoleLocation, countBySeverity, formatConsoleLog };
+export {
+  CONSOLE_SEVERITIES,
+  consoleLocation,
+  countBySeverity,
+  formatConsoleLog,
+  projectPath,
+  severityOf,
+  splitMessage,
+};
 
 export interface Problem {
   key: string;
@@ -62,16 +75,9 @@ export type PanelRow =
   | { kind: "empty"; card: PanelCard; text: string }
   | { kind: "end"; card: PanelCard };
 
-export const PLAYED_LIMIT = 100;
+export const PLAYED_LIMIT = CONSOLE_LIMIT;
 
 const MAIN_SCRIPT = "main.sd";
-
-const SEVERITY_OF: Readonly<Record<number, ConsoleSeverity>> = {
-  1: "error",
-  2: "warning",
-  3: "info",
-  4: "info",
-};
 
 const WORD: Readonly<Record<ConsoleSeverity, string>> = {
   error: "error",
@@ -103,17 +109,8 @@ export const EMPTY_TEXT: Readonly<Record<PanelCard, string>> = {
 
 export const ALL_HIDDEN_TEXT = "Every kind is hidden. Turn one on above.";
 
-export const severityOf = (diagnostic: { severity?: number }) =>
-  SEVERITY_OF[diagnostic.severity ?? 1] ?? "info";
-
 export const plural = (count: number, word: string) =>
   `${count} ${word}${count === 1 ? "" : "s"}`;
-
-export const projectPath = (uri: string) => {
-  const scheme = uri.indexOf("://");
-  const root = scheme < 0 ? -1 : uri.indexOf("/", scheme + 3);
-  return root < 0 ? uri : uri.slice(root + 1);
-};
 
 export const scriptTitle = (path: string) => {
   if (path === MAIN_SCRIPT) {
@@ -122,14 +119,6 @@ export const scriptTitle = (path: string) => {
   const file = path.slice(path.lastIndexOf("/") + 1);
   const dot = file.lastIndexOf(".");
   return dot > 0 ? file.slice(0, dot) : file;
-};
-
-export const splitMessage = (text: string) => {
-  const lines = text.trim().split(/\r?\n/);
-  return {
-    title: lines[0]!.trim(),
-    message: lines.slice(1).join("\n").trim(),
-  };
 };
 
 const scriptOrder = (a: string, b: string) =>
@@ -254,20 +243,11 @@ export function playedFromRuntimeError(
     location?: { uri: string; range: Range };
   },
 ): PlayedInput {
-  const { title, message } = splitMessage(params.message);
+  const entry = entryFromRuntimeError(params);
   const location = params.location;
-  if (!location) {
-    return { severity: severityOf({ severity: params.type }), title, message };
-  }
-  return {
-    severity: severityOf({ severity: params.type }),
-    title,
-    message,
-    path: projectPath(location.uri),
-    uri: location.uri,
-    line: location.range.start.line + 1,
-    character: location.range.start.character,
-  };
+  return location
+    ? { ...entry, uri: location.uri, character: location.range.start.character }
+    : entry;
 }
 
 export const playedFromPrint = (params: {

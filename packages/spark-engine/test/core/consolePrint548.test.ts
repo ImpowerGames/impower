@@ -5,7 +5,7 @@ import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
 
-const compile = (lines: string[]): SparkProgram => {
+const session = (lines: string[]) => {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     files: [
@@ -21,8 +21,16 @@ const compile = (lines: string[]): SparkProgram => {
     ] as never,
     seedBuiltinsIntoStory: true,
   });
-  return compiler.compile({ textDocument: { uri: MAIN } }).program as SparkProgram;
+  const compiled = () => compiler.compile({ textDocument: { uri: MAIN } }).program as SparkProgram;
+  const replaceLine = (line: number, text: string) => {
+    const range = { start: { line, character: 0 }, end: { line, character: lines[line]!.length } };
+    compiler.updateDocument({ textDocument: { uri: MAIN, version: 2 }, contentChanges: [{ range, text }] });
+    return compiled();
+  };
+  return { program: compiled(), replaceLine };
 };
+
+const compile = (lines: string[]): SparkProgram => session(lines).program;
 
 interface Sent {
   message: string;
@@ -37,8 +45,8 @@ const gameOf = (lines: string[], options: object = {}) => {
     resolve: (path: string) => path,
     fetch: async () => "",
     log: () => {},
-    program: compile(lines),
     ...options,
+    program: "program" in options ? options.program : compile(lines),
   } as never);
   const heard = (method: string) => {
     const sent: Sent[] = [];
@@ -49,13 +57,17 @@ const gameOf = (lines: string[], options: object = {}) => {
     return sent;
   };
   const prints = heard("game/printed");
+  const toggles: boolean[] = [];
+  game.connection.outgoing.addListener("game/toggledConsole", ({ params }: any) => {
+    toggles.push(params.open);
+  });
   const errors = heard("game/runtimeError");
   const playUntil = (done: () => boolean) => {
     for (let i = 0; i < 8 && !done(); i += 1) {
       game.clickedToContinue();
     }
   };
-  return { game, prints, errors, playUntil };
+  return { game, prints, errors, toggles, playUntil };
 };
 
 const SCRIPT = [
@@ -151,7 +163,6 @@ describe("print() and warn() in a game (I-548)", () => {
   test.each([
     ["changed", ['store ready = print("changed")', ...DECLARED.slice(1)], [{ message: "changed", line: 0 }]],
     ["removed", ["store ready = 1", ...DECLARED.slice(1)], []],
-    ["left alone", [...DECLARED.slice(0, 3), "  Farewell.", "end", ""], [{ message: "declared", line: 0 }]],
   ])("a declaration's print %s by an update before the run is reported as the new program has it", (_, lines, expected) => {
     const { game, prints } = gameOf(DECLARED, { startFrom: { file: MAIN, line: 3 } });
     game.updateProgram(compile(lines));
@@ -159,6 +170,72 @@ describe("print() and warn() in a game (I-548)", () => {
     expect(game.simulation).toBe("success");
     game.start();
     expect(prints).toEqual(expected);
+  });
+
+  test("an update that carries the declarations keeps what they printed before the run", () => {
+    const { program, replaceLine } = session(DECLARED);
+    const { game, prints } = gameOf(DECLARED, { program, startFrom: { file: MAIN, line: 3 } });
+    game.updateProgram(replaceLine(3, "  Farewell."));
+    expect(game.declarationsRun).toBe(1);
+    game.setStartFrom({ file: MAIN, line: 3 });
+    game.simulate();
+    expect(game.simulation).toBe("success");
+    game.start();
+    expect(prints).toEqual([{ message: "declared", line: 0 }]);
+  });
+
+  test.each([
+    ["starting from it", (game: ReturnType<typeof gameOf>["game"], save: string) => game.start(save), []],
+    [
+      "loading it while the story plays",
+      (game: ReturnType<typeof gameOf>["game"], save: string) => {
+        game.start();
+        game.load(save);
+      },
+      [{ message: "declared", line: 0 }],
+    ],
+  ])("a save read after an update that carried the declarations reports none of their prints or toggles: %s", (_, read, expected) => {
+    const lines = ["store shown = greet()", ...DECLARED.slice(1), "function greet()", '  print("declared")', "  debug.console.open()", "  return 1", "end", ""];
+    const saved = gameOf(lines);
+    saved.game.start();
+    const save = saved.game.save();
+    const { program, replaceLine } = session(lines);
+    const { game, prints, toggles } = gameOf(lines, { program });
+    game.updateProgram(replaceLine(3, "  Farewell."));
+    expect(game.declarationsRun).toBe(1);
+    const before = prints.length + toggles.length;
+    expect(before).toBe(0);
+    read(game, save);
+    expect(prints.map(({ message }) => message)).toEqual(expected.map(({ message }) => message));
+    expect(toggles).toHaveLength(expected.length);
+  });
+
+  test("print and warn report beside the console the script opens, and PLAY from a later line opens it with no earlier print", () => {
+    const lines = [
+      "scene start",
+      "  Before.",
+      '  & print("first")',
+      "  & debug.console.open()",
+      "  Between.",
+      '  & print("second")',
+      '  & warn("low")',
+      "  After.",
+      "end",
+      "",
+    ];
+    const whole = gameOf(lines);
+    whole.game.start();
+    whole.playUntil(() => whole.errors.length === 1);
+    expect(whole.prints.map(({ message }) => message)).toEqual(["first", "second"]);
+    expect(whole.toggles).toEqual([true]);
+    expect(whole.errors).toEqual([{ message: "low", line: 6, type: 2 }]);
+    const later = gameOf(lines, { startFrom: { file: MAIN, line: 4 } });
+    later.game.simulate();
+    later.game.start();
+    expect(later.toggles).toEqual([true]);
+    expect(later.prints).toEqual([]);
+    later.playUntil(() => later.errors.length === 1);
+    expect(later.prints).toEqual([{ message: "second", line: 5 }]);
   });
 
   test("PLAY from a line no route reaches reports what a declaration prints once", () => {

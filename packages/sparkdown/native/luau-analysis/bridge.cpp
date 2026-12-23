@@ -4,6 +4,10 @@
 #include "Luau/AstQuery.h"
 #include "Luau/ToString.h"
 #include "Luau/Parser.h"
+#include "Luau/TypePack.h"
+#include "error-kind.h"
+#include "unit-ast.h"
+#include "units.h"
 #include <emscripten/emscripten.h>
 #include <emscripten/heap.h>
 #include <algorithm>
@@ -27,8 +31,17 @@ std::string quote(const std::string& s) {
 }
 std::string location(const Luau::Location& l);
 std::string diagnostic(const Luau::TypeError& e) {
-    return "{\"module\":" + quote(e.moduleName) + ",\"code\":" + std::to_string(e.code()) +
-        ",\"message\":" + quote(Luau::toString(e)) + ",\"range\":" + location(e.location) + "}";
+    std::string unknownName;
+    if (auto symbol = Luau::get<Luau::UnknownSymbol>(e); symbol && symbol->context == Luau::UnknownSymbol::Binding)
+        unknownName = ",\"unknownGlobal\":" + quote(symbol->name);
+    return "{\"module\":" + quote(e.moduleName) + ",\"code\":" + std::to_string(e.code()) + ",\"kind\":" + quote(SparkdownAnalysis::errorKind(e)) +
+        unknownName + ",\"message\":" + quote(Luau::toString(e)) + ",\"range\":" + location(e.location) + "}";
+}
+bool mayBeOutOfMemory(const Luau::ErrorVec& errors) {
+    return std::any_of(errors.begin(), errors.end(), [](const Luau::TypeError& e) {
+        auto runtime = Luau::get<Luau::UserDefinedTypeFunctionError>(e);
+        return runtime && runtime->message.find("not enough memory") != std::string::npos;
+    });
 }
 struct DefinitionFailure : std::runtime_error {
     std::string diagnostics;
@@ -63,15 +76,19 @@ struct Project {
     std::map<std::string, std::string> definitions;
     std::vector<std::string> definitionOrder;
     std::unique_ptr<Luau::Frontend> frontend;
+    std::optional<SparkdownAnalysis::SparkdownTypes> sparkdownTypes;
+    SparkdownAnalysis::Units units;
     size_t checked = 0;
     Project(int mode) { config.value.mode = Luau::Mode(mode); }
     void reset() {
         Luau::FrontendOptions options;
         options.retainFullTypeGraphs = true;
         options.customModuleCheck = [this](const Luau::SourceModule&, const Luau::Module&) { ++checked; };
+        units.forgetChecks();
         frontend = std::make_unique<Luau::Frontend>(Luau::SolverMode::New, &files, &config, options);
         Luau::unfreeze(frontend->globals.globalTypes);
         Luau::registerBuiltinGlobals(*frontend, frontend->globals);
+        sparkdownTypes = SparkdownAnalysis::registerSparkdownTypes(frontend->globals);
         for (const auto& name : definitionOrder) {
             const auto& source = definitions.at(name);
             auto r = frontend->loadDefinitionFile(frontend->globals, frontend->globals.globalScope, source, name, false);
@@ -107,6 +124,33 @@ std::string location(const Luau::Location& l) {
     return "{\"start\":{\"line\":" + std::to_string(l.begin.line) + ",\"column\":" + std::to_string(l.begin.column) +
         "},\"end\":{\"line\":" + std::to_string(l.end.line) + ",\"column\":" + std::to_string(l.end.column) + "}}";
 }
+std::string typeText(Luau::TypeId type, size_t maxLength) {
+    Luau::ToStringOptions options; options.maxTypeLength = maxLength; options.maxTableLength = 0;
+    auto detailed = Luau::toStringDetailed(type, options);
+    auto text = std::move(detailed.name);
+    bool truncated = detailed.truncated || text.size() > maxLength;
+    if (text.size() > maxLength) {
+        size_t boundary = maxLength;
+        while (boundary > 0 && (static_cast<unsigned char>(text[boundary]) & 0xc0) == 0x80) --boundary;
+        text.resize(boundary);
+    }
+    return "{\"status\":\"ok\",\"type\":" + quote(text) + ",\"truncated\":" + (truncated ? "true}" : "false}");
+}
+std::optional<Luau::TypeId> selectedType(const Luau::Module& module, const Luau::SourceModule& source, Luau::Position position) {
+    if (auto local = Luau::findExprOrLocalAtPosition(source, position).getLocal())
+        for (const auto& [range, scope] : module.scopes)
+            if (auto binding = scope->bindings.find(Luau::Symbol(local)); binding != scope->bindings.end()) return binding->second.typeId;
+    if (auto type = Luau::findTypeAtPosition(module, source, position)) return type;
+    if (auto expression = Luau::findExprAtPosition(source, position))
+        if (auto pack = module.astTypePacks.find(expression))
+            if (auto type = Luau::first(*pack)) return type;
+    if (auto binding = Luau::findBindingAtPosition(module, source, position)) return binding->typeId;
+    return std::nullopt;
+}
+std::string selectedTypeText(const Luau::Module& module, const Luau::SourceModule& source, int line, int column, int maxLength) {
+    auto type = selectedType(module, source, Luau::Position(line, column));
+    return type ? typeText(*type, size_t(maxLength)) : std::string("{\"status\":\"ok\",\"type\":null}");
+}
 }
 extern "C" {
 EMSCRIPTEN_KEEPALIVE const char* analysis_create(int mode, int heap) {
@@ -117,7 +161,7 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_create(int mode, int heap) {
         for (auto f = Luau::FValue<int>::list; f; f = f->next)
             if (std::string(f->name) == "DebugLuauTypeFunctionRuntimeHeapLimit") f->value = heap;
         project = std::make_unique<Project>(mode); project->reset();
-        return std::string("{\"status\":\"ok\",\"abi\":1}");
+        return std::string("{\"status\":\"ok\",\"abi\":2}");
     });
 }
 EMSCRIPTEN_KEEPALIVE const char* analysis_set(const char* name, const char* source, int remove) {
@@ -172,6 +216,18 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_check(const char* name, double seconds
         double checkingMs = emscripten_get_now() - start;
         double encodingStart = emscripten_get_now();
         if (!r.timeoutHits.empty()) { project.reset(); return std::string("{\"status\":\"deadline\"}"); }
+        std::set<std::string> reachable;
+        std::vector<std::string> queue{name};
+        while (!queue.empty()) {
+            auto current = queue.back(); queue.pop_back();
+            if (!reachable.insert(current).second) continue;
+            auto node = p.frontend->sourceNodes.find(current);
+            auto module = p.frontend->moduleResolver.getModule(current);
+            if (module) for (auto& e : module->errors) if (e.moduleName.empty()) e.moduleName = current;
+            if (module && module->cancelled) throw std::runtime_error("Module check was cancelled");
+            if (module && module->timeout) { project.reset(); return std::string("{\"status\":\"deadline\"}"); }
+            if (node != p.frontend->sourceNodes.end()) for (const auto& dependency : node->second->requireSet) queue.push_back(dependency);
+        }
         // check() reports only newly checked modules. The public replacement
         // snapshot must also include errors retained by cached dependencies.
         auto complete = p.frontend->getCheckResult(name, true);
@@ -184,27 +240,12 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_check(const char* name, double seconds
             if (!first) json += ','; first = false;
             json += diagnostic(e);
         }
-        // Replacement coverage includes cached dependency diagnostics, even when now empty.
-        std::set<std::string> reachable;
-        std::vector<std::string> queue{name};
-        while (!queue.empty()) {
-            auto current = queue.back(); queue.pop_back();
-            if (!reachable.insert(current).second) continue;
-            auto node = p.frontend->sourceNodes.find(current);
-            auto module = p.frontend->moduleResolver.getModule(current);
-            if (module && module->cancelled) throw std::runtime_error("Module check was cancelled");
-            if (module && module->timeout) { project.reset(); return std::string("{\"status\":\"deadline\"}"); }
-            if (node != p.frontend->sourceNodes.end()) for (const auto& dependency : node->second->requireSet) queue.push_back(dependency);
-        }
         json += "],\"modules\":["; first = true;
         for (const auto& module : reachable) {
             if (!p.files.sources.count(module)) continue;
             if (!first) json += ','; first = false; json += quote(module);
         }
-        // Upstream exposes only diagnostic text here, which user error() can imitate.
-        bool ambiguousMemoryError = false;
-        for (const auto& e : r.errors) if (auto runtime = Luau::get<Luau::UserDefinedTypeFunctionError>(e))
-            if (runtime->message.find("not enough memory") != std::string::npos) ambiguousMemoryError = true;
+        bool ambiguousMemoryError = mayBeOutOfMemory(r.errors);
         json += "],\"nativeCheckingMs\":" + std::to_string(checkingMs) + ",\"nativeEncodingMs\":" + std::to_string(emscripten_get_now() - encodingStart) + "}";
         if (ambiguousMemoryError) { json.replace(json.find("\"ok\""), 4, "\"error\""); project.reset(); }
         return json;
@@ -216,20 +257,66 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_query(const char* name, int line, int 
         auto module = p.frontend->moduleResolver.getModule(name);
         auto source = p.frontend->getSourceModule(name);
         if (!module || !source || p.frontend->isDirty(name)) throw std::runtime_error("Module requires check before query");
-        auto ty = Luau::findTypeAtPosition(*module, *source, Luau::Position(line, column));
-        if (!ty) if (auto binding = Luau::findBindingAtPosition(*module, *source, Luau::Position(line, column))) ty = binding->typeId;
-        if (!ty) return std::string("{\"status\":\"ok\",\"type\":null}");
-        Luau::ToStringOptions options; options.maxTypeLength = maxLength; options.maxTableLength = 0;
-        auto detailed = Luau::toStringDetailed(*ty, options);
-        auto text = std::move(detailed.name);
-        bool truncated = detailed.truncated || text.size() > size_t(maxLength);
-        if (text.size() > size_t(maxLength)) {
-            size_t boundary = maxLength;
-            // A byte limit must not split a UTF-8 code point in the JSON result.
-            while (boundary > 0 && (static_cast<unsigned char>(text[boundary]) & 0xc0) == 0x80) --boundary;
-            text.resize(boundary);
-        }
-        return "{\"status\":\"ok\",\"type\":" + quote(text) + ",\"truncated\":" + (truncated ? "true}" : "false}");
+        return selectedTypeText(*module, *source, line, column, maxLength);
+    });
+}
+EMSCRIPTEN_KEEPALIVE const char* analysis_unit_source(const char* name, const char* moduleName, const std::uint8_t* ast, unsigned size) {
+    return guard([&] {
+        get().units.setSource(name, SparkdownAnalysis::decodeUnitAst(ast, size, moduleName));
+        return std::string("{\"status\":\"ok\"}");
+    });
+}
+EMSCRIPTEN_KEEPALIVE const char* analysis_unit_context(const char* name, int mode, const char* prelude) {
+    return guard([&] {
+        get().units.setContext(name, Luau::Mode(mode), prelude);
+        return std::string("{\"status\":\"ok\"}");
+    });
+}
+EMSCRIPTEN_KEEPALIVE const char* analysis_unit_remove(const char* name) {
+    return guard([&] {
+        get().units.remove(name);
+        return std::string("{\"status\":\"ok\"}");
+    });
+}
+EMSCRIPTEN_KEEPALIVE const char* analysis_program_names(const char* lines) {
+    return guard([&] {
+        std::set<std::string> names;
+        std::istringstream input(lines);
+        for (std::string name; std::getline(input, name);) if (!name.empty()) names.insert(name);
+        get().units.setProgramNames(std::move(names));
+        return std::string("{\"status\":\"ok\"}");
+    });
+}
+EMSCRIPTEN_KEEPALIVE const char* analysis_check_units(double seconds) {
+    return guard([&] {
+        auto& p = get();
+        size_t parsed = p.frontend->stats.files;
+        double encodingMs = 0;
+        bool outOfMemory = false;
+        std::string lists;
+        double start = emscripten_get_now();
+        size_t count = p.units.check(*p.frontend, *p.sparkdownTypes, seconds, [&](const std::string& name, const Luau::Module& module) {
+            double encodingStart = emscripten_get_now();
+            if (!lists.empty()) lists += ',';
+            lists += "{\"unit\":" + quote(name) + ",\"diagnostics\":[";
+            bool first = true;
+            for (const auto& e : module.errors) { if (!first) lists += ','; first = false; lists += diagnostic(e); }
+            lists += "]}";
+            outOfMemory = outOfMemory || mayBeOutOfMemory(module.errors);
+            encodingMs += emscripten_get_now() - encodingStart;
+        });
+        double totalMs = emscripten_get_now() - start;
+        std::string json = std::string("{\"status\":\"") + (outOfMemory ? "error" : "ok") + "\",\"units\":[" + lists + "],\"checkedUnits\":" + std::to_string(count)
+            + ",\"reusedUnits\":" + std::to_string(p.units.size() - count) + ",\"parsedModules\":" + std::to_string(p.frontend->stats.files - parsed)
+            + ",\"nativeCheckingMs\":" + std::to_string(totalMs - encodingMs) + ",\"nativeEncodingMs\":" + std::to_string(encodingMs) + "}";
+        if (outOfMemory) project.reset();
+        return json;
+    });
+}
+EMSCRIPTEN_KEEPALIVE const char* analysis_query_unit(const char* name, int line, int column, int maxLength) {
+    return guard([&] {
+        const auto& unit = get().units.checked(name);
+        return selectedTypeText(*unit.module, *unit.source, line, column, maxLength);
     });
 }
 EMSCRIPTEN_KEEPALIVE void analysis_dispose() { project.reset(); result.clear(); }

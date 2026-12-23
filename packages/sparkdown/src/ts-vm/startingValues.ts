@@ -4,6 +4,7 @@ import type { InkObject } from "./Object";
 import { VmContext } from "./VmContext";
 import { stdLibMarkerMapName } from "./StdLibMarker";
 import { PartsValue } from "./PartsValue";
+import { silentHost } from "../program/silentHost";
 import { storyTextLiteral, storyTextOfLiteral } from "../program/storyTextLiterals";
 import {
   AbstractValue,
@@ -185,13 +186,7 @@ const scriptUris = (root: ProgramRoot): string[] => {
 };
 
 const listingContext = (host: VmContext["host"]): VmContext =>
-  new VmContext({
-    log: () => {},
-    unixTime: () => host.unixTime(),
-    clock: () => host.clock(),
-    localOffset: (unixTime) => host.localOffset(unixTime),
-    progress: () => {},
-  });
+  new VmContext({ ...silentHost(host), progress: () => {} });
 
 const storeTargetsOf = (story: ProgramStory): Map<string, string[]> => {
   const root = story.root;

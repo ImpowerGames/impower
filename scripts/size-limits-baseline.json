@@ -117,9 +117,6 @@
     "max-lines-per-function": 195,
     "complexity": 57
   },
-  "packages/spark-web-player/src/components/PlayerConsole/PlayerConsole.tsx": {
-    "max-lines-per-function": 110
-  },
   "packages/spark-web-player/src/inspector/DefinitionPreviewController.ts": {
     "complexity": 47
   },

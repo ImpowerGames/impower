@@ -597,6 +597,10 @@ export class Game<T extends M = {}> extends GameSurface {
     }
   }
 
+  toggleConsole(open: boolean): void {
+    this._reporter?.toggledConsole(open);
+  }
+
   log(message: unknown, severity: "info" | "warning" | "error" = "info") {
     this._context.system.log?.(message, severity);
   }

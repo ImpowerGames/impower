@@ -166,6 +166,8 @@ describe("a story statement's reading reports Luau's errors once (I-1515)", () =
     "function f()\nend\nend\nend\nGo.\n",
     "function f()\nend\nuntil true\nGo.\n",
     "function f()\nrepeat\nreturn 1 x y\nend\nuntil true\nend\nGo.\n",
+    "scene start\n  until true\n  Go.\nend\n",
+    "scene start\n  repeat\n    Go.\n  until true\n  until true\nend\n",
   ];
 
   for (const text of [
