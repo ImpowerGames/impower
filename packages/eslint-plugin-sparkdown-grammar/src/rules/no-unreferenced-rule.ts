@@ -1,23 +1,11 @@
-// Rule: every repository rule must be reachable from the grammar's
-// top-level `patterns:` through `include: "#Name"` references (GRAMMAR.md
-// §7). A rule nothing reaches never matches, but still reads as live to
-// the next author and inflates every count the other rules report. A rule
-// included only by other unreachable rules is unreachable too.
-//
-// A rule that TypeScript reads by name without the parser ever producing
-// it (for example a pattern compiled straight from
-// `GRAMMAR_DEFINITION.repository`) is exempt when the comment block
-// directly above its key carries `# referenced-from: <file>`; that rule's
-// own includes then count as reachable as well.
-//
-// This walk is the same as the `grammarReachability` test in
-// packages/sparkdown/src/tests/compiler/: its known-unreachable list and
-// this rule's baseline name the same rules.
-
 import { BASELINE_NOTE, defineBaselinedRule, type Finding } from "../utils/baseline.ts";
 import {
   findPair,
+  getStringValue,
   isMapping,
+  isScalar,
+  scalarKey,
+  type YAMLMapping,
 } from "../utils/yaml-ast.ts";
 import {
   getGrammarIndex,
@@ -26,6 +14,31 @@ import {
 } from "../utils/grammar-index.ts";
 
 export const REFERENCED_FROM = "referenced-from:";
+
+function reachedFrom(
+  mapping: YAMLMapping,
+  rules: ReturnType<typeof getGrammarIndex>["grammar"]["rules"],
+): string[] {
+  const own = includesUnder(mapping);
+  const variantOf = getStringValue(mapping, "variantOf")?.value;
+  if (!variantOf) return own;
+  const replaced = new Map<string, string>();
+  const replace = findPair(mapping, "replace");
+  if (replace && isMapping(replace.value)) {
+    for (const pair of replace.value.pairs) {
+      const from = scalarKey(pair);
+      if (from && isScalar(pair.value) && typeof pair.value.value === "string") {
+        replaced.set(from, pair.value.value);
+      }
+    }
+  }
+  const original = rules.get(variantOf);
+  const inherited =
+    original && isMapping(original.value)
+      ? includesUnder(original.value).map((name) => replaced.get(name) ?? name)
+      : [];
+  return [...own, ...inherited];
+}
 
 const { rule, find } = defineBaselinedRule(
   {
@@ -42,11 +55,19 @@ const { rule, find } = defineBaselinedRule(
     const index = getGrammarIndex(context);
     if (!index.root) return [];
     const queue: string[] = [];
-    const patterns = findPair(index.root, "patterns");
-    if (patterns) queue.push(...includesUnder(patterns.value));
-    for (const [name, pair] of index.rules) {
-      if (markedComment(index, [pair.loc.start.line], REFERENCED_FROM)) {
-        queue.push(name);
+    for (const document of index.grammar.documents) {
+      if (!document.root) continue;
+      const patterns = findPair(document.root, "patterns");
+      if (patterns) queue.push(...includesUnder(patterns.value));
+      const luauFile = findPair(document.root, "luauFile");
+      if (luauFile && isMapping(luauFile.value)) {
+        const root = getStringValue(luauFile.value, "rule");
+        if (root) queue.push(root.value);
+      }
+      for (const [name, pair] of document.rules) {
+        if (markedComment(document, [pair.loc.start.line], REFERENCED_FROM)) {
+          queue.push(name);
+        }
       }
     }
     const reached = new Set<string>();
@@ -54,8 +75,8 @@ const { rule, find } = defineBaselinedRule(
       const name = queue.pop()!;
       if (reached.has(name)) continue;
       reached.add(name);
-      const pair = index.rules.get(name);
-      if (pair && isMapping(pair.value)) queue.push(...includesUnder(pair.value));
+      const pair = index.grammar.rules.get(name);
+      if (pair && isMapping(pair.value)) queue.push(...reachedFrom(pair.value, index.grammar.rules));
     }
     const findings: Finding[] = [];
     for (const [name, pair] of index.rules) {

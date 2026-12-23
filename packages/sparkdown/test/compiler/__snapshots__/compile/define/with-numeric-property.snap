@@ -1,0 +1,30 @@
+{
+  "content": [
+    {
+      "type": "Weave",
+      "content": [
+        {
+          "type": "VariableAssignment",
+          "name": "$character_companion",
+          "struct": {
+            "type": "StructDefinition",
+            "name": "companion",
+            "kind": "character",
+            "parent": null,
+            "props": [
+              {
+                "type": "StructPropertyDefinition",
+                "name": "trust",
+                "expression": {
+                  "type": "NumberExpression",
+                  "value": 0,
+                  "subtype": "int"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

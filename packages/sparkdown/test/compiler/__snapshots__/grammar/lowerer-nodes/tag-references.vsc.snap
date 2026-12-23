@@ -1,0 +1,67 @@
+text.source.sparkdown [0..87]
+ ├─ keyword.control.scene.sd [0..5]: "scene"
+ ├─ punctuation.whitespace.required.sd [5..6]: " "
+ ├─ keyword.control.section.sd [6..11]: "start"
+ ├─ Newline [11..12]: "\n"
+ ├─ comment.line.sd [12..82]
+ │   └─ entity.tag.sd [12..82]
+ │       ├─ punctuation.whitespace.required.sd [12..14]: "  "
+ │       └─ comment.line.sd [14..82]
+ │           └─ entity.tag.sd [14..82]
+ │               ├─ punctuation.definition.comment.sd [14..15]
+ │               │   └─ comment.line.sd [14..15]
+ │               │       └─ entity.tag.begin.sd [14..15]: "#"
+ │               └─ punctuation.definition.comment.content.sd [15..82]
+ │                   ├─ punctuation.definition.comment.content.sd [15..16]: " "
+ │                   ├─ meta.template.expression.luau [16..24]
+ │                   │   ├─ punctuation.definition.template-expression.begin.sd [16..17]: "{"
+ │                   │   ├─ meta.embedded.line.luau [17..23]
+ │                   │   │   └─ variable.other.readwrite.luau [17..23]: "amount"
+ │                   │   └─ punctuation.definition.template-expression.end.sd [23..24]: "}"
+ │                   ├─ punctuation.definition.comment.content.sd [24..25]: " "
+ │                   ├─ meta.template.expression.luau [25..35]
+ │                   │   ├─ punctuation.definition.template-expression.begin.sd [25..26]: "{"
+ │                   │   ├─ meta.embedded.line.luau [26..34]
+ │                   │   │   ├─ punctuation.whitespace.extra.sd [26..27]: " "
+ │                   │   │   ├─ variable.other.readwrite.luau [27..33]: "amount"
+ │                   │   │   └─ punctuation.whitespace.extra.sd [33..34]: " "
+ │                   │   └─ punctuation.definition.template-expression.end.sd [34..35]: "}"
+ │                   ├─ punctuation.definition.comment.content.sd [35..36]: " "
+ │                   ├─ meta.template.expression.luau [36..48]
+ │                   │   ├─ punctuation.definition.template-expression.begin.sd [36..37]: "{"
+ │                   │   ├─ meta.embedded.line.luau [37..47]
+ │                   │   │   ├─ variable.other.readwrite.luau [37..43]: "amount"
+ │                   │   │   ├─ punctuation.whitespace.optional.sd [43..44]: " "
+ │                   │   │   ├─ keyword.operator.arithmetic.luau [44..45]: "+"
+ │                   │   │   ├─ punctuation.whitespace.optional.sd [45..46]: " "
+ │                   │   │   └─ constant.numeric.decimal.luau [46..47]: "1"
+ │                   │   └─ punctuation.definition.template-expression.end.sd [47..48]: "}"
+ │                   ├─ punctuation.definition.comment.content.sd [48..49]: " "
+ │                   ├─ meta.template.expression.luau [49..63]
+ │                   │   ├─ punctuation.definition.template-expression.begin.sd [49..50]: "{"
+ │                   │   ├─ meta.embedded.line.luau [50..62]
+ │                   │   │   ├─ variable.other.readwrite.luau [50..56]: "amount"
+ │                   │   │   ├─ meta.template.expression.accessor.sd [56..57]: "."
+ │                   │   │   └─ variable.other.property.luau [57..62]: "value"
+ │                   │   └─ punctuation.definition.template-expression.end.sd [62..63]: "}"
+ │                   ├─ punctuation.definition.comment.content.sd [63..64]: " "
+ │                   ├─ meta.template.expression.luau [64..75]
+ │                   │   ├─ punctuation.definition.template-expression.begin.sd [64..65]: "{"
+ │                   │   ├─ meta.embedded.line.luau [65..74]
+ │                   │   │   ├─ variable.other.readwrite.luau [65..71]: "amount"
+ │                   │   │   ├─ punctuation.definition.template-expression.begin.sd [71..72]: "["
+ │                   │   │   ├─ constant.numeric.decimal.luau [72..73]: "1"
+ │                   │   │   └─ punctuation.definition.template-expression.end.sd [73..74]: "]"
+ │                   │   └─ punctuation.definition.template-expression.end.sd [74..75]: "}"
+ │                   ├─ punctuation.definition.comment.content.sd [75..76]: " "
+ │                   └─ meta.template.expression.luau [76..82]
+ │                       ├─ punctuation.definition.template-expression.begin.sd [76..77]: "{"
+ │                       ├─ meta.embedded.line.luau [77..81]
+ │                       │   ├─ entity.name.function.luau [77..79]: "fn"
+ │                       │   └─ meta.parameter.luau [79..81]
+ │                       │       ├─ punctuation.definition.template-expression.begin.sd [79..80]: "("
+ │                       │       └─ punctuation.definition.template-expression.end.sd [80..81]: ")"
+ │                       └─ punctuation.definition.template-expression.end.sd [81..82]: "}"
+ ├─ Newline [82..83]: "\n"
+ ├─ keyword.control.end.luau [83..86]: "end"
+ └─ Newline [86..87]: "\n"

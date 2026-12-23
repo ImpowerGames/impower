@@ -1,1 +1,0 @@
-& log(`reset companion {key} ({v.name})`)

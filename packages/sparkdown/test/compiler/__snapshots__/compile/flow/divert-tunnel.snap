@@ -1,0 +1,30 @@
+{
+  "content": [
+    {
+      "type": "Knot",
+      "name": "start",
+      "args": [],
+      "isFunction": false
+    }
+  ]
+}
+
+{
+  "content": [
+    {
+      "type": "Weave",
+      "content": [
+        {
+          "type": "Divert",
+          "path": [
+            "Foo"
+          ],
+          "isTunnel": true,
+          "isThread": false
+        }
+      ]
+    }
+  ]
+}
+
+{}

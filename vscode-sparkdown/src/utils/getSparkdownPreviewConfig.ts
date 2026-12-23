@@ -16,17 +16,11 @@ export const getSparkdownPreviewConfig = (
     "sparkdown.screenplay",
     uri,
   );
-  const editorConfig = vscode.workspace.getConfiguration(
-    "sparkdown.editor",
-    uri,
-  );
   return {
     game_preview_synchronized_with_cursor:
       gameConfig["previewSynchronizedWithCursor"],
     screenplay_preview_synchronized_with_cursor:
       screenplayConfig["previewSynchronizedWithCursor"],
-    screenplay_preview_theme: screenplayConfig["previewTheme"],
-    screenplay_preview_texture: screenplayConfig["previewTexture"],
     screenplay_print_headings_bold:
       screenplayConfig["formatting"].printHeadingsBold,
     screenplay_print_function_identifiers:
@@ -56,7 +50,5 @@ export const getSparkdownPreviewConfig = (
       screenplayConfig["pdf"].bookmarks.printBookmarks,
     screenplay_print_bookmarks_for_invisible_headings:
       screenplayConfig["pdf"].bookmarks.printBookmarksForInvisibleHeadings,
-    editor_newline_helper: editorConfig["newlineHelper"],
-    editor_refresh_stats_on_save: editorConfig["refreshStatsOnSave"],
   };
 };

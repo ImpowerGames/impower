@@ -1,7 +1,7 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { ResponseMessage } from "@impower/jsonrpc/src/common/types/ResponseMessage";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { GameConfiguration } from "../../types/GameConfiguration";
 
 export type UpdateGameMethod = typeof UpdateGameMessage.method;

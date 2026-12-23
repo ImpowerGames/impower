@@ -4,8 +4,7 @@
   "type": "module",
   "dependencies": {
     "@impower/spark-editor-protocol": "file:../../../packages/spark-editor-protocol",
-    "@impower/sparkdown-document-views": "file:../../../packages/sparkdown-document-views",
-    "@impower/sparkle-screen-preview": "file:../../../packages/sparkle-screen-preview"
+    "@impower/sparkdown-document-views": "file:../../../packages/sparkdown-document-views"
   },
   "scripts": {
     "build": "node ./esbuild.js",

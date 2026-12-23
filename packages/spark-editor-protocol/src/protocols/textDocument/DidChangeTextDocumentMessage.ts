@@ -5,7 +5,11 @@ import { MessageProtocolNotificationType } from "../MessageProtocolNotificationT
 export type DidChangeTextDocumentMethod =
   typeof DidChangeTextDocumentMessage.method;
 
-export type DidChangeTextDocumentParams = LSP.DidChangeTextDocumentParams;
+export type DidChangeTextDocumentParams = LSP.DidChangeTextDocumentParams & {
+  changedAt?: number;
+  acceptsCompletion?: boolean;
+  selection?: { selectedRange: LSP.Range; userEvent?: boolean };
+};
 
 export class DidChangeTextDocumentMessage {
   static readonly method = "textDocument/didChange";

@@ -1,9 +1,0 @@
-+ [Go > there] You go > there.
-HERO: {a > b} and [[cg > x]].
-HERO: It goes -> knot
-HERO (cheerful) >: Hi.
-style list with
-  > list > item {
-    display = flex
-  }
-end

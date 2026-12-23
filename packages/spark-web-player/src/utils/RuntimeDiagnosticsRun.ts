@@ -1,35 +1,24 @@
-import type { RuntimeDiagnosticsParams } from "@impower/spark-editor-protocol/src/protocols/workspace/RuntimeDiagnosticsMessage";
+import type { RuntimeDiagnosticsParams, RuntimeMorphBake } from "@impower/spark-editor-protocol/src/protocols/workspace/RuntimeDiagnosticsMessage";
 import type { Diagnostic } from "@impower/spark-editor-protocol/src/types";
 import { ErrorType } from "@impower/spark-engine/src/game/core/enums/ErrorType";
-import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
+import type { SimulationError } from "@impower/sparkdown/src/route";
+import { changeLookName } from "@impower/sparkdown/src/morph/diagnostics";
+import type { MorphArtifact, MorphRef } from "@impower/sparkdown/src/morph/types";
 import type { IdentifiableProgram } from "./programIdentity";
 
-/** A place as a diagnostic can hold it. A statement's recorded location can
- *  start a character before its line, and a position is never negative. */
 const position = (p: { line: number; character: number }) => ({
   line: Math.max(0, p.line),
   character: Math.max(0, p.character),
 });
-/**
- * The runtime errors and warnings one run has raised: PLAY, or the preview at
- * one position with the route replayed to it. Each is kept once however
- * often the run raises it at the same place, and only errors and warnings
- * are kept, since information is not a problem in the script.
- */
 export class RuntimeDiagnosticsRun {
   protected _errors = new Map<string, SimulationError>();
+  protected _changeBakes = new Map<string, RuntimeMorphBake>();
 
   constructor(
-    /** The program the run was built from. */
     readonly program: IdentifiableProgram,
-    /** What reports the run's errors as they are raised; a report from
-     *  anything else belongs to another run. */
     readonly owner: unknown,
   ) {}
 
-  /** Keep `error`, answering whether the run had not raised it before. Its
-   *  place is kept as it is published, so two reports of one problem that
-   *  differ only where a place is out of range are one diagnostic. */
   add(error: SimulationError): boolean {
     if (
       (error.type !== ErrorType.Error && error.type !== ErrorType.Warning) ||
@@ -57,7 +46,39 @@ export class RuntimeDiagnosticsRun {
     return true;
   }
 
-  /** The run's errors as the editor's diagnostics. */
+  addChangeBake(ref: MorphRef, artifact: MorphArtifact): boolean {
+    const bake: RuntimeMorphBake = {
+      image: ref.image,
+      ...(ref.layered ? { layered: true as const } : {}),
+      ...(ref.source === undefined ? {} : { source: ref.source }),
+      variant: changeLookName(ref),
+      diagnostics: artifact.diagnostics.map(({ code, severity, message, morphs, layer, path }) => ({
+        code,
+        severity,
+        message,
+        morphs,
+        ...(layer === undefined ? {} : { layer }),
+        ...(path === undefined ? {} : { path }),
+      })),
+    };
+    const key = JSON.stringify([ref.image, ref.key]);
+    const previous = this._changeBakes.get(key);
+    if (previous && JSON.stringify(previous) === JSON.stringify(bake)) {
+      return false;
+    }
+    if (!previous && bake.diagnostics.length === 0) {
+      return false;
+    }
+    this._changeBakes.set(key, bake);
+    return true;
+  }
+
+  keepChangeBakes(from: RuntimeDiagnosticsRun) {
+    for (const [key, consumer] of from._changeBakes) {
+      this._changeBakes.set(key, consumer);
+    }
+  }
+
   params(): RuntimeDiagnosticsParams {
     const diagnostics: Record<string, Diagnostic[]> = {};
     for (const { message, type, location } of this._errors.values()) {
@@ -74,6 +95,7 @@ export class RuntimeDiagnosticsRun {
         scripts: { ...this.program.scripts },
       },
       diagnostics,
+      ...(this._changeBakes.size > 0 ? { morphBakes: [...this._changeBakes.values()] } : {}),
     };
   }
 }

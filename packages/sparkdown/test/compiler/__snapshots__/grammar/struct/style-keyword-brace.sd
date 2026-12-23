@@ -1,0 +1,11 @@
+define style.panel as base {
+  text_color = "white"
+  corner = "8px"
+  background_color = "rgb(0 0 0 / 40%)"
+  (> text) { text_size = "24px" }
+  (@hovered) { opacity = 0.5 }
+}
+
+define style.blue { text_color = "white", corner = "8px" }
+
+define style.empty {}

@@ -12,7 +12,11 @@ import {
   ScreenplayTokenType,
 } from "../types/ScreenplayTokenType";
 import { TextOptions } from "../types/TextOptions";
+import { markAlternativeRows } from "../utils/alternativeMarks";
+import { isHiddenIdentifier } from "../utils/isHiddenIdentifier";
 import { styleText } from "../utils/styleText";
+import { sliceParts, styledLength, textParts } from "../utils/styledParts";
+import { joinParts, plainText, type PrintedPart } from "../../../sparkdown/src/display/storyParts";
 
 export default class ScreenplayTypesetter {
   getInfo(spans: DocumentSpan[]) {
@@ -41,13 +45,16 @@ export default class ScreenplayTypesetter {
     tokens: ScreenplayToken[],
     config?: ScreenplayConfig,
     profile?: PrintProfile,
+    scenesBefore = 0,
   ): DocumentSpan[] {
     let spans: DocumentSpan[] = [];
     const metadata: Record<string, PageLine[]> = {};
     const metadataTags = Object.keys(PAGE_POSITIONS);
-    let sceneIndex = 0;
+    let sceneIndex = scenesBefore;
 
-    for (const t of tokens) {
+    for (const token of tokens) {
+      const t =
+        token.styled != null ? { ...token, text: token.styled } : token;
       if (metadataTags.includes(t.tag)) {
         const position = PAGE_POSITIONS[t.tag as MetadataTokenType];
         const align = PAGE_ALIGNMENTS[position];
@@ -57,6 +64,9 @@ export default class ScreenplayTypesetter {
           profile,
           { prefix: t.prefix, suffix: t.suffix },
           { align },
+          { source: t.source },
+          t.at,
+          t.alternative,
         );
       } else if (t.tag === "page_break") {
         const prevSpan = spans.at(-1);
@@ -66,9 +76,12 @@ export default class ScreenplayTypesetter {
       } else if (t.tag === "separator") {
         const prevSpan = spans.at(-1);
         if (prevSpan && prevSpan.tag !== "separator") {
-          spans.push({ tag: t.tag });
+          spans.push({ tag: t.tag, from: t.from });
         }
       } else if (t.tag === "function") {
+        if (isHiddenIdentifier(t.tag, config)) {
+          continue;
+        }
         const level = 0;
         const lines = this.format(
           t.tag,
@@ -81,7 +94,7 @@ export default class ScreenplayTypesetter {
           },
         );
         if (lines.length > 0) {
-          spans.push({ tag: t.tag, lines });
+          spans.push({ tag: t.tag, lines, from: t.from });
         }
       } else if (t.tag === "scene") {
         const level = 0;
@@ -96,7 +109,7 @@ export default class ScreenplayTypesetter {
           },
         );
         if (lines.length > 0) {
-          spans.push({ tag: t.tag, lines });
+          spans.push({ tag: t.tag, lines, from: t.from });
         }
       } else if (t.tag === "branch") {
         const level = 1;
@@ -111,7 +124,7 @@ export default class ScreenplayTypesetter {
           },
         );
         if (lines.length > 0) {
-          spans.push({ tag: t.tag, lines });
+          spans.push({ tag: t.tag, lines, from: t.from });
         }
       } else if (t.tag === "knot") {
         const level = 0;
@@ -150,6 +163,9 @@ export default class ScreenplayTypesetter {
           profile,
           { prefix: t.prefix, suffix: t.suffix },
           undefined,
+          { source: t.source },
+          t.at,
+          t.alternative,
         );
         if (lines.length > 0) {
           spans.push({ tag: t.tag, lines });
@@ -164,10 +180,16 @@ export default class ScreenplayTypesetter {
           profile,
           { prefix: t.prefix, suffix: t.suffix },
           style,
+          { source: t.source },
+          t.at,
+          t.alternative,
         );
-        if (lines.length > 0) {
+        if (lines.length > 0 && t.continued) {
+          spans.push({ tag: t.tag, lines });
+        } else if (lines.length > 0) {
           const scene = t.scene ?? sceneIndex + 1;
           lines[0]!.scene = scene;
+          if (style?.bold) lines[0]!.sceneBold = true;
           spans.push({ tag: t.tag, lines });
           sceneIndex++;
         }
@@ -179,6 +201,9 @@ export default class ScreenplayTypesetter {
           profile,
           { prefix: t.prefix, suffix: t.suffix },
           style,
+          { source: t.source },
+          t.at,
+          t.alternative,
         );
         if (lines.length > 0) {
           spans.push({ tag: t.tag, lines });
@@ -192,7 +217,11 @@ export default class ScreenplayTypesetter {
           undefined,
           {
             canSplitAfter: 3,
+            source: t.source,
+            ...(t.row ? { row: t.row } : {}),
           },
+          t.at,
+          t.alternative,
         );
         if (lines.length > 0) {
           spans.push({ tag: t.tag, lines });
@@ -203,8 +232,9 @@ export default class ScreenplayTypesetter {
         t.tag === "dialogue_content"
       ) {
         const lineOptions: LineOptions | undefined = t.position
-          ? { position: t.position }
+          ? { position: t.position, source: t.source }
           : {
+              source: t.source,
               canSplitAfter:
                 t.tag === "dialogue_content" &&
                 config?.screenplay_print_dialogue_split_across_pages
@@ -219,12 +249,11 @@ export default class ScreenplayTypesetter {
           { prefix: t.prefix, suffix: t.suffix },
           undefined,
           lineOptions,
+          t.at,
+          t.alternative,
         );
         if (lines.length > 0) {
           if (t.position === "l" || t.position === "r") {
-            // Walk back past intervening separators — dual dialogue is
-            // side-by-side, so any blank line between the [<] and [>]
-            // halves shouldn't break the link to the dual span.
             let dualIdx = -1;
             for (let i = spans.length - 1; i >= 0; i--) {
               const s = spans[i]!;
@@ -259,15 +288,26 @@ export default class ScreenplayTypesetter {
               const prevSpan = spans.at(-1);
               if (prevSpan?.tag === "dialogue") {
                 prevSpan.lines.push(...lines);
+              } else if (
+                prevSpan?.tag === "separator" &&
+                spans.at(-2)?.tag === "dialogue"
+              ) {
+                spans.push({ tag: "dialogue", lines });
               }
             }
           }
         }
       } else if (t.tag === "choice") {
-        const lines = this.format(t.tag, t.text, profile, {
-          prefix: t.prefix,
-          suffix: t.suffix,
-        });
+        const lines = this.format(
+          t.tag,
+          t.text,
+          profile,
+          { prefix: t.prefix, suffix: t.suffix },
+          undefined,
+          { source: t.source },
+          t.at,
+          t.alternative,
+        );
         if (lines.length > 0) {
           spans.push({ tag: t.tag, lines });
         }
@@ -286,20 +326,16 @@ export default class ScreenplayTypesetter {
     }
 
     while (spans.at(0)?.tag === "page_break") {
-      // trim away leading page breaks
       spans.shift();
     }
     while (spans.at(-1)?.tag === "page_break") {
-      // trim away trailing page breaks
       spans.pop();
     }
 
     while (spans.at(0)?.tag === "separator") {
-      // trim away leading separators
       spans.shift();
     }
     while (spans.at(-1)?.tag === "separator") {
-      // trim away trailing separators
       spans.pop();
     }
 
@@ -321,41 +357,61 @@ export default class ScreenplayTypesetter {
 
   protected format(
     tag: ScreenplayTokenType,
-    text: string = "",
+    text: string | readonly PrintedPart[] = "",
     profile?: PrintProfile,
     affixOptions: { prefix?: string; suffix?: string } = {},
     textOptions: TextOptions = {},
     lineOptions: LineOptions = {},
+    at?: number[],
+    alternative?: readonly boolean[],
   ): PageLine[] {
-    let affixedText = text;
-    if (affixOptions.prefix) {
-      // Surround prefix with `` so it is printed as is (ignoring style markers).
-      affixedText = "`" + affixOptions.prefix + "`" + affixedText;
+    const lines = this.formatLines(tag, text, profile, affixOptions, textOptions, lineOptions, at);
+    if (alternative?.length) {
+      const markStyle = this.style(tag, " ", textOptions, profile)[0] ?? { text: "" };
+      markAlternativeRows(lines, alternative, markStyle);
     }
-    if (affixOptions.suffix) {
-      // Surround suffix with `` so it is printed as is (ignoring style markers).
-      affixedText += "`" + affixOptions.suffix + "`";
-    }
-    const textLines = affixedText.split(/\r\n|\r|\n/);
+    return lines;
+  }
+
+  protected formatLines(
+    tag: ScreenplayTokenType,
+    text: string | readonly PrintedPart[] = "",
+    profile?: PrintProfile,
+    affixOptions: { prefix?: string; suffix?: string } = {},
+    textOptions: TextOptions = {},
+    lineOptions: LineOptions = {},
+    at?: number[],
+  ): PageLine[] {
+    const affixed = joinParts(
+      textParts(affixOptions.prefix ?? ""),
+      typeof text === "string" ? textParts(text) : text,
+      textParts(affixOptions.suffix ?? ""),
+    );
+    const affixedText = plainText(affixed);
     const pageLines: PageLine[] = [];
-    for (const textLine of textLines) {
-      if (textLine) {
+    let start = 0;
+    for (const lineBreak of [...affixedText.matchAll(/\r\n|\r|\n/g), undefined]) {
+      const end = lineBreak?.index ?? affixedText.length;
+      const textLine = sliceParts(affixed, start, end);
+      if (styledLength(textLine) > 0) {
         pageLines.push(
-          this.line(tag, textLine, profile, textOptions, lineOptions),
+          this.line(tag, textLine, profile, textOptions, lineOptions, at?.slice(start, end)),
         );
       }
+      start = end + (lineBreak?.[0].length ?? 0);
     }
     return pageLines;
   }
 
   protected line(
     tag: ScreenplayTokenType,
-    text: string = "",
+    text: readonly PrintedPart[] = [],
     profile?: PrintProfile,
     textOptions: TextOptions = {},
     lineOptions: LineOptions = {},
+    at?: number[],
   ): PageLine {
-    const styledContent = this.style(tag, text, textOptions, profile);
+    const styledContent = this.style(tag, text, textOptions, profile, at);
     const content = this.consolidateContent(styledContent);
     return {
       tag,
@@ -366,14 +422,16 @@ export default class ScreenplayTypesetter {
 
   protected style(
     tag: ScreenplayTokenType,
-    text: string | undefined,
+    text: string | readonly PrintedPart[] | undefined,
     textOptions: TextOptions = {},
     profile?: PrintProfile,
+    at?: number[],
   ): FormattedText[] {
     if (text == null) {
       return [];
     }
-    if (!text) {
+    const runs = typeof text === "string" ? textParts(text) : text;
+    if (styledLength(runs) === 0) {
       return [{ text: "" }];
     }
     const defaultTextSettings: TextOptions = {};
@@ -387,7 +445,7 @@ export default class ScreenplayTypesetter {
     if (settings?.align) {
       defaultTextSettings.align = settings?.align;
     }
-    return styleText(text, { ...defaultTextSettings, ...textOptions });
+    return styleText(runs, { ...defaultTextSettings, ...textOptions }, at);
   }
 
   protected consolidateContent(content: FormattedText[] | undefined) {
@@ -400,13 +458,14 @@ export default class ScreenplayTypesetter {
           c.bold === prev.bold &&
           c.italic === prev.italic &&
           c.underline === prev.underline &&
+          c.strike === prev.strike &&
           c.align === prev.align &&
           c.color === prev.color &&
           c.highlight === prev.highlight &&
           c.highlightColor === prev.highlightColor
         ) {
-          // Combine consecutive chunks that have the same style.
           prev.text += c.text;
+          if (prev.at && c.at) prev.at.push(...c.at);
         } else {
           consolidatedContent.push(c);
         }

@@ -1,0 +1,5 @@
+scene start
+  @ target:
+    some content
+    more content
+end

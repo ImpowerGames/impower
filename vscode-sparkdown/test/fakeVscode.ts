@@ -1,10 +1,3 @@
-/**
- * A stand-in for the parts of the `vscode` module the completion preview uses,
- * so tests can load the extension's own modules and drive VS Code's events.
- * `vi.mock("vscode", ...)` returns `fakeVscode()`; the test then fires events
- * through `emitters` and inspects `registered` and `commands.executed`.
- */
-
 type Listener<T> = (value: T) => unknown;
 
 export class EventEmitter<T> {
@@ -38,6 +31,9 @@ export class Range {
     readonly start: Position,
     readonly end: Position,
   ) {}
+  isEqual(other: Range) {
+    return this.start.isEqual(other.start) && this.end.isEqual(other.end);
+  }
 }
 
 export class Selection extends Range {
@@ -50,14 +46,15 @@ export class Selection extends Range {
       (anchor.line === active.line && anchor.character <= active.character);
     super(forward ? anchor : active, forward ? active : anchor);
   }
+  get isEmpty() {
+    return this.anchor.isEqual(this.active);
+  }
 }
 
 export class SnippetString {
   constructor(readonly value: string) {}
 }
 
-/** A text document holding `text`, at `uri`, in a workspace folder unless
- *  `outside` is set. */
 export const document = (
   uri: string,
   text: string,
@@ -87,6 +84,9 @@ export const fakeVscode = () => {
   } = { inlineProviders: [] };
   const executed: { command: string; args: unknown[] }[] = [];
   const window = {
+    tabGroups: { activeTabGroup: { activeTab: undefined } },
+    activeColorTheme: { kind: 2 },
+    onDidChangeActiveColorTheme: () => ({ dispose: () => {} }),
     activeTextEditor: undefined as any,
     visibleTextEditors: [] as any[],
     onDidChangeActiveTextEditor: emitters.changeActiveTextEditor.event,
@@ -99,7 +99,7 @@ export const fakeVscode = () => {
     onDidCloseTextDocument: emitters.closeTextDocument.event,
     getWorkspaceFolder: (uri: { outside?: boolean }) =>
       uri.outside ? undefined : { uri },
-    getConfiguration: () => ({ get: () => undefined }),
+    getConfiguration: () => ({ get: (): unknown => undefined }),
   };
   return {
     EventEmitter,
@@ -108,6 +108,7 @@ export const fakeVscode = () => {
     Selection,
     SnippetString,
     TextEditorSelectionChangeKind: { Keyboard: 1, Mouse: 2, Command: 3 },
+    ColorThemeKind: { Light: 1, Dark: 2, HighContrast: 3, HighContrastLight: 4 },
     EndOfLine: { LF: 1, CRLF: 2 },
     languages: {
       registerInlineCompletionItemProvider: (
@@ -133,7 +134,6 @@ export const fakeVscode = () => {
 
 export type FakeVscode = ReturnType<typeof fakeVscode>;
 
-/** An editor showing `doc` with `selections`, the first being the primary. */
 export const editor = (doc: FakeDocument, selections: Selection[]) => ({
   document: doc,
   selection: selections[0]!,

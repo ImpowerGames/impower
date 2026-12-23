@@ -1,0 +1,7 @@
+scene start
+  queue
+    | -> A
+    | -> B
+    | -> C
+  end
+end

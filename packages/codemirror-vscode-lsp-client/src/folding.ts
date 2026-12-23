@@ -1,33 +1,30 @@
 import {
   codeFolding,
   foldGutter,
-  foldKeymap,
   foldService,
 } from "@codemirror/language";
 import {
+  ChangeDesc,
   EditorState,
   StateEffect,
   StateField,
-  Text,
   TransactionSpec,
 } from "@codemirror/state";
-import { EditorView, ViewUpdate, keymap } from "@codemirror/view";
+import { EditorView, ViewUpdate } from "@codemirror/view";
 import type * as lsp from "vscode-languageserver-protocol";
+import {
+  cancelBackgroundPull,
+  pullInBackground,
+  scheduleBackgroundPull,
+} from "./backgroundPull";
 import { LSPClient, LSPClientExtension } from "./client";
 import { LSPPlugin } from "./plugin";
 import { coalesceRequest } from "./requestCoalescer";
 
-const CHEVRON_SVG_URL = `url('data:image/svg+xml;utf8,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="black"><path d="M7.97612 10.0719L12.3334 5.7146L12.9521 6.33332L8.28548 11L7.66676 11L3.0001 6.33332L3.61882 5.7146L7.97612 10.0719Z"/></svg>')`;
-
 const foldingTheme = EditorView.baseTheme({
-  "&light.cm-editor": {
-    "--fold-open-color": "#000000",
-    "--fold-closed-color": "#000000",
-  },
-
-  "&dark.cm-editor": {
-    "--fold-open-color": "#ffffff",
-    "--fold-closed-color": "#ffffff",
+  "&.cm-editor": {
+    "--fold-open-color": "var(--ink)",
+    "--fold-closed-color": "var(--ink)",
   },
   "& .cm-foldGutter": {
     width: "16px",
@@ -39,8 +36,6 @@ const foldingTheme = EditorView.baseTheme({
     height: "1em",
     display: "inline-block",
     backgroundColor: "currentColor",
-    maskImage: CHEVRON_SVG_URL,
-    webkitMaskImage: CHEVRON_SVG_URL,
     maskRepeat: "no-repeat",
     webkitMaskRepeat: "no-repeat",
     maskPosition: "center",
@@ -61,43 +56,29 @@ export interface DocumentFoldingRange {
   kind?: string;
   from: number;
   to: number;
-  collapsedText?: string;
 }
 
 const setFoldingRanges = StateEffect.define<DocumentFoldingRange[]>();
 
+function foldedLineCount(
+  state: EditorState,
+  range: { from: number; to: number },
+): number {
+  return (
+    state.doc.lineAt(range.to).number - state.doc.lineAt(range.from).number
+  );
+}
+
 export function foldingPlaceholderDOM(
   view: EditorView,
   onclick: (this: GlobalEventHandlers, ev: PointerEvent) => any,
-  _prepared: boolean,
+  hiddenLines: number,
 ) {
-  const { ranges } = view.state.field(foldingRangeField);
-  // prepared is usually the placeholder text if default logic is used
-  // but we fetch our specific match from state
-  const match =
-    ranges.find((r) => {
-      try {
-        // We find the range that corresponds to the visible fold location
-        return (
-          r.from ===
-          view.posAtDOM(
-            view.contentDOM.querySelector(".cm-foldPlaceholder")
-              ?.parentElement || view.contentDOM,
-          )
-        );
-      } catch {
-        return false;
-      }
-    }) ||
-    ranges.find(
-      (r) =>
-        view.state.doc.lineAt(r.from).from ===
-        view.state.doc.lineAt(view.posAtDOM(view.contentDOM)).from,
-    );
-
   const dom = document.createElement("span");
-  dom.textContent = match?.collapsedText || "⋯";
   dom.className = "cm-foldPlaceholder";
+  const count = `${hiddenLines} ${hiddenLines === 1 ? "line" : "lines"}`;
+  dom.title = count;
+  dom.setAttribute("aria-label", `${view.state.phrase("unfold")}: ${count}`);
   dom.onclick = onclick;
   return dom;
 }
@@ -130,97 +111,118 @@ export function setDocumentFoldingRanges(
 
 interface FoldingRangeSet {
   ranges: DocumentFoldingRange[];
-  /** First range starting on each 1-based line number, so the per-line
-   * foldService query is a lookup instead of a scan over every range. */
-  byStartLine: Map<number, DocumentFoldingRange>;
 }
 
-const indexFoldingRanges = (
+const sortFoldingRanges = (
   ranges: DocumentFoldingRange[],
-  doc: Text,
-): FoldingRangeSet => {
-  const byStartLine = new Map<number, DocumentFoldingRange>();
-  for (const range of ranges) {
-    if (range.from < 0 || range.from > doc.length) {
-      continue;
-    }
-    const lineNumber = doc.lineAt(range.from).number;
-    if (!byStartLine.has(lineNumber)) {
-      byStartLine.set(lineNumber, range);
+): DocumentFoldingRange[] => {
+  for (let i = 1; i < ranges.length; i++) {
+    if (ranges[i]!.from < ranges[i - 1]!.from) {
+      return [...ranges].sort((a, b) => a.from - b.from);
     }
   }
-  return { ranges, byStartLine };
+  return ranges;
+};
+
+const mapFoldingRanges = (
+  ranges: readonly DocumentFoldingRange[],
+  changes: ChangeDesc,
+): DocumentFoldingRange[] => {
+  const mapped: DocumentFoldingRange[] = [];
+  for (const range of ranges) {
+    const from = changes.mapPos(range.from);
+    const to = changes.mapPos(range.to);
+    if (from < to) mapped.push({ ...range, from, to });
+  }
+  return mapped;
+};
+
+const findFoldingRange = (
+  ranges: readonly DocumentFoldingRange[],
+  lineFrom: number,
+  lineTo: number,
+): DocumentFoldingRange | null => {
+  let lo = 0;
+  let hi = ranges.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (ranges[mid]!.from < lineFrom) lo = mid + 1;
+    else hi = mid;
+  }
+  const range = ranges[lo];
+  return range && range.from <= lineTo ? range : null;
 };
 
 const foldingRangeField = StateField.define<FoldingRangeSet>({
   create() {
-    return { ranges: [], byStartLine: new Map() };
+    return { ranges: [] };
   },
   update(value, tr) {
     for (let e of tr.effects) {
-      if (e.is(setFoldingRanges)) return indexFoldingRanges(e.value, tr.newDoc);
+      if (e.is(setFoldingRanges)) return { ranges: sortFoldingRanges(e.value) };
     }
 
-    if (tr.docChanged) {
-      const mapped = value.ranges.map((range) => ({
-        ...range,
-        from: tr.changes.mapPos(range.from),
-        to: tr.changes.mapPos(range.to),
-      }));
-      return indexFoldingRanges(mapped, tr.newDoc);
+    if (tr.docChanged && value.ranges.length > 0) {
+      return { ranges: mapFoldingRanges(value.ranges, tr.changes) };
     }
 
     return value;
   },
 });
 
-const foldingRangesService = foldService.of((state, from) => {
-  const { byStartLine } = state.field(foldingRangeField);
-  const range = byStartLine.get(state.doc.lineAt(from).number);
+const foldingRangesService = foldService.of((state, lineStart, lineEnd) => {
+  const { ranges } = state.field(foldingRangeField);
+  const range = findFoldingRange(ranges, lineStart, lineEnd);
   if (range) {
     return { from: range.from, to: range.to };
   }
   return null;
 });
 
+const sameFoldingRanges = (
+  prev: readonly DocumentFoldingRange[],
+  next: readonly DocumentFoldingRange[],
+): boolean => {
+  if (prev.length !== next.length) return false;
+  for (let i = 0; i < prev.length; i++) {
+    const a = prev[i]!;
+    const b = next[i]!;
+    if (
+      a.from !== b.from ||
+      a.to !== b.to ||
+      a.kind !== b.kind
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
+
+const documentFoldingRanges = (
+  state: EditorState,
+): readonly DocumentFoldingRange[] =>
+  state.field(foldingRangeField, false)?.ranges ?? [];
+
 export function convertFromServerFoldingRanges(
   plugin: LSPPlugin,
   ranges: lsp.FoldingRange[],
 ): DocumentFoldingRange[] {
-  const result: DocumentFoldingRange[] = ranges.map(
-    (r): DocumentFoldingRange => {
-      // 1. Get the raw document positions from LSP line/char
-      const rawFrom = plugin.fromPosition(
-        { line: r.startLine, character: r.startCharacter ?? 0 },
-        plugin.syncedDoc,
-      );
-      const rawTo = plugin.fromPosition(
-        { line: r.endLine, character: r.endCharacter ?? 0 },
-        plugin.syncedDoc,
-      );
-
-      // 2. Adjust for CodeMirror's folding expectations:
-      // CodeMirror folding ranges should start at the END of the first line
-      // so that the first line remains visible while the rest is collapsed.
-      const startLine = plugin.syncedDoc.lineAt(rawFrom);
-      const endLine = plugin.syncedDoc.lineAt(rawTo);
-
-      // Use the end of the start line as the 'from' and end of the final line as 'to'
-      const adjustedFrom = startLine.to;
-      const adjustedTo = endLine.to;
-
-      return {
+  const doc = plugin.syncedDoc;
+  const lineEnd = (line: number) =>
+    doc.line(Math.min(Math.max(line + 1, 1), doc.lines)).to;
+  const result: DocumentFoldingRange[] = [];
+  for (const r of ranges) {
+    const from = lineEnd(r.startLine);
+    const to = lineEnd(r.endLine);
+    if (from < to) {
+      result.push({
         kind: r.kind,
-        from: adjustedFrom,
-        to: adjustedTo,
-        collapsedText: r.collapsedText,
-      };
-    },
-  );
-
-  return result
-    .filter(({ from, to }) => from != null && to != null && from < to)
-    .sort((a, b) => a.from - b.from);
+        from,
+        to,
+      });
+    }
+  }
+  return sortFoldingRanges(result);
 }
 
 export async function updateDocumentFoldingRanges(
@@ -234,6 +236,7 @@ export async function updateDocumentFoldingRanges(
     if (!view) return;
     const plugin = LSPPlugin.get(view);
     if (!plugin) return;
+    const version = file.version;
     const result = await plugin.client.request<
       lsp.FoldingRangeParams,
       lsp.FoldingRange[] | null,
@@ -241,26 +244,38 @@ export async function updateDocumentFoldingRanges(
     >("textDocument/foldingRange", {
       textDocument: { uri },
     });
-    const foldables = convertFromServerFoldingRanges(plugin, result!);
+    if (client.workspace.getFile(uri)?.version !== version) return;
+    if (LSPPlugin.get(view) !== plugin) return;
+    let foldables = convertFromServerFoldingRanges(plugin, result ?? []);
+    const unsynced = plugin.unsyncedChanges;
+    if (!unsynced.empty) {
+      foldables = mapFoldingRanges(foldables, unsynced);
+    }
+    if (sameFoldingRanges(documentFoldingRanges(view.state), foldables)) return;
     view.dispatch(setDocumentFoldingRanges(view.state, foldables));
   });
 }
 
-export function serverFolding(): LSPClientExtension {
+export interface ServerFoldingOptions {
+  markerDOM?: (open: boolean) => HTMLElement;
+}
+
+export function serverFolding(
+  options: ServerFoldingOptions = {},
+): LSPClientExtension {
   return {
     clientCapabilities: {
       textDocument: {
-        foldingRange: {
-          foldingRange: {
-            collapsedText: true,
-          },
-        },
+        foldingRange: {},
       },
     },
     requestHandlers: {
       "workspace/foldingRange/refresh": (client): null => {
         for (const file of client.workspace.files) {
-          updateDocumentFoldingRanges(client, file.uri);
+          cancelBackgroundPull(client, file.uri, "foldingRange");
+          pullInBackground(client, file.uri, () =>
+            updateDocumentFoldingRanges(client, file.uri),
+          );
         }
         return null;
       },
@@ -270,19 +285,29 @@ export function serverFolding(): LSPClientExtension {
         client,
         params: lsp.DidOpenTextDocumentParams,
       ) => {
-        updateDocumentFoldingRanges(client, params.textDocument.uri);
+        cancelBackgroundPull(client, params.textDocument.uri, "foldingRange");
+        pullInBackground(client, params.textDocument.uri, () =>
+          updateDocumentFoldingRanges(client, params.textDocument.uri),
+        );
       },
       "textDocument/didChange": (
         client,
         params: lsp.DidChangeTextDocumentParams,
       ) => {
-        updateDocumentFoldingRanges(client, params.textDocument.uri);
+        scheduleBackgroundPull(
+          client,
+          params.textDocument.uri,
+          "foldingRange",
+          () => updateDocumentFoldingRanges(client, params.textDocument.uri),
+        );
       },
       "textDocument/publishDiagnostics": (
         client,
         params: lsp.PublishDiagnosticsParams,
       ) => {
-        updateDocumentFoldingRanges(client, params.uri);
+        scheduleBackgroundPull(client, params.uri, "foldingRange", () =>
+          updateDocumentFoldingRanges(client, params.uri),
+        );
       },
     },
     editorExtension: [
@@ -291,13 +316,13 @@ export function serverFolding(): LSPClientExtension {
       foldingRangesService,
       codeFolding({
         placeholderText: "⋯",
+        preparePlaceholder: foldedLineCount,
         placeholderDOM: foldingPlaceholderDOM,
       }),
       foldGutter({
-        markerDOM: foldingMarkerDOM,
+        markerDOM: options.markerDOM ?? foldingMarkerDOM,
         foldingChanged,
       }),
-      keymap.of([...foldKeymap]),
     ],
   };
 }

@@ -1,14 +1,4 @@
-import { isExplicitRuleName } from "../../utils/explicitRuleNames";
-// Luau functions as values: a function expression lowers to a function of
-// its own (a `Function` flow nested in the enclosing function, or hoisted
-// when there is none) and a closure value that names it with the enclosing
-// variables it captures. The named function statements in
-// `lowerLuauFunctionDefinition.ts` build theirs with the same helpers.
-//
-// A function's parameters and body come from the converter's AST
-// (`AstExprFunction`); its body is lowered through `lowerStatements`, which
-// walks the body's syntax nodes for the Sparkdown lines among its Luau and
-// takes each Luau statement from the AST.
+import { isExplicitRuleName } from "../../syntax/ruleNames";
 
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
@@ -16,20 +6,19 @@ import { Argument } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Argumen
 import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { DivertTarget } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/DivertTarget";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
-import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
-import {
-  ObjectExpression,
-  ObjectExpressionEntry,
-} from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
+import { ClosureExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ClosureExpression";
 import { VariablePointerExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/VariablePointerExpression";
 import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Function";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import { ErrorType } from "../../../inkjs/engine/Error";
+import { ErrorType } from "../../types/Error";
+import { makeSource } from "../weave/debugMetadata";
 import {
   AstExprCall,
   AstExprFunction,
   AstExprGlobal,
+  AstExprSparkdownConditionalAlternator,
+  AstExprSparkdownSequentialAlternator,
   AstExprLocal,
   AstStatBlock,
   AstStatFor,
@@ -44,31 +33,51 @@ import {
   visitAst,
   type AstLocal,
   type AstNode,
-} from "../../typecheck/Ast";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+} from "../../typecheck/luau/Ast";
+import type { LuauAstUnit, LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
+import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
+import { nodeNameSet } from "../../syntax/ruleNames";
+import {
+  functionBindings,
+  mayAnswerDeclaration,
+  rootDeclarationAnswer,
+  rootFlowAnswer,
+  rootLocalAnswer,
+  rootSlotName,
+  syntheticId,
+  VARARGS_LOCAL_NAME,
+  type FunctionBinding,
+} from "../luau/functionBindings";
+import { reportErasedConstErrors } from "../luau/publishesConst";
+import { Location, Position } from "../../typecheck/luau/Location";
+import { lineIndexFor } from "../../typecheck/bridge/luauDocumentCache";
+import { syntaxErrorEnd } from "../../typecheck/bridge/syntaxErrorRange";
+import { isReadLuau, storyStoreOf } from "../../typecheck/bridge/LuauUnitNodes";
 import type { LowerContext, SiblingSubFlowInfo } from "../context";
 import { lowerStatements } from "../lower";
-import { getFunctionBodyContent } from "../utils/getFunctionBodyContent";
-import { VARARGS_LOCAL_NAME } from "../utils/lowerArguments";
+import { rawContext } from "../memo/recordingContext";
+import { defineMethodReads } from "../define/defineMethods";
+import { alternatorPartsAst, alternatorScopesOf } from "../display/alternators";
 import {
+  documentText,
   enclosingNode,
+  getFunctionBodyContent,
   nodeAfterAttributes,
   offsetAt,
+  rangeOf,
   readBlockAst,
   type LuauSource,
-} from "../utils/luauAst";
-import { syntheticId } from "../utils/documentTag";
-import { followsLineEndingComma } from "../utils/lineContinuation";
-import { statementSource } from "../utils/statementSource";
+} from "../luau/luauAst";
+import { ROOT_IN_BLOCK, ROOT_NONE } from "../../syntax/rootLocals";
+import { followsLineEndingComma } from "../luau/lineContinuation";
+import { statementSource } from "../weave/debugMetadata";
 import {
   closeFunctionBody,
   openFunctionBody,
-} from "../utils/statementShape";
-import { recordCaptureRead } from "./bindings";
+} from "../memo/statementShape";
+import { recordCaptureRead, scopeDeclaredLocals } from "./bindings";
 
-// The nodes of a function definition's content that are its header, not
-// statements of its body.
-export const FUNCTION_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
+const FUNCTION_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "LuauFunctionDeclarationName",
   "LuauFunctionParameters",
   "LuauFunctionReturnType",
@@ -80,8 +89,7 @@ const FUNCTION_NODES: ReadonlySet<string> = nodeNameSet([
   "LuauFunctionDefinition",
 ]);
 
-/** The syntax node of a function expression or statement the AST read. */
-export function functionNode(
+function functionNode(
   func: AstExprFunction,
   source: LuauSource,
   ctx: LowerContext,
@@ -91,32 +99,98 @@ export function functionNode(
   return enclosingNode(source, offsetAt(func.location.begin, ctx), FUNCTION_NODES);
 }
 
-/** A function's named parameters, in order: those it is written with, not `self`. */
 export function parameterNames(func: AstExprFunction): string[] {
   return func.args.map((arg) => arg.name);
 }
 
-/**
- * The AST of a function body's statements, read from the body's syntax
- * nodes, for a function whose header Luau has no syntax for (a `define`'s
- * `name(args) ... end` method), so that only its body is read.
- */
-export function bodyAst(
+export function readBodyAst(
   content: SyntaxNode | null,
   skipNames: ReadonlySet<string>,
   ctx: LowerContext,
-): AstStatBlock | null {
+): { unit: LuauAstUnit } | null {
   const nodes: SyntaxNode[] = [];
   for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
     if (!skipNames.has(child.name)) nodes.push(child);
   }
-  return readBlockAst(nodes, ctx)?.unit.root ?? null;
+  return readBlockAst(nodes, ctx);
 }
 
-/**
- * A function's parameters as the runtime binds them: each named parameter,
- * then the synthetic local that holds `...`'s values when it takes them.
- */
+export function reportBodySyntaxErrors(
+  errors: readonly LuauSyntaxError[],
+  ctx: LowerContext,
+  bodyFrom = 0,
+): void {
+  reportSyntaxErrors(errors.filter((error) => !error.sparkdown && !error.pastChunkEnd), ctx, bodyFrom);
+}
+
+export function reportSyntaxErrors(
+  errors: readonly LuauSyntaxError[],
+  ctx: LowerContext,
+  bodyFrom = 0,
+): void {
+  const diagnostics = ctx.diagnostics;
+  if (!diagnostics) return;
+  const reported = new Set(
+    diagnostics.map((d) => `${d.source?.startLineNumber}:${d.source?.startCharacterNumber} ${d.message}`),
+  );
+  for (const error of errors) {
+    const { begin, end } = error.location;
+    const rangeEnd = syntaxErrorEnd(
+      { line: begin.line, character: begin.column },
+      { line: end.line, character: end.column },
+      error.message,
+      () => lineIndexFor(documentText(ctx), ctx.luauCache).starts.length,
+    );
+    const { from, to } = rangeOf(new Location(begin, new Position(rangeEnd.line, rangeEnd.character)), ctx);
+    if (from < bodyFrom) continue;
+    const source = makeSource(from, to, ctx);
+    const chunkLine = error.location.begin.line - ctx.lineNumber(from);
+    let namesLine = false;
+    const message = withMessageLines(error.message, (line) => {
+      namesLine = true;
+      return line - chunkLine;
+    });
+    const key = `${source.startLineNumber}:${source.startCharacterNumber} ${message}`;
+    if (reported.has(key)) continue;
+    reported.add(key);
+    diagnostics.push({
+      message,
+      severity: ErrorType.Error,
+      source,
+      ...(namesLine ? { messageLinesInChunk: true as const } : {}),
+    });
+  }
+}
+
+export type ReadingErrorScope = "string" | "expression";
+
+function isPropertyName(node: SyntaxNode | null): boolean {
+  for (let n = node; n; n = n.parent) {
+    if (isExplicitRuleName(n.name, "LuauPropertyName")) return true;
+    if (isExplicitRuleName(n.name, "LuauPropertyAccessor")) return false;
+  }
+  return false;
+}
+
+export function reportReadingErrors(
+  errors: readonly LuauSyntaxError[],
+  node: SyntaxNode,
+  ctx: LowerContext,
+  scope: ReadingErrorScope,
+): void {
+  let root = node;
+  while (root.parent) root = root.parent;
+  const read = (from: number, to: number) => ctx.read(from, to);
+  const owned = errors.filter((error) => {
+    if (error.sparkdown || error.pastChunkEnd) return false;
+    if (scope === "string" && !error.ofString) return false;
+    const at = root.resolveInner(offsetAt(error.location.begin, ctx), 1);
+    if (!error.ofString && isPropertyName(at)) return false;
+    return !isReadLuau(at, read) && !storyStoreOf(at, read);
+  });
+  if (owned.length > 0) reportSyntaxErrors(owned, ctx);
+}
+
 export function functionArguments(func: AstExprFunction): Argument[] {
   const args = func.args.map(
     (arg) => new Argument(new Identifier(arg.name), false, false),
@@ -129,8 +203,6 @@ export function functionArguments(func: AstExprFunction): Argument[] {
   return args;
 }
 
-// Visits the statements and expressions under `root` in document order,
-// leaving out types; `enter` returns false to skip a node's children.
 function walk(root: AstNode, enter: (node: AstNode) => boolean): void {
   visitAst(root, {
     visit: (node) =>
@@ -140,39 +212,20 @@ function walk(root: AstNode, enter: (node: AstNode) => boolean): void {
   });
 }
 
-// The name a function statement declares, when it is a plain name rather
-// than a field (`function a.f`) or method (`function a:m`).
-function declaredFunctionName(
-  stat: AstStatFunction | AstStatLocalFunction,
-): string | null {
-  if (stat instanceof AstStatLocalFunction) return stat.name.name;
-  if (stat.name instanceof AstExprGlobal) return stat.name.name;
-  if (stat.name instanceof AstExprLocal) return stat.name.local.name;
-  return null;
-}
-
-// The names the function statements (`function f`, not `local function f`)
-// of a function's body declare, in the blocks inside it too but not in the
-// functions nested in it. The lowerer makes each a local of that function,
-// hoisted to its body (`lowerNestedNamedFunction`), or a subflow when it is
-// variadic (`lowerNestedAsSubFlow`), whether the converter binds the name to
-// a global or to an outer local of the same name; so the name refers to that
-// function's own function in every read inside it.
-function functionStatementNames(body: AstStatBlock): Set<string> {
+function bodyWideDeclarations(body: AstStatBlock): Set<string> {
   const names = new Set<string>();
   walk(body, (node) => {
     if (node instanceof AstExprFunction) return false;
-    if (node instanceof AstStatFunction) {
-      const name = declaredFunctionName(node);
-      if (name) names.add(name);
+    const stat =
+      node instanceof AstStatSparkdownExplicit ? node.statement : node;
+    if (stat instanceof AstStatSparkdownStore) {
+      for (const v of stat.vars) names.add(v.name);
     }
     return true;
   });
   return names;
 }
 
-// The names a declaration statement declares: a `local` or `const`, or a
-// `store`, bare or after `&`.
 function declarationNames(node: AstNode): string[] {
   const stat =
     node instanceof AstStatSparkdownExplicit ? node.statement : node;
@@ -181,8 +234,6 @@ function declarationNames(node: AstNode): string[] {
   return [];
 }
 
-// The locals a node declares: a `local` or `const`'s names, a local
-// function's name, a loop's variables, and a function's parameters.
 function declaredLocals(node: AstNode): readonly AstLocal[] {
   const stat =
     node instanceof AstStatSparkdownExplicit ? node.statement : node;
@@ -196,185 +247,320 @@ function declaredLocals(node: AstNode): readonly AstLocal[] {
   return [];
 }
 
-// The variables a loop declares.
 function loopNames(node: AstNode): string[] {
   if (node instanceof AstStatFor) return [node.variable.name];
   if (node instanceof AstStatForIn) return node.vars.map((v) => v.name);
   return [];
 }
 
-/**
- * The names a function's own scope declares, for `declaredLocalsStack`, so
- * a function nested in it can tell a local of this one from a global: its
- * parameters, and the locals, `store` and `const` declarations, loop
- * variables and named nested functions of its body, in the blocks inside
- * the body too but not inside the functions nested in it. A variadic nested
- * function is no local: it lowers as a subflow that calls reach by path
- * (`lowerNestedAsSubFlow`), and recording its name would have a sibling
- * closure capture a variable that does not exist.
- */
-export function immediateBodyDeclarations(
+function immediateBodyDeclarations(
   params: readonly string[],
   body: AstStatBlock | null,
+  ctx: LowerContext,
 ): Set<string> {
   const out = new Set<string>(params);
   if (!body) return out;
-  walk(body, (node) => {
+  const declares = (node: AstNode): boolean => {
     if (node instanceof AstExprFunction) return false;
-    if (node instanceof AstStatFunction || node instanceof AstStatLocalFunction) {
-      const name = declaredFunctionName(node);
-      if (name && !node.func.vararg) out.add(name);
+    if (node instanceof AstStatLocalFunction) {
+      out.add(node.name.name);
+      return false;
+    }
+    if (node instanceof AstStatFunction) return false;
+    const scopes = alternatorScopesOf(node, ctx);
+    if (scopes) {
+      for (const scope of scopes) for (const part of scope.parts) walk(part, declares);
       return false;
     }
     for (const name of declarationNames(node)) out.add(name);
     for (const name of loopNames(node)) out.add(name);
     return true;
-  });
+  };
+  walk(body, declares);
   return out;
 }
 
-// Heuristic: names matching common stdlib namespaces / globals don't
-// need to be captured. False positives (a user-defined `math` would not
-// be captured) are acceptable since Luau warns against shadowing stdlib
-// names anyway — and a name an enclosing function declares as a local is
-// captured whatever it matches (`isShadowedLocal`).
 const STDLIB_NAMES_FOR_FREE_VAR_SCAN: ReadonlySet<string> = new Set([
-  // Namespaces
   "math", "string", "table", "utf8", "bit32", "os", "vector",
   "coroutine", "debug", "task", "buffer",
   "count", "lang", "plural", "system",
-  // Globals
   "_G", "_VERSION",
-  // Functions
   "assert", "collectgarbage", "error", "gcinfo", "getfenv",
   "getmetatable", "ipairs", "loadstring", "newproxy", "next",
-  "pairs", "pcall", "print", "rawequal", "rawget", "rawset",
+  "pairs", "pcall", "print", "rawequal", "rawget", "rawlen", "rawset",
   "require", "select", "setfenv", "setmetatable", "tonumber",
   "tostring", "type", "typeof", "unpack", "xpcall",
-  // Keywords / control (shouldn't be referenced as values but just in case)
   "true", "false", "nil",
-  // NOTE: `self` is NOT in this set. It's an implicit method receiver
-  // parameter (for colon-form methods) or an ordinary user parameter
-  // — never a stdlib-resolved global. When a nested closure inside a
-  // method body references `self`, it must be captured as an upval
-  // pointing at the outer frame's parameter slot. Treating it as a
-  // stdlib name would block that capture and the inner closure would
-  // see nil at runtime.
 ]);
 
-/**
- * The names a function's body reads from the scopes around it, in the order
- * it first reads them: the function's upvalues, which its closure captures
- * when it is built. A name read in a function nested in the body counts as
- * read by this one, which must capture it for the nested function to
- * capture in turn. A read is bound inside the function, and not captured,
- * when it reads a parameter, a local the body declares at any depth (the
- * converter binds each read to the local it reads, so a same-named local of
- * a nested function or a later block does not bind it), a `store` the body
- * declares, or a name a function statement declares in the function or in a
- * function between it and the read (`functionStatementNames`). A name that
- * is a variadic function of an enclosing scope is reached by path and not
- * captured. Any other name is captured, unless no enclosing function
- * declares it and it is a stdlib name or a global callable (a top-level
- * function, `external`, `store` or `const`): a read of a global the program
- * never declares is captured too.
- */
+interface FreeVarState {
+  bound: Set<string>;
+  locals: Set<AstLocal>;
+  free: string[];
+  seen: Set<string>;
+  rootSeen: Set<string>;
+  into: string[];
+  alternatorScopes: ReadonlyMap<string, AstLocal>[];
+  ctx: LowerContext;
+  rootReads?: RootRead[];
+  unscoped: boolean;
+}
+
+function isShadowedLocal(name: string, ctx: LowerContext): boolean {
+  const stack = ctx.declaredLocalsStack;
+  if (!stack) return false;
+  for (let i = stack.length - 1; i >= 0; i--) {
+    if (stack[i]!.has(name)) return true;
+  }
+  return false;
+}
+
+function recordFreeReadAt(
+  state: FreeVarState,
+  name: string,
+  at: number,
+  readsLocal = false,
+  declared?: string,
+  blockLocal = false,
+): void {
+  if (state.bound.has(name) || state.seen.has(name)) return;
+  if (!state.unscoped) {
+    const shadowed = isShadowedLocal(name, state.ctx);
+    let takenByLocal = false;
+    if (!readsLocal && !shadowed && !state.rootSeen.has(name)) {
+      state.rootSeen.add(name);
+      const answer = declared ?? rootLocalAnswer(name, at, state.ctx);
+      if (answer !== ROOT_IN_BLOCK) state.rootReads?.push({ name, answer });
+      takenByLocal =
+        !!state.rootReads &&
+        ((answer === ROOT_IN_BLOCK &&
+          (blockLocal || (state.ctx.rootLocals?.blockLocal(name, at) ?? false))) ||
+          mayAnswerDeclaration(rootFlowAnswer(name, at, state.ctx, answer)));
+    }
+    if (!shadowed && !readsLocal && !takenByLocal) {
+      if (state.ctx.globalCallableNames?.has(name)) return;
+      if (STDLIB_NAMES_FOR_FREE_VAR_SCAN.has(name)) return;
+    }
+  }
+  state.seen.add(name);
+  state.into.push(name);
+}
+
+function recordFreeLocalRead(
+  state: FreeVarState,
+  local: AstLocal,
+  location: Location,
+): void {
+  if (state.locals.has(local)) return;
+  const at = offsetAt(location.begin, state.ctx);
+  const declaredAt = offsetAt(local.location.begin, state.ctx);
+  const index = rawContext(state.ctx).rootLocals;
+  if (index?.answer(local.name, at) === ROOT_IN_BLOCK) {
+    recordFreeReadAt(state, local.name, at, false, undefined, true);
+    return;
+  }
+  const declared = index?.declared(local.name, declaredAt)
+    ? rootDeclarationAnswer(local.name, declaredAt, state.ctx)
+    : "";
+  if (declared) recordFreeReadAt(state, local.name, at, false, declared);
+  else recordFreeReadAt(state, local.name, at, true);
+}
+
+function localInAlternatorScope(
+  scopes: readonly ReadonlyMap<string, AstLocal>[],
+  name: string,
+): AstLocal | undefined {
+  for (let i = scopes.length - 1; i >= 0; i--) {
+    const local = scopes[i]!.get(name);
+    if (local) return local;
+  }
+  return undefined;
+}
+
+function scanAlternatorFreeVars(
+  state: FreeVarState,
+  node: AstExprSparkdownSequentialAlternator | AstExprSparkdownConditionalAlternator,
+  readNames: (inner: AstNode) => boolean,
+): void {
+  const candidate = node.source.node as SyntaxNode | undefined;
+  if (!candidate) return;
+  const groups = alternatorPartsAst(candidate, documentText(state.ctx)).map((scope) => scope.parts);
+  for (const part of groups.flat()) {
+    walk(part, (inner) => {
+      for (const local of declaredLocals(inner)) state.locals.add(local);
+      return true;
+    });
+  }
+  state.alternatorScopes.push(node.visibleLocals);
+  for (const group of groups) {
+    const armScope = new Map<string, AstLocal>();
+    state.alternatorScopes.push(armScope);
+    for (const part of group) {
+      walk(part, readNames);
+      if (!(part instanceof AstStatBlock)) continue;
+      for (const written of part.body) {
+        const stat = written instanceof AstStatSparkdownExplicit ? written.statement : written;
+        if (stat instanceof AstStatLocal) for (const local of stat.vars) armScope.set(local.name, local);
+        else if (stat instanceof AstStatLocalFunction) armScope.set(stat.name.name, stat.name);
+      }
+    }
+    state.alternatorScopes.pop();
+  }
+  state.alternatorScopes.pop();
+}
+
 export function freeVariables(
   params: readonly string[],
   body: AstStatBlock | null,
   ctx: LowerContext,
+  {
+    rootReads,
+    node,
+    defineReads,
+    unscoped = false,
+  }: {
+    rootReads?: RootRead[];
+    node?: SyntaxNode | null;
+    defineReads?: string[];
+    unscoped?: boolean;
+  } = {},
 ): string[] {
   if (!body) return [];
-  // Names bound inside the function: its parameters, and the `store`s its
-  // body declares, which a read reaches by name.
   const bound = new Set<string>(params);
-  // The names the function statements of the function, and of each function
-  // nested in it that encloses the read being scanned, declare.
-  const functionScopes: ReadonlySet<string>[] = [functionStatementNames(body)];
-  const declaredByFunctionStatement = (name: string) =>
-    functionScopes.some((names) => names.has(name));
-  // The locals the body declares (`local`, `const`, `local function`, loop
-  // variables, parameters), nested functions included.
   const locals = new Set<AstLocal>();
-  walk(body, (node) => {
+  walk(body, (inner) => {
     const stat =
-      node instanceof AstStatSparkdownExplicit ? node.statement : node;
+      inner instanceof AstStatSparkdownExplicit ? inner.statement : inner;
     if (stat instanceof AstStatSparkdownStore) {
       for (const v of stat.vars) bound.add(v.name);
     }
-    for (const local of declaredLocals(node)) locals.add(local);
+    for (const local of declaredLocals(inner)) locals.add(local);
     return true;
   });
-  const isGlobalCallable = (name: string) =>
-    ctx.globalCallableNames?.has(name) ?? false;
-  // Rebound entries (`f = <expr>` over a global/former subflow) are
-  // dispatch metadata only — they must NOT suppress upval capture
-  // decisions; the name resolves like any other reference here.
-  const isSiblingSubFlow = (name: string) => {
-    const stack = ctx.siblingSubFlowNamesStack;
-    if (!stack) return false;
-    for (let i = stack.length - 1; i >= 0; i--) {
-      const entry = stack[i]!.get(name);
-      if (entry !== undefined && !entry.rebound) return true;
-    }
-    return false;
-  };
-  const isShadowedLocal = (name: string) => {
-    const stack = ctx.declaredLocalsStack;
-    if (!stack) return false;
-    for (let i = stack.length - 1; i >= 0; i--) {
-      if (stack[i]!.has(name)) return true;
-    }
-    return false;
-  };
   const free: string[] = [];
-  const seen = new Set<string>();
-  const read = (name: string) => {
-    if (bound.has(name) || seen.has(name)) return;
-    if (declaredByFunctionStatement(name)) return;
-    // A variadic sibling is the innermost binding and wins over a
-    // same-named local of an outer scope (`resolveCallableBinding`).
-    if (isSiblingSubFlow(name)) return;
-    if (!isShadowedLocal(name)) {
-      if (STDLIB_NAMES_FOR_FREE_VAR_SCAN.has(name) || isGlobalCallable(name)) {
-        return;
-      }
-    }
-    seen.add(name);
-    free.push(name);
+  const state: FreeVarState = {
+    bound,
+    locals,
+    free,
+    seen: new Set(),
+    rootSeen: new Set(),
+    into: free,
+    alternatorScopes: [],
+    ctx,
+    rootReads,
+    unscoped,
   };
-  const readNames = (node: AstNode): boolean => {
-    if (node instanceof AstExprGlobal) read(node.name);
-    else if (node instanceof AstExprLocal) {
-      if (!locals.has(node.local)) read(node.local.name);
-    } else if (node instanceof AstExprFunction) {
-      // A nested function's function statements bind its own reads.
-      functionScopes.push(functionStatementNames(node.body));
-      walk(node.body, readNames);
-      functionScopes.pop();
+  const readNames = (inner: AstNode): boolean => {
+    if (inner instanceof AstExprGlobal) {
+      const local = localInAlternatorScope(state.alternatorScopes, inner.name);
+      if (local) recordFreeLocalRead(state, local, inner.location);
+      else recordFreeReadAt(state, inner.name, offsetAt(inner.location.begin, ctx));
+    } else if (
+      inner instanceof AstExprSparkdownSequentialAlternator ||
+      inner instanceof AstExprSparkdownConditionalAlternator
+    ) {
+      scanAlternatorFreeVars(state, inner, readNames);
       return false;
-    } else if (node instanceof AstStatFunction) {
-      // A function statement's plain name is declared, not read
-      // (`function a.f` reads `a`).
-      if (!declaredFunctionName(node)) walk(node.name, readNames);
-      walk(node.func, readNames);
+    } else if (inner instanceof AstExprLocal) {
+      recordFreeLocalRead(state, inner.local, inner.location);
+    } else if (inner instanceof AstStatFunction) {
+      walk(inner.name, readNames);
+      walk(inner.func, readNames);
       return false;
-    } else if (node instanceof AstStatSparkdownStore) {
-      // A `store` declares its names and reads its values.
-      for (const value of node.values) walk(value, readNames);
+    } else if (inner instanceof AstStatSparkdownStore) {
+      for (const value of inner.values) walk(value, readNames);
       return false;
     }
     return true;
   };
   walk(body, readNames);
+  if (node) {
+    const defines = outermostDefines(node);
+    if (defines.length > 0) {
+      const bindsAt = definesBindings(body, ctx);
+      state.into = defineReads ?? free;
+      for (const define of defines) {
+        for (const name of defineMethodReads(define, ctx)) {
+          if (!bindsAt(name, define.from)) recordFreeReadAt(state, name, define.from);
+        }
+      }
+    }
+  }
   return free;
 }
 
-/**
- * Whether a function's body calls `name` by name anywhere, nested functions
- * included: `local function f() ... f() ... end` refers to itself, so the
- * closure captures a live pointer to the local it is assigned to.
- */
+function outermostDefines(node: SyntaxNode): SyntaxNode[] {
+  const out: SyntaxNode[] = [];
+  const cursor = node.cursor();
+  let depth = 0;
+  const next = (): boolean => {
+    while (!cursor.nextSibling()) {
+      if (depth === 0) return false;
+      cursor.parent();
+      depth -= 1;
+      if (depth === 0) return false;
+    }
+    return true;
+  };
+  if (!cursor.firstChild()) return out;
+  depth = 1;
+  for (;;) {
+    if (cursor.name === "LuauDefine") {
+      out.push(cursor.node);
+      if (!next()) break;
+    } else if (cursor.firstChild()) {
+      depth += 1;
+    } else if (!next()) {
+      break;
+    }
+  }
+  return out;
+}
+
+function definesBindings(
+  body: AstStatBlock,
+  ctx: LowerContext,
+): (name: string, at: number) => boolean {
+  const scopes: {
+    from: number;
+    to: number;
+    bindings: readonly FunctionBinding[];
+    names: ReadonlySet<string>;
+  }[] = [
+    {
+      from: -Infinity,
+      to: Infinity,
+      bindings: functionBindings([], body, ctx),
+      names: new Set(),
+    },
+  ];
+  walk(body, (node) => {
+    if (node instanceof AstExprFunction) {
+      scopes.push({
+        from: offsetAt(node.location.begin, ctx),
+        to: offsetAt(node.location.end, ctx),
+        bindings: functionBindings([], node.body, ctx),
+        names: new Set([...(node.self ? [node.self.name] : []), ...parameterNames(node)]),
+      });
+    }
+    return true;
+  });
+  return (name, at) =>
+    scopes.some(
+      (scope) =>
+        scope.from <= at &&
+        at <= scope.to &&
+        (scope.names.has(name) ||
+          scope.bindings.some(
+            (b) =>
+              b.name === name &&
+              b.from <= at &&
+              at >= b.blockFrom &&
+              at <= b.blockTo,
+          )),
+    );
+}
+
 export function bodyReferencesNameAsCall(
   body: AstStatBlock | null,
   name: string,
@@ -398,77 +584,47 @@ export function bodyReferencesNameAsCall(
   return found;
 }
 
-/**
- * The names the statements of `block` declare as locals themselves
- * (`local x`, `local function f`), not those declared inside the blocks
- * within it: what a `repeat` loop's `until` condition sees of its body.
- */
-export function blockLocalNames(block: AstStatBlock): string[] {
-  const names: string[] = [];
-  for (const stat of block.body) {
-    if (stat instanceof AstStatLocal && !stat.isConst) {
-      names.push(...stat.vars.map((v) => v.name));
-    } else if (stat instanceof AstStatLocalFunction && !stat.isConst) {
-      names.push(stat.name.name);
-    }
-  }
-  return names;
-}
-
-// Build the closure-value `ObjectExpression`. The shape is recognized
-// by `CallValueAsFunction`'s closure-aware dispatch in Story.ts:
-//   {
-//     __closure_fn: -> __anon_fn_<syntheticId>,
-//     __closure_upvals: { "0": <upval0>, "1": <upval1>, ... },
-//     __closure_user_arity: <K>,
-//   }
-//
-// Each upval value is a `VariablePointerExpression` — at runtime that
-// emits a `VariablePointerValue` referencing the outer-scope variable.
-// The runtime auto-resolves the pointer's `contextIndex` to the
-// current frame at push time and registers it as an "open upvalue".
-// When the outer frame later pops, `CallStack.Pop` snapshots the
-// current value into `pointer.closedValue`, so the closure keeps
-// working after its lexical parent is gone (Lua semantics).
-//
-// Multiple closures capturing the same outer variable share a single
-// `VariablePointerValue` (dedup happens at auto-resolve time), so
-// mutations made by one closure are visible to the others — both
-// while the parent is alive and after it has closed.
 export function buildClosureExpression(
   synthName: string,
   upvals: string[],
   userArity: number,
+  rootCaptures?: ReadonlyMap<string, RootCapture>,
 ): Expression {
   const fnDivert = new DivertTarget(
     new Divert([new Identifier(synthName)]),
     true,
   );
-  const upvalEntries: ObjectExpressionEntry[] = upvals.map(
-    (name, i) =>
-      new ObjectExpressionEntry(
-        String(i),
-        new VariablePointerExpression(name),
-      ),
+  return new ClosureExpression(
+    fnDivert,
+    upvals.map((name) => new VariablePointerExpression(name, rootCaptures?.get(name))),
+    userArity,
   );
-  const upvalObject = new ObjectExpression(upvalEntries);
-  const arityExpr = new NumberExpression(userArity, "int");
-  return new ObjectExpression([
-    new ObjectExpressionEntry("__closure_fn", fnDivert),
-    new ObjectExpressionEntry("__closure_upvals", upvalObject),
-    new ObjectExpressionEntry("__closure_user_arity", arityExpr),
-  ]);
 }
 
-/**
- * Lowers the body of the function `func` (written at the syntax node `node`)
- * inside the scopes a function opens: a buffer for the functions nested in
- * it, its own locals on the declared-locals stack, a buffer for the
- * `local NAME = nil` declarations its bare nested `function NAME`s hoist,
- * and a frame for its variadic nested functions. Returns the body's objects
- * with the hoisted declarations first and the nested functions last, and
- * passes the shape of the body to `close` once the function is built.
- */
+export interface RootRead {
+  name: string;
+  answer: string;
+}
+
+export type RootCapture = { slot: string } | "global";
+
+export function rootCaptureSlots(
+  reads: readonly RootRead[],
+  upvals: readonly string[],
+  ctx: LowerContext,
+): Map<string, RootCapture> | undefined {
+  if (ctx.functionScopeStack && ctx.functionScopeStack.length > 0) return undefined;
+  const captures = new Map<string, RootCapture>();
+  const captured = new Set(upvals);
+  for (const { name, answer } of reads) {
+    if (!captured.has(name)) continue;
+    const slot = rootSlotName(name, answer, ctx);
+    if (slot) captures.set(name, { slot });
+    else if (answer === ROOT_NONE) captures.set(name, "global");
+  }
+  return captures.size > 0 ? captures : undefined;
+}
+
 export function lowerFunctionBody(
   func: AstExprFunction,
   node: SyntaxNode,
@@ -481,21 +637,22 @@ export function lowerFunctionBody(
   close: (flow: ParsedObject) => void;
 } {
   const content = getFunctionBodyContent(node);
-  const nested: ParsedObject[] = [];
-  ctx.functionScopeStack?.push(nested);
-  ctx.declaredLocalsStack?.push(
-    immediateBodyDeclarations(parameterNames(func), func.body),
+  const {
+    result: { shape, body },
+    hoisted,
+    nested,
+  } = inFunctionScopes(
+    [...(func.self ? [func.self] : []), ...func.args],
+    parameterNames(func),
+    func.body,
+    ctx,
+    () => {
+      const shape = openFunctionBody(ctx, node);
+      const body = lowerStatements(content, ctx, skipNames, shape);
+      reportErasedConstErrors(func, node, ctx);
+      return { shape, body };
+    },
   );
-  const hoisted: ParsedObject[] = [];
-  ctx.hoistedNestedFnDeclsStack?.push(hoisted);
-  const siblingSubFlows = new Map<string, SiblingSubFlowInfo>();
-  ctx.siblingSubFlowNamesStack?.push(siblingSubFlows);
-  const shape = openFunctionBody(ctx, node);
-  const body = lowerStatements(content, ctx, skipNames, shape);
-  ctx.siblingSubFlowNamesStack?.pop();
-  ctx.hoistedNestedFnDeclsStack?.pop();
-  ctx.declaredLocalsStack?.pop();
-  ctx.functionScopeStack?.pop();
   return {
     hoisted,
     body,
@@ -504,11 +661,44 @@ export function lowerFunctionBody(
   };
 }
 
-// A function written as a value, as a `Function` flow of its own named
-// `name`, whose parameters are the captured `upvals` followed by its own:
-// the closure-dispatch path in `CallValueAsFunction` pushes the upvals as
-// the first arguments, so the body's reads of captured names resolve as
-// parameter reads. Functions nested in its body attach to it as subflows.
+export function declaredLocalsFrame(
+  declaredParams: readonly string[],
+  body: AstStatBlock | null,
+  bindings: readonly FunctionBinding[],
+  ctx: LowerContext,
+): Set<string> {
+  const declared = immediateBodyDeclarations(declaredParams, body, ctx);
+  if (body) {
+    scopeDeclaredLocals(declared, bindings, bodyWideDeclarations(body));
+  }
+  return declared;
+}
+
+export function inFunctionScopes<T>(
+  params: readonly { name: string }[],
+  declaredParams: readonly string[],
+  body: AstStatBlock | null,
+  ctx: LowerContext,
+  lower: () => T,
+): { result: T; hoisted: ParsedObject[]; nested: ParsedObject[] } {
+  const nested: ParsedObject[] = [];
+  ctx.functionScopeStack?.push(nested);
+  const bindings = functionBindings(params, body, ctx);
+  ctx.functionBindingsStack?.push(bindings);
+  ctx.declaredLocalsStack?.push(
+    declaredLocalsFrame(declaredParams, body, bindings, ctx),
+  );
+  const hoisted: ParsedObject[] = [];
+  const siblingSubFlows = new Map<string, SiblingSubFlowInfo>();
+  ctx.siblingSubFlowNamesStack?.push(siblingSubFlows);
+  const result = lower();
+  ctx.siblingSubFlowNamesStack?.pop();
+  ctx.declaredLocalsStack?.pop();
+  ctx.functionBindingsStack?.pop();
+  ctx.functionScopeStack?.pop();
+  return { result, hoisted, nested };
+}
+
 export function buildFunction(
   func: AstExprFunction,
   node: SyntaxNode,
@@ -532,10 +722,6 @@ export function buildFunction(
   return fn;
 }
 
-// The name in a function's own header: a plain name
-// (`LuauFunctionDeclarationName`) or a dotted or method name, which
-// parses as a `LuauAccessPath`. Only nodes before the parameter list
-// count, since an inline body's statements sit beside it.
 function findHeaderName(node: SyntaxNode): SyntaxNode | null {
   let content: SyntaxNode | null = null;
   for (let child = node.firstChild; child; child = child.nextSibling) {
@@ -551,9 +737,6 @@ function findHeaderName(node: SyntaxNode): SyntaxNode | null {
   return null;
 }
 
-// Luau's parser reads a function expression's `(` where the name sits,
-// so it reports `Expected '(' when parsing function, got 'NAME'`. The
-// squiggle covers the name.
 function reportNamedFunctionValue(nameNode: SyntaxNode, ctx: LowerContext) {
   if (!ctx.diagnostics) return;
   const name = ctx.read(nameNode.from, nameNode.to).trim();
@@ -564,7 +747,6 @@ function reportNamedFunctionValue(nameNode: SyntaxNode, ctx: LowerContext) {
   });
 }
 
-// The function, taking only the parameters written after `offset`.
 function withArgsAfter(
   func: AstExprFunction,
   offset: number,
@@ -581,54 +763,30 @@ function withArgsAfter(
   );
 }
 
-/**
- * Lowers a function expression (`function(x) return x * 2 end`): builds its
- * function, attached to the enclosing function's buffer as a nested
- * subflow, or hoisted to the chunk's top level when no function encloses
- * it, and returns the closure value that names it with the variables it
- * captures. The closure-shaped value is built even with no upvalues, so the
- * runtime's value-call dispatch has `__closure_user_arity` to pad
- * under-supplied arguments with nil.
- *
- * A named function in a value position (`g = function named() ... end`) is
- * a Luau parse error: it is reported at the name and then lowered as if
- * anonymous, so the rest of the story compiles.
- */
 export function lowerFunctionExpression(
   func: AstExprFunction,
   source: LuauSource,
   ctx: LowerContext,
 ): Expression | null {
   if (!ctx.hoistedKnots && !ctx.functionScopeStack) {
-    // Snapshot-only callers that don't wire up either hoist target
-    // can't support function values at runtime.
     return null;
   }
   const node = functionNode(func, source, ctx);
   if (!node) return null;
   const headerName = findHeaderName(node);
   if (headerName) {
-    // A named function on the line after a list's comma is a statement to
-    // Sparkdown's grammar, and the comma is reported as missing its value
-    // (`commaBeforeStatement`).
     if (!followsLineEndingComma(node, ctx)) {
       reportNamedFunctionValue(headerName, ctx);
     }
-    // Luau's parser, recovering, reads the name as the parameter list
-    // (`function a.f()` takes `a`); the function takes the parameters it
-    // is written with.
     func = withArgsAfter(func, headerName.to, ctx);
   }
 
   const synthName = `__anon_fn_${syntheticId(node.from, ctx)}`;
-  const upvals = freeVariables(parameterNames(func), func.body, ctx);
+  const rootReads: RootRead[] = [];
+  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, rootReads });
   recordCaptureRead(ctx, upvals);
   const userArity = func.args.length;
 
-  // Compound-assignment lowering (`obj[fn()] += 1`) lowers the target's
-  // expressions twice, once to read and once to write, which builds the
-  // same function twice under the same name; a duplicate sibling would be
-  // a "duplicate flow" error, so the first one built is kept.
   const stack = ctx.functionScopeStack;
   const targetBuf =
     stack && stack.length > 0 ? stack[stack.length - 1] : ctx.hoistedKnots;
@@ -647,5 +805,10 @@ export function lowerFunctionExpression(
   } else if (upvals.length === 0) {
     return new DivertTarget(new Divert([new Identifier(synthName)]), true);
   }
-  return buildClosureExpression(synthName, upvals, userArity);
+  return buildClosureExpression(
+    synthName,
+    upvals,
+    userArity,
+    rootCaptureSlots(rootReads, upvals, ctx),
+  );
 }

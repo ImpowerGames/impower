@@ -1,0 +1,39 @@
+{
+  "content": [
+    {
+      "type": "Knot",
+      "name": "start",
+      "args": [],
+      "isFunction": false
+    }
+  ]
+}
+
+{
+  "content": [
+    {
+      "type": "Weave",
+      "content": [
+        {
+          "type": "VariableAssignment",
+          "kind": "temp",
+          "name": "result",
+          "expression": {
+            "type": "FunctionCall",
+            "name": "compute",
+            "args": [
+              {
+                "type": "VariableReference",
+                "path": [
+                  "input"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
+
+{}

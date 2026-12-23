@@ -1,0 +1,338 @@
+sparkdown [0..193]
+ ├─ Scene [0..11]
+ │   ├─ Scene_begin [0..6]
+ │   │   ├─ Scene_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   └─ Scene_begin_c3 [5..6]
+ │   │       └─ RequiredWhitespace [5..6]: " "
+ │   ├─ Scene_content [6..11]
+ │   │   └─ SceneWithoutParametersDeclaration [6..11]
+ │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
+ │   │       │   └─ SceneDeclarationName [6..11]: "start"
+ │   │       └─ SceneWithoutParametersDeclaration_c2 11
+ │   └─ Scene_end 11
+ ├─ Newline [11..12]: "\n"
+ ├─ ImplicitAction [12..25]
+ │   ├─ ImplicitAction_begin [12..14]
+ │   │   └─ ImplicitAction_begin_c1 [12..14]
+ │   │       └─ OptionalWhitespace [12..14]: "  "
+ │   ├─ ImplicitAction_content [14..25]
+ │   │   └─ ActionLineEnd [14..25]
+ │   │       ├─ ActionLineEnd_begin 14
+ │   │       │   └─ ActionLineEnd_begin_c1 14
+ │   │       │       └─ OptionalWhitespace 14
+ │   │       ├─ ActionLineEnd_content [14..25]
+ │   │       │   ├─ ActionLoadKeyword [14..19]
+ │   │       │   │   ├─ ActionLoadKeyword_c1 14
+ │   │       │   │   │   └─ OptionalWhitespace 14
+ │   │       │   │   └─ ActionLoadKeyword_c2 [14..19]
+ │   │       │   │       └─ DisplayLoadKeyword [14..19]
+ │   │       │   │           ├─ DisplayLoadKeyword_c1 [14..18]
+ │   │       │   │           │   └─ AssetCommandControl [14..18]: "load"
+ │   │       │   │           └─ DisplayLoadKeyword_c2 [18..19]
+ │   │       │   │               └─ RequiredWhitespace [18..19]: " "
+ │   │       │   └─ TextChunk [19..25]
+ │   │       │       ├─ TextChunk_begin 19
+ │   │       │       ├─ TextChunk_content [19..25]
+ │   │       │       │   └─ Word [19..25]: "forest"
+ │   │       │       └─ TextChunk_end 25
+ │   │       └─ ActionLineEnd_end 25
+ │   └─ ImplicitAction_end 25
+ ├─ Newline [25..26]: "\n"
+ ├─ InlineAction [26..41]
+ │   ├─ InlineAction_begin [26..30]
+ │   │   ├─ InlineAction_begin_c1 [26..28]
+ │   │   │   └─ OptionalWhitespace [26..28]: "  "
+ │   │   ├─ InlineAction_begin_c2 28
+ │   │   ├─ InlineAction_begin_c3 [28..29]
+ │   │   │   └─ ColonOperator [28..29]: ":"
+ │   │   └─ InlineAction_begin_c4 [29..30]
+ │   │       └─ RequiredWhitespace [29..30]: " "
+ │   ├─ InlineAction_content [30..41]
+ │   │   └─ ActionLineEnd [30..41]
+ │   │       ├─ ActionLineEnd_begin 30
+ │   │       │   └─ ActionLineEnd_begin_c1 30
+ │   │       │       └─ OptionalWhitespace 30
+ │   │       ├─ ActionLineEnd_content [30..41]
+ │   │       │   ├─ ActionLoadKeyword [30..35]
+ │   │       │   │   ├─ ActionLoadKeyword_c1 30
+ │   │       │   │   │   └─ OptionalWhitespace 30
+ │   │       │   │   └─ ActionLoadKeyword_c2 [30..35]
+ │   │       │   │       └─ DisplayLoadKeyword [30..35]
+ │   │       │   │           ├─ DisplayLoadKeyword_c1 [30..34]
+ │   │       │   │           │   └─ AssetCommandControl [30..34]: "load"
+ │   │       │   │           └─ DisplayLoadKeyword_c2 [34..35]
+ │   │       │   │               └─ RequiredWhitespace [34..35]: " "
+ │   │       │   └─ TextChunk [35..41]
+ │   │       │       ├─ TextChunk_begin 35
+ │   │       │       ├─ TextChunk_content [35..41]
+ │   │       │       │   └─ Word [35..41]: "forest"
+ │   │       │       └─ TextChunk_end 41
+ │   │       └─ ActionLineEnd_end 41
+ │   └─ InlineAction_end 41
+ ├─ Newline [41..42]: "\n"
+ ├─ InlineAction [42..58]
+ │   ├─ InlineAction_begin [42..46]
+ │   │   ├─ InlineAction_begin_c1 [42..44]
+ │   │   │   └─ OptionalWhitespace [42..44]: "  "
+ │   │   ├─ InlineAction_begin_c2 [44..46]
+ │   │   │   └─ LeadingGlue [44..46]
+ │   │   │       └─ LeadingGlue_c1 [44..46]: ".."
+ │   │   ├─ InlineAction_begin_c3 46
+ │   │   └─ InlineAction_begin_c4 46
+ │   ├─ InlineAction_content [46..58]
+ │   │   └─ ActionLineEnd [46..58]
+ │   │       ├─ ActionLineEnd_begin [46..47]
+ │   │       │   └─ ActionLineEnd_begin_c1 [46..47]
+ │   │       │       └─ OptionalWhitespace [46..47]: " "
+ │   │       ├─ ActionLineEnd_content [47..58]
+ │   │       │   ├─ ActionLoadKeyword [47..52]
+ │   │       │   │   ├─ ActionLoadKeyword_c1 47
+ │   │       │   │   │   └─ OptionalWhitespace 47
+ │   │       │   │   └─ ActionLoadKeyword_c2 [47..52]
+ │   │       │   │       └─ DisplayLoadKeyword [47..52]
+ │   │       │   │           ├─ DisplayLoadKeyword_c1 [47..51]
+ │   │       │   │           │   └─ AssetCommandControl [47..51]: "load"
+ │   │       │   │           └─ DisplayLoadKeyword_c2 [51..52]
+ │   │       │   │               └─ RequiredWhitespace [51..52]: " "
+ │   │       │   └─ TextChunk [52..58]
+ │   │       │       ├─ TextChunk_begin 52
+ │   │       │       ├─ TextChunk_content [52..58]
+ │   │       │       │   └─ Word [52..58]: "forest"
+ │   │       │       └─ TextChunk_end 58
+ │   │       └─ ActionLineEnd_end 58
+ │   └─ InlineAction_end 58
+ ├─ Newline [58..59]: "\n"
+ ├─ ImplicitAction [59..72]
+ │   ├─ ImplicitAction_begin [59..61]
+ │   │   └─ ImplicitAction_begin_c1 [59..61]
+ │   │       └─ OptionalWhitespace [59..61]: "  "
+ │   ├─ ImplicitAction_content [61..72]
+ │   │   └─ ActionLineEnd [61..72]
+ │   │       ├─ ActionLineEnd_begin 61
+ │   │       │   └─ ActionLineEnd_begin_c1 61
+ │   │       │       └─ OptionalWhitespace 61
+ │   │       ├─ ActionLineEnd_content [61..72]
+ │   │       │   ├─ TextChunk [61..65]
+ │   │       │   │   ├─ TextChunk_begin 61
+ │   │       │   │   ├─ TextChunk_content [61..65]
+ │   │       │   │   │   ├─ Word [61..62]: "A"
+ │   │       │   │   │   └─ Glue [62..65]
+ │   │       │   │   │       ├─ Glue_c1 [62..63]
+ │   │       │   │   │       │   └─ Whitespace [62..63]: " "
+ │   │       │   │   │       └─ Glue_c2 [63..65]: ".."
+ │   │       │   │   └─ TextChunk_end 65
+ │   │       │   ├─ BreakLeadingGlue [65..70]
+ │   │       │   │   ├─ BreakLeadingGlue_c1 [65..68]
+ │   │       │   │   │   └─ Break [65..68]
+ │   │       │   │   │       └─ Break_c1 [65..68]: " > "
+ │   │       │   │   └─ BreakLeadingGlue_c2 [68..70]
+ │   │       │   │       └─ LeadingGlue [68..70]
+ │   │       │   │           └─ LeadingGlue_c1 [68..70]: ".."
+ │   │       │   └─ TextChunk [70..72]
+ │   │       │       ├─ TextChunk_begin 70
+ │   │       │       ├─ TextChunk_content [70..72]
+ │   │       │       │   ├─ Space [70..71]: " "
+ │   │       │       │   └─ Word [71..72]: "B"
+ │   │       │       └─ TextChunk_end 72
+ │   │       └─ ActionLineEnd_end 72
+ │   └─ ImplicitAction_end 72
+ ├─ Newline [72..73]: "\n"
+ ├─ ImplicitAction [73..90]
+ │   ├─ ImplicitAction_begin [73..75]
+ │   │   └─ ImplicitAction_begin_c1 [73..75]
+ │   │       └─ OptionalWhitespace [73..75]: "  "
+ │   ├─ ImplicitAction_content [75..90]
+ │   │   └─ ActionLineEnd [75..90]
+ │   │       ├─ ActionLineEnd_begin 75
+ │   │       │   └─ ActionLineEnd_begin_c1 75
+ │   │       │       └─ OptionalWhitespace 75
+ │   │       ├─ ActionLineEnd_content [75..90]
+ │   │       │   ├─ TextChunk [75..76]
+ │   │       │   │   ├─ TextChunk_begin 75
+ │   │       │   │   ├─ TextChunk_content [75..76]
+ │   │       │   │   │   └─ Word [75..76]: "A"
+ │   │       │   │   └─ TextChunk_end 76
+ │   │       │   ├─ Break [76..79]
+ │   │       │   │   └─ Break_c1 [76..79]: " > "
+ │   │       │   ├─ ActionLoadKeyword [79..84]
+ │   │       │   │   ├─ ActionLoadKeyword_c1 79
+ │   │       │   │   │   └─ OptionalWhitespace 79
+ │   │       │   │   └─ ActionLoadKeyword_c2 [79..84]
+ │   │       │   │       └─ DisplayLoadKeyword [79..84]
+ │   │       │   │           ├─ DisplayLoadKeyword_c1 [79..83]
+ │   │       │   │           │   └─ AssetCommandControl [79..83]: "load"
+ │   │       │   │           └─ DisplayLoadKeyword_c2 [83..84]
+ │   │       │   │               └─ RequiredWhitespace [83..84]: " "
+ │   │       │   └─ TextChunk [84..90]
+ │   │       │       ├─ TextChunk_begin 84
+ │   │       │       ├─ TextChunk_content [84..90]
+ │   │       │       │   └─ Word [84..90]: "forest"
+ │   │       │       └─ TextChunk_end 90
+ │   │       └─ ActionLineEnd_end 90
+ │   └─ ImplicitAction_end 90
+ ├─ Newline [90..91]: "\n"
+ ├─ InlineDialogue [91..110]
+ │   ├─ InlineDialogue_begin [91..99]
+ │   │   ├─ InlineDialogue_begin_c1 [91..93]
+ │   │   │   └─ OptionalWhitespace [91..93]: "  "
+ │   │   ├─ InlineDialogue_begin_c2 [93..97]
+ │   │   │   └─ DialogueCharacter [93..97]
+ │   │   │       ├─ DialogueCharacter_c1 93
+ │   │   │       ├─ DialogueCharacter_c2 93
+ │   │   │       ├─ DialogueCharacter_c3 93
+ │   │   │       ├─ DialogueCharacter_c4 [93..97]
+ │   │   │       │   └─ DialogueCharacterName [93..97]
+ │   │   │       │       └─ DialogueCharacterName_c1 [93..97]
+ │   │   │       │           └─ Word [93..97]: "HERO"
+ │   │   │       ├─ DialogueCharacter_c5 97
+ │   │   │       ├─ DialogueCharacter_c6 97
+ │   │   │       ├─ DialogueCharacter_c7 97
+ │   │   │       ├─ DialogueCharacter_c8 97
+ │   │   │       ├─ DialogueCharacter_c9 97
+ │   │   │       ├─ DialogueCharacter_c10 97
+ │   │   │       ├─ DialogueCharacter_c11 97
+ │   │   │       ├─ DialogueCharacter_c12 97
+ │   │   │       └─ DialogueCharacter_c13 97
+ │   │   ├─ InlineDialogue_begin_c3 [97..98]
+ │   │   │   └─ ColonSeparator [97..98]: ":"
+ │   │   ├─ InlineDialogue_begin_c4 [98..99]
+ │   │   │   └─ RequiredWhitespace [98..99]: " "
+ │   │   └─ InlineDialogue_begin_c5 99
+ │   ├─ InlineDialogue_content [99..110]
+ │   │   └─ LineEnd [99..110]
+ │   │       ├─ LineEnd_begin 99
+ │   │       │   └─ LineEnd_begin_c1 99
+ │   │       │       └─ OptionalWhitespace 99
+ │   │       ├─ LineEnd_content [99..110]
+ │   │       │   └─ TextChunk [99..110]
+ │   │       │       ├─ TextChunk_begin 99
+ │   │       │       ├─ TextChunk_content [99..110]
+ │   │       │       │   ├─ Word [99..103]: "load"
+ │   │       │       │   ├─ Space [103..104]: " "
+ │   │       │       │   └─ Word [104..110]: "forest"
+ │   │       │       └─ TextChunk_end 110
+ │   │       └─ LineEnd_end 110
+ │   └─ InlineDialogue_end 110
+ ├─ Newline [110..111]: "\n"
+ ├─ ImplicitAction [111..136]
+ │   ├─ ImplicitAction_begin [111..113]
+ │   │   └─ ImplicitAction_begin_c1 [111..113]
+ │   │       └─ OptionalWhitespace [111..113]: "  "
+ │   ├─ ImplicitAction_content [113..136]
+ │   │   └─ ActionLineEnd [113..136]
+ │   │       ├─ ActionLineEnd_begin 113
+ │   │       │   └─ ActionLineEnd_begin_c1 113
+ │   │       │       └─ OptionalWhitespace 113
+ │   │       ├─ ActionLineEnd_content [113..136]
+ │   │       │   ├─ TextChunk [113..119]
+ │   │       │   │   ├─ TextChunk_begin 113
+ │   │       │   │   ├─ TextChunk_content [113..119]
+ │   │       │   │   │   └─ Word [113..119]: "Before"
+ │   │       │   │   └─ TextChunk_end 119
+ │   │       │   ├─ BreakLeadingGlue [119..124]
+ │   │       │   │   ├─ BreakLeadingGlue_c1 [119..122]
+ │   │       │   │   │   └─ Break [119..122]
+ │   │       │   │   │       └─ Break_c1 [119..122]: " > "
+ │   │       │   │   └─ BreakLeadingGlue_c2 [122..124]
+ │   │       │   │       └─ LeadingGlue [122..124]
+ │   │       │   │           └─ LeadingGlue_c1 [122..124]: ".."
+ │   │       │   ├─ ActionLoadKeyword [124..130]
+ │   │       │   │   ├─ ActionLoadKeyword_c1 [124..125]
+ │   │       │   │   │   └─ OptionalWhitespace [124..125]: " "
+ │   │       │   │   └─ ActionLoadKeyword_c2 [125..130]
+ │   │       │   │       └─ DisplayLoadKeyword [125..130]
+ │   │       │   │           ├─ DisplayLoadKeyword_c1 [125..129]
+ │   │       │   │           │   └─ AssetCommandControl [125..129]: "load"
+ │   │       │   │           └─ DisplayLoadKeyword_c2 [129..130]
+ │   │       │   │               └─ RequiredWhitespace [129..130]: " "
+ │   │       │   └─ TextChunk [130..136]
+ │   │       │       ├─ TextChunk_begin 130
+ │   │       │       ├─ TextChunk_content [130..136]
+ │   │       │       │   └─ Word [130..136]: "forest"
+ │   │       │       └─ TextChunk_end 136
+ │   │       └─ ActionLineEnd_end 136
+ │   └─ ImplicitAction_end 136
+ ├─ Newline [136..137]: "\n"
+ ├─ ImplicitAction [137..165]
+ │   ├─ ImplicitAction_begin [137..139]
+ │   │   └─ ImplicitAction_begin_c1 [137..139]
+ │   │       └─ OptionalWhitespace [137..139]: "  "
+ │   ├─ ImplicitAction_content [139..165]
+ │   │   └─ ActionLineEnd [139..165]
+ │   │       ├─ ActionLineEnd_begin 139
+ │   │       │   └─ ActionLineEnd_begin_c1 139
+ │   │       │       └─ OptionalWhitespace 139
+ │   │       ├─ ActionLineEnd_content [139..165]
+ │   │       │   ├─ TextChunk [139..148]
+ │   │       │   │   ├─ TextChunk_begin 139
+ │   │       │   │   ├─ TextChunk_content [139..148]
+ │   │       │   │   │   ├─ Word [139..145]: "Before"
+ │   │       │   │   │   └─ Glue [145..148]
+ │   │       │   │   │       ├─ Glue_c1 [145..146]
+ │   │       │   │   │       │   └─ Whitespace [145..146]: " "
+ │   │       │   │   │       └─ Glue_c2 [146..148]: ".."
+ │   │       │   │   └─ TextChunk_end 148
+ │   │       │   ├─ BreakLeadingGlue [148..153]
+ │   │       │   │   ├─ BreakLeadingGlue_c1 [148..151]
+ │   │       │   │   │   └─ Break [148..151]
+ │   │       │   │   │       └─ Break_c1 [148..151]: " > "
+ │   │       │   │   └─ BreakLeadingGlue_c2 [151..153]
+ │   │       │   │       └─ LeadingGlue [151..153]
+ │   │       │   │           └─ LeadingGlue_c1 [151..153]: ".."
+ │   │       │   ├─ ActionLoadKeyword [153..159]
+ │   │       │   │   ├─ ActionLoadKeyword_c1 [153..154]
+ │   │       │   │   │   └─ OptionalWhitespace [153..154]: " "
+ │   │       │   │   └─ ActionLoadKeyword_c2 [154..159]
+ │   │       │   │       └─ DisplayLoadKeyword [154..159]
+ │   │       │   │           ├─ DisplayLoadKeyword_c1 [154..158]
+ │   │       │   │           │   └─ AssetCommandControl [154..158]: "load"
+ │   │       │   │           └─ DisplayLoadKeyword_c2 [158..159]
+ │   │       │   │               └─ RequiredWhitespace [158..159]: " "
+ │   │       │   └─ TextChunk [159..165]
+ │   │       │       ├─ TextChunk_begin 159
+ │   │       │       ├─ TextChunk_content [159..165]
+ │   │       │       │   └─ Word [159..165]: "forest"
+ │   │       │       └─ TextChunk_end 165
+ │   │       └─ ActionLineEnd_end 165
+ │   └─ ImplicitAction_end 165
+ ├─ Newline [165..166]: "\n"
+ ├─ BlockAction [166..189]
+ │   ├─ BlockAction_begin [166..169]
+ │   │   ├─ BlockAction_begin_c3 [166..168]
+ │   │   │   └─ OptionalWhitespace [166..168]: "  "
+ │   │   ├─ BlockAction_begin_c4 [168..169]
+ │   │   │   └─ ColonSeparator [168..169]: ":"
+ │   │   └─ BlockAction_begin_c5 169
+ │   ├─ BlockAction_content [169..189]
+ │   │   ├─ Newline [169..170]: "\n"
+ │   │   ├─ BlockActionLineContinue [170..188]
+ │   │   │   ├─ BlockActionLineContinue_begin [170..176]
+ │   │   │   │   ├─ BlockActionLineContinue_begin_c1 [170..174]
+ │   │   │   │   │   └─ OptionalWhitespace [170..174]: "    "
+ │   │   │   │   └─ BlockActionLineContinue_begin_c2 [174..176]
+ │   │   │   │       └─ LeadingGlue [174..176]
+ │   │   │   │           └─ LeadingGlue_c1 [174..176]: ".."
+ │   │   │   ├─ BlockActionLineContinue_content [176..188]
+ │   │   │   │   ├─ ActionLoadKeyword [176..182]
+ │   │   │   │   │   ├─ ActionLoadKeyword_c1 [176..177]
+ │   │   │   │   │   │   └─ OptionalWhitespace [176..177]: " "
+ │   │   │   │   │   └─ ActionLoadKeyword_c2 [177..182]
+ │   │   │   │   │       └─ DisplayLoadKeyword [177..182]
+ │   │   │   │   │           ├─ DisplayLoadKeyword_c1 [177..181]
+ │   │   │   │   │           │   └─ AssetCommandControl [177..181]: "load"
+ │   │   │   │   │           └─ DisplayLoadKeyword_c2 [181..182]
+ │   │   │   │   │               └─ RequiredWhitespace [181..182]: " "
+ │   │   │   │   └─ TextChunk [182..188]
+ │   │   │   │       ├─ TextChunk_begin 182
+ │   │   │   │       ├─ TextChunk_content [182..188]
+ │   │   │   │       │   └─ Word [182..188]: "forest"
+ │   │   │   │       └─ TextChunk_end 188
+ │   │   │   └─ BlockActionLineContinue_end 188
+ │   │   │       └─ BlockActionLineContinue_end_c1 188
+ │   │   └─ Newline [188..189]: "\n"
+ │   └─ BlockAction_end 189
+ ├─ LuauEndKeyword [189..192]: "end"
+ └─ Newline [192..193]: "\n"

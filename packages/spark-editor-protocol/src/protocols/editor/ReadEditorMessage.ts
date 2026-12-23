@@ -8,9 +8,9 @@ export interface ReadEditorParams {
 export interface ReadEditorResult {
   textDocument: { uri: string; version: number; text: string };
   selection: Range;
+  caret: Position;
   coordinates: { left: number; right: number; top: number; bottom: number } | null;
 }
-/** Read the active script's model and optional measured position. */
 export class ReadEditorMessage {
   static readonly method = "editor/read";
   static readonly type = new MessageProtocolRequestType<

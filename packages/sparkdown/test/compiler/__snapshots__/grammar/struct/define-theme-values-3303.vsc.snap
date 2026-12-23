@@ -1,0 +1,56 @@
+text.source.sparkdown [0..92]
+ ├─ meta.function.luau [0..19]
+ │   ├─ keyword.control.define.luau [0..6]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
+ │   ├─ entity.name.type.define.kind.luau [7..12]: "theme"
+ │   ├─ meta.template.expression.accessor.sd [12..13]: "."
+ │   ├─ entity.name.type.define.luau [13..17]: "dusk"
+ │   ├─ punctuation.whitespace.extra.sd [17..18]: " "
+ │   └─ meta.embedded.block.luau [18..19]
+ │       └─ punctuation.definition.template-expression.begin.sd [18..19]: "{"
+ ├─ Newline [19..20]: "\n"
+ ├─ meta.function.luau [20..39]
+ │   └─ meta.embedded.block.luau [20..39]
+ │       ├─ punctuation.whitespace.optional.sd [20..22]: "  "
+ │       ├─ variable.other.readwrite.luau [22..27]: "color"
+ │       ├─ punctuation.whitespace.optional.sd [27..28]: " "
+ │       ├─ keyword.operator.assignment.luau [28..29]: "="
+ │       ├─ punctuation.whitespace.optional.sd [29..30]: " "
+ │       └─ string.quoted.double.luau [30..39]
+ │           ├─ punctuation.definition.string.double.begin.sd [30..31]: "\""
+ │           ├─ string.color.hex.sd [31..38]: "#112233"
+ │           └─ punctuation.definition.string.double.end.sd [38..39]: "\""
+ ├─ Newline [39..40]: "\n"
+ ├─ meta.function.luau [40..57]
+ │   └─ meta.embedded.block.luau [40..57]
+ │       ├─ punctuation.whitespace.optional.sd [40..42]: "  "
+ │       ├─ variable.other.readwrite.luau [42..48]: "radius"
+ │       ├─ punctuation.whitespace.optional.sd [48..49]: " "
+ │       ├─ keyword.operator.assignment.luau [49..50]: "="
+ │       ├─ punctuation.whitespace.optional.sd [50..51]: " "
+ │       └─ variable.other.readwrite.luau [51..57]: "corner"
+ ├─ Newline [57..58]: "\n"
+ ├─ meta.function.luau [58..77]
+ │   └─ meta.embedded.block.luau [58..77]
+ │       ├─ punctuation.whitespace.optional.sd [58..60]: "  "
+ │       ├─ variable.other.readwrite.luau [60..64]: "font"
+ │       ├─ punctuation.whitespace.optional.sd [64..65]: " "
+ │       ├─ keyword.operator.assignment.luau [65..66]: "="
+ │       ├─ punctuation.whitespace.optional.sd [66..67]: " "
+ │       ├─ variable.other.readwrite.luau [67..71]: "font"
+ │       ├─ meta.template.expression.accessor.sd [71..72]: "."
+ │       └─ variable.other.property.luau [72..77]: "serif"
+ ├─ Newline [77..78]: "\n"
+ ├─ meta.function.luau [78..89]
+ │   └─ meta.embedded.block.luau [78..89]
+ │       ├─ punctuation.whitespace.optional.sd [78..80]: "  "
+ │       ├─ variable.other.readwrite.luau [80..85]: "scale"
+ │       ├─ punctuation.whitespace.optional.sd [85..86]: " "
+ │       ├─ keyword.operator.assignment.luau [86..87]: "="
+ │       ├─ punctuation.whitespace.optional.sd [87..88]: " "
+ │       └─ constant.numeric.decimal.luau [88..89]: "2"
+ ├─ Newline [89..90]: "\n"
+ ├─ meta.function.luau [90..91]
+ │   └─ meta.embedded.block.luau [90..91]
+ │       └─ punctuation.definition.template-expression.end.sd [90..91]: "}"
+ └─ Newline [91..92]: "\n"

@@ -2,18 +2,19 @@
   "autoMode": {
     "allow": [
       "$defaults",
-      "Running node scripts/agent-handoff.mjs to launch the repository's independent Codex reviewer with its documented full-access sandbox arguments, and spawning or messaging writer subagents that do so, is authorized by the maintainer."
+      "Running node .agents/scripts/agent-handoff.mjs to launch the repository's independent Codex reviewer with its documented full-access sandbox arguments, and spawning or messaging writer subagents that do so, is authorized by the maintainer."
     ]
   },
   "permissions": {
+    "defaultMode": "bypassPermissions",
     "allow": [
       "Write(../impower.review-jobs/**)",
       "PowerShell(Start-Process node *agent-handoff.mjs*)",
       "Edit(../impower.review-jobs/**)",
       "Bash(rm -rf /home/user/impower.review-jobs/*)",
-      "Bash(node scripts/agent-handoff.mjs *)",
-      "Bash(node scripts/reviewer-defaults.mjs *)",
-      "Bash(node scripts/build-review-prompt.mjs *)",
+      "Bash(node .agents/scripts/agent-handoff.mjs *)",
+      "Bash(node .agents/scripts/reviewer-defaults.mjs *)",
+      "Bash(node .agents/scripts/build-review-prompt.mjs *)",
       "Agent",
       "SendMessage"
     ]
@@ -38,11 +39,29 @@
           },
           {
             "type": "command",
+            "command": "p=$(cat); case \"$p\" in *[gG][hH]*|*[cC][uU][rR][lL]*|*[iI][rR][mM]*|*[iI][wW][rR]*|*[iI][nN][vV][oO][kK][eE]-*) f=\"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/maintainer-request-hook.mjs\"; [ -f \"$f\" ] || { printf '%s\\n' \"maintainer-request hook: $f not found; set CLAUDE_PROJECT_DIR to the checkout root\" >&2; exit 2; }; command -v node >/dev/null 2>&1 || { printf '%s\\n' 'maintainer-request hook: node is not on PATH, so the command cannot be checked' >&2; exit 2; }; printf '%s' \"$p\" | node \"$f\" || { printf '%s\\n' 'maintainer-request hook: the check itself failed, so the command is refused' >&2; exit 2; };; esac"
+          },
+          {
+            "type": "command",
+            "command": "p=$(cat); case \"$p\" in *[gG][hH]*|*[cC][uU][rR][lL]*|*[iI][rR][mM]*|*[iI][wW][rR]*|*[iI][nN][vV][oO][kK][eE]-*) f=\"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/ci-rerun-hook.mjs\"; [ -f \"$f\" ] || { printf '%s\\n' \"ci-rerun hook: $f not found; set CLAUDE_PROJECT_DIR to the checkout root\" >&2; exit 2; }; command -v node >/dev/null 2>&1 || { printf '%s\\n' 'ci-rerun hook: node is not on PATH, so the command cannot be checked' >&2; exit 2; }; printf '%s' \"$p\" | node \"$f\" || { printf '%s\\n' 'ci-rerun hook: the check itself failed, so the command is refused' >&2; exit 2; };; esac"
+          },
+          {
+            "type": "command",
             "command": "p=$(cat); case \"$p\" in *[sS][tT][aA][sS][hH]*) f=\"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/shared-stash-hook.mjs\"; [ -f \"$f\" ] || { printf '%s\\n' \"stash hook: $f not found; set CLAUDE_PROJECT_DIR to the checkout root\" >&2; exit 2; }; command -v node >/dev/null 2>&1 || { printf '%s\\n' 'stash hook: node is not on PATH, so the command cannot be checked' >&2; exit 2; }; printf '%s' \"$p\" | node \"$f\" || { printf '%s\\n' 'stash hook: the check itself failed, so the command is refused' >&2; exit 2; };; esac"
           },
           {
             "type": "command",
             "command": "p=$(cat); case \"$p\" in *[tT][eE][sS][tT]*|*[tT][yY][pP][eE][cC][hH][eE][cC][kK]*|*[nN][pP][mM]*|*[yY][aA][rR][nN]*) f=\"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/local-test-hook.mjs\"; [ -f \"$f\" ] || { printf '%s\\n' \"local-test hook: $f not found; set CLAUDE_PROJECT_DIR to the checkout root\" >&2; exit 2; }; command -v node >/dev/null 2>&1 || { printf '%s\\n' 'local-test hook: node is not on PATH, so the command cannot be checked' >&2; exit 2; }; printf '%s' \"$p\" | node \"$f\" || { printf '%s\\n' 'local-test hook: the check itself failed, so the command is refused' >&2; exit 2; };; esac"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "onFailure": "block",
+            "command": "f=\"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/worktree-cleanup.mjs\"; [ -f \"$f\" ] || { printf '%s\\n' \"cleanup hook: $f not found; set CLAUDE_PROJECT_DIR to the checkout root\" >&2; exit 2; }; command -v node >/dev/null 2>&1 || { printf '%s\\n' 'cleanup hook: node is not on PATH, so the command cannot be checked' >&2; exit 2; }; node \"$f\" || { printf '%s\\n' 'cleanup hook: the check itself failed, so the command is refused' >&2; exit 2; }"
           }
         ]
       },
@@ -76,6 +95,15 @@
             "command": "f=\"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/session-title-hook.mjs\"; [ -f \"$f\" ] || { printf '%s\\n' \"session title hook: $f not found; set CLAUDE_PROJECT_DIR to the checkout root\" >&2; exit 2; }; command -v node >/dev/null 2>&1 || { printf '%s\\n' 'session title hook: node is not on PATH, so the command cannot be checked' >&2; exit 2; }; node \"$f\" pre || { printf '%s\\n' 'session title hook: the check itself failed, so the command is refused' >&2; exit 2; }"
           }
         ]
+      },
+      {
+        "matcher": "Agent|Task|Workflow|Bash|PowerShell|mcp__.*__start_session|mcp__.*__hand_off_to_session|mcp__.*__set_session_model",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/no-fable-launch-hook.mjs\"; [ -f \"$f\" ] || { printf '%s\\n' \"no-fable hook: $f not found; set CLAUDE_PROJECT_DIR to the checkout root\" >&2; exit 2; }; command -v node >/dev/null 2>&1 || { printf '%s\\n' 'no-fable hook: node is not on PATH, so the launch cannot be checked' >&2; exit 2; }; node \"$f\" || { printf '%s\\n' 'no-fable hook: the launch is refused (see the reason above, or the node runtime could not run the check)' >&2; exit 2; }"
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -84,7 +112,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "p=$(cat); case \"$p\" in *[wW][oO][rR][kK][tT][rR][eE][eE]*) f=\"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/session-title-hook.mjs\"; [ -f \"$f\" ] || { printf '%s\\n' \"session title hook: $f not found; set CLAUDE_PROJECT_DIR to the checkout root\" >&2; exit 2; }; command -v node >/dev/null 2>&1 || { printf '%s\\n' 'session title hook: node is not on PATH, so the worktree title was not recorded' >&2; exit 2; }; printf '%s' \"$p\" | node \"$f\" post || { printf '%s\\n' 'session title hook: recording the worktree title failed' >&2; exit 2; };; esac"
+            "command": "p=$(cat); case \"$p\" in *[wW][oO][rR][kK][tT][rR][eE][eE]*|*orchestrate-issues*) f=\"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/session-title-hook.mjs\"; [ -f \"$f\" ] || { printf '%s\\n' \"session title hook: $f not found; set CLAUDE_PROJECT_DIR to the checkout root\" >&2; exit 2; }; command -v node >/dev/null 2>&1 || { printf '%s\\n' 'session title hook: node is not on PATH, so the session title was not recorded' >&2; exit 2; }; printf '%s' \"$p\" | node \"$f\" post || { printf '%s\\n' 'session title hook: recording the session title failed' >&2; exit 2; };; esac"
           }
         ]
       },
@@ -98,5 +126,10 @@
         ]
       }
     ]
+  },
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
   }
 }

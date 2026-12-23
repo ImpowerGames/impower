@@ -1,0 +1,6 @@
+store function g() end
+scene start
+  if true then
+    store function k() end
+  end
+end

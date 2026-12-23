@@ -4,6 +4,7 @@ export type DestroyElementMethod = typeof DestroyElementMessage.method;
 
 export interface DestroyElementParams {
   element: string;
+  retired?: boolean;
 }
 
 export class DestroyElementMessage {

@@ -1,0 +1,9 @@
+{"case":"runs-the-same-beats-from-either-script-s-flows","marks":{"area":"program-addresses","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/program/programAddresses.test.ts","test":"two scripts with a statement on the same line > runs the same beats from either script's flows"}}}
+{"file":"chapter.sd","text":"\n\nscene B\n  Bunny arrives.\nend\n\nscene C\n  Later.\nend\n"}
+{"file":"main.sd","text":"\n\nscene A\n  Raffles waits.\n  -> B\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"start","target":{"kind":"flow","name":"A"}},"expected":{"op":"start","ok":true}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":false,"at":"main.sd:4:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Raffles waits.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Raffles waits."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:3","previous":"main.sd:4:1","restsAfter":"main.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Bunny arrives.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Bunny arrives."}]}]}},"standing":{"status":"ready","untouched":false,"at":"chapter.sd:5:1","previous":"chapter.sd:4:1","restsAfter":"chapter.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"chapter.sd:5:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"chapter.sd:5:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}

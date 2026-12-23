@@ -1,4 +1,12 @@
-export const MAJOR_ARPEGGIOS_UP = [
+import type { ArpeggioStep } from "../types/Synth";
+
+export const toneSteps = (...tones: number[]): ArpeggioStep[] =>
+  tones.map((tone) => ({ tone }));
+
+export const levelSteps = (...levels: number[]): ArpeggioStep[] =>
+  levels.map((level) => ({ level }));
+
+const MAJOR_TONES_UP = [
   [0, 3, 9],
   [0, 4, 8],
   [0, 6, 10],
@@ -13,6 +21,10 @@ export const MAJOR_ARPEGGIOS_UP = [
   [4, 9, 12],
 ];
 
-export const MAJOR_ARPEGGIOS_DOWN = MAJOR_ARPEGGIOS_UP.map((arr) =>
-  [...arr].reverse(),
+export const MAJOR_ARPEGGIOS_UP = MAJOR_TONES_UP.map((tones) =>
+  toneSteps(...tones),
+);
+
+export const MAJOR_ARPEGGIOS_DOWN = MAJOR_TONES_UP.map((tones) =>
+  toneSteps(...[...tones].reverse()),
 );

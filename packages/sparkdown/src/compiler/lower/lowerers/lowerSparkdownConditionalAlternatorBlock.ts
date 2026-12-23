@@ -1,137 +1,128 @@
-import { isExplicitRuleName } from "../../utils/explicitRuleNames";
+import type { SyntaxNode } from "@lezer/common";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { Conditional } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import { ConditionalSingleBranch } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
+import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import { StringExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { FunctionCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import { ErrorType } from "../../types/Error";
+import type { CompiledBlock, InkDiagnostic } from "../types";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { lowerExpressionFromContainer } from "../expression/lowerExpression";
-import { findChildByName, lowerArms } from "../utils/alternatorArms";
-import { wrapInWeave } from "../utils/wrapInWeave";
+import { containerValueNodes } from "../../syntax/luauTreeHelpers";
+import { lowerExpressionFromNodes } from "../expression/lowerExpression";
+import {
+  lowerArms,
+  oneLineValueNeedsBrackets,
+  reportAlternatorHead,
+  tokenAfter,
+  valuedConditionNodes,
+  type ValuedArms,
+} from "../display/alternators";
+import { alternatorHeadNodes, isOneLineStorySet, STORY_CONDITIONAL_HEAD, STORY_SETS, storyArmsContent } from "../../syntax/alternators";
+import { findChildByName } from "../../syntax/cstTraversal";
+import { isTrivia } from "../../syntax/luauTreeHelpers";
+import { statementSource } from "../weave/debugMetadata";
+import { wrapInWeave } from "../weave/blockWrappers";
 
-// match (expr)    →  Conditional(initialCondition=expr,
-// | key = body                  branches=[ Branch(ownExpression="key", matchingEquality, body) ])
-// end
-//
-// plural (n)      →  Conditional(initialCondition=plural.category(n),
-// | zero = body                  branches=[ Branch(ownExpression="zero", matchingEquality, body) ])
-// end
-//
-// `plural.category(n)` is a stdlib builtin that returns the CLDR
-// plural category for `n` ("zero" / "one" / "two" / "few" / "many" /
-// "other") given the current language stored in `lang.current`. The
-// language is a runtime-mutable store (default "en"); authors can
-// switch it with `lang.current = "fr"` and subsequent plural calls
-// observe the change. We keep the language out of the desugared call
-// site so plural alternators don't need to know which language they're
-// being evaluated in — that's a runtime concern.
-//
-// **Positional plural** — when every arm is keyless (`plural(n)|apple|
-// apples`), the lowerer treats the arms as positional and synthesizes
-// CLDR-category keys from a canonical singular-vs-plural mapping:
-//   - 1 arm  → `[else=arm0]` (single form, language-independent)
-//   - 2 arms → `[one=arm0, else=arm1]` (singular + everything else)
-// This is right for languages whose CLDR rules collapse to one/other
-// (English, French, Spanish, German, Italian, Portuguese, ...). For
-// richer category sets (Russian, Arabic, Welsh), authors use named
-// arms (`|zero=…|one=…|two=…|few=…|many=…|other=…`) where the
-// per-language category list is explicit. Three-or-more keyless arms
-// are intentionally rejected — the mapping would be arbitrary across
-// languages, and we prefer a hard error directing authors to named
-// keys over silently picking a convention.
+type LoweredArm = ReturnType<typeof lowerArms>[number];
 
-export function lowerSparkdownConditionalAlternatorBlock(
-  nodeRef: SparkdownSyntaxNodeRef,
-  ctx: LowerContext,
-): CompiledBlock {
-  // Works for both the top-level `LuauSparkdownConditionalAlternatorBlock`
-  // (block form: `plural(n) ... end` on its own lines) and the inline
-  // `LuauConditionalAlternatorBlock` (the variant the grammar produces
-  // when the construct appears inside `{...}` interpolation). The two
-  // rules generate begin/content children with different name prefixes;
-  // deriving the prefix from the node's own name lets the same lowerer
-  // handle both.
-  const prefix = nodeRef.node.name;
-  const begin = findChildByName(nodeRef.node, `${prefix}_begin`);
-  const keywordNode = begin
-    ? getDescendent("LuauControlKeyword", begin)
-    : null;
-  const keyword = keywordNode
-    ? ctx.read(keywordNode.from, keywordNode.to).trim()
-    : "";
+const NOT_A_LINE = nodeNameSet([
+  "LuauConditionalAlternatorCondition",
+  "Newline",
+  "Whitespace",
+  "OptionalWhitespace",
+  "RequiredWhitespace",
+  "ExtraWhitespace",
+  "TrailingWhitespace",
+  "SparkdownLineComment",
+  "SparkdownInlineComment",
+  "SparkdownBlockComment",
+  "LuauComment",
+  "LuauLineComment",
+  "LuauDocLineComment",
+  "LuauBlockComment",
+]);
 
-  const condNode = getDescendent(
-    "LuauConditionalAlternatorCondition",
-    nodeRef.node,
-  );
-  let condExpr = condNode ? lowerExpressionFromContainer(condNode, ctx) : null;
-
-  // Plural desugars to `plural.category(condition)` — the stdlib
-  // builtin consults `lang.current` internally to pick the right
-  // CLDR rules.
-  if (keyword === "plural" && condExpr) {
-    condExpr = new FunctionCall(new Identifier("plural.category"), [condExpr]);
+function headValueNodes(node: SyntaxNode): SyntaxNode[] {
+  const content = findChildByName(node, `${node.name}_content`);
+  const head = content ? findChildByName(content, STORY_CONDITIONAL_HEAD) : null;
+  const headContent = head ? findChildByName(head, `${STORY_CONDITIONAL_HEAD}_content`) : null;
+  const nodes: SyntaxNode[] = [];
+  for (let child = headContent?.firstChild ?? null; child; child = child.nextSibling) {
+    if (child.name === "LuauConditionalAlternatorCondition") nodes.push(...containerValueNodes(child));
+    else if (!isTrivia(child)) nodes.push(child);
   }
+  return nodes;
+}
 
-  const content = findChildByName(nodeRef.node, `${prefix}_content`);
-  let arms = lowerArms(content, ctx);
-
-  // Positional plural sugar: when `keyword === "plural"` and every arm
-  // is keyless, synthesize CLDR keys from the canonical singular-vs-
-  // plural mapping. 1 arm → catch-all; 2 arms → `one` + catch-all. The
-  // 3+-arm case is left as-is (all branches become catch-all `isElse`,
-  // so only the first matches) — authors writing 3+ positional arms
-  // are likely confused about the design and should switch to named
-  // keys; the silent-first-wins fallback at least produces stable
-  // output rather than no output. See top-of-file comment.
-  if (keyword === "plural") {
-    const allPositional = arms.length > 0 && arms.every((a) => a.key === null);
-    if (allPositional) {
-      if (arms.length === 2) {
-        arms = [
-          { key: "one", body: arms[0]!.body },
-          { key: null, body: arms[1]!.body },
-        ];
-      }
-      // 1-arm positional: leave as keyless — the `isElse` assignment
-      // below makes it the catch-all.
+function collectAlternatorDiagnostics(
+  node: SyntaxNode,
+  content: SyntaxNode | null,
+  keywordNode: SyntaxNode | null,
+  condNode: SyntaxNode | null,
+  condNodes: readonly SyntaxNode[],
+  arms: readonly LoweredArm[],
+  opts: { name: string; valued: ValuedArms | false; ctx: LowerContext },
+): InkDiagnostic[] {
+  const { name, valued, ctx } = opts;
+  const diagnostics: InkDiagnostic[] = [];
+  if (node.name === "LuauSparkdownConditionalAlternatorBlock") {
+    for (
+      let child = content?.firstChild ?? null;
+      child && child.name !== "LuauAlternatorSeparator";
+      child = child.nextSibling
+    ) {
+      if (NOT_A_LINE.has(child.name)) continue;
+      diagnostics.push({
+        message: `This line is in no arm of the \`${name}\`: an arm starts with \`|\`, as in \`| 1 = One.\``,
+        severity: ErrorType.Error,
+        source: statementSource(child, ctx),
+      });
     }
   }
+  if (arms.length === 0 && diagnostics.length === 0) {
+    diagnostics.push({
+      message: `A \`${name}\` needs at least one arm, written \`| value = ...\``,
+      severity: ErrorType.Error,
+      source: statementSource(keywordNode ?? node, ctx),
+    });
+  }
+  if (!valued && condNode && isOneLineStorySet(node) && oneLineValueNeedsBrackets(condNodes)) {
+    diagnostics.push({
+      message: `On one line, put the value of \`${name}\` in brackets, as in \`${name}(value) | ...\`: without them it may only be a name, a dotted name or a number`,
+      severity: ErrorType.Error,
+      source: statementSource(condNode, ctx),
+    });
+  }
+  return diagnostics;
+}
 
-  // Multi-line block form (`plural(n)\n  | one = ...\nend`) places each
-  // arm on its own logical line — `ConditionalSingleBranch.
-  // GenerateRuntimeObject` inserts a leading `\n` into the branch body
-  // when `isInline` is false. For the inline forms (`{plural(n)|...|...}`
-  // inside `{...}`, `..plural(n)|...|.. ..` inline-glued, and the
-  // single-line block form `plural(n)|one=…|other=… end`), arms are
-  // inline content with no per-arm newline, so we set `isInline = true`
-  // to suppress that leading newline.
-  const isInline =
-    isExplicitRuleName(prefix, "LuauConditionalAlternatorBlock") ||
-    prefix === "LuauSparkdownInlineGluedConditionalAlternatorBlock" ||
-    prefix === "LuauSparkdownSingleLineConditionalAlternatorBlock";
+function buildAlternatorBranches(
+  arms: readonly LoweredArm[],
+  keyword: string,
+  condExpr: Expression | null,
+  valued: ValuedArms | false,
+): ConditionalSingleBranch[] {
+  const normalized =
+    keyword === "plural" &&
+    arms.length === 2 &&
+    arms.every((a) => a.key === null)
+      ? [
+          { key: "one", body: arms[0]!.body },
+          { key: null, body: arms[1]!.body },
+        ]
+      : arms;
 
-  const branches = arms.map((arm) => {
+  const branches = normalized.map((arm) => {
     const branch = new ConditionalSingleBranch(
       arm.body.length > 0 ? arm.body : null,
     );
     if (arm.key !== null) {
-      // `match` catch-all: the bare keyword `other` on a named arm
-      // becomes a true `isElse=true` branch (matches whatever didn't
-      // match earlier), not a string-equality comparison against the
-      // literal `"other"`. This mirrors how typical pattern-matching
-      // constructs treat a wildcard/default arm.
-      //
-      // `plural` keeps `other` as a string match — CLDR uses "other"
-      // as a real category name (the catch-all category in
-      // pluralization rules), so `| other = ...` in plural is
-      // correctly an equality match against `plural.category(n)`'s
-      // return value.
       if (keyword === "match" && arm.key === "other") {
         branch.isElse = true;
       } else {
@@ -139,25 +130,80 @@ export function lowerSparkdownConditionalAlternatorBlock(
         branch.matchingEquality = true;
       }
     } else if (keyword === "plural") {
-      // A keyless arm in `plural` (after positional desugaring) is the
-      // catch-all `else` branch — matches whatever the plural category
-      // is when no preceding named branch matched. Required for the
-      // 1-arm-positional and 2-arm-positional cases above.
       branch.isElse = true;
     }
-    // Every branch of a switch on `condExpr` matches against its value, the
-    // catch-all included: a matching else branch pops the value the branches
-    // compared. Left on the evaluation stack, it would be read by whatever
-    // consumes the stack next, such as the table of the line the alternator
-    // sits in.
     if (condExpr) branch.matchingEquality = true;
-    branch.isInline = isInline;
+    branch.isInline = true;
     return branch;
   });
 
+  if (valued && !branches.some((branch) => branch.isElse)) {
+    const nil = new ConditionalSingleBranch([new NullExpression()]);
+    nil.isElse = true;
+    if (condExpr) nil.matchingEquality = true;
+    nil.isInline = true;
+    branches.push(nil);
+  }
+  return branches;
+}
+
+export function lowerSparkdownConditionalAlternatorBlock(
+  nodeRef: SparkdownSyntaxNodeRef,
+  ctx: LowerContext,
+  valued: ValuedArms | false = false,
+): CompiledBlock {
+  const prefix = nodeRef.node.name;
+  const begin = findChildByName(nodeRef.node, `${prefix}_begin`);
+  const keywordNode = begin ? getDescendent("LuauControlKeyword", begin) : null;
+  const keyword = keywordNode
+    ? ctx.read(keywordNode.from, keywordNode.to).trim()
+    : "";
+
+  const condNode = getDescendent("LuauConditionalAlternatorCondition", nodeRef.node);
+  const readsHead = valued !== false || alternatorHeadNodes(nodeRef.node).length > 0;
+  if (readsHead && !valued) reportAlternatorHead(nodeRef.node, ctx);
+  const condNodes = valued
+    ? valuedConditionNodes(nodeRef.node)
+    : prefix === "LuauSparkdownConditionalAlternatorBlock"
+      ? headValueNodes(nodeRef.node)
+      : condNode
+        ? containerValueNodes(condNode)
+        : [];
+  let condExpr =
+    condNodes.length > 0
+      ? lowerExpressionFromNodes(
+          condNodes,
+          ctx,
+          readsHead ? null : "expression",
+          readsHead ? undefined : tokenAfter(condNodes, ctx),
+        )
+      : null;
+
+  if (keyword === "plural" && condExpr) {
+    condExpr = new FunctionCall(new Identifier("plural.category"), [condExpr]);
+  }
+
+  const content = STORY_SETS.has(prefix)
+    ? storyArmsContent(nodeRef.node)
+    : findChildByName(nodeRef.node, `${prefix}_content`);
+  const arms = lowerArms(content, ctx, valued);
+  const diagnostics = collectAlternatorDiagnostics(
+    nodeRef.node,
+    content,
+    keywordNode ?? null,
+    condNode ?? null,
+    condNodes,
+    arms,
+    { name: keyword || "match", valued, ctx },
+  );
+  const branches = buildAlternatorBranches(arms, keyword, condExpr, valued);
   const conditional = new Conditional(
     (condExpr ?? null) as unknown as Expression,
     branches,
   );
-  return wrapInWeave([conditional]);
+  const block = wrapInWeave([conditional]);
+  if (diagnostics.length > 0) {
+    block.diagnostics = [...(block.diagnostics ?? []), ...diagnostics];
+  }
+  return block;
 }

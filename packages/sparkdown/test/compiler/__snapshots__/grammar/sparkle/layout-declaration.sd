@@ -1,0 +1,13 @@
+layout hud {
+  text "Hi"
+}
+
+layout home in menu {
+  text "Hi"
+}
+
+layout sheet as home {
+  text "Hi"
+}
+
+layout letter in menu as home { row { text "Hi" } }

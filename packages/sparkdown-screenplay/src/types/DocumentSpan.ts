@@ -14,6 +14,7 @@ export interface PageBreak {
 
 export interface Separator {
   tag: "separator";
+  from?: number;
 }
 
 export interface MetaLayout {
@@ -29,6 +30,7 @@ export interface SplitLayout {
 export interface BlockLayout {
   tag: BlockTokenType;
   lines: PageLine[];
+  from?: number;
 }
 
 export type DocumentSpan =

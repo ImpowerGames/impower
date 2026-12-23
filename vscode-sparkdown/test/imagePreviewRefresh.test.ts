@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getImageCompositeSrc } from "../../packages/sparkdown/src/compiler/utils/getImageComposite";
+import { getImageCompositeSrc } from "@impower/sparkdown/src/compiler/syntax";
 import { getWorkspaceFileWatchers } from "../src/utils/getWorkspaceFileWatchers";
 import { getWorkspaceImageFile } from "../src/utils/getWorkspaceImageFile";
 import { executeLanguageCommand } from "../src/utils/executeLanguageCommand";
@@ -23,7 +23,7 @@ vi.mock("vscode", () => ({
   UIKind: { Desktop: 1, Web: 2 },
   workspace: {
     createFileSystemWatcher: () => watcher(),
-    getConfiguration: () => ({ scriptFiles: "*.sd", imageFiles: "*.png", audioFiles: "*.wav", fontFiles: "*.ttf", worldFiles: "*.json" }),
+    getConfiguration: () => ({ scriptFiles: "*.sd", imageFiles: "*.png", audioFiles: "*.wav", videoFiles: "*.mp4", fontFiles: "*.ttf", worldFiles: "*.json" }),
   },
 }));
 vi.mock("../src/managers/SparkdownPreviewGamePanelManager", () => ({ SparkdownPreviewGamePanelManager: { instance: {} } }));
@@ -70,7 +70,6 @@ describe("image preview freshness and bridge lifetime", () => {
     const decoded = vi.mocked(createImageBitmap).mock.calls.length;
     expect(text(await preview(file, read))).toBe("old");
     expect(read).toHaveBeenCalledTimes(2);
-    // Reuse decoding/composition only after checking the current bytes.
     expect(createImageBitmap).toHaveBeenCalledTimes(decoded);
     bytes = "new";
     expect(text(await preview(file, read))).toBe("new");

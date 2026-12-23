@@ -1,0 +1,449 @@
+import { Tree, TreeBuffer, type NodeSet, type SyntaxNode } from "@lezer/common";
+import {
+  AstExpr,
+  AstExprFunction,
+  AstExprGlobal,
+  AstExprGroup,
+  AstExprIndexName,
+  AstExprTable,
+  AstExprTypeAssertion,
+  AstStatBlock,
+  AstStatLocalFunction,
+  AstTypeTable,
+  TableItemKind,
+  visitAst,
+  type AstNode,
+} from "../typecheck/luau/Ast";
+import type { Location } from "../typecheck/luau/Location";
+import { FLOW_HEADERS, NEUTRAL, RESERVED, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
+import { LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits } from "../typecheck/bridge/readLuauAst";
+import { topLevelNodes } from "../syntax/cstTraversal";
+import { isDefineMemberContent } from "../syntax/defineSyntax";
+import { isExplicitRuleName, isLuauName, nodeNameSet } from "../syntax/ruleNames";
+import { collectNameFacts, type LuauNameFacts, type NameRange, type NameRoot } from "./luauNames";
+import { Offsets, readToEnd, type TopLevelMemberDefinition } from "./luauLintSupport";
+
+const LINTED_NODES = nodeNameSet([
+  "LuauLogicalOperator",
+  "LuauCompareOperator",
+  "LuauTernaryExpression",
+  "LuauFunctionDefinition",
+  "LuauMethodDefinition",
+  "LuauIfBlock",
+  "LuauForLoop",
+  "LuauSparkdownExplicitIfBlock",
+  "LuauSparkdownExplicitLoop",
+  "LuauAccessPath",
+  "LuauChainedFunctionCall",
+  "LuauNumericDecimal",
+  "LuauNumericHex",
+  "LuauNumericBinary",
+  "LuauSparkleHandlerClosure",
+  "LuauSparkleValueCallee",
+]);
+
+const lintNodeTypes = new WeakMap<NodeSet, Uint8Array>();
+const OPERATION = /^Luau\w*Operation(_content)?$/;
+const BEGIN_OR_END = /_(begin|end)(_c\d+)*$/;
+
+export interface OutsideReading {
+  expr: AstExpr;
+  errors: readonly { location: Location }[];
+  statements: boolean;
+  method?: boolean;
+}
+
+export interface DocumentLintFacts {
+  outside: OutsideReading[];
+  narrativeIfs: Set<number>;
+  names: LuauNameFacts;
+  roots: NameRoot[];
+  uncertainGlobalUses: Set<number>;
+  outermostLocals: Set<string>;
+  misreadStatements: NameRange[];
+  errorLines: NameRange[];
+  mentionsUnplaced: (name: string) => boolean;
+  mentionsUnplacedVariable: (name: string) => boolean;
+  topLevelMembers: TopLevelMemberDefinition[];
+  parameterStarts: Set<number>;
+}
+
+const documentFactsCache = new WeakMap<Tree, DocumentLintFacts>();
+
+function lintSyntaxNodes(tree: Tree, text: string): SyntaxNode[] {
+  const found: { name: string; from: number; to: number }[] = [];
+  const flags = (name: string) =>
+    (LINTED_NODES.has(name) || name === "LuauIfKeyword" ? 1 : 0) |
+    (name.startsWith("Luau") && name.endsWith("Keyword") ? 2 : 0);
+  const eligible = (bits: number, from: number, to: number) => {
+    if (bits & 1) return true;
+    if (!(bits & 2)) return false;
+    const name = text.slice(from, to);
+    return isLuauName(name) && !RESERVED.has(name);
+  };
+  const scan = (part: Tree | TreeBuffer, offset: number): void => {
+    if (part instanceof TreeBuffer) {
+      const buffer = part.buffer;
+      let types = lintNodeTypes.get(part.set);
+      if (!types || types.length !== part.set.types.length) {
+        types = Uint8Array.from(part.set.types, (type) => flags(type.name));
+        lintNodeTypes.set(part.set, types);
+      }
+      for (let i = 0; i < buffer.length; i += 4) {
+        const bits = types[buffer[i]!]!;
+        if (!bits) continue;
+        const from = offset + buffer[i + 1]!;
+        const to = offset + buffer[i + 2]!;
+        if (eligible(bits, from, to)) found.push({ name: part.set.types[buffer[i]!]!.name, from, to });
+      }
+    } else {
+      if (eligible(flags(part.type.name), offset, offset + part.length)) found.push({ name: part.type.name, from: offset, to: offset + part.length });
+      for (let i = 0; i < part.children.length; i++) scan(part.children[i]!, offset + part.positions[i]!);
+    }
+  };
+  scan(tree, 0);
+  return found.map(({ name, from, to }) => {
+    let node = tree.resolveInner(from, 1);
+    while (node.parent && (node.name !== name || node.from !== from || node.to !== to)) node = node.parent;
+    if (node.name !== name || node.from !== from || node.to !== to) throw new Error(`Cannot resolve lint node ${name} at ${from}:${to}`);
+    return node;
+  });
+}
+
+function uncertainNames(nodes: SyntaxNode[], text: string, facts: LuauNameFacts): LuauNameFacts["uncertainNames"] {
+  const key = (range: { from: number; to: number }) => `${range.from}:${range.to}`;
+  const represented = new Set([...facts.declarations, ...facts.references, ...facts.globals, ...facts.functions].map(key));
+  const found: LuauNameFacts["uncertainNames"] = [];
+  for (const node of nodes) {
+    if (!node.name.startsWith("Luau") || !node.name.endsWith("Keyword") || represented.has(key(node))) continue;
+    const name = text.slice(node.from, node.to);
+    if (!isLuauName(name) || RESERVED.has(name)) continue;
+    found.push({ name, from: node.from, to: node.to, reason: "grammar-keyword" });
+    represented.add(key(node));
+  }
+  return found.sort((a, b) => a.from - b.from || a.to - b.to);
+}
+
+function unplacedMention(tree: Tree, text: string, placed: ReadonlySet<number>, definitions: ReadonlySet<number>, misread: boolean, name: string): boolean {
+  const word = new RegExp(`(?<![A-Za-z0-9_]|[A-Za-z0-9_]@)${name}(?![A-Za-z0-9_]|@[A-Za-z0-9_])`, "g");
+  for (const match of text.matchAll(word)) {
+    if (definitions.has(match.index) || (!misread && placed.has(match.index))) continue;
+    const node = tree.resolveInner(match.index, 1);
+    if (node.name.includes("Comment")) continue;
+    if (misread || node.name.startsWith("Luau") || node.name.startsWith("Divert")) return true;
+    if (node.name === "Word" && node.parent?.name.startsWith("Luau") && node.parent.name.includes("String")) return true;
+  }
+  return false;
+}
+
+function fieldNames(roots: NameRoot[]): Set<number> {
+  const found = new Set<number>();
+  for (const { root, offsets } of roots) {
+    visitAst(root, {
+      visit(node) {
+        if (node instanceof AstExprIndexName) {
+          let receiver = node.expr;
+          while (receiver instanceof AstExprGroup || receiver instanceof AstExprTypeAssertion) receiver = receiver.expr;
+          if (!(receiver instanceof AstExprGlobal && receiver.name === "_G")) found.add(offsets.range(node.indexLocation).from); // not a node name
+        } else if (node instanceof AstExprTable) {
+          for (const item of node.items) if (item.kind === TableItemKind.Record && item.key) found.add(offsets.range(item.key.location).from);
+        } else if (node instanceof AstTypeTable) {
+          for (const prop of node.props) found.add(offsets.range(prop.location).from);
+        }
+        return true;
+      },
+    });
+  }
+  return found;
+}
+
+function isOpaque(node: SyntaxNode): boolean {
+  if (SPARKDOWN_ONLY.has(node.name) || isSparkdownExpression(node)) return true;
+  return !node.name.startsWith("Luau") && !NEUTRAL.test(node.name);
+}
+
+function endsExpression(node: SyntaxNode, text: string): boolean {
+  if (isSparkdownExpression(node)) return false;
+  if (isOpaque(node) || BEGIN_OR_END.test(node.name)) return true;
+  if (/Keyword$|Separator$/.test(node.name) || node.name === "LuauAssignmentOperator") return true;
+  return node.name.startsWith("Punctuation") && /[,;]/.test(text.slice(node.from, node.to));
+}
+
+function expressionAround(node: SyntaxNode, text: string): SyntaxNode[] {
+  for (let parent = node.parent; parent && !isOpaque(parent); parent = parent.parent) {
+    if (isExplicitRuleName(parent.name, "LuauTable")) {
+      node = parent;
+      break;
+    }
+  }
+  let part = node;
+  let list = node.parent;
+  while (list && OPERATION.test(list.name) && !/^Luau(?:SparkdownExplicit)?AssignmentOperation/.test(list.name)) {
+    part = list;
+    list = list.parent;
+  }
+  if (!list) return [part];
+  const children: SyntaxNode[] = [];
+  for (let child = list.firstChild; child; child = child.nextSibling) children.push(child);
+  const at = children.findIndex((child) => child.from === part.from && child.to === part.to && child.name === part.name);
+  let first = at;
+  let last = at;
+  while (first > 0 && !endsExpression(children[first - 1]!, text)) first--;
+  while (last < children.length - 1 && !endsExpression(children[last + 1]!, text)) last++;
+  while (first < at && NEUTRAL.test(children[first]!.name)) first++;
+  while (last > at && NEUTRAL.test(children[last]!.name)) last--;
+  return children.slice(first, last + 1);
+}
+
+function isExpandedExpressionNode(name: string): boolean {
+  return (
+    isExplicitRuleName(name, "LuauLogicalOperator") ||
+    isExplicitRuleName(name, "LuauCompareOperator") ||
+    isExplicitRuleName(name, "LuauAccessPath") ||
+    isExplicitRuleName(name, "LuauChainedFunctionCall") ||
+    name === "LuauSparkleValueCallee" ||
+    name.startsWith("LuauNumeric")
+  );
+}
+
+const OUTSIDE_STATEMENT_NODES = new Set([
+  "LuauIfBlock",
+  "LuauForLoop",
+  "LuauSparkdownExplicitIfBlock",
+  "LuauSparkdownExplicitLoop",
+]);
+
+function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauAstUnit[], cache: LuauDocumentCache): OutsideReading[] {
+  const key = (node: { name: string; from: number; to: number }) => `${node.from}:${node.to}:${node.name}`;
+  const statementNodes = new Set(units.flatMap((unit) => unit.statements.flatMap((source) => source.nodes.map(key))));
+  const opaqueAbove = (node: SyntaxNode): SyntaxNode | null | undefined => {
+    for (let at = node.parent; at; at = at.parent) {
+      if (statementNodes.has(key(at))) return null;
+      if (isOpaque(at)) return at;
+    }
+    return undefined;
+  };
+  interface Reading {
+    from: number;
+    to: number;
+    context: number;
+    read: () => OutsideReading;
+  }
+  const readings: Reading[] = [];
+  for (const node of nodes) {
+    if (!LINTED_NODES.has(node.name) || statementNodes.has(key(node))) continue;
+    const above = opaqueAbove(node);
+    if (above === null) continue;
+    const context = above ? above.from : -1;
+    const method = isDefineMemberContent(node.parent);
+    if (node.name === "LuauMethodDefinition") {
+      readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauMethod(node, text, cache), statements: false, method }) });
+    } else if (node.name === "LuauSparkleHandlerClosure") {
+      const content = node.getChild("LuauSparkleHandlerClosure_content");
+      if (content) readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauStatements([content], text, cache), statements: true }) });
+    } else if (OUTSIDE_STATEMENT_NODES.has(node.name)) {
+      readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauStatements([node], text, cache), statements: true }) });
+    } else {
+      const parts = isExpandedExpressionNode(node.name) ? expressionAround(node, text) : [node];
+      readings.push({
+        from: parts[0]!.from,
+        to: parts[parts.length - 1]!.to,
+        context,
+        read: () => ({ ...readLuauExpression(parts, text, cache), statements: false, method }),
+      });
+    }
+  }
+  readings.sort((a, b) => a.from - b.from || b.to - a.to);
+  const kept: Reading[] = [];
+  for (const reading of readings) {
+    const inside = kept.some((outer) => outer.from <= reading.from && reading.to <= outer.to && reading.context <= outer.from);
+    if (!inside) kept.push(reading);
+  }
+  return kept.map((reading) => reading.read());
+}
+
+function narrativeIfStarts(nodes: SyntaxNode[]): Set<number> {
+  const starts = new Set<number>();
+  for (const node of nodes) {
+    if (node.name !== "LuauIfKeyword") continue;
+    let parent = node.parent;
+    while (parent?.name.startsWith("LuauSparkdownIfBlock_begin")) parent = parent.parent;
+    if (parent?.name === "LuauSparkdownIfBlock") starts.add(node.from);
+  }
+  return starts;
+}
+
+function flowParameters(tree: Tree, text: string, starts: Set<number>): { from: number; to: number; names: Set<string> }[] {
+  const flows: { from: number; to: number; names: Set<string> }[] = [];
+  const open: { from: number; to: number; names: Set<string> }[] = [];
+  for (const node of topLevelNodes(tree)) {
+    if (node.name === "LuauEndKeyword") {
+      const closed = open.pop();
+      if (closed) closed.to = node.to;
+      continue;
+    }
+    if (!FLOW_HEADERS.has(node.name)) continue;
+    const flow = { from: node.from, to: tree.length, names: new Set<string>() };
+    node.cursor().iterate((inner) => {
+      if (!isExplicitRuleName(inner.name, "LuauFunctionParameter")) return true;
+      flow.names.add(text.slice(inner.from, inner.to));
+      starts.add(inner.from);
+      return false;
+    });
+    open.push(flow);
+    if (flow.names.size) flows.push(flow);
+  }
+  return flows;
+}
+
+function uncertainGlobalUses(
+  names: LuauNameFacts,
+  outside: NameRange[],
+  flows: { from: number; to: number; names: Set<string> }[],
+  errors: NameRange[],
+): Set<number> {
+  const uncertain = new Set<number>();
+  const declarations = new Map<string, LuauNameFacts["declarations"]>();
+  for (const declaration of names.declarations) {
+    let list = declarations.get(declaration.name);
+    if (!list) declarations.set(declaration.name, (list = []));
+    list.push(declaration);
+  }
+  for (const reference of names.references) {
+    if (reference.local) continue;
+    const { name, from } = reference;
+    if (errors.some((error) => error.from <= from && from < error.to)) uncertain.add(from);
+    const reading = outside.find((range) => range.from <= from && from <= range.to);
+    if (!reading) continue;
+    if (flows.some((flow) => flow.from <= from && from < flow.to && flow.names.has(name))) uncertain.add(from);
+    else if (declarations.get(name)?.some((d) => d.from <= from && from <= (d.scopeTo ?? Infinity) && !(reading.from <= d.from && d.from <= reading.to))) uncertain.add(from);
+  }
+  return uncertain;
+}
+
+function topLevelMembers(names: LuauNameFacts, prelude: AstStatBlock, misread: readonly NameRange[]): TopLevelMemberDefinition[] {
+  const found: TopLevelMemberDefinition[] = [];
+  for (const definition of names.functions) {
+    if (definition.scope !== prelude || !(definition.target instanceof AstExprIndexName)) continue;
+    let receiver: AstExpr = definition.target;
+    while (receiver instanceof AstExprIndexName) receiver = receiver.expr;
+    const reference = names.references.find((candidate) => candidate.node === receiver);
+    if (!reference || reference.local) continue;
+    if (misread.some((range) => range.from <= definition.from && definition.from < range.to)) continue;
+    found.push({ name: definition.name, from: definition.from, to: definition.to });
+  }
+  return found;
+}
+
+function collectErrorLinesAndMisreads(
+  allUnits: readonly LuauAstUnit[],
+  outside: readonly OutsideReading[],
+  starts: number[],
+  text: string,
+): { errorLines: NameRange[]; misreadStatements: NameRange[] } {
+  const documentOffsets = new Offsets(starts, undefined);
+  const errorLines: NameRange[] = [];
+  const misreadStatements: NameRange[] = [];
+  const addError = (offsets: Offsets, location: Location) =>
+    errorLines.push({ from: starts[offsets.line(location.begin)] ?? 0, to: starts[offsets.line(location.end) + 1] ?? text.length });
+  const addMisread = (root: AstNode, offsets: Offsets, found: readonly { location: Location }[]) => {
+    if (!readToEnd(root) || found.some((error) => root.location.overlaps(error.location))) misreadStatements.push(offsets.range(root.location));
+  };
+  for (const unit of allUnits) {
+    const offsets = new Offsets(starts, unit.lines);
+    for (const { location } of unit.errors) addError(offsets, location);
+    for (const source of unit.statements) addMisread(source.statement, offsets, unit.errors);
+  }
+  for (const { expr, errors: found } of outside) {
+    for (const { location } of found) addError(documentOffsets, location);
+    addMisread(expr, documentOffsets, found);
+  }
+  return { errorLines, misreadStatements };
+}
+
+function createUnplacedMentionLookups(
+  tree: Tree,
+  text: string,
+  names: LuauNameFacts,
+  roots: NameRoot[],
+  hasMisread: boolean,
+): { mentionsUnplaced: (name: string) => boolean; mentionsUnplacedVariable: (name: string) => boolean } {
+  let placed: Set<number> | undefined;
+  let definitions: Set<number> | undefined;
+  let fields: Set<number> | undefined;
+  const mentions = new Map<string, boolean>();
+  const variableMentions = new Map<string, boolean>();
+  const initPlaced = () => {
+    placed ??= new Set([...names.declarations, ...names.references, ...names.globals, ...names.functions, ...names.uncertainNames].map((range) => range.from));
+    definitions ??= new Set(names.functions.map((range) => range.from));
+  };
+  const mentionsUnplaced = (name: string) => {
+    let found = mentions.get(name);
+    if (found === undefined) {
+      initPlaced();
+      mentions.set(name, (found = unplacedMention(tree, text, placed!, definitions!, hasMisread, name)));
+    }
+    return found;
+  };
+  const mentionsUnplacedVariable = (name: string) => {
+    let found = variableMentions.get(name);
+    if (found === undefined) {
+      initPlaced();
+      fields ??= new Set([...placed!, ...fieldNames(roots)]);
+      variableMentions.set(name, (found = unplacedMention(tree, text, fields, definitions!, hasMisread, name)));
+    }
+    return found;
+  };
+  return { mentionsUnplaced, mentionsUnplacedVariable };
+}
+
+export function getDocumentLintFacts(
+  tree: Tree,
+  text: string,
+  starts: number[],
+  units: LuauAstUnits,
+  cache: LuauDocumentCache = new LuauDocumentCache(),
+): DocumentLintFacts {
+  const cached = documentFactsCache.get(tree);
+  if (cached) return cached;
+  const allUnits = [units.prelude, ...units.flows];
+  const nodes = lintSyntaxNodes(tree, text);
+  const outside = expressionsOutsideUnits(nodes, text, allUnits, cache);
+  const roots: NameRoot[] = allUnits.map((unit) => ({
+    root: unit.root,
+    offsets: new Offsets(starts, unit.lines),
+    syntheticFunction: unit.kind === "flow" && unit.root.body[0] instanceof AstStatLocalFunction ? unit.root.body[0] : undefined,
+  }));
+  roots.push(
+    ...outside.map(({ expr, statements }) => ({
+      root: statements && expr instanceof AstExprFunction ? expr.body : expr,
+      offsets: new Offsets(starts, undefined),
+      functionBody: statements && expr instanceof AstExprFunction,
+    })),
+  );
+  const names = collectNameFacts(roots, text);
+  names.uncertainNames = uncertainNames(nodes, text, names);
+  const documentOffsets = new Offsets(starts, undefined);
+  const { errorLines, misreadStatements } = collectErrorLinesAndMisreads(allUnits, outside, starts, text);
+  const outsideRanges = outside.map(({ expr }) => documentOffsets.range(expr.location));
+  const parameterStarts = new Set<number>();
+  const flows = flowParameters(tree, text, parameterStarts);
+  const outermostLocals = new Set(names.declarations.filter((d) => d.outermost && !parameterStarts.has(d.from)).map((d) => d.name));
+  const { mentionsUnplaced, mentionsUnplacedVariable } = createUnplacedMentionLookups(tree, text, names, roots, misreadStatements.length > 0);
+  const facts: DocumentLintFacts = {
+    outside,
+    narrativeIfs: narrativeIfStarts(nodes),
+    names,
+    roots,
+    uncertainGlobalUses: uncertainGlobalUses(names, outsideRanges, flows, errorLines),
+    outermostLocals,
+    misreadStatements,
+    errorLines,
+    mentionsUnplaced,
+    mentionsUnplacedVariable,
+    topLevelMembers: topLevelMembers(names, units.prelude.root, misreadStatements),
+    parameterStarts,
+  };
+  documentFactsCache.set(tree, facts);
+  return facts;
+}

@@ -29,7 +29,7 @@ vi.mock(
   }),
 );
 vi.mock(
-  "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage",
+  "@impower/sparkdown/src/compiler/messages",
   () => ({
     CompiledProgramMessage: { method: "compiler/didCompile" },
   }),
