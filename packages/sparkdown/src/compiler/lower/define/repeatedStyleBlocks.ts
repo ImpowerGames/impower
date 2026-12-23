@@ -214,9 +214,12 @@ export function reportReorderedStyleBlocks(
       if (!repeat || reported.has(repeat.keySpan)) continue;
       reported.add(repeat.keySpan);
       const selector = `\`(${ownPath[0]})\``;
-      const rival = betweenPath.length === 0 ? "the style itself" : `\`(${betweenPath[0]})\``;
+      const rival =
+        betweenPath.length === 0
+          ? `\`${between.key}\` is set outside them`
+          : `\`(${betweenPath[0]})\` also sets \`${between.key}\``;
       diagnostics.push({
-        message: `${selector} is written more than once, and between its blocks ${rival} also sets \`${between.key}\`. The blocks are read as one block in the place of the last one, so \`${earlier.key}\` from the earlier block now comes after ${rival}. Write ${selector} as one block to settle which value applies.`,
+        message: `${selector} is written more than once, and between its blocks ${rival}. The blocks are read as one block in the place of the last one, so \`${earlier.key}\` from the earlier block is read after that \`${between.key}\`. Write ${selector} as one block to settle which value applies.`,
         severity: ErrorType.Warning,
         source: makeSource(repeat.keySpan.from, repeat.keySpan.to, ctx),
       });
