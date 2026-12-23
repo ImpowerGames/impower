@@ -49,7 +49,7 @@ describe("handler pointer opt-in in the page", () => {
 
   test("the opt-in reaches handler elements, not a labelled control, and precedes author styles", async () => {
     const { h, css } = await render(SOURCE);
-    const layouts = ruleAt(css, ".views");
+    const layouts = ruleAt(css, ".layouts");
     expect(layouts.at, css.slice(0, 400)).toBeGreaterThanOrEqual(0);
     const outer = layouts.body.match(/\n  & :where\(([^\n]+)\) \{\n/);
     expect(outer, layouts.body.slice(0, 600)).not.toBeNull();
