@@ -410,10 +410,14 @@ function readConfigMembers<N extends SyntaxNodeLike>(
 const holdsOpenMark = (content: SyntaxNodeLike | null): boolean =>
   !!content && findChildByName(content, OPEN_MARK) !== null;
 
-function declaredSpan(propNode: SyntaxNodeLike): { declared?: SourceSpan } {
+function wordsBeforeKey(propNode: SyntaxNodeLike): { declared?: SourceSpan; modifiersFrom?: number } {
   const begin = findChildByName(propNode, "LuauPropertyDefinition_begin");
-  const word = begin ? getDescendent("LuauDeclareModifier", begin) : null;
-  return word ? { declared: { from: word.from, to: word.to } } : {};
+  const declare = begin ? getDescendent("LuauDeclareModifier", begin) : null;
+  const modifier = begin ? getDescendent(["LuauScopeModifier", "LuauAccessModifier"], begin) : null;
+  return {
+    ...(declare ? { declared: { from: declare.from, to: declare.to } } : {}),
+    ...(modifier ? { modifiersFrom: modifier.from } : {}),
+  };
 }
 
 function readBlockAssignedProperty<N extends SyntaxNodeLike>(
@@ -437,7 +441,7 @@ function readBlockAssignedProperty<N extends SyntaxNodeLike>(
     kind: "field",
     key,
     keySpan: { from: keyNode.from, to: keyNode.to },
-    ...declaredSpan(propNode),
+    ...wordsBeforeKey(propNode),
     line: { from: keyNode.from, to: block.to },
     value: readConfigBlock(reader, block),
   });
@@ -460,7 +464,7 @@ function readReportedScalarProperty<N extends SyntaxNodeLike>(
       kind: "pending",
       key: parts.key.name,
       keySpan,
-      ...declaredSpan(propNode),
+      ...wordsBeforeKey(propNode),
       line: { from: keySpan.from, to: propNode.to },
     });
     return readEnd;
@@ -470,7 +474,7 @@ function readReportedScalarProperty<N extends SyntaxNodeLike>(
     kind: "field",
     key: parts.key.name,
     keySpan,
-    ...declaredSpan(propNode),
+    ...wordsBeforeKey(propNode),
     line: { from: keySpan.from, to: readTo },
     value: readConfigExpression(reader, reading.expr, reported || reading.source.errors.length > 0),
   };
@@ -520,7 +524,7 @@ function readConfigProperty<N extends SyntaxNodeLike>(
       kind: "pending",
       key,
       keySpan,
-      ...declaredSpan(propNode),
+      ...wordsBeforeKey(propNode),
       line: { from: keySpan.from, to: Math.max(end, propNode.to) },
     });
   }
@@ -529,7 +533,7 @@ function readConfigProperty<N extends SyntaxNodeLike>(
     kind: "field",
     key,
     keySpan,
-    ...declaredSpan(propNode),
+    ...wordsBeforeKey(propNode),
     line: { from: keySpan.from, to: end },
     value: readConfigExpression(reader, expr, reading ? reading.source.errors.length > 0 : false),
   });
@@ -600,6 +604,7 @@ function readConfigExpression<N extends SyntaxNodeLike>(
       kind: "field",
       key,
       keySpan,
+      ...(item.kind === TableItemKind.General ? { keyInBrackets: true as const } : {}),
       line: { from: keySpan.from, to: line.to },
       value: readConfigExpression(reader, item.value, reported),
     });

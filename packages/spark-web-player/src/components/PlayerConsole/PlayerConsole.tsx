@@ -23,6 +23,7 @@ export interface PlayerConsoleProps {
   entries: readonly ConsoleEntry[];
   onJump?: (jump: ConsoleJump) => void;
   onClear?: () => void;
+  onClose?: () => void;
 }
 
 const saveText = (text: string) => {
@@ -34,10 +35,46 @@ const saveText = (text: string) => {
   URL.revokeObjectURL(url);
 };
 
+function EntryRow({
+  entry,
+  onJump,
+}: {
+  entry: ConsoleEntry;
+  onJump?: (jump: ConsoleJump) => void;
+}) {
+  const { path, line, time } = entry;
+  return (
+    <li class="swp-console-entry" data-severity={entry.severity}>
+      <span class="swp-severity-glyph" data-severity={entry.severity} />
+      {time != null ? (
+        <span class="swp-console-time">{formatConsoleTime(time)}</span>
+      ) : null}
+      <span class="swp-console-message">
+        {entry.title ? (
+          <span class="swp-console-title">{entry.title}</span>
+        ) : null}
+        {entry.message}
+      </span>
+      {path && onJump ? (
+        <button
+          type="button"
+          class="swp-console-jump"
+          onClick={() => onJump({ path, line: line ?? 1 })}
+        >
+          {consoleLocation(entry)}
+        </button>
+      ) : path ? (
+        <span class="swp-console-location">{consoleLocation(entry)}</span>
+      ) : null}
+    </li>
+  );
+}
+
 export default function PlayerConsole({
   entries,
   onJump,
   onClear,
+  onClose,
 }: PlayerConsoleProps) {
   const [shown, setShown] = useState<Record<ConsoleSeverity, boolean>>({
     error: true,
@@ -105,6 +142,11 @@ export default function PlayerConsole({
           >
             Save
           </button>
+          {onClose ? (
+            <button type="button" class="swp-console-button" onClick={onClose}>
+              Close
+            </button>
+          ) : null}
         </div>
       </div>
       <span class="swp-console-note" role="status">
@@ -113,31 +155,7 @@ export default function PlayerConsole({
       {visible.length ? (
         <ol class="swp-console-entries">
           {visible.map((entry, index) => (
-            <li key={index} class="swp-console-entry" data-severity={entry.severity}>
-              <span class="swp-severity-glyph" data-severity={entry.severity} />
-              {entry.time != null ? (
-                <span class="swp-console-time">
-                  {formatConsoleTime(entry.time)}
-                </span>
-              ) : null}
-              <span class="swp-console-message">
-                {entry.title ? (
-                  <span class="swp-console-title">{entry.title}</span>
-                ) : null}
-                {entry.message}
-              </span>
-              {entry.path ? (
-                <button
-                  type="button"
-                  class="swp-console-jump"
-                  onClick={() =>
-                    onJump?.({ path: entry.path!, line: entry.line ?? 1 })
-                  }
-                >
-                  {consoleLocation(entry)}
-                </button>
-              ) : null}
-            </li>
+            <EntryRow key={index} entry={entry} onJump={onJump} />
           ))}
         </ol>
       ) : (
