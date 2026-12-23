@@ -42,7 +42,7 @@ const clicked = async (source: string, read: (m: any) => unknown) => {
   const buttonId = h.observedElementIds().at(-1);
   expect(buttonId).toBeTruthy();
   h.reset();
-  const report = vi.spyOn(h.game, "reportDiagnostics");
+  const report = vi.spyOn((h.game as any)._runner as Pick<typeof h.game, "reportDiagnostics">, "reportDiagnostics");
   h.emitEvent("click", buttonId!);
   await flushMicrotasks(10);
   const updated = h
@@ -273,7 +273,7 @@ end
     await h.ready;
     await h.display(h.nextBeat()!, true);
     await flushMicrotasks(10);
-    const report = vi.spyOn(h.game, "reportDiagnostics");
+    const report = vi.spyOn((h.game as any)._runner as Pick<typeof h.game, "reportDiagnostics">, "reportDiagnostics");
     h.emitEvent("click", h.observedElementIds().at(-1)!);
     await flushMicrotasks(10);
     const reported = report.mock.calls.flatMap(([diagnostics]) => diagnostics.map((d) => [d.message, h.game.scriptLocationOf(d.address)]));

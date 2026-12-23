@@ -370,8 +370,8 @@ await check("profile shares with --gaps count only the samples taken in a gap", 
   assert.equal(parseShareArgs(["a.cpuprofile", "--under", "(root)", "--gaps"]).gaps, true);
   const groupOf = (name) => GAPS.find(([, re]) => re.test(name))?.[0];
   assert.equal(groupOf("ProgramRoot.ts:addressAt"), groupOf("programLocator.ts:addressAt"));
-  assert.equal(groupOf("ProgramRoot.ts:addressAt"), groupOf("Game.ts:setStartFrom"));
-  assert.notEqual(groupOf("Game.ts:setStartFrom"), undefined);
+  assert.equal(groupOf("ProgramRoot.ts:addressAt"), groupOf("RoutePlanner.ts:setStartFrom"));
+  assert.notEqual(groupOf("RoutePlanner.ts:setStartFrom"), undefined);
   assert.equal(groupOf("scopeDefineInstances.ts:scopeDefineInstances"), groupOf("SparkdownCompiler.ts:applyBuiltinOverrides"));
   assert.notEqual(groupOf("SparkdownCompiler.ts:populateSceneAssets"), groupOf("SparkdownCompiler.ts:compileStory"));
   assert.equal(groupOf("(vm):(garbage collector)"), "garbage collector");
