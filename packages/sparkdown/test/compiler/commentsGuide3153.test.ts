@@ -120,6 +120,28 @@ describe("the Comments guide chapter (#3153)", { timeout: 600000 }, () => {
     expect(compile(code!, UTIL).diagnostics).toEqual([]);
   });
 
+  const inLayout = (...body: string[]) =>
+    ["store coins = 4", "layout hud {", ...body.map((line) => `  ${line}`), "}", "scene start", "  {coins}", "end", ""].join("\n");
+
+  test.each([
+    ["a division in a condition", ["if coins // 2 > 1 then", '  text "Hi"', "end"]],
+    ["a division in a prop's braces", ["row #child_gap={coins // 2} {", '  text "Hi"', "}"]],
+    ["a link in a value", ["image #src=https://example.com/a.png"]],
+    ["`--[[ ]]` before a block's `{`", ["row #child_gap=16 --[[ note ]] {", '  text "Hi"', "}"]],
+  ])("in an interface body, %s reports nothing", (_, body) => {
+    expect(compile(inLayout(...body)).diagnostics).toEqual([]);
+  });
+
+  test.each([
+    ["`//` on a line of its own", ["// note", 'text "Hi"'], 3],
+    ["`//` after an entry", ['text "Hi" // note'], 3],
+    ["`//` before a block's `{`", ["row #child_gap=16 // 2 {", '  text "Hi"', "}"], 3],
+  ])("in an interface body, %s is reported", (_, body, line) => {
+    const { diagnostics } = compile(inLayout(...body));
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]).toContain(`${line}: [1] \`//\` is not read here.`);
+  });
+
   const inScene = (...body: string[]) =>
     ["store x = 2", "scene start", ...body.map((line) => `  ${line}`), "end", ""].join("\n");
 

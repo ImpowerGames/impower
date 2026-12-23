@@ -34,7 +34,7 @@ const COMMENTS: [string, string][] = [
   ["queue | -> a // a note | b end", "queue | -> a| b end"],
   ["queue | -> a /* a note */ | b end", "queue | -> a| b end"],
   [
-    "layout main {\n  if ok then // a note\n  end\n}",
+    "layout main {\n  if ok then -- a note\n  end\n}",
     "layout main {\n  if ok then\n  end\n}",
   ],
   [
@@ -46,7 +46,7 @@ const COMMENTS: [string, string][] = [
     'define style.card {\n  (&[data-label="x"]) {\n    color = "red"\n  }\n}',
   ],
   [
-    "layout main {\n  row {\n    // a slash comment\n    text\n  }\n}",
+    "layout main {\n  row {\n    -- a line comment\n    text\n  }\n}",
     "layout main {\n  row {\n    text\n  }\n}",
   ],
   ["#!/usr/bin/env luau\n& x = 1", "#!/usr/bin/env other\n& x = 1"],
