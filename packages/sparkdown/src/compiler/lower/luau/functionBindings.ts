@@ -3,6 +3,7 @@ import { getDescendents } from "@impower/textmate-grammar-tree/src/tree/utils/ge
 import { type SyntaxNode } from "@lezer/common";
 import { Argument } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Argument";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
+import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { documentTag } from "../../syntax/parser";
 import { ROOT_IN_BLOCK, ROOT_MAYBE, ROOT_NONE, ROOT_ONLY } from "../../syntax/rootLocals";
 import {
@@ -21,8 +22,6 @@ import {
 import type { LowerContext } from "../context";
 import { alternatorScopesOf } from "../display/alternators";
 import { offsetAt } from "./luauAst";
-
-export const VARARGS_LOCAL_NAME = "__varargs$";
 
 export function syntheticId(from: number, ctx: LowerContext): string {
   return `${documentTag(ctx.filePath)}$${from}`;

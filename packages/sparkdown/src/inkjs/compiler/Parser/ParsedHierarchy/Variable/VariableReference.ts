@@ -13,7 +13,11 @@ import {
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
 import { UNRESOLVED_PATH_CODE, UNRESOLVED_VARIABLE_CODE } from "../../../../../compiler/types/diagnosticTypes";
-import { NUMBERED_SYNTHETIC_NAME } from "../../../../../program/ProgramSymbols";
+import {
+  NUMBERED_SYNTHETIC_NAME,
+  readableVariableName,
+  VARARGS_LOCAL_NAME,
+} from "../../../../../program/ProgramSymbols";
 
 export class VariableReference extends Expression {
   // - Normal variables have a single item in their "path"
@@ -25,6 +29,10 @@ export class VariableReference extends Expression {
 
   get path(): string[] {
     return this.pathIdentifiers.map((id) => id.name!).filter(filterUndef);
+  }
+
+  get readsVarargs(): boolean {
+    return this.name === VARARGS_LOCAL_NAME;
   }
 
   /**
@@ -169,6 +177,9 @@ export class VariableReference extends Expression {
     if (this.name === "_G" && this.unresolvedMember === null) {
       return;
     }
+    if (this.readsVarargs) {
+      return;
+    }
     if (!this.IsResolvedVariable(context)) {
       if (this.unresolvedMember) {
         this.ReportUnresolvedPath(
@@ -278,7 +289,8 @@ export class VariableReference extends Expression {
     return `${name}:${this.resolvedAs}`;
   }
 
-  public override readonly toString = (): string => `{${this.path.join(".")}}`;
+  public override readonly toString = (): string =>
+    `{${readableVariableName(this.name)}}`;
 
   override OnResetRuntime(): void {
     this._preparedReference = false;

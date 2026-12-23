@@ -100,9 +100,8 @@ describe("an empty choice", () => {
 });
 
 describe("varargs outside a vararg function", () => {
-  test("the warning names the internal variable", () => {
+  test("Luau's error is the only report", () => {
     expect(diagnoseWithLints("function add(x, y) return ... end\nscene start\n  & add(1, 2)\nend\n")).toEqual([
-      "Cannot find variable named `__varargs$`",
       "Cannot use '...' outside of a vararg function",
     ]);
   });

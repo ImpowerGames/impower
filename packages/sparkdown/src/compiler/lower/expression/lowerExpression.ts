@@ -75,7 +75,8 @@ import { type SparkdownNodeName } from "../../types/documentTypes";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
 import { buildDebugMetadata, stampDebugMetadata } from "../weave/debugMetadata";
-import { syntheticId, VARARGS_LOCAL_NAME } from "../luau/functionBindings";
+import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
+import { syntheticId } from "../luau/functionBindings";
 import { lowerDivertPath } from "../weave/diverts";
 import {
   enclosingNode,
@@ -273,7 +274,9 @@ function lowerLiteralOrOperatorExpression(
   }
   if (expr instanceof AstExprConstantNil) return new NullExpression();
   if (expr instanceof AstExprVarargs) {
-    return new VariableReference([new Identifier(VARARGS_LOCAL_NAME)]);
+    return new VariableReference([
+      astIdentifier({ name: VARARGS_LOCAL_NAME, location: expr.location }, ctx),
+    ]);
   }
   if (expr instanceof AstExprTable) return lowerTable(expr, source, ctx);
   if (expr instanceof AstExprFunction) {
@@ -364,7 +367,7 @@ export function asOneValue(expr: Expression): Expression {
     expr instanceof FunctionCall ||
     expr instanceof CallValueExpression ||
     expr instanceof TernaryExpression ||
-    (expr instanceof VariableReference && expr.name === VARARGS_LOCAL_NAME);
+    (expr instanceof VariableReference && expr.readsVarargs);
   return maybeMultiValued ? new SingleValueExpression(expr) : expr;
 }
 
@@ -644,8 +647,13 @@ function lowerNew(
   source: LuauSource,
   ctx: LowerContext,
 ): Expression {
+  const className = { name: expr.className, location: expr.classNameLocation };
+  const names =
+    expr.kindName && expr.kindNameLocation
+      ? [{ name: expr.kindName, location: expr.kindNameLocation }, className]
+      : [className];
   return new FunctionCall(new Identifier("__new"), [
-    new VariableReference((expr.kindName ? [expr.kindName, expr.className] : [expr.className]).map((name) => new Identifier(name))),
+    new VariableReference(names.map((name) => astIdentifier(name, ctx))),
     ...callArguments(expr.args, source, ctx),
   ]);
 }

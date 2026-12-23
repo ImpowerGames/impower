@@ -9,6 +9,7 @@ import {
   AstExprVarargs,
   AstStatLocal,
   AstStatSparkdownStore,
+  type AstExpr,
 } from "../../typecheck/luau/Ast";
 import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import type { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
@@ -63,19 +64,6 @@ function lowerMultiTargetDefinition(
   ctx: LowerContext,
 ): CompiledBlock {
   const last = stat.values[stat.values.length - 1];
-  if (
-    scope === "store" &&
-    stat.values.length < targets.length &&
-    last instanceof AstExprVarargs
-  ) {
-    ctx.diagnostics?.push({
-      message:
-        "A `store` is set when the story starts, outside any function, where `...` has no values: give each name its own value, or call a function that returns them",
-      code: STORE_VARARGS_CODE,
-      severity: ErrorType.Error,
-      source: statementSource(rangeOf(stat.location, ctx), ctx),
-    });
-  }
   if (scope === "local") {
     const multiExprs =
       expressions.length === 0 ? [new NullExpression()] : expressions;
@@ -112,6 +100,22 @@ function lowerMultiTargetDefinition(
   return wrapInWeave(declared);
 }
 
+function reportStoreVarargs(
+  values: readonly AstExpr[],
+  ctx: LowerContext,
+): void {
+  for (const value of values) {
+    if (!(value instanceof AstExprVarargs)) continue;
+    ctx.diagnostics?.push({
+      message:
+        "A `store` is set when the story starts, outside any function, where `...` has no values: give each name its own value, or call a function that returns them",
+      code: STORE_VARARGS_CODE,
+      severity: ErrorType.Error,
+      source: statementSource(rangeOf(value.location, ctx), ctx),
+    });
+  }
+}
+
 export function lowerVariableDefinition(
   stat: AstStatLocal | AstStatSparkdownStore,
   site: StatementSite,
@@ -139,6 +143,9 @@ export function lowerVariableDefinition(
     }
   }
 
+  if (scope === "store") {
+    reportStoreVarargs(stat.values.slice(0, targets.length), ctx);
+  }
   const expressions = lowerCallArguments(stat.values, site.source, ctx);
   const targetIdentifiers = targets.map((t) => astIdentifier(t, ctx));
   const lastIdentifier = targetIdentifiers[targetIdentifiers.length - 1]!;
