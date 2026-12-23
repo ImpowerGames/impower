@@ -4097,36 +4097,13 @@ export class GamePlayerController {
         }
       },
     );
-    game.connection.outgoing.addListener(
-      GamePrintedMessage.method,
-      (msg) => {
-        if (
-          GamePrintedMessage.type.isNotification(msg) &&
-          !this.displayingSpeculative
-        ) {
-          const { message, location } = msg.params;
-          sendProtocolMessage(
-            GamePrintedMessage.type.notification(msg.params),
-            this.host,
-          );
-          console.log(message, location);
+    for (const relayed of [GamePrintedMessage, GameToggledConsoleMessage]) {
+      game.connection.outgoing.addListener(relayed.method, (msg) => {
+        if (relayed.type.isNotification(msg) && !this.displayingSpeculative) {
+          sendProtocolMessage(msg, this.host);
         }
-      },
-    );
-    game.connection.outgoing.addListener(
-      GameToggledConsoleMessage.method,
-      (msg) => {
-        if (
-          GameToggledConsoleMessage.type.isNotification(msg) &&
-          !this.displayingSpeculative
-        ) {
-          sendProtocolMessage(
-            GameToggledConsoleMessage.type.notification(msg.params),
-            this.host,
-          );
-        }
-      },
-    );
+      });
+    }
     game.connection.outgoing.addListener(
       GameFinishedMessage.method,
       (msg) => {

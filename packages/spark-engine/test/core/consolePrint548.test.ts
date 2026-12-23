@@ -121,4 +121,26 @@ describe("print() and warn() in a game (I-548)", () => {
     game.start();
     expect(prints).toEqual([{ message: "declared", line: 0 }]);
   });
+
+  test("PLAY from a line no route reaches reports what a declaration prints once", () => {
+    const { game, prints } = gameOf(
+      [
+        'store ready = print("declared")',
+        "scene start",
+        "  Hello.",
+        "  if false then",
+        "    Never.",
+        "  end",
+        "  done",
+        "  Unreached.",
+        "end",
+        "",
+      ],
+      { startFrom: { file: MAIN, line: 7 } },
+    );
+    game.simulate();
+    expect(game.simulation).toBe("fail");
+    game.start();
+    expect(prints).toEqual([{ message: "declared", line: 0 }]);
+  });
 });

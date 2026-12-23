@@ -44,7 +44,7 @@ without lowerers for them will silently drop content.
     isFlying = false
     fly()
       self.isFlying = true
-      print("I'm a bird and I'm flying!")
+      display("I'm a bird and I'm flying!")
     end
   }
 
@@ -52,11 +52,11 @@ without lowerers for them will silently drop content.
     canFly = false
     isSwimming = false
     fly()
-      print("Penguins can't fly...")
+      display("Penguins can't fly...")
     end
     swim()
       self.isSwimming = true
-      print("I'm a penguin and I'm swimming!")
+      display("I'm a penguin and I'm swimming!")
     end
   }
   ```

@@ -51,7 +51,7 @@ describe("a block comment spanning lines after a type, with code right after its
     ["union type", body(["local w: number | string --[[a", "b]]display(1)", "w = 5", "return w"])],
     ["type declaration", body(["type A = number --[[a", "b]]display(1)", "local w: A = 5", "return w"])],
     ["comment level", body(["local w: number --[==[a", "b]==]display(1)", "w = 5", "return w"])],
-    ["a parenthesized call", body(["local w: number --[[a", "b]](print)(1)", "w = 5", "return w"])],
+    ["a parenthesized call", body(["local w: number --[[a", "b]](display)(1)", "w = 5", "return w"])],
   ] as const)("%s runs the call", ([_name, source], context) => {
     expect(run(context, source)).toEqual({ errors: [], output: "Value 15.\n" });
   });

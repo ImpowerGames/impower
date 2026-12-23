@@ -114,7 +114,7 @@ The screenplay prints bold, italic, underlined, struck-through and centred text 
 
 ## 23.6 Story text in code
 
-A value a script computes shows as it is written. When a line shows `{name}`, a `*`, a `<b>` or a `[[show portrait hero]]` inside `name` is text: it neither styles the line nor shows a picture. The same holds for what `print` writes and for every quoted string.
+A value a script computes shows as it is written. When a line shows `{name}`, a `*`, a `<b>` or a `[[show portrait hero]]` inside `name` is text: it neither styles the line nor shows a picture. The same holds for a string given to `display` and for every quoted string.
 
 To build text with marks, tags and directives in code, write a story-text literal: `@` and a pair of backticks around the text, written as a line is.
 

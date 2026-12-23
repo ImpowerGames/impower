@@ -87,10 +87,9 @@ export class Game<T extends M = {}> extends GameSurface {
 
   protected _shownBeatOnScreen?: Instructions;
 
-  protected _declarationPrints: {
-    message: string;
-    at: ProgramAddress | null;
-  }[] = [];
+  protected _printsBeforeRun:
+    | { message: string; at: ProgramAddress | null }[]
+    | null = [];
 
   protected _declarationsRun = 0;
   get declarationsRun() {
@@ -392,7 +391,6 @@ export class Game<T extends M = {}> extends GameSurface {
     this._state = "running";
     this._beats.forgetEnding();
     this._reporter.started();
-    this.reportDeclarationPrints();
     this._context.system.previewing = undefined;
     this._preview.forgetPreviewed();
     this.eachModule((module) => module.onStart());
@@ -420,6 +418,7 @@ export class Game<T extends M = {}> extends GameSurface {
   }
 
   protected startResumed(resumed: Instructions | null): void {
+    this.reportPrintsBeforeRun();
     this._beats.firstBeatStill = true;
     this._scenes.observeStanding();
     this._saves.noteSceneEntry(null);
@@ -437,9 +436,11 @@ export class Game<T extends M = {}> extends GameSurface {
       this._scenes.observeStanding();
     } else if (simulation === "fail") {
       this.module.interpreter.clearQueuedBeats();
+      this._printsBeforeRun = [];
       this._runner.rewindStory();
       this.clearChoices("leave choices");
       if (startAddress != null) {
+        this._printsBeforeRun = [];
         this.jumpTo(startAddress, true);
       }
       this._scenes.observe(startAddress);
@@ -447,9 +448,11 @@ export class Game<T extends M = {}> extends GameSurface {
       this.load(save);
       this._scenes.observeStanding();
     } else if (startAddress != null) {
+      this._printsBeforeRun = [];
       this.jumpTo(startAddress);
       this._scenes.observe(startAddress);
     }
+    this.reportPrintsBeforeRun();
     this._saves.noteFirstScene();
     this._beats.firstBeatStill = held;
     this.continue(simulation === "success");
@@ -559,20 +562,20 @@ export class Game<T extends M = {}> extends GameSurface {
   }
 
   print(message: string, at: ProgramAddress | null): void {
-    if (this._reporter) {
-      this._reporter.printed(message, at);
+    const beforeRun = !this._reporter || this._state === "running";
+    if (this._printsBeforeRun && beforeRun) {
+      this._printsBeforeRun.push({ message, at });
     } else {
-      this._declarationPrints.push({ message, at });
+      this._reporter.printed(message, at);
     }
   }
 
-  protected reportDeclarationPrints(): void {
-    if (this._planner.simulation !== "fail") {
-      for (const { message, at } of this._declarationPrints) {
-        this._reporter.printed(message, at);
-      }
+  protected reportPrintsBeforeRun(): void {
+    const prints = this._printsBeforeRun ?? [];
+    this._printsBeforeRun = null;
+    for (const { message, at } of prints) {
+      this._reporter.printed(message, at);
     }
-    this._declarationPrints = [];
   }
 
   log(message: unknown, severity: "info" | "warning" | "error" = "info") {

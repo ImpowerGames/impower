@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { LogLevel } from "../../src/vm";
 import { fixedHost } from "../engineUnderTest";
 import { compileScript } from "../program/programHarness";
-import { rootOf, runToStop, script, vmOf } from "./storyVmHarness";
+import { rootOf, script, vmOf } from "./storyVmHarness";
 
 const messagesOf = (text: string): string[] =>
   Object.values(compileScript(text).program.diagnostics ?? {})
