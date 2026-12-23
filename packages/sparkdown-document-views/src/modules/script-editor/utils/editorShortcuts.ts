@@ -109,6 +109,7 @@ import type {
   EditorKeybinding,
   EditorShortcutGroup,
 } from "@impower/spark-editor-protocol/src/protocols/editor/ReadEditorKeybindingsMessage";
+import { showQuickFixes } from "../../../cm-quick-fixes/quickFixes";
 import {
   closeCustomGotoLinePanel,
   openCustomGotoLinePanel,
@@ -195,6 +196,7 @@ export const EDITOR_SHORTCUT_COMMANDS: readonly ShortcutCommand[] = [
   { id: "rename", label: "Rename", group: "story", runs: [renameSymbol] },
   { id: "problems", label: "Show problems", group: "story", runs: [openProblems] },
   { id: "nextProblem", label: "Next problem", group: "story", runs: [nextDiagnostic] },
+  { id: "quickFix", label: "Quick fix", group: "story", runs: [showQuickFixes] },
   { id: "previewBeat", label: "Previous or next beat in the preview", group: "story", runs: [leavePageKeysToPreview], claims: true },
 ];
 

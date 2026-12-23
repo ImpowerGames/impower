@@ -19,6 +19,7 @@ const HOST: Host = {
   unixTime: () => 0,
   clock: () => 0,
   localOffset: () => 0,
+  toggleConsole: () => {},
   progress: () => {},
 };
 

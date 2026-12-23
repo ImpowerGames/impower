@@ -42,6 +42,8 @@ export const LUAU_STATEMENTS = new Set([
   "LuauRepeatLoop",
   "LuauUntilCondition",
   "LuauStrayUntilStatement",
+  "LuauSparkdownElseifBlock",
+  "LuauSparkdownElseBlock",
   "LuauDoBlock",
   "LuauSparkdownIfBlock",
   "LuauSparkdownWhileLoop",
