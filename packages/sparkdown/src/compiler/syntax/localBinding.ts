@@ -232,6 +232,7 @@ export class LocalBindings {
       node &&
       node.from === at &&
       !rootNames.has(node.name) &&
+      node.name !== "LuauSelfKeyword" &&
       node.name !== "LuauFunctionParameter"
     ) {
       node = node.parent;

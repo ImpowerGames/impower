@@ -17,6 +17,7 @@ import {
   AstExprVarargs,
   AstLocal,
   AstStatAssign,
+  AstStatCompoundAssign,
   AstStatFunction,
   AstStatLocal,
   AstStatLocalFunction,
@@ -95,7 +96,8 @@ function shapeOf(expr: AstExpr | undefined, offsetOf: OffsetOf): LuauValueShape 
   }
   if (expr instanceof AstExprSparkdownNew) {
     const [name, ...keys] = expr.kindName ? [expr.kindName, expr.className] : [expr.className];
-    return { kind: "instance", path: { name: name!, from: offsetOf(expr.classNameLocation), keys } };
+    if (!name) return UNKNOWN;
+    return { kind: "instance", path: { name, from: offsetOf(expr.classNameLocation), keys } };
   }
   const path = pathOf(expr, offsetOf);
   if (path) return { kind: "path", path };
@@ -119,6 +121,10 @@ function writesOf(statement: AstStat, offsetOf: OffsetOf): LuauWrite[] {
   if (statement instanceof AstStatFunction || statement instanceof AstStatLocalFunction) {
     const target = targetOf(statement.name, offsetOf);
     return target ? [{ target, value: FUNCTION }] : [];
+  }
+  if (statement instanceof AstStatCompoundAssign) {
+    const target = targetOf(statement.variable, offsetOf);
+    return target ? [{ target, value: { kind: "data" } }] : [];
   }
   if (
     !(statement instanceof AstStatLocal) &&

@@ -512,3 +512,133 @@ test("a define inherits members its kind and parent write in another script (I-5
   expect(membersIn(source, other, [MAIN, OTHER])).toEqual(["length", "parry", "swing", "weight"]);
   expect(membersIn(source, other, [MAIN])).toEqual(["length"]);
 });
+
+describe("a table that a statement only reads (I-578)", () => {
+  const inMain = (body: string) => `function main()\n  local t = { a = 1 }\n  local other = {}\n  ${body}\n  return t.@1\nend\n`;
+
+  test.each([
+    ["a local's type", "local x: typeof(t.ghost) = 1"],
+    ["a type alias", "type T = typeof(t.ghost)"],
+    ["another table's index", "other[t.ghost] = 1"],
+    ["a call in another table's index", "other[f(t.ghost)] = 1"],
+    ["its own index", "t[t.ghost] = 1"],
+    ["the arguments of a call that is assigned to", "f(t.ghost).x = 1"],
+  ])("gains no field from %s", (_name, body) => {
+    expect(members(inMain(body))).toEqual(["a"]);
+  });
+
+  test.each([
+    ["a parameter's type", "function obj.f(x: typeof(t)) end"],
+    ["a return type", "function obj.f(): typeof(t) end"],
+  ])("gains no method from %s", (_name, declaration) => {
+    const source = `store t = { a = 1 }\nstore obj = {}\n${declaration}\nfunction main()\n  return t.@1\nend\n`;
+    expect(members(source)).toEqual(["a"]);
+  });
+});
+
+describe("a compound assignment (I-578)", () => {
+  const inMain = (body: string) => `function main()\n  local t = { hp = 10, name = "a", run = function() end }\n  ${body}\nend\n`;
+
+  test.each(["t.hp += 5", 't.name ..= "!"', "t.mp += 1"])("%s leaves the field out after a colon", (statement) => {
+    expect(members(inMain(`${statement}\n  t:@1`))).toEqual(["run"]);
+  });
+
+  test("adds the field it names after a dot", () => {
+    expect(members(inMain("t.mp += 1\n  return t.@1"))).toEqual(["hp", "mp", "name", "run"]);
+  });
+});
+
+describe("self that a function names itself (I-578)", () => {
+  const HERO = "store hero = { hp = 1 }\n";
+
+  test("a local self offers its own fields, and adds none to the method's table", () => {
+    const method = (body: string) => `${HERO}function hero:heal()\n  local self = { other = 2 }\n  self.extra = 1\n  ${body}\nend\n`;
+    expect(members(method("return self.@1"))).toEqual(["extra", "other"]);
+    expect(members(`${method("return 1")}function main()\n  return hero.@1\nend\n`)).toEqual(["heal", "hp"]);
+  });
+
+  test("a parameter whose type reads self leaves the method's self as it is", () => {
+    expect(members(`${HERO}function hero:heal(other: typeof(self))\n  return self.@1\nend\n`)).toEqual(["heal", "hp"]);
+  });
+
+  test("a method's self hides a local self outside it", () => {
+    const source = `${HERO}function main()\n  local self = { other = 2 }\n  function hero:heal()\n    return self.@1\n  end\nend\n`;
+    expect(members(source)).toEqual(["heal", "hp"]);
+  });
+
+  test("a self parameter offers what the function writes to it", () => {
+    expect(members("function main(self)\n  self.x = 1\n  return self.@1\nend\n")).toEqual(["x"]);
+  });
+});
+
+describe("members in the values of style-like defines (I-578)", () => {
+  const PALETTE = 'store palette = { accent = "#f00", bg = "#000", pick = function() end }\n';
+
+  test.each([
+    ["a style", "define style.card {\n  color = palette.@1\n}\n"],
+    ["a style's block", "define style.card {\n  hovered {\n    color = palette.@1\n  }\n}\n"],
+    ["a call in a style", "define style.card {\n  color = rgb(palette.@1)\n}\n"],
+    ["a style's string", 'define style.card {\n  color = "{palette.@1}"\n}\n'],
+    ["a quoted index in a style", 'define style.card {\n  color = palette["@1"]\n}\n'],
+    ["an animation", "define animation.fade {\n  duration = palette.@1\n}\n"],
+    ["a theme", "define theme.dark {\n  colors {\n    primary = palette.@1\n  }\n}\n"],
+    ["a framing", "define framing.close {\n  zoom = palette.@1\n}\n"],
+    ["a morph", "define morph.blink {\n  duration = palette.@1\n}\n"],
+    ["a text effect", "define texteffect.shake {\n  duration = palette.@1\n}\n"],
+  ])("are offered in %s", (_name, source) => {
+    expect(members(PALETTE + source)).toEqual(["accent", "bg", "pick"]);
+  });
+
+  test("are not offered in a style's plain text", () => {
+    expect(members(`${PALETTE}define style.card {\n  color = "palette.@1"\n}\n`)).toEqual([]);
+  });
+});
+
+describe("fields written to a global named like an asset kind (I-578)", () => {
+  const files = [{ name: "office", ext: "png", type: "image" as const }];
+  const program = compileProject("store hero = { hp = 1 }\n", files);
+  const card = (path: string) => `define card {\n  go()\n    return ${path}@1\n  end\n}\n`;
+
+  test.each([
+    ["a function", "function image.helper() end\n", "image.", ["helper", "office"]],
+    ["an assigned field", "function init()\n  image.width = 1\nend\n", "image.", ["office", "width"]],
+    ["a nested field", "function init()\n  image.sub.a = 1\nend\n", "image.sub.", ["a"]],
+    ["a define's field", "define image {\n  width = 1\n}\n", "image.", ["office", "width"]],
+  ])("%s is offered in a define's method", (_name, source, path, expected) => {
+    expect(labelsAt(source + card(path), { program }).sort()).toEqual(expected);
+  });
+
+  test("a style's value offers them beside the project's assets", () => {
+    const source = "function image.helper() end\ndefine style.card {\n  background_image = image.@1\n}\n";
+    expect(labelsAt(source, { program }).sort()).toEqual(["helper", "office"]);
+  });
+});
+
+describe("receivers and keys written less usually (I-578)", () => {
+  const inMain = (body: string) => `function main()\n  local a = { b = { c = { d = 1 } } }\n  ${body}\nend\n`;
+
+  test("a parenthesized receiver is read through its fields and across spaces", () => {
+    expect(members(inMain("return (a).b.@1"))).toEqual(["c"]);
+    expect(members(inMain("return (a).b.c.@1"))).toEqual(["d"]);
+    expect(members(inMain('return (a)  ["@1"]'))).toEqual(["b"]);
+    expect(members(inMain("return (a)().@1"))).toEqual([]);
+  });
+
+  test("a string that holds code is no key to complete", () => {
+    expect(members(inMain('return a["b{x}@1"]'))).toEqual([]);
+  });
+
+  test("a call on one line of a define's body is no method", () => {
+    const source = "define Hero {\n  open()\n    return 1\n  end\n  helper()\n}\nfunction main()\n  return Hero.@1\nend\n";
+    expect(members(source)).toEqual(["open"]);
+  });
+
+  test("an unfinished new offers nothing", () => {
+    expect(members(inMain("local w = new\n  return w.@1"))).toEqual([]);
+  });
+
+  test("an instance reaches a define filed under its kind", () => {
+    const source = "define weapon {\n  power = 1\n}\ndefine weapon.sword {\n  length = 4\n}\nfunction main()\n  local w = new weapon()\n  return w.sword.@1\nend\n";
+    expect(members(source)).toEqual(["length", "power"]);
+  });
+});

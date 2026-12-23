@@ -105,7 +105,7 @@ import {
   stylePictureTypingAt,
   stylePictureTypingInDefine,
 } from "./styleImageHelp";
-import { getMemberCompletions } from "./getMemberCompletions";
+import { getMemberCompletions, type MemberCompletions } from "./getMemberCompletions";
 import { getMorphCompletions } from "./getMorphCompletions";
 import {
   addDeclaredPropertyCompletions,
@@ -1796,6 +1796,12 @@ const addFrontMatterValueCompletions = (
   }
 };
 
+const addWrittenMembers = (completions: Map<string, CompletionItem>, members: MemberCompletions | undefined) => {
+  for (const member of members?.items ?? []) {
+    if (members?.written?.has(member.label) && !completions.has(member.label)) completions.set(member.label, member);
+  }
+};
+
 const isWithinSection = (scopePath: string, path: string) =>
   !path || scopePath === path || scopePath.startsWith(path + ".");
 
@@ -2205,8 +2211,23 @@ const completionsAt = (
     return buildCompletions();
   }
 
-  const morphDeclaration = configDeclarationAt(leftStack, read);
-  const morphNode = morphDeclaration?.kind === "morph" ? morphDeclaration.node : null;
+  const configDeclaration = configDeclarationAt(leftStack, read);
+  const configValue = configDeclaration ? configCursor()?.value : null;
+  const readsLuau =
+    !!configValue?.key &&
+    !configValue.quote &&
+    !(configDeclaration?.kind === "morph" && MORPH_LITERAL_KEYS.has(configValue.key));
+  const configValueMembers = readsLuau
+    ? getMemberCompletions(document, tree, scripts, program, documentCursorOffset)
+    : undefined;
+  if (
+    configValueMembers?.items.length &&
+    !DEFINE_VALUE_ASSET_TYPES.has(configValueMembers.globalPath?.split(".")[0] ?? "")
+  ) {
+    for (const member of configValueMembers.items) completions.set(member.label, member);
+    return buildCompletions();
+  }
+  const morphNode = configDeclaration?.kind === "morph" ? configDeclaration.node : null;
   if (morphNode) {
     const morphCursor = configCursor();
     const nameNode = getDescendent("LuauDefineName", morphNode);
@@ -3372,6 +3393,7 @@ const completionsAt = (
         read(documentCursorOffset, Math.max(documentCursorOffset, valueTyping.to)).trim() === ""
       ) {
         addStructAccessPathCompletions(completions, program, typed, typed.length);
+        addWrittenMembers(completions, configValueMembers);
         return buildCompletions();
       }
       if (!valuePart) {
@@ -3469,9 +3491,7 @@ const completionsAt = (
         valueText,
         valueCursorOffset,
       );
-      for (const member of members?.assigned ? members.items : []) {
-        if (!completions.has(member.label)) completions.set(member.label, member);
-      }
+      addWrittenMembers(completions, members);
     }
     const scopes = getDeclarationScopes(scripts, cursor);
     const scopePath = getParentSectionPath(leftStack, read).join(".");
