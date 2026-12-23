@@ -1,7 +1,8 @@
 import type { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import type { DefinitionLayerByName } from "../types/definitionTypes";
+import type { DefinitionAmendment, DefinitionLayerByName } from "../types/definitionTypes";
 import type { SourceMetadata } from "../types/Error";
 import type { InkDiagnostic } from "../types/diagnosticTypes";
+import type { SparkleTrees } from "../types/sparkleTypes";
 import type { LoweringRead } from "./context";
 import type { StatementMemoHost } from "./memo/memoTypes";
 import type { StatementShape } from "./memo/statementShape";
@@ -16,6 +17,12 @@ export interface RunOperand {
   line: SourceMetadata;
 }
 
+export interface AmendmentBlock {
+  record: DefinitionAmendment;
+  layers?: DefinitionLayerByName;
+  sparkle?: SparkleTrees;
+}
+
 export interface CompiledBlock {
   diagnostics?: InkDiagnostic[];
   content?: ParsedObject[];
@@ -25,11 +32,8 @@ export interface CompiledBlock {
     [type: string]: { [name: string]: any };
   };
   definitionLayers?: DefinitionLayerByName;
-  sparkle?: {
-    views?: { [name: string]: any };
-    screens?: { [name: string]: any };
-    components?: { [name: string]: any };
-  };
+  sparkle?: SparkleTrees;
+  amendment?: AmendmentBlock;
   defaultDefinitions?: { [type: string]: any };
   uuid?: string;
   hoistedKnots?: ParsedObject[];

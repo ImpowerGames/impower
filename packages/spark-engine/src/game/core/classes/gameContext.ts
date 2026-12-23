@@ -9,7 +9,7 @@ export const createStoryHost = (
   game: Game<any>,
   { progress }: SystemConfiguration,
 ): Host => ({
-  log: (_level, text, at) => game.print(text, at),
+  log: (_level, text, at, warnedBefore) => game.print(text, at, warnedBefore),
   unixTime: () => Date.now() / 1000,
   clock: () => performance.now() / 1000,
   localOffset: (unixTime) => -new Date(unixTime * 1000).getTimezoneOffset() * 60,

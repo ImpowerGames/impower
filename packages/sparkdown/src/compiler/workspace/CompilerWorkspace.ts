@@ -38,6 +38,7 @@ import {
   projectLuauFiles,
   projectScripts,
 } from "./projectMembership";
+import { AmendedLoweringInputs } from "./amendedElementNames";
 import { resolveFileUsingImpliedExtension } from "./resolveFileUsingImpliedExtension";
 import { ScriptDeclarationIndex } from "./ScriptDeclarationIndex";
 
@@ -55,6 +56,7 @@ export interface WorkspaceScriptFacts {
   readonly uri: string;
   readonly builtinNames: NameSet;
   readonly builtinTypes: NameSet;
+  readonly loweredTypes?: NameSet;
   readonly luauCache?: ReturnType<SparkdownDocumentRegistry["luauCacheFor"]>;
 }
 
@@ -364,8 +366,8 @@ export class CompilerWorkspace {
     return this._preludeTextFallback;
   }
 
-  protected blockTextFallback(block: CompiledBlock): string | undefined {
-    const fallbacks = block.context?.["config"]?.["interpreter"]?.["fallbacks"];
+  protected blockTextFallback(context: CompiledBlock["context"]): string | undefined {
+    const fallbacks = context?.["config"]?.["interpreter"]?.["fallbacks"];
     if (fallbacks && typeof fallbacks === "object" && Object.hasOwn(fallbacks, "text")) {
       return typeof fallbacks["text"] === "string" ? fallbacks["text"] : "";
     }
@@ -420,16 +422,23 @@ export class CompilerWorkspace {
     for (const entry of Object.values(this._builtinStructs["view"] ?? {})) {
       for (const name of structElementNames(entry).named) next.add(name);
     }
+    const amended = new AmendedLoweringInputs(
+      this._config.useBuiltinsPrelude === true ? this._prelude.compiled().sparkle : undefined,
+    );
     for (const scriptUri of new Set(scripts)) {
       if (!this._documents.has(scriptUri)) continue;
       const iter = this._documents.annotations(scriptUri).compilations.iter();
       while (iter.value) {
         this.collectBlockViewElementNames(iter.value.type, next);
-        const fallback = this.blockTextFallback(iter.value.type);
+        const fallback = this.blockTextFallback(iter.value.type.context);
         if (fallback !== undefined) nextFallback = fallback;
+        amended.declare(iter.value.type.sparkle);
+        amended.amend(iter.value.type.amendment);
         iter.next();
       }
     }
+    amended.addElementNames(next);
+    nextFallback = amended.textFallback(nextFallback, (context) => this.blockTextFallback(context));
     for (const uri of this._viewElementNamesByUri.keys()) {
       if (!this._documents.has(uri)) {
         this._viewElementNamesByUri.delete(uri);
@@ -471,6 +480,7 @@ export class CompilerWorkspace {
       uri,
       builtinNames: this._validationConfig.builtinNames ?? NO_NAMES,
       builtinTypes: this._validationConfig.builtinTypes ?? NO_NAMES,
+      loweredTypes: this._config.useBuiltinsPrelude === true ? this._compilationConfig.builtinTypeNames : NO_NAMES,
       luauCache: this._documents?.luauCacheFor(uri),
     };
   }
@@ -850,6 +860,7 @@ export class CompilerWorkspace {
         ? this._prelude.compiled().context
         : this._builtinStructs,
       cloneSeed: !!this._config.useBuiltinsPrelude,
+      written: this._config.useBuiltinsPrelude ? () => this._prelude.compiled().written : undefined,
       files: this.projectFilesOf(uri),
       definitions,
       bindings: program.defineBindings,
@@ -857,6 +868,7 @@ export class CompilerWorkspace {
       scripts: Object.keys(program.scripts).filter((scriptUri) =>
         this.documents.get(scriptUri),
       ),
+      displayPath: (fileUri: string) => this.displayScriptPath(fileUri, uri),
       implicits: (scriptUri: string) =>
         this.documents.annotations(scriptUri).implicits.iter(),
       read: (scriptUri: string, from: number, to: number) =>

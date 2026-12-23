@@ -221,6 +221,61 @@ describe("the quick fix of a redundant `declare`", { timeout: 600000 }, () => {
   });
 });
 
+describe("in an `override` or a `replace`", () => {
+  const MINE = spell("  power = 3") + "\n";
+  const amended = (header: string, ...body: string[]) => MINE + lines(`${header} {`, ...body, "}", "");
+  const fixed = (text: string) => fixes(text, only(text));
+
+  test.each(["override spell.mine", "replace spell.mine", "override spell"])("the body of `%s` has the same fixes", (header) => {
+    expect(fixed(amended(header, "  zzqx = 1"))).toEqual([
+      quickfix("Write `declare zzqx`", true, amended(header, "  declare zzqx = 1")),
+    ]);
+    expect(fixed(amended(header, "  powr = 2"))).toEqual([
+      quickfix("Use power instead", true, amended(header, "  power = 2")),
+      quickfix("Write `declare powr`", false, amended(header, "  declare powr = 2")),
+    ]);
+    expect(fixed(amended(header, "  timing {", "    durction = 2", "  }"))).toEqual([
+      quickfix("Use duration instead", true, amended(header, "  timing {", "    duration = 2", "  }")),
+      quickfix("Use direction instead", false, amended(header, "  timing {", "    direction = 2", "  }")),
+      quickfix("Write `declare durction`", false, amended(header, "  timing {", "    declare durction = 2", "  }")),
+    ]);
+    expect(fixed(amended(header, "  store mood = 1"))).toEqual([
+      quickfix("Write `declare store mood`", true, amended(header, "  declare store mood = 1")),
+    ]);
+    expect(fixed(amended(header, "  declare power = 2"))).toEqual([
+      quickfix("Remove `declare`", true, amended(header, "  power = 2")),
+    ]);
+    for (const body of ["  declare zzqx = 1", "  power = 2"]) expect(reported(amended(header, body))).toEqual([]);
+  });
+
+  test.each([
+    ["override spell.mien", "mine", "override spell.mine"],
+    ["replace spell.mien", "mine", "replace spell.mine"],
+    ["override spel.mine", "spell", "override spell.mine"],
+    ["override spel", "spell", "override spell"],
+    ["override config.asets", "assets", "override config.assets"],
+    ["replace layout mian", "main", "replace layout main"],
+    ["replace screen textbx", "textbox", "replace screen textbox"],
+    ["replace component crad", "card", "replace component card"],
+  ])("`%s` can use the name of a definition", (header, name, right) => {
+    const targets = (text: string) =>
+      (compile(text).diagnostics?.[MAIN] ?? []).filter(({ code }) => code === "amend-target");
+    const textOf = (written: string) => `${MINE}component card {\n  stage\n}\n\n${written} {\n}\n`;
+    const found = targets(textOf(header));
+    expect(found).toHaveLength(1);
+    expect(fixes(textOf(header), found[0]!)).toEqual([quickfix(`Use ${name} instead`, true, textOf(right))]);
+    expect(targets(textOf(right))).toEqual([]);
+  });
+
+  test.each(["override", "replace"])("`%s view.mine` can use a kind with a like name", (word) => {
+    const textOf = (kind: string) =>
+      lines("define views {", "  power = 1", "}", "", "define views.mine {", "}", "", `${word} ${kind}.mine {`, "}", "");
+    const found = (compile(textOf("view")).diagnostics?.[MAIN] ?? []).filter(({ code }) => code === "amend-target");
+    expect(found).toHaveLength(1);
+    expect(fixes(textOf("view"), found[0]!)).toEqual([quickfix("Use views instead", true, textOf("views"))]);
+  });
+});
+
 describe("a property quick fix", { timeout: 600000 }, () => {
   test("is not offered for a property a list ignores", () => {
     const text = lines(

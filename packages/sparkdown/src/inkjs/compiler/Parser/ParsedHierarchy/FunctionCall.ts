@@ -3,6 +3,7 @@ import { VARIADIC_ARITY, isStateAwareStdLib } from "../../../../program/stdlib/S
 import { Divert } from "./Divert/Divert";
 import { DivertTarget } from "./Divert/DivertTarget";
 import { Expression } from "./Expression/Expression";
+import { emitLibraryMember } from "./Expression/LibraryConstant";
 import { Path } from "./Path";
 import { Story } from "./Story";
 import { VariableReference } from "./Variable/VariableReference";
@@ -100,6 +101,23 @@ export class FunctionCall extends Expression {
   }
 
   public shouldPopReturnedValue: boolean = false;
+
+  public builtinPath: readonly string[] | null = null;
+
+  get libraryPath(): readonly string[] | null {
+    return this.builtinPath && this.builtinPath.length > 1
+      ? this.builtinPath
+      : null;
+  }
+
+  private _readsScriptValue: boolean = false;
+
+  get resolutionKey(): string | null {
+    if (this.isUserCall) {
+      return this._proxyDivert.callResolutionKey;
+    }
+    return this._readsScriptValue ? `call:${this.name}:value` : null;
+  }
 
   constructor(functionName: Identifier, args: Expression[]) {
     super();
@@ -290,6 +308,14 @@ export class FunctionCall extends Expression {
   // discarded. A read count or turns since is its target's symbol value, or
   // the variable that holds one, then `CountOf`.
   public override EmitExpression(emitter: ProgramEmitter): void {
+    if (this._readsScriptValue) {
+      emitter.recordResolution(this.resolutionKey!);
+      for (const arg of this.args) {
+        emitter.emitObject(arg);
+      }
+      this.emitScriptCall(emitter);
+      return;
+    }
     if (this.isTurnsSince || this.isReadCount) {
       if (this.args.length !== 1) {
         emitter.unsupported(this.name);
@@ -304,10 +330,21 @@ export class FunctionCall extends Expression {
     if (this.isListBuiltin) {
       emitter.unsupported("list");
     }
-    if (this.isStateAwareStdLib) {
+    if (this.isStateAwareStdLib || NATIVE_FUNCTION_ARITIES.has(this.name)) {
       for (const arg of this.args) {
         emitter.emitObject(arg);
       }
+      this.emitBuiltinCall(emitter);
+      return;
+    }
+    this._proxyDivert.EmitCall(emitter);
+    if (this.shouldPopReturnedValue) {
+      emitter.emit(Op.Pop);
+    }
+  }
+
+  private emitBuiltinCall(emitter: ProgramEmitter): void {
+    if (this.isStateAwareStdLib) {
       let flags = this.shouldPopReturnedValue ? CALL_DISCARD : 0;
       if (this.name === "display" && displayLeavesLineOpen(this.args)) {
         flags |= CALL_OPEN;
@@ -320,39 +357,54 @@ export class FunctionCall extends Expression {
       );
       return;
     }
-    const arity = NATIVE_FUNCTION_ARITIES.get(this.name);
-    if (arity !== undefined) {
-      for (const arg of this.args) {
-        emitter.emitObject(arg);
+    const arity = NATIVE_FUNCTION_ARITIES.get(this.name)!;
+    const callArgs = arity !== VARIADIC_ARITY && this.name.includes(".");
+    if (arity !== VARIADIC_ARITY && !callArgs) {
+      for (let i = this.args.length; i < arity; i += 1) {
+        emitter.emit(Op.Const, 0, ConstValue.Void);
       }
-      const callArgs = arity !== VARIADIC_ARITY && this.name.includes(".");
-      if (arity !== VARIADIC_ARITY && !callArgs) {
-        for (let i = this.args.length; i < arity; i += 1) {
-          emitter.emit(Op.Const, 0, ConstValue.Void);
-        }
-        for (let i = arity; i < this.args.length; i += 1) {
-          emitter.emit(Op.Pop);
-        }
-      }
-      emitter.emit(
-        Op.Native,
-        emitter.string(this.name),
-        this.args.length,
-        callArgs ? NATIVE_CALL_ARGS : 0,
-      );
-      if (this.shouldPopReturnedValue) {
+      for (let i = arity; i < this.args.length; i += 1) {
         emitter.emit(Op.Pop);
       }
-      return;
     }
-    this._proxyDivert.EmitCall(emitter);
+    emitter.emit(
+      Op.Native,
+      emitter.string(this.name),
+      this.args.length,
+      callArgs ? NATIVE_CALL_ARGS : 0,
+    );
     if (this.shouldPopReturnedValue) {
       emitter.emit(Op.Pop);
     }
   }
 
+  private emitScriptCall(emitter: ProgramEmitter): void {
+    const emitCall = () => {
+      emitter.emit(Op.CallValue, 0, this.args.length);
+      if (this.shouldPopReturnedValue) {
+        emitter.emit(Op.Pop);
+      }
+    };
+    if (this.libraryPath) {
+      emitLibraryMember(emitter, this.libraryPath, () =>
+        emitter.emit(Op.GetVar, emitter.variable(this.name)),
+      );
+      emitCall();
+    } else {
+      emitLibraryMember(emitter, [this.name], () => this.emitBuiltinCall(emitter), emitCall);
+    }
+  }
+
+  private readsScriptValue(story: Story): boolean {
+    if (this.libraryPath) {
+      return story.HidesLibrary(this.libraryPath[0]!);
+    }
+    return this.builtinPath !== null && story.MayAssignGlobally(this.name);
+  }
+
   public override ResolveWith(context: Story): void {
     super.ResolveWith(context);
+    this._readsScriptValue = this.readsScriptValue(context);
 
     // If we aren't using the proxy divert after all (e.g. if
     // it's a native function call), but we still have arguments,
@@ -373,6 +425,7 @@ export class FunctionCall extends Expression {
       !this.isListRandom &&
       !this.isListBuiltin &&
       !this.isStateAwareStdLib &&
+      !this._readsScriptValue &&
       arity !== undefined
     ) {
       this.CheckNativeArity(arity, context);
