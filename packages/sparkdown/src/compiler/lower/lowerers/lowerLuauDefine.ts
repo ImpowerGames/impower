@@ -34,7 +34,6 @@ import type { LowerContext } from "../context";
 import { localsReadByProperty, storeDefineProperty } from "../define/defineLocals";
 import { lowerDefineMethod } from "../define/defineMethods";
 import {
-  lowerPropertyKeyAgain,
   readPropertyDefinition,
   reportDefineProperty,
   reportDefineStatement,
@@ -48,14 +47,12 @@ import {
   coerceScalarLiteral,
   expressionToContextValue,
   fieldEndLine,
-  holdsStructRef,
   isMapTable,
   nameExpression,
+  propertyExpression,
   propertyValuesOf,
   reportUnseparated,
   skipSiblingThrough,
-  withStructRefs,
-  withStructRefsOnLine,
   withoutReadsOf,
 } from "../define/defineScalars";
 import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
@@ -167,7 +164,7 @@ function collectDefineMethodOrStatement(
 interface LineProperty {
   key: Expression;
   value: Expression;
-  keptKeys: Expression[];
+  keptNames: Expression[];
   node: SyntaxNode;
 }
 
@@ -180,23 +177,20 @@ function splitLineProperties(
   const onLine: LineProperty[] = [];
   const read = new Set<string>();
   const localsOf = properties.map((prop) => localsReadByProperty(prop.node, ctx));
-  const keptKeysAfter = (prop: DefineProperty, index: number): Expression[] => {
-    const later = properties.filter(
-      (other, at) => at > index && localsOf[at]!.size === 0 && (prop.key || other.key),
-    );
-    const keys = later.map((other) =>
-      other.key ? lowerPropertyKeyAgain(other.node, ctx) : nameExpression(other.name, other.nameBytes),
-    );
-    if (prop.key) keys.push(...methodNodes.map((method) => nameExpression(method.name)));
-    return keys.filter((key) => key !== null);
-  };
+  const firstOnLine = localsOf.findIndex((locals) => locals.size > 0);
+  const isOnLine = (prop: DefineProperty, index: number) =>
+    localsOf[index]!.size > 0 || (!!prop.key && firstOnLine >= 0 && index > firstOnLine);
+  const keptNamesAfter = (index: number): Expression[] => [
+    ...properties.filter((later, at) => at > index && !isOnLine(later, at)).map((later) => nameExpression(later.name, later.nameBytes)),
+    ...methodNodes.map((method) => nameExpression(method.name)),
+  ];
   const isWrittenAgain = (prop: DefineProperty, index: number) =>
     !prop.key &&
     (methodNodes.some((method) => method.name === prop.name) ||
       properties.some((later, at) => at > index && !later.key && later.name === prop.name));
   for (const [index, prop] of properties.entries()) {
     const locals = localsOf[index]!;
-    if (locals.size === 0) {
+    if (!isOnLine(prop, index)) {
       initial.push(prop);
       continue;
     }
@@ -206,8 +200,8 @@ function splitLineProperties(
     if (start) initial.push({ ...prop, expr: start, value: null });
     onLine.push({
       key: prop.key ?? nameExpression(prop.name, prop.nameBytes),
-      value: withStructRefsOnLine(prop.expr, locals),
-      keptKeys: keptKeysAfter(prop, index),
+      value: propertyExpression(prop, ctx, locals),
+      keptNames: prop.key ? keptNamesAfter(index) : [],
       node: prop.node,
     });
   }
@@ -226,14 +220,10 @@ function buildDefineEntries(
 ): { entries: ObjectExpressionEntry[]; cellBindings: DefineCellBinding[]; named: DefineProperty[] } {
   const entries: ObjectExpressionEntry[] = [];
   for (const prop of properties) {
-    let entryExpr: Expression = prop.expr;
-    if (coerceScalarLiteral(prop.value, ctx) === undefined && holdsStructRef(prop.expr)) {
-      entryExpr = withStructRefs(prop.expr) ?? prop.expr;
-    }
     entries.push(
       new ObjectExpressionEntry(
         prop.key ?? (prop.nameBytes ? nameExpression(prop.name, prop.nameBytes) : prop.name),
-        entryExpr,
+        propertyExpression(prop, ctx),
       ),
     );
   }
@@ -382,8 +372,8 @@ export function lowerLuauDefine(
     isGlobalDeclaration: true,
     isDefineDeclaration: true,
   });
-  const stores = onLine.map(({ key, value, keptKeys, node }) => {
-    const store = storeDefineProperty(declaration, key, value, keptKeys, node, ctx);
+  const stores = onLine.map(({ key, value, keptNames, node }) => {
+    const store = storeDefineProperty(declaration, key, value, keptNames, node, ctx);
     stampDebugMetadata([store], node.from, node.to, ctx);
     return store;
   });

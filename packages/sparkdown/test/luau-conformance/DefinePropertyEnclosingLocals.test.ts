@@ -221,23 +221,36 @@ describe("a property of a define written in a function", () => {
     expect(run(source, context)).toEqual(got("Got 17."));
   });
 
-  for (const [name, table] of [
-    ["a computed key", "[key] = image.sky"],
-    ["an operator", "slot = image.sky, count = v + 1"],
-    ["a table that reads a local", "slot = image.sky, inner = { v, -v }"],
-  ] as const) {
-    test(`keeps a reference in a table with ${name}`, (context) => {
+  test("evaluates a computed key of a global after a local's property when the line runs", (context) => {
+    const source = [
+      'store shared = "n"',
+      "store calls = 0",
+      "function named(k)",
+      "  calls = calls + 1",
+      "  return k",
+      "end",
+      ...outer(["define thing {", "  n = v", "  [named(shared)] = 1", "}", "return thing.n + calls * 10"], 'outer(7)}, {outer(7)'),
+    ];
+    expect(run(source, context)).toEqual(got("Got 11, 21."));
+  });
+
+  const GLOBAL_VALUES: [name: string, property: string, read: string, expected: string][] = [
+    ["a number", "[key] = count", "thing.n", "10"],
+    ["a function", "[key] = double", "thing.n(4)", "8"],
+    ["a table's field beside an operator", "n = { size = options.size, more = v + 1 }", "thing.n.size + thing.n.more", "11"],
+    ["a function beside an operator", "n = { run = double, more = v + 1 }", "thing.n.run(thing.n.more)", "16"],
+  ];
+  for (const [name, property, read, expected] of GLOBAL_VALUES) {
+    test(`keeps the value of a global that holds ${name}`, (context) => {
       const source = [
-        "define robot { }",
-        ...outer([
-          'local key = "slot"',
-          "define robot.rob {",
-          `  n = { ${table} }`,
-          "}",
-          'return robot.rob.n.slot["$type"] .. robot.rob.n.slot["$name"]',
-        ]),
+        "store count = 10",
+        "store options = { size = 3 }",
+        "function double(n)",
+        "  return n * 2",
+        "end",
+        ...outer(['local key = "n"', "define thing {", `  ${property}`, "}", `return ${read}`]),
       ];
-      expect(run(source, context)).toEqual(got("Got imagesky."));
+      expect(run(source, context)).toEqual(got(`Got ${expected}.`));
     });
   }
 
@@ -288,6 +301,22 @@ describe("a property of a define written in a function", () => {
       "end",
     ];
     expect(run(source, context)).toEqual(got("Before 2, 3, nil.", "Got 7, 3."));
+  });
+
+  test("keeps a block from the start when only a function in it has a local of the name", (context) => {
+    const source = [
+      "function outer(b)",
+      "  define thing {",
+      "    n { f = function() local b = 1 define inner { x = b } return inner.x end, g = 2 }",
+      "  }",
+      "  return b",
+      "end",
+      "scene start",
+      "  Before {type(thing.n.f)}, {thing.n.f()}, {thing.n.g}.",
+      "  Got {outer(7)}.",
+      "end",
+    ];
+    expect(run(source, context)).toEqual(got("Before function, 1, 2.", "Got 7."));
   });
 
   test("reads the global that a local declared after the define hides", (context) => {

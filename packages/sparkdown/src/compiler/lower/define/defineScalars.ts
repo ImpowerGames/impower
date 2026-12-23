@@ -218,16 +218,19 @@ export function withoutReadsOf(expr: Expression, names: ReadonlySet<string>): Ex
   return entries.length > 0 ? new ObjectExpression(entries) : null;
 }
 
-export function withStructRefsOnLine(expr: Expression, locals: ReadonlySet<string>): Expression {
-  if (expr instanceof VariableReference && readsOneOf(expr, locals)) return expr;
-  if (!(expr instanceof ObjectExpression) || expr.entries.length === 0) return withStructRefs(expr) ?? expr;
-  return new ObjectExpression(
-    expr.entries.map((entry) => new ObjectExpressionEntry(entry.key, withStructRefsOnLine(entry.value, locals))),
-    expr.spreadsLast,
-  );
+export function propertyExpression(
+  prop: DefineProperty,
+  ctx: LowerContext,
+  variables: ReadonlySet<string> = new Set(),
+): Expression {
+  if (coerceScalarLiteral(prop.value, ctx) !== undefined || !holdsStructRef(prop.expr)) return prop.expr;
+  return withStructRefs(prop.expr, variables) ?? prop.expr;
 }
 
-export function withStructRefs(expr: Expression | null): Expression | null {
+export function withStructRefs(
+  expr: Expression | null,
+  variables: ReadonlySet<string> = new Set(),
+): Expression | null {
   if (expr instanceof NumberExpression) {
     return new NumberExpression(expr.value, expr.subtype);
   }
@@ -239,6 +242,7 @@ export function withStructRefs(expr: Expression | null): Expression | null {
     return parts ? new PartsExpression(pieceObjects(parts)) : null;
   }
   if (expr instanceof VariableReference) {
+    if (readsOneOf(expr, variables)) return new VariableReference(expr.pathIdentifiers);
     const path = structRefPath(expr);
     return (
       path &&
@@ -252,7 +256,7 @@ export function withStructRefs(expr: Expression | null): Expression | null {
     const entries: ObjectExpressionEntry[] = [];
     for (const entry of expr.entries) {
       const key = entry.key instanceof Expression ? withStructRefs(entry.key) : entry.key;
-      const value = withStructRefs(entry.value);
+      const value = withStructRefs(entry.value, variables);
       if (
         !(key instanceof StringExpression || typeof key === "string" || typeof key === "number") ||
         !value

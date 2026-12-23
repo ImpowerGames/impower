@@ -31,7 +31,9 @@ function propertyReads(property: SyntaxNode, ctx: LowerContext): Set<string> {
   for (const nodes of propertyExpressions(property)) {
     const { expr } = readLuauExpression(nodes, documentText(ctx), ctx.luauCache);
     const body = new AstStatBlock(expr.location, [new AstStatReturn(expr.location, [expr])]);
-    for (const name of freeVariables([], body, ctx, { node: property, unscoped: true })) reads.add(name);
+    for (const node of nodes) {
+      for (const name of freeVariables([], body, ctx, { node, unscoped: true })) reads.add(name);
+    }
     visitAst(expr, {
       visit: (node) => {
         if (node instanceof AstExprVarargs) reads.add(VARARGS_LOCAL_NAME);
@@ -63,16 +65,16 @@ export const storeDefineProperty = (
   declaration: VariableAssignment,
   key: Expression,
   value: Expression,
-  keptKeys: readonly Expression[],
+  keptNames: readonly Expression[],
   property: SyntaxNode,
   ctx: LowerContext,
 ): StorePropertyAssignment => {
-  if (keptKeys.length === 0) {
+  if (keptNames.length === 0) {
     return new StorePropertyAssignment(new DefineTableExpression(declaration), key, value);
   }
   const temp = `__pa_key_${syntheticId(property.from, ctx)}`;
   const kept = new ObjectExpression(
-    keptKeys.map((name) => new ObjectExpressionEntry(name, new ObjectExpression([]))),
+    keptNames.map((name) => new ObjectExpressionEntry(name, new ObjectExpression([]))),
   );
   const table = new DefineTableExpression(declaration, {
     kept,

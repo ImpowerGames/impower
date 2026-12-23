@@ -1,7 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
-import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import {
   ObjectExpression,
   ObjectExpressionEntry,
@@ -11,7 +10,6 @@ import { findChildByName } from "../../syntax/cstTraversal";
 import { propertyNameNode } from "../../syntax/declarations";
 import {
   blockItemCandidates,
-  bracketKeyNode,
   danglingDots,
   defineStatementLast,
   defineStatementThrough,
@@ -261,11 +259,6 @@ function reportStatementErrors(
 
 const readParenKey = (keyNode: SyntaxNode, ctx: LowerContext): string =>
   parenKeyText(keyNode, (from, to) => ctx.read(from, to));
-
-export function lowerPropertyKeyAgain(property: SyntaxNode, ctx: LowerContext): Expression | null {
-  const index = bracketKeyNode(property);
-  return (index && readBracketKey(index, { ...ctx, diagnostics: undefined })?.keyExpr) ?? null;
-}
 
 function readBracketKey(indexNode: SyntaxNode, ctx: LowerContext): DefineKey | null {
   const key = readExpressionAst(containerValueNodes(indexNode), ctx);

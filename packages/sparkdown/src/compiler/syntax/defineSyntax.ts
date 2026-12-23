@@ -240,20 +240,14 @@ function blockExpressions(block: SyntaxNode): SyntaxNode[][] {
   return found;
 }
 
-export function bracketKeyNode(property: SyntaxNode): SyntaxNode | null {
-  const content = findChildByName(property, "LuauPropertyDefinition_content");
-  const blockAssignment = content ? findChildByName(content, "LuauDefineBlockAssignment") : null;
-  const keyed = blockAssignment
-    ? findChildByName(blockAssignment, "LuauDefineBlockAssignment_begin")
-    : content && findChildByName(content, "LuauBracketKeyAssignment");
-  return keyed ? (getDescendent("LuauTableIndexDeclaration", keyed) ?? null) : null;
-}
-
 export function propertyExpressions(property: SyntaxNode): SyntaxNode[][] {
   const content = findChildByName(property, "LuauPropertyDefinition_content");
   if (!content) return [];
   const blockAssignment = findChildByName(content, "LuauDefineBlockAssignment");
-  const index = bracketKeyNode(property);
+  const keyed = blockAssignment
+    ? findChildByName(blockAssignment, "LuauDefineBlockAssignment_begin")
+    : findChildByName(content, "LuauBracketKeyAssignment");
+  const index = keyed ? getDescendent("LuauTableIndexDeclaration", keyed) : null;
   const found = index ? [containerValueNodes(index)] : [];
   if (blockAssignment) {
     const inner = findChildByName(blockAssignment, "LuauDefineBlockAssignment_content");
