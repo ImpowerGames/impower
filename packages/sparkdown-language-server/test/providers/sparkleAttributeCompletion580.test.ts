@@ -97,8 +97,14 @@ describe("prop completion after `#` on an element (I-580)", () => {
     expect(labels(inLayout("stream\n    #|"), "#")).toContain("advance");
   });
 
-  test("a `#from` on a line that continues a template offers the view's names without its own", () => {
-    const source = inLayout("reply { text }\n  stream {\n    template.bubble\n      #from=|\n  }");
+  test.each([
+    "template.bubble #from=|",
+    "template.bubble\n      #from=|",
+    "template\n      .bubble\n      #from=|",
+    "template\n      .bubble #add=after #from=|",
+    "template\n      #from=|\n      .bubble",
+  ])("a `#from` in %s offers the view's names without the template's own", (template) => {
+    const source = inLayout(`reply { text }\n  stream {\n    ${template}\n  }`);
     const program = compileProject(source.replace("|", "reply"));
     const found = completeAt(source, program).map((item) => item.label);
     expect(found).toContain("reply");

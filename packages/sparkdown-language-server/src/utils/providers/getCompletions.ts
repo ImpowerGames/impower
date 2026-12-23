@@ -2434,7 +2434,7 @@ const completionsAt = (
   }
   const fromValues = getFromValueCompletions(
     propPlace,
-    () => viewWords(program?.sparkle, leftStack, read, read(innermostElement(leftStack)?.from ?? documentCursorOffset, documentCursorOffset)),
+    () => viewWords(program?.sparkle, leftStack, read, innermostElement(leftStack)),
     propLineBefore,
     propLineAfter,
     documentCursorOffset,
