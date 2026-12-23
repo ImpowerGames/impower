@@ -3197,7 +3197,14 @@ export class ConstraintGenerator {
       if (replaceErrorWithFresh) result = this.freshType(scope, Polarity.Mixed);
     }
 
-    if (is(follow(result), "TypeFunctionInstanceType")) {
+    const instance = follow(result);
+    const tfit = get(instance, "TypeFunctionInstanceType");
+    if (tfit && tfit.userFuncName === ref.name) {
+      if (instance.owningArena !== this.arena) {
+        result = this.arena.addType(
+          typeFunctionInstanceType(tfit.function, [...tfit.typeArguments], [...tfit.packArguments], tfit.userFuncName, tfit.userFuncData),
+        );
+      }
       this.reportError(ty.location, { kind: "UnappliedTypeFunction" });
       this.addConstraint(scope, ty.location, { kind: "ReduceConstraint", ty: result });
     }
