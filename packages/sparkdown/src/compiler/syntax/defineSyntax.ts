@@ -215,6 +215,27 @@ export function isDefineStatementStart(child: SyntaxNodeLike, lineOf: (pos: numb
   return DEFINE_STATEMENT_STARTS.has(child.name) || REASSIGNMENT_NAMES.has(child.name) || UNREAD_TOKENS.has(child.name);
 }
 
+export function dottedKeyNodes(statement: SyntaxNodeLike): SyntaxNodeLike[] | null {
+  if (!REASSIGNMENT_NAMES.has(statement.name)) return null;
+  const path = getDescendent("LuauAccessPath", statement as LinkedNode);
+  const content = path ? findChildByName(path, "LuauAccessPath_content") : null;
+  const keys: SyntaxNodeLike[] = [];
+  for (let part = content?.firstChild ?? null; part; part = part.nextSibling) {
+    if (part.name !== "LuauAccessPart") continue;
+    const holder = part.firstChild?.name;
+    const nameNode = holder === "LuauVariable" ? "LuauVariableName" : holder === "LuauPropertyAccessor" ? "LuauPropertyName" : null;
+    const key = nameNode ? getDescendent(nameNode, part as LinkedNode) : null;
+    if (!key) return null;
+    keys.push(key);
+  }
+  return keys.length > 1 ? keys : null;
+}
+
+export const LIST_ITEM = "";
+
+export const nestedBlocks = (keys: readonly string[], inner: string): string =>
+  keys.reduceRight((inside, key) => (key === LIST_ITEM ? `{ ${inside} }` : `${key} { ${inside} }`), inner);
+
 export function readsDefineStatement(start: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
   return !finishesReadLine(start, read);
 }
@@ -316,8 +337,8 @@ export function readsDefineProperty(property: SyntaxNodeLike): boolean {
 const PROPERTY_OPERATORS: ReadonlySet<string> = new Set(["LuauAssignmentOperator", "LuauPropertyColonOperation_begin"]);
 
 const READ_ELSEWHERE = nodeNameSet([
-  "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineBlockAssignment", "LuauDefineKeywordKey", "LuauAccessModifier",
-  "LuauHyphenatedKeyAssignment",
+  "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineBlockAssignment", "LuauDefineKeywordKey", "LuauDeclareModifier",
+  "LuauAccessModifier", "LuauHyphenatedKeyAssignment",
 ]);
 
 const PROPERTY_VALUE_TRIVIA = nodeNameSet([

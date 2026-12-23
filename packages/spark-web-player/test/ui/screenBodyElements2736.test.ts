@@ -8,11 +8,11 @@ const SOURCE = `screen menu {
   }
 }
 
-view home in menu {
+layout home in menu {
   home_page { text "Title" }
 }
 
-view options in menu {
+layout options in menu {
   options_page { text "Settings" }
 }
 

@@ -10,7 +10,7 @@ async function render(src: string) {
 
 describe("dom semantic elements", () => {
   test("interactive builtins render as their real HTML tags", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   link "Home"
   button "Go"
   label "Name"
@@ -26,7 +26,7 @@ describe("dom semantic elements", () => {
   });
 
   test("lists render as real ul/ol/li", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   list {
     item "Alpha"
     item "Beta"
@@ -47,7 +47,7 @@ describe("dom semantic elements", () => {
   });
 
   test("quote/citation are tags; inline styling is CLASSES, not tags", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   quote {
     text "Quoted."
     citation "- Someone"
@@ -116,7 +116,7 @@ describe("dom semantic elements", () => {
   });
 
   test("structure builtins render as their tags", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   article {
     header "Title"
     text "Body"
@@ -153,7 +153,7 @@ describe("dom semantic elements", () => {
   });
 
   test("tables render as a real table with direct-child rows and cells", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   table {
     tablehead {
       tablerow {
@@ -185,7 +185,7 @@ describe("dom semantic elements", () => {
   });
 
   test("style-class names are NOT promoted to tags (no bogus warning path)", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   text.small "Small print"
   row.nav #child_gap=8 {
     link "Home"
@@ -201,7 +201,7 @@ describe("dom semantic elements", () => {
   });
 
   test("the new semantic builtins ship default styles", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   list {
     item "x"
   }

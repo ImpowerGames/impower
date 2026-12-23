@@ -181,7 +181,7 @@ define config.ui {
   views_initial = { "textbox", "hud" }
 }
 
-view hud {
+layout hud {
   frame {
     text "HUD"
   }
@@ -245,13 +245,13 @@ const STYLED = (inline: string, styles: string) => `define config.ui {
   views_initial = { "overlay", "hud" }
 }
 
-view overlay {
+layout overlay {
   badge ${inline} {
     text "Status"
   }
 }
 
-view hud {
+layout hud {
   frame {
     text "HUD"
   }
@@ -274,7 +274,7 @@ describe("a layout and an element named with @ alternates (#2734)", () => {
   views_initial = { "menu@pause" }
 }
 
-view menu@pause {
+layout menu@pause {
   badge@night {
     text "Status"
   }
@@ -329,7 +329,7 @@ define config.ui {
   views_initial = { "box", "notice" }
 }
 
-view box {
+layout box {
   speakername #clear {
     text
   }
@@ -341,11 +341,11 @@ view box {
   }
 }
 
-view notice {
+layout notice {
   text "Leaving"
 }
 
-view banner {
+layout banner {
   text "Arriving"
 }
 

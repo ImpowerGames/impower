@@ -6,7 +6,7 @@ const SCREEN = `define character.HERO {
   name = "HERO"
 }
 
-view main {
+layout main {
   textbox {
     speakerinfo {
       speakername #clear {

@@ -116,7 +116,7 @@ function go_back() end
 
 function save_settings() end
 
-view settings {
+layout settings {
   column.menu #child_gap=16 {
     text.headline "Settings"
 
@@ -137,4 +137,4 @@ view settings {
 }
 ```
 
-Next up: [Views & Navigation](./Views.md) — moving between full-screen views.
+Next up: [Layouts & Navigation](./Layouts.md) — moving between full-screen layouts.
