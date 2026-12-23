@@ -778,6 +778,15 @@
           }
         },
         "executed": { "$ref": "#/$defs/positions" },
+        "instructionStarts": {
+          "type": "object",
+          "required": ["executed", "diagnostics"],
+          "additionalProperties": false,
+          "properties": {
+            "executed": { "type": "array", "items": { "$ref": "#/$defs/whole" } },
+            "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/whole" } }
+          }
+        },
         "beatAddresses": { "$ref": "#/$defs/positions" },
         "standing": {
           "type": "object",

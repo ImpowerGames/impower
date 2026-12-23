@@ -46,6 +46,8 @@ import {
 } from "./tables/lookups";
 import { PICTURED_CHARACTER } from "./tables/pictureOwners";
 
+const isNoPicture = (type: string, name: string) => type === "image" && name === "none";
+
 export const REFERENCE_CODES = {
   missingHandler: "missing-handler",
   aliasConflict: "alias-conflict",
@@ -383,7 +385,7 @@ const checkReference = (
     );
     if (declared && !typed) {
       outcomes.push({ kind: "suppress", from, to, code: UNRESOLVED_VARIABLE_CODE });
-    } else if (!declared && typed) {
+    } else if (!declared && typed && !isNoPicture(types[0]!, name)) {
       report(
         REFERENCE_CODES.unresolvedName,
         DiagnosticSeverity.Warning,
@@ -391,6 +393,18 @@ const checkReference = (
         missingAmong(read, name, types[0], types),
       );
     }
+  }
+  if (reference.member) {
+    const { kind, name } = reference.member;
+    if (!read.has(kind, name)) {
+      report(
+        REFERENCE_CODES.unresolvedName,
+        DiagnosticSeverity.Warning,
+        `Cannot find ${kind} named \`${name}\``,
+        missingAmong(read, name, kind, [kind]),
+      );
+    }
+    return outcomes;
   }
   const declaration = declarationKeyOf(reference.assigned);
   const expectedSelectorTypes = read.get(EXPECTED_SELECTOR_TYPES, declaration);

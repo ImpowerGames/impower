@@ -77,6 +77,6 @@ describe("a search whose turn ends where a decision waits", () => {
 
     game.patchAndSimulateRoute(route!);
     expect(game.simulation).toBe("success");
-    expect((game as any)._plannedRouteStepCursor).toBe(route!.steps.length);
+    expect((game as any)._planner._plannedRouteStepCursor).toBe(route!.steps.length);
   }, 240_000);
 });

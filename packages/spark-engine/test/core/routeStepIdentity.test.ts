@@ -122,7 +122,7 @@ end
       expect(shallow!.steps[i]!.seq).toBe(deepSeqs[i]);
     }
 
-    const planned: { seq: string }[] = (game as any)._plannedRoute.steps;
+    const planned: { seq: string }[] = game.plannedRoute!.steps;
     expect(planned.length).toBe(deep!.steps.length);
     shallow!.steps.forEach((step, i) => {
       expect(planned[i]!.seq).toBe(step.seq);

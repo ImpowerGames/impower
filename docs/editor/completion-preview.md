@@ -89,7 +89,7 @@ Such a display goes on as any beat-only display. Anything else is a full display
 
 While a display is under way, the controller holds what the worker's game reports to the editor and to the player's bar (`game/executed`, `game/previewed`), and passes the latest of each on in the task after the frame that shows the beat (`HeldReports`), so the editor's work on them doesn't delay that frame. A display that overtakes another goes on holding; each display lets the reports go once its beat is shown, unless a later display has started holding since. The reports go out 250 ms after the first one held at the latest, and at once when the preview detaches. Closing the player and restarting a stuck worker send them before anything else they report.
 
-The answer to `player/displayPreview` says which path the display took and why (`path`, `refused`), and the player records it as a measure. The game keeps its scene tracker and the asset module its prediction window across a program update whose scene map is unchanged (`Game.settleSceneMap`).
+The answer to `player/displayPreview` says which path the display took and why (`path`, `refused`), and the player records it as a measure. The game keeps its scene tracker and the asset module its prediction window across a program update whose scene map is unchanged (`ProgramView.settleSceneMap`).
 
 ## PLAY
 
@@ -97,7 +97,7 @@ PLAY asks the worker to build its game (`player/play`), naming the program whose
 
 While PLAY's game runs, the worker delivers what the page reports (input, the audio clock) to it, and answers the debugger's requests from it; the first display after STOP gives the game that previews the debugger settings made during the run (`restoreWorkerDebugger`). The game that previews sends the page nothing, and the worker answers a request it makes as the page answers one it will not act on; a display the page was still waiting for when PLAY began is answered on the page, which stops waiting when the preview detaches. A selection replays no route, since a route search on a long script holds the thread for hundreds of milliseconds; the selection's line is still where the next compile starts from. A compile still runs, because the restart that follows an edit needs its program. Pause and unpause move both the page's application and the game; one made while PLAY starts is told to PLAY's game once it starts, and never to the game that previews. STOP asks the worker where the game last executed and ends it (`player/stopPlay`), and a restart that STOP overtakes does not start the game again.
 
-A route replayed from the top of its scene starts from a game that has never run (`Game.replayRoute`): every module's saved state and the runtime record are reset first. The worker's game displays as well as routes, and without the reset a route saved different checkpoints depending on whether the game had last displayed a preview or replayed another route.
+A route replayed from the top of its scene starts from a game that has never run (`RoutePlanner.replayRoute`): every module's saved state and the runtime record are reset first. The worker's game displays as well as routes, and without the reset a route saved different checkpoints depending on whether the game had last displayed a preview or replayed another route.
 
 ## Player controller
 
