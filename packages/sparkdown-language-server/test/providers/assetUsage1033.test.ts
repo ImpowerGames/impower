@@ -312,7 +312,7 @@ describe("asset usage for the whole project in one request (#1033)", { timeout: 
         "component card {",
         '  image "ui_box"',
         "}",
-        "view title in menu {",
+        "layout title in menu {",
         '  image "ui_box"',
         "  panel #background_image=image.ui_box",
         "}",

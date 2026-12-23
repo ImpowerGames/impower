@@ -1,4 +1,4 @@
-view hud {
+layout hud {
   stage {
     if player.dead then
       text "GAME OVER"
