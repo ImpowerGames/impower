@@ -231,6 +231,17 @@ describe("a plain define's `name \"text\"` line is reported as a missing `=` (I-
     expect(written(context["gadget"]?.["lamp"])).toEqual({ after: 2 });
   });
 
+  test("in a function, beside a field that reads a local", () => {
+    const { reports } = compile(
+      `${GADGET}function _outer(v)\n  define gadget.lamp {\n    name "Red"\n    hover\n    { lit = v }\n    color\n    = v\n    after = v\n  }\n  return gadget.lamp.after\nend\n`,
+    );
+    expect(reports).toEqual([
+      [5, "warning", 'name "Red"', missing("name")],
+      [6, "warning", "hover", split("hover", "{")],
+      [8, "error", "color", split("color", "=")],
+    ]);
+  });
+
   test("a call written with parentheses is still read as a statement", () => {
     const { reports } = compile(`${GADGET}define gadget.lamp {\n  print(1)\n}\n`);
     expect(reports).toEqual([[4, "warning", "print(1)", "Expected a field here: `key = value`, `key { … }` or `(key) { … }`."]]);
