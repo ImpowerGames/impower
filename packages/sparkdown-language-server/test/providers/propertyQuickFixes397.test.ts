@@ -120,6 +120,38 @@ describe("the quick fixes of an unknown property", () => {
     ]);
   });
 
+  test.each(["store", "read", "write", "const", "local"])("write `declare` ahead of `%s`", (word) => {
+    const [fix] = offered(`  ${word} mood = 1`);
+    expect(fix).toEqual(quickfix(`Write \`declare ${word} mood\``, true, spell(`  declare ${word} mood = 1`)));
+    expect(only(spell(`  ${word} mood = 1`)).message).toContain(`write \`declare ${word} mood\`.`);
+    expect(reported(fix!.text)).toEqual([]);
+  });
+
+  test("write `declare` ahead of the word before a block, and replace the name after it", () => {
+    expect(offered("  store hoard {", "    gold = 1", "  }")).toEqual([
+      quickfix("Write `declare store hoard`", true, spell("  declare store hoard {", "    gold = 1", "  }")),
+    ]);
+    expect(offered("  store powr = 2")).toEqual([
+      quickfix("Use power instead", true, spell("  store power = 2")),
+      quickfix("Write `declare store powr`", false, spell("  declare store powr = 2")),
+    ]);
+  });
+
+  test("write no second `declare` after one the define could not read", () => {
+    expect(offered("  store declare mood = 1")).toEqual([]);
+  });
+
+  test("replace a name in brackets inside a table with one in quotes", () => {
+    const [fix, ...others] = offered("  school = { [\"elemnt\"] = \"ice\" }");
+    expect(fix).toEqual(quickfix("Use \"element\" instead", true, spell("  school = { [\"element\"] = \"ice\" }")));
+    expect(others).toEqual([]);
+    expect(compile(fix!.text).diagnostics?.[MAIN] ?? []).toEqual(compile(spell("  power = 2")).diagnostics?.[MAIN] ?? []);
+    expect(offered("  timing = { [ 'durction' ] = 2 }")).toEqual([
+      quickfix("Use \"duration\" instead", true, spell("  timing = { [ \"duration\" ] = 2 }")),
+      quickfix("Use \"direction\" instead", false, spell("  timing = { [ \"direction\" ] = 2 }")),
+    ]);
+  });
+
   test("replace a name with one that needs brackets, and a bracketed name with one that needs none", () => {
     expect(offered("  cast_time = 2")[0]).toEqual(
       quickfix("Use [\"cast time\"] instead", true, spell("  [\"cast time\"] = 2")),

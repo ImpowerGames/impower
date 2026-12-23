@@ -35,7 +35,7 @@ export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([
 ]);
 
 export interface UnknownPropertyData {
-  unknownProperty: { name: string; suggestion?: string; declareBefore?: true };
+  unknownProperty: { name: string; suggestion?: string; declareBefore?: string };
   expect: string;
 }
 

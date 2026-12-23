@@ -255,6 +255,14 @@ describe("quick fixes at the caret", () => {
     expect(marker(v)).toBeNull();
   });
 
+  it("offers the nearest fixes on the caret's line, unmarked, when the caret touches a problem without any", async () => {
+    const red = SCRIPT.indexOf('"red"');
+    const v = await mount(red + 2, [], [...problems(), problem(red, '"red"', [])]);
+    expect(marker(v)).toBeNull();
+    await pressQuickFix(v);
+    expect(offered()).toEqual([COLOR, COLOUR]);
+  });
+
   it("offers the nearest fixes on the caret's line when the caret touches no problem", async () => {
     const v = await mount(SCRIPT.indexOf('"red"') + 2);
     expect(marker(v)).toBeNull();

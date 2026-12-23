@@ -234,18 +234,23 @@ const propertyFixes = (
   if (!unknown) {
     return undefined;
   }
-  const { start } = diagnostic.range;
-  const declared = `declare ${document.getText(diagnostic.range)}`;
+  const { declareBefore } = unknown;
+  const name = document.offsetAt(diagnostic.range.start);
+  const at = document.positionAt(name - (declareBefore?.length ?? 0));
+  const ahead = document.getText({ start: { line: at.line, character: 0 }, end: at });
+  const declared = `declare ${document.getText({ start: at, end: diagnostic.range.end })}`;
   return [
     ...suggestionFixes(document, diagnostic),
-    ...(unknown.declareBefore
+    ...(declareBefore !== undefined &&
+    declared.startsWith(`declare ${declareBefore}`) &&
+    !/\bdeclare\s+$/.test(ahead)
       ? [
           quickFix(
             `Write \`${declared}\``,
             `Changed to \`${declared}\`.`,
             document,
             diagnostic,
-            [{ range: { start, end: start }, newText: "declare " }],
+            [{ range: { start: at, end: at }, newText: "declare " }],
             unknown.suggestion === undefined,
           ),
         ]
