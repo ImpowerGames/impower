@@ -46,6 +46,7 @@ const NO_FIRST_STATE = [
   '"action"',
   "`rim` takes a `state` in a later keyframe but not in the first one. Each group a morph drives starts from the state written in its first keyframe: add `rim { state = … }` to the first keyframe.",
 ];
+const BARE_WORD = "`dialogue` is not a pose. Write a group with its state, such as `eyes { state = \"closed\" }`.";
 const POSES_NOTHING = "This keyframe poses nothing: add a container such as `eyes { state = … }`.";
 
 describe.each([["default", undefined], ["appear", "appear"], ["speech", "speech"]] as const)(
@@ -82,6 +83,15 @@ describe.each([["default", undefined], ["appear", "appear"], ["speech", "speech"
       ]);
     });
 
+    test("a bare word inside a position, alone or beside another item, is reported as an entry that is not a pose", () => {
+      expect(found(`(from) { dialogue }\n${TO}`)).toEqual([["dialogue", BARE_WORD], NO_FIRST_STATE]);
+      expect(found(`(from) {\nrim.dialogue\ndialogue\n}\n${TO}`)).toEqual([
+        ["rim.dialogue", "`rim.dialogue` is not a pose. Write `rim { state = \"dialogue\" }`."],
+        ["dialogue", BARE_WORD],
+        NO_FIRST_STATE,
+      ]);
+    });
+
     test("a picture group named `offset` is reported as a name a keyframe reserves", () => {
       expect(found(`(from) { ${OFFSET_OFF} }\n(to) { ${OFFSET_ON} }`)).toEqual([[OFFSET_OFF, RESERVED], [OFFSET_ON, RESERVED]]);
       expect(found(`(from) {\n${OFFSET_OFF}\n${POSE}\n}\n${TO}`)).toEqual([[OFFSET_OFF, RESERVED]]);
@@ -103,9 +113,17 @@ describe.each([["default", undefined], ["appear", "appear"], ["speech", "speech"
 );
 
 describe("a morph that inherits its keyframes (#3894)", () => {
-  test("leaves the report to the morph that writes them", () => {
-    const parent = define("morph.base", `(from) {\noffset = 0.5\n${POSE}\n}\n${TO}`);
-    expect(diagnosticsOf(`${parent}\ndefine morph.shift as base {\n  timing { duration = 0.5 }\n}\n`)).toEqual([["offset = 0.5", REMOVE_OFFSET]]);
+  test.each([
+    ["its parent's trigger", "duration = 0.5"],
+    ["a change trigger", 'trigger = "change"'],
+  ])("with %s leaves the report to the morph that writes them", (_name, timing) => {
+    const child = `\ndefine morph.shift as base {\n  timing { ${timing} }\n}\n`;
+    const found = (from: string) => diagnosticsOf(define("morph.base", `(from) {\n${from}\n}\n(to) { rim { translate = "0 8px" } }`) + child);
+    expect(found(`offset = 0.5\n${POSE}`).filter(([, message]) => message!.includes(REMOVE_OFFSET))).toEqual([["offset = 0.5", REMOVE_OFFSET]]);
+    expect(found(`${OFFSET_OFF}\n${POSE}`).filter(([, message]) => message!.includes(RESERVED))).toEqual([[OFFSET_OFF, RESERVED]]);
+    expect(found("rim.dialogue").filter(([, message]) => message!.includes("is not a pose"))).toEqual([
+      ["rim.dialogue", "`rim.dialogue` is not a pose. Write `rim { state = \"dialogue\" }`."],
+    ]);
   });
 });
 
@@ -117,6 +135,7 @@ describe("a change morph reports each discarded entry once (#3894)", () => {
     ["an `offset` inside a position", `(from) {\noffset = 0.5\n${POSE}\n}\n${TO}`, "offset = 0.5", REMOVE_OFFSET],
     ["a position holding only an `offset`", `(from) {\noffset = 0.5\n}\n${TO}`, "offset = 0.5", REMOVE_OFFSET],
     ["a bare item inside a position", `(from) { rim.dialogue }\n${TO}`, "rim.dialogue", "`rim.dialogue` is not a pose. Write `rim { state = \"dialogue\" }`."],
+    ["a bare word inside a position", `(from) { dialogue }\n${TO}`, "dialogue", BARE_WORD],
     ["a group named `offset`", `(from) { ${OFFSET_OFF} }\n${TO}`, OFFSET_OFF, RESERVED],
   ])("%s", (_name, keyframes, text, message) => {
     expect(found(keyframes)).toEqual([[text, message]]);

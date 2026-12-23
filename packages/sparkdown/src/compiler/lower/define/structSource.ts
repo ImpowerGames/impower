@@ -21,6 +21,7 @@ export interface StructSource {
   mixed?: { span: SourceSpan; headers: { key: string; span: SourceSpan }[]; reported?: true };
   ignored?: SourceSpan[];
   offsets?: OffsetEntry[];
+  unresolvedItems?: { name: string; span: SourceSpan }[];
   keys: Map<string, SourceSpan>;
   values: Map<string, SourceSpan>;
   lines: Map<string, SourceSpan>;
@@ -195,6 +196,9 @@ function recordKeyframeSources(
         const itemSpan = bodySource?.items[index] ?? f.header.node;
         dropped.push({ key: writtenItem(item), span: itemSpan, position: f.header.key, item: true });
       });
+      for (const { name, span } of bodySource?.unresolvedItems ?? []) {
+        dropped.push({ key: name, span, position: f.header.key, item: true });
+      }
     } else {
       for (const entry of bodySource?.offsets ?? []) {
         dropped.push({ key: OFFSET_KEY, position: f.header.key, ...entry });

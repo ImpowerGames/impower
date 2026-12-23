@@ -338,8 +338,12 @@ function evaluateItemField(
     return;
   }
   const reading = literalItems ? "literal" : evalCtx.options.reading;
+  const name = variableName(field.value.expr, reading);
   const resolved = evaluateScalarConfigValue(field.value, reading, defaultItem(defaults), evalCtx);
-  if (!resolved.ok) return;
+  if (!resolved.ok) {
+    if (name) (source.unresolvedItems ??= []).push({ name: name[0]!.name, span: field.line });
+    return;
+  }
   arr.push(resolved.value);
   source.items.push(field.line);
   source.itemValues.push(field.value.span);

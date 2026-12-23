@@ -69,12 +69,15 @@ function droppedEntryProblem({ key, position, group, item }: NonNullable<StructS
 
 function reportChangeKeyframeListIssues(
   listSource: ReturnType<MorphValidationContext["src"]>,
+  inherited: boolean,
   report: (span: Span | undefined | null, message: string) => void,
 ): void {
   for (const header of listSource?.mixed?.headers ?? []) {
     if (header.key !== "from" && header.key !== "to") report(header.span, MORPH_CHANGE_KEYFRAME_POSITIONS);
   }
-  for (const entry of listSource?.dropped ?? []) report(entry.span, droppedEntryProblem(entry));
+  for (const entry of listSource?.dropped ?? []) {
+    if (!inherited || !entry.position) report(entry.span, droppedEntryProblem(entry));
+  }
 }
 
 function validateChangeMorphKeyframes(ctx: MorphValidationContext): void {
@@ -89,7 +92,7 @@ function validateChangeMorphKeyframes(ctx: MorphValidationContext): void {
   const positionOf = (keyframe: object) => (written ? ctx.src(keyframe)?.position : supplied?.sources.get(keyframe)?.position);
   const report = (span: Span | undefined | null, message: string) =>
     inheritedFrom ? ctx.push(inheritedFrom, `\`keyframes\`, inherited: ${message}`) : ctx.push(span ?? ctx.keySpan(own, "keyframes"), message);
-  reportChangeKeyframeListIssues(written ? ctx.src(frames) : supplied?.sources.get(frames), report);
+  reportChangeKeyframeListIssues(written ? ctx.src(frames) : supplied?.sources.get(frames), !written, report);
   const ends: Partial<Record<"from" | "to", Record<string, unknown>>> = {};
   frames.forEach((keyframe, index) => {
     if (!isRecord(keyframe)) return;
