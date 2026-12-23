@@ -44,6 +44,7 @@ describe("a config define's line without its `=` is reported on its own line (I-
     ['background_color "red"', 'background_color "red"', missing("background_color")],
     ["background_color 'red' -- note", "background_color 'red'", missing("background_color")],
     ["color: red", ":", COLON],
+    ["color: rgb(255, 0, 0)", ":", COLON],
     ["opacity 0.5", "opacity 0.5", missing("opacity")],
     ["blend fade", "blend fade", missing("blend")],
     ["transition opacity ease", "transition opacity ease", missing("transition")],
@@ -81,6 +82,8 @@ describe("a config define's line without its `=` is reported on its own line (I-
 describe("a line without its `=` in a block of a config define keeps the block's other fields (I-1832)", () => {
   test.each([
     ["color: red", ":", COLON],
+    ["color: rgb(255, 0, 0)", ":", COLON],
+    ["color: var(__accent)", ":", COLON],
     ['color "red"', 'color "red"', missingInBlock("color")],
     ["color red", "color red", missingInBlock("color")],
     ['font "Arial" serif', 'font "Arial" serif', missingInBlock("font")],
@@ -92,6 +95,27 @@ describe("a line without its `=` in a block of a config define keeps the block's
     const { context, reports } = compile(`define style.mine {\n  (> text) {\n    before = 1\n    ${line}\n    after = 2\n  }\n}\n`);
     expect(reports).toEqual([[3, "error", at, message]]);
     expect(context["style"]?.["mine"]?.["> text"]).toEqual({ before: "1", after: "2" });
+  });
+
+  test.each([
+    "background-color: red",
+    'background-color "red"',
+    "background-color red",
+    "opacity .5",
+    "color == red",
+    "color(1)",
+    "color.x = 1",
+  ])("a line read as something else is reported and leaves the other fields alone: %s", (line) => {
+    const { context, reports } = compile(`define style.mine {\n  (> text) {\n    before = 1\n    ${line}\n    after = 2\n  }\n}\n`);
+    expect(reports.length).toBeGreaterThan(0);
+    expect(reports.filter(([at, level]) => at === 3 && level === "error").length).toBeGreaterThan(0);
+    expect(reports.filter(([, , , message]) => String(message).includes("is ignored here"))).toEqual([]);
+    expect(context["style"]?.["mine"]?.["> text"]).toEqual({ before: "1", after: "2" });
+  });
+
+  test("a list keeps its other entries beside one that cannot be read", () => {
+    const { context } = compile('define style.mine {\n  names { "a", f(1), "b" }\n}\n');
+    expect(context["style"]?.["mine"]?.["names"]).toEqual(["a", "b"]);
   });
 
   test("the ticket's one-line block", () => {
@@ -152,6 +176,7 @@ describe("a morph line without its `=` is the only report of the morph (I-1867)"
   test.each([
     ['paints {\n    { targets { "lash" }; state "eyes.closed"; fill = "#c9c9c9" }\n  }', 'state "eyes.closed"', missingInBlock("state")],
     ['paints {\n    { targets { "lash" }; state = "eyes.closed"; opacity 0 }\n  }', "opacity 0", missing("opacity")],
+    ['paints {\n    { targets { "lash" }; state = "eyes.closed"; opacity: rgb(1) }\n  }', ":", COLON],
     ["rest {\n    eyes { state open }\n  }", "state open", missingInBlock("state")],
     ['timing {\n    trigger speech; sync = "beep"\n  }', "trigger speech", missingInBlock("trigger")],
   ])("no rule that needs the unread field is reported: %j", (member, at, message) => {

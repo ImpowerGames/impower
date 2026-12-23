@@ -314,7 +314,7 @@ function readUnassignedField<N extends SyntaxNodeLike>(
   fields: ConfigField[],
   top: boolean,
 ): SyntaxNodeLike | null {
-  if (reader.storesValues || (!top && fields.some((field) => field.kind === "item"))) return null;
+  if (reader.storesValues || (!top && fields.some((field) => field.kind === "item" && !field.misread))) return null;
   const { ctx, reports } = reader;
   const read = top ? bodyFieldWithoutAssignment : blockFieldWithoutAssignment;
   const field: UnassignedField<N> | null = read(child as N, fieldTextOf(ctx), true);
@@ -366,6 +366,11 @@ function readTopLevelExtraMember<N extends SyntaxNodeLike>(
   return child;
 }
 
+function markMisread(fields: ConfigField[]): void {
+  const last = fields[fields.length - 1];
+  if (last?.kind === "item" && last.value.kind === "scalar") last.misread = true;
+}
+
 function readNestedListItem<N extends SyntaxNodeLike>(
   reader: ConfigBodyReaderState<N>,
   child: SyntaxNodeLike,
@@ -379,8 +384,10 @@ function readNestedListItem<N extends SyntaxNodeLike>(
     reports?.at(NOT_A_FIELD, child.from, ruleBlock.to);
     return { next: ruleBlock.nextSibling, openLine: null };
   }
-  if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
+  const unseparated = openLine === ctx.lineNumber(child.from);
+  if (unseparated) {
     reports?.unseparated(child as N);
+    markMisread(fields);
   }
   const candidates: SyntaxNodeLike[] = [];
   for (let next: SyntaxNodeLike | null = child; next; next = next.nextSibling) {
@@ -402,6 +409,7 @@ function readNestedListItem<N extends SyntaxNodeLike>(
       kind: "item",
       line: span,
       value: readConfigExpression(reader, reading.expr, reading.source.errors.length > 0),
+      ...(unseparated || reading.source.errors.length > 0 ? { misread: true as const } : {}),
     });
     last = skipSiblingThrough(child, span.to);
   }
@@ -417,7 +425,9 @@ function readConfigMembers<N extends SyntaxNodeLike>(
   const fields: ConfigField[] = [];
   let openLine: number | null = null;
   const checkSeparated = (node: SyntaxNodeLike) => {
-    if (openLine === ctx.lineNumber(node.from)) reports?.unseparated(node as N);
+    if (openLine !== ctx.lineNumber(node.from)) return;
+    reports?.unseparated(node as N);
+    markMisread(fields);
   };
   let child: SyntaxNodeLike | null = content?.firstChild ?? null;
   while (child) {

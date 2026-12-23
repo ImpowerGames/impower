@@ -190,7 +190,10 @@ function unreadVariables(
 
 const holdsUnreadField = (fields: readonly ConfigField[]): boolean =>
   fields.some(
-    (field) => field.kind === "pending" || (field.value.kind === "table" && holdsUnreadField(field.value.fields)),
+    (field) =>
+      field.kind === "pending" ||
+      (field.kind === "item" && field.misread) ||
+      (field.value.kind === "table" && holdsUnreadField(field.value.fields)),
   );
 
 export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string })[], lookup?: VariableLookup): WrittenMorph[] {
