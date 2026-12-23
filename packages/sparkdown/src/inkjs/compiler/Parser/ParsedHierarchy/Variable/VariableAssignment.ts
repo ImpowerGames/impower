@@ -86,6 +86,7 @@ export class VariableAssignment extends ParsedObject {
   // defined type names when computing IMPLICIT parent types
   // (`as character` where `character` is never `define`d).
   public isDefineDeclaration: boolean = false;
+  public holdsStoreTable: boolean = false;
   // True for the synthetic declaration minted per `const` so constants
   // participate in normal global initialization (see
   // `Story.RegisterConstantGlobals`). Constants used to be inlined into every

@@ -12,6 +12,7 @@ import type { DiagnosticDetail, ErrorHandler } from "../../../../compiler/types/
 import { ErrorType } from "../ErrorType";
 import { ExternalDeclaration } from "./Declaration/ExternalDeclaration";
 import { FlowBase } from "./Flow/FlowBase";
+import { Divert } from "./Divert/Divert";
 import { DivertTarget } from "./Divert/DivertTarget";
 import { FlowLevel } from "./Flow/FlowLevel";
 import { IncludedFile } from "./IncludedFile";
@@ -25,34 +26,49 @@ import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import { ClosestFlowBase } from "./Flow/ClosestFlowBase";
 import { FunctionCall } from "./FunctionCall";
 import { Path } from "./Path";
-import { StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
+import { ANY_GLOBAL, StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
 import { VariableAssignment } from "./Variable/VariableAssignment";
 import { DebugMetadata } from "../../../../compiler/diagnostics/DebugMetadata";
 import { Stitch } from "./Stitch";
 import { RESERVED } from "../../../../compiler/typecheck/bridge/LuauUnitNodes";
 import { ClosureExpression } from "./Expression/ClosureExpression";
+import { IndexExpression } from "./Expression/IndexExpression";
 import { ObjectExpression } from "./Expression/ObjectExpression";
 import { VariableReference } from "./Variable/VariableReference";
 
-/** The global a store through the globals table writes, which the runtime
- *  writes as that global itself: a store (`_G.f = v`, `_G[k] = v`,
- *  `StorePropertyAssignment.globalWrittenAt`) or a `rawset` call
- *  (`rawset(_G, k, v)`) into `_G`. The key's name when it is a string
- *  literal, `ANY_GLOBAL` for a key the compiler cannot name (I-1394), null
- *  for anything else. A call of `rawset` is taken for the builtin whatever
- *  the story binds to the name, which at worst sends calls through their
- *  globals that could have jumped. */
+const isGlobalsTable = (obj: ParsedObject | undefined): boolean =>
+  (obj instanceof VariableReference && obj.path.length === 1 && obj.name === "_G") ||
+  (obj instanceof FunctionCall && obj.name === "getfenv");
+
+const isOnlyIndexed = (table: ParsedObject): boolean => {
+  const holder = table.parent instanceof Divert ? table.parent.parent : table.parent;
+  if (holder instanceof IndexExpression || holder instanceof StorePropertyAssignment) {
+    return holder.baseExpression === table;
+  }
+  if (holder instanceof VariableAssignment) {
+    return holder.holdsStoreTable;
+  }
+  return (
+    holder instanceof FunctionCall &&
+    holder.args[0] === table &&
+    (holder.name === "rawget" || (holder.name === "rawset" && holder.shouldPopReturnedValue))
+  );
+};
+
 export const globalsTableWrite = (obj: ParsedObject): string | null => {
+  if (isGlobalsTable(obj)) {
+    return isOnlyIndexed(obj) ? null : ANY_GLOBAL;
+  }
   if (obj instanceof StorePropertyAssignment) {
-    const target = obj.writtenTarget;
-    return StorePropertyAssignment.globalWrittenAt(
-      target?.base ?? obj.baseExpression,
-      target?.key ?? obj.keyExpression,
-    );
+    const { base, key } = obj.writtenTarget ?? {
+      base: obj.baseExpression,
+      key: obj.keyExpression,
+    };
+    return isGlobalsTable(base) ? StorePropertyAssignment.globalWrittenAt(key) : null;
   }
   if (obj instanceof FunctionCall && obj.name === "rawset") {
     const [table, key] = obj.args;
-    return StorePropertyAssignment.globalWrittenAt(table, key);
+    return key && isGlobalsTable(table) ? StorePropertyAssignment.globalWrittenAt(key) : null;
   }
   return null;
 };
