@@ -321,7 +321,7 @@ function readTopLevelExtraMember<N extends SyntaxNodeLike>(
   ) {
     return reports.statement(child as N);
   }
-  if (!UNREAD_TOKENS.has(child.name) && child.name !== "LuauStrayCloser") {
+  if (!reader.storesValues && !UNREAD_TOKENS.has(child.name) && child.name !== "LuauStrayCloser") {
     const line = lineTextSpan(child.from, contentTo, ctx);
     if (line) {
       reports?.at(NOT_A_FIELD, line.from, line.to);

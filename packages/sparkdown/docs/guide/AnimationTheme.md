@@ -451,7 +451,8 @@ define gadget.phone {
 ```
 
 A `...` directly in the body of the kind lets every definition of that kind have
-any property. A `...` inside a block opens that block alone.
+any property. A `...` inside a block opens that block alone. It opens nothing in an
+inline table, so `contacts = { ... }` is reported: write `contacts { ... }`.
 
 To make a layered portrait move between its drawn states, such as a blink, write a `morph` rather than an animation: see [Portrait Morphs](./PortraitMorphs.md).
 

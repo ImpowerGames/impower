@@ -17,10 +17,6 @@ type FieldLevel = Pick<DefineFields, "fields"> & { openKeys?: boolean };
 
 type Declares = NonNullable<DefinitionShape["declares"]>;
 
-const DECLARE_WORD = "declare";
-
-const OPEN_WORD = "...";
-
 export function listedKeyframes(type: string, path: readonly string[], value: ConfigValue): ConfigValue {
   if (value.kind !== "table" || path.length !== 1 || path[0] !== KEYFRAMES_KEY || !POSITIONED_KINDS.has(type)) {
     return value;
@@ -107,11 +103,9 @@ export function definitionLayerOf(
   const name = written(getDescendent("LuauDefineName", header));
   const parent = kind && written(getDescendent("LuauDefineParentName", header));
   if (!name) return undefined;
-  const text = ctx.read(define.from, define.to);
-  const marked = !kind || text.includes(DECLARE_WORD) || text.includes(OPEN_WORD);
-  const level = marked ? (reading ?? readDefine(define, (from, to) => ctx.read(from, to))) : undefined;
+  const level = reading ?? readDefine(define, (from, to) => ctx.read(from, to));
   const methods = reading ? [] : methodNames(define, ctx);
-  const fields = level ? levelShape(kind || name, [], level, kind ? undefined : "own") : {};
+  const fields = levelShape(kind || name, [], level, kind ? undefined : "own");
   const shape = mergeShapes(fields, {
     ...(methods.length > 0
       ? { keys: Object.fromEntries(methods.map((method) => [method, { declares: "own" as const }])) }

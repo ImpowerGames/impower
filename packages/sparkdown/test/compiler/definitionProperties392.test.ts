@@ -226,6 +226,27 @@ describe("a root define", () => {
     expect(problems("define gadget {\n  ...\n  declare one = 1\n}\n\ndefine gadget.mine {\n  two = 2\n}\n")).toEqual([]);
   });
 
+  test("reports a `...` in an inline table, where it opens nothing", () => {
+    const text = "define gadget {\n  contacts = { ... }\n}\n";
+    expect(problems(text)).toEqual([
+      "`...` opens a block, not a table. To let any property be added to `contacts`, write `contacts { … }` without the `=`.",
+    ]);
+    expect(reported(compile(text))[0]).toMatchObject({
+      severity: DiagnosticSeverity.Warning,
+      code: "open-mark-in-table",
+      range: { start: { line: FIRST_LINE + 1, character: 15 }, end: { line: FIRST_LINE + 1, character: 18 } },
+      data: { openMarkInTable: { name: "contacts" }, expect: "..." },
+    });
+    expect(problems("define gadget {\n  book {\n    contacts = { list = { 1, ... } }\n  }\n}\n")).toHaveLength(1);
+    expect(problems("define gadget {\n  function gadget.spin(...)\n    local all = { ... }\n    return all\n  end\n}\n")).toEqual([]);
+  });
+
+  test("a property after a word the define cannot read is still checked", () => {
+    expect(problems("define gadget {\n  one = 1\n}\n\ndefine gadget.mine {\n  store declare two = 2\n}\n")).toContainEqual(
+      unknown("two", "gadget `mine`"),
+    );
+  });
+
   test("lends its methods to what is built on it", () => {
     expect(
       problems(
@@ -254,6 +275,19 @@ describe("the built-in types", () => {
         ].join("\n"),
       ),
     ).toEqual([]);
+  });
+
+  test("a field ignored beside a list's items is reported once", () => {
+    const ignored = (field: string, list: string) =>
+      `\`${field}\` is ignored here. A \`${list}\` list holds only \`{ … }\` items.`;
+    expect(problems("define animation.mine {\n  timing {\n    { delay = 1 }\n    durtion = 1\n    declare delay = 1\n  }\n}\n")).toEqual([
+      ignored("durtion", "timing"),
+      ignored("delay", "timing"),
+    ]);
+    expect(problems("define animation.mine {\n  keyframes {\n    (from) { opacty = 0 }\n    easng = 1\n  }\n}\n")).toEqual([
+      "`easng` is ignored here. A `keyframes` block with positions holds only positions such as `(from)`.",
+      unknown("opacty", "animation `mine`", "opacity"),
+    ]);
   });
 
   test("a property known only in a block is suggested with its place", () => {

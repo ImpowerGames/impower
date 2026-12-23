@@ -31,6 +31,7 @@ interface CheckedDefinition {
   name: string;
   text: (from: number, to: number) => string;
   base: number;
+  keepsKeysBesideItems: boolean;
   outcomes: Outcome[];
 }
 
@@ -49,8 +50,17 @@ export const DEFINITION_PROPERTIES: StatementValidator<NodeView> = {
     if (!type || !name || OWN_KEYWORD_KINDS.has(type) || isRecursiveType(read, type)) return [];
     if (!knownDefinitionProperties(read, type, name).described) return [];
     return node.inTree((define, text) => {
-      const definition: CheckedDefinition = { read, type, name, text, base: define.from - node.from, outcomes: [] };
-      checkLevel(definition, readDefine(define, text).fields, []);
+      const reading = readDefine(define, text);
+      const definition: CheckedDefinition = {
+        read,
+        type,
+        name,
+        text,
+        base: define.from - node.from,
+        keepsKeysBesideItems: !("kind" in reading),
+        outcomes: [],
+      };
+      checkLevel(definition, reading.fields, []);
       return definition.outcomes;
     });
   },
@@ -64,10 +74,11 @@ function checkLevel(
 ): void {
   const known = knownDefinitionProperties(definition.read, definition.type, definition.name, path);
   if (!known.described) return;
+  const ignoresKeys = !definition.keepsKeysBesideItems && fields.some((field) => field.kind === "item");
   for (const field of fields) {
     if (field.kind === "item") {
       checkValue(definition, field.value, [...path, "0"], table);
-    } else if (!known.listed && !field.key.startsWith("$")) {
+    } else if (!known.listed && !ignoresKeys && !field.key.startsWith("$")) {
       checkField(definition, field, known, path, table);
     }
   }

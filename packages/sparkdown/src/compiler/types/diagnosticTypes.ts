@@ -13,6 +13,7 @@ export const UNRESOLVED_PATH_CODE = "unresolved-path";
 export const KEYFRAMES_MIXED_CODE = "keyframes-mixed";
 export const UNKNOWN_PROPERTY_CODE = "unknown-property";
 export const REDUNDANT_DECLARE_CODE = "redundant-declare";
+export const OPEN_MARK_IN_TABLE_CODE = "open-mark-in-table";
 export const IGNORED_LIST_FIELD_CODE = "ignored-list-field";
 
 export const TOP_LEVEL_STATEMENT_CODE = "top-level-statement";
@@ -34,6 +35,11 @@ export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([
 
 export interface UnknownPropertyData {
   unknownProperty: { name: string; suggestion?: string };
+  expect: string;
+}
+
+export interface OpenMarkInTableData {
+  openMarkInTable: { name: string };
   expect: string;
 }
 
