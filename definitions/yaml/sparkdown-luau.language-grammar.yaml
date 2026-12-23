@@ -7193,7 +7193,7 @@ repository:
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauExpression" }
-    end: (?={{BEAT}})|(?=^|{{WS}}|[,;)\]}])|{{LUAU_PAST_ASSIGNMENT_OPERATOR}}(?=$|{{LUAU_LINE_COMMENT_START}})|{{LUAU_AT_LATER_LINE_TOKEN}}|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})
+    end: (?={{BEAT}})|(?=^(?!{{LUAU_ASSIGNMENT_OPERATORS}})|{{WS}}|[,;)\]}])|{{LUAU_PAST_ASSIGNMENT_OPERATOR}}(?=$|{{LUAU_LINE_COMMENT_START}})|{{LUAU_AT_LATER_LINE_TOKEN}}|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})
 
   # lookaround: `LuauAssignmentOperator`, the operation's first part, reads
   # the operator the begin looks for, as in `LuauAssignmentOperation`.
