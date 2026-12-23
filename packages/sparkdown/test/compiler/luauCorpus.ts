@@ -33,7 +33,14 @@ export interface KnownCorpusFailure {
   reason: string;
 }
 
-export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [];
+export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
+  {
+    input: "typecheck/TypeInfer.refinements.test.cpp/refinements_table_intersection_limits",
+    check: "extent",
+    issue: 3944,
+    reason: "a `for` loop with no `do` leaves its `end` to the enclosing function, which closes one `end` early",
+  },
+];
 
 const HEADER = "function run()";
 const VARARG_HEADER = "function run(...)";
