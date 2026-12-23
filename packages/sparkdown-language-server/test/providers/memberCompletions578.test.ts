@@ -902,6 +902,16 @@ describe("a parenthesis that follows something other than a callee on its line (
     expect(members(inMain(body))).toEqual([]);
   });
 
+  test.each(["f", "a.b.go", "a.b:go", "(f)", "f(1)", "f { k = 1 }"])(
+    "holds a call's arguments after a table or a string on the line below %j",
+    (callee) => {
+      for (const argument of ["{ k = 1 }", "{\n    k = 1\n  }", '"hi"', "'hi'", "[[hi]]"]) {
+        expect(members(inMain(`local x = ${callee}\n  ${argument}(a).b.@1`)), argument).toEqual([]);
+      }
+      expect(members(inMain(`local x = ${callee}\n  (a).b.@1`))).toEqual(["c", "go"]);
+    },
+  );
+
   test("is told from a call's arguments in explicit statements too", () => {
     const inScene = (body: string) => `scene s\n  & local a = { b = { c = 1 } }\n  & ${body}\nend\n`;
     expect(members(inScene("local n = a :: number (a).b.@1"))).toEqual(["c"]);
