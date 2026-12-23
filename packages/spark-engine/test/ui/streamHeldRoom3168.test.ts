@@ -3,7 +3,7 @@ import { EventMessage } from "../../src/game/core/classes/messages/EventMessage"
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { callInStory } from "../harness/gameUnderTest";
 
-const LAYOUT = (props = "") => `view phone {
+const LAYOUT = (props = "") => `layout phone {
   handset {
     stream.thread ${props} {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -79,7 +79,7 @@ ${EXAMPLE.replace(
       }`,
 )}`;
 
-const PROTO = EXAMPLE.replace("view phone {", "view __proto__ {").replace("[[open phone]]", "[[open __proto__]]");
+const PROTO = EXAMPLE.replace("layout phone {", "layout __proto__ {").replace("[[open phone]]", "[[open __proto__]]");
 
 const SWAPPED = `store expanded = true
 
@@ -151,7 +151,7 @@ end
 ${EXAMPLE.replace("dialogue.draft #variant=send #clear {", "dialogue.draft #variant={side} #clear {")}`;
 
 const SCREENED = EXAMPLE.replace(
-  `view phone {
+  `layout phone {
   handset {`,
   `screen handset_screen {
   slot
@@ -163,7 +163,7 @@ const SCREENED = EXAMPLE.replace(
   }
 }
 
-view phone in handset_screen {
+layout phone in handset_screen {
   handset {`,
 ).replace(
   `    compose {
@@ -199,7 +199,7 @@ end
 
 const DUEL = EXCHANGE.replaceAll("[left]", "[west]").replaceAll("[right]", "[east]").replace(
   "scene start",
-  `view duel in textbox {
+  `layout duel in textbox {
   speakername.duel_name #variant=west { text }
   speakername.duel_name #variant=east { text }
   stream {
