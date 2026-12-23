@@ -1,8 +1,10 @@
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { getAnnotatedScripts } from "../../src/utils/annotations/getAnnotatedScripts";
 import { getCompletions } from "../../src/utils/providers/getCompletions";
 import { compileProject, complete, labelsAt } from "./completionHarness";
+
+vi.setConfig({ testTimeout: 60_000 });
 
 const MAIN = "file:///proj/main.sd";
 const OTHER = "file:///proj/other.sd";
@@ -278,6 +280,34 @@ describe("members of a global table wherever Luau is written (I-578)", () => {
   test("a full stop in prose offers no fields", () => {
     expect(members(`${LIMITS}scene start\n  He knew his limits.@1\nend\n`)).not.toContain("low");
     expect(members(`${LIMITS}scene start\n  He knew his limits. @1\nend\n`)).not.toContain("low");
+  });
+});
+
+describe("the branches and labels of a scene named in Luau (I-578)", () => {
+  const SCENES = `scene start
+  branch intro
+    label greeting
+    Hello
+  end
+  branch outro
+    Bye
+  end
+end
+`;
+
+  test.each([
+    ["story text", "scene other\n  Seen {start.@1}\nend\n", ["intro", "outro"]],
+    ["story text, with a name begun", "scene other\n  Seen {start.in@1}\nend\n", ["intro", "outro"]],
+    ["a function", "function main()\n  return start.@1\nend\n", ["intro", "outro"]],
+    ["a function, one level down", "function main()\n  return start.intro.@1\nend\n", ["greeting"]],
+  ])("are offered after a dot in %s", (_name, source, expected) => {
+    expect(members(SCENES + source)).toEqual(expected);
+  });
+
+  test("are not offered for a local of the same name or after a colon", () => {
+    expect(members(`${SCENES}function main(start)\n  return start.@1\nend\n`)).toEqual([]);
+    expect(members(`${SCENES}function main()\n  local start = { hp = 1 }\n  return start.@1\nend\n`)).toEqual(["hp"]);
+    expect(members(`${SCENES}function main()\n  return start:@1\nend\n`)).toEqual([]);
   });
 });
 

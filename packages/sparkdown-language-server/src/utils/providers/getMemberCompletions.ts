@@ -41,6 +41,11 @@ interface MemberSite {
   to: number;
 }
 
+export interface MemberCompletions {
+  items: CompletionItem[];
+  scenePath?: string;
+}
+
 interface Script {
   tree: Tree;
   text: string;
@@ -220,6 +225,10 @@ class MemberReader {
     return this.fields;
   }
 
+  receiverIsLocal(): boolean {
+    return !!this.script && this.script.bindings.bindingOf(this.receiver.from) !== null;
+  }
+
   private placeOf(script: Script, path: LuauNamePath, node = script.tree.resolveInner(path.from, 1)): Place | null {
     const binding = script.bindings.bindingOf(path.from, node);
     if (path.name !== "self" || binding !== null) return { script, name: path.name, binding, keys: path.keys };
@@ -397,10 +406,10 @@ export const getMemberCompletions = (
   scripts: Map<string, AnnotatedScript>,
   program: SparkProgram | undefined,
   offset: number,
-): CompletionItem[] | undefined => {
+): MemberCompletions | undefined => {
   const site = memberSiteAt(tree, offset, (from, to) => document.read(from, to));
   if (!site) return undefined;
-  if (!site.receiver) return [];
+  if (!site.receiver) return { items: [] };
   const range = document.range(site.from, site.to);
   const items: CompletionItem[] = [];
   const reader = new MemberReader(scripts.values(), program?.context, tree, site.receiver, site.operator === ":");
@@ -412,5 +421,7 @@ export const getMemberCompletions = (
       textEdit: { range, newText: name },
     });
   }
-  return items;
+  const scenePath =
+    site.operator === "." && !reader.receiverIsLocal() ? [site.receiver.name, ...site.receiver.keys].join(".") : undefined;
+  return { items, scenePath };
 };

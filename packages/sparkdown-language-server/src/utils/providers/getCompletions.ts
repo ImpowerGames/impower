@@ -3385,7 +3385,12 @@ const completionsAt = (
     ? undefined
     : getMemberCompletions(document, tree, scripts, program, documentCursorOffset);
   if (members) {
-    for (const member of members) completions.set(member.label, member);
+    for (const member of members.items) completions.set(member.label, member);
+    if (members.scenePath) {
+      const path = `${members.scenePath}.`;
+      const scopePath = getParentSectionPath(leftStack, read).join(".");
+      addDivertPathCompletions(completions, getDeclarationScopes(scripts, cursor), path, path.length, scopePath);
+    }
     return buildCompletions();
   }
   if (accessPathNode && stringPartAt(tree, documentCursorOffset) !== "text") {
