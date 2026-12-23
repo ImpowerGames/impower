@@ -1,5 +1,5 @@
 import { clearMarkOf, marksClear, refusedClear, templateSignature, type ViewTreeElement } from "@impower/sparkdown/src/compiler/syntax";
-import type { ElementNode, PropValue } from "@impower/sparkdown/src/compiler/types";
+import type { ElementNode, ForNode, PropValue } from "@impower/sparkdown/src/compiler/types";
 import type { Deps } from "@impower/sparkdown/src/vm";
 import type { Game } from "../../../core/classes/Game";
 import { pending } from "../../../core/classes/presenters/streamRuns";
@@ -8,11 +8,12 @@ import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { ClearReading, Instructions } from "../../../core/types/Instructions";
 import type { Element } from "../classes/helpers/Element";
 import type { ContentKind, LayoutCatalog } from "../inspect/LayoutCatalog";
-import type { LineText } from "../state/UIStateStore";
+import type { LineText, UIState } from "../state/UIStateStore";
 import type { CastEntry } from "../types/CastState";
 import { ClearPlaces, type ClearPlace } from "./liveClearPlaces";
+import { LoopItems, type LoopEntry } from "./loopItems";
 import { RefusedProps } from "./refusedProps";
-import type { ScopeEnv, TemplatedScopes } from "./templatedScopes";
+import type { PathChoice, ScopeEnv, TemplatedScopes } from "./templatedScopes";
 
 export interface PlaceLink {
   outer?: PlaceLink;
@@ -23,9 +24,11 @@ export interface PlaceLink {
 
 export interface LiveClearReads {
   game(): Game;
+  state(): UIState;
   catalog(): LayoutCatalog;
   scopes(): TemplatedScopes;
   resolve(prop: PropValue, env: ScopeEnv): unknown;
+  forEntries(node: ForNode, env: ScopeEnv): readonly LoopEntry[];
   text(value: unknown): string;
   quietly<T>(read: () => T): { value: T; failed: boolean };
   tracked<T>(read: () => T): { value: T; deps: { globals: ReadonlySet<string>; tables: ReadonlySet<unknown> } };
@@ -55,6 +58,8 @@ const NO_ENV: ScopeEnv = Object.freeze({});
 
 const EVERY_PASS = "";
 
+const NO_PASSES: ClearReading = { on: [], off: [] };
+
 const covers = (name: string, target: string): boolean => {
   const words = name.split(" ");
   return target.split(" ").every((word) => words.includes(word));
@@ -65,7 +70,9 @@ export class LiveClears {
 
   protected _known?: { sparkle: unknown; places: ClearPlaces };
 
-  protected _now: Record<string, ClearReading | null> = {};
+  protected _items = new LoopItems((value) => this._reads.text(value));
+
+  protected _now: Record<string, ClearReading> = {};
 
   protected _on = new Set<string>();
 
@@ -82,11 +89,27 @@ export class LiveClears {
     this.settle();
   }
 
-  settle(clears: Record<string, ClearReading | null> = {}): void {
+  settle(clears: Record<string, ClearReading> = {}): void {
     this._now = clears;
-    this._on = new Set(
-      Object.entries(clears).flatMap(([key, reading]) => (reading?.on ?? []).map((pass) => `${key}${pass}`)),
-    );
+    this._on = new Set(Object.entries(clears).flatMap(([key, { on }]) => on.map((pass) => `${key}${pass}`)));
+  }
+
+  loaded(): void {
+    this.settle();
+    const items = this._reads.state().loopItems;
+    this._items.restart(items?.next);
+    for (const [key, order] of Object.entries(items?.order ?? {})) {
+      const place = this.places.get(key);
+      if (place) {
+        this._items.walk(() => this.walk(place), order);
+      }
+    }
+  }
+
+  loopPasses(node: ForNode, env: ScopeEnv, entries: readonly LoopEntry[]): string[] {
+    return this.places.byPass
+      ? this._items.passes(node, entries, () => this._reads.forEntries(node, env))
+      : entries.map(() => EVERY_PASS);
   }
 
   mount(el: Element, node: ElementNode, place: PlaceLink | undefined): void {
@@ -188,11 +211,12 @@ export class LiveClears {
   }
 
   stream(node: ElementNode, key: string): boolean {
-    return clearMarkOf(node) === "live"
-      ? [...this.places.all()].some(
-          (place) => place.kind === "stream" && place.owner === key && this.onKeys(place).length > 0,
-        )
-      : marksClear(node);
+    if (clearMarkOf(node) !== "live") {
+      return marksClear(node);
+    }
+    const places = [...this.places.all()].filter((place) => place.kind === "stream" && place.owner === key);
+    places.forEach((place) => this.warn(place));
+    return places.some((place) => this.onKeys(place).length > 0);
   }
 
   castPlaces(key: string, template: ElementNode | undefined, target: string): ClearPlace[] {
@@ -219,7 +243,7 @@ export class LiveClears {
     }
     const before = entry.places?.[written] ?? [];
     const gone = [...new Set([...before, ...marks.live.flatMap((place) => this.onKeys(place))])];
-    if (!marks.unmarked && marks.live.every((place) => this.offKeys(place)?.every((key) => gone.includes(key)))) {
+    if (!marks.unmarked && marks.live.every((place) => this.allGone(place, gone))) {
       refillCast(entry, written);
       return "all";
     }
@@ -272,20 +296,14 @@ export class LiveClears {
     const { ui } = this._reads.game().module;
     const views = [...ui.openedLayoutsAfter([]), ...ui.openedLayoutsAfter(layoutEvents(routed))];
     const clears = this.readIn(views, beat.clears ?? {});
-    for (const [key, reading] of Object.entries(clears)) {
-      const place = this.places.get(key);
-      if (!reading) {
-        clears[key] = place ? this.readShown(place) : { on: [], off: [EVERY_PASS] };
-      } else if (place && reading.got && this.shows(place)) {
-        this.report(place, reading.got);
-      }
-    }
     beat.clears = clears;
     this.settle(clears);
+    this.noteItems();
+    [...this.places.all()].filter(({ kind }) => kind !== "stream").forEach((place) => this.warn(place));
     return routed === beat ? beat : { ...routed, clears };
   }
 
-  resume(shown: Record<string, ClearReading | null> = {}): void {
+  resume(shown: Record<string, ClearReading> = {}): void {
     const read = this.any ? this.readIn(this._reads.game().module.ui.openedLayoutsAfter([]), shown) : {};
     this.settle(Object.fromEntries(Object.entries(read).filter(([key]) => !Object.hasOwn(shown, key))));
   }
@@ -331,7 +349,7 @@ export class LiveClears {
     return this.any ? [...this.places.all()].filter(({ kind }) => kind === "element") : [];
   }
 
-  protected reading({ key }: ClearPlace): ClearReading | null | undefined {
+  protected reading({ key }: ClearPlace): ClearReading | undefined {
     return Object.hasOwn(this._now, key) ? this._now[key] : undefined;
   }
 
@@ -339,18 +357,20 @@ export class LiveClears {
     return (this.reading(place)?.on ?? []).map((pass) => `${place.key}${pass}`);
   }
 
-  protected offKeys(place: ClearPlace): string[] | undefined {
-    return this.reading(place)?.off.map((pass) => `${place.key}${pass}`);
+  protected allGone(place: ClearPlace, gone: readonly string[]): boolean {
+    const { on, off } = this.reading(place) ?? NO_PASSES;
+    return on.length + off.length > 0 && off.every((pass) => gone.includes(`${place.key}${pass}`));
   }
 
   protected all(place: ClearPlace): boolean {
-    return this.reading(place)?.off.length === 0;
+    const { on, off } = this.reading(place) ?? NO_PASSES;
+    return on.length > 0 && off.length === 0;
   }
 
   protected readIn(
     views: readonly string[],
-    known: Readonly<Record<string, ClearReading | null>>,
-  ): Record<string, ClearReading | null> {
+    known: Readonly<Record<string, ClearReading>>,
+  ): Record<string, ClearReading> {
     const clears = { ...known };
     for (const place of this.places.all()) {
       if (!Object.hasOwn(clears, place.key) && views.some((view) => place.views.has(view))) {
@@ -360,54 +380,108 @@ export class LiveClears {
     return clears;
   }
 
-  protected read(place: ClearPlace): ClearReading | null {
-    const { value, failed } = this._reads.quietly(() => this._reads.scopes().apart(() => this.readPasses(place, "every")));
-    return failed ? null : value;
-  }
-
-  protected readShown(place: ClearPlace): ClearReading {
-    const reading = this._reads.scopes().apart(() => this.readPasses(place, "showing"));
-    if (reading.got) {
-      this.report(place, reading.got);
-    }
-    return { ...reading, off: [...reading.off, EVERY_PASS] };
-  }
-
-  protected readPasses(place: ClearPlace, choice: "showing" | "every"): ClearReading {
+  protected read(place: ClearPlace): ClearReading {
     const reading: ClearReading = { on: [], off: [] };
-    if (!place.readsScope && choice === "every") {
-      this.readPass(place, reading, NO_ENV, EVERY_PASS);
+    if (!place.readsScope) {
+      this.readPass(place, reading, NO_ENV, EVERY_PASS, () => this.shows(place));
       return reading;
     }
-    for (const { path, owner } of place.paths) {
-      for (const { env, pass } of this._reads.scopes().passesAt(path, owner, choice)) {
-        const at = place.byPass ? pass : EVERY_PASS;
-        if (!reading.on.includes(at) && !reading.off.includes(at)) {
-          this.readPass(place, reading, env, at);
-        }
-        if (!place.byPass) {
-          return reading;
-        }
-      }
+    if (this.readPasses(place, reading, "showing")) {
+      return { ...reading, off: [...reading.off, EVERY_PASS], failed: true };
+    }
+    if (place.byPass || reading.on.length + reading.off.length === 0) {
+      this.readPasses(place, reading, "every");
     }
     return reading;
   }
 
-  protected readPass(place: ClearPlace, reading: ClearReading, env: ScopeEnv, pass: string): void {
-    const value = this._reads.resolve(place.prop, env);
-    if (value === true) {
+  protected readPasses(place: ClearPlace, reading: ClearReading, choice: PathChoice): boolean {
+    return this.quietly(() => {
+      for (const { env, pass } of this.passes(place, choice)) {
+        if (!reading.on.includes(pass) && !reading.off.includes(pass)) {
+          this.readPass(place, reading, env, pass, () => choice === "showing");
+        }
+      }
+    }).failed;
+  }
+
+  protected readPass(place: ClearPlace, reading: ClearReading, env: ScopeEnv, pass: string, shows: () => boolean): void {
+    const { value, failed } = this._reads.quietly(() => this._reads.resolve(place.prop, env));
+    if (!failed && value === true) {
       reading.on.push(pass);
       return;
     }
     reading.off.push(pass);
-    if (value != null && value !== false) {
+    if (failed) {
+      reading.failed = reading.failed || shows() || undefined;
+    } else if (value != null && value !== false && shows()) {
       reading.got = [...new Set([...(reading.got ?? []), this._reads.text(value)])];
     }
   }
 
-  protected shows(place: ClearPlace): boolean {
+  protected *passes(place: ClearPlace, choice: PathChoice): Generator<{ env: ScopeEnv; pass: string }> {
     const scopes = this._reads.scopes();
-    return this._reads.quietly(() => scopes.apart(() => place.paths.some(({ path }) => scopes.showsAt(path)))).value;
+    const shown = place.paths.filter(({ path, owner }) => scopes.showsAt(path.slice(0, owner)));
+    for (const { path, owner } of shown.length > 0 ? shown : place.paths) {
+      for (const { env, pass } of scopes.passesAt(path, owner, choice)) {
+        yield { env, pass: place.byPass ? pass : EVERY_PASS };
+        if (!place.byPass) {
+          return;
+        }
+      }
+    }
+  }
+
+  protected quietly<T>(read: () => T): { value: T; failed: boolean } {
+    return this._reads.quietly(() => this._reads.scopes().apart(read));
+  }
+
+  protected shows(place: ClearPlace): boolean {
+    return this.quietly(() => place.paths.some(({ path }) => this._reads.scopes().showsAt(path))).value;
+  }
+
+  protected walk(place: ClearPlace): boolean {
+    return this.quietly(() => {
+      for (const { path, owner } of place.paths) {
+        [...this._reads.scopes().passesAt(path, owner, "every")];
+      }
+    }).failed;
+  }
+
+  protected noteItems(): void {
+    const state = this._reads.state();
+    if (this._items.next === 1) {
+      delete state.loopItems;
+      return;
+    }
+    let failed = false;
+    const orders = [...this.places.all()]
+      .filter(({ byPass }) => byPass)
+      .map((place) => [
+        place.key,
+        this._items.walk(() => {
+          failed = this.walk(place) || failed;
+        }),
+      ] as const);
+    if (!failed) {
+      this._items.keep(new Set(orders.flatMap(([, order]) => order)));
+    }
+    state.loopItems = {
+      next: this._items.next,
+      order: Object.fromEntries(orders.filter(([, order]) => order.length > 0)),
+    };
+  }
+
+  protected warn(place: ClearPlace): void {
+    const { failed, got } = this.reading(place) ?? NO_PASSES;
+    if (failed) {
+      this._reads.scopes().apart(() => {
+        for (const { env } of this.passes(place, "showing")) {
+          this._reads.resolve(place.prop, env);
+        }
+      });
+    }
+    this.report(place, got ?? []);
   }
 
   protected report(place: ClearPlace, got: readonly string[]): void {

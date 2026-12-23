@@ -20,6 +20,7 @@ const { started, playTo, played, previewed, everyWay } = storyWays({ assets: PIC
 const HEAD = `store flag = true
 store other = false
 store list = {1, 2, 3}
+store cards = {}
 
 function let_go()
   flag = true
@@ -71,6 +72,15 @@ const castPictures = (h: Harness): Record<string, string[]> =>
       return [entry.speaker, !gone && last?.control === "show" ? (last.assets ?? []) : []];
     }),
   );
+
+async function follow(h: Harness, line: string) {
+  for (let i = 0; i < 400 && shownLine(h) !== line; i += 1) {
+    h.game.update({ deltaMS: 50 } as never);
+    await settle(h);
+  }
+  expect(shownLine(h)).toBe(line);
+  await settle(h);
+}
 
 describe("`#clear={…}` on an element follows a story variable (I-3762)", () => {
   const TEXT = `view stage_ui {
@@ -578,15 +588,6 @@ describe("the lines a stream gathers each keep the value they were reached with 
 }
 `;
 
-  async function follow(h: Harness, line: string) {
-    for (let i = 0; i < 400 && shownLine(h) !== line; i += 1) {
-      h.game.update({ deltaMS: 50 } as never);
-      await settle(h);
-    }
-    expect(shownLine(h)).toBe(line);
-    await settle(h);
-  }
-
   test("a value set after the run's last line does not reach back into it", async () => {
     const h = await started(
       story(VIEWS, "flag = false\nRain falls.\nMIA: One.\nMIA: Two.\nMIA: Three. >\nflag = true\nMIA: Four."),
@@ -687,5 +688,254 @@ describe("a value that is neither true, false nor nil (I-3762)", () => {
     expect(notices(h).map(({ type }) => type)).toEqual([ErrorType.Error]);
     expect(notices(h)[0].message).toContain("no flag");
     expect(kept.element(h)).toEqual(["Rain falls."]);
+  });
+});
+
+describe("a component called from two branches reads the branch that shows (I-3762)", () => {
+  const stream = (call: string) => `component thread(brief) {
+  stream #clear={brief} {
+    template.dialogue { text }
+  }
+}
+view stage_ui {
+  if other then
+    thread(${call})
+  else
+    thread(false)
+  end
+  action #clear { text }
+}
+`;
+
+  const cast = (call: string) => `component actors(brief) {
+  cast {
+    template.actor {
+      portrait #clear={brief} { image }
+    }
+  }
+}
+view stage_ui {
+  if other then
+    actors(${call})
+  else
+    actors(false)
+  end
+  dialogue #clear { text }
+  action #clear { text }
+}
+`;
+
+  test.each([
+    ["true", "a mark"],
+    ["3", "a refused value"],
+  ])("%s in the branch that is hidden leaves the shown stream and cast alone, with no warning", async (call) => {
+    const h = await played(story(stream(call), "MIA: One.\nRain falls."), "Rain falls.");
+    expect(entries(h)).toEqual(["One."]);
+    expect(notices(h)).toEqual([]);
+    const actors = await played(story(cast(call), "[[mia@happy]]\nMIA: One.\nRain falls."), "Rain falls.");
+    expect(castPictures(actors)).toEqual({ mia: ["mia@happy"] });
+    expect(notices(actors)).toEqual([]);
+  });
+});
+
+describe("a gathered line reports the value it was reached with (I-3762)", () => {
+  const views = (value: string) => `view stage_ui {
+  stream #advance=auto {
+    template.dialogue { text }
+  }
+  if other then
+    action #clear={${value}} { text }
+  end
+}
+`;
+
+  test("a refused value read while the element is hidden warns nobody once a later line shows it", async () => {
+    const h = await started(
+      story(views("flag"), "flag = 3\nMIA: One.\nother = true\nflag = true\nMIA: Two."),
+    );
+    await follow(h, "Two.");
+    expect(notices(h)).toEqual([]);
+  });
+
+  test("a refused value read while the element shows still warns once a later line hides it", async () => {
+    const h = await started(
+      story(
+        views("flag"),
+        "other = true\nflag = false\nRain falls.\nflag = 3\nMIA: One.\nother = false\nMIA: Two.",
+      ),
+    );
+    await playTo(h, "One.");
+    await follow(h, "Two.");
+    expect(notices(h)).toHaveLength(1);
+  });
+
+  test("an expression that raises an error leaves the line's content, whatever a later line would read", async () => {
+    const h = await started(
+      story(
+        `view stage_ui {
+  stream #advance=auto {
+    template.dialogue { text }
+  }
+  action #clear={(other and raise()) == nil} { text }
+}
+`,
+        "Rain falls.\nother = true\nMIA: One.\nother = false\nMIA: Two.",
+      ),
+    );
+    await playTo(h, "One.");
+    expect(drawn("action")(h)).toEqual({ action: ["Rain falls."] });
+    await follow(h, "Two.");
+    expect(drawn("action")(h)).toEqual({ action: [""] });
+  });
+});
+
+describe("a stream's value counts only where a line leaves the stream (I-3762)", () => {
+  test("a refused value at a line the stream takes is not reported", async () => {
+    const source = story(
+      "view stage_ui {\n  stream #clear={flag} { template.dialogue { text } }\n  action #clear { text }\n}\n",
+      "flag = 3\nMIA: One.\nflag = false\nRain falls.",
+    );
+    const h = await played(source, "Rain falls.");
+    expect(entries(h)).toEqual(["One."]);
+    expect(notices(h)).toEqual([]);
+  });
+});
+
+describe("a `for` loop with nothing to repeat empties nothing (I-3762)", () => {
+  test("text limited to a speaker is there when its element is back", async () => {
+    const source = story(
+      `view stage_ui {
+  for n in list do
+    dialogue #speaker=MIA #clear={flag == (n == 2)} { text }
+  end
+  dialogue.sam #speaker=SAM { text }
+}
+`,
+      "list = { 1 }\nMIA: One.\nlist = {}\nSAM: Two.\nlist = { 1 }\nSAM: Three.\nSAM: Four.",
+    );
+    const { play } = await everyWay(source, "Three.", "Four.", drawn("dialogue"));
+    expect(play).toEqual({ dialogue: ["One.", "Three."] });
+  });
+
+  test("text is there when its element is back, beside an element with the written mark", async () => {
+    const source = story(
+      `view stage_ui {
+  for n in list do
+    action.item #clear={flag == (n == 2)} { text }
+  end
+  action.other #clear { text }
+  dialogue #clear { text }
+}
+`,
+      "list = { 1 }\nRain falls.\nlist = {}\nMIA: One.\nlist = { 1 }\nMIA: Two.\nMIA: Three.",
+    );
+    const { play } = await everyWay(source, "Two.", "Three.", drawn("action"));
+    expect(play).toEqual({ action: ["Rain falls.", ""] });
+  });
+
+  test("a cast keeps its actor's picture", async () => {
+    const source = story(
+      `view stage_ui {
+  cast {
+    template.actor {
+      for n in list do
+        portrait #clear={flag == (n == 2)} { image }
+      end
+    }
+  }
+  dialogue #clear { text }
+}
+`,
+      "list = { 1 }\n[[mia@happy]]\nMIA: One.\nlist = {}\nMIA: Two.\nlist = { 1 }\nMIA: Three.",
+    );
+    expect(castPictures(await played(source, "Three."))).toEqual({ mia: ["mia@happy"] });
+  });
+});
+
+describe("one element of a `for` loop is filled again (I-3762)", () => {
+  const VIEWS = `view stage_ui {
+  for n in list do
+    photo #clear={flag and (n == 2)} { image }
+  end
+  dialogue #clear { text }
+}
+`;
+
+  test("a picture sent to the first element leaves the emptied second one empty", async () => {
+    const source = story(
+      VIEWS,
+      "[[show photo sky]]\nMIA: One.\nMIA: Two.\nflag = false\n[[show photo#0 sea]]\nMIA: Three.\nMIA: Four.",
+    );
+    const { play } = await everyWay(source, "Three.", "Four.", drawn("photo"));
+    expect(play).toEqual({ photo: ["sea", "", "sky"] });
+  });
+
+  test("an emptied element stays empty when a line that only animates brings back the others", async () => {
+    const source = story(
+      `view stage_ui {
+  for n in list do
+    photo #clear={flag and (n == 2)} { image }
+  end
+  photo.line #clear { image }
+  dialogue #clear { text }
+}
+`,
+      `[[show photo sky]]
+       MIA: One.
+       MIA: Two.
+       flag = false
+       MIA: Three.
+       [[animate photo with shake]]
+       MIA: Four.
+       MIA: Five.`,
+    );
+    const read = (h: Harness) => drawn("photo")(h)["photo"]!.slice(0, 3);
+    expect((await everyWay(source, "Four.", "Five.", read)).play).toEqual(["sky", "", "sky"]);
+  });
+});
+
+describe("an element of a `for` loop over tables follows its table (I-3762)", () => {
+  const VIEWS = `view stage_ui {
+  for card in cards do
+    action #clear={card.brief} { text }
+    photo #clear={card.brief} { image }
+  end
+  dialogue #clear { text }
+}
+`;
+
+  const FILLED = `cards = { { brief = true }, { brief = false }, { brief = true } }
+     [[show photo sky]]
+     Rain falls.
+     MIA: One.`;
+
+  test("what an element keeps, or has lost, moves with its table when an earlier one leaves", async () => {
+    const source = story(VIEWS, `${FILLED}\ncards = { cards[2], cards[3] }\nMIA: Two.\nMIA: Three.`);
+    const { play, after } = await everyWay(source, "Two.", "Three.", drawn("action", "photo"));
+    expect(play).toEqual({ action: ["Rain falls.", ""], photo: ["sky", ""] });
+    expect(after).toEqual(play);
+  });
+
+  test("and when the tables change places after a load", async () => {
+    const source = story(VIEWS, `${FILLED}\nMIA: Two.\ncards = { cards[2], cards[1] }\nMIA: Three.`);
+    const { play, after } = await everyWay(source, "Two.", "Three.", drawn("action", "photo"));
+    expect(play).toEqual({ action: ["", "Rain falls.", ""], photo: ["", "sky", ""] });
+    expect(after).toEqual({ action: ["Rain falls.", ""], photo: ["sky", ""] });
+  });
+
+  test("a table that joins later shows what the others kept, even where an emptied one stood", async () => {
+    const source = story(VIEWS, `${FILLED}\ncards = { cards[2], { brief = false } }\nMIA: Two.\nMIA: Three.`);
+    const { play } = await everyWay(source, "Two.", "Three.", drawn("action", "photo"));
+    expect(play).toEqual({ action: ["Rain falls.", "Rain falls."], photo: ["sky", "sky"] });
+  });
+
+  test("tables written in the loop itself keep their places", async () => {
+    const source = story(
+      VIEWS.replace("in cards do", "in { { brief = flag }, { brief = false } } do"),
+      "[[show photo sky]]\nRain falls.\nMIA: One.\nflag = false\nMIA: Two.\nMIA: Three.",
+    );
+    const { play, after } = await everyWay(source, "Two.", "Three.", drawn("action", "photo"));
+    expect(play).toEqual({ action: ["", "Rain falls."], photo: ["", "sky"] });
+    expect(after).toEqual(play);
   });
 });

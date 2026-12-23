@@ -8,10 +8,9 @@ export interface StreamSettings {
   replace: "run" | undefined;
   carry: number;
   stack: "top" | "bottom";
-  clear: boolean;
 }
 
-export type StreamPropName = Exclude<keyof StreamSettings, "clear">;
+export type StreamPropName = keyof StreamSettings;
 
 export interface StreamProp {
   values: readonly string[] | "time" | "count";

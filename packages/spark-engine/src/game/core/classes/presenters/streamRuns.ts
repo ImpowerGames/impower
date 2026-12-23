@@ -1,7 +1,6 @@
 import { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
 import {
   viewStreams,
-  marksClear,
   readsLiveProps,
   readStreamProp,
   streamPropOf,
@@ -108,7 +107,6 @@ export function readSettings(
     replace: setting("replace"),
     carry: setting("carry"),
     stack: setting("stack"),
-    clear: marksClear(node),
   };
   return { settings, refused };
 }

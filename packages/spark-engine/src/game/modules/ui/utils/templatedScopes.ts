@@ -22,6 +22,7 @@ import type {
 } from "@impower/sparkdown/src/compiler/types";
 import type { Deps } from "@impower/sparkdown/src/vm";
 import type { Instructions, SurroundingReads } from "../../../core/types/Instructions";
+import type { LoopEntry } from "./loopItems";
 
 export type ScopeEnv = Record<string, unknown>;
 
@@ -38,6 +39,7 @@ export interface ScopeReads {
   bindParams(component: ComponentNode, call: ElementNode, caller: ScopeEnv, env: ScopeEnv): void;
   selectBranch(node: IfNode | MatchNode, env: ScopeEnv): number;
   forEntries(node: ForNode, env: ScopeEnv): [unknown, unknown][];
+  loopPasses(node: ForNode, env: ScopeEnv, entries: readonly LoopEntry[]): string[];
   bindLoop(node: ForNode, env: ScopeEnv, key: unknown, value: unknown): void;
   holdEntries(entries: [unknown, unknown][]): () => void;
   releaseEnv(env: ScopeEnv): void;
@@ -51,11 +53,6 @@ interface Frame {
 }
 
 export type PathChoice = "showing" | "every";
-
-export const passOf = (node: ForNode, key: unknown, value: unknown): string =>
-  node.bindings.length < 2 && (typeof value !== "object" || value === null)
-    ? `|${JSON.stringify(value) ?? "nil"}`
-    : `|#${String(key)}`;
 
 export class QuietReads {
   protected _failed?: boolean;
@@ -670,10 +667,11 @@ export class TemplatedScopes {
     }
     const release = this._reads.holdEntries(entries);
     try {
-      for (const [key, value] of entries) {
+      const passes = this._reads.loopPasses(node, frame.env, entries);
+      for (const [at, [key, value]] of entries.entries()) {
         const env = this.bound({ ...frame.env });
         this._reads.bindLoop(node, env, key, value);
-        yield* this.frames(path, index + 1, { ...frame, env, pass: frame.pass + passOf(node, key, value) }, choice);
+        yield* this.frames(path, index + 1, { ...frame, env, pass: frame.pass + passes[at]! }, choice);
       }
     } finally {
       release();

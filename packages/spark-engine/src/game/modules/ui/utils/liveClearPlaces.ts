@@ -97,6 +97,8 @@ export class ClearPlaces {
 
   protected _spots = new Map<ElementNode, ClearSpot[]>();
 
+  protected _byPass?: boolean;
+
   constructor(
     protected _sparkle: Sparkle | undefined,
     protected _catalog: LayoutCatalog,
@@ -108,6 +110,11 @@ export class ClearPlaces {
 
   get any(): boolean {
     return this._all.size > 0;
+  }
+
+  get byPass(): boolean {
+    this._byPass ??= [...this._all.values()].some((place) => place.byPass);
+    return this._byPass;
   }
 
   all(): Iterable<ClearPlace> {

@@ -33,7 +33,7 @@ import {
   splitBeatWritePhases,
 } from "../../../core/classes/presenters/beatWrites";
 import { aheadLine, firstNamed, holdsWords, knownAfter, lineEntry, lineLabelled, numberEntries, streamAt, streamEntry, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
-import { passOf, TemplatedScopes } from "../utils/templatedScopes";
+import { TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
@@ -1022,7 +1022,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.streams.loaded();
     this.casts.loaded();
     this.scopes.loaded();
-    this.clears.settle();
+    this.clears.loaded();
   }
 
   override onDestroy() {
@@ -2001,10 +2001,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     holdEntries: (entries) => this.bindings.refs.hold(entries.flat()),
     releaseEnv: (env) => this.bindings.refs.releaseScope(env),
     updateClears: (line, changed) => this.clears.update(line, changed),
+    loopPasses: (node, env, entries) => this.clears.loopPasses(node, env, entries),
   });
 
-  readonly clears = new LiveClears({
+  readonly clears: LiveClears = new LiveClears({
     game: () => this._game,
+    state: () => this._state,
+    forEntries: (node, env) => this.forEntries(node, env),
     catalog: () => this.catalog,
     scopes: () => this.scopes,
     resolve: (prop, env) => this.bindings.passingNil(() => this.resolveProp(prop, env)),
@@ -6732,10 +6735,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     this.bindings.refs.whileHolding(entries.flat(), () => {
-      for (const [entryKey, value] of entries) {
-        region.iterations.push(
-          this.mountIteration(region, parentEnv, entryKey, value, before),
-        );
+      const passes = this.clears.loopPasses(region.node, parentEnv, entries);
+      for (const [index, [entryKey, value]] of entries.entries()) {
+        region.iterations.push(this.mountIteration(region, parentEnv, entryKey, value, passes[index]!, before));
       }
     });
   }
@@ -6764,11 +6766,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     parentEnv: ReactiveEnv,
     entryKey: unknown,
     value: unknown,
+    pass: string,
     before: Element | null,
   ): ForIteration {
     const env: ReactiveEnv = { ...parentEnv };
     this.bindLoopVars(region.node.bindings, env, entryKey, value);
-    const pass = passOf(region.node, entryKey, value);
     const scope = this.makeScope(env, { ...region, place: { outer: region.place, pass } });
     const content = this.mountChildren(
       region.parent,
@@ -7287,7 +7289,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
     const next: ForIteration[] = [];
     this.bindings.refs.whileHolding(entries.flat(), () => {
-      for (const [entryKey, value] of entries) {
+      const passes = this.clears.loopPasses(region.node, parentEnv, entries);
+      for (const [index, [entryKey, value]] of entries.entries()) {
         const key = this.keyForEntry(region.node, entryKey, value);
         const q = oldByKey.get(key);
         const reused = q && q.length > 0 ? q.shift() : undefined;
@@ -7301,7 +7304,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             entryKey,
             value,
           );
-          reused.scope.place!.pass = passOf(region.node, entryKey, value);
+          reused.scope.place!.pass = passes[index]!;
           this.refreshScope(reused.scope, changes);
           next.push(reused);
         } else {
@@ -7310,6 +7313,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             parentEnv,
             entryKey,
             value,
+            passes[index]!,
             this.anchorFor(region),
           );
           this.arriveGroup(iteration.content);
@@ -10445,17 +10449,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.followStyleImageShows(target, sequence);
         }
         if ($._state.pictureCleared) {
-          const numbered = target.includes("#") ? $.indexedPlace(target) : undefined;
-          const refilled = new Set(
+          const indexed = target.includes("#");
+          const numbered = indexed ? $.indexedPlace(target) : undefined;
+          const places = new Set(
             !replaces
               ? $.catalog.markedPaths(target)
-              : !target.includes("#")
-                ? [...$.catalog.contentPlaces(target).values()].flat()
-                : numbered === undefined && !$.context?.system?.simulating
-                  ? $.textElements(target).map((el) => $.elementPath(el))
-                  : [numbered],
+              : indexed
+                ? [numbered]
+                : [...$.catalog.contentPlaces(target).values()].flat(),
           );
-          $._state.pictureCleared = $._state.pictureCleared.filter((path) => !refilled.has(path.split("|")[0]));
+          const drawn = replaces && indexed && numbered === undefined && !$.context?.system?.simulating;
+          const keys = new Set(drawn ? $.textElements(target).flatMap((el) => $.clears.keysOf(el)) : []);
+          $._state.pictureCleared = $._state.pictureCleared.filter(
+            (path) => !places.has(path.split("|")[0]) && !keys.has(path),
+          );
           if ($._state.pictureCleared.length === 0) {
             delete $._state.pictureCleared;
           }
@@ -11089,7 +11096,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const previous = this.runOf(id);
             const takes = line !== undefined || joins;
             const empties =
-              $.clears.stream(node, id) && !repeated && !takes &&
+              !repeated && !takes && $.clears.stream(node, id) &&
               stream.entries.length > (stream.reserved ?? 0) && endsLinesIn($._game, instructions, layout);
             const { stack, kept: keptStack, turns, clears, carry, run: counted } = $.streamSettings.turnOf(instructions, {
               node, at, lane, previous, events: own, takes, repeat, entered, adds, empties,
