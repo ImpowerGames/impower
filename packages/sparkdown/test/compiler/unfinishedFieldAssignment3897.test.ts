@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import grammar from "../../language/sparkdown.language-grammar.json";
-import { ProgramStory } from "../../src/ts-vm/ProgramStory";
-import { compileScript, storyBeats } from "../program/programHarness";
+import type { RecordingContext } from "../corpus/recordedStory";
+import { compileScript, recordedScript, storyBeats } from "../program/programHarness";
 import { editAndReparse } from "../incremental/incremental";
 import { treeScopes, vscodeScopes } from "../textmate-conformance/engineScopes";
 
@@ -132,8 +132,8 @@ const IN_A_FUNCTION: [next: string, shown: string, value: string, got: string][]
 ];
 
 describe("an unfinished `key =` in a define written in a function (I-3897, I-1437)", () => {
-  const play = (read: string, next: string, shown: string) => {
-    const lines = [
+  const play = (read: string, next: string, shown: string, context: RecordingContext) => {
+    const source = [
       `function outer(${read})`,
       '  local key = "other"',
       "  local a = { b = 0 }",
@@ -149,21 +149,23 @@ describe("an unfinished `key =` in a define written in a function (I-3897, I-143
       "  Got {outer(7)}.",
       "end",
       "",
-    ];
-    const { program } = compileScript(lines.join("\n"));
+    ].join("\n");
+    const { program } = compileScript(source);
     const reports = Object.values(program.diagnostics ?? {})
       .flat()
       .map((d) => `${d.range.start.line}:${d.range.start.character} ${typeof d.message === "string" ? d.message : d.message.value}`);
-    return { reports, texts: storyBeats(new ProgramStory(program.chunks!)).beats.map((beat) => beat.text.trim()) };
+    return { reports, texts: storyBeats(recordedScript(source, context)).beats.map((beat) => beat.text.trim()) };
   };
 
-  describe.each([["its `...`", "..."], ["a local", "v"]])("whose fields read %s", (_, read) => {
-    test.each(IN_A_FUNCTION)("above `%s` is reported, and the other fields keep their values", (next, shown, value, got) => {
-      const { reports, texts } = play(read, next, shown);
-      expect(reports).toEqual([missing(5, 10, got)]);
-      expect(texts).toEqual([`Got 7 nil ${value} 705.`]);
-    });
-  });
+  for (const [name, read] of [["its `...`", "..."], ["a local", "v"]] as const) {
+    for (const [next, shown, value, got] of IN_A_FUNCTION) {
+      test(`above \`${next}\` is reported, and the other fields that read ${name} keep their values`, (context) => {
+        const { reports, texts } = play(read, next, shown, context);
+        expect(reports).toEqual([missing(5, 10, got)]);
+        expect(texts).toEqual([`Got 7 nil ${value} 705.`]);
+      });
+    }
+  }
 });
 
 describe("a value on the line after its `=` is still the field's value (I-3897)", () => {
