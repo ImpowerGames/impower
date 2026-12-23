@@ -2,7 +2,7 @@
 
 Some built-in elements are the parts of a page: lists, tables, headings, quotations, foldouts. A journal, an inventory or a help screen is quicker to build from them than from plain containers, because each one already looks like what it is, and a screen reader announces it as what it is.
 
-In the editor, typing in a `view`, `component` or `screen` body offers every built-in element, and hovering over one describes it.
+In the editor, typing in a `layout`, `component` or `screen` body offers every built-in element, and hovering over one describes it.
 
 ---
 
@@ -39,7 +39,7 @@ An element's name is also its class, so `define style.tablerow { … }` styles e
 `list` and `orderedlist` hold `item` elements. An `orderedlist` numbers its items. A `list` shows no marks; add the class `bulleted` for dots:
 
 ```sparkdown
-view recipe {
+layout recipe {
   list.bulleted {
     item "Flour"
     item "Two eggs"
@@ -64,7 +64,7 @@ A `table` holds up to three parts, each holding `tablerow` elements:
 - **`tablefoot`** has the closing rows, such as a total.
 
 ```sparkdown
-view inventory {
+layout inventory {
   table {
     tablehead {
       tablerow { head "Item"; head "Count" }
@@ -87,7 +87,7 @@ view inventory {
 A table with many columns can be wider than its place on a phone. Put it in a container with the class `overflowauto`, and the table scrolls sideways inside it:
 
 ```sparkdown
-view scores {
+layout scores {
   box.overflowauto {
     table {
       tablebody {
@@ -105,7 +105,7 @@ view scores {
 A `foldout` hides its children until the player clicks its label. The quoted text is the label:
 
 ```sparkdown
-view help {
+layout help {
   foldout "How do I save?" {
     paragraph "The game saves at the start of each chapter."
   }
@@ -133,7 +133,7 @@ define style.hint_box {
   }
 }
 
-view riddle {
+layout riddle {
   foldout.hint_box "Hint" {
     text "Look under the stairs."
   }
@@ -147,7 +147,7 @@ view riddle {
 `fileinput` is a class for an `input` whose `#type` is `"file"`. It replaces the text field's box with a button in the style of the game's other buttons:
 
 ```sparkdown
-view portrait_picker {
+layout portrait_picker {
   input.fileinput #type="file"
 }
 ```
@@ -163,7 +163,7 @@ The class changes only how the control looks. `#type="file"` is what makes it ch
 ```sparkdown
 store health = 40
 
-view hud {
+layout hud {
   progress #value={health} #max=100
 }
 ```
@@ -177,7 +177,7 @@ Without `#value`, the bar moves from side to side, for a wait of unknown length.
 ```sparkdown
 store stamina = 60
 
-view stamina_bar {
+layout stamina_bar {
   box.stamina_track {
     box.progressfill #width="{stamina}%"
   }
