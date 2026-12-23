@@ -1,9 +1,6 @@
-# First-Class Functions (design sketch)
+# First-Class Functions
 
-> **Status**: design — no implementation yet. This document scopes the
-> work needed to support anonymous functions, nested function
-> definitions, function-valued return/assignment, and chained
-> function/method calls.
+Functions are values in Sparkdown, as they are in Luau: a function can be held in a variable or a table, passed as an argument, returned, stored in a `store` and called through any expression that gives one. This document describes how function values, closures, nested functions and their saves work, over the engine in `packages/sparkdown/src/ts-vm` ([`RUNTIME.md`](./RUNTIME.md)).
 
 ## Guiding principle: sparkdown is a superset of Luau
 
@@ -24,63 +21,47 @@ When sparkdown extends Luau, the extensions live in sparkdown-only
 keywords (`scene`, `branch`, `store`, `const`, `& ` action, `* ` choice,
 etc.). They never shadow or alter Luau's core semantics.
 
-Sparkdown's current function model is **expression-only and statement-named**:
+The forms a function takes:
+
+| Form | What it is |
+| ---- | ---------- |
+| `function double(x) ... end` at a script's top level | A declaration of a global function, read by its name as a value |
+| `function(x) ... end` where an expression stands | A function value, a closure over the locals it reads |
+| `local function f() ... end` in a scene, a branch or a function | A local bound to a closure |
+| `function f() ... end` in a function's body | An assignment of a closure to the variable `f` names there (Decision 4) |
+| `function t.f() ... end`, `function t:f() ... end` | A function stored in the table `t` |
+
+A call takes any expression as its callee and as its receiver, so `f()()`, `f():m()`, `a:b():c()` and `t[k](x)` each call what the expression before them returned. `Call` runs a function the compiler resolved by name, `CallVar` what a variable holds, and `CallValue` what an expression left on the evaluation stack ([`RUNTIME.md`](./RUNTIME.md) §7).
+
+A builtin that takes a function takes any function value: `table.sort(t, comp)`, `string.gsub(s, pattern, fn)`, `pcall(f)`, a metamethod. The methods of [`METHODS.md`](./METHODS.md) take no function: `:map`, `:filter`, `:reduce`, `:findindex` and `:foreach` do not exist (`t:map(fn)` raises `attempt to call missing method 'map' of table`), `t:sort(fn)` ignores its argument, `t:find(fn)` looks for the function itself among the values, and `s:gsub(pattern, fn)` raises an error.
+
+---
+
+## Showing text and writing to the console
+
+A function body is Luau, so it holds no display lines. Three library functions let it speak:
+
 ```sparkdown
-function double(x)
-  return x * 2
+function check_inventory()
+  print("inventory:", #inventory)
+  if #inventory > 10 then
+    warn("inventory is over the limit")
+  end
+  display("You check your pack.")
 end
 ```
-A function is a named, top-level construct. It can be *called* but not
-*passed around* — there is no first-class function value. All the
-deferred predicate methods in [METHODS.md](METHODS.md) (`:map`,
-`:filter`, `:reduce`, `:findindex`, …) are blocked on this.
 
-The four features the user listed for "next" all hinge on the same
-core lift:
-
-| Feature | What's needed |
-| ------- | ------------- |
-| Anonymous functions | Function-expression syntax + a runtime function value |
-| Functions inside functions | Function definitions allowed in nested scope; scope-chain semantics |
-| Returning functions | Function value as a `return` operand; storable in `store` / `local` |
-| Chained calls | Lowerer support for `a():b():c()` / `f()()` |
-
-Three of the four (anonymous, nested, returning) are facets of the same
-**first-class function value** lift. Chained calls are a smaller,
-mostly-orthogonal lowerer change that doesn't need the runtime lift —
-worth doing as a standalone Phase 0.
+- `print(...)` writes to the console while the story plays, and never shows on screen.
+- `warn(...)` raises a runtime warning at the call. The story goes on.
+- `display("text")` shows a line, the same as `display({ text = "text" })`. When an interpolation calls the function, the text joins that line.
 
 ---
 
-## Phase 0: Chained function/method calls (no runtime lift)
+## The design decisions
 
-Currently `lowerMethodCall` recognizes a single `LuauAccessPath` ending
-in a `LuauFunctionAccessor` paired with a sibling `LuauParenthetical`.
-It does not recursively handle `a:b():c()` — only the first pair.
+### Decision 1: Closure semantics: capture by reference
 
-**Scope**: extend `lowerExpression.ts` so each consecutive
-`access-path + parenthetical` (or `value + parenthetical`) tuple folds
-into an `IndexExpression` / `FunctionCall` chain whose receiver is the
-*result of the previous step*.
-
-**No runtime change needed.** Functions still get called by name; what
-changes is how the lowerer threads the receiver through the chain.
-
-**Unblocks**:
-- Cleaner method composition: `a:union(b):concat(",")` (was already
-  noted as a gap in the Methods test)
-- `string-literal:method()` form (also noted)
-- Function call followed by method: `compute():len()`
-
----
-
-## The big design decisions (Phases 1+)
-
-### Decision 1: Closure semantics — capture-by-reference ✅
-
-**Locked in: capture-by-reference, matching Luau exactly.** Inner
-functions see mutations to outer `local`s. Required by the
-superset-of-Luau commitment.
+A closure captures variables, not values, as Luau's does: inner functions see mutations to outer `local`s, and the outer function sees theirs.
 
 ```sparkdown
 function make_counter()
@@ -99,34 +80,17 @@ function count_to_three()
 end
 ```
 
-The returned closure holds a reference to `make_counter`'s `n`
-binding. The outer call returns, but the binding survives because the
-closure points at it. Each invocation reads and writes the same slot.
+The returned closure holds a reference to `make_counter`'s `n` binding. The outer call returns, but the binding survives because the closure points at it. Each invocation reads and writes the same variable.
 
-**Engine implications**:
+How the engine does it:
 
-- A function call's `local` bindings can no longer live purely on the
-  callstack — if any escape via a returned/stored closure, they need
-  heap lifetime. In JS terms, this falls out naturally: a frame is just
-  a `Map<string, AbstractValue>` object, and as long as any closure
-  references it, the JS garbage collector keeps it alive.
+- A call frame holds its locals in a stack of maps, one per scope (`CallStack.Element.temporaryScopes`, `ts-vm/CallStack.ts`). A local no closure captures lives and ends there.
+- Where a closure is built, the code before `MakeClosure` pushes a `VariablePointerValue` (`ts-vm/Value.ts`) for each name the function captures, an upvalue cell that names the variable, its frame and its scope. While that scope is open the cell is open, and a read or a write through it reaches the local itself. Two closures over one variable get the same cell (`openVariablePointer`, `ts-vm/evaluation.ts`).
+- When the scope ends, with its block or its frame, or when a `local` of the name is declared again in it, the cell closes: it takes the variable's last value and holds it from then on, for every closure that shares it.
+- The captured names are parameters of the closure's function, ahead of the ones its author wrote. A call of a closure pushes its cells under the caller's arguments (`extractClosureTarget`, `ts-vm/evaluation.ts`), so the body reads and writes each captured name through its cell.
+- A function nested several levels deep captures a local of an outer function through each function between them.
 
-- Each function call creates a fresh `Environment` (the new heap object).
-  The environment carries a reference to its *defining* environment (set
-  at closure-creation time), not its caller's environment. This is the
-  "static link" model — Luau / JS-style lexical scope.
-
-- Variable lookup for a free name walks the environment chain:
-  current frame → defining frame → its defining frame → ... → globals.
-
-- Variable mutation looks up the binding and writes in-place. Since
-  closures share environment references, mutations are visible to all
-  closures that captured the same frame.
-
-**`store` and a top-level `const` are exempt** — they're global, not
-lexically scoped. References to them go straight to globals, not
-through the environment chain. A `const` inside a function is a local
-of its block, like Luau's (`docs/runtime/DIVERGENCES.md`).
+A `store` and a top-level `const` are global, not lexically scoped: a function reads them by name, and assigns a `store` by name, and a closure captures one only where a local of the same name may answer instead (see below). A `const` inside a function is a local of its block, like Luau's ([`DIVERGENCES.md`](./DIVERGENCES.md)).
 
 **A scene and a branch** hold their locals as a function holds its own. A scene opens a scope of its own in the frame it runs in, and a branch opens one nested in its scene's (`flowScopesOf`, `ts-vm/ProgramStoryState.ts`). A flow's parameters, its `local`s and its `local function`s are bound in its scope, and a `choose` block's choices declare in the scope around the block, each choice's body holding its locals up to the next choice. After the block, and in its `then` clause for any choice but the last, a closure captures a choice body's local by name, so it reads the local only when that choice ran, and a call through a name the local shares with a stdlib namespace (`math`) reaches the builtin. A scene never enters a branch by itself: its own lines skip its branches, and a branch runs only when the story goes to it. A divert to a scene, or to a branch of another scene, closes the flow scopes the frame holds and opens fresh ones (`ProgramStory.keptFlowScopes`), so the locals the flow declared earlier are nil there, as Lua refuses a `goto` into a local's scope; a jump to a label of the same flow keeps them. A divert from a scene or one of its branches to a branch of that scene, or to a label in one, keeps the scene's scope and opens a fresh one for the branch, so the branch reads the scene's parameters and locals as the scene's own lines do; a divert from one of its branches to a label in the scene's own body keeps the scene's scope and closes the branch's, so the label's lines read the scene's values and the branch's locals are nil there. A closure written in a branch captures its scene's parameters and the locals the scene's lines declare above it, as a closure in a nested function captures its enclosing function's locals; in a branch another scene's divert enters, those are nil. A tunnel runs in a frame of its own, so its flow reads none of the caller's locals and leaves them as they were when it returns, except that a tunnel from a scene or one of its branches into a branch of that scene, to a label in one or to a label in the scene's own body, binds each name of the caller's scene scope in its own scene scope as a cell on the caller's binding (`ProgramStory.shareSceneScope`), so the branch reads and writes the scene's values. A thread enters its flow with fresh flow scopes, so it reads none of the spawning flow's locals, even in a branch of the spawning scene. A save holds every scope of each frame, the flows' among them.
 
@@ -134,7 +98,9 @@ of its block, like Luau's (`docs/runtime/DIVERGENCES.md`).
 
 **A closure** (a function value, a `local function` in a scene, a branch or a function, `function t.f`) is built where it is written and captures there the locals it reads, as Luau's does (#822), the flow's locals in scope among them: it reads and writes them, shares their cells with every other closure over them, and keeps them once the flow has moved on. A `local function` is a local bound to its closure from the line after its own, as Luau's is, so a line above it reads the global of its name. A scene's local named like a scene reads the local, in a closure as in the scene's own lines, not that scene's visit count. A save that holds a closure built inside a scene's or a branch's `local function`, written by an engine that made such a function a story function, names a function this program does not have: the load warns that the function value names nothing, and calling it fails. A name the document declares only where it is not in scope at the closure (another scene's `local`, or one declared below the closure) is captured at the global. A name a `store`, a `const`, a top-level function or a stdlib entry would answer is captured like any other where a local of the flow takes it at the closure, so a closure written after a `local` of the name reads the local (I-1365), and one written before it reads what the name names there. A top-level `local` is a compile error, so the `local` that shadows a `store` or a `const` is a scene's, a branch's or a choice's.
 
-**Inside a block a statement of a flow's body opens** (an `if`, a `do`, a loop, an `&` line's `for` or `while`), a closure, and a function written there, captures its names by name until I-1468: a closure captures a name it reads, which reaches the block's own local or loop variable, and a name a `store`, a `const`, a top-level function or a stdlib entry would answer is captured where a local of the block or of a flow around it is in scope at the read (`rootLocalAnswerIgnoringBlocks`). A function statement written there captures nothing and reads the global. The converter reads a block's later statements apart from its earlier ones, so a later statement reads the block's locals as globals, and the compiler does not follow the block's own bindings: inside the block a name reads whatever binding of it the frame holds as the closure is built, the flow's own or a block's around it, and the global where neither binds it. Code on the same line after the block's `end` reads the flow's `local` in scope again.
+Inside a block a statement of a flow's body opens (an `if`, a `do`, a loop, an `&` line's `for` or `while`), a function value or a `local function` captures its names by name until I-1468: a closure captures a name it reads, which reaches the block's own local or loop variable, and a name a `store`, a `const`, a top-level function or a stdlib entry would answer is captured where a local of the block or of a flow around it is in scope at the read (`rootLocalAnswerIgnoringBlocks`). The converter reads a block's later statements apart from its earlier ones, so a later statement reads the block's locals as globals, and the compiler does not follow the block's own bindings: inside the block a name reads whatever binding of it the frame holds as the closure is built, the flow's own or a block's around it, and the global where neither binds it. Code on the same line after the block's `end` reads the flow's `local` in scope again.
+
+A function statement (`function g() ... end`) inside a `do`, an `if` or a `for` depends on where the block stands. In a block of a scene or a branch it is a compile error, `function declaration must be at the top level`. In a block at the top level of a `.sd` script the block itself is one, `statement must be inside a scene or branch; the top level holds declarations only`. In a block of a function's body, or of a `.luau` file, whose code is the body of a wrapper function, it is a closure: it captures the block's locals, a loop's variable among them, keeps them after the block's `end`, and is assigned to the variable its name resolves to there (Decision 4).
 
 A `define` written in a function has its methods read
 that function's locals through a global cell for each
@@ -157,55 +123,37 @@ as in a scene.
 
 > **Note on iteration variables**: numeric `for` (e.g. `for i = 1, 10 do`) drives a hidden index, and the user variable `i` is a fresh copy of it each iteration, so a body write to `i` does not change how the loop iterates (`test/luau-conformance/LuaLoops.test.ts`). Loop variables are declared by the loop itself, so numeric and generic `for` loops compile inside anonymous functions and may shadow an outer local (`test/luau-conformance/ForLoopVarCapture.test.ts`).
 
-### Decision 2: Function value runtime representation — new `FunctionValue` ✅
+### Decision 2: How a function value is represented
 
-**Locked in: new `FunctionValue` type** (`ValueType.Function`).
+There is no value class for functions alone. A function value is one of three things:
 
-A function value carries:
-- A reference to the function's compiled `Container` (the body's
-  runtime path).
-- A reference to the `Environment` it was created in (the static link).
-- The parameter list / arity for call-site validation.
+- A named function is a `SymbolValue` (`ts-vm/Value.ts`), whose `valueType` is `ValueType.DivertTarget`. It holds a `SymbolRef`: the function's symbol id, the generation of the symbol table that id belongs to, its qualified name and its label. Reading a top-level function's name gives one, as a divert target (`-> credits`) gives one for its scene, so both answer `isFunctionReference` (`ts-vm/evaluation.ts`).
+- A closure is a table, an `ObjectValue` over a map, that `MakeClosure` builds with three keys. `__closure_fn` holds the `SymbolValue` of the function's code, whose symbol is anonymous. `__closure_upvals` holds a table of the captured cells, keyed `"0"`, `"1"` and on. `__closure_user_arity` holds the number of fixed parameters its author wrote, without the captured ones and without a `...`. Every function written as an expression is one, whether or not it captures anything.
+- A builtin (`math.abs`) is a marker table that names its entry in the standard library (`ts-vm/StdLibMarker.ts`).
 
-`DivertTargetValue` stays as-is for explicit divert-target literals
-(`-> some_scene`); function values are a distinct type because they
-need to carry the captured environment, which a plain path can't.
+What holds for all of them:
 
-**Runtime invariants**:
-- `FunctionValue` is **not serializable**. Per D6 (no function values
-  in store-reachable state) and D8 (no mid-function saves), a
-  `FunctionValue` can never appear in save state. If the save-state
-  serializer ever encounters one, it raises an error — that's a bug
-  in the deep-check, not a serializable edge case to handle.
-- `typeof(f)` returns `"function"` (matches Luau).
-- `f == g` is reference-equality (matches Luau).
+- `type(f)` and `typeof(f)` return `"function"` (`luauTypeOf`, `ts-vm/StdLib.ts`), so a closure never shows as a table. Indexing one raises `attempt to index function with 'x'`, which is also what a method call on one (`f:call()`) raises.
+- `f == g` holds for two references to one named function, and for a closure only with itself: each run of a function expression builds a closure of its own. Comparing a named function with a closure or a builtin raises a cast error (`Can't cast g from 4 to 6`) where Luau answers false.
+- `tostring(f)` is `function: ` and the function's name, with `<anonymous>` for the name of a function written as an expression, and `function: builtin: math.abs` for a builtin (`functionText`, `ts-vm/Value.ts`).
+- A call gives missing arguments nil and drops surplus ones. A function value carries no parameter names: the arity comes from `__closure_user_arity` or from the function's code (`FunctionTargetOf`).
 
-### Decision 3: Anonymous function syntax — Luau-style only ✅
+### Decision 3: Anonymous function syntax: Luau's only
 
-**Locked in: Luau-form only** (`function(args) body end`). No arrow
-form. One syntax to teach; matches the rest of sparkdown's
-Luau-flavored choices.
-
-Sparkdown today reserves `function ... end` for *statement* form.
-Allowing the same shape at expression position is straightforward — it
-just needs grammar disambiguation: a `function` keyword at expression
-position starts an anonymous function; at statement position it starts
-a named definition.
+An anonymous function is written `function(args) body end`. There is no arrow form. A `function` keyword where an expression stands begins an anonymous function, and one where a statement stands begins a named definition; a name between `function` and `(` in an expression is a compile error, as in Luau.
 
 ```sparkdown
 function examples(arr)
   local double = function(x) return x * 2 end
-  return arr:filter(function(x) return x > 10 end)
+  table.sort(arr, function(a, b) return a > b end)
+  return double(arr[1])
 end
 ```
 
 ### Decision 4: Nested function definitions
 
-Once anonymous functions land, named nested functions reduce to sugar
-over the anonymous form, as Luau's do. A `local function inner()`
-inside another function declares a local, `local inner; inner =
-function() ... end`. A plain `function inner()` declares nothing: it is
-the assignment `inner = function() ... end` (I-1422).
+A named function inside another function is sugar over the anonymous form, as Luau's is. A `local function inner()` declares a local, `local inner; inner = function() ... end`. A plain `function inner()` declares nothing: it is the assignment `inner = function() ... end` (I-1422).
+
 ```sparkdown
 function outer()
   function inner()  -- syntactic sugar
@@ -235,149 +183,43 @@ A `store`, a top-level `function` and any other global
 of the name, in this script or another, are all assigned. A function
 statement never declares a hidden local of the function it is written in.
 
-### Showing text and writing to the console
+### Decision 5: Chained calls
 
-A function body is Luau, so it holds no display lines. Three library functions let it speak:
-
-```sparkdown
-function check_inventory()
-  print("inventory:", #inventory)
-  if #inventory > 10 then
-    warn("inventory is over the limit")
-  end
-  display("You check your pack.")
-end
-```
-
-- `print(...)` writes to the console while the story plays, and never shows on screen.
-- `warn(...)` raises a runtime warning at the call. The story goes on.
-- `display("text")` shows a line, the same as `display({ text = "text" })`. When an interpolation calls the function, the text joins that line.
-
-### Decision 5: Chained method calls on function results
-
-`f():m()` — call `f`, then call method `:m` on its return value.
-This works automatically once Phase 0 lands AND function values are
-callable as the receiver of a method call (which they would be — same
-as any other value).
-
-`f()()` — calling the result of `f` as a function. Requires the
-expression grammar to recognize `<value-expression>(args)` as a
-function call. Currently the call syntax is anchored to a *name*
-(`LuauFunctionCall` ≈ `<identifier>(args)`).
-
-**Recommendation**: extend `LuauFunctionCall` (or add a sibling rule)
-to accept a parenthetical at any value position in the access-path
-chain. Same lowerer machinery as chained method calls.
-
----
-
-## Implementation phases (sequenced)
-
-Because we committed to full Luau semantics (capture-by-reference
-closures), the engine work for `Environment` + `FunctionValue` is
-required up-front. Phasing focuses on landing the engine machinery
-first, then layering syntactic surfaces on top.
-
-| Phase | Scope | Independent? |
-| ----- | ----- | ------------ |
-| 0 | Chained method/function calls in the lowerer (`a:b():c()`, `f():g()`, `f()()`) | Yes — no runtime change. Worth doing first; fixes the chained-method-call gap surfaced during METHODS implementation. |
-| 1 | Runtime: `Environment` heap object + per-call environment chain. Variable lookup/mutation walks the chain. **No new syntax** — invisible refactor of how `local`s are stored. | Self-contained. Existing tests should all still pass; this is plumbing only. |
-| 2 | Runtime: `FunctionValue` type (path + captured environment). Compile-time: function references at expression position (`local f = some_named_function`). Runtime: invoking a `FunctionValue`. | Builds on 1. |
-| 3 | Grammar + lowerer: anonymous function expressions (`function(args) body end`). Each anonymous function definition snapshots the current environment as its static link. Closures work automatically because of Phase 1+2 machinery. | Builds on 2. |
-| 4 | Grammar + lowerer: nested `function name() ... end` blocks. Sugar over `name = function() ... end`, and `local function name` over `local name = function() ... end` (with the Luau pre-declaration trick for recursion). | Tiny once 3 lands. |
-| 5 | Implement deferred predicate methods (`:map`, `:filter`, `:reduce`, `:find(fn)`, `:findindex`, `:foreach`, predicate `:sort`, `:some(fn)` / `:every(fn)`, `:gsub(pat, fn)`). | Builds on 3. Each is ~10 lines in MethodDispatch.ts. |
-
-Order rationale:
-- **Phase 0** is independent and fixes a known gap, so do it first.
-- **Phase 1** is the deepest engine change but invisible to authors —
-  refactoring how `local`s are stored to use the new `Environment`
-  type. Doing this *before* function values means we never have a
-  half-state where closures exist but capture is broken.
-- **Phase 2** is when function values become observable to authors.
-- **Phases 3–5** are syntax surfaces that fall out of the underlying
-  machinery.
+`f():m()` calls `f`, then the method `m` of what it returned, and `f()()` calls what `f` returned as a function. Each step of a chain takes the result of the step before it as its receiver or its callee, over any number of steps. A step whose callee is nil raises Luau's error for it, `attempt to call a nil value`, or `attempt to call missing method 'm' of table` for a method.
 
 ---
 
 ## Resolved decisions
 
-- **D1. Closure semantics**: capture-by-reference (full Luau). ✅
-- **D2. Function value type**: new `FunctionValue` (`ValueType.Function`)
-  carrying path + captured environment. ✅
-- **D3. Recursion**: handled by Luau's `local function f` desugar —
-  the local binding is created *before* the function value is built,
-  so the closure captures the binding-that-will-hold-itself. No
-  special-casing needed at the engine level. ✅
-- **D4. Anonymous function syntax**: Luau-form only
-  (`function(args) body end`). No arrow-form. ✅
-- **D5. Declaration placement**: a script's top level holds declarations only, in `main.sd` as in every other script: a display line, a choice, a divert, an assignment, a call, an `if` / `for` / `while` / `do` block and a marked line that runs (`& x = 1`, `& f()`) are each a compile-time error there ("statement must be inside a scene or branch; the top level holds declarations only"), and the story starts in the scene named `start`, which any script may declare. A hoisted declaration (`store`, `const`, `define` and the definitions written like one, `function`, `type`) is written at a script's top level. Each one inside a scene or branch body, at any depth, is a compile-time error, since it takes effect when the story starts wherever it is written; a `store` declaration inside a `function` or a block (`if` / `for` / `while` / `do`) is one too. A `const` or a `define` inside a function is the function's own, as in Luau. A top-level `run` declares too: its file runs once with the declarations when the story starts, after every global has its value, so the globals it defines exist in every scene a route enters; a `run` inside a scene or a branch runs its file where its line stands. A `local` binding is written inside a scene, branch, choice body or function; one at the top level, or in a block of the top level, is a compile-time error. Assignments to existing `store` variables are allowed in scenes, branches and functions, never at the top level: functions are the standard way to encapsulate state-mutating logic, and `& name = value` sets a store where a scene runs. ✅
-- **D6. Function value in a `store`** (deep): forbidden — `FunctionValue`
-  cannot appear anywhere reachable from a store (including nested
-  tables). Compile-time error for the literal case
-  (`store x = function ...`), runtime error at any store-reachable
-  write that would introduce a function value (catches nested-table
-  cases like `handlers.click = h`), and a save-state serialization
-  error as the final backstop. Authors who want a "persistent callable"
-  use a top-level `function` declaration; for a "persistent target",
-  they use a `divert-target` literal (`store x = -> scene_name`). ✅
-- **D8. Mid-function save is impossible.** Since functions are
-  expression-only (cannot yield to display statements or choices —
-  closed-by-design per DIVERGENCES.md), no save point can occur with
-  a function frame on the callstack. All transient locals and captured
-  environments are gone by save time. This is the architectural
-  guarantee that makes the "environments never appear in save state"
-  invariant hold. ✅
-- **D7. Storage strategy**: every `local` allocates on the heap (in
-  an `Environment` object). No escape analysis. Heap allocation has no
-  save-state cost because locals aren't serialized. ✅
+- D1. Closure semantics: capture by reference (full Luau).
+- D2. Function value type: a named function value is a `SymbolValue`, and a closure is a table carrying `__closure_fn`, `__closure_upvals` and `__closure_user_arity`.
+- D3. Recursion: `local function f` creates the local before it builds the closure, so the closure captures the binding that will hold it.
+- D4. Anonymous function syntax: Luau's form only (`function(args) body end`), with no arrow form.
+- D5. Declaration placement: a script's top level holds declarations only, in `main.sd` as in every other script: a display line, a choice, a divert, an assignment, a call, an `if` / `for` / `while` / `do` block and a marked line that runs (`& x = 1`, `& f()`) are each a compile-time error there ("statement must be inside a scene or branch; the top level holds declarations only"), and the story starts in the scene named `start`, which any script may declare. A hoisted declaration (`store`, `const`, `define` and the definitions written like one, `function`, `type`) is written at a script's top level. Each one inside a scene or branch body, at any depth, is a compile-time error, since it takes effect when the story starts wherever it is written. The compiler accepts a `store` inside a function's body, where it declares the same global (see R1). A `const` or a `define` inside a function is the function's own, as in Luau. A top-level `run` declares too: its file runs once with the declarations when the story starts, after every global has its value, so the globals it defines exist in every scene a route enters; a `run` inside a scene or a branch runs its file where its line stands. A `local` binding is written inside a scene, branch, choice body or function; one at the top level, or in a block of the top level, is a compile-time error. Assignments to existing `store` variables are allowed in scenes, branches and functions, never at the top level: functions are the standard way to encapsulate state-mutating logic, and `& name = value` sets a store where a scene runs.
+- D6. Function value in a `store`: allowed. A store may be declared with a function literal (`store f = function(x) return x end`), be assigned any function value, or hold a table with functions anywhere in it, and a save keeps them.
+- D7. Storage: a frame's scopes hold every `local`, and a captured one moves into its upvalue cell when its scope ends. The compiler does no escape analysis.
+- D8. Saves and functions: a save holds a function value wherever one is held, in a global, a table, a local of a scene or a closure's cell, and the closures a function built outlive its call in the save as they do in the story.
 
-## Save state, rollback, and isolation
+## Save state and isolation
 
-Sparkdown draws a sharp line between **persistent state** and
-**transient runtime state**:
+The state of a story that a save keeps is of two kinds:
 
-- **`store` and a top-level `const`** are the only persistent variable
-  kinds. They declare top-level globals. Save state contains exactly the
-  top-level `store` values (plus narrative flow position, read counts,
-  random seed, etc. — all already handled by inkjs's existing
-  serializer).
-- **`local`** is transient runtime state. Locals are created when a
-  scope is entered (function call, scene body, block) and destroyed
-  when nothing references them anymore. They do **not** appear in save
-  state.
+- A `store` is a global, declared at the top level and visible in every flow. A save holds the value of each. A top-level `const` is a global too, and a load keeps the value the program gives it.
+- A `local` belongs to its scope: a scene, a branch, a choice's body, a block or a function call. A save holds the scopes of every frame on the call stack, so a story loaded inside a scene reads the scene's locals as they were. A local ends with its scope, and a value only it held is gone then, unless a closure captured it.
 
-### The `store` placement rules (compile-time enforced)
+Which of the two to use follows from who reads the value: what later scenes read goes in a `store`.
 
-Two rules, both compile-time errors. The key distinction is between
-**declaring** a new persistent variable (the `store` keyword
-introducing a binding) and **updating** an existing one (a plain
-assignment to a variable whose binding was declared elsewhere).
+### The `store` placement rules
 
-> **R1: `store` *declarations* cannot appear inside a `function` body or
-> any block (`if`/`for`/`while`/`do`).** Declarations introduce a new
-> persistent variable; the persistent-state namespace must be visible
-> at file load time. Putting a `store` declaration inside a function
-> means the variable only "exists" when the function is called, which
-> doesn't make sense for persistent state.
->
-> Assignments to existing `store` variables are allowed in scenes,
-> branches and functions, never at a script's top level. Functions are the
-> normal way to encapsulate game-state-mutating logic.
->
-> `store` declarations cannot appear inside a `scene` or `branch` body
-> either, at any depth: _store declaration must be at the top level;
-> assign it here with & name = value instead_. A store is initialized
-> when the story starts, wherever it is written, so a declaration in a
-> scene would claim a timing it does not have. A scene sets a store's
-> value where it runs with an assignment, `& name = value`, which the
-> editor's "Change to an assignment" quick fix writes in place of the
-> declaration.
+The key distinction is between declaring a persistent variable (the `store` keyword introducing a binding) and updating an existing one (a plain assignment to a variable whose binding was declared elsewhere).
 
-> **R2: A function value cannot be written to anything `store`-reachable.**
-> Closures are runtime-only values whose captured environments are
-> transient — they don't survive save/load. Storing one (or putting one
-> inside a table that's in a store) would create a dangling reference
-> after a round-trip.
+R1: A `store` declaration belongs at a script's top level. Inside a `scene` or `branch` body, at any depth and so in any block there, it is a compile error: `store declaration must be at the top level; assign it here with & name = value instead`. A store is initialized when the story starts, wherever it is written, so a declaration in a scene would claim a timing it does not have. A scene sets a store's value where it runs with an assignment, `& name = value`, which the editor's "Change to an assignment" quick fix writes in place of the declaration.
+
+A `store` written in a function's body is not reported. It declares the same global as one at the top level, initialized when the story starts and not when the function is called, so write it at the top level and assign it in the function.
+
+Assignments to existing `store` variables are allowed in scenes, branches and functions, never at a script's top level. Functions are the normal way to encapsulate game-state-mutating logic.
+
+R2: A `store` may hold a function value, directly or inside a table. An assignment or a save never refuses one. The declaration's own value may be a function literal or a table that holds functions, but not the bare name of a function or a builtin: `store f = double` is a compile error (`A variable must be initialized to a number, string, boolean, constant, or divert target.`), so declare the store and assign the name where the story runs.
 
 Examples:
 
@@ -410,11 +252,6 @@ function advance_time(count: number)
   end
 end
 
-// R1 violation — store DECLARATION inside a function:
-function init()
-  store x = 5                              -- compile error: declaration
-end
-
 // R1 violation — store declaration inside a block of a scene:
 scene intro
   if has_save then
@@ -422,159 +259,42 @@ scene intro
   end
 end
 
-// R2 violation — function value into a store:
-store callback = function(x) return x end  -- compile error
+// R2: a store holds a function value
+store callback = function(x) return x end
 
-// R2 violation — function value reaching a store via a table:
+// R2: a function value reaches a store through a table
 store handlers = {}
 function register(h)
-  handlers.click = h                       -- runtime error: deep R2 violation
+  handlers.click = h                       -- `handlers.click(x)` calls it, before and after a load
 end
 
-// Workaround for "persistent callable":
-function callback(x)                       -- named function — code, not data
-  return x
-end
-
-// Workaround for "persistent target":
-store on_chapter_end = -> credits          -- divert-target value: OK in store
+// A store holding a scene to divert to
+store on_chapter_end = -> credits
 ```
 
-The compile-time check for R2 catches the common case where a function
-literal is the immediate RHS of a `store` declaration. Indirect cases
-(writing a function value into a table reachable from a store) are
-caught by a runtime deep-check at `VariableAssignment` and indexed-write
-time. A third defense — the save-state serializer rejecting any
-`FunctionValue` in globals — catches anything that somehow slipped
-through the first two.
+### Function values in a save
 
-### Save / load (cold serialization to JSON)
+A save writes each function value in the form its kind needs (`WriteRuntimeObject`, `ts-vm/JsonSerialisation.ts`):
 
-Unchanged from today. The serializer walks `VariablesState` (the
-top-level stores) plus narrative flow state. **Locals are never saved**
-— they're rebuilt by the runtime when the script replays from the
-save point.
+- A `SymbolValue` is written as `^symsave`, which names the function by its source and not by its id: a named function by its qualified name, and an anonymous one by the statement that holds it and its place in that statement (`symbolForm`, `ts-vm/ProgramSave.ts`).
+- A closure is written as the table it is, with its `__closure_fn` as `^symsave`. A table is written once and referred to by id after that, so two variables that held one closure hold one closure after the load.
+- An upvalue cell is written as `^var` with an id, and a closed cell with its value, so a loaded closure keeps what it captured and two closures that shared a cell share it again. An open cell finds its local again among the saved scopes.
+- A builtin is written by its name, as `stdfn`.
 
-`Environment` objects (the heap-allocated `local` storage introduced
-for closures, see "Always-heap" below) live entirely outside the save
-file.
+A load resolves each `^symsave` in the program it loads into, so a save made before an edit keeps its functions as long as the program still has them. For a function that is gone the load gives a warning, `A function value of the save (double) names nothing in this program.`, and the value stays a function value that fails when it is called. Reading a `^symsave` with no program to resolve it in is an error, `A function value of a save read without its program.`
 
-### Why mid-function saves are impossible
+### A save inside a function
 
-A potential concern with capture-by-reference closures is what happens
-if a save is triggered while a function is mid-execution — would the
-captured environment need to be serialized?
-
-**Sparkdown's answer: it can't be, because saves can't happen
-mid-function.** Per DIVERGENCES.md, sparkdown functions are
-*expression-only*: they cannot emit narrative text, cannot pause for
-choices, cannot yield to display statements. A function call runs
-synchronously from call to `return`, then control resumes at the
-caller.
-
-Save state is captured at narrative-flow points (between display
-lines, before choices, after diverts). At every save point, **no
-function is mid-execution and the callstack contains only flow frames
-(scenes / branches / tunnels), never function frames**. All transient
-locals — including any closures created during a function call — are
-gone by save time because their frames have popped.
-
-This gives Phase 1 a clean guarantee: **captured environments never
-appear in save state**.
-
-### R2 deep-check (closing the indirect-persistence escape hatch)
-
-The one way a closure could *try* to leak into save state is by being
-written into a `store`-reachable location indirectly:
-
-```sparkdown
-store handlers = {}                    -- table in store
-
-function register(h)
-  handlers.click = h                   -- closure → table → store
-end                                    -- runtime error here
-```
-
-R2 ("no function value in a `store`") must be **deep** to catch this.
-Implementation:
-
-1. **Compile-time** catches the direct case (`store x = function …`).
-2. **Runtime check on store-reachable writes** — every time a value is
-   assigned into a store, or into a table reachable from a store
-   (including indexed writes like `t[k] = v` and method-call results
-   re-assigned to a store), recursively scan for `FunctionValue`. If
-   found, raise a runtime error pointing at the assignment site.
-3. **Save-state serializer** is a final defense — if a `FunctionValue`
-   somehow survives to serialization, error there too.
-
-The runtime scan is cheap in practice (most assignments are
-primitives, and `instanceof FunctionValue` is fast). And it makes the
-"closures are transient" guarantee bulletproof.
+A function's body holds no story lines or choices ([`DIVERGENCES.md`](./DIVERGENCES.md)), and a function that shows nothing runs to its `return` before the story rests. A function that shows a line with `print` is the exception: the story rests at that line with the function half run. A save taken there holds the function's frame as it holds a scene's: where it stands, its scopes and its upvalue cells. The loaded story runs the rest of the function and returns to the caller.
 
 ### No rollback
 
-The runtime never takes back what a continue ran (RUNTIME.md §4), so
-neither `store` writes nor `local` writes need tracking beyond their
-own storage. This is consistent with the "save state = top-level
-stores" invariant.
+The runtime never takes back what a continue ran (RUNTIME.md §4), so neither `store` writes nor `local` writes need tracking beyond their own storage.
 
 ### `EvaluateFunction` isolation (host API)
 
-**Automatic** under the `store`-top-level rule. A function the host
-evaluates can mutate things in two places:
+A function the host evaluates runs in a frame of its own. It can change:
 
-1. Its own frame's locals — discarded when the frame pops. Zero leakage.
-2. Top-level `store`s — written to the story's state, as any call
-   writes them. `EvaluateFunction` (`Story.ts`) runs the function by
-   calling `Continue()` until it can no longer continue, against an
-   output stream of its own, and puts the story's output back
-   afterwards; the `store` writes it made stay.
-
-The host-evaluated function **cannot** reach any local in the
-paused game callstack because:
-- Its captured environment (if any) is the environment where the
-  function was *defined*, not where the host called it.
-- `local`s are unreachable from `store`s by the placement rule.
-- The paused game callstack's frames are not part of the host call's
-  environment chain.
-
-No extra isolation work needed for closures.
-
-### Storage strategy: always-heap
-
-Every `local` allocates a heap slot in an `Environment` object. This
-is required by capture-by-reference semantics — a `local` captured by a
-closure must outlive its enclosing function call.
-
-**No escape analysis.** Predictable, simple, eliminates a class of
-"captured-or-not" bugs. The locals-don't-need-saving rule above means
-heap allocation has no save cost — it's just a JS heap
-object that gets GC'd when no closure or active frame references it.
-
-For sparkdown's scale (narrative scripts, not hot-loop game logic),
-heap allocation per local is plenty fast. Escape analysis could
-land later as an optimization if profiling shows a problem.
-
----
-
-## Still-open questions
-
-1. **Method-call form on function values**: `f:call(...)` — Luau has no
-   built-in `:call` method on functions; you just write `f(...)`. Should
-   sparkdown forbid `:method()` syntax on a function-typed receiver
-   (compile-time error), or let it fail at runtime ("function value has
-   no method `xxx`")? Runtime error is more permissive; compile-time is
-   more helpful. Leaning compile-time once we have static type info,
-   but not a blocker.
-
-2. **Predicate-method ordering**: once Phase 3 lands, do we implement
-   the deferred predicate methods (Phase 5) before considering
-   first-class functions "done", or ship Phases 0–4 and treat Phase 5
-   as a separate follow-up? Recommendation: ship Phases 0–4 with at
-   minimum `:map`, `:filter`, `:foreach` to prove the integration, then
-   the rest follow.
-
-3. **Method calls on function-returning expressions** (Phase 0
-   sub-case): `f():g()` where `f()` returns a `FunctionValue`. Phase 0
-   handles the parser/lowerer side, but Phase 2 needs to make calling
-   a function-typed receiver work — they intersect cleanly.
+1. Its own frame's locals, which are discarded when the frame pops.
+2. The globals, `store`s among them, which it writes to the story's state as any call does. `EvaluateFunction` (`ts-vm/ProgramStory.ts`) runs the function by calling `Continue()` until it can no longer continue, against an output stream of its own, and puts the story's output back afterwards; the `store` writes it made stay.
+3. What a closure it calls has captured. A function finds a name in its own frame, in its captured cells or among the globals, never in the frames of the paused story below it, so a top-level function reads none of a scene's locals. A closure that a scene put in a `store` holds the scene's local itself, and a host call that runs that closure reads and writes that local.
