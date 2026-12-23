@@ -248,6 +248,10 @@ export function enclosingNode(
   return null;
 }
 
+export function nodeBeginsAt(node: SyntaxNode, offset: number, ctx: LowerContext): boolean {
+  return node.from <= offset && documentText(ctx).slice(node.from, offset).trim() === "";
+}
+
 export function unescapeString(s: string): string {
   // value-level: the body of an already-isolated string literal
   return s.replace(/\\(.)/g, (_m, c: string) => {
