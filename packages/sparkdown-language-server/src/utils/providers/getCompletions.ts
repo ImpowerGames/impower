@@ -2411,7 +2411,8 @@ const completionsAt = (
   const propPlace = addPropPlace(leftStack, read);
   const propLineBefore = read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset);
   const propLineAfter = document.getLineText(position.line).slice(position.character);
-  const customPropertyTyping = customPropertyTypingAt(leftStack, propLineBefore, documentCursorOffset, read, leftStack.some((node) => node.name === "LuauDefine") ? configCursor() : null);
+  const attributeTyping = sparkleAttributeTypingAt(tree, propLineBefore, propLineAfter, documentCursorOffset);
+  const customPropertyTyping = customPropertyTypingAt(leftStack, propLineBefore, documentCursorOffset, read, attributeTyping, leftStack.some((node) => node.name === "LuauDefine") ? configCursor() : null);
   if (customPropertyTyping) {
     for (const item of getCustomPropertyCompletions(program, customPropertyTyping, propLineAfter, (from, to) => document.range(from, to))) {
       completions.set(String(item.label), item);
@@ -2445,7 +2446,6 @@ const completionsAt = (
     }
     return buildCompletions();
   }
-  const attributeTyping = sparkleAttributeTypingAt(tree, propLineBefore, propLineAfter, documentCursorOffset);
   if (attributeTyping) {
     const attributeRange = (from: number, to: number) => document.range(from, to);
     const attributes =

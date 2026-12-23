@@ -11,9 +11,9 @@ export interface SparkleAttributeTyping {
   inView: boolean;
 }
 
-const ATTRIBUTE_BEFORE_CURSOR = /(?:^|\s)([#@])([A-Za-z0-9_-]*)$/;
+const ATTRIBUTE_BEFORE_CURSOR = /(?:^|\s)([#@])([\p{L}\p{N}_-]*)$/u;
 
-const NAME_AFTER_CURSOR = /^[A-Za-z0-9_-]*/;
+const NAME_AFTER_CURSOR = /^[\p{L}\p{N}_-]*/u;
 
 const ATTRIBUTE_OPERATORS: ReadonlySet<string> = new Set(["StyleAttributeOperator", "EventAttributeOperator"]);
 

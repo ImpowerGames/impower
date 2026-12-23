@@ -42,15 +42,21 @@ export const innermostElement = (stack: readonly { name: string }[]): SyntaxNode
   return own ? headedElement(own) : null;
 };
 
-export const addPropPlace = (
+export const enclosingElementNames = (
   stack: readonly { name: string }[],
   read: (from: number, to: number) => string,
-): AddPropPlace => {
-  const [own, owner] = elementNodes(stack).map((node) => {
+): string[] =>
+  elementNodes(stack).map((node) => {
     const element = headedElement(node);
     const name = element ? sparkleElementParts(element).name : undefined;
     return name ? read(name.from, name.to).trim() : "";
   });
+
+export const addPropPlace = (
+  stack: readonly { name: string }[],
+  read: (from: number, to: number) => string,
+): AddPropPlace => {
+  const [own, owner] = enclosingElementNames(stack, read);
   if (own === "stream") {
     return "stream";
   }
