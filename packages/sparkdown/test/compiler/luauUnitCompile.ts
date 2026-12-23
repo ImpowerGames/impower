@@ -3,7 +3,14 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
 
-const URIS = { sd: "inmemory:///main.sd", luau: "inmemory:///main.luau" };
+const ROOT = "inmemory:///main.sd";
+const MODULE = "inmemory:///module.luau";
+const RUNS_MODULE = "scene start\n  run module\n  Done.\nend\n";
+
+const scriptFile = (uri: string, text: string) => {
+  const [name, ext] = uri.slice(uri.lastIndexOf("/") + 1).split(".");
+  return { uri, type: "script", name, ext, text, version: 1, languageId: "sparkdown" };
+};
 
 export const NOT_SYNTAX_IN_STORY: RegExp[] = [
   ...NOT_SYNTAX,
@@ -55,18 +62,18 @@ export class LuauUnitCompile {
   constructor(
     private readonly text: string,
     private readonly notSyntax: readonly RegExp[] = NOT_SYNTAX,
-    ext: keyof typeof URIS = "sd",
+    luauFile = false,
   ) {
-    this.uri = URIS[ext];
+    this.uri = luauFile ? MODULE : ROOT;
     for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) this.lineStarts.push(i + 1);
-    this.compiler.configure({ files: [{ uri: this.uri, type: "script", name: "main", ext, text, version: 1, languageId: "sparkdown" }] } as never);
+    this.compiler.configure({ files: [scriptFile(this.uri, text), ...(luauFile ? [scriptFile(ROOT, RUNS_MODULE)] : [])] } as never);
     this.cold = this.compile();
     this.tree = this.currentTree();
     this.coldState = this.state(this.cold);
   }
 
   private compile(): SyntaxReport[] {
-    const { program } = quietly(() => this.compiler.compile({ textDocument: { uri: this.uri } } as never));
+    const { program } = quietly(() => this.compiler.compile({ textDocument: { uri: ROOT } } as never));
     return (program.diagnostics?.[this.uri] ?? [])
       .filter((d) => d.severity === DiagnosticSeverity.Error && !this.notSyntax.some((pattern) => pattern.test(messageOf(d))))
       .map((d) => {

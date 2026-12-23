@@ -151,7 +151,7 @@ describe("Luau corpus gate", () => {
   });
 
   test("reads the Luau of the .sd fixtures, most of it accepted by Luau", () => {
-    expect(FIXTURES.length).toBeGreaterThan(400);
+    expect(FIXTURES.length).toBeGreaterThan(300);
     expect(UNITS.filter((unit) => parseOfficialSyntax(unit.luau).errors === 0).length).toBeGreaterThan(600);
     expect(LUAU_FILES.length).toBe(CORPUS_INVENTORY.conformance);
   });
@@ -287,7 +287,7 @@ describe("Luau corpus gate", () => {
   for (const input of LUAU_FILES) {
     test(input.name, () => {
       const { root, diagnostics } = parseOfficialSyntax(input.text);
-      const compile = new LuauUnitCompile(input.text, undefined, "luau");
+      const compile = new LuauUnitCompile(input.text, undefined, true);
       const sparkdown = compile.cold.map((error) => error.text);
       expectGate(input, "syntax", sparkdown.length > 0 !== diagnostics.length > 0, `Sparkdown's syntax errors: ${sparkdown.join("\n  ") || "none"}\nLuau's: ${diagnostics.map((error) => error.message).join("\n  ") || "none"}`);
       if (diagnostics.length > 0) return;

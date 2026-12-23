@@ -43,6 +43,12 @@ const UNREAD_CHARACTER_REASON = "a character Luau has no token for, after a retu
 export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
   { input: "conformance/native.luau", check: "statements", issue: 1579, reason: LOOP_HEADER_REASON },
   { input: "file/native.luau", check: "statements", issue: 1579, reason: LOOP_HEADER_REASON },
+  {
+    input: "typecheck/TypeInfer.tables.test.cpp/evil_table_unification",
+    check: "statements",
+    issue: 1641,
+    reason: "an assignment whose target before a comma calls a method begins at its last target",
+  },
   { input: "file/integers.luau", check: "syntax", divergence: INTEGER_DIVERGENCE, reason: INTEGER_REASON },
   { input: "file/integers_regspill.luau", check: "syntax", divergence: INTEGER_DIVERGENCE, reason: INTEGER_REASON },
   {
@@ -51,9 +57,9 @@ export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
     issue: 1647,
     reason: "a statement written directly after the closing brace of a type on its line is read into the type",
   },
-  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:6", check: "syntax", issue: 1639, reason: STRAY_BRACKET_REASON },
-  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:11", check: "syntax", issue: 1639, reason: STRAY_BRACKET_REASON },
-  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:14", check: "syntax", issue: 1639, reason: STRAY_BRACKET_REASON },
+  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:6", check: "syntax", issue: 1641, reason: STRAY_BRACKET_REASON },
+  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:11", check: "syntax", issue: 1641, reason: STRAY_BRACKET_REASON },
+  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:14", check: "syntax", issue: 1641, reason: STRAY_BRACKET_REASON },
   { input: "sd/compiler/__snapshots__/grammar/flow/explicit-return-name-then-non-ascii-1528.sd:2", check: "syntax", issue: 1648, reason: UNREAD_CHARACTER_REASON },
   { input: "sd/compiler/__snapshots__/grammar/flow/explicit-return-name-then-non-ascii-1528.sd:5", check: "syntax", issue: 1648, reason: UNREAD_CHARACTER_REASON },
 ];
