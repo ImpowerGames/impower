@@ -9,7 +9,7 @@ A comment is a note to yourself that the game never shows. A script holds two la
 | A statement on a story line, such as `& x = 1` or `store x = 1` | `//` | `--` | `/* */` around whole statements, `--[[ ]]` inside one |
 | The first line of a scene, a function or a `define` | `//` | `--` | `/* */` around the whole block |
 | Inside a function body, a `define` body or a table that runs over lines | `--` | `--` | `--[[ ]]` |
-| Inside a `view`, `component` or `screen` body | `--` or `//` | `--` or `//` | `--[[ ]]` |
+| Inside a `layout`, `component` or `screen` body | `--` or `//` | `--` or `//` | `--[[ ]]` |
 | A `.luau` file | `--` | `--` | `--[[ ]]` |
 
 You do not have to remember the table to comment out a line. Press Ctrl+/ (Cmd+/ on a Mac) in the web editor or in VS Code, and the editor writes the marker that fits the line. Press it again to take the marker away.
@@ -171,12 +171,12 @@ The report offers the quick fix "Comment with `--` (`//` is floor division in Lu
 
 Inside `{…}` in a line of text, a `--` comment would take the closing brace with it. Write `--[[ ]]` there, or put the comment after the line.
 
-## 27.4 In a view, component or screen
+## 27.4 In a layout, component or screen
 
-The body of a `view`, a `component` or a `screen` reads both line markers, on a line of its own or after an entry, and `--[[ ]]` over a span:
+The body of a `layout`, a `component` or a `screen` reads both line markers, on a line of its own or after an entry, and `--[[ ]]` over a span:
 
 ```sparkdown
-view ticket_office {
+layout ticket_office {
   -- note: opens at the station
   // note: closes when the train leaves
   box { -- note: the counter
