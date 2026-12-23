@@ -135,7 +135,11 @@ define view.hud {
 
   it("offers no target inside a scene or a body", () => {
     expect(at("scene start\n  override @1\nend\n").labels).not.toContain("gadget");
-    expect(at("function play()\n  override @1\nend\n").labels).not.toContain("gadget");
+    const inFunction = (word: string) => at(`function play()\n  ${word} @1\nend\n`).labels;
+    for (const keyword of ["override", "replace"]) {
+      expect(inFunction(keyword)).toEqual(inFunction("amount"));
+      expect(inFunction(keyword)).not.toContain("config");
+    }
   });
 
   it("offers the target's properties inside the block, but not those it already writes", () => {
