@@ -199,6 +199,8 @@ const DEFINE_STATEMENT_STARTS = nodeNameSet([
   "LuauLengthOperation", "LuauLogicalOperation", "LuauParenthetical", "LuauUnitKeywords",
 ]);
 
+export const VALUE_ENDS = nodeNameSet(["LuauDefineOpenMark", "LuauDefineBlock", "LuauCommaSeparator", "LuauSemicolonSeparator"]);
+
 export const DEFINE_MEMBERS = nodeNameSet(["LuauPropertyDefinition", "LuauMethodDefinition", "LuauFunctionDefinition"]);
 
 function isAnonymousFunction(node: SyntaxNodeLike): boolean {
@@ -328,7 +330,7 @@ export function readsDefineProperty(property: SyntaxNodeLike): boolean {
     }
   }
   if (!lineBreak) return false;
-  for (let next = property.nextSibling; next && !isDefineMember(next); next = next.nextSibling) {
+  for (let next = property.nextSibling; next && !isDefineMember(next) && !VALUE_ENDS.has(next.name); next = next.nextSibling) {
     if (!PROPERTY_VALUE_TRIVIA.has(next.name) && !next.name.endsWith("Comment")) return true;
   }
   return false;

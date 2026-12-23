@@ -16,7 +16,7 @@ import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarch
 import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { isDefineMember } from "../../syntax/defineSyntax";
+import { isDefineMember, VALUE_ENDS } from "../../syntax/defineSyntax";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import {
@@ -310,12 +310,7 @@ export function contextValueToExpression(value: unknown): Expression {
 
 export const OPEN_MARK: SparkdownNodeName = "LuauDefineOpenMark";
 
-export const VALUE_ENDS = nodeNameSet([
-  OPEN_MARK,
-  "LuauDefineBlock",
-  "LuauCommaSeparator",
-  "LuauSemicolonSeparator",
-]);
+export { VALUE_ENDS };
 
 export const BLOCK_SEPARATORS = nodeNameSet([
   "LuauCommaSeparator",

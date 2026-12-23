@@ -32,6 +32,13 @@ describe("completion after a config key with an empty value (I-3532)", () => {
     expect(labelsAt("  margin = |\n  padding = ")).toContain("auto");
   });
 
+  it("offers the empty key's options above a block (I-3897)", () => {
+    for (const block of ["(> text) { opacity = 1 }", "text { opacity = 1 }", '["> text"] { opacity = 1 }']) {
+      expect(labelsAt(`  margin = |\n  ${block}`), block).toContain("auto");
+      expect(labelsAt(`  margin =|\n  ${block}`), block).toContain("auto");
+    }
+  });
+
   it("does not offer the previous key's options after the next key's equals sign", () => {
     expect(labelsAt("  margin = \n  padding = |")).not.toContain("auto");
   });
