@@ -191,6 +191,18 @@ describe.each(KINDS)("a definition built on $label", (kind) => {
     expect(problems(define("declare zzqx {", "  one = 1", "  two {", "    three = 3", "  }", "}"))).toEqual([]);
   });
 
+  test("a block comment between a declared name and its `=` or `{` changes nothing", () => {
+    const declared = (gap: string) =>
+      define(`declare zzqx ${gap}= 1`, `declare zzqy ${gap}{`, "  one = 1", "}", `${kind.block} {`, `  declare zzqz ${gap}= 2`, "}");
+    const child = `define ${type}.child as mine {\n  zzqx = 2\n  zzqy {\n    one = 2\n  }\n}\n`;
+    const mine = (gap: string) => compile(declared(gap)).context?.[type]?.["mine"];
+    expect(mine("")).toMatchObject({ zzqx: 1, zzqy: { one: 1 }, [kind.block]: { zzqz: 2 } });
+    for (const gap of ["--[[ note ]] ", "--[[ note ]]", "--[==[ ]] { = ]==] ", "--[[ a ]] --[[ b ]] "]) {
+      expect(problems(declared(gap) + child), gap).toEqual([]);
+      expect(mine(gap), gap).toEqual(mine(""));
+    }
+  });
+
   test("`declare` on a property the type already has is redundant", () => {
     expect(problems(define(`declare ${kind.property} = ${kind.value}`))).toEqual([redundant(kind.property, type)]);
     expect(problems(define(`${kind.block} {`, `  declare ${kind.inner} = 1`, "}"))).toEqual([redundant(kind.inner, type)]);
