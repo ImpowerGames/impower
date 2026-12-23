@@ -49,9 +49,37 @@ describe("an option written like an assignment is read as the same text is read 
     expect({ output, errors }).toEqual({ output: "Now 1.\n", errors: [] });
   });
 
-  test.for(BLOCKS)("%s, where the option has to give a value", ([head, key], context) => {
-    const { errors } = play(context, inFunction(`local v = ${head} | ${key}n = 1 | 2 end`, "return v"));
+  test.for(
+    BLOCKS.flatMap(([head, key]) =>
+      ["n = 1 | 2", "2 | n = 1", "n = 1"].flatMap((arms) =>
+        ["local v = ", "return ", "return tostring("].map((before) => ({ head, key, arms, before })),
+      ),
+    ),
+  )("$head | $arms, where the option has to give a value after `$before`", ({ head, key, arms, before }, context) => {
+    const written = arms.split(" | ").map((arm, index) => (index === 0 ? key : key && "few = ") + arm).join(" | ");
+    const { errors } = play(context, inFunction(`${before}${head} | ${written} end${before.endsWith("(") ? ")" : ""}`));
     expect(errors).toEqual(["Expected the end of the expression, got '='"]);
+  });
+
+  test.for(
+    BLOCKS.flatMap(([head, key]) =>
+      ["n = n + 1", "n += 1", "local k = 1 n = n + k", "n, m = n + 1, 1", "local k n = n + 1"].flatMap((arm) =>
+        [
+          ["in a function", (set: string) => inFunction(set), "Now 1.\n"] as const,
+          ["in braces", (set: string) => inScene(`A {${set}}b.`), "A b.\nNow 1.\n"] as const,
+          ["after an `&` in a scene", (set: string) => inScene(`& ${set}`), "Now 1.\n"] as const,
+        ].map(([place, write, shown]) => ({ head, key, arm, place, write, shown })),
+      ),
+    ),
+  )("$head runs one of two options written `$arm` on one line, $place", ({ head, key, arm, write, shown }, context) => {
+    const set = `${head} | ${key}${arm} | ${key && "few = "}${arm} end`;
+    const { output, errors } = play(context, "store m = 0\n" + write(set));
+    expect({ output, errors }).toEqual({ output: shown, errors: [] });
+  });
+
+  test("a stray bar after an assignment outside a set is still Luau's error", (context) => {
+    const { errors } = play(context, inFunction("n = 1 | 2"));
+    expect(errors).toEqual(["Expected identifier when parsing expression, got '|'", "Expected identifier when parsing expression, got '2'"]);
   });
 });
 
@@ -102,9 +130,20 @@ describe("an option's name matches the value equal to it (I-3906)", () => {
     expect({ output, errors }).toEqual({ output: expected, errors: [] });
   });
 
-  test("a comparison at the start of an option is no name", (context) => {
-    const { output, errors } = play(context, lines("scene start", "  A {match 1 | 1 == 2 end} b.", "end"));
-    expect({ output, errors }).toEqual({ output: "A false b.\n", errors: [] });
+  test.for(["1 == 1", "n == 1", "n==1", "n + 1 == 2", '"a" == "a"', "true == true"])(
+    "%s at the start of an option is a comparison and no name",
+    (comparison, context) => {
+      const { output, errors } = play(context, lines("store n = 1", "scene start", `  A {match 1 | ${comparison} end} b.`, "end"));
+      expect({ output, errors }).toEqual({ output: "A true b.\n", errors: [] });
+    },
+  );
+
+  test.for(["1 == 2", "n == 2"])("%s is an option's text in a set that holds text", (words, context) => {
+    const { output, errors } = play(
+      context,
+      lines("store n = 1", "scene start", `  match 1 | ${words} end`, `  A .. match(1)|${words} .. b.`, "end"),
+    );
+    expect({ output, errors }).toEqual({ output: `${words}\nA ${words} b.\n`, errors: [] });
   });
 
   test("the value after `plural` is evaluated once", (context) => {

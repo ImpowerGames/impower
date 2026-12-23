@@ -168,7 +168,7 @@ text.source.sparkdown [0..341]
  │   ├─ markup.raw.space.sd [259..260]: " "
  │   ├─ meta.template.expression.luau [260..299]
  │   │   ├─ punctuation.definition.template-expression.begin.sd [260..261]: "{"
- │   │   ├─ meta.embedded.line.luau [261..284]
+ │   │   ├─ meta.embedded.line.luau [261..298]
  │   │   │   ├─ keyword.control.luau [261..266]: "cycle"
  │   │   │   ├─ punctuation.whitespace.optional.sd [266..267]: " "
  │   │   │   ├─ keyword.operator.alternator.luau [267..268]: "|"
@@ -186,10 +186,9 @@ text.source.sparkdown [0..341]
  │   │   │   ├─ keyword.operator.arithmetic.luau [280..281]: "+"
  │   │   │   ├─ punctuation.whitespace.optional.sd [281..282]: " "
  │   │   │   ├─ constant.numeric.decimal.luau [282..283]: "1"
- │   │   │   └─ punctuation.whitespace.extra.sd [283..284]: " "
- │   │   ├─ meta.embedded.line.luau [284..285]: "|"
- │   │   ├─ meta.embedded.line.luau [285..298]
- │   │   │   ├─ punctuation.whitespace.extra.sd [285..286]: " "
+ │   │   │   ├─ punctuation.whitespace.extra.sd [283..284]: " "
+ │   │   │   ├─ keyword.operator.alternator.luau [284..285]: "|"
+ │   │   │   ├─ punctuation.whitespace.optional.sd [285..286]: " "
  │   │   │   ├─ variable.other.readwrite.luau [286..287]: "t"
  │   │   │   ├─ meta.template.expression.accessor.sd [287..288]: ":"
  │   │   │   ├─ entity.name.function.luau [288..292]: "name"

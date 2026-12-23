@@ -130,7 +130,10 @@ export function oneLineValueNeedsBrackets(valueNodes: readonly SyntaxNode[]): bo
   return !(value.name === "LuauParenthetical" || isDottedName(value) || isBareNumber(value));
 }
 
-export type ValuedArms = "value" | "exits";
+export interface ValuedArms {
+  exits: boolean;
+  discarded: boolean;
+}
 
 export const soleLocalAlternators = new WeakSet<AstNode>();
 
@@ -154,7 +157,7 @@ export function lowerAlternatorValue(
     type: node.type,
     node,
   } as unknown as SparkdownSyntaxNodeRef;
-  const mode: ValuedArms = exitsAllowed ? "exits" : "value";
+  const mode: ValuedArms = { exits: exitsAllowed, discarded };
   const block = CONDITIONAL_ALTERNATORS.has(node.name)
     ? lowerSparkdownConditionalAlternatorBlock(nodeRef, ctx, mode)
     : lowerSparkdownSequentialAlternatorBlock(nodeRef, ctx, mode);
@@ -439,11 +442,13 @@ function armElements(content: SyntaxNode | null): SyntaxNode[][] {
   return elements;
 }
 
-function armParts(
-  nodes: readonly SyntaxNode[],
-  functionValues = false,
-): { statement: boolean; nodes: SyntaxNode[] }[] {
-  const parts: { statement: boolean; nodes: SyntaxNode[] }[] = [];
+interface ArmPart {
+  statement: boolean;
+  nodes: SyntaxNode[];
+}
+
+function armParts(nodes: readonly SyntaxNode[], functionValues = false): ArmPart[] {
+  const parts: ArmPart[] = [];
   for (const node of nodes) {
     const last = parts[parts.length - 1];
     const attributed =
@@ -476,7 +481,8 @@ function valueArmBody(
 ): ParsedObject[] {
   const body: ParsedObject[] = [];
   const parts = armParts(nodes, true);
-  if (mode === "value") {
+  if (!mode.discarded) reportArmWithoutValue(parts[parts.length - 1], ctx);
+  if (!mode.exits) {
     for (const part of parts) {
       if (part.statement) reportArmExits(readLuauBlock(part.nodes, documentText(ctx), false, {}, ctx.luauCache).root, ctx);
     }
@@ -520,6 +526,14 @@ function valueArmBody(
   if (!scoped) return body;
   ctx.scopeDepth = (ctx.scopeDepth ?? 1) - 1;
   return wrapInScope(body);
+}
+
+const REASSIGNMENTS = nodeNameSet(["LuauReassignment"]);
+
+function reportArmWithoutValue(last: ArmPart | undefined, ctx: LowerContext): void {
+  const node = last?.nodes[0];
+  if (!node || !REASSIGNMENTS.has(node.name)) return;
+  reportSyntaxErrors(readExpressionAst(last.nodes, ctx)?.source.errors.slice(0, 1) ?? [], ctx);
 }
 
 const EXIT_KEYWORDS = new Map<unknown, string>([
