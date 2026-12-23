@@ -11,6 +11,7 @@ import {
   isCommandAction,
   type DiagnosticFixAction,
 } from "@impower/codemirror-vscode-lsp-client/src/diagnostics";
+import { ErrorType } from "@impower/spark-engine/src/game/core/enums/ErrorType";
 import type { ChoseEditorFixParams as FixChoice } from "@impower/spark-editor-protocol/src/protocols/editor/ChoseEditorFixMessage";
 import { FIX_SNAPSHOT_PROOFS } from "@impower/spark-editor-protocol/src/utils/fixSnapshots";
 import type { ReadonlySignal } from "@preact/signals";
@@ -268,6 +269,12 @@ export function playedFromRuntimeError(
     character: location.range.start.character,
   };
 }
+
+export const playedFromPrint = (params: {
+  message: string;
+  location?: { uri: string; range: Range };
+}): PlayedInput =>
+  playedFromRuntimeError({ ...params, type: ErrorType.Information });
 
 export function playedFromChoice(params: {
   checkpoint: number;

@@ -289,7 +289,7 @@ const STDLIB_NAMES_FOR_FREE_VAR_SCAN: ReadonlySet<string> = new Set([
   "getmetatable", "ipairs", "loadstring", "newproxy", "next",
   "pairs", "pcall", "print", "rawequal", "rawget", "rawlen", "rawset",
   "require", "select", "setfenv", "setmetatable", "tonumber",
-  "tostring", "type", "typeof", "unpack", "xpcall",
+  "tostring", "type", "typeof", "unpack", "warn", "xpcall",
   "true", "false", "nil",
 ]);
 

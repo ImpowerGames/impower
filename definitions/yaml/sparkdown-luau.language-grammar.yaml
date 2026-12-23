@@ -357,6 +357,7 @@ variables:
       "type",
       "typeof",
       "unpack",
+      "warn",
       "xpcall",
     ]
   LUAU_META_METHODS:

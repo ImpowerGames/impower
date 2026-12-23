@@ -210,7 +210,7 @@ export class SaveValueEditor {
   }
 
   protected scratchVm(): Vm {
-    return this._vm.sibling({ ...this._host, progress: () => {} }, { saveHistory: this._saveHistory }).vm;
+    return this._vm.sibling({ ...this._host, log: () => {}, progress: () => {} }, { saveHistory: this._saveHistory }).vm;
   }
 
   saveValuesOf(saveJSON: string): SaveValues {

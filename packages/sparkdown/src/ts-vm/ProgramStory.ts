@@ -1776,7 +1776,7 @@ export class ProgramStory {
     }
   }
 
-  protected runningAddress(): number | undefined {
+  runningAddress(): number | undefined {
     const running = this._running;
     const chunk = running?.sequence.arrays.chunks[running.entry];
     return running && chunk ? addressOf(chunkId(chunk), running.offset) : undefined;

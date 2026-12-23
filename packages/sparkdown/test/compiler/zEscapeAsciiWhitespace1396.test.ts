@@ -41,7 +41,7 @@ describe("compiled strings keep a Unicode space after the z escape", () => {
   });
 
   test("a print", (context) => {
-    const { output } = run(`scene start\n  & print("a${bs}z${nbsp}b")\nend\n`, context);
+    const { output } = run(`scene start\n  & display("a${bs}z${nbsp}b")\nend\n`, context);
     expect(output).toContain(`a${nbsp}b`);
   });
 });

@@ -1,7 +1,10 @@
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { ResponseError } from "@impower/jsonrpc/src/common/types/ResponseError";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import type {
+  ProgramAddress,
+  SparkProgram,
+} from "@impower/sparkdown/src/compiler/types";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import {
   STORY_VM_BACKEND,
@@ -83,6 +86,11 @@ export class Game<T extends M = {}> extends GameSurface {
   protected _coordinator: Coordinator<any> | null = null;
 
   protected _shownBeatOnScreen?: Instructions;
+
+  protected _declarationPrints: {
+    message: string;
+    at: ProgramAddress | null;
+  }[] = [];
 
   protected _declarationsRun = 0;
   get declarationsRun() {
@@ -384,6 +392,7 @@ export class Game<T extends M = {}> extends GameSurface {
     this._state = "running";
     this._beats.forgetEnding();
     this._reporter.started();
+    this.reportDeclarationPrints();
     this._context.system.previewing = undefined;
     this._preview.forgetPreviewed();
     this.eachModule((module) => module.onStart());
@@ -547,6 +556,23 @@ export class Game<T extends M = {}> extends GameSurface {
 
   stopDebugging() {
     this._context.system.debugging = false;
+  }
+
+  print(message: string, at: ProgramAddress | null): void {
+    if (this._reporter) {
+      this._reporter.printed(message, at);
+    } else {
+      this._declarationPrints.push({ message, at });
+    }
+  }
+
+  protected reportDeclarationPrints(): void {
+    if (this._planner.simulation !== "fail") {
+      for (const { message, at } of this._declarationPrints) {
+        this._reporter.printed(message, at);
+      }
+    }
+    this._declarationPrints = [];
   }
 
   log(message: unknown, severity: "info" | "warning" | "error" = "info") {

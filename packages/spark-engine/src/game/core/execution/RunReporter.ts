@@ -13,6 +13,7 @@ import { GameFinishedMessage } from "../classes/messages/GameFinishedMessage";
 import { GameHitBreakpointMessage } from "../classes/messages/GameHitBreakpointMessage";
 import { GamePlayedBeatMessage } from "../classes/messages/GamePlayedBeatMessage";
 import { GamePreviewedMessage } from "../classes/messages/GamePreviewedMessage";
+import { GamePrintedMessage } from "../classes/messages/GamePrintedMessage";
 import { GameShownBeatMessage } from "../classes/messages/GameShownBeatMessage";
 import { GameStartedMessage } from "../classes/messages/GameStartedMessage";
 import { GameSteppedMessage } from "../classes/messages/GameSteppedMessage";
@@ -196,6 +197,20 @@ export class RunReporter {
         ...(made ?? {}),
       }),
     );
+  }
+
+  printed(message: string, at: ProgramAddress | null): void {
+    const { view, runner, beats } = this._parts;
+    if (beats.recordsRun()) {
+      this._host.connection.emit(
+        GamePrintedMessage.type.notification({
+          message,
+          location: view.documentLocation(
+            view.scriptLocationOf(at) ?? runner.executingLocation,
+          ),
+        }),
+      );
+    }
   }
 
   executed(params: GameExecutedParams = this.executedParams()): void {

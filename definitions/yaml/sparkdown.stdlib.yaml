@@ -48,9 +48,9 @@ functions:
   rawequal: { arity: 2, params: [ any, any ] }
   rawlen: { arity: 1, validatesArgs: true }
   print: { arity: variadic }
+  warn: { arity: variadic }
   display: { arity: variadic }
   __unjoined: { arity: 0 }
-  log: { arity: variadic }
   setmetatable: { arity: 2, params: [ table, "nil or table" ] }
   getmetatable: { arity: 1, params: [ any ] }
   newproxy: { arity: variadic }
