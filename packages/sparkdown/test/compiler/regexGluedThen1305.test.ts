@@ -56,7 +56,7 @@ describe("regex flags glued to an if expression's then (#1305)", () => {
   test("still rejects an if expression missing then", () => {
     const result = readings("if @/x/gi 1 else 2");
     expect(result.official.length).toBeGreaterThan(0);
-    expect(result.errors).toContain("Expected 'then' when parsing if then else expression");
+    expect(result.errors).toContain("Expected 'then' when parsing if then else expression, got '1'");
   });
 
   test.each([

@@ -132,7 +132,7 @@ describe("a store declaration's syntax errors (#3452)", () => {
   const UNCLOSED = "This function is missing its closing `end` keyword.";
 
   test.each<[string, string[], string[]]>([
-    ["an if expression with no else", ["store x = if a then 1"], ["0:10 Expected 'else' when parsing if then else expression"]],
+    ["an if expression with no else", ["store x = if a then 1"], ["0:21 Expected 'else' when parsing if then else expression, got <eof>"]],
     [
       "a value that is missing inside a function",
       ["store f = function(a, b)", "  function inner = )", "end"],

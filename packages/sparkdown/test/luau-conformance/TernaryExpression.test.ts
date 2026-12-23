@@ -690,14 +690,67 @@ describe("if expression without an else", () => {
     ["an & statement before story", "scene start\n  & x = 0\n  & x = if true then 1\n  Story follows.\nend\n", `3:23-3:23 ${MISSING_ELSE}, got <eof>`],
     ["an & statement before another", "scene start\n  & x = 0\n  & x = if true then 1\n  & x = 2\nend\n", `3:23-3:23 ${MISSING_ELSE}, got <eof>`],
     ["an & statement before a scene's end", "scene s\n  & x = if true then 1\nend\n", `2:23-2:23 ${MISSING_ELSE}, got <eof>`],
-    ["a store declaration before story", "store x = if true then 1\nscene start\n  Story follows.\nend\n", `1:11-1:13 ${MISSING_ELSE}`],
+    ["a store declaration before story", "store x = if true then 1\nscene start\n  Story follows.\nend\n", `1:25-1:25 ${MISSING_ELSE}, got <eof>`],
   ])("in %s: reports it where Sparkdown ends the expression", (_name, source, diagnostic) => {
     expect(ifDiagnostics(source)).toEqual([diagnostic]);
   });
 
+  describe.each<[string, string, string]>([
+    ["an & statement", "scene start\n  & x = ", "\n  Story follows.\nend\n"],
+    ["an & local", "scene start\n  & local x = ", "\nend\n"],
+    ["a store declaration", "store x = ", "\nscene start\n  Story follows.\nend\n"],
+    ["a top-level local", "local x = ", "\nscene start\n  Story follows.\nend\n"],
+  ])("a missing then in %s", (_where, before, after) => {
+    test.each([
+      ["nothing after the condition", "if true"],
+      ["a comment after the condition", "if true -- later"],
+      ["a value after the condition", "if true 1 else 2"],
+      ["an elseif after the condition", "if true elseif false then 1 else 2"],
+      ["an else after the condition", "if true else 2"],
+      ["nothing after an elseif condition", "if false then 1 elseif true"],
+      ["a value after an elseif condition", "if false then 1 elseif true 2 else 3"],
+      ["a closing parenthesis", "(if true)"],
+      ["a closing brace", "{if true}"],
+      ["a comma", "tostring(if true, 2)"],
+      ["a nested if expression as the condition", "if if true then 1 else 2"],
+      ["two unfinished if expressions", "if if true"],
+    ])("%s: reports only Luau's error, at the next token", (_name, expression) => {
+      const start = before.split("\n");
+      const line = start.length;
+      const column = start[start.length - 1]!.length;
+      const official = officialSyntaxErrors(`x = ${expression}`).map(
+        ({ message, location: { begin, end } }) =>
+          `${line}:${begin.column - 4 + column + 1}-${line}:${end.column - 4 + column + 1} ${message}`,
+      );
+      expect(official).toHaveLength(1);
+      expect(official[0]).toContain(`${MISSING_THEN}, got `);
+      expect(ifDiagnostics(`${before}${expression}${after}`)).toEqual(official);
+    });
+
+    test.each(["if not", "if 1 +"])("%s: reports only the missing operand", (expression) => {
+      expect(ifDiagnostics(`${before}${expression}${after}`)).toEqual([
+        expect.stringContaining(`${MISSING_CONDITION}, got <eof>`),
+      ]);
+    });
+  });
+
+  test("a regex as the condition reports the missing then at the next token", () => {
+    expect(ifDiagnostics("scene start\n  & x = if @/x/gi 1 else 2\nend\n")).toEqual([`2:19-2:20 ${MISSING_THEN}, got '1'`]);
+    expect(ifDiagnostics("function f()\n  return if @/x/gi\nend\n")).toEqual([`3:1-3:4 ${MISSING_THEN}, got 'end'`]);
+  });
+
+  test("a missing then inside a story condition is reported once", () => {
+    expect(ifDiagnostics("scene start\n  if (if true) then\n    Hi.\n  end\nend\n")).toEqual([`2:14-2:15 ${MISSING_THEN}, got ')'`]);
+    expect(ifDiagnostics("scene start\n  if if true -- then\n    Hi.\n  end\nend\n")).toEqual([expect.stringContaining(`${MISSING_THEN}, got <eof>`)]);
+  });
+
+  test("a missing then in a Sparkle prop binding is reported at the closing brace", () => {
+    expect(ifDiagnostics('view main {\n  text "x" #opacity={if true}\n}\n')).toEqual([`2:29-2:30 ${MISSING_THEN}, got '}'`]);
+  });
+
   test("an & statement ends before a following narrative then line", (context) => {
     const source = `scene start\n  & x = 0\n  & x = if true\n    then 1\n  x = 6\n  Value {x}.\nend\n`;
-    expect(ifDiagnostics(source)).toEqual([`3:9-3:11 ${MISSING_THEN}`]);
+    expect(ifDiagnostics(source)).toEqual([`3:16-3:16 ${MISSING_THEN}, got <eof>`]);
     const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.story.ContinueMaximally()).toBe("then 1\nValue 6.\n");
   });
