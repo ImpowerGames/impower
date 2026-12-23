@@ -237,25 +237,88 @@ describe("a property with a type and no value says how to give it one (I-411)", 
 
   test.each([
     ["a type", "hp: number", unset("1:2-1:12", "hp", "number", "number")],
-    ["an optional", "hp: number?", unset("1:2-1:13", "hp", "number?", "number")],
+    ["an optional", "hp: number?", unset("1:2-1:13", "hp", "number?")],
     ["a comment after it", "hp: number -- how strong", unset("1:2-1:12", "hp", "number", "number")],
     ["`declare`", "declare hp: number", unset("1:2-1:20", "declare hp", "number", "number")],
     ["`read`", "read hp: number", unset("1:2-1:17", "read hp", "number", "number")],
     ["a stored property", "store hp: number", unset("1:2-1:18", "store hp", "number", "number")],
     ["a stored optional", "store hp: number?", unset("1:2-1:19", "store hp", "number?")],
+    ["a fixed set of words", 'mood: "calm" | "angry"', unset("1:2-1:24", "mood", '"calm" | "angry"')],
+    ["a set that begins with a bar", 'mood: | "calm" | "sad"', unset("1:2-1:24", "mood", '| "calm" | "sad"')],
+    ["a type or nothing", "alt: Mood | nil -- how", unset("1:2-1:17", "alt", "Mood | nil")],
+    ["a list", "items: { string }", unset("1:2-1:19", "items", "{ string }")],
+    ["a table", "size: { w: number, h: number }?", unset("1:2-1:33", "size", "{ w: number, h: number }?")],
+    ["a map", "map: { [string]: number }", unset("1:2-1:27", "map", "{ [string]: number }")],
+    ["a type with parameters", "reach: Pair<number>", unset("1:2-1:21", "reach", "Pair<number>")],
+    ["a function", "on: (number) -> (string, number)", unset("1:2-1:34", "on", "(number) -> (string, number)")],
+    ["a module's type", "at: Map.Place", unset("1:2-1:15", "at", "Map.Place")],
+    ["`typeof`", "at: typeof(1)", unset("1:2-1:15", "at", "typeof(1)")],
+    ["`nil`", "x: nil", unset("1:2-1:8", "x", "nil", "nil")],
+    ["a key in brackets", '["max hp"]: number', unset("1:2-1:20", '["max hp"]', "number", "number")],
+    ["a declared key in brackets", 'declare ["max hp"]: Mood?', unset("1:2-1:27", 'declare ["max hp"]', "Mood?")],
+    ["a key in parentheses", "(max hp): number", unset("1:2-1:18", "(max hp)", "number", "number")],
+    ["a key in another script", "名: number", unset("1:2-1:11", "名", "number", "number")],
   ])("%s", (_, line, expected) => {
     expect(problems(define(line, "mp = 2"))).toEqual([expected]);
     expect(problems(`define animation.a {\n  ${line}\n}\n`)).toEqual([expected]);
   });
 
-  test("in a block, and beside another field", () => {
-    expect(problems(define("stats {", "  hp: number", "  mp: number?, sp = 2", "}"))).toEqual([
-      unset("2:4-2:14", "hp", "number", "number"),
-      unset("3:4-3:15", "mp", "number?", "number"),
+  test.each(['["max hp"]: number', '["max hp"]:', '["max hp"]: Pair<number>', "reach: Pair<number>", "...:", "(max hp): number"])(
+    "the fields and blocks after `%s` stay in the definition",
+    (line) => {
+      const source = define("stats {", `  ${line}`, "  after = 1", "}", "inner {", "  ...: number", '  bad = "x"', "}");
+      const reports = problems(source);
+      expect(reports).toHaveLength(2);
+      expect(reports).toContain(mismatch("7:10-7:13", "number", "string"));
+      expect(nodesNamed(source + STORY, "LuauDefine")).toEqual([source.trim()]);
+    },
+  );
+
+  test.each([
+    ["a word in quotes", 'x: "calm"'],
+    ["a number", "x: 5"],
+    ["true or false", "x: true"],
+    ["a table of values", "x: { 1, 2 }"],
+    ["a table of words", 'x: { "a", "b" }'],
+    ["an empty table", "x: {}"],
+    ["nothing", '["max hp"]:', "1:12-1:13"],
+  ])("a value after `:` is told to use `=`: %s", (_, line, at = "1:3-1:4") => {
+    expect(problems(define(line, "b = 1"))).toEqual([`${at} Expected '=' when parsing field, got ':'`]);
+  });
+
+  test("a `:` in place of the `=`, after a type or before the value", () => {
+    expect(problems(define('name: string: "Alice"', "b = 1"))).toEqual([
+      unset("1:2-1:14", "name", "string"),
+      "1:14-1:15 Expected type, got ':'",
+    ]);
+    expect(problems(define('name: = "Alice"', "b = 1"))).toEqual([
+      "1:8-1:9 Expected identifier when parsing expression, got '='",
+      "1:6-1:7 Expected '=' when parsing field, got ':'",
     ]);
   });
 
-  test.each(["mp: number", "mp", "mp =", "declare mp: number", "store mp: number", "7", "?"])(
+  test.each([
+    ["at the top", (line: string) => define(line, "b = 1"), 1],
+    ["in a block", (line: string) => define("stats {", `  ${line}`, "  b = 1", "}"), 2],
+    ["in an animation", (line: string) => `define animation.a {\n  ${line}\n  declare b = 1\n}\n`, 1],
+  ] as const)("`...` with no type after its `:`, or with a value: %s", (_, within, row) => {
+    const column = row * 2;
+    const missing = `${row}:${column}-${row}:${column + 4} Expected a type after \`...:\`, as in \`...: number\`.`;
+    expect(problems(within("...:"))).toEqual([missing]);
+    expect(problems(within("...:, declare c = 2"))).toEqual([missing]);
+    const value = `${row}:${column + 12}-${row}:${column + 15} \`...\` takes no value: it lets any property be added here. Write the property itself, as in \`key = value\`.`;
+    expect(problems(within("...: number = 0"))).toEqual([value]);
+    expect(problems(within("...:number=0, c = 2"))).toEqual([value.replace(/^\S+/, `${row}:${column + 10}-${row}:${column + 19}`)]);
+  });
+
+  test("in a block, and beside another field", () => {
+    expect(problems(define("stats {", "  hp: number", "  mp: number?, sp = 2", "}"))).toEqual([
+      unset("2:4-2:14", "hp", "number", "number"),
+      unset("3:4-3:15", "mp", "number?"),
+    ]);
+  });
+
+  test.each(["mp: number", "mp", "mp =", "declare mp: number", "store mp: number", '["mp"]: number', "mp: Pair<number>", "...:", "7", "?"])(
     "a value keeps its warning while the line below it is still being written: `%s`",
     (line) => {
       expect(problems(define('hp: number = "x"', line))).toContain(mismatch("1:15-1:18", "number", "string"));
@@ -285,7 +348,13 @@ describe("an annotation where a type does nothing (I-411)", () => {
       ignored("4:9-4:17", ": string"),
     ]);
     expect(reports.every(({ code, severity }) => code === "ignored-annotation" && severity === DiagnosticSeverity.Warning)).toBe(true);
+    const written = compile(source).diagnostics?.[MAIN]?.map(({ message }) => typeof message === "string" ? message : message.kind);
+    expect(written).toEqual(["markdown", "markdown", "markdown"]);
     expect(problems('define style {\n  color: string = "red"\n}\n')).toEqual([ignored("1:7-1:15", ": string")]);
+  });
+
+  test("a type with no value in a `style` is told of the value alone, once", () => {
+    expect(problems('define style.big {\n  color: "a" | "b"\n}\n')).toEqual(["1:2-1:18 Nothing is set here. Write `color = …`."]);
   });
 
   test("a type error warning needs an annotation: a `style` without one is quiet", () => {
@@ -431,10 +500,16 @@ describe("annotations are highlighted as types (I-411)", () => {
   const TYPE_NODES = new Set(["LuauPrimitiveType", "LuauTypeName"]);
   const TYPE_SCOPES = new Set(["support.type.primitive.luau", "entity.name.type.luau"]);
 
-  test("both parsers read every name in a definition's types, and no other word, as a type", async () => {
-    const source = readFileSync(FIXTURE, "utf8");
-    const define = source.slice(source.indexOf("define"));
-    const written = "string string Mood number string number Pair number string string number number number".split(" ");
+  const source = readFileSync(FIXTURE, "utf8");
+  test.each([
+    ["with a value", source.slice(source.indexOf("define")), "string string Mood number string number Pair number string string number number number"],
+    [
+      "with no value yet",
+      define("hp: number", "alt: Mood | string, on: (number) -> string", '["max hp"]: Pair<number>', "a: red.blue()", 'b: "red"', "c: { red, blue }", "stats { hp: string }"),
+      "number Mood string number string Pair number string",
+    ],
+  ])("both parsers read every name in a definition's types, and no other word, as a type: %s", async (_, define, names) => {
+    const written = names.split(" ");
     const parsed: string[] = [];
     parseSource(define).iterate({
       enter: (node) => {

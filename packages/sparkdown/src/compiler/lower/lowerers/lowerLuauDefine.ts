@@ -27,7 +27,6 @@ import {
   isDefineMethodCall,
   isDefineStatementStart,
 } from "../../syntax/defineSyntax";
-import { lastOpenNode } from "../../syntax/definitionAnnotations";
 import { findOwnDeclarationName, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
@@ -39,6 +38,7 @@ import {
   reportDefineStatement,
   reportStoryTextDirectives,
   reportUnreadLine,
+  reportAfterOpenMark,
   reportUnvaluedProperty,
 } from "../define/defineProperties";
 import {
@@ -93,7 +93,7 @@ function collectDefineMembers(
       openLine = null;
     } else if (child.name === OPEN_MARK) {
       if (openLine === ctx.lineNumber(child.from)) reportUnseparated(child, ctx);
-      child = lastOpenNode(child);
+      child = reportAfterOpenMark(child, ctx);
       openLine = fieldEndLine(child.from, child.to, ctx);
       child = child.nextSibling;
       continue;
@@ -121,6 +121,7 @@ function readDefineProperty(
   ctx: LowerContext,
   structureErrors: InkDiagnostic[],
 ): { property: DefineProperty | null; end: number | null } {
+  if (reports && reportUnvaluedProperty(child, ctx)) return { property: null, end: null };
   const valuesOf = propertyValuesOf(child, ctx);
   const readEnd = reports ? reportDefineProperty(child, ctx, structureErrors, valuesOf) : null;
   const property = hasName ? readPropertyDefinition(child, ctx, readEnd !== null, valuesOf) : null;
@@ -160,8 +161,7 @@ function collectDefineMethodOrStatement(
   if (isDefineStatementStart(child, (pos) => ctx.lineNumber(pos))) {
     return reportDefineStatement(child, ctx, structureErrors);
   }
-  const unvaluedTo = reportUnvaluedProperty(child, ctx);
-  return unvaluedTo === null ? reportUnreadLine(child, contentTo, ctx) : skipSiblingThrough(child, unvaluedTo);
+  return reportUnreadLine(child, contentTo, ctx);
 }
 
 function buildDefineEntries(

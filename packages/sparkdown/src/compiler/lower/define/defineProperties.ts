@@ -13,7 +13,8 @@ import {
   lastOpenNode,
   propertyAnnotation,
   untypedDefinitionKind,
-  unvaluedProperty,
+  openMissingType,
+  unvaluedAnnotation,
   withBlankSpan,
 } from "../../syntax/definitionAnnotations";
 import {
@@ -33,7 +34,7 @@ import { containerValueNodes, isSyntaxTrivia as isTrivia, lineTextSpan } from ".
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { checkerReadsOnTo } from "../../typecheck/bridge/LuauUnitNodes";
 import { luauStatementErrors, type LuauStatementError } from "../../typecheck/bridge/luauStatementError";
-import { nextLuauToken } from "../../typecheck/bridge/readLuauAst";
+import { nextLuauToken, readLuauTrivia } from "../../typecheck/bridge/readLuauAst";
 import { IGNORED_STATEMENT_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { asOneValue, lowerExpression } from "../expression/lowerExpression";
@@ -94,36 +95,54 @@ export function reportStoryTextDirectives(node: SyntaxNode, ctx: LowerContext): 
   }
 }
 
-const WORDS_BEFORE_KEY: ReadonlySet<string> = new Set(["declare", "read", "write"]);
-
 function takesTypes(node: SyntaxNode, ctx: LowerContext): boolean {
   let define: SyntaxNode | null = node;
   while (define && define.name !== "LuauDefine") define = define.parent;
   return !define || untypedDefinitionKind(define, (from, to) => ctx.read(from, to)) === null;
 }
 
-export function reportUnvaluedProperty(start: SyntaxNode, ctx: LowerContext): number | null {
-  const read = (from: number, to: number) => ctx.read(from, to);
-  let named: SyntaxNode | null = start;
-  if (WORDS_BEFORE_KEY.has(read(start.from, start.to))) {
-    do named = named.nextSibling;
-    while (named && named.name !== "Newline" && isTrivia(named));
-  }
-  const property = named && unvaluedProperty(named, read);
-  if (!property) return null;
-  const key = read(start.from, property.keyTo).trimStart();
-  const withType = `${key}: ${read(property.type.from, property.type.to)} = …`;
-  const word = property.word && read(property.word.from, property.word.to);
-  const withValue = `${key} = ${word ?? "…"}`;
+function loneType(annotation: SyntaxNode, ctx: LowerContext): { text: string; to: number; word: string | null } {
+  const secondColon = getDescendent("LuauTypeStrayColon", annotation);
+  const written = ctx.read(annotation.from, secondColon?.from ?? annotation.to);
+  const [colon, ...type] = readLuauTrivia(written, 0, written.length).tokens;
+  const to = type.at(-1)?.to ?? colon?.to ?? written.length;
+  return {
+    text: written.slice(type[0]?.from ?? to, to),
+    to: annotation.from + to,
+    word: type.length === 1 && !secondColon ? type[0]!.text : null,
+  };
+}
+
+export function reportUnvaluedProperty(property: SyntaxNode, ctx: LowerContext): boolean {
+  const annotation = unvaluedAnnotation(property);
+  if (!annotation) return false;
+  const before = ctx.read(property.from, annotation.from);
+  const type = loneType(annotation, ctx);
+  const key = before.trim();
+  const withType = `${key}: ${type.text} = …`;
+  const withValue = `${key} = ${type.word ?? "…"}`;
   let advice = `Write \`${withType}\`.`;
-  if (!takesTypes(start, ctx)) advice = `Write \`${withValue}\`.`;
-  else if (word) advice = `Write \`${withType}\` to give it a value, or \`${withValue}\` if \`${word}\` is the value.`;
+  if (!takesTypes(property, ctx)) advice = `Write \`${withValue}\`.`;
+  else if (type.word) advice = `Write \`${withType}\` to give it a value, or \`${withValue}\` if \`${type.word}\` is the value.`;
   ctx.diagnostics?.push({
     message: `Nothing is set here. ${advice}`,
     severity: ErrorType.Error,
-    source: makeSource(property.keyTo - key.length, property.to, ctx),
+    source: makeSource(property.from + before.length - before.trimStart().length, type.to, ctx),
   });
-  return property.to;
+  return true;
+}
+
+export function reportAfterOpenMark(mark: SyntaxNode, ctx: LowerContext): SyntaxNode {
+  const report = (message: string, from: number, to: number) =>
+    ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, to, ctx) });
+  const last = lastOpenNode(mark);
+  const missing = openMissingType(mark);
+  if (missing) report("Expected a type after `...:`, as in `...: number`.", mark.from, missing.to);
+  const after = last === mark ? null : lineTextSpan(last.to, mark.parent?.to ?? last.to, ctx);
+  if (!after || ctx.lineNumber(after.from) !== ctx.lineNumber(last.from)) return last;
+  if (nextLuauToken(0, after.text)?.text !== "=") return last;
+  report("`...` takes no value: it lets any property be added here. Write the property itself, as in `key = value`.", after.from, after.to);
+  return skipSiblingThrough(last, after.to);
 }
 
 export function reportDefineStatement(
@@ -135,8 +154,6 @@ export function reportDefineStatement(
   let last = defineStatementLast(start, whole);
   const read = (from: number, to: number) => ctx.read(from, to);
   if (!readsDefineStatement(start, read)) return last;
-  const unvaluedTo = reportUnvaluedProperty(start, ctx);
-  if (unvaluedTo !== null) return skipSiblingThrough(start, unvaluedTo);
   const lineOf = (pos: number) => ctx.lineNumber(pos);
   let errors: LuauStatementError[];
   for (;;) {
@@ -408,10 +425,15 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
       openLine = null;
     } else if (child.name === OPEN_MARK) {
       startEntry(child);
-      child = lastOpenNode(child);
+      child = reportAfterOpenMark(child, ctx);
       openLine = fieldEndLine(child.from, child.to, ctx);
     } else if (child.name === "LuauPropertyDefinition") {
       startEntry(child);
+      if (reportUnvaluedProperty(child, ctx)) {
+        openLine = fieldEndLine(child.from, child.to, ctx);
+        child = child.nextSibling;
+        continue;
+      }
       const valuesOf = propertyValuesOf(child, ctx);
       const readEnd = reportDefineProperty(child, ctx, [], valuesOf);
       const prop = readPropertyDefinition(child, ctx, readEnd !== null, valuesOf);
@@ -438,11 +460,6 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
       openLine = ctx.lineNumber(child.to);
     } else if (!isTrivia(child)) {
       startEntry(child);
-      const unvaluedTo = reportUnvaluedProperty(child, ctx);
-      if (unvaluedTo !== null) {
-        child = skipThrough(child, unvaluedTo).nextSibling;
-        continue;
-      }
       const candidates: SyntaxNode[] = [];
       for (let next: SyntaxNode | null = child; next; next = next.nextSibling) {
         if (VALUE_ENDS.has(next.name) || next.name === "LuauPropertyDefinition" || next.name === "Newline") {

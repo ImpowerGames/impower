@@ -1,3 +1,4 @@
+import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
 import { definitionAnnotations, untypedDefinitionKind } from "../../syntax/definitionAnnotations";
 import { DiagnosticSeverity, IGNORED_ANNOTATION_CODE } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule } from "../contracts";
@@ -17,7 +18,9 @@ export const IGNORED_ANNOTATIONS: LocalSyntaxRule = {
         to: from + written.trim().length,
         code: IGNORED_ANNOTATION_CODE,
         severity: DiagnosticSeverity.Warning,
-        message: `A type does nothing in a ${kind}, because any property can be added to it. Remove \`${written.trim()}\`.`,
+        message: diagnosticMarkup(
+          `A type does nothing in a ${kind}, because any property can be added to it. Remove \`${written.trim()}\`.`,
+        ),
       };
     });
   },

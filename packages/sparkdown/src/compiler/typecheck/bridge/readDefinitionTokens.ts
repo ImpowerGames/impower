@@ -10,14 +10,16 @@ import {
   propertyAnnotation,
   propertyBlock,
   untypedDefinitionKind,
+  unvaluedAnnotation,
 } from "../../syntax/definitionAnnotations";
 import { containerValueNodes } from "../../syntax/luauTreeHelpers";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import { LuauTokenizer } from "./LuauTokenizer";
 import { appendAll, isNeutral, type LineIndex } from "./luauLexUtils";
 import type { LuauDocumentCache } from "./luauDocumentCache";
 import { readLuauExpression } from "./readLuauAst";
 
-const VALUE_ENDS: ReadonlySet<string> = new Set([
+const VALUE_ENDS: ReadonlySet<string> = nodeNameSet([
   "LuauDefineOpenMark",
   "LuauDefineOpenType",
   "LuauDefineBlock",
@@ -72,6 +74,7 @@ class DefinitionTokens {
   }
 
   private property(property: SyntaxNodeLike, openType: SyntaxNodeLike | null): void {
+    if (unvaluedAnnotation(property)) return;
     const block = propertyBlock(property);
     const own = propertyAnnotation(property);
     const annotation = own ?? openType;

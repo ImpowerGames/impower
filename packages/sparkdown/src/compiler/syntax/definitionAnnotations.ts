@@ -2,15 +2,13 @@ import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-gramm
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findChildByName } from "./cstTraversal";
 import { defineHeader, defineKindNode, defineMemberContent, OWN_KEYWORD_KINDS } from "./defineSyntax";
-import { isSyntaxTrivia } from "./luauTreeHelpers";
+import { nodeNameSet } from "./ruleNames";
 
 const ANNOTATION = "LuauTypeAnnotationOperation";
 
-const KEY_HOLDERS: ReadonlySet<string> = new Set(["LuauVariableAssignment", "LuauVariableAssignment_content"]);
+const KEY_HOLDERS: ReadonlySet<string> = nodeNameSet(["LuauVariableAssignment", "LuauVariableAssignment_content"]);
 
 const DEFINE_OPEN_TYPE = "LuauDefineOpenType";
-
-const FIELD_ENDS: ReadonlySet<string> = new Set(["Newline", "LuauCommaSeparator", "LuauSemicolonSeparator"]);
 
 export const propertyAnnotation = ((property: LinkedNode): LinkedNode | null => {
   let content = findChildByName(property, "LuauPropertyDefinition_content");
@@ -61,7 +59,7 @@ export function definitionAnnotations<N extends SyntaxNodeLike>(define: N): Node
         readLevel(blockLevel(child));
       } else if (child.name === "LuauPropertyDefinition") {
         const annotation = propertyAnnotation(child);
-        if (annotation) found.push(annotation);
+        if (annotation && !unvaluedAnnotation(child)) found.push(annotation);
         const block = propertyBlock(child);
         if (block) readLevel(blockLevel(block));
       }
@@ -71,53 +69,13 @@ export function definitionAnnotations<N extends SyntaxNodeLike>(define: N): Node
   return found as NodeOf<N>[];
 }
 
-export interface UnvaluedProperty {
-  keyTo: number;
-  type: { from: number; to: number };
-  word: { from: number; to: number } | null;
-  to: number;
-}
+export const unvaluedAnnotation = ((property: LinkedNode): LinkedNode | null => {
+  const annotation = property.name === "LuauPropertyDefinition" ? propertyAnnotation(property) : null;
+  return annotation && !propertyBlock(property) && !getDescendent("LuauAssignmentOperation", property) ? annotation : null;
+}) as <N extends SyntaxNodeLike>(property: N) => NodeOf<N> | null;
 
-function unvaluedPath(start: SyntaxNodeLike, read: (from: number, to: number) => string): UnvaluedProperty | null {
-  const content = findChildByName(start, "LuauAccessPath_content");
-  const parts: SyntaxNodeLike[] = [];
-  for (let part = content?.firstChild ?? null; part; part = part.nextSibling) {
-    if (part.name === "LuauAccessPart") parts.push(part);
-  }
-  const [name, accessor, ...rest] = parts;
-  if (name?.firstChild?.name !== "LuauVariable" || accessor?.firstChild?.name !== "LuauMethodNameAccessor" || rest.length > 0) return null;
-  const word = getDescendent("LuauFunctionName", accessor as LinkedNode);
-  if (!word) return null;
-  let to = word.to;
-  let next: SyntaxNodeLike | null = start.nextSibling;
-  if (next?.name === "LuauUnreadCharacter" && next.from === to && read(next.from, next.to) === "?") {
-    to = next.to;
-    next = next.nextSibling;
-  }
-  while (next && next.name !== "Newline" && isSyntaxTrivia(next)) next = next.nextSibling;
-  if (next && !FIELD_ENDS.has(next.name)) return null;
-  return { keyTo: name.to, type: { from: word.from, to }, word, to };
-}
-
-function unvaluedDeclaration(start: SyntaxNodeLike, read: (from: number, to: number) => string): UnvaluedProperty | null {
-  const linked = start as LinkedNode;
-  const key = getDescendent("LuauVariableName", linked);
-  if (!key || !getDescendent("LuauScopeModifier", linked) || getDescendent("LuauAssignmentOperation", linked)) return null;
-  const written = getDescendent("LuauTypeLiteral", linked);
-  if (!written) return null;
-  const to = written.from + read(written.from, written.to).trimEnd().length;
-  const name = getDescendent(["LuauPrimitiveType", "LuauTypeName"], written);
-  const isName = name?.from === written.from && name.to === to;
-  return { keyTo: key.to, type: { from: written.from, to }, word: isName ? name : null, to };
-}
-
-export function unvaluedProperty(
-  start: SyntaxNodeLike,
-  read: (from: number, to: number) => string,
-): UnvaluedProperty | null {
-  if (start.name === "LuauAccessPath") return unvaluedPath(start, read);
-  return start.name === "LuauVariableDefinition" ? unvaluedDeclaration(start, read) : null;
-}
+export const openMissingType = ((mark: LinkedNode): LinkedNode | null =>
+  getDescendent("LuauDefineOpenMissingType", lastOpenNode(mark)) ?? null) as <N extends SyntaxNodeLike>(mark: N) => NodeOf<N> | null;
 
 export function untypedDefinitionKind(
   define: SyntaxNodeLike,

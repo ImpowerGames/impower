@@ -18,7 +18,7 @@ const DECLARE_DOCUMENTATION =
   "Adds a property the type does not have, on purpose. The property is then known in this definition and in every definition built on it.\n\n```sparkdown\ndefine character.villain {\n  declare lair = \"Volcano\"\n}\n```\n\nTo let any property be added, write `...` as an entry of its own.";
 
 const OPEN_DOCUMENTATION =
-  "Lets any property be added at this level, in this definition and in every definition built on it. Inside a block, it opens that block alone.\n\n```sparkdown\ndefine gadget {\n  contacts {\n    ...\n  }\n}\n```";
+  "Lets any property be added at this level, in this definition and in every definition built on it. Inside a block, it opens that block alone.\n\n```sparkdown\ndefine gadget {\n  contacts {\n    ...\n  }\n}\n```\n\nTo say what each property holds, write a type after it: `...: number`.";
 
 const MARK_DOCUMENTATION: ReadonlyMap<string, string> = new Map<SparkdownNodeName, string>([
   ["LuauDeclareModifier", DECLARE_DOCUMENTATION],

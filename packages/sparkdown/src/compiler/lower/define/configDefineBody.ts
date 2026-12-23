@@ -54,6 +54,7 @@ import {
   readPropertyKeyAndValue,
   reportDefineProperty,
   reportDefineStatement,
+  reportAfterOpenMark,
   reportUnvaluedProperty,
 } from "./defineProperties";
 import {
@@ -111,7 +112,8 @@ interface ConfigBodyReports<N extends SyntaxNodeLike> {
   unclosed(block: N): void;
   reading(errors: readonly LuauSyntaxError[], node: N): void;
   statement(node: N): N;
-  unvalued(node: N): number | null;
+  unvalued(node: N): boolean;
+  open(mark: N): SyntaxNodeLike;
   property(node: N): ReportedProperty;
   lower(run: (ctx: LowerContext, dropped: Set<ConfigField>) => void): void;
 }
@@ -143,6 +145,7 @@ const recordingReports = (
   statement: (node) =>
     reportDefineStatement(node, ctx, structureErrors, node.name === "LuauMethodDefinition"),
   unvalued: (node) => reportUnvaluedProperty(node, ctx),
+  open: (mark) => reportAfterOpenMark(mark, ctx),
   property: (node) => {
     const valuesOf = propertyValuesOf(node, ctx);
     const readEnd = reportDefineProperty(node, ctx, structureErrors, valuesOf);
@@ -321,8 +324,6 @@ function readTopLevelExtraMember<N extends SyntaxNodeLike>(
   ) {
     return reports.statement(child as N);
   }
-  const unvaluedTo = reports?.unvalued(child as N) ?? null;
-  if (unvaluedTo !== null) return skipSiblingThrough(child, unvaluedTo);
   if (!reader.storesValues && !UNREAD_TOKENS.has(child.name) && child.name !== "LuauStrayCloser") {
     const line = lineTextSpan(child.from, contentTo, ctx);
     if (line) {
@@ -348,10 +349,6 @@ function readNestedListItem<N extends SyntaxNodeLike>(
   }
   if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
     reports?.unseparated(child as N);
-  }
-  const unvaluedTo = reports?.unvalued(child as N) ?? null;
-  if (unvaluedTo !== null) {
-    return { next: skipSiblingThrough(child, unvaluedTo).nextSibling, openLine: ctx.lineNumber(unvaluedTo) };
   }
   const candidates: SyntaxNodeLike[] = [];
   for (let next: SyntaxNodeLike | null = child; next; next = next.nextSibling) {
@@ -379,6 +376,15 @@ function readNestedListItem<N extends SyntaxNodeLike>(
   return { next: last.nextSibling, openLine: ctx.lineNumber(last.to) };
 }
 
+function readOpenMark<N extends SyntaxNodeLike>(
+  { ctx, reports }: ConfigBodyReaderState<N>,
+  mark: SyntaxNodeLike,
+  openLine: number | null,
+): SyntaxNodeLike {
+  if (openLine !== null && openLine === ctx.lineNumber(mark.from)) reports?.unseparated(mark as N);
+  return reports?.open(mark as N) ?? lastOpenNode(mark);
+}
+
 function readConfigMembers<N extends SyntaxNodeLike>(
   reader: ConfigBodyReaderState<N>,
   content: SyntaxNodeLike | null,
@@ -392,10 +398,7 @@ function readConfigMembers<N extends SyntaxNodeLike>(
     if (BLOCK_SEPARATORS.has(child.name)) {
       openLine = null;
     } else if (child.name === OPEN_MARK) {
-      if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
-        reports?.unseparated(child as N);
-      }
-      child = lastOpenNode(child);
+      child = readOpenMark(reader, child, openLine);
       openLine = fieldEndLine(child.from, child.to, ctx);
     } else if (child.name === "LuauPropertyDefinition") {
       if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
@@ -514,6 +517,7 @@ function readConfigProperty<N extends SyntaxNodeLike>(
   fields: ConfigField[],
 ): number | null {
   const { ctx, reports } = reader;
+  if (reports?.unvalued(propNode as N)) return propNode.to;
   const { scope, access } = modifiersOf(propNode, ctx);
   const modifier = [scope, access].find((word) => STORED_MODIFIERS.has(word));
   if (modifier && !reader.storesValues) {
