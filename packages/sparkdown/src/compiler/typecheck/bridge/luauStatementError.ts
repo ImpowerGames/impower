@@ -83,7 +83,7 @@ export function luauStatementErrors(
   document: (() => string) | undefined = undefined,
   cache?: LuauDocumentCache,
   options: ReadOptions = {},
-): { errors: LuauStatementError[]; to: number } {
+): { errors: LuauStatementError[]; to: number; holdsStatement: boolean } {
   const docCache = cache ?? new LuauDocumentCache();
   const documentText = resolveDocumentText(node, read, document);
   let lineEnd = endOfLine(Math.max(from, nodeEnd - 1), read);
@@ -109,11 +109,14 @@ export function luauStatementErrors(
       continue;
     }
     let end = nodeEnd;
+    let holdsStatement = false;
     for (const statement of result.root.body) {
       const span = locate({ message: "", location: statement.location }, documentText, docCache);
-      if (span.from < nodeEnd) end = Math.max(end, span.to);
+      if (span.from >= nodeEnd) continue;
+      holdsStatement = true;
+      end = Math.max(end, span.to);
     }
-    return { errors: collected, to: end };
+    return { errors: collected, to: end, holdsStatement };
   }
 }
 
