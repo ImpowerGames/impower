@@ -86,6 +86,13 @@ describe("the standard library's members (I-573)", () => {
     expect(labelsAt(inMain("print.@1"))).toEqual([]);
   });
 
+  test("deprecated functions are listed after the others", () => {
+    const { items } = complete(inMain("table.@1"));
+    const firstDeprecated = items.findIndex((item) => item.tags);
+    expect(firstDeprecated).toBeGreaterThan(0);
+    expect(items.slice(firstDeprecated).every((item) => item.tags)).toBe(true);
+  });
+
   test("a deprecated function is marked", () => {
     const { items } = complete(inMain("math.@1"));
     const item = (label: string) => items.find((each) => each.label === label);

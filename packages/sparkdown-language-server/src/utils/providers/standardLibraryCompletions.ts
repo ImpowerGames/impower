@@ -4,7 +4,7 @@ import {
   STDLIB_SIGNATURES,
   lookupStdLibDeprecation,
 } from "@impower/sparkdown/src/program/stdlib/StdLibSignatures";
-import { CompletionItemKind, CompletionItemTag, type CompletionItem } from "vscode-languageserver";
+import { CompletionItemKind, CompletionItemTag, MarkupKind, type CompletionItem } from "vscode-languageserver";
 
 const GLOBALS = "";
 
@@ -34,7 +34,7 @@ const addPath = (path: string, kind: CompletionItemKind, description: string) =>
     label: name,
     labelDetails: { description },
     kind,
-    ...(deprecated && { tags: [CompletionItemTag.Deprecated], documentation: deprecated }),
+    ...(deprecated && { tags: [CompletionItemTag.Deprecated], documentation: { kind: MarkupKind.Markdown, value: deprecated } }),
   });
 };
 
@@ -43,9 +43,14 @@ for (const path of [...STDLIB_SIGNATURES.keys(), ...STDLIB_ALIAS_NAMES]) {
 }
 for (const path of STDLIB_CONSTANT_NAMES) addPath(path, CompletionItemKind.Constant, "constant");
 
-export const standardLibraryGlobals = (): CompletionItem[] => [...libraries.get(GLOBALS)!.values()];
+const deprecatedLast = (items: CompletionItem[]) => [
+  ...items.filter(({ tags }) => !tags),
+  ...items.filter(({ tags }) => tags),
+];
+
+const itemsOf = (library: string) => deprecatedLast([...(libraries.get(library)?.values() ?? [])]);
+
+export const standardLibraryGlobals = (): CompletionItem[] => itemsOf(GLOBALS);
 
 export const standardLibraryMembers = (library: string, operator: "." | ":"): CompletionItem[] =>
-  [...(libraries.get(library)?.values() ?? [])].filter(
-    ({ kind }) => operator === "." || kind === CompletionItemKind.Function,
-  );
+  itemsOf(library).filter(({ kind }) => operator === "." || kind === CompletionItemKind.Function);
