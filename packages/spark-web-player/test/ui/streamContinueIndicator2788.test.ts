@@ -136,7 +136,7 @@ describe("the continue indicator in a stream entry (#2788)", () => {
     await show(h);
     const second = await show(h);
     await second.type();
-    (h.game as unknown as { endStory(kind: string): void }).endStory("fin");
+    (h.game as unknown as { _beats: { endStory(kind: string): void } })._beats.endStory("fin");
     await flushMicrotasks(30);
     const displays = (harness: DOMHarness) =>
       [

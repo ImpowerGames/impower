@@ -78,7 +78,7 @@ describe("the schema of the debug, search, write tracking and reactive steps", (
     for (const record of [
       DECISION,
       { op: "run", stop: { kind: "breakpoint" }, ...RUN_FIELDS, breaks: [{ kind: "address", address: "main.sd:2:3" }, { kind: "write", watch: 0 }] },
-      { op: "run", stop: { kind: "chose", site: "start", caption: null, choices: [], index: 0 }, ...RUN_FIELDS, executed: ["main.sd:2:3"], beatAddresses: [] },
+      { op: "run", stop: { kind: "chose", site: "start", caption: null, choices: [], index: 0 }, ...RUN_FIELDS, executed: ["main.sd:2:3"], instructionStarts: { executed: [0], diagnostics: [0] }, beatAddresses: [] },
       { op: "setWatches" },
       { op: "threads", threads: [{ current: true }] },
       { op: "frames", frames: [{ kind: "function", name: "hurt", scope: "hurt", address: "main.sd:2:3" }] },
@@ -293,6 +293,9 @@ describe("reading a case with debug, search and reactive steps", () => {
     );
     expect(() => parseCase(REF, filesOf([{ op: "createVm" }, run({})], [CREATED, record({ executed: [] })]))).toThrow(
       "Record 2 of debugger/a-case holds executed, which a run record holds exactly when its step asks for it.",
+    );
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }, run({ recordExecuted: true })], [CREATED, record({ executed: [] })]))).toThrow(
+      "Record 2 of debugger/a-case lacks instructionStarts, which a run record holds exactly when its step asks for it.",
     );
   });
 

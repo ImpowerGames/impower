@@ -939,7 +939,7 @@ const after = (p: Player) => {
     answers: sent
       .filter((m) => m?.result && typeof m.result === "object" && "displayed" in m.result)
       .map((m) => m.result),
-    targetWrote: (p.game as any)._routeTargetWrote as boolean | undefined,
+    targetWrote: (p.game as any)._planner.routeTargetWrote as boolean | undefined,
     treePure: (p.game.module.ui as any)._tree?.pure as boolean | undefined,
   };
   p.watched.reset();

@@ -376,6 +376,9 @@ define animation.fade {
 - Pick one form per block. Mixing position headers with bare `{ … }` entries,
   repeating a position, or writing a position outside `0%` to `100%` is
   reported as an error.
+- A `keyframes` block holds only its keyframes. A field written beside them,
+  such as `easing = "ease-in"`, is ignored and reported as a warning: write it
+  in `timing`, or inside the keyframe it belongs to.
 
 To make a layered portrait move between its drawn states, such as a blink, write a `morph` rather than an animation: see [Portrait Morphs](./PortraitMorphs.md).
 
