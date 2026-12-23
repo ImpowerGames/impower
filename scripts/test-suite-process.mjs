@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { processExists, processIdentity, windowsRunningIdentities } from "./reviewer-slots.mjs";
+import { isProcessId, processExists, processIdentity, windowsRunningIdentities } from "./reviewer-slots.mjs";
 import { readTreeProof, readRecordedTreeProof, readWindowsJobRecovery, assertAttemptBinding, confirmedNoHelper } from "./test-suite-child.mjs";
 
 export { processIdentity };
@@ -620,7 +620,7 @@ const memoized = identify => {
 const renewalMs = 60_000;
 const rememberedMs = 70_000;
 const isWithin = (ms, at) => performance.now() - at < ms;
-const nameOf = ({ pid, start }) => `${pid} ${start}`;
+const nameOf = ({ pid, start }) => JSON.stringify([pid, start]);
 export function rememberingIdentity({ identify = currentIdentity, findRunning = windowsRunningIdentities, exists = processExists } = {}) {
   const running = new Map(), asked = new Map();
   const recall = recorded => {
@@ -650,7 +650,7 @@ export function rememberingIdentity({ identify = currentIdentity, findRunning = 
   lookup.recall = recall;
   lookup.ask = ask;
   lookup.presume = (pid, recorded) => {
-    if (pid === process.pid || !validIdentity(recorded)) return identify(pid);
+    if (pid === process.pid || !validIdentity(recorded) || !isProcessId(pid)) return identify(pid);
     return asked.get(nameOf(recorded))?.ended || !exists(pid) ? null : recorded;
   };
   lookup.confirm = recorded => {

@@ -32,6 +32,7 @@ function fullPool(name, firstPid) {
 }
 
 function lookUp(machine, pid) {
+  if (!Number.isSafeInteger(pid) || pid < 1) throw new Error("Invalid process ID");
   if (machine.get(pid) === "unknown") throw Object.assign(new Error("Process start identity unavailable"), { startUnreadable: true });
   return machine.has(pid) ? { pid, start: machine.get(pid) } : null;
 }
@@ -547,7 +548,7 @@ test("a release looks up a run that has held the guard for 1.5 of the release's 
 });
 
 test("a release leaves a guard in place whose owner no process can be", async () => {
-  for (const pid of [-4, "4052001", true]) {
+  for (const pid of [-4, "4052001", true, ...(process.platform === "win32" ? [0x80000000] : [])]) {
     const root = store(`guard-of-${pid}`), guard = path.join(root, "guard.json"), owner = { pid, start: "639335993000052001" };
     const { identify } = remembering(new Map(), { exists: value => value === own.pid, identify: value => value === own.pid ? own : processIdentity(value) });
     const holder = acquire("holder", { ...options(root), identify });
@@ -556,6 +557,46 @@ test("a release leaves a guard in place whose owner no process can be", async ()
     assert.deepEqual(read(guard).owner, owner);
     fs.unlinkSync(guard);
     holder.release();
+  }
+});
+
+test("a damaged record costs the run it names nothing and ends as a lookup of its own would end it", async () => {
+  const damages = {
+    "a start time in a list": ({ pid, start }) => ({ pid, start: [start] }),
+    "a start time as a number": ({ pid, start }) => ({ pid, start: Number(start) }),
+    "a pid as text": ({ pid, start }) => ({ pid: String(pid), start }),
+  };
+  const places = {
+    "a guard": (root, owner) => fs.writeFileSync(path.join(root, "guard.json"), JSON.stringify({ owner })),
+    "a claim": (root, owner) => {
+      fs.writeFileSync(path.join(root, "guard.json"), JSON.stringify({ owner: { pid: 4053999, start: "639335993000053999" } }));
+      fs.writeFileSync(path.join(root, "guard-recovery.json"), JSON.stringify({ owner }));
+    },
+    "a waiting row": (root, owner) => wait(root, "damaged", owner),
+  };
+  let cases = 0;
+  for (const [damage, spoil] of Object.entries(damages)) for (const [place, put] of Object.entries(places)) for (const running of [true, false]) {
+    const owner = { pid: 4053001 + cases++, start: "639335993000053000" }, machine = new Map([[owner.pid, running ? owner.start : anotherStart]]), outcomes = [];
+    for (const identify of [pid => pid === own.pid ? own : lookUp(machine, pid), remembering(machine).identify]) {
+      const [full, releasing] = ["full", "releasing"].map(name => store(`damaged-${cases}-${outcomes.length}-${name}`)), base = { identify, guardWaitMs: 200 }, reasons = [];
+      const files = root => fs.readdirSync(root).map(name => name.replace(/^(recovered-(?:guard|claim))-.+/, "$1")).sort();
+      hold(full, 1, owner);
+      identify(owner.pid, owner);
+      put(full, spoil(owner));
+      const holder = acquire("holder", { ...options(releasing), ...base });
+      put(releasing, spoil(owner));
+      outcomes.push(await withReservationClock(async () => {
+        const began = Date.now();
+        let released = true;
+        try { holder.release(); } catch (error) { if (!error.guardHeld) throw error;released = false; }
+        const took = Date.now() - began;
+        const reservation = await acquireWaiting("next run", { ...options(full), ...base, slots: 1, waitMs: 4000, onWait: row => reasons.push(row.waiting) })
+          .catch(error => { if (!reasons.length) throw error; });
+        return { released, took, releasing: files(releasing), admitted: !!reservation, reasons, full: files(full) };
+      }));
+      if (running) assert.equal(read(slotFile(full, 1)).token, "run-1", `${damage}, ${place}`);
+    }
+    assert.deepEqual(outcomes[1], outcomes[0], `${damage}, ${place}, ${running ? "running" : "ended"}`);
   }
 });
 

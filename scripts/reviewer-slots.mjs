@@ -21,8 +21,10 @@ export function windowsProcessIdentity(pid, lookup = `Get-Process -Id ${pid} -Er
 }
 
 const largestWindowsPid = 0x7fffffff;
+export const isProcessId = (pid) => Number.isSafeInteger(pid) && pid > 0 && (process.platform !== "win32" || pid <= largestWindowsPid);
+
 export function windowsRunningIdentities(identities) {
-  const possible = identities.filter(value => validIdentity(value) && value.pid <= largestWindowsPid);
+  const possible = identities.filter(value => validIdentity(value) && isProcessId(value.pid));
   if (!possible.length) return [];
   const script = `$ErrorActionPreference='Stop'; $rows=@(Get-Process -Id ${possible.map(({pid}) => pid).join(",")} -ErrorAction SilentlyContinue | ForEach-Object { $s=$_.StartTime; if($null -ne $s){ "$($_.Id) $($s.ToUniversalTime().Ticks)" } }); $rows`;
   const rows = powershell(script).split(/\r?\n/);
@@ -35,7 +37,7 @@ export function processExists(pid) {
 }
 
 export function processIdentity(pid) {
-  if (!Number.isSafeInteger(pid) || pid < 1) throw new Error("Invalid process ID");
+  if (!isProcessId(pid)) throw new Error("Invalid process ID");
   if (process.platform === "linux") {
     let stat;
     try {
@@ -47,10 +49,7 @@ export function processIdentity(pid) {
     if(!boot || !/^\d+$/.test(fields[19]??""))throw new Error("Process start identity unavailable");
     return { pid, start: boot + ":" + fields[19] };
   }
-  if (process.platform === "win32") {
-    if (pid > largestWindowsPid) throw new Error("Invalid process ID");
-    return processExists(pid) ? windowsProcessIdentity(pid) : null;
-  }
+  if (process.platform === "win32") return processExists(pid) ? windowsProcessIdentity(pid) : null;
   throw new Error("Reviewer slots require Windows or Linux process identity support");
 }
 const same = (a,b) => a && b && a.pid === b.pid && a.start === b.start;

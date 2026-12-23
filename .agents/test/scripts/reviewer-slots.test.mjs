@@ -23,7 +23,7 @@ test('a pid that does not exist reads as absent without starting PowerShell, and
 
 test('one lookup returns the recorded processes that still run', windows, () => {
   const own = processIdentity(process.pid);
-  const recorded = [{pid: missingPid, start: own.start}, own, {pid: own.pid, start: `${own.start.slice(0, -1)}x`}, {pid: systemPid, start: own.start}];
+  const recorded = [{pid: missingPid, start: own.start}, own, {pid: own.pid, start: `${own.start.slice(0, -1)}x`}, {pid: systemPid, start: own.start}, {pid: own.pid, start: [own.start]}];
   assert.deepEqual(slots.windowsRunningIdentities(recorded), [own]);
   assert.deepEqual(slots.windowsRunningIdentities([{pid: missingPid, start: own.start}]), []);
 });
