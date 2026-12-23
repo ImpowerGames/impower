@@ -1,8 +1,10 @@
 import { setStructField } from "../../program/StructDefinition";
+import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { getContextEntry } from "../syntax/contextEntries";
-import { OWN_KEYWORD_KINDS } from "../syntax/defineSyntax";
+import { isConfigDefineKind, OWN_KEYWORD_KINDS } from "../syntax/defineSyntax";
 import type { DefinitionAmendment } from "../types/definitionTypes";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
+import { structTypeKeyword } from "../syntax/ruleNames";
 
 type Struct = Record<string, unknown>;
 type Definitions = { [type: string]: { [name: string]: any } };
@@ -40,9 +42,14 @@ function mergedAmendment(existing: Struct, { type, struct, variables }: Definiti
 function amendedEntry(existing: Struct, amendment: DefinitionAmendment): Struct {
   const { mode, type, struct } = amendment;
   if (mode === "override") return mergedAmendment(existing, amendment);
-  if (OWN_KEYWORD_KINDS.has(type) || existing["$extends"] === undefined) return struct;
+  if (OWN_KEYWORD_KINDS.has(structTypeKeyword(type)) || existing["$extends"] === undefined) return struct;
   return { $extends: existing["$extends"], ...struct };
 }
+
+export const takesAmendments = (definitions: Definitions, type: string): boolean =>
+  isConfigDefineKind(type) ||
+  OWN_KEYWORD_KINDS.has(structTypeKeyword(type)) ||
+  getContextEntry(definitions, type, KIND_DEFAULTS) !== undefined;
 
 type TargetAmendments = readonly [DefinitionAmendment, ...DefinitionAmendment[]];
 

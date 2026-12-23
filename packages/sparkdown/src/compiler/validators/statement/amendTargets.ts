@@ -21,7 +21,7 @@ export const AMEND_TARGET_CODE = "amend-target";
 export const AMEND_PARENT_CODE = "amend-parent";
 
 export const isDefinitionKind = (read: ProjectReadView, kind: string): boolean =>
-  read.has(kind, "$default") || isConfigDefineKind(kind);
+  kind !== VIEW_STRUCT_TYPE && (read.has(kind, "$default") || isConfigDefineKind(kind));
 
 export const amendsWholeKind = (node: NodeView): boolean =>
   amendKeywordNode(node)?.text().trim() === "override" && defineKindNode(node) === null;
@@ -59,8 +59,8 @@ function unknownKind(read: ProjectReadView, mode: string, kind: string, at: { fr
   return amendWarning(at, AMEND_TARGET_CODE, `\`${kind}\` is not a known kind of definition.${question}${forms}`, data);
 }
 
-function replacedKind(read: ProjectReadView, kind: string, at: { from: number; to: number }): Outcome {
-  if (!isDefinitionKind(read, kind)) return unknownKind(read, "replace", kind, at);
+function refusedKind(read: ProjectReadView, mode: string, kind: string, at: { from: number; to: number }): Outcome {
+  if (!isDefinitionKind(read, kind)) return unknownKind(read, mode, kind, at);
   return amendWarning(
     at,
     AMEND_HEADER_CODE,
@@ -91,7 +91,7 @@ export const AMEND_TARGETS: StatementValidator<NodeView> = {
     const mode = amendKeywordNode(node)?.text().trim();
     if (!mode) return [];
     const problem = amendHeaderProblem(node);
-    if (problem) return "replacedKind" in problem ? [replacedKind(read, problem.replacedKind, problem)] : [];
+    if (problem) return "refusedKind" in problem ? [refusedKind(read, mode, problem.refusedKind, problem)] : [];
     const keyword = ownKeywordNode(node) as NodeView | undefined;
     if (keyword) {
       const nameNode = getDescendent("LuauDefineName", node);

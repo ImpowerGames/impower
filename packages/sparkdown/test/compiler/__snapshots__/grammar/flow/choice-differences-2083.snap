@@ -339,7 +339,13 @@ sparkdown [0..417]
  │   │   │   │       │       │   │   │       │       └─ DivertPartName [158..162]: "next"
  │   │   │   │       │       │   │   │       └─ DivertPath_end 162
  │   │   │   │       │       │   │   └─ DivertTarget_end 162
- │   │   │   │       │       │   └─ DivertUnknown [162..165]: "] x"
+ │   │   │   │       │       │   └─ DivertBracketEnd [162..165]
+ │   │   │   │       │       │       ├─ DivertBracketEnd_c1 [162..163]
+ │   │   │   │       │       │       │   └─ DivertBracketClose [162..163]: "]"
+ │   │   │   │       │       │       ├─ DivertBracketEnd_c2 [163..164]
+ │   │   │   │       │       │       │   └─ Whitespace [163..164]: " "
+ │   │   │   │       │       │       └─ DivertBracketEnd_c3 [164..165]
+ │   │   │   │       │       │           └─ DivertUnknown [164..165]: "x"
  │   │   │   │       │       └─ Divert_end 165
  │   │   │   │       └─ ChoiceSuppression_end 165
  │   │   │   └─ Choice_end 165

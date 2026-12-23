@@ -143,6 +143,24 @@ describe("a header that cannot be used", () => {
     });
   });
 
+  test.each([
+    ["override view.main {", "view"],
+    ["replace view.main {", "view"],
+    ["replace view main {", "view"],
+    ["override view main {", "view"],
+    ["override view {", "view"],
+    ["replace view {", "view"],
+    ["override script.main {", "script"],
+    ["replace script.main {", "script"],
+  ])("%j names no kind and changes nothing", (header, kind) => {
+    const program = compile(`${header}\n  price = 9\n}`);
+    expect(errorsOf(program)).toEqual([]);
+    expect(warningsOf(program).map(([, message]) => message)).toEqual([
+      expect.stringContaining(`${kind}\` is not a known kind of definition.`),
+    ]);
+    expect(partsChangedBy(program, without).filter((part) => part !== "story")).toEqual([]);
+  });
+
   test("changes something when it can be used", () => {
     for (const [kind, { name, reads }] of Object.entries(BODIES)) {
       const target = TREES.has(kind) ? `replace ${kind} ${name}` : name.startsWith("$") ? `override ${kind}` : `override ${kind}.${name}`;

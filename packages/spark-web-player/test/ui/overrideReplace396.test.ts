@@ -53,7 +53,7 @@ describe("`override` in the player", () => {
 `);
     for (const { ui } of [context(h).config, compiled(h).config]) {
       expect(ui.screen_match_mode).toBe("expand");
-      expect(ui.views_element_name).toBe("views");
+      expect(ui.layouts_element_name).toBe("layouts");
       expect(ui.breakpoints.md).toBe(1152);
     }
   });

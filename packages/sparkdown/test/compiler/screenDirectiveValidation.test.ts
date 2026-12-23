@@ -64,7 +64,7 @@ describe("view lifecycle directive validation ([[open/close VIEW]])", () => {
 
   test("opening an undefined view warns about the view", () => {
     const diags = diagnosticsFor(VIEW + inStart("[[open ghost]]"));
-    expect(diags.some((m) => m.includes("Cannot find view"))).toBe(true);
+    expect(diags.some((m) => m.includes("Cannot find layout"))).toBe(true);
     expect(diags.some((m) => m.includes("Unrecognized"))).toBe(false);
   });
 
@@ -104,7 +104,7 @@ describe("screen navigation directive validation ([[navigate SCREEN to VIEW]])",
 
   test("navigating to an undefined view warns about the view", () => {
     const diags = diagnosticsFor(MENU + inStart("[[navigate menu to ghost]]"));
-    expect(diags.some((m) => m.includes("Cannot find view"))).toBe(true);
+    expect(diags.some((m) => m.includes("Cannot find layout"))).toBe(true);
   });
 
   test("an undefined screen warns about the screen", () => {
@@ -138,7 +138,7 @@ describe("view `in SCREEN` clause validation", () => {
   });
 });
 
-describe("[[clear VIEW]] (#1991)", () => {
+describe("[[clear LAYOUT]] (#1991)", () => {
   test("[[clear textstream]] produces no diagnostics", () => {
     expect(diagnosticsFor(inStart("[[clear textstream]]"))).toEqual([]);
   });
@@ -157,7 +157,7 @@ describe("[[open]] and [[close]] on a screen (I-2740)", () => {
 
   test("a name that is neither a view nor a screen still warns", () => {
     expect(diagnosticsFor(inStart("[[close textbax]]"))).toEqual([
-      expect.stringContaining("Cannot find view named `textbax`"),
+      expect.stringContaining("Cannot find layout named `textbax`"),
     ]);
   });
 });
@@ -165,7 +165,7 @@ describe("[[open]] and [[close]] on a screen (I-2740)", () => {
 describe("[[clear]] with no view (#1991)", () => {
   test("warns that clear names no view", () => {
     expect(diagnosticsFor(inStart("[[clear]]"))).toEqual([
-      "Incomplete `clear`: name the view to clear\n> e.g. `[[clear textstream]]`",
+      "Incomplete `clear`: name the layout to clear\n> e.g. `[[clear textstream]]`",
     ]);
   });
 });

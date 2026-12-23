@@ -18,6 +18,7 @@ import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { assignmentValues, propertyNameNode } from "../../syntax/declarations";
 import { defineMemberContent, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import { writtenKeys } from "../../syntax/inheritDefaults";
+import { structTypeKeyword } from "../../syntax/ruleNames";
 import type { AmendMode, DefinitionAmendment } from "../../types/definitionTypes";
 import type { LowerContext } from "../context";
 import type { CompiledBlock } from "../types";
@@ -100,7 +101,7 @@ export function amendmentBlock(
   const [type, structs] = Object.entries(context ?? {})[0] ?? [];
   const [name, struct] = Object.entries(structs ?? {})[0] ?? [];
   if (!type || !name || !struct) return rest;
-  if (OWN_KEYWORD_KINDS.has(type)) {
+  if (OWN_KEYWORD_KINDS.has(structTypeKeyword(type))) {
     return { ...rest, content: [], amendment: { record: { mode, type, name, struct, written: {} }, ...(sparkle ? { sparkle } : {}) } };
   }
   const { $extends: _ignoredParent, ...fields } = struct;

@@ -15,7 +15,7 @@ end
 `;
 
 const ARROW_STORY = `define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 define typewriter.action {

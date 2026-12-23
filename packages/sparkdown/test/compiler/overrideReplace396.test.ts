@@ -384,7 +384,7 @@ describe("what stays as it was", () => {
   screen_match_mode = "expand"
 }
 `)) {
-      expect(tables["config"]!["ui"]).toMatchObject({ screen_match_mode: "expand", views_element_name: "views" });
+      expect(tables["config"]!["ui"]).toMatchObject({ screen_match_mode: "expand", layouts_element_name: "layouts" });
     }
   });
 

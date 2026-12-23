@@ -328,7 +328,7 @@ describe("an include line", () => {
 });
 
 describe("declaration order", () => {
-  it("reports a view declared in two scripts, naming both", () => {
+  it("reports a layout declared in two scripts, naming both", () => {
     const UI = `${ROOT}scripts/ui.sd`;
     const program = compileProject({
       [MAIN]: lines("layout hud {", '  text "Main"', "}", "scene start", "  Main.", "end"),
@@ -375,7 +375,7 @@ describe("declaration order", () => {
     expect(JSON.stringify(program.context?.["component"]?.["badge"])).not.toContain("UI");
   });
 
-  it("keeps a view declared twice in one script as the later declaration, with no report", () => {
+  it("keeps a layout declared twice in one script as the later declaration, with no report", () => {
     const program = compileProject({
       [MAIN]: lines(
         "layout hud {",
@@ -450,7 +450,7 @@ describe("declaration order", () => {
       MAIN,
       hosts[host],
     );
-    const message = `View \`hud\` is declared in main.sd and in scripts/${file}. Declare it in one script.`;
+    const message = `Layout \`hud\` is declared in main.sd and in scripts/${file}. Declare it in one script.`;
     expect(reported(program, message)).toEqual([
       [MAIN, 0],
       [other, 0],

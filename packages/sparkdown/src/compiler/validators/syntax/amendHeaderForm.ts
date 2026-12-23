@@ -1,4 +1,4 @@
-import { type AmendRejection, amendRejection, type ReplacedKind } from "../../syntax/amendHeaders";
+import { type AmendRejection, amendRejection, type RefusedKind } from "../../syntax/amendHeaders";
 import { DECLARATION_PLACEMENT_CODE, DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule, NodeView, Outcome } from "../contracts";
 
@@ -17,7 +17,7 @@ export const amendWarning = (at: { from: number; to: number }, code: string, mes
   ...(data ? { data } : {}),
 });
 
-export const amendHeaderProblem = (node: NodeView): AmendRejection | ReplacedKind | undefined =>
+export const amendHeaderProblem = (node: NodeView): AmendRejection | RefusedKind | undefined =>
   node.inTree((declaration, text) => {
     const found = amendRejection(declaration, text);
     const by = node.from - declaration.from;
