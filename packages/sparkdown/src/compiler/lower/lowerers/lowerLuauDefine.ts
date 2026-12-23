@@ -57,6 +57,7 @@ import {
 import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
 import { placingValues } from "../expression/lowerExpression";
 import { rangeOf } from "../luau/luauAst";
+import { varargsIn } from "../luau/startupVarargs";
 import type { CompiledBlock } from "../types";
 import { validateDefineStructure } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
@@ -304,7 +305,10 @@ export function lowerLuauDefine(
 
   let structDef: StructDefinition | null = null;
   if (kindIdentifier) {
-    const propertyDefs = named.map((p) => new StructPropertyDefinition(new Identifier(p.name), p.expr));
+    const propertyDefs = named.map((p) => {
+      const readsVarargs = !!p.value && varargsIn(p.value.expr).length > 0;
+      return new StructPropertyDefinition(new Identifier(p.name), readsVarargs ? null : p.expr);
+    });
     structDef = new StructDefinition(propertyDefs);
     structDef.name = nameIdentifier;
     structDef.type = kindIdentifier;

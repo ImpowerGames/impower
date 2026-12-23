@@ -61,7 +61,7 @@ describe("editor help for the template element (#3206)", { timeout: 60000 }, () 
   });
 
   it("offers template inside a stream after a comment that holds a closing brace", () => {
-    const item = complete("layout log {\n  stream {\n    // a closing } in a note\n    tem@0\n  }\n}\n", { program }).items.find(
+    const item = complete("layout log {\n  stream {\n    -- a closing } in a note\n    tem@0\n  }\n}\n", { program }).items.find(
       (i) => i.label === "template",
     );
     expect(item?.insertText).toBe("template.${1:dialogue} {\n\t$0\n}");

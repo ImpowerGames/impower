@@ -52,6 +52,7 @@
 .agents/test/scripts/test-suite-child.test.mjs
 .agents/test/scripts/test-suite-contention.test.mjs
 .agents/test/scripts/test-suite-flakes.test.mjs
+.agents/test/scripts/test-suite-waiting.test.mjs
 .agents/test/scripts/test-suite.test.mjs
 .agents/test/scripts/typecheck-compiler.test.mjs
 .agents/test/scripts/windows-hide.test.mjs

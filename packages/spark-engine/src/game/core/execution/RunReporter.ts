@@ -13,6 +13,7 @@ import { GameFinishedMessage } from "../classes/messages/GameFinishedMessage";
 import { GameHitBreakpointMessage } from "../classes/messages/GameHitBreakpointMessage";
 import { GamePlayedBeatMessage } from "../classes/messages/GamePlayedBeatMessage";
 import { GamePreviewedMessage } from "../classes/messages/GamePreviewedMessage";
+import { GamePrintedMessage } from "../classes/messages/GamePrintedMessage";
 import { GameShownBeatMessage } from "../classes/messages/GameShownBeatMessage";
 import { GameStartedMessage } from "../classes/messages/GameStartedMessage";
 import { GameSteppedMessage } from "../classes/messages/GameSteppedMessage";
@@ -62,6 +63,11 @@ export interface MadeChoice {
   checkpoint: number;
   text: string;
 }
+
+const textlessMessage = (type: ErrorType): string =>
+  type === ErrorType.Error
+    ? "The script raised an error with no text."
+    : "The script raised a warning with no text.";
 
 class ExecutedLineSet {
   protected readonly _lines = new Map<string, Set<number>>();
@@ -204,6 +210,20 @@ export class RunReporter {
     );
   }
 
+  printed(message: string, at: ProgramAddress | null): void {
+    const { view, runner, beats } = this._parts;
+    if (beats.recordsRun()) {
+      this._host.connection.emit(
+        GamePrintedMessage.type.notification({
+          message,
+          location: view.documentLocation(
+            view.scriptLocationOf(at) ?? runner.executingLocation,
+          ),
+        }),
+      );
+    }
+  }
+
   toggledConsole(open: boolean): void {
     const { beats, planner } = this._parts;
     if (planner.replaying) {
@@ -298,11 +318,12 @@ export class RunReporter {
   }
 
   error(
-    message: string,
+    raised: string,
     type: ErrorType,
     location: ScriptLocation | null = this._parts.runner.executingLocation,
   ): void {
     const { view, runner, beats, planner } = this._parts;
+    const message = raised.trim() ? raised : textlessMessage(type);
     if (type === ErrorType.Error) {
       this._runtimeErrorsReported += 1;
     }

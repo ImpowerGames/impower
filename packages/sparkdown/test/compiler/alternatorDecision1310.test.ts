@@ -127,11 +127,11 @@ describe("a real alternator in each structural word opens and lowers as before",
   });
 
   test.for<[string, string, string]>([
-    ["the sequential block form", "function f()\n  queue\n    | print(1)\n    | print(2)\n  end\n  return 3\nend\n\nscene start\n  Value {f()}.\nend\n", "LuauSequentialAlternatorLineStart"],
-    ["the sequential block form after a comment", "function f()\n  shuffle cycle -- note\n    | print(1)\n  end\n  return 3\nend\n\nscene start\n  Value {f()}.\nend\n", "LuauSequentialAlternatorLineStart"],
-    ["the conditional block form", "function f(n)\n  match n\n    | 1 = print(1)\n    | 2 = print(2)\n  end\n  return 3\nend\n\nscene start\n  Value {f(1)}.\nend\n", "LuauConditionalAlternatorLineStart"],
-    ["the sequential block form inside a bracket", "function f()\n  print(\n    chain\n      | 1\n      | 2\n    end\n  )\n  return 3\nend\n\nscene start\n  Value {f()}.\nend\n", "LuauSequentialAlternatorLineStart"],
-    ["the conditional block form with a parenthesized condition", "function f(n)\n  match (n)\n    | 1 = print(1)\n  end\n  return 3\nend\n\nscene start\n  Value {f(1)}.\nend\n", "LuauConditionalAlternatorLineStart"],
+    ["the sequential block form", "function f()\n  queue\n    | display(1)\n    | display(2)\n  end\n  return 3\nend\n\nscene start\n  Value {f()}.\nend\n", "LuauSequentialAlternatorLineStart"],
+    ["the sequential block form after a comment", "function f()\n  shuffle cycle -- note\n    | display(1)\n  end\n  return 3\nend\n\nscene start\n  Value {f()}.\nend\n", "LuauSequentialAlternatorLineStart"],
+    ["the conditional block form", "function f(n)\n  match n\n    | 1 = display(1)\n    | 2 = display(2)\n  end\n  return 3\nend\n\nscene start\n  Value {f(1)}.\nend\n", "LuauConditionalAlternatorLineStart"],
+    ["the sequential block form inside a bracket", "function f()\n  display(\n    chain\n      | 1\n      | 2\n    end\n  )\n  return 3\nend\n\nscene start\n  Value {f()}.\nend\n", "LuauSequentialAlternatorLineStart"],
+    ["the conditional block form with a parenthesized condition", "function f(n)\n  match (n)\n    | 1 = display(1)\n  end\n  return 3\nend\n\nscene start\n  Value {f(1)}.\nend\n", "LuauConditionalAlternatorLineStart"],
   ])("%s keeps its arms and the function its end", ([_, source, rule], context) => {
     expect(run(context, source)).toMatchObject({ errors: [], output: "Value 13.\n" });
     expect(tree(source)).toMatch(new RegExp(`─ ${rule} \\[`));
@@ -141,16 +141,16 @@ describe("a real alternator in each structural word opens and lowers as before",
 
 describe("where a candidate ends", () => {
   test("a candidate first on its line goes on past blank and comment lines to its arms", (context) => {
-    const source = "function f(n)\n  match n\n\n  -- the arms\n    | 1 = print(1)\n  end\n  return 3\nend\n\nscene start\n  Value {f(1)}.\nend\n";
+    const source = "function f(n)\n  match n\n\n  -- the arms\n    | 1 = display(1)\n  end\n  return 3\nend\n\nscene start\n  Value {f(1)}.\nend\n";
     expect(run(context, source)).toMatchObject({ errors: [], output: "Value 13.\n" });
     expect(tree(source)).toMatch(/─ LuauAlternatorArms \[/);
   });
 
   test.for<[string, string, string]>([
-    ["a comment after the head that ends in `end`", "function f()\n  queue -- end\n    | print(1)\n  end\n  return 3\nend\n\nscene start\n  Value {f()}.\nend\n", "Value 13.\n"],
-    ["a comment line between the head and its arms that ends in `end`", "function f(n)\n  match n\n    -- the end\n    | a = print(1)\n  end\n  return 3\nend\n\nscene start\n  Value {f(1)}.\nend\n", "Value 3.\n"],
-    ["a comment after a bare condition that ends in `end`", "function f(n)\n  match n -- end\n    | print(1)\n  end\n  return 3\nend\n\nscene start\n  Value {f(1)}.\nend\n", "Value 13.\n"],
-    ["a comment after a parenthesized condition that ends in `end`", "function f(n)\n  plural (n) -- the end\n    | one = print(1)\n  end\n  return 3\nend\n\nscene start\n  Value {f(1)}.\nend\n", "Value 13.\n"],
+    ["a comment after the head that ends in `end`", "function f()\n  queue -- end\n    | display(1)\n  end\n  return 3\nend\n\nscene start\n  Value {f()}.\nend\n", "Value 13.\n"],
+    ["a comment line between the head and its arms that ends in `end`", "function f(n)\n  match n\n    -- the end\n    | a = display(1)\n  end\n  return 3\nend\n\nscene start\n  Value {f(1)}.\nend\n", "Value 3.\n"],
+    ["a comment after a bare condition that ends in `end`", "function f(n)\n  match n -- end\n    | display(1)\n  end\n  return 3\nend\n\nscene start\n  Value {f(1)}.\nend\n", "Value 13.\n"],
+    ["a comment after a parenthesized condition that ends in `end`", "function f(n)\n  plural (n) -- the end\n    | one = display(1)\n  end\n  return 3\nend\n\nscene start\n  Value {f(1)}.\nend\n", "Value 13.\n"],
   ])("%s leaves the candidate open to its arms", ([_, source, output], context) => {
     expect(run(context, source)).toEqual({ errors: [], warnings: expect.any(Array), output });
     expect(tree(source)).toMatch(/─ LuauAlternatorArms \[/);
@@ -176,7 +176,7 @@ describe("where a candidate ends", () => {
   test.each([
     ["in display text", 'scene start\n  Value {match match("x") | x = "mage" end| mage = "yes" end}.\nend\n', "match"],
     ["in a narrative statement", 'scene start\n  & local v = match match("x") | x = 1 end| mage = 2 end\n  Done.\nend\n', "match"],
-    ["at the start of a function's line", 'function f()\n  match match("x") | x = print(1) end| mage = print(2) end\n  return 3\nend\n\nscene start\n  Value {f()}.\nend\n', "match"],
+    ["at the start of a function's line", 'function f()\n  match match("x") | x = display(1) end| mage = display(2) end\n  return 3\nend\n\nscene start\n  Value {f()}.\nend\n', "match"],
     ["around a sequential word", 'scene start\n  Value {cycle match("x") | x = "a" end| "b" end}.\nend\n', "cycle"],
   ])("written against the outer `|` %s", (_, source, outer) => {
     expect(errorsOf(source)).toEqual(outer === "cycle" ? [`1:15-1:39 ${HEAD_ERROR}`] : []);
@@ -201,7 +201,7 @@ describe("where a candidate ends", () => {
   });
 
   test("a nested condition followed by a comment before the arms on the next line keeps the function's end", (context) => {
-    const source = 'function f(n)\n  match match("x") | x = "mage" end -- note\n    | mage = print(2)\n  end\n  return 3\nend\n\nscene start\n  Value {f(1)}.\n  After.\nend\n';
+    const source = 'function f(n)\n  match match("x") | x = "mage" end -- note\n    | mage = display(2)\n  end\n  return 3\nend\n\nscene start\n  Value {f(1)}.\n  After.\nend\n';
     expect(run(context, source)).toMatchObject({ errors: [], output: "Value 23.\nAfter.\n" });
   });
 
@@ -210,14 +210,14 @@ describe("where a candidate ends", () => {
   });
 
   test.for(["true", "false", "nil", "-1", "not false", '#"x"'])("a block-form match on `%s` opens its arms", (condition, context) => {
-    const source = `function f()\n  match ${condition}\n    | other = print(1)\n  end\n  return 3\nend\n\nscene start\n  Value {f()}.\n  After.\nend\n`;
+    const source = `function f()\n  match ${condition}\n    | other = display(1)\n  end\n  return 3\nend\n\nscene start\n  Value {f()}.\n  After.\nend\n`;
     expect(run(context, source)).toMatchObject({ errors: [], output: "Value 13.\nAfter.\n" });
     expect(tree(source)).toMatch(/─ LuauConditionalAlternatorLineStart \[/);
     expect(tree(source)).toMatch(/─ LuauAlternatorArms \[/);
   });
 
   test.for<[string]>([["\r\n"], ["\r"]])("a head comment ending in `end` reads the line break %j whole", ([eol], context) => {
-    const source = ["function f(n)", "  queue -- end", "    | print(1)", "  end", "  match n -- end", "    | a = print(1)", "  end", "  return 3", "end", "scene start", "  Value {f(1)}.", "  After.", "end", ""].join(eol);
+    const source = ["function f(n)", "  queue -- end", "    | display(1)", "  end", "  match n -- end", "    | a = display(1)", "  end", "  return 3", "end", "scene start", "  Value {f(1)}.", "  After.", "end", ""].join(eol);
     expect(tree(source)).not.toMatch(/ERROR_INCOMPLETE/);
     expect(run(context, source)).toMatchObject({ errors: [], output: "Value 13.\nAfter.\n" });
   });
@@ -233,7 +233,7 @@ describe("where a candidate ends", () => {
   });
 
   test("a candidate whose cast took its line break ends at the next line, which is its own statement", (context) => {
-    const source = `function f(a)\n  ${IDENTITY("queue")}\n  local c = queue("a") :: string | number\n  match a\n    | x = print(1)\n  end\n  return c\nend\n\nscene start\n  Value {f("q")}.\nend\n`;
+    const source = `function f(a)\n  ${IDENTITY("queue")}\n  local c = queue("a") :: string | number\n  match a\n    | x = display(1)\n  end\n  return c\nend\n\nscene start\n  Value {f("q")}.\nend\n`;
     expect(run(context, source)).toMatchObject({ errors: [], output: "Value a.\n" });
     expect(tree(source)).toMatch(/─ LuauConditionalAlternatorLineStart \[/);
   });
@@ -259,7 +259,7 @@ describe("the editors highlight the word as the converter reads it", () => {
 
   test("an alternator's word keeps the keyword's scope, with no semantic token", () => {
     expect(semanticTokenOf('Value {match(x) | warrior = "w" | mage = "m"}.\n', "match")).toBeUndefined();
-    expect(semanticTokenOf("function f()\n  queue\n    | print(1)\n  end\nend\n", "queue")).toBeUndefined();
+    expect(semanticTokenOf("function f()\n  queue\n    | display(1)\n  end\nend\n", "queue")).toBeUndefined();
   });
 });
 
@@ -267,16 +267,16 @@ describe("both engines read the candidates alike", () => {
   test.each([
     "function inspect()\n  local match = print\n  match(1)\nend\n\nAfter.\n",
     "function f()\n  match(1)\n\n  -- c\n  return 1\nend\n",
-    "function f(n)\n  match n\n    | 1 = print(1)\n    | 2 = print(2)\n  end\n  return 3\nend\n",
-    "function f()\n  queue -- note\n\n    | print(1)\n    | print(2)\n  end\nend\n",
+    "function f(n)\n  match n\n    | 1 = display(1)\n    | 2 = display(2)\n  end\n  return 3\nend\n",
+    "function f()\n  queue -- note\n\n    | display(1)\n    | display(2)\n  end\nend\n",
     "function f()\n  local x = queue | 1 | 2 end\n  return x\nend\n",
     "function f()\n  local s = queue([====[a]=]|b]====])\n  return s\nend\n",
     "function f()\n  local s = queue(1) :: number | string\n  return s\nend\n",
     "function f()\n  if c then match(1) end\n  return 1\nend\n",
     'Value {match(x) | 1 = "a" | 2 = "b"} {cycle "a" | "b" end} {match(x)}.\n',
     "& local y = queue | 1 | 2 end\n",
-    "function f(n)\n  queue -- end\n    | print(1)\n  end\n  match n --[[ c ]] -- the end\n\n    -- end\n    | a = print(1)\n  end\nend\n",
-    "function f(a)\n  local c = queue(\"a\") :: string | number\n  match a\n    | x = print(1)\n  end\n  return c\nend\n",
+    "function f(n)\n  queue -- end\n    | display(1)\n  end\n  match n --[[ c ]] -- the end\n\n    -- end\n    | a = display(1)\n  end\nend\n",
+    "function f(a)\n  local c = queue(\"a\") :: string | number\n  match a\n    | x = display(1)\n  end\n  return c\nend\n",
   ])("%j", async (source) => {
     const result = await compareEnginesFull(source);
     expect(result.divergences, formatDivergences(result.source, result.divergences)).toEqual([]);

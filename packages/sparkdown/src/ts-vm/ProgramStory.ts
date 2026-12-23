@@ -508,7 +508,9 @@ export class ProgramStory {
     if (!this._declarationsCarried) {
       return;
     }
-    const run = new ProgramStory(this.root, { context: this.context });
+    const run = this.context.silenced(
+      () => new ProgramStory(this.root, { context: this.context }),
+    );
     this._state.variablesState.AdoptDeclared(run.variablesState.Declared);
     this._declarationsCarried = false;
   }
@@ -1782,7 +1784,7 @@ export class ProgramStory {
     }
   }
 
-  protected runningAddress(): number | undefined {
+  runningAddress(): number | undefined {
     const running = this._running;
     const chunk = running?.sequence.arrays.chunks[running.entry];
     return running && chunk ? addressOf(chunkId(chunk), running.offset) : undefined;

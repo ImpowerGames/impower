@@ -15,8 +15,8 @@ import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
-import { findChildByName } from "../../syntax/cstTraversal";
-import { isDefineMember } from "../../syntax/defineSyntax";
+import { findChildByName, findFrom } from "../../syntax/cstTraversal";
+import { enclosedKeyEnd, isDefineMember } from "../../syntax/defineSyntax";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import {
@@ -179,6 +179,7 @@ export const nameExpression = (name: string, bytes?: Uint8Array): StringExpressi
   new StringExpression([bytes ? Text.ofBytes({ bytes, raw: true }) : new Text(name)]);
 
 function structRefPath(expr: VariableReference): [string, string] | null {
+  if (expr.readsVarargs) return null;
   const path = expr.path;
   if (path.length === 1) return ["", path[0] ?? ""];
   if (path.length === 2) return [path[0] ?? "", path[1] ?? ""];
@@ -371,6 +372,10 @@ const OWN_OPERATION_NAMES: (
 const OWN_OPERATIONS = nodeNameSet(OWN_OPERATION_NAMES);
 
 function ownAssignmentOperation(content: SyntaxNodeLike): SyntaxNodeLike | null {
+  const keyEnd = enclosedKeyEnd(content);
+  if (keyEnd > content.from) {
+    return findFrom(content, (node) => node.from >= keyEnd && OWN_OPERATIONS.has(node.name));
+  }
   for (let child = content.firstChild; child; child = child.nextSibling) {
     if (OWN_OPERATIONS.has(child.name)) return child;
     if (child.name === "LuauDefineBlockAssignment") return null;
