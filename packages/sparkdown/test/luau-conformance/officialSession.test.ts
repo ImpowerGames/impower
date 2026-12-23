@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { OFFICIAL_CASES } from "./officialCases";
 import {
   checkOfficialLuau,
   checkWithOfficialLuau,
@@ -14,7 +15,11 @@ import {
   readFixtureBuild,
   readFixtureFile,
 } from "./officialFixture";
-import { runPortedCase, type PortedCase } from "./typecheck/portedCases";
+import {
+  runPortedCase,
+  type PortedCase,
+  type PortedCheck,
+} from "./typecheck/portedCases";
 import {
   createLuauCheckSession,
   type LuauCheckSession,
@@ -285,6 +290,23 @@ describe("native state a snippet alone cannot give", () => {
     expect(inside(0).sameObject(union)).toBe(true);
     expect(inside(1).sameObject(union)).toBe(false);
     expect(inside(1).kind).toBe("TableType");
+    expect(inside(1).propertyCount).toBe(0);
+    expect(inside(1).official).toMatchObject({
+      tableState: "Sealed",
+      indexerIsReadOnly: false,
+      persistent: false,
+    });
+    const number = result.find({ builtin: "number" });
+    expect(number.official.persistent).toBe(true);
+    for (const indexer of ["key", "result"] as const)
+      expect(
+        result
+          .find({
+            globalAlias: "BadCyclicUnion",
+            path: [{ option: 1 }, { indexer }],
+          } as OfficialSelector)
+          .sameObject(number),
+      ).toBe(true);
     expect(codes(result)).not.toContain("UnknownSymbol");
 
     const without = checkWithOfficialLuau(READ_CYCLIC);
@@ -323,6 +345,59 @@ describe("native state a snippet alone cannot give", () => {
       [4, "TypeMismatch"],
     ]);
     result.dispose!();
+  });
+
+  test("those extern types are one connected graph, and are missing without their setup", () => {
+    const result = checkWithOfficialLuau("local x = 1", {
+      setup: ["readWriteExternTypes"],
+    });
+    const at = (...path: object[]) =>
+      result.find({ global: "script", path } as OfficialSelector);
+    const script = at();
+    const instance = at({ parent: true });
+    const workspace = at({ property: "Parent" });
+    const part = at({ property: "Parent" }, { property: "Part" });
+    expect(
+      [instance, workspace, script, part].map((t) => [
+        t.kind,
+        t.name,
+        [...t.propertyNames!].sort(),
+        t.official.persistent,
+      ]),
+    ).toEqual([
+      ["ExternType", "Instance", ["Parent"], false],
+      ["ExternType", "Workspace", ["Part", "Script"], false],
+      ["ExternType", "Script", ["Parent"], false],
+      ["ExternType", "Part", ["BrickColor", "Parent"], false],
+    ]);
+    const toPart = [{ property: "Parent" }, { property: "Part" }];
+    for (const path of [[], toPart]) {
+      expect(at(...path, { parent: true }).sameObject(instance)).toBe(true);
+      expect(at(...path, { property: "Parent" }).sameObject(workspace)).toBe(
+        true,
+      );
+      expect(
+        at(...path, { writeProperty: "Parent" }).sameObject(instance),
+      ).toBe(true);
+    }
+    for (const step of [{ property: "Parent" }, { writeProperty: "Parent" }])
+      expect(at({ parent: true }, step).sameObject(instance)).toBe(true);
+    expect(
+      at({ property: "Parent" }, { property: "Script" }).sameObject(script),
+    ).toBe(true);
+    const string = result.find({ builtin: "string" });
+    expect(string.official.persistent).toBe(true);
+    for (const step of [
+      { property: "BrickColor" },
+      { writeProperty: "BrickColor" },
+    ])
+      expect(at(...toPart, step).sameObject(string)).toBe(true);
+    expect(instance.sameObject(workspace)).toBe(false);
+
+    const without = checkWithOfficialLuau("local x = script");
+    expect(codes(without)).toEqual(["UnknownSymbol"]);
+    expect(without.findOptional({ global: "script" })).toBeUndefined();
+    without.dispose!();
   });
 
   test("a missing binding is absent rather than guessed", () => {
@@ -457,6 +532,102 @@ describe("modules that require each other", () => {
     expect(changed.find({ moduleReturn: true }).print()).toBe(
       "{ hello: string }",
     );
+  });
+});
+
+describe("the modules of cycles_dont_make_everything_any", () => {
+  const upstream = OFFICIAL_CASES["TypeInfer.modules.test.cpp"]!.find(
+    (c) => c.name === "cycles_dont_make_everything_any",
+  )!;
+  const { source: A, moduleSources } = upstream as PortedCheck;
+  const B = moduleSources!["game/B"]!;
+  const acyclic = B.replace("require(game.A)", "module");
+  const check = (b: string, session?: LuauCheckSession) =>
+    checkWithOfficialLuau(A, {
+      fixture: "BuiltinsFixture",
+      module: "game/A",
+      moduleSources: { "game/B": b },
+      ...(session ? { session } : {}),
+    });
+  const returned = (result: OfficialCheckResult, module: string) =>
+    result.find({ moduleReturn: true, module }).print();
+  const cycles = (result: OfficialCheckResult) =>
+    codes(result).filter((code) => code === "ModuleHasCyclicDependency").length;
+
+  test("report a cycle only when each requires the other", () => {
+    expect(cycles(check(B))).toBe(2);
+    const result = check(acyclic);
+    expect(result.diagnostics).toEqual([]);
+    expect(returned(result, "game/B")).toBe("module");
+    result.dispose!();
+  });
+
+  test("give each module its own return type, so a wrong module or a lost table is noticed", () => {
+    const renamed = check(
+      B.replace("local module", "local other")
+        .replaceAll("module.", "other.")
+        .replace("return module", "return other"),
+    );
+    expect(returned(renamed, "game/A")).toBe("module");
+    expect(returned(renamed, "game/B")).toBe("other");
+    renamed.dispose!();
+    const lost = {
+      ...upstream,
+      moduleSources: { "game/B": B.replace("return module", "return 5") },
+    } as PortedCase;
+    expect(() => runOfficially(lost)).toThrow(/number/);
+  });
+
+  test("are checked again when the dependency changes, and are unknown to another session", () => {
+    const session = (shared = createLuauCheckSession());
+    expect(cycles(check(B, session))).toBe(2);
+    expect(check(acyclic, session).diagnostics).toEqual([]);
+    expect(cycles(check(B, session))).toBe(2);
+    const alone = checkWithOfficialLuau(A, {
+      fixture: "BuiltinsFixture",
+      module: "game/A",
+    });
+    expect(codes(alone)).toEqual(["UnknownRequire"]);
+    alone.dispose!();
+  });
+
+  test("keep their own strict or nonstrict directive", () => {
+    const wrong = "local x: number = 1\nx = true\nreturn {}";
+    const mismatches = (a: string, b: string) => {
+      const result = checkWithOfficialLuau(
+        `--!${a}\nlocal B = require(game.B)\n${wrong}`,
+        {
+          fixture: "BuiltinsFixture",
+          module: "game/A",
+          moduleSources: { "game/B": `--!${b}\n${wrong}` },
+        },
+      );
+      return result.diagnostics.map((d) => [d.module, d.code]);
+    };
+    expect(mismatches("strict", "nonstrict")).toEqual([
+      ["game/A", "TypeMismatch"],
+    ]);
+    expect(mismatches("nonstrict", "strict")).toEqual([
+      ["game/B", "TypeMismatch"],
+    ]);
+  });
+
+  test("are checked by Luau itself also when neither returns anything", () => {
+    const result = checkWithOfficialLuau(
+      "local B = require(game.B)\nlocal x: string = 1",
+      {
+        fixture: "BuiltinsFixture",
+        module: "game/A",
+        moduleSources: {
+          "game/B": "local A = require(game.A)\nlocal y: string = 2",
+        },
+      },
+    );
+    expect(result.diagnostics.map((d) => [d.module, d.code])).toEqual([
+      ["game/B", "TypeMismatch"],
+      ["game/A", "TypeMismatch"],
+    ]);
+    result.dispose!();
   });
 });
 

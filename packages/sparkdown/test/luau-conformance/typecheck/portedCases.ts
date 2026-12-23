@@ -186,6 +186,18 @@ export function areaIsChecked(
   );
 }
 
+export function checkersOf(
+  file: string,
+  env: Record<string, string | undefined> = process.env,
+): { check: typeof checkLuau; label: string }[] {
+  if (!areaIsOfficial(file, env)) return [{ check: checkLuau, label: "" }];
+  const official = { check: checkOfficialLuau, label: "" };
+  return CHECKED_AREAS.includes(file) ||
+    areaIsForced(file, env["LUAU_TYPECHECK_AREAS"])
+    ? [official, { check: checkLuau, label: " (TypeScript checker)" }]
+    : [official];
+}
+
 export interface ManifestCase {
   name: string;
   fixture?: string;
@@ -1016,7 +1028,7 @@ export function runPortedCase(
   file: string,
   c: PortedCase,
   skip: () => void,
-  check: typeof checkLuau = areaIsOfficial(file) ? checkOfficialLuau : checkLuau,
+  check: typeof checkLuau = checkersOf(file)[0]!.check,
 ): void {
   const checks = checksOf(c);
   const session = c.shareFixture ? createLuauCheckSession() : undefined;
@@ -1266,9 +1278,11 @@ function scopeAtPosition(result: LuauCheckResult, at: [number, number]) {
 
 export function portUpstreamFile(file: string, cases: PortedCase[]): void {
   describe(file, () => {
-    for (const c of cases) {
-      test(c.name, (ctx) => runPortedCase(file, c, () => ctx.skip()));
-    }
+    for (const c of cases)
+      for (const { check, label } of checkersOf(file))
+        test(`${c.name}${label}`, (ctx) =>
+          runPortedCase(file, c, () => ctx.skip(), check),
+        );
     test(COVERAGE_TEST, () => {
       const testPath = expect.getState().testPath ?? "";
       expect(

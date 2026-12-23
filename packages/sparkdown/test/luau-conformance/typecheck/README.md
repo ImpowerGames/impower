@@ -12,7 +12,9 @@ LUAU_TYPECHECK_AREAS=all node scripts/test-suite.mjs run packages/sparkdown test
 
 ## Luau's own checker
 
-A file listed in `OFFICIAL_AREAS` in `portedCases.ts` runs its assertions in Luau's own type checker instead of the TypeScript port. Moving a file is that one entry; its cases do not change. `LUAU_OFFICIAL_AREAS`, set like `LUAU_TYPECHECK_AREAS`, moves files for one run. The parse check still reads each snippet with Sparkdown's grammar.
+A file listed in `OFFICIAL_AREAS` in `portedCases.ts` runs its assertions in Luau's own type checker. Switching a file on is that one entry; its cases do not change. `LUAU_OFFICIAL_AREAS`, set like `LUAU_TYPECHECK_AREAS`, switches files on for one run. The parse check still reads each snippet with Sparkdown's grammar.
+
+A file that `CHECKED_AREAS` or `LUAU_TYPECHECK_AREAS` also names runs on both checkers: each case registers a second test, whose name ends in `(TypeScript checker)`. New files go in `OFFICIAL_AREAS` only.
 
 `../officialCheck.ts` runs a check in the module `../upstream/VENDORING.md` describes (see "Official type-checker fixture"): Luau at the cases' pin, with upstream's own test fixtures. Its types are handles to Luau's types, so identity, subtyping, pack lengths and printing are answered by Luau, never worked out from printed text. What this path does that the TypeScript port cannot:
 
@@ -31,7 +33,25 @@ The order of errors between sibling modules follows the hash tables of wasm32 an
 
 `../officialParity.test.ts` is a different comparison: it checks a program through Sparkdown's production path (`SparkdownAnalysis` on the shipped backend) and in the fixture, and expects the same errors and expression types. The production path has no other queries, so everything else here says what Luau does, not what the shipped backend exposes.
 
-Order for the rest: first the files already ported, one entry each; then the case fields for definition loads (#906) and for builtins and nonstrict mode (#908), one after the other because both change `portedCases.ts`; then the files that need them.
+### What the case format cannot say yet
+
+These facts can be asked of the fixture, and `../officialLuau.test.ts` asks some of them directly, but no field of a ported case states them. The case fields come first, one ticket after the other because both change `portedCases.ts`, and then the files that need them.
+
+For definition files (#906):
+
+- the result of each `loadDefinition`, in order and between checks: success, parse errors, check errors, and source and checked module names;
+- documentation symbols of a binding, a type and a property;
+- the module that defines an extern type;
+- which direction a property allows (`propertyDirections`), and the write type or the parent of an extern type as a path step.
+
+For builtins, nonstrict mode and the rest (#908):
+
+- a table's state (`Sealed`, `Unsealed`, `Free` or `Generic`);
+- a check that Luau is expected to stop with an internal error, and its message;
+- whether a `TypeMismatch` equals one built from two given types (`mismatchEquals`);
+- a function's level read before a check and compared after it;
+- a bound on the number of types in a module's arena;
+- a divergence recorded for one module of a check rather than for its whole snippet.
 
 ## The upstream cases
 
