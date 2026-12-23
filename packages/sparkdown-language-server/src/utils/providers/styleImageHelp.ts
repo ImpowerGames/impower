@@ -110,7 +110,7 @@ export const getStyleImageHover = (document: SparkdownDocument, tree: Tree, posi
   };
 };
 
-const VALUE_BEFORE = /(?:^|[\s{;,])(#?)image\s*=\s*(["']?)((?:[^\s"'{};=:]+|\s*:\s*)*)$/;
+const VALUE_BEFORE = /(?:^|[\s{;,])(#?)image\s*=\s*(["']?)([^\s"'{};=:]*(?:\s*:(?:\s*[^\s"'{};=:]+)?)*(?:(?<=:)\s+)?)$/;
 
 const OPTION_COLON = /\s*:\s*/g;
 
