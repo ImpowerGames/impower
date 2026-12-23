@@ -46,9 +46,9 @@ import {
   rootLocalAnswer,
   rootSlotName,
   syntheticId,
-  VARARGS_LOCAL_NAME,
   type FunctionBinding,
 } from "../luau/functionBindings";
+import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { reportErasedConstErrors } from "../luau/publishesConst";
 import { Location, Position } from "../../typecheck/luau/Location";
 import { lineIndexFor } from "../../typecheck/bridge/luauDocumentCache";

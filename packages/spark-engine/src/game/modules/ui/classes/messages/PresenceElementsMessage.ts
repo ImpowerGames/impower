@@ -8,6 +8,7 @@ export interface PresenceElementsParams {
   effects: {
     element: string;
     presence: PresenceMotion;
+    arrival?: number;
   }[];
 }
 

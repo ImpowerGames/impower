@@ -25,10 +25,9 @@ import {
 } from "../../typecheck/luau/Ast";
 import { readLuauParameters } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
+import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { alternatorScopesOf } from "../display/alternators";
 import { documentText, offsetAt } from "./luauAst";
-
-export const VARARGS_LOCAL_NAME = "__varargs$";
 
 export function syntheticId(from: number, ctx: LowerContext): string {
   return `${documentTag(ctx.filePath)}$${from}`;

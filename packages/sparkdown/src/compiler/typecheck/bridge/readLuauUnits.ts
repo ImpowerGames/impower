@@ -178,6 +178,7 @@ function readUnit(
   if (lines) {
     unit.lines = lines;
     unit.key = unitKey(tokenizer, start, eof, parser.sourceDependencies, parser.errors);
+    unit.tokenRanges = tokens.filter((token) => token.to > token.from && !token.story && token.kind !== "break" && token.kind !== "mark" && token.kind !== "flowArgument").map(({ location }) => location);
   }
   return unit;
 }
@@ -503,7 +504,7 @@ function declareBranchParameters(tokenizer: LuauTokenizer, header: SyntaxNodeLik
   tokenizer.synthetic("symbol", "=", end);
   named.forEach((name, i) => {
     if (i > 0) tokenizer.synthetic("symbol", ",", name.to);
-    tokenizer.tokens.push({ kind: "flowArgument", text: "", from: name.from, to: name.to, location: tokenizer.location(name.from, name.to), source: tokenizer.source });
+    tokenizer.tokens.push({ kind: "flowArgument", text: "", from: name.from, to: name.to, location: tokenizer.location(end, end), source: tokenizer.source });
   });
 }
 

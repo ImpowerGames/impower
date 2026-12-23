@@ -351,7 +351,9 @@ const clearOf = (
   return placed(KEEP_CLEAR_MARGIN, Math.min(sideOffset, Math.max(KEEP_CLEAR_MARGIN, under - KEEP_CLEAR_MARGIN)));
 };
 
-type MenuAttributes = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class" | "align">;
+type MenuAttributes = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class" | "align"> & {
+  [attribute: `data-${string}`]: string | undefined;
+};
 
 export type DropdownOpensAt = "chosen" | "top";
 
