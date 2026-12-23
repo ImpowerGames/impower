@@ -29,6 +29,7 @@ import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Obj
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { ErrorType } from "../../types/Error";
+import { LibraryConstant } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/LibraryConstant";
 import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
 import { makeSource } from "../weave/debugMetadata";
 import {
@@ -461,6 +462,22 @@ export function astIdentifier(
   return identifier;
 }
 
+function lowerStdLibConstant(
+  value: number | string | boolean,
+): NumberExpression | StringExpression {
+  if (typeof value === "string") {
+    const bytes = latin1Bytes(value);
+    return new StringExpression([
+      bytes ? Text.ofBytes({ bytes, raw: true }) : new Text(value),
+    ]);
+  }
+  if (typeof value === "boolean") return new NumberExpression(value, "bool");
+  return new NumberExpression(
+    value,
+    Number.isInteger(value) && Number.isFinite(value) ? "int" : "float",
+  );
+}
+
 export function lowerNamePath(
   names: PathName[],
   location: Location,
@@ -469,22 +486,13 @@ export function lowerNamePath(
   const identifiers = names.map((name) => astIdentifier(name, ctx));
   const dotted = identifiers.map((id) => id.name).join(".");
   const constVal = lookupStdLibConstant(dotted);
-  if (constVal !== undefined) {
-    if (typeof constVal === "number") {
-      return new NumberExpression(
-        constVal,
-        Number.isInteger(constVal) && Number.isFinite(constVal) ? "int" : "float",
-      );
-    }
-    if (typeof constVal === "string") {
-      const bytes = latin1Bytes(constVal);
-      return new StringExpression([
-        bytes ? Text.ofBytes({ bytes, raw: true }) : new Text(constVal),
-      ]);
-    }
-    if (typeof constVal === "boolean") {
-      return new NumberExpression(constVal, "bool");
-    }
+  if (
+    constVal !== undefined &&
+    !localHidesStdLib(names[0]!.name, ctx, offsetAt(names[0]!.location.begin, ctx))
+  ) {
+    const constant = lowerStdLibConstant(constVal);
+    constant.library = new LibraryConstant(names.map((name) => name.name));
+    return constant;
   }
   const ref = new VariableReference(identifiers);
   if (ctx.stampExpressionSpans) {
@@ -611,6 +619,9 @@ function resolveStdlibMethodCall(
   if (builtin) {
     validateStdLibDeprecation(builtin, rangeOf(func.location, ctx), ctx);
     const builtinCall = new FunctionCall(new Identifier(builtin), args);
+    if (!isColonForm && builtin === `${receiverName}.${methodName}`) {
+      builtinCall.builtinPath = [...receiverNames!.map(({ name }) => name), methodName];
+    }
     const lowered =
       receiverName === "count" && methodName === "visited"
         ? new BinaryExpression(builtinCall, new NumberExpression(0, "int"), ">")
@@ -685,7 +696,7 @@ function lowerMethodCall(
     receiver.unresolvedMember = stdlib.stdlibMember;
   }
 
-  if (isBuiltinMethod(methodName)) {
+  if (isColonForm && isBuiltinMethod(methodName)) {
     return new FunctionCall(
       new Identifier(`${METHOD_PREFIX}${methodName}`),
       [receiver, ...args],

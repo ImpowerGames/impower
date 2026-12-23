@@ -31,6 +31,7 @@ import { findOwnDeclarationName, isSyntaxTrivia as isTrivia } from "../../syntax
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
+import { localsReadByProperty, storeDefineProperty } from "../define/defineLocals";
 import { lowerDefineMethod } from "../define/defineMethods";
 import {
   readPropertyDefinition,
@@ -46,22 +47,23 @@ import {
   coerceScalarLiteral,
   expressionToContextValue,
   fieldEndLine,
-  holdsStructRef,
   isMapTable,
   nameExpression,
+  propertyExpression,
   propertyValuesOf,
   reportUnseparated,
   skipSiblingThrough,
-  withStructRefs,
+  withoutReadsOf,
 } from "../define/defineScalars";
 import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
 import { placingValues } from "../expression/lowerExpression";
 import { rangeOf } from "../luau/luauAst";
+import { recordCaptureRead } from "../expression/bindings";
 import { varargsIn } from "../luau/startupVarargs";
 import type { CompiledBlock } from "../types";
 import { validateDefineStructure } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
-import { identifierAt } from "../weave/debugMetadata";
+import { identifierAt, stampDebugMetadata } from "../weave/debugMetadata";
 
 interface CollectedDefineMembers {
   properties: DefineProperty[];
@@ -161,8 +163,57 @@ function collectDefineMethodOrStatement(
   return reportUnreadLine(child, contentTo, ctx);
 }
 
+interface LineProperty {
+  key: Expression;
+  value: Expression;
+  keptNames: Expression[];
+  node: SyntaxNode;
+}
+
+function splitLineProperties(
+  properties: DefineProperty[],
+  methodNodes: { name: string }[],
+  ctx: LowerContext,
+): { initial: DefineProperty[]; onLine: LineProperty[] } {
+  const initial: DefineProperty[] = [];
+  const onLine: LineProperty[] = [];
+  const read = new Set<string>();
+  const localsOf = properties.map((prop) => localsReadByProperty(prop.node, ctx));
+  const firstOnLine = localsOf.findIndex((locals) => locals.size > 0);
+  const isOnLine = (prop: DefineProperty, index: number) =>
+    localsOf[index]!.size > 0 || (!!prop.key && firstOnLine >= 0 && index > firstOnLine);
+  const keptNamesAfter = (index: number): Expression[] => [
+    ...properties.filter((later, at) => at > index && !isOnLine(later, at)).map((later) => nameExpression(later.name, later.nameBytes)),
+    ...methodNodes.map((method) => nameExpression(method.name)),
+  ];
+  const isWrittenAgain = (prop: DefineProperty, index: number) =>
+    !prop.key &&
+    (methodNodes.some((method) => method.name === prop.name) ||
+      properties.some((later, at) => at > index && !later.key && later.name === prop.name));
+  for (const [index, prop] of properties.entries()) {
+    const locals = localsOf[index]!;
+    if (!isOnLine(prop, index)) {
+      initial.push(prop);
+      continue;
+    }
+    for (const name of locals) read.add(name);
+    if (isWrittenAgain(prop, index)) continue;
+    const start = prop.key ? null : withoutReadsOf(prop.expr, locals);
+    if (start) initial.push({ ...prop, expr: start, value: null });
+    onLine.push({
+      key: prop.key ?? nameExpression(prop.name, prop.nameBytes),
+      value: propertyExpression(prop, ctx, locals),
+      keptNames: prop.key ? keptNamesAfter(index) : [],
+      node: prop.node,
+    });
+  }
+  if (read.size > 0) recordCaptureRead(ctx, [...read]);
+  return { initial, onLine };
+}
+
 function buildDefineEntries(
   properties: DefineProperty[],
+  written: DefineProperty[],
   methodNodes: { name: string; node: SyntaxNode }[],
   body: SyntaxNode | null,
   kindIdentifier: Identifier | null,
@@ -171,18 +222,15 @@ function buildDefineEntries(
 ): { entries: ObjectExpressionEntry[]; cellBindings: DefineCellBinding[]; named: DefineProperty[] } {
   const entries: ObjectExpressionEntry[] = [];
   for (const prop of properties) {
-    let entryExpr: Expression = prop.expr;
-    if (coerceScalarLiteral(prop.value, ctx) === undefined && holdsStructRef(prop.expr)) {
-      entryExpr = withStructRefs(prop.expr) ?? prop.expr;
-    }
     entries.push(
       new ObjectExpressionEntry(
         prop.key ?? (prop.nameBytes ? nameExpression(prop.name, prop.nameBytes) : prop.name),
-        entryExpr,
+        propertyExpression(prop, ctx),
       ),
     );
   }
   const named = properties.filter((p) => !p.key);
+  const writtenNames = written.filter((p) => !p.key);
   const cellBindings: DefineCellBinding[] = [];
   for (const method of methodNodes) {
     const headerIsRead = !!body || method !== methodNodes[methodNodes.length - 1];
@@ -207,9 +255,9 @@ function buildDefineEntries(
       ),
     );
   };
-  pushNameList("__storeProps", named.filter((p) => p.scope === "store"));
-  pushNameList("__readProps", named.filter((p) => p.access === "read"));
-  pushNameList("__writeProps", named.filter((p) => p.access === "write"));
+  pushNameList("__storeProps", writtenNames.filter((p) => p.scope === "store"));
+  pushNameList("__readProps", writtenNames.filter((p) => p.access === "read"));
+  pushNameList("__writeProps", writtenNames.filter((p) => p.access === "write"));
   return { entries, cellBindings, named };
 }
 
@@ -288,7 +336,9 @@ export function lowerLuauDefine(
     }
   }
 
+  const { initial, onLine } = splitLineProperties(properties, methodNodes, ctx);
   const { entries, cellBindings, named } = buildDefineEntries(
+    initial,
     properties,
     methodNodes,
     body,
@@ -323,7 +373,12 @@ export function lowerLuauDefine(
     isGlobalDeclaration: true,
     isDefineDeclaration: true,
   });
-  const block = wrapInWeave([declaration, ...cellBindings]);
+  const stores = onLine.map(({ key, value, keptNames, node }) => {
+    const store = storeDefineProperty(declaration, key, value, keptNames, node, ctx);
+    stampDebugMetadata([store], node.from, node.to, ctx);
+    return store;
+  });
+  const block = wrapInWeave([declaration, ...cellBindings, ...stores]);
   const context = buildDefineContext(kindIdentifier, nameIdentifier, parentIdentifier, named, ctx);
   if (context) block.context = context;
   return block;

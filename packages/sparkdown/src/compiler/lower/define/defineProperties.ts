@@ -10,6 +10,7 @@ import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { propertyNameNode } from "../../syntax/declarations";
 import {
+  blockItemCandidates,
   danglingDots,
   defineStatementLast,
   defineStatementThrough,
@@ -20,7 +21,9 @@ import {
   propertyKeyNode,
   readsDefineProperty,
   readsDefineStatement,
+  readsLineVarargs,
   startsLuauStatement,
+  VALUE_ENDS,
 } from "../../syntax/defineSyntax";
 import { containerValueNodes, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { nodeNameSet } from "../../syntax/ruleNames";
@@ -44,7 +47,6 @@ import {
   type PropertyValues,
   NOT_A_FIELD,
   OPEN_MARK,
-  VALUE_ENDS,
   constantBracketKey,
   fieldEndLine,
   findAssignmentValueNode,
@@ -288,9 +290,12 @@ const readParenKey = (keyNode: SyntaxNode, ctx: LowerContext): string =>
 
 function lowerDefineExpression(
   reading: NonNullable<ReturnType<typeof readExpressionAst<SyntaxNode>>>,
+  node: SyntaxNode,
   ctx: LowerContext,
 ): Expression | null {
-  reportStartupVarargs("define", [reading.expr], ctx);
+  if (!readsLineVarargs(node, (from, to) => ctx.read(from, to), ctx.builtinTypeNames)) {
+    reportStartupVarargs("define", [reading.expr], ctx);
+  }
   const value = lowerExpression(reading.expr, reading.source, ctx);
   if (value) placeRefusedValue(value, reading.expr.location, reading.source.errors, ctx);
   return value;
@@ -302,7 +307,7 @@ function readBracketKey(indexNode: SyntaxNode, ctx: LowerContext): DefineKey | n
   const constant = constantBracketKey(key?.expr, ctx);
   if (constant) return constant;
   if (!key) return null;
-  const keyExpr = lowerDefineExpression(key, ctx);
+  const keyExpr = lowerDefineExpression(key, indexNode, ctx);
   if (!keyExpr) return null;
   stampDebugMetadata([keyExpr], indexNode.from, indexNode.to, ctx);
   return { name: "", keyExpr };
@@ -394,17 +399,10 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
       openLine = ctx.lineNumber(child.to);
     } else if (!isTrivia(child)) {
       startEntry(child);
-      const candidates: SyntaxNode[] = [];
-      for (let next: SyntaxNode | null = child; next; next = next.nextSibling) {
-        if (VALUE_ENDS.has(next.name) || next.name === "LuauPropertyDefinition" || next.name === "Newline") {
-          break;
-        }
-        candidates.push(next);
-      }
-      const reading = readExpressionAst(candidates, ctx);
+      const reading = readExpressionAst(blockItemCandidates(child), ctx);
       if (reading) {
         reportReadingErrors(reading.source.errors, child, ctx, "expression");
-        const value = lowerDefineExpression(reading, ctx);
+        const value = lowerDefineExpression(reading, child, ctx);
         if (value) {
           entries.push(new ObjectExpressionEntry(index++, value));
           spreadsLast = true;
@@ -482,7 +480,7 @@ export function readPropertyDefinition(
   const { name, nameBytes, keyExpr } = parts.key;
   const { opNode, consumed } = parts.values;
   const reading = parts.reading;
-  const expr = reading ? lowerDefineExpression(reading, ctx) : null;
+  const expr = reading ? lowerDefineExpression(reading, propNode, ctx) : null;
   if (!expr || !reading) return null;
   const value: DefineValue = {
     expr: reading.expr,

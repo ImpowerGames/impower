@@ -9,6 +9,7 @@ import { DiagnosticSeverity } from "@impower/sparkdown/src/compiler/types";
 import { rootLocator } from "@impower/sparkdown/src/compiler/workspace";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
+import { authoredLocation } from "@impower/sparkdown/src/program/runDocument";
 import { globalsDeclaredBy } from "@impower/sparkdown/src/program/rootStartingValues";
 import type { Vm } from "@impower/sparkdown/src/vm";
 import type { DocumentLocation } from "../types/DocumentLocation";
@@ -108,12 +109,13 @@ export class ProgramView {
     }
     const location = this._locator.locationOf(address);
     if (location) {
-      const script = this._scripts.indexOf(location.uri);
+      const { uri, startLine, endLine } = authoredLocation(location);
+      const script = this._scripts.indexOf(uri);
       return [
         script < 0 ? 0 : script,
-        location.startLine,
+        startLine,
         location.startColumn,
-        location.endLine,
+        endLine,
         location.endColumn,
       ];
     }

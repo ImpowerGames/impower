@@ -13,6 +13,8 @@ import { Divert } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { DivertTarget } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/DivertTarget";
 import { Gather } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
 import { FlowBase } from "../inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowBase";
+import { NumberExpression } from "../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
+import { StringExpression } from "../inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { FunctionCall } from "../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import type { ParsedObject } from "../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Story as ParsedStory } from "../inkjs/compiler/Parser/ParsedHierarchy/Story";
@@ -46,6 +48,7 @@ import { STORY_VM_BACKEND, type ProgramVmBackend } from "./ProgramVmBackend";
 import { exportsLabel, sameDeclarationCode } from "./declarationCode";
 import type { DeclarationDiagnostic, Define, Diagnostic, Host, Vm } from "../vm";
 import { processHost } from "./processHost";
+import { declarationSiteOf, failureRangeOf, lastLineOf, raisedInRunFile, type DeclarationSite, type SourceLine } from "./declarationSites";
 import { StepLimitExceeded } from "./StepLimitExceeded";
 import { carryOverruns } from "./declarationOverruns";
 import { declaresGlobal } from "./declaresGlobal";
@@ -171,11 +174,6 @@ const emitFailure = (
     ? e
     : new StatementFailure(uri, statement.firstLine, e, lastLineOf(statement));
 
-const lastLineOf = (statement: StatementSource): number =>
-  statement.range
-    ? Math.max(statement.firstLine, statement.range.endLineNumber - 1)
-    : statement.firstLine;
-
 const labelClash = (
   root: ProgramRoot,
   flows: readonly FlowSource[],
@@ -204,17 +202,6 @@ const exportLine = (root: ProgramRoot, id: number, offset: number): SourceLine =
   const line = root.rangeAt(sequence, entry, offset)?.startLine ?? root.lineOf(sequence, entry);
   return { uri: sequence.uri, line };
 };
-
-interface SourceLine {
-  readonly uri: string;
-  readonly line: number;
-}
-
-interface DeclarationSite {
-  readonly uri: string;
-  readonly line: number;
-  readonly endLine: number;
-}
 
 const DECLARATION_SECONDS = 5;
 
@@ -249,29 +236,6 @@ class DeclarationHost implements Host {
   }
 }
 
-const declarationSiteOf = (
-  source: DeclarationSource | undefined,
-  globalIndex: number,
-): DeclarationSite | undefined => {
-  if (!source) {
-    return undefined;
-  }
-  const metadata = source.globals[globalIndex]?.assignment.debugMetadata;
-  if (!metadata) {
-    return { uri: source.uri, line: source.firstLine, endLine: lastLineOf(source) };
-  }
-  const line = metadata.startLineNumber - 1;
-  return { uri: source.uri, line, endLine: Math.max(line, metadata.endLineNumber - 1) };
-};
-
-const failureRangeOf = (
-  diagnostic: DeclarationDiagnostic,
-  root: ProgramRoot,
-): SourceLocation | undefined => {
-  const at = root.locationOf(diagnostic.declaration);
-  return at && (at.endLine > at.startLine || at.endColumn > at.startColumn) ? at : undefined;
-};
-
 const isError = (diagnostic: Diagnostic): boolean => diagnostic.severity === "error";
 
 export interface DeclarationReport {
@@ -280,6 +244,7 @@ export interface DeclarationReport {
   readonly startingValue: boolean;
   readonly site: DeclarationSite | undefined;
   readonly range: SourceLocation | undefined;
+  readonly raisedAt: SourceLine | undefined;
 }
 
 export interface ProgramCoverage {
@@ -1035,6 +1000,7 @@ export class ChunkStore {
         startingValue: entry !== undefined && declaresGlobal(entry.chunk),
         site: declarationSiteOf(entry?.source, diagnostic.global),
         range: isError(diagnostic) ? failureRangeOf(diagnostic, root) : undefined,
+        raisedAt: raisedInRunFile(diagnostic, root),
       };
     });
   }
@@ -3536,7 +3502,9 @@ const readAssignment = (obj: VariableAssignment): string => obj.resolutionKey;
 const readCall = (obj: FunctionCall): string =>
   obj.isUserCall
     ? `${obj.proxyDivert.callResolutionKey}|${targetOf(obj.proxyDivert.targetContent)}`
-    : "native";
+    : (obj.resolutionKey ?? "native");
+const readLibrary = (obj: NumberExpression | StringExpression): string =>
+  obj.library?.resolutionKey ?? "constant";
 const readJump = (obj: Divert): string =>
   `${obj.programJumpKey}|${targetOf(obj.targetContent)}`;
 const readLabel = (obj: Gather | Choice): string => obj.programResolutionKey;
@@ -3760,9 +3728,19 @@ export const resolutionsOf = (
       out.push(obj.resolutionKey);
       watch?.(obj, readAssignment);
     }
-    if (obj instanceof FunctionCall && obj.isUserCall) {
-      out.push(obj.proxyDivert.callResolutionKey);
+    if (obj instanceof FunctionCall && (obj.isUserCall || obj.builtinPath)) {
+      const key = obj.resolutionKey;
+      if (key !== null) {
+        out.push(key);
+      }
       watch?.(obj, readCall);
+    }
+    if ((obj instanceof NumberExpression || obj instanceof StringExpression) && obj.library) {
+      const key = obj.library.resolutionKey;
+      if (key !== null) {
+        out.push(key);
+      }
+      watch?.(obj, readLibrary);
     }
     if (obj instanceof Divert && !isOwnJump(obj)) {
       const key = obj.programJumpKey;

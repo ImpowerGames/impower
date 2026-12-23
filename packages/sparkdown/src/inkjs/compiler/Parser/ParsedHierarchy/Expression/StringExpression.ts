@@ -1,4 +1,6 @@
 import { Expression } from "./Expression";
+import type { LibraryConstant } from "./LibraryConstant";
+import type { Story } from "../Story";
 import { ParsedObject } from "../Object";
 import { Text } from "../Text";
 import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
@@ -7,6 +9,8 @@ import { Op } from "../../../../../program/ProgramInstructions";
 import { joinBytes, textBytes } from "../../../../../program/luauBytes";
 
 export class StringExpression extends Expression {
+  public library: LibraryConstant | null = null;
+
   get isSingleString() {
     if (this.content.length !== 1) {
       return false;
@@ -48,6 +52,11 @@ export class StringExpression extends Expression {
     }
   }
 
+  public override ResolveWith(context: Story): void {
+    super.ResolveWith(context);
+    this.library?.ResolveWith(context);
+  }
+
   // A string of text alone is the text its pieces join to, so it is one
   // pushed string: the capture the runtime objects build it in writes its
   // pieces to the output raw and joins them. A string that interpolates is
@@ -55,6 +64,14 @@ export class StringExpression extends Expression {
   // written by the `Out` its output ends with, and the joined text pushed
   // when the capture closes.
   public override EmitExpression(emitter: ProgramEmitter): void {
+    if (this.library) {
+      this.library.Emit(emitter, () => this.emitString(emitter));
+    } else {
+      this.emitString(emitter);
+    }
+  }
+
+  private emitString(emitter: ProgramEmitter): void {
     if (this.content.every((c) => c instanceof Text)) {
       const parts = this.content as Text[];
       let text = "";

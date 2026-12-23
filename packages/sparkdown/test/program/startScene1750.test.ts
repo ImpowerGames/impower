@@ -218,7 +218,7 @@ describe("a top-level run", () => {
       }).compile(MAIN),
     );
     const errors = errorsOf(program);
-    expect(errors.map(([line]) => line)).toEqual([1]);
+    expect(errors.map(([line]) => line)).toEqual([1, 0]);
     expect(errors[0]![1]).toContain("the helper failed");
   });
 
@@ -231,8 +231,8 @@ describe("a top-level run", () => {
     );
     expect(program.chunks).toBeDefined();
     expect(errorsOf(program)).toEqual([]);
-    const warnings = warningsOf(program).filter(([, message]) => message.startsWith("This statement raised a warning when it ran: "));
-    expect(warnings.map(([line]) => line)).toEqual([1]);
+    const warnings = warningsOf(program).filter(([, message]) => message.includes("raised a warning when it ran: "));
+    expect(warnings.map(([line]) => line)).toEqual([1, 0]);
     expect(warnings[0]![1]).toContain("does not join it");
   });
 

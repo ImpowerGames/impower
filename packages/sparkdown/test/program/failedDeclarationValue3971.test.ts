@@ -154,6 +154,36 @@ describe("a define property whose value fails when the program is built", () => 
   });
 });
 
+describe("a define in a function that a store calls", () => {
+  it("fails in the property that reads a local as the function's own code does, and keeps the properties that read none", (context) => {
+    const text = [
+      "function open()",
+      "  local low = 2",
+      "  define shop {",
+      "    size = 6",
+      "    rent = 1 - nil",
+      "    room = low - nil",
+      "    last = 3",
+      "  }",
+      "  return 1",
+      "end",
+      "store before = 1",
+      "store opened = open()",
+      "store after = 5",
+      scene("{shop.size} {shop.rent} {shop.room} {shop.last} {before} {opened} {after}"),
+    ].join("\n");
+    const { program } = compileScript(text);
+    expect(errorsIn(program).map(([range]) => range).sort()).toEqual(["11:15-11:21", "4:11-4:18"]);
+    expect(recorded(text, context)).toEqual({
+      lines: ["6 nil nil 3 1 nil 5\n"],
+      raised: [
+        "1: attempt to perform arithmetic (sub) on number and nil",
+        "1: attempt to perform arithmetic (sub) on number and nil",
+      ],
+    });
+  });
+});
+
 describe("a store whose value fails when the program is built", () => {
   it("is one error on its value, and gives a program that plays", (context) => {
     const text = `store h = setmetatable({}, {})()\n${scene("A coin.")}`;
