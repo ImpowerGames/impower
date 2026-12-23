@@ -169,6 +169,9 @@ export class VariableReference extends Expression {
     if (this.name === "_G" && this.unresolvedMember === null) {
       return;
     }
+    if (isStdLibFunctionName(this.name) && this.unresolvedMember === null) {
+      return;
+    }
     if (!this.IsResolvedVariable(context)) {
       if (this.unresolvedMember) {
         this.ReportUnresolvedPath(
