@@ -1,7 +1,9 @@
 import type { RangeSet } from "@codemirror/state";
 import {
+  BUILTIN_TYPE_NAME_CODE,
   COVERS_LUAU_SYNTAX,
   DiagnosticSeverity,
+  DUPLICATE_NAME_CODE,
   FAST_TIER_ORIGIN,
   mapScope,
   PLACEMENT_CODES,
@@ -269,6 +271,9 @@ export function fastTierDiagnostics(
 ): FastTierDiagnostics {
   const relations = new Map<SparkDiagnostic, FastTierRelation>(sources.rules?.relations ?? []);
   const { rules, lowering = [], lints = [] } = sources;
+  for (const diagnostic of lowering) {
+    if (diagnostic.code === BUILTIN_TYPE_NAME_CODE) relations.set(diagnostic, { suppressedBy: [DUPLICATE_NAME_CODE] });
+  }
   const ofRules = [...validationDiagnostics(uri, document, validations, relations), ...(rules?.diagnostics ?? [])];
   const marks = [...lowering, ...ofRules];
   const { replaced, luauSyntax } = settleLuauSyntax(document, sources.luauSyntax, marks, relations);

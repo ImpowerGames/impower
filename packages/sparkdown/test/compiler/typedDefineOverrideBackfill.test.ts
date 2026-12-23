@@ -31,14 +31,14 @@ describe("a typed define overriding a builtin instance", () => {
     "an authored computed key wins over the builtin's value (seeded: %s)",
     (seeded) => {
       const program = compileWith(
-        `store k = "views_element_name"
+        `store k = "layouts_element_name"
 
 define config.ui {
   [k] = "mine"
 }
 
 scene start
-  {config.ui.views_element_name}
+  {config.ui.layouts_element_name}
   fin
 
 end

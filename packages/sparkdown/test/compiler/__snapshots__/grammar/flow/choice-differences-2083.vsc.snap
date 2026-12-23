@@ -103,7 +103,9 @@ text.source.sparkdown [0..417]
  │   │   ├─ punctuation.whitespace.optional.sd [157..158]: " "
  │   │   └─ keyword.control.divert.path.sd [158..162]
  │   │       └─ keyword.control.divert.path.sd [158..162]: "next"
- │   └─ invalid.illegal.unknown-statement.sd [162..165]: "] x"
+ │   ├─ invalid.illegal.unknown-statement.sd [162..163]: "]"
+ │   ├─ punctuation.whitespace.sd [163..164]: " "
+ │   └─ invalid.illegal.unknown-statement.sd [164..165]: "x"
  ├─ Newline [165..166]: "\n"
  ├─ entity.choice.sd [166..190]
  │   ├─ punctuation.whitespace.optional.sd [166..170]: "    "

@@ -17,7 +17,7 @@ import { REASSIGNMENT_NAMES, UNREAD_TOKENS } from "./ruleNames";
 
 const DEFINE_MEMBER_CONTENT =nodeNameSet(["LuauDefine_content", "LuauDefineBody_content"]);
 
-export const OWN_KEYWORD_KINDS: ReadonlySet<string> = new Set(["view", "layout", "component", "screen"]);
+export const OWN_KEYWORD_KINDS: ReadonlySet<string> = new Set(["layout", "component", "screen"]);
 
 const OWN_KEYWORD_NODES: Readonly<Record<string, string>> = {
   LuauView: "LuauViewKeyword",
@@ -313,12 +313,37 @@ export function loweredDefineStatementOf(node: SyntaxNodeLike | null, read: (fro
 
 export function loweredDefinePropertyOf(node: SyntaxNodeLike | null, read: (from: number, to: number) => string): SyntaxNodeLike | null {
   const start = defineReadingOf(node, read);
-  return start?.name === "LuauPropertyDefinition" && readsDefineProperty(start) ? start : null;
+  if (!node || start?.name !== "LuauPropertyDefinition" || !readsDefineProperty(start)) return null;
+  const content = findChildByName(start, "LuauPropertyDefinition_content");
+  return content && node.from < enclosedKeyEnd(content) ? null : start;
+}
+
+export function startsLuauStatement(property: SyntaxNodeLike): boolean {
+  const first = findFrom(property, (node) => PROPERTY_OPERATORS.has(node.name) || LUAU_CANNOT_START.has(node.name));
+  return !first || PROPERTY_OPERATORS.has(first.name);
+}
+
+const ENCLOSED_KEYS = [
+  ["LuauBracketKeyAssignment", "LuauTableIndexDeclaration"],
+  ["LuauDefineParenKeyAssignment", "LuauDefineParenKey"],
+] as const;
+
+export function enclosedKeyEnd(content: SyntaxNodeLike): number {
+  for (const [assignmentName, keyName] of ENCLOSED_KEYS) {
+    const assignment = findChildByName(content, assignmentName);
+    const key = assignment ? getDescendent(keyName, assignment as LinkedNode) : null;
+    if (key) return key.to;
+  }
+  return content.from;
 }
 
 export function readsDefineProperty(property: SyntaxNodeLike): boolean {
-  const operator = findFrom(property, (node) => PROPERTY_OPERATORS.has(node.name) || READ_ELSEWHERE.has(node.name));
-  if (operator && READ_ELSEWHERE.has(operator.name)) return false;
+  const content = findChildByName(property as LinkedNode, "LuauPropertyDefinition_content");
+  if (content && (findChildByName(content, "LuauDefineBlockAssignment") || findChildByName(content, "LuauHyphenatedKeyAssignment"))) {
+    return false;
+  }
+  const keyEnd = content ? enclosedKeyEnd(content) : property.from;
+  const operator = findFrom(property, (node) => node.from >= keyEnd && PROPERTY_OPERATORS.has(node.name));
   let lineBreak = false;
   for (let next = operator?.nextSibling ?? null; next; next = next.nextSibling) {
     if (!PROPERTY_VALUE_TRIVIA.has(next.name) && !next.name.endsWith("Comment")) return true;
@@ -336,9 +361,9 @@ export function readsDefineProperty(property: SyntaxNodeLike): boolean {
 
 const PROPERTY_OPERATORS: ReadonlySet<string> = new Set(["LuauAssignmentOperator", "LuauPropertyColonOperation_begin"]);
 
-const READ_ELSEWHERE = nodeNameSet([
-  "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineBlockAssignment", "LuauDefineKeywordKey", "LuauDeclareModifier",
-  "LuauAccessModifier", "LuauHyphenatedKeyAssignment",
+const LUAU_CANNOT_START = nodeNameSet([
+  "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineKeywordKey", "LuauDeclareModifier",
+  "LuauAccessModifier",
 ]);
 
 const PROPERTY_VALUE_TRIVIA = nodeNameSet([
