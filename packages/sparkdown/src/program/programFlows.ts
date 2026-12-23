@@ -35,7 +35,7 @@ import type { ProgramEmitter } from "./ProgramEmitter";
 import { parameterKinds } from "./ProgramFacts";
 import { Op } from "./ProgramInstructions";
 import { SymbolKind } from "./ProgramSymbols";
-import { bodyOfFunction, functionPartOf, writerOf } from "./functionStatement";
+import { functionPartOf, writerOf } from "./functionStatement";
 
 export interface StatementRecord {
   uri: string;
@@ -96,6 +96,7 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
   const headerLines: { uri: string; line: number }[] = [];
   const closes = new Map<FlowSource, number>();
   const functionFlows: FlowSource[] = [];
+  const flowFunctions = new Set<ParsedObject>();
   const writes: DeclarationSource[] = [];
 
   const flowStatementsOf = (
@@ -224,11 +225,7 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
     }
     const shape = record?.shape;
     const lowered = flow._loweredFrom ?? flow;
-    const writer = !shape
-      ? undefined
-      : bodyOfFunction(shape, lowered)
-        ? shape
-        : writerOf(shape, lowered);
+    const writer = shape && writerOf(shape, lowered);
     if (!header || !record || !writer || !record.lineAt || !record.text) {
       fail(flow.typeName, record?.uri ?? input.uri, record?.line ?? 0);
       return;
@@ -248,6 +245,9 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
       record,
     );
     definition.defines = name;
+    if (!nested) {
+      flowFunctions.add(lowered);
+    }
     functionFlows.push({
       name,
       kind: SymbolKind.Function,
@@ -383,30 +383,38 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
   out.declarations.forEach((declaration, i) => {
     out.declarations[i] = keptDeclaration(declaration);
   });
+  placeBodiesOnce(flows, out.declarations, writes, flowFunctions);
+  return out;
+};
+
+const placeBodiesOnce = (
+  flows: readonly FlowSource[],
+  declarations: DeclarationSource[],
+  writes: readonly DeclarationSource[],
+  flowFunctions: ReadonlySet<ParsedObject>,
+): void => {
   const globalFunctions = new Set<ParsedObject>();
-  for (const declaration of out.declarations) {
+  for (const declaration of declarations) {
     for (const body of declaration.bodies ?? []) {
       if (body.fn) {
         globalFunctions.add(body.fn);
       }
     }
   }
-  if (globalFunctions.size === 0) {
-    out.declarations.push(...writes);
-    return out;
-  }
-  for (const flow of flows) {
-    flow.statements = withoutBodiesOf(flow.statements, globalFunctions);
-  }
-  for (const declaration of out.declarations) {
-    if (declaration.bodies) {
-      (declaration as { bodies?: BodySource[] }).bodies = declaration.bodies.map(
-        (body) => withinBody(body, globalFunctions),
-      );
+  if (globalFunctions.size > 0) {
+    for (const flow of flows) {
+      flow.statements = withoutBodiesOf(flow.statements, globalFunctions);
+    }
+    for (const declaration of declarations) {
+      if (declaration.bodies) {
+        (declaration as { bodies?: BodySource[] }).bodies = declaration.bodies.map(
+          (body) => withinBody(body, globalFunctions),
+        );
+      }
     }
   }
-  out.declarations.push(...withoutBodiesOf(writes, globalFunctions));
-  return out;
+  const owned = new Set([...globalFunctions, ...flowFunctions]);
+  declarations.push(...withoutBodiesOf(writes, owned));
 };
 
 const setFlowSpans = (

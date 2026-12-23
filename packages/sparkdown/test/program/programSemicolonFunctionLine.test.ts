@@ -85,6 +85,15 @@ describe("a function written after a semicolon on a script's line", () => {
     ).toEqual([0, 0, 0]);
   });
 
+  it.each([
+    ["before", "& function f() return 1 end; function api.g() return 2 end"],
+    ["after", "& function api.g() return 2 end; function f() return 1 end"],
+    ["between", "& function api.g() return 2 end; function f() return 1 end; function api.h() return 3 end"],
+  ])("places each function body once when a named function is %s a property's", (_, declared) => {
+    const functions = declared.split("function ").length - 1;
+    expect(bodyLines(lines("store api = {}", declared))).toEqual(Array(functions).fill(1));
+  });
+
   it("keeps its line after an edit adds a line to the global's function above it", () => {
     const script = lines(
       "& store api = {",
@@ -125,6 +134,11 @@ describe("a function written after a semicolon on a script's line", () => {
 describe("an edit to one of the functions a semicolon separates", () => {
   const oneLine = "& function f() return 1 end; function g() return 2 end";
   const spread = "& function f()\n  return 1\nend; function g()\n  return 2\nend";
+  const besideProperty =
+    "store api = {}\n& function f() return 1 end; function api.g() return 2 end";
+  const propertyOnly = "store api = {}\n& function api.g() return 2 end";
+  const propertySpread =
+    "store api = {}\n& function f()\n  return 1\nend; function api.g()\n  return 2\nend";
   const edits: [string, string, string, string][] = [
     ["the first function's body", oneLine, "return 1", "return 10"],
     ["the second function's body", oneLine, "return 2", "return 20"],
@@ -138,6 +152,12 @@ describe("an edit to one of the functions a semicolon separates", () => {
     ["a line added to the first function's body", spread, "  return 1", "  local x = 1\n  return x"],
     ["a line added to the second function's body", spread, "  return 2", "  local x = 2\n  return x"],
     ["a line added above", oneLine, "& function", "store z = 1\n& function"],
+    ["the body of a function beside a property's", besideProperty, "return 1", "return 10"],
+    ["the body of a property's function", besideProperty, "return 2", "return 20"],
+    ["a property's function removed", besideProperty, "; function api.g() return 2 end", ""],
+    ["a function beside a property's removed", besideProperty, "function f() return 1 end; ", ""],
+    ["a function added beside a property's", propertyOnly, "& function api.g", "& function f() return 1 end; function api.g"],
+    ["a line added to a function above a property's", propertySpread, "  return 1", "  local x = 1\n  return x"],
   ];
 
   it.each(edits)("builds what a cold compile builds: %s", (_, declared, find, insert) => {
