@@ -1,3 +1,5 @@
+import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
+import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { describe, expect, test, vi } from "vitest";
 import { getAnnotatedScripts } from "../../src/utils/annotations/getAnnotatedScripts";
@@ -783,5 +785,119 @@ describe("a global named like an asset kind inside a define's values (I-578)", (
     const face = (value: string) => `define card {\n  go()\n    return ${value}\n  end\n}\n`;
     expect(offered(face("image.of@1"))).toEqual(["office"]);
     expect(offered(face("image.of@1fice"))).toEqual([]);
+  });
+});
+
+describe("a colon after a value and a colon that gives a type (I-578)", () => {
+  const inMain = (body: string) =>
+    `function main()\n  local a = { b = { c = 1, go = function() end }, run = function() end }\n  local q = { x = 1 }\n  ${body}\nend\n`;
+  const inScene = (body: string) =>
+    `scene s\n  & local a = { b = { c = 1, go = function() end }, run = function() end }\n  & local q = { x = 1 }\n  & ${body}\nend\n`;
+
+  test.each(["a.b.go{}:g@1", 'a.b.go"x":g@1', '"hello":g@1', "local n = {}:g@1", "local n = 5:g@1", "local n = a.b[1]:g@1"])(
+    "offers nothing for a value whose methods are unknown, as in %j",
+    (body) => {
+      expect(members(inMain(body))).toEqual([]);
+      expect(members(inScene(body))).toEqual([]);
+    },
+  );
+
+  test.each([
+    "for a: r@1 = 1, 2 do end",
+    "for a\n    :r@1 = 1, 2 do end",
+    "for a\n    :@1 = 1, 2 do end",
+    "for x, a\n    :r@1 in q do end",
+    "local a\n    :r@1 = 1",
+    "local x, a:r@1 = 1, 2",
+    "local f = function(a\n    :r@1) end",
+    "type T = { a: r@1 }",
+  ])("offers no methods of a table named like the name being given a type in %j", (body) => {
+    expect(members(inMain(body))).not.toContain("run");
+  });
+
+  test.each([
+    "for i in a:r@1 do end",
+    "for i in a\n    :r@1 do end",
+    "for i = 1, a\n    :r@1 do end",
+    "for i: number in a:r@1 do end",
+    "local x: number = a\n    :r@1",
+    "local x, y = 1, a:r@1",
+    "local x, y = 1, a:@1",
+    "local x, y = 1, a\n    :r@1",
+    "const x, y = 1, a:r@1",
+  ])("offers the methods of the value read in %j", (body) => {
+    expect(members(inMain(body))).toEqual(["run"]);
+  });
+
+  test("offers the members of a later value in a list", () => {
+    expect(members(inMain("local x, y = 1, a.b:g@1"))).toEqual(["go"]);
+    expect(members(inMain("local x, y = 1, (a).b:g@1"))).toEqual(["go"]);
+    expect(members(inMain("local x, y = 1, a\n    .b.@1"))).toEqual(["c", "go"]);
+    expect(members(inScene("local x, y = 1, a:r@1"))).toEqual(["run"]);
+    expect(members("store a = { run = function() end }\nstore x, y = 1, a:r@1\n")).toEqual(["run"]);
+  });
+});
+
+describe("a parenthesis that follows something other than a callee on its line (I-578)", () => {
+  const inMain = (body: string) =>
+    `function main()\n  local a = { b = { c = 1, go = function() end } }\n  ${body}\nend\n`;
+
+  test.each([
+    "function f() (a).b.@1 end",
+    "function f(x: number) (a).b.@1 end",
+    "local f = function(x: number, y: { z: number }) (a).b.@1 end",
+    "local f = function(x): { number } (a).b.@1 end",
+    "local n: number = (a).b.@1",
+    "local n = 5 (a).b.@1",
+    "local n = {} (a).b.@1",
+    'local n = "s" (a).b.@1',
+  ])("is read as a receiver in %j", (body) => {
+    expect(members(inMain(body))).toEqual(["c", "go"]);
+  });
+
+  test("is read before a colon in a function written on one line", () => {
+    expect(members(inMain("function f() (a).b:g@1 end"))).toEqual(["go"]);
+  });
+
+  test("is read in a define's method written on one line", () => {
+    const store = "store a = { b = { c = 1 } }\n";
+    expect(members(`${store}define card {\n  f(x: number) (a).b.@1 end\n}\n`)).toEqual(["c"]);
+  });
+
+  test.each(["go{} (a).b.@1", 'go"s" (a).b.@1', "a.b.go{} (a).b.@1", "local n = a[1] (a).b.@1"])(
+    "holds a call's arguments in %j",
+    (body) => {
+      expect(members(inMain(body))).toEqual([]);
+    },
+  );
+});
+
+describe("a value of a style, animation or morph whose receiver has no fields (I-578)", () => {
+  const globals = 'store accent = "#f00"\nstore palette = { hp = 1 }\n';
+  const config = {
+    definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS, schemas: DEFAULT_SCHEMA_DEFINITIONS },
+  } as NonNullable<Parameters<typeof labelsAt>[1]>["config"];
+  const offered = (source: string) => labelsAt(globals + source, { config, program: compileProject(globals) }).sort();
+  const timing = (kind: string, field: string) => `define ${kind} {\n  timing {\n    ${field}\n  }\n}\n`;
+
+  test.each([
+    ["a style after a space", "define style.card {\n  color = unknown. @1\n}\n"],
+    ["a style after a colon and a space", "define style.card {\n  color = palette: @1\n}\n"],
+    ["a style's choices", "define style.card {\n  text_align = unknown.@1\n}\n"],
+    ["a call in a style", "define style.card {\n  color = rgb(unknown. @1)\n}\n"],
+    ["a string in a style", 'define style.card {\n  color = "{unknown. @1}"\n}\n'],
+    ["an animation's duration", timing("animation.spin", "duration = unknown. @1")],
+    ["an animation's iterations", timing("animation.spin", "iterations = unknown. @1")],
+    ["an animation's easing", timing("animation.spin", "easing = unknown.@1")],
+    ["a morph's duration", "define morph.blink {\n  duration = unknown. @1\n}\n"],
+    ["a call's result", "define style.card {\n  color = make(). @1\n}\n"],
+  ])("offers no variables or choices in %s", (_name, source) => {
+    expect(offered(source)).toEqual([]);
+  });
+
+  test("still offers the number constants after the global math", () => {
+    expect(offered(timing("animation.spin", "duration = math.@1"))).toContain("pi");
+    expect(offered(timing("animation.spin", "duration = 1 + math.p@1"))).toContain("pi");
+    expect(offered(timing("animation.spin", "duration = math. @1"))).toEqual([]);
   });
 });

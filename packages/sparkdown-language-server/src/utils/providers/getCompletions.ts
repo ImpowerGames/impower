@@ -2226,7 +2226,9 @@ const completionsAt = (
   } else {
     for (const member of configValueMembers?.items ?? []) completions.set(member.label, member);
   }
-  if (completions.size > 0) return buildCompletions();
+  const numberConstants =
+    configValueMembers?.globalPath === "math" && /\bmath\.\w*$/.test(read(configValue!.typedFrom, documentCursorOffset));
+  if (completions.size > 0 || (configValueMembers && !numberConstants)) return buildCompletions();
   const morphNode = configDeclaration?.kind === "morph" ? configDeclaration.node : null;
   if (morphNode) {
     const morphCursor = configCursor();
