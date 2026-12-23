@@ -154,6 +154,42 @@ describe("a define property whose value fails when the program is built", () => 
   });
 });
 
+describe("a property of an override or a replace whose value fails when the program is built", () => {
+  it.for([
+    ["override", "9 4 7 8 5\n"],
+    ["replace", "9 2 nil nil 5\n"],
+  ] as const)("leaves the rest of the %s in place", ([keyword, shown], context) => {
+    const text = [
+      "define shop {",
+      "  size = 1",
+      "  rent = 2",
+      "}",
+      "define shop.a {",
+      "  size = 3",
+      "  rent = 4",
+      "  bag { x = 7, y = 8 }",
+      "}",
+      `${keyword} shop.a {`,
+      "  rent = unset - 1",
+      "  size = 9",
+      "  bag {",
+      "    x = 2 .. nil",
+      "  }",
+      "}",
+      "store after = 5",
+      scene("{shop.a.size} {shop.a.rent} {shop.a.bag.x} {shop.a.bag.y} {after}"),
+    ].join("\n");
+    expect(errorsIn(compileScript(text).program).map(([range]) => range).sort()).toEqual(["10:9-10:18", "10:9-10:18", "13:8-13:16"]);
+    expect(recorded(text, context)).toEqual({
+      lines: [shown],
+      raised: [
+        "1: attempt to perform arithmetic (sub) on nil and number",
+        "1: attempt to concatenate number with nil",
+      ],
+    });
+  });
+});
+
 describe("a define in a function that a store calls", () => {
   it("fails in the property that reads a local as the function's own code does, and keeps the properties that read none", (context) => {
     const text = [

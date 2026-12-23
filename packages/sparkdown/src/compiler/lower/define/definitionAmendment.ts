@@ -78,7 +78,7 @@ function amendmentDeclaration(
   return new VariableAssignment({
     variableIdentifier,
     assignedExpression: new FunctionCall(new Identifier("__amend"), [
-      new ObjectExpression((table?.entries ?? []).map(({ key, value }) => new ObjectExpressionEntry(key, value))),
+      ObjectExpression.ofProperties((table?.entries ?? []).map(({ key, value }) => new ObjectExpressionEntry(key, value))),
       textExpression(changesKind ? type : name),
       textExpression(changesKind ? "" : type),
       textExpression(mode),
