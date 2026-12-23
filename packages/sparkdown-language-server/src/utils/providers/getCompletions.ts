@@ -59,6 +59,7 @@ import {
 } from "@impower/sparkdown/src/compiler/syntax";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
 import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
+import { type FrontMatterValueAt, frontMatterValueAt } from "./frontMatterValueAt";
 import { addDefineNumberCompletions } from "./defineNumberFormHelp";
 import { type DefineValueReading, inWholeQuotedText, readDefineValue, stringPartAt } from "./defineValueAt";
 import { addDefineVariableCompletions } from "./defineVariableHelp";
@@ -1739,6 +1740,29 @@ const addStructPropertyValueCompletions = (
   }
 };
 
+const addFrontMatterValueCompletions = (
+  completions: Map<string, CompletionItem>,
+  program: SparkProgram | undefined,
+  config: SparkdownCompilerConfig | undefined,
+  value: FrontMatterValueAt,
+  range: Range,
+  context: CompletionContext | undefined,
+) => {
+  const options = new Map<string, CompletionItem>();
+  addConfigValueCompletions(options, program, config, "metadata", "", value.field, "none", "", range, context, new Set(), value.spacing);
+  const descriptions = getProperty<Record<string, string>>(
+    config?.definitions?.descriptions?.["metadata"]?.["$description"],
+    `.${value.field}`,
+  );
+  for (const [option, item] of options) {
+    const description = descriptions?.[option];
+    completions.set(
+      option,
+      description ? { ...item, documentation: { kind: MarkupKind.Markdown, value: description } } : item,
+    );
+  }
+};
+
 const isWithinSection = (scopePath: string, path: string) =>
   !path || scopePath === path || scopePath.startsWith(path + ".");
 
@@ -2428,6 +2452,21 @@ const completionsAt = (
   const prevNode = prevCursor.node as GrammarSyntaxNode<SparkdownNodeName>;
   const nextNode = nextCursor.node as GrammarSyntaxNode<SparkdownNodeName>;
   const prevText = getNodeText(prevNode);
+
+  const frontMatterValue = frontMatterValueAt(leftStack, documentCursorOffset, read);
+  if (frontMatterValue) {
+    addFrontMatterValueCompletions(
+      completions,
+      program,
+      config,
+      frontMatterValue,
+      document.range(frontMatterValue.from, frontMatterValue.to),
+      context,
+    );
+    if (completions.size > 0) {
+      return buildCompletions();
+    }
+  }
 
   if (
     leftStack.some((n) => n.name === "FrontMatter") &&
