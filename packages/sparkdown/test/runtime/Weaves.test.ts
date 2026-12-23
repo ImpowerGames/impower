@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   collectDiagnostics,
   makeRuntimeStoryFromFile,
+  playPicking,
   runToEnd,
 } from "./runtimeRecordingHarness";
 
@@ -89,5 +90,90 @@ describe("Weaves (ported from inkjs)", () => {
     expect(ctx.story.currentChoices.length).toBe(1);
     ctx.story.ChooseChoiceIndex(0);
     expect(ctx.story.ContinueMaximally()).toBe("choice\nnextline\n");
+  });
+
+  test("do blocks before a choose block's choices offer theirs in the same menu", (context) => {
+    const menus = [["Inner", "Second 1", "Outer"]];
+    const shown = [
+      "Inner\nChose inner.\nAfter.\n",
+      "Second 1\nChose second 1.\nAfter.\n",
+      "Outer\nChose outer.\nAfter.\n",
+    ];
+    shown.forEach((text, pick) => {
+      const ctx = makeRuntimeStoryFromFile("weaves", "preamble-do-choices", context);
+      expect(ctx.errorMessages).toEqual([]);
+      expect(playPicking(ctx.story, [pick])).toEqual({ shown: ["", text], menus });
+    });
+  });
+
+  test("a choose block in the body of a gated choice opens its own menu, and the body goes on after it", (context) => {
+    const plays = [
+      {
+        picks: [0, 0],
+        shown: ["", "Gated\n", "Inner\nChose inner.\nTook gated.\nAfter.\n"],
+        menus: [["Gated", "Held", "Outer"], ["Inner"]],
+      },
+      {
+        picks: [1, 0],
+        shown: ["", "Held\n", "Nested\nThen nested.\nAfter.\n"],
+        menus: [["Gated", "Held", "Outer"], ["Nested"]],
+      },
+      {
+        picks: [2],
+        shown: ["", "Outer\nChose outer.\nAfter.\n"],
+        menus: [["Gated", "Held", "Outer"]],
+      },
+    ];
+    for (const { picks, ...played } of plays) {
+      const ctx = makeRuntimeStoryFromFile("weaves", "preamble-gated-choice-choose", context);
+      expect(ctx.errorMessages).toEqual([]);
+      expect(playPicking(ctx.story, picks)).toEqual(played);
+    }
+  });
+
+  test("while and for loops before a choose block's choices offer one on each pass", (context) => {
+    const menus = [["While 1", "While 2", "For 1", "For 2", "Outer"]];
+    const shown = [
+      "While 1\nChose while 1.\nAfter.\n",
+      "While 2\nChose while 2.\nAfter.\n",
+      "For 1\nAfter.\n",
+      "For 2\nAfter.\n",
+      "Outer\nAfter.\n",
+    ];
+    shown.forEach((text, pick) => {
+      const ctx = makeRuntimeStoryFromFile("weaves", "preamble-loop-choices", context);
+      expect(ctx.errorMessages).toEqual([]);
+      expect(playPicking(ctx.story, [pick])).toEqual({ shown: ["", text], menus });
+    });
+  });
+
+  test("repeat and for-in loops before a choose block's choices offer one on each pass", (context) => {
+    const menus = [["Repeat 1", "Repeat 2", "Each a", "Each b", "Outer"]];
+    const shown = [
+      "Repeat 1\nChose repeat 1.\nAfter.\n",
+      "Repeat 2\nChose repeat 2.\nAfter.\n",
+      "Each a\nAfter.\n",
+      "Each b\nAfter.\n",
+      "Outer\nAfter.\n",
+    ];
+    shown.forEach((text, pick) => {
+      const ctx = makeRuntimeStoryFromFile("weaves", "preamble-repeat-choices", context);
+      expect(ctx.errorMessages).toEqual([]);
+      expect(playPicking(ctx.story, [pick])).toEqual({ shown: ["", text], menus });
+    });
+  });
+
+  test("each then clause of nested choose blocks runs once, after its own block and before the ones around it", (context) => {
+    const menus = [["Inner", "Middle", "Outer"]];
+    const shown = [
+      "Inner\nTook inner.\nInner then.\nMiddle then.\nOuter then.\nAfter.\n",
+      "Middle\nMiddle then.\nOuter then.\nAfter.\n",
+      "Outer\nOuter then.\nAfter.\n",
+    ];
+    shown.forEach((text, pick) => {
+      const ctx = makeRuntimeStoryFromFile("weaves", "preamble-then-clauses", context);
+      expect(ctx.errorMessages).toEqual([]);
+      expect(playPicking(ctx.story, [pick])).toEqual({ shown: ["", text], menus });
+    });
   });
 });

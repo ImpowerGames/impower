@@ -20,8 +20,8 @@ const LIMITS = { steps: 5_000, depth: 50 };
 type Limits = typeof LIMITS;
 
 const applyLimits = (game: any, limits: Limits) => {
-  game._executionStepLimit = limits.steps;
-  game._callDepthLimit = limits.depth;
+  game._runner._executionStepLimit = limits.steps;
+  game._runner._callDepthLimit = limits.depth;
 };
 
 const previewOf = async (source: string, line: number, limits?: Limits) => {
@@ -38,7 +38,7 @@ const previewOf = async (source: string, line: number, limits?: Limits) => {
     ms: performance.now() - started,
     errors: runtimeErrors(h.messages),
     text: writtenText(h),
-    advancesUsed: game._executionStepLimit - game._executionStepsRemaining,
+    advancesUsed: game._runner._executionStepLimit - game._runner._executionStepsRemaining,
   };
 };
 
@@ -113,8 +113,8 @@ describe("a preview that recurses without end (#1072)", () => {
     const h = createHarness("scene start\n  Hello.\nend\n", 1);
     await h.ready;
     const game = h.game as any;
-    expect(perCall * game._callDepthLimit).toBeLessThan(
-      game._executionStepLimit / 4,
+    expect(perCall * game._runner._callDepthLimit).toBeLessThan(
+      game._runner._executionStepLimit / 4,
     );
   }, 120_000);
 });

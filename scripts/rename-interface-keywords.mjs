@@ -8,14 +8,14 @@ import { isSource, SCRIPT_FILE, SKIP_DIRS, sourceFiles } from "./migrate-clear-p
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const NAME = "rename-interface-keywords";
-const READS = { piece: ["layout"], surround: ["screen", "layout"] };
+const READS = { piece: "view" };
 const FILES = {
   skip: new Set([...SKIP_DIRS, "dist", "out", ".tmp", NAME]),
   accepts: (name) => isSource(name) || name.endsWith(".jsonl"),
 };
 
 function usage() {
-  return `usage: node scripts/${NAME}.mjs --pass <piece|surround> <project directory or file> [...] [--check]`;
+  return `usage: node scripts/${NAME}.mjs --pass <piece> <project directory or file> [...] [--check]`;
 }
 
 async function loadCodemod() {
@@ -43,7 +43,7 @@ export async function renameInterfaceKeywords(targets, pass, { check = false, lo
   const files = new Set(targets.flatMap((target) => sourceFiles(path.resolve(target), [], FILES)));
   for (const file of [...files].sort()) {
     const source = fs.readFileSync(file, "utf8");
-    if (!READS[pass].some((word) => source.includes(word))) continue;
+    if (!source.includes(READS[pass])) continue;
     const relative = path.relative(process.cwd(), file).split(path.sep).join("/");
     let result;
     try {
