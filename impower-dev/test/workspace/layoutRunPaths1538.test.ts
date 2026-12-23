@@ -24,7 +24,21 @@ const settings = {
 
 let workers: { deliver(message: unknown): void }[] = [];
 
-afterEach(() => {
+const underway = new Set<Promise<void>>();
+
+const deliver = (task: () => unknown) => {
+  const delivery = new Promise<void>((resolve, reject) => {
+    setTimeout(() => Promise.resolve().then(task).then(() => resolve(), reject), 0);
+  }).finally(() => underway.delete(delivery));
+  underway.add(delivery);
+};
+
+const storageIdle = async () => {
+  while (underway.size > 0) await Promise.all(underway);
+};
+
+afterEach(async () => {
+  await storageIdle();
   workers = [];
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -35,6 +49,7 @@ afterEach(() => {
 type Sent = { method?: string; params?: any };
 
 async function open(root: MemoryDirectory, dies: (sent: Sent) => boolean = () => false) {
+  await storageIdle();
   workers = [];
   vi.resetModules();
   Object.defineProperty(navigator, "storage", { configurable: true, value: { getDirectory: async () => root } });
@@ -60,11 +75,11 @@ async function open(root: MemoryDirectory, dies: (sent: Sent) => boolean = () =>
         return;
       }
       sent.push(data);
-      setTimeout(() => void (globalThis as any).onmessage({ data }), 0);
+      deliver(() => (globalThis as any).onmessage({ data }));
     }
     deliver(message: unknown) {
       const data = structuredClone(message);
-      setTimeout(() => this.listeners.forEach((listener) => listener({ data })), 0);
+      deliver(() => this.listeners.forEach((listener) => listener({ data })));
     }
   }
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
@@ -218,9 +233,11 @@ describe("the layout migration keeps quoted run paths working", () => {
       'run "nowhere"',
       'run "A/h"',
       '-- run "a/h"',
-      '--[[ run "a/h"',
-      'run "a/h"',
-      "]]",
+      "function f()",
+      "  --[[",
+      '  run "a/h"',
+      "  ]]",
+      "end",
       "scene start",
       '  She said run "a/h" twice.',
       '  local line = "run \'a/h\'"',
@@ -256,24 +273,39 @@ describe("the layout migration keeps quoted run paths working", () => {
 });
 
 describe("an interrupted layout migration finishes on the next open", () => {
-  const CHANGES = /workspace\/will(Write|Create|Delete|Rename)Files/;
+  const changesStorage = ({ method, params }: Sent) =>
+    /^workspace.will(Write|Create|Delete|Rename)Files$/.test(method ?? "") ||
+    (method === "workspace/directories" && params.action === "delete");
 
-  const changesOf = async (files: Record<string, string>) =>
-    (await open(seed(files))).sent.filter((message) => CHANGES.test(message.method ?? "")).length;
+  const STEPS = [
+    "the journal",
+    "the moves",
+    "the note that the moves are done",
+    "the emptied folders",
+    "the repaired script",
+    "the layout marker",
+    "the folders marker",
+    "the journal's removal",
+    "the note's removal",
+  ];
 
-  it("repairs the paths wherever the tab closed", async () => {
-    const changes = await changesOf(TICKET);
-    expect(changes).toBeGreaterThan(4);
-    for (let stop = 0; stop < changes; stop++) {
+  it("changes storage in the steps the next test stops at", async () => {
+    const { sent } = await open(seed(TICKET));
+    expect(sent.filter(changesStorage)).toHaveLength(STEPS.length);
+  });
+
+  it.each(STEPS.map((step, stop) => ({ step, stop })))(
+    "repairs the paths when the tab closed before $step",
+    async ({ stop }) => {
       const root = seed(TICKET);
       let seen = 0;
-      const first = await open(root, (message) => CHANGES.test(message.method ?? "") && seen++ === stop);
-      expect(first.outcome, `change ${stop}`).toBe("closed");
+      const first = await open(root, (message) => changesStorage(message) && seen++ === stop);
+      expect(first.outcome).toBe("closed");
       await open(root);
-      expect(stored(root), `change ${stop}`).toEqual(TICKET_FILES);
-      expect(textOf(root, "main.sd"), `change ${stop}`).toBe(TICKET_REPAIRED);
-    }
-  });
+      expect(stored(root)).toEqual(TICKET_FILES);
+      expect(textOf(root, "main.sd")).toBe(TICKET_REPAIRED);
+    },
+  );
 
   const interruptedAtTheMoves = async () => {
     const root = seed(TICKET);
