@@ -6134,8 +6134,7 @@ export default class UIManager extends Manager {
           for (const el of els) {
             this.addAnimationEffects(effects, el, [animation]);
           }
-          const arrival = instruction.arrivals?.find(({ element }) => element === (targetEl as any).__sdId)?.id;
-          const created = playLayerStep(targetEl, animation, effects, { ...step, player, arrival });
+          const created = playLayerStep(targetEl, animation, effects, { ...step, player, arrivals: instruction.arrivals });
           if (player === after) {
             targetAnimations.push(...created);
           }

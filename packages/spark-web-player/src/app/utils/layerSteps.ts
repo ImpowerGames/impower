@@ -5,7 +5,7 @@ import { endAtStyleOpacity } from "../../../../spark-dom/src/utils/endAtStyleOpa
 import { startAtOpacity } from "../../../../spark-dom/src/utils/startAtOpacity";
 import { takeOpacityFrom } from "../../../../spark-dom/src/utils/takeOpacityFrom";
 import { playsForward } from "../../../../spark-engine/src/game/modules/ui/utils/playsForward";
-import type { LineAnimation } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
+import type { LineAnimation, WriteImageInstruction } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 
 type Played = Element & { getAnimations?: () => globalThis.Animation[] };
 
@@ -16,7 +16,7 @@ export interface LayerWrite {
   player: AnimationPlayer;
   players: readonly AnimationPlayer[];
   presence: PresencePlayer;
-  arrival?: number;
+  arrivals: WriteImageInstruction["arrivals"];
   settle: (animation: globalThis.Animation) => void;
 }
 
@@ -147,12 +147,13 @@ const playShow = (
     own.forEach(takeOpacityFrom);
   }
   const at = startOf(show, write);
+  const arrival = write.arrivals?.find(({ element }) => element === (layer as { __sdId?: string }).__sdId)?.id;
   const start = () => {
     for (const animation of earlier) {
       animation.currentTime ??= 0;
     }
     const hidden = earlier.some((animation) => layerHides.has(animation) && starts.get(animation)! <= at);
-    const arrive = presence.arrival(layer, write.arrival, hidden);
+    const arrive = presence.arrival(layer, arrival, hidden);
     const shown = lasts ? own.map((animation) => (arrive ? "0" : opacityUnder(animation))) : [];
     for (const animation of earlier) {
       withheld.delete(animation);
