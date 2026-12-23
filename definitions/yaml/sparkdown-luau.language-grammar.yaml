@@ -439,6 +439,7 @@ variables:
   # it here, once, keeps every rule built on the class from reading it
   # (§10.1, "tighten what a variable matches").
   LUAU_IDENTIFIER: (?:(?!{{LUAU_KEYWORD}}){{LUAU_WORD}})
+  LUAU_DEFINE_NAME_OR_BRACKET_KEY: (?:{{LUAU_IDENTIFIER}}|\[[^\]\r\n]*\])
   LUAU_DEFINE_COLON_KEY: (?:{{LUAU_IDENTIFIER}}{{WS}}*{{LUAU_DEFINE_KEY_COLON}})
   # lookaround: `LuauFunctionAccessor` and the statement rules own a `:` that a name or comment follows; deciding which of those is a call would take reading Luau's whole call syntax ahead of the rules that read it, and reordering cannot help, since this is read inside `LuauPropertyDefinition`'s begin lookahead, before any rule of the body has claimed the line.
   LUAU_DEFINE_KEY_COLON: (?:[:]{{WS}}+(?!--|{{LUAU_IDENTIFIER}})\S)
@@ -1561,7 +1562,7 @@ repository:
           - { include: "#OptionalWhitespace" }
 
   LuauPropertyDefinition:
-    begin: ({{WS}}*)((?:({{LUAU_DECLARE_KEYWORDS}})({{WS}}+))?(?:({{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}){{LUAU_NOT_BEFORE_DEFINE_KEY_OPERATOR}}({{WS}}*))?({{LUAU_DEFINE_KEYWORD_KEY}})?)(?=(?:{{LUAU_IDENTIFIER}}|\[[^\]\r\n]*\]){{WS}}*{{LUAU_DEFINE_KEY_VALUE_START}}|{{LUAU_DEFINE_LETTER_KEY}}{{WS}}*[{]|\[[^\]\r\n]*\]{{WS}}*{{LUAU_DEFINE_KEY_COLON}}|{{LUAU_AFTER_DEFINE_KEYWORD_KEY}}|{{LUAU_DEFINE_COLON_KEY}}|{{LUAU_DEFINE_PAREN_KEY_FIELD}}|{{LUAU_HYPHENATED_DEFINE_KEY}})
+    begin: ({{WS}}*)((?:({{LUAU_DECLARE_KEYWORDS}})({{WS}}+))?(?:({{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}){{LUAU_NOT_BEFORE_DEFINE_KEY_OPERATOR}}({{WS}}*))?({{LUAU_DEFINE_KEYWORD_KEY}})?)(?={{LUAU_DEFINE_NAME_OR_BRACKET_KEY}}{{WS}}*{{LUAU_DEFINE_KEY_VALUE_START}}|{{LUAU_DEFINE_LETTER_KEY}}{{WS}}*[{]|\[[^\]\r\n]*\]{{WS}}*{{LUAU_DEFINE_KEY_COLON}}|{{LUAU_AFTER_DEFINE_KEYWORD_KEY}}|{{LUAU_DEFINE_COLON_KEY}}|{{LUAU_DEFINE_PAREN_KEY_FIELD}}|{{LUAU_HYPHENATED_DEFINE_KEY}})
     beginCaptures:
       1:
         patterns:

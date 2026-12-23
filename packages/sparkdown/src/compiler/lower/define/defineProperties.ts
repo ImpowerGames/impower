@@ -11,17 +11,19 @@ import {
   danglingDots,
   defineStatementLast,
   defineStatementThrough,
+  dottedKeyNodes,
+  nestedBlocks,
   parenKeyText,
   propertyKeyNode,
   readsDefineProperty,
   readsDefineStatement,
 } from "../../syntax/defineSyntax";
-import { containerValueNodes, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
+import { containerValueNodes, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { checkerReadsOnTo } from "../../typecheck/bridge/LuauUnitNodes";
 import { luauStatementErrors, type LuauStatementError } from "../../typecheck/bridge/luauStatementError";
 import { nextLuauToken } from "../../typecheck/bridge/readLuauAst";
-import type { InkDiagnostic } from "../../types/diagnosticTypes";
+import { IGNORED_STATEMENT_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { asOneValue, lowerExpression } from "../expression/lowerExpression";
 import { reportReadingErrors } from "../expression/lowerFunction";
@@ -35,6 +37,7 @@ import {
   type DefineProperty,
   type DefineValue,
   type PropertyValues,
+  NOT_A_FIELD,
   OPEN_MARK,
   VALUE_ENDS,
   constantBracketKey,
@@ -99,7 +102,38 @@ export function reportDefineStatement(
     last = through;
   }
   reportStatementErrors(start, last, errors, ctx, structureErrors);
+  if (errors.length === 0 && structureErrors.length === 0) reportIgnoredStatement(start, last, ctx);
   return last;
+}
+
+function ownedFunctionName(start: SyntaxNode): SyntaxNode | null {
+  const content = findChildByName(start, "LuauFunctionDefinition_content");
+  const path = content ? findChildByName(content, "LuauAccessPath") : null;
+  return path ? (getDescendent("LuauFunctionName", path) ?? null) : null;
+}
+
+function ignoredStatementMessage(start: SyntaxNode, ctx: LowerContext): string {
+  const method = ownedFunctionName(start);
+  if (method) {
+    return `Nothing is set here, because a method is named on its own. Write \`function ${ctx.read(method.from, method.to)}(…)\`.`;
+  }
+  const keys = dottedKeyNodes(start)?.map((key) => ctx.read(key.from, key.to));
+  if (!keys) return NOT_A_FIELD;
+  const written = (path: readonly string[]) => nestedBlocks(path.slice(0, -1), `${path[path.length - 1]} = …`);
+  return keys[0] === "declare"
+    ? `Nothing is set here. To add \`${keys[1]}\`, write \`declare ${written(keys.slice(1))}\`.`
+    : `Nothing is set here, because a property's name cannot hold a \`.\`. Write \`${written(keys)}\`.`;
+}
+
+function reportIgnoredStatement(start: SyntaxNode, last: SyntaxNode, ctx: LowerContext): void {
+  const line = lineTextSpan(start.from, last.to, ctx);
+  if (!line) return;
+  ctx.diagnostics?.push({
+    message: ignoredStatementMessage(start, ctx),
+    code: IGNORED_STATEMENT_CODE,
+    severity: ErrorType.Warning,
+    source: makeSource(line.from, line.to, ctx),
+  });
 }
 
 export function reportDefineProperty(

@@ -1,5 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
+import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import {
   ObjectExpression,
@@ -27,7 +28,7 @@ import {
   isDefineMethodCall,
   isDefineStatementStart,
 } from "../../syntax/defineSyntax";
-import { findOwnDeclarationName, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
+import { findOwnDeclarationName, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
@@ -40,6 +41,7 @@ import {
 } from "../define/defineProperties";
 import {
   BLOCK_SEPARATORS,
+  NOT_A_FIELD,
   OPEN_MARK,
   type DefineProperty,
   coerceScalarLiteral,
@@ -50,6 +52,7 @@ import {
   nameExpression,
   propertyValuesOf,
   reportUnseparated,
+  skipSiblingThrough,
   withStructRefs,
 } from "../define/defineScalars";
 import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
@@ -57,7 +60,7 @@ import { rangeOf } from "../luau/luauAst";
 import type { CompiledBlock } from "../types";
 import { validateDefineStructure } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
-import { identifierAt } from "../weave/debugMetadata";
+import { identifierAt, makeSource } from "../weave/debugMetadata";
 
 interface CollectedDefineMembers {
   properties: DefineProperty[];
@@ -111,7 +114,7 @@ function collectDefineMembers(
     } else if (!isTrivia(child)) {
       openLine = null;
     }
-    child = collectDefineMethodOrStatement(child, inBody, methodNodes, ctx, structureErrors);
+    child = collectDefineMethodOrStatement(child, inBody, methodNodes, ctx, structureErrors, content.to);
     child = child.nextSibling;
   }
   return { properties, methodNodes };
@@ -123,6 +126,7 @@ function collectDefineMethodOrStatement(
   methodNodes: { name: string; node: SyntaxNode }[],
   ctx: LowerContext,
   structureErrors: InkDiagnostic[],
+  contentTo: number,
 ): SyntaxNode {
   if (isDefineMethodCall(child, (pos) => ctx.lineNumber(pos))) {
     return inBody(child) ? reportDefineStatement(child, ctx, structureErrors, true) : child;
@@ -144,10 +148,18 @@ function collectDefineMethodOrStatement(
     }
     return child;
   }
-  if (inBody(child) && isDefineStatementStart(child, (pos) => ctx.lineNumber(pos))) {
+  if (!inBody(child) || isTrivia(child) || BLOCK_SEPARATORS.has(child.name)) return child;
+  if (isDefineStatementStart(child, (pos) => ctx.lineNumber(pos))) {
     return reportDefineStatement(child, ctx, structureErrors);
   }
-  return child;
+  const line = lineTextSpan(child.from, contentTo, ctx);
+  if (!line) return child;
+  ctx.diagnostics?.push({
+    message: NOT_A_FIELD,
+    severity: ErrorType.Error,
+    source: makeSource(line.from, line.to, ctx),
+  });
+  return skipSiblingThrough(child, line.to);
 }
 
 function buildDefineEntries(

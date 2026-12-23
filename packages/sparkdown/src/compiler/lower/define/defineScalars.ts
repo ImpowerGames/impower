@@ -435,6 +435,14 @@ export function modifiersOf(
   };
 }
 
+export const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
+
+export function skipSiblingThrough<N extends SyntaxNodeLike>(first: N, end: number): N {
+  let last: SyntaxNodeLike = first;
+  while (last.nextSibling && last.nextSibling.from < end) last = last.nextSibling;
+  return last as N;
+}
+
 const UNSEPARATED_FIELDS = "Put `,` or `;` between fields written on the same line.";
 const UNCLOSED_BLOCK =
   "This block is missing its closing `}`. Without it, every line up to the next `}`, the next `scene` or `branch`, or the end of the file is read as part of this block.";

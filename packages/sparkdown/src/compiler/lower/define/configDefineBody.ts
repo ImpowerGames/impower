@@ -57,6 +57,7 @@ import {
   BLOCK_SEPARATORS,
   OPEN_MARK,
   VALUE_ENDS,
+  NOT_A_FIELD,
   constantBracketKey,
   fieldEndLine,
   modifiersOf,
@@ -64,6 +65,7 @@ import {
   propertyValuesOf,
   reportUnclosedBlock,
   reportUnseparated,
+  skipSiblingThrough,
 } from "./defineScalars";
 import type { SourceSpan } from "./structSource";
 
@@ -86,8 +88,6 @@ const STORED_MODIFIERS: ReadonlySet<string> = new Set(["store", "read", "write"]
 
 const storedFieldError = (kind: ConfigDefineKind, modifier: string): string =>
   `${capitalizedArticle(kind)} ${kind} has no stored properties, so its fields cannot be marked \`${modifier}\`.`;
-
-const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
 
 const COMPUTED_KEY = "A key here is read as written, so a computed `[…]` key cannot be read.";
 
@@ -271,12 +271,6 @@ function placed(diagnostic: InkDiagnostic, ctx: LowerContext): InkDiagnostic {
     source: at,
     message: withMessageLines(diagnostic.message, (line) => line - shift),
   };
-}
-
-function skipSiblingThrough(first: SyntaxNodeLike, end: number): SyntaxNodeLike {
-  let last = first;
-  while (last.nextSibling && last.nextSibling.from < end) last = last.nextSibling;
-  return last;
 }
 
 function namedFunctionOf(node: SyntaxNodeLike): SyntaxNodeLike | null {

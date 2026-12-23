@@ -124,8 +124,8 @@ describe("the suggestion for a property that is not known", () => {
   });
 
   test("is the place of the one block that has it", () => {
-    expect(suggest("spell", "chain", "element")).toEqual({ key: "element", path: "school.element" });
-    expect(suggest("animation", "anything", "duration")).toEqual({ key: "duration", path: "timing.duration" });
+    expect(suggest("spell", "chain", "element")).toEqual({ key: "element", path: ["school", "element"] });
+    expect(suggest("animation", "anything", "duration")).toEqual({ key: "duration", path: ["timing", "duration"] });
   });
 
   test("is nothing when no name is near or several blocks have it", () => {

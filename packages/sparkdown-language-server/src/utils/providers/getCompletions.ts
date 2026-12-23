@@ -105,7 +105,12 @@ import {
   stylePictureTypingInDefine,
 } from "./styleImageHelp";
 import { getMorphCompletions } from "./getMorphCompletions";
-import { addDeclaredPropertyCompletions, isNamingNewProperty } from "./declaredPropertyHelp";
+import {
+  addDeclaredPropertyCompletions,
+  isNamingNewProperty,
+  openMarkCompletions,
+  typedOpenMark,
+} from "./declaredPropertyHelp";
 import { getTypeDescription, isStructContainer, structPropertyCompletion } from "./structPropertyCompletion";
 import {
   ALTERNATOR_KEYWORDS,
@@ -3219,6 +3224,19 @@ const completionsAt = (
       }
     }
     if (keying && isNamingNewProperty(propLineBefore)) {
+      return buildCompletions();
+    }
+    const openMark = keying ? typedOpenMark(entryBefore) : undefined;
+    if (openMark) {
+      const inTable = bodyCursor ? bodyCursor.container.form === "table" : insideDefineTable(tree, documentCursorOffset);
+      if (inTable || stringPartAt(tree, documentCursorOffset)) {
+        return buildCompletions();
+      }
+      const path = bodyCursor ? bodyCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
+      const range = document.range(documentCursorOffset - openMark.length, documentCursorOffset);
+      for (const item of openMarkCompletions(program, config, braceDefine, path, range)) {
+        completions.set(item.label, item);
+      }
       return buildCompletions();
     }
     if (

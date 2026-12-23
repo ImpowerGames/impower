@@ -3,7 +3,7 @@ import { closeMatchDataOf } from "../../diagnostics/messageFormatting";
 import { type ConfigField, type ConfigValue, readDefine } from "../../lower/define/configDefineReading";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import type { SourceSpan } from "../../lower/define/structSource";
-import { defineHeader, defineWrittenKindNode, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
+import { defineHeader, defineWrittenKindNode, nestedBlocks, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import {
   DiagnosticSeverity,
   REDUNDANT_DECLARE_CODE,
@@ -70,16 +70,16 @@ function checkLevel(
   definition: CheckedDefinition,
   fields: readonly ConfigField[],
   path: readonly string[],
-  table?: KeyedField,
+  tables: readonly KeyedField[] = [],
 ): void {
   const known = knownDefinitionProperties(definition.read, definition.type, definition.name, path);
   if (!known.described) return;
   const ignoresKeys = !definition.keepsKeysBesideItems && fields.some((field) => field.kind === "item");
   for (const field of fields) {
     if (field.kind === "item") {
-      checkValue(definition, field.value, [...path, "0"], table);
+      checkValue(definition, field.value, [...path, "0"], tables);
     } else if (!known.listed && !ignoresKeys && !field.key.startsWith("$")) {
-      checkField(definition, field, known, path, table);
+      checkField(definition, field, known, path, tables);
     }
   }
 }
@@ -89,7 +89,7 @@ function checkField(
   field: KeyedField,
   known: KnownDefinitionProperties,
   path: readonly string[],
-  table: KeyedField | undefined,
+  tables: readonly KeyedField[],
 ): void {
   const property = knownProperty(known, definition.type, field.key);
   if (field.declared) {
@@ -97,13 +97,13 @@ function checkField(
     definition.outcomes.push(redundantDeclare(definition, field, field.declared, property.owner));
   } else if (!property) {
     if (!known.open && !isReportedElsewhere(definition, path, field.key)) {
-      definition.outcomes.push(unknownProperty(definition, field, known, table));
+      definition.outcomes.push(unknownProperty(definition, field, known, tables));
     }
     return;
   }
   if (field.kind === "field") {
     const inline = field.value.kind === "table" && field.value.form === "table";
-    checkValue(definition, field.value, [...path, field.key], table ?? (inline ? field : undefined));
+    checkValue(definition, field.value, [...path, field.key], inline ? [...tables, field] : tables);
   }
 }
 
@@ -111,10 +111,10 @@ function checkValue(
   definition: CheckedDefinition,
   value: ConfigValue,
   path: readonly string[],
-  table: KeyedField | undefined,
+  tables: readonly KeyedField[],
 ): void {
   const listed = listedKeyframes(definition.type, path, value);
-  if (listed.kind === "table") checkLevel(definition, listed.fields, path, table);
+  if (listed.kind === "table") checkLevel(definition, listed.fields, path, tables);
 }
 
 function redundantDeclare(
@@ -142,21 +142,22 @@ function unknownProperty(
   definition: CheckedDefinition,
   { key, keySpan }: KeyedField,
   known: KnownDefinitionProperties,
-  table: KeyedField | undefined,
+  tables: readonly KeyedField[],
 ): Outcome {
   const { read, type, name, text } = definition;
   const written = text(keySpan.from, keySpan.to);
   const suggestion = suggestedProperty(read, type, name, known, key);
-  const suggested = suggestion?.path ?? suggestion?.key;
+  const suggested = suggestion?.path?.join(".") ?? suggestion?.key;
+  const placed = suggestion?.path ? nestedBlocks(suggestion.path.slice(0, -1), suggestion.key) : suggested;
   const data: UnknownPropertyData = {
     unknownProperty: { name: key, ...(suggested ? { suggestion: suggested } : {}) },
     expect: written,
     ...(suggestion && !suggestion.path && written === key ? closeMatchDataOf(key, suggestion.key) : {}),
   };
   const problem = `Cannot add property \`${key}\` to ${type} \`${name}\`.`;
-  const question = suggested ? ` Did you mean \`${suggested}\`?` : "";
-  const remedy = table
-    ? `write \`${text(table.keySpan.from, table.keySpan.to)}\` as a \`{ … }\` block and put \`declare\` before \`${written}\` in it.`
+  const question = placed ? ` Did you mean \`${placed}\`?` : "";
+  const remedy = tables.length
+    ? `write it in a block instead of a table: \`${nestedBlocks(tables.map(({ keySpan }) => text(keySpan.from, keySpan.to)), `declare ${written} = …`)}\`.`
     : `write \`declare ${written}\`.`;
   return {
     kind: "diagnostic",

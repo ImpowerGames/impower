@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { beforeAll, describe, expect, it } from "vitest";
+import { getHover } from "../../src/utils/providers/getHover";
 import { compileProject, complete } from "./completionHarness";
 
 const config = { definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS } } as any;
@@ -73,6 +75,48 @@ describe("a property added with `declare` completes where it is known (#392)", {
     expect(at("define style.card {\n  de@1\n}\n").labels).not.toContain("declare");
     expect(at("define framing.close {\n  de@1\n}\n").labels).not.toContain("declare");
     expect(at("define character.hero {\n  name = de@1\n}\n").labels).not.toContain("declare");
+  });
+
+  it("offers `...` where a level can be opened", () => {
+    for (const body of [
+      "define gadget.pager as phone {\n  .@1\n}\n",
+      "define animation.fade {\n  timing {\n    .@1\n  }\n}\n",
+      "define widget {\n  .@1\n}\n",
+      "define widget {\n  parts {\n    .@1\n  }\n}\n",
+    ]) {
+      const found = at(body).items.find((item) => item.label === "...");
+      expect(found?.textEdit, body).toMatchObject({ newText: "..." });
+    }
+    for (const body of [
+      "define animation.fade {\n  timing = { .@1 }\n}\n",
+      "define style.card {\n  .@1\n}\n",
+      "define framing.close {\n  .@1\n}\n",
+      "define config.ui {\n  breakpoints {\n    .@1\n  }\n}\n",
+    ]) {
+      expect(at(body).labels, body).not.toContain("...");
+    }
+  });
+
+  it("explains `declare` and `...` on hover, and leaves other uses of them alone", async () => {
+    const text =
+      "define gadget.pager {\n  declare tone = 1\n  ...\n}\n\nfunction play(...)\n  local declare = 1\n  return declare, ...\nend\n";
+    const documents = new SparkdownDocumentRegistry(["references"]);
+    const uri = "file:///marks.sd";
+    documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
+    const document = documents.get(uri)!;
+    const hoverAt = async (offset: number) => {
+      const hover = await getHover(document, documents.tree(uri), documents.annotations(uri), undefined, undefined, document.positionAt(offset));
+      return hover && { value: (hover.contents as { value: string }).value, marked: document.getText(hover.range) };
+    };
+    const declare = await hoverAt(text.indexOf("declare") + 2);
+    expect(declare?.marked).toBe("declare");
+    expect(declare?.value).toContain("Adds a property the type does not have");
+    const open = await hoverAt(text.indexOf("...") + 1);
+    expect(open?.marked).toBe("...");
+    expect(open?.value).toContain("Lets any property be added at this level");
+    for (const other of [text.indexOf("(...)") + 2, text.indexOf("local declare") + 8, text.lastIndexOf("...") + 1]) {
+      expect((await hoverAt(other))?.value ?? "").not.toMatch(/Adds a property|Lets any property/);
+    }
   });
 
   it("offers nothing while a new property is being named", () => {

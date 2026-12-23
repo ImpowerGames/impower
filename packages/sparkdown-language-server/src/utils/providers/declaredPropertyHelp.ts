@@ -5,11 +5,64 @@ import {
   isRecursiveType,
   knownDefinitionProperties,
 } from "@impower/sparkdown/src/compiler/validators";
-import { type CompletionItem, CompletionItemKind, MarkupKind } from "vscode-languageserver";
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
+import { type Tree } from "@lezer/common";
+import { type CompletionItem, CompletionItemKind, type Hover, MarkupKind, type Position, type Range } from "vscode-languageserver";
 import { getTypeDescription, isStructContainer, structPropertyCompletion } from "./structPropertyCompletion";
 
 const DECLARE_DOCUMENTATION =
-  "Adds a property the type does not have, on purpose. The property is then known in this definition and in every definition built on it.\n\n```sparkdown\ndefine character.villain {\n  declare lair = \"Volcano\"\n}\n```";
+  "Adds a property the type does not have, on purpose. The property is then known in this definition and in every definition built on it.\n\n```sparkdown\ndefine character.villain {\n  declare lair = \"Volcano\"\n}\n```\n\nTo let any property be added, write `...` as an entry of its own.";
+
+const OPEN_DOCUMENTATION =
+  "Lets any property be added at this level, in this definition and in every definition built on it. Inside a block, it opens that block alone.\n\n```sparkdown\ndefine gadget {\n  contacts {\n    ...\n  }\n}\n```";
+
+const MARK_DOCUMENTATION: ReadonlyMap<string, string> = new Map<SparkdownNodeName, string>([
+  ["LuauDeclareModifier", DECLARE_DOCUMENTATION],
+  ["LuauDefineOpenMark", OPEN_DOCUMENTATION],
+]);
+
+export const getDefineMarkHover = (
+  document: SparkdownDocument,
+  tree: Tree,
+  position: Position,
+): Hover | null => {
+  const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
+  const mark = stack.find((node) => MARK_DOCUMENTATION.has(node.name));
+  if (!mark) {
+    return null;
+  }
+  return {
+    contents: { kind: MarkupKind.Markdown, value: MARK_DOCUMENTATION.get(mark.name)! },
+    range: document.range(mark.from, mark.to),
+  };
+};
+
+const TYPED_DOTS = /^\s*([.]{1,3})$/;
+
+export const typedOpenMark = (entryBefore: string): string | undefined => TYPED_DOTS.exec(entryBefore)?.[1];
+
+export const openMarkCompletions = (
+  program: SparkProgram | undefined,
+  config: SparkdownCompilerConfig | undefined,
+  { type, name }: { type: string; name: string },
+  path: readonly string[],
+  range: Range,
+): CompletionItem[] => {
+  const view = finishedProgramView(program, { definitions: config?.definitions });
+  if (hasFixedFields(type) || isRecursiveType(view, type) || knownDefinitionProperties(view, type, name, path).open) return [];
+  return [
+    {
+      label: "...",
+      filterText: "...",
+      textEdit: { range, newText: "..." },
+      kind: CompletionItemKind.Keyword,
+      labelDetails: { description: "any property" },
+      documentation: { kind: MarkupKind.Markdown, value: OPEN_DOCUMENTATION },
+    },
+  ];
+};
 
 const NAMING_A_NEW_PROPERTY = /(?:^|[\s{;,])declare[ \t]+[\w-]*$/;
 

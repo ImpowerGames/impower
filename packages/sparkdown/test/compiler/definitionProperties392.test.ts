@@ -33,7 +33,7 @@ const unknown = (key: string, owner: string, suggestion?: string) =>
   `Cannot add property \`${key}\` to ${owner}.${suggestion ? ` Did you mean \`${suggestion}\`?` : ""} To add it on purpose, write \`declare ${key}\`.`;
 
 const unknownInTable = (key: string, owner: string, table: string, suggestion?: string) =>
-  `Cannot add property \`${key}\` to ${owner}.${suggestion ? ` Did you mean \`${suggestion}\`?` : ""} To add it on purpose, write \`${table}\` as a \`{ … }\` block and put \`declare\` before \`${key}\` in it.`;
+  `Cannot add property \`${key}\` to ${owner}.${suggestion ? ` Did you mean \`${suggestion}\`?` : ""} To add it on purpose, write it in a block instead of a table: \`${table} { declare ${key} = … }\`.`;
 
 const redundant = (key: string, owner: string) =>
   `Property \`${key}\` is already declared by ${owner}; remove \`declare\` to override it.`;
@@ -237,8 +237,15 @@ describe("a root define", () => {
       range: { start: { line: FIRST_LINE + 1, character: 15 }, end: { line: FIRST_LINE + 1, character: 18 } },
       data: { openMarkInTable: { name: "contacts" }, expect: "..." },
     });
-    expect(problems("define gadget {\n  book {\n    contacts = { list = { 1, ... } }\n  }\n}\n")).toHaveLength(1);
-    expect(problems("define gadget {\n  function gadget.spin(...)\n    local all = { ... }\n    return all\n  end\n}\n")).toEqual([]);
+    const opens = (table: string, block: string) =>
+      `\`...\` opens a block, not a table. To let any property be added to \`${table}\`, write \`${block}\` without the \`=\`.`;
+    expect(problems("define gadget {\n  book {\n    contacts = { list = { 1, ... } }\n  }\n}\n")).toEqual([
+      opens("list", "contacts { list { … } }"),
+    ]);
+    expect(problems('define gadget {\n  contacts = { ["my list"] = { ... } }\n}\n')).toEqual([
+      opens('["my list"]', 'contacts { ["my list"] { … } }'),
+    ]);
+    expect(problems("define gadget {\n  function spin(...)\n    local all = { ... }\n    return all\n  end\n}\n")).toEqual([]);
   });
 
   test("a property after a word the define cannot read is still checked", () => {
@@ -250,9 +257,65 @@ describe("a root define", () => {
   test("lends its methods to what is built on it", () => {
     expect(
       problems(
-        "define gadget {\n  one = 1\n  function gadget.spin()\n    return 1\n  end\n}\n\ndefine gadget.mine {\n  function gadget.spin()\n    return 2\n  end\n}\n",
+        "define gadget {\n  one = 1\n  function spin()\n    return 1\n  end\n}\n\ndefine gadget.mine {\n  function spin()\n    return 2\n  end\n}\n",
       ).filter((text) => text.includes("roperty")),
     ).toEqual([]);
+  });
+});
+
+describe.each(["gadget", "animation", "character"])("a line of a %s that sets nothing", (type) => {
+  const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
+  const GADGET = "define gadget {\n  timing {\n    duration = 1\n  }\n}\n\n";
+  const lines = (...body: string[]) => {
+    const before = type === "gadget" ? GADGET : "";
+    const first = (STORY + before).split("\n").length;
+    return reported(compile(`${before}define ${type}.mine {\n${body.map((line) => `  ${line}\n`).join("")}}\n`)).map(
+      ({ text, range, severity }) => ({ text, severity, line: range.start.line - first, from: range.start.character - 2, to: range.end.character - 2 }),
+    );
+  };
+  const error = (text: string, line: number, from: number, to: number) => ({ text, severity: DiagnosticSeverity.Error, line, from, to });
+  const warning = (text: string, line: number, from: number, to: number) => ({ text, severity: DiagnosticSeverity.Warning, line, from, to });
+
+  test.each(["..", "*", "+ 1", "= 1"])("reports `%s` in place of a property", (line) => {
+    expect(lines(line)).toEqual([error(NOT_A_FIELD, 0, 0, line.length)]);
+  });
+
+  test("reports a mistyped `...` that takes the next line with it", () => {
+    expect(lines("..", "zzqx = 1")).toEqual([error(NOT_A_FIELD, 0, 0, 2)]);
+  });
+
+  test("reports what follows a `...` on its line", () => {
+    expect(lines("... = 1")).toEqual([error(NOT_A_FIELD, 0, 4, 7)]);
+    expect(lines("... zzqx = 1")).toEqual([error("Put `,` or `;` between fields written on the same line.", 0, 3, 12)]);
+    expect(lines("....")).toContainEqual(error("Expected identifier when parsing expression, got '.'", 0, 3, 4));
+    expect(lines("... -- anything", "zzqx = 1")).toEqual([]);
+    expect(lines("..., zzqx = 1")).toEqual([]);
+  });
+
+  test("reports a property named with a dot, and how to write it", () => {
+    expect(lines("timing.duration = 2")).toEqual([
+      warning("Nothing is set here, because a property's name cannot hold a `.`. Write `timing { duration = … }`.", 0, 0, 19),
+    ]);
+    expect(lines('declare.mood = "happy"')).toEqual([
+      warning("Nothing is set here. To add `mood`, write `declare mood = …`.", 0, 0, 22),
+    ]);
+    expect(lines("declare.one.two = 1")).toEqual([
+      warning("Nothing is set here. To add `one`, write `declare one { two = … }`.", 0, 0, 19),
+    ]);
+  });
+
+  test("reports a method named after its owner", () => {
+    const owned = "Nothing is set here, because a method is named on its own. Write `function spin(…)`.";
+    if (type === "animation") return;
+    expect(lines("function gadget.spin()", "  return 1", "end")).toEqual([warning(owned, 0, 0, 22)]);
+    expect(lines("function gadget:spin()", "  return 1", "end")).toEqual([warning(owned, 0, 0, 22)]);
+    expect(lines("function spin()", "  return 1", "end")).toEqual([]);
+  });
+
+  test("reports a statement", () => {
+    for (const line of ['timing["duration"] = 2', "one, two = 1, 2", "timing.start { one = 1 }"]) {
+      expect(lines(line), line).toEqual([warning(NOT_A_FIELD, 0, 0, line.length)]);
+    }
   });
 });
 
@@ -290,9 +353,16 @@ describe("the built-in types", () => {
     ]);
   });
 
+  test("an unknown property in a table within a table names every block to write", () => {
+    const table = "define tool {\n  parts {\n    grip {\n      size = 1\n    }\n  }\n}\n\n";
+    expect(problems(`${table}define tool.mine {\n  parts = { grip = { zzqx = 1 } }\n}\n`)).toEqual([
+      "Cannot add property `zzqx` to tool `mine`. To add it on purpose, write it in a block instead of a table: `parts { grip { declare zzqx = … } }`.",
+    ]);
+  });
+
   test("a property known only in a block is suggested with its place", () => {
     expect(problems("define animation.mine {\n  duration = 1\n}\n")).toEqual([
-      unknown("duration", "animation `mine`", "timing.duration"),
+      unknown("duration", "animation `mine`", "timing { duration }"),
     ]);
   });
 

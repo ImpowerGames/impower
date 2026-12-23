@@ -398,8 +398,11 @@ define animation.fade {
 > To add it on purpose, write `declare durtion`.
 
 A property that belongs in another block is suggested with its place, as in
-`timing.duration` for a `duration` written beside `timing`. The warning changes
+`timing { duration }` for a `duration` written beside `timing`. The warning changes
 nothing else: the property is still stored with the value you gave it.
+
+A property is always written in its block. `timing.duration = 0.4` in a definition
+sets nothing, and the editor says to write `timing { duration = … }`.
 
 To add a property of your own, write `declare` before it:
 
@@ -430,8 +433,8 @@ define character.henchman as villain {
   write it as `hoard { … }`.
 
 A definition that names a kind of its own, such as `define gadget { … }`, is where
-that kind's properties come from, so nothing in it is reported. Write `...` on a
-line of its own to let anything be added at that level:
+that kind's properties come from, so nothing in it is reported. Write `...` as
+an entry of its own to let anything be added at that level:
 
 ```sparkdown
 define gadget {

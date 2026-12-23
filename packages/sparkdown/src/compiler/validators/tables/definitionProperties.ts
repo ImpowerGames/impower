@@ -217,7 +217,7 @@ export const knownProperty = (
 
 export interface PropertySuggestion {
   key: string;
-  path?: string;
+  path?: readonly string[];
 }
 
 export const suggestedProperty = (
@@ -230,7 +230,7 @@ export const suggestedProperty = (
   const paths = read.get(PROPERTY_PATHS, [type, name]).filter((path) => path.length > 1);
   const placed = (wanted: string): PropertySuggestion | undefined => {
     const found = paths.filter((path) => path.at(-1) === wanted);
-    return found.length === 1 ? { key: wanted, path: found[0]!.join(".") } : undefined;
+    return found.length === 1 ? { key: wanted, path: found[0]! } : undefined;
   };
   const here = closeMatch(key, known.properties.map((property) => property.key));
   const elsewhere = closeMatch(key, new Set(paths.map((path) => path.at(-1)!)));
