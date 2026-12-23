@@ -92,7 +92,7 @@ const persisted = new WeakMap<Element, Map<Animation, Set<string>>>();
 
 const moverProps = new WeakMap<Animation, Set<string>>();
 
-const setsProperties = (keyframes: Keyframe[]): boolean =>
+export const setsProperties = (keyframes: Keyframe[]): boolean =>
   keyframes.some((keyframe) =>
     Object.keys(keyframe).some((prop) => !KEYFRAME_TIMING.has(prop)),
   );
@@ -246,6 +246,12 @@ export default class AnimationPlayer {
     );
     this._instances.push({ element, animation: instance });
     return instance;
+  }
+
+  animationsOn(element: Element): Animation[] {
+    return this._instances
+      .filter((instance) => instance.element === element)
+      .map((instance) => instance.animation);
   }
 
   remove(animation: Animation): void {

@@ -1,5 +1,6 @@
 import {
   PRESENCE_ATTRIBUTE,
+  PRESENCE_WAITING,
   type Presence,
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import type AnimationHold from "./AnimationHold";
@@ -7,6 +8,11 @@ import type AnimationHold from "./AnimationHold";
 type Animated = Element & {
   getAnimations?: (options?: { subtree?: boolean }) => Animation[];
 };
+
+interface Arrival {
+  start: (plays: boolean) => void;
+  started: Promise<boolean>;
+}
 
 interface Motion {
   animations: Animation[];
@@ -16,11 +22,16 @@ interface Motion {
 const styleDriven = (animation: Animation) =>
   "transitionProperty" in animation || "animationName" in animation;
 
-const finite = (animation: Animation) =>
+export const finite = (animation: Animation): boolean =>
   Number.isFinite(Number(animation.effect?.getComputedTiming?.().endTime));
 
 const playStates = (animations: Animation[]) =>
   new Map(animations.map((animation) => [animation, animation.playState] as const));
+
+const carriedAnimations = new WeakSet<Animation>();
+
+export const drivenByStyle = (animation: Animation): boolean =>
+  styleDriven(animation) || carriedAnimations.has(animation);
 
 const carry = (
   animation: Animation,
@@ -39,6 +50,7 @@ const carry = (
     ...(effect.pseudoElement ? { pseudoElement: effect.pseudoElement } : {}),
   } as KeyframeAnimationOptions);
   carried.currentTime = time ?? 0;
+  carriedAnimations.add(carried);
   return [carried];
 };
 
@@ -51,7 +63,16 @@ export default class PresencePlayer {
 
   protected _plays = new WeakMap<Element, object>();
 
-  constructor(protected hold: AnimationHold) {}
+  protected _arrivals = new Map<Element, Map<number, Arrival>>();
+
+  protected _arriving = new Set<Promise<void>>();
+
+  protected _begun = new WeakMap<Element, Map<number, Promise<void>>>();
+
+  constructor(
+    protected hold: AnimationHold,
+    protected appeared: (element: HTMLElement) => void = () => {},
+  ) {}
 
   protected animations(element: Element): Animation[] {
     const animated = element as Animated;
@@ -63,8 +84,13 @@ export default class PresencePlayer {
   async play(
     element: HTMLElement,
     presence: Exclude<Presence, "initial">,
-    marked?: () => void,
-  ) {
+  ): Promise<void> {
+    if (presence === "hide") {
+      this.dropArrivals(element);
+      if (element.getAttribute(PRESENCE_ATTRIBUTE) === PRESENCE_WAITING) {
+        return;
+      }
+    }
     if (
       presence === "show" &&
       element.getAttribute(PRESENCE_ATTRIBUTE) !== "initial"
@@ -87,7 +113,9 @@ export default class PresencePlayer {
     );
     element.setAttribute(PRESENCE_ATTRIBUTE, presence);
     const after = this.animations(element);
-    marked?.();
+    if (presence === "show") {
+      this.appeared(element);
+    }
     const carried = [...initial]
       .filter(([animation]) => !after.includes(animation))
       .flatMap(([animation, time]) => carry(animation, time));
@@ -131,6 +159,64 @@ export default class PresencePlayer {
     this.release(element, carried);
   }
 
+  get arriving(): boolean {
+    return this._arriving.size > 0;
+  }
+
+  arrive(element: Element, id: number): Promise<boolean> {
+    const begun = this._begun.get(element);
+    const played = begun?.get(id);
+    if (played) {
+      begun!.delete(id);
+      return played.then(() => true);
+    }
+    const arrivals = this._arrivals.get(element) ?? new Map<number, Arrival>();
+    let arrival = arrivals.get(id);
+    if (!arrival) {
+      let start!: Arrival["start"];
+      const started = new Promise<boolean>((resolve) => {
+        start = resolve;
+      });
+      arrival = { start, started };
+      this._arrivals.set(element, arrivals.set(id, arrival));
+    }
+    return arrival.started;
+  }
+
+  dropArrivals(element: Element): void {
+    const arrivals = this._arrivals.get(element);
+    this._arrivals.delete(element);
+    for (const { start } of arrivals?.values() ?? []) {
+      start(false);
+    }
+  }
+
+  arrival(element: HTMLElement, id: number | undefined, hidden: boolean): (() => Promise<void>) | undefined {
+    const arrivals = this._arrivals.get(element);
+    const arrival = id == null ? undefined : arrivals?.get(id);
+    if (!arrival) {
+      return undefined;
+    }
+    arrivals!.delete(id!);
+    if (arrivals!.size === 0) {
+      this._arrivals.delete(element);
+    }
+    if (!hidden && element.getAttribute(PRESENCE_ATTRIBUTE) !== PRESENCE_WAITING) {
+      arrival.start(false);
+      return undefined;
+    }
+    return () => {
+      const settle = this.enterInitial([element]);
+      element.setAttribute(PRESENCE_ATTRIBUTE, "initial");
+      settle();
+      const played: Promise<void> = this.play(element, "show").then(() => void this._arriving.delete(played));
+      this._arriving.add(played);
+      this._begun.set(element, (this._begun.get(element) ?? new Map<number, Promise<void>>()).set(id!, played));
+      arrival.start(true);
+      return played;
+    };
+  }
+
   protected release(
     element: Element,
     carried = this._carried.get(element),
@@ -153,15 +239,17 @@ export default class PresencePlayer {
   }
 
   endWithin(root: Element): void {
-    for (const element of [...this._motions.keys(), ...this._carried.keys()]) {
+    for (const element of [...this._motions.keys(), ...this._carried.keys(), ...this._arrivals.keys()]) {
       if (root === element || root.contains(element)) {
+        this.dropArrivals(element);
         this.end(element);
       }
     }
   }
 
   endAll(): void {
-    for (const element of [...this._motions.keys(), ...this._carried.keys()]) {
+    for (const element of [...this._motions.keys(), ...this._carried.keys(), ...this._arrivals.keys()]) {
+      this.dropArrivals(element);
       this.end(element);
     }
   }
@@ -216,10 +304,11 @@ export default class PresencePlayer {
 
   change(element: Element, presence: string | null): () => void {
     this._before.delete(element);
+    this.dropArrivals(element);
     if (presence === "initial") {
       return this.enterInitial([element]);
     }
-    if (presence != null) {
+    if (presence != null && presence !== PRESENCE_WAITING) {
       this.end(element);
       return () => {};
     }
