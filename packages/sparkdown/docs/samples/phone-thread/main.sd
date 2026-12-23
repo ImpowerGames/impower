@@ -10,7 +10,7 @@ define typewriter.receive {
   letter_pause = 0
 }
 
-view phone {
+layout phone {
   handset {
     contact {
       contact_name {

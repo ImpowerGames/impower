@@ -6,6 +6,7 @@ import {
   type OutcomeSpan,
   type SuppressionScope,
 } from "../types/diagnosticTypes";
+import type { DefinitionLayersByName } from "../types/definitionTypes";
 
 export { mapScope, type Outcome, type OutcomeSpan, type SuppressionScope };
 
@@ -35,6 +36,7 @@ export interface ProjectInputs {
   definitions?: object;
   declaredParentTypes?: ReadonlySet<string>;
   context?: object;
+  definitionLayers?: DefinitionLayersByName;
   contextTypeOrder?: readonly string[];
   implicitNames?: ReadonlyMap<string, ReadonlyMap<number, readonly string[]>>;
   factKeys?: (validator: string) => ReadonlySet<string>;
@@ -72,6 +74,7 @@ export interface NodeView extends SyntaxNodeLike {
   readonly prevSibling: NodeView | null;
   children(): readonly NodeView[];
   text(): string;
+  inTree<Reading>(read: (node: SyntaxNodeLike, text: (from: number, to: number) => string) => Reading): Reading;
 }
 
 export interface ScriptFacts {

@@ -149,7 +149,7 @@ function toggle_busy()
   busy = not busy
 end
 
-view main {
+layout main {
   scroller #height=100% #overflow_y=auto #background_color="#13171f" #color_scheme="dark" {
     -- `block`, not `column`. The `section`s below are SEMANTIC blocks carrying
     -- their own bottom margin, so a flex container would be wrong twice over:
@@ -577,6 +577,6 @@ view main {
   }
 }
 
-// The story starts here; the `main` view above shows on its own.
+// The story starts here; the `main` layout above shows on its own.
 scene start
 end

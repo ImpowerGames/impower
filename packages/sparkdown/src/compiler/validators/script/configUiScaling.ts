@@ -22,6 +22,11 @@ export const INVALID_UI_SCALE_CONFIG_CODE = "InvalidUIScaleConfig";
 
 const VALID_SCREEN_MATCH_MODES = new Set(["match", "expand", "shrink"]);
 
+const REMOVED_ROOT_TEXT_SIZE = "root_text_size";
+
+export const isRemovedUiSetting = (type: string, name: string, path: readonly string[], key: string): boolean =>
+  type === "config" && name === "ui" && path.length === 0 && key === REMOVED_ROOT_TEXT_SIZE;
+
 const REMOVED_ROOT_TEXT_SIZE_MESSAGE =
   "config.ui.root_text_size was removed; use reference_resolution, scale_with_screen_size, screen_match_mode, and match instead";
 
@@ -134,7 +139,7 @@ function validatePropertyExpr(
   cache: LuauDocumentCache,
   outcomes: Outcome[],
 ): void {
-  if (key === "root_text_size") {
+  if (key === REMOVED_ROOT_TEXT_SIZE) {
     outcomes.push(warning(keySpan.from, keySpan.to, REMOVED_ROOT_TEXT_SIZE_MESSAGE));
     return;
   }
@@ -293,7 +298,7 @@ function validateUiMembers(
       const key = read(blockParts.keyNode.from, blockParts.keyNode.to).trim();
       if (key === "reference_resolution") {
         validateReferenceResolutionBlock(blockParts.blockContent, read, docText, cache, outcomes);
-      } else if (key === "root_text_size") {
+      } else if (key === REMOVED_ROOT_TEXT_SIZE) {
         outcomes.push(
           warning(blockParts.keyNode.from, blockParts.keyNode.to, REMOVED_ROOT_TEXT_SIZE_MESSAGE),
         );
@@ -311,7 +316,7 @@ function validateUiMembers(
     const assigned = assignmentParts(property);
     if (!assigned) continue;
     const key = read(assigned.keyNode.from, assigned.keyNode.to).trim();
-    if (key === "root_text_size") {
+    if (key === REMOVED_ROOT_TEXT_SIZE) {
       outcomes.push(
         warning(assigned.keyNode.from, assigned.keyNode.to, REMOVED_ROOT_TEXT_SIZE_MESSAGE),
       );
