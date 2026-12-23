@@ -1,8 +1,8 @@
 import type {
   Context,
+  ContextBuild,
   ContextSources,
   IncrementalContextBuilder,
-  DefinedEntries,
 } from "../context/IncrementalContextBuilder";
 import { stampOrigin } from "../diagnostics/compilerDiagnostics";
 import type { PassWorkCounter } from "../diagnostics/passWork";
@@ -42,6 +42,8 @@ import {
 
 const now = () =>
   typeof performance !== "undefined" ? performance.now() : Date.now();
+
+type ContextFacts = Pick<ContextBuild, "definedEntries" | "collisions">;
 
 export interface MaterializePassSummary {
   name: string;
@@ -195,23 +197,23 @@ export class ProgramMaterializer<
   materialize(plan: MaterializePlan): MaterializeResult<Session> {
     const passSummaries: MaterializePassSummary[] = [];
     this.materializeWorkspaceAndAssets(plan, passSummaries);
-    const definedEntries = this.materializeContextAndChannels(plan, passSummaries);
-    return this.materializeDerivedFields(plan, definedEntries, passSummaries);
+    const contextFacts = this.materializeContextAndChannels(plan, passSummaries);
+    return this.materializeDerivedFields(plan, contextFacts, passSummaries);
   }
 
-  protected recordTimedPass(
+  protected recordTimedPass<T>(
     program: SparkProgram,
     origin: DiagnosticOrigin,
     name: string,
     passSummaries: MaterializePassSummary[],
-    execute: () => void,
-  ): void {
+    execute: () => T,
+  ): T {
     const work = this._tables.work;
     const started = now();
     const before = work.peek(name);
     const evaluated = before?.evaluated ?? 0;
     const reused = before?.reused ?? 0;
-    execute();
+    const result = execute();
     stampOrigin(program, origin);
     const after = work.peek(name);
     passSummaries.push({
@@ -220,6 +222,7 @@ export class ProgramMaterializer<
       reused: (after?.reused ?? 0) - reused,
       ms: now() - started,
     });
+    return result;
   }
 
   protected materializeWorkspaceAndAssets(
@@ -287,8 +290,7 @@ export class ProgramMaterializer<
   protected materializeContextAndChannels(
     plan: MaterializePlan,
     passSummaries: MaterializePassSummary[],
-  ): DefinedEntries {
-    let definedEntries: DefinedEntries = {};
+  ): ContextFacts {
     const { program, commit } = plan;
     const { context, definitionLayers, amendments } = plan.contributions;
     const work = this._tables.work;
@@ -298,15 +300,15 @@ export class ProgramMaterializer<
       amendments.flatMap(({ layers }) => (layers ? [layers] : [])),
       commit,
     );
-    this.recordTimedPass(program, "context", "buildContext", passSummaries, () => {
-      definedEntries = this.buildProgramContext(
+    const contextFacts = this.recordTimedPass(program, "context", "buildContext", passSummaries, () =>
+      this.buildProgramContext(
         context,
         amendments.map(({ record }) => record),
         plan.structDefinitions,
         program,
         commit,
-      );
-    });
+      ),
+    );
     this.recordTimedPass(
       program,
       "engine-channels",
@@ -341,12 +343,12 @@ export class ProgramMaterializer<
           work,
         ),
     );
-    return definedEntries;
+    return contextFacts;
   }
 
   protected materializeDerivedFields(
     plan: MaterializePlan,
-    definedEntries: DefinedEntries,
+    { definedEntries, collisions }: ContextFacts,
     passSummaries: MaterializePassSummary[],
   ): MaterializeResult<Session> {
     const { program, commit, story } = plan;
@@ -384,6 +386,7 @@ export class ProgramMaterializer<
         declaredParentTypes: this._host.declaredParentTypes(program, work),
         implicitNames: buildImplicitNamesMap(implicitAdded),
         writtenMorphs,
+        assetCollisions: collisions,
       }),
     });
     const recordField = (name: string, execute: () => void) => {
@@ -423,7 +426,7 @@ export class ProgramMaterializer<
     definitions: Record<string, any> | undefined,
     program: SparkProgram,
     commit: boolean,
-  ): DefinedEntries {
+  ): ContextFacts {
     const context = this._getContext();
     context.begin(amendments);
     for (const contribution of contributions) {
@@ -452,6 +455,6 @@ export class ProgramMaterializer<
       }
     }
     profile("end", this._profilerId, "contextDiagnosticsReplay", program.uri);
-    return built.definedEntries;
+    return built;
   }
 }

@@ -84,6 +84,8 @@ describe("a `...` with no values to read", () => {
   test.each<[string, string, string]>([
     ["at the top level", "define character.kit {\n  name = ...\n}\n", "1:9-1:12"],
     ["in a function that takes `...`", "function f(...)\n  define character.kit {\n    name = ...\n  }\nend\n", "2:11-2:14"],
+    ["in a function that takes none", "function f()\n  define character.kit {\n    name = ...\n  }\nend\n", "2:11-2:14"],
+    ["in a function that takes none, in one that takes it", "function f(...)\n  local g = function()\n    define kit {\n      a = ...\n    }\n    return kit\n  end\n  return g()\nend\n", "3:10-3:13"],
     ["in a table in a table", "define kit {\n  foo = {a = {b = ...}}\n}\n", "1:18-1:21"],
     ["in a block", "define kit {\n  foo {\n    a = ...\n  }\n}\n", "2:8-2:11"],
     ["in parentheses", "define character.kit {\n  name = (...)\n}\n", "1:10-1:13"],
@@ -97,8 +99,27 @@ describe("a `...` with no values to read", () => {
     expect(reports(source)).toEqual([[range, ERROR, DEFINE_VARARGS]]);
   });
 
+  test.each<[string, string]>([
+    ["a property", "function f(...)\n  define kit {\n    name = ...\n  }\n  return kit\nend\n"],
+    ["a table", "function f(...)\n  define kit {\n    name = {...}\n  }\n  return kit\nend\n"],
+  ])("%s of a define with no kind, in a function that takes `...`, reports nothing", (_name, source) => {
+    expect(reports(source)).toEqual([]);
+  });
+
+  test.each<[string, string, string]>([
+    ["a value", "color = ...", DEFINE_VARARGS],
+    ["a computed key", "[...] = 1", DEFINE_VARARGS],
+    ["a table", "color = {...}", "`...` opens a block, not a table."],
+  ])("%s of a style is reported in a function that takes `...` without the builtins too", (_name, property, message) => {
+    const compiler = compilerOf(["function f(...)", "  define style.kit {", `    ${property}`, "  }", "end", ""].join("\n"));
+    compiler.configure({ useBuiltinsPrelude: false });
+    const found = reportsOf(compiler.compile({ textDocument: { uri: URI } }).program).map(([, , text]) => text);
+    expect(found.filter((text) => text.includes("`...`"))).toEqual([expect.stringContaining(message)]);
+  });
+
   test.each<[string, string, string]>([
     ["a property", "define character.kit {\n  name = {...}\n}\n", "1:10-1:13"],
+    ["a property in a function that takes `...`", "function f(...)\n  define character.kit {\n    name = {...}\n  }\nend\n", "2:12-2:15"],
     ["a style's property", "define style.kit {\n  color = {...}\n}\n", "1:11-1:14"],
   ])("a table holding it in %s is reported once, as an open mark", (_name, source, range) => {
     expect(reports(source)).toEqual([[range, WARNING, expect.stringContaining("`...` opens a block, not a table.")]]);

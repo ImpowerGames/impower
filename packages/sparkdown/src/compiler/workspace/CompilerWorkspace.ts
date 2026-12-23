@@ -56,6 +56,7 @@ export interface WorkspaceScriptFacts {
   readonly uri: string;
   readonly builtinNames: NameSet;
   readonly builtinTypes: NameSet;
+  readonly loweredTypes?: NameSet;
   readonly luauCache?: ReturnType<SparkdownDocumentRegistry["luauCacheFor"]>;
 }
 
@@ -479,6 +480,7 @@ export class CompilerWorkspace {
       uri,
       builtinNames: this._validationConfig.builtinNames ?? NO_NAMES,
       builtinTypes: this._validationConfig.builtinTypes ?? NO_NAMES,
+      loweredTypes: this._config.useBuiltinsPrelude === true ? this._compilationConfig.builtinTypeNames : NO_NAMES,
       luauCache: this._documents?.luauCacheFor(uri),
     };
   }
@@ -866,6 +868,7 @@ export class CompilerWorkspace {
       scripts: Object.keys(program.scripts).filter((scriptUri) =>
         this.documents.get(scriptUri),
       ),
+      displayPath: (fileUri: string) => this.displayScriptPath(fileUri, uri),
       implicits: (scriptUri: string) =>
         this.documents.annotations(scriptUri).implicits.iter(),
       read: (scriptUri: string, from: number, to: number) =>

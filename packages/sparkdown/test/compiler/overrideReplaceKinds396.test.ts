@@ -566,6 +566,30 @@ end
     }
   });
 
+  test.each(["override", "replace"])("`%s` inside a function or a method is refused and changes nothing", (word) => {
+    const plain = compile(LAMP);
+    const refused = `'${word}' is a top-level declaration and cannot be written inside a function`;
+    for (const value of ["9", "a", "v", "{ width = a }"]) {
+      for (const target of word === "override" ? ["ware.lamp", "ware"] : ["ware.lamp"]) {
+        const body = ["local a = v", `${word} ${target} {`, `  price = ${value}`, "}", "return a"].map((line) => `  ${line}`);
+        const inFunction = compile([LAMP, "function shop(v)", ...body, "end", ""].join("\n"));
+        const inMethod = compile([LAMP, "define saw {", "function shop(v)", ...body, "end", "}", ""].join("\n"));
+        for (const program of [inFunction, inMethod]) {
+          expect(errorsOf(program).map(([, message]) => message)).toEqual([refused]);
+          expect((program.context as Tables)["ware"]).toEqual((plain.context as Tables)["ware"]);
+          expect(live(program)["ware"]).toEqual(live(plain)["ware"]);
+        }
+      }
+    }
+  });
+
+  test.each(["override", "replace"])("`...` in a table of `%s` is reported as in a `define`", (word) => {
+    const bodyOf = (header: string) => `${LAMP}\n${header} {\n  declare sizes = { ... }\n}\n`;
+    const [reported] = messagesOf(compile(bodyOf("define ware.lantern")));
+    expect(reported).toContain("`...` opens a block, not a table");
+    expect(messagesOf(compile(bodyOf(`${word} ware.lamp`)))).toEqual([reported]);
+  });
+
   describe("warns with the form to write and changes nothing", () => {
     const plain = compile(LAMP);
     const goesInBraces = (word: string, target: string) =>
@@ -670,7 +694,6 @@ end
       "price-width = 9",
       "not price",
       "return 9",
-      "@hover = 9",
       "#price",
       "price..care",
     ]) {
@@ -683,6 +706,9 @@ end
       expect(oneLine, member).toEqual(readOf(`override ware {\n  ${member}\n}`));
       expect(oneLine.reports.join(), member).not.toContain("the top level holds declarations only");
     }
+    expect(errorsOf(compile(`${LAMP}\noverride ware { @hover = 9 }\n`)).map(([, message]) => message)).toEqual([
+      expect.stringContaining("Expected a field here"),
+    ]);
     expect((clean(`${LAMP}\noverride ware.lamp { store price = 9 }\n`).context as Tables)["ware"]!["lamp"].price).toBe(9);
   });
 

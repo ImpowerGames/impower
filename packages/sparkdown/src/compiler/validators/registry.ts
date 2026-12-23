@@ -18,6 +18,7 @@ import { CONFIG_UI_SCALING } from "./script/configUiScaling";
 import { FRONT_MATTER_TYPECHECK_MODE } from "./script/frontMatterTypecheckMode";
 import { MISPLACED_DECLARATIONS } from "./script/misplacedDeclarations";
 import { OPEN_BLOCKS } from "./script/openBlocks";
+import { OPEN_MARK_IN_TABLE } from "./script/openMarkInTable";
 import { SCENE_STRUCTURE } from "./script/sceneStructure";
 import { START_SCENE_PARAMETERS } from "./script/startSceneParameters";
 import { AMEND_TARGETS } from "./statement/amendTargets";
@@ -28,6 +29,7 @@ import { DEFINE_KINDS } from "./statement/defineKinds";
 import { DEFINITION_PROPERTIES } from "./statement/definitionProperties";
 import { MORPH_CLAUSES } from "./statement/morphClauses";
 import { PICTURE_CYCLES, PICTURE_DEFINES, PICTURE_LOOK, PICTURE_LOOK_FINDINGS, PICTURE_REFERENCES, PICTURE_VOCABULARY } from "./statement/pictureLooks";
+import { UNREFERENCED_COLLISIONS } from "./project/assetCollisions";
 import { ENTRY_TEMPLATES, LAYOUT_VARIANT_CLAIMS, LAYOUT_VARIANT_LIMITS, SPEAKER_NAMES, VARIANT_LAYOUTS } from "./project/layoutChecks";
 import { SHOWING_NAMES } from "./statement/showingNames";
 import { START_SCENE, SCENE_DECLARED } from "./statement/startScene";
@@ -45,7 +47,6 @@ import { CUE_VARIANTS } from "./syntax/cueVariants";
 import { DIRECTIVE_ILLEGAL_CHAR, DIRECTIVE_SYNTAX, UNCLOSED_DIRECTIVE } from "./syntax/directiveSyntax";
 import { HYPHENATED_NAMES } from "./syntax/hyphenatedNames";
 import { MORPH_CLAUSE_FORM } from "./syntax/morphClauseForm";
-import { OPEN_MARK_IN_TABLE } from "./syntax/openMarkInTable";
 import { SELECTOR_SYNTAX } from "./syntax/selectorSyntax";
 import { SHOWING_POSITION } from "./syntax/showingPosition";
 import { SPARKLE_PROP_SYNTAX, SPARKLE_TREE_SYNTAX } from "./syntax/sparkleSyntax";
@@ -71,7 +72,6 @@ export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   HEADER_TRAILING_TEXT,
   HYPHENATED_NAMES,
   MORPH_CLAUSE_FORM,
-  OPEN_MARK_IN_TABLE,
   SELECTOR_SYNTAX,
   SHOWING_POSITION,
   SPARKLE_PROP_SYNTAX,
@@ -91,6 +91,7 @@ export const SCRIPT_RULES: readonly ScriptRule[] = [
   FRONT_MATTER_TYPECHECK_MODE,
   MISPLACED_DECLARATIONS,
   OPEN_BLOCKS,
+  OPEN_MARK_IN_TABLE,
   SCENE_STRUCTURE,
   START_SCENE_PARAMETERS,
 ];
@@ -116,7 +117,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   WRITE_TARGETS,
 ];
 
-export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_LAYOUTS, SPEAKER_NAMES, ENTRY_TEMPLATES];
+export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_LAYOUTS, SPEAKER_NAMES, ENTRY_TEMPLATES, UNREFERENCED_COLLISIONS];
 
 export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES];
 

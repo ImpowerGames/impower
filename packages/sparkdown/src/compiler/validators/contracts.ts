@@ -2,6 +2,7 @@ import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/typ
 import type { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import {
   mapScope,
+  type AssetCollision,
   type Outcome,
   type OutcomeSpan,
   type SuppressionScope,
@@ -43,6 +44,7 @@ export interface ProjectInputs {
   implicitNames?: ReadonlyMap<string, ReadonlyMap<number, readonly string[]>>;
   factKeys?: (validator: string) => ReadonlySet<string>;
   writtenMorphs?: ReadonlyMap<string, WrittenMorphInput>;
+  assetCollisions?: ReadonlyMap<string, readonly AssetCollision[]>;
 }
 
 export interface WrittenMorphInput {
@@ -83,6 +85,7 @@ export interface ScriptFacts {
   uri: string;
   builtinNames: Pick<ReadonlySet<string>, "has">;
   builtinTypes: Pick<ReadonlySet<string>, "has">;
+  loweredTypes?: Pick<ReadonlySet<string>, "has">;
   luauCache?: LuauDocumentCache;
 }
 
