@@ -1,0 +1,338 @@
+sparkdown [0..227]
+ ├─ Scene [0..11]
+ │   ├─ Scene_begin [0..6]
+ │   │   ├─ Scene_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   └─ Scene_begin_c3 [5..6]
+ │   │       └─ RequiredWhitespace [5..6]: " "
+ │   ├─ Scene_content [6..11]
+ │   │   └─ SceneWithoutParametersDeclaration [6..11]
+ │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
+ │   │       │   └─ SceneDeclarationName [6..11]: "start"
+ │   │       └─ SceneWithoutParametersDeclaration_c2 11
+ │   └─ Scene_end 11
+ ├─ Newline [11..12]: "\n"
+ ├─ ImplicitAction [12..35]
+ │   ├─ ImplicitAction_begin [12..14]
+ │   │   └─ ImplicitAction_begin_c1 [12..14]
+ │   │       └─ OptionalWhitespace [12..14]: "  "
+ │   ├─ ImplicitAction_content [14..35]
+ │   │   └─ ActionLineEnd [14..35]
+ │   │       ├─ ActionLineEnd_begin 14
+ │   │       │   └─ ActionLineEnd_begin_c1 14
+ │   │       │       └─ OptionalWhitespace 14
+ │   │       ├─ ActionLineEnd_content [14..35]
+ │   │       │   ├─ TextChunk [14..15]
+ │   │       │   │   ├─ TextChunk_begin 14
+ │   │       │   │   ├─ TextChunk_content [14..15]
+ │   │       │   │   │   └─ Word [14..15]: "x"
+ │   │       │   │   └─ TextChunk_end 15
+ │   │       │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock [15..35]
+ │   │       │       ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin [15..26]
+ │   │       │       │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c1 [15..16]
+ │   │       │       │   │   └─ Whitespace [15..16]: " "
+ │   │       │       │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c2 [16..18]
+ │   │       │       │   │   └─ AlternatorGlue [16..18]: ".."
+ │   │       │       │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c3 [18..19]
+ │   │       │       │   │   └─ ExtraWhitespace [18..19]: " "
+ │   │       │       │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c4 [19..26]
+ │   │       │       │   │   └─ LuauControlKeyword [19..26]: "shuffle"
+ │   │       │       │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c5 26
+ │   │       │       │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c6 26
+ │   │       │       │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c7 26
+ │   │       │       │       └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c7 26
+ │   │       │       │           └─ OptionalWhitespace 26
+ │   │       │       ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_content [26..32]
+ │   │       │       │   ├─ LuauAlternatorSeparator [26..27]
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c1 26
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [26..27]: "|"
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c3 27
+ │   │       │       │   │   │   └─ LuauAlternatorSeparator_c3 27
+ │   │       │       │   │   │       └─ OptionalWhitespace 27
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c4 27
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c5 27
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c6 27
+ │   │       │       │   │   └─ LuauAlternatorSeparator_c7 27
+ │   │       │       │   ├─ LuauSparkdownInlineGluedAlternatorArm [27..28]
+ │   │       │       │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 27
+ │   │       │       │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [27..28]
+ │   │       │       │   │   │   └─ Word [27..28]: "a"
+ │   │       │       │   │   └─ LuauSparkdownInlineGluedAlternatorArm_end 28
+ │   │       │       │   ├─ LuauAlternatorSeparator [28..29]
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c1 28
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [28..29]: "|"
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c3 29
+ │   │       │       │   │   │   └─ LuauAlternatorSeparator_c3 29
+ │   │       │       │   │   │       └─ OptionalWhitespace 29
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c4 29
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c5 29
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c6 29
+ │   │       │       │   │   └─ LuauAlternatorSeparator_c7 29
+ │   │       │       │   ├─ LuauSparkdownInlineGluedAlternatorArm [29..30]
+ │   │       │       │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 29
+ │   │       │       │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [29..30]
+ │   │       │       │   │   │   └─ Word [29..30]: "b"
+ │   │       │       │   │   └─ LuauSparkdownInlineGluedAlternatorArm_end 30
+ │   │       │       │   ├─ LuauAlternatorSeparator [30..31]
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c1 30
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [30..31]: "|"
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c3 31
+ │   │       │       │   │   │   └─ LuauAlternatorSeparator_c3 31
+ │   │       │       │   │   │       └─ OptionalWhitespace 31
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c4 31
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c5 31
+ │   │       │       │   │   ├─ LuauAlternatorSeparator_c6 31
+ │   │       │       │   │   └─ LuauAlternatorSeparator_c7 31
+ │   │       │       │   └─ LuauSparkdownInlineGluedAlternatorArm [31..32]
+ │   │       │       │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 31
+ │   │       │       │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [31..32]
+ │   │       │       │       │   └─ Word [31..32]: "c"
+ │   │       │       │       └─ LuauSparkdownInlineGluedAlternatorArm_end 32
+ │   │       │       └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end [32..35]
+ │   │       │           ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c1 [32..33]
+ │   │       │           │   └─ ExtraWhitespace [32..33]: " "
+ │   │       │           └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c2 [33..35]
+ │   │       │               └─ AlternatorGlue [33..35]: ".."
+ │   │       └─ ActionLineEnd_end 35
+ │   └─ ImplicitAction_end 35
+ ├─ Newline [35..36]: "\n"
+ ├─ ImplicitAction [36..63]
+ │   ├─ ImplicitAction_begin [36..38]
+ │   │   └─ ImplicitAction_begin_c1 [36..38]
+ │   │       └─ OptionalWhitespace [36..38]: "  "
+ │   ├─ ImplicitAction_content [38..63]
+ │   │   └─ ActionLineEnd [38..63]
+ │   │       ├─ ActionLineEnd_begin 38
+ │   │       │   └─ ActionLineEnd_begin_c1 38
+ │   │       │       └─ OptionalWhitespace 38
+ │   │       ├─ ActionLineEnd_content [38..63]
+ │   │       │   ├─ TextChunk [38..39]
+ │   │       │   │   ├─ TextChunk_begin 38
+ │   │       │   │   ├─ TextChunk_content [38..39]
+ │   │       │   │   │   └─ Word [38..39]: "x"
+ │   │       │   │   └─ TextChunk_end 39
+ │   │       │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock [39..61]
+ │   │       │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin [39..51]
+ │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c1 [39..40]
+ │   │       │   │   │   │   └─ Whitespace [39..40]: " "
+ │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c2 [40..42]
+ │   │       │   │   │   │   └─ AlternatorGlue [40..42]: ".."
+ │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c3 [42..43]
+ │   │       │   │   │   │   └─ ExtraWhitespace [42..43]: " "
+ │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c4 [43..50]
+ │   │       │   │   │   │   └─ LuauControlKeyword [43..50]: "shuffle"
+ │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c5 [50..51]
+ │   │       │   │   │   │   └─ ExtraWhitespace [50..51]: " "
+ │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c6 51
+ │   │       │   │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c7 51
+ │   │       │   │   │       └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c7 51
+ │   │       │   │   │           └─ OptionalWhitespace 51
+ │   │       │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_content [51..58]
+ │   │       │   │   │   ├─ LuauAlternatorSeparator [51..53]
+ │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 51
+ │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [51..52]: "|"
+ │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c3 [52..53]
+ │   │       │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [52..53]
+ │   │       │   │   │   │   │       └─ OptionalWhitespace [52..53]: " "
+ │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c4 53
+ │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c5 53
+ │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c6 53
+ │   │       │   │   │   │   └─ LuauAlternatorSeparator_c7 53
+ │   │       │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm [53..55]
+ │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 53
+ │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [53..55]
+ │   │       │   │   │   │   │   ├─ Word [53..54]: "a"
+ │   │       │   │   │   │   │   └─ Space [54..55]: " "
+ │   │       │   │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm_end 55
+ │   │       │   │   │   ├─ LuauAlternatorSeparator [55..57]
+ │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 55
+ │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [55..56]: "|"
+ │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c3 [56..57]
+ │   │       │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [56..57]
+ │   │       │   │   │   │   │       └─ OptionalWhitespace [56..57]: " "
+ │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c4 57
+ │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c5 57
+ │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c6 57
+ │   │       │   │   │   │   └─ LuauAlternatorSeparator_c7 57
+ │   │       │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm [57..58]
+ │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 57
+ │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [57..58]
+ │   │       │   │   │       │   └─ Word [57..58]: "b"
+ │   │       │   │   │       └─ LuauSparkdownInlineGluedAlternatorArm_end 58
+ │   │       │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end [58..61]
+ │   │       │   │       ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c1 [58..59]
+ │   │       │   │       │   └─ ExtraWhitespace [58..59]: " "
+ │   │       │   │       └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c2 [59..61]
+ │   │       │   │           └─ AlternatorGlue [59..61]: ".."
+ │   │       │   └─ TextChunk [61..63]
+ │   │       │       ├─ TextChunk_begin 61
+ │   │       │       ├─ TextChunk_content [61..63]
+ │   │       │       │   ├─ Space [61..62]: " "
+ │   │       │       │   └─ Word [62..63]: "y"
+ │   │       │       └─ TextChunk_end 63
+ │   │       └─ ActionLineEnd_end 63
+ │   └─ ImplicitAction_end 63
+ ├─ Newline [63..64]: "\n"
+ ├─ ImplicitAction [64..101]
+ │   ├─ ImplicitAction_begin [64..66]
+ │   │   └─ ImplicitAction_begin_c1 [64..66]
+ │   │       └─ OptionalWhitespace [64..66]: "  "
+ │   ├─ ImplicitAction_content [66..101]
+ │   │   └─ ActionLineEnd [66..101]
+ │   │       ├─ ActionLineEnd_begin 66
+ │   │       │   └─ ActionLineEnd_begin_c1 66
+ │   │       │       └─ OptionalWhitespace 66
+ │   │       ├─ ActionLineEnd_content [66..101]
+ │   │       │   └─ TextChunk [66..101]
+ │   │       │       ├─ TextChunk_begin 66
+ │   │       │       ├─ TextChunk_content [66..101]
+ │   │       │       │   ├─ Word [66..67]: "x"
+ │   │       │       │   ├─ Space [67..68]: " "
+ │   │       │       │   ├─ Punctuation [68..69]: "."
+ │   │       │       │   ├─ Punctuation [69..70]: "."
+ │   │       │       │   ├─ Space [70..71]: " "
+ │   │       │       │   ├─ Word [71..78]: "shuffle"
+ │   │       │       │   ├─ Punctuation [78..79]: "."
+ │   │       │       │   ├─ Word [79..80]: "x"
+ │   │       │       │   ├─ Space [80..81]: " "
+ │   │       │       │   ├─ Word [81..83]: "is"
+ │   │       │       │   ├─ Space [83..84]: " "
+ │   │       │       │   ├─ Word [84..87]: "not"
+ │   │       │       │   ├─ Space [87..88]: " "
+ │   │       │       │   ├─ Word [88..90]: "an"
+ │   │       │       │   ├─ Space [90..91]: " "
+ │   │       │       │   └─ Word [91..101]: "alternator"
+ │   │       │       └─ TextChunk_end 101
+ │   │       └─ ActionLineEnd_end 101
+ │   └─ ImplicitAction_end 101
+ ├─ Newline [101..102]: "\n"
+ ├─ ImplicitAction [102..145]
+ │   ├─ ImplicitAction_begin [102..104]
+ │   │   └─ ImplicitAction_begin_c1 [102..104]
+ │   │       └─ OptionalWhitespace [102..104]: "  "
+ │   ├─ ImplicitAction_content [104..145]
+ │   │   └─ ActionLineEnd [104..145]
+ │   │       ├─ ActionLineEnd_begin 104
+ │   │       │   └─ ActionLineEnd_begin_c1 104
+ │   │       │       └─ OptionalWhitespace 104
+ │   │       ├─ ActionLineEnd_content [104..145]
+ │   │       │   └─ TextChunk [104..145]
+ │   │       │       ├─ TextChunk_begin 104
+ │   │       │       ├─ TextChunk_content [104..145]
+ │   │       │       │   ├─ Word [104..105]: "x"
+ │   │       │       │   ├─ Space [105..106]: " "
+ │   │       │       │   ├─ Punctuation [106..107]: "."
+ │   │       │       │   ├─ Punctuation [107..108]: "."
+ │   │       │       │   ├─ Space [108..109]: " "
+ │   │       │       │   ├─ Word [109..116]: "shuffle"
+ │   │       │       │   ├─ Space [116..117]: " "
+ │   │       │       │   ├─ Word [117..122]: "queue"
+ │   │       │       │   ├─ Punctuation [122..123]: "."
+ │   │       │       │   ├─ Word [123..124]: "x"
+ │   │       │       │   ├─ Space [124..125]: " "
+ │   │       │       │   ├─ Word [125..127]: "is"
+ │   │       │       │   ├─ Space [127..128]: " "
+ │   │       │       │   ├─ Word [128..131]: "not"
+ │   │       │       │   ├─ Space [131..132]: " "
+ │   │       │       │   ├─ Word [132..134]: "an"
+ │   │       │       │   ├─ Space [134..135]: " "
+ │   │       │       │   └─ Word [135..145]: "alternator"
+ │   │       │       └─ TextChunk_end 145
+ │   │       └─ ActionLineEnd_end 145
+ │   └─ ImplicitAction_end 145
+ ├─ Newline [145..146]: "\n"
+ ├─ ImplicitAction [146..182]
+ │   ├─ ImplicitAction_begin [146..148]
+ │   │   └─ ImplicitAction_begin_c1 [146..148]
+ │   │       └─ OptionalWhitespace [146..148]: "  "
+ │   ├─ ImplicitAction_content [148..182]
+ │   │   └─ ActionLineEnd [148..182]
+ │   │       ├─ ActionLineEnd_begin 148
+ │   │       │   └─ ActionLineEnd_begin_c1 148
+ │   │       │       └─ OptionalWhitespace 148
+ │   │       ├─ ActionLineEnd_content [148..182]
+ │   │       │   └─ TextChunk [148..182]
+ │   │       │       ├─ TextChunk_begin 148
+ │   │       │       ├─ TextChunk_content [148..182]
+ │   │       │       │   ├─ Word [148..149]: "x"
+ │   │       │       │   ├─ Space [149..150]: " "
+ │   │       │       │   ├─ Punctuation [150..151]: "."
+ │   │       │       │   ├─ Punctuation [151..152]: "."
+ │   │       │       │   ├─ Space [152..153]: " "
+ │   │       │       │   ├─ Word [153..161]: "shuffled"
+ │   │       │       │   ├─ Space [161..162]: " "
+ │   │       │       │   ├─ Word [162..164]: "is"
+ │   │       │       │   ├─ Space [164..165]: " "
+ │   │       │       │   ├─ Word [165..168]: "not"
+ │   │       │       │   ├─ Space [168..169]: " "
+ │   │       │       │   ├─ Word [169..171]: "an"
+ │   │       │       │   ├─ Space [171..172]: " "
+ │   │       │       │   └─ Word [172..182]: "alternator"
+ │   │       │       └─ TextChunk_end 182
+ │   │       └─ ActionLineEnd_end 182
+ │   └─ ImplicitAction_end 182
+ ├─ Newline [182..183]: "\n"
+ ├─ ImplicitAction [183..204]
+ │   ├─ ImplicitAction_begin [183..185]
+ │   │   └─ ImplicitAction_begin_c1 [183..185]
+ │   │       └─ OptionalWhitespace [183..185]: "  "
+ │   ├─ ImplicitAction_content [185..204]
+ │   │   └─ ActionLineEnd [185..204]
+ │   │       ├─ ActionLineEnd_begin 185
+ │   │       │   └─ ActionLineEnd_begin_c1 185
+ │   │       │       └─ OptionalWhitespace 185
+ │   │       ├─ ActionLineEnd_content [185..204]
+ │   │       │   └─ TextChunk [185..204]
+ │   │       │       ├─ TextChunk_begin 185
+ │   │       │       ├─ TextChunk_content [185..204]
+ │   │       │       │   ├─ Word [185..186]: "x"
+ │   │       │       │   ├─ Space [186..187]: " "
+ │   │       │       │   ├─ Punctuation [187..188]: "."
+ │   │       │       │   ├─ Punctuation [188..189]: "."
+ │   │       │       │   ├─ Space [189..190]: " "
+ │   │       │       │   ├─ Word [190..197]: "shuffle"
+ │   │       │       │   ├─ Punctuation [197..198]: ","
+ │   │       │       │   ├─ Word [198..199]: "a"
+ │   │       │       │   ├─ Punctuation [199..200]: ","
+ │   │       │       │   ├─ Word [200..201]: "b"
+ │   │       │       │   └─ Glue [201..204]
+ │   │       │       │       ├─ Glue_c1 [201..202]
+ │   │       │       │       │   └─ Whitespace [201..202]: " "
+ │   │       │       │       └─ Glue_c2 [202..204]: ".."
+ │   │       │       └─ TextChunk_end 204
+ │   │       └─ ActionLineEnd_end 204
+ │   └─ ImplicitAction_end 204
+ ├─ Newline [204..205]: "\n"
+ ├─ ImplicitAction [205..222]
+ │   ├─ ImplicitAction_begin [205..207]
+ │   │   └─ ImplicitAction_begin_c1 [205..207]
+ │   │       └─ OptionalWhitespace [205..207]: "  "
+ │   ├─ ImplicitAction_content [207..222]
+ │   │   └─ ActionLineEnd [207..222]
+ │   │       ├─ ActionLineEnd_begin 207
+ │   │       │   └─ ActionLineEnd_begin_c1 207
+ │   │       │       └─ OptionalWhitespace 207
+ │   │       ├─ ActionLineEnd_content [207..222]
+ │   │       │   └─ TextChunk [207..222]
+ │   │       │       ├─ TextChunk_begin 207
+ │   │       │       ├─ TextChunk_content [207..222]
+ │   │       │       │   ├─ Word [207..208]: "x"
+ │   │       │       │   ├─ Space [208..209]: " "
+ │   │       │       │   ├─ Punctuation [209..210]: "."
+ │   │       │       │   ├─ Punctuation [210..211]: "."
+ │   │       │       │   ├─ Space [211..212]: " "
+ │   │       │       │   ├─ Word [212..217]: "queue"
+ │   │       │       │   ├─ Punctuation [217..218]: ","
+ │   │       │       │   ├─ Word [218..219]: "a"
+ │   │       │       │   └─ Glue [219..222]
+ │   │       │       │       ├─ Glue_c1 [219..220]
+ │   │       │       │       │   └─ Whitespace [219..220]: " "
+ │   │       │       │       └─ Glue_c2 [220..222]: ".."
+ │   │       │       └─ TextChunk_end 222
+ │   │       └─ ActionLineEnd_end 222
+ │   └─ ImplicitAction_end 222
+ ├─ Newline [222..223]: "\n"
+ ├─ LuauEndKeyword [223..226]: "end"
+ └─ Newline [226..227]: "\n"

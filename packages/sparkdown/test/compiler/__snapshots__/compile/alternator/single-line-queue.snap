@@ -1,0 +1,103 @@
+{
+  "content": [
+    {
+      "type": "Knot",
+      "name": "start",
+      "args": [],
+      "isFunction": false
+    }
+  ]
+}
+
+{
+  "content": [
+    {
+      "type": "Weave",
+      "content": [
+        {
+          "type": "Sequence",
+          "sequenceType": "Once",
+          "elements": [
+            {
+              "type": "Weave",
+              "content": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "PartsExpression",
+                            "content": [
+                              "apple"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Weave",
+              "content": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "PartsExpression",
+                            "content": [
+                              "banana"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Weave",
+              "content": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "PartsExpression",
+                            "content": [
+                              "cherry"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+{}

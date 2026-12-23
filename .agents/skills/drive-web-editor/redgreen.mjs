@@ -1,46 +1,200 @@
-// The "prove the regression test is honest" cycle from the write-regression-test skill, in
-// one process.
-//
-// A regression test that passes against the pre-fix source pins nothing, so
-// the skill requires seeing it fail on the old code and pass on the new. Doing
-// that by hand means copying the changed files aside, reverting them, running
-// the test, and copying them back, and nothing ties the copy to the revert: a
-// review round changes a file between cycles, the aside copy goes stale, and
-// the next restore silently reinstates an older version of the session's own
-// fix. This module takes the snapshot and performs the restore inside the same
-// call, restores in a `finally` so an error or an interrupted test run cannot
-// leave the tree reverted, and proves the restore by content hash read back
-// from disk rather than by `git diff` listing the file as modified (which a
-// stale restore does too).
-//
-// What `ok: true` means, exactly: every named file differs from the base, the
-// base revision resolves, the test exited non-zero on the base for a reason the
-// classifier recognises as a test failure, every file came back byte-for-byte,
-// and the test exited zero on the fix. It is an exit-code proof. Which test in
-// the file failed is in `red.failures` and the saved log; reading it is the session's job.
-//
-// Once the snapshot is taken this function does not throw: every later error
-// becomes a `problems` entry, so the report — the snapshot directory and the
-// per-file restore state above all — always reaches the caller.
-//
-// Nothing here touches `git stash`: the stash is per repository, not per
-// worktree, and this checkout runs many worktrees at once.
-//
-// Pure Node. No browser, no network. `driver.mjs redgreen` is the command
-// front; `redgreen.test.mjs` beside this file drives `runRedGreen` on a
-// throwaway repository.
-
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
+import { createRequire } from "node:module";
+import { worktreeTempDir, worktreeTempEnv } from "./worktree-temp.mjs";
+
+const require = createRequire(import.meta.url);
+const canonical = file => fs.realpathSync.native(file);
+const readJson = file => {
+  if (!fs.lstatSync(file).isFile() || canonical(file) !== file) throw new Error("Result is outside its owned file path");
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+};
+
+export function suiteInvocation(command, root) {
+  const words = command.match(/"[^"]*"|'[^']*'|[^\s'"]+/g) ?? [];
+  const tokens = words.map(token => token.replace(/^(['"])(.*)\1$/, "$2"));
+  const [node, runner, operation, target, ...args] = tokens;
+  const script = path.join(root, "scripts", "test-suite.mjs");
+  if (!node || !/^(?:.*[\\/])?node(?:\.exe)?$/i.test(node) || !runner || path.resolve(root, runner) !== script || operation !== "run") return null;
+  const literal = /^(?:"[^"]*"|'[^']*'|[^\s'"]+)(?:[ \t]+(?:"[^"]*"|'[^']*'|[^\s'"]+))*$/;
+  if (!target || !literal.test(command.trim()) || /[\r\n]/.test(command)
+    || words.some(word => !/^['"]/.test(word) && /[;&|<>$%\x60]/.test(word))) throw new Error("Expected one literal suite invocation");
+  const files = [];
+  let waitMs = 0, fileTimeoutMs = 1800000;
+  const options = new Set();
+  for (let i = 0; i < args.length; i++) {
+    const value = args[i];
+    if (!value.startsWith("-")) files.push(value);
+    else {
+      const seconds = Number(args[++i]);
+      if (options.has(value) || !Number.isFinite(seconds) || seconds < 0) throw new Error("Invalid suite invocation option");
+      options.add(value);
+      if (value === "--wait") waitMs = seconds * 1000;
+      else if (value === "--file-timeout" && Number.isInteger(seconds)) fileTimeoutMs = seconds * 1000;
+      else throw new Error("Unsupported suite invocation option");
+    }
+  }
+  if (!files.length) throw new Error("Suite invocation must name its test files");
+  return { node, script, packageRoot: path.resolve(root, target), target, args, files, waitMs, fileTimeoutMs };
+}
+
+export function authorSuiteReceipt(suite, root, head, directory, half) {
+  const { createReceiptDescriptor } = require("../../../scripts/test-suite-receipt.mjs");
+  return createReceiptDescriptor({
+    directory: fs.mkdtempSync(path.join(canonical(directory), half + "-suite-")),
+    operation: "redgreen-" + half, head, runnerRoot: root, packageRoot: suite.packageRoot,
+    files: suite.files, waitMs: suite.waitMs, fileTimeoutMs: suite.fileTimeoutMs, outerTimeoutMs: Number.MAX_SAFE_INTEGER,
+  });
+}
+
+const failureKind = message => {
+  const heading = message.replace(/\x1b\[[0-9;]*m/g, "").trimStart().split(/\r?\n/, 1)[0];
+  if (/^AssertionError(?:[: \[]|$)/.test(heading)) return "assertion";
+  if (/^(?:Error(?: \[[A-Z_]+\])?: )?(?:Cannot find (?:module|package)|Failed to (?:load url|resolve import))\b/.test(heading)) return "import";
+  if (/\b(?:does not provide an export named|has no exported member)\b/.test(heading)) return "import";
+  if (/^(?:SyntaxError:|(?:Error: )?Transform failed\b)/.test(heading)) return "syntax";
+  return "unknown";
+};
+
+function nativeSuiteFailures(table) {
+  const dereference = value => {
+    if (typeof value !== "string" || !/^(0|[1-9]\d*)$/.test(value) || !Object.hasOwn(table, value)) {
+      throw new Error("Invalid native suite reference");
+    }
+    return table[value];
+  };
+  const files = dereference(table[0][1]);
+  const runErrors = dereference(table[0][2]);
+  if (!Array.isArray(runErrors)) throw new Error("Invalid native run-level errors");
+  const failures = runErrors.length ? [{ name: "", message: "" }] : [];
+  const seen = new Set();
+  const stack = [...files];
+  while (stack.length) {
+    const ref = stack.pop();
+    if (seen.has(ref)) throw new Error("Duplicate native suite task");
+    seen.add(ref);
+    const task = dereference(ref);
+    if (dereference(task.type) !== "suite") continue;
+    const result = task.result == null ? null : dereference(task.result);
+    for (const errorRef of result?.errors ? dereference(result.errors) : []) {
+      const error = dereference(errorRef);
+      const name = error.name == null ? "" : dereference(error.name);
+      const message = error.message == null ? "" : dereference(error.message);
+      failures.push({ name, message });
+    }
+    for (const child of dereference(task.tasks)) stack.push(child);
+  }
+  return failures;
+}
+
+export function classifySuiteReports(reports, exit) {
+  const reasons = new Set();
+  let count = 0;
+  for (const { report, expected, suiteFailures = [] } of reports) {
+    if (!expected || typeof report.success !== "boolean"
+      || !Array.isArray(report.testResults) || report.testResults.length !== expected) return "unknown";
+    const counts = { passed: 0, failed: 0, pending: 0, skipped: 0, todo: 0 };
+    let unexplained = false;
+    for (const file of report.testResults) {
+      if (!Array.isArray(file.assertionResults) || typeof file.message !== "string") return "unknown";
+      if (file.message) {
+        const kind = failureKind(file.message);
+        reasons.add(kind === "assertion" ? "unknown" : kind);
+      }
+      for (const test of file.assertionResults) {
+        if (!Object.hasOwn(counts, test.status) || !Array.isArray(test.failureMessages)
+          || test.failureMessages.some(message => typeof message !== "string")) return "unknown";
+        counts[test.status]++;
+        if (test.status === "failed") {
+          if (!test.failureMessages.length) return "unknown";
+          test.failureMessages.forEach(message => reasons.add(failureKind(message)));
+        }
+      }
+      if (!file.message && !file.assertionResults.some(test => test.status === "failed" || test.status === "passed")) return "unknown";
+      if (file.status === "failed" && !file.message && !file.assertionResults.some(test => test.status === "failed")) unexplained = true;
+    }
+    if (report.numFailedTests !== counts.failed || report.numPassedTests !== counts.passed
+      || report.numTotalTests !== Object.values(counts).reduce((sum, n) => sum + n, 0)) return "unknown";
+    count += counts.passed + counts.failed;
+    if (exit === 0 && report.success !== true) return "unknown";
+    if (unexplained || (!report.success && !counts.failed && !report.testResults.some(file => file.message))) reasons.add("unknown");
+    for (const failure of suiteFailures) {
+      const kind = failureKind(failure.message);
+      if (kind === "import") reasons.add("import");
+      else if (failure.name === "SyntaxError" || kind === "syntax") reasons.add("syntax");
+      else reasons.add("unknown");
+    }
+  }
+  if (reasons.has("import")) return "import";
+  if (reasons.has("syntax")) return "syntax";
+  if (reasons.has("unknown")) return "unknown";
+  if (exit === 0 && count && !reasons.size) return "passed";
+  return exit === 1 && reasons.has("assertion") ? "assertion" : "unknown";
+}
+
+export function readSuiteEvidence(authored, child) {
+  const receiptPath = authored.descriptor.receiptFile;
+  try {
+    const raw = readJson(receiptPath);
+    if (!child.pid || raw.coordinator?.pid !== child.pid || child.signal || child.error) throw new Error("Suite child identity or exit is unconfirmed");
+    const { readReceiptDisposition } = require("../../../scripts/test-suite-receipt.mjs");
+    const disposition = readReceiptDisposition(authored, { coordinator: raw.coordinator });
+    if (!disposition.confirmed) throw new Error(disposition.error);
+    const { record } = disposition;
+    if (child.status === 75 && (record.outcome?.exit === 75
+      || (!record.attempts.length && ["waiting", "preparation-refused"].includes(record.phase)))) {
+      return { receiptPath, reason: "notrun" };
+    }
+    if (record.phase !== "complete" || !record.outcome?.complete || record.outcome.exit !== child.status) {
+      throw new Error("Suite receipt has no complete result for this exit");
+    }
+    const select = record.attempts.find(attempt => attempt.mode === "select");
+    const merge = record.attempts.find(attempt => attempt.mode === "merge");
+    const attempts = record.attempts.filter(attempt => attempt.mode === "run-direct");
+    if (!select?.terminal || !merge?.terminal || attempts.length !== authored.descriptor.files.length) {
+      throw new Error("Suite receipt does not cover the requested files");
+    }
+    const selected = readJson(path.join(select.directory, "vitest.json"));
+    if (selected.version !== 1 || !Array.isArray(selected.specifications)) throw new Error("Missing selected specifications");
+    const merged = readJson(path.join(merge.directory, "vitest.json"));
+    const blobs = attempts.map(attempt => attempt.id + ".json").sort();
+    if (merged.version !== 1 || merged.status !== record.outcome.status || !Array.isArray(merged.blobs)
+      || JSON.stringify([...merged.blobs].sort()) !== JSON.stringify(blobs)) {
+      throw new Error("Suite aggregate does not match the owned test attempts");
+    }
+    const prepared = readJson(path.join(merge.directory, "prepared.json"));
+    const [requestFile, requestHash] = prepared.args.slice(-2);
+    if (requestFile !== merge.file || requestFile !== path.join(path.dirname(merge.directory), "aggregate-request.json")) {
+      throw new Error("Unexpected suite aggregate request");
+    }
+    const { validateAggregateInputs } = require("../../../scripts/test-suite-aggregate.mjs");
+    const { request } = validateAggregateInputs(requestFile, requestHash, authored.descriptor.packageRoot);
+    const reports = authored.descriptor.files.map(file => {
+      const matches = attempts.filter(attempt => attempt.file === file && attempt.terminal);
+      if (matches.length !== 1) throw new Error("Missing unique completed test attempt");
+      const report = readJson(path.join(matches[0].directory, "vitest.json"));
+      if (!Array.isArray(report.testResults) || report.testResults.some(result => canonical(result.name) !== file)) {
+        throw new Error("Vitest result names the wrong file");
+      }
+      const native = request.blobs.find(blob => blob.name === matches[0].id + ".json");
+      const nativeFile = path.join(request.directory, native?.name ?? "");
+      const bytes = fs.readFileSync(nativeFile);
+      if (sha256(bytes) !== native?.sha256) throw new Error("Native suite result no longer matches the aggregate");
+      const suiteFailures = nativeSuiteFailures(JSON.parse(bytes));
+      return { report, expected: selected.specifications.filter(spec => spec.file === file).length, suiteFailures };
+    });
+    return { receiptPath, reason: classifySuiteReports(reports, child.status) };
+  } catch (error) {
+    return { receiptPath, reason: "unknown", error: error.message };
+  }
+}
 
 export function sha256(buf) {
   return crypto.createHash("sha256").update(buf).digest("hex");
 }
 
-/** Repo-relative POSIX path, which is what `git cat-file` wants on every OS. */
 export function gitPath(repoRoot, file) {
   return path.relative(repoRoot, path.resolve(repoRoot, file)).split(path.sep).join("/");
 }
@@ -51,45 +205,24 @@ function git(repoRoot, args) {
   return r;
 }
 
-/**
- * The repository's top-level directory as git sees it from `repoRoot`.
- * `git cat-file rev:path` resolves `path` from here, not from the working
- * directory, so a `repoRoot` that is a subdirectory would silently read the
- * wrong file (or none) and revert the tree to it.
- */
 export function gitTopLevel(repoRoot) {
   const r = git(repoRoot, ["rev-parse", "--show-toplevel"]);
   if (r.status !== 0) throw new Error(`redgreen: ${repoRoot} is not inside a git repository: ${String(r.stderr).trim()}`);
   return String(r.stdout).trim();
 }
 
-/** Same directory after resolving links, case and trailing separators. */
 export function sameDir(a, b) {
   const norm = (p) => {
     let r = path.resolve(p);
     try {
       r = fs.realpathSync.native(r);
     } catch {
-      /* keep the unresolved path */
     }
     return r.replace(/[\\/]+$/, "").toLowerCase();
   };
   return norm(a) === norm(b);
 }
 
-/**
- * The commit the pre-fix content comes from: the merge base of `base` and
- * HEAD. A fix is written against its branch point, so when `base` has moved
- * on (origin/main after a fetch, with another PR merged) its tip holds files
- * the branch never saw; the merge base does not. For HEAD, or a base HEAD
- * already contains, the merge base is the base itself. Throws when `base`
- * does not name a commit, so a typo cannot read as "absent at base"; when no
- * merge base is found (a shallow clone cut above the branch point, or
- * unrelated histories); and when there is more than one (a criss-cross
- * merge), since the candidates can hold different pre-fix bytes.
- *
- * Returns `{ commit, label }`: the merge base, and how messages name it.
- */
 export function resolveBase(repoRoot, base) {
   const r = git(repoRoot, ["rev-parse", "--verify", "--quiet", `${base}^{commit}`]);
   if (r.status !== 0) {
@@ -118,12 +251,6 @@ export function resolveBase(repoRoot, base) {
   return { commit, label };
 }
 
-/**
- * The file's bytes at `base` (already verified to be a commit), or null when
- * the file does not exist there. Spawning git directly sidesteps the Git Bash
- * path rewrite that turns `origin/main:some/path` into a Windows path (the
- * skill's `MSYS_NO_PATHCONV` gotcha); no shell is involved.
- */
 export function baseContent(repoRoot, base, file) {
   const spec = `${base}:${gitPath(repoRoot, file)}`;
   const r = git(repoRoot, ["cat-file", "-p", spec]);
@@ -135,20 +262,12 @@ export function baseContent(repoRoot, base, file) {
   throw new Error(`git cat-file ${spec} failed: ${msg.trim()}`);
 }
 
-/**
- * The shell the test command runs in. On Windows, Node's `shell: true` means
- * cmd.exe, where `NODE_OPTIONS=... npx vitest ...` (the form every example in
- * the skill uses) fails with "'NODE_OPTIONS' is not recognized". Git Bash is
- * on every machine this skill runs on, so prefer it when it can be found.
- */
 export function testShell() {
   if (process.platform !== "win32") return true;
   const where = (name) => {
     const r = spawnSync("where", [name], { encoding: "utf8", windowsHide: true });
     return r.status === 0 ? r.stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean) : [];
   };
-  // Git's own bash, found next to git.exe, before any other: the bash.exe in
-  // System32 is the WSL launcher and runs nothing without a distribution.
   for (const g of where("git")) {
     const candidate = path.join(path.dirname(g), "..", "bin", "bash.exe");
     if (fs.existsSync(candidate)) return candidate;
@@ -157,73 +276,64 @@ export function testShell() {
   return bash ?? true;
 }
 
-// scripts/test-suite.mjs prints this line (and exits 75) when it could not take
-// the machine-wide Vitest reservation: no test ran, so the run is neither red
-// nor green and the same command can be run again.
+const NOT_RUN_EXIT = 75;
 const NOT_RUN_RE = /^test-suite: not run: .*/m;
-const notStarted = (output) => NOT_RUN_RE.test(output.replace(ANSI_ESCAPE_RE, ""));
-const notRunLine = (output) => output.replace(ANSI_ESCAPE_RE, "").match(NOT_RUN_RE)[0];
+const NOT_RUN_MIDLINE_RE = /test-suite: not run: .*/;
+const notRunMatch = (output, exit) => {
+  const text = output.replace(ANSI_ESCAPE_RE, "");
+  const atLineStart = text.match(NOT_RUN_RE);
+  if (atLineStart || exit !== NOT_RUN_EXIT) return atLineStart;
+  const midLine = text.match(NOT_RUN_MIDLINE_RE);
+  return midLine && !hasAssertionEvidence(text.replace(midLine[0], "")) ? midLine : null;
+};
+const notStarted = (output, exit) => notRunMatch(output, exit) != null;
+const notRunLine = (output, exit) => notRunMatch(output, exit)[0];
 
-export function runTest(cmd, cwd, shell = testShell(), { maxBuffer = 64 * 1024 * 1024 } = {}) {
-  const r = spawnSync(cmd, {
+export function runTest(cmd, cwd, shell = testShell(), { maxBuffer = 64 * 1024 * 1024, suite, receipt } = {}) {
+  const executable = suite ? suite.node : cmd;
+  const args = suite ? [suite.script, "run", suite.target, ...suite.args, "--internal-receipt", receipt.file] : [];
+  const r = spawnSync(executable, args, {
     cwd,
-    shell,
+    shell: suite ? false : shell,
     windowsHide: true,
     encoding: "utf8",
     maxBuffer,
-    env: process.env,
+    env: worktreeTempEnv(cwd),
   });
-  // The streams have no shared ordering. Keep their boundary a line boundary
-  // even when the last stdout write did not include a newline.
   const output = [r.stdout, r.stderr].filter(Boolean).join("\n");
   const lines = output.split(/\r?\n/).filter((l) => l.trim() !== "");
   return {
     exit: r.status == null ? -1 : r.status,
     tail: lines.slice(-40),
     output,
+    stderr: r.stderr,
     launchError: r.error?.code ?? null,
     signal: r.signal ?? null,
-    // Supported defaults plus explicitly named sh/bash/dash. Other custom
-    // interpreters are unverified; a basename is not shell-family attestation.
-    posixShell: shell === true ? process.platform !== "win32" : /(?:^|[\\/])(?:ba|da)?sh(?:\.exe)?$/i.test(shell),
+    posixShell: !suite && (shell === true ? process.platform !== "win32" : /(?:^|[\\/])(?:ba|da)?sh(?:\.exe)?$/i.test(shell)),
+    ...(suite ? { suiteEvidence: readSuiteEvidence(receipt, r) } : {}),
   };
 }
 
-/**
- * Why a red run failed. Only `assertion` is accepted as proof of the defect:
- * a test that died on a missing import, that could not be found, that the
- * shell could not start, or whose runner crashed says nothing about the
- * ticket's behaviour, and an output the classifier cannot place needs a human
- * to read it.
- *
- * The shell patterns are anchored to how a shell reports its own failure
- * (`bash: x: command not found`, cmd.exe's "is not recognized", Node failing
- * to find the entry script it was given — `requireStack: []`), so a test whose
- * assertion merely quotes an ENOENT is not mistaken for one. The assertion
- * patterns are word-bounded: `/toBe/i` on its own matches "October".
- */
-export function classifyRedFailure(output, { removed = [], launchError = null, exit = null, posixShell = false } = {}) {
+export function classifyRedFailure(output, { removed = [], launchError = null, exit = null, posixShell = false, stderr = null } = {}) {
   output = output.replace(ANSI_ESCAPE_RE, "");
-  if (notStarted(output)) return "notrun";
+  if (notStarted(output, exit)) return "notrun";
   if (["ENOENT", "EACCES", "ENOEXEC"].includes(launchError)) return "shell";
   if (["ENOBUFS", "ETIMEDOUT"].includes(launchError)) return "crash";
   if (launchError) return "unknown";
   if (exit === -1) return "crash";
-  const testedDiagnostic = FAILURE_GLYPH_RE.test(output) || /\bAssertionError\b|\bexpected\b.*\bto\b|\.to(?:Be|Equal|StrictEqual|Match|Contain|Throw|HaveLength|HaveProperty)\w*\(|\bexpect\(|\bFAIL\b|Tests\s+\d+ failed|\d+ failing\b|\bnot ok \d|assert\.\w+\(|Assertion failed/i.test(output);
-  // POSIX shells reserve these for execution failure, but also forward a
-  // program's chosen status. Assertion evidence therefore makes them ambiguous.
-  // cmd does not use this convention; do not infer it from the host platform.
+  const testedDiagnostic = hasAssertionEvidence(output);
   if (posixShell && (exit === 126 || exit === 127)) return testedDiagnostic ? "unknown" : "shell";
-  // Node could not find the script it was handed: every "Cannot find module"
-  // block carries an empty requireStack, no block names an ESM import ("…
-  // imported from …" carries no requireStack at all), and the missing path is
-  // not one the revert removed. One import break anywhere, or a missing file
-  // that the fix adds (the test spawns it, so it is the child's own entry
-  // script), is the in-place case the write-regression-test skill describes, not a shell one.
-  const moduleBlocks = [...output.matchAll(/Cannot find module '([^']+)'[^{}]*\{[^{}]*requireStack: \[([^\]]*)\]/g)];
-  const esmImportBreak = /Cannot find module '[^']+' imported from /.test(output);
-  // A path boundary is required: `a.mjs` must not match `schema.mjs`.
-  // Case-insensitive on Windows, where the file system is.
+  const runnerOutput = withoutDiffBlocks(output);
+  const stderrOutput = withoutDiffBlocks(stderr?.replace(ANSI_ESCAPE_RE, "") ?? "");
+  const exceptionOutput = standaloneDiagnostics(stderrOutput);
+  const summary = parseVitestSummary(runnerOutput);
+  const vitest = summary != null || VITEST_BANNER_RE.test(output);
+  const tap = /^TAP version \d+$/m.test(runnerOutput);
+  const standaloneOutput = exceptionOutput !== stderrOutput
+    ? exceptionOutput
+    : vitest || tap ? "" : standaloneDiagnostics(runnerOutput);
+  const moduleBlocks = [...standaloneOutput.matchAll(/^Error: Cannot find module '([^'\r\n]+)'[^{}]*\{[^{}]*requireStack: \[([^\]]*)\]/gm)];
+  const esmImportBreak = /^Error(?: \[ERR_MODULE_NOT_FOUND\])?: Cannot find (?:module|package) '[^'\r\n]+' imported from /m.test(standaloneOutput);
   const fold = (s) => (process.platform === "win32" ? s.toLowerCase() : s);
   const namesRemovedFile = (p) => {
     const q = fold(p.replace(/\\/g, "/"));
@@ -234,82 +344,164 @@ export function classifyRedFailure(output, { removed = [], launchError = null, e
   };
   const missingEntryScript =
     moduleBlocks.length > 0 && !esmImportBreak && moduleBlocks.every((m) => m[2].trim() === "" && !namesRemovedFile(m[1]));
-  // A failed command chain and a test printing a child's diagnostic can have
-  // identical output and exit status (including cmd/npm's status 1). Neither
-  // ordering nor assertion text proves provenance: require human adjudication
-  // for mixed diagnostics instead of accepting a false red or calling an
-  // honest regression a broken invocation.
-  // Redirected stderr can follow partial stdout on the same line. Match the
-  // diagnostic suffix, while trailing assertion prose/quotes stay outside it.
   const shellDiagnostic =
     /(?:(?:\/[\w.-]+)*\/)?(?:bash|dash|sh)(?:: (?:line )?\d+)?: [^\r\n]+: (?:command not found|not found|No such file or directory|Permission denied|cannot execute[^\r\n]*)\s*$/im.test(output) ||
     /'[^'\r\n]+' is not recognized as an internal or external command,?\s*$/im.test(output) ||
     /npm (?:ERR!|error) Missing script:\s*(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s"'\r\n]+)\s*$/im.test(output);
   if (missingEntryScript) return "shell";
   if (shellDiagnostic) return testedDiagnostic ? "unknown" : "shell";
-  // Empty-suite diagnostics occupy their own runner line. Do not scan arbitrary
-  // prose: passing test names can deliberately describe "no tests found" while
-  // a different test supplies the genuine assertion failure.
   if (/^\s*No test(?:s| files| suite) found\b[^\r\n]*$/im.test(output)) {
-    const summary = parseVitestSummary(output);
     if (summary && VITEST_NO_TESTS_RE.test(summary)) return "notests";
-    // Captured stdout is untrusted: a test or wrapper can print runner banners,
-    // assertion wording, and summaries. Without process-level attribution,
-    // mixed evidence cannot prove that a test actually ran.
     if (testedDiagnostic) return "unknown";
     return "notests";
   }
-  if (
-    /ERR_MODULE_NOT_FOUND|Cannot find module|Cannot find package|Failed to resolve import|Failed to load url|does not provide an export named|has no exported member/i.test(
-      output,
-    )
-  ) {
+  const diagnostics = [
+    standaloneOutput,
+    vitest || tap ? "" : jestCollectionDiagnostics(runnerOutput),
+    vitest ? vitestFailureDiagnostics(stderrOutput) || vitestFailureDiagnostics(runnerOutput) : "",
+    tap ? tapLoadDiagnostics(runnerOutput) : "",
+  ].join("\n");
+  if (/^(?:(?:Error(?: \[ERR_MODULE_NOT_FOUND\])?: )?(?:Cannot find (?:module|package)\b|Failed to (?:resolve import|load url)\b)|(?:Uncaught )?SyntaxError: [^\r\n]*(?:does not provide an export named|has no exported member)\b)/im.test(diagnostics)) {
     return "import";
   }
-  if (/\bSyntaxError\b|Unexpected token|\bTS\d{4}:/i.test(output)) {
-    return "syntax";
+  if (/^[ \t]*(?:(?:Uncaught )?SyntaxError:|(?:Error: )?Transform failed\b|(?:\w*Error: )?Unexpected token\b)/im.test(diagnostics)) return "syntax";
+  if (!vitest && !tap && /^[^\r\n]*?(?:\(\d+,\d+\)|:\d+:\d+)(?::| -) error TS\d{4}:|^\s*error TS\d{4}:/im.test(runnerOutput)) {
+    return /^\s*(?:AssertionError(?: \[\w+\])?:|FAIL\s|not ok \d|[✕✗×✖]\s)|^\s*Tests\s+\d+ failed|\d+ failing\b/m.test(runnerOutput) ? "unknown" : "syntax";
   }
-  // Anchored to how a runner reports its own death, at the start of a line:
-  // a test name or an assertion diff can carry any of these words mid-line.
   if (/^\s*(?:Error: )?Worker exited unexpectedly|^\s*FATAL ERROR: |^\s*Segmentation fault|^\s*Killed\s*$/im.test(output)) {
     return "crash";
   }
+  const tests = summary?.match(/(?:^| \/ )Tests[ \t]+(.+)$/)?.[1];
+  if (tests && VITEST_COUNT_RE.test(tests) && !/\b[1-9]\d*\s+failed\b/.test(tests)) return "unknown";
   if (testedDiagnostic) return "assertion";
   return "unknown";
 }
 
-/**
- * The `Test Files` and `Tests` summary lines vitest prints at the end of a
- * run, joined into one string. `tail` is the last 40 output lines, which on a
- * multi-failure run ends on the last stack trace rather than the count, so
- * this is what a report quotes instead. Returns null when the output carries
- * neither line (a crash, a shell failure, a runner other than vitest).
- *
- * vitest colours these labels through `tinyrainbow`, which this machine
- * enables unconditionally on Windows regardless of TTY, so the raw line
- * starts with an ANSI escape (`\x1b[2m Test Files \x1b[22m …`); ANSI is
- * stripped before matching. A `Test Files` line always carries a count
- * (`\d+ (?:passed|failed|skipped|todo)`); a `Tests` line usually does too,
- * but when the run collected zero tests (every test file failed to import,
- * for instance) vitest prints `Tests  no tests` instead, with no digit in
- * it — that shape counts as the summary as well, so a red run that
- * collected nothing still reports as much rather than silently losing its
- * `Tests` line. Neither line is matched on the label alone, so a test's own
- * diagnostic output that happens to start with "Tests" (`Tests are slow
- * today`) is not mistaken for the summary.
- *
- * On a `--test` command that invokes vitest more than once, each invocation
- * prints its own `Test Files` / `Tests` pair. The pair is read as the last
- * `Test Files` line and the first `Tests` line after it. Every output vitest
- * 2.1.9 prints puts the two lines adjacent, so taking the last of each
- * independently reads the same pair on real output; the rule matters only
- * where an invocation's `Tests` line is absent or in a shape this parser
- * does not recognise, and it then reports the half it has rather than
- * reaching back into an earlier invocation for the other. With no `Test
- * Files` line anywhere, the fallback is the last `Tests` line in the output.
- */
+// workaround(tinyrainbow): colours vitest summary labels on Windows regardless of TTY, so ANSI is stripped before matching (tinyrainbow 1.2.0)
 const ANSI_ESCAPE_RE = /\x1b\[[0-9;]*m/g;
 const FAILURE_GLYPH_RE = /^\s*[✕✗×✖]\s/m;
+const ASSERTION_EVIDENCE_RE = /\bAssertionError\b|\bexpected\b.*\bto\b|\.to(?:Be|Equal|StrictEqual|Match|Contain|Throw|HaveLength|HaveProperty)\w*\(|\bexpect\(|\bFAIL\b|Tests\s+\d+ failed|\d+ failing\b|\bnot ok \d|assert\.\w+\(|Assertion failed/i;
+
+function vitestFailureDiagnostics(output) {
+  const diagnostics = [];
+  let pending = [];
+  const failureHeader = /^[ \t]*FAIL[ \t]+(?:.+ \[ .+ \]|.+ > .+)[ \t]*$/;
+  const sectionHeader = /^[ \t]*[─⎯━]{2,}[ \t]+Failed (?:Suites|Tests) \d+[ \t]+[─⎯━]{2,}/;
+  const errorFooter = /^[ \t]*[─⎯━]{2,}[ \t]*\[\d+\/\d+\][ \t]*[─⎯━]*[ \t]*$/;
+  const capturedOutput = /^[ \t]*std(?:out|err)[ \t]+\|/;
+  const recordBoundary = /^[ \t]*(?:[─⎯━]{2,}|RUN\b|Test Files\b|Tests\b|FAIL\b|PASS\b)/;
+  let inCapturedOutput = false;
+  let requireFooter = false;
+  let inFailure = false;
+  let awaitingError = false;
+  for (const line of output.split("\n")) {
+    if (errorFooter.test(line) && inFailure) {
+      diagnostics.push(pending.join("\n"));
+      pending = [];
+      inFailure = false;
+    } else if (capturedOutput.test(line) || sectionHeader.test(line) || /^[ \t]*RUN[ \t]+v\d+\.\d+\.\d+/.test(line)) {
+      inCapturedOutput = capturedOutput.test(line);
+      requireFooter ||= inCapturedOutput;
+      pending = [];
+      inFailure = false;
+      awaitingError = false;
+    } else if (inCapturedOutput) {
+      continue;
+    } else if (failureHeader.test(line)) {
+      pending = [];
+      inFailure = true;
+      awaitingError = true;
+    } else if (recordBoundary.test(line)) {
+      pending = [];
+      inFailure = false;
+      awaitingError = false;
+    } else if (inFailure && line.trim() !== "") {
+      if (awaitingError) {
+        (requireFooter ? pending : diagnostics).push(line.trimStart());
+        inFailure = !/^[ \t]*(?:AssertionError\b|Error \[ERR_ASSERTION\])/.test(line);
+        awaitingError = false;
+      } else if (line.startsWith("Caused by: ")) {
+        (requireFooter ? pending : diagnostics).push(line.slice("Caused by: ".length));
+      }
+    }
+  }
+  return diagnostics.join("\n");
+}
+
+function lastNodeException(output) {
+  const preamble = /^(?:node:internal\/|file:\/\/\/|[A-Za-z]:[\\/]|\/)[^\n]+:\d+\n[^\n]*\n[ \t]*\^+[ \t]*$/m.exec(output);
+  const exceptionBody = output.slice(preamble ? preamble.index + preamble[0].length : 0);
+  const heading = /^(?:Uncaught )?[A-Za-z]*Error(?: \[[A-Z_]+\])?:[^\n]*/m;
+  const match = heading.exec(exceptionBody);
+  if (!match) return "";
+  if (!match[0].startsWith("Error: Cannot find module '")) return match[0];
+  const requireStack = /\{[ \t\n]+code: 'MODULE_NOT_FOUND',[ \t\n]+requireStack: \[[^\]]*\]/.exec(exceptionBody.slice(match.index));
+  return requireStack ? match[0] + "\n" + requireStack[0] : match[0];
+}
+
+function jestCollectionDiagnostics(output) {
+  const suiteFailure = /^[ \t]*FAIL[ \t]+[^\n]+\n(?:[ \t]*\n)*[ \t]*● Test suite failed to run[ \t]*\n(?:[ \t]*\n)*[ \t]*([^\s\n][^\n]*)/gm;
+  return [...output.matchAll(suiteFailure)].map(([, diagnostic]) => diagnostic).join("\n");
+}
+
+function standaloneDiagnostics(output) {
+  const beforeFooters = output.split(/^Node\.js v[\d.]+$/m);
+  if (beforeFooters.length === 1) return output;
+  const trailing = beforeFooters.pop();
+  return [...beforeFooters.map(lastNodeException), trailing].join("\n");
+}
+
+function tapLoadDiagnostics(output) {
+  const diagnostics = [];
+  const lines = output.split("\n");
+  let commentStart = 0;
+  let crashComments = [];
+  for (const [index, line] of lines.entries()) {
+    if (!line.startsWith("# ")) {
+      commentStart = index + 1;
+    } else if (/^# Node\.js v[\d.]+$/.test(line) && lines[index + 1]?.startsWith("# Subtest: ")
+      && /^not ok \d+ - /.test(lines[index + 2])) {
+      crashComments = lines.slice(commentStart, index);
+    }
+    const detailIndent = /^([ \t]+)---$/.exec(lines[index + 1])?.[1];
+    if (!detailIndent || !/^[ \t]*not ok \d+ - /.test(line)) continue;
+    if (/[ \t]+# (?:TODO|SKIP)\b/i.test(line)) {
+      crashComments = [];
+      continue;
+    }
+    for (let i = index + 2; lines[i]?.startsWith(detailIndent) && lines[i] !== detailIndent + "..."; i++) {
+      const field = lines[i].slice(detailIndent.length);
+      if (/^code: ['"]?(?:ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND)['"]?$/.test(field)) {
+        diagnostics.push("Error [ERR_MODULE_NOT_FOUND]: Cannot find module");
+      } else if (/^name: ['"]?SyntaxError['"]?$/.test(field)) {
+        diagnostics.push("SyntaxError:");
+      } else if (/^exitCode: [1-9]\d*$/.test(field)) {
+        diagnostics.push(lastNodeException(crashComments.map((comment) => comment.slice(2)).join("\n")));
+      }
+    }
+    crashComments = [];
+  }
+  return diagnostics.join("\n");
+}
+
+function withoutDiffBlocks(output) {
+  const kept = [];
+  let indent = null;
+  for (const line of output.split(/\r?\n/)) {
+    const header = line.match(/^(\s*)(?:[-+] (?:Expected|Received)\b|\+ actual - expected\b)/);
+    if (header) {
+      indent = header[1];
+      continue;
+    }
+    if (indent !== null && (line.trim() === "" || (line.startsWith(indent) && /^(?:[-+] |  )/.test(line.slice(indent.length))))) continue;
+    indent = null;
+    kept.push(line);
+  }
+  return kept.join("\n");
+}
+function hasAssertionEvidence(output) {
+  return FAILURE_GLYPH_RE.test(output) || ASSERTION_EVIDENCE_RE.test(output);
+}
 function failureEvidence(output, logPath) {
   let logError = null;
   try { fs.writeFileSync(logPath, output); }
@@ -319,18 +511,11 @@ function failureEvidence(output, logPath) {
   const excerpt = matches.slice(0, 40);
   return { logPath: logError ? null : logPath, unverifiedLogPath: logError ? logPath : null, logError, failures: excerpt.map((line) => line.slice(0, 2000)), failuresOmitted: Math.max(0, matches.length - 40), failureLinesTruncated: excerpt.filter((line) => line.length > 2000).length };
 }
-const VITEST_COUNT_RE = /\d+\s+(?:passed|failed|skipped|todo)/;
+const VITEST_COUNT_RE =/\d+\s+(?:passed|failed|skipped|todo)/;
 const VITEST_NO_TESTS_RE = /\bno tests\b/;
 const isTestFilesLine = (l) => /^\s*Test Files\s/.test(l) && VITEST_COUNT_RE.test(l);
 const isTestsLine = (l) => /^\s*Tests\s/.test(l) && (VITEST_COUNT_RE.test(l) || VITEST_NO_TESTS_RE.test(l));
 
-// vitest opens every run with its own banner (`RUN  v2.1.9 <root>`), which a
-// command that reaches vitest without naming it in the `--test` string (an
-// `npm test` that runs `vitest run` under the hood) still prints. Reading it
-// off the actual output, rather than guessing from the command text alone,
-// catches that case; it still only fires red.summary === null on a run that
-// looks like vitest one way or the other, never on a plain runner that has
-// no summary to begin with.
 const VITEST_BANNER_RE = /\bRUN\b\s+v\d+\.\d+\.\d+/;
 const looksLikeVitestRun = (test, output) =>
   /\bvitest\b/i.test(test) || VITEST_BANNER_RE.test(String(output || "").replace(ANSI_ESCAPE_RE, ""));
@@ -357,7 +542,6 @@ export function parseVitestSummary(output) {
       }
     }
   } else {
-    // No Test Files line anywhere: fall back to the last Tests line, if any.
     for (let i = lines.length - 1; i >= 0; i--) {
       if (isTestsLine(lines[i])) {
         tests = lines[i];
@@ -373,13 +557,6 @@ export function parseVitestSummary(output) {
     .join(" / ");
 }
 
-/**
- * Snapshot → revert to base → run (must fail) → restore → hash-check → run
- * (must pass). Returns the report; `report.ok` is the verdict, and it is false
- * whenever `problems` is non-empty. Throws only for a malformed request or a
- * git error, and only before the snapshot has been taken; after that every
- * error becomes a problem in the report.
- */
 export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir, log = () => {} }) {
   if (!test) throw new Error("redgreen: --test <command> is required");
   if (!files || files.length === 0) throw new Error("redgreen: --files <path...> is required");
@@ -391,10 +568,18 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
   }
   const { commit: baseCommit, label: baseLabel } = resolveBase(repoRoot, base);
 
-  // A directory made here names this process in owner.json, so the
-  // clean-worktrees prune keeps it while the run that holds the snapshot is
-  // alive, however long its test takes.
-  const dir = snapshotDir ?? fs.mkdtempSync(path.join(os.tmpdir(), "redgreen-"));
+  const suite = suiteInvocation(test, top);
+  const head = suite && git(repoRoot, ["rev-parse", "HEAD"]).stdout.toString("utf8").trim();
+  const dir = snapshotDir ?? fs.mkdtempSync(path.join(worktreeTempDir(repoRoot), "redgreen-"));
+  const runHalf = half => {
+    if (!suite) return runTest(test, repoRoot);
+    try {
+      const receipt = authorSuiteReceipt(suite, top, head, dir, half);
+      return runTest(test, repoRoot, false, { suite, receipt });
+    } catch (error) {
+      return { exit: -1, output: "", tail: [], suiteEvidence: { reason: "unknown", error: error.message } };
+    }
+  };
   if (!snapshotDir) fs.writeFileSync(path.join(dir, "owner.json"), JSON.stringify({ pid: process.pid }) + "\n");
   const report = {
     ok: false,
@@ -408,9 +593,6 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
     problems: [],
   };
 
-  // 1. Snapshot the working tree. This is the fix, and it is taken here, in
-  //    the same process that will restore it, so it cannot go stale. Every
-  //    check that can refuse the request runs before the first write.
   const entries = [];
   const seen = new Set();
   for (const file of files) {
@@ -422,7 +604,6 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
     const rel = gitPath(repoRoot, file);
     if (rel.startsWith("..")) throw new Error(`redgreen: ${file} is outside the repository`);
     const bytes = fs.readFileSync(abs);
-    // Numbered so two paths that flatten to the same name cannot collide.
     const snapshotPath = path.join(dir, `${String(entries.length + 1).padStart(2, "0")}-${path.basename(rel)}`);
     fs.writeFileSync(snapshotPath, bytes);
     const baseBytes = baseContent(repoRoot, baseCommit, file);
@@ -451,11 +632,6 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
 
   const shaOnDisk = (abs) => (fs.existsSync(abs) ? sha256(fs.readFileSync(abs)) : null);
 
-  // The restore, written once and reached from every exit below. Each entry
-  // is handled on its own so one file that cannot be read or written cannot
-  // stop the others coming back. A file that changed while reverted is never
-  // overwritten (see step 4); a file the revert never reached is the fix
-  // already and is only checked.
   let restored = false;
   const restore = () => {
     if (restored) return;
@@ -465,8 +641,6 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
         if (e.reverted) {
           const nowSha = shaOnDisk(e.abs);
           if (nowSha == null && e.baseSha != null) {
-            // Deleted while reverted. Nothing of anyone's is in the file to
-            // lose, so it is recreated from the snapshot and noted.
             report.problems.push(
               `${e.path} was deleted while it was reverted (by the test run or something alongside it). Recreated from the snapshot; check that whatever deleted it was not meant to.`,
             );
@@ -487,7 +661,6 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
         } else {
           e.restored = true;
         }
-        // Proven from disk, not from the buffer just written.
         e.matches = shaOnDisk(e.abs) === e.snapshotSha;
         log(`restore ${e.path}  ${e.matches ? "matches snapshot" : "HASH MISMATCH"}`);
         if (!e.matches) {
@@ -506,11 +679,6 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
       }
     }
   };
-  // The test child runs under spawnSync, so a Ctrl+C reaches the child first,
-  // spawnSync returns, and the `finally` below restores before any handler can
-  // run. These handlers cover a signal that arrives outside the test run; a
-  // hard kill (TerminateProcess) runs neither, which is why the snapshot
-  // directory is logged before the first revert.
   const onSignal = (sig) => {
     console.error(`redgreen: ${sig} received while the tree was reverted; restoring from ${dir}`);
     try {
@@ -523,8 +691,6 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
   process.on("SIGTERM", onSignal);
 
   try {
-    // 2. Revert to base. A file that cannot be reverted is a problem, and the
-    //    red run is not attempted on a half-reverted tree.
     let revertFailed = false;
     for (const e of entries) {
       try {
@@ -544,30 +710,31 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
     }
 
     if (!revertFailed) {
-      // 3. Red run.
       log(`red     ${test}`);
-      const red = runTest(test, repoRoot);
+      const red = runHalf("red");
       const removed = entries.filter((e) => e.baseBytes == null).map((e) => e.path);
-      const redReason = red.exit === 0 ? null : classifyRedFailure(red.output, { removed, launchError: red.launchError, exit: red.exit, posixShell: red.posixShell });
+      const redPassed = suite ? red.suiteEvidence.reason === "passed" : red.exit === 0;
+      const redReason = redPassed ? null : red.suiteEvidence?.reason ?? classifyRedFailure(red.output, { removed, launchError: red.launchError, exit: red.exit, posixShell: red.posixShell, stderr: red.stderr });
       report.red = {
         exit: red.exit,
         launchError: red.launchError,
         signal: red.signal,
         posixShell: red.posixShell,
-        outcome: red.exit === 0 ? "passed" : redReason === "notrun" ? "not run" : "failed",
+        outcome: redPassed ? "passed" : redReason === "notrun" ? "not run" : "failed",
         reason: redReason,
+        suiteEvidence: red.suiteEvidence,
         tail: red.tail,
         ...failureEvidence(red.output, path.join(dir, "red.log")),
         summary: parseVitestSummary(red.output),
       };
       if (report.red.logError) report.problems.push(`The red output could not be saved: ${report.red.logError}. The exit status and excerpts remain in this report.`);
-      if (red.exit === 0) {
+      if (redPassed) {
         report.problems.push(
           `The test passed against ${baseLabel}. It pins nothing: either it does not assert the ticket's behaviour, or the files listed are not where the fix lives.`,
         );
       } else if (redReason === "notrun") {
         report.problems.push(
-          `The red run never started (${notRunLine(red.output)}), so it says nothing about the defect. Wait for the other run to finish and run redgreen again.`,
+          `The red run never started (${red.suiteEvidence?.receiptPath ?? notRunLine(red.output, red.exit)}), so it says nothing about the defect. Wait for the other run to finish and run redgreen again.`,
         );
       } else if (redReason === "shell") {
         report.problems.push(
@@ -591,7 +758,9 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
         );
       } else if (redReason === "unknown") {
         report.problems.push(
-          red.launchError
+          red.suiteEvidence
+            ? `The exact suite invocation supplied no conclusive red result: ${red.suiteEvidence.error ?? red.suiteEvidence.receiptPath}.`
+            : red.launchError
             ? `The test could not complete (execution error ${red.launchError}). Inspect the invocation and environment; this is not regression proof.`
             : red.posixShell && (red.exit === 126 || red.exit === 127)
             ? `The test exited ${red.exit} through a recognized POSIX shell. That status is reserved for execution failure, but a test program can choose it too. Assertion output alone cannot establish its origin: inspect the full invocation and explain the actual failure in the PR. The same status under cmd does not have this shell meaning.`
@@ -599,22 +768,11 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
             ? `The test exited ${red.exit} on the base with no output at all, so there is nothing to show the failure was the ticket's. Use a test invocation that prints its assertion.`
             : `The test exited ${red.exit} on the base, but its output is unrecognized or mixes assertion and shell diagnostics whose origin cannot be inferred. Read the full run yourself: if it is the ticket's assertion, explain the evidence in the PR; a broken command chain, config error or truncated run proves nothing.`,
         );
-      } else if (redReason === "assertion" && report.red.summary == null && looksLikeVitestRun(test, red.output)) {
-        // Only when the command names vitest or the output carries vitest's
-        // own run banner: a plain Node or other test runner has no Test
-        // Files / Tests summary to begin with, and that is expected, not a
-        // parsing failure. This still cannot tell a real vitest run that
-        // printed neither shape (a reporter or version this parser does not
-        // know) from a command that merely mentions "vitest" in a path or a
-        // comment without running it; either way the missing summary is
-        // worth a look.
+      } else if (!suite && redReason === "assertion" && report.red.summary == null && looksLikeVitestRun(test, red.output)) {
         report.problems.push(
           `The test command names vitest, or the output shows vitest's own run banner, and it failed on the base with what reads as a real assertion, but no \`Test Files\`/\`Tests\` summary line could be parsed from the output. Read red.failures${report.red.logPath ? " and the log at red.logPath" : " (the raw log could not be saved)"} for the failure and quote it directly in the PR.`,
         );
-      } else if (redReason === "assertion" && report.red.summary != null && VITEST_NO_TESTS_RE.test(report.red.summary)) {
-        // A red that collected nothing asserted nothing. The exit code and
-        // the FAIL token still read as an assertion, so only the summary
-        // says the run proves nothing about the defect.
+      } else if (!suite && redReason === "assertion" && report.red.summary != null && VITEST_NO_TESTS_RE.test(report.red.summary)) {
         report.problems.push(
           `The red run's summary reports that no test ran (${report.red.summary}): every test file failed to collect on the base, so nothing was asserted and the red proves nothing about the defect. A revert that breaks an import the test file needs is the usual cause; simulate the old behaviour in place instead (see the write-regression-test skill).`,
         );
@@ -623,11 +781,6 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
   } catch (err) {
     report.problems.push(`redgreen stopped early: ${String(err.message || err)}. The tree was restored as far as the report below says.`);
   } finally {
-    // 4 + 5. Check nothing wrote to the reverted files, restore, hash-check.
-    //    The snapshot is the fix as it was at the start of this call; a file
-    //    that changed during the red run holds work the snapshot lacks, and
-    //    overwriting it is exactly the stale-restore failure this exists to
-    //    prevent.
     try {
       restore();
     } finally {
@@ -638,22 +791,29 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
 
   const treeIntact = entries.every((e) => e.restored && e.matches);
 
-  // 6. Green run, only on a tree that is provably the fix again, and only when
-  //    the red run happened.
   if (treeIntact && report.red) {
     try {
       log(`green   ${test}`);
-      const green = runTest(test, repoRoot);
+      const green = runHalf("green");
+      const greenReason = green.suiteEvidence?.reason;
       report.green = {
         exit: green.exit,
-        outcome: green.exit === 0 ? "passed" : notStarted(green.output) ? "not run" : "failed",
+        outcome: suite ? (greenReason === "passed" ? "passed" : greenReason === "notrun" ? "not run" : "failed")
+          : green.exit === 0 ? "passed" : notStarted(green.output, green.exit) ? "not run" : "failed",
+        suiteEvidence: green.suiteEvidence,
         tail: green.tail,
         ...failureEvidence(green.output, path.join(dir, "green.log")),
         summary: parseVitestSummary(green.output),
       };
       if (report.green.logError) report.problems.push(`The green output could not be saved: ${report.green.logError}. The exit status and excerpts remain in this report.`);
       if (report.green.outcome === "not run") {
-        report.problems.push(`The green run never started (${notRunLine(green.output)}), so it says nothing about the fix. Wait for the other run to finish and run redgreen again.`);
+        report.problems.push(`The green run never started (${green.suiteEvidence?.receiptPath ?? notRunLine(green.output, green.exit)}), so it says nothing about the fix. Wait for the other run to finish and run redgreen again.`);
+      } else if (suite && greenReason !== "passed") {
+        report.problems.push(`The suite did not prove a passing green: ${green.suiteEvidence.error ?? greenReason}. Read green.suiteEvidence and green.logPath.`);
+      } else if (green.exit !== 0 && report.green.summary == null && !hasAssertionEvidence(green.output.replace(ANSI_ESCAPE_RE, ""))) {
+        report.problems.push(
+          `The green run produced no test result (exit ${green.exit}, no \`Test Files\`/\`Tests\` summary and no assertion failure in the output), so it says nothing about the fix. Read green.tail and the log at green.logPath, then run redgreen again.`,
+        );
       } else if (green.exit !== 0) {
         report.problems.push("The test failed against the fix. The restore is verified by hash, so this is the fix itself, not a stale copy.");
       }
@@ -675,7 +835,6 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
   return report;
 }
 
-/** Parse `redgreen --test <cmd> --files <a> [<b>...] [--base <rev>]`. Every flag needs a value. */
 export function parseRedGreenArgs(args) {
   const opts = { test: undefined, files: [], base: "HEAD" };
   const value = (flag, i) => {

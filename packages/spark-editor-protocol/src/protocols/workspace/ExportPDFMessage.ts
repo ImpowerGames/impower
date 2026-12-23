@@ -12,8 +12,14 @@ export interface ExportPDFParams {
     bolditalic: ArrayBuffer;
     [name: string]: ArrayBuffer;
   };
+  fallbackFonts?: { script?: string; normal: ArrayBuffer; bold?: ArrayBuffer }[];
   config?: ScreenplayConfig;
   workDoneToken?: string;
+}
+
+export interface ExportPDFResult {
+  pdf: ArrayBuffer;
+  unprintable: string[];
 }
 
 export class ExportPDFMessage {
@@ -21,6 +27,6 @@ export class ExportPDFMessage {
   static readonly type = new MessageProtocolRequestType<
     ExportPDFMethod,
     ExportPDFParams,
-    ArrayBuffer
+    ExportPDFResult
   >(ExportPDFMessage.method);
 }

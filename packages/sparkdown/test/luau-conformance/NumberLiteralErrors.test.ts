@@ -1,0 +1,103 @@
+import { describe, expect, test } from "vitest";
+import {
+  diagnose,
+  diagnoseDetailed,
+  diagnoseInFunction,
+} from "./diagnosticTestHarness";
+
+// Luau: parse_numbers_error
+describe("malformed numbers", () => {
+  const expected = "Malformed number";
+
+  test.each([
+    ["return 0b123", "return 0b123"],
+    ["return 0b0b1", "return 0b0b1"],
+    ["return 123x", "return 123x"],
+    ["return 0xg", "return 0xg"],
+    ["return 0x0x123", "return 0x0x123"],
+    [
+      "return 0xffffffffffffffffffffllllllg",
+      "return 0xffffffffffffffffffffllllllg",
+    ],
+    [
+      "return 0x0xffffffffffffffffffffffffffff",
+      "return 0x0xffffffffffffffffffffffffffff",
+    ],
+  ])("%s", (_label, source) => {
+    expect(diagnoseInFunction(source)).toContain(expected);
+  });
+
+  test("a number running into `..` is malformed", () => {
+    expect(diagnoseInFunction("return 1..2")).toContain(expected);
+    expect(diagnoseInFunction("return 1 .. 2")).toEqual([]);
+  });
+});
+
+// Luau: number_literals
+describe("well-formed numbers are not flagged", () => {
+  test.each([
+    ["1", "return 1"],
+    ["1.5", "return 1.5"],
+    [".5", "return .5"],
+    ["12_34_56", "return 12_34_56"],
+    ["0x1234", "return 0x1234"],
+    ["0b010101", "return 0b010101"],
+    ["1e10", "return 1e10"],
+    ["1.5e-3", "return 1.5e-3"],
+    ["number then operator", "return 1+2"],
+    ["number then method call", "return (1):type()"],
+  ])("%s", (_label, source) => {
+    expect(diagnoseInFunction(source)).toEqual([]);
+  });
+});
+
+describe("number contexts", () => {
+  test.each([
+    ["define field", "define my_thing {\n  version = 1.0.0\n}\n"],
+    ["define field with a unit", "define my_thing {\n  delay = 100ms\n}\n"],
+    ["config field", "define config.my_config {\n  version = 1.0.0\n}\n"],
+  ])("%s is a Luau expression", (_label, source) => {
+    expect(diagnose(source)).toContain("Malformed number");
+  });
+
+  test.each([
+    ["style field with a unit", "define style.my_style {\n  padding = \"8px\"\n}\n"],
+    ["theme field with a unit", "define theme.my_theme {\n  gap = \"1rem\"\n}\n"],
+    ["narrative text", "He ran 5k today, version 1.0.2, from 1..2.\n"],
+    ["inline text command control", "Hello <1.5x:there> friend.\n"],
+  ])("%s is not checked", (_label, source) => {
+    expect(diagnose(source)).not.toContain("Malformed number");
+  });
+
+  test("the reported range covers the whole run after the number", () => {
+    const run = "x".repeat(200);
+    const found = diagnoseDetailed(`function run()\nreturn 123${run}\nend\n`).find(
+      (d) => d.message === "Malformed number",
+    );
+    expect(found?.range).toEqual({
+      start: { line: 1, character: 7 },
+      end: { line: 1, character: 7 + 3 + run.length },
+    });
+  });
+});
+
+// Luau: parse_numbers_error
+describe.skip("integer literals (N/A: no integer literal type)", () => {
+  test.each([
+    ["return 0x0xABCi", "Malformed integer"],
+    ["return 0xABCMi", "Malformed integer"],
+    ["return 0b250i", "Malformed integer"],
+    ["return 0bbbbi", "Malformed integer"],
+    ["return 0b0b1i", "Malformed integer"],
+    ["return 123ii", "Malformed integer"],
+    ["return 0xABii", "Malformed integer"],
+    ["return 99999999999999999999i", "Integer overflow"],
+    ["return 0xFFFFFFFFFFFFFFFFFFi", "Integer overflow"],
+    [
+      "return 0b10000000000000000000000000000000000000000000000000000000000000000i",
+      "Integer overflow",
+    ],
+  ])("%s", (source, expected) => {
+    expect(diagnoseInFunction(source)).toContain(expected);
+  });
+});

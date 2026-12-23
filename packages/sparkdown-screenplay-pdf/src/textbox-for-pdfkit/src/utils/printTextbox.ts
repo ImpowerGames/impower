@@ -6,15 +6,7 @@ import { TextOptions } from "../types/TextOptions";
 import { wrapTextbox } from "./wrapTextbox";
 import { getFontAscent } from "./fontHandler";
 import { drawEmojiChunk, getEmojiProvider } from "../../../emoji/emojiText";
-
-// This is the main package of textbox-for-pdfkit. It is the main function
-// which prepares the data by calling all the subfunctions.
-// Also it handles the drawing of the text on the pdf, after it was prepared.
-
-// This is the only function which is needed in the end. It calls
-// every needed function step by step. Details what all functions
-// are doing can be found in the respective packages (where the functions
-// are defined)
+import { drawFaceSegments } from "../../../utils/fallbackFonts";
 
 export const printTextbox = (
   doc: PDFKit.PDFDocument,
@@ -29,9 +21,6 @@ export const printTextbox = (
   const lines = wrapTextbox(doc, text, width, textboxStyle);
   printLines(lines, width, posX, posY, textboxStyle, doc, height);
 };
-
-// This function takes the prepared Data and draws everything on the right
-// position of the PDF
 
 const printLines = (
   lines: FormattedLine[],
@@ -53,7 +42,6 @@ const printLines = (
     if (line.lineHeight != null) {
       currentHeight += line.lineHeight;
     }
-    // we'll not go over the provided height, if any
     if (maxHeight && currentHeight > maxHeight) {
       return;
     }
@@ -64,6 +52,7 @@ const printLines = (
     }
     let xPosition = getLineStartXPosition(line, width, posX);
     line.texts.forEach((textPart) => {
+      let drawnEnd = xPosition;
       if (textPart.font != null) {
         doc.font(textPart.font);
       }
@@ -89,24 +78,28 @@ const printLines = (
           String(baseline),
         );
       } else if (textPart.text != null) {
-        doc.text(textPart.text, xPosition, yPosition, {
-          link: textPart.link,
-          align: "left",
-          baseline: baseline as keyof PDFKit.Mixins.TextOptions["baseline"],
-          oblique: textPart.oblique,
-          underline: textPart.underline,
-          strike: textPart.strike,
-        });
+        const fontSize =
+          textPart.fontSize ??
+          (doc as unknown as { _fontSize?: number })._fontSize ??
+          12;
+        drawnEnd = drawFaceSegments(
+          doc,
+          textPart.text,
+          xPosition,
+          yPosition,
+          textPart.font,
+          textPart,
+          baseline,
+          fontSize,
+        );
       }
       if (textPart.width != null) {
-        xPosition += textPart.width;
+        xPosition = Math.max(xPosition + textPart.width, drawnEnd);
       }
     });
   });
 };
 
-// This function handles the setting of the line start X-position
-// depending on its "align" attribute
 function getLineStartXPosition(
   line: FormattedLine,
   width: number,

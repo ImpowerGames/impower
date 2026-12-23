@@ -1,46 +1,29 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
-import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
+import type { SimulationError } from "@impower/sparkdown/src/route";
 
 export type PlayMethod = typeof PlayMessage.method;
 
 export interface PlayParams {
-  /** The program to play, by `programIdentity`: the runnable one the page
-   *  holds the summary of. */
   program: string;
-  /** Where PLAY starts, if anywhere but the top. */
   startFrom?: { file: string; line: number };
-  /** The run replaces one that an edit restarted. */
   restarted?: boolean;
-  /** The choices and conditions a route search favors, by path. */
-  simulationOptions?: Record<
-    string,
-    {
-      favoredConditions?: (boolean | undefined)[];
-      favoredChoices?: (number | undefined)[];
-    }
-  >;
+  save?: string;
 }
 
 export interface PlayResult {
-  /** A game is built for the program, or the worker no longer holds it. */
   built: boolean;
-  /** The program holds compiled story content to run. */
   compiled?: boolean;
-  /** The run the game belongs to, which the requests that connect, start
-   *  and stop it name. */
   run?: number;
-  /** The runtime errors and warnings the route to the start point raised,
-   *  which begin PLAY's run. */
   errors?: SimulationError[];
+  refusal?: string;
 }
 
-/**
- * Build PLAY's game in the worker, beside the game that previews: its own
- * story from the program the page names, put at the start point along the
- * route the worker replayed there. The game runs once the page has connected
- * to it (`player/connectPlay`) and asks it to (`player/startPlay`).
- */
+export const NO_BEAT_REFUSAL = "This line shows no beat to play.";
+
+export const OUTSIDE_EVERY_SCENE_REFUSAL =
+  "This line is outside every scene. Put the cursor in a scene to play from there.";
+
 export class PlayMessage {
   static readonly method = "player/play";
   static readonly type = new MessageProtocolRequestType<

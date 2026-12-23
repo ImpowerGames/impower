@@ -8,101 +8,83 @@
 import type { GrammarToken,ParserAction } from "../../core";
 import { type TokenizerResume } from "../../grammar/classes/ResumableTokenizer";
 
+import { type IReusedRecords } from "../types/IReusedRecords";
 import { type ITreeBuffer } from "../types/ITreeBuffer";
 import { CompileStack } from "./CompileStack";
 import { FlatBufferCursor } from "./FlatBufferCursor";
 
-/**
- * Sets the initial array size for chunks, and how much to grow a chunk's
- * array if it's full.
- */
-export const CHUNK_ARRAY_INTERVAL = 1024;
+export const CHUNK_ARRAY_INITIAL_LENGTH = 32;
 
-/**
- * Tree buffers must be under this limit so children indexes can fit inside 16-bit typed array slots
- */
-export const TREE_BUFFER_LENGTH_LIMIT = 2 ** 16; // (65536)
+const EMPTY_COMPILED = new Int32Array(0);
 
-/**
- * A syntactic chunk of a parsed document. The full syntax tree can be
- * constructed by stringing these chunks together in a list. They can also
- * be used to restart a parse from the chunk's starting position.
- */
+export const TREE_BUFFER_LENGTH_LIMIT = 2 ** 16;
+
+export interface ChunkResume {
+  readonly stack: TokenizerResume["stack"];
+  readonly frames: TokenizerResume["frames"];
+  openedAt: number[];
+}
+
+export interface ChunkRun {
+  members: readonly Chunk[];
+  versions: Int32Array;
+  reused: IReusedRecords;
+}
+
+export class Shift {
+  delta = 0;
+}
+
+export const UNSHIFTED: Readonly<Shift> = Object.freeze(new Shift());
+
 export class Chunk {
-  /** The starting document position of the chunk. */
-  declare from: number;
+  declare start: number;
 
-  /** The ending document position of the chunk. */
-  declare to: number;
+  shift: Readonly<Shift> = UNSHIFTED;
 
-  /** The document length of the chunk. */
   length = 0;
 
-  compiled = new Int32Array(CHUNK_ARRAY_INTERVAL);
+  compiled = EMPTY_COMPILED;
 
   stack: CompileStack = new CompileStack();
 
-  /** The node(s) that are currently open. */
-  scopes?: ParserAction;
+  scopes?: ParserAction = undefined;
 
-  /** The number of nodes in this chunk */
   nodeCount: number = 0;
 
-  /**
-   * {@link ITreeBuffer} version of this chunk.
-   * If `null`, the tree will not be available, ever, due to the shape of the chunk.
-   */
-  treeBuffer?: ITreeBuffer | null;
+  treeBuffer?: ITreeBuffer | null = undefined;
 
-  /** The number of nodes emitted by the compiler so far */
   compilerNodeCount: number = 0;
 
-  /** The number of reused tree buffers emitted by the compiler so far */
   compilerReusedCount: number = 0;
 
-  /** The max tree buffer length emitted by the compiler so far */
   compilerMaxTreeBufferLength: number = 0;
 
   isSplitPoint: boolean;
 
-  /**
-   * True when this chunk began with no open scopes. Chunks minted at a
-   * line boundary inside open scopes (see {@link inheritFrom}) start
-   * impure; they are valid RESTART points (via their {@link resume}
-   * snapshot) but must not be spliced in as reused-ahead chunks — their
-   * baked child counts assume the exact token stream that preceded them.
-   */
   startsPure = true;
 
-  /**
-   * Tokenizer state needed to restart a parse at this chunk's `from`.
-   * Only present on split-point chunks minted inside open scopes.
-   */
-  resume?: TokenizerResume;
+  resume?: ChunkResume = undefined;
 
-  /**
-   * The inherited open frames this chunk was seeded with, recorded at mint
-   * time (the live `stack` mutates as tokens arrive). `children` are the
-   * accumulated child counts at entry — the baseline a mid-scope splice
-   * diffs against to fix up baked close sizes; `absPositions` are the
-   * document-absolute open positions.
-   */
-  entrySeeds?: { ids: number[]; children: number[]; absPositions: number[] };
+  entrySeeds?: { ids: readonly number[]; children: number[] } = undefined;
 
-  /**
-   * Compiled-buffer offsets of nodes that CLOSED an inherited frame, with
-   * the seed index they closed — the records a mid-scope splice must patch
-   * (their baked size/position assume the old preceding token stream).
-   */
-  inheritedCloseRecords?: { seedIndex: number; offset: number }[];
+  inheritedCloseRecords?: { seedIndex: number; offset: number }[] = undefined;
 
-  /**
-   * True when the tokenizer state entering this chunk (its {@link resume})
-   * fully accounts for the inherited chunk-level stack ({@link entrySeeds})
-   * — i.e. the boundary added no retroactive close markers to the token
-   * before it. Only such boundaries can be spliced into mid-scope.
-   */
   spliceSafe = false;
+
+  version = 0;
+
+  contentVersion = 0;
+
+  run?: ChunkRun = undefined;
+
+  get from() {
+    return this.start + this.shift.delta;
+  }
+
+  get to() {
+    return this.start + this.shift.delta + this.length;
+  }
 
   get endsPure() {
     return !this.scopes || this.scopes.length === 0;
@@ -112,89 +94,66 @@ export class Chunk {
     return this.nodeCount * 4;
   }
 
-  /**
-   * @param from - The starting position.
-   * @param inherits - The scopes at the starting position.
-   */
   constructor(from: number, isSplitPoint: boolean = false) {
-    this.from = from;
-    this.to = from;
+    this.start = from;
     this.isSplitPoint = isSplitPoint;
   }
 
-  /**
-   * Offsets the chunk's starting position.
-   *
-   * @param offset - The offset to add to the chunk's starting position.
-   */
-  offset(offset: number) {
-    this.from += offset;
-    this.to = this.from + this.length;
-    // Resume/seed positions are document-absolute — keep them in the same
-    // coordinate space as the chunk when it slides.
-    if (this.resume) {
-      for (const f of this.resume.frames) {
-        f.openedAtAbs += offset;
-      }
-    }
-    if (this.entrySeeds) {
-      for (let i = 0; i < this.entrySeeds.absPositions.length; i++) {
-        this.entrySeeds.absPositions[i]! += offset;
-      }
-    }
+  rebase(shift: Readonly<Shift>) {
+    this.start += this.shift.delta - shift.delta;
+    this.shift = shift;
   }
 
-  /**
-   * Seeds this chunk's compile stack from the previous chunk's residual
-   * open frames so that a scope opened in an earlier chunk can be closed
-   * here with a correct span AND a correct child count (the "inherit
-   * scopes + accumulate counts" fix proven in crossChunkAssemblySpike):
-   * the open position is carried ABSOLUTE (stored relative to this chunk,
-   * possibly negative — the Uint32Array wraps it and the Int32Array
-   * compile buffer unwraps it on emit), and the child count carries the
-   * running total instead of restarting at zero.
-   */
+  attachResume(resume: TokenizerResume) {
+    const openedAt = new Array<number>(resume.openedAtAbs.length);
+    for (let i = 0; i < openedAt.length; i++) {
+      openedAt[i] = resume.openedAtAbs[i]! - this.from;
+    }
+    this.resume = { stack: resume.stack, frames: resume.frames, openedAt };
+  }
+
+  absoluteResume(): TokenizerResume | undefined {
+    const resume = this.resume;
+    if (!resume) {
+      return undefined;
+    }
+    const openedAtAbs = new Array<number>(resume.openedAt.length);
+    for (let i = 0; i < openedAtAbs.length; i++) {
+      openedAtAbs[i] = resume.openedAt[i]! + this.from;
+    }
+    return { stack: resume.stack, frames: resume.frames, openedAtAbs };
+  }
+
   inheritFrom(prev: Chunk) {
     this.startsPure = false;
-    const ids: number[] = [];
-    const children: number[] = [];
-    const absPositions: number[] = [];
-    for (let i = 0; i < prev.stack.length; i++) {
-      // `| 0` unwraps a possibly-wrapped negative stored by an earlier
-      // inherit before rebasing to this chunk's coordinates.
-      const prevRelative = prev.stack.positions[i]! | 0;
-      const abs = prev.from + prevRelative;
-      this.stack.push(prev.stack.ids[i]!, abs - this.from, prev.stack.children[i]!);
-      ids.push(prev.stack.ids[i]!);
-      children.push(prev.stack.children[i]!);
-      absPositions.push(abs);
+    const stack = prev.stack;
+    const length = stack.length;
+    const children = new Array<number>(length);
+    for (let i = 0; i < length; i++) {
+      const abs = prev.from + stack.position(i);
+      this.stack.push(stack.id(i), abs - this.from, stack.childCount(i));
+      children[i] = stack.childCount(i);
     }
-    this.entrySeeds = { ids, children, absPositions };
+    this.entrySeeds = { ids: seedIds(stack, prev.entrySeeds?.ids), children };
     if (prev.scopes && prev.scopes.length > 0) {
       this.scopes = prev.scopes.slice();
     }
   }
 
-  /**
-   * Adds a new token to the chunk.
-   *
-   * @param id - The token ID.
-   * @param from - The starting position of the token.
-   * @param to - The ending position of the token.
-   */
   add(token: GrammarToken) {
     let [id, from, to, open, close] = token;
 
     this.treeBuffer = undefined;
+    this.version++;
+    this.contentVersion++;
 
-    if (to > this.to) {
-      this.to = to;
-      this.length = to - this.from;
+    const chunkFrom = this.from;
+    if (to - chunkFrom > this.length) {
+      this.length = to - chunkFrom;
     }
 
-    // make token relative to chunk position
-    from -= this.from;
-    to -= this.from;
+    from -= chunkFrom;
+    to -= chunkFrom;
 
     if (open) {
       for (const o of open) {
@@ -205,7 +164,6 @@ export class Chunk {
     }
 
     if (id != null) {
-      // Full node that doesn't contain any children
       this.emitNode(id, from, to, 4);
     }
 
@@ -219,20 +177,13 @@ export class Chunk {
         }
         const idx = this.stack.last(c);
         if (idx !== null) {
-          // Record closes of INHERITED frames: their emitted size/position
-          // bake in the token stream that preceded this chunk, which a
-          // mid-scope splice replaces and must patch (see Compiler).
           if (this.entrySeeds && idx < this.entrySeeds.ids.length) {
             (this.inheritedCloseRecords ??= []).push({
               seedIndex: idx,
               offset: this.nodeCount * 4,
             });
           }
-          // cut off anything past the closing element
-          // i.e. inside nodes won't persist outside their parent if they
-          // never closed before their parent did
           this.stack.close(idx);
-          // finally pop the node
           const s = this.stack.pop()!;
           const node = s[0]!;
           const pos = s[1]!;
@@ -252,13 +203,6 @@ export class Chunk {
     );
   }
 
-  /**
-   * Tries to convert this chunk into a {@link Tree}. If that isn't
-   * possible, this function will return `null` and cache the result. The
-   * cache is invalidated if the chunk changes.
-   *
-   * @param nodes - The language node set to use when creating the tree.
-   */
   tryForTreeBuffer() {
     if (!this.canConvertToTreeBuffer()) {
       this.treeBuffer = null;
@@ -272,9 +216,6 @@ export class Chunk {
     const treeBufferLength = this.nodeCount * 4;
     const cursor = new FlatBufferCursor(this.compiled, treeBufferLength);
     const treeBuffer = new Uint16Array(treeBufferLength);
-    // Unlike compiled buffers (which are stored in suffix order, children before parents),
-    // TreeBuffers must be stored in prefix order (parents before children)
-    // So we must traverse the compiled buffer and copy the nodes to a new buffer in prefix order
     this.copyToTreeBuffer(cursor, 0, treeBuffer, treeBufferLength);
 
     this.treeBuffer = {
@@ -288,10 +229,11 @@ export class Chunk {
   private emitNode(type: number, from: number, to: number, children: number) {
     const idx = this.nodeCount * 4;
 
-    // we may need to resize the array
     if (idx + 4 > this.compiled.length) {
       const old = this.compiled;
-      this.compiled = new Int32Array(old.length + CHUNK_ARRAY_INTERVAL);
+      this.compiled = new Int32Array(
+        Math.max(CHUNK_ARRAY_INITIAL_LENGTH, old.length * 2),
+      );
       this.compiled.set(old);
     }
 
@@ -309,21 +251,56 @@ export class Chunk {
     buffer: Uint16Array,
     index: number,
   ): number {
-    let { id, start, end, size } = cursor;
-    cursor.next();
-    if (size >= 0) {
-      let startIndex = index;
+    const open: number[] = [];
+    for (;;) {
+      const { id, start, end, size } = cursor;
+      cursor.next();
       if (size > 4) {
-        let endPos = cursor.pos - (size - 4);
-        while (cursor.pos > endPos) {
-          index = this.copyToTreeBuffer(cursor, bufferStart, buffer, index);
-        }
+        open.push(id, start, end, index, cursor.pos - (size - 4));
+        continue;
       }
-      buffer[--index] = startIndex;
-      buffer[--index] = end - bufferStart;
-      buffer[--index] = start - bufferStart;
-      buffer[--index] = id;
+      if (size >= 0) {
+        const startIndex = index;
+        buffer[--index] = startIndex;
+        buffer[--index] = end - bufferStart;
+        buffer[--index] = start - bufferStart;
+        buffer[--index] = id;
+      }
+      while (open.length > 0 && cursor.pos <= open[open.length - 1]!) {
+        open.pop();
+        const startIndex = open.pop()!;
+        const openEnd = open.pop()!;
+        const openStart = open.pop()!;
+        const openId = open.pop()!;
+        buffer[--index] = startIndex;
+        buffer[--index] = openEnd - bufferStart;
+        buffer[--index] = openStart - bufferStart;
+        buffer[--index] = openId;
+      }
+      if (open.length === 0) {
+        return index;
+      }
     }
-    return index;
   }
+}
+
+function seedIds(stack: CompileStack, previous?: readonly number[]): readonly number[] {
+  const length = stack.length;
+  if (previous && previous.length === length) {
+    let same = true;
+    for (let i = 0; i < length; i++) {
+      if (previous[i] !== stack.id(i)) {
+        same = false;
+        break;
+      }
+    }
+    if (same) {
+      return previous;
+    }
+  }
+  const ids = new Array<number>(length);
+  for (let i = 0; i < length; i++) {
+    ids[i] = stack.id(i);
+  }
+  return ids;
 }

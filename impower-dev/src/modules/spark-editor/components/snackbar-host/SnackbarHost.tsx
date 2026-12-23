@@ -1,59 +1,79 @@
-import { Button } from "@impower/impower-ui/components";
+import { Toast, TOAST_TRANSITION_MS } from "@impower/impower-ui/components";
 import { useComputed } from "@preact/signals";
-import { createPortal } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
-import { useMountTransition } from "../../hooks/useMountTransition";
 import { dismissSnackbar, snackbar, type Snackbar } from "../../utils/snackbar";
 
-/**
- * Bottom-center transient toast (e.g. "Deleted X · Undo"), driven by the global
- * `snackbar` signal. Portaled to <body>; a polite live region so the message is
- * announced. The last value is held through the exit transition so the slide-out
- * still renders after the signal clears.
- */
+const PANE_SELECTOR = "[data-toast-pane]";
+
+const usePaneAnchor = (active: boolean) => {
+  useEffect(() => {
+    if (!active) {
+      return;
+    }
+    const root = document.documentElement;
+    let observed: Element | null = null;
+    const observer = new ResizeObserver(() => place());
+    const place = () => {
+      const pane = document.querySelector(PANE_SELECTOR);
+      if (pane !== observed) {
+        if (observed) {
+          observer.unobserve(observed);
+        }
+        observed = pane;
+        if (pane) {
+          observer.observe(pane);
+        }
+      }
+      const box = pane?.getBoundingClientRect();
+      if (!box || box.width === 0) {
+        root.style.removeProperty("--toast-left");
+        root.style.removeProperty("--toast-width");
+        return;
+      }
+      root.style.setProperty("--toast-left", `${box.left}px`);
+      root.style.setProperty("--toast-width", `${box.width}px`);
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("resize", place);
+      observer.disconnect();
+      root.style.removeProperty("--toast-left");
+      root.style.removeProperty("--toast-width");
+    };
+  }, [active]);
+};
+
 export default function SnackbarHost() {
   const current = useComputed(() => snackbar.value).value;
   const [shown, setShown] = useState<Snackbar | null>(current);
   useEffect(() => {
     if (current) {
       setShown(current);
+      return;
     }
+    const left = setTimeout(() => setShown(null), TOAST_TRANSITION_MS);
+    return () => clearTimeout(left);
   }, [current]);
-  const { mounted, visible } = useMountTransition(!!current, 200);
+  usePaneAnchor(!!shown);
 
-  if (!mounted || !shown || typeof document === "undefined") {
+  if (!shown) {
     return null;
   }
 
-  return createPortal(
-    <div
-      // Sits clear of the bottom nav + the Upload/Add FAB band (which the
-      // toast used to overlap). assertive (vs the header caption's polite) so
-      // this time-limited, actionable message is announced promptly.
-      class="pointer-events-none fixed inset-x-0 bottom-32 z-[60] flex justify-center px-4"
-      role="status"
-      aria-live="assertive"
-    >
-      <div
-        class={`pointer-events-auto flex max-w-[calc(100vw-2rem)] flex-row items-center gap-3 rounded-lg bg-popup px-4 py-3 text-sm text-foreground shadow-2xl ring-1 ring-foreground/10 transition-all duration-200 ease-out ${
-          visible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
-        }`}
-      >
-        <span class="min-w-0 truncate">{shown.message}</span>
-        {shown.actionLabel && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              shown.onAction?.();
-              dismissSnackbar();
-            }}
-            class="h-7 flex-none rounded px-2 text-sm font-medium text-primary hover:bg-primary/10"
-          >
-            {shown.actionLabel}
-          </Button>
-        )}
-      </div>
-    </div>,
-    document.body,
+  return (
+    <Toast
+      open={!!current}
+      message={shown.message}
+      actionLabel={shown.actionLabel}
+      onAction={() => {
+        if (snackbar.value !== shown) {
+          return;
+        }
+        shown.onAction?.();
+        dismissSnackbar(shown);
+      }}
+      onDismiss={() => dismissSnackbar(shown)}
+    />
   );
 }

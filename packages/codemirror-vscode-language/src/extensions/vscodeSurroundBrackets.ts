@@ -4,7 +4,6 @@ import {
   EditorSelection,
   EditorState,
   Extension,
-  Facet,
   MapMode,
   RangeSet,
   RangeValue,
@@ -14,38 +13,17 @@ import {
   Transaction,
   codePointAt,
   codePointSize,
-  combineConfig,
   fromCodePoint,
 } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import { type LanguageReader } from "@impower/textmate-grammar-tree/src/tree/utils/createLanguageReader";
 
-export interface VSCodeSurroundBracketsConfig {
-  surroundingPairs?: string[][];
-}
+import { VSCodeConfigDefinition } from "../types/VSCodeConfigDefinition";
+import { configOf, languageAt } from "../utils/languageAt";
 
-export const vscodeSurroundBracketsConfig = Facet.define<
-  VSCodeSurroundBracketsConfig,
-  Required<VSCodeSurroundBracketsConfig>
->({
-  combine(configs) {
-    return combineConfig(configs, {});
-  },
-});
-
-/// Configures bracket closing behavior for a syntax (via
-/// [language data](#state.EditorState.languageDataAt)) using the `"surroundBrackets"`
-/// identifier.
 export interface SurroundBracketConfig {
-  /// The opening brackets to surround. Defaults to `["(", "[", "{", "'",
-  /// '"']`. Brackets may be single characters or a triple of quotes
-  /// (as in `"''''"`).
   brackets?: string[];
-  /// Characters in front of which newly opened brackets are
-  /// automatically surrounded. Closing always happens in front of
-  /// whitespace. Defaults to `")]}:;>"`.
   before?: string;
-  /// When determining whether a given node may be a string, recognize
-  /// these prefixes before the opening quote.
   stringPrefixes?: string[];
 }
 
@@ -89,15 +67,38 @@ const bracketState = StateField.define<RangeSet<typeof surroundedBracket>>({
   },
 });
 
-/// Extension to enable bracket-closing behavior. When a surroundable
-/// bracket is typed, its closing bracket is immediately inserted
-/// after the cursor. When closing a bracket directly in front of a
-/// closing bracket inserted by the extension, the cursor moves over
-/// that bracket.
+const surroundBracketsOf = (
+  config: VSCodeConfigDefinition | undefined,
+): SurroundBracketConfig => {
+  const pairs = config?.surroundingPairs ?? [];
+  return {
+    brackets: pairs.map(([open]) => open!),
+    before: pairs.map(([, close]) => close!).join(""),
+  };
+};
+
 export function vscodeSurroundBrackets(
-  config: VSCodeSurroundBracketsConfig,
+  reader: LanguageReader,
+  documentLanguage: string,
+  configs: Readonly<Record<string, VSCodeConfigDefinition>>,
 ): Extension {
-  return [inputHandler, bracketState, vscodeSurroundBracketsConfig.of(config)];
+  return [
+    inputHandler,
+    bracketState,
+    EditorState.languageData.of((state, pos) => [
+      {
+        get surroundBrackets() {
+          return surroundBracketsOf(
+            configOf(
+              configs,
+              languageAt(reader, state, pos, documentLanguage),
+              documentLanguage,
+            ),
+          );
+        },
+      },
+    ]),
+  ];
 }
 
 const definedClosing = "()[]{}<>";
@@ -140,15 +141,6 @@ const inputHandler = EditorView.inputHandler.of((view, from, to, insert) => {
   return true;
 });
 
-/// Implements the extension's behavior on text insertion. If the
-/// given string counts as a bracket in the language around the
-/// selection, and replacing the selection with it requires custom
-/// behavior (inserting a closing version or skipping past a
-/// previously-surrounded bracket), this function returns a transaction
-/// representing that custom behavior. (You only need this if you want
-/// to programmatically insert brackets—the
-/// [`surroundBrackets`](#autocomplete.surroundBrackets) extension will
-/// take care of running this for user input.)
 export function insertBracket(
   state: EditorState,
   bracket: string,
@@ -242,8 +234,6 @@ function handleSurround(state: EditorState, _open: string, surround: string) {
       });
 }
 
-// Handles cases where the open and surround token are the same, and
-// possibly triple quotes (as in `"""abc"""`-style quoting).
 function handleSame(
   state: EditorState,
   token: string,

@@ -1,0 +1,3 @@
+scene start
+  You have {n} .. plural(n)|one=apple|other=apples .. in the basket.
+end

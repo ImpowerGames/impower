@@ -4,14 +4,20 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
-// Machine-wide ceiling on participating local reviewer processes.
-const reviewerSlotCount = 8;
+export const reviewerSlotCount = 8;
 
 export const machineSlotRoot = process.platform === "win32"
   ? path.join(process.env.ProgramData || "C:\\ProgramData", "Impower", "reviewer-slots")
   : "/var/tmp/impower-reviewer-slots";
 
-// null means confirmed absent; failures to inspect are unknown, never absence.
+export function windowsProcessIdentity(pid, lookup = `Get-Process -Id ${pid} -ErrorAction Stop`) {
+  const script = `$ErrorActionPreference='Stop'; try{$r='unknown'; for($i=0;$i -lt 5;$i++){$p=${lookup}; $s=$p.StartTime; if($null -ne $s){$r=$s.ToUniversalTime().Ticks.ToString(); break}; if($p.HasExited -eq $true){$r='absent'; break}; Start-Sleep -Milliseconds 50}; $r}catch{if($_.FullyQualifiedErrorId -like 'NoProcessFoundForGivenId*'){'absent'}else{throw}}`;
+  const value = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {encoding:"utf8",windowsHide:true}).trim();
+  if (value === "absent") return null;
+  if (!/^\d+$/.test(value)) throw new Error("Process start identity unavailable");
+  return {pid, start:value};
+}
+
 export function processIdentity(pid) {
   if (!Number.isSafeInteger(pid) || pid < 1) throw new Error("Invalid process ID");
   if (process.platform === "linux") {
@@ -25,13 +31,7 @@ export function processIdentity(pid) {
     if(!boot || !/^\d+$/.test(fields[19]??""))throw new Error("Process start identity unavailable");
     return { pid, start: boot + ":" + fields[19] };
   }
-  if (process.platform === "win32") {
-    const script = `$ErrorActionPreference='Stop'; try{$p=Get-Process -Id ${pid} -ErrorAction Stop; $p.StartTime.ToUniversalTime().Ticks.ToString()}catch{if($_.FullyQualifiedErrorId -like 'NoProcessFoundForGivenId*'){'absent'}else{throw}}`;
-    const value = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {encoding:"utf8",windowsHide:true}).trim();
-    if (value === "absent") return null;
-    if (!/^\d+$/.test(value)) throw new Error("Process start identity unavailable");
-    return {pid, start:value};
-  }
+  if (process.platform === "win32") return windowsProcessIdentity(pid);
   throw new Error("Reviewer slots require Windows or Linux process identity support");
 }
 const same = (a,b) => a && b && a.pid === b.pid && a.start === b.start;
@@ -66,7 +66,6 @@ export function reserveReviewerSlot(root = machineSlotRoot) {
 }
 
 export function releaseReviewerSlot(slot) {
-  // Only the process holding the child exit event can call this path.
   const record=snapshot(slot.file);
   if(!record)throw new Error(`Owned slot record is missing at ${slot.file}; ownership cannot be verified`);
   if(record.initial.token!==slot.token || !same(record.initial.owner,processIdentity(process.pid)))throw new Error("Slot ownership changed; preserve the reservation");

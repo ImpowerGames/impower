@@ -1,0 +1,265 @@
+{
+  "packages/spark-engine/src/game/core/classes/Coordinator.ts": {
+    "max-lines-per-function": 261,
+    "complexity": 46
+  },
+  "packages/spark-engine/src/game/core/classes/presenters/InteractiveFictionPresenter.ts": {
+    "complexity": 34
+  },
+  "packages/spark-engine/src/game/core/constructors/description_metadata.ts": {
+    "max-lines-per-function": 124
+  },
+  "packages/spark-engine/src/game/modules/audio/constructors/schema_synth.ts": {
+    "max-lines-per-function": 133
+  },
+  "packages/spark-engine/src/game/modules/audio/utils/convertMidiToToneSequences.ts": {
+    "max-lines-per-function": 140
+  },
+  "packages/spark-engine/src/game/modules/audio/utils/parseMidi.ts": {
+    "complexity": 28
+  },
+  "packages/spark-engine/src/game/modules/audio/utils/synthesizeSound.ts": {
+    "max-lines": 1579,
+    "max-lines-per-function": 524,
+    "complexity": 80,
+    "max-params": 15
+  },
+  "packages/spark-engine/src/game/modules/logic/utils/getRelativeSectionName.ts": {
+    "complexity": 51
+  },
+  "packages/spark-engine/src/game/modules/rhythm/utils/parseBeatmap.ts": {
+    "complexity": 28
+  },
+  "packages/spark-engine/src/game/modules/ui/classes/UIModule.ts": {
+    "max-lines": 12459,
+    "max-lines-per-function": 248,
+    "complexity": 95,
+    "max-params": 11
+  },
+  "packages/spark-engine/src/game/modules/ui/constructors/optional_style.ts": {
+    "max-lines-per-function": 127
+  },
+  "packages/spark-engine/src/game/modules/ui/constructors/schema_style.ts": {
+    "max-lines-per-function": 286
+  },
+  "packages/spark-engine/src/game/modules/ui/utils/lineAnimations.ts": {
+    "complexity": 29
+  },
+  "packages/spark-engine/src/game/modules/ui/utils/parseRichText.ts": {
+    "max-lines-per-function": 151
+  },
+  "packages/spark-engine/src/worker/installGameWorker.ts": {
+    "max-lines-per-function": 503,
+    "complexity": 36
+  },
+  "packages/spark-web-player/src/GamePlayerController.ts": {
+    "max-lines": 4269,
+    "max-lines-per-function": 225,
+    "complexity": 87
+  },
+  "packages/spark-web-player/src/SparkWebPlayer.tsx": {
+    "max-lines-per-function": 145
+  },
+  "packages/spark-web-player/src/app/assets/AssetCache.ts": {
+    "max-lines": 1370,
+    "max-lines-per-function": 108
+  },
+  "packages/spark-web-player/src/app/managers/AssetManager.ts": {
+    "complexity": 28
+  },
+  "packages/spark-web-player/src/app/managers/BatchPage.ts": {
+    "max-lines-per-function": 196,
+    "complexity": 92
+  },
+  "packages/spark-web-player/src/app/managers/DrawAhead.ts": {
+    "complexity": 29
+  },
+  "packages/spark-web-player/src/app/managers/UIManager.ts": {
+    "max-lines": 6675,
+    "max-lines-per-function": 470,
+    "complexity": 125,
+    "max-params": 9
+  },
+  "packages/spark-web-player/src/app/morph/MorphPlayback.ts": {
+    "max-lines": 5079,
+    "max-lines-per-function": 265,
+    "complexity": 67,
+    "max-params": 16
+  },
+  "packages/spark-web-player/src/app/morph/backgroundFit.ts": {
+    "complexity": 32
+  },
+  "packages/spark-web-player/src/app/morph/motionPose.ts": {
+    "complexity": 31
+  },
+  "packages/spark-web-player/src/app/morph/pictureLayers.ts": {
+    "complexity": 38
+  },
+  "packages/spark-web-player/src/app/plugins/path/utils/absolutizePath.ts": {
+    "max-lines-per-function": 122
+  },
+  "packages/spark-web-player/src/app/plugins/path/utils/interpolatePath.ts": {
+    "complexity": 26
+  },
+  "packages/spark-web-player/src/app/plugins/path/utils/normalizePath.ts": {
+    "max-lines-per-function": 146,
+    "max-params": 10
+  },
+  "packages/spark-web-player/src/app/plugins/svg/AnimatedSVGParser.ts": {
+    "max-lines-per-function": 176,
+    "complexity": 58
+  },
+  "packages/spark-web-player/src/app/utils/getEventData.ts": {
+    "max-lines-per-function": 214,
+    "complexity": 49
+  },
+  "packages/spark-web-player/src/components/PlayerBar/PlayerBar.tsx": {
+    "max-lines-per-function": 195,
+    "complexity": 57
+  },
+  "packages/spark-web-player/src/components/PlayerConsole/PlayerConsole.tsx": {
+    "max-lines-per-function": 110
+  },
+  "packages/spark-web-player/src/inspector/DefinitionPreviewController.ts": {
+    "complexity": 47
+  },
+  "packages/spark-web-player/src/inspector/RecordList.tsx": {
+    "max-lines-per-function": 108
+  },
+  "packages/spark-web-player/src/main/workers/installPlayerWorker.ts": {
+    "max-lines": 1189,
+    "max-lines-per-function": 1064,
+    "complexity": 28
+  },
+  "packages/spark-web-player/src/main/workers/installWorkspaceWorker.ts": {
+    "max-lines-per-function": 333
+  },
+  "packages/spark-web-player/src/main/workers/searchRouteTo.ts": {
+    "max-lines-per-function": 111
+  },
+  "packages/spark-web-player/src/route/RouteViews.tsx": {
+    "max-lines-per-function": 322,
+    "complexity": 42
+  },
+  "packages/spark-web-player/src/route/StartingValuesViews.tsx": {
+    "max-lines-per-function": 113
+  },
+  "packages/spark-web-player/src/synth/ArpeggioSteps.tsx": {
+    "max-lines-per-function": 132
+  },
+  "packages/spark-web-player/src/synth/HeldPlayButton.tsx": {
+    "max-lines-per-function": 124
+  },
+  "packages/spark-web-player/src/synth/SynthInspector.tsx": {
+    "max-lines-per-function": 320,
+    "complexity": 34
+  },
+  "packages/spark-web-player/src/synth/SynthPreviewController.ts": {
+    "complexity": 29
+  },
+  "packages/spark-web-player/src/synth/SynthTracks.tsx": {
+    "max-lines-per-function": 142
+  },
+  "packages/spark-web-player/src/synth/TryNote.tsx": {
+    "max-lines-per-function": 194
+  },
+  "packages/spark-web-player/src/synth/rollSynth.ts": {
+    "complexity": 26
+  },
+  "packages/spark-web-player/src/synth/synthParameterPlot.ts": {
+    "max-lines-per-function": 111
+  },
+  "packages/sparkdown/src/attributes/vocabulary.ts": {
+    "complexity": 29
+  },
+  "packages/sparkdown/src/display/storyParts.ts": {
+    "complexity": 28
+  },
+  "packages/sparkdown/src/morph/affine.ts": {
+    "complexity": 27
+  },
+  "packages/sparkdown/src/morph/bake.ts": {
+    "max-lines": 2037,
+    "max-lines-per-function": 1651,
+    "complexity": 345
+  },
+  "packages/sparkdown/src/morph/contour.ts": {
+    "max-lines-per-function": 140,
+    "complexity": 28
+  },
+  "packages/sparkdown/src/morph/gradient.ts": {
+    "complexity": 43
+  },
+  "packages/sparkdown/src/morph/look.ts": {
+    "max-lines-per-function": 128,
+    "complexity": 31
+  },
+  "packages/sparkdown/src/morph/motion.ts": {
+    "complexity": 26
+  },
+  "packages/sparkdown/src/morph/recipe.ts": {
+    "complexity": 65
+  },
+  "packages/sparkdown/src/morph/render.ts": {
+    "max-lines-per-function": 198,
+    "complexity": 100
+  },
+  "packages/sparkdown/src/morph/sliceSvgMarkup.ts": {
+    "max-lines-per-function": 256,
+    "complexity": 72,
+    "max-params": 8
+  },
+  "packages/sparkdown/src/program/BinaryProgramWriter.ts": {
+    "max-lines": 1587,
+    "complexity": 55
+  },
+  "packages/sparkdown/src/program/ChunkStore.ts": {
+    "max-lines": 3808,
+    "max-lines-per-function": 590,
+    "complexity": 71,
+    "max-params": 8
+  },
+  "packages/sparkdown/src/program/ProgramResolver.ts": {
+    "max-lines": 2144,
+    "max-lines-per-function": 334,
+    "complexity": 85
+  },
+  "packages/sparkdown/src/program/ProgramRoot.ts": {
+    "max-lines": 1137,
+    "complexity": 28
+  },
+  "packages/sparkdown/src/program/loadProgram.ts": {
+    "max-lines": 1053
+  },
+  "packages/sparkdown/src/program/packProgram.ts": {
+    "complexity": 26
+  },
+  "packages/sparkdown/src/program/programFlows.ts": {
+    "max-lines": 1093,
+    "max-lines-per-function": 340,
+    "complexity": 41
+  },
+  "packages/sparkdown/src/program/programSceneAssets.ts": {
+    "max-lines-per-function": 254,
+    "complexity": 33
+  },
+  "packages/sparkdown/src/program/stdlib/LuaPatterns.ts": {
+    "max-lines-per-function": 148,
+    "complexity": 36
+  },
+  "packages/sparkdown/src/txml/txml.ts": {
+    "max-lines-per-function": 257,
+    "complexity": 32
+  },
+  "packages/sparkdown/src/worker/installSparkdownWorker.ts": {
+    "max-lines-per-function": 125
+  },
+  "packages/sparkdown/src/workspace/classes/SparkdownWorkspace.ts": {
+    "max-lines": 1639,
+    "max-lines-per-function": 135,
+    "complexity": 44
+  },
+  "packages/sparkdown/src/workspace/utils/imageSize.ts": {
+    "complexity": 26
+  }
+}

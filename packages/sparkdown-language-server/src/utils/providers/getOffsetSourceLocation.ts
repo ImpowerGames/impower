@@ -1,65 +1,100 @@
-import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import {
-  pathLocationCount,
-  scriptRowRange,
-  startLineAtRow,
-} from "@impower/sparkdown/src/compiler/utils/pathLocationTable";
+import type {
+  AddressQuery,
+  LineBeat,
+} from "@impower/sparkdown/src/compiler/types";
+import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { beatAt } from "@impower/sparkdown/src/compiler/workspace";
 
-/**
- * The source position `offset` path-locations away from (`currentFile`,
- * `currentLine`) — i.e. the previous (-1) or next (+1) beat. Powers the
- * editor's PageUp/PageDown navigation.
- *
- * This lives server-side deliberately: `pathLocations` has ~12k entries on a
- * feature-length script (~600KB serialized), and shipping it to the client
- * with every compile just to answer an occasional keypress dominated the
- * per-keystroke payload. Asking for one location on demand is a few bytes.
- */
-export const getOffsetSourceLocation = (
+export interface BeatLocator {
+  beatAt(
+    uri: string,
+    line: number,
+    query?: AddressQuery,
+  ): LineBeat | undefined | Promise<LineBeat | undefined>;
+}
+
+export const ownBeats = (program: SparkProgram): BeatLocator => ({
+  beatAt: (uri, line, query) => beatAt(program, uri, line, query),
+});
+
+const headerLines = (program: SparkProgram, uri: string): Set<number> => {
+  const script = Object.keys(program.scripts ?? {}).indexOf(uri);
+  const lines = new Set<number>();
+  for (const locations of [program.sceneLocations, program.branchLocations]) {
+    for (const location of Object.values(locations ?? {})) {
+      if (location[0] === script) {
+        lines.add(location[1]);
+      }
+    }
+  }
+  return lines;
+};
+
+export const getOffsetSourceLocation = async (
   program: SparkProgram | undefined,
+  locator: BeatLocator | undefined,
   currentFile: string | undefined,
   currentLine: number,
   offset: number,
-): { file: string; line: number } | null => {
-  if (!program || currentFile == null) {
+): Promise<{ file: string; line: number } | null> => {
+  if (
+    !program ||
+    !locator ||
+    currentFile == null ||
+    !Object.keys(program.scripts ?? {}).includes(currentFile) ||
+    offset === 0
+  ) {
     return null;
   }
-  const table = program.pathLocations;
-  const files = Object.keys(program.scripts ?? {});
-  const fileIndex = files.indexOf(currentFile);
-  if (!table || fileIndex < 0) {
-    return null;
-  }
-  // The rows of a script are ordered by start line, so the row at or before
-  // `currentLine` is found by binary search within that script's range.
-  const [start, end] = scriptRowRange(table, fileIndex);
-  let lo = start;
-  let hi = end;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (startLineAtRow(table, mid) < currentLine) {
-      lo = mid + 1;
-    } else {
-      hi = mid;
+  const headers = headerLines(program, currentFile);
+  const firstHeader = (after: number, before: number): number | undefined => {
+    let first: number | undefined;
+    for (const header of headers) {
+      if (header > after && header < before && (first === undefined || header < first)) {
+        first = header;
+      }
     }
+    return first;
+  };
+  const startOf = async (line: number): Promise<number | null | undefined> => {
+    if (headers.has(line)) {
+      return line;
+    }
+    const beat = await locator.beatAt(currentFile, line);
+    if (!beat) {
+      return null;
+    }
+    return beat.location?.uri === currentFile
+      ? beat.location.startLine
+      : undefined;
+  };
+  let line = currentLine;
+  for (let step = 0; step < Math.abs(offset); step += 1) {
+    let found: number | undefined;
+    if (offset > 0) {
+      for (let l = line + 1; found === undefined; l += 1) {
+        const start = await startOf(l);
+        if (start === null) {
+          found = firstHeader(line, Infinity);
+          if (found === undefined) {
+            return null;
+          }
+        } else if (start !== undefined && start > line) {
+          found = firstHeader(line, start) ?? start;
+        }
+      }
+    } else {
+      for (let l = line - 1; l >= 0 && found === undefined; l -= 1) {
+        const start = await startOf(l);
+        if (start != null && start < line) {
+          found = start;
+        }
+      }
+    }
+    if (found === undefined) {
+      return null;
+    }
+    line = found;
   }
-  if (lo >= end) {
-    // Every row of the script is before the line; there is no row to count
-    // from.
-    return null;
-  }
-  // The row counted from is the one on the line, or the one before the first
-  // row past it. Rows are numbered across the whole program, so an offset may
-  // land in a neighbouring script, as a linear walk of all of them would.
-  const from = startLineAtRow(table, lo) === currentLine ? lo : lo - 1;
-  const row = from + offset;
-  if (row < 0 || row >= pathLocationCount(table)) {
-    return null;
-  }
-  const at = row * 5;
-  const file = files[table.values[at]!];
-  if (!file) {
-    return null;
-  }
-  return { file, line: table.values[at + 1]! };
+  return { file: currentFile, line };
 };

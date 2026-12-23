@@ -1,21 +1,20 @@
 {
   "scans": {
-    "packages/sparkdown/src/compiler/lower/expression/lowerExpression.ts": 20,
-    "packages/sparkdown/src/compiler/lower/lowerers/lowerDisplay.ts": 21,
-    "packages/sparkdown/src/compiler/lower/lowerers/lowerLuauDefine.ts": 1,
+    "packages/sparkdown/src/compiler/lower/define/defineProperties.ts": 1,
+    "packages/sparkdown/src/compiler/lower/display/displayCalls.ts": 3,
+    "packages/sparkdown/src/compiler/lower/display/displaySegments.ts": 13,
+    "packages/sparkdown/src/compiler/lower/display/tagContent.ts": 2,
+    "packages/sparkdown/src/compiler/lower/expression/lowerExpression.ts": 4,
     "packages/sparkdown/src/compiler/lower/lowerers/lowerLuauFunctionDefinition.ts": 2,
-    "packages/sparkdown/src/compiler/lower/lowerers/lowerSparkleBody.ts": 4,
-    "packages/sparkdown/src/compiler/lower/lowerers/lowerStructBody.ts": 7,
-    "packages/sparkdown/src/compiler/lower/lowerers/lowerStructBodyTyped.ts": 4,
-    "packages/sparkdown/src/compiler/lower/utils/lowerTagContent.ts": 2,
-    "packages/sparkdown/src/compiler/lower/utils/statementShape.ts": 1,
-    "packages/sparkdown/src/compiler/lower/utils/validateAssignmentValue.ts": 3,
-    "packages/sparkdown/src/compiler/lower/utils/validateBlockEnds.ts": 2,
-    "packages/sparkdown/src/compiler/lower/utils/validateDefineStructure.ts": 3
+    "packages/sparkdown/src/compiler/lower/memo/statementShape.ts": 1,
+    "packages/sparkdown/src/compiler/lower/sparkle/sparkleExpressions.ts": 4,
+    "packages/sparkdown/src/compiler/lower/sparkle/sparkleStructBody.ts": 5,
+    "packages/sparkdown/src/compiler/lower/validation/validateAssignmentValue.ts": 3
   },
   "parentNames": {
+    "packages/sparkdown/src/compiler/lower/display/alternators.ts": 1,
+    "packages/sparkdown/src/compiler/lower/display/displayCalls.ts": 1,
     "packages/sparkdown/src/compiler/lower/expression/lowerExpression.ts": 1,
-    "packages/sparkdown/src/compiler/lower/lowerers/lowerDisplay.ts": 1,
-    "packages/sparkdown/src/compiler/lower/utils/lineContinuation.ts": 1
+    "packages/sparkdown/src/compiler/lower/luau/lineContinuation.ts": 1
   }
 }

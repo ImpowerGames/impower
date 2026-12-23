@@ -4,7 +4,8 @@
   "description": "Classes used to run spark games in a browser environment.",
   "version": "0.0.1",
   "dependencies": {
-    "@impower/spark-engine": "file:../spark-engine"
+    "@impower/spark-engine": "file:../spark-engine",
+    "@impower/sparkdown": "file:../sparkdown"
   },
   "scripts": {
     "typecheck": "node ../../scripts/typecheck.mjs packages/spark-dom/"

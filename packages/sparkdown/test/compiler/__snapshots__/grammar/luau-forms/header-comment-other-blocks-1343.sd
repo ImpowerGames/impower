@@ -1,0 +1,24 @@
+define --[[ c ]] Person {
+  name = "a"
+}
+define --[=[ c ]=] animation.fade {
+  keyframes {
+    (from) { opacity = 0 }
+  }
+}
+define --[[ a]b ]] theme.t {
+  colors { primary = "red" }
+}
+define --[[ c ]] --[[ d ]] morph.m {
+  method = "bend"
+  keyframes {
+    { offset = 0, eyes { state = "eyes.open" } }
+    { offset = 0.4, eyes { state = "eyes.closed" } }
+  }
+}
+screen --[[ c ]] hud {
+}
+external --[[ c ]] message(x)
+scene start
+  Hi.
+end

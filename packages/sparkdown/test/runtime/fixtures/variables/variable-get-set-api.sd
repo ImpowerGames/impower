@@ -1,0 +1,19 @@
+scene start
+  -> main
+end
+scene main
+  label again
+  {x}
+  choose
+    + [choice]
+  then
+    & i = i + 1
+    if i < 4 then
+      -> again
+    end
+  end
+  done
+
+end
+store x = 5
+store i = 0

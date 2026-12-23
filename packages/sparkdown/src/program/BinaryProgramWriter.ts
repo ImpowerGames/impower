@@ -1,15 +1,16 @@
-// Loads the engine's modules in the order that settles their import cycle
-// (see `CompilationAnnotator`).
-import "../inkjs/engine/Container";
-import type { ProgramTable } from "../binary/ProgramBinaryWriter";
+import type { ProgramTable } from "./ProgramTable";
 import {
   bodyOfBlock,
+  choiceBodyOf,
   functionShapeOf,
+  inlineExitOf,
+  inlinedBodies,
+  loopExitUnwind,
   loopOf,
   type LoopShape,
-} from "../compiler/lower/utils/statementShape";
-import type { DebugMetadata } from "../inkjs/engine/DebugMetadata";
-import { ControlCommand } from "../inkjs/engine/ControlCommand";
+} from "../compiler/lower/memo/statementShape";
+import type { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
+import { Choice } from "../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import { Conditional } from "../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import type { ConditionalSingleBranch } from "../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
 import { Divert } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
@@ -21,43 +22,72 @@ import type { ParsedObject } from "../inkjs/compiler/Parser/ParsedHierarchy/Obje
 import { MultiVariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
 import type { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { Wrap } from "../inkjs/compiler/Parser/ParsedHierarchy/Wrap";
+import type { CompiledDirective, CompiledTag } from "../display/storyParts";
 import { displayTableFlag } from "./displayCallFlags";
 import { hash64 } from "./hash64";
 import { heldObjectsOf } from "./programFlows";
+import { closureLayoutWords } from "./writtenOffsets";
 import type {
   EmittedObject,
   ProgramEmitter,
   ProgramLabel,
 } from "./ProgramEmitter";
 import { UnsupportedConstruct } from "./ProgramEmitter";
+import { FACT_KIND } from "./ProgramFacts";
 import {
   AUX_MAX,
+  CALL_METHOD,
+  CALL_RECEIVER_LAST,
+  CHOICE_CONDITION,
+  CHOICE_DECISION,
+  CHOICE_INVISIBLE_DEFAULT,
+  CHOICE_ONCE,
+  CHOICE_ONLY,
+  CHOICE_START,
   ConstValue,
+  DONE_HOLD,
   JUMP_DECISION,
+  JUMP_LUAU,
+  KEEP_DECISION,
   LEAVE_CONTINUE,
+  LINE_START_CONTINUES,
+  NUM_FLOAT,
   Op,
   OP_NAMES,
   SET_DECLARE,
   SET_GLOBAL,
   SET_VARARGS,
+  SET_ROOT_SLOTTED,
+  TABLE_SPREAD,
   auxOf,
   encodeWord0,
   flagsOf,
   opOf,
+  operandInLayout,
+  RunKind,
+  STRING_RUNS,
 } from "./ProgramInstructions";
 import {
+  anonymousSymbol,
+  internBytes,
+  internDirective,
   internNumber,
   internString,
+  internSymbol,
+  internTag,
   isAnonymousSymbol,
+  NUMBERED_SYNTHETIC_NAME,
 } from "./ProgramSymbols";
 import {
   ADDRESS_OFFSETS,
   ANCHOR_STATEMENT,
+  BLOCK_CHOICE,
   BLOCK_FUNCTION,
   BLOCK_LOOP,
   BLOCK_PASS_SCOPE,
   BLOCK_ROW_WORDS,
   BLOCK_SCOPE_SHIFT,
+  BLOCK_THEN,
   EXPORT_ROW_WORDS,
   HEADER_WORDS,
   H_BLOCK_ROWS,
@@ -72,87 +102,75 @@ import {
   REFERENCE_ROW_WORDS,
   exportCount,
   exportSymbol,
-  type StatementChunk,
-} from "./StatementChunk";
+  type ProgramChunk,
+} from "./ProgramChunk";
 
-/** One body of the statement being written: which body it is, the id of
- *  its sequence, and its lines. */
 export interface BlockInput {
-  /** The body as its lowering recorded it (`BodyShape`). */
   body: object;
   sequenceId: number;
-  /** The lines of the owner's parts between the body above (or the
-   *  statement's first line) and this body. */
   headLines: number;
-  /** The body's first line in its script, counting from 0. */
   firstLine: number;
-  /** The lines the body spans. */
   span: number;
-  /** For a function's body, the function: the chunk exports its symbol at
-   *  entry code that binds its parameters, declares the locals the lowering
-   *  hoisted to the top of its body and enters the body. */
   fn?: FunctionInput;
 }
 
-/** A function whose body is a block of the statement being written. */
 export interface FunctionInput {
-  /** The function's symbol: its qualified name's for a function declared at
-   *  the top level, and an anonymous one the statement owns otherwise. */
   symbol: number;
-  /** Its parameters, first to last, the captured variables a closure's
-   *  lowering prepends to them included. */
-  params: readonly { name: string; vararg: boolean }[];
-  /** The `local NAME = nil` declarations the lowering hoisted to the top of
-   *  its body. */
+  params: readonly { name: string; vararg: boolean; rootSlot?: string | null }[];
   hoisted: readonly ParsedObject[];
-  /** Its own source range, which covers its entry code. */
   range: DebugMetadata | null;
 }
 
-/** What the writer needs to emit one statement's chunk. */
 export interface StatementInput {
-  /** The statement's parsed objects, in the order the statement runs them. */
   objects: readonly ParsedObject[];
-  /** The statement's own source range, which covers its code where no
-   *  object of it has a range of its own. Lines count from 1, as the parsed
-   *  hierarchy's debug metadata holds them after assembly. */
   range: DebugMetadata | null;
-  /** The statement's first line in its script, counting from 0. The line
-   *  table is relative to it. */
   firstLine: number;
-  /** The statement's source text, which its fingerprint hashes. */
   source: string;
-  /** The id the chunk store gives the chunk. */
+  fingerprint: string;
   chunkId: number;
-  /** The bodies of a block statement, in the order it runs them. */
   blocks?: readonly BlockInput[];
-  /** The column at which a line of the statement's script ends, for a row
-   *  that ends where a body begins. */
   lineEnd?: (line: number) => number;
-  /** Set for the definition of a function declared at the top level, whose
-   *  chunk is only entered through the function's symbol: it has no code of
-   *  its own before the function's entry. */
   definesOnly?: boolean;
 }
 
-/** What the writer needs to emit a declaration statement's chunk. */
 export interface DeclarationInput extends StatementInput {
-  /** The globals the statement declares, in the order they initialize, each
-   *  with the name it is assigned under. */
   globals: readonly { name: string; assignment: VariableAssignment }[];
 }
 
-/** A statement the writer emitted. */
 export interface EmittedStatement {
-  chunk: StatementChunk;
-  /** The values the emission recorded with `recordRead`, in order. */
+  chunk: ProgramChunk;
   reads: readonly string[];
-  /** The resolutions the emission recorded with `recordResolution`,
-   *  sorted. */
   resolutions: readonly string[];
+  facts: ReadonlyMap<number, readonly string[]>;
 }
 
-// A block of the chunk being written, as its `EnterBlock` left it.
+interface ChooseState {
+  entries: {
+    choice: Choice;
+    label: ProgramLabel;
+    symbol: number;
+    named: boolean;
+    body: object | undefined;
+    scopes: number;
+    join: ProgramLabel | null;
+  }[];
+  clauses: {
+    label: ProgramLabel;
+    gather: Gather;
+    scopes: number;
+    join: ProgramLabel | null;
+  }[];
+  join: ProgramLabel | null;
+  end: ProgramLabel;
+}
+
+interface InlineLoop {
+  loop: LoopShape;
+  scopes: number;
+  exit: ProgramLabel;
+  next: ProgramLabel;
+}
+
 interface BlockState {
   entered: boolean;
   flags: number;
@@ -161,37 +179,23 @@ interface BlockState {
   break: ProgramLabel | null;
 }
 
-// A name the compiler generates, which it numbers by document order
-// (`SparkdownCompiler.canonicalizeSyntheticFlowNames`).
-const GENERATED_NAME = /^__synth_\d+$/;
+const GENERATED_NAME = NUMBERED_SYNTHETIC_NAME;
 
-/**
- * `BinaryProgramWriter` emits a statement's chunk from the statement's parsed
- * objects (docs/engine/binary-program.md, sections 1 and 3). Strings and
- * numbers are interned in the persistent `ProgramTable`, so a chunk minted in
- * one compile reads the same in the next.
- *
- * A block statement's code enters each of its bodies with `EnterBlock`; the
- * statements of a body are chunks of their own, which the store writes. A
- * name the compiler generated for a statement (a loop's hidden temporaries,
- * a multiple assignment's stashed values, a method call's receiver) is given
- * a name of the chunk's own, so that the chunk's content does not depend on
- * where its statement stands in the document.
- *
- * A statement that holds a construct the writer has no emit path for throws
- * `UnsupportedConstruct`, which names the construct.
- */
 export class BinaryProgramWriter implements ProgramEmitter {
-  /** How many chunks this writer has emitted. */
   emitted = 0;
 
   protected _code: number[] = [];
   protected _rows: number[] = [];
   protected _reads: string[] = [];
   protected _resolutions: string[] = [];
-  protected _references: number[] = [];
+  protected _references = new Map<number, Map<string, string>>();
   protected _layout: string[] = [];
+  protected _unwritten: number[] = [];
+  protected _closures: { at: number; words: number }[] = [];
   protected _firstLine = 0;
+
+  protected _source = "";
+  protected _sourceLines: string[] | undefined;
   protected _blocks: readonly BlockInput[] = [];
   protected _lineEnd: ((line: number) => number) | undefined;
   protected _blockStates: (BlockState | undefined)[] = [];
@@ -202,16 +206,18 @@ export class BinaryProgramWriter implements ProgramEmitter {
   protected _ranges: (DebugMetadata | null)[] = [];
   protected _exports: number[] = [];
   protected _definesOnly = false;
+  protected _alternators: number[] = [];
+  protected _choices: number[] = [];
+  protected _choose: ChooseState | null = null;
+  protected _inlineLoops: InlineLoop[] = [];
+  protected _decisionTests = 0;
 
-  /** `facts` gives, for a symbol, what the code that refers to it depends on
-   *  (its kind and whether the program defines it); the chunk store reads the
-   *  same function when it decides whether a chunk can be reused.
-   *  `symbolOf` gives the symbol of a function (a `FlowBase`) of the program
-   *  being built, or nothing for one it does not define. */
   constructor(
     public readonly table: ProgramTable,
-    public facts: (symbol: number) => string = () => "",
+    public facts: (symbol: number, name: string) => string = () => "",
     public symbolOf: (fn: object) => number | undefined = () => undefined,
+    public alternatorOf: (sequence: object) => number = () =>
+      anonymousSymbol(table),
   ) {}
 
   write(input: StatementInput): EmittedStatement {
@@ -222,17 +228,60 @@ export class BinaryProgramWriter implements ProgramEmitter {
     return this.finish(input);
   }
 
-  /** A declaration statement's chunk: each global's initializer, then its
-   *  declaration as a global under the name the current engine's `global
-   *  decl` container assigns it. */
   writeDeclaration(input: DeclarationInput): EmittedStatement {
     this.begin(input);
-    for (const { name, assignment } of input.globals) {
-      if (!assignment.expression) {
-        this.unsupported(assignment.typeName);
+    const { globals } = input;
+    let declared = 0;
+    for (let i = 0; i < globals.length; ) {
+      const statement = globals[i]!.assignment.statementGlobals;
+      const groups: (string | null)[][] = [];
+      do {
+        const { name, assignment } = globals[i]!;
+        if (declared !== i) {
+          this.emit(Op.DeclareValue, i);
+          declared = i;
+        }
+        if (!assignment.expression) {
+          this.unsupported(assignment.typeName);
+        }
+        this.emitObject(assignment.expression);
+        for (const discarded of assignment.discarded) {
+          this.emitObject(discarded);
+          this.emit(Op.Pop);
+        }
+        const spread = assignment.spreadTo;
+        if (spread.length > 0) {
+          this.emit(Op.Unpack, spread.length + 1);
+        }
+        const group: (string | null)[] = [name];
+        for (const target of spread) {
+          const next = globals[i + 1];
+          if (next?.assignment === target) {
+            group.push(next.name);
+            i += 1;
+          } else if (globals.some((g) => g.assignment === target)) {
+            this.unsupported("a store whose names its call gives values to are apart");
+          } else {
+            group.push(null);
+          }
+        }
+        groups.push(group);
+        i += 1;
+      } while (
+        statement.length > 0 &&
+        i < globals.length &&
+        globals[i]!.assignment.statementGlobals === statement
+      );
+      for (let g = groups.length - 1; g >= 0; g -= 1) {
+        for (const name of groups[g]!) {
+          if (name === null) {
+            this.emit(Op.Pop);
+          } else {
+            this.emit(Op.SetVar, this.variable(name), 0, SET_DECLARE | SET_GLOBAL);
+            declared += 1;
+          }
+        }
       }
-      this.emitObject(assignment.expression);
-      this.emit(Op.SetVar, this.variable(name), 0, SET_DECLARE | SET_GLOBAL);
     }
     return this.finish(input);
   }
@@ -242,9 +291,13 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this._rows = [];
     this._reads = [];
     this._resolutions = [];
-    this._references = [];
+    this._references = new Map();
     this._layout = [];
+    this._unwritten = [];
+    this._closures = [];
     this._firstLine = input.firstLine;
+    this._sourceLines = undefined;
+    this._source = input.source;
     this._blocks = input.blocks ?? [];
     this._lineEnd = input.lineEnd;
     this._blockStates = [];
@@ -255,6 +308,11 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this._ranges = [input.range];
     this._exports = [];
     this._definesOnly = input.definesOnly ?? false;
+    this._alternators = [];
+    this._choices = [];
+    this._choose = null;
+    this._inlineLoops = [];
+    this._decisionTests = 0;
     this.row(input.range);
   }
 
@@ -276,21 +334,50 @@ export class BinaryProgramWriter implements ProgramEmitter {
     });
     const chunk = this.assemble(input);
     this.emitted += 1;
+    const facts = new Map<number, string[]>();
+    for (const [symbol, read] of this._references) {
+      if (read.size > 0) {
+        facts.set(symbol, [...read.keys()].sort());
+      }
+    }
     return {
       chunk,
       reads: this._reads,
-      resolutions: this._resolutions.sort(),
+      resolutions: [...new Set(this._resolutions)].sort(),
+      facts,
     };
   }
-
-  // ------------------------------------------------------- ProgramEmitter
 
   emit(op: number, arg = 0, aux = 0, flags = 0): void {
     if (aux < 0 || aux > AUX_MAX || arg !== (arg | 0)) {
       this.unsupported(`an operand of ${OP_NAMES[op] ?? op}`);
     }
+    const at = this._code.length;
     this._code.push(encodeWord0(op, flags, aux), arg);
-    this._layout.push(`${op}:${flags}:${aux}:${this.describeArg(op, arg)}`);
+    if (op === Op.Run && (aux === RunKind.ValueOpen || aux === RunKind.ValueClose)) {
+      this._unwritten.push(at);
+    } else if (op === Op.LineStart && flags & LINE_START_CONTINUES) {
+      this._unwritten.push(at);
+    } else if (op === Op.MakeTable) {
+      this._layout.push(`${op}:${flags & ~TABLE_SPREAD}:${aux}:${arg}`);
+    } else if (op === Op.MakeClosure) {
+      this.closureLayout(arg, aux);
+      this._closures.push({ at, words: closureLayoutWords(arg) - 2 });
+    } else if (op === Op.CallValue) {
+      this._layout.push(`${op}:${flags & ~CALL_METHOD}:${aux}:0`);
+    } else if (op === Op.Run) {
+      this._layout.push(`${op}:${flags}:${aux}:${this.describeRun(aux, arg)}`);
+    } else {
+      const layoutFlags =
+        op === Op.JumpIfKeep
+          ? flags & ~KEEP_DECISION
+          : op === Op.JumpIfFalse && flags & JUMP_LUAU
+            ? flags & ~JUMP_DECISION
+            : flags;
+      this._layout.push(
+        `${op}:${layoutFlags}:${aux}:${this.describeArg(op, operandInLayout(op, arg))}`,
+      );
+    }
     if (op === Op.BeginScope) {
       this._scopes += 1;
     } else if (op === Op.EndScope) {
@@ -298,20 +385,59 @@ export class BinaryProgramWriter implements ProgramEmitter {
     }
   }
 
-  emitObject(obj: EmittedObject, lineStart = false): void {
+  tableKey(key: number): void {
+    const at = this._layout.length;
+    if (key === (key | 0) && !Object.is(key, -0)) {
+      this.emit(Op.Int, key);
+    } else {
+      this.emit(Op.Num, this.number(key), 0, Number.isInteger(key) ? 0 : NUM_FLOAT);
+    }
+    this._layout[at] = this.stringLayout(String(key));
+  }
+
+  protected stringLayout(text: string): string {
+    return `${Op.Str}:0:0:${JSON.stringify(text)}`;
+  }
+
+  protected closureLayout(captures: number, arity: number): void {
+    const pointers = this._layout.splice(this._layout.length - captures, captures);
+    const fn = this._layout.pop()!;
+    this._layout.push(this.stringLayout("__closure_fn"), fn, this.stringLayout("__closure_upvals"));
+    pointers.forEach((pointer, i) => {
+      this._layout.push(this.stringLayout(String(i)), pointer);
+    });
+    this._layout.push(
+      `${Op.MakeTable}:0:0:${captures}`,
+      this.stringLayout("__closure_user_arity"),
+      `${Op.Int}:0:0:${arity}`,
+      `${Op.MakeTable}:0:0:3`,
+    );
+  }
+
+  emitObject(obj: EmittedObject, lineStart?: number): void {
     const own = obj.ownDebugMetadata as DebugMetadata | null;
     if (own) {
       this._ranges.push(own);
       this.row(own);
     }
-    if (lineStart) {
-      this.emit(Op.LineStart);
+    if (lineStart !== undefined) {
+      this.emit(Op.LineStart, 0, 0, lineStart);
     }
     obj.EmitProgram(this);
     if (own) {
       this._ranges.pop();
       this.row(this._ranges[this._ranges.length - 1] ?? null);
     }
+  }
+
+  get inDecisionTest(): boolean {
+    return this._decisionTests > 0;
+  }
+
+  emitDecisionTest(obj: EmittedObject): void {
+    this._decisionTests += 1;
+    this.emitObject(obj);
+    this._decisionTests -= 1;
   }
 
   jump(op: number, flags = 0, aux = 0): ProgramLabel {
@@ -326,7 +452,23 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this.emit(op, 0, 0, flags);
   }
 
-  /** A label bound to the next instruction. */
+  emitLoopExit(divert: object, exit: "break" | "continue"): void {
+    const target = inlineExitOf.get(divert as ParsedObject);
+    if (!target) {
+      this.emit(Op.Leave, 0, 0, exit === "continue" ? LEAVE_CONTINUE : 0);
+      return;
+    }
+    const loop = this._inlineLoops[this._inlineLoops.length - 1];
+    if (loop?.loop !== target) {
+      this.unsupported("a break or continue inside a choice's body");
+    }
+    this.expect(this._scopes === loop.scopes, "a loop exit");
+    const before =
+      this._scopes + (loopExitUnwind.get(divert as ParsedObject) ?? 0);
+    this.jumpBack(Op.Jump, exit === "continue" ? loop.next : loop.exit);
+    this.alignScopes(before);
+  }
+
   protected here(): ProgramLabel {
     return { offset: this._code.length };
   }
@@ -339,8 +481,30 @@ export class BinaryProgramWriter implements ProgramEmitter {
     return internString(this.table, text);
   }
 
+  bytes(value: Uint8Array): number {
+    return internBytes(this.table, value);
+  }
+
   number(value: number): number {
     return internNumber(this.table, value);
+  }
+
+  tag(tag: CompiledTag): number {
+    return internTag(this.table, tag);
+  }
+
+  directive(directive: CompiledDirective): number {
+    return internDirective(this.table, directive);
+  }
+
+  protected describeRun(kind: number, arg: number): string {
+    return kind === RunKind.Tag
+      ? JSON.stringify(this.table.tags[arg])
+      : kind === RunKind.Directive || kind === RunKind.DirectiveOpen
+        ? JSON.stringify(this.table.directives[arg])
+        : kind === RunKind.Raw
+          ? JSON.stringify(this.table.strings[arg])
+          : String(arg);
   }
 
   variable(name: string): number {
@@ -352,8 +516,6 @@ export class BinaryProgramWriter implements ProgramEmitter {
     return this.string(local);
   }
 
-  /** Gives the generated variable `name` the chunk-local name `local` (a
-   *  loop's hidden temporaries). */
   protected aliasVariable(name: string, local: string): void {
     this._names.set(name, local);
   }
@@ -366,22 +528,73 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this._resolutions.push(value);
   }
 
-  reference(symbol: number): void {
-    for (let i = 0; i < this._references.length; i += REFERENCE_ROW_WORDS) {
-      if (this._references[i] === symbol) {
-        return;
-      }
+  fact(symbol: number, name: string): string {
+    let read = this._references.get(symbol);
+    if (!read) {
+      read = new Map();
+      this._references.set(symbol, read);
     }
-    this._references.push(symbol, factHash(this.facts(symbol)));
+    let value = read.get(name);
+    if (value === undefined) {
+      value = this.facts(symbol, name);
+      read.set(name, value);
+    }
+    return value;
   }
 
-  /** Emits `EnterBlock` for the body `body` of the statement, as block
-   *  `flags` says (`BLOCK_LOOP`). Its resume offset is the next instruction
-   *  until `blockResume` says otherwise. Returns the block's index. */
+  reference(symbol: number): void {
+    this.fact(symbol, FACT_KIND);
+  }
+
+  referenceTarget(symbol: number): void {
+    if (!this._references.has(symbol)) {
+      this._references.set(symbol, new Map());
+    }
+  }
+
+  targetSymbol(target: object | null, written: string): number {
+    if (target) {
+      const name = (target as ParsedObject).programSymbolName;
+      if (name === null) {
+        this.unsupported((target as ParsedObject).typeName);
+      }
+      return internSymbol(this.table, name);
+    }
+    return internSymbol(this.table, written);
+  }
+
+  labelSymbol(gather: object): number {
+    const name = (gather as ParsedObject).programSymbolName;
+    if (name === null) {
+      this.unsupported("a label inside a function");
+    }
+    return internSymbol(this.table, name);
+  }
+
+  alternatorSymbol(sequence: object): number {
+    const symbol = this.alternatorOf(sequence);
+    if (!this._alternators.includes(symbol)) {
+      this._alternators.push(symbol);
+    }
+    return symbol;
+  }
+
+  exportHere(symbol: number): void {
+    this._exports.push(symbol, this._code.length);
+  }
+
   protected enterBlock(body: object, flags = 0): number {
     const k = this._blocks.findIndex((block) => block.body === body);
     if (k < 0 || this._blockStates[k]?.entered) {
       this.unsupported("a body the statement does not record");
+    }
+    if (
+      this._choose &&
+      heldObjectsOf(body as Parameters<typeof heldObjectsOf>[0]).some(
+        raisesChoice,
+      )
+    ) {
+      this.unsupported("a choice inside a block of a presentation");
     }
     const resume: ProgramLabel = { offset: -1 };
     this._blockStates[k] = {
@@ -396,12 +609,10 @@ export class BinaryProgramWriter implements ProgramEmitter {
     return k;
   }
 
-  /** Sets where the owner resumes when block `block`'s sequence runs out. */
   protected blockResume(block: number, label: ProgramLabel): void {
     this._blockStates[block]!.resume = label;
   }
 
-  /** Sets where a `break` inside loop body `block` resumes the owner. */
   protected blockBreak(block: number, label: ProgramLabel): void {
     this._blockStates[block]!.break = label;
   }
@@ -430,35 +641,36 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this.enterBlock(shape.body);
   }
 
-  /** Binds a function's parameters from the evaluation stack, last first as
-   *  the arguments were pushed, and declares the locals the lowering hoisted
-   *  to the top of its body. */
-  protected emitParameters(
-    params: FunctionInput["params"],
-    hoisted: readonly ParsedObject[],
-  ): void {
+  bindParameters(params: FunctionInput["params"]): void {
     for (let p = params.length - 1; p >= 0; p -= 1) {
       const param = params[p]!;
       this.emit(
         Op.SetVar,
         this.variable(param.name),
         0,
-        SET_DECLARE | (param.vararg ? SET_VARARGS : 0),
+        SET_DECLARE |
+          (param.vararg ? SET_VARARGS : 0) |
+          (param.rootSlot ? SET_ROOT_SLOTTED : 0),
       );
     }
+    for (const param of params) {
+      if (param.rootSlot) {
+        this.emit(Op.VarPtr, this.variable(param.name));
+        this.emit(Op.SetVar, this.variable(param.rootSlot), 0, SET_DECLARE);
+      }
+    }
+  }
+
+  protected emitParameters(
+    params: FunctionInput["params"],
+    hoisted: readonly ParsedObject[],
+  ): void {
+    this.bindParameters(params);
     for (const local of hoisted) {
       this.emitObject(local as ParsedObject);
     }
   }
 
-  /** The entry code of each function the statement writes, after the
-   *  statement's own code, which jumps past it: the chunk exports the
-   *  function's symbol where its entry binds the parameters, last first as
-   *  the arguments were pushed, declares the locals the lowering hoisted to
-   *  the top of the body, and enters the body. The body's end resumes the
-   *  entry at a return of nothing, as a function that runs off its end
-   *  returns. A top-level function's definition has no code before its
-   *  entry. */
   protected emitFunctionEntries(): void {
     const entries = this._blocks
       .map((block, k) => (block.fn && !this._blockStates[k]?.entered ? k : -1))
@@ -472,7 +684,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
       const fn = block.fn!;
       this._ranges.push(fn.range);
       this.row(fn.range);
-      this._scopes = 0;
+      this.alignScopes(0);
       this._exports.push(fn.symbol, this._code.length);
       this.emitParameters(fn.params, fn.hoisted);
       this.enterBlock(block.body, BLOCK_FUNCTION);
@@ -489,14 +701,33 @@ export class BinaryProgramWriter implements ProgramEmitter {
     throw new UnsupportedConstruct(construct);
   }
 
-  // ------------------------------------------------------ statement lists
-
-  /** Emits the objects of a statement in order: a loop's objects as the
-   *  loop's chunk code, a `do` block's scope around its body, and a
-   *  `LineStart` ahead of every display call that starts a beat. */
   emitObjects(objects: readonly ParsedObject[]): void {
+    let afterClick = false;
     for (let i = 0; i < objects.length; i += 1) {
       const obj = objects[i]!;
+      if (obj instanceof Choice) {
+        if (!this._choose) {
+          this.unsupported(obj.typeName);
+        }
+        let end = i + 1;
+        while (
+          end < objects.length &&
+          !(objects[end] instanceof Choice) &&
+          !opensChoices(objects[end]!)
+        ) {
+          end += 1;
+        }
+        if (
+          end < objects.length &&
+          objects.slice(i + 1, end).some((part) => part instanceof Gather)
+        ) {
+          this.unsupported("a label between choices an if gates");
+        }
+        this.emitObjects(this.emitChoicePoint(obj, objects.slice(i + 1, end)));
+        i = end - 1;
+        afterClick = false;
+        continue;
+      }
       const loop = loopOf.get(obj);
       if (loop) {
         this.expect(
@@ -505,11 +736,11 @@ export class BinaryProgramWriter implements ProgramEmitter {
         );
         this.emitLoop(loop);
         i += loop.objects.length - 1;
+        afterClick = false;
         continue;
       }
       const body = bodyOfBlock.get(obj);
       if (body) {
-        // A `do` block: its scope, its body, and the scope's end.
         const objectsOfBody = heldObjectsOf(body);
         this.requireHeld(objectsOfBody, objects);
         this.expect(
@@ -517,26 +748,34 @@ export class BinaryProgramWriter implements ProgramEmitter {
           "a do block",
         );
         this.emitObject(obj);
-        this.enterBlock(body);
+        if (inlinedBodies.has(body)) {
+          this.emitObjects(objectsOfBody);
+        } else {
+          this.enterBlock(body);
+        }
         i += objectsOfBody.length;
+        afterClick = false;
         continue;
       }
-      // Every display call that does not continue the line before it starts
-      // a beat, which its `LineStart`, under the call's own line row, names.
-      // A call whose text begins with `..` (`continues`) joins that beat
-      // instead.
+      if (!(obj instanceof FunctionCall && obj.name === "display")) {
+        const at = this._code.length;
+        this.emitObject(obj);
+        afterClick &&= this._code.length === at;
+        continue;
+      }
       this.emitObject(
         obj,
-        obj instanceof FunctionCall &&
-          obj.name === "display" &&
-          !displayTableFlag(obj.args, "continues"),
+        !displayTableFlag(obj.args, "continues")
+          ? 0
+          : afterClick
+            ? LINE_START_CONTINUES
+            : undefined,
       );
+      afterClick =
+        displayTableFlag(obj.args, "pause") || displayTableFlag(obj.args, "onward");
     }
   }
 
-  /** Emits the content of a conditional's branch: the objects of its body,
-   *  which are the statements of a block, as one `EnterBlock`, and the rest
-   *  as the owner's code. */
   emitBranchBody(branch: object): void {
     const content = branchContent(branch as ConditionalSingleBranch);
     const body = bodyOfBlock.get(branch as ParsedObject);
@@ -548,7 +787,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this.requireHeld(objectsOfBody, content);
     let start = objectsOfBody.length
       ? content.indexOf(objectsOfBody[0]!)
-      : // An empty body stands inside the branch's scope.
+      :
         content.findIndex(isBeginScope) + 1;
     this.expect(
       start >= 0 &&
@@ -560,11 +799,250 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this.emitObjects(content.slice(start + objectsOfBody.length));
   }
 
-  // --------------------------------------------------------------- loops
+  emitChoose(weaveObject: object): void {
+    const weave = weaveObject as ParsedObject;
+    const content = weave.content;
+    const gather = content[content.length - 1];
+    if (this._choose || !(gather instanceof Gather)) {
+      this.unsupported("a choose block in another's preamble");
+    }
+    const end: ProgramLabel = { offset: -1 };
+    const presentation: ChooseState = {
+      entries: [],
+      clauses: [],
+      join: null,
+      end,
+    };
+    this._choose = presentation;
+    this.emitObjects(content.slice(0, -1));
+    this._choose = null;
+    this.emit(Op.Done, gather.endLinesAfterBody, 0, DONE_HOLD);
+    this.jumpBack(Op.Jump, end);
+    const depth = this._scopes;
+    const depthAt = (join: ProgramLabel | null) =>
+      join
+        ? presentation.clauses.find((clause) => clause.label === join)!.scopes
+        : depth;
+    presentation.entries.forEach((entry) => {
+      this.alignScopes(entry.scopes);
+      this.bind(entry.label);
+      this.withRange(entry.choice.ownDebugMetadata as DebugMetadata | null, () => {
+        if (entry.named) {
+          this.recordResolution(entry.choice.programResolutionKey);
+          this.exportHere(entry.symbol);
+        }
+        this.emit(Op.Visit, entry.symbol);
+        this.emitChoiceEntry(entry.choice, entry.body);
+        this.closeScopes(depthAt(entry.join));
+      });
+      this.jumpBack(Op.Jump, entry.join ?? end);
+    });
+    presentation.clauses.forEach((clause) => {
+      this.alignScopes(clause.scopes);
+      this.bind(clause.label);
+      this.emitThenClause(clause.gather);
+      this.closeScopes(depthAt(clause.join));
+      this.jumpBack(Op.Jump, clause.join ?? end);
+    });
+    this.alignScopes(depth);
+    this.bind(end);
+    this.emitThenClause(gather);
+  }
 
-  /** A loop as one chunk: its hidden temporaries, the test of each pass as a
-   *  decision, its body as a loop block whose natural end resumes where the
-   *  next pass starts and whose `break` resumes after the loop. */
+  protected emitThenClause(gather: Gather): void {
+    this.withRange(this.clauseRangeOf(gather), () => {
+      if (gather.name) {
+        this.recordResolution(gather.programResolutionKey);
+        const symbol = this.labelSymbol(gather);
+        this.exportHere(symbol);
+        this.emit(Op.Visit, symbol);
+      }
+      this.emitWithBody(
+        gather.content,
+        choiceBodyOf.get(gather),
+        BLOCK_THEN,
+        "a then clause",
+      );
+    });
+  }
+
+  protected closeScopes(scopes: number): void {
+    this.expect(this._scopes >= scopes, "a choice's scopes");
+    while (this._scopes > scopes) {
+      this.emit(Op.EndScope);
+    }
+  }
+
+  protected alignScopes(scopes: number): void {
+    while (this._scopes < scopes) {
+      this.emit(Op.BeginScope);
+    }
+    while (this._scopes > scopes) {
+      this.emit(Op.EndScope);
+    }
+  }
+
+  emitPreambleChoose(weaveObject: object): void {
+    const weave = weaveObject as ParsedObject;
+    if (!this._choose) {
+      this.unsupported("Choice");
+    }
+    const content = weave.content;
+    const last = content[content.length - 1];
+    const gather =
+      last instanceof Gather && choiceBodyOf.has(last) ? last : null;
+    const items = gather ? content.slice(0, -1) : content;
+    const presentation = this._choose;
+    const outer = presentation.join;
+    const scopes = this._scopes;
+    const label: ProgramLabel | null = gather ? { offset: -1 } : null;
+    presentation.join = label ?? outer;
+    this.emitObjects(items);
+    presentation.join = outer;
+    this.expect(this._scopes === scopes, "a block of a presentation");
+    if (gather) {
+      presentation.clauses.push({ label: label!, gather, scopes, join: outer });
+    }
+  }
+
+  protected emitChoicePoint(
+    choice: Choice,
+    inline: readonly ParsedObject[],
+  ): readonly ParsedObject[] {
+    const presentation = this._choose!;
+    const body = choiceBodyOf.get(choice);
+    const held = body
+      ? heldObjectsOf(body as Parameters<typeof heldObjectsOf>[0])
+      : [];
+    const inBranch =
+      held.length > 0 && !choice.innerContent.content.includes(held[0]!);
+    this.expect(
+      !inBranch || held.every((part, k) => inline[k] === part),
+      "a choice's body",
+    );
+    const rest = inBranch ? inline.slice(held.length) : inline;
+    this.expect(
+      (body !== undefined || inline.length === 0) &&
+        rest.every((part) => isBeginScope(part) || isEndScope(part)),
+      "a choice's body",
+    );
+    this.withRange(choice.ownDebugMetadata as DebugMetadata | null, () => {
+      let flags = 0;
+      if (choice.startContent.content.length > 0) {
+        this.emit(Op.BeginString);
+        this.emitObjects(choice.startContent.content);
+        this.emit(Op.EndString, 0, 0, STRING_RUNS);
+        flags |= CHOICE_START;
+      }
+      if (choice.choiceOnlyContent.content.length > 0) {
+        this.emit(Op.BeginString);
+        this.emitObjects(choice.choiceOnlyContent.content);
+        this.emit(Op.EndString, 0, 0, STRING_RUNS);
+        flags |= CHOICE_ONLY;
+      }
+      if (choice.condition) {
+        this.emitDecisionTest(choice.condition);
+        flags |= CHOICE_CONDITION | CHOICE_DECISION;
+      }
+      if (choice.onceOnly) {
+        flags |= CHOICE_ONCE;
+      }
+      if (choice.isInvisibleDefault) {
+        flags |= CHOICE_INVISIBLE_DEFAULT;
+      }
+      const named = !!choice.name;
+      const symbol = named ? this.labelSymbol(choice) : this.choiceSymbol(choice);
+      const label = this.jump(Op.Choice, flags);
+      presentation.entries.push({
+        choice,
+        label,
+        symbol,
+        named,
+        body: inBranch ? body : undefined,
+        scopes: this._scopes,
+        join: presentation.join,
+      });
+    });
+    return rest;
+  }
+
+  protected emitChoiceEntry(choice: Choice, branchBody: object | undefined): void {
+    const content = choice.innerContent.content;
+    if (!branchBody) {
+      this.emitWithBody(
+        content,
+        choiceBodyOf.get(choice),
+        BLOCK_CHOICE,
+        "a choice's body",
+      );
+      return;
+    }
+    this.emitObjects(content);
+    this.enterBlock(branchBody, BLOCK_CHOICE);
+  }
+
+  protected choiceSymbol(choice: Choice): number {
+    const symbol = this.alternatorOf(choice);
+    if (!this._choices.includes(symbol)) {
+      this._choices.push(symbol);
+    }
+    return symbol;
+  }
+
+  protected emitWithBody(
+    content: readonly ParsedObject[],
+    body: object | undefined,
+    flags: number,
+    construct: string,
+  ): void {
+    if (!body) {
+      this.emitObjects(content);
+      return;
+    }
+    const held = heldObjectsOf(body as Parameters<typeof heldObjectsOf>[0]);
+    this.requireHeld(held, content);
+    const start = held.length > 0 ? content.indexOf(held[0]!) : content.length;
+    this.expect(
+      start >= 0 &&
+        start + held.length === content.length &&
+        held.every((part, k) => content[start + k] === part),
+      construct,
+    );
+    this.emitObjects(content.slice(0, start));
+    this.enterBlock(body, flags);
+  }
+
+  protected clauseRangeOf(gather: Gather): DebugMetadata | null {
+    const own = gather.ownDebugMetadata as DebugMetadata | null;
+    if (own) {
+      return own;
+    }
+    const body = choiceBodyOf.get(gather);
+    const block = body ? this._blocks.find((b) => b.body === body) : undefined;
+    if (!block || block.headLines <= 0) {
+      return null;
+    }
+    const last = block.firstLine - 1;
+    return {
+      startLineNumber: block.firstLine - block.headLines + 1,
+      startCharacterNumber: 1,
+      endLineNumber: last + 1,
+      endCharacterNumber: (this._lineEnd?.(last) ?? 0) + 1,
+    } as DebugMetadata;
+  }
+
+  protected withRange(range: DebugMetadata | null, emit: () => void): void {
+    if (range) {
+      this._ranges.push(range);
+      this.row(range);
+    }
+    emit();
+    if (range) {
+      this._ranges.pop();
+      this.row(this._ranges[this._ranges.length - 1] ?? null);
+    }
+  }
+
   protected emitLoop(loop: LoopShape): void {
     switch (loop.kind) {
       case "while":
@@ -578,7 +1056,6 @@ export class BinaryProgramWriter implements ProgramEmitter {
     }
   }
 
-  // The body objects of a loop, and the content of the loop's test branch.
   protected loopParts(loop: LoopShape): {
     body: ParsedObject[];
     test: readonly ParsedObject[];
@@ -592,9 +1069,6 @@ export class BinaryProgramWriter implements ProgramEmitter {
     return { body, test };
   }
 
-  /** Names the first object of a body that the statement's code does not
-   *  hold: a definition the compiler moves out of the code it is written
-   *  in, as it moves a function defined inside a block. */
   protected requireHeld(
     body: readonly ParsedObject[],
     held: readonly ParsedObject[],
@@ -605,7 +1079,6 @@ export class BinaryProgramWriter implements ProgramEmitter {
     }
   }
 
-  // Whether `list` is `before`, then `body`, then `after`.
   protected matches(
     list: readonly ParsedObject[],
     before: readonly ParsedObject[],
@@ -622,11 +1095,6 @@ export class BinaryProgramWriter implements ProgramEmitter {
     );
   }
 
-  // `while cond do BODY end`, whose body runs each pass in a scope of its
-  // own:
-  //   head: cond; JumpIfFalse exit (a decision); Newline; BeginScope;
-  //   EnterBlock 0 (a loop body in a pass scope, which resumes at head);
-  //   exit:
   protected emitWhile(loop: LoopShape): void {
     const [gather, breakGather] = loop.objects as [Gather, Gather];
     const { body, test } = this.loopParts(loop);
@@ -643,19 +1111,20 @@ export class BinaryProgramWriter implements ProgramEmitter {
     const head = this.here();
     const exit = this.emitTest(loop.test);
     this.emitObject(begin);
+    if (inlinedBodies.has(loop.body)) {
+      this.emitInlineLoopBody(loop, body, this._scopes - 1, exit, head);
+      this.emit(Op.EndScope);
+      this.jumpBack(Op.Jump, head);
+      this.bind(exit);
+      return;
+    }
     const k = this.enterBlock(loop.body, BLOCK_LOOP | BLOCK_PASS_SCOPE);
-    // The pass scope is closed where the owner resumes, by the engine at the
-    // body's end or by the body's `break` or `continue`.
-    this._scopes -= 1;
+    this.emit(Op.EndScope);
     this.blockResume(k, head);
     this.bind(exit);
     this.blockBreak(k, exit);
   }
 
-  // `for i = a, b, c do BODY end`:
-  //   BeginScope; the hidden index, stop and step; head: cond; JumpIfFalse
-  //   exit; Newline; i = index; EnterBlock 0 (resumes at step); step: index
-  //   += step; Jump head; exit: EndScope
   protected emitFor(loop: LoopShape): void {
     const [begin, , , , loopGather, stepGather, breakGather, end] =
       loop.objects as ParsedObject[];
@@ -688,21 +1157,15 @@ export class BinaryProgramWriter implements ProgramEmitter {
     const head = this.here();
     const exit = this.emitTest(loop.test);
     this.emitObject(loop.copy!);
-    const k = this.enterBlock(loop.body, BLOCK_LOOP);
-    const next = this.here();
-    this.blockResume(k, next);
+    const next: ProgramLabel = { offset: -1 };
+    this.emitLoopBody(loop, body, exit, next);
+    this.bind(next);
     this.emitObject(loop.step!);
     this.jumpBack(Op.Jump, head);
     this.bind(exit);
-    this.blockBreak(k, exit);
     this.emitObject(end!);
   }
 
-  // `for k, v in f, s, c do BODY end`:
-  //   BeginScope; iterator, state and control, then `__adjust_iter`; head:
-  //   the call of the iterator into the loop variables; `v1 == nil`;
-  //   JumpIfFalse next (a decision); Newline; Jump exit; next: control = v1;
-  //   EnterBlock 0 (resumes at head); exit: EndScope
   protected emitForIn(loop: LoopShape): void {
     const [begin, init, adjust, loopGather, breakGather, end] =
       loop.objects as ParsedObject[];
@@ -742,8 +1205,6 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this.emitObject(init!);
     this.emitObject(adjust!);
     const head = this.here();
-    // The iterator is a value called with the state and the control: a
-    // builtin iterator, a builtin, or a function.
     const callValue = iterator as CallValueExpression;
     for (const arg of callValue.args) {
       this.emitObject(arg);
@@ -755,16 +1216,14 @@ export class BinaryProgramWriter implements ProgramEmitter {
     const exit = this.jump(Op.Jump);
     this.bind(next);
     this.emitObject(loop.update!);
-    const k = this.enterBlock(loop.body, BLOCK_LOOP);
-    this.blockResume(k, head);
+    this.emitLoopBody(loop, body, exit, head);
+    if (inlinedBodies.has(loop.body)) {
+      this.jumpBack(Op.Jump, head);
+    }
     this.bind(exit);
-    this.blockBreak(k, exit);
     this.emitObject(end!);
   }
 
-  // `repeat BODY until cond`:
-  //   BeginScope; head: EnterBlock 0 (resumes at test); test: not cond;
-  //   JumpIfFalse exit (a decision); Newline; Jump head; exit: EndScope
   protected emitRepeat(loop: LoopShape): void {
     const [begin, loopGather, continueGather, breakGather, end] =
       loop.objects as ParsedObject[];
@@ -783,19 +1242,46 @@ export class BinaryProgramWriter implements ProgramEmitter {
     );
     this.emitObject(begin!);
     const head = this.here();
-    const k = this.enterBlock(loop.body, BLOCK_LOOP);
-    const check = this.here();
-    this.blockResume(k, check);
+    const check: ProgramLabel = { offset: -1 };
+    const leave: ProgramLabel = { offset: -1 };
+    this.emitLoopBody(loop, body, leave, check);
+    this.bind(check);
     const exit = this.emitTest(loop.test);
     this.jumpBack(Op.Jump, head);
     this.bind(exit);
-    this.blockBreak(k, exit);
+    this.bind(leave);
     this.emitObject(end!);
   }
 
-  /** A loop's test: its condition, a jump past the pass when it is false,
-   *  which is a decision as a conditional divert is, and the newline a
-   *  branch that is not inline starts with. Returns the jump's label. */
+  protected emitLoopBody(
+    loop: LoopShape,
+    body: readonly ParsedObject[],
+    exit: ProgramLabel,
+    next: ProgramLabel,
+  ): void {
+    if (inlinedBodies.has(loop.body)) {
+      this.emitInlineLoopBody(loop, body, this._scopes, exit, next);
+      return;
+    }
+    const k = this.enterBlock(loop.body, BLOCK_LOOP);
+    this.blockResume(k, next);
+    this.blockBreak(k, exit);
+  }
+
+  protected emitInlineLoopBody(
+    loop: LoopShape,
+    body: readonly ParsedObject[],
+    scopes: number,
+    exit: ProgramLabel,
+    next: ProgramLabel,
+  ): void {
+    const depth = this._scopes;
+    this._inlineLoops.push({ loop, scopes, exit, next });
+    this.emitObjects(body);
+    this._inlineLoops.pop();
+    this.expect(this._scopes === depth, "a loop's body");
+  }
+
   protected emitTest(test: ConditionalSingleBranch): ProgramLabel {
     this.expect(
       !!test.ownExpression &&
@@ -804,7 +1290,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
         !test.matchingEquality,
       "a loop's test",
     );
-    this.emitObject(test.ownExpression!);
+    this.emitDecisionTest(test.ownExpression!);
     const exit = this.jump(Op.JumpIfFalse, JUMP_DECISION);
     if (!test.isInline) {
       this.emit(Op.Newline);
@@ -818,12 +1304,6 @@ export class BinaryProgramWriter implements ProgramEmitter {
     }
   }
 
-  // -------------------------------------------------------------- internals
-
-  /** Starts a line table row at the next instruction for `range`, unless the
-   *  row in effect already covers that range. A row that covers no
-   *  instruction yet gives way to the new one. A range below one of the
-   *  statement's bodies counts from the end of that body. */
   protected row(range: DebugMetadata | null): void {
     if (!range) {
       return;
@@ -843,14 +1323,23 @@ export class BinaryProgramWriter implements ProgramEmitter {
         base = end;
       }
     });
-    // A row covers the statement's own parts: a range that runs into a body
-    // below its start (a loop's objects span the whole loop) ends with the
-    // line before the body, and one that runs on through a body starting on
-    // its first line (a closure written after the start of its statement,
-    // whose body goes on below) ends with that line, so that an edit inside
-    // the body changes no row.
     let end = range.endLineNumber - 1;
     let endColumn = Math.max(0, range.endCharacterNumber - 1);
+    if (endColumn === 0 && end > start) {
+      end -= 1;
+      if (this._lineEnd) {
+        endColumn = this._lineEnd(end);
+      } else if (this._blocks.length === 0) {
+        const lines = (this._sourceLines ??= this._source.split("\n"));
+        const text = lines[end - this._firstLine];
+        endColumn =
+          end === this._firstLine || text === undefined
+            ? 0
+            : text.replace(/\r$/, "").length;
+      } else {
+        endColumn = 0;
+      }
+    }
     for (const block of this._blocks) {
       const below = block.firstLine > start && block.firstLine <= end;
       const fromFirstLine =
@@ -881,6 +1370,16 @@ export class BinaryProgramWriter implements ProgramEmitter {
     rows.push(offset, anchor, firstLine, startColumn, lastLine, endColumn);
   }
 
+  protected writtenOffset(offset: number): number {
+    let written = offset - 2 * this._unwritten.filter((at) => at < offset).length;
+    for (const { at, words } of this._closures) {
+      if (at < offset) {
+        written += words;
+      }
+    }
+    return written;
+  }
+
   protected describeArg(op: number, arg: number): string {
     switch (op) {
       case Op.Text:
@@ -891,24 +1390,35 @@ export class BinaryProgramWriter implements ProgramEmitter {
       case Op.SetVar:
       case Op.VarPtr:
       case Op.CallVar:
+      case Op.JumpVar:
+      case Op.Tag:
         return JSON.stringify(this.table.strings[arg]);
       case Op.Num:
         return numberText(this.table.numbers[arg]!);
       case Op.Sym:
       case Op.Call:
+      case Op.JumpSym:
+      case Op.Visit:
+      case Op.GetCount:
+      case Op.VisitIndex:
+      case Op.ShuffleIndex:
         return this.describeSymbol(arg);
       default:
         return String(arg);
     }
   }
 
-  /** A symbol as the layout hash reads it: its qualified name, or for an
-   *  anonymous symbol of one of this statement's functions, the ordinal of
-   *  that function among the statement's (section 1). An anonymous symbol of
-   *  another statement's function reads as such. */
   protected describeSymbol(symbol: number): string {
     if (!isAnonymousSymbol(this.table, symbol)) {
       return JSON.stringify(this.table.symbols[symbol]);
+    }
+    const alternator = this._alternators.indexOf(symbol);
+    if (alternator >= 0) {
+      return `alternator#${alternator}`;
+    }
+    const choice = this._choices.indexOf(symbol);
+    if (choice >= 0) {
+      return `choice#${choice}`;
     }
     const part = this._blocks
       .filter((block) => block.fn)
@@ -916,11 +1426,9 @@ export class BinaryProgramWriter implements ProgramEmitter {
     return part >= 0 ? `function#${part}` : "function";
   }
 
-  protected assemble(input: StatementInput): StatementChunk {
+  protected assemble(input: StatementInput): ProgramChunk {
     const code = this._code;
     const rows = this._rows;
-    // The rows after the last instruction cover nothing, except the first row
-    // of a statement that has no code.
     while (
       rows.length > LINE_ROW_WORDS &&
       rows[rows.length - LINE_ROW_WORDS]! >= code.length
@@ -938,7 +1446,10 @@ export class BinaryProgramWriter implements ProgramEmitter {
         block.headLines,
       );
     });
-    const references = this._references;
+    const references: number[] = [];
+    for (const [symbol, read] of this._references) {
+      references.push(symbol, factHash(factsText(read)));
+    }
     const exports = this._exports;
     const chunk = new Int32Array(
       HEADER_WORDS +
@@ -954,16 +1465,15 @@ export class BinaryProgramWriter implements ProgramEmitter {
     chunk[H_BLOCK_ROWS] = blocks.length / BLOCK_ROW_WORDS;
     chunk[H_REFERENCE_ROWS] = references.length / REFERENCE_ROW_WORDS;
     chunk[H_CHUNK_ID] = input.chunkId;
-    const fingerprint = hash64(normalizeSource(input.source));
+    const fingerprint = hash64(input.fingerprint);
     chunk[H_FINGERPRINT] = fingerprint[0];
     chunk[H_FINGERPRINT + 1] = fingerprint[1];
-    // The export table is read as its symbols name, like the code.
     const layout = hash64(
       [
         ...this._layout,
         ...exports.flatMap((word, i) =>
           i % EXPORT_ROW_WORDS === 0
-            ? [`export:${this.describeSymbol(word)}:${exports[i + 1]}`]
+            ? [`export:${this.describeSymbol(word)}:${this.writtenOffset(exports[i + 1]!)}`]
             : [],
         ),
       ].join("\n"),
@@ -984,16 +1494,24 @@ export class BinaryProgramWriter implements ProgramEmitter {
   }
 }
 
-/** The content of a conditional's branch, as its inner weave holds it. */
 export const branchContent = (
   branch: ConditionalSingleBranch,
 ): readonly ParsedObject[] =>
   (branch as unknown as { _innerWeave: { content: ParsedObject[] } | null })
     ._innerWeave?.content ?? [];
 
-/** A multiple assignment's targets: its values unpacked to as many as it
- *  has targets, and each target assigned in order, the first first, as its
- *  own assignment records it. */
+const raisesChoice = (obj: ParsedObject): boolean =>
+  obj instanceof Choice ||
+  ((obj as { isChooseBlock?: boolean }).isChooseBlock !== true &&
+    (obj.content ?? []).some(raisesChoice));
+
+const opensChoices = (obj: ParsedObject): boolean => {
+  const body = loopOf.get(obj)?.body ?? bodyOfBlock.get(obj);
+  return (
+    !!body && inlinedBodies.has(body) && heldObjectsOf(body).some(raisesChoice)
+  );
+};
+
 export const emitTargets = (
   emitter: ProgramEmitter,
   assignment: MultiVariableAssignment,
@@ -1011,18 +1529,11 @@ export const emitTargets = (
   }
 };
 
-const isScope = (obj: ParsedObject, type: number): boolean =>
-  obj instanceof Wrap &&
-  (obj as unknown as { _objToWrap: unknown })._objToWrap instanceof
-    ControlCommand &&
-  ((obj as unknown as { _objToWrap: ControlCommand })._objToWrap
-    .commandType as number) === type;
-
 const isBeginScope = (obj: ParsedObject): boolean =>
-  isScope(obj, ControlCommand.CommandType.BeginScope);
+  obj instanceof Wrap && obj.marker.kind === "beginScope";
 
 const isEndScope = (obj: ParsedObject): boolean =>
-  isScope(obj, ControlCommand.CommandType.EndScope);
+  obj instanceof Wrap && obj.marker.kind === "endScope";
 
 const isDivert = (obj: ParsedObject): boolean => obj instanceof Divert;
 
@@ -1035,29 +1546,25 @@ const isConditionalOf = (
   obj.branches.length === 1 &&
   obj.branches[0] === branch;
 
-/** The hash a reference table row keeps of the facts about its symbol. */
 export const factHash = (facts: string): number => hash64(facts)[1];
 
-/** A number of the table as text, negative zero as `-0`, which `String`
- *  writes as `0`. */
+export const factsText = (read: ReadonlyMap<string, string>): string => {
+  if (read.size === 0) {
+    return "";
+  }
+  return [...read.keys()]
+    .sort()
+    .map((name) => `${name}=${read.get(name)}`)
+    .join("\n");
+};
+
+export const NO_FACTS = factHash("");
+
 const numberText = (value: number): string =>
   Object.is(value, -0) ? "-0" : String(value);
 
-/** The source a fingerprint hashes: each line trimmed, and blank lines left
- *  out, so that re-indenting a statement keeps its fingerprint. */
-export const normalizeSource = (source: string): string =>
-  source
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .join("\n");
-
-/** One instruction of `chunk`'s code as text, for a listing or a test. A
- *  symbol reads as its qualified name; an anonymous one that the chunk
- *  exports as `function#<k>`, its export row, and another as `symbolName`
- *  describes it, or as `function`. */
 export const describeInstruction = (
-  chunk: StatementChunk,
+  chunk: ProgramChunk,
   offset: number,
   table: ProgramTable,
   symbolName?: (symbol: number) => string,
@@ -1082,8 +1589,24 @@ export const describeInstruction = (
   };
   switch (op) {
     case Op.Text:
-    case Op.Str:
+    case Op.Tag:
       return `${name} ${JSON.stringify(table.strings[arg])}`;
+    case Op.Str:
+      return `${name} ${JSON.stringify(table.strings[arg])}${flags & STRING_RUNS ? " runs" : ""}`;
+    case Op.EndString:
+      return flags & STRING_RUNS ? `${name} runs` : name;
+    case Op.Run:
+      return aux === RunKind.Tag
+        ? `${name} tag ${JSON.stringify(table.tags[arg])}`
+        : aux === RunKind.Directive
+          ? `${name} directive ${JSON.stringify(table.directives[arg])}`
+          : aux === RunKind.DirectiveOpen
+            ? `${name} directiveOpen ${JSON.stringify(table.directives[arg])}`
+            : aux === RunKind.DirectiveClose
+              ? `${name} directiveClose`
+              : aux === RunKind.Raw
+                ? `${name} raw ${JSON.stringify(table.strings[arg])}`
+                : `${name} ${aux === RunKind.ValueOpen ? "valueOpen" : "valueClose"}`;
     case Op.CallStd:
     case Op.Native:
       return `${name} ${table.strings[arg]}/${aux}${flagText}`;
@@ -1093,25 +1616,44 @@ export const describeInstruction = (
       return `${name} ${table.strings[arg]}${flagText}`;
     case Op.CallVar:
       return `${name} ${table.strings[arg]}/${aux}${flagText}`;
+    case Op.JumpVar:
+      return `${name} ${table.strings[arg]}`;
     case Op.Sym:
+    case Op.JumpSym:
+    case Op.Visit:
+    case Op.GetCount:
+    case Op.VisitIndex:
+    case Op.ShuffleIndex:
       return `${name} ${symbol(arg)}`;
+    case Op.CountOf:
+      return `${name}${flagText}`;
+    case Op.Thread:
+      return `${name} ${offset + 2 + arg}`;
     case Op.Call:
       return `${name} ${symbol(arg)}/${aux}${flagText}`;
     case Op.Num:
       return `${name} ${numberText(table.numbers[arg]!)}${flags ? " float" : ""}`;
-    case Op.Int:
     case Op.MakeTable:
+      return `${name} ${arg}${flags & TABLE_SPREAD ? " spread" : ""}`;
+    case Op.MakeClosure:
+      return `${name} ${arg}/${aux}`;
+    case Op.Int:
     case Op.Pack:
     case Op.Unpack:
     case Op.EnterBlock:
+    case Op.DeclareValue:
       return `${name} ${arg}`;
     case Op.Jump:
     case Op.JumpIfFalse:
     case Op.JumpIfKeep:
-      // The target, as an offset in the chunk's code.
+    case Op.Choice:
       return `${name} ${offset + 2 + arg}${flagText}`;
+    case Op.Done:
+      return flags & DONE_HOLD ? `${name} hold` : name;
     case Op.CallValue:
-      return `${name} ${aux}`;
+      return flags & CALL_METHOD
+        ? `${name} ${aux} method ${JSON.stringify(table.strings[arg])}${flags & CALL_RECEIVER_LAST ? " receiver-last" : ""}`
+        : `${name} ${aux}`;
     case Op.Leave:
       return flags & LEAVE_CONTINUE ? `${name} continue` : name;
     case Op.Const:

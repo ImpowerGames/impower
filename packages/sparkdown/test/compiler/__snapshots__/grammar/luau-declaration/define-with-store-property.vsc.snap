@@ -1,0 +1,25 @@
+text.source.sparkdown [0..48]
+ ├─ meta.function.luau [0..28]
+ │   ├─ keyword.control.define.luau [0..6]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
+ │   ├─ entity.name.type.define.kind.luau [7..16]: "character"
+ │   ├─ meta.template.expression.accessor.sd [16..17]: "."
+ │   ├─ entity.name.type.define.luau [17..26]: "companion"
+ │   ├─ punctuation.whitespace.extra.sd [26..27]: " "
+ │   └─ meta.embedded.block.luau [27..28]
+ │       └─ punctuation.definition.template-expression.begin.sd [27..28]: "{"
+ ├─ Newline [28..29]: "\n"
+ ├─ meta.function.luau [29..46]
+ │   └─ meta.embedded.block.luau [29..46]
+ │       ├─ punctuation.whitespace.optional.sd [29..31]: "  "
+ │       ├─ storage.modifier.scope.luau [31..36]: "store"
+ │       ├─ punctuation.whitespace.optional.sd [36..37]: " "
+ │       ├─ variable.other.readwrite.luau [37..42]: "trust"
+ │       ├─ punctuation.whitespace.optional.sd [42..43]: " "
+ │       ├─ keyword.operator.assignment.luau [43..44]: "="
+ │       ├─ punctuation.whitespace.optional.sd [44..45]: " "
+ │       └─ constant.numeric.decimal.luau [45..46]: "0"
+ ├─ Newline [46..47]: "\n"
+ └─ meta.function.luau [47..48]
+     └─ meta.embedded.block.luau [47..48]
+         └─ punctuation.definition.template-expression.end.sd [47..48]: "}"

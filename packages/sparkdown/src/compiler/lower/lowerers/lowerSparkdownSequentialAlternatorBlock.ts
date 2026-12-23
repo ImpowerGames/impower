@@ -2,18 +2,19 @@ import { getDescendents } from "@impower/textmate-grammar-tree/src/tree/utils/ge
 import { ContentList } from "../../../inkjs/compiler/Parser/ParsedHierarchy/ContentList";
 import { Sequence } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Sequence/Sequence";
 import { SequenceType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Sequence/SequenceType";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import { ErrorType } from "../../types/Error";
+import { findChildByName } from "../../syntax/cstTraversal";
+import type { CompiledBlock } from "../types";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { findChildByName, lowerArms } from "../utils/alternatorArms";
-import { wrapInWeave } from "../utils/wrapInWeave";
-
-// queue          → Sequence(Once)         — plays through and stops
-// cycle          → Sequence(Cycle)        — repeats from start
-// chain          → Sequence(Stopping)     — repeats the last item forever
-// shuffle queue  → Sequence(Once | Shuffle)
-// shuffle cycle  → Sequence(Cycle | Shuffle)
-// shuffle chain  → Sequence(Stopping | Shuffle)
+import {
+  lowerArms,
+  reportAlternatorHead,
+  type ValuedArms,
+} from "../display/alternators";
+import { recordAlternatorSource } from "../memo/statementShape";
+import { statementSource } from "../weave/debugMetadata";
+import { wrapInWeave } from "../weave/blockWrappers";
 
 const TYPE_BY_KEYWORD: { [k: string]: SequenceType } = {
   queue: SequenceType.Once,
@@ -24,26 +25,15 @@ const TYPE_BY_KEYWORD: { [k: string]: SequenceType } = {
 export function lowerSparkdownSequentialAlternatorBlock(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
+  valued: ValuedArms | false = false,
 ): CompiledBlock {
-  // Works for both the top-level `LuauSparkdownSequentialAlternatorBlock`
-  // (block form: `queue ... | ... end` on its own lines) and the inline
-  // `LuauSequentialAlternatorBlock` (the variant the grammar produces
-  // when the construct appears inside `{...}` interpolation). The two
-  // rules generate begin/content/end children with different name
-  // prefixes; deriving the prefix from the node's own name lets the
-  // same lowerer handle both.
   const prefix = nodeRef.node.name;
   const begin = findChildByName(nodeRef.node, `${prefix}_begin`);
-  const keywords = begin
-    ? getDescendents("LuauControlKeyword", begin).map((k) =>
-        ctx.read(k.from, k.to).trim(),
-      )
+  const keywordNodes = begin
+    ? getDescendents("LuauControlKeyword", begin)
     : [];
+  const keywords = keywordNodes.map((k) => ctx.read(k.from, k.to).trim());
 
-  // Bare `shuffle` (no following alternator keyword) defaults to
-  // `cycle`. The author's intent for bare `shuffle | a | b end` is
-  // "pick a random arm each time around" — cycle-with-shuffle, not
-  // queue-with-shuffle (which would play through once and stop).
   let isShuffle = false;
   let mainKeyword = keywords[0] ?? "";
   if (keywords[0] === "shuffle") {
@@ -55,9 +45,28 @@ export function lowerSparkdownSequentialAlternatorBlock(
   if (isShuffle) seqType |= SequenceType.Shuffle;
 
   const content = findChildByName(nodeRef.node, `${prefix}_content`);
-  const arms = lowerArms(content, ctx);
+  if (!valued) reportAlternatorHead(nodeRef.node, ctx);
+  const arms = lowerArms(content, ctx, valued);
+
+  if (arms.length === 0) {
+    const first = keywordNodes[0];
+    const last = keywordNodes[keywordNodes.length - 1];
+    const at = first && last ? { from: first.from, to: last.to } : nodeRef.node;
+    const block = wrapInWeave([]);
+    block.diagnostics = [
+      ...(block.diagnostics ?? []),
+      {
+        message: `A \`${keywords.join(" ") || "queue"}\` needs at least one arm, written \`| ...\``,
+        severity: ErrorType.Error,
+        source: statementSource(at, ctx),
+      },
+    ];
+    return block;
+  }
 
   const contentLists = arms.map((arm) => new ContentList(arm.body));
   const sequence = new Sequence(contentLists, seqType);
+  sequence.valued = valued !== false;
+  recordAlternatorSource(ctx, sequence, nodeRef.node);
   return wrapInWeave([sequence]);
 }

@@ -1,0 +1,18 @@
+store value = 0
+scene compute
+  & do local t = { n = 5 }; local n: number = math.abs(-5); value = if false then t.n else n end
+  & local target = -> place
+  & do local identity = function(
+    n
+  )
+    return n
+  end; value = identity(5) end
+end
+scene start
+  & return value --[=[ é😀
+  comment ]=]
+  return to the village
+end
+scene place
+After.
+end

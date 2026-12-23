@@ -1,24 +1,5 @@
-// One-command launcher for the live editor + game-preview player dev servers.
-//
-//   npm run web:dev               # same-origin (default)
-//   npm run web:dev:same-origin
-//   npm run web:dev:cross-origin
-//
-// The editor (impower-dev) and player (sparkdown-player-app) are two separate
-// Vite dev servers that talk over a postMessage/MessageChannel handshake. Wiring
-// them by hand is a footgun: the editor needs to know the player's real port,
-// the player needs to know the editor's origin to reply, and each editor needs a
-// unique HMR_PORT — get any of these wrong (or collide with another worktree's
-// servers) and the Game Preview silently stays BLACK. This script removes the
-// footgun: it grabs free ports, derives every cross-referencing env var
-// consistently for the chosen mode, launches both, waits for readiness, and
-// prints the URL. It never collides with other running worktrees because every
-// port is chosen free at launch time.
-//
-// Env overrides (optional): EDITOR_PORT, PLAYER_PORT, HMR_PORT force specific
-// ports instead of auto-picking free ones.
-
-import { spawn } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
+import { linuxProcesses, treeSurvivors, windowsProcessTable } from "./process-table.mjs";
 import net from "node:net";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -26,10 +7,6 @@ import { dirname, join } from "node:path";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const IS_WIN = process.platform === "win32";
 
-// Ask the OS for a free TCP port by binding to :0 and reading the assignment.
-// There's an unavoidable tiny TOCTOU window between close() and the child
-// binding; we pass --strictPort to the player and pick the editor port last to
-// keep it small. Good enough for a dev launcher.
 function findFreePort() {
   return new Promise((resolve, reject) => {
     const srv = net.createServer();
@@ -48,7 +25,6 @@ async function pickPort(envName) {
   return findFreePort();
 }
 
-// Poll an http URL until it answers (any status) or we give up.
 async function waitForHttp(url, { timeoutMs = 180_000, intervalMs = 500 } = {}) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -62,8 +38,6 @@ async function waitForHttp(url, { timeoutMs = 180_000, intervalMs = 500 } = {}) 
   return false;
 }
 
-// Stream a child's output with a short prefix so both servers' logs interleave
-// readably in one terminal.
 function pipePrefixed(child, label) {
   const prefix = `[${label}] `;
   for (const stream of [child.stdout, child.stderr]) {
@@ -80,9 +54,6 @@ function pipePrefixed(child, label) {
 const children = [];
 
 function spawnServer(label, cwd, args, env) {
-  // `shell: true` is required on Windows so `npm` resolves to `npm.cmd` (Node 23
-  // refuses to spawn a `.cmd` directly) and is harmless on POSIX. Our args are
-  // all simple tokens (no spaces/quoting), so shell word-splitting is safe.
   const child = spawn("npm", args, {
     cwd: join(ROOT, cwd),
     env: { ...process.env, ...env },
@@ -100,40 +71,109 @@ function spawnServer(label, cwd, args, env) {
 }
 
 let shuttingDown = false;
+function linuxTree(known = new Map()) {
+  const rows = linuxProcesses();
+  const retained = rows.filter((row) => known.has(row.pid) && /^\d+$/.test(row.start ?? "") && known.get(row.pid) === row.start);
+  const owned = new Set([process.pid, ...retained.map((row) => row.pid)]);
+  let changed;
+  do {
+    changed = false;
+    for (const row of rows) {
+      if (!owned.has(row.pid) && (owned.has(row.parent) || row.group === process.pid)) {
+        owned.add(row.pid);
+        changed = true;
+      }
+    }
+  } while (changed);
+  return rows.filter((row) => row.pid !== process.pid && owned.has(row.pid) && row.state !== "Z" && row.state !== "X");
+}
+
 function shutdown(code) {
   if (shuttingDown) return;
   shuttingDown = true;
+  const tracked = new Map();
+  const stopLinux = (signal) => {
+    for (const row of linuxTree(tracked).reverse()) {
+      tracked.set(row.pid, row.start);
+      try { process.kill(row.pid, signal); }
+      catch (error) { if (error.code !== "ESRCH") throw error; }
+    }
+  };
+  if (process.platform === "linux") stopLinux("SIGTERM");
   for (const child of children) {
     if (child.pid == null || child.killed) continue;
     if (IS_WIN) {
-      // npm.cmd spawns a node grandchild (vite/tsx) that a plain kill orphans —
-      // taskkill /T tears down the whole tree.
       spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
         stdio: "ignore",
         windowsHide: true,
       });
-    } else {
+    } else if (process.platform !== "linux") {
       try {
         child.kill("SIGTERM");
       } catch {
-        /* already gone */
       }
     }
   }
-  setTimeout(() => process.exit(code), 500);
+  setTimeout(() => {
+    if (process.platform === "linux") stopLinux("SIGKILL");
+    process.exit(code);
+  }, 500);
 }
 
 process.on("SIGINT", () => shutdown(0));
 process.on("SIGTERM", () => shutdown(0));
+process.on("SIGHUP", () => shutdown(0));
 
-// Preview mode:
-//   same-origin  — the editor reverse-proxies the player under its OWN origin at
-//                  /__player/, so the live game DOM is reachable from the editor
-//                  page (window.__preview, devtools). Default.
-//   cross-origin — the editor embeds the player as a separate-origin iframe.
-// Both wire up identically from the user's side; they differ only in env. The
-// handshake works in both because the player learns the editor's origin
-// dynamically on localhost (sparkdown-player-app/src/main.ts).
+function jobScript(pid) {
+  return [
+    "$ErrorActionPreference = 'Stop'",
+    "try {",
+    "Add-Type -TypeDefinition @'",
+    "using System;",
+    "using System.ComponentModel;",
+    "using System.Runtime.InteropServices;",
+    "public static class DevPreviewJob {",
+    "  [StructLayout(LayoutKind.Sequential)] struct BASIC_LIMIT { public long processTime, jobTime; public uint flags; public UIntPtr minWorking, maxWorking; public uint activeLimit; public UIntPtr affinity; public uint priority, scheduling; }",
+    "  [StructLayout(LayoutKind.Sequential)] struct IO_COUNTERS { public ulong readOps, writeOps, otherOps, readBytes, writeBytes, otherBytes; }",
+    "  [StructLayout(LayoutKind.Sequential)] struct EXTENDED_LIMIT { public BASIC_LIMIT basic; public IO_COUNTERS io; public UIntPtr processMemory, jobMemory, peakProcessMemory, peakJobMemory; }",
+    '  [DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)] static extern IntPtr CreateJobObject(IntPtr attributes, string name);',
+    '  [DllImport("kernel32.dll", SetLastError=true)] static extern bool SetInformationJobObject(IntPtr job, int type, ref EXTENDED_LIMIT limit, int size);',
+    '  [DllImport("kernel32.dll", SetLastError=true)] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);',
+    '  [DllImport("kernel32.dll", SetLastError=true)] static extern bool DuplicateHandle(IntPtr sourceProcess, IntPtr source, IntPtr targetProcess, out IntPtr target, uint access, bool inherit, uint options);',
+    '  [DllImport("kernel32.dll", SetLastError=true)] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);',
+    '  [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();',
+    '  static void Check(bool ok, string what) { if (!ok) throw new Exception(what + ": " + new Win32Exception(Marshal.GetLastWin32Error()).Message); }',
+    "  public static void Bind(int pid) {",
+    "    IntPtr job = CreateJobObject(IntPtr.Zero, null);",
+    '    Check(job != IntPtr.Zero, "CreateJobObject");',
+    "    var limit = new EXTENDED_LIMIT();",
+    "    limit.basic.flags = 0x2000; // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE",
+    '    Check(SetInformationJobObject(job, 9, ref limit, Marshal.SizeOf(limit)), "SetInformationJobObject"); // JobObjectExtendedLimitInformation',
+    "    IntPtr launcher = OpenProcess(0x0141, false, pid); // PROCESS_DUP_HANDLE | PROCESS_SET_QUOTA | PROCESS_TERMINATE",
+    '    Check(launcher != IntPtr.Zero, "OpenProcess");',
+    "    // The launcher holds a handle before it joins, so this step exiting",
+    "    // never closes the job's last handle on a launcher already inside it.",
+    "    IntPtr copy;",
+    '    Check(DuplicateHandle(GetCurrentProcess(), job, launcher, out copy, 0, false, 2), "DuplicateHandle"); // DUPLICATE_SAME_ACCESS',
+    '    Check(AssignProcessToJobObject(job, launcher), "AssignProcessToJobObject");',
+    "  }",
+    "}",
+    "'@",
+    `[DevPreviewJob]::Bind(${pid})`,
+    "} catch { $e = $_.Exception; if ($e.InnerException) { $e = $e.InnerException }; [Console]::Out.Write($e.Message); exit 1 }",
+  ].join("\n");
+}
+
+function joinKillOnCloseJob() {
+  const result = spawnSync(
+    "powershell.exe",
+    ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(jobScript(process.pid), "utf16le").toString("base64")],
+    { encoding: "utf8", windowsHide: true, timeout: 60_000 },
+  );
+  if (result.status === 0) return null;
+  return result.stdout?.trim() || result.error?.message || `PowerShell exited with code ${result.status}`;
+}
+
 function parseMode() {
   const i = process.argv.indexOf("--mode");
   const mode = i >= 0 ? process.argv[i + 1] : "same-origin";
@@ -146,8 +186,128 @@ function parseMode() {
   return mode;
 }
 
+function parseIdleExitSeconds() {
+  const i = process.argv.indexOf("--idle-exit-seconds");
+  if (i < 0) return null;
+  const seconds = Number(process.argv[i + 1]);
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    process.stderr.write(`--idle-exit-seconds needs a positive number of seconds, not "${process.argv[i + 1]}".\n`);
+    process.exit(1);
+  }
+  return seconds;
+}
+
+const portOf = (address) => Number(address.slice(address.lastIndexOf(":") + 1));
+const hostOf = (address) => address.slice(0, address.lastIndexOf(":"));
+const loopback = (host) => /^\[?(?:127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)\]?$/.test(host);
+
+function parseNetstat(text) {
+  const listeners = [];
+  const established = [];
+  for (const line of text.split(/\r?\n/)) {
+    const [proto, local, foreign, state, pid] = line.trim().split(/\s+/);
+    if (proto !== "TCP") continue;
+    if (state === "LISTENING") listeners.push({ port: portOf(local), pid: Number(pid) });
+    else if (state === "ESTABLISHED") established.push({ localPort: portOf(local), foreignPort: portOf(foreign), foreignHost: hostOf(foreign), pid: Number(pid) });
+  }
+  return { listeners, established };
+}
+
+function parseSs(text) {
+  const listeners = [];
+  const established = [];
+  for (const line of text.split(/\r?\n/)) {
+    const [state, , , local, peer, ...rest] = line.trim().split(/\s+/);
+    if (!local || !peer) continue;
+    const pid = Number(/pid=(\d+)/.exec(rest.join(" "))?.[1] ?? NaN);
+    if (state === "LISTEN") listeners.push({ port: portOf(local), pid });
+    else if (state === "ESTAB") established.push({ localPort: portOf(local), foreignPort: portOf(peer), foreignHost: hostOf(peer), pid });
+  }
+  return { listeners, established };
+}
+
+const CENSUS = IS_WIN
+  ? { command: "netstat", args: ["-ano"], parse: parseNetstat }
+  : process.platform === "linux"
+    ? { command: "ss", args: ["-Htnap"], parse: parseSs }
+    : null;
+
+function readConnections() {
+  if (!CENSUS) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    execFile(CENSUS.command, CENSUS.args, { encoding: "utf8", windowsHide: true, timeout: 20_000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout) => {
+      resolve(error ? null : CENSUS.parse(stdout));
+    });
+  });
+}
+
+async function readOwnedProcesses() {
+  try {
+    const rows = IS_WIN ? await windowsProcessTable() : process.platform === "linux"
+      ? linuxProcesses().map((row) => ({ ...row, ppid: row.parent })) : [];
+    const owned = treeSurvivors(rows, rows, process.pid);
+    if (!owned?.length || owned.some((row) => !/^\d+$/.test(row.start ?? ""))) return null;
+    return new Map(owned.map((row) => [row.pid, row.start]));
+  } catch {
+    return null;
+  }
+}
+
+function stableOwnership(before, after) {
+  if (!before || !after) return null;
+  return new Set([...before].filter(([pid, start]) => after.get(pid) === start).map(([pid]) => pid));
+}
+
+function clientConnections(table, ports, owned) {
+  if (!owned?.size) return null;
+  const listeners = table.listeners.filter((row) => ports.includes(row.port));
+  if (!listeners.some((row) => owned.has(row.pid)) || listeners.some((row) => !Number.isInteger(row.pid))) return null;
+  const localClient = (row) => ports.includes(row.foreignPort) && loopback(row.foreignHost) && !owned.has(row.pid);
+  const remoteClient = (row) => {
+    if (!ports.includes(row.localPort) || loopback(row.foreignHost)) return false;
+    return !Number.isInteger(row.pid) || owned.has(row.pid);
+  };
+  return table.established.filter((row) => localClient(row) || remoteClient(row));
+}
+
+function stopWhenIdle(seconds, ports) {
+  const pollMs = Math.max(250, Math.min(30_000, (seconds * 1000) / 4));
+  let idleSince = Date.now();
+  let censusFailed = false;
+  const poll = async () => {
+    if (shuttingDown) return;
+    const before = await readOwnedProcesses();
+    const table = await readConnections();
+    const owned = stableOwnership(before, await readOwnedProcesses());
+    const clients = table === null ? null : clientConnections(table, ports, owned);
+    if (clients === null) {
+      if (!censusFailed) process.stdout.write(`\n  ! Idle exit suspended: the process/connection census (${CENSUS ? CENSUS.command : process.platform}) cannot establish the servers' ownership and connections.\n\n`);
+      censusFailed = true;
+      idleSince = Date.now();
+    } else if (clients.length) {
+      idleSince = Date.now();
+    } else if (Date.now() - idleSince >= seconds * 1000) {
+      process.stdout.write(`\n  Idle exit: no client held a connection to the servers for ${seconds} s; stopping both.\n\n`);
+      shutdown(0);
+      return;
+    }
+    setTimeout(poll, pollMs);
+  };
+  setTimeout(poll, pollMs);
+}
+
 async function main() {
   const mode = parseMode();
+  const idleExitSeconds = parseIdleExitSeconds();
+  if (IS_WIN) {
+    const problem = joinKillOnCloseJob();
+    if (problem) {
+      process.stdout.write(
+        `\n  ! Could not tie the servers to this launcher (${problem});\n` +
+          `    if it is killed rather than stopped, they keep running.\n`,
+      );
+    }
+  }
   const editorPort = await pickPort("EDITOR_PORT");
   const playerPort = await pickPort("PLAYER_PORT");
   const hmrPort = await pickPort("HMR_PORT");
@@ -161,13 +321,7 @@ async function main() {
       `  player  ${playerOrigin}\n\n`,
   );
 
-  // Player. Both modes pass VITE_SPARKDOWN_EDITOR_ORIGIN so its handshake replies
-  // target the editor precisely (the localhost relaxation in main.ts is the
-  // safety net for hand-launches, not a substitute here).
   if (mode === "same-origin") {
-    // Served under base "/__player/"; the editor proxies to it. The vite config
-    // reads SPARKDOWN_PLAYER_PORT (and pins hmr.clientPort to it); --strictPort
-    // makes a stolen port fail loudly instead of silently drifting.
     spawnServer("player", "sparkdown-player-app", ["run", "dev", "--", "--strictPort"], {
       VITE_SAME_ORIGIN_PREVIEW: "1",
       SPARKDOWN_PLAYER_PORT: String(playerPort),
@@ -179,7 +333,6 @@ async function main() {
     });
   }
 
-  // Editor.
   if (mode === "same-origin") {
     spawnServer("editor", "impower-dev", ["run", "dev"], {
       PORT: String(editorPort),
@@ -197,7 +350,7 @@ async function main() {
     });
   }
 
-  const ready = await waitForHttp(editorOrigin + "/");
+  const ready = await waitForHttp(editorOrigin + "/", idleExitSeconds === null ? {} : { timeoutMs: Infinity });
   if (ready) {
     process.stdout.write(
       `\n  ✓ Live preview ready → ${editorOrigin}\n` +
@@ -205,8 +358,10 @@ async function main() {
         (mode === "same-origin"
           ? " (game DOM reachable via window.__preview)\n"
           : "\n") +
-        `    (Ctrl+C stops both servers.)\n\n`,
+        `    (Ctrl+C stops both servers.)\n` +
+        (idleExitSeconds === null ? "\n" : `    (They stop themselves after ${idleExitSeconds} s without a client connection.)\n\n`),
     );
+    if (idleExitSeconds !== null) stopWhenIdle(idleExitSeconds, [editorPort, playerPort, hmrPort]);
   } else {
     process.stdout.write(
       `\n  ! Editor did not become ready within the timeout — check the logs above.\n\n`,

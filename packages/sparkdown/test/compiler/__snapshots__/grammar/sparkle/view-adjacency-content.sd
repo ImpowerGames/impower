@@ -1,0 +1,14 @@
+view main {
+  stage {
+    backdrop {
+      image "black"
+    }
+    portrait {
+      mask.shadow_1
+      image
+    }
+    label {
+      text "HP: {hp}"
+    }
+  }
+}

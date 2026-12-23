@@ -7,19 +7,24 @@
 * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { MatchRuleDefinition } from "../../types/GrammarDefinition";
 import type { Rule } from "../../types/Rule";
+import {
+  expandCaptureReferences,
+  hasCaptureReferences,
+} from "../../utils/captureReferences";
 import { createID } from "../../utils/createID";
 import { isSwitchRuleDefinition } from "../../utils/isSwitchRuleDefinition";
 import { GrammarNode } from "../GrammarNode";
 import type { GrammarRepository } from "../GrammarRepository";
 import { GrammarState } from "../GrammarState";
 import { Matched } from "../Matched";
-import { RegExpMatcher } from "../RegExpMatcher";
+import {
+  RegExpMatcher,
+  sliceWithTextRange,
+  type RegExpMatchResult,
+} from "../RegExpMatcher";
+import { ResumableTokenizer } from "../ResumableTokenizer";
 import { SwitchRule } from "./SwitchRule";
 
-/**
- * A {@link Rule} subclass that uses {@link RegExpMatcher} or
- * {@link StringMatcher} instances for the underlying pattern.
- */
 export class MatchRule implements Rule {
   repo: GrammarRepository;
 
@@ -31,6 +36,16 @@ export class MatchRule implements Rule {
 
   declare captures: (GrammarNode | SwitchRule)[];
 
+  nameTemplate: string | undefined;
+
+  captureTemplates: (string | undefined)[] | undefined;
+
+  captureContents: (GrammarNode | undefined)[] | undefined;
+
+  captureContentTemplates: (string | undefined)[] | undefined;
+
+  readonly skipped = false;
+
   constructor(repo: GrammarRepository, def: MatchRuleDefinition) {
     this.repo = repo;
 
@@ -39,8 +54,12 @@ export class MatchRule implements Rule {
     this.node = new GrammarNode(
       repo.nextTypeIndex(),
       def,
-      repo.grammar.declarator,
+      repo.declarator,
     );
+    this.nameTemplate = hasCaptureReferences(def.name) ? def.name : undefined;
+    this.captureTemplates = undefined;
+    this.captureContents = undefined;
+    this.captureContentTemplates = undefined;
 
     this.matcher = new RegExpMatcher(def.match, def.flags);
 
@@ -51,102 +70,258 @@ export class MatchRule implements Rule {
         const index = parseInt(key, 10);
         if (value != null) {
           const captureId = this.id + `_c${index}`;
-          if (isSwitchRuleDefinition(value)) {
-            this.captures[index] = repo.add(value, captureId);
+          const captureNode =
+            def.node === undefined ? undefined : def.node + `_c${index}`;
+          const capture =
+            captureNode === undefined ? value : { ...value, node: captureNode };
+          if (isSwitchRuleDefinition(capture)) {
+            this.captures[index] = repo.add(capture, captureId);
+            if (capture.contentName) {
+              this.captureContents ??= [];
+              this.captureContents[index] = repo.add(
+                {
+                  name: capture.contentName,
+                  node:
+                    captureNode === undefined
+                      ? undefined
+                      : captureNode + "_content",
+                },
+                captureId + "_content",
+              );
+              if (hasCaptureReferences(value.contentName)) {
+                this.captureContentTemplates ??= [];
+                this.captureContentTemplates[index] = value.contentName;
+              }
+            }
           } else {
-            this.captures[index] = repo.add(value, captureId);
+            this.captures[index] = repo.add(capture, captureId);
+          }
+          if (hasCaptureReferences(value.name)) {
+            this.captureTemplates ??= [];
+            this.captureTemplates[index] = value.name;
           }
         }
       }
     }
   }
 
+  private expanded(
+    base: GrammarNode,
+    template: string | undefined,
+    result: RegExpMatchResult,
+  ) {
+    return template === undefined
+      ? base
+      : this.repo.expand(base, expandCaptureReferences(template, result));
+  }
+
   match(state: GrammarState, from: number) {
-    if (state.possibleStackOverflow(this.id, from)) {
-      return null; // Detected infinite recursion
-    }
-    state.enter(this.id, from);
-    const str = state.str;
-    const result = this.matcher.match(str, from);
-    if (!result) {
-      state.exit(this.id, from);
+    return this.matchGroups(state, from)?.matched ?? null;
+  }
+
+  matchGroups(
+    state: GrammarState,
+    from: number,
+  ): { matched: Matched; groups: RegExpMatchResult } | null {
+    if (state.exceedsDepth()) {
       return null;
     }
-    const total = result[0];
-    if (total == null) {
-      state.exit(this.id, from);
+    state.line(from);
+    const lineStart = state.lineStart;
+    const lineText = state.lineText;
+    const result = this.matcher.match(
+      lineText,
+      from - lineStart,
+      this.matcher.hasAnchor && state.isAnchor(from),
+    );
+    const total = result?.[0];
+    if (!result || total == null) {
       return null;
     }
-    const matched = Matched.create(this.node, from, total.length);
+    const matched = Matched.create(
+      this.expanded(this.node, this.nameTemplate, result),
+      from,
+      total.length,
+    );
     if (this.captures) {
-      if (result) {
+      if (result.indices) {
+        this.placeFromIndices(
+          matched,
+          result,
+          result.indices,
+          lineStart,
+          lineText,
+          state,
+        );
+      } else {
         let pos = from;
+        let uncovered = false;
         result.forEach((resultStr, resultIndex) => {
-          const resultStrLength = resultStr?.length ?? 0;
-          const state = new GrammarState(resultStr ?? "");
           const capture = this.captures?.[resultIndex];
           if (capture) {
-            if (capture instanceof SwitchRule) {
-              const children: Matched[] = [];
-              // Zero-width capture: try to match the inner patterns
-              // once against the empty string. Patterns that can match
-              // zero-width (e.g. `OptionalWhitespace` with `*`) emit a
-              // node here, so downstream formatters can detect every
-              // capture boundary even when the source has no
-              // whitespace there. Patterns that can't match
-              // zero-width (e.g. `RequiredWhitespace` with `+`) return
-              // null and nothing is pushed.
-              if (resultStr != null && resultStr.length === 0) {
-                const matched = capture.match(state, 0);
-                if (matched) {
-                  matched.offset(pos);
-                  children.push(matched);
-                }
-              }
-              let i = 0;
-              while (i < resultStrLength) {
-                const matched = capture.match(state, i);
-                if (matched?.length) {
-                  matched.offset(pos + i);
-                  children.push(matched);
-                  i += matched.length;
-                } else {
-                  const noneMatched = Matched.create(
-                    GrammarNode.Unrecognized,
-                    pos + i,
-                    1,
-                  );
-                  children.push(noneMatched);
-                  break;
-                }
-              }
-              const captureMatched = Matched.create(
-                capture.node,
-                pos,
-                resultStrLength,
-                children.length > 0 ? children : undefined,
-              );
-              matched.children ??= [];
-              matched.children.push(captureMatched);
-            } else {
-              const captureMatched = Matched.create(
-                capture,
-                pos,
-                resultStrLength,
-              );
-              matched.children ??= [];
-              matched.children.push(captureMatched);
+            const captured = this.capture(
+              capture,
+              resultIndex,
+              result,
+              resultStr,
+              pos,
+              lineStart,
+              lineText,
+              state,
+            );
+            matched.children ??= [];
+            matched.children.push(captured);
+            if (captured.length < (resultStr?.length ?? 0)) {
+              uncovered = true;
             }
+          } else if (resultIndex > 0 && resultStr) {
+            uncovered = true;
           }
           if (resultIndex > 0) {
-            // First capture is always the total match so it's length shouldn't count
-            pos += resultStrLength;
+            pos += resultStr?.length ?? 0;
           }
         });
+        if (uncovered && !this.captures[0]) {
+          fillGaps(matched);
+        }
       }
     }
 
-    state.exit(this.id, from);
-    return matched;
+    return { matched, groups: result };
+  }
+
+  private placeFromIndices(
+    matched: Matched,
+    result: RegExpMatchResult,
+    indices: ([number, number] | undefined)[],
+    lineStart: number,
+    lineText: string,
+    state: GrammarState,
+  ) {
+    const parents = this.matcher.groupParents;
+    const captures = this.captures;
+    const end = matched.from + matched.length;
+    const open: { matched: Matched; patterns: boolean }[] = [];
+    const hosts = new Set<Matched>([matched]);
+    let pos = matched.from;
+    for (let i = 0; i < result.length; i++) {
+      const parent = i === 0 ? 0 : (parents[i] ?? 0);
+      const range: [number, number] | undefined =
+        i === 0 ? [matched.from - lineStart, end - lineStart] : indices[i];
+      if (!range && parent !== 0) {
+        continue;
+      }
+      const start = range ? lineStart + range[0] : pos;
+      const stop = range ? lineStart + range[1] : pos;
+      if (i > 0 && parent === 0) {
+        pos = stop;
+      }
+      const capture = captures[i];
+      if (!capture || start < matched.from || stop > end) {
+        continue;
+      }
+      while (open.length > 0 && endOf(open.at(-1)!.matched) <= start) {
+        open.pop();
+      }
+      const owner = open.at(-1);
+      if (owner?.patterns) {
+        continue;
+      }
+      const host = owner?.matched ?? matched;
+      if (stop > endOf(host) || start < host.from) {
+        continue;
+      }
+      const captureMatched = this.capture(
+        capture,
+        i,
+        result,
+        result[i],
+        start,
+        lineStart,
+        lineText,
+        state,
+      );
+      host.children ??= [];
+      host.children.push(captureMatched);
+      hosts.add(host);
+      open.push({ matched: captureMatched, patterns: capture instanceof SwitchRule });
+    }
+    for (const host of hosts) {
+      host.children?.sort((a, b) => a.from - b.from);
+      fillGaps(host);
+    }
+  }
+
+  private capture(
+    capture: GrammarNode | SwitchRule,
+    index: number,
+    result: RegExpMatchResult,
+    resultStr: string | undefined,
+    pos: number,
+    lineStart: number,
+    lineText: string,
+    state: GrammarState,
+  ) {
+    const resultStrLength = resultStr?.length ?? 0;
+    if (!(capture instanceof SwitchRule)) {
+      return Matched.create(
+        this.expanded(capture, this.captureTemplates?.[index], result),
+        pos,
+        resultStrLength,
+      );
+    }
+    const node = this.expanded(
+      capture.node,
+      this.captureTemplates?.[index],
+      result,
+    );
+    if (resultStr == null) {
+      return Matched.create(node, pos, 0);
+    }
+    const start = pos - lineStart;
+    const { tokens, to } = ResumableTokenizer.tokenizeCapture(
+      this.repo.grammar,
+      [capture],
+      sliceWithTextRange(lineText, start + resultStrLength),
+      start,
+      lineStart,
+      state.enclosingAt(lineStart, capture.id, pos),
+    );
+    if (tokens.length === 0) {
+      return Matched.create(node, pos, 0);
+    }
+    const content = this.captureContents?.[index];
+    if (content) {
+      return Matched.tokenized(
+        this.expanded(content, this.captureContentTemplates?.[index], result),
+        pos,
+        to - start,
+        tokens,
+      ).wrap(node);
+    }
+    return Matched.tokenized(node, pos, to - start, tokens);
   }
 }
+
+const endOf = (matched: Matched) => matched.from + matched.length;
+
+const fillGaps = (matched: Matched) => {
+  const children = matched.children;
+  if (!children?.length) {
+    return;
+  }
+  const filled: Matched[] = [];
+  let pos = matched.from;
+  for (const child of children) {
+    if (child.from > pos) {
+      filled.push(new Matched(GrammarNode.None, pos, child.from - pos));
+    }
+    filled.push(child);
+    pos = Math.max(pos, child.from + child.length);
+  }
+  const end = matched.from + matched.length;
+  if (end > pos) {
+    filled.push(new Matched(GrammarNode.None, pos, end - pos));
+  }
+  matched.children = filled;
+};

@@ -1,0 +1,59 @@
+export function generatePerfScreenplay(sceneCount: number): string {
+  const lines: string[] = [];
+  lines.push("title: Perf Fixture");
+  lines.push("author: Anonymous");
+  lines.push("");
+  for (let i = 0; i < 8; i++) {
+    lines.push(`define character.char_${i} {`);
+    lines.push(`  name = "Character ${i}"`);
+    lines.push(`  color = "#${(i * 111111).toString(16).padStart(6, "0")}"`);
+    lines.push("}");
+    lines.push("");
+  }
+  for (let i = 0; i < 4; i++) {
+    lines.push(`function helper_${i}(x)`);
+    lines.push(`  local y = x + ${i}`);
+    lines.push(`  return y * 2`);
+    lines.push("end");
+    lines.push("");
+  }
+  lines.push("store trust = 0");
+  lines.push("store mood = 0");
+  lines.push("");
+
+  for (let s = 0; s < sceneCount; s++) {
+    const c = s % 8;
+    lines.push(`scene Scene_${s}`);
+    lines.push(`= INT. LOCATION ${s} - DAY`);
+    lines.push(`[[show backdrop location_${s % 10}]]`);
+    lines.push(":");
+    lines.push(`  A character walks into location ${s}.`);
+    lines.push(`  The light shifts as the scene ${s} opens.`);
+    lines.push("");
+    lines.push(`char_${c}:`);
+    lines.push(`  This is dialogue line one in scene ${s}.`);
+    lines.push(`  And here is a second line with *emphasis* and {trust} state.`);
+    lines.push("");
+    lines.push("if trust > 5 then");
+    lines.push(`  char_${(c + 1) % 8}: I trust you now in scene ${s}.`);
+    lines.push("else");
+    lines.push(`  char_${(c + 1) % 8}: Not yet, scene ${s}.`);
+    lines.push("end");
+    lines.push("");
+    lines.push(`& trust = helper_${s % 4}(trust)`);
+    lines.push("");
+    lines.push("choose");
+    lines.push(`  + [Be brave in ${s}.]`);
+    lines.push(`    & mood += 1`);
+    lines.push(`    char_${c}: Bravery chosen.`);
+    lines.push(`  + [Be cautious in ${s}.]`);
+    lines.push(`    & mood -= 1`);
+    lines.push(`    char_${c}: Caution chosen.`);
+    lines.push("end");
+    lines.push("");
+    lines.push("-> DONE");
+    lines.push("end");
+    lines.push("");
+  }
+  return lines.join("\n");
+}

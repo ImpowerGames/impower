@@ -1,26 +1,28 @@
 # InkJS (Sparkdown Flavor)
 
-Spark games utilize a slightly modified version of [inkjs](https://github.com/y-lohse/inkjs/) compiler -- a javascript port of inkle's [ink](https://github.com/inkle/ink) scripting language -- to compile and run sparkdown.
+Sparkdown began as a modified version of the [inkjs](https://github.com/y-lohse/inkjs/) compiler and engine, a JavaScript port of inkle's [ink](https://github.com/inkle/ink) scripting language.
 
-While the inkjs engine remains largely untouched, the new compiler diverges from the standard inkjs compiler in a few important ways in order to more easily support sparkdown without requiring the user to do too much manual escaping or tagging.
+What stays of that fork in this directory is the parsed hierarchy (`compiler/Parser/ParsedHierarchy/`), whose classes the lowerer builds from the syntax tree and which emit the statement chunks a story runs as (`EmitProgram`), and `compiler/Parser/ErrorType.ts`. The inkjs engine is gone (#705): stories run on the binary program engine, `../ts-vm/ProgramStory.ts`, on the value layer kept from the inkjs runtime in `../ts-vm/` (see [its README](../ts-vm/README.md)). `../compiler/diagnostics/DebugMetadata.ts`, `../compiler/types/Error.ts`, `../compiler/types/INamedContent.ts`, `../compiler/types/TypeAssertion.ts` and `../program/StructDefinition.ts` came from that runtime too, under the same MIT license (`LICENSE`). The [Sparkdown Runtime Guide](../../docs/runtime/RUNTIME.md) describes how a story runs.
 
-Each of these changes are explained below...
+The sections below record how the fork diverged from standard inkjs. The engine changes are history. The compiler changes describe the fork's ink parser, which the lowerer has since replaced, and much of the syntax they show has changed with it; [`DIVERGENCES.md`](../../docs/runtime/DIVERGENCES.md) describes the language as it is.
 
-## Engine Changes:
+## Engine Changes (history):
 
 ### 1. Internal whitespace is no longer collapsed at runtime
 
-Since whitespace is syntactically relevant in sparkdown, the inkjs engine has been updated to no longer collapse whitespace when outputting text.
+Since whitespace is syntactically relevant in sparkdown, the inkjs engine was changed to no longer collapse whitespace when outputting text.
 
 This way we can continue using the number of spaces to determine things like the length of pauses between words when text is typing out.
 
-### 2. Story now has an onWriteRuntimeObject callback
+The program engine keeps this: a game turns off `collapseWhitespace` and `processEscapes` on its story (`cleanOutputWhitespace` in `../ts-vm/outputWhitespace.ts`).
 
-This is called when an InkObject is compiled into a runtime object. It is useful for recording the runtime path of a particular script statement.
+### 2. Story had an onWriteRuntimeObject callback
+
+This was called when an InkObject was compiled into a runtime object, to record the runtime path of a particular script statement. It went with the inkjs engine (#705): a statement's position is now an address, which `ProgramStory.onExecute` reports as each instruction runs.
 
 ## Compiler Changes:
 
-### 1. The keywords `var` `const` `list` `external` and `include` can be lowercase
+### 1. The keywords `var` `const` `list` and `external` can be lowercase
 
 This helps keep our keyword naming convention consistent across the entire syntax.
 
@@ -134,59 +136,59 @@ contact:
 
 ---
 
-### 6. You can define objects and arrays with `define`
+### 6. You can define objects with `define`
 
-The new compiler supports using yaml-esque syntax to define constant objects and arrays:
+A `define` block opens with `define <name> {`, lists its properties one per line, and closes with `}`. A property can hold a list written as a table of values:
 
 ```
-define alison:
+define alison {
   first_name = "Alison"
   last_name = "Smith"
   nickname = "Allie"
-
-define fears:
-  - "spiders"
-  - "heights"
-  - "darkness"
+  fears = { "spiders", "heights", "darkness" }
+}
 ```
 
 ---
 
-### 7. You can specify an object's type with `DEFINE type.name`
+### 7. You can give an object a type
 
-An object's type can be specified by prefixing its name with a type and a dot separator
+An object's type is the word before the dot in its header: `define character.alison {` makes `alison` a `character`.
 
-This will ensure that the object inherits all properties from the defined type (and overrides them if specified).
+The object inherits every property of that type and overrides the ones it sets itself.
 
 ```
-define character:
+define character {
   first_name = "???"
   last_name = "???"
   nickname = "???"
   voice = "mid"
   color = "#FFFFFF"
+}
 
-define character.alison:
+define character.alison {
   first_name = "Alison"
   last_name = "Smith"
   nickname = "Alice"
   voice = "high"
+}
 
-define character.robert:
+define character.robert {
   first_name = "Robert"
   last_name = "Smith"
   nickname = "Bob"
   voice = "low"
+}
 ```
 
-Defines can't be set at runtime and aren't saved in the save state.
-So they are mostly useful for configuration:
+Defines can't be set at runtime and aren't saved in the save state. So they are mostly useful for configuration:
 
 ```
-define style.dialogue:
+define dialogue_box {
   color = "#FFFFFF"
   background_color = "#0000FF"
   border = "1px solid #000000"
+}
 ```
 
 ---

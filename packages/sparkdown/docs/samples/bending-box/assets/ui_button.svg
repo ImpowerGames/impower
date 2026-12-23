@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="96" viewBox="0 0 120 48" preserveAspectRatio="none">
+  <path data-name="face pose.rest default" d="M4 10L116 6L112 42L8 44Z" fill="#111111"/>
+  <path data-name="face pose.raised" d="M2 4L118 2L114 40L6 42Z" fill="#e5bd30"/>
+  <path data-name="face pose.pressed" d="M8 14L112 12L110 46L10 46Z" fill="#7a5f12"/>
+</svg>

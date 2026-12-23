@@ -1,0 +1,171 @@
+import { describe, expect, test } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+
+function diagnosticsFor(source: string): string[] {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [
+      {
+        uri: "inmemory:///main.sd",
+        type: "script",
+        name: "main",
+        ext: "sd",
+        text: source,
+        version: 1,
+        languageId: "sparkdown",
+      },
+    ],
+  });
+  const result = compiler.compile({
+    textDocument: { uri: "inmemory:///main.sd" },
+  });
+  const out: string[] = [];
+  for (const docDiagnostics of Object.values(result.program.diagnostics ?? {})) {
+    for (const d of docDiagnostics) {
+      const raw = (d as any).message;
+      out.push(typeof raw === "string" ? raw : raw?.value ?? JSON.stringify(d));
+    }
+  }
+  return out;
+}
+
+const inStart = (line: string) => `scene start\n  ${line}\nend\n`;
+
+const VIEW = `view hud {
+  text "HP"
+}
+`;
+
+describe("view lifecycle directive validation ([[open/close VIEW]])", () => {
+  test("[[open hud]] for a defined view produces no diagnostics", () => {
+    expect(diagnosticsFor(VIEW + inStart("[[open hud]]"))).toEqual([]);
+  });
+
+  test("[[close hud]] for a defined view produces no diagnostics", () => {
+    expect(diagnosticsFor(VIEW + inStart("[[close hud]]"))).toEqual([]);
+  });
+
+  test("open/close inherit the with/over/after/wait clauses cleanly", () => {
+    expect(
+      diagnosticsFor(VIEW + inStart("[[open hud using fade over 1s after 0.2s]]")),
+    ).toEqual([]);
+    expect(
+      diagnosticsFor(VIEW + inStart("[[close hud using fade over 0.5s wait]]")),
+    ).toEqual([]);
+  });
+
+  test("the `ease` clause is validated (parity with images)", () => {
+    expect(
+      diagnosticsFor(VIEW + inStart("[[open hud ease not_an_ease]]")).some((m) =>
+        m.includes("ease"),
+      ),
+    ).toBe(true);
+  });
+
+  test("opening an undefined view warns about the view", () => {
+    const diags = diagnosticsFor(VIEW + inStart("[[open ghost]]"));
+    expect(diags.some((m) => m.includes("Cannot find view"))).toBe(true);
+    expect(diags.some((m) => m.includes("Unrecognized"))).toBe(false);
+  });
+
+  test("a control verb used in the wrong bracket still warns", () => {
+    const diags = diagnosticsFor(VIEW + inStart("[[stop hud]]"));
+    expect(diags.some((m) => m.includes("Unrecognized"))).toBe(true);
+  });
+});
+
+const MENU = `screen menu {
+}
+view pause in menu {
+  text "Paused"
+}
+view settings in menu {
+  text "Settings"
+}
+`;
+
+describe("screen navigation directive validation ([[navigate SCREEN to VIEW]])", () => {
+  test("a defined screen + in-screen views produce no diagnostics", () => {
+    expect(diagnosticsFor(MENU + inStart("[[navigate menu to settings]]"))).toEqual([]);
+  });
+
+  test("clauses after the destination validate cleanly", () => {
+    expect(
+      diagnosticsFor(MENU + inStart("[[navigate menu to settings using fade over 1s]]")),
+    ).toEqual([]);
+  });
+
+  test("`to` followed by a view name does NOT trigger the numeric-`to` error", () => {
+    const diags = diagnosticsFor(MENU + inStart("[[navigate menu to settings]]"));
+    expect(diags.some((m) => m.includes("should be followed by a number"))).toBe(
+      false,
+    );
+  });
+
+  test("navigating to an undefined view warns about the view", () => {
+    const diags = diagnosticsFor(MENU + inStart("[[navigate menu to ghost]]"));
+    expect(diags.some((m) => m.includes("Cannot find view"))).toBe(true);
+  });
+
+  test("an undefined screen warns about the screen", () => {
+    const diags = diagnosticsFor(MENU + inStart("[[navigate nogroup to settings]]"));
+    expect(diags.some((m) => m.includes("Cannot find screen"))).toBe(true);
+  });
+
+  test("a VIEW name used as the screen warns it's not a screen", () => {
+    const diags = diagnosticsFor(MENU + inStart("[[navigate pause to settings]]"));
+    expect(diags.some((m) => m.includes("Cannot find screen"))).toBe(true);
+  });
+
+  test("a bare [[navigate SCREEN]] (no `to`) warns it's incomplete", () => {
+    const diags = diagnosticsFor(MENU + inStart("[[navigate menu]]"));
+    expect(diags.some((m) => m.includes("Incomplete"))).toBe(true);
+  });
+});
+
+describe("view `in SCREEN` clause validation", () => {
+  test("`in` referencing a defined screen is clean", () => {
+    expect(
+      diagnosticsFor(`screen menu {\n}\nview pause in menu {\n  text "x"\n}\n\nscene start\nend\n`),
+    ).toEqual([]);
+  });
+
+  test("`in` referencing an undefined screen warns (typo guard)", () => {
+    const diags = diagnosticsFor(
+      `view pause in menyu {\n  text "x"\n}\n`,
+    );
+    expect(diags.some((m) => m.includes("Cannot find screen"))).toBe(true);
+  });
+});
+
+describe("[[clear VIEW]] (#1991)", () => {
+  test("[[clear textstream]] produces no diagnostics", () => {
+    expect(diagnosticsFor(inStart("[[clear textstream]]"))).toEqual([]);
+  });
+
+  test("[[clear textbox]] warns that textbox has no stream to clear", () => {
+    expect(diagnosticsFor(inStart("[[clear textbox]]"))).toEqual([
+      "`textbox` has no stream to clear.",
+    ]);
+  });
+});
+
+describe("[[open]] and [[close]] on a screen (I-2740)", () => {
+  test("[[close textbox]] and [[open textbox]] name the built-in screen and produce no diagnostics", () => {
+    expect(diagnosticsFor(inStart("[[close textbox]]\n  Hidden.\n  [[open textbox]]\n  Shown."))).toEqual([]);
+  });
+
+  test("a name that is neither a view nor a screen still warns", () => {
+    expect(diagnosticsFor(inStart("[[close textbax]]"))).toEqual([
+      expect.stringContaining("Cannot find view named `textbax`"),
+    ]);
+  });
+});
+
+describe("[[clear]] with no view (#1991)", () => {
+  test("warns that clear names no view", () => {
+    expect(diagnosticsFor(inStart("[[clear]]"))).toEqual([
+      "Incomplete `clear`: name the view to clear\n> e.g. `[[clear textstream]]`",
+    ]);
+  });
+});

@@ -1,0 +1,13 @@
+scene start
+  & myFunc()
+  & aKnot()
+  -> myFunc
+  done
+end
+
+function myFunc() return end
+
+scene aKnot
+  This is a normal scene.
+  fin
+end

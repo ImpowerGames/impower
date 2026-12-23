@@ -2,6 +2,7 @@ import {
   autocompletion,
   Completion,
   CompletionContext,
+  CompletionResult,
   CompletionSource,
   completionStatus,
   insertCompletionText,
@@ -11,9 +12,11 @@ import {
   startCompletion,
 } from "@codemirror/autocomplete";
 import {
+  ChangeDesc,
   ChangeSet,
   EditorState,
   Extension,
+  Text,
   Transaction,
   TransactionSpec,
 } from "@codemirror/state";
@@ -27,75 +30,20 @@ import {
 import type * as lsp from "vscode-languageserver-protocol";
 import { LSPClientExtension } from "./client";
 import { LSPPlugin } from "./plugin";
+import { convertFromPosition } from "./pos";
+import {
+  registerCompletionDocs,
+  trackExplicitRequest,
+  suggestions,
+} from "./suggestions";
 
 const completionTheme = EditorView.baseTheme({
   "& .cm-tooltip": {
     fontFamily: `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto`,
     fontSize: "0.96em",
-    border: `solid 1px #FFFFFF21`,
-    borderRadius: "4px",
-  },
-  "& .cm-tooltip pre": {
-    margin: "4px 8px",
-  },
-  "& .cm-tooltip.cm-tooltip-autocomplete": {
-    minWidth: "min(90vw, 400px)",
-  },
-  "& .cm-tooltip.cm-tooltip-autocomplete > ul > li": {
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
-    padding: "3px 10px 3px 2px",
-  },
-  "& .cm-tooltip.cm-completionInfo pre": {
-    margin: "0",
-  },
-  // The server's preview markup sizes its own thumbnail with an inline
-  // `height`, and VS Code sizes it from the same markup. Restating a height
-  // here would make that number inert on this surface alone and let the two
-  // surfaces drift, so height is left to the markup. Width is bounded only so
-  // an unusually wide asset cannot push the panel past its container;
-  // `contain` keeps the aspect ratio when that bound bites.
-  "& .cm-tooltip.cm-completionInfo img": {
-    maxWidth: "100%",
-    objectFit: "contain",
-  },
-  "& .cm-tooltip.cm-completionInfo.cm-completionInfo-right": {
-    marginTop: "-1px",
-  },
-  "& .cm-tooltip.cm-completionInfo.cm-completionInfo-left": {
-    marginTop: "-1px",
-  },
-  "& .cm-tooltip.cm-completionInfo.cm-completionInfo-right-above": {
-    marginBottom: "-2px",
-    left: "-1px",
-    width: "calc(100% + 2px)",
-  },
-  "& .cm-tooltip.cm-completionInfo.cm-completionInfo-left-above": {
-    marginBottom: "-2px",
-    top: "-1px",
-    left: "-1px",
-    width: "calc(100% + 2px)",
-  },
-  "& .cm-tooltip.cm-completionInfo.cm-completionInfo-right-below": {
-    marginTop: "-2px",
-    left: "-1px",
-    width: "calc(100% + 2px)",
-  },
-  "& .cm-tooltip.cm-completionInfo.cm-completionInfo-left-below": {
-    marginTop: "-2px",
-    top: "-1px",
-    left: "-1px",
-    width: "calc(100% + 2px)",
-  },
-
-  ".cm-tooltip.cm-tooltip-autocomplete > ul > li:active:not(:disabled)": {
-    backgroundColor: "rgba(255, 255, 255, 0.06)",
-  },
-  "@media (hover: hover) and (pointer: fine)": {
-    ".cm-tooltip.cm-tooltip-autocomplete > ul > li:hover:not(:disabled)": {
-      backgroundColor: "rgba(255, 255, 255, 0.06)",
-    },
+    border: "solid 1px var(--edge)",
+    borderRadius: "var(--radius)",
+    boxShadow: "var(--float-shadow)",
   },
 });
 
@@ -125,13 +73,11 @@ const positionInfo = (
   if (left && spaceLeft < Math.min(infoWidth, spaceRight)) left = false;
   else if (!left && spaceRight < Math.min(infoWidth, spaceLeft)) left = true;
   if (infoWidth <= (left ? spaceLeft : spaceRight)) {
-    // Wide screen
     offset =
       Math.max(space.top, Math.min(list.top, space.bottom - infoHeight)) -
       list.top;
     maxWidth = Math.min(Info.Width, left ? spaceLeft : spaceRight);
   } else {
-    // Narrow screen
     narrow = true;
     maxWidth = Math.min(
       Info.Width,
@@ -139,11 +85,9 @@ const positionInfo = (
     );
     let spaceBelow = space.bottom - list.bottom;
     if (spaceBelow >= infoHeight || spaceBelow > list.top) {
-      // Show info below the completion
       vertical = "below";
       offset = list.bottom - list.top;
     } else {
-      // Show info above the completion
       vertical = "above";
       side = "bottom";
       offset = list.bottom - list.top;
@@ -192,16 +136,9 @@ export const getServerCompletionContext = (
 };
 
 export interface ServerCompletionsConfig {
-  /// By default, the completion source that asks the language server
-  /// for completions is added as a regular source, in addition to any
-  /// other sources. Set this to true to make it replace all
-  /// completion sources.
   override?: boolean;
 }
 
-/// Register the [language server completion
-/// source](#lsp-client.serverCompletionSource) as an autocompletion
-/// source.
 export function serverCompletions(
   config: ServerCompletionsConfig = {},
 ): LSPClientExtension {
@@ -209,10 +146,12 @@ export function serverCompletions(
   const autocompletionConfig = {
     positionInfo,
     filterStrict: true,
+    defaultKeymap: false,
   };
   if (config.override) {
     editorExtension = [
       completionTheme,
+      suggestions(),
       autocompletion({
         ...autocompletionConfig,
         override: [serverCompletionSource],
@@ -222,6 +161,7 @@ export function serverCompletions(
     let data = [{ autocomplete: serverCompletionSource }];
     editorExtension = [
       completionTheme,
+      suggestions(),
       autocompletion({ ...autocompletionConfig }),
       EditorState.languageData.of(() => data),
     ];
@@ -274,8 +214,6 @@ function getCompletions(
   >("textDocument/completion", params);
 }
 
-/// A completion source that requests completions from a language
-/// server.
 export const serverCompletionSource: CompletionSource = (context) => {
   const plugin = context.view && LSPPlugin.get(context.view);
   if (!plugin) return null;
@@ -287,49 +225,67 @@ export const serverCompletionSource: CompletionSource = (context) => {
   }
   const validFor = getValidFor(triggerCharacters);
   const active = context.matchBefore(validFor);
-  const from = active?.from ?? context.pos;
-  return getCompletions(plugin, context.pos, serverContext, context).then(
+  const { state, pos } = context;
+  const answered =
+    context.explicit && context.view
+      ? trackExplicitRequest(context.view, pos)
+      : () => {};
+  return getCompletions(plugin, pos, serverContext, context).then(
     (result) => {
+      answered();
       if (!result) return null;
       const items = Array.isArray(result) ? result : result.items;
       const itemDefaults = Array.isArray(result) ? {} : result.itemDefaults;
-      const options = items
-        .sort((a, b) => {
-          if (a.sortText != null && b.sortText != null) {
-            const aSortText = a.sortText;
-            const bSortText = b.sortText;
-            if (aSortText < bSortText) {
-              return -1;
-            }
-            if (aSortText > bSortText) {
-              return 1;
-            }
+      items.sort((a, b) => {
+        if (a.sortText != null && b.sortText != null) {
+          const aSortText = a.sortText;
+          const bSortText = b.sortText;
+          if (aSortText < bSortText) {
+            return -1;
           }
-          return 0;
-        })
-        .map((item: lsp.CompletionItem, index) =>
-          serverCompletionOption(item, index, itemDefaults, validFor, plugin),
-        );
-
-      if (options.length === 0) {
+          if (aSortText > bSortText) {
+            return 1;
+          }
+        }
+        return 0;
+      });
+      if (items.length === 0) {
         return null;
       }
-
-      return {
-        from,
-        validFor,
+      const ranges = items.map((item) =>
+        getEditRange(item, itemDefaults, state.doc, pos),
+      );
+      const first = ranges.find((r) => r != null);
+      const range = { from: first?.from ?? active?.from ?? pos, to: pos };
+      const options = items.map((item, index) =>
+        serverCompletionOption(item, index, itemDefaults, validFor, plugin, {
+          result: range,
+          item: ranges[index] ?? range,
+        }),
+      );
+      const floor = Math.max(
+        range.from,
+        ...ranges.map((r) => r?.from ?? range.from),
+      );
+      const listResult = (end: number): CompletionResult => ({
+        from: range.from,
+        validFor: keepsWord(state.sliceDoc(range.from, pos), triggerCharacters),
         options,
         commitCharacters: itemDefaults?.commitCharacters,
-        map: (result, changes) => ({
-          ...result,
-          from: changes.mapPos(result.from),
-        }),
-      };
+        map: (current, changes) =>
+          keepsRanges(floor, end, changes)
+            ? {
+                ...listResult(changes.mapPos(end, 1)),
+                from: changes.mapPos(current.from),
+              }
+            : null,
+      });
+      return listResult(pos);
     },
     (err): null => {
       if (
         "code" in err &&
-        (err as lsp.ResponseError).code == -32800 /* RequestCancelled */
+        (err as lsp.ResponseError).code == -32800
       )
         return null;
       throw err;
@@ -337,22 +293,72 @@ export const serverCompletionSource: CompletionSource = (context) => {
   );
 };
 
-/** The CodeMirror option for one language-server completion item, as
- *  `serverCompletionSource` offers it. `plugin` supplies the documentation
- *  panel; without it the option has none. */
+interface OffsetRange {
+  from: number;
+  to: number;
+}
+
+interface CompletionRequestRange {
+  result: OffsetRange;
+  item: OffsetRange;
+}
+
+function keepsRanges(floor: number, end: number, changes: ChangeDesc) {
+  let kept = true;
+  changes.iterChangedRanges((fromA, toA) => {
+    if (toA !== end || fromA < floor) {
+      kept = false;
+    }
+  });
+  return kept;
+}
+
+function getEditRange(
+  item: lsp.CompletionItem,
+  itemDefaults: lsp.CompletionList["itemDefaults"],
+  doc: Text,
+  pos: number,
+): OffsetRange | null {
+  const edit = item.textEdit ?? itemDefaults?.editRange;
+  if (!edit) {
+    return null;
+  }
+  const range: lsp.Range =
+    "range" in edit ? edit.range : "replace" in edit ? edit.replace : edit;
+  if (range.start.line !== range.end.line) {
+    return null;
+  }
+  const from = convertFromPosition(doc, range.start);
+  const to = convertFromPosition(doc, range.end);
+  return from <= pos && pos <= to ? { from, to } : null;
+}
+
+function keepsWord(typed: string, triggerCharacters: string[] | undefined) {
+  const triggers = new Set(triggerCharacters ?? []);
+  return (_text: string, from: number, _to: number, state: EditorState) => {
+    const now = state.sliceDoc(from, state.selection.main.head);
+    const change = now.startsWith(typed)
+      ? now.slice(typed.length)
+      : typed.startsWith(now)
+        ? typed.slice(now.length)
+        : null;
+    return change != null && ![...change].some((c) => triggers.has(c));
+  };
+}
+
 export function serverCompletionOption(
   item: lsp.CompletionItem,
   index: number,
   itemDefaults: lsp.CompletionList["itemDefaults"],
   validFor: RegExp,
   plugin?: LSPPlugin,
+  request?: CompletionRequestRange,
 ): Completion {
   const insertTextFormat =
     item.insertTextFormat ?? itemDefaults?.insertTextFormat;
   const commitCharacters =
     item.commitCharacters ?? itemDefaults?.commitCharacters;
-  const applyText =
-    item.textEdit?.newText || item.insertText || item.label;
+  const applyText = item.textEdit?.newText || item.insertText || item.label;
   let option: Completion & {
     command?: {
       title: string;
@@ -367,25 +373,37 @@ export function serverCompletionOption(
     command: item.command,
   };
   if (plugin && item.documentation) {
-    option.info = () => renderDocInfo(plugin, item.documentation!);
+    const html = plugin.docToHTML(item.documentation);
+    option.info = () => renderDocInfo(html);
+    registerCompletionDocs(option, () => Promise.resolve(html));
   } else if (plugin && item.data && canResolveCompletions(plugin)) {
-    // Documentation was withheld by the server to keep the list cheap;
-    // fetch it only when this item is actually highlighted. CodeMirror
-    // accepts a promise here and drops it if the user moves on first.
-    option.info = () =>
-      resolveCompletionItem(plugin, item).then((resolved) =>
-        resolved?.documentation
-          ? renderDocInfo(plugin, resolved.documentation)
-          : null,
-      );
+    let resolving: Promise<string | null> | undefined;
+    const docs = () =>
+      (resolving ??= resolveCompletionItem(plugin, item).then((resolved) => {
+        if (!resolved?.documentation) {
+          resolving = undefined;
+          return null;
+        }
+        return plugin.docToHTML(resolved.documentation);
+      }));
+    registerCompletionDocs(option, docs);
+    option.info = () => {
+      const elt = renderDocInfo("");
+      docs().then((html) => {
+        if (html) {
+          elt.innerHTML = html;
+          plugin.view.requestMeasure();
+        }
+      });
+      return elt;
+    };
   }
-  // The edit alone, kept apart from the command that follows it, so a
-  // preview can compute what accepting would insert without running
-  // anything else acceptance does.
-  const edit: CompletionEdit = (view, completion, from, to) => {
+  const edit: CompletionEdit = (view, completion, listFrom, listTo) => {
+    const from =
+      listFrom + (request ? request.item.from - request.result.from : 0);
+    const to = listTo + (request ? request.item.to - request.result.to : 0);
     if (
-      insertTextFormat ===
-      (2 satisfies typeof lsp.InsertTextFormat.Snippet)
+      insertTextFormat === (2 satisfies typeof lsp.InsertTextFormat.Snippet)
     ) {
       snippet(applyText.replaceAll(/\$(\d+)/g, "$${$1}"))(
         view as EditorView,
@@ -411,11 +429,10 @@ export function serverCompletionOption(
       startCompletion(view);
     }
   };
-  previewableCompletions.set(option, { validFor, edit });
+  previewableCompletions.set(option, { validFor, edit, request });
   return option;
 }
 
-/** Dispatches the edit accepting a completion makes, and nothing else. */
 type CompletionEdit = (
   view: Pick<EditorView, "state" | "dispatch">,
   completion: Completion,
@@ -423,29 +440,11 @@ type CompletionEdit = (
   to: number,
 ) => void;
 
-/** What `serverCompletionSource` knows about each option it produced: the
- *  pattern that decides the start of the replaced range, and the edit. */
 const previewableCompletions = new WeakMap<
   Completion,
-  { validFor: RegExp; edit: CompletionEdit }
+  { validFor: RegExp; edit: CompletionEdit; request?: CompletionRequestRange }
 >();
 
-/**
- * The changes accepting `completion` would make to `state`, or null when they
- * cannot be known.
- *
- * Acceptance replaces the range from the start of the completion result to the
- * cursor. CodeMirror keeps that range privately, so it is recomputed here the
- * way the source computed it: the result starts where `validFor` stops
- * matching before the cursor, and CodeMirror keeps the result only while the
- * text from its start to the cursor still matches, which leaves the start
- * where it was. The edit then runs against a view that records the
- * transaction instead of dispatching it, so the changes are the ones
- * acceptance itself makes (snippet placeholders, every cursor of a multiple
- * selection, the text after the cursor left in place) rather than a second
- * account of them. Only options from `serverCompletionSource` are known; for
- * any other the answer is null rather than a guess.
- */
 export function completionChanges(
   state: EditorState,
   completion: Completion,
@@ -454,16 +453,14 @@ export function completionChanges(
   if (!previewable) {
     return null;
   }
-  const to = state.selection.main.head;
-  const from =
-    new CompletionContext(state, to, false).matchBefore(previewable.validFor)
-      ?.from ?? to;
-  // No transaction may be created, not even one that is never dispatched:
-  // creating one runs the state's transaction extenders, and a host's extender
-  // can announce the change to everything listening (the web editor's reports
-  // the document as edited and saved). So `update` is intercepted as well as
-  // `dispatch` (snippets build their transaction with `state.update`), and the
-  // changes are taken from the spec.
+  const { request } = previewable;
+  const head = state.selection.main.head;
+  const from = request
+    ? request.result.from
+    : (new CompletionContext(state, head, false).matchBefore(
+        previewable.validFor,
+      )?.from ?? head);
+  const to = head;
   let recorded: TransactionSpec | undefined;
   const unapplied = {};
   const recordingState = new Proxy(state, {
@@ -500,31 +497,12 @@ export function completionChanges(
 }
 
 export interface CompletionPreviewEvent {
-  /** `focus`: an option is highlighted. `close`: the list closed. */
   state: "focus" | "close";
-  /** Increases each time the list opens. */
   session: number;
-  /** `focus` only: what accepting the highlighted option would change, or null
-   *  when that cannot be known (see `completionChanges`). */
   changes?: ChangeSet | null;
-  /** `close` only: the transaction that accepted an option, when the list
-   *  closed because one was accepted. */
   accepted?: Transaction;
 }
 
-/**
- * Report every newly highlighted autocomplete option, and the list closing.
- *
- * An option counts as newly highlighted when it is highlighted first, when the
- * highlight moves to it (including back to one highlighted before), and when
- * the document changes under it, since the edit accepting it would make has
- * changed with the document. While the list waits for fresh results nothing is
- * highlighted and nothing is reported; the list is still open, so neither is a
- * close. A view destroyed while its list is open reports the close, since no
- * later update will.
- *
- * `state` is the editor state the event describes.
- */
 export function completionPreview(
   listener: (event: CompletionPreviewEvent, state: EditorState) => void,
 ): Extension {
@@ -590,9 +568,6 @@ function canResolveCompletions(plugin: LSPPlugin) {
   return provider?.resolveProvider === true;
 }
 
-/// Ask the server to fill in the expensive parts of a completion item
-/// (documentation). Resolves to null on failure so a dead request just
-/// means "no info panel" rather than a thrown error in the tooltip.
 function resolveCompletionItem(
   plugin: LSPPlugin,
   item: lsp.CompletionItem,
@@ -606,37 +581,37 @@ function resolveCompletionItem(
     .catch((): null => null);
 }
 
-function renderDocInfo(plugin: LSPPlugin, doc: string | lsp.MarkupContent) {
-  let elt = document.createElement("div");
+function renderDocInfo(html: string) {
+  const elt = document.createElement("div");
   elt.className = "cm-lsp-documentation cm-lsp-completion-documentation";
-  elt.innerHTML = plugin.docToHTML(doc);
+  elt.innerHTML = html;
   return elt;
 }
 
 const kindToType: { [kind: number]: string } = {
-  1: "text", // Text
-  2: "method", // Method
-  3: "function", // Function
-  4: "constructor", // Constructor
-  5: "field", // Field
-  6: "variable", // Variable
-  7: "class", // Class
-  8: "interface", // Interface
-  9: "module", // Module
-  10: "property", // Property
-  11: "unit", // Unit
-  12: "value", // Value
-  13: "enum", // Enum
-  14: "keyword", // Keyword
-  15: "snippet", // Snippet
-  16: "color", // Color
-  17: "file", // File
-  18: "reference", // Reference
-  19: "folder", // Folder
-  20: "enumMember", // EnumMember
-  21: "constant", // Constant
-  22: "struct", // Struct
-  23: "event", // Event
-  24: "operator", // Operator
-  25: "typeParameter", // TypeParameter
+  1: "text",
+  2: "method",
+  3: "function",
+  4: "constructor",
+  5: "field",
+  6: "variable",
+  7: "class",
+  8: "interface",
+  9: "module",
+  10: "property",
+  11: "unit",
+  12: "value",
+  13: "enum",
+  14: "keyword",
+  15: "snippet",
+  16: "color",
+  17: "file",
+  18: "reference",
+  19: "folder",
+  20: "enumMember",
+  21: "constant",
+  22: "struct",
+  23: "event",
+  24: "operator",
+  25: "typeParameter",
 };

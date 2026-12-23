@@ -1,0 +1,122 @@
+{
+  "content": [
+    {
+      "type": "Knot",
+      "name": "start",
+      "args": [],
+      "isFunction": false
+    }
+  ]
+}
+
+{
+  "content": [
+    {
+      "type": "Weave",
+      "content": [
+        {
+          "type": "FunctionCall",
+          "name": "display",
+          "args": [
+            {
+              "type": "ObjectExpression",
+              "entries": [
+                {
+                  "key": "target",
+                  "value": {
+                    "type": "StringExpression",
+                    "content": [
+                      "dialogue"
+                    ]
+                  }
+                },
+                {
+                  "key": "cue",
+                  "value": {
+                    "type": "ObjectExpression",
+                    "entries": [
+                      {
+                        "key": "name",
+                        "value": {
+                          "type": "PartsExpression",
+                          "content": [
+                            "RAFFLES"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "key": "text",
+                  "value": {
+                    "type": "PartsExpression",
+                    "content": [
+                      "Different rope!"
+                    ]
+                  }
+                },
+                {
+                  "key": "pause",
+                  "value": {
+                    "type": "NumberExpression",
+                    "value": true,
+                    "subtype": "bool"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "FunctionCall",
+          "name": "display",
+          "args": [
+            {
+              "type": "ObjectExpression",
+              "entries": [
+                {
+                  "key": "target",
+                  "value": {
+                    "type": "StringExpression",
+                    "content": [
+                      "dialogue"
+                    ]
+                  }
+                },
+                {
+                  "key": "cue",
+                  "value": {
+                    "type": "ObjectExpression",
+                    "entries": [
+                      {
+                        "key": "name",
+                        "value": {
+                          "type": "PartsExpression",
+                          "content": [
+                            "RAFFLES"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "key": "text",
+                  "value": {
+                    "type": "PartsExpression",
+                    "content": [
+                      "...I think."
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+{}

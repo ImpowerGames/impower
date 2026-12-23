@@ -1,9 +1,6 @@
-// ESLint plugin: enforces sparkdown-grammar YAML conventions.
-// See packages/sparkdown/docs/compiler/GRAMMAR.md for the conventions
-// these rules encode. The plugin runs over the YAML files via the
-// `yaml-eslint-parser` (provided by `eslint-plugin-yml`).
-
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import type { GrammarSources } from "./utils/grammar-index.ts";
 import tagNameSymmetry from "./rules/tag-name-symmetry.ts";
 import parseTagValid from "./rules/parse-tag-valid.ts";
 import noRawWhitespaceClass from "./rules/no-raw-whitespace-class.ts";
@@ -17,10 +14,19 @@ import noUnreferencedVariable from "./rules/no-unreferenced-variable.ts";
 import noRepeatedFragment from "./rules/no-repeated-fragment.ts";
 import nameLongPatternParts from "./rules/name-long-pattern-parts.ts";
 import scopedEndHasBailout from "./rules/scoped-end-has-bailout.ts";
+import noLineCrossingClass from "./rules/no-line-crossing-class.ts";
+import luauUnreadToken from "./rules/luau-unread-token.ts";
+import luauForeignCloser from "./rules/luau-foreign-closer.ts";
+import prefixMatchesFile from "./rules/prefix-matches-file.ts";
 
-// Rules whose existing findings are baselined, keyed by rule name, then by
-// owner (`repository.Name`, `variables.NAME` or `patterns`) with the
-// number of findings allowed. Rewritten by `src/baseline-cli.ts --write`.
+const grammarSource = (name: string) =>
+  fileURLToPath(new URL(`../../../definitions/yaml/${name}`, import.meta.url));
+
+export const GRAMMAR_SOURCES = {
+  story: grammarSource("sparkdown.language-grammar.yaml"),
+  luau: grammarSource("sparkdown-luau.language-grammar.yaml"),
+} satisfies GrammarSources;
+
 export const BASELINE_FILE = new URL("../baseline.json", import.meta.url);
 export const BASELINED_RULES = [
   "tag-name-symmetry",
@@ -56,6 +62,10 @@ const plugin = {
     "no-repeated-fragment": noRepeatedFragment,
     "name-long-pattern-parts": nameLongPatternParts,
     "scoped-end-has-bailout": scopedEndHasBailout,
+    "no-line-crossing-class": noLineCrossingClass,
+    "luau-unread-token": luauUnreadToken,
+    "luau-foreign-closer": luauForeignCloser,
+    "prefix-matches-file": prefixMatchesFile,
   },
   configs: {} as Record<string, unknown>,
 };
@@ -89,6 +99,10 @@ plugin.configs["recommended"] = {
     "sparkdown-grammar/scoped-end-has-bailout": withBaseline(
       "scoped-end-has-bailout",
     ),
+    "sparkdown-grammar/no-line-crossing-class": "error",
+    "sparkdown-grammar/luau-unread-token": "error",
+    "sparkdown-grammar/luau-foreign-closer": "error",
+    "sparkdown-grammar/prefix-matches-file": "error",
   },
 };
 

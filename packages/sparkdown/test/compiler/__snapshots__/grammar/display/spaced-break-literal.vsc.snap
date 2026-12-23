@@ -1,0 +1,137 @@
+text.source.sparkdown [0..197]
+ ├─ keyword.control.scene.sd [0..5]: "scene"
+ ├─ punctuation.whitespace.required.sd [5..6]: " "
+ ├─ keyword.control.section.sd [6..11]: "start"
+ ├─ Newline [11..12]: "\n"
+ ├─ entity.choice.sd [12..44]
+ │   ├─ punctuation.whitespace.optional.sd [12..14]: "  "
+ │   ├─ keyword.operator.expression.list.sd [14..16]: "+ "
+ │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [16..17]: "["
+ │   ├─ string.choice.sd [17..27]
+ │   │   ├─ markup.raw.text.sd [17..19]: "Go"
+ │   │   ├─ markup.raw.space.sd [19..20]: " "
+ │   │   ├─ markup.raw.punctuation.sd [20..21]: ">"
+ │   │   ├─ markup.raw.space.sd [21..22]: " "
+ │   │   └─ markup.raw.text.sd [22..27]: "there"
+ │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [27..28]: "]"
+ │   ├─ markup.raw.space.sd [28..29]: " "
+ │   ├─ markup.raw.text.sd [29..32]: "You"
+ │   ├─ markup.raw.space.sd [32..33]: " "
+ │   ├─ markup.raw.text.sd [33..35]: "go"
+ │   ├─ markup.raw.space.sd [35..36]: " "
+ │   ├─ markup.raw.punctuation.sd [36..37]: ">"
+ │   ├─ markup.raw.space.sd [37..38]: " "
+ │   ├─ markup.raw.text.sd [38..43]: "there"
+ │   └─ markup.raw.punctuation.sd [43..44]: "."
+ ├─ Newline [44..45]: "\n"
+ ├─ string.display.dialogue.inline.sd [45..76]
+ │   ├─ punctuation.whitespace.optional.sd [45..47]: "  "
+ │   ├─ entity.name.type.dialogue.character.name.sd [47..51]
+ │   │   └─ markup.raw.text.sd [47..51]: "HERO"
+ │   ├─ meta.template.expression.operator.colon.sd [51..52]: ":"
+ │   ├─ punctuation.whitespace.required.sd [52..53]: " "
+ │   ├─ meta.template.expression.luau [53..60]
+ │   │   ├─ punctuation.definition.template-expression.begin.sd [53..54]: "{"
+ │   │   ├─ meta.embedded.line.luau [54..59]
+ │   │   │   ├─ variable.other.readwrite.luau [54..55]: "a"
+ │   │   │   ├─ punctuation.whitespace.optional.sd [55..56]: " "
+ │   │   │   ├─ keyword.operator.comparison.luau [56..57]: ">"
+ │   │   │   ├─ punctuation.whitespace.optional.sd [57..58]: " "
+ │   │   │   └─ variable.other.readwrite.luau [58..59]: "b"
+ │   │   └─ punctuation.definition.template-expression.end.sd [59..60]: "}"
+ │   └─ string.display.text.chunk.sd [60..76]
+ │       ├─ markup.raw.space.sd [60..61]: " "
+ │       ├─ markup.raw.text.sd [61..64]: "and"
+ │       ├─ markup.raw.space.sd [64..65]: " "
+ │       ├─ meta.image.sd [65..75]
+ │       │   ├─ keyword.operator.expression.begin.image.sd [65..67]: "[["
+ │       │   ├─ variable.other.constant.asset.file.sd [67..69]: "cg"
+ │       │   ├─ punctuation.whitespace.required.sd [69..70]: " "
+ │       │   ├─ invalid.illegal.illegal-char.sd [70..71]: ">"
+ │       │   ├─ punctuation.whitespace.required.sd [71..72]: " "
+ │       │   ├─ variable.other.constant.asset.file.sd [72..73]: "x"
+ │       │   └─ keyword.operator.expression.end.image.sd [73..75]: "]]"
+ │       └─ markup.raw.punctuation.sd [75..76]: "."
+ ├─ Newline [76..77]: "\n"
+ ├─ string.display.dialogue.inline.sd [77..100]
+ │   ├─ punctuation.whitespace.optional.sd [77..79]: "  "
+ │   ├─ entity.name.type.dialogue.character.name.sd [79..83]
+ │   │   └─ markup.raw.text.sd [79..83]: "HERO"
+ │   ├─ meta.template.expression.operator.colon.sd [83..84]: ":"
+ │   ├─ punctuation.whitespace.required.sd [84..85]: " "
+ │   └─ string.display.text.chunk.sd [85..100]
+ │       ├─ markup.raw.text.sd [85..87]: "It"
+ │       ├─ markup.raw.space.sd [87..88]: " "
+ │       ├─ markup.raw.text.sd [88..92]: "goes"
+ │       ├─ punctuation.whitespace.optional.sd [92..93]: " "
+ │       ├─ keyword.control.divert.mark.sd [93..95]: "->"
+ │       └─ keyword.control.divert.path.sd [95..100]
+ │           ├─ punctuation.whitespace.optional.sd [95..96]: " "
+ │           └─ keyword.control.divert.path.sd [96..100]
+ │               └─ keyword.control.divert.path.sd [96..100]: "knot"
+ ├─ Newline [100..101]: "\n"
+ ├─ string.display.dialogue.inline.sd [101..125]
+ │   ├─ punctuation.whitespace.optional.sd [101..103]: "  "
+ │   ├─ entity.name.type.dialogue.character.name.sd [103..120]
+ │   │   ├─ markup.raw.text.sd [103..107]: "HERO"
+ │   │   ├─ markup.raw.space.sd [107..108]: " "
+ │   │   ├─ markup.raw.punctuation.sd [108..109]: "("
+ │   │   ├─ markup.raw.text.sd [109..117]: "cheerful"
+ │   │   ├─ markup.raw.punctuation.sd [117..118]: ")"
+ │   │   ├─ markup.raw.space.sd [118..119]: " "
+ │   │   └─ markup.raw.punctuation.sd [119..120]: ">"
+ │   ├─ meta.template.expression.operator.colon.sd [120..121]: ":"
+ │   ├─ punctuation.whitespace.required.sd [121..122]: " "
+ │   └─ string.display.text.chunk.sd [122..125]
+ │       ├─ markup.raw.text.sd [122..124]: "Hi"
+ │       └─ markup.raw.punctuation.sd [124..125]: "."
+ ├─ Newline [125..126]: "\n"
+ ├─ keyword.control.end.luau [126..129]: "end"
+ ├─ Newline [129..130]: "\n"
+ ├─ meta.function.luau [130..149]
+ │   ├─ keyword.control.define.luau [130..136]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [136..137]: " "
+ │   ├─ entity.name.type.define.kind.luau [137..142]: "style"
+ │   ├─ meta.template.expression.accessor.sd [142..143]: "."
+ │   ├─ entity.name.type.define.luau [143..147]: "list"
+ │   ├─ punctuation.whitespace.extra.sd [147..148]: " "
+ │   └─ meta.embedded.block.luau [148..149]
+ │       └─ punctuation.definition.template-expression.begin.sd [148..149]: "{"
+ ├─ Newline [149..150]: "\n"
+ ├─ meta.function.luau [150..169]
+ │   └─ meta.embedded.block.luau [150..169]
+ │       ├─ punctuation.whitespace.optional.sd [150..152]: "  "
+ │       ├─ string.unquoted.paren-key.luau [152..167]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [152..153]: "("
+ │       │   ├─ keyword.other.selector.operator.sd [153..154]: ">"
+ │       │   ├─ markup.raw.whitespace.separator.sd [154..155]: " "
+ │       │   ├─ keyword.other.component.builtin.name.sd [155..159]: "list"
+ │       │   ├─ markup.raw.whitespace.separator.sd [159..160]: " "
+ │       │   ├─ keyword.other.selector.operator.sd [160..161]: ">"
+ │       │   ├─ markup.raw.whitespace.separator.sd [161..162]: " "
+ │       │   ├─ keyword.other.component.builtin.name.sd [162..166]: "item"
+ │       │   └─ punctuation.definition.template-expression.end.sd [166..167]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [167..168]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [168..169]: "{"
+ ├─ Newline [169..170]: "\n"
+ ├─ meta.function.luau [170..190]
+ │   └─ meta.embedded.block.luau [170..190]
+ │       ├─ punctuation.whitespace.optional.sd [170..174]: "    "
+ │       ├─ variable.other.readwrite.luau [174..181]: "display"
+ │       ├─ punctuation.whitespace.optional.sd [181..182]: " "
+ │       ├─ keyword.operator.assignment.luau [182..183]: "="
+ │       ├─ punctuation.whitespace.optional.sd [183..184]: " "
+ │       └─ string.quoted.double.luau [184..190]
+ │           ├─ punctuation.definition.string.double.begin.sd [184..185]: "\""
+ │           ├─ markup.raw.text.sd [185..189]: "flex"
+ │           └─ punctuation.definition.string.double.end.sd [189..190]: "\""
+ ├─ Newline [190..191]: "\n"
+ ├─ meta.function.luau [191..194]
+ │   └─ meta.embedded.block.luau [191..194]
+ │       ├─ punctuation.whitespace.extra.sd [191..193]: "  "
+ │       └─ punctuation.definition.template-expression.end.sd [193..194]: "}"
+ ├─ Newline [194..195]: "\n"
+ ├─ meta.function.luau [195..196]
+ │   └─ meta.embedded.block.luau [195..196]
+ │       └─ punctuation.definition.template-expression.end.sd [195..196]: "}"
+ └─ Newline [196..197]: "\n"

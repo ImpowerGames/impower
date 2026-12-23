@@ -1,0 +1,8 @@
+view main {
+  stage {
+    mask.shadow_1
+    text.title "Inventory"
+    button.primary "Use" @click=use_item
+    label.big "HP: {hp}" #color={team_color}
+  }
+}

@@ -4,12 +4,11 @@
 
 export interface RuleDefinition {
   id?: string;
+  node?: string;
 
-  // VSCode properties
   name?: string;
   contentName?: string;
 
-  // CodeMirror properties
   tag?: string;
   contentTag?: string;
   brackets?: boolean;
@@ -41,6 +40,7 @@ export interface MatchRuleDefinition extends RuleDefinition {
 export interface SwitchRuleDefinition extends RuleDefinition {
   emit?: boolean;
   patterns: IncludeDefinition[];
+  repository?: Record<string, RepositoryDefinition>;
 }
 
 export interface ScopedRuleDefinition extends RuleDefinition {
@@ -48,16 +48,16 @@ export interface ScopedRuleDefinition extends RuleDefinition {
   end: string;
   beginCaptures?: Record<string, RuleDefinition | SwitchRuleDefinition>;
   endCaptures?: Record<string, RuleDefinition | SwitchRuleDefinition>;
+  captures?: Record<string, RuleDefinition | SwitchRuleDefinition>;
   patterns?: IncludeDefinition[];
   applyEndPatternLast?: boolean;
 }
 
-export type IncludeDefinition = { include: string };
+export type IncludeDefinition = {
+  include: string;
+  repository?: Record<string, RepositoryDefinition>;
+};
 
-/**
- * A rule that carries only `captures`, contributing capture handling to the
- * rule that includes it rather than matching anything itself.
- */
 export interface CapturesOnlyRuleDefinition extends RuleDefinition {
   captures: Record<string, RuleDefinition | SwitchRuleDefinition>;
 }
@@ -69,9 +69,9 @@ export type RepositoryDefinition =
   | CapturesOnlyRuleDefinition;
 
 export interface GrammarDefinition {
-  // VSCode properties
   fileTypes?: string[];
   name?: string;
+  scopeName?: string;
   patterns?: IncludeDefinition[];
   repository?: Record<string, RepositoryDefinition>;
 }

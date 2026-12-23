@@ -1,0 +1,71 @@
+:root swp-route-view {
+  --swp-toolbar-button-gap: 6px;
+  --swp-toolbar-font-size: 12px;
+  --swp-toolbar-icon-size: 16px;
+  --swp-route-field-background-color: var(--control-hover);
+  --swp-route-field-border-color: var(--field-edge);
+  --swp-saves-menu-max-height: var(
+    --radix-popover-content-available-height,
+    calc(100cqh - 12px)
+  );
+  display: block;
+  color: var(--ink);
+  font-size: var(--swp-toolbar-font-size);
+}
+
+:root swp-route-view .route-list {
+  --tab-height: 25px;
+  --tab-padding-x: 8px;
+  --tab-gap: 6px;
+  --tab-font-size: 12px;
+  --panel-head-height: 33px;
+  --panel-head-padding-x: 2px;
+  --panel-head-gap: 6px;
+  --list-row-compact-height: 23px;
+  --list-row-compact-padding-x: 0px;
+  --list-row-compact-padding-y: 0px;
+  --list-row-compact-gap: 6px;
+  --list-row-compact-font-size: 12px;
+  --control-size: 22px;
+  --control-radius: 3px;
+}
+
+:root swp-route-view .sv-tab {
+  --list-row-compact-height: 24px;
+  --list-row-compact-padding-x: 8px;
+  --list-row-compact-padding-y: 0px;
+  --list-row-compact-gap: 8px;
+}
+
+:root[data-pointer="coarse"] swp-route-view .sv-tab {
+  --list-row-compact-height: 44px;
+  --control-size: 44px;
+}
+
+:root .sv-badge-popup {
+  --radius: 6px;
+  --float-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
+  --popover-width: 280px;
+}
+
+:root swp-route-view .saves-menu {
+  --control-size: 22px;
+  --control-radius: 3px;
+  --list-row-compact-description-font-size: 12px;
+}
+
+:root[data-pointer="coarse"] swp-route-view .saves-menu {
+  --control-size: 44px;
+  --list-row-compact-height: 50px;
+  --list-row-compact-padding-y: 3px;
+}
+
+:root swp-route-view .saves-menu [data-renaming] {
+  --list-row-compact-height: 0px;
+  --list-row-compact-padding-y: 3px;
+}
+
+:root [data-saves-row-menu] {
+  --radius: 6px;
+  --float-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
+}

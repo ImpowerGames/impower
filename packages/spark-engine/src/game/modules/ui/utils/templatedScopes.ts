@@ -1,0 +1,647 @@
+import {
+  isStream,
+  liveEntryProps,
+  liveStreamProps,
+  templatedPaths,
+  viewStreams,
+  type EntryPropName,
+  type StreamPropName,
+  type ViewTreePath,
+  type TemplateLabel,
+} from "@impower/sparkdown/src/compiler/syntax";
+import type {
+  Binding,
+  ComponentNode,
+  ElementNode,
+  ForNode,
+  IfNode,
+  MatchNode,
+  PropValue,
+  SparkProgram,
+  StreamNode,
+} from "@impower/sparkdown/src/compiler/types";
+import type { Deps } from "@impower/sparkdown/src/vm";
+import type { Instructions, SurroundingReads } from "../../../core/types/Instructions";
+
+export type ScopeEnv = Record<string, unknown>;
+
+export interface ScopeReads {
+  sparkle(): SparkProgram["sparkle"] | undefined;
+  moved(layout: string): boolean;
+  waiting(): readonly Instructions[];
+  tracking(): boolean;
+  resolve(prop: PropValue, env: ScopeEnv): unknown;
+  text(value: unknown): string;
+  quietly<T>(read: () => T): { value: T; failed: boolean };
+  tracked<T>(read: () => T): { value: T; deps: { globals: ReadonlySet<string>; tables: ReadonlySet<unknown> } };
+  vm(): { takeChanges(): Deps; restoreChanges(changes: Deps): void };
+  bindParams(component: ComponentNode, call: ElementNode, caller: ScopeEnv, env: ScopeEnv): void;
+  selectBranch(node: IfNode | MatchNode, env: ScopeEnv): number;
+  forEntries(node: ForNode, env: ScopeEnv): [unknown, unknown][];
+  bindLoop(node: ForNode, env: ScopeEnv, key: unknown, value: unknown): void;
+  holdEntries(entries: [unknown, unknown][]): () => void;
+  releaseEnv(env: ScopeEnv): void;
+}
+
+interface Frame {
+  env: ScopeEnv;
+  caller?: Frame;
+}
+
+export class QuietReads {
+  protected _failed?: boolean;
+
+  read<T>(work: () => T): { value: T; failed: boolean } {
+    const outer = this._failed;
+    this._failed = false;
+    try {
+      const value = work();
+      return { value, failed: this._failed };
+    } finally {
+      this._failed = outer;
+    }
+  }
+
+  takes(failed: boolean): boolean {
+    if (this._failed === undefined) {
+      return false;
+    }
+    this._failed ||= failed;
+    return true;
+  }
+}
+
+export type LiveValue = string | number;
+
+type LiveKey = TemplateLabel | StreamPropName | EntryPropName;
+
+interface LiveProp {
+  element: ElementNode;
+  key: LiveKey;
+  names: string[];
+}
+
+interface LineReads {
+  read: boolean;
+  moved: Map<string, boolean>;
+  envs: Map<string, Map<StreamNode, { env: ScopeEnv; failed: boolean }>>;
+  branches: Map<string, Map<object, { chosen?: number; failed: boolean }>>;
+  props: Map<ElementNode, { key: LiveKey; env: ScopeEnv; value?: LiveValue }[]>;
+  bound: ScopeEnv[];
+  decided: Map<object, { branch: number; replaced: boolean }>;
+  throughReplaced: boolean;
+}
+
+const noReads = (): LineReads => ({
+  read: false,
+  moved: new Map(),
+  envs: new Map(),
+  branches: new Map(),
+  props: new Map(),
+  bound: [],
+  decided: new Map(),
+  throughReplaced: false,
+});
+
+const NO_PARAMS: ScopeEnv = Object.freeze({});
+
+const LABELS: readonly TemplateLabel[] = ["variant", "speaker"];
+
+const bindingsOf = (prop: PropValue): Binding[] =>
+  prop.kind === "binding"
+    ? [prop.binding]
+    : prop.kind === "literal"
+      ? []
+      : prop.content.flatMap((part) => (part.kind === "binding" ? [part.binding] : []));
+
+const propOf = (element: ElementNode, key: LiveKey): PropValue | undefined =>
+  Object.hasOwn(element.props ?? {}, key) ? element.props[key] : undefined;
+
+const namesIn = (prop: PropValue): string[] => bindingsOf(prop).flatMap((binding) => binding.params ?? []);
+
+const livePropsOf = (owner: StreamNode): LiveProp[] => {
+  const live = (element: ElementNode, keys: readonly LiveKey[]) =>
+    keys.flatMap((key) => {
+      const prop = propOf(element, key);
+      return prop && prop.kind !== "literal" ? [{ element, key, names: namesIn(prop) }] : [];
+    });
+  return [
+    ...(isStream(owner) ? live(owner, liveStreamProps(owner)) : []),
+    ...owner.templates.flatMap((template) =>
+      live(template, isStream(owner) ? [...LABELS, ...liveEntryProps(template)] : LABELS),
+    ),
+  ];
+};
+
+const scalarsOf = (env: ScopeEnv): SurroundingReads["params"][number] =>
+  Object.fromEntries(
+    Object.entries(env).flatMap(([name, value]) =>
+      typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? [[name, value]] : [],
+    ),
+  );
+
+const decidedBranches = (
+  nodes: readonly (IfNode | MatchNode | ForNode)[],
+  { branches }: SurroundingReads,
+): LineReads["decided"] =>
+  new Map(
+    nodes.flatMap((node, index) => {
+      const branch = branches[index];
+      return branch == null ? [] : [[node, { branch, replaced: false }] as const];
+    }),
+  );
+
+export class TemplatedScopes {
+  protected _shown = noReads();
+
+  protected _now?: LineReads;
+
+  protected _ahead = new Set<LineReads>();
+
+  protected _lines = new WeakMap<Instructions, LineReads>();
+
+  protected _loaded = false;
+
+  constructor(protected _reads: ScopeReads) {}
+
+  forLine<T>(line: Instructions, work: () => T): T {
+    const outer = this._now;
+    this._now = this.readsOf(line);
+    try {
+      return work();
+    } finally {
+      this._now = outer;
+    }
+  }
+
+  apart<T>(work: () => T): T {
+    const outer = this._now;
+    const reads = noReads();
+    this._now = reads;
+    try {
+      return work();
+    } finally {
+      this.drop(reads);
+      this._now = outer;
+    }
+  }
+
+  sameLine(copy: Instructions, line: Instructions): void {
+    const known = this._lines.get(line);
+    if (known) {
+      this._lines.set(copy, known);
+    }
+  }
+
+  readAhead(line: Instructions, layouts: readonly string[]): void {
+    this.forLine(line, () => {
+      const reads = this.now;
+      if (reads.read) {
+        return;
+      }
+      reads.read = true;
+      const around = this._reads.quietly(() =>
+        Object.fromEntries(
+          layouts.flatMap((layout) => {
+            const read = this.readAll(layout);
+            return read ? [[layout, read]] : [];
+          }),
+        ),
+      ).value;
+      if (this._ahead.has(reads) && Object.keys(around).length > 0) {
+        line.around = around;
+      }
+    });
+  }
+
+  due<T extends Instructions | undefined>(line: T): T {
+    const known = line && this.readsOf(line, line.around !== undefined);
+    this.drop(this._shown);
+    this._shown = known && this._ahead.delete(known) ? known : noReads();
+    return line;
+  }
+
+  across(work: () => void): void {
+    const lines = this._reads.waiting();
+    if (lines.length === 0) {
+      work();
+      return;
+    }
+    const vm = this._reads.vm();
+    const before = vm.takeChanges();
+    work();
+    const changed = vm.takeChanges();
+    vm.restoreChanges(before);
+    vm.restoreChanges(changed);
+    if (changed.globals.length === 0 && changed.tables.length === 0) {
+      return;
+    }
+    lines.forEach((line) => {
+      if (line.around) {
+        line.around = Object.fromEntries(
+          Object.entries(line.around).map(([layout, around]) => [layout, this.updated(layout, around, changed)]),
+        );
+      }
+      this.updateCarries(line, changed);
+    });
+    this.dropAhead();
+  }
+
+  release(): void {
+    this.drop(this._shown);
+    this.dropAhead();
+    this._lines = new WeakMap();
+    this._shown = noReads();
+  }
+
+  loaded(): void {
+    this.release();
+    this._loaded = true;
+  }
+
+  reset(): void {
+    this.release();
+    this._loaded = false;
+  }
+
+  envOf(layout: string, node: StreamNode, mounted: ScopeEnv | undefined): ScopeEnv {
+    const loops = this.pathsTo(layout, node).some((path) => path.some((step) => step.kind === "loop"));
+    if (!this.moved(layout) && !(mounted && loops)) {
+      return mounted ?? NO_PARAMS;
+    }
+    const read = this.kept(this.now.envs, layout, node, () => {
+      const { value, failed } = this._reads.quietly(() => this.showingEnv(layout, node));
+      return { env: value ?? NO_PARAMS, failed };
+    });
+    return read.failed ? (mounted ?? NO_PARAMS) : read.env;
+  }
+
+  labelOf(template: ElementNode, key: TemplateLabel, envOf: () => ScopeEnv): string | undefined {
+    const value = this.valueOf(template, key, envOf);
+    return value === undefined ? undefined : String(value);
+  }
+
+  valueOf(element: ElementNode, key: LiveKey, envOf: () => ScopeEnv): LiveValue | undefined {
+    const prop = propOf(element, key);
+    if (!prop) {
+      return undefined;
+    }
+    const plain = (value: unknown): LiveValue | undefined => {
+      if (value == null || value === "") {
+        return undefined;
+      }
+      if (typeof value === "string" || (typeof value === "number" && Number.isFinite(value))) {
+        return value;
+      }
+      return LABELS.some((label) => label === key) ? String(value) : this._reads.text(value);
+    };
+    if (prop.kind === "literal") {
+      return plain(prop.value);
+    }
+    const names = namesIn(prop);
+    const env = names.length > 0 ? envOf() : NO_PARAMS;
+    if (!names.every((name) => name in env)) {
+      return undefined;
+    }
+    const reads = this.now.props.get(element) ?? [];
+    const known = reads.find((read) => read.key === key && read.env === env);
+    if (known && !this._reads.tracking()) {
+      return known.value;
+    }
+    const value = plain(this._reads.resolve(prop, env));
+    const others = reads.filter((read) => read !== known);
+    this.now.props.set(element, [...others, { key, env, value }]);
+    return value;
+  }
+
+  branchOf(
+    layout: string,
+    node: IfNode | MatchNode | ForNode,
+    mounted: () => number | undefined,
+  ): number | undefined {
+    const { regions } = templatedPaths(this._reads.sparkle(), layout);
+    const paths = regions.get(node);
+    if (!paths || !this.moved(layout)) {
+      return mounted();
+    }
+    const read = this.kept(this.now.branches, layout, node, () => {
+      const { value, failed } = this._reads.quietly(() => this.showingBranch(paths, node));
+      return { chosen: value, failed };
+    });
+    return read.failed ? mounted() : read.chosen;
+  }
+
+  mounted(layout: string): void {
+    if (!this.now.moved.has(layout)) {
+      this.now.moved.set(layout, false);
+    }
+  }
+
+  protected get now(): LineReads {
+    return this._now ?? this._shown;
+  }
+
+  protected dropAhead(): void {
+    this._ahead.forEach((reads) => this.drop(reads));
+    this._ahead.clear();
+  }
+
+  protected readsOf(line: Instructions, waiting = this._reads.waiting().includes(line)): LineReads {
+    const known = this._lines.get(line);
+    if (known && this._ahead.has(known)) {
+      return known;
+    }
+    if (!waiting) {
+      return this._shown;
+    }
+    const reads = noReads();
+    Object.entries(line.around ?? {}).forEach(([layout, around]) => this.bringBack(reads, layout, around));
+    this._ahead.add(reads);
+    this._lines.set(line, reads);
+    return reads;
+  }
+
+  protected readAll(layout: string): SurroundingReads | undefined {
+    const { nodes, live } = this.surroundings(layout);
+    this.now.moved.set(layout, true);
+    const branches = nodes.map((node) => this.branchOf(layout, node, () => undefined) ?? null);
+    const props = live.map(({ node, props: of }) =>
+      of.map(({ element, key }) => {
+        const known = this.now.props.get(element) ?? [];
+        this.now.props.set(
+          element,
+          known.filter((read) => read.key !== key || read.value !== undefined),
+        );
+        const { value, failed } = this._reads.quietly(() =>
+          this.valueOf(element, key, () => this.envOf(layout, node, undefined)),
+        );
+        if (failed) {
+          this.now.props.set(element, known);
+          return false;
+        }
+        return value ?? null;
+      }),
+    );
+    const params = live.map(({ node, props: of }) =>
+      of.some(({ names }) => names.length > 0) ? scalarsOf(this.envOf(layout, node, undefined)) : {},
+    );
+    return branches.length > 0 || props.some((of) => of.length > 0) ? { branches, props, params } : undefined;
+  }
+
+  protected surroundings(layout: string) {
+    const { owners, regions } = templatedPaths(this._reads.sparkle(), layout);
+    return {
+      nodes: [...regions.keys()] as (IfNode | MatchNode | ForNode)[],
+      live: ([...owners.keys()] as StreamNode[]).map((node) => ({ node, props: livePropsOf(node) })),
+    };
+  }
+
+  protected matching(layout: string, around: SurroundingReads) {
+    const { nodes, live } = this.surroundings(layout);
+    return nodes.length === around.branches.length &&
+      live.length === around.props?.length &&
+      live.every(({ props }, index) => props.length === around.props[index]!.length)
+      ? { nodes, live }
+      : undefined;
+  }
+
+  protected updated(layout: string, around: SurroundingReads, changed: Deps): SurroundingReads {
+    const found = this.matching(layout, around);
+    if (!found) {
+      return around;
+    }
+    const { nodes, live } = found;
+    const params = [...around.params];
+    const decided = decidedBranches(nodes, around);
+    const branches = nodes.map((node, index) => {
+      const read = this.readAfter(layout, changed, decided, () => this.branchOf(layout, node, () => undefined));
+      if (!read.touched) {
+        return around.branches[index]!;
+      }
+      const branch = read.value ?? null;
+      if (branch === null) {
+        decided.delete(node);
+      } else {
+        decided.set(node, { branch, replaced: branch !== around.branches[index] });
+      }
+      return branch;
+    });
+    const props = live.map(({ node, props: of }, owner) =>
+      of.map(({ element, key }, index) => {
+        const envOf = () => this.envOf(layout, node, undefined);
+        const read = this.readAfter(layout, changed, decided, () => ({
+          value: this.valueOf(element, key, envOf),
+          params: scalarsOf(envOf()),
+        }));
+        if (!read.touched) {
+          return around.props[owner]![index]!;
+        }
+        params[owner] = read.value.params;
+        return read.failed ? false : (read.value.value ?? null);
+      }),
+    );
+    return { branches, props, params };
+  }
+
+  protected updateCarries(line: Instructions, changed: Deps): void {
+    for (const event of Object.values(line.layout ?? {}).flat()) {
+      event.carry = event.carry?.map((got, index) => {
+        const node = viewStreams(this._reads.sparkle(), event.name)[index];
+        if (!node || !liveStreamProps(node).includes("carry")) {
+          return got;
+        }
+        const read = this.readAfter(event.name, changed, new Map(), () =>
+          this.valueOf(node, "carry", () => this.envOf(event.name, node, undefined)),
+        );
+        return read.touched && !read.failed ? (read.value ?? null) : got;
+      });
+    }
+  }
+
+  protected readAfter<T>(
+    layout: string,
+    changed: Deps,
+    decided: LineReads["decided"],
+    read: () => T,
+  ): { value: T; failed: boolean; touched: boolean } {
+    const outer = this._now;
+    const reads = { ...noReads(), decided };
+    reads.moved.set(layout, true);
+    this._now = reads;
+    try {
+      const { value: tracked, failed } = this._reads.quietly(() => this._reads.tracked(read));
+      const { value, deps } = tracked;
+      const touched =
+        reads.throughReplaced ||
+        changed.globals.some((name) => deps.globals.has(name)) || changed.tables.some((table) => deps.tables.has(table));
+      return { value, failed, touched };
+    } finally {
+      this.drop(reads);
+      this._now = outer;
+    }
+  }
+
+  protected bringBack(reads: LineReads, layout: string, around: SurroundingReads): void {
+    const found = this.matching(layout, around);
+    if (!found) {
+      return;
+    }
+    const { nodes, live } = found;
+    reads.read = true;
+    reads.moved.set(layout, true);
+    decidedBranches(nodes, around).forEach((chosen, node) => reads.decided.set(node, chosen));
+    reads.branches.set(
+      layout,
+      new Map(nodes.map((node, index) => [node, { chosen: around.branches[index] ?? undefined, failed: false }])),
+    );
+    const envs = new Map<StreamNode, { env: ScopeEnv; failed: boolean }>();
+    reads.envs.set(layout, envs);
+    live.forEach(({ node, props }, owner) => {
+      const names = props.flatMap((prop, index) => (around.props[owner]![index] === false ? prop.names : []));
+      const kept = around.params[owner] ?? {};
+      const params = names.every((name) => name in kept) ? kept : { ...this.paramsNow(reads, layout, node), ...kept };
+      const env = Object.fromEntries(props.flatMap(({ names }) => names.map((name) => [name, params[name]])));
+      envs.set(node, { env, failed: false });
+      props.forEach(({ element, key, names }, index) => {
+        const value = around.props[owner]![index];
+        if (value !== false) {
+          const read = { key, env: names.length > 0 ? env : NO_PARAMS, value: value ?? undefined };
+          reads.props.set(element, [...(reads.props.get(element) ?? []), read]);
+        }
+      });
+    });
+  }
+
+  protected paramsNow(reads: LineReads, layout: string, node: StreamNode): ScopeEnv {
+    const outer = this._now;
+    this._now = reads;
+    try {
+      return this._reads.quietly(() => this.showingEnv(layout, node)).value ?? NO_PARAMS;
+    } finally {
+      this._now = outer;
+    }
+  }
+
+  protected branchAt(node: IfNode | MatchNode, env: ScopeEnv): number {
+    const chosen = this.now.decided.get(node);
+    if (!chosen) {
+      return this._reads.selectBranch(node, env);
+    }
+    this.now.throughReplaced ||= chosen.replaced;
+    return chosen.branch;
+  }
+
+  protected drop(reads: LineReads): void {
+    reads.bound.splice(0).forEach((env) => this._reads.releaseEnv(env));
+  }
+
+  protected moved(layout: string): boolean {
+    const { moved } = this.now;
+    let known = moved.get(layout);
+    if (known === undefined) {
+      known = this._loaded || this._reads.moved(layout);
+      moved.set(layout, known);
+    }
+    return known;
+  }
+
+  protected kept<K extends object, V>(
+    all: Map<string, Map<K, V>>,
+    layout: string,
+    node: K,
+    read: () => V,
+  ): V {
+    const inLayout = all.get(layout) ?? new Map<K, V>();
+    all.set(layout, inLayout);
+    const known = inLayout.get(node);
+    if (known !== undefined) {
+      return known;
+    }
+    const value = read();
+    inLayout.set(node, value);
+    return value;
+  }
+
+  protected pathsTo(layout: string, node: StreamNode): readonly ViewTreePath[] {
+    return templatedPaths(this._reads.sparkle(), layout).owners.get(node) ?? [];
+  }
+
+  protected showingEnv(layout: string, node: StreamNode): ScopeEnv | undefined {
+    for (const path of this.pathsTo(layout, node)) {
+      for (const frame of this.frames(path)) {
+        return frame.env;
+      }
+    }
+    return undefined;
+  }
+
+  protected showingBranch(
+    paths: readonly ViewTreePath[],
+    node: IfNode | MatchNode | ForNode,
+  ): number | undefined {
+    const chosen = new Set<number>();
+    for (const path of paths) {
+      for (const { env } of this.frames(path)) {
+        chosen.add(
+          node.kind === "for"
+            ? this._reads.forEntries(node, env).length > 0
+              ? 0
+              : -1
+            : this._reads.selectBranch(node, env),
+        );
+      }
+    }
+    return chosen.size === 1 ? [...chosen][0] : undefined;
+  }
+
+  protected bound(env: ScopeEnv): ScopeEnv {
+    this.now.bound.push(env);
+    return env;
+  }
+
+  protected *frames(path: ViewTreePath, index = 0, frame: Frame = { env: {} }): Generator<Frame> {
+    const step = path[index];
+    if (!step) {
+      yield frame;
+    } else if (step.kind === "call") {
+      const env = this.bound({});
+      this._reads.bindParams(step.component, step.node, frame.env, env);
+      yield* this.frames(path, index + 1, { env, caller: frame });
+    } else if (step.kind === "slot") {
+      if (frame.caller) {
+        yield* this.frames(path, index + 1, frame.caller);
+      }
+    } else if (step.kind === "branch") {
+      if (this.branchAt(step.node, frame.env) === step.branch) {
+        yield* this.frames(path, index + 1, frame);
+      }
+    } else {
+      yield* this.iterations(path, index, frame, step);
+    }
+  }
+
+  protected *iterations(
+    path: ViewTreePath,
+    index: number,
+    frame: Frame,
+    { node, empty }: { node: ForNode; empty: boolean },
+  ): Generator<Frame> {
+    const entries = this._reads.forEntries(node, frame.env);
+    if (empty) {
+      if (entries.length === 0) {
+        yield* this.frames(path, index + 1, frame);
+      }
+      return;
+    }
+    const release = this._reads.holdEntries(entries);
+    try {
+      for (const [key, value] of entries) {
+        const env = this.bound({ ...frame.env });
+        this._reads.bindLoop(node, env, key, value);
+        yield* this.frames(path, index + 1, { ...frame, env });
+      }
+    } finally {
+      release();
+    }
+  }
+}
