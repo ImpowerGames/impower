@@ -81,9 +81,10 @@ interface PlacedDocument {
 
 const TYPE_FUNCTION_LINE = /(\[string "([^"\n]*)"\]:)(\d+)(?=:)/;
 
-const unitsOf = (units: CheckingUnits): LuauUnit[] => ("file" in units ? [units.file] : [units.prelude, ...units.flows]);
+const unitsOf = (units: CheckingUnits): LuauUnit[] => ("file" in units ? [units.file] : [units.prelude, ...units.flows, ...units.definitions]);
 
 function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {
+  if (unit.kind === "definition") return documentMode === "nocheck" ? documentMode : "strict";
   switch (unit.kind === "file" ? parseMode(unit.hotcomments) : undefined) {
     case Mode.Strict:
       return "strict";
@@ -211,7 +212,7 @@ export class SparkdownAnalysis {
         version: changed ? (match?.version ?? 0) + 1 : match.version,
         key,
         mode: unitMode(unit, mode),
-        prelude: unit.kind === "flow" ? prelude : undefined,
+        prelude: unit.kind === "flow" || unit.kind === "definition" ? prelude : undefined,
         unit,
       };
       const context = { name, mode: placed.mode, ...(placed.prelude === undefined ? {} : { prelude: placed.prelude }) };

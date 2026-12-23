@@ -27,6 +27,7 @@ import {
   isDefineMethodCall,
   isDefineStatementStart,
 } from "../../syntax/defineSyntax";
+import { lastOpenNode } from "../../syntax/definitionAnnotations";
 import { findOwnDeclarationName, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
@@ -90,7 +91,8 @@ function collectDefineMembers(
       openLine = null;
     } else if (child.name === OPEN_MARK) {
       if (openLine === ctx.lineNumber(child.from)) reportUnseparated(child, ctx);
-      openLine = ctx.lineNumber(child.to);
+      child = lastOpenNode(child);
+      openLine = fieldEndLine(child.from, child.to, ctx);
       child = child.nextSibling;
       continue;
     } else if (child.name === "LuauPropertyDefinition") {

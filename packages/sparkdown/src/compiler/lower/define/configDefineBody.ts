@@ -14,6 +14,7 @@ import {
   propertyKeyNode,
 } from "../../syntax/defineSyntax";
 import { writtenKeyNode } from "../../syntax/declarations";
+import { lastOpenNode } from "../../syntax/definitionAnnotations";
 import {
   containerValueNodes,
   findOwnDeclarationName,
@@ -383,7 +384,8 @@ function readConfigMembers<N extends SyntaxNodeLike>(
       if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
         reports?.unseparated(child as N);
       }
-      openLine = ctx.lineNumber(child.to);
+      child = lastOpenNode(child);
+      openLine = fieldEndLine(child.from, child.to, ctx);
     } else if (child.name === "LuauPropertyDefinition") {
       if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
         reports?.unseparated(child as N);

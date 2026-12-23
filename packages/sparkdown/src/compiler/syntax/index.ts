@@ -7,6 +7,7 @@ export * from "./cstTraversal";
 export * from "./declarationPlacement";
 export * from "./declarations";
 export * from "./defineSyntax";
+export * from "./definitionAnnotations";
 export * from "./dialogue";
 export * from "./directives";
 export * from "./entryTemplates";

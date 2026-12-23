@@ -40,6 +40,7 @@ import { BUILTIN_TYPE_CONFLICT } from "./syntax/builtinTypeConflict";
 import { CUE_VARIANTS } from "./syntax/cueVariants";
 import { DIRECTIVE_ILLEGAL_CHAR, DIRECTIVE_SYNTAX, UNCLOSED_DIRECTIVE } from "./syntax/directiveSyntax";
 import { HYPHENATED_NAMES } from "./syntax/hyphenatedNames";
+import { IGNORED_ANNOTATIONS } from "./syntax/ignoredAnnotations";
 import { MORPH_CLAUSE_FORM } from "./syntax/morphClauseForm";
 import { OPEN_MARK_IN_TABLE } from "./syntax/openMarkInTable";
 import { SELECTOR_SYNTAX } from "./syntax/selectorSyntax";
@@ -65,6 +66,7 @@ export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   DIRECTIVE_SYNTAX,
   HEADER_TRAILING_TEXT,
   HYPHENATED_NAMES,
+  IGNORED_ANNOTATIONS,
   MORPH_CLAUSE_FORM,
   OPEN_MARK_IN_TABLE,
   SELECTOR_SYNTAX,

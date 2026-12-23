@@ -31,6 +31,7 @@ import type {
   Token,
   TreeNodeRef,
 } from "./luauReadTypes";
+import { readDefinitionTokens } from "./readDefinitionTokens";
 import { parseChunk, readsAsParameterList } from "./readLuauStatements";
 
 const COMMENT_NODE = /^Luau(?!(?:SparkdownExplicit)?TargetTypeCastAfterComment$)\w*Comment$/;
@@ -316,17 +317,36 @@ function openFlowHeader(
   open.push(flow);
 }
 
+function readDefinitionUnits(
+  defines: readonly SyntaxNodeLike[],
+  documentText: string,
+  index: LineIndex,
+  options: ReadOptions,
+  cache?: LuauDocumentCache,
+): LuauAstUnit[] {
+  const units: LuauAstUnit[] = [];
+  for (const define of defines) {
+    const tokenizer = readDefinitionTokens(define, documentText, index, cache);
+    if (!tokenizer) continue;
+    units.push(readUnit("definition", tokenizer, [ref(define)], 1, new Position(index.lineAt(define.from), 0), options));
+  }
+  return units;
+}
+
 export function readLuauUnits(tree: Tree, documentText: string, options: ReadOptions = {}, cache?: LuauDocumentCache): LuauAstUnits {
   const index = lineIndexFor(documentText, cache);
   const preludeNodes: SyntaxNodeLike[] = [];
   const flows: Flow[] = [];
   const open: Flow[] = [];
+  const defines: SyntaxNodeLike[] = [];
   for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
     if (FLOW_HEADERS.has(node.name)) {
       openFlowHeader(node, open, flows, tree, documentText, index);
     } else if (node.name === "LuauEndKeyword") {
       const closed = open.pop();
       if (closed && !open.includes(closed)) closed.end = node;
+    } else if (node.name === "LuauDefine") {
+      defines.push(node);
     } else if (node.name === "LuauFunctionDefinition" && (open.length === 0 || scopeOf(node, (from, to) => documentText.slice(from, to)) !== "local")) {
       preludeNodes.push(node);
     } else if (LUAU_STATEMENTS.has(node.name) || node.name === "LuauFunctionDefinition") {
@@ -349,7 +369,7 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
     const unit = readFlow(flow, tree, documentText, index, options);
     if (unit) units.push(unit);
   }
-  return { prelude, flows: units };
+  return { prelude, flows: units, definitions: readDefinitionUnits(defines, documentText, index, options, cache) };
 }
 
 function writeAnyParameters(tokenizer: LuauTokenizer, names: SyntaxNodeLike[]): void {

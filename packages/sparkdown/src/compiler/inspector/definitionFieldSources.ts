@@ -170,6 +170,7 @@ const propertyStart = (property: SyntaxNode): number =>
 
 const BLOCK_TRIVIA = new Set([
   "LuauDefineOpenMark",
+  "LuauDefineOpenType",
   "Newline",
   "ExtraWhitespace",
   "Whitespace",

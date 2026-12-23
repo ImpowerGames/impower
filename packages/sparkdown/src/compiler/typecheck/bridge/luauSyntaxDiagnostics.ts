@@ -100,5 +100,6 @@ export function luauSyntaxDiagnostics(
   }
   report(units.prelude, false);
   for (const flow of units.flows) report(flow, false);
+  for (const definition of units.definitions) report(definition, true);
   return diagnostics;
 }

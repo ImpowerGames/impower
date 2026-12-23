@@ -10,6 +10,8 @@ There are three modes, as in Luau:
 - `strict` also works out the types of the code you did not annotate, and warns about every mismatch.
 - `nocheck` checks nothing.
 
+The types you write in a definition are checked in both `nonstrict` and `strict`; see [Types in a definition](#types-in-a-definition).
+
 ## Choosing a mode
 
 For the whole project, set it with a `define`:
@@ -48,6 +50,32 @@ end
 ```
 
 The editor underlines `42`, with the warning "Expected this to be 'string', but got 'number'".
+
+## Types in a definition
+
+A property of a `define` can say what it holds, with `:` and a type before the `=`:
+
+```sparkdown
+type Mood = "calm" | "angry"
+
+define hero {
+  name: string = ""
+  nickname: string? = nil
+  mood: Mood = "calm"
+  stats {
+    ...: number
+    strength = 3
+  }
+}
+```
+
+- `string?` is a string or nothing, and `"calm" | "angry"` is one of those two words.
+- `type Mood = …` gives a type a name. Write it at the top of the script and use it in any definition there.
+- `...: number` lets any property be added to `stats`, and says each one is a number.
+
+A value that does not match its type is underlined, so `name: string = 5` warns "Expected this to be 'string', but got 'number'". A property without a type is never warned about. The types change nothing in the story: the definition holds the same values with or without them.
+
+A type does nothing in a `style`, and the editor says so if you write one there.
 
 ## What is not checked
 

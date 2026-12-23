@@ -115,6 +115,7 @@ import {
   openMarkCompletions,
   typedOpenMark,
 } from "./declaredPropertyHelp";
+import { definitionTypeCompletions } from "./definitionTypeCompletions";
 import { getTypeDescription, isStructContainer, structPropertyCompletion } from "./structPropertyCompletion";
 import {
   ALTERNATOR_KEYWORDS,
@@ -3129,6 +3130,15 @@ const completionsAt = (
         command: Command.create("suggest", "editor.action.triggerSuggest"),
       });
     }
+    return buildCompletions();
+  }
+
+  const types =
+    headerDefine && !isInDefineMethod(leftStack)
+      ? definitionTypeCompletions(document, tree, headerDefine.node, documentCursorOffset)
+      : undefined;
+  if (types) {
+    for (const item of types) completions.set(item.label, item);
     return buildCompletions();
   }
 

@@ -31,7 +31,7 @@ export interface LuauStatementSource {
 }
 
 export interface LuauAstUnit {
-  kind: "file" | "prelude" | "flow" | "block";
+  kind: "file" | "prelude" | "flow" | "definition" | "block";
   root: AstStatBlock;
   errors: LuauSyntaxError[];
   hotcomments: HotComment[];
@@ -51,6 +51,7 @@ export interface ReadOptions {
 export interface LuauAstUnits {
   prelude: LuauAstUnit;
   flows: LuauAstUnit[];
+  definitions: LuauAstUnit[];
 }
 
 export interface LuauTrivia {

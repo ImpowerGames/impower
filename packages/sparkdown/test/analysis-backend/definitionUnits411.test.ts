@@ -1,0 +1,109 @@
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { AnalysisSession, currentCheckerDiagnostics, disposeAnalyses, URI, type Step } from "./analysisSession";
+
+vi.setConfig({ testTimeout: 60000 });
+afterEach(disposeAnalyses);
+
+const STORY = `---
+typecheck: strict
+---
+
+type Mood = "calm" | "angry"
+local count: number = 0
+
+define hero {
+  name: string = 5
+  mood: Mood = "sad"
+}
+
+define villain {
+  mood: Mood = "calm"
+  stats {
+    ...: number
+    strength = "x"
+  }
+}
+
+define coin {
+  worth = 1
+}
+
+scene alpha
+  local label: string = count
+  Alpha looks around.
+end
+`;
+
+const HERO = [
+  "8:17-8:18 TypeMismatch: Expected this to be 'string', but got 'number'",
+  `9:15-9:20 TypeMismatch: Expected this to be '"angry" | "calm"', but got '"sad"'`,
+];
+const VILLAIN = "16:15-16:18 TypeMismatch: Expected this to be 'number', but got 'string'";
+const SCENE = "25:24-25:29 TypeMismatch: Expected this to be 'string', but got 'number'";
+
+function sameAsFresh(session: AnalysisSession, step: Step): string[] {
+  expect(step.warm.diagnostics).toEqual(step.fresh.diagnostics);
+  expect(step.warm.types).toEqual(step.fresh.types);
+  const found = [...step.warm.diagnostics[URI]!].sort();
+  expect([...currentCheckerDiagnostics(session.state)[URI]!].sort()).toEqual(found);
+  return found;
+}
+
+const work = ({ checked, reused, sent }: Step) => ({ checked, reused, sent });
+
+describe("a definition's annotations are one unit of the document (I-411)", () => {
+  test("both checkers report the same mismatches, and nothing changed checks nothing", async () => {
+    const session = await AnalysisSession.start(STORY);
+    const idle = await session.step();
+    expect(sameAsFresh(session, idle)).toEqual([...HERO, VILLAIN, SCENE].sort());
+    expect(work(idle)).toEqual({ checked: 0, reused: 4, sent: 0 });
+  });
+
+  test("an edit in one definition checks that definition alone", async () => {
+    const session = await AnalysisSession.start(STORY);
+    const fixed = await session.edit("name: string = 5", 'name: string = "Ann"');
+    expect(sameAsFresh(session, fixed)).toEqual([HERO[1], VILLAIN, SCENE].sort());
+    expect(work(fixed)).toEqual({ checked: 1, reused: 3, sent: 1 });
+
+    const plain = await session.edit("worth = 1", "worth = 2");
+    sameAsFresh(session, plain);
+    expect(work(plain)).toEqual({ checked: 0, reused: 4, sent: 0 });
+
+    const story = await session.edit("  Alpha looks around.\n", "  Alpha looks around, then leaves.\n");
+    sameAsFresh(session, story);
+    expect(work(story)).toEqual({ checked: 0, reused: 4, sent: 0 });
+  });
+
+  test("an alias's change reaches the definitions that name it", async () => {
+    const session = await AnalysisSession.start(STORY);
+    const step = await session.edit('type Mood = "calm" | "angry"', 'type Mood = "sad" | "angry"');
+    expect(sameAsFresh(session, step)).toEqual(
+      [
+        HERO[0],
+        `13:15-13:21 TypeMismatch: Expected this to be '"angry" | "sad"', but got '"calm"'`,
+        VILLAIN,
+        SCENE,
+      ].sort(),
+    );
+  });
+
+  test("an annotation added and removed adds and removes its unit", async () => {
+    const session = await AnalysisSession.start(STORY);
+    const added = await session.edit("worth = 1", 'worth: string = 1');
+    expect(sameAsFresh(session, added)).toContain("21:18-21:19 TypeMismatch: Expected this to be 'string', but got 'number'");
+    expect(work(added)).toEqual({ checked: 1, reused: 4, sent: 1 });
+    const removed = await session.edit("worth: string = 1", "worth = 1");
+    expect(sameAsFresh(session, removed)).toEqual([...HERO, VILLAIN, SCENE].sort());
+    expect(work(removed)).toEqual({ checked: 0, reused: 4, sent: 0 });
+  });
+
+  test("the file's mode turns the script's strict checks and the definitions' checks on and off", async () => {
+    const session = await AnalysisSession.start(STORY);
+    const nonstrict = await session.edit("typecheck: strict", "typecheck: nonstrict");
+    expect(sameAsFresh(session, nonstrict)).toEqual([...HERO, VILLAIN].sort());
+    const off = await session.edit("typecheck: nonstrict", "typecheck: nocheck");
+    expect(sameAsFresh(session, off)).toEqual([]);
+    const strict = await session.edit("typecheck: nocheck", "typecheck: strict");
+    expect(sameAsFresh(session, strict)).toEqual([...HERO, VILLAIN, SCENE].sort());
+  });
+});

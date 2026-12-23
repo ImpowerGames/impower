@@ -8,6 +8,7 @@ import {
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { propertyNameNode } from "../../syntax/declarations";
+import { lastOpenNode, propertyAnnotation, withBlankSpan } from "../../syntax/definitionAnnotations";
 import {
   danglingDots,
   defineStatementLast,
@@ -166,15 +167,20 @@ export function reportDefineProperty(
   if (value && value.source.errors.length === 0) return null;
   const end = Math.max(propNode.to, last.to);
   const colon = getDescendent("LuauStructInvalidColon", propNode);
-  const withEquals = (text: string, from: number) =>
-    colon && colon.from >= from && colon.from < from + text.length
+  const annotation = propertyAnnotation(propNode);
+  const isRewritten = !!colon || !!annotation;
+  const asAssignment = (text: string, from: number) => {
+    if (annotation) return withBlankSpan(text, annotation.from - from, annotation.to - from);
+    return colon && colon.from >= from && colon.from < from + text.length
       ? text.slice(0, colon.from - from) + "=" + text.slice(colon.from - from + 1)
       : text;
-  const read = (from: number, to: number) => withEquals(ctx.read(from, to), from);
-  const documentText = colon
-    ? () => withEquals(ctx.documentText?.() ?? ctx.read(0, end), 0)
+  };
+  const read = (from: number, to: number) => asAssignment(ctx.read(from, to), from);
+  const documentText = isRewritten
+    ? () => asAssignment(ctx.documentText?.() ?? ctx.read(0, end), 0)
     : ctx.documentText;
-  const { errors } = luauStatementErrors(propNode, propNode.from, read, end, documentText, colon ? undefined : ctx.luauCache);
+  const cache = isRewritten ? undefined : ctx.luauCache;
+  const { errors } = luauStatementErrors(propNode, propNode.from, read, end, documentText, cache);
   if (errors.length === 0 && value) return null;
   reportStatementErrors(
     propNode,
@@ -329,7 +335,8 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
       openLine = null;
     } else if (child.name === OPEN_MARK) {
       startEntry(child);
-      openLine = ctx.lineNumber(child.to);
+      child = lastOpenNode(child);
+      openLine = fieldEndLine(child.from, child.to, ctx);
     } else if (child.name === "LuauPropertyDefinition") {
       startEntry(child);
       const valuesOf = propertyValuesOf(child, ctx);

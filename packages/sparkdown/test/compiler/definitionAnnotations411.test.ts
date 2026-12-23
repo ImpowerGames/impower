@@ -1,0 +1,349 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, test } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/luau/Error";
+import { readDocumentUnits } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import { programContent } from "../programListing";
+import { parseSource } from "./grammarSnapshot";
+import { tokenize } from "./vscodeGrammarSnapshot";
+
+const MAIN = "inmemory:///main.sd";
+const STORY = "\nscene start\n  A coin.\nend\n";
+const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), "__snapshots__/grammar/struct/define-annotations-411.sd");
+
+function compile(source: string) {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text: source + STORY, version: 1, languageId: "sparkdown" }],
+  });
+  return compiler.compile({ textDocument: { uri: MAIN } }).program;
+}
+
+const reportsOf = (program: ReturnType<typeof compile>) =>
+  (program.diagnostics?.[MAIN] ?? []).map(({ range: { start, end }, code, severity, message }) => ({
+    at: `${start.line}:${start.character}-${end.line}:${end.character}`,
+    code: String(code),
+    severity,
+    text: typeof message === "string" ? message : message.value,
+  }));
+
+const problems = (source: string): string[] => reportsOf(compile(source)).map(({ at, text }) => `${at} ${text}`);
+
+const define = (...lines: string[]) => `define hero {\n${lines.map((line) => `  ${line}\n`).join("")}}\n`;
+
+const mismatch = (at: string, expected: string, found: string) => `${at} Expected this to be '${expected}', but got '${found}'`;
+
+const nodesNamed = (source: string, name: string): string[] => {
+  const found: string[] = [];
+  parseSource(source).iterate({
+    enter: (node) => {
+      if (node.name === name) found.push(source.slice(node.from, node.to).trim());
+    },
+  });
+  return found;
+};
+
+describe("an annotated property checks its default (I-411)", () => {
+  test.each([
+    ["a primitive", "name: string = 5", mismatch("1:17-1:18", "string", "number")],
+    ["no space around the colon", 'hp:number="x"', mismatch("1:12-1:15", "number", "string")],
+    ["an optional", "nickname: string? = 5", mismatch("1:22-1:23", "string?", "number")],
+    ["a fixed set of words", 'mood: "calm" | "angry" = "sad"', mismatch("1:27-1:32", '"angry" | "calm"', '"sad"')],
+    ["a list", 'steps: { number } = { 1, "x" }', mismatch("1:27-1:30", "number", "string")],
+    ["a table", 'size: { w: number, h: number } = { w = 1, h = "x" }', mismatch("1:48-1:51", "number", "string")],
+    ["a function", 'greet: () -> number = function() return "x" end', mismatch("1:42-1:45", "number", "string")],
+    ["a value over several lines", "hp: string = 1\n    + 2", mismatch("1:15-2:7", "string", "number")],
+    ["`declare`", 'declare hp: number = "x"', mismatch("1:23-1:26", "number", "string")],
+    ["a stored property", 'store hp: number = "x"', mismatch("1:21-1:24", "number", "string")],
+    ["a reserved word as the name", 'then: number = "x"', mismatch("1:17-1:20", "number", "string")],
+    ["a name outside ASCII", 'größe: number = "x"', mismatch("1:18-1:21", "number", "string")],
+    ["a bracket key", '["max hp"]: number = "x"', mismatch("1:23-1:26", "number", "string")],
+    ["a parenthesised key", '(max hp): number = "x"', mismatch("1:21-1:24", "number", "string")],
+  ])("%s", (_, line, expected) => {
+    expect(problems(define(line))).toEqual([expected]);
+  });
+
+  test("each field of a line, and a property inside a block, checks on its own", () => {
+    expect(problems(define('hp: number = 1, mp: number = "x"; name: string = 2', "stats {", '  str: number = "y"', "}"))).toEqual([
+      mismatch("1:31-1:34", "number", "string"),
+      mismatch("1:51-1:52", "string", "number"),
+      mismatch("3:18-3:21", "number", "string"),
+    ]);
+  });
+
+  test("a default that fits its annotation is reported nowhere, and neither is the name read for it", () => {
+    const fits = define(
+      'name: string = ""',
+      "nickname: string? = nil",
+      'mood: "calm" | "angry" = "calm"',
+      "sizes: { [string]: number } = { small = 1 }",
+      "any_value: any = missing_type_is_fine and 1 or 2",
+      "greet: (string) -> string = function(who) return who end",
+    ).replace("missing_type_is_fine", "true");
+    expect(problems(fits)).toEqual([]);
+    expect(problems(`---\ntypecheck: strict\n---\n${fits}`)).toEqual([]);
+  });
+
+  test("the definitions a value names, and the types a script does not know, resolve as in script code", () => {
+    expect(problems(`define villain {\n  hp = 1\n}\n${define("foe: any = villain", "other: Missing = 1")}`)).toEqual([
+      "5:9-5:16 Unknown type 'Missing'",
+    ]);
+  });
+
+  test("the warning is Luau's own, on the value", () => {
+    const [report] = reportsOf(compile(define("name: string = 5")));
+    expect(report).toMatchObject({ code: "TypeMismatch", severity: DiagnosticSeverity.Warning });
+  });
+
+  test("`animation` and `theme` definitions check theirs", () => {
+    expect(problems('define theme.dark {\n  colors {\n    page: number = "x"\n  }\n}\n')).toEqual([
+      mismatch("2:19-2:22", "number", "string"),
+    ]);
+    expect(problems('define animation.fade {\n  timing {\n    duration: string = 2\n  }\n}\n')).toContain(
+      mismatch("2:23-2:24", "string", "number"),
+    );
+  });
+});
+
+describe("types an annotation leaves to the defaults (I-411)", () => {
+  test("a property without an annotation has its default's type, and one with an annotation has that", () => {
+    const source = define(
+      "...: string",
+      "stats {",
+      "  strength = 3",
+      '  title = "Sir"',
+      "  brave = true",
+      "  nickname: string? = nil",
+      "  gear { 1, 2 }",
+      "}",
+    );
+    expect(problems(source)).toEqual([
+      mismatch("2:8-8:3", "string", "{ brave: boolean, gear: {number}, nickname: string?, strength: number, title: string }"),
+    ]);
+  });
+
+  test("a definition without annotations gets no warning in any mode", () => {
+    const wrong = define("greet = function(): string return 1 end", "hp = 1", "stats {", "  ...", '  str = "x"', "}");
+    for (const mode of ["strict", "nonstrict", "nocheck"]) {
+      expect(problems(`---\ntypecheck: ${mode}\n---\n${wrong}`)).toEqual([]);
+    }
+    expect(readDocumentUnits(parseSource(wrong), wrong).definitions).toEqual([]);
+  });
+
+  test("beside an annotated property, a property without one gets no warning", () => {
+    expect(problems(define("hp: number = 1", "greet = function(): string return 1 end"))).toEqual([]);
+  });
+});
+
+describe("`...: Type` types an open block's values (I-411)", () => {
+  test("each value of that level checks, and one with its own annotation checks against that", () => {
+    const source = define(
+      "stats {",
+      "  ...: number",
+      "  strength = 3",
+      '  charm = "x"',
+      '  title: string = "Sir"',
+      '  luck: string = 7',
+      "}",
+      'name = "Ann"',
+    );
+    expect(problems(source)).toEqual([mismatch("4:12-4:15", "number", "string"), mismatch("6:19-6:20", "string", "number")]);
+  });
+
+  test("it may follow the values it types, and a block inside is one value", () => {
+    expect(problems(define("stats {", '  a = "x"', "  inner { b = 1 }", "  ...: number", "}"))).toEqual([
+      mismatch("2:8-2:11", "number", "string"),
+      mismatch("3:10-3:19", "number", "{ b: number }"),
+    ]);
+  });
+
+  test("its type resolves with no value to check, and it opens the block as `...` does", () => {
+    expect(problems(define("stats {", "  ...: Missing", "}"))).toEqual(["2:9-2:16 Unknown type 'Missing'"]);
+    const added = "define hero.ann {\n  stats {\n    wit = 2\n  }\n}\n";
+    expect(problems(define("stats {", "  ...: number", "  str = 1", "}") + added)).toEqual([]);
+  });
+});
+
+describe("a `type` alias resolves in an annotation (I-411)", () => {
+  test.each(["before", "after"])("declared %s the definition", (place) => {
+    const alias = 'type Mood = "calm" | "angry"\n';
+    const body = define('mood: Mood = "sad"', 'other: Mood? = "calm"', "...: Mood | number");
+    const source = place === "before" ? alias + body : body + alias;
+    const line = place === "before" ? 2 : 1;
+    expect(problems(source)).toEqual([mismatch(`${line}:15-${line}:20`, '"angry" | "calm"', '"sad"')]);
+  });
+
+  test("with type parameters", () => {
+    expect(problems(`type List<T> = { T }\n${define('steps: List<number> = { "x" }')}`)).toEqual([
+      mismatch("2:26-2:29", "number", "string"),
+    ]);
+  });
+});
+
+describe("`key: Type = value` is a property, never a block header (I-411)", () => {
+  const annotated = [
+    "timing: number = 1",
+    "timing: Timing = { duration = 1 }",
+    "timing: { duration: number } = { duration = 1 }",
+    'timing: "slow" | "fast" = "slow"',
+    "timing: (number) -> number = nil",
+    "timing: List<{ number }>? = nil",
+  ];
+
+  test.each(annotated)("%s", (line) => {
+    const source = define(line);
+    expect(nodesNamed(source, "LuauPropertyDefinition")).toEqual([line]);
+    expect(nodesNamed(source, "LuauDefineBlock")).toEqual([]);
+    expect(nodesNamed(source, "LuauTypeAnnotationOperation")[0]).toBe(line.slice(line.indexOf(":"), line.indexOf(" = ")));
+  });
+
+  test("a line with a colon and no type before an `=` keeps the reading it had", () => {
+    for (const line of ["timing:", "speed: 2", "y: = 3", "call:go(1)"]) {
+      expect(nodesNamed(define(line), "LuauTypeAnnotationOperation"), line).toEqual([]);
+    }
+  });
+});
+
+describe("an annotation that cannot be read is an error where it is written (I-411)", () => {
+  test("its value stays, and the other properties still check", () => {
+    const program = compile(define("hp: number | = 3", 'mp: number = "x"'));
+    expect(reportsOf(program).map(({ at, text }) => `${at} ${text}`)).toEqual([
+      "1:14-1:16 Expected type, got '='",
+      mismatch("2:15-2:18", "number", "string"),
+    ]);
+    expect(program.context?.["hero"]).toMatchObject({ $default: { hp: 3, mp: "x" } });
+  });
+
+  test("a value that cannot be read is reported as it is without the annotation", () => {
+    const messages = (line: string) =>
+      reportsOf(compile(define(line)))
+        .filter(({ severity }) => severity === DiagnosticSeverity.Error)
+        .map(({ text }) => text);
+    for (const value of ["", " 1 +", " (2", " {"]) {
+      expect(messages(`hp: number =${value}`), value).toEqual(messages(`hp =${value}`));
+    }
+  });
+});
+
+describe("an annotation where a type does nothing (I-411)", () => {
+  const ignored = (at: string, written: string, kind = "style") =>
+    `${at} A type does nothing in a ${kind}, because any property can be added to it. Remove \`${written}\`.`;
+
+  test("each annotation in a `style` warns, at every depth, and none is checked", () => {
+    const source = 'define style.big {\n  color: number = "red"\n  hover {\n    ...: Missing\n    size : string = 1\n  }\n}\n';
+    const reports = reportsOf(compile(source));
+    expect(reports.map(({ at, text }) => `${at} ${text}`)).toEqual([
+      ignored("1:7-1:15", ": number"),
+      ignored("3:7-3:16", ": Missing"),
+      ignored("4:9-4:17", ": string"),
+    ]);
+    expect(reports.every(({ code, severity }) => code === "ignored-annotation" && severity === DiagnosticSeverity.Warning)).toBe(true);
+    expect(problems('define style {\n  color: string = "red"\n}\n')).toEqual([ignored("1:7-1:15", ": string")]);
+  });
+
+  test("a type error warning needs an annotation: a `style` without one is quiet", () => {
+    expect(problems('define style.big {\n  color = "red"\n}\n')).toEqual([]);
+  });
+
+  test("the bodies of `layout`, `screen` and `component` keep their own error", () => {
+    for (const keyword of ["layout", "screen", "component"]) {
+      const [report, ...rest] = reportsOf(compile(`${keyword} main {\n  title: string = "a"\n}\n`));
+      expect(rest).toEqual([]);
+      expect(report).toMatchObject({ code: "validation", severity: DiagnosticSeverity.Error });
+      expect(report!.text).toMatch(/^A line in a view, component or screen is an element or a control block/);
+    }
+  });
+});
+
+describe("annotations leave the compiled program alone (I-411)", () => {
+  const ANNOTATED = `type Mood = "calm" | "angry"
+
+define hero {
+  name: string = "Ann"
+  nickname: string? = nil
+  mood: Mood = "calm"
+  store hp: number = 1 + 2
+  steps: { number } = { 1, 2 }
+  ["max hp"]: number = 9
+  stats {
+    ...: number
+    strength = 3
+    luck: number = 7
+  }
+}
+
+define hero.bob {
+  name: number = "Bob"
+}
+`;
+  const PLAIN = ANNOTATED.replace(/^( +(?:store )?(?:\w+|\["max hp"\])): .*?(?= = )/gm, "$1").replace("...: number", "...");
+
+  const instructions = (program: ReturnType<typeof compile>) =>
+    programContent(program.chunks).filter((line) => /^ +\d+: /.test(line));
+
+  test("the definitions hold the same values", () => {
+    expect(PLAIN).not.toMatch(/^ +\S.*:/m);
+    const annotated = compile(ANNOTATED);
+    const plain = compile(PLAIN);
+    expect(annotated.context).toEqual(plain.context);
+    expect(instructions(annotated).length).toBeGreaterThan(20);
+    expect(instructions(annotated)).toEqual(instructions(plain));
+    expect(annotated.context?.["hero"]).toMatchObject({
+      $default: { name: "Ann", mood: "calm", steps: [1, 2], "max hp": 9, stats: { strength: 3, luck: 7 } },
+      bob: { name: "Bob" },
+    });
+  });
+});
+
+describe("modes (I-411)", () => {
+  const WRONG = define("name: string = 5", "stats {", "  ...: number", '  str = "x"', "}");
+  const CODE = "local count: number = \"x\"\n";
+  const kinds = (source: string) =>
+    reportsOf(compile(source))
+      .filter(({ code }) => TYPE_ERROR_KINDS.has(code))
+      .map(({ at }) => Number(at.split(":")[0]));
+
+  const frontMatter = (mode: string) => `---\ntypecheck: ${mode}\n---\n`;
+  const config = (mode: string) => `define config.typecheck {\n  mode = "${mode}"\n}\n`;
+
+  test.each([
+    ["the front matter", frontMatter],
+    ["`config.typecheck.mode`", config],
+  ])("%s: a definition is checked strictly unless the mode is `nocheck`, and script code by the mode", (_, header) => {
+    const lines = (mode: string) => kinds(header(mode) + CODE + WRONG);
+    const code = 3;
+    const definition = [code + 2, code + 5];
+    expect(lines("strict")).toEqual([code, ...definition]);
+    expect(lines("nonstrict")).toEqual(definition);
+    expect(lines("nocheck")).toEqual([]);
+  });
+
+  test("with no mode set, a definition is checked and script code stays nonstrict", () => {
+    expect(kinds(CODE + WRONG)).toEqual([2, 5]);
+  });
+});
+
+describe("annotations are highlighted as types (I-411)", () => {
+  const TYPE_NODES = new Set(["LuauPrimitiveType", "LuauTypeName"]);
+  const TYPE_SCOPES = new Set(["support.type.primitive.luau", "entity.name.type.luau"]);
+
+  test("both parsers read every name in a definition's types, and no other word, as a type", async () => {
+    const source = readFileSync(FIXTURE, "utf8");
+    const define = source.slice(source.indexOf("define"));
+    const written = "string string Mood number string number Pair number string string number number number".split(" ");
+    const parsed: string[] = [];
+    parseSource(define).iterate({
+      enter: (node) => {
+        if (TYPE_NODES.has(node.name)) parsed.push(define.slice(node.from, node.to).trim());
+      },
+    });
+    expect(parsed).toEqual(written);
+    const scoped = (await tokenize(define)).flatMap(({ tokens }) =>
+      tokens.filter(({ scopes }) => TYPE_SCOPES.has(scopes.at(-1) ?? "")).map(({ text }) => text.trim()),
+    );
+    expect(scoped).toEqual(written);
+  });
+});
