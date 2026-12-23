@@ -1209,7 +1209,12 @@ sparkdown [0..1057]
  │   │   │   │       │       │   │   │       │       └─ DivertPartName [757..761]: "next"
  │   │   │   │       │       │   │   │       └─ DivertPath_end 761
  │   │   │   │       │       │   │   └─ DivertTarget_end 761
- │   │   │   │       │       │   └─ DivertUnknown [761..769]: "]: later"
+ │   │   │   │       │       │   └─ DivertBracketEnd [761..769]
+ │   │   │   │       │       │       ├─ DivertBracketEnd_c1 [761..762]
+ │   │   │   │       │       │       │   └─ DivertBracketClose [761..762]: "]"
+ │   │   │   │       │       │       ├─ DivertBracketEnd_c2 762
+ │   │   │   │       │       │       └─ DivertBracketEnd_c3 [762..769]
+ │   │   │   │       │       │           └─ DivertUnknown [762..769]: ": later"
  │   │   │   │       │       └─ Divert_end 769
  │   │   │   │       └─ ChoiceSuppression_end 769
  │   │   │   └─ Choice_end 769

@@ -9,7 +9,7 @@ import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHar
 type Scheme = "light" | "dark";
 
 const config = (colorScheme: string, layouts = `{ "textstream" }`) =>
-  `define config.ui {\n  views_initial = ${layouts}\n  color_scheme = "${colorScheme}"\n}\n`;
+  `define config.ui {\n  layouts_initial = ${layouts}\n  color_scheme = "${colorScheme}"\n}\n`;
 
 const STORY = `
 scene start

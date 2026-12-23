@@ -6,7 +6,7 @@ import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTest
 const PRESENCE = "data-presence";
 
 const story = (line: string) => `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 
 define image.SPRITE {

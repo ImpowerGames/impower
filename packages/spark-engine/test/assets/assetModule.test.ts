@@ -453,11 +453,11 @@ end
   });
 
   it("collects a font styled on a layout's prefixed root", async () => {
-    const source = `define style.viewtitle {
+    const source = `define style.layouttitle {
   font_family = "Fancy"
 }
 
-define style.viewhud {
+define style.layouthud {
   font_family = "Fancy"
 }
 
@@ -484,6 +484,28 @@ end
     });
     await h.ready;
     expect(h.game.module.ui.getFontNamesForLayout("title")).toEqual(["Fancy"]);
+    expect(h.game.module.ui.getFontNamesForLayout("hud")).toEqual(["Fancy"]);
+  });
+
+  it("collects a font styled on the box that holds every layout", async () => {
+    const source = `define style.layouts {
+  font_family = "Fancy"
+}
+
+layout hud {
+  text "Score"
+}
+
+scene A
+  Hello.
+end
+`;
+    const h = createHarness(source, 0, {
+      assets: ASSETS,
+      beforeConnect: playing,
+      autoOpenAll: false,
+    });
+    await h.ready;
     expect(h.game.module.ui.getFontNamesForLayout("hud")).toEqual(["Fancy"]);
   });
 

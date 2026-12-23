@@ -10,6 +10,7 @@ import {
   defineKindNode,
   defineWrittenKindNode,
   isDefineMemberContent,
+  OWN_KEYWORD_KINDS,
   parenKeyText,
   propertyKeyNode,
 } from "../../../syntax/defineSyntax";
@@ -87,9 +88,10 @@ export function resetDefineTraversalState(state: DefineTraversalState): void {
 const textOf = (node: SyntaxNode | null | undefined, read: ReadText): string =>
   node ? read(node.from, node.to).trim() : "";
 
-const typeNameSelector = (type: string): SparkSelector[] => [
-  { types: [type], name: "$default", displayType: "type", displayName: type },
-];
+const typeNameSelector = (type: string): { selectors?: SparkSelector[] } =>
+  OWN_KEYWORD_KINDS.has(type)
+    ? {}
+    : { selectors: [{ types: [type], name: "$default", displayType: "type", displayName: type }] };
 
 export function enterDefineBlockHeader(
   nodeRef: SparkdownSyntaxNodeRef,
@@ -165,7 +167,7 @@ export function collectDefineHeaderNameReference(
       declaration: "define_type_name",
       symbolIds: [name],
       kind: "write",
-      selectors: typeNameSelector(name),
+      ...typeNameSelector(name),
     }).range(nodeRef.from, nodeRef.to);
   }
   if (nodeRef.name === "LuauDefineKindName") {
@@ -176,7 +178,7 @@ export function collectDefineHeaderNameReference(
       declaration: "define_type_name",
       symbolIds: [kind],
       kind: "write",
-      selectors: typeNameSelector(kind),
+      ...typeNameSelector(kind),
     }).range(nodeRef.from, nodeRef.to);
   }
   if (nodeRef.name === "LuauDefineParentName") {
@@ -192,7 +194,7 @@ export function collectDefineHeaderNameReference(
             declaration: "define_type_name",
             symbolIds: [parent],
             kind: "write",
-            selectors: typeNameSelector(parent),
+            ...typeNameSelector(parent),
           })
     ).range(nodeRef.from, nodeRef.to);
   }

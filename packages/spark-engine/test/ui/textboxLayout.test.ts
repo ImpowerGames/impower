@@ -11,10 +11,10 @@ import {
 } from "./harness/uiTestHarness";
 import { choiceTexts } from "@impower/sparkdown/test/vmReads";
 
-const UNSHOWN = "No open view shows this text. Open textbox or textstream.";
+const UNSHOWN = "No open layout shows this text. Open textbox or textstream.";
 
 const NO_INITIAL_LAYOUTS = `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 `;
 
@@ -158,11 +158,11 @@ const FANCY_CHOICES = `define style.choices {
 `;
 
 const ACTION_FIRST = `define config.ui {
-  views_initial = { "textbox", "action" }
+  layouts_initial = { "textbox", "action" }
 }
 `;
 
-describe("the textbox layout and ui.views_initial", () => {
+describe("the textbox layout and ui.layouts_initial", () => {
   test("an [[open textbox]] in a played beat shows that beat's own line", async () => {
     const h = createHarness(
       `define character.HERO {
@@ -694,7 +694,7 @@ end
   test("a navigate that closes the only text layout reports the unshown text", async () => {
     const h = createHarness(
       `define config.ui {
-  views_initial = { "page" }
+  layouts_initial = { "page" }
 }
 
 screen menu {
@@ -768,7 +768,7 @@ end
     });
   });
 
-  test("with the default views_initial a dialogue line shows in the textbox layout", async () => {
+  test("with the default layouts_initial a dialogue line shows in the textbox layout", async () => {
     const { h, unshown } = await previewAt(
       `scene start\n  Hello there.\nend\n`,
       1,
@@ -778,7 +778,7 @@ end
     expect(unshown()).toBe(0);
   });
 
-  test("with views_initial = { } no text shows and the play log says so once", async () => {
+  test("with layouts_initial = { } no text shows and the play log says so once", async () => {
     const { h, unshown } = await previewAt(
       `${NO_INITIAL_LAYOUTS}\nscene start\n  First line.\n  Second line.\nend\n`,
       6,
@@ -826,9 +826,9 @@ end
     expect(initialLayouts(h.game)).toEqual(["main", "textbox"]);
   });
 
-  test("an overlay in views_initial opens beside textbox even when it holds a text element", async () => {
+  test("an overlay in layouts_initial opens beside textbox even when it holds a text element", async () => {
     const source = `define config.ui {
-  views_initial = { "textbox", "inventory" }
+  layouts_initial = { "textbox", "inventory" }
 }
 
 layout inventory {
@@ -846,9 +846,9 @@ end
     expect(mounted(h)).toEqual(["main", "inventory", "action"]);
   });
 
-  test("an overlay in views_initial opens beside a project's own main, and no built-in box opens", async () => {
+  test("an overlay in layouts_initial opens beside a project's own main, and no built-in box opens", async () => {
     const source = `define config.ui {
-  views_initial = { "textbox", "inventory" }
+  layouts_initial = { "textbox", "inventory" }
 }
 
 ${OWN_MAIN}
