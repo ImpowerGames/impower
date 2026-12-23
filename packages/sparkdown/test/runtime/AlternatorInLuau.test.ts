@@ -94,14 +94,14 @@ describe("a sequential alternator used as a value in a function (I-1284)", () =>
   test.for([
     ["cycle, as a value", "  local v = cycle | local x = 3 x end", "  return tostring(v) .. tostring(x)", "Value 37."],
     ["match, as a value", '  local v = match "a" | a = local x = 3 x end', "  return tostring(v) .. tostring(x)", "Value 37."],
-    ["cycle, as a statement", "  cycle | local x = 3 print(x) end", "  return tostring(x)", "Value 37."],
+    ["cycle, as a statement", "  cycle | local x = 3 display(x) end", "  return tostring(x)", "Value 37."],
   ] as const)("%s: an arm's local is gone after the alternator", ([_name, alternator, after, output], context) => {
     expect(run(context, lines("function f(x)", alternator, after, "end", ...inScene("Value {f(7)}.")))).toEqual({ output: `${output}\n`, errors: [] });
   });
 
   test.for([
     ["as a value", ["  return cycle |", "    @native function g() return 3 end", "    g()", "  end"]],
-    ["as a statement", ["  cycle |", "    @native function g() return 3 end", "    print(g())", "  end", '  return ""']],
+    ["as a statement", ["  cycle |", "    @native function g() return 3 end", "    display(g())", "  end", '  return ""']],
   ] as const)("an attributed named function in an arm is declared, %s", ([_name, body], context) => {
     expect(run(context, lines("function f()", ...body, "end", ...inScene("Value {f()}.")))).toEqual({ output: "Value 3.\n", errors: [] });
   });
@@ -555,11 +555,11 @@ describe("an alternator in Luau code's count is saved and loaded (I-1284)", () =
 });
 
 describe("an edit to an arm of an alternator in Luau code (I-1284)", () => {
-  const SOURCE = lines("function f()", '  local v = cycle | "a" | "b" end', "  return v", "end", "function g()", "  queue", '    | print("x")', "  end", "end", ...inScene("1 {f()}.", "2 {f()}.", "& g()"));
+  const SOURCE = lines("function f()", '  local v = cycle | "a" | "b" end', "  return v", "end", "function g()", "  queue", '    | display("x")', "  end", "end", ...inScene("1 {f()}.", "2 {f()}.", "& g()"));
 
   test.each([
     ["a value arm's text", '"b" end', '"B" end'],
-    ["a statement arm's call", 'print("x")', 'print("y")'],
+    ["a statement arm's call", 'display("x")', 'display("y")'],
     ["an arm added", '"b" end', '"b" | "c" end'],
   ])("%s compiles incrementally as it does cold", (_name, before, after) => {
     const session = programSession(SOURCE);
