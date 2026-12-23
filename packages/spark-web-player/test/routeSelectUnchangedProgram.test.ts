@@ -1,5 +1,6 @@
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import { SetStartingDisplayModeMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetStartingDisplayModeMessage";
+import { BeatPresenter } from "@impower/spark-engine/src/game/core/execution/BeatPresenter";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
@@ -76,7 +77,7 @@ function select(game: Game, text: string, label: string, log: RouteSearchLog) {
 }
 
 function shownWhile(run: () => void): number {
-  const showBeat = vi.spyOn(Game.prototype as never, "showBeat" as never);
+  const showBeat = vi.spyOn(BeatPresenter.prototype as never, "showBeat" as never);
   try {
     run();
     return showBeat.mock.calls.length;

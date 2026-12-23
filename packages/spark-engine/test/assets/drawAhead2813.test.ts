@@ -184,7 +184,7 @@ end
       { name: "dusk", zoom: 1.5, scale: 1 },
     ]);
     const beats = h.game.program.sceneAssets!["start"]!.beats;
-    (h.game as any)._executingAddress = beats.find((b) => b.image?.includes("hall"))!.address;
+    (h.game as any)._runner._executingAddress = beats.find((b) => b.image?.includes("hall"))!.address;
     expect(settle(h).map((p: any) => p.name)).not.toContain("dusk");
   });
 
@@ -397,7 +397,7 @@ end
     await h.ready;
     expect(h.errors).toEqual([]);
     const beats = h.game.program.sceneAssets!["start"]!.beats;
-    (h.game as any)._executingAddress = beats[0]!.address;
+    (h.game as any)._runner._executingAddress = beats[0]!.address;
     expect(settle(h).map((p: any) => p.name)).toEqual(["nova"]);
   });
 
@@ -450,7 +450,7 @@ end
     const h = createHarness(story, at(story, "    Open."), { assets: ASSETS, beforeConnect: playing });
     await h.ready;
     expect(h.errors).toEqual([]);
-    (h.game as any)._executingAddress = h.game.locator.addressAt(MAIN_URI, at(story, "    Open."), { beat: "last" });
+    (h.game as any)._runner._executingAddress = h.game.locator.addressAt(MAIN_URI, at(story, "    Open."), { beat: "last" });
     expect(settle(h).map((p: any) => p.name)).toEqual(["nova"]);
   });
 
@@ -636,7 +636,7 @@ end
   const played = async () => {
     const h = createHarness(PREVIEWED, line, { assets: ROUTE_ASSETS, beforeConnect: playing });
     await h.ready;
-    (h.game as any)._executingAddress = h.game.locator.addressAt(MAIN_URI, line, { beat: "last" });
+    (h.game as any)._runner._executingAddress = h.game.locator.addressAt(MAIN_URI, line, { beat: "last" });
     h.reset();
     h.game.module.assets.onBeatDisplayed();
     h.game.module.assets.onBeatSettled();

@@ -104,6 +104,11 @@ export interface ConditionTaken {
   readonly value: boolean;
 }
 
+export interface InstructionStarts {
+  readonly executed: readonly number[];
+  readonly diagnostics: readonly number[];
+}
+
 export interface RunResult {
   readonly stop: Stop;
   readonly standing: Standing;
@@ -112,6 +117,7 @@ export interface RunResult {
   readonly breaks: readonly Break[];
   readonly conditions: readonly ConditionTaken[];
   readonly executed: readonly ProgramAddress[];
+  readonly instructionStarts: InstructionStarts;
   readonly beatAddresses: readonly ProgramAddress[];
   readonly draws: number;
   readonly ambientReads: number;

@@ -18,7 +18,7 @@ describe("fail-branch replay discards the abandoned run's queued beats", () => {
     ];
     expect(interpreter.shouldFlush()).toBe(true);
 
-    (h.game as any)._simulation = "fail";
+    h.game.simulation = "fail";
     h.reset();
     await h.preview(2);
     await flushMicrotasks(10);

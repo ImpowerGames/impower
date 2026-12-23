@@ -411,7 +411,7 @@ async function main() {
   const search = (game: Game, to: ProgramAddress, log: RouteSearchLog) =>
     routeClock.time(() => {
       const checkpoint = searchRouteFor(game, to, log, { profilerId: PROFILER_ID });
-      routeSteps = (game as any)._plannedRoute?.steps?.length ?? 0;
+      routeSteps = game.plannedRoute?.steps?.length ?? 0;
       searched = { to, checkpoint };
     });
   const routeSearches = new RouteSearchLog();
@@ -500,7 +500,7 @@ async function main() {
   const acceptsPreview = config.mode === "edit" && !structural && (!dialogue || dialogue.opening != null);
   const residueOf = (game: any) => ({
     state: game.state,
-    simulation: game._simulation,
+    simulation: game.simulation,
     "system.simulating": game._context.system.simulating ?? null,
     "system.previewing": game._context.system.previewing ?? null,
     previewedAddress: game.previewedAddress ?? null,

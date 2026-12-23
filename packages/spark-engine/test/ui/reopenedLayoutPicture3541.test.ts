@@ -465,7 +465,7 @@ end
         game.context.system.previewing = true;
         game.context.system.simulating = true;
         game.context.system.composeBeats = true;
-        game._replaying = true;
+        game._planner._replaying = true;
       },
     });
     expect(h.errors).toEqual([]);
