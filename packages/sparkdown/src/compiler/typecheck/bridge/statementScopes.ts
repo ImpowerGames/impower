@@ -255,6 +255,7 @@ function readClosure(node: SyntaxNodeLike, origin: number, text: string, index: 
   const tokenizer = new LuauTokenizer(text, index);
   tokenizer.read(node);
   const { tokens } = tokenizer;
+  if (tokens.length === 0) return [];
   const start = tokens[0]!.location.begin;
   const parser = new LuauParserState(tokens, { text, index }, new Location(start, start));
   const reads: ClosureRead[] = [];
