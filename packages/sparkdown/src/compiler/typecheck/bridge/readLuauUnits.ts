@@ -167,13 +167,13 @@ function readUnit(
     root = new AstStatBlock(new Location(start, start), []);
   }
   const tokens = tokenizer.tokens;
-  const statements: LuauStatementSource[] = parser.statements.map(({ statement, first, end }) => {
+  const statements: LuauStatementSource[] = parser.statements.map(({ statement, first, end, errorsFrom }) => {
     const seen = new Set<number>();
     for (let i = first; i < end; i++) {
       const source = tokens[i]?.source ?? -1;
       if (source >= 0) seen.add(source);
     }
-    return { statement, nodes: [...seen].sort((a, b) => a - b).map((i) => nodes[i]!) };
+    return { statement, nodes: [...seen].sort((a, b) => a - b).map((i) => nodes[i]!), errorsFrom };
   });
   const unit: LuauAstUnit = { kind, root, errors: parser.errors, hotcomments: tokenizer.hotcomments, statements, unreadStatements: parser.unreadStatements };
   if (lines) {
@@ -608,7 +608,7 @@ export function readLuauStatementCandidate(
   to: number,
   options: ReadOptions = {},
   cache?: LuauDocumentCache,
-): Pick<LuauAstUnit, "root" | "errors"> {
+): Pick<LuauAstUnit, "root" | "errors" | "statements"> {
   const index = lineIndexFor(documentText, cache);
   const tokenizer = new LuauTokenizer(documentText, index);
   tokenizer.luauThroughout = true;
@@ -650,5 +650,5 @@ export function readLuauStatementCandidate(
     at = Math.max(at, Math.min(to, statement.to));
   }
   const result = readUnit("block", tokenizer, [], 1, index.position(from), options, to);
-  return { root: result.root, errors: result.errors };
+  return { root: result.root, errors: result.errors, statements: result.statements };
 }

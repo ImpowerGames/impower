@@ -22,6 +22,7 @@ import { GameEndedMessage } from "@impower/spark-engine/src/game/core/classes/me
 import { GameExitedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExitedMessage";
 import { GameExitedThreadMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExitedThreadMessage";
 import { GameHitBreakpointMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameHitBreakpointMessage";
+import { GamePrintedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePrintedMessage";
 import { GameStartedThreadMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameStartedThreadMessage";
 import { GameSteppedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameSteppedMessage";
 import { GetGameEvaluationContextMessage } from "@impower/spark-engine/src/game/core/classes/messages/GetGameEvaluationContextMessage";
@@ -50,6 +51,7 @@ import {
 } from "@impower/spark-engine/src/game/core/classes/messages/RollBackGameMessage";
 import { RollForwardGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/RollForwardGameMessage";
 import { SetGameBreakpointsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameBreakpointsMessage";
+import type { DocumentLocation } from "@impower/spark-engine/src/game/core/types/DocumentLocation";
 import type { RollTarget } from "@impower/spark-engine/src/game/core/types/RunHistory";
 import type { StoppedBeat } from "@impower/spark-engine/src/game/core/types/StoppedBeat";
 import { SetGameDataBreakpointsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameDataBreakpointsMessage";
@@ -80,6 +82,7 @@ import {
   Variable,
 } from "@vscode/debugadapter";
 import { DebugProtocol } from "@vscode/debugprotocol";
+import { isConsoleMessage } from "./utils/isConsoleMessage";
 
 export type SparkStoppedEventBody = DebugProtocol.StoppedEvent["body"] & {
   beat?: StoppedBeat;
@@ -87,6 +90,7 @@ export type SparkStoppedEventBody = DebugProtocol.StoppedEvent["body"] & {
 
 export interface SparkDebugSessionHost {
   readonly syncCursorToExecution: boolean;
+  takeMessagesBeforeSession?(): NotificationMessage[];
 }
 
 export interface FileAccessor {
@@ -214,6 +218,13 @@ export class SparkDebugSession extends LoggingDebugSession {
       }
       this.setLaunchState("ended");
       await this.sendStoppedEvent("end", message.params.run, true);
+    }
+    if (isConsoleMessage(message)) {
+      this.sendLocatedOutputEvent(
+        message.params.message,
+        message.method === GamePrintedMessage.method ? "stdout" : "console",
+        message.params.location,
+      );
     }
     if (GameStartedThreadMessage.type.isNotification(message)) {
       const { threadId } = message.params;
@@ -400,31 +411,32 @@ export class SparkDebugSession extends LoggingDebugSession {
     this.sendEvent(new ContinuedEvent(0, true));
   }
 
-  protected async sendErrorOutputEvent(
-    message: string,
-    location: {
-      uri: string;
-      range: {
-        start: { line: number; character: number };
-        end: { line: number; character: number };
-      };
-    },
+  protected sendLocatedOutputEvent(
+    text: string,
+    category: "console" | "stdout" | "stderr",
+    location: DocumentLocation,
   ) {
-    let category = "stderr";
-    const errorMessageOutputEvent: DebugProtocol.OutputEvent = new OutputEvent(
-      `${message}\n`,
+    const event: DebugProtocol.OutputEvent = new OutputEvent(
+      `${text}\n`,
       category,
     );
-    errorMessageOutputEvent.body.source = this.createSource(
+    event.body.source = this.createSource(
       this._fileAccessor.uriToPath(location.uri),
     );
-    errorMessageOutputEvent.body.line = this.convertDebuggerLineToClient(
+    event.body.line = this.convertDebuggerLineToClient(
       location.range.start.line,
     );
-    errorMessageOutputEvent.body.column = this.convertDebuggerColumnToClient(
+    event.body.column = this.convertDebuggerColumnToClient(
       location.range.start.character,
     );
-    this.sendEvent(errorMessageOutputEvent);
+    this.sendEvent(event);
+  }
+
+  protected async sendErrorOutputEvent(
+    message: string,
+    location: DocumentLocation,
+  ) {
+    this.sendLocatedOutputEvent(message, "stderr", location);
 
     const filePath = this._fileAccessor.uriToPath(location.uri);
     const rootPath = this._fileAccessor.getRootPath(filePath);
@@ -432,20 +444,11 @@ export class SparkDebugSession extends LoggingDebugSession {
       this.getRelativePath(rootPath, filePath) ||
       this.getFilename(filePath) ||
       filePath;
-    const errorLocationOutputEvent: DebugProtocol.OutputEvent = new OutputEvent(
-      `    at ${file}:${location.range.start.line}:${location.range.start.character}:\n`,
-      category,
+    this.sendLocatedOutputEvent(
+      `    at ${file}:${location.range.start.line}:${location.range.start.character}:`,
+      "stderr",
+      location,
     );
-    errorLocationOutputEvent.body.source = this.createSource(
-      this._fileAccessor.uriToPath(location.uri),
-    );
-    errorLocationOutputEvent.body.line = this.convertDebuggerLineToClient(
-      location.range.start.line,
-    );
-    errorLocationOutputEvent.body.column = this.convertDebuggerColumnToClient(
-      location.range.start.character,
-    );
-    this.sendEvent(errorLocationOutputEvent);
   }
 
   protected override initializeRequest(
@@ -534,6 +537,10 @@ export class SparkDebugSession extends LoggingDebugSession {
       args.trace ? Logger.LogLevel.Verbose : Logger.LogLevel.Stop,
       false,
     );
+
+    for (const message of this._host.takeMessagesBeforeSession?.() ?? []) {
+      await this.onReceiveNotification(message);
+    }
 
     const reading = this.readGameState();
 

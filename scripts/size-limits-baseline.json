@@ -211,14 +211,14 @@
     "complexity": 55
   },
   "packages/sparkdown/src/program/ChunkStore.ts": {
-    "max-lines": 3745,
+    "max-lines": 3739,
     "max-lines-per-function": 590,
     "complexity": 71,
     "max-params": 8
   },
   "packages/sparkdown/src/program/ProgramResolver.ts": {
     "max-lines": 2144,
-    "max-lines-per-function": 333,
+    "max-lines-per-function": 331,
     "complexity": 83
   },
   "packages/sparkdown/src/program/ProgramRoot.ts": {
@@ -233,7 +233,7 @@
   },
   "packages/sparkdown/src/program/programFlows.ts": {
     "max-lines": 1087,
-    "max-lines-per-function": 302,
+    "max-lines-per-function": 296,
     "complexity": 37
   },
   "packages/sparkdown/src/program/programSceneAssets.ts": {

@@ -247,7 +247,7 @@ function parseBlockStatementStep(
       ? p.previousLocation().end.line
       : undefined;
   body.push(stat);
-  if (record) p.statements.push({ statement: stat, first, end: p.pos });
+  if (record) p.statements.push({ statement: stat, first, end: p.pos, errorsFrom: errorsBefore });
   state.repeatCondition = checkFinalStatementTrailing(p, stat, start, reportsBefore, block, begin, closer);
 }
 

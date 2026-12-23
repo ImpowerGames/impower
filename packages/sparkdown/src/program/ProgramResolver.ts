@@ -113,6 +113,7 @@ type ResolutionEvent =
 
 interface UnitShape {
   defs: Map<string, string[]>;
+  variables: Set<string>;
   consts: ConstantDeclaration[];
   structs: StructDefinition[];
   gathers: ParsedObject[];
@@ -647,9 +648,7 @@ export class ProgramResolver {
         }
       }
       const runtimeStructs = story.DeclareStoryTables(
-        consts,
-        structs,
-        this.runtimeStructOf,
+        consts, structs, this.runtimeStructOf, this.declaredVariables(shapes),
       );
 
       const unregisterable = new Set(story.unregisterableConstants);
@@ -793,6 +792,13 @@ export class ProgramResolver {
       this.verifyFacts(story);
     }
     return tables;
+  }
+
+  protected declaredVariables(shapes: Map<Unit, UnitShape>): (name: string) => boolean {
+    return (name) =>
+      this._order.some((unit) =>
+        (shapes.get(unit) ?? unit.record!.shape).variables.has(name),
+      );
   }
 
   protected readFacts(unit: Unit): void {
@@ -1172,6 +1178,7 @@ export class ProgramResolver {
   protected shapeOf(unit: Unit): UnitShape {
     const shape: UnitShape = {
       defs: new Map(),
+      variables: new Set(),
       consts: [],
       structs: [],
       gathers: [],
@@ -1241,6 +1248,7 @@ export class ProgramResolver {
       } else if (obj instanceof VariableAssignment) {
         const name = obj.variableName;
         if (obj.isGlobalDeclaration) {
+          shape.variables.add(name);
           const type = obj.structDefinition?.type?.name ?? "";
           const how = `global:${obj.typeName}:${obj.isDefineDeclaration}:${type}:${obj.isPreludeDeclaration}:${!!obj.expression}`;
           kinded("vars", name, how);
