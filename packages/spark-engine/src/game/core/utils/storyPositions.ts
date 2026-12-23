@@ -11,12 +11,15 @@ import type {
   StartPreset,
   Vm,
 } from "@impower/sparkdown/src/vm";
+import { instructionAfterChunk, instructionAt } from "./instructionPlaces";
 
 export type PositionedVm = Pick<Vm, "standing" | "stack" | "start" | "applySaveValues">;
 
 export interface StoryPositions {
   previous(): ProgramAddress | undefined;
   current(): ProgramAddress | undefined;
+  next(): ProgramAddress | undefined;
+  resumes(): readonly ProgramAddress[];
   scene(): string | undefined;
   stack(): readonly ProgramAddress[];
   jumpTo(
@@ -64,6 +67,17 @@ export const storyPositions = (
   return {
     previous: () => vm.standing().previous ?? undefined,
     current: () => vm.standing().at ?? undefined,
+    next: () => {
+      const { at, restsAfter } = vm.standing();
+      return (
+        at ??
+        (restsAfter === null
+          ? undefined
+          : instructionAfterChunk(root, restsAfter))
+      );
+    },
+    resumes: () =>
+      vm.stack().flatMap((address) => instructionAt(root, address) ?? []),
     scene: () => {
       const standing = vm.standing();
       if (standing.status === "stopped" || standing.status === "choosing") {

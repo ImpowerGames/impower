@@ -1,7 +1,6 @@
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
-import { collectMorphIssues, type LocatedMorphIssue, type MorphCheckMemo, type MorphScript } from "../../morph/collectMorphDiagnostics";
+import { collectMorphIssues, type LocatedMorphIssue, type MorphCheckMemo, type MorphScript, type WithdrawnDiagnostic } from "../../morph/collectMorphDiagnostics";
 import type { MorphProgramChannel } from "../../../morph/types";
-import { KEYFRAMES_MIXED_CODE } from "../../types/diagnosticTypes";
 import { DiagnosticSeverity, type Range } from "../../types/diagnosticTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import {
@@ -44,7 +43,7 @@ interface Checked {
   declaredReads: ContextReads;
   declaredFingerprint: string;
   variableReads: ReadonlyMap<string, VariableLiteral | null | undefined>;
-  withdrawn: { uri: string; from: number; to: number }[];
+  withdrawn: WithdrawnDiagnostic[];
   issuesByUri: Map<string, LocatedMorphIssue[]>;
 }
 
@@ -66,7 +65,7 @@ export function morphIssuePass(host: MorphIssuesHost): (program: SparkProgram) =
       for (const [type, table] of Object.entries(source ?? {})) declared[type] = { ...declared[type], ...table };
     }
     const morphWork = host.passWork().pass(MORPH_ISSUES, "statements");
-    let withdrawn: { uri: string; from: number; to: number }[];
+    let withdrawn: WithdrawnDiagnostic[];
     let issuesByUri: Map<string, LocatedMorphIssue[]>;
     let checkedStarts: ReadonlyMap<string, readonly number[]> = sources.starts;
     if (
@@ -118,13 +117,13 @@ export function morphIssuePass(host: MorphIssuesHost): (program: SparkProgram) =
       const index = starts.findLastIndex((start) => start <= offset);
       return sources.starts.get(scriptUri)![index]! - starts[index]!;
     };
-    for (const { uri: scriptUri, from, to } of withdrawn) {
+    for (const { uri: scriptUri, from, to, code } of withdrawn) {
       const list = program.diagnostics?.[scriptUri];
       const doc = host.documents.get(scriptUri);
       if (!list || !doc) continue;
       const shift = shiftSinceCheck(scriptUri, from);
       const range = doc.range(from + shift, to + shift);
-      program.diagnostics![scriptUri] = list.filter((d) => !(d.code === KEYFRAMES_MIXED_CODE && sameRange(d.range, range)));
+      program.diagnostics![scriptUri] = list.filter((d) => !(d.code === code && sameRange(d.range, range)));
     }
     for (const [scriptUri, issues] of issuesByUri) {
       const doc = host.documents.get(scriptUri)!;

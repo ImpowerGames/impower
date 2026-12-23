@@ -209,6 +209,10 @@ export class ProgramView {
     });
   }
 
+  get sceneMapSettled(): boolean {
+    return this._sceneProgram === this._program;
+  }
+
   settleSceneMap(cursor: ProgramAddress | null | undefined): boolean {
     const before = this._sceneProgram;
     if (before === this._program) {

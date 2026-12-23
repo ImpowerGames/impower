@@ -111,6 +111,10 @@ export class SurfaceStory extends ProgramStory {
     return true;
   }
 
+  get diagnosticsWaiting(): number {
+    return pendingDiagnostics.get(this)?.length ?? 0;
+  }
+
   takeDiagnostics(): Diagnostic[] {
     this.reportErrors();
     const pending = pendingDiagnostics.get(this) ?? [];
