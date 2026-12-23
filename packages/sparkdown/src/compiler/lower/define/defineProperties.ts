@@ -8,7 +8,13 @@ import {
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { propertyNameNode } from "../../syntax/declarations";
-import { lastOpenNode, propertyAnnotation, withBlankSpan } from "../../syntax/definitionAnnotations";
+import {
+  lastOpenNode,
+  propertyAnnotation,
+  untypedDefinitionKind,
+  unvaluedProperty,
+  withBlankSpan,
+} from "../../syntax/definitionAnnotations";
 import {
   danglingDots,
   defineStatementLast,
@@ -84,6 +90,38 @@ export function reportStoryTextDirectives(node: SyntaxNode, ctx: LowerContext): 
   }
 }
 
+const WORDS_BEFORE_KEY: ReadonlySet<string> = new Set(["declare", "read", "write"]);
+
+function takesTypes(node: SyntaxNode, ctx: LowerContext): boolean {
+  let define: SyntaxNode | null = node;
+  while (define && define.name !== "LuauDefine") define = define.parent;
+  return !define || untypedDefinitionKind(define, (from, to) => ctx.read(from, to)) === null;
+}
+
+export function reportUnvaluedProperty(start: SyntaxNode, ctx: LowerContext): number | null {
+  const read = (from: number, to: number) => ctx.read(from, to);
+  let named: SyntaxNode | null = start;
+  if (WORDS_BEFORE_KEY.has(read(start.from, start.to))) {
+    do named = named.nextSibling;
+    while (named && named.name !== "Newline" && isTrivia(named));
+  }
+  const property = named && unvaluedProperty(named, read);
+  if (!property) return null;
+  const key = read(start.from, property.keyTo).trimStart();
+  const withType = `${key}: ${read(property.type.from, property.type.to)} = …`;
+  const word = property.word && read(property.word.from, property.word.to);
+  const withValue = `${key} = ${word ?? "…"}`;
+  let advice = `Write \`${withType}\`.`;
+  if (!takesTypes(start, ctx)) advice = `Write \`${withValue}\`.`;
+  else if (word) advice = `Write \`${withType}\` to give it a value, or \`${withValue}\` if \`${word}\` is the value.`;
+  ctx.diagnostics?.push({
+    message: `Nothing is set here. ${advice}`,
+    severity: ErrorType.Error,
+    source: makeSource(property.keyTo - key.length, property.to, ctx),
+  });
+  return property.to;
+}
+
 export function reportDefineStatement(
   start: SyntaxNode,
   ctx: LowerContext,
@@ -93,6 +131,8 @@ export function reportDefineStatement(
   let last = defineStatementLast(start, whole);
   const read = (from: number, to: number) => ctx.read(from, to);
   if (!readsDefineStatement(start, read)) return last;
+  const unvaluedTo = reportUnvaluedProperty(start, ctx);
+  if (unvaluedTo !== null) return skipSiblingThrough(start, unvaluedTo);
   const lineOf = (pos: number) => ctx.lineNumber(pos);
   let errors: LuauStatementError[];
   for (;;) {
@@ -365,6 +405,11 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
       openLine = ctx.lineNumber(child.to);
     } else if (!isTrivia(child)) {
       startEntry(child);
+      const unvaluedTo = reportUnvaluedProperty(child, ctx);
+      if (unvaluedTo !== null) {
+        child = skipThrough(child, unvaluedTo).nextSibling;
+        continue;
+      }
       const candidates: SyntaxNode[] = [];
       for (let next: SyntaxNode | null = child; next; next = next.nextSibling) {
         if (VALUE_ENDS.has(next.name) || next.name === "LuauPropertyDefinition" || next.name === "Newline") {

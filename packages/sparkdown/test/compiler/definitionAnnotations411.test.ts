@@ -230,6 +230,36 @@ describe("an annotation that cannot be read is an error where it is written (I-4
   });
 });
 
+describe("a property with a type and no value says how to give it one (I-411)", () => {
+  const unset = (at: string, key: string, type: string, word?: string) =>
+    `${at} Nothing is set here. Write \`${key}: ${type} = …\`` +
+    (word ? ` to give it a value, or \`${key} = ${word}\` if \`${word}\` is the value.` : ".");
+
+  test.each([
+    ["a type", "hp: number", unset("1:2-1:12", "hp", "number", "number")],
+    ["an optional", "hp: number?", unset("1:2-1:13", "hp", "number?", "number")],
+    ["a comment after it", "hp: number -- how strong", unset("1:2-1:12", "hp", "number", "number")],
+    ["`declare`", "declare hp: number", unset("1:2-1:20", "declare hp", "number", "number")],
+    ["`read`", "read hp: number", unset("1:2-1:17", "read hp", "number", "number")],
+    ["a stored property", "store hp: number", unset("1:2-1:18", "store hp", "number", "number")],
+    ["a stored optional", "store hp: number?", unset("1:2-1:19", "store hp", "number?")],
+  ])("%s", (_, line, expected) => {
+    expect(problems(define(line, "mp = 2"))).toEqual([expected]);
+    expect(problems(`define animation.a {\n  ${line}\n}\n`)).toEqual([expected]);
+  });
+
+  test("in a block, and beside another field", () => {
+    expect(problems(define("stats {", "  hp: number", "  mp: number?, sp = 2", "}"))).toEqual([
+      unset("2:4-2:14", "hp", "number", "number"),
+      unset("3:4-3:15", "mp", "number?", "number"),
+    ]);
+  });
+
+  test("a `style`, where a type does nothing, is told of the value alone", () => {
+    expect(problems("define style.big {\n  color: red\n}\n")).toEqual(["1:2-1:12 Nothing is set here. Write `color = red`."]);
+  });
+});
+
 describe("an annotation where a type does nothing (I-411)", () => {
   const ignored = (at: string, written: string, kind = "style") =>
     `${at} A type does nothing in a ${kind}, because any property can be added to it. Remove \`${written}\`.`;

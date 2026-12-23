@@ -53,6 +53,7 @@ import {
   readPropertyKeyAndValue,
   reportDefineProperty,
   reportDefineStatement,
+  reportUnvaluedProperty,
 } from "./defineProperties";
 import {
   BLOCK_SEPARATORS,
@@ -109,6 +110,7 @@ interface ConfigBodyReports<N extends SyntaxNodeLike> {
   unclosed(block: N): void;
   reading(errors: readonly LuauSyntaxError[], node: N): void;
   statement(node: N): N;
+  unvalued(node: N): number | null;
   property(node: N): ReportedProperty;
   lower(run: (ctx: LowerContext, dropped: Set<ConfigField>) => void): void;
 }
@@ -139,6 +141,7 @@ const recordingReports = (
   reading: (errors, node) => reportReadingErrors(errors, node, ctx, "expression"),
   statement: (node) =>
     reportDefineStatement(node, ctx, structureErrors, node.name === "LuauMethodDefinition"),
+  unvalued: (node) => reportUnvaluedProperty(node, ctx),
   property: (node) => {
     const valuesOf = propertyValuesOf(node, ctx);
     const readEnd = reportDefineProperty(node, ctx, structureErrors, valuesOf);
@@ -316,6 +319,8 @@ function readTopLevelExtraMember<N extends SyntaxNodeLike>(
   ) {
     return reports.statement(child as N);
   }
+  const unvaluedTo = reports?.unvalued(child as N) ?? null;
+  if (unvaluedTo !== null) return skipSiblingThrough(child, unvaluedTo);
   if (!reader.storesValues && !UNREAD_TOKENS.has(child.name) && child.name !== "LuauStrayCloser") {
     const line = lineTextSpan(child.from, contentTo, ctx);
     if (line) {
@@ -341,6 +346,10 @@ function readNestedListItem<N extends SyntaxNodeLike>(
   }
   if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
     reports?.unseparated(child as N);
+  }
+  const unvaluedTo = reports?.unvalued(child as N) ?? null;
+  if (unvaluedTo !== null) {
+    return { next: skipSiblingThrough(child, unvaluedTo).nextSibling, openLine: ctx.lineNumber(unvaluedTo) };
   }
   const candidates: SyntaxNodeLike[] = [];
   for (let next: SyntaxNodeLike | null = child; next; next = next.nextSibling) {

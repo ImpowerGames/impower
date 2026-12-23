@@ -39,6 +39,7 @@ import {
   reportDefineStatement,
   reportStoryTextDirectives,
   reportUnreadLine,
+  reportUnvaluedProperty,
 } from "../define/defineProperties";
 import {
   BLOCK_SEPARATORS,
@@ -158,7 +159,8 @@ function collectDefineMethodOrStatement(
   if (isDefineStatementStart(child, (pos) => ctx.lineNumber(pos))) {
     return reportDefineStatement(child, ctx, structureErrors);
   }
-  return reportUnreadLine(child, contentTo, ctx);
+  const unvaluedTo = reportUnvaluedProperty(child, ctx);
+  return unvaluedTo === null ? reportUnreadLine(child, contentTo, ctx) : skipSiblingThrough(child, unvaluedTo);
 }
 
 function buildDefineEntries(

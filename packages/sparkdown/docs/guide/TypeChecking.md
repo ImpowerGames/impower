@@ -75,6 +75,8 @@ define hero {
 
 A value that does not match its type is underlined, so `name: string = 5` warns "Expected this to be 'string', but got 'number'". A property without a type is never warned about. The types change nothing in the story: the definition holds the same values with or without them.
 
+A property needs a value as well as a type: `hp: number` on its own is an error, and the editor shows how to write it.
+
 A type does nothing in a `style`, and the editor says so if you write one there.
 
 ## What is not checked
