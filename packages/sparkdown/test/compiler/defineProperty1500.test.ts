@@ -182,6 +182,13 @@ describe("a define property whose key Luau cannot assign to reports every Luau e
     ]);
   });
 
+  test("a parenthesised key that holds an assignment keeps the property's own value", () => {
+    const styled = (value: string) => `define style.s {\n  (@click={ x = 1 }) = ${value}\n}\nscene start\nend\n`;
+    expect(errors(styled("{ opacity = 1 + }"))).toEqual(["1:39-1:40 Expected identifier when parsing expression, got '}'"]);
+    const { program } = newCompiler(styled("{ opacity = 1 }")).compile({ textDocument: { uri: URI } } as never);
+    expect(program.context?.["style"]?.["s"]).toMatchObject({ "@click={ x = 1 }": { opacity: "1" } });
+  });
+
   test("a computed key that holds an assignment leaves the property's own value read", () => {
     const key = '[(function() local a = 1 return "k" end)()]';
     expect(errors(define(`  ${key} = print(1 2 3)\n`))).toEqual(official(`  ${"y".repeat(key.length)} = print(1 2 3)\n`));

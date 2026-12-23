@@ -16,7 +16,7 @@ import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarch
 import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
 import { findChildByName, findFrom } from "../../syntax/cstTraversal";
-import { bracketKeyEnd, isDefineMember } from "../../syntax/defineSyntax";
+import { enclosedKeyEnd, isDefineMember } from "../../syntax/defineSyntax";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import {
@@ -359,7 +359,7 @@ const OWN_OPERATION_NAMES: (
 const OWN_OPERATIONS = nodeNameSet(OWN_OPERATION_NAMES);
 
 function ownAssignmentOperation(content: SyntaxNodeLike): SyntaxNodeLike | null {
-  const keyEnd = bracketKeyEnd(content);
+  const keyEnd = enclosedKeyEnd(content);
   if (keyEnd > content.from) {
     return findFrom(content, (node) => node.from >= keyEnd && OWN_OPERATIONS.has(node.name));
   }

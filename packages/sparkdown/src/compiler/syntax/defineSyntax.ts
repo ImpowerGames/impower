@@ -321,10 +321,18 @@ export function startsLuauStatement(property: SyntaxNodeLike): boolean {
   return !first || PROPERTY_OPERATORS.has(first.name);
 }
 
-export function bracketKeyEnd(content: SyntaxNodeLike): number {
-  const bracket = findChildByName(content, "LuauBracketKeyAssignment");
-  const key = bracket ? getDescendent("LuauTableIndexDeclaration", bracket as LinkedNode) : null;
-  return key ? key.to : content.from;
+const ENCLOSED_KEYS = [
+  ["LuauBracketKeyAssignment", "LuauTableIndexDeclaration"],
+  ["LuauDefineParenKeyAssignment", "LuauDefineParenKey"],
+] as const;
+
+export function enclosedKeyEnd(content: SyntaxNodeLike): number {
+  for (const [assignmentName, keyName] of ENCLOSED_KEYS) {
+    const assignment = findChildByName(content, assignmentName);
+    const key = assignment ? getDescendent(keyName, assignment as LinkedNode) : null;
+    if (key) return key.to;
+  }
+  return content.from;
 }
 
 export function readsDefineProperty(property: SyntaxNodeLike): boolean {
@@ -332,7 +340,7 @@ export function readsDefineProperty(property: SyntaxNodeLike): boolean {
   if (content && (findChildByName(content, "LuauDefineBlockAssignment") || findChildByName(content, "LuauHyphenatedKeyAssignment"))) {
     return false;
   }
-  const keyEnd = content ? bracketKeyEnd(content) : property.from;
+  const keyEnd = content ? enclosedKeyEnd(content) : property.from;
   const operator = findFrom(property, (node) => node.from >= keyEnd && PROPERTY_OPERATORS.has(node.name));
   let lineBreak = false;
   for (let next = operator?.nextSibling ?? null; next; next = next.nextSibling) {
