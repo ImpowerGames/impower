@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { runDeclarationText, runWrapperFunctionName, runWrapperUri } from "../../src/compiler/story/runWrapper";
 import { AnalysisSession, currentCheckerDiagnostics, disposeAnalyses, URI, type Step } from "./analysisSession";
 
 vi.setConfig({ testTimeout: 60000 });
@@ -402,6 +403,28 @@ end
       "0:0-0:11 CommentDirective: Unknown comment directive 'stricter'; did you mean 'strict'?",
     ]);
     sameAsFresh(unknown);
+  });
+
+  test("a file a script runs is one unit in its own lines, checked as today's checker checks it", async () => {
+    const wrapper = runWrapperFunctionName("inmemory:///tool.luau");
+    const file = runWrapperUri("inmemory:///tool.luau", wrapper);
+    const session = await AnalysisSession.start({
+      [URI]: strict("scene a\n  local n: number = 1\nend\n"),
+      [file]: runDeclarationText(wrapper, '--!strict\nlocal x: number = "a"\nlocal y = x\nreturn y'),
+    });
+    const start = await session.step();
+    sameAsFresh(start);
+    expect(start.warm.diagnostics[file]).toEqual(["3:18-3:21 TypeMismatch: Expected this to be 'number', but got 'string'"]);
+    expect(start.warm.diagnostics).toEqual(currentCheckerDiagnostics(session.state));
+    expect(start.warm.types).toContain(`${file} 4:6 number`);
+    expect(work(start)).toEqual({ checked: 0, reused: 3, sent: 0 });
+    const moved = await session.edit("local x", "\nlocal x", file);
+    sameAsFresh(moved);
+    expect(moved.warm.diagnostics[file]).toEqual(["4:18-4:21 TypeMismatch: Expected this to be 'number', but got 'string'"]);
+    const fixed = await session.edit('"a"', "1", file);
+    sameAsFresh(fixed);
+    expect(fixed.warm.diagnostics[file]).toEqual([]);
+    expect(work(fixed)).toEqual({ checked: 1, reused: 2, sent: 1 });
   });
 
   test("a require in a unit is any and reports nothing, as today's checker reads it", async () => {
