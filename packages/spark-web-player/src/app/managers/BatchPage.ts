@@ -10,9 +10,10 @@ import { PresenceElementsMessage, type PresenceElementsParams } from "../../../.
 import { SetThemeMessage, type SetThemeParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SetThemeMessage";
 import { ShowingMessage, type ShowingParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/ShowingMessage";
 import { SweepReconcileMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SweepReconcileMessage";
-import { UpdateElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
+import { UpdateElementMessage, type UpdateElementParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { COLOR_SCHEME_ATTRIBUTE } from "../../../../spark-dom/src/utils/getStyleContent";
 import { LEAVING_ATTRIBUTE, REMOVED } from "../../../../sparkle-style-transformer/src/utils/leavingCondition";
+import { PRESENCE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { copyLeaving, stampLeaving, unstampLeaving } from "../utils/leavingStamp";
 import { copyUpdatedStyle, noteUpdatedStyle, undoUpdatedStyle } from "../utils/updatedStyle";
 
@@ -82,6 +83,9 @@ const reshapes = (op: IMessage): boolean => {
   );
 };
 
+const endsPresence = (msg: RequestMessage): msg is RequestMessage<string, UpdateElementParams> =>
+  UpdateElementMessage.type.isRequest(msg) && msg.params.attributes != null && PRESENCE_ATTRIBUTE in msg.params.attributes;
+
 export class BatchPage {
   protected pending: IMessage[] = [];
 
@@ -127,6 +131,7 @@ export class BatchPage {
     }
     if (
       reshapes(op) ||
+      this.releases(op as RequestMessage) ||
       (this.styled &&
         (ShowingMessage.type.isNotification(note) || UpdateElementMessage.type.isRequest(op as RequestMessage))) ||
       (this.reconciling &&
@@ -135,6 +140,14 @@ export class BatchPage {
     ) {
       this.pending.push(op);
     }
+  }
+
+  protected releases(msg: RequestMessage): boolean {
+    if (!endsPresence(msg)) {
+      return false;
+    }
+    const real = this.host.element(msg.params.element);
+    return this.copy != null || this.pending.length > 0 || real?.hasAttribute(LEAVING_ATTRIBUTE) === true;
   }
 
   sweep(): void {
@@ -417,7 +430,7 @@ export class BatchPage {
     }
     if (UpdateElementMessage.type.isRequest(msg)) {
       copy.stale.delete(msg.params.element);
-      const el = find(msg.params.element);
+      const el = this.updated(find(msg.params.element), msg);
       if (!el || el === copy.root) {
         return;
       }
@@ -448,6 +461,10 @@ export class BatchPage {
         el.setAttribute("class", className);
       }
     }
+  }
+
+  protected updated(el: HTMLElement | undefined, msg: RequestMessage): HTMLElement | undefined {
+    return el && endsPresence(msg) ? unstampLeaving(el) : el;
   }
 
   protected replayPresence(copy: NonNullable<BatchPage["copy"]>, effects: PresenceElementsParams["effects"]): void {

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { BatchPage } from "../../src/app/managers/BatchPage";
 import { CreateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
+import { UpdateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { PresenceElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
 
 const css = Object.getOwnPropertyDescriptor(globalThis, "CSS");
@@ -85,6 +86,19 @@ describe.each([
   test("an element that is made again while it leaves", () => {
     const page = pageOf(styled, make("box", "box", [make("inner", "words")], ""));
     page.apply(creates("box", "box"));
+    expect(ids(page, "words")).toEqual(["inner"]);
+  });
+
+  test("an element whose departure is ended by an update", () => {
+    const page = pageOf(styled, make("box", "box", [make("inner", "words")], ""));
+    page.apply(UpdateElementMessage.type.request({ element: "box", attributes: { "data-presence": null } } as never));
+    expect(ids(page, "words")).toEqual(["inner"]);
+  });
+
+  test("an element that starts to leave in the batch and whose departure an update ends", () => {
+    const page = pageOf(styled, make("box", "box", [make("inner", "words")]));
+    page.apply(presence("box", { presence: "hide", lifts: true }));
+    page.apply(UpdateElementMessage.type.request({ element: "box", attributes: { "data-presence": null } } as never));
     expect(ids(page, "words")).toEqual(["inner"]);
   });
 
