@@ -61,8 +61,8 @@ describe.each(MODES)("a builtin's name in an %s compile", (_mode, seeded) => {
 
   test("a store named after a builtin type root the script adds to reports once", () => {
     expect(
-      compiled(`define color.slate9 {\n  value = "#fff"\n}\nstore color = 1\n${START}`, seeded),
-    ).toEqual([builtin("3:6-3:11", "color")]);
+      compiled(`define color.slate9 {\n}\nstore color = 1\n${START}`, seeded),
+    ).toEqual([builtin("2:6-2:11", "color")]);
   });
 
   test.each(["store", "const"])("a %s declared twice under a builtin's name reports each once", (keyword) => {
@@ -87,7 +87,7 @@ describe.each(MODES)("a builtin's name in an %s compile", (_mode, seeded) => {
   });
 
   test("a builtin instance or root may be overridden, and a second override of a root is a duplicate", () => {
-    expect(compiled(`define color.slate80 {\n  value = "#fff"\n}\n${START}`, seeded)).toEqual([]);
+    expect(compiled(`define color.slate80 {\n}\n${START}`, seeded)).toEqual([]);
     const root = "define game {\n  x = 1\n}\n";
     expect(compiled(`${root}${START}`, seeded)).toEqual([]);
     expect(compiled(`${root}${root}${START}`, seeded)).toEqual([duplicate("3:7-3:11", "game", "define", 1)]);
@@ -313,6 +313,6 @@ test("a store after a scene's end does not meet that scene's local (#1300)", () 
 
 test("defines of different kinds share a name", () => {
   expect(
-    compiled(`define character.a {\n  name = "A"\n}\ndefine color.a {\n  value = "#fff"\n}\n${START}`),
+    compiled(`define character.a {\n  name = "A"\n}\ndefine color.a {\n}\n${START}`),
   ).toEqual([]);
 });
