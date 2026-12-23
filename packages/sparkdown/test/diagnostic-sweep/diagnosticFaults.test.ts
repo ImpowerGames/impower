@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { faultsIn, generatedNamesIn, SCRIPT_URI, ScriptSweeper, type Diagnostics } from "./diagnosticFaults";
+import { faultsIn, generatedNamesIn, SCRIPT_URI, ScriptSweeper, type Diagnostics, type ScriptReports } from "./diagnosticFaults";
 import { SWEEP_SHARD_COUNT, shardScripts, sweepFileIndices } from "./sweepShards";
 
 const lines = (...text: string[]) => `${text.join("\n")}\n`;
@@ -57,50 +57,53 @@ describe("the sweep passes", () => {
   });
 });
 
-describe("a compile of a script that once had each fault", () => {
-  const PLACED: [string, string, string[]][] = [
+const written = ({ diagnostics }: ScriptReports): string[] =>
+  (diagnostics[SCRIPT_URI] ?? []).map(({ range: { start, end }, message }) => {
+    const text = typeof message === "string" ? message : message.value;
+    return `${start.line}:${start.character}-${end.line}:${end.character} ${text}`;
+  });
+
+describe.each([
+  ["unseeded", false],
+  ["seeded", true],
+])("an %s compile of a script that can hold each fault", (_mode, seeded) => {
+  test.each([
     [
       "no scene named start, under blank lines",
-      "\n\nfunction ring()\nend\n",
-      ["2:0-2:15 no scene named start; the story starts in a scene named start"],
-    ],
-    [
-      "an inference that stops before it completes",
-      lines("store x = -2", "scene start", "  & x = 1 + math.abs(x) + nothing", "end"),
-      [],
+      lines("", "", "store a = 1"),
+      ["2:0-2:11 no scene named start; the story starts in a scene named start"],
     ],
     [
       "a label repeated in a choice",
       lines("scene start", "  label extra", "  choose", "    * [Pick]", "      label extra", "      Picked.", "  end", "end"),
-      [],
+      ["4:12-4:17 A label with the same label name `extra` already exists on line 2 of 'main'"],
     ],
     [
       "a define repeated in its type",
       lines("define character.thing {", "}", "define character.thing {", "}", "scene start", "  Hi.", "end"),
-      [],
+      ["2:17-2:22 Duplicate identifier `character.thing`. A define named `character.thing` already exists on line 1 of 'main'"],
     ],
     [
       "a scene that holds a loop, repeated",
       lines("scene start", "  for i = 1, 2 do", "    x", "  end", "end", "scene start", "  y", "end"),
-      [],
+      ["5:6-5:11 Duplicate identifier `start`. A scene named `start` already exists on line 1 of 'main'"],
     ],
     [
-      "`...` where nothing passes it",
-      lines("store s = ...", "scene start", "  Hi.", "end"),
-      [],
+      "`...` read where nothing passes it",
+      lines("scene start", "  & print(...)", "end"),
+      ["1:10-1:13 Cannot use '...' outside of a vararg function"],
     ],
-  ];
+  ])("%s", (_name, script, expected) => {
+    const reports = new ScriptSweeper(seeded).reports(script);
+    expect(faultsIn(script, reports)).toEqual([]);
+    expect(written(reports)).toEqual(expected);
+  });
 
-  test.each(PLACED)("%s", (_name, script, expected) => {
-    for (const seeded of [false, true]) {
-      const reports = new ScriptSweeper(seeded).reports(script);
-      const found = (reports.diagnostics[SCRIPT_URI] ?? []).map(({ range: { start, end }, message }) =>
-        `${start.line}:${start.character}-${end.line}:${end.character} ${typeof message === "string" ? message : message.value}`,
-      );
-      expect(faultsIn(script, reports)).toEqual([]);
-      expect(found).toEqual(expect.arrayContaining(expected));
-      expect(found.length).toBeGreaterThan(0);
-    }
+  test("an inference that stops before it completes warns on the expression it stopped at", () => {
+    const reports = new ScriptSweeper(seeded).reports(lines("scene start", "  & x = math.abs(x)", "end"));
+    expect(written(reports)).toContain(
+      "1:8-1:16 Type inference failed to complete, you may see some confusing types and type errors.",
+    );
   });
 });
 
