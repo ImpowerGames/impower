@@ -29,15 +29,15 @@ test('one lookup returns the recorded processes that still run', windows, () => 
 });
 
 test('a lookup with nothing to ask starts no PowerShell, and a pid no Windows process can have does not spoil the others', windows, () => {
-  const own = processIdentity(process.pid), impossible = {pid: 2147483648, start: own.start};
-  assert.deepEqual(slots.windowsRunningIdentities([own, impossible]), [own]);
+  const own = processIdentity(process.pid), impossible = [2147483648, null, '', false, 0, -4, 1.5].map(pid => ({pid, start: own.start}));
+  assert.deepEqual(slots.windowsRunningIdentities([...impossible, own]), [own]);
   const exec = childProcess.execFileSync;
   childProcess.execFileSync = (file, args) => assert.fail(`PowerShell was started: ${args.at(-1)}`);
   syncBuiltinESMExports();
   try {
     assert.deepEqual(slots.windowsRunningIdentities([]), []);
-    assert.deepEqual(slots.windowsRunningIdentities([impossible]), []);
-    assert.throws(() => processIdentity(impossible.pid), /Invalid process ID/);
+    assert.deepEqual(slots.windowsRunningIdentities(impossible), []);
+    for (const {pid} of impossible) assert.throws(() => processIdentity(pid), /Invalid process ID/);
   } finally { childProcess.execFileSync = exec; syncBuiltinESMExports(); }
 });
 

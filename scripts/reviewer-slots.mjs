@@ -22,11 +22,11 @@ export function windowsProcessIdentity(pid, lookup = `Get-Process -Id ${pid} -Er
 
 const largestWindowsPid = 0x7fffffff;
 export function windowsRunningIdentities(identities) {
-  const pids = identities.map(({pid}) => pid).filter(pid => pid <= largestWindowsPid);
-  if (!pids.length) return [];
-  const script = `$ErrorActionPreference='Stop'; $rows=@(Get-Process -Id ${pids.join(",")} -ErrorAction SilentlyContinue | ForEach-Object { $s=$_.StartTime; if($null -ne $s){ "$($_.Id) $($s.ToUniversalTime().Ticks)" } }); $rows`;
+  const possible = identities.filter(value => validIdentity(value) && value.pid <= largestWindowsPid);
+  if (!possible.length) return [];
+  const script = `$ErrorActionPreference='Stop'; $rows=@(Get-Process -Id ${possible.map(({pid}) => pid).join(",")} -ErrorAction SilentlyContinue | ForEach-Object { $s=$_.StartTime; if($null -ne $s){ "$($_.Id) $($s.ToUniversalTime().Ticks)" } }); $rows`;
   const rows = powershell(script).split(/\r?\n/);
-  return identities.filter(({pid, start}) => rows.includes(`${pid} ${start}`));
+  return possible.filter(({pid, start}) => rows.includes(`${pid} ${start}`));
 }
 
 export function processExists(pid) {

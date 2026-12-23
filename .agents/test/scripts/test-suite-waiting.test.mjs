@@ -272,6 +272,28 @@ test("a memory reading that fails when the turn comes refuses the run at once", 
   holders.forEach(holder => holder.release());
 });
 
+test("a run whose turn comes before it has a waiting row writes one before it leaves the guard", async () => {
+  const peer = { pid: 4051001, start: "639335993000051001" }, dead = { pid: 4051002, start: "639335993000051002" };
+  for (const [reason, name, content] of [["guard", "guard.json", { owner: peer }],
+    ["unknown reservation", "reservation.json", { version: 2, token: "run-1", owner: dead, run: "run 1", pool: "writer", slot: 1, phase: "launching" }]]) {
+    const root = store(`no-row-behind-${name}`), base = { ...options(root), identify: pid => pid === own.pid ? own : pid === peer.pid ? peer : null }, reasons = [];
+    const rows = () => fs.readdirSync(root).filter(entry => entry.startsWith("waiting-")).map(entry => read(path.join(root, entry)).run);
+    fs.writeFileSync(path.join(root, name), JSON.stringify(content));
+    let readings = 0;
+    const admitted = await withReservationClock(() => acquireWaiting("next run", { ...base, waitMs: 60000, guardWaitMs: 200,
+      memory: () => {
+        if (++readings === 2) {
+          assert.deepEqual(rows(), ["next run"]);
+          assert.throws(() => acquire("run without a wait", base), /Queued behind the writer run next run/);
+        }
+        return 64000;
+      },
+      onWait: row => { reasons.push(row.waiting);fs.unlinkSync(path.join(root, name)); } }));
+    assert.deepEqual({ reasons, readings, rows: rows() }, { reasons: [reason], readings: 2, rows: [] });
+    admitted.release();
+  }
+});
+
 const createdAt = start => Number((BigInt(start === "unknown" ? anotherStart : start) - 504911232000000000n) / 10000n);
 
 function processTree(machine, tree) {
@@ -374,12 +396,31 @@ test("an ended launcher in one record does not hide the coordinator that has its
   const { identify } = remembering(machine), census = processTree(machine, [...chain(second), { pid: first.owner.pid, parent: 1 }]);
   await withReservationClock(async () => {
     identify.confirm([first.owner]);
-    const seen = [];
     const admitted = await acquireWaiting("next run", { ...options(root), identify: Object.assign((pid, recorded) => identify(pid, recorded), { recall: identify.recall }), waitMs: 30000,
-      census: ({ accounted }) => { seen.push(accounted.get(second.owner.pid));return census({ accounted }); }, onWait: row => assert.fail(row.detail) });
-    assert.deepEqual(seen, [second.owner]);
+      census, onWait: row => assert.fail(row.detail) });
+    assert.equal(admitted.slot, 3);
     admitted.release();
   });
+});
+
+test("an engine stays accounted for when another record names its pid for a process that has ended", async () => {
+  for (const [index, [role, slots]] of [["engine", [1, 2]], ["engine", [2, 1]], ["owner", [1, 2]], ["owner", [2, 1]]].entries()) {
+    const root = store(`shared-engine-pid-${index}`), machine = new Map(), other = processesFrom(4047000 + index * 100);
+    const owner = { pid: other.owner.pid + 50, start: other.owner.start }, engine = { pid: other[role].pid, start: anotherStart };
+    start(machine, other.owner, owner);
+    supervised(root, slots[0], other);
+    hold(root, slots[1], owner);
+    fs.writeFileSync(slotFile(root, slots[1]), JSON.stringify({ ...read(slotFile(root, slots[1])), phase: "running", child: engine }));
+    const { identify } = remembering(machine), census = processTree(machine, [{ pid: owner.pid, parent: 1 }, { pid: engine.pid, parent: owner.pid, command: "node vitest" }]);
+    const admitted = await withReservationClock(() => {
+      identify.confirm([other.owner, owner]);
+      start(machine, engine);
+      return acquireWaiting("next run", { ...options(root), identify, waitMs: 30000, onWait: row => assert.fail(row.detail),
+        census: given => { machine.delete(owner.pid);return census(given); } });
+    });
+    assert.equal(admitted.slot, 3);
+    admitted.release();
+  }
 });
 
 test("a run behind another waiter's turn neither reads memory again nor takes a census", async () => {
@@ -423,71 +464,92 @@ test("a held guard is tried ten times a second for as long as the wait allows", 
   assert.deepEqual(read(guard).owner, peer);
 });
 
-test("a guard left by a dead run whose pid another process has is recovered by a release within its one wait, and by a waiting run within 73 seconds", async () => {
+const setAsideGuards = root => fs.readdirSync(root).filter(name => name.startsWith("recovered-guard-")).sort().map(name => read(path.join(root, name)).owner);
+
+test("a guard left by a dead run whose pid another process has is recovered by a waiting run within 73 seconds", async () => {
   const root = store("dead-guard"), guard = path.join(root, "guard.json"), machine = new Map(), { asked, identify } = remembering(machine), base = { ...options(root), identify };
-  const holdGuard = owner => { start(machine, owner);identify(owner.pid);fs.writeFileSync(guard, JSON.stringify({ owner }));asked.alone = 0;return performance.now(); };
-  const first = { pid: 4036001, start: "639335993000036001" }, second = { pid: 4036002, start: "639335993000036002" }, live = { pid: 4036003, start: "639335993000036003" };
-  const recovered = () => fs.readdirSync(root).filter(name => name.startsWith("recovered-guard-")).sort().map(name => read(path.join(root, name)).owner);
-  const [holder, other] = ["holder", "other holder"].map(run => acquire(run, base)), reasons = [];
-  await withReservationClock(async advance => {
-    let left = holdGuard(first);
-    machine.set(first.pid, anotherStart);
-    holder.release();
-    assert.ok(performance.now() - left <= 1600, `the release took ${performance.now() - left} ms`);
-    assert.deepEqual(recovered(), [first]);
-    advance(1000);
-    left = holdGuard(second);
-    machine.set(second.pid, anotherStart);
+  const holdGuard = owner => { start(machine, owner);identify(owner.pid);fs.writeFileSync(guard, JSON.stringify({ owner }));asked.alone = 0; };
+  const dead = { pid: 4036001, start: "639335993000036001" }, live = { pid: 4036002, start: "639335993000036002" }, holder = acquire("holder", base), reasons = [];
+  await withReservationClock(async () => {
+    const began = performance.now();
+    holdGuard(dead);
+    machine.set(dead.pid, anotherStart);
     const next = await acquireWaiting("next run", { ...base, guardWaitMs: 200, waitMs: 300000, onWait: row => reasons.push(row.waiting) });
-    assert.ok(performance.now() - left <= 73000, `the waiting run was admitted after ${performance.now() - left} ms`);
+    assert.ok(performance.now() - began <= 73000, `the waiting run was admitted after ${performance.now() - began} ms`);
     assert.deepEqual([...new Set(reasons)], ["guard"]);
-    assert.deepEqual(recovered(), [first, second]);
+    assert.deepEqual(setAsideGuards(root), [dead]);
     holdGuard(live);
-    assert.throws(() => acquire("behind a live run", base), error => error.guardHeld === true);
-    await assert.rejects(waitForUnit(other, { ...base, deadline: Date.now() + 6000 }), error => error.guardHeld === true);
-    assert.equal(asked.alone, 0, "an admission and a unit gate rely on the remembered owner");
-    assert.throws(() => other.release(), error => error.guardHeld === true);
-    assert.equal(asked.alone, 1, "a release looks a live owner up once");
+    await assert.rejects(acquireWaiting("behind a live run", { ...base, waitMs: 6000 }), error => error.guardHeld === true);
+    await assert.rejects(waitForUnit(holder, { ...base, deadline: Date.now() + 6000 }), error => error.guardHeld === true);
+    assert.equal(asked.alone, 0, "a waiting run and a unit gate rely on the remembered owner");
     assert.deepEqual(read(guard).owner, live);
     fs.unlinkSync(guard);
-    other.release();
     next.release();
+    holder.release();
   });
 });
 
-test("a release looks up the guard's owner once, when it has waited 1.5 seconds and no other run is judging that owner", async () => {
-  const root = store("busy-guard"), guard = path.join(root, "guard.json"), claim = path.join(root, "guard-recovery.json"), machine = new Map();
-  const holder = { pid: 4046001, start: "639335993000046001" }, claimant = { pid: 4046002, start: "639335993000046002" };
-  let began, lookups, freeAt;
-  const { identify } = remembering(machine, {
-    exists: pid => {
-      for (const [file, at] of freeAt) if (performance.now() - began >= at) { fs.rmSync(file, { force: true });freeAt.delete(file); }
-      return machine.has(pid);
-    },
-    identify: pid => { if (pid === own.pid) return own;lookups.push({ pid, at: performance.now() - began });return lookUp(machine, pid); },
-  });
-  const releaseBehind = held => {
-    freeAt = new Map();
-    const reservation = acquire(`behind ${JSON.stringify(held)}`, { ...options(root), identify });
-    return withReservationClock(() => {
-      began = performance.now();
-      lookups = [];
-      for (const [file, { owner, ms }] of held) { fs.writeFileSync(file, JSON.stringify({ owner }));freeAt.set(file, ms); }
-      reservation.release();
-      return performance.now() - began;
-    });
+test("a release looks up a run that has held the guard for 1.5 of the release's 5 seconds, once, and sets the guard of an ended run aside", async () => {
+  const [first, second, third, reused, ended, gone] = [1, 2, 3, 4, 5, 6].map(index => ({ pid: 4046000 + index, start: `63933599300004600${index}` }));
+  const before = { pid: own.pid, start: "639335993000046007" }, machine = new Map(), guard = "guard.json", claim = "guard-recovery.json", rename = fs.renameSync;
+  start(machine, first, second, third);
+  for (const { pid } of [reused, ended]) machine.set(pid, anotherStart);
+  const cases = {
+    "a guard held for a second": { events: [[0, guard, first], [1000, guard]], took: 1000 },
+    "a guard held for four seconds": { events: [[0, guard, first], [4000, guard]], took: 4000, asked: [[first, 1500]] },
+    "a guard that passes from run to run": { events: [[0, guard, first], [1000, guard, second], [2000, guard, third], [3000, guard]], took: 3000 },
+    "a guard that passes to a run that ends": { events: [[0, guard, first], [1700, guard, reused]], took: 3200, asked: [[first, 1500], [reused, 3200]], setAside: [reused] },
+    "a guard whose owner another run is judging": { events: [[0, guard, first], [0, claim, second], [1000, claim], [4000, guard]], took: 4000, asked: [[first, 2500]] },
+    "a wait of one second": { events: [[0, guard, reused]], waitMs: 1000, took: 300, asked: [[reused, 300]], setAside: [reused] },
+    "a guard that cannot be set aside at once": { events: [[0, guard, reused]], refusals: 1, took: 1500, asked: [[reused, 1500]], setAside: [reused] },
+    "a run that is gone": { events: [[0, guard, gone], [0, claim, gone]], took: 0, setAside: [gone] },
+    "a run that is known to have ended": { events: [[0, guard, ended], [0, claim, ended]], took: 0, setAside: [ended] },
+    "a run whose pid the release has": { events: [[0, guard, before], [0, claim, before]], took: 0, setAside: [before] },
   };
-  start(machine, holder, claimant);
-  for (const { guardMs, claimMs, askedAt } of [{ guardMs: 1000 }, { guardMs: 4000, askedAt: 1500 }, { guardMs: 4000, claimMs: 2500, askedAt: 2500 }]) {
-    const took = await releaseBehind([[guard, { owner: holder, ms: guardMs }], ...(claimMs ? [[claim, { owner: claimant, ms: claimMs }]] : [])]);
-    assert.ok(took >= guardMs && took <= guardMs + 200, `the release took ${took} ms behind a guard held for ${guardMs} ms`);
-    assert.deepEqual(lookups.map(({ pid }) => pid), askedAt ? [holder.pid] : []);
-    if (askedAt) assert.ok(lookups[0].at >= askedAt && lookups[0].at <= askedAt + 200, `asked after ${lookups[0].at} ms`);
+  for (const [name, { events, waitMs = 5000, refusals = 0, took, asked = [], setAside = [] }] of Object.entries(cases)) {
+    const root = store(`release-behind-${name.replaceAll(" ", "-")}`), due = [...events], lookups = [];
+    let began = Infinity, refused = 0;
+    const happen = () => {
+      while (due.length && performance.now() - began >= due[0][0]) {
+        const [, file, owner] = due.shift();
+        if (owner) fs.writeFileSync(path.join(root, file), JSON.stringify({ owner }));
+        else fs.unlinkSync(path.join(root, file));
+      }
+    };
+    const { identify } = remembering(machine, {
+      exists: pid => { happen();return pid === own.pid || machine.has(pid); },
+      identify: pid => { if (pid === own.pid) return own;lookups.push([pid, performance.now() - began]);return lookUp(machine, pid); },
+    });
+    identify(ended.pid, ended);
+    const holder = acquire("holder", { ...options(root), identify, guardWaitMs: waitMs });
+    fs.renameSync = (...files) => { if (refused++ < refusals) throw Object.assign(new Error("rename EPERM"), { code: "EPERM" });return rename(...files); };
+    try {
+      await withReservationClock(() => {
+        began = performance.now();
+        lookups.length = 0;
+        happen();
+        holder.release();
+        const ms = performance.now() - began;
+        assert.ok(ms >= took && ms <= took + 200, `${name}: the release took ${ms} ms`);
+      });
+    } finally { fs.renameSync = rename; }
+    assert.deepEqual(lookups.map(([pid]) => pid), asked.map(([{ pid }]) => pid), name);
+    lookups.forEach(([, at], index) => assert.ok(at >= asked[index][1] && at <= asked[index][1] + 200, `${name}: asked after ${at} ms`));
+    assert.deepEqual(setAsideGuards(root), setAside, name);
   }
-  machine.clear();
-  const took = await releaseBehind([[guard, { owner: holder, ms: Infinity }], [claim, { owner: claimant, ms: Infinity }]]);
-  assert.ok(took <= 200, `the release took ${took} ms behind two runs that are gone`);
-  assert.deepEqual(lookups, []);
+});
+
+test("a release leaves a guard in place whose owner no process can be", async () => {
+  for (const pid of [-4, "4052001", true]) {
+    const root = store(`guard-of-${pid}`), guard = path.join(root, "guard.json"), owner = { pid, start: "639335993000052001" };
+    const { identify } = remembering(new Map(), { exists: value => value === own.pid, identify: value => value === own.pid ? own : processIdentity(value) });
+    const holder = acquire("holder", { ...options(root), identify });
+    fs.writeFileSync(guard, JSON.stringify({ owner }));
+    await withReservationClock(() => assert.throws(() => holder.release(), error => error.guardHeld === true));
+    assert.deepEqual(read(guard).owner, owner);
+    fs.unlinkSync(guard);
+    holder.release();
+  }
 });
 
 test("an answer that names no process leaves a reservation unknown at every poll", async () => {
