@@ -26,7 +26,7 @@ describe("a header's block comments belong to its keyword's begin", () => {
   test.each([
     ["define", "LuauDefine", "define --[[ c ]] Person {\n  name = \"a\"\n}\n", "Person"],
     ["define with a kind", "LuauDefine", "define --[=[ c ]=] --[[ a]b ]] style.banner {\n  color = \"red\"\n}\n", "banner"],
-    ["view", "LuauView", "view --[[ note ]] hud {\n  text \"hi\"\n}\n", "hud"],
+    ["view", "LuauView", "layout --[[ note ]] hud {\n  text \"hi\"\n}\n", "hud"],
     ["screen", "LuauScreen", "screen --[[ c ]] hud {\n}\n", "hud"],
     ["component", "LuauComponent", "component --[[ note ]] card {\n  text \"card\"\n}\n", "card"],
   ])("%s reads its name after the comment, which its begin holds", (_, rule, source, name) => {
@@ -45,8 +45,8 @@ describe("a header's block comments belong to its keyword's begin", () => {
   });
 
   test.each([
-    ["a close of another level inside it", "view --[====[a]=====] hidden ]====] banner {\n  text \"a\"\n}\n", "--[====[a]=====] hidden ]====] ", "banner"],
-    ["a close of its level's prefix inside it", "view --[=[a]]=] --[====[b]====] two {\n  text \"a\"\n}\n", "--[=[a]]=] ", "two"],
+    ["a close of another level inside it", "layout --[====[a]=====] hidden ]====] banner {\n  text \"a\"\n}\n", "--[====[a]=====] hidden ]====] ", "banner"],
+    ["a close of its level's prefix inside it", "layout --[=[a]]=] --[====[b]====] two {\n  text \"a\"\n}\n", "--[=[a]]=] ", "two"],
   ])("a comment with %s ends at its own level's close, and the name after it reads", (_, source, comment, name) => {
     const comments = nodesNamed(source, "LuauBlockComment");
     expect(source.slice(comments[0]!.from, comments[0]!.to)).toBe(comment);

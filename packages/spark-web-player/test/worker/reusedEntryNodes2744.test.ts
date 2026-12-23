@@ -5,7 +5,7 @@ const SOURCE = `define character.raffles {
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   thread {
     stream #advance=auto {
       template.dialogue.bubble #opacity=1 {

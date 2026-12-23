@@ -25,7 +25,7 @@ const SOURCE = `screen textbox {
   filled { image }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   dialogue #clear { text }
 }
 

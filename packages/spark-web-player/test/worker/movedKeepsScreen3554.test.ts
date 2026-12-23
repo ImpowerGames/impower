@@ -65,7 +65,7 @@ scene start
 end
 `;
 
-const OWN_LAYOUT = `view main {
+const OWN_LAYOUT = `layout main {
   stage {
     backdrop {
       image
@@ -117,7 +117,7 @@ const STORY_BEATS = [
   "The last line.",
 ];
 
-const LIMITED = `view main {
+const LIMITED = `layout main {
   textbox {
     speakername #clear {
       text
@@ -157,7 +157,7 @@ function shown()
   return gold
 end
 
-view main {
+layout main {
   hud {
     text "Gold {${binding}}."
   }
@@ -189,7 +189,7 @@ function set_mode(v)
   return ""
 end
 
-view main {
+layout main {
   textbox {
     if mode then
       dialogue.loud #clear {
@@ -225,7 +225,7 @@ const MENUS = `scene start
 end
 `;
 
-const LAYOUTS = `view hud {
+const LAYOUTS = `layout hud {
   stats {
     text "HUD"
   }
@@ -243,7 +243,7 @@ scene start
 end
 `;
 
-const STACKED = `view hud {
+const STACKED = `layout hud {
   stats {
     text "HUD"
   }
@@ -259,7 +259,7 @@ scene start
 end
 `;
 
-const DEFAULTED = `view main {
+const DEFAULTED = `layout main {
   textbox {
     dialogue {
       text "Says:"
@@ -277,7 +277,7 @@ scene start
 end
 `;
 
-const CLEARED_WORDS = `view main {
+const CLEARED_WORDS = `layout main {
   textbox {
     action #clear {
       text
@@ -297,7 +297,7 @@ end
 `;
 
 const BOXED = `${IMAGES}
-view main {
+layout main {
   stage {
     backdrop {
       image "BG"
@@ -343,7 +343,7 @@ end
 `;
 
 const STYLED = `${IMAGES}
-view panel {
+layout panel {
   box {
     image
   }
@@ -365,7 +365,7 @@ end
 `;
 
 const PICTURED = `${IMAGES}
-view main {
+layout main {
   stage {
     illustration {
       image "BOX"
@@ -398,7 +398,7 @@ const VISITED = `function f()
   return ""
 end
 
-view main {
+layout main {
   badge {
     text "{count.visits(-> f)}"
   }
@@ -434,7 +434,7 @@ const TEXTBOX = `  textbox {
     action #clear { text }
   }`;
 
-const ANIMATED_DIALOGUE = `view main {
+const ANIMATED_DIALOGUE = `layout main {
   textbox {
     speakername #clear { text }
     dialogue {
@@ -456,10 +456,10 @@ const OUTLASTING: { name: string; text: string; beats: string[] }[] = [
   {
     name: "a picture in an element whose name another layout clears",
     text: `${IMAGES}
-view other {
+layout other {
   portrait #clear { image }
 }
-view main {
+layout main {
   stage { portrait { image } }
 ${TEXTBOX}
 }
@@ -474,7 +474,7 @@ end
   {
     name: "a picture in an element whose name the player's own layouts clear",
     text: `${IMAGES}
-view main {
+layout main {
   textbox {
     speakername #clear { text }
     dialogue {
@@ -499,7 +499,7 @@ end
     text: `component note_box {
   note { text }
 }
-view main {
+layout main {
   note_box
 ${TEXTBOX}
 }
@@ -513,7 +513,7 @@ end
   },
   {
     name: "own words in a child named by its class",
-    text: `view main {
+    text: `layout main {
   textbox {
     action #clear { text }
     title #clear { caption.text "Meanwhile" }
@@ -531,7 +531,7 @@ end
   {
     name: "a picture beside words the line keeps",
     text: `${IMAGES}
-view main {
+layout main {
   card {
     image
     text
@@ -551,7 +551,7 @@ end
   {
     name: "a picture shown over an element's own picture and then hidden",
     text: `${IMAGES}
-view main {
+layout main {
   stage { illustration { image "MAP" } }
 ${TEXTBOX}
 }
@@ -570,7 +570,7 @@ end
     name: "own words passed through a component's slot into another component",
     text: `component inner { slot }
 component outer { inner { slot } }
-view main {
+layout main {
   textbox {
     action #clear { text }
     title #clear { outer { text "Meanwhile" } }
@@ -596,7 +596,7 @@ end
   },
   {
     name: "an animated element with words only whose name the player's own layouts clear",
-    text: `view main {
+    text: `layout main {
   textbox {
     speakername #clear { text }
     dialogue { text }
@@ -614,10 +614,10 @@ end
   },
   {
     name: "an animated element whose name another layout clears",
-    text: `view other {
+    text: `layout other {
   portrait #clear { image }
 }
-view main {
+layout main {
   stage { portrait { image } }
 ${TEXTBOX}
 }
@@ -636,7 +636,7 @@ const REBUILDING: { name: string; text: string }[] = [
   {
     name: "a component that wraps an empty content element",
     text: `component wrap { slot }
-view main {
+layout main {
   textbox { dialogue #clear { wrap { text } } }
 }
 scene start
@@ -652,7 +652,7 @@ end
   title #clear { slot.header }
   dialogue #clear { slot.body }
 }
-view main {
+layout main {
   speakername #clear { text }
   frame {
     fill.header { text "Default Title" }
@@ -673,7 +673,7 @@ const KEEPING: { name: string; text: string }[] = [
   {
     name: "a box with a picture of its own and words from each line",
     text: `${IMAGES}
-view main {
+layout main {
   textbox {
     dialogue #clear {
       image "BOX"
@@ -691,7 +691,7 @@ end
   {
     name: "empty content elements with a style of their own",
     text: `${IMAGES}
-view main {
+layout main {
   stage { portrait #clear { image #opacity="0.9" } }
   textbox { dialogue #clear { text #color="white" } }
 }
@@ -709,7 +709,7 @@ end
   {
     name: "a layout that compares a value with words",
     text: `store mode = "dark"
-view main {
+layout main {
   if mode == "dark" then
     badge { text "Dark" }
   end
@@ -990,7 +990,7 @@ describe("a click on another line of the scene (I-3554)", () => {
 
 const outlasting = (name: string) => OUTLASTING.find((kind) => kind.name === name)!;
 
-const TENSE = `view main {
+const TENSE = `layout main {
 ${TEXTBOX}
 }
 scene start
@@ -1020,7 +1020,7 @@ const markTense = (game: any) => {
 
 const OWN_CHOICE = `store open = true
 
-view main {
+layout main {
   choices {
     choice.0 {
       text "Default option"
@@ -1051,7 +1051,7 @@ scene start
 end
 `;
 
-const OWN_CLEARED = `view main {
+const OWN_CLEARED = `layout main {
   textbox {
     action #clear {
       text
@@ -1072,7 +1072,7 @@ end
 const OWN_PICTURE = `${IMAGES}
 store flag = true
 
-view main {
+layout main {
   stage {
     illustration {
       image "BOX"

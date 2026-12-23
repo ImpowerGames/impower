@@ -3,7 +3,7 @@ import { accept, completeAt } from "./braceCompletionHarness";
 import { compileProject } from "./completionHarness";
 
 const elementProgram = compileProject(
-  `view parts {\n  row { text "x" }\n}\n\nscene start\nend\n`,
+  `layout parts {\n  row { text "x" }\n}\n\nscene start\nend\n`,
 );
 
 interface Row {
@@ -37,7 +37,10 @@ const run = (
   }
 };
 
-describe.each(["view", "component"])("%s element completion: where a brace entry starts", (keyword) => {
+describe.each([
+  ["view", "layout"],
+  ["component", "component"],
+])("%s element completion: where a brace entry starts", (_kind, keyword) => {
   const brace = (body: string) => `${keyword} hud {\n  ${body}\n}\n`;
   const rows: Row[] = [
     { name: "inside closed single-quoted content", body: `row { text 'a; te|' }`, omits: ["text", "row"] },

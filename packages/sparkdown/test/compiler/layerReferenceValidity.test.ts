@@ -45,7 +45,7 @@ describe("layer reference validity", () => {
   it("accepts an element the author declares in their own view", () => {
     const program = compile(
       [
-        "view main {",
+        "layout main {",
         "  stage {",
         "    weather_overlay",
         "  }",
@@ -65,7 +65,7 @@ describe("layer reference validity", () => {
   it("accepts either token of a classed element", () => {
     const program = compile(
       [
-        "view main {",
+        "layout main {",
         "  stage {",
         "    portrait {",
         "      mask.shadow_1",
@@ -82,7 +82,7 @@ describe("layer reference validity", () => {
   it("accepts an element whose value is content rather than children", () => {
     const program = compile(
       [
-        "view main {",
+        "layout main {",
         "  column {",
         '    text.h1 "Sparkle x Pico"',
         '    label "plain"',

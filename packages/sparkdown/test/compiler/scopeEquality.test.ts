@@ -146,7 +146,7 @@ const TARGETED: Record<string, string> = {
   "struct-attr-selector-with-equals":
     "define style.shadow {\n  > #image^=raffles_:\n    background_color = \"#E5323E\"\n}\n",
   "struct-bare-markers":
-    "view main {\n  portrait:\n    mask shadow_1\n    image\n}\n",
+    "layout main {\n  portrait:\n    mask shadow_1\n    image\n}\n",
   "struct-array-items":
     "define style.list {\n  items:\n    - \"first\"\n    - \"second\"\n}\n",
   "struct-comment-line":
@@ -197,7 +197,7 @@ const TARGETED: Record<string, string> = {
   "story-line-rule-type-lines":
     "local v: number?\n| string\nlocal w: number\n& w = 2\nstore second = @[native]\nfunction() return 9 end\n",
   "unread-character-in-open-statement":
-    "function f()\n  x = 1 @@ 2\n  y = $5\nend\ndefine X {\n  b = $5\n}\nview main {\n  button @click={ x = 1 @@ 2 }\n}\n",
+    "function f()\n  x = 1 @@ 2\n  y = $5\nend\ndefine X {\n  b = $5\n}\nlayout main {\n  button @click={ x = 1 @@ 2 }\n}\n",
   "capture-context-trailing-whitespace-1566":
     "BUNNY:   \nHello there.   \n@ ACE  \n  Hi.  \n(quietly)  \nscene main\n  BUNNY:  \n  Hello.  \n  (beat)  \nend\n",
   "capture-context-doc-param-1566":

@@ -6,8 +6,8 @@ import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack
 import { type Tree } from "@lezer/common";
 import { MarkupKind, type Hover, type Position } from "vscode-languageserver";
 
-const VIEWS_GUIDE =
-  "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Views.md#61-the-main-view";
+const LAYOUTS_GUIDE =
+  "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Layouts.md#61-the-main-layout";
 
 const BUILT_IN_KINDS: ReadonlyMap<string, string> = new Map([
   ["dialogue", "A dialogue line"],
@@ -36,14 +36,14 @@ export const kindViewDocumentation = (name: string): string => {
     return [
       "`choices` opens by itself when a menu comes up and no open view holds its option buttons, the elements named `choice`. The line that asks the question stays in its own view.",
       "It closes when an option is picked. `[[open choices]]` keeps it open until `[[close choices]]`.",
-      `[Views](${VIEWS_GUIDE})`,
+      `[Layouts](${LAYOUTS_GUIDE})`,
     ].join("\n\n");
   }
   const line = BUILT_IN_KINDS.get(name) ?? `A line written with \`@${name}:\``;
   return [
     `\`${name}\` is named after a kind of text, so it opens by itself. ${line} opens it when no open view holds an element named \`${name}\`, and goes to every open view that does.`,
     `It closes when the next line belongs in a different view, or at a beat that shows no text. \`[[open ${name}]]\` keeps it open until \`[[close ${name}]]\`.`,
-    `[Views](${VIEWS_GUIDE})`,
+    `[Layouts](${LAYOUTS_GUIDE})`,
   ].join("\n\n");
 };
 

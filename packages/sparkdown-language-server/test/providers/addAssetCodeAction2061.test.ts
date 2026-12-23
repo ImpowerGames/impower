@@ -168,7 +168,7 @@ describe("the Add to assets quick fix", () => {
   });
 
   test("is not offered for a Cannot find that names no asset", () => {
-    const text = lines("view s {", "  button @click=go", "}", "");
+    const text = lines("layout s {", "  button @click=go", "}", "");
     const diagnostics = cannotFind(compile(text));
     expect(diagnostics.map(messageOf)).toEqual([
       expect.stringMatching(/^Cannot find function `go`/),

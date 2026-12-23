@@ -102,6 +102,10 @@ export class Offsets {
 
 export const typeOnlyFunctions = new WeakSet<AstExprFunction>();
 
+export function isTypeNode(node: AstNode): boolean {
+  return node instanceof AstType || node instanceof AstTypePack;
+}
+
 export function readToEnd(fn: AstNode): boolean {
   let complete = true;
   visitAst(fn, {
@@ -117,7 +121,7 @@ export function completeFunctions(root: AstNode, functions: AstExprFunction[]): 
   let inType = false;
   const visitor = {
     visit(node: AstNode): boolean {
-      if ((node instanceof AstType || node instanceof AstTypePack) && !inType) {
+      if (isTypeNode(node) && !inType) {
         inType = true;
         visitAst(node, visitor);
         inType = false;
