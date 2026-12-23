@@ -36,6 +36,11 @@
       "types": "./src/components/caret-color-chip/CaretColorChip.tsx",
       "import": "./dist/impower-ui.js"
     },
+    "./dropdown": {
+      "development": "./src/components/dropdown/Dropdown.tsx",
+      "types": "./src/components/dropdown/Dropdown.tsx",
+      "import": "./dist/impower-ui.js"
+    },
     "./fix-menu": {
       "development": "./src/components/fix-menu/FixMenu.tsx",
       "types": "./src/components/fix-menu/FixMenu.tsx",

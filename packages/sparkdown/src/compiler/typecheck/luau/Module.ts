@@ -303,6 +303,6 @@ class ClonePublicInterface extends Substitution {
       defaultValue: typePackParam.defaultValue ? this.cloneTypePack(typePackParam.defaultValue) : undefined,
     }));
     const type = this.cloneType(tf.type);
-    return new TypeFun(type, typeParams, typePackParams, tf.definitionLocation);
+    return new TypeFun(type, typeParams, typePackParams, tf.definitionLocation, tf.declaresTypeFunction);
   }
 }

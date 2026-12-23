@@ -5,6 +5,7 @@ import {
   type ShortcutCombos,
   type ShortcutCommands,
 } from "@impower/codemirror-vscode-lsp-client/src";
+import { showQuickFixes } from "../../../../cm-quick-fixes/quickFixes";
 import {
   closeCustomGotoLinePanel,
   openCustomGotoLinePanel,
@@ -16,6 +17,7 @@ export const SCRIPT_EDITOR_COMMANDS: ShortcutCommands = {
   gotoLine: openCustomGotoLinePanel,
   closeGotoLine: closeCustomGotoLinePanel,
   newLineByRules: onEnterRulesCommand,
+  quickFix: showQuickFixes,
   previousBeat: leavePageKeysToPreview,
   nextBeat: leavePageKeysToPreview,
 };

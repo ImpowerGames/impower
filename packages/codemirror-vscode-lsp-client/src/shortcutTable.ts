@@ -191,6 +191,7 @@ export const EDITOR_SHORTCUTS = [
   },
   { id: "problems", group: "find", name: "Show problems", detail: "Open the Problems panel with every script's problems.", keys: "Mod+Shift+M" },
   { id: "nextProblem", group: "find", name: "Next problem", detail: "Go to the next problem in the script.", keys: "F8" },
+  { id: "quickFix", group: "find", name: "Quick fix", detail: "Show the fixes for the problem at the caret.", keys: "Mod+." },
   { id: "signature", group: "story", name: "Show parameter hints", detail: "Show what a function call expects.", keys: "Mod+Shift+Space" },
   { id: "previousSignature", group: "story", name: "Previous parameter hint", detail: "Show the previous form of the function being called.", keys: "Mod+Shift+Up" },
   { id: "nextSignature", group: "story", name: "Next parameter hint", detail: "Show the next form of the function being called.", keys: "Mod+Shift+Down" },
