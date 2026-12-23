@@ -177,7 +177,7 @@ function reportExtraText(
   );
 }
 
-const STRAY_TEXT = nodeNameSet(["DivertTarget", "DivertUnknown"]);
+const STRAY_TEXT = nodeNameSet(["DivertTarget", "DivertUnknown", "DivertLoad"]);
 const TUNNELS = nodeNameSet(["Tunnel", "ArmTunnel"]);
 
 function closesChoiceBracket(bracketEnd: SyntaxNode): boolean {
@@ -235,8 +235,10 @@ function lowerLink(
   divert.argumentsMalformed =
     !!params && !!getDescendent("DivertArgumentsUnknown", params);
   const mark = getDescendent(["DivertMark", "TunnelMark", "ThreadMark"], link.node);
+  const from = (mark ?? link.node).from;
   const end = params ?? nameNode ?? pathNode ?? link.target;
-  divert.writtenAt = buildDebugMetadata((mark ?? link.node).from, end.to, ctx);
+  const written = ctx.read(from, end.to).trimEnd();
+  divert.writtenAt = buildDebugMetadata(from, from + written.length, ctx);
   return divert;
 }
 

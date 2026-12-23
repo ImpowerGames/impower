@@ -131,6 +131,7 @@ describe("text after a divert's target is reported on that text", () => {
     ["-> plain oops /* note */ more", "oops /* note */ more"],
     ["-> plain ] oops", "] oops"],
     ["-> load plain oops", "oops"],
+    ["-> plain load plain", "load plain"],
     ["Go -> plain oops", "oops"],
     ["Go -> plain ! oops", "! oops"],
     ["-> plain -> plain oops", "oops"],
@@ -156,6 +157,17 @@ describe("text after a divert's target is reported on that text", () => {
     expectReports(line, [
       { message: `Unexpected \`${text}\` after this divert's arrow.`, text },
     ]);
+  });
+
+  test("an argument list left open marks its divert up to the line's end", () => {
+    const { text, at } = place("-> pair(1");
+    expect(cold(text)).toContainEqual({
+      severity: 1,
+      message: TOO_FEW,
+      line: at,
+      endLine: at,
+      text: "-> pair(1",
+    });
   });
 
   test("an argument error and the text after the target are both reported", () => {
