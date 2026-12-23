@@ -1097,7 +1097,6 @@ export class Story extends FlowBase {
       ) {
         collides(obj, knotOrFunction.firstOfName);
       }
-      return;
     }
 
     if (symbolType < SymbolType.Struct) {
@@ -1172,14 +1171,20 @@ export class Story extends FlowBase {
     // Global variable collision
     const constDecl =
       (identifier?.name && this.firstConstantNamed(identifier.name)) || null;
+    const earliest = this._firstDeclarations.get(identifier?.name ?? "");
+    const global =
+      constDecl && earliest && earliest.authoredKind !== "define"
+        ? earliest
+        : constDecl;
     if (
-      constDecl &&
+      global &&
+      global !== obj &&
       !(obj instanceof ConstantDeclaration) &&
       !isTypeScoped &&
       !declaration.isPreludeDeclaration &&
       !shadowsGlobal
     ) {
-      collides(constDecl, declaration);
+      collides(global, declaration);
     }
 
     // Don't check for var->var conflicts because that's handled separately
