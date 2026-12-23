@@ -17,7 +17,6 @@ const PARTS_WITHOUT_VALUE = new Set([
   "LuauComment",
   "LuauLineComment",
   "LuauBlockComment",
-  "LuauStructBlockSlashComment",
   "LuauSparkleElementClass",
   "LuauSparklePropAttribute",
   "LuauSparkleEventAttribute",
@@ -33,7 +32,6 @@ const TRIVIA_PARTS = new Set([
   "LuauComment",
   "LuauLineComment",
   "LuauBlockComment",
-  "LuauStructBlockSlashComment",
 ]);
 
 const parser = createSparkdownParser();

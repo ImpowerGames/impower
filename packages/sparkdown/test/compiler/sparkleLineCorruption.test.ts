@@ -110,18 +110,6 @@ layout main {
     expect(ev?.handler?.name).toBe("use");
   });
 
-  test("`@click=use // note` is still a ref to `use`", () => {
-    const main = layouts(`function use()
-end
-layout main {
-  button "C" @click=use // note
-}
-`)?.main;
-    const ev = main?.children?.[0]?.events?.[0];
-    expect(ev?.handler?.kind).toBe("ref");
-    expect(ev?.handler?.name).toBe("use");
-  });
-
   test("`@click=use(1)` is still a call", () => {
     const main = layouts(`function use(n)
 end

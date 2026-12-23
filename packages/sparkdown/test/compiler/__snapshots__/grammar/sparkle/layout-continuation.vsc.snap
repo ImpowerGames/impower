@@ -119,10 +119,10 @@ text.source.sparkdown [0..840]
  ├─ Newline [209..210]: "\n"
  ├─ meta.layout.luau [210..230]
  │   └─ meta.embedded.block.luau [210..230]
- │       └─ comment.line.double-slash.sd [210..230]
+ │       └─ comment.line.double-dash.luau [210..230]
  │           ├─ punctuation.whitespace.sd [210..216]: "      "
- │           ├─ punctuation.definition.comment.sd [216..218]: "//"
- │           └─ comment.line.double-slash.content.sd [218..230]: " and another"
+ │           ├─ comment.luau [216..218]: "--"
+ │           └─ punctuation.definition.comment.content.sd [218..230]: " and another"
  ├─ Newline [230..231]: "\n"
  ├─ meta.layout.luau [231..248]
  │   └─ meta.embedded.block.luau [231..248]

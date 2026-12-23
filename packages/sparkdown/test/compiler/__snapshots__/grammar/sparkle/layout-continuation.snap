@@ -241,11 +241,15 @@ sparkdown [0..840]
  │   │       │   │   │       │   │   │   └─ LuauLineCommentContent [185..209]: " a comment between parts"
  │   │       │   │   │       │   │   └─ LuauLineComment_end 209
  │   │       │   │   │       │   ├─ Newline [209..210]: "\n"
- │   │       │   │   │       │   ├─ LuauStructBlockSlashComment [210..230]
- │   │       │   │   │       │   │   ├─ LuauStructBlockSlashComment_c1 [210..216]
- │   │       │   │   │       │   │   │   └─ Whitespace [210..216]: "      "
- │   │       │   │   │       │   │   ├─ LuauStructBlockSlashComment_c2 [216..218]: "//"
- │   │       │   │   │       │   │   └─ LuauStructBlockSlashComment_c3 [218..230]: " and another"
+ │   │       │   │   │       │   ├─ LuauLineComment [210..230]
+ │   │       │   │   │       │   │   ├─ LuauLineComment_begin [210..218]
+ │   │       │   │   │       │   │   │   ├─ LuauLineComment_begin_c1 [210..216]
+ │   │       │   │   │       │   │   │   │   └─ Whitespace [210..216]: "      "
+ │   │       │   │   │       │   │   │   └─ LuauLineComment_begin_c2 [216..218]
+ │   │       │   │   │       │   │   │       └─ LuauCommentMark [216..218]: "--"
+ │   │       │   │   │       │   │   ├─ LuauLineComment_content [218..230]
+ │   │       │   │   │       │   │   │   └─ LuauLineCommentContent [218..230]: " and another"
+ │   │       │   │   │       │   │   └─ LuauLineComment_end 230
  │   │       │   │   │       │   ├─ Newline [230..231]: "\n"
  │   │       │   │   │       │   ├─ LuauSparkleElementContinuation [231..248]
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_begin [231..237]

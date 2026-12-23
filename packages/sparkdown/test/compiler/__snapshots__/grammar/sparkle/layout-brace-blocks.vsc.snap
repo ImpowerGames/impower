@@ -512,10 +512,10 @@ text.source.sparkdown [0..2596]
  ├─ Newline [815..816]: "\n"
  ├─ meta.layout.luau [816..853]
  │   └─ meta.embedded.block.luau [816..853]
- │       └─ comment.line.double-slash.sd [816..853]
+ │       └─ comment.line.double-dash.luau [816..853]
  │           ├─ punctuation.whitespace.sd [816..820]: "    "
- │           ├─ punctuation.definition.comment.sd [820..822]: "//"
- │           └─ comment.line.double-slash.content.sd [822..853]: " a slash comment with a brace {"
+ │           ├─ comment.luau [820..822]: "--"
+ │           └─ punctuation.definition.comment.content.sd [822..853]: " a plain comment with a brace {"
  ├─ Newline [853..854]: "\n"
  ├─ meta.layout.luau [854..879]
  │   └─ meta.embedded.block.luau [854..879]

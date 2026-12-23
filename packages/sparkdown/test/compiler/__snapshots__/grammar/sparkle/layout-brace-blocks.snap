@@ -1199,11 +1199,15 @@ sparkdown [0..2596]
  │   │       │   │   │       │   │   │                           └─ LuauSparkleEventHandlerName [810..815]: "set_x"
  │   │       │   │   │       │   │   └─ LuauSparkleElement_end 815
  │   │       │   │   │       │   ├─ Newline [815..816]: "\n"
- │   │       │   │   │       │   ├─ LuauStructBlockSlashComment [816..853]
- │   │       │   │   │       │   │   ├─ LuauStructBlockSlashComment_c1 [816..820]
- │   │       │   │   │       │   │   │   └─ Whitespace [816..820]: "    "
- │   │       │   │   │       │   │   ├─ LuauStructBlockSlashComment_c2 [820..822]: "//"
- │   │       │   │   │       │   │   └─ LuauStructBlockSlashComment_c3 [822..853]: " a slash comment with a brace {"
+ │   │       │   │   │       │   ├─ LuauLineComment [816..853]
+ │   │       │   │   │       │   │   ├─ LuauLineComment_begin [816..822]
+ │   │       │   │   │       │   │   │   ├─ LuauLineComment_begin_c1 [816..820]
+ │   │       │   │   │       │   │   │   │   └─ Whitespace [816..820]: "    "
+ │   │       │   │   │       │   │   │   └─ LuauLineComment_begin_c2 [820..822]
+ │   │       │   │   │       │   │   │       └─ LuauCommentMark [820..822]: "--"
+ │   │       │   │   │       │   │   ├─ LuauLineComment_content [822..853]
+ │   │       │   │   │       │   │   │   └─ LuauLineCommentContent [822..853]: " a plain comment with a brace {"
+ │   │       │   │   │       │   │   └─ LuauLineComment_end 853
  │   │       │   │   │       │   ├─ Newline [853..854]: "\n"
  │   │       │   │   │       │   ├─ Whitespace [854..858]: "    "
  │   │       │   │   │       │   ├─ LuauSparkleElement [858..879]
