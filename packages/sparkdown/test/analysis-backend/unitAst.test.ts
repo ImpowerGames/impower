@@ -19,6 +19,9 @@ afterAll(() => project?.dispose());
 const native = readFileSync(new URL("../../native/luau-analysis/unit-ast.cpp", import.meta.url), "utf8");
 
 const SNIPPETS: Record<string, string> = {
+  keys: `local accented: { ["é😀"]: number, ["plain"]: string } = { ["é😀"] = 1, plain = "x" }
+local n: string = accented["é😀"]
+accented["ü"] = 2`,
   literals: `local a, b, c, d, e = nil, true, 1.5, "s\\0\\255é😀", [[raw
 text]]
 local f = \`one {a} two {c}\`
@@ -166,7 +169,7 @@ test("the encoder and the decoder number nodes and the format alike", () => {
 
 test("a statement that was not lowered is refused, and an expression of Sparkdown's own is any", async () => {
   const at = new Location();
-  expect(() => encodeUnitAst(new AstStatBlock(at, [new AstStatSparkdownStore(at, [], [], [], undefined)]))).toThrow("unread statement: SparkdownStore");
+  expect(() => encodeUnitAst(new AstStatBlock(at, [new AstStatSparkdownStore(at, [], [], [], undefined)]))).toThrow("Unsupported unit AST node: SparkdownStore");
   const regex = new AstStatExpr(at, new AstExprSparkdownRegex(at, "a", "", { name: "", from: 0, to: 0, node: undefined }));
   expect(encodeUnitAst(new AstStatBlock(at, [regex])).length).toBeGreaterThan(0);
 });

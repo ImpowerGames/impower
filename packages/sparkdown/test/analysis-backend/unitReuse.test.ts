@@ -304,15 +304,36 @@ end
     }
   });
 
-  test("a scene keeps its own version of the exports while the others move on", async () => {
+  test("a type named only in a method call's type arguments reaches the scene that calls it", async () => {
+    const session = await AnalysisSession.start(
+      strict(`type Alias = number
+
+scene a
+  local object = { id = function<T>(self: any, x: T): T return x end }
+  local v: number = object:id<<Alias>>(1)
+end
+
+scene b
+  local x: number = 1
+end
+`),
+    );
+    expect(sameAsFresh(await session.step())).toEqual([]);
+    const step = await session.edit("type Alias = number", "type Alias = string");
+    expect(sameAsFresh(step)).toEqual(expect.arrayContaining(["8:20-8:41 TypeMismatch: Expected this to be 'number', but got 'string'"]));
+    expect(work(step)).toEqual({ checked: 2, reused: 1, sent: 1 });
+  });
+
+  test("a scene keeps its own version of the exports until four newer ones are in use", async () => {
     const names = ["a", "b", "c", "d", "e", "f"];
     const functions = names.map((name) => `function f${name}(x: number): number\n  return x\nend\n`).join("");
     const scenes = names.map((name) => `scene ${name}\n  local v: number = f${name}(1)\nend\n\n`).join("");
     const session = await AnalysisSession.start(strict(`${functions}\n${scenes}`));
-    for (const name of names.slice(0, 4)) {
+    const checked = [2, 2, 2, 4];
+    for (const [index, name] of names.slice(0, 4).entries()) {
       const step = await session.edit(`function f${name}(x: number): number`, `function f${name}(x: number): number?`);
-      expect(sameAsFresh(step)).toHaveLength(names.indexOf(name) + 1);
-      expect(work(step)).toEqual({ checked: 2, reused: 5, sent: 1 });
+      expect(sameAsFresh(step)).toHaveLength(index + 1);
+      expect(work(step)).toEqual({ checked: checked[index], reused: 7 - checked[index]!, sent: 1 });
     }
     for (const name of names.slice(0, 4)) {
       sameAsFresh(await session.edit(`function f${name}(x: number): number?`, `function f${name}(x: number): number`));
@@ -440,5 +461,6 @@ end
         "18:12-18:15 TypeMismatch: Expected this to be 'number', but got 'string'",
       ]),
     );
+    expect(step.warm.types).toEqual(expect.arrayContaining([`${URI} 8:12 StoryText`, `${URI} 10:20 string`, `${URI} 14:20 any`]));
   });
 });

@@ -30,6 +30,11 @@ const contextWire = (name: string, unit: RetainedUnit) => ({ name, mode: MODE_NU
 function requireName(name: string): void {
   if (!name || name.includes("\0") || name.length > 4096) throw Error("Invalid unit name");
 }
+function requireProgramName(name: string): string {
+  requireName(name);
+  if (name.includes("\n")) throw Error("Invalid program name");
+  return name;
+}
 function requireMode(mode: AnalysisMode): void {
   if (!Object.hasOwn(MODE_NUMBERS, mode)) throw Error("Unsupported analysis mode");
 }
@@ -46,7 +51,7 @@ export function captureUnits(update: AnalysisUpdate): CapturedUnits {
     })),
     contexts: (update.unitContexts ?? []).map((context) => ({ ...context })),
     removals: [...(update.removeUnits ?? [])],
-    ...(update.programNames ? { programNames: [...new Set(update.programNames)].sort().join("\n") } : {}),
+    ...(update.programNames ? { programNames: [...new Set(update.programNames.map(requireProgramName))].sort().join("\n") } : {}),
   };
 }
 
@@ -68,7 +73,10 @@ export class UnitInputs {
 
   apply(captured: CapturedUnits): UnitInputs {
     const units = new Map(this.units);
-    for (const name of captured.removals) units.delete(name);
+    for (const name of captured.removals) {
+      requireName(name);
+      units.delete(name);
+    }
     for (const { name, ...unit } of captured.units) {
       requireName(name);
       requireName(unit.source);

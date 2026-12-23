@@ -3,6 +3,7 @@ import type { AnalysisProject, AnalysisUnit } from "../../src/analysis-backend/c
 import { createNodeAnalysisBackend } from "../../src/analysis-backend/node-loader";
 import { sparkdownUnits } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
 import { SparkdownAnalysis } from "../../src/compiler/typecheck/bridge/SparkdownAnalysis";
+import { AstStatBlock, AstStatSparkdownStore } from "../../src/compiler/typecheck/luau/Ast";
 import { analyzedState, DEADLINE, disposeAnalyses, line, newAnalysis, newCompiler, observe, URI, type Analyzed } from "./analysisSession";
 
 vi.setConfig({ testTimeout: 60000 });
@@ -63,6 +64,17 @@ describe("results belong to the version they were asked for", () => {
     expect(result.documents[0]!.diagnostics.map(line)).toEqual([WARNINGS[1]]);
   });
 
+  test("a check that a newer one overtakes while it runs publishes nothing", async () => {
+    const analysis = await newAnalysis();
+    const older = analysis.check(stateOf(SOURCE).documents, [], DEADLINE);
+    await new Promise((resolve) => setImmediate(resolve));
+    const newer = analysis.check(stateOf(SOURCE.replace('greet("Alpha")', "1"), 2).documents, [], DEADLINE);
+    expect(await older).toMatchObject({ status: "superseded", documents: [], stats: { sentUnits: 3, checkedUnits: 3 } });
+    const result = await newer;
+    expect(result).toMatchObject({ status: "ok", stats: { sentUnits: 1, checkedUnits: 1 } });
+    expect(result.documents[0]!.diagnostics.map(line)).toEqual([WARNINGS[1]]);
+  });
+
   test("a type query answers for the version last checked, inside a token, and refuses any other version", async () => {
     const analysis = await newAnalysis();
     await observe(analysis, stateOf(SOURCE));
@@ -91,6 +103,10 @@ describe("results belong to the version they were asked for", () => {
     await expect(update(2, { unitContexts: [{ name: "absent", mode: "strict" }] })).rejects.toThrow("Unknown analysis unit: absent");
     await expect(update(2, { removeUnits: ["prelude"] })).rejects.toThrow("Missing prelude of analysis unit");
     await expect(update(2, { unitContexts: [{ name: "prelude", mode: "strict", prelude: "flow0" }] })).rejects.toThrow("has a prelude of its own");
+    const unread = new AstStatBlock(units[0]!.root.location, [new AstStatSparkdownStore(units[0]!.root.location, [], [], [], undefined)]);
+    await expect(update(2, { units: [{ ...units[0]!, version: 2, root: unread }] })).rejects.toThrow("Unsupported unit AST node");
+    await expect(update(2, { programNames: ["one\ntwo"] })).rejects.toThrow("Invalid program name");
+    await expect(update(2, { removeUnits: [""] })).rejects.toThrow("Invalid unit name");
     expect(await query()).toMatchObject({ status: "ok", type: "number" });
     expect(await update(2, { programNames: ["someone"] })).toMatchObject({ status: "ok" });
     await expect(query()).rejects.toThrow("Stale or unchecked analysis unit");
@@ -126,6 +142,19 @@ describe("what survives a failure or a removal", () => {
     const interrupted = analysis.check(changed.documents, state.names, { ...DEADLINE, signal: controller.signal });
     controller.abort();
     expect(await interrupted).toMatchObject({ status: "cancelled", documents: [] });
+    expect(await analysis.check(state.documents, state.names, DEADLINE)).toMatchObject({ status: "requires-reset", documents: [] });
+    expect(await analysis.reset(DEADLINE)).toMatchObject({ status: "ok" });
+    expect((await observe(analysis, state)).diagnostics[URI]).toEqual(WARNINGS);
+  });
+
+  test("an interrupted type query makes the next check ask for the reset", async () => {
+    const analysis = await newAnalysis();
+    const state = stateOf(SOURCE);
+    await observe(analysis, state);
+    const controller = new AbortController();
+    const query = analysis.queryType(URI, 1, { line: 9, character: 9 }, undefined, { ...DEADLINE, signal: controller.signal });
+    controller.abort();
+    expect(await query).toMatchObject({ status: "cancelled" });
     expect(await analysis.check(state.documents, state.names, DEADLINE)).toMatchObject({ status: "requires-reset", documents: [] });
     expect(await analysis.reset(DEADLINE)).toMatchObject({ status: "ok" });
     expect((await observe(analysis, state)).diagnostics[URI]).toEqual(WARNINGS);
@@ -193,4 +222,8 @@ test("an error upstream raises without a module name keeps its module, version a
     kind: "GenericError",
     range: { start: { line: 2, column: 10 }, end: { line: 2, column: 13 } },
   });
+  const units = unitsOf("local a = setmetatable({}, 1)\nlocal b = a.x\n", 4);
+  await project.update({ projectVersion: 2, units }, DEADLINE);
+  const [unit] = (await project.checkUnits(DEADLINE)).units;
+  expect(unit!.diagnostics.find(({ message }) => message === "Metatable was not a table")).toMatchObject({ module: URI, documentVersion: 4 });
 });

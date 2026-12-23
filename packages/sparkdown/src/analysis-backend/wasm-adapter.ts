@@ -59,7 +59,7 @@ class WasmProject implements AnalysisProject {
   private documents = new Map<string, AnalysisDocument>();
   private definitions = new Map<string, AnalysisDefinition>();
   private units = new UnitInputs();
-  private unitsChecked = false;
+  unitsChecked = false;
   private transport?: AnalysisTransport;
   private failed = false;
   private disposed = false;
@@ -138,6 +138,7 @@ class WasmProject implements AnalysisProject {
           inputBytes: message.inputBytes, outputBytes: message.outputBytes, linearMemoryBytes: message.linearMemoryBytes } });
       } catch (error) {
         this.failed = true;
+        this.forgetChecks();
         pending.resolve({ status: "error", message: String(error), timings: emptyTiming() });
       }
     }, message => { if (this.transport === transport) void this.stop(/ERR_WORKER_OUT_OF_MEMORY|Aborted\(OOM\)/i.test(message) ? "memory-limit" : "error", message); });
@@ -163,7 +164,7 @@ class WasmProject implements AnalysisProject {
     hydrated.timings.outputBytes += r.timings.outputBytes;
     return hydrated;
   }
-  update(update: AnalysisUpdate, options?: AnalysisRequest): Promise<AnalysisOutcome> {
+  async update(update: AnalysisUpdate, options?: AnalysisRequest): Promise<AnalysisOutcome> {
     const captured = captureUnits(update);
     update = { ...update, documents: update.documents?.map(d => ({ ...d })), definitions: update.definitions?.map(d => ({ ...d })),
       removeDocuments: update.removeDocuments?.slice(), removeDefinitions: update.removeDefinitions?.slice(), configuration: update.configuration ? { ...update.configuration } : undefined, units: undefined, unitContexts: undefined, removeUnits: undefined, programNames: undefined };

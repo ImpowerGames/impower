@@ -21,6 +21,13 @@ struct Mentions : AstVisitor {
         unit.mentions.insert(node->name.value);
         return true;
     }
+    bool visit(AstExprCall* node) override {
+        for (const auto& argument : node->typeArguments) {
+            if (argument.type) argument.type->visit(this);
+            if (argument.typePack) argument.typePack->visit(this);
+        }
+        return true;
+    }
     bool visit(AstStatTypeFunction*) override {
         unit.declaresTypeFunctions = true;
         return true;
@@ -125,6 +132,8 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
     if (module->timeout) throw TimeLimitError(name);
     if (module->cancelled) throw std::runtime_error("Unit check was cancelled");
     if (unit.mode == Mode::NoCheck) module->errors.clear();
+    for (auto& error : module->errors)
+        if (error.moduleName.empty()) error.moduleName = unit.source->name;
     std::stable_sort(module->errors.begin(), module->errors.end(), [](const TypeError& left, const TypeError& right) {
         return left.location.begin < right.location.begin;
     });
@@ -146,7 +155,7 @@ void Units::refreshExports(Frontend& frontend, const std::string& name, Unit& pr
                 unit.stale = true;
     }
     prelude.exports = std::move(next);
-    std::set<std::size_t> versions;
+    std::set<std::size_t> versions{prelude.exports->serial};
     for (const auto& [unitName, unit] : units)
         if (unit.prelude == name && !unit.stale && unit.environment) versions.insert(unit.environment->serial);
     if (versions.size() <= kRetainedExportVersions) return;

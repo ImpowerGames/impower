@@ -137,7 +137,6 @@ export class SparkdownAnalysis {
   private documents = new Map<string, PlacedDocument>();
   private readonly found = new Map<string, readonly AnalysisDiagnostic[]>();
   private programNames: string | undefined;
-  private checkedVersion: number | undefined;
   private nextUnit = 0;
   private requested = 0;
   private serial: Promise<unknown> = Promise.resolve();
@@ -182,11 +181,10 @@ export class SparkdownAnalysis {
 
   private async checkUnits(stats: AnalysisStats, request?: AnalysisRequest): Promise<SparkdownAnalysisResult | undefined> {
     stats.reusedUnits = stats.units;
-    if (this.checkedVersion === this.project.projectVersion) return undefined;
+    if (this.project.unitsChecked) return undefined;
     const checked = await this.project.checkUnits(request);
     stats.check = checked.timings;
     if (checked.status !== "ok") return this.failure(checked, stats);
-    this.checkedVersion = this.project.projectVersion;
     stats.checkedUnits = checked.checkedUnits;
     stats.reusedUnits = checked.reusedUnits;
     stats.parsedModules = checked.parsedModules;
@@ -195,7 +193,6 @@ export class SparkdownAnalysis {
   }
 
   private failure(outcome: AnalysisOutcome, stats: AnalysisStats): SparkdownAnalysisResult {
-    this.checkedVersion = undefined;
     return { status: outcome.status, ...(outcome.message ? { message: outcome.message } : {}), documents: [], stats };
   }
 

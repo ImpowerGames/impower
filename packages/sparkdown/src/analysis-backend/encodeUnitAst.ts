@@ -1,12 +1,8 @@
 import {
-  AstExprSparkdownInterpString,
-  AstExprSparkdownNew,
-  AstExprSparkdownStoryText,
+  AstExpr,
   AstStat,
-  isSparkdownNode,
   type AstArgumentName,
   type AstAttr,
-  type AstExpr,
   type AstExprBinary,
   type AstExprCall,
   type AstExprConstantBool,
@@ -65,6 +61,7 @@ import {
   type AstTypeTypeof,
   type AstTypeUnion,
 } from "../compiler/typecheck/luau/Ast";
+import { sparkdownValue, type SparkdownValue } from "../compiler/typecheck/luau/AstUtils";
 import type { Location, Position } from "../compiler/typecheck/luau/Location";
 
 export const UNIT_AST_FORMAT = 1;
@@ -137,6 +134,8 @@ export const UNIT_AST_TAGS = [
 type Tag = (typeof UNIT_AST_TAGS)[number];
 
 const TAG_NUMBERS: ReadonlyMap<string, number> = new Map(UNIT_AST_TAGS.map((tag, index) => [tag, index]));
+
+const VALUE_TAGS: Readonly<Record<SparkdownValue["type"], Tag>> = { any: "AnyValue", string: "StringValue", storyText: "StoryTextValue" };
 
 const nameEncoder = new TextEncoder();
 const realBytes = new Uint8Array(8);
@@ -288,24 +287,16 @@ class UnitAstEncoder {
     });
   }
 
-  private sparkdownValue(node: AstNode): { tag: Tag; operands: readonly AstExpr[] } {
-    if (node instanceof AstExprSparkdownInterpString) return { tag: "StringValue", operands: [] };
-    if (node instanceof AstExprSparkdownStoryText) return { tag: "StoryTextValue", operands: node.expressions };
-    if (node instanceof AstExprSparkdownNew) return { tag: "AnyValue", operands: node.args };
-    if (node instanceof AstStat) throw new Error(`Unit AST holds an unread statement: ${node.kind}`);
-    return { tag: "AnyValue", operands: [] };
-  }
-
   private node(node: AstNode | undefined): void {
     if (!node) {
       this.body.number(0);
       return;
     }
-    if (isSparkdownNode(node)) {
-      const { tag, operands } = this.sparkdownValue(node);
-      this.body.number(TAG_NUMBERS.get(tag)!);
+    const value = node instanceof AstExpr ? sparkdownValue(node) : undefined;
+    if (value) {
+      this.body.number(TAG_NUMBERS.get(VALUE_TAGS[value.type])!);
       this.location(node.location);
-      this.nodes(operands);
+      this.nodes(value.operands);
       return;
     }
     const tag = TAG_NUMBERS.get(node.kind);
@@ -535,7 +526,7 @@ class UnitAstEncoder {
     },
     TypeTable: (n: AstTypeTable) => {
       this.list(n.props, (property) => {
-        this.name(property.name);
+        this.characters(property.name);
         this.location(property.location);
         this.node(property.type);
         this.body.number(property.access);

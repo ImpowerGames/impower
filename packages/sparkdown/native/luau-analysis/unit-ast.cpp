@@ -267,7 +267,7 @@ private:
     AstNode* sparkdownValue(const Location& where, const char* callee) {
         Allocator& a = *source->allocator;
         auto operands = nodes<AstExpr>();
-        AstExpr* function = a.alloc<AstExprGlobal>(where, source->names->getOrAdd(callee));
+        AstExpr* function = a.alloc<AstExprGlobal>(Location{where.begin, where.begin}, source->names->getOrAdd(callee));
         AstExpr* call = a.alloc<AstExprCall>(where, function, operands, false, AstArray<AstTypeOrPack>{}, where);
         return a.alloc<AstExprGroup>(where, call);
     }

@@ -71,6 +71,7 @@ export interface AnalysisQueryResult extends AnalysisOutcome { type: string | nu
 export interface AnalysisProject {
   readonly projectVersion: number;
   readonly initialization: AnalysisTiming;
+  readonly unitsChecked: boolean;
   update(update: AnalysisUpdate, request?: AnalysisRequest): Promise<AnalysisOutcome>;
   check(module: string, request?: AnalysisRequest): Promise<AnalysisCheckResult>;
   queryType(handle: AnalysisHandle, position: AnalysisPosition, maxLength?: number, request?: AnalysisRequest): Promise<AnalysisQueryResult>;

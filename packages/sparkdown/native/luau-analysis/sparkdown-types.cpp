@@ -97,6 +97,7 @@ SparkdownTypes registerSparkdownTypes(GlobalTypes& globals) {
     props["__len"] = {makeFunction(arena, storyText, {}, {builtins->numberType})};
     props["__eq"] = {makeFunction(arena, storyText, {storyText}, {builtins->booleanType})};
     persist(storyText);
+    persist(metatable);
 
     JoinTypes types;
     types.storyText = storyText;
