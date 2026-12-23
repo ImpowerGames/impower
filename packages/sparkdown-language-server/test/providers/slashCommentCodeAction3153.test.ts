@@ -120,6 +120,7 @@ const IN_AN_INTERFACE_BODY: Row[] = [
   { name: "a comment that holds a link", text: inBody("layout", 'text "Hi" // see http://a.b') },
   { name: "a comment that holds a division", text: inBody("layout", 'text "Hi" // was a // b') },
   { name: "a comment that holds braces and a division", text: inBody("layout", "// {a // b}", 'text "Hi"') },
+  { name: "a comment before a `--[[ ]]` comment", text: inBody("layout", 'text "Hi" // note --[[ more ]]') },
   { name: "a comment before a `--` comment", text: inBody("layout", 'text "Hi" // note -- more') },
 ];
 
@@ -181,6 +182,11 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     ["a one-line table's entry", inFunction("local t = { 1 // note }", "print(t)")],
     ["a one-line call's argument", inFunction("print(1 // note)")],
     ["a one-line block's statement", inFunction("if nope then print(1) // note end")],
+    ["the header of a `for`", inFunction("for i = 1, nope // note do", "  print(i)", "end")],
+    ["the header of a `while`", inFunction("while nope // note do", "  print(1)", "end")],
+    ["the header of an `if`", inFunction("if nope // note then", "  print(1)", "end")],
+    ["the condition of an `if` value", inFunction("local x = if nope // note then 1 else 2", "print(x)")],
+    ["a line whose `--[[` runs on to the next", inFunction("local x = 1 // note --[[ more", "]]", "print(x)")],
     ["a one-line `define`'s field", 'define character.hero { name = "Hero" // note }\n' + scene("Hello.")],
     ["a compound assignment", inFunction("local x = 4", "x //= nope", "print(x)")],
     ["a marker that would open a long comment", inFunction("local x = 1 //[[ note", "print(x)")],
@@ -194,10 +200,23 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     ["a block's `{` follows", inBody("layout", "row #child_gap=16 // 2 {", '  text "Hi"', "}")],
     ["a one-line block follows", inBody("layout", 'row // 2 { text "Hi" }')],
     ["the body's `}` follows", lines('layout hud { text "Hi" // note }') + scene("Hello.")],
+    ["a block's `{` follows a `--[[ ]]`", inBody("layout", "row #child_gap=16 // 2 --[[ note ]] {", '  text "Hi"', "}")],
+    ["the body's `}` follows a `--[[ ]]`", lines('layout hud { text "Hi" // note --[[ more ]] }') + scene("Hello.")],
+    ["a `--[[` runs on to the next line", inBody("layout", "// note --[[ more", "]]", 'text "Hi"')],
     ["the marker would open a long comment", inBody("layout", "//[[ note", 'text "Hi"')],
   ])("offers nothing in an interface body where %s", (_, text) => {
     const fixes = fixesOn(text);
     expect(fixes.map(({ on }) => on.slice(0, 2))).toEqual(["//"]);
+    expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+  });
+
+  test.each([
+    ["the `do` of a `for`", inBody("layout", "for i = 1, nope // note do", '  text "Hi"', "end")],
+    ["the `do` of a `match`", inBody("layout", "match nope // note do", "  case 1", '    text "Hi"', "end")],
+    ["the `then` of an `if`", inBody("layout", "if nope // note then", '  text "Hi"', "end")],
+  ])("offers nothing in an interface body where %s follows", (_, text) => {
+    const fixes = fixesOn(text);
+    expect(fixes.length).toBeGreaterThan(0);
     expect(fixes.flatMap(({ result }) => result)).toEqual([]);
   });
 
@@ -232,6 +251,8 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
   test.each([
     ["the comment after a division", "local x = 4 // 2 // half of it", "local x = 4 // 2 -- half of it"],
     ["the comment after a division in brackets", "local x = (4 // 2) // half of it", "local x = (4 // 2) -- half of it"],
+    ["the comment that ends in `do`", "local x = 1 // what to do", "local x = 1 -- what to do"],
+    ["the comment before a `--[[ ]]`", "local x = 1 // note --[[ more ]]", "local x = 1 -- note --[[ more ]]"],
     ["the comment that holds brackets", "local x = 1 // one (or two) of {them}", "local x = 1 -- one (or two) of {them}"],
     ["the comment that holds a link", "local x = 1 // see http://a.b", "local x = 1 -- see http://a.b"],
     ["the comment that holds a division", "local x = 1 // was a // b", "local x = 1 -- was a // b"],

@@ -31,7 +31,9 @@ const INLINE_BRACES_SCOPE =
   /(?:^|\s)meta\.template\.expression(?:\.function-shorthand)?\.luau(?:\s|$)/;
 
 const STRAY_SLASH: SparkdownNodeName = "LuauSparkleStraySlash";
-const ENDS_OR_COMMENTS = /^\s*(?:$|--)/;
+const LONG_COMMENT_SCOPE = /(?:^|\s)comment\.block\./;
+const ONLY_COMMENTS = /^\s*(?:--\[(=*)\[.*?\]\1\]\s*)*(?:$|--(?!\[=*\[))/;
+const CONDITION_CLOSER = /^\s*(?:do|then)(?![\p{L}\p{N}_])/u;
 
 const readers = new WeakMap<object, LanguageReader>();
 
@@ -51,13 +53,40 @@ const closesBetween = (
   at: number,
   lineEnd: number,
 ): boolean => {
-  const end = node.lastChild;
-  if (end?.name !== `${node.name}_end` || end.from < at || end.to > lineEnd) {
-    return false;
+  const read = (from: number, to: number) =>
+    document.getText({ start: document.positionAt(from), end: document.positionAt(to) });
+  if (
+    node.name.endsWith("Condition") &&
+    node.to <= lineEnd &&
+    CONDITION_CLOSER.test(read(node.to, lineEnd))
+  ) {
+    return true;
   }
-  return /\S/.test(
-    document.getText({ start: document.positionAt(end.from), end: document.positionAt(end.to) }),
+  const end = node.lastChild;
+  return (
+    end?.name === `${node.name}_end` &&
+    end.from >= at &&
+    end.to <= lineEnd &&
+    /\S/.test(read(end.from, end.to))
   );
+};
+
+const longCommentLeavesLine = (
+  reader: LanguageReader,
+  tree: Tree,
+  at: number,
+  lineEnd: number,
+): boolean => {
+  for (let node: SyntaxNode | null = tree.resolveInner(lineEnd, -1); node; node = node.parent) {
+    if (
+      node.from > at &&
+      node.to > lineEnd &&
+      LONG_COMMENT_SCOPE.test(reader.scope(node.type) ?? "")
+    ) {
+      return true;
+    }
+  }
+  return false;
 };
 
 const canTakeLuauMarker = (
@@ -68,6 +97,9 @@ const canTakeLuauMarker = (
   lineEnd: number,
 ): boolean => {
   if (reader.character(tree, at, sparkdownLanguageFor(document.uri)) !== SPARKDOWN_LUAU_LANGUAGE) {
+    return false;
+  }
+  if (longCommentLeavesLine(reader, tree, at, lineEnd)) {
     return false;
   }
   for (let node: SyntaxNode | null = tree.resolveInner(at, 1); node; node = node.parent) {
@@ -102,7 +134,7 @@ const strayMarkerFix = (document: TextDocument, marker: SyntaxNode): TextEdit | 
   const rest = document
     .getText({ start, end: { line: start.line + 1, character: 0 } })
     .replace(/[\r\n]+$/, "");
-  if (LONG_COMMENT_BRACKET.test(rest) || !ENDS_OR_COMMENTS.test(rest.slice(marker.to - marker.from))) {
+  if (LONG_COMMENT_BRACKET.test(rest) || !ONLY_COMMENTS.test(rest.slice(marker.to - marker.from))) {
     return undefined;
   }
   return {
