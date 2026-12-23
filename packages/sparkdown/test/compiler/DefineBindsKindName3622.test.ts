@@ -44,7 +44,7 @@ end
 const COMPANION = `function host_record(v) end
 
 define character.companion {
-  store trust = 0
+  declare store trust = 0
 }
 
 define character.O as companion {

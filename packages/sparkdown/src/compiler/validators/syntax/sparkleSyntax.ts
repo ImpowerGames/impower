@@ -1,4 +1,3 @@
-import { hyphenateName } from "../../../../../sparkle-style-transformer/src/utils/hyphenateName";
 import {
   imageSliceDiagnosticMessage,
   isPictureWithOptions,
@@ -9,14 +8,8 @@ import {
 } from "../../documents/stylePictureProp";
 import { firstDescendant, hasAncestorNamed } from "../../syntax/cstTraversal";
 import { findExplicitChild, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
-import {
-  CUSTOM_PROPERTY_ALIASES,
-  ENGINE_PROPS,
-  isAliasedAttributeProp,
-  isReservedAttribute,
-} from "../../syntax/styleConstants";
+import { isStyleProperty } from "../../syntax/styleProperties";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
-import VALID_STYLE_PROPS_DATA from "../../syntax/validStyleProps.json";
 
 const FIELD_COLON = "Expected '=' when parsing field, got ':'";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
@@ -38,8 +31,6 @@ const VALID_SPARKLE_EVENTS = new Set([
   "keydown", "keyup", "keypress",
   "focus", "focusin", "focusout", "blur",
 ]);
-
-const VALID_STYLE_PROPS = new Set<string>(VALID_STYLE_PROPS_DATA.props);
 
 const TREE_LINE_FORM =
   "A line in a layout, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`).";
@@ -76,13 +67,6 @@ const BOUND_PROP_VALUE: ReadonlySet<string> = nodeNameSet([
   "LuauFunctionCallShorthand",
 ]);
 
-function normalizeStylePropName(name: string): string {
-  return name
-    .replace(/_/g, "-")
-    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
-    .toLowerCase();
-}
-
 function elementBeforeOnLine(name: NodeView): NodeView | null {
   let element: NodeView | null = name.parent;
   while (element && element.name !== "LuauSparkleElement") element = element.parent;
@@ -96,17 +80,7 @@ function elementBeforeOnLine(name: NodeView): NodeView | null {
 function checkStyleAttributeName(node: NodeView): Outcome[] {
   if (hasAncestorNamed(node, STYLE_ATTRIBUTE)) return [];
   const name = node.text().trim().replace(/^#/, "");
-  const hyphenated = hyphenateName(name);
-  const isPassThrough =
-    (name.length > 2 && name.startsWith("__")) ||
-    (hyphenated.startsWith("data-") && !isReservedAttribute(hyphenated)) ||
-    hyphenated.startsWith("aria-") ||
-    isAliasedAttributeProp(name) ||
-    ENGINE_PROPS.has(name) ||
-    CUSTOM_PROPERTY_ALIASES.has(normalizeStylePropName(name));
-  if (!name || isPassThrough || VALID_STYLE_PROPS.has(name) || VALID_STYLE_PROPS.has(normalizeStylePropName(name))) {
-    return [];
-  }
+  if (!name || isStyleProperty(name)) return [];
   const customName = name.replace(/^_+/, "") || "name";
   return [
     validationDiagnostic(
