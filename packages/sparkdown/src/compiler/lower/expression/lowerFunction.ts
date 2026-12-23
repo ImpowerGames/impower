@@ -34,21 +34,23 @@ import {
   type AstLocal,
   type AstNode,
 } from "../../typecheck/luau/Ast";
-import type { LuauAstUnit, LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
+import { LOCAL_OUT_OF_SCOPE, type LuauAstUnit, type LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   admitsNil,
   bindingName,
   functionBindings,
-  mayAnswerDeclaration,
-  rootDeclarationAnswer,
-  rootFlowAnswer,
-  rootLocalAnswer,
   rootSlotName,
   syntheticId,
   type FunctionBinding,
 } from "../luau/functionBindings";
+import {
+  BodyLocal,
+  bodyDeclarationAnswer,
+  bodyLocalAnswer,
+  mayAnswerDeclaration,
+} from "../luau/bodyLocalReads";
 import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { reportErasedConstErrors } from "../luau/publishesConst";
 import { Location, Position } from "../../typecheck/luau/Location";
@@ -71,7 +73,6 @@ import {
   readBlockAst,
   type LuauSource,
 } from "../luau/luauAst";
-import { ROOT_IN_BLOCK, ROOT_NONE } from "../../syntax/rootLocals";
 import { followsLineEndingComma } from "../luau/lineContinuation";
 import { statementSource } from "../weave/debugMetadata";
 import {
@@ -342,7 +343,6 @@ function recordFreeReadAt(
   at: number,
   readsLocal = false,
   declared?: string,
-  blockLocal = false,
 ): void {
   if (state.bound.has(name) || state.seen.has(name)) return;
   if (!state.unscoped) {
@@ -350,13 +350,9 @@ function recordFreeReadAt(
     let takenByLocal = false;
     if (!readsLocal && !shadowed && !state.rootSeen.has(name)) {
       state.rootSeen.add(name);
-      const answer = declared ?? rootLocalAnswer(name, at, state.ctx);
-      if (answer !== ROOT_IN_BLOCK) state.rootReads?.push({ name, answer });
-      takenByLocal =
-        !!state.rootReads &&
-        ((answer === ROOT_IN_BLOCK &&
-          (blockLocal || (state.ctx.rootLocals?.blockLocal(name, at) ?? false))) ||
-          mayAnswerDeclaration(rootFlowAnswer(name, at, state.ctx, answer)));
+      const answer = declared ?? bodyLocalAnswer(name, at, state.ctx);
+      state.rootReads?.push({ name, answer });
+      takenByLocal = !!state.rootReads && mayAnswerDeclaration(answer);
     }
     if (!shadowed && !readsLocal && !takenByLocal) {
       if (state.ctx.globalCallableNames?.has(name)) return;
@@ -374,14 +370,13 @@ function recordFreeLocalRead(
 ): void {
   if (state.locals.has(local)) return;
   const at = offsetAt(location.begin, state.ctx);
-  const declaredAt = offsetAt(local.location.begin, state.ctx);
-  const index = rawContext(state.ctx).rootLocals;
-  if (index?.answer(local.name, at) === ROOT_IN_BLOCK) {
-    recordFreeReadAt(state, local.name, at, false, undefined, true);
+  if (local instanceof BodyLocal) {
+    recordFreeReadAt(state, local.name, at);
     return;
   }
-  const declared = index?.declared(local.name, declaredAt)
-    ? rootDeclarationAnswer(local.name, declaredAt, state.ctx)
+  const declaredAt = offsetAt(local.location.begin, state.ctx);
+  const declared = rawContext(state.ctx).bodyLocals?.declared(local.name, declaredAt)
+    ? bodyDeclarationAnswer(local.name, declaredAt, state.ctx)
     : "";
   if (declared) recordFreeReadAt(state, local.name, at, false, declared);
   else recordFreeReadAt(state, local.name, at, true);
@@ -641,7 +636,7 @@ export function rootCaptureSlots(
     if (!captured.has(name)) continue;
     const slot = rootSlotName(name, answer, ctx);
     if (slot) captures.set(name, { slot });
-    else if (answer === ROOT_NONE) captures.set(name, "global");
+    else if (answer === LOCAL_OUT_OF_SCOPE) captures.set(name, "global");
   }
   return captures.size > 0 ? captures : undefined;
 }

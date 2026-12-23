@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
-import { readParts } from "../../src/compiler/syntax/rootLocalParts";
-import { RootLocals, rootLocalsOf } from "../../src/compiler/syntax/rootLocals";
+import { readParts } from "../../src/compiler/typecheck/bridge/bodyLocalParts";
+import { BodyLocals, bodyLocalsOf } from "../../src/compiler/typecheck/bridge/bodyLocals";
+import { LineIndex } from "../../src/compiler/typecheck/bridge/luauLexUtils";
 import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 const URI = "inmemory:///main.sd";
@@ -80,7 +81,7 @@ const unread = () => {
 
 const names = (text: string) => [...new Set(text.match(/[A-Za-z_]\w*/g) ?? []), "absent"];
 
-function answers(table: RootLocals, text: string, step: number): string {
+function answers(table: BodyLocals, text: string, step: number): string {
   const lines: string[] = [];
   const asked = names(text);
   for (let at = 0; at <= text.length + 1; at += step) {
@@ -91,10 +92,8 @@ function answers(table: RootLocals, text: string, step: number): string {
           at,
           name,
           table.answer(name, at),
-          table.answerIgnoringBlocks(name, at),
           table.declarationOf(name, at),
           table.declared(name, at),
-          table.blockLocal(name, at),
         ].join(" "),
       );
     }
@@ -123,12 +122,12 @@ class Editor {
     return this.registry.tree(URI)!;
   }
 
-  table(read = (from: number, to: number) => this.text.slice(from, to)) {
-    return rootLocalsOf(this.tree(), read);
+  table(documentText = () => this.text) {
+    return bodyLocalsOf(this.tree(), documentText);
   }
 
   scratch() {
-    return new RootLocals(readParts(topLevelNodes(this.tree()), (from, to) => this.text.slice(from, to)));
+    return new BodyLocals(readParts(topLevelNodes(this.tree()), this.text, new LineIndex(this.text)));
   }
 
   replace(from: number, to: number, insert: string) {
@@ -152,8 +151,8 @@ class Editor {
     return this.replace(from, from + find.length, insert);
   }
 
-  difference(read?: () => string, step = 1) {
-    return firstDifference(answers(this.table(read), this.text, step), answers(this.scratch(), this.text, step));
+  difference(documentText?: () => string, step = 1) {
+    return firstDifference(answers(this.table(documentText), this.text, step), answers(this.scratch(), this.text, step));
   }
 }
 

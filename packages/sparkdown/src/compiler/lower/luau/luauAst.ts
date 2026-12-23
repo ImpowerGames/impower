@@ -29,6 +29,7 @@ import {
 import type { LowerContext } from "../context";
 import { reportNestedAlternators } from "../display/alternators";
 import { makeSource } from "../weave/debugMetadata";
+import { enclosingLocals } from "./bodyLocalReads";
 
 export interface LuauSource<N extends SyntaxNodeLike = SyntaxNode> {
   top: N;
@@ -92,7 +93,8 @@ export function readExpressionAst<N extends SyntaxNodeLike>(
 ): { expr: AstExpr; source: LuauSource<N> } | null {
   const first = nodes[0];
   if (!first) return null;
-  const { expr, errors } = readLuauExpression(nodes, documentText(ctx), ctx.luauCache);
+  const text = documentText(ctx);
+  const { expr, errors } = readLuauExpression(nodes, text, ctx.luauCache, enclosingLocals(text, ctx));
   reportNestedAlternators(expr, ctx);
   return {
     expr,
@@ -147,7 +149,8 @@ export function readBlockAst(
 ): { unit: LuauAstUnit; source: LuauSource } | null {
   const first = nodes[0];
   if (!first) return null;
-  const unit = readLuauBlock(nodes, documentText(ctx), afterType, {}, ctx.luauCache);
+  const text = documentText(ctx);
+  const unit = readLuauBlock(nodes, text, afterType, { enclosing: enclosingLocals(text, ctx) }, ctx.luauCache);
   reportNestedAlternators(unit.root, ctx);
   return { unit, source: { top: topOf(first), errors: unit.errors } };
 }
@@ -170,7 +173,8 @@ export function closureBodyAst(
   content: SyntaxNode,
   ctx: LowerContext,
 ): AstStatBlock | null {
-  const { expr } = readLuauStatements([content], documentText(ctx), ctx.luauCache);
+  const text = documentText(ctx);
+  const { expr } = readLuauStatements([content], text, ctx.luauCache, enclosingLocals(text, ctx));
   reportNestedAlternators(expr, ctx);
   return expr instanceof AstExprFunction ? expr.body : null;
 }

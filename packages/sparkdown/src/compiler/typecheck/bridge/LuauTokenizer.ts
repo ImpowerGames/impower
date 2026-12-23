@@ -68,7 +68,7 @@ export class LuauTokenizer {
   private closedBefore?: { at: number; owned: ReadonlySet<string> };
   private headerOnlyLoopEnd?: number;
   private lexedTo = -1;
-  private islandCut: number | null | undefined;
+  protected islandCut: number | null | undefined;
   protected interpBraces: number[] = [];
 
   constructor(
@@ -273,7 +273,7 @@ export class LuauTokenizer {
     });
   }
 
-  private readStoryIsland(node: SyntaxNodeLike): void {
+  protected readStoryIsland(node: SyntaxNodeLike): void {
     const first = this.tokens.length;
     const unclosed = unclosedIslandEnd(node, this.text);
     const outerCut = this.islandCut;

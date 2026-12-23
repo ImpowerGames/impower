@@ -4,11 +4,8 @@ import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Ident
 import { lookupGlobalStdLibBuiltin } from "../../../program/stdlib/StdLibSignatures";
 import type { LowerContext } from "../context";
 import { takesOffset } from "../memo/recordingContext";
-import {
-  answersDeclaration,
-  rootFlowAnswer,
-  type FunctionBinding,
-} from "../luau/functionBindings";
+import type { FunctionBinding } from "../luau/functionBindings";
+import { answersDeclaration, bodyLocalAnswer } from "../luau/bodyLocalReads";
 import { currentStatement } from "../memo/statementShape";
 import { validateStdLibDeprecation } from "../luau/luauAst";
 
@@ -54,7 +51,7 @@ export function localHidesStdLib(
     const frame = locals[i]!;
     if (frame.has(name) && localInScope(frame, name, at)) return true;
   }
-  return answersDeclaration(rootFlowAnswer(name, at, ctx));
+  return answersDeclaration(bodyLocalAnswer(name, at, ctx));
 }
 
 export function isLocal(name: string, ctx: LowerContext): boolean {

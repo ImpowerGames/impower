@@ -40,15 +40,23 @@ import {
 import {
   KEYWORDS,
   type LuauSyntaxError,
+  type EnclosingLocals,
   type LuauTrivia,
   type Token,
 } from "./luauReadTypes";
 import { parseLoneExpression } from "./readLuauExpressions";
 
 export { LuauDocumentCache } from "./luauDocumentCache";
+export {
+  LOCAL_BY_NAME,
+  LOCAL_MAYBE,
+  LOCAL_OUT_OF_SCOPE,
+  type BodyLocals,
+} from "./bodyLocals";
 export { readsNoTokens, skipComment } from "./luauLexUtils";
 export {
   ERROR_NAME,
+  type EnclosingLocals,
   statementAt,
   type LuauAstUnit,
   type LuauAstUnits,
@@ -159,10 +167,12 @@ function parseLoneTokens(
   tokenizer: LuauTokenizer,
   documentText: string,
   index: LineIndex,
+  enclosing?: EnclosingLocals,
 ): { expr: AstExpr; errors: LuauSyntaxError[]; unreadStatements: readonly { from: number; to: number }[] } {
   const first = tokenizer.tokens[0];
   const start = first ? first.location : new Location();
   const parser = new LuauParserState(tokenizer.tokens, { text: documentText, index }, new Location(start.begin, start.begin));
+  parser.enclosing = enclosing;
   let expr: AstExpr;
   try {
     expr = parseLoneExpression(parser);
@@ -178,6 +188,7 @@ export function readLuauExpression(
   nodes: SyntaxNodeLike | readonly SyntaxNodeLike[],
   documentText: string,
   cache?: LuauDocumentCache,
+  enclosing?: EnclosingLocals,
 ): { expr: AstExpr; errors: LuauSyntaxError[] } {
   const index = lineIndexFor(documentText, cache);
   const tokenizer = new LuauTokenizer(documentText, index);
@@ -185,7 +196,7 @@ export function readLuauExpression(
   for (const node of list) tokenizer.read(node);
   const last = list[list.length - 1];
   if (tokenizer.tokens.length === 0 && last) tokenizer.synthetic("eof", "", last.to);
-  return parseLoneTokens(tokenizer, documentText, index);
+  return parseLoneTokens(tokenizer, documentText, index, enclosing);
 }
 
 export function lexLuauDocumentForTesting(documentText: string): readonly { kind: string; text: string; from: number; to: number }[] {
@@ -316,6 +327,7 @@ export function readLuauStatements(
   nodes: readonly SyntaxNodeLike[],
   documentText: string,
   cache?: LuauDocumentCache,
+  enclosing?: EnclosingLocals,
 ): ReturnType<typeof parseLoneTokens> {
   const index = lineIndexFor(documentText, cache);
   const tokenizer = new LuauTokenizer(documentText, index);
@@ -325,5 +337,5 @@ export function readLuauStatements(
   tokenizer.synthetic("symbol", ")", from);
   for (const node of nodes) tokenizer.read(node);
   tokenizer.synthetic("keyword", "end", nodes[nodes.length - 1]?.to ?? from);
-  return parseLoneTokens(tokenizer, documentText, index);
+  return parseLoneTokens(tokenizer, documentText, index, enclosing);
 }
