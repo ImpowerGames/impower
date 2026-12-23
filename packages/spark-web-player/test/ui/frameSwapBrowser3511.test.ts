@@ -32,12 +32,12 @@ const SOURCE = `screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-view action in textbox {
+layout action in textbox {
   action #clear { text }
 }
 
@@ -86,12 +86,12 @@ const SHARED = `screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-view exchange in textbox {
+layout exchange in textbox {
   names {
     speakername #variant=left { text }
     speakername #variant=right { text }

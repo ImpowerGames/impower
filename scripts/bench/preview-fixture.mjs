@@ -167,7 +167,7 @@ const DEFINITIONS = [
   "  }",
   "}",
   "",
-  "view hud {",
+  "layout hud {",
   "  clock { text }",
   "  status { image }",
   "  feed {",

@@ -205,7 +205,7 @@
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:9:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:9:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:9:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"case":"a-define-s-method-and-a-sparkle-handler-s-closure-report-luau-s-23b9e7d5-3","marks":{"area":"luau-unread-token","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/compiler/luauUnreadToken.test.ts","test":"the errors are Luau's, in Luau's words at Luau's ranges > a define's method and a sparkle handler's closure report Luau's errors as a function's body does"}}}
-{"file":"main.sd","text":"view main {\n  button @click={ x = 1 @@ 2 }\n}\n\nscene start\nend\n"}
+{"file":"main.sd","text":"layout main {\n  button @click={ x = 1 @@ 2 }\n}\n\nscene start\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:6:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:6:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:6:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
@@ -226,7 +226,7 @@
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:8:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:8:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:8:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"case":"a-sparkle-closure-s-body-and-an-alternator-s-arm-are-each-one-r-b23261cc","marks":{"area":"luau-unread-token","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/compiler/luauUnreadToken.test.ts","test":"each error has one reader > a sparkle closure's body and an alternator's arm are each one reading, recovery and nested functions included"}}}
-{"file":"main.sd","text":"view main {\n  button @click={ @ x = (if c) }\n}\n\nscene start\nend\n"}
+{"file":"main.sd","text":"layout main {\n  button @click={ @ x = (if c) }\n}\n\nscene start\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:6:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:6:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:6:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
@@ -237,12 +237,12 @@
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Value function: <anonymous>.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Value function: <anonymous>."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:2:3","previous":"main.sd:2:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:3:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:3:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"case":"a-sparkle-closure-s-body-is-read-as-a-function-s-body","marks":{"area":"luau-unread-token","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/compiler/luauUnreadToken.test.ts","test":"each error has one reader > a sparkle closure's body is read as a function's body"}}}
-{"file":"main.sd","text":"view main {\n  button @click={ export local x = 1 }\n}\n\nscene start\nend\n"}
+{"file":"main.sd","text":"layout main {\n  button @click={ export local x = 1 }\n}\n\nscene start\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:6:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:6:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:6:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"case":"a-sparkle-closure-s-body-is-read-as-a-function-s-body-2","marks":{"area":"luau-unread-token","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/compiler/luauUnreadToken.test.ts","test":"each error has one reader > a sparkle closure's body is read as a function's body"}}}
-{"file":"main.sd","text":"view main {\n  button @click={ local x = ... @ }\n}\n\nscene start\nend\n"}
+{"file":"main.sd","text":"layout main {\n  button @click={ local x = ... @ }\n}\n\nscene start\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:6:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:6:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:6:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
@@ -351,17 +351,17 @@
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:6:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:6:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:6:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"case":"an-unread-attribute-is-read-as-luau-s-lexer-reads-it-in-a-type-78520262-14","marks":{"area":"luau-unread-token","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/compiler/luauUnreadToken.test.ts","test":"each error has one reader > an unread attribute is read as Luau's lexer reads it, in a type and in a parameter list"}}}
-{"file":"main.sd","text":"view main {\n  button @click={ local x = @}\n}\n\nscene start\nend\n"}
+{"file":"main.sd","text":"layout main {\n  button @click={ local x = @}\n}\n\nscene start\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:6:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:6:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:6:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"case":"an-unread-attribute-is-read-as-luau-s-lexer-reads-it-in-a-type-78520262-15","marks":{"area":"luau-unread-token","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/compiler/luauUnreadToken.test.ts","test":"each error has one reader > an unread attribute is read as Luau's lexer reads it, in a type and in a parameter list"}}}
-{"file":"main.sd","text":"view main {\n  button @click={ local x = @ }\n}\n\nscene start\nend\n"}
+{"file":"main.sd","text":"layout main {\n  button @click={ local x = @ }\n}\n\nscene start\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:6:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:6:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:6:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"case":"an-unread-attribute-is-read-as-luau-s-lexer-reads-it-in-a-type-78520262-16","marks":{"area":"luau-unread-token","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/compiler/luauUnreadToken.test.ts","test":"each error has one reader > an unread attribute is read as Luau's lexer reads it, in a type and in a parameter list"}}}
-{"file":"main.sd","text":"view main {\n  button @click={ local x = @}\n}\n\nscene start\nend\n"}
+{"file":"main.sd","text":"layout main {\n  button @click={ local x = @}\n}\n\nscene start\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:6:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:6:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:6:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
@@ -431,7 +431,7 @@
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:8:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:8:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:8:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"case":"an-unread-token-in-a-nested-block-leaves-the-statement-around-i-d09ac80e-4","marks":{"area":"luau-unread-token","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/compiler/luauUnreadToken.test.ts","test":"each error has one reader > an unread token in a nested block leaves the statement around it to the validator"}}}
-{"file":"main.sd","text":"view main {\n  button @click={ local x: = function() @ end }\n}\n\nscene start\nend\n"}
+{"file":"main.sd","text":"layout main {\n  button @click={ local x: = function() @ end }\n}\n\nscene start\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:6:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:6:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:6:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
