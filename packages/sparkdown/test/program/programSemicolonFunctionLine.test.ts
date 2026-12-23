@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { posAt } from "./incrementalOracleHarness";
-import { programCompiler } from "./programHarness";
+import { ChunkStore } from "../../src/program/ChunkStore";
+import {
+  compileScript,
+  describeRoot,
+  errorsOf,
+  programCompiler,
+  recordedScript,
+  storyBeats,
+} from "./programHarness";
 
 const MAIN = "file://proj/main.sd";
 const A = "file://proj/scripts/a.sd";
@@ -58,6 +66,47 @@ const afterInsert = (files: Record<string, string>, uri: string, before: string,
     cold: bodyLinesIn(compiled({ ...files, [uri]: edited }), uri),
   };
 };
+
+const builtWith = (verifyBuilds: boolean, text: string) => {
+  const verified = ChunkStore.verifyBuilds;
+  ChunkStore.verifyBuilds = verifyBuilds;
+  try {
+    return quiet(() => compileScript(text).program);
+  } finally {
+    ChunkStore.verifyBuilds = verified;
+  }
+};
+
+const inScene = (...body: string[]) =>
+  lines("scene start", ...body.map((line) => `  ${line}`), "end");
+
+describe("a function written after a statement on a scene's line", () => {
+  it.for([
+    ["on the line below", ["& local a = 1", "& local function g() return 2 end"]],
+    ["after a semicolon", ["& local a = 1; local function g() return 2 end"]],
+    ["after a space", ["& local a = 1 local function g() return 2 end"]],
+  ] as const)("runs a local function %s, with build checks on and off", ([, body], context) => {
+    const text = inScene(...body, "Value {g()} and {a}.");
+    const checked = builtWith(true, text);
+    const unchecked = builtWith(false, text);
+    expect(errorsOf(checked)).toEqual([]);
+    expect(errorsOf(unchecked)).toEqual([]);
+    expect(describeRoot(unchecked.chunks!)).toEqual(describeRoot(checked.chunks!));
+    const { beats, errors } = quiet(() => storyBeats(recordedScript(text, context)));
+    expect({ beats: beats.map((beat) => beat.text.trim()), errors }).toEqual({
+      beats: ["Value 2 and 1."],
+      errors: [],
+    });
+  });
+
+  it.each([true, false])("reports a named function as one for the top level, with build checks %s", (verifyBuilds) => {
+    const text = inScene("& local a = 1; function g() return 2 end", "Value {g()}.");
+    expect(errorsOf(builtWith(verifyBuilds, text))).toContainEqual([
+      1,
+      "function declaration must be at the top level",
+    ]);
+  });
+});
 
 describe("a function written after a semicolon on a script's line", () => {
   it("places every function body on the line when it is the script's first", () => {
