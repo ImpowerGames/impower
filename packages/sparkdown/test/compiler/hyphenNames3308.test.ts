@@ -128,7 +128,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
 
   test("a hyphen-joined key in a config table is a name error on the key", () => {
     const { errors } = compile('define theme.dark {\n  colors = {\n    accent-primary = "sky60"\n  }\n}\n');
-    expect(errors).toContainEqual({ line: 2, text: "accent-primary" });
+    expect(errors).toEqual([{ line: 2, text: "accent-primary" }]);
   });
 
   for (const [label, text, line] of [

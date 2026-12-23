@@ -50,7 +50,7 @@ layout board {
       #gap=4 { text }
     commented #clear -- picture slot
     { image }
-    slashed #clear // a note
+    slashed #clear --[[ a note ]]
     { image }
     holder {
       inner #clear {

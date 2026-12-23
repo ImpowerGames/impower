@@ -7,9 +7,9 @@ import type { Game } from "./Game";
 
 export const createStoryHost = (
   game: Game<any>,
-  { log, progress }: SystemConfiguration,
+  { progress }: SystemConfiguration,
 ): Host => ({
-  log: (_level, text) => log?.(text, "info"),
+  log: (_level, text, at) => game.print(text, at),
   unixTime: () => Date.now() / 1000,
   clock: () => performance.now() / 1000,
   localOffset: (unixTime) => -new Date(unixTime * 1000).getTimezoneOffset() * 60,

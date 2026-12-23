@@ -1265,8 +1265,9 @@ variables:
   UNQUOTED_STRING_TERMINATOR: (?:$|[\s"'`<>=:(){}\[\]]|{{COMMENT_START}})
   SPARKLE_ELEMENT_BOUNDARY: (?:[;},:]|$|{{SPARKLE_ELEMENT_NAME}})
   STRUCT_BLOCK_QUOTED: (?:"(?:\\.|[^"\\\n])*(?:"|$))
-  STRUCT_BLOCK_COMMENT_AFTER_WS: (?:{{LUAU_COMMENT_START}}|[/][/](?={{WS}}|$))
-  STRUCT_BLOCK_WS_IN_TEXT: (?:{{WS}}(?!{{WS}}*{{STRUCT_BLOCK_COMMENT_AFTER_WS}}))
+  STRUCT_BLOCK_TEXT_STOP: (?:{{LUAU_COMMENT_START}}|[/][/])
+  # lookaround: LuauComment reads `--` and LuauSparkleStraySlash a `//`; a header's text must leave the whitespace before either to them.
+  STRUCT_BLOCK_WS_IN_TEXT: (?:{{WS}}(?!{{WS}}*{{STRUCT_BLOCK_TEXT_STOP}}))
   STRUCT_BLOCK_SQUOTED: (?:'(?:\\.|[^'\\\n])*')
   STRUCT_BLOCK_BRACKET_BODY: (?:{{STRUCT_BLOCK_QUOTED}}|{{STRUCT_BLOCK_SQUOTED}}|{{STRUCT_BLOCK_WS_IN_TEXT}}|[^\]\s"'{}])*
   STRUCT_BLOCK_BRACKET: (?:[\[]{{STRUCT_BLOCK_BRACKET_BODY}}[\]])
@@ -1275,7 +1276,7 @@ variables:
   STRUCT_KEYWORD_BRACE_CLOSED: (?<=[}])
   # lookaround: a define, view, screen or component whose header opens no `{` ends at the first later line that is not blank, a comment or a `{`; the rival is the body rule (LuauDefineBody, LuauSparkleBraceBody) or the table that takes a `{` opening a later line, so the end reads the line without consuming it.
   HEADER_WITHOUT_BODY_LINE: ^(?!{{WS}}*(?:[{]|$|{{LUAU_COMMENT_START}}))
-  STRUCT_BLOCK_TRAILING_COMMA: (?:[,]{{WS}}*(?:$|[;}]|{{STRUCT_BLOCK_COMMENT_AFTER_WS}}))
+  STRUCT_BLOCK_TRAILING_COMMA: (?:[,]{{WS}}*(?:$|[;}]|{{LUAU_COMMENT_START}}))
   SPARKLE_SQUOTED: (?:'(?:\\.|[^'\\\n])*')
   SPARKLE_LONE_SQUOTE: (?:'(?!(?:\\.|[^'\\\n])*'))
   SPARKLE_LONE_SQUOTE_RUN: (?:'(?!(?:\\.|[^'\\\n])*')[^\n]*$)
@@ -1342,7 +1343,15 @@ variables:
   # the element reads that `=` as its own part.
   SPARKLE_CLOSURE_ATTR_END: (?:(?<![=\s])(?={{WS}}*(?:[;{},=]|$))|(?={{SPARKLE_OPEN_ATTR}})|(?={{SPARKLE_BLOCK_BAIL}}))
   SPARKLE_ATTR: (?:{{SPARKLE_PROP_NAME}}(?:{{WS}}*[=](?:{{WS}}*{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_ATTR_VALUE}}|{{SPARKLE_ATTR_NO_VALUE}})|(?!{{WS}}*[=]))|{{SPARKLE_EVENT_NAME}}(?:{{WS}}*[=](?:{{WS}}*{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_EVENT_VALUE}}|{{SPARKLE_ATTR_NO_VALUE}})|(?!{{WS}}*[=])))
-  SPARKLE_COMMENT: (?:{{SPARKLE_LUAU_COMMENT}}|[/][/](?={{WS}}|$)[^\n]*$)
+  # lookaround: LuauComment reads the `--` that ends this text; a single hyphen is part of it.
+  SPARKLE_STRAY_SLASH_TEXT: (?:[^\s{}-]|[-](?![-]))
+  SPARKLE_STRAY_SLASH_BRACES: (?:[{](?:[^{}\n]|[{][^{}\n]*[}])*[}])
+  SPARKLE_STRAY_SLASH_PART: (?:{{WS}}*(?:{{SPARKLE_STRAY_SLASH_TEXT}}|{{SPARKLE_STRAY_SLASH_BRACES}}))
+  SPARKLE_STRAY_SLASH: (?:[/][/]{{SPARKLE_STRAY_SLASH_PART}}*)
+  # lookaround: LuauSparkleElementBlock reads braces that end the element, and only what follows their `}` tells them from braces inside the text after the `//` (`row // {n} {`); the head is one match, so no rule of the element's can take the brace back from it.
+  SPARKLE_HEAD_STRAY_SLASH_BRACES: (?:{{SPARKLE_STRAY_SLASH_BRACES}}(?!{{WS}}*(?:$|[;,}]|{{LUAU_COMMENT_START}})))
+  SPARKLE_HEAD_STRAY_SLASH_PART: (?:{{WS}}*(?:{{SPARKLE_STRAY_SLASH_TEXT}}|{{SPARKLE_HEAD_STRAY_SLASH_BRACES}}))
+  SPARKLE_HEAD_STRAY_SLASH: (?:[/][/]{{SPARKLE_HEAD_STRAY_SLASH_PART}}*)
   SPARKLE_NAME_PART: '[0-9_\p{L}]*'
   SPARKLE_NAME_AT_PART: (?:{{IDENTIFIER_AT_PART_START}}{{SPARKLE_NAME_PART}})
   SPARKLE_NAME: (?:{{IDENTIFIER_START}}{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)
@@ -1355,7 +1364,7 @@ variables:
   # the name (`box- {}`, `text- = 1`) is part of it, so the hyphen itself
   # cannot be required to precede a name character.
   SPARKLE_HYPHEN_JOINED_ELEMENT_NAME: (?:{{IDENTIFIER_START}}{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*(?:[-](?![-]){{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)+)
-  SPARKLE_HEAD_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE}}|{{SPARKLE_BACKTICKED}}|{{SPARKLE_ATTR}}|[()]|{{SPARKLE_COMMENT}}|[.](?:{{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_CLASS_NAME}})|[,](?![\s;}]|$)|{{WS}}+(?!{{SPARKLE_NO_PART_AFTER_WS}}))
+  SPARKLE_HEAD_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE}}|{{SPARKLE_BACKTICKED}}|{{SPARKLE_ATTR}}|[()]|{{SPARKLE_LUAU_COMMENT}}|{{SPARKLE_HEAD_STRAY_SLASH}}|[.](?:{{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_CLASS_NAME}})|[,](?![\s;}]|$)|{{WS}}+(?!{{SPARKLE_NO_PART_AFTER_WS}}))
   SPARKLE_CONTINUATION_START: (?:{{WS}}*[.#@"'])
   SPARKLE_BLOCK_BAIL: (?:{{BEAT}}|^{{WS}}*(?:end|else|elseif|case)(?!{{IDENTIFIER_GOES_ON}}))
   SPARKLE_KEYWORD_END: (?!{{IDENTIFIER_GOES_ON}})
