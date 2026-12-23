@@ -40,7 +40,7 @@ export interface ProgramEmitter {
 
 export interface EmittedObject {
   readonly ownDebugMetadata: unknown;
-  readonly writtenAt?: unknown;
+  readonly valueRange?: unknown;
   EmitProgram(emitter: ProgramEmitter): void;
 }
 

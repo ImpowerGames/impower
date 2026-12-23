@@ -4,6 +4,8 @@ import type {
   ProgramLocator,
   SparkProgram,
 } from "@impower/sparkdown/src/compiler/types";
+import { rangesMeet } from "@impower/sparkdown/src/compiler/diagnostics";
+import { DiagnosticSeverity } from "@impower/sparkdown/src/compiler/types";
 import { rootLocator } from "@impower/sparkdown/src/compiler/workspace";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
@@ -122,6 +124,14 @@ export class ProgramView {
     location: ScriptLocation | null | undefined,
   ): DocumentLocation {
     return documentLocationIn(this._program, this._scripts, location);
+  }
+
+  reportsErrorAt({ uri, range }: DocumentLocation): boolean {
+    return (this._program.diagnostics?.[uri] ?? []).some(
+      (diagnostic) =>
+        diagnostic.severity === DiagnosticSeverity.Error &&
+        rangesMeet(diagnostic.range, range),
+    );
   }
 
   documentLocationOf(

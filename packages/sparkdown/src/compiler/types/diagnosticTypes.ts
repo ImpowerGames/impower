@@ -306,5 +306,5 @@ export interface DeferredStoryDiagnostic {
     readonly endLine: number;
     readonly matchMessage?: string;
   };
-  readonly suppressIfErrorOverlaps?: boolean;
+  readonly suppressIfErrorMeets?: boolean;
 }

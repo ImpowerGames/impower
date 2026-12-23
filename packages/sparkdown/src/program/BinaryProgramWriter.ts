@@ -428,7 +428,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
   }
 
   emitObject(obj: EmittedObject, lineStart?: number): void {
-    const own = (obj.ownDebugMetadata ?? obj.writtenAt ?? null) as DebugMetadata | null;
+    const own = (obj.valueRange ?? obj.ownDebugMetadata) as DebugMetadata | null;
     if (own) {
       this._ranges.push(own);
       this.row(own);

@@ -206,9 +206,9 @@ export function lowerExpression(
   ctx: LowerContext,
 ): Expression | null {
   const lowered = lowerExpressionKind(expr, source, ctx);
-  if (lowered && ctx.placesValues && lowered.canFail && !lowered.writtenAt) {
+  if (lowered && ctx.placesValues && lowered.canFail && !lowered.valueRange) {
     const range = rangeOf(expr.location, ctx);
-    lowered.writtenAt = buildDebugMetadata(range.from, range.to, ctx);
+    lowered.valueRange = buildDebugMetadata(range.from, range.to, ctx);
   }
   return lowered;
 }
@@ -221,6 +221,28 @@ export function placingValues<T>(ctx: LowerContext, places: boolean, lower: () =
   } finally {
     ctx.placesValues = placed;
   }
+}
+
+export function placeRefusedValue(
+  value: Expression,
+  location: Location,
+  errors: readonly LuauSyntaxError[],
+  ctx: LowerContext,
+  until = Infinity,
+): void {
+  const written = rangeOf(location, ctx);
+  const refused = errors
+    .map((error) => rangeOf(error.location, ctx))
+    .filter(({ from }) => from >= written.from && from < until);
+  if (refused.length === 0) return;
+  dropValueRanges(value);
+  const to = Math.max(written.to, ...refused.map((range) => range.to));
+  value.valueRange = buildDebugMetadata(written.from, to, ctx);
+}
+
+function dropValueRanges(object: ParsedObject): void {
+  if (object instanceof Expression) object.valueRange = undefined;
+  object.content.forEach(dropValueRanges);
 }
 
 function lowerExpressionKind(

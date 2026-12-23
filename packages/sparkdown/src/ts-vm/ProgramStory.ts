@@ -49,6 +49,7 @@ import type { StructDefinitionTable } from "../program/StructDefinition";
 import { Void } from "./Void";
 import { BinaryProgramReader } from "../program/BinaryProgramReader";
 import { overrunsOf } from "../program/declarationOverruns";
+import { declaresGlobal } from "../program/declaresGlobal";
 import {
   BEAT_WAITED,
   checkSave,
@@ -428,6 +429,7 @@ export class ProgramStory {
   protected _declarationDepth = 0;
   protected _declarationGlobals = 0;
   protected _declarationOffset = 0;
+  protected _declarationDeclaresGlobals = false;
   protected _valueGuards: ValueGuard[] = [];
 
   protected _state!: ProgramStoryState;
@@ -1760,6 +1762,7 @@ export class ProgramStory {
   ): void {
     if (
       this._declarationRunning !== null &&
+      (this._declarationDeclaresGlobals || this.onError === null) &&
       !this.reportsDeclarationDiagnostics
     ) {
       return;
@@ -3392,6 +3395,7 @@ export class ProgramStory {
     for (const chunk of initialization) {
       this._declarationRunning = chunkId(chunk);
       this._declarationGlobals = 0;
+      this._declarationDeclaresGlobals = declaresGlobal(chunk);
       this._valueGuards = [];
       const at = this.root.position(chunkId(chunk));
       if (!at) {

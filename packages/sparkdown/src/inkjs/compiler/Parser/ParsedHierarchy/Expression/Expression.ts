@@ -6,7 +6,7 @@ import type { DebugMetadata } from "../../../../../compiler/diagnostics/DebugMet
 export abstract class Expression extends ParsedObject {
   public outputWhenComplete: boolean = false;
 
-  public writtenAt?: DebugMetadata;
+  public valueRange?: DebugMetadata;
 
   get canFail(): boolean {
     return true;

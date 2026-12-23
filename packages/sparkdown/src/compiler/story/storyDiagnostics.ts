@@ -226,7 +226,7 @@ function buildDeferredEntry(
   fallbackUri: string,
   origin: DiagnosticOrigin,
   suppressIfErrorInLines?: DeferredStoryDiagnostic["suppressIfErrorInLines"],
-  suppressIfErrorOverlaps = false,
+  suppressIfErrorMeets = false,
 ): DeferredStoryDiagnostic | undefined {
   const diagUri = source.filePath || fallbackUri;
   const diagnostic = buildDiagnostic(message, severityOf(type), diagUri, {
@@ -247,7 +247,7 @@ function buildDeferredEntry(
     uri: diagUri,
     diagnostic,
     ...(suppressIfErrorInLines ? { suppressIfErrorInLines } : {}),
-    ...(suppressIfErrorOverlaps ? { suppressIfErrorOverlaps } : {}),
+    ...(suppressIfErrorMeets ? { suppressIfErrorMeets } : {}),
   };
 }
 

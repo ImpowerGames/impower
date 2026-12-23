@@ -12,6 +12,7 @@ import {
 import type {
   CallRecord,
   Choice,
+  DeclarationDiagnostic,
   Diagnostic,
   Ending as StoryEnding,
   RunResult,
@@ -92,6 +93,7 @@ export interface RunnerHost {
     message: string,
     type: ErrorType,
     location?: ScriptLocation | null,
+    endsStory?: boolean,
   ): void;
   notifyExecuted(): void;
   notifyHitBreakpoint(): void;
@@ -900,7 +902,27 @@ export class StoryRunner {
     this.reportDiagnostics(record.diagnostics);
   }
 
-  reportDeclared(diagnostics: readonly Diagnostic[]): void {
+  protected _heldDeclared: readonly DeclarationDiagnostic[] = [];
+
+  holdDeclared(diagnostics: readonly DeclarationDiagnostic[]): void {
+    this._heldDeclared = diagnostics;
+  }
+
+  reportHeldDeclared(): void {
+    this.reportDeclared(this._heldDeclared);
+  }
+
+  reportDeclared(diagnostics: readonly DeclarationDiagnostic[]): void {
+    this._heldDeclared = [];
+    for (const { severity, message, declaration } of diagnostics) {
+      const location = this._view.scriptLocationOf(declaration) ?? null;
+      if (
+        severity === "error" &&
+        !this._view.reportsErrorAt(this._view.documentLocation(location))
+      ) {
+        this._host.report(message, ErrorType.Error, location, false);
+      }
+    }
     this.reportDiagnostics(
       diagnostics.filter(({ severity }) => severity === "warning"),
     );

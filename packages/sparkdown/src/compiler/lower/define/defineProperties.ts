@@ -29,7 +29,7 @@ import { luauStatementErrors, type LuauStatementError } from "../../typecheck/br
 import { nextLuauToken } from "../../typecheck/bridge/readLuauAst";
 import { IGNORED_STATEMENT_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
-import { asOneValue, lowerExpression } from "../expression/lowerExpression";
+import { asOneValue, lowerExpression, placeRefusedValue } from "../expression/lowerExpression";
 import { reportReadingErrors } from "../expression/lowerFunction";
 import { positionAt, rangeOf, readExpressionAst } from "../luau/luauAst";
 import { reportStartupVarargs } from "../luau/startupVarargs";
@@ -291,7 +291,9 @@ function lowerDefineExpression(
   ctx: LowerContext,
 ): Expression | null {
   reportStartupVarargs("define", [reading.expr], ctx);
-  return lowerExpression(reading.expr, reading.source, ctx);
+  const value = lowerExpression(reading.expr, reading.source, ctx);
+  if (value) placeRefusedValue(value, reading.expr.location, reading.source.errors, ctx);
+  return value;
 }
 
 function readBracketKey(indexNode: SyntaxNode, ctx: LowerContext): DefineKey | null {

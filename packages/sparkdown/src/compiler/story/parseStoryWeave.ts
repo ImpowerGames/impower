@@ -143,8 +143,8 @@ function restampContent(
     if (c.debugMetadata) {
       restampMetadata(c.debugMetadata, lineNumberOffset, params);
     }
-    if (c instanceof Expression && c.writtenAt) {
-      restampMetadata(c.writtenAt, lineNumberOffset, params);
+    if (c instanceof Expression && c.valueRange) {
+      restampMetadata(c.valueRange, lineNumberOffset, params);
     }
     for (const id of ownIdentifiers(c)) {
       restampMetadata(id.debugMetadata!, lineNumberOffset, params);

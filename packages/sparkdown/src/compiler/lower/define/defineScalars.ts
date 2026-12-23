@@ -216,8 +216,8 @@ function structReference(expr: VariableReference): ObjectExpression | null {
 
 export function withStructRefs(expr: Expression | null): Expression | null {
   const copy = copyWithStructRefs(expr);
-  const writtenAt = expr?.ownDebugMetadata ?? expr?.writtenAt;
-  if (copy && writtenAt) copy.writtenAt = writtenAt;
+  const valueRange = expr?.valueRange ?? expr?.ownDebugMetadata;
+  if (copy && valueRange) copy.valueRange = valueRange;
   return copy;
 }
 

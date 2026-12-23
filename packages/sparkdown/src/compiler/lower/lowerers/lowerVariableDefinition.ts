@@ -15,6 +15,7 @@ import type { LowerContext } from "../context";
 import {
   astIdentifier,
   lowerCallArguments,
+  placeRefusedValue,
   placingValues,
   type PathName,
 } from "../expression/lowerExpression";
@@ -132,6 +133,13 @@ export function lowerVariableDefinition(
   const expressions = placingValues(ctx, scope !== "local", () =>
     lowerCallArguments(stat.values, site.source, ctx),
   );
+  if (scope !== "local" && expressions.length === stat.values.length) {
+    expressions.forEach((expression, i) => {
+      const next = stat.values[i + 1];
+      const until = next && offsetAt(next.location.begin, ctx);
+      placeRefusedValue(expression, stat.values[i]!.location, site.source.errors, ctx, until);
+    });
+  }
   const targetIdentifiers = targets.map((t) => astIdentifier(t, ctx));
   const lastIdentifier = targetIdentifiers[targetIdentifiers.length - 1]!;
 

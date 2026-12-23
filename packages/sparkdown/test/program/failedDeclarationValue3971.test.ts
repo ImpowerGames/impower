@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { testVm } from "../engineUnderTest";
+import { runToStop } from "../vm/storyVmHarness";
 import {
   MAIN_URI,
   compileScript,
@@ -45,9 +46,7 @@ const scene = (line: string) => `scene start\n  ${line}\nend\n`;
 
 const played = (program: SparkProgram) => {
   expect(program.chunks).toBeDefined();
-  const { beats, errors } = storyBeats(new ProgramStory(program.chunks!));
-  expect(errors).toEqual([]);
-  return beats.map((beat) => beat.text);
+  return runToStop(testVm(program.chunks!).vm).texts;
 };
 
 const recorded = (texts: string | Record<string, string>, context: RecordingContext) => {
@@ -91,6 +90,26 @@ describe("a define property whose value fails when the program is built", () => 
       lines: [shown],
       raised: unread ? [`1: attempt to index nil with '${unread}'`] : [],
     });
+  });
+
+  it("is one error on the expression when it stands on the line after its `=`", () => {
+    const { program } = compileScript(`define character.hero {\n  bag {\n    coins =\n      1 - nil\n  }\n}\n${scene("A.")}`);
+    expect(errorsIn(program)).toEqual([
+      ["3:6-3:13", `${RAN}attempt to perform arithmetic (sub) on number and nil`],
+    ]);
+  });
+
+  it.each([
+    ["define shop {\n  y =\n    f(1 2)\n}\n", ["2:8-2:9"]],
+    ["define shop {\n  y =\n    1 +\n  z = 2\n}\n", ["3:4-3:5"]],
+    ["define shop {\n  y =\n    (1 - nil) +\n  z = 2\n}\n", ["3:4-3:5"]],
+    ["store y = f(1 2)\n", ["0:14-0:15"]],
+    ["store y = (1 - nil) +\nstore = 2\n", ["1:6-1:7"]],
+  ])("has only the syntax errors of a value the compiler could not read: %j", (declaration, ranges) => {
+    const { program } = compileScript(declaration + scene("A."));
+    expect(program.chunks).toBeDefined();
+    expect(errorsIn(program).filter(([, message]) => message!.startsWith(RAN))).toEqual([]);
+    expect(errorsIn(program).map(([range]) => range)).toEqual(expect.arrayContaining(ranges));
   });
 
   it("reads as if its line were not written, and the other properties keep their values", (context) => {
@@ -250,12 +269,12 @@ describe("an edit that breaks or repairs a declaration's value", () => {
   it("gives the program and the errors of a cold compile", () => {
     const s = programSession(TEXT);
     const edits: [string, string, string[], string][] = [
-      ["store x = 2", "store x = 2 - nil", ["1:10-1:17"], "1 nil 5 6 3\n"],
-      ["width = 3", "width = 3 - nil", ["1:10-1:17", "4:19-4:26"], "1 nil 5 6 nil\n"],
-      ["store before", "\n\nstore before", ["3:10-3:17", "6:19-6:26"], "1 nil 5 6 nil\n"],
-      ["store x = 2 - nil", "store x = 4", ["6:19-6:26"], "1 4 5 6 nil\n"],
-      ["{before}", "Now {before}", ["6:19-6:26"], "Now 1 4 5 6 nil\n"],
-      ["width = 3 - nil", "width = 8", [], "Now 1 4 5 6 8\n"],
+      ["store x = 2", "store x = 2 - nil", ["1:10-1:17"], "1 nil 5 6 3"],
+      ["width = 3", "width = 3 - nil", ["1:10-1:17", "4:19-4:26"], "1 nil 5 6 nil"],
+      ["store before", "\n\nstore before", ["3:10-3:17", "6:19-6:26"], "1 nil 5 6 nil"],
+      ["store x = 2 - nil", "store x = 4", ["6:19-6:26"], "1 4 5 6 nil"],
+      ["{before}", "Now {before}", ["6:19-6:26"], "Now 1 4 5 6 nil"],
+      ["width = 3 - nil", "width = 8", [], "Now 1 4 5 6 8"],
     ];
     for (const [find, replace, ranges, shown] of edits) {
       s.edit(find, replace);
@@ -276,7 +295,7 @@ describe("an edit that breaks or repairs a declaration's value", () => {
       startFrom: { file: MAIN_URI, line: 0 },
     }).program!;
     expect(errorsIn(preview).map(([range]) => range)).toEqual(["1:10-1:17"]);
-    expect(played(preview)).toEqual(["1 nil 5 6 3\n"]);
+    expect(played(preview)).toEqual(["1 nil 5 6 3"]);
     s.edit("{before}", "Now {before}");
     expect(errorsIn(s.program)).toEqual([]);
     expectCold(s);
