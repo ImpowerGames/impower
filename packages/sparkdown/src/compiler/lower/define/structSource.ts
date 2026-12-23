@@ -22,6 +22,7 @@ export interface StructSource {
   ignored?: SourceSpan[];
   offsets?: OffsetEntry[];
   unresolvedItems?: { name: string; span: SourceSpan }[];
+  unreadKeys?: Set<string>;
   keys: Map<string, SourceSpan>;
   values: Map<string, SourceSpan>;
   lines: Map<string, SourceSpan>;

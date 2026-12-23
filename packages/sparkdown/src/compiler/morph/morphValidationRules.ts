@@ -57,7 +57,7 @@ export interface MorphValidationContext {
   keySpan(obj: unknown, key: string): SourceSpan | undefined;
   valueSpan(obj: unknown, key: string): SourceSpan | undefined;
   lineSpan(obj: unknown): SourceSpan | undefined;
-  writtenAsVariable(obj: unknown, key: string): boolean;
+  writtenUnread(obj: unknown, key: string): boolean;
   checkFields(obj: Record<string, unknown>, where: Where, ignore?: (key: string) => boolean): void;
   checkPolicy(obj: Record<string, unknown>): void;
   checkPartner(label: string, policy: Record<string, unknown>): void;

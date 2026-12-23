@@ -451,7 +451,11 @@ function evaluate(
   const literalItems = evalCtx.options.literalListKeys?.has(containerKey) ?? false;
   let arr: unknown[] | null = null;
   for (const field of fields) {
-    if (field.kind === "pending" || evalCtx.options.dropped?.has(field)) continue;
+    if (field.kind === "pending") {
+      (source.unreadKeys ??= new Set()).add(field.key);
+      continue;
+    }
+    if (evalCtx.options.dropped?.has(field)) continue;
     if (field.kind === "item") {
       arr = arr ?? [];
       evaluateItemField(field, arr, source, literalItems, defaults, evalCtx);

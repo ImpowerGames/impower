@@ -28,15 +28,18 @@ import {
   isDefineStatementStart,
 } from "../../syntax/defineSyntax";
 import { findOwnDeclarationName, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
+import { bodyFieldWithoutAssignment } from "../../syntax/unassignedFields";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { lowerDefineMethod } from "../define/defineMethods";
 import {
+  fieldTextOf,
   readPropertyDefinition,
   reportDefineProperty,
   reportDefineStatement,
   reportStoryTextDirectives,
+  reportUnassignedBodyField,
   reportUnreadLine,
 } from "../define/defineProperties";
 import {
@@ -154,6 +157,11 @@ function collectDefineMethodOrStatement(
     return child;
   }
   if (!inBody(child) || isTrivia(child) || BLOCK_SEPARATORS.has(child.name)) return child;
+  const unassigned = bodyFieldWithoutAssignment(child, fieldTextOf(ctx), false);
+  if (unassigned) {
+    reportUnassignedBodyField(child, unassigned, ctx, structureErrors, false);
+    return unassigned.last;
+  }
   if (isDefineStatementStart(child, (pos) => ctx.lineNumber(pos))) {
     return reportDefineStatement(child, ctx, structureErrors);
   }
