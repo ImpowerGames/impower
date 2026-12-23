@@ -20,7 +20,7 @@ import {
 } from "../../typecheck/luau/Ast";
 import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
-import { recordRebind } from "../expression/bindings";
+import { recordRebind, recordRebindInClosures } from "../expression/bindings";
 import {
   lowerCallArguments,
   lowerExpression,
@@ -45,6 +45,7 @@ export function lowerAssignment(
   const vars = stat.vars.map((target) => reassignedConst(target, site, ctx));
   if (vars.length === 1 && stat.values.length <= 1) {
     const value = stat.values[0];
+    recordTargets(vars, recordRebindInClosures, ctx);
     return lowerSingleAssignment(
       vars[0]!,
       value ? lowerExpression(value, site.source, ctx) : null,
@@ -62,13 +63,26 @@ function reassignedConst(target: AstExpr, site: StatementSite, ctx: LowerContext
   return local && publishesConst(ctx) ? local : target;
 }
 
+function recordTargets(
+  targets: readonly AstExpr[],
+  record: (name: string, ctx: LowerContext) => void,
+  ctx: LowerContext,
+): void {
+  for (const target of targets) {
+    const name = targetIdentifier(target, ctx)?.name;
+    if (name) record(name, ctx);
+  }
+}
+
 export function lowerCompoundAssignment(
   stat: AstStatCompoundAssign,
   site: StatementSite,
   ctx: LowerContext,
 ): CompiledBlock {
+  const target = reassignedConst(stat.variable, site, ctx);
+  recordTargets([target], recordRebindInClosures, ctx);
   return lowerSingleAssignment(
-    reassignedConst(stat.variable, site, ctx),
+    target,
     lowerExpression(stat.value, site.source, ctx),
     `${binaryOpToString(stat.op)}=`,
     site,
@@ -143,10 +157,12 @@ function lowerMultipleAssignment(
   site: StatementSite,
   ctx: LowerContext,
 ): CompiledBlock {
+  recordTargets(vars, recordRebindInClosures, ctx);
   const expressions = lowerCallArguments(values, site.source, ctx);
   if (expressions.length === 0) return {};
   const names = vars.map((target) => targetIdentifier(target, ctx));
   if (names.every((name) => name !== null)) {
+    recordTargets(vars, recordRebind, ctx);
     return wrapInWeave([
       new MultiVariableAssignment(names as Identifier[], expressions, false),
     ]);
@@ -196,5 +212,6 @@ function lowerMultipleAssignment(
       );
     }
   });
+  recordTargets(vars, recordRebind, ctx);
   return wrapInWeave([...preStores, tempDecl, ...writes]);
 }

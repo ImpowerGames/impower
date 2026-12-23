@@ -34,7 +34,8 @@ export function resolveCallableBinding(
   const siblings = ctx.siblingSubFlowNamesStack ?? [];
   const depth = Math.max(locals.length, siblings.length);
   for (let i = depth - 1; i >= 0; i--) {
-    if (siblings[i]?.get(name) !== undefined) {
+    const rebind = siblings[i]?.get(name);
+    if (rebind && !(rebind.closuresOnly && i === siblings.length - 1)) {
       recordSiblingRead(ctx, `call:${name}=local`);
       return "local";
     }
@@ -111,6 +112,12 @@ export function recordCaptureRead(
   names: readonly string[],
 ): void {
   currentStatement(ctx)?.reads.other.push(`captures:${names.join(",")}`);
+}
+
+export function recordRebindInClosures(name: string, ctx: LowerContext): void {
+  const frame = ctx.siblingSubFlowNamesStack?.at(-1);
+  if (!frame || isLocal(name, ctx) || frame.has(name)) return;
+  frame.set(name, { rebound: true, closuresOnly: true });
 }
 
 export function recordRebind(name: string, ctx: LowerContext): void {
