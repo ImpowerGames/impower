@@ -28,41 +28,60 @@ define config {
 }
 
 define config.ui {
-  styles_element_name = "styles"
-  views_element_name = "views"
-  views_initial = { "textbox" }
-  breakpoints = { xs = 600, sm = 960, md = 1152, lg = 1536, xl = 1920 }
-  scale_with_screen_size = true
-  reference_resolution = { width = 1920, height = 1080 }
-  screen_match_mode = "match"
-  match = 1
-  color_scheme = "system"
-  ending_transition = "fade"
+  declare styles_element_name = "styles"
+  declare views_element_name = "views"
+  declare views_initial = { "textbox" }
+  declare breakpoints {
+    ...
+    xs = 600
+    sm = 960
+    md = 1152
+    lg = 1536
+    xl = 1920
+  }
+  declare scale_with_screen_size = true
+  declare reference_resolution = { width = 1920, height = 1080 }
+  declare screen_match_mode = "match"
+  declare match = 1
+  declare color_scheme = "system"
+  declare ending_transition = "fade"
 }
 
 define config.interpreter {
-  directives = { title = "^", heading = "$", transitional = "%", action = "" }
-  fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical", text_cue = "speakerparen" }
+  declare directives {
+    ...
+    title = "^"
+    heading = "$"
+    transitional = "%"
+    action = ""
+  }
+  declare fallbacks {
+    ...
+    layer = "portrait"
+    channel = "sound"
+    text = "parenthetical"
+    text_cue = "speakerparen"
+  }
 }
 
 define config.typecheck {
-  mode = "nonstrict"
+  declare mode = "nonstrict"
 }
 
 define config.movie {
-  stop_music = true
+  declare stop_music = true
 }
 
 define config.assets {
-  predict_distance = 32
-  predict_cache_size = 300
-  load_cache_size = 0
-  trim_layers = true
-  load_distance = 0
-  beat_timeout = 8
-  load_timeout = 30
-  loading_min = 0.5
-  loading_transition = "fade"
+  declare predict_distance = 32
+  declare predict_cache_size = 300
+  declare load_cache_size = 0
+  declare trim_layers = true
+  declare load_distance = 0
+  declare beat_timeout = 8
+  declare load_timeout = 30
+  declare loading_min = 0.5
+  declare loading_transition = "fade"
 }
 
 define game {
@@ -4605,13 +4624,13 @@ define transition.fade {
 define transition.screenfade {
   on_hide = animation.waitout
   on_show = animation.waitin
-  screen = animation.blackpulse
+  declare screen = animation.blackpulse
 }
 
 define transition.screenflash {
   on_hide = animation.waitout
   on_show = animation.waitin
-  screen = animation.whitepulse
+  declare screen = animation.whitepulse
 }
 
 define font {

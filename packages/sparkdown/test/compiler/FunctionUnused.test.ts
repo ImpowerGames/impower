@@ -52,6 +52,35 @@ describe("FunctionUnused for a local function", () => {
   });
 });
 
+describe("FunctionUnused in a .luau file reached by run (I-1369)", () => {
+  const lintsOf = (snippet: string) =>
+    diagnoseFilesDetailed({ "main.sd": 'run "snip"\n', "snip.luau": snippet })
+      .filter((d) => d.file === "snip.luau")
+      .map((d) => `${d.range!.start.line}:${d.range!.start.character} ${d.code}`)
+      .sort();
+
+  test("a call at the file's top level is a use, and the file gets the lints Luau gives it", () => {
+    expect(lintsOf("foo = 6\nprint(foo)\nfunction g() bar = 1 return bar end\ng()\n")).toEqual([
+      "2:13 GlobalUsedAsLocal",
+      "2:21 SameLineStatement",
+    ]);
+  });
+
+  test("a function nothing uses still warns", () => {
+    expect(lintsOf("function g()\nend\n")).toEqual(["0:9 FunctionUnused"]);
+  });
+
+  test("a call at the file's top level is a use of a .sd script's function", () => {
+    const main = 'run "snip"\nfunction helper()\nend\n';
+    expect(programUnused({ "main.sd": main, "snip.luau": "print(1)\n" })).toEqual([`main.sd: ${message("helper")}`]);
+    expect(programUnused({ "main.sd": main, "snip.luau": "helper()\n" })).toEqual([]);
+  });
+
+  test("a call in a .sd script is a use of the file's function", () => {
+    expect(programUnused({ "main.sd": 'run "snip"\n& g()\n', "snip.luau": "function g()\nend\n" })).toEqual([]);
+  });
+});
+
 describe("FunctionUnused for a global function", () => {
   test("warns on the function's name", () => {
     expect(unused("function helper()\nend\n")).toEqual([

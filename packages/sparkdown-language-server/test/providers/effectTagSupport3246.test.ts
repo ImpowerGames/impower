@@ -230,10 +230,10 @@ describe("effect tag hover (I-3246)", () => {
     expect(value).toContain("0.06");
   });
 
-  it("returns no hover for an unknown tag or built-in formatting tag", async () => {
+  it("returns no effect hover for an unknown tag or built-in formatting tag", async () => {
     const text = `${EFFECTS}scene start\n  ALICE: <bogus>text</bogus> and <b>bold</b>.\nend\n`;
     expect(await hoverAt(text, "<bogus>")).toBe("");
-    expect(await hoverAt(text, "<b>", 1)).toBe("");
+    expect(await hoverAt(text, "<b>", 1)).not.toContain("texteffect");
   });
 });
 
@@ -360,7 +360,9 @@ end
       undefined,
       tagPos,
     );
-    expect(hover).toBeNull();
+    const value = (hover?.contents as { value: string } | undefined)?.value;
+    expect(value).toContain("Strikes the text through.");
+    expect(value).not.toContain("texteffect");
     const defs = getDefinition(
       documents.get(MAIN),
       documents.tree(MAIN),
@@ -372,7 +374,7 @@ end
     const items = complete(`${clashing.replace("<s>struck</s>", "<@0")}`, {
       program,
       trigger: "<",
-    }).labels;
-    expect(items).not.toContain("s");
+    }).items.filter((item) => item.label === "s");
+    expect(items.map((item) => item.labelDetails?.description)).toEqual(["tag"]);
   });
 });

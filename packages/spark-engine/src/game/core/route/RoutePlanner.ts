@@ -135,6 +135,8 @@ export class RoutePlanner {
     this._startAddress = address;
   }
 
+  consoleOpen?: boolean;
+
   protected _simulateFlow?: string | null;
   get simulateFlow() {
     return this._simulateFlow;
@@ -287,6 +289,7 @@ export class RoutePlanner {
     this._simulation = undefined;
     this._simulationFailure = undefined;
     this.simulateFlow = undefined;
+    this.consoleOpen = undefined;
     this._previewRoute = undefined;
   }
 
@@ -581,6 +584,7 @@ export class RoutePlanner {
     }
     if (!resumed) {
       this._host.resetModules();
+      this.consoleOpen = undefined;
       this._runner.runtimeState = new RuntimeState();
       this._runner.jumpToFlow(route.from);
     }

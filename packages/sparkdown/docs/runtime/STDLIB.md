@@ -341,6 +341,8 @@ runtime already tracks a call stack.
 | -------------------------------------- | :-: | :--: | :----: | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `debug.info(level, options)`           | ❌  |  ✅  |   ✅   | Luau-only. Returns multi-value matching `options` codes: `s` (path), `l` (-1, no line info), `n` (leaf name), `a` (0), `f` (nil), `r` (-1, -1).          |
 | `debug.traceback([message [, level]])` | ✅  |  ✅  |   ✅   | Returns the current call-stack dump (delegated to `CallStack.callStackTrace`). Optional `message` is prepended. `level` accepted for compat but ignored. |
+| `debug.console.open()`                 | ❌  |  ❌  |   ✅   | Sparkdown only. Asks the player to open its console. Does nothing in a scrubbed preview. PLAY from a later line starts as the last earlier call left it. |
+| `debug.console.close()`                | ❌  |  ❌  |   ✅   | Sparkdown only. Asks the player to close its console, under the same rule.                                                                               |
 
 ---
 
@@ -416,7 +418,7 @@ in `STDLIB` (StdLib.ts) as state-aware entries.
 | `setfenv(f, table)`           | 5.1 |  ❌  |   ⛔   | Removed in Lua 5.2 and not in Luau.                                                                                                                                                                          |
 | `setmetatable(t, mt)`         | ✅  |  ✅  |   ✅   | Attaches `mt` (or nil to clear) to `t`'s metatable slot. Errors if `t` is not a table, `mt` is neither nil nor a table, or `t`'s existing metatable carries `__metatable` (protection).                      |
 | `tonumber(e [, base])`        | ✅  |  ✅  |   ✅   | Returns `nil` (null) on failure. Optional `base` arg for integer parsing.                                                                                                                                    |
-| `tostring(v)`                 | ✅  |  ✅  |   ✅   | A `{v}` interpolation in a line, a choice, a tag, an alternator arm or a view writes the same text.                                                                                                                 |
+| `tostring(v)`                 | ✅  |  ✅  |   ✅   | A `{v}` interpolation in a line, a choice, a tag, an alternator arm or a layout writes the same text.                                                                                                                 |
 | `type(v)`                     | ✅  |  ✅  |   ✅   | Returns `"nil"`/`"number"`/`"string"`/`"boolean"`/`"table"`/`"userdata"`.                                                                                                                                    |
 | `typeof(v)`                   | ❌  |  ✅  |   ✅   | Luau-only. Currently identical to `type` (no userdata typeNames yet).                                                                                                                                        |
 | `unpack(t [, i [, j]])`       | 5.1 |  ✅  |   ✅   | **Deprecated** — use `table.unpack(t, ...)`. Moved to `table.unpack` in Lua 5.2; the global is kept in Luau for compat.                                                                                      |

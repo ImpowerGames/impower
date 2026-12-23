@@ -17,7 +17,7 @@ const PHONE = (stack: string) => `define character.MIA {
   name = "MIA"
 }
 
-view phone {
+layout phone {
   handset {
     stream.thread #advance=auto #pause=0.2s #carry=1 #clear #stack=${stack} {
       template.dialogue.bubble { text }

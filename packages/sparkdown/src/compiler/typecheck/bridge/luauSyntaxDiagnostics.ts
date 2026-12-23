@@ -2,22 +2,18 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import type { LuauSyntaxDiagnostic } from "../../types/diagnosticTypes";
 import { cutIslands } from "../../syntax/storyBlocks";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
-import { documentLine, documentPosition, isLuauFile, luauFileUnit, runFileUnit, sparkdownUnits, type LuauUnit } from "./LuauDocumentChecker";
+import { checkingUnits, documentPosition, type LuauUnit } from "./LuauDocumentChecker";
 import { LuauDocumentCache } from "./luauDocumentCache";
 import { luauPositionOffset } from "./readLuauAst";
 import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "./LuauUnitNodes";
-import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { syntaxErrorEnd } from "./syntaxErrorRange";
+import { inDocumentLines } from "./unitDiagnostics";
 
 export type { LuauSyntaxDiagnostic };
 
 const SPARKDOWN_SYNTAX = new Set(["LuauLabel", "LuauGotoStatement"]);
 
 const MISSING_BLOCK_CLOSER = /^Expected '(?:end|until)' \(to close '(?:then|do|repeat|function|else|elseif)' at [^)]*\), got /;
-
-function inDocumentLines(unit: LuauUnit, message: string): string {
-  return withMessageLines(message, (line) => documentLine(unit, line - 1) + 1);
-}
 
 function inReportOrder(unit: LuauUnit) {
   return unit.errors
@@ -97,12 +93,11 @@ export function luauSyntaxDiagnostics(
     }
   };
 
-  const fileUnit = isLuauFile(uri) ? luauFileUnit(text, tree, docCache) : runFileUnit(uri, text, tree, docCache);
-  if (fileUnit) {
-    report(fileUnit, true);
+  const units = checkingUnits(uri, text, tree, docCache);
+  if ("file" in units) {
+    report(units.file, true);
     return diagnostics;
   }
-  const units = sparkdownUnits(tree, text, docCache);
   report(units.prelude, false);
   for (const flow of units.flows) report(flow, false);
   return diagnostics;

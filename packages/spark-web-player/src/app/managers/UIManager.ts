@@ -106,6 +106,7 @@ import { readCssPictureName } from "../../../../sparkle-style-transformer/src/ut
 import { parseImageSlice } from "../../../../sparkle-style-transformer/src/utils/imageSlice";
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { answeredInBatch } from "../utils/answeredInBatch";
+import { playLayerStep } from "../utils/layerSteps";
 import { leftoverPictures } from "../utils/leftoverPictures";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
@@ -121,6 +122,8 @@ import { DrawAhead } from "./DrawAhead";
 import { getEventData } from "../utils/getEventData";
 import { typesLetters, type WriteParams } from "../utils/typesLetters";
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
+
+type ContentTarget = { els: HTMLElement[]; property: string };
 
 type WriteDecision =
   | "skip"
@@ -834,7 +837,7 @@ export default class UIManager extends Manager {
   protected _motion: { before: WeakSet<globalThis.Animation> } = { before: new WeakSet() };
 
   protected _presenting = 0;
-  protected _presence = new PresencePlayer(this._hold);
+  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element));
 
   protected _heldAt?: number;
 
@@ -1315,6 +1318,11 @@ export default class UIManager extends Manager {
     }
     this.syncSlicedPictures();
     return values;
+  }
+
+  protected elementAppeared(element: HTMLElement) {
+    this.morphs?.restartIdleWithin(element);
+    this.reportArrivingStyleImages(element);
   }
 
   protected reportArrivingStyleImages(arriving: HTMLElement) {
@@ -2309,7 +2317,7 @@ export default class UIManager extends Manager {
             changes.push([el, name, value == null ? null : String(value)]);
           }
         } else if (PresenceElementsMessage.type.isRequest(msg)) {
-          for (const effect of p.effects ?? []) {
+          for (const effect of msg.params.effects.filter(({ arrival }) => arrival == null)) {
             changes.push([this.peekElement(effect.element), PRESENCE_ATTRIBUTE, effect.presence]);
           }
         }
@@ -4633,13 +4641,12 @@ export default class UIManager extends Manager {
         this._elements.set(id, el);
         this._staleIds.delete(id);
       }
-      if (
-        reused &&
-        el.hasAttribute(PRESENCE_ATTRIBUTE) &&
-        !(params.attributes && PRESENCE_ATTRIBUTE in params.attributes)
-      ) {
-        this._presence.settle(el);
-        el.removeAttribute(PRESENCE_ATTRIBUTE);
+      if (reused && !(params.attributes && PRESENCE_ATTRIBUTE in params.attributes)) {
+        this._presence.dropArrivals(el);
+        if (el.hasAttribute(PRESENCE_ATTRIBUTE)) {
+          this._presence.settle(el);
+          el.removeAttribute(PRESENCE_ATTRIBUTE);
+        }
       }
       if (reused) {
         for (const name of updatedOnly(el, params.attributes)) {
@@ -4886,23 +4893,16 @@ export default class UIManager extends Manager {
     }
     if (PresenceElementsMessage.type.isRequest(msg)) {
       const played: string[] = [];
-      const motions: Promise<void>[] = [];
+      const motions: Promise<unknown>[] = [];
       for (const effect of msg.params.effects) {
         const element = effect.element ? this.getElement(effect.element) : undefined;
-        if (element?.isConnected) {
+        if (element?.isConnected && effect.arrival != null) {
+          motions.push(this._presence.arrive(element, effect.arrival).then((plays) => plays && played.push(effect.element)));
+        } else if (element?.isConnected) {
           played.push(effect.element);
           this._hidden.delete(element);
           this._hiding.delete(element);
-          const presence = this._presence.play(
-            element,
-            effect.presence,
-            effect.presence === "show"
-              ? () => {
-                  this.morphs?.restartIdleWithin(element);
-                  this.reportArrivingStyleImages(element);
-                }
-              : undefined,
-          );
+          const presence = this._presence.play(element, effect.presence);
           this._presenceTurn.set(element, presence);
           if (effect.presence === "hide") {
             this._hiding.add(element);
@@ -4956,7 +4956,7 @@ export default class UIManager extends Manager {
     const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
     return untilMotionEnds(
       () => this._motion !== motion,
-      () => this._heldAt != null || this.busy() || this._presenting > 0,
+      () => this._heldAt != null || this.busy() || this._presenting > 0 || this._presence.arriving,
       () => this.playedAnimations().filter((animation) => !motion.before.has(animation)),
       () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
     );
@@ -5962,7 +5962,7 @@ export default class UIManager extends Manager {
     this._clearing.clear();
   }
 
-  protected pictureTargets(targetEl: HTMLElement): { els: HTMLElement[]; property: string }[] {
+  protected pictureTargets(targetEl: HTMLElement): [ContentTarget, ContentTarget] {
     return [
       { els: this.getContentElements(targetEl, "image"), property: "background_image" },
       { els: this.getContentElements(targetEl, "mask"), property: "mask_image" },
@@ -5971,7 +5971,7 @@ export default class UIManager extends Manager {
 
   protected keptPictures(
     instruction: WriteImageInstruction,
-    contentTargets: { els: HTMLElement[]; property: string }[],
+    contentTargets: ContentTarget[],
   ): Map<HTMLElement, HTMLElement> | undefined {
     const content = instruction.content;
     if (
@@ -6081,6 +6081,8 @@ export default class UIManager extends Manager {
       (el as any).__sdImgRev = (el as any).__sdRev ?? 0;
     }
     const targetPlayers: AnimationPlayer[] = [];
+    const now = this.preciseNow(this.documentNow());
+    const step = { startTime, now, due: now + PREPARED_FRAME_MS, players: targetPlayers, presence: this._presence, settle: (own: globalThis.Animation) => this.dropSettledAnimation(own) };
     const enterEffects: ImageEffect[] = [];
     const exitEffects: ImageEffect[] = [];
     const toDestroy: HTMLElement[] = [];
@@ -6093,8 +6095,8 @@ export default class UIManager extends Manager {
     const applyStyle = this.applyStyle.bind(this);
 
     for (const targetEl of targetEls) {
-      const imageEls = this.getContentElements(targetEl, "image");
-      const maskEls = this.getContentElements(targetEl, "mask");
+      const contentTargets = this.pictureTargets(targetEl);
+      const [{ els: imageEls }, { els: maskEls }] = contentTargets;
       if (instructions.length === 0) {
         for (const contentEl of [...imageEls, ...maskEls]) {
           if (decision == null && !reportsExit && this.holdClear(contentEl)) {
@@ -6110,10 +6112,6 @@ export default class UIManager extends Manager {
         }
         continue;
       }
-      const contentTargets: { els: HTMLElement[]; property: string }[] = [
-        { els: imageEls, property: "background_image" },
-        { els: maskEls, property: "mask_image" },
-      ];
       for (const instruction of instructions) {
         const after = new AnimationPlayer(this._theme, this._hold);
         targetPlayers.push(after);
@@ -6136,7 +6134,7 @@ export default class UIManager extends Manager {
           for (const el of els) {
             this.addAnimationEffects(effects, el, [animation]);
           }
-          const created = effects.flatMap((e) => player.add(e));
+          const created = playLayerStep(targetEl, animation, effects, { ...step, player, arrivals: instruction.arrivals });
           if (player === after) {
             targetAnimations.push(...created);
           }
