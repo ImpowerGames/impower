@@ -51,6 +51,19 @@ describe("resetting a field in a define synth body", () => {
     });
   });
 
+  it("removes the `declare` with the field it adds", () => {
+    const text = "define synth.coin {\n  declare mood = 1\n  volume = 0.3\n}\n";
+    expect(edit(text, 0, [{ kind: "reset", path: ["mood"] }])).toEqual({
+      text: "define synth.coin {\n  volume = 0.3\n}\n",
+      count: 1,
+    });
+    const inside = "define synth.coin {\n  envelope {\n    declare mood = 1\n    attack = 0.010\n  }\n}\n";
+    expect(edit(inside, 0, [{ kind: "reset", path: ["envelope", "mood"] }])).toEqual({
+      text: "define synth.coin {\n  envelope {\n    attack = 0.010\n  }\n}\n",
+      count: 1,
+    });
+  });
+
   it("keeps an earlier group of the same name when resetting a field of the later one", () => {
     const text = "define synth.coin {\n  envelope = { release = 0.080 }\n  envelope = { attack = 0.010 }\n}\n";
     expect(edit(text, 0, [{ kind: "reset", path: ["envelope", "attack"] }])).toEqual({

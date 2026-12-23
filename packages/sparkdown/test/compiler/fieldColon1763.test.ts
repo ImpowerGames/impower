@@ -38,7 +38,7 @@ describe("a field written with `:`", () => {
   test.each([
     ["the root of a `morph`", "define morph.m {\n  method: \"bend\"\n  keyframes {\n    (from) { eyes { state = \"open\" } }\n    (to) { eyes { state = \"closed\" } }\n  }\n}\n", [1]],
     ["a `morph`'s nested block", "define morph.m {\n  method = \"bend\"\n  timing {\n    duration: 3\n  }\n  keyframes {\n    (from) { eyes { state: \"open\" } }\n    (to) { eyes { state = \"closed\" } }\n  }\n}\n", [3, 6]],
-    ["an `animation`", "define animation.after {\n  duration: 2\n  timing {\n    delay: 1\n  }\n}\n", [1, 3]],
+    ["an `animation`", "define animation.after {\n  declare duration: 2\n  timing {\n    delay: 1\n  }\n}\n", [1, 3]],
     ["a `theme`", "define theme.base {\n  primary: \"red\"\n  colors {\n    secondary: \"blue\"\n  }\n}\n", [1, 3]],
     ["a `style`", "define style.panel {\n  width: \"100%\"\n}\n", [1]],
     ["a `define`", "define config {\n  speed: 2\n  name : \"x\"\n}\n", [1, 2]],

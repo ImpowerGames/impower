@@ -60,9 +60,9 @@ describe("links to the guide (#3769)", () => {
     expect(links.map(({ file, anchor }) => brokenTarget(file, anchor)).filter(Boolean)).toEqual([]);
   });
 
-  test.each(["dialogue", "choices"])("the hover on `%s` links to the chapter on views", (name) => {
+  test.each(["dialogue", "choices"])("the hover on `%s` links to the chapter on layouts", (name) => {
     const text = kindViewDocumentation(name);
     expect(text).toContain(BLOB);
-    expect(hoverLinks(text).map(({ file }) => basename(file))).toEqual(["Views.md"]);
+    expect(hoverLinks(text).map(({ file }) => basename(file))).toEqual(["Layouts.md"]);
   });
 });
