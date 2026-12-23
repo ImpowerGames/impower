@@ -164,6 +164,7 @@ function amendedTargetReference(
     symbolIds: [ofKind ? target : `${state.defineType}.${target}`],
     kind: "read",
     linkable: true,
+    amends: true,
   }).range(from, to);
 }
 

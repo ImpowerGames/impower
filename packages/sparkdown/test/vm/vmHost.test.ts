@@ -271,3 +271,64 @@ describe("the host's clock, offset and log", () => {
     expect(rolled(5)).not.toEqual(rolled(6_000));
   });
 });
+
+const WARNED = script(
+  "scene start",
+  "  Hello.",
+  '  & warn("one")',
+  "  & check()",
+  '  & warn("four")',
+  "  Bye.",
+  "end",
+  "",
+  "function check()",
+  '  warn("two")',
+  '  print("a")',
+  '  print("b")',
+  '  warn("three")',
+  '  print("c")',
+  "end",
+);
+
+describe("the warnings a printed line carries", () => {
+  const listening = () => {
+    const logged: [string, string[]][] = [];
+    const host = fixedHost({
+      log: (_level, text, _at, warnedBefore) => {
+        logged.push([text, warnedBefore.map(({ message }) => message)]);
+      },
+    });
+    return { vm: vmOf(WARNED, {}, host).vm, logged };
+  };
+  const messages = (record: { diagnostics: readonly { message: string }[] }) =>
+    record.diagnostics.map(({ message }) => message);
+
+  test("are those a run raised since its last line, and its result lists them all", () => {
+    const { vm, logged } = listening();
+    vm.run();
+    const run = vm.run();
+    expect(logged).toEqual([
+      ["a", ["one", "two"]],
+      ["b", []],
+      ["c", ["three"]],
+    ]);
+    expect(messages(run)).toEqual(["one", "two", "three", "four"]);
+  });
+
+  test("start again with each operation", () => {
+    const { vm, logged } = listening();
+    const calls = [vm.call("check", []), vm.call("check", [])];
+    expect(logged).toEqual([
+      ["a", ["two"]],
+      ["b", []],
+      ["c", ["three"]],
+      ["a", ["two"]],
+      ["b", []],
+      ["c", ["three"]],
+    ]);
+    for (const called of calls) {
+      expect(called).toMatchObject({ ok: true });
+      expect(messages(called as never)).toEqual(["two", "three"]);
+    }
+  });
+});
