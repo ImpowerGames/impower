@@ -244,12 +244,13 @@ class PreSliceCompiler extends SparkdownCompiler {
     const diagnostics = Object.fromEntries(
       Object.entries(program.diagnostics ?? {}).map(([uri, list]) => {
         const kept = new Map<string, SparkDiagnostic>();
+        const keyOf = (d: SparkDiagnostic) => `${JSON.stringify(d.range)} ${messageOf(d)}`;
         for (const d of this.ofOneScript) {
-          const key = `${JSON.stringify(d.range)} ${messageOf(d)}`;
-          if (list.includes(d) && !kept.has(key)) kept.set(key, d);
+          if (list.includes(d) && !kept.has(keyOf(d))) kept.set(keyOf(d), d);
         }
+        const copiesLowering = (d: SparkDiagnostic) => d.origin !== undefined && d.code === "SyntaxError" && kept.has(keyOf(d));
         const own = new Set(this.ofOneScript);
-        return [uri, list.filter((d) => !own.has(d) || [...kept.values()].includes(d))];
+        return [uri, list.filter((d) => (own.has(d) ? [...kept.values()].includes(d) : !copiesLowering(d)))];
       }),
     );
     return { ...program, diagnostics };
