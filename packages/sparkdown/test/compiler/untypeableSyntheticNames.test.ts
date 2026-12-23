@@ -98,7 +98,7 @@ const EVERY_FAMILY = [
   "  repeat total += 1 until total > 12",
   "end",
   "",
-  "view hud {",
+  "layout hud {",
   '  text "{total}"',
   "}",
   "",
@@ -179,7 +179,7 @@ describe("names the compiler generates", () => {
 
   it("show a binding's evaluator as anonymous in its frame", () => {
     const program = compile(
-      ["view hud {", '  text "{debug.info(1, \'n\')}"', "}", "", "scene start", "end", ""].join("\n"),
+      ["layout hud {", '  text "{debug.info(1, \'n\')}"', "}", "", "scene start", "end", ""].join("\n"),
     );
     expect(errors(program)).toEqual([]);
     const exprId = JSON.stringify(program.sparkle?.views?.["hud"]).match(

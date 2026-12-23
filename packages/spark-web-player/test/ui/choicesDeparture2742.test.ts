@@ -111,7 +111,7 @@ test("a pick that ends the story keeps its options, unpressable, until choices f
 });
 
 test("an author's own option buttons hide at the pick, as before", async () => {
-  const source = `view main {
+  const source = `layout main {
   dialogue #clear { text }
   choice.0 #clear { text }
   choice.1 #clear { text }

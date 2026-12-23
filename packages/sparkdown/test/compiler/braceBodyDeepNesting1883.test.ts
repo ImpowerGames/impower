@@ -68,10 +68,11 @@ const twoStructs = (keyword: string, line: string) =>
 const DEPTHS = [8, 9, 12, 20];
 
 describe("a struct brace body closes at its own } however deep an inner value nests", () => {
-  for (const keyword of ["view", "component"]) {
-    const node = keyword === "view" ? "LuauView" : "LuauComponent";
-
-    test.each(DEPTHS)(`${keyword}: an event handler holding a depth-%i table`, (depth) => {
+  for (const [kind, keyword, node] of [
+    ["view", "layout", "LuauView"],
+    ["component", "component", "LuauComponent"],
+  ] as const) {
+    test.each(DEPTHS)(`${kind}: an event handler holding a depth-%i table`, (depth) => {
       const source = twoStructs(
         keyword,
         `row { button @click={ t = ${nestedTable(depth)} } "Over"; text "after" }`,
@@ -79,7 +80,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
       expect(topLevelNames(source)).toEqual([node, node]);
     });
 
-    test.each(DEPTHS)(`${keyword}: a prop holding a depth-%i table`, (depth) => {
+    test.each(DEPTHS)(`${kind}: a prop holding a depth-%i table`, (depth) => {
       const source = twoStructs(
         keyword,
         `row { button #items=${nestedTable(depth)} "Over"; text "after" }`,
@@ -97,11 +98,11 @@ describe("a struct brace body closes at its own } however deep an inner value ne
     const deep = nestedTable(12);
     const { program, errors } = compile(
       [
-        "view first {",
+        "layout first {",
         `  row { button @click={ t = ${deep} } #items=${deep} "Over"; text "after" }`,
         "}",
         "",
-        "view second {",
+        "layout second {",
         '  text "x"',
         "}",
       ].join("\n"),
@@ -127,7 +128,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
   test("a prop's braces may continue onto later lines and close there", () => {
     const { program, errors } = compile(
       [
-        "view first {",
+        "layout first {",
         "  row {",
         "    text #items={",
         "      {a = 1, b = 2}",
@@ -150,7 +151,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
 
   test("a prop whose braces never close is reported on its `{`", () => {
     const { errors } = compile(
-      ["view first {", "  row {", "    text #items={ {a = 1}"].join("\n"),
+      ["layout first {", "  row {", "    text #items={ {a = 1}"].join("\n"),
     );
     expect(errors).toContainEqual({
       line: 2,
@@ -162,7 +163,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
 
   test("an unfinished expression inside a prop's braces that span lines is reported once, where Luau stops", () => {
     const { errors } = compile(
-      ["view first {", "  text #items={", "    1 +", "  }", "}"].join("\n"),
+      ["layout first {", "  text #items={", "    1 +", "  }", "}"].join("\n"),
     );
     expect(errors).toEqual([
       {
@@ -176,7 +177,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
   test("an unfinished expression inside a prop nested past eight braces is reported once", () => {
     const { errors } = compile(
       [
-        "view first {",
+        "layout first {",
         "  text #items={ {a={b={c={d={e={f={g={h={i=1 +}}}}}}}}} }",
         "}",
       ].join("\n"),
@@ -196,7 +197,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
     ["only a block comment", ["    --[[ only a comment ]]"]],
   ])("a prop's braces that hold %s across lines are reported on the braces", (_, inner) => {
     const { errors } = compile(
-      ["view first {", "  text #items={", ...inner, "  }", "}"].join("\n"),
+      ["layout first {", "  text #items={", ...inner, "  }", "}"].join("\n"),
     );
     expect(errors).toEqual([
       {

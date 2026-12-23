@@ -13,7 +13,7 @@ component framed {
   }
 }
 
-view phone {
+layout phone {
 ${body}
 }
 

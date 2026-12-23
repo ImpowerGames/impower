@@ -3,7 +3,7 @@ import { formatSource } from "./formatSource";
 
 describe("Format Document spaces a header's block comments", () => {
   test.each([
-    ["view   --[[c]]  hud {\n}\n", "view --[[c]] hud {\n}\n"],
+    ["layout   --[[c]]  hud {\n}\n", "layout --[[c]] hud {\n}\n"],
     ["screen   --[[c]]  scr {\n}\n", "screen --[[c]] scr {\n}\n"],
     ["component   --[[c]]  card {\n}\n", "component --[[c]] card {\n}\n"],
     ["define   --[[c]]  Person {\n  name = \"a\"\n}\n", "define --[[c]] Person {\n  name = \"a\"\n}\n"],

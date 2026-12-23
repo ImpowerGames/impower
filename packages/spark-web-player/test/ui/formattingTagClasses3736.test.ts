@@ -137,7 +137,7 @@ describe("inline text formatting tags apply via CSS classes (#3736)", () => {
   });
 
   test("UI rich text emits formatting classes instead of inline styles while preserving value-tag inline styles", async () => {
-    const { text } = await renderLayout(`view main {
+    const { text } = await renderLayout(`layout main {
   text "<b><i>bi</i></b><u><s>us</s></u><color=red>red</color>"
 }
 `);
