@@ -14,17 +14,40 @@ import {
   AstStatLocalFunction,
   AstStatRepeat,
   AstStatSparkdownExplicit,
+  AstTypeGroup,
+  AstTypeOptional,
+  AstTypeReference,
+  AstTypeUnion,
   visitAst,
   type AstNode,
   type AstStat,
+  type AstType,
 } from "../../typecheck/luau/Ast";
+import { readLuauParameters } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { alternatorScopesOf } from "../display/alternators";
-import { offsetAt } from "./luauAst";
+import { documentText, offsetAt } from "./luauAst";
 
 export function syntheticId(from: number, ctx: LowerContext): string {
   return `${documentTag(ctx.filePath)}$${from}`;
+}
+
+const NIL_ADMITTING_TYPES: ReadonlySet<string> = new Set([
+  "nil",
+  "any",
+  "unknown",
+]);
+
+export function admitsNil(type: AstType | undefined): boolean {
+  if (type instanceof AstTypeGroup) return admitsNil(type.type);
+  if (type instanceof AstTypeUnion) return type.types.some(admitsNil);
+  if (type instanceof AstTypeOptional) return true;
+  return (
+    type instanceof AstTypeReference &&
+    type.prefix === undefined &&
+    NIL_ADMITTING_TYPES.has(type.name)
+  );
 }
 
 export function lowerArguments(
@@ -36,9 +59,16 @@ export function lowerArguments(
     return [];
   }
   const args: Argument[] = [];
+  const annotations = new Map(
+    readLuauParameters(paramsNode, documentText(ctx), ctx.luauCache).map(
+      (param) => [offsetAt(param.location.begin, ctx), param.annotation],
+    ),
+  );
   for (const node of getDescendents("LuauFunctionParameter", paramsNode)) {
     const name = ctx.read(node.from, node.to);
-    args.push(new Argument(new Identifier(name), false, false));
+    const arg = new Argument(new Identifier(name), false, false);
+    arg.admitsNil = admitsNil(annotations.get(node.from));
+    args.push(arg);
   }
   if (getDescendent("LuauVariadicParameter", paramsNode)) {
     args.push(new Argument(new Identifier(VARARGS_LOCAL_NAME), false, false, true));
