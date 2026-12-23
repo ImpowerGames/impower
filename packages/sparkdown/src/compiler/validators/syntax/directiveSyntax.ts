@@ -48,7 +48,7 @@ const USING_REFUSAL_MESSAGES: Readonly<Record<UsingRefusal, string>> = {
   sound:
     "`using` names how a picture arrives or leaves, so it does not belong on a sound line\n> e.g. `[[show portrait hero using fade]]`",
   clear:
-    "`using` names how a view arrives or leaves, and `clear` opens and closes none\n> e.g. `[[close inventory using fade]]`",
+    "`using` names how a layout arrives or leaves, and `clear` opens and closes none\n> e.g. `[[close inventory using fade]]`",
   animate:
     "`using` names how the picture an `animate` adds arrives, and this `animate` names no picture\n> e.g. `[[animate backdrop dusk using fade]]`",
 };

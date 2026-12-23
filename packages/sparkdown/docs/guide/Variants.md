@@ -124,7 +124,7 @@ The first line opens `phone`, and the action line closes it. To keep the phone u
 
 In a stream, `#variant` and `#speaker` go on the `template` and choose which lines it takes ([Streams and Casts](./Streams.md#a-stream-adds-an-entry-for-each-line)). On an element inside a template they limit nothing, and the editor warns that they limit the lines of an entry only on its `template`.
 
-When two layouts limit elements of one kind to one variant, the editor warns "`left` dialogue lines could open `exchange` or `duel`. Limit only one view's elements to a variant." and the line opens the one written first, which for a built-in layout is the built-in.
+When two layouts limit elements of one kind to one variant, the editor warns "`left` dialogue lines could open `exchange` or `duel`. Limit only one layout's elements to a variant." and the line opens the one written first, which for a built-in layout is the built-in.
 
 ## Styling by variant and speaker
 
