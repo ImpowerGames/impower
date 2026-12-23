@@ -568,10 +568,15 @@ export class Game<T extends M = {}> extends GameSurface {
     this._context.system.debugging = false;
   }
 
-  print(message: string, at: ProgramAddress | null): void {
+  print(
+    message: string,
+    at: ProgramAddress | null,
+    warnedBefore: readonly Diagnostic[],
+  ): void {
     if (this._holdsPrints) {
       this._printsBeforeRun?.push({ message, at });
     } else {
+      this._runner.reportWarnedBefore(warnedBefore, at);
       this._reporter.printed(message, at);
     }
   }

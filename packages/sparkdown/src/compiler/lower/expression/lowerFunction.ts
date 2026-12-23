@@ -39,6 +39,7 @@ import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   admitsNil,
+  bindingName,
   functionBindings,
   mayAnswerDeclaration,
   rootDeclarationAnswer,
@@ -57,6 +58,7 @@ import { isReadLuau, storyStoreOf } from "../../typecheck/bridge/LuauUnitNodes";
 import type { LowerContext, SiblingSubFlowInfo } from "../context";
 import { lowerStatements } from "../lower";
 import { rawContext } from "../memo/recordingContext";
+import { definePropertyReads } from "../define/defineLocals";
 import { defineMethodReads } from "../define/defineMethods";
 import { alternatorPartsAst, alternatorScopesOf } from "../display/alternators";
 import {
@@ -64,6 +66,7 @@ import {
   enclosingNode,
   getFunctionBodyContent,
   nodeAfterAttributes,
+  nodeBeginsAt,
   offsetAt,
   rangeOf,
   readBlockAst,
@@ -76,7 +79,7 @@ import {
   closeFunctionBody,
   openFunctionBody,
 } from "../memo/statementShape";
-import { recordCaptureRead, scopeDeclaredLocals } from "./bindings";
+import { readsLocalAt, recordCaptureRead, scopeDeclaredLocals } from "./bindings";
 
 const FUNCTION_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "LuauFunctionDeclarationName",
@@ -97,7 +100,23 @@ function functionNode(
 ): SyntaxNode | null {
   const attributed = nodeAfterAttributes(func, source, FUNCTION_NODES, ctx);
   if (attributed !== undefined) return attributed;
-  return enclosingNode(source, offsetAt(func.location.begin, ctx), FUNCTION_NODES);
+  const at = offsetAt(func.location.begin, ctx);
+  const node = enclosingNode(source, at, FUNCTION_NODES);
+  return node && nodeBeginsAt(node, at, ctx) ? node : null;
+}
+
+function reportUnreadFunction(
+  func: AstExprFunction,
+  source: LuauSource,
+  ctx: LowerContext,
+): void {
+  const { from, to } = rangeOf(func.location, ctx);
+  if (source.errors.some((error) => offsetAt(error.location.begin, ctx) <= to)) return;
+  ctx.diagnostics?.push({
+    message: "This function cannot run here: its line is not read as a function.",
+    severity: ErrorType.Error,
+    source: makeSource(from, from + "function".length, ctx),
+  });
 }
 
 export function parameterNames(func: AstExprFunction): string[] {
@@ -194,7 +213,7 @@ export function reportReadingErrors(
 
 export function functionArguments(func: AstExprFunction): Argument[] {
   const args = func.args.map(({ name, annotation }) => {
-    const arg = new Argument(new Identifier(name), false, false);
+    const arg = new Argument(new Identifier(bindingName(name)), false, false);
     arg.admitsNil = admitsNil(annotation);
     return arg;
   });
@@ -486,6 +505,11 @@ export function freeVariables(
         for (const name of defineMethodReads(define, ctx)) {
           if (!bindsAt(name, define.from)) recordFreeReadAt(state, name, define.from);
         }
+        for (const name of definePropertyReads(define, ctx)) {
+          if (!bindsAt(name, define.from) && (unscoped || readsLocalAt(name, ctx, define.from))) {
+            recordFreeReadAt(state, name, define.from);
+          }
+        }
       }
     }
   }
@@ -775,7 +799,10 @@ export function lowerFunctionExpression(
     return null;
   }
   const node = functionNode(func, source, ctx);
-  if (!node) return null;
+  if (!node) {
+    reportUnreadFunction(func, source, ctx);
+    return null;
+  }
   const headerName = findHeaderName(node);
   if (headerName) {
     if (!followsLineEndingComma(node, ctx)) {

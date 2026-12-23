@@ -2412,12 +2412,13 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
   "math.tan": (_, [v]) => Math.tan(v),
   "math.tanh": (_, [v]) => Math.tanh(v),
 
-  "plural.category": (story, [nVal]) => {
+  "plural.category": (story, [nVal, ...counts]) => {
     const n = coerceNumber(nVal);
     if (n === null) {
       story.Error("plural.category expected a number, but got " + nVal);
       return "other";
     }
+    if (counts.some((count) => coerceNumber(count) === n)) return n;
     let language = "en";
     const langDirect = coerceString(
       story.state.variablesState.GetVariableWithName("lang.current"),
@@ -2607,6 +2608,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       "info",
       spacedText(story, args),
       story.runningAddress() ?? null,
+      story.warningsSinceLog(),
     );
   },
   warn: (story, args) => {

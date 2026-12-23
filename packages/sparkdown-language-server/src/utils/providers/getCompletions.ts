@@ -20,7 +20,7 @@ import { getProperty } from "@impower/sparkdown/src/compiler/syntax";
 import { viewNames, showingNames } from "@impower/sparkdown/src/compiler/syntax";
 import { picturedCharacters } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
-import { nodeNameSet, structTypeKeyword } from "@impower/sparkdown/src/compiler/syntax";
+import { isLuauFile, nodeNameSet, structTypeKeyword } from "@impower/sparkdown/src/compiler/syntax";
 import { luauFileName } from "@impower/sparkdown/src/compiler/syntax";
 import { projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
 import {
@@ -61,8 +61,9 @@ import {
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
 import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
 import { type FrontMatterValueAt, frontMatterValueAt } from "./frontMatterValueAt";
+import { addConfigSettingCompletions, configSettingCursorAt } from "./configSettingHelp";
 import { addDefineNumberCompletions } from "./defineNumberFormHelp";
-import { type DefineValueReading, inWholeQuotedText, readDefineValue, stringPartAt } from "./defineValueAt";
+import { type DefineValueReading, inWholeQuotedText, NAME_AFTER, readDefineValue, stringPartAt } from "./defineValueAt";
 import { addDefineVariableCompletions } from "./defineVariableHelp";
 import { getAtLiteralCompletions } from "./atLiteralHelp";
 import { builtinElementCompletions } from "./builtinElementHelp";
@@ -109,6 +110,7 @@ import {
   stylePictureTypingInDefine,
 } from "./styleImageHelp";
 import { getMorphCompletions } from "./getMorphCompletions";
+import { branchKeywordsBefore, insideComment, luauPositionAt } from "./luauPositionAt";
 import {
   addDeclaredPropertyCompletions,
   isInDefineMethod,
@@ -186,24 +188,29 @@ const CHOICE_CODE_RULES: SparkdownNodeName[] = [
 const END_KEYWORDS = GRAMMAR_DEFINITION.variables.LUAU_END_KEYWORDS || [];
 const FLOW_BLOCK_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LUAU_FLOW_BLOCK_KEYWORDS || [];
-const IF_BLOCK_KEYWORDS =
-  GRAMMAR_DEFINITION.variables.LUAU_IF_BLOCK_KEYWORDS || [];
 const LOOP_BLOCK_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LUAU_LOOP_BLOCK_KEYWORDS || [];
-const ITERATOR_KEYWORDS =
-  GRAMMAR_DEFINITION.variables.LUAU_ITERATOR_KEYWORDS || [];
 const REPEAT_BLOCK_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LUAU_REPEAT_BLOCK_KEYWORDS || [];
-const JUMP_KEYWORDS = GRAMMAR_DEFINITION.variables.LUAU_JUMP_KEYWORDS || [];
 const RETURN_KEYWORDS = GRAMMAR_DEFINITION.variables.LUAU_RETURN_KEYWORDS || [];
-const LOGICAL_KEYWORDS =
-  GRAMMAR_DEFINITION.variables.LUAU_LOGICAL_KEYWORDS || [];
 const MODULE_KEYWORDS = GRAMMAR_DEFINITION.variables.LUAU_MODULE_KEYWORDS || [];
 const GLOBAL_DECLARATION_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LUAU_GLOBAL_DECLARATION_KEYWORDS || [];
 const INTERFACE_DECLARATION_KEYWORDS = ["layout"];
 const LOCAL_DECLARATION_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LUAU_LOCAL_DECLARATION_KEYWORDS || [];
+const LUAU_KEYWORD_DESCRIPTIONS: Record<string, string> = {
+  local: "declare",
+  const: "declare",
+  function: "declare",
+  and: "logic",
+  or: "logic",
+  not: "logic",
+  in: "iteration",
+  true: "value",
+  false: "value",
+  nil: "value",
+};
 
 const STYLING_DEFINE_TYPES: string[] = ["style"];
 
@@ -522,6 +529,64 @@ const morphParentTrigger = (
   const builtin = (config.definitions?.builtins as Record<string, Record<string, any>> | undefined)?.["morph"]?.[resolved.unwritten];
   const trigger = builtin?.timing?.trigger;
   return { parent, parentTrigger: typeof trigger === "string" ? trigger : null };
+};
+
+const STORY_BLOCK_NODE_NAMES: SparkdownNodeName[] = [
+  "LuauSparkdownIfBlock",
+  "LuauSparkdownElseifBlock",
+  "LuauSparkdownElseBlock",
+  "LuauSparkdownForLoop",
+  "LuauSparkdownWhileLoop",
+  "LuauSparkdownRepeatLoop",
+  "LuauSparkdownDoBlock",
+];
+
+const STORY_BLOCK_NODES = nodeNameSet(STORY_BLOCK_NODE_NAMES);
+
+const STORY_ENDED_BLOCK_NODES = nodeNameSet([
+  ...STORY_BLOCK_NODE_NAMES,
+  "LuauSparkdownChooseBlock",
+  "LuauSparkdownConditionalAlternatorBlock",
+  "LuauSparkdownSequentialAlternatorBlock",
+]);
+
+const STORY_LOOP_NODES = nodeNameSet([
+  "LuauSparkdownForLoop",
+  "LuauSparkdownWhileLoop",
+  "LuauSparkdownRepeatLoop",
+]);
+
+const STORY_BRANCH_NODES = nodeNameSet(["LuauSparkdownElseifBlock", "LuauSparkdownElseBlock"]);
+
+const CAPTURE_NODE = /_(?:begin|content|end)(?:_c\d+)?$/;
+
+const closedByUntil = (repeat: SyntaxNode) => {
+  const end = repeat.getChild("LuauSparkdownRepeatLoop_end") as GrammarSyntaxNode<SparkdownNodeName> | null;
+  return !!end && !!getDescendent("LuauUntilKeyword", end);
+};
+
+const storyBlockKeywords = (stack: GrammarSyntaxNode<SparkdownNodeName>[], offset: number): string[] => {
+  const blocks = stack.filter((node) => STORY_ENDED_BLOCK_NODES.has(node.name));
+  const innermost = blocks[0];
+  const keywords: string[] = [];
+  if (innermost?.name === "LuauSparkdownIfBlock" || innermost?.name === "LuauSparkdownElseifBlock") {
+    let branch = blocks
+      .find((node) => node.name === "LuauSparkdownIfBlock")
+      ?.node.getChild("LuauSparkdownIfBlock_content")?.firstChild;
+    while (branch && (branch.from < offset || !STORY_BRANCH_NODES.has(branch.name))) {
+      branch = branch.nextSibling;
+    }
+    keywords.push(
+      ...branchKeywordsBefore(branch ? (branch.name === "LuauSparkdownElseBlock" ? "else" : "elseif") : undefined),
+    );
+  }
+  if (blocks.some((node) => STORY_LOOP_NODES.has(node.name))) {
+    keywords.push(...LOOP_BLOCK_KEYWORDS);
+  }
+  if (innermost?.name === "LuauSparkdownRepeatLoop" && !closedByUntil(innermost.node)) {
+    keywords.push(...REPEAT_BLOCK_KEYWORDS);
+  }
+  return keywords;
 };
 
 const isWhitespaceNode = (name?: SparkdownNodeName) =>
@@ -2143,6 +2208,10 @@ const completionsAt = (
     }
   };
 
+  if (insideComment(tree, documentCursorOffset, read)) {
+    return [];
+  }
+
   const atLiterals = getAtLiteralCompletions(document, tree, position);
   if (atLiterals) {
     for (const item of atLiterals) {
@@ -3053,6 +3122,26 @@ const completionsAt = (
     }
   }
 
+  const addNames = (valueText: string, valueCursorOffset: number) => {
+    const scopes = getDeclarationScopes(scripts, cursor);
+    const scopePath = getParentSectionPath(leftStack, read).join(".");
+    addMutableAccessPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
+    addImmutableAccessPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
+    addDivertPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
+  };
+
+  const lineStartOffset = document.offsetAt({ line: position.line, character: 0 });
+  const luauPosition = luauPositionAt(tree, documentCursorOffset, lineStartOffset, read, isLuauFile(document.uri));
+  if (luauPosition) {
+    const { typed, names, keywords } = luauPosition;
+    if (names) {
+      addNames(typed, typed.length);
+    }
+    for (const keyword of keywords) {
+      addKeywordCompletions(completions, LUAU_KEYWORD_DESCRIPTIONS[keyword] ?? "flow", [keyword]);
+    }
+    return buildCompletions();
+  }
 
   const headerDefine = leftStack.find((n) => n.name === "LuauDefine");
   const headerKind = headerDefine ? defineWrittenKindNode(headerDefine.node) : null;
@@ -3139,8 +3228,10 @@ const completionsAt = (
     const lineText = document.getLineText(position.line);
     const configDefine = isConfigDefineKind(braceDefine.type) && leftStack.some((node) => node.name === "LuauDefine");
     const bodyCursor = configDefine ? configCursor() : null;
-    const entryBefore = bodyCursor
-      ? bodyCursor.entryText
+    const settingCursor = configSettingCursorAt(tree, documentCursorOffset, read);
+    const entryCursor = bodyCursor ?? settingCursor;
+    const entryBefore = entryCursor
+      ? entryCursor.entryText
       : braceEntryAt(tree, documentCursorOffset, document.offsetAt({ line: position.line, character: 0 }), read);
     const keying =
       !entryInsideValue(entryBefore) &&
@@ -3283,11 +3374,11 @@ const completionsAt = (
     }
     const openMark = keying && !inMethod ? typedOpenMark(entryBefore) : undefined;
     if (openMark) {
-      const inTable = bodyCursor ? bodyCursor.container.form === "table" : insideDefineTable(tree, documentCursorOffset);
+      const inTable = entryCursor ? entryCursor.container.form === "table" : insideDefineTable(tree, documentCursorOffset);
       if (inTable || stringPartAt(tree, documentCursorOffset)) {
         return buildCompletions();
       }
-      const path = bodyCursor ? bodyCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
+      const path = entryCursor ? entryCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
       const range = document.range(documentCursorOffset - openMark.length, documentCursorOffset);
       for (const item of openMarkCompletions(program, config, braceDefine, path, range)) {
         completions.set(item.label, item);
@@ -3297,13 +3388,13 @@ const completionsAt = (
     if (
       keying &&
       (!configDefine || bodyCursor) &&
-      (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (bodyCursor && /^\s*$/.test(entryBefore))) &&
+      (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (entryCursor && /^\s*$/.test(entryBefore))) &&
       !stringPartAt(tree, documentCursorOffset)
     ) {
-      if (!bodyCursor && insideDefineTable(tree, documentCursorOffset)) {
+      if (!entryCursor && insideDefineTable(tree, documentCursorOffset)) {
         return buildCompletions();
       }
-      const blockPath = bodyCursor ? bodyCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
+      const blockPath = entryCursor ? entryCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
       addStructPropertyNameCompletions(
         completions,
         program,
@@ -3326,8 +3417,11 @@ const completionsAt = (
           braceDefine,
           blockPath,
           lineText.slice(position.character),
-          bodyCursor?.container.form !== "table",
+          entryCursor?.container.form !== "table",
         );
+      }
+      if (settingCursor && !inMethod) {
+        addConfigSettingCompletions(completions, config, settingCursor, documentCursorOffset, read);
       }
       const image = bodyCursor && braceDefine.type === "style" ? completions.get("image") : undefined;
       if (image) {
@@ -3443,29 +3537,7 @@ const completionsAt = (
         valueCursorOffset,
       );
     }
-    const scopes = getDeclarationScopes(scripts, cursor);
-    const scopePath = getParentSectionPath(leftStack, read).join(".");
-    addMutableAccessPathCompletions(
-      completions,
-      scopes,
-      valueText,
-      valueCursorOffset,
-      scopePath,
-    );
-    addImmutableAccessPathCompletions(
-      completions,
-      scopes,
-      valueText,
-      valueCursorOffset,
-      scopePath,
-    );
-    addDivertPathCompletions(
-      completions,
-      scopes,
-      valueText,
-      valueCursorOffset,
-      scopePath,
-    );
+    addNames(valueText, valueCursorOffset);
     return buildCompletions();
   }
 
@@ -3576,163 +3648,17 @@ const completionsAt = (
   const rootLevelNode = leftStack.at(-2);
 
   if (rootLevelNode && stringPartAt(tree, documentCursorOffset) !== "text") {
-    if (
-      leftStack.some(
-        (n) => n.name === "LuauIfBlock" || n.name === "LuauSparkdownIfBlock",
-      )
-    ) {
-      const contentNode = leftStack[0];
-      if (contentNode) {
-        addTriggeredKeywordCompletions(
-          completions,
-          "flow",
-          IF_BLOCK_KEYWORDS,
-          contentNode,
-          read,
-        );
-      }
-    }
-    if (
-      leftStack.some(
-        (n) =>
-          n.name === "LuauForLoop" ||
-          n.name === "LuauSparkdownForLoop" ||
-          n.name === "LuauWhileLoop" ||
-          n.name === "LuauSparkdownWhileLoop" ||
-          n.name === "LuauRepeatLoop" ||
-          n.name === "LuauSparkdownRepeatLoop",
-      )
-    ) {
-      const contentNode = leftStack[0];
-      if (contentNode) {
-        addTriggeredKeywordCompletions(
-          completions,
-          "flow",
-          LOOP_BLOCK_KEYWORDS,
-          contentNode,
-          read,
-        );
-      }
-    }
-    const storyCondition = leftStack.findIndex(
-      (n) => n.name === "LuauSparkdownExplicitLoopCondition",
-    );
-    const storyConditionLoop =
-      storyCondition < 0
-        ? undefined
-        : leftStack
-            .slice(storyCondition + 1)
-            .find(
-              (n) =>
-                n.name === "LuauSparkdownForLoop" ||
-                n.name === "LuauSparkdownWhileLoop" ||
-                n.name === "LuauSparkdownExplicitLoop",
-            );
-    const markedLoopBegin =
-      storyConditionLoop?.name === "LuauSparkdownExplicitLoop"
-        ? storyConditionLoop.getChild("LuauSparkdownExplicitLoop_begin")
-        : null;
-    const storyConditionIsFor =
-      storyConditionLoop?.name === "LuauSparkdownForLoop" ||
-      (!!markedLoopBegin &&
-        !!getDescendent(
-          "LuauForKeyword",
-          markedLoopBegin as GrammarSyntaxNode<SparkdownNodeName>,
-        ));
-    if (
-      leftStack.some((n) => n.name === "LuauForCondition") ||
-      storyConditionIsFor
-    ) {
-      const contentNode = leftStack[0];
-      if (contentNode) {
-        addTriggeredKeywordCompletions(
-          completions,
-          "iteration",
-          ITERATOR_KEYWORDS,
-          contentNode,
-          read,
-        );
-      }
-    }
-    if (
-      leftStack.some(
-        (n) =>
-          n.name === "LuauRepeatLoop" || n.name === "LuauSparkdownRepeatLoop",
-      )
-    ) {
-      const contentNode = leftStack[0];
-      if (contentNode) {
-        addTriggeredKeywordCompletions(
-          completions,
-          "flow",
-          REPEAT_BLOCK_KEYWORDS,
-          contentNode,
-          read,
-        );
-      }
-    }
-
-    if (rootLevelNode.name === "LuauFunctionDefinition") {
-      const contentNode = leftStack[0];
-      if (contentNode) {
-        addTriggeredKeywordCompletions(
-          completions,
-          "flow",
-          END_KEYWORDS,
-          contentNode,
-          read,
-        );
-        addTriggeredKeywordCompletions(
-          completions,
-          "flow",
-          RETURN_KEYWORDS,
-          contentNode,
-          read,
-        );
-        addTriggeredKeywordCompletions(
-          completions,
-          "declare",
-          LOCAL_DECLARATION_KEYWORDS,
-          contentNode,
-          read,
-        );
-        addTriggeredKeywordCompletions(
-          completions,
-          "flow",
-          FLOW_BLOCK_KEYWORDS,
-          contentNode,
-          read,
-        );
-        addTriggeredKeywordCompletions(
-          completions,
-          "flow",
-          JUMP_KEYWORDS,
-          contentNode,
-          read,
-        );
-        addTriggeredKeywordCompletions(
-          completions,
-          "logic",
-          LOGICAL_KEYWORDS,
-          contentNode,
-          read,
-        );
-      }
-
-      return buildCompletions();
-    }
-
-    if (
-      rootLevelNode.name === "LuauSparkdownIfBlock" ||
-      rootLevelNode.name === "LuauSparkdownElseifBlock" ||
-      rootLevelNode.name === "LuauSparkdownElseBlock" ||
-      rootLevelNode.name === "LuauSparkdownForLoop" ||
-      rootLevelNode.name === "LuauSparkdownWhileLoop" ||
-      rootLevelNode.name === "LuauSparkdownRepeatLoop" ||
-      rootLevelNode.name === "LuauSparkdownDoBlock" ||
-      rootLevelNode.name === "ImplicitAction"
-    ) {
+    if (leftStack.some((n) => STORY_BLOCK_NODES.has(n.name)) || rootLevelNode.name === "ImplicitAction") {
       const contentNode = leftStack.find((n) => n.name === "ImplicitAction");
+      const place = leftStack.find((n) => !isWhitespaceNode(n.name) && !CAPTURE_NODE.test(n.name));
+      if (!contentNode && !(place && STORY_BLOCK_NODES.has(place.name))) {
+        return undefined;
+      }
+      const typed = contentNode ? read(contentNode.from, documentCursorOffset).trimStart() : "";
+      if (!NAME_AFTER.exec(read(documentCursorOffset, documentCursorOffset + 1))![0]) {
+        const keywords = storyBlockKeywords(leftStack, documentCursorOffset).filter((keyword) => keyword.startsWith(typed));
+        addKeywordCompletions(completions, "flow", keywords);
+      }
       const text = getNodeText(contentNode).trimStart();
       const cueStart = cueStartBeingWritten(contentNode);
       if (cueStart.speakerEndsCue || isCursorAfterNodeText(contentNode)) {
@@ -3778,21 +3704,7 @@ const completionsAt = (
         addTriggeredKeywordCompletions(
           completions,
           "flow",
-          END_KEYWORDS,
-          contentNode,
-          read,
-        );
-        addTriggeredKeywordCompletions(
-          completions,
-          "flow",
           FLOW_BLOCK_KEYWORDS,
-          contentNode,
-          read,
-        );
-        addTriggeredKeywordCompletions(
-          completions,
-          "logic",
-          LOGICAL_KEYWORDS,
           contentNode,
           read,
         );

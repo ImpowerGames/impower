@@ -24,6 +24,7 @@ describe("LuauVariableDefinitionValue", () => {
 });
 
 const STATEMENT_MARK_STOP = "|(?=(?:[^\\S\\n\\r])*[&])";
+const SEPARATOR_STOP = "|(?=(?:[^\\S\\n\\r])*[|])";
 const CLOSERS = "[,;)\\]}])";
 const NARRATIVE_CLOSERS = "[,;)\\]}&])";
 
@@ -33,7 +34,7 @@ const bounded = (p: { include: string }) => {
 };
 
 describe("the two declaration rules", () => {
-  test("share their begin but for the modifier's shape and the comments after it, their captures but for the comment, and their end but for the comment's and the narrative one's stop before an `&`", () => {
+  test("share their begin but for the modifier's shape and the comments after it, their captures but for the comment, and their end but for the comment's, the Luau one's stop before a `|` and the narrative one's stop before an `&`", () => {
     const luau = repository["LuauVariableDefinition"]!;
     const narrative = repository["LuauSparkdownVariableDefinition"]!;
     const ws = "((?:[^\\S\\n\\r])*)";
@@ -51,6 +52,8 @@ describe("the two declaration rules", () => {
     expect(narrative.end!.endsWith(STATEMENT_MARK_STOP)).toBe(true);
     expect(luau.end!).not.toContain(STATEMENT_MARK_STOP);
     expect(luau.end!.startsWith(`${narrative.end!.slice(0, -STATEMENT_MARK_STOP.length)}|(?<=`)).toBe(true);
+    expect(luau.end!.endsWith(SEPARATOR_STOP)).toBe(true);
+    expect(narrative.end!).not.toContain(SEPARATOR_STOP);
   });
 });
 
@@ -70,7 +73,7 @@ describe("the narrative assignment rules", () => {
     expect(luau.end!.startsWith(`${narrativeEnd.slice(0, afterComment)}|(?<=^`)).toBe(true);
   });
 
-  test("a narrative assignment operation is the Luau one without the line break and its ends, and with a stop before an `&`", () => {
+  test("a narrative assignment operation is the Luau one without the line break and its ends, with an end at every line's start where the Luau one reads on at an operator, and with a stop before an `&`", () => {
     const luau = repository["LuauAssignmentOperation"]!;
     const narrative = repository["LuauSparkdownAssignmentOperation"]!;
     expect(narrative.begin).toBe(luau.begin);
@@ -80,10 +83,14 @@ describe("the narrative assignment rules", () => {
     const lineEnds = "(?=$|^|";
     const at = narrative.end!.indexOf(lineEnds);
     expect(at).toBeGreaterThan(0);
-    expect(luau.end!.startsWith(`${narrative.end!.slice(0, at)}(?=^|`)).toBe(true);
-    expect(narrative.end!.indexOf(NARRATIVE_CLOSERS, at)).toBeGreaterThan(at);
-    expect(luau.end!).toContain(CLOSERS);
-    const groupEnd = narrative.end!.indexOf(NARRATIVE_CLOSERS, at) + NARRATIVE_CLOSERS.length;
-    expect(luau.end!.endsWith(narrative.end!.slice(groupEnd))).toBe(true);
+    const closers = narrative.end!.indexOf(NARRATIVE_CLOSERS, at);
+    expect(closers).toBeGreaterThan(at);
+    const sameLineEnds = narrative.end!.slice(at + lineEnds.length, closers);
+    const luauGroup = `${narrative.end!.slice(0, at)}(?=${sameLineEnds}${CLOSERS}`;
+    expect(luau.end!.slice(0, luauGroup.length)).toBe(luauGroup);
+    const laterLineToken = `|(?<=^(?:[^\\S\\n\\r])*)(?!${/\(\?=(.*)\)$/.exec(luau.begin!)![1]})`;
+    expect(luau.end!.slice(luauGroup.length)).toContain(laterLineToken);
+    expect(narrative.end!).not.toContain(laterLineToken);
+    expect(luau.end!.endsWith(narrative.end!.slice(closers + NARRATIVE_CLOSERS.length))).toBe(true);
   });
 });

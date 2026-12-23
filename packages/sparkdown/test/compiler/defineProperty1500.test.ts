@@ -222,3 +222,50 @@ describe("a define property whose key Luau cannot assign to reports every Luau e
     }
   });
 });
+
+const UNCLOSED_BODIES: string[] = [
+  "  y = (\n",
+  "  y = (1\n",
+  "  y = ((1)\n",
+  "  y = -(1\n",
+  "  y = 1 + (2\n",
+  "  y = f((1\n",
+  "  y = (1 -- note\n\n",
+  "  y = (\n  z = (2\n",
+  "  y = (1\n  z = 2\n",
+  "  y = (1\n  t.f(2 +)\n",
+  "  y = 1\n  z = (2\n",
+  "  y = 1\n  t.f((2\n",
+  "  y = 1\n  t.a = (2\n",
+];
+
+const CONTROL_BODIES: string[] = [
+  "  y = 1 +\n",
+  "  y = print(1\n",
+  "  y = 1\n  t.f(2 +)\n",
+  "  y = 1\n  t.f(1 2 3)\n  z = 1 +\n",
+];
+
+describe("a define property whose value leaves a `(` open reports it at the token Luau stops on (I-3973)", () => {
+  for (const body of [...UNCLOSED_BODIES, ...CONTROL_BODIES]) {
+    test(JSON.stringify(body), () => {
+      const text = define(body);
+      expect(official(body), "the value has errors").not.toEqual([]);
+      expect(errors(text)).toEqual(official(body));
+      expectIncrementalEqualsCold(text);
+    });
+  }
+
+  for (const [text, expected] of [
+    ["define style.s {\n  opacity = (\n}\n", "2:0-2:1 Expected identifier when parsing expression, got '}'"],
+    ["define style.s {\n  opacity = (1\n}\n", "2:0-2:1 Expected ')' (to close '(' at line 2), got '}'"],
+    ["define style.s {\n  hover {\n    opacity = (\n  }\n}\n", "3:2-3:3 Expected identifier when parsing expression, got '}'"],
+    ["define style.s {\n  hover {\n    opacity = (1\n  }\n  color = 2\n}\n", "3:2-3:3 Expected ')' (to close '(' at line 3), got '}'"],
+    ["define style.s { opacity = (1 }\n", "0:30-0:31 Expected ')' (to close '(' at column 28), got '}'"],
+    ["define style.s { hover { opacity = (1 } }\n", "0:38-0:39 Expected ')' (to close '(' at column 36), got '}'"],
+  ] as const) {
+    test(JSON.stringify(text), () => {
+      expect(errors(`${text}scene start\nend\n`)).toEqual([expected]);
+    });
+  }
+});
