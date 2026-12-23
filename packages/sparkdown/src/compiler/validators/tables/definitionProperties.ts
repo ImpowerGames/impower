@@ -196,6 +196,10 @@ export const PROPERTY_PATHS: DerivedTable<readonly [type: string, name: string],
 export const isRecursiveType = (read: ProjectReadView, type: string): boolean =>
   Boolean((read.entry(type, "$default") as Record<string, unknown> | undefined)?.["$recursive"]);
 
+const FIXED_FIELD_TYPES: ReadonlySet<string> = new Set(["framing", "morph", "texteffect"]);
+
+export const hasFixedFields = (type: string): boolean => FIXED_FIELD_TYPES.has(type);
+
 export const knownDefinitionProperties = (
   read: ProjectReadView,
   type: string,

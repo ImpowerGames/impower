@@ -14,6 +14,7 @@ import {
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { isRemovedUiSetting } from "../script/configUiScaling";
 import {
+  hasFixedFields,
   isRecursiveType,
   knownDefinitionProperties,
   type KnownDefinitionProperties,
@@ -33,10 +34,8 @@ interface CheckedDefinition {
   outcomes: Outcome[];
 }
 
-const REPORTS_OWN_UNKNOWN_FIELDS: ReadonlySet<string> = new Set(["framing", "morph", "texteffect"]);
-
 const isReportedElsewhere = ({ type, name }: CheckedDefinition, path: readonly string[], key: string): boolean =>
-  REPORTS_OWN_UNKNOWN_FIELDS.has(type) || isRemovedUiSetting(type, name, path, key);
+  hasFixedFields(type) || isRemovedUiSetting(type, name, path, key);
 
 const ownerText = ({ type, name }: PropertyOwner): string =>
   name === undefined ? type : `${type} \`${name}\``;

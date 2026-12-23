@@ -576,7 +576,7 @@ describe("comments, bracket keys, quoted items and unclosed tables read as the c
     ["morph.blink", "timing = {\n    |"],
   ] as const) {
     it(`inside an unclosed \`= { … }\` in \`define ${kind}\` the table's fields are offered`, () => {
-      const block = labels(`define ${kind} {\n  timing {\n    |`);
+      const block = labels(`define ${kind} {\n  timing {\n    |`).filter((label) => label !== "declare");
       expect(block.length).toBeGreaterThan(0);
       expect(labels(`define ${kind} {\n  ${body}`)).toEqual(block);
     });

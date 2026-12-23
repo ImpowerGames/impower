@@ -71,6 +71,7 @@ describe("a property added with `declare` completes where it is known (#392)", {
     expect(at("define animation.fade {\n  timing = { de@1 }\n}\n").labels).not.toContain("declare");
     expect(at("define widget {\n  de@1\n}\n").labels).not.toContain("declare");
     expect(at("define style.card {\n  de@1\n}\n").labels).not.toContain("declare");
+    expect(at("define framing.close {\n  de@1\n}\n").labels).not.toContain("declare");
     expect(at("define character.hero {\n  name = de@1\n}\n").labels).not.toContain("declare");
   });
 

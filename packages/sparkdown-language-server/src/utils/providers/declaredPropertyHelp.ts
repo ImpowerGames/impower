@@ -1,6 +1,7 @@
 import { type SparkdownCompilerConfig, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import {
   finishedProgramView,
+  hasFixedFields,
   isRecursiveType,
   knownDefinitionProperties,
 } from "@impower/sparkdown/src/compiler/validators";
@@ -35,7 +36,7 @@ export const addDeclaredPropertyCompletions = (
       labelDetails: { description: getTypeDescription(value) },
     });
   }
-  if (mayDeclare) {
+  if (mayDeclare && !hasFixedFields(type)) {
     completions.set("declare", {
       label: "declare",
       insertText: "declare ",
