@@ -33,7 +33,7 @@ const VALID_SPARKLE_EVENTS = new Set([
 ]);
 
 const TREE_LINE_FORM =
-  "A line in a view, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`).";
+  "A line in a layout, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`).";
 
 const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauView", "LuauComponent", "LuauScreen"]);
 const VIEW_NAMES: ReadonlySet<string> = nodeNameSet(["LuauView"]);

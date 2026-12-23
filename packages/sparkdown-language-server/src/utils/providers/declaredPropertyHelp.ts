@@ -6,7 +6,7 @@ import {
   isRecursiveType,
   knownDefinitionProperties,
 } from "@impower/sparkdown/src/compiler/validators";
-import { OWN_KEYWORD_KINDS } from "@impower/sparkdown/src/compiler/syntax";
+import { OWN_KEYWORD_KINDS, structTypeKeyword } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
@@ -51,7 +51,7 @@ export const isInDefineMethod = (stack: readonly { name: string }[]): boolean =>
   return stack.slice(0, define < 0 ? 0 : define).some((node) => METHOD_BODIES.has(node.name));
 };
 
-const takesMarks = (type: string): boolean => !hasFixedFields(type) && !OWN_KEYWORD_KINDS.has(type);
+const takesMarks = (type: string): boolean => !hasFixedFields(type) && !OWN_KEYWORD_KINDS.has(structTypeKeyword(type));
 
 const TYPED_DOTS = /^\s*([.]{1,3})$/;
 

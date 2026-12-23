@@ -84,7 +84,7 @@ export const VARIANT_VIEWS: ProjectCheck<string> = {
         severity: DiagnosticSeverity.Warning,
         message: {
           kind: "markdown",
-          value: `\`${claim.variant}\` ${claim.kind} lines could open ${listed.slice(0, -1).join(", ")} or ${listed.at(-1)}. Limit only one view's elements to a variant.`,
+          value: `\`${claim.variant}\` ${claim.kind} lines could open ${listed.slice(0, -1).join(", ")} or ${listed.at(-1)}. Limit only one layout's elements to a variant.`,
         },
       }),
     );

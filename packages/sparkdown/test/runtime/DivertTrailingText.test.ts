@@ -8,20 +8,24 @@ const story = (context: RecordingContext, line: string) =>
 
 describe("text after a divert on the same line", () => {
   test.for([
-    ["-> later > After", "-> later", "Later.\n"],
-    ["-> later more words", "-> later", "Later.\n"],
-    ["-> later // note", "-> later", "Later.\n"],
-    ["A -> later > After", "A -> later", "A Later.\n"],
-    ["A -> later>After", "A -> later", "A Later.\n"],
-    ["A -> later ! After", "A -> later", "A Later.\n"],
-    ["A -> later more words", "A -> later", "A Later.\n"],
-    ["A -> later // note", "A -> later", "A Later.\n"],
-    ["HERO: Go -> later > After", "HERO: Go -> later", "Go Later.\n"],
-  ] as const)("%j plays like %j", ([line, control, shown], context) => {
+    ["-> later > After", "-> later", "Later.\n", "> After"],
+    ["-> later more words", "-> later", "Later.\n", "more words"],
+    ["-> later // note", "-> later", "Later.\n", null],
+    ["A -> later > After", "A -> later", "A Later.\n", "> After"],
+    ["A -> later>After", "A -> later", "A Later.\n", ">After"],
+    ["A -> later ! After", "A -> later", "A Later.\n", "! After"],
+    ["A -> later more words", "A -> later", "A Later.\n", "more words"],
+    ["A -> later // note", "A -> later", "A Later.\n", null],
+    ["HERO: Go -> later > After", "HERO: Go -> later", "Go Later.\n", "> After"],
+  ] as const)("%j plays like %j", ([line, control, shown, stray], context) => {
     const withText = story(context, line);
     const without = story(context, control);
-    expect(withText.errorMessages).toEqual([]);
-    expect(withText.errorMessages).toEqual(without.errorMessages);
+    expect(withText.errorMessages).toEqual(
+      stray === null
+        ? []
+        : [expect.stringContaining(`Unexpected \`${stray}\` after this divert's target.`)],
+    );
+    expect(without.errorMessages).toEqual([]);
     expect(withText.warningMessages).toEqual(without.warningMessages);
     expect(withText.story.ContinueMaximally()).toBe(shown);
     expect(without.story.ContinueMaximally()).toBe(shown);

@@ -21,7 +21,7 @@ interface Sample {
 const BEFORE = "Hello there.";
 
 const SOURCE = (line: string, arrival: string, written = "") => `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 
 define image.dawn {

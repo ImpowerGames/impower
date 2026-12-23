@@ -152,6 +152,9 @@ function restampContent(
         }
       }
     }
+    if (c instanceof Divert && c.writtenAt) {
+      restampMetadata(c.writtenAt, lineNumberOffset, params);
+    }
     restampContent(parsedChildren(c), lineNumberOffset, params);
   }
 }

@@ -1,5 +1,5 @@
 define config.ui {
-  views_initial = { "textbox", "hud" }
+  layouts_initial = { "textbox", "hud" }
 }
 
 define character.ada {
