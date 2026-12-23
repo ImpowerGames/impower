@@ -498,7 +498,7 @@ variables:
   # lookaround: `LuauAlternatorHead`'s end consumed the separator.
   LUAU_AFTER_HEAD_SEPARATOR: (?<={{LUAU_NAME_START_BEHIND}}end[|]{{WS}}*{{LUAU_ARM_KEY_BEHIND}}?)
   LUAU_ARM_KEY_BEHIND: (?:(?:{{LUAU_NAME_BEHIND}}|{{LUAU_ARM_KEY_VALUE_BEHIND}}){{WS}}*[=]{{WS}}*)
-  LUAU_ARM_KEY_VALUE_BEHIND: (?:-?[0-9.](?:[eE][+-]|[0-9a-zA-Z_.])*|"[^"\n\r]*"|'[^'\n\r]*')
+  LUAU_ARM_KEY_VALUE_BEHIND: (?:-?[0-9.](?:[eE][+-]|[0-9a-zA-Z_.])*|{{SCAN_LUAU_DOUBLE_QUOTED}}|{{SCAN_LUAU_SINGLE_QUOTED}})
   # lookaround: `LuauDivertTargetLiteral` reads the mark before a target, and
   # `LuauAlternatorArms` reads the `end` after an arm's lone mark.
   LUAU_EMPTY_DIVERT_AHEAD: (?={{AFTER_ALTERNATOR_ARM_SEPARATOR}}{{END_DIVERT_CLOSING_ALTERNATOR}}|{{WS}}*[-][>]{{WS}}*(?:[|,;)\]}]|$))

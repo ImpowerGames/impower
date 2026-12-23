@@ -80,6 +80,7 @@ const KEYS: [string, string, string, string[], string][] = [
   ["a hexadecimal number", "match", "16", ["1 = one", "0x10 = hex"], "hex"],
   ["double-quoted text", "match", '"front line"', ['"back line" = bow', '"front line" = shield'], "shield"],
   ["single-quoted text", "match", '"b"', ["'a' = one", "'b' = two"], "two"],
+  ["quoted text holding a quote", "match", String.raw`"a\"b"`, [String.raw`"a" = part`, String.raw`"a\"b" = whole`], "whole"],
   ["quoted digits, which are no number", "match", '"1"', ["1 = number", '"1" = text'], "text"],
   ["the quoted word `other`", "match", '"x"', ['"other" = quoted', "x = word"], "word"],
   ["`true`", "match", "true", ["false = no", "true = yes"], "yes"],

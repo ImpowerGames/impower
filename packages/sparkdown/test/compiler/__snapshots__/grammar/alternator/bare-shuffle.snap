@@ -33,13 +33,9 @@ sparkdown [0..187]
  │   │   │   ├─ LuauAlternatorSeparator_c1 [21..25]
  │   │   │   │   └─ ExtraWhitespace [21..25]: "    "
  │   │   │   ├─ LuauAlternatorSeparator_c2 [25..26]: "|"
- │   │   │   ├─ LuauAlternatorSeparator_c3 [26..27]
- │   │   │   │   └─ LuauAlternatorSeparator_c3 [26..27]
- │   │   │   │       └─ OptionalWhitespace [26..27]: " "
- │   │   │   ├─ LuauAlternatorSeparator_c4 27
- │   │   │   ├─ LuauAlternatorSeparator_c5 27
- │   │   │   ├─ LuauAlternatorSeparator_c6 27
- │   │   │   └─ LuauAlternatorSeparator_c7 27
+ │   │   │   └─ LuauAlternatorSeparator_c3 [26..27]
+ │   │   │       └─ LuauAlternatorSeparator_c3 [26..27]
+ │   │   │           └─ OptionalWhitespace [26..27]: " "
  │   │   ├─ ImplicitAction [27..58]
  │   │   │   ├─ ImplicitAction_begin 27
  │   │   │   │   └─ ImplicitAction_begin_c1 27
@@ -77,13 +73,9 @@ sparkdown [0..187]
  │   │   │   ├─ LuauAlternatorSeparator_c1 [59..63]
  │   │   │   │   └─ ExtraWhitespace [59..63]: "    "
  │   │   │   ├─ LuauAlternatorSeparator_c2 [63..64]: "|"
- │   │   │   ├─ LuauAlternatorSeparator_c3 [64..65]
- │   │   │   │   └─ LuauAlternatorSeparator_c3 [64..65]
- │   │   │   │       └─ OptionalWhitespace [64..65]: " "
- │   │   │   ├─ LuauAlternatorSeparator_c4 65
- │   │   │   ├─ LuauAlternatorSeparator_c5 65
- │   │   │   ├─ LuauAlternatorSeparator_c6 65
- │   │   │   └─ LuauAlternatorSeparator_c7 65
+ │   │   │   └─ LuauAlternatorSeparator_c3 [64..65]
+ │   │   │       └─ LuauAlternatorSeparator_c3 [64..65]
+ │   │   │           └─ OptionalWhitespace [64..65]: " "
  │   │   ├─ ImplicitAction [65..104]
  │   │   │   ├─ ImplicitAction_begin 65
  │   │   │   │   └─ ImplicitAction_begin_c1 65
@@ -117,13 +109,9 @@ sparkdown [0..187]
  │   │   │   ├─ LuauAlternatorSeparator_c1 [105..109]
  │   │   │   │   └─ ExtraWhitespace [105..109]: "    "
  │   │   │   ├─ LuauAlternatorSeparator_c2 [109..110]: "|"
- │   │   │   ├─ LuauAlternatorSeparator_c3 [110..111]
- │   │   │   │   └─ LuauAlternatorSeparator_c3 [110..111]
- │   │   │   │       └─ OptionalWhitespace [110..111]: " "
- │   │   │   ├─ LuauAlternatorSeparator_c4 111
- │   │   │   ├─ LuauAlternatorSeparator_c5 111
- │   │   │   ├─ LuauAlternatorSeparator_c6 111
- │   │   │   └─ LuauAlternatorSeparator_c7 111
+ │   │   │   └─ LuauAlternatorSeparator_c3 [110..111]
+ │   │   │       └─ LuauAlternatorSeparator_c3 [110..111]
+ │   │   │           └─ OptionalWhitespace [110..111]: " "
  │   │   ├─ ImplicitAction [111..142]
  │   │   │   ├─ ImplicitAction_begin 111
  │   │   │   │   └─ ImplicitAction_begin_c1 111
@@ -153,13 +141,9 @@ sparkdown [0..187]
  │   │   │   ├─ LuauAlternatorSeparator_c1 [143..147]
  │   │   │   │   └─ ExtraWhitespace [143..147]: "    "
  │   │   │   ├─ LuauAlternatorSeparator_c2 [147..148]: "|"
- │   │   │   ├─ LuauAlternatorSeparator_c3 [148..149]
- │   │   │   │   └─ LuauAlternatorSeparator_c3 [148..149]
- │   │   │   │       └─ OptionalWhitespace [148..149]: " "
- │   │   │   ├─ LuauAlternatorSeparator_c4 149
- │   │   │   ├─ LuauAlternatorSeparator_c5 149
- │   │   │   ├─ LuauAlternatorSeparator_c6 149
- │   │   │   └─ LuauAlternatorSeparator_c7 149
+ │   │   │   └─ LuauAlternatorSeparator_c3 [148..149]
+ │   │   │       └─ LuauAlternatorSeparator_c3 [148..149]
+ │   │   │           └─ OptionalWhitespace [148..149]: " "
  │   │   ├─ ImplicitAction [149..176]
  │   │   │   ├─ ImplicitAction_begin 149
  │   │   │   │   └─ ImplicitAction_begin_c1 149

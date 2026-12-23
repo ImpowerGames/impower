@@ -69,6 +69,20 @@ describe("a value in an alternator's arm is the whole expression Luau reads (I-1
     },
   );
 
+  test.for([
+    ["t.id(1)", "1"],
+    ["t.id 's'", "s"],
+    ["t:name()", "T"],
+    ['string.upper("q")', "Q"],
+    ['tostring("q")', "q"],
+    ['tostring "q"', "q"],
+  ] as const)("text after the finished call %s is the arm's next value, in both places", ([call, shown], context) => {
+    expect(play(context, ["function f()", `  return cycle | ${call} "A" end`, "end"], `Value {cycle | ${call} "A" end} {f()}.`)).toEqual({
+      output: `Value ${shown}A A.\n`,
+      errors: [],
+    });
+  });
+
   test("a method call in a later arm", (context) => {
     expect(play(context, [], "for i = 1, 2 do", "  Value {cycle | 1 | t:name() end}.", "end")).toEqual({
       output: "Value 1.\nValue T.\n",

@@ -47,6 +47,7 @@ const EMPTY: [string, string][] = [
   ["an arm with no spaces", 'cycle |->|"b" end'],
   ["after an arm's value", 'cycle | "a" -> | "b" end'],
   ["a named arm", 'match 1 | other = -> | x = "b" end'],
+  ["an arm named by text holding a quote", String.raw`match "a" | "a\"b" = -> | x = "b" end`],
   ["an arm named by a number", 'match 1 | 1 = -> | x = "b" end'],
 ];
 

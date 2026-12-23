@@ -403,8 +403,35 @@ function endsCallable(value: readonly SyntaxNode[]): boolean {
   return CALL_PARTS.has(last.name) && endsCallable(value.slice(0, -1));
 }
 
+const BARE_ARGUMENTS = nodeNameSet([
+  "LuauTable",
+  "LuauDoubleQuotedString",
+  "LuauSingleQuotedString",
+  "LuauMultilineString",
+]);
+
+function endsCalled(value: readonly SyntaxNode[]): boolean {
+  const last = value[value.length - 1];
+  if (!last) return false;
+  if (CONTINUATIONS.has(last.name)) return endsCalled(bareContentChildren(last));
+  if (isExplicitRuleName(last.name, "LuauAccessPath")) {
+    const parts = bareContentChildren(last);
+    return isExplicitRuleName(parts[parts.length - 1]?.lastChild?.name, "LuauFunctionCall");
+  }
+  if (isExplicitRuleName(last.name, "LuauChainedFunctionCall")) {
+    const parts = bareContentChildren(last);
+    return parts[parts.length - 1]?.name !== "LuauFunctionAccessor";
+  }
+  return (
+    (isExplicitRuleName(last.name, "LuauParenthetical") || BARE_ARGUMENTS.has(last.name)) &&
+    endsCallable(value.slice(0, -1))
+  );
+}
+
 function continuesValue(value: readonly SyntaxNode[], node: SyntaxNode): boolean {
-  return CONTINUATIONS.has(node.name) || (CALL_PARTS.has(node.name) && endsCallable(value));
+  if (CONTINUATIONS.has(node.name)) return true;
+  if (!CALL_PARTS.has(node.name) || !endsCallable(value)) return false;
+  return !BARE_ARGUMENTS.has(node.name) || !endsCalled(value);
 }
 
 function armElements(content: SyntaxNode | null): SyntaxNode[][] {
