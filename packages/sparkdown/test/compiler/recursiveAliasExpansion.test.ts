@@ -65,6 +65,18 @@ describe("aliases that refer to each other", () => {
     ).toEqual([]);
   });
 
+  test("a pack left to its default has it at every depth", () => {
+    expect(
+      strictReports(
+        "type Impl<T..., R... = (number)> = { w: Worker<T..., R...> }",
+        "type Worker<T..., R... = (number)> = { impl: Impl<T...>, fn: (R...) -> () }",
+        "local x: Worker<(string)> = nil :: any",
+        "local f: string = x.impl.w.impl.w.fn",
+        "print(f)",
+      ),
+    ).toEqual(["8:19 Expected this to be 'string', but got '(number) -> ()'"]);
+  });
+
   test("extra types that become a pack are different parameters", () => {
     expect(
       strictReports(
@@ -103,6 +115,47 @@ describe("an alias that refers to itself", () => {
         "print(n)",
       ),
     ).toEqual([]);
+  });
+
+  test.each([
+    ["(number)", "(number) -> ()"],
+    ["...number", "(...number) -> ()"],
+    ["()", "() -> ()"],
+  ])("without a pack whose default is %s has that pack at every depth", (pack, printed) => {
+    expect(
+      strictReports(
+        `type T<A, P... = ${pack}> = { next: T<A>, fn: (P...) -> () }`,
+        "local x: T<string> = nil :: any",
+        "local f: string = x.next.next.fn",
+        "print(f)",
+      ),
+    ).toEqual([`7:19 Expected this to be 'string', but got '${printed}'`]);
+  });
+
+  test("without a pack whose default is another pack has that pack at every depth", () => {
+    expect(
+      strictReports(
+        "type T<A..., P... = A...> = { next: T<A...>, fn: (P...) -> () }",
+        "local x: T<(string)> = nil :: any",
+        "local f: string = x.next.next.fn",
+        "print(f)",
+      ),
+    ).toEqual(["7:19 Expected this to be 'string', but got '(string) -> ()'"]);
+  });
+
+  test("with a default built from a parameter is used with different parameters", () => {
+    expect(strictReports("type T<A, B = {A}> = { next: T<A>, b: B }")).toEqual([
+      "5:30 Recursive type being used with different parameters.",
+    ]);
+    expect(strictReports("type T<A, P... = (A)> = { next: T<A>, fn: (P...) -> () }")).toEqual([
+      "5:33 Recursive type being used with different parameters.",
+    ]);
+  });
+
+  test("without two of its packs reports only the packs it lacks", () => {
+    expect(strictReports("type T<A..., B..., C...> = { next: T<A...> }")).toEqual([
+      "5:36 Generic type 'T<A..., B..., C...>' expects 3 type pack arguments, but only 1 is specified",
+    ]);
   });
 
   test("with a type other than a parameter's default is used with different parameters", () => {

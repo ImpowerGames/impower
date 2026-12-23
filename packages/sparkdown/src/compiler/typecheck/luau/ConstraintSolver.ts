@@ -68,6 +68,7 @@ import {
   InternalCompilerError,
   intersectionType,
   is,
+  isPack,
   isString,
   lookupExternTypeProp,
   maybeSingleton,
@@ -342,9 +343,11 @@ class InfiniteTypeFinder extends IterativeTypeVisitor {
       return false;
     }
 
-    for (const [i, { tp }] of tf.typePackParams.entries()) {
+    for (const [i, { tp, defaultValue }] of tf.typePackParams.entries()) {
       const arg = packArguments[i]!;
+      if (isPack(arg, "ErrorTypePack")) continue;
       if (arg === followPack(tp)) continue;
+      if (defaultValue && followPack(defaultValue) === arg) continue;
 
       const { head, tail } = flatten(arg);
       if (head.length === 0 && !tail) continue;
