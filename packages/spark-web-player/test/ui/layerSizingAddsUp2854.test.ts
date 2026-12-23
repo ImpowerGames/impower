@@ -26,7 +26,7 @@ const source = (line: string) => `define image.ART {
 ${grow("growself", "self", 2)}
 
 define transition.stagegrow {
-  stage = animation.growself
+  declare stage = animation.growself
 }
 
 layout main {

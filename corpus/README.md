@@ -145,7 +145,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `trackWrites` | `tracking`, `"on"` or `"off"` | `trackWrites(tracking)` |
 | `takeWriteSummary` | none | `takeWriteSummary()` |
 | `trackChanges` | `tracking` | `trackChanges(tracking)` |
-| `callTracked` | `name`; `args`, a list of `{ "kind": "value", "value": ... }` with a [value](#values), `{ "kind": "text", "text": [...] }` with a story-text value's parts, or a table or function by its name; and `as`, as `variables` | `callTracked(name, args)` |
+| `callTracked` | `name`; `args`, a list of `{ "kind": "value", "value": ... }` with a [value](#values), `{ "kind": "text", "text": [...] }` with a story-text value's parts, or a table or function by its name; optional `trapped`, `true` for a call whose error does not end the story; and `as`, as `variables` | `callTracked(name, args, options)` |
 | `textTracked` | `value`, one argument as a `callTracked` step writes each of its `args` | `textTracked(value)` |
 | `takeChanges` | `as`, the name the set takes | `takeChanges()` |
 | `restoreChanges` | `changes`, the name of a set an earlier `takeChanges` step took | `restoreChanges(changes)` with that set |

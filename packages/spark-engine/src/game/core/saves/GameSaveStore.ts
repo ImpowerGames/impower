@@ -409,7 +409,7 @@ export class GameSaveStore {
     } else {
       ui.untrackStyleReports();
     }
-    ui.keepThroughConnect(shown ? this._host.targetsKeptThroughMenu(shown) : []);
+    ui.keepThroughConnect(shown ? this._host.targetsKeptThroughMenu(shown) : [], shown?.clears);
     return true;
   }
 
