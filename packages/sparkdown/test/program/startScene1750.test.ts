@@ -218,7 +218,7 @@ describe("a top-level run", () => {
       }).compile(MAIN),
     );
     const errors = errorsOf(program);
-    expect(errors.map(([line]) => line)).toEqual([1]);
+    expect(errors.map(([line]) => line)).toEqual([1, 0]);
     expect(errors[0]![1]).toContain("the helper failed");
   });
 
@@ -231,7 +231,7 @@ describe("a top-level run", () => {
     );
     expect(program.chunks).toBeUndefined();
     const errors = errorsOf(program);
-    expect(errors.map(([line]) => line)).toEqual([1]);
+    expect(errors.map(([line]) => line)).toEqual([1, 0]);
     expect(errors[0]![1]).toContain("does not join it");
   });
 

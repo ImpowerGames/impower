@@ -70,7 +70,10 @@ import {
   playBeatRequest,
 } from "../utils/previewBeatPlayback";
 import { isSystemMotionReport } from "../utils/gamePreviewWebview";
+import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
+import { isConsoleMessage } from "@impower/spark-debug-adapter/src/utils/isConsoleMessage";
 import { GameExitedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExitedMessage";
+import { GameToggledConsoleMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameToggledConsoleMessage";
 import { GameWorkerRestartedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameWorkerRestartedMessage";
 import { GameStartedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameStartedMessage";
 import { GameExecutedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExecutedMessage";
@@ -161,6 +164,37 @@ export class SparkdownPreviewGamePanelManager {
   });
   get connection() {
     return this._connection;
+  }
+
+  protected _messagesBeforeSession: NotificationMessage[] | undefined = [];
+
+  protected _sessionStarts = 0;
+
+  takeMessagesBeforeSession(): NotificationMessage[] {
+    const messages = this._messagesBeforeSession ?? [];
+    this._messagesBeforeSession = undefined;
+    return messages;
+  }
+
+  notifyEndedDebugSession() {
+    if (!this._gameRunning) {
+      this._messagesBeforeSession ??= [];
+    }
+  }
+
+  protected async startDebugSession() {
+    this._sessionStarts += 1;
+    const start = this._sessionStarts;
+    let started: boolean | undefined;
+    try {
+      started = await vscode.commands.executeCommand<boolean>(
+        "sparkdown.debugGame",
+      );
+    } finally {
+      if (!started && start === this._sessionStarts) {
+        this._messagesBeforeSession = this._gameRunning ? undefined : [];
+      }
+    }
   }
 
   protected _viewType = "sparkdown-preview-game";
@@ -385,6 +419,7 @@ export class SparkdownPreviewGamePanelManager {
       this._connected = false;
       this._explicitDefinitions = [];
       this._gameRunning = false;
+      this._messagesBeforeSession = [];
       this._initializations += 1;
       this._onDidDisposePanel.fire();
     });
@@ -613,9 +648,17 @@ export class SparkdownPreviewGamePanelManager {
         this._explicitDefinitions = [];
         this.sendStartingDisplayMode();
         this.notifyChangedColorTheme();
-        if (!vscode.debug.activeDebugSession) {
-          vscode.commands.executeCommand("sparkdown.debugGame");
+        if (vscode.debug.activeDebugSession) {
+          this._messagesBeforeSession = undefined;
+        } else {
+          this.startDebugSession().catch(console.error);
         }
+      }
+      if (
+        GameToggledConsoleMessage.type.isNotification(message) &&
+        message.params.open
+      ) {
+        vscode.commands.executeCommand("workbench.debug.action.focusRepl");
       }
       if (
         GameExecutedMessage.type.isNotification(message) ||
@@ -631,6 +674,7 @@ export class SparkdownPreviewGamePanelManager {
       }
       if (GameExitedMessage.type.isNotification(message)) {
         this._gameRunning = false;
+        this._messagesBeforeSession ??= [];
         SparkdownDebugManager.instance?.setCanSkipForward(false);
       }
       if (GameWorkerRestartedMessage.type.isNotification(message)) {
@@ -661,7 +705,11 @@ export class SparkdownPreviewGamePanelManager {
         for (const listener of this._listeners) {
           listener(message);
         }
-        this._connection.receive(message);
+        if (this._messagesBeforeSession && isConsoleMessage(message)) {
+          this._messagesBeforeSession.push(message);
+        } else {
+          this._connection.receive(message);
+        }
       }
     });
   }

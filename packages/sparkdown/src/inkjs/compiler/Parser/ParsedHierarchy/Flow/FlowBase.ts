@@ -884,11 +884,21 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         );
       }
 
-      varDecl.RefuseAsDuplicate();
+      this.RefuseDeclaration(varDecl);
       return;
     }
 
     this.variableDeclarations.set(varDecl.variableName, varDecl);
+  };
+
+  protected RefuseDeclaration = (varDecl: VariableAssignment): void => {
+    varDecl.RefuseAsDuplicate();
+    if (varDecl.isRefusedStore) {
+      this.variableDeclarations.set(
+        `$refused_${this.variableDeclarations.size}`,
+        varDecl,
+      );
+    }
   };
 
   /** Registers an authored ROOT define that overrides the prelude's root

@@ -1,4 +1,7 @@
 import { Expression } from "../Expression/Expression";
+import { NumberExpression } from "../Expression/NumberExpression";
+import { StringExpression } from "../Expression/StringExpression";
+import { FunctionCall } from "../FunctionCall";
 import { ParsedObject } from "../Object";
 import { Story } from "../Story";
 import { readableVariableName } from "../../../../../program/ProgramSymbols";
@@ -56,6 +59,26 @@ export class ConstantDeclaration extends ParsedObject {
     return names;
   }
 
+  private _libraryPaths: (readonly string[])[] | null = null;
+
+  get libraryPaths(): readonly (readonly string[])[] {
+    this._libraryPaths ??= [
+      ...this.expression.FindAll(NumberExpression)().map((n) => n.library?.path),
+      ...this.expression.FindAll(StringExpression)().map((s) => s.library?.path),
+      ...this.expression.FindAll(FunctionCall)().map((call) => call.libraryPath),
+    ].filter((path) => path != null);
+    return this._libraryPaths;
+  }
+
+  get dependencies(): string[] {
+    return [
+      ...this.referencedNames,
+      ...this.libraryPaths
+        .map(([library]) => library!)
+        .filter((library) => library !== this.constantName),
+    ];
+  }
+
   // A constant runs nothing where it is written; it initializes with the
   // globals (see `VariableAssignment.EmitProgram`).
   public override EmitProgram(_emitter: ProgramEmitter): void {}
@@ -83,7 +106,7 @@ export class ConstantDeclaration extends ParsedObject {
     // transitively invalid) is the same failure one step removed. Reporting
     // it here means every member of a bad chain gets a diagnostic instead of
     // only the one where the problem was first detected.
-    const invalidRefs = this.referencedNames.filter(
+    const invalidRefs = this.dependencies.filter(
       (name) =>
         name !== this.constantName && context.unregisterableConstants.has(name),
     );

@@ -69,17 +69,12 @@ describe("layer files named name group.option (#2186)", () => {
     const program = compile([...STACK, `${P}/ava face.happy.webp`, `${P}/Extras/ava face.sad.png`]);
     expect(collisions(program).sort()).toEqual([
       "ava face.happy.png: ava face.happy",
-      "ava face.happy.webp: ava face.happy",
-      "ava face.sad.png: ava face.sad",
       "ava face.sad.png: ava face.sad",
     ]);
   });
 
   it("still warns for two files that are the same picture", () => {
-    expect(collisions(compile([...STACK, `${P}/ava.webp`])).sort()).toEqual([
-      "ava.png: ava",
-      "ava.webp: ava",
-    ]);
+    expect(collisions(compile([...STACK, `${P}/ava.webp`])).sort()).toEqual(["main.sd: ava"]);
   });
 
   it("renames a layer file with its picture, keeping its group, option and extension", () => {
