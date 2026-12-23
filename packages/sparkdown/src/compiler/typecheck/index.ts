@@ -10,6 +10,7 @@ export { luauSyntaxDiagnostics, type LuauSyntaxDiagnostic } from "./bridge/luauS
 export { LuauDocumentCache, readLuauTrivia } from "./bridge/readLuauAst";
 export {
   readLuauNamePath,
+  readLuauStringKey,
   readLuauValueShape,
   readLuauWrites,
   type LuauNamePath,

@@ -334,8 +334,8 @@ define character.ALICE {
     expect(members(inMain("character."))).toEqual(["ALICE"]);
   });
 
-  test("a named define offers its fields, and a block its own", () => {
-    expect(members(inMain("weapon.sword."))).toEqual(["length", "sharpen"]);
+  test("a named define offers its own and its kind's fields, and a block its own", () => {
+    expect(members(inMain("weapon.sword."))).toEqual(["grip", "length", "power", "sharpen"]);
     expect(members(inMain("weapon.grip."))).toEqual(["size"]);
     expect(members(inMain("weapon.sword:"))).toEqual(["sharpen"]);
   });
@@ -357,5 +357,151 @@ define character.ALICE {
   test("a stored table named like a built-in kind offers its own fields only", () => {
     const program = compileProject("store game = { round = 1 }\n");
     expect(labelsAt("store game = { round = 1 }\nfunction main()\n  return game.@1\nend\n", { program })).toEqual(["round"]);
+  });
+});
+
+describe("inherited members of a define (I-578)", () => {
+  const DEFINES = `define weapon {
+  power = 1
+  swing = function() end
+  grip {
+    size = 2
+  }
+}
+define weapon.sword {
+  length = 4
+  function sharpen() end
+}
+define weapon.katana as sword {
+  curve = 1
+  grip {
+    wrap = 3
+  }
+}
+define Bird {
+  wings = 2
+  function fly() end
+}
+`;
+
+  const inMain = (body: string) => `${DEFINES}function main()\n  ${body}\nend\n`;
+
+  test.each([
+    ["its kind's, after a dot", "return weapon.sword.@1", ["grip", "length", "power", "sharpen", "swing"]],
+    ["its kind's methods, after a colon", "weapon.sword:@1", ["sharpen", "swing"]],
+    ["its `as` parent's and its kind's", "return weapon.katana.@1", ["curve", "grip", "length", "power", "sharpen", "swing"]],
+    ["its `as` parent's methods, after a colon", "weapon.katana:@1", ["sharpen", "swing"]],
+    ["a block only its kind writes", "return weapon.sword.grip.@1", ["size"]],
+    ["its own block in place of its kind's", "return weapon.katana.grip.@1", ["wrap"]],
+  ])("a named define offers %s", (_name, body, expected) => {
+    expect(members(inMain(body))).toEqual(expected);
+  });
+
+  test("a method of a named define offers its kind's members on self", () => {
+    const axe = (body: string) => `${DEFINES}define weapon.axe {\n  heft = 9\n  function go()\n    ${body}\n  end\n}\n`;
+    expect(members(axe("return self.@1"))).toEqual(["go", "grip", "heft", "power", "swing"]);
+    expect(members(axe("self:@1"))).toEqual(["go", "swing"]);
+  });
+
+  test("defines that name each other as parents still offer both's fields", () => {
+    const cycle = "define weapon.a as b {\n  x = 1\n}\ndefine weapon.b as a {\n  y = 1\n}\n";
+    expect(members(`${cycle}function main()\n  return weapon.a.@1\nend\n`)).toEqual(["x", "y"]);
+  });
+
+  test.each([
+    ["a define", "local b = new Bird()\n  return b.@1", ["fly", "wings"]],
+    ["a define, after a colon", "local b = new Bird()\n  b:@1", ["fly"]],
+    ["a define, with a field it was given", "local b = new Bird()\n  b.nest = 1\n  return b.@1", ["fly", "nest", "wings"]],
+    ["a kind, without the defines under it", "local w = new weapon()\n  return w.@1", ["grip", "power", "swing"]],
+    ["a named define, after a colon", "local w = new weapon.katana()\n  w:@1", ["sharpen", "swing"]],
+    ["a define held in a table", "local t = { pet = new Bird() }\n  return t.pet.@1", ["fly", "wings"]],
+  ])("an instance offers the members of %s", (_name, body, expected) => {
+    expect(members(inMain(body))).toEqual(expected);
+  });
+
+  test("the compiled program adds no define names to an instance of a kind", () => {
+    const program = compileProject(DEFINES);
+    const labels = labelsAt(inMain("local w = new weapon()\n  return w.@1"), { program }).sort();
+    expect(labels).toEqual(["grip", "power", "swing"]);
+  });
+});
+
+describe("every way a define writes a key (I-578)", () => {
+  const BAG = `define bag {
+  ["Item/Foo"] = 42
+  ("Item/Bar") = 1
+  plain = 2
+  ["box"] {
+    lid = 1
+  }
+  [3] = 4
+  open()
+    return 1
+  end
+}
+`;
+
+  test("bracketed and parenthesized keys are offered in a quoted index", () => {
+    expect(members(`${BAG}function main()\n  return bag['@1']\nend\n`)).toEqual([
+      '"Item/Bar"',
+      "Item/Foo",
+      "box",
+      "open",
+      "plain",
+    ]);
+    expect(members(`${BAG}function main()\n  return bag["@1"]\nend\n`)).toEqual(["Item/Foo", "box", "open", "plain"]);
+  });
+
+  test("a bracketed key that is a plain name is offered after a dot, with its block's fields", () => {
+    expect(members(`${BAG}function main()\n  return bag.@1\nend\n`)).toEqual(["box", "open", "plain"]);
+    expect(members(`${BAG}function main()\n  return bag.box.@1\nend\n`)).toEqual(["lid"]);
+    expect(members(`${BAG}function main()\n  bag:@1\nend\n`)).toEqual(["open"]);
+  });
+});
+
+describe("a table named like an asset kind (I-578)", () => {
+  const files = [{ name: "office", ext: "png", type: "image" as const }];
+  const program = compileProject("store hero = { hp = 1 }\n", files);
+  const offered = (source: string) => labelsAt(source, { program }).sort();
+
+  test.each([
+    ["a define's function", "define card {\n  function go()\n    local image = { width = 1 }\n    return image.@1\n  end\n}\n"],
+    ["a define's method", "define card {\n  go()\n    local image = { width = 1 }\n    return image.@1\n  end\n}\n"],
+    ["a layout's handler", 'layout main {\n  button "Go" @click={ local image = { width = 1 }; return image.@1 }\n}\n'],
+  ])("a local offers its own fields in %s", (_name, source) => {
+    expect(offered(source)).toEqual(["width"]);
+  });
+
+  test("a global offers its fields beside the project's assets", () => {
+    const source = "store image = { width = 1 }\ndefine card {\n  go()\n    return image.@1\n  end\n}\n";
+    expect(offered(source)).toEqual(["office", "width"]);
+  });
+
+  test("a define's value still offers the project's assets", () => {
+    expect(offered("define card {\n  face = image.@1\n}\n")).toEqual(["office"]);
+  });
+});
+
+describe("wrong and unfinished input after a table (I-578)", () => {
+  const HERO = "store hero = { hp = 10, stats = { str = 1 } }\nstore score = 1\n";
+  const inMain = (body: string) => `${HERO}function main()\n  ${body}\nend\n`;
+
+  test.each([
+    ["a concatenation", "return hero..@1"],
+    ["a type assertion", "return hero::@1"],
+    ["a colon after a number", "score:@1"],
+    ["a colon after a number field", "hero.hp:@1"],
+    ["a dot after a number", "return score.@1"],
+    ["a name in the wrong case", "return Hero.@1"],
+  ])("%s offers nothing", (_name, body) => {
+    expect(members(inMain(body))).toEqual([]);
+  });
+
+  test("a table left unclosed offers only its own fields", () => {
+    expect(members("store other = 1\nstore hero = { hp = 10, mp = 20\nfunction main()\n  return hero.@1\nend\n")).toEqual(["hp", "mp"]);
+  });
+
+  test("spaces before a quoted index keep the table's fields", () => {
+    expect(members(inMain('return hero  ["@1"]'))).toEqual(["hp", "stats"]);
   });
 });

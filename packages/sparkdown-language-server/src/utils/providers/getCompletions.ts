@@ -3379,13 +3379,11 @@ const completionsAt = (
   const accessPathNode = leftStack.find((n) => isExplicitRuleName(n.type.name, "LuauAccessPath"));
   const inDefineAssetReference =
     DEFINE_VALUE_ASSET_TYPES.has(getNodeText(accessPathNode).split(".")[0] ?? "") && !!getDefineContext(leftStack, read);
-  const members = inDefineAssetReference
-    ? undefined
-    : getMemberCompletions(document, tree, scripts, program, documentCursorOffset);
-  if (members) {
+  const members = getMemberCompletions(document, tree, scripts, program, documentCursorOffset);
+  if (members && !(inDefineAssetReference && members.globalPath)) {
     for (const member of members.items) completions.set(member.label, member);
-    if (members.scenePath) {
-      const path = `${members.scenePath}.`;
+    if (members.globalPath) {
+      const path = `${members.globalPath}.`;
       const scopePath = getParentSectionPath(leftStack, read).join(".");
       addDivertPathCompletions(completions, getDeclarationScopes(scripts, cursor), path, path.length, scopePath);
     }
@@ -3401,6 +3399,9 @@ const completionsAt = (
         valueText,
         valueCursorOffset,
       );
+      for (const member of members?.assigned ? members.items : []) {
+        if (!completions.has(member.label)) completions.set(member.label, member);
+      }
     }
     const scopes = getDeclarationScopes(scripts, cursor);
     const scopePath = getParentSectionPath(leftStack, read).join(".");

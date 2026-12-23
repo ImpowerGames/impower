@@ -1,9 +1,11 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import {
   assignmentValues,
+  containerValueNodes,
   defineKindNode,
   defineMemberContent,
   defineOfMemberContent,
+  defineParentNode,
   EXPLICIT,
   isDefineMember,
   isDefineMemberContent,
@@ -11,15 +13,18 @@ import {
   isTrivia,
   LOCAL_SCOPE_NODES,
   LocalBindings,
+  parenKeyText,
   propertyNameNode,
   REASSIGNMENT_NAMES,
   RESERVED,
   topLevelNodes,
   VARIABLE_DEFINITION_NAMES,
+  writtenKeyNode,
 } from "@impower/sparkdown/src/compiler/syntax";
 import {
   LuauDocumentCache,
   readLuauNamePath,
+  readLuauStringKey,
   readLuauValueShape,
   readLuauWrites,
   type LuauNamePath,
@@ -43,7 +48,8 @@ interface MemberSite {
 
 export interface MemberCompletions {
   items: CompletionItem[];
-  scenePath?: string;
+  globalPath?: string;
+  assigned?: boolean;
 }
 
 interface Script {
@@ -63,7 +69,7 @@ interface Place {
 interface PlacedWrite {
   keys: string[];
   value: () => LuauValueShape;
-  define?: true;
+  define?: { parent: Place | null };
 }
 
 type Field = "function" | "data" | "unknown";
@@ -195,7 +201,7 @@ const sameRoot = (a: Place, b: Place) =>
   a.name === b.name && a.binding === b.binding && (a.binding === null || a.script === b.script);
 
 const fieldKind = (value: LuauValueShape): Field =>
-  value.kind === "function" ? "function" : value.kind === "table" || value.kind === "data" ? "data" : "unknown";
+  value.kind === "function" ? "function" : value.kind === "table" || value.kind === "instance" || value.kind === "data" ? "data" : "unknown";
 
 class MemberReader {
   private readonly fields = new Map<string, Field>();
@@ -203,6 +209,7 @@ class MemberReader {
   private readonly scripts: Script[];
   private readonly writes = new Map<string, PlacedWrite[]>();
   private readonly script: Script | undefined;
+  private assigned = false;
 
   constructor(
     scripts: Iterable<AnnotatedScript>,
@@ -223,6 +230,10 @@ class MemberReader {
     const place = this.script && this.placeOf(this.script, this.receiver);
     if (place) this.collect(place);
     return this.fields;
+  }
+
+  receiverIsAssigned(): boolean {
+    return this.assigned;
   }
 
   receiverIsLocal(): boolean {
@@ -266,20 +277,37 @@ class MemberReader {
     return { script, name: text(kind ?? name), binding: null, keys: kind ? [text(name)] : [] };
   }
 
+  private parentPlace(define: SyntaxNode, { script, name, binding, keys }: Place): Place | null {
+    if (keys.length === 0) return null;
+    const parent = defineParentNode(define);
+    return { script, name, binding, keys: parent ? [script.text.slice(parent.from, parent.to).trim()] : [] };
+  }
+
+  private propertyKey(script: Script, property: SyntaxNode): string | undefined {
+    const key = writtenKeyNode(property);
+    if (key?.name === "LuauDefineParenKey") return parenKeyText(key, (from, to) => script.text.slice(from, to));
+    if (key?.name === "LuauTableIndexDeclaration") {
+      return readLuauStringKey(containerValueNodes(key), script.text, script.cache);
+    }
+    const name = propertyNameNode(property);
+    return name ? script.text.slice(name.from, name.to).trim() : undefined;
+  }
+
   private defineShape(script: Script, content: SyntaxNode | null): LuauValueShape {
     const fields: { key: string; value: LuauValueShape }[] = [];
     for (let child = content?.firstChild; child; child = child.nextSibling) {
       if (!isDefineMember(child)) continue;
       const property = child.name === "LuauPropertyDefinition";
-      const name = property ? propertyNameNode(child) : getDescendent("LuauFunctionName", child);
-      if (!name) continue;
+      const method = property ? undefined : getDescendent("LuauFunctionName", child);
+      const key = method ? script.text.slice(method.from, method.to).trim() : this.propertyKey(script, child);
+      if (!key) continue;
       const block = property ? getDescendent("LuauDefineBlock_content", child) : undefined;
       const value: LuauValueShape = !property
         ? FUNCTION
         : block
           ? this.defineShape(script, block)
           : readLuauValueShape(assignmentValues(child), script.text, script.cache);
-      fields.push({ key: script.text.slice(name.from, name.to).trim(), value });
+      fields.push({ key, value });
     }
     return { kind: "table", fields };
   }
@@ -311,7 +339,11 @@ class MemberReader {
     const define = this.enclosingDefine(name);
     const target = define && this.definePlace(script, define);
     if (!target || !sameRoot(target, root)) return null;
-    return { keys: target.keys, value: () => this.defineShape(script, defineMemberContent(define)), define: true };
+    return {
+      keys: target.keys,
+      value: () => this.defineShape(script, defineMemberContent(define)),
+      define: { parent: this.parentPlace(define, target) },
+    };
   }
 
   private assignment(script: Script, name: SyntaxNode, root: Place): PlacedWrite | null {
@@ -339,8 +371,8 @@ class MemberReader {
     return define;
   }
 
-  private collect(place: Place) {
-    const key = JSON.stringify([this.scripts.indexOf(place.script), place.name, place.binding, place.keys]);
+  private collect(place: Place, inherited = false) {
+    const key = JSON.stringify([this.scripts.indexOf(place.script), place.name, place.binding, place.keys, inherited]);
     if (this.read.has(key) || this.read.size >= MAX_PLACES) return;
     this.read.add(key);
     const scripts = place.binding === null ? this.scripts : [place.script];
@@ -349,13 +381,21 @@ class MemberReader {
       for (const { keys: target, value, define } of this.writesTo(script, place)) {
         defined ||= !!define;
         const depth = place.keys.length;
-        if (startsWith(place.keys, target)) this.collectValue(script, value(), place.keys.slice(target.length));
-        else if (startsWith(target, place.keys)) {
+        if (startsWith(place.keys, target)) {
+          const keys = place.keys.slice(target.length);
+          const shape = value();
+          this.assigned ||= !define;
+          this.collectValue(script, shape, keys);
+          const replaced = shape.kind === "table" && shape.fields.some((field) => field.key === keys[0]);
+          if (define?.parent && !replaced) {
+            this.collect({ ...define.parent, keys: [...define.parent.keys, ...keys] }, true);
+          }
+        } else if (startsWith(target, place.keys) && !(inherited && define)) {
           this.collectAssigned(target[depth]!, target.length === depth + 1 && !define ? value : undefined);
         }
       }
     }
-    if (defined) this.collectContext(place);
+    if (defined) this.collectContext(place, inherited);
   }
 
   private collectAssigned(key: string, value: (() => LuauValueShape) | undefined) {
@@ -367,9 +407,9 @@ class MemberReader {
   private collectValue(script: Script, value: LuauValueShape, keys: string[]) {
     if (value.kind === "either") {
       for (const option of value.values) this.collectValue(script, option, keys);
-    } else if (value.kind === "path") {
+    } else if (value.kind === "path" || value.kind === "instance") {
       const place = this.placeOf(script, { ...value.path, keys: [...value.path.keys, ...keys] });
-      if (place) this.collect(place);
+      if (place) this.collect(place, value.kind === "instance");
     } else if (value.kind === "table") {
       for (const field of value.fields) {
         if (keys.length === 0) this.add(field.key, fieldKind(field.value));
@@ -378,9 +418,10 @@ class MemberReader {
     }
   }
 
-  private collectContext({ name, keys }: Place) {
+  private collectContext({ name, keys }: Place, inherited: boolean) {
     const entries = this.context?.[name];
-    for (const root of [entries, entries?.["$default"]]) {
+    const defaults = entries?.["$default"];
+    for (const root of inherited && keys.length === 0 ? [defaults] : [entries, defaults]) {
       let value = root;
       for (const key of keys) value = value != null && typeof value === "object" ? value[key] : undefined;
       if (value == null || typeof value !== "object" || Array.isArray(value)) continue;
@@ -421,7 +462,7 @@ export const getMemberCompletions = (
       textEdit: { range, newText: name },
     });
   }
-  const scenePath =
+  const globalPath =
     site.operator === "." && !reader.receiverIsLocal() ? [site.receiver.name, ...site.receiver.keys].join(".") : undefined;
-  return { items, scenePath };
+  return { items, globalPath, assigned: reader.receiverIsAssigned() };
 };

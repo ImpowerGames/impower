@@ -11,6 +11,7 @@ import {
   AstExprIndexExpr,
   AstExprIndexName,
   AstExprLocal,
+  AstExprSparkdownNew,
   AstExprTable,
   AstExprTypeAssertion,
   AstExprVarargs,
@@ -38,6 +39,7 @@ export interface LuauNamePath {
 export type LuauValueShape =
   | { kind: "table"; fields: { key: string; value: LuauValueShape }[] }
   | { kind: "path"; path: LuauNamePath }
+  | { kind: "instance"; path: LuauNamePath }
   | { kind: "either"; values: LuauValueShape[] }
   | { kind: "function" }
   | { kind: "data" }
@@ -90,6 +92,10 @@ function shapeOf(expr: AstExpr | undefined, offsetOf: OffsetOf): LuauValueShape 
   if (expr instanceof AstExprBinary && (expr.op === BinaryOp.Or || expr.op === BinaryOp.And)) {
     const right = shapeOf(expr.right, offsetOf);
     return expr.op === BinaryOp.And ? right : { kind: "either", values: [shapeOf(expr.left, offsetOf), right] };
+  }
+  if (expr instanceof AstExprSparkdownNew) {
+    const [name, ...keys] = expr.kindName ? [expr.kindName, expr.className] : [expr.className];
+    return { kind: "instance", path: { name: name!, from: offsetOf(expr.classNameLocation), keys } };
   }
   const path = pathOf(expr, offsetOf);
   if (path) return { kind: "path", path };
@@ -146,6 +152,15 @@ export function readLuauValueShape(
   return nodes.length === 0
     ? UNKNOWN
     : shapeOf(readLuauExpression(nodes, documentText, cache).expr, offsetsIn(documentText, cache));
+}
+
+export function readLuauStringKey(
+  nodes: readonly SyntaxNodeLike[],
+  documentText: string,
+  cache?: LuauDocumentCache,
+): string | undefined {
+  const { expr, errors } = readLuauExpression(nodes, documentText, cache);
+  return errors.length === 0 && expr instanceof AstExprConstantString ? stringText(expr) : undefined;
 }
 
 export function readLuauNamePath(text: string, from: number): LuauNamePath | null {
