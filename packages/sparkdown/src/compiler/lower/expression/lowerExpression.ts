@@ -229,12 +229,13 @@ export function placeRefusedValue(
   location: Location,
   errors: readonly LuauSyntaxError[],
   ctx: LowerContext,
-  until = Infinity,
 ): void {
   const written = rangeOf(location, ctx);
+  const continues = (from: number) =>
+    ctx.lineNumber(from) === ctx.lineNumber(written.to) && ctx.read(written.to, from).trim() === "";
   const refused = errors
     .map((error) => rangeOf(error.location, ctx))
-    .filter(({ from }) => from >= written.from && from < until);
+    .filter(({ from }) => from >= written.from && (from <= written.to || continues(from)));
   if (refused.length === 0) return;
   dropValueRanges(value);
   const to = Math.max(written.to, ...refused.map((range) => range.to));

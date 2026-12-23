@@ -132,13 +132,11 @@ export function lowerVariableDefinition(
     reportStartupVarargs("store", stat.values, ctx);
   }
   const expressions = placingValues(ctx, scope !== "local", () =>
-    stat.values.flatMap((value, i) => {
+    stat.values.flatMap((value) => {
       const expr = lowerExpression(value, site.source, ctx);
       if (!expr) return [];
       if (scope !== "local") {
-        const next = stat.values[i + 1];
-        const until = next && offsetAt(next.location.begin, ctx);
-        placeRefusedValue(expr, value.location, site.source.errors, ctx, until);
+        placeRefusedValue(expr, value.location, site.source.errors, ctx);
       }
       return [callsNoMethod(value) ? new SingleValueExpression(expr) : expr];
     }),

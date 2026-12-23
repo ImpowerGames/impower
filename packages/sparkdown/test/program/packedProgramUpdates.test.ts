@@ -158,7 +158,7 @@ describe("an update applied to the previous packed program equals a fresh pack o
     expect(chain.rebuiltOtherwise).toBe(0);
     expect(strayBodyRows).toEqual([]);
     expect(chain.applied).toBe(TRANSACTIONS.length * 2 - COMPILES_WITHOUT_A_PROGRAM.length);
-    expect(chain.applied).toBe(1002);
+    expect(chain.applied).toBe(1004);
   }, 600_000);
 });
 
