@@ -79,6 +79,7 @@ import type {
   ThreadInfo,
   TrackedCall,
   TrackedCallFailure,
+  TrackedCallOptions,
   TrackedText,
   TrackedTextFailure,
   Tracking,
@@ -1100,9 +1101,13 @@ export class StoryVm implements Vm {
     });
   }
 
-  callTracked(name: string, args: readonly Argument[]): TrackedCall | Failed<TrackedCallFailure> {
+  callTracked(
+    name: string,
+    args: readonly Argument[],
+    { trapped = false }: TrackedCallOptions = {},
+  ): TrackedCall | Failed<TrackedCallFailure> {
     return this.operate(() => {
-      const refused = this.refusedCall(name);
+      const refused = this.refusedCall(name, trapped);
       if (refused) {
         return fail(refused);
       }
@@ -1114,7 +1119,7 @@ export class StoryVm implements Vm {
         }
         values.push(value);
       }
-      const evaluated = this.evaluate(name, values, true);
+      const evaluated = this.evaluate(name, values, true, trapped);
       const record = {
         diagnostics: evaluated.diagnostics,
         conditions: evaluated.conditions,
@@ -1479,8 +1484,8 @@ export class StoryVm implements Vm {
     }
   }
 
-  protected refusedCall(name: string): { kind: "unknownFunction" } | { kind: "paused" } | null {
-    if (!this._story.HasFunction(name)) {
+  protected refusedCall(name: string, trapped = false): { kind: "unknownFunction" } | { kind: "paused" } | null {
+    if (!(trapped ? this._story.isFunction(name) : this._story.HasFunction(name))) {
       return { kind: "unknownFunction" };
     }
     return this._story.asyncContinueComplete ? null : { kind: "paused" };
@@ -1490,6 +1495,7 @@ export class StoryVm implements Vm {
     name: string,
     args: InkObject[],
     tracked: boolean,
+    trapped = false,
   ): {
     returned: InkObject[];
     raised: boolean;
@@ -1499,12 +1505,16 @@ export class StoryVm implements Vm {
     counted: VmCounts;
   } {
     const story = this._story;
-    let returned: InkObject[] = [];
+    let returned: InkObject[] | null = [];
     const evaluated = this.evaluateWith(() => {
+      if (trapped) {
+        returned = story.evaluateTrapped(name, args);
+        return;
+      }
       story.EvaluateFunction(name, args);
       returned = story.takeReturned();
     }, tracked);
-    return { returned, ...evaluated };
+    return { ...evaluated, returned: returned ?? [], raised: evaluated.raised || returned === null };
   }
 
   protected evaluateWith(

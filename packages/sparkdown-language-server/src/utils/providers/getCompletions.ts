@@ -59,6 +59,7 @@ import {
 } from "@impower/sparkdown/src/compiler/syntax";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
 import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
+import { type FrontMatterValueAt, frontMatterValueAt } from "./frontMatterValueAt";
 import { addDefineNumberCompletions } from "./defineNumberFormHelp";
 import { type DefineValueReading, inWholeQuotedText, readDefineValue, stringPartAt } from "./defineValueAt";
 import { addDefineVariableCompletions } from "./defineVariableHelp";
@@ -105,6 +106,14 @@ import {
   stylePictureTypingInDefine,
 } from "./styleImageHelp";
 import { getMorphCompletions } from "./getMorphCompletions";
+import {
+  addDeclaredPropertyCompletions,
+  isInDefineMethod,
+  isNamingNewProperty,
+  openMarkCompletions,
+  typedOpenMark,
+} from "./declaredPropertyHelp";
+import { getTypeDescription, isStructContainer, structPropertyCompletion } from "./structPropertyCompletion";
 import {
   ALTERNATOR_KEYWORDS,
   alternatorKeywordDocumentation,
@@ -1271,25 +1280,6 @@ const addRunCompletions = (
   }
 };
 
-const getTypeDescription = (v: unknown): string | undefined => {
-  if (
-    v &&
-    typeof v === "object" &&
-    "$type" in v &&
-    v.$type &&
-    typeof v.$type === "string"
-  ) {
-    return v.$type;
-  }
-  if (v && typeof v === "object" && Array.isArray(v)) {
-    return "[]";
-  }
-  if (typeof v === "object") {
-    return "{}";
-  }
-  return "<" + typeof v + ">";
-};
-
 const getTypeKind = (v: unknown): CompletionItemKind | undefined => {
   if (
     v &&
@@ -1347,38 +1337,19 @@ const addStructPropertyNameContextCompletions = (
         const description = getTypeDescription(optionValue);
         if (propName && Number.isNaN(Number(propName))) {
           if (!propName.startsWith("$") && !exclude?.includes(propName)) {
-            const isArray = Array.isArray(optionValue);
-            const isMap =
-              optionValue &&
-              typeof optionValue === "object" &&
-              !("$type" in optionValue) &&
-              !("$name" in optionValue);
-            if (modifier !== "optional" || isArray || isMap) {
+            const holdsFields = isStructContainer(optionValue);
+            if (modifier !== "optional" || holdsFields) {
               const container =
-                isArray ||
-                isMap ||
+                holdsFields ||
                 modifier === "schema" ||
                 modifier === "random" ||
                 modifier === "description";
-              const restOfEntry = /^[^;}]*/.exec(textAfterCursor)![0].trim();
-              const braced = container && !restOfEntry;
-              const insertSuffix = restOfEntry
-                ? ""
-                : braced
-                  ? " { $0 }"
-                  : valueAssignmentSeparator;
-              const completion: CompletionItem = {
-                label: propName,
-                insertText: propName + insertSuffix,
-                kind: CompletionItemKind.Property,
-                insertTextMode: InsertTextMode.asIs,
-                command: braced
-                  ? undefined
-                  : Command.create("suggest", "editor.action.triggerSuggest"),
-              };
-              if (braced) {
-                completion.insertTextFormat = InsertTextFormat.Snippet;
-              }
+              const completion = structPropertyCompletion(
+                propName,
+                container,
+                textAfterCursor,
+                valueAssignmentSeparator,
+              );
               if (includeTypeAsDetail) {
                 completion.labelDetails = { description };
               }
@@ -1765,6 +1736,29 @@ const addStructPropertyValueCompletions = (
       config?.definitions?.optionals?.[type]?.["$optional"],
       modifier,
       path,
+    );
+  }
+};
+
+const addFrontMatterValueCompletions = (
+  completions: Map<string, CompletionItem>,
+  program: SparkProgram | undefined,
+  config: SparkdownCompilerConfig | undefined,
+  value: FrontMatterValueAt,
+  range: Range,
+  context: CompletionContext | undefined,
+) => {
+  const options = new Map<string, CompletionItem>();
+  addConfigValueCompletions(options, program, config, "metadata", "", value.field, "none", "", range, context, new Set(), value.spacing);
+  const descriptions = getProperty<Record<string, string>>(
+    config?.definitions?.descriptions?.["metadata"]?.["$description"],
+    `.${value.field}`,
+  );
+  for (const [option, item] of options) {
+    const description = descriptions?.[option];
+    completions.set(
+      option,
+      description ? { ...item, documentation: { kind: MarkupKind.Markdown, value: description } } : item,
     );
   }
 };
@@ -2458,6 +2452,21 @@ const completionsAt = (
   const prevNode = prevCursor.node as GrammarSyntaxNode<SparkdownNodeName>;
   const nextNode = nextCursor.node as GrammarSyntaxNode<SparkdownNodeName>;
   const prevText = getNodeText(prevNode);
+
+  const frontMatterValue = frontMatterValueAt(leftStack, documentCursorOffset, read);
+  if (frontMatterValue) {
+    addFrontMatterValueCompletions(
+      completions,
+      program,
+      config,
+      frontMatterValue,
+      document.range(frontMatterValue.from, frontMatterValue.to),
+      context,
+    );
+    if (completions.size > 0) {
+      return buildCompletions();
+    }
+  }
 
   if (
     leftStack.some((n) => n.name === "FrontMatter") &&
@@ -3254,6 +3263,23 @@ const completionsAt = (
         return buildCompletions();
       }
     }
+    const inMethod = isInDefineMethod(leftStack);
+    if (keying && !inMethod && isNamingNewProperty(propLineBefore)) {
+      return buildCompletions();
+    }
+    const openMark = keying && !inMethod ? typedOpenMark(entryBefore) : undefined;
+    if (openMark) {
+      const inTable = bodyCursor ? bodyCursor.container.form === "table" : insideDefineTable(tree, documentCursorOffset);
+      if (inTable || stringPartAt(tree, documentCursorOffset)) {
+        return buildCompletions();
+      }
+      const path = bodyCursor ? bodyCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
+      const range = document.range(documentCursorOffset - openMark.length, documentCursorOffset);
+      for (const item of openMarkCompletions(program, config, braceDefine, path, range)) {
+        completions.set(item.label, item);
+      }
+      return buildCompletions();
+    }
     if (
       keying &&
       (!configDefine || bodyCursor) &&
@@ -3278,6 +3304,17 @@ const completionsAt = (
         position,
         [],
       );
+      if (!inMethod) {
+        addDeclaredPropertyCompletions(
+          completions,
+          program,
+          config,
+          braceDefine,
+          blockPath,
+          lineText.slice(position.character),
+          bodyCursor?.container.form !== "table",
+        );
+      }
       const image = bodyCursor && braceDefine.type === "style" ? completions.get("image") : undefined;
       if (image) {
         completions.set("image", { ...image, documentation: DEFINE_STYLE_IMAGE_COMPLETION_DOCUMENTATION });

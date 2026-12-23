@@ -109,8 +109,8 @@ describe("a stream takes its settings from its own props (I-3753)", () => {
       ),
     );
     expect(settingsOf(h)).toEqual([
-      { advance: "auto", pause: 0.6, replace: "run", carry: 2, stack: "bottom", clear: false },
-      { advance: "click", pause: 0.4, replace: undefined, carry: 0, stack: "top", clear: false },
+      { advance: "auto", pause: 0.6, replace: "run", carry: 2, stack: "bottom" },
+      { advance: "click", pause: 0.4, replace: undefined, carry: 0, stack: "top" },
     ]);
   });
 
@@ -137,8 +137,8 @@ ${story(phone(""), "RAFFLES: one\nRAFFLES: two")}`,
     const layouts = phone("#advance=fast #pause=soon #carry=1.5 #replace=never", "#advance={mode} #pause={gap}");
     const h = await load(`store mode = "click"\nstore gap = "1s"\n\n${story(layouts, "RAFFLES: one")}`);
     expect(settingsOf(h)).toEqual([
-      { advance: "click", pause: 0.4, replace: undefined, carry: 0, stack: "top", clear: false },
-      { advance: "click", pause: 0.4, replace: undefined, carry: 0, stack: "top", clear: false },
+      { advance: "click", pause: 0.4, replace: undefined, carry: 0, stack: "top" },
+      { advance: "click", pause: 0.4, replace: undefined, carry: 0, stack: "top" },
     ]);
   });
 
