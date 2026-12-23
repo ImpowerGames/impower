@@ -613,13 +613,14 @@ describe("the Problems panel", () => {
     expect(snackbar.value?.message).toBe("Copied 2 messages.");
 
     const blobs: Blob[] = [];
+    const revokeObjectURL = vi.fn();
     vi.stubGlobal("URL", {
       ...URL,
       createObjectURL: (blob: Blob) => {
         blobs.push(blob);
         return "blob:played";
       },
-      revokeObjectURL: () => {},
+      revokeObjectURL,
     });
     const saved: HTMLAnchorElement[] = [];
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
@@ -627,7 +628,14 @@ describe("the Problems panel", () => {
     ) {
       saved.push(this);
     });
-    await act(async () => action("Save the played messages as a text file").click());
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await act(async () => action("Save the played messages as a text file").click());
+      vi.runAllTimers();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:played");
     expect(saved[0]!.download).toMatch(/^spark-played-all-2\d{3}-.+\.txt$/);
     expect(await readText(blobs[0]!)).toBe(text);
 
@@ -722,6 +730,65 @@ describe("the Problems panel", () => {
       await settle();
       expect(problems.played.value).toHaveLength(100);
       expect(viewport().scrollTop).toBe(bottom);
+    });
+
+    const playedErrorSpan = () => {
+      const row = Array.from(
+        panel()!.querySelectorAll<HTMLElement>('[role="listitem"]'),
+      ).find((item) => item.textContent!.includes("main.sd:6"))!;
+      const top = parseFloat(row.style.top);
+      return { top, bottom: top + parseFloat(row.style.height) };
+    };
+    const expectPlayedErrorInView = () => {
+      const { top, bottom } = playedErrorSpan();
+      expect(top).toBeGreaterThanOrEqual(viewport().scrollTop);
+      expect(bottom).toBeLessThanOrEqual(viewport().scrollTop + 200);
+    };
+    const stopOnError = async () => {
+      problems.record({ uri: MAIN, diagnostics: [diagnostic(3, 2, "over the limit")] });
+      problems.recordPlayed({ severity: "warning", message: "over the limit" });
+      await mountShort();
+      await act(async () => problems.receive(runtimeError("the fuse blew", 1, 5)));
+      await settle();
+      expectPlayedErrorInView();
+    };
+    const recordErrorDiagnostic = () =>
+      act(async () =>
+        problems.record({
+          uri: MAIN,
+          diagnostics: [
+            diagnostic(3, 2, "over the limit"),
+            diagnostic(5, 1, "the fuse blew"),
+          ],
+        }),
+      );
+
+    it("keeps the played error's whole row in view when its own diagnostic arrives above it afterwards", async () => {
+      await stopOnError();
+      const before = playedErrorSpan();
+      await recordErrorDiagnostic();
+      await settle();
+      expect(playedErrorSpan().top).toBeGreaterThan(before.top);
+      expectPlayedErrorInView();
+    });
+
+    it("leaves a writer who scrolled a little where they are when the error's diagnostic arrives", async () => {
+      await stopOnError();
+      const place = viewport().scrollTop - 30;
+      await scrollTo(place);
+      await recordErrorDiagnostic();
+      await settle();
+      expect(viewport().scrollTop).toBe(place);
+    });
+
+    it("leaves the card head a writer pressed in view when the card opens above the played error", async () => {
+      workspaceSettings.setProjectSetting("problemsScriptCardOpen", false);
+      await stopOnError();
+      const place = viewport().scrollTop;
+      await act(async () => head("In the script").click());
+      await settle();
+      expect(stored().problemsScriptCardOpen).toBe(true);
+      expect(viewport().scrollTop).toBe(place);
     });
 
     it("leaves the writer's place alone when the rows change with no new request", async () => {

@@ -176,3 +176,21 @@ describe("a define named only after its kind completes as a named one does (I-40
     expect(bare).not.toContain("NaN");
   });
 });
+
+describe("a body after `override` or `replace` completes as a define's does", () => {
+  test.each(["override", "replace"])("%s offers the fields it has not written yet", (keyword) => {
+    const labels = labelsAt(`define spell.mine {\n}\n\n${keyword} spell.mine {\n  power = 3\n  @1\n}\n`);
+    expect(labels).toEqual(expect.arrayContaining(["steps", "look", "aim"]));
+    expect(labels).not.toContain("power");
+  });
+
+  test("a field's value offers its options", () => {
+    expect(labelsAt("override spell {\n  look = @1\n}\n")).toContain("hero");
+  });
+
+  test("a whole kind takes the number names a named definition takes", () => {
+    expect(labelsAt("override animation {\n  timing { iterations = @1 }\n}\n")).toEqual(
+      expect.arrayContaining(["Infinity", "math.huge"]),
+    );
+  });
+});

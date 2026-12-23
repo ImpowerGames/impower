@@ -239,6 +239,50 @@ describe("VirtualList", () => {
     expect(scroller!.scrollTop).toBe(10 * rowHeight);
   });
 
+  it("keeps the revealed row in view through rows that leave and arrive above it, until the reader scrolls", async () => {
+    const rowHeight = VIRTUAL_LIST_ROW_HEIGHT.default;
+    const viewport = rowHeight * 4;
+    host = document.body.appendChild(document.createElement("div"));
+    let scroller: HTMLDivElement | null = null;
+    Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+      configurable: true,
+      get() {
+        return this === scroller ? viewport : 0;
+      },
+    });
+    const show = (count: number) =>
+      act(async () =>
+        render(
+          <VirtualList
+            items={ITEMS.slice(0, count)}
+            getKey={(item) => item}
+            renderItem={(item) => <span>{item}</span>}
+            revealIndex={count - 1}
+            revealRequest={1}
+            keepRevealedUntilScroll
+            listRef={(element) => {
+              scroller = element;
+            }}
+          />,
+          host!,
+        ),
+      );
+    const endOf = (count: number) => count * rowHeight - viewport;
+    await show(100);
+    expect(scroller!.scrollTop).toBe(endOf(100));
+    await show(120);
+    expect(scroller!.scrollTop).toBe(endOf(120));
+    scroller!.scrollTop = endOf(80);
+    await show(80);
+    await show(90);
+    expect(scroller!.scrollTop).toBe(endOf(90));
+    scroller!.scrollTop = endOf(90) - 20;
+    await show(110);
+    expect(scroller!.scrollTop).toBe(endOf(90) - 20);
+    scroller!.scrollTop = endOf(90);
+    await show(130);
+    expect(scroller!.scrollTop).toBe(endOf(90));
+  });
   it("reveals its row once a list mounted hidden gets a viewport", async () => {
     const rowHeight = VIRTUAL_LIST_ROW_HEIGHT.default;
     host = document.body.appendChild(document.createElement("div"));
