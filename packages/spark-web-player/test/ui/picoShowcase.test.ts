@@ -69,7 +69,7 @@ describe("pico showcase example", () => {
     await h.preview(0);
     await flushMicrotasks(20);
 
-    expect(h.overlay.querySelector(".views")?.getAttribute("style")).toContain(
+    expect(h.overlay.querySelector(".layouts")?.getAttribute("style")).toContain(
       "opacity: 1",
     );
 

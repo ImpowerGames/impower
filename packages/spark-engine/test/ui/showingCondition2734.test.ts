@@ -8,7 +8,7 @@ const SOURCE = `define character.HERO {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 layout hud {
@@ -297,7 +297,7 @@ end
   test("a line cleared through its @hide leaves the mark, with what it holds, when its hide starts", async () => {
     const h = createHarness(
       `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 
 layout main {

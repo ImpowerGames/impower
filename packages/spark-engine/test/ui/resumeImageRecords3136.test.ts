@@ -12,7 +12,7 @@ define image.landscape {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 screen textbox {
@@ -82,7 +82,7 @@ define image.other {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 screen textbox {
@@ -116,7 +116,7 @@ const ASSETS = `define image.landscape {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 layout dialogue in textbox {
@@ -167,7 +167,7 @@ define image.other {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 layout dialogue in textbox {

@@ -15,8 +15,8 @@ import type { Transition } from "./Transition";
 
 export interface UIConfig {
   styles_element_name: string;
-  views_element_name: string;
-  views_initial: string[];
+  layouts_element_name: string;
+  layouts_initial: string[];
   breakpoints: Record<string, number>;
   scale_with_screen_size: boolean;
   reference_resolution: { width: number; height: number };

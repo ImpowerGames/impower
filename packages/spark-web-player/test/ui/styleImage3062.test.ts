@@ -323,7 +323,7 @@ describe("a line whose condition changes a style's `image` (#3062)", () => {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 screen textbox {

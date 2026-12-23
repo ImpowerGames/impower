@@ -13,7 +13,7 @@ import { callInStory } from "../harness/gameUnderTest";
 const PRESENCE = "data-presence";
 
 const NO_BOX = `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 `;
 

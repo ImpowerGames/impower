@@ -210,7 +210,7 @@ const SOURCE = `define character.HERO {
 }
 
 define config.ui {
-  views_initial = { "textbox", "hud" }
+  layouts_initial = { "textbox", "hud" }
 }
 
 layout hud {
@@ -274,7 +274,7 @@ describe("a style under @showing(action) applies in another layout (#2734)", () 
 });
 
 const STYLED = (inline: string, styles: string) => `define config.ui {
-  views_initial = { "overlay", "hud" }
+  layouts_initial = { "overlay", "hud" }
 }
 
 layout overlay {
@@ -303,7 +303,7 @@ end
 describe("a layout and an element named with @ alternates (#2734)", () => {
   test("are marked under their full names", async () => {
     const source = `define config.ui {
-  views_initial = { "menu@pause" }
+  layouts_initial = { "menu@pause" }
 }
 
 layout menu@pause {
@@ -358,7 +358,7 @@ const RETIRING = `define character.HERO {
 }
 
 define config.ui {
-  views_initial = { "box", "notice" }
+  layouts_initial = { "box", "notice" }
 }
 
 layout box {

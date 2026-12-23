@@ -10,7 +10,7 @@ import {
 const PRESENCE = "data-presence";
 
 const SOURCE = `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 
 define image.SPRITE {
@@ -283,7 +283,7 @@ describe("a line that makes an element arrive (#2739)", () => {
 });
 
 const BESIDE = (stream: boolean) => `define config.ui {
-  views_initial = { ${stream ? '"textstream"' : ""} }
+  layouts_initial = { ${stream ? '"textstream"' : ""} }
 }
 
 define image.SPRITE {

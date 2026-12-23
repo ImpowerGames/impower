@@ -32,7 +32,11 @@ export function lowerDivert(
   if (objects.length === 0) {
     const hasTarget = !!getDescendent("DivertTarget", nodeRef.node);
     const hasTunnelMark = !!getDescendent("TunnelMark", nodeRef.node);
-    if (!hasTarget && !hasTunnelMark) {
+    const hasStrayText = !!getDescendent(
+      ["DivertUnknown", "DivertBracketClose", "ArmUnknown"],
+      nodeRef.node,
+    );
+    if (!hasTarget && !hasTunnelMark && !hasStrayText) {
       block.diagnostics = [emptyDivertDiagnostic(nodeRef, ctx)];
     }
   }
