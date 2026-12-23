@@ -397,6 +397,10 @@ export class StoryRunner {
   }
 
   rerunToMenu(): readonly Choice[] {
+    this.noteBeatStart();
+    while (this._host.interpreter.queuedBeats.length > 0) {
+      this._host.interpreter.flush();
+    }
     for (;;) {
       const run = this._vm.run({ tunnelAtBase: this.tunnelAtBase });
       this.reportDiagnostics(run.diagnostics);
@@ -558,13 +562,17 @@ export class StoryRunner {
       return this.showQueued(step, status);
     }
     if (status === "ready") {
-      const { state, queuedBeats } = this._host.interpreter;
-      this._beatStart = {
-        interpreter: structuredClone(state),
-        queued: queuedBeats.length,
-      };
+      this.noteBeatStart();
     }
     return step ? this.stepInstruction(step) : this.runBatch();
+  }
+
+  protected noteBeatStart(): void {
+    const { state, queuedBeats } = this._host.interpreter;
+    this._beatStart = {
+      interpreter: structuredClone(state),
+      queued: queuedBeats.length,
+    };
   }
 
   protected spendStep(): boolean {
