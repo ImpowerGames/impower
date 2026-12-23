@@ -76,7 +76,7 @@ export function lintUnusedGlobalFunctions(
   for (const [name, list] of definitions) {
     if (name.startsWith("_") || builtins.has(name) || program.uncertainNames.has(name)) continue;
     const global = program.globals.get(name);
-    if (global && [...global.reads, ...global.writes].some((reference) => !targets.has(reference.node))) continue;
+    if (global && [...global.reads, ...global.writes].some((reference) => !reference.inType && !targets.has(reference.node))) continue;
     if (list.some(misread) || scripts.some((script) => script.mentionsUnplaced(name))) continue;
     const last = new Map<string, NameRange>();
     for (const { uri, from, to } of list) {
