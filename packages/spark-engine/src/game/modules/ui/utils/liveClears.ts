@@ -27,6 +27,12 @@ export interface PlaceLink {
   call?: ElementNode;
   pass?: string;
   entry?: true;
+  within?: PlaceLink;
+}
+
+interface DrawnKey {
+  key: string;
+  pass: string;
 }
 
 export interface LiveClearReads {
@@ -40,6 +46,9 @@ export interface LiveClearReads {
   trapped<T>(read: () => T): { value: T; failed: boolean };
   tracked<T>(read: () => T): { value: T; deps: { globals: ReadonlySet<string>; tables: ReadonlySet<unknown> } };
   elementPath(el: Element): string | undefined;
+  elements(target: string): Element[];
+  mounted(): boolean;
+  layouts(): readonly OpenLayout[];
 }
 
 export interface CastMarks {
@@ -66,6 +75,18 @@ const NO_ENV: ScopeEnv = Object.freeze({});
 const EVERY_PASS = "";
 
 const NO_PASSES: ClearReading = { on: [], off: [] };
+
+const passesUpTo = (place: PlaceLink | undefined, ends: (link: PlaceLink) => boolean): { passes: string; entry: boolean } => {
+  let passes = "";
+  for (let at = place; at && !ends(at); at = at.outer) {
+    const inner = at.within ? passesUpTo(at.within, ({ call }) => call !== undefined) : undefined;
+    passes = `${inner?.passes ?? ""}${at.pass ?? ""}${passes}`;
+    if (at.entry || inner?.entry) {
+      return { passes, entry: true };
+    }
+  }
+  return { passes, entry: false };
+};
 
 const covers = (name: string, target: string): boolean => {
   const words = name.split(" ");
@@ -115,9 +136,13 @@ export class LiveClears {
   }
 
   loopPasses(node: ForNode, env: ScopeEnv, entries: readonly LoopEntry[]): string[] {
-    return this.places.byPass
+    return this.places.looped
       ? this._items.passes(node, entries, () => this._reads.forEntries(node, env))
       : entries.map(() => EVERY_PASS);
+  }
+
+  slotPlace(outer: PlaceLink | undefined, within: PlaceLink | undefined): PlaceLink | undefined {
+    return this.places.looped ? { outer, within } : outer;
   }
 
   mount(el: Element, node: ElementNode, place: PlaceLink | undefined): void {
@@ -139,21 +164,40 @@ export class LiveClears {
 
   keysOf(el: Element): string[] {
     const path = this._reads.elementPath(el);
-    const live = this.liveKey(el);
-    return [...new Set([path, live].filter((key) => key !== undefined))];
+    const at = this.placeOf(el);
+    return [
+      ...new Set([path, at?.place.key, at && `${at.place.key}${at.passes}`].filter((key) => key !== undefined)),
+    ];
   }
 
-  numberedKeys(target: string, layouts: readonly OpenLayout[]): string[] {
+  refilled(cleared: readonly string[], target: string): string[] {
+    const [name, index] = target.split("#") as [string, string];
+    const keysOf = (of: string): DrawnKey[] =>
+      this._reads
+        .elements(of)
+        .map((el) => ({ key: this._reads.elementPath(el) ?? "", pass: this.placeOf(el)?.passes ?? "" }));
+    const mounted = this._reads.mounted();
+    const drawn = mounted ? keysOf(name) : this.drawnKeys(name);
+    const filled = mounted ? keysOf(target) : drawn.slice(Number(index), Number(index) + 1);
+    const gone = new Set(filled.flatMap(({ key, pass }) => [key, `${key}${pass}`]));
+    const others = drawn
+      .filter(({ key }) => gone.has(key) && cleared.includes(key))
+      .map(({ key, pass }) => `${key}${pass}`);
+    return [...new Set([...cleared, ...others])].filter((key) => !gone.has(key));
+  }
+
+  protected drawnKeys(name: string): DrawnKey[] {
     const { places } = this;
-    const views = ["main", ...layouts.map(({ name }) => name)];
+    const layouts = this._reads.layouts();
+    const views = ["main", ...layouts.map((layout) => layout.name)];
     const drawn = this.trapped(() =>
-      [...new Set(this._reads.catalog().numberedPaths(target, layouts))].flatMap((key, order) =>
+      [...new Set(this._reads.catalog().numberedPaths(name, layouts))].flatMap((key, order) =>
         places.pathsTo(key, views).flatMap((path) =>
           [...this._reads.scopes().showingAt(path)].map(({ pass, turns }) => ({ key, path, turns, pass, order })),
         ),
       ),
-    ).value.sort(inDrawnOrder)[Number(target.split("#")[1])];
-    return drawn ? [drawn.key, `${drawn.key}${places.get(drawn.key)?.byPass ? drawn.pass : EVERY_PASS}`] : [];
+    ).value;
+    return drawn.sort(inDrawnOrder).map(({ key, pass }) => ({ key, pass: places.get(key) ? pass : "" }));
   }
 
   live(el: Element): boolean {
@@ -161,24 +205,23 @@ export class LiveClears {
   }
 
   liveKey(el: Element): string | undefined {
+    const at = this.placeOf(el);
+    return at && `${at.place.key}${at.place.byPass ? at.passes : EVERY_PASS}`;
+  }
+
+  protected placeOf(el: Element): { place: ClearPlace; passes: string } | undefined {
     const mounted = this._mounted.get(el);
     if (!mounted) {
       return undefined;
     }
     const calls: ElementNode[] = [];
-    let passes = "";
-    let inEntry = true;
     for (let at = mounted.place; at; at = at.outer) {
       if (at.call) {
         calls.unshift(at.call);
       }
-      if (inEntry && at.pass) {
-        passes = `${at.pass}${passes}`;
-      }
-      inEntry &&= !at.entry;
     }
     const place = this.places.at(mounted.node, calls);
-    return place && `${place.key}${place.byPass ? passes : EVERY_PASS}`;
+    return place && { place, passes: passesUpTo(mounted.place, () => false).passes };
   }
 
   names(): string[] {
@@ -503,7 +546,7 @@ export class LiveClears {
     }
     let failed = false;
     const orders = [...this.places.all()]
-      .filter(({ byPass }) => byPass)
+      .filter(({ looped }) => looped)
       .map((place) => [
         place.key,
         this._items.walk(() => {

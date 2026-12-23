@@ -645,7 +645,7 @@ export class TemplatedScopes {
       yield* this.frames(path, index + 1, { env, pass: frame.pass, turns: frame.turns, caller: frame }, choice);
     } else if (step.kind === "slot") {
       if (frame.caller) {
-        yield* this.frames(path, index + 1, { ...frame.caller, turns: frame.turns }, choice);
+        yield* this.frames(path, index + 1, { ...frame.caller, pass: frame.pass, turns: frame.turns }, choice);
       }
     } else if (step.kind === "branch") {
       if (choice === "every" || this.branchAt(step.node, frame.env) === step.branch) {

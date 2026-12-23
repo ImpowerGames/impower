@@ -2015,6 +2015,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     trapped: (read) => this.bindings.trapped(read),
     tracked: (read) => this.bindings.tracked(read),
     elementPath: (el) => this.elementPath(el),
+    elements: (target) => this.textElements(target),
+    mounted: () => !this.context?.system?.simulating,
+    layouts: () => this.layoutsReached,
   });
 
   noteQueued(beats: readonly Instructions[]): void {
@@ -6860,6 +6863,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return map;
   }
 
+  protected slotScope(from: ReactiveScope, within: ReactiveScope): ReactiveScope {
+    const labels = within.labels ?? from.labels;
+    const place = this.clears.slotPlace(from.place, within.place);
+    return labels === from.labels && place === from.place ? from : { ...from, labels, place };
+  }
+
   protected mountSlot(
     parent: Element,
     node: SlotNode,
@@ -6880,9 +6889,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       region.content = this.mountChildren(
         parent,
         slot.children,
-        scope.labels && slot.scope.labels !== scope.labels
-          ? { ...slot.scope, labels: scope.labels }
-          : slot.scope,
+        this.slotScope(slot.scope, scope),
         before,
         region,
       );
@@ -9035,17 +9042,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.catalog.layoutHolds(layoutName, elements, outsideCasts);
   }
 
-  protected indexedPlace(
-    target: string,
-    layouts: readonly OpenLayout[] = this._layoutsAfterBeat ?? this._state.layout ?? [],
-  ): string | null | undefined {
-    return this.catalog.indexedPlace(target, layouts);
+  protected get layoutsReached(): readonly OpenLayout[] {
+    return this._layoutsAfterBeat ?? this._state.layout ?? [];
   }
 
-  protected numberedKeys(target: string): string[] {
-    return this.context?.system?.simulating
-      ? this.clears.numberedKeys(target, this._layoutsAfterBeat ?? this._state.layout ?? [])
-      : this.textElements(target).flatMap((el) => this.clears.keysOf(el));
+  protected indexedPlace(
+    target: string,
+    layouts: readonly OpenLayout[] = this.layoutsReached,
+  ): string | null | undefined {
+    return this.catalog.indexedPlace(target, layouts);
   }
 
   savedTargets(): string[] {
@@ -10464,10 +10469,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 ? [numbered]
                 : [...$.catalog.contentPlaces(target).values()].flat(),
           );
-          const keys = new Set(replaces && indexed && numbered === undefined ? $.numberedKeys(target) : []);
-          $._state.pictureCleared = $._state.pictureCleared.filter(
-            (path) => !places.has(path.split("|")[0]) && !keys.has(path),
-          );
+          const cleared = $._state.pictureCleared.filter((path) => !places.has(path.split("|")[0]));
+          $._state.pictureCleared =
+            replaces && indexed && numbered === undefined ? $.clears.refilled(cleared, target) : cleared;
           if ($._state.pictureCleared.length === 0) {
             delete $._state.pictureCleared;
           }

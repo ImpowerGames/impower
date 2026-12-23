@@ -32,6 +32,7 @@ export interface ClearPlace {
   limited: boolean;
   readsScope: boolean;
   byPass: boolean;
+  looped: boolean;
   paths: { path: ViewTreePath; owner: number }[];
 }
 
@@ -130,7 +131,7 @@ export class ClearPlaces {
 
   protected _spots = new Map<ElementNode, ClearSpot[]>();
 
-  protected _byPass?: boolean;
+  protected _looped?: boolean;
 
   protected _pathsIn = new Map<string, ReadonlyMap<string, readonly ViewTreePath[]>>();
 
@@ -147,9 +148,9 @@ export class ClearPlaces {
     return this._all.size > 0;
   }
 
-  get byPass(): boolean {
-    this._byPass ??= [...this._all.values()].some((place) => place.byPass);
-    return this._byPass;
+  get looped(): boolean {
+    this._looped ??= [...this._all.values()].some((place) => place.looped);
+    return this._looped;
   }
 
   all(): Iterable<ClearPlace> {
@@ -267,13 +268,15 @@ export class ClearPlaces {
       limited: limitsLine(node),
       readsScope: readsScope(prop),
       byPass: false,
+      looped: false,
       paths: [],
     };
     this._all.set(key, place);
     place.views.add(view);
     if (!place.paths.some((known) => sameList(known.path, path))) {
       place.paths.push({ path, owner: from });
-      place.byPass ||= place.readsScope && path.slice(from).some((step) => step.kind === "loop" && !step.empty);
+      place.looped ||= path.slice(from).some((step) => step.kind === "loop" && !step.empty);
+      place.byPass = place.readsScope && place.looped;
     }
     const spots = this._spots.get(node) ?? [];
     if (!spots.some((spot) => sameList(spot.calls, calls))) {

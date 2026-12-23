@@ -992,14 +992,15 @@ describe("one element of a `for` loop is filled again (I-3762)", () => {
 
   test.each([
     ["two elements in each pass", "for n in list do\n    photo.a #clear={flag and n == 2} { image }\n    photo.b #clear={flag and n == 1} { image }\n  end", 1, ["sky", "sea", "", "sky", "sky", "sky"]],
-    ["elements of a component's loop and of an `if`", "if flag then\n    photo.a #clear { image }\n  end\n  pair(2)\n  pair(1)", 2, ["", "sky", "sea", "", "sky"]],
-    ["a written mark beside an element that keeps its picture", "if list then\n    photo.a #clear { image }\n  end\n  photo.b { image }", 0, ["sea", "sky"]],
-    ["elements of a component's slot", "twice {\n    photo.a #clear={flag} { image }\n    photo.b { image }\n  }", 2, ["", "sky", "sea", "sky"]],
-  ])("a picture sent to one of %s fills that one", async (_, body, index, drawnThen) => {
+    ["elements of a component's loop and of an `if`", "if not other then\n    photo.a #clear { image }\n  end\n  pair(2)\n  pair(1)", 2, ["", "sky", "sea", "", "sky"]],
+    ["elements of a component's slot", "twice {\n    photo.a #clear={flag} { image }\n    photo.b { image }\n  }", 1, ["", "sea", "", "sky"]],
+    ["elements a component's loop repeats from a slot", "twice {\n    photo.a #clear={flag} { image }\n    photo.b { image }\n  }", 2, ["", "sky", "sea", "sky"]],
+    ["elements in a loop whose values are all the same", "for n in list do\n    photo.a #clear={flag} { image }\n  end\n  photo.b { image }", 1, ["", "sea", "", "sky"]],
+  ])("a picture sent to one of %s fills no other", async (_, body, index, drawnThen) => {
     const source = story(
       `component pair(emptied) {
   for n in { 1, 2 } do
-    photo.c #clear={n == emptied} { image }
+    photo.c #clear={flag and n == emptied} { image }
   end
 }
 component twice() {
@@ -1012,10 +1013,11 @@ view stage_ui {
   dialogue #clear { text }
 }
 `,
-      `[[show photo sky]]\nMIA: One.\nMIA: Two.\n[[show photo#${index} sea]]\nMIA: Three.\nMIA: Four.`,
+      `[[show photo sky]]\nMIA: One.\nMIA: Two.\nflag = false\n[[show photo#${index} sea]]\nMIA: Three.\nMIA: Four.`,
     );
-    const { play } = await everyWay(source, "Three.", "Four.", drawn("photo"));
+    const { play, after } = await everyWay(source, "Three.", "Four.", drawn("photo"));
     expect(play).toEqual({ photo: drawnThen });
+    expect(after).toEqual(play);
   });
 
   test("an emptied element stays empty when a line that only animates brings back the others", async () => {
