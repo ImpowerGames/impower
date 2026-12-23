@@ -692,7 +692,6 @@ end
       "price-width = 9",
       "not price",
       "return 9",
-      "@hover = 9",
       "#price",
       "price..care",
     ]) {
@@ -705,6 +704,9 @@ end
       expect(oneLine, member).toEqual(readOf(`override ware {\n  ${member}\n}`));
       expect(oneLine.reports.join(), member).not.toContain("the top level holds declarations only");
     }
+    expect(errorsOf(compile(`${LAMP}\noverride ware { @hover = 9 }\n`)).map(([, message]) => message)).toEqual([
+      expect.stringContaining("Expected a field here"),
+    ]);
     expect((clean(`${LAMP}\noverride ware.lamp { store price = 9 }\n`).context as Tables)["ware"]!["lamp"].price).toBe(9);
   });
 

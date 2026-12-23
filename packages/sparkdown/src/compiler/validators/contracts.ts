@@ -85,6 +85,7 @@ export interface ScriptFacts {
   uri: string;
   builtinNames: Pick<ReadonlySet<string>, "has">;
   builtinTypes: Pick<ReadonlySet<string>, "has">;
+  loweredTypes?: Pick<ReadonlySet<string>, "has">;
   luauCache?: LuauDocumentCache;
 }
 
