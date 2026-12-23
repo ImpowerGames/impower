@@ -1761,8 +1761,8 @@ repository:
     match: ({{SPARKLE_STRAY_SLASH}})
 
   LuauStructInvalidHeader:
-    # lookaround: the colon ends a header only before the end of its entry (a line end, `;`, a brace, `,`, a comment or a `//`), which the lookahead reads and leaves for LuauStructBlockSeparator, LuauComment, LuauSparkleStraySlash and the braces; a colon inside a line's text (`text "a:b"`) is not a header's.
-    match: ((?:{{STRUCT_BLOCK_QUOTED}}|{{STRUCT_BLOCK_BRACKET}}|{{STRUCT_BLOCK_LONE_BRACKET}}|[^\s{};"\[/]|[/](?![/])|{{STRUCT_BLOCK_WS_IN_TEXT}})+?{{WS}}*)([:])(?={{WS}}*(?:$|[;{},]|{{STRUCT_BLOCK_TEXT_STOP}}))
+    # lookaround: the colon ends a header only before the end of its entry (a line end, `;`, a brace, `,`, a comment, or a `//` after whitespace), which the lookahead reads and leaves for LuauStructBlockSeparator, LuauComment, LuauSparkleStraySlash and the braces; a colon inside a line's text (`text "a:b"`) or a URL (`#src=https://a.b`) is not a header's.
+    match: ((?:{{STRUCT_BLOCK_QUOTED}}|{{STRUCT_BLOCK_BRACKET}}|{{STRUCT_BLOCK_LONE_BRACKET}}|[^\s{};"\[/]|[/](?![/])|{{STRUCT_BLOCK_WS_IN_TEXT}})+?{{WS}}*)([:])(?={{WS}}*(?:$|[;{},]|{{LUAU_COMMENT_START}})|{{WS}}+[/][/])
     captures:
       2:
         patterns:

@@ -97,6 +97,20 @@ describe("a `//` no interface body reads", () => {
   });
 });
 
+test.each([
+  ["a URL", "image #src=https://example.com/a.png", "https://example.com/a.png"],
+  ["a URL before another part", "image #src=https://example.com/a.png .wide", "https://example.com/a.png"],
+  ["a URL with no scheme", "image #src=//example.com/a.png", "//example.com/a.png"],
+  ["a URL that ends in its `//`", "image #src=https:// .wide", "https://"],
+  ["a path", "image #src=a//b.png", "a//b.png"],
+])("a `//` in %s is text of an attribute's unquoted value", (_, line, value) => {
+  const source = `view hud {\n  ${line}\n  text "Bye"\n}\n`;
+  expect(compiled(source).reports).toEqual([]);
+  const [image, text] = tree(source);
+  expect(image.props.src.value).toBe(value);
+  expect(text.tag).toBe("text");
+});
+
 test("a `//` in an expression of an interface body is floor division", () => {
   const source =
     'view hud {\n  if n // 2 > 1 then\n    row #child_gap={n // 2} {\n      text "Half {n // 2}"\n    }\n  end\n}\n';
