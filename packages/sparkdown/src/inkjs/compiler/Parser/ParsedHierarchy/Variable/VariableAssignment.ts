@@ -332,7 +332,7 @@ export class VariableAssignment extends ParsedObject {
         variableReference &&
         !variableReference.isConstantReference &&
         !variableReference.readsVarargs &&
-        !variableReference.NamesTopLevelFunction(context)
+        !variableReference.NamesFunction(context)
       ) {
         this.Error(
           "A variable must be initialized to a number, string, boolean, constant, or divert target.",
