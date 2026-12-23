@@ -516,7 +516,7 @@ exports[`a checkpoint saved during a simulated route > displays the layout, port
   font-weight: 400;
   color: var(--theme-color-slate80);
 }
-spark-web-player #game .views {
+spark-web-player #game .layouts {
   isolation: isolate;
   font-size: 24px;
   & :where([data-ui-handler]) {
@@ -831,28 +831,28 @@ spark-web-player #game .stage {
 spark-web-player #game .screentextbox {
   z-index: -1;
 }
-spark-web-player #game .viewdialogue {
+spark-web-player #game .layoutdialogue {
   position: static;
 }
-spark-web-player #game .viewaction {
+spark-web-player #game .layoutaction {
   position: static;
 }
-spark-web-player #game .viewtitle {
+spark-web-player #game .layouttitle {
   position: static;
 }
-spark-web-player #game .viewheading {
+spark-web-player #game .layoutheading {
   position: static;
 }
-spark-web-player #game .viewtransitional {
+spark-web-player #game .layouttransitional {
   position: static;
 }
-spark-web-player #game .viewchoices {
+spark-web-player #game .layoutchoices {
   z-index: -1;
 }
-spark-web-player #game .viewtextbox {
+spark-web-player #game .layouttextbox {
   z-index: -1;
 }
-spark-web-player #game .viewtextstream {
+spark-web-player #game .layouttextstream {
   z-index: -1;
 }
 spark-web-player #game .backdrop {
@@ -2080,7 +2080,6 @@ spark-web-player #game .progress {
   display: inline-block;
   appearance: none;
   overflow: hidden;
-  border-width: 0px;
   &::-webkit-progress-bar {
     background-color: transparent;
   }
@@ -2106,6 +2105,7 @@ spark-web-player #game .progress {
   accent-color: var(--theme-color-sky40);
   color: var(--theme-color-sky40);
   border-style: none;
+  border-width: 0px;
 }
 spark-web-player #game .progressfill {
   height: 100%;
@@ -3430,7 +3430,7 @@ The line being previewed.",
                               "tag": "div",
                             },
                           ],
-                          "class": "viewdialogue",
+                          "class": "layoutdialogue",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3455,7 +3455,7 @@ The line being previewed.",
                               "tag": "div",
                             },
                           ],
-                          "class": "viewaction",
+                          "class": "layoutaction",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3480,7 +3480,7 @@ The line being previewed.",
                               "tag": "div",
                             },
                           ],
-                          "class": "viewtitle",
+                          "class": "layouttitle",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3505,7 +3505,7 @@ The line being previewed.",
                               "tag": "div",
                             },
                           ],
-                          "class": "viewheading",
+                          "class": "layoutheading",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3530,7 +3530,7 @@ The line being previewed.",
                               "tag": "div",
                             },
                           ],
-                          "class": "viewtransitional",
+                          "class": "layouttransitional",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3716,7 +3716,7 @@ The line being previewed.",
                   "tag": "div",
                 },
               ],
-              "class": "viewchoices",
+              "class": "layoutchoices",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
@@ -3736,12 +3736,12 @@ The line being previewed.",
                   "tag": "div",
                 },
               ],
-              "class": "viewtextstream",
+              "class": "layouttextstream",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
           ],
-          "class": "views",
+          "class": "layouts",
           "style": "position: absolute; inset: 0px; opacity: 1;",
           "tag": "div",
         },

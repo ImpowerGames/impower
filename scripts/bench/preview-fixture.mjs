@@ -146,7 +146,7 @@ const keyframes = (group, from, middle) =>
 
 const DEFINITIONS = [
   "define config.ui {",
-  '  views_initial = { "textbox", "hud" }',
+  '  layouts_initial = { "textbox", "hud" }',
   "}",
   "",
   "define morph.blink {",

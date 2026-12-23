@@ -332,7 +332,7 @@ describe("a structural word is a name outside its shape (#984)", () => {
   });
 
   test.for(["queue -- note", "shuffle cycle --[[ note ]]"])("a block-form head %j with a comment after it still opens its block", (head, context) => {
-    const source = `function f()\n  ${head}\n    | print(1)\n    | print(2)\n  end\n  return 3\nend\nscene start\n  Value {f()}.\nend\n`;
+    const source = `function f()\n  ${head}\n    | display(1)\n    | display(2)\n  end\n  return 3\nend\nscene start\n  Value {f()}.\nend\n`;
     expect(run(source, context)).toMatchObject({ errors: [], output: expect.stringMatching(/^Value [12]3\.\n$/) });
     expect(stripAnsi(dumpTree(source))).toMatch(/─ LuauSequentialAlternatorLineStart \[/);
     expect(stripAnsi(dumpTree(source))).toMatch(/─ LuauAlternatorArms \[/);
