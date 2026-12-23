@@ -11,6 +11,10 @@ import { StorePropertyAssignment } from "../../../inkjs/compiler/Parser/ParsedHi
 import { StringExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
+import { BinaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/BinaryExpression";
+import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
+import { TernaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/TernaryExpression";
+import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import {
   AstExprFunction,
@@ -20,6 +24,7 @@ import {
   AstStatFunction,
   AstStatLocalFunction,
 } from "../../typecheck/luau/Ast";
+import { ERROR_NAME } from "../../typecheck/bridge/readLuauAst";
 import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
 import { recordCaptureRead, recordRebind } from "../expression/bindings";
@@ -79,6 +84,8 @@ export function lowerLuauFunctionDefinition(
   ) {
     return lowerNestedNamedFunction(func, node, identifier, ctx, ctx.hoistedKnots, true);
   }
+
+  if (stat instanceof AstStatLocalFunction && stat.name.name === ERROR_NAME) return {};
 
   const args = functionArguments(func);
   const { hoisted, body, nested, close } = lowerFunctionBody(func, node, ctx);
@@ -207,8 +214,39 @@ function lowerPropertyTargetFunctionDefinition(
     userArity,
     rootCaptureSlots(rootReads, upvals, ctx),
   );
+  if (isCutShort(name, func)) {
+    return name.expr instanceof AstExprGlobal
+      ? defineUnlessHeld(name.expr.name, closureValue)
+      : {};
+  }
   const keyExpr = new StringExpression([new Text(name.index)]);
-  const definition = new StorePropertyAssignment(baseExpr, keyExpr, closureValue);
+  return defineMember(baseExpr, keyExpr, closureValue);
+}
+
+function isCutShort(name: AstExprIndexName, func: AstExprFunction): boolean {
+  if (name.index === ERROR_NAME) return true;
+  const nameOnLaterLine = name.indexLocation.begin.line > name.opPosition.line;
+  return nameOnLaterLine && !func.argLocation;
+}
+
+function defineMember(base: Expression, key: Expression, value: Expression): CompiledBlock {
+  const definition = new StorePropertyAssignment(base, key, value);
   definition.definesFunction = true;
   return wrapInWeave([definition]);
+}
+
+function defineUnlessHeld(name: string, value: Expression): CompiledBlock {
+  const held = () => {
+    const reference = new VariableReference([new Identifier(name)]);
+    reference.mayBeUndefined = true;
+    return reference;
+  };
+  return defineMember(
+    new VariableReference([new Identifier("_G")]),
+    new StringExpression([new Text(name)]),
+    new TernaryExpression([
+      { condition: new BinaryExpression(held(), new NullExpression(), "=="), value },
+      { condition: null, value: held() },
+    ]),
+  );
 }
