@@ -94,9 +94,10 @@ import {
   type DeclarationScopes,
 } from "../annotations/getDeclarationScopes";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";
-import { addPropPlace, getPropValueCompletions } from "./addPropHelp";
+import { addPropPlace, getPropValueCompletions, innermostElement } from "./addPropHelp";
 import { getFromValueCompletions, viewWords } from "./fromPropHelp";
 import { getViewPropCompletions } from "./clearPropHelp";
+import { getSparkleEventCompletions, sparkleAttributeTypingAt } from "./sparkleAttributeHelp";
 import { getSynthFieldCompletions, insideDefineTable } from "./synthFieldHelp";
 import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
 import {
@@ -2432,7 +2433,7 @@ const completionsAt = (
   }
   const fromValues = getFromValueCompletions(
     propPlace,
-    () => viewWords(program?.sparkle, leftStack, read, propLineBefore),
+    () => viewWords(program?.sparkle, leftStack, read, read(innermostElement(leftStack)?.from ?? documentCursorOffset, documentCursorOffset)),
     propLineBefore,
     propLineAfter,
     documentCursorOffset,
@@ -2444,17 +2445,15 @@ const completionsAt = (
     }
     return buildCompletions();
   }
-  const viewProps = getViewPropCompletions(
-    leftStack,
-    propLineBefore,
-    propLineAfter,
-    documentCursorOffset,
-    (from, to) => document.range(from, to),
-    propPlace,
-  );
-  if (viewProps.length > 0) {
-    for (const prop of viewProps) {
-      completions.set(prop.label, prop);
+  const attributeTyping = sparkleAttributeTypingAt(tree, propLineBefore, propLineAfter, documentCursorOffset);
+  if (attributeTyping) {
+    const attributeRange = (from: number, to: number) => document.range(from, to);
+    const attributes =
+      attributeTyping.sigil === "@"
+        ? getSparkleEventCompletions(attributeTyping, attributeRange)
+        : getViewPropCompletions(attributeTyping, attributeRange, propPlace);
+    for (const attribute of attributes) {
+      completions.set(attribute.label, attribute);
     }
     return buildCompletions();
   }

@@ -193,7 +193,10 @@ export const readImageElementContent = (
 
 const SPARKLE_HOSTS = new Set(["LuauView", "LuauComponent", "LuauScreen"]);
 
-const continuedElement = (continuation: SyntaxNode, owners: ContinuationOwners): SyntaxNode | null => {
+export const continuedElement = (
+  continuation: SyntaxNode,
+  owners: ContinuationOwners = new Map(),
+): SyntaxNode | null => {
   let host = continuation.parent;
   while (host && !SPARKLE_HOSTS.has(host.name)) host = host.parent;
   const body = host ? childNamed(host, `${host.name}_content`) : null;

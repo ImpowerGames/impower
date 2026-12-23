@@ -29,12 +29,12 @@ export const viewWords = (
   sparkle: SparkProgram["sparkle"] | undefined,
   stack: readonly { name: string; from: number; to: number }[],
   read: (from: number, to: number) => string,
-  lineBeforeCursor: string,
+  elementText: string,
 ): string[] => {
   const body = stack.find((node) => STREAM_BODIES.has(node.name));
   const head = body ? BODY_HEAD.exec(read(body.from, Math.min(body.to, body.from + 200))) : undefined;
   const root = head ? sparkle?.[BODY_KINDS[head[1] as keyof typeof BODY_KINDS]]?.[head[2]!] : undefined;
-  const ownHead = ELEMENT_HEAD.exec(lineBeforeCursor)?.[1] ?? "";
+  const ownHead = ELEMENT_HEAD.exec(elementText)?.[1] ?? "";
   const ownWords = ownHead.split(".").filter((word) => word !== "template").join(".");
   const isOwn = (node: ElementNode, template: boolean) =>
     template && [node.tag, ...node.classes].filter((word) => word !== "template").join(".") === ownWords;
