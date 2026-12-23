@@ -478,6 +478,15 @@ end
     ["an optional alias", `${F}type U = F<string>\n`, `  local _x: U? = "a"\n`],
     ["an alias of one without parameters", "type function F()\n  return types.number\nend\ntype U = F<>\n", "  local _x: U = 1\n"],
     ["an alias of a builtin type function that cannot be reduced", "type U = keyof<number>\n", `  local _x: U = "a"\n`],
+    ["an alias used with an empty list", `${F}type U = F<string>\n`, `  local _x: U<> = "a"\n`],
+    ["an alias of a builtin used with an empty list", "type U = keyof<number>\n", `  local _x: U<> = "a"\n`],
+    ["an alias with a parameter it does not use", `${F}type U<T> = F<string>\n`, `  local _x: U<number> = "a"\n`],
+    ["a default argument that applies one", `${F}type U<T = F<string>> = T\n`, `  local _x: U = "a"\n`],
+    [
+      "a nested alias that takes the name of one",
+      `${F}type U = F<string>\n`,
+      `  local function g()\n    type F = U\n    local _x: F = "a"\n  end\n  g()\n`,
+    ],
   ];
 
   describe.each(["strict", "nonstrict"])("in %s mode", (mode) => {
