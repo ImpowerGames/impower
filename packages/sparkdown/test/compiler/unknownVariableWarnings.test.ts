@@ -8,6 +8,8 @@ import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 const URI = "inmemory:///main.sd";
 const STORE_VARARGS =
   "A `store` is set when the story starts, outside any function, where `...` has no values: give each name its own value, or call a function that returns them";
+const DEFINE_VARARGS =
+  "A `define` is set when the story starts, outside any function, where `...` has no values: give the property its own value";
 const LUAU_VARARGS = "Cannot use '...' outside of a vararg function";
 const COMPILE_STOPPED = "The compile stopped at this statement";
 const UNKNOWN = "Cannot find variable named `foo`";
@@ -54,6 +56,10 @@ describe("a `store` set to `...`", () => {
     ["with further names after it", "store a, b = ...\n", "0:13-0:16"],
     ["as the last of its values", "store a, b = 1, ...\n", "0:16-0:19"],
     ["with a type", "function f(...)\n  store a = ... :: number\n  return a\nend\n", "1:12-1:15"],
+    ["in a table", "store a = {...}\n", "0:11-0:14"],
+    ["in parentheses", "store a = (...)\n", "0:11-0:14"],
+    ["after the value it keeps", "store a = 1, ...\n", "0:13-0:16"],
+    ["in a table in a function that takes none", "function f()\n  store a = {...}\n  return a\nend\n", "1:13-1:16"],
     ["as the first of its values", "store a, b = ..., 1\n", "0:13-0:16"],
   ])("%s gives one error on the `...`", (_name, source, range) => {
     expect(reports(source)).toEqual([[range, ERROR, STORE_VARARGS]]);
@@ -78,18 +84,15 @@ describe("a `...` with no values to read", () => {
   test.each<[string, string, string]>([
     ["at the top level", "define character.kit {\n  name = ...\n}\n", "1:9-1:12"],
     ["in a function that takes `...`", "function f(...)\n  define character.kit {\n    name = ...\n  }\nend\n", "2:11-2:14"],
-  ])("a define property set to it %s is an invalid value", (_name, source, range) => {
-    expect(reports(source)).toEqual([
-      [range, ERROR, "Initial value must be a number, string, boolean, or reference"],
-    ]);
+    ["in a table", "define character.kit {\n  name = {...}\n}\n", "1:10-1:13"],
+    ["in a table in a table", "define kit {\n  foo = {a = {b = ...}}\n}\n", "1:18-1:21"],
+  ])("a define property set to it %s gives one error on the `...`", (_name, source, range) => {
+    expect(reports(source)).toEqual([[range, ERROR, DEFINE_VARARGS]]);
   });
 
-  test.each(["store a = {...}\n", "store a = (...)\n", "store a = 1, ...\n"])(
-    "%j reports nothing, as Luau does",
-    (source) => {
-      expect(reports(source)).toEqual([]);
-    },
-  );
+  test("a store holding a function that takes `...` reports nothing", () => {
+    expect(reports("store pack = function(...) return {...} end\n")).toEqual([]);
+  });
 });
 
 describe("an unknown name after `new`", () => {

@@ -6,12 +6,8 @@ import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/E
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import {
   AstExprCall,
-  AstExprInstantiate,
-  AstExprTypeAssertion,
-  AstExprVarargs,
   AstStatLocal,
   AstStatSparkdownStore,
-  type AstExpr,
 } from "../../typecheck/luau/Ast";
 import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import type { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
@@ -25,6 +21,7 @@ import {
 import { offsetAt, rangeOf } from "../luau/luauAst";
 import { rootDeclarationSlot } from "../luau/functionBindings";
 import { publishesConst, reportMissingConstInitializer } from "../luau/publishesConst";
+import { reportStartupVarargs } from "../luau/startupVarargs";
 import { statementSource } from "../weave/debugMetadata";
 import { validateDefineTypeShadow } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
@@ -102,33 +99,6 @@ function lowerMultiTargetDefinition(
   return wrapInWeave(declared);
 }
 
-function withoutTypes(expr: AstExpr): AstExpr {
-  let value = expr;
-  while (
-    value instanceof AstExprTypeAssertion ||
-    value instanceof AstExprInstantiate
-  ) {
-    value = value.expr;
-  }
-  return value;
-}
-
-function reportStoreVarargs(
-  values: readonly AstExpr[],
-  ctx: LowerContext,
-): void {
-  for (const value of values.map(withoutTypes)) {
-    if (!(value instanceof AstExprVarargs)) continue;
-    ctx.diagnostics?.push({
-      message:
-        "A `store` is set when the story starts, outside any function, where `...` has no values: give each name its own value, or call a function that returns them",
-      code: STORE_VARARGS_CODE,
-      severity: ErrorType.Error,
-      source: statementSource(rangeOf(value.location, ctx), ctx),
-    });
-  }
-}
-
 export function lowerVariableDefinition(
   stat: AstStatLocal | AstStatSparkdownStore,
   site: StatementSite,
@@ -157,7 +127,7 @@ export function lowerVariableDefinition(
   }
 
   if (scope === "store") {
-    reportStoreVarargs(stat.values.slice(0, targets.length), ctx);
+    reportStartupVarargs("store", stat.values, ctx, STORE_VARARGS_CODE);
   }
   const expressions = lowerCallArguments(stat.values, site.source, ctx);
   const targetIdentifiers = targets.map((t) => astIdentifier(t, ctx));

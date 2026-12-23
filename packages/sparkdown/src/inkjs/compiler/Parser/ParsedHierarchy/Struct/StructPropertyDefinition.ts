@@ -96,7 +96,10 @@ export class StructPropertyDefinition extends ParsedObject {
       }
       return value;
     }
-    if (expression instanceof VariableReference && !expression.readsVarargs) {
+    if (expression instanceof VariableReference) {
+      if (expression.readsVarargs) {
+        return undefined;
+      }
       if (expression.path === null) {
         return fail("Property reference is invalid.");
       }
