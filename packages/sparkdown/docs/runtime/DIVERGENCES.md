@@ -1,13 +1,13 @@
 # Sparkdown Divergences
 
 Sparkdown is built on two upstreams: **ink** (via the inkjs fork at
-[`src/inkjs/`](src/inkjs/)) supplies the runtime and the screenplay/scripting
+[`src/inkjs/`](../../src/inkjs/)) supplies the runtime and the screenplay/scripting
 layer, and **Luau** supplies the expression / statement / type syntax. This
 document catalogs places where sparkdown intentionally diverges from each
 upstream in ways a user familiar with either language might find surprising.
 
 Items that aren't differences but rather _missing-but-planned_ features live in
-[`src/compiler/lower/DEFERRED.md`](src/compiler/lower/DEFERRED.md) instead.
+[`DEFERRED.md`](./DEFERRED.md) instead.
 
 Each entry links to the relevant lowerer or grammar rule when possible, so the
 description stays grounded in the actual implementation.
@@ -39,7 +39,7 @@ What the continuation brings replaces what the box shows. A continuation with a 
 
 The break's table carries `pause` and `extend` and writes its newline, so each part is a step of its own: the lines of the first part preview it alone, the lines of the continuation preview the whole box, and a checkpoint or PLAY from a continuation shows the whole box with the earlier text at once and the continuation typed. The interpreter keeps the box it showed in its saved state, and carries a step on in it only when the step's first table is the continuation's.
 
-Every join is decided as the story runs ([`lowerDisplay.ts`](src/compiler/lower/lowerers/lowerDisplay.ts)). The table of a line that ends with `..` carries `glue`, or `extend` before a break, and the table of a line that begins with `..` carries `continues`. `display` leaves a `glue` line's newline waiting, as it does a `choose` caption's, and drops it when a `continues` table follows, so the two tables share a step and the beat takes the first one's routing. When no line offered, `display` warns and takes `continues` off the table. Inside a block body, where both lines are known, the compiler joins them in the body's text. No `Glue` object reaches the compiled program.
+Every join is decided as the story runs ([`lowerDisplay.ts`](../../src/compiler/lower/lowerers/lowerDisplay.ts)). The table of a line that ends with `..` carries `glue`, or `extend` before a break, and the table of a line that begins with `..` carries `continues`. `display` leaves a `glue` line's newline waiting, as it does a `choose` caption's, and drops it when a `continues` table follows, so the two tables share a step and the beat takes the first one's routing. When no line offered, `display` warns and takes `continues` off the table. Inside a block body, where both lines are known, the compiler joins them in the body's text. No `Glue` object reaches the compiled program.
 
 ### Explicit statements: `~` → `&` (top level only)
 
@@ -54,7 +54,7 @@ store x = 5        # equivalent — implicit form, also works at top level
 total = total + 1    # equivalent, in a scene or a branch
 ```
 
-A story line that starts with `name = value` is a reassignment with or without `&` (`LuauSparkdownReassignment`), so `total = total + 1` in a scene changes `total` and shows nothing. An option of an alternator written on its own line is a story line and reads the same way. An option of a set written on one line or glued into a line holds text, so `cycle | n = n + 1 end` shows `n = n + 1`. The declaration form `store x = 5` parses as `LuauSparkdownVariableDefinition` either way, because `LuauSparkdownExplicitStatement` includes a declaration rule ahead of the rest of its content, which is why `& store x = 5` and `store x = 5` are interchangeable. Inside a function body there is no `&` marker: the body is Luau, and a reassignment is written `total = total + 1` (#1374). See [`lowerExplicitStatement.ts`](src/compiler/lower/lowerers/lowerExplicitStatement.ts).
+A story line that starts with `name = value` is a reassignment with or without `&` (`LuauSparkdownReassignment`), so `total = total + 1` in a scene changes `total` and shows nothing. An option of an alternator written on its own line is a story line and reads the same way. An option of a set written on one line or glued into a line holds text, so `cycle | n = n + 1 end` shows `n = n + 1`. The declaration form `store x = 5` parses as `LuauSparkdownVariableDefinition` either way, because `LuauSparkdownExplicitStatement` includes a declaration rule ahead of the rest of its content, which is why `& store x = 5` and `store x = 5` are interchangeable. Inside a function body there is no `&` marker: the body is Luau, and a reassignment is written `total = total + 1` (#1374). See [`lowerExplicitStatement.ts`](../../src/compiler/lower/lowerers/lowerExplicitStatement.ts).
 
 ### Weaves use `choose ... then ... end` blocks, not mark-counting
 
@@ -193,7 +193,7 @@ else
 end
 ```
 
-Lowered by [`lowerSparkdownIfBlock`](src/compiler/lower/lowerers/lowerSparkdownIfBlock.ts).
+Lowered by [`lowerSparkdownIfBlock`](../../src/compiler/lower/lowerers/lowerSparkdownIfBlock.ts).
 Luau's `if x then y else z` expression is a value wherever an expression stands
 (see [below](#an-if-expression-continues-on-a-line-that-begins-its-next-clause)).
 
@@ -221,7 +221,7 @@ on the alternator block instead.
 
 Only the keyword form is exposed in the grammar; the runtime's
 `NativeFunctionCall` opcodes were renamed to match
-([`NativeFunctionCall.ts:42-54`](src/ts-vm/NativeFunctionCall.ts)). Error
+([`nativeFunctions.ts`](../../src/program/stdlib/nativeFunctions.ts)). Error
 messages mention the operator the user actually wrote. Short-circuit semantics
 for `and` / `or` are honored as in Luau.
 
@@ -235,7 +235,7 @@ below.
 Ink's first-class `LIST` construct (with item arithmetic, list-of-lists, etc.)
 maps onto sparkdown's Luau tables. There is no separate `list` keyword; what
 ink would express as a `LIST` is an `ObjectValue` populated by an
-[`ObjectExpression`](src/inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression.ts).
+[`ObjectExpression`](../../src/inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression.ts).
 Length (`#items`), indexing (`items[k]`), and membership are all implemented;
 list-specific arithmetic (`(a, b) + (c)`) is not.
 
@@ -244,7 +244,7 @@ list-specific arithmetic (`(a, b) + (c)`) is not.
 Sparkdown does not support ink's dedicated membership operators (`?` / `!?`
 and the `has` / `hasnt`).
 Instead use the builtin membership methods (see
-[`MethodDispatch.ts`](src/ts-vm/MethodDispatch.ts)):
+[`MethodDispatch.ts`](../../src/ts-vm/MethodDispatch.ts)):
 
 | ink            | sparkdown                                        |
 | -------------- | ------------------------------------------------ |
@@ -455,12 +455,12 @@ library names rather than ink's `FLOOR` / `CEILING` / etc. conventions:
 | `SEED_RANDOM(s)` | `math.randomseed(s)` |
 
 The single source of truth is the [`STDLIB`
-table](src/ts-vm/StdLib.ts) — a plain `{ namespace: { method: fn } }`
+table](../../src/ts-vm/StdLib.ts) — a plain `{ namespace: { method: fn } }`
 object of JS implementations. At engine init, `NativeFunctionCall` walks
 the table and registers each function under its dotted full name (e.g.
 `"math.floor"`), inferring arity from `fn.length` and registering for
 both int and float operand types. The lowerer's
-[`mapStdLibCallToBuiltin`](src/compiler/lower/luau/luauAst.ts) reads the
+[`mapStdLibCallToBuiltin`](../../src/compiler/lower/luau/luauAst.ts) reads the
 same table via `lookupStdLibBuiltin(receiver, method)`, so adding a new
 function is a one-line change in `StdLib.ts` — the compiler picks it up
 automatically.
@@ -491,19 +491,12 @@ last visited. Same conceptual operation ("turn counter against a
 reference point"), disambiguated by whether a reference point was
 provided. Mirrors `math.log(x)` / `math.log(x, base)` in standard Luau.
 
-`count` is registered as a stdlib namespace
-([`LUAU_STANDARD_LIB_CONSTANTS`](definitions/yaml/sparkdown-luau.language-grammar.yaml)),
-which means it's **reserved as an identifier** — users can't declare a
-variable named `count`. Syntax highlighting tags the name as stdlib at
-the source level so the reserved status is visible.
+`count` is not reserved, so a script may give the name to a value of its own. What `count.turns()` calls then depends on where the name is declared:
 
-The mappings live in `INK_BUILTIN_ALIASES.count` in
-[`StdLib.ts`](src/ts-vm/StdLib.ts). Unlike the `STDLIB` table
-(which holds JS implementations registered with `NativeFunctionCall`),
-these alias entries point at _existing_ ink runtime builtin names —
-`FunctionCall.GenerateIntoContainer` already routes those through
-dedicated `ControlCommand`s, so the alias table just needs to translate
-the source-level name and the runtime path takes over.
+- A `store`, a `const` or a top-level `function` named `count` takes the name in every function and scene, with the warning ``Built-in global 'count' is overwritten here; consider using a local or changing the name``. `count.turns()` calls the `turns` that value holds, and raises `attempt to index number with 'turns'` for a number, or the same for a function. `count.visits(-> target)` and `count.turns(-> target)` still call the builtins.
+- A `local` or a parameter named `count` hides the builtin in its own scope, with no warning, and every `count.` call there reads that value in the same way. Outside that scope `count.turns()` is still the turn counter.
+
+`count.visits` and the one-argument `count.turns` are aliases of ink's `READ_COUNT` and `TURNS_SINCE`. They are listed under `inkAliases` in [`sparkdown.stdlib.yaml`](../../../../definitions/yaml/sparkdown.stdlib.yaml), which `lookupStdLibBuiltin` ([`StdLibSignatures.ts`](../../src/program/stdlib/StdLibSignatures.ts)) reads in its generated form.
 
 ### A malformed type annotation is reported only where its type cannot begin
 
@@ -640,7 +633,7 @@ convenient quotes.
 
 Malformed interpolations follow Luau, and are checked against Luau's own
 parser tests (ported to
-[`InterpolatedStringErrors.test.ts`](test/luau-conformance/InterpolatedStringErrors.test.ts)):
+[`InterpolatedStringErrors.test.ts`](../../test/luau-conformance/InterpolatedStringErrors.test.ts)):
 
 | source | diagnostic |
 | --- | --- |
@@ -662,7 +655,7 @@ nested backtick strings inside an interpolation are legal Luau
 `stringinterp.luau`), so the content patterns must get first refusal before
 the boundary is consulted.
 
-An unfinished backtick string is reported as unfinished, but its scope does not end at its line the way Luau's `BrokenString` does: it runs to the end of the enclosing block, so a `}` on a later line belongs to the string rather than to an enclosing table. Luau's lexer tests for this and for `{{` (sparkdown's function-call shorthand, #223, so never a broken token) are ported to [`LexerConformance.test.ts`](test/luau-conformance/LexerConformance.test.ts) and kept as skipped cases there.
+An unfinished backtick string is reported as unfinished, but its scope does not end at its line the way Luau's `BrokenString` does: it runs to the end of the enclosing block, so a `}` on a later line belongs to the string rather than to an enclosing table. Luau's lexer tests for this and for `{{` (sparkdown's function-call shorthand, #223, so never a broken token) are ported to [`LexerConformance.test.ts`](../../test/luau-conformance/LexerConformance.test.ts) and kept as skipped cases there.
 
 Both diagnostics apply to `"..."` exactly as they do to `` `...` ``: a
 double-quoted string is not a weaker dialect of a backtick one. A string that
@@ -672,7 +665,7 @@ genuinely holds braces — a Lua pattern like `%b{}`, or JSON — uses `'...'` o
 That has a cost worth stating: because Luau never interpolates `"..."`,
 upstream fixtures write brace-containing values with double quotes, and those
 lines now need rewriting to the literal form. They are patched at read time in
-[`upstreamPatches.ts`](test/luau-conformance/upstreamPatches.ts) rather
+[`upstreamPatches.ts`](../../test/luau-conformance/upstreamPatches.ts) rather
 than edited in place, because re-vendoring is an `rm -rf` + fresh copy
 (see `upstream/VENDORING.md`) that would silently discard an in-place edit.
 If that patch list grows beyond a handful of lines, treat it as evidence to
@@ -726,7 +719,7 @@ Active diagnostic coverage lives in
 
 ### Malformed literals and statements are diagnosed in Luau's words
 
-Luau's parser tests for malformed input are ported under [`test/luau-conformance/`](test/luau-conformance/) (`*Errors.test.ts`), one file per area, with every upstream snippet and message quoted verbatim. A case sparkdown does not match is a `describe.skip` whose name states the reason, so the gap is visible in the test report rather than silently absent.
+Luau's parser tests for malformed input are ported under [`test/luau-conformance/`](../../test/luau-conformance/) (`*Errors.test.ts`), one file per area, with every upstream snippet and message quoted verbatim. A case sparkdown does not match is a `describe.skip` whose name states the reason, so the gap is visible in the test report rather than silently absent.
 
 Literal-level diagnostics match Luau's wording exactly:
 
@@ -868,35 +861,18 @@ compiled bytecode or driving the runtime directly.
 
 The JSON wire format distinguishes `7` (int) from `7.0` (float) by emitting
 the latter as the string `"7.0f"` rather than the bare number `7`.
-[`SimpleJson.Writer.WriteFloat`](src/ts-vm/SimpleJson.ts) emits the
+[`SimpleJson.Writer.WriteFloat`](../../src/ts-vm/SimpleJson.ts) emits the
 marker; `JsonSerialisation.JTokenToRuntimeObject` recognizes it (via
 `/^([0-9]+.[0-9]+f)$/`) on the way back in. Without this, `7 / 3.0`'s `2.333…`
 would round-trip as `2`.
 
-**Don't `JSON.stringify` the compiled program** if you want the runtime to
-preserve int-vs-float typing — the marker is already encoded in the object
-form, and re-stringifying mangles it. Use `story.ToJson(writer)` if you need
-a string, or pass the already-parsed object directly into `new
-RuntimeStory(...)`.
+### A story runs from `program.chunks`
 
-### `SparkdownCompiler.compile()` deletes `result.story`
-
-The `Story` object isn't JSON-serializable for the LSP wire format, so it's
-explicitly deleted from the result before return. To get a runnable story,
-use `program.compiled` (a JS object) and hand it straight to the constructor:
-`new RuntimeStory(program.compiled)`. The constructor accepts either a JSON
-string or the parsed object, and the object path is the right one here. See
-[`runtimeTestHarness.ts`](src/runtime-tests/runtimeTestHarness.ts).
+`SparkdownCompiler.compile()` returns a `program` whose `chunks` is what a story runs from: `new ProgramStory(program.chunks)`. See `testStory` in [`engineUnderTest.ts`](../../test/engineUnderTest.ts).
 
 ### Internal whitespace is not collapsed
 
 The inkjs engine was patched to disable whitespace collapsing in the output
 stream — sparkdown treats whitespace (including number of spaces between
 words) as semantically meaningful for typing-pace effects. See
-[`src/inkjs/README.md`](src/inkjs/README.md) for the engine-fork rationale.
-
-### Story exposes `onWriteRuntimeObject`
-
-A callback fired when an `InkObject` is compiled into a runtime object,
-useful for recording the runtime path of a particular script statement (for
-source-map-style debugging).
+[`src/inkjs/README.md`](../../src/inkjs/README.md) for the engine-fork rationale.
