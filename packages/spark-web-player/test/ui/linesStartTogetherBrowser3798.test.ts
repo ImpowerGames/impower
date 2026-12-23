@@ -113,6 +113,8 @@ scene start
 end
 `);
 
+const HELD_MS = 60;
+
 const INDICATOR = `${PEOPLE}
 define style.continuemark {
   (@hide) {
@@ -302,7 +304,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
     ["a line that changes only the words", 1],
   ])("the continue indicator is as it was in every frame until the line's first, and leaves from that frame, for %s", async (_name, skipped) => {
     await inPage(INDICATOR, async (page) => {
-      await call(page, "holdLines", 60);
+      await call(page, "holdLines", HELD_MS);
       for (let i = 0; i < skipped; i += 1) {
         await call(page, "press", [], 1);
         await call(page, "settled");
@@ -312,6 +314,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
       const words = seenOf(moments, ".dialogue").map((all) => all.map(({ text }) => text).join(""));
       const first = words.findIndex((text) => text !== words[0]);
       expect(first).toBeGreaterThan(1);
+      expect(moments[first]!.at, "the line shows with its sound").toBeGreaterThan(HELD_MS);
       const [was, now] = [["Follow me.", "Where to?"], ["Where to?", "This way?"]][skipped]!;
       expect([words[0], words.at(-1)]).toEqual([was!.repeat(words[0]!.length / was!.length), now!.repeat(words[0]!.length / was!.length)]);
       expect(marks[0]!.shown).toBeGreaterThan(0);
