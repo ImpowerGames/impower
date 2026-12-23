@@ -26,7 +26,7 @@ define character.MIA {
   name = "MIA"
 }
 
-view phone {
+layout phone {
   ${body}
 }
 
@@ -66,7 +66,7 @@ describe("a live `#clear` (I-3762)", () => {
     ["inside parentheses", "#clear=(not flag)", [STREAM_CLEAR_IGNORED, CLEAR_VALUE, "Invalid syntax"]],
     ["as a call", "#clear=lower(flag)", [STREAM_CLEAR_IGNORED, CLEAR_VALUE]],
   ])("warns inside a stream's template about a value written %s", (_form, prop, expected) => {
-    const source = `store flag = true\nview phone {\n  stream { template.dialogue ${prop} { text } }\n}\nscene start\n  Hello.\nend\n`;
+    const source = `store flag = true\nlayout phone {\n  stream { template.dialogue ${prop} { text } }\n}\nscene start\n  Hello.\nend\n`;
     expect(diagnosticsOf(source)).toEqual(expected);
   });
 
@@ -77,7 +77,7 @@ describe("a live `#clear` (I-3762)", () => {
     ["a quoted word", '#clear="false"', [CLEAR_VALUE]],
     ["no value before the element's own block", "#clear=", ["Cannot find variable named `text`"]],
   ])("tells an author who writes %s what the prop takes", (_mistake, prop, expected) => {
-    const source = `store flag = true\nview phone {\n  action ${prop} { text }\n}\nscene start\n  Hello.\nend\n`;
+    const source = `store flag = true\nlayout phone {\n  action ${prop} { text }\n}\nscene start\n  Hello.\nend\n`;
     expect(diagnosticsOf(source)).toEqual(expected);
   });
 

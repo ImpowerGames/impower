@@ -1103,7 +1103,7 @@ describe("a beat-only display", () => {
     async ({ find }) => {
       const { a, full } = await twins(ALTERNATING, lineIn(ALTERNATING, find), async (p) => {
         const layouts = () =>
-          [...p.h.overlay.querySelectorAll("[class^='view']:not(.views)")].map((el) => [el.className, (el as any).__sdId]);
+          [...p.h.overlay.querySelectorAll("[class^='layout']:not(.layouts)")].map((el) => [el.className, (el as any).__sdId]);
         const start = { ...after(p), layouts: layouts() };
         await p.edit(find, `Now, ${find}`);
         const edited = { ...after(p), layouts: layouts() };
@@ -1125,8 +1125,8 @@ describe("a beat-only display", () => {
   );
 
   it.each([
-    { change: "narration edited into speech", at: "The rain falls on beat four.", find: "The rain falls", replace: "HERO: The rain falls", from: "Beat four.", mounted: "viewdialogue" },
-    { change: "speech edited into narration", at: "HERO: Beat five.", find: "HERO: Beat five.", replace: "Beat five.", from: undefined, mounted: "viewaction" },
+    { change: "narration edited into speech", at: "The rain falls on beat four.", find: "The rain falls", replace: "HERO: The rain falls", from: "Beat four.", mounted: "layoutdialogue" },
+    { change: "speech edited into narration", at: "HERO: Beat five.", find: "HERO: Beat five.", replace: "Beat five.", from: undefined, mounted: "layoutaction" },
   ])(
     "mounts the layout of $change in place of the other, as a full display does",
     async ({ at, find, replace, from, mounted }) => {
@@ -1191,7 +1191,7 @@ describe("a beat-only display", () => {
     const created = ops(a.edited.sent)
       .filter((m: any) => m?.method === "ui/create")
       .map((m: any) => String(m.params.name));
-    expect(created).toContain("viewaction");
+    expect(created).toContain("layoutaction");
     expect(created.filter((name) => /textbox|choice|dialogue/.test(name))).toEqual([]);
     expect(shows(a.edited.frame, "Go left")).toBe(false);
     expect(shows(a.edited.frame, "The end of the scene.")).toBe(true);
