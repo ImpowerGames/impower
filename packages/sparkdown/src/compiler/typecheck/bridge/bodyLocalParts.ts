@@ -3,7 +3,15 @@ import { FLOWS } from "../../syntax/declarations";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { LUAU_STATEMENTS } from "./LuauUnitNodes";
 import { findAll, findDescendant, type LineIndex } from "./luauLexUtils";
-import { isAlternator, readArmScopes, readStatementScopes, type ScopeEntry } from "./statementScopes";
+import {
+  holdsFunction,
+  isAlternator,
+  readArmScopes,
+  readClosures,
+  readStatementScopes,
+  type ScopeEntry,
+  type StatementScopes,
+} from "./statementScopes";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 
 export interface ParameterName {
@@ -22,7 +30,7 @@ export type Part = PartSpan &
     | { kind: "flow"; parameters: readonly ParameterName[] }
     | { kind: "end" }
     | { kind: "condition" }
-    | { kind: "statement"; entries: readonly ScopeEntry<Part>[] }
+    | ({ kind: "statement" } & Readonly<StatementScopes<Part>>)
   );
 
 export interface PlacedPart {
@@ -93,9 +101,9 @@ class PartReader {
     const span: PartSpan = { node: node.name, length: node.to - node.from };
     if (FLOWS.has(node.name)) return { ...span, kind: "flow", parameters: this.parameters(node) };
     if (node.name === "LuauEndKeyword") return { ...span, kind: "end" };
-    if (!LUAU_STATEMENTS.has(node.name) && !isAlternator(node)) return null;
+    if (!LUAU_STATEMENTS.has(node.name) && !isAlternator(node) && !holdsFunction(node, this.text)) return null;
     const part = this.part(node, before);
-    return part.kind === "statement" && part.entries.length === 0 ? null : part;
+    return part.kind === "statement" && part.entries.length === 0 && part.closureReads.length === 0 ? null : part;
   }
 
   protected part(node: SyntaxNodeLike, before?: PartsAt): Part {
@@ -105,10 +113,15 @@ class PartReader {
     if (isExplicitRuleName(node.name, "LuauUntilCondition")) return { ...span, kind: "condition" };
     const within = before && this.partsWithin(node, before);
     const partOf = (child: SyntaxNodeLike) => this.part(child, within);
-    const entries = isAlternator(node)
-      ? readArmScopes(node, node.from, this.text, partOf)
-      : readStatementScopes(node, this.text, this.index, partOf);
-    return { ...span, kind: "statement", entries };
+    if (LUAU_STATEMENTS.has(node.name)) {
+      return { ...span, kind: "statement", ...readStatementScopes(node, this.text, this.index, partOf) };
+    }
+    return {
+      ...span,
+      kind: "statement",
+      entries: isAlternator(node) ? readArmScopes(node, node.from, this.text, partOf) : [],
+      closureReads: readClosures(node, this.text, this.index),
+    };
   }
 
   protected kept(node: SyntaxNodeLike, before: PartsAt): Part | undefined {

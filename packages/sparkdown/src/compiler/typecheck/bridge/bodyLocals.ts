@@ -3,7 +3,7 @@ import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/prop
 import { topLevelNodes } from "../../syntax/cstTraversal";
 import { readParts, rereadParts, type Part, type PlacedPart } from "./bodyLocalParts";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
-import type { ChooseEntry, ScopeEntry } from "./statementScopes";
+import type { ChooseEntry, ClosureRead, ScopeEntry } from "./statementScopes";
 
 export const LOCAL_BY_NAME = "only";
 
@@ -23,6 +23,7 @@ interface Declaration {
   at: number;
   parameter: boolean;
   place: Place;
+  block: object | null;
   visibleFrom: number;
   to: number;
   throughCondition: boolean;
@@ -32,6 +33,7 @@ interface Declaration {
 
 interface Reach {
   place: Place;
+  block: object | null;
   to: number;
   throughCondition: boolean;
   hidden: readonly Range[];
@@ -43,6 +45,7 @@ const EVERYWHERE = Number.POSITIVE_INFINITY;
 
 const FLOW_REACH: Reach = {
   place: "flow",
+  block: null,
   to: EVERYWHERE,
   throughCondition: false,
   hidden: [],
@@ -54,6 +57,12 @@ interface PlacedDeclaration {
   slot: number;
   flow: number;
   declaration: Declaration;
+  cell?: string;
+}
+
+interface Found {
+  declared: PlacedDeclaration;
+  certain: boolean;
 }
 
 interface Flow {
@@ -111,21 +120,20 @@ export class BodyLocals {
     readonly parts: readonly PlacedPart[],
     before?: BodyLocals,
   ) {
-    this.index = before && sameParts(before.parts, parts) ? before.index : indexOf(parts);
+    if (before && sameParts(before.parts, parts)) {
+      this.index = before.index;
+    } else {
+      this.index = indexOf(parts);
+      this.markCells();
+    }
   }
 
   answer(name: string, at: number): string {
-    const list = this.index.declarations.get(name);
-    if (!list) return "";
-    const around = this.flowsAround(at);
-    let maybe = false;
-    for (let i = list.length - 1; i >= 0; i--) {
-      const declared = list[i]!;
-      if (!this.visibleAt(declared, at, around)) continue;
-      if (at - this.startOf(declared.slot) <= declared.declaration.certainTo) return LOCAL_BY_NAME;
-      maybe = true;
-    }
-    return maybe ? LOCAL_MAYBE : LOCAL_OUT_OF_SCOPE;
+    if (!this.index.declarations.has(name)) return "";
+    const found = this.find(name, at);
+    if (!found) return LOCAL_OUT_OF_SCOPE;
+    if (typeof found === "string") return found;
+    return found.certain ? (found.declared.cell ?? LOCAL_BY_NAME) : LOCAL_BY_NAME;
   }
 
   declarationOf(name: string, at: number): number | null {
@@ -141,7 +149,8 @@ export class BodyLocals {
 
   declared(name: string, at: number): string {
     const list = this.index.declarations.get(name);
-    return list?.some((declared) => this.positionOf(declared) === at) ? LOCAL_BY_NAME : "";
+    const found = list?.find((declared) => this.positionOf(declared) === at);
+    return found ? (found.cell ?? LOCAL_BY_NAME) : "";
   }
 
   flowLocals(flowFrom: number): string[] {
@@ -155,6 +164,34 @@ export class BodyLocals {
       if (declares) names.push(name);
     }
     return names;
+  }
+
+  protected find(name: string, at: number): Found | typeof LOCAL_MAYBE | null {
+    const list = this.index.declarations.get(name)!;
+    const around = this.flowsAround(at);
+    let maybe = false;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const declared = list[i]!;
+      if (!this.visibleAt(declared, at, around)) continue;
+      if (at - this.startOf(declared.slot) <= declared.declaration.certainTo) return { declared, certain: !maybe };
+      maybe = true;
+    }
+    return maybe ? LOCAL_MAYBE : null;
+  }
+
+  protected markCells(): void {
+    const redeclared = redeclaredIn(this.index);
+    if (redeclared.size === 0) return;
+    this.parts.forEach(({ at, part }) => {
+      for (const read of closureReadsOf(part)) {
+        const cells = redeclared.get(read.name);
+        const found = cells && this.find(read.name, at + read.at);
+        if (found && typeof found !== "string" && found.certain) {
+          const cell = cells.get(found.declared);
+          if (cell) found.declared.cell = cell;
+        }
+      }
+    });
   }
 
   protected startOf(slot: number): number {
@@ -235,6 +272,54 @@ function indexOf(parts: readonly PlacedPart[]): LocalsIndex {
   return index;
 }
 
+function redeclaredIn({ declarations, flows }: LocalsIndex): Map<string, Map<PlacedDeclaration, string>> {
+  const redeclared = new Map<string, Map<PlacedDeclaration, string>>();
+  for (const [name, list] of declarations) {
+    if (list.length === 1) continue;
+    const cells = new Map<PlacedDeclaration, string>();
+    const later = new Set<object | number>();
+    for (let i = list.length - 1; i >= 0; i--) {
+      const { flow, declaration } = list[i]!;
+      const scope = declaration.block ?? flow;
+      if (later.has(scope)) cells.set(list[i]!, ordinalWithinScene(list, i, flows));
+      later.add(scope);
+    }
+    if (cells.size > 0) redeclared.set(name, cells);
+  }
+  return redeclared;
+}
+
+function ordinalWithinScene(list: readonly PlacedDeclaration[], at: number, flows: readonly Flow[]): string {
+  const scene = outermost(list[at]!.flow, flows);
+  let ordinal = 1;
+  for (let i = at - 1; i >= 0 && outermost(list[i]!.flow, flows) === scene; i--) ordinal++;
+  return String(ordinal);
+}
+
+function outermost(flow: number, flows: readonly Flow[]): number {
+  let outer = flow;
+  while (outer >= 0 && flows[outer]!.parent >= 0) outer = flows[outer]!.parent;
+  return outer;
+}
+
+const partClosureReads = new WeakMap<Part, readonly ClosureRead[]>();
+
+function closureReadsOf(part: Part): readonly ClosureRead[] {
+  if (part.kind !== "statement") return [];
+  let reads = partClosureReads.get(part);
+  if (!reads) {
+    const within = (entries: readonly ScopeEntry<Part>[]): ClosureRead[] =>
+      entries.flatMap((entry) => {
+        if (entry.kind === "local") return [];
+        if (entry.kind === "statement") return closureReadsOf(entry.part).map(({ name, at }) => ({ name, at: at + entry.at }));
+        return entry.kind === "choose" ? [...entry.bodies.flatMap(within), ...within(entry.gather)] : within(entry.entries);
+      });
+    reads = [...part.closureReads, ...within(part.entries)];
+    partClosureReads.set(part, reads);
+  }
+  return reads;
+}
+
 const partDeclarations = new WeakMap<Part, readonly Declaration[]>();
 
 function declarationsOf(part: Part): readonly Declaration[] {
@@ -256,7 +341,7 @@ function declarationsOf(part: Part): readonly Declaration[] {
 function declare(
   local: { name: string; at: number; visibleFrom: number },
   origin: number,
-  { place, to, throughCondition, hidden, certainTo }: Reach,
+  { place, block, to, throughCondition, hidden, certainTo }: Reach,
   found: Declaration[],
   parameter = false,
 ): void {
@@ -265,6 +350,7 @@ function declare(
     at: origin + local.at,
     parameter,
     place,
+    block,
     visibleFrom: origin + local.visibleFrom,
     to,
     throughCondition,
@@ -297,11 +383,11 @@ function collect(
       case "block": {
         const to = (entry.awaitsCondition ? conditionTo : undefined) ?? origin + entry.to;
         const throughCondition = entry.awaitsCondition && beforeNextSlot;
-        collect(entry.entries, origin, { ...FLOW_REACH, place: "block", to, throughCondition }, found, false);
+        collect(entry.entries, origin, { ...FLOW_REACH, place: "block", block: {}, to, throughCondition }, found, false);
         return;
       }
       case "arms":
-        collect(entry.entries, origin, { ...FLOW_REACH, place: "arm", to: origin + entry.to, certainTo: -1 }, found, false);
+        collect(entry.entries, origin, { ...FLOW_REACH, place: "arm", block: {}, to: origin + entry.to, certainTo: -1 }, found, false);
         return;
       case "choose":
         collectChoose(entry, origin, reach, found);

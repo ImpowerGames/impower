@@ -88,7 +88,7 @@ export function rootSlotName(name: string, answer: string, ctx: LowerContext): s
 }
 
 export function rootDeclarationSlot(name: string, at: number, ctx: LowerContext): string | null {
-  if (ctx.functionScopeStack?.length || ctx.scopeDepth) return null;
+  if (ctx.functionScopeStack?.length) return null;
   return rootSlotName(name, bodyDeclarationAnswer(name, at, ctx), ctx);
 }
 

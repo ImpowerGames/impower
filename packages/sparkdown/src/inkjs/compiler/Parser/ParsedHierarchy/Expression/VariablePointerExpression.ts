@@ -1,6 +1,6 @@
 import { Expression } from "./Expression";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
-import { Op, ROOT_GLOBAL, ROOT_SLOT } from "../../../../../program/ProgramInstructions";
+import { Op, ROOT_GLOBAL } from "../../../../../program/ProgramInstructions";
 import type { RootCapture } from "../../../../../compiler/lower/expression/lowerFunction";
 
 // A parsed expression that, when emitted into a runtime container,
@@ -18,13 +18,6 @@ import type { RootCapture } from "../../../../../compiler/lower/expression/lower
 // container and rely on the runtime to canonicalize it. We give it a
 // dedicated parsed class so the closure-build lowering can use it as
 // an Expression (slottable into `ObjectExpressionEntry.value`).
-//
-// A closure built in the root frame captures, in place of the newest binding
-// of the name (`rootCapture`, `rootCaptureSlots`): for a `local` the root
-// frame's own scope declares more than once, the binding of the declaration
-// in scope where it is written, which that declaration's slot keeps; and for
-// a name that scope declares where none of its declarations is in scope, the
-// global.
 export class VariablePointerExpression extends Expression {
   constructor(
     public readonly variableName: string,
@@ -48,7 +41,7 @@ export class VariablePointerExpression extends Expression {
       return;
     }
     if (capture) {
-      emitter.emit(Op.VarPtr, emitter.variable(capture.slot), 0, ROOT_SLOT);
+      emitter.emit(Op.VarPtr, emitter.variable(capture.slot));
       return;
     }
     emitter.emit(Op.VarPtr, emitter.variable(this.variableName));

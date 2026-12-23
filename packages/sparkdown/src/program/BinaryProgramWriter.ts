@@ -57,7 +57,6 @@ import {
   SET_DECLARE,
   SET_GLOBAL,
   SET_VARARGS,
-  SET_ROOT_SLOTTED,
   TABLE_SPREAD,
   auxOf,
   encodeWord0,
@@ -648,9 +647,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
         Op.SetVar,
         this.variable(param.name),
         0,
-        SET_DECLARE |
-          (param.vararg ? SET_VARARGS : 0) |
-          (param.rootSlot ? SET_ROOT_SLOTTED : 0),
+        SET_DECLARE | (param.vararg ? SET_VARARGS : 0),
       );
     }
     for (const param of params) {
