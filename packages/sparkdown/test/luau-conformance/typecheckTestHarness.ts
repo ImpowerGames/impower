@@ -562,9 +562,9 @@ function toLuauDiagnostic(error: LuauTypeError): LuauDiagnostic {
     endColumn: error.location.end.column,
     message: errorToString(error),
     code: error.data.kind,
-    data: errorFields(error),
+    data: upstreamFields(error),
     fields: (options) => {
-      const fields = errorFields(error);
+      const fields = upstreamFields(error);
       for (const [name, printing] of Object.entries(options)) {
         const value = (error.data as unknown as Record<string, unknown>)[name];
         if (value && typeof value === "object" && "ty" in value) {
@@ -580,6 +580,11 @@ function toLuauDiagnostic(error: LuauTypeError): LuauDiagnostic {
       return fields;
     },
   };
+}
+
+function upstreamFields(error: LuauTypeError): Record<string, unknown> {
+  const { genericKind, ...fields } = errorFields(error);
+  return genericKind === undefined ? fields : { ...fields, kind: genericKind };
 }
 
 function locationTuple(

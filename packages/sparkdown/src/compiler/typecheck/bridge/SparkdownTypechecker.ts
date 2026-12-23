@@ -4,36 +4,18 @@ import { cloneTypeFun, TypeCloner } from "../luau/Clone";
 import { errorToString, UnknownSymbolContext } from "../luau/Error";
 import { equivalentExports } from "./EquivalentExports";
 import { Frontend } from "../luau/Frontend";
-import { lintComments } from "../luau/Linter";
 import { Location } from "../luau/Location";
 import {
+  checkingUnits,
   checkLuauUnit,
-  documentLine,
-  documentPosition,
-  isLuauFile,
-  luauFileUnit,
-  runFileUnit,
-  sparkdownUnits,
   type LuauUnit,
   type LuauUnitCheck,
 } from "./LuauDocumentChecker";
 import type { LuauDocumentCache } from "./luauDocumentCache";
-import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
+import { DocumentDiagnostics, type TypecheckDiagnostic } from "./unitDiagnostics";
 import { Mode } from "../luau/Module";
 import { Scope } from "../luau/Scope";
-import { follow, persist, TypeArena, TypeFun } from "../luau/Type";
-
-export interface TypecheckDiagnostic {
-  start: { line: number; character: number };
-  end: { line: number; character: number };
-  code: string;
-  message: string;
-  unknownGlobal?: string;
-}
-
-function inDocumentLines(unit: LuauUnit, message: string): string {
-  return withMessageLines(message, (line) => documentLine(unit, line - 1) + 1);
-}
+import { follow, persist, persistPack, TypeArena, TypeFun } from "../luau/Type";
 
 interface CachedUnit {
   check: LuauUnitCheck;
@@ -94,54 +76,40 @@ export class SparkdownTypechecker {
   checkDocument(uri: string, text: string, tree: Tree, mode: Mode, cache?: LuauDocumentCache): TypecheckDiagnostic[] {
     if (!this.programScope) this.beginCompile([]);
     const program = this.programScope!;
-    const diagnostics: TypecheckDiagnostic[] = [];
+    const published = new DocumentDiagnostics();
     const checks: LuauUnitCheck[] = [];
     this.documentChecks.set(uri, checks);
-    const reported = new Set<string>();
     const report = (entry: CachedUnit, unit: LuauUnit) => {
       checks.push(entry.check);
       const parseErrors = new Set(entry.check.sourceModule.parseErrors);
       for (const error of entry.check.errors) {
         if (parseErrors.has(error)) continue;
-        const diagnostic: TypecheckDiagnostic = {
-          start: documentPosition(unit, error.location.begin),
-          end: documentPosition(unit, error.location.end),
-          code: error.data.kind,
-          message: inDocumentLines(unit, errorToString(error)),
-        };
-        const key = `${diagnostic.start.line}:${diagnostic.start.character}-${diagnostic.end.line}:${diagnostic.end.character} ${diagnostic.message}`;
-        if (reported.has(key)) continue;
-        reported.add(key);
-        if (error.data.kind === "UnknownSymbol" && error.data.context === UnknownSymbolContext.Binding) {
-          diagnostic.unknownGlobal = error.data.name;
-        }
-        diagnostics.push(diagnostic);
+        const { data } = error;
+        const unknownGlobal = data.kind === "UnknownSymbol" && data.context === UnknownSymbolContext.Binding ? data.name : undefined;
+        published.add(unit, {
+          ...error.location,
+          code: data.kind,
+          message: errorToString(error),
+          ...(unknownGlobal === undefined ? {} : { unknownGlobal }),
+        });
       }
     };
 
-    const fileUnit = isLuauFile(uri) ? luauFileUnit(text, tree, cache) : runFileUnit(uri, text, tree, cache);
-    if (fileUnit) {
-      const entry = this.checkUnit(uri, fileUnit, mode, program.scope, program.key, false);
-      report(entry, fileUnit);
-      for (const warning of lintComments(entry.check.sourceModule.hotcomments)) {
-        diagnostics.push({
-          start: documentPosition(fileUnit, warning.location.begin),
-          end: documentPosition(fileUnit, warning.location.end),
-          code: "CommentDirective",
-          message: warning.text,
-        });
-      }
-      return diagnostics;
+    const units = checkingUnits(uri, text, tree, cache);
+    if ("file" in units) {
+      const entry = this.checkUnit(uri, units.file, mode, program.scope, program.key, false);
+      report(entry, units.file);
+      published.addCommentDirectives(units.file, entry.check.sourceModule.hotcomments);
+      return published.diagnostics;
     }
 
-    const units = sparkdownUnits(tree, text, cache);
     const prelude = this.checkUnit(uri, units.prelude, mode, program.scope, program.key, true);
     report(prelude, units.prelude);
     const exports = prelude.exports!;
     for (const flow of units.flows) {
       report(this.checkUnit(uri, flow, mode, exports.scope, `prelude ${exports.id}`, false), flow);
     }
-    return diagnostics;
+    return published.diagnostics;
   }
 
   private checkUnit(uri: string, unit: LuauUnit, mode: Mode, environment: Scope, environmentKey: string, isPrelude: boolean): CachedUnit {
@@ -179,6 +147,8 @@ export class SparkdownTypechecker {
     for (const [name, typeFun] of [...moduleScope.exportedTypeBindings, ...moduleScope.privateTypeBindings]) {
       const copy = cloneTypeFun(typeFun, cloner);
       persist(copy.type);
+      for (const { defaultValue } of copy.typeParams) if (defaultValue) persist(defaultValue);
+      for (const { defaultValue } of copy.typePackParams) if (defaultValue) persistPack(defaultValue);
       scope.privateTypeBindings.set(name, copy);
     }
     return scope;
