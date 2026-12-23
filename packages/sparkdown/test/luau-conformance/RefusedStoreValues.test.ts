@@ -132,3 +132,60 @@ describe("an edit that changes whether a store's name is refused", () => {
     expect(play(after, context)).toEqual([expected]);
   });
 });
+
+describe("a store that shares a name with another declaration", () => {
+  const TRIGGER =
+    'function trigger()\n  z = z + 1\n  display({text = "A", continues = true})\n  return 6\nend\n';
+  const STORE = "store b, K = 5, trigger()\n";
+  const HEAD = `store z = 0\n${TRIGGER}`;
+  const TAIL = "\nscene start\n  Value {z} {b}.\nend\n";
+  const kinds: [string, string][] = [
+    ["const", "const K = 9\n"],
+    ["store", "store K = 9\n"],
+    ["function", "function K()\n  return 9\nend\n"],
+    ["scene", "scene K\n  Hi.\nend\n"],
+    ["define", "define K {\n  c = 9\n}\n"],
+  ];
+  const FIRST = 6;
+  const check = (
+    text: string,
+    kind: string,
+    second: number,
+    store: number,
+    context: RecordingContext,
+  ) => {
+    const { program } = compileScript(text);
+    expect(errorsOf(program)).toEqual([
+      [
+        second,
+        `Duplicate identifier \`K\`. A ${kind} named \`K\` already exists on line ${FIRST + 1} of 'main'`,
+      ],
+    ]);
+    expect(
+      warningsOf(program)
+        .filter(([, message]) => message.startsWith("This starting value raised a warning"))
+        .map(([line]) => line),
+    ).toEqual([store]);
+    expect(play(text, context)).toEqual(["Value 1 5.\n"]);
+  };
+
+  it.for(kinds)("after a %s", ([kind, other], context) => {
+    const store = FIRST + other.split("\n").length - 1;
+    check(`${HEAD}${other}${STORE}${TAIL}`, kind, store, store, context);
+  });
+
+  it.for(kinds)("before a %s", ([_, other], context) => {
+    check(`${HEAD}${STORE}${other}${TAIL}`, "store", FIRST + 1, FIRST, context);
+  });
+
+  it("a builtin", (context) => {
+    const text = `${HEAD}store b, character = 5, trigger()\n${TAIL}`;
+    expect(errorsOf(compileScript(text).program)).toEqual([
+      [
+        FIRST,
+        "Duplicate identifier `character`. A builtin define named `character` already exists",
+      ],
+    ]);
+    expect(play(text, context)).toEqual(["Value 1 5.\n"]);
+  });
+});

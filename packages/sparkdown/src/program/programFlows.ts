@@ -365,14 +365,7 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
     });
     const values = [declaration.expression, ...declaration.discarded];
     (current.source.objects as ParsedObject[]).push(...values);
-    const last = current.source.bodies?.at(-1);
-    const bodies = values.some(holdsDivertTarget)
-      ? functionBodiesOf(
-          values,
-          record,
-          last ? last.firstLine + last.span : record.line,
-        )
-      : [];
+    const bodies = bodiesOfValues(values, record, current.source.bodies?.at(-1));
     if (bodies.length > 0) {
       (current.source as { bodies?: BodySource[] }).bodies = [
         ...(current.source.bodies ?? []),
@@ -758,6 +751,15 @@ const functionBodiesOf = (
     return body;
   });
 };
+
+const bodiesOfValues = (
+  values: readonly ParsedObject[],
+  record: StatementRecord,
+  last: BodySource | undefined,
+): BodySource[] =>
+  values.some(holdsDivertTarget)
+    ? functionBodiesOf(values, record, last ? last.firstLine + last.span : record.line)
+    : [];
 
 const holdsDivertTarget = (obj: ParsedObject): boolean => {
   let holds = divertTargetHolders.get(obj);
