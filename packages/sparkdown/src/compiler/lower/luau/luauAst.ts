@@ -182,18 +182,30 @@ export function errorMessage(
   return source.errors[node.messageIndex]?.message;
 }
 
-export function hasSyntaxErrorBetween(
+export function testHasSyntaxError(
   source: LuauSource,
-  begin: Position,
-  end: Position,
+  test: Location,
+  following: Position,
 ): boolean {
   return source.errors.some(
-    ({ location, sparkdown, pastChunkEnd }) =>
+    ({ location, opener, sparkdown, pastChunkEnd }) =>
       !sparkdown &&
       !pastChunkEnd &&
-      location.begin.ge(begin) &&
-      location.begin.le(end),
+      ((location.begin.ge(test.begin) && location.begin.le(following)) ||
+        (!!opener && test.encloses(opener))),
   );
+}
+
+export function nextTokenOnLine(
+  position: Position,
+  ctx: LowerContext,
+): Position | null {
+  const text = documentText(ctx);
+  const from = offsetAt(position, ctx);
+  const token = nextLuauToken(from, text, text.length, ctx.luauCache);
+  if (!token) return null;
+  const at = positionAt(token.from, ctx);
+  return at.line === position.line ? at : null;
 }
 
 export function nodeWithin(

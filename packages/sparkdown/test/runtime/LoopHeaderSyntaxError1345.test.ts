@@ -34,6 +34,9 @@ const errors: [string, string, string][] = [
   ["a while header with an error inside its condition", whileLoop("t and (1 +)"), "Expected identifier when parsing expression, got ')'"],
   ["a while header with an error inside another loop", inFunction("  for i = 1, 2 do\n    while t: do\n      break\n    end\n  end"), METHOD_NAME],
   ["an until condition that ends in an operator", repeatLoop("false or"), NO_UNTIL_EXPRESSION],
+  ["an until condition that writes an equals sign for a comparison", repeatLoop("nil = 1"), "Expected identifier when parsing expression, got '='"],
+  ["an until condition with a bracket left over after it", repeatLoop("nil)"), "Expected identifier when parsing expression, got ')'"],
+  ["an until condition with an unclosed bracket", repeatLoop("(nil"), "Expected ')' (to close '(' at line 9), got 'return'"],
   ["a numeric for header with no limit", inFunction("  for i = 1, do\n    n = i\n  end"), NO_EXPRESSION],
   ["a generic for header that ends in a method colon", inFunction("  for k in t: do\n    n = 1\n  end"), METHOD_NAME],
 ];
@@ -66,9 +69,16 @@ end
   test.for<[string, string]>([
     ["a while loop", whileLoop("n < 9")],
     ["a repeat loop", repeatLoop("n > 9")],
+    ["a repeat loop followed by a statement on its line", repeatLoop("n > 9 t = 1")],
   ])("control: %s with a correct test runs", ([, source], context) => {
     const { story, errorMessages } = makeRuntimeStoryFromSource(source, context);
     expect(errorMessages).toEqual([]);
+    expect(story.ContinueMaximally()).toBe("After looped.\nGoodbye.\n");
+  });
+
+  test("control: a repeat loop with a syntax error on the line after its test still runs", (context) => {
+    const { story, errorMessages } = makeRuntimeStoryFromSource(repeatLoop("n > 9\n  = 1"), context);
+    expect(errorMessages).toContain("Expected identifier when parsing expression, got '='");
     expect(story.ContinueMaximally()).toBe("After looped.\nGoodbye.\n");
   });
 

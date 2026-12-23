@@ -13,7 +13,7 @@ import type { LowerContext } from "../context";
 import { lowerExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
 import { syntheticId } from "../luau/functionBindings";
-import { hasSyntaxErrorBetween } from "../luau/luauAst";
+import { testHasSyntaxError } from "../luau/luauAst";
 import { findLoopDoBlock, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { openBody, recordLoop } from "../memo/statementShape";
 import { statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";
@@ -42,7 +42,7 @@ export function lowerLuauWhileLoop(
   const condExpr = lowerExpression(stat.condition, site.source, ctx);
   if (
     !condExpr ||
-    hasSyntaxErrorBetween(site.source, stat.location.begin, stat.doLocation.begin)
+    testHasSyntaxError(site.source, stat.condition.location, stat.doLocation.begin)
   ) {
     return {};
   }
