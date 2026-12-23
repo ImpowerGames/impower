@@ -23,11 +23,17 @@ import {
   type AstStat,
   type AstType,
 } from "../../typecheck/luau/Ast";
-import { readLuauParameters } from "../../typecheck/bridge/readLuauAst";
+import { ERROR_NAME, readLuauParameters } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { alternatorScopesOf } from "../display/alternators";
 import { documentText, offsetAt } from "./luauAst";
+
+const UNNAMED_BINDING = "_";
+
+export function bindingName(name: string): string {
+  return name === ERROR_NAME ? UNNAMED_BINDING : name;
+}
 
 export function syntheticId(from: number, ctx: LowerContext): string {
   return `${documentTag(ctx.filePath)}$${from}`;

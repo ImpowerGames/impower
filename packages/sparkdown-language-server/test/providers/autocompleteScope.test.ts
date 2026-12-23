@@ -29,7 +29,7 @@ describe("autocomplete · scope and visibility", () => {
     expect(labels).toEqual(expect.arrayContaining(["table", "math", "string"]));
   });
 
-  upstreamCase.bug(BUG.emptySlot, "local_initializer", "the value of a new local offers the globals in scope", () => {
+  upstreamCase("local_initializer", "the value of a new local offers the globals in scope", () => {
     const labels = labelsAt("store gold = 5\nfunction main()\n  local a = @1\nend\n");
     expect(labels).toContain("gold");
   });
@@ -44,7 +44,7 @@ describe("autocomplete · scope and visibility", () => {
     expect(labels).toContain("myLocal");
   });
 
-  upstreamCase.bug(BUG.emptySlot, "user_defined_globals", "a stored global is offered on an empty statement", () => {
+  upstreamCase("user_defined_globals", "a stored global is offered on an empty statement", () => {
     const labels = labelsAt("store myLocal = 4\nfunction main()\n  @1\nend\n");
     expect(labels).toContain("myLocal");
   });
@@ -306,7 +306,7 @@ describe("autocomplete · scope and visibility", () => {
     expect(labels).not.toContain("p1");
   });
 
-  upstreamCase.bug(BUG.emptySlot, "function_parameters","a parameter is offered on an empty line of its function's body", () => {
+  upstreamCase("function_parameters","a parameter is offered on an empty line of its function's body", () => {
     expect(labelsAt("function abc(test)\n\n  @1\nend\n")).toContain("test");
   });
 
@@ -342,7 +342,7 @@ describe("autocomplete · scope and visibility", () => {
     expect(labels).not.toContain("one");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "local_function#2", "a function's name slot before its name offers nothing", () => {
+  upstreamCase("local_function#2", "a function's name slot before its name offers nothing", () => {
     expect(labelsAt("function main()\n  local function @1\nend\n")).toEqual([]);
     expect(labelsAt("function main()\n  local function @1()\nend\n")).toEqual([]);
     expect(labelsAt("function main()\n  local function @1s\nend\n")).toEqual([]);
@@ -359,7 +359,7 @@ describe("autocomplete · scope and visibility", () => {
     expect(labelsAt("function main()\n  local function abc(def, ghi@1)\n  end\nend\n")).toEqual([]);
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "local_function_params", "the position before a local function's name offers nothing", () => {
+  upstreamCase("local_function_params", "the position before a local function's name offers nothing", () => {
     expect(labelsAt("function main()\n  local function @1abc(def)\n  end\nend\n")).toEqual([]);
   });
 
@@ -367,7 +367,7 @@ describe("autocomplete · scope and visibility", () => {
     expect(labelsAt("function main()\n  local function abc(def) @1")).not.toEqual([]);
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "local_function_params", "the end of a local function's header offers something", () => {
+  upstreamCase("local_function_params", "the end of a local function's header offers something", () => {
     expect(labelsAt("function main()\n  local function abc(def)@1")).not.toEqual([]);
     expect(labelsAt("function main()\n  local function abc(def)@1\n  end\nend\n")).not.toEqual([]);
   });
@@ -379,7 +379,7 @@ describe("autocomplete · scope and visibility", () => {
     expect(own).toContain("abc");
   });
 
-  upstreamCase.bug(BUG.emptySlot, "local_function_params", "a blank line in a local function's body offers the function and its parameter", () => {
+  upstreamCase("local_function_params", "a blank line in a local function's body offers the function and its parameter", () => {
     const labels = labelsAt("function main()\n  local function abc(def)\n    @1\n  end\nend\n");
     expect(labels).toContain("abc");
     expect(labels).toContain("def");
@@ -392,12 +392,12 @@ describe("autocomplete · scope and visibility", () => {
     expect(labelsAt("function abc(def, ghi@1)\nend\n")).toEqual([]);
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "global_function_params", "the position before a global function's name offers nothing", () => {
+  upstreamCase("global_function_params", "the position before a global function's name offers nothing", () => {
     expect(labelsAt("function @1abc(def)\n")).toEqual([]);
     expect(labelsAt("function @1abc(def)\nend\n")).toEqual([]);
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "global_function_params", "the end of a global function's header offers something", () => {
+  upstreamCase("global_function_params", "the end of a global function's header offers something", () => {
     expect(labelsAt("function abc(def)@1\n")).not.toEqual([]);
     expect(labelsAt("function abc(def)@1\nend\n")).not.toEqual([]);
   });
@@ -406,7 +406,7 @@ describe("autocomplete · scope and visibility", () => {
     expect(labelsAt("function abc(def)\n  d@1\nend\n")).toContain("def");
   });
 
-  upstreamCase.bug(BUG.emptySlot, "global_function_params", "a blank line in a global function's body offers the function and its parameter", () => {
+  upstreamCase("global_function_params", "a blank line in a global function's body offers the function and its parameter", () => {
     const labels = labelsAt("function abc(def)\n  @1\nend\n");
     expect(labels).toContain("abc");
     expect(labels).toContain("def");
@@ -426,7 +426,7 @@ describe("autocomplete · scope and visibility", () => {
     }
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "function_expr_params", "positions inside and at the end of a function expression's `function` keyword offer nothing", () => {
+  upstreamCase("function_expr_params", "positions inside and at the end of a function expression's `function` keyword offer nothing", () => {
     for (const text of ["function main()\n  abc = function(def) ", "function main()\n  abc = function(def) \n  end\nend\n"]) {
       expect(offering(cursorsWithin(text, "on(", "("))).toEqual([]);
     }
@@ -438,7 +438,7 @@ describe("autocomplete · scope and visibility", () => {
     ).toContain("def");
   });
 
-  upstreamCase.bug(BUG.emptySlot, "function_expr_params", "a blank line in a function expression's body offers its parameter", () => {
+  upstreamCase("function_expr_params", "a blank line in a function expression's body offers its parameter", () => {
     expect(
       labelsAt("function main()\n  abc = function(def)\n    @1\n  end\nend\n"),
     ).toContain("def");
@@ -449,11 +449,11 @@ describe("autocomplete · scope and visibility", () => {
     expect(labels).toContain("total");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "local_initializer#2", "a prefix in a new local's value offers `true`", () => {
+  upstreamCase("local_initializer#2", "a prefix in a new local's value offers `true`", () => {
     expect(labelsAt("function main()\n  local a = t@1\nend\n")).toContain("true");
   });
 
-  upstreamCase.bug(BUG.emptySlot, "local_initializer_2", "a value slot with nothing typed offers the globals", () => {
+  upstreamCase("local_initializer_2", "a value slot with nothing typed offers the globals", () => {
     const labels = labelsAt("store gold = 5\nfunction main()\n  local a=@1\nend\n");
     expect(labels).toContain("gold");
   });
@@ -463,7 +463,7 @@ describe("autocomplete · scope and visibility", () => {
     expect(labelsAt("store name = 1\nfunction main()\n  local function na@1\nend\n")).toEqual([]);
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "no_function_name_suggestions", "an empty local function name offers nothing", () => {
+  upstreamCase("no_function_name_suggestions", "an empty local function name offers nothing", () => {
     expect(labelsAt("store name = 1\nfunction main()\n  local function @1\nend\n")).toEqual([]);
   });
 
@@ -481,7 +481,7 @@ describe("autocomplete · scope and visibility", () => {
     expect(labelsAt("function main()\n  abc, de@1\nend\n")).not.toContain("de");
   });
 
-  upstreamCase.bug(BUG.emptySlot, "recursive_function_global", "a global function is offered on a blank line of its body", () => {
+  upstreamCase("recursive_function_global", "a global function is offered on a blank line of its body", () => {
     expect(labelsAt("function abc()\n@1\nend\n")).toContain("abc");
   });
 
@@ -489,7 +489,7 @@ describe("autocomplete · scope and visibility", () => {
     expect(labelsAt("function abc()\n  a@1\nend\n")).toContain("abc");
   });
 
-  upstreamCase.bug(BUG.emptySlot, "recursive_function_local", "a local function is offered on a blank line of its body", () => {
+  upstreamCase("recursive_function_local", "a local function is offered on a blank line of its body", () => {
     expect(
       labelsAt("function main()\n  local function abc()\n@1\n  end\nend\n"),
     ).toContain("abc");

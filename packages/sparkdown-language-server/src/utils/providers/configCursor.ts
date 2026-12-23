@@ -1,9 +1,11 @@
 import {
   type ConfigDefineCursor,
   type ConfigDefineValueAt,
+  type DefineFields,
   configDefineCursor,
   configDefineKeyAt,
   readConfigDefine,
+  readDefine,
 } from "@impower/sparkdown/src/compiler/lower";
 import type { SyntaxNode, Tree } from "@lezer/common";
 
@@ -21,9 +23,12 @@ export const configCursorAt = (tree: Tree, offset: number, read: Read): ConfigDe
   return null;
 };
 
+export const plainDefineCursorAt = (define: SyntaxNode, offset: number, read: Read): ConfigDefineCursor<DefineFields> | null =>
+  configDefineCursor(readDefine(define, read), offset, read);
+
 const WORD_AFTER = /^[\p{L}\p{N}_@.%-]*/u;
 
-export const textAfterCursor = (cursor: ConfigDefineCursor, offset: number, read: Read): string => {
+export const textAfterCursor = (cursor: ConfigDefineCursor<DefineFields>, offset: number, read: Read): string => {
   const end = cursor.entry ? Math.max(cursor.entry.line.to, offset) : cursor.container.close;
   const text = read(offset, Math.max(end, offset));
   const lineEnd = text.search(/\r?\n/);

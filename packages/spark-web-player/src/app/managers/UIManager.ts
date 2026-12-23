@@ -1482,6 +1482,7 @@ export default class UIManager extends Manager {
   }
 
   protected followEnd(el: HTMLElement) {
+    this._followed.add(el);
     if ((el as any).__sdFollow) {
       return;
     }
@@ -1512,7 +1513,6 @@ export default class UIManager extends Manager {
       },
     };
     (el as any).__sdFollow = follow;
-    this._followed.add(el);
     const atEnd = () =>
       el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_END_SLACK_PX;
     const view = el.ownerDocument.defaultView;
@@ -4699,9 +4699,6 @@ export default class UIManager extends Manager {
           }
           (el as any).__sdAttrs = written;
         }
-        if (el.getAttribute("data-follow") === "end") {
-          this.followEnd(el);
-        }
         (el as any).__sdCreate = sig;
       } else if ((el as any).__sdUpdatedContent && params.content) {
         this.morphs?.releaseWithin(el);
@@ -4710,6 +4707,9 @@ export default class UIManager extends Manager {
       }
       if (params.content) {
         delete (el as any).__sdUpdatedContent;
+      }
+      if (el.getAttribute("data-follow") === "end") {
+        this.followEnd(el);
       }
       const parent = this.getElement(params.parent);
       if (parent) {
