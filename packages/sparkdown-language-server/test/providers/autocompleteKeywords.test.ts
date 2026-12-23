@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { BUG } from "./autocompleteBugs";
 import { labelsAt, upstreamCase } from "./completionHarness";
 
 const indent = (body: string) =>
@@ -16,7 +15,7 @@ describe("autocomplete · keywords and statement starts", () => {
     expect(labelsAt(inMain("@1"))).toContain("local");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "recommend_statement_starting_keywords", "an expression slot does not offer `local`", () => {
+  upstreamCase("recommend_statement_starting_keywords", "an expression slot does not offer `local`", () => {
     expect(labelsAt(inMain("local i = @1"))).not.toContain("local");
   });
 
@@ -32,7 +31,7 @@ describe("autocomplete · keywords and statement starts", () => {
     expect(labels).toContain("continue");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "autocomplete_for_middle_keywords", "a numeric for offers `do` after its bounds and nothing before them", () => {
+  upstreamCase("autocomplete_for_middle_keywords", "a numeric for offers `do` after its bounds and nothing before them", () => {
     for (const header of ["for x @1=", "for x =@1 1", "for x = 1, @12,"]) {
       const labels = labelsAt(openMain(header));
       expect(labels, header).not.toContain("do");
@@ -45,7 +44,7 @@ describe("autocomplete · keywords and statement starts", () => {
     expect(labelsAt(openMain("for x = 1, 2, 5 do      @1"))).toContain("end");
   });
 
-  upstreamCase.bug([BUG.emptySlot, BUG.keywordPosition], "autocomplete_for_middle_keywords", "a numeric for's bounds offer the names in scope and not `do`", () => {
+  upstreamCase("autocomplete_for_middle_keywords", "a numeric for's bounds offer the names in scope and not `do`", () => {
     for (const header of ["for x = @11, @22, @35", "for x = @11, @22", "for x = 1, 2, @35", "for x = 1,@2 2"]) {
       const source = "store Foo = 1\n" + openMain(header);
       for (const at of ["1", "2", "3"].filter((n) => header.includes(`@${n}`))) {
@@ -56,7 +55,7 @@ describe("autocomplete · keywords and statement starts", () => {
     }
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "autocomplete_for_in_middle_keywords", "a generic for offers `in` after its names and `do` after its iterator", () => {
+  upstreamCase("autocomplete_for_in_middle_keywords", "a generic for offers `in` after its names and `do` after its iterator", () => {
     expect(labelsAt(openMain("for @1"))).toEqual([]);
     expect(labelsAt(openMain("for x@1 "))).toEqual([]);
     expect(labelsAt(openMain("for x @1"))).toEqual(["in"]);
@@ -77,13 +76,13 @@ describe("autocomplete · keywords and statement starts", () => {
     expect(labels).not.toContain("in");
   });
 
-  upstreamCase.bug(BUG.keywordPrefix, "autocomplete_for_in_middle_keywords", "a word typed in an open generic for's body offers `end`", () => {
+  upstreamCase("autocomplete_for_in_middle_keywords", "a word typed in an open generic for's body offers `end`", () => {
     const labels = labelsAt(openMain("for x in y do e@1"));
     expect(labels).toContain("end");
     expect(labels).not.toContain("in");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "autocomplete_while_middle_keywords", "a while offers `do`, `and` and `or` after its condition", () => {
+  upstreamCase("autocomplete_while_middle_keywords", "a while offers `do`, `and` and `or` after its condition", () => {
     expect(labelsAt(openMain("while@1"))).not.toContain("do");
     expect(labelsAt(openMain("while true @1")).sort()).toEqual(["and", "do", "or"]);
     expect(labelsAt(openMain("while true d@1")).sort()).toEqual(["and", "do", "or"]);
@@ -93,13 +92,13 @@ describe("autocomplete · keywords and statement starts", () => {
     expect(labelsAt(openMain("while true do  @1"))).toContain("end");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "autocomplete_while_middle_keywords", "a while's condition offers `true` and `false`", () => {
+  upstreamCase("autocomplete_while_middle_keywords", "a while's condition offers `true` and `false`", () => {
     const labels = labelsAt(openMain("while t@1"));
     expect(labels).toEqual(expect.arrayContaining(["true", "false"]));
     expect(labels).not.toContain("do");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "autocomplete_if_middle_keywords", "an if offers `then` after its condition and no branch keywords before it", () => {
+  upstreamCase("autocomplete_if_middle_keywords", "an if offers `then` after its condition and no branch keywords before it", () => {
     const empty = labelsAt(openMain("if   @1"));
     expect(empty).toContain("function");
     expect(empty).not.toContain("then");
@@ -115,11 +114,11 @@ describe("autocomplete · keywords and statement starts", () => {
     expect(labelsAt(openMain("if x t@1")).sort()).toEqual(["and", "or", "then"]);
   });
 
-  upstreamCase.bug(BUG.emptySlot, "autocomplete_if_middle_keywords", "an empty if condition offers the names in scope", () => {
+  upstreamCase("autocomplete_if_middle_keywords", "an empty if condition offers the names in scope", () => {
     expect(labelsAt("store ready = true\n" + openMain("if   @1"))).toContain("ready");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "autocomplete_if_middle_keywords", "a closed if's body offers `else` and `elseif` and neither `then` nor `end`", () => {
+  upstreamCase("autocomplete_if_middle_keywords", "a closed if's body offers `else` and `elseif` and neither `then` nor `end`", () => {
     const labels = labelsAt(inMain("if x then\n  @1\nend"));
     expect(labels).not.toContain("then");
     expect(labels).not.toContain("end");
@@ -128,13 +127,13 @@ describe("autocomplete · keywords and statement starts", () => {
     expect(labels).toContain("function");
   });
 
-  upstreamCase.bug(BUG.keywordPrefix, "autocomplete_if_middle_keywords", "a word typed in an if's body offers `else` and `elseif`", () => {
+  upstreamCase("autocomplete_if_middle_keywords", "a word typed in an if's body offers `else` and `elseif`", () => {
     const labels = labelsAt(inMain("if x then\n  e@1\nend"));
     expect(labels).toContain("else");
     expect(labels).toContain("elseif");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "autocomplete_if_middle_keywords", "a body followed by `elseif` offers no branch keywords", () => {
+  upstreamCase("autocomplete_if_middle_keywords", "a body followed by `elseif` offers no branch keywords", () => {
     const labels = labelsAt(inMain("if x then\n  @1\nelseif x then\nend"));
     expect(labels).not.toContain("then");
     expect(labels).not.toContain("else");
@@ -143,7 +142,7 @@ describe("autocomplete · keywords and statement starts", () => {
     expect(labels).toContain("function");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "autocomplete_if_middle_keywords", "a typed condition offers `true` and `false` and no branch keywords", () => {
+  upstreamCase("autocomplete_if_middle_keywords", "a typed condition offers `true` and `false` and no branch keywords", () => {
     const labels = labelsAt(openMain("if t@1"));
     expect(labels).toEqual(expect.arrayContaining(["true", "false"]));
     expect(labels).not.toContain("then");
@@ -161,16 +160,16 @@ describe("autocomplete · keywords and statement starts", () => {
     expect(labelsAt("repeat\n  u@1")).toContain("until");
   });
 
-  upstreamCase.bug(BUG.emptySlot, "autocomplete_until_in_repeat", "an open repeat's body offers the names in scope", () => {
+  upstreamCase("autocomplete_until_in_repeat", "an open repeat's body offers the names in scope", () => {
     expect(labelsAt("store ready = true\n" + openMain("repeat  @1"))).toContain("ready");
   });
 
-  upstreamCase.bug(BUG.emptySlot, "autocomplete_until_expression", "an until's condition offers the names in scope", () => {
+  upstreamCase("autocomplete_until_expression", "an until's condition offers the names in scope", () => {
     const labels = labelsAt("store ready = true\n" + openMain("repeat\nuntil   @1"));
     expect(labels).toContain("ready");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "local_names", "a new local's name offers only `function`", () => {
+  upstreamCase("local_names", "a new local's name offers only `function`", () => {
     expect(labelsAt(openMain("local ab@1"))).toEqual(["function"]);
     expect(labelsAt(openMain("local ab, cd@1"))).toEqual([]);
   });
@@ -179,7 +178,7 @@ describe("autocomplete · keywords and statement starts", () => {
     expect(labelsAt(openMain("local function f()  @1"))).toContain("end");
   });
 
-  upstreamCase.bug(BUG.keywordPrefix, "autocomplete_end_with_lambda", "a typed `en` in a function expression offers `end`", () => {
+  upstreamCase("autocomplete_end_with_lambda", "a typed `en` in a function expression offers `end`", () => {
     expect(labelsAt(openMain("local a = function() local bar = foo en@1"))).toContain("end");
   });
 
@@ -191,7 +190,7 @@ describe("autocomplete · keywords and statement starts", () => {
     expect(labelsAt("do\n  e@1")).toContain("end");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "stop_at_first_stat_when_recommending_keywords", "a for inside a repeat offers `in` and not `until`", () => {
+  upstreamCase("stop_at_first_stat_when_recommending_keywords", "a for inside a repeat offers `in` and not `until`", () => {
     const labels = labelsAt(openMain("repeat\n  for x @1"));
     expect(labels).toContain("in");
     expect(labels).not.toContain("until");
@@ -202,22 +201,22 @@ describe("autocomplete · keywords and statement starts", () => {
     expect(labels).toEqual(expect.arrayContaining(["do", "function", "until"]));
   });
 
-  upstreamCase.bug(BUG.keywordPrefix, "autocomplete_repeat_middle_keyword", "a word typed in an open repeat's body offers `function` and `until`", () => {
+  upstreamCase("autocomplete_repeat_middle_keyword", "a word typed in an open repeat's body offers `function` and `until`", () => {
     expect(labelsAt(openMain("repeat f f@1"))).toContain("function");
     expect(labelsAt(openMain("repeat\n  u@1"))).toContain("until");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "autocomplete_repeat_middle_keyword", "a repeat already closed by `until` does not offer `until`", () => {
+  upstreamCase("autocomplete_repeat_middle_keyword", "a repeat already closed by `until` does not offer `until`", () => {
     expect(labelsAt(openMain("repeat\n  u@1\nuntil"))).not.toContain("until");
     expect(labelsAt("repeat\n  u@1\nuntil x\n")).not.toContain("until");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "local_function", "a local's name offers `function`, and a second name offers nothing", () => {
+  upstreamCase("local_function", "a local's name offers `function`, and a second name offers nothing", () => {
     expect(labelsAt(openMain("local f@1"))).toEqual(["function"]);
     expect(labelsAt(openMain("local f@1, cd"))).toEqual([]);
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "local_function#2", "a local function's closed header offers `end`", () => {
+  upstreamCase("local_function#2", "a local function's closed header offers `end`", () => {
     expect(labelsAt(openMain("local function f()@1"))).toContain("end");
   });
 
@@ -231,7 +230,7 @@ describe("autocomplete · keywords and statement starts", () => {
     expect(labelsAt(source, { at: "4" })).toContain("repeat");
   });
 
-  upstreamCase.bug(BUG.keywordPrefix, "if_then_else_elseif_completions", "`el` inside an if offers `else` and `elseif` and not a local", () => {
+  upstreamCase("if_then_else_elseif_completions", "`el` inside an if offers `else` and `elseif` and not a local", () => {
     const labels = labelsAt(
       openMain("local elsewhere = false\n\nif true then\n  return 1\nel@1\nend"),
     );
@@ -249,7 +248,7 @@ describe("autocomplete · keywords and statement starts", () => {
     expect(labels).toContain("elsewhere");
   });
 
-  upstreamCase.bug(BUG.keywordPrefix, "if_then_else_elseif_completions", "`el` after a misspelt `elif` offers `else`, `elseif` and the local", () => {
+  upstreamCase("if_then_else_elseif_completions", "`el` after a misspelt `elif` offers `else`, `elseif` and the local", () => {
     const labels = labelsAt(
       openMain('local elsewhere = false\n\nif true then\n  print("1")\nelif true then\n  print("2")\nel@1\nend'),
     );
@@ -258,7 +257,7 @@ describe("autocomplete · keywords and statement starts", () => {
     expect(labels).toContain("elsewhere");
   });
 
-  upstreamCase.bug([BUG.keywordPosition, BUG.ifExpressionParse, BUG.keywordPrefix], "autocomplete_ifelse_expressions", "an if-expression offers `then`, `else` and `elseif` in turn", () => {
+  upstreamCase("autocomplete_ifelse_expressions", "an if-expression offers `then`, `else` and `elseif` in turn", () => {
     const source = openMain(
       [
         "local temp = false",
@@ -338,25 +337,25 @@ describe("autocomplete · keywords and statement starts", () => {
     expect(labelsAt(source, { at: "2" })).toContain("if");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "autocomplete_exclude_break_continue_function_boundary", "a function inside a loop does not offer `break` or `continue`", () => {
+  upstreamCase("autocomplete_exclude_break_continue_function_boundary", "a function inside a loop does not offer `break` or `continue`", () => {
     const labels = labelsAt(openMain("for i = 1, 10 do\n  local function helper()\n    @1\n  end\nend"));
     expect(labels).not.toContain("break");
     expect(labels).not.toContain("continue");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "autocomplete_exclude_break_continue_in_param", "a while's condition does not offer `break` or `continue`", () => {
+  upstreamCase("autocomplete_exclude_break_continue_in_param", "a while's condition does not offer `break` or `continue`", () => {
     const labels = labelsAt(openMain("while @1 do\nend"));
     expect(labels).not.toContain("break");
     expect(labels).not.toContain("continue");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "autocomplete_exclude_break_continue_incomplete_while", "an unfinished while's condition does not offer `break` or `continue`", () => {
+  upstreamCase("autocomplete_exclude_break_continue_incomplete_while", "an unfinished while's condition does not offer `break` or `continue`", () => {
     const labels = labelsAt(openMain("while @1"));
     expect(labels).not.toContain("break");
     expect(labels).not.toContain("continue");
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "autocomplete_exclude_break_continue_incomplete_for", "a for's names and iterator do not offer `break` or `continue`", () => {
+  upstreamCase("autocomplete_exclude_break_continue_incomplete_for", "a for's names and iterator do not offer `break` or `continue`", () => {
     const source = openMain("for @1 in @2 do");
     for (const at of ["1", "2"]) {
       const labels = labelsAt(source, { at });
@@ -365,7 +364,7 @@ describe("autocomplete · keywords and statement starts", () => {
     }
   });
 
-  upstreamCase.bug(BUG.keywordPosition, "autocomplete_exclude_break_continue_expr_func", "a function expression inside a loop does not offer `break` or `continue`", () => {
+  upstreamCase("autocomplete_exclude_break_continue_expr_func", "a function expression inside a loop does not offer `break` or `continue`", () => {
     const labels = labelsAt(openMain("while true do\n  local _ = function ()\n  @1\n  end\nend"));
     expect(labels).not.toContain("break");
     expect(labels).not.toContain("continue");
@@ -391,7 +390,7 @@ describe("autocomplete · keywords and statement starts", () => {
     expect(labels).toContain("continue");
   });
 
-  upstreamCase.bug(BUG.emptySlot, "autocomplete_after_semicolon_should_complete_a_new_statement", "a semicolon starts a new statement", () => {
+  upstreamCase("autocomplete_after_semicolon_should_complete_a_new_statement", "a semicolon starts a new statement", () => {
     const labels = labelsAt(openMain("local data = { x = 1 }\nlocal var = data;@1"));
     expect(labels).toEqual(expect.arrayContaining(["local", "function", "if"]));
   });

@@ -18,7 +18,7 @@ interface Kept {
 const EMPTY: RuleDiagnostics = { diagnostics: [], relations: new Map() };
 
 const sameFacts = (a: ScriptFacts, b: ScriptFacts) =>
-  a.uri === b.uri && a.builtinNames === b.builtinNames && a.builtinTypes === b.builtinTypes;
+  a.uri === b.uri && a.builtinNames === b.builtinNames && a.builtinTypes === b.builtinTypes && a.loweredTypes === b.loweredTypes;
 
 export class ScriptRuleHost {
   protected _kept = new WeakMap<Tree, Kept>();
