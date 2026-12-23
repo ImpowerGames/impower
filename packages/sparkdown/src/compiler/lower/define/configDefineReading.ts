@@ -1,6 +1,7 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { configDefineKind, defineBody, type ConfigDefineKind } from "../../syntax/defineSyntax";
+import { configKindOf } from "../../syntax/amendSyntax";
+import { defineBody, type ConfigDefineKind } from "../../syntax/defineSyntax";
 import {
   AstExprConstantBool,
   AstExprConstantNil,
@@ -71,7 +72,7 @@ export function readConfigDefine(
   read: Read,
 ): ConfigDefineReading | null {
   if (define.name !== "LuauDefine") return null;
-  const kind = configDefineKind(define, read);
+  const kind = configKindOf(define, read);
   if (!kind) return null;
   const { context, readings, tree } = readingsOf(define, read);
   const known = readings.get(define.from);

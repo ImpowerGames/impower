@@ -19,6 +19,7 @@ interface WeakParsedText {
 
 interface CachedPrelude {
   context: Record<string, any>;
+  written: Record<string, any>;
   definitionLayers: DefinitionLayerByName;
   root: ProgramRoot | undefined;
   sparkle: Record<string, any>;
@@ -48,6 +49,7 @@ export function getCompiledPrelude(): CompiledPrelude {
   if (_cachedPrelude) {
     return {
       context: _cachedPrelude.context,
+      written: _cachedPrelude.written,
       definitionLayers: _cachedPrelude.definitionLayers,
       root: _cachedPrelude.root,
       sparkle: _cachedPrelude.sparkle,
@@ -77,6 +79,7 @@ export function getCompiledPrelude(): CompiledPrelude {
   });
   _cachedPrelude = {
     context: program.context ?? {},
+    written: compiler.writtenDefinitions(),
     definitionLayers: projectLayersOf(program.definitionLayers),
     root: program.chunks,
     sparkle: program.sparkle ?? {},
@@ -84,6 +87,7 @@ export function getCompiledPrelude(): CompiledPrelude {
   };
   return {
     context: _cachedPrelude.context,
+    written: _cachedPrelude.written,
     definitionLayers: _cachedPrelude.definitionLayers,
     root: _cachedPrelude.root,
     sparkle: _cachedPrelude.sparkle,

@@ -1,6 +1,7 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { amendModeOf } from "../../syntax/amendSyntax";
 import { defineHeader, defineMemberContent, isDefineMethodCall } from "../../syntax/defineSyntax";
 import { mergeShapes } from "../../syntax/definitionShapes";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
@@ -101,11 +102,12 @@ export function definitionLayerOf(
   const written = (node: SyntaxNodeLike | null | undefined) => (node ? ctx.read(node.from, node.to).trim() : "");
   const kind = written(getDescendent("LuauDefineKindName", header));
   const name = written(getDescendent("LuauDefineName", header));
-  const parent = kind && written(getDescendent("LuauDefineParentName", header));
+  const amends = amendModeOf(define, (from, to) => ctx.read(from, to)) !== undefined;
+  const parent = !amends && kind && written(getDescendent("LuauDefineParentName", header));
   if (!name) return undefined;
   const level = reading ?? readDefine(define, (from, to) => ctx.read(from, to));
   const methods = reading ? [] : methodNames(define, ctx);
-  const fields = levelShape(kind || name, [], level, kind ? undefined : "own");
+  const fields = levelShape(kind || name, [], level, kind || amends ? undefined : "own");
   const shape = mergeShapes(fields, {
     ...(methods.length > 0
       ? { keys: Object.fromEntries(methods.map((method) => [method, { declares: "own" as const }])) }

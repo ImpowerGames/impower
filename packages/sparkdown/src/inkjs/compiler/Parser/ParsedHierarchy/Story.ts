@@ -30,6 +30,7 @@ import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import { ClosestFlowBase } from "./Flow/ClosestFlowBase";
 import { FunctionCall } from "./FunctionCall";
 import { Path } from "./Path";
+import { withAmendments } from "./Variable/AmendmentOrder";
 import { ANY_GLOBAL, StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
 import { VariableAssignment } from "./Variable/VariableAssignment";
 import { DebugMetadata } from "../../../../compiler/diagnostics/DebugMetadata";
@@ -665,6 +666,20 @@ export class Story extends FlowBase {
     return implicitParentNames;
   }
 
+  public amendments: readonly VariableAssignment[] = [];
+  private _declaredAmendments = new Set<VariableAssignment>();
+
+  public DeclareAmendment(amendment: VariableAssignment): void {
+    this._declaredAmendments.add(amendment);
+  }
+
+  public DeclaredGlobals(): Iterable<readonly [string, VariableAssignment]> {
+    return withAmendments(
+      this.variableDeclarations,
+      this.amendments.filter((amendment) => this._declaredAmendments.has(amendment)),
+    );
+  }
+
   /** The story's globals in the order the story declared them (#705): each
    *  struct's runtime definition, and `prepare` called for each global with
    *  an initializer (`ProgramResolver.initialize`). */
@@ -696,7 +711,7 @@ export class Story extends FlowBase {
     initializer: (key: string, value: VariableAssignment) => void,
   ): void {
     // Global variables are those that are local to the story and marked as global
-    for (const [key, value] of this.variableDeclarations) {
+    for (const [key, value] of this.DeclaredGlobals()) {
       // Implicit parents are declaration-only (lazily minted by a
       // child's `__def` at runtime), as are the builtin markers of an
       // unseeded compile (DeclareBuiltinGlobals) — nothing to initialize

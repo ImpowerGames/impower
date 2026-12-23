@@ -33,6 +33,7 @@ import {
 } from "./streamElementHelp";
 import { getBuiltinElementHover } from "./builtinElementHelp";
 import { getAlternatorKeywordHover } from "./alternatorKeywordHelp";
+import { getAmendHover } from "./amendTargetHelp";
 import { getDefineMarkHover } from "./declaredPropertyHelp";
 import { getAddPropHover } from "./addPropHelp";
 import { getStreamPropHover } from "./streamPropHelp";
@@ -522,6 +523,10 @@ export const getHover = async (
     const defineMarkHover = getDefineMarkHover(document, tree, position);
     if (defineMarkHover) {
       return defineMarkHover;
+    }
+    const amendHover = getAmendHover(document, tree, position, program);
+    if (amendHover) {
+      return amendHover;
     }
     const layoutControlHover = getLayoutControlHover(document, tree, position);
     if (layoutControlHover) {

@@ -38,6 +38,7 @@ import {
   projectLuauFiles,
   projectScripts,
 } from "./projectMembership";
+import { AmendedLoweringInputs } from "./amendedElementNames";
 import { resolveFileUsingImpliedExtension } from "./resolveFileUsingImpliedExtension";
 import { ScriptDeclarationIndex } from "./ScriptDeclarationIndex";
 
@@ -364,8 +365,8 @@ export class CompilerWorkspace {
     return this._preludeTextFallback;
   }
 
-  protected blockTextFallback(block: CompiledBlock): string | undefined {
-    const fallbacks = block.context?.["config"]?.["interpreter"]?.["fallbacks"];
+  protected blockTextFallback(context: CompiledBlock["context"]): string | undefined {
+    const fallbacks = context?.["config"]?.["interpreter"]?.["fallbacks"];
     if (fallbacks && typeof fallbacks === "object" && Object.hasOwn(fallbacks, "text")) {
       return typeof fallbacks["text"] === "string" ? fallbacks["text"] : "";
     }
@@ -420,16 +421,23 @@ export class CompilerWorkspace {
     for (const entry of Object.values(this._builtinStructs["layout"] ?? {})) {
       for (const name of structElementNames(entry).named) next.add(name);
     }
+    const amended = new AmendedLoweringInputs(
+      this._config.useBuiltinsPrelude === true ? this._prelude.compiled().sparkle : undefined,
+    );
     for (const scriptUri of new Set(scripts)) {
       if (!this._documents.has(scriptUri)) continue;
       const iter = this._documents.annotations(scriptUri).compilations.iter();
       while (iter.value) {
         this.collectBlockLayoutElementNames(iter.value.type, next);
-        const fallback = this.blockTextFallback(iter.value.type);
+        const fallback = this.blockTextFallback(iter.value.type.context);
         if (fallback !== undefined) nextFallback = fallback;
+        amended.declare(iter.value.type.sparkle);
+        amended.amend(iter.value.type.amendment);
         iter.next();
       }
     }
+    amended.addElementNames(next);
+    nextFallback = amended.textFallback(nextFallback, (context) => this.blockTextFallback(context));
     for (const uri of this._layoutElementNamesByUri.keys()) {
       if (!this._documents.has(uri)) {
         this._layoutElementNamesByUri.delete(uri);
@@ -850,6 +858,7 @@ export class CompilerWorkspace {
         ? this._prelude.compiled().context
         : this._builtinStructs,
       cloneSeed: !!this._config.useBuiltinsPrelude,
+      written: this._config.useBuiltinsPrelude ? () => this._prelude.compiled().written : undefined,
       files: this.projectFilesOf(uri),
       definitions,
       bindings: program.defineBindings,

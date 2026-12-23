@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { amendModeOf } from "../../syntax/amendSyntax";
 import { findChildByName } from "../../syntax/cstTraversal";
 import type { CompiledBlock } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
@@ -39,6 +40,11 @@ function collectFunctionParameterNames(
   walk(node);
   return names;
 }
+
+const sparkleOwnerOf = (node: SyntaxNode, kind: string, name: string, ctx: LowerContext): string => {
+  const mode = amendModeOf(node, (from, to) => ctx.read(from, to));
+  return `${mode ? `${mode}_` : ""}${kind}_${name}`;
+};
 
 function reportTemplateWarnings(root: TemplateRoot, ctx: LowerContext): void {
   const chunkFrom = ctx.chunkFrom ?? 0;
@@ -112,7 +118,7 @@ export function lowerLuauUI(
   if (params.length > 0) {
     ctx.sparkleLoopVars = [...(savedLoopVars ?? []), ...params];
   }
-  ctx.sparkleOwner = `${uiType}_${name}`;
+  ctx.sparkleOwner = sparkleOwnerOf(nodeRef.node, uiType, name, ctx);
   const children = buildSparkleBody(contentNode, ctx);
   ctx.sparkleLoopVars = savedLoopVars;
   ctx.sparkleOwner = savedOwner;
@@ -172,7 +178,7 @@ export function lowerLuauScreen(
   };
 
   const savedOwner = ctx.sparkleOwner;
-  ctx.sparkleOwner = `screen_${name}`;
+  ctx.sparkleOwner = sparkleOwnerOf(nodeRef.node, "screen", name, ctx);
   ctx.sparkleInScreen = true;
   const children = buildSparkleBody(contentNode, ctx);
   ctx.sparkleInScreen = undefined;

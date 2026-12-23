@@ -27,6 +27,7 @@ const KEYWORDS_REQUIRING_TRAILING_SPACE = nodeNameSet([
   "LuauConstKeyword",
   "LuauFunctionKeyword",
   "LuauDefineKeyword",
+  "LuauAmendKeyword",
   "LuauAsKeyword",
   "LuauInKeyword",
   "LuauUntilKeyword",

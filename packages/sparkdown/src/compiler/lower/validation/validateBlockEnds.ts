@@ -4,7 +4,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
 import { isOneLineStorySet } from "../../syntax/alternators";
-import { keywordBraceBody } from "../../syntax/braceBlocks";
+import { keywordBraceBody, skippedHeaderToken } from "../../syntax/braceBlocks";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { ownKeywordNode } from "../../syntax/defineSyntax";
 import { nodeNameSet } from "../../syntax/ruleNames";
@@ -272,15 +272,6 @@ const BRACE_HEADERS: Readonly<Partial<Record<SparkdownNodeName, string>>> = {
   LuauComponent: "NAME[(PARAMETERS)] [as PARENT] {",
 };
 
-function skippedBefore(node: SyntaxNode, before: number): SyntaxNode | null {
-  for (let child = node.firstChild; child && child.from < before; child = child.nextSibling) {
-    if (child.type.isError && child.to > child.from) return child;
-    const inner = skippedBefore(child, before);
-    if (inner) return inner;
-  }
-  return null;
-}
-
 function structBodyInBracesMessage(keyword: string): string {
   return `${capitalizedArticle(keyword)} ${keyword} body goes in braces: \`${keyword} NAME { … }\`.`;
 }
@@ -302,7 +293,7 @@ export function validateBlockStructure(
     source: makeSource(headerLine.from, headerLine.to, ctx),
   });
   const braceBody = keywordBraceBody(node);
-  const skipped = skippedBefore(node, Math.min(braceBody?.from ?? headerLine.to, headerLine.to));
+  const skipped = skippedHeaderToken(node, headerLine.to);
   const readable = skipped && lineTextSpan(node.from, skipped.from, ctx);
   if (readable) {
     return [

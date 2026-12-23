@@ -26,6 +26,7 @@ import {
   VariablePointerValue,
   functionText,
 } from "./Value";
+import { inheritDefaults } from "../compiler/syntax/inheritDefaults";
 import { luaPatternToJs, LuaPatternError } from "../program/stdlib/LuaPatterns";
 import { executeLuaPattern, type PatternMatchResult } from "./executeLuaPattern";
 import {
@@ -2295,6 +2296,116 @@ function mergeIntoRootTable(
   return target;
 }
 
+const PROPERTY_LISTS = ["__storeProps", "__readProps", "__writeProps"] as const;
+
+function keepPropertyLists(table: ObjectValue, target: ObjectValue): void {
+  for (const key of PROPERTY_LISTS) {
+    const names = new Set<string>();
+    for (const list of [target.value!.get(key), table.value!.get(key)]) {
+      if (!(list instanceof ObjectValue)) continue;
+      for (const name of list.value!.values()) names.add(coerceString(name) ?? "");
+    }
+    if (names.size === 0) continue;
+    const listed = [...names].map((name, i): [string, AbstractValue] => [String(i + 1), new StringValue(name)]);
+    table.value!.set(key, new ObjectValue(new Map(listed)));
+  }
+}
+
+function rewriteDefinition(target: ObjectValue, table: ObjectValue, written: Written): void {
+  written(target);
+  target.value!.clear();
+  for (const [key, value] of table.value!) target.value!.set(key, value);
+  structuralStoreCopies.delete(target);
+  copyStructuralStoreDefaults(target, written);
+}
+
+function mergeDefinition(target: ObjectValue, table: ObjectValue, written: Written): void {
+  const copies = new Set(structuralStoreCopies.get(target));
+  const own = new ObjectValue(new Map([...target.value!].filter(([key]) => !copies.has(key))));
+  keepPropertyLists(table, own);
+  fillMissingEntries(table, own, written, new Set([table]));
+  for (const [key, value] of own.value!) {
+    if (!table.value!.has(key)) table.value!.set(key, value);
+  }
+  rewriteDefinition(target, table, written);
+}
+
+type StyleKeys = { [key: string]: StyleKeys | number | true };
+
+function styleKeys(table: ObjectValue | null, values: AbstractValue[]): StyleKeys {
+  const keys: StyleKeys = {};
+  for (const [key, value] of table?.value ?? []) {
+    keys[key] = isRecordTable(value) ? styleKeys(value, values) : values.push(value) - 1;
+  }
+  return keys;
+}
+
+function literalStyleKeys(table: AbstractValue | null | undefined): StyleKeys {
+  const keys: StyleKeys = {};
+  if (!(table instanceof ObjectValue)) return keys;
+  for (const [key, value] of table.value!) {
+    keys[key] = isRecordTable(value) ? literalStyleKeys(value) : true;
+  }
+  return keys;
+}
+
+function withLiteralKeys(keys: StyleKeys, literals: StyleKeys): StyleKeys {
+  const all = { ...literals, ...keys };
+  for (const [key, literal] of Object.entries(literals)) {
+    const own = keys[key];
+    if (typeof own === "object" && typeof literal === "object") all[key] = withLiteralKeys(own, literal);
+  }
+  return all;
+}
+
+function styleTable(keys: StyleKeys, values: readonly AbstractValue[]): ObjectValue {
+  const map = new Map<string, AbstractValue>();
+  for (const [key, entry] of Object.entries(keys)) {
+    if (typeof entry === "number") {
+      map.set(key, values[entry]!);
+    } else if (entry !== true) {
+      const inner = styleTable(entry, values);
+      if (inner.value!.size > 0) map.set(key, inner);
+    }
+  }
+  return new ObjectValue(map);
+}
+
+function mergedStyle(
+  held: ObjectValue | null,
+  table: ObjectValue,
+  literals: AbstractValue | null | undefined,
+): ObjectValue {
+  const values: AbstractValue[] = [];
+  const base = styleKeys(held, values);
+  const changed = withLiteralKeys(styleKeys(table, values), literalStyleKeys(literals));
+  return styleTable(inheritDefaults(base, changed, true), values);
+}
+
+function mergeStyleDefaults(
+  root: ObjectValue,
+  table: ObjectValue,
+  literals: AbstractValue | null | undefined,
+  written: Written,
+): void {
+  const members = new Map([...root.value!].filter(([, value]) => isDefineTable(value)));
+  const defaults = new Map([...root.value!].filter(([key]) => !members.has(key)));
+  const merged = mergedStyle(new ObjectValue(defaults), table, literals);
+  written(root);
+  root.value!.clear();
+  for (const [key, value] of [...merged.value!, ...members]) root.value!.set(key, value);
+}
+
+const defineStyle = (story: any, name: string, table: ObjectValue): void => {
+  STDLIB_IMPLEMENTATIONS["__defs"]!(story, [table, new StringValue(name), new StringValue("style"), new StringValue("")]);
+};
+
+function definedTable(story: any, typeName: string, name: string): ObjectValue | null {
+  const member = typeTableNamed(story, typeName)?.value!.get(name) ?? null;
+  return isDefineTable(member) ? member : null;
+}
+
+
 const spacedText = (story: any, args: readonly any[]): string =>
   args.map((arg) => luauAnyToDisplayString(story, arg)).join(" ");
 
@@ -4045,6 +4156,34 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     linkWaitingStructuralChildren(typeTable, name, table, written);
     linkWaitingConfigChildren(story, written);
     return table;
+  },
+  "__amend": (story, [tableArg, nameArg, kindArg, modeArg, literalsArg]) => {
+    const done = new BoolValue(true);
+    if (!(tableArg instanceof ObjectValue)) return done;
+    const name = coerceString(nameArg) ?? "";
+    const kindName = coerceString(kindArg) ?? "";
+    const replaces = coerceString(modeArg) === "replace";
+    const written = writtenIn(story);
+    written(tableArg);
+    if (!kindName) {
+      const root = rootTableFor(story, name, tableArg);
+      if (root) {
+        keepPropertyLists(tableArg, root);
+        if (name === "style") mergeStyleDefaults(root, tableArg, literalsArg as AbstractValue | null, written);
+        else mergeIntoRootTable(story, name, tableArg, written);
+      }
+      return done;
+    }
+    const target = definedTable(story, kindName, name);
+    if (kindName === "style") {
+      const table = replaces ? tableArg : mergedStyle(target, tableArg, literalsArg as AbstractValue | null);
+      if (target) rewriteDefinition(target, table, written);
+      else if (table.value!.size > 0) defineStyle(story, name, table);
+    } else if (target) {
+      if (replaces) rewriteDefinition(target, tableArg, written);
+      else mergeDefinition(target, tableArg, written);
+    }
+    return done;
   },
   "__adjust_iter": (story, [fRaw, s, c]) => {
     let f = fRaw;
