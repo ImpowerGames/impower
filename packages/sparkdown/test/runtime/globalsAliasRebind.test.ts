@@ -80,6 +80,10 @@ const cases: [string, string, string][] = [
   ["a write through a builtin's result", `${F}& local G = assert(_G)\n& G.f = ${G}\n${READ}`, "f is 2.\n"],
   ["a write through what rawset returns", `${F}& local G = rawset(_G, 'x', 1)\n& G.f = ${G}\n${READ}`, "f is 2.\n"],
   ["a write through getfenv's result", `${F}& local G = getfenv()\n& G.f = ${G}\n${READ}`, "f is 2.\n"],
+  ["a write through a method's argument", `${F}& local t = {}\n& function t:swap(g) g.f = ${G} end\n& t:swap(_G)\n${READ}`, "f is 2.\n"],
+  ["a write through a vararg", `${F}function swap(...) local G = ...; G.f = ${G} end\n& swap(_G)\n${READ}`, "f is 2.\n"],
+  ["a write through a conditional's value", `${F}& local G = true and _G or {}\n& G.f = ${G}\n${READ}`, "f is 2.\n"],
+  ["a write through a closure's result", `${F}& local env = function() return _G end\n& env().f = ${G}\n${READ}`, "f is 2.\n"],
   ["a call before the write", `${F}& local G = _G\nbefore {f()}.\n& G.f = ${G}\nafter {f()}.\n`, "before 7.\nafter 2.\n"],
   ["a write of another name", `${F}& local G = _G\n& G.g = ${G}\n${READ}`, "f is 7.\n"],
 ];
