@@ -134,6 +134,19 @@ export class VariableAssignment extends ParsedObject {
     return "variable assignment";
   }
 
+  override get authoredKind(): string {
+    if (this.isConstantDeclaration) {
+      return "const";
+    }
+    if (this.isDefineDeclaration || this.structDefinition !== null) {
+      return "define";
+    }
+    if (this.isNewTemporaryDeclaration) {
+      return "local";
+    }
+    return this.isGlobalDeclaration ? "store" : super.authoredKind;
+  }
+
   get isDeclaration(): boolean {
     return (
       this.isGlobalDeclaration ||
@@ -314,7 +327,11 @@ export class VariableAssignment extends ParsedObject {
     // Initial var x = [intialValue] declaration, not re-assignment
     if (this.isGlobalDeclaration) {
       const variableReference = asOrNull(this.expression, VariableReference);
-      if (variableReference && !variableReference.isConstantReference) {
+      if (
+        variableReference &&
+        !variableReference.isConstantReference &&
+        !variableReference.readsVarargs
+      ) {
         this.Error(
           "A variable must be initialized to a number, string, boolean, constant, or divert target.",
           variableReference.diagnosticSource,

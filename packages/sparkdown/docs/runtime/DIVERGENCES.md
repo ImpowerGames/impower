@@ -96,7 +96,7 @@ Translation rules from ink:
 - `- (label) foo` → `then (label) foo`
 - Multiple weaves at the same scope: each `choose ... then ... end` is self-contained — write `end` then start the next `choose`. (No chaining shortcut: keeping the close-token explicit avoids relying on indentation for block scoping.)
 
-The display lines written in a `choose` block before its first choice are its caption, the line the choices answer. The last of them shows together with the choices: its newline waits, so the step runs on through whatever runs between it and the choices and completes with the caption and the choices at once. That holds on every run where nothing else shows before the choices, whether what runs is an assignment, an external call, a function that shows nothing, or a conditional that shows nothing this time, and a first choice inside a conditional is reached the same way. If something does show first (a `print`, a line a function or a conditional shows, a tag), the caption's newline is written before it, the caption is a step of its own, and the next step starts with what showed. Earlier caption lines are steps of their own. Write the line the choices answer inside the block, as in the example above, so it stays on screen while the player picks.
+The display lines written in a `choose` block before its first choice are its caption, the line the choices answer. The last of them shows together with the choices: its newline waits, so the step runs on through whatever runs between it and the choices and completes with the caption and the choices at once. That holds on every run where nothing else shows before the choices, whether what runs is an assignment, an external call, a function that shows nothing, or a conditional that shows nothing this time, and a first choice inside a conditional is reached the same way. If something does show first (a `display` call, a line a function or a conditional shows, a tag), the caption's newline is written before it, the caption is a step of its own, and the next step starts with what showed. Earlier caption lines are steps of their own. Write the line the choices answer inside the block, as in the example above, so it stays on screen while the player picks.
 
 A `choose` block holds the flow: once its choices are offered, nothing after the block runs until one is taken. Every choice that does not divert away continues at the block's `end`, runs the `then` body if there is one, and goes on to whatever follows the block, at any nesting: the rest of an `if` arm the block sits in, then what follows that `if`, and so on out. The `then` body is optional. A block that offers no choice, because every choice in it is gated off, holds nothing: the flow runs through its `then` body and on past it. A `* ->` fallback choice is taken when no other choice is available. A block holds only for the choices it offers itself: choices offered before it, or by a thread (`<- name`) started in it, do not make it hold, however the flow reached the block. A `choose` block written in another block's preamble, before its first choice or inside an `if` there, offers its choices together with that block's; its choices continue at that block's `end`, and what follows it in the preamble runs before the choices are offered.
 
@@ -324,6 +324,8 @@ scene greet(name)
 -> greet("Marcus") ->
 ```
 
+A function that has a line to show calls `display("text")`, which shows it as a line of its own, or adds it to the line whose interpolation called the function.
+
 The shared callable surface stays in one keyword family (scene/branch +
 divert), and `function ... end` keeps its pure-expression contract
 (returns a value, no flow side-effects).
@@ -402,7 +404,7 @@ must be at the top level``. A top-level `const` takes one name and one value
 (``A `const` takes one name and one value``), its value must be a constant
 expression
 (``A const must be initialized to a constant expression``), a second `const`
-of its name with another value is an error (``Cannot redeclare const``), and
+of its name is an error on that second name (``Duplicate identifier``), and
 assigning to it, inside a function or out, is ``Cannot re-assign the const``.
 
 A `const` inside a function, at any depth of its blocks, is Luau's: a local
@@ -537,6 +539,10 @@ other malformed type forms.
   expression context produce empty content today.
 - No closures.
 
+### `print` writes to the console, and `warn` follows Roblox
+
+`print(...)` hands its text to the player's console rather than to a standard output, and joins its arguments with a space where Luau writes a tab. It never shows text in the story; a function shows text with `display("text")`. `warn(...)` is not in Luau's own library: it follows Roblox's, as a runtime warning the story carries on from.
+
 ### No multiple assignment
 
 Luau's `x, y = 1, 2` is parsed but not lowered. Use single assignments.
@@ -558,7 +564,7 @@ Inside a `define` block, method bodies omit the `function` keyword:
 define Bird.Penguin {
   canFly = false
   fly()
-    print("Penguins can't fly...")
+    display("Penguins can't fly...")
   end
   swim()
     self.isSwimming = true
@@ -850,6 +856,7 @@ These don't exist in stock Luau:
   becomes a `# key: value` tag.
 - **`define` blocks** — sparkdown's OOP shorthand for typed structs with
   properties and methods. Inheritance via `define KIND.X as Y { ... }`.
+- **`display(...)`** — shows a line of text from Luau code, given as one or more values or as a display table.
 - **`\` line-join** — preserves a single newline between two lines while
   treating the second as plain text. Like glue but newline-preserving.
 - **`debug.console`** — `debug.console.open()` and `debug.console.close()` open and close the player's console, beside Luau's `debug.info` and `debug.traceback`. The web editor opens its Problems panel, and a standalone game shows its console drawer. Neither function does anything in a scrubbed preview.

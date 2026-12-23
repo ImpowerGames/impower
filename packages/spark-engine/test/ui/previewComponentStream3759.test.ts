@@ -318,7 +318,7 @@ MIA [send]: three
     expect(await previewed(source, ["four", "three", words])).toEqual(expected);
   });
 
-  test("a stream in `view main` reads an argument that changed before the first line", async () => {
+  test("a stream in `layout main` reads an argument that changed before the first line", async () => {
     const source = script(
       `${THREAD}${view("thread(side)", "main")}`,
       `
@@ -350,15 +350,15 @@ MIA [send]: three
   });
 
   test.each([
-    ["`view dialogue`", script(`${THREAD}${view("thread(side)", "dialogue")}`, RECEIVED, ""), "dialogue", ["one", "two", "three"]],
+    ["`layout dialogue`", script(`${THREAD}${view("thread(side)", "dialogue")}`, RECEIVED, ""), "dialogue", ["one", "two", "three"]],
     [
-      "`view dialogue` whose label is a story variable",
+      "`layout dialogue` whose label is a story variable",
       script(`${thread("{side}")}${view("thread(side)", "dialogue")}`, RECEIVED, ""),
       "dialogue",
       ["one", "two", "three"],
     ],
     [
-      "`view dialogue`, with the argument changed to what its next line needs",
+      "`layout dialogue`, with the argument changed to what its next line needs",
       script(
         `${THREAD}${view("thread(side)", "dialogue")}`,
         `
@@ -373,7 +373,7 @@ MIA [send]: three
       ["one", "two", "three"],
     ],
     [
-      "`view dialogue` whose label is a story variable that changes after its first line",
+      "`layout dialogue` whose label is a story variable that changes after its first line",
       script(
         `${thread("{side}")}${view("thread(side)", "dialogue")}`,
         `
@@ -388,7 +388,7 @@ MIA [send]: three
       ["one", "two", "three"],
     ],
     [
-      "`view dialogue`, closed by a line its changed argument does not match,",
+      "`layout dialogue`, closed by a line its changed argument does not match,",
       script(
         `${THREAD}${view("thread(side)", "dialogue")}`,
         `
@@ -403,7 +403,7 @@ MIA [send]: three
       ["three"],
     ],
     [
-      "`view dialogue`, with the argument changed before its first line",
+      "`layout dialogue`, with the argument changed before its first line",
       script(
         `${THREAD}${view("thread(side)", "dialogue")}`,
         `
@@ -675,8 +675,8 @@ MIA [${variant}]: three
   });
 
   test.each([
-    ["`view dialogue`", "dialogue", "", "{which}"],
-    ["`view dialogue` whose label is a story variable", "dialogue", "", "{side}"],
+    ["`layout dialogue`", "dialogue", "", "{which}"],
+    ["`layout dialogue` whose label is a story variable", "dialogue", "", "{side}"],
     ["a stream that goes on by itself", "phone", " #advance=auto", "{which}"],
   ])("a save taken while lines wait keeps what they read, in %s", async (_name, name, settings, label) => {
     const source = script(
@@ -705,7 +705,7 @@ MIA [other]: four
     expect(held(h, name)).toEqual(["one", "two", "three", "four"]);
   });
 
-  test.each(["{which}", "{side}"])("going back in `view dialogue` keeps the lines a label of %s took", async (label) => {
+  test.each(["{which}", "{side}"])("going back in `layout dialogue` keeps the lines a label of %s took", async (label) => {
     const source = script(
       `${thread(label)}${view("thread(side)", "dialogue")}`,
       `

@@ -20,7 +20,7 @@ import {
 export const STREAM_ELEMENT = "stream";
 
 export const STREAM_ELEMENT_DESCRIPTION =
-  "Adds an entry for each line that goes to it, after the entries before. Each entry is a copy of one of the `template` elements written directly inside it, such as `template.bubble { dialogue { text } }`. A line goes to the stream when a template carries the line's kind as a class or holds an element named after it. The entries stay until `[[clear VIEW]]` or `[[close VIEW]]`, the newest is `@latest`, and the stream scrolls to keep it in view. Its props set how it behaves: `#advance` and `#pause` pace its lines, `#replace` and `#carry` say which entries stay when a new run starts, `#stack` says where each line arrives, and `#clear` empties it when the story shows a line it has no template for.";
+  "Adds an entry for each line that goes to it, after the entries before. Each entry is a copy of one of the `template` elements written directly inside it, such as `template.bubble { dialogue { text } }`. A line goes to the stream when a template carries the line's kind as a class or holds an element named after it. The entries stay until `[[clear LAYOUT]]` or `[[close LAYOUT]]`, the newest is `@latest`, and the stream scrolls to keep it in view. Its props set how it behaves: `#advance` and `#pause` pace its lines, `#replace` and `#carry` say which entries stay when a new run starts, `#stack` says where each line arrives, and `#clear` empties it when the story shows a line it has no template for.";
 
 export const CAST_ELEMENT = "cast";
 

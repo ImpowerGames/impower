@@ -20,7 +20,7 @@ import { getProperty } from "@impower/sparkdown/src/compiler/syntax";
 import { viewNames, showingNames } from "@impower/sparkdown/src/compiler/syntax";
 import { picturedCharacters } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
-import { nodeNameSet } from "@impower/sparkdown/src/compiler/syntax";
+import { nodeNameSet, structTypeKeyword } from "@impower/sparkdown/src/compiler/syntax";
 import { luauFileName } from "@impower/sparkdown/src/compiler/syntax";
 import { projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
 import {
@@ -967,7 +967,7 @@ const addDefineParentCompletions = (
     if (excluded.includes(name) || completions.has(name)) continue;
     completions.set(name, {
       label: name,
-      labelDetails: { description: kind },
+      labelDetails: { description: structTypeKeyword(kind) },
       kind: CompletionItemKind.TypeParameter,
     });
   }
@@ -1069,7 +1069,7 @@ const addShowingNameCompletions = (
   const views = viewNames(program);
   const elements = [...showingNames(program)].filter((name) => !views.has(name));
   for (const [names, description] of [
-    [[...views], "view"],
+    [[...views], "layout"],
     [elements, "element"],
   ] as const) {
     for (const name of [...names].sort()) {
@@ -1400,7 +1400,7 @@ const addSparkleBodyCompletions = (
     completions.set("slot", {
       label: "slot",
       kind: CompletionItemKind.Keyword,
-      labelDetails: { description: "where the open view goes" },
+      labelDetails: { description: "where the open layout goes" },
     });
   } else {
     for (const item of templatedElementCompletions()) {
@@ -2813,7 +2813,7 @@ const completionsAt = (
             if (!completions.has(name)) {
               completions.set(name, {
                 label: name,
-                labelDetails: { description: type },
+                labelDetails: { description: structTypeKeyword(type) },
                 kind: CompletionItemKind.Constructor,
               });
             }
