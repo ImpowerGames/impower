@@ -58,6 +58,7 @@ export class StatementFailure extends Error {
     public readonly line: number,
     public readonly error: unknown,
     public readonly endLine = line,
+    public readonly raisedAt?: { readonly uri: string; readonly line: number },
   ) {
     super(error instanceof Error ? error.message : String(error));
   }
