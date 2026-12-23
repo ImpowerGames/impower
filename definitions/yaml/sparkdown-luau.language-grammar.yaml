@@ -446,7 +446,9 @@ variables:
   LUAU_DEFINE_KEY_GAP: (?:{{WS}}*{{LUAU_ANY_LEVEL_BLOCK_COMMENT}}*)
   LUAU_DEFINE_COLON_KEY: (?:{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_KEY_GAP}}{{LUAU_DEFINE_KEY_COLON}})
   # lookaround: `LuauFunctionAccessor` and the statement rules own a `:` that a name or comment follows; deciding which of those is a call would take reading Luau's whole call syntax ahead of the rules that read it, and reordering cannot help, since this is read inside `LuauPropertyDefinition`'s begin lookahead, before any rule of the body has claimed the line.
-  LUAU_DEFINE_KEY_COLON: (?:[:]{{WS}}+(?!--|{{LUAU_IDENTIFIER}})\S)
+  LUAU_DEFINE_KEY_COLON: (?:[:]{{WS}}+(?!--|{{LUAU_IDENTIFIER}})\S|{{LUAU_DEFINE_KEY_LAST_COLON}})
+  # lookaround: a `:` that ends its line, as while a type is being written after it. The rival is `LuauMethodNameAccessor`, which would read the key of the property on the next line as a method name.
+  LUAU_DEFINE_KEY_LAST_COLON: (?:{{LUAU_DEFINE_TYPE_COLON}}(?={{WS}}*{{LUAU_LINE_END}}))
   LUAU_DEFINE_KEY_OPERATOR: (?:{{LUAU_SINGLE_EQUALS}}|{{LUAU_DEFINE_KEY_ANNOTATION}}|{{LUAU_DEFINE_KEY_COLON}})
   LUAU_DEFINE_KEY_ANNOTATION: (?:{{LUAU_DEFINE_KEY_VALUED_TYPE}}|{{LUAU_DEFINE_KEY_LONE_TYPE}})
   # lookaround: a property's annotation (`hp: number = 3`) is a `:` with a type and a lone `=` after it on its line. The rivals are a method call, which has its arguments right after the name (`a:b(1).c = 2`, `a:b{1}.c = 2`), a cast's `::`, a `=` after a comment or in the next field of the line, and `LuauPropertyColonOperation`, which reads a `:` written in place of the `=`. All of them begin with the same key and `:`, so no order of rules separates them, and the type itself is left to the type rules. A type holds no `=` or `;` outside its brackets and quotes, so the alternatives of `LUAU_DEFINE_TYPE_CHAR` never match at the same place and a line without the `=` fails in linear time.
@@ -1641,7 +1643,7 @@ repository:
 
   LuauPropertyColonAssignment:
     # lookaround: `LuauVariableAssignment` reads the same name before an `=`, after this rule in `LuauPropertyDefinition`, and before an annotation (`LUAU_DEFINE_KEY_ANNOTATION`); the `:` stays unconsumed for `LuauPropertyColonOperation`, which reads it with its own captures.
-    begin: ({{LUAU_IDENTIFIER}})({{LUAU_DEFINE_KEY_GAP}})(?=[:]{{WS}})(?!{{LUAU_DEFINE_KEY_ANNOTATION}})
+    begin: ({{LUAU_IDENTIFIER}})({{LUAU_DEFINE_KEY_GAP}})(?=[:]{{WS}}|{{LUAU_DEFINE_KEY_LAST_COLON}})(?!{{LUAU_DEFINE_KEY_ANNOTATION}})
     beginCaptures:
       1:
         patterns:

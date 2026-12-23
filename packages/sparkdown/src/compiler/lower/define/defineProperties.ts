@@ -113,7 +113,13 @@ function loneType(annotation: SyntaxNode, ctx: LowerContext): { text: string; to
   };
 }
 
+function endsAtColon(property: SyntaxNode, ctx: LowerContext): boolean {
+  const colon = getDescendent("LuauStructInvalidColon", property);
+  return !!colon && ctx.read(colon.to, property.to).trim() === "";
+}
+
 export function reportUnvaluedProperty(property: SyntaxNode, ctx: LowerContext): boolean {
+  if (endsAtColon(property, ctx)) return true;
   const annotation = unvaluedAnnotation(property);
   if (!annotation) return false;
   const before = ctx.read(property.from, annotation.from);

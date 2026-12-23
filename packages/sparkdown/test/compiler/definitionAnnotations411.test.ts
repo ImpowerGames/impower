@@ -263,7 +263,7 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     expect(problems(`define animation.a {\n  ${line}\n}\n`)).toEqual([expected]);
   });
 
-  test.each(['["max hp"]: number', '["max hp"]:', '["max hp"]: Pair<number>', "reach: Pair<number>", "...:", "(max hp): number"])(
+  test.each(["x:", "x: ", "declare x:", '["max hp"]: number', '["max hp"]:', '["max hp"]: Pair<number>', "reach: Pair<number>", "...:", "(max hp): number"])(
     "the fields and blocks after `%s` stay in the definition",
     (line) => {
       const source = define("stats {", `  ${line}`, "  after = 1", "}", "inner {", "  ...: number", '  bad = "x"', "}");
@@ -281,7 +281,8 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     ["a table of values", "x: { 1, 2 }"],
     ["a table of words", 'x: { "a", "b" }'],
     ["an empty table", "x: {}"],
-    ["nothing", '["max hp"]:', "1:12-1:13"],
+    ["nothing", "x:"],
+    ["nothing, after a key in brackets", '["max hp"]:', "1:12-1:13"],
   ])("a value after `:` is told to use `=`: %s", (_, line, at = "1:3-1:4") => {
     expect(problems(define(line, "b = 1"))).toEqual([`${at} Expected '=' when parsing field, got ':'`]);
   });
@@ -318,7 +319,7 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     ]);
   });
 
-  test.each(["mp: number", "mp", "mp =", "declare mp: number", "store mp: number", '["mp"]: number', "mp: Pair<number>", "...:", "7", "?"])(
+  test.each(["mp: number", "mp", "mp =", "mp:", "declare mp: number", "store mp: number", '["mp"]: number', "mp: Pair<number>", "...:", "7", "?"])(
     "a value keeps its warning while the line below it is still being written: `%s`",
     (line) => {
       expect(problems(define('hp: number = "x"', line))).toContain(mismatch("1:15-1:18", "number", "string"));
