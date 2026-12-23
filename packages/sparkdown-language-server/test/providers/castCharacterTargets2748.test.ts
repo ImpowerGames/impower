@@ -11,7 +11,7 @@ define character.nobody {
   name = "NOBODY"
 }
 
-view main {
+layout main {
   stage {
     cast {
       template.actor {
@@ -30,7 +30,7 @@ const messageOf = (d: { message: string | { value: string } }) =>
 describe("hide and animate take a character's name in the editor (#2748)", () => {
   it("warns when a name after hide or animate is both a layer and a character", () => {
     const source = `${HEADER}
-view extra {
+layout extra {
   mia { image }
 }
 

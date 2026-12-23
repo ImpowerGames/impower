@@ -1,4 +1,4 @@
-view hud {
+layout hud {
   image = "black"
   color = white
   stage = {

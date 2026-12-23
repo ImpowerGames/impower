@@ -6,7 +6,7 @@ component card(title) {
   }
 }
 
-view inventory {
+layout inventory {
   column.panel #child_gap=8 {
     text.title "Inventory" -- the heading
     row.item.wide #gap={gap} @click=pick(item) {
@@ -49,7 +49,7 @@ view inventory {
   }
 }
 
-view values {
+layout values {
   button @click=f--{text}
   button @click=f--{comment
   button @click=f--note { text }

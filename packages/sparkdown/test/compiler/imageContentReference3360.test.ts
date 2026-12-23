@@ -88,7 +88,7 @@ const picture = (name: string) => ({
 const HOSTS: [string, string][] = [
   ["screen", lines("screen menu {", "  panel {", '    image "ui_box"', "    slot", "  }", "}", "scene start", "end")],
   ["component", lines("component card {", '  image "ui_box"', "}", "scene start", "end")],
-  ["view", lines("screen menu {", "  slot", "}", "view title in menu {", '  image "ui_box"', "}", "scene start", "end")],
+  ["view", lines("screen menu {", "  slot", "}", "layout title in menu {", '  image "ui_box"', "}", "scene start", "end")],
 ];
 
 describe("an image element's content names a picture (#3360)", () => {

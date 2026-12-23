@@ -7,13 +7,13 @@ import { complete } from "./completionHarness";
 
 const MAIN = "file:///proj/main.sd";
 
-const VIEWS = `view hud {
+const VIEWS = `layout hud {
   frame {
     text "HUD"
   }
 }
 
-view panel {
+layout panel {
   nameplate {
     text
   }
@@ -161,7 +161,7 @@ define style.frame {
 describe("@showing(name) takes a name with @ alternates (#2734)", () => {
   it("does not warn on a view named with an alternate", () => {
     expect(
-      showingWarnings(`view menu@pause {
+      showingWarnings(`layout menu@pause {
   badge@night {
     text "Status"
   }
