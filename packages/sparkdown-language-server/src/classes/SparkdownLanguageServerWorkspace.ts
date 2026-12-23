@@ -444,8 +444,14 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     clearTimeout(this._luauDocumentCompiles.get(uri));
     this._luauDocumentCompiles.delete(uri);
     if (this._lastPublishedDiagnostics.get(uri)?.owner === LUAU_DOCUMENT_OWNER) {
+      this._luauDocumentDiagnostics.delete(uri);
       this._lastPublishedDiagnostics.delete(uri);
       this.forgetWrittenMessages(uri, "push");
+      const [raised] = this.entriesRaisingIn(uri);
+      if (raised) {
+        this.publishDiagnostics(uri, raised.diagnostics, raised.entry);
+        return;
+      }
       this.sendNotification(PublishDiagnosticsNotification.method, {
         uri,
         diagnostics: [],
@@ -482,12 +488,40 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     if (!this.textDocumentIsOpen(uri)) {
       return;
     }
-    this.publishDiagnostics(
-      uri,
-      this.getDiagnostics(result.program, uri),
-      LUAU_DOCUMENT_OWNER,
-      result.program,
+    const own = this.getDiagnostics(result.program, uri);
+    this._luauDocumentDiagnostics.set(uri, { program: result.program, own });
+    this.publishOpenLuauDocument(uri);
+  }
+
+  protected _luauDocumentDiagnostics = new Map<
+    string,
+    { program: SparkProgram; own: ReturnType<SparkdownWorkspace["getDiagnostics"]> }
+  >();
+
+  protected publishOpenLuauDocument(uri: string) {
+    const document = this._luauDocumentDiagnostics.get(uri);
+    if (!document) {
+      return;
+    }
+    const raised = new Map(
+      this.entriesRaisingIn(uri)
+        .flatMap(({ diagnostics }) => diagnostics)
+        .map((diagnostic) => [JSON.stringify([diagnostic.range, diagnostic.message]), diagnostic] as const),
     );
+    this.publishDiagnostics(uri, [...document.own, ...raised.values()], LUAU_DOCUMENT_OWNER, document.program);
+  }
+
+  protected entriesRaisingIn(uri: string) {
+    const version = this._documentVersions.get(uri);
+    return [...this._entryPrograms]
+      .filter(([entry, program]) => entry !== uri && program.scripts?.[uri] === version)
+      .map(([entry, program]) => ({
+        entry,
+        diagnostics: this.withPlainMessages(
+          (program.diagnostics?.[uri] ?? []).filter((d) => d.origin === "compile-throw"),
+        ),
+      }))
+      .filter(({ diagnostics }) => diagnostics.length > 0);
   }
 
   protected _lastPublishedDiagnostics = new Map<
@@ -1544,6 +1578,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     for (const uri of uris) {
       const last = this._lastPublishedDiagnostics.get(uri);
       if (hasLuauExtension(uri) && last?.owner === LUAU_DOCUMENT_OWNER) {
+        if (last.version === this._documentVersions.get(uri)) {
+          this.publishOpenLuauDocument(uri);
+        }
         continue;
       }
       if (

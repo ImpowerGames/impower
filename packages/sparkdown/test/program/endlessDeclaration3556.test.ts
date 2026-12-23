@@ -60,7 +60,7 @@ const previewErrors = (
 const STORE_LINE = (text: string) => text.split("\n").findIndex((line) => line.startsWith("store x"));
 
 describe("a declaration that never ends", () => {
-  it("is reported at the line that runs the file holding the loop", () => {
+  it("is reported at the line that runs the file holding the loop, and at the loop", () => {
     const main = 'store before = 2\nrun "spin"\nscene start\n  Hello.\nend\n';
     const compileWith = (text: string) => {
       steps = 0;
@@ -76,7 +76,7 @@ describe("a declaration that never ends", () => {
     };
     expect(errorsOf(compileWith("local a = 1\n"))).toEqual([]);
     const program = compileWith("while true do end\n");
-    expect(errorsOf(program)).toEqual([[1, ENDLESS]]);
+    expect(errorsOf(program)).toEqual([[1, ENDLESS], [0, ENDLESS.replace("statement", "line")]]);
     expect(program.chunks).toBeUndefined();
   });
 

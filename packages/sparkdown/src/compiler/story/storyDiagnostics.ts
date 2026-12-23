@@ -293,16 +293,37 @@ export function buildDeferredStoryDiagnostics(params: {
     const site = thrown instanceof StatementFailure ? thrown : undefined;
     const cause = site ? site.error : thrown;
     const detail = cause instanceof Error ? cause.message : String(cause);
-    const entry = buildDeferredEntry(
-      `The compile stopped ${site ? "at this statement" : "in this script"}, so no program was made: ${detail}`,
-      ErrorType.Error,
-      lineSource(site?.uri ?? uri, site?.line ?? 0),
-      uri,
-      "compile-throw",
-      site ? { startLine: site.line, endLine: site.endLine } : undefined,
-    );
-    if (entry) {
-      deferred.push(entry);
+    const report = (
+      message: string,
+      at: { uri: string; line: number },
+      suppressIfErrorInLines?: DeferredStoryDiagnostic["suppressIfErrorInLines"],
+    ) => {
+      const entry = buildDeferredEntry(
+        `${message}, so no program was made: ${detail}`,
+        ErrorType.Error,
+        lineSource(at.uri, at.line),
+        uri,
+        "compile-throw",
+        suppressIfErrorInLines,
+      );
+      if (entry) {
+        deferred.push(entry);
+      }
+    };
+    if (site) {
+      report("The compile stopped at this statement", site, {
+        startLine: site.line,
+        endLine: site.endLine,
+      });
+    } else {
+      report("The compile stopped in this script", { uri, line: 0 });
+    }
+    if (site?.raisedAt) {
+      const { line } = site.raisedAt;
+      report("The compile stopped at this line", site.raisedAt, {
+        startLine: line,
+        endLine: line,
+      });
     }
   }
   return deferred;
