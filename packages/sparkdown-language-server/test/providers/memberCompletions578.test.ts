@@ -851,6 +851,15 @@ describe("a parenthesis that follows something other than a callee on its line (
     "local n = 5 (a).b.@1",
     "local n = {} (a).b.@1",
     'local n = "s" (a).b.@1',
+    "local n = @/abc/g (a).b.@1",
+    "local n: (number) -> (string) (a).b.@1",
+    "local n = a :: number (a).b.@1",
+    "local n = a :: Foo (a).b.@1",
+    "local n = a :: () -> () (a).b.@1",
+    'local n = a :: "s" (a).b.@1',
+    "type T = Foo (a).b.@1",
+    "type T = () -> () (a).b.@1",
+    "goto done (a).b.@1",
   ])("is read as a receiver in %j", (body) => {
     expect(members(inMain(body))).toEqual(["c", "go"]);
   });
@@ -864,12 +873,26 @@ describe("a parenthesis that follows something other than a callee on its line (
     expect(members(`${store}define card {\n  f(x: number) (a).b.@1 end\n}\n`)).toEqual(["c"]);
   });
 
-  test.each(["go{} (a).b.@1", 'go"s" (a).b.@1', "a.b.go{} (a).b.@1", "local n = a[1] (a).b.@1"])(
-    "holds a call's arguments in %j",
-    (body) => {
-      expect(members(inMain(body))).toEqual([]);
-    },
-  );
+  test.each([
+    "go{} (a).b.@1",
+    'go"s" (a).b.@1',
+    "a.b.go{} (a).b.@1",
+    "a.b.go`s` (a).b.@1",
+    "local n = a[1] (a).b.@1",
+    "go<<number>> (a).b.@1",
+    "a.b.go<<number>> (a).b.@1",
+    "(a).b:go (a).b.@1",
+    "new weapon.sword (a).b.@1",
+  ])("holds a call's arguments in %j", (body) => {
+    expect(members(inMain(body))).toEqual([]);
+  });
+
+  test("is told from a call's arguments in explicit statements too", () => {
+    const inScene = (body: string) => `scene s\n  & local a = { b = { c = 1 } }\n  & ${body}\nend\n`;
+    expect(members(inScene("local n = a :: number (a).b.@1"))).toEqual(["c"]);
+    expect(members(inScene("go<<number>> (a).b.@1"))).toEqual([]);
+    expect(members(inScene("(a).b:go (a).b.@1"))).toEqual([]);
+  });
 });
 
 describe("a value of a style, animation or morph whose receiver has no fields (I-578)", () => {

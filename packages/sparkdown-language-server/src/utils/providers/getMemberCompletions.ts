@@ -115,20 +115,24 @@ const TYPED_NAMES: ReadonlySet<string> = new Set([
   ...LOCAL_SCOPE_NODES.forConditions,
   ...nodeNameSet([
     "LuauVariableAssignment",
-    "LuauConfigVariableAssignment",
     "LuauFunctionParameters",
     "LuauTypeTableStruct",
     "LuauTypeNamedFunctionParameter",
   ]),
 ]);
 
-const SIGNATURE: ReadonlySet<string> = new Set(["LuauFunctionParameters", "LuauFunctionReturnType"]);
+const CALLEES: ReadonlySet<string> = new Set([
+  ...CONTINUES,
+  ...nodeNameSet([
+    "LuauAccessPath",
+    "LuauChainedFunctionCall",
+    "LuauGenericsInstantiation",
+    "LuauNewExpression",
+    "LuauParenthetical",
+  ]),
+]);
 
 const LITERAL = /^Luau(?:Table|\w*String)$/;
-
-const CALLEE_END = /[)\]]$/;
-
-const WORD_BEFORE = /\w+$/;
 
 const DOTTED_NAMES: ReadonlySet<string> = new Set(["LuauTypeName", "LuauDefineKindPrefix"]);
 
@@ -163,17 +167,12 @@ const givesType = (node: SyntaxNode): boolean => {
 const isCallArguments = (tree: Tree, list: SyntaxNode, read: Read): boolean => {
   const end = codeEndBefore(tree, list.from, read);
   if (read(end, list.from).includes("\n")) return false;
-  const last = tree.resolveInner(end, -1);
-  for (let node: SyntaxNode | null = last; node && node.to <= list.from; node = node.parent) {
-    if (LITERAL.test(node.name)) return isCallArguments(tree, node, read);
-    if (SIGNATURE.has(node.name)) return false;
-    if (isExplicitRuleName(node.name, "LuauTypeAnnotationOperation") && givesType(node)) return false;
+  let literal: SyntaxNode | null = null;
+  for (let node: SyntaxNode | null = tree.resolveInner(end, -1); node && node.to <= list.from; node = node.parent) {
+    if (CALLEES.has(node.name)) return true;
+    if (LITERAL.test(node.name)) literal ??= node;
   }
-  const before = read(Math.max(0, end - 256), end);
-  const word = WORD_BEFORE.exec(before)?.[0];
-  if (!word) return CALLEE_END.test(before);
-  if (RESERVED.has(word) || /^\d/.test(word)) return false;
-  return !last.name.endsWith("Keyword") || last.name === "LuauSelfKeyword";
+  return !!literal && isCallArguments(tree, literal, read);
 };
 
 const accessPathAround = (name: SyntaxNode): SyntaxNode | null => {
