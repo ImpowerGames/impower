@@ -12,6 +12,8 @@ In the editor's preview, the line under the cursor waits for its own images befo
 
 Fonts load per layout. A font is loaded when a layout whose styles use it mounts, and released when that layout closes. The fonts `main` uses load at connect.
 
+These are the settings and their defaults:
+
 ```sparkdown
 define config.assets {
   predict_distance = 32
@@ -38,7 +40,16 @@ define config.assets {
 | `loading_min` | Seconds the `loading` layout stays up once a `load` opened it. |
 | `loading_transition` | Transition used to open and close `loading` when `load` names no transition with `using`. |
 
-Override any key with `define config.assets { … }`; the keys you leave out keep their defaults.
+Change any of them with `override`. The settings you leave out keep their values:
+
+```sparkdown
+override config.assets {
+  predict_distance = 16
+  loading_transition = "screenfade"
+}
+```
+
+[Changing an existing definition](./AnimationTheme.md#changing-an-existing-definition) covers `override` and `replace`.
 
 ## 9.2 The `load` arrow
 

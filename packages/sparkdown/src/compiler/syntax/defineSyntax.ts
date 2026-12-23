@@ -11,15 +11,19 @@ import {
   findOwnDeclarationName,
   isInVarargFunction,
   isLineContinuation,
+  isSyntaxTrivia,
   isTrivia,
   lineBreakValues,
   TRIVIA_BEFORE_STATEMENT,
 } from "./luauTreeHelpers";
-import { REASSIGNMENT_NAMES, UNREAD_TOKENS } from "./ruleNames";
+import { REASSIGNMENT_NAMES, UNREAD_TOKENS, VIEW_STRUCT_TYPE } from "./ruleNames";
 
 const DEFINE_MEMBER_CONTENT =nodeNameSet(["LuauDefine_content", "LuauDefineBody_content"]);
 
 export const OWN_KEYWORD_KINDS: ReadonlySet<string> = new Set(["layout", "component", "screen"]);
+
+export const isTreeEntry = (type: string, entry: { $recursive?: unknown } | undefined): boolean =>
+  entry !== undefined && (OWN_KEYWORD_KINDS.has(type) || (type === VIEW_STRUCT_TYPE && entry.$recursive === true));
 
 const OWN_KEYWORD_NODES: Readonly<Record<string, string>> = {
   LuauView: "LuauViewKeyword",
@@ -55,19 +59,6 @@ export function configKindAt(
 ): ConfigDefineKind | null {
   for (const node of stack) {
     if (node.name === "LuauDefine") return configDefineBodyKind(node, read);
-  }
-  return null;
-}
-
-export function configDeclarationAt(
-  stack: readonly SyntaxNode[],
-  read: (from: number, to: number) => string,
-): { kind: ConfigDefineKind; node: SyntaxNode } | null {
-  for (const node of stack) {
-    if (node.name === "LuauDefine") {
-      const kind = configDefineKind(node, read);
-      return kind ? { kind, node } : null;
-    }
   }
   return null;
 }
@@ -166,6 +157,24 @@ export function readsLineVarargs(
 export const defineParentNode = ((define: LinkedNode): LinkedNode | null => {
   const header = headerOf(define);
   return (writtenKindOf(header) && getDescendent("LuauDefineParentName", header!)) ?? null;
+}) as NodeStep;
+
+export const unreadHeaderToken = ((define: LinkedNode): LinkedNode | null => {
+  const begin = findChildByName(define, "LuauDefine_begin");
+  const unread = begin && getDescendent("LuauDefineUnreadHeader", begin);
+  if (!unread) return null;
+  const capture = unread.firstChild ?? unread;
+  return capture.firstChild ?? capture;
+}) as NodeStep;
+
+export const firstUnexpectedHeaderToken = ((define: LinkedNode): LinkedNode | null => {
+  const unread = unreadHeaderToken(define);
+  if (unread) return unread as LinkedNode;
+  let first = findChildByName(define, "LuauDefine_content")?.firstChild ?? null;
+  while (first && first.name !== "LuauDefineBody" && isSyntaxTrivia(first)) {
+    first = first.nextSibling;
+  }
+  return first;
 }) as NodeStep;
 
 export const headerKindNode = kindOfHeader as OptionalNodeStep;
