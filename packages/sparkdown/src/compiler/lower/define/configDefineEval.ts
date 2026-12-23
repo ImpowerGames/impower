@@ -29,6 +29,7 @@ import type { LowerContext } from "../context";
 import { lowerNamePath, type PathName, pathNames } from "../expression/lowerExpression";
 import { rangeOf } from "../luau/luauAst";
 import type { InkDiagnostic } from "../types";
+import { reportStartupVarargs, varargsIn } from "../luau/startupVarargs";
 import { makeSource } from "../weave/debugMetadata";
 import { ConfigVariable } from "./defineScalars";
 import {
@@ -283,6 +284,13 @@ function reportUnreadableConfigValue(
   evalCtx: EvaluateConfigContext,
 ): void {
   if (value.reported) return;
+  if (varargsIn(value.expr).length > 0) {
+    reportStartupVarargs("define", [value.expr], {
+      ...evalCtx.ctx,
+      diagnostics: evalCtx.diagnostics,
+    });
+    return;
+  }
   const message =
     (pathNames(value.expr)?.length ?? 0) > 2
       ? "Property cannot reference another property."

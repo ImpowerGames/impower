@@ -89,6 +89,13 @@ describe("a `...` with no values to read", () => {
     ["in a block", "define kit {\n  foo {\n    a = ...\n  }\n}\n", "2:8-2:11"],
     ["as an item of a block", "define kit {\n  foo {\n    ...\n  }\n}\n", "2:4-2:7"],
     ["as an item of a block in a block", "define kit {\n  foo {\n    {\n      ...\n    }\n  }\n}\n", "3:6-3:9"],
+    ["in parentheses", "define character.kit {\n  name = (...)\n}\n", "1:10-1:13"],
+    ["in an operation", "define character.kit {\n  name = ... or 1\n}\n", "1:9-1:12"],
+    ["in a style", "define style.kit {\n  color = ...\n}\n", "1:10-1:13"],
+    ["in a table of a style", "define style.kit {\n  color = {...}\n}\n", "1:11-1:14"],
+    ["as an item of a block of a style", "define style.kit {\n  hover {\n    ...\n  }\n}\n", "2:4-2:7"],
+    ["as a computed key of a style", "define style.kit {\n  [...] = 1\n}\n", "1:3-1:6"],
+    ["in the keyframes of an animation", "define animation.kit {\n  keyframes {\n    from { opacity = ... }\n  }\n}\n", "2:21-2:24"],
     ["as a computed key", "define kit {\n  [...] = 1\n}\n", "1:3-1:6"],
     ["as the computed key of a block", "define kit {\n  [...] {\n    a = 1\n  }\n}\n", "1:3-1:6"],
   ])("a define property set to it %s gives one error on the `...`", (_name, source, range) => {
