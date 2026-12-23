@@ -2607,6 +2607,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       "info",
       spacedText(story, args),
       story.runningAddress() ?? null,
+      story.warningsSinceLog(),
     );
   },
   warn: (story, args) => {

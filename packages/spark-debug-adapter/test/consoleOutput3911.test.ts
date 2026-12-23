@@ -160,6 +160,7 @@ describe("what a previewed position writes to the debug console", () => {
         "function light()",
         '  print("checked")',
         '  warn("too dark")',
+        '  print("lit a match")',
         '  return "dim"',
         "end",
         "",
@@ -192,22 +193,23 @@ describe("what a previewed position writes to the debug console", () => {
       }
       return { game, outputs, heard, written };
     };
-    const preview = await run({ file: uri, line: 8 });
+    const preview = await run({ file: uri, line: 9 });
     preview.game.simulate();
-    await preview.game.preview(uri, 8);
+    await preview.game.preview(uri, 9);
     await Promise.all(preview.written);
     expect(preview.game.routeErrors.map((e) => e.message)).toEqual(["too dark"]);
     expect(preview.outputs()).toEqual([]);
 
     const play = await run();
     play.game.start();
-    for (let i = 0; i < 8 && play.heard.length < 2; i += 1) {
+    for (let i = 0; i < 8 && play.heard.length < 3; i += 1) {
       play.game.clickedToContinue();
     }
     await Promise.all(play.written);
     expect(play.outputs().map(([category, output, , line]) => [category, output, line])).toEqual([
       ["stdout", "checked\n", 2],
       ["console", "too dark\n", 3],
+      ["stdout", "lit a match\n", 4],
     ]);
   });
 });
