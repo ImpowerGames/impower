@@ -266,6 +266,14 @@ describe("in an `override` or a `replace`", () => {
     expect(fixes(textOf(header), found[0]!)).toEqual([quickfix(`Use ${name} instead`, true, textOf(right))]);
     expect(targets(textOf(right))).toEqual([]);
   });
+
+  test.each(["override", "replace"])("`%s view.mine` can use a kind with a like name", (word) => {
+    const textOf = (kind: string) =>
+      lines("define views {", "  power = 1", "}", "", "define views.mine {", "}", "", `${word} ${kind}.mine {`, "}", "");
+    const found = (compile(textOf("view")).diagnostics?.[MAIN] ?? []).filter(({ code }) => code === "amend-target");
+    expect(found).toHaveLength(1);
+    expect(fixes(textOf("view"), found[0]!)).toEqual([quickfix("Use views instead", true, textOf("views"))]);
+  });
 });
 
 describe("a property quick fix", { timeout: 600000 }, () => {

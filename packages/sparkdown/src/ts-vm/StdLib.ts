@@ -4170,7 +4170,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       if (root) {
         keepPropertyLists(tableArg, root);
         if (name === "style") mergeStyleDefaults(root, tableArg, literalsArg as AbstractValue | null, written);
-        mergeIntoRootTable(story, name, tableArg, written);
+        else mergeIntoRootTable(story, name, tableArg, written);
       }
       return done;
     }

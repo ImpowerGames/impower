@@ -144,21 +144,35 @@ describe("a header that cannot be used", () => {
   });
 
   test.each([
-    ["override view.main {", "view"],
-    ["replace view.main {", "view"],
-    ["replace view main {", "view"],
-    ["override view main {", "view"],
-    ["override view {", "view"],
-    ["replace view {", "view"],
-    ["override script.main {", "script"],
-    ["replace script.main {", "script"],
-  ])("%j names no kind and changes nothing", (header, kind) => {
+    ["override view.main {", "`view` is not a known kind of definition."],
+    ["replace view.main {", "`view` is not a known kind of definition."],
+    ["override view {", "`view` is not a known kind of definition."],
+    ["replace view {", "`view` is not a known kind of definition."],
+    ["replace view main {", "header cannot be read past `replace view`."],
+    ["override view main {", "header cannot be read past `override view`."],
+    ["override script.main {", "`script` is not a known kind of definition."],
+    ["replace script.main {", "`script` is not a known kind of definition."],
+  ])("%j names no kind and changes nothing", (header, report) => {
     const program = compile(`${header}\n  price = 9\n}`);
     expect(errorsOf(program)).toEqual([]);
     expect(warningsOf(program).map(([, message]) => message)).toEqual([
-      expect.stringContaining(`${kind}\` is not a known kind of definition.`),
+      expect.stringContaining(report),
     ]);
     expect(partsChangedBy(program, without).filter((part) => part !== "story")).toEqual([]);
+  });
+
+  test("the layout `main` is no definition of a kind the author names `view`", () => {
+    const kind = "define view {\n  price = 1\n}\n\ndefine view.hud {\n}\n";
+    const plain = effectOf(compile(kind));
+    const shown = (block: string) => {
+      const program = compile(`${kind}\n${block}`);
+      expect(errorsOf(program), block).toEqual([]);
+      expect(partsChangedBy(program, plain).filter((part) => part !== "story"), block).toEqual([]);
+      return warningsOf(program).map(([, message]) => message);
+    };
+    expect(shown("override view.main {\n  price = 9\n}")).toEqual(["`main` is a layout, and a layout can't be merged. Use `replace layout main { … }`."]);
+    expect(shown("replace view.main {\n  prise = 9\n}")).toEqual(["`main` is a layout. Write `replace layout main { … }`."]);
+    expect(shown("replace hud {\n}")).toEqual([expect.stringContaining("`hud` is not a known kind of definition.")]);
   });
 
   test("changes something when it can be used", () => {

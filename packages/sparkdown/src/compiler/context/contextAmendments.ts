@@ -1,10 +1,9 @@
 import { setStructField } from "../../program/StructDefinition";
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { getContextEntry } from "../syntax/contextEntries";
-import { isConfigDefineKind, OWN_KEYWORD_KINDS } from "../syntax/defineSyntax";
+import { isConfigDefineKind, isTreeEntry } from "../syntax/defineSyntax";
 import type { DefinitionAmendment } from "../types/definitionTypes";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
-import { structTypeKeyword } from "../syntax/ruleNames";
 
 type Struct = Record<string, unknown>;
 type Definitions = { [type: string]: { [name: string]: any } };
@@ -40,16 +39,16 @@ function mergedAmendment(existing: Struct, { type, struct, variables }: Definiti
 }
 
 function amendedEntry(existing: Struct, amendment: DefinitionAmendment): Struct {
-  const { mode, type, struct } = amendment;
+  const { mode, struct, tree } = amendment;
   if (mode === "override") return mergedAmendment(existing, amendment);
-  if (OWN_KEYWORD_KINDS.has(structTypeKeyword(type)) || existing["$extends"] === undefined) return struct;
+  if (tree || existing["$extends"] === undefined) return struct;
   return { $extends: existing["$extends"], ...struct };
 }
 
-export const takesAmendments = (definitions: Definitions, type: string): boolean =>
-  isConfigDefineKind(type) ||
-  OWN_KEYWORD_KINDS.has(structTypeKeyword(type)) ||
-  getContextEntry(definitions, type, KIND_DEFAULTS) !== undefined;
+const takesAmendment = (definitions: Definitions, { type, name, tree }: DefinitionAmendment): boolean =>
+  tree === true ||
+  ((isConfigDefineKind(type) || getContextEntry(definitions, type, KIND_DEFAULTS) !== undefined) &&
+    !isTreeEntry(type, getContextEntry(definitions, type, name)));
 
 type TargetAmendments = readonly [DefinitionAmendment, ...DefinitionAmendment[]];
 
@@ -61,9 +60,13 @@ export const amendedFile = (existing: Struct, amendments: TargetAmendments): Str
     .slice(Math.max(0, amendments.findLastIndex(({ mode }) => mode === "replace")))
     .reduce(mergedAmendment, existing);
 
-export function amendmentsByTarget(amendments: readonly DefinitionAmendment[]): Map<string, TargetAmendments> {
+export function amendmentsByTarget(
+  definitions: Definitions,
+  amendments: readonly DefinitionAmendment[],
+): Map<string, TargetAmendments> {
   const targets = new Map<string, [DefinitionAmendment, ...DefinitionAmendment[]]>();
   for (const amendment of amendments) {
+    if (!takesAmendment(definitions, amendment)) continue;
     const key = `${amendment.type}/${amendment.name}`;
     const found = targets.get(key);
     if (found) found.push(amendment);
@@ -78,9 +81,9 @@ export function amendedDefinitions(
 ): Definitions | undefined {
   let amended = definitions;
   for (const amendment of amendments) {
-    const { type, name } = amendment;
+    const { type, name, tree } = amendment;
     const existing = getContextEntry(amended, type, name);
-    if (!isStructMap(existing)) continue;
+    if (!isStructMap(existing) || (!tree && isTreeEntry(type, existing))) continue;
     amended = { ...amended, [type]: { ...amended![type], [name]: amendedEntry(existing, amendment) } };
   }
   return amended;

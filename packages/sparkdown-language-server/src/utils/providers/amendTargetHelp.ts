@@ -4,6 +4,7 @@ import {
   amendRejection,
   FLOWS,
   getContextEntry,
+  isTreeEntry,
   ownKeywordNode,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
@@ -34,9 +35,9 @@ const isTopLevelLine = (tree: Tree, lineFrom: number): boolean => {
   return depth === 0;
 };
 
-const namesOf = (program: SparkProgram | undefined, type: string): string[] =>
-  Object.keys(program?.context?.[type] ?? {})
-    .filter((name) => !name.startsWith("$"))
+const namesOf = (program: SparkProgram | undefined, type: string, trees: boolean): string[] =>
+  Object.entries(program?.context?.[type] ?? {})
+    .flatMap(([name, entry]) => (name.startsWith("$") || isTreeEntry(type, entry) !== trees ? [] : [name]))
     .sort();
 
 export const amendTargetCompletions = (
@@ -64,8 +65,8 @@ export const amendTargetCompletions = (
     return items([...(keyword === "replace" ? TREE_KINDS.keys() : []), ...definitionKinds(view)], "kind", kind);
   }
   const treeType = TREE_KINDS.get(kind);
-  if (separator === ".") return treeType || !isDefinitionKind(view, kind) ? [] : items(namesOf(program, kind), kind, name);
-  return treeType && keyword === "replace" ? items(namesOf(program, treeType), kind, name) : undefined;
+  if (separator === ".") return treeType || !isDefinitionKind(view, kind) ? [] : items(namesOf(program, kind, false), kind, name);
+  return treeType && keyword === "replace" ? items(namesOf(program, treeType, true), kind, name) : undefined;
 };
 
 const HEADER_PARTS: ReadonlySet<string> = new Set<SparkdownNodeName>([
@@ -141,7 +142,7 @@ export const getAmendHover = (
   const entry = type
     ? getContextEntry(program?.context, type, name)
     : getContextEntry(program?.context, name, "$default");
-  if (!name || !entry || (mode === "override" ? keyword : !kind)) return null;
+  if (!name || !entry || isTreeEntry(type || name, entry) !== (keyword !== "") || (mode === "override" ? keyword : !kind)) return null;
   const target = keyword ? `${keyword} ${name}` : kind ? `${kind}.${name}` : name;
   const lines = keyword
     ? [replacedTree(target)]

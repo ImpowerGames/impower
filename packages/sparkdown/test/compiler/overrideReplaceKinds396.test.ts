@@ -209,6 +209,24 @@ override style {
     expect(live(program)["style"]!["$default"]?.["color"]).toBeUndefined();
   });
 
+  test.each([
+    ["a variable", "override style {\n  background = tint\n}"],
+    ["a literal", 'override style {\n  background = "blue"\n}'],
+    ["a variable and then a literal", 'override style {\n  background = tint\n}\noverride style {\n  background = "blue"\n}'],
+  ])("keeps a style that has the name of a property the kind sets to %s", (_value, block) => {
+    const program = compile(`store tint = "red"
+store ink = "white"
+
+define style.background {
+  text_color = ink
+}
+
+${block}
+`);
+    expect(errorsOf(program)).toEqual([]);
+    expect(live(program)["style"]!["background"]).toMatchObject({ $name: "background", text_color: "white" });
+  });
+
   test("that no definition has gets nothing, a variable's value included", () => {
     const program = compile(`store tint = "red"
 
@@ -219,6 +237,45 @@ override style.crad {
     expect(messagesOf(program)[0]).toContain("`crad` is not a known style");
     expect(styleOf(program, "crad")).toBeUndefined();
     expect(live(program)["style"]?.["crad"]).toBeUndefined();
+  });
+});
+
+describe("a kind the author names `view`", () => {
+  const HUD = `define view {
+  price = 1
+  size = 1
+}
+
+define view.badge {
+  size = 3
+}
+
+define view.hud as badge {
+  price = 5
+}
+`;
+  const after = (block: string) => {
+    const program = clean(`${HUD}\n${block}\n`);
+    const { hud, main } = (program.context as Tables)["view"]!;
+    return { hud: { price: hud.price, size: hud.size, parent: hud.$extends }, live: live(program)["view"]!["hud"], main };
+  };
+
+  test("takes both words, as any other kind does", () => {
+    const plain = after("");
+    expect(plain.hud).toEqual({ price: 5, size: 3, parent: "badge" });
+    const merged = after("override view.hud {\n  price = 9\n}");
+    expect(merged.hud).toEqual({ price: 9, size: 3, parent: "badge" });
+    expect(merged.live).toMatchObject({ price: 9 });
+    const restarted = after("replace view.hud {\n  size = 2\n}");
+    expect(restarted.hud).toEqual({ price: 1, size: 2, parent: "badge" });
+    expect(after("override view {\n  size = 4\n}\n\nreplace view.badge {\n}").hud).toEqual({ price: 5, size: 4, parent: "badge" });
+    for (const { main } of [merged, restarted]) expect(main).toEqual(plain.main);
+  });
+
+  test("leaves `replace layout` as it was", () => {
+    const program = clean(`${HUD}\nreplace layout main {\n  text "hi"\n}\n`);
+    expect(JSON.stringify(program.sparkle?.views?.["main"])).toContain("hi");
+    expect((program.context as Tables)["view"]!["hud"].price).toBe(5);
   });
 });
 

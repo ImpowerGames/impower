@@ -13,7 +13,6 @@ import {
   ownKeywordNode,
 } from "./defineSyntax";
 import { lineTextSpan } from "./luauTreeHelpers";
-import { VIEW_STRUCT_TYPE } from "./ruleNames";
 
 type Read = (from: number, to: number) => string;
 
@@ -130,7 +129,6 @@ export function amendRejection(node: SyntaxNodeLike, read: Read): AmendRejection
   const header = line && amendHeaderOf(node, line, read);
   if (!header) return undefined;
   const { from, to, mode, kind, name, ownKeyword, hasParent } = header;
-  if (kind === VIEW_STRUCT_TYPE) return { refusedKind: kind, from, to };
   const target = OWN_KEYWORD_KINDS.has(kind) ? ownKeywordRejection(header) : pathRejection(header, read);
   if (target) return { message: target, from, to };
   const unread = unreadRejection(header, line, read);

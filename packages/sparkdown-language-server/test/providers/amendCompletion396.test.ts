@@ -81,6 +81,23 @@ describe("`override` and `replace` in the editor (#396)", { timeout: 60000 }, ()
     expect(at("replace layout.@1\n").labels).toEqual([]);
   });
 
+  it("keeps layouts apart from the definitions of a kind the author names `view`", () => {
+    const named = `${PROJECT}define view {
+}
+
+define view.hud {
+}
+
+`;
+    const own = { program: compileProject(named) };
+    expect(complete(`${named}override view.@1
+`, own).labels).toEqual(["hud"]);
+    const layouts = complete(`${named}replace layout @1
+`, own).labels;
+    expect(layouts).toContain("main");
+    expect(layouts).not.toContain("hud");
+  });
+
   it("offers neither a parent nor a brace after a property target or a screen", () => {
     for (const header of ["override gadget.phone", "replace gadget.phone", "replace screen textbox"]) {
       for (const rest of ["@1\n", "@1 {\n}\n", "a@1 {\n}\n", "as @1 {\n}\n"]) {

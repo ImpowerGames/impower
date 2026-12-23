@@ -7,6 +7,7 @@ import {
   defineParentNode,
   defineWrittenKindNode,
   isConfigDefineKind,
+  isTreeEntry,
   OWN_KEYWORD_KINDS,
   ownKeywordNode,
 } from "../../syntax/defineSyntax";
@@ -21,13 +22,16 @@ export const AMEND_TARGET_CODE = "amend-target";
 export const AMEND_PARENT_CODE = "amend-parent";
 
 export const isDefinitionKind = (read: ProjectReadView, kind: string): boolean =>
-  kind !== VIEW_STRUCT_TYPE && (read.has(kind, "$default") || isConfigDefineKind(kind));
+  read.has(kind, "$default") || isConfigDefineKind(kind);
 
 export const amendsWholeKind = (node: NodeView): boolean =>
   amendKeywordNode(node)?.text().trim() === "override" && defineKindNode(node) === null;
 
 export const isDefined = (read: ProjectReadView, kind: string, name: string): boolean =>
   !name.startsWith("$") && read.has(kind, name);
+
+export const isTree = (read: ProjectReadView, type: string, name: string): boolean =>
+  !name.startsWith("$") && isTreeEntry(type, read.entry(type, name));
 
 export const definitionKinds = (read: ProjectReadView): string[] =>
   read.types().filter((type) => !type.startsWith("$") && !OWN_KEYWORD_KINDS.has(type) && isDefinitionKind(read, type));
@@ -47,7 +51,7 @@ const ELEMENT_TYPES: Readonly<Record<string, string>> = {
 };
 
 function unknownKind(read: ProjectReadView, mode: string, kind: string, at: { from: number; to: number }): Outcome {
-  const element = Object.keys(ELEMENT_TYPES).find((keyword) => isDefined(read, ELEMENT_TYPES[keyword]!, kind));
+  const element = Object.keys(ELEMENT_TYPES).find((keyword) => isTree(read, ELEMENT_TYPES[keyword]!, kind));
   if (element) {
     const form = `\`replace ${element} ${kind} { … }\``;
     const reason = mode === "override" ? `, and a ${element} can't be merged. Use ${form}.` : `. Write ${form}.`;
@@ -105,7 +109,9 @@ export const AMEND_TARGETS: StatementValidator<NodeView> = {
     if (!nameNode || !kind || OWN_KEYWORD_KINDS.has(kind) || (!kindNode && !amendsWholeKind(node))) return [];
     if (!isDefinitionKind(read, kind)) return [unknownKind(read, mode, kind, kindNode ?? nameNode)];
     if (!kindNode) return [];
+    const name = nameNode.text().trim();
+    if (isTree(read, kind, name)) return [unknownKind(read, mode, name, nameNode)];
     const unknown = unknownName(read, nameNode, kind, kind);
-    return unknown.length > 0 ? unknown : unusedParent(read, node, kind, nameNode.text().trim());
+    return unknown.length > 0 ? unknown : unusedParent(read, node, kind, name);
   },
 };
