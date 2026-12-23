@@ -15,7 +15,7 @@ component card(title) {
   }
 }
 
-view inventory {
+layout inventory {
   column.panel #child_gap=8 {
     text.title "Inventory"
     choice.0 { text }

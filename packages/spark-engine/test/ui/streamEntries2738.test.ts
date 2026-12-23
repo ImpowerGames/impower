@@ -25,7 +25,7 @@ define character.BUNNY {
   name = "BUNNY"
 }
 
-view phone {
+layout phone {
   thread {
     stream {
       template.dialogue.bubble { text }
@@ -178,7 +178,7 @@ component feed(n) {
   }
 }
 
-view main {
+layout main {
   feed(score)
 }
 

@@ -1,4 +1,4 @@
-view title in menu as base {
+layout title in menu as base {
   column #child_gap=16 {
     text "My Game"
     button "Play" @click=start
@@ -12,6 +12,6 @@ view title in menu as base {
   row.footer { text "v1" }
 }
 
-view badge { text "New" }
+layout badge { text "New" }
 
-view blank {}
+layout blank {}

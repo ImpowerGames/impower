@@ -82,7 +82,7 @@ define typewriter.aside {
   suffix = ")"
 }
 
-view hud {
+layout hud {
   aside #clear { text }
 }
 

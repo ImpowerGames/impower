@@ -314,7 +314,7 @@ describe("authored names shaped like synthetic ones", () => {
         "  end",
         "end",
         "",
-        "view __synth_6 {",
+        "layout __synth_6 {",
         '  text "hi"',
         "}",
         "",
