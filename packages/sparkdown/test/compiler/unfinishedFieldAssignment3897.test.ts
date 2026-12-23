@@ -169,4 +169,10 @@ describe("the tree where a field's value is missing (I-3897)", () => {
     expect(errorsAfter("color =")).toEqual([missing(1, 8, "other")]);
     expect(errorsAfter("color = 1 --[[ c ]]")).toHaveLength(1);
   });
+
+  test("a line with a compound operator is not the value of the unfinished field above it", () => {
+    const { context, errors } = compile(`define style.zz {\n  text {\n    color =\n    other += 1\n    after = 2\n  }\n}\n`);
+    expect(errors).toEqual([missing(2, 10, "other")]);
+    expect(context.style.zz.text).toEqual({ after: "2" });
+  });
 });
