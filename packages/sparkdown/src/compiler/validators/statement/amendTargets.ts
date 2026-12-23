@@ -8,6 +8,7 @@ import {
   isConfigDefineKind,
   OWN_KEYWORD_KINDS,
   ownKeywordNode,
+  unreadHeaderToken,
 } from "../../syntax/defineSyntax";
 import { VIEW_STRUCT_TYPE } from "../../syntax/ruleNames";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
@@ -82,6 +83,7 @@ export const AMEND_TARGETS: StatementValidator<NodeView> = {
       const type = node.name === "LuauView" ? VIEW_STRUCT_TYPE : kind;
       return mode === "replace" && nameNode ? unknownName(read, nameNode, type, kind) : [];
     }
+    if (unreadHeaderToken(node)) return [];
     const nameNode = getDescendent("LuauDefineName", defineHeader(node) ?? node);
     const kindNode = defineWrittenKindNode(node);
     const kind = (kindNode ?? nameNode)?.text().trim();

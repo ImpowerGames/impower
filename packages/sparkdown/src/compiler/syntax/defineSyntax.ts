@@ -9,6 +9,7 @@ import {
   followsMissingValue,
   findOwnDeclarationName,
   isLineContinuation,
+  isSyntaxTrivia,
   isTrivia,
   lineBreakValues,
   TRIVIA_BEFORE_STATEMENT,
@@ -152,6 +153,25 @@ export const defineParentNode = ((define: LinkedNode): LinkedNode | null => {
   const header = headerOf(define);
   return (writtenKindOf(header) && getDescendent("LuauDefineParentName", header!)) ?? null;
 }) as NodeStep;
+
+export const unreadHeaderToken = ((define: LinkedNode): LinkedNode | null => {
+  const begin = findChildByName(define, "LuauDefine_begin");
+  const unread = begin && getDescendent("LuauDefineUnreadHeader", begin);
+  if (!unread) return null;
+  const capture = unread.firstChild ?? unread;
+  return capture.firstChild ?? capture;
+}) as NodeStep;
+
+export function firstUnexpectedHeaderToken(node: SyntaxNode): SyntaxNode | null {
+  const unread = unreadHeaderToken(node);
+  if (unread) return unread;
+  const content = findChildByName(node, "LuauDefine_content");
+  let first = content?.firstChild ?? null;
+  while (first && first.name !== "LuauDefineBody" && isSyntaxTrivia(first)) {
+    first = first.nextSibling;
+  }
+  return first;
+}
 
 export const headerKindNode = kindOfHeader as OptionalNodeStep;
 

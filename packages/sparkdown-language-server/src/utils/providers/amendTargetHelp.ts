@@ -4,6 +4,7 @@ import {
   FLOWS,
   getContextEntry,
   ownKeywordNode,
+  unreadHeaderToken,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
@@ -133,7 +134,7 @@ export const getAmendHover = (
   const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
   const part = stack.find((node) => HEADER_PARTS.has(node.name));
   const declaration = part && stack.find((node) => amendKeywordNode(node.node));
-  if (!declaration) return null;
+  if (!declaration || unreadHeaderToken(declaration.node)) return null;
   const textOf = (node: { from: number; to: number } | null | undefined) =>
     node ? document.read(node.from, node.to).trim() : "";
   const mode = textOf(amendKeywordNode(declaration.node));

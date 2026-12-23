@@ -21,6 +21,18 @@ export function keywordBraceBody(block: SyntaxNode): SyntaxNode | null {
   return null;
 }
 
+function skippedBefore(node: SyntaxNode, before: number): SyntaxNode | null {
+  for (let child = node.firstChild; child && child.from < before; child = child.nextSibling) {
+    if (child.type.isError && child.to > child.from) return child;
+    const inner = skippedBefore(child, before);
+    if (inner) return inner;
+  }
+  return null;
+}
+
+export const skippedHeaderToken = (block: SyntaxNode, lineTo: number): SyntaxNode | null =>
+  skippedBefore(block, Math.min(keywordBraceBody(block)?.from ?? lineTo, lineTo));
+
 export function braceBodyParts(body: SyntaxNode): {
   begin: SyntaxNode | null;
   content: SyntaxNode | null;

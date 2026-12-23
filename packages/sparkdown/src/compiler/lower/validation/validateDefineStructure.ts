@@ -10,8 +10,10 @@ import {
   defineBody,
   defineHeader,
   defineKindNode,
+  firstUnexpectedHeaderToken,
   isOwnKeywordDeclaration,
   ownKeywordNode,
+  unreadHeaderToken,
 } from "../../syntax/defineSyntax";
 import { isCommentNode, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
@@ -38,7 +40,7 @@ export function validateDefineStructure(
 ): InkDiagnostic[] {
   const headerLine = lineTextSpan(node.from, node.to, ctx);
   if (!headerLine) return [];
-  const amended = amendStructureProblems(node, ctx, headerLine, firstUnexpectedHeaderToken(node));
+  const amended = amendStructureProblems(node, ctx, headerLine);
   if (amended) return amended;
   const error: DefineError = (message, from, to) => ({
     message,
@@ -95,14 +97,6 @@ function structKeywordKind(
   return null;
 }
 
-function unreadHeaderToken(define: SyntaxNode): SyntaxNode | null {
-  const begin = findChildByName(define, "LuauDefine_begin");
-  const unread = begin ? getDescendent("LuauDefineUnreadHeader", begin) : null;
-  if (!unread) return null;
-  const capture = unread.firstChild ?? unread;
-  return capture.firstChild ?? capture;
-}
-
 function firstCommentFrom(define: SyntaxNode, from: number, to: number): number | null {
   const cursor = define.cursor();
   do {
@@ -112,17 +106,6 @@ function firstCommentFrom(define: SyntaxNode, from: number, to: number): number 
     }
   } while (cursor.next());
   return null;
-}
-
-function firstUnexpectedHeaderToken(node: SyntaxNode): SyntaxNode | null {
-  const unread = unreadHeaderToken(node);
-  if (unread) return unread;
-  const content = findChildByName(node, "LuauDefine_content");
-  let first = content?.firstChild ?? null;
-  while (first && first.name !== "LuauDefineBody" && isTrivia(first)) {
-    first = first.nextSibling;
-  }
-  return first;
 }
 
 function headerTrailingDiagnostic(

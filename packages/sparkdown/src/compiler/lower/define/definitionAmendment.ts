@@ -56,6 +56,7 @@ function variableNames(table: ObjectExpression | undefined): Record<string, unkn
 function literalKeys(struct: Record<string, unknown>): Record<string, unknown> {
   const keys: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(struct)) {
+    // value-level: an already-read property name, whose `$` marks a field the compiler adds
     if (!key.startsWith("$")) setStructField(keys, key, isMap(value) ? literalKeys(value) : true);
   }
   return keys;

@@ -4,7 +4,7 @@ import { type ConfigField, type ConfigValue, readDefine } from "../../lower/defi
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import type { SourceSpan } from "../../lower/define/structSource";
 import { amendKeywordNode } from "../../syntax/amendSyntax";
-import { defineHeader, defineWrittenKindNode, LIST_ITEM, nestedBlocks, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
+import { defineHeader, defineWrittenKindNode, LIST_ITEM, nestedBlocks, OWN_KEYWORD_KINDS, unreadHeaderToken } from "../../syntax/defineSyntax";
 import { luauKeyText } from "../../syntax/ruleNames";
 import {
   DiagnosticSeverity,
@@ -64,6 +64,7 @@ export const DEFINITION_PROPERTIES: StatementValidator<NodeView> = {
     const { type, name } = target;
     if (OWN_KEYWORD_KINDS.has(type) || isRecursiveType(read, type)) return [];
     const amends = amendKeywordNode(node) !== null;
+    if (amends && unreadHeaderToken(node)) return [];
     if (amends && name !== KIND_DEFAULTS && !isDefined(read, type, name)) return [];
     if (!knownDefinitionProperties(read, type, name).described) return [];
     return node.inTree((define, text) => {

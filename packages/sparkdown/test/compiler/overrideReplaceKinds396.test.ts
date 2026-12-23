@@ -240,10 +240,56 @@ end
     }
   });
 
-  test("a space in place of the dot is a warning that names the dotted form", () => {
-    expect(messagesOf(compile('override style button {\n  color = "red"\n}\n'))).toEqual([
-      "This `override` header cannot be read past `override style`. Write `override style.NAME { … }`, with its body inside the braces.",
-    ]);
+  describe("warns with the form to write and changes nothing", () => {
+    const plain = compile(LAMP);
+    const goesInBraces = (word: string, target: string) =>
+      `The body of this \`${word}\` goes in braces that open on its header line: \`${word} ${target} { … }\`.`;
+    const readPast = (read: string, form: string) =>
+      `cannot be read past \`${read}\`. Write \`${form} { … }\`, with its body inside the braces.`;
+
+    test.each([
+      ["override ware lamp {\n  price = 9\n}", readPast("override ware", "override ware.lamp")],
+      ["override ware lamp { price = 9 }", readPast("override ware", "override ware.lamp")],
+      ["replace ware lamp {\n  price = 9\n}", readPast("replace ware", "replace ware.lamp")],
+      ['override style button {\n  color = "red"\n}', readPast("override style", "override style.button")],
+      ["override ware.lamp big {\n  price = 9\n}", readPast("override ware.lamp", "override ware.lamp")],
+      ["replace layout main big {\n  stage\n}", readPast("replace layout main", "replace layout main")],
+      ["override ware. { price = 9 }", "has no name after `ware.`: write `override ware.NAME { … }`."],
+      ["override ware. {\n  price = 9\n}", "has no name after `ware.`: write `override ware.NAME { … }`."],
+      ["override ware.lamp.size.deep {\n  price = 9\n}", "Write `override ware.lamp { size { deep { … } } }`."],
+      ["override ware as lamp {\n  price = 9\n}", "Write `override ware { … }`."],
+      ["override define ware.lamp { price = 9 }", "`override` takes the place of `define`. Write `override ware.lamp { … }`."],
+      ['replace layout { text "hi" }', "Write `replace layout NAME { … }`."],
+      ['replace layout {\n  text "hi"\n}', "Write `replace layout NAME { … }`."],
+      ["override ware.lamp", goesInBraces("override", "ware.lamp")],
+      ["replace ware.lamp", goesInBraces("replace", "ware.lamp")],
+      ["replace style.button\n{\n}", goesInBraces("replace", "style.button")],
+      ["replace layout main", goesInBraces("replace", "layout main")],
+      ["replace layout main as chat", goesInBraces("replace", "layout main")],
+      ["replace screen textbox", goesInBraces("replace", "screen textbox")],
+    ])("%j", (block, message) => {
+      const program = compile(`${LAMP}\n${block}\n`);
+      expect(errorsOf(program)).toEqual([]);
+      expect(messagesOf(program)).toEqual([expect.stringContaining(message)]);
+      expect(program.context).toEqual(plain.context);
+      expect(program.sparkle).toEqual(plain.sparkle);
+      expect(live(program)).toEqual(live(plain));
+    });
+  });
+
+  test("story text that begins with either word stays story text", () => {
+    for (const line of [
+      "replace component hero a day",
+      "replace layout main a bit",
+      "replace layout after layout with {care}",
+      'replace item {if amount == 1 then "a" else "b"}',
+      "replace item {amount == 1}",
+      "replace the {care}",
+      "override it all",
+    ]) {
+      const program = compile(`store care = "care"\nstore amount = 1\n\nscene shop\n  ${line}\n  fin\nend\n`);
+      expect([...errorsOf(program), ...warningsOf(program)], line).toEqual([]);
+    }
   });
 
   test("a missing brace is a warning that names the word that was written", () => {

@@ -100,7 +100,7 @@ describe("`override` and `replace` in the editor (#396)", { timeout: 60000 }, ()
   });
 
   it("says what a block does to its target and what the target holds", async () => {
-    const text = `${PROJECT}override gadget.phone {\n  power = 4\n}\n\nreplace component card(title) {\n  text title\n}\n`;
+    const text = `${PROJECT}override gadget.phone {\n  power = 4\n}\n\noverride gadget tablet {\n}\n\nreplace component card(title) {\n  text title\n}\n`;
     const documents = new SparkdownDocumentRegistry(["references"]);
     const uri = "file:///proj/main.sd";
     documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
@@ -116,6 +116,7 @@ describe("`override` and `replace` in the editor (#396)", { timeout: 60000 }, ()
       expect(value, part).toContain("power = 4");
       expect(value, part).toContain('ringtone = "chime"');
     }
+    expect(await hoverAt(text.indexOf("gadget tablet") + 1)).not.toContain("defaults of every");
     expect(await hoverAt(text.indexOf("replace") + 1)).toContain("in the place of `component card`");
     expect(await hoverAt(text.indexOf("define gadget.phone") + 9)).not.toContain("keeps the rest");
   });
