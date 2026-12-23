@@ -9,8 +9,12 @@ import {
   type LuauLint,
   type LuauScriptLints,
 } from "../../lint/collectLuauLints";
+import { builtinTypeCallMessage, findBuiltinTypeCalls } from "../../lint/builtinTypeCalls";
 import { indexProgramNames, type LuauProgramNames } from "../../lint/luauNames";
 import { lintDiagnostics, scriptLints } from "../../lint/scriptLints";
+import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
+import { BUILTIN_TYPE_CALL_CODE, DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { LANGUAGE_NAME } from "../../types/documentTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
@@ -20,6 +24,7 @@ export interface GlobalNameLintsHost {
   passWork: PassWorkCounter;
   preludeUri: string;
   builtinNames(): ReadonlySet<string>;
+  builtinGlobalNames(): ReadonlySet<string>;
   scriptPath(uri: string, mainUri: string): string;
   profilerId: string | undefined;
 }
@@ -28,6 +33,21 @@ type ScriptNames = { uri: string } & Pick<
   LuauScriptLints,
   "names" | "globalShadows" | "uncertainGlobalUses" | "outermostLocals" | "mentionsUnplaced" | "mentionsUnplacedVariable" | "misreadStatements" | "topLevelMembers"
 >;
+
+function reportBuiltinTypeCalls(host: GlobalNameLintsHost, program: SparkProgram, scripts: readonly ScriptNames[]): void {
+  const authored = scripts.filter(({ uri }) => uri !== host.preludeUri);
+  for (const { uri, name, from, to } of findBuiltinTypeCalls(authored, host.builtinGlobalNames())) {
+    const doc = host.documents.get(uri);
+    if (!doc) continue;
+    ((program.diagnostics ??= {})[uri] ??= []).push({
+      range: doc.range(from, to),
+      code: BUILTIN_TYPE_CALL_CODE,
+      severity: DiagnosticSeverity.Error,
+      message: diagnosticMarkup(builtinTypeCallMessage(name)),
+      source: LANGUAGE_NAME,
+    });
+  }
+}
 
 export function lintGlobalNames(host: GlobalNameLintsHost, program: SparkProgram): LuauProgramNames {
   const uri = program.uri;
@@ -76,6 +96,7 @@ export function lintGlobalNames(host: GlobalNameLintsHost, program: SparkProgram
     }
     for (const { uri: scriptUri, lint } of lintGlobalsUsedAsLocals(names, scripts, builtins, lineOf)) report(scriptUri, lint);
   }
+  reportBuiltinTypeCalls(host, program, scripts);
   for (const [scriptUri, list] of lints) {
     const doc = host.documents.get(scriptUri);
     if (!doc) continue;
