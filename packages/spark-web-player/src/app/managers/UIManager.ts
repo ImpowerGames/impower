@@ -1526,7 +1526,7 @@ export default class UIManager extends Manager {
     const placed = (node: Element) =>
       Array.from(node.children).filter(
         (child): child is HTMLElement =>
-          !child.hasAttribute(STREAM_RESERVED_ATTRIBUTE) && "offsetTop" in child && !child.hasAttribute(STAGED_ATTRIBUTE),
+          !child.hasAttribute(STREAM_RESERVED_ATTRIBUTE) && "offsetTop" in child && !this.staged(child),
       );
     const entries = () =>
       el.matches(BOTTOM_STREAM)
