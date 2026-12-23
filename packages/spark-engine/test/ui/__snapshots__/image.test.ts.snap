@@ -261,6 +261,7 @@ exports[`image > hide backdrop 1`] = `
             {
               "$name": "hide",
               "$type": "animation",
+              "hides": true,
               "keyframes": [
                 {
                   "opacity": 0,
