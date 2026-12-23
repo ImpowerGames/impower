@@ -31,7 +31,7 @@ define character.sam {
 `;
 
 const view = (speaker: string) => `
-view exchange {
+layout exchange {
   frame {
     dialogue.line #speaker=${speaker} {
       text

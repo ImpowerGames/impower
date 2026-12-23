@@ -122,7 +122,7 @@ describe("a loop in a Sparkle view is not checked", () => {
   test("for i = 8, 1 in a view", () => {
     expect(
       diagnoseWithLints(
-        'view main {\n  for i = 8, 1 do\n    text "n={i}"\n  end\n}\n',
+        'layout main {\n  for i = 8, 1 do\n    text "n={i}"\n  end\n}\n',
       ).filter((m) => m.startsWith("For loop")),
     ).toEqual([]);
   });

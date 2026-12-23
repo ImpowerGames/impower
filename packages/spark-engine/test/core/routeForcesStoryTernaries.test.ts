@@ -52,8 +52,8 @@ const previewLine = (lines: string[], label: string) => {
   const program = compileSrc(lines.join("\n"));
   const game: any = newGame(program);
   const searches: SearchRecord[] = [];
-  const searchRoute = game.searchRoute.bind(game);
-  game.searchRoute = (from: unknown, to: unknown, budget: unknown) => {
+  const searchRoute = game._planner.searchRoute.bind(game._planner);
+  game._planner.searchRoute = (from: unknown, to: unknown, budget: unknown) => {
     const route = searchRoute(from, to, budget);
     searches.push({
       from: typeof from === "string" ? from : String((from as any)?.flow ?? from),

@@ -24,7 +24,7 @@ describe("a binding that throws does not blank the preview", () => {
   test("the rest of the layout still mounts", async () => {
     const h = createHarness(
       `store player = { name = "A" }
-view main {
+layout main {
   text "before"
   text "{player.stats.hp}"
   text "after"
@@ -49,10 +49,10 @@ describe("opening a layout keeps the beat's other changes", () => {
 function hurt()
   hp = 50
 end
-view main {
+layout main {
   text "HP: {hp}"
 }
-view hud {
+layout hud {
   text "HUD"
 }
 
@@ -88,7 +88,7 @@ describe("handlers do not outlive the id space they are keyed by", () => {
     const h = createHarness(
       `function noop()
 end
-view main {
+layout main {
   button "Go" @click=noop
 }
 `,

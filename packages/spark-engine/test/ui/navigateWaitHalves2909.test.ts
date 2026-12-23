@@ -3,7 +3,7 @@ import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { seconds, wire } from "./harness/wireMessages";
 
-const SOURCE = `view main {
+const SOURCE = `layout main {
   backdrop {
     image
   }
@@ -15,13 +15,13 @@ const SOURCE = `view main {
 }
 screen menu {
 }
-view pause in menu {
+layout pause in menu {
   text "Paused"
 }
-view settings in menu {
+layout settings in menu {
   text "Settings"
 }
-view panel {
+layout panel {
   text "Panel"
 }
 define image.BG {
@@ -173,14 +173,14 @@ describe("in play, a screen line's `wait` holds until the motion it plays has en
   });
 
   test("a textless screen line with `wait` closes a text box that opened by itself", async () => {
-    const h = createHarness(`view note {
+    const h = createHarness(`layout note {
   paper {
     note {
       text
     }
   }
 }
-view panel {
+layout panel {
   text "Panel"
 }
 

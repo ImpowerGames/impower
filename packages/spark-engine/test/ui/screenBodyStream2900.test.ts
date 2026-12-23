@@ -11,7 +11,7 @@ screen inbox {
 ${screen}
   slot
 }
-view phone in inbox { ${layout} }
+layout phone in inbox { ${layout} }
 
 scene start
   [[open phone]]

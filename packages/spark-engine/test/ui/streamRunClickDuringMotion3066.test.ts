@@ -17,12 +17,12 @@ screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-view phone in textbox {
+layout phone in textbox {
   thread {
     stream #advance=auto {
       template.dialogue.bubble #variant=receive { text }

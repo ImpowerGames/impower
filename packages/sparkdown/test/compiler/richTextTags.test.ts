@@ -38,7 +38,7 @@ function diagnose(source: string): string[] {
   return out;
 }
 
-const view = (line: string) => `view main {\n  ${line}\n}\n`;
+const view = (line: string) => `layout main {\n  ${line}\n}\n`;
 
 describe("rich text tags · tokenization", () => {
   test("recognized tags are their own nodes, not string characters", () => {

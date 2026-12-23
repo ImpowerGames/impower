@@ -1731,6 +1731,7 @@ export class StoryVm implements Vm {
     const checkWatches = options.watches === "check" && this._watches.size > 0;
     const stopAtBeats = options.stopAtBeats ?? true;
     const executed: ProgramAddress[] = [];
+    const instructionStarts = { executed: [] as number[], diagnostics: [] as number[] };
     const beatAddresses: ProgramAddress[] = [];
     const stepLog: ProgramAddress[] = [];
     const extra: Diagnostic[] = [];
@@ -1765,6 +1766,7 @@ export class StoryVm implements Vm {
           }
         }
         const stepBefore = story.stepCount;
+        const diagnosticsBefore = options.recordExecuted ? story.diagnosticsWaiting : 0;
         stepLog.length = 0;
         breaks = [];
         story.stepLimit = callbackSteps === null ? null : stepBefore + 1 + callbackSteps;
@@ -1778,14 +1780,16 @@ export class StoryVm implements Vm {
         } finally {
           story.stepLimit = null;
         }
-        if (options.recordExecuted) {
-          for (const address of stepLog) {
-            executed.push(address);
-          }
-        }
         if (story.pausedBeforeCondition !== null && story.stepCount === stepBefore) {
           stop = this.decisionStop(story.pausedBeforeCondition);
           break;
+        }
+        if (options.recordExecuted) {
+          instructionStarts.executed.push(executed.length);
+          instructionStarts.diagnostics.push(diagnosticsBefore);
+          for (const address of stepLog) {
+            executed.push(address);
+          }
         }
         for (const address of stepLog) {
           if (breakpoints.has(address)) {
@@ -1825,6 +1829,7 @@ export class StoryVm implements Vm {
       breaks,
       conditions,
       executed,
+      instructionStarts,
       beatAddresses,
     };
   }
