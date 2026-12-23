@@ -49,7 +49,7 @@ For definition files and modules (#906):
 For builtins and nonstrict mode (#908):
 
 - a table's state (`Sealed`, `Unsealed`, `Free` or `Generic`);
-- a check that Luau is expected to stop with an internal error, and its message;
+- a check that Luau is expected to stop with an internal error, and its message (the two `luau_ice_…` cases of the annotations port also wait for this);
 - whether a `TypeMismatch` equals one built from two given types (`mismatchEquals`);
 - a function's level read before a check and compared after it.
 

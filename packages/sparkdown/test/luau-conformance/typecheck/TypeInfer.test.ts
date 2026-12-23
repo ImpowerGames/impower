@@ -1984,7 +1984,6 @@ end then _._G else ...
     name: "standalone_constraint_solving_incomplete_is_hidden",
     fixture: "Fixture",
     flags: { DebugLuauMagicTypes: true, DebugLuauAlwaysShowConstraintSolvingIncomplete: false },
-    skip: { notApplicable: "uses the debug-only magic type _luau_force_constraint_solving_incomplete (DebugLuauMagicTypes), which forces an internal solver error" },
     source: `
         local function _f(_x: _luau_force_constraint_solving_incomplete) end
     `,
@@ -1994,7 +1993,6 @@ end then _._G else ...
     name: "non_standalone_constraint_solving_incomplete_is_hidden",
     fixture: "Fixture",
     flags: { DebugLuauMagicTypes: true },
-    skip: { notApplicable: "uses the debug-only magic type _luau_force_constraint_solving_incomplete (DebugLuauMagicTypes), which forces an internal solver error" },
     source: `
         local function _f(_x: _luau_force_constraint_solving_incomplete) end
         local x: number = true

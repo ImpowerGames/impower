@@ -668,7 +668,7 @@ portUpstreamFile("TypeInfer.annotations.test.cpp", [
     source: `
         local a: _luau_print
     `,
-    expect: [],
+    expect: [{ errors: 1 }, { error: 0, message: "_luau_print requires one generic parameter" }],
   },
   {
     name: "instantiate_type_fun_should_not_trip_rbxassert",
