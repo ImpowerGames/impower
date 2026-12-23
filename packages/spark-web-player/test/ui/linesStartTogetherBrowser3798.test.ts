@@ -244,6 +244,16 @@ layout main {
     backing { text "." }
     ${order.map((name) => `${name} { text ${name === "badge" ? '"."' : ""} }`).join("\n    ")}
   }
+  cover { text "." }
+}
+
+define style.cover {
+  position = "absolute"
+  top = "0"
+  left = "60px"
+  width = "40px"
+  height = "200px"
+  background = "rgb(255, 255, 0)"
 }
 
 define style.frame {
@@ -301,6 +311,156 @@ define style.action {
 scene start
   They wait.
   MIA: Follow me.
+end
+`;
+
+const RESET = `
+  position = "static"
+  inset = "auto"
+  margin = "0"
+  padding = "0"
+  height = "80px"
+  color = "transparent"
+`;
+
+const NEWER = `${PEOPLE}
+layout main {
+  frame {
+    third #clear { text }
+    second #clear { text }
+    first #clear { text }
+  }
+}
+
+define style.frame {
+  position = "relative"
+  width = "300px"
+  height = "200px"
+}
+
+define style.third {
+  ${RESET}
+  width = "100px"
+}
+
+define style.second {
+  ${RESET}
+  width = "200px"
+  background = "rgb(0, 128, 0)"
+  opacity = 1
+  (@hide) { opacity = 0.9 transition = "opacity 2s linear" }
+}
+
+define style.first {
+  ${RESET}
+  width = "260px"
+  background = "rgb(255, 0, 0)"
+  opacity = 1
+  (@hide) { opacity = 0.9 transition = "opacity 3s linear" }
+}
+
+scene start
+  (write first Red) <speed=0>One.
+  (write second Green) <speed=0>Two.
+  (write third Blue) <speed=0>Three.
+end
+`;
+
+const TRACKS = `${PEOPLE}
+layout main {
+  frame {
+    column {
+      dialogue #clear { text }
+      speakername #clear { text }
+    }
+    action #clear { text }
+  }
+}
+
+define style.frame {
+  position = "relative"
+  display = "grid"
+  grid_template_columns = "max-content 140px"
+  width = "400px"
+}
+
+define style.column {
+  position = "static"
+  grid_column = "1"
+  grid_row = "1"
+}
+
+define style.speakername {
+  ${RESET}
+  width = "40px"
+}
+
+define style.dialogue {
+  ${RESET}
+  width = "180px"
+}
+
+define style.action {
+  ${RESET}
+  grid_column = "2"
+  grid_row = "1"
+  width = "140px"
+  opacity = 1
+  (@hide) { opacity = 0 transition = "opacity 1s linear" }
+}
+
+scene start
+  (write speakername S) They wait.
+  MIA: Follow me.
+end
+`;
+
+const TRAVELS = `${PEOPLE}
+store composing = true
+
+layout main {
+  handset {
+    stream.thread #advance=auto #pause=0.2s #replace=run #stack=bottom {
+      template.dialogue.bubble #from=draft { text }
+    }
+    if composing then
+      composer {
+        draft { text "Draft" }
+      }
+    end
+  }
+}
+
+define style.handset {
+  display = "flex"
+  flex_direction = "column"
+  justify_content = "space-between"
+  height = "400px"
+  width = "300px"
+}
+
+define style.bubble {
+  height = "40px"
+  transition_property = "opacity, layout"
+  transition_duration = "0.5s"
+  transition_timing_function = "linear"
+}
+
+define style.composer {
+  position = "static"
+  opacity = 1
+  (@hide) { opacity = 0 transition = "opacity 0.8s linear" }
+}
+
+define style.draft {
+  position = "static"
+  height = "40px"
+}
+
+scene start
+  One.
+  & composing = false
+  MIA: Hello from the draft!
 end
 `;
 
@@ -637,6 +797,21 @@ describe("in Chromium, a line starts what it removes and what it adds together (
     ["static siblings", STATIC],
     ["static siblings, the old one first", { ...STATIC, order: ["action #clear", "dialogue #clear", "badge"] }],
     ["items of a flex box", { ...STATIC, frame: 'display = "flex" z_index = 0' }],
+    [
+      "items of a grid with an `order`",
+      {
+        ...STATIC,
+        frame: 'display = "grid" z_index = 0',
+        words: 'position = "static" grid_area = "1 / 1"',
+        badge: 'position = "static" grid_area = "1 / 1" order = 3',
+        order: ["badge", "dialogue #clear", "action #clear"],
+      },
+    ],
+    ["static siblings with a backdrop, in a box with no `z_index`", { ...STATIC, frame: 'display = "block"' }],
+    [
+      "static siblings with a badge above them, in a box with no `z_index`",
+      { ...STATIC, frame: 'display = "block"', badge: 'position = "absolute" top = "0" left = "0" z_index = 1' },
+    ],
     ...['transform = "rotate(4deg)"', "opacity = 0.999"].map((over): [string, Siblings] => [
       `static siblings after one with ${over}`,
       { ...STATIC, badge: `position = "static" margin_bottom = "-40px" ${over}`, order: ["badge", "dialogue #clear", "action #clear"] },
@@ -653,6 +828,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
       const at = (left: number, top: number) => pixelAt(page, box.left + left * box.scale, box.top + top * box.scale);
       expect(await pixelAt(page, x, y)).toEqual([0, 128, 0]);
       expect(await at(20, 20)).toEqual([0, 0, 255]);
+      expect(await at(80, 60)).toEqual([255, 255, 0]);
       const [red, green] = await at(230, 60);
       expect(red).toBeGreaterThan(100);
       expect(green).toBe(0);
@@ -681,6 +857,44 @@ describe("in Chromium, a line starts what it removes and what it adds together (
       });
       expect((await pixelAt(page, middle!, top!))[0]).toBeGreaterThan(150);
       expect((await pixelAt(page, middle!, bottom!))[0]).toBeGreaterThan(150);
+    });
+  }, 120_000);
+
+  test("of two that leave, the one that came later stays over the older one", async () => {
+    await inPage(NEWER, async (page) => {
+      const place = await page.evaluate(() => {
+        const { left, top, width, height } = document.querySelector("#game-ui .first")!.getBoundingClientRect();
+        return { x: left + width / 2, y: top + height / 2 };
+      });
+      await call(page, "press", [], 100);
+      expect(await pixelAt(page, place.x, place.y)).toEqual([0, 128, 0]);
+      await call(page, "press", [], 100);
+      expect(await call(page, "marked")).toBe(2);
+      const [red, green] = await pixelAt(page, place.x, place.y);
+      expect(green).toBeGreaterThan(100);
+      expect(red).toBeLessThan(40);
+    });
+  }, 120_000);
+
+  test("something that leaves a grid keeps its place when the columns change", async () => {
+    await inPage(TRACKS, async (page) => {
+      const moments = await call<Moment[]>(page, "press", [".action", ".column"], 400);
+      const [was, ...rest] = seenOf(moments, ".action").map(([seen]) => seen!);
+      const columns = seenOf(moments, ".column").map(([seen]) => seen!.width);
+      expect(columns.at(-1)! - columns[0]!).toBeGreaterThan(100);
+      const leaving = rest.filter((seen) => seen.leaving);
+      expect(leaving.length).toBeGreaterThan(3);
+      expect(leaving.map(({ x, y }) => near(x, was!.x) && near(y, was!.y))).not.toContain(false);
+    });
+  }, 120_000);
+
+  test("a stream's entry travels from an origin inside something that leaves on the same line", async () => {
+    await inPage(TRAVELS, async (page) => {
+      const moments = await call<Moment[]>(page, "press", [".bubble", ".draft"], 900);
+      const draft = moments[0]!.seen[".draft"]![0]!;
+      const bubbles = seenOf(moments, ".bubble").flatMap(([seen]) => (seen && seen.shown > 0 ? [seen] : []));
+      expect(near(bubbles[0]!.y, draft.y, 40), `the draft is at ${draft.y} and the entry starts at ${bubbles[0]!.y}`).toBe(true);
+      expect(bubbles[0]!.y - bubbles.at(-1)!.y).toBeGreaterThan(100);
     });
   }, 120_000);
 

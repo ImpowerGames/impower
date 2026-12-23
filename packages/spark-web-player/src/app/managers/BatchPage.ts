@@ -85,6 +85,8 @@ const reshapes = (op: IMessage): boolean => {
 export class BatchPage {
   protected pending: IMessage[] = [];
 
+  protected lifted = new Set<HTMLElement>();
+
   protected reconciling: boolean;
 
   protected copy?: {
@@ -325,7 +327,7 @@ export class BatchPage {
       if (id) {
         const existing = find(id);
         if (existing && existing !== copy.root && existing.tagName.toLowerCase() === type.toLowerCase()) {
-          el = existing;
+          el = unstampLeaving(existing);
         } else if (existing && existing !== copy.root) {
           remove(existing);
         }
@@ -452,7 +454,9 @@ export class BatchPage {
     for (const { element, presence, lifts, removed, arrival } of effects) {
       const el = element ? this.lookup(copy, element) : undefined;
       if (el && lifts && !el.closest(`[${LEAVING_ATTRIBUTE}]`)) {
+        [...this.lifted].filter((inner) => el.contains(inner)).forEach(unstampLeaving);
         stampLeaving(el, this.host.overlay, removed);
+        this.lifted.add(el);
       } else if (el && presence !== "hide" && arrival == null) {
         unstampLeaving(el);
       }

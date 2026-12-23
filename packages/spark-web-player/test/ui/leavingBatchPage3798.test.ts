@@ -81,4 +81,19 @@ describe.each([
     page.apply(presence("box", { presence: "show", returns: true }));
     expect(ids(page, "words")).toEqual(["inner"]);
   });
+
+  test("an element that is made again while it leaves", () => {
+    const page = pageOf(styled, make("box", "box", [make("inner", "words")], ""));
+    page.apply(creates("box", "box"));
+    expect(ids(page, "words")).toEqual(["inner"]);
+  });
+
+  test("an element and the one around it that start to leave in one batch, when the outer one comes back", () => {
+    const page = pageOf(styled, make("outer", "panel", [make("inner", "box", [make("words", "words")])]));
+    page.apply(presence("inner", { presence: "hide", lifts: true }));
+    page.apply(presence("outer", { presence: "hide", lifts: true }));
+    expect(ids(page, "words")).toEqual([]);
+    page.apply(presence("outer", { presence: "show", returns: true }));
+    expect(ids(page, "words")).toEqual(["words"]);
+  });
 });

@@ -3604,11 +3604,11 @@ export default class UIManager extends Manager {
       }
       return styles;
     };
-    const origins = new Set(originIds(ops).map((id) => this.peekElement(id)));
+    const origins = originIds(ops).map((id) => this.peekElement(id));
     return this._layoutMotion.measure(
       overlay,
       styling,
-      (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null || this.staged(el) || (this._leaving.has(el) && !origins.has(el)),
+      (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null || this.staged(el) || (this._leaving.has(el) && !origins.some((origin) => origin && el.contains(origin))),
       this.layoutChangesOf(params, ops, incoming),
     );
   }

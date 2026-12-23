@@ -18,10 +18,11 @@ export const stampLeaving = (el: Element, root: Element, removed = false): void 
   }
 };
 
-export const unstampLeaving = (el: Element): void => {
+export const unstampLeaving = <T extends Element>(el: T): T => {
   if (el.hasAttribute(LEAVING_ATTRIBUTE)) {
     [LEAVING_ATTRIBUTE, ...MARKS].forEach((name) => el.removeAttribute(name));
   }
+  return el;
 };
 
 export const copyLeaving = (from: Element, to: Element): void => {

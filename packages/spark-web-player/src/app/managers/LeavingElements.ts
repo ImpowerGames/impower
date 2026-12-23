@@ -5,7 +5,7 @@ import type { LayoutPoint } from "../../../../spark-dom/src/classes/LayoutMotion
 import { PresenceElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
 import { LEAVING_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/leavingCondition";
 import { stampLeaving, unstampLeaving } from "../utils/leavingStamp";
-import { paintPlace, paintStyles, stacksItems, type PaintPlace, type PaintStyles } from "../utils/paintOrder";
+import { paintPlace, paintStyles, type Painted, type PaintPlace, type PaintStyles } from "../utils/paintOrder";
 
 const FREED: Readonly<Record<string, string>> = {
   position: "absolute",
@@ -20,6 +20,11 @@ const FREED: Readonly<Record<string, string>> = {
   "max-height": "none",
   right: "auto",
   bottom: "auto",
+  order: "0",
+  "grid-row-start": "auto",
+  "grid-row-end": "auto",
+  "grid-column-start": "auto",
+  "grid-column-end": "auto",
 };
 
 const INSETS = {
@@ -45,7 +50,7 @@ interface Leaver {
   spot?: LayoutPoint;
   scale?: LayoutPoint;
   place: PaintPlace;
-  stood: Set<Element>;
+  stood: Set<HTMLElement>;
   size?: { width: number; height: number };
   fix: LayoutPoint;
   written: Map<string, Written>;
@@ -152,13 +157,12 @@ export class LeavingElements {
 
   follow(): void {
     for (const { parent, stood } of this._leaving.values()) {
-      const standing = this.standing(parent);
-      stood.forEach((el) => !standing.has(el) && stood.delete(el));
+      const drawn = this.drawn(parent);
+      stood.forEach((el) => !drawn.has(el) && stood.delete(el));
     }
-    this.arrange();
     this._frame?.();
     this._frame = undefined;
-    if (!this.followHolders()) {
+    if (!this.arrange()) {
       return;
     }
     const view = this._host.overlay()?.ownerDocument.defaultView;
@@ -230,8 +234,8 @@ export class LeavingElements {
     const leaver: Leaver = {
       parent,
       inert: el.hasAttribute("inert"),
-      place: paintPlace(el, stacksItems(parent)),
-      stood: this.standing(parent),
+      place: paintPlace(el),
+      stood: this.drawn(parent),
       fix: { x: 0, y: 0 },
       written: new Map(),
     };
@@ -333,35 +337,33 @@ export class LeavingElements {
     return follows;
   }
 
-  protected standing(parent: Element): Set<Element> {
-    return new Set(Array.from(parent.children).filter((el) => !this._leaving.has(el as HTMLElement) && el.getClientRects().length > 0));
+  protected drawn(parent: Element): Set<HTMLElement> {
+    return new Set(
+      Array.from(parent.children as HTMLCollectionOf<HTMLElement>).filter((el) => el.style && el.getClientRects().length > 0),
+    );
   }
 
   protected arranged(gone?: Element): PaintStyles {
     const styles: PaintStyles = new Map();
-    const leavers = [...this._leaving].filter(([el]) => el !== gone && el.parentElement);
-    for (const parent of new Set(leavers.map(([el]) => el.parentElement!))) {
-      const item = stacksItems(parent);
-      const children = Array.from(parent.children as HTMLCollectionOf<HTMLElement>)
-        .filter((el) => el !== gone && el.style && el.getClientRects().length > 0)
-        .map((el) => {
-          const leaver = this._leaving.get(el);
-          return {
-            el,
-            place: leaver?.place ?? this._raised.get(el)?.place ?? paintPlace(el, item),
-            ...(leaver
-              ? { leaves: { pinned: leaver.written.has("position"), under: (other: HTMLElement) => !leaver.stood.has(other) } }
-              : {}),
-          };
-        });
-      for (const [el, style] of paintStyles(parent, children)) {
+    const leavers = [...this._leaving.keys()].filter((el) => el !== gone && el.parentElement);
+    for (const parent of new Set(leavers.map((el) => el.parentElement!))) {
+      const children = [...this.drawn(parent)].filter((el) => el !== gone);
+      const painted = children.map((el): Painted => {
+        const leaver = this._leaving.get(el);
+        return {
+          el,
+          place: this.placeOf(el),
+          ...(leaver ? { pinned: leaver.written.has("position"), under: (other) => !leaver.stood.has(other) } : {}),
+        };
+      });
+      for (const [el, style] of paintStyles(parent, painted)) {
         styles.set(el, { ...styles.get(el), ...style });
       }
     }
     return styles;
   }
 
-  protected arrange(gone?: Element): void {
+  protected arrange(gone?: Element): boolean {
     const styles = this.arranged(gone);
     for (const [el, { written }] of [...this._raised]) {
       const style = styles.get(el);
@@ -374,13 +376,11 @@ export class LeavingElements {
       this._raised.set(el, raised);
       quietly(el, () => this.write(el, raised.written, style));
     }
+    return this.followHolders();
   }
 
   protected placeOf(el: HTMLElement): PaintPlace {
-    return (
-      this._leaving.get(el)?.place ??
-      paintPlace(el, el.parentElement != null && stacksItems(el.parentElement))
-    );
+    return this._leaving.get(el)?.place ?? this._raised.get(el)?.place ?? paintPlace(el);
   }
 
   protected lower(el: HTMLElement): void {
