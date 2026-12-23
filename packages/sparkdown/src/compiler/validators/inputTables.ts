@@ -1,4 +1,5 @@
-import type { DefinitionLayers } from "../types/definitionTypes";
+import type { DefinitionAmendment, DefinitionLayers } from "../types/definitionTypes";
+import type { AssetCollision } from "../types/diagnosticTypes";
 import type { InputTable, ProjectInputs } from "./contracts";
 
 export const sameJson = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -65,6 +66,19 @@ export const DEFINITION_LAYERS: InputTable<readonly [type: string, name: string]
   equal: sameJson,
 };
 
+export const DEFINED_ENTRY: InputTable<readonly [type: string, name: string], unknown> = {
+  name: "definedEntry",
+  input: ([type, name], inputs) => own(own(inputs.definedEntries, type) as object | undefined, name),
+  equal: sameJson,
+};
+
+export const TARGET_AMENDMENTS: InputTable<readonly [type: string, name: string], readonly DefinitionAmendment[]> = {
+  name: "targetAmendments",
+  input: ([type, name], inputs) =>
+    (inputs.amendments ?? []).filter((amendment) => amendment.type === type && amendment.name === name),
+  equal: sameJson,
+};
+
 export const DECLARED_PARENT_TYPE: InputTable<string, boolean> = {
   name: "declaredParentType",
   input: (type, inputs) => inputs.declaredParentTypes?.has(type) ?? false,
@@ -76,6 +90,25 @@ export const IMPLICIT_NAMES: InputTable<readonly [type: string, length: number],
   name: "implicitNames",
   input: ([type, length], inputs) => inputs.implicitNames?.get(type)?.get(length) ?? NO_NAMES,
   equal: sameStrings,
+};
+
+const NO_COLLISIONS: readonly AssetCollision[] = Object.freeze([]);
+
+export const ASSET_COLLISIONS: InputTable<string, readonly AssetCollision[]> = {
+  name: "assetCollisions",
+  input: (name, inputs) => inputs.assetCollisions?.get(name) ?? NO_COLLISIONS,
+  equal: sameJson,
+};
+
+export const COLLIDING_NAMES: InputTable<string, readonly string[]> = {
+  name: "collidingNames",
+  input: (_, inputs) => Object.freeze([...(inputs.assetCollisions?.keys() ?? [])]),
+  equal: sameStrings,
+};
+
+export const REFERENCED_COLLISION: InputTable<string, boolean> = {
+  name: "referencedCollision",
+  input: (key, inputs) => inputs.factKeys?.("references").has(key) ?? false,
 };
 
 export const DEFINITION_ORDER: InputTable<string, readonly string[]> = {

@@ -1,13 +1,16 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { AMEND_KEYWORDS } from "../../syntax/amendSyntax";
 import { assignmentKeyNode, writtenKeyNode } from "../../syntax/declarations";
-import { LIST_ITEM, nestedBlocks } from "../../syntax/defineSyntax";
+import { LIST_ITEM, nestedBlocks, readsLineVarargs } from "../../syntax/defineSyntax";
 import { stringLiteralValue } from "../../syntax/literals";
 import { isSyntaxTrivia } from "../../syntax/luauTreeHelpers";
 import { luauKeyText, nodeNameSet } from "../../syntax/ruleNames";
 import { DEFINE_VARARGS_CODE, DiagnosticSeverity, OPEN_MARK_IN_TABLE_CODE, type OpenMarkInTableData } from "../../types/diagnosticTypes";
-import type { LocalSyntaxRule, NodeView } from "../contracts";
+import type { NodeView, Outcome, ScriptFacts, ScriptRule, ScriptStory } from "../contracts";
 
 const MARK = "...";
+
+const DEFINE_WORD = new RegExp(`\\b(?:${["define", ...AMEND_KEYWORDS].join("|")})\\b`);
 
 const INSIDE_ASSIGNED_TABLE: ReadonlySet<string> = nodeNameSet([
   "LuauTable",
@@ -62,27 +65,55 @@ function levelsToTable(tableContent: NodeView): TableLevel[] {
   return key ? [levelOf(key), ...levels] : [];
 }
 
-export const OPEN_MARK_IN_TABLE: LocalSyntaxRule = {
+function marksWithin(node: NodeView, offsets: readonly number[], marks: NodeView[]): void {
+  if (node.name === "LuauUnitKeywords") {
+    if (node.text() === MARK && node.parent?.name === "LuauTable_content") marks.push(node);
+    return;
+  }
+  let at = 0;
+  for (let child = node.firstChild; child && at < offsets.length; child = child.nextSibling) {
+    const first = at;
+    while (at < offsets.length && offsets[at]! < child.to) at += 1;
+    if (at > first) marksWithin(child, offsets.slice(first, at), marks);
+  }
+}
+
+function marksInTables(statement: NodeView, read: ScriptStory["read"]): NodeView[] {
+  const text = read(statement.from, statement.to);
+  const offsets: number[] = [];
+  if (DEFINE_WORD.test(text)) {
+    for (let at = text.indexOf(MARK); at >= 0; at = text.indexOf(MARK, at + 1)) offsets.push(statement.from + at);
+  }
+  const marks: NodeView[] = [];
+  if (offsets.length > 0) marksWithin(statement, offsets, marks);
+  return marks;
+}
+
+function openMark(node: NodeView, script: ScriptFacts, read: ScriptStory["read"]): Outcome[] {
+  const levels = node.parent ? levelsToTable(node.parent) : [];
+  const name = levels.findLast((level) => level !== ITEM)?.written;
+  if (!name || readsLineVarargs(node, read, script.loweredTypes)) return [];
+  const level = levels.at(-1) === ITEM ? `an item of \`${name}\`` : `\`${name}\``;
+  const data: OpenMarkInTableData = { openMarkInTable: { name }, expect: MARK };
+  return [
+    {
+      kind: "diagnostic",
+      from: node.from,
+      to: node.to,
+      code: OPEN_MARK_IN_TABLE_CODE,
+      severity: DiagnosticSeverity.Warning,
+      message: `\`...\` opens a block, not a table. To let any property be added to ${level}, write \`${nestedBlocks(levels.map(({ block }) => block), "…")}\` without the \`=\`.`,
+      data,
+      supersedes: [DEFINE_VARARGS_CODE],
+    },
+  ];
+}
+
+export const OPEN_MARK_IN_TABLE: ScriptRule = {
   name: "openMarkInTable",
-  nodes: ["LuauUnitKeywords"],
-  check(node) {
-    if (node.text() !== MARK || node.parent?.name !== "LuauTable_content") return [];
-    const levels = levelsToTable(node.parent);
-    const name = levels.findLast((level) => level !== ITEM)?.written;
-    if (!name) return [];
-    const level = levels.at(-1) === ITEM ? `an item of \`${name}\`` : `\`${name}\``;
-    const data: OpenMarkInTableData = { openMarkInTable: { name }, expect: MARK };
-    return [
-      {
-        kind: "diagnostic",
-        from: node.from,
-        to: node.to,
-        code: OPEN_MARK_IN_TABLE_CODE,
-        severity: DiagnosticSeverity.Warning,
-        message: `\`...\` opens a block, not a table. To let any property be added to ${level}, write \`${nestedBlocks(levels.map(({ block }) => block), "…")}\` without the \`=\`.`,
-        data,
-        supersedes: [DEFINE_VARARGS_CODE],
-      },
-    ];
+  check(statements, script, { read }) {
+    return statements
+      .flatMap((statement) => marksInTables(statement, read))
+      .flatMap((mark) => openMark(mark, script, read));
   },
 };

@@ -1,5 +1,6 @@
 import type {
   Context,
+  ContextBuild,
   ContextSources,
   IncrementalContextBuilder,
 } from "../context/IncrementalContextBuilder";
@@ -14,7 +15,7 @@ import type {
 } from "../syntax/contextEntries";
 import type { SparkdownCompilerConfig } from "../types/configTypes";
 import type { ScriptDeclarations } from "../types/declarationTypes";
-import type { DefinitionLayerByName } from "../types/definitionTypes";
+import type { DefinitionAmendment, DefinitionLayerByName } from "../types/definitionTypes";
 import type { DiagnosticOrigin } from "../types/diagnosticTypes";
 import type {
   File,
@@ -41,6 +42,8 @@ import {
 
 const now = () =>
   typeof performance !== "undefined" ? performance.now() : Date.now();
+
+type ContextFacts = Pick<ContextBuild, "definedEntries" | "collisions">;
 
 export interface MaterializePassSummary {
   name: string;
@@ -89,13 +92,21 @@ export interface MaterializeTablePort<
   }): Session;
 }
 
+export interface MaterializeContributions {
+  readonly context: readonly Context[];
+  readonly definitionLayers: readonly DefinitionLayerByName[];
+  readonly amendments: readonly {
+    readonly record: DefinitionAmendment;
+    readonly layers?: DefinitionLayerByName;
+  }[];
+}
+
 export interface MaterializePlan {
   readonly program: SparkProgram;
   readonly commit: boolean;
   readonly story: boolean;
   readonly compileThrew: boolean;
-  readonly contextContributions: readonly Context[];
-  readonly definitionLayers: readonly DefinitionLayerByName[];
+  readonly contributions: MaterializeContributions;
   readonly structDefinitions: Record<string, any> | undefined;
   readonly flowAssetAccum?: Map<string, SceneAssetCapture>;
   readonly capturedFlowUris?: ReadonlyMap<
@@ -186,23 +197,23 @@ export class ProgramMaterializer<
   materialize(plan: MaterializePlan): MaterializeResult<Session> {
     const passSummaries: MaterializePassSummary[] = [];
     this.materializeWorkspaceAndAssets(plan, passSummaries);
-    this.materializeContextAndChannels(plan, passSummaries);
-    return this.materializeDerivedFields(plan, passSummaries);
+    const contextFacts = this.materializeContextAndChannels(plan, passSummaries);
+    return this.materializeDerivedFields(plan, contextFacts, passSummaries);
   }
 
-  protected recordTimedPass(
+  protected recordTimedPass<T>(
     program: SparkProgram,
     origin: DiagnosticOrigin,
     name: string,
     passSummaries: MaterializePassSummary[],
-    execute: () => void,
-  ): void {
+    execute: () => T,
+  ): T {
     const work = this._tables.work;
     const started = now();
     const before = work.peek(name);
     const evaluated = before?.evaluated ?? 0;
     const reused = before?.reused ?? 0;
-    execute();
+    const result = execute();
     stampOrigin(program, origin);
     const after = work.peek(name);
     passSummaries.push({
@@ -211,6 +222,7 @@ export class ProgramMaterializer<
       reused: (after?.reused ?? 0) - reused,
       ms: now() - started,
     });
+    return result;
   }
 
   protected materializeWorkspaceAndAssets(
@@ -278,17 +290,20 @@ export class ProgramMaterializer<
   protected materializeContextAndChannels(
     plan: MaterializePlan,
     passSummaries: MaterializePassSummary[],
-  ): void {
+  ): ContextFacts {
     const { program, commit } = plan;
+    const { context, definitionLayers, amendments } = plan.contributions;
     const work = this._tables.work;
     program.definitionLayers = this._definitionLayers.build(
       this._host.builtinDefinitionLayers(),
-      plan.definitionLayers,
+      definitionLayers,
+      amendments.flatMap(({ layers }) => (layers ? [layers] : [])),
       commit,
     );
-    this.recordTimedPass(program, "context", "buildContext", passSummaries, () =>
+    const contextFacts = this.recordTimedPass(program, "context", "buildContext", passSummaries, () =>
       this.buildProgramContext(
-        plan.contextContributions,
+        context,
+        amendments.map(({ record }) => record),
         plan.structDefinitions,
         program,
         commit,
@@ -328,10 +343,12 @@ export class ProgramMaterializer<
           work,
         ),
     );
+    return contextFacts;
   }
 
   protected materializeDerivedFields(
     plan: MaterializePlan,
+    { definedEntries, collisions }: ContextFacts,
     passSummaries: MaterializePassSummary[],
   ): MaterializeResult<Session> {
     const { program, commit, story } = plan;
@@ -362,11 +379,14 @@ export class ProgramMaterializer<
         morphs: program.morphs,
         context: authoredContext,
         definitionLayers: program.definitionLayers,
+        definedEntries,
+        amendments: plan.contributions.amendments.map(({ record }) => record),
         contextTypeOrder: contextTypeOrder(program.context),
         definitions: this._host.config.definitions,
         declaredParentTypes: this._host.declaredParentTypes(program, work),
         implicitNames: buildImplicitNamesMap(implicitAdded),
         writtenMorphs,
+        assetCollisions: collisions,
       }),
     });
     const recordField = (name: string, execute: () => void) => {
@@ -402,12 +422,13 @@ export class ProgramMaterializer<
 
   protected buildProgramContext(
     contributions: readonly Context[],
+    amendments: readonly DefinitionAmendment[],
     definitions: Record<string, any> | undefined,
     program: SparkProgram,
     commit: boolean,
-  ): void {
+  ): ContextFacts {
     const context = this._getContext();
-    context.begin();
+    context.begin(amendments);
     for (const contribution of contributions) {
       context.contribute(contribution);
     }
@@ -434,5 +455,6 @@ export class ProgramMaterializer<
       }
     }
     profile("end", this._profilerId, "contextDiagnosticsReplay", program.uri);
+    return built;
   }
 }

@@ -187,6 +187,9 @@ export class VariableReference extends Expression {
     if (this.name === "_G" && this.unresolvedMember === null) {
       return;
     }
+    if (isStdLibFunctionName(this.name) && this.unresolvedMember === null) {
+      return;
+    }
     if (this.readsVarargs) {
       if (!this.isInLuauDocument() && !this.isInStartupValue()) {
         this.Error(OUTSIDE_VARARG_MESSAGE, this.diagnosticSource, false, this, {
@@ -249,6 +252,20 @@ export class VariableReference extends Expression {
       (this.unresolvedMember === null ||
         this.IsFoundNameInScope(this.name, context))
     );
+  }
+
+  public NamesFunction(context: Story): boolean {
+    const variable = context.ResolveVariableWithName(this.name, this);
+    const isDeclaredGlobal =
+      context.variableDeclarations.get(this.name)?.isDeclaration ?? false;
+    if (variable.found && (!variable.isGlobal || isDeclaredGlobal)) {
+      return false;
+    }
+    const flow = asOrNull(
+      new Path(this.pathIdentifiers).ResolveFromContext(this),
+      FlowBase,
+    );
+    return flow?.isFunction ?? false;
   }
 
   // An unresolved dotted path: `table.nogetn`, or the `table:nogetn()` a colon

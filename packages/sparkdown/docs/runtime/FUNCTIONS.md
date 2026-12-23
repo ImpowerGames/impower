@@ -121,6 +121,8 @@ name or a member of a stdlib namespace (`type(x)`, `math.abs(x)`)
 still calls the builtin whatever local takes its name, in a function
 as in a scene.
 
+A property of such a `define` whose value or bracketed key reads a local visible at the define's line, or the `...` of a function that takes it, takes its value when that line runs (`splitLineProperties` in `lowerLuauDefine.ts`): the line evaluates the value and stores it in the define's table, each time it runs, in the order the properties are written and after the methods' cells are pointed. A method called after the line runs reads the value it left, and a later change of the local does not change it. Where a later property or a method of the define repeats the name, the table holds that one, as it does when neither reads a local. A computed bracketed key that follows such a property is stored when the line runs too, so the entries keep their order, and a store under a computed key leaves alone a later entry or a method the table already holds under that key. A property that reads no local is in the table from the start of the story, and so are the fields of a `{ … }` value that read none, except in a list, which is left out whole until the line runs. The capture scans read these values as they read the methods (`definePropertyReads`), so the functions between the define and a local of a function further out capture that local. The engine reads the defines when a game is built or its program updated, so it does not see a value stored on the line; a `...` in a define of a builtin kind (`character`, `style`) is therefore still the error it is outside a function (`readsLineVarargs` in `defineSyntax.ts`).
+
 > **Note on iteration variables**: numeric `for` (e.g. `for i = 1, 10 do`) drives a hidden index, and the user variable `i` is a fresh copy of it each iteration, so a body write to `i` does not change how the loop iterates (`test/luau-conformance/LuaLoops.test.ts`). Loop variables are declared by the loop itself, so numeric and generic `for` loops compile inside anonymous functions and may shadow an outer local (`test/luau-conformance/ForLoopVarCapture.test.ts`).
 
 ### Decision 2: How a function value is represented
@@ -196,7 +198,7 @@ statement never declares a hidden local of the function it is written in.
 - D3. Recursion: `local function f` creates the local before it builds the closure, so the closure captures the binding that will hold it.
 - D4. Anonymous function syntax: Luau's form only (`function(args) body end`), with no arrow form.
 - D5. Declaration placement: a script's top level holds declarations only, in `main.sd` as in every other script: a display line, a choice, a divert, an assignment, a call, an `if` / `for` / `while` / `do` block and a marked line that runs (`& x = 1`, `& f()`) are each a compile-time error there ("statement must be inside a scene or branch; the top level holds declarations only"), and the story starts in the scene named `start`, which any script may declare. A hoisted declaration (`store`, `const`, `define` and the definitions written like one, `function`, `type`) is written at a script's top level. Each one inside a scene or branch body, at any depth, is a compile-time error, since it takes effect when the story starts wherever it is written. The compiler accepts a `store` inside a function's body, where it declares the same global (see R1). A `const` or a `define` inside a function is the function's own, as in Luau. A top-level `run` declares too: its file runs once with the declarations when the story starts, after every global has its value, so the globals it defines exist in every scene a route enters; a `run` inside a scene or a branch runs its file where its line stands. A `local` binding is written inside a scene, branch, choice body or function; one at the top level, or in a block of the top level, is a compile-time error. Assignments to existing `store` variables are allowed in scenes, branches and functions, never at the top level: functions are the standard way to encapsulate state-mutating logic, and `& name = value` sets a store where a scene runs.
-- D6. Function value in a `store`: allowed. A store may be declared with a function literal (`store f = function(x) return x end`), be assigned any function value, or hold a table with functions anywhere in it, and a save keeps them.
+- D6. Function value in a `store`: allowed. A store may be declared with a function literal (`store f = function(x) return x end`) or a top-level function's name (`store f = double`), be assigned any function value, or hold a table with functions anywhere in it, and a save keeps them.
 - D7. Storage: a frame's scopes hold every `local`, and a captured one moves into its upvalue cell when its scope ends. The compiler does no escape analysis.
 - D8. Saves and functions: a save holds a function value wherever one is held, in a global, a table, a local of a scene or a closure's cell, and the closures a function built outlive its call in the save as they do in the story.
 
@@ -219,7 +221,7 @@ A `store` written in a function's body is not reported. It declares the same glo
 
 Assignments to existing `store` variables are allowed in scenes, branches and functions, never at a script's top level. Functions are the normal way to encapsulate game-state-mutating logic.
 
-R2: A `store` may hold a function value, directly or inside a table. An assignment or a save never refuses one. The declaration's own value may be a function literal or a table that holds functions, but not the bare name of a function or a builtin: `store f = double` is a compile error (`A variable must be initialized to a number, string, boolean, constant, or divert target.`), so declare the store and assign the name where the story runs.
+R2: A `store` may hold a function value, directly or inside a table. An assignment or a save never refuses one. The declaration's own value may be a function literal, the name of a top-level function of any script (`store f = double`, above or below `double`) or a table that holds functions. The bare name of a builtin, as in `store f = tostring`, is a compile error (`A variable must be initialized to a number, string, boolean, constant, or divert target.`), so declare the store and assign that name where the story runs.
 
 Examples:
 
@@ -261,6 +263,7 @@ end
 
 // R2: a store holds a function value
 store callback = function(x) return x end
+store on_new_day = advance_time
 
 // R2: a function value reaches a store through a table
 store handlers = {}

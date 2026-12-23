@@ -10,7 +10,7 @@ import { documentLine, documentPosition, type LuauUnit, type LuauUnitCheck } fro
 import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "../../src/compiler/typecheck/bridge/LuauUnitNodes";
 import { withMessageLines } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { syntaxErrorEnd } from "../../src/compiler/typecheck/bridge/syntaxErrorRange";
-import { DIAGNOSTIC_ORIGINS, FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
+import { BUILTIN_TYPE_NAME_CODE, DIAGNOSTIC_ORIGINS, DUPLICATE_NAME_CODE, FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
 import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { isPlacementMessage } from "../../src/compiler/syntax/declarationPlacement";
@@ -274,6 +274,9 @@ class PreSliceCompiler extends SparkdownCompiler {
       for (const [diagnostic, relation] of rules.relations) relations.set(diagnostic, relation);
       const lowered = this._workspace.loweredStatements(scriptUri);
       const lowering = lowered ? loweringDiagnostics(scriptUri, doc, lowered).map((d): SparkDiagnostic => ({ ...d, origin: "parse" })) : [];
+      for (const diagnostic of lowering) {
+        if (diagnostic.code === BUILTIN_TYPE_NAME_CODE) relations.set(diagnostic, { suppressedBy: [DUPLICATE_NAME_CODE] });
+      }
       const tree = this.documents.tree(scriptUri);
       const lints = tree ? scriptLintDiagnostics(scriptUri, doc, tree).map((d): SparkDiagnostic => ({ ...d, origin: "lints" })) : [];
       const fast: FastTierDiagnostics = { diagnostics: marks, relations, luauSyntax: [] };

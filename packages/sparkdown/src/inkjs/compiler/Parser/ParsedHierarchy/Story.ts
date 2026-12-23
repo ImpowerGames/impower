@@ -5,7 +5,6 @@ import {
   RecordingSet,
   recordRead,
   resolutionTap,
-  tapResolution,
 } from "./ResolutionTap";
 import { ConstantDeclaration } from "./Declaration/ConstantDeclaration";
 import type { DiagnosticDetail, ErrorHandler } from "../../../../compiler/types/Error";
@@ -30,6 +29,7 @@ import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import { ClosestFlowBase } from "./Flow/ClosestFlowBase";
 import { FunctionCall } from "./FunctionCall";
 import { Path } from "./Path";
+import { withAmendments } from "./Variable/AmendmentOrder";
 import { ANY_GLOBAL, StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
 import { VariableAssignment } from "./Variable/VariableAssignment";
 import { DebugMetadata } from "../../../../compiler/diagnostics/DebugMetadata";
@@ -332,6 +332,33 @@ export class Story extends FlowBase {
       : this.globalWriteNames(undefined).has(name);
   }
 
+  public MayAssignGlobally(name: string): boolean {
+    return this.assignsGlobally(name) || this.assignsGlobally(ANY_GLOBAL);
+  }
+
+  public HidesLibrary(name: string): boolean {
+    return (
+      !!this.variableDeclarations.get(name)?.isGlobalDeclaration ||
+      this.DeclaresFunction(name) ||
+      this.MayAssignGlobally(name)
+    );
+  }
+
+  private DeclaresFunction(name: string): boolean {
+    recordRead(name);
+    return !!this._subFlowsByName.get(name)?.isFunction;
+  }
+
+  private _declaresVariable: (name: string) => boolean = () => false;
+
+  private HidesLibraryFromConstants(name: string): boolean {
+    recordRead(name);
+    return (
+      !this.constants.has(name) &&
+      (this._declaresVariable(name) || this.DeclaresFunction(name))
+    );
+  }
+
   /** Whether the plain assignment `assignment` writes the global of its
    *  name: no `local` or parameter certainly binds it where it is written
    *  (`FlowBase.IsBoundLocallyAt`). The program path's resolver decides it
@@ -498,12 +525,6 @@ export class Story extends FlowBase {
     this._globalAssignmentNames = null;
   }
 
-  /** Ends preparation and begins resolving references, once every global
-   *  and struct is declared. */
-  public BeginReferenceResolution(): void {
-    this._collisionIndex = null;
-  }
-
   /** The names of the constants the story registered as globals: a
    *  constant that failed validation has no initializer among the globals,
    *  so it is not a global at all. */
@@ -531,8 +552,10 @@ export class Story extends FlowBase {
     structDecls: readonly StructDefinition[],
     runtimeStructOf: (
       struct: StructDefinition,
-    ) => RuntimeStructDefinition = (struct) => struct.runtimeStructDefinition,
+    ) => RuntimeStructDefinition,
+    declaresVariable: (name: string) => boolean,
   ): RuntimeStructDefinition[] {
+    this._declaresVariable = declaresVariable;
     // Find all constants before main export begins, so that VariableReferences know
     // whether to generate a runtime variable reference or the literal value
     this.constants = new RecordingMap(() => "consts");
@@ -665,6 +688,21 @@ export class Story extends FlowBase {
     return implicitParentNames;
   }
 
+  public amendments: readonly VariableAssignment[] = [];
+  private _declaredAmendments = new Set<VariableAssignment>();
+
+  public DeclareAmendment(amendment: VariableAssignment): void {
+    this._declaredAmendments.add(amendment);
+  }
+
+  public DeclaredGlobals(): Iterable<readonly [string, VariableAssignment]> {
+    return withAmendments(
+      this.variableDeclarations,
+      this.amendments.filter((amendment) => this._declaredAmendments.has(amendment)),
+      (name) => this.variableDeclarations.has(name) || !!this._subFlowsByName.get(name)?.isFunction,
+    );
+  }
+
   /** The story's globals in the order the story declared them (#705): each
    *  struct's runtime definition, and `prepare` called for each global with
    *  an initializer (`ProgramResolver.initialize`). */
@@ -696,7 +734,7 @@ export class Story extends FlowBase {
     initializer: (key: string, value: VariableAssignment) => void,
   ): void {
     // Global variables are those that are local to the story and marked as global
-    for (const [key, value] of this.variableDeclarations) {
+    for (const [key, value] of this.DeclaredGlobals()) {
       // Implicit parents are declaration-only (lazily minted by a
       // child's `__def` at runtime), as are the builtin markers of an
       // unseeded compile (DeclareBuiltinGlobals) — nothing to initialize
@@ -769,8 +807,12 @@ export class Story extends FlowBase {
 
   public readonly NonConstantInitializerRefs = (
     constDecl: ConstantDeclaration,
-  ): string[] =>
-    constDecl.referencedNames.filter((name) => !this.constants.has(name));
+  ): string[] => [
+    ...constDecl.referencedNames.filter((name) => !this.constants.has(name)),
+    ...constDecl.libraryPaths
+      .filter(([library]) => this.HidesLibraryFromConstants(library!))
+      .map((path) => path.join(".")),
+  ];
 
   protected readonly RegisterConstantGlobals = (): void => {
     const visited = new Set<string>();
@@ -803,7 +845,7 @@ export class Story extends FlowBase {
       // Emit every constant this one reads first, so its initializer sees a
       // value rather than nil. A self-reference is deliberately NOT filtered
       // out here — walking it is what lets `onStack` detect it.
-      const refs = constDecl.referencedNames;
+      const refs = constDecl.dependencies;
       for (const ref of refs) {
         if (this.constants.has(ref)) {
           visit(ref);
@@ -967,53 +1009,18 @@ export class Story extends FlowBase {
     }
   };
 
-  // The struct declarations by the names a declaration can collide with
-  // them under, built once the export has declared them all.
-  protected _collisionIndex: {
-    structs: Map<string, StructDefinition[]>;
-  } | null = null;
-
-  /** The program's structs indexed by name, which the naming collision check
-   *  looks a declaration's name up in instead of scanning every struct for
-   *  it: each struct under its key and, for a `$default`, under the name it
-   *  is the default of. Each name's entries are in the order the
-   *  declarations were registered, which is the order the scans they replace
-   *  reported collisions in. */
-  protected collisionIndex(): NonNullable<Story["_collisionIndex"]> {
-    if (!this._collisionIndex) {
-      // Built over every struct, whichever resolution asks first:
-      // what a resolution reads of it is the name it looks up
-      // (`CheckForNamingCollisions`).
-      const tap = tapResolution(null);
-      try {
-        this._collisionIndex = this.buildCollisionIndex();
-      } finally {
-        tapResolution(tap);
-      }
-    }
-    return this._collisionIndex;
-  }
-
-  protected buildCollisionIndex(): NonNullable<Story["_collisionIndex"]> {
-    {
-      const structs = new Map<string, StructDefinition[]>();
-      const add = <T>(map: Map<string, T[]>, name: string, entry: T) => {
-        const entries = map.get(name);
-        if (entries) {
-          entries.push(entry);
-        } else {
-          map.set(name, [entry]);
-        }
-      };
-      const DEFAULT = ".$default";
-      for (const [key, struct] of this._structDefs) {
-        add(structs, key, struct);
-        if (key.endsWith(DEFAULT)) {
-          add(structs, key.slice(0, -DEFAULT.length), struct);
-        }
-      }
-      return { structs };
-    }
+  protected authoredRootDefineNamed(
+    name: string | undefined,
+  ): VariableAssignment | null {
+    const declared = name
+      ? (this.variableDeclarations.get(`$override_${name}`) ??
+        this.variableDeclarations.get(name))
+      : undefined;
+    return declared?.isDefineDeclaration &&
+      !declared.isPreludeDeclaration &&
+      declared.expression
+      ? declared
+      : null;
   }
 
   // Check given symbol type against everything that's of a higher priority in the ordered SymbolType enum (above).
@@ -1124,58 +1131,6 @@ export class Story extends FlowBase {
       return;
     }
 
-    // Found by the name through the index of the declarations by name
-    // (`collisionIndex`).
-    const index = this.collisionIndex();
-    recordRead(identifier?.name ?? "");
-
-    // Structs: those declared under the name, or under the name's default.
-    for (const value of index.structs.get(identifier?.name ?? "") ?? []) {
-      if (obj !== value && value.variableAssignment !== obj) {
-        // Same-name structs of DIFFERENT types are namespaced
-        // (context[type][name] — e.g. `define raffles as character` +
-        // `define raffles as synth`), so they don't conflict. Two of the
-        // SAME type still do.
-        // A ROOT define (`define image with …`) declares a type and carries
-        // no `structDefinition`/`type`, so fall back to its own name as its
-        // type identity — letting the builtin type `image` coexist with a
-        // same-named instance of another type (`style.image`).
-        const defType = (o: any): string | undefined =>
-          o?.type?.name ??
-          o?.structDefinition?.type?.name ??
-          (o?.isDefineDeclaration ? o?.variableName : undefined);
-        const objType = defType(obj);
-        const valType = value.type?.name ?? defType(value.variableAssignment);
-        if (objType && valType && objType !== valType) {
-          continue;
-        }
-        // A project OVERRIDING a builtin of the SAME type. The incumbent came
-        // from the source-injected builtins prelude, which exists to be
-        // overridden — so this is the intended `define slate80 as color` /
-        // `define ui as config` re-theme, not a collision. The struct registry
-        // is a SECOND collision check, independent of the declaration one in
-        // FlowBase.AddNewVariableDeclaration; both have to agree or an override
-        // still fails the compile. See SparkdownCompiler.applyBuiltinOverrides.
-        const fromPrelude = (o: any): boolean =>
-          Boolean(
-            o?.isPreludeDeclaration ??
-              o?.variableAssignment?.isPreludeDeclaration,
-          );
-        // Symmetric: `_structDefs` may hold either side as the incumbent
-        // depending on registration order, so compare provenance rather than
-        // assuming the builtin is the one already registered.
-        if (fromPrelude(value) !== fromPrelude(obj)) {
-          continue;
-        }
-        const refused = (o: any): boolean =>
-          Boolean(o?.isRefusedAsDuplicate ?? o?.variableAssignment?.isRefusedAsDuplicate);
-        if (refused(value) || refused(obj)) {
-          continue;
-        }
-        collides(obj, value);
-      }
-    }
-
     // A parameter, or a local declared inside a flow, may shadow a global
     // (a `const` or a `store`), as it may shadow a knot or a builtin (see
     // above): references inside its scope read the local. A local at the
@@ -1194,7 +1149,7 @@ export class Story extends FlowBase {
       (identifier?.name && this.firstConstantNamed(identifier.name)) || null;
     const earliest = this._firstDeclarations.get(identifier?.name ?? "");
     const global =
-      constDecl && earliest && earliest.authoredKind !== "define"
+      constDecl && earliest && !earliest.isPreludeDeclaration
         ? earliest
         : constDecl;
     if (
@@ -1218,7 +1173,13 @@ export class Story extends FlowBase {
     const varDecl: VariableAssignment | null =
       (identifier?.name && this.variableDeclarations.get(identifier?.name)) ||
       null;
-    if (
+    const define =
+      symbolType === SymbolType.SubFlowAndWeave
+        ? this.authoredRootDefineNamed(identifier?.name)
+        : null;
+    if (define) {
+      collides(declaration, define);
+    } else if (
       varDecl &&
       varDecl !== obj &&
       varDecl.isGlobalDeclaration &&

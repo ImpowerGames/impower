@@ -6,6 +6,7 @@ import { Story } from "../Story";
 import { SymbolType } from "../SymbolType";
 import { VariableReference } from "./VariableReference";
 import { Identifier } from "../Identifier";
+import type { DefinitionAmendment } from "../../../../../compiler/types/definitionTypes";
 import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import { StructDefinition } from "../Struct/StructDefinition";
 import { currentCompileEpoch } from "../CompileEpoch";
@@ -86,6 +87,7 @@ export class VariableAssignment extends ParsedObject {
   // defined type names when computing IMPLICIT parent types
   // (`as character` where `character` is never `define`d).
   public isDefineDeclaration: boolean = false;
+  public readonly amends: DefinitionAmendment | null = null;
   public holdsStoreTable: boolean = false;
   // True for the synthetic declaration minted per `const` so constants
   // participate in normal global initialization (see
@@ -101,11 +103,6 @@ export class VariableAssignment extends ParsedObject {
    *  (an error). See {@link FlowBase.AddNewVariableDeclaration}. */
   public isPreludeDeclaration: boolean = false;
 
-  // The compile epoch (see CompileEpoch.ts) in which the story refused this
-  // global declaration because its name was already declared. A refused
-  // declaration is never prepared, so its contents have nothing to resolve
-  // against. Parsed nodes are reused across compiles, so the
-  // refusal holds only for the compile that made it.
   private _refusedEpoch: number = 0;
 
   public RefuseAsDuplicate(): void {
@@ -114,6 +111,15 @@ export class VariableAssignment extends ParsedObject {
 
   get isRefusedAsDuplicate(): boolean {
     return this._refusedEpoch === currentCompileEpoch();
+  }
+
+  get isRefusedStore(): boolean {
+    return (
+      this.isRefusedAsDuplicate &&
+      this.typeName === "var" &&
+      !this.isDefineDeclaration &&
+      !this.isPropertyDeclaration
+    );
   }
 
   override get typeName() {
@@ -164,6 +170,7 @@ export class VariableAssignment extends ParsedObject {
     isTemporaryNewDeclaration,
     isDeclarationInitializer,
     isDefineDeclaration,
+    amends,
     structDef,
     variableIdentifier,
   }: {
@@ -178,6 +185,7 @@ export class VariableAssignment extends ParsedObject {
     readonly isTemporaryNewDeclaration?: boolean;
     readonly isDeclarationInitializer?: boolean;
     readonly isDefineDeclaration?: boolean;
+    readonly amends?: DefinitionAmendment;
     readonly structDef?: StructDefinition;
     readonly variableIdentifier: Identifier;
   }) {
@@ -185,6 +193,7 @@ export class VariableAssignment extends ParsedObject {
 
     this.identifier = variableIdentifier;
     this.isDefineDeclaration = Boolean(isDefineDeclaration);
+    this.amends = amends ?? null;
     this.isGlobalDeclaration = Boolean(isGlobalDeclaration);
     this.isPropertyDeclaration = Boolean(isPropertyDeclaration);
     this.isNewTemporaryDeclaration = Boolean(isTemporaryNewDeclaration);
@@ -271,6 +280,10 @@ export class VariableAssignment extends ParsedObject {
    *  prepare again (`ResolutionTap.declare`), since every compile declares
    *  the story's names anew. */
   public readonly RegisterDeclaration = (): void => {
+    if (this.amends) {
+      this.story.DeclareAmendment(this);
+      return;
+    }
     let newDeclScope: FlowBase | null | undefined = null;
     if (this.isGlobalDeclaration) {
       newDeclScope = this.story;
@@ -308,7 +321,7 @@ export class VariableAssignment extends ParsedObject {
     // Resolving a refused declaration's contents would read what preparation
     // never made (a `define`'s `__def` call throws on its unprepared divert)
     // and end resolution for the rest of the story.
-    if (!this.isRefusedAsDuplicate) {
+    if (!this.isRefusedAsDuplicate || this.isRefusedStore) {
       super.ResolveWith(context);
     }
 
@@ -331,7 +344,8 @@ export class VariableAssignment extends ParsedObject {
       if (
         variableReference &&
         !variableReference.isConstantReference &&
-        !variableReference.readsVarargs
+        !variableReference.readsVarargs &&
+        !variableReference.NamesFunction(context)
       ) {
         this.Error(
           "A variable must be initialized to a number, string, boolean, constant, or divert target.",
