@@ -262,7 +262,7 @@ describe("the statements a change to the layouts evaluates (#3452)", () => {
     ...scene("asks_old", "@clock: 12:00"),
     ...scene("asks_new", "@dial: 12:00"),
     ...scene("asks_other", "@gauge: 7"),
-    ...scene("asks_view", "[[hide tray]]"),
+    ...scene("asks_layout", "[[hide tray]]"),
   );
 
   test("after an element is renamed are the ones that asked about its old or its new name", () => {

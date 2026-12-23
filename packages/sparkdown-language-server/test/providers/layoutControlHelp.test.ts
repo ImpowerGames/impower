@@ -8,7 +8,7 @@ import { complete } from "./completionHarness";
 let version = 0;
 
 const hoverAt = async (text: string, index: number) => {
-  const uri = `file:///viewVerb${++version}.sd`;
+  const uri = `file:///layoutVerb${++version}.sd`;
   const documents = new SparkdownDocumentRegistry(["references"]);
   documents.set({ textDocument: { uri, text, version, languageId: "sparkdown" } });
   const document = documents.get(uri)!;

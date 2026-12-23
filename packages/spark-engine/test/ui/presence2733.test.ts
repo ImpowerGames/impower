@@ -860,14 +860,14 @@ screen stage {
   slot
 }
 
-layout scene_view in stage {
+layout scene_layout in stage {
   backdrop
 }
 `);
       await h.ready;
       const ui = h.game.module.ui;
       await play(h, {
-        layout: { scene_view: [{ control: "open", name: "scene_view" }] },
+        layout: { scene_layout: [{ control: "open", name: "scene_layout" }] },
       });
       await settle(h);
       const [dialogue] = ui.findIds("dialogue");
