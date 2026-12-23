@@ -26,8 +26,6 @@ import {
   AstStatFor,
   AstStatIf,
   AstTableAccess,
-  AstType,
-  AstTypePack,
   AstTypeTable,
   BinaryOp,
   QuoteStyle,
@@ -41,7 +39,7 @@ import { decodeBytes } from "../typecheck/luau/Linter";
 import type { Location } from "../typecheck/luau/Location";
 import { integerLiteralOverflows, numberLiteralValue, stringLiteralValue } from "../syntax/literals";
 import { lintFormatStringCall } from "./formatString";
-import type { LuauLint, LuauLintCode, Offsets } from "./luauLintSupport";
+import { isTypeNode, type LuauLint, type LuauLintCode, type Offsets } from "./luauLintSupport";
 
 function similarLeaf(a: AstExpr, b: AstExpr): boolean | undefined {
   if (a instanceof AstExprConstantNil || a instanceof AstExprVarargs) return true;
@@ -144,7 +142,7 @@ export function lintDuplicateConditions(root: AstNode, offsets: Offsets, out: Lu
   };
   const visitor = {
     visit(node: AstNode): boolean {
-      if (node instanceof AstType || node instanceof AstTypePack) return false;
+      if (isTypeNode(node)) return false;
       if (node instanceof AstStatIf) {
         if (!(node.elsebody instanceof AstStatIf)) return true;
         const conditions: AstExpr[] = [];
@@ -218,7 +216,7 @@ const BACKWARDS = "For loop should iterate backwards; did you forget to specify 
 export function lintForRanges(root: AstNode, offsets: Offsets, out: LuauLint[]): void {
   visitAst(root, {
     visit(node) {
-      if (node instanceof AstType || node instanceof AstTypePack) return false;
+      if (isTypeNode(node)) return false;
       if (!(node instanceof AstStatFor) || node.step) return true;
       const fc = constantOf(node.from);
       const tc = constantOf(node.to);
@@ -245,7 +243,7 @@ const isNot = (expr: AstExpr) => expr instanceof AstExprUnary && expr.op === Una
 export function lintExpressionPrecedence(root: AstNode, offsets: Offsets, out: LuauLint[], errors: readonly { location: Location }[]): void {
   visitAst(root, {
     visit(node) {
-      if (node instanceof AstType || node instanceof AstTypePack) return false;
+      if (isTypeNode(node)) return false;
       if (!(node instanceof AstExprBinary) || errors.some((error) => node.location.overlaps(error.location))) return true;
       if (node.op === BinaryOp.Or && node.left instanceof AstExprBinary && node.left.op === BinaryOp.And) {
         const alternative = node.left.right;
@@ -286,7 +284,7 @@ export function lintExpressionPrecedence(root: AstNode, offsets: Offsets, out: L
 export function lintIntegerParsing(root: AstNode, text: string, offsets: Offsets, out: LuauLint[], errors: readonly { location: Location }[]): void {
   visitAst(root, {
     visit(node) {
-      if (node instanceof AstType || node instanceof AstTypePack) return false;
+      if (isTypeNode(node)) return false;
       if (!(node instanceof AstExprConstantNumber) || errors.some((error) => node.location.overlaps(error.location))) return true;
       const range = offsets.range(node.location);
       if (/[A-Za-z0-9_.]/.test(text[range.to] ?? "")) return true;
@@ -428,7 +426,7 @@ export function lintStdlibCalls(
   const formatString = (literal: AstExprConstantString, message: string) => report("FormatString", literal, message);
   visitAst(root, {
     visit(node) {
-      if (node instanceof AstType || node instanceof AstTypePack) return false;
+      if (isTypeNode(node)) return false;
       if (!(node instanceof AstExprCall) || errors.some((error) => node.location.overlaps(error.location))) return true;
       const global = node.func instanceof AstExprIndexName ? node.func.expr : node.func;
       if (localNames && global instanceof AstExprGlobal && localNames.has(global.name)) return true;
