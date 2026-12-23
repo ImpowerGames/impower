@@ -26,6 +26,8 @@ const layerHides = new WeakSet<globalThis.Animation>();
 
 const withheld = new WeakMap<globalThis.Animation, Keyframe[]>();
 
+const arrivals = new WeakMap<Element, { at: number; played: Promise<void> }>();
+
 const delayOf = (animation: LineAnimation): number => Number(getEffectTiming(animation.timing).delay ?? 0);
 
 const playing = (element: Played): globalThis.Animation[] => element.getAnimations?.() ?? [];
@@ -84,22 +86,36 @@ const giveOpacity = (animation: globalThis.Animation): void => {
 
 const startOf = (animation: LineAnimation, { startTime, now }: LayerWrite): number => (startTime ?? now) + delayOf(animation);
 
+const startsLater = (animation: LineAnimation, { startTime, due }: LayerWrite): boolean =>
+  delayOf(animation) > 0 || (startTime ?? 0) > due;
+
 const whenDue = (layer: HTMLElement, animation: LineAnimation, player: AnimationPlayer, run: () => void): void => {
   void player
     .addKeyframes(layer, [], { ...animation.timing, duration: "0s", iterations: 1, fill: "none" })
     .finished.then(run, () => undefined);
 };
 
-const endArrivalAt = (hide: globalThis.Animation): void => {
+const startHide = (hide: globalThis.Animation): void => {
   const element = (hide.effect as KeyframeEffect).target!;
-  const all = playing(element);
-  const arriving = all.slice(all.indexOf(hide) + 1).filter((animation) => drivenByStyle(animation) && setsOpacity(animation));
-  if (arriving.length === 0) {
-    return;
-  }
   const from = opacityOf(element);
-  arriving.forEach(takeOpacityFrom);
-  startAtOpacity(hide, from);
+  const arriving = (animations: globalThis.Animation[]) =>
+    animations.filter((animation) => drivenByStyle(animation) && setsOpacity(animation));
+  const arrives = arriving(playing(element)).length > 0;
+  giveOpacity(hide);
+  if (arrives) {
+    const all = playing(element);
+    arriving(all.slice(all.indexOf(hide) + 1)).forEach(takeOpacityFrom);
+    startAtOpacity(hide, from);
+  }
+};
+
+const giveAfterArrival = (animation: globalThis.Animation): void => {
+  const arrival = arrivals.get((animation.effect as KeyframeEffect).target!);
+  if (arrival && starts.get(animation)! <= arrival.at) {
+    void arrival.played.then(() => giveOpacity(animation));
+  } else {
+    giveOpacity(animation);
+  }
 };
 
 const playStep = (
@@ -113,18 +129,12 @@ const playStep = (
   if (animation.hides) {
     added.forEach((hide) => layerHides.add(hide));
   }
-  if (animation.arm == null && delayOf(animation) > 0) {
-    added
-      .filter((each) => setsOpacity(each) && (animation.hides || !setsOpacityEarly(each)))
-      .forEach(withholdOpacity);
-    if (added.some((each) => withheld.has(each))) {
+  if (animation.arm == null && startsLater(animation, write)) {
+    const late = added.filter((each) => setsOpacity(each) && (animation.hides || !setsOpacityEarly(each)));
+    late.forEach(withholdOpacity);
+    if (late.length > 0) {
       whenDue(layer, animation, write.player, () => {
-        for (const each of added.filter((each) => withheld.has(each))) {
-          giveOpacity(each);
-          if (animation.hides) {
-            endArrivalAt(each);
-          }
-        }
+        late.filter((each) => withheld.has(each)).forEach(animation.hides ? startHide : giveAfterArrival);
       });
     }
   }
@@ -165,17 +175,19 @@ const playShow = (
     if (arrive) {
       const over = held().filter(
         (animation) =>
-          !earlier.includes(animation) && !layerHides.has(animation) && (starts.get(animation) ?? at) < at && setsOpacity(animation),
+          !layerHides.has(animation) && (starts.get(animation) ?? Infinity) <= at && setsOpacity(animation),
       );
       over.forEach(withholdOpacity);
-      void arrive().then(() => over.forEach(giveOpacity));
+      const played = arrive();
+      arrivals.set(layer, { at, played });
+      void played.then(() => over.forEach(giveOpacity));
     }
     shown.forEach((opacity, i) => endAtStyleOpacity(own[i]!, opacity));
   };
-  if (!(delayOf(show) > 0) && (write.startTime ?? 0) <= write.due) {
-    start();
-  } else {
+  if (startsLater(show, write)) {
     whenDue(layer, show, player, start);
+  } else {
+    start();
   }
   for (const animation of own) {
     animation.finished.then(

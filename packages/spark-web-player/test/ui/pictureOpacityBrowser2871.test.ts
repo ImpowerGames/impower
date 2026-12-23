@@ -26,6 +26,17 @@ const POPS = `define style.portrait {
   (@initial) { animation = "pop" }
 }`;
 
+const SHOW_POPS = `define style.portrait {
+  opacity = 1
+  (@initial) { opacity = 0 }
+  (@show) { animation = "pop" }
+}`;
+
+const STEPS_IN = `define style.portrait {
+  opacity = 1
+  (@initial) { opacity = 0 }
+}`;
+
 const FAINT = `define style.portrait {
   opacity = 0.6
 }`;
@@ -479,6 +490,9 @@ define animation.hide {
   keyframes { { opacity = "0" } }
   timing { delay = 0.6, duration = 0 }
 }`;
+    const BESIDE_BACKDROP = `backdrop { image }
+  ${LAYER}`;
+    const AFTER_BACKDROP = "[[show portrait raffles after 0.1s]] [[show backdrop bunny over 0.5s wait]] <speed=0>Hi. [[hide portrait]]";
     type Turn = [from: number, to: number, look: number | "fades in" | "fades out"];
     const turns: [name: string, view: string, styles: string, lines: string[], turns: Turn[]][] = [
       ["a bare show whose transition names no animation", LAYER, FADES, [SHOWING, HIDDEN, "Quietly now. [[show portrait using broken]]"], [[0, 200, 0], [400, 900, "fades in"], [1300, 1600, 1]]],
@@ -492,6 +506,9 @@ define animation.hide {
       ["a show at the start that a timed hide ends", LAYER, POPS, [SHOWING, HIDDEN, "[[show portrait raffles]] [[hide portrait after 0.4s over 0.3s]] Quietly."], [[80, 380, "fades in"], [500, 700, "fades out"], [850, 1600, 0]]],
       ["a show at the start and an animation that dims the portrait later", LAYER, FADES, [SHOWING, HIDDEN, "[[show portrait raffles]] [[animate portrait with dim after 0.2s]] Quietly."], [[80, 550, "fades in"], [1200, 1600, 0.5]]],
       ["an animation that dims the portrait while it waits for its show", LAYER, FADES, [SHOWING, HIDDEN, "[[animate portrait with dim]] [[show portrait bunny after 0.4s]] Quietly."], [[0, 390, 0], [500, 950, "fades in"], [1150, 1600, 0.5]]],
+      ["an animation that dims the portrait at the moment its show starts", LAYER, FADES, [SHOWING, HIDDEN, "[[animate portrait with dim after 0.4s]] [[show portrait bunny after 0.4s]] Quietly."], [[0, 390, 0], [500, 950, "fades in"], [1150, 1600, 0.5]]],
+      ["a hide after words that wait for a backdrop, with a transition", BESIDE_BACKDROP, FADES, [SHOWING, HIDDEN, AFTER_BACKDROP], [[0, 90, 0], [200, 480, "fades in"], [620, 1600, 0]]],
+      ["a hide after words that wait for a backdrop, with an animation", BESIDE_BACKDROP, POPS, [SHOWING, HIDDEN, AFTER_BACKDROP], [[0, 90, 0], [200, 480, "fades in"], [620, 1600, 0]]],
       ["a line that clears the portrait before its show starts", CLEARED, FADES, [SHOWING, "They slip out.", "[[show portrait bunny after 1s]] <speed=0>Hi. >>", "They look around."], [[0, 1600, 0]]],
       ["a line that hides the portrait later before its show starts", LAYER, FADES, [SHOWING, HIDDEN, "[[show portrait bunny after 1s]] <speed=0>Hi. >>", "[[hide portrait after 0.4s]] Quietly."], [[0, 1600, 0]]],
       ["a line that shows the portrait before the last line's show starts", LAYER, FADES, [SHOWING, HIDDEN, "[[show portrait bunny after 1.5s]] <speed=0>Hi. >>", "[[show portrait raffles]] Quietly."], [[200, 600, "fades in"], [900, 1800, 1]]],
@@ -517,6 +534,39 @@ define animation.hide {
         }
       }
       expect(frames.at(-1)!.looks.every(({ presence }) => presence === null), told).toBe(true);
+    }, 120_000);
+
+    test.each([
+      ["a transition", FADES],
+      ["an animation in `@initial`", POPS],
+      ["an animation in `@show`", SHOW_POPS],
+    ])("a timed hide that starts while the portrait fades in by %s fades it out from there", async (_, styles) => {
+      const source = story(LAYER, styles, [SHOWING, HIDDEN, "[[show portrait raffles]] [[hide portrait after 0.15s over 0.8s]] Quietly."]);
+      const [, frames] = await played(source, 2, 1600);
+      const told = tell(frames!);
+      const drawn = (from: number, to: number) => frames!.filter(({ at }) => at >= from && at <= to).map(({ looks }) => looks[0]!.drawn);
+      const leaving = drawn(220, 900);
+      expect(Math.max(...drawn(0, 1600)), told).toBeLessThan(0.45);
+      expect(leaving.length, told).toBeGreaterThan(3);
+      expect(Math.min(...leaving), told).toBeGreaterThan(0);
+      expectRises(leaving.reverse(), told);
+      expect(new Set(drawn(1100, 1600)), told).toEqual(new Set([0]));
+    }, 120_000);
+
+    test.each([
+      ["whose `@initial` has no transition", STEPS_IN, "[[show portrait bunny after 0.4s]] Hi."],
+      ["with no `@initial`", FAINT, "[[show portrait bunny after 0.4s]] Hi."],
+      ["shown for a length of its own", FADES, "[[show portrait after 0.3s over 0.2s]] Hi."],
+    ])("Replay beat ends after a later show of a portrait %s", async (_, styles, shows) => {
+      const source = story(LAYER, styles, [SHOWING, HIDDEN, shows]);
+      const lines = source.split("\n");
+      const line = (text: string) => lines.findIndex((each) => each.includes(text));
+      const frames = await open(source, false, (page) =>
+        call<Frame[]>(page, "replayBeat", line(HIDDEN), line(shows), ".portrait", 6000),
+      );
+      expect(frames.some(({ playing }) => playing), tell(frames)).toBe(true);
+      expect(frames.at(-1)!.playing, tell(frames)).toBe(false);
+      expect(frames.at(-1)!.looks[0]!.presence, tell(frames)).toBe(null);
     }, 120_000);
 
     test("a player that connects again while the portrait waits shows it settled, and nothing plays on", async () => {

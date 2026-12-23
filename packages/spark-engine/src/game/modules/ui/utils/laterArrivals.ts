@@ -18,10 +18,7 @@ export class LaterArrivals<E extends { id: string }> {
   constructor(sequence: readonly ImageInstruction[], timed: boolean, context: AnimationContext | undefined) {
     const shows = sequence
       .filter((event) => event.control === "show")
-      .flatMap((event) => {
-        const delay = layerShowDelay(context, event);
-        return delay === undefined ? [] : [{ event, later: (timed && !event.startsWithLine) || delay > 0 }];
-      });
+      .map((event) => ({ event, later: (timed && !event.startsWithLine) || layerShowDelay(context, event) > 0 }));
     this.opens = shows.some(({ later }) => !later);
     this._later = shows.filter(({ later }) => later).map(({ event }) => event);
     this._hides = sequence.some((event) => event.control === "hide" && !event.assets?.length);

@@ -65,7 +65,9 @@ export default class PresencePlayer {
 
   protected _arrivals = new Map<Element, Map<number, Arrival>>();
 
-  protected _arriving = new Map<number, Promise<void>>();
+  protected _arriving = new Set<Promise<void>>();
+
+  protected _begun = new WeakMap<Element, Map<number, Promise<void>>>();
 
   constructor(
     protected hold: AnimationHold,
@@ -162,9 +164,11 @@ export default class PresencePlayer {
   }
 
   arrive(element: Element, id: number): Promise<boolean> {
-    const arriving = this._arriving.get(id);
-    if (arriving) {
-      return arriving.then(() => true);
+    const begun = this._begun.get(element);
+    const played = begun?.get(id);
+    if (played) {
+      begun!.delete(id);
+      return played.then(() => true);
     }
     const arrivals = this._arrivals.get(element) ?? new Map<number, Arrival>();
     let arrival = arrivals.get(id);
@@ -205,8 +209,9 @@ export default class PresencePlayer {
       const settle = this.enterInitial([element]);
       element.setAttribute(PRESENCE_ATTRIBUTE, "initial");
       settle();
-      const played = this.play(element, "show").then(() => void this._arriving.delete(id!));
-      this._arriving.set(id!, played);
+      const played: Promise<void> = this.play(element, "show").then(() => void this._arriving.delete(played));
+      this._arriving.add(played);
+      this._begun.set(element, (this._begun.get(element) ?? new Map<number, Promise<void>>()).set(id!, played));
       arrival.start(true);
       return played;
     };
