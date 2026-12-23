@@ -6,7 +6,7 @@ import {
   AstType, AstTypePack, visitAst,
   type AstLocal, type AstNode,
 } from "../typecheck/luau/Ast";
-import { ERROR_NAME } from "../typecheck/bridge/luauReadTypes";
+import { ERROR_NAME } from "../typecheck/bridge/readLuauAst";
 import type { Location } from "../typecheck/luau/Location";
 
 export interface NameRange { from: number; to: number }

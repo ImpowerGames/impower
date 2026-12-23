@@ -18,7 +18,7 @@ import {
   type AstNode,
   type AstStat,
 } from "../../typecheck/luau/Ast";
-import { ERROR_NAME } from "../../typecheck/bridge/luauReadTypes";
+import { ERROR_NAME } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import { alternatorScopesOf } from "../display/alternators";
 import { offsetAt } from "./luauAst";

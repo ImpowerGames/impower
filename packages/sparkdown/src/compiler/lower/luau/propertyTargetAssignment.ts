@@ -15,7 +15,7 @@ import {
   AstExprIndexName,
   AstExprLocal,
 } from "../../typecheck/luau/Ast";
-import { ERROR_NAME } from "../../typecheck/bridge/luauReadTypes";
+import { ERROR_NAME } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import {
   astIdentifier,

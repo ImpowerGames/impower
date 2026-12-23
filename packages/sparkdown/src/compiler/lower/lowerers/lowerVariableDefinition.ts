@@ -13,7 +13,7 @@ import {
 import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { SingleValueExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/SingleValueExpression";
 import type { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
-import { ERROR_NAME } from "../../typecheck/bridge/luauReadTypes";
+import { ERROR_NAME } from "../../typecheck/bridge/readLuauAst";
 import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
 import {

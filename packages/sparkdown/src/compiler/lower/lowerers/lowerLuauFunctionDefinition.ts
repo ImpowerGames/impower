@@ -23,7 +23,7 @@ import {
   AstStatFunction,
   AstStatLocalFunction,
 } from "../../typecheck/luau/Ast";
-import { ERROR_NAME } from "../../typecheck/bridge/luauReadTypes";
+import { ERROR_NAME } from "../../typecheck/bridge/readLuauAst";
 import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
 import { recordCaptureRead, recordRebind } from "../expression/bindings";
