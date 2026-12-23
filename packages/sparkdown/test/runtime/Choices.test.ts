@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   collectDiagnostics,
   makeRuntimeStoryFromFile,
+  playPicking,
 } from "./runtimeRecordingHarness";
 
 describe("Choices (ported from inkjs)", () => {
@@ -299,6 +300,15 @@ describe("Choices (ported from inkjs)", () => {
     ctx.story.ChooseChoiceIndex(0);
     expect(ctx.story.ContinueMaximally()).toBe("hello\n");
     expect(ctx.story.currentChoices[0]?.text).toBe("world");
+  });
+
+  test("a label inside a then clause's body is reached by a divert from another scene", (context) => {
+    const ctx = makeRuntimeStoryFromFile("choices", "label-in-then-clause", context);
+    expect(ctx.errorMessages).toEqual([]);
+    expect(playPicking(ctx.story, [0])).toEqual({
+      shown: ["", "Up\nThen.\nBack.\nThen.\nBack.\n"],
+      menus: [["Up"]],
+    });
   });
 });
 

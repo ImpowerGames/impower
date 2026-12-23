@@ -3,14 +3,14 @@ import { VIEW_VERBS } from "@impower/sparkdown/language/sparkdown.view-verbs";
 import type { LayoutInstruction } from "../../src/game/core/types/Instruction";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const SOURCE = `view main {
+const SOURCE = `layout main {
   textbox {
     dialogue #clear {
       text
     }
   }
 }
-view hud {
+layout hud {
   text "HP"
 }
 

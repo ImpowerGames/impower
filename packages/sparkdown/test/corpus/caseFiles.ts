@@ -28,6 +28,7 @@ const UNRECORDED_FILE = "unrecorded.jsonl";
 const VM_TIES_FILE = "vm-ties.jsonl";
 
 const CASE_LINE_START = '{"case":';
+const FILE_LINE_START = '{"file":';
 
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -807,6 +808,21 @@ export const readAreaMarks = (corpusRoot: string, area: string): Map<string, Cas
     marks.set(block.name, checkedMarks(parsed.marks, where));
   }
   return marks;
+};
+
+export const readAreaProjects = (corpusRoot: string, area: string): Files[] => {
+  const text = readAreaText(corpusRoot, area);
+  return (text === null ? [] : blocksOf(area, text)).map(
+    ({ lines }) =>
+      new Map(
+        lines
+          .filter((line) => line.text.startsWith(FILE_LINE_START))
+          .map(({ line, text: written }) => {
+            const file = caseLineOf(written, `${areaFileOf(area)} line ${line}`) as Extract<CaseLine, { kind: "file" }>;
+            return [file.path, file.text];
+          }),
+      ),
+  );
 };
 
 export const listCases = (corpusRoot: string): CaseRef[] =>

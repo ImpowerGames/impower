@@ -32,7 +32,7 @@ define character.MIA {
 
 const TEMPLATE = "template.dialogue.bubble { text }";
 
-const phone = (props: string, name = "phone") => `view ${name} {
+const phone = (props: string, name = "phone") => `layout ${name} {
   stream.thread ${props} {
     ${TEMPLATE}
   }
@@ -421,7 +421,7 @@ describe("a stream inside a component reads a prop from the component's paramete
   const views = `component thread(speed, turn) {
   stream #advance=auto #pause={speed} #replace={turn} { ${TEMPLATE} }
 }
-view phone {
+layout phone {
   thread(gap, page)
 }
 `;
@@ -541,7 +541,7 @@ describe("a live value that is not valid is reported and the stream uses the bui
   test("each new value, and each stream, reports its own", async () => {
     const h = await start(
       story(
-        `view phone {
+        `layout phone {
   stream #pause={gap} { ${TEMPLATE} }
   stream #pause={gap} { ${TEMPLATE} }
 }
@@ -559,7 +559,7 @@ describe("a live value that is not valid is reported and the stream uses the bui
   });
 
   test("a clear reports nothing for a stream beside it whose `#carry` is written", async () => {
-    const views = `view phone {
+    const views = `layout phone {
   stream #carry="bad" { ${TEMPLATE} }
   stream #carry={keep} { ${TEMPLATE} }
 }

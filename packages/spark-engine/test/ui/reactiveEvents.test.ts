@@ -19,7 +19,7 @@ describe("reactive @event handlers (Phase 3 I5)", () => {
 function heal()
   hp = hp + 5
 end
-view hud {
+layout hud {
   text "HP: {hp}"
   button "Heal" @click=heal
 }
@@ -41,7 +41,7 @@ view hud {
 function take_damage(n)
   hp = hp - n
 end
-view hud {
+layout hud {
   text "HP: {hp}"
   button "Hit" @click=take_damage(10)
 }
@@ -63,7 +63,7 @@ view hud {
 function heal()
   hp = hp + 5
 end
-view hud {
+layout hud {
   button "Heal" @click=heal
 }
 `,

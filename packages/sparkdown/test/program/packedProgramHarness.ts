@@ -1,17 +1,14 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { SymbolKind } from "../../src/program/ProgramSymbols";
 import { testCompiler, testStory, type TestExternals, type TestStory } from "../engineUnderTest";
 import type { Edit } from "../incremental/incremental";
+import { fixtureProjects } from "../runtime/fixtureProjects";
 import { positionAt } from "../textPositions";
 import { storyRun } from "./programHarness";
 import { addressOf } from "../../src/program/ProgramChunk";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const RUNTIME_FIXTURES = join(HERE, "..", "runtime", "fixtures");
 const MAIN_FILE = "main.sd";
 const SEED = 7;
 const FLOW_CONTINUES = 200;
@@ -21,20 +18,6 @@ export interface ScriptProject {
   mainUri: string;
   files: readonly { uri: string; text: string }[];
 }
-
-const scriptsUnder = (dir: string, out: string[] = []): string[] => {
-  for (const name of readdirSync(dir).sort()) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) {
-      scriptsUnder(full, out);
-    } else if (name.endsWith(".sd")) {
-      out.push(full);
-    }
-  }
-  return out;
-};
-
-const slashed = (path: string): string => path.split(sep).join("/");
 
 export const scriptProject = (
   name: string,
@@ -48,37 +31,13 @@ export const scriptProject = (
   };
 };
 
-const projectsUnder = (dir: string, out: ScriptProject[]): ScriptProject[] => {
-  const name = slashed(relative(RUNTIME_FIXTURES, dir));
-  if (existsSync(join(dir, MAIN_FILE))) {
-    out.push(
-      scriptProject(
-        name,
-        scriptsUnder(dir).map((file) => [
-          slashed(relative(dir, file)),
-          readFileSync(file, "utf8"),
-        ]),
-      ),
-    );
-    return out;
-  }
-  for (const entry of readdirSync(dir).sort()) {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) {
-      projectsUnder(full, out);
-    } else if (entry.endsWith(".sd")) {
-      out.push(
-        scriptProject(`${name}/${entry.slice(0, -3)}`, [
-          [MAIN_FILE, readFileSync(full, "utf8")],
-        ]),
-      );
-    }
-  }
-  return out;
-};
-
 export const runtimeFixtureProjects = (): ScriptProject[] =>
-  projectsUnder(RUNTIME_FIXTURES, []);
+  fixtureProjects().map(({ name, files }) =>
+    scriptProject(
+      name,
+      files.map(([path, file]) => [path, readFileSync(file, "utf8")]),
+    ),
+  );
 
 export const quietly = <T>(run: () => T): T => {
   const { log, warn, error } = console;

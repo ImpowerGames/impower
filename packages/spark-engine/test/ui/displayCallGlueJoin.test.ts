@@ -5,7 +5,7 @@ const SCREEN = `define character.HERO {
   name = "HERO"
 }
 
-view main {
+layout main {
   action #clear {
     text
   }
