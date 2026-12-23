@@ -24,6 +24,7 @@ describe("LuauVariableDefinitionValue", () => {
 });
 
 const STATEMENT_MARK_STOP = "|(?=(?:[^\\S\\n\\r])*[&])";
+const SEPARATOR_STOP = "|(?=(?:[^\\S\\n\\r])*[|])";
 const CLOSERS = "[,;)\\]}])";
 const NARRATIVE_CLOSERS = "[,;)\\]}&])";
 
@@ -33,7 +34,7 @@ const bounded = (p: { include: string }) => {
 };
 
 describe("the two declaration rules", () => {
-  test("share their begin but for the modifier's shape and the comments after it, their captures but for the comment, and their end but for the comment's and the narrative one's stop before an `&`", () => {
+  test("share their begin but for the modifier's shape and the comments after it, their captures but for the comment, and their end but for the comment's, the Luau one's stop before a `|` and the narrative one's stop before an `&`", () => {
     const luau = repository["LuauVariableDefinition"]!;
     const narrative = repository["LuauSparkdownVariableDefinition"]!;
     const ws = "((?:[^\\S\\n\\r])*)";
@@ -51,6 +52,8 @@ describe("the two declaration rules", () => {
     expect(narrative.end!.endsWith(STATEMENT_MARK_STOP)).toBe(true);
     expect(luau.end!).not.toContain(STATEMENT_MARK_STOP);
     expect(luau.end!.startsWith(`${narrative.end!.slice(0, -STATEMENT_MARK_STOP.length)}|(?<=`)).toBe(true);
+    expect(luau.end!.endsWith(SEPARATOR_STOP)).toBe(true);
+    expect(narrative.end!).not.toContain(SEPARATOR_STOP);
   });
 });
 

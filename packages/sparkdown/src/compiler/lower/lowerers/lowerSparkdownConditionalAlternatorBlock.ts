@@ -113,7 +113,7 @@ function buildAlternatorBranches(
     arms.length === 2 &&
     arms.every((a) => a.key === null)
       ? [
-          { key: "one", body: arms[0]!.body },
+          { key: { word: "one" }, body: arms[0]!.body },
           { key: null, body: arms[1]!.body },
         ]
       : arms;
@@ -123,10 +123,11 @@ function buildAlternatorBranches(
       arm.body.length > 0 ? arm.body : null,
     );
     if (arm.key !== null) {
-      if (keyword === "match" && arm.key === "other") {
+      if (keyword === "match" && "word" in arm.key && arm.key.word === "other") {
         branch.isElse = true;
       } else {
-        branch.ownExpression = new StringExpression([new Text(arm.key)]);
+        branch.ownExpression =
+          "word" in arm.key ? new StringExpression([new Text(arm.key.word)]) : arm.key.lowerValue();
         branch.matchingEquality = true;
       }
     } else if (keyword === "plural") {
@@ -179,14 +180,17 @@ export function lowerSparkdownConditionalAlternatorBlock(
         )
       : null;
 
-  if (keyword === "plural" && condExpr) {
-    condExpr = new FunctionCall(new Identifier("plural.category"), [condExpr]);
-  }
-
   const content = STORY_SETS.has(prefix)
     ? storyArmsContent(nodeRef.node)
     : findChildByName(nodeRef.node, `${prefix}_content`);
   const arms = lowerArms(content, ctx, valued);
+  if (keyword === "plural" && condExpr) {
+    const counts = arms.flatMap(({ key }) => {
+      const count = key && "lowerValue" in key && key.isNumber ? key.lowerValue() : null;
+      return count ? [count] : [];
+    });
+    condExpr = new FunctionCall(new Identifier("plural.category"), [condExpr, ...counts]);
+  }
   const diagnostics = collectAlternatorDiagnostics(
     nodeRef.node,
     content,
