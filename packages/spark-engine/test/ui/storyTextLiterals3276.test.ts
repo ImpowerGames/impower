@@ -100,7 +100,7 @@ describe("a layout matches story text by its text and look (I-3276)", () => {
     const h = createHarness(
       [
         "store status = @`*ok*`",
-        "view sheet {",
+        "layout sheet {",
         "  match status do",
         "  case @`ok`",
         '    text "Plain"',
@@ -129,7 +129,7 @@ describe("a layout matches story text by its text and look (I-3276)", () => {
     const h = createHarness(
       [
         "store status = @`a ` .. \"`\" .. @` b`",
-        "view sheet {",
+        "layout sheet {",
         "  match status do",
         "  case @`a \\` b`",
         '    text "Matched"',
@@ -167,12 +167,12 @@ describe("story text bound into a layout's text keeps its breaks and the markup 
   };
 
   test("a <br> in bound story text breaks the line", async () => {
-    const created = await spans('store s = @`a<br>b`\nview main {\n  text "{s}"\n}\n');
+    const created = await spans('store s = @`a<br>b`\nlayout main {\n  text "{s}"\n}\n');
     expect(created.map((span: { text: string }) => span.text)).toContain("a\nb");
   });
 
   test("markup written around a bound story-text value styles it too", async () => {
-    const created = await spans('store label = @`<i>hi</i>`\nview main {\n  text "<b>{label}</b>"\n}\n');
+    const created = await spans('store label = @`<i>hi</i>`\nlayout main {\n  text "<b>{label}</b>"\n}\n');
     const hi = created.find((span: { text: string }) => span.text === "hi");
     expect(hi?.name.split(" ")).toEqual(["bold", "italic"]);
   });

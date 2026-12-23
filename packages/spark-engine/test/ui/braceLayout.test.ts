@@ -6,7 +6,7 @@ store busy = true
 `;
 
 const BRACED = `${STATE}
-view hud {
+layout hud {
   column.panel #child_gap=8 {
     text.title "Inventory"
     for item in items do
@@ -50,7 +50,7 @@ end
 function take_damage(n)
   hp = hp - n
 end
-view hud {
+layout hud {
   column.panel {
     text "HP: {hp}"
     row { button.primary "Go" ${handler}; text "after" }
