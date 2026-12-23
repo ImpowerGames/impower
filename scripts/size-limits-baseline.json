@@ -7,7 +7,7 @@
     "complexity": 34
   },
   "packages/spark-engine/src/game/core/constructors/description_metadata.ts": {
-    "max-lines-per-function": 124
+    "max-lines-per-function": 122
   },
   "packages/spark-engine/src/game/modules/audio/constructors/schema_synth.ts": {
     "max-lines-per-function": 133
@@ -32,7 +32,7 @@
   },
   "packages/spark-engine/src/game/modules/ui/classes/UIModule.ts": {
     "max-lines": 12432,
-    "max-lines-per-function": 248,
+    "max-lines-per-function": 240,
     "complexity": 95,
     "max-params": 11
   },
@@ -54,7 +54,7 @@
   },
   "packages/spark-web-player/src/GamePlayerController.ts": {
     "max-lines": 4269,
-    "max-lines-per-function": 225,
+    "max-lines-per-function": 218,
     "complexity": 87
   },
   "packages/spark-web-player/src/SparkWebPlayer.tsx": {
