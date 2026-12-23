@@ -192,7 +192,7 @@ try {
       assert.equal(env.GIT_OPTIONAL_LOCKS, "0");
       assert.ok(Object.keys(env).some((key) => key.toUpperCase() === "PATH"));
       const hooks = JSON.parse(fs.readFileSync(path.join(directory, ".agents", "hooks.json"), "utf8"));
-      assert.deepEqual(hooks, { "impower-reviewer": { PreToolUse: [{ matcher: "", hooks: [{ type: "command", command: agyReviewerHookCommand(reviewerHookEntry), timeout: 30 }] }] } }, "the hooks are written in the reviewer directory before it starts");
+      assert.deepEqual(hooks, { "impower-reviewer": { PreToolUse: [{ matcher: "", hooks: [{ type: "command", command: agyReviewerHookCommand(reviewerHookEntry), timeout: 90 }] }] } }, "the hooks are written in the reviewer directory before it starts");
       discardReviewerState(agyStep, env);
       assert.equal(fs.existsSync(path.join(directory, ".agents")), false, "discarding the reviewer state removes the hooks the launcher installed");
       const swappedDirectory = freshDirectory("reviewer-swapped");

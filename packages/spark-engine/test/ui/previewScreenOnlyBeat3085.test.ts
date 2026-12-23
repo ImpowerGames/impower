@@ -9,7 +9,7 @@ import {
   type UIHarness,
 } from "./harness/uiTestHarness";
 
-const OWN_LINE = `view hud {
+const OWN_LINE = `layout hud {
   text "HUD"
 }
 
@@ -19,7 +19,7 @@ scene start
 end
 `;
 
-const SAME_LINE = `view hud {
+const SAME_LINE = `layout hud {
   text "HUD"
 }
 
@@ -111,13 +111,13 @@ describe("Replay beat plays a screen line written before the text (#3085)", () =
 
 const MENUS = `screen menu {
 }
-view pause in menu {
+layout pause in menu {
   text "Pause"
 }
-view settings in menu {
+layout settings in menu {
   text "Settings"
 }
-view hud {
+layout hud {
   text "HUD"
 }
 define video.intro {
@@ -203,7 +203,7 @@ describe("screen lines before the previewed line that are not merged into it (#3
   test("a layout named like an object property is joined by its own name only", async () => {
     const source = scene(["[[open constructor using fade over 1.5s]]", "Four. [[open hud]]"]).replace(
       "scene start",
-      'view constructor {\n  text "Constructor"\n}\n\nscene start',
+      'layout constructor {\n  text "Constructor"\n}\n\nscene start',
     );
     const replayed = await preview(source, "Four.", true);
     expect(Object.keys(replayed.held?.layout ?? {})).toEqual(["constructor", "hud"]);

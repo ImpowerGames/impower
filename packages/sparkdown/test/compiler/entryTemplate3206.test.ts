@@ -53,7 +53,7 @@ const NO_KIND =
 
 describe("a stream or a cast keeps only its template elements (#3206)", () => {
   test("the stream's templates are its template children, and a non-template child is dropped with a warning naming the template form", () => {
-    const source = `view phone {
+    const source = `layout phone {
   stream {
     template.bubble { framed { dialogue { text } } }
     dialogue.bubble { text }
@@ -66,7 +66,7 @@ describe("a stream or a cast keeps only its template elements (#3206)", () => {
   });
 
   test("a cast's non-template child gets the warning with the template form", () => {
-    const source = `view main {
+    const source = `layout main {
   cast {
     actor { portrait { image } }
   }
@@ -89,7 +89,7 @@ component stream {
   banner
 }
 
-view phone {
+layout phone {
   stream {
     template.dialogue { text }
   }
@@ -105,7 +105,7 @@ view phone {
   });
 
   test("a template outside a stream or a cast is dropped with a warning", () => {
-    const source = `view card {
+    const source = `layout card {
   template.dialogue { text }
   frame {
     template.action { text }
@@ -128,7 +128,7 @@ component framed {
   box { slot }
 }
 
-view phone {
+layout phone {
   stream {
     template.incoming #variant=receive { badge { dialogue { text } } }
     template.framed { framed { dialogue { text } } }
@@ -154,7 +154,7 @@ view phone {
   box { slot }
 }
 
-view phone {
+layout phone {
   stream {
     template.bubble { framed { framed { dialogue { text } } } }
   }
@@ -173,7 +173,7 @@ view phone {
   }
 }
 
-view phone {
+layout phone {
   thread {
     fill.message { dialogue { text } }
   }
@@ -191,7 +191,7 @@ view phone {
   }
 }
 
-view excerpt {
+layout excerpt {
   feed
 }
 `;
@@ -205,7 +205,7 @@ view excerpt {
   box { slot }
 }
 
-view phone {
+layout phone {
   stream {
     framed { dialogue { text } }
   }
@@ -227,7 +227,7 @@ component framed {
   box { slot }
 }
 
-view phone {
+layout phone {
   stream {
     framed { dialogue { text } }
     dialogue.bubble { text }
@@ -273,7 +273,7 @@ view phone {
 
 describe("a stream template that can take no line is reported (#3206)", () => {
   test("a template with no kind class and no kind element warns, and one naming a kind either way is quiet", () => {
-    const source = `view phone {
+    const source = `layout phone {
   stream {
     template.bubble { text }
     template.dialogue.bubble { text }
@@ -285,7 +285,7 @@ describe("a stream template that can take no line is reported (#3206)", () => {
   });
 
   test("a kind written to with @name: anywhere in the program counts as a kind", () => {
-    const source = `view notes {
+    const source = `layout notes {
   stream {
     template.note { text }
   }
@@ -306,7 +306,7 @@ describe("template-only properties are checked in views (#3206)", () => {
 
   test("#add and #from apply only on a stream template", () => {
     expect(
-      propWarnings(`view phone {
+      propWarnings(`layout phone {
   strip #add=after { text }
   stream {
     template.dialogue #add=after #from=strip { text }
@@ -325,7 +325,7 @@ describe("template-only properties are checked in views (#3206)", () => {
   test("#variant on a cast template warns, and #speaker on one is quiet", () => {
     expect(
       propWarnings(`${CHARACTERS}
-view main {
+layout main {
   cast {
     template.actor #variant=left { portrait { image } }
     template.actor.tall #speaker=mia { portrait { image } }
@@ -340,7 +340,7 @@ view main {
   test("#variant and #speaker on an element inside a template warn, and on a plain view element or in a style they are quiet", () => {
     expect(
       propWarnings(`${CHARACTERS}
-view exchange {
+layout exchange {
   speakername #variant=left { text }
   speakername #speaker=mia { text }
   stream {
@@ -365,7 +365,7 @@ define style.bubble {
 
 describe("which template a line uses (#3206)", () => {
   const stream = (templates: string): StreamNode => {
-    const source = `view phone {
+    const source = `layout phone {
   stream {
 ${templates}
   }
@@ -395,7 +395,7 @@ ${templates}
   });
 
   test("a template's signature ignores where it is written and tells different templates apart", () => {
-    const castOf = (body: string) => viewAst(`view main {\n  cast {\n${body}\n  }\n}\n`).main.children[0] as StreamNode;
+    const castOf = (body: string) => viewAst(`layout main {\n  cast {\n${body}\n  }\n}\n`).main.children[0] as StreamNode;
     const BOUND = "    template.special #speaker={selected} { portrait { image } }";
     const FALLBACK = "    template.fallback { backdrop { image } }";
     const first = castOf(`${FALLBACK}\n${BOUND}`);
@@ -407,7 +407,7 @@ ${templates}
   });
 
   test("a cast takes the character's own template, else the first without #speaker", () => {
-    const source = `view main {
+    const source = `layout main {
   cast {
     template.actor.mia #speaker=mia { portrait { image } }
     template.actor { portrait { image } }
@@ -424,7 +424,7 @@ ${templates}
 describe("stream, cast and template are highlighted as built-in elements (#3206)", () => {
   test("the parsed tree marks them as built-in element names, as it does text and image", () => {
     const uri = "file:///main.sd";
-    const text = "view main {\n  stream {\n    template.dialogue { text }\n  }\n  cast {\n    template.actor { image }\n  }\n}\n";
+    const text = "layout main {\n  stream {\n    template.dialogue { text }\n  }\n  cast {\n    template.actor { image }\n  }\n}\n";
     const documents = new SparkdownDocumentRegistry(["references"]);
     documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
     const names: string[] = [];
@@ -438,7 +438,7 @@ describe("stream, cast and template are highlighted as built-in elements (#3206)
 
   test("a property written `template = …` in a block is not an element and is not highlighted as one", () => {
     const uri = "file:///main.sd";
-    const text = 'view main {\n  frame {\n    template = "stray"\n  }\n}\n';
+    const text = 'layout main {\n  frame {\n    template = "stray"\n  }\n}\n';
     const documents = new SparkdownDocumentRegistry(["references"]);
     documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
     const named: string[] = [];

@@ -20,6 +20,7 @@
 .agents/test/hooks/maintainer-request-hook.test.mjs
 .agents/test/hooks/policy.test.mjs
 .agents/test/hooks/session-title.test.mjs
+.agents/test/hooks/worktree-cleanup-timeout.test.mjs
 .agents/test/scripts/agent-handoff-blocked-report.test.mjs
 .agents/test/scripts/agent-handoff-drain.test.mjs
 .agents/test/scripts/agent-handoff-lock.test.mjs

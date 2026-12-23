@@ -26,7 +26,7 @@ const EXPECTED_RULES: Record<TextReason, Rule> = {
 };
 
 const REASON_SOURCE = `
-view textbox {
+layout textbox {
   textbox {
     note #clear { text }
     other { text "Label" }
@@ -34,7 +34,7 @@ view textbox {
   }
 }
 
-view banner {
+layout banner {
   banner { tag { text } }
 }
 
@@ -173,21 +173,21 @@ const KINDS: Kind[] = [
   {
     kind: "an exact name",
     element: "action",
-    layout: (c) => `view textbox {\n  textbox { action${c} { text } }\n}\n`,
+    layout: (c) => `layout textbox {\n  textbox { action${c} { text } }\n}\n`,
     names: ["action"],
     slot: "action",
   },
   {
     kind: "an alias",
     element: "dialogue.action",
-    layout: (c) => `view textbox {\n  textbox { dialogue.action${c} { text } }\n}\n`,
+    layout: (c) => `layout textbox {\n  textbox { dialogue.action${c} { text } }\n}\n`,
     names: ["action", "dialogue"],
     slot: "dialogue action",
   },
   {
     kind: "a multi-name slot",
     element: "title.action",
-    layout: (c) => `view textbox {\n  textbox { title.action${c} { text } }\n}\n`,
+    layout: (c) => `layout textbox {\n  textbox { title.action${c} { text } }\n}\n`,
     names: ["title action", "action"],
     slot: "title action",
   },
@@ -195,7 +195,7 @@ const KINDS: Kind[] = [
     kind: "an element inside a stream",
     element: "dialogue",
     layout: (c) =>
-      `view textbox {\n  textbox { dialogue${c} { text } }\n}\n\nview log {\n  stream { template.dialogue.bubble${c} { text } }\n}\n`,
+      `layout textbox {\n  textbox { dialogue${c} { text } }\n}\n\nlayout log {\n  stream { template.dialogue.bubble${c} { text } }\n}\n`,
     names: ["dialogue"],
     slot: "dialogue",
     stream: true,
@@ -212,7 +212,7 @@ scene start
 ${kind.scene ?? "  HERO: Hello.\n"}end
 `;
 
-const extraLayout = (kind: Kind) => `\nview extra {\n  extra { ${kind.element} { text } }\n}\n`;
+const extraLayout = (kind: Kind) => `\nlayout extra {\n  extra { ${kind.element} { text } }\n}\n`;
 
 type Ids = { marked: string[]; unmarked: string[]; all: string[] };
 

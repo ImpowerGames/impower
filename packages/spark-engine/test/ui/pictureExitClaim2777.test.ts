@@ -10,7 +10,7 @@ const SOURCE = `define image.SPRITE {
   src = "https://example.com/hero.png"
 }
 
-view main {
+layout main {
   stage {
     portrait #clear {
       image
@@ -254,7 +254,7 @@ describe("a picture's exit claim ends however its exit ends (#2777)", () => {
   src = "https://example.com/hero.png"
 }
 
-view main {
+layout main {
   left {
     portrait #clear {
       image
@@ -364,7 +364,7 @@ function shrink()
   items = {1}
 end
 
-view gallery {
+layout gallery {
   for n in items do
     face #clear {
       image
@@ -412,7 +412,7 @@ define character.RAFFLES {
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   thread {
     stream {
       template.dialogue.bubble {
@@ -478,7 +478,7 @@ screen menu {
   end
 }
 
-view home in menu {
+layout home in menu {
   face #clear {
     image
   }
@@ -515,7 +515,7 @@ define style.frame {
   src = "https://example.com/hero.png"
 }
 
-view main {
+layout main {
   first #clear {
     image
   }

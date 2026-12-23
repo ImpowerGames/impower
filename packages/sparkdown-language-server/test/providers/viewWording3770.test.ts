@@ -7,11 +7,11 @@ const STORY = `screen menu {
   slot
 }
 
-view settings in menu {
+layout settings in menu {
   text "Settings"
 }
 
-view aside {
+layout aside {
   aside #clear { text }
 }
 
@@ -75,8 +75,8 @@ describe("the language server calls a piece of interface a view (I-3770)", { tim
   });
 
   it.each([
-    ["a view", 'view hud as d@0 {\n  text "Hi"\n}', { settings: "view", aside: "view", dialogue: "view" }, ["hud", "menu", "card"]],
-    ["a view in a screen", 'view hud in menu as s@0 {\n  text "Hi"\n}', { settings: "view" }, ["hud", "menu", "card"]],
+    ["a view", 'layout hud as d@0 {\n  text "Hi"\n}', { settings: "view", aside: "view", dialogue: "view" }, ["hud", "menu", "card"]],
+    ["a view in a screen", 'layout hud in menu as s@0 {\n  text "Hi"\n}', { settings: "view" }, ["hud", "menu", "card"]],
     ["a component", 'component chip as c@0 {\n  text "Hi"\n}', { card: "component" }, ["chip", "settings", "menu"]],
   ])("offers what %s can extend after `as`, and no type", (_label, declaration, offered, refused) => {
     const items = completed(`${declaration}\n\ncomponent card {\n  text "Hi"\n}\n\n${STORY}`);
@@ -120,9 +120,9 @@ describe("the language server calls a piece of interface a view (I-3770)", { tim
   });
 
   it.each([
-    ["a view named after a kind of text", "view heading {\n  text\n}\n", "heading", "goes to every open view that does"],
-    ["when such a view closes", "view heading {\n  text\n}\n", "heading", "when the next line belongs in a different view"],
-    ["the choices view", "view choices {\n  choice\n}\n", "choices", "stays in its own view"],
+    ["a view named after a kind of text", "layout heading {\n  text\n}\n", "heading", "goes to every open view that does"],
+    ["when such a view closes", "layout heading {\n  text\n}\n", "heading", "when the next line belongs in a different view"],
+    ["the choices view", "layout choices {\n  choice\n}\n", "choices", "stays in its own view"],
     [
       "`[data-variant=…]`",
       "define style.box {\n  ([data-variant=send]) { opacity = 1 }\n}\n",

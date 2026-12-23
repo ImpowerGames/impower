@@ -986,6 +986,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `stateIsPristine` | `Standing.untouched`, and `reseed` and `start` with a preset, which keep an untouched story's declared values. The current VM clears its flag on a write only when a global is assigned, so a field written into a table of an untouched story survives a preset start there. On the surface every write of the story's ends `untouched`, and the adapter holds that flag itself. |
 | `stepCount` | `RunResult.steps`. |
 | `stepLimit` | `RunOptions.steps` and `RunOptions.callbackSteps`, and the `stepLimit` stop in place of `StepLimitExceeded`. |
+| `currentStyledText` | `Beat.parts`. The styled text wrote each tag and directive as codes in its text, and `Beat.parts` holds each as a part of its own. |
 | `currentParts` | `Beat.parts`. |
 | `currentDisplayInstructions` | `Beat.display`. |
 | `currentChoices` | `choices` of a `choices` or `chose` stop. |
