@@ -6,6 +6,7 @@ import type { PresenceLooks } from "../../../core/utils/presenceStyleBlocks";
 import type { LineAnimation } from "../classes/messages/WriteImageMessage";
 import type { Animation } from "../types/Animation";
 import type { Ease } from "../types/Ease";
+import { playsForward } from "./playsForward";
 
 export interface AnimationContext {
   animation?: Record<string, Animation>;
@@ -115,15 +116,6 @@ const endpointFrames = (
     last: lastOffset < 1 ? null : frames.at(-1)!,
   };
 };
-
-const playsForward = (direction: string, iteration: number): boolean =>
-  direction === "reverse"
-    ? false
-    : direction === "alternate"
-      ? iteration % 2 === 0
-      : direction === "alternate-reverse"
-        ? iteration % 2 === 1
-        : true;
 
 const endsAwayFromStart = (animation: Animation, iterations: number): boolean => {
   const frames: Record<string, unknown>[] = animation.keyframes ?? [];
@@ -238,6 +230,25 @@ const transitionParts = (
     return animation ? [{ ...animation, arm: k }] : [];
   });
 
+const releaseAtShow = (
+  context: AnimationContext | undefined,
+  e: ImageInstruction,
+  instant: boolean,
+): LineAnimation[] => {
+  const show = animationDefinition(context, { name: "show", after: e.after, ...beatOffset(e), over: 0 }, instant);
+  return show
+    ? [
+        {
+          ...show,
+          $name: "release_opacity",
+          keyframes: [],
+          timing: { delay: show.timing.delay, duration: "0s", iterations: 1, easing: "linear", fill: "none", direction: "normal" },
+          releases: "opacity",
+        },
+      ]
+    : [];
+};
+
 export const pictureLineAnimations = (
   context: AnimationContext | undefined,
   e: ImageInstruction,
@@ -257,14 +268,7 @@ export const pictureLineAnimations = (
   const assets = e.assets;
   const pictured = Boolean(assets && assets.length > 0);
   if (revealLayer && e.control === "show" && pictured) {
-    const reveal = animationDefinition(
-      context,
-      { name: "show", after: e.after, ...beatOffset(e), over: 0, ...(e.ease !== undefined ? { ease: e.ease } : {}) },
-      instant,
-    );
-    if (reveal) {
-      result.targetAnimations.push(reveal);
-    }
+    result.targetAnimations.push(...releaseAtShow(context, e, instant));
   }
   const written = withEntries(e);
   const entries = written.filter((entry) => !entry.kept);
@@ -309,6 +313,15 @@ export const pictureLineAnimations = (
       return end > 0 ? { ...animation, timing: { ...animation.timing, delay: `${end}s` } } : animation;
     });
   };
+  const layerArrival = (): LineAnimation[] => {
+    const own = definitions(ownMotion("on_show"));
+    if (!revealLayer) {
+      return own;
+    }
+    return own.length > 0 ? own.map((animation) => ({ ...animation, releases: "opacity" })) : releaseAtShow(context, e, instant);
+  };
+  const layerLeaving = (): LineAnimation[] =>
+    leavingOwnMotion(layerElementName ?? "").map((animation) => (revealLayer ? { ...animation, hides: true } : animation));
   const leaving = (): Animation[] => [...leavingOwnMotion(PICTURE_ELEMENT_NAME), ...withs()];
   if (pictured) {
     if (e.control === "show") {
@@ -323,7 +336,7 @@ export const pictureLineAnimations = (
     result.targetAnimations.push(...usingArms);
   } else if (e.control === "hide" || e.control === "show") {
     result.targetAnimations.push(
-      ...(e.control === "hide" ? leavingOwnMotion(layerElementName ?? "") : definitions(ownMotion("on_show"))),
+      ...(e.control === "hide" ? layerLeaving() : layerArrival()),
       ...usingArms,
       ...withs(),
     );
@@ -332,6 +345,9 @@ export const pictureLineAnimations = (
   }
   return result;
 };
+
+export const layerShowDelay = (context: AnimationContext | undefined, e: ImageInstruction): number =>
+  getTimeValue(pictureLineAnimations(context, e, false).targetAnimations.find((animation) => animation.releases)?.timing.delay) ?? 0;
 
 export const layoutAnimation = (
   context: AnimationContext | undefined,

@@ -458,6 +458,7 @@ function copyTypeFun(tf: TypeFun): TypeFun {
     tf.typeParams.map((p) => ({ ...p })),
     tf.typePackParams.map((p) => ({ ...p })),
     tf.definitionLocation,
+    tf.declaresTypeFunction,
   );
 }
 
@@ -979,8 +980,7 @@ export class ConstraintGenerator {
 
         const typeFunctionTy = this.arena.addType(typeFunctionInstanceType(this.builtinTypes.typeFunctions.userFunc, typeParams, [], fn.name, udtfData));
 
-        const typeFunction = new TypeFun(typeFunctionTy, quantifiedTypeParams);
-        typeFunction.definitionLocation = fn.location;
+        const typeFunction = new TypeFun(typeFunctionTy, quantifiedTypeParams, [], fn.location, true);
 
         if (fn.exported) scope.exportedTypeBindings.set(fn.name, typeFunction);
         else scope.privateTypeBindings.set(fn.name, typeFunction);
@@ -3197,7 +3197,14 @@ export class ConstraintGenerator {
       if (replaceErrorWithFresh) result = this.freshType(scope, Polarity.Mixed);
     }
 
-    if (is(follow(result), "TypeFunctionInstanceType")) {
+    const instance = follow(result);
+    const tfit = get(instance, "TypeFunctionInstanceType");
+    if (tfit && alias?.declaresTypeFunction) {
+      if (instance.owningArena !== this.arena) {
+        result = this.arena.addType(
+          typeFunctionInstanceType(tfit.function, [...tfit.typeArguments], [...tfit.packArguments], tfit.userFuncName, tfit.userFuncData),
+        );
+      }
       this.reportError(ty.location, { kind: "UnappliedTypeFunction" });
       this.addConstraint(scope, ty.location, { kind: "ReduceConstraint", ty: result });
     }

@@ -39,6 +39,8 @@ export interface ScopeReads {
   resolve(prop: PropValue, env: ScopeEnv): unknown;
   text(value: unknown): string;
   quietly<T>(read: () => T): { value: T; failed: boolean };
+  trapped<T>(read: () => T): { value: T; failed: boolean };
+  sparing<T>(spares: () => boolean, read: () => T): T;
   tracked<T>(read: () => T): { value: T; deps: { globals: ReadonlySet<string>; tables: ReadonlySet<unknown> } };
   vm(): { takeChanges(): Deps; restoreChanges(changes: Deps): void };
   bindParams(component: ComponentNode, call: ElementNode, caller: ScopeEnv, env: ScopeEnv): void;
@@ -296,12 +298,12 @@ export class TemplatedScopes {
     return read.failed ? (mounted ?? NO_PARAMS) : read.env;
   }
 
-  labelOf(template: ElementNode, key: TemplateLabel, envOf: () => ScopeEnv): string | undefined {
-    const value = this.valueOf(template, key, envOf);
+  labelOf(layout: string, template: ElementNode, key: TemplateLabel, envOf: () => ScopeEnv): string | undefined {
+    const value = this.valueOf(layout, template, key, envOf);
     return value === undefined ? undefined : String(value);
   }
 
-  valueOf(element: ElementNode, key: LiveKey, envOf: () => ScopeEnv): LiveValue | undefined {
+  valueOf(layout: string, element: ElementNode, key: LiveKey, envOf: () => ScopeEnv): LiveValue | undefined {
     const prop = propOf(element, key);
     if (!prop) {
       return undefined;
@@ -328,7 +330,9 @@ export class TemplatedScopes {
     if (known && !this._reads.tracking()) {
       return known.value;
     }
-    const value = plain(this._reads.resolve(prop, env));
+    const value = plain(
+      this._reads.sparing(() => !this.ownerShows(layout, element), () => this._reads.resolve(prop, env)),
+    );
     const others = reads.filter((read) => read !== known);
     this.now.props.set(element, [...others, { key, env, value }]);
     return value;
@@ -416,7 +420,7 @@ export class TemplatedScopes {
           known.filter((read) => read.key !== key || read.value !== undefined),
         );
         const { value, failed } = this._reads.quietly(() =>
-          this.valueOf(element, key, () => this.envOf(layout, node, undefined)),
+          this.valueOf(layout, element, key, () => this.envOf(layout, node, undefined)),
         );
         if (failed) {
           this.now.props.set(element, known);
@@ -473,7 +477,7 @@ export class TemplatedScopes {
       of.map(({ element, key }, index) => {
         const envOf = () => this.envOf(layout, node, undefined);
         const read = this.readAfter(layout, changed, decided, () => ({
-          value: this.valueOf(element, key, envOf),
+          value: this.valueOf(layout, element, key, envOf),
           params: scalarsOf(envOf()),
         }));
         if (!read.touched) {
@@ -494,7 +498,7 @@ export class TemplatedScopes {
           return got;
         }
         const read = this.readAfter(event.name, changed, new Map(), () =>
-          this.valueOf(node, "carry", () => this.envOf(event.name, node, undefined)),
+          this.valueOf(event.name, node, "carry", () => this.envOf(event.name, node, undefined)),
         );
         return read.touched && !read.failed ? (read.value ?? null) : got;
       });
@@ -607,6 +611,14 @@ export class TemplatedScopes {
 
   protected pathsTo(layout: string, node: StreamNode): readonly ViewTreePath[] {
     return templatedPaths(this._reads.sparkle(), layout).owners.get(node) ?? [];
+  }
+
+  protected ownerShows(layout: string, element: ElementNode): boolean {
+    const owners = [...templatedPaths(this._reads.sparkle(), layout).owners] as [StreamNode, readonly ViewTreePath[]][];
+    const paths = owners.flatMap(([owner, of]) =>
+      owner === element || owner.templates.includes(element) ? of : [],
+    );
+    return this._reads.trapped(() => paths.some((path) => this.showsAt(path))).value;
   }
 
   protected showingEnv(layout: string, node: StreamNode): ScopeEnv | undefined {
