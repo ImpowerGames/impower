@@ -231,7 +231,7 @@ class MemberReader {
 
   private placeOf(script: Script, path: LuauNamePath, node = script.tree.resolveInner(path.from, 1)): Place | null {
     const binding = script.bindings.bindingOf(path.from, node);
-    if (path.name !== "self" || binding !== null) return { script, name: path.name, binding, keys: path.keys };
+    if (path.name !== "self" || binding !== null) return { script, name: path.name, binding, keys: path.keys }; // not a node name
     const owner = this.selfAt(script, node);
     return owner && { ...owner, keys: [...owner.keys, ...path.keys] };
   }
