@@ -20,8 +20,6 @@ export const decodeSVGSource = (source: string): string => {
       Uint8Array.from(atob(payload), (char) => char.charCodeAt(0)),
     );
   }
-  // buildSVGSource historically only escaped '#' and allowed literal '%'
-  // (e.g. width='100%'), so decode valid runs without rejecting those files.
   return payload.replace(/(?:%[a-f0-9]{2})+/gi, (encoded) => {
     try {
       return decodeURIComponent(encoded);
@@ -33,9 +31,18 @@ export const decodeSVGSource = (source: string): string => {
 
 export { normalizeSVGAttributeNames } from "./normalizeSVGAttributeNames";
 
-// Definitions are referenced resources, not conditional artwork. Their IDs
-// must survive even when they resemble a group.option name.
-const resources = new Set([
+export const SVG_PX_PER_UNIT: Readonly<Record<string, number>> = {
+  "": 1,
+  px: 1,
+  in: 96,
+  cm: 96 / 2.54,
+  mm: 96 / 25.4,
+  q: 96 / 101.6,
+  pt: 96 / 72,
+  pc: 16,
+};
+
+export const SVG_RESOURCE_TAGS: ReadonlySet<string> = new Set([
   "defs",
   "clippath",
   "mask",
@@ -61,7 +68,7 @@ const readDocumentLayers = (
       if (!node || typeof node !== "object") return;
       const key = `${path}/${index}`;
       const tag = node.tagName.toLowerCase();
-      if (resources.has(tag)) return;
+      if (SVG_RESOURCE_TAGS.has(tag)) return;
       if (tag === "svg" || tag.startsWith("?")) {
         walk(node.children, parent, key);
         return;
@@ -87,6 +94,22 @@ export const buildSVGAttributeVocabulary = (svg: string): AttributeVocabulary =>
   buildAttributeVocabulary(
     readDocumentLayers(parse(decodeSVGSource(svg))).inputs,
   );
+
+export interface SVGAttributeDocument {
+  roots: Node[];
+  nodes: Map<string, Element>;
+  vocabulary: AttributeVocabulary;
+}
+
+export const readSVGAttributeDocument = (svg: string): SVGAttributeDocument => {
+  const document = parse(decodeSVGSource(svg));
+  const { inputs, nodes } = readDocumentLayers(document);
+  return {
+    roots: Array.isArray(document) ? document : [document],
+    nodes,
+    vocabulary: buildAttributeVocabulary(inputs),
+  };
+};
 
 export const filterSVGAttributes = (
   svg: string,

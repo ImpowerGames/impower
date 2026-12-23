@@ -5,10 +5,16 @@ import { resolve, dirname, relative, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { readReports } from './feedback-reports.mjs';
-import { hydrateReports, persistReports, prepareReports, inspectReportsArchive } from './feedback-archive.mjs';
+import { hydrateReports, persistReports, prepareReports, inspectReportsArchive, ReportsIndexResolutionError } from './feedback-archive.mjs';
+import { readRepos, ticketsRepo } from '../../repos.mjs';
 
-const REPO = 'ImpowerGames/impower';
-const INBOX = 510;
+const REPOS = readRepos();
+const REPO = ticketsRepo(REPOS);
+const CODE = REPOS.code;
+const INBOX = REPOS.feedbackInbox;
+const prRef = number => `${REPOS.cutover ? CODE : ''}#${number}`;
+const displayStatus = status => status.replace(/^applied in PR #(\d+)$/, (_, number) => `applied in PR ${prRef(number)}`);
+const displayContext = text => text.replace(/^Earlier feedback \(applied in PR #(\d+); context only\):$/gm, (_, number) => `Earlier feedback (applied in PR ${prRef(number)}; context only):`);
 const PLAN_VERSION = 4;
 const hash = value => createHash('sha256').update(value).digest('hex').slice(0, 20);
 const clean = value => value.replace(/\r\n/g, '\n').trim();
@@ -25,9 +31,8 @@ const taskOf = status => Number(status?.match(/^ticketed #(\d+)$/)?.[1]) || null
 const reportCount = row => `${row.sessions.length} recorded${row.historyIncomplete ? '; history incomplete' : ''}`;
 const reportExcerpt = text => { const points = Array.from(text); return points.length > 300 ? points.slice(0, 300).join('') + '\n[Full history in Reports archive.]' : text; };
 const groupMarker = rows => `Feedback group: ${hash(JSON.stringify(canonicalRows(rows)))}`;
-// A row needs a group when it has no Task yet or carries a new observation for its Task.
 const needsGroup = row => row.status === 'open' || Boolean(row.observations?.length);
-const DEFER_REMOVED = 'The defer action was removed by #947: every counted problem is filed as a workflow: skills Task attached to #510. Group the problem as ticket, existing or applied; close an unwanted Task as not planned.';
+const DEFER_REMOVED = `The defer action was removed by #947: every counted problem is filed as a workflow: skills Task attached to #${INBOX}. Group the problem as ticket, existing or applied; close an unwanted Task as not planned.`;
 
 function fencedAt(body, offset = body.length) {
   let fence;
@@ -67,12 +72,10 @@ export function keyOf(skill) {
   return numbered ? `${numbered[1]}, section ${numbered[2]}` : value.replace(/\.$/, '');
 }
 
-// A repeat names its problem by ID, so its target only has to name the same skill; section and wording may differ.
 function skillNameOf(skill) {
   return keyOf(skill).match(/^[^\s,]+/)?.[0] ?? '';
 }
 
-// Targets whose reports predate problem IDs; a counted problem at one of them has an incomplete count.
 function historicalTargets(body) {
   body = body.replace(/\r\n/g, '\n');
   const matches = [...body.matchAll(/^<!-- skill-feedback-history:v1 ([A-Za-z0-9+/=]+) -->$/gm)].filter(match => !fencedAt(body, match.index));
@@ -93,8 +96,6 @@ function cells(line) {
   return line.trim().slice(1, -1).split(/(?<!\\)\|/).map(s => decode(s.trim().replace(/\\\|/g, '|')));
 }
 
-// Reads the table an inbox body carries before its first triage under the sub-issue model.
-// Every row must name an archived problem; apply retires the rows into the archive and removes the table.
 export function parseLegacyTable(body, savedLedger) {
   const normalized = body.replace(/\r\n/g, '\n');
   const lines = normalized.split('\n');
@@ -163,7 +164,6 @@ export function fold(body, comments, references = { prs: {}, issues: {} }, saved
   const byId = new Map();
   const track = row => { rows.push(row); byId.set(row.problemId, row); return row; };
   for (const row of table?.rows || []) track(row);
-  // An archived problem still marked open, or applied in a pull request that closed unmerged, has no Task, so this triage files one.
   for (const [id, saved] of Object.entries(ledger)) if ((saved.status === 'open' || appliedUnmerged(saved.status, references)) && !byId.has(id)) track({ ...structuredClone(saved) });
   const folded = [];
   const ignored = [];
@@ -182,7 +182,6 @@ export function fold(body, comments, references = { prs: {}, issues: {} }, saved
         track({ skill: report.skill, friction: report.friction, edit: report.edit, status: 'open', problemId: report.problemId, sessions: [report.session], historyIncomplete: false });
       } else {
         const row = byId.get(report.problemId) || track({ ...structuredClone(saved) });
-        // A merged edit that did not stop the problem needs a new Task; an unmerged one still carries its proposal.
         if (row.status.startsWith('applied in PR #') && !row.previousStatus) {
           row.previousStatus = row.status;
           const prefix = `Earlier feedback (${row.status}; context only):\n`;
@@ -238,8 +237,6 @@ export async function readPlan(api) {
   const ledger = archive.problems;
   refusePendingFoldedIntake(body, comments);
   const references = { prs: {}, issues: {} };
-  // Every applied problem's pull request is read so one that closed unmerged is filed even without new intake.
-  // Other archived Tasks stay out of the references, so their state changes cannot invalidate the plan.
   const statuses = [...Object.values(ledger).map(row => row.status).filter(status => status.startsWith('applied in PR #')), ...fold(body, comments, undefined, ledger).rows.filter(needsGroup).flatMap(row => [row.status, row.previousStatus])];
   for (const status of statuses) {
     const match = status?.match(/^(ticketed|applied in PR) #(\d+)$/);
@@ -253,35 +250,51 @@ export async function readPlan(api) {
   return { ...makePlan(body, comments, references, ledger), archive: { index: archive.index, chunks: archive.chunks, superseded: archive.superseded } };
 }
 
-export async function lookupReports(api, problemId) {
+export async function lookupReports(api, problemId, { checkIndex = false } = {}) {
   const body = (await api.inbox()).body;
   const comments = await api.comments();
-  const archive = inspectReportsArchive(body, comments, fencedAt);
-  if (problemId && !Object.hasOwn(archive.problems, problemId)) throw new Error(`Unknown archived problem ${problemId}; inspect pending intake or run reports without an ID.`);
+  let archive;
+  let warning;
+  try {
+    archive = inspectReportsArchive(body, comments, fencedAt);
+  } catch (error) {
+    if (!(error instanceof ReportsIndexResolutionError) || checkIndex) throw error;
+    warning = `${error.message} Showing pending intake only.`;
+  }
+  if (checkIndex) {
+    if (archive.index === null) throw new Error('The inbox does not have a reports index pointer.');
+    return { inbox: `${REPO}#${INBOX}`, index: archive.index, chunks: archive.chunks.length };
+  }
+  const problems = archive?.problems ?? {};
+  if (archive && problemId && !Object.hasOwn(problems, problemId)) throw new Error(`Unknown archived problem ${problemId}; inspect pending intake or run reports without an ID.`);
   const pending = comments.flatMap(comment => {
+    let intake;
     let reason;
-    try { if (!parseIntake(comment)) return []; } catch (error) { reason = error.message; }
-    if (problemId && !new RegExp(`\\b${problemId}\\b`).test(comment.body)) return [];
+    try {
+      intake = parseIntake(comment);
+      if (!intake) return [];
+    } catch (error) { reason = error.message; }
+    if (problemId && intake?.problemId !== problemId && !new RegExp(`\\b${problemId}\\b`).test(comment.body)) return [];
     const points = Array.from(comment.body);
     return [{ id: comment.id, html_url: comment.html_url, body: problemId ? comment.body : points.slice(0, 1200).join(''), ...(points.length > 1200 && !problemId ? { truncated: true } : {}), ...(reason ? { reason } : {}) }];
   });
+  if (warning) return { reports: [], pending, archive: null, warning };
   const reports = problemId
-    ? [{ ...archive.problems[problemId], task: taskOf(archive.problems[problemId].status) }]
-    : Object.values(archive.problems).map(row => ({ problemId: row.problemId, task: taskOf(row.status), skill: row.skill, status: row.status, reports: row.sessions.length, historyIncomplete: row.historyIncomplete, friction: reportExcerpt(row.friction), edit: reportExcerpt(row.edit) }));
+    ? [{ ...problems[problemId], task: taskOf(problems[problemId].status) }]
+    : Object.values(problems).map(row => ({ problemId: row.problemId, task: taskOf(row.status), skill: row.skill, status: row.status, reports: row.sessions.length, historyIncomplete: row.historyIncomplete, friction: reportExcerpt(row.friction), edit: reportExcerpt(row.edit) }));
   return { reports, pending, archive: { index: archive.index, chunks: archive.chunks, superseded: archive.superseded } };
 }
 
-// A recurrence posted to its recorded Task carries only the new observations; a new Task carries the whole record.
 const onlyObservations = row => Boolean(row.observations?.length && taskOf(row.status));
 function description(rows) {
   return rows.map(row => `### ${row.skill} (${row.problemId}; ${reportCount(row)})\n\n` + (onlyObservations(row)
     ? row.observations.map(item => `Intake #${item.id}:\n\n${item.friction}\n\nProposed change: ${item.edit}`).join('\n\n')
-    : `${row.friction}\n\nProposed change: ${row.edit}`)).join('\n\n');
+    : `${displayContext(row.friction)}\n\nProposed change: ${displayContext(row.edit)}`)).join('\n\n');
 }
 
 function referenceContext(rows, context, target) {
   const references = [
-    ...rows.filter(row => row.previousStatus).map(row => `Previous reference for ${row.problemId}: ${row.previousStatus}${row.previousUnmerged ? '; the pull request closed without merging; its proposal remains actionable' : ''}.`),
+    ...rows.filter(row => row.previousStatus).map(row => `Previous reference for ${row.problemId}: ${displayStatus(row.previousStatus)}${row.previousUnmerged ? '; the pull request closed without merging; its proposal remains actionable' : ''}.`),
     ...rows.filter(row => taskOf(row.status) && taskOf(row.status) !== target).map(row => `Recorded Task for ${row.problemId}: #${taskOf(row.status)}.`),
   ];
   return [...references, context].filter(Boolean).join('\n\n');
@@ -289,12 +302,12 @@ function referenceContext(rows, context, target) {
 
 function evidenceBody(rows, marker, context, target) {
   context = referenceContext(rows, context, target);
-  return `## Feedback from #510\n\n${description(rows)}${context ? `\n\n## Additional context\n\n${context}` : ''}\n\n${marker}\n`;
+  return `## Feedback from #${INBOX}\n\n${description(rows)}${context ? `\n\n## Additional context\n\n${context}` : ''}\n\n${marker}\n`;
 }
 
 function ticketBody(rows, marker, context) {
   context = referenceContext(rows, context);
-  return `## Description\n\n${description(rows)}\n\n## Motivation\n\nThese items were observed while following the repository skills and collected in #510.\n\n## Scope\n\nAddress the items above. Prefer a checked mechanism for preventable mistakes; confirm prose proposals against current code and instructions before applying them.\n\n## Acceptance criteria\n\n- [ ] Each item above is fixed or explicitly adjudicated.\n- [ ] Any mechanism has a failing-then-passing check and the standalone checks pass.\n- [ ] Skill text describes current behavior and the pull request lists applied feedback.\n\n## Additional context\n\nFiled by the hand-invoked triage-skill-feedback run for #510.${context ? `\n\n${context}` : ''}\n\n${marker}\n`;
+  return `## Description\n\n${description(rows)}\n\n## Motivation\n\nThese items were observed while following the repository skills and collected in #${INBOX}.\n\n## Scope\n\nAddress the items above. Prefer a checked mechanism for preventable mistakes; confirm prose proposals against current code and instructions before applying them.\n\n## Acceptance criteria\n\n- [ ] Each item above is fixed or explicitly adjudicated.\n- [ ] Any mechanism has a failing-then-passing check and the standalone checks pass.\n- [ ] Skill text describes current behavior and the pull request lists applied feedback.\n\n## Additional context\n\nFiled by the hand-invoked triage-skill-feedback run for #${INBOX}.${context ? `\n\n${context}` : ''}\n\n${marker}\n`;
 }
 
 export function preview(plan) {
@@ -309,12 +322,10 @@ export function preview(plan) {
 
 function summaryText(plan, marker, rows, filed, applied, elsewhere = []) {
   const history = [...historicalTargets(plan.body)];
-  const mapped = rows.map(row => `${row.problemId} → ${taskOf(row.status) ? `#${taskOf(row.status)}` : row.status}`);
+  const mapped = rows.map(row => `${row.problemId} → ${taskOf(row.status) ? `#${taskOf(row.status)}` : displayStatus(row.status)}`);
   return `${marker}\nFolded ${plan.comments.length} intake comments (${plan.comments.map(c => c.id).join(', ') || 'none'}); filed or linked ${filed.join(', ') || 'none'}; applied ${applied.join(', ') || 'none'}; left unparsed comments ${(plan.ignored || []).map(c => c.id).join(', ') || 'none'} intact (reasons in the plan); left marker-prefixed comments ${(plan.skipped || []).map(c => c.id).join(', ') || 'none'} intact (inspect skipped IDs and bodies in the plan).${plan.migrated ? ` Retired ${plan.migrated} table rows into the archive.` : ''}${elsewhere.length ? ` Left under another parent: ${elsewhere.join(', ')}.` : ''} Problems: ${mapped.join('; ') || 'none'}.${history.length ? `\n<!-- skill-feedback-history:v1 ${Buffer.from(JSON.stringify(history)).toString('base64')} -->` : ''}`;
 }
 
-// Attaches every open Task the triaged problems map to, then confirms the inbox's sub-issue list.
-// An issue can have one parent, so an issue under another parent stays there and is reported instead of moved.
 async function attachToInbox(api, rows) {
   const numbers = [...new Set(rows.map(row => taskOf(row.status)).filter(Boolean))];
   const listed = async () => new Set((await api.subIssues()).map(issue => issue.number));
@@ -336,10 +347,8 @@ async function attachToInbox(api, rows) {
   return [...elsewhere.values()];
 }
 
-// A closed Task is reopened only for the problems it already records.
 const reopensOwnTask = (group, rows) => group.action === 'existing' && rows.filter(row => group.keys.includes(row.problemId)).every(row => taskOf(row.status) === group.number);
 
-// The adapter makes persistence ordering testable without touching GitHub.
 export async function applyPlan(plan, api) {
   if (plan.groups?.some(group => group.action === 'defer')) throw new Error(DEFER_REMOVED);
   if (plan.version !== PLAN_VERSION || plan.repo !== REPO || plan.inbox !== INBOX) throw new Error('Wrong plan version or inbox; retain the original script for interrupted plans.');
@@ -353,7 +362,6 @@ export async function applyPlan(plan, api) {
   const run = hash(JSON.stringify({ body: plan.body, comments: plan.comments, groups: plan.groups }));
   const marker = `<!-- skill-feedback-triage:${run} -->`;
   let current = await api.inbox();
-  // A completed body's marker allows retries to finish cleanup after interruption.
   const latestSummary = [...current.body.matchAll(/^<!-- skill-feedback-triage:[a-f0-9]{20} -->\r?\nFolded /gm)].findLast(match => !fencedAt(current.body, match.index));
   const resumed = Boolean(latestSummary?.[0].startsWith(marker));
   if (resumed) {
@@ -361,7 +369,6 @@ export async function applyPlan(plan, api) {
     if (!integrity || hash(current.body.slice(0, integrity.index)) !== integrity[1]) throw new Error('Persisted inbox changed after folding; inspect it before deleting intake.');
   }
   if (!resumed && current.body !== plan.body) throw new Error('Inbox body changed since planning; create a fresh plan before writing.');
-  // A Task this plan reopens may already be open when an interrupted apply is retried.
   const reopened = new Set(plan.groups.filter(group => reopensOwnTask(group, plan.rows)).map(group => String(group.number)));
   if (!resumed) for (const [kind, refs] of Object.entries(plan.references || {})) for (const [number, saved] of Object.entries(refs)) {
     const item = await (kind === 'prs' ? api.pr(Number(number)) : api.issue(Number(number)));
@@ -384,10 +391,8 @@ export async function applyPlan(plan, api) {
     const largest = `#${Number.MAX_SAFE_INTEGER}`;
     const projectedRows = rows.map(row => ({ ...row, status: `ticketed ${largest}` }));
     prepareReports({ ...liveLedger, ...Object.fromEntries(canonicalRows(projectedRows).map(row => [row.problemId, row])) });
-    // The body carries prose, the archive pointer and one summary; GitHub refuses an issue body or comment over 65,536 characters.
-    // Every Task number, reopen note and foreign parent is counted at its largest so the refusal comes before any write.
     const appliedContext = group => literalDisplay(referenceContext(rows.filter(row => group.keys.includes(row.problemId)), ''));
-    const projectedSummary = summaryText(plan, marker, projectedRows.map(row => ({ ...row, status: `applied in PR ${largest}` })), plan.groups.map(() => `${largest} (existing, reopened)`), plan.groups.map(group => `${largest} (${appliedContext(group)})`), projectedRows.map(() => `${largest} (parent ${REPO}${largest})`));
+    const projectedSummary = summaryText(plan, marker, projectedRows.map(row => ({ ...row, status: `applied in PR ${largest}` })), plan.groups.map(() => `${largest} (existing, reopened)`), plan.groups.map(group => `${prRef(Number.MAX_SAFE_INTEGER)} (${appliedContext(group)})`), projectedRows.map(() => `${largest} (parent ${REPO}${largest})`));
     const projectedBody = removeLegacyTable(stripSummaryBlocks(plan.body), liveLedger).trimEnd().length + projectedSummary.length + 512;
     if (projectedBody > 65536 || projectedSummary.length > 65536) throw new Error(`The inbox body would reach ${projectedBody} characters and the summary comment ${projectedSummary.length}, over GitHub's 65,536-character limit. No tickets or intake were changed; shorten the inbox prose before planning again.`);
     const filed = [], applied = [];
@@ -425,13 +430,12 @@ export async function applyPlan(plan, api) {
         filed.push(`#${number} (existing${reopenedNow || plan.references?.issues?.[number]?.state === 'closed' ? ', reopened' : ''})`);
       } else {
         const target = await api.pr(number);
-        if (closedUnmerged(target)) throw new Error(`PR #${number} is closed and unmerged; select work that still carries the edit.`);
+        if (closedUnmerged(target)) throw new Error(`PR ${prRef(number)} is closed and unmerged; select work that still carries the edit.`);
         const prior = referenceContext(grouped, '');
-        applied.push(`#${number}${prior ? ` (${literalDisplay(prior)})` : ''}`);
+        applied.push(`${prRef(number)}${prior ? ` (${literalDisplay(prior)})` : ''}`);
       }
       for (const row of grouped) row.status = group.action === 'applied' ? `applied in PR #${number}` : `ticketed #${number}`;
     }
-    // Attaching before the body is written keeps a failed attachment recoverable by retrying the same plan.
     const elsewhere = await attachToInbox(api, rows);
     summary = summaryText(plan, marker, rows, filed, applied, elsewhere);
     const prior = removeLegacyTable(stripSummaryBlocks(plan.body), liveLedger).trimEnd();
@@ -443,12 +447,10 @@ export async function applyPlan(plan, api) {
     if (current.body !== plan.body) throw new Error('Inbox changed during triage; tickets are recoverable by marker. Re-plan before overwriting it.');
     await api.updateBody(updated);
     if ((await api.inbox()).body !== updated) throw new Error('Inbox body read-back differs; no intake deleted.');
-    // Re-reads the archive through the new body pointer; a failure here stops before any intake is deleted.
     hydrateReports(updated, await api.comments(), fencedAt);
   } else {
     summary = current.body.slice(latestSummary.index, current.body.lastIndexOf('\n<!-- skill-feedback-state:'));
   }
-  // Never delete a comment until its complete content and status are persisted.
   for (const comment of plan.comments) {
     const live = (await api.comments()).find(c => c.id === comment.id);
     if (live) {
@@ -465,10 +467,10 @@ export async function applyPlan(plan, api) {
   return { summary, url: readback.html_url, run };
 }
 
-function github(scratch) {
+export function github(scratch, run = args => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 20 * 1024 * 1024, windowsHide: true })) {
   let sequence = 0;
   let directory;
-  const gh = args => JSON.parse(execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 20 * 1024 * 1024, windowsHide: true }));
+  const gh = args => JSON.parse(run(args));
   const api = path => gh(['api', `repos/${REPO}/${path}`]);
   const pages = path => gh(['api', `repos/${REPO}/${path}`, '--paginate', '--slurp']).flat();
   function bodyFile(body) {
@@ -477,15 +479,15 @@ function github(scratch) {
   }
   return {
     inbox: () => api(`issues/${INBOX}`), comments: () => pages(`issues/${INBOX}/comments?per_page=100`),
-    issues: () => pages('issues?state=all&per_page=100'), issue: number => api(`issues/${number}`), pr: number => api(`pulls/${number}`),
+    issues: () => pages('issues?state=all&per_page=100'), issue: number => api(`issues/${number}`), pr: number => gh(['api', `repos/${CODE}/pulls/${number}`]),
     issueComments: number => pages(`issues/${number}/comments?per_page=100`),
     subIssues: () => pages(`issues/${INBOX}/sub_issues?per_page=100`),
     addSubIssue: id => gh(['api', '-X', 'POST', `repos/${REPO}/issues/${INBOX}/sub_issues`, '-F', `sub_issue_id=${id}`]),
     reopenIssue: number => gh(['api', '-X', 'PATCH', `repos/${REPO}/issues/${number}`, '-f', 'state=open']),
     postIssueComment: (number, body) => gh(['api', '-X', 'POST', `repos/${REPO}/issues/${number}/comments`, '-F', `body=@${bodyFile(body)}`]),
     createTicket: (title, body) => gh(['api', '-X', 'POST', `repos/${REPO}/issues`, '-f', `title=${title}`, '-F', `body=@${bodyFile(body)}`, '-f', 'type=Task', '-f', 'labels[]=workflow: skills']),
-    updateBody: body => execFileSync('gh', ['issue', 'edit', String(INBOX), '--repo', REPO, '--body-file', bodyFile(body)], { encoding: 'utf8', windowsHide: true }),
-    deleteComment: id => execFileSync('gh', ['api', '-X', 'DELETE', `repos/${REPO}/issues/comments/${id}`], { encoding: 'utf8', windowsHide: true }),
+    updateBody: body => run(['issue', 'edit', String(INBOX), '--repo', REPO, '--body-file', bodyFile(body)]),
+    deleteComment: id => run(['api', '-X', 'DELETE', `repos/${REPO}/issues/comments/${id}`]),
     postSummary: body => gh(['api', '-X', 'POST', `repos/${REPO}/issues/${INBOX}/comments`, '-F', `body=@${bodyFile(body)}`]),
   };
 }
@@ -493,10 +495,13 @@ function github(scratch) {
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   try {
     const [command, file, ...extra] = process.argv.slice(2);
-    const usage = 'Usage: node triage-skill-feedback.mjs reports [F-id] | plan|preview|apply <absolute-plan.json>';
+    const usage = 'Usage: node triage-skill-feedback.mjs reports [F-id | --check-index] | plan|preview|apply <absolute-plan.json>';
     if (command === 'reports') {
-      if (extra.length || (file && !/^F-[1-9]\d*$/.test(file))) throw new Error(usage);
-      console.log(JSON.stringify(await lookupReports(github(tmpdir()), file), null, 2));
+      const checkIndex = file === '--check-index';
+      if (extra.length || (file && !checkIndex && !/^F-[1-9]\d*$/.test(file))) throw new Error(usage);
+      const result = await lookupReports(github(tmpdir()), checkIndex ? undefined : file, { checkIndex });
+      if (result.warning) console.warn(result.warning);
+      console.log(JSON.stringify(result, null, 2));
     } else {
     if (!['plan', 'preview', 'apply'].includes(command) || !file || extra.length) throw new Error(usage);
     if (!/^(?:[A-Za-z]:[\\/]|\/)/.test(file)) throw new Error('Use an absolute plan path outside the checkout.');

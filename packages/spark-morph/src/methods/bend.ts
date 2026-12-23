@@ -3,6 +3,7 @@ import {
   chainToPolyline,
   clamp01,
   copyLoop,
+  cubicDoublePoint,
   cubicKnots,
   dist,
   dropZeroSegments,
@@ -20,54 +21,14 @@ import {
 } from "../geometry/cubic";
 import type { Cubic, MorphFailure, Point, SubpathTrack } from "../types";
 
-/**
- * Options for the bend method. Every default that is a distance is a
- * fraction of the drawing's own size, so art at any scale behaves alike;
- * the prototype's hand-tuned pixel values are reproduced for lash art
- * about a hundred units wide.
- */
 export interface BendOptions {
-  /**
-   * Anchor count of the canonical loop: two per tip plus an even body count
-   * split across the two edges. Minimum 6.
-   */
   anchors?: number;
-  /**
-   * Distance in user units from each tip to its flanking anchors. When
-   * omitted, it is measured from where each loop's taper ends.
-   */
   tipDistance?: number;
-  /**
-   * Blend the simplified canonical loop back to the authored art at the rest
-   * poses so the first and last frames match the drawing. Frames then become
-   * polylines of `handoffPoints` points.
-   */
   handoff?: boolean;
-  /** Points in each handoff polyline; values under 8 are raised to 8. */
   handoffPoints?: number;
-  /**
-   * Minimum angle, in degrees, by which the outline must fold back over a
-   * twentieth of the perimeter at each of the two tips. Sharp lash tips fold
-   * about 160 degrees and rounded tips about 140; the smooth end of a
-   * teardrop folds about 70 and is not a tip.
-   */
-  tipFoldDegrees?: number;
-  /**
-   * The mid-morph area must stay at or above this fraction of the thinner
-   * endpoint's area, otherwise the correspondence is pinching.
-   */
   thicknessRatio?: number;
-  /**
-   * The canonical loop's area may differ from the authored loop's by at
-   * most this fraction, otherwise the tips did not describe the drawing.
-   */
   reconstructionTolerance?: number;
-  /**
-   * A nearly closed loop's ends are snapped together when within this
-   * fraction of its perimeter.
-   */
   seamTolerance?: number;
-  /** Progress values at which self-intersection and thickness are checked. */
   checkProgress?: number[];
 }
 
@@ -76,7 +37,6 @@ export const BEND_DEFAULTS: Required<BendOptions> = {
   tipDistance: NaN,
   handoff: true,
   handoffPoints: 48,
-  tipFoldDegrees: 90,
   thicknessRatio: 0.62,
   reconstructionTolerance: 0.5,
   seamTolerance: 0.02,
@@ -84,22 +44,12 @@ export const BEND_DEFAULTS: Required<BendOptions> = {
 };
 
 export interface TaperTips {
-  /** Loop fractions of the two tips. */
   f1: number;
   f2: number;
   p1: Point;
   p2: Point;
-  /** Fold angles in radians; PI is a full reversal. */
-  fold1: number;
-  fold2: number;
 }
 
-/**
- * The two tapered tips of a taper: the two best-separated places where the
- * outline folds back on itself. Candidates are always ranked, so a blob
- * still yields two "tips" with small fold angles; callers judge `fold1` and
- * `fold2` rather than trusting the positions.
- */
 export function findTips(loop: Cubic[]): TaperTips {
   const arc = new ArcLoop(loop);
   const N = 260,
@@ -129,69 +79,14 @@ export function findTips(loop: Cubic[]): TaperTips {
       break;
     }
   }
-  return { f1: t1.f, f2: t2.f, p1: t1.pt, p2: t2.pt, fold1: t1.k, fold2: t2.k };
+  return { f1: t1.f, f2: t2.f, p1: t1.pt, p2: t2.pt };
 }
 
-/**
- * Where each tip's taper ends and the straight body begins, in user units,
- * taken as the smaller of a width-plateau criterion and a wedge-depth
- * criterion, floored at 2% and capped at 12% of the tip-to-tip span (the
- * prototype's hand-tuned 16 pixels on a lash about 130 wide).
- */
-export function taperDistance(loop: Cubic[], tips: TaperTips): number {
-  const arc = new ArcLoop(loop);
-  const total = arc.total;
-  const STEPS = 60,
-    maxS = total * 0.45,
-    K = 0.9;
-  const tipPx = (fT: number): number => {
-    const w: number[] = [],
-      reachA: number[] = [];
-    const T = arc.pointAt(fT);
-    for (let k = 1; k <= STEPS; k++) {
-      const s = (maxS * k) / STEPS,
-        Pa = arc.pointAt(fT + s / total),
-        Pb = arc.pointAt(fT - s / total);
-      w.push(dist(Pa, Pb));
-      reachA.push(Math.hypot(T[0] - (Pa[0] + Pb[0]) / 2, T[1] - (Pa[1] + Pb[1]) / 2));
-    }
-    const sAt = (k: number) => (maxS * (k + 1)) / STEPS;
-    const maxW = Math.max(...w);
-    let plateauS = maxS;
-    if (maxW < 1e-6 * total) plateauS = maxS * 0.4;
-    else {
-      for (let k = 0; k < w.length; k++) {
-        if (w[k]! >= 0.9 * maxW) {
-          plateauS = sAt(k);
-          break;
-        }
-      }
-    }
-    let wedgeS = sAt(0);
-    for (let k = 0; k < reachA.length; k++) {
-      if (reachA[k]! <= K * w[k]!) wedgeS = sAt(k);
-      else break;
-    }
-    return Math.min(plateauS, wedgeS);
-  };
-  const span = dist(tips.p1, tips.p2);
-  const px = Math.min(tipPx(tips.f1), tipPx(tips.f2));
-  return Math.max(0.02 * span, Math.min(px, span * 0.12));
-}
+const TIP_DISTANCE_SPAN = 0.08;
 
-/**
- * Makes each nearly smooth anchor's two handles exactly collinear (the
- * drawing program's "convert node to smooth"), keeping each handle's own
- * length: authoring noise of a few degrees is removed so the node does not
- * kink. A node whose handles meet at a real angle, such as where a rounded
- * tip's arc joins the body edge or a cusp, is a corner the artist drew and
- * is left alone. Runs on the sparse authored curve.
- */
 export function smoothAnchors(loop: Cubic[], maxDegrees = 25): Cubic[] {
   const n = loop.length;
   const out = copyLoop(loop);
-  // |dirOut - dirIn| is 2cos(theta / 2) for the angle theta between the
-  // outgoing handle and the reversed incoming one; collinear handles give 2.
   const minSpread = 2 * Math.cos((maxDegrees * Math.PI) / 360);
   const tiny = 1e-9 * loopExtent(loop);
   for (let i = 0; i < n; i++) {
@@ -222,7 +117,6 @@ const unit = (a: Point, b: Point): Point => {
 };
 const fwd = (a: number, b: number) => (((b - a) % 1) + 1) % 1;
 
-/** Index layout of a canonical loop with `n1` body anchors per edge. */
 export const canonLayout = (anchors: number) => {
   const nBody = Math.max(0, anchors - 4),
     n1 = Math.floor(nBody / 2),
@@ -230,13 +124,6 @@ export const canonLayout = (anchors: number) => {
   return { n1, n2, tipIndices: [0, 1, 2 + n1, 3 + n1] as const };
 };
 
-/**
- * Resamples a taper loop into canonical order: tip one as a single bulged
- * cubic between its flanking anchors, `n1` fitted body anchors along the
- * first edge, tip two, then `n2` along the second edge. Index k of two
- * canonical loops correspond. `wind` fixes the winding sign; tip one is the
- * tip nearest `refTip` when given, otherwise the leftmost.
- */
 export function canonicalTaper(
   loop: Cubic[],
   anchors: number,
@@ -255,7 +142,6 @@ export function canonicalTaper(
   ].sort((a, b) =>
     refTip ? dist(a.T, refTip) - dist(b.T, refTip) || a.T[0] - b.T[0] : a.T[0] - b.T[0] || a.T[1] - b.T[1],
   );
-  // Fractions of a reversed loop run the other way round.
   const fL = tipList[0]!.f,
     fR = tipList[1]!.f,
     TL = tipList[0]!.T,
@@ -302,8 +188,6 @@ export function canonicalTaper(
       const reach = Math.hypot(Vx, Vy);
       let h = DD < 1e-9 ? chord / 3 : ((8 / 3) * (Vx * Dx + Vy * Dy)) / DD;
       h = Math.max(chord * 0.05, Math.min(h, Math.max(chord, reach) * 4));
-      // Handles that reach past each other tie a hairline knot inside the
-      // tip; shorten them until the tip curve is simple.
       const tipCubic = (len: number): Cubic => ({
         p0: P0,
         c1: [P0[0] + dA[0] * len, P0[1] + dA[1] * len],
@@ -328,8 +212,6 @@ export function canonicalTaper(
       out.push({ p0: P0, c1, c2, p1: P3 });
     }
   }
-  // Symmetrise body anchors so plain linear interpolation stays smooth; the
-  // four tip-flanking anchors keep their bulge tapers.
   const tipIdx = new Set<number>(tipIndices),
     nn = out.length;
   const sym = copyLoop(out);
@@ -355,8 +237,6 @@ export function canonicalTaper(
     sym[i]!.c1 = [P[0] + tx * len, P[1] + ty * len];
     sym[pi]!.c2 = [P[0] - tx * len, P[1] - ty * len];
   }
-  // Each flanking anchor's body-side handle points opposite its bulge handle
-  // at its own length; collinearity is restored per frame by `alignFlanks`.
   const alignFlank = (idx: number, aType: boolean) => {
     const pi = (idx - 1 + nn) % nn,
       P = sym[idx]!.p0;
@@ -378,12 +258,6 @@ export function canonicalTaper(
   return sym;
 }
 
-/**
- * Per frame, rotates each tip-flanking anchor's collinear handle pair so its
- * body-side handle aims at the point on the neighbouring handle line that is
- * equidistant from the flank anchor and its body neighbour. Keeps the corner
- * from bulging mid-swing.
- */
 export function alignFlanks(loop: Cubic[], n1: number): Cubic[] {
   const nn = loop.length,
     out = copyLoop(loop);
@@ -428,12 +302,6 @@ export function alignFlanks(loop: Cubic[], n1: number): Cubic[] {
   return out;
 }
 
-/**
- * Interpolates each facing pair of body anchors as a rigid rib: the centre
- * moves linearly while the half-offset rotates the short way and stretches,
- * so facing anchors orbit rather than pass through each other. Handles ride
- * along with their anchors.
- */
 export function ribInterpolate(loop: Cubic[], a: Cubic[], b: Cubic[], t: number): Cubic[] {
   const nn = loop.length;
   if (nn < 6) return loop;
@@ -476,35 +344,35 @@ export function ribInterpolate(loop: Cubic[], a: Cubic[], b: Cubic[], t: number)
   return out;
 }
 
-/**
- * The flank re-aim is eased in with a bump that is zero at both rest poses,
- * where the authored flanks must show, and full across the middle where the
- * bulge happens. This is a geometric weight, not a timeline easing.
- */
 export const flankAimWeight = (t: number): number => Math.sin(Math.PI * t) ** 2;
-/** Weight of the authored art in the handoff blend: full at the rest poses. */
 export const handoffWeight = (t: number): number => Math.cos(Math.PI * t) ** 2;
 
-/**
- * Shortens a curve's handles, both together, until the curve no longer
- * loops through itself. A tip curve whose handles reach past each other
- * ties a hairline knot; the rib and flank moves can create one mid-morph
- * even when both rest poses are simple.
- */
 export function unknot(c: Cubic): Cubic {
-  let cur = c;
-  for (let guard = 0; guard < 12 && cubicKnots(cur); guard++) {
-    cur = {
-      p0: cur.p0,
-      c1: [cur.p0[0] + (cur.c1[0] - cur.p0[0]) * 0.8, cur.p0[1] + (cur.c1[1] - cur.p0[1]) * 0.8],
-      c2: [cur.p1[0] + (cur.c2[0] - cur.p1[0]) * 0.8, cur.p1[1] + (cur.c2[1] - cur.p1[1]) * 0.8],
-      p1: cur.p1,
-    };
+  const margin = (k: Cubic): number => {
+    const d = cubicDoublePoint(k);
+    return d ? Math.min(d[0], 1 - d[1]) : -Infinity;
+  };
+  const m0 = margin(c);
+  if (m0 < -KNOT_MARGIN) return c;
+  const scaled = (s: number): Cubic => ({
+    p0: c.p0,
+    c1: [c.p0[0] + (c.c1[0] - c.p0[0]) * s, c.p0[1] + (c.c1[1] - c.p0[1]) * s],
+    c2: [c.p1[0] + (c.c2[0] - c.p1[0]) * s, c.p1[1] + (c.c2[1] - c.p1[1]) * s],
+    p1: c.p1,
+  });
+  let lo = 0,
+    hi = 1;
+  for (let i = 0; i < 48; i++) {
+    const m = (lo + hi) / 2;
+    if (margin(scaled(m)) >= -KNOT_MARGIN) hi = m;
+    else lo = m;
   }
-  return cur;
+  const leaving = Math.min(1, Math.max(0, -m0 / KNOT_MARGIN));
+  return scaled(lo * lo + (1 - lo * lo) * leaving);
 }
 
-/** A canonical frame before any handoff blend. */
+const KNOT_MARGIN = 0.05;
+
 export function canonicalFrame(a: Cubic[], b: Cubic[], t: number): Cubic[] {
   const n1 = Math.floor((a.length - 4) / 2);
   const raw = ribInterpolate(lerpLoops(a, b, t), a, b, t);
@@ -513,15 +381,6 @@ export function canonicalFrame(a: Cubic[], b: Cubic[], t: number): Cubic[] {
   return frame;
 }
 
-/**
- * Picks the target's canonical loop from the candidates. Among candidates
- * whose score reaches `thicknessRatio` (they reconstruct the target, do
- * not self-intersect and hold thickness) the one whose anchors travel
- * least from `a` wins: a pairing that trades sides can inflate the
- * mid-morph area, so the largest ratio is not the right pick. When none
- * holds thickness the least-pinching one is kept, so the failure reports
- * how close it came. Ties fall to the earlier candidate.
- */
 export function selectCandidate(
   a: Cubic[],
   candidates: Cubic[][],
@@ -533,13 +392,12 @@ export function selectCandidate(
     bestS = score(best),
     bestTravel = travelOf(best);
   for (const cand of candidates.slice(1)) {
-    const s = score(cand),
-      travel = travelOf(cand);
-    const candHolds = s >= thicknessRatio,
-      bestHolds = bestS >= thicknessRatio;
+    const travel = travelOf(cand);
+    const bestHolds = bestS >= thicknessRatio;
     const tie = 1e-9 * Math.max(bestTravel, loopExtent(a));
-    const better = candHolds && bestHolds ? travel < bestTravel - tie : candHolds !== bestHolds ? candHolds : s > bestS;
-    if (better) {
+    if (bestHolds && !(travel < bestTravel - tie)) continue;
+    const s = score(cand);
+    if (s >= thicknessRatio || (!bestHolds && s > bestS)) {
       best = cand;
       bestS = s;
       bestTravel = travel;
@@ -548,38 +406,39 @@ export function selectCandidate(
   return { candidate: best, score: bestS, travel: bestTravel };
 }
 
+function resampleOpen(pts: Point[], count: number): Point[] {
+  const lengths = [0];
+  for (let i = 1; i < pts.length; i++) lengths.push(lengths[i - 1]! + dist(pts[i - 1]!, pts[i]!));
+  const total = lengths[lengths.length - 1]!;
+  if (!(total > 0)) return Array.from({ length: count }, () => pts[0]!);
+  const out: Point[] = [];
+  let k = 0;
+  for (let n = 0; n < count; n++) {
+    const at = (total * n) / (count - 1);
+    while (k < pts.length - 2 && lengths[k + 1]! < at) k++;
+    const span = lengths[k + 1]! - lengths[k]!;
+    const f = span > 0 ? Math.min(1, Math.max(0, (at - lengths[k]!) / span)) : 0;
+    const a = pts[k]!,
+      b = pts[k + 1]!;
+    out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+  }
+  out[0] = pts[0]!;
+  out[count - 1] = pts[pts.length - 1]!;
+  return out;
+}
+
 export interface BendTrack extends SubpathTrack {
-  /**
-   * The canonical endpoint loops (two tip cubics plus the body anchors).
-   * `from` and `to` inherited from the track share the frames' topology,
-   * which with the handoff on is a polyline.
-   */
   canonicalFrom: Cubic[];
   canonicalTo: Cubic[];
-  /** Body anchors per edge in the canonical loops. */
   n1: number;
-  /** The canonical frame (six-ish anchors, curved) at `progress`. */
   canonical(progress: number): Cubic[];
-  /** Tip points at `progress`, in canonical order. */
   tips(progress: number): [Point, Point];
-  /**
-   * The two edges at `progress` as polylines of `points` samples each, from
-   * tip one to tip two. Edge 0 runs along the first canonical edge.
-   */
   edges(progress: number, points: number): [Point[], Point[]];
-  /** The thickness ratio the chosen correspondence achieved. */
   thickness: number;
 }
 
 export type BendResult = { ok: true; track: BendTrack } | { ok: false; failure: MorphFailure };
 
-/**
- * Builds a bend track from two authored closed loops, or reports why it
- * cannot. Preprocessing snaps the seam and smooths anchors as the prototype
- * did before its taper resample. A loop whose two best fold candidates do
- * not both fold sharply, or whose canonical reconstruction does not hold
- * the authored area, is not a taper and fails with `tips-not-found`.
- */
 export function bendTrack(fromRaw: Cubic[], toRaw: Cubic[], options: BendOptions = {}): BendResult {
   const o = { ...BEND_DEFAULTS, ...options };
   if (!fromRaw.length || !toRaw.length) {
@@ -593,55 +452,33 @@ export function bendTrack(fromRaw: Cubic[], toRaw: Cubic[], options: BendOptions
     toArt = snapClosed(toTrim, o.seamTolerance * new ArcLoop(toTrim).total);
   const open = smoothAnchors(fromArt),
     closed = smoothAnchors(toArt);
-  const minFold = (o.tipFoldDegrees * Math.PI) / 180;
   const tipsOpen = findTips(open),
     tipsClosed = findTips(closed);
-  for (const [tips, which] of [
-    [tipsOpen, "from"],
-    [tipsClosed, "to"],
-  ] as const) {
-    if (Math.min(tips.fold1, tips.fold2) < minFold) {
-      return {
-        ok: false,
-        failure: {
-          code: "tips-not-found",
-          message: `the ${which} loop has no two tapered tips folding by at least ${o.tipFoldDegrees} degrees`,
-        },
-      };
-    }
-  }
-  const tipPx = Number.isFinite(o.tipDistance)
-    ? o.tipDistance
-    : Math.min(taperDistance(open, tipsOpen), taperDistance(closed, tipsClosed));
+  const tipPx = (tips: TaperTips) => (Number.isFinite(o.tipDistance) ? o.tipDistance : TIP_DISTANCE_SPAN * dist(tips.p1, tips.p2));
+  const tipPxOpen = tipPx(tipsOpen),
+    tipPxClosed = tipPx(tipsClosed);
   const wind = Math.sign(signedArea(open)) || 1;
   const area = (L: Cubic[]) => Math.abs(signedArea(L));
   const faithful = (canon: Cubic[], art: Cubic[]): boolean => {
     const target = area(art);
     return target > 0 && Math.abs(area(canon) - target) <= o.reconstructionTolerance * target;
   };
-  const a = canonicalTaper(open, anchors, tipPx, wind, tipsOpen);
+  const a = canonicalTaper(open, anchors, tipPxOpen, wind, tipsOpen);
   if (!faithful(a, open)) {
     return {
       ok: false,
       failure: { code: "tips-not-found", message: "the from loop's tips do not describe it: the canonical taper does not hold its area" },
     };
   }
-  // Correspondence by thickness search: which closed tip is tip one, and
-  // which winding, decides whether anchors pair edge-to-edge or trade sides.
-  // Among candidates that reconstruct the target, do not self-intersect and
-  // hold thickness, the one whose anchors travel least wins: a pairing that
-  // trades sides can inflate the mid-morph area, so the largest ratio is
-  // not the right pick. When none holds thickness, the least-pinching one
-  // is kept so the failure reports how close it came.
   const score = (b: Cubic[]) => {
     if (!faithful(b, closed)) return -2;
     if (o.checkProgress.some((tt) => selfIntersects(canonicalFrame(a, b, tt)))) return -1;
     const lo = Math.min(area(a), area(b)) || 1;
     return Math.min(...[0.25, 0.5, 0.75].map((tt) => area(canonicalFrame(a, b, tt)) / lo));
   };
-  const candidates: Cubic[][] = [canonicalTaper(closed, anchors, tipPx, wind, tipsClosed)];
+  const candidates: Cubic[][] = [canonicalTaper(closed, anchors, tipPxClosed, wind, tipsClosed)];
   for (const ref of [tipsOpen.p1, tipsOpen.p2]) {
-    for (const w of [wind, -wind]) candidates.push(canonicalTaper(closed, anchors, tipPx, w, tipsClosed, ref));
+    for (const w of [wind, -wind]) candidates.push(canonicalTaper(closed, anchors, tipPxClosed, w, tipsClosed, ref));
   }
   const chosen = selectCandidate(a, candidates, score, o.thicknessRatio);
   const b = chosen.candidate,
@@ -677,21 +514,23 @@ export function bendTrack(fromRaw: Cubic[], toRaw: Cubic[], options: BendOptions
     const fr = canonical(t);
     return [evalCubic(fr[0]!, 0.5), evalCubic(fr[2 + n1]!, 0.5)];
   };
-  // The handoff polylines share a winding and all start at tip one, so
-  // index i of the art, the target and the canonical frame sit at the same
-  // place along the ribbon whatever way it points.
   const poly = (loop: Cubic[], tip: Point) => {
     const L = withWinding(loop, 1);
     return loopToPolyline(L, handoffPoints, nearestFraction(L, tip));
   };
   const O = o.handoff ? poly(fromArt, tips(0)[0]) : null;
   const C = o.handoff ? poly(toArt, tips(1)[0]) : null;
+  const canonicalPoly = (fr: Cubic[]): Point[] => {
+    const L = withWinding(fr, 1);
+    const f = new ArcLoop(L).fractionAt(L === fr ? 0 : L.length - 1, 0.5);
+    return loopToPolyline(L, handoffPoints, f);
+  };
   const frame = (tRaw: number): Cubic[] => {
     const t = clamp01(tRaw);
     const fr = canonical(t);
     if (!O || !C) return fr;
     const w = handoffWeight(t);
-    const TP = poly(fr, tips(t)[0]);
+    const TP = canonicalPoly(fr);
     const pts: Point[] = TP.map((p, i) => {
       const ox = O[i]![0] + (C[i]![0] - O[i]![0]) * t,
         oy = O[i]![1] + (C[i]![1] - O[i]![1]) * t;
@@ -699,19 +538,58 @@ export function bendTrack(fromRaw: Cubic[], toRaw: Cubic[], options: BendOptions
     });
     return polylineLoop(pts);
   };
-  const edges = (t: number, points: number): [Point[], Point[]] => {
+  const artHalves = new Map<string, [Point[], Point[]]>();
+  const halvesOf = (art: Cubic[], [T1, T2]: [Point, Point], points: number, key: string): [Point[], Point[]] => {
+    const cached = artHalves.get(`${key}:${points}`);
+    if (cached) return cached;
+    const L = withWinding(art, 1);
+    const arc = new ArcLoop(L);
+    const f1 = nearestFraction(L, T1);
+    const span = (((nearestFraction(L, T2) - f1) % 1) + 1) % 1;
+    const along = (length: number) => Array.from({ length: points }, (_, i) => arc.pointAt(f1 + (length * i) / (points - 1)));
+    const halves: [Point[], Point[]] = [along(span), along(span - 1)];
+    halves[1][points - 1] = halves[0][points - 1]!;
+    artHalves.set(`${key}:${points}`, halves);
+    return halves;
+  };
+  const edges = (tRaw: number, points: number): [Point[], Point[]] => {
+    const t = clamp01(tRaw);
     const fr = canonical(t);
     const [T1, T2] = tips(t);
     const inner = Math.max(2, points - 2);
-    // Segment 0 is tip one, segments 1..1+n1 are edge one from tip one's
-    // flank to tip two's flank, segment 2+n1 is tip two, and the rest is
-    // edge two from tip two's flank back to tip one's flank.
     const e1 = [T1, ...chainToPolyline(fr.slice(1, 2 + n1), inner), T2];
-    const e2 = [T2, ...chainToPolyline(fr.slice(3 + n1), inner), T1];
-    return [e1, e2.reverse()];
+    const e2 = [T2, ...chainToPolyline(fr.slice(3 + n1), inner), T1].reverse();
+    if (!o.handoff) return [e1, e2];
+    const w = handoffWeight(t);
+    const forward = Math.sign(signedArea(fr) || 1) > 0;
+    const open = halvesOf(fromArt, tips(0), e1.length, "from"),
+      shut = halvesOf(toArt, tips(1), e1.length, "to");
+    const blend = (canon: Point[], k: 0 | 1): Point[] =>
+      canon.map((p, i) => {
+        const a = open[k][i]!,
+          b = shut[k][i]!;
+        return [p[0] * (1 - w) + (a[0] + (b[0] - a[0]) * t) * w, p[1] * (1 - w) + (a[1] + (b[1] - a[1]) * t) * w];
+      });
+    const blended: [Point[], Point[]] = forward ? [blend(e1, 0), blend(e2, 1)] : [blend(e1, 1), blend(e2, 0)];
+    if (t <= 0 || t >= 1) return blended;
+    const drawn = frame(t).map((segment) => segment.p0);
+    const nearest = (q: Point) => drawn.reduce((best, p, i) => (dist(p, q) < dist(drawn[best]!, q) ? i : best), 0);
+    const i1 = nearest(blended[0][0]!),
+      i2 = nearest(blended[0][blended[0].length - 1]!);
+    if (i1 === i2) return blended;
+    const run = (step: number): Point[] => {
+      const out: Point[] = [drawn[i1]!];
+      for (let i = i1; i !== i2; ) {
+        i = (i + step + drawn.length) % drawn.length;
+        out.push(drawn[i]!);
+      }
+      return resampleOpen(out, points);
+    };
+    const ahead = run(1),
+      behind = run(-1);
+    const meanDist = (a: Point[], b: Point[]) => a.reduce((sum, p, i) => sum + dist(p, b[i]!), 0) / a.length;
+    return meanDist(ahead, blended[0]) <= meanDist(behind, blended[0]) ? [ahead, behind] : [behind, ahead];
   };
-  // `from` and `to` share the frames' topology: with the handoff on they
-  // are the rest-pose polylines, otherwise the canonical loops themselves.
   return {
     ok: true,
     track: {
@@ -729,7 +607,6 @@ export function bendTrack(fromRaw: Cubic[], toRaw: Cubic[], options: BendOptions
   };
 }
 
-/** Loop fraction of the point nearest `target`: a shared phase for handoff blends. */
 function nearestFraction(loop: Cubic[], target: Point): number {
   const arc = new ArcLoop(loop);
   let lf = 0,

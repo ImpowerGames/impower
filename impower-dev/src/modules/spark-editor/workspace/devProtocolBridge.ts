@@ -1,13 +1,13 @@
 import { MessageProtocol, sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import type { Message } from "@impower/spark-editor-protocol/src/types/base/Message";
 import { parseProtocolJSON, stringifyProtocolJSON } from "@impower/spark-editor-protocol/src/utils/protocolJSON";
+import { BRIDGE_SUBSCRIPTIONS_METHOD } from "./devProtocolMethods";
 
 export interface ProtocolBridge {
   send(message: Message, timeoutMs?: number): Promise<unknown>;
   subscribe(listener: (message: Message) => void): () => void;
 }
 
-/** Transport only: handlers and message vocabulary belong to the editor. */
 export function createProtocolBridge(target: EventTarget): ProtocolBridge & { dispose(): void } {
   const pending = new Map<string | number, { resolve(value: unknown): void; reject(error: Error): void; timer: ReturnType<typeof setTimeout> }>();
   const subscribers = new Set<(message: Message) => void>();
@@ -16,7 +16,6 @@ export function createProtocolBridge(target: EventTarget): ProtocolBridge & { di
   const receive = (event: Event) => {
     const message = (event as CustomEvent).detail;
     if (!message || message.jsonrpc !== "2.0") return;
-    // A request echoes on the same bus. Only responses can settle a request.
     if ("result" in message || "error" in message) {
       const request = pending.get(message.id);
       if (!request) return;
@@ -25,8 +24,6 @@ export function createProtocolBridge(target: EventTarget): ProtocolBridge & { di
       if (message.error) request.reject(Object.assign(new Error(message.error.message), message.error));
       else request.resolve(message.result);
     } else if (typeof message.method === "string" && !("id" in message)) {
-      // Suppress only our injected object, never a derived editor event that
-      // a handler publishes synchronously while processing that notification.
       if (injectedNotifications.has(message)) return;
       for (const subscriber of subscribers) subscriber(message);
     }
@@ -86,14 +83,18 @@ export function installProtocolBridge() {
   let disposed = false;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let delay = 250;
+  let wanted = new Set<string>();
   const unsubscribe = bridge.subscribe((message) => {
-    if (socket.readyState === WebSocket.OPEN) socket.send(stringifyProtocolJSON(message));
+    if (socket.readyState !== WebSocket.OPEN) return;
+    if (!wanted.has("*") && !wanted.has(message.method)) return;
+    socket.send(stringifyProtocolJSON(message));
   });
   const connect = () => {
     if (disposed) return;
     const connection = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/__editor_protocol?role=editor`);
     socket = connection;
     connection.onclose = () => {
+      if (socket === connection) wanted = new Set();
       if (disposed) return;
       retry = setTimeout(connect, delay);
       delay = Math.min(delay * 2, 5000);
@@ -103,6 +104,12 @@ export function installProtocolBridge() {
       let message: any;
       try {
         message = parseProtocolJSON(event.data);
+        if (message?.method === BRIDGE_SUBSCRIPTIONS_METHOD && !("id" in message)) {
+          const methods = message.params?.methods;
+          if (socket !== connection) return;
+          wanted = new Set(Array.isArray(methods) ? methods.filter((m: unknown) => typeof m === "string") : []);
+          return;
+        }
         const result = await bridge.send(message);
         if ("id" in message && connection.readyState === WebSocket.OPEN) {
           connection.send(stringifyProtocolJSON({ jsonrpc: "2.0", id: message.id, result: result ?? null }));

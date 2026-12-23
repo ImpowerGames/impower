@@ -1,0 +1,3 @@
+scene start
+  & log(`reset companion {key} ({v.name})`)
+end

@@ -1,4 +1,4 @@
-import { getRuntimeString } from "@impower/sparkdown/src/compiler/utils/getRuntimeString";
+import { getRuntimeString } from "@impower/sparkdown/src/compiler/syntax";
 import * as vscode from "vscode";
 
 export class SparkdownStatusBarManager {

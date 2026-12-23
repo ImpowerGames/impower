@@ -1,14 +1,74 @@
 import { SPARKLE_TO_CSS_NAME_MAP } from "../constants/CSS_ALIASES.js";
+import type { ThemeVariables } from "../types/themeVariables.js";
+import {
+  applyEdits,
+  escapeCssAnimationNames,
+  escapeCssNames,
+  identName,
+  isFunctionNode,
+  isTokenType,
+  parseComponentValues,
+  significant,
+  splitAt,
+  TokenType,
+  type ComponentValue,
+  type FunctionNode,
+  type SourceEdit,
+  type TokenNode,
+} from "./cssSyntax.js";
+import {
+  escapeCssIdentifier,
+  getThemeVariableName,
+} from "./themeVariableName.js";
 
 const WHITESPACE_REGEX = /[\t ]+/;
 const VALUE_UNIT_REGEX = /^(\d+(?:\.\d+)?)([a-z]+)?$/;
-const GRADIENT_KEYWORDS = new Set([
+
+export const getThemeVar = (
+  theme: ThemeVariables,
+  category: string,
+  name: string,
+): string | undefined => {
+  const variable = getThemeVariableName(category, name);
+  return !name.includes("\\") && theme.has(variable)
+    ? `var(${escapeCssIdentifier(variable)})`
+    : undefined;
+};
+
+// eslint-disable-next-line no-useless-escape
+const SAFE_CSS_VALUE_RE =
+  /^(?:url\([^)]*\)|var\(.*\)|(?:rgb|rgba|hsl|hsla|lch)\([^)]*\)|(?:linear-gradient|radial-gradient|conic-gradient|repeating-linear-gradient|repeating-radial-gradient|repeating-conic-gradient)\([^)]*\)|#[0-9a-f]{3,8}|[a-z0-9_-]+(?:\s+[a-z0-9_-]+)*|[0-9.+-]+(?:deg|px|rem|em|%|vh|vw|vmin|vmax)?)$/i;
+
+export function validateCss(value: string | null | undefined): boolean {
+  if (value == null) {
+    return true;
+  }
+  const v = String(value)?.trim() ?? "";
+  return SAFE_CSS_VALUE_RE.test(v);
+}
+
+const GRADIENT_FUNCTION = /^(?:repeating-)?(?:linear|radial|conic)-gradient$/i;
+
+const COLOR_FUNCTION = /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)$/i;
+
+const COLOR_ARGUMENT_FUNCTION = /^(?:drop-shadow|light-dark)$/i;
+
+const GRADIENT_KEYWORDS: ReadonlySet<string> = new Set([
+  "to",
+  "at",
+  "from",
+  "in",
   "left",
   "right",
   "top",
   "bottom",
-  "in",
-  "to",
+  "center",
+  "circle",
+  "ellipse",
+  "closest-side",
+  "closest-corner",
+  "farthest-side",
+  "farthest-corner",
   "srgb",
   "srgb-linear",
   "display-p3",
@@ -18,6 +78,9 @@ const GRADIENT_KEYWORDS = new Set([
   "rec2020",
   "lab",
   "oklab",
+  "xyz",
+  "xyz-d50",
+  "xyz-d65",
   "hsl",
   "hwb",
   "lch",
@@ -27,116 +90,193 @@ const GRADIENT_KEYWORDS = new Set([
   "increasing",
   "decreasing",
   "hue",
-  "xyz",
-  "xyz-d50",
-  "xyz-d65",
 ]);
 
-/**
- * Quick positive‑list validator for CSS values we generate from the Sparkle
- * property helpers.
- *
- *  - Identifiers / numbers / operators handled by the helper that calls us.
- *  - `var(--foo)` references.
- *  - `url(...)` – permissive so we can embed `data:image/svg+xml,<svg …>` with
- *    raw angle‑brackets.
- *
- * If you need stronger guarantees (e.g. to block remote network URLs), wrap the
- * call site with an additional check.  For the in‑engine authoring context this
- * validator is primarily a typo‑guard to avoid breaking the style block.
- */
-// eslint-disable-next-line no-useless-escape
-const SAFE_CSS_VALUE_RE =
-  /^(?:url\([^)]*\)|var\(.*\)|(?:rgb|rgba|hsl|hsla|lch)\([^)]*\)|(?:linear-gradient|radial-gradient|conic-gradient|repeating-linear-gradient|repeating-radial-gradient|repeating-conic-gradient)\([^)]*\)|#[0-9a-f]{3,8}|[a-z0-9_-]+(?:\s+[a-z0-9_-]+)*|[0-9.+-]+(?:deg|px|rem|em|%|vh|vw|vmin|vmax)?)$/i;
+const NO_KEYWORDS: ReadonlySet<string> = new Set();
 
-/**
- * Whitelist‑based guard for values that will be concatenated into the `style`
- * attribute. Anything outside the allow‑list is replaced with the CSS keyword
- * `unset`, preventing malformed declarations from breaking the block.
- */
-export function validateCss(value: string | null | undefined): boolean {
-  if (value == null) {
-    return true;
+const isNumeric = (node: ComponentValue | undefined): boolean =>
+  isTokenType(node, TokenType.Number) ||
+  isTokenType(node, TokenType.Dimension) ||
+  isTokenType(node, TokenType.Percentage);
+
+const atNamePart = (
+  nodes: ComponentValue[],
+  at: number,
+  end: number,
+): TokenNode[] | undefined => {
+  const part = nodes[at];
+  if (isTokenType(part, TokenType.AtKeyword) && part.value[2] === end + 1) {
+    return [part];
   }
-  const v = String(value)?.trim() ?? "";
-  return SAFE_CSS_VALUE_RE.test(v);
-}
+  const rest = nodes[at + 1];
+  if (
+    isTokenType(part, TokenType.Delim) &&
+    part.value[1] === "@" &&
+    part.value[2] === end + 1 &&
+    (isTokenType(rest, TokenType.Ident) || isNumeric(rest)) &&
+    (rest as TokenNode).value[2] === part.value[3] + 1
+  ) {
+    return [part, rest as TokenNode];
+  }
+  return undefined;
+};
 
-function transformColors(css: string): string {
-  let result = "";
-  let i = 0;
+const atNameLength = (nodes: ComponentValue[], at: number): number => {
+  let length = 1;
+  let end = (nodes[at] as TokenNode | undefined)?.value[3];
+  while (end !== undefined) {
+    const parts = atNamePart(nodes, at + length, end);
+    if (!parts) break;
+    length += parts.length;
+    end = parts[parts.length - 1]!.value[3];
+  }
+  return length;
+};
 
-  while (i < css.length) {
-    // 1. Skip Block Comments /* ... */
-    if (css[i] === "/" && css[i + 1] === "*") {
-      const end = css.indexOf("*/", i + 2);
-      if (end !== -1) {
-        result += css.slice(i, end + 2);
-        i = end + 2;
-        continue;
-      }
-    }
-
-    // 2. Skip Strings "..." or '...'
-    if (css[i] === '"' || css[i] === "'") {
-      const quote = css[i];
-      let end = i + 1;
-      while (end < css.length && css[end] !== quote) {
-        if (css[end] === "\\") end++; // Handle escaped quotes
-        end++;
-      }
-      result += css.slice(i, end + 1);
-      i = end + 1;
+const resolveColorWords = (
+  css: string,
+  nodes: ComponentValue[],
+  theme: ThemeVariables,
+  edits: SourceEdit[],
+  keywords: ReadonlySet<string> = NO_KEYWORDS,
+): void => {
+  for (let i = 0; i < nodes.length; i += 1) {
+    const node = nodes[i]!;
+    if (isFunctionNode(node)) {
+      resolveFunction(css, node, theme, edits, true, keywords);
       continue;
     }
-
-    // 3. Process potential identifiers
-    // We look for alphanumeric sequences
-    if (/[a-z]/i.test(css[i]!)) {
-      let identifier = "";
-      const start = i;
-      while (i < css.length && /[%/.a-z0-9_-]/i.test(css[i]!)) {
-        identifier += css[i];
-        i++;
+    const word = identName(node);
+    if (
+      word === undefined ||
+      (node as TokenNode).value[1] !== word ||
+      word.startsWith("--")
+    ) {
+      continue;
+    }
+    let name = word;
+    const [, , start] = (node as TokenNode).value;
+    let end = (node as TokenNode).value[3];
+    for (let parts = atNamePart(nodes, i + 1, end); parts; parts = atNamePart(nodes, i + 1, end)) {
+      for (const part of parts) {
+        name += part.value[1];
+        end = part.value[3];
+        i += 1;
       }
+    }
+    if (name === word && keywords.has(word.toLowerCase())) {
+      continue;
+    }
+    const slash = nodes[i + 1];
+    const alpha = nodes[i + 2];
+    if (
+      isTokenType(slash, TokenType.Delim) &&
+      slash.value[1] === "/" &&
+      slash.value[2] === end + 1 &&
+      isNumeric(alpha) &&
+      (alpha as TokenNode).value[2] === slash.value[3] + 1
+    ) {
+      const alphaEnd = (alpha as TokenNode).value[3];
+      const origin =
+        getThemeVar(theme, "color", name) ?? css.slice(start, end + 1);
+      const alphaText = css.slice(slash.value[3] + 1, alphaEnd + 1);
+      edits.push({
+        start,
+        end: alphaEnd + 1,
+        text: `rgb(from ${origin} r g b / ${alphaText})`,
+      });
+      i += 2;
+      continue;
+    }
+    const resolved =
+      name === "current" ? "currentColor" : getThemeVar(theme, "color", name);
+    if (resolved !== undefined) {
+      edits.push({ start, end: end + 1, text: resolved });
+    }
+  }
+};
 
-      // If the identifier is not a recognized keyword, assume it is a color
-      if (!GRADIENT_KEYWORDS.has(identifier) && isBoundary(css, start, i)) {
-        result += getCssColor(identifier);
+const resolveNestedFunctions = (
+  css: string,
+  nodes: ComponentValue[],
+  theme: ThemeVariables,
+  edits: SourceEdit[],
+): void => {
+  for (const node of nodes) {
+    if (isFunctionNode(node)) {
+      resolveFunction(css, node, theme, edits, false, NO_KEYWORDS);
+    }
+  }
+};
+
+const resolveFunction = (
+  css: string,
+  fn: FunctionNode,
+  theme: ThemeVariables,
+  edits: SourceEdit[],
+  colorPosition: boolean,
+  keywords: ReadonlySet<string>,
+): void => {
+  const name = fn.getName();
+  if (COLOR_FUNCTION.test(name)) {
+    const args = significant(fn.value);
+    if (identName(args[0])?.toLowerCase() === "from" && args[1]) {
+      resolveColorWords(css, args.slice(1, 1 + atNameLength(args, 1)), theme, edits);
+    }
+    return;
+  }
+  if (GRADIENT_FUNCTION.test(name)) {
+    splitAt(fn.value, TokenType.Comma).forEach((argument, index) => {
+      resolveColorWords(
+        css,
+        argument,
+        theme,
+        edits,
+        index === 0 ? GRADIENT_KEYWORDS : NO_KEYWORDS,
+      );
+    });
+    return;
+  }
+  if (name.toLowerCase() === "color-mix") {
+    splitAt(fn.value, TokenType.Comma).forEach((argument, index) => {
+      if (index === 0) {
+        resolveNestedFunctions(css, argument, theme, edits);
       } else {
-        result += identifier;
+        resolveColorWords(css, argument, theme, edits);
       }
-      continue;
-    }
-
-    // 4. Default: Just append the character
-    result += css[i];
-    i++;
+    });
+    return;
   }
+  if (name.toLowerCase() === "var") {
+    splitAt(fn.value, TokenType.Comma).forEach((argument, index) => {
+      if (index > 0 && colorPosition) {
+        resolveColorWords(css, argument, theme, edits, keywords);
+      } else if (index > 0) {
+        resolveNestedFunctions(css, argument, theme, edits);
+      }
+    });
+    return;
+  }
+  if (COLOR_ARGUMENT_FUNCTION.test(name)) {
+    resolveColorWords(css, fn.value, theme, edits);
+    return;
+  }
+  resolveNestedFunctions(css, fn.value, theme, edits);
+};
 
-  return result;
-}
-
-/**
- * Ensures the word is a standalone CSS identifier,
- * not part of a class name (.blue-btn) or variable (--blue).
- */
-function isBoundary(css: string, start: number, end: number): boolean {
-  const prev = css[start - 1];
-  const next = css[end];
-
-  // If it starts with - it is a variable, not a named color
-  if (prev === "-") return false;
-
-  // If it ends with (, it is a function, not a named color
-  if (next === "(") return false;
-
-  // Standard CSS delimiters
-  const delimiters = /[\s,()!:;]/;
-  const isStartOk = !prev || delimiters.test(prev);
-  const isEndOk = !next || delimiters.test(next);
-
-  return isStartOk && isEndOk;
+function transformColors(
+  css: string,
+  theme: ThemeVariables,
+  colorPosition: boolean,
+): string {
+  const edits: SourceEdit[] = [];
+  const values = parseComponentValues(css);
+  if (colorPosition) {
+    resolveColorWords(css, values, theme, edits);
+  } else {
+    resolveNestedFunctions(css, values, theme, edits);
+  }
+  return applyEdits(css, edits);
 }
 
 export const getCssAnchorVisibility = (value: string | boolean): string => {
@@ -155,17 +295,24 @@ export const getCssAnchorVisibility = (value: string | boolean): string => {
   return value;
 };
 
-export const getCssAnimation = (value: string | null, suffix = ""): string => {
-  if (!value || value === "none") {
+export const getCssAnimation = (
+  value: string | null,
+  theme: ThemeVariables,
+  suffix = "",
+): string => {
+  if (!value) {
     return "none";
   }
   if (value.startsWith("var(")) {
-    return value;
+    return escapeCssAnimationNames(value);
   }
-  return value
-    .split(" ")
-    .map((v) => `var(--theme-animation-${v}${suffix || ""})`)
-    .join(", ");
+  const variables = value
+    .trim()
+    .split(/\s*,\s*|\s+/)
+    .map((v) => getThemeVar(theme, "animation", `${v}${suffix}`));
+  return variables.every((v) => v !== undefined)
+    ? variables.join(", ")
+    : escapeCssAnimationNames(value);
 };
 
 export const getCssBgAlign = (value: string): string => {
@@ -178,6 +325,9 @@ export const getCssBgAlign = (value: string): string => {
 export const getCssBgFit = (value: string): string => {
   if (value === "") {
     return "contain";
+  }
+  if (value === "fill") {
+    return "100% 100%";
   }
   if (value === "contain-vertically") {
     return "auto 100%";
@@ -202,42 +352,10 @@ export const getCssBorderStyle = (value: string): string => {
   return value;
 };
 
-export const getCssColor = (value: string): string => {
-  if (value === "current") {
-    return "currentColor";
-  }
-  if (
-    value === "none" ||
-    value === "transparent" ||
-    value === "black" ||
-    value === "white" ||
-    value === "currentColor" ||
-    value.startsWith("#") ||
-    // ANY css function: var() rgb() hsl() lch() oklch() color-mix() light-dark()
-    // and whatever gets added next. A theme token is an IDENTIFIER, so it can
-    // never contain a parenthesis — a value carrying one is not a token name.
-    //
-    // This replaces a prefix WHITELIST, which silently mangled every function it
-    // had not been taught about. `color-mix(in srgb, currentColor 50%,
-    // transparent)` came out as `var(--theme-color-color-mix(in srgb, ...))`: a
-    // valid-looking reference to a variable that cannot exist, so the browser
-    // dropped the declaration and the property fell back to its initial value.
-    // Nothing errored. A whitelist here fails CLOSED into corruption rather than
-    // open into passthrough, which is the wrong direction for a value we do not
-    // recognize.
-    value.includes("(")
-  ) {
-    return value;
-  }
-  if (!value) {
-    return value;
-  }
-  if (value.includes("/")) {
-    const [color, alpha] = value.split("/");
-    return `rgb(from var(--theme-color-${color}) r g b / ${alpha})`;
-  }
-  return `var(--theme-color-${value})`;
-};
+export const getCssColor = (value: string, theme: ThemeVariables): string =>
+  value
+    ? (getThemeVar(theme, "color", value) ?? transformColors(value, theme, true))
+    : value;
 
 export const getCssChildColumns = (columns: string): string => {
   if (isValidNumber(columns)) {
@@ -300,11 +418,26 @@ export const getCssChildAlign = (value: boolean | string): string => {
 
 export const isValidNumber = (v: string) => !Number.isNaN(Number(v));
 
-export const getCssZ = (value: string): string => {
+export const getCssZ = (value: string, theme: ThemeVariables): string => {
   if (isValidNumber(value) || value.startsWith("var(")) {
     return value;
   }
-  return `var(--theme-z-index-${value})`;
+  return getThemeVar(theme, "z-index", value) ?? value;
+};
+
+const withUnitOutsideFunctions = (parts: string[], unit: string): string[] => {
+  let depth = 0;
+  return parts.map((part) => {
+    const insideFunction = depth > 0;
+    for (const char of part) {
+      if (char === "(") {
+        depth += 1;
+      } else if (char === ")") {
+        depth -= 1;
+      }
+    }
+    return !insideFunction && isValidNumber(part) ? `${part}${unit}` : part;
+  });
 };
 
 export const getCssValueWithUnit = (
@@ -315,23 +448,21 @@ export const getCssValueWithUnit = (
     return `${value}${defaultUnit}`;
   }
   if (value.includes(",")) {
-    return value
-      .split(",")
-      .map((part) => (isValidNumber(part) ? `${part}${defaultUnit}` : part))
-      .join(",");
+    return withUnitOutsideFunctions(value.split(","), defaultUnit).join(",");
   } else {
-    return value
-      .split(WHITESPACE_REGEX)
-      .map((part) => (isValidNumber(part) ? `${part}${defaultUnit}` : part))
-      .join(" ");
+    return withUnitOutsideFunctions(
+      value.split(WHITESPACE_REGEX),
+      defaultUnit,
+    ).join(" ");
   }
 };
 
 export const getCssProperty = (value: string): string => {
-  return value
-    .split(",")
-    .map((part) => SPARKLE_TO_CSS_NAME_MAP[part] ?? part)
-    .join(",");
+  return value.replace(
+    /(^|[\s,])([a-zA-Z-][\w-]*)(?=[\s,]|$)/g,
+    (_, before: string, name: string) =>
+      before + (SPARKLE_TO_CSS_NAME_MAP[name] ?? name),
+  );
 };
 
 export const getCssTextWhitespace = (value: string): string => {
@@ -385,18 +516,21 @@ export const getCssTextDecorationLine = (value: boolean | string): string => {
   return value;
 };
 
-export const getCssTextStroke = (value: string): string => {
+export const getCssTextStroke = (
+  value: string,
+  theme: ThemeVariables,
+): string => {
   const [width, color] = value.trim().split(WHITESPACE_REGEX);
   const widthMatch = width?.match(VALUE_UNIT_REGEX);
   const widthValue = widthMatch?.[1] || "";
   const widthUnit = widthMatch?.[2] || "";
   let r = isValidNumber(widthValue) ? Number(widthValue) : 1;
   let u = widthUnit || "px";
-  let c = getCssColor(color || "black");
+  let c = getCssColor(color || "black", theme);
   if (r === 0) {
     return "none";
   }
-  const n = Math.ceil(2 * Math.PI * r); /* number of shadows */
+  const n = Math.ceil(2 * Math.PI * r);
   let str = "";
   for (let i = 0; i < n; i += 1) {
     const theta = (2 * Math.PI * i) / n;
@@ -407,49 +541,27 @@ export const getCssTextStroke = (value: string): string => {
   return str;
 };
 
-export const getCssTextSize = (value: string): string => {
+export const getCssTextSize = (
+  value: string,
+  theme: ThemeVariables,
+): string => {
   if (value.startsWith("var(")) {
     return value;
-  }
-  if (
-    value === "2xs" ||
-    value === "xs" ||
-    value === "sm" ||
-    value === "md" ||
-    value === "lg" ||
-    value === "xl" ||
-    value === "2xl" ||
-    value === "3xl" ||
-    value === "4xl" ||
-    value === "5xl" ||
-    value === "6xl" ||
-    value === "7xl" ||
-    value === "8xl" ||
-    value === "9xl"
-  ) {
-    return `var(--theme-text-${value}-font-size)`;
   }
   if (!Number.isNaN(Number(value))) {
     return `${value}px`;
   }
-  return value;
+  return getThemeVar(theme, "text", `${value}-font-size`) ?? value;
 };
 
-export const getCssTextLeading = (value: string): string => {
+export const getCssTextLeading = (
+  value: string,
+  theme: ThemeVariables,
+): string => {
   if (value.startsWith("var(")) {
     return value;
   }
-  if (
-    value === "none" ||
-    value === "xs" ||
-    value === "sm" ||
-    value === "md" ||
-    value === "lg" ||
-    value === "xl"
-  ) {
-    return `var(--theme-text-leading-${value})`;
-  }
-  return value;
+  return getThemeVar(theme, "text-leading", value) ?? value;
 };
 
 export const getCssTextStyle = (value: boolean | string): string => {
@@ -462,14 +574,15 @@ export const getCssTextStyle = (value: boolean | string): string => {
   return value;
 };
 
-export const getCssTextFont = (value: string): string => {
-  if (value.startsWith("var(")) {
-    return value;
+export const getCssTextFont = (
+  value: string,
+  theme: ThemeVariables,
+): string => {
+  const variable = getThemeVar(theme, "font", value);
+  if (variable !== undefined) {
+    return variable;
   }
-  if (value === "sans" || value === "serif" || value === "mono") {
-    return `var(--theme-font-${value})`;
-  }
-  return value;
+  return escapeCssNames(value);
 };
 
 export const getCssTextAlign = (value: string): string => {
@@ -494,24 +607,27 @@ export const getCssContentVisibility = (size: string): string => {
   return size;
 };
 
-export const getCssCorner = (value: string): string => {
+export const getCssCorner = (value: string, theme: ThemeVariables): string => {
   if (value === "full" || value === "pill") {
     return "9999px";
   }
   if (value === "circle") {
     return "50%";
   }
-  return getCssSize(value);
+  return getCssSize(value, theme);
 };
 
-export const getCssDimension = (value: number | string): string => {
+export const getCssDimension = (
+  value: number | string,
+  theme: ThemeVariables,
+): string => {
   if (value === -1 || value === "") {
     return "100%";
   }
-  if (value === "none" || value === "auto") {
+  if (value === "none") {
     return value;
   }
-  return getCssSize(value, "px");
+  return getCssSize(value, theme);
 };
 
 export const getCssDisplay = (value: string | boolean): string => {
@@ -541,24 +657,27 @@ export const getCssDuration = (
 
 export const getCssEase = (
   value: string | null,
+  theme: ThemeVariables,
   defaultValue = "linear",
 ): string => {
   if (!value) {
     return defaultValue;
   }
-  if (
-    value === "none" ||
-    value === "linear" ||
-    value === "ease" ||
-    value === "ease-in" ||
-    value === "ease-out" ||
-    value === "ease-in-out" ||
-    value === "step-start" ||
-    value === "step-end" ||
-    value.startsWith("var(") ||
-    value.startsWith("cubic-bezier(") ||
-    value.startsWith("steps(")
-  ) {
+  if (value.includes(",")) {
+    const entries = splitAt(parseComponentValues(value), TokenType.Comma);
+    if (entries.length > 1) {
+      return entries
+        .map((entry) =>
+          getCssEase(entry.map((node) => node.toString()).join("").trim(), theme, defaultValue),
+        )
+        .join(", ");
+    }
+  }
+  const variable = getThemeVar(theme, "ease", value);
+  if (variable !== undefined) {
+    return variable;
+  }
+  if (value.includes("(")) {
     return value;
   }
   const [ease, outgoing, incoming] = value.split("-");
@@ -573,26 +692,14 @@ export const getCssEase = (
     const x2 = 1 - incomingPercent / 100;
     return `cubic-bezier(${x1}, 0, ${x2}, 1)`;
   }
-  return `var(--theme-ease-${value})`;
+  return value;
 };
 
-export const getCssFilter = (value: string): string => {
-  if (
-    value.startsWith("var(") ||
-    value.startsWith("blur(") ||
-    value.startsWith("brightness(") ||
-    value.startsWith("contrast(") ||
-    value.startsWith("drop-shadow(") ||
-    value.startsWith("grayscale(") ||
-    value.startsWith("hue-rotate(") ||
-    value.startsWith("invert(") ||
-    value.startsWith("opacity(") ||
-    value.startsWith("sepia(") ||
-    value.startsWith("saturate(")
-  ) {
-    return transformColors(value);
+export const getCssFilter = (value: string, theme: ThemeVariables): string => {
+  if (value.includes("(")) {
+    return transformColors(value, theme, false);
   }
-  return `var(--theme-filter-${value})`;
+  return getThemeVar(theme, "filter", value) ?? value;
 };
 
 export const getCssFlex = (value: boolean | string): string => {
@@ -608,23 +715,17 @@ export const getCssFlex = (value: boolean | string): string => {
   return value;
 };
 
-export const getCssGradient = (value: string): string => {
+export const getCssGradient = (
+  value: string,
+  theme: ThemeVariables,
+): string => {
   if (!value) {
     return "none";
   }
-  if (
-    value === "none" ||
-    value.startsWith("var(") ||
-    value.startsWith("linear-gradient(") ||
-    value.startsWith("radial-gradient(") ||
-    value.startsWith("conic-gradient(") ||
-    value.startsWith("repeating-linear-gradient(") ||
-    value.startsWith("repeating-radial-gradient(") ||
-    value.startsWith("repeating-conic-gradient(")
-  ) {
-    return transformColors(value);
+  if (value.includes("(")) {
+    return transformColors(value, theme, false);
   }
-  return `var(--theme-gradient-${value})`;
+  return getThemeVar(theme, "gradient", value) ?? value;
 };
 
 export const getCssGrow = (value: boolean | string): string => {
@@ -650,24 +751,15 @@ export const getCssIcon = (value: string): string => {
   return `'${value}'`;
 };
 
-export const getCssImage = (value: string): string => {
+export const getCssImage = (value: string, theme: ThemeVariables): string => {
   if (!value) {
     return "none";
   }
-  if (
-    value === "none" ||
-    value.startsWith("var(") ||
-    value.startsWith("url(") ||
-    value.startsWith("linear-gradient(") ||
-    value.startsWith("radial-gradient(") ||
-    value.startsWith("conic-gradient(") ||
-    value.startsWith("repeating-linear-gradient(") ||
-    value.startsWith("repeating-radial-gradient(") ||
-    value.startsWith("repeating-conic-gradient(")
-  ) {
-    return transformColors(value);
+  const variable = getThemeVar(theme, "image", value);
+  if (variable !== undefined) {
+    return variable;
   }
-  return `var(--theme-image-${value})`;
+  return value.includes("(") ? transformColors(value, theme, false) : value;
 };
 
 export const getCssVisible = (value: boolean | string): string => {
@@ -680,11 +772,11 @@ export const getCssVisible = (value: boolean | string): string => {
   return value;
 };
 
-export const getCssMask = (value: string): string => {
+export const getCssMask = (value: string, theme: ThemeVariables): string => {
   if (value.startsWith("var(")) {
     return value;
   }
-  return `var(--theme-mask-${value})`;
+  return getThemeVar(theme, "mask", value) ?? value;
 };
 
 export const getCssInteractable = (value: boolean | string): string => {
@@ -782,7 +874,7 @@ export const getCssProportion = (
   return Number(v);
 };
 
-export const getCssRatio = (value: string): string => {
+export const getCssRatio = (value: string, theme: ThemeVariables): string => {
   if (value === "") {
     return "1";
   }
@@ -795,7 +887,7 @@ export const getCssRatio = (value: string): string => {
   if (value.startsWith("var(")) {
     return value;
   }
-  return `var(--theme-ratio-${value})`;
+  return getThemeVar(theme, "ratio", value) ?? value;
 };
 
 export const getCssRepeat = (value: boolean | string): string => {
@@ -819,23 +911,25 @@ export const getCssRepeat = (value: boolean | string): string => {
   return value;
 };
 
-export const getCssGlow = (value: string): string => {
+export const getCssGlow = (value: string, theme: ThemeVariables): string => {
   if (value === "none") {
     return value;
   }
   const [width, color] = value.split(WHITESPACE_REGEX);
-  return `0 0 ${getCssSize(width ?? 2)} 0 ${getCssColor(
+  return `0 0 ${getCssSize(width ?? 2, theme)} 0 ${getCssColor(
     color ?? "currentColor",
+    theme,
   )}`;
 };
 
-export const getCssRing = (value: string): string => {
+export const getCssRing = (value: string, theme: ThemeVariables): string => {
   if (value === "none") {
     return value;
   }
   const [width, color] = value.split(WHITESPACE_REGEX);
-  return `0 0 0 ${getCssSize(width ?? 2)} ${getCssColor(
+  return `0 0 0 ${getCssSize(width ?? 2, theme)} ${getCssColor(
     color ?? "currentColor",
+    theme,
   )}`;
 };
 
@@ -879,15 +973,14 @@ export const getCssShadow = (value: string): string => {
   return value;
 };
 
-export const getCssShadowInset = (value: string): string => {
+export const getCssShadowInset = (
+  value: string,
+  theme: ThemeVariables,
+): string => {
   if (value.startsWith("var(")) {
     return value;
   }
-  const isValidNumber = !Number.isNaN(Number(value));
-  if (isValidNumber) {
-    return `var(--theme-shadow-inset-${value})`;
-  }
-  return value;
+  return getThemeVar(theme, "shadow-inset", value) ?? value;
 };
 
 export const getCssShrink = (value: boolean | string): string => {
@@ -916,29 +1009,9 @@ export const getCssBasis = (value: boolean | string): string => {
   return value;
 };
 
-export const isNumberChar = (c: string | undefined): boolean =>
-  !Number.isNaN(Number(c));
-
-export const isVariableValue = (
-  value: string | number | undefined,
-): boolean => {
-  if (typeof value === "number") {
-    return false;
-  }
-  if (!value) {
-    return false;
-  }
-  if (value[0] === "-") {
-    return false;
-  }
-  if (isNumberChar(value[0])) {
-    return false;
-  }
-  return !value.includes("(");
-};
-
 export const getCssSize = (
   value: string | number,
+  theme: ThemeVariables,
   defaultUnit: "px" | "rem" = "px",
 ): string => {
   if (value === "none") {
@@ -946,6 +1019,20 @@ export const getCssSize = (
   }
   if (value === "") {
     return defaultUnit === "px" ? "8px" : "0.5rem";
+  }
+  if (
+    typeof value === "string" &&
+    WHITESPACE_REGEX.test(value.trim()) &&
+    !value.includes("(") &&
+    !value.includes(",")
+  ) {
+    return value
+      .trim()
+      .split(WHITESPACE_REGEX)
+      .map((part) =>
+        part === "/" ? part : getCssSize(part, theme, defaultUnit),
+      )
+      .join(" ");
   }
   if (value === "xs") {
     return defaultUnit === "px" ? "2px" : "0.125rem";
@@ -998,10 +1085,11 @@ export const getCssSize = (
   if (typeof value === "string" && value.startsWith("var(")) {
     return value;
   }
-  if (isVariableValue(value)) {
-    return `var(--theme-size-${value})`;
-  }
-  return getCssValueWithUnit(value, defaultUnit);
+  const themeVar =
+    typeof value === "string" && !isValidNumber(value)
+      ? getThemeVar(theme, "size", value)
+      : undefined;
+  return themeVar ?? getCssValueWithUnit(value, defaultUnit);
 };
 
 export const getCssTextOverflow = (value: string): string => {
@@ -1030,42 +1118,35 @@ export function generateShadow(elevation: number): string {
   const keyShadowOpacity = 0.3;
   const ambientShadowOpacity = 0.15;
 
-  // --- Key Shadow Calculations ---
   const keyL1y = Math.max(0, Math.min(elevation, 1));
   const keyL4y = Math.max(0, Math.min(elevation - 3, 1));
   const keyL5y = 2 * Math.max(0, Math.min(elevation - 4, 1));
   const keyOffsetY = keyL1y + keyL4y + keyL5y;
 
-  // Blur Radius for Key Shadow
   const keyL1Blur = 2 * Math.max(0, Math.min(elevation, 1));
   const keyL3Blur = Math.max(0, Math.min(elevation - 2, 1));
   const keyL5Blur = Math.max(0, Math.min(elevation - 4, 1));
   const keyBlurRadius = keyL1Blur + keyL3Blur + keyL5Blur;
 
-  // Spread Radius for Key Shadow is 0px
   const keySpreadRadius = 0;
 
-  // --- Ambient Shadow Calculations --
   const ambL1y = Math.max(0, Math.min(elevation, 1));
   const ambL2y = Math.max(0, Math.min(elevation - 1, 1));
   const ambL3to5y = 2 * Math.max(0, Math.min(elevation - 2, 3));
   const ambientOffsetY = ambL1y + ambL2y + ambL3to5y;
 
-  // Blur Radius for Ambient Shadow
   const ambL1to2Blur = 3 * Math.max(0, Math.min(elevation, 2));
   const ambL3to5Blur = 2 * Math.max(0, Math.min(elevation - 2, 3));
   const ambientBlurRadius = ambL1to2Blur + ambL3to5Blur;
 
-  // Spread Radius for Ambient Shadow
   const ambL1to4Spread = Math.max(0, Math.min(elevation, 4));
   const ambL5Spread = 2 * Math.max(0, Math.min(elevation - 4, 1));
   const ambientSpreadRadius = ambL1to4Spread + ambL5Spread;
 
-  // If all calculated metrics that define a shadow are zero, return 'none'.
   if (
     keyOffsetY === 0 &&
     keyBlurRadius === 0 &&
-    keySpreadRadius === 0 && // keySpreadRadius is always 0 in this specific model
+    keySpreadRadius === 0 &&
     ambientOffsetY === 0 &&
     ambientBlurRadius === 0 &&
     ambientSpreadRadius === 0
@@ -1082,11 +1163,6 @@ export function generateShadow(elevation: number): string {
   return `${keyShadowString}, ${ambientShadowString}`;
 }
 
-/** CSS `content` takes a STRING, which must be quoted — `content: hello` and
- *  `content: ` are both invalid, and an unrendered pseudo-element is the silent
- *  result. Authors write the value bare (`content = ""`, `content = "New"`), so
- *  quote it here unless it is a keyword or a function/counter form that must
- *  stay unquoted. */
 const CSS_CONTENT_KEYWORDS = new Set([
   "none",
   "normal",
@@ -1119,4 +1195,33 @@ export const getCssContent = (value: string): string => {
     return v;
   }
   return JSON.stringify(v);
+};
+
+export const getPictureName = (value: unknown): string => {
+  let v = value == null ? "" : String(value).trim();
+  if (v.length >= 2 && (v[0] === '"' || v[0] === "'") && v.endsWith(v[0])) {
+    v = v.slice(1, -1);
+  }
+  return v
+    .split(":")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(":");
+};
+
+export const getCssPictureName = (value: string): string => {
+  const name = getPictureName(value);
+  return !name || name === "none" ? "none" : JSON.stringify(name);
+};
+
+export const readCssPictureName = (cssValue: string): string => {
+  const v = cssValue.trim();
+  if (v.length >= 2 && v.startsWith('"') && v.endsWith('"')) {
+    try {
+      return getPictureName(JSON.parse(v));
+    } catch {
+      return getPictureName(v);
+    }
+  }
+  return getPictureName(v);
 };

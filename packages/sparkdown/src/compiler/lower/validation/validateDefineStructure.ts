@@ -1,0 +1,277 @@
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { type SyntaxNode } from "@lezer/common";
+import { ErrorType } from "../../types/Error";
+import { blockIsClosed } from "../../syntax/braceBlocks";
+import { findChildByName } from "../../syntax/cstTraversal";
+import {
+  OWN_KEYWORD_KINDS,
+  configDefineKind,
+  defineBody,
+  defineHeader,
+  defineKindNode,
+  isOwnKeywordDeclaration,
+  ownKeywordNode,
+} from "../../syntax/defineSyntax";
+import { isCommentNode, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
+import type { InkDiagnostic } from "../../types/diagnosticTypes";
+import type { LowerContext } from "../context";
+import { makeSource } from "../weave/debugMetadata";
+
+const VOWELS: ReadonlySet<string> = new Set(["a", "e", "i", "o", "u"]);
+
+export function capitalizedArticle(word: string): string {
+  return VOWELS.has(word.charAt(0).toLowerCase()) ? "An" : "A";
+}
+
+const BRACE_HEADER = "`define KIND.NAME [as PARENT] {`";
+const BRACE_FORM = "`define KIND.NAME [as PARENT] { … }`";
+const NAME_RULE =
+  "Define names and `as` parents use only A–Z, a–z, 0–9 and `_`, start with a letter or `_`, and may hold an `@` between two of those characters (`mia@night`).";
+
+type DefineError = (message: string, from: number, to: number) => InkDiagnostic;
+
+export function validateDefineStructure(
+  node: SyntaxNode,
+  ctx: LowerContext,
+): InkDiagnostic[] {
+  const headerLine = lineTextSpan(node.from, node.to, ctx);
+  if (!headerLine) return [];
+  const error: DefineError = (message, from, to) => ({
+    message,
+    severity: ErrorType.Error,
+    source: makeSource(from, to, ctx),
+  });
+  const onHeaderLine = (pos: number) =>
+    ctx.lineNumber(pos) === ctx.lineNumber(headerLine.from);
+
+  const content = findChildByName(node, "LuauDefine_content");
+  const namedHeader = defineHeader(node);
+  const headerName = namedHeader ? getDescendent("LuauDefineName", namedHeader) : null;
+  if (!headerName) {
+    let first = unreadHeaderToken(node) ?? content?.firstChild ?? null;
+    while (first && isTrivia(first)) first = first.nextSibling;
+    const token =
+      first && first.name !== "LuauDefineBody" && onHeaderLine(first.from)
+        ? lineTextSpan(first.from, first.to, ctx)
+        : null;
+    if (token) {
+      return [
+        error(
+          `\`${token.text}\` cannot be a define name. ${NAME_RULE}`,
+          token.from,
+          token.to,
+        ),
+      ];
+    }
+    return [
+      error(
+        `This define has no name: ${BRACE_FORM}.`,
+        headerLine.from,
+        headerLine.to,
+      ),
+    ];
+  }
+  return validateBraceDefine(node, ctx, headerLine, error, onHeaderLine);
+}
+
+function structKeywordKind(
+  node: SyntaxNode | null,
+  ctx: LowerContext,
+  error: DefineError,
+): InkDiagnostic | null {
+  if (!node) return null;
+  const type = ctx.read(node.from, node.to).trim();
+  if (OWN_KEYWORD_KINDS.has(type)) {
+    return error(
+      `${capitalizedArticle(type)} ${type} is declared with its own keyword: \`${type} NAME { … }\`.`,
+      node.from,
+      node.to,
+    );
+  }
+  return null;
+}
+
+function unreadHeaderToken(define: SyntaxNode): SyntaxNode | null {
+  const begin = findChildByName(define, "LuauDefine_begin");
+  const unread = begin ? getDescendent("LuauDefineUnreadHeader", begin) : null;
+  if (!unread) return null;
+  const capture = unread.firstChild ?? unread;
+  return capture.firstChild ?? capture;
+}
+
+function firstCommentFrom(define: SyntaxNode, from: number, to: number): number | null {
+  const cursor = define.cursor();
+  do {
+    if (cursor.from >= to) return null;
+    if (cursor.from >= from && isCommentNode(cursor.node)) {
+      return cursor.from;
+    }
+  } while (cursor.next());
+  return null;
+}
+
+function firstUnexpectedHeaderToken(node: SyntaxNode): SyntaxNode | null {
+  const unread = unreadHeaderToken(node);
+  if (unread) return unread;
+  const content = findChildByName(node, "LuauDefine_content");
+  let first = content?.firstChild ?? null;
+  while (first && first.name !== "LuauDefineBody" && isTrivia(first)) {
+    first = first.nextSibling;
+  }
+  return first;
+}
+
+function headerTrailingDiagnostic(
+  node: SyntaxNode,
+  header: SyntaxNode,
+  first: SyntaxNode,
+  body: SyntaxNode | null,
+  headerLine: { from: number; to: number; text: string },
+  ctx: LowerContext,
+  error: DefineError,
+): InkDiagnostic {
+  const onHeaderLine = (pos: number) =>
+    ctx.lineNumber(pos) === ctx.lineNumber(headerLine.from);
+  const asWord = first.resolveInner(first.from, 1);
+  let opener: SyntaxNode | null = body;
+  for (let next = first.nextSibling; !opener && next; next = next.nextSibling) {
+    if (next.name === "LuauTable") opener = next;
+  }
+  const bodyFrom = opener && onHeaderLine(opener.from) ? opener.from : headerLine.to;
+  const startsWithAs = asWord.from === first.from && ctx.read(asWord.from, asWord.to) === "as";
+  const parent = startsWithAs
+    ? lineTextSpan(asWord.to, firstCommentFrom(node, asWord.to, bodyFrom) ?? bodyFrom, ctx)
+    : null;
+  let commented = false;
+  for (let next = header.nextSibling; next; next = next.nextSibling) {
+    if (isCommentNode(next)) commented = true;
+  }
+  if (parent && !commented) {
+    return error(
+      `\`${parent.text}\` cannot be an \`as\` parent. ${NAME_RULE}`,
+      parent.from,
+      parent.to,
+    );
+  }
+  const readable = lineTextSpan(headerLine.from, first.from, ctx) ?? headerLine;
+  return error(
+    `This define header cannot be read past \`${readable.text}\`. A define header is ${BRACE_HEADER} or \`define NAME {\`, and its body goes inside the braces. ${NAME_RULE}`,
+    readable.from,
+    readable.to,
+  );
+}
+
+function validateBraceDefine(
+  node: SyntaxNode,
+  ctx: LowerContext,
+  headerLine: { from: number; to: number; text: string },
+  error: DefineError,
+  onHeaderLine: (pos: number) => boolean,
+): InkDiagnostic[] {
+  const header = defineHeader(node);
+  const body = defineBody(node);
+  const first = firstUnexpectedHeaderToken(node);
+  if (header && first && first.name !== "LuauDefineBody" && onHeaderLine(first.from)) {
+    return [headerTrailingDiagnostic(node, header, first, body, headerLine, ctx, error)];
+  }
+  if (!body) {
+    if (first?.name === "LuauTable") {
+      return [
+        error(
+          `A define's \`{\` goes at the end of its header line: ${BRACE_HEADER}.`,
+          first.from,
+          first.from + 1,
+        ),
+      ];
+    }
+    return [error(`A define's body goes in braces: ${BRACE_FORM}.`, headerLine.from, headerLine.to)];
+  }
+  const diagnostics: InkDiagnostic[] = [];
+  const kindNode = header ? (getDescendent("LuauDefineKindName", header) ?? null) : null;
+  const parentNode = header ? (getDescendent("LuauDefineParentName", header) ?? null) : null;
+  const nameNode = header ? (getDescendent("LuauDefineName", header) ?? null) : null;
+  const kindError =
+    structKeywordKind(kindNode, ctx, error) ?? structKeywordKind(parentNode, ctx, error);
+  if (kindError) diagnostics.push(kindError);
+  if (parentNode && !kindNode && nameNode) {
+    diagnostics.push(
+      error(
+        `A define with an \`as\` parent names its kind before its name: ${BRACE_FORM}.`,
+        nameNode.from,
+        parentNode.to,
+      ),
+    );
+  }
+  if (!blockIsClosed(body)) {
+    diagnostics.push(
+      error(
+        `This define is missing its closing \`}\`: ${BRACE_FORM}. Without it, every line up to the next \`scene\` or \`branch\`, or the end of the file, is read as part of this define.`,
+        headerLine.from,
+        headerLine.to,
+      ),
+    );
+  }
+  return diagnostics;
+}
+
+export function validateDefineTypeShadow(
+  name: string,
+  range: { from: number; to: number },
+  ctx: LowerContext,
+): void {
+  if (!ctx.diagnostics) return;
+  const trimmed = name.trim();
+  const isInDocumentType = ctx.defineTypeNames?.has(trimmed) ?? false;
+  const isBuiltinType = !isInDocumentType && (ctx.builtinTypeNames?.has(trimmed) ?? false);
+  if (!isInDocumentType && !isBuiltinType) return;
+  const message = isBuiltinType
+    ? `'${trimmed}' is a reserved builtin type/namespace. The bare name now ` +
+      `refers to this variable, which will break '${trimmed}.<member>' access — ` +
+      `rename this variable.`
+    : `'${trimmed}' shadows the define type of the same name. The bare name ` +
+      `now refers to this variable — reference the define as '${trimmed}.<member>' ` +
+      `or rename this variable.`;
+  ctx.diagnostics.push({
+    message,
+    severity: ErrorType.Warning,
+    source: makeSource(range.from, range.to, ctx),
+  });
+}
+
+const FUNCTIONS = new Set(["LuauFunctionDefinition", "LuauMethodDefinition"]);
+
+function misplacedDeclaration(
+  node: SyntaxNode,
+  ctx: LowerContext,
+): { keyword: string; at: { from: number; to: number } } | undefined {
+  if (node.name === "LuauDefine") {
+    const kind = configDefineKind(node, (from, to) => ctx.read(from, to));
+    return kind ? { keyword: kind, at: defineKindNode(node) ?? node } : undefined;
+  }
+  const keyword = ownKeywordNode(node);
+  return keyword && { keyword: ctx.read(keyword.from, keyword.to), at: keyword };
+}
+
+export function validateTopLevelDeclaration(
+  node: SyntaxNode,
+  ctx: LowerContext,
+): InkDiagnostic | undefined {
+  if (node.name !== "LuauDefine" && !isOwnKeywordDeclaration(node.name)) {
+    return undefined;
+  }
+  let inFunction = false;
+  for (let n = node.parent; n; n = n.parent) {
+    if (FUNCTIONS.has(n.name)) {
+      inFunction = true;
+      break;
+    }
+  }
+  if (!inFunction) return undefined;
+  const declaration = misplacedDeclaration(node, ctx);
+  if (!declaration) return undefined;
+  return {
+    message: `'${declaration.keyword}' is a top-level declaration and cannot be written inside a function`,
+    severity: ErrorType.Error,
+    source: makeSource(declaration.at.from, declaration.at.to, ctx),
+  };
+}

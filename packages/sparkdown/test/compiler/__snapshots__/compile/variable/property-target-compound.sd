@@ -1,0 +1,3 @@
+scene start
+  & opts.count += 1
+end

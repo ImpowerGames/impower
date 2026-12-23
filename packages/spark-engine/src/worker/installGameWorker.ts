@@ -1,6 +1,5 @@
-import { hasCompiledProgram } from "@impower/sparkdown/src/binary/programBinary";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import type { Story } from "@impower/sparkdown/src/inkjs/engine/Story";
+import { isRunnableProgram } from "@impower/sparkdown/src/compiler/workspace";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageConnection";
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
 import type { ResponseError } from "@impower/jsonrpc/src/common/types/ResponseError";
@@ -8,7 +7,6 @@ import { isNotification } from "@impower/jsonrpc/src/common/utils/isNotification
 import { isRequest } from "@impower/jsonrpc/src/common/utils/isRequest";
 import { isResponse } from "@impower/jsonrpc/src/common/utils/isResponse";
 import { Game } from "../game/core/classes/Game";
-import { possibleBreakpointLines } from "../game/core/utils/possibleBreakpointLines";
 import { ConnectGameMessage } from "../game/core/classes/messages/ConnectGameMessage";
 import { ContinueGameMessage } from "../game/core/classes/messages/ContinueGameMessage";
 import { CreateGameMessage } from "../game/core/classes/messages/CreateGameMessage";
@@ -26,17 +24,26 @@ import { InitializeMessage } from "../game/core/classes/messages/InitializeMessa
 import { PageFramedMessage } from "../game/core/classes/messages/PageFramedMessage";
 import { PauseGameMessage } from "../game/core/classes/messages/PauseGameMessage";
 import { PreviewGameMessage } from "../game/core/classes/messages/PreviewGameMessage";
+import { RollBackGameMessage } from "../game/core/classes/messages/RollBackGameMessage";
+import { RollForwardGameMessage } from "../game/core/classes/messages/RollForwardGameMessage";
 import { SetGameBreakpointsMessage } from "../game/core/classes/messages/SetGameBreakpointsMessage";
+import { SetGameStartingValuesMessage } from "../game/core/classes/messages/SetGameStartingValuesMessage";
+import { SetStartingDisplayModeMessage, type StartingDisplayMode } from "../game/core/classes/messages/SetStartingDisplayModeMessage";
+import { GetGameStartingValueListingMessage } from "../game/core/classes/messages/GetGameStartingValueListingMessage";
+import type { ProgramVmBackend } from "@impower/sparkdown/src/program/ProgramVmBackend";
+import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { SetGameDataBreakpointsMessage } from "../game/core/classes/messages/SetGameDataBreakpointsMessage";
+import { SetGameVariableMessage } from "../game/core/classes/messages/SetGameVariableMessage";
 import { SetGameFunctionBreakpointsMessage } from "../game/core/classes/messages/SetGameFunctionBreakpointsMessage";
 import { SetGameStartFromMessage } from "../game/core/classes/messages/SetGameStartFromMessage";
 import { SimulateGameRouteMessage } from "../game/core/classes/messages/SimulateGameRouteMessage";
 import { StartGameMessage } from "../game/core/classes/messages/StartGameMessage";
-import { StepGameClockMessage } from "../game/core/classes/messages/StepGameClockMessage";
 import { StepGameMessage } from "../game/core/classes/messages/StepGameMessage";
 import { UnpauseGameMessage } from "../game/core/classes/messages/UnpauseGameMessage";
 import { UpdateGameMessage } from "../game/core/classes/messages/UpdateGameMessage";
+import { HISTORY_REASONS } from "../game/core/constants/HISTORY_REASONS";
 import type { GameConfiguration } from "../game/core/types/GameConfiguration";
+import type { RollResult } from "../game/core/types/RunHistory";
 import type { SystemConfiguration } from "../game/core/types/SystemConfiguration";
 import { sharedNow } from "../game/core/utils/sharedClock";
 
@@ -45,26 +52,34 @@ export class NoGameError extends Error implements ResponseError {
   code = -32900;
 }
 
-/** How long a game waits for the page's next frame once the page has sent
- *  one, before it ticks anyway: a hidden page renders no frames. */
+export class RefusedStepError extends Error implements ResponseError {
+  override message = HISTORY_REASONS.step;
+  code = -32901;
+}
+
 export const PAGE_FRAME_TIMEOUT_MS = 100;
 
-export function installGameWorker(connection: MessageConnection) {
+const rollHolding = async (
+  game: Game,
+  hold: boolean | undefined,
+  roll: () => Promise<RollResult>,
+) => {
+  const held =
+    hold === true &&
+    (game.paused || game.awaitingResume || game.ending !== null);
+  const result = await roll();
+  if (held && result.moved) {
+    game.pause();
+  }
+  return { ...result, held: held && result.moved };
+};
+
+export function installGameWorker(connection: MessageConnection, vmBackend?: ProgramVmBackend) {
   console.log("running spark-engine v1.0");
 
-  // The games tick when the page has finished rendering a frame
-  // (`PageFramedMessage`), so what a tick posts reaches a page that is not
-  // rendering. A message that arrives while the page renders waits for the
-  // whole frame, which in the editor cost a beat most of its lead: a worker's
-  // own animation frames begin with the page's, and a timer's ticks land in a
-  // frame about as often as the page spends rendering (#811). Until the page
-  // sends a frame, and after it stops for longer than
-  // `PAGE_FRAME_TIMEOUT_MS`, the games tick on a timer at the rate the clock
-  // runs at.
   const frames: {
     waiting: FrameRequestCallback[];
     timer?: number;
-    /** The page has sent a frame since the timer last ran one. */
     paged: boolean;
   } = { waiting: [], paged: false };
   const runFrame = () => {
@@ -86,11 +101,10 @@ export function installGameWorker(connection: MessageConnection) {
 
   const systemConfiguration: SystemConfiguration = {
     now: sharedNow,
-    // Called as methods of this configuration, which a browser refuses for
-    // the global's own functions ("Illegal invocation"), so each is called
-    // on the global here.
+    composeBeats: true,
     setTimeout: (handler: Function, timeout?: number, ...args: any[]) =>
       self.setTimeout(handler as TimerHandler, timeout, ...args),
+    clearTimeout: (handle: number) => self.clearTimeout(handle),
     requestFrame: (callback: FrameRequestCallback) => {
       const handle = frames.waiting.push(callback);
       if (frames.timer === undefined) {
@@ -102,16 +116,12 @@ export function installGameWorker(connection: MessageConnection) {
       return handle;
     },
     resolve: (path: string) => {
-      // TODO: resolve import and load paths to url
       return path;
     },
     fetch: async (url: string): Promise<string> => {
       const response = await fetch(url);
       const text = await response.text();
       return text;
-      // TODO: Differentiate between script text response and asset blob response
-      // const buffer = await response.arrayBuffer();
-      // return buffer;
     },
     log: (message: unknown, severity: "info" | "warning" | "error") => {
       if (severity === "error") {
@@ -124,57 +134,79 @@ export function installGameWorker(connection: MessageConnection) {
     },
   };
 
-  // What the editor last asked of the debugger, which every game built here
-  // starts with. Until there is a game, a setter records the request and
-  // resolves no breakpoint: only a game's program can say where one lands,
-  // as a host that owns its game answers with none before it has one.
   const pending: {
     debugging?: boolean;
     breakpoints?: { file: string; line: number }[];
     functionBreakpoints?: { name: string }[];
     dataBreakpoints?: { dataId: string }[];
+    startingValues?: StartingValues;
+    startingDisplayMode?: StartingDisplayMode;
   } = {};
 
-  /** Build a game for this worker to hold, with its system configuration
-   *  and with what the editor has asked of the debugger so far, as a host
-   *  that owns its game gives each game it builds the same settings. Every
-   *  game this worker holds is built here. */
   const createGame = (
-    options: { program: SparkProgram; story?: Story } & GameConfiguration,
+    options: { program: SparkProgram } & GameConfiguration,
   ): Game => {
     const game = new Game({
       ...systemConfiguration,
       ...options,
+      vmBackend,
       breakpoints: options.breakpoints ?? pending.breakpoints,
-      functionBreakpoints:
-        options.functionBreakpoints ?? pending.functionBreakpoints,
+      functionBreakpoints: options.functionBreakpoints ?? pending.functionBreakpoints,
       dataBreakpoints: options.dataBreakpoints ?? pending.dataBreakpoints,
+      startingValues: options.startingValues ?? pending.startingValues,
+      startingDisplayMode:
+        options.startingDisplayMode ?? pending.startingDisplayMode,
     });
+    if (state.scriptLineText) {
+      game.scriptLineText = state.scriptLineText;
+    }
     if (pending.debugging) {
       game.startDebugging();
     }
     return game;
   };
 
+  const setStartingValues = (values: StartingValues) => {
+    pending.startingValues = values;
+    for (const game of games()) {
+      game.setStartingValues(values);
+    }
+  };
+
+  const hasStartingValues = () => pending.startingValues !== undefined;
+
   const state: {
     systemConfiguration: SystemConfiguration;
-    /** The game the worker creates, previews and simulates routes in. */
     game?: Game;
-    /** A game that runs beside `game` while it does: the one the page shows,
-     *  hears from and debugs until it goes. */
     running?: Game;
     createGame: typeof createGame;
+    setStartingValues: typeof setStartingValues;
+    hasStartingValues: typeof hasStartingValues;
+    scriptLineText?: (uri: string, line: number) => string | undefined;
   } = {
     systemConfiguration,
     createGame,
+    setStartingValues,
+    hasStartingValues,
   };
 
-  /** The game the page talks to: the running one while there is one. */
   const target = () => state.running ?? state.game;
 
-  /** Every game the worker holds. */
   const games = () =>
     [state.running, state.game].filter((game): game is Game => !!game);
+
+  let rechecking: number | undefined;
+  const recheckOnceSettled = () => {
+    if (rechecking !== undefined) {
+      return;
+    }
+    rechecking = self.setTimeout(() => {
+      rechecking = undefined;
+      for (const game of games()) {
+        game.recheckReadiness();
+      }
+    }, 0);
+  };
 
   connection.addEventListener("message", (e: MessageEvent) => {
     const message = e.data;
@@ -184,15 +216,13 @@ export function installGameWorker(connection: MessageConnection) {
       return;
     }
     if (isResponse(message)) {
-      // A response answers the game that asked, and no other game holds its
-      // id.
       for (const game of games()) {
         game.connection.receive(message);
       }
+      recheckOnceSettled();
     } else if (isNotification(message)) {
-      // What the page reports (input, its audio clock) is for the game it
-      // shows.
       target()?.connection.receive(message);
+      recheckOnceSettled();
     }
     if (InitializeMessage.type.isRequest(message)) {
       connection.sendResponse(message, () => ({}));
@@ -217,8 +247,8 @@ export function installGameWorker(connection: MessageConnection) {
         }
         state.game = createGame({ program, ...options });
         return {
-          simulatePath: state.game.simulatePath,
-          startPath: state.game.startPath,
+          simulateFlow: state.game.simulateFlow ?? null,
+          startAddress: state.game.startAddress ?? null,
         };
       });
       return;
@@ -254,7 +284,6 @@ export function installGameWorker(connection: MessageConnection) {
         }
         await state.game.connect((msg: Message, transfer?: ArrayBuffer[]) => {
           if (isRequest(msg) || isNotification(msg)) {
-            // Forward requests and notifications
             connection.postMessage(msg, transfer);
           }
         });
@@ -269,7 +298,7 @@ export function installGameWorker(connection: MessageConnection) {
           throw new NoGameError();
         }
         return {
-          previewPath: await state.game.preview(
+          previewAddress: await state.game.preview(
             previewFrom.file,
             previewFrom.line,
           ),
@@ -283,7 +312,7 @@ export function installGameWorker(connection: MessageConnection) {
           throw new NoGameError();
         }
         state.game.start();
-        return { success: hasCompiledProgram(state.game.program) };
+        return { success: isRunnableProgram(state.game.program) };
       });
       return;
     }
@@ -309,18 +338,6 @@ export function installGameWorker(connection: MessageConnection) {
       });
       return;
     }
-    if (StepGameClockMessage.type.isRequest(message)) {
-      connection.sendResponse(message, () => {
-        const game = target();
-        if (!game) {
-          throw new NoGameError();
-        }
-        const { seconds } = message.params;
-        game.skip(seconds);
-        return {};
-      });
-      return;
-    }
     if (StepGameMessage.type.isRequest(message)) {
       const { traversal } = message.params;
       connection.sendResponse(message, () => {
@@ -328,7 +345,32 @@ export function installGameWorker(connection: MessageConnection) {
         if (!game) {
           throw new NoGameError();
         }
+        if (game.history.behindLatest) {
+          throw new RefusedStepError();
+        }
         return { done: game.step(traversal) };
+      });
+      return;
+    }
+    if (RollBackGameMessage.type.isRequest(message)) {
+      const { to, choice, hold } = message.params;
+      connection.sendResponse(message, () => {
+        const game = target();
+        if (!game) {
+          throw new NoGameError();
+        }
+        return rollHolding(game, hold, () => game.rollBack(to, choice));
+      });
+      return;
+    }
+    if (RollForwardGameMessage.type.isRequest(message)) {
+      const { to, hold } = message.params;
+      connection.sendResponse(message, () => {
+        const game = target();
+        if (!game) {
+          throw new NoGameError();
+        }
+        return rollHolding(game, hold, () => game.rollForward(to));
       });
       return;
     }
@@ -338,7 +380,7 @@ export function installGameWorker(connection: MessageConnection) {
         if (!game) {
           throw new NoGameError();
         }
-        return { done: game.continue() };
+        return { done: game.resume() };
       });
       return;
     }
@@ -367,6 +409,29 @@ export function installGameWorker(connection: MessageConnection) {
           breakpoints: game ? game.setBreakpoints(breakpoints) : [],
         };
       });
+      return;
+    }
+    if (SetGameStartingValuesMessage.type.isRequest(message)) {
+      connection.sendResponse(message, () => {
+        setStartingValues(message.params.values);
+        return {};
+      });
+      return;
+    }
+    if (SetStartingDisplayModeMessage.type.isRequest(message)) {
+      connection.sendResponse(message, () => {
+        pending.startingDisplayMode = message.params.mode;
+        for (const game of games()) {
+          game.setStartingDisplayMode(message.params.mode);
+        }
+        return {};
+      });
+      return;
+    }
+    if (GetGameStartingValueListingMessage.type.isRequest(message)) {
+      connection.sendResponse(message, () => ({
+        listing: state.game?.startingValueListing(message.params.start),
+      }));
       return;
     }
     if (SetGameDataBreakpointsMessage.type.isRequest(message)) {
@@ -405,13 +470,31 @@ export function installGameWorker(connection: MessageConnection) {
       });
       return;
     }
+    if (SetGameVariableMessage.type.isRequest(message)) {
+      connection.sendResponse(message, () => {
+        const game = target();
+        if (!game) {
+          throw new NoGameError();
+        }
+        const { scope, name, value, threadId, frameId, variablesReference } =
+          message.params;
+        return {
+          variable:
+            scope === "children"
+              ? game.setChildVariable(variablesReference ?? 0, name, value)
+              : game.setVariable(scope, name, value, threadId, frameId),
+        };
+      });
+      return;
+    }
     if (GetGameEvaluationContextMessage.type.isRequest(message)) {
       connection.sendResponse(message, () => {
         const game = target();
         if (!game) {
           throw new NoGameError();
         }
-        return { context: game.getEvaluationContext() };
+        const { threadId, frameId, name } = message.params;
+        return { context: game.getEvaluationContext(threadId, frameId, name) };
       });
       return;
     }
@@ -422,13 +505,7 @@ export function installGameWorker(connection: MessageConnection) {
           throw new NoGameError();
         }
         const { search } = message.params;
-        const program = game.program;
-        const lines = possibleBreakpointLines(
-          program.pathLocations,
-          Object.keys(program.scripts),
-          search,
-        );
-        return { lines };
+        return { lines: game.possibleBreakpointLines(search) };
       });
       return;
     }
@@ -462,7 +539,11 @@ export function installGameWorker(connection: MessageConnection) {
           throw new NoGameError();
         }
         const threads = game.getThreads();
-        return { threads };
+        return {
+          threads,
+          stopped: game.paused || game.awaitingResume,
+          canRollBack: game.history.canRollBack,
+        };
       });
       return;
     }
@@ -472,17 +553,18 @@ export function installGameWorker(connection: MessageConnection) {
         if (!game) {
           throw new NoGameError();
         }
-        const { scope, variablesReference, value } = message.params;
+        const { scope, variablesReference, value, threadId, frameId } =
+          message.params;
         if (scope === "temps") {
-          const variables = game.getTempVariables();
+          const variables = game.getTempVariables(threadId, frameId);
           return { variables };
         }
         if (scope === "vars") {
           const variables = game.getVarVariables();
           return { variables };
         }
-        if (scope === "lists") {
-          const variables = game.getListVariables();
+        if (scope === "builtins") {
+          const variables = game.getBuiltinVariables();
           return { variables };
         }
         if (scope === "defines") {

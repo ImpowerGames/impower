@@ -1,3 +1,0 @@
-The hero yells {{shout}} loudly.
-Damage: {{ compute(5, "fire") }} points.
-{{shout}}

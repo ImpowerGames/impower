@@ -5,19 +5,11 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-// resolve-issue branches are <type>/<issue>-<slug>; the session title is
-// derived from that branch so no agent has to compose it.
 const BRANCH = /^(fix|feat|perf|docs|test|refactor|ci)\/(\d+)-([a-z0-9]+(?:-[a-z0-9]+)*)$/;
 const SHELLS = new Set(["bash", "powershell"]);
 const RENAME = /(?:^|__)set_(?:session|thread)_title$/i;
 const self = fileURLToPath(import.meta.url);
 
-// Splits Bash or PowerShell text into simple commands of words. Quoted text
-// stays inside its word, and a `#` starting a word comments out the rest of
-// the line, so separators and keywords only count where the shell runs them.
-// A backslash (Bash) or backtick (PowerShell) escapes only a quote,
-// whitespace, separator or escape character, which keeps Windows paths such
-// as C:\work intact.
 const ESCAPABLE = /["'`\s;&|()\\#]/;
 export function simpleCommands(text) {
   const commands = [];
@@ -44,7 +36,6 @@ export function simpleCommands(text) {
 
 const LEADING = new Set(["then", "do", "else", "elif", "{", "!"]);
 
-// Returns the branch and target path of a `git worktree add -b` command.
 export function deriveWorktree(command) {
   for (let words of simpleCommands(String(command))) {
     while (LEADING.has(words[0])) words = words.slice(1);
@@ -65,8 +56,28 @@ export function deriveWorktree(command) {
 
 export const deriveTitle = (command) => deriveWorktree(command)?.title ?? null;
 
-// Real paths expand Windows 8.3 short names and symbolic links, which Git
-// reports in their long form; a path that does not exist matches nothing.
+const RECORD_WRITERS = [["issue-run.mjs", "init"], ["checkpoint.mjs", "resume"]];
+export function deriveRunRecord(command) {
+  for (let words of simpleCommands(String(command))) {
+    while (LEADING.has(words[0])) words = words.slice(1);
+    if (!/^node(?:\.exe)?$/i.test(path.basename(words[0] ?? ""))) continue;
+    const script = words[1]?.replaceAll("\\", "/") ?? "";
+    if (!RECORD_WRITERS.some(([file, sub]) => script.endsWith(`orchestrate-issues/${file}`) && words[2] === sub)) continue;
+    const at = words.indexOf("--record");
+    if (at > 0 && words[at + 1]) return words[at + 1];
+  }
+  return null;
+}
+const ORCH_TITLE = /^ORCH #\d+: [a-z0-9]+(?: [a-z0-9]+){1,3}$/;
+function recordTitle(cwd, record) {
+  try {
+    const title = JSON.parse(fs.readFileSync(path.resolve(cwd, record), "utf8"))?.title;
+    return typeof title === "string" && ORCH_TITLE.test(title) ? title : null;
+  } catch { return null; }
+}
+const titleId = (title) => createHash("sha256").update(`session-title:${title}`).digest("hex").slice(0, 16);
+const forSession = (entry) => entry.worktree === null;
+
 const realPath = (p) => { try { return fs.realpathSync.native(path.resolve(p)); } catch { return null; } };
 const samePath = (a, b) => {
   const [x, y] = [realPath(a), realPath(b)];
@@ -74,9 +85,6 @@ const samePath = (a, b) => {
   return process.platform === "win32" ? x.toLowerCase() === y.toLowerCase() : x === y;
 };
 
-// Codex runs PostToolUse after failed commands too and reports only their
-// output, so the title is recorded only once Git lists a worktree at the
-// command's target path on its branch.
 export function worktreeCreated(cwd, { branch, target }) {
   let list;
   try {
@@ -92,10 +100,6 @@ export function worktreeCreated(cwd, { branch, target }) {
   });
 }
 
-// Private per-session state outside any checkout, so concurrent sessions in
-// different worktrees never see each other's pending title. The key is a hash
-// of the complete session id, which may contain any characters; it also names
-// the session in the acknowledgement command without shell syntax.
 export const sessionKey = (sessionId) => createHash("sha256").update(String(sessionId)).digest("hex");
 const stateDir = () => process.env.IMPOWER_SESSION_TITLE_DIR || path.join(os.tmpdir(), "impower-session-titles");
 const keyPath = (key) => path.join(stateDir(), key + ".json");
@@ -107,61 +111,169 @@ function sessionOf(payload) {
   return payload.session_id;
 }
 
+const canonical = (p) => {
+  const slashed = (realPath(p) ?? path.resolve(p)).replaceAll("\\", "/").replace(/\/+$/, "");
+  return process.platform === "win32" ? slashed.toLowerCase() : slashed;
+};
+export const worktreeId = (worktree) => createHash("sha256").update(canonical(worktree)).digest("hex").slice(0, 16);
+
 function pending(sessionId) {
   try {
     const state = JSON.parse(fs.readFileSync(statePath(sessionId), "utf8"));
-    return state.sessionId === sessionId ? state.title ?? null : null;
+    return state.sessionId === sessionId && Array.isArray(state.entries) ? state.entries : [];
   } catch (error) {
-    if (error.code === "ENOENT") return null;
+    if (error.code === "ENOENT") return [];
     throw error;
   }
 }
 
-export const ackCommand = (sessionId) => `node "${self.replaceAll("\\", "/")}" confirm ${sessionKey(sessionId)}`;
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-function instruction(title, sessionId, harness) {
+const STALE_LOCK_MS = 10000;
+function modify(file, sessionId, change) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const lock = file + ".lock";
+  for (const giveUp = Date.now() + 3 * STALE_LOCK_MS; ;) {
+    try { fs.closeSync(fs.openSync(lock, "wx")); break; }
+    catch (error) {
+      if (!["EEXIST", "EPERM", "EACCES"].includes(error.code)) throw error;
+      try { if (Date.now() - fs.statSync(lock).mtimeMs > STALE_LOCK_MS) fs.rmSync(lock, { force: true }); } catch {}
+      if (Date.now() > giveUp) throw new Error(`Session title record is locked: ${lock}`);
+      pause(20);
+    }
+  }
+  try {
+    let state = null;
+    try { state = JSON.parse(fs.readFileSync(file, "utf8")); } catch (error) { if (error.code !== "ENOENT") throw error; }
+    const owner = sessionId ?? state?.sessionId;
+    const { entries, value } = change(state?.sessionId === owner && Array.isArray(state.entries) ? state.entries : [], owner);
+    if (!entries.length) fs.rmSync(file, { force: true });
+    else {
+      const next = `${file}.${process.pid}.tmp`;
+      fs.writeFileSync(next, JSON.stringify({ sessionId: owner, entries }));
+      fs.renameSync(next, file);
+    }
+    return value;
+  } finally {
+    fs.rmSync(lock, { force: true });
+  }
+}
+
+const ackFor = (sessionId, id) => `node "${self.replaceAll("\\", "/")}" confirm ${sessionKey(sessionId)} ${id}`;
+export const ackCommand = (sessionId, worktree) => ackFor(sessionId, worktreeId(worktree));
+
+export function antigravityEvent(payload) {
+  if (!payload || typeof payload !== "object") throw new Error("Expected a tool event object");
+  const tool = payload.toolCall?.name;
+  return {
+    session_id: payload.conversationId,
+    cwd: payload.cwd,
+    tool_name: tool === "run_command" ? "powershell" : String(tool ?? ""),
+    tool_input: { command: payload.toolCall?.args?.CommandLine },
+  };
+}
+
+function instruction(entry, sessionId, harness) {
+  const { title } = entry;
+  if (harness === "antigravity") {
+    const what = forSession(entry)
+      ? `This session coordinates a parent issue as "${title}", the title its run record holds.`
+      : `This session creates the worktree for "${title}" at ${entry.worktree}.`;
+    return `${what} Run \`${ackFor(sessionId, entry.id)}\` to rename the session via UpdateConversation (or acknowledge the title when headless) before further shell commands${forSession(entry) ? "" : " in that worktree"}.`;
+  }
   const call = harness === "claude"
     ? `Load the set_session_title tool through tool search (its full name ends in __set_session_title), then call it with session_id "self" and title "${title}".`
     : `Call set_thread_title with title "${title}" when the host offers it.`;
-  return `This session creates the worktree for "${title}". Rename the session to exactly that title before running further shell commands. ${call} Only if this runner offers no rename tool, run \`${ackCommand(sessionId)}\` instead.`;
+  const what = forSession(entry)
+    ? `This session coordinates a parent issue as "${title}", the title its run record holds. Rename the session to exactly that title before running further shell commands.`
+    : `This session creates the worktree for "${title}" at ${entry.worktree}. Rename the session to exactly that title before running further shell commands in that worktree.`;
+  return `${what} ${call} If the rename tool is unavailable or refuses (including for a subagent writer), run \`${ackFor(sessionId, entry.id)}\` instead.`;
 }
 
-// PostToolUse: record the title after worktree creation; clear it after the rename.
+const settle = (entries, done) => (forSession(done) ? entries.map((entry) => (entry === done ? { ...entry, acknowledged: true } : entry)) : entries.filter((entry) => entry !== done));
+const open = (entries) => entries.filter((entry) => !entry.acknowledged);
+
 export function afterTool(payload, harness) {
   const sessionId = sessionOf(payload);
   const tool = String(payload.tool_name ?? "");
   if (SHELLS.has(tool.toLowerCase())) {
-    const created = deriveWorktree(payload.tool_input?.command ?? "");
-    if (!created || !worktreeCreated(payload.cwd || process.cwd(), created)) return null;
-    fs.mkdirSync(stateDir(), { recursive: true });
-    fs.writeFileSync(statePath(sessionId), JSON.stringify({ sessionId, title: created.title }));
-    return instruction(created.title, sessionId, harness);
+    const cwd = payload.cwd || process.cwd();
+    const command = payload.tool_input?.command ?? "";
+    const record = deriveRunRecord(command);
+    const title = record && recordTitle(cwd, record);
+    if (title) {
+      const entry = { id: titleId(title), title, worktree: null };
+      const asked = modify(statePath(sessionId), sessionId, (entries) => (entries.some((other) => other.id === entry.id) ? { entries, value: !entries.find((other) => other.id === entry.id).acknowledged } : { entries: [...entries, entry], value: true }));
+      return asked ? instruction(entry, sessionId, harness) : null;
+    }
+    const created = deriveWorktree(command);
+    if (!created || !worktreeCreated(cwd, created)) return null;
+    const worktree = path.resolve(cwd, created.target);
+    const entry = { id: worktreeId(worktree), title: created.title, worktree };
+    modify(statePath(sessionId), sessionId, (entries) => ({ entries: [...entries.filter((other) => other.id !== entry.id), entry] }));
+    return instruction(entry, sessionId, harness);
   }
   if (RENAME.test(tool)) {
-    const title = pending(sessionId);
-    if (!title) return null;
-    // A rename aimed at another session does not rename this one.
-    const target = payload.tool_input?.session_id;
-    if (payload.tool_input?.title !== title || (target !== undefined && target !== "self" && target !== sessionId)) return `The session title must be exactly "${title}". ${instruction(title, sessionId, harness)}`;
-    fs.rmSync(statePath(sessionId), { force: true });
+    return modify(statePath(sessionId), sessionId, (stored) => {
+      const target = payload.tool_input?.session_id;
+      const self = target === undefined || target === "self" || target === sessionId;
+      const entries = self ? stored.filter((entry) => !(entry.acknowledged && entry.title !== payload.tool_input?.title)) : stored;
+      const pendingEntries = open(entries);
+      if (!pendingEntries.length) return { entries };
+      const from = payload.cwd ? pendingEntries.find((entry) => !forSession(entry) && touches(entry, { cwd: payload.cwd })) : undefined;
+      const match = pendingEntries.find((entry) => entry.title === payload.tool_input?.title && (forSession(entry) || !from || entry === from));
+      if (!match || !self) {
+        const entry = match ?? from ?? pendingEntries[0];
+        return { entries, value: `The session title must be exactly "${entry.title}". ${instruction(entry, sessionId, harness)}` };
+      }
+      return { entries: settle(entries, match) };
+    }) ?? null;
   }
   return null;
 }
 
-// PreToolUse: deny shell commands while a derived title is unconfirmed.
+function touches(entry, payload) {
+  if (forSession(entry)) return true;
+  const worktree = canonical(entry.worktree);
+  const within = (p) => { const c = canonical(p); return c === worktree || c.startsWith(worktree + "/"); };
+  if (payload.cwd && within(payload.cwd)) return true;
+  const base = payload.cwd || process.cwd();
+  for (const words of simpleCommands(String(payload.tool_input?.command ?? "")))
+    for (const word of words.slice(0, 64)) {
+      if (!word || word.length > 1024 || /[\0\r\n]/.test(word) || realPath(path.resolve(base, word)) === null) continue;
+      if (within(path.resolve(base, word))) return true;
+    }
+  let command = String(payload.tool_input?.command ?? "").replaceAll("\\", "/");
+  if (process.platform === "win32") command = command.toLowerCase();
+  for (let at = command.indexOf(worktree); at >= 0; at = command.indexOf(worktree, at + 1)) {
+    const next = command[at + worktree.length];
+    if (next === undefined || /[\s/"';&|)]/.test(next)) return true;
+  }
+  return false;
+}
+
 export function gate(payload, harness) {
   const tool = String(payload?.tool_name ?? "").toLowerCase();
   if (!SHELLS.has(tool)) return null;
   const sessionId = sessionOf(payload);
-  const title = pending(sessionId);
-  if (!title) return null;
-  return isAck(payload.tool_input?.command, sessionId) ? null : instruction(title, sessionId, harness);
+  const entry = open(pending(sessionId)).find((candidate) => touches(candidate, payload));
+  if (!entry) return null;
+  return isAck(payload.tool_input?.command, sessionId, entry, tool) ? null : instruction(entry, sessionId, harness);
 }
 
-// The only command let through is this script's own confirm for this session.
-function isAck(command, sessionId) {
-  const match = String(command ?? "").trim().match(/^node\s+(?:"([^"]+)"|([^\s"';&|]+))\s+confirm\s+([0-9a-f]{64})$/);
-  return Boolean(match) && match[3] === sessionKey(sessionId) && samePath(match[1] ?? match[2], self);
+function isAck(command, sessionId, entry, tool) {
+  const quoted = /(?:'[^'\r\n]*'|"[^"$`\\\r\n]*")/.source;
+  const value = tool === "powershell" ? quoted : `(?:${quoted}|[a-zA-Z0-9_./:-]+)`;
+  const assignment = tool === "powershell"
+    ? new RegExp(`^\\$env:[a-zA-Z_][a-zA-Z0-9_]*[ \\t]*=[ \\t]*${value}[ \\t]*;[ \\t]*`, "i")
+    : new RegExp(`^[a-zA-Z_][a-zA-Z0-9_]*=${value}[ \\t]+`);
+  let text = String(command ?? "").trim();
+  for (let prefix; (prefix = text.match(assignment)); ) {
+    if (tool === "powershell" && /[^\t\x20-\x7e]/.test(prefix[0])) return false;
+    text = text.slice(prefix[0].length);
+  }
+  const match = text.match(/^node\s+(?:"([^"]+)"|([^\s"';&|]+))\s+confirm\s+([0-9a-f]{64})\s+([0-9a-f]{16})$/);
+  return Boolean(match) && match[3] === sessionKey(sessionId) && match[4] === entry.id && samePath(match[1] ?? match[2], self);
 }
 
 async function readEvent() {
@@ -171,7 +283,12 @@ async function readEvent() {
 }
 
 export async function main(event, harness) {
-  if (!["claude", "codex"].includes(harness)) throw new Error("Supply the hook adapter: claude or codex");
+  if (!["claude", "codex", "antigravity"].includes(harness)) throw new Error("Supply the hook adapter: claude, codex or antigravity");
+  if (harness === "antigravity") {
+    if (event !== "post") throw new Error("The antigravity session-title entry handles the post event; its gate runs inside pre-tool-use.mjs");
+    afterTool(antigravityEvent(await readEvent()), harness);
+    return;
+  }
   const payload = await readEvent();
   if (event === "pre") {
     const reason = gate(payload, harness);
@@ -182,16 +299,54 @@ export async function main(event, harness) {
   } else throw new Error("Supply the hook event: pre or post");
 }
 
+export async function renameAntigravitySession(title, env = process.env) {
+  const address = env.ANTIGRAVITY_LS_ADDRESS;
+  const csrf = env.ANTIGRAVITY_CSRF_TOKEN;
+  const conversationId = env.ANTIGRAVITY_CONVERSATION_ID;
+  if (!address || !csrf || !conversationId) return { status: "skipped" };
+  try {
+    const response = await fetch(`http://${address}/product.v1.ConversationService/UpdateConversation`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Connect-Protocol-Version": "1",
+        "x-antigravity-csrf-token": csrf,
+      },
+      body: JSON.stringify({ conversationId, annotations: { title } }),
+      signal: AbortSignal.timeout(5000),
+    });
+    await response.body?.cancel();
+    if (!response.ok) return { status: "failed", reason: `HTTP ${response.status}` };
+    return { status: "renamed" };
+  } catch (error) {
+    return { status: "failed", reason: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href.toLowerCase() === import.meta.url.toLowerCase()) {
-  const [command, key] = process.argv.slice(2);
-  if (command !== "confirm" || !/^[0-9a-f]{64}$/.test(key ?? "")) {
-    console.error("Usage: node session-title.mjs confirm <session key from the hook message>");
+  const [command, key, id] = process.argv.slice(2);
+  if (command !== "confirm" || !/^[0-9a-f]{64}$/.test(key ?? "") || !/^[0-9a-f]{16}$/.test(id ?? "")) {
+    console.error("Usage: node session-title.mjs confirm <session key> <worktree id, both from the hook message>");
     process.exitCode = 2;
-  } else if (!fs.existsSync(keyPath(key))) {
-    console.error(`No pending session title for ${key}.`);
-    process.exitCode = 1;
   } else {
-    fs.rmSync(keyPath(key), { force: true });
-    console.log(`Session title acknowledged for ${key}.`);
+    const file = keyPath(key);
+    const match = fs.existsSync(file) ? modify(file, null, (entries) => {
+      const found = open(entries).find((entry) => entry.id === id);
+      return { entries: found ? settle(entries, found) : entries, value: found };
+    }) : undefined;
+    if (!match) {
+      console.error(`No pending session title for ${key} ${id}.`);
+      process.exitCode = 1;
+    } else {
+      const conversationId = process.env.ANTIGRAVITY_CONVERSATION_ID;
+      const renamed = conversationId && sessionKey(conversationId) === key
+        ? await renameAntigravitySession(match.title, process.env)
+        : { status: "skipped" };
+      if (renamed.status === "renamed") console.log(`Session title "${match.title}" renamed and acknowledged.`);
+      else {
+        if (renamed.status === "failed") console.error(`Warning: Antigravity UpdateConversation failed (${renamed.reason}); acknowledging without rename.`);
+        console.log(`Session title "${match.title}" acknowledged.`);
+      }
+    }
   }
 }

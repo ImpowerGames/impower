@@ -1,65 +1,406 @@
 import { type SyntaxNode, Tree } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../sparkdown/language/sparkdown.language-grammar.json";
-import type { SparkdownNodeName } from "../../../sparkdown/src/compiler/types/SparkdownNodeName";
+import type { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { cueVariant, isControlledTextDirective, readSkipping } from "@impower/sparkdown/src/compiler/syntax";
+import {
+  isTextPart,
+  joinParts,
+  plainText,
+  splitPartLines,
+  trimParts,
+  type PrintedPart,
+} from "../../../sparkdown/src/display/storyParts";
 import { TextmateGrammarParser } from "../../../textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { ScreenplayToken } from "../types/ScreenplayToken";
 import { MetadataTokenType } from "../types/ScreenplayTokenType";
+import {
+  ALTERNATOR_BLOCKS,
+  ALTERNATOR_SEPARATOR,
+  GLUED_ALTERNATOR_BLOCKS,
+  gluedAlternatorJoin,
+  IF_BLOCK,
+  IF_BRANCHES,
+  markAlternatives,
+  separatorBlock,
+} from "../utils/alternativeMarks";
+import { isLineWords, isStandaloneBareParenthetical, printedLineStart } from "../utils/leadingLinePieces";
+import { insertedAt, UNPLACED } from "../utils/printedPosition";
+import { blankLineTest } from "../utils/printsAsBlankLine";
+import { type OpenTag, openTagsBefore, readStyled, withTagsRestored } from "../utils/readStyled";
+import { styledLength, textParts, trimmedCounts } from "../utils/styledParts";
+import { isRootFunctionName } from "../utils/rootFunctionName";
 
-// Front matter fields that tell the compiler how to check the script rather
-// than describe it, so they never reach the title page.
 const COMPILER_FIELDS = new Set(["typecheck"]);
 
-export default class ScreenplayParser {
-  protected _parser = new TextmateGrammarParser(GRAMMAR_DEFINITION);
+const SAME_LINE_TEXT_SEPARATORS = new Set([
+  "SparkdownBlockComment",
+  "SparkdownBlockCommentOnLine",
+]);
 
-  parse(script: string): ScreenplayToken[] {
-    if (!script) {
-      return [];
+const TEXT_UNPRINTED = new Set(["Glue", "SparkdownBlockComment", "Divert"]);
+
+const CHOICE_UNPRINTED = new Set(["SparkdownBlockComment", "SparkdownInlineComment", "Divert", "Tags", "Tag"]);
+
+const ARM_UNPRINTED = new Set(["ArmTag", "ArmDivert", "ArmTunnel", "ArmUnknown", "SparkdownBlockComment"]);
+
+const TOKENS_ON_LEAVE = new Set(["DialogueCharacter", "Choice"]);
+
+const GLUED_ARM = "LuauSparkdownInlineGluedAlternatorArm";
+
+interface JoinedPositions {
+  readonly parts: readonly Positions[];
+  readonly length: number;
+}
+
+type Positions = readonly number[] | JoinedPositions;
+
+interface Reading {
+  text: string;
+  styled: PrintedPart[];
+  at?: Positions;
+}
+
+const NO_TEXT: Reading = { text: "", styled: [] };
+
+const NEWLINE: Reading = { text: "\n", styled: textParts("\n") };
+
+const isFlat = (positions: Positions): positions is readonly number[] => Array.isArray(positions);
+
+const flatten = (positions: Positions): number[] => {
+  const flat: number[] = [];
+  const pending: Positions[] = [positions];
+  while (pending.length > 0) {
+    const next = pending.pop()!;
+    if (isFlat(next)) {
+      for (const position of next) flat.push(position);
+    } else {
+      for (let index = next.parts.length - 1; index >= 0; index--) pending.push(next.parts[index]!);
     }
+  }
+  return flat;
+};
 
-    const tree = this.buildTree(script);
+const withoutLast = (positions: Positions): Positions => {
+  if (isFlat(positions)) return positions.slice(0, -1);
+  const parts = positions.parts.filter((part) => part.length > 0);
+  const last = parts.pop();
+  if (!last) return [];
+  return { parts: [...parts, withoutLast(last)], length: positions.length - 1 };
+};
+
+const placedOf = (reading: { styled: readonly PrintedPart[]; at?: Positions }): Positions =>
+  reading.at ?? new Array<number>(styledLength(reading.styled)).fill(UNPLACED);
+
+const join = (...parts: Reading[]): Reading => {
+  let text = "";
+  for (const part of parts) {
+    text += part.text;
+  }
+  const styled = joinParts(...parts.map((part) => part.styled));
+  return parts.some((part) => part.at)
+    ? { text, styled, at: { parts: parts.map(placedOf), length: styledLength(styled) } }
+    : { text, styled };
+};
+
+const printsNothing = (line: readonly PrintedPart[]) =>
+  !line.some((run) => run.kind === "source") && plainText(line).trim() === "";
+
+const withoutUnprintedCodes = (
+  styled: PrintedPart[],
+  at: number[] | undefined,
+): { styled: PrintedPart[]; at?: number[] } => {
+  const lines = splitPartLines(styled);
+  if (!lines.some((line) => line.some((run) => !isTextPart(run)) && printsNothing(line))) {
+    return at ? { styled, at } : { styled };
+  }
+  const kept = joinParts(
+    ...lines.map((line, number) => [
+      ...(printsNothing(line) ? line.filter(isTextPart) : line),
+      ...(number < lines.length - 1 ? textParts("\n") : []),
+    ]),
+  );
+  return at ? { styled: kept, at } : { styled: kept };
+};
+
+const flatReading = <T extends { at?: Positions }>(reading: T): Omit<T, "at"> & { at?: number[] } =>
+  reading.at ? { ...reading, at: flatten(reading.at) } : (reading as Omit<T, "at">);
+
+const plain = (text: string): Reading => ({ text, styled: textParts(text) });
+
+const trimReading = (
+  reading: { styled: PrintedPart[]; at?: Positions },
+  options: { start?: boolean; end?: boolean } = {},
+): { styled: PrintedPart[]; at?: number[] } => {
+  const styled = trimParts(reading.styled, options);
+  if (!reading.at) return { styled };
+  const placed = flatten(reading.at);
+  const { lead, trail } = trimmedCounts(reading.styled, options);
+  return { styled, at: placed.slice(lead, placed.length - trail) };
+};
+
+const trimAcrossCodes = (reading: { styled: PrintedPart[]; at?: number[] }): { styled: PrintedPart[]; at?: number[] } =>
+  trimReading(reading);
+
+const withoutLastNewline = (runs: readonly PrintedPart[]): PrintedPart[] => {
+  const out = [...runs];
+  const last = out.findLastIndex(isTextPart);
+  const run = out[last];
+  if (run && isTextPart(run)) {
+    const text = run.text.slice(0, -1);
+    if (text) out[last] = { kind: run.kind, text };
+    else out.splice(last, 1);
+  }
+  return out;
+};
+
+const isTextUnprinted = (child: SyntaxNode) =>
+  TEXT_UNPRINTED.has(child.name) || isControlledTextDirective(child);
+
+const isArmUnprinted = (child: SyntaxNode) => ARM_UNPRINTED.has(child.name);
+
+const isChoiceUnprinted = (child: SyntaxNode) =>
+  CHOICE_UNPRINTED.has(child.name) || GLUED_ALTERNATOR_BLOCKS.has(child.name);
+
+const trimRanges = (ranges: number[], leading: number, trailing: number): number[] => {
+  const trimmed = [...ranges];
+  let skip = leading;
+  while (skip > 0 && trimmed.length > 0) {
+    const width = trimmed[1]! - trimmed[0]!;
+    if (width > skip) {
+      trimmed[0]! += skip;
+      skip = 0;
+    } else {
+      trimmed.splice(0, 2);
+      skip -= width;
+    }
+  }
+  skip = trailing;
+  while (skip > 0 && trimmed.length > 0) {
+    const width = trimmed.at(-1)! - trimmed.at(-2)!;
+    if (width > skip) {
+      trimmed[trimmed.length - 1]! -= skip;
+      skip = 0;
+    } else {
+      trimmed.splice(-2, 2);
+      skip -= width;
+    }
+  }
+  return trimmed;
+};
+
+export const screenplayTokens = (tree: Tree, script: string, positions = false): ScreenplayToken[] => {
     const stack: SparkdownNodeName[] = [];
     const tokens: ScreenplayToken[] = [{ tag: "page_break" }];
+    const printsAsBlankLine = blankLineTest(tree);
     let frontMatterKey = "";
-    let frontMatterValue = "";
-    let title = "";
-    let heading = "";
-    let transitional = "";
-    let action = "";
-    let choice = "";
+    let frontMatterValue = NO_TEXT;
+    let frontMatterSource: number[] = [];
+    let title = NO_TEXT;
+    let heading = NO_TEXT;
+    let transitional = NO_TEXT;
+    let action = NO_TEXT;
+    let choice = NO_TEXT;
     let choice_prefix = "";
+    let choicePrefixAt: number[] = [];
     let choice_suffix = "";
-    let character = "";
+    let character = NO_TEXT;
     let position: "l" | "r" | undefined = undefined;
+    let textSource: number[] = [];
+    let characterSource: number[] = [];
+    let choiceSource: number[] = [];
     let lineStart = 0;
     const read = (from: number, to: number) => script.slice(from, to);
-    // A text chunk's words, without the `..` glue marks inside it (with the
-    // spaces written before each): a mark joins lines in the player and is
-    // not a word of the script.
-    const readWords = (node: SyntaxNode): string => {
-      let text = "";
-      let pos = node.from;
-      const visit = (parent: SyntaxNode) => {
-        for (let child = parent.firstChild; child; child = child.nextSibling) {
-          if (child.name === "Glue") {
-            text += read(pos, child.from);
-            pos = child.to;
-          } else {
-            visit(child);
-          }
-        }
-      };
-      visit(node);
-      return text + read(pos, node.to);
+    let sink: number[] = [];
+    const readIntoSink = (from: number, to: number) => {
+      if (to > from) sink.push(from, to);
+      return read(from, to);
+    };
+    const readInto = (source: number[]) => {
+      sink = source;
+      return readIntoSink;
+    };
+    let leading = false;
+    const readWords = (node: SyntaxNode, source: number[]): Reading => {
+      const range = { from: printedLineStart(node), to: node.to };
+      const line = node.name === "TextChunk" && range.from === node.from ? node : node.parent ?? node;
+      const readSource = readInto(source);
+      const readInRange = (from: number, to: number) =>
+        readSource(Math.max(from, range.from), Math.min(to, range.to));
+      const text = readSkipping(line, readInRange, isTextUnprinted);
+      const styled = readStyled(line, read, isTextUnprinted, undefined, positions, range);
+      if (leading) {
+        leading = false;
+        return { text: text.trimStart(), ...trimReading(styled, { end: false }) };
+      }
+      return { text, ...styled };
+    };
+    const readLine = (node: SyntaxNode, source?: number[]): Reading => {
+      if (source && node.to > node.from) source.push(node.from, node.to);
+      return { text: read(node.from, node.to), ...readStyled(node, read, undefined, undefined, positions) };
     };
 
-    const addSeparator = () => {
-      if (tokens.at(-1)?.tag !== "separator") {
-        tokens.push({ tag: "separator" });
+    const textBefore = (node: SyntaxNode) => {
+      let before = node.prevSibling;
+      while (before && SAME_LINE_TEXT_SEPARATORS.has(before.name)) {
+        before = before.prevSibling;
+      }
+      return before;
+    };
+    const continuesAfterComment = (node: SyntaxNode): boolean => {
+      const before = textBefore(node);
+      if (before && GLUED_ALTERNATOR_BLOCKS.has(before.name)) return true;
+      return before !== node.prevSibling && before?.name === "TextChunk";
+    };
+    const continuesBeforeGlued = (node: SyntaxNode): boolean => {
+      const before = textBefore(node);
+      return before?.name === "TextChunk" || (!!before && GLUED_ALTERNATOR_BLOCKS.has(before.name));
+    };
+    const withoutEndNewline = (lines: Reading): Reading => {
+      const text = lines.text.replace(/\n$/, "");
+      const ends = plainText(lines.styled).endsWith("\n");
+      const styled = ends ? withoutLastNewline(lines.styled) : lines.styled;
+      if (!lines.at) return { text, styled };
+      return { text, styled, at: ends ? withoutLast(lines.at) : lines.at };
+    };
+    const appendLine = (lines: Reading, node: SyntaxNode, line: Reading): Reading =>
+      continuesAfterComment(node)
+        ? join(withoutEndNewline(lines), line, NEWLINE)
+        : join(lines, line, NEWLINE);
+    const appendGlued = (lines: Reading, node: SyntaxNode, glued: Reading): Reading =>
+      continuesBeforeGlued(node)
+        ? join(withoutEndNewline(lines), glued, NEWLINE)
+        : join(lines, { text: glued.text.trimStart(), ...trimReading(glued, { end: false }) }, NEWLINE);
+    const readArm = (
+      arm: SyntaxNode,
+      source: number[],
+      before: readonly OpenTag[],
+    ): { reading: Reading; ranges: number[] } | undefined => {
+      const outer = sink;
+      const ranges: number[] = [];
+      const raw = readSkipping(arm, readInto(ranges), isArmUnprinted);
+      sink = outer;
+      const text = raw.trim();
+      if (!text) return undefined;
+      const trimmed = trimRanges(ranges, raw.length - raw.trimStart().length, raw.length - raw.trimEnd().length);
+      source.push(...trimmed);
+      return {
+        reading: { text, ...withTagsRestored(trimAcrossCodes(readStyled(arm, read, isArmUnprinted, undefined, positions)), before) },
+        ranges: trimmed,
+      };
+    };
+    const inserted = (text: string, anchor: number): Reading =>
+      positions ? { text, styled: textParts(text), at: new Array<number>(text.length).fill(insertedAt(anchor)) } : plain(text);
+    const printedLineStartOf = (at: number): number => {
+      let start = script.lastIndexOf("\n", at - 1) + 1;
+      for (let comment: SyntaxNode | null = tree.resolveInner(start, 1); comment; comment = comment.parent) {
+        if (comment.name !== "SparkdownBlockComment" || comment.from >= start) continue;
+        start = printedLineStartOf(comment.from);
+        break;
+      }
+      return start;
+    };
+    const readGlued = (block: SyntaxNode, source: number[]): Reading => {
+      const arms: { arm?: { reading: Reading; ranges: number[] }; read: boolean }[] = [];
+      const content = block.getChild(`${block.name}_content`);
+      const before = openTagsBefore(tree, printedLineStartOf(block.from), block.from, read, (node) =>
+        GLUED_ALTERNATOR_BLOCKS.has(node.name) || node.name === "DialogueCharacter",
+      );
+      for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
+        if (child.name === ALTERNATOR_SEPARATOR) {
+          arms.push({ read: false });
+        } else if (child.name === GLUED_ARM) {
+          if (arms.length === 0 || arms.at(-1)!.read) arms.push({ read: false });
+          const slot = arms.at(-1)!;
+          slot.read = true;
+          slot.arm = readArm(child, source, before);
+        }
+      }
+      if (arms.length === 0) return NO_TEXT;
+      const printedEnd = (index: number) => arms.slice(0, index + 1).findLast((slot) => slot.arm)?.arm!.ranges.at(-1);
+      const startAnchor = (index: number) =>
+        arms.slice(index).find((slot) => slot.arm)?.arm!.ranges[0] ?? printedEnd(index) ?? block.from;
+      const parts: Reading[] = [inserted(gluedAlternatorJoin("before"), startAnchor(0))];
+      arms.forEach((slot, index) => {
+        if (index > 0) parts.push(inserted(gluedAlternatorJoin("between"), startAnchor(index)));
+        if (slot.arm) parts.push(slot.arm.reading);
+      });
+      const after = gluedAlternatorJoin("after");
+      if (after) parts.push(inserted(after, printedEnd(arms.length - 1) ?? block.from));
+      return join(...parts);
+    };
+    const readChoiceText = (node: SyntaxNode): Reading => {
+      const glued = new Map<number, Reading>();
+      const gluedReading = (child: SyntaxNode) => {
+        if (!GLUED_ALTERNATOR_BLOCKS.has(child.name)) return undefined;
+        let reading = glued.get(child.from);
+        if (!reading) {
+          reading = readGlued(child, choiceSource);
+          glued.set(child.from, reading);
+        }
+        return reading;
+      };
+      const text = readSkipping(node, readInto(choiceSource), isChoiceUnprinted, (child) => gluedReading(child)?.text ?? "");
+      const styled = readStyled(node, read, isChoiceUnprinted, (child) => {
+        const reading = gluedReading(child);
+        return reading && flatReading(reading);
+      }, positions);
+      return { text, ...styled };
+    };
+
+    const appendReading = (token: ScreenplayToken, reading: Reading) => {
+      const before = token.styled ?? [];
+      token.text = `${token.text ?? ""}${reading.text}`;
+      token.styled = joinParts(before, reading.styled);
+      if (token.at || reading.at) {
+        const at = token.at ?? new Array<number>(styledLength(before)).fill(UNPLACED);
+        for (const position of flatten(placedOf(reading))) at.push(position);
+        token.at = at;
       }
     };
 
-    // Returns true if the source range contains only spaces/tabs.
+    let headingContinues = false;
+    const flushText = () => {
+      const source = textSource;
+      textSource = [];
+      if (title.text) {
+        tokens.push({ tag: "title", ...flatReading(title), source });
+        title = NO_TEXT;
+      }
+      if (heading.text) {
+        tokens.push(
+          headingContinues
+            ? { tag: "heading", ...flatReading(heading), continued: true, source }
+            : { tag: "heading", ...flatReading(heading), source },
+        );
+        heading = NO_TEXT;
+        headingContinues = true;
+      }
+      if (transitional.text) {
+        tokens.push({ tag: "transitional", ...flatReading(transitional), source });
+        transitional = NO_TEXT;
+      }
+      if (action.text) {
+        tokens.push({ tag: "action", ...flatReading(action), source });
+        action = NO_TEXT;
+      }
+    };
+
+    const alternatives: { name: string; from: number; arms: number[] }[] = [];
+    const isAlternativesBlock = (name: string) => ALTERNATOR_BLOCKS.has(name) || name === IF_BLOCK;
+
+    let pendingTokens = 0;
+    let heldSeparator: number | undefined = undefined;
+    const addSeparator = (from: number) => {
+      if (pendingTokens > 0) {
+        heldSeparator ??= from;
+        return;
+      }
+      flushText();
+      if (tokens.at(-1)?.tag !== "separator") {
+        tokens.push({ tag: "separator", from });
+      }
+    };
+
     const isWhitespaceOnly = (start: number, end: number): boolean => {
       for (let i = start; i < end; i++) {
         const c = script.charCodeAt(i);
@@ -74,143 +415,165 @@ export default class ScreenplayParser {
         const from = nodeRef.from;
         const to = nodeRef.to;
 
-        // Separator
-        if (nodeRef.node.parent?.name === "sparkdown") {
-          if (
-            name !== "FrontMatter" &&
-            name !== "Scene" &&
-            name !== "Branch" &&
-            name !== "BlockTitle" &&
-            name !== "InlineTitle" &&
-            name !== "BlockHeading" &&
-            name !== "InlineHeading" &&
-            name !== "BlockTransitional" &&
-            name !== "InlineTransitional" &&
-            name !== "BlockWrite" &&
-            name !== "InlineWrite" &&
-            name !== "BlockDialogue" &&
-            name !== "InlineDialogue" &&
-            name !== "BlockAction" &&
-            name !== "InlineAction" &&
-            name !== "ImplicitAction" &&
-            name !== "Choice" &&
-            name !== "Newline" &&
-            name !== "Whitespace"
-          ) {
-            // Add separator for hidden top-level nodes
-            addSeparator();
-          }
+        if (printsAsBlankLine(nodeRef)) {
+          addSeparator(from);
+        }
+        if (TOKENS_ON_LEAVE.has(name)) {
+          pendingTokens++;
+        }
+        if (name === "SparkdownBlockComment") {
+          return false;
         }
         if (name === "Newline") {
-          // A line is "blank" if everything between the previous newline (or
-          // start of script) and this newline is only spaces/tabs. We check
-          // the source directly rather than tracking a flag across node
-          // visits, because the grammar wraps whitespace-only "blank" lines
-          // in `BlockLineBlank > BlockLineBlank_c1 > Indent` (whose `to >
-          // from` would otherwise be mis-read as "this line has content").
-          // The flag-based approach was fragile to changes in the grammar's
-          // wrapper node names.
           if (isWhitespaceOnly(lineStart, from)) {
-            addSeparator();
+            addSeparator(lineStart);
           }
           lineStart = to;
+          leading = false;
+        }
+        if (name === "LeadingGlue") {
+          leading = true;
         }
 
-        // FrontMatter
         if (name === "FrontMatterFieldKeyword") {
           const text = read(from, to);
           frontMatterKey = text;
-          frontMatterValue = "";
+          frontMatterValue = NO_TEXT;
+          frontMatterSource = [];
         }
         if (name === "FrontMatterString") {
-          const text = read(from, to);
-          frontMatterValue += text;
+          frontMatterValue = join(frontMatterValue, readLine(nodeRef.node, frontMatterSource));
         }
 
-        // Scene
         if (name === "Scene") {
           tokens.push({ tag: "page_break" });
         }
         if (name === "SceneDeclarationName") {
           const text = read(from, to);
-          tokens.push({ tag: "scene", text });
+          tokens.push({ tag: "scene", text, from });
         }
 
-        // Branch
+        if (name === "LuauSparkdownAlternatorArm") {
+          flushText();
+          const arm = readArm(nodeRef.node, textSource, []);
+          if (arm) {
+            action = join(arm.reading, NEWLINE);
+            flushText();
+          } else {
+            textSource = [];
+          }
+          return false;
+        }
+
+        if (isAlternativesBlock(name)) {
+          flushText();
+          alternatives.push({ name, from, arms: name === IF_BLOCK ? [tokens.length] : [] });
+        }
+        if (name === ALTERNATOR_SEPARATOR || IF_BRANCHES.has(name)) {
+          const block = separatorBlock(nodeRef.node);
+          const open = alternatives.at(-1);
+          if (open && block?.name === open.name && block.from === open.from) {
+            flushText();
+            open.arms.push(tokens.length);
+          }
+        }
+
+        if (GLUED_ALTERNATOR_BLOCKS.has(name) && !stack.includes("Choice")) {
+          if (stack.includes("BlockDialogue_content") || stack.includes("InlineDialogue_content")) {
+            const last = tokens.at(-1);
+            if (continuesBeforeGlued(nodeRef.node) && last?.tag === "dialogue_content") {
+              appendReading(last, readGlued(nodeRef.node, (last.source ??= [])));
+            } else {
+              const source: number[] = [];
+              const glued = readGlued(nodeRef.node, source);
+              if (glued.text) {
+                tokens.push({
+                  tag: "dialogue_content",
+                  text: glued.text.trimStart(),
+                  ...trimReading(glued, { end: false }),
+                  position,
+                  source,
+                });
+              }
+            }
+          } else {
+            const glued = readGlued(nodeRef.node, textSource);
+            if (glued.text) {
+              if (stack.includes("BlockTitle") || stack.includes("InlineTitle")) {
+                title = appendGlued(title, nodeRef.node, glued);
+              } else if (stack.includes("BlockHeading") || stack.includes("InlineHeading")) {
+                heading = appendGlued(heading, nodeRef.node, glued);
+              } else if (stack.includes("BlockTransitional") || stack.includes("InlineTransitional")) {
+                transitional = appendGlued(transitional, nodeRef.node, glued);
+              } else {
+                action = appendGlued(action, nodeRef.node, glued);
+              }
+            }
+          }
+          return false;
+        }
+
         if (name === "BranchDeclarationName") {
           const text = read(from, to);
-          tokens.push({ tag: "branch", text });
+          tokens.push({ tag: "branch", text, from });
         }
 
-        // Title
+        if (
+          name === "LuauFunctionDeclarationName" &&
+          isRootFunctionName(nodeRef.node, read)
+        ) {
+          const text = read(from, to);
+          tokens.push({ tag: "function", text, from });
+        }
+
         if (stack.includes("BlockTitle") || stack.includes("InlineTitle")) {
-          if (name === "TextChunk") {
-            const text = readWords(nodeRef.node);
-            title += text + "\n";
-          }
-          if (name === "ParentheticalLineContent") {
-            const text = read(from, to);
-            title += text + "\n";
+          if (isLineWords(nodeRef)) {
+            title = appendLine(title, nodeRef.node, readWords(nodeRef.node, textSource));
           }
         }
 
-        // Heading
         if (stack.includes("BlockHeading") || stack.includes("InlineHeading")) {
-          if (name === "TextChunk") {
-            const text = readWords(nodeRef.node);
-            heading += text + "\n";
-          }
-          if (name === "ParentheticalLineContent") {
-            const text = read(from, to);
-            heading += text + "\n";
+          if (isLineWords(nodeRef)) {
+            heading = appendLine(heading, nodeRef.node, readWords(nodeRef.node, textSource));
           }
         }
 
-        // Transitional
         if (
           stack.includes("BlockTransitional") ||
           stack.includes("InlineTransitional")
         ) {
-          if (name === "TextChunk") {
-            const text = readWords(nodeRef.node);
-            transitional += text + "\n";
-          }
-          if (name === "ParentheticalLineContent") {
-            const text = read(from, to);
-            transitional += text + "\n";
+          if (isLineWords(nodeRef)) {
+            transitional = appendLine(
+              transitional,
+              nodeRef.node,
+              readWords(nodeRef.node, textSource),
+            );
           }
         }
 
-        // Action
         if (
           stack.includes("BlockAction") ||
           stack.includes("InlineAction") ||
           stack.includes("ImplicitAction")
         ) {
-          if (name === "TextChunk") {
-            const text = readWords(nodeRef.node);
-            action += text + "\n";
-          }
-          if (name === "ParentheticalLineContent") {
-            const text = read(from, to);
-            action += text + "\n";
+          if (isLineWords(nodeRef)) {
+            action = appendLine(action, nodeRef.node, readWords(nodeRef.node, textSource));
           }
         }
 
-        // Dialogue
-        if (name === "DialogueCharacterName") {
-          const text = read(from, to);
-          character = text;
+        const choiceCue = stack.includes("ChoiceCue");
+        if (name === "DialogueCharacterName" && !choiceCue) {
+          characterSource = [];
+          character = readLine(nodeRef.node, characterSource);
         }
-        if (name === "DialogueCharacterParenthetical") {
-          const text = read(from, to);
-          character += text;
+        if (name === "DialogueCharacterParenthetical" && !choiceCue) {
+          character = join(character, readLine(nodeRef.node, characterSource));
         }
-        if (name === "DialogueCharacterPositionContent") {
-          const text = read(from, to);
-          if (text === "<" || text === "left" || text === "l") {
+        if (name === "DialogueCharacterPositionContent" && !choiceCue) {
+          const variant = cueVariant(read(from, to));
+          if (variant === "left") {
             position = "l";
-          } else if (text === ">" || text === "right" || text === "r") {
+          } else if (variant === "right") {
             position = "r";
           }
         }
@@ -218,112 +581,112 @@ export default class ScreenplayParser {
           stack.includes("BlockDialogue_content") ||
           stack.includes("InlineDialogue_content")
         ) {
-          if (name === "TextChunk") {
-            const text = readWords(nodeRef.node);
-            tokens.push({
-              tag: "dialogue_content",
-              text,
-              position,
-            });
-          }
-          if (name === "ParentheticalLineContent") {
-            const text = read(from, to);
-            tokens.push({
-              tag: "dialogue_parenthetical",
-              text,
-              position,
-            });
+          if (isLineWords(nodeRef)) {
+            const continues = continuesAfterComment(nodeRef.node);
+            const last = tokens.at(-1);
+            if (continues && last?.tag === "dialogue_content") {
+              appendReading(last, readWords(nodeRef.node, (last.source ??= [])));
+            } else if (!continues && isStandaloneBareParenthetical(nodeRef.node)) {
+              const source: number[] = [];
+              tokens.push({
+                tag: "dialogue_parenthetical",
+                ...flatReading(readWords(nodeRef.node, source)),
+                position,
+                source,
+              });
+            } else {
+              const source: number[] = [];
+              tokens.push({
+                tag: "dialogue_content",
+                ...flatReading(readWords(nodeRef.node, source)),
+                position,
+                source,
+              });
+            }
           }
         }
 
-        // Choice
         if (stack.includes("Choice")) {
           if (name === "ChoiceMark") {
             const text = read(from, to);
             choice_prefix += text;
+            choiceSource.push(from, to);
+            for (let index = from; index < to; index++) choicePrefixAt.push(index);
           }
           if (name === "Choice_content") {
-            const text = read(from, to);
-            choice += text;
+            choice = join(choice, readChoiceText(nodeRef.node));
           }
         }
 
         stack.push(name);
+        return undefined;
       },
       leave: (nodeRef) => {
         const name = nodeRef.name as SparkdownNodeName;
-        // FrontMatter
+        if (isAlternativesBlock(name)) {
+          flushText();
+          markAlternatives(tokens, alternatives.pop()!.arms, positions);
+        }
         if (name === "FrontMatterField" && !COMPILER_FIELDS.has(frontMatterKey)) {
           tokens.push({
             tag: ("meta:" + frontMatterKey) as MetadataTokenType,
-            text: frontMatterValue,
+            ...flatReading(frontMatterValue),
+            source: frontMatterSource,
           });
         }
 
-        // Title
-        if (name === "BlockTitle" || name === "InlineTitle") {
-          tokens.push({
-            tag: "title",
-            text: title,
-          });
-          title = "";
-        }
-
-        // Heading
-        if (name === "BlockHeading" || name === "InlineHeading") {
-          tokens.push({
-            tag: "heading",
-            text: heading,
-          });
-          heading = "";
-        }
-
-        // Transitional
-        if (name === "BlockTransitional" || name === "InlineTransitional") {
-          tokens.push({
-            tag: "transitional",
-            text: transitional,
-          });
-          transitional = "";
-        }
-
-        // Action
         if (
+          name === "BlockTitle" ||
+          name === "InlineTitle" ||
+          name === "BlockHeading" ||
+          name === "InlineHeading" ||
+          name === "BlockTransitional" ||
+          name === "InlineTransitional" ||
           name === "BlockAction" ||
           name === "InlineAction" ||
           name === "ImplicitAction"
         ) {
-          tokens.push({
-            tag: "action",
-            text: action,
-          });
-          action = "";
+          flushText();
+          headingContinues = false;
         }
 
-        // Dialogue
-        if (name === "DialogueCharacter") {
+        if (name === "DialogueCharacter" && !stack.includes("ChoiceCue")) {
           tokens.push({
             tag: "dialogue_character",
-            text: character,
+            ...flatReading(character),
             position,
+            source: characterSource,
           });
-          character = "";
+          character = NO_TEXT;
+          characterSource = [];
         }
         if (name === "BlockDialogue" || name === "InlineDialogue") {
           position = undefined;
         }
 
-        // Choice
         if (name === "Choice") {
           tokens.push({
             tag: "choice",
-            text: choice,
+            ...flatReading(choice),
             prefix: choice_prefix,
             suffix: choice_suffix,
+            source: choiceSource,
+            ...(positions ? { at: [...choicePrefixAt, ...flatten(placedOf(choice))] } : {}),
           });
-          choice = "";
+          choice = NO_TEXT;
           choice_prefix = "";
+          choicePrefixAt = [];
           choice_suffix = "";
+          choiceSource = [];
+        }
+
+        if (TOKENS_ON_LEAVE.has(name)) {
+          pendingTokens--;
+          if (pendingTokens === 0 && heldSeparator !== undefined) {
+            const held = heldSeparator;
+            heldSeparator = undefined;
+            addSeparator(held);
+          }
         }
 
         stack.pop();
@@ -331,15 +694,30 @@ export default class ScreenplayParser {
     });
 
     while (tokens.at(0)?.tag === "separator") {
-      // trim away leading separators
       tokens.shift();
     }
     while (tokens.at(-1)?.tag === "separator") {
-      // trim away trailing separators
       tokens.pop();
     }
 
+    for (const token of tokens) {
+      if (token.styled === undefined) continue;
+      const kept = withoutUnprintedCodes(token.styled, token.at);
+      token.styled = kept.styled;
+      if (kept.at) token.at = kept.at;
+    }
+
     return tokens;
+};
+
+export default class ScreenplayParser {
+  protected _parser = new TextmateGrammarParser(GRAMMAR_DEFINITION);
+
+  parse(script: string): ScreenplayToken[] {
+    if (!script) {
+      return [];
+    }
+    return screenplayTokens(this.buildTree(script), script);
   }
 
   parseAll(scripts: string[]): ScreenplayToken[] {
@@ -347,7 +725,6 @@ export default class ScreenplayParser {
   }
 
   buildTree(script: string): Tree {
-    // Pad script so we ensure all scopes are properly closed before the end of the file.
     const paddedScript = script + "\n\n";
     return this._parser.parse(paddedScript);
   }

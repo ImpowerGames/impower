@@ -1,4 +1,6 @@
 import * as vscode from "vscode";
+import { getActiveSparkdownDocument } from "../utils/getActiveSparkdownDocument";
+import { getEditor } from "../utils/getEditor";
 import { getOpenTextDocument } from "../utils/getOpenTextDocument";
 import { SparkdownPreviewGamePanelManager } from "./SparkdownPreviewGamePanelManager";
 
@@ -9,22 +11,26 @@ export class SparkdownPreviewGamePanelSerializer
 
   async deserializeWebviewPanel(
     panel: vscode.WebviewPanel,
-    state: { textDocument: { uri: string }; canvasHeight: number },
+    state:
+      | { textDocument?: { uri?: string }; canvasHeight?: number }
+      | undefined,
   ) {
-    if (state) {
-      const documentUri = vscode.Uri.parse(state.textDocument.uri);
-      const canvasHeight = state.canvasHeight;
-      const document = await getOpenTextDocument(documentUri);
-      if (document) {
-        await SparkdownPreviewGamePanelManager.instance.initializePanel(
-          panel,
-          this._context,
-          document,
-          canvasHeight,
-        );
-      } else {
-        panel.dispose();
-      }
+    const savedUri = state?.textDocument?.uri;
+    const saved = savedUri
+      ? await getOpenTextDocument(vscode.Uri.parse(savedUri))
+      : undefined;
+    const activeUri = getActiveSparkdownDocument();
+    const document =
+      saved ?? (activeUri ? getEditor(activeUri)?.document : undefined);
+    if (SparkdownPreviewGamePanelManager.instance.panel) {
+      panel.dispose();
+      return;
     }
+    await SparkdownPreviewGamePanelManager.instance.initializePanel(
+      panel,
+      this._context,
+      document,
+      state?.canvasHeight,
+    );
   }
 }

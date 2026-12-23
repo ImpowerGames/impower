@@ -1,0 +1,512 @@
+import type { SyntaxNode, Tree } from "@lezer/common";
+import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { braceBodyHolds } from "./braceBlocks";
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { findChildByName, findFrom } from "./cstTraversal";
+import { nodeNameSet } from "./ruleNames";
+import {
+  followsDanglingDot,
+  followsMissingValue,
+  findOwnDeclarationName,
+  isLineContinuation,
+  isTrivia,
+  lineBreakValues,
+  TRIVIA_BEFORE_STATEMENT,
+} from "./luauTreeHelpers";
+import { REASSIGNMENT_NAMES, UNREAD_TOKENS } from "./ruleNames";
+
+const DEFINE_MEMBER_CONTENT =nodeNameSet(["LuauDefine_content", "LuauDefineBody_content"]);
+
+export const OWN_KEYWORD_KINDS: ReadonlySet<string> = new Set(["view", "layout", "component", "screen"]);
+
+const OWN_KEYWORD_NODES: Readonly<Record<string, string>> = {
+  LuauView: "LuauViewKeyword",
+  LuauScreen: "LuauScreenKeyword",
+  LuauComponent: "LuauComponentKeyword",
+};
+
+export const isOwnKeywordDeclaration = (name: string): boolean => Object.hasOwn(OWN_KEYWORD_NODES, name);
+
+export const ownKeywordNode = (declaration: SyntaxNodeLike): SyntaxNodeLike | undefined =>
+  isOwnKeywordDeclaration(declaration.name)
+    ? getDescendent(OWN_KEYWORD_NODES[declaration.name]!, declaration)
+    : undefined;
+
+export type ConfigDefineKind = "style" | "animation" | "theme" | "framing" | "morph" | "texteffect";
+
+const CONFIG_DEFINE_KINDS: ReadonlySet<string> = new Set<ConfigDefineKind>([
+  "style",
+  "animation",
+  "theme",
+  "framing",
+  "morph",
+  "texteffect",
+]);
+
+export function isConfigDefineKind(kind: string): kind is ConfigDefineKind {
+  return CONFIG_DEFINE_KINDS.has(kind);
+}
+
+export function configKindAt(
+  stack: readonly SyntaxNode[],
+  read: (from: number, to: number) => string,
+): ConfigDefineKind | null {
+  for (const node of stack) {
+    if (node.name === "LuauDefine") return configDefineBodyKind(node, read);
+  }
+  return null;
+}
+
+export function configDeclarationAt(
+  stack: readonly SyntaxNode[],
+  read: (from: number, to: number) => string,
+): { kind: ConfigDefineKind; node: SyntaxNode } | null {
+  for (const node of stack) {
+    if (node.name === "LuauDefine") {
+      const kind = configDefineKind(node, read);
+      return kind ? { kind, node } : null;
+    }
+  }
+  return null;
+}
+
+export function configDefineKind(
+  define: SyntaxNodeLike,
+  read: (from: number, to: number) => string,
+): ConfigDefineKind | null {
+  const kind = defineWrittenKindNode(define);
+  const text = kind ? read(kind.from, kind.to).trim() : "";
+  return isConfigDefineKind(text) ? text : null;
+}
+
+export function configDefineBodyKind(
+  define: SyntaxNodeLike,
+  read: (from: number, to: number) => string,
+): ConfigDefineKind | null {
+  const explicit = configDefineKind(define, read);
+  if (explicit) return explicit;
+  const header = defineHeader(define);
+  if (!header || writtenKindOf(header) || getDescendent("LuauDefineParentName", header)) return null;
+  const name = getDescendent("LuauDefineName", header);
+  const text = name ? read(name.from, name.to).trim() : "";
+  return isConfigDefineKind(text) ? text : null;
+}
+
+export function configDefineBodyKindAround(
+  node: SyntaxNodeLike,
+  read: (from: number, to: number) => string,
+): ConfigDefineKind | null {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent.name === "LuauDefine") return configDefineBodyKind(parent, read);
+  }
+  return null;
+}
+
+type NodeStep = <N extends SyntaxNodeLike>(node: N) => NodeOf<N> | null;
+
+type OptionalNodeStep = <N extends SyntaxNodeLike>(node: N | null | undefined) => NodeOf<N> | null;
+
+const bodyOf = (define: LinkedNode): LinkedNode | null => {
+  const content = findChildByName(define, "LuauDefine_content");
+  for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
+    if (child.name === "LuauDefineBody") return child;
+  }
+  return null;
+};
+
+const headerOf = (define: LinkedNode): LinkedNode | null => {
+  const begin = findChildByName(define, "LuauDefine_begin");
+  return (begin && getDescendent("LuauDefineNameAndInheritance", begin)) ?? null;
+};
+
+const writtenKindOf = (header: LinkedNode | null | undefined): LinkedNode | null =>
+  (header && getDescendent("LuauDefineKindName", header)) ?? null;
+
+const kindOfHeader = (header: LinkedNode | null | undefined): LinkedNode | null =>
+  writtenKindOf(header) ?? (header && getDescendent("LuauDefineParentName", header)) ?? null;
+
+export const defineBody = bodyOf as NodeStep;
+
+export const defineMemberContent = ((define: LinkedNode): LinkedNode | null => {
+  const body = bodyOf(define);
+  return body ? findChildByName(body, "LuauDefineBody_content") : findChildByName(define, "LuauDefine_content");
+}) as NodeStep;
+
+export const defineOfMemberContent = ((content: LinkedNode): LinkedNode | null => {
+  if (content.name === "LuauDefine_content") return content.parent;
+  if (content.name === "LuauDefineBody_content") return content.parent?.parent?.parent ?? null;
+  return null;
+}) as NodeStep;
+
+export function isDefineMemberContent(node: SyntaxNodeLike | null | undefined): boolean {
+  return !!node && DEFINE_MEMBER_CONTENT.has(node.name);
+}
+
+export const defineHeader = headerOf as NodeStep;
+
+export const defineKindNode = ((define: LinkedNode): LinkedNode | null => kindOfHeader(headerOf(define))) as NodeStep;
+
+export const defineWrittenKindNode = ((define: LinkedNode): LinkedNode | null => writtenKindOf(headerOf(define))) as NodeStep;
+
+export const defineParentNode = ((define: LinkedNode): LinkedNode | null => {
+  const header = headerOf(define);
+  return (writtenKindOf(header) && getDescendent("LuauDefineParentName", header!)) ?? null;
+}) as NodeStep;
+
+export const headerKindNode = kindOfHeader as OptionalNodeStep;
+
+export function parenKeyText(keyNode: SyntaxNodeLike, read: (from: number, to: number) => string): string {
+  const text = getDescendent("LuauDefineParenKeyText", keyNode as LinkedNode);
+  return text ? read(text.from, text.to).trim() : "";
+}
+
+export const propertyKeyNode = ((property: LinkedNode): LinkedNode | null => {
+  const content = findChildByName(property, "LuauPropertyDefinition_content");
+  if (!content) return null;
+  const block = findChildByName(content, "LuauDefineBlockAssignment");
+  const begin = block ? findChildByName(block, "LuauDefineBlockAssignment_begin") : null;
+  if (begin) {
+    return getDescendent(["LuauDefineParenKey", "LuauTableIndexDeclaration", "LuauVariableName", "LuauDefineKeywordKey"], begin) ?? null;
+  }
+  const paren = findChildByName(content, "LuauDefineParenKeyAssignment");
+  return paren ? (getDescendent("LuauDefineParenKey", paren) ?? null) : null;
+}) as NodeStep;
+
+export function defineBlockPathAt(
+  tree: Tree,
+  offset: number,
+  read: (from: number, to: number) => string,
+): string[] {
+  const path: string[] = [];
+  for (let node: SyntaxNode | null = tree.resolveInner(offset, -1); node; node = node.parent) {
+    if (node.name !== "LuauDefineBlock" || offset <= node.from || !braceBodyHolds(node, offset)) continue;
+    const assignment = node.parent?.parent;
+    const property = assignment?.name === "LuauDefineBlockAssignment" ? assignment.parent?.parent : null;
+    const key = property ? propertyKeyNode(property) : null;
+    if (key) {
+      path.unshift(key.name === "LuauDefineParenKey" ? parenKeyText(key, read) : read(key.from, key.to).trim());
+      continue;
+    }
+    path.unshift("0");
+  }
+  return path;
+}
+
+const DEFINE_STATEMENT_STARTS = nodeNameSet([
+  "LuauAccessPath", "LuauNumericDecimal", "LuauNumericHex", "LuauNumericBinary",
+  "LuauDoubleQuotedString", "LuauSingleQuotedString", "LuauMultilineString",
+  "LuauInterpolatedString", "LuauBoolean", "LuauNil", "LuauTable",
+  "LuauLengthOperation", "LuauLogicalOperation", "LuauParenthetical", "LuauUnitKeywords",
+]);
+
+export const DEFINE_MEMBERS = nodeNameSet(["LuauPropertyDefinition", "LuauMethodDefinition", "LuauFunctionDefinition"]);
+
+function isAnonymousFunction(node: SyntaxNodeLike): boolean {
+  return node.name === "LuauFunctionDefinition" && !findOwnDeclarationName(node);
+}
+
+export function isDefineMember(child: SyntaxNodeLike): boolean {
+  return DEFINE_MEMBERS.has(child.name) && !isAnonymousFunction(child);
+}
+
+export function isDefineStatementStart(child: SyntaxNodeLike, lineOf: (pos: number) => number): boolean {
+  if (child.name === "LuauFunctionDefinition") return isAnonymousFunction(child);
+  if (child.name === "LuauMethodDefinition") return isDefineMethodCall(child, lineOf);
+  return DEFINE_STATEMENT_STARTS.has(child.name) || REASSIGNMENT_NAMES.has(child.name) || UNREAD_TOKENS.has(child.name);
+}
+
+export function readsDefineStatement(start: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
+  return !finishesReadLine(start, read);
+}
+
+function finishesLineBefore(start: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
+  return followsDanglingDot(start, read) || followsMissingValue(start, read);
+}
+
+function finishesReadLine(start: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
+  if (!finishesLineBefore(start, read)) return false;
+  let prev = start.prevSibling;
+  while (prev && TRIVIA_BEFORE_STATEMENT.has(prev.name)) prev = prev.prevSibling;
+  const content = start.parent;
+  if (content?.name === "LuauDefineBody_content") return true;
+  const define = content && isDefineMemberContent(content) ? defineOfMemberContent(content) : null;
+  return !prev || !define || read(define.from, prev.from).includes("\n");
+}
+
+function statementAfterProperty(property: SyntaxNodeLike, top: SyntaxNodeLike): SyntaxNodeLike | null {
+  let next = property.nextSibling;
+  while (
+    next &&
+    next.name !== "Newline" &&
+    next.from <= top.from &&
+    !DEFINE_STATEMENT_STARTS.has(next.name) &&
+    !REASSIGNMENT_NAMES.has(next.name)
+  ) {
+    next = next.nextSibling;
+  }
+  return !next || next.name === "Newline" || next.from > top.from ? null : next;
+}
+
+export function danglingDots(start: SyntaxNode, last: SyntaxNode): SyntaxNode[] {
+  const dots: SyntaxNode[] = [];
+  for (let node: SyntaxNode | null = start; node; node = node.nextSibling) {
+    const cursor = node.cursor();
+    do {
+      if (cursor.name === "LuauDanglingAccessor") dots.push(cursor.node);
+    } while (cursor.next() && cursor.from < node.to);
+    if (node === last) break;
+  }
+  return dots;
+}
+
+export function defineStatementLast(start: SyntaxNode, whole = false): SyntaxNode {
+  let last = start;
+  if (!whole) last = lineLast(start);
+  for (;;) {
+    let next = last.nextSibling;
+    while (next && TRIVIA_BEFORE_STATEMENT.has(next.name)) next = next.nextSibling;
+    if (!next || !isLineContinuation(next)) return last;
+    last = lineLast(next);
+  }
+}
+
+export function defineStatementThrough(
+  last: SyntaxNode,
+  to: number,
+  read: (from: number, to: number) => string,
+  lineOf: (pos: number) => number,
+): SyntaxNode {
+  for (;;) {
+    let next = last.nextSibling;
+    while (next && TRIVIA_BEFORE_STATEMENT.has(next.name)) next = next.nextSibling;
+    if (!next || !isDefineStatementStart(next, lineOf)) return last;
+    if (next.from >= to && !finishesLineBefore(next, read)) return last;
+    last = defineStatementLast(next, isDefineMethodCall(next, lineOf));
+  }
+}
+
+export function loweredDefineStatementOf(node: SyntaxNodeLike | null, read: (from: number, to: number) => string): SyntaxNodeLike | null {
+  const start = defineReadingOf(node, read);
+  return start && start.name !== "LuauPropertyDefinition" ? start : null;
+}
+
+export function loweredDefinePropertyOf(node: SyntaxNodeLike | null, read: (from: number, to: number) => string): SyntaxNodeLike | null {
+  const start = defineReadingOf(node, read);
+  return start?.name === "LuauPropertyDefinition" && readsDefineProperty(start) ? start : null;
+}
+
+export function readsDefineProperty(property: SyntaxNodeLike): boolean {
+  const operator = findFrom(property, (node) => PROPERTY_OPERATORS.has(node.name) || READ_ELSEWHERE.has(node.name));
+  if (operator && READ_ELSEWHERE.has(operator.name)) return false;
+  let lineBreak = false;
+  for (let next = operator?.nextSibling ?? null; next; next = next.nextSibling) {
+    if (!PROPERTY_VALUE_TRIVIA.has(next.name) && !next.name.endsWith("Comment")) return true;
+    if (next.name === "LuauAssignmentLineBreak") {
+      if (lineBreakValues(next).length > 0) return true;
+      lineBreak = true;
+    }
+  }
+  if (!lineBreak) return false;
+  for (let next = property.nextSibling; next && !isDefineMember(next); next = next.nextSibling) {
+    if (!PROPERTY_VALUE_TRIVIA.has(next.name) && !next.name.endsWith("Comment")) return true;
+  }
+  return false;
+}
+
+const PROPERTY_OPERATORS: ReadonlySet<string> = new Set(["LuauAssignmentOperator", "LuauPropertyColonOperation_begin"]);
+
+const READ_ELSEWHERE = nodeNameSet([
+  "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineBlockAssignment", "LuauDefineKeywordKey", "LuauAccessModifier",
+  "LuauHyphenatedKeyAssignment",
+]);
+
+const PROPERTY_VALUE_TRIVIA = nodeNameSet([
+  "ExtraWhitespace", "Whitespace", "OptionalWhitespace", "RequiredWhitespace", "Newline", "LuauAssignmentLineBreak",
+]);
+
+function findDefineMemberTop(node: SyntaxNodeLike | null): SyntaxNodeLike | null {
+  let top = node;
+  while (top?.parent && !isDefineMemberContent(top.parent)) {
+    if (top.name === "LuauDanglingAccessor") return null;
+    top = top.parent;
+  }
+  return top?.parent ? top : null;
+}
+
+function advancePastDefineHeader(
+  start: SyntaxNodeLike,
+  top: SyntaxNodeLike,
+  onHeader: (n: SyntaxNodeLike) => boolean,
+  read: (from: number, to: number) => string,
+): SyntaxNodeLike | null {
+  if (!onHeader(start)) return start;
+  let next: SyntaxNodeLike | null = start;
+  while (next && next.from <= top.from && (onHeader(next) || !isDefineStatementStart(next, lineCounter(next, read)))) {
+    next = next.nextSibling;
+  }
+  return next && next.from <= top.from ? next : null;
+}
+
+function rewindLineContinuations(
+  start: SyntaxNodeLike,
+  onHeader: (n: SyntaxNodeLike) => boolean,
+  read: (from: number, to: number) => string,
+): SyntaxNodeLike | null {
+  let current = start;
+  while (isLineContinuation(current) || finishesReadLine(current, read)) {
+    let prev = current.prevSibling;
+    while (prev && TRIVIA_BEFORE_STATEMENT.has(prev.name)) prev = prev.prevSibling;
+    if (!prev) return null;
+    current = lineFirst(prev);
+    if (onHeader(current)) return null;
+  }
+  return current;
+}
+
+function defineReadingOf(node: SyntaxNodeLike | null, read: (from: number, to: number) => string): SyntaxNodeLike | null {
+  const top = findDefineMemberTop(node);
+  if (!top?.parent) return null;
+  const inBody = top.parent.name === "LuauDefineBody_content";
+  const define = defineOfMemberContent(top.parent);
+  const onHeader = (n: SyntaxNodeLike) => !inBody && !!define && !read(define.from, n.from).includes("\n");
+  if (onHeader(top)) return null;
+  let start = advancePastDefineHeader(lineFirst(top), top, onHeader, read);
+  if (!start) return null;
+  if (start.name === "LuauPropertyDefinition" && !read(start.from, top.from).includes("\n")) {
+    const after = top === start ? null : statementAfterProperty(start, top);
+    if (!after) return start;
+    start = after;
+  }
+  start = rewindLineContinuations(start, onHeader, read);
+  if (!start) return null;
+  if (start.name === "LuauPropertyDefinition") {
+    const after = statementAfterProperty(start, top);
+    if (!after) return start;
+    start = after;
+  }
+  if (!isDefineStatementStart(start, lineCounter(start, read))) return null;
+  return readsDefineStatement(start, read) ? start : null;
+}
+
+function lineCounter(from: SyntaxNodeLike, read: (from: number, to: number) => string): (pos: number) => number {
+  return (pos) => (pos <= from.from ? 0 : read(from.from, pos).split("\n").length - 1);
+}
+
+function lineFirst(node: SyntaxNodeLike): SyntaxNodeLike {
+  let first = node;
+  for (let prev = node.prevSibling; prev && prev.name !== "Newline"; prev = prev.prevSibling) first = prev;
+  while (first !== node && TRIVIA_BEFORE_STATEMENT.has(first.name)) first = first.nextSibling!;
+  return first;
+}
+
+function lineLast(node: SyntaxNode): SyntaxNode {
+  let last = node;
+  for (let next: SyntaxNode | null = node; next && next.name !== "Newline"; next = next.nextSibling) last = next;
+  return last;
+}
+
+export interface DefineTypeNameOccurrence {
+  from: number;
+  to: number;
+  name: string;
+}
+
+export interface DefineTypeNameWalkStats {
+  nodes: number;
+  ranges: [number, number][];
+}
+
+let tracking = false;
+const stats: DefineTypeNameWalkStats = { nodes: 0, ranges: [] };
+
+export function defineTypeNameWalkStats(): DefineTypeNameWalkStats {
+  return { nodes: stats.nodes, ranges: stats.ranges.map((r) => [...r]) };
+}
+
+export function resetDefineTypeNameWalkStats(): void {
+  tracking = true;
+  stats.nodes = 0;
+  stats.ranges = [];
+}
+
+export function collectDefineTypeNameOccurrences(
+  tree: Tree,
+  read: (from: number, to: number) => string,
+  from: number = 0,
+  to: number = tree.length,
+): DefineTypeNameOccurrence[] {
+  const occurrences: DefineTypeNameOccurrence[] = [];
+  if (tracking) {
+    stats.ranges.push([from, to]);
+  }
+  tree.iterate({
+    from,
+    to,
+    enter: (nodeRef) => {
+      if (tracking) {
+        stats.nodes += 1;
+      }
+      if (
+        nodeRef.name === "LuauDefineKindName" ||
+        nodeRef.name === "LuauNewKindName" ||
+        (nodeRef.name === "LuauNewClassName" &&
+          nodeRef.node.prevSibling?.name !== "LuauNewKindPrefix")
+      ) {
+        occurrences.push({
+          from: nodeRef.from,
+          to: nodeRef.to,
+          name: read(nodeRef.from, nodeRef.to).trim(),
+        });
+      }
+      return undefined;
+    },
+  });
+  return occurrences;
+}
+
+export function collectDefineTypeNames(
+  tree: Tree,
+  read: (from: number, to: number) => string,
+  from: number = 0,
+  to: number = tree.length,
+): Set<string> {
+  const set = new Set<string>();
+  for (const occurrence of collectDefineTypeNameOccurrences(
+    tree,
+    read,
+    from,
+    to,
+  )) {
+    set.add(occurrence.name);
+  }
+  return set;
+}
+
+const holdsEndKeyword = (node: SyntaxNodeLike): boolean =>
+  findFrom(node, (inner) => inner.name === "LuauEndKeyword") !== null;
+
+export function isDefineMethodCall(node: SyntaxNodeLike, lineOf: (pos: number) => number): boolean {
+  if (node.name !== "LuauMethodDefinition") return false;
+  const end = findChildByName(node, "LuauMethodDefinition_end");
+  if (end && holdsEndKeyword(end)) return false;
+  const content = findChildByName(node, "LuauMethodDefinition_content");
+  if (!content) return true;
+  const headerLine = lineOf(node.from);
+  const holdsLaterToken = (n: SyntaxNodeLike): boolean => {
+    if (!n.firstChild) return !isTrivia(n) && lineOf(n.from) > headerLine;
+    for (let child: SyntaxNodeLike | null = n.firstChild; child; child = child.nextSibling) {
+      if (holdsLaterToken(child)) return true;
+    }
+    return false;
+  };
+  for (let child = content.firstChild; child; child = child.nextSibling) {
+    if (!HEADER_PARTS.has(child.name) && holdsLaterToken(child)) return false;
+  }
+  return true;
+}
+
+const HEADER_PARTS: ReadonlySet<string> = new Set([
+  "LuauFunctionParameters",
+  "LuauFunctionReturnType",
+  "LuauFunctionReturnMissingType",
+]);

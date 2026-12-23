@@ -6,163 +6,67 @@ import {
 } from "../../../../spark-engine/src/game/modules/assets/types/AssetItem";
 import { type AssetsProgressParams } from "../../../../spark-engine/src/game/modules/assets/types/AssetsProgressParams";
 import { type LoadAssetsResult } from "../../../../spark-engine/src/game/modules/assets/types/LoadAssetsResult";
+import { type TrimmedLayer } from "../morph/layerTrim";
+import { type PictureFileTraits } from "../morph/pictureFileTraits";
+import {
+  type AssetCacheDeps,
+  type AssetCacheOptions,
+  type FontFaceLike,
+  type ImageTarget,
+  type LayerFile,
+  type ResidentPicture,
+  type WarmHandle,
+} from "./assetCacheTypes";
+import { fileOf, isLayer, PredictionList } from "./PredictionList";
 
-/**
- * The slice of `HTMLImageElement` a load needs, so tests can pass a fake and
- * this file stays runnable outside a DOM.
- */
-export interface ImageTarget {
-  src: string;
-  onload: ((this: any, ev: any) => any) | null;
-  onerror: ((this: any, ev: any) => any) | null;
-  naturalWidth?: number;
-  naturalHeight?: number;
-  decode?: () => Promise<void>;
-}
-
-/** The slice of `FontFace` a load needs. */
-export interface FontFaceLike {
-  family: string;
-  load?: () => Promise<unknown>;
-}
-
-export interface FontDescriptors {
-  weight?: string;
-  style?: string;
-  stretch?: string;
-  display?: string;
-  unicodeRange?: string;
-}
-
-/** An element the page keeps in its document with the image as a CSS
- *  background, for as long as the entry is resident. */
-export interface WarmHandle {
-  remove(): void;
-}
-
-/** Everything the cache reaches into the platform for, injectable so tests
- *  run without a browser and the real page passes the real APIs. A missing
- *  capability makes that kind resident without loading anything (jsdom has
- *  no fonts, no fetch, no audio). */
-export interface AssetCacheDeps {
-  createImage: () => ImageTarget;
-  /** Put the image in the document as a CSS background on a hidden element.
-   *  Chromium reuses a picture loaded that way for every later use of the
-   *  same url: a background, a `mask-image`, an `<img>`. A picture loaded
-   *  through an `Image` object alone is reused by backgrounds but not by
-   *  masks, and the renderer's shadow layers are masks, so an image warmed
-   *  without this is fetched again the moment it is displayed. Returns
-   *  nothing when there is nowhere to put the element yet. */
-  warmImage?: (src: string) => WarmHandle | undefined;
-  decodeAudio?: (params: LoadAudioPlayerParams) => Promise<AudioBuffer | null>;
-  fetchBytes?: (src: string) => Promise<{ bytes: ArrayBuffer; type: string }>;
-  createFontFace?: (
-    family: string,
-    source: ArrayBuffer,
-    descriptors: FontDescriptors,
-  ) => FontFaceLike;
-  fonts?: { add(face: FontFaceLike): unknown; delete(face: FontFaceLike): unknown };
-  createObjectURL?: (blob: Blob) => string;
-  revokeObjectURL?: (url: string) => void;
-  /** Wall-clock milliseconds, for the failed-item cool-down. */
-  now?: () => number;
-}
-
-export interface AssetCacheOptions {
-  /** Background requests (priority 1 and up) in flight at once, less the
-   *  express slots; and, separately, priority-0 loads in flight at once.
-   *  Assets are served by a service worker that reads OPFS (and, in the
-   *  cross-origin player, round-trips through the editor), so an unbounded
-   *  burst puts every asset behind every other one: warming 261 images at
-   *  project open still left the first portrait cold (#344). */
-  maxConcurrent?: number;
-  /** Slots held back from background requests and from the page's hints,
-   *  so a gate always has a slot neither can take; the express lane runs
-   *  beside the background lane, not inside it (see `canStart`). */
-  expressSlots?: number;
-  /** Bytes prediction may keep resident: the pool of entries that are neither
-   *  pinned nor displayed nor playing, evicted least recently used first once
-   *  it is exceeded. 0 = never evict. */
-  predictBytes?: number;
-  /** Bytes the `load:` pins may hold between them; a load pins in order
-   *  until it is reached and the rest stays resident but unpinned. 0 = no
-   *  cap. */
-  loadBytes?: number;
-  /** How long to wait for `img.decode()` before counting a loaded image
-   *  resident anyway. Decoding ahead is an optimization; some browsers never
-   *  settle the promise for an image that is not in the document. */
-  decodeTimeoutMs?: number;
-  /** How long a single load may stay in flight before it counts as a final
-   *  failure (no retry: a hang is not a 404). A fetch the service worker
-   *  never answers would otherwise hold its slot for the session. 0 = never;
-   *  a hung load then holds its slot until the page goes away, though a gate
-   *  stops pausing background loads as soon as its pin is released. */
-  loadTimeoutMs?: number;
-}
+export type * from "./assetCacheTypes";
 
 export const DEFAULT_DECODE_TIMEOUT_MS = 1500;
-/** Generous, because a cold service worker generating filtered SVGs for a
- *  whole scene has been seen to take over twenty seconds for one file, and
- *  a load that times out cannot be cancelled, only started over. */
 export const DEFAULT_LOAD_TIMEOUT_MS = 60_000;
 
 export const DEFAULT_MAX_CONCURRENT = 6;
 export const DEFAULT_EXPRESS_SLOTS = 2;
-/** How many times one item may fail before the cache stops retrying it. On a
- *  first visit the service worker may not be controlling the page yet, so an
- *  early load can 404 across the board; giving up at once would strand the
- *  whole project cold for the session, and never giving up would keep a
- *  missing file in the queue for ever. */
 export const MAX_LOAD_ATTEMPTS = 3;
-/** How long an item that used up its attempts stays failed before a new
- *  request for it gets a fresh set. A first visit can 404 the whole project
- *  faster than the service worker (or the dev server's fallback mirror) comes
- *  up; the file has not changed, so nothing would otherwise ever retry it. */
 export const FAILED_RETRY_COOLDOWN_MS = 5000;
 
 const KIB = 1024;
 const MIB = 1024 * KIB;
-/** Below this an image's pixel estimate is not worth trusting. */
 const MIN_IMAGE_BYTES = 256 * KIB;
-/** What a resident SVG costs: its parsed document. The browser keeps no
- *  bitmap for it (it rasterizes at paint, for the displayed size only), and
- *  its intrinsic size is whatever its viewBox says, so the pixel formula is
- *  meaningless for it. A 100 KB portrait parses to about this much. */
 const SVG_BYTES = 1 * MIB;
 
 type EntryState = "queued" | "loading" | "resident" | "failed";
 
+const audioSourceOf = (item: AssetItem): string | undefined =>
+  item.kind === "audio" ? item.params.src : undefined;
+
 interface Entry {
   key: string;
   item: AssetItem;
-  /** The file behind the item: its src without query, so every variant of one
-   *  file can be found when the file changes. */
   file: string;
   state: EntryState;
   priority: AssetPriority;
   pins: Set<string>;
-  /** The pins among `pins` that a priority-0 request put there, whatever
-   *  they are called: the gates someone is waiting on. A hint carries no
-   *  pin, and an explicit load's set is requested at priority 1, so its
-   *  `load:` pin never lands here. */
   gatePins: Set<string>;
   bytes: number;
   lastUsed: number;
+  wantedAt: number;
   attempts: number;
-  /** When the entry used up its attempts; a request after the cool-down
-   *  starts it over. */
   failedAt: number;
-  /** Set when the entry was removed while loading, so its completion is
-   *  ignored rather than resurrecting it. */
+  givenUp: boolean;
+  predicted: boolean;
+  express: boolean;
+  noticed: boolean;
+  slot?: "gate" | "background";
   stale: boolean;
   image?: ImageTarget;
-  /** The hidden element holding the image as a CSS background while the
-   *  entry is resident (see {@link AssetCacheDeps.warmImage}). */
   warm?: WarmHandle;
   font?: FontFaceLike;
   audio?: AudioBuffer;
   videoUrl?: string;
   waiters: Array<() => void>;
+  traits?: PictureFileTraits;
+  trimmed?: TrimmedLayer;
+  inspecting?: Promise<void>;
 }
 
 interface Tracked {
@@ -170,26 +74,16 @@ interface Tracked {
   keys: string[];
 }
 
-
-const fileOf = (item: AssetItem): string => {
-  const src = item.kind === "audio" ? (item.params.src ?? "") : item.src;
-  return src.split("?")[0] ?? "";
-};
-
 const isSvg = (item: AssetItem): boolean =>
   item.kind === "image" &&
   (/\.svg(\?|$)/i.test(item.src) || item.src.includes("attributes="));
 
-/**
- * What the page keeps resident and how much of it (docs/engine/asset-preloading-spec.md).
- *
- * Keyed by `assetItemKey`. Every request settles: an item either becomes
- * resident (decoded, or its face added, or its bytes held) or fails after its
- * retries, and the requester hears either way. Pinned entries never evict and
- * never count against prediction: the pool of unpinned entries, less what the
- * page reports as displayed or playing, goes least-recently-used first once
- * `predictBytes` is exceeded. The `load:` pins share `loadBytes` between them.
- */
+const isFilteredSvg = (item: AssetItem): boolean =>
+  item.kind === "image" && item.src.includes("attributes=");
+
+const isPredictedFilter = (entry: Entry): boolean =>
+  entry.priority >= 2 && isFilteredSvg(entry.item);
+
 export class AssetCache {
   protected _entries = new Map<string, Entry>();
 
@@ -199,16 +93,13 @@ export class AssetCache {
 
   protected _inFlightBackground = 0;
 
-  /** Priority-0 loads in flight, capped at `maxConcurrent` on their own. */
   protected _inFlightGate = 0;
 
-  /** Every entry in flight, so a pinned priority-0 load can be told apart
-   *  from an unpinned one without walking the whole map. */
   protected _loading = new Set<Entry>();
 
-  /** What the last {@link hint} asked for, so the next one can demote what
-   *  is still queued. */
   protected _hinted: Entry[] = [];
+
+  protected _prediction = new PredictionList();
 
   protected _pumping = false;
 
@@ -224,14 +115,17 @@ export class AssetCache {
 
   protected _loadBytes: number;
 
+  protected _trimLayers: boolean;
+
+  protected _whole = new Set<string>();
+
   protected _decodeTimeoutMs: number;
 
   protected _loadTimeoutMs: number;
 
   protected _derivedPins: () => Iterable<string> = () => [];
+  protected _handedOffPins?: () => Iterable<string>;
 
-  /** Every request made under a pin that has not been released, so progress
-   *  for the pin covers all of them, not the latest alone. */
   protected _tracked = new Map<string, Tracked[]>();
 
   protected _progressListeners = new Set<(p: AssetsProgressParams) => void>();
@@ -240,8 +134,6 @@ export class AssetCache {
     protected _deps: AssetCacheDeps,
     options: AssetCacheOptions = {},
   ) {
-    // A cap of 0 (or NaN, from a `??`-defaulted config) would leave the pump
-    // unable to start anything and the queue growing silently for ever.
     this._maxConcurrent = Math.max(
       1,
       Math.floor(options.maxConcurrent ?? DEFAULT_MAX_CONCURRENT) || 1,
@@ -252,6 +144,7 @@ export class AssetCache {
     );
     this._predictBytes = Math.max(0, options.predictBytes ?? 0);
     this._loadBytes = Math.max(0, options.loadBytes ?? 0);
+    this._trimLayers = options.trimLayers ?? true;
     this._decodeTimeoutMs = Math.max(
       0,
       options.decodeTimeoutMs ?? DEFAULT_DECODE_TIMEOUT_MS,
@@ -266,8 +159,26 @@ export class AssetCache {
     return this._predictBytes;
   }
 
+  get predictionRoom(): number {
+    if (this._predictBytes <= 0) {
+      return Infinity;
+    }
+    const derived = new Set(this._derivedPins());
+    let held = 0;
+    for (const e of this._entries.values()) {
+      if (e.state === "resident" && e.pins.size === 0 && !derived.has(e.key)) {
+        held += e.bytes;
+      }
+    }
+    return Math.max(0, this._predictBytes - held);
+  }
+
   get loadBytes() {
     return this._loadBytes;
+  }
+
+  get trimLayers() {
+    return this._trimLayers;
   }
 
   protected now(): number {
@@ -306,13 +217,23 @@ export class AssetCache {
     return n;
   }
 
-  configure(options: { predictBytes?: number; loadBytes?: number }): void {
+  configure(options: { predictBytes?: number; loadBytes?: number; trimLayers?: boolean }): void {
+    if (options.trimLayers != null && options.trimLayers !== this._trimLayers) {
+      this._trimLayers = options.trimLayers;
+      this._prediction.forgetDroppedBytes();
+      if (!this._trimLayers) {
+        for (const entry of this._entries.values()) {
+          this.untrim(entry);
+        }
+      }
+    }
     if (options.loadBytes != null && Number.isFinite(options.loadBytes)) {
       this._loadBytes = Math.max(0, options.loadBytes);
     }
     if (options.predictBytes != null && Number.isFinite(options.predictBytes)) {
       this._predictBytes = Math.max(0, options.predictBytes);
-      this.maybeEvict();
+      this.admitPredicted(this.maybeEvict());
+      this.pump();
     }
   }
 
@@ -320,15 +241,44 @@ export class AssetCache {
     decode: ((params: LoadAudioPlayerParams) => Promise<AudioBuffer | null>) | undefined,
   ): void {
     this._deps = { ...this._deps, decodeAudio: decode };
+    for (const e of this._entries.values()) {
+      if (e.state === "resident" && this.undecoded(e)) {
+        this.requeue(e);
+      }
+    }
+    this.pump();
   }
 
-  /** Keys the page itself keeps alive: what is displayed or playing. */
-  /** Withdraw a provider, but only the one given: a newer application may
-   *  already have installed its own. */
-  clearDerivedPins(provider: () => Iterable<string>): void {
+  protected undecoded(entry: Entry): boolean {
+    return (
+      entry.item.kind === "audio" && !entry.audio && !!this._deps.decodeAudio
+    );
+  }
+
+  protected requeue(entry: Entry): void {
+    entry.state = "queued";
+    this._queues[entry.priority]!.push(entry);
+    if (entry.gatePins.size > 0) {
+      this.promoteInLane(entry);
+    }
+    this.demoteUnawaited(entry);
+    this.discardUnwanted(entry);
+  }
+
+  handOffDerivedPins(provider: () => Iterable<string>): void {
     if (this._derivedPins === provider) {
+      const shown = [...provider()];
+      const handedOff = () => shown;
+      this._handedOffPins = handedOff;
+      this._derivedPins = handedOff;
+    }
+  }
+
+  releaseHandedOffPins(): void {
+    if (this._handedOffPins && this._derivedPins === this._handedOffPins) {
       this._derivedPins = () => [];
     }
+    this._handedOffPins = undefined;
   }
 
   clearAudioDecoder(
@@ -341,6 +291,7 @@ export class AssetCache {
 
   setDerivedPins(provider: () => Iterable<string>): void {
     this._derivedPins = provider;
+    this._handedOffPins = undefined;
   }
 
   onProgress(listener: (p: AssetsProgressParams) => void): () => void {
@@ -350,8 +301,49 @@ export class AssetCache {
     };
   }
 
+  picture(src: string): ResidentPicture | undefined {
+    const e = this._entries.get(src);
+    const image = e?.state === "resident" ? e.image : undefined;
+    const width = image?.naturalWidth ?? 0;
+    const height = image?.naturalHeight ?? 0;
+    if (!image || !e?.traits || !(width > 0 && height > 0)) {
+      return undefined;
+    }
+    const trimmed = e.trimmed;
+    if (trimmed && trimmed.width === width && trimmed.height === height) {
+      return { ...e.traits, image: trimmed.image, width, height, box: trimmed.box };
+    }
+    return { ...e.traits, image, width, height };
+  }
+
   isResident(key: string): boolean {
     return this._entries.get(key)?.state === "resident";
+  }
+
+  hasResidentFonts(): boolean {
+    for (const entry of this._entries.values()) {
+      if (entry.state === "resident" && entry.item.kind === "font") {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  residentFontKeysFor(families: ReadonlySet<string>): string[] {
+    if (families.size === 0) {
+      return [];
+    }
+    const keys: string[] = [];
+    for (const entry of this._entries.values()) {
+      if (
+        entry.state === "resident" &&
+        entry.item.kind === "font" &&
+        families.has(entry.item.family)
+      ) {
+        keys.push(entry.key);
+      }
+    }
+    return keys;
   }
 
   has(key: string): boolean {
@@ -366,9 +358,22 @@ export class AssetCache {
     return [...(this._entries.get(key)?.pins ?? [])];
   }
 
-  getAudio(key: string): AudioBuffer | undefined {
+  getAudio(key: string, src?: string): AudioBuffer | undefined {
     const e = this._entries.get(key);
+    if (src !== undefined && e && audioSourceOf(e.item) !== src) {
+      return undefined;
+    }
     return e?.state === "resident" ? e.audio : undefined;
+  }
+
+  whenLoaded(key: string): Promise<void> {
+    const e = this._entries.get(key);
+    if (e?.state !== "queued" && e?.state !== "loading") {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      e.waiters.push(resolve);
+    });
   }
 
   getVideoUrl(src: string): string | undefined {
@@ -376,7 +381,6 @@ export class AssetCache {
     return e?.state === "resident" ? e.videoUrl : undefined;
   }
 
-  /** Mark a key as used now, so eviction passes it over this round. */
   touch(key: string): void {
     const e = this._entries.get(key);
     if (e) {
@@ -384,20 +388,10 @@ export class AssetCache {
     }
   }
 
-  /** Start a new round: what was touched before it becomes evictable. Called
-   *  by every request and prefetch, so rounds advance with the story rather
-   *  than with a clock (a preview has no running clock). */
   tick(): void {
     this._tick++;
   }
 
-  /**
-   * Make items resident under `pin`, in order, and settle once every one has
-   * loaded or failed. A `load:` pin keeps its loaded items in order while the
-   * bytes held by every `load:` pin stay under `pinBudget` (default: the
-   * configured load cap; 0 = no limit); the rest stay resident but unpinned.
-   * A gate pin is never capped unless the request carries its own budget.
-   */
   request(
     items: AssetItem[],
     priority: AssetPriority,
@@ -406,24 +400,30 @@ export class AssetCache {
   ): Promise<LoadAssetsResult> {
     this.tick();
     const entries: Entry[] = [];
+    const unawaited: string[] = [];
     const seen = new Set<string>();
     for (const item of items) {
-      const entry = this.ensure(item, priority);
+      const entry = this.want(item, priority);
       if (!entry || seen.has(entry.key)) {
         continue;
       }
       seen.add(entry.key);
       entry.pins.add(pin);
+      if (
+        priority === 0 &&
+        entry.state !== "resident" &&
+        this.hasGivenUp(entry.key)
+      ) {
+        unawaited.push(entry.key);
+        continue;
+      }
       if (priority === 0) {
         entry.gatePins.add(pin);
-        // A picture a prefetch already had in flight is a gate's now: its
-        // priority goes to the express lane too, so a retry after a failed
-        // attempt re-enters the lane instead of the queue it was prefetched
-        // in, which yields to every gate. The in-flight accounting keeps
-        // the lane the load started in.
         if (entry.state === "loading") {
           entry.priority = 0;
         }
+        this.promoteInLane(entry);
+      } else if (entry.priority === 1) {
         this.promoteInLane(entry);
       }
       entries.push(entry);
@@ -441,14 +441,12 @@ export class AssetCache {
           : Number.POSITIVE_INFINITY;
     const settle = (): LoadAssetsResult => {
       const loaded: string[] = [];
-      const failed: string[] = [];
+      const failed: string[] = [...unawaited];
       const pinned: string[] = [];
       let pinnedBytes = isLoadPin
         ? this.loadPinnedBytesExcept(pin)
         : this.pinnedBytesExcept(pin);
       for (const e of entries) {
-        // An entry removed while the request ran (its file changed, a drop
-        // took it) is gone whatever its last state says.
         const held = this._entries.get(e.key) === e;
         if (held && e.state === "resident") {
           loaded.push(e.key);
@@ -471,66 +469,170 @@ export class AssetCache {
     const pending = entries.filter(
       (e) => e.state !== "resident" && e.state !== "failed",
     );
-    if (pending.length === 0) {
+    const inspecting = entries.flatMap((e) =>
+      e.state === "resident" && e.inspecting && !e.givenUp ? [this.bounded(e.inspecting)] : [],
+    );
+    if (pending.length === 0 && inspecting.length === 0) {
+      this.pump();
       return Promise.resolve(settle());
     }
     return new Promise((resolve) => {
-      let remaining = pending.length;
+      let remaining = pending.length + inspecting.length;
+      const done = () => {
+        remaining--;
+        this.emitProgress(pin);
+        if (remaining === 0) {
+          resolve(settle());
+        }
+      };
       for (const e of pending) {
         e.waiters.push(() => {
-          remaining--;
-          this.emitProgress(pin);
-          if (remaining === 0) {
-            resolve(settle());
+          if (e.inspecting) {
+            void this.bounded(e.inspecting).then(done);
+          } else {
+            done();
           }
         });
+      }
+      for (const inspection of inspecting) {
+        void inspection.then(done);
       }
       this.pump();
     });
   }
 
-  /** Load items in the background, unpinned. */
   prefetch(items: AssetItem[], priority: AssetPriority): void {
     this.tick();
     for (const item of items) {
-      this.ensure(item, priority);
+      const entry = this.want(item, priority);
+      if (entry) {
+        entry.noticed = true;
+      }
     }
     this.pump();
   }
 
-  /**
-   * The page's guess at what the next gate will ask for (the beats under
-   * the editor's cursor): loaded in the express lane, unpinned, and replaced
-   * by the next guess. Whatever an earlier guess left queued goes back to
-   * the window's priority, so a cursor moving faster than the loads does not
-   * pile every beat it passed in front of the beat it stops on. A hint never
-   * pauses background loads; only a pinned request does (see `canStart`).
-   */
-  hint(items: AssetItem[]): void {
+  predict(
+    items: AssetItem[],
+    priority: 1 | 2 | 3,
+    replace: boolean,
+    lines?: readonly number[],
+    more = false,
+  ): void {
     this.tick();
-    for (const e of this._hinted) {
-      if (
-        e.state === "queued" &&
-        e.priority === 0 &&
-        e.gatePins.size === 0 &&
-        this._entries.get(e.key) === e
-      ) {
+    const completes = this._prediction.incomplete && !more;
+    this._prediction.add(items, priority, replace, lines, more);
+    const passed = replace
+      ? [...this._entries.values()].filter((e) => e.predicted)
+      : [];
+    for (const e of passed) {
+      e.predicted = false;
+      e.express = false;
+    }
+    this.admitPredicted(completes ? this.maybeEvict() : undefined);
+    for (const e of passed) {
+      if (e.state === "queued" && e.priority === 1 && !e.express && e.pins.size === 0) {
         this.demote(e);
+      } else {
+        this.discardUnwanted(e);
       }
     }
+    this.pump();
+  }
+
+  protected admitPredicted(derived?: ReadonlySet<string>): void {
+    const without = this.predictedWithoutRoom(derived);
+    for (const { key, item, priority } of this._prediction.items) {
+      const held = this._entries.get(key);
+      const withheld = without.has(key) && (!held || held.state === "queued");
+      if (withheld && held?.predicted) {
+        held.predicted = false;
+        held.express = false;
+        this.discardUnwanted(held);
+      }
+      const listedAsLayer = isLayer(item) && held && !isLayer(held.item);
+      if (withheld || (held?.predicted && !listedAsLayer)) {
+        continue;
+      }
+      const entry = this.ensure(item, priority);
+      if (!entry) {
+        continue;
+      }
+      entry.predicted = true;
+      entry.express = priority === 1;
+      if (entry.state === "queued" && entry.priority >= 2) {
+        this.dequeue(entry);
+        const lane = this._queues[entry.priority]!;
+        const end = lane.findIndex((e) => !e.predicted);
+        lane.splice(end < 0 ? lane.length : end, 0, entry);
+      }
+    }
+  }
+
+  protected predictedWithoutRoom(derived?: ReadonlySet<string>): Set<string> {
+    const withoutRoom = (shown?: ReadonlySet<string>) =>
+      this._prediction.withoutRoom(this._predictBytes, (key) => {
+        const entry = this._entries.get(key);
+        return entry && {
+          bytes: entry.state === "resident" ? entry.bytes : undefined,
+          pinned: entry.pins.size > 0,
+          shown: shown?.has(key) === true,
+        };
+      });
+    const without = withoutRoom(derived);
+    return derived || without.size === 0 ? without : withoutRoom(new Set(this._derivedPins()));
+  }
+
+  hint(items: AssetItem[]): void {
+    this.tick();
+    const passed = this._hinted;
     this._hinted = [];
     for (const item of items) {
-      const entry = this.ensure(item, 0);
-      if (entry) {
+      const entry = this.want(item, 0);
+      if (entry && !entry.givenUp) {
         this._hinted.push(entry);
       }
     }
+    for (const e of passed) {
+      this.demoteUnawaited(e);
+    }
     this.pump();
   }
 
-  /** Let go of pins; with `drop`, evict at once whatever they leave unpinned
-   *  unless the page still displays or plays it. A queued item left unpinned
-   *  by a drop is cancelled rather than loaded for nothing. */
+  giveUp(pin: string): void {
+    for (const e of this._entries.values()) {
+      if (
+        !e.gatePins.has(pin) ||
+        e.state === "failed" ||
+        (e.state === "resident" && !e.inspecting)
+      ) {
+        continue;
+      }
+      e.givenUp = true;
+      e.gatePins.delete(pin);
+      if (e.gatePins.size > 0) {
+        continue;
+      }
+      if (e.state === "queued") {
+        this.dequeue(e);
+        e.priority = 2;
+        this._queues[2]!.push(e);
+      } else if (e.state === "loading") {
+        e.priority = 2;
+        this.freeSlot(e);
+      }
+    }
+    this.pump();
+  }
+
+  hasGivenUp(key: string): boolean {
+    const e = this._entries.get(key);
+    if (e?.state === "resident") {
+      return e.givenUp && !!e.inspecting;
+    }
+    return !!e && (e.givenUp || e.state === "failed");
+  }
+
   release(pins: string[], drop: boolean): void {
     const set = new Set(pins);
     for (const pin of pins) {
@@ -545,22 +647,19 @@ export class AssetCache {
         }
         e.gatePins.delete(pin);
       }
-      if (
-        touched &&
-        !drop &&
-        e.state === "queued" &&
-        e.priority === 0 &&
-        e.gatePins.size === 0 &&
-        !this._hinted.includes(e)
-      ) {
-        // A gate nobody waits on any more is just a prefetch: out of the
-        // express lane, or every abandoned scrub's pictures would sit ahead
-        // of the beat the cursor is on now.
-        this.demote(e);
+      if (touched && !drop) {
+        this.demoteUnawaited(e);
       }
-      if (!touched || !drop || e.pins.size > 0 || derived!.has(e.key)) {
+      if (
+        !touched ||
+        !drop ||
+        e.pins.size > 0 ||
+        derived!.has(e.key) ||
+        (e.givenUp && e.state !== "resident")
+      ) {
         continue;
       }
+      this._prediction.forget(e.key);
       if (e.state === "queued") {
         this.dequeue(e);
         this.remove(e);
@@ -568,8 +667,6 @@ export class AssetCache {
           w();
         }
       } else if (e.state === "loading") {
-        // Whatever arrives belongs to nobody: `remove` marks it stale and
-        // the load's completion discards it.
         this.remove(e);
         for (const w of e.waiters.splice(0)) {
           w();
@@ -578,30 +675,25 @@ export class AssetCache {
         this.remove(e);
       }
     }
-    // A released gate stops pausing the background queue, whether or not
-    // its loads have settled.
     this.pump();
   }
 
-  /** Forget every failure record, so the next request tries again at once.
-   *  An application's teardown calls this: a failure caused by the teardown
-   *  itself must not blacklist the next session's first requests. */
   clearFailures(): void {
     for (const e of [...this._entries.values()]) {
       if (e.state === "failed") {
+        this._prediction.forget(e.key);
         this.remove(e);
       }
     }
   }
 
-  /** Forget every entry of one file (every variant url of an image, the
-   *  audio that plays it), including any failure record: the file changed,
-   *  so the old bytes say nothing about the new ones. */
   evictFile(src: string | null | undefined): void {
     if (!src) {
       return;
     }
-    const file = src.split("?")[0];
+    const file = src.split("?")[0]!;
+    this._prediction.forgetFile(file);
+    const shown = new Set(this._derivedPins());
     for (const e of [...this._entries.values()]) {
       if (e.file !== file) {
         continue;
@@ -609,12 +701,14 @@ export class AssetCache {
       if (e.state === "queued") {
         this.dequeue(e);
       }
+      if (shown.has(e.key)) {
+        e.trimmed = undefined;
+      }
       this.remove(e);
       for (const w of e.waiters.splice(0)) {
         w();
       }
     }
-    // A gate the change forgot stops pausing the queue.
     this.pump();
   }
 
@@ -658,14 +752,13 @@ export class AssetCache {
     };
   }
 
-  /** Release what the platform holds for every entry. */
   dispose(): void {
+    this._prediction.clear();
     for (const e of [...this._entries.values()]) {
       if (e.state === "queued") {
         this.dequeue(e);
       }
       this.remove(e);
-      // A request still waiting settles as failed rather than never.
       for (const w of e.waiters.splice(0)) {
         w();
       }
@@ -673,31 +766,55 @@ export class AssetCache {
     this._tracked.clear();
   }
 
-  // ---------------------------------------------------------------------------
+  protected want(item: AssetItem, priority: AssetPriority): Entry | null {
+    const entry = this.ensure(item, priority);
+    if (entry) {
+      entry.wantedAt = this._tick;
+    }
+    return entry;
+  }
 
   protected ensure(item: AssetItem, priority: AssetPriority): Entry | null {
     const key = assetItemKey(item);
     if (!key || (item.kind !== "audio" && item.src.startsWith("data:"))) {
-      // Nothing to fetch, and nothing worth holding a second decoded copy of.
       return null;
     }
     let entry = this._entries.get(key);
+    if (entry && audioSourceOf(entry.item) !== audioSourceOf(item)) {
+      if (entry.state === "queued") {
+        this.dequeue(entry);
+      }
+      this.remove(entry);
+      this._prediction.replaceSource(key, item);
+      for (const w of entry.waiters.splice(0)) {
+        w();
+      }
+      entry = undefined;
+    }
     if (entry) {
       entry.lastUsed = this._tick;
-      if (entry.state === "queued" && priority < entry.priority) {
-        // Asked for sooner than it was queued: move it up.
-        this.dequeue(entry);
-        entry.priority = priority;
-        this._queues[priority]!.push(entry);
-      } else if (
+      if (item.kind === "image" && item.layer && entry.item.kind === "image" && !entry.item.layer) {
+        entry.item = item;
+      }
+      if (entry.state === "resident") {
+        this.promote(entry);
+      }
+      const retry =
         entry.state === "failed" &&
-        this.now() - entry.failedAt >= FAILED_RETRY_COOLDOWN_MS
-      ) {
-        // Long enough ago that whatever was wrong may have been fixed.
+        this.now() - entry.failedAt >= FAILED_RETRY_COOLDOWN_MS;
+      if (retry) {
+        entry.givenUp = true;
+      }
+      const lane = entry.givenUp && priority === 0 ? 2 : priority;
+      if (entry.state === "queued" && lane < entry.priority) {
+        this.dequeue(entry);
+        entry.priority = lane;
+        this._queues[lane]!.push(entry);
+      } else if (retry) {
         entry.state = "queued";
         entry.attempts = 0;
-        entry.priority = priority;
-        this._queues[priority]!.push(entry);
+        entry.priority = lane;
+        this._queues[lane]!.push(entry);
       }
       return entry;
     }
@@ -711,8 +828,13 @@ export class AssetCache {
       gatePins: new Set(),
       bytes: 0,
       lastUsed: this._tick,
+      wantedAt: 0,
       attempts: 0,
       failedAt: 0,
+      givenUp: false,
+      predicted: false,
+      express: false,
+      noticed: false,
       stale: false,
       waiters: [],
     };
@@ -732,18 +854,12 @@ export class AssetCache {
   protected remove(entry: Entry): void {
     if (entry.state === "loading") {
       entry.stale = true;
-      // Nobody waits on a removed entry: its request settles through the
-      // waiters the caller fires, so it must not keep pausing the queue
-      // (its slot stays taken until the load ends, which cannot be helped).
       this._loading.delete(entry);
       entry.gatePins.clear();
-      // The picture may still arrive, but nothing wants it held in the
-      // document any more; the load's completion discards the rest.
       if (entry.warm) {
         try {
           entry.warm.remove();
         } catch {
-          // Already gone from the document.
         }
         entry.warm = undefined;
       }
@@ -760,7 +876,6 @@ export class AssetCache {
       try {
         this._deps.fonts?.delete(entry.font);
       } catch {
-        // A face the platform no longer knows is already gone.
       }
     }
     if (entry.videoUrl) {
@@ -770,10 +885,11 @@ export class AssetCache {
       try {
         entry.warm.remove();
       } catch {
-        // An element already gone from the document is what was wanted.
       }
     }
+    this.closeTrimmed(entry);
     entry.image = undefined;
+    entry.traits = undefined;
     entry.warm = undefined;
     entry.font = undefined;
     entry.audio = undefined;
@@ -794,12 +910,9 @@ export class AssetCache {
     return total;
   }
 
-  /** Bytes held by every `load:` pin other than `pin`: what the load cap
-   *  has already been spent on. */
   protected loadPinnedBytesExcept(pin: string): number {
     let total = 0;
     for (const e of this._entries.values()) {
-      // What this request itself covers is counted by its settle, once.
       if (e.state !== "resident" || e.pins.has(pin)) {
         continue;
       }
@@ -838,13 +951,6 @@ export class AssetCache {
     }
   }
 
-  /** Whether a request someone is waiting on is queued or loading: an entry
-   *  carrying a gate pin, whatever priority its load started at (a picture a
-   *  prefetch had already put in flight counts from the moment a gate pins
-   *  it). A hint never counts, a `load:` pin never counts, and a gate stops
-   *  counting the moment its pins are released, whether or not its loads
-   *  have settled: the engine's own timeouts bound its wait, and the page
-   *  must not keep waiting on its behalf. */
   protected gatePending(): boolean {
     for (const e of this._queues[0]!) {
       if (e.gatePins.size > 0) {
@@ -859,30 +965,92 @@ export class AssetCache {
     return false;
   }
 
-  /** Take a queued express-lane entry that no gate waits on out of the lane:
-   *  to priority 1 while a pin still waits on it, else to the window's
-   *  priority. A pin that is not a gate pin came from a priority-1 request,
-   *  which is an explicit load's set, so 1 is the priority that request asked
-   *  for. */
-  protected demote(entry: Entry): void {
-    this.dequeue(entry);
-    entry.priority = entry.pins.size > 0 ? 1 : 2;
-    this._queues[entry.priority]!.push(entry);
+  protected predictedFilterHeld(): boolean {
+    return (
+      [...this._loading].some((e) => isPredictedFilter(e) && !e.givenUp) ||
+      this._hinted.some(
+        (e) =>
+          this._entries.get(e.key) === e &&
+          !e.givenUp &&
+          (e.state === "queued" || e.state === "loading"),
+      )
+    );
   }
 
-  /** Put a queued gate ahead of the hints in the express lane: a gate is
-   *  waited on, a hint is a guess, and the lane is served in order. */
-  protected promoteInLane(entry: Entry): void {
-    if (entry.state !== "queued" || entry.priority !== 0) {
+  protected filtersFull(): boolean {
+    let filters = 0;
+    for (const e of this._loading) {
+      if (isFilteredSvg(e.item) && !e.givenUp) {
+        filters++;
+      }
+    }
+    return filters >= this._maxConcurrent;
+  }
+
+  protected expressFiltersHeld(): boolean {
+    return this.filtersFull() || this._queues[0]!.some((e) => isFilteredSvg(e.item));
+  }
+
+  protected discardUnwanted(entry: Entry): void {
+    if (
+      entry.state !== "queued" ||
+      entry.pins.size > 0 ||
+      entry.predicted ||
+      entry.noticed ||
+      entry.givenUp ||
+      this._hinted.includes(entry) ||
+      this._entries.get(entry.key) !== entry
+    ) {
       return;
     }
-    const lane = this._queues[0]!;
+    this.dequeue(entry);
+    this.remove(entry);
+    for (const w of entry.waiters.splice(0)) {
+      w();
+    }
+  }
+
+  protected demoteUnawaited(entry: Entry): void {
+    if (
+      entry.priority !== 0 ||
+      entry.gatePins.size > 0 ||
+      this._hinted.includes(entry) ||
+      this._entries.get(entry.key) !== entry
+    ) {
+      return;
+    }
+    if (entry.state === "queued") {
+      this.demote(entry);
+    } else if (entry.state === "loading") {
+      entry.priority = this.restingPriority(entry);
+      this.freeSlot(entry);
+    }
+  }
+
+  protected demote(entry: Entry): void {
+    this.dequeue(entry);
+    entry.priority = this.restingPriority(entry);
+    this._queues[entry.priority]!.push(entry);
+    this.discardUnwanted(entry);
+  }
+
+  protected restingPriority(entry: Entry): 1 | 2 {
+    return entry.pins.size > 0 || entry.express ? 1 : 2;
+  }
+
+  protected promoteInLane(entry: Entry): void {
+    if (entry.state !== "queued" || entry.priority > 1) {
+      return;
+    }
+    const lane = this._queues[entry.priority]!;
     const from = lane.indexOf(entry);
     if (from < 0) {
       return;
     }
+    const pinned = (e: Entry) =>
+      entry.priority === 0 ? e.gatePins.size > 0 : e.pins.size > 0;
     let to = 0;
-    while (to < from && lane[to]!.gatePins.size > 0) {
+    while (to < from && pinned(lane[to]!)) {
       to++;
     }
     if (to < from) {
@@ -891,22 +1059,11 @@ export class AssetCache {
     }
   }
 
-  /**
-   * Whether `entry` may start now. The express lane (priority 0) runs
-   * beside the background lane rather than inside it, since a background
-   * load in flight cannot be cancelled and a gate held behind one holds a
-   * reader: up to `maxConcurrent` gate loads, and, for the page's hints, up
-   * to that less the express slots, so a gate always has a slot a hint
-   * cannot take. Background loads (priority 1 and up) get `maxConcurrent`
-   * less the express slots, whatever the express lane holds; prefetches
-   * (priority 2 and up) yield entirely while a gate is pending, because
-   * every load in flight shares the service worker's time with it (a
-   * filtered SVG is a filter pass in the worker before it is bytes) and
-   * nobody waits on a prefetch. An explicit load's set (priority 1) is
-   * waited on too, behind the loading layout, so it keeps its slots.
-   */
   protected canStart(entry: Entry): boolean {
     const priority = entry.priority;
+    if (isFilteredSvg(entry.item) && this.filtersFull()) {
+      return false;
+    }
     if (priority === 0) {
       const lane =
         entry.gatePins.size > 0
@@ -917,13 +1074,31 @@ export class AssetCache {
     if (priority >= 2 && this.gatePending()) {
       return false;
     }
+    if (entry.express && isFilteredSvg(entry.item) && this.expressFiltersHeld()) {
+      return false;
+    }
+    if (isPredictedFilter(entry) && this.predictedFilterHeld()) {
+      return false;
+    }
     return this._inFlightBackground < this._maxConcurrent - this._expressSlots;
   }
 
+  protected nextToStart(queue: Entry[]): number {
+    const head = queue[0];
+    if (!head || this.canStart(head)) {
+      return head ? 0 : -1;
+    }
+    const held =
+      this.filtersFull() ||
+      (head.express
+        ? this.expressFiltersHeld()
+        : head.priority > 0 && this.predictedFilterHeld());
+    return held && isFilteredSvg(head.item)
+      ? queue.findIndex((e) => !isFilteredSvg(e.item) && this.canStart(e))
+      : -1;
+  }
+
   protected pump(): void {
-    // A load that settles synchronously (a fake in tests, a same-tick cache
-    // hit) calls back into pump from inside this loop; the guard keeps that
-    // from recursing, and the loop re-checks the slots anyway.
     if (this._pumping) {
       return;
     }
@@ -934,12 +1109,11 @@ export class AssetCache {
         started = false;
         for (let priority = 0; priority < this._queues.length; priority++) {
           const queue = this._queues[priority]!;
-          const head = queue[0];
-          if (!head || !this.canStart(head)) {
+          const next = this.nextToStart(queue);
+          if (next < 0) {
             continue;
           }
-          queue.shift();
-          this.start(head);
+          this.start(queue.splice(next, 1)[0]!);
           started = true;
           break;
         }
@@ -949,13 +1123,23 @@ export class AssetCache {
     }
   }
 
+  protected freeSlot(entry: Entry): void {
+    if (entry.slot === "background") {
+      this._inFlightBackground--;
+    } else if (entry.slot === "gate") {
+      this._inFlightGate--;
+    }
+    entry.slot = undefined;
+  }
+
   protected start(entry: Entry): void {
     entry.state = "loading";
     this._inFlight++;
-    const background = entry.priority > 0;
-    if (background) {
+    if (entry.priority > 0) {
+      entry.slot = "background";
       this._inFlightBackground++;
     } else {
+      entry.slot = "gate";
       this._inFlightGate++;
     }
     this._loading.add(entry);
@@ -972,39 +1156,32 @@ export class AssetCache {
       }
       this._loading.delete(entry);
       this._inFlight--;
-      if (background) {
-        this._inFlightBackground--;
-      } else {
-        this._inFlightGate--;
-      }
+      this.freeSlot(entry);
       if (entry.stale || this._entries.get(entry.key) !== entry) {
-        // Removed while loading (the file changed, or a drop): whatever came
-        // back belongs to nobody.
         this.releasePlatform(entry);
         this.pump();
         return;
       }
-      if (ok) {
+      if (ok && this.undecoded(entry)) {
+        this.requeue(entry);
+      } else if (ok) {
+        if (entry.item.kind === "image" && entry.item.layer && !isSvg(entry.item)) {
+          bytes = this.imageBytes(entry);
+        }
         entry.state = "resident";
+        entry.givenUp = false;
         entry.bytes = bytes;
         entry.lastUsed = this._tick;
         this._bytes += bytes;
+        this.promote(entry);
         for (const w of entry.waiters.splice(0)) {
           w();
         }
-        this.maybeEvict();
+        this.admitPredicted(this.maybeEvict());
       } else {
         entry.attempts++;
         this.releasePlatform(entry);
         if (entry.attempts < MAX_LOAD_ATTEMPTS) {
-          // Back of its own line, so the others get their turn first (a
-          // service worker that is coming up fails what it is asked first,
-          // so every picture gets a first attempt before any gets a second);
-          // a gate still goes ahead of the hints, since someone waits on it;
-          // and an express-lane entry that no gate waits on any more and
-          // that is not the current hint (a gate released while its load
-          // was in flight) leaves the lane, as the release rule would have
-          // sent it had it been queued.
           entry.state = "queued";
           if (
             entry.priority === 0 &&
@@ -1017,6 +1194,7 @@ export class AssetCache {
             if (entry.gatePins.size > 0) {
               this.promoteInLane(entry);
             }
+            this.discardUnwanted(entry);
           }
         } else {
           entry.state = "failed";
@@ -1034,11 +1212,6 @@ export class AssetCache {
         () => finish(false, 0),
       );
       if (this._loadTimeoutMs > 0) {
-        // A load that never settles is a final failure, not a retry (a hang
-        // is not a 404, and three of them would hold a slot for minutes):
-        // it gives up its slot, and the cool-down lets a later request try
-        // again. Cleared by `finish`, so a load that settles leaves nothing
-        // armed behind it.
         timer = setTimeout(() => {
           timer = undefined;
           if (!done) {
@@ -1048,13 +1221,10 @@ export class AssetCache {
         }, this._loadTimeoutMs);
       }
     } catch {
-      // Creating or arming the load threw. Release the slot, or the cap fills
-      // with phantoms and the pump never starts anything again.
       finish(false, 0);
     }
   }
 
-  /** Resolves with the entry's byte estimate when resident, null on failure. */
   protected load(entry: Entry): Promise<number | null> {
     const item = entry.item;
     switch (item.kind) {
@@ -1069,14 +1239,6 @@ export class AssetCache {
     }
   }
 
-  /**
-   * Load an image the way the renderer will use it. The picture goes into
-   * the document as a CSS background on a hidden element, which is the one
-   * form of load Chromium reuses for a later background, mask or `<img>`
-   * with the same url; an `Image` object for the same url is the completion
-   * signal (it attaches to the fetch in flight and fires `load` when the
-   * shared resource is complete) and the source of the size estimate.
-   */
   protected loadImage(entry: Entry, src: string): Promise<number | null> {
     return new Promise((resolve) => {
       const target = this._deps.createImage();
@@ -1088,9 +1250,18 @@ export class AssetCache {
           if (isSvg(entry.item)) {
             return SVG_BYTES;
           }
-          const w = target.naturalWidth ?? 0;
-          const h = target.naturalHeight ?? 0;
-          return Math.max(MIN_IMAGE_BYTES, w * h * 4);
+          return this.imageBytes(entry);
+        };
+        const settle = () => {
+          const item = entry.item;
+          if (item.kind !== "image" || !item.layer || !this._deps.inspectImage) {
+            resolve(estimate());
+            return;
+          }
+          void this.inspect(entry).then((file) => {
+            this.adopt(entry, file);
+            resolve(estimate());
+          });
         };
         let decode: Promise<void> | undefined;
         try {
@@ -1099,10 +1270,6 @@ export class AssetCache {
           decode = undefined;
         }
         if (decode && typeof decode.then === "function") {
-          // Decoding ahead is an optimization, never a condition: a failure
-          // or a promise that never settles (some browsers, for an image not
-          // in the document) still leaves a loaded image the renderer can
-          // use; it just paints a moment later.
           let settled = false;
           let timer: ReturnType<typeof setTimeout> | undefined;
           const done = () => {
@@ -1111,19 +1278,125 @@ export class AssetCache {
               if (timer !== undefined) {
                 clearTimeout(timer);
               }
-              resolve(estimate());
+              settle();
             }
           };
           decode.then(done, done);
           timer = setTimeout(done, this._decodeTimeoutMs);
         } else {
-          resolve(estimate());
+          settle();
         }
       };
       target.onerror = () => resolve(null);
-      // Assigned last so the handlers are attached before the load starts.
       target.src = src;
     });
+  }
+
+  protected bounded(inspection: Promise<void>): Promise<void> {
+    if (!(this._loadTimeoutMs > 0)) {
+      return inspection;
+    }
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, this._loadTimeoutMs);
+      void inspection.then(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
+
+  protected promote(entry: Entry): void {
+    const item = entry.item;
+    if (item.kind !== "image" || !item.layer || entry.traits || entry.inspecting || !entry.image || !this._deps.inspectImage) {
+      return;
+    }
+    entry.inspecting = this.inspect(entry).then((file) => {
+      if (this._entries.get(entry.key) === entry && entry.image) {
+        this.adopt(entry, file);
+        this.recount(entry);
+        entry.givenUp = false;
+      } else {
+        file.trimmed?.image.close?.();
+      }
+      entry.inspecting = undefined;
+    });
+  }
+
+  protected inspect(entry: Entry): Promise<LayerFile> {
+    const inspect = this._deps.inspectImage;
+    const item = entry.item;
+    const unread: LayerFile = { animated: false, profile: false, unread: true };
+    if (!inspect || item.kind !== "image") {
+      return Promise.resolve(unread);
+    }
+    return inspect(item.src, this._trimLayers && !this._whole.has(entry.key)).then(
+      (file) => file ?? unread,
+      () => unread,
+    );
+  }
+
+  protected adopt(entry: Entry, file: LayerFile): void {
+    const { trimmed, ...traits } = file;
+    entry.traits = traits;
+    this.closeTrimmed(entry);
+    const width = entry.image?.naturalWidth ?? 0;
+    const height = entry.image?.naturalHeight ?? 0;
+    if (!trimmed) {
+      return;
+    }
+    if (!this._trimLayers || this._whole.has(entry.key) || this._entries.get(entry.key) !== entry || trimmed.width !== width || trimmed.height !== height) {
+      trimmed.image.close?.();
+      return;
+    }
+    entry.trimmed = trimmed;
+  }
+
+  keepWhole(srcs: Iterable<string>): void {
+    let changed = false;
+    for (const src of srcs) {
+      this._whole.add(src);
+      const entry = this._entries.get(src);
+      if (entry?.trimmed) {
+        this.untrim(entry);
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.maybeEvict();
+    }
+  }
+
+  protected untrim(entry: Entry): void {
+    if (!entry.trimmed) {
+      return;
+    }
+    entry.trimmed = undefined;
+    this.recount(entry);
+  }
+
+  protected closeTrimmed(entry: Entry): void {
+    const trimmed = entry.trimmed;
+    entry.trimmed = undefined;
+    trimmed?.image.close?.();
+  }
+
+  protected imageBytes(entry: Entry): number {
+    const box = entry.trimmed?.box;
+    if (box) {
+      return Math.max(MIN_IMAGE_BYTES, box.width * box.height * 4);
+    }
+    const w = entry.image?.naturalWidth ?? 0;
+    const h = entry.image?.naturalHeight ?? 0;
+    return Math.max(MIN_IMAGE_BYTES, w * h * 4);
+  }
+
+  protected recount(entry: Entry): void {
+    if (entry.state !== "resident" || isSvg(entry.item)) {
+      return;
+    }
+    const bytes = this.imageBytes(entry);
+    this._bytes += bytes - entry.bytes;
+    entry.bytes = bytes;
   }
 
   protected async loadFont(
@@ -1132,7 +1405,6 @@ export class AssetCache {
   ): Promise<number | null> {
     const { fetchBytes, createFontFace, fonts } = this._deps;
     if (!fetchBytes || !createFontFace || !fonts) {
-      // No font platform (jsdom): nothing to add, nothing to hold.
       return 0;
     }
     const { bytes } = await fetchBytes(item.src);
@@ -1176,27 +1448,19 @@ export class AssetCache {
     return blob.size;
   }
 
-  /** Evict least-recently-used entries of the prediction pool (resident,
-   *  unpinned, neither displayed nor playing) until the pool is under
-   *  `predictBytes`. Entries touched this round stay. Pinned bytes never
-   *  count, so a loaded scene does not shrink what prediction may keep. */
-  protected maybeEvict(): void {
-    if (this._predictBytes <= 0) {
-      return;
+  protected maybeEvict(): ReadonlySet<string> | undefined {
+    if (this._predictBytes <= 0 || this._prediction.incomplete) {
+      return undefined;
     }
     const resident = [...this._entries.values()].filter(
       (e) => e.state === "resident" && e.pins.size === 0,
     );
-    // Asking for the derived pins means resolving every displayed image, which
-    // costs more than the eviction it guards. Excluding them can only shrink
-    // the pool, so a pool that already fits without excluding them cannot need
-    // evicting, and this runs once per finished load.
     let poolBytes = 0;
     for (const e of resident) {
       poolBytes += e.bytes;
     }
     if (poolBytes <= this._predictBytes) {
-      return;
+      return undefined;
     }
     const derived = new Set(this._derivedPins());
     const pool = resident.filter((e) => !derived.has(e.key));
@@ -1205,17 +1469,17 @@ export class AssetCache {
       poolBytes += e.bytes;
     }
     if (poolBytes <= this._predictBytes) {
-      return;
+      return derived;
     }
-    const candidates = pool
-      .filter((e) => e.lastUsed !== this._tick)
-      .sort((a, b) => a.lastUsed - b.lastUsed);
-    for (const e of candidates) {
+    const without = this.predictedWithoutRoom(derived);
+    for (const e of this._prediction.dropOrder(pool, without, this._tick)) {
       if (poolBytes <= this._predictBytes) {
         break;
       }
       poolBytes -= e.bytes;
+      this._prediction.noteDropped(e.key, e.file, e.bytes);
       this.remove(e);
     }
+    return derived;
   }
 }

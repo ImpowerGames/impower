@@ -22,7 +22,16 @@ export abstract class Module<
     return this._game.context as GameContext<B>;
   }
 
-  protected _state: S = {} as S;
+  protected _ownState: S = {} as S;
+
+  protected get _state(): S {
+    return this._ownState;
+  }
+
+  protected set _state(state: S) {
+    this._ownState = state;
+  }
+
   public get state() {
     return this._state as RecursiveReadonly<S>;
   }
@@ -36,39 +45,27 @@ export abstract class Module<
     this._game = game;
   }
 
-  abstract getBuiltins(): B;
-
   abstract getStored(): string[];
 
-  /** Executed when the game is initialized */
   onInit() {}
 
-  /** Executed when the program is reloaded in place (live edit → recompile):
-   *  the context channels have been re-assigned from the new program, so a
-   *  module should re-derive any state it cached from `context` here. */
   onProgramUpdate() {}
 
-  /** Executed when the game is ready to send messages */
   async onConnected() {}
 
-  /** Executed when the game starts */
   onStart(): void {}
 
-  /** Executed every frame */
   onUpdate(_time: Clock): null | boolean {
     return true;
   }
 
-  /** Executed when the game is destroyed */
   onDestroy(): void {}
 
-  /** Resets module state */
   async reset() {
     this._state = {} as S;
     this.onReset();
   }
 
-  /** Restores state from save file */
   async load(state: S) {
     this._state = state;
     this.onLoad();
@@ -76,35 +73,21 @@ export abstract class Module<
 
   onReset() {}
 
-  /** Executed when a save file is loaded */
   async onLoad() {}
 
-  /** Executed when game has finished instant simulation and should restore from current state */
   async onRestore() {}
 
-  /** Executed when game is restarted from its initial state */
   onRestart() {}
 
-  /** Executed when game is previewed at a specific checkpoint location */
   onPreview() {}
 
-  /** Executed before and after a route replay. The replay changes the state a
-   *  checkpoint saves, as any run does, and presents nothing on the page, so
-   *  a module that records what the page is presenting leaves that record as
-   *  the replay found it. */
   onReplay() {}
   onReplayEnd() {}
 
-  /** Executed when the story enters a different scene (a top-level flow that
-   *  is not a function): on a path change while running, at connect, at
-   *  start, and at preview. Never during a route simulation. `stack` names the
-   *  flows the story will return to (the callers of open tunnels and threads). */
   onEnterScene(_scene: string, _previous: string | null, _stack: string[]) {}
 
-  /** Executed when a relevant notification is received */
   onReceiveNotification(_msg: NotificationMessage): void {}
 
-  /** Executed when a relevant request is received */
   async onReceiveRequest(
     _msg: RequestMessage,
   ): Promise<
@@ -115,7 +98,6 @@ export abstract class Module<
     return undefined;
   }
 
-  /** Get next unique trigger id */
   protected nextTriggerId() {
     this._triggersCreated += 1;
     if (
@@ -127,7 +109,6 @@ export abstract class Module<
     return this._triggersCreated;
   }
 
-  /** Allow the event to be triggered */
   protected enableTrigger(
     triggerId: number,
     callback?: (time?: number) => void,
@@ -135,13 +116,16 @@ export abstract class Module<
     this._triggerReady.set(triggerId, callback ?? true);
   }
 
-  /** Is the event ready to be triggered? */
+  releaseTriggers(triggerIds: number[]): void {
+    for (const id of triggerIds) {
+      this._triggerReady.delete(id);
+    }
+  }
+
   isReady(triggerId: number) {
     return Boolean(this._triggerReady.has(triggerId));
   }
 
-  /** Triggers the event (does nothing if the trigger is not yet ready).
-   *  `time` is when the beat that fires it starts on the shared clock. */
   trigger(triggerId: number, time?: number) {
     if (this.isReady(triggerId)) {
       const t = this._triggerReady.get(triggerId);
@@ -152,7 +136,6 @@ export abstract class Module<
     }
   }
 
-  /** Triggers all specified events (does nothing if the triggers are not yet ready) */
   triggerAll(transitionIds: number[], time?: number) {
     if (transitionIds.every((id) => this.isReady(id))) {
       transitionIds.forEach((transitionId) => {
@@ -168,36 +151,28 @@ export abstract class Module<
     return this._game.connection.emit(msg, transfer);
   }
 
-  /**
-   * Whether a newer connect has begun since `epoch` was read. Work a connect
-   * started and resumes after an await checks this first: what it would send
-   * next belongs to a stream the page has moved past, and the page would
-   * take it as part of the newer one.
-   */
   superseded(epoch: number): boolean {
     return this._game.connection.epoch !== epoch;
   }
 
-  /**
-   * Send a request and wait until the page is done with it, whatever its
-   * answer. The page answers every request, with an error when it could not
-   * act on it: it went away, the request's stream was superseded, or nothing
-   * on the page handles the method. None of those leaves anything to wait
-   * for, so the wait ends with `undefined` instead of a rejection nobody
-   * catches. The first two are the page letting go; the last is a page that
-   * does not match this engine, and is reported.
-   */
   async emitSettled<M extends string, P, R>(
     msg: RequestMessage<M, P, R>,
     transfer?: ArrayBuffer[],
   ): Promise<R | undefined> {
+    return this.settled(msg.method, this._game.connection.emit(msg, transfer));
+  }
+
+  protected async settled<R>(
+    method: string,
+    answer: Promise<R>,
+  ): Promise<R | undefined> {
     try {
-      return await this._game.connection.emit(msg, transfer);
+      return await answer;
     } catch (e) {
       const code = (e as ResponseError | undefined)?.code;
       if (code !== DISCONNECTED && code !== SUPERSEDED) {
         console.warn(
-          `spark-engine: ${msg.method} failed: ${(e as ResponseError | undefined)?.message ?? e}`,
+          `spark-engine: ${method} failed: ${(e as ResponseError | undefined)?.message ?? e}`,
         );
       }
       return undefined;

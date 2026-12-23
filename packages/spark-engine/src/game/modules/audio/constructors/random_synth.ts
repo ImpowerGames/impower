@@ -1,33 +1,13 @@
-/*
- * Inspired by ChipTone <https://sfbgames.itch.io/chiptone>
- *
- * Each preset mirrors a ChipTone `generate*` function. Where ChipTone uses
- * normalized 0-1 sliders, we precompute the value of the slider after its
- * modifier chain so the result lands in the same audible range:
- *   pitch     Hz = 440 * 2^((s*160 + 3)/12 - 6)
- *   vib       Hz = (s*6 + 0.01)^2
- *   trem      Hz = (s*6)^2 + 0.1
- *   ring      Hz = (s*80)^2 + 20
- *   wah       Hz = (s*5)^2 + 0.1
- *   fm ratio     = 1 / round(s*8 + 2)
- *   arp       Hz = s*20
- *   delay      s = s*0.5
- *   envelope ADSR s = slider * 5  (ChipTone's ADSRSource applies a getLin(5)
- *      modifier to attackTime/decayTime/sustainTime/releaseTime — each slider
- *      represents 1/5 of a second)
- * Effect strengths/depths (vibrato, tremolo, ring, wahwah, fm, bitcrush)
- * stay 0-1 — ChipTone's internal multipliers are already applied by the
- * matching engine constants in synthesizeSound.ts.
- */
-
 import { type Synth } from "../../..";
 import { type Create } from "../../../core/types/Create";
 import { type Random } from "../../../core/types/Random";
 import { chanceOf, pow } from "../../../core/utils/randomSpec";
 import { A } from "../constants/A";
 import {
+  levelSteps,
   MAJOR_ARPEGGIOS_DOWN,
   MAJOR_ARPEGGIOS_UP,
+  toneSteps,
 } from "../constants/ARPEGGIOS";
 
 export const random_synth: Create<Random<Synth>> = () => ({
@@ -73,7 +53,7 @@ export const random_synth: Create<Random<Synth>> = () => ({
     on: chanceOf(true, 0.2),
     rate: [0, 18],
     direction: ["up", "down", "up-down", "down-up"],
-    tones: MAJOR_ARPEGGIOS_UP,
+    steps: MAJOR_ARPEGGIOS_UP,
   },
   tremolo: {
     on: chanceOf(true, 0.3),
@@ -129,15 +109,15 @@ export const random_synth_coin: Create<Random<Synth>> = () => ({
     on: [true],
     rate: [10, 16],
     max_notes: [2],
-    tones: [
-      [0, 5],
-      [0, 6],
-      [0, 7],
-      [0, 8],
-      [0, 9],
-      [0, 10],
-      [0, 11],
-      [0, 12],
+    steps: [
+      toneSteps(0, 5),
+      toneSteps(0, 6),
+      toneSteps(0, 7),
+      toneSteps(0, 8),
+      toneSteps(0, 9),
+      toneSteps(0, 10),
+      toneSteps(0, 11),
+      toneSteps(0, 12),
     ],
   },
 });
@@ -186,7 +166,7 @@ export const random_synth_powerup: Create<Random<Synth>> = () => ({
     on: chanceOf(true, 0.6),
     rate: [8, 14],
     direction: ["up"],
-    tones: MAJOR_ARPEGGIOS_UP,
+    steps: MAJOR_ARPEGGIOS_UP,
   },
   fm: {
     on: chanceOf(true, 0.2),
@@ -218,7 +198,7 @@ export const random_synth_lose: Create<Random<Synth>> = () => ({
     on: chanceOf(true, 0.6),
     rate: [8, 14],
     direction: ["down"],
-    tones: MAJOR_ARPEGGIOS_DOWN,
+    steps: MAJOR_ARPEGGIOS_DOWN,
   },
   fm: {
     on: chanceOf(true, 0.2),
@@ -312,14 +292,14 @@ export const random_synth_blip: Create<Random<Synth>> = () => ({
   arpeggio: {
     on: [true],
     rate: [54],
-    tones: [
-      [0, 3, 0],
-      [0, 9, 3],
-      [0, 8, 4],
-      [0, 10, 6],
-      [0, 14, 10],
-      [0, 20, 16],
-      [0, 24, 20],
+    steps: [
+      toneSteps(0, 3, 0),
+      toneSteps(0, 9, 3),
+      toneSteps(0, 8, 4),
+      toneSteps(0, 10, 6),
+      toneSteps(0, 14, 10),
+      toneSteps(0, 20, 16),
+      toneSteps(0, 24, 20),
     ],
   },
 });
@@ -408,8 +388,7 @@ export const random_synth_snap: Create<Random<Synth>> = () => ({
   arpeggio: {
     on: [true],
     rate: [200],
-    tones: [[0]],
-    levels: [[0, 0.1, 1]],
+    steps: [levelSteps(0, 0.1, 1)],
   },
 });
 
@@ -427,9 +406,10 @@ export const random_synth_clack: Create<Random<Synth>> = () => ({
   pitch: {
     frequency: [A[4], A[8]],
   },
-  highpass: {
+  lowpass: {
     on: [true],
     cutoff: [1800, 4000],
+    resonance: [0],
   },
   vibrato: {
     on: [true],
@@ -439,7 +419,49 @@ export const random_synth_clack: Create<Random<Synth>> = () => ({
     on: [true],
     rate: [100],
     max_notes: [7],
-    tones: [[0]],
-    levels: [[0.2, 1, 0.1, 0.05, 0.01, 1, 0]],
+    steps: [levelSteps(0.2, 1, 0.1, 0.05, 0.01, 1, 0)],
   },
+});
+
+function keyEnvelope(returnTime: number, returnLevel: number) {
+  return [
+    { time: 0, level: 1 },
+    { time: 0.011, level: 1 },
+    { time: 0.012, level: 0.36 },
+    { time: 0.023, level: 0.105 },
+    { time: 0.035, level: 0.035 },
+    { time: (returnTime - 1) / 1000, level: 0.035 },
+    { time: returnTime / 1000, level: returnLevel },
+    { time: (returnTime + 9) / 1000, level: returnLevel },
+    { time: (returnTime + 12) / 1000, level: 0.17 },
+    { time: 0.069, level: 0 },
+  ];
+}
+
+export const random_synth_typewriter: Create<Random<Synth>> = () => ({
+  $type: "synth",
+  $name: "$random:typewriter",
+  shape: ["whitenoise"],
+  volume: [0.31],
+  envelope: {
+    attack: [0.001],
+    decay: [0.016],
+    sustain: [0.027],
+    release: [0.029],
+    level: [0.68],
+    points: [
+      keyEnvelope(42, 0.76),
+      keyEnvelope(46, 0.91),
+      keyEnvelope(50, 0.98),
+    ],
+  },
+  pitch: { frequency: [5200, 7300] },
+  bandpass: { on: [true], frequency: [1350, 1850], q: [0.76, 1.16] },
+  delay: {
+    on: [true],
+    length: [0.00039, 0.00048],
+    strength: [0.19, 0.29],
+    feedback: [0.6, 0.7],
+  },
+  lowpass: { on: [true], cutoff: [6800, 8900], resonance: [0.04] },
 });

@@ -1,7 +1,7 @@
-import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import {
   ObjectExpression,
   ObjectExpressionEntry,
+  type ObjectExpressionKey,
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
 import {
   AstExpr,
@@ -9,30 +9,18 @@ import {
   AstExprError,
   AstExprConstantString,
   AstExprTable,
+  QuoteStyle,
   TableItemKind,
-} from "../../typecheck/Ast";
+} from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
-import { nodeNameSet } from "../../utils/nodeNameSet";
-import { nodeWithin, offsetAt, rangeOf, type LuauSource } from "../utils/luauAst";
-import { reportValueInVain } from "../utils/lineContinuation";
-import { validateAssignmentValue } from "../utils/validateAssignmentValue";
+import { nodeNameSet } from "../../syntax/ruleNames";
+import { stringLiteralBytes } from "../../syntax/literals";
+import { luauStringText } from "../../../program/luauBytes";
+import { nodeWithin, offsetAt, rangeOf, type LuauSource } from "../luau/luauAst";
+import { reportValueInVain } from "../luau/lineContinuation";
+import { validateAssignmentValue } from "../validation/validateAssignmentValue";
 import { asOneValue, lowerExpression } from "./lowerExpression";
 
-// Luau tables, from the converter's `AstExprTable`. Three entry shapes:
-//
-//   `{a = 1}`           — a name key, the name's text.
-//   `{["a"] = 1}`       — a bracket key. A string or number literal keys the
-//                         entry by its text as written: a string's between
-//                         its quotes, a number's as typed (`[0x10]` keys
-//                         "0x10"), as `rawget`/`rawset` users would write
-//                         it. Any other key (`{[1+2] = 4}`, `{[i] = v}`) is
-//                         lowered and evaluated at runtime, where the
-//                         runtime EndObject stringifies it (basic.luau line
-//                         293).
-//   `{1, 2, 3}`         — list entries, keyed "1", "2", "3", ....
-//
-// A keyed entry's value is one value, even the last entry's, which only a
-// list entry spreads (`{ [1] = f() }`).
 export function lowerTable(
   table: AstExprTable,
   source: LuauSource,
@@ -40,16 +28,18 @@ export function lowerTable(
 ): ObjectExpression {
   const entries: ObjectExpressionEntry[] = [];
   let arrayIndex = 1;
+  let spreadsLast = false;
   for (const item of table.items) {
     if (item.kind === TableItemKind.List) {
       reportValueInVain(item.value, source, ctx);
       const value = lowerExpression(item.value, source, ctx);
       if (value) {
-        entries.push(new ObjectExpressionEntry(String(arrayIndex++), value));
+        entries.push(new ObjectExpressionEntry(arrayIndex++, value));
+        spreadsLast = true;
       }
       continue;
     }
-    let key: string | Expression | null = null;
+    let key: ObjectExpressionKey | null = null;
     if (item.kind === TableItemKind.Record) {
       key = (item.key as AstExprConstantString).value || null;
     } else if (item.key) {
@@ -59,9 +49,6 @@ export function lowerTable(
         key = computed ? asOneValue(computed) : null;
       }
     }
-    // An empty keyed-entry value (`{ a = }`) is the same parse error as a
-    // statement-level empty value, reported at the entry's `=`; the entry
-    // is dropped.
     if (item.value instanceof AstExprError && item.key) {
       const operation = nodeWithin(
         source,
@@ -74,35 +61,23 @@ export function lowerTable(
     const value = lowerExpression(item.value, source, ctx);
     if (key !== null && value) {
       entries.push(new ObjectExpressionEntry(key, asOneValue(value)));
+      spreadsLast = false;
     }
   }
-  return new ObjectExpression(entries);
+  return new ObjectExpression(entries, spreadsLast);
 }
 
 const ASSIGNMENT_OPERATION = nodeNameSet(["LuauAssignmentOperation"]);
 
-// The key a bracket's literal gives, by its text as written: a string's
-// between its quotes, a number's as typed. Null for any other key.
-function staticKey(key: AstExpr, ctx: LowerContext): string | null {
-  if (
-    !(key instanceof AstExprConstantString) &&
-    !(key instanceof AstExprConstantNumber)
-  ) {
-    return null;
+function staticKey(key: AstExpr, ctx: LowerContext): string | number | null {
+  if (key instanceof AstExprConstantNumber) {
+    return key.malformed || Number.isNaN(key.value) ? null : key.value;
   }
+  if (!(key instanceof AstExprConstantString)) return null;
   const range = rangeOf(key.location, ctx);
-  const raw = ctx.read(range.from, range.to).trim();
-  if (key instanceof AstExprConstantNumber) return raw;
-  if (raw.length >= 2) {
-    const first = raw[0];
-    const last = raw[raw.length - 1];
-    if (
-      (first === '"' && last === '"') ||
-      (first === "'" && last === "'") ||
-      (first === "`" && last === "`")
-    ) {
-      return raw.slice(1, -1);
-    }
-  }
-  return raw;
+  const value = stringLiteralBytes(
+    ctx.read(range.from, range.to),
+    key.quoteStyle === QuoteStyle.QuotedRaw,
+  );
+  return value.raw ? null : luauStringText(value);
 }

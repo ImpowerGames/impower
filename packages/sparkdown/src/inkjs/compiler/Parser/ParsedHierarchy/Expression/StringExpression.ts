@@ -1,11 +1,10 @@
-import { Container as RuntimeContainer } from "../../../../engine/Container";
-import { ControlCommand as RuntimeControlCommand } from "../../../../engine/ControlCommand";
 import { Expression } from "./Expression";
 import { ParsedObject } from "../Object";
 import { Text } from "../Text";
-import { asOrNull } from "../../../../engine/TypeAssertion";
+import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
+import { joinBytes, textBytes } from "../../../../../program/luauBytes";
 
 export class StringExpression extends Expression {
   get isSingleString() {
@@ -27,21 +26,23 @@ export class StringExpression extends Expression {
     this.AddContent(content);
   }
 
+  get bytes(): Uint8Array | null {
+    const parts = this.content;
+    if (!parts.every((c) => c instanceof Text) || !parts.some((c) => c.bytes)) {
+      return null;
+    }
+    return joinBytes((parts as Text[]).map((c) => c.bytes ?? textBytes(c.text)));
+  }
+
   override get typeName(): string {
     return "String";
   }
 
-  public readonly GenerateIntoContainer = (
-    container: RuntimeContainer,
-  ): void => {
-    container.AddContent(RuntimeControlCommand.BeginString());
-
+  public override PrepareIntoContainer(): void {
     for (const c of this.content) {
-      container.AddContent(c.runtimeObject);
+      c.prepare();
     }
-
-    container.AddContent(RuntimeControlCommand.EndString());
-  };
+  }
 
   // A string of text alone is the text its pieces join to, so it is one
   // pushed string: the capture the runtime objects build it in writes its
@@ -51,14 +52,16 @@ export class StringExpression extends Expression {
   // when the capture closes.
   public override EmitExpression(emitter: ProgramEmitter): void {
     if (this.content.every((c) => c instanceof Text)) {
+      const parts = this.content as Text[];
       let text = "";
-      for (const c of this.content as Text[]) {
+      for (const c of parts) {
         if (c.isCompilerNamed) {
           emitter.recordRead(c.text);
         }
         text += c.text;
       }
-      emitter.emit(Op.Str, emitter.string(text));
+      const bytes = this.bytes;
+      emitter.emit(Op.Str, bytes ? emitter.bytes(bytes) : emitter.string(text));
       return;
     }
     emitter.emit(Op.BeginString);
@@ -95,6 +98,13 @@ export class StringExpression extends Expression {
 
     const thisTxt = this.toString();
     const otherTxt = otherStr.toString();
-    return thisTxt === otherTxt;
+    const thisBytes = this.bytes;
+    const otherBytes = otherStr.bytes;
+    return (
+      thisTxt === otherTxt &&
+      (thisBytes === null || otherBytes === null
+        ? thisBytes === otherBytes
+        : thisBytes.every((byte, i) => byte === otherBytes[i]))
+    );
   }
 }

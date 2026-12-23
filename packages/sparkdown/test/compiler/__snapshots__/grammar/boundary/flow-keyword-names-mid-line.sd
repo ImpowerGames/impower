@@ -1,0 +1,20 @@
+define settings {
+  t = { x = 1, scene = "", branch = "b", y = 2 }
+  scene = "none"
+  branch = 1
+  z = 3
+}
+function enter(scene, branch)
+  local other = scene
+  scene = other
+  branch += 1
+  go(scene, branch)
+end
+define after {
+  a = 1
+scene Start
+  Real content.
+  branch Next
+    More content.
+  end
+end

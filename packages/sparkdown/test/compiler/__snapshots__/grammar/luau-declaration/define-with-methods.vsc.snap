@@ -1,0 +1,125 @@
+text.source.sparkdown [0..198]
+ ├─ meta.function.luau [0..21]
+ │   ├─ keyword.control.define.luau [0..6]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
+ │   ├─ entity.name.type.define.kind.luau [7..11]: "Bird"
+ │   ├─ meta.template.expression.accessor.sd [11..12]: "."
+ │   ├─ entity.name.type.define.luau [12..19]: "Penguin"
+ │   ├─ punctuation.whitespace.extra.sd [19..20]: " "
+ │   └─ meta.embedded.block.luau [20..21]
+ │       └─ punctuation.definition.template-expression.begin.sd [20..21]: "{"
+ ├─ Newline [21..22]: "\n"
+ ├─ meta.function.luau [22..38]
+ │   └─ meta.embedded.block.luau [22..38]
+ │       ├─ punctuation.whitespace.optional.sd [22..24]: "  "
+ │       ├─ variable.other.readwrite.luau [24..30]: "canFly"
+ │       ├─ punctuation.whitespace.optional.sd [30..31]: " "
+ │       ├─ keyword.operator.assignment.luau [31..32]: "="
+ │       ├─ punctuation.whitespace.optional.sd [32..33]: " "
+ │       └─ constant.language.boolean.luau [33..38]: "false"
+ ├─ Newline [38..39]: "\n"
+ ├─ meta.function.luau [39..59]
+ │   └─ meta.embedded.block.luau [39..59]
+ │       ├─ punctuation.whitespace.optional.sd [39..41]: "  "
+ │       ├─ variable.other.readwrite.luau [41..51]: "isSwimming"
+ │       ├─ punctuation.whitespace.optional.sd [51..52]: " "
+ │       ├─ keyword.operator.assignment.luau [52..53]: "="
+ │       ├─ punctuation.whitespace.optional.sd [53..54]: " "
+ │       └─ constant.language.boolean.luau [54..59]: "false"
+ ├─ Newline [59..60]: "\n"
+ ├─ meta.function.luau [60..67]
+ │   └─ meta.embedded.block.luau [60..67]
+ │       └─ meta.function.luau [60..67]
+ │           ├─ punctuation.whitespace.optional.sd [60..62]: "  "
+ │           ├─ entity.name.function.luau [62..65]: "fly"
+ │           └─ meta.parameter.luau [65..67]
+ │               ├─ punctuation.definition.template-expression.begin.sd [65..66]: "("
+ │               └─ punctuation.definition.template-expression.end.sd [66..67]: ")"
+ ├─ Newline [67..68]: "\n"
+ ├─ meta.function.luau [68..102]
+ │   └─ meta.embedded.block.luau [68..102]
+ │       └─ meta.function.luau [68..102]
+ │           ├─ punctuation.whitespace.extra.sd [68..72]: "    "
+ │           ├─ support.function.luau [72..77]: "print"
+ │           └─ meta.parameter.luau [77..102]
+ │               ├─ punctuation.definition.template-expression.begin.sd [77..78]: "("
+ │               ├─ string.quoted.double.luau [78..101]
+ │               │   ├─ punctuation.definition.string.double.begin.sd [78..79]: "\""
+ │               │   ├─ markup.raw.text.sd [79..87]: "Penguins"
+ │               │   ├─ markup.raw.space.sd [87..88]: " "
+ │               │   ├─ markup.raw.text.sd [88..91]: "can"
+ │               │   ├─ markup.raw.punctuation.sd [91..92]: "'"
+ │               │   ├─ markup.raw.text.sd [92..93]: "t"
+ │               │   ├─ markup.raw.space.sd [93..94]: " "
+ │               │   ├─ markup.raw.text.sd [94..97]: "fly"
+ │               │   ├─ markup.raw.punctuation.sd [97..98]: "."
+ │               │   ├─ markup.raw.punctuation.sd [98..99]: "."
+ │               │   ├─ markup.raw.punctuation.sd [99..100]: "."
+ │               │   └─ punctuation.definition.string.double.end.sd [100..101]: "\""
+ │               └─ punctuation.definition.template-expression.end.sd [101..102]: ")"
+ ├─ Newline [102..103]: "\n"
+ ├─ meta.function.luau [103..108]
+ │   └─ meta.embedded.block.luau [103..108]
+ │       └─ meta.function.luau [103..108]
+ │           ├─ punctuation.whitespace.optional.sd [103..105]: "  "
+ │           └─ keyword.control.end.luau [105..108]: "end"
+ ├─ Newline [108..109]: "\n"
+ ├─ meta.function.luau [109..117]
+ │   └─ meta.embedded.block.luau [109..117]
+ │       └─ meta.function.luau [109..117]
+ │           ├─ punctuation.whitespace.optional.sd [109..111]: "  "
+ │           ├─ entity.name.function.luau [111..115]: "swim"
+ │           └─ meta.parameter.luau [115..117]
+ │               ├─ punctuation.definition.template-expression.begin.sd [115..116]: "("
+ │               └─ punctuation.definition.template-expression.end.sd [116..117]: ")"
+ ├─ Newline [117..118]: "\n"
+ ├─ meta.function.luau [118..144]
+ │   └─ meta.embedded.block.luau [118..144]
+ │       └─ meta.function.luau [118..144]
+ │           ├─ punctuation.whitespace.optional.sd [118..122]: "    "
+ │           ├─ variable.language.self.luau [122..126]: "self"
+ │           ├─ meta.template.expression.accessor.sd [126..127]: "."
+ │           ├─ variable.other.property.luau [127..137]: "isSwimming"
+ │           ├─ punctuation.whitespace.optional.sd [137..138]: " "
+ │           ├─ keyword.operator.assignment.luau [138..139]: "="
+ │           ├─ punctuation.whitespace.optional.sd [139..140]: " "
+ │           └─ constant.language.boolean.luau [140..144]: "true"
+ ├─ Newline [144..145]: "\n"
+ ├─ meta.function.luau [145..189]
+ │   └─ meta.embedded.block.luau [145..189]
+ │       └─ meta.function.luau [145..189]
+ │           ├─ punctuation.whitespace.extra.sd [145..149]: "    "
+ │           ├─ support.function.luau [149..154]: "print"
+ │           └─ meta.parameter.luau [154..189]
+ │               ├─ punctuation.definition.template-expression.begin.sd [154..155]: "("
+ │               ├─ string.quoted.double.luau [155..188]
+ │               │   ├─ punctuation.definition.string.double.begin.sd [155..156]: "\""
+ │               │   ├─ markup.raw.text.sd [156..157]: "I"
+ │               │   ├─ markup.raw.punctuation.sd [157..158]: "'"
+ │               │   ├─ markup.raw.text.sd [158..159]: "m"
+ │               │   ├─ markup.raw.space.sd [159..160]: " "
+ │               │   ├─ markup.raw.text.sd [160..161]: "a"
+ │               │   ├─ markup.raw.space.sd [161..162]: " "
+ │               │   ├─ markup.raw.text.sd [162..169]: "penguin"
+ │               │   ├─ markup.raw.space.sd [169..170]: " "
+ │               │   ├─ markup.raw.text.sd [170..173]: "and"
+ │               │   ├─ markup.raw.space.sd [173..174]: " "
+ │               │   ├─ markup.raw.text.sd [174..175]: "I"
+ │               │   ├─ markup.raw.punctuation.sd [175..176]: "'"
+ │               │   ├─ markup.raw.text.sd [176..177]: "m"
+ │               │   ├─ markup.raw.space.sd [177..178]: " "
+ │               │   ├─ markup.raw.text.sd [178..186]: "swimming"
+ │               │   ├─ markup.raw.punctuation.sd [186..187]: "!"
+ │               │   └─ punctuation.definition.string.double.end.sd [187..188]: "\""
+ │               └─ punctuation.definition.template-expression.end.sd [188..189]: ")"
+ ├─ Newline [189..190]: "\n"
+ ├─ meta.function.luau [190..195]
+ │   └─ meta.embedded.block.luau [190..195]
+ │       └─ meta.function.luau [190..195]
+ │           ├─ punctuation.whitespace.optional.sd [190..192]: "  "
+ │           └─ keyword.control.end.luau [192..195]: "end"
+ ├─ Newline [195..196]: "\n"
+ ├─ meta.function.luau [196..197]
+ │   └─ meta.embedded.block.luau [196..197]
+ │       └─ punctuation.definition.template-expression.end.sd [196..197]: "}"
+ └─ Newline [197..198]: "\n"

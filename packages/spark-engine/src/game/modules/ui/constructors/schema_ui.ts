@@ -6,8 +6,8 @@ export const schema_ui: Create<Schema<any>> = () => ({
   $name: "$schema",
   image: [
     "none",
-    { $type: "filtered_image" },
-    { $type: "layered_image" },
+    { $type: "filteredimage" },
+    { $type: "layeredimage" },
     { $type: "image" },
     { $type: "graphic" },
     { $type: "gradient" },

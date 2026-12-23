@@ -1,0 +1,357 @@
+import { describe, expect, test } from "vitest";
+import { testCompiler, testStory } from "../engineUnderTest";
+
+const HINT_NOISE = [
+  "Unreachable statement detected",
+];
+
+function probe(source: string): {
+  errors: string[];
+  warnings: string[];
+  recorded: unknown[];
+  output: string;
+  compiled: boolean;
+  runtimeError: string | null;
+} {
+  const compiler = testCompiler();
+  compiler.configure({
+    files: [
+      {
+        uri: "inmemory:///main.sd",
+        type: "script",
+        name: "main",
+        ext: "sd",
+        text: source,
+        version: 1,
+        languageId: "sparkdown",
+      },
+    ],
+  });
+  const result = compiler.compile({
+    textDocument: { uri: "inmemory:///main.sd" },
+  });
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  for (const docDiags of Object.values(result.program.diagnostics ?? {})) {
+    for (const d of docDiags as any[]) {
+      const msg =
+        typeof d?.message === "string"
+          ? d.message
+          : (d?.message?.value ?? JSON.stringify(d));
+      if (HINT_NOISE.some((h) => msg.includes(h))) continue;
+      if (d?.severity === 1) errors.push(msg);
+      else if (d?.severity === 2) warnings.push(msg);
+      else if (d?.severity == null) errors.push(msg);
+    }
+  }
+  const recorded: unknown[] = [];
+  let output = "";
+  let runtimeError: string | null = null;
+  const compiled = result.program.chunks != null;
+  if (compiled) {
+    const story = testStory(result.program.chunks);
+    story.BindExternalFunction("host_record", (v: unknown) => {
+      recorded.push(v);
+      return v;
+    });
+    story.onError = (m: string) => {
+      runtimeError = m;
+    };
+    try {
+      output = story.ContinueMaximally();
+    } catch (e) {
+      runtimeError = (e as Error).message;
+    }
+  }
+  return { errors, warnings, recorded, output, compiled, runtimeError };
+}
+
+describe("inventory · A · luau logic", () => {
+  test("undeclared global assignment (& foundTheAlley = true)", () => {
+    const r = probe(`external host_record(v)
+scene start
+  & foundTheAlley = true
+  & run()
+  done
+end
+
+function run()
+host_record(foundTheAlley)
+end
+`);
+    expect(r.errors).toEqual([]);
+    expect(r.runtimeError).toBe(null);
+  });
+
+  test("const reference (MAX_TRUST)", () => {
+    const r = probe(`external host_record(v)
+const MAX_TRUST = 100
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(MAX_TRUST)
+end
+`);
+    expect(r.errors).toEqual([]);
+    expect(r.runtimeError).toBe(null);
+  });
+
+  test("typed scene param + property access + compound assign (c.trust -= 1)", () => {
+    const r = probe(`external host_record(v)
+define character.companion {
+  store trust = 5
+}
+define character.O as companion {
+  name = "Orion"
+}
+scene start
+  -> LoseTrust(character.O) ->
+  & host_record(character.O.trust)
+  done
+end
+scene LoseTrust(c: character)
+  if c.trust == 0 then
+    & host_record(-1)
+  else
+    & c.trust -= 1
+  end
+end
+`);
+    expect(r.errors).toEqual([]);
+    expect(r.runtimeError).toBe(null);
+  });
+});
+
+describe("inventory · B · uncertain", () => {
+  test("enum-style constant via define (TIME_OF_DAY.NIGHT)", () => {
+    const r = probe(`external host_record(v)
+define TIME_OF_DAY {
+  NIGHT = 2
+  DAY = 1
+}
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(TIME_OF_DAY.NIGHT)
+end
+`);
+    expect(r.errors).toEqual([]);
+    expect(r.runtimeError).toBe(null);
+  });
+
+  test("GAP/DESIGN: nested table autovivification (inventory.star += 1, undeclared)", () => {
+    const r = probe(`external host_record(v)
+scene start
+  & inventory.star += 1
+  & run()
+  done
+end
+
+function run()
+host_record(inventory.star)
+end
+`);
+    expect(r.runtimeError).toContain("attempt to index nil with 'star'");
+  });
+
+  test("nested table with explicit declaration (inventory = {} then .star += 1)", () => {
+    const r = probe(`external host_record(v)
+scene start
+  & inventory = { star = 0 }
+  & inventory.star += 1
+  & run()
+  done
+end
+
+function run()
+host_record(inventory.star)
+end
+`);
+    expect(r.errors).toEqual([]);
+    expect(r.runtimeError).toBe(null);
+  });
+
+  test("format is string.format (sample typo) — string.format works", () => {
+    const r = probe(`external host_record(v)
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(string.format("%d at %s", 2000, "night"))
+end
+`);
+    expect(r.errors).toEqual([]);
+    expect(r.runtimeError).toBe(null);
+    expect(r.recorded).toEqual(["2000 at night"]);
+  });
+
+  test("print() emits display text from a function body", () => {
+    const r = probe(`scene start
+  & run()
+  done
+end
+function run()
+print("Footprints... glowing?")
+end
+`);
+    expect(r.errors).toEqual([]);
+    expect(r.runtimeError).toBe(null);
+    expect(r.output).toContain("Footprints... glowing?");
+  });
+
+  test("log() is developer console output, NOT story display", () => {
+    const r = probe(`scene start
+  & run()
+  Visible.
+  done
+end
+function run()
+log("debug only")
+end
+`);
+    expect(r.errors).toEqual([]);
+    expect(r.runtimeError).toBe(null);
+    expect(r.output).toContain("Visible");
+    expect(r.output).not.toContain("debug only");
+  });
+});
+
+describe("inventory · C · display", () => {
+  test("dialogue line (O: text)", () => {
+    const r = probe(`scene start
+  O: Footprints... glowing?
+  done
+end
+`);
+    expect(r.errors).toEqual([]);
+    expect(r.output).toContain("Footprints");
+  });
+
+  test("scene heading ($: text)", () => {
+    const r = probe(`scene start
+  $: A DARK ALLEYWAY
+  done
+end
+`);
+    expect(r.errors).toEqual([]);
+    expect(r.output).toContain("DARK ALLEYWAY");
+  });
+
+  test("interpolation in display text ({expr})", () => {
+    const r = probe(`scene start
+  & name = "Orion"
+  {name} enters.
+  done
+end
+`);
+    expect(r.errors).toEqual([]);
+    expect(r.output).toContain("Orion enters");
+  });
+
+  test("image command line ([[show backdrop x]])", () => {
+    const r = probe(`scene start
+  [[show backdrop alley_neon]]
+  Text.
+  done
+end
+`);
+    expect(r.errors).toEqual([]);
+    expect(r.runtimeError).toBe(null);
+  });
+
+  test("audio command line (((play music x)))", () => {
+    const r = probe(`scene start
+  ((play music stars))
+  Text.
+  done
+end
+`);
+    expect(r.errors).toEqual([]);
+    expect(r.runtimeError).toBe(null);
+  });
+
+  test("SYNTAX: bare choice marks must be wrapped in choose...end", () => {
+    const r = probe(`scene start
+  Intro.
+  + [I'll protect it.] -> ProtectStar
+  + [Let's take it.] -> TakeStar
+  done
+end
+scene ProtectStar
+  Protected.
+  done
+end
+scene TakeStar
+  Taken.
+  done
+end
+`);
+    expect(r.errors.join(" ")).toContain("choose");
+  });
+
+  test("choice inside choose...end block", () => {
+    const r = probe(`scene start
+  Intro.
+  choose
+    + [I'll protect it.] -> ProtectStar
+    + [Let's take it.] -> TakeStar
+  end
+end
+scene ProtectStar
+  Protected.
+  done
+end
+scene TakeStar
+  Taken.
+  done
+end
+`);
+    expect(r.errors).toEqual([]);
+    expect(r.output).toContain("Intro");
+  });
+
+  test("branch block (branch X ... end)", () => {
+    const r = probe(`scene start
+  branch ProtectStar
+    Protected.
+  end
+  done
+end
+`);
+    expect(r.errors).toEqual([]);
+    expect(r.runtimeError).toBe(null);
+  });
+
+  test("tunnel call no-arg (-> PassTime() ->)", () => {
+    const r = probe(`scene start
+  -> PassTime() ->
+  After.
+  done
+end
+scene PassTime()
+  Time passes.
+  ->->
+end
+`);
+    expect(r.errors).toEqual([]);
+    expect(r.runtimeError).toBe(null);
+  });
+
+  test("text emphasis (*here*)", () => {
+    const r = probe(`scene start
+  The star fell *here*.
+  done
+end
+`);
+    expect(r.errors).toEqual([]);
+    expect(r.output).toContain("here");
+  });
+});

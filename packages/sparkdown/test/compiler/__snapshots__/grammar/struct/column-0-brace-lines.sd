@@ -1,0 +1,10 @@
+define style.button {
+(&.secondary) { background_color = "slate50" }
+(label) { color = "white" }
+}
+define animation.fade {
+keyframes { (from) { opacity = 0 } }
+}
+screen hud {
+{ }
+}

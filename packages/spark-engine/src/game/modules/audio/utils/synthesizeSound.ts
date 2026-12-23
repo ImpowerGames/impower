@@ -5,125 +5,21 @@
  * Released under the MIT license.
  */
 
-export type OscillatorType =
-  | "sine"
-  | "triangle"
-  | "sawtooth"
-  | "square"
-  | "tangent"
-  | "jitter"
-  | "brownnoise"
-  | "pinknoise"
-  | "whitenoise";
+import type { ArpeggioStep, Synth as GameSynth } from "../types/Synth";
+import type { OscillatorType } from "../types/OscillatorType";
 
-export type Direction = "up" | "down" | "down-up" | "up-down";
+export type { ArpeggioStep, Direction, Modulator } from "../types/Synth";
+export type { OscillatorType } from "../types/OscillatorType";
+export type Synth = Omit<GameSynth, "$type" | "$name">;
 
-export interface Modulator {
-  on: boolean;
-  order?: number;
-  shape: OscillatorType;
-  rate: number;
-  rate_ramp: number;
-  strength: number;
-  strength_ramp: number;
-}
-
-export interface Synth {
-  shape: OscillatorType;
-  phase: number;
-  volume: number;
-  envelope: {
-    offset: number;
-    attack: number;
-    decay: number;
-    sustain: number;
-    release: number;
-    level: number;
-  };
-  pitch: {
-    frequency: number;
-    frequency_ramp: number;
-    frequency_torque: number;
-    frequency_jerk: number;
-  };
-  vibrato: Modulator;
-  harmonics: {
-    on: boolean;
-    count: number;
-    count_ramp: number;
-    falloff: number;
-    falloff_ramp: number;
-  };
-  fm: {
-    on: boolean;
-    ratio: number;
-    ratio_ramp: number;
-    strength: number;
-    strength_ramp: number;
-  };
-  arpeggio: {
-    on: boolean;
-    rate: number;
-    rate_ramp: number;
-    max_octaves: number;
-    max_notes: number;
-    glide: number;
-    direction: Direction;
-    tones: number[];
-    levels: number[];
-    shapes: OscillatorType[];
-    phases: number[];
-  };
-  tremolo: Modulator;
-  ring: Modulator;
-  wahwah: Modulator;
-  distortion: {
-    on: boolean;
-    grit: number;
-    grit_ramp: number;
-    edge: number;
-    edge_ramp: number;
-  };
-  bitcrush: {
-    on: boolean;
-    order?: number;
-    crush: number;
-    crush_ramp: number;
-    skip: number;
-    skip_ramp: number;
-  };
-  delay: {
-    on: boolean;
-    order?: number;
-    length: number;
-    strength: number;
-    feedback: number;
-  };
-  reverb: {
-    on: boolean;
-    room_size: number;
-    mix: number;
-    damping: number;
-  };
-  lowpass: {
-    on: boolean;
-    cutoff: number;
-    cutoff_ramp: number;
-    resonance: number;
-  };
-  highpass: {
-    on: boolean;
-    cutoff: number;
-    cutoff_ramp: number;
-  };
-}
+export type Oscillator = (t: number, state: OscillatorState) => number;
 
 export class OscillatorState {
   angle?: number;
   prevPhase?: number;
   prevRandom?: number;
   b?: [number, number, number, number, number, number, number];
-  rng?: () => number;
+  rng: () => number;
 
   constructor(rng: () => number) {
     this.rng = rng;
@@ -133,7 +29,6 @@ export class OscillatorState {
     this.angle = 0;
     this.prevPhase = 0;
     this.prevRandom = 0;
-    // Don't reallocate the pink-noise filter array; zero it in place.
     const b = this.b;
     if (b) {
       b[0] = 0;
@@ -144,24 +39,13 @@ export class OscillatorState {
       b[5] = 0;
       b[6] = 0;
     }
-    // rng is intentionally not reset — matches the existing fallback behavior
-    // where the module-level RNG persists across allocations.
   }
 }
 
 export class ModulatorState extends OscillatorState {
-  oscillators?: Record<
-    OscillatorType,
-    (t: number, state?: OscillatorState) => number
-  >;
+  oscillators?: Record<OscillatorType, Oscillator>;
 
-  constructor(
-    rng: () => number,
-    oscillators?: Record<
-      OscillatorType,
-      (t: number, state?: OscillatorState) => number
-    >,
-  ) {
+  constructor(rng: () => number, oscillators?: Record<OscillatorType, Oscillator>) {
     super(rng);
     this.oscillators = oscillators;
   }
@@ -178,11 +62,9 @@ export class ModulatorState extends OscillatorState {
 
     this.angle ??= 0;
 
-    // Calculate how much the angle should move this sample
     const clampedHertz = Math.max(0, hertz);
     const phaseDelta = clampedHertz / sampleRate;
 
-    // Accumulate the angle
     this.angle += phaseDelta;
 
     const oscillator = this.oscillators[shape] || this.oscillators["sine"];
@@ -194,7 +76,6 @@ export class ModulatorState extends OscillatorState {
 export const PI2 = 2 * Math.PI;
 
 const fix = (x: number, fractionDigits = 10): number => {
-  // Fix float precision errors
   const result = Number(x.toFixed(fractionDigits));
   return result === 0 ? 0 : result;
 };
@@ -223,9 +104,8 @@ const scaleLinear = (value: number, coefficient: number, constant: number) => {
   return value * coefficient + constant;
 };
 
-const random = (range: number, rng: (() => number) | undefined): number => {
-  const r = rng || Math.random;
-  return Math.ceil(r() * range) * (Math.round(r()) ? 1 : -1);
+const random = (range: number, rng: () => number): number => {
+  return Math.ceil(rng() * range) * (Math.round(rng()) ? 1 : -1);
 };
 
 const sin = (x: number): number => {
@@ -263,21 +143,21 @@ const jitter = (x: number): number => {
   return 0.75 * Math.sin(PI2 * x) + 0.25 * Math.sin(4 * PI2 * x);
 };
 
-export const randomizer = (seed: number): (() => number) => {
-  return function (): number {
-    let t = (seed += 0x6d2b79f5);
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+const SEED_INCREMENT = 0x6d2b79f5;
+
+const NOISE_SEED = 0;
+
+const mulberry32 = (seed: number): number => {
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-const rng = randomizer(0);
+export const randomizer = (seed: number): (() => number) => {
+  return (): number => mulberry32((seed += SEED_INCREMENT));
+};
 
-const whiteState = new OscillatorState(rng);
-
-const whitenoise = (x: number, state?: OscillatorState): number => {
-  const s = state || whiteState;
+const whitenoise = (x: number, s: OscillatorState): number => {
   const prevPhase = s.prevPhase || 0;
   const prevRandom = s.prevRandom || 0;
   const currPhase = frac(x * 2);
@@ -288,10 +168,7 @@ const whitenoise = (x: number, state?: OscillatorState): number => {
   return value;
 };
 
-const pinkState = new OscillatorState(rng);
-
-const pinknoise = (x: number, state?: OscillatorState): number => {
-  const s = state || pinkState;
+const pinknoise = (x: number, s: OscillatorState): number => {
   const prevPhase = s.prevPhase || 0;
   const prevRandom = s.prevRandom || 0;
   const currPhase = frac(x * 2);
@@ -325,10 +202,7 @@ const pinknoise = (x: number, state?: OscillatorState): number => {
   return value;
 };
 
-const brownState = new OscillatorState(rng);
-
-const brownnoise = (x: number, state?: OscillatorState): number => {
-  const s = state || brownState;
+const brownnoise = (x: number, s: OscillatorState): number => {
   const prevPhase = s.prevPhase || 0;
   const prevRandom = s.prevRandom || 0;
   const currPhase = frac(x * 2);
@@ -342,10 +216,7 @@ const brownnoise = (x: number, state?: OscillatorState): number => {
   return value;
 };
 
-export const OSCILLATORS: Record<
-  OscillatorType,
-  (t: number, state?: OscillatorState) => number
-> = {
+export const OSCILLATORS: Record<OscillatorType, Oscillator> = {
   sine,
   triangle,
   sawtooth,
@@ -367,6 +238,38 @@ export const lerp = (
     t = clamp(t, 0, 1);
   }
   return a * (1 - t) + b * t;
+};
+
+interface EnvelopePointStop {
+  at: number;
+  level: number;
+}
+
+export const envelopePointStops = (
+  points: readonly Partial<Record<"time" | "level", unknown>>[] | undefined,
+  sampleRate = 1,
+  speed = 1,
+): EnvelopePointStop[] | undefined =>
+  Array.isArray(points) && points.length
+    ? points
+        .filter((p): p is { time: number; level: number } =>
+          Number.isFinite(p?.time) && Number.isFinite(p?.level))
+        .map((p) => ({ at: (Math.max(0, p.time) * sampleRate) / speed, level: clamp(p.level, 0, 1) }))
+        .sort((a, b) => a.at - b.at)
+    : undefined;
+
+export const envelopePointIndex = (stops: readonly EnvelopePointStop[], at: number, from = 0) => {
+  let index = from;
+  while (index + 1 < stops.length && stops[index + 1]!.at <= at) index++;
+  return index;
+};
+
+export const envelopePointLevel = (stops: readonly EnvelopePointStop[], index: number, at: number) => {
+  const point = stops[index]!;
+  const next = stops[index + 1];
+  return next && at > point.at
+    ? lerp((at - point.at) / (next.at - point.at), point.level, next.level, false)
+    : point.level;
 };
 
 export const unlerp = (value: number, min: number, max: number) => {
@@ -395,7 +298,6 @@ class CombFilter {
     this.buffer.fill(0);
     this.bufIdx = 0;
     this.filterStore = 0;
-    // damp1/damp2/feedback are overwritten in ReverbState.process; no need to reset.
   }
 
   process(input: number): number {
@@ -407,10 +309,11 @@ class CombFilter {
   }
 }
 
+const REVERB_ALLPASS_FEEDBACK = 0.5;
+
 class AllpassFilter {
   buffer: Float32Array;
   bufIdx: number = 0;
-  feedback: number = 0.5;
 
   constructor(size: number) {
     this.buffer = new Float32Array(size);
@@ -419,13 +322,12 @@ class AllpassFilter {
   reset(): void {
     this.buffer.fill(0);
     this.bufIdx = 0;
-    // feedback is fixed at 0.5; don't reset.
   }
 
   process(input: number): number {
     const bufOut = this.buffer[this.bufIdx]!;
     const output = -input + bufOut;
-    this.buffer[this.bufIdx] = input + bufOut * this.feedback;
+    this.buffer[this.bufIdx] = input + bufOut * REVERB_ALLPASS_FEEDBACK;
     if (++this.bufIdx >= this.buffer.length) this.bufIdx = 0;
     return output;
   }
@@ -434,7 +336,6 @@ class AllpassFilter {
 class DelayState {
   buffer: Float32Array;
   position: number = 0;
-  time: number = 0; // seconds since last wrap
   sampleRate: number;
 
   constructor(sampleRate: number) {
@@ -446,7 +347,6 @@ class DelayState {
 
   reset(sampleRate: number): void {
     if (sampleRate !== this.sampleRate) {
-      // Sample rate changed — buffer size is rate-dependent, so rebuild.
       this.buffer = new Float32Array(
         Math.ceil(DELAY_LENGTH_MAX * sampleRate) + 1,
       );
@@ -455,35 +355,24 @@ class DelayState {
       this.buffer.fill(0);
     }
     this.position = 0;
-    this.time = 0;
   }
 
   process(
     dry: number,
     dryMix: number,
-    delayLength: number,
+    period: number,
     delayStrength: number,
     feedback: number,
   ) {
     const delayed = this.buffer[this.position]!;
 
-    // Mix dry and delayed
     const out = dry * dryMix + delayed * delayStrength;
 
-    // Write input + feedback × previous content back into the same position
     this.buffer[this.position] = dry + delayed * feedback;
 
-    // Advance position, safety-wrap at buffer boundary
     this.position++;
-    if (this.position >= this.buffer.length) {
+    if (this.position >= period) {
       this.position = 0;
-    }
-
-    // Wrap the tape loop when accumulated time exceeds delay length
-    this.time += 1 / this.sampleRate;
-    if (this.time > delayLength) {
-      this.position = 0;
-      this.time = 0;
     }
     return out;
   }
@@ -512,7 +401,6 @@ class ReverbState {
 
   reset(sampleRate: number): void {
     if (sampleRate !== this.sampleRate) {
-      // Sample rate changed — comb/allpass buffer sizes are rate-dependent.
       this.sampleRate = sampleRate;
       const scale = sampleRate / 44100;
       for (let i = 0; i < REVERB_COMB_SIZES.length; i++) {
@@ -557,11 +445,29 @@ class ReverbState {
   }
 }
 
+const passFilterDamping = (resonance: number): number =>
+  lerp(resonance, Math.SQRT2, Math.SQRT2 * 2, true);
+
+const filterResponse = (
+  phase: number, a1: number, a2: number, a3: number, b1: number, b2: number,
+): number => {
+  const cos = Math.cos(phase);
+  const sin = Math.sin(phase);
+  const cos2 = 2 * cos * cos - 1;
+  const sin2 = 2 * sin * cos;
+  const divisor = Math.hypot(1 + b1 * cos + b2 * cos2, b1 * sin + b2 * sin2);
+  return divisor > 0 ? Math.hypot(a1 + a2 * cos + a3 * cos2, a2 * sin + a3 * sin2) / divisor : 0;
+};
+
 class PassFilterState {
   input: [number, number] = [0, 0];
   output: [number, number, number] = [0, 0, 0];
+  private a1 = 0;
+  private a2 = 0;
+  private b1 = 0;
+  private b2 = 0;
 
-  constructor() {}
+  constructor(private readonly highpass = false) {}
 
   reset(): void {
     this.input[0] = 0;
@@ -571,27 +477,50 @@ class PassFilterState {
     this.output[2] = 0;
   }
 
+  private limitGain(sampleRate: number, cutoff: number): number | undefined {
+    if (cutoff <= sampleRate * Number.EPSILON) return this.highpass ? 1 : 0;
+    if (cutoff >= sampleRate / 2) return this.highpass ? 0 : 1;
+    return undefined;
+  }
+
+  private tune(sampleRate: number, cutoff: number, resonance: number): void {
+    const r = passFilterDamping(resonance);
+    const c = 1 / Math.tan((Math.PI * cutoff) / sampleRate);
+    const norm = 1 / (1 + r * c + c * c);
+    this.a1 = this.highpass ? c * c * norm : norm;
+    this.a2 = this.highpass ? -2 * this.a1 : 2 * this.a1;
+    this.b1 = 2 * (1 - c * c) * norm;
+    this.b2 = (1 - r * c + c * c) * norm;
+  }
+
+  response(sampleRate: number, cutoff: number, resonance: number) {
+    const limit = this.limitGain(sampleRate, cutoff);
+    if (limit !== undefined) return () => limit;
+    this.tune(sampleRate, cutoff, resonance);
+    const { a1, a2, b1, b2 } = this;
+    return (frequency: number) => filterResponse(PI2 * frequency / sampleRate, a1, a2, a1, b1, b2);
+  }
+
+  decayTime(sampleRate: number, cutoff: number, resonance: number, decay: number): number {
+    if (this.limitGain(sampleRate, cutoff) !== undefined) return 0;
+    this.tune(sampleRate, cutoff, resonance);
+    return filterDecayTime(this.b1, this.b2, sampleRate, decay);
+  }
+
   process(
     sampleRate: number,
     value: number,
     cutoff: number,
     resonance: number,
   ): number {
-    if (cutoff <= 0) {
-      cutoff = Number.EPSILON;
-    }
-    const min = Math.sqrt(2);
-    const r = lerp(resonance, min, min * 2, true);
-    const c = 1 / Math.tan((Math.PI * cutoff) / sampleRate);
-    const a1 = 1 / (1 + r * c + c * c);
-    const a2 = 2 * a1;
-    const a3 = a1;
-    const b1 = 2 * (1 - c * c) * a1;
-    const b2 = (1 - r * c + c * c) * a1;
+    const limit = this.limitGain(sampleRate, cutoff);
+    if (limit !== undefined) return limit === 1 ? value : 0;
+    this.tune(sampleRate, cutoff, resonance);
+    const { a1, a2, b1, b2 } = this;
     const newOutput =
       a1 * value +
       a2 * this.input[0] +
-      a3 * this.input[1] -
+      a1 * this.input[1] -
       b1 * this.output[0] -
       b2 * this.output[1];
     this.input[1] = this.input[0];
@@ -603,6 +532,28 @@ class PassFilterState {
   }
 }
 
+const bandpassTuning = (sampleRate: number, frequency: number, q: number) => {
+  const omega = PI2 * clamp(frequency / sampleRate, 0, 0.5);
+  const alpha = Math.sin(omega) / (2 * clamp(q, 0.1, 30));
+  return { energy: 1 / (1 + alpha), cosine: Math.cos(omega) };
+};
+
+const wahwahTuning = (
+  sampleRate: number,
+  frequency: number,
+  inputStrength: number,
+  inputBandwidth: number,
+) => {
+  const strength = 1 - inputStrength;
+  const bandwidth = 1 - inputBandwidth;
+  const damping = strength / Math.sqrt(1 - strength * strength);
+  const omega = (frequency * 2 * Math.PI) / sampleRate;
+  return {
+    energy: 1 / (1 + damping * Math.tan(omega / (bandwidth * 2))),
+    cosine: Math.cos(omega),
+  };
+};
+
 class BandpassFilterState {
   x0 = 0;
   x1 = 0;
@@ -610,6 +561,9 @@ class BandpassFilterState {
   y0 = 0;
   y1 = 0;
   y2 = 0;
+  private d0 = 0;
+  private d1 = 0;
+  private d2 = 0;
 
   reset(): void {
     this.x0 = 0;
@@ -620,6 +574,22 @@ class BandpassFilterState {
     this.y2 = 0;
   }
 
+  tune(sampleRate: number, frequency: number, q: number): void {
+    const { energy, cosine } = bandpassTuning(sampleRate, frequency, q);
+    this.setPoles(energy, cosine);
+  }
+
+  response(sampleRate: number) {
+    const { d0, d1, d2 } = this;
+    return (frequency: number) => filterResponse(PI2 * frequency / sampleRate, d0, 0, -d0, -d1, d2);
+  }
+
+  private setPoles(e: number, cosine: number): void {
+    this.d0 = 1 - e;
+    this.d1 = 2 * e * cosine;
+    this.d2 = 2 * e - 1;
+  }
+
   process(
     sampleRate: number,
     input: number,
@@ -627,26 +597,36 @@ class BandpassFilterState {
     inputStrength: number,
     inputBandwidth: number,
   ): number {
-    const strength = 1.0 - inputStrength;
-    const bandwidth = 1.0 - inputBandwidth;
-    const damp = strength / Math.sqrt(1.0 - strength * strength);
-    const wo = (frequency * 2 * Math.PI) / sampleRate;
-    const e = 1.0 / (1.0 + damp * Math.tan(wo / (bandwidth * 2.0)));
-    const p = Math.cos(wo);
-    const d0 = 1.0 - e;
-    const d1 = 2.0 * e * p;
-    const d2 = 2.0 * e - 1.0;
+    const { energy, cosine } = wahwahTuning(sampleRate, frequency, inputStrength, inputBandwidth);
+    this.setPoles(energy, cosine);
+    return this.apply(input);
+  }
+
+  apply(input: number): number {
     this.x0 = this.x1;
     this.x1 = this.x2;
     this.x2 = input;
     this.y0 = this.y1;
     this.y1 = this.y2;
-    this.y2 = d0 * this.x2 - d0 * this.x0 + d1 * this.y1 - d2 * this.y0;
+    this.y2 =
+      this.d0 * this.x2 -
+      this.d0 * this.x0 +
+      this.d1 * this.y1 -
+      this.d2 * this.y0;
     return this.y2;
   }
 }
 
-class FMState {
+export const getBandpassResponse = (sampleRate: number, cutoff: number, q: number) => {
+  const filter = new BandpassFilterState();
+  filter.tune(sampleRate, cutoff, q);
+  return filter.response(sampleRate);
+};
+
+export const getPassFilterResponse = (sampleRate: number, cutoff: number, resonance: number, highpass: boolean) =>
+  new PassFilterState(highpass).response(sampleRate, cutoff, resonance);
+
+export class FMState {
   angle: number = 0;
 
   reset(): void {
@@ -669,7 +649,10 @@ class FMState {
   }
 }
 
-class BitCrushState {
+const bitcrushPhaseStep = (skip: number, sampleRate: number): number =>
+  (BITSKIP_MIN_PHASE_DELTA + Math.pow(1 - skip, BITSKIP_PHASE_EXPONENT)) * (44100 / sampleRate);
+
+export class BitCrushState {
   skipPhase: number = 1.0;
   skipLastSample: number = 0.0;
 
@@ -684,18 +667,14 @@ class BitCrushState {
     skip: number,
     sampleRate: number,
   ) {
-    // Crush
-    const crushValue = Math.pow(crush, BITCRUSH_CRUSH_EXPONENT); // getExp(0.2): pow(slider, 0.2)
+    const crushValue = Math.pow(crush, BITCRUSH_CRUSH_EXPONENT);
     const numOptions = Math.pow(
       2,
       BITCRUSH_BIT_DEPTH - BITCRUSH_BIT_DEPTH * crushValue,
     );
     sampleValue = Math.trunc(sampleValue * numOptions) / numOptions;
 
-    // Skip
-    this.skipPhase +=
-      (BITSKIP_MIN_PHASE_DELTA + Math.pow(1.0 - skip, BITSKIP_PHASE_EXPONENT)) *
-      (44100 / sampleRate);
+    this.skipPhase += bitcrushPhaseStep(skip, sampleRate);
     if (this.skipPhase > 1.0) {
       this.skipPhase -= 1.0;
       this.skipLastSample = sampleValue;
@@ -704,13 +683,12 @@ class BitCrushState {
   }
 }
 
-class EffectChainState {
+export class EffectChainState {
   effectChain: Int32Array = new Int32Array(NUM_REORDERABLE_EFFECTS);
   effectChainOrders: Int32Array = new Int32Array(NUM_REORDERABLE_EFFECTS);
   effectChainLength: number = 0;
 
   reset(): void {
-    // Slot values are overwritten by addEffect; only the length needs resetting.
     this.effectChainLength = 0;
   }
 
@@ -727,8 +705,6 @@ class EffectChainState {
     const effectChainOrders = this.effectChainOrders;
     const effectChainLength = this.effectChainLength;
 
-    // Insertion sort by order, with canonical effect index as the tie-break.
-    // At most 5 elements — branchy but allocation-free.
     for (let i = 1; i < effectChainLength; i++) {
       const eVal = effectChain[i]!;
       const oVal = effectChainOrders[i]!;
@@ -755,6 +731,7 @@ export class SynthesisState {
   ringState: ModulatorState;
   wahwahState: ModulatorState;
   wahwahBandpassState: BandpassFilterState;
+  bandpassState = new BandpassFilterState();
   reverbState: ReverbState;
   lowpassState: PassFilterState;
   highpassState: PassFilterState;
@@ -762,23 +739,20 @@ export class SynthesisState {
   fmState: FMState;
   bitcrushState: BitCrushState;
   effectChainState: EffectChainState;
+  harmonicState: OscillatorState;
+  noiseSeed = NOISE_SEED;
+  readonly rng = (): number => mulberry32((this.noiseSeed += SEED_INCREMENT));
 
-  constructor(
-    sampleRate: number,
-    rng: () => number,
-    oscillators?: Record<
-      OscillatorType,
-      (t: number, state?: OscillatorState) => number
-    >,
-  ) {
-    this.waveState = new ModulatorState(rng, oscillators);
-    this.vibratoState = new ModulatorState(rng, oscillators);
-    this.tremoloState = new ModulatorState(rng, oscillators);
-    this.ringState = new ModulatorState(rng, oscillators);
-    this.wahwahState = new ModulatorState(rng, oscillators);
+  constructor(sampleRate: number, oscillators?: Record<OscillatorType, Oscillator>) {
+    this.waveState = new ModulatorState(this.rng, oscillators);
+    this.vibratoState = new ModulatorState(this.rng, oscillators);
+    this.tremoloState = new ModulatorState(this.rng, oscillators);
+    this.ringState = new ModulatorState(this.rng, oscillators);
+    this.wahwahState = new ModulatorState(this.rng, oscillators);
+    this.harmonicState = new OscillatorState(this.rng);
     this.wahwahBandpassState = new BandpassFilterState();
     this.lowpassState = new PassFilterState();
-    this.highpassState = new PassFilterState();
+    this.highpassState = new PassFilterState(true);
     this.delayState = new DelayState(sampleRate);
     this.reverbState = new ReverbState(sampleRate);
     this.fmState = new FMState();
@@ -787,12 +761,15 @@ export class SynthesisState {
   }
 
   reset(sampleRate: number): void {
+    this.noiseSeed = NOISE_SEED;
+    this.harmonicState.reset();
     this.waveState.reset();
     this.vibratoState.reset();
     this.tremoloState.reset();
     this.ringState.reset();
     this.wahwahState.reset();
     this.wahwahBandpassState.reset();
+    this.bandpassState.reset();
     this.lowpassState.reset();
     this.highpassState.reset();
     this.delayState.reset(sampleRate);
@@ -852,6 +829,9 @@ export const choose = <T>(
   return choices?.[index];
 };
 
+export const arpeggioSteps = (synth: Synth): ArpeggioStep[] =>
+  Array.isArray(synth.arpeggio?.steps) ? synth.arpeggio.steps : [];
+
 export const getDeltaPerSample = (
   thingsPerSecond: number,
   samplesPerSecond: number,
@@ -876,10 +856,11 @@ const getEnvelopeVolume = (
   sustainLevel: number,
   sustainSound: boolean,
   limitSound: boolean,
+  envelopeLimit?: number,
 ): number => {
   const localIndex = i - startIndex;
   const length = endIndex - startIndex - 1;
-  const duration = length / sampleRate;
+  const duration = envelopeLimit ?? length / sampleRate;
   const soundDuration =
     delayDuration +
     attackDuration +
@@ -889,7 +870,6 @@ const getEnvelopeVolume = (
   const minDuration =
     delayDuration + attackDuration + decayDuration + releaseDuration;
   if (soundDuration > duration && limitSound) {
-    // Limit sound to duration
     if (minDuration <= duration) {
       sustainDuration = duration - minDuration;
     } else {
@@ -905,10 +885,8 @@ const getEnvelopeVolume = (
     }
   }
   if (soundDuration < duration && sustainSound) {
-    // Sustain sound up until duration
     sustainDuration += duration - soundDuration;
   }
-  // Calculate start and end indices
   const delayEndTime = delayDuration;
   const attackEndTime = delayDuration + attackDuration;
   const decayEndTime = delayDuration + attackDuration + decayDuration;
@@ -930,7 +908,6 @@ const getEnvelopeVolume = (
   const sustainEndIndex = sustainEndTime * sampleRate;
   const releaseStartIndex = sustainEndIndex;
   const releaseEndIndex = releaseEndTime * sampleRate;
-  // Calculate start and end volumes
   const delayStartVolume = 0;
   const delayEndVolume = 0;
   const attackStartVolume = 0;
@@ -942,55 +919,49 @@ const getEnvelopeVolume = (
   const releaseStartVolume = sustainLevel;
   const releaseEndVolume = 0;
   if (localIndex < delayStartIndex) {
-    // before delay
     return 0;
   }
   if (localIndex < delayEndIndex) {
-    // delay
     const delayP =
       (localIndex - delayStartIndex) / (delayEndIndex - delayStartIndex);
     return lerp(delayP, delayStartVolume, delayEndVolume, true);
   }
   if (localIndex < attackEndIndex) {
-    // attack
     const attackP =
       (localIndex - attackStartIndex) / (attackEndIndex - attackStartIndex);
     return lerp(attackP, attackStartVolume, attackEndVolume, true);
   }
   if (localIndex < decayEndIndex) {
-    // decay
     const decayP =
       (localIndex - decayStartIndex) / (decayEndIndex - decayStartIndex);
     return lerp(decayP, decayStartVolume, decayEndVolume, true);
   }
   if (localIndex < sustainEndIndex) {
-    // sustain
     const sustainP =
       (localIndex - sustainStartIndex) / (sustainEndIndex - sustainStartIndex);
     return lerp(sustainP, sustainStartVolume, sustainEndVolume, true);
   }
   if (localIndex < releaseEndIndex) {
-    // release
     const releaseP =
       (localIndex - releaseStartIndex) / (releaseEndIndex - releaseStartIndex);
     return lerp(releaseP, releaseStartVolume, releaseEndVolume, true);
   }
-  // after release
   return 0;
 };
 
-export const getDelayTailDuration = (synth: Synth): number => {
-  if (
-    !synth.delay.on ||
-    synth.delay.strength <= 0 ||
-    synth.delay.length <= 0 ||
-    synth.delay.feedback <= 0
-  ) {
+export const getDelayPeriodSamples = (length: number, sampleRate: number): number =>
+  Math.floor(clamp(length, 0, DELAY_LENGTH_MAX) * sampleRate) + 1;
+
+const getDelayTailDuration = (synth: Synth, sampleRate: number, decay: number): number => {
+  if (!synth.delay.on || synth.delay.strength <= 0) {
     return 0;
   }
-  const feedback = synth.delay.feedback;
-  const numLoops = -3 / Math.log10(Math.max(feedback, 0.001));
-  return numLoops * synth.delay.length;
+  const period = getDelayPeriodSamples(synth.delay.length, sampleRate) / sampleRate;
+  const feedback = Math.abs(synth.delay.feedback);
+  if (feedback >= 1) return Infinity;
+  if (feedback === 0) return period;
+  const numLoops = -decay / Math.log10(feedback);
+  return (1 + numLoops) * period;
 };
 
 export const getReverbTailDuration = (
@@ -1003,28 +974,82 @@ export const getReverbTailDuration = (
 
   const room_size = synth.reverb.room_size;
   const combFeedback = 0.7 + 0.28 * room_size;
-  const effectiveFeedback = combFeedback;
-  const longestCombSamples = Math.floor(1617 * (sampleRate / 44100));
-  const longestCombDelay = longestCombSamples / sampleRate;
-  const reverbTailDuration =
-    (longestCombDelay * -3) / Math.log10(effectiveFeedback);
-
-  return reverbTailDuration;
+  const scale = sampleRate / 44100;
+  const combDelay = Math.floor(REVERB_COMB_SIZES.at(-1)! * scale) / sampleRate;
+  const allpassDelay = REVERB_ALLPASS_SIZES.reduce(
+    (samples, size) => samples + Math.floor(size * scale), 0,
+  ) / sampleRate;
+  return -3 * (combDelay / Math.log10(combFeedback) +
+    allpassDelay / Math.log10(REVERB_ALLPASS_FEEDBACK));
 };
 
-export const getDuration = (synth: Synth, sampleRate: number): number => {
-  const soundDuration =
-    synth.envelope.offset +
-    synth.envelope.attack +
-    synth.envelope.decay +
-    synth.envelope.sustain +
-    synth.envelope.release;
+const filterDecayTime = (b1: number, b2: number, sampleRate: number, decay: number): number => {
+  const discriminant = b1 * b1 - 4 * b2;
+  const radius = discriminant < 0 ? Math.sqrt(b2) : (Math.abs(b1) + Math.sqrt(discriminant)) / 2;
+  if (radius >= 1) return Infinity;
+  return (2 + (radius > 0 ? -decay / Math.log10(radius) : 0)) / sampleRate;
+};
 
-  const delayTailDuration = getDelayTailDuration(synth);
+const passFilterDecayTime = (
+  filter: Synth["highpass"] | Synth["lowpass"],
+  sampleRate: number,
+  inputDuration: number,
+  decay: number,
+): number => {
+  if (!filter.on) return 0;
+  const state = new PassFilterState();
+  const resonance = "resonance" in filter ? filter.resonance : 0;
+  const endCutoff = filter.cutoff + getDeltaPerSample(filter.cutoff_ramp, sampleRate) * sampleRate * inputDuration;
+  return Math.max(
+    state.decayTime(sampleRate, filter.cutoff, resonance, decay),
+    state.decayTime(sampleRate, endCutoff, resonance, decay),
+  );
+};
+
+export const getEffectTailDuration = (
+  synth: Synth,
+  sampleRate: number,
+  soundDuration: number,
+): number => {
+  const edge = synth.distortion.on
+    ? Math.max(0, synth.distortion.edge, synth.distortion.edge_ramp > 0 ? 1 : 0)
+    : 0;
+  const decay = 4 / distortionExponent(edge);
+  const delayTail = getDelayTailDuration(synth, sampleRate, decay);
+  let wahwahTail = 0;
+  if (synth.wahwah.on) {
+    const peakStrength = synth.wahwah.strength_ramp > 0 ? 1 : clamp(synth.wahwah.strength, 0, 1);
+    if (peakStrength > 0) {
+      const { energy, cosine } = wahwahTuning(
+        sampleRate,
+        (WAHWAH_LFO_CONSTANT - WAHWAH_LFO_COEFFICIENT) ** 2,
+        peakStrength * WAHWAH_STRENGTH_MULTIPLIER,
+        WAHWAH_BANDWIDTH,
+      );
+      wahwahTail = filterDecayTime(-2 * energy * cosine, 2 * energy - 1, sampleRate, decay);
+    }
+  }
+  let bitcrushTail = 0;
+  if (synth.bitcrush.on) {
+    const maxHold = 1 / (BITSKIP_MIN_PHASE_DELTA * 44100);
+    const duration = soundDuration + delayTail + wahwahTail + maxHold;
+    const ramp = synth.bitcrush.skip_ramp;
+    const skip = clamp(synth.bitcrush.skip + (ramp > 0 ? ramp * duration : 0), 0, 1);
+    bitcrushTail = Math.floor(1 / bitcrushPhaseStep(skip, sampleRate)) / sampleRate;
+  }
+  const upstreamTail = delayTail + bitcrushTail + wahwahTail;
+  const inputDuration = soundDuration + upstreamTail;
+  if (!Number.isFinite(inputDuration)) return inputDuration;
+  const bandpass = synth.bandpass;
+  let filterTail = 0;
+  if (bandpass?.on && bandpass.frequency > 0 && bandpass.frequency < sampleRate / 2) {
+    const { energy, cosine } = bandpassTuning(sampleRate, bandpass.frequency, bandpass.q);
+    filterTail = filterDecayTime(-2 * energy * cosine, 2 * energy - 1, sampleRate, decay);
+  }
+  filterTail += passFilterDecayTime(synth.lowpass, sampleRate, inputDuration, decay) +
+    passFilterDecayTime(synth.highpass, sampleRate, inputDuration, decay);
   const reverbTailDuration = getReverbTailDuration(synth, sampleRate);
-  const tailDuration = Math.max(delayTailDuration, reverbTailDuration);
-
-  return soundDuration + tailDuration;
+  return upstreamTail + filterTail + reverbTailDuration;
 };
 
 export const PITCH_SEMITONES_MULTIPLIER = 160;
@@ -1060,6 +1085,22 @@ export const WAHWAH_CONSTANT = 1.0;
 export const WAHWAH_MAX_RATE = 5;
 export const WAHWAH_RATE_FLOOR = 0.1;
 
+export const MODULATION_RATES = {
+  vibrato: { rampMultiplier: VIBRATO_RATE_RAMP_MULTIPLIER, floor: 0, maxRoot: VIBRATO_MAX_RATE },
+  tremolo: { rampMultiplier: TREMOLO_RATE_RAMP_MULTIPLIER, floor: TREMOLO_RATE_FLOOR, maxRoot: TREMOLO_MAX_RATE },
+  ring: { rampMultiplier: RING_RATE_RAMP_MULTIPLIER, floor: RING_RATE_FLOOR, maxRoot: RING_MAX_RATE },
+  wahwah: { rampMultiplier: WAHWAH_RATE_RAMP_MULTIPLIER, floor: WAHWAH_RATE_FLOOR, maxRoot: WAHWAH_MAX_RATE },
+};
+
+export const advanceModulationRate = (
+  rate: number,
+  delta: number,
+  { floor, maxRoot }: (typeof MODULATION_RATES)[keyof typeof MODULATION_RATES],
+): number => {
+  const rampedRoot = clamp(Math.sqrt(Math.max(0, rate - floor)) + delta, 0, maxRoot);
+  return rampedRoot ** 2 + floor;
+};
+
 export const FM_STRENGTH_MULTIPLIER = 0.8;
 export const FM_DEPTH_MULTIPLIER = 300;
 export const FM_DEPTH_OFFSET = 1.0;
@@ -1070,13 +1111,18 @@ export const DISTORTION_GRIT_MIN = 1;
 export const DISTORTION_GRIT_MAX = 2;
 export const DISTORTION_EDGE_MULTIPLIER = 10;
 
+const distortionExponent = (edge: number): number => 1 / (1 + edge * DISTORTION_EDGE_MULTIPLIER);
+
+export const distortSample = (sample: number, edge: number): number =>
+  edge > 0 ? Math.sign(sample) * Math.pow(Math.abs(sample), distortionExponent(edge)) : sample;
+
 export const DELAY_DRY_MIX = 0.5;
 export const DELAY_LENGTH_MAX = 0.5;
 
-export const BITCRUSH_CRUSH_EXPONENT = 0.2; // getExp(0.2) on bitCrushStrength
-export const BITCRUSH_BIT_DEPTH = 16; // 2^(16 - 16×crushValue) discrete levels
-export const BITSKIP_MIN_PHASE_DELTA = 0.001; // minimum phase advance per sample
-export const BITSKIP_PHASE_EXPONENT = 4; // (1 - skip)^4 in phase delta formula
+export const BITCRUSH_CRUSH_EXPONENT = 0.2;
+export const BITCRUSH_BIT_DEPTH = 16;
+export const BITSKIP_MIN_PHASE_DELTA = 0.001;
+export const BITSKIP_PHASE_EXPONENT = 4;
 
 export const NUM_REORDERABLE_EFFECTS = 5;
 export const EFFECT = {
@@ -1095,12 +1141,14 @@ export const fillSoundBuffer = (
   startIndex: number,
   endIndex: number,
   currentState: SynthesisState,
-  soundBuffer: Float32Array,
+  soundBuffer: Float32Array | Float64Array,
   volumeBuffer?: Float32Array,
   pitchBuffer?: Float32Array,
   pitchRange?: [number, number],
   gain?: number | Float32Array,
   frequency?: number | Float32Array,
+  speed = 1,
+  envelopeLimit?: number,
 ): void => {
   const synth_shape = synth.shape;
   const synth_phase = synth.phase;
@@ -1122,6 +1170,12 @@ export const fillSoundBuffer = (
   const env_sustain_duration = synth.envelope.sustain;
   const env_release_duration = synth.envelope.release;
   const env_sustain_level = synth.envelope.level;
+  const points = envelopePointStops(synth.envelope.points, sampleRate, speed);
+  let pointIndex = 0;
+  const bandpass = synth.bandpass;
+  if (bandpass?.on) {
+    currentState.bandpassState.tune(sampleRate, bandpass.frequency, bandpass.q);
+  }
   const lowpass_on = synth.lowpass.on;
   const lowpass_cutoff = synth.lowpass.cutoff;
   const lowpass_resonance = synth.lowpass.resonance;
@@ -1151,10 +1205,7 @@ export const fillSoundBuffer = (
   const arpeggio_max_octaves = synth.arpeggio.max_octaves;
   const arpeggio_max_notes = synth.arpeggio.max_notes;
   const arpeggio_glide = synth.arpeggio.glide;
-  const arpeggio_tones = synth.arpeggio.tones;
-  const arpeggio_shapes = synth.arpeggio.shapes;
-  const arpeggio_levels = synth.arpeggio.levels;
-  const arpeggio_phases = synth.arpeggio.phases;
+  const arpeggio_steps = arpeggioSteps(synth);
   const arpeggio_direction = synth.arpeggio.direction;
   const harmonics_on = synth.harmonics.on;
   const harmonics_count = synth.harmonics.count;
@@ -1166,20 +1217,15 @@ export const fillSoundBuffer = (
   const bitcrush_crush = synth.bitcrush.crush;
   const bitcrush_skip = synth.bitcrush.skip;
   const delay_on = synth.delay.on;
-  const delay_length = synth.delay.length;
+  const delay_period = getDelayPeriodSamples(synth.delay.length, sampleRate);
   const delay_strength = synth.delay.strength;
   const delay_feedback = synth.delay.feedback;
+  const reverb = synth.reverb;
 
-  const numNotesInArp = Math.max(
-    arpeggio_tones?.length ?? 0,
-    arpeggio_shapes?.length ?? 0,
-    arpeggio_levels?.length ?? 0,
-    arpeggio_phases?.length ?? 0,
-  );
+  const numNotesInArp = arpeggio_steps.length;
 
   const arpeggioGlideLength = arpeggio_glide * sampleRate;
 
-  // Speed (Hz / s) -> (Hz / sample)
   const freqRamp = synth.pitch.frequency_ramp;
   let pitchSpeed = freqRamp / sampleRate;
   const freqTorque = synth.pitch.frequency_torque;
@@ -1194,7 +1240,7 @@ export const fillSoundBuffer = (
   const highpassCutoffDelta = getDeltaPerSample(highpassCutoffRamp, sampleRate);
 
   const vibratoRateRamp =
-    synth.vibrato.rate_ramp * VIBRATO_RATE_RAMP_MULTIPLIER;
+    synth.vibrato.rate_ramp * MODULATION_RATES.vibrato.rampMultiplier;
   const vibratoRateDelta = getDeltaPerSample(vibratoRateRamp, sampleRate);
   const vibratoStrengthDelta = getDeltaPerSample(
     synth.vibrato.strength_ramp,
@@ -1211,21 +1257,21 @@ export const fillSoundBuffer = (
   );
 
   const tremoloRateRamp =
-    synth.tremolo.rate_ramp * TREMOLO_RATE_RAMP_MULTIPLIER;
+    synth.tremolo.rate_ramp * MODULATION_RATES.tremolo.rampMultiplier;
   const tremoloRateDelta = getDeltaPerSample(tremoloRateRamp, sampleRate);
   const tremoloStrengthDelta = getDeltaPerSample(
     synth.tremolo.strength_ramp,
     sampleRate,
   );
 
-  const ringRateRamp = synth.ring.rate_ramp * RING_RATE_RAMP_MULTIPLIER;
+  const ringRateRamp = synth.ring.rate_ramp * MODULATION_RATES.ring.rampMultiplier;
   const ringRateDelta = getDeltaPerSample(ringRateRamp, sampleRate);
   const ringStrengthDelta = getDeltaPerSample(
     synth.ring.strength_ramp,
     sampleRate,
   );
 
-  const wahwahRateRamp = synth.wahwah.rate_ramp * WAHWAH_RATE_RAMP_MULTIPLIER;
+  const wahwahRateRamp = synth.wahwah.rate_ramp * MODULATION_RATES.wahwah.rampMultiplier;
   const wahwahRateDelta = getDeltaPerSample(wahwahRateRamp, sampleRate);
   const wahwahStrengthDelta = getDeltaPerSample(
     synth.wahwah.strength_ramp,
@@ -1286,6 +1332,7 @@ export const fillSoundBuffer = (
   let arpTargetFrequencyFactor = 1;
   let arpGlideSpeed = 0;
   let arpAmplitudeFactor = 1;
+  let arpShape = synth_shape;
 
   let currentAngle = synth_phase;
   let previousAngle = currentAngle;
@@ -1294,7 +1341,6 @@ export const fillSoundBuffer = (
   const MIN_FREQ = 0;
   const MAX_FREQ = sampleRate / 4;
 
-  // Repopulate the effect chain. Reset first so reused state doesn't double-add.
   currentState.effectChainState.reset();
   if (tremolo_on) {
     currentState.effectChainState.addEffect(
@@ -1319,7 +1365,6 @@ export const fillSoundBuffer = (
   }
   currentState.effectChainState.orderEffects();
 
-  // Fill buffer
   for (let i = startIndex; i < endIndex; i += 1) {
     const masterVolume =
       typeof nodeGain === "number" ? nodeGain : (nodeGain?.[i] ?? 1);
@@ -1343,12 +1388,7 @@ export const fillSoundBuffer = (
     let samplePitch = baseSampleFrequency * arpFrequencyFactor;
     let periodLength = samplePitch > 0 ? sampleRate / samplePitch : 0;
 
-    // Arpeggio Effect
-    if (
-      arpeggio_on &&
-      arpeggio_tones?.length > 0 &&
-      arpNumNotesPlayed < arpeggio_max_notes - 1
-    ) {
+    if (arpeggio_on && numNotesInArp > 0) {
       const isZeroCrossing =
         localIndex > 0 && Math.floor(currentAngle) > Math.floor(previousAngle);
 
@@ -1356,7 +1396,6 @@ export const fillSoundBuffer = (
         arpWaitingForZeroCrossing = true;
       }
 
-      // Advance glide toward target each sample
       if (arpGlideSpeed > 0) {
         arpFrequencyFactor = Math.min(
           arpTargetFrequencyFactor,
@@ -1372,43 +1411,30 @@ export const fillSoundBuffer = (
 
       if (
         arpWaitingForZeroCrossing &&
-        (isZeroCrossing || arpNumNotesPlayed === -1)
+        (isZeroCrossing || arpNumNotesPlayed === -1) &&
+        arpNumNotesPlayed < arpeggio_max_notes - 1
       ) {
         arpWaitingForZeroCrossing = false;
         arpNumNotesPlayed += 1;
 
-        const cycleIndex = getCycleIndex(
-          arpNumNotesPlayed,
-          arpeggio_tones?.length ?? 0,
-        );
+        const cycleIndex = getCycleIndex(arpNumNotesPlayed, numNotesInArp);
         const isReversed = isChoicesReversed(cycleIndex, arpeggio_direction);
         const arpOctaveSemitones = getOctaveSemitones(
           cycleIndex,
           isReversed,
           arpeggio_max_octaves,
         );
+        const step = choose(
+          arpeggio_steps,
+          numNotesInArp,
+          arpNumNotesPlayed,
+          isReversed,
+        );
 
-        arpAmplitudeFactor =
-          choose(
-            arpeggio_levels,
-            numNotesInArp,
-            arpNumNotesPlayed,
-            isReversed,
-          ) ?? 1;
-        const arpNoteSemitones =
-          choose(
-            arpeggio_tones,
-            numNotesInArp,
-            arpNumNotesPlayed,
-            isReversed,
-          ) ?? 0;
-        const arpNotePhase =
-          choose(
-            arpeggio_phases,
-            numNotesInArp,
-            arpNumNotesPlayed,
-            isReversed,
-          ) ?? 0;
+        arpAmplitudeFactor = step?.level ?? 1;
+        const arpNoteSemitones = step?.tone ?? 0;
+        const arpNotePhase = step?.phase ?? 0;
+        arpShape = step?.shape ?? synth_shape;
 
         const arpSemitones = arpOctaveSemitones + arpNoteSemitones;
         const secondsPerNote = 1 / arpeggioRate;
@@ -1417,49 +1443,27 @@ export const fillSoundBuffer = (
           convertSemitonesToFrequencyFactor(arpSemitones);
 
         if (arpNumNotesPlayed === 0 || arpeggioGlideLength === 0) {
-          // First note: snap immediately
           arpFrequencyFactor = arpTargetFrequencyFactor;
           arpGlideSpeed = 0;
           samplePitch = baseSampleFrequency * arpFrequencyFactor;
         } else {
-          // Subsequent notes: glide to smooth out transition between notes
           arpGlideSpeed =
             (arpTargetFrequencyFactor - arpFrequencyFactor) /
             arpeggioGlideLength;
-          // samplePitch stays at current value for this zero-crossing sample;
-          // glide begins from the next sample
         }
 
         arpLengthLeft = Math.round(sampleRate * secondsPerNote);
         currentAngle = Math.floor(currentAngle) + arpNotePhase;
       }
 
-      // Evaluate current arpeggio shape
-      const activeNoteIndex = Math.max(0, arpNumNotesPlayed);
-      const activeCycleIndex = getCycleIndex(
-        activeNoteIndex,
-        arpeggio_tones?.length ?? 0,
-      );
-      const activeIsReversed = isChoicesReversed(
-        activeCycleIndex,
-        arpeggio_direction,
-      );
-      sampleShape =
-        choose(
-          arpeggio_shapes,
-          numNotesInArp,
-          activeNoteIndex,
-          activeIsReversed,
-        ) ?? synth_shape;
+      sampleShape = arpShape;
 
       if (!arpWaitingForZeroCrossing) {
         arpLengthLeft -= 1;
       }
     }
 
-    // Distortion Grit Effect (Square Width)
     if (distortion_on && distortionGrit > 0 && periodLength > 0) {
-      // Check where we are precisely in a 2-cycle loop
       const doubleCyclePhase = currentAngle % 2.0;
 
       const shortDistortionMod = lerp(
@@ -1470,15 +1474,13 @@ export const fillSoundBuffer = (
       );
       const longDistortionMod = 2 - 1 / shortDistortionMod;
 
-      // Because currentAngle equals exact cycles, < 1.0 is exactly the first wave!
       if (doubleCyclePhase < 1.0) {
-        samplePitch *= shortDistortionMod; // Fast cycle
+        samplePitch *= shortDistortionMod;
       } else {
-        samplePitch /= longDistortionMod; // Slow cycle
+        samplePitch /= longDistortionMod;
       }
     }
 
-    // Vibrato Effect
     if (vibrato_on) {
       const vibratoMod = currentState.vibratoState.process(
         sampleRate,
@@ -1494,7 +1496,6 @@ export const fillSoundBuffer = (
       samplePitch *= vibratoMultiplier;
     }
 
-    // FM Effect
     if (fm_on) {
       const fmOffset = currentState.fmState.process(
         samplePitch,
@@ -1515,7 +1516,6 @@ export const fillSoundBuffer = (
       pitchBuffer[i] = samplePitch;
     }
 
-    // Base Waveform
     previousAngle = currentAngle;
     currentAngle += samplePitch / sampleRate;
 
@@ -1527,19 +1527,17 @@ export const fillSoundBuffer = (
 
     let sampleValue = 0;
     let harmonicStrength = 1.0;
-    let harmonicAngleMult = 1.0; // 1× for fundamental, 2× first harmonic, 4× second, etc...
+    let harmonicAngleMult = 1.0;
 
     for (let h = 0; h < totalHarmonics; h++) {
-      // Pass waveState only for the fundamental — higher harmonics use their own
-      // angle and don't need shared stateful noise tracking
       sampleValue +=
         oscillator(
           currentAngle * harmonicAngleMult,
-          h === 0 ? currentState.waveState : undefined,
+          h === 0 ? currentState.waveState : currentState.harmonicState,
         ) * harmonicStrength;
 
-      harmonicStrength *= harmonicsFalloff; // reduce amplitude each harmonic
-      harmonicAngleMult *= 2; // double frequency each harmonic
+      harmonicStrength *= harmonicsFalloff;
+      harmonicAngleMult *= 2;
     }
 
     sampleValue *= Math.max(0, arpAmplitudeFactor);
@@ -1547,7 +1545,7 @@ export const fillSoundBuffer = (
       volumeBuffer[i]! *= arpAmplitudeFactor;
     }
 
-    const envelopeVolume = getEnvelopeVolume(
+    let envelopeVolume = getEnvelopeVolume(
       i,
       startIndex,
       endIndex,
@@ -1560,14 +1558,18 @@ export const fillSoundBuffer = (
       env_sustain_level,
       sustainSound,
       limitSound,
+      envelopeLimit,
     );
 
+    if (points?.length) {
+      pointIndex = envelopePointIndex(points, localIndex, pointIndex);
+      envelopeVolume *= envelopePointLevel(points, pointIndex, localIndex);
+    }
     sampleValue *= Math.max(0, envelopeVolume);
     if (volumeBuffer) {
       volumeBuffer[i] = envelopeVolume;
     }
 
-    // Reorderable post-envelope effects
     for (let e = 0; e < currentState.effectChainState.effectChainLength; e++) {
       const effect = currentState.effectChainState.effectChain[e];
       if (effect === EFFECT.TREMOLO) {
@@ -1635,16 +1637,19 @@ export const fillSoundBuffer = (
         sampleValue = currentState.delayState.process(
           sampleValue,
           DELAY_DRY_MIX,
-          delay_length,
+          delay_period,
           delay_strength,
           delay_feedback,
         );
       }
     }
 
+    if (bandpass?.on) {
+      sampleValue = currentState.bandpassState.apply(sampleValue);
+    }
+
     const activeCutoff = lowpassCutoff;
 
-    // Lowpass Filter (3-band EQ slot)
     if (lowpass_on) {
       sampleValue = currentState.lowpassState.process(
         sampleRate,
@@ -1654,7 +1659,6 @@ export const fillSoundBuffer = (
       );
     }
 
-    // Highpass Filter (3-band EQ slot)
     if (highpass_on) {
       sampleValue = currentState.highpassState.process(
         sampleRate,
@@ -1664,26 +1668,23 @@ export const fillSoundBuffer = (
       );
     }
 
-    // Distortion Edge
-    if (distortion_on && distortionEdge > 0) {
-      const compressionFactor =
-        1 / (1 + distortionEdge * DISTORTION_EDGE_MULTIPLIER);
-      if (sampleValue > 0) {
-        sampleValue = Math.pow(sampleValue, compressionFactor);
-      } else {
-        sampleValue = -Math.pow(-sampleValue, compressionFactor);
-      }
-    }
+    if (distortion_on) sampleValue = distortSample(sampleValue, distortionEdge);
 
     sampleValue *= Math.max(0, masterVolume);
     if (volumeBuffer) {
       volumeBuffer[i]! *= masterVolume;
     }
 
-    // Set Buffer
+    if (reverb.on) {
+      sampleValue = currentState.reverbState.process(
+        Math.fround(sampleValue),
+        reverb.room_size,
+        reverb.mix,
+        reverb.damping,
+      );
+    }
     soundBuffer[i] = (soundBuffer[i] ?? 0) + sampleValue;
 
-    // Ramp values
     pitchAccel += pitchJerk;
     pitchSpeed += pitchAccel;
     pitchOffset += pitchSpeed;
@@ -1698,36 +1699,16 @@ export const fillSoundBuffer = (
     arpeggioRate += arpeggioRateDelta;
 
     vibratoStrength = clamp(vibratoStrength + vibratoStrengthDelta, 0, 1);
-    const vibratoU = clamp(
-      Math.sqrt(vibratoRate) + vibratoRateDelta,
-      0,
-      VIBRATO_MAX_RATE,
-    );
-    vibratoRate = Math.pow(vibratoU, 2);
+    vibratoRate = advanceModulationRate(vibratoRate, vibratoRateDelta, MODULATION_RATES.vibrato);
 
     tremoloStrength = clamp(tremoloStrength + tremoloStrengthDelta, 0, 1);
-    const tremoloU = clamp(
-      Math.sqrt(clamp(tremoloRate - TREMOLO_RATE_FLOOR, 0)) + tremoloRateDelta,
-      0,
-      TREMOLO_MAX_RATE,
-    );
-    tremoloRate = Math.pow(tremoloU, 2) + TREMOLO_RATE_FLOOR;
+    tremoloRate = advanceModulationRate(tremoloRate, tremoloRateDelta, MODULATION_RATES.tremolo);
 
     ringStrength = clamp(ringStrength + ringStrengthDelta, 0, 1);
-    const ringU = clamp(
-      Math.sqrt(clamp(ringRate - RING_RATE_FLOOR, 0)) + ringRateDelta,
-      0,
-      RING_MAX_RATE,
-    );
-    ringRate = Math.pow(ringU, 2) + RING_RATE_FLOOR;
+    ringRate = advanceModulationRate(ringRate, ringRateDelta, MODULATION_RATES.ring);
 
     wahwahStrength = clamp(wahwahStrength + wahwahStrengthDelta, 0, 1);
-    const wahwahU = clamp(
-      Math.sqrt(clamp(wahwahRate - WAHWAH_RATE_FLOOR, 0)) + wahwahRateDelta,
-      0,
-      WAHWAH_MAX_RATE,
-    );
-    wahwahRate = Math.pow(wahwahU, 2) + WAHWAH_RATE_FLOOR;
+    wahwahRate = advanceModulationRate(wahwahRate, wahwahRateDelta, MODULATION_RATES.wahwah);
 
     harmonicsCount += harmonicsNumDelta;
     harmonicsFalloff = clamp(harmonicsFalloff + harmonicsFalloffDelta, 0, 1);
@@ -1749,9 +1730,6 @@ export const fillSoundBuffer = (
   }
 };
 
-// Module-level pooled state, used as the fallback when the caller doesn't
-// supply their own SynthesisState. Reused across calls — `reset()` clears
-// per-call state in place. Lazily created on first use.
 let _pooledState: SynthesisState | undefined;
 
 export const synthesizeSound = (
@@ -1761,29 +1739,28 @@ export const synthesizeSound = (
   sampleRate: number,
   startIndex: number,
   endIndex: number,
-  soundBuffer: Float32Array,
+  soundBuffer: Float32Array | Float64Array,
   volumeBuffer?: Float32Array,
   pitchBuffer?: Float32Array,
   pitchRange?: [number, number],
   gain?: number | Float32Array,
   frequency?: number | Float32Array,
   currentState?: SynthesisState,
+  speed = 1,
+  envelopeLimit?: number,
 ): void => {
   let state: SynthesisState;
   if (currentState) {
-    // Caller manages state lifecycle; don't reset.
     state = currentState;
   } else {
-    // Reuse the module-level singleton — reset in place to avoid allocation.
     if (!_pooledState) {
-      _pooledState = new SynthesisState(sampleRate, rng, OSCILLATORS);
+      _pooledState = new SynthesisState(sampleRate, OSCILLATORS);
     } else {
       _pooledState.reset(sampleRate);
     }
     state = _pooledState;
   }
 
-  // Fundamental Wave
   fillSoundBuffer(
     synth,
     sustainSound,
@@ -1798,22 +1775,7 @@ export const synthesizeSound = (
     pitchRange,
     gain,
     frequency,
+    speed,
+    envelopeLimit,
   );
-
-  // Reverb Filter
-  const reverb_on = synth.reverb.on;
-  if (reverb_on) {
-    const reverb_room_size = synth.reverb.room_size;
-    const reverb_mix = synth.reverb.mix;
-    const reverb_damping = synth.reverb.damping;
-    for (let i = startIndex; i < endIndex; i++) {
-      const dry = soundBuffer[i]!;
-      soundBuffer[i] = state.reverbState.process(
-        dry,
-        reverb_room_size,
-        reverb_mix,
-        reverb_damping,
-      );
-    }
-  }
 };

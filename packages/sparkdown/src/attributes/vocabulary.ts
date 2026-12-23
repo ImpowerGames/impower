@@ -57,8 +57,6 @@ export const buildAttributeVocabulary = (
       for (const option of condition.options)
         if (!group.options.includes(option)) group.options.push(option);
       append(scope.options, condition.group, condition.options);
-      // An OR list shares artwork among alternatives; its first option is the
-      // resting choice. Other options must not activate their own artwork.
       if (layer.parsed.default && condition.options[0])
         append(scope.defaults, condition.group, [condition.options[0]]);
     }
@@ -85,12 +83,7 @@ export const buildAttributeVocabulary = (
         });
     }
   }
-  // A single explicit selection must satisfy every ancestor condition. Keep
-  // this diagnostic separate from visibility: nearest-folder defaults remain
-  // valid even when they choose different options at different depths.
   const layers = new Map(vocabulary.layers.map((layer) => [layer.key, layer]));
-  const overlaps = (a: string, b: string) =>
-    a === b || a.startsWith(`${b}-`) || b.startsWith(`${a}-`);
   for (const layer of vocabulary.layers) {
     const inherited = new Map<string, string[]>();
     const visited = new Set<string>([layer.key]);
@@ -100,13 +93,13 @@ export const buildAttributeVocabulary = (
       for (const condition of parent.parsed.conditions) {
         const previous = inherited.get(condition.group);
         inherited.set(condition.group, previous === undefined ? condition.options :
-          previous.flatMap((a) => condition.options.filter((b) => overlaps(a, b)).map((b) => a.length >= b.length ? a : b)));
+          previous.filter((a) => condition.options.includes(a)));
       }
       parent = layers.get(parent.parent);
     }
     for (const condition of layer.parsed.conditions) {
       const previous = inherited.get(condition.group);
-      if (previous !== undefined && !previous.some((a) => condition.options.some((b) => overlaps(a, b))))
+      if (previous !== undefined && !previous.some((a) => condition.options.includes(a)))
         vocabulary.diagnostics.push({
           code: "contradictory-inherited-condition",
           path: layer.key,
@@ -120,8 +113,6 @@ export const buildAttributeVocabulary = (
   return vocabulary;
 };
 
-/** Run after collecting all of a character's files, so a per-file rarity is
- * not mistaken for an option occurring only once across the character. */
 export const diagnoseRareAttributeOptions = (
   vocabularies: readonly AttributeVocabulary[],
 ): AttributeDiagnostic[] => {
@@ -141,8 +132,6 @@ export const diagnoseRareAttributeOptions = (
       }
     }
   }
-  // A rare artistic choice is valid. Warn only when a more common spelling
-  // supports a likely typo (one edit or one adjacent transposition).
   const close = (a: string, b: string): boolean => {
     if (a === b || Math.min(a.length, b.length) < 3 || Math.abs(a.length - b.length) > 1) return false;
     if (a.length === b.length) {
@@ -173,8 +162,6 @@ export const diagnoseRareAttributeOptions = (
   return diagnostics;
 };
 
-/** A signature suitable for a persistent workspace cache; bump the schema
- * version whenever parsing or vocabulary semantics change. */
 export const attributeVocabularyCacheKey = (
   path: string,
   lastModified: number,

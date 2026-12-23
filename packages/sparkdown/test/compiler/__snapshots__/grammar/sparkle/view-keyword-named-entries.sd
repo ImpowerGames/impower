@@ -1,0 +1,13 @@
+view main {
+theme --[[ note ]]
+theme --[====[ note ] extra ]====]
+screen label
+style
+run x
+include shared.sd
+function f()
+store label
+store trust: number = 5
+screen label {
+}
+}

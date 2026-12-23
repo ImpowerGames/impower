@@ -1,0 +1,196 @@
+sparkdown [0..187]
+ ├─ Scene [0..10]
+ │   ├─ Scene_begin [0..6]
+ │   │   ├─ Scene_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   └─ Scene_begin_c3 [5..6]
+ │   │       └─ RequiredWhitespace [5..6]: " "
+ │   ├─ Scene_content [6..10]
+ │   │   └─ SceneWithoutParametersDeclaration [6..10]
+ │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..10]
+ │   │       │   └─ SceneDeclarationName [6..10]: "main"
+ │   │       └─ SceneWithoutParametersDeclaration_c2 10
+ │   └─ Scene_end 10
+ ├─ Newline [10..11]: "\n"
+ ├─ LuauSparkdownSequentialAlternatorBlock [11..182]
+ │   ├─ LuauSparkdownSequentialAlternatorBlock_begin [11..20]
+ │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c1 [11..13]
+ │   │   │   └─ OptionalWhitespace [11..13]: "  "
+ │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c2 [13..20]
+ │   │   │   └─ LuauControlKeyword [13..20]: "shuffle"
+ │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c3 20
+ │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_begin_c3 20
+ │   │   │       └─ OptionalWhitespace 20
+ │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c4 20
+ │   │   └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 20
+ │   │       └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 20
+ │   │           └─ OptionalWhitespace 20
+ │   ├─ LuauSparkdownSequentialAlternatorBlock_content [20..177]
+ │   │   ├─ Newline [20..21]: "\n"
+ │   │   ├─ LuauAlternatorSeparator [21..27]
+ │   │   │   ├─ LuauAlternatorSeparator_c1 [21..25]
+ │   │   │   │   └─ ExtraWhitespace [21..25]: "    "
+ │   │   │   ├─ LuauAlternatorSeparator_c2 [25..26]: "|"
+ │   │   │   ├─ LuauAlternatorSeparator_c3 [26..27]
+ │   │   │   │   └─ LuauAlternatorSeparator_c3 [26..27]
+ │   │   │   │       └─ OptionalWhitespace [26..27]: " "
+ │   │   │   ├─ LuauAlternatorSeparator_c4 27
+ │   │   │   ├─ LuauAlternatorSeparator_c5 27
+ │   │   │   ├─ LuauAlternatorSeparator_c6 27
+ │   │   │   └─ LuauAlternatorSeparator_c7 27
+ │   │   ├─ ImplicitAction [27..58]
+ │   │   │   ├─ ImplicitAction_begin 27
+ │   │   │   │   └─ ImplicitAction_begin_c1 27
+ │   │   │   │       └─ OptionalWhitespace 27
+ │   │   │   ├─ ImplicitAction_content [27..58]
+ │   │   │   │   └─ ActionLineEnd [27..58]
+ │   │   │   │       ├─ ActionLineEnd_begin 27
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 27
+ │   │   │   │       │       └─ OptionalWhitespace 27
+ │   │   │   │       ├─ ActionLineEnd_content [27..58]
+ │   │   │   │       │   └─ TextChunk [27..58]
+ │   │   │   │       │       ├─ TextChunk_begin 27
+ │   │   │   │       │       ├─ TextChunk_content [27..58]
+ │   │   │   │       │       │   ├─ Word [27..28]: "a"
+ │   │   │   │       │       │   ├─ Space [28..29]: " "
+ │   │   │   │       │       │   ├─ Word [29..32]: "few"
+ │   │   │   │       │       │   ├─ Space [32..33]: " "
+ │   │   │   │       │       │   ├─ Word [33..37]: "bars"
+ │   │   │   │       │       │   ├─ Space [37..38]: " "
+ │   │   │   │       │       │   ├─ Word [38..40]: "of"
+ │   │   │   │       │       │   ├─ Space [40..41]: " "
+ │   │   │   │       │       │   ├─ Word [41..43]: "an"
+ │   │   │   │       │       │   ├─ Space [43..44]: " "
+ │   │   │   │       │       │   ├─ Word [44..47]: "old"
+ │   │   │   │       │       │   ├─ Space [47..48]: " "
+ │   │   │   │       │       │   ├─ Word [48..52]: "jazz"
+ │   │   │   │       │       │   ├─ Space [52..53]: " "
+ │   │   │   │       │       │   ├─ Word [53..57]: "song"
+ │   │   │   │       │       │   └─ Punctuation [57..58]: "."
+ │   │   │   │       │       └─ TextChunk_end 58
+ │   │   │   │       └─ ActionLineEnd_end 58
+ │   │   │   └─ ImplicitAction_end 58
+ │   │   ├─ Newline [58..59]: "\n"
+ │   │   ├─ LuauAlternatorSeparator [59..65]
+ │   │   │   ├─ LuauAlternatorSeparator_c1 [59..63]
+ │   │   │   │   └─ ExtraWhitespace [59..63]: "    "
+ │   │   │   ├─ LuauAlternatorSeparator_c2 [63..64]: "|"
+ │   │   │   ├─ LuauAlternatorSeparator_c3 [64..65]
+ │   │   │   │   └─ LuauAlternatorSeparator_c3 [64..65]
+ │   │   │   │       └─ OptionalWhitespace [64..65]: " "
+ │   │   │   ├─ LuauAlternatorSeparator_c4 65
+ │   │   │   ├─ LuauAlternatorSeparator_c5 65
+ │   │   │   ├─ LuauAlternatorSeparator_c6 65
+ │   │   │   └─ LuauAlternatorSeparator_c7 65
+ │   │   ├─ ImplicitAction [65..104]
+ │   │   │   ├─ ImplicitAction_begin 65
+ │   │   │   │   └─ ImplicitAction_begin_c1 65
+ │   │   │   │       └─ OptionalWhitespace 65
+ │   │   │   ├─ ImplicitAction_content [65..104]
+ │   │   │   │   └─ ActionLineEnd [65..104]
+ │   │   │   │       ├─ ActionLineEnd_begin 65
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 65
+ │   │   │   │       │       └─ OptionalWhitespace 65
+ │   │   │   │       ├─ ActionLineEnd_content [65..104]
+ │   │   │   │       │   └─ TextChunk [65..104]
+ │   │   │   │       │       ├─ TextChunk_begin 65
+ │   │   │   │       │       ├─ TextChunk_content [65..104]
+ │   │   │   │       │       │   ├─ Word [65..66]: "a"
+ │   │   │   │       │       │   ├─ Space [66..67]: " "
+ │   │   │   │       │       │   ├─ Word [67..74]: "frantic"
+ │   │   │   │       │       │   ├─ Space [74..75]: " "
+ │   │   │   │       │       │   ├─ Word [75..80]: "voice"
+ │   │   │   │       │       │   ├─ Space [80..81]: " "
+ │   │   │   │       │       │   ├─ Word [81..87]: "asking"
+ │   │   │   │       │       │   ├─ Space [87..88]: " "
+ │   │   │   │       │       │   ├─ Word [88..91]: "for"
+ │   │   │   │       │       │   ├─ Space [91..92]: " "
+ │   │   │   │       │       │   ├─ Word [92..103]: "coordinates"
+ │   │   │   │       │       │   └─ Punctuation [103..104]: "."
+ │   │   │   │       │       └─ TextChunk_end 104
+ │   │   │   │       └─ ActionLineEnd_end 104
+ │   │   │   └─ ImplicitAction_end 104
+ │   │   ├─ Newline [104..105]: "\n"
+ │   │   ├─ LuauAlternatorSeparator [105..111]
+ │   │   │   ├─ LuauAlternatorSeparator_c1 [105..109]
+ │   │   │   │   └─ ExtraWhitespace [105..109]: "    "
+ │   │   │   ├─ LuauAlternatorSeparator_c2 [109..110]: "|"
+ │   │   │   ├─ LuauAlternatorSeparator_c3 [110..111]
+ │   │   │   │   └─ LuauAlternatorSeparator_c3 [110..111]
+ │   │   │   │       └─ OptionalWhitespace [110..111]: " "
+ │   │   │   ├─ LuauAlternatorSeparator_c4 111
+ │   │   │   ├─ LuauAlternatorSeparator_c5 111
+ │   │   │   ├─ LuauAlternatorSeparator_c6 111
+ │   │   │   └─ LuauAlternatorSeparator_c7 111
+ │   │   ├─ ImplicitAction [111..142]
+ │   │   │   ├─ ImplicitAction_begin 111
+ │   │   │   │   └─ ImplicitAction_begin_c1 111
+ │   │   │   │       └─ OptionalWhitespace 111
+ │   │   │   ├─ ImplicitAction_content [111..142]
+ │   │   │   │   └─ ActionLineEnd [111..142]
+ │   │   │   │       ├─ ActionLineEnd_begin 111
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 111
+ │   │   │   │       │       └─ OptionalWhitespace 111
+ │   │   │   │       ├─ ActionLineEnd_content [111..142]
+ │   │   │   │       │   └─ TextChunk [111..142]
+ │   │   │   │       │       ├─ TextChunk_begin 111
+ │   │   │   │       │       ├─ TextChunk_content [111..142]
+ │   │   │   │       │       │   ├─ Word [111..113]: "an"
+ │   │   │   │       │       │   ├─ Space [113..114]: " "
+ │   │   │   │       │       │   ├─ Word [114..123]: "automated"
+ │   │   │   │       │       │   ├─ Space [123..124]: " "
+ │   │   │   │       │       │   ├─ Word [124..131]: "weather"
+ │   │   │   │       │       │   ├─ Space [131..132]: " "
+ │   │   │   │       │       │   ├─ Word [132..141]: "broadcast"
+ │   │   │   │       │       │   └─ Punctuation [141..142]: "."
+ │   │   │   │       │       └─ TextChunk_end 142
+ │   │   │   │       └─ ActionLineEnd_end 142
+ │   │   │   └─ ImplicitAction_end 142
+ │   │   ├─ Newline [142..143]: "\n"
+ │   │   ├─ LuauAlternatorSeparator [143..149]
+ │   │   │   ├─ LuauAlternatorSeparator_c1 [143..147]
+ │   │   │   │   └─ ExtraWhitespace [143..147]: "    "
+ │   │   │   ├─ LuauAlternatorSeparator_c2 [147..148]: "|"
+ │   │   │   ├─ LuauAlternatorSeparator_c3 [148..149]
+ │   │   │   │   └─ LuauAlternatorSeparator_c3 [148..149]
+ │   │   │   │       └─ OptionalWhitespace [148..149]: " "
+ │   │   │   ├─ LuauAlternatorSeparator_c4 149
+ │   │   │   ├─ LuauAlternatorSeparator_c5 149
+ │   │   │   ├─ LuauAlternatorSeparator_c6 149
+ │   │   │   └─ LuauAlternatorSeparator_c7 149
+ │   │   ├─ ImplicitAction [149..176]
+ │   │   │   ├─ ImplicitAction_begin 149
+ │   │   │   │   └─ ImplicitAction_begin_c1 149
+ │   │   │   │       └─ OptionalWhitespace 149
+ │   │   │   ├─ ImplicitAction_content [149..176]
+ │   │   │   │   └─ ActionLineEnd [149..176]
+ │   │   │   │       ├─ ActionLineEnd_begin 149
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 149
+ │   │   │   │       │       └─ OptionalWhitespace 149
+ │   │   │   │       ├─ ActionLineEnd_content [149..176]
+ │   │   │   │       │   └─ TextChunk [149..176]
+ │   │   │   │       │       ├─ TextChunk_begin 149
+ │   │   │   │       │       ├─ TextChunk_content [149..176]
+ │   │   │   │       │       │   ├─ Word [149..154]: "heavy"
+ │   │   │   │       │       │   ├─ Punctuation [154..155]: ","
+ │   │   │   │       │       │   ├─ Space [155..156]: " "
+ │   │   │   │       │       │   ├─ Word [156..165]: "distorted"
+ │   │   │   │       │       │   ├─ Space [165..166]: " "
+ │   │   │   │       │       │   ├─ Word [166..175]: "breathing"
+ │   │   │   │       │       │   └─ Punctuation [175..176]: "."
+ │   │   │   │       │       └─ TextChunk_end 176
+ │   │   │   │       └─ ActionLineEnd_end 176
+ │   │   │   └─ ImplicitAction_end 176
+ │   │   └─ Newline [176..177]: "\n"
+ │   └─ LuauSparkdownSequentialAlternatorBlock_end [177..182]
+ │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [177..179]
+ │       │   └─ LuauSparkdownSequentialAlternatorBlock_end_c1 [177..179]
+ │       │       └─ OptionalWhitespace [177..179]: "  "
+ │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [179..182]
+ │       │   └─ LuauEndKeyword [179..182]: "end"
+ │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 182
+ ├─ Newline [182..183]: "\n"
+ ├─ LuauEndKeyword [183..186]: "end"
+ └─ Newline [186..187]: "\n"

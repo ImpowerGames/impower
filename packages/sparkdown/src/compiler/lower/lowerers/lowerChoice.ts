@@ -1,6 +1,12 @@
-import { isExplicitRuleName } from "../../utils/explicitRuleNames";
-import { identifierAt } from "../utils/debugMetadata";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { CHOICE_OUTSIDE_CHOOSE_MESSAGE } from "../../diagnostics/compilerDiagnostics";
+import { identifierAt, statementSource } from "../weave/debugMetadata";
+import { nodeNameSet } from "../../syntax/ruleNames";
+import {
+  type ChoiceText,
+  choiceTextMarkerKind,
+  choiceTextMarkers,
+  readChoiceText,
+} from "../../syntax/storyBlocks";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
@@ -11,50 +17,45 @@ import {
 import { ContentList } from "../../../inkjs/compiler/Parser/ParsedHierarchy/ContentList";
 import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
+import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Tag } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { TunnelOnwards } from "../../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
-import type {
-CompiledBlock,
-InkDiagnostic,
-} from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import type { CompiledBlock, InkDiagnostic } from "../types";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { lowerExpressionFromContainer } from "../expression/lowerExpression";
 import {
   buildDivert,
   divertLoadShapeProblem,
   withDivertLoad,
-} from "../utils/buildDivert";
+} from "../weave/diverts";
 import {
   buildDisplayCall,
   buildOrderedDisplayCall,
-} from "../utils/displayCall";
-import { lowerTagContent } from "../utils/lowerTagContent";
-import { statementSource } from "../utils/statementSource";
-import { wrapInWeave } from "../utils/wrapInWeave";
+  displayText,
+} from "../display/displayCall";
+import {
+  collectStoryParts,
+  writePartRange,
+  type PartPiece,
+} from "../display/displaySpans";
+import { pieceObjects } from "../display/partObjects";
+import {
+  inlineGluedAlternatorFrom,
+  isInlineGluedAlternator,
+  lowerInlineGluedAlternator,
+} from "../display/displaySegments";
+import { readCueNode } from "../display/cueSource";
+import type { StoryCue } from "../../../display/storyParts";
+import { lowerTagContent } from "../display/tagContent";
+import { recordAlternatorSource } from "../memo/statementShape";
+import { wrapInWeave } from "../weave/blockWrappers";
 
-// Lowers a single `*` (once-only) or `+` (sticky) choice. Captures the
-// choice mark, optional label, choice text (split across `startContent`
-// / `choiceOnlyContent` / `innerContent`), the optional `[suppressed]`
-// bracket form, and the trailing divert. Mirrors ink's three-part
-// choice anatomy:
-//
-//   * shared [label-only] chosen-only -> target
-//      ^^^^^^^ ^^^^^^^^^^^^ ^^^^^^^^^^^
-//      start   choiceOnly   inner
-//
-//   Choice label  = startContent + choiceOnlyContent     ("shared label-only")
-//   Chosen output = startContent + innerContent + divert ("shared chosen-only")
-//
-// For an unbracketed `* plain text -> target`, all the text goes in
-// `startContent` (label and chosen output are identical).
-// Walk up from `node` looking for a `choose`-related ancestor. A choice
-// (`* ...` / `+ ...`) only makes sense inside a `choose ... end` block;
-// at file or scene level it's almost always a typo (the author forgot
-// to wrap the choices in `choose`), so we want to flag it loudly
-// rather than let the grammar silently parse it as a top-level choice.
+const UNREADABLE_CHOICE_CONDITION_MESSAGE =
+  "This condition cannot be read here, so the choice is never offered. Close any bracket left open, or compute the condition into a variable on an earlier line and test that, as in `* if ready Text`.";
+
 function isInsideChoose(node: SyntaxNode): boolean {
   let cur: SyntaxNode | null = node.parent;
   while (cur) {
@@ -69,226 +70,92 @@ function isInsideChoose(node: SyntaxNode): boolean {
   return false;
 }
 
-export function lowerChoice(
-  nodeRef: SparkdownSyntaxNodeRef,
+interface ChoiceEchoRequest {
+  start: ContentList;
+  inner: ContentList;
+  tail: ParsedObject[];
+  relowerStart: () => ContentList;
+  endsFlow: boolean;
+  onward: boolean;
+  cue: StoryCue | undefined;
+  ctx: LowerContext;
+}
+
+function buildChoiceTail(
+  node: SyntaxNode,
+  divertNode: SyntaxNode | undefined,
+  hasVisibleText: boolean,
+  innerContent: ContentList,
+  endsFlow: boolean,
   ctx: LowerContext,
-): CompiledBlock {
-  const markNode = getDescendent("ChoiceMark", nodeRef.node);
-  const markText = markNode ? ctx.read(markNode.from, markNode.to) : "";
-  // value-level: the ChoiceMark token encodes whether this choice is once-only.
-  const onceOnly = markText.includes("*");
-  // The number of `*` / `+` characters in the mark determines weave
-  // nesting depth — `* one` is depth 1, `* * two` is depth 2 (nested
-  // under depth-1), etc. inkjs's `Weave` assembly uses this to figure
-  // out which choices are siblings vs. children. A `-` gather at
-  // depth N collects all loose ends at depth ≥ N.
-  // value-level: count nesting marks in the isolated ChoiceMark token.
-  const depth = (markText.match(/[*+]/g) ?? []).length || 1;
-
-  const labelName = getDescendent("LabelDeclarationName", nodeRef.node);
-  const identifier = labelName ? identifierAt(labelName, ctx) : null;
-
-  const startContent = new ContentList();
-  const choiceOnlyContent = new ContentList();
-  let innerContent = new ContentList();
-
-  // Two grammar shapes for the choice body, picked at parse time:
-  //   - `ChoiceWithSuppressedText` for `foo[bar]baz -> target`
-  //   - `ChoiceWithNoSuppressedText` for `plain text -> target`
-  // The bracket form splits text into three chunks corresponding
-  // exactly to the three ContentLists ink wants.
-  const bracketed = getDescendent("ChoiceWithSuppressedText", nodeRef.node);
-  const unbracketed = getDescendent("ChoiceWithNoSuppressedText", nodeRef.node);
-
-  let hasWeaveStyleInlineBrackets = false;
-
-  if (bracketed) {
-    hasWeaveStyleInlineBrackets = true;
-    // Each capture is wrapped by a uniquely-named rule (§6.4: address
-    // captures by name, not by `_cN` index). The wrappers mirror ink's
-    // three-part choice anatomy:
-    //   ChoiceStartText → text before `[`  (startContent)
-    //   ChoiceOnlyText  → text inside `[]` (choiceOnlyContent)
-    //   ChoiceInnerText → text after `]`   (innerContent)
-    appendTextFromCapture(bracketed, "ChoiceStartText", ctx, startContent);
-    appendTextFromCapture(bracketed, "ChoiceOnlyText", ctx, choiceOnlyContent);
-    appendTextFromCapture(bracketed, "ChoiceInnerText", ctx, innerContent);
-  } else if (unbracketed) {
-    // Plain choice: all visible text goes in startContent (label and
-    // chosen output are the same).
-    appendTextFromCapture(unbracketed, "ChoicePlainText", ctx, startContent);
-  }
-
-  // Same-line vs next-line divert handling. `getDescendent` walks
-  // the choice subtree, so a divert it finds was on the SAME line as
-  // the choice text (the grammar captures inline diverts inside the
-  // choice's text-body rule). A next-line divert parses as a separate
-  // top-level node — invisible to this descendent lookup — and is
-  // handled by `parseIncrementally`'s "closest weave" attachment.
-  const divertNode = getDescendent("Divert", nodeRef.node);
+): ParsedObject[] {
   const divertObjects = divertNode ? buildDivert(divertNode, ctx) : [];
-  // What follows the chosen text: the arrow's objects, or the newline that
-  // ends the line. The text becomes a `display()` call ahead of these.
-  const chosenTail: ParsedObject[] = [];
-  const endsFlow =
-    !divertNode && nextSignificantSiblingIsTerminator(nodeRef.node);
   if (divertObjects.length > 0) {
-    // For an inline divert like `* hello -> world`, preserve the
-    // whitespace between the choice text and the `->` so the chosen
-    // output reads `"hello world\n"` (not `"helloworld\n"`). The
-    // grammar puts that whitespace in capture c3 of the unbracketed
-    // form or c6 of the bracketed form, sitting between the text and
-    // the divert. We grab it from the source range
-    // `[end-of-text..start-of-divert]`. Skip the whitespace when the
-    // choice has no visible text anywhere (e.g. `* -> target`
-    // fallback) — the gap is just between the choice mark and the
-    // divert mark and shouldn't surface as a stray space.
-    const choiceHasVisibleText =
-      startContent.content.length > 0 ||
-      choiceOnlyContent.content.length > 0 ||
-      innerContent.content.length > 0;
-    if (choiceHasVisibleText) {
+    if (hasVisibleText) {
       const divertMark = getDescendent("DivertMark", divertNode!);
       const pivot = divertMark ? divertMark.from : divertNode!.from;
-      const whitespaceBeforeDivert = collectTrailingWhitespace(
-        nodeRef.node,
-        pivot,
-        ctx,
-      );
+      const whitespaceBeforeDivert = collectTrailingWhitespace(node, pivot, ctx);
       if (whitespaceBeforeDivert.length > 0) {
         innerContent.AddContent(new Text(whitespaceBeforeDivert));
       }
     }
-    chosenTail.push(
-      ...withDivertLoad(divertNode!, divertObjects, ctx, { ownLine: false }),
-    );
-  } else if (!divertNode) {
-    // No inline divert. Append a newline so the chosen output ends
-    // with `\n` like a regular display line (matches inkjs's
-    // weave_options test: `* Hello[.], world.` produces
-    // `"Hello, world.\n"` after choosing).
-    //
-    // Skip the newline append when the next significant sibling is a
-    // `DoneStatement` / `FinStatement` — those keywords replace the
-    // old inline `-> DONE` / `-> END` forms, and matching the inline
-    // form's "no trailing newline" semantics keeps `* "X"\n  fin`
-    // producing the same chosen output as the old `* "X" -> END`.
-    if (!endsFlow) {
-      chosenTail.push(new Text("\n"));
-    }
+    return withDivertLoad(divertNode!, divertObjects, ctx, { ownLine: false });
   }
-  // If `divertNode` was present but `buildDivert` returned undefined
-  // (empty target `* ->`), leave `innerContent` empty — the choice
-  // becomes an `isInvisibleDefault` fallback whose loose-end gets
-  // resolved by inkjs's `Weave.AddRuntimeForGather` to the next gather.
+  return !divertNode && !endsFlow ? [new Text("\n")] : [];
+}
 
-  const echo = chosenTextAsDisplayCall(
-    startContent,
-    innerContent,
-    chosenTail,
-    () => {
-      const fresh = new ContentList();
-      if (bracketed) {
-        appendTextFromCapture(bracketed, "ChoiceStartText", ctx, fresh);
-      } else if (unbracketed) {
-        appendTextFromCapture(unbracketed, "ChoicePlainText", ctx, fresh);
-      }
-      return fresh;
-    },
-    endsFlow,
-    ctx,
-  );
-  if (echo) {
-    innerContent = new ContentList();
-    for (const obj of echo.inner) innerContent.AddContent(obj);
-  } else {
-    for (const obj of chosenTail) innerContent.AddContent(obj);
-  }
-
-  const choice = new Choice(startContent, choiceOnlyContent, innerContent);
-  choice.startEcho = echo?.startEcho ?? null;
-  choice.repeatsStartContent = echo?.repeatsStartContent ?? true;
-  choice.onceOnly = onceOnly;
-  choice.hasWeaveStyleInlineBrackets = hasWeaveStyleInlineBrackets;
-  choice.indentationDepth = depth;
-  if (identifier) {
-    choice.identifier = identifier;
-  }
-
-  // Choice condition (`* if cond text`) — captured by the grammar as a
-  // `ChoiceCondition` named wrapper child. `collectChoiceCondition`
-  // walks for that wrapper and lowers its inner expression. inkjs's
-  // `Choice.GenerateRuntimeObject` emits the condition and sets
-  // `runtimeChoice.hasCondition = true`; an empty/no-condition choice
-  // keeps its current runtime shape.
-  const condition = collectChoiceCondition(nodeRef.node, ctx);
-  if (condition) {
-    choice.condition = condition;
-  }
-
-  // Fallback (invisible default) choice: no visible label text in either
-  // `startContent` (text before/around the brackets) or `choiceOnlyContent`
-  // (text inside the brackets). Forms: `* -> target` (no text, divert),
-  // `* []` (empty bracket), `* {cond} -> target` (guarded fallback).
-  // The runtime's `TryFollowDefaultInvisibleChoice` auto-picks these
-  // when no visible choices remain. inkjs's `Choice.GenerateRuntimeObject`
-  // propagates this flag to `ChoicePoint.isInvisibleDefault`.
-  if (
-    startContent.content.length === 0 &&
-    choiceOnlyContent.content.length === 0
-  ) {
-    choice.isInvisibleDefault = true;
-  }
-
-  // Compile-time warnings — mirror upstream inkjs's parse-side checks
-  // for empty / blank choices. Those checks live in the parser (not in
-  // `ExportRuntime`), so they don't fire automatically through
-  // sparkdown's grammar-tree pipeline. Surface them here in the lowerer
-  // instead.
+function collectChoiceDiagnostics(
+  node: SyntaxNode,
+  startContent: ContentList,
+  choiceOnlyContent: ContentList,
+  innerContent: ContentList,
+  opts: {
+    hasWeaveStyleInlineBrackets: boolean;
+    divertNode: SyntaxNode | undefined;
+    unreadableOpen: SyntaxNode | undefined;
+    ctx: LowerContext;
+  },
+): InkDiagnostic[] {
+  const { hasWeaveStyleInlineBrackets, divertNode, unreadableOpen, ctx } = opts;
   const diagnostics: InkDiagnostic[] = [];
-  // Stray choice mark outside `choose ... end` — almost always a typo.
-  // The grammar permits `*` / `+` at scene level for legacy reasons
-  // (and to keep the parse tree well-formed for syntax highlighting),
-  // but at compile time it's an error.
-  if (!isInsideChoose(nodeRef.node)) {
+  if (!isInsideChoose(node)) {
     diagnostics.push({
-      message:
-        "Choice mark (`*` / `+`) must appear inside a `choose ... end` block. Wrap the choices in `choose` or remove the mark.",
+      message: CHOICE_OUTSIDE_CHOOSE_MESSAGE,
       severity: ErrorType.Error,
-      source: statementSource(nodeRef.node, ctx),
+      source: statementSource(node, ctx),
+    });
+  }
+  if (unreadableOpen) {
+    diagnostics.push({
+      message: UNREADABLE_CHOICE_CONDITION_MESSAGE,
+      severity: ErrorType.Error,
+      source: statementSource(unreadableOpen, ctx),
     });
   }
   const onlyHasAutoNewline =
     innerContent.content.length === 1 &&
     innerContent.content[0] instanceof Text &&
     (innerContent.content[0] as Text).text === "\n";
+  const headerEmpty =
+    startContent.content.length === 0 && choiceOnlyContent.content.length === 0;
   const allContentEmpty =
-    startContent.content.length === 0 &&
-    choiceOnlyContent.content.length === 0 &&
-    (innerContent.content.length === 0 || onlyHasAutoNewline);
-  if (allContentEmpty && !divertNode) {
+    headerEmpty && (innerContent.content.length === 0 || onlyHasAutoNewline);
+  if (allContentEmpty && !divertNode && !unreadableOpen) {
     diagnostics.push({
       message:
         "Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->",
       severity: ErrorType.Warning,
-      source: statementSource(nodeRef.node, ctx),
+      source: statementSource(node, ctx),
     });
   }
-  if (
-    startContent.content.length === 0 &&
-    hasWeaveStyleInlineBrackets &&
-    choiceOnlyContent.content.length === 0
-  ) {
+  if (headerEmpty && hasWeaveStyleInlineBrackets && !unreadableOpen) {
     diagnostics.push({
       message:
         "Blank choice - if you intended a default fallback choice, use the `* ->` syntax",
       severity: ErrorType.Warning,
-      source: statementSource(nodeRef.node, ctx),
+      source: statementSource(node, ctx),
     });
   }
-
-  // `load` on the choice's arrow has the same shape rules as a standalone
-  // arrow: one target, never a tunnel-onwards.
   const loadProblem = divertNode ? divertLoadShapeProblem(divertNode) : null;
   if (loadProblem) {
     diagnostics.push({
@@ -297,64 +164,183 @@ export function lowerChoice(
       source: statementSource(divertNode!, ctx),
     });
   }
+  return diagnostics;
+}
 
-  const block = wrapInWeave([choice]);
-  if (diagnostics.length > 0) {
-    block.diagnostics = diagnostics;
+function populateChoiceContent(
+  text: ChoiceText,
+  ctx: LowerContext,
+): {
+  startContent: ContentList;
+  choiceOnlyContent: ContentList;
+  innerContent: ContentList;
+  carry: SyntaxNode | undefined;
+  appendStart: (list: ContentList) => void;
+} {
+  const startContent = new ContentList();
+  const choiceOnlyContent = new ContentList();
+  const innerContent = new ContentList();
+  const appendStart = (list: ContentList): void => {
+    for (const part of text.start) {
+      appendNodeContent(part.node, ctx, list, true, part.node.from, part.to);
+    }
+  };
+  appendStart(startContent);
+  const carry = text.inner ? getDescendent("Carry", text.inner) : undefined;
+  if (text.inner) {
+    if (text.only) {
+      appendNodeContent(text.only, ctx, choiceOnlyContent, false, text.only.from, text.only.to);
+    }
+    if (carry) {
+      appendNodeContent(text.inner, ctx, innerContent, false, text.inner.from + 1, carry.from);
+      appendNodeContent(text.inner, ctx, innerContent, false, carry.to, text.inner.to);
+    } else {
+      appendNodeContent(text.inner, ctx, innerContent, false, text.inner.from + 1, text.inner.to);
+    }
   }
+  return { startContent, choiceOnlyContent, innerContent, carry, appendStart };
+}
+
+export function lowerChoice(
+  nodeRef: SparkdownSyntaxNodeRef,
+  ctx: LowerContext,
+): CompiledBlock {
+  const markNode = getDescendent("ChoiceMark", nodeRef.node);
+  const markText = markNode ? ctx.read(markNode.from, markNode.to) : "";
+  // value-level: the ChoiceMark token encodes whether this choice is once-only.
+  const onceOnly = markText.includes("*");
+  // value-level: count nesting marks in the isolated ChoiceMark token.
+  const depth = (markText.match(/[*+]/g) ?? []).length || 1;
+  const labelName = getDescendent("LabelDeclarationName", nodeRef.node);
+  const identifier = labelName ? identifierAt(labelName, ctx) : null;
+
+  const text = readChoiceText(nodeRef.node);
+  const hasWeaveStyleInlineBrackets = text.inner !== null;
+  const populated = populateChoiceContent(text, ctx);
+  const { startContent, choiceOnlyContent, carry, appendStart } = populated;
+  let { innerContent } = populated;
+
+  const divertNode = getDescendent("Divert", nodeRef.node);
+  const endsFlow = !divertNode && nextSignificantSiblingIsTerminator(nodeRef.node);
+  const hasVisibleText =
+    startContent.content.length > 0 ||
+    choiceOnlyContent.content.length > 0 ||
+    innerContent.content.length > 0;
+  const chosenTail = buildChoiceTail(
+    nodeRef.node,
+    divertNode,
+    hasVisibleText,
+    innerContent,
+    endsFlow,
+    ctx,
+  );
+
+  const cue = getDescendent("ChoiceCue", nodeRef.node);
+  const echo = chosenTextAsDisplayCall({
+    start: startContent,
+    inner: innerContent,
+    tail: chosenTail,
+    relowerStart: () => {
+      const fresh = new ContentList();
+      appendStart(fresh);
+      return fresh;
+    },
+    endsFlow,
+    onward: Boolean(carry),
+    cue: (cue && echoWritesWords(text) && readCueNode(cue, ctx)) || undefined,
+    ctx,
+  });
+  if (echo) {
+    innerContent = new ContentList();
+    for (const obj of echo.inner) innerContent.AddContent(obj);
+  } else {
+    for (const obj of chosenTail) innerContent.AddContent(obj);
+  }
+
+  const choice = new Choice(
+    confinedContent(startContent),
+    confinedContent(choiceOnlyContent),
+    innerContent,
+  );
+  choice.startEcho = echo?.startEcho ?? null;
+  if (choice.startEcho) choice.startEcho.choice = choice;
+  recordAlternatorSource(ctx, choice, nodeRef.node);
+  choice.repeatsStartContent = echo?.repeatsStartContent ?? true;
+  choice.onceOnly = onceOnly;
+  choice.hasWeaveStyleInlineBrackets = hasWeaveStyleInlineBrackets;
+  choice.indentationDepth = depth;
+  if (identifier) choice.identifier = identifier;
+
+  const unreadableOpen = getDescendent("ChoiceUnreadableConditionOpen", nodeRef.node);
+  const condition = unreadableOpen
+    ? new NumberExpression(false, "bool")
+    : collectChoiceCondition(nodeRef.node, ctx);
+  if (condition) choice.condition = condition;
+  if (startContent.content.length === 0 && choiceOnlyContent.content.length === 0) {
+    choice.isInvisibleDefault = true;
+  }
+
+  const diagnostics = collectChoiceDiagnostics(
+    nodeRef.node,
+    startContent,
+    choiceOnlyContent,
+    innerContent,
+    { hasWeaveStyleInlineBrackets, divertNode, unreadableOpen, ctx },
+  );
+  const block = wrapInWeave([choice]);
+  if (diagnostics.length > 0) block.diagnostics = diagnostics;
   return block;
 }
 
-// The words a chosen choice prints (its start content repeated, then its inner
-// text) become one `display({ text })` call on the default target, followed by
-// the arrow's objects. A plain arrow holds the line open (the call is
-// `open`), so the target's first line joins the choice's beat.
-// Returns null when there are no words to print.
-//
-// The start content repeats by jumping into the container the choice label
-// uses, from inside the call's string. A tag cannot run inside a captured
-// string, so when a `# tag` sits among the words, the call instead takes a
-// fresh lowering of the start content (`relowerStart`) and carries the words
-// and tags as ordered `parts`, evaluated in the order written.
-function chosenTextAsDisplayCall(
-  start: ContentList,
-  inner: ContentList,
-  tail: ParsedObject[],
-  relowerStart: () => ContentList,
-  endsFlow: boolean,
-  ctx: LowerContext,
-): {
+function chosenTextAsDisplayCall({
+  start,
+  inner,
+  tail,
+  relowerStart,
+  endsFlow,
+  onward,
+  cue,
+  ctx,
+}: ChoiceEchoRequest): {
   inner: ParsedObject[];
   startEcho: ChoiceStartEcho | null;
   repeatsStartContent: boolean;
 } | null {
-  const words = inner.content.slice();
+  const words = endsInSpace(start.content)
+    ? withoutLeadingSpace(inner.content.slice())
+    : inner.content.slice();
   const hasStart = start.content.length > 0;
   if (!hasStart && words.length === 0) return null;
   const tagged = [...start.content, ...words].some(
     (obj) => obj instanceof Tag,
   );
-  // The call's own newline ends the line, so a bare newline tail is dropped.
   const arrow = tail.filter((obj) => !(obj instanceof Text && obj.text === "\n"));
-  // A choice whose flow ends after it keeps no newline, and an arrow holds the
-  // line open for the first line it reaches. A `load` arrow's directive is a
-  // step of its own, so nothing holds the line open for it.
   const open =
     endsFlow ||
     (arrow.length > 0 &&
       arrow.every(
         (obj) => obj instanceof Divert || obj instanceof TunnelOnwards,
       ));
+  const target = cue ? "dialogue" : undefined;
+  const routesIfShown = Boolean(cue);
   let call: ParsedObject;
   let startEcho: ChoiceStartEcho | null = null;
   if (tagged) {
     const startWords = hasStart ? relowerStart().content.slice() : [];
-    call = buildOrderedDisplayCall([...startWords, ...words], ctx, { open });
+    call = buildOrderedDisplayCall([...startWords, ...words], ctx, {
+      target,
+      cue,
+      open,
+      onward,
+      routesIfShown,
+    });
   } else {
     startEcho = hasStart ? new ChoiceStartEcho() : null;
     const body = startEcho ? [startEcho, ...words] : words;
-    call = buildDisplayCall(undefined, undefined, body, null, ctx, [], {
+    call = buildDisplayCall(target, cue, body, null, ctx, [], {
       open,
+      onward,
+      routesIfShown,
     });
   }
   const out: ParsedObject[] = [call];
@@ -362,128 +348,138 @@ function chosenTextAsDisplayCall(
   return { inner: out, startEcho, repeatsStartContent: !tagged };
 }
 
+const ECHO_BLANK: ReadonlySet<string> = nodeNameSet([
+  "Space",
+  "Whitespace",
+  "OptionalWhitespace",
+  "RequiredWhitespace",
+  "ExtraWhitespace",
+  "Newline",
+]);
+
+const ECHO_SILENT: ReadonlySet<string> = nodeNameSet([
+  "AudioCommand",
+  "ImageCommand",
+  "TextCommand",
+  "Carry",
+  "Divert",
+  "Thread",
+  "SpanOpenMark",
+  "SpanCloseMark",
+]);
+
+function echoWritesWords(text: ChoiceText): boolean {
+  const writes = (node: SyntaxNode, from: number, to: number): boolean => {
+    if (node.from === node.to || node.to <= from || node.from >= to) return false;
+    if (ECHO_SILENT.has(node.name)) return false;
+    const marker = choiceTextMarkerKind(node);
+    if (marker === "tag" || marker === "comment") return false;
+    if (marker === "expr" || isInlineGluedAlternator(node)) return true;
+    if (!node.firstChild) return !ECHO_BLANK.has(node.name);
+    for (let child: SyntaxNode | null = node.firstChild; child; child = child.nextSibling) {
+      if (writes(child, from, to)) return true;
+    }
+    return false;
+  };
+  return (
+    text.start.some((part) => writes(part.node, part.node.from, part.to)) ||
+    (text.inner !== null && writes(text.inner, text.inner.from + 1, text.inner.to))
+  );
+}
+
+const isSpace = (c: string) => c === " " || c === "\t";
+
+function endsInSpace(objects: readonly ParsedObject[]): boolean {
+  const last = objects.at(-1);
+  return last instanceof Text && isSpace(last.text.at(-1) ?? "");
+}
+
+function withoutLeadingSpace(words: ParsedObject[]): ParsedObject[] {
+  const first = words[0];
+  if (!(first instanceof Text)) return words;
+  let i = 0;
+  while (i < first.text.length && isSpace(first.text[i]!)) i += 1;
+  if (i === 0) return words;
+  const rest = first.text.slice(i);
+  return rest ? [new Text(rest), ...words.slice(1)] : words.slice(1);
+}
+
 function collectChoiceCondition(
   choiceNode: SyntaxNode,
   ctx: LowerContext,
 ): Expression | null {
-  // Sparkdown's choice-gate form: `* if cond text` — the `if` keyword
-  // sits between the choice mark (or label) and the choice text, and
-  // the cond expression is wrapped by the `ChoiceCondition` named rule
-  // (§6.4: address captures by name, not by auto-generated `_cN` index).
-  // `not` prefix and parenthesized expressions are also accepted.
-  // Lowering treats the captured node as a normal expression
-  // (`LuauAccessPath`, `LuauParenthetical`, etc.) and assigns it to
-  // `choice.condition` — inkjs's `Choice.GenerateRuntimeObject` then
-  // emits the condition + flips `hasCondition` on the runtime choice.
   const condCapture = getDescendent("ChoiceCondition", choiceNode);
   if (!condCapture) return null;
-  return lowerExpressionFromContainer(condCapture, ctx);
+  return lowerExpressionFromContainer(condCapture, ctx, "expression");
 }
 
 
-// Walks the named capture child and appends its contents to the given
-// ContentList. Text outside of `Tag` nodes is emitted as `Text` parsed
-// objects (preserving authorial spacing — `foo [bar] baz` with
-// surrounding spaces survives). Each `Tag` descendant is emitted as the
-// `Tag(true) + Text(name) + Tag(false)` triple that inkjs's
-// `Choice.GenerateRuntimeObject` translates into a `BeginTag`/`EndTag`
-// pair in the choice's runtime container — those tags then attach to
-// `Choice.tags` (when in start/choice-only content) or flow into
-// `currentTags` (when in inner content).
-function appendTextFromCapture(
-  parent: SyntaxNode,
-  captureName: string,
-  ctx: LowerContext,
-  list: ContentList,
-): boolean {
-  // A capture's text range can contain multiple matches of the inner
-  // pattern — each emits its own wrapper node as a sibling (e.g. `c5`
-  // for the post-bracket text of a choice can have several
-  // `ChoiceInnerText` siblings, one per inner `DisplayText` match).
-  // Walk every wrapper with the given name inside `parent` and append
-  // each in source order.
-  let appended = false;
-  const stack: SyntaxNode[] = [parent];
-  const matches: SyntaxNode[] = [];
-  while (stack.length > 0) {
-    const node = stack.pop()!;
-    let child = node.firstChild;
-    while (child) {
-      if (child.name === captureName) {
-        matches.push(child);
-        // Don't descend into the wrapper — its inner text is what we'll
-        // process via `appendNodeContent`.
-      } else {
-        stack.push(child);
-      }
-      child = child.nextSibling;
-    }
-  }
-  matches.sort((a, b) => a.from - b.from);
-  for (const node of matches) {
-    if (appendNodeContent(node, ctx, list)) appended = true;
-  }
-  return appended;
+function isChoiceTextOpaque(node: SyntaxNode): boolean {
+  return choiceTextMarkerKind(node) !== null || isInlineGluedAlternator(node);
 }
 
 function appendNodeContent(
   captureNode: SyntaxNode,
   ctx: LowerContext,
   list: ContentList,
+  trimStart = false,
+  from = captureNode.from,
+  to = captureNode.to,
 ): boolean {
-  // Collect top-level `Tag` and `LuauInterpolatedStringExpression`
-  // nodes inside this capture range. They split the capture into
-  // text segments + tag emissions + inline expressions. Don't
-  // descend into `Tag` (its own interpolation handling lives below),
-  // and don't descend into an outer interpolation node (its content
-  // is the expression itself, not nested text).
-  type Marker =
-    | { kind: "tag"; node: SyntaxNode }
-    | { kind: "expr"; node: SyntaxNode };
-  const markers: Marker[] = [];
-  const walk = (node: SyntaxNode): void => {
-    if (isExplicitRuleName(node.name, "Tag")) {
-      markers.push({ kind: "tag", node });
+  const spans = collectStoryParts(captureNode, from, to, ctx, isChoiceTextOpaque);
+  const spanCursor = { code: 0, mark: 0 };
+  const alternators: SyntaxNode[] = [];
+  const findAlternators = (node: SyntaxNode): void => {
+    if (choiceTextMarkerKind(node)) return;
+    if (isInlineGluedAlternator(node)) {
+      alternators.push(node);
       return;
     }
-    if (
-      isExplicitRuleName(node.name, "LuauInterpolatedStringExpression") ||
-      isExplicitRuleName(node.name, "LuauFunctionCallShorthand")
-    ) {
-      markers.push({ kind: "expr", node });
-      return;
-    }
-    let child = node.firstChild;
-    while (child) {
-      walk(child);
-      child = child.nextSibling;
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      findAlternators(child);
     }
   };
-  walk(captureNode);
-  markers.sort((a, b) => a.node.from - b.node.from);
+  findAlternators(captureNode);
+  const inRange = [
+    ...choiceTextMarkers(captureNode, to).map((m) => ({ ...m, from: m.node.from })),
+    ...alternators
+      .filter((node) => node.from < to)
+      .map((node) => ({ kind: "alt" as const, node, from: inlineGluedAlternatorFrom(node) })),
+  ].sort((a, b) => a.from - b.from);
 
   let appended = false;
-  let cursor = captureNode.from;
-  const flushText = (to: number): void => {
-    if (to > cursor) {
-      const text = ctx.read(cursor, to);
-      if (text.length > 0) {
-        list.AddContent(new Text(text));
+  let cursor = from;
+  let buffer: PartPiece[] = [];
+  const flushBuffer = (): void => {
+    const leading = trimStart && list.content.length === 0;
+    const pieces = leading ? withoutLeadingWhitespace(buffer) : buffer;
+    buffer = [];
+    for (const obj of pieceObjects(pieces)) {
+      list.AddContent(obj);
+      appended = true;
+    }
+  };
+  const flushText = (until: number): void => {
+    buffer.push(...writePartRange(spans, cursor, until, ctx, spanCursor));
+    cursor = Math.max(cursor, until);
+  };
+  for (const m of inRange) {
+    if (m.from < cursor) continue;
+    flushText(m.from);
+    flushBuffer();
+    if (m.kind === "alt") {
+      for (const obj of lowerInlineGluedAlternator(m.node, ctx)) {
+        list.AddContent(obj);
         appended = true;
       }
-    }
-    cursor = to;
-  };
-  for (const m of markers) {
-    flushText(m.node.from);
-    if (m.kind === "expr") {
-      const expr = lowerExpressionFromContainer(m.node, ctx);
+    } else if (m.kind === "expr") {
+      const expr = lowerExpressionFromContainer(m.node, ctx, "expression");
       if (expr) {
         expr.outputWhenComplete = true;
         list.AddContent(expr);
         appended = true;
       }
-    } else {
+    } else if (m.kind === "tag") {
       const tagContent = getDescendent(["TagContent", "SparkdownExplicitTagContent"], m.node);
       list.AddContent(new Tag(true, true));
       if (tagContent) {
@@ -495,16 +491,34 @@ function appendNodeContent(
     }
     cursor = m.node.to;
   }
-  flushText(captureNode.to);
+  flushText(to);
+  flushBuffer();
   return appended;
 }
 
-// Tag bodies support `{var}` interpolations (`# tag {var}`). The grammar
-// classifies the `TagContent` body into `TagText` literal runs +
-// `LuauInterpolatedStringExpression` nodes; the shared `lowerTagContent`
-// reads those (single-identifier `{var}` → `VariableReference`, other
-// `{expr}` → literal text) instead of re-scanning the raw text for braces
-// (GRAMMAR.md §5).
+function withoutLeadingWhitespace(pieces: readonly PartPiece[]): PartPiece[] {
+  const out = [...pieces];
+  while (typeof out[0] === "string") {
+    const text = out[0].trimStart();
+    if (text) {
+      out[0] = text;
+      break;
+    }
+    out.shift();
+  }
+  return out;
+}
+
+function confinedContent(list: ContentList): ContentList {
+  const out: ParsedObject[] = [];
+  let inTag = false;
+  for (const obj of list.content) {
+    if (obj instanceof Tag) inTag = obj.isStart;
+    out.push(...(inTag || obj instanceof Tag ? [obj] : displayText([obj])));
+  }
+  return new ContentList(out);
+}
+
 function appendTagContent(
   tagContent: SyntaxNode,
   ctx: LowerContext,
@@ -518,12 +532,6 @@ function appendTagContent(
   return appended;
 }
 
-// Returns the whitespace (spaces / tabs) immediately preceding `pivot`
-// in the source — i.e. what's between the last non-whitespace character
-// of the choice text and the `->` of an inline divert. Walks backward
-// from `pivot` through the choice node's text range. Stops at the first
-// non-whitespace character (or at the node's start). Used to preserve
-// authorial spacing across the `text -> target` boundary.
 function collectTrailingWhitespace(
   choiceNode: SyntaxNode,
   pivot: number,
@@ -542,12 +550,6 @@ function collectTrailingWhitespace(
 }
 
 
-// Returns true if the next significant sibling of `choiceNode` (i.e.
-// the next-line statement that forms the choice's body once
-// `parseIncrementally` attaches it) is a `done` / `fin` keyword.
-// In that case the choice's chosen-output should NOT receive an
-// extra trailing newline — the terminator runs immediately, matching
-// what the legacy inline `* "X" -> END` form used to emit.
 const CHOICE_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "Newline",
   "Whitespace",

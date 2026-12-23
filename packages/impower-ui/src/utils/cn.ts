@@ -1,10 +1,18 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge, validators } from "tailwind-merge";
 
-// Merge Tailwind class lists with intelligent conflict resolution. Later
-// classes win for any utility group (bg-*, p-*, etc.). Use this in any
-// component that accepts a `class` prop from consumers, so their classes
-// override the component's defaults predictably.
+const twMerge = extendTailwindMerge({
+  extend: {
+    theme: {
+      borderRadius: ["control", "card", "dialog", "toast"],
+    },
+    classGroups: {
+      shadow: [{ shadow: ["float"] }],
+      pr: [{ "pr-gutter": [validators.isNumber, validators.isArbitraryLength] }],
+    },
+  },
+});
+
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }

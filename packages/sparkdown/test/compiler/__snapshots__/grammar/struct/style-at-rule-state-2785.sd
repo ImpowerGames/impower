@@ -1,0 +1,32 @@
+define style.card {
+  (@media (min-width: 1px) @hovered) {
+    color = "red"
+  }
+  (@media (min-width: 1px) @showing(hud)) {
+    color = "red"
+  }
+  (@hovered @media (min-width: 1px), text @focused) {
+    color = "red"
+  }
+  (@hovered @media (min-width: 1px), #selected) {
+    color = "red"
+  }
+  (@media (min-width: 1px), print) {
+    color = "red"
+  }
+  (@supports (display: grid) @hovered) {
+    color = "red"
+  }
+  (@scope (card) @hovered) {
+    color = "red"
+  }
+  (@container style(__mode: dark), style(__mode: "@night")) {
+    color = "red"
+  }
+  (@hovered @media (min-width: 1px), card :is(:not(.absent)) @focused) {
+    color = "red"
+  }
+  (@container style(__mode: dark), style(__label: ")@night")) {
+    color = "red"
+  }
+}

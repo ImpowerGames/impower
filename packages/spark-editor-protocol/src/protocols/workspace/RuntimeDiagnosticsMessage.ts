@@ -4,24 +4,29 @@ import { MessageProtocolNotificationType } from "../MessageProtocolNotificationT
 
 export type RuntimeDiagnosticsMethod = typeof RuntimeDiagnosticsMessage.method;
 
-export interface RuntimeDiagnosticsParams {
-  /** The program the run was built from: its entry script, and the document
-   *  version of each script it was compiled from. The diagnostics describe
-   *  those versions, so the language server shows them only while its own
-   *  program was compiled from the same ones. */
-  program: { uri: string; scripts: Record<string, number> };
-  /** Every runtime error and warning the run has raised, by document, each
-   *  with source `runtime`. Replaces what the last report said. */
-  diagnostics: Record<string, Diagnostic[]>;
+export interface RuntimeMorphBakeDiagnostic {
+  code: string;
+  severity: "warning" | "error";
+  message: string;
+  morphs: string[];
+  layer?: string;
+  path?: string;
 }
 
-/**
- * The runtime errors and warnings of the player's current run: PLAY, or the
- * preview at the author's line with the route replayed to it. The player
- * sends the whole set whenever it changes, and the editor hosting it passes
- * it on to the language server, which publishes it beside the compile's
- * diagnostics.
- */
+export interface RuntimeMorphBake {
+  image: string;
+  layered?: true;
+  source?: string;
+  variant: string;
+  diagnostics: RuntimeMorphBakeDiagnostic[];
+}
+
+export interface RuntimeDiagnosticsParams {
+  program: { uri: string; scripts: Record<string, number> };
+  diagnostics: Record<string, Diagnostic[]>;
+  morphBakes?: RuntimeMorphBake[];
+}
+
 export class RuntimeDiagnosticsMessage {
   static readonly method = "sparkdown/runtimeDiagnostics";
   static readonly type = new MessageProtocolNotificationType<

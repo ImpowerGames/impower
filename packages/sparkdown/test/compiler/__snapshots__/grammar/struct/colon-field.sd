@@ -1,0 +1,13 @@
+view l {
+  column {
+    image: black
+  }
+}
+
+define config {
+  speed: 2
+  name : "x"
+  call: go()
+  if : 3
+  ["speed"] : 3
+}

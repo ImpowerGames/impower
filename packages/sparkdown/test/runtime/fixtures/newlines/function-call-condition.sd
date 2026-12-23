@@ -1,0 +1,9 @@
+scene start
+  Phrase 1
+  if TRUE() then
+    Phrase 2
+  end
+  fin
+end
+
+function TRUE() return true end
