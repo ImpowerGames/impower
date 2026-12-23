@@ -29,13 +29,13 @@ describe("non-finite and computed numbers in a config define", () => {
     ["odd = math.nan", "odd", NaN],
     ["far = 1", "far", 1],
   ])("%s lowers to a number", (line, key, expected) => {
-    const { fade, messages } = compile(`  ${line}`);
+    const { fade, messages } = compile(`  declare ${line}`);
     expect(messages).toEqual([]);
     expect(fade?.[key]).toBe(expected);
   });
 
   test("a number in a nested table and a list reads the same", () => {
-    const { fade, messages } = compile(`  timing {\n    iterations = math.huge\n  }\n  steps {\n    Infinity\n    0/0\n  }`);
+    const { fade, messages } = compile(`  timing {\n    iterations = math.huge\n  }\n  declare steps {\n    Infinity\n    0/0\n  }`);
     expect(messages).toEqual([]);
     expect(fade?.timing?.iterations).toBe(Infinity);
     expect(fade?.steps).toEqual([Infinity, NaN]);
@@ -50,7 +50,7 @@ describe("non-finite and computed numbers in a config define", () => {
   test.each(['odd = 1 + "a"', "odd = x + 1", "odd = -layer.self", "odd = math.abs(-1)", "odd = math.inf", "odd = -math.inf"])(
     "%s is not a constant number and reports a diagnostic",
     (line) => {
-      const { fade, messages } = compile(`  ${line}`);
+      const { fade, messages } = compile(`  declare ${line}`);
       expect(fade?.odd).toBeUndefined();
       expect(messages).toContain("Initial value must be a number, string, boolean, or reference");
     },

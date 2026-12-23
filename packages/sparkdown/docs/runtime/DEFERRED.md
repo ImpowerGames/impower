@@ -50,7 +50,7 @@ without lowerers for them will silently drop content.
 
   define Bird.Penguin {
     canFly = false
-    isSwimming = false
+    declare isSwimming = false
     fly()
       display("Penguins can't fly...")
     end

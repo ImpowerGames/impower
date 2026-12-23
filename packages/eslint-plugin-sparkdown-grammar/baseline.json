@@ -62,7 +62,6 @@
     "repository.LuauMinusLineContinuation": 2,
     "repository.LuauOperatorMissingOperand": 5,
     "repository.LuauPrimitiveType": 1,
-    "repository.LuauPropertyDefinition": 2,
     "repository.LuauReassignment": 2,
     "repository.LuauReturnLineBreak": 3,
     "repository.LuauReturnStatement": 1,

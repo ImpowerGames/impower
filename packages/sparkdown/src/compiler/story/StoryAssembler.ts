@@ -30,7 +30,7 @@ import type { DeferredStoryDiagnostic, DiagnosticOrigin } from "../types/diagnos
 import type { File, SceneAssetCapture, SparkProgram } from "../types/programTypes";
 import { DefineScopeRecord, type DefineScopeStats } from "./DefineScopeRecord";
 import { FlowRunCache, type ChunkRecord, type FlowRun } from "./FlowRunCache";
-import { autoTerminateFlow, collectChunkRecords, processChunkRecord, type ChunkPassContext } from "./parseStoryWeave";
+import { autoTerminateFlow, collectChunkRecords, processChunkRecord, type ChunkPassContext, type StoryContributions } from "./parseStoryWeave";
 import { scopeDefineInstances } from "./scopeDefineInstances";
 import { StatementMemoCoordinator } from "./StatementMemoCoordinator";
 import { refusedAtTopLevel } from "../lower/weave/storyWeave";
@@ -77,7 +77,7 @@ export interface StoryAssembleResult {
   readonly compileThrew: boolean;
   readonly thrown: unknown;
   readonly changeHazard: boolean;
-  readonly contextContributions: readonly Record<string, any>[];
+  readonly contributions: StoryContributions;
   readonly deferredDiagnostics: readonly DeferredStoryDiagnostic[];
   readonly unsupported?: UnsupportedConstructSite;
   readonly declarationWarnings: readonly DeclarationWarning[];
@@ -100,7 +100,7 @@ interface AttemptContext {
   readonly memoBlocks: Set<CompiledBlock>;
   readonly memoCandidates: Map<ParsedObject, MemoCandidate>;
   readonly nextFlowRuns: Map<object, FlowRun>;
-  readonly contextContributions: Record<string, any>[];
+  readonly contributions: StoryContributions;
   readonly censusEntries: string[];
   readonly flowReuseDisabled: boolean;
   readonly attempt: number;
@@ -219,7 +219,6 @@ export class StoryAssembler {
     });
     return {
       ...result,
-      contextContributions: result.contextContributions ?? [],
       deferredDiagnostics,
     };
   }
@@ -301,7 +300,7 @@ export class StoryAssembler {
       memoBlocks: new Set(),
       memoCandidates: new Map(),
       nextFlowRuns: new Map(),
-      contextContributions: [],
+      contributions: { context: [], definitionLayers: [] },
       censusEntries: [],
       flowReuseDisabled,
       attempt,
@@ -672,7 +671,7 @@ export class StoryAssembler {
       compileThrew,
       thrown,
       changeHazard: ctx.changeHazard,
-      contextContributions: ctx.contextContributions,
+      contributions: ctx.contributions,
       deferredDiagnostics: [],
       unsupported: ctx.unsupported,
       declarationWarnings: ctx.declarationWarnings,
@@ -739,7 +738,7 @@ export class StoryAssembler {
       memoBlocks: ctx.memoBlocks,
       memoCandidates: ctx.memoCandidates,
       nextFlowRuns: ctx.nextFlowRuns,
-      contextContributions: ctx.contextContributions,
+      contributions: ctx.contributions,
       reuseSkipBlocks: new Set<object>(),
       runsByFlow: new Map<ParsedObject, FlowRun>(),
       flowRunsWork: ctx.passWork.pass(FLOW_RUNS, "flow runs"),
