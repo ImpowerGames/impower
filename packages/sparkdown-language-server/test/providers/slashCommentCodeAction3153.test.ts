@@ -77,6 +77,9 @@ const fixesOn = (text: string, uri = MAIN) =>
     result: markerFixes(text, uri, [diagnostic]).map((action) => applied(text, uri, action)),
   }));
 
+const inBody = (keyword: string, ...body: string[]) =>
+  lines("store n = 4", "", `${keyword} hud {`, ...body.map((line) => `  ${line}`), "}") + scene("{n}");
+
 interface Row {
   name: string;
   text: string;
@@ -105,6 +108,21 @@ const IN_A_SCRIPT: Row[] = [
   },
 ];
 
+const IN_AN_INTERFACE_BODY: Row[] = [
+  ...["layout", "view", "component", "screen"].map((keyword) => ({
+    name: `a comment on its own line in a ${keyword} body`,
+    text: inBody(keyword, "// note", 'text "Hi"'),
+  })),
+  { name: "a comment after an element", text: inBody("layout", 'text "Hi" // note') },
+  { name: "a comment after an element's `{`", text: inBody("layout", "row { // note", '  text "Hi"', "}") },
+  { name: "a comment after `then`", text: inBody("layout", "if n > 1 then // note", '  text "Hi"', "end") },
+  { name: "a comment with no space after its marker", text: inBody("layout", "//note here", 'text "Hi"') },
+  { name: "a comment that holds a link", text: inBody("layout", 'text "Hi" // see http://a.b') },
+  { name: "a comment that holds a division", text: inBody("layout", 'text "Hi" // was a // b') },
+  { name: "a comment that holds braces and a division", text: inBody("layout", "// {a // b}", 'text "Hi"') },
+  { name: "a comment before a `--` comment", text: inBody("layout", 'text "Hi" // note -- more') },
+];
+
 const IN_A_LUAU_FILE: Row[] = [
   { name: "a comment on the file's first line", text: lines("// note", "print(1)") },
   { name: "a comment after a call", text: lines('print("hi") // note') },
@@ -122,6 +140,7 @@ const IN_A_LUAU_FILE: Row[] = [
 describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
   test.each([
     ...IN_A_SCRIPT.map((row) => [`main.sd: ${row.name}`, row] as const),
+    ...IN_AN_INTERFACE_BODY.map((row) => [`main.sd: ${row.name}`, row] as const),
     ...IN_A_LUAU_FILE.map((row) => [`util.luau: ${row.name}`, row] as const),
   ])("%s", (_, { text, uri = MAIN, elsewhere = [] }) => {
     const commented = text.replace("//", "--");
@@ -165,6 +184,24 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     const fixes = fixesOn(text);
     expect(fixes.length).toBeGreaterThan(0);
     expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+  });
+
+  test.each([
+    ["a block's `{` follows", inBody("layout", "row #child_gap=16 // 2 {", '  text "Hi"', "}")],
+    ["a one-line block follows", inBody("layout", 'row // 2 { text "Hi" }')],
+    ["the body's `}` follows", lines('layout hud { text "Hi" // note }') + scene("Hello.")],
+    ["the marker would open a long comment", inBody("layout", "//[[ note", 'text "Hi"')],
+  ])("offers nothing in an interface body where %s", (_, text) => {
+    const fixes = fixesOn(text);
+    expect(fixes.map(({ on }) => on.slice(0, 2))).toEqual(["//"]);
+    expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+  });
+
+  test("the comment after a division in an interface body is the one that changes", () => {
+    const text = inBody("layout", "row #child_gap={n // 2} // half of it");
+    expect(fixesOn(text)).toEqual([
+      { on: "// half of it", result: [inBody("layout", "row #child_gap={n // 2} -- half of it")] },
+    ]);
   });
 
   test("offers nothing on a `//` comment in story text", () => {
@@ -217,6 +254,7 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
   test.each([
     ["main.sd", MAIN, inFunction("local x = 1 // tweak later", "print(x)")],
     ["util.luau", UTIL, lines("local x = 1 // tweak later", "print(x)")],
+    ["an interface body", MAIN, inBody("layout", "// note", 'text "Hi"')],
   ])("both editors are given the same fix in %s", (_, uri, text) => {
     const program = compile(text, uri);
     const documents = new SparkdownDocumentRegistry([]);

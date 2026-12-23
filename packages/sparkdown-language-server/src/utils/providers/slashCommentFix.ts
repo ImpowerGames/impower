@@ -8,6 +8,7 @@ import {
   createLanguageReader,
   type LanguageReader,
 } from "@impower/textmate-grammar-tree/src/tree/utils/createLanguageReader";
+import type { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { Range, TextEdit } from "vscode-languageserver";
 import type { TextDocument } from "vscode-languageserver-textdocument";
@@ -28,6 +29,9 @@ const PROSE = /[\p{L}\p{N}_]\s+[\p{L}\p{N}_]|:\s*$/u;
 const STRING_OR_COMMENT_SCOPE = /(?:^|\s)(?:string|comment)\./;
 const INLINE_BRACES_SCOPE =
   /(?:^|\s)meta\.template\.expression(?:\.function-shorthand)?\.luau(?:\s|$)/;
+
+const STRAY_SLASH: SparkdownNodeName = "LuauSparkleStraySlash";
+const ENDS_OR_COMMENTS = /^\s*(?:$|--)/;
 
 const readers = new WeakMap<object, LanguageReader>();
 
@@ -66,6 +70,29 @@ const canTakeLuauMarker = (
   return true;
 };
 
+const strayMarkerAt = (tree: Tree, at: number): SyntaxNode | undefined => {
+  for (let node: SyntaxNode | null = tree.resolveInner(at, 1); node; node = node.parent) {
+    if (node.name === STRAY_SLASH) {
+      return node;
+    }
+  }
+  return undefined;
+};
+
+const strayMarkerFix = (document: TextDocument, marker: SyntaxNode): TextEdit | undefined => {
+  const start = document.positionAt(marker.from);
+  const rest = document
+    .getText({ start, end: { line: start.line + 1, character: 0 } })
+    .replace(/[\r\n]+$/, "");
+  if (LONG_COMMENT_BRACKET.test(rest) || !ENDS_OR_COMMENTS.test(rest.slice(marker.to - marker.from))) {
+    return undefined;
+  }
+  return {
+    range: { start, end: document.positionAt(marker.from + STORY_MARKER.length) },
+    newText: LUAU_MARKER,
+  };
+};
+
 export const slashCommentFixOf = (
   document: TextDocument,
   tree: Tree,
@@ -73,6 +100,10 @@ export const slashCommentFixOf = (
 ): TextEdit | undefined => {
   const from = document.offsetAt(start);
   const to = Math.max(document.offsetAt(end), from + 1);
+  const stray = strayMarkerAt(tree, from);
+  if (stray) {
+    return strayMarkerFix(document, stray);
+  }
   const reader = readerFor(document.uri);
   for (let line = start.line; line <= end.line; line++) {
     const lineStart = document.offsetAt({ line, character: 0 });
