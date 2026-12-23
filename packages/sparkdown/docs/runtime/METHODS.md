@@ -2,7 +2,7 @@
 
 Sparkdown exposes builtin operations on strings and tables via Luau's method-call syntax (`receiver:method(args)`). This document lists them, as `METHOD_DISPATCH` in [`MethodDispatch.ts`](../../src/ts-vm/MethodDispatch.ts) implements them, and the ones that do not exist yet. Methods that a script defines itself, on a table or in a `define`, are described in [`DIVERGENCES.md`](./DIVERGENCES.md) and [`FUNCTIONS.md`](./FUNCTIONS.md).
 
-Each method is one builtin function for every receiver, which reads the receiver's type where it accepts both strings and tables. The compiler picks it by its name alone, so a call of a name listed here (`t:insert(x)`, and `t.insert(x)` too) calls the builtin even where the receiver has a function of its own by that name. A library call (`table.insert(t, x)`) is not a method call and calls the library.
+Each method is one builtin function for every receiver, which reads the receiver's type where it accepts both strings and tables. The compiler picks it by its name alone, so a colon call of a name listed here (`t:insert(x)`) calls the builtin even where the receiver has a function of its own by that name. A dot call is not a method call: `t.insert(x)` calls the table's own `insert`, and raises `attempt to call a nil value` when it has none, and `table.insert(t, x)` calls the library, unless the script has a `table` of its own.
 
 ## Design principles
 
@@ -177,7 +177,7 @@ No entry of `METHOD_DISPATCH` takes a function. Function values exist, so nothin
 
 ## Lowering
 
-`lowerMethodCall` ([`lowerExpression.ts`](../../src/compiler/lower/expression/lowerExpression.ts)) turns a call of a name in the builtin set into a call of `__method_<name>` with the receiver first:
+`lowerMethodCall` ([`lowerExpression.ts`](../../src/compiler/lower/expression/lowerExpression.ts)) turns a colon call of a name in the builtin set into a call of `__method_<name>` with the receiver first:
 
 ```
 foo:find(a, b)   →   __method_find(foo, a, b)
@@ -185,4 +185,4 @@ foo:find(a, b)   →   __method_find(foo, a, b)
 
 `callBuiltinMethod` ([`MethodDispatch.ts`](../../src/ts-vm/MethodDispatch.ts)) runs the entry of `METHOD_DISPATCH` by that name, which checks the receiver's type and raises an error for one it does not take. The `__method_` names are the compiler's and the runtime's own, so the lowercase-no-separator convention of author-facing names does not apply to them.
 
-Any other method name is looked up on the receiver when the call runs, through its metatable's `__index` chain, and raises `attempt to call missing method '<name>' of <type>` when nothing answers.
+Any other method name in a colon call is looked up on the receiver when the call runs, through its metatable's `__index` chain, and raises `attempt to call missing method '<name>' of <type>` when nothing answers.
