@@ -92,7 +92,7 @@ define animation.pop {
 }`;
 
 const story = (view: string, styles: string, lines: string[]) => `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 
 define image.raffles {

@@ -5,7 +5,7 @@ import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { FakeTransition, playBeat as play } from "./transitionFakes.fixture";
 
 const SPOTS = `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 
 define style.actor {

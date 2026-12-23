@@ -29,8 +29,8 @@ define config {
 
 define config.ui {
   declare styles_element_name = "styles"
-  declare views_element_name = "views"
-  declare views_initial = { "textbox" }
+  declare layouts_element_name = "layouts"
+  declare layouts_initial = { "textbox" }
   declare breakpoints {
     ...
     xs = 600
@@ -1215,7 +1215,7 @@ define style.main {
   text_color = "slate80"
 }
 
-define style.views {
+define style.layouts {
   isolation = "isolate"
   text_size = "24px"
   (& >> :where(#data_ui_handler)) {
@@ -1553,35 +1553,35 @@ define style.screentextbox {
   z_index = -1
 }
 
-define style.viewdialogue {
+define style.layoutdialogue {
   position = "static"
 }
 
-define style.viewaction {
+define style.layoutaction {
   position = "static"
 }
 
-define style.viewtitle {
+define style.layouttitle {
   position = "static"
 }
 
-define style.viewheading {
+define style.layoutheading {
   position = "static"
 }
 
-define style.viewtransitional {
+define style.layouttransitional {
   position = "static"
 }
 
-define style.viewchoices {
+define style.layoutchoices {
   z_index = -1
 }
 
-define style.viewtextbox {
+define style.layouttextbox {
   z_index = -1
 }
 
-define style.viewtextstream {
+define style.layouttextstream {
   z_index = -1
 }
 
@@ -2888,7 +2888,6 @@ define style.progress {
   display = "inline-block"
   appearance = "none"
   overflow = "hidden"
-  border_width = 0
   (@bar) {
     background_color = "transparent"
   }

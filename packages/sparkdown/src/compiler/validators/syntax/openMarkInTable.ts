@@ -4,7 +4,7 @@ import { LIST_ITEM, nestedBlocks } from "../../syntax/defineSyntax";
 import { stringLiteralValue } from "../../syntax/literals";
 import { isSyntaxTrivia } from "../../syntax/luauTreeHelpers";
 import { luauKeyText, nodeNameSet } from "../../syntax/ruleNames";
-import { DiagnosticSeverity, OPEN_MARK_IN_TABLE_CODE, type OpenMarkInTableData } from "../../types/diagnosticTypes";
+import { DEFINE_VARARGS_CODE, DiagnosticSeverity, OPEN_MARK_IN_TABLE_CODE, type OpenMarkInTableData } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule, NodeView } from "../contracts";
 
 const MARK = "...";
@@ -81,6 +81,7 @@ export const OPEN_MARK_IN_TABLE: LocalSyntaxRule = {
         severity: DiagnosticSeverity.Warning,
         message: `\`...\` opens a block, not a table. To let any property be added to ${level}, write \`${nestedBlocks(levels.map(({ block }) => block), "…")}\` without the \`=\`.`,
         data,
+        supersedes: [DEFINE_VARARGS_CODE],
       },
     ];
   },
