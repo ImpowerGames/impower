@@ -81,6 +81,7 @@ import {
   startsWithReturnTypeMembers,
 } from "./luau/lineContinuation";
 import { offsetAt, readBlockAst } from "./luau/luauAst";
+import { statementReading } from "./luau/statementReading";
 import {
   closeStatement,
   openStatement,
@@ -430,6 +431,7 @@ function lowerReadLuauStatements(
           shape!,
           lowerRead,
           last.to,
+          statementReading(statements, child.from, ctx),
         )
       : undefined) ?? lowerRead(ctx);
   if (block.content && statements.length === 1 && !memoOf(block.content[0])) {

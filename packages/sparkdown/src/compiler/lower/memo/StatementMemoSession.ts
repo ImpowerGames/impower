@@ -1,6 +1,7 @@
 import { memoOf } from "../../../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
 import type { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import type { LowerContext, LoweringRead } from "../context";
+import type { StatementReading } from "../luau/statementReading";
 import type { CompiledBlock } from "../types";
 import { holdsCheckedBlock } from "../validation/validateBlockEnds";
 import {
@@ -85,11 +86,12 @@ export class StatementMemoSession {
     this.unchanged = options.unchanged ?? (() => false);
   }
 
-  syntaxOf(node: SparkdownNode, ctx: LowerContext, to = node.to): string {
+  syntaxOf(node: SparkdownNode, ctx: LowerContext, to = node.to, reading?: StatementReading): string {
     return [
       namesOf(node, to),
       ancestorsOf(node),
       ctx.characterNumber(node.from),
+      reading ? `${reading.extent}:${reading.bindings}` : "",
       ctx.read(node.from, to),
     ].join("\u0000");
   }
@@ -151,7 +153,7 @@ export class StatementMemoSession {
     }
     if (
       entry.syntax !==
-      `${namesOf(node, node.to)}\u0000${ancestors}\u0000${column}\u0000${ctx.read(node.from, node.to)}`
+      `${namesOf(node, node.to)}\u0000${ancestors}\u0000${column}\u0000\u0000${ctx.read(node.from, node.to)}`
     ) {
       return undefined;
     }
@@ -188,12 +190,13 @@ export class StatementMemoSession {
     shape: StatementShape,
     lower: (ctx: LowerContext) => CompiledBlock | undefined,
     to = node.to,
+    reading?: StatementReading,
   ): CompiledBlock | undefined {
     if (MEMO_TRIVIA.has(node.name) || node.name === "Run") {
       return lower(owned);
     }
     const ctx = rawContext(owned);
-    const syntax = this.syntaxOf(node, ctx, to);
+    const syntax = this.syntaxOf(node, ctx, to, reading);
     const entry = this.find(syntax, node, to, ctx, shape);
     if (entry) {
       return this.serve(entry, node, to, ctx, shape);
@@ -211,9 +214,10 @@ export class StatementMemoSession {
       shape.bodies.length > 0
         ? this.inside(node, ctx, shape, this._pending.slice(pendingBefore))
         : undefined;
-    shape.reads.recorded = JSON.stringify(
-      recording.reads.map((read) => JSON.stringify(read)).sort(),
-    );
+    shape.reads.recorded = JSON.stringify([
+      reading?.bindings ?? "",
+      ...recording.reads.map((read) => JSON.stringify(read)).sort(),
+    ]);
     this._pending.push({
       shape,
       syntax,
