@@ -98,6 +98,10 @@ describe("effect tag completion (I-3246)", () => {
   const program = compile(EFFECTS);
   const labels = (source: string) =>
     complete(source, { program, trigger: "<" }).labels;
+  const tagLabels = (source: string) =>
+    complete(source, { program, trigger: "<" })
+      .items.filter((item) => item.textEdit)
+      .map((item) => item.label);
 
   it("offers project and built-in effects after < in a dialogue line", () => {
     const items = labels(`${EFFECTS}scene start\n  ALICE: I feel <@0\nend\n`);
@@ -145,25 +149,25 @@ describe("effect tag completion (I-3246)", () => {
   });
 
   it("offers no effects after < in a Luau region, interpolation, comment or cue position", () => {
-    const inFunction = labels(
+    const inFunction = tagLabels(
       `${EFFECTS}function check(a, b)\n  return a <@0 b\nend\n`,
     );
     expect(inFunction).not.toContain("wobble");
     expect(inFunction).not.toContain("wavy");
 
-    const inInterpolation = labels(
+    const inInterpolation = tagLabels(
       `${EFFECTS}scene start\n  ALICE: {a <@0 b}\nend\n`,
     );
     expect(inInterpolation).not.toContain("wobble");
     expect(inInterpolation).not.toContain("wavy");
 
-    const inComment = labels(
+    const inComment = tagLabels(
       `${EFFECTS}scene start\n  // note <@0\nend\n`,
     );
     expect(inComment).not.toContain("wobble");
     expect(inComment).not.toContain("wavy");
 
-    const inCuePosition = labels(
+    const inCuePosition = tagLabels(
       `${EFFECTS}scene start\n  ALICE [<@0]: Hi.\nend\n`,
     );
     expect(inCuePosition).not.toContain("wobble");

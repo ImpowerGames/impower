@@ -1,0 +1,280 @@
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { describe, expect, test } from "vitest";
+import { getCompletions } from "../../src/utils/providers/getCompletions";
+import { complete, labelsAt } from "./completionHarness";
+
+const STATEMENT = ["local", "const", "function", "do", "if", "for", "while", "repeat", "return", "goto"];
+const VALUE = ["true", "false", "nil", "not", "function", "if"];
+const KEYWORDS = [
+  ...new Set([...STATEMENT, ...VALUE, "and", "or", "in", "then", "else", "elseif", "end", "until", "break", "continue"]),
+];
+
+const keywordsAt = (source: string, at?: string) =>
+  labelsAt(source, { at }).filter((label) => KEYWORDS.includes(label)).sort();
+const sorted = (...keywords: string[]) => [...new Set(keywords)].sort();
+
+const inMain = (body: string) => `store gold = 5\nfunction main(test)\n${body}\nend\n`;
+
+describe("names where nothing is typed in Luau code (I-574)", () => {
+  const source = [
+    "store gold = 5",
+    "",
+    "function main(test)",
+    "  @1",
+    "  local a = @2",
+    "  local b=@3",
+    "  for x = @4, 10 do",
+    "  end",
+    "  repeat",
+    "  until @5",
+    "  f(`total = {@6}`)",
+    "  f(1);@7",
+    "end",
+    "",
+    "You have {@8} gold.",
+    "",
+  ].join("\n");
+
+  test.each(["1", "2", "3", "4", "5", "6", "7"])("position @%s offers the global and the parameter", (at) => {
+    expect(labelsAt(source, { at })).toEqual(expect.arrayContaining(["gold", "test"]));
+  });
+
+  test("an empty interpolation in story text offers the global and not the parameter", () => {
+    const labels = labelsAt(source, { at: "8" });
+    expect(labels).toContain("gold");
+    expect(labels).not.toContain("test");
+  });
+
+  test.each([
+    ["after an operator", "  local a = 1 + @1"],
+    ["after `not`", "  if not @1 then\n  end"],
+    ["in a call's arguments", "  f(@1)"],
+    ["after a comma in a call", "  f(1, @1)"],
+    ["in a table", "  local t = { @1 }"],
+    ["in an index", "  local t = u[@1]"],
+    ["after `return`", "  return @1"],
+    ["after `in`", "  for k, v in @1 do\n  end"],
+    ["in a cast's operand", "  local a = (@1) :: number"],
+  ])("%s", (_place, body) => {
+    expect(labelsAt(inMain(body))).toEqual(expect.arrayContaining(["gold", "test", "true"]));
+  });
+
+  test.each([
+    ["a stored value", "store gold = 5\nstore more = @1\n"],
+    ["a marked statement", "store gold = 5\n& gold = @1\n"],
+    ["a story `if`", "store gold = 5\nif not @1 then\nend\n"],
+    ["a story `until`", "store gold = 5\nrepeat\nuntil @1\n"],
+    ["a choice's condition", "store gold = 5\n* if (@1) Pick\n"],
+    ["a divert's arguments", "store gold = 5\n-> shop(@1)\n"],
+  ])("%s", (_place, source) => {
+    expect(labelsAt(source)).toEqual(expect.arrayContaining(["gold", "true"]));
+  });
+});
+
+describe("keywords for a partly typed word in Luau code (I-575)", () => {
+  const source = [
+    "function main()",
+    "  local elsewhere = false",
+    "  if true then",
+    "    return 1",
+    "  el@1",
+    "  end",
+    "  for x in y do",
+    "    e@2",
+    "  end",
+    "  repeat",
+    "    f@3",
+    "  until x",
+  ].join("\n");
+
+  test("`el` in an `if` offers its branches", () => {
+    expect(keywordsAt(source, "1")).toEqual(expect.arrayContaining(["else", "elseif"]));
+  });
+
+  test("`e` in an open function's loop offers `end`", () => {
+    expect(labelsAt(source, { at: "2" })).toContain("end");
+  });
+
+  test("`f` in a `repeat` offers `function`", () => {
+    expect(labelsAt(source, { at: "3" })).toContain("function");
+  });
+
+  test("a typed word and an empty statement at one place offer the same list", () => {
+    for (const body of ["  @1", "  if gold then\n    @1\n  end", "  while gold do\n    @1\n  end"]) {
+      expect(labelsAt(inMain(body.replace("@1", "e@1")))).toEqual(labelsAt(inMain(body)));
+    }
+  });
+
+  test("a name after a dot offers no keyword", () => {
+    expect(keywordsAt(inMain("  local a = test.e@1"))).toEqual([]);
+    expect(keywordsAt(inMain("  test.@1"))).toEqual([]);
+  });
+});
+
+describe("keywords by the cursor's place in its statement (I-576)", () => {
+  test.each([
+    ["a generic `for` after its names", "function main()\n  for x @1", ["in"]],
+    ["a `while` after its condition", "function main()\n  while true @1", ["and", "do", "or"]],
+    ["an `if` after its condition", "function main()\n  if x @1", ["and", "or", "then"]],
+    ["a value slot", "function main()\n  local i = @1\nend", VALUE],
+    [
+      "a closed `if`'s body",
+      "function main()\n  if x then\n    @1\n  end\nend",
+      [...STATEMENT, "else", "elseif"],
+    ],
+    [
+      "a function nested in a loop",
+      "function main()\n  for i = 1, 10 do\n    local function helper()\n      @1\n    end\n  end\nend",
+      STATEMENT,
+    ],
+    ["a condition being typed", "function main()\n  while t@1", VALUE],
+    ["a closed loop's body", "function main()\n  while x do\n    @1\n  end\nend", [...STATEMENT, "break", "continue"]],
+    [
+      "an open `repeat`'s body",
+      "function main()\n  repeat\n    @1",
+      [...STATEMENT, "break", "continue", "until"],
+    ],
+    ["an `if` body before an `elseif`", "function main()\n  if x then\n    @1\n  elseif y then\n  end\nend", STATEMENT],
+    ["an `if` body before an `else`", "function main()\n  if x then\n    @1\n  else\n  end\nend", [...STATEMENT, "elseif"]],
+    ["an `else` body", "function main()\n  if x then\n  else\n    @1\n  end\nend", STATEMENT],
+    ["after a value on its line", "function main()\n  local a = b @1\nend", [...STATEMENT, "and", "or"]],
+    ["after a call on its line", "function main()\n  f() @1\nend", STATEMENT],
+    ["after a value on the next line", "function main()\n  local a = b\n  @1\nend", STATEMENT],
+    ["inside a call after an argument", "function main()\n  f(a @1)\nend", ["and", "or"]],
+    ["a `return` in an open block", "function main()\n  if x then return @1", [...VALUE, "else", "elseif", "end"]],
+    ["after a `return`'s value", "function main()\n  if x then return y @1", ["and", "or", "else", "elseif", "end"]],
+    ["after a label's `goto`", "function main()\n  goto @1\nend", []],
+    ["a parameter's type", "function main(a: @1)\nend", []],
+    ["a local's type", "function main()\n  local a: @1\nend", []],
+    ["after a local's name", "function main()\n  local a @1\nend", []],
+    ["the start of a marked statement", "& @1", STATEMENT],
+    ["a method in a define", "define Bar {\n  function new()\n    @1\n  end\n}\n", STATEMENT],
+    ["an `if` inside an interpolation", "store x = 1\nIt is {if x @1}.\n", ["and", "or", "then"]],
+    ["a story `if` after its condition", "store x = 1\nif x @1", ["and", "or", "then"]],
+    ["a story `while` after its condition", "store x = 1\nwhile x @1", ["and", "do", "or"]],
+    ["a story `for` after its names", "for k, v @1", ["in"]],
+    ["a choice's condition after its value", "store x = 1\n* if (x @1) Pick\n", ["and", "or"]],
+  ])("%s", (_place, source, expected) => {
+    expect(keywordsAt(source)).toEqual(sorted(...expected));
+  });
+
+  test("a story `if` body offers its branches until one follows it, and never `then`", () => {
+    const source = "store x = 1\nif x then\n  e@1\nelseif x then\n  e@2\nelse\n  e@3\nend\nif x then\n  e@4\nend\n";
+    expect(keywordsAt(source, "1")).toEqual(["end"]);
+    expect(keywordsAt(source, "2")).toEqual(["elseif", "end"]);
+    expect(keywordsAt(source, "3")).toEqual(["end"]);
+    expect(keywordsAt(source, "4")).toEqual(["else", "elseif", "end"]);
+    expect(labelsAt("store x = 1\nif x then\n  @1\nend\n")).not.toContain("then");
+  });
+
+  test("a branch keyword typed before its condition is offered at a story line's start", () => {
+    expect(keywordsAt("store x = 1\nif x then\n  Hello.\ne@1 x == 2 then\n  Bye.\nend\n")).toEqual(["else", "elseif"]);
+  });
+
+  test.each([
+    ["a scene", "scene a\n  function f()\n    e@1\n  The room.\nend\n"],
+    ["a branch", "scene a\n  branch b\n    function f()\n      e@1\n  end\nend\n"],
+    ["a story `if`", "scene a\n  if true then\n    function f()\n      e@1\n  end\nend\n"],
+    ["a parenthesis", "function main()\n  f(function() g() e@1)\nend\n"],
+  ])("a function left open inside %s offers `end`", (_place, source) => {
+    expect(keywordsAt(source)).toContain("end");
+  });
+
+  test.each([
+    ["a scene", "scene a\n  function f()\n    e@1\n  end\n  The room.\nend\nscene b\nend\n"],
+    ["a branch", "scene a\n  branch b\n    function f()\n      e@1\n    end\n  end\nend\n"],
+    ["a story `if`", "scene a\n  if true then\n    function f()\n      e@1\n    end\n  end\nend\n"],
+  ])("a closed function inside %s offers no `end`", (_place, source) => {
+    expect(keywordsAt(source)).not.toContain("end");
+  });
+
+  test("the indentation before a story function offers no empty label", () => {
+    expect(labelsAt("scene a\n @1 function f()\n  end\nend\n")).not.toContain("");
+  });
+
+  test("a name holding `@` before a keyword is one name", () => {
+    expect(keywordsAt("function f(c)\n  repeat\n    x@until(c)\n    @1", "1")).toContain("until");
+  });
+
+  test("a statement after a nested mark offers statements", () => {
+    expect(keywordsAt("store x = 1\n& do x = 1 & @1 end\n")).toEqual(expect.arrayContaining(["local", "return"]));
+  });
+
+  test("story text inside a block offers no keywords", () => {
+    const source = "store x = 1\nif x then\n  HERO: hel@1\n  The e@2\nend\n";
+    expect(keywordsAt(source, "1")).toEqual([]);
+    expect(keywordsAt(source, "2")).toEqual([]);
+  });
+
+  test("a value sits in an alternator without closing the block around it", () => {
+    const source = "function main()\n  if x then\n    local a = match x | 1 = 2 end\n    @1\n  end\nend";
+    expect(keywordsAt(source)).toEqual(sorted(...STATEMENT, "else", "elseif"));
+  });
+
+  test("a Luau file offers statements at its top level", () => {
+    const uri = "file:///proj/helpers.luau";
+    const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
+    const text = "local gold = 1\nif gold then\n  \nend\n";
+    documents.set({ textDocument: { uri, text, version: 1, languageId: "luau" } });
+    const document = documents.get(uri)!;
+    const script = {
+      annotations: documents.annotations(uri),
+      tree: documents.tree(uri),
+      read: (from: number, to: number) => document.read(from, to),
+    };
+    const labels = getCompletions(
+      document,
+      documents.tree(uri),
+      new Map([[uri, script]]),
+      undefined,
+      undefined,
+      { line: 2, character: 2 },
+      undefined,
+    )?.map((item) => item.label);
+    expect(labels).toEqual(expect.arrayContaining(["gold", "local", "elseif", "else"]));
+    expect(labels).not.toContain("end");
+  });
+
+  test("a keyword is offered once and describes itself", () => {
+    const result = complete(inMain("  local a = @1"));
+    expect(result.labels).toHaveLength(new Set(result.labels).size);
+    expect(result.detail("true")).toBe("value");
+    expect(result.detail("not")).toBe("logic");
+    expect(result.detail("function")).toBe("declare");
+  });
+});
+
+describe("comments and strings in Luau code (I-577)", () => {
+  const source = [
+    "store gold = 5",
+    "function main()",
+    "  -- @1",
+    "  --[[",
+    "    @2",
+    "  ]] @3",
+    '  local a = "g@4"',
+    "  --- g@5",
+    "  --[==[ ]] @6 ]==]",
+    '  return "x{g@7}"',
+    "end",
+    "",
+  ].join("\n");
+
+  test.each(["1", "2", "4", "5", "6"])("position @%s offers nothing", (at) => {
+    expect(labelsAt(source, { at })).toEqual([]);
+  });
+
+  test("code after a block comment and in a string's interpolation still completes", () => {
+    expect(labelsAt(source, { at: "3" })).toEqual(expect.arrayContaining(["gold", "local"]));
+    expect(labelsAt(source, { at: "7" })).toEqual(expect.arrayContaining(["gold", "true"]));
+  });
+
+  test("an unclosed block comment offers nothing", () => {
+    expect(labelsAt("function main()\n  --[[ @1\nend\n")).toEqual([]);
+  });
+
+  test("a story comment inside a block offers nothing", () => {
+    expect(labelsAt("store x = 1\nif x then\n  // e@1\n  /* e@2 */\nend\n", { at: "1" })).toEqual([]);
+    expect(labelsAt("store x = 1\nif x then\n  // e@1\n  /* e@2 */\nend\n", { at: "2" })).toEqual([]);
+  });
+});
