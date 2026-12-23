@@ -1,33 +1,117 @@
-import { ErrorType } from "../../../inkjs/engine/Error";
+import { STORE_VARARGS_CODE } from "../../types/diagnosticTypes";
+import { ErrorType } from "../../types/Error";
 import { ConstantDeclaration } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
 import { MultiVariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
 import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import {
+  AstExprCall,
+  AstExprVarargs,
   AstStatLocal,
   AstStatSparkdownStore,
-} from "../../typecheck/Ast";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
+} from "../../typecheck/luau/Ast";
+import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
+import type { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
+import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
-import { shadowSiblingSubFlow } from "../expression/bindings";
 import {
   astIdentifier,
   lowerCallArguments,
   type PathName,
 } from "../expression/lowerExpression";
-import { rangeOf } from "../utils/luauAst";
-import { statementSource } from "../utils/statementSource";
-import { validateDefineTypeShadow } from "../utils/validateDefineTypeShadow";
-import { wrapInWeave } from "../utils/wrapInWeave";
+import { offsetAt, rangeOf } from "../luau/luauAst";
+import { rootDeclarationSlot } from "../luau/functionBindings";
+import { publishesConst, reportMissingConstInitializer } from "../luau/publishesConst";
+import { statementSource } from "../weave/debugMetadata";
+import { validateDefineTypeShadow } from "../validation/validateDefineStructure";
+import { wrapInWeave } from "../weave/blockWrappers";
 import type { StatementSite } from "./lowerLuauStatement";
 
-/**
- * A declaration: `local` names (a temporary of the enclosing flow or
- * function), `store` names (globals the story saves, registered at the story
- * level and evaluated at its start) and a `const` (a global that does not
- * change). The validators of the declaration's syntax node report what its
- * list leaves missing (`validateVariableDefinition`).
- */
+const MISSING_NAME = "%error-id%";
+
+function lowerConstDeclaration(
+  stat: AstStatLocal | AstStatSparkdownStore,
+  targets: readonly PathName[],
+  lastIdentifier: Identifier,
+  expressions: Expression[],
+  ctx: LowerContext,
+): CompiledBlock {
+  const range = rangeOf(stat.location, ctx);
+  if (targets.length > 1 || expressions.length > 1) {
+    ctx.diagnostics?.push({
+      message: "A `const` takes one name and one value",
+      severity: ErrorType.Error,
+      source: statementSource(range, ctx),
+    });
+  } else if (expressions.length === 0 && stat.equalsSignLocation === undefined) {
+    ctx.diagnostics?.push({
+      message: "Missing initializer in const declaration",
+      severity: ErrorType.Error,
+      source: statementSource(range, ctx),
+    });
+  }
+  if (targets.length !== 1 || expressions.length !== 1) return {};
+  return wrapInWeave([new ConstantDeclaration(lastIdentifier, expressions[0]!)]);
+}
+
+function lowerMultiTargetDefinition(
+  stat: AstStatLocal | AstStatSparkdownStore,
+  scope: "store" | "local",
+  targets: readonly PathName[],
+  targetIdentifiers: Identifier[],
+  expressions: Expression[],
+  ctx: LowerContext,
+): CompiledBlock {
+  const last = stat.values[stat.values.length - 1];
+  if (
+    scope === "store" &&
+    stat.values.length < targets.length &&
+    last instanceof AstExprVarargs
+  ) {
+    ctx.diagnostics?.push({
+      message:
+        "A `store` is set when the story starts, outside any function, where `...` has no values: give each name its own value, or call a function that returns them",
+      code: STORE_VARARGS_CODE,
+      severity: ErrorType.Error,
+      source: statementSource(rangeOf(stat.location, ctx), ctx),
+    });
+  }
+  if (scope === "local") {
+    const multiExprs =
+      expressions.length === 0 ? [new NullExpression()] : expressions;
+    const multi = new MultiVariableAssignment(targetIdentifiers, multiExprs, true);
+    markRootDeclarations(multi.targetAssignments, targets, ctx);
+    return wrapInWeave([multi]);
+  }
+  const assignments = targetIdentifiers.map(
+    (identifier, i) =>
+      new VariableAssignment({
+        variableIdentifier: identifier,
+        assignedExpression: expressions[i] ?? new NullExpression(),
+        isGlobalDeclaration: true,
+      }),
+  );
+  if (
+    stat.values.length < targets.length &&
+    last instanceof AstExprCall &&
+    expressions.length === stat.values.length
+  ) {
+    assignments[stat.values.length - 1]!.spreadTo = assignments.slice(
+      stat.values.length,
+    );
+  }
+  for (const assignment of assignments) {
+    assignment.statementGlobals = assignments;
+  }
+  assignments[assignments.length - 1]!.Discard(expressions.slice(targets.length));
+  const declared = assignments.filter((_, i) => targets[i]!.name !== MISSING_NAME);
+  const declaredSet = new Set(declared);
+  for (const assignment of declared) {
+    assignment.spreadTo = assignment.spreadTo.filter((a) => declaredSet.has(a));
+  }
+  return wrapInWeave(declared);
+}
+
 export function lowerVariableDefinition(
   stat: AstStatLocal | AstStatSparkdownStore,
   site: StatementSite,
@@ -36,38 +120,20 @@ export function lowerVariableDefinition(
   const scope =
     stat instanceof AstStatSparkdownStore
       ? "store"
-      : stat.isConst
+      : stat.isConst && publishesConst(ctx)
         ? "const"
         : "local";
-  const targets: PathName[] =
-    stat instanceof AstStatLocal
-      ? stat.vars.map((v) => ({ name: v.name, location: v.location }))
-      : stat.vars.map((v) => ({ name: v.name, location: v.location }));
+  if (stat instanceof AstStatLocal) reportMissingConstInitializer(stat, site.node, ctx);
+  const targets: PathName[] = stat.vars.map((v) => ({
+    name: v.name,
+    location: v.location,
+  }));
   if (targets.length === 0) return {};
-  const hasEquals = stat.equalsSignLocation !== undefined;
 
-  // Global declarations (`store` / `const`) that reuse a define TYPE name
-  // shadow the type's bare Luau global — warn. `local` is exempt: lexical
-  // shadowing inside a function body is ordinary Luau and expected.
-  if (scope === "store" || scope === "const") {
+  if (scope !== "local") {
     for (const t of targets) {
       validateDefineTypeShadow(t.name, rangeOf(t.location, ctx), ctx);
-    }
-  }
-
-  // `local f = ...` over a name that statically referred to a sibling
-  // variadic subflow (`function f(...)` earlier in this function):
-  // the local SHADOWS the subflow from here on, lexically — drop the
-  // registry entries so later `f` references and calls resolve as the
-  // variable instead of emitting diverts to the knot (math.luau line
-  // 503's `local v,f = math.modf(...)` after the chunk-level
-  // `function f(...)`; the stale value-ref produced an unresolvable
-  // DivertTarget that crashed JSON serialization). Mirrors
-  // lowerReassignment's rebind handling — registry consulted in
-  // lexical order, so earlier call sites keep the knot binding.
-  if (ctx.siblingSubFlowNamesStack) {
-    for (const t of targets) {
-      for (const frame of ctx.siblingSubFlowNamesStack) {
+      for (const frame of ctx.siblingSubFlowNamesStack ?? []) {
         frame.delete(t.name);
       }
     }
@@ -77,98 +143,44 @@ export function lowerVariableDefinition(
   const targetIdentifiers = targets.map((t) => astIdentifier(t, ctx));
   const lastIdentifier = targetIdentifiers[targetIdentifiers.length - 1]!;
 
-  // `const x = expr` — must be single-target, single-RHS. Reject
-  // multi-target const and multi-RHS const with an error on the
-  // declaration; without it every read of the undeclared name is
-  // silently nil.
   if (scope === "const") {
-    const range = rangeOf(stat.location, ctx);
-    if (targets.length > 1 || expressions.length > 1) {
-      ctx.diagnostics?.push({
-        message: "A `const` takes one name and one value",
-        severity: ErrorType.Error,
-        source: statementSource(range, ctx),
-      });
-    } else if (expressions.length === 0 && !hasEquals) {
-      ctx.diagnostics?.push({
-        message: "Missing initializer in const declaration",
-        severity: ErrorType.Error,
-        source: statementSource(range, ctx),
-      });
-    }
-    if (targets.length !== 1 || expressions.length !== 1) return {};
-    return wrapInWeave([
-      new ConstantDeclaration(lastIdentifier, expressions[0]!),
-    ]);
+    return lowerConstDeclaration(stat, targets, lastIdentifier, expressions, ctx);
   }
-
-  // Multi-target. Two paths:
-  //
-  //   `local a, b = …`  → route through `MultiVariableAssignment` so
-  //   the runtime gets a proper `PackTuple` + `UnpackTuple` sequence —
-  //   handles both multi-RHS positional and single-RHS multi-return.
-  //
-  //   `store a, b = …`  → synthesize one `VariableAssignment` per
-  //   target with the positionally-corresponding expression (missing
-  //   slots get no expression, which defaults to 0 at story init).
-  //   Globals don't emit procedural runtime objects — they register
-  //   at the story level and the story evaluates each expression at
-  //   init time, so the `MultiVariableAssignment` Pack/Unpack flow
-  //   doesn't apply. Single-RHS multi-return into multi-target globals
-  //   (`store a, b = f()`) takes only f()'s first value — to fully
-  //   unpack, authors should use a local intermediate.
   if (targets.length > 1) {
-    if (scope === "local") {
-      // Bare multi-declaration (`local a, b` with no `= …`): give
-      // UnpackTuple one NullExpression to unpack — it pads the
-      // remaining slots with nil. With zero expressions it would pop
-      // whatever junk happened to be on the eval stack.
-      const multiExprs =
-        expressions.length === 0 && !hasEquals
-          ? [new NullExpression()]
-          : expressions;
-      if (multiExprs.length === 0) return {};
-      // Each local hides a variadic function of its name for the rest of
-      // its block, the statements after it on its line included.
-      for (const target of targetIdentifiers) {
-        if (target.name) shadowSiblingSubFlow(target.name, ctx);
-      }
-      return wrapInWeave([
-        new MultiVariableAssignment(targetIdentifiers, multiExprs, true),
-      ]);
-    }
-    return wrapInWeave(
-      targetIdentifiers.map(
-        (identifier, i) =>
-          new VariableAssignment({
-            variableIdentifier: identifier,
-            assignedExpression: expressions[i] ?? undefined,
-            isGlobalDeclaration: true,
-          }),
-      ),
+    return lowerMultiTargetDefinition(
+      stat,
+      scope,
+      targets,
+      targetIdentifiers,
+      expressions,
+      ctx,
     );
   }
-
-  // Single target. If there are multiple RHS expressions (`local x = a, b`),
-  // Lua truncates to the first value.
-  //
-  // Bare declaration (`local x` with no `= …`) is also handled here:
-  // we synthesize a `NullExpression` so the runtime gets a `NullValue`
-  // pushed before the `RuntimeVariableAssignment`. Without the
-  // synthetic init, the binding bytecode would pop whatever junk
-  // happened to be on the eval stack.
-  const expr = expressions[0] ?? (hasEquals ? null : new NullExpression());
+  if (scope === "local" && expressions.length > 1) {
+    const multi = new MultiVariableAssignment([lastIdentifier], expressions, true);
+    markRootDeclarations(multi.targetAssignments, [targets[targets.length - 1]!], ctx);
+    return wrapInWeave([multi]);
+  }
   const isTemp = scope === "local";
   const va = new VariableAssignment({
     variableIdentifier: lastIdentifier,
-    assignedExpression: expr ?? undefined,
+    assignedExpression: expressions[0] ?? new NullExpression(),
     isGlobalDeclaration: scope === "store",
     isTemporaryNewDeclaration: isTemp,
   });
-  // A local hides a variadic function of its name for the rest of its
-  // block, the statements after it on its line included.
-  if (isTemp && lastIdentifier.name) {
-    shadowSiblingSubFlow(lastIdentifier.name, ctx);
-  }
+  if (scope === "store") va.Discard(expressions.slice(1));
+  if (isTemp) markRootDeclarations([va], [targets[targets.length - 1]!], ctx);
   return wrapInWeave([va]);
+}
+
+function markRootDeclarations(
+  assignments: readonly VariableAssignment[],
+  targets: readonly PathName[],
+  ctx: LowerContext,
+): void {
+  assignments.forEach((assignment, i) => {
+    const target = targets[i];
+    if (!target || !assignment.isNewTemporaryDeclaration) return;
+    assignment.rootSlot = rootDeclarationSlot(target.name, offsetAt(target.location.begin, ctx), ctx);
+  });
 }

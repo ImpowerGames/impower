@@ -1,0 +1,220 @@
+text.source.sparkdown [0..371]
+ ├─ keyword.control.scene.sd [0..5]: "scene"
+ ├─ punctuation.whitespace.required.sd [5..6]: " "
+ ├─ keyword.control.section.sd [6..11]: "start"
+ ├─ Newline [11..12]: "\n"
+ ├─ punctuation.whitespace.optional.sd [12..14]: "  "
+ ├─ keyword.control.divert.mark.sd [14..16]: "->"
+ ├─ keyword.control.divert.path.sd [16..22]
+ │   ├─ punctuation.whitespace.optional.sd [16..17]: " "
+ │   └─ keyword.control.divert.path.sd [17..22]
+ │       └─ keyword.control.divert.path.sd [17..22]: "later"
+ ├─ punctuation.whitespace.sd [22..23]: " "
+ ├─ invalid.illegal.unknown-statement.sd [23..30]: "> After"
+ ├─ Newline [30..31]: "\n"
+ ├─ punctuation.whitespace.optional.sd [31..33]: "  "
+ ├─ string.display.text.chunk.sd [33..51]
+ │   ├─ markup.raw.text.sd [33..34]: "A"
+ │   ├─ punctuation.whitespace.optional.sd [34..35]: " "
+ │   ├─ keyword.control.divert.mark.sd [35..37]: "->"
+ │   ├─ keyword.control.divert.path.sd [37..43]
+ │   │   ├─ punctuation.whitespace.optional.sd [37..38]: " "
+ │   │   └─ keyword.control.divert.path.sd [38..43]
+ │   │       └─ keyword.control.divert.path.sd [38..43]: "later"
+ │   ├─ punctuation.whitespace.sd [43..44]: " "
+ │   └─ invalid.illegal.unknown-statement.sd [44..51]: "> After"
+ ├─ Newline [51..52]: "\n"
+ ├─ punctuation.whitespace.optional.sd [52..54]: "  "
+ ├─ string.display.text.chunk.sd [54..70]
+ │   ├─ markup.raw.text.sd [54..55]: "A"
+ │   ├─ punctuation.whitespace.optional.sd [55..56]: " "
+ │   ├─ keyword.control.divert.mark.sd [56..58]: "->"
+ │   ├─ keyword.control.divert.path.sd [58..64]
+ │   │   ├─ punctuation.whitespace.optional.sd [58..59]: " "
+ │   │   └─ keyword.control.divert.path.sd [59..64]
+ │   │       └─ keyword.control.divert.path.sd [59..64]: "later"
+ │   └─ invalid.illegal.unknown-statement.sd [64..70]: ">After"
+ ├─ Newline [70..71]: "\n"
+ ├─ string.display.dialogue.inline.sd [71..98]
+ │   ├─ punctuation.whitespace.optional.sd [71..73]: "  "
+ │   ├─ entity.name.type.dialogue.character.name.sd [73..77]
+ │   │   └─ markup.raw.text.sd [73..77]: "HERO"
+ │   ├─ meta.template.expression.operator.colon.sd [77..78]: ":"
+ │   ├─ punctuation.whitespace.required.sd [78..79]: " "
+ │   └─ string.display.text.chunk.sd [79..98]
+ │       ├─ markup.raw.text.sd [79..81]: "Go"
+ │       ├─ punctuation.whitespace.optional.sd [81..82]: " "
+ │       ├─ keyword.control.divert.mark.sd [82..84]: "->"
+ │       ├─ keyword.control.divert.path.sd [84..90]
+ │       │   ├─ punctuation.whitespace.optional.sd [84..85]: " "
+ │       │   └─ keyword.control.divert.path.sd [85..90]
+ │       │       └─ keyword.control.divert.path.sd [85..90]: "later"
+ │       ├─ punctuation.whitespace.sd [90..91]: " "
+ │       └─ invalid.illegal.unknown-statement.sd [91..98]: "> After"
+ ├─ Newline [98..99]: "\n"
+ ├─ entity.choice.sd [99..124]
+ │   ├─ punctuation.whitespace.optional.sd [99..101]: "  "
+ │   ├─ keyword.operator.expression.list.sd [101..103]: "+ "
+ │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [103..104]: "["
+ │   ├─ string.choice.sd [104..106]
+ │   │   └─ markup.raw.text.sd [104..106]: "Go"
+ │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [106..107]: "]"
+ │   ├─ punctuation.whitespace.required.sd [107..108]: " "
+ │   ├─ keyword.control.divert.mark.sd [108..110]: "->"
+ │   ├─ keyword.control.divert.path.sd [110..116]
+ │   │   ├─ punctuation.whitespace.optional.sd [110..111]: " "
+ │   │   └─ keyword.control.divert.path.sd [111..116]
+ │   │       └─ keyword.control.divert.path.sd [111..116]: "later"
+ │   ├─ punctuation.whitespace.sd [116..117]: " "
+ │   └─ invalid.illegal.unknown-statement.sd [117..124]: "> After"
+ ├─ Newline [124..125]: "\n"
+ ├─ entity.choice.sd [125..148]
+ │   ├─ punctuation.whitespace.optional.sd [125..127]: "  "
+ │   ├─ keyword.operator.expression.list.sd [127..129]: "+ "
+ │   ├─ string.choice.sd [129..131]
+ │   │   └─ markup.raw.text.sd [129..131]: "Go"
+ │   ├─ punctuation.whitespace.required.sd [131..132]: " "
+ │   ├─ keyword.control.divert.mark.sd [132..134]: "->"
+ │   ├─ keyword.control.divert.path.sd [134..140]
+ │   │   ├─ punctuation.whitespace.optional.sd [134..135]: " "
+ │   │   └─ keyword.control.divert.path.sd [135..140]
+ │   │       └─ keyword.control.divert.path.sd [135..140]: "later"
+ │   ├─ punctuation.whitespace.sd [140..141]: " "
+ │   └─ invalid.illegal.unknown-statement.sd [141..148]: "> After"
+ ├─ Newline [148..149]: "\n"
+ ├─ punctuation.whitespace.optional.sd [149..151]: "  "
+ ├─ string.display.text.chunk.sd [151..169]
+ │   ├─ markup.raw.text.sd [151..152]: "A"
+ │   ├─ punctuation.whitespace.optional.sd [152..153]: " "
+ │   ├─ keyword.control.divert.mark.sd [153..155]: "->"
+ │   ├─ keyword.control.divert.path.sd [155..161]
+ │   │   ├─ punctuation.whitespace.optional.sd [155..156]: " "
+ │   │   └─ keyword.control.divert.path.sd [156..161]
+ │   │       └─ keyword.control.divert.path.sd [156..161]: "later"
+ │   ├─ punctuation.whitespace.sd [161..162]: " "
+ │   └─ invalid.illegal.unknown-statement.sd [162..169]: "! After"
+ ├─ Newline [169..170]: "\n"
+ ├─ punctuation.whitespace.optional.sd [170..172]: "  "
+ ├─ string.display.text.chunk.sd [172..190]
+ │   ├─ markup.raw.text.sd [172..173]: "A"
+ │   ├─ punctuation.whitespace.optional.sd [173..174]: " "
+ │   ├─ keyword.control.divert.mark.sd [174..176]: "->"
+ │   ├─ keyword.control.divert.path.sd [176..182]
+ │   │   ├─ punctuation.whitespace.optional.sd [176..177]: " "
+ │   │   └─ keyword.control.divert.path.sd [177..182]
+ │   │       └─ keyword.control.divert.path.sd [177..182]: "later"
+ │   └─ comment.line.double-slash.sd [182..190]
+ │       ├─ punctuation.whitespace.optional.sd [182..183]: " "
+ │       ├─ punctuation.definition.comment.sd [183..185]: "//"
+ │       └─ comment.line.double-slash.content.sd [185..190]: " note"
+ ├─ Newline [190..191]: "\n"
+ ├─ punctuation.whitespace.optional.sd [191..193]: "  "
+ ├─ keyword.control.divert.mark.sd [193..195]: "->"
+ ├─ keyword.control.divert.path.sd [195..201]
+ │   ├─ punctuation.whitespace.optional.sd [195..196]: " "
+ │   └─ keyword.control.divert.path.sd [196..201]
+ │       └─ keyword.control.divert.path.sd [196..201]: "later"
+ ├─ comment.line.double-slash.sd [201..209]
+ │   ├─ punctuation.whitespace.optional.sd [201..202]: " "
+ │   ├─ punctuation.definition.comment.sd [202..204]: "//"
+ │   └─ comment.line.double-slash.content.sd [204..209]: " note"
+ ├─ Newline [209..210]: "\n"
+ ├─ string.display.dialogue.inline.sd [210..237]
+ │   ├─ punctuation.whitespace.optional.sd [210..212]: "  "
+ │   ├─ entity.name.type.dialogue.character.name.sd [212..216]
+ │   │   └─ markup.raw.text.sd [212..216]: "HERO"
+ │   ├─ meta.template.expression.operator.colon.sd [216..217]: ":"
+ │   ├─ punctuation.whitespace.required.sd [217..218]: " "
+ │   └─ string.display.text.chunk.sd [218..237]
+ │       ├─ markup.raw.text.sd [218..220]: "Go"
+ │       ├─ punctuation.whitespace.optional.sd [220..221]: " "
+ │       ├─ keyword.control.divert.mark.sd [221..223]: "->"
+ │       ├─ keyword.control.divert.path.sd [223..229]
+ │       │   ├─ punctuation.whitespace.optional.sd [223..224]: " "
+ │       │   └─ keyword.control.divert.path.sd [224..229]
+ │       │       └─ keyword.control.divert.path.sd [224..229]: "later"
+ │       └─ comment.line.double-slash.sd [229..237]
+ │           ├─ punctuation.whitespace.optional.sd [229..230]: " "
+ │           ├─ punctuation.definition.comment.sd [230..232]: "//"
+ │           └─ comment.line.double-slash.content.sd [232..237]: " note"
+ ├─ Newline [237..238]: "\n"
+ ├─ entity.choice.sd [238..263]
+ │   ├─ punctuation.whitespace.optional.sd [238..240]: "  "
+ │   ├─ keyword.operator.expression.list.sd [240..242]: "+ "
+ │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [242..243]: "["
+ │   ├─ string.choice.sd [243..245]
+ │   │   └─ markup.raw.text.sd [243..245]: "Go"
+ │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [245..246]: "]"
+ │   ├─ punctuation.whitespace.required.sd [246..247]: " "
+ │   ├─ keyword.control.divert.mark.sd [247..249]: "->"
+ │   ├─ keyword.control.divert.path.sd [249..255]
+ │   │   ├─ punctuation.whitespace.optional.sd [249..250]: " "
+ │   │   └─ keyword.control.divert.path.sd [250..255]
+ │   │       └─ keyword.control.divert.path.sd [250..255]: "later"
+ │   └─ comment.line.double-slash.sd [255..263]
+ │       ├─ punctuation.whitespace.optional.sd [255..256]: " "
+ │       ├─ punctuation.definition.comment.sd [256..258]: "//"
+ │       └─ comment.line.double-slash.content.sd [258..263]: " note"
+ ├─ Newline [263..264]: "\n"
+ ├─ punctuation.whitespace.optional.sd [264..266]: "  "
+ ├─ string.display.text.chunk.sd [266..290]
+ │   ├─ markup.raw.text.sd [266..267]: "A"
+ │   ├─ punctuation.whitespace.optional.sd [267..268]: " "
+ │   ├─ keyword.control.divert.mark.sd [268..270]: "->"
+ │   ├─ keyword.control.divert.path.sd [270..282]
+ │   │   ├─ punctuation.whitespace.optional.sd [270..271]: " "
+ │   │   ├─ entity.name.function.luau [271..276]: "later"
+ │   │   └─ meta.parameter.luau [276..282]
+ │   │       ├─ punctuation.definition.template-expression.begin.sd [276..277]: "("
+ │   │       ├─ constant.numeric.decimal.luau [277..278]: "1"
+ │   │       ├─ keyword.operator.comma.luau [278..279]: ","
+ │   │       ├─ punctuation.whitespace.optional.sd [279..280]: " "
+ │   │       ├─ constant.numeric.decimal.luau [280..281]: "2"
+ │   │       └─ punctuation.definition.template-expression.end.sd [281..282]: ")"
+ │   ├─ punctuation.whitespace.sd [282..283]: " "
+ │   └─ invalid.illegal.unknown-statement.sd [283..290]: "> After"
+ ├─ Newline [290..291]: "\n"
+ ├─ punctuation.whitespace.optional.sd [291..293]: "  "
+ ├─ keyword.control.divert.mark.sd [293..295]: "->"
+ ├─ punctuation.whitespace.optional.sd [295..296]: " "
+ ├─ keyword.control.divert.load.sd [296..300]: "load"
+ ├─ punctuation.whitespace.required.sd [300..301]: " "
+ ├─ keyword.control.divert.path.sd [301..306]
+ │   └─ keyword.control.divert.path.sd [301..306]
+ │       └─ keyword.control.divert.path.sd [301..306]: "later"
+ ├─ punctuation.whitespace.sd [306..307]: " "
+ ├─ invalid.illegal.unknown-statement.sd [307..314]: "> After"
+ ├─ Newline [314..315]: "\n"
+ ├─ punctuation.whitespace.optional.sd [315..317]: "  "
+ ├─ keyword.control.divert.mark.sd [317..321]: "->->"
+ ├─ punctuation.whitespace.sd [321..322]: " "
+ ├─ invalid.illegal.unknown-statement.sd [322..329]: "> After"
+ ├─ Newline [329..330]: "\n"
+ ├─ punctuation.whitespace.optional.sd [330..332]: "  "
+ ├─ string.display.text.chunk.sd [332..353]
+ │   ├─ markup.raw.text.sd [332..333]: "A"
+ │   ├─ punctuation.whitespace.optional.sd [333..334]: " "
+ │   ├─ keyword.control.divert.mark.sd [334..336]: "->"
+ │   └─ keyword.control.divert.path.sd [336..353]
+ │       ├─ punctuation.whitespace.optional.sd [336..337]: " "
+ │       ├─ keyword.control.divert.path.sd [337..342]
+ │       │   └─ keyword.control.divert.path.sd [337..342]: "later"
+ │       ├─ punctuation.whitespace.optional.sd [342..343]: " "
+ │       ├─ keyword.control.divert.path.sd [343..347]
+ │       │   └─ keyword.control.divert.path.sd [343..347]: "more"
+ │       ├─ punctuation.whitespace.optional.sd [347..348]: " "
+ │       └─ keyword.control.divert.path.sd [348..353]
+ │           └─ keyword.control.divert.path.sd [348..353]: "words"
+ ├─ Newline [353..354]: "\n"
+ ├─ punctuation.whitespace.optional.sd [354..356]: "  "
+ ├─ string.display.text.chunk.sd [356..366]
+ │   ├─ markup.raw.text.sd [356..357]: "A"
+ │   ├─ punctuation.whitespace.optional.sd [357..358]: " "
+ │   ├─ keyword.control.divert.mark.sd [358..360]: "->"
+ │   └─ keyword.control.divert.path.sd [360..366]
+ │       ├─ punctuation.whitespace.optional.sd [360..361]: " "
+ │       └─ keyword.control.divert.path.sd [361..366]
+ │           └─ keyword.control.divert.path.sd [361..366]: "later"
+ ├─ Newline [366..367]: "\n"
+ ├─ keyword.control.end.luau [367..370]: "end"
+ └─ Newline [370..371]: "\n"

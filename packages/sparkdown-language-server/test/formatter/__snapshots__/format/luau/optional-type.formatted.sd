@@ -1,0 +1,13 @@
+function f(): number?
+  local v: number?
+  local u: number? = 1
+  type T = number?
+  local s: string
+  return 5
+end
+store w: Foo?
+store x: number? | string = 1
+
+scene start
+  Hello.
+end

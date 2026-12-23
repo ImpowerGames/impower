@@ -1,8 +1,8 @@
 import { RangeCursor } from "@codemirror/state";
-import { SparkdownAnnotation } from "@impower/sparkdown/src/compiler/classes/SparkdownAnnotation";
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { Reference } from "@impower/sparkdown/src/compiler/classes/annotators/ReferenceAnnotator";
-import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownAnnotation } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { Reference } from "@impower/sparkdown/src/compiler/documents";
+import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { type Tree } from "@lezer/common";
 import {
   DocumentHighlight,
@@ -13,12 +13,12 @@ import {
 } from "vscode-languageserver";
 import { SparkdownLanguageServerWorkspace } from "../../classes/SparkdownLanguageServerWorkspace";
 import { getSymbolContext } from "../annotations/getSymbolContext";
+import { referenceBindings } from "../annotations/referenceBindings";
 import { resolveDivertPath } from "../annotations/resolveDivertPath";
 import { resolveSymbolId } from "../annotations/resolveSymbolId";
 import { getSymbol } from "./getSymbol";
 import { getSymbolIds } from "./getSymbolIds";
 
-// Recursively get all keys in this object
 const recursivelyGetKeys = (obj: any, keys: string[] = []): string[] => {
   if (obj && typeof obj === "object") {
     for (const key of Object.keys(obj)) {
@@ -31,18 +31,19 @@ const recursivelyGetKeys = (obj: any, keys: string[] = []): string[] => {
   return keys;
 };
 
+export const linkedTypes = (
+  program: SparkProgram | undefined,
+  type: string,
+): string[] => recursivelyGetKeys(program?.context?.[type]?.["$default"]?.["$link"]);
+
 export interface ReferenceTarget {
-  /** The bare name token that references write in the document text. */
   symbolName: string | undefined;
-  /** Candidate symbol ids for the target (e.g. `["image.forest"]`). */
   symbolIds: string[] | undefined;
   interdependentIds?: string[] | undefined;
-  /** Scope context of the SEED reference — only used for scoped symbols
-   *  (knots/stitches/vars); undefined for flat/global symbols like assets. */
   symbolReference?: Reference | undefined;
   symbolScopePath?: string | undefined;
-  /** When `searchOtherFiles` is false, restrict the search to this uri. */
   seedUri?: string | undefined;
+  symbolFrom?: number | undefined;
 }
 
 export type ReferenceSearchContext = ReferenceContext & {
@@ -50,19 +51,9 @@ export type ReferenceSearchContext = ReferenceContext & {
   excludeUses?: boolean;
   includeInterdependent: boolean;
   includeLinks: boolean;
-  /** Include the asset FILE itself (at range 0,0) in the result. Off by default
-   *  — callers that rewrite reference text (rename) must NOT text-edit a binary
-   *  asset, and find-usages wants only the script locations. */
   addAssetFiles?: boolean;
 };
 
-/**
- * The position-less core of reference resolution: given a fully-formed
- * {@link ReferenceTarget} (a name + candidate symbol ids, plus optional scope
- * for scoped symbols), find every matching reference across the workspace.
- * {@link getReferences} is the cursor-driven wrapper; the file-rename /
- * find-usages providers build the target from a file's (name, type) instead.
- */
 export const collectReferencesForTarget = (
   program: SparkProgram | undefined,
   workspace: SparkdownLanguageServerWorkspace,
@@ -79,6 +70,7 @@ export const collectReferencesForTarget = (
     symbolReference,
     symbolScopePath,
     seedUri,
+    symbolFrom,
   } = target;
 
   const references: (Location & DocumentHighlight)[] = [];
@@ -87,29 +79,27 @@ export const collectReferencesForTarget = (
   const foundReferences: Record<string, Set<number>> = {};
 
   const addAsset = (type: string) => {
-    if (!context.addAssetFiles) {
+    if (!context.addAssetFiles || !symbolName) {
       return;
     }
-    const possibleNameSuffixes =
+    const uris =
       type === "font"
-        ? ["", "__bolditalic", "__bold_italic", "__bold", "__italic"]
-        : [""];
-    for (const suffix of possibleNameSuffixes) {
-      for (const uri of workspace.findFiles(symbolName + suffix, type)) {
-        references.push({
-          uri,
-          range: {
-            start: {
-              line: 0,
-              character: 0,
-            },
-            end: {
-              line: 0,
-              character: 0,
-            },
+        ? workspace.findFontFamilyFiles(symbolName).map(({ uri }) => uri)
+        : workspace.findFiles(symbolName, type);
+    for (const uri of uris) {
+      references.push({
+        uri,
+        range: {
+          start: {
+            line: 0,
+            character: 0,
           },
-        });
-      }
+          end: {
+            line: 0,
+            character: 0,
+          },
+        },
+      });
     }
   };
 
@@ -145,106 +135,110 @@ export const collectReferencesForTarget = (
         : DocumentHighlightKind.Text;
   };
 
+  const resolveTargetIds = (ids: string[] | undefined) =>
+    (ids ?? [])
+      .map((id) =>
+        resolveSymbolId(
+          id,
+          symbolReference,
+          symbolScopePath,
+          program,
+          workspace.compilerConfig,
+        ),
+      )
+      .filter((id): id is string => !!id);
+  const targetIds = resolveTargetIds(symbolIds);
+  const targetInterdependentIds =
+    context.includeInterdependent && !context.excludeUses
+      ? resolveTargetIds(interdependentIds)
+      : [];
+  resolvedSymbolIds.push(...targetIds, ...targetInterdependentIds);
+  const bindingAt = referenceBindings(workspace);
+  const targetBinding =
+    seedUri && symbolFrom != null
+      ? bindingAt(seedUri, symbolFrom, symbolReference)
+      : undefined;
+  const targetPathIsLocal = targetBinding !== undefined && symbolReference?.root != null;
+
   const addMatchingSymbols = (
     uri: string,
     r: RangeCursor<SparkdownAnnotation<Reference>>,
     refScopePath: string,
   ) => {
-    if (r.value) {
-      const refSymbolIds = r.value.type.symbolIds;
-      if (refSymbolIds) {
-        for (const refId of refSymbolIds) {
-          const resolvedRefId = resolveSymbolId(
-            refId,
-            r.value.type,
-            refScopePath,
-            program,
-            workspace.compilerConfig,
-          );
-          const fullyResolvedRefId =
-            resolvedRefId && r.value.type.usage === "divert"
-              ? resolveDivertPath(resolvedRefId, refScopePath)
-              : resolvedRefId;
-          if (fullyResolvedRefId) {
-            if (symbolIds) {
-              for (const symbolId of symbolIds) {
-                const resolvedSymbolId = resolveSymbolId(
-                  symbolId,
-                  symbolReference,
-                  symbolScopePath,
-                  program,
-                  workspace.compilerConfig,
-                );
-                if (resolvedSymbolId) {
-                  resolvedSymbolIds.push(resolvedSymbolId);
-                  if (r.value.type.linkable) {
-                    if (context.includeLinks) {
-                      if (resolvedSymbolId.includes(".")) {
-                        const [type, name] = resolvedSymbolId.split(".");
-                        if (type) {
-                          const link =
-                            program?.context?.[type]?.["$default"]?.["$link"];
-                          if (link) {
-                            const keys = [];
-                            for (const linkedType of recursivelyGetKeys(link)) {
-                              const linkedId = linkedType + "." + name;
-                              if (fullyResolvedRefId === linkedId) {
-                                addSymbol(uri, r);
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                  if (fullyResolvedRefId === resolvedSymbolId) {
-                    if (
-                      context.includeDeclaration ||
-                      !r.value.type.declaration
-                    ) {
-                      if (resolvedSymbolId === `image.${symbolName}`) {
-                        addAsset("image");
-                      }
-                      if (resolvedSymbolId === `audio.${symbolName}`) {
-                        addAsset("audio");
-                      }
-                      if (resolvedSymbolId === `video.${symbolName}`) {
-                        addAsset("video");
-                      }
-                      if (resolvedSymbolId === `font.${symbolName}`) {
-                        addAsset("font");
-                      }
-                      if (!context.excludeUses || r.value.type.declaration) {
-                        addSymbol(uri, r);
-                        if (r.value.type.firstMatchOnly) {
-                          break;
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-            if (context.includeInterdependent && !context.excludeUses) {
-              if (interdependentIds) {
-                for (const interdependentId of interdependentIds) {
-                  const resolvedSymbolId = resolveSymbolId(
-                    interdependentId,
-                    symbolReference,
-                    symbolScopePath,
-                    program,
-                    workspace.compilerConfig,
-                  );
-                  if (resolvedSymbolId) {
-                    resolvedSymbolIds.push(resolvedSymbolId);
-                    if (fullyResolvedRefId === resolvedSymbolId) {
-                      addSymbol(uri, r);
-                    }
-                  }
-                }
+    const reference = r.value?.type;
+    if (!reference || targetPathIsLocal) {
+      return;
+    }
+    if (targetBinding !== undefined) {
+      if (
+        uri === seedUri &&
+        reference.root == null &&
+        (context.includeDeclaration || !reference.declaration) &&
+        (!context.excludeUses || reference.declaration) &&
+        bindingAt(uri, r.from, reference) === targetBinding
+      ) {
+        addSymbol(uri, r);
+      }
+      return;
+    }
+    let sameBinding: boolean | undefined;
+    const add = () => {
+      sameBinding ??= bindingAt(uri, r.from, reference) === undefined;
+      if (sameBinding) {
+        addSymbol(uri, r);
+      }
+      return sameBinding;
+    };
+    for (const refId of reference.symbolIds ?? []) {
+      const resolvedRefId = resolveSymbolId(
+        refId,
+        reference,
+        refScopePath,
+        program,
+        workspace.compilerConfig,
+      );
+      const fullyResolvedRefId =
+        resolvedRefId && reference.usage === "divert"
+          ? resolveDivertPath(resolvedRefId, refScopePath)
+          : resolvedRefId;
+      if (!fullyResolvedRefId) {
+        continue;
+      }
+      for (const resolvedSymbolId of targetIds) {
+        if (reference.linkable && context.includeLinks && resolvedSymbolId.includes(".")) {
+          const [type, name] = resolvedSymbolId.split(".");
+          if (type) {
+            for (const linkedType of linkedTypes(program, type)) {
+              if (fullyResolvedRefId === linkedType + "." + name) {
+                add();
               }
             }
           }
+        }
+        if (
+          fullyResolvedRefId === resolvedSymbolId &&
+          (context.includeDeclaration || !reference.declaration)
+        ) {
+          if (resolvedSymbolId === `image.${symbolName}`) {
+            addAsset("image");
+          }
+          if (resolvedSymbolId === `audio.${symbolName}`) {
+            addAsset("audio");
+          }
+          if (resolvedSymbolId === `video.${symbolName}`) {
+            addAsset("video");
+          }
+          if (resolvedSymbolId === `font.${symbolName}`) {
+            addAsset("font");
+          }
+          if ((!context.excludeUses || reference.declaration) && add() && reference.firstMatchOnly) {
+            break;
+          }
+        }
+      }
+      for (const resolvedSymbolId of targetInterdependentIds) {
+        if (fullyResolvedRefId === resolvedSymbolId) {
+          add();
         }
       }
     }
@@ -257,52 +251,59 @@ export const collectReferencesForTarget = (
       : [];
 
   for (const uri of searchUris) {
-    const document = workspace.document(uri);
-    const annotations = workspace.annotations(uri);
-    if (document && annotations) {
-      let scopePathParts: {
-        kind: "" | "function" | "scene" | "branch" | "knot" | "stitch";
-        name: string;
-      }[] = [];
-      let scopeKind: "" | "function" | "scene" | "branch" | "knot" | "stitch" =
-        "";
-      const r = annotations.references.iter();
-      while (r.value) {
-        if (r.value.type.declaration === "function") {
-          scopePathParts = [];
-          scopeKind = "function";
-        }
-        if (r.value.type.declaration === "scene") {
-          scopePathParts = [];
-          scopeKind = "scene";
-        }
-        if (r.value.type.declaration === "branch") {
-          const prevKind = scopePathParts.at(-1)?.kind || "";
-          if (prevKind === "branch" || prevKind === "stitch") {
-            scopePathParts.pop();
-          }
-          scopeKind = "branch";
-        }
-        if (document.read(r.from, r.to) === symbolName) {
-          const refScopePath = scopePathParts.map((p) => p.name).join(".");
-          addMatchingSymbols(uri, r, refScopePath);
-        }
-        if (
-          r.value.type.declaration === "function" ||
-          r.value.type.declaration === "scene" ||
-          r.value.type.declaration === "branch"
-        ) {
-          scopePathParts.push({
-            kind: scopeKind,
-            name: document.read(r.from, r.to),
-          });
-        }
-        r.next();
-      }
-    }
+    walkReferences(workspace, uri, (r, refScopePath) => {
+      addMatchingSymbols(uri, r, refScopePath);
+    });
   }
 
   return { references, resolvedSymbolIds };
+};
+
+export const walkReferences = (
+  workspace: Pick<SparkdownLanguageServerWorkspace, "document" | "annotations">,
+  uri: string,
+  visit: (
+    r: RangeCursor<SparkdownAnnotation<Reference>>,
+    scopePath: string,
+  ) => void,
+): void => {
+  const document = workspace.document(uri);
+  const annotations = workspace.annotations(uri);
+  if (!document || !annotations) {
+    return;
+  }
+  let scopePathParts: {
+    kind: "" | "function" | "scene" | "branch" | "knot" | "stitch";
+    name: string;
+  }[] = [];
+  let scopeKind: "" | "function" | "scene" | "branch" | "knot" | "stitch" = "";
+  const r = annotations.references.iter();
+  while (r.value) {
+    if (r.value.type.declaration === "function") {
+      scopePathParts = [];
+      scopeKind = "function";
+    }
+    if (r.value.type.declaration === "scene") {
+      scopePathParts = [];
+      scopeKind = "scene";
+    }
+    if (r.value.type.declaration === "branch") {
+      const prevKind = scopePathParts.at(-1)?.kind || "";
+      if (prevKind === "branch" || prevKind === "stitch") {
+        scopePathParts.pop();
+      }
+      scopeKind = "branch";
+    }
+    visit(r, scopePathParts.map((p) => p.name).join("."));
+    if (
+      r.value.type.declaration === "function" ||
+      r.value.type.declaration === "scene" ||
+      r.value.type.declaration === "branch"
+    ) {
+      scopePathParts.push({ kind: scopeKind, name: document.read(r.from, r.to) });
+    }
+    r.next();
+  }
 };
 
 export const getReferences = (
@@ -364,6 +365,7 @@ export const getReferences = (
       symbolReference,
       symbolScopePath,
       seedUri: document.uri,
+      symbolFrom: symbol.from,
     },
     context,
   );

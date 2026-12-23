@@ -1,4 +1,5 @@
 import { historyField } from "@codemirror/commands";
+import { synthScrubbing, type SynthScrubEvent } from "../../../cm-synth-scrub/synthScrub";
 import {
   syntaxParserRunning,
   syntaxTreeAvailable,
@@ -18,31 +19,39 @@ import {
   DecorationSet,
   EditorView,
   GutterMarker,
-  panels,
+  ViewPlugin,
   ViewUpdate,
 } from "@codemirror/view";
 import {
+  type ColorPickerPresenter,
   completionPreview,
   type CompletionPreviewEvent,
-  hideContextMenu,
-  isContextMenuOpen,
+  type ContextMenuPresenter,
+  type HoverValueSource,
+  hoverExpressions,
+  hoverValues,
+  editorToolCommands,
+  type EditorToolCommands,
+  type ShortcutCombos,
   LSPClient,
-  showContextMenu,
+  onPasteRefused,
+  presentColorPicker,
+  presentContextMenu,
   Workspace,
 } from "@impower/codemirror-vscode-lsp-client/src";
-import { isMobile } from "@impower/codemirror-vscode-lsp-client/src/context";
 import {
   InitializeParams,
   InitializeResult,
   MessageConnection,
 } from "@impower/spark-editor-protocol/src/types";
-import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import {
   breakpointMarker,
   breakpointsChanged,
   breakpointsField,
+  breakpointStatesSet,
   getBreakpointLineNumbers,
 } from "../../../cm-breakpoints/breakpoints";
+import { breakpointMenu } from "../../../cm-breakpoints/breakpointMenu";
 import { foldedField } from "../../../cm-folded/foldedField";
 import {
   getHighlightLineNumbers,
@@ -56,7 +65,26 @@ import {
   pinpointsChanged,
   pinpointsField,
 } from "../../../cm-pinpoints/pinpoints";
-import { variableWidgets } from "../../../cm-variable-widgets/variableWidgets";
+import {
+  choiceMarkerActions,
+  type ChoiceMarkerHandler,
+} from "../../../cm-choice-markers/choiceMarkers";
+import {
+  diagnosticFixHandler,
+  type DiagnosticFixHandler,
+} from "@impower/codemirror-vscode-lsp-client/src";
+import {
+  getRoutePins,
+  routePins,
+  setsRoutePins,
+  type DocumentRoutePin,
+} from "../../../cm-route-pins/routePins";
+import { scriptAppearance } from "../../../cm-script-appearance/scriptAppearance";
+import type { ScriptAppearance } from "../../../cm-script-appearance/scriptAppearanceOptions";
+import {
+  lineAnchorMoves,
+  lineAnchors,
+} from "../../../cm-line-anchors/lineAnchors";
 import debounce from "../../../utils/debounce";
 import EDITOR_EXTENSIONS from "../constants/EDITOR_EXTENSIONS";
 import EDITOR_THEME from "../constants/EDITOR_THEME";
@@ -66,17 +94,24 @@ import {
   SerializableFoldedState,
   SerializableHistoryState,
 } from "../types/editor";
+import { customGotoLinePanel } from "./extensions/gotoLinePanel";
 import {
-  customGotoLinePanel,
-  customSearchPanel,
-} from "./extensions/customSearch";
-import { keyboardToolbar } from "./extensions/keyboardToolbar";
-import { mobileViewportManager } from "./extensions/mobileViewportManager";
-import { platformClassManager } from "./extensions/platformClassManager";
+  keyboardToolbar,
+  type KeyboardToolbarHold,
+  type KeyboardToolbarTool,
+} from "./extensions/keyboardToolbar";
+import { scriptEditorShortcuts } from "./extensions/scriptEditorShortcuts";
+import {
+  scriptMode,
+  type ScriptModeValue,
+} from "./extensions/scriptMode";
 import { selectionClassManager } from "./extensions/selectionClassManager";
 import { sparkdownLanguageExtension } from "./extensions/sparkdownLanguageExtension";
+import { caretScrollMargin } from "./extensions/caretScrollMargin";
 import { statusPanel } from "./extensions/statusPanel";
-import { touchInputHandler } from "./extensions/touchInputHandler";
+import { scriptLabel } from "./extensions/scriptLabel";
+import { touchAffordances } from "./extensions/touchAffordances";
+import { evaluatableExpressionRange } from "@impower/sparkdown/src/compiler/syntax";
 
 const NEWLINE_REGEX = /\r\n|\r|\n/g;
 
@@ -99,15 +134,25 @@ interface EditorConfig {
     left?: number;
     right?: number;
   };
-  top: number;
-  bottom: number;
   defaultState?: SerializableEditorState;
   stabilizationDuration?: number;
   breakpointLineNumbers?: number[];
   pinpointLineNumbers?: number[];
   highlightLineNumbers?: number[];
-  mobileTopContainer?: HTMLElement;
-  mobileBottomContainer?: HTMLElement;
+  startingValueLines?: number[];
+  routePins?: DocumentRoutePin[];
+  coarsePointer: boolean;
+  readonly?: boolean;
+  scriptMode?: ScriptModeValue | null;
+  keyboardHold?: KeyboardToolbarHold;
+  onToolbarTool?: (tool: KeyboardToolbarTool) => void;
+  appearance: ScriptAppearance;
+  shortcuts?: ShortcutCombos;
+  onContextMenu?: ContextMenuPresenter;
+  tools?: EditorToolCommands;
+  onChangeColor?: ColorPickerPresenter;
+  onScrubSynthField?: (event: SynthScrubEvent) => void;
+  onPasteRefused?: () => void;
   scrollToLineNumber?: number;
   getEditorState?: () => SerializableEditorState;
   setEditorState?: (value: SerializableEditorState) => void;
@@ -116,12 +161,6 @@ interface EditorConfig {
   onFocus?: () => void;
   onBlur?: () => void;
   onIdle?: () => void;
-  /**
-   * Fired once, while the initial background parse is still running, as soon
-   * as the syntax tree covers the visible viewport AND the restored scroll
-   * target. Lets the host reveal the editor without waiting for the whole
-   * document to parse (which takes many seconds on large scripts).
-   */
   onViewportParsed?: () => void;
   onSelectionChanged?: (
     update: ViewUpdate,
@@ -130,9 +169,16 @@ interface EditorConfig {
   ) => void;
   onBreakpointsChanged?: (update: ViewUpdate, lineNumbers: number[]) => void;
   onPinpointsChanged?: (update: ViewUpdate, lineNumbers: number[]) => void;
+  onStartingValueLinesChanged?: (
+    update: ViewUpdate,
+    moves: [from: number, to: number | null][],
+  ) => void;
   onHighlightsChanged?: (update: ViewUpdate, lineNumbers: number[]) => void;
+  onRoutePinsChanged?: (update: ViewUpdate, pins: DocumentRoutePin[]) => void;
+  onChoiceMark?: ChoiceMarkerHandler;
+  onFix?: DiagnosticFixHandler;
   onHeightChanged?: () => void;
-  /** An autocomplete option was highlighted, or the list closed. */
+  hoverValue?: HoverValueSource;
   onCompletionPreview?: (
     event: CompletionPreviewEvent,
     state: EditorState,
@@ -157,15 +203,11 @@ const createEditorView = (
   const serverInitializeResult = config.serverInitializeResult;
   const serverWorkspace = config.serverWorkspace;
   const scrollMargin = config?.scrollMargin;
-  const top = config?.top;
-  const bottom = config?.bottom;
   const defaultState = config?.defaultState;
   const stabilizationDuration = config?.stabilizationDuration ?? 50;
   const breakpointLineNumbers = config?.breakpointLineNumbers;
   const pinpointLineNumbers = config?.pinpointLineNumbers;
   const highlightLineNumbers = config?.highlightLineNumbers;
-  const mobileTopContainer = config.mobileTopContainer;
-  const mobileBottomContainer = config.mobileBottomContainer;
   const scrollToLineNumber = config?.scrollToLineNumber;
   const onReady = config?.onReady;
   const onViewUpdate = config?.onViewUpdate;
@@ -176,7 +218,9 @@ const createEditorView = (
   const onSelectionChanged = config?.onSelectionChanged;
   const onBreakpointsChanged = config?.onBreakpointsChanged;
   const onPinpointsChanged = config?.onPinpointsChanged;
+  const onStartingValueLinesChanged = config?.onStartingValueLinesChanged;
   const onHighlightsChanged = config?.onHighlightsChanged;
+  const onRoutePinsChanged = config?.onRoutePinsChanged;
   const onHeightChanged = config?.onHeightChanged;
   const onCompletionPreview = config?.onCompletionPreview;
   const debouncedIdle = debounce(onIdle, stabilizationDuration);
@@ -189,10 +233,6 @@ const createEditorView = (
     defaultState?.selection != null
       ? EditorSelection.fromJSON(defaultState?.selection)
       : { anchor: 0, head: 0 };
-
-  const programContext: {
-    program?: SparkProgram;
-  } = {};
 
   let restoredState: EditorState | undefined;
   if (defaultState?.selection) {
@@ -222,9 +262,9 @@ const createEditorView = (
   let prevBreakpointLineNumbers = breakpointLineNumbers;
   let prevPinpointLineNumbers = pinpointLineNumbers;
   let prevHighlightLineNumbers = highlightLineNumbers;
+  let prevRoutePins = config?.routePins ?? [];
   let notifiedViewportParsed = false;
 
-  // Using state.doc.line() errors on Mac
   const lines = doc.replace(NEWLINE_REGEX, "\n").split("\n");
   const initialText = Text.of(lines);
   const scrollToLine =
@@ -240,16 +280,8 @@ const createEditorView = (
       )
     : undefined;
 
-  document.body.style.setProperty("--cm-top-offset", `${top}px`);
-  document.body.style.setProperty("--cm-bottom-offset", `${bottom}px`);
-
-  // Pin the EditorView's `root` to the parent's actual root at construction
-  // time so style-mod attaches theme stylesheets to the correct shadow root
-  // (it defaults to `document` otherwise, where adopted sheets are invisible
-  // to elements inside a shadow tree).
   const root = parent.getRootNode() as Document | ShadowRoot;
 
-  // Create Editor View
   const view: EditorView = new EditorView({
     parent,
     root,
@@ -260,22 +292,23 @@ const createEditorView = (
       extensions: [
         ...restoredExtensions,
         EDITOR_EXTENSIONS,
-        panels({
-          topContainer: isMobile() ? mobileTopContainer : undefined,
-          bottomContainer: isMobile() ? mobileBottomContainer : undefined,
-        }),
-        customSearchPanel(),
+        scriptEditorShortcuts(config.shortcuts),
+        scriptAppearance(config.appearance),
         customGotoLinePanel(),
         statusPanel(),
-        keyboardToolbar(),
-        readOnlyConfig.of(EditorState.readOnly.of(false)),
-        editableConfig.of(EditorView.editable.of(true)),
+        scriptLabel(textDocument.uri),
+        scriptMode(config.scriptMode ?? null),
+        keyboardToolbar({
+          onTool: config.onToolbarTool,
+          hold: config.keyboardHold,
+        }),
+        readOnlyConfig.of(EditorState.readOnly.of(!!config.readonly)),
+        editableConfig.of(EditorView.editable.of(!config.readonly)),
         breakpointsField.init(() => {
           const gutterMarkers: Range<GutterMarker>[] =
             breakpointLineNumbers
               ?.map((lineNumber) => {
                 try {
-                  // Using state.doc.line() errors on Mac, so must use initialText.line() instead
                   return breakpointMarker.range(
                     initialText.line(lineNumber).from,
                   ) as Range<GutterMarker>;
@@ -286,6 +319,7 @@ const createEditorView = (
               .filter((r): r is Range<GutterMarker> => Boolean(r)) ?? [];
           return RangeSet.of(gutterMarkers, true);
         }),
+        lineAnchors(initialText, config?.startingValueLines),
         pinpointsField.init(() => {
           let decorations = RangeSet.empty;
           if (pinpointLineNumbers) {
@@ -293,7 +327,6 @@ const createEditorView = (
               add: pinpointLineNumbers
                 .map((lineNumber) => {
                   try {
-                    // Using state.doc.line() errors on Mac, so must use initialText.line() instead
                     return pinpointDeco.range(
                       initialText.line(lineNumber).from,
                     );
@@ -314,7 +347,6 @@ const createEditorView = (
               add: highlightLineNumbers
                 .map((lineNumber) => {
                   try {
-                    // Using state.doc.line() errors on Mac, so must use initialText.line() instead
                     return highlightDeco.range(
                       initialText.line(lineNumber).from,
                     );
@@ -328,6 +360,9 @@ const createEditorView = (
           }
           return decorations;
         }),
+        routePins(config?.routePins ?? [], initialText),
+        config.onChoiceMark ? choiceMarkerActions.of(config.onChoiceMark) : [],
+        config.onFix ? diagnosticFixHandler.of(config.onFix) : [],
         sparkdownLanguageExtension({
           textDocument,
           serverWorker,
@@ -336,10 +371,10 @@ const createEditorView = (
           serverInitializeResult,
           serverWorkspace,
         }),
-        variableWidgets({
-          programContext,
-        }),
         onCompletionPreview ? completionPreview(onCompletionPreview) : [],
+        config.hoverValue
+          ? [hoverValues.of(config.hoverValue), hoverExpressions.of(evaluatableExpressionRange)]
+          : [],
         EditorState.changeFilter.of(
           (tr: Transaction): boolean | readonly number[] => {
             if (changeFilter) {
@@ -366,18 +401,13 @@ const createEditorView = (
             return null;
           },
         ),
+        ViewPlugin.define(() => ({ destroy: debouncedIdle.cancel })),
         EditorView.updateListener.of((u) => {
           const parsing = syntaxParserRunning(u.view);
           if (!parsing) {
             onReady?.();
             debouncedIdle();
           } else if (!notifiedViewportParsed && onViewportParsed) {
-            // While the initial parse of a large document is still grinding
-            // through the rest of the file, the tree usually covers the
-            // visible region within a few frames -- that is enough to show
-            // the editor. Evaluate against the restored scroll target too,
-            // so a deep saved position doesn't reveal (and then jump) before
-            // its own region has parsed.
             const target = Math.max(
               u.view.viewport.to,
               scrollToLine ? scrollToLine.to : 0,
@@ -396,7 +426,9 @@ const createEditorView = (
             const head = cursorRange?.head;
             onSelectionChanged?.(u, anchor, head);
           }
-          if (u.docChanged || breakpointsChanged(u)) {
+          if (breakpointStatesSet(u)) {
+            prevBreakpointLineNumbers = getBreakpointLineNumbers(u.view);
+          } else if (u.docChanged || breakpointsChanged(u)) {
             const currentBreakpointLineNumbers = getBreakpointLineNumbers(
               u.view,
             );
@@ -407,6 +439,10 @@ const createEditorView = (
               prevBreakpointLineNumbers = currentBreakpointLineNumbers;
               onBreakpointsChanged?.(u, currentBreakpointLineNumbers);
             }
+          }
+          const startingValueMoves = lineAnchorMoves(u);
+          if (startingValueMoves.length > 0) {
+            onStartingValueLinesChanged?.(u, startingValueMoves);
           }
           if (u.docChanged || pinpointsChanged(u)) {
             const currentPinpointLineNumbers = getPinpointLineNumbers(u.view);
@@ -428,25 +464,27 @@ const createEditorView = (
               onHighlightsChanged?.(u, currentHighlightLineNumbers);
             }
           }
+          if (u.transactions.some(setsRoutePins)) {
+            prevRoutePins = getRoutePins(u.state);
+          } else if (u.docChanged) {
+            const currentRoutePins = getRoutePins(u.state);
+            if (
+              JSON.stringify(currentRoutePins) !== JSON.stringify(prevRoutePins)
+            ) {
+              prevRoutePins = currentRoutePins;
+              onRoutePinsChanged?.(u, currentRoutePins);
+            }
+          }
           onViewUpdate?.(u);
           const snippet = Boolean(parent.querySelector(".cm-snippetField"));
-          const lint = Boolean(parent.querySelector(".cm-panel-lint"));
           if (parent) {
             if (snippet) {
               parent.classList.add("cm-snippet");
             } else {
               parent.classList.remove("cm-snippet");
             }
-            if (lint) {
-              parent.classList.add("cm-lint");
-            } else {
-              parent.classList.remove("cm-lint");
-            }
           }
           if (setEditorState) {
-            // Serializing editor state (history + folds + the full doc via
-            // toJSON) costs several ms per dispatch on large documents, so
-            // only pay for it when a consumer actually wires setEditorState.
             const json: {
               history: SerializableHistoryState;
               folded: SerializableFoldedState;
@@ -488,28 +526,20 @@ const createEditorView = (
             }
           }
         }),
-        scrollMarginsConfig.of(
-          EditorView.scrollMargins.of(() => ({
-            ...scrollMargin,
-            bottom: scrollMargin?.bottom,
-          })),
-        ),
-        platformClassManager(),
+        scrollMarginsConfig.of(caretScrollMargin(scrollMargin)),
         selectionClassManager(),
-        touchInputHandler({
-          showContextMenu,
-          hideContextMenu,
-          isContextMenuOpen,
-        }),
-        mobileViewportManager(),
+        touchAffordances(config.coarsePointer),
+        breakpointMenu(),
+        config.onContextMenu ? presentContextMenu(config.onContextMenu) : [],
+        config.tools ? editorToolCommands.of(config.tools) : [],
+        config.onChangeColor ? presentColorPicker(config.onChangeColor) : [],
+        config.onScrubSynthField ? synthScrubbing(config.onScrubSynthField) : [],
+        config.onPasteRefused ? onPasteRefused(config.onPasteRefused) : [],
         EditorView.theme(EDITOR_THEME, { dark: true }),
       ],
     }),
   });
 
-  // No editor-view-level protocol subscriptions today. If one is needed
-  // later (e.g. reacting to CompiledProgram), register it with
-  // `onProtocolMessage` and dispose it here.
   const disposable = {
     dispose: () => {},
   };

@@ -1,22 +1,16 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
-import type {
-  CompiledBlock,
-  InkDiagnostic,
-} from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import type { CompiledBlock, InkDiagnostic } from "../types";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import {
   buildDivert,
   divertLoadShapeProblem,
   withDivertLoad,
-} from "../utils/buildDivert";
-import { statementSource } from "../utils/statementSource";
-import { wrapInWeave } from "../utils/wrapInWeave";
+} from "../weave/diverts";
+import { statementSource } from "../weave/debugMetadata";
+import { wrapInWeave } from "../weave/blockWrappers";
 
-// `->` with no target outside of a choice is meaningless: there's nothing to
-// divert to. Inkjs's parser emits the same diagnostic. Inside a choice, `* ->`
-// is the fallback-choice form and `lowerChoice` handles it without one.
 export function emptyDivertDiagnostic(
   node: { from: number; to: number },
   ctx: LowerContext,

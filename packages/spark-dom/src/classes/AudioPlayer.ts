@@ -14,6 +14,7 @@ interface AudioInstance {
   disposedAt?: number;
   queueCreatedAt?: number;
   willDisconnect?: boolean;
+  outputHeld?: boolean;
   scheduled?: Map<number, number>;
   ended: Promise<AudioInstance>;
   onEnded: (value: AudioInstance | PromiseLike<AudioInstance>) => void;
@@ -36,6 +37,7 @@ export default class AudioPlayer {
   }
 
   protected _instances: AudioInstance[] = [];
+  private _newSourcesHeld = false;
   public get instances() {
     return this._instances;
   }
@@ -159,13 +161,25 @@ export default class AudioPlayer {
   }
 
   secondsToApproximateTimeConstant(sec: number = 0) {
-    // https://developer.mozilla.org/en-US/docs/Web/API/AudioParam/setTargetAtTime#choosing_a_good_timeconstant
-    // (At 5 timeConstants, we will be 99.3% of the way to the target value)
     return sec / 5;
   }
 
   dispose() {
     [...this._instances].forEach((instance) => this._dispose(instance));
+  }
+
+  setNewSourcesHeld(held: boolean) {
+    if (held === this._newSourcesHeld) return;
+    this._newSourcesHeld = held;
+    if (held) return;
+    const now = this._audioContext.currentTime;
+    for (const instance of [...this._instances]) {
+      if (!instance.outputHeld) continue;
+      if (!this.finishDueStop(instance, now)) {
+        instance.gainNode.connect(this._volumeNode);
+        instance.outputHeld = false;
+      }
+    }
   }
 
   protected _dispose(instance: AudioInstance) {
@@ -199,21 +213,18 @@ export default class AudioPlayer {
       gainNode: gainNode,
       sourceNode: sourceNode,
       startedAt: when,
+      outputHeld: this._newSourcesHeld,
     } as AudioInstance;
     instance.ended = new Promise<AudioInstance>((resolve) => {
       instance.onEnded = resolve;
     });
-    // Setup gain node
-    gainNode.connect(this._volumeNode);
-    // Setup source node
+    if (!instance.outputHeld) gainNode.connect(this._volumeNode);
     sourceNode.detune.value = this._pitchBend * 100;
     sourceNode.loop = this._loop;
     sourceNode.buffer = this._audioBuffer;
     sourceNode.addEventListener(
       "ended",
       () => {
-        // Played source nodes cannot be played again.
-        // So once they're finished playing, disconnect them
         this._disconnect(instance);
       },
       { once: true },
@@ -237,7 +248,6 @@ export default class AudioPlayer {
   ): void {
     if (!instance.willDisconnect || cancelsDisconnect) {
       instance.willDisconnect = disconnectWhenDone;
-      // Future events scheduled after "when" should be canceled
       instance.gainNode.gain.cancelScheduledValues(when);
       instance.gainNode.gain.setTargetAtTime(
         value,
@@ -326,6 +336,20 @@ export default class AudioPlayer {
     return [...this._instances];
   }
 
+  finishDueStops(when: number): void {
+    for (const instance of [...this._instances]) {
+      this.finishDueStop(instance, when);
+    }
+  }
+
+  private finishDueStop(instance: AudioInstance, when: number) {
+    if (!instance.willDisconnect || instance.stoppedAt == null || instance.stoppedAt > when) return false;
+    this._cancelScheduledCallbacks(instance);
+    instance.queueCreatedAt = undefined;
+    this._disconnect(instance);
+    return true;
+  }
+
   fade(
     when: number,
     fadeDuration = DEFAULT_FADE_DURATION,
@@ -354,11 +378,6 @@ export default class AudioPlayer {
       instance.sourceNode.playbackRate.setValueAtTime(1, when);
     }
     return [...this._instances];
-  }
-
-  step(when: number, deltaSeconds: number): AudioInstance {
-    this.stop();
-    return this.start(when, 0, undefined, when + deltaSeconds);
   }
 
   getStartTime() {

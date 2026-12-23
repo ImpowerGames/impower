@@ -1,78 +1,37 @@
-import type { Message } from "@impower/jsonrpc/src/common/types/Message";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { ResponseError } from "@impower/jsonrpc/src/common/types/ResponseError";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import {
-  type PathLocationTable,
-  type SparkProgram,
-} from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import {
-  hasPathLocation,
-  pathLocation,
-} from "@impower/sparkdown/src/compiler/utils/pathLocationTable";
-import { resolveCompiledProgram } from "@impower/sparkdown/src/binary/programBinary";
-import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
-import {
-  buildRouteSimulator,
-  lastSearchStats,
-  planRoute,
-  type SearchOptions,
-  type RoutePlan,
-  type RouteResumePoint,
-} from "@impower/sparkdown/src/compiler/utils/planRoute";
-import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
-import { uuid } from "@impower/sparkdown/src/compiler/utils/uuid";
-import { ErrorType as InkErrorType } from "@impower/sparkdown/src/inkjs/engine/Error";
-import { InkObject } from "@impower/sparkdown/src/inkjs/engine/Object";
-import { PushPopType } from "@impower/sparkdown/src/inkjs/engine/PushPop";
-import { InkList, Story } from "@impower/sparkdown/src/inkjs/engine/Story";
-import { StepLimitExceeded } from "@impower/sparkdown/src/inkjs/engine/StoryException";
+  STORY_VM_BACKEND,
+  type ProgramVmBackend,
+} from "@impower/sparkdown/src/program/ProgramVmBackend";
+import type { Diagnostic, Host, Vm } from "@impower/sparkdown/src/vm";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
 import { ErrorType } from "../enums/ErrorType";
-import type { Breakpoint } from "../types/Breakpoint";
-import type { DocumentLocation } from "../types/DocumentLocation";
-import type { ExecutedLines } from "../types/ExecutedLines";
 import type { GameConfiguration } from "../types/GameConfiguration";
 import type { GameContext } from "../types/GameContext";
+import type { GameEnding } from "../types/GameEnding";
 import type { GameState } from "../types/GameState";
 import type { InstanceMap } from "../types/InstanceMap";
 import type { Instructions } from "../types/Instructions";
-import type { RouteResumption } from "../types/RouteResumption";
-import { SceneTracker } from "./SceneTracker";
-import type { SaveData } from "../types/SaveData";
 import type { ScriptLocation } from "../types/ScriptLocation";
-import type { StackFrame } from "../types/StackFrame";
 import type { SystemConfiguration } from "../types/SystemConfiguration";
-import type { Thread } from "../types/Thread";
-import type { Variable,VariablePresentationHint } from "../types/Variable";
-import { buildDefinesContext } from "../utils/buildContextFromStory";
-import { findClosestPath } from "../utils/findClosestPath";
-import { findClosestPathLocation } from "../utils/findClosestPathLocation";
-import { lineRanges } from "../utils/executedLineRanges";
-import { validRoutePrefixLength } from "../utils/routeResume";
-import { CheckpointStore } from "./CheckpointStore";
-import { Clock } from "./Clock";
-import { Connection } from "./Connection";
-import { Coordinator } from "./Coordinator";
-import { GameAutoAdvancedToContinueMessage } from "./messages/GameAutoAdvancedToContinueMessage";
-import { GameAwaitingInteractionMessage } from "./messages/GameAwaitingInteractionMessage";
-import { GameChosePathToContinueMessage } from "./messages/GameChosePathToContinueMessage";
-import { GameClickedToContinueMessage } from "./messages/GameClickedToContinueMessage";
-import { GameEncounteredRuntimeErrorMessage } from "./messages/GameEncounteredRuntimeError";
+import type { Clock } from "./Clock";
+import { Connection, type SendMessage } from "./Connection";
+import type { Coordinator } from "./Coordinator";
 import {
-  GameExecutedMessage,
-  type GameExecutedParams,
-  type SimulationFailure,
-} from "./messages/GameExecutedMessage";
-import { GameExitedThreadMessage } from "./messages/GameExitedThreadMessage";
-import { GameFinishedMessage } from "./messages/GameFinishedMessage";
-import { GameHitBreakpointMessage } from "./messages/GameHitBreakpointMessage";
-import { GamePreviewedMessage } from "./messages/GamePreviewedMessage";
-import { GameStartedMessage } from "./messages/GameStartedMessage";
-import { GameStartedThreadMessage } from "./messages/GameStartedThreadMessage";
-import { GameSteppedMessage } from "./messages/GameSteppedMessage";
-import { Module } from "./Module";
-import { RuntimeState } from "./RuntimeState";
+  createCollaborators,
+  type GameInternals,
+} from "./gameCollaborators";
+import {
+  createGameClock,
+  createGameContext,
+  createStoryHost,
+} from "./gameContext";
+import type { Module } from "./Module";
+import { GameSurface } from "./GameSurface";
 
 export type DefaultModuleConstructors = typeof DEFAULT_MODULES;
 
@@ -80,27 +39,11 @@ export type GameModules = InstanceMap<DefaultModuleConstructors>;
 
 export type M = { [name: string]: Module };
 
-/** A value the editor can receive and evaluate an expression against: a
- *  primitive, or plain data made of them, as a list or a divert target
- *  reads. */
-const isEvaluable = (value: unknown, depth = 0): boolean => {
-  if (value === undefined || typeof value === "function") {
-    return false;
-  }
-  if (value === null || typeof value !== "object") {
-    return true;
-  }
-  // A table is a `Map` of the runtime's own objects, and a structure nested
-  // this deep is not a value an author reads in the console.
-  if (value instanceof Map || value instanceof Set || depth > 8) {
-    return false;
-  }
-  return Object.values(value).every(
-    (item) => item === undefined || isEvaluable(item, depth + 1),
-  );
+type ModuleConstructors<T extends M> = {
+  [name in keyof T]: abstract new (...args: any) => T[name];
 };
 
-export class Game<T extends M = {}> {
+export class Game<T extends M = {}> extends GameSurface {
   protected _clock?: Clock;
   get clock() {
     return this._clock;
@@ -121,260 +64,33 @@ export class Game<T extends M = {}> {
     return this._modules as GameModules & T;
   }
 
-  protected _moduleNames: string[];
+  protected _moduleNames: string[] = [];
 
-  protected _connection: Connection;
+  protected _connection!: Connection;
   get connection() {
     return this._connection;
   }
 
-  protected _story!: Story;
-  get story() {
-    return this._story;
+  protected _vm!: Vm;
+  get vm(): Vm {
+    return this._vm;
   }
 
-  protected _scripts: string[] = [];
-  get scripts() {
-    return this._scripts;
+  protected readonly _vmBackend: ProgramVmBackend;
+
+  protected readonly _host: Host;
+
+  protected _coordinator: Coordinator<any> | null = null;
+
+  protected _shownBeatOnScreen?: Instructions;
+
+  protected _declarationsRun = 0;
+  get declarationsRun() {
+    return this._declarationsRun;
   }
 
-  protected _coordinator: Coordinator<typeof this> | null = null;
+  protected _declarationsCarried = false;
 
-  /** While a preview's beat runs with its flush held back ({@link preview}):
-   *  the flush that would build a coordinator is kept instead. */
-  protected _holdingFlush = false;
-
-  /** The flush a held run reached, if it reached one. */
-  protected _held: { instructions: Instructions | null } | null = null;
-
-  /** Counts previews, so one that starts while another waits for its
-   *  pictures takes over, as does anything that changes what the wait
-   *  would display into: a load, a recompile, a reset, a start, a connect,
-   *  the game's destruction ({@link cancelPreview}). */
-  protected _previewGeneration = 0;
-
-  /** The preview waiting for its beat's pictures, if one is: what a repeat
-   *  of its point settles with, the gate a take-over abandons, and the
-   *  signal that ends its wait then. */
-  protected _pendingPreview: {
-    path: string;
-    generation: number;
-    promise: Promise<string | null>;
-    abandon: () => void;
-    cancel: () => void;
-  } | null = null;
-
-  /** The targets of the choices the last displayed beat presented, which
-   *  the next preview clears before it waits ({@link clearChoices}). Kept
-   *  on the game rather than in a module's state: a loaded checkpoint
-   *  replaces that state while the choices stay on the page. */
-  protected _shownChoices: string[] = [];
-
-  /**
-   * How many times one uninterrupted stretch of execution may advance the
-   * story before it is stopped as a runaway.
-   *
-   * An author can write a story that never ends, so execution needs a ceiling.
-   * Counting work rather than elapsed time makes the ceiling mean the same
-   * thing on an idle machine and a busy one, which is what keeps it from
-   * mistaking a long scene for a loop.
-   *
-   * The unit is one iteration of the loop in `stepWithinBudget`, which is not
-   * the same as a display line or a runtime path. Replaying a scene of plain
-   * display lines, each lowered to a `display()` call as the editor compiles
-   * it, costs about 37 iterations per line (73,961 at 2,000 lines), which puts
-   * a 20,000-line replay near 740,000.
-   *
-   * Calibrate against what the EDITOR compiles. Setting this ceiling from a
-   * program coarser than the editor's is exactly what shipped the planner's
-   * ceiling several times too small.
-   *
-   * Two million is about two and a half times a 20,000-line replay, so a
-   * replay to a line more than about 54,000 lines into one scene is stopped
-   * and reported as a possible infinite loop whether or not it loops: the
-   * ceiling counts work and cannot tell. What it costs when it does fire is
-   * worth stating plainly rather
-   * than hand-waving: an iteration runs in about 4 µs for a content-free loop
-   * (roughly eight seconds at this ceiling) but around 50 µs for a replay that
-   * captures a checkpoint every beat, which is minutes. A replay only diverges
-   * if its plan has gone stale, so that shape is rare — but this ceiling is not
-   * a fast guard, and on the PLAY path it blocks the interface thread (#385).
-   */
-  protected _executionStepLimit = 2_000_000;
-
-  protected _executionStepsRemaining = 2_000_000;
-
-  /**
-   * How deeply calls may nest before the run is stopped as a stack overflow.
-   * Far deeper than any recursion a story needs, and shallow enough that
-   * recursion which never ends stops well inside the step ceiling: a call that
-   * displays a line takes about sixty advances, so this depth costs about a
-   * seventh of the ceiling, and the ceiling's minutes would hold up the
-   * preview's worker and every program after it (#1072).
-   */
-  protected _callDepthLimit = 5_000;
-
-  protected _executionBudgetExhausted = false;
-
-  protected _executingPath: string | null = null;
-  /** The runtime path of the object executed most recently. */
-  get executingPath() {
-    return this._executingPath;
-  }
-
-  /** Which top-level flow the story is in, and when that changes
-   *  (`Module.onEnterScene`). Fed from every place the position can move. */
-  protected _sceneTracker = new SceneTracker((flow) =>
-    this.isFunctionFlow(flow),
-  );
-  get sceneTracker() {
-    return this._sceneTracker;
-  }
-
-  protected _executingLocation: ScriptLocation | null = null;
-
-  protected _runtimeErrorsReported = 0;
-  /** How many runtime errors (not warnings) the game has reported, so a caller
-   *  can tell whether a failure it caught was already reported. */
-  get runtimeErrorsReported() {
-    return this._runtimeErrorsReported;
-  }
-
-  protected _runtimeState: RuntimeState = new RuntimeState();
-  get runtimeState() {
-    return this._runtimeState;
-  }
-
-  protected _lastHitBreakpointLocation: ScriptLocation | null = null;
-
-  protected _nextObjectVariableRef = 2000; // Start at 2000 to avoid conflicts with scope handles
-
-  protected _objectVariableRefMap = new Map<number, object>();
-
-  protected _startFrom?: {
-    file: string;
-    line: number;
-  };
-  get startFrom() {
-    return this._startFrom;
-  }
-
-  protected _previewFrom?: {
-    file: string;
-    line: number;
-  };
-  get previewFrom() {
-    return this._previewFrom;
-  }
-
-  protected _previewPath?: string;
-  get previewPath() {
-    return this._previewPath;
-  }
-
-  /** The path `preview()` last ran to completion, so asking for it again is a
-   *  no-op. Kept apart from `context.system.previewing` — that one answers "is
-   *  this a preview rather than a real run", which callers must be able to
-   *  establish BEFORE a preview point has been chosen (see `markPreviewing`). */
-  protected _previewedPath?: string;
-  get previewedPath() {
-    return this._previewedPath;
-  }
-
-  protected _simulatePath?: string | null;
-  get simulatePath() {
-    return this._simulatePath;
-  }
-  set simulatePath(value) {
-    this._simulatePath = value;
-  }
-
-  protected _startPath?: string | null;
-  get startPath() {
-    return this._startPath;
-  }
-
-  protected _breakpointMap: Record<number, Map<number, Breakpoint>> = {};
-
-  protected _functionBreakpointMap: Record<number, Map<number, Breakpoint>> =
-    {};
-
-  protected _dataBreakpointMap: Record<number, Map<number, Breakpoint>> = {};
-
-  protected _simulation?: "none" | "simulating" | "success" | "fail";
-  get simulation() {
-    return this._simulation;
-  }
-  set simulation(value) {
-    this._simulation = value;
-  }
-
-  /** Whether a route replay is running now. The replay is one synchronous run
-   *  whose beats nothing displays, so while it lasts the UI module buffers no
-   *  operation and the game reports no execution. */
-  protected _replaying = false;
-  get replaying() {
-    return this._replaying;
-  }
-
-  /** The runtime errors and warnings the route replays raised, each with the
-   *  number of checkpoints saved before it was raised. A replay that resumes
-   *  from a checkpoint runs again only what came after that checkpoint, so it
-   *  keeps what the steps before it raised and drops the rest. */
-  protected _routeErrors: { at: number; error: SimulationError }[] = [];
-
-  /** The errors that stopped the last search for a route, when it found
-   *  none. Kept apart from the replay's record, which a later replay of the
-   *  route already planned resumes. */
-  protected _searchErrors?: SimulationError[];
-
-  /** The runtime errors and warnings the route to the start point raised, in
-   *  the order the replay raised them, or, when the search found no route, the
-   *  errors that stopped it. A replay reports these here rather than as it
-   *  raises them: nothing shows its beats, and the game that shows the start
-   *  point reports them as part of its own run. */
-  get routeErrors(): SimulationError[] {
-    return this._searchErrors ?? this._routeErrors.map((e) => e.error);
-  }
-
-  /** The errors that stopped the route search that just returned, where the
-   *  statements that raised them are in `program`. A search that found no
-   *  route and raised an error was stopped by it on the way, since an error
-   *  ends the story; what it raised on the branches it abandoned for a route
-   *  it found is not the author's to see. */
-  static searchErrors(program: SparkProgram): SimulationError[] {
-    const scripts = Object.keys(program?.scripts ?? {});
-    return lastSearchStats.errors.map(({ message, path }) => ({
-      message,
-      type: ErrorType.Error,
-      location: Game.documentLocation(
-        program,
-        scripts,
-        pathLocation(program.pathLocations, path),
-      ),
-    }));
-  }
-
-  /** Why the last attempt to simulate a route gave up. Recorded where the
-   *  giving-up happens, because that is the only place that still knows: by the
-   *  time `_simulation` is flipped to `"fail"` — in `start()` or `preview()`,
-   *  which is where the editor learns about it — every distinguishing detail is
-   *  gone. Only meaningful while `_simulation` is `"fail"`. */
-  protected _simulationFailure?: SimulationFailure;
-  get simulationFailure() {
-    return this._simulationFailure;
-  }
-  /** Settable for the same reason `simulation` is: in the editor's preview the
-   *  route is planned in the compile worker, not here, so the host that made
-   *  the attempt is the one that knows how it went. */
-  set simulationFailure(value) {
-    this._simulationFailure = value;
-  }
-
-  /** Whether `game/executed` carries what the editors draw: the executed
-   *  lines, the last executed path and the conditions. The host turns it off
-   *  while the game displays a suggestion, whose report only labels the
-   *  preview with its first and last location. */
   reportsExecutedLines = true;
 
   protected _restarted = false;
@@ -387,1467 +103,257 @@ export class Game<T extends M = {}> {
     return this._state;
   }
 
-  protected _program: SparkProgram;
-  get program() {
-    return this._program;
-  }
-
-  // The context revision (#654) the define tables currently in `_context` were
-  // built from, and how many times they have been built on this Game. The
-  // count is what a test reads to prove an edit that changed no definition did
-  // not rebuild them.
-  protected _definesContextRevision?: string;
-  protected _definesContextBuilds = 0;
-  get definesContextBuilds() {
-    return this._definesContextBuilds;
-  }
-
   protected _destroyed = false;
   get destroyed() {
     return this._destroyed;
   }
+
+  protected _settleDestroyed: () => void = () => {};
+
+  protected _whenDestroyed = new Promise<void>((resolve) => {
+    this._settleDestroyed = resolve;
+  });
 
   protected _paused = false;
   get paused() {
     return this._paused;
   }
 
-  protected _plannedRoute: RoutePlan | null = null;
-  /** The route the last replay followed, or nothing when none has run. Read by
-   *  a caller deciding whether to plan another; it is the game's own record, so
-   *  a reader must not hold it across a replay. */
-  get plannedRoute(): RoutePlan | null {
-    return this._plannedRoute;
-  }
+  protected _pausedAt?: number;
 
-  /** Which compile the planned route was replayed in
-   *  (`SparkProgram.changes.id`). A later compile says which program its own
-   *  changes are measured against, and only a route replayed in THAT program
-   *  can be read against them. */
-  protected _plannedRouteChangeId?: number;
-
-  protected _plannedRouteStepCursor: number = 0;
-
-  protected _plannedRouteStepMap: { [seq: string]: number } = {};
-
-  /** Per checkpoint, the planned-route step the story was about to run when it
-   *  was captured; see {@link checkpoint}. */
-  protected _checkpointStepCursors: (number | undefined)[] = [];
-
-  protected _checkpoints!: CheckpointStore;
-  get checkpoints() {
-    return this._checkpoints;
-  }
-
-  // Whether a program that carries statement chunks runs on the program
-  // engine (`GameConfiguration.programChunks`).
-  protected _programChunks = false;
+  protected _pausedFor = 0;
 
   constructor(
-    options: { program: SparkProgram; story?: Story } & GameConfiguration &
+    options: { program: SparkProgram } & GameConfiguration &
       SystemConfiguration & {
-        modules?: {
-          [name in keyof T]: abstract new (...args: any) => T[name];
-        };
+        modules?: ModuleConstructors<T>;
+        vmBackend?: ProgramVmBackend;
       },
   ) {
-    this._programChunks = options.programChunks ?? false;
-    this._program = this.updateProgram(options.program, options.story);
-
-    // Create connection for sending and receiving messages
+    super();
+    this._vmBackend = options.vmBackend ?? STORY_VM_BACKEND;
+    this._host = createStoryHost(this, options);
+    this.installProgram(options.program, options);
     this._connection = new Connection({
       onReceive: (msg) => this.onReceive(msg),
     });
-
-    this._restarted = options?.restarted ?? false;
-    const modules = options?.modules;
-    const previewing = options?.previewFrom ? true : undefined;
+    this._restarted = options.restarted ?? false;
+    const previewing = options.previewFrom ? true : undefined;
     this._state = previewing ? "previewing" : "initial";
-    const startFrom = options?.previewFrom ??
-      options?.startFrom ?? {
-        file: options.program.uri,
-        line: 0,
-      };
+    const startFrom = options.previewFrom ??
+      options.startFrom ?? { file: options.program.uri, line: 0 };
     this.setStartFrom(startFrom, previewing ? "last" : "first");
+    this._breakpoints.setLines(options.breakpoints ?? []);
+    this._saveValueEditor.setStartingValues(options.startingValues ?? {});
+    this._breakpoints.setFunctions(options.functionBreakpoints ?? []);
+    this._breakpoints.setData(options.dataBreakpoints ?? []);
+    this._context = createGameContext(this, options, previewing);
+    this.syncContextChannels();
+    this.createModules(options.modules);
+    this._clock = createGameClock(this._context.system);
+  }
 
-    this._executingPath = null;
-    this._executingLocation = null;
-
-    this.updateBreakpointsMap(options?.breakpoints ?? []);
-    this.updateFunctionBreakpointsMap(options?.functionBreakpoints ?? []);
-    this.updateDataBreakpointsMap(options?.dataBreakpoints ?? []);
-
-    if (options?.executionStepLimit != null) {
-      this._executionStepLimit = options.executionStepLimit;
-    }
-    this._executionStepsRemaining = this._executionStepLimit;
-
-    this._checkpoints = new CheckpointStore(
-      {
-        save: () => this.save(),
-        saveDeltaBody: () => this.saveDeltaBody(),
-        snapshotCounts: () => ({
-          vc: this._story.state.GetVisitCountEntries(),
-          ti: this._story.state.GetTurnIndexEntries(),
-        }),
-        drainCountDeltas: () => ({
-          vc: this._story.state.DrainVisitCountDeltas(),
-          ti: this._story.state.DrainTurnIndexDeltas(),
-        }),
-        snapshotRuntime: () => this._runtimeState.snapshotFull(),
-        drainRuntime: () => this._runtimeState.drainDeltas(),
-      },
-      {
-        incremental: options?.incrementalCheckpoints ?? false,
-        verify: options?.verifyCheckpoints ?? true,
-        baseInterval: options?.checkpointBaseInterval ?? 50,
-      },
-    );
-
-    // Create context
-    this._context = {
-      system: {
-        previewing,
-        transitions: true,
-        checkpoint: () => this.checkpoint(),
-        uuid: () => uuid(),
-        supports: (module: string) => this.supports(module),
-        now:
-          options?.now ??
-          (() => {
-            return 0;
-          }),
-        setTimeout:
-          options?.setTimeout ??
-          (() => {
-            throw new Error("setTimeout not configured");
-          }),
-        log: options?.log,
-        fetch: options?.fetch,
-        resolve: options?.resolve,
-        requestFrame: options?.requestFrame,
-      },
-    };
-
-    // Build the runtime context entirely from the compiler's dedicated engine
-    // channels — NOT the LSP-only `program.context` (the Game runtime no longer
-    // depends on that field). Together these channels cover every context type:
-    //   defines  — define-typed structs (animation/character/ease/config/…),
-    //              fully merged with builtin $defaults
-    //   assets   — file-derived + implicit-def assets (image/audio/font/…)
-    //   layouts/components/styles — static UI structs
-    // Mutable interpreter state (visited/returned/…) is written onto this object
-    // by the modules at runtime; it was never part of program.context.
-    this.assignContextChannels();
-
-    // Override default modules with custom ones if specified
-    const allModules = {
-      ...modules, // custom modules should be first in call order
+  protected createModules(modules: ModuleConstructors<T> | undefined): void {
+    const constructors = {
+      ...modules,
       ...DEFAULT_MODULES,
-      ...modules, // custom modules should override default modules if specified
-    };
-    const moduleNames = Object.keys(allModules);
-    // Instantiate all modules
-    for (const key of moduleNames) {
-      const name = key as keyof typeof allModules;
-      const ctr = allModules[name];
-      if (ctr) {
-        this._modules[name] = new ctr(this);
+      ...modules,
+    } as Record<string, (new (game: this) => Module) | undefined>;
+    const names = Object.keys(constructors);
+    for (const name of names) {
+      const constructor = constructors[name];
+      if (constructor) {
+        this._modules[name] = new constructor(this);
       }
     }
-    // Register builtins of all modules
-    for (const key of moduleNames) {
-      const name = key as keyof typeof allModules;
+    for (const name of names) {
+      this._stored.push(...(this._modules[name]?.getStored() ?? []));
+    }
+    this._moduleNames = names;
+    this.eachModule((module) => module.onInit());
+  }
+
+  protected eachModule(run: (module: Module) => void): void {
+    for (const name of this._moduleNames) {
       const module = this._modules[name];
       if (module) {
-        const moduleStored = module.getStored();
-        if (moduleStored) {
-          this._stored.push(...moduleStored);
-        }
+        run(module);
       }
-    }
-    this._moduleNames = moduleNames;
-
-    for (const moduleName of this._moduleNames) {
-      this._modules[moduleName]?.onInit();
-    }
-
-    const system = this._context.system;
-
-    if (system.requestFrame) {
-      this._clock = new Clock(
-        {
-          // A clock source reads in seconds, and `now` in milliseconds.
-          get currentTime() {
-            return system.now() / 1000;
-          },
-        },
-        (callback: () => void) => system.requestFrame?.(callback) ?? 0,
-      );
     }
   }
 
-  updateProgram(program: SparkProgram, story?: Story) {
-    // A preview waiting for its pictures would display a beat of the old
-    // program.
-    this.cancelPreview();
-    this._program = program;
-    const chunks =
-      this._programChunks && !program.fallback ? program.chunks : undefined;
-    // Resolved ONCE: with the binary path (#314) this materializes the buffer,
-    // so testing it repeatedly would re-walk the whole program.
-    const compiled =
-      story || chunks ? undefined : resolveCompiledProgram(program);
-    if (!story && !compiled && !chunks) {
-      throw new Error(
-        "Program must be successfully compiled before it can be run",
-      );
-    }
-    this._scripts = Object.keys(this._program.scripts);
-
-    if (chunks) {
-      // The program engine presents the members of `Story` this game reads
-      // on the paths it runs (see `ProgramStory`).
-      this._story = new ProgramStory(chunks, {
-        locate: (path) => {
-          const location = pathLocation(this._program.pathLocations, path);
-          const uri = location ? this._scripts[location[0]] : undefined;
-          return location && uri
-            ? { uri, line: location[1], column: location[2] }
-            : undefined;
-        },
-      }) as unknown as Story;
-    } else if (story) {
-      this._story = story;
-    } else if (compiled) {
-      this._story = new Story(compiled);
-    }
-    this.setupStory(this._story);
-    this.restoreReactiveTracking();
-    // Live edit → recompile reuses this Game: refresh the context channels from
-    // the new program and let modules re-derive any state cached from context
-    // (e.g. InterpreterModule's character-name map). Guarded on modules already
-    // existing — the constructor calls updateProgram BEFORE building the context
-    // + instantiating modules (it assigns channels itself, after).
-    if (this._moduleNames && this._moduleNames.length > 0) {
-      this.assignContextChannels();
-      for (const moduleName of this._moduleNames) {
-        this._modules[moduleName]?.onProgramUpdate();
-      }
-      // The program (and its freshly-installed story) changed, so any earlier
-      // preview's result is stale even when the next preview resolves to the
-      // SAME path — an intra-line edit keeps the structural path while changing
-      // the text. Clearing the memo makes `preview()`'s same-path short-circuit
-      // miss, so it re-runs the new story and re-emits the beat's content;
-      // without this the reconcile pass sweeps the un-re-emitted elements and
-      // the preview goes blank until the cursor moves to a different beat.
-      this._previewedPath = undefined;
-      // The scene map may have changed with the program; the next observation
-      // re-enters the current scene and re-requests what it needs.
-      this._sceneTracker?.reset();
-    }
-    return this._program;
+  updateProgram(program: SparkProgram) {
+    return this.installProgram(program);
   }
 
-  /** Assign the program's channels (defines → character/image/…, assets,
-   *  layout/component/style) onto the runtime context. Defines are sourced from
-   *  the live runtime `__def` tables (assignRuntimeDefines); the rest come from
-   *  the static engine channels. Runtime-mutated state (visit counts, …) lives
-   *  under separate keys and is preserved. */
-  protected assignContextChannels() {
-    const assignChannel = (src?: { [type: string]: any }) => {
-      if (src) {
-        for (const [type, structs] of Object.entries(src)) {
-          this._context[type] = structs;
-        }
-      }
-    };
-    // Defines (character/animation/ease/config/…) come from the LIVE runtime
-    // __def tables: the story's __def calls resolve authored→builtin inheritance
-    // via the VM __index chain and carry the richer values the lossy compile-time
-    // channel dropped. (The static `program.defines` channel was retired once
-    // this path proved byte-identical — see buildContextFromStory.)
-    this.assignRuntimeDefines();
-    assignChannel(this._program.assets);
-    if (this._program.layouts) {
-      this._context["layout"] = this._program.layouts;
-    }
-    if (this._program.screens) {
-      this._context["screen"] = this._program.screens;
-    }
-    if (this._program.components) {
-      this._context["component"] = this._program.components;
-    }
-    if (this._program.styles) {
-      this._context["style"] = this._program.styles;
-    }
-  }
-
-  /** Source the define context from the live runtime `__def` tables
-   *  (buildDefinesContext). Each define type is replaced wholesale so a live edit
-   *  that removes/renames a define doesn't leave a stale entry. Requires the
-   *  program to have been compiled with `seedBuiltinsIntoStory` so builtin
-   *  defaults are present in the story VM. No-op when the story has no globals yet
-   *  (e.g. an uncompiled program). */
-  protected assignRuntimeDefines() {
-    const globals = this._story?.state?.variablesState?.["_globalVariables"];
-    if (!globals || globals.size === 0) {
-      return;
-    }
-    // A program carries the revision of the context it was compiled with
-    // (#654). The define tables this produces are a function of that context
-    // alone, and the revision is keyed by every declaration a define's value
-    // can be computed from, so a program carrying the revision the tables
-    // already in `_context` were built from leaves them in place. They are
-    // plain JS all the way down (`convertValue` converts every runtime value
-    // and drops methods), so nothing in them points at the replaced story.
-    // Rebuilding them cost 14 to 20 ms in the worker's game and 12 to 16 ms
-    // again on the page, on every keystroke, for a project the size of Raffles
-    // and Bunny.
-    const revision = this._program?.contextRevision;
-    if (revision !== undefined && revision === this._definesContextRevision) {
-      return;
-    }
-    const runtime = buildDefinesContext(this._story);
-    // A program compiled WITHOUT `seedBuiltinsIntoStory` still has authored
-    // globals, so the empty-map bail above doesn't catch it — it just yields a
-    // define context with every builtin type (colors, `synth`, `character`,
-    // `config`…) silently absent, which surfaces far downstream as missing
-    // defaults. Warn loudly instead of failing quietly; every in-repo host
-    // sets the flag, so this fires only for an external embedder's mistake.
-    if (!runtime["synth"] && !runtime["character"] && !runtime["color"]) {
-      console.warn(
-        "spark-engine: the runtime story carries no builtin defines — was the program compiled without `seedBuiltinsIntoStory`? Builtin types (colors, synths, typewriters, …) will be missing from the game context.",
-      );
-    }
-    for (const [type, structs] of Object.entries(runtime)) {
-      this._context[type] = structs;
-    }
-    this._definesContextRevision = revision;
-    this._definesContextBuilds++;
-  }
-
-  setupStory(story: Story) {
-    story.collapseWhitespace = false;
-    story.processEscapes = false;
-    story.onError = (message, type, _source, raised) => {
-      // The story reports its errors as the step that raised them ends, before
-      // that step's location is recorded, so an error names the content that
-      // raised it, and the last recorded step only when that content has no
-      // location.
-      this.Error(
-        raised?.message ?? message,
-        type === InkErrorType.Warning ? ErrorType.Warning : ErrorType.Error,
-        pathLocation(this._program.pathLocations, raised?.path) ??
-          this._executingLocation,
-      );
-    };
-    story.onExecute = (path: string | undefined) => {
-      if (path) {
-        this._runtimeState.recordExecution(path);
-      }
-    };
-    story.onMakeChoice = (choice) => {
-      this._runtimeState.recordChoice(story, choice);
-    };
-    story.onEvaluateCondition = (value) => {
-      this._runtimeState.recordCondition(value);
-    };
-  }
-
-  simulate(
-    simulationOptions?: Record<
-      string,
-      {
-        favoredConditions?: (boolean | undefined)[];
-        favoredChoices?: (number | undefined)[];
-      }
-    >,
-  ) {
-    this._simulation = "simulating";
-    this._simulationFailure = undefined;
-    if (this._startPath) {
-      // Plan a route from the top of the startPath container
-      const toPath = this._startPath;
-      const fromPath = Game.getSimulateFromPath(toPath);
-      const route = Game.planRoute(
-        this._story,
-        this._program,
-        fromPath,
-        toPath,
-        simulationOptions,
-        // The replay below starts by loading a checkpoint or jumping to the
-        // route's start, either of which replaces the story state, so the
-        // search need not restore one of its own first.
-        { callerResetsStory: true },
-      );
-      if (route) {
-        this.simulateRoute(route, 0);
-      } else {
-        this._simulationFailure = Game.describeFailedRouteSearch(
-          this._program,
-          toPath,
-        );
-        this._searchErrors = Game.searchErrors(this._program);
-      }
-    } else {
-      this._simulationFailure = Game.describeFailedRouteSearch(
-        this._program,
-        this._startPath,
-      );
-    }
-  }
-
-  /**
-   * Turn a route search that came back empty into the reason it did.
-   *
-   * Checking whether the target is a real path first is not belt-and-braces: a
-   * line that is not part of the story flow (front matter, a `define` block,
-   * the gap between scenes) resolves to the `"0"` fallback, and the search that
-   * then runs is searching for a target that was never in the story. Whatever
-   * ceiling it stops on, the honest answer is that there was nothing to route
-   * to — not that the scene is too long.
-   *
-   * Every ceiling collapses to `"timeout"` because they are one thing to the
-   * author: the search gave up before it had finished looking, so whether a
-   * route exists is still unknown. Which ceiling it was is a fact about the
-   * planner, and `lastSearchStats.endReason` still carries it for anyone
-   * debugging one.
-   *
-   * A search that BROKE is kept apart from one that ran the story out, because
-   * only the second is entitled to say the script has no path to the line.
-   */
-  static describeFailedRouteSearch(
+  protected installProgram(
     program: SparkProgram,
-    toPath: string | null | undefined,
-  ): SimulationFailure {
-    if (!toPath || !hasPathLocation(program.pathLocations, toPath)) {
-      return "unroutable";
-    }
-    if (lastSearchStats.endReason === "exhausted") {
-      return "exhausted";
-    }
-    if (lastSearchStats.endReason === "errored") {
-      return "errored";
-    }
-    return "timeout";
-  }
-
-  supports(name: string): boolean {
-    return Boolean(this._modules[name]);
-  }
-
-  /** A top-level flow the story calls and returns from rather than enters:
-   *  a `function`, a binding evaluator, or a synthetic flow. */
-  isFunctionFlow(flow: string): boolean {
-    const kind = this._program?.sceneAssets?.[flow]?.kind;
-    if (kind) {
-      return kind === "function";
-    }
-    return (
-      Boolean(this._program?.functionLocations?.[flow]) ||
-      flow.startsWith("__")
-    );
-  }
-
-  /** The paths on the ink callstack: where every open tunnel, thread, and
-   *  function call will return to, plus the current position. */
-  protected callStackFlowPaths(): string[] {
-    const paths: string[] = [];
-    const callStack = this._story?.state?.callStack as
-      | { _threads?: Array<{ callstack?: Array<{ currentPointer?: { path?: { toString(): string } | null } }> }> }
-      | undefined;
-    for (const thread of callStack?._threads ?? []) {
-      for (const element of thread?.callstack ?? []) {
-        const path = element?.currentPointer?.path?.toString();
-        if (path) {
-          paths.push(path);
-        }
+    created?: GameConfiguration,
+  ): SparkProgram {
+    this._preview?.cancelPreview();
+    this._runner?.discardOpenStoryLine();
+    const before = this._programView.update(program);
+    const root = this._programView.root;
+    let declared: readonly Diagnostic[] = [];
+    if (created) {
+      this.createStory(root, created);
+    } else {
+      const set = this._vmBackend.update(this._vm, root);
+      declared = set.diagnostics;
+      this._runner.forgetSeed();
+      this._planner.loseTargetWatch();
+      this._declarationsCarried = set.declarations === "carried";
+      if (set.declarations === "rerun") {
+        this._declarationsRun += 1;
+      } else {
+        this._saveValueEditor.carryListedStores(before);
       }
     }
-    return paths;
+    this._vm.trackChanges(program.sparkle?.views ? "on" : "off");
+    this._preview.noteChangedFlows(before, program);
+    this._runner.useProgram(root);
+    this.reportDiagnostics(declared);
+    this._breakpoints.resolve();
+    if (this._moduleNames.length > 0) {
+      this.syncContextChannels();
+      this.eachModule((module) => module.onProgramUpdate());
+      this._preview.forgetPreviewed();
+    }
+    return this.program;
   }
 
-  /** Note where the story is; when that is a different scene, tell every
-   *  module. A route simulation is silent: it never enters anything. */
-  observeScene(path: string | null | undefined): void {
-    if (this._destroyed || this._simulation === "simulating") {
-      return;
+  protected createStory(root: ProgramRoot, options: GameConfiguration): void {
+    const saveHistory = options.saveHistory ?? 16;
+    const { vm, diagnostics } = this._vmBackend.create(root, this._host, {
+      saveHistory,
+      rewindBeats: options.rewindBeats ?? 128,
+      processEscapes: false,
+      collapseWhitespace: false,
+    });
+    const refused = diagnostics[0];
+    if (refused) {
+      throw new Error(refused.message);
     }
-    // This runs on every path change in the step loop; the call stack is
-    // walked only when the scene actually changes. A call into a function
-    // keeps the scene current, as `SceneTracker.observe` rules with the same
-    // `isFunctionFlow` predicate, so every step inside one returns here too:
-    // walking the stack on each would make recursion cost the square of its
-    // depth.
-    const scene = SceneTracker.sceneOf(path);
-    if (
-      scene === this._sceneTracker.current ||
-      (scene && this.isFunctionFlow(scene))
-    ) {
-      return;
-    }
-    const transition = this._sceneTracker.observe(
-      path,
-      this.callStackFlowPaths(),
-    );
-    if (transition) {
-      for (const k of this._moduleNames) {
-        this._modules[k]?.onEnterScene(
-          transition.scene,
-          transition.previous,
-          transition.stack,
-        );
-      }
-    }
-  }
-
-  async connect(send: (message: Message, transfer?: ArrayBuffer[]) => void) {
-    // The connect restores what the page shows; a preview waiting from
-    // before it would display its beat over the restored state.
-    this.cancelPreview();
-    // The connect clears every transient target, the choice slots among
-    // them, out of the page and out of the module's state, so the choices
-    // the last beat presented are gone before the restore.
-    this._shownChoices = [];
-    this._connection.connectOutput(send);
-    // Everything the connect restores, and whatever it goes on to display,
-    // is a new stream: what the last one still had in flight must not land
-    // on it.
-    const epoch = this._connection.beginEpoch();
-    // Before the modules connect, so the scene's assets are requested before
-    // the restore gate waits on the ones already on screen.
-    const previewing = this._context.system.previewing;
-    this.observeScene(
-      typeof previewing === "string"
-        ? previewing
-        : this._story.state.currentPathString,
-    );
-    await Promise.all(
-      this._moduleNames.map((moduleName) =>
-        this._modules[moduleName]?.onConnected(),
+    this._vm = vm;
+    this.adoptCollaborators(
+      createCollaborators(
+        this.internals(),
+        this._programView,
+        vm,
+        saveHistory,
+        options,
       ),
     );
-    // A newer connect began while this one waited (for the main layout's
-    // fonts, or the restore gate): that connect restores the page, and this
-    // one's restore would reach the page stamped as the newer stream.
+    this._declarationsRun += 1;
+  }
+
+  protected internals(): GameInternals {
+    const game = this;
+    return {
+      game,
+      storyHost: this._host,
+      whenDestroyed: this._whenDestroyed,
+      get coordinator() {
+        return game._coordinator;
+      },
+      set coordinator(coordinator) {
+        game._coordinator = coordinator;
+      },
+      get shownBeat() {
+        return game._shownBeatOnScreen;
+      },
+      set shownBeat(instructions) {
+        game._shownBeatOnScreen = instructions;
+      },
+      eachModule: (run) => this.eachModule(run),
+      modules: () =>
+        this._moduleNames.flatMap((name) => {
+          const module = this._modules[name];
+          return module ? [[name, module]] : [];
+        }),
+      dropCoordinator: () => this.dropCoordinator(),
+      enterPreviewing: () => {
+        if (this._state === "initial") {
+          this._state = "previewing";
+        }
+      },
+      report: (message, type, location) => this.Error(message, type, location),
+    };
+  }
+
+  protected dropCoordinator(): void {
+    const dropped = this._coordinator;
+    this._coordinator = null;
+    if (dropped && !this._preview.plays(dropped)) {
+      dropped.release();
+    }
+  }
+
+  protected syncContextChannels(): void {
+    this._programView.syncContextChannels(
+      this._context,
+      this._vm,
+      this._declarationsCarried,
+    );
+  }
+
+  protected beginConnection(send: SendMessage): number {
+    this._preview.beginChangesSince();
+    this._connection.connectOutput(send);
+    const epoch = this._connection.beginEpoch();
+    const previewing = this._context.system.previewing;
+    if (typeof previewing === "number") {
+      this._scenes.observe(previewing);
+    } else {
+      this._scenes.observeStanding();
+    }
+    return epoch;
+  }
+
+  async connect(
+    send: SendMessage,
+    options: { holdForFirstBeat?: boolean } = {},
+  ) {
+    this._preview.cancelPreview();
+    this._runHistory.forgetShownChoices();
+    const epoch = this.beginConnection(send);
+    const previewing = this._context.system.previewing;
+    await Promise.all(
+      this._moduleNames.map((name) => this._modules[name]?.onConnected()),
+    );
     if (this._connection.epoch !== epoch) {
       return;
     }
     await this.restore();
-  }
-
-  static isContainerPath(program: SparkProgram, path: string) {
-    return Boolean(
-      path === "0" ||
-      program.knotLocations?.[path] ||
-      program.stitchLocations?.[path] ||
-      program.functionLocations?.[path] ||
-      program.sceneLocations?.[path] ||
-      program.branchLocations?.[path],
-    );
-  }
-
-  static getValidSimulationOptions(
-    program: SparkProgram,
-    simulationOptions: Record<
-      string,
-      {
-        favoredConditions?: (boolean | undefined)[];
-        favoredChoices?: (number | undefined)[];
-      }
-    >,
-  ) {
-    if (!simulationOptions) {
-      return {};
+    if (this._connection.epoch !== epoch) {
+      return;
     }
-    const valid: Record<
-      string,
-      {
-        favoredConditions?: (boolean | undefined)[];
-        favoredChoices?: (number | undefined)[];
-      }
-    > = {};
-    for (const [path, options] of Object.entries(simulationOptions)) {
-      if (
-        hasPathLocation(program.pathLocations, path) ||
-        Game.isContainerPath(program, path)
-      ) {
-        valid[path] = options;
-      }
-    }
-    return valid;
-  }
-
-  /** Where a run from `startFrom` begins. A line that `>` breaks holds
-   *  several beats: PLAY from the line starts at its first, and the route a
-   *  preview of the line replays ends at its last (`beat`), so the beats
-   *  before it run, and apply what they do, as any beat on the route does. */
-  setStartFrom(
-    startFrom: { file: string; line: number },
-    beat: "first" | "last" = "first",
-  ) {
-    this._startFrom = startFrom;
-    this._startPath =
-      findClosestPath(
-        this._startFrom,
-        this._program.pathLocations,
-        this._scripts,
-        beat,
-      ) || "0";
-    if (this._startPath) {
-      const trueLocation = pathLocation(
-        this._program.pathLocations,
-        this._startPath,
-      );
-      if (trueLocation) {
-        const [scriptIndex, line] = trueLocation;
-        const file = this._scripts[scriptIndex];
-        if (file) {
-          this._startFrom = { file, line };
-          return this._startFrom;
-        }
-      }
-    }
-    return null;
-  }
-
-  static getValidStartFrom(
-    program: SparkProgram,
-    startFrom: { file: string; line: number },
-  ) {
-    const scripts = Object.keys(program.scripts);
-    const path = findClosestPath(startFrom, program.pathLocations, scripts);
-    if (path) {
-      const trueLocation = pathLocation(program.pathLocations, path);
-      if (trueLocation) {
-        const [scriptIndex, line] = trueLocation;
-        const file = scripts[scriptIndex];
-        if (file) {
-          return { file, line };
-        }
-      }
-    }
-    return null;
-  }
-
-  setBreakpoints(breakpoints: { file: string; line: number }[]) {
-    return this.updateBreakpointsMap(breakpoints);
-  }
-
-  setFunctionBreakpoints(functionBreakpoints: { name: string }[]) {
-    return this.updateFunctionBreakpointsMap(functionBreakpoints);
-  }
-
-  setDataBreakpoints(dataBreakpoints: { dataId: string }[]) {
-    return this.updateDataBreakpointsMap(dataBreakpoints);
-  }
-
-  protected updateBreakpointsMap(
-    breakpoints: { file: string; line: number }[],
-  ) {
-    const actualBreakpoints = Game.getActualBreakpoints(
-      this._program.pathLocations,
-      breakpoints,
-      this._scripts,
-    );
-    const breakpointMap: Record<number, Map<number, Breakpoint>> = {};
-    for (const b of actualBreakpoints) {
-      if (b.location?.uri) {
-        const scriptIndex = this._scripts.indexOf(b.location.uri);
-        if (scriptIndex >= 0) {
-          breakpointMap[scriptIndex] ??= new Map();
-          if (b.location.range.start.line != null) {
-            breakpointMap[scriptIndex].set(b.location.range.start.line, b);
-          }
-        }
-      }
-    }
-    this._breakpointMap = breakpointMap;
-    return actualBreakpoints;
-  }
-
-  protected updateFunctionBreakpointsMap(
-    functionBreakpoints: { name: string }[],
-  ) {
-    const actualBreakpoints = Game.getActualFunctionBreakpoints(
-      this._program.functionLocations,
-      functionBreakpoints,
-      this._scripts,
-    );
-    const breakpointMap: Record<number, Map<number, Breakpoint>> = {};
-    for (const b of actualBreakpoints) {
-      if (b.location?.uri) {
-        const scriptIndex = this._scripts.indexOf(b.location.uri);
-        if (scriptIndex >= 0) {
-          breakpointMap[scriptIndex] ??= new Map();
-          if (b.location.range.start.line != null) {
-            breakpointMap[scriptIndex].set(b.location.range.start.line, b);
-          }
-        }
-      }
-    }
-    this._functionBreakpointMap = breakpointMap;
-    return actualBreakpoints;
-  }
-
-  protected updateDataBreakpointsMap(dataBreakpoints: { dataId: string }[]) {
-    const actualBreakpoints = Game.getActualDataBreakpoints(
-      this._program.dataLocations,
-      dataBreakpoints,
-      this._scripts,
-    );
-    const breakpointMap: Record<number, Map<number, Breakpoint>> = {};
-    for (const b of actualBreakpoints) {
-      if (b.location?.uri) {
-        const scriptIndex = this._scripts.indexOf(b.location.uri);
-        if (scriptIndex >= 0) {
-          breakpointMap[scriptIndex] ??= new Map();
-          if (b.location.range.start.line != null) {
-            breakpointMap[scriptIndex].set(b.location.range.start.line, b);
-          }
-        }
-      }
-    }
-    this._dataBreakpointMap = breakpointMap;
-    return actualBreakpoints;
-  }
-
-  static getSimulateFromPath(toPath: string) {
-    const containerName = toPath.split(".")[0] || "0";
-    const fromPath = containerName;
-    return fromPath;
-  }
-
-  static planRoute(
-    story: Story,
-    program: SparkProgram,
-    fromPath: string,
-    toPath: string,
-    simulationOptions?: Record<
-      string,
-      {
-        favoredConditions?: (boolean | undefined)[];
-        favoredChoices?: (number | undefined)[];
-      }
-    >,
-    budget?: Pick<
-      SearchOptions,
-      | "maxSteps"
-      | "maxNodes"
-      | "searchTimeout"
-      | "callerResetsStory"
-      | "resumeFrom"
-    >,
-  ) {
-    // Plan a route from the top of the knot containing the target path, to the target path itself
-    return planRoute(story, fromPath, toPath, {
-      ...budget,
-      functions: Object.keys(program.functionLocations || {}),
-      stayWithinKnot: true,
-      favoredConditions: simulationOptions?.[fromPath]?.favoredConditions,
-      favoredChoices: simulationOptions?.[fromPath]?.favoredChoices,
-    });
-  }
-
-  /** The checkpoint captured for a step of the SIMULATED route, looked up by
-   *  the step's identity.
-   *
-   *  `expected` corroborates the match. Identity used to be the path history
-   *  spelled out (`"p0|p1|p2"`), so equal identities implied an equal number
-   *  of components and therefore the same index — which is what
-   *  `patchAndSimulateRoute` relies on when it resumes by POSITION rather than
-   *  by the index it matched. A fixed-width hash carries no depth, so that
-   *  implication has to be checked rather than assumed: a caller passes the
-   *  step it believes it matched, and a disagreement on path or index means no
-   *  match, costing a re-simulation instead of resuming the preview from an
-   *  unrelated story position. */
-  getCheckpoint(
-    seq: string,
-    expected?: { path?: string; index?: number; maxCheckpoint?: number },
-  ) {
-    if (this._plannedRoute) {
-      const stepIndex = this._plannedRouteStepMap[seq];
-      if (stepIndex != null) {
-        if (expected?.index != null && stepIndex !== expected.index) {
-          return null;
-        }
-        const step = this._plannedRoute.steps[stepIndex];
-        if (step) {
-          if (expected?.path != null && step.path !== expected.path) {
-            return null;
-          }
-          if (step.checkpoint != null) {
-            if (
-              expected?.maxCheckpoint != null &&
-              step.checkpoint > expected.maxCheckpoint
-            ) {
-              // Deeper than the caller established is safe. A step's own
-              // checkpoint number is stamped when the step is reached, and the
-              // engine runs a whole beat between one stamp and the next, so a
-              // checkpoint stamped on a step inside the unchanged part of the
-              // route can still have been taken with the story standing past
-              // it (see `findResumePoint`).
-              return null;
-            }
-            return this._checkpoints.getJson(step.checkpoint);
-          }
-        }
-      }
-    }
-    return null;
-  }
-
-  protected simulateRoute(
-    route: RoutePlan,
-    fromStep = 0,
-    fromCheckpointOverride?: number,
-  ): void {
-    // A route exists, so whatever the last search concluded no longer applies.
-    // Cleared here rather than only in `simulate()` because
-    // `patchAndSimulateRoute` arrives with a route of its own and never passes
-    // through `simulate()`, which would otherwise leave an older reason to be
-    // reported against this run.
-    this._simulationFailure = undefined;
-    this._searchErrors = undefined;
-    const startStep = route.steps[fromStep];
-    const fromDecision = startStep?.decision ?? 0;
-    // A step's own checkpoint number is stamped when the step is reached, and
-    // the engine runs a whole beat between one stamp and the next, so a caller
-    // that established which checkpoint a step's story actually comes from says
-    // so rather than letting it be re-derived.
-    const fromCheckpoint = fromCheckpointOverride ?? startStep?.checkpoint ?? -1;
-    const startCheckpoint = this._checkpoints.getJson(fromCheckpoint);
-    this._checkpoints.truncate(fromCheckpoint + 1);
-    this._checkpointStepCursors.length = fromCheckpoint + 1;
-    this._routeErrors = this._routeErrors.filter(
-      (e) => e.at <= fromCheckpoint,
-    );
-    this._plannedRoute = route;
-    this._plannedRouteChangeId = this._program.changes?.id;
-    this._simulatePath = route.fromPath;
-    this._startPath = route.toPath;
-    // Force the story to follow this route
-    this._story.simulator = buildRouteSimulator(route.decisions, fromDecision);
-    // Record valid seqs for each step of the route
-    this._plannedRouteStepMap = {};
-    for (let i = 0; i < route.steps.length; i++) {
-      const step = route.steps[i]!;
-      this._plannedRouteStepMap[step.seq] = i;
-    }
-    this._plannedRouteStepCursor = fromStep;
-
-    // A replay is not a preview, even on a game that has displayed one: the
-    // coordinator shows every beat a previewing game runs as a preview, which
-    // changes the module state the route's checkpoints save. The mark is the
-    // display's, so it returns once the replay ends.
-    const previewing = this._context.system.previewing;
-    this._context.system.previewing = undefined;
-    this._replaying = true;
-    for (const k of this._moduleNames) {
-      this._modules[k]?.onReplay();
-    }
-    try {
-      this.replayRoute(route, startCheckpoint);
-    } finally {
-      this._replaying = false;
-      this._context.system.previewing = previewing;
-      for (const k of this._moduleNames) {
-        this._modules[k]?.onReplayEnd();
-      }
-    }
-  }
-
-  protected replayRoute(route: RoutePlan, startCheckpoint: string | null) {
-    if (startCheckpoint) {
-      this.load(startCheckpoint);
-    } else {
-      // Starting the route at its beginning rather than resuming inside it. The
-      // replay about to run is the whole truth about the checkpoints it saves,
-      // so no module state may carry over from whatever this game ran before:
-      // the story rewinds here, and every module's saved state rewinds with it
-      // to what a game that has never run holds. Left carried over, a route's
-      // checkpoints embed the last run's backdrop, a beat it left queued (which
-      // the replay would flush first, as a beat of its own) and the styles the
-      // last beat it displayed set, so the same route through the same program
-      // saved different checkpoints depending on whether the game had last
-      // replayed another route or displayed a preview. The page's own records
-      // of what it presents are the modules' to keep (`onReplay`), and a
-      // module that derives one from its saved state derives it again here.
-      // The runtime record goes too: it is what tells the replay it has
-      // reached its target, and one left from a run that reached the same
-      // target ends this replay before it runs a step.
-      for (const k of this._moduleNames) {
-        this._modules[k]?.load({});
-      }
-      this._runtimeState = new RuntimeState();
-      this.jumpToPath(route.fromPath);
-    }
-
-    this._simulation = "simulating";
-    this._context.system.simulating = route.fromPath;
-
-    this._executingPath = null;
-    this._executingLocation = null;
-
-    this.continue(true);
-
-    if (this._simulation === "simulating") {
-      // Still "simulating" means the replay never arrived at the target, even
-      // though the planner said there was a way there.
-      this._simulation = "fail";
-      this._simulationFailure = "diverged";
-    }
-
-    this._story.simulator = null;
-  }
-
-  /**
-   * What the route already planned still offers, now that a new program is
-   * loaded.
-   *
-   * The story ahead of an unchanged prefix is a story that has already been
-   * searched and replayed once. Establishing how much of it is unchanged costs
-   * a walk over the route's steps and a checkpoint read; searching it again
-   * costs a story advance per step, which on a long scene is the whole cost of
-   * previewing.
-   *
-   * Everything here is a question about the PREVIOUS route, so it must be asked
-   * before anything replaces it.
-   */
-  routeResumption(fromPath: string, toPath: string): RouteResumption {
-    const route = this._plannedRoute;
-    if (!route || route.fromPath !== fromPath) {
-      return { replayOnly: false };
-    }
-    if (!this._program.changes) {
-      // A program that says nothing about what it changed leaves the decision
-      // exactly where it was: step identity alone, as it has always been.
-      return { replayOnly: false };
-    }
-    const validSteps = validRoutePrefixLength(
-      route.steps,
-      this._program,
-      this._program.changes,
-      this._plannedRouteChangeId,
-    );
-    const resume = this.findResumePoint(validSteps);
-    if (!resume) {
-      return { validSteps, replayOnly: false };
-    }
-    return {
-      validSteps,
-      stepIndex: resume.stepIndex,
-      resumeFrom: resume.point,
-      checkpointIndex: resume.checkpointIndex,
-      // The route still ends where it is wanted, so it is worth replaying it
-      // before searching for another. Replaying is what happens after a search
-      // in any case, and from no deeper a checkpoint than this one — so trying
-      // it first costs a second replay when the route no longer holds, and
-      // saves the whole search when it does.
-      replayOnly: route.toPath === toPath,
-    };
-  }
-
-  /**
-   * How many checkpoints back to look for one whose story is still standing
-   * inside the unchanged part of the route.
-   *
-   * Each attempt costs a checkpoint read and a story-state load, and a
-   * checkpoint that is too deep is too deep by one beat, not by twenty. Giving
-   * up after a few and searching the scene instead is cheaper than reading
-   * back through a store that holds one entry per beat of a long scene.
-   */
-  protected static readonly RESUME_CANDIDATES = 8;
-
-  /**
-   * The deepest checkpoint the new program may be resumed from, and the step of
-   * the planned route its story is standing on.
-   *
-   * The step has to be read out of the restored story rather than assumed: the
-   * engine advances a whole beat at a time, while the cursor that stamps a
-   * step's checkpoint number sees one position per beat, so a checkpoint's
-   * story is routinely further along the route than the step it was stamped
-   * against. Resuming on that assumption would claim steps as still to come
-   * that the restored state has already taken, and the plan would come back
-   * with a hole in it.
-   */
-  protected findResumePoint(validSteps: number): {
-    stepIndex: number;
-    checkpointIndex: number;
-    point: RouteResumePoint;
-  } | null {
-    const route = this._plannedRoute;
-    if (!route || validSteps < 1) {
-      return null;
-    }
-    let tried = 0;
-    for (let i = this._checkpoints.length - 1; i >= 0; i -= 1) {
-      const cursor = this._checkpointStepCursors[i];
-      if (cursor == null || cursor < 1 || cursor > validSteps) {
-        continue;
-      }
-      if (tried >= Game.RESUME_CANDIDATES) {
-        return null;
-      }
-      tried += 1;
-      const point = this.readResumePoint(i, cursor, validSteps);
-      if (point) {
-        return { stepIndex: point.steps.length, checkpointIndex: i, point };
-      }
-    }
-    return null;
-  }
-
-  /**
-   * Restore checkpoint `checkpointIndex` far enough to see where its story
-   * stands, and describe that position as a resume point.
-   *
-   * Returns nothing when the story stands past `validSteps`, which is the case
-   * that matters: the state has then already run statements this compile
-   * changed, and no amount of care with the route around it would make it
-   * describe the new program.
-   *
-   * Seeing where the story stands means putting it there, so this leaves the
-   * story holding the checkpoint's state. Everything that can run afterwards
-   * replaces it: a search restores its own node's state, a replay loads the
-   * checkpoint itself, and a search that starts at the top resets first,
-   * because the story no longer reports itself as pristine.
-   */
-  protected readResumePoint(
-    checkpointIndex: number,
-    cursor: number,
-    validSteps: number,
-  ): RouteResumePoint | null {
-    const route = this._plannedRoute;
-    if (!route) {
-      return null;
-    }
-    const checkpoint = this._checkpoints.getJson(checkpointIndex);
-    if (!checkpoint) {
-      return null;
-    }
-    let storyState: unknown;
-    try {
-      storyState = (JSON.parse(checkpoint) as SaveData).story;
-    } catch {
-      return null;
-    }
-    if (typeof storyState !== "string" || !storyState) {
-      return null;
-    }
-    let standingOn: string | undefined;
-    try {
-      this.discardOpenStoryLine();
-      this._story.state.LoadJson(storyState);
-      standingOn = this._story.state.previousPointer?.path?.toString();
-    } catch {
-      return null;
-    }
-    if (!standingOn) {
-      return null;
-    }
-    // The step that position belongs to, looked for from the checkpoint's own
-    // step onwards: a path repeats along a route, and the arrival that matters
-    // is the one this checkpoint was taken at or after.
-    let at = -1;
-    for (let i = cursor - 1; i < validSteps; i += 1) {
-      if (route.steps[i]!.path === standingOn) {
-        at = i;
-        break;
-      }
-    }
-    if (at < 0) {
-      return null;
-    }
-    // A step records the decisions made BEFORE it, so the step the story is
-    // standing on is the one that says how many have been taken. The plan
-    // reports those same decisions split in two, and a search reads its favored
-    // answers by counting each list, so both have to be cut to the same point.
-    const taken = (route.steps[at - 1]?.decision ?? -1) + 1;
-    const decisions = route.decisions.slice(0, taken);
-    let conditions = 0;
-    let choices = 0;
-    for (const decision of decisions) {
-      if (decision.kind === "condition") {
-        conditions += 1;
-      } else {
-        choices += 1;
-      }
-    }
-    return {
-      stateJson: storyState,
-      // Up to but not including the step the story is standing on, because a
-      // search reads the position it is standing on before advancing and would
-      // otherwise record it twice. This is the convention a fork already
-      // follows — it pops the step it is about to re-encounter.
-      steps: route.steps.slice(0, at),
-      decisions,
-      conditions: route.conditions.slice(0, conditions),
-      choices: route.choices.slice(0, choices),
-    };
-  }
-
-  /**
-   * Replay the route already planned, resuming from `stepIndex`.
-   *
-   * Used when nothing the new program changed can be reached before that step
-   * and the route still ends where it is wanted, so there is nothing left to
-   * search for: the story is restored to the checkpoint and the rest of the
-   * route runs again in the new program.
-   *
-   * The steps after the resume point are replaced by copies that carry no
-   * checkpoint and no position. The store is truncated to the resume point, so
-   * an index recorded against the old run would name a state captured by this
-   * one; and the statements those steps came from are exactly the statements
-   * that may have changed, so their old positions are the ones least worth
-   * keeping. The replay re-earns both for every step it actually reaches.
-   */
-  resumePlannedRoute(stepIndex: number, checkpointIndex: number): string | null {
-    const route = this._plannedRoute;
-    if (!route || !route.steps[stepIndex]) {
-      return null;
-    }
-    const steps = route.steps.map((step, i) =>
-      i < stepIndex
-        ? step
-        : { seq: step.seq, path: step.path, decision: step.decision },
-    );
-    this.simulateRoute({ ...route, steps }, stepIndex, checkpointIndex);
-    return this._checkpoints.at(-1) ?? null;
-  }
-
-  /**
-   * Replay `newRoute`, resuming from the deepest checkpoint of the previous
-   * route that this one still agrees with.
-   *
-   * `limits` bounds how far into the previous route a checkpoint may be taken
-   * from, as a step count and as a checkpoint number. Step identity alone
-   * answers "did the route come this way again", which is the whole question
-   * while the PROGRAM is the same; when the program has changed it answers only
-   * half of it, and the caller supplies the other half (see
-   * {@link routeResumption}). Leaving it out considers every step, which is
-   * what a caller with no reason to doubt the program does.
-   */
-  patchAndSimulateRoute(
-    newRoute: RoutePlan,
-    limits?: { steps: number; checkpoint: number },
-  ): string | null {
-    if (
-      !this._plannedRoute ||
-      this._plannedRoute.fromPath !== newRoute.fromPath
-    ) {
-      // simulate from the beginning
-      this._runtimeState = new RuntimeState();
-      this.simulateRoute(newRoute);
-      return this._checkpoints.at(-1) ?? null;
-    }
-
-    // Search for a valid checkpoint we can start simulation from, among the
-    // steps the caller says the new program still agrees with. A checkpoint
-    // beyond that is a state the old program produced from statements this one
-    // no longer has, however well its step's identity matches.
-    const considered =
-      limits == null
-        ? newRoute.steps.length
-        : Math.max(0, Math.min(limits.steps, newRoute.steps.length));
-    const validSteps = newRoute.steps.slice(0, considered);
-    const newSteps = newRoute.steps.slice(considered);
-    let lastValidNewRouteStep = validSteps.at(-1);
-    // The resume below is positional (`validSteps.length - 1` indexes the OLD
-    // route), so the match has to agree on that index, not merely on identity.
-    let lastValidOldRouteCheckpoint = this.getCheckpoint(
-      lastValidNewRouteStep?.seq || "",
-      {
-        path: lastValidNewRouteStep?.path,
-        index: validSteps.length - 1,
-        maxCheckpoint: limits?.checkpoint,
-      },
-    );
-    while (lastValidNewRouteStep && !lastValidOldRouteCheckpoint) {
-      const invalidStep = validSteps.pop();
-      if (invalidStep) {
-        newSteps.unshift(invalidStep);
-      }
-      lastValidNewRouteStep = validSteps.at(-1);
-      lastValidOldRouteCheckpoint = this.getCheckpoint(
-        lastValidNewRouteStep?.seq || "",
-        {
-          path: lastValidNewRouteStep?.path,
-          index: validSteps.length - 1,
-          maxCheckpoint: limits?.checkpoint,
-        },
+    this.module.ui.markRestored();
+    if (previewing == null || previewing === false) {
+      await this.module.ui.finishConnect(
+        epoch,
+        options.holdForFirstBeat === true && this._state !== "running",
       );
     }
-
-    if (!lastValidOldRouteCheckpoint) {
-      // Could not start from an earlier checkpoint, so simulate from the beginning
-      this._runtimeState = new RuntimeState();
-      this.simulateRoute(newRoute);
-      return this._checkpoints.at(-1) ?? null;
-    }
-
-    // Keep valid steps, trim away invalid steps
-    const patchedSteps = this._plannedRoute.steps.slice(0, validSteps.length);
-    // Add on new steps
-    for (const newStep of newSteps) {
-      patchedSteps.push(newStep);
-    }
-    const patchedRoute = {
-      fromPath: newRoute.fromPath,
-      toPath: newRoute.toPath,
-      steps: patchedSteps,
-      decisions: newRoute.decisions,
-      conditions: newRoute.conditions,
-      choices: newRoute.choices,
-    };
-
-    // Add new checkpoints onto the previous simulation
-    const fromStep = validSteps.length - 1;
-    this.simulateRoute(patchedRoute, fromStep);
-    return this._checkpoints.at(-1) ?? null;
   }
 
-  /** End the route simulation, so the modules connect, restore and display as
-   *  a running game rather than as a replay. A route search leaves
-   *  `system.simulating` set; a game that connects after one and displays from
-   *  its state calls this first. A simulation that never reached its target
-   *  ends as failed; one that did keeps its success. */
-  endSimulation(): void {
-    if (this._simulation === "simulating") {
-      this._simulation = "fail";
+  async redisplay(send: SendMessage, moved = false) {
+    this._preview.cancelPreview();
+    if (moved) {
+      this._runHistory.forgetShownChoices();
     }
-    this._context.system.simulating = undefined;
-  }
-
-  start(save: string = ""): void {
-    // A preview waiting for its pictures would display its beat over the
-    // run.
-    this.cancelPreview();
-    this._state = "running";
-    this.endSimulation();
-    this.notifyStarted();
-    this._context.system.previewing = undefined;
-    this._previewedPath = undefined;
-    for (const k of this._moduleNames) {
-      this._modules[k]?.onStart();
+    const epoch = this.beginConnection(send);
+    const { ui, assets } = this.module;
+    const shown = ui.standing?.pictures ?? [];
+    await Promise.all([ui.onRedisplay(), assets.onRedisplay(shown)]);
+    if (this._connection.epoch !== epoch) {
+      return;
     }
-    if (this._simulation === "success") {
-      this.observeScene(this._story.state.currentPathString);
-      this.continue(true);
-    } else if (this._simulation === "fail") {
-      // `rewindStory`, NOT `reset`. By the time `start` runs, `connect` has
-      // already called every module's `onConnected` AND `restore` — the ui
-      // module has mounted its layouts, registered its `@event` handlers and
-      // had the renderer attach the matching DOM listeners. A full `reset`
-      // here clears `_state` and calls `onReset`, throwing all of that away,
-      // and nothing mounts again afterwards.
-      //
-      // The result was a UI that rendered perfectly and did nothing: the DOM
-      // was intact, the renderer still forwarded clicks, and the engine looked
-      // them up in an `_events` map that had just been emptied. Traced on a
-      // STOP -> PLAY, where the order is
-      //   onConnected -> mountEvent -> ui/observe -> onReset.
-      // Module reset is only meaningful BEFORE modules are initialized; here we
-      // only need the story rewound so the replay starts from `_startPath`.
-      //
-      // Per-module residue audit for this branch (the abandoned run's state
-      // survives the rewind — what of it is CORRECT to keep?):
-      //   interpreter — the beat FIFO is the first hazard: unflushed beats
-      //     from the abandoned run sit at the queue's head and would render
-      //     FIRST in the replay. The routing the run remembered for a glued
-      //     continuation is the second: a beat of the replay would inherit
-      //     a cue from a beat that is no longer going to run. Both are
-      //     cleared below by `clearQueuedBeats`; the replay re-queues from
-      //     the start path. (`_matcherCache`/name maps are pure derivations.)
-      //   audio — `_channelsCurrentlyPlaying` and `_state.channels` MIRROR
-      //     the renderer, whose players are untouched by a story rewind:
-      //     clearing them would break `replace`-behavior stops and channel-
-      //     wide saves for audio that is audibly still playing. Kept.
-      //   ui — preserving mounted layouts/`_events` is this branch's whole
-      //     reason to exist (see above). Kept.
-      //   core / world — stateless (`CoreState`/`WorldState` are empty).
-      this.module.interpreter.clearQueuedBeats();
-      this.rewindStory();
-      this.clearChoices();
-      if (this._startPath) {
-        this.jumpToPath(this._startPath);
-      }
-      this.observeScene(this._startPath);
-      this.continue();
-    } else {
-      if (save) {
-        this.load(save);
-        this.observeScene(this._story.state.currentPathString);
-      } else if (this._startPath) {
-        this.jumpToPath(this._startPath);
-        this.observeScene(this._startPath);
-      }
-      this.continue();
+    await Promise.all([ui.onRestore(), assets.onRestore()]);
+    if (this._connection.epoch !== epoch) {
+      return;
     }
-    if (this._clock) {
-      this._clock.add((time) => this.update(time));
-      this._clock.start();
-    }
-  }
-
-  pause(): void {
-    this._paused = true;
-    if (this._clock) {
-      this._clock.speed = 0;
-    }
-  }
-
-  unpause(): void {
-    this._paused = false;
-    if (this._clock) {
-      this._clock.speed = 1;
-    }
-  }
-
-  skip(seconds: number): void {
-    if (this._clock) {
-      this._clock.adjustTime(seconds);
-      this.update(this._clock);
-    }
-  }
-
-  update(time: Clock) {
-    if (!this._destroyed && !this.paused) {
-      for (const k of this._moduleNames) {
-        this._modules[k]?.onUpdate(time);
-      }
-      if (this._coordinator) {
-        this._coordinator.onUpdate(time);
-      }
-    }
-  }
-
-  async restore(): Promise<void> {
-    await Promise.all(
-      this._moduleNames.map((k) => this._modules[k]?.onRestore()),
-    );
-  }
-
-  destroy(): void {
-    // Before the modules go, so the waiting preview's pin is let go while
-    // the asset module can still send the release.
-    this.cancelPreview();
-    this._destroyed = true;
-    // A game with its own clock stops asking for frames.
-    this._clock?.stop();
-    this._clock?.dispose();
-    for (const k of this._moduleNames) {
-      this._modules[k]?.onDestroy();
-    }
-    this._sceneTracker.reset();
-    this._moduleNames = [];
-    this._connection.incoming.removeAllListeners();
-    this._connection.outgoing.removeAllListeners();
-    this._coordinator = null;
-  }
-
-  checkpoint(): void {
-    this._checkpoints.capture();
-    // Where along the planned route the story stood when this checkpoint was
-    // taken: the index of the step it is about to run next. A later compile
-    // that resumes from this checkpoint needs exactly that, because the steps
-    // it claims as already taken have to be the steps the restored state has
-    // actually taken. Nothing but this records it — a step's own checkpoint
-    // number is stamped when the step is REACHED, which is a different moment.
-    //
-    // Recorded only while replaying a route. During ordinary play the cursor
-    // stands wherever the last replay left it and means nothing.
-    this._checkpointStepCursors.length = this._checkpoints.length;
-    if (this._checkpoints.length > 0) {
-      this._checkpointStepCursors[this._checkpoints.length - 1] =
-        this._simulation === "simulating"
-          ? this._plannedRouteStepCursor
-          : undefined;
-    }
-  }
-
-  save(): string {
-    return this.buildSave(false);
-  }
-
-  /** Like `save()` but serializes the unbounded, per-beat-growing collections
-   *  (story visit/turn count maps + runtime executed-paths/choices/conditions)
-   *  as empty. The CheckpointStore stores this bounded body for delta beats and
-   *  re-injects the (delta-reconstructed) collections to rebuild a
-   *  byte-identical full save. */
-  saveDeltaBody(): string {
-    return this.buildSave(true);
-  }
-
-  protected buildSave(omitDeltaState: boolean): string {
-    let story = "";
-    try {
-      story = omitDeltaState
-        ? this._story.state.ToJsonWithoutCounts()
-        : this._story.state.toJson();
-    } catch (e: any) {
-      this.Error(e.message, ErrorType.Error);
-    }
-    const runtime = omitDeltaState
-      ? this._runtimeState.toJSONWithoutCollections()
-      : this._runtimeState.toJSON();
-    const saveData: SaveData = {
-      modules: {},
-      context: {},
-      story,
-      runtime,
-      simulatedFrom:
-        this._simulation !== "none" ? this._simulatePath : undefined,
-    };
-    for (const k of this._moduleNames) {
-      const module = this._modules[k];
-      if (module) {
-        saveData.modules[k] = module.state;
-      }
-    }
-    const serialized = JSON.stringify(saveData);
-    return serialized;
-  }
-
-  load(saveJSON: string) {
-    // A preview waiting for its pictures would display its beat over the
-    // loaded state, and record a checkpoint of it.
-    this.cancelPreview();
-    try {
-      const saveData: SaveData =
-        typeof saveJSON === "string" ? JSON.parse(saveJSON) : saveJSON;
-      for (const k of this._moduleNames) {
-        const module = this._modules[k];
-        if (module) {
-          module.load(saveData.modules[k]);
-        }
-      }
-      if (saveData.story) {
-        // Only once the save has been read and is known to carry a story:
-        // letting go of the open line is not reversible, so doing it before
-        // the parse would leave a save that turns out to be unreadable — or
-        // one written by a failed serialization, which stores an empty story —
-        // with the current line torn in half and no replacement for it. The
-        // next continue would then resume from the middle of that line,
-        // dropping the text and the `display()` table that decide how the
-        // beat is displayed.
-        this.discardOpenStoryLine();
-        this._story.state.LoadJson(saveData.story);
-        this.restoreReactiveTracking();
-      }
-      if (saveData.runtime) {
-        this._runtimeState = RuntimeState.fromJSON(saveData.runtime);
-      }
-      if (saveData.simulatedFrom) {
-        this._simulation = "success";
-        this._simulatePath = saveData.simulatedFrom;
-      }
-      return true;
-    } catch (e) {
-      this.log(e, "error");
-    }
-    return false;
+    ui.markRestored();
   }
 
   async onReceive(
@@ -1858,8 +364,8 @@ export class Game<T extends M = {}> {
     | { transfer?: ArrayBuffer[] }
     | undefined
   > {
-    for (const k of this._moduleNames) {
-      const module = this._modules[k];
+    for (const name of this._moduleNames) {
+      const module = this._modules[name];
       if (module) {
         if ("id" in msg) {
           return module.onReceiveRequest(msg);
@@ -1867,992 +373,172 @@ export class Game<T extends M = {}> {
         module.onReceiveNotification(msg);
       }
     }
-    if (this._coordinator) {
-      this._coordinator.onMessage(msg);
-    }
+    this._coordinator?.onMessage(msg);
     return undefined;
   }
 
-  /** Rewind the STORY to its initial state, leaving module state alone.
-   *
-   *  Split out from {@link reset} because the two are only safe at different
-   *  points in the lifecycle. Rewinding the story is safe at any time; resetting
-   *  the modules is only safe BEFORE they are initialized, because
-   *  `Module.reset` clears `_state` and calls `onReset`, which for the ui module
-   *  drops the mounted-layout map and the `_events` handler registry. */
-  protected rewindStory() {
-    // End any line the story is part-way through, rather than running it to
-    // its end. See `discardOpenStoryLine`.
-    this.discardOpenStoryLine();
-    this._story.ResetState();
-    this.restoreReactiveTracking();
-  }
-
-  /** Let go of a story line that is stopped part-way through, so the story
-   *  state can be replaced.
-   *
-   *  The runtime refuses to reset, reload or jump while a line is still open,
-   *  so `rewindStory`, `jumpToPath` and `load` each had to deal with that
-   *  first, and each did it by finishing the line with a bare `Continue()`.
-   *
-   *  Finishing it was never the point — all three replace the story state on
-   *  the very next line, so whatever that work produced was thrown away — and
-   *  it carried a real cost: `Continue()` advances the story until the line
-   *  ends, and a story sitting in a loop that never completes a line never
-   *  ends, so the call ran forever with no error raised and nothing to stop it
-   *  (#386). The path that made that reachable is the preview's own recovery:
-   *  it runs precisely when execution was stopped part-way through a loop for
-   *  running out of budget, so the recovery re-entered the loop that had just
-   *  been declared a runaway, this time with nothing counting the work.
-   *
-   *  Ending the line instead of finishing it removes both problems at once:
-   *  the story is left replaceable, no work is done, and there is no ceiling
-   *  to get wrong. */
-  protected discardOpenStoryLine() {
-    this._story.CancelAsyncContinue();
-  }
-
-  /** Re-assert reactive dependency tracking after ANY story-state
-   *  replacement (`ResetState`, a recompile's `new Story`, a checkpoint
-   *  `LoadJson`). Each of those yields a `VariablesState` whose fine-grained
-   *  tracking defaults OFF, and the flag is normally enabled only once, at
-   *  layout mount (`UIModule.constructLayoutsFromAst`) — which does NOT
-   *  re-run on these paths, precisely because they preserve the mounted UI.
-   *  Without this, every mounted `{binding}` freezes after a STOP → PLAY
-   *  restart or a live-edit recompile: the VM keeps updating the globals,
-   *  but no change is ever recorded for `refreshLayouts` to react to. */
-  protected restoreReactiveTracking() {
-    if (this._program?.sparkle?.layouts) {
-      this._story.variablesState.reactiveDepsEnabled = true;
+  start(save: string = ""): void {
+    this._preview.cancelPreview();
+    this.checkpoints.dropKept();
+    this._runHistory.run.clear();
+    this._state = "running";
+    this._beats.forgetEnding();
+    this._reporter.started();
+    this._context.system.previewing = undefined;
+    this._preview.forgetPreviewed();
+    this.eachModule((module) => module.onStart());
+    this._beats.showStartingDisplayMode();
+    const resumed = this._saves.takeResumeShown();
+    const held = this.module.ui.holdingConnect;
+    let started = false;
+    try {
+      if (resumed !== undefined) {
+        this.startResumed(resumed);
+      } else {
+        this.startStory(save, held);
+      }
+      started = true;
+    } finally {
+      this._beats.firstBeatStill = false;
+      if (!started || !this._coordinator || this.paused) {
+        this.module.ui.showHeldConnect();
+      }
     }
+    if (this._clock) {
+      this._clock.add((time) => this.update(time));
+      this._clock.start();
+    }
+  }
+
+  protected startResumed(resumed: Instructions | null): void {
+    this._beats.firstBeatStill = true;
+    this._scenes.observeStanding();
+    this._saves.noteSceneEntry(null);
+    if (resumed && !resumed.choices?.length) {
+      this.module.interpreter.requeue(resumed);
+      this._saves.noteResumeRequeued();
+    }
+    this.continue(true);
+    this._beats.endResumedEnding();
+  }
+
+  protected startStory(save: string, held: boolean): void {
+    const { simulation, startAddress } = this._planner;
+    if (simulation === "success") {
+      this._scenes.observeStanding();
+    } else if (simulation === "fail") {
+      this.module.interpreter.clearQueuedBeats();
+      this._runner.rewindStory();
+      this.clearChoices("leave choices");
+      if (startAddress != null) {
+        this.jumpTo(startAddress, true);
+      }
+      this._scenes.observe(startAddress);
+    } else if (save) {
+      this.load(save);
+      this._scenes.observeStanding();
+    } else if (startAddress != null) {
+      this.jumpTo(startAddress);
+      this._scenes.observe(startAddress);
+    }
+    this._saves.noteFirstScene();
+    this._beats.firstBeatStill = held;
+    this.continue(simulation === "success");
+  }
+
+  pause(): void {
+    this._paused = true;
+    this._pausedAt ??= this.now();
+    if (this._clock) {
+      this._clock.speed = 0;
+    }
+  }
+
+  unpause(): void {
+    this._paused = false;
+    if (this._pausedAt != null) {
+      this._pausedFor += this.now() - this._pausedAt;
+      this._pausedAt = undefined;
+    }
+    if (this._clock) {
+      this._clock.speed = 1;
+    }
+  }
+
+  storyLag(): number {
+    const paused = this._pausedAt != null ? this.now() - this._pausedAt : 0;
+    return this._pausedFor + paused;
+  }
+
+  settledStoryLag(): number {
+    return this._pausedFor;
+  }
+
+  protected now(): number {
+    return this._context.system?.now?.() ?? 0;
+  }
+
+  resume(): boolean {
+    const paused = this._paused;
+    const advances = !paused || this.awaitingResume;
+    this.unpause();
+    if (!advances) {
+      return false;
+    }
+    try {
+      return this.continue();
+    } catch (e) {
+      if (paused) {
+        this.pause();
+      }
+      throw e;
+    }
+  }
+
+  recheckReadiness() {
+    if (!this._destroyed && !this.paused) {
+      this._coordinator?.recheckReadiness();
+    }
+  }
+
+  update(time: Clock) {
+    if (!this._destroyed && !this.paused) {
+      this.eachModule((module) => module.onUpdate(time));
+      this._coordinator?.onUpdate(time);
+    }
+  }
+
+  async restore(): Promise<void> {
+    await Promise.all(
+      this._moduleNames.map((name) => this._modules[name]?.onRestore()),
+    );
   }
 
   reset() {
-    this.cancelPreview();
-    this.rewindStory();
-    this._sceneTracker.reset();
-    // Reset modules to their initial state
-    for (const k of this._moduleNames) {
-      const module = this._modules[k];
-      if (module) {
-        module.reset();
-      }
-    }
+    this._preview.cancelPreview();
+    this._beats.forgetEnding();
+    this._saves.forgetErrorEnding();
+    this._runner.rewindStory();
+    this._scenes.reset();
+    this.eachModule((module) => void module.reset());
   }
 
-  continue(preserveExecutionInfo?: boolean) {
-    if (!preserveExecutionInfo) {
-      this._runtimeState = new RuntimeState();
-    }
-
-    this.resetExecutionBudget();
-
-    this.clearVariableReferences();
-    this._coordinator = null;
-    let done = false;
-    do {
-      done = this.stepWithinBudget();
-    } while (!done);
-
-    // A preview whose flush is held reports its execution once the beat
-    // displays (`preview`), after what it displays, as this does.
-    if (
-      this._simulation !== "simulating" &&
-      !this._holdingFlush &&
-      !this._replaying
-    ) {
-      this.notifyExecuted();
-    }
-
-    return done;
+  destroy(): void {
+    this._preview.cancelPreview();
+    this._destroyed = true;
+    this._settleDestroyed();
+    this._clock?.stop();
+    this._clock?.dispose();
+    this.eachModule((module) => module.onDestroy());
+    this._scenes.reset();
+    this._moduleNames = [];
+    this._connection.incoming.removeAllListeners();
+    this._connection.outgoing.removeAllListeners();
+    this.dropCoordinator();
   }
 
-  protected resetExecutionBudget() {
-    this._executionBudgetExhausted = false;
-    this._executionStepsRemaining = this._executionStepLimit;
-  }
-
-  /** A debugger traversal is its own stretch of execution, so it starts with a
-   *  full budget rather than sharing whatever the last `continue` left. */
-  step(traversal: "in" | "out" | "over" | "continue" = "continue"): boolean {
-    // A step advances the story; a preview waiting to display a beat of it
-    // would display over the step's.
-    this.cancelPreview();
-    this.resetExecutionBudget();
-    const done = this.stepWithinBudget(traversal);
-    // A step gates nothing: a beat it reaches displays at once, since the
-    // game is previewing, and one it does not reach issues no gate. Nothing
-    // waits, so an abandoned pin goes now.
-    this.module.assets.releaseAbandonedGates();
-    return done;
-  }
-
-  protected stepWithinBudget(
-    traversal: "in" | "out" | "over" | "continue" = "continue",
-  ): boolean {
-    const initialCallstackDepth = this._story.state.callstackDepth;
-    const initialExecutedLocation = this._executingLocation;
-
-    while (true) {
-      if (this._executionStepsRemaining <= 0) {
-        this._executionBudgetExhausted = true;
-        this.Error(
-          `Execution exceeded ${this._executionStepLimit} ${
-            this._executionStepLimit === 1 ? "step" : "steps"
-          }: possible infinite loop`,
-          ErrorType.Error,
-        );
-        // Execution is running away. Force it to stop.
-        return true;
-      }
-      this._executionStepsRemaining -= 1;
-
-      const pointerPath = this._story.state.previousPointer.path?.toString();
-      if (pointerPath) {
-        if (pointerPath !== this._executingPath) {
-          this._executingPath = pointerPath;
-          this.observeScene(pointerPath);
-          if (
-            this._plannedRoute &&
-            this._plannedRouteStepCursor < this._plannedRoute?.steps.length
-          ) {
-            const step = this._plannedRoute.steps[this._plannedRouteStepCursor];
-            if (step) {
-              if (step.path === pointerPath) {
-                // The nearest checkpoint at or before this step. Steps reached
-                // before the first capture have none, and must stay undefined:
-                // recording -1 made `getCheckpoint` ask the store for index -1
-                // (null) instead of reporting "no checkpoint here", so a real
-                // absence was indistinguishable from a lookup failure.
-                const latestCheckpoint = this._checkpoints.length - 1;
-                if (latestCheckpoint >= 0) {
-                  step.checkpoint = latestCheckpoint;
-                }
-                // Where this step's path pointed, recorded while the program
-                // that answers for it is the one loaded. A later compile says
-                // which lines it changed, and this is the only thing on a route
-                // those lines can be compared with — and comparing the whole
-                // location catches the other way a step stops meaning what it
-                // meant, which is an edit elsewhere renumbering the path.
-                //
-                // Stamped here rather than while planning because only the
-                // steps actually replayed are the ones a resume can rest on,
-                // and this walk covers exactly those.
-                const location = pathLocation(
-                  this._program.pathLocations,
-                  pointerPath,
-                );
-                step.stamped = true;
-                step.location = location;
-                step.uri = location ? this._scripts[location[0]] : undefined;
-                this._plannedRouteStepCursor++;
-              }
-            }
-          }
-        }
-      }
-
-      if (this._story.asyncContinueComplete) {
-        if (
-          this._simulation === "simulating" &&
-          this._startPath &&
-          this._runtimeState.pathsExecutedThisFrame.has(this._startPath)
-        ) {
-          // End simulation
-          this.checkpoint();
-          this._simulation = "success";
-          return true;
-        }
-      }
-
-      if (this.module.interpreter.shouldFlush() || !this._story.canContinue) {
-        const instructions = this.module.interpreter.flush();
-        if (this._holdingFlush) {
-          // The preview displays this beat once its pictures are resident;
-          // see `displayHeld` for the rest of what a flush does.
-          this._held = { instructions: instructions ?? null };
-          return true;
-        }
-        if (instructions) {
-          this._coordinator = new Coordinator(this, instructions);
-          if (this._simulation !== "simulating") {
-            // A route replay presents nothing on the page.
-            this.noteShownChoices(instructions);
-          }
-          if (
-            !this._coordinator.shouldContinue() &&
-            this._simulation !== "simulating" &&
-            // A load beat is loading, not waiting for the player.
-            (!instructions.load || (instructions.choices?.length ?? 0) > 0)
-          ) {
-            this.notifyAwaitingInteraction();
-          }
-        } else if (
-          !this._story.canContinue &&
-          this._simulation !== "simulating" &&
-          this._state === "running"
-        ) {
-          // Nothing buffered left to display and no flow left to run, so the
-          // story is over. Note this only fires once the final beat has been
-          // consumed -- a last beat still waiting to be read flushes above.
-          this.notifyFinished();
-        }
-        // A replay takes one checkpoint per beat. The continue after its last
-        // line can end the story with nothing to flush, and that is no beat.
-        if (instructions || this._simulation !== "simulating") {
-          this.checkpoint();
-        }
-        if (this._simulation === "simulating") {
-          if (!this._story.canContinue) {
-            return true;
-          }
-          // Continue without user interaction
-          continue;
-        }
-        // DONE - waiting for user interaction (or auto advance).
-        // If this run produced NO content beat (`_coordinator` was never created
-        // — e.g. a UI-only project with no dialogue), the per-beat reveal
-        // (Coordinator.updateUI → ui.reveal) will never fire and the layouts
-        // layer would stay hidden (opacity:0). Reveal it here now that the run
-        // has settled. Idempotent; a real game has `_coordinator` set here and
-        // skips this, keeping its flash-free, asset-gated beat-time reveal.
-        if (!this._coordinator) {
-          this.module.ui.reveal();
-        }
-        return true;
-      } else if (this._story.canContinue) {
-        // One step was charged above. A Luau callback runs all of its steps
-        // inside the step that called it, and those count too: the limit stops
-        // them where the budget runs out, and what they took is charged after.
-        const stepsBefore = this._story.stepCount;
-        this._story.stepLimit =
-          stepsBefore + 1 + this._executionStepsRemaining;
-        let stopped = false;
-        try {
-          this._story.ContinueAsync();
-        } catch (e) {
-          if (!(e instanceof StepLimitExceeded)) {
-            throw e;
-          }
-          stopped = true;
-        } finally {
-          this._story.stepLimit = null;
-          this._executionStepsRemaining -= Math.max(
-            0,
-            this._story.stepCount - stepsBefore - 1,
-          );
-        }
-        if (stopped) {
-          // The budget ran out part way through the step. The story cannot
-          // resume from there: the operation the step was running has already
-          // taken its arguments, so running it again would fail for a reason
-          // the story does not have. The story ends, as a runtime error ends
-          // it, and the check at the top of the loop reports the budget.
-          this._story.CancelAsyncContinue();
-          this._story.state.ForceEnd();
-          continue;
-        }
-        if (this._story.state.callstackDepth > this._callDepthLimit) {
-          // Recursion that does not end. The story ends here, as a runtime
-          // error ends it, and the run stops as a runaway, as it does at the
-          // step ceiling: nothing flushes and the story is not reported as
-          // finished.
-          this._story.CancelAsyncContinue();
-          this._story.state.ForceEnd();
-          this.Error(
-            `Calls nested more than ${this._callDepthLimit} deep: stack overflow, possible infinite recursion`,
-            ErrorType.Error,
-          );
-          return true;
-        }
-
-        const prevExecutedLocation = this._executingLocation;
-        const pointerPath = this._story.state.previousPointer.path?.toString();
-        if (pointerPath) {
-          const location = pathLocation(
-            this._program.pathLocations,
-            pointerPath,
-          );
-          if (location) {
-            this._executingLocation = location;
-          }
-        }
-
-        // A continue returns at its line's newline, so the one after a line
-        // can complete with nothing to show: the flow went on through logic
-        // to the story's end, or on into more of it. Choices alone make a beat
-        // of their own. A continue that shows nothing is not handed to the
-        // interpreter at all: `queue` would create its empty beat buffer, and
-        // the interpreter's saved state is part of every checkpoint, which two
-        // runs reaching the same story position must write alike. The end is
-        // reported, or the story runs on, below.
-        if (
-          this._story.asyncContinueComplete &&
-          this._story.continueShowedSomething
-        ) {
-          // The step's beat takes its routing from the first
-          // `display(<table>)` table that names a target (see
-          // `InterpreterModule.queue`). Its body is `currentText`, the step's
-          // ordered visible text.
-          this.module.interpreter.queue(
-            this._story.currentDisplayInstructions,
-            this._story.currentChoices.map((c) => c.text),
-            this._story.currentText || "",
-          );
-        }
-
-        if (this._simulation !== "simulating") {
-          // Skip duplicate stops (avoid breaking at the same location)
-          if (
-            JSON.stringify(prevExecutedLocation) ===
-              JSON.stringify(this._executingLocation) ||
-            JSON.stringify(initialExecutedLocation) ===
-              JSON.stringify(this._executingLocation)
-          ) {
-            continue;
-          }
-
-          const currentCallstackDepth = this._story.state.callstackDepth;
-
-          // Handle step in: Stop at each instruction that is executed
-          if (traversal === "in") {
-            this.notifyStepped();
-            // DONE - stepped in
-            return true;
-          }
-
-          // Handle step over: Stop at the next line in the same function
-          if (
-            traversal === "over" &&
-            currentCallstackDepth <= initialCallstackDepth
-          ) {
-            this.notifyStepped();
-            // DONE - stepped over
-            return true;
-          }
-
-          // Handle step out: Stop when we return to a shallower depth
-          if (
-            traversal === "out" &&
-            currentCallstackDepth < initialCallstackDepth
-          ) {
-            this.notifyStepped();
-            // DONE - stepped out
-            return true;
-          }
-
-          // Script index or line is different than last breakpoint
-          const [currScriptIndex, currLine] = this._executingLocation || [
-            -1, -1, -1, -1,
-          ];
-          const [breakpointScriptIndex, breakpointLine] =
-            this._lastHitBreakpointLocation || [];
-          if (
-            currScriptIndex !== breakpointScriptIndex ||
-            currLine !== breakpointLine
-          ) {
-            // Stop at a breakpoint
-            if (
-              this._breakpointMap[currScriptIndex]?.has(currLine) ||
-              this._functionBreakpointMap[currScriptIndex]?.has(currLine) ||
-              this._dataBreakpointMap[currScriptIndex]?.has(currLine)
-            ) {
-              this._lastHitBreakpointLocation = this._executingLocation;
-              this.notifyHitBreakpoint();
-              // DONE - hit breakpoint
-              return true;
-            }
-          }
-        }
-
-        return false;
-      } else {
-        // Unreachable: reaching here would need `canContinue && !canContinue`,
-        // because the first branch already claims every `!canContinue` case
-        // (which is where running out of flow is now reported). Kept purely as
-        // a backstop so a future change to the conditions above can't spin
-        // here forever.
-        return true;
-      }
-    }
-  }
-
-  autoAdvancedToContinue() {
-    this.continue();
-    this.notifyAutoAdvancedToContinue();
-  }
-
-  clickedToContinue() {
-    this.continue();
-    this.notifyClickedToContinue();
-  }
-
-  chosePathToContinue(index: number) {
-    // The coordinator's click handler took the choices off the page.
-    this._shownChoices = [];
-    // Tell the story where to go next
-    this._story.ChooseChoiceIndex(index);
-    // Save after every choice
-    this.checkpoint();
-    this.continue();
-    this.notifyChosePathToContinue();
-  }
-
-  /** Take the choices the last displayed beat presented off the page: their
-   *  text and pictures, their click observers, and the elements themselves.
-   *  Only the targets that showed a choice are touched, so a beat that
-   *  presented none costs the page nothing. */
-  clearChoices() {
-    const targets = this._shownChoices;
-    this._shownChoices = [];
-    for (const target of targets) {
-      this.module.ui.text.clear(target);
-      this.module.ui.image.clear(target);
-      this.module.ui.unobserve("click", target);
-      this.module.ui.hide(target);
-    }
-  }
-
-  /** Remember the choice targets a displayed beat presents (the
-   *  interpreter's `choice 0`, `choice 1`, and so on, which an element
-   *  named `choice 0` matches as two classes). */
-  protected noteShownChoices(instructions: Instructions | null) {
-    this._shownChoices = [...(instructions?.choices ?? [])];
-  }
-
-  jumpToPath(path: string) {
-    this.discardOpenStoryLine();
-    this._story.ResetState();
-    this._story.ChoosePathString(path);
-  }
-
-  protected notifyHitBreakpoint() {
-    this.connection.emit(
-      GameHitBreakpointMessage.type.notification({
-        location: this.getDocumentLocation(this._executingLocation),
-      }),
-    );
-  }
-
-  protected notifyAwaitingInteraction() {
-    this.connection.emit(
-      GameAwaitingInteractionMessage.type.notification({
-        location: this.getDocumentLocation(this._executingLocation),
-      }),
-    );
-  }
-
-  protected notifyAutoAdvancedToContinue() {
-    this.connection.emit(
-      GameAutoAdvancedToContinueMessage.type.notification({
-        location: this.getDocumentLocation(this._executingLocation),
-      }),
-    );
-  }
-
-  protected notifyClickedToContinue() {
-    this.connection.emit(
-      GameClickedToContinueMessage.type.notification({
-        location: this.getDocumentLocation(this._executingLocation),
-      }),
-    );
-  }
-
-  protected notifyChosePathToContinue() {
-    this.connection.emit(
-      GameChosePathToContinueMessage.type.notification({
-        location: this.getDocumentLocation(this._executingLocation),
-      }),
-    );
-  }
-
-  protected notifyStarted() {
-    this.connection.emit(GameStartedMessage.type.notification({}));
-  }
-
-  protected notifyFinished() {
-    this.connection.emit(GameFinishedMessage.type.notification({}));
-  }
-
-  protected notifyStartedThread(threadIndex: number) {
-    this.connection.emit(
-      GameStartedThreadMessage.type.notification({ threadId: threadIndex }),
-    );
-  }
-
-  protected notifyExitedThread(threadIndex: number) {
-    this.connection.emit(
-      GameExitedThreadMessage.type.notification({ threadId: threadIndex }),
-    );
-  }
-
-  protected notifyPreviewed(path: string) {
-    const location = this.getDocumentLocation(
-      pathLocation(this._program.pathLocations, path),
-    );
-    this.connection.emit(
-      GamePreviewedMessage.type.notification({
-        location,
-        path,
-      }),
-    );
-  }
-
-  /** What the last stretch of execution did, as `game/executed` reports it. */
-  protected executedParams(): GameExecutedParams {
-    const detailed = this.reportsExecutedLines;
-    const table = this._program.pathLocations;
-    let first: ScriptLocation | undefined;
-    let last: ScriptLocation | undefined;
-    let lastPath: string | undefined;
-    // Each script's executed lines, and the last of them to be added: the
-    // line an editor follows while a game runs, which is not the end of the
-    // last location when that location returns to lines already executed (a
-    // line that calls a function, after the function's body).
-    const lines = new Map<string, Set<number>>();
-    const lastLines = new Map<string, number>();
-    this._runtimeState.pathsExecutedThisFrame.forEach((p) => {
-      lastPath = p;
-      const l = pathLocation(table, p);
-      if (!l) {
-        return;
-      }
-      first ??= l;
-      last = l;
-      if (detailed) {
-        const uri = this.scriptUri(l[0]);
-        let set = lines.get(uri);
-        if (!set) {
-          set = new Set();
-          lines.set(uri, set);
-        }
-        for (let line = l[1]; line <= l[3]; line++) {
-          if (!set.has(line)) {
-            set.add(line);
-            lastLines.set(uri, line);
-          }
-        }
-      }
-    });
-    let executedLines: Record<string, ExecutedLines> | undefined;
-    if (detailed) {
-      executedLines = {};
-      for (const [uri, set] of lines) {
-        executedLines[uri] = {
-          ranges: lineRanges(set),
-          last: lastLines.get(uri)!,
-        };
-      }
-    }
-    // Copies, not the runtime state's own arrays, so a report, once taken,
-    // is not changed by what the story evaluates afterwards (the layouts'
-    // bindings as they mount).
-    return {
-      simulatePath: this._simulatePath,
-      startPath: this._startPath,
-      executedLines,
-      firstLocation: first ? this.getDocumentLocation(first) : undefined,
-      lastLocation: last ? this.getDocumentLocation(last) : undefined,
-      lastExecutedPath: detailed ? lastPath : undefined,
-      conditions: detailed ? [...this._runtimeState.conditionsEncountered] : [],
-      choices: [...this._runtimeState.choicesEncountered],
-      state: this._state,
-      restarted: this._restarted,
-      simulation: this._simulation,
-      // Gated on the state rather than sent whenever it happens to be set, so
-      // a reason recorded by an earlier failed simulation can never ride along
-      // with a run that succeeded.
-      simulationFailure:
-        this._simulation === "fail" ? this._simulationFailure : undefined,
-    };
-  }
-
-  protected notifyExecuted(params: GameExecutedParams = this.executedParams()) {
-    this.connection.emit(GameExecutedMessage.type.notification(params));
-  }
-
-  protected notifyStepped() {
-    this.connection.emit(
-      GameSteppedMessage.type.notification({
-        location: this.getDocumentLocation(this._executingLocation),
-      }),
-    );
-  }
-
-  /** The story's globals and the current temporaries by name, for the
-   *  editor to evaluate an expression against: each value it can receive
-   *  and read into (`isEvaluable`). A table holds the runtime's own objects
-   *  and functions, which no message can carry. */
-  getEvaluationContext() {
-    const context: any = {};
-    const variableState = this._story.state.variablesState;
-    for (const name of variableState["_globalVariables"].keys()) {
-      const valueObj = variableState.GetVariableWithName(name);
-      const value = this.getRuntimeValue(name, valueObj);
-      if (isEvaluable(value)) {
-        context[name] = value;
-      }
-    }
-    const contextIndex = variableState.callStack.currentElementIndex + 1;
-    let contextElement =
-      variableState.callStack.currentThread.callstack[contextIndex - 1];
-    if (contextElement?.temporaryVariables) {
-      for (const [
-        name,
-        valueObj,
-      ] of contextElement?.temporaryVariables.entries()) {
-        const value = this.getRuntimeValue(name, valueObj);
-        if (isEvaluable(value)) {
-          context[name] = value;
-        }
-      }
-    }
-    return context;
-  }
-
-  getVarVariables(): Variable[] {
-    const variables: Variable[] = [];
-    const variableState = this._story.state.variablesState;
-    for (const name of variableState["_globalVariables"].keys()) {
-      const listDefinition = this._story.listDefinitions?.TryListGetDefinition(
-        name,
-        null,
-      )?.result;
-      if (!listDefinition) {
-        const valueObj = variableState.GetVariableWithName(name);
-        const value = this.getRuntimeValue(name, valueObj);
-        if (value !== undefined) {
-          variables.push(
-            this.getVariableInfo(name, value, {
-              kind: "data",
-              visibility: "public",
-            }),
-          );
-        }
-      }
-    }
-    return variables;
-  }
-
-  getListVariables(): Variable[] {
-    const variables: Variable[] = [];
-    if (this._story.listDefinitions) {
-      for (const listDefinition of this._story.listDefinitions.lists) {
-        const value: Record<string, unknown> = { $type: "list.def" };
-        for (const [key, itemValue] of listDefinition.items) {
-          const keyObj = JSON.parse(key) as {
-            originName: string;
-            itemName: string;
-          };
-          value[keyObj.itemName] = itemValue;
-        }
-        if (value !== undefined) {
-          variables.push(
-            this.getVariableInfo(listDefinition.name, value, {
-              kind: "data",
-              visibility: "public",
-            }),
-          );
-        }
-      }
-    }
-    return variables;
-  }
-
-  getDefineVariables(): Variable[] {
-    const variables: Variable[] = [];
-    for (const [type, structs] of Object.entries(this.context)) {
-      if (type !== "system") {
-        variables.push(
-          this.getVariableInfo(type, structs, {
-            kind: "interface",
-            visibility: "public",
-          }),
-        );
-      }
-    }
-    return variables;
-  }
-
-  getTempVariables(): Variable[] {
-    const variables: Variable[] = [];
-    const variableState = this._story.state.variablesState;
-    const contextIndex = variableState.callStack.currentElementIndex + 1;
-    let contextElement =
-      variableState.callStack.currentThread.callstack[contextIndex - 1];
-    if (contextElement?.temporaryVariables) {
-      for (const [
-        name,
-        valueObj,
-      ] of contextElement?.temporaryVariables.entries()) {
-        if (!name.startsWith("$")) {
-          const value = this.getRuntimeValue(name, valueObj);
-          const scopePath = this._executingPath
-            ? this._executingPath
-                .split(".")
-                .filter(
-                  (p) =>
-                    Number.isNaN(Number(p)) &&
-                    !p.includes("-") &&
-                    !p.includes("$"),
-                )
-                .join(".")
-            : undefined;
-          if (value !== undefined) {
-            variables.push(
-              this.getVariableInfo(
-                name,
-                value,
-                {
-                  kind: "data",
-                  visibility: "private",
-                },
-                scopePath,
-              ),
-            );
-          }
-        }
-      }
-    }
-    return variables;
-  }
-
-  getChildVariables(varRef: number): Variable[] {
-    const variables: Variable[] = [];
-    const value = this._objectVariableRefMap.get(varRef);
-    if (typeof value === "object" && Array.isArray(value)) {
-      value.forEach((v, index) => {
-        variables.push(
-          this.getVariableInfo(index.toString(), v, {
-            kind: "property",
-            visibility: "public",
-          }),
-        );
-      });
-    } else if (typeof value === "object" && value) {
-      for (const [k, v] of Object.entries(value)) {
-        if (!k.startsWith("$")) {
-          variables.push(
-            this.getVariableInfo(k, v, {
-              kind: "property",
-              visibility: "public",
-            }),
-          );
-        }
-      }
-    } else {
-      variables.push(
-        this.getVariableInfo("", value, {
-          kind: "property",
-          visibility: "public",
-        }),
-      );
-    }
-    return variables;
-  }
-
-  getValueVariables(value: any): Variable[] {
-    const variables: Variable[] = [];
-    variables.push(
-      this.getVariableInfo("", value, {
-        kind: "property",
-        visibility: "public",
-      }),
-    );
-    return variables;
-  }
-
-  getRuntimeValue(
-    name: string,
-    valueObj: InkObject | null,
-  ): unknown | undefined {
-    if (valueObj && "value" in valueObj) {
-      if (valueObj.value instanceof InkList) {
-        const listDefinition =
-          this._story.listDefinitions?.TryListGetDefinition(name, null)?.result;
-        if (listDefinition) {
-          const listValue: Record<string, unknown> = { $type: "list.def" };
-          for (const [key, itemValue] of listDefinition.items) {
-            const keyObj = JSON.parse(key) as {
-              originName: string;
-              itemName: string;
-            };
-            listValue[keyObj.itemName] = itemValue;
-          }
-          return listValue;
-        }
-        const listValue: Record<string, unknown> = { $type: "list.var" };
-        for (const [key, value] of valueObj.value.entries()) {
-          const keyObj = JSON.parse(key) as {
-            originName: string;
-            itemName: string;
-          };
-          listValue[keyObj.originName + "." + keyObj.itemName] = value;
-        }
-        return listValue;
-      }
-      return valueObj.value;
-    }
-    return undefined;
-  }
-
-  getVariableInfo(
-    name: string,
-    value: unknown,
-    presentationHint?: VariablePresentationHint,
-    scopePath?: string,
-  ): Variable {
-    let variablesReference = 0;
-    if (typeof value === "object" && value != null) {
-      variablesReference = this._nextObjectVariableRef;
-      this._objectVariableRefMap.set(variablesReference, value);
-      this._nextObjectVariableRef++;
-    }
-    const indexedVariables =
-      typeof value === "object" && value != null && Array.isArray(value)
-        ? value.length
-        : 0;
-    const namedVariables =
-      typeof value === "object" && value != null && !Array.isArray(value)
-        ? Object.keys(value).length
-        : 0;
-    const displayValue =
-      value === undefined
-        ? "undefined"
-        : value === null
-          ? "null"
-          : typeof value === "object"
-            ? Array.isArray(value)
-              ? `[${value.length}]`
-              : Object.keys(value).filter((k) => !k.startsWith("$")).length > 0
-                ? "$type" in value &&
-                  (value.$type === "list.def" || value.$type === "list.var")
-                  ? "(...)"
-                  : "{...}"
-                : "$type" in value &&
-                    (value.$type === "list.def" || value.$type === "list.var")
-                  ? "()"
-                  : "{}"
-            : JSON.stringify(value);
-    const displayType =
-      value === undefined
-        ? "undefined"
-        : value === null
-          ? "null"
-          : typeof value === "object"
-            ? Array.isArray(value)
-              ? `array`
-              : "$type" in value && typeof value.$type === "string"
-                ? value.$type === "list.def" || value.$type === "list.var"
-                  ? "list"
-                  : value.$type
-                : "object"
-            : typeof value;
-    return {
-      scopePath,
-      name,
-      value: displayValue,
-      type: displayType,
-      variablesReference,
-      indexedVariables,
-      namedVariables,
-      presentationHint,
-    };
-  }
-
-  clearVariableReferences() {
-    this._objectVariableRefMap.clear();
-    this._nextObjectVariableRef = 2000;
-  }
-
-  getThreads(): Thread[] {
-    const threads: Thread[] = [];
-    const callStack = this._story.state.callStack;
-    for (const thread of callStack._threads) {
-      const threadId = thread.threadIndex;
-      threads.push({
-        id: threadId,
-        name: thread.previousPointer.path?.toString() || "<unknown thread>",
-      });
-    }
-    return threads;
-  }
-
-  getStackTrace(
-    threadId: number,
-    startFrame: number = 0,
-    levels?: number,
-  ): { stackFrames: StackFrame[]; totalFrames: number } {
-    const stackFrames: StackFrame[] = [];
-    const callStack = this._story.state.callStack;
-    const threadIndex = threadId;
-    const thread = callStack.ThreadWithIndex(threadIndex);
-    if (thread) {
-      const frameCount =
-        levels != null ? startFrame + levels : thread.callstack.length;
-      for (let i = startFrame; i < frameCount; i++) {
-        const f = thread.callstack[i]!;
-        if (f) {
-          const pointerPath =
-            f.previousPointer.path?.toString() ??
-            f.previousPointer.container?.path?.toString();
-          if (pointerPath) {
-            const location =
-              pathLocation(this._program.pathLocations, pointerPath) ??
-              this._executingLocation;
-            const documentLocation = this.getDocumentLocation(location);
-            if (f.type == PushPopType.Function) {
-              stackFrames.unshift({
-                id: i,
-                name: pointerPath || "<unknown function>",
-                moduleId: "function",
-                presentationHint: "normal",
-                location: documentLocation,
-              });
-            } else {
-              stackFrames.unshift({
-                id: i,
-                name: pointerPath || "<unknown tunnel>",
-                moduleId: "tunnel",
-                presentationHint: "normal",
-                location: documentLocation,
-              });
-            }
-          }
-        }
-      }
-      return { stackFrames, totalFrames: thread.callstack.length };
-    }
-    return { stackFrames, totalFrames: 0 };
-  }
-
-  protected Error(
-    message: string,
-    type: ErrorType,
-    location: ScriptLocation | null = this._executingLocation,
-  ) {
-    if (type === ErrorType.Error) {
-      this._runtimeErrorsReported += 1;
-    }
-    if (this._replaying) {
-      this._routeErrors.push({
-        at: this._checkpoints.length,
-        error: { message, type, location: this.getDocumentLocation(location) },
-      });
-      return;
-    }
-    this.connection.emit(
-      GameEncounteredRuntimeErrorMessage.type.notification({
-        message,
-        type,
-        location: this.getDocumentLocation(location),
-        state: this._state,
-      }),
-    );
-  }
-
-  log(message: unknown, severity: "info" | "warning" | "error" = "info") {
-    this._context.system.log?.(message, severity);
+  supports(name: string): boolean {
+    return Boolean(this._modules[name]);
   }
 
   startDebugging() {
@@ -2863,479 +549,40 @@ export class Game<T extends M = {}> {
     this._context.system.debugging = false;
   }
 
-  /** Declare that what follows is a preview rather than a real run.
-   *
-   *  `preview()` runs last: the caller has to load a checkpoint and connect the
-   *  game first, and `connect()` restores every module — which is where the
-   *  audio module decides whether to resume whatever the route left playing. It
-   *  reads `context.system.previewing` to decide, so the mode has to be set
-   *  before the connect rather than at the end of `preview()`.
-   *
-   *  Do not call this on a game that is about to run for real: `Application`
-   *  reads the same flag to decide whether to skip building a renderer.
-   *
-   *  Pass the path the cursor resolved to whenever there is one: the asset
-   *  module reads it as the preview's anchor, to centre its prediction
-   *  window; without a path the flag is simply `true` and it does not. The
-   *  path a preview settled on afterwards is `previewedPath`. */
-  markPreviewing(previewPath?: string): void {
-    this._context.system.previewing = previewPath || true;
+  log(message: unknown, severity: "info" | "warning" | "error" = "info") {
+    this._context.system.log?.(message, severity);
   }
 
-  /** Run the story to the preview point's beat: from the loaded checkpoint
-   *  when the route to it succeeded, else from the start of the flow. */
-  protected runPreview(previewPath: string) {
-    if (this._simulation === "success") {
-      this.continue(true);
-      return;
-    }
-    // A failed route, or none: the same reason as the `start` fail branch.
-    // Modules are already connected and mounted here, so a full `reset`
-    // would clear the ui module's mounted layouts and `_events` and nothing
-    // would mount again. Only the story needs resetting, which the jump
-    // does, before jumping to the preview path — plus discarding any beats
-    // the abandoned run left queued (see the start-branch residue audit;
-    // idempotent between previews, where the queue is already drained).
-    this.module.interpreter.clearQueuedBeats();
-    this._startPath = previewPath;
-    this.jumpToPath(previewPath);
-    this.restoreReactiveTracking();
-    this.continue();
-  }
-
-  /** Whether a preview's beat is running with its flush held back, to be
-   *  displayed once the pictures it shows are resident. */
-  get holdingFlush(): boolean {
-    return this._holdingFlush;
-  }
-
-  /**
-   * Preview the beat at a point in the script: run the story to the beat's
-   * flush the way play does, hold back the coordinator that would display
-   * it, wait until the pictures the beat shows are resident, then display
-   * it, so its line and its portrait land together. What displays together
-   * is the story's decision as it runs (a conditional, a divert, a
-   * `[[hide]]`, a line of dialogue, a beat that spills into the next scene),
-   * so nothing read off the source can say it; the beat itself can. A beat
-   * with no picture to wait for displays at once, and so does one whose
-   * pictures are already resident; the wait is bounded by the restore
-   * timeout, after which the beat displays anyway. The layouts' bindings
-   * refresh when the beat displays, as they do in play, so nothing the beat
-   * changed shows before its line does.
-   *
-   * A run that stops short of its flush (at a breakpoint inside the beat,
-   * or as a runaway) displays nothing, as it does in play. A preview that
-   * starts while another is waiting takes over, whether or not its point
-   * resolves, and so does a load, a recompile, a reset, a start, a connect,
-   * a debug step, or the game's destruction: the earlier preview's wait
-   * ends at once and it displays nothing, its point previews again when
-   * asked, and its pin goes with the next beat's gate, right after that
-   * gate's request, so a picture still queued for the beat the cursor has
-   * left leaves the express lane once the beat it is on has asked for its
-   * own (a load already in flight finishes there) and the page's
-   * background queue stays paused between the two; when nothing waits (the
-   * next beat needs no gate, the take-over's point resolves to none, a
-   * debug step, whose beat displays at once) the pin goes at once and the
-   * queue resumes, and it goes when its own load settles or with the game
-   * in any case. A
-   * repeat of the point whose preview is waiting settles with it. The
-   * choices the last displayed beat presented leave before the wait, after
-   * the beat's pictures have been asked for, so none of them can be clicked
-   * while it waits and a run that stops short takes them away too; the
-   * page's connect clears every transient target, the choice slots among
-   * them, and forgets them for the game, so on the page's path the connect
-   * takes them and this clear is for a host that previews without a connect
-   * between (a route replay presents none). A handler that runs while the
-   * beat waits repaints the layouts from the story's state, which the beat
-   * has already changed, as it does in play when a handler runs while a
-   * beat's own gate waits. The execution report is what the run executed,
-   * taken when it stopped, so nothing a handler runs during the wait is in
-   * it. With `restore_timeout` at 0 the wait is unbounded: the beat
-   * displays when the page answers or the next update takes the preview
-   * over. Resolves to the path previewed; to null when the point resolves
-   * to none, or when the preview was taken over while it waited.
-   */
-  async preview(file: string, line: number): Promise<string | null> {
-    if (this._state === "running") {
-      // Don't preview while running
-      return null;
-    }
-    const previewPath = findClosestPath(
-      { file, line },
-      this._program.pathLocations,
-      this._scripts,
-      "last",
-    );
-    if (!previewPath) {
-      // A preview call takes over a waiting preview whether or not its
-      // point resolves; with no beat to gate, nothing waits, so an
-      // abandoned pin goes now.
-      this.cancelPreview();
-      this.module.assets.releaseAbandonedGates();
-      // A pure UI-only project (e.g. a `layout` with only reactive `{bindings}`)
-      // has no narrative path to preview: every path-located flow is a synthetic
-      // `__binding_*` evaluator, and those are excluded from preview candidates.
-      // Its layouts were still mounted at connect, but nothing reveals the
-      // layouts LAYER in this case — no content beat runs, so neither the
-      // per-beat Coordinator reveal nor the UI-only `continue()` fallback fires,
-      // and the layer stays at its mounted `opacity:0` (invisible). Reveal it
-      // here so previewing a UI-only screen actually shows it. Idempotent.
-      this.module.ui.reveal();
-      return null;
-    }
-    if (this._previewedPath === previewPath) {
-      return this._pendingPreview?.promise ?? previewPath;
-    }
-    this.cancelPreview();
-    this._previewFrom = { file, line };
-    this._previewPath = previewPath;
-    this._executingPath = "";
-    this._executingLocation = [-1, -1, -1, -1, -1];
-    this.endSimulation();
-    // A game that has never started is previewing from its first preview on,
-    // as one constructed to preview is from birth.
-    if (this._state === "initial") {
-      this._state = "previewing";
-    }
-    this._context.system.previewing = previewPath;
-    this._previewedPath = previewPath;
-    const generation = ++this._previewGeneration;
-    this._holdingFlush = true;
-    let held: { instructions: Instructions | null } | null = null;
-    try {
-      this.observeScene(previewPath);
-      this.runPreview(previewPath);
-    } finally {
-      this._holdingFlush = false;
-      held = this._held;
-      this._held = null;
-      this._coordinator = null;
-    }
-    // What the run executed, taken now: nothing the story runs during the
-    // wait (a handler) can join it.
-    const executed = this.executedParams();
-    // The gate for the beat's pictures: none for a run that stopped short
-    // or a beat with nothing to wait for, and the asset module lets an
-    // abandoned pin go either way.
-    const gate = this.module.assets.gatePreviewBeat(
-      held?.instructions ?? null,
-    );
-    // After the beat's pictures have been asked for, so that request is the
-    // first thing out; before the wait, so none of the choices can be
-    // clicked meanwhile; whether or not the run reached its flush.
-    this.clearChoices();
-    if (!held) {
-      this.finishPreview(previewPath, executed);
-      return previewPath;
-    }
-    if (!gate) {
-      this.displayHeld(held.instructions);
-      this.finishPreview(previewPath, executed);
-      return previewPath;
-    }
-    let cancel = () => {};
-    const cancelled = new Promise<void>((resolve) => {
-      cancel = resolve;
-    });
-    const waiting = this.displayWhenResident(
-      previewPath,
-      generation,
-      held.instructions,
-      executed,
-      gate,
-      cancelled,
-    );
-    this._pendingPreview = {
-      path: previewPath,
-      generation,
-      promise: waiting,
-      abandon: gate.abandon,
-      cancel,
-    };
-    return waiting;
-  }
-
-  /** Display a held beat once its pictures are resident, unless something
-   *  took the preview over while it waited, which ends the wait at once;
-   *  the pending record and the gate go however the wait ends. */
-  protected async displayWhenResident(
-    previewPath: string,
-    generation: number,
-    instructions: Instructions | null,
-    executed: GameExecutedParams,
-    gate: { settled: Promise<unknown>; release: () => void },
-    cancelled: Promise<void>,
-  ): Promise<string | null> {
-    try {
-      await Promise.race([gate.settled, cancelled]);
-      if (generation !== this._previewGeneration || this._destroyed) {
-        return null;
-      }
-      this.displayHeld(instructions);
-    } finally {
-      this.forgetPendingPreview(generation);
-      gate.release();
-    }
-    this.finishPreview(previewPath, executed);
-    return previewPath;
-  }
-
-  /** Drop the pending record of the preview of `generation`, if it is
-   *  still the pending one (a take-over may have replaced it). */
-  protected forgetPendingPreview(generation: number): void {
-    if (this._pendingPreview?.generation === generation) {
-      this._pendingPreview = null;
-    }
-  }
-
-  /** Report a preview once it has displayed what it displays: the run's
-   *  execution as taken when the run stopped, sent after the display as
-   *  `continue` sends it in play; then the modules' notice and the page's. */
-  protected finishPreview(
-    previewPath: string,
-    executed: GameExecutedParams,
-  ): void {
-    this.notifyExecuted(executed);
-    for (const k of this._moduleNames) {
-      this._modules[k]?.onPreview();
-    }
-    this._coordinator = null;
-    this.notifyPreviewed(previewPath);
-  }
-
-  /** Take over from a preview. A waiting one ends its wait now and displays
-   *  nothing, and its gate is abandoned: the asset module lets the pin go
-   *  with the next beat's gate, at once when the caller issues none, when
-   *  the load settles, or with the game, whichever is first, since a
-   *  release before the next gate's request would let the page's
-   *  background queue start loads beside the picture the next beat waits
-   *  on. The point last previewed is forgotten either way, since what the
-   *  caller is about to do replaces the state that preview showed. */
-  protected cancelPreview(): void {
-    this._previewGeneration += 1;
-    this._previewedPath = undefined;
-    const pending = this._pendingPreview;
-    if (pending) {
-      this._pendingPreview = null;
-      pending.abandon();
-      pending.cancel();
-    }
-  }
-
-  /** Display a beat whose flush was held, doing what the flush would have
-   *  done in `stepWithinBudget`: the coordinator, the interaction notice,
-   *  the checkpoint, and the reveal of a run that displayed nothing. */
-  protected displayHeld(instructions: Instructions | null) {
-    this._coordinator = null;
-    if (instructions) {
-      this._coordinator = new Coordinator(this, instructions);
-      this.noteShownChoices(instructions);
-      if (
-        !this._coordinator.shouldContinue() &&
-        (!instructions.load || (instructions.choices?.length ?? 0) > 0)
-      ) {
-        this.notifyAwaitingInteraction();
-      }
-    }
-    this.checkpoint();
-    if (!this._coordinator) {
-      this.module.ui.reveal();
-    }
-  }
-
-  getLastExecutedDocumentLocation() {
-    const lastExecutedPath = this._runtimeState.pathsExecutedThisFrame
-      .toArray()
-      .findLast((path) => hasPathLocation(this._program.pathLocations, path));
-    if (lastExecutedPath) {
-      return this.getPathDocumentLocation(lastExecutedPath);
-    }
-    return null;
-  }
-
-  getPathDocumentLocation(path: string) {
-    const location = pathLocation(this._program.pathLocations, path);
-    if (location) {
-      return Game.documentLocation(this._program, this._scripts, location);
-    }
-    return null;
-  }
-
-  getDocumentLocation(location: ScriptLocation | null | undefined) {
-    return Game.documentLocation(this._program, this._scripts, location);
-  }
-
-  /** The uri a location's script index names, as `documentLocation` gives it. */
-  protected scriptUri(scriptIndex: number | undefined) {
-    return scriptIndex != null
-      ? (this._scripts[scriptIndex] ?? this._program.uri)
-      : this._program.uri;
-  }
-
-  static pathToDocumentLocation(program: SparkProgram, path: string) {
-    const scripts = Object.keys(program?.scripts ?? {});
-    const location =
-      pathLocation(program.pathLocations, path) ||
-      program.knotLocations?.[path] ||
-      program.stitchLocations?.[path] ||
-      program.functionLocations?.[path] ||
-      program.sceneLocations?.[path] ||
-      program.branchLocations?.[path];
-    if (location) {
-      return Game.documentLocation(program, scripts, location);
-    }
-    return null;
-  }
-
-  static documentLocation(
-    program: SparkProgram,
-    scripts: string[],
-    location: ScriptLocation | null | undefined,
-  ): DocumentLocation {
-    const [scriptIndex, startLine, startColumn, endLine, endColumn] =
-      location || [];
-    const uri =
-      scriptIndex != null ? (scripts[scriptIndex] ?? program.uri) : program.uri;
-    return {
-      uri,
-      range: {
-        start: {
-          line: startLine ?? 0,
-          character: startColumn ?? 0,
-        },
-        end: {
-          line: endLine ?? 0,
-          character: endColumn ?? 0,
-        },
-      },
-    };
-  }
-
-  static getActualBreakpoints(
-    pathLocations: PathLocationTable | undefined,
-    breakpoints: { file: string; line: number }[],
-    scripts: string[],
+  protected Error(
+    message: string,
+    type: ErrorType,
+    location?: ScriptLocation | null,
   ) {
-    const actualBreakpoints: Breakpoint[] = [];
-    for (const breakpoint of breakpoints) {
-      const [, closestInstruction] =
-        findClosestPathLocation(breakpoint, pathLocations, scripts) || [];
-      if (closestInstruction) {
-        const [_, closestStartLine] = closestInstruction;
-        const validBreakpoint = {
-          verified: true,
-          location: {
-            uri: breakpoint.file,
-            range: {
-              start: {
-                line: closestStartLine,
-                character: 0,
-              },
-              end: {
-                line: closestStartLine,
-                character: 0,
-              },
-            },
-          },
-        };
-        actualBreakpoints.push(validBreakpoint);
-      } else {
-        const invalidBreakpoint: Breakpoint = {
-          verified: false,
-          reason: "failed",
-          message: "No instruction found at the breakpoint",
-        };
-        actualBreakpoints.push(invalidBreakpoint);
-      }
-    }
-    return actualBreakpoints;
+    this._reporter.error(message, type, location);
   }
 
-  static getActualFunctionBreakpoints(
-    functionLocations: Record<string, ScriptLocation> | undefined,
-    breakpoints: { name: string }[],
-    scripts: string[],
-  ) {
-    const actualBreakpoints: Breakpoint[] = [];
-    for (const breakpoint of breakpoints) {
-      const name = breakpoint.name;
-      const functionLocation = functionLocations?.[name];
-      if (functionLocation) {
-        const [scriptIndex, line] = functionLocation;
-        const validBreakpoint = {
-          verified: true,
-          location: {
-            uri: scripts[scriptIndex]!,
-            range: {
-              start: {
-                line: line,
-                character: 0,
-              },
-              end: {
-                line: line,
-                character: 0,
-              },
-            },
-          },
-        };
-        actualBreakpoints.push(validBreakpoint);
-      } else {
-        const invalidBreakpoint: Breakpoint = {
-          verified: false,
-          reason: "failed",
-          message: "No instruction found at the breakpoint",
-        };
-        actualBreakpoints.push(invalidBreakpoint);
-      }
-    }
-    return actualBreakpoints;
+  warn(message: string, location?: ScriptLocation) {
+    this.Error(message, ErrorType.Warning, location);
   }
 
-  static getActualDataBreakpoints(
-    dataLocations: Record<string, ScriptLocation> | undefined,
-    breakpoints: { dataId: string }[],
-    scripts: string[],
-  ) {
-    const actualBreakpoints: Breakpoint[] = [];
-    for (const breakpoint of breakpoints) {
-      const dataId = breakpoint.dataId;
-      const dataLocation = dataLocations?.[dataId];
-      if (dataLocation) {
-        const [scriptIndex, line] = dataLocation;
-        const validBreakpoint = {
-          verified: true,
-          location: {
-            uri: scripts[scriptIndex]!,
-            range: {
-              start: {
-                line: line,
-                character: 0,
-              },
-              end: {
-                line: line,
-                character: 0,
-              },
-            },
-          },
-        };
-        actualBreakpoints.push(validBreakpoint);
-      } else {
-        const invalidBreakpoint: Breakpoint = {
-          verified: false,
-          reason: "failed",
-          message: "No variable found at the breakpoint",
-        };
-        actualBreakpoints.push(invalidBreakpoint);
-      }
-    }
-    return actualBreakpoints;
+  get shownEnding(): GameEnding | null {
+    const previewed = this._state === "running" ? null : this.previewEnding;
+    return this.ending ?? previewed;
   }
 
-  getClosestPath(file: string, line: number) {
-    return findClosestPath(
-      { file, line },
-      this._program.pathLocations,
-      this._scripts,
-    );
+  checkpoint(): void {
+    this.checkpoints.capture();
+    this._planner.noteCheckpoint();
+  }
+
+  updateCheckpointState(module: object): void {
+    const name = this._moduleNames.find((k) => this._modules[k] === module);
+    if (name && this.checkpoints.length > 0) {
+      this.checkpoints.replaceModuleState(
+        this.checkpoints.length - 1,
+        name,
+        this._modules[name]!.state,
+      );
+    }
   }
 }

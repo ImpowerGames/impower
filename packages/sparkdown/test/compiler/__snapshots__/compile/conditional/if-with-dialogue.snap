@@ -1,0 +1,165 @@
+{
+  "content": [
+    {
+      "type": "Knot",
+      "name": "start",
+      "args": [],
+      "isFunction": false
+    }
+  ]
+}
+
+{
+  "content": [
+    {
+      "type": "Weave",
+      "content": [
+        {
+          "type": "Conditional",
+          "init": null,
+          "branches": [
+            {
+              "type": "ConditionalSingleBranch",
+              "isElse": false,
+              "cond": {
+                "type": "UnaryExpression",
+                "op": "TRUTHY",
+                "operand": {
+                  "type": "VariableReference",
+                  "path": [
+                    "happy"
+                  ]
+                }
+              },
+              "body": [
+                {
+                  "type": "Weave",
+                  "content": [
+                    {
+                      "type": "Wrap"
+                    },
+                    {
+                      "type": "FunctionCall",
+                      "name": "display",
+                      "args": [
+                        {
+                          "type": "ObjectExpression",
+                          "entries": [
+                            {
+                              "key": "target",
+                              "value": {
+                                "type": "StringExpression",
+                                "content": [
+                                  "dialogue"
+                                ]
+                              }
+                            },
+                            {
+                              "key": "cue",
+                              "value": {
+                                "type": "ObjectExpression",
+                                "entries": [
+                                  {
+                                    "key": "name",
+                                    "value": {
+                                      "type": "PartsExpression",
+                                      "content": [
+                                        "N"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "key": "text",
+                              "value": {
+                                "type": "PartsExpression",
+                                "content": [
+                                  "I trust you."
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Wrap"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "ConditionalSingleBranch",
+              "isElse": true,
+              "cond": null,
+              "body": [
+                {
+                  "type": "Weave",
+                  "content": [
+                    {
+                      "type": "Wrap"
+                    },
+                    {
+                      "type": "FunctionCall",
+                      "name": "display",
+                      "args": [
+                        {
+                          "type": "ObjectExpression",
+                          "entries": [
+                            {
+                              "key": "target",
+                              "value": {
+                                "type": "StringExpression",
+                                "content": [
+                                  "dialogue"
+                                ]
+                              }
+                            },
+                            {
+                              "key": "cue",
+                              "value": {
+                                "type": "ObjectExpression",
+                                "entries": [
+                                  {
+                                    "key": "name",
+                                    "value": {
+                                      "type": "PartsExpression",
+                                      "content": [
+                                        "N"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "key": "text",
+                              "value": {
+                                "type": "PartsExpression",
+                                "content": [
+                                  "Stay a while."
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Wrap"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+{}

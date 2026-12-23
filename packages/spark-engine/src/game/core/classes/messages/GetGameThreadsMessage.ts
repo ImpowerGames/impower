@@ -8,10 +8,10 @@ export type GetGameThreadsMethod = typeof GetGameThreadsMessage.method;
 export interface GetGameThreadsParams {}
 
 export interface GetGameThreadsResult {
-  /**
-   * All threads.
-   */
   threads: Thread[];
+  stopped?: boolean;
+  run?: number | null;
+  canRollBack?: boolean;
 }
 
 export class GetGameThreadsMessage {

@@ -1,14 +1,22 @@
 import * as vscode from "vscode";
 import { SparkdownPreviewGamePanelManager } from "../managers/SparkdownPreviewGamePanelManager";
 import { SparkdownPreviewGamePanelSerializer } from "../managers/SparkdownPreviewGamePanelSerializer";
+import { SparkdownRoutePinsManager } from "../managers/SparkdownRoutePinsManager";
+import { SparkdownStartingValuesManager } from "../managers/SparkdownStartingValuesManager";
+import { acceptsCompletion } from "./activateCompletionPreview";
+import { definitionEditCommands } from "./definitionEditCommands";
 import { getActiveSparkdownDocument } from "./getActiveSparkdownDocument";
 import { getEditor } from "./getEditor";
 import { getSparkdownPreviewConfig } from "./getSparkdownPreviewConfig";
+import { REPLAY_BEAT_COMMAND } from "./previewBeatPlayback";
+import { isAuthorSelectionChange } from "./authorSelection";
+import { setPreviewStartingMode } from "./previewStartingMode";
+
+const initializeEditCommand = Symbol();
 
 export const activatePreviewGamePanel = async (
   context: vscode.ExtensionContext,
 ) => {
-  // Register game preview command
   context.subscriptions.push(
     vscode.commands.registerCommand("sparkdown.previewGame", () => {
       const uri = getActiveSparkdownDocument();
@@ -19,22 +27,59 @@ export const activatePreviewGamePanel = async (
       );
     }),
   );
-  // Notify game preview whenever game configuration is changed
+  for (const { command, type } of definitionEditCommands) {
+    context.subscriptions.push(
+      vscode.commands.registerCommand(command, (argument?: unknown) => {
+        if (argument === initializeEditCommand) return;
+        const uri = getActiveSparkdownDocument();
+        const editor = uri ? getEditor(uri) : undefined;
+        if (!editor || !uri) return;
+        return SparkdownPreviewGamePanelManager.instance.showPanel(context, editor.document, {
+          type,
+          uri: editor.document.uri.toString(),
+          line: editor.selection.active.line,
+          sourceVersion: editor.document.version,
+        });
+      }),
+    );
+  }
+  for (const { command } of definitionEditCommands) {
+    // workaround(vscode): the first executeCommand of a contributed command awaits its activation event before the handler runs, so the editor selection can change in between (observed in 1.148.0, https://github.com/microsoft/vscode/blob/1.148.0/src/vs/workbench/services/commands/common/commandService.ts).
+    void vscode.commands.executeCommand(command, initializeEditCommand);
+  }
+  context.subscriptions.push(
+    vscode.commands.registerCommand("sparkdown.game.playAsVisualNovel", () =>
+      setPreviewStartingMode("visualNovel"),
+    ),
+    vscode.commands.registerCommand(
+      "sparkdown.game.playAsInteractiveFiction",
+      () => setPreviewStartingMode("interactiveFiction"),
+    ),
+    vscode.commands.registerCommand(REPLAY_BEAT_COMMAND, () =>
+      SparkdownPreviewGamePanelManager.instance.replayBeat(),
+    ),
+  );
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((change) => {
       if (change.affectsConfiguration("sparkdown")) {
         SparkdownPreviewGamePanelManager.instance.notifyConfiguredWorkspace();
+      } else if (change.affectsConfiguration("workbench.reduceMotion")) {
+        SparkdownPreviewGamePanelManager.instance.notifyChangedMotion();
       }
+    }),
+  );
+  context.subscriptions.push(
+    vscode.window.onDidChangeActiveColorTheme(() => {
+      SparkdownPreviewGamePanelManager.instance.notifyChangedColorTheme();
     }),
   );
   context.subscriptions.push(
     vscode.window.onDidChangeActiveTextEditor((editor) => {
       if (editor?.document.languageId === "sparkdown") {
-        // We have to delay this slightly so that visibleRanges has time to be correctly updated
         setTimeout(() => {
-          SparkdownPreviewGamePanelManager.instance.notifyChangedActiveEditor(
-            editor,
-          );
+          if (vscode.window.activeTextEditor === editor) {
+            SparkdownPreviewGamePanelManager.instance.notifyChangedActiveEditor(editor);
+          }
         }, 10);
       }
     }),
@@ -58,10 +103,12 @@ export const activatePreviewGamePanel = async (
       SparkdownPreviewGamePanelManager.instance.notifyChangedTextDocument(
         change.document,
         change.contentChanges,
+        acceptsCompletion(change),
       );
+      SparkdownRoutePinsManager.instance.moveThroughEdit(change);
+      SparkdownStartingValuesManager.instance.moveThroughEdit(change);
     }),
   );
-  // Notify game preview whenever text editor selection (i.e. cursor position) changed
   context.subscriptions.push(
     vscode.window.onDidChangeTextEditorSelection((change) => {
       const editor = change.textEditor;
@@ -74,15 +121,15 @@ export const activatePreviewGamePanel = async (
             SparkdownPreviewGamePanelManager.instance.notifySelectedEditor(
               document,
               range,
-              change.kind === vscode.TextEditorSelectionChangeKind.Mouse ||
-                change.kind === vscode.TextEditorSelectionChangeKind.Keyboard,
+              isAuthorSelectionChange(change),
+
+              editor,
             );
           }
         }
       }
     }),
   );
-  // Notify game preview whenever text editor is scrolled
   context.subscriptions.push(
     vscode.window.onDidChangeTextEditorVisibleRanges((change) => {
       const document = change.textEditor.document;

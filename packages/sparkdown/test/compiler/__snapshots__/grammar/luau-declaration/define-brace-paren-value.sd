@@ -1,0 +1,7 @@
+define config.card {
+  (end) = 1
+  (else) { a = 1 }
+  values {
+    (1 + 2) * 3
+  }
+}

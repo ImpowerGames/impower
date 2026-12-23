@@ -1,0 +1,9 @@
+scene start
+  -> main
+end
+scene main
+  label x
+  done
+
+end
+function _f(x) end

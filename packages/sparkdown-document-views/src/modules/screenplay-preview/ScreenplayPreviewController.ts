@@ -1,3 +1,4 @@
+import { setLoadingBarActive } from "@impower/impower-ui/loading-bar";
 import { syntaxParserRunning } from "@codemirror/language";
 import { EditorSelection, Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -54,6 +55,11 @@ import {
   DidExpandPreviewPaneParams,
 } from "@impower/spark-editor-protocol/src/protocols/window/DidExpandPreviewPaneMessage";
 import {
+  DidChangeConfigurationMessage,
+  DidChangeConfigurationMethod,
+  DidChangeConfigurationParams,
+} from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeConfigurationMessage";
+import {
   Range,
   TextDocumentIdentifier,
   TextDocumentItem,
@@ -65,7 +71,13 @@ import { getScrollClientHeight } from "../../utils/getScrollClientHeight.js";
 import { getScrollTop } from "../../utils/getScrollTop.js";
 import { getVisibleRange } from "../../utils/getVisibleRange.js";
 import { scrollY } from "../../utils/scrollY";
+import type { ScreenplayConfig } from "../../../../sparkdown-screenplay/src/types/ScreenplayConfig";
 import createEditorView from "./utils/createEditorView";
+import {
+  setScreenplayConfig,
+  setScreenplayPicks,
+  setScreenplayScenesBefore,
+} from "./utils/screenplaySettings";
 
 const CONTENT_PADDING_TOP = 68;
 
@@ -76,6 +88,11 @@ export interface ScreenplayPreviewRefs {
 
 export interface ScreenplayPreviewOptions {
   scrollMargin?: string;
+  config?: ScreenplayConfig;
+  syncScroll?: boolean;
+  playing?: boolean;
+  picks?: Record<string, readonly number[]>;
+  scenesBefore?: Record<string, number>;
 }
 
 export class ScreenplayPreviewController {
@@ -106,7 +123,6 @@ export class ScreenplayPreviewController {
     right?: number;
   } = { top: 0, bottom: 0, left: 0, right: 0 };
   protected _scrollTarget?: Range;
-  // Owns every protocol-bus subscription; `dispose()` detaches them all.
   protected _protocols = new ProtocolObserver();
 
   constructor(
@@ -136,6 +152,49 @@ export class ScreenplayPreviewController {
     );
   }
 
+  setConfig(config: ScreenplayConfig | undefined): void {
+    this.options.config = config;
+    this._view?.dispatch({ effects: setScreenplayConfig.of(config) });
+  }
+
+  setPicks(
+    picks: Record<string, readonly number[]> | undefined,
+  ): void {
+    this.options.picks = picks;
+    this._view?.dispatch({
+      effects: setScreenplayPicks.of(this.picksFor()),
+    });
+  }
+
+  setScenesBefore(scenesBefore: Record<string, number> | undefined): void {
+    this.options.scenesBefore = scenesBefore;
+    this._view?.dispatch({
+      effects: setScreenplayScenesBefore.of(this.scenesBeforeFor()),
+    });
+  }
+
+  setSyncScroll(syncScroll: boolean): void {
+    this.options.syncScroll = syncScroll;
+  }
+
+  setPlaying(playing: boolean): void {
+    this.options.playing = playing;
+  }
+
+  protected scenesBeforeFor(): number {
+    const uri = this._textDocument?.uri;
+    return (uri && this.options.scenesBefore?.[uri]) || 0;
+  }
+
+  protected picksFor(): readonly number[] {
+    const uri = this._textDocument?.uri;
+    return (uri && this.options.picks?.[uri]) || [];
+  }
+
+  protected get syncScroll(): boolean {
+    return this.options.syncScroll !== false;
+  }
+
   dispose(): void {
     this.host.removeEventListener(
       "touchstart",
@@ -150,20 +209,16 @@ export class ScreenplayPreviewController {
       this.handlePointerLeaveScroller,
     );
     this._protocols.dispose();
+    this.onIdle.cancel();
     const view = this._view;
     if (view) {
       this.unbindView(view);
     }
   }
 
-  // Wire every protocol message to its handler through the ProtocolObserver:
-  // `onNotification` for notifications, `onRequest` for requests (the handler's
-  // return type is the message's Response, so a forgotten `return` is a compile
-  // error). Replies dispatch on `this.host`.
   protected registerProtocolHandlers(): void {
     const p = this._protocols;
 
-    // Handled without a reply.
     p.onNotification(DidChangeTextDocumentMessage.type, (m) =>
       this.handleDidChangeTextDocument(m),
     );
@@ -182,8 +237,10 @@ export class ScreenplayPreviewController {
     p.onNotification(SelectedEditorMessage.type, (m) =>
       this.handleSelectedEditor(m),
     );
+    p.onNotification(DidChangeConfigurationMessage.type, (m) =>
+      this.handleDidChangeConfiguration(m),
+    );
 
-    // Requests (handler must return the message's Response; replied on host).
     p.onRequest(
       LoadPreviewMessage.type,
       (m) => this.handleLoadPreview(m),
@@ -275,34 +332,47 @@ export class ScreenplayPreviewController {
           contentChanges,
         );
         for (const change of changes) {
-          // Apply each change individually — positions are relative to the
-          // previous change, not the start document.
           view.dispatch({ changes: [change] });
         }
       }
     }
   };
 
+  protected handleDidChangeConfiguration = (
+    message: NotificationMessage<
+      DidChangeConfigurationMethod,
+      DidChangeConfigurationParams
+    >,
+  ) => {
+    const printSettings = Object.entries(message.params.settings ?? {}).filter(
+      ([key]) => key.startsWith("screenplay_print_"),
+    );
+    const current: Record<string, unknown> = { ...this.options.config };
+    if (printSettings.some(([key, value]) => current[key] !== value)) {
+      this.setConfig({ ...current, ...Object.fromEntries(printSettings) });
+    }
+  };
+
   protected handleScrolledEditor = (
     message: NotificationMessage<ScrolledEditorMethod, ScrolledEditorParams>,
   ) => {
-    if (this._loaded) {
-      this._userInitiatedScroll = false;
-      const params = message.params;
-      const textDocument = params.textDocument;
-      const range = params.visibleRange;
-      const target = params.target;
-      if (textDocument.uri === this._textDocument?.uri) {
-        // Always cache the editor's visible range so handleDidExpandPreviewPane
-        // can restore it when the preview is revealed on mobile toggle. When
-        // the preview pane is currently hidden (display:none), the immediate
-        // scrollToRange below has no visual effect — without the cache, the
-        // range would be lost and the reveal would land at scrollTop=0.
-        this.cacheVisibleRange(range);
-        if (target === "element") {
-          this.scrollToRange(range);
-        }
+    const params = message.params;
+    const textDocument = params.textDocument;
+    const range = params.visibleRange;
+    const target = params.target;
+    if (!this.syncScroll || textDocument.uri !== this._textDocument?.uri) {
+      return;
+    }
+    if (!this._loaded) {
+      if (target === "element") {
+        this._initialVisibleRange = range;
       }
+      return;
+    }
+    this._userInitiatedScroll = false;
+    this.cacheVisibleRange(range);
+    if (target === "element") {
+      this.scrollToRange(range);
     }
   };
 
@@ -313,10 +383,15 @@ export class ScreenplayPreviewController {
     const textDocument = params.textDocument;
     const selectedRange = params.selectedRange;
     const docChanged = params.docChanged;
-    const userEvent = params.userEvent;
     if (textDocument.uri === this._textDocument?.uri) {
-      if (!docChanged && userEvent) {
-        this.selectRange(selectedRange, false);
+      if (!docChanged) {
+        if (!this._loaded) {
+          this._initialSelectedRange = selectedRange;
+        }
+        this.selectRange(
+          selectedRange,
+          this.options.playing ? "nearest" : false,
+        );
       }
     }
   };
@@ -329,12 +404,10 @@ export class ScreenplayPreviewController {
     preserveEditor: boolean | undefined,
   ) {
     if (preserveEditor && this._view) {
-      // Loading a new text document but the editor is preserved (used when
-      // renaming a file).
       this._textDocument = textDocument;
     } else {
       this.refs.preview.style.visibility = "hidden";
-      this.refs.loading.style.opacity = "1";
+      setLoadingBarActive(this.refs.loading, true);
       if (this._view) {
         this.unbindView(this._view);
         this._view.destroy();
@@ -353,6 +426,9 @@ export class ScreenplayPreviewController {
           visibleRange && typeof visibleRange !== "string"
             ? (visibleRange?.start.line ?? 0) + 1
             : undefined,
+        config: this.options.config,
+        picks: this.picksFor(),
+        scenesBefore: this.scenesBeforeFor(),
         onUpdate: (u) => {
           if (!syntaxParserRunning(u.view)) {
             this.onIdle();
@@ -476,8 +552,7 @@ export class ScreenplayPreviewController {
         this.selectRange(initialSelectedRange, scrollStrategy ?? false);
       }
       if (this._textDocument && this._loadingRequest != null) {
-        // Fade in once formatting is applied and height is stable.
-        this.refs.loading.style.opacity = "0";
+        setLoadingBarActive(this.refs.loading, false);
         this.refs.preview.style.visibility = "visible";
         this.refs.preview.style.opacity = "1";
         this._loadingRequest = undefined;
@@ -523,7 +598,7 @@ export class ScreenplayPreviewController {
         visibleRange.end.line !== this._visibleRange?.end?.line
       ) {
         if (this._textDocument) {
-          if (this._userInitiatedScroll) {
+          if (this._userInitiatedScroll && this.syncScroll) {
             this.cacheVisibleRange(visibleRange);
             this._scrollTarget = undefined;
             sendProtocolMessage(

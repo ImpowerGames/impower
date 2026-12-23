@@ -1,0 +1,4 @@
+scene start
+  N: Onward.
+  -> next_scene
+end

@@ -1,24 +1,48 @@
-/* Custom-element host box — only present when this component is consumed
-   via its <sparkdown-screenplay-preview> custom-element wrapper (e.g.
-   vscode-sparkdown). When rendered directly as a Preact component (e.g.
-   impower-dev), the `.sparkdown-screenplay-preview-root` element below is
-   the box instead, so every other rule is keyed on that class. */
 sparkdown-screenplay-preview {
   display: flex;
   flex: 1;
   flex-direction: column;
-  pointer-events: auto;
+}
+
+.sparkdown-screenplay-preview-root,
+.sparkdown-screenplay-paper {
+  --sp-paper: #ebeae8;
+  --sp-ink: #333;
+  --sp-muted: #666;
+  --sp-accent: #9c4519;
+  --sp-lit: #0000000d;
+  --sp-texture: none;
+}
+
+.sparkdown-screenplay-preview-root[data-paper="theme"],
+.sparkdown-screenplay-paper[data-paper="theme"] {
+  --sp-paper: var(--paper);
+  --sp-ink: var(--ink);
+  --sp-muted: var(--muted);
+  --sp-accent: var(--accent);
+  --sp-lit: var(--tint);
+}
+
+.sparkdown-screenplay-preview-root[data-texture],
+.sparkdown-screenplay-paper[data-texture] {
+  --sp-texture: var(--screenplay-preview-texture, none);
+}
+
+.sparkdown-screenplay-paper {
+  background-color: var(--sp-paper);
+  background-image: var(--sp-texture);
+  background-repeat: repeat;
 }
 
 .sparkdown-screenplay-preview-root {
+  container-type: inline-size;
   display: flex;
   flex: 1;
   flex-direction: column;
-  pointer-events: auto;
 }
 
 .sparkdown-screenplay-preview-root * {
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 .sparkdown-screenplay-preview-root > .preview-pane {
@@ -27,5 +51,4 @@ sparkdown-screenplay-preview {
   flex-direction: column;
   opacity: 0;
   transition: opacity 0.25s;
-  pointer-events: auto;
 }

@@ -1,0 +1,39 @@
+text.source.sparkdown [0..57]
+ ├─ meta.function.luau [0..20]
+ │   ├─ keyword.control.define.luau [0..6]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
+ │   ├─ entity.name.type.define.kind.luau [7..16]: "companion"
+ │   ├─ meta.template.expression.accessor.sd [16..17]: "."
+ │   ├─ entity.name.type.define.luau [17..18]: "O"
+ │   ├─ punctuation.whitespace.extra.sd [18..19]: " "
+ │   └─ meta.embedded.block.luau [19..20]
+ │       └─ punctuation.definition.template-expression.begin.sd [19..20]: "{"
+ ├─ Newline [20..21]: "\n"
+ ├─ meta.function.luau [21..38]
+ │   └─ meta.embedded.block.luau [21..38]
+ │       ├─ punctuation.whitespace.optional.sd [21..23]: "  "
+ │       ├─ variable.other.readwrite.luau [23..27]: "name"
+ │       ├─ punctuation.whitespace.optional.sd [27..28]: " "
+ │       ├─ keyword.operator.assignment.luau [28..29]: "="
+ │       ├─ punctuation.whitespace.optional.sd [29..30]: " "
+ │       ├─ string.quoted.double.luau [30..37]
+ │       │   ├─ punctuation.definition.string.double.begin.sd [30..31]: "\""
+ │       │   ├─ markup.raw.text.sd [31..36]: "Orion"
+ │       │   └─ punctuation.definition.string.double.end.sd [36..37]: "\""
+ │       └─ keyword.operator.comma.luau [37..38]: ","
+ ├─ Newline [38..39]: "\n"
+ ├─ meta.function.luau [39..55]
+ │   └─ meta.embedded.block.luau [39..55]
+ │       ├─ punctuation.whitespace.optional.sd [39..41]: "  "
+ │       ├─ variable.other.readwrite.luau [41..46]: "color"
+ │       ├─ punctuation.whitespace.optional.sd [46..47]: " "
+ │       ├─ keyword.operator.assignment.luau [47..48]: "="
+ │       ├─ punctuation.whitespace.optional.sd [48..49]: " "
+ │       └─ string.quoted.double.luau [49..55]
+ │           ├─ punctuation.definition.string.double.begin.sd [49..50]: "\""
+ │           ├─ markup.raw.text.sd [50..54]: "teal"
+ │           └─ punctuation.definition.string.double.end.sd [54..55]: "\""
+ ├─ Newline [55..56]: "\n"
+ └─ meta.function.luau [56..57]
+     └─ meta.embedded.block.luau [56..57]
+         └─ punctuation.definition.template-expression.end.sd [56..57]: "}"

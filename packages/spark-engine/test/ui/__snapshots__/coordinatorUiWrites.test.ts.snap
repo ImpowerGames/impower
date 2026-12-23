@@ -1,0 +1,2308 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story, composed into one page beat: an image cue with narration, dialogue revealed mid-type, a choice menu and a pick 1`] = `
+[
+  [
+    "beat",
+    0,
+  ],
+  [
+    "ui.beginCompose",
+    "beat",
+    2,
+  ],
+  [
+    "ui.text.change",
+    "line clear",
+    [
+      "backdrop",
+      "speakername",
+      "speakerparen",
+      "dialogue",
+      "continuemark",
+      "choice 0",
+      "choice 1",
+      "choice 2",
+      "title",
+      "heading",
+      "transitional",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+  ],
+  [
+    "ui.text.change",
+    "line replace",
+    [
+      "action",
+    ],
+  ],
+  [
+    "ui.image.clearMarked",
+    [
+      "speakername",
+      "speakerparen",
+      "dialogue",
+      "action",
+      "continuemark",
+      "choice 0",
+      "choice 1",
+      "choice 2",
+      "title",
+      "heading",
+      "transitional",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+    true,
+  ],
+  [
+    "ui.image.restoreCleared",
+    {
+      "extended": "[undefined]",
+      "image": {
+        "backdrop": [
+          {
+            "assets": [
+              "BG",
+            ],
+            "control": "show",
+            "startsWithLine": true,
+          },
+        ],
+      },
+    },
+  ],
+  [
+    "ui.reveal",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "initial",
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "action",
+    [
+      {
+        "control": "show",
+        "text": "T",
+      },
+      {
+        "after": 0.025,
+        "control": "show",
+        "text": "h",
+      },
+      {
+        "after": 0.05,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.07500000000000001,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.1,
+        "control": "show",
+        "text": "h",
+      },
+      {
+        "after": 0.125,
+        "control": "show",
+        "text": "a",
+      },
+      {
+        "after": 0.15,
+        "control": "show",
+        "text": "l",
+      },
+      {
+        "after": 0.175,
+        "control": "show",
+        "text": "l",
+      },
+      {
+        "after": 0.19999999999999998,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.22499999999999998,
+        "control": "show",
+        "text": "i",
+      },
+      {
+        "after": 0.24999999999999997,
+        "control": "show",
+        "text": "s",
+      },
+      {
+        "after": 0.27499999999999997,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.3,
+        "control": "show",
+        "text": "q",
+      },
+      {
+        "after": 0.325,
+        "control": "show",
+        "text": "u",
+      },
+      {
+        "after": 0.35000000000000003,
+        "control": "show",
+        "text": "i",
+      },
+      {
+        "after": 0.37500000000000006,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.4000000000000001,
+        "control": "show",
+        "text": "t",
+      },
+      {
+        "after": 0.4250000000000001,
+        "control": "show",
+        "text": ".",
+      },
+    ],
+    false,
+    20,
+    0,
+  ],
+  [
+    "ui.image.write",
+    "backdrop",
+    [
+      {
+        "assets": [
+          "BG",
+        ],
+        "control": "show",
+        "startsWithLine": true,
+      },
+    ],
+    "[undefined]",
+    20,
+    "[undefined]",
+  ],
+  [
+    "ui.refreshLayouts",
+  ],
+  [
+    "ui.endCompose",
+    {
+      "time": 20,
+    },
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "show",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "beat",
+    1,
+  ],
+  [
+    "ui.beginCompose",
+    "beat",
+    3,
+  ],
+  [
+    "ui.text.change",
+    "line clear",
+    [
+      "backdrop",
+      "action",
+      "continuemark",
+      "choice 0",
+      "choice 1",
+      "choice 2",
+      "title",
+      "heading",
+      "transitional",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+  ],
+  [
+    "ui.text.change",
+    "line replace",
+    [
+      "dialogue",
+      "speakerparen",
+      "speakername",
+    ],
+  ],
+  [
+    "ui.image.clearMarked",
+    [
+      "backdrop",
+      "speakername",
+      "speakerparen",
+      "dialogue",
+      "action",
+      "continuemark",
+      "choice 0",
+      "choice 1",
+      "choice 2",
+      "title",
+      "heading",
+      "transitional",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+    true,
+  ],
+  [
+    "ui.image.restoreCleared",
+    {
+      "extended": "[undefined]",
+      "image": "[undefined]",
+    },
+  ],
+  [
+    "ui.reveal",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "initial",
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "dialogue",
+    [
+      {
+        "control": "show",
+        "text": "W",
+      },
+      {
+        "after": 0.025,
+        "control": "show",
+        "text": "h",
+      },
+      {
+        "after": 0.05,
+        "control": "show",
+        "text": "o",
+      },
+      {
+        "after": 0.07500000000000001,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.1,
+        "control": "show",
+        "text": "g",
+      },
+      {
+        "after": 0.125,
+        "control": "show",
+        "text": "o",
+      },
+      {
+        "after": 0.15,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.175,
+        "control": "show",
+        "text": "s",
+      },
+      {
+        "after": 0.19999999999999998,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.22499999999999998,
+        "control": "show",
+        "text": "t",
+      },
+      {
+        "after": 0.24999999999999997,
+        "control": "show",
+        "text": "h",
+      },
+      {
+        "after": 0.27499999999999997,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.3,
+        "control": "show",
+        "text": "r",
+      },
+      {
+        "after": 0.325,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.35000000000000003,
+        "control": "show",
+        "text": "?",
+      },
+    ],
+    false,
+    20,
+    0,
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "speakerparen",
+    [
+      {
+        "control": "show",
+        "text": "(softly)",
+      },
+    ],
+    false,
+    20,
+    0,
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "speakername",
+    [
+      {
+        "control": "show",
+        "text": "Hero",
+      },
+    ],
+    false,
+    20,
+    0,
+  ],
+  [
+    "ui.refreshLayouts",
+  ],
+  [
+    "ui.endCompose",
+    {
+      "time": 20,
+    },
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "interact",
+  ],
+  [
+    "ui.beginCompose",
+    "beat",
+    3,
+  ],
+  [
+    "ui.text.change",
+    "line clear",
+    [
+      "backdrop",
+      "action",
+      "continuemark",
+      "choice 0",
+      "choice 1",
+      "choice 2",
+      "title",
+      "heading",
+      "transitional",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+  ],
+  [
+    "ui.text.change",
+    "line replace",
+    [
+      "dialogue",
+      "speakerparen",
+      "speakername",
+    ],
+  ],
+  [
+    "ui.reveal",
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "dialogue",
+    [
+      {
+        "control": "show",
+        "text": "W",
+      },
+      {
+        "after": 0.025,
+        "control": "show",
+        "text": "h",
+      },
+      {
+        "after": 0.05,
+        "control": "show",
+        "text": "o",
+      },
+      {
+        "after": 0.07500000000000001,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.1,
+        "control": "show",
+        "text": "g",
+      },
+      {
+        "after": 0.125,
+        "control": "show",
+        "text": "o",
+      },
+      {
+        "after": 0.15,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.175,
+        "control": "show",
+        "text": "s",
+      },
+      {
+        "after": 0.19999999999999998,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.22499999999999998,
+        "control": "show",
+        "text": "t",
+      },
+      {
+        "after": 0.24999999999999997,
+        "control": "show",
+        "text": "h",
+      },
+      {
+        "after": 0.27499999999999997,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.3,
+        "control": "show",
+        "text": "r",
+      },
+      {
+        "after": 0.325,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.35000000000000003,
+        "control": "show",
+        "text": "?",
+      },
+    ],
+    true,
+    "[undefined]",
+    0,
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "speakerparen",
+    [
+      {
+        "control": "show",
+        "text": "(softly)",
+      },
+    ],
+    true,
+    "[undefined]",
+    0,
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "speakername",
+    [
+      {
+        "control": "show",
+        "text": "Hero",
+      },
+    ],
+    true,
+    "[undefined]",
+    0,
+  ],
+  [
+    "ui.refreshLayouts",
+  ],
+  [
+    "ui.endCompose",
+    {},
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "show",
+    false,
+    true,
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "show",
+  ],
+  [
+    "beat",
+    2,
+  ],
+  [
+    "ui.beginCompose",
+    "beat",
+    4,
+  ],
+  [
+    "ui.text.change",
+    "line clear",
+    [
+      "backdrop",
+      "speakername",
+      "speakerparen",
+      "dialogue",
+      "action",
+      "continuemark",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+  ],
+  [
+    "ui.text.change",
+    "line replace",
+    [
+      "choice 0",
+      "choice 1",
+      "choice 2",
+    ],
+  ],
+  [
+    "ui.image.clearMarked",
+    [
+      "backdrop",
+      "speakername",
+      "speakerparen",
+      "dialogue",
+      "action",
+      "continuemark",
+      "choice 0",
+      "choice 1",
+      "choice 2",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+    true,
+  ],
+  [
+    "ui.image.restoreCleared",
+    {
+      "extended": "[undefined]",
+      "image": "[undefined]",
+    },
+  ],
+  [
+    "ui.reveal",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "initial",
+  ],
+  [
+    "ui.observe",
+    "click",
+    "choice 0",
+    "[function]",
+  ],
+  [
+    "ui.observe",
+    "click",
+    "choice 1",
+    "[function]",
+  ],
+  [
+    "ui.observe",
+    "click",
+    "choice 2",
+    "[function]",
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "choice 0",
+    [
+      {
+        "control": "show",
+        "text": "A",
+      },
+      {
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "control": "show",
+        "text": "friend",
+      },
+    ],
+    false,
+    20,
+    0,
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "choice 1",
+    [
+      {
+        "control": "show",
+        "text": "A",
+      },
+      {
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "control": "show",
+        "text": "stranger",
+      },
+    ],
+    false,
+    20,
+    0,
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "choice 2",
+    [
+      {
+        "control": "show",
+        "text": "Nobody",
+      },
+    ],
+    false,
+    20,
+    0,
+  ],
+  [
+    "ui.refreshLayouts",
+  ],
+  [
+    "ui.endCompose",
+    {
+      "time": 20,
+    },
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "show",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "pick",
+    1,
+  ],
+  [
+    "ui.unobserve",
+    "click",
+    "choice 0",
+  ],
+  [
+    "ui.unobserve",
+    "click",
+    "choice 1",
+  ],
+  [
+    "ui.unobserve",
+    "click",
+    "choice 2",
+  ],
+  [
+    "ui.text.change",
+    "choose",
+    [
+      "choice 0",
+      "choice 1",
+      "choice 2",
+    ],
+  ],
+  [
+    "ui.image.clearAll",
+    [
+      "choice 0",
+      "choice 1",
+      "choice 2",
+    ],
+  ],
+  [
+    "ui.hideAll",
+    [
+      "choice 0",
+      "choice 1",
+      "choice 2",
+    ],
+  ],
+  [
+    "game.chosePathToContinue",
+    1,
+  ],
+]
+`;
+
+exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story, one write at a time: an image cue with narration, dialogue revealed mid-type, a choice menu and a pick 1`] = `
+[
+  [
+    "beat",
+    0,
+  ],
+  [
+    "ui.beginCompose",
+    "beat",
+    1,
+  ],
+  [
+    "ui.text.change",
+    "line clear",
+    [
+      "backdrop",
+      "speakername",
+      "speakerparen",
+      "dialogue",
+      "continuemark",
+      "choice 0",
+      "choice 1",
+      "choice 2",
+      "title",
+      "heading",
+      "transitional",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+  ],
+  [
+    "ui.text.change",
+    "line replace",
+    [
+      "action",
+    ],
+  ],
+  [
+    "ui.image.clearMarked",
+    [
+      "speakername",
+      "speakerparen",
+      "dialogue",
+      "action",
+      "continuemark",
+      "choice 0",
+      "choice 1",
+      "choice 2",
+      "title",
+      "heading",
+      "transitional",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+    true,
+  ],
+  [
+    "ui.image.restoreCleared",
+    {
+      "extended": "[undefined]",
+      "image": {
+        "backdrop": [
+          {
+            "assets": [
+              "BG",
+            ],
+            "control": "show",
+            "startsWithLine": true,
+          },
+        ],
+      },
+    },
+  ],
+  [
+    "ui.reveal",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "initial",
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "action",
+    [
+      {
+        "control": "show",
+        "text": "T",
+      },
+      {
+        "after": 0.025,
+        "control": "show",
+        "text": "h",
+      },
+      {
+        "after": 0.05,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.07500000000000001,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.1,
+        "control": "show",
+        "text": "h",
+      },
+      {
+        "after": 0.125,
+        "control": "show",
+        "text": "a",
+      },
+      {
+        "after": 0.15,
+        "control": "show",
+        "text": "l",
+      },
+      {
+        "after": 0.175,
+        "control": "show",
+        "text": "l",
+      },
+      {
+        "after": 0.19999999999999998,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.22499999999999998,
+        "control": "show",
+        "text": "i",
+      },
+      {
+        "after": 0.24999999999999997,
+        "control": "show",
+        "text": "s",
+      },
+      {
+        "after": 0.27499999999999997,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.3,
+        "control": "show",
+        "text": "q",
+      },
+      {
+        "after": 0.325,
+        "control": "show",
+        "text": "u",
+      },
+      {
+        "after": 0.35000000000000003,
+        "control": "show",
+        "text": "i",
+      },
+      {
+        "after": 0.37500000000000006,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.4000000000000001,
+        "control": "show",
+        "text": "t",
+      },
+      {
+        "after": 0.4250000000000001,
+        "control": "show",
+        "text": ".",
+      },
+    ],
+    false,
+    20,
+    0,
+  ],
+  [
+    "ui.image.write",
+    "backdrop",
+    [
+      {
+        "assets": [
+          "BG",
+        ],
+        "control": "show",
+        "startsWithLine": true,
+      },
+    ],
+    "[undefined]",
+    20,
+    "[undefined]",
+  ],
+  [
+    "ui.refreshLayouts",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "show",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "beat",
+    1,
+  ],
+  [
+    "ui.beginCompose",
+    "beat",
+    2,
+  ],
+  [
+    "ui.text.change",
+    "line clear",
+    [
+      "backdrop",
+      "action",
+      "continuemark",
+      "choice 0",
+      "choice 1",
+      "choice 2",
+      "title",
+      "heading",
+      "transitional",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+  ],
+  [
+    "ui.text.change",
+    "line replace",
+    [
+      "dialogue",
+      "speakerparen",
+      "speakername",
+    ],
+  ],
+  [
+    "ui.image.clearMarked",
+    [
+      "backdrop",
+      "speakername",
+      "speakerparen",
+      "dialogue",
+      "action",
+      "continuemark",
+      "choice 0",
+      "choice 1",
+      "choice 2",
+      "title",
+      "heading",
+      "transitional",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+    true,
+  ],
+  [
+    "ui.image.restoreCleared",
+    {
+      "extended": "[undefined]",
+      "image": "[undefined]",
+    },
+  ],
+  [
+    "ui.reveal",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "initial",
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "dialogue",
+    [
+      {
+        "control": "show",
+        "text": "W",
+      },
+      {
+        "after": 0.025,
+        "control": "show",
+        "text": "h",
+      },
+      {
+        "after": 0.05,
+        "control": "show",
+        "text": "o",
+      },
+      {
+        "after": 0.07500000000000001,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.1,
+        "control": "show",
+        "text": "g",
+      },
+      {
+        "after": 0.125,
+        "control": "show",
+        "text": "o",
+      },
+      {
+        "after": 0.15,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.175,
+        "control": "show",
+        "text": "s",
+      },
+      {
+        "after": 0.19999999999999998,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.22499999999999998,
+        "control": "show",
+        "text": "t",
+      },
+      {
+        "after": 0.24999999999999997,
+        "control": "show",
+        "text": "h",
+      },
+      {
+        "after": 0.27499999999999997,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.3,
+        "control": "show",
+        "text": "r",
+      },
+      {
+        "after": 0.325,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.35000000000000003,
+        "control": "show",
+        "text": "?",
+      },
+    ],
+    false,
+    20,
+    0,
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "speakerparen",
+    [
+      {
+        "control": "show",
+        "text": "(softly)",
+      },
+    ],
+    false,
+    20,
+    0,
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "speakername",
+    [
+      {
+        "control": "show",
+        "text": "Hero",
+      },
+    ],
+    false,
+    20,
+    0,
+  ],
+  [
+    "ui.refreshLayouts",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "interact",
+  ],
+  [
+    "ui.beginCompose",
+    "beat",
+    2,
+  ],
+  [
+    "ui.text.change",
+    "line clear",
+    [
+      "backdrop",
+      "action",
+      "continuemark",
+      "choice 0",
+      "choice 1",
+      "choice 2",
+      "title",
+      "heading",
+      "transitional",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+  ],
+  [
+    "ui.text.change",
+    "line replace",
+    [
+      "dialogue",
+      "speakerparen",
+      "speakername",
+    ],
+  ],
+  [
+    "ui.reveal",
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "dialogue",
+    [
+      {
+        "control": "show",
+        "text": "W",
+      },
+      {
+        "after": 0.025,
+        "control": "show",
+        "text": "h",
+      },
+      {
+        "after": 0.05,
+        "control": "show",
+        "text": "o",
+      },
+      {
+        "after": 0.07500000000000001,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.1,
+        "control": "show",
+        "text": "g",
+      },
+      {
+        "after": 0.125,
+        "control": "show",
+        "text": "o",
+      },
+      {
+        "after": 0.15,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.175,
+        "control": "show",
+        "text": "s",
+      },
+      {
+        "after": 0.19999999999999998,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.22499999999999998,
+        "control": "show",
+        "text": "t",
+      },
+      {
+        "after": 0.24999999999999997,
+        "control": "show",
+        "text": "h",
+      },
+      {
+        "after": 0.27499999999999997,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.3,
+        "control": "show",
+        "text": "r",
+      },
+      {
+        "after": 0.325,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.35000000000000003,
+        "control": "show",
+        "text": "?",
+      },
+    ],
+    true,
+    "[undefined]",
+    0,
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "speakerparen",
+    [
+      {
+        "control": "show",
+        "text": "(softly)",
+      },
+    ],
+    true,
+    "[undefined]",
+    0,
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "speakername",
+    [
+      {
+        "control": "show",
+        "text": "Hero",
+      },
+    ],
+    true,
+    "[undefined]",
+    0,
+  ],
+  [
+    "ui.refreshLayouts",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "show",
+    false,
+    true,
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "show",
+  ],
+  [
+    "beat",
+    2,
+  ],
+  [
+    "ui.beginCompose",
+    "beat",
+    3,
+  ],
+  [
+    "ui.text.change",
+    "line clear",
+    [
+      "backdrop",
+      "speakername",
+      "speakerparen",
+      "dialogue",
+      "action",
+      "continuemark",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+  ],
+  [
+    "ui.text.change",
+    "line replace",
+    [
+      "choice 0",
+      "choice 1",
+      "choice 2",
+    ],
+  ],
+  [
+    "ui.image.clearMarked",
+    [
+      "backdrop",
+      "speakername",
+      "speakerparen",
+      "dialogue",
+      "action",
+      "continuemark",
+      "choice 0",
+      "choice 1",
+      "choice 2",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+    true,
+  ],
+  [
+    "ui.image.restoreCleared",
+    {
+      "extended": "[undefined]",
+      "image": "[undefined]",
+    },
+  ],
+  [
+    "ui.reveal",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "initial",
+  ],
+  [
+    "ui.observe",
+    "click",
+    "choice 0",
+    "[function]",
+  ],
+  [
+    "ui.observe",
+    "click",
+    "choice 1",
+    "[function]",
+  ],
+  [
+    "ui.observe",
+    "click",
+    "choice 2",
+    "[function]",
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "choice 0",
+    [
+      {
+        "control": "show",
+        "text": "A",
+      },
+      {
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "control": "show",
+        "text": "friend",
+      },
+    ],
+    false,
+    20,
+    0,
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "choice 1",
+    [
+      {
+        "control": "show",
+        "text": "A",
+      },
+      {
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "control": "show",
+        "text": "stranger",
+      },
+    ],
+    false,
+    20,
+    0,
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "choice 2",
+    [
+      {
+        "control": "show",
+        "text": "Nobody",
+      },
+    ],
+    false,
+    20,
+    0,
+  ],
+  [
+    "ui.refreshLayouts",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "show",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "pick",
+    1,
+  ],
+  [
+    "ui.unobserve",
+    "click",
+    "choice 0",
+  ],
+  [
+    "ui.unobserve",
+    "click",
+    "choice 1",
+  ],
+  [
+    "ui.unobserve",
+    "click",
+    "choice 2",
+  ],
+  [
+    "ui.text.change",
+    "choose",
+    [
+      "choice 0",
+      "choice 1",
+      "choice 2",
+    ],
+  ],
+  [
+    "ui.image.clearAll",
+    [
+      "choice 0",
+      "choice 1",
+      "choice 2",
+    ],
+  ],
+  [
+    "ui.hideAll",
+    [
+      "choice 0",
+      "choice 1",
+      "choice 2",
+    ],
+  ],
+  [
+    "game.chosePathToContinue",
+    1,
+  ],
+]
+`;
+
+exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed story: every beat shown at once 1`] = `
+[
+  [
+    "beat",
+    0,
+  ],
+  [
+    "ui.beginCompose",
+    "beat",
+    1,
+  ],
+  [
+    "ui.text.change",
+    "line clear",
+    [
+      "backdrop",
+      "speakername",
+      "speakerparen",
+      "dialogue",
+      "continuemark",
+      "choice 0",
+      "choice 1",
+      "choice 2",
+      "title",
+      "heading",
+      "transitional",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+  ],
+  [
+    "ui.text.change",
+    "line replace",
+    [
+      "action",
+    ],
+  ],
+  [
+    "ui.image.clearMarked",
+    [
+      "speakername",
+      "speakerparen",
+      "dialogue",
+      "action",
+      "continuemark",
+      "choice 0",
+      "choice 1",
+      "choice 2",
+      "title",
+      "heading",
+      "transitional",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+    true,
+  ],
+  [
+    "ui.image.restoreCleared",
+    {
+      "extended": "[undefined]",
+      "image": {
+        "backdrop": [
+          {
+            "assets": [
+              "BG",
+            ],
+            "control": "show",
+            "startsWithLine": true,
+          },
+        ],
+      },
+    },
+  ],
+  [
+    "ui.reveal",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "settled",
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "action",
+    [
+      {
+        "control": "show",
+        "text": "T",
+      },
+      {
+        "after": 0.025,
+        "control": "show",
+        "text": "h",
+      },
+      {
+        "after": 0.05,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.07500000000000001,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.1,
+        "control": "show",
+        "text": "h",
+      },
+      {
+        "after": 0.125,
+        "control": "show",
+        "text": "a",
+      },
+      {
+        "after": 0.15,
+        "control": "show",
+        "text": "l",
+      },
+      {
+        "after": 0.175,
+        "control": "show",
+        "text": "l",
+      },
+      {
+        "after": 0.19999999999999998,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.22499999999999998,
+        "control": "show",
+        "text": "i",
+      },
+      {
+        "after": 0.24999999999999997,
+        "control": "show",
+        "text": "s",
+      },
+      {
+        "after": 0.27499999999999997,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.3,
+        "control": "show",
+        "text": "q",
+      },
+      {
+        "after": 0.325,
+        "control": "show",
+        "text": "u",
+      },
+      {
+        "after": 0.35000000000000003,
+        "control": "show",
+        "text": "i",
+      },
+      {
+        "after": 0.37500000000000006,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.4000000000000001,
+        "control": "show",
+        "text": "t",
+      },
+      {
+        "after": 0.4250000000000001,
+        "control": "show",
+        "text": ".",
+      },
+    ],
+    true,
+    "[undefined]",
+    0,
+  ],
+  [
+    "ui.image.write",
+    "backdrop",
+    [
+      {
+        "assets": [
+          "BG",
+        ],
+        "control": "show",
+        "startsWithLine": true,
+      },
+    ],
+    true,
+    "[undefined]",
+    "[undefined]",
+  ],
+  [
+    "ui.refreshLayouts",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "settled",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "beat",
+    1,
+  ],
+  [
+    "ui.beginCompose",
+    "beat",
+    2,
+  ],
+  [
+    "ui.text.change",
+    "line clear",
+    [
+      "backdrop",
+      "action",
+      "continuemark",
+      "choice 0",
+      "choice 1",
+      "choice 2",
+      "title",
+      "heading",
+      "transitional",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+  ],
+  [
+    "ui.text.change",
+    "line replace",
+    [
+      "dialogue",
+      "speakerparen",
+      "speakername",
+    ],
+  ],
+  [
+    "ui.image.clearMarked",
+    [
+      "backdrop",
+      "speakername",
+      "speakerparen",
+      "dialogue",
+      "action",
+      "continuemark",
+      "choice 0",
+      "choice 1",
+      "choice 2",
+      "title",
+      "heading",
+      "transitional",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+    true,
+  ],
+  [
+    "ui.image.restoreCleared",
+    {
+      "extended": "[undefined]",
+      "image": "[undefined]",
+    },
+  ],
+  [
+    "ui.reveal",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "settled",
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "dialogue",
+    [
+      {
+        "control": "show",
+        "text": "W",
+      },
+      {
+        "after": 0.025,
+        "control": "show",
+        "text": "h",
+      },
+      {
+        "after": 0.05,
+        "control": "show",
+        "text": "o",
+      },
+      {
+        "after": 0.07500000000000001,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.1,
+        "control": "show",
+        "text": "g",
+      },
+      {
+        "after": 0.125,
+        "control": "show",
+        "text": "o",
+      },
+      {
+        "after": 0.15,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.175,
+        "control": "show",
+        "text": "s",
+      },
+      {
+        "after": 0.19999999999999998,
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "after": 0.22499999999999998,
+        "control": "show",
+        "text": "t",
+      },
+      {
+        "after": 0.24999999999999997,
+        "control": "show",
+        "text": "h",
+      },
+      {
+        "after": 0.27499999999999997,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.3,
+        "control": "show",
+        "text": "r",
+      },
+      {
+        "after": 0.325,
+        "control": "show",
+        "text": "e",
+      },
+      {
+        "after": 0.35000000000000003,
+        "control": "show",
+        "text": "?",
+      },
+    ],
+    true,
+    "[undefined]",
+    0,
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "speakerparen",
+    [
+      {
+        "control": "show",
+        "text": "(softly)",
+      },
+    ],
+    true,
+    "[undefined]",
+    0,
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "speakername",
+    [
+      {
+        "control": "show",
+        "text": "Hero",
+      },
+    ],
+    true,
+    "[undefined]",
+    0,
+  ],
+  [
+    "ui.refreshLayouts",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "settled",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "beat",
+    2,
+  ],
+  [
+    "ui.beginCompose",
+    "beat",
+    3,
+  ],
+  [
+    "ui.text.change",
+    "line clear",
+    [
+      "backdrop",
+      "speakername",
+      "speakerparen",
+      "dialogue",
+      "action",
+      "continuemark",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+  ],
+  [
+    "ui.text.change",
+    "line replace",
+    [
+      "choice 0",
+      "choice 1",
+      "choice 2",
+    ],
+  ],
+  [
+    "ui.image.clearMarked",
+    [
+      "backdrop",
+      "speakername",
+      "speakerparen",
+      "dialogue",
+      "action",
+      "continuemark",
+      "choice 0",
+      "choice 1",
+      "choice 2",
+      "choice 0 chatreply",
+      "choice 1 chatreply",
+      "choice 2 chatreply",
+      "choice 3 chatreply",
+      "choice 4 chatreply",
+      "choice 5 chatreply",
+      "choice 3",
+      "choice 4",
+      "choice 5",
+    ],
+    true,
+  ],
+  [
+    "ui.image.restoreCleared",
+    {
+      "extended": "[undefined]",
+      "image": "[undefined]",
+    },
+  ],
+  [
+    "ui.reveal",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "settled",
+  ],
+  [
+    "ui.observe",
+    "click",
+    "choice 0",
+    "[function]",
+  ],
+  [
+    "ui.observe",
+    "click",
+    "choice 1",
+    "[function]",
+  ],
+  [
+    "ui.observe",
+    "click",
+    "choice 2",
+    "[function]",
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "choice 0",
+    [
+      {
+        "control": "show",
+        "text": "A",
+      },
+      {
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "control": "show",
+        "text": "friend",
+      },
+    ],
+    true,
+    "[undefined]",
+    0,
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "choice 1",
+    [
+      {
+        "control": "show",
+        "text": "A",
+      },
+      {
+        "control": "show",
+        "text": " ",
+      },
+      {
+        "control": "show",
+        "text": "stranger",
+      },
+    ],
+    true,
+    "[undefined]",
+    0,
+  ],
+  [
+    "ui.text.change",
+    "line write",
+    "choice 2",
+    [
+      {
+        "control": "show",
+        "text": "Nobody",
+      },
+    ],
+    true,
+    "[undefined]",
+    0,
+  ],
+  [
+    "ui.refreshLayouts",
+  ],
+  [
+    "ui.setWaitingIndicator",
+    "continuemark",
+    "settled",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
+  ],
+]
+`;

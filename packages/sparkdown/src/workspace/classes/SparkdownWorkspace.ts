@@ -1,82 +1,57 @@
 import { ImageVocabularyCache, imageFileForCompiler } from "../utils/prepareImageFile";
+import { isRasterImageFile, type ImageSize } from "../utils/imageSize";
+import { fontStyleSuffixOf } from "../../attributes/fontFileName";
 import { Port1MessageConnection } from "@impower/jsonrpc/src/browser/classes/Port1MessageConnection";
 import { WorkerMessageConnection } from "@impower/jsonrpc/src/browser/classes/WorkerMessageConnection";
+import { globToRegex } from "@impower/jsonrpc/src/common/utils/globToRegex";
 import { TextDocument } from "vscode-languageserver-textdocument";
-import type { File,Range } from "../../compiler";
-import { AddCompilerFileMessage } from "../../compiler/classes/messages/AddCompilerFileMessage";
+import type { File,Range } from "../../compiler/index";
+import type { MarkupContent, SparkDiagnostic } from "../../compiler/types/diagnosticTypes";
+import { AddCompilerFileMessage } from "../../compiler/messages/lifecycleMessages";
 import {
   CompiledProgramMessage,
   type CompiledProgramParams,
-  type DiagnosticsSummary,
-} from "../../compiler/classes/messages/CompiledProgramMessage";
+} from "../../compiler/messages/compilationMessages";
 import {
   CompileProgramMessage,
   type CompileProgramResult,
-} from "../../compiler/classes/messages/CompileProgramMessage";
-import { CompilerInitializeMessage } from "../../compiler/classes/messages/CompilerInitializeMessage";
-import { ConfigureCompilerMessage } from "../../compiler/classes/messages/ConfigureCompilerMessage";
+} from "../../compiler/messages/compilationMessages";
+import { CompilerInitializeMessage } from "../../compiler/messages/lifecycleMessages";
+import { ConfigureCompilerMessage } from "../../compiler/messages/lifecycleMessages";
+import {
+  LocateProgramMessage,
+  type LocateQuery,
+} from "../../compiler/messages/compilationMessages";
 import {
   PreviewCompileProgramMessage,
   type PreviewCompileProgramResult,
-} from "../../compiler/classes/messages/PreviewCompileProgramMessage";
-import { RemoveCompilerFileMessage } from "../../compiler/classes/messages/RemoveCompilerFileMessage";
+} from "../../compiler/messages/compilationMessages";
+import { RemoveCompilerFileMessage } from "../../compiler/messages/lifecycleMessages";
 import {
   SelectCompilerDocumentMessage,
   type SelectCompilerDocumentResult,
-} from "../../compiler/classes/messages/SelectCompilerDocumentMessage";
-import { SelectedCompilerDocumentMessage } from "../../compiler/classes/messages/SelectedCompilerDocumentMessage";
-import { UpdateCompilerDocumentMessage } from "../../compiler/classes/messages/UpdateCompilerDocumentMessage";
-import { UpdateCompilerFileMessage } from "../../compiler/classes/messages/UpdateCompilerFileMessage";
-import type { SparkdownDocumentContentChangeEvent } from "../../compiler/classes/SparkdownDocumentRegistry";
-import { type SparkdownCompilerConfig } from "../../compiler/types/SparkdownCompilerConfig";
-import { type SparkProgram } from "../../compiler/types/SparkProgram";
+} from "../../compiler/messages/lifecycleMessages";
+import { SelectedCompilerDocumentMessage } from "../../compiler/messages/lifecycleMessages";
+import { UpdateCompilerDocumentMessage } from "../../compiler/messages/lifecycleMessages";
+import { UpdateCompilerFileMessage } from "../../compiler/messages/lifecycleMessages";
+import type { SparkdownDocumentContentChangeEvent } from "../../compiler/documents/SparkdownDocumentRegistry";
+import { type SparkdownCompilerConfig } from "../../compiler/types/configTypes";
+import type {
+  AsyncProgramLocator,
+  LineBeat,
+  ProgramAddress,
+  SourceLocation,
+} from "../../compiler/types/programAddress";
+import { type SparkProgram } from "../../compiler/types/programTypes";
+import { isSameProgram } from "../../compiler/workspace/programSummary";
+import { playRefusalOf } from "../../compiler/workspace/programSummary";
+import { assetNameOf, encodedAssetNameOf } from "../../attributes/imageFileName";
 import { profile } from "../utils/logging/profile";
 import { ProgramTransportDecoder } from "../utils/programTransport";
 import { debounce } from "../utils/timing/debounce";
 
 const DEBOUNCE_DELAY = 600;
 
-/**
- * Roll program diagnostics up into per-file severity counts (LSP severities:
- * 1=Error, 2=Warning, 3=Information, 4=Hint — hints count as infos). Used by
- * the slim `compiler/didCompile` relay so file badges/colors don't require
- * shipping the diagnostics themselves.
- */
-const summarizeDiagnostics = (
-  diagnostics: SparkProgram["diagnostics"],
-): DiagnosticsSummary => {
-  const summary: DiagnosticsSummary = {};
-  if (diagnostics) {
-    for (const [uri, fileDiagnostics] of Object.entries(diagnostics)) {
-      const counts = { errors: 0, warnings: 0, infos: 0 };
-      for (const d of fileDiagnostics) {
-        if (d.severity === 1) {
-          counts.errors++;
-        } else if (d.severity === 2) {
-          counts.warnings++;
-        } else {
-          counts.infos++;
-        }
-      }
-      summary[uri] = counts;
-    }
-  }
-  return summary;
-};
-
-const globToRegex = (glob: string) => {
-  return RegExp(
-    glob
-      .replace(/[.]/g, "[.]")
-      .replace(/[*]/g, ".*")
-      .replace(/[{](.*)[}]/g, (_match, $1) => `(${$1.replace(/[,]/g, "|")})`),
-    "i",
-  );
-};
-
-/** What a request still waiting on the compiler's worker is settled with
- *  when the worker is terminated and another started in its place
- *  (`restartCompiler`). */
 export class CompilerRestartedError extends Error {
   override name = "CompilerRestartedError";
   constructor() {
@@ -84,8 +59,6 @@ export class CompilerRestartedError extends Error {
   }
 }
 
-/** Settle a request quietly when the worker it went to was restarted: the
- *  restarted one was given the project as the page holds it. */
 const unlessRestarted = (e: unknown) => {
   if (!(e instanceof CompilerRestartedError)) {
     throw e;
@@ -106,6 +79,7 @@ export interface ClientCapabilities {
       relatedDocumentSupport?: boolean;
       markupMessageSupport?: boolean;
     };
+    codeAction?: object;
   };
 }
 
@@ -118,20 +92,10 @@ export abstract class SparkdownWorkspace {
 
   protected _compilerWorker?: Worker;
 
-  /** Keep the text of every open document as the editor last sent it
-   *  (`_documentTexts`), which the compiler's worker otherwise holds alone,
-   *  so a worker started in place of one that stopped answering can be given
-   *  it (`restartCompiler`). A workspace that never restarts its worker
-   *  leaves this off. */
   protected _mirrorDocumentTexts = false;
 
   protected _documentTexts = new Map<string, TextDocument>();
 
-  /** The version of each document the files a restarted compiler was
-   *  configured with carry, so an update to it that was already folded into
-   *  them is not applied again. An entry goes once an update past it has
-   *  been sent, and when the document is opened, created or deleted, since a
-   *  document opened again can start its versions over. */
   protected _configuredDocumentVersions = new Map<string, number>();
 
   get mainScriptFilename() {
@@ -168,7 +132,6 @@ export abstract class SparkdownWorkspace {
 
   protected _worldFilePattern?: RegExp;
 
-  /** Memoized HEAD-probed media category per remote URL (`""` = unresolvable). */
   protected _urlTypeCache = new Map<string, string>();
 
   protected _lastCompiledUri?: string;
@@ -180,6 +143,28 @@ export abstract class SparkdownWorkspace {
   protected _programStates = new Map<string, ProgramState>();
 
   protected _documentVersions = new Map<string, number>();
+
+  protected _sourceGenerations = new Map<string, number>();
+
+  sourceGeneration(uri: string) {
+    return this._sourceGenerations.get(uri) ?? 0;
+  }
+
+  protected replaceSource(uri: string) {
+    const type = this.getFileType(uri);
+    if (type && type !== "script") return;
+    this._sourceGenerations.set(uri, this.sourceGeneration(uri) + 1);
+  }
+
+  protected openDocumentText(uri: string): string | undefined {
+    return this._documentTexts.get(uri)?.getText();
+  }
+
+  protected withOpenContent<T extends { uri: string; text?: string; version?: number | null }>(file: T): T {
+    if (!this._openDocuments.has(file.uri)) return file;
+    const text = this.openDocumentText(file.uri);
+    return text === undefined ? file : { ...file, text, version: this._documentVersions.get(file.uri) ?? file.version };
+  }
 
   protected _documentSelected?: {
     file: string;
@@ -195,18 +180,6 @@ export abstract class SparkdownWorkspace {
 
   omitImageData = false;
 
-  /**
-   * When enabled, the `compiler/didCompile` notification relays a SLIM
-   * projection of the program (uri/scripts/files/pathLocations/diagnostics/
-   * version) instead of the whole thing. On a large project the full program
-   * is huge (~9MB for an ~8kloc script) and re-broadcast on EVERY compile —
-   * the receiving thread pays a structured-clone deserialization of all of it
-   * per keystroke. The impower web editor's main thread only ever reads
-   * diagnostics (WorkspaceWindow debug store) and scripts+pathLocations
-   * (PreviewGame PageUp/PageDown source navigation), so it opts in via
-   * initializationOptions. Defaults to false: the vscode extension consumes
-   * the full program from this notification (SparkProgramManager).
-   */
   slimProgramNotifications = false;
 
   private _resolveInitializingCompiler!: () => void;
@@ -224,31 +197,27 @@ export abstract class SparkdownWorkspace {
     return this._initializedCompiler;
   }
 
-  /**
-   * Resolves once `configureCompiler` has completed — i.e. the compiler worker
-   * has its document registry and can actually compile.
-   *
-   * Requests that arrive before then used to fail hard with "Compiler has not
-   * been configured!" (the `documents` getter throws), which on a large project
-   * meant semantic tokens / code lenses erroring for as long as initialization
-   * took, with no retry. Compiles now wait for this instead.
-   *
-   * Deliberately `undefined` until `initialize()` is entered: if initialization
-   * is never going to happen there is nothing to wait for, and waiting forever
-   * would turn a loud error into a silent hang. The one exception is a
-   * restart (`restartCompiler`) before `initialize`, which leaves it pending
-   * until `initialize` configures the new worker; the player restarts only a
-   * worker that was running a story, which a worker never does before it is
-   * configured.
-   */
   protected _compilerConfigured = false;
   protected _resolveCompilerConfigured?: () => void;
-  protected _compilerConfiguring?: Promise<void>;
-  get whenCompilerConfigured(): Promise<void> | undefined {
+  protected _compilerConfiguring = new Promise<void>((resolve) => {
+    this._resolveCompilerConfigured = resolve;
+  });
+  get whenCompilerConfigured(): Promise<void> {
     if (this._compilerConfigured) {
       return Promise.resolve();
     }
     return this._compilerConfiguring;
+  }
+
+  protected _projectLoaded = false;
+  protected _resolveProjectLoaded?: () => void;
+  protected _projectLoading = new Promise<void>((resolve) => {
+    this._resolveProjectLoaded = resolve;
+  });
+
+  protected markProjectLoaded() {
+    this._projectLoaded = true;
+    this._resolveProjectLoaded?.();
   }
 
   constructor(compilerInlineWorkerContent: string, profilerId?: string) {
@@ -266,7 +235,6 @@ export abstract class SparkdownWorkspace {
     return new Worker(this._compilerWorkerUrl);
   }
 
-  /** Start the compiler's worker and connect to it. */
   protected startCompilerWorker() {
     const compilerWorker = this.createCompilerWorker();
     compilerWorker.onerror = (e) => {
@@ -284,26 +252,11 @@ export abstract class SparkdownWorkspace {
     this.connectToWorker(workerConnection, channel.port2);
   }
 
-  /**
-   * Terminate the compiler's worker and start another in its place, given
-   * the project as the editor holds it now: every file, with the text of
-   * each open document as the editor last sent it. The new worker compiles
-   * the document compiled last, routing where a compile routes
-   * (`compileStartFrom`).
-   *
-   * Everything the old worker held goes with it, its warm compile state
-   * included, so the compile this runs is a cold one. Every request still
-   * waiting on it is settled with a {@link CompilerRestartedError}, after
-   * `onCompilerRestarted` has connected whatever talks to the worker to the
-   * new one (#679).
-   */
   async restartCompiler(): Promise<void> {
     const previous = this._compilerChannelConnection;
     this._compilerWorker?.terminate();
     this._initializedCompiler = false;
     this._compilerConfigured = false;
-    // Whoever waits for the old worker's configuration, which will not come
-    // now, waits for the new one's instead.
     const resolvePrevious = this._resolveCompilerConfigured;
     this._compilerConfiguring = new Promise<void>((resolve) => {
       this._resolveCompilerConfigured = () => {
@@ -318,8 +271,6 @@ export abstract class SparkdownWorkspace {
     previous.close();
     const config = this._compilerConfig;
     if (!config) {
-      // Never configured, so there is nothing to give the new worker yet:
-      // `initialize` configures it when it comes, which settles the wait.
       return;
     }
     try {
@@ -329,8 +280,6 @@ export abstract class SparkdownWorkspace {
         startFrom: this.compileStartFrom(),
       });
     } catch (e) {
-      // Restarted again before this worker was configured: the newer
-      // restart configures and compiles in its place.
       unlessRestarted(e);
       return;
     }
@@ -340,9 +289,6 @@ export abstract class SparkdownWorkspace {
     }
   }
 
-  /** Every file of the project for the compiler's configuration, with the
-   *  text of each document the editor has sent it, and the version each of
-   *  those carries noted, as the restarted compiler holds them. */
   protected currentCompilerFiles(): File[] {
     const files: File[] = [];
     this._configuredDocumentVersions.clear();
@@ -361,8 +307,6 @@ export abstract class SparkdownWorkspace {
     return files;
   }
 
-  /** Called once a restarted compiler's worker has been connected, before
-   *  the requests waiting on the old one are settled. */
   protected onCompilerRestarted(_connection: Port1MessageConnection) {}
 
   protected async connectToWorker(
@@ -416,12 +360,20 @@ export abstract class SparkdownWorkspace {
     }[];
   }> {
     this._clientCapabilities = params.capabilities;
-    this._compilerConfiguring ??= new Promise<void>((resolve) => {
-      this._resolveCompilerConfigured = resolve;
-    });
+    try {
+      return await this.loadProject(params);
+    } finally {
+      this.markProjectLoaded();
+      if (!this._compilerConfig) {
+        this._resolveCompilerConfigured?.();
+      }
+    }
+  }
+
+  protected async loadProject(
+    params: Parameters<SparkdownWorkspace["initialize"]>[0],
+  ): ReturnType<SparkdownWorkspace["initialize"]> {
     if (params.initializationOptions) {
-      // (slimProgramNotifications/compileDebounceDelay must be destructured
-      // out so they don't fall through into compilerConfig.)
       const {
         omitImageData,
         slimProgramNotifications,
@@ -452,13 +404,12 @@ export abstract class SparkdownWorkspace {
               const name = this.getFileName(file.uri);
               let ext = this.getFileExtension(file.uri);
               let type = this.getFileType(file.uri);
-              // Remote/CDN `.url` assets infer their type/ext from the URL text.
               const urlResolved = await this.resolveUrlAssetType(ext, file.text);
               if (urlResolved) {
                 type = urlResolved.type;
                 ext = urlResolved.ext;
               }
-              const [src, text, version, languageId] = await Promise.all([
+              const [src, text, version, languageId, size] = await Promise.all([
                 file.src ?? this.getFileSrc(file.uri),
                 type === "script" || type === "text" || ext.toLowerCase() === "svg"
                   ? (file.text ?? this.getFileText(file.uri))
@@ -469,6 +420,9 @@ export abstract class SparkdownWorkspace {
                 file.languageId !== undefined
                   ? file.languageId
                   : this.getFileLanguageId(file.uri),
+                file.width !== undefined && file.height !== undefined
+                  ? { width: file.width, height: file.height }
+                  : undefined,
               ]);
               const watchedFile = this._imageVocabularyCache.prepare({
                 uri,
@@ -479,6 +433,7 @@ export abstract class SparkdownWorkspace {
                 text,
                 version,
                 languageId,
+                ...size,
               });
               this._watchedFiles.set(watchedFile.uri, watchedFile);
               this.onCreatedFile(watchedFile);
@@ -491,13 +446,6 @@ export abstract class SparkdownWorkspace {
         params.workspaceFolders?.[0]?.uri ??
         params.rootUri ??
         undefined;
-      // Configure the compiler and run the first compile OFF the initialize
-      // response path. Nothing the client renders first needs them: compiler
-      // requests wait on `whenCompilerConfigured`, results arrive through
-      // publishDiagnostics/didCompile, and the post-initialize refreshes
-      // re-request anything asked for too early (#224). Awaiting this wall
-      // here kept the editor invisible for the entire multi-second
-      // parse+configure+compile chain on large projects (#285).
       (async () => {
         await this.loadCompiler({
           ...compilerConfig,
@@ -563,6 +511,7 @@ export abstract class SparkdownWorkspace {
   }
 
   async loadCompiler(config: SparkdownCompilerConfig) {
+    config = { mainScriptFilename: this.mainScriptFilename, ...config };
     this._compilerConfig = config;
     if (!this._initializedCompiler) {
       await this._initializingCompiler;
@@ -575,10 +524,6 @@ export abstract class SparkdownWorkspace {
     try {
       return await connection.sendRequest(ConfigureCompilerMessage.type, config);
     } finally {
-      // Settle even on failure: a waiter blocking forever would be worse than
-      // the original error surfacing at the compile site. Only for the worker
-      // it configured, though: a configure the worker's restart abandoned
-      // says nothing about the worker started in its place (#679).
       if (this._compilerChannelConnection === connection) {
         this._compilerConfigured = true;
         this._resolveCompilerConfigured?.();
@@ -590,16 +535,22 @@ export abstract class SparkdownWorkspace {
     const name = this.getFileName(file.uri);
     const type = this.getFileType(file.uri);
     const ext = this.getFileExtension(file.uri);
-    const [src, text, version, languageId] = await Promise.all([
+    const sizeRequested =
+      this._imageSizeRequests.has(file.uri) &&
+      isRasterImageFile({ type, ext });
+    const [src, text, version, languageId, size] = await Promise.all([
       this.getFileSrc(file.uri),
       type === "script" || type === "text" || ext.toLowerCase() === "svg"
         ? this.getFileText(file.uri)
         : undefined,
       this.getFileVersion(file.uri),
       this.getFileLanguageId(file.uri),
+      sizeRequested
+        ? this.readImageSize({ uri: file.uri, type, ext })
+        : undefined,
     ]);
 
-    return this._imageVocabularyCache.prepare({
+    const loaded = this._imageVocabularyCache.prepare({
       uri: file.uri,
       version,
       name,
@@ -608,7 +559,92 @@ export abstract class SparkdownWorkspace {
       src,
       text,
       languageId,
+      ...size,
     });
+    if (sizeRequested) {
+      this._imageSizesRead.add(loaded);
+    }
+    return loaded;
+  }
+
+  protected _imageSizeRequests = new Set<string>();
+
+  protected _imageSizesRead = new WeakSet<object>();
+
+  protected requestImageSizes(programs: (SparkProgram | undefined)[]) {
+    this._imageSizeRequests = new Set(
+      programs.flatMap((program) => program?.imageSizeRequests ?? []),
+    );
+    const unsized: File[] = [];
+    for (const uri of this._imageSizeRequests) {
+      const file = this._watchedFiles.get(uri);
+      if (
+        file &&
+        isRasterImageFile(file) &&
+        (file.width === undefined || file.height === undefined) &&
+        !this._imageSizesRead.has(file)
+      ) {
+        this._imageSizesRead.add(file);
+        unsized.push(file);
+      }
+    }
+    if (unsized.length > 0) {
+      this.loadImageSizes(unsized).catch((e) => console.error(e));
+    }
+  }
+
+  protected async readImageSize(file: {
+    uri: string;
+    type: string;
+    ext: string;
+  }): Promise<ImageSize | undefined> {
+    if (!isRasterImageFile(file)) return undefined;
+    try {
+      const size = await this.getFileImageSize(file.uri);
+      return size && size.width > 0 && size.height > 0
+        ? { width: size.width, height: size.height }
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  protected async loadImageSizes(unsized: File[]) {
+    const updated = await Promise.all(
+      unsized.map(async (file) => {
+        const size = await this.readImageSize(file);
+        if (!size) return false;
+        return this.trackFileUpdate(file.uri, async () => {
+          const current = this._watchedFiles.get(file.uri);
+          if (current !== file) {
+            return false;
+          }
+          if (!this._imageSizeRequests.has(file.uri)) {
+            this._imageSizesRead.delete(file);
+            return false;
+          }
+          const sized = { ...current, ...size };
+          this._watchedFiles.set(file.uri, sized);
+          await this.compilerReady();
+          await this._compilerChannelConnection
+            .sendRequest(UpdateCompilerFileMessage.type, {
+              file: imageFileForCompiler(
+                sized,
+                this._compilerConfig?.stripImageData,
+              ),
+            })
+            .catch(unlessRestarted);
+          return true;
+        });
+      }),
+    );
+    if (
+      updated.some(Boolean) &&
+      this._lastCompiledUri &&
+      this.holdsScript(this._lastCompiledUri)
+    ) {
+      await this.debouncedCompile(this._lastCompiledUri, true);
+    }
   }
 
   getDirectoryUri(uri: string): string {
@@ -619,8 +655,12 @@ export abstract class SparkdownWorkspace {
     return uri.split("/").slice(-1).join("");
   }
 
+  protected getEncodedFileName(uri: string): string {
+    return encodedAssetNameOf(uri, this.getFileType(uri));
+  }
+
   getFileName(uri: string): string {
-    return uri.split("/").slice(-1).join("").split(".")[0]!;
+    return assetNameOf(uri, this.getFileType(uri));
   }
 
   getFileType(uri: string): string {
@@ -651,16 +691,6 @@ export abstract class SparkdownWorkspace {
     return dot < 0 ? "" : filename.slice(dot + 1);
   }
 
-  /**
-   * A `.url` file is a remote/CDN asset reference (see
-   * docs/file-manager/url-assets-plan.md): its text content IS the remote URL,
-   * and its media type is inferred from that URL's own extension rather than
-   * the `.url` extension. Returns the inferred `{ type, ext }`, or `null` when
-   * this isn't a resolvable `.url` file. Mirrors the resolution performed in
-   * opfs-workspace `updateFileCache` so the editor and compiler agree on the
-   * asset's identity. Type/ext are inferred from the URL's path only (query and
-   * hash stripped) so signed URLs don't false-match on a token.
-   */
   protected async resolveUrlAssetType(
     ext: string,
     urlText: string | undefined,
@@ -675,8 +705,6 @@ export abstract class SparkdownWorkspace {
     const urlPath = url.split(/[?#]/)[0] || "";
     const urlExt = this.getFileExtension(urlPath);
     let type = this.getFileType(urlPath);
-    // No extension in the URL path (a bare CDN URL): ask the server for the
-    // media type via a HEAD probe and map its Content-Type.
     if (!urlExt) {
       const headType = await this.resolveUrlTypeViaHead(url);
       if (headType) {
@@ -689,7 +717,6 @@ export abstract class SparkdownWorkspace {
     };
   }
 
-  /** Map a `Content-Type` header to a media category (`""` if none matches). */
   protected categoryFromContentType(contentType: string): string {
     const t = (contentType.split(";")[0] || "").trim().toLowerCase();
     if (t.startsWith("image/")) return "image";
@@ -700,12 +727,6 @@ export abstract class SparkdownWorkspace {
     return "";
   }
 
-  /**
-   * Resolve a remote URL's media category from a HEAD request's `Content-Type`,
-   * memoized per URL. Bounded by a 4s timeout; swallows all errors (CORS,
-   * network, timeout) and caches `""` so an unresolvable URL is probed once.
-   * Mirrors opfs-workspace `resolveUrlTypeViaHead` so editor and compiler agree.
-   */
   protected async resolveUrlTypeViaHead(url: string): Promise<string> {
     const cached = this._urlTypeCache.get(url);
     if (cached !== undefined) {
@@ -728,16 +749,13 @@ export abstract class SparkdownWorkspace {
   }
 
   getRenamedUri(uri: string, newName: string): string {
-    const ext = this.getFileExtension(uri);
-    const directory = this.getDirectoryUri(uri);
-    return directory + "/" + newName + "." + ext;
+    const filename = this.getFilenameWithExtension(uri);
+    const tail = filename.slice(this.getEncodedFileName(uri).length);
+    return this.getDirectoryUri(uri) + "/" + newName + tail;
   }
 
   findFiles(name: string, type: string): string[] {
     const matchingUris: string[] = [];
-    // `_watchedFiles` is a Map — `Object.keys` on it is always empty, which had
-    // silently made every findFiles() return [] (so asset file-renames + the
-    // asset branch of getReferences never matched). Iterate the Map's keys.
     for (const uri of this._watchedFiles.keys()) {
       const fileName = this.getFileName(uri);
       const fileType = this.getFileType(uri);
@@ -748,11 +766,24 @@ export abstract class SparkdownWorkspace {
     return matchingUris;
   }
 
+  findFontFamilyFiles(family: string): { uri: string; suffix: string }[] {
+    const matches: { uri: string; suffix: string }[] = [];
+    for (const uri of this._watchedFiles.keys()) {
+      if (this.getFileType(uri) !== "font") {
+        continue;
+      }
+      const suffix = fontStyleSuffixOf(this.getFileName(uri), family);
+      if (suffix !== undefined) {
+        matches.push({ uri, suffix });
+      }
+    }
+    return matches;
+  }
+
   getMainScriptUri(uri: string): string | undefined {
     if (!uri) {
       return undefined;
     }
-    // Search upwards through directories for closest main file
     const directoryUri = this.getDirectoryUri(uri);
     const mainScriptUri = directoryUri + "/" + this.mainScriptFilename;
     if (this._watchedFiles.has(mainScriptUri)) {
@@ -772,23 +803,24 @@ export abstract class SparkdownWorkspace {
   }
 
   textDocumentExists(uri: string) {
-    return this._documentVersions.get(uri) != null;
+    return this.textDocumentVersion(uri) != null;
+  }
+
+  textDocumentVersion(uri: string) {
+    return this._documentVersions.get(uri);
   }
 
   textDocumentIsOpen(uri: string) {
     return this._openDocuments.has(uri);
   }
 
-  /**
-   * Wait (if necessary) for the compiler worker to be configured before
-   * talking to it. Since initialize() no longer blocks on configuration,
-   * document/file traffic can otherwise race ahead of ConfigureCompiler and
-   * be silently clobbered by its files snapshot.
-   */
   protected async compilerReady() {
-    const configuring = this.whenCompilerConfigured;
-    if (configuring) {
-      await configuring;
+    await this.whenCompilerConfigured;
+  }
+
+  protected async projectLoaded() {
+    if (!this._projectLoaded) {
+      await this._projectLoading;
     }
   }
 
@@ -796,7 +828,7 @@ export abstract class SparkdownWorkspace {
     textDocument: { uri: string; version?: number },
     contentChanges: SparkdownDocumentContentChangeEvent[],
   ) {
-    const update = (async () => {
+    const posted = (async () => {
       await this.compilerReady();
       const configured = this._configuredDocumentVersions.get(
         textDocument.uri,
@@ -806,69 +838,67 @@ export abstract class SparkdownWorkspace {
         textDocument.version != null &&
         textDocument.version <= configured
       ) {
-        // A restarted compiler was configured with this change already.
         return undefined;
       }
       this._configuredDocumentVersions.delete(textDocument.uri);
-      return this._compilerChannelConnection
+      const answer = this._compilerChannelConnection
         .sendRequest(UpdateCompilerDocumentMessage.type, {
           textDocument,
           contentChanges,
         })
         .catch((e) => {
           if (e instanceof CompilerRestartedError) {
-            // The worker it was sent to is gone; the restarted one was given
-            // the document's text as the editor holds it.
             return undefined;
           }
           throw e;
         });
+      return { answer };
     })();
+    const update = posted.then((p) => p?.answer);
     this._documentUpdates = update.catch(() => {});
+    this._documentUpdatesPosted = posted.then(
+      () => {},
+      () => {},
+    );
     return update;
   }
 
-  // Settles once every document update sent so far has reached the compiler,
-  // so a request that must see them (a preview compile) can wait for them.
   protected _documentUpdates: Promise<unknown> = Promise.resolve();
 
-  // Pairs with the encoder in the compiler worker. Every program response is
-  // decoded as soon as it arrives, in the order it arrives, except a summary,
-  // which the worker does not encode.
+  protected _documentUpdatesPosted: Promise<void> = Promise.resolve();
+
   protected _programTransport = new ProgramTransportDecoder();
 
   protected _filesRevision = 0;
-  /** Increases whenever a project file is created, changed or deleted, so a
-   *  result computed against the files as they were can be recognized. */
   get filesRevision() {
     return this._filesRevision;
   }
 
-  // Settles once every project file change begun so far has reached the
-  // compiler. A preview compile waits for it, so one asked for after the
-  // revision above moved compiles against the files that moved it.
   protected _fileUpdates: Promise<unknown> = Promise.resolve();
 
-  /** Record a project file change: move the revision at once, and run
-   *  `update`, which loads the file and hands it to the compiler, as a change
-   *  preview compiles wait for. */
-  protected trackFileUpdate<T>(update: () => Promise<T>): Promise<T> {
+  protected _fileUpdatesByUri = new Map<string, Promise<unknown>>();
+
+  protected trackFileUpdate<T>(
+    uri: string,
+    update: () => Promise<T>,
+  ): Promise<T> {
     this._filesRevision++;
-    const done = update();
+    const previous = this._fileUpdatesByUri.get(uri);
+    const done = previous ? previous.then(() => update()) : update();
+    const settled = done.then(
+      () => {},
+      () => {},
+    );
+    this._fileUpdatesByUri.set(uri, settled);
+    void settled.then(() => {
+      if (this._fileUpdatesByUri.get(uri) === settled) {
+        this._fileUpdatesByUri.delete(uri);
+      }
+    });
     this._fileUpdates = Promise.allSettled([this._fileUpdates, done]);
     return done;
   }
 
-  /**
-   * Compile the program as it would be with `contentChanges` applied to
-   * `textDocument`, without applying them (see
-   * `SparkdownCompiler.previewCompile`). Nothing about the result is recorded
-   * here, and no notification announces it: it belongs to the caller alone.
-   *
-   * Waits for the document updates sent before it, since the edit is relative
-   * to the version they bring the document to. Answers `outdated` at once when
-   * that version is already behind.
-   */
   async previewCompile(params: {
     textDocument: { uri: string; version: number };
     contentChanges: SparkdownDocumentContentChangeEvent[];
@@ -902,55 +932,134 @@ export abstract class SparkdownWorkspace {
     return this.compile(uri, force);
   }, DEBOUNCE_DELAY);
 
-  // Trailing debounce for keystroke-driven compiles. A full compile costs
-  // hundreds of ms on a large project, and running one per keystroke just
-  // saturates the compiler worker with results that are stale on arrival.
-  // The max-wait keeps diagnostics/preview converging during sustained
-  // typing instead of freezing until the first pause.
-  protected _changeCompileDebounceDelay = 200;
+  protected _changeCompileDebounceDelay = 50;
+  protected debouncesFromEdit = false;
   protected _changeCompileTimer?: ReturnType<typeof setTimeout>;
   protected _changeCompileDeadline?: number;
-  // EVERY document with a pending debounced compile. A multi-file change
-  // burst (find-and-replace, Save All, a workspace edit) can touch documents
-  // in DIFFERENT compile trees (a standalone script, a second main.sd tree);
-  // keeping only the latest uri silently dropped the earlier ones' compiles,
-  // stranding their piggybacked waiters and leaving their diagnostics stale.
+  protected _changeCompileQuietAt?: number;
   protected _pendingChangeCompileUris = new Set<string>();
+  protected _changeCompileRunning = false;
+  protected _changeCompileDue = false;
+  protected _compilesInFlight = 0;
+  protected _compilesStarted = new Set<{ root: string; versions: Map<string, number>; filesRevision: number }>();
+  protected _compileSettledWaiters: (() => void)[] = [];
 
-  protected scheduleChangeCompile(uri: string) {
-    const delay = this._changeCompileDebounceDelay;
-    if (delay <= 0) {
-      this.compile(uri, false).catch((e) => {
-        console.error(e);
-      });
-      return;
-    }
+  protected scheduleChangeCompile(
+    uri: string,
+    changedAt?: number,
+    delay = this._changeCompileDebounceDelay,
+  ) {
     this._pendingChangeCompileUris.add(uri);
+    const now = Date.now();
+    const wait = Math.max(0, delay);
+    const elapsed =
+      changedAt == null ? 0 : Math.min(wait, Math.max(0, now - changedAt));
+    this._changeCompileQuietAt = now - elapsed + wait;
+    this._changeCompileDeadline ??= now - elapsed + wait * 4;
+    this.armChangeCompiles();
+  }
+
+  protected armChangeCompiles() {
     if (this._changeCompileTimer != null) {
       clearTimeout(this._changeCompileTimer);
-    }
-    const now = Date.now();
-    if (this._changeCompileDeadline == null) {
-      this._changeCompileDeadline = now + delay * 4;
-    }
-    const wait = Math.min(delay, Math.max(0, this._changeCompileDeadline - now));
-    this._changeCompileTimer = setTimeout(async () => {
       this._changeCompileTimer = undefined;
+    }
+    if (this._changeCompileRunning || this._compilesInFlight > 0) {
+      this._changeCompileDue = true;
+      return;
+    }
+    this._changeCompileDue = false;
+    if (this._pendingChangeCompileUris.size === 0) {
       this._changeCompileDeadline = undefined;
-      const pendingUris = Array.from(this._pendingChangeCompileUris);
-      this._pendingChangeCompileUris.clear();
-      // Compile each pending document in order. Documents covered by an
-      // earlier compile in this batch hit the no-change early-return (which
-      // also flushes their waiters), so same-tree batches still cost one
-      // compile; only genuinely separate trees pay for their own.
+      this._changeCompileQuietAt = undefined;
+      return;
+    }
+    const wait =
+      Math.min(this._changeCompileQuietAt ?? 0, this._changeCompileDeadline ?? 0) -
+      Date.now();
+    if (wait <= 0) {
+      this.runChangeCompiles();
+      return;
+    }
+    this._changeCompileTimer = setTimeout(() => {
+      this._changeCompileTimer = undefined;
+      this.armChangeCompiles();
+    }, wait);
+  }
+
+  protected runChangeCompiles() {
+    this._changeCompileDeadline = undefined;
+    this._changeCompileQuietAt = undefined;
+    this._changeCompileRunning = true;
+    const pendingUris = Array.from(this._pendingChangeCompileUris);
+    void (async () => {
       for (const pendingUri of pendingUris) {
+        this._pendingChangeCompileUris.delete(pendingUri);
         try {
           await this.compile(pendingUri, false);
         } catch (e) {
           console.error(e);
         }
       }
-    }, wait);
+    })().finally(() => {
+      this._changeCompileRunning = false;
+      if (this._changeCompileDue) {
+        this.armChangeCompiles();
+      }
+      this.settleCompileWaiters();
+    });
+  }
+
+  protected changeCompileScheduledFor(uri: string): boolean {
+    const root = this.getMainScriptUri(uri) ?? uri;
+    for (const pending of this._pendingChangeCompileUris) {
+      if (pending === uri || (this.getMainScriptUri(pending) ?? pending) === root) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  protected compilingCurrent(uri: string): boolean {
+    const root = this.getMainScriptUri(uri) ?? uri;
+    for (const started of this._compilesStarted) {
+      if (
+        started.root === root &&
+        started.filesRevision === this._filesRevision &&
+        Array.from(this._documentVersions).every(
+          ([uri, version]) => started.versions.get(uri) === version,
+        )
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  protected nextCompileSettled(): Promise<void> {
+    return new Promise((resolve) => this._compileSettledWaiters.push(resolve));
+  }
+
+  protected settleCompileWaiters() {
+    for (const resolve of this._compileSettledWaiters.splice(0)) {
+      resolve();
+    }
+  }
+
+  private standaloneRootsFor(uri: string): string[] {
+    const roots: string[] = [];
+    for (const [root, { program }] of this._programStates) {
+      if (program?.uri === root && Object.hasOwn(program.scripts, uri) && this.holdsScript(root)) {
+        roots.push(root);
+      }
+    }
+    return roots;
+  }
+
+  protected compileEntryFor(uri: string): string {
+    if (this.getMainScriptUri(uri)) return uri;
+    const roots = this.standaloneRootsFor(uri);
+    return roots.includes(uri) ? uri : roots[0] ?? uri;
   }
 
   async compile(
@@ -960,17 +1069,13 @@ export abstract class SparkdownWorkspace {
     let anyDocChanged = false;
     for (let [documentUri] of this._programStates) {
       const state = this.getProgramState(documentUri);
-      if (
-        state.compiledDocumentVersion !==
-        this._documentVersions.get(documentUri)
-      ) {
+      const current = this._documentVersions.get(documentUri);
+      if (current != null && state.compiledDocumentVersion !== current) {
         anyDocChanged = true;
       }
     }
     const state = this.getProgramState(uri);
-    if (!force && !anyDocChanged && state.program) {
-      // Flush any waiters queued behind a compile that ended up unnecessary
-      // (e.g. a forced compile already covered their version).
+    if (!force && !anyDocChanged && state.program && this.programCurrent(state.program)) {
       const nextCompiledCallbacks = this._onNextCompiled.get(uri);
       if (nextCompiledCallbacks) {
         this._onNextCompiled.delete(uri);
@@ -978,48 +1083,43 @@ export abstract class SparkdownWorkspace {
       }
       return state.program;
     }
-    if (!force && this._pendingChangeCompileUris.has(uri)) {
-      // A debounced keystroke compile for this document is already scheduled;
-      // piggyback on it instead of racing it with a second full compile.
-      return new Promise((resolve) => {
-        const nextCompiledCallbacks = this._onNextCompiled.get(uri) || [];
-        nextCompiledCallbacks.push(resolve);
-        this._onNextCompiled.set(uri, nextCompiledCallbacks);
-      });
-    }
     if (
       !force &&
-      state.compilingDocumentVersion != null &&
-      this._documentVersions.get(uri)! <= state.compilingDocumentVersion
+      (this._pendingChangeCompileUris.has(uri) ||
+        (state.compilingDocumentVersion != null &&
+          this._documentVersions.get(uri)! <= state.compilingDocumentVersion))
     ) {
-      return new Promise((resolve) => {
-        const nextCompiledCallbacks = this._onNextCompiled.get(uri) || [];
-        nextCompiledCallbacks.push(resolve);
-        this._onNextCompiled.set(uri, nextCompiledCallbacks);
-      });
+      const program = await new Promise<SparkProgram | undefined>(
+        (resolve) => {
+          const nextCompiledCallbacks = this._onNextCompiled.get(uri) || [];
+          nextCompiledCallbacks.push(resolve);
+          this._onNextCompiled.set(uri, nextCompiledCallbacks);
+        },
+      );
+      return program && !this.programCurrent(program)
+        ? this.compile(uri, false)
+        : program;
     }
-    // Start the phase only once the cheap exits above are behind us. The
-    // no-change and piggyback returns do no compile work — one of them just
-    // waits on somebody else's compile — so measuring them under this name
-    // would fold queue time into the metric and understate what a compile
-    // actually costs. The `finally` is what the ticket is about: the body
-    // below rethrows, and a bare trailing call would drop that measurement.
     profile("start", this._profilerId, "workspace" + " " + "compile", uri);
+    this._compilesInFlight++;
+    const mainScriptUri = this.getMainScriptUri(uri);
+    const started = {
+      root: mainScriptUri ?? uri,
+      versions: new Map(this._documentVersions),
+      filesRevision: this._filesRevision,
+    };
+    this._compilesStarted.add(started);
     try {
       state.compilingDocumentVersion = this._documentVersions.get(uri);
       let result: CompileProgramResult | undefined = undefined;
-      // When the compiler's no-change short-circuit serves its cached program,
-      // it returns the SAME object as last time. Bumping our version counter on
-      // that would advertise a "new" program that is bit-identical -- and the
-      // player rebuilds its whole Game whenever program.version changes -- so
-      // detect identity and keep the version stable.
       let programUnchanged = false;
-      const mainScriptUri = this.getMainScriptUri(uri);
+      let storyUnchanged = false;
       try {
         if (mainScriptUri) {
           const previousProgram = this.getProgramState(mainScriptUri).program;
           result = await this.compileDocument(mainScriptUri);
           programUnchanged = result.program === previousProgram;
+          storyUnchanged = isSameProgram(result.program, previousProgram);
           this.getProgramState(mainScriptUri).program = result.program;
           if (result.program.scripts) {
             for (const [uri, version] of Object.entries(result.program.scripts)) {
@@ -1036,8 +1136,14 @@ export abstract class SparkdownWorkspace {
           }
         }
         if (uri !== mainScriptUri && result?.program?.scripts[uri] == null) {
-          // Target script is not included by main,
-          // So it must be parsed on its own to report diagnostics
+          if (
+            this.publishesStoryOfStandaloneCompiles &&
+            mainScriptUri &&
+            result?.program &&
+            !storyUnchanged
+          ) {
+            this.publishCompiled(mainScriptUri, result, false);
+          }
           const previousProgram = this.getProgramState(uri).program;
           result = await this.compileDocument(uri);
           programUnchanged = result.program === previousProgram;
@@ -1052,9 +1158,6 @@ export abstract class SparkdownWorkspace {
           this._onNextCompiled.delete(uri);
         }
       } catch (e) {
-        // Settle instead of strand: piggybacked callers (pull diagnostics etc.)
-        // are awaiting these resolvers, and a compile failure must not turn
-        // their requests into permanent hangs.
         const flush = (flushUri: string) => {
           const callbacks = this._onNextCompiled.get(flushUri);
           if (callbacks) {
@@ -1068,140 +1171,318 @@ export abstract class SparkdownWorkspace {
         }
         state.compilingDocumentVersion = undefined;
         if (e instanceof CompilerRestartedError) {
-          // The worker it was sent to is gone; the restarted one compiles
-          // the project again (`restartCompiler`).
           return undefined;
         }
         throw e;
       }
+      this.requestImageSizes([
+        mainScriptUri ? this.getProgramState(mainScriptUri).program : undefined,
+        result?.program,
+      ]);
       if (result?.program) {
-        const state = this.getProgramState(uri);
-        if (!programUnchanged) {
-          result.program.version = state.version;
-        }
-        // With slimProgramNotifications, relay only what the notification's
-        // consumers actually read instead of the whole program (which is ~9MB on
-        // a large project and re-broadcast on EVERY compile; the receiver pays a
-        // structured-clone of all of it per keystroke).
-        //
-        // The impower web editor's main thread needs just `diagnosticsSummary`
-        // (file/tab error+warning colors). Everything else is fetched on demand
-        // or delivered through a dedicated channel:
-        //   - full diagnostics    → textDocument/publishDiagnostics
-        //   - prev/next beat      → sparkdown/offsetSourceLocation
-        // uri/scripts/files/version ride along because they're small and
-        // identify the compile. Resist adding heavy fields back here — prefer an
-        // on-demand request.
-        const notificationParams: CompiledProgramParams = this
-          .slimProgramNotifications
-          ? {
-              ...result,
-              program: {
-                uri: result.program.uri,
-                scripts: result.program.scripts,
-                files: result.program.files,
-                version: result.program.version,
-              },
-              diagnosticsSummary: summarizeDiagnostics(
-                result.program.diagnostics,
-              ),
-            }
-          : result;
-        this.sendNotification(CompiledProgramMessage.method, notificationParams);
-        this.onCompiledTextDocument({
-          textDocument: { uri },
-          program: result.program,
-        });
+        this.publishCompiled(uri, result, programUnchanged);
       }
       return result?.program;
     } finally {
       profile("end", this._profilerId, "workspace" + " " + "compile", uri);
+      this._compilesInFlight--;
+      this._compilesStarted.delete(started);
+      if (
+        this._changeCompileDue &&
+        !this._changeCompileRunning &&
+        this._compilesInFlight === 0
+      ) {
+        this.armChangeCompiles();
+      }
+      this.settleCompileWaiters();
     }
   }
+
+  protected programCurrent(program: SparkProgram): boolean {
+    return (
+      this._programStates.get(program.uri)?.program === program &&
+      this._compiledFilesRevisions.get(program.uri) === this._filesRevision &&
+      this.scriptsCurrent(program.scripts)
+    );
+  }
+
+  protected scriptsCurrent(scripts: SparkProgram["scripts"] = {}): boolean {
+    return Object.entries(scripts).every(([scriptUri, version]) => {
+      const current = this._documentVersions.get(scriptUri);
+      return current == null || current === version;
+    });
+  }
+
+  protected publishesStoryOfStandaloneCompiles = false;
+
+  protected publishCompiled(
+    uri: string,
+    result: CompileProgramResult,
+    programUnchanged: boolean,
+  ) {
+    const state = this.getProgramState(uri);
+    if (!programUnchanged) {
+      result.program.version = state.version;
+    }
+    const notificationParams: CompiledProgramParams = this
+      .slimProgramNotifications
+      ? {
+          ...result,
+          program: {
+            uri: result.program.uri,
+            scripts: result.program.scripts,
+            files: {},
+            version: result.program.version,
+            playRefusal: playRefusalOf(result.program),
+            frontMatter: result.program.frontMatter,
+          },
+        }
+      : result;
+    this.sendNotification(CompiledProgramMessage.method, notificationParams);
+    this.onCompiledTextDocument({
+      textDocument: { uri },
+      program: result.program,
+      ...(notificationParams.sources ? { sources: notificationParams.sources } : {}),
+    });
+  }
+
+  protected _strippedMarkdown?: Map<string, string>;
 
   stripMarkdown(markdown: string): string {
     if (!markdown) return "";
+    const memo = (this._strippedMarkdown ??= new Map());
+    const known = memo.get(markdown);
+    if (known !== undefined) return known;
+    const stripped = this.strippedMarkdown(markdown);
+    if (memo.size >= 4096) memo.clear();
+    memo.set(markdown, stripped);
+    return stripped;
+  }
 
+  protected strippedMarkdown(markdown: string): string {
     let output = markdown;
 
-    // Remove Images: ![alt](url) -> alt
     output = output.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1");
 
-    // Remove Links: [text](url) -> text
     output = output.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
 
-    // Remove Blockquotes: > quote -> quote
     output = output.replace(/^\s*>\s+/gm, "");
 
-    // Remove Headers: # Header -> Header
     output = output.replace(/^#{1,6}\s+(.*)$/gm, "$1");
 
-    // Remove Bold/Italic: **text**, __text__, *text*, _text_
     output = output.replace(/([\*_]{1,3})(\S.*?\S{0,1})\1/g, "$2");
 
-    // Remove Inline Code: `code` -> 'code'
     output = output.replace(/`(.+?)`/g, "'$1'");
 
-    // Remove Code Blocks: ```code``` -> code
     output = output.replace(/```([\s\S]*?)```/g, "$1");
 
-    // Remove Horizontal Rules: ---, ***, ___
     output = output.replace(/^([\s\t]*[\*\-\_]){3,}\s*$/gm, "");
 
-    // Remove List Bullets: * item, - item, + item, 1. item -> item
     output = output.replace(/^[\s\t]*[\*\-\+]\s+/gm, "");
     output = output.replace(/^[\s\t]*\d+\.\s+/gm, "");
 
-    // Final trim to clean up leading/trailing whitespace
     return output.trim();
   }
 
-  getDiagnostics(program: SparkProgram, uri: string) {
-    const programDiagnostics = program.diagnostics?.[uri] || [];
-    const diagnostics = this.clientCapabilities?.textDocument?.diagnostic
-      ?.markupMessageSupport
-      ? programDiagnostics
-      : programDiagnostics.map((d) => {
-          return {
-            ...d,
-            message:
-              typeof d.message === "string"
-                ? d.message
-                : this.stripMarkdown(d.message.value),
-          };
-        });
+  protected _strippedMessages?: Map<string, Map<string, MarkupContent>>;
 
-    return diagnostics;
+  strippedMessageKey(range: Range, message: string): string {
+    return `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character} ${message}`;
+  }
+
+  writtenMessage(uri: string, range: Range, message: string): MarkupContent | undefined {
+    const key = this.strippedMessageKey(range, message);
+    return (
+      this._strippedMessages?.get(`push ${uri}`)?.get(key) ?? this._strippedMessages?.get(`pull ${uri}`)?.get(key)
+    );
+  }
+
+  protected forgetWrittenMessages(uri: string, delivery?: "push" | "pull") {
+    if (delivery !== "pull") {
+      this._strippedMessages?.delete(`push ${uri}`);
+    }
+    if (delivery !== "push") {
+      this._strippedMessages?.delete(`pull ${uri}`);
+    }
+  }
+
+  protected writtenMessagesOf(program: SparkProgram, uri: string): Map<string, MarkupContent> {
+    return this.writtenMessagesIn(program.diagnostics?.[uri] ?? []);
+  }
+
+  protected writtenMessagesIn(diagnostics: readonly SparkDiagnostic[]): Map<string, MarkupContent> {
+    const written = new Map<string, MarkupContent>();
+    if (this.clientCapabilities?.textDocument?.diagnostic?.markupMessageSupport) {
+      return written;
+    }
+    for (const d of diagnostics) {
+      if (typeof d.message !== "string") {
+        written.set(this.strippedMessageKey(d.range, this.stripMarkdown(d.message.value)), d.message);
+      }
+    }
+    return written;
+  }
+
+  protected rememberWrittenMessages(program: SparkProgram, uri: string, delivery: "push" | "pull") {
+    this.rememberWrittenIn(uri, delivery, program.diagnostics?.[uri] ?? []);
+  }
+
+  protected rememberWrittenIn(
+    uri: string,
+    delivery: "push" | "pull",
+    diagnostics: readonly SparkDiagnostic[],
+    written: Map<string, MarkupContent> = this.writtenMessagesIn(diagnostics),
+  ) {
+    if (written.size > 0) {
+      (this._strippedMessages ??= new Map()).set(`${delivery} ${uri}`, written);
+    } else {
+      this._strippedMessages?.delete(`${delivery} ${uri}`);
+    }
+  }
+
+  getDiagnostics(program: SparkProgram, uri: string) {
+    return this.withPlainMessages(program.diagnostics?.[uri] || []);
+  }
+
+  protected withPlainMessages(diagnostics: SparkDiagnostic[]): SparkDiagnostic[] {
+    if (this.clientCapabilities?.textDocument?.diagnostic?.markupMessageSupport) {
+      return diagnostics;
+    }
+    return diagnostics.map((d) =>
+      typeof d.message === "string" ? d : { ...d, message: this.stripMarkdown(d.message.value) },
+    );
   }
 
   protected async compileDocument(uri: string) {
-    // Wait out initialization rather than throwing "Compiler has not been
-    // configured!" at whoever asked first (see `whenCompilerConfigured`).
-    const configuring = this.whenCompilerConfigured;
-    if (configuring) {
-      await configuring;
-    }
+    await this.compilerReady();
+    await this._documentUpdatesPosted;
     this._lastCompiledUri = uri;
-    const result = await this._compilerChannelConnection.sendRequest(
-      CompileProgramMessage.type,
-      {
-        textDocument: { uri },
-        startFrom: this.compileStartFrom(),
-      },
-    );
+    const filesRevision = this._fileUpdatesByUri.size ? undefined : this._filesRevision;
+    const startFrom = this.compileStartFrom();
+    this._lastCompileStartFrom = startFrom;
+    const generations = new Map(this._sourceGenerations);
+    const updating = new Set(this._fileUpdatesByUri.keys());
+    const result: CompileProgramResult & Pick<CompiledProgramParams, "sources"> =
+      await this._compilerChannelConnection.sendRequest(
+        CompileProgramMessage.type,
+        {
+          textDocument: { uri },
+          startFrom,
+        },
+      );
     if (!result.program?.summary) {
       this._programTransport.decode(result.program);
     }
-    return result;
+    this._compiledFilesRevisions.set(uri, filesRevision);
+    const scripts = Object.keys(result.program?.scripts ?? {}).filter((script) => !updating.has(script));
+    return {
+      ...result,
+      sources: Object.fromEntries(scripts.map((script) => [script, generations.get(script) ?? 0])),
+    };
   }
 
-  /** Where a compile routes the preview to: the author's selection. */
+  locatorOf(program: SparkProgram): AsyncProgramLocator {
+    const ask = async (query: LocateQuery) => {
+      try {
+        const [answer] = await this._compilerChannelConnection.sendRequest(
+          LocateProgramMessage.type,
+          { program: program.uri, queries: [query] },
+        );
+        return answer ?? undefined;
+      } catch (e) {
+        unlessRestarted(e);
+        return undefined;
+      }
+    };
+    return {
+      addressAt: async (uri, line, query) =>
+        (await ask({ addressAt: { uri, line, query } })) as
+          | ProgramAddress
+          | undefined,
+      locationOf: async (address) =>
+        (await ask({ locationOf: address })) as SourceLocation | undefined,
+      beatAt: async (uri, line, query) =>
+        (await ask({ beatAt: { uri, line, query } })) as LineBeat | undefined,
+    };
+  }
+
+  protected _lastCompileStartFrom?: { file: string; line: number };
+
+  protected compileAnswersEditSelection(uri: string) {
+    const version = this._documentVersions.get(uri);
+    const state = this.getProgramState(uri);
+    if (
+      state.compilingDocumentVersion != null &&
+      state.compilingDocumentVersion === version
+    ) {
+      const sent = this._lastCompileStartFrom;
+      const now = this.compileStartFrom();
+      return sent?.file === now?.file && sent?.line === now?.line;
+    }
+    if (state.compiledDocumentVersion === version) {
+      return false;
+    }
+    return this._pendingChangeCompileUris.has(uri);
+  }
+
+  protected _selectionsReceived = 0;
+  protected _pointSelectionPublished = 0;
+
+  protected receiveSelection() {
+    return ++this._selectionsReceived;
+  }
+
+  protected publishSelection(
+    received: number,
+    result: SelectCompilerDocumentResult,
+    movesCompilePoint: boolean,
+  ) {
+    if (received < this._pointSelectionPublished) {
+      return;
+    }
+    if (movesCompilePoint) {
+      this._pointSelectionPublished = received;
+    }
+    this.sendNotification(SelectedCompilerDocumentMessage.method, result);
+  }
+
   protected compileStartFrom() {
     return this._documentSelected;
   }
 
+  protected movesCompilePoint(_params: { userEvent?: boolean }): boolean {
+    return true;
+  }
+
   program(uri: string) {
     return this.getProgramState(uri).program;
+  }
+
+  protected _compiledFilesRevisions = new Map<string, number | undefined>();
+
+  async currentProgram(
+    uri: string,
+    options?: { debounced?: boolean },
+  ): Promise<SparkProgram | undefined> {
+    for (;;) {
+      await this._fileUpdates;
+      const entry = this.compileEntryFor(uri);
+      const program = this.program(entry);
+      if (program && this.programCurrent(program)) {
+        return program;
+      }
+      if (
+        !(options?.debounced && this.changeCompileScheduledFor(entry)) &&
+        !this.compilingCurrent(entry)
+      ) {
+        return this.compile(entry, true);
+      }
+      await this.nextCompileSettled();
+    }
+  }
+
+  protected holdsScript(uri: string) {
+    return this.textDocumentExists(uri) || this._watchedFiles.has(uri);
   }
 
   async openTextDocument(params: {
@@ -1242,6 +1523,7 @@ export abstract class SparkdownWorkspace {
   }) {
     const textDocument = params.textDocument;
     this._openDocuments.delete(textDocument.uri);
+    this.replaceSource(textDocument.uri);
     this.onCloseTextDocument(params);
   }
 
@@ -1251,6 +1533,8 @@ export abstract class SparkdownWorkspace {
       version: number;
     };
     contentChanges: SparkdownDocumentContentChangeEvent[];
+    changedAt?: number;
+    acceptsCompletion?: boolean;
   }) {
     const textDocument = params.textDocument;
     const contentChanges = params.contentChanges;
@@ -1259,15 +1543,23 @@ export abstract class SparkdownWorkspace {
     if (mirrored) {
       TextDocument.update(mirrored, contentChanges, textDocument.version);
     }
-    this.updateCompilerDocument(textDocument, contentChanges).then(() => {
-      this.scheduleChangeCompile(textDocument.uri);
-    });
+    this.updateCompilerDocument(textDocument, contentChanges).catch((e) =>
+      console.error(e),
+    );
+    const roots = this.getMainScriptUri(textDocument.uri) ? [] : this.standaloneRootsFor(textDocument.uri);
+    for (const uri of roots.length ? roots : [textDocument.uri]) {
+      this.scheduleChangeCompile(
+        uri,
+        this.debouncesFromEdit ? params.changedAt : undefined,
+        params.acceptsCompletion ? 0 : undefined,
+      );
+    }
     this.onChangeTextDocument(params);
   }
 
   async compileTextDocument(params: { textDocument: { uri: string } }) {
     const { textDocument } = params;
-    this.compile(textDocument.uri, true);
+    this.compile(this.compileEntryFor(textDocument.uri), true);
   }
 
   async selectTextDocument(params: {
@@ -1277,10 +1569,26 @@ export abstract class SparkdownWorkspace {
     userEvent?: boolean;
   }) {
     const { textDocument, selectedRange } = params;
-    this._documentSelected = {
-      file: textDocument.uri,
-      line: selectedRange.start.line,
-    };
+    const received = this.receiveSelection();
+    const movesCompilePoint = this.movesCompilePoint(params);
+    if (movesCompilePoint) {
+      this._documentSelected = {
+        file: textDocument.uri,
+        line: selectedRange.start.line,
+      };
+    }
+    if (
+      movesCompilePoint &&
+      params.docChanged &&
+      this.compileAnswersEditSelection(textDocument.uri)
+    ) {
+      const result: SelectCompilerDocumentResult = {
+        ...params,
+        programOutdated: true,
+      };
+      this.publishSelection(received, result, movesCompilePoint);
+      return result;
+    }
     await this.compilerReady();
     let result: SelectCompilerDocumentResult;
     try {
@@ -1292,75 +1600,104 @@ export abstract class SparkdownWorkspace {
       if (!(e instanceof CompilerRestartedError)) {
         throw e;
       }
-      // The worker it was sent to is gone. The restarted one routes to the
-      // selection as it compiles (`restartCompiler`), and the page hears of
-      // it from that compile.
       return { ...params };
     }
-    this.sendNotification(SelectedCompilerDocumentMessage.method, result);
+    this.publishSelection(received, result, movesCompilePoint);
     return result;
   }
 
   async createFile(uri: string) {
-    const file = await this.trackFileUpdate(async () => {
-      if (this.getFileType(uri) === "script") {
+    if (!this._openDocuments.has(uri)) this.replaceSource(uri);
+    const file = await this.trackFileUpdate(uri, async () => {
+      await this.projectLoaded();
+      if (this.getFileType(uri) === "script" && !this._openDocuments.has(uri)) {
         this._documentVersions.set(uri, 0);
       }
       this._configuredDocumentVersions.delete(uri);
       const file = await this.loadFile({ uri });
       this._watchedFiles.set(uri, file);
-      this.onCreatedFile(file);
+      const applied = this.withOpenContent(file);
+      if (this.getFileType(uri) === "script" && !this._openDocuments.has(uri)) {
+        this._documentVersions.set(uri, file.version ?? 0);
+      }
+      this.onCreatedFile(applied);
       await this.compilerReady();
       await this._compilerChannelConnection
         .sendRequest(AddCompilerFileMessage.type, {
-          file: imageFileForCompiler(file, this._compilerConfig?.stripImageData),
+          file: imageFileForCompiler(
+            applied,
+            this._compilerConfig?.stripImageData,
+          ),
         })
         .catch(unlessRestarted);
       return file;
     });
     if (
       this._lastCompiledUri &&
-      this.textDocumentExists(this._lastCompiledUri)
+      this.holdsScript(this._lastCompiledUri)
     ) {
       await this.debouncedCompile(this._lastCompiledUri, true);
     }
     return file;
   }
 
-  async changeFile(uri: string) {
+  protected changesFromFile(uri: string) {
     const type = this.getFileType(uri);
-    if (type && (type !== "script" || !this._openDocuments.has(uri))) {
-      // Changed file is an asset or an unopened script
-      this._documentTexts.delete(uri);
-      const file = await this.trackFileUpdate(async () => {
-        const file = await this.loadFile({ uri });
-        this._watchedFiles.set(uri, file);
-        this._documentVersions.set(uri, file.version ?? 0);
-        this.onChangedFile(file);
-        await this.compilerReady();
-        await this._compilerChannelConnection
-          .sendRequest(UpdateCompilerFileMessage.type, {
-            file: imageFileForCompiler(
-              file,
-              this._compilerConfig?.stripImageData,
-            ),
-          })
-          .catch(unlessRestarted);
-        return file;
-      });
-      if (
-        this._lastCompiledUri &&
-        this.textDocumentExists(this._lastCompiledUri)
-      ) {
-        await this.debouncedCompile(this._lastCompiledUri, true);
-      }
-      return file;
+    return Boolean(type && (type !== "script" || !this._openDocuments.has(uri)));
+  }
+
+  async changeFile(uri: string) {
+    if (this._projectLoaded && !this.changesFromFile(uri)) {
+      return this._watchedFiles.get(uri);
     }
-    return this._watchedFiles.get(uri);
+    this.replaceSource(uri);
+    const file = await this.trackFileUpdate(uri, async () => {
+      if (!this._projectLoaded) {
+        await this.projectLoaded();
+        if (!this.changesFromFile(uri)) {
+          return undefined;
+        }
+      }
+      const file = await this.loadFile({ uri });
+      this._watchedFiles.set(uri, file);
+      const applied = this.withOpenContent(file);
+      if (!this._openDocuments.has(uri)) {
+        this._documentTexts.delete(uri);
+        this._documentVersions.set(uri, file.version ?? 0);
+      }
+      this.onChangedFile(applied);
+      await this.compilerReady();
+      await this._compilerChannelConnection
+        .sendRequest(UpdateCompilerFileMessage.type, {
+          file: imageFileForCompiler(
+            applied,
+            this._compilerConfig?.stripImageData,
+          ),
+        })
+        .catch(unlessRestarted);
+      return file;
+    });
+    if (!file) {
+      return this._watchedFiles.get(uri);
+    }
+    if (
+      this._lastCompiledUri &&
+      this.holdsScript(this._lastCompiledUri)
+    ) {
+      await this.debouncedCompile(this._lastCompiledUri, true);
+    }
+    return file;
   }
 
   async deleteFile(uri: string) {
-    const deletedFile = await this.trackFileUpdate(async () => {
+    this.replaceSource(uri);
+    const generation = this.sourceGeneration(uri);
+    const deletedFile = await this.trackFileUpdate(uri, async () => {
+      await this.projectLoaded();
+      if (this._openDocuments.has(uri) && this.sourceGeneration(uri) !== generation) {
+        this._watchedFiles.delete(uri);
+        return undefined;
+      }
       const deletedFile = this._watchedFiles.get(uri);
       this._imageVocabularyCache.delete(uri);
       this._watchedFiles.delete(uri);
@@ -1384,7 +1721,7 @@ export abstract class SparkdownWorkspace {
     });
     if (
       this._lastCompiledUri &&
-      this.textDocumentExists(this._lastCompiledUri)
+      this.holdsScript(this._lastCompiledUri)
     ) {
       await this.debouncedCompile(this._lastCompiledUri, true);
     }
@@ -1417,6 +1754,7 @@ export abstract class SparkdownWorkspace {
   onCompiledTextDocument(_params: {
     textDocument: { uri: string };
     program: SparkProgram;
+    sources?: Record<string, number>;
   }) {}
 
   onDeletedFile(_file: File) {}
@@ -1443,13 +1781,11 @@ export abstract class SparkdownWorkspace {
 
   abstract getFileLanguageId(uri: string): Promise<string>;
 
-  /**
-   * Read a file's raw bytes as base64, for hosts where the file's `src` isn't
-   * fetchable from this worker (VS Code). Deliberately NOT abstract: hosts
-   * that serve their assets over http never need it, and returning undefined
-   * degrades to the non-composited preview rather than breaking them.
-   */
   async getFileBytes(_uri: string): Promise<string | undefined> {
+    return undefined;
+  }
+
+  async getFileImageSize(_uri: string): Promise<ImageSize | null | undefined> {
     return undefined;
   }
 }

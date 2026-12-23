@@ -1,107 +1,179 @@
+import type { StoredCheckpoint } from "@impower/spark-engine/src/game/core/classes/CheckpointStore";
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
-import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
-import type { SimulationFailure } from "@impower/sparkdown/src/compiler/types/SimulationFailure";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { resolvePreviewPoint } from "./resolvePreviewPoint";
+import type { GameEnding } from "@impower/spark-engine/src/game/core/types/GameEnding";
+import type { PreviewRoute } from "@impower/spark-engine/src/game/core/types/PreviewRoute";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
+import type { SimulationFailure } from "@impower/sparkdown/src/route";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { resolvePreviewPoint, type PreviewFrom, type PreviewPoint } from "./resolvePreviewPoint";
 
-/** The game, as far as a display needs it. Structural so the order of the
- *  steps can be checked against a recording stand-in. */
 export interface DisplayingGame {
   readonly state: string;
-  readonly previewFrom: { file: string; line: number } | undefined;
-  readonly previewPath: string | undefined;
-  readonly previewedPath: string | undefined;
+  readonly previewFrom: PreviewFrom | undefined;
+  readonly previewAddress: ProgramAddress | undefined;
+  readonly previewedAddress: ProgramAddress | undefined;
   reportsExecutedLines: boolean;
-  simulatePath: string | null | undefined;
+  simulateFlow: string | null | undefined;
   simulation: string | undefined;
   simulationFailure: SimulationFailure | undefined;
-  markPreviewing(previewPath?: string): void;
-  endSimulation(): void;
+  previewRoute: PreviewRoute | undefined;
+  previewEnding: GameEnding | null | undefined;
+  markPreviewing(previewAddress?: ProgramAddress): void;
+  jumpStartOf(address: ProgramAddress): string;
   load(checkpoint: string): unknown;
+  loadCheckpoint(checkpoint: StoredCheckpoint): unknown;
   connect(
     send: (message: Message, transfer?: ArrayBuffer[]) => void,
   ): Promise<void>;
-  preview(file: string, line: number): Promise<string | null>;
-  module: { ui: { forgetDisplayedImages(): void; sweepReconcile(): void } };
+  redisplay?(
+    send: (message: Message, transfer?: ArrayBuffer[]) => void,
+    moved?: boolean,
+  ): Promise<void>;
+  beatOnlyRefusal?(cursor: ProgramAddress | null | undefined): string | null;
+  standsForMoveTo?(cursor: ProgramAddress | null | undefined): boolean;
+  preview(
+    file: string,
+    line: number,
+    runFrom?: ProgramAddress,
+    address?: ProgramAddress,
+    options?: { playId?: number },
+  ): Promise<ProgramAddress | null>;
+  module: {
+    ui: {
+      forgetDisplayedImages(): void;
+      sweepReconcile(): void;
+      losesOwnContent?(): boolean;
+    };
+  };
 }
 
+export type DisplayPath =
+  | { beatOnly: true }
+  | { beatOnly: false; refused: string };
+
 export interface DisplayRequest {
-  /** The program the game holds, which the display is for. */
   program: SparkProgram;
-  /** The game did not display this program last. */
   programChanged: boolean;
   file: string;
   line: number;
+  address?: ProgramAddress;
+  relocate?: (from: PreviewFrom) => PreviewFrom;
   speculative: boolean;
-  /** The route to the point: its checkpoint when it was replayed, and why
-   *  not when it was not. */
-  checkpoint?: string;
+  checkpoint?: string | StoredCheckpoint;
   simulationFailure?: SimulationFailure;
-  /** Where the game sends the page what it displays. */
+  route?: PreviewRoute;
+  ending?: GameEnding;
+  runFrom?: ProgramAddress;
+  beatOnly?: true | string;
+  playId?: number;
+  onPath?: (path: DisplayPath) => void;
   send: (message: Message, transfer?: ArrayBuffer[]) => void;
-  /** A later display, or a compile, took the game over. */
   superseded: () => boolean;
 }
 
-/**
- * Display a program's preview at a point from the worker's game. Answers
- * whether this display's frame is complete on the page: false when something
- * took it over while it waited, in which case it neither previews nor sweeps.
- */
 export async function displayPreviewFrom(
   game: DisplayingGame,
   request: DisplayRequest,
 ): Promise<boolean> {
-  const { program, programChanged, speculative, send, superseded } = request;
+  const { program, programChanged, superseded } = request;
   const point = resolvePreviewPoint(
     program,
-    { file: request.file, line: request.line },
+    { file: request.file, line: request.line, address: request.address },
     programChanged,
     game,
+    request.relocate,
   );
-  const validPreviewFrom = point.from;
-  const resolvedPreviewPath = point.path;
-  const validPreviewPath = point.validPath;
-
-  if (point.repeat) {
-    // A repeat of the preview that ran, whose image gate may still be
-    // pending: the engine answers with the same promise.
-    await game.preview(validPreviewFrom.file, validPreviewFrom.line);
-    return !superseded();
+  if (point.repeat && request.playId == null) {
+    await game.preview(
+      point.from.file,
+      point.from.line,
+      undefined,
+      point.from.address,
+    );
+    if (superseded()) {
+      return false;
+    }
+    game.module.ui.sweepReconcile();
+    return true;
   }
 
-  // A suggestion's report is not relayed to the editors, so the game leaves
-  // out what only they would read.
+  return displayPoint(game, request, point);
+}
+
+async function displayPoint(
+  game: DisplayingGame,
+  request: DisplayRequest,
+  point: PreviewPoint,
+): Promise<boolean> {
+  const { speculative, send, superseded } = request;
+  const validPreviewFrom = point.from;
+  const resolvedPreviewAddress = point.address;
+  const validPreviewAddress = point.validAddress;
+
+  let path = classifyPath(game, request, resolvedPreviewAddress);
+
   game.reportsExecutedLines = !speculative;
-  // Before the load and the connect: the connect restores every module, and
-  // the audio module reads the mode there to decide whether to resume the
-  // route's music.
-  game.markPreviewing(resolvedPreviewPath ?? undefined);
-  // What the last preview displayed goes; the restore re-applies what this
-  // point has.
+  game.markPreviewing(resolvedPreviewAddress ?? undefined);
   game.module.ui.forgetDisplayedImages();
-  // The route search leaves the game simulating, and while it is, the
-  // modules restore as a simulation does.
-  game.endSimulation();
-  if (request.checkpoint) {
-    game.load(request.checkpoint);
+  const checkpoint = request.checkpoint;
+  game.previewRoute = checkpoint ? request.route : undefined;
+  game.previewEnding = checkpoint ? request.ending : undefined;
+  if (typeof checkpoint === "string" && checkpoint) {
+    game.load(checkpoint);
+  } else if (checkpoint && typeof checkpoint === "object") {
+    game.loadCheckpoint(checkpoint);
   } else {
-    if (validPreviewPath) {
-      game.simulatePath = Game.getSimulateFromPath(validPreviewPath);
+    if (validPreviewAddress != null) {
+      game.simulateFlow = game.jumpStartOf(validPreviewAddress);
     }
     game.simulation = "fail";
     game.simulationFailure = request.simulationFailure;
   }
-  await game.connect(send);
+  const moved =
+    !path.beatOnly &&
+    request.beatOnly === true &&
+    path.refused === "checkpoint" &&
+    game.standsForMoveTo?.(resolvedPreviewAddress) === true;
+  if (moved) {
+    path = { beatOnly: true };
+  }
+  request.onPath?.(path);
+  if (path.beatOnly) {
+    await game.redisplay!(send, moved);
+  } else {
+    await game.connect(send);
+  }
   if (superseded()) {
     return false;
   }
-  // The preview waits for the beat's pictures before it writes the beat, so
-  // the sweep waits for the preview.
-  await game.preview(validPreviewFrom.file, validPreviewFrom.line);
+  await game.preview(
+    validPreviewFrom.file,
+    validPreviewFrom.line,
+    request.runFrom,
+    validPreviewFrom.address,
+    request.playId != null ? { playId: request.playId } : undefined,
+  );
   if (superseded()) {
     return false;
+  }
+  if (path.beatOnly && request.playId == null && game.module.ui.losesOwnContent?.()) {
+    return displayPoint(game, { ...request, beatOnly: "content" }, point);
   }
   game.module.ui.sweepReconcile();
   return true;
+}
+
+function classifyPath(
+  game: DisplayingGame,
+  request: DisplayRequest,
+  cursor: ProgramAddress | null | undefined,
+): DisplayPath {
+  if (request.beatOnly !== true) {
+    return { beatOnly: false, refused: request.beatOnly ?? "unoffered" };
+  }
+  if (!game.redisplay || !game.beatOnlyRefusal) {
+    return { beatOnly: false, refused: "unoffered" };
+  }
+  const refused = game.beatOnlyRefusal(cursor);
+  return refused ? { beatOnly: false, refused } : { beatOnly: true };
 }

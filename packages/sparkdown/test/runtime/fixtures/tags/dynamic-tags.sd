@@ -1,0 +1,6 @@
+store hue = "red"
+store amount = 8
+scene start
+  tag # pic{amount}{hue}.jpg
+  done
+end

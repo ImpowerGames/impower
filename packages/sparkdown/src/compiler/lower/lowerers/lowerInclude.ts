@@ -1,19 +1,23 @@
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
+import type { CompiledBlock } from "../types";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
+import { statementSource } from "../weave/debugMetadata";
+
+export const INCLUDE_LINE_MESSAGE =
+  "Scripts in the project folder are part of the story. Delete this line.";
 
 export function lowerInclude(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
 ): CompiledBlock {
-  const includeContentNode = getDescendent("IncludeContent", nodeRef.node);
-  if (!includeContentNode) {
-    return {};
-  }
-  const includeFilePath = ctx.read(
-    includeContentNode.from,
-    includeContentNode.to,
-  );
-  return { include: includeFilePath };
+  return {
+    diagnostics: [
+      {
+        message: INCLUDE_LINE_MESSAGE,
+        severity: ErrorType.Error,
+        source: statementSource(nodeRef, ctx),
+      },
+    ],
+  };
 }

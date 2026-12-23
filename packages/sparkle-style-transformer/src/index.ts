@@ -1,28 +1,20 @@
-import Graphic from "./types/graphic";
-import extractAllGraphics from "./utils/extractAllGraphics";
-import generateStyledHtml from "./utils/generateStyledHtml";
+import type Graphic from "./types/graphic.js";
+import type { ThemeVariables } from "./types/themeVariables.js";
+import extractAllGraphics from "./utils/extractAllGraphics.js";
+import generateStyledHtml from "./utils/generateStyledHtml.js";
 
-/**
- * Transforms sparkle styling attributes into inline styles that set the appropriate css variables.
- *
- * This facilitates SSG (static site generation) by allowing the component
- * to appear styled even when no javascript is loaded.
- *
- * @param component - the component to apply inline styles to.
- * @param config - specifies the css data which static graphics (like patterns and icons) should be extracted from.
- * @returns A component that will return html with the necessary inline styles.
- */
 const transformer = (
   html: string,
   config: {
     patterns?: string[] | undefined;
     icons?: string[] | undefined;
+    theme: ThemeVariables;
   },
 ): string => {
   if (!html) {
     return html;
   }
-  const patternFiles = config?.patterns;
+  const patternFiles = config.patterns;
   const patterns: Record<string, Graphic> = {};
   const icons: Record<string, Graphic> = {};
   if (patternFiles) {
@@ -35,7 +27,7 @@ const transformer = (
       });
     }
   }
-  const iconFiles = config?.icons;
+  const iconFiles = config.icons;
   if (iconFiles) {
     for (let i = 0; i < iconFiles.length; i += 1) {
       const iconFile = iconFiles[i] || "";
@@ -46,6 +38,6 @@ const transformer = (
       );
     }
   }
-  return generateStyledHtml(html, { patterns, icons });
+  return generateStyledHtml(html, { patterns, icons, theme: config.theme });
 };
 export default transformer;

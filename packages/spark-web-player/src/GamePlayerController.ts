@@ -1,22 +1,45 @@
-import { isRunnableProgram } from "@impower/sparkdown/src/compiler/utils/programSummary";
+import { isRunnableProgram } from "@impower/sparkdown/src/compiler/workspace";
+import { playRefusalOf } from "@impower/sparkdown/src/compiler/workspace";
 import { getSharedAssetCache } from "./main/assets/sharedAssetCache";
+import { compiledElsewhere } from "./utils/compiledElsewhere";
 import { DisplayPreviewMessage } from "./main/workers/messages/DisplayPreviewMessage";
+import { SetPreviewAudioMessage } from "./main/workers/messages/SetPreviewAudioMessage";
 import type {
   WorkerDisplayWorkspace,
   WorkerHang,
 } from "./main/workers/WorkerDisplayWorkspace";
 import {
+  MessageProtocol,
   ProtocolObserver,
   sendProtocolMessage,
 } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import { ConnectedPreviewMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ConnectedPreviewMessage";
 import { DidSelectTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidSelectTextDocumentMessage";
+import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
+import {
+  ChangePreviewAudioPreference,
+  ApplyDefinitionEdit,
+  AuditionDefinition,
+  ConfigureDefinitionPreview,
+  ShowingDefinitionInspector,
+  DraftDefinitionField,
+  EditDefinitionInPreview,
+  type DefinitionPreviewPoint,
+} from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
+import { caretAfter } from "./inspector/DefinitionPreviewController";
+import type { DefinitionInspector, DefinitionPanelProps } from "./inspector/DefinitionInspector";
+import { DefinitionInspectorSet } from "./inspector/DefinitionInspectorSet";
+import { definitionInspectorRegistrations, type AnyDefinitionInspectorRegistration } from "./inspector/inspectorRegistry";
+import { builtinInspectors } from "./builtinInspectors";
+import type { DefinitionPreparation, DefinitionSettleEdit, DefinitionSettlement } from "./inspector/resolveDefinitionAt";
+import type { DefinitionLookupResult, DefinitionTarget } from "@impower/sparkdown/src/compiler/types";
+import type { ComponentType } from "preact";
 import { GameStateMessage, DidChangeGameStateMessage, type CompletionPreviewStatus, type GameState } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
 import {
   PreviewCompletionMessage,
   type PreviewCompletionParams,
 } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewCompletionMessage";
-import type { PreviewCompileProgramResult } from "@impower/sparkdown/src/compiler/classes/messages/PreviewCompileProgramMessage";
+import type { PreviewCompileProgramResult } from "@impower/sparkdown/src/compiler/messages";
 import { ContinueGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/ContinueGameMessage";
 import { DisableGameDebugMessage } from "@impower/spark-engine/src/game/core/classes/messages/DisableGameDebugMessage";
 import { EnableGameDebugMessage } from "@impower/spark-engine/src/game/core/classes/messages/EnableGameDebugMessage";
@@ -24,11 +47,21 @@ import { EnterGameFullscreenModeMessage } from "@impower/spark-engine/src/game/c
 import { ExitGameFullscreenModeMessage } from "@impower/spark-engine/src/game/core/classes/messages/ExitGameFullscreenModeMessage";
 import { GameAutoAdvancedToContinueMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameAutoAdvancedToContinueMessage";
 import { GameAwaitingInteractionMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameAwaitingInteractionMessage";
+import { GameShownBeatMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameShownBeatMessage";
 import { GameChosePathToContinueMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameChosePathToContinueMessage";
 import { GameClickedToContinueMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameClickedToContinueMessage";
 import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEncounteredRuntimeError";
+import { GameToggledConsoleMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameToggledConsoleMessage";
 import { RuntimeDiagnosticsMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/RuntimeDiagnosticsMessage";
-import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
+import type { SimulationError } from "@impower/sparkdown/src/route";
+import { AwaitedPicture, type AwaitedPictureKind } from "./utils/AwaitedPicture";
+import { HeldReports } from "./utils/HeldReports";
+import type { PreviewUpdateOptions } from "./utils/PreviewUpdateOptions";
+import { reportUnlessRestarted } from "./utils/reportUnlessRestarted";
+import {
+  restoreWorkerDebugger,
+  type GamePlayerOptions,
+} from "./utils/restoreWorkerDebugger";
 import { RuntimeDiagnosticsRun } from "./utils/RuntimeDiagnosticsRun";
 import {
   GameExecutedMessage,
@@ -38,10 +71,15 @@ import { GameExitedMessage } from "@impower/spark-engine/src/game/core/classes/m
 import { GameWorkerRestartedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameWorkerRestartedMessage";
 import { GameExitedThreadMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExitedThreadMessage";
 import { GameFinishedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameFinishedMessage";
+import { GameEndedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEndedMessage";
 import { GameHitBreakpointMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameHitBreakpointMessage";
+import { GamePlayedBeatMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePlayedBeatMessage";
 import { GamePreviewedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePreviewedMessage";
-import { GameReloadedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameReloadedMessage";
-import { GameResizedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameResizedMessage";
+import {
+  GameResizedMessage,
+  type GameResizedParams,
+} from "@impower/spark-engine/src/game/core/classes/messages/GameResizedMessage";
+import { GameRolledMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameRolledMessage";
 import { GameStartedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameStartedMessage";
 import { GameStartedThreadMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameStartedThreadMessage";
 import { GameSteppedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameSteppedMessage";
@@ -53,55 +91,135 @@ import { GetGameStackTraceMessage } from "@impower/spark-engine/src/game/core/cl
 import { GetGameThreadsMessage } from "@impower/spark-engine/src/game/core/classes/messages/GetGameThreadsMessage";
 import { GetGameVariablesMessage } from "@impower/spark-engine/src/game/core/classes/messages/GetGameVariablesMessage";
 import { PauseGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/PauseGameMessage";
-import { ResizeGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/ResizeGameMessage";
+import {
+  ResizeGameMessage,
+  type GameAspectRatio,
+  type GameFit,
+} from "@impower/spark-engine/src/game/core/classes/messages/ResizeGameMessage";
+import { PlayBeatMessage } from "@impower/spark-editor-protocol/src/protocols/preview/PlayBeatMessage";
+import { SetAutoPlayBeatsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetAutoPlayBeatsMessage";
+import { SetPlayAudioMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetPlayAudioMessage";
+import { SkipBeatMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SkipBeatMessage";
+import {
+  clearPlayerBarExecution,
+  COMMON_ASPECT_RATIOS,
+  initialPlayerBarState,
+  matchAspectRatio,
+  playerStatuses,
+  reducePlayerBar,
+  relativeScriptPath,
+  sameStatuses,
+  type PlayerBarState,
+} from "./components/PlayerBar/playerBarState";
+import { SetAnimatePortraitsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetAnimatePortraitsMessage";
+import { SetSimulatedColorSchemeMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetSimulatedColorSchemeMessage";
+import { ColorSchemeHost } from "./app/ColorSchemeHost";
+import {
+  SetStartingDisplayModeMessage,
+} from "@impower/spark-engine/src/game/core/classes/messages/SetStartingDisplayModeMessage";
 import { RestartGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/RestartGameMessage";
 import { SetGameBreakpointsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameBreakpointsMessage";
 import { SetGameDataBreakpointsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameDataBreakpointsMessage";
+import { SetGameVariableMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameVariableMessage";
 import { SetGameFunctionBreakpointsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameFunctionBreakpointsMessage";
+import { RollBackGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/RollBackGameMessage";
+import { RollForwardGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/RollForwardGameMessage";
 import { StartGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StartGameMessage";
-import { StepGameClockMessage } from "@impower/spark-engine/src/game/core/classes/messages/StepGameClockMessage";
 import { StepGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StepGameMessage";
 import { StopGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StopGameMessage";
 import { UnpauseGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/UnpauseGameMessage";
 import { ErrorType } from "@impower/spark-engine/src/game/core/enums/ErrorType";
 import type { DocumentLocation } from "@impower/spark-engine/src/game/core/types/DocumentLocation";
-import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage";
-import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
-import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectedCompilerDocumentMessage";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import {
-  CompilerRestartedError,
-  SparkdownWorkspace,
-} from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
+import type { GameEnding } from "@impower/spark-engine/src/game/core/types/GameEnding";
+import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
+import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/messages";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import type { MorphArtifact, MorphRef } from "@impower/sparkdown/src/morph/types";
+import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { Application, type GameEndpoint } from "./app/Application";
+import { MorphPlayback } from "./app/morph/MorphPlayback";
+import { markPlayStarted } from "./app/utils/AudioStartMarks";
 import type { WorkerGameLink } from "./main/workers/WorkerGameLink";
 import type { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import { toResponseError } from "@impower/jsonrpc/src/common/utils/toResponseError";
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
 import { ConnectPlayMessage } from "./main/workers/messages/ConnectPlayMessage";
-import { PlayMessage } from "./main/workers/messages/PlayMessage";
+import { NO_BEAT_REFUSAL, PlayMessage } from "./main/workers/messages/PlayMessage";
+import { startRefusalAt } from "./main/utils/startRefusal";
 import { StartPlayMessage } from "./main/workers/messages/StartPlayMessage";
 import { StopPlayMessage } from "./main/workers/messages/StopPlayMessage";
+import { LastRunMessage } from "./main/workers/messages/LastRunMessage";
+import type { RunMeeting } from "@impower/spark-engine/src/game/core/types/PreviewRoute";
 import { conflate } from "./utils/conflate";
 import { describeSimulationFailure } from "./utils/describeSimulationFailure";
 import { programIdentity, type IdentifiableProgram } from "./utils/programIdentity";
 import { workerHangMessage } from "./utils/workerHangMessage";
 import { profile } from "./utils/profile";
-
-const COMMON_ASPECT_RATIOS = [
-  [16, 9],
-  [9, 16],
-  [4, 3],
-  [3, 4],
-  [21, 9],
-  [1, 1],
-] as const;
+import { renderRouteViews } from "./route/renderRouteViews";
+import {
+  DidChangeRouteViewMessage,
+  RouteViewActionMessage,
+  type HostedValuesEvent,
+} from "./route/routeViewMessages";
+import {
+  changedPins,
+  LAST_RUN_CHANGED,
+  lastRunChange,
+  DEFAULT_ROUTE_TOGGLES,
+  PIN_NOT_SAVED,
+  routeTogglesFrom,
+  type RouteKind,
+  type RoutePinChange,
+  type RouteViewState,
+} from "./route/routeView";
+import { SetRouteTogglesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetRouteTogglesMessage";
+import {
+  SetRoutePinsMessage,
+  type RoutePin,
+} from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
+import { ChangeRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ChangeRoutePinsMessage";
+import { DidChangeRouteTogglesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/DidChangeRouteTogglesMessage";
+import { ShowDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/window/ShowDocumentMessage";
+import { SetStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetStartingValuesMessage";
+import { ChangeStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ChangeStartingValuesMessage";
+import { SetGameStartingValuesMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameStartingValuesMessage";
+import { GetGameStartingValueListingMessage } from "@impower/spark-engine/src/game/core/classes/messages/GetGameStartingValueListingMessage";
+import {
+  listingItems,
+  ownEntry,
+  startingValuesFrom,
+  type StartingValueListing,
+  type StartingValues,
+  type StartingValueSet,
+} from "@impower/sparkdown/src/program/startingValueLiterals";
+import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
+import { GameSavedSceneEntryMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameSavedSceneEntryMessage";
+import type { RouteTab } from "./route/startingValuesView";
+import {
+  answered,
+  changed,
+  drafted,
+  emptyFields,
+  fieldsView,
+  hostSent,
+  resetAll,
+  shownValues,
+  startChanged,
+  type StartingValuesFields,
+} from "./route/startingValuesFields";
+import type { StartingValuesEvents } from "./route/StartingValuesViews";
+import { SavesController } from "./saves/SavesController";
+import { renderSavesViews } from "./saves/renderSavesViews";
+import { draftKeyOf, rowMenuTakesPress, savesEscape } from "./saves/savesView";
+import {
+  DidChangeSavesViewMessage,
+  runSavesAction,
+  SavesViewActionMessage,
+} from "./saves/savesViewMessages";
 
 const MIN_HEIGHT = 100;
 
-// Middleware for the controller's ProtocolObserver: bracket every protocol
-// handler with performance marks so message-handling time shows up in the
-// profiler. Async so the "end" mark lands after the handler actually settles.
 const profileMessageHandling =
   (handler: (message: any) => any) => async (message: { method: string }) => {
     profile("start", message.method);
@@ -112,8 +230,6 @@ const profileMessageHandling =
     }
   };
 
-/** One autocomplete suggestion to preview: the request that asked for it, and
- *  what it would compile. */
 export interface CompletionEvaluation {
   params: PreviewCompletionParams & {
     contentChanges: NonNullable<PreviewCompletionParams["contentChanges"]>;
@@ -122,17 +238,15 @@ export interface CompletionEvaluation {
   filesRevision: number;
 }
 
-/** A suggestion that was drawn, with the program it was drawn from, so a
- *  return to it can draw it again without compiling. */
 export interface ShownCompletion {
   evaluation: CompletionEvaluation;
   program: SparkProgram;
 }
 
-/** What a suggestion would compile, as one comparable string: the document
- *  and version the edit applies to, the edit, the line shown, and the project
- *  files it was compiled against. Two suggestions with the same key produce
- *  the same program and the same preview. */
+const COMPLETION_PREPARING_STATUS_DELAY = 150;
+
+const AUTO_PLAY_SETTLE_MS = 200;
+
 export const completionKey = (
   params: Pick<
     PreviewCompletionParams,
@@ -148,18 +262,8 @@ export const completionKey = (
     params.contentChanges,
   ]);
 
-/** How long a suggestion may be prepared before the status says so. Most
- *  finish sooner on a small project, and a message that flashes for a moment
- *  on every arrow key reads as flicker. */
-const COMPLETION_PREPARING_STATUS_DELAY = 150;
-
-/** How long PLAY asked for while the worker restarts waits for the restarted
- *  worker's program: a cold compile of a large project takes a few seconds
- *  (#679). */
 const PROGRAM_AFTER_RESTART_WAIT_MS = 60_000;
 
-// Module-level singleton. Set via setWorkspace() before any controller is
-// constructed.
 let workspace: (SparkdownWorkspace & WorkerDisplayWorkspace) | undefined;
 
 export function setWorkspace(
@@ -168,31 +272,60 @@ export function setWorkspace(
   workspace = ws;
 }
 
-/** Log `e`, unless it is what every request still waiting on the player's
- *  worker is settled with when the worker is restarted (#679), which
- *  `handleWorkerHang` reports once. */
-const reportUnlessRestarted = (e: unknown) => {
-  if (!(e instanceof CompilerRestartedError)) {
-    console.error(e);
-  }
-};
+let markControllerListening: () => void = () => {};
 
-/** PLAY's game in the worker, as the page follows it. */
+const controllerListening = new Promise<void>((resolve) => {
+  markControllerListening = resolve;
+});
+
+export function whenControllerListening(): Promise<void> {
+  return controllerListening;
+}
+
+
+interface PlayOutcome {
+  started: boolean;
+  refusal?: string;
+  previewShown?: boolean;
+  owned?: boolean;
+}
+
 interface WorkerPlay {
-  /** The summary of the program it runs. */
   program: SparkProgram;
   state: "starting" | "running";
-  /** The run the worker built for it, once it has answered. */
   run?: number;
-  /** Where the application that shows it hears it. */
   sink?: (message: Message) => void;
-  /** How far the editor stepped the application's clock while PLAY started,
-   *  which the worker's game is stepped by once it runs: steps add, so their
-   *  order does not matter. */
-  stepped: number;
-  /** `player/startPlay` is sent: the game runs in the worker, whatever the
-   *  start still brings it to. */
   startSent?: boolean;
+  startFrom?: { file: string; line: number };
+  ended?: GameEnding;
+  exitClaimed?: boolean;
+  save?: string;
+}
+
+interface InstalledPreviewBeat extends DefinitionPreviewPoint {
+  app: Application;
+  program: SparkProgram;
+  confirmed: boolean;
+}
+
+export interface InspectorPreview {
+  type: string;
+  state: unknown;
+  inspector: DefinitionInspector;
+  Panel: ComponentType<DefinitionPanelProps<never, DefinitionInspector>>;
+}
+
+type PreviewOutputIntent =
+  | { kind: "beat"; destination?: DefinitionPreviewPoint; carry?: InstalledPreviewBeat }
+  | { kind: "inspector"; type: string; point: DefinitionPreviewPoint }
+  | { kind: "hidden" };
+
+export interface PlayerBarView {
+  routeShown: boolean;
+  snapping: boolean;
+  runRefusal?: string;
+  workspace?: string;
+  previewAudio?: { beat: boolean; inspector: boolean };
 }
 
 export interface GamePlayerRefs {
@@ -201,22 +334,12 @@ export interface GamePlayerRefs {
   gameView: HTMLElement;
   gameUI: HTMLElement;
   game: HTMLElement;
-  playButton: HTMLElement | null;
   toolbar: HTMLElement | null;
-  leftItems: HTMLElement | null;
-  locationItems: HTMLElement | null;
-  launchStateIcon: HTMLElement | null;
-  launchInfo: HTMLElement | null;
-  launchLabel: HTMLElement | null;
-  executionInfo: HTMLElement | null;
-  connectionLabel: HTMLElement | null;
-  executedLabel: HTMLElement | null;
-  sizeLabel: HTMLElement | null;
-  aspectRatioLabel: HTMLElement | null;
-  resetButton: HTMLElement | null;
-  fullscreenButton: HTMLElement | null;
-  /** Where the autocomplete suggestion preview reports its state. */
-  completionStatus?: HTMLElement | null;
+  routeButton?: HTMLElement | null;
+  routeList?: HTMLElement | null;
+  savesButton?: HTMLElement | null;
+  savesMenu?: HTMLElement | null;
+  saveNote?: HTMLElement | null;
 }
 
 export class GamePlayerController {
@@ -224,53 +347,81 @@ export class GamePlayerController {
   protected refs: GamePlayerRefs;
 
   _audioContext?: AudioContext;
-  /** The preview the worker's game displays, while it does: the program
-   *  whose frame the screen shows or is being drawn. */
   _workerGame?: { program?: SparkProgram };
-  /** Stop listening to the worker's game. */
   _stopListeningToWorker?: () => void;
-  /** PLAY's game in the worker, from the moment PLAY asks for it until it
-   *  stops: the program it runs, and whether it has started. */
   _workerPlay?: WorkerPlay;
-  /** Stop listening to PLAY's game in the worker. */
   _stopListeningToPlay?: () => void;
-  /** PLAY's game in the worker while STOP waits for the worker to end it. */
   _endingPlay?: WorkerPlay;
-  /** Stop hearing that the worker was restarted. */
   _stopHearingHangs?: () => void;
-  /** Settles once a program reaches the page after the worker was
-   *  restarted, which then holds none until it has compiled. */
+  _stopHearingSelections?: () => void;
+  private _selecting = 0;
+  private _selectingUi?: Application["ui"];
   _programAfterRestart?: { arrived: Promise<void>; arrive: () => void };
-  /** How long PLAY waits for it (`PROGRAM_AFTER_RESTART_WAIT_MS`). */
   _programAfterRestartWaitMs = PROGRAM_AFTER_RESTART_WAIT_MS;
-  /** PLAY is setting up its game, so no preview may take the screen. */
   _startingPlay = false;
+  protected _awaited = new AwaitedPicture<Application>(() => this.publishGameState());
   _app?: Application;
   _debugging = false;
   _program?: SparkProgram;
+  _playRefusal?: string;
+  protected _lastStartedRun?: WorkerPlay;
   private _mounted = false;
-  /** The controller has gone: nothing it began may start a game or publish
-   *  its state from then on. */
   private _disposed = false;
   private _previewPosition: GameState["position"] = null;
+
+  private _displayedBeatDescription: GameState["shownBeatDescription"] = null;
+
+  private _shownBeatFinished = false;
   private _selectionVersion = 0;
   private _launchState: GameState["launchState"] = null;
-  /** Counts the preview updates, so one that another overtakes while it
-   *  waits can tell (`updatePreview`). */
+  protected _routeState: RouteViewState = {
+    open: false,
+    toggles: { ...DEFAULT_ROUTE_TOGGLES },
+    tab: "route",
+    pins: [],
+  };
+  protected _valueFields: StartingValuesFields = emptyFields();
+
+  protected _valuesShownStart?: string;
+
+  protected _valuesSearch = "";
+  protected _listing?: { key: string; listing?: StartingValueListing };
+
+  protected _saves = new SavesController({
+    requestHost: (type, params) => this.requestHost(type, params),
+    askWorker: (type, params) => this.askWorkerGame(type, params),
+    playing: () => this._workerPlay?.state === "running",
+    canPlace: () => this._program != null,
+    run: () => this._workerPlay?.run,
+    playFromSave: (data) => this.playFromSave(data),
+    changed: () => {
+      this.renderSaves();
+      this.renderRoute();
+    },
+  });
+
+  protected _loadSaveOpen = false;
+
+  protected _pendingHostRequests = new Set<() => void>();
+
+  protected _renderingSaves = false;
+
+  protected _savesRenderDue = false;
+
+  protected _loaded?: {
+    start: string;
+    name: string;
+    before: StartingValueSet;
+    after: StartingValueSet;
+    failed?: boolean;
+  };
+
+  protected _playSave?: string;
   _previewUpdates = 0;
-  // ---- Runtime diagnostics ------------------------------------------------
-  //
-  // The editor shows the runtime errors and warnings of one run at a time:
-  // PLAY, or the preview at the author's line with the route replayed to it.
-  // A new PLAY replaces the run, and so does a preview at another position or
-  // of another program. STOP keeps PLAY's run: the preview it hands the
-  // screen back to, at the line PLAY stopped on, is not a new position.
 
   protected _runtimeRun?: RuntimeDiagnosticsRun;
-  /** The preview position the current run belongs to, if any. */
   protected _runtimeRunPosition?: string;
 
-  /** A preview position, as runs are told apart by it. */
   protected runtimePosition(
     program: IdentifiableProgram | undefined,
     file: string,
@@ -279,8 +430,6 @@ export class GamePlayerController {
     return `${programIdentity(program)} ${file}:${line}`;
   }
 
-  /** Begin a new run of `program`, whose errors `owner` reports, with the
-   *  errors the route to its start raised. */
   protected beginRuntimeRun(
     program: SparkProgram,
     owner: unknown,
@@ -288,16 +437,31 @@ export class GamePlayerController {
     position?: string,
   ) {
     const run = new RuntimeDiagnosticsRun(program, owner);
+    const previous = this._runtimeRun;
+    if (previous && previous.program === program) {
+      run.keepChangeBakes(previous);
+    }
     for (const error of errors) {
       run.add(error);
     }
     this._runtimeRun = run;
     this._runtimeRunPosition = position;
+    const morphs = this.morphs;
+    if (morphs) {
+      morphs.reportChangeBake = (ref, artifact) => this.recordChangeBake(run, ref, artifact);
+    }
     this.reportRuntimeDiagnostics();
   }
 
-  /** Begin the preview's run at a position, unless the current run already
-   *  belongs to that position. */
+  protected recordChangeBake(run: RuntimeDiagnosticsRun, ref: MorphRef, artifact: MorphArtifact) {
+    if (this._runtimeRun !== run || this.displayingSpeculative) {
+      return;
+    }
+    if (run.addChangeBake(ref, artifact)) {
+      this.reportRuntimeDiagnostics();
+    }
+  }
+
   protected beginPreviewRuntimeRun(
     program: SparkProgram,
     owner: unknown,
@@ -312,7 +476,6 @@ export class GamePlayerController {
     this.beginRuntimeRun(program, owner, errors, position);
   }
 
-  /** An error `owner` reported as its game raised it. */
   protected recordRuntimeError(owner: unknown, error: SimulationError) {
     const run = this._runtimeRun;
     if (!run || run.owner !== owner || this.displayingSpeculative) {
@@ -323,10 +486,6 @@ export class GamePlayerController {
     }
   }
 
-  /** Send the editor the current run's whole report: as each run begins,
-   *  and as it raises something new. A run that says what the last one said
-   *  is still reported, since the language server takes each report as the
-   *  program as it is now. */
   protected reportRuntimeDiagnostics() {
     const run = this._runtimeRun;
     if (!run) {
@@ -338,62 +497,21 @@ export class GamePlayerController {
     );
   }
 
-  // ---- Autocomplete suggestion previews -----------------------------------
-  //
-  // A highlighted suggestion is compiled as a hypothetical edit and shown in
-  // place of the real document until the list closes. Everything below keeps
-  // that hypothetical program out of the real state above: `_program` always
-  // describes the real document, which is what PLAY and the next real preview
-  // start from.
-  //
-  // A suggestion is identified by what it would compile (`completionKey`), not
-  // by when it was asked for, so returning to a suggestion reuses a result
-  // that is still on screen, and a result for anything but the newest wanted
-  // suggestion is dropped before it can touch the screen or the status.
-  /** The list being previewed, while it is open. */
   _completionSession: { uri: string; session: number } | null = null;
-  /** The newest `textDocument/previewCompletion` handled. */
   _completionRequest = 0;
-  /** The suggestion the screen should show, or null for the real document. */
   _completionWanted: CompletionEvaluation | null = null;
-  /** The one suggestion being compiled; at most one at a time. */
   _completionEvaluating: CompletionEvaluation | null = null;
-  /** The newest suggestion waiting for that compile to finish. A newer one
-   *  replaces it, so holding an arrow key queues nothing. */
   _completionPending: CompletionEvaluation | null = null;
-  /** The last suggestion drawn completely, with the program it was drawn
-   *  from. The screen shows it while the game still holds its program. */
   _completionShown: ShownCompletion | null = null;
   _completionStatus: CompletionPreviewStatus | null = null;
-  _completionStatusTimer = 0;
-  /** Counts suggestion programs, so each gets a version no real program has
-   *  and the game always swaps programs to show one. */
+  _completionStatusShown: CompletionPreviewStatus | null = null;
+  _completionStatusTimer?: number;
   _completionPrograms = 0;
-  /** After an accepted suggestion whose frame is on screen: keep it until a
-   *  program compiled from the accepted document arrives. */
   _completionAccepted: { uri: string; version: number } | null = null;
-  /** Every suggestion program handed to the game. */
   _completionProgramSet = new WeakSet<SparkProgram>();
-  /** The newest real program would not compile. */
   _canonicalInvalid = false;
 
-  _options?: {
-    workspace?: string;
-    startFrom?: { file: string; line: number } | null;
-    simulationOptions?: Record<
-      string,
-      {
-        favoredConditions?: (boolean | undefined)[];
-        favoredChoices?: (number | undefined)[];
-      }
-    >;
-    breakpoints?: { file: string; line: number }[];
-    functionBreakpoints?: { name: string }[];
-    dataBreakpoints?: { dataId: string }[];
-    /** What the editor last asked of the preview's debug toggle, which the
-     *  game built next enters as the breakpoints above are applied to it. */
-    debugging?: boolean;
-  };
+  _options?: GamePlayerOptions;
 
   private _resolveLoadingInitialProgram!: () => void;
   private _loadingInitialProgram?: Promise<void> = new Promise<void>(
@@ -401,13 +519,10 @@ export class GamePlayerController {
       this._resolveLoadingInitialProgram = resolve;
     },
   );
-  /** The program whose frame the screen shows, or is being drawn. */
   get screenProgram(): SparkProgram | undefined {
     return this._workerPlay?.program ?? this._workerGame?.program;
   }
 
-  /** PLAY runs, or is starting in the worker: nothing previews, and a new
-   *  program restarts the run. */
   get playing(): boolean {
     return this._workerPlay != null;
   }
@@ -423,14 +538,177 @@ export class GamePlayerController {
   _resizeStartY = 0;
   _resizeStartHeight = 0;
   _gameResizeObserver?: ResizeObserver;
+  _fit: GameFit = "auto";
+  _fitRatio: GameAspectRatio | null = null;
+  _stepping = false;
+  _ending: GameEnding | null = null;
+  protected _bar: PlayerBarState = initialPlayerBarState;
+  protected _barView: PlayerBarView = {
+    routeShown: false,
+    snapping: false,
+  };
+  protected _barListeners = new Set<
+    (state: PlayerBarState, view: PlayerBarView) => void
+  >();
 
-  // Owns every protocol-bus subscription; `dispose()` detaches them all. The
-  // profiling middleware instruments each handler.
   protected _protocols = new ProtocolObserver(profileMessageHandling);
 
-  constructor(host: HTMLElement, refs: GamePlayerRefs) {
+  protected readonly _resizable: boolean;
+
+  protected readonly _hosted: boolean;
+
+  protected readonly _placeholders: boolean;
+
+  private _inspectorVisible = false;
+  private _inspectorFollowsCursor = false;
+  private _inspectorCaret?: DefinitionPreviewPoint;
+  private _pendingInspectorCaret?: DefinitionPreviewPoint;
+  private _previewBeat?: InstalledPreviewBeat;
+  private _previewOutputApp?: Application;
+  private _previewOutputIntent: PreviewOutputIntent = { kind: "beat" };
+  private _inspectorShowing?: string;
+  private _inspectorPreview?: InspectorPreview;
+  private _playInspectorAudio = true;
+  private _inspectorConfigured = false;
+  private readonly _inspectors: DefinitionInspectorSet;
+
+  constructor(
+    host: HTMLElement,
+    refs: GamePlayerRefs,
+    options: {
+      resizable?: boolean;
+      hosted?: boolean;
+      placeholders?: boolean;
+      onInspectorPreview?: (preview: InspectorPreview | null) => void;
+    } = {},
+  ) {
     this.host = host;
     this.refs = refs;
+    this._resizable = options.resizable ?? true;
+    this._hosted = options.hosted ?? false;
+    this._placeholders = options.placeholders ?? false;
+    const registrations = new Map<string, AnyDefinitionInspectorRegistration>();
+    for (const registration of [...builtinInspectors, ...definitionInspectorRegistrations()]) {
+      registrations.set(registration.type, registration);
+    }
+    this._inspectors = new DefinitionInspectorSet(new Map([...registrations.values()].map((registration) => {
+      const { type } = registration;
+      const inspector: DefinitionInspector = registration.create({
+        type,
+        lookup: <T extends DefinitionTarget>(point: DefinitionPreviewPoint) =>
+          (workspace?.inspectDefinition?.(type, point) ?? Promise.resolve(null)) as Promise<DefinitionLookupResult<T>>,
+        sourceVersion: (uri) => workspace?.sourceVersion?.(uri),
+        sourceGeneration: (uri) => workspace?.sourceGeneration?.(uri),
+        eligible: () => this.inspectorPreviewEligible(),
+        resume: (point, explicit) => {
+          if (explicit) void this.editDefinitionInPreview(type, point);
+          else if (this._inspectorFollowsCursor) this.followInspectorCaret(point);
+        },
+        change: (state) => {
+          if (!state && this._inspectorPreview && this._inspectorPreview.type !== type) return;
+          if (state) this.cancelLanding();
+          if (state) this._inspectorPreview = { type, state, inspector, Panel: registration.Panel };
+          else this._inspectorPreview = undefined;
+          if (state) this._inspectors.shown(type);
+          options.onInspectorPreview?.(this._inspectorPreview ?? null);
+          const showing = this._inspectorPreview?.type;
+          if (showing) this._awaited.endKind("preview");
+          if (this._inspectorShowing !== showing) {
+            this._inspectorShowing = showing;
+            sendProtocolMessage(ShowingDefinitionInspector.notification({ type: showing ?? null }), this.host);
+            this.publishGameState();
+          }
+        },
+        edit: (params) => workspace?.editDefinition?.(type, params) ??
+          Promise.resolve({ refused: "The script is not available." }),
+        apply: (params) => this.requestHost(ApplyDefinitionEdit, params),
+        settle: <T extends DefinitionTarget, R>(edit: DefinitionSettleEdit, preparation: DefinitionPreparation<T, R>) =>
+          workspace?.settleDefinition?.(type, edit, preparation) ??
+            Promise.resolve<DefinitionSettlement<T, R>>({ outcome: "rejected" }),
+        request: (method, params) => workspace?.gameLink?.request(method, params) ?? Promise.resolve(undefined),
+        audioContext: async () => {
+          await this.ensureAudioContext();
+          return this._audioContext;
+        },
+        sampleRate: () => this._audioContext?.sampleRate,
+      });
+      return [type, inspector] as const;
+    })));
+  }
+
+  private inspectorPreviewEligible() {
+    return this._mounted && this._inspectorVisible && !this.playing &&
+      !this._startingPlay && document.visibilityState !== "hidden";
+  }
+
+  private inspectorPoint(point = this._options?.startFrom): DefinitionPreviewPoint | undefined {
+    return point ? { uri: point.file, line: point.line } : undefined;
+  }
+
+  private showInspectedPosition(point: DefinitionPreviewPoint) {
+    this._options ??= {};
+    this._options.startFrom = { file: point.uri, line: point.line };
+    this._previewPosition = point;
+    this._displayedBeatDescription = null;
+    this.publishGameState();
+  }
+
+  backFromInspector = () => {
+    const point = this._inspectorFollowsCursor && (this._inspectorCaret ?? this.inspectorPoint());
+    if (point && this.inspectorPreviewEligible()) {
+      this.followInspectorCaret(point);
+    } else {
+      this._inspectors.clear();
+      this.restoreHeldPreviewOutput();
+    }
+  };
+
+  private async inspectStoppedDefinition(point: DefinitionPreviewPoint, explicit = false, onAdmit?: () => void, type?: string) {
+    let intent = explicit ? undefined : this.prepareBeatDestination(point);
+    const selection = await this._inspectors.select(point, explicit, explicit && type != null ? (admitted) => {
+      onAdmit?.();
+      intent = this.setPreviewOutputIntent({ kind: "inspector", type, point: admitted });
+    } : undefined, type);
+    const inspecting = selection.result;
+    if (intent !== this._previewOutputIntent || inspecting === undefined) return;
+    if (explicit && inspecting === false) this.restoreHeldPreviewOutput();
+    if (!explicit && inspecting !== false && selection.type != null) {
+      this.setPreviewOutputIntent({ kind: "inspector", type: selection.type, point });
+    }
+    return inspecting;
+  }
+
+  private async editDefinitionInPreview(type: string, point: DefinitionPreviewPoint) {
+    if (!this.inspectorPreviewEligible()) return;
+    const inspecting = await this.inspectStoppedDefinition(point, true, () => {
+      const held = this._previewBeat;
+      if (held) {
+        this._options ??= {};
+        this._options.startFrom = { file: held.uri, line: held.line };
+      }
+    }, type);
+    if (typeof inspecting === "object" && this._inspectors.selectionOf(type) === inspecting.point) {
+      await workspace?.compileTextDocument({ textDocument: { uri: inspecting.compileUri } });
+    }
+  }
+
+  private followInspectorCaret(point: DefinitionPreviewPoint) {
+    const caret = { line: point.line, character: point.character ?? 0 };
+    void this.handleSelectedCompilerDocument(SelectedCompilerDocumentMessage.type.notification({
+      textDocument: { uri: point.uri },
+      selectedRange: { start: caret, end: caret },
+      userEvent: true,
+      docChanged: false,
+    }));
+  }
+
+  changePreviewAudio = (source: "beat" | "inspector", enabled: boolean) => {
+    sendProtocolMessage(ChangePreviewAudioPreference.notification({ source, enabled }), this.host);
+  };
+
+  private refreshPreviewAudioMenu() {
+    if (!this._inspectorConfigured) return;
+    this.updateBarView({ previewAudio: { beat: this._playAudio, inspector: this._playInspectorAudio } });
   }
 
   setup(): void {
@@ -438,76 +716,93 @@ export class GamePlayerController {
     this._stopHearingHangs = workspace?.addWorkerHangListener?.(
       this.handleWorkerHang,
     );
+    this._stopHearingSelections = workspace?.addSelectionListener?.(
+      this.handleSelecting,
+    );
     this._mounted = true;
     this.publishGameState();
     window.addEventListener("contextmenu", this.handleContextMenu, true);
     window.addEventListener("dragstart", this.handleDragStart);
     window.addEventListener("resize", this.handleResize);
-    // Unlock/adopt the shared AudioContext on the first user interaction with the
-    // preview so voices start playing immediately (browsers require a gesture).
     window.addEventListener("pointerdown", this.handleUserInteraction, true);
     window.addEventListener("keydown", this.handleUserInteraction, true);
-    this.refs.playButton?.addEventListener("click", this.handleClickPlayButton);
-    this.refs.toolbar?.addEventListener(
-      "pointerdown",
-      this.handlePointerDownToolbar,
-    );
-    this.refs.toolbar?.addEventListener(
-      "pointermove",
-      this.handlePointerMoveToolbar,
-    );
-    this.refs.toolbar?.addEventListener(
-      "pointerup",
-      this.handlePointerUpToolbar,
-    );
-    this.refs.fullscreenButton?.addEventListener(
-      "pointerdown",
-      this.handlePointerDownFullscreenButton,
-    );
-    this.refs.fullscreenButton?.addEventListener(
-      "pointerup",
-      this.handlePointerUpFullscreenButton,
-    );
-    this.refs.fullscreenButton?.addEventListener(
-      "click",
-      this.handleClickFullscreenButton,
-    );
+    window.addEventListener("blur", this._inspectors.blur);
+    window.addEventListener("focus", this._inspectors.focus);
+    document.addEventListener("visibilitychange", this.handleVisibilityChange);
+    if (this._resizable) {
+      this.refs.toolbar?.addEventListener(
+        "pointerdown",
+        this.handlePointerDownToolbar,
+      );
+      this.refs.toolbar?.addEventListener(
+        "pointermove",
+        this.handlePointerMoveToolbar,
+      );
+      this.refs.toolbar?.addEventListener(
+        "pointerup",
+        this.handlePointerUpToolbar,
+      );
+    }
     this._gameResizeObserver = new ResizeObserver(this.handleResize);
     this._gameResizeObserver.observe(this.refs.game);
-    this.updateSizeAndAspectRatioDisplay();
+    this._gameResizeObserver.observe(this.refs.viewport);
+    this.reportSize();
+    window.addEventListener("pointerdown", this.handleSavesPointerDown, true);
+    window.addEventListener("keydown", this.handleSavesKeyDown, true);
+    this.renderSaves();
+    void this._saves.load();
     sendProtocolMessage(
       ConnectedPreviewMessage.type.notification({ type: "game" }),
       this.host,
     );
+    markControllerListening();
   }
 
   dispose(): void {
-    if (this._completionStatusTimer) {
-      clearTimeout(this._completionStatusTimer);
-      this._completionStatusTimer = 0;
-    }
+    this._reports.release();
     this._mounted = false;
     this._disposed = true;
+    for (const cancel of [...this._pendingHostRequests]) {
+      cancel();
+    }
+    this.setPreviewOutputApp(undefined);
+    this.setPreviewOutputIntent({ kind: "hidden" });
+    this._inspectors.clear();
+    window.clearTimeout(this._completionStatusTimer);
+    this._completionStatusTimer = undefined;
+    this.cancelLanding();
     this._stops += 1;
+    window.removeEventListener("pointerdown", this.handleSavesPointerDown, true);
+    window.removeEventListener("keydown", this.handleSavesKeyDown, true);
+    renderRouteViews(this.routeViewTargets(), null);
+    renderSavesViews(this.savesTargets(), null);
+    this._saves.dispose();
+    ColorSchemeHost.release(this.refs.gameUI);
     this._previewPosition = null;
+    this._displayedBeatDescription = null;
     this._selectionVersion++;
     this._launchState = null;
+    this._awaited.clear();
     this.publishGameState();
     this._protocols.dispose();
     this._stopHearingHangs?.();
     this._stopHearingHangs = undefined;
-    // What the worker's games show goes with the controller, as it goes when
-    // the preview detaches or PLAY stops, and so does PLAY's application,
-    // which no detach reaches.
+    this._stopHearingSelections?.();
+    this._stopHearingSelections = undefined;
+    this._selecting = 0;
+    this._selectingUi?.releaseDrawingAhead();
+    this._selectingUi = undefined;
     this.releaseGames().catch(console.error);
     window.removeEventListener("contextmenu", this.handleContextMenu);
     window.removeEventListener("dragstart", this.handleDragStart);
     window.removeEventListener("resize", this.handleResize);
     window.removeEventListener("pointerdown", this.handleUserInteraction, true);
     window.removeEventListener("keydown", this.handleUserInteraction, true);
-    this.refs.playButton?.removeEventListener(
-      "click",
-      this.handleClickPlayButton,
+    window.removeEventListener("blur", this._inspectors.blur);
+    window.removeEventListener("focus", this._inspectors.focus);
+    document.removeEventListener(
+      "visibilitychange",
+      this.handleVisibilityChange,
     );
     this.refs.toolbar?.removeEventListener(
       "pointerdown",
@@ -521,66 +816,84 @@ export class GamePlayerController {
       "pointerup",
       this.handlePointerUpToolbar,
     );
-    this.refs.fullscreenButton?.removeEventListener(
-      "pointerdown",
-      this.handlePointerDownFullscreenButton,
-    );
-    this.refs.fullscreenButton?.removeEventListener(
-      "pointerup",
-      this.handlePointerUpFullscreenButton,
-    );
-    this.refs.fullscreenButton?.removeEventListener(
-      "click",
-      this.handleClickFullscreenButton,
-    );
     this._gameResizeObserver?.disconnect();
+    this._barListeners.clear();
   }
 
-  protected async hidePlayButton() {
-    if (this.refs.playButton) {
-      this.refs.playButton.style.pointerEvents = "none";
-      this.refs.playButton.style.opacity = "0";
-      const animations = this.refs.playButton.getAnimations();
-      await Promise.allSettled(
-        animations.map((animation) => animation.finished),
-      );
-      this.refs.playButton.style.display = "none";
+  subscribeBar(
+    listener: (state: PlayerBarState, view: PlayerBarView) => void,
+  ): () => void {
+    this._barListeners.add(listener);
+    listener(this._bar, this._barView);
+    return () => {
+      this._barListeners.delete(listener);
+    };
+  }
+
+  protected updateBar(state: PlayerBarState, view = this._barView) {
+    if (state === this._bar && view === this._barView) {
+      return;
+    }
+    this._bar = state;
+    this._barView = view;
+    for (const listener of this._barListeners) {
+      listener(state, view);
+    }
+    if (!sameStatuses(this.statuses(), state.statuses)) {
+      this.publishGameState();
     }
   }
 
-  protected async showPlayButton() {
-    if (this.refs.playButton) {
-      this.refs.playButton.style.pointerEvents = "";
-      this.refs.playButton.style.opacity = "";
-      this.refs.playButton.style.display = "";
+  protected statuses() {
+    return playerStatuses(
+      this._completionStatusShown,
+      this._bar.executed != null,
+      this._ending,
+    );
+  }
+
+  protected updateBarView(patch: Partial<PlayerBarView>) {
+    const view = this._barView;
+    const changed = (Object.keys(patch) as (keyof PlayerBarView)[]).some(
+      (key) => patch[key] !== view[key],
+    );
+    if (changed) {
+      this.updateBar(this._bar, { ...view, ...patch });
     }
+  }
+
+  protected refusePlay(refusal: string | undefined) {
+    this._playRefusal = refusal;
+    if (refusal) {
+      this._resolveLoadingInitialProgram();
+    }
+    this.syncRunRefusal();
+  }
+
+  protected syncRunRefusal() {
+    this.updateBarView({
+      runRefusal: this._playRefusal ?? this.startRefusal() ?? undefined,
+    });
   }
 
   getRelativeFilePath(path: string | undefined) {
     if (!path) {
       return path;
     }
-    const ws = this._options?.workspace;
-    const relativePath =
-      ws && path.startsWith(ws) ? path.slice(ws.length + 1) : path;
-    const extIndex = relativePath.lastIndexOf(".");
-    if (extIndex < 0) {
-      return relativePath;
-    }
-    return relativePath.slice(0, extIndex);
+    return relativeScriptPath(path, this._options?.workspace);
   }
 
   protected updateLaunchStateIcon() {
     if (this._disposed) {
       return;
     }
-    const icon = this._app?.paused
-      ? "pause"
-      : this._workerPlay?.state === "running"
-        ? "play"
-        : "preview";
-    this.refs.launchStateIcon?.setAttribute("icon", icon);
-    this._launchState = icon;
+    this._launchState = this._workerPlay?.ended
+      ? "ended"
+      : this._app?.paused
+        ? "pause"
+        : this._workerPlay?.state === "running"
+          ? "play"
+          : "preview";
     this.publishGameState();
   }
 
@@ -590,166 +903,632 @@ export class GamePlayerController {
       programLoaded: this._mounted && this._program != null && this._launchState != null,
       programVersion: this._program?.version ?? null,
       launchState: this._launchState,
+      paused: !!this.controlledApp?.paused,
+      stepping: this._stepping,
+      run: this._workerPlay?.run ?? null,
       position: this._previewPosition,
+      shownBeatDescription: this._displayedBeatDescription,
+      shownBeatFinished: this._shownBeatFinished,
+      ...(this._inspectorShowing ? { inspectingDefinition: true } : {}),
       completion: this._completionStatus
         ? { request: this._completionRequest, status: this._completionStatus }
         : null,
+      ending: this._ending,
+      statuses: this.statuses(),
+      beat: {
+        playing: this._beatPlay != null,
+        refusal: this._beatRefusal,
+      },
+      startRefusal: this.startRefusal(),
+      awaitingPicture: this._awaited.kind,
     };
   }
 
+  protected startRefusal(): string | null {
+    const startFrom = this._options?.startFrom;
+    return this._program && startFrom
+      ? startRefusalAt(this._program, startFrom)
+      : null;
+  }
+
   private publishGameState() {
-    sendProtocolMessage(DidChangeGameStateMessage.type.notification(this.getGameState()), this.host);
+    const notification = DidChangeGameStateMessage.type.notification(
+      this.getGameState(),
+    );
+    this.updateBar(reducePlayerBar(this._bar, notification));
+    this.syncRunRefusal();
+    sendProtocolMessage(notification, this.host);
   }
 
-  protected updateExecutionLabels(params?: GameExecutedParams) {
-    if (!this.refs.locationItems || !this.refs.leftItems) {
-      return;
-    }
-    this.refs.locationItems.classList.toggle(
-      "error",
-      params?.simulation === "fail",
-    );
-    // The row turning red is the only thing that ever told an author a preview
-    // could not be simulated. Hovering it now says why. Attached to the whole
-    // row rather than to the 🞪 alone so that a failure with no 🞪 to point at
-    // (a line that is not part of the story flow) is still explained, and so
-    // there is no small target to find.
-    const failureMessage = describeSimulationFailure(
-      params?.simulation,
-      params?.simulationFailure,
-    );
-    if (failureMessage) {
-      this.refs.locationItems.title = failureMessage;
-      this.refs.locationItems.setAttribute("aria-label", failureMessage);
-    } else {
-      this.refs.locationItems.removeAttribute("title");
-      this.refs.locationItems.removeAttribute("aria-label");
-    }
-    const firstExecutedLocation = params?.firstLocation;
-    const lastExecutedLocation = params?.lastLocation;
+  protected updateExecutionLabels(params?: GameExecutedParams, run: number | null = null) {
+    this.updateRoute(params);
     if (!params || (!this._workerGame && !this._workerPlay)) {
-      this.refs.leftItems.hidden = true;
+      this.updateBar(clearPlayerBarExecution(this._bar));
       return;
     }
-    this.refs.leftItems.hidden = false;
-    // The page holds only a program's summary, which has no locations to
-    // look paths up in: the worker that holds the program sends them with
-    // the report.
-    if (
-      (this._program || params.simulateLocation) &&
-      params.simulatePath &&
-      params.simulation === "fail"
-    ) {
-      const simulateFromLocation = params.simulateLocation;
-      if (simulateFromLocation) {
-        const filePath = this.getRelativeFilePath(simulateFromLocation.uri);
-        const lineNumber = simulateFromLocation.range.start.line + 1;
-        if (this.refs.launchLabel) {
-          this.refs.launchLabel.textContent = `${filePath} : ${lineNumber}`;
-        }
-      } else if (this.refs.launchLabel) {
-        this.refs.launchLabel.textContent = "";
-      }
-    } else if (firstExecutedLocation) {
-      const filePath = this.getRelativeFilePath(firstExecutedLocation.uri);
-      const lineNumber = firstExecutedLocation.range.start.line + 1;
-      if (this.refs.launchLabel) {
-        this.refs.launchLabel.textContent = `${filePath} : ${lineNumber}`;
-      }
-    } else if (this.refs.launchLabel) {
-      this.refs.launchLabel.textContent = "";
+    this.updateBar(
+      reducePlayerBar(this._bar, GameExecutedMessage.type.notification(params), run),
+    );
+  }
+
+  protected updateRoute(params?: GameExecutedParams): boolean {
+    const button = this.refs.routeButton;
+    if (params == null && !this.playing) {
+      return false;
     }
-    if (
-      (this._program || params.startLocation) &&
-      params.startPath &&
-      params.simulation === "fail"
-    ) {
-      const startFromLocation = params.startLocation;
-      if (startFromLocation && this.refs.connectionLabel) {
-        const filePath = this.getRelativeFilePath(startFromLocation.uri);
-        const lineNumber = startFromLocation.range.end.line + 1;
-        this.refs.connectionLabel.replaceChildren();
-        this.refs.connectionLabel.appendChild(document.createTextNode("→"));
-        if (params.choices.length > 0) {
-          params.choices.forEach((choice) => {
-            const choiceEl = document.createElement("div");
-            choiceEl.textContent = `  [ ${choice.selected + 1} ]  `;
-            this.refs.connectionLabel!.appendChild(choiceEl);
-            this.refs.connectionLabel!.appendChild(
-              document.createTextNode("→"),
-            );
-          });
-        }
-        this.refs.connectionLabel.appendChild(document.createTextNode(" 🞪 →"));
-        if (this.refs.executedLabel) {
-          this.refs.executedLabel.textContent = `${filePath} : ${lineNumber}`;
-        }
-        if (this.refs.executionInfo) {
-          this.refs.executionInfo.hidden = false;
-        }
-      } else if (this.refs.executionInfo) {
-        this.refs.executionInfo.hidden = true;
+    const failed = params?.simulation === "fail";
+    const shows =
+      (button != null || this._hosted) &&
+      params != null &&
+      !this.playing &&
+      this._workerGame != null &&
+      (params.route != null || failed);
+    if (!shows) {
+      this.updateBarView({ routeShown: false });
+      this._routeState = {
+        ...this._routeState,
+        route: undefined,
+        failure: undefined,
+      };
+      this.setRouteOpen(false);
+      this.renderRoute();
+      return false;
+    }
+    this.updateBarView({ routeShown: true });
+    const flow = params.simulateFlow;
+    const target = params.startLocation;
+    this._routeState = {
+      ...this._routeState,
+      route: failed ? undefined : params.route,
+      failure: failed
+        ? {
+            message:
+              describeSimulationFailure(
+                params.simulation,
+                params.simulationFailure,
+              ) ?? "",
+            scene:
+              flow != null && params.simulateLocation
+                ? flow
+                : undefined,
+            start:
+              params.simulateLocation ??
+              (target
+                ? {
+                    uri: target.uri,
+                    range: {
+                      start: { line: 0, character: 0 },
+                      end: { line: 0, character: 0 },
+                    },
+                  }
+                : undefined),
+            target,
+          }
+        : undefined,
+    };
+    this.renderRoute();
+    return true;
+  }
+
+  protected routeViewTargets() {
+    return this._hosted
+      ? { button: null, list: null }
+      : {
+          button: this.refs.routeButton ?? null,
+          list: this.refs.routeList ?? null,
+        };
+  }
+
+  protected renderRoute() {
+    if (this._disposed || (!this.refs.routeButton && !this._hosted)) {
+      return;
+    }
+    const open = this._routeState.open;
+    if (!this._hosted) {
+      this.refs.viewport.classList.toggle("route-open", open);
+      if (this.refs.routeList) {
+        this.refs.routeList.hidden = !open;
       }
-    } else if (
-      lastExecutedLocation &&
-      (firstExecutedLocation?.uri !== lastExecutedLocation.uri ||
-        firstExecutedLocation?.range.start.line !==
-          lastExecutedLocation.range.end.line)
-    ) {
-      const filePath = this.getRelativeFilePath(lastExecutedLocation.uri);
-      const lineNumber = lastExecutedLocation.range.end.line + 1;
-      if (this.refs.connectionLabel) {
-        this.refs.connectionLabel.replaceChildren();
-        this.refs.connectionLabel.appendChild(document.createTextNode("→"));
-        if (params.choices.length > 0) {
-          params.choices.forEach((choice) => {
-            const choiceEl = document.createElement("div");
-            choiceEl.textContent = `  [ ${choice.selected + 1} ]  `;
-            this.refs.connectionLabel!.appendChild(choiceEl);
-            this.refs.connectionLabel!.appendChild(
-              document.createTextNode("→"),
-            );
-          });
-        }
-      }
-      if (this.refs.executedLabel) {
-        this.refs.executedLabel.textContent = `${filePath} : ${lineNumber}`;
-      }
-      if (this.refs.executionInfo) {
-        this.refs.executionInfo.hidden = false;
-      }
-    } else if (this.refs.executionInfo) {
-      this.refs.executionInfo.hidden = true;
+    }
+    const start = this.valuesStart();
+    if (this._valuesShownStart !== start) {
+      this._valuesShownStart = start;
+      this._valueFields = startChanged(this._valueFields, start);
+      this._loaded = undefined;
+      this._loadSaveOpen = false;
+    }
+    const loaded = this._loaded;
+    const values =
+      this._valueFields.kept && start !== undefined
+        ? {
+            ...fieldsView(this._valueFields, start, this.firstValueOf),
+            start,
+            listing:
+              this._listing?.listing?.start === start
+                ? this._listing.listing
+                : undefined,
+            search: this._valuesSearch,
+            ...(loaded
+              ? {
+                  loaded: {
+                    count: Object.keys(loaded.after).length,
+                    name: loaded.name,
+                    ...(loaded.failed ? { failed: true } : {}),
+                  },
+                }
+              : {}),
+          }
+        : undefined;
+    this._routeState = { ...this._routeState, values };
+    if (open && values && start !== undefined) {
+      void this.fetchListing(start);
+    }
+    renderRouteViews(this.routeViewTargets(), {
+      state: this._routeState,
+      nameOf: (uri) => this.getRelativeFilePath(uri) ?? uri,
+      onOpen: () => this.setRouteOpen(true),
+      onClose: () => this.setRouteOpen(false),
+      onToggle: this.handleRouteToggle,
+      onShowLine: this.handleRouteShowLine,
+      onTab: this.handleRouteTab,
+      values: values
+        ? {
+            ...this.valuesEvents,
+            onUndoLoad: this.undoLoad,
+            load: {
+              saves: this._saves.rows(),
+              open: this._loadSaveOpen,
+              onOpen: (open) => {
+                this._loadSaveOpen = open;
+                this.renderRoute();
+              },
+              onPick: (id) => void this.loadSave(id),
+            },
+          }
+        : undefined,
+      onChangePins: this.handleRouteChangePins,
+      onPinLastRun: this.handleRoutePinLastRun,
+    });
+    if (this._hosted) {
+      sendProtocolMessage(
+        DidChangeRouteViewMessage.type.notification({
+          view: this._barView.routeShown
+            ? {
+                ...this._routeState,
+                ...(values
+                  ? {
+                      load: {
+                        saves: this._saves.rows(),
+                        open: this._loadSaveOpen,
+                      },
+                    }
+                  : {}),
+              }
+            : null,
+        }),
+        this.host,
+      );
     }
   }
 
-  getAspectRatio(width: number, height: number) {
-    for (const [w, h] of COMMON_ASPECT_RATIOS) {
-      const expectedHeight = (width * h) / w;
-      if (Math.round(height) === Math.round(expectedHeight)) {
-        return `${w}:${h}`;
-      }
+  protected handleRouteViewAction = (
+    message: RouteViewActionMessage.Notification,
+  ) => {
+    const { action } = message.params;
+    switch (action.kind) {
+      case "open":
+      case "close":
+        this.setRouteOpen(action.kind === "open");
+        return;
+      case "toggle":
+        this.handleRouteToggle(action.routeKind, action.shown);
+        return;
+      case "changePins":
+        void this.handleRouteChangePins(action.change);
+        return;
+      case "pinLastRun":
+        void this.handleRoutePinLastRun();
+        return;
+      case "tab":
+        this.handleRouteTab(action.tab);
+        return;
+      case "values":
+        this.handleHostedValues(action.event);
+        return;
     }
-    return null;
+  };
+
+  protected handleHostedValues(event: HostedValuesEvent) {
+    switch (event.kind) {
+      case "set":
+        this.valuesEvents.onSet(event.key, event.value);
+        return;
+      case "clear":
+        this.valuesEvents.onClear(event.key);
+        return;
+      case "draft":
+        this.valuesEvents.onDraft(event.key, event.text);
+        return;
+      case "resetAll":
+        this.valuesEvents.onResetAll();
+        return;
+      case "search":
+        this.valuesEvents.onSearch(event.search);
+        return;
+      case "undoLoad":
+        this.undoLoad();
+        return;
+      case "loadOpen":
+        this._loadSaveOpen = event.open;
+        this.renderRoute();
+        return;
+      case "loadPick":
+        void this.loadSave(event.id);
+        return;
+    }
   }
 
-  updateSizeAndAspectRatioDisplay() {
+  protected valuesStart(): string | undefined {
+    const { route, failure } = this._routeState;
+    if (route) {
+      return route.valuesStart ?? route.start.scene ?? START_FLOW_NAME;
+    }
+    if (failure) {
+      return failure.scene ?? START_FLOW_NAME;
+    }
+    return undefined;
+  }
+
+  protected async fetchListing(start: string) {
+    const key = `${programIdentity(this._program) ?? ""}:${start}`;
+    if (this._listing?.key === key) {
+      return;
+    }
+    this._listing = { key, listing: this._listing?.listing };
+    try {
+      const result = await this.askWorkerGame(
+        GetGameStartingValueListingMessage.type,
+        { start },
+      );
+      if (this._listing?.key === key && result?.listing) {
+        this._listing = { key, listing: result.listing };
+        this.renderRoute();
+      }
+    } catch {
+      if (this._listing?.key === key) {
+        this._listing = undefined;
+      }
+    }
+  }
+
+  protected valuesEvents: StartingValuesEvents = {
+    onSet: (key, value) => {
+      this._loaded = undefined;
+      void this.changeValues({ [key]: value });
+    },
+    onClear: (key) => {
+      this._loaded = undefined;
+      void this.changeValues({ [key]: null });
+    },
+    onDraft: (key, text) => {
+      const start = this.valuesStart();
+      if (start !== undefined) {
+        this._valueFields = drafted(this._valueFields, start, key, text);
+        this.renderRoute();
+      }
+    },
+    onResetAll: () => {
+      const start = this.valuesStart();
+      if (start === undefined) {
+        return;
+      }
+      const reset = resetAll(this._valueFields, start);
+      this._valueFields = reset.state;
+      this._loaded = undefined;
+      this.renderRoute();
+      if (Object.keys(reset.changes).length > 0) {
+        void this.changeValues(reset.changes);
+      }
+    },
+    onSearch: (search) => {
+      this._valuesSearch = search;
+      this.renderRoute();
+    },
+  };
+
+  protected firstValueOf = (key: string) =>
+    listingItems(this._listing?.listing).find((item) => item.key === key)
+      ?.first;
+
+  protected async changeValues(
+    changes: Record<string, string | null>,
+  ): Promise<boolean> {
+    const start = this.valuesStart();
+    if (start === undefined || !this._valueFields.kept) {
+      return false;
+    }
+    const change = changed(this._valueFields, start, changes);
+    this._valueFields = change.state;
+    this.renderRoute();
+    let saved = true;
+    try {
+      await this.requestHost(ChangeStartingValuesMessage.type, {
+        start,
+        changes,
+      });
+    } catch {
+      saved = false;
+    }
+    this._valueFields = answered(this._valueFields, start, change, saved);
+    this.renderRoute();
+    if (saved && this._valueFields.kept) {
+      await this.applyStartingValues(this._valueFields.kept);
+    }
+    return saved;
+  }
+
+  protected async loadSave(id: string) {
+    this._loadSaveOpen = false;
+    const start = this.valuesStart();
+    const record = this._saves.record(id);
+    const after =
+      start !== undefined && record ? await this._saves.startingValuesOf(id, start) : undefined;
+    if (
+      start === undefined ||
+      !record ||
+      !after ||
+      !this._valueFields.kept ||
+      this.valuesStart() !== start
+    ) {
+      this.renderRoute();
+      return;
+    }
+    const before = {
+      ...ownEntry(shownValues(this._valueFields), start),
+    };
+    const changes: Record<string, string | null> = {
+      ...Object.fromEntries(Object.keys(before).map((key) => [key, null])),
+      ...after,
+    };
+    this._loaded = { start, name: record.name, before, after };
+    const loaded = this._loaded;
+    const saved = await this.changeValues(changes);
+    if (this._loaded === loaded && !saved) {
+      this._loaded = { ...loaded, failed: true };
+      this.renderRoute();
+    }
+  }
+
+  protected undoLoad = () => {
+    const loaded = this._loaded;
+    this._loaded = undefined;
+    if (!loaded || loaded.failed || this.valuesStart() !== loaded.start) {
+      this.renderRoute();
+      return;
+    }
+    void this.changeValues({
+      ...Object.fromEntries(Object.keys(loaded.after).map((key) => [key, null])),
+      ...loaded.before,
+    });
+  };
+
+  protected savesTargets() {
+    return {
+      button: this._hosted ? null : (this.refs.savesButton ?? null),
+      menu: this._hosted ? null : (this.refs.savesMenu ?? null),
+      note: this.refs.saveNote ?? null,
+    };
+  }
+
+  protected renderSaves() {
+    if (this._disposed) {
+      return;
+    }
+    if (this._renderingSaves) {
+      this._savesRenderDue = true;
+      return;
+    }
+    this._renderingSaves = true;
+    try {
+      do {
+        this._savesRenderDue = false;
+        const state = this._saves.viewState();
+        renderSavesViews(this.savesTargets(), {
+          state,
+          note: this._saves.note(),
+          events: this._saves.events,
+        });
+        if (this._hosted) {
+          sendProtocolMessage(
+            DidChangeSavesViewMessage.type.notification({ view: state }),
+            this.host,
+          );
+        }
+      } while (this._savesRenderDue && !this._disposed);
+    } finally {
+      this._renderingSaves = false;
+    }
+  }
+
+  protected handleSavesPointerDown = (e: PointerEvent) => {
+    const target = e.target as Node | null;
+    const inside = (element: HTMLElement | null | undefined) =>
+      !!element && !!target && element.contains(target);
+    if (
+      this._saves.open &&
+      !inside(this.refs.savesMenu) &&
+      !inside(this.refs.savesButton) &&
+      !rowMenuTakesPress(this._saves.viewState(), target)
+    ) {
+      this._saves.events.onOpen(false);
+    }
+  };
+
+  protected handleSavesKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "Escape") {
+      return;
+    }
+    const escape = savesEscape(this._saves.viewState(), draftKeyOf(e.target));
+    if (!escape) {
+      return;
+    }
+    e.stopImmediatePropagation();
+    if (escape === "back") {
+      this._saves.events.onBack();
+    } else {
+      this._saves.events.onOpen(false);
+    }
+  };
+
+  protected handleSavesViewAction = (
+    message: SavesViewActionMessage.Notification,
+  ) => {
+    runSavesAction(this._saves.events, message.params.action);
+  };
+
+  protected async playFromSave(data: string) {
+    await this.ensureAudioContext();
+    if (this._disposed) {
+      return;
+    }
+    if (this.playing) {
+      await this.destroyGameAndApp();
+    }
+    this._playSave = data;
+    const plays = this._plays + 1;
+    await this.startPlay();
+    if (plays !== this._plays || !this._mounted || !this.playing) {
+      return;
+    }
+    sendProtocolMessage(GameStartedMessage.type.notification({}), this.host);
+    if (this._workerPlay?.ended) {
+      this.publishGameState();
+    }
+  }
+
+  protected handleRouteTab = (tab: RouteTab) => {
+    this._routeState = { ...this._routeState, tab };
+    this.renderRoute();
+    sendProtocolMessage(
+      DidChangeRouteTogglesMessage.type.notification({
+        toggles: this._routeState.toggles,
+        tab,
+      }),
+      this.host,
+    );
+  };
+
+  protected setRouteOpen(open: boolean) {
+    if (this._routeState.open === open) {
+      return;
+    }
+    this._routeState = { ...this._routeState, open };
+    this.renderRoute();
+  }
+
+  protected handleRouteToggle = (kind: RouteKind, shown: boolean) => {
+    const toggles = { ...this._routeState.toggles, [kind]: shown };
+    this._routeState = { ...this._routeState, toggles };
+    this.renderRoute();
+    sendProtocolMessage(
+      DidChangeRouteTogglesMessage.type.notification({
+        toggles,
+        tab: this._routeState.tab,
+      }),
+      this.host,
+    );
+  };
+
+  protected handleRouteShowLine = (location: DocumentLocation) => {
+    sendProtocolMessage(
+      ShowDocumentMessage.type.request({
+        uri: location.uri,
+        selection: {
+          start: location.range.start,
+          end: location.range.start,
+        },
+        takeFocus: true,
+      }),
+      this.host,
+    );
+  };
+
+  protected _lastSizeReport?: GameResizedParams;
+
+  reportSize() {
+    this.fitToRatio();
     const rect = this.refs.game.getBoundingClientRect();
-    const width = rect.width;
-    const height = rect.height;
-    const ratio = this.getAspectRatio(width, height);
-    const sizeLabel = `${Math.round(width)} × ${Math.round(height)}`;
-    const aspectRatioLabel = ratio ? `(${ratio})` : "";
-    if (this.refs.sizeLabel) {
-      this.refs.sizeLabel.textContent = sizeLabel;
+    const params: GameResizedParams = {
+      width: rect.width,
+      height: rect.height,
+      aspectRatio: matchAspectRatio(rect.width, rect.height),
+      fit: this._fit,
+    };
+    const last = this._lastSizeReport;
+    if (
+      last &&
+      last.width === params.width &&
+      last.height === params.height &&
+      last.aspectRatio === params.aspectRatio &&
+      last.fit === params.fit
+    ) {
+      return;
     }
-    if (this.refs.aspectRatioLabel) {
-      this.refs.aspectRatioLabel.textContent = aspectRatioLabel;
+    this._lastSizeReport = params;
+    const notification = GameResizedMessage.type.notification(params);
+    this.updateBar(reducePlayerBar(this._bar, notification));
+    sendProtocolMessage(notification, this.host);
+  }
+
+  protected setGameSize(
+    fit: GameFit,
+    size?: { width?: number; height: number; minHeight?: boolean },
+  ) {
+    this._fit = fit;
+    if (fit !== "ratio") {
+      this._fitRatio = null;
     }
+    const style = this.refs.game.style;
+    style.width = size?.width != null ? `${size.width}px` : "";
+    style.height = size ? `${size.height}px` : "";
+    style.minHeight = size?.minHeight ? `${size.height}px` : "";
+    style.alignSelf = size?.width != null ? "center" : "";
+  }
+
+  protected fitToRatio() {
+    const ratio = this._fitRatio;
+    if (this._fit !== "ratio" || !ratio) {
+      return;
+    }
+    const [w, h] = ratio.split(":").map(Number) as [number, number];
+    const availableWidth = this.refs.viewport.clientWidth;
+    const availableHeight =
+      this.refs.viewport.clientHeight - (this.refs.toolbar?.offsetHeight ?? 0);
+    const width = Math.max(0, Math.min(availableWidth, (availableHeight * w) / h));
+    const height = (width * h) / w;
+    const style = this.refs.game.style;
+    if (
+      style.width === `${width}px` &&
+      style.height === `${height}px` &&
+      style.alignSelf === "center"
+    ) {
+      return;
+    }
+    this.setGameSize("ratio", {
+      width,
+      height,
+      minHeight: true,
+    });
+  }
+
+  protected dragWidth() {
+    return this._fit === "ratio"
+      ? this.refs.viewport.clientWidth
+      : this.refs.game.offsetWidth;
   }
 
   protected handleResize = () => {
-    this.updateSizeAndAspectRatioDisplay();
+    this.reportSize();
   };
 
   protected handleContextMenu = (e: Event) => {
@@ -763,11 +1542,11 @@ export class GamePlayerController {
   protected handlePointerDownToolbar = (e: PointerEvent) => {
     this._isResizing = true;
     this._resizeStartY = e.clientY;
-    this._resizeStartHeight = this.refs.game.offsetHeight;
+    this._resizeStartHeight = this.refs.game.getBoundingClientRect().height;
 
     document.body.style.cursor = "ns-resize";
 
-    const width = this.refs.game.offsetWidth;
+    const width = this.dragWidth();
     let minDiff = Infinity;
     let snapped = false;
 
@@ -780,7 +1559,7 @@ export class GamePlayerController {
       }
     }
 
-    this.refs.toolbar?.classList.toggle("snapping", snapped);
+    this.updateBarView({ snapping: snapped });
 
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -795,7 +1574,7 @@ export class GamePlayerController {
     const maxHeight = window.innerHeight - this.refs.toolbar.offsetHeight;
     newHeight = Math.max(MIN_HEIGHT, Math.min(maxHeight, newHeight));
 
-    const width = this.refs.game.offsetWidth;
+    const width = this.dragWidth();
     let closestMatch = newHeight;
     let minDiff = Infinity;
     let snapped = false;
@@ -811,44 +1590,35 @@ export class GamePlayerController {
     }
 
     if (closestMatch === maxHeight) {
-      this.refs.game.style.height = "";
-      this.refs.game.style.minHeight = "";
+      this.setGameSize("auto");
     } else {
-      this.refs.game.style.height = `${closestMatch}px`;
-      this.refs.game.style.minHeight = `${closestMatch}px`;
+      this.setGameSize("height", { height: closestMatch, minHeight: true });
     }
 
-    this.refs.toolbar.classList.toggle("snapping", snapped);
+    this.updateBarView({ snapping: snapped });
 
-    this.updateSizeAndAspectRatioDisplay();
-
-    sendProtocolMessage(
-      GameResizedMessage.type.notification({ width, height: closestMatch }),
-      this.host,
-    );
+    this.reportSize();
   };
 
   protected handlePointerUpToolbar = (e: PointerEvent) => {
     this._isResizing = false;
     document.body.style.cursor = "";
-    this.refs.toolbar?.classList.remove("snapping");
+    this.updateBarView({ snapping: false });
     (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
   };
 
-  // Create ONE shared AudioContext (cached on the controller) and resume it once
-  // the user has interacted with the page — browsers gate audio behind a user
-  // gesture. It is reused for every Application built afterward (the preview's
-  // after each detach, and each PLAY's), so no new context is minted per
-  // application. Applied to the live app immediately once running, so preview
-  // audio (character voices, sfx) starts on the first interaction.
   ensureAudioContext = async (): Promise<void> => {
     if (!this._audioContext) {
       this._audioContext = new AudioContext();
     }
     if (this._audioContext.state !== "running") {
-      try {
-        await this._audioContext.resume();
-      } catch {}
+      const context = this._audioContext;
+      // workaround(chromium): AudioContext.resume() stays pending in a webview until the first user gesture, so rendering must not await it (seen with Chrome 157.0.8103.39)
+      void context.resume().then(() => {
+        if (!this._disposed && this._audioContext === context && context.state === "running") {
+          this._app?.setAudioContext(context);
+        }
+      }).catch(() => {});
     }
     if (this._audioContext.state === "running") {
       this._app?.setAudioContext(this._audioContext);
@@ -856,56 +1626,88 @@ export class GamePlayerController {
   };
 
   protected handleUserInteraction = () => {
-    void this.ensureAudioContext();
+    void this.ensureAudioContext().catch(reportUnlessRestarted);
   };
 
-  protected handleClickPlayButton = async () => {
+  protected awaitPicture(kind: AwaitedPictureKind): number | undefined {
+    if (this._disposed) {
+      return undefined;
+    }
+    return this._awaited.begin(kind, this._app);
+  }
+
+  protected endUndrawnPicture(kind: AwaitedPictureKind) {
+    if (!this._app?.ui?.batchWaiting) {
+      this._awaited.endKind(kind);
+    }
+  }
+
+  run = async () => {
+    if (this._awaited.kind === "play" || this._disposed) {
+      return;
+    }
+    const press = this.awaitPicture("play");
+    try {
+      await this.runOrRestart();
+    } finally {
+      this._awaited.end(press);
+    }
+  };
+
+  protected async runOrRestart() {
+    markPlayStarted();
     const stops = this._stops;
     const clicked = this._plays;
     await this.ensureAudioContext();
-    // STOP, another PLAY or the controller going while the audio context
-    // resumed ended this click before it asked for anything.
     if (stops !== this._stops || clicked !== this._plays || this._disposed) {
       return;
     }
     const plays = this._plays + 1;
+    if (this._workerPlay?.ended) {
+      await this.restartGame();
+      return;
+    }
     await this.startGameAndApp();
-    // STOP, a newer PLAY or the controller going ended this PLAY while it
-    // started, and the editor hears about that one instead.
     if (plays !== this._plays || !this._mounted || !this.playing) {
       return;
     }
-    this.hidePlayButton();
     sendProtocolMessage(GameStartedMessage.type.notification({}), this.host);
+  }
+
+  restart = async () => {
+    if (this._awaited.kind === "play" || this._disposed) {
+      return;
+    }
+    const press = this.awaitPicture("play");
+    const stops = this._stops;
+    try {
+      markPlayStarted();
+      await this.ensureAudioContext();
+      if (stops === this._stops) {
+        await this.restartPlay(true);
+      }
+    } finally {
+      this._awaited.end(press);
+    }
   };
 
-  protected handlePointerDownFullscreenButton = (e: PointerEvent) => {
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    e.stopPropagation();
+  stop = () => {
+    const ended = this._workerPlay?.ended;
+    return this.stopGame(
+      !ended ? "quit" : ended.kind === "error" ? "error" : "finished",
+    );
   };
 
-  protected handlePointerUpFullscreenButton = (e: PointerEvent) => {
-    (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
-  };
-
-  protected handleClickFullscreenButton = async () => {
+  toggleFullscreen = () => {
     sendProtocolMessage(
       GameToggledFullscreenModeMessage.type.notification({}),
       this.host,
     );
   };
 
-  // Wire every protocol message to its handler through the ProtocolObserver:
-  // `onNotification` for notifications and `onRequest` for requests. `onRequest`
-  // infers the required return type from the message type's own `response()`,
-  // so forgetting to `return` the response is a compile error rather than a
-  // silently-dropped reply; replies are dispatched on `this.host` so the
-  // player-iframe relay (which keys on `event.target !== window`) forwards them
-  // to the editor.
   protected registerProtocolHandlers(): void {
     const p = this._protocols;
 
-    // Notifications (fire-and-forget, no response).
     p.onNotification(
       SelectedCompilerDocumentMessage.type,
       this.handleSelectedCompilerDocument,
@@ -915,12 +1717,13 @@ export class GamePlayerController {
       this.handleRemovedCompilerFile,
     );
     p.onNotification(CompiledProgramMessage.type, this.handleCompiledProgram);
+    p.onNotification(RouteViewActionMessage.type, this.handleRouteViewAction);
+    p.onNotification(SavesViewActionMessage.type, this.handleSavesViewAction);
     p.onNotification(
       PreviewCompletionMessage.type,
       this.handlePreviewCompletion,
     );
 
-    // Requests (handler must return the message's Response; replied on host).
     p.onRequest(ResizeGameMessage.type, this.handleResizeGame, this.host);
     p.onRequest(
       SetGameBreakpointsMessage.type,
@@ -950,10 +1753,48 @@ export class GamePlayerController {
     p.onRequest(StartGameMessage.type, this.handleStartGame, this.host);
     p.onRequest(StopGameMessage.type, this.handleStopGame, this.host);
     p.onRequest(RestartGameMessage.type, this.handleRestartGame, this.host);
+    p.onRequest(PlayBeatMessage.type, this.handlePlayBeat, this.host);
+    p.onRequest(
+      SetAutoPlayBeatsMessage.type,
+      this.handleSetAutoPlayBeats,
+      this.host,
+    );
+    p.onRequest(SetPlayAudioMessage.type, this.handleSetPlayAudio, this.host);
+    p.onRequest(
+      SetAnimatePortraitsMessage.type,
+      this.handleSetAnimatePortraits,
+      this.host,
+    );
+    p.onRequest(
+      SetSimulatedColorSchemeMessage.type,
+      this.handleSetSimulatedColorScheme,
+      this.host,
+    );
+    p.onRequest(
+      SetStartingDisplayModeMessage.type,
+      this.handleSetStartingDisplayMode,
+      this.host,
+    );
+    p.onRequest(
+      SetRouteTogglesMessage.type,
+      this.handleSetRouteToggles,
+      this.host,
+    );
+    p.onRequest(
+      SetStartingValuesMessage.type,
+      this.handleSetStartingValues,
+      this.host,
+    );
+    p.onRequest(SetRoutePinsMessage.type, this.handleSetRoutePins, this.host);
     p.onRequest(PauseGameMessage.type, this.handlePauseGame, this.host);
     p.onRequest(UnpauseGameMessage.type, this.handleUnpauseGame, this.host);
-    p.onRequest(StepGameClockMessage.type, this.handleStepGameClock, this.host);
     p.onRequest(StepGameMessage.type, this.handleStepGame, this.host);
+    p.onRequest(RollBackGameMessage.type, this.handleRollBackGame, this.host);
+    p.onRequest(
+      RollForwardGameMessage.type,
+      this.handleRollForwardGame,
+      this.host,
+    );
     p.onRequest(ContinueGameMessage.type, this.handleContinueGame, this.host);
     p.onRequest(
       GetGameScriptsMessage.type,
@@ -981,6 +1822,11 @@ export class GamePlayerController {
       this.host,
     );
     p.onRequest(
+      SetGameVariableMessage.type,
+      this.handleSetGameVariable,
+      this.host,
+    );
+    p.onRequest(
       GetGameThreadsMessage.type,
       this.handleGetGameThreads,
       this.host,
@@ -996,8 +1842,58 @@ export class GamePlayerController {
       this.host,
     );
     p.onRequest(GameStateMessage.type, (m) => GameStateMessage.type.response(m.id, this.getGameState()), this.host);
+    p.onNotification(ConfigureDefinitionPreview, ({ params }) => {
+      const previousVisible = this._inspectorVisible;
+      const previousFollow = this._inspectorFollowsCursor;
+      this._inspectorVisible = params.visible;
+      this._inspectorFollowsCursor = params.followsCursor;
+      this._inspectorConfigured = true;
+      this._playInspectorAudio = params.playInspectorAudio;
+      this._inspectors.setAudio(params.playInspectorAudio);
+      this.refreshPreviewAudioMenu();
+      if (!this.previewOutputVisible()) {
+        this.setPreviewOutputIntent({ kind: "hidden" });
+        this._inspectors.clear();
+      } else if (!params.followsCursor && previousFollow) {
+        this._inspectors.clear();
+        this.restoreHeldPreviewOutput();
+      } else if (params.followsCursor && (!previousVisible || !previousFollow)) {
+        this.resumePreviewOutput(params.caret);
+      } else if (!previousVisible) {
+        this.restoreHeldPreviewOutput();
+      }
+    });
+    p.onNotification(EditDefinitionInPreview, ({ params: { type, ...point } }) => this.editDefinitionInPreview(type, point));
+    p.onNotification(DraftDefinitionField, ({ params }) => this._inspectors.draftField(params));
+    p.onRequest(
+      AuditionDefinition,
+      async (message) => AuditionDefinition.response(message.id, { outcome: await this._inspectors.auditionField(message.params) }),
+      this.host,
+    );
+    p.onNotification(DidChangeTextDocumentMessage.type, ({ params }) => {
+      const caret = this._inspectorCaret;
+      if (caret?.uri === params.textDocument.uri) {
+        const moved = caretAfter(caret, params.contentChanges);
+        if (moved.line !== caret.line || moved.character !== caret.character) this._inspectorCaret = { ...caret, ...moved };
+      }
+      if (this._inspectors.invalidate(params.textDocument.uri, params.contentChanges, params.textDocument.version)) {
+        this.restoreHeldPreviewOutput();
+      }
+    });
     p.onNotification(DidSelectTextDocumentMessage.type, (m) => {
       if (m.params.userEvent) {
+        if (this._inspectorFollowsCursor) {
+          this._inspectorCaret = {
+            uri: m.params.textDocument.uri,
+            line: (m.params.caret ?? m.params.selectedRange.start).line,
+            character: (m.params.caret ?? m.params.selectedRange.start).character,
+          };
+          this._pendingInspectorCaret = this._inspectorCaret;
+          if (this.inspectorPreviewEligible() && !this.isCurrentPreviewBeat(this._inspectorCaret)) {
+            this.prepareBeatDestination(this._inspectorCaret);
+          }
+          this._inspectors.move(this._inspectorCaret, m.params.docChanged);
+        }
         this._selectionVersion++;
         this._previewPosition = null;
         this.publishGameState();
@@ -1022,60 +1918,103 @@ export class GamePlayerController {
   protected handleSelectedCompilerDocument = async (
     message: SelectedCompilerDocumentMessage.Notification,
   ) => {
-    const { textDocument, selectedRange, userEvent, programOutdated } =
+    if (!message.params.userEvent) return this.followSelection(message);
+    this.handleSelecting(true);
+    try {
+      await this.followSelection(message);
+    } finally {
+      this.handleSelecting(false);
+    }
+  };
+
+  protected async followSelection(message: SelectedCompilerDocumentMessage.Notification) {
+    const { textDocument, selectedRange, userEvent, docChanged, programOutdated } =
       message.params;
     if (userEvent) {
-      if (
-        this._completionSession &&
-        this._completionSession.uri !== textDocument.uri
-      ) {
-        // The author is working in another document, so the list that was
-        // open there is gone even if its editor never said so.
-        this.endCompletionPreview();
-      }
       const startFrom = {
         file: textDocument.uri,
         line: selectedRange.start.line,
       };
+      const expected = this._pendingInspectorCaret;
+      if (this._inspectorFollowsCursor && expected &&
+          (expected.uri !== startFrom.file || expected.line !== startFrom.line)) return;
+      this._pendingInspectorCaret = undefined;
+      const desired: DefinitionPreviewPoint = {
+        uri: startFrom.file,
+        line: startFrom.line,
+        character: expected?.character ?? selectedRange.start.character,
+      };
+      this._inspectorCaret = desired;
+      const follow = this._inspectorFollowsCursor && this.inspectorPreviewEligible();
+      if (follow && !docChanged && !programOutdated && this.isCurrentPreviewBeat(desired)) {
+        this._previewPosition = desired;
+        this.publishGameState();
+        return;
+      }
+      const pending = this.cancelLanding();
+      const landing = ++this._landings;
+      if (
+        this._completionSession &&
+        this._completionSession.uri !== textDocument.uri
+      ) {
+        this.endCompletionPreview();
+      }
       this._options ??= {};
       this._options.startFrom = startFrom;
       this._previewPosition = null;
       this.publishGameState();
-      if (this._program && !this.playing) {
-        if (!(startFrom.file in this._program.scripts)) {
-          if (workspace) {
-            // Ensure the workspace re-compiles document so preview can be updated
-            await workspace.compileTextDocument({ textDocument });
-          }
-        } else if (!programOutdated && !this.completionPreviewHoldsScreen()) {
+      let inspectingDefinition = false;
+      let definitionCompileUri: string | undefined;
+      if (follow) {
+        const result = await this.inspectStoppedDefinition(desired);
+        if (result === undefined || landing !== this._landings || desired !== this._inspectorCaret) return;
+        inspectingDefinition = typeof result === "object" ? result.showing : result;
+        definitionCompileUri = typeof result === "object" ? result.compileUri : undefined;
+        if (inspectingDefinition) this.showInspectedPosition(desired);
+      }
+      const needsProgram = this._program && !Object.hasOwn(this._program.scripts, startFrom.file);
+      if (!this.playing && (needsProgram || (definitionCompileUri && !programOutdated))) {
+        await workspace?.compileTextDocument(definitionCompileUri ? { textDocument: { uri: definitionCompileUri } } : { textDocument });
+        return;
+      }
+      if (this._program && !this.playing && !inspectingDefinition) {
+        if (!programOutdated && !this.completionPreviewHoldsScreen()) {
           await this.updatePreview(
             this._program,
             startFrom.file,
             startFrom.line,
+            docChanged ? undefined : { landing: { pending, id: landing } },
+          );
+        } else if (programOutdated && docChanged && this._beatPlay) {
+          await this.updatePreview(
+            this._program,
+            this._beatPlay.file,
+            this._beatPlay.line,
           );
         }
-        // A selection is answered by looking its line up in the program's path
-        // locations, and `programOutdated` says a script that program was built
-        // from has been edited since. Those locations then describe where the
-        // script's lines used to be, so this line would preview a different
-        // beat — the one that stood at this line number before the edit
-        // (#489). Nothing happens here in that case: the selection is recorded
-        // above, and the compile the edit scheduled starts from it, so
-        // `loadProgram` previews it as soon as that program arrives.
       }
     }
-  };
+  }
 
   protected handleRemovedCompilerFile = async (
     message: RemovedCompilerFileMessage.Notification,
   ) => {
     const { textDocument } = message.params;
+    if (this._inspectorCaret?.uri === textDocument.uri) this._inspectorCaret = undefined;
+    if (this._pendingInspectorCaret?.uri === textDocument.uri) this._pendingInspectorCaret = undefined;
+    if (this._previewBeat?.uri === textDocument.uri) this._previewBeat = undefined;
+    const intent = this._previewOutputIntent;
+    const destination = intent.kind === "inspector" ? intent.point : intent.kind === "beat" ? intent.destination : undefined;
+    this._inspectors.remove(textDocument.uri);
     this._options ??= {};
     if (this._options.startFrom?.file === textDocument.uri) {
       this._options.startFrom = undefined;
     }
+    if (destination?.uri === textDocument.uri) this.restoreHeldPreviewOutput();
+    else this.updateStoppedPreviewOutput();
     if (this._previewPosition?.uri === textDocument.uri || !this._options.startFrom) {
       this._previewPosition = null;
+      this._displayedBeatDescription = null;
       this._selectionVersion++;
       this.publishGameState();
     }
@@ -1094,8 +2033,6 @@ export class GamePlayerController {
       return;
     }
     if (!this.completionPreviewEligible()) {
-      // A hidden or playing preview takes no part: nothing is compiled, and
-      // nothing it shows changes.
       return;
     }
     this._completionSession = {
@@ -1104,8 +2041,6 @@ export class GamePlayerController {
     };
     this._completionAccepted = null;
     if (!params.contentChanges) {
-      // The editor could not work out what accepting would insert. Keep the
-      // frame and say so, rather than preview a guess.
       this._completionWanted = null;
       this._completionPending = null;
       this.setCompletionStatus("unavailable");
@@ -1124,8 +2059,6 @@ export class GamePlayerController {
     );
   };
 
-  /** A suggestion as the preview compiles it: its request, and its key
-   *  against the project files as they are now. */
   completionEvaluation(
     params: PreviewCompletionParams & {
       contentChanges: NonNullable<PreviewCompletionParams["contentChanges"]>;
@@ -1143,25 +2076,20 @@ export class GamePlayerController {
     return this._completionWanted?.key === evaluation.key;
   }
 
-  /** Make `evaluation` the suggestion the screen should show. */
   async wantCompletion(evaluation: CompletionEvaluation) {
     this._completionWanted = evaluation;
     const shown = this._completionShown;
     if (shown && shown.evaluation.key === evaluation.key) {
       this._completionPending = null;
       if (this.screenProgram === shown.program) {
-        // Back to the suggestion on screen.
         this.setCompletionStatus("showing");
         return;
       }
-      // A later suggestion began drawing over it before being abandoned.
-      // Draw this one again from the result kept for it, without compiling.
       this.setCompletionStatus("preparing");
       await this.drawCompletion(shown.evaluation, shown);
       return;
     }
     if (evaluation.key === this._completionEvaluating?.key) {
-      // The compile in flight answers this one.
       this._completionPending = null;
       return;
     }
@@ -1170,14 +2098,11 @@ export class GamePlayerController {
     await this.evaluateCompletionPreviews();
   }
 
-  /** The game holds a program the real document did not produce, so what it
-   *  reports about what it ran is not the author's and is not passed on. */
   get displayingSpeculative() {
     const program = this.screenProgram;
     return program != null && this._completionProgramSet.has(program);
   }
 
-  /** Only a preview that is open and stopped shows suggestions. */
   completionPreviewEligible() {
     if (!this._mounted || this.playing) {
       return false;
@@ -1186,12 +2111,9 @@ export class GamePlayerController {
       return false;
     }
     const game = this.refs.game;
-    // A collapsed pane leaves the player mounted at no size at all.
     return !game || !(game.clientWidth === 0 && game.clientHeight === 0);
   }
 
-  /** Compile the pending suggestion, one at a time, and show the result if it
-   *  is still the one wanted when it arrives. */
   async evaluateCompletionPreviews() {
     const evaluation = this._completionPending;
     if (this._completionEvaluating || !evaluation || !workspace) {
@@ -1213,8 +2135,6 @@ export class GamePlayerController {
     } finally {
       this._completionEvaluating = null;
     }
-    // Start on the next suggestion before showing this one, so the compiler
-    // is never idle while a newer suggestion waits.
     void this.evaluateCompletionPreviews();
     if (
       !this.isWantedCompletion(evaluation) ||
@@ -1223,14 +2143,10 @@ export class GamePlayerController {
       return;
     }
     if (evaluation.filesRevision !== (workspace.filesRevision ?? 0)) {
-      // A project file changed while this compiled, so the result may name
-      // assets as they were. Compile the same suggestion again.
       await this.wantCompletion(this.completionEvaluation(params));
       return;
     }
     if (result?.outdated) {
-      // The document moved on; the editor sends the suggestion again against
-      // the new version.
       return;
     }
     const program = result?.program;
@@ -1246,29 +2162,30 @@ export class GamePlayerController {
     await this.drawCompletion(evaluation, { program });
   }
 
-  /** Draw a suggestion's program. The draw is abandoned as soon as another
-   *  suggestion, the real document or PLAY is wanted instead, so nothing
-   *  drawn for a suggestion that stopped being wanted is finished. */
   async drawCompletion(
     evaluation: CompletionEvaluation,
     result: Omit<ShownCompletion, "evaluation">,
   ) {
+    const show = (publish: boolean) => {
+      this._completionShown = { evaluation, ...result };
+      this.setCompletionStatus("showing", publish);
+    };
     const drawn = await this.updatePreview(
       result.program,
       evaluation.params.textDocument.uri,
       evaluation.params.selectedRange?.start.line ?? 0,
-      { speculative: true, current: () => this.isWantedCompletion(evaluation) },
+      {
+        speculative: true,
+        current: () => this.isWantedCompletion(evaluation),
+        onAccepted: () => show(false),
+      },
     );
     if (drawn) {
-      this._completionShown = { evaluation, ...result };
-      this.setCompletionStatus("showing");
+      show(true);
     }
     return drawn;
   }
 
-  /** Put the last complete frame back when a draw was abandoned part way
-   *  through and nothing newer is going to replace it, so a suggestion that
-   *  cannot be shown leaves the screen as it found it. */
   async restoreCompletionFrame(
     shown: ShownCompletion | null,
     current: () => boolean,
@@ -1295,9 +2212,6 @@ export class GamePlayerController {
     }
   }
 
-  /** A real compile arrived while a list is open. When project files changed
-   *  since the wanted suggestion was compiled, it names assets as they were:
-   *  compile it again against the files as they are. */
   async refreshCompletionFiles() {
     const wanted = this._completionWanted;
     if (!wanted || !workspace || wanted.filesRevision === workspace.filesRevision) {
@@ -1306,7 +2220,6 @@ export class GamePlayerController {
     await this.wantCompletion(this.completionEvaluation(wanted.params));
   }
 
-  /** The list closed. Hand the screen back to the real document. */
   async closeCompletionPreview(
     params: Pick<
       PreviewCompletionParams,
@@ -1328,9 +2241,6 @@ export class GamePlayerController {
       JSON.stringify(shown.evaluation.params.contentChanges) ===
         JSON.stringify(accepted.contentChanges)
     ) {
-      // The frame on screen is the document the acceptance produced. Keep it
-      // until that document's own program arrives, rather than flash back to
-      // the document as it was before.
       this._completionAccepted = {
         uri: params.textDocument.uri,
         version: params.textDocument.version,
@@ -1345,8 +2255,6 @@ export class GamePlayerController {
         this.screenProgram &&
         this.screenProgram !== this._program)
     ) {
-      // A suggestion is on screen, the real document cannot be previewed, or
-      // real programs compiled while the list was open were held back.
       await this.showRealDocument(
         shown,
         () => this._completionRequest === params.request,
@@ -1356,17 +2264,12 @@ export class GamePlayerController {
     this.setCompletionStatus(null);
   }
 
-  /** Show the real document's newest program at the author's line, from what
-   *  this controller already holds, without waiting for any compile. */
   async showRealDocument(
     shown: ShownCompletion | null,
     current: () => boolean,
   ) {
     const startFrom = this._options?.startFrom;
     if (this._canonicalInvalid || !this._program || !startFrom) {
-      // The real document cannot be previewed, so the last complete frame
-      // stays, marked as not the document's. A suggestion abandoned part way
-      // through drawing is not a complete frame.
       this.setCompletionStatus("stale");
       await this.restoreCompletionFrame(shown, current);
       return;
@@ -1378,9 +2281,6 @@ export class GamePlayerController {
     await this.updatePreview(this._program, startFrom.file, startFrom.line);
   }
 
-  /** Whether the screen belongs to a suggestion rather than to `program`, the
-   *  newest real program: while a list is open, and after an accepted
-   *  suggestion until the program compiled from the accepted document. */
   completionPreviewHoldsScreen(program?: SparkProgram) {
     if (this._completionSession) {
       return true;
@@ -1396,8 +2296,6 @@ export class GamePlayerController {
     return false;
   }
 
-  /** End every suggestion preview at once: nothing in flight or waiting may
-   *  reach the screen afterwards. */
   endCompletionPreview() {
     this._completionSession = null;
     this._completionWanted = null;
@@ -1407,74 +2305,71 @@ export class GamePlayerController {
     this.setCompletionStatus(null);
   }
 
-  setCompletionStatus(status: CompletionPreviewStatus | null) {
-    if (this._completionStatusTimer) {
-      clearTimeout(this._completionStatusTimer);
-      this._completionStatusTimer = 0;
-    }
-    const changed = status !== this._completionStatus;
-    this._completionStatus = status;
-    const element = this.refs.completionStatus;
-    if (element) {
-      const write = () => {
-        const text = this.completionStatusText(status);
-        element.textContent = text;
-        element.hidden = !text;
-        if (status) {
-          element.setAttribute("state", status);
-        } else {
-          element.removeAttribute("state");
-        }
-      };
-      if (status === "preparing" && element.hidden) {
-        this._completionStatusTimer = window.setTimeout(() => {
-          this._completionStatusTimer = 0;
-          write();
-        }, COMPLETION_PREPARING_STATUS_DELAY);
-      } else {
-        write();
+  setCompletionStatus(status: CompletionPreviewStatus | null, publish = true) {
+    if (status !== this._completionStatus) {
+      this._completionStatus = status;
+      this.showCompletionStatus(status);
+      if (publish) {
+        this.publishGameState();
       }
-    }
-    if (changed) {
-      this.publishGameState();
     }
   }
 
-  completionStatusText(status: CompletionPreviewStatus | null) {
-    const hasFrame = this._workerGame != null || this._workerPlay != null;
-    switch (status) {
-      case "preparing":
-        return "Preparing suggestion preview…";
-      case "showing":
-        return "Previewing suggestion";
-      case "unavailable":
-        return hasFrame
-          ? "Cannot preview this suggestion yet — showing the last valid preview"
-          : "Cannot preview this suggestion yet";
-      case "stale":
-        return "Cannot preview the current document — showing the last valid preview";
-      default:
-        return "";
+  protected showCompletionStatus(status: CompletionPreviewStatus | null) {
+    window.clearTimeout(this._completionStatusTimer);
+    this._completionStatusTimer = undefined;
+    if (status === "preparing" && this._completionStatusShown == null) {
+      this._completionStatusTimer = window.setTimeout(() => {
+        this._completionStatusTimer = undefined;
+        if (this._disposed) {
+          return;
+        }
+        this._completionStatusShown = status;
+        this.publishGameState();
+      }, COMPLETION_PREPARING_STATUS_DELAY);
+      return;
     }
+    this._completionStatusShown = status;
   }
+
 
   protected handleCompiledProgram = async (
     message: CompiledProgramMessage.Notification,
   ) => {
-    await this.loadProgram(message.params.program);
+    const { program, sources } = message.params;
+    if (!this.inspectorPreviewEligible()) return this.loadProgram(program);
+    const explicit = this._inspectors.explicitSelections;
+    const caret = !explicit.length && this._inspectorFollowsCursor
+      ? this._inspectorCaret ?? this.inspectorPoint(this._options?.startFrom ?? program.startFrom)
+      : undefined;
+    const points = (caret ? [caret] : explicit).filter(point => Object.hasOwn(program.scripts, point.uri));
+    if (!points.length) return this.loadProgram(program);
+    const accepted = this.acceptProgram(program);
+    if (!caret) await this._inspectors.compiled(program.scripts, sources);
+    const selected = caret ? undefined : this._inspectors.selectionAmong(points);
+    const shown = caret ?? selected?.point;
+    const refreshed = shown ? await this.inspectStoppedDefinition(shown, !caret, undefined, selected?.type) : undefined;
+    if (accepted) await this.loadNewestProgram(program);
+    if (typeof refreshed === "object" && refreshed.compileUri !== program.uri &&
+        this._inspectors.selectionAmong([refreshed.point])) {
+      await workspace?.compileTextDocument({ textDocument: { uri: refreshed.compileUri } });
+    }
   };
 
   protected handleResizeGame = async (message: ResizeGameMessage.Request) => {
-    const { height } = message.params;
-    this.refs.game.style.height = `${height}px`;
+    const { params } = message;
+    if (params.aspectRatio === undefined) {
+      this.setGameSize("height", { height: params.height });
+    } else if (params.aspectRatio === "auto") {
+      this.setGameSize("auto");
+    } else {
+      this._fitRatio = params.aspectRatio;
+      this._fit = "ratio";
+    }
+    this.reportSize();
     return ResizeGameMessage.type.response(message.id, {});
   };
 
-  /** Ask the game in the worker the page talks to: PLAY's while it runs
-   *  there, and otherwise the one that displays the preview. Answers
-   *  undefined with no worker to ask, and rejects with a request the worker
-   *  fails. The worker records what the editor asks of the debugger for the
-   *  games it builds later, so a request never waits for PLAY to start. */
   protected async askWorkerGame<M extends string, P, R>(
     type: MessageProtocolRequestType<M, P, R>,
     params: P,
@@ -1533,10 +2428,6 @@ export class GamePlayerController {
     });
   };
 
-  /** Turn debugging on or off for whichever game shows the preview, and
-   *  remember it for the game built next, as the breakpoints are remembered.
-   *  Answers the editor either way: a worker that fails is a failure to
-   *  report, not a request to leave unanswered. */
   protected setDebugging = async (debugging: boolean): Promise<boolean> => {
     this._options ??= {};
     this._options.debugging = debugging;
@@ -1544,14 +2435,9 @@ export class GamePlayerController {
       ? EnableGameDebugMessage.type
       : DisableGameDebugMessage.type;
     try {
-      // The stopped preview the worker's game displays enters the mode too,
-      // so its beat is coloured as PLAY's game colours it. A worker with no
-      // game yet records it for the one it builds, and answers.
       await this.askWorkerGame(type, {});
       return true;
     } catch (e) {
-      // The worker could not be asked. The mode is recorded for the game
-      // built next either way, but the editor is told this did not take.
       console.error(e);
       return false;
     }
@@ -1584,36 +2470,40 @@ export class GamePlayerController {
   };
 
   protected handleStartGame = async (message: StartGameMessage.Request) => {
-    this.hidePlayButton();
-    const success = await this.startGameAndApp();
+    if (this._workerPlay?.save !== undefined) {
+      return StartGameMessage.type.response(message.id, { success: true });
+    }
+    markPlayStarted();
+    const { started: success, refusal } = await this.startPlay();
     this.updateLaunchStateIcon();
     return success
       ? StartGameMessage.type.response(message.id, { success })
       : StartGameMessage.type.error(message.id, {
           code: 1,
-          message: !isRunnableProgram(this._program)
-            ? "The program contains errors that prevent it from being compiled"
-            : `The game could not be started`,
+          message:
+            refusal ??
+            (!isRunnableProgram(this._program)
+              ? "The program contains errors that prevent it from being compiled"
+              : `The game could not be started`),
         });
   };
 
   protected handleStopGame = async (message: StopGameMessage.Request) => {
-    await this.stopGame("quit");
+    await this.stop();
     return StopGameMessage.type.response(message.id, {});
   };
 
   protected handleRestartGame = async (message: RestartGameMessage.Request) => {
-    await this.restartGame();
-    return RestartGameMessage.type.response(message.id, {});
+    markPlayStarted();
+    const { started, refusal } = await this.restartPlay(true);
+    return started || !refusal
+      ? RestartGameMessage.type.response(message.id, {})
+      : RestartGameMessage.type.error(message.id, {
+          code: 1,
+          message: refusal,
+        });
   };
 
-  /** Tell PLAY's game in the worker what its application was just told, so
-   *  the worker's clock and the page's managers agree. While PLAY starts,
-   *  the worker has no PLAY game yet: the start brings the game to its
-   *  application's state as it starts (`startWorkerPlay`), so a pause is
-   *  read from the application then and a clock step is added up. Answers
-   *  whether it took: a worker that fails is a failure to report to the
-   *  editor. */
   protected async tellWorkerPlay<M extends string, P, R>(
     type: MessageProtocolRequestType<M, P, R>,
     params: P,
@@ -1622,12 +2512,7 @@ export class GamePlayerController {
     if (!play) {
       return true;
     }
-    if (play.state === "starting") {
-      // The game starts as its application stands, so a pause is read from
-      // the application then; a clock step is added up.
-      if (type.method === StepGameClockMessage.method) {
-        play.stepped += (params as { seconds: number }).seconds;
-      }
+    if (this.startPending(play)) {
       return true;
     }
     try {
@@ -1639,26 +2524,488 @@ export class GamePlayerController {
     }
   }
 
-  /** The PLAY the application in the slot was built for, if it was built
-   *  for one. */
+  protected startPending(play: WorkerPlay | undefined): boolean {
+    return play?.state === "starting" && !play.startSent;
+  }
+
   protected _appPlay?: WorkerPlay;
 
-  /** The application under the editor's controls: the one built for the
-   *  PLAY that runs or starts now. Any other in the slot is on its way out,
-   *  to STOP, a restart or a newer PLAY, and what it is told would not reach
-   *  the run that follows. */
   protected get controlledApp() {
     const play = this._workerPlay;
     return play && this._appPlay === play ? this._app : undefined;
   }
 
+  protected get morphs() {
+    const overlay = this.refs.gameUI;
+    return overlay ? MorphPlayback.for(overlay) : undefined;
+  }
+
+  protected handleSetAnimatePortraits = async (
+    message: SetAnimatePortraitsMessage.Request,
+  ) => {
+    this.morphs?.setEnabled(message.params.enabled);
+    return SetAnimatePortraitsMessage.type.response(message.id, {});
+  };
+
+  protected _autoPlayBeats = false;
+
+  protected autoPlaySettleMS = AUTO_PLAY_SETTLE_MS;
+
+  protected _landingTimer: ReturnType<typeof setTimeout> | undefined;
+
+  protected _shownBeat: number | null = null;
+
+  protected _landings = 0;
+
+  protected handleSetAutoPlayBeats = async (
+    message: SetAutoPlayBeatsMessage.Request,
+  ) => {
+    this._autoPlayBeats = message.params.enabled;
+    if (!this._autoPlayBeats) {
+      this.cancelLanding();
+    }
+    return SetAutoPlayBeatsMessage.type.response(message.id, {});
+  };
+
+  protected _playAudio = false;
+
+  protected _switchingOn?: object;
+
+  protected handleSetPlayAudio = async (
+    message: SetPlayAudioMessage.Request,
+  ) => {
+    this._playAudio = message.params.enabled;
+    this.refreshPreviewAudioMenu();
+    const switching = this._playAudio ? {} : undefined;
+    this._switchingOn = switching;
+    this.updateStoppedPreviewOutput();
+    await workspace?.gameLink
+      ?.request(SetPreviewAudioMessage.type, { enabled: this._playAudio })
+      .catch((e) => reportUnlessRestarted(e));
+    if (switching && this._switchingOn === switching) {
+      this._switchingOn = undefined;
+      this.updateStoppedPreviewOutput();
+    }
+    return SetPlayAudioMessage.type.response(message.id, {});
+  };
+
+  private previewOutputVisible() {
+    return (!this._inspectorConfigured || this._inspectorVisible) && document.visibilityState !== "hidden";
+  }
+
+  private isCurrentPreviewBeat(point: DefinitionPreviewPoint): boolean {
+    const beat = this._previewBeat;
+    const intent = this._previewOutputIntent;
+    return intent.kind === "beat" && !intent.destination && beat?.confirmed === true && beat.program === this._program &&
+      beat.app === this._previewOutputApp && beat.uri === point.uri && beat.line === point.line &&
+      !this.displayingSpeculative;
+  }
+
+  private setPreviewOutputApp(app: Application | undefined) {
+    if (app === this._previewOutputApp) return;
+    this._previewOutputApp?.audio?.setOutputOpen(false);
+    this._previewOutputApp?.ui?.clearPreviewReplays();
+    this._previewOutputApp = app;
+    this._previewBeat = undefined;
+    this.updateStoppedPreviewOutput();
+  }
+
+  private setPreviewOutputIntent(intent: PreviewOutputIntent) {
+    if (intent.kind !== "beat" || intent.destination) this._previewOutputApp?.ui?.cancelPreviewReplay();
+    if (intent.kind !== "beat") this._previewOutputApp?.audio?.discardHeldMovies();
+    this._previewOutputIntent = intent;
+    this.updateStoppedPreviewOutput();
+    return intent;
+  }
+
+  private prepareBeatDestination(destination: DefinitionPreviewPoint) {
+    const current = this._previewOutputIntent;
+    const beat = this._previewBeat;
+    const carry = current.kind === "beat" &&
+      (current.carry === beat || (!current.destination && beat?.confirmed))
+      ? beat : undefined;
+    return this.setPreviewOutputIntent({ kind: "beat", destination, carry });
+  }
+
+  private updateStoppedPreviewOutput() {
+    const app = this._previewOutputApp;
+    const intent = this._previewOutputIntent;
+    const beat = this._previewBeat;
+    const audio = app?.audio;
+    if (!audio) return;
+    const carriesBeat = intent.kind === "beat" && beat != null && intent.carry === beat && beat.app === app;
+    const playsBeat = intent.kind === "beat" && !intent.destination && beat?.confirmed === true && beat.app === app;
+    if (carriesBeat) audio.setNewSourcesHeld(true);
+    audio.setPlaysAudio(this._playAudio);
+    audio.setOutputOpen(this._playAudio && !this._switchingOn && this.previewOutputVisible() && (carriesBeat || playsBeat));
+    if (playsBeat) audio.setNewSourcesHeld(false);
+  }
+
+  private restoreHeldPreviewOutput() {
+    const beat = this._previewBeat;
+    if (beat) {
+      this._options ??= {};
+      this._options.startFrom = { file: beat.uri, line: beat.line };
+    }
+    this.setPreviewOutputIntent(this.previewOutputVisible() ? { kind: "beat" } : { kind: "hidden" });
+    const start = this._options?.startFrom;
+    if (!beat?.confirmed && start && this._program && this._previewOutputIntent.kind === "beat" && !this._disposed) {
+      void this.updatePreview(this._program, start.file, start.line);
+    }
+  }
+
+  private resumePreviewOutput(caret?: DefinitionPreviewPoint) {
+    const point = this._inspectorFollowsCursor && (caret ?? this._inspectorCaret ?? this.inspectorPoint());
+    if (point && this.inspectorPreviewEligible()) {
+      this._inspectorCaret = point;
+      this._pendingInspectorCaret = undefined;
+      this.followInspectorCaret(point);
+    } else if (this.previewOutputVisible()) {
+      this.restoreHeldPreviewOutput();
+    }
+  }
+
+  protected handleVisibilityChange = () => {
+    const app = this._previewOutputApp;
+    if (document.visibilityState === "hidden") {
+      this.setPreviewOutputIntent({ kind: "hidden" });
+      this._inspectors.clear();
+      app?.audio?.pausePlayers();
+    } else {
+      this.resumePreviewOutput();
+      app?.audio?.unpausePlayers();
+    }
+  };
+
+  protected cancelLanding(): boolean {
+    const pending = this._landingTimer != null;
+    clearTimeout(this._landingTimer);
+    this._landingTimer = undefined;
+    return pending;
+  }
+
+  protected noteShownBeat(
+    beat: number | null,
+    update: number,
+    landing: { pending: boolean; id: number } | undefined,
+  ) {
+    const landed =
+      landing != null &&
+      landing.id === this._landings &&
+      beat != null &&
+      (beat !== this._shownBeat || landing.pending);
+    this._shownBeat = beat;
+    this.cancelLanding();
+    if (!landed || !this._autoPlayBeats) {
+      return;
+    }
+    this._landingTimer = setTimeout(() => {
+      this._landingTimer = undefined;
+      if (update === this._previewUpdates && this._autoPlayBeats) {
+        void this.playBeat();
+      }
+    }, this.autoPlaySettleMS);
+  }
+
+  protected _beatPlays = 0;
+
+  protected _beatPlay: { id: number; file: string; line: number } | null =
+    null;
+
+  protected _beatRefusal: string | null = NO_BEAT_REFUSAL;
+
+  protected handlePlayBeat = async (message: PlayBeatMessage.Request) => {
+    const playing = await this.playBeat();
+    return PlayBeatMessage.type.response(message.id, { playing });
+  };
+
+  protected async playBeat(): Promise<boolean> {
+    const startFrom = this._options?.startFrom;
+    if (
+      this.playing ||
+      !this._program ||
+      !startFrom ||
+      this.completionPreviewHoldsScreen()
+    ) {
+      return false;
+    }
+    const id = ++this._beatPlays;
+    this._beatPlay = { id, file: startFrom.file, line: startFrom.line };
+    this.morphs?.setPlaying(true);
+    this.publishGameState();
+    const shown = await this.updatePreview(
+      this._program,
+      startFrom.file,
+      startFrom.line,
+      { playId: id },
+    );
+    if (!shown) {
+      this.endBeatPlay(id);
+    }
+    return this._beatPlay?.id === id;
+  }
+
+  protected endBeatPlay(id: number) {
+    if (this._beatPlay?.id !== id) {
+      return;
+    }
+    this._beatPlay = null;
+    this.morphs?.setPlaying(false);
+    this.publishGameState();
+  }
+
+  protected handleSetSimulatedColorScheme = async (
+    message: SetSimulatedColorSchemeMessage.Request,
+  ) => {
+    const overlay = this.refs.gameUI;
+    if (overlay) {
+      ColorSchemeHost.for(overlay).simulate(message.params.color_scheme);
+    }
+    return SetSimulatedColorSchemeMessage.type.response(message.id, {});
+  };
+
+  protected handleSetRouteToggles = async (
+    message: SetRouteTogglesMessage.Request,
+  ) => {
+    const tab = message.params.tab;
+    this._routeState = {
+      ...this._routeState,
+      toggles: routeTogglesFrom(message.params.toggles),
+      tab: tab === "values" || tab === "route" ? tab : this._routeState.tab,
+    };
+    this.renderRoute();
+    return SetRouteTogglesMessage.type.response(message.id, {});
+  };
+
+  protected handleSetStartingValues = async (
+    message: SetStartingValuesMessage.Request,
+  ) => {
+    const values = startingValuesFrom(message.params.values);
+    this._valueFields = hostSent(this._valueFields, values);
+    this.renderRoute();
+    await this.applyStartingValues(values);
+    return SetStartingValuesMessage.type.response(message.id, {});
+  };
+
+  protected async applyStartingValues(values: StartingValues) {
+    if (
+      JSON.stringify(values) ===
+      JSON.stringify(this._options?.startingValues ?? null)
+    ) {
+      return;
+    }
+    if (this._options) {
+      this._options.startingValues = values;
+    } else {
+      this._options = { startingValues: values };
+    }
+    try {
+      await this.askWorkerGame(SetGameStartingValuesMessage.type, { values });
+    } catch (e) {
+      reportUnlessRestarted(e);
+    }
+    await this.redrawIdlePreview();
+  }
+
+  protected handleSetStartingDisplayMode = async (
+    message: SetStartingDisplayModeMessage.Request,
+  ) => {
+    const { mode } = message.params;
+    if ((this._options?.startingDisplayMode ?? "textbox") !== mode) {
+      this._options ??= {};
+      this._options.startingDisplayMode = mode;
+      try {
+        await this.askWorkerGame(SetStartingDisplayModeMessage.type, { mode });
+      } catch (e) {
+        reportUnlessRestarted(e);
+      }
+      await this.redrawIdlePreview();
+    }
+    return SetStartingDisplayModeMessage.type.response(message.id, {});
+  };
+
+  protected async redrawIdlePreview() {
+    if (this.playing) {
+      return;
+    }
+    if (this.completionPreviewHoldsScreen()) {
+      const shown = this._completionShown;
+      if (shown) {
+        const { evaluation, ...result } = shown;
+        await this.drawCompletion(evaluation, result);
+      }
+      return;
+    }
+    const startFrom = this._options?.startFrom;
+    if (this._program && startFrom) {
+      void this.updatePreview(this._program, startFrom.file, startFrom.line);
+    }
+  }
+
+  protected handleSetRoutePins = async (message: SetRoutePinsMessage.Request) => {
+    await this.applyRoutePins(message.params.pins);
+    return SetRoutePinsMessage.type.response(message.id, {});
+  };
+
+  protected async applyRoutePins(pins: RoutePin[]) {
+    this._savedRoutePins = pins;
+    this.showRoutePins();
+    this.renderRoute();
+    const held = this._options?.routePins ?? [];
+    if (JSON.stringify(pins) === JSON.stringify(held)) {
+      return;
+    }
+    this._options ??= {};
+    this._options.routePins = pins;
+    const link = workspace?.gameLink;
+    if (!link) {
+      return;
+    }
+    try {
+      await link.request(SetRoutePinsMessage.type, { pins });
+    } catch (e) {
+      reportUnlessRestarted(e);
+      return;
+    }
+    if (this.playing) {
+      return;
+    }
+    const shown = this._completionShown;
+    if (this.completionPreviewHoldsScreen()) {
+      if (shown) {
+        const { evaluation, ...result } = shown;
+        await this.drawCompletion(evaluation, result);
+      }
+      return;
+    }
+    const startFrom = this._options.startFrom;
+    if (this._program && startFrom && startFrom.file in this._program.scripts) {
+      await this.updatePreview(this._program, startFrom.file, startFrom.line);
+    }
+  }
+
+  static readonly PIN_SAVE_TIMEOUT_MS = 5_000;
+
+  protected _savedRoutePins: RoutePin[] = [];
+
+  protected _pendingPinChanges: RoutePinChange[] = [];
+
+  protected showRoutePins() {
+    this._routeState = {
+      ...this._routeState,
+      pins: this._pendingPinChanges.reduce(changedPins, this._savedRoutePins),
+    };
+  }
+
+  protected handleRoutePinLastRun = async () => {
+    let run: RunMeeting[] | null = null;
+    try {
+      run =
+        (await workspace?.gameLink?.request(LastRunMessage.type, {}))?.run ??
+        null;
+    } catch (e) {
+      reportUnlessRestarted(e);
+    }
+    if (!run) {
+      this._routeState = {
+        ...this._routeState,
+        lastRun: undefined,
+        pinNote: LAST_RUN_CHANGED,
+      };
+      this.renderRoute();
+      return;
+    }
+    const change = lastRunChange(
+      this._pendingPinChanges.reduce(changedPins, this._savedRoutePins),
+      run,
+    );
+    if (change) {
+      await this.handleRouteChangePins(change);
+    }
+  };
+
+  protected handleRouteChangePins = async (change: RoutePinChange) => {
+    this._pendingPinChanges = [...this._pendingPinChanges, change];
+    this._routeState = { ...this._routeState, pinNote: undefined };
+    this.showRoutePins();
+    this.renderRoute();
+    let saved: RoutePin[] | undefined;
+    try {
+      saved = (await this.requestHost(ChangeRoutePinsMessage.type, change))
+        .pins;
+    } catch {
+      saved = undefined;
+    }
+    this._pendingPinChanges = this._pendingPinChanges.filter(
+      (pending) => pending !== change,
+    );
+    if (saved) {
+      await this.applyRoutePins(saved);
+      return;
+    }
+    this._routeState = { ...this._routeState, pinNote: PIN_NOT_SAVED };
+    this.showRoutePins();
+    this.renderRoute();
+  };
+
+  protected requestHost<M extends string, P, R>(
+    type: MessageProtocolRequestType<M, P, R>,
+    params: P,
+    timeoutMs = GamePlayerController.PIN_SAVE_TIMEOUT_MS,
+  ): Promise<R> {
+    if (this._disposed) {
+      return Promise.reject(
+        new Error(`Cancelled ${type.method}: controller disposed.`),
+      );
+    }
+    const request = type.request(params);
+    return new Promise<R>((resolve, reject) => {
+      const done = () => {
+        this._pendingHostRequests.delete(cancel);
+        clearTimeout(timer);
+        window.removeEventListener(MessageProtocol.event, onProtocol);
+      };
+      const cancel = () => {
+        done();
+        reject(new Error(`Cancelled ${type.method}: controller disposed.`));
+      };
+      const onProtocol = (e: Event) => {
+        const message = e instanceof CustomEvent ? e.detail : undefined;
+        if (!type.isResponse(message, request.id)) {
+          return;
+        }
+        done();
+        if ("error" in message && message.error !== undefined) {
+          reject(message.error);
+        } else {
+          resolve(message.result as R);
+        }
+      };
+      const timer = setTimeout(() => {
+        done();
+        reject(new Error(`The host did not answer ${type.method}.`));
+      }, timeoutMs);
+      this._pendingHostRequests.add(cancel);
+      window.addEventListener(MessageProtocol.event, onProtocol);
+      sendProtocolMessage(request, this.host);
+    });
+  }
+
   protected handlePauseGame = async (message: PauseGameMessage.Request) => {
+    const run = this._workerPlay?.run ?? null;
     const app = this.controlledApp;
+    if (app && this._workerPlay?.ended) {
+      return PauseGameMessage.type.response(message.id, { run });
+    }
+    const wasPaused = app?.paused;
     app?.pause();
     const told = app && (await this.tellWorkerPlay(PauseGameMessage.type, {}));
+    if (!told && !wasPaused) {
+      app?.unpause();
+    }
     this.updateLaunchStateIcon();
     return told
-      ? PauseGameMessage.type.response(message.id, {})
+      ? PauseGameMessage.type.response(message.id, { run })
       : PauseGameMessage.type.error(message.id, {
           code: 1,
           message: "no game loaded",
@@ -1667,9 +3014,13 @@ export class GamePlayerController {
 
   protected handleUnpauseGame = async (message: UnpauseGameMessage.Request) => {
     const app = this.controlledApp;
+    const wasPaused = app?.paused;
     app?.unpause();
     const told =
       app && (await this.tellWorkerPlay(UnpauseGameMessage.type, {}));
+    if (!told && wasPaused) {
+      app?.pause();
+    }
     this.updateLaunchStateIcon();
     return told
       ? UnpauseGameMessage.type.response(message.id, {})
@@ -1679,38 +3030,20 @@ export class GamePlayerController {
         });
   };
 
-  protected handleStepGameClock = async (
-    message: StepGameClockMessage.Request,
-  ) => {
-    const { seconds } = message.params;
-    const app = this.controlledApp;
-    app?.skip(seconds);
-    const told =
-      app &&
-      (await this.tellWorkerPlay(StepGameClockMessage.type, {
-        seconds,
-      }));
-    this.updateLaunchStateIcon();
-    return told
-      ? StepGameClockMessage.type.response(message.id, {})
-      : StepGameClockMessage.type.error(message.id, {
-          code: 1,
-          message: "no game loaded",
-        });
-  };
-
   protected handleStepGame = async (message: StepGameMessage.Request) => {
     const { traversal } = message.params;
-    // What the worker fails with, a game it does not hold among it, is the
-    // editor's answer.
+    const run = this._workerPlay?.run ?? null;
     let answer: { done: boolean } | undefined;
+    this.setStepping(true);
     try {
       answer = await this.askWorkerGame(StepGameMessage.type, { traversal });
     } catch (e) {
       return StepGameMessage.type.error(message.id, toResponseError(e));
+    } finally {
+      this.setStepping(false);
     }
     if (answer) {
-      return StepGameMessage.type.response(message.id, answer);
+      return StepGameMessage.type.response(message.id, { ...answer, run });
     }
     return StepGameMessage.type.error(message.id, {
       code: 1,
@@ -1718,9 +3051,76 @@ export class GamePlayerController {
     });
   };
 
+  protected handleRollBackGame = (message: RollBackGameMessage.Request) =>
+    this.rollGame(RollBackGameMessage.type, message);
+
+  protected handleRollForwardGame = (message: RollForwardGameMessage.Request) =>
+    this.rollGame(RollForwardGameMessage.type, message);
+
+  protected async rollGame(
+    type: typeof RollBackGameMessage.type | typeof RollForwardGameMessage.type,
+    message: RollBackGameMessage.Request | RollForwardGameMessage.Request,
+  ) {
+    const play = this._workerPlay;
+    const run = play?.run ?? null;
+    let answer: RollBackGameMessage.Response["result"] | undefined;
+    try {
+      answer = await this.askWorkerGame(type, message.params);
+    } catch (e) {
+      return type.error(message.id, toResponseError(e));
+    }
+    if (answer?.held && this._workerPlay === play) {
+      this.controlledApp?.pause();
+      this.updateLaunchStateIcon();
+    }
+    if (answer) {
+      return type.response(message.id, { ...answer, run });
+    }
+    return type.error(message.id, {
+      code: 1,
+      message: "no game loaded",
+    });
+  }
+
+  protected setStepping(stepping: boolean) {
+    if (stepping !== this._stepping && !this._disposed) {
+      this._stepping = stepping;
+      this.publishGameState();
+    }
+  }
+
+  pauseGame() {
+    return this.handlePauseGame(PauseGameMessage.type.request({}));
+  }
+
+  resumeGame() {
+    return this.handleContinueGame(ContinueGameMessage.type.request({}));
+  }
+
+  stepGame(traversal: "in" | "out") {
+    return this.handleStepGame(StepGameMessage.type.request({ traversal }));
+  }
+
+  skipBeat(direction: -1 | 1) {
+    return this.requestHost(SkipBeatMessage.type, { direction }).catch(
+      (e: unknown) => {
+        console.error(e);
+        return { moved: false };
+      },
+    );
+  }
+
   protected handleContinueGame = async (
     message: ContinueGameMessage.Request,
   ) => {
+    const run = this._workerPlay?.run ?? null;
+    const app = this.controlledApp;
+    const wasPaused = app?.paused;
+    app?.unpause();
+    if (this.startPending(this._workerPlay)) {
+      this.updateLaunchStateIcon();
+      return ContinueGameMessage.type.response(message.id, { done: false, run });
+    }
     let answer: { done: boolean } | undefined;
     try {
       answer = await this.askWorkerGame(
@@ -1729,9 +3129,14 @@ export class GamePlayerController {
       );
     } catch (e) {
       return ContinueGameMessage.type.error(message.id, toResponseError(e));
+    } finally {
+      if (!answer && wasPaused) {
+        app?.pause();
+      }
+      this.updateLaunchStateIcon();
     }
     if (answer) {
-      return ContinueGameMessage.type.response(message.id, answer);
+      return ContinueGameMessage.type.response(message.id, { ...answer, run });
     }
     return ContinueGameMessage.type.error(message.id, {
       code: 1,
@@ -1755,12 +3160,13 @@ export class GamePlayerController {
   protected handleGetGameThreads = async (
     message: GetGameThreadsMessage.Request,
   ) => {
+    const run = this._workerPlay?.run ?? null;
     const answer = await this.askWorkerGame(
       GetGameThreadsMessage.type,
       message.params,
     );
     if (answer) {
-      return GetGameThreadsMessage.type.response(message.id, answer);
+      return GetGameThreadsMessage.type.response(message.id, { ...answer, run });
     }
     return GetGameThreadsMessage.type.error(message.id, {
       code: 1,
@@ -1803,6 +3209,30 @@ export class GamePlayerController {
     });
   };
 
+  protected handleSetGameVariable = async (
+    message: SetGameVariableMessage.Request,
+  ) => {
+    let answer;
+    try {
+      answer = await this.askWorkerGame(
+        SetGameVariableMessage.type,
+        message.params,
+      );
+    } catch (e) {
+      return SetGameVariableMessage.type.error(message.id, {
+        code: 1,
+        message: (e as { message?: string })?.message ?? String(e),
+      });
+    }
+    if (answer) {
+      return SetGameVariableMessage.type.response(message.id, answer);
+    }
+    return SetGameVariableMessage.type.error(message.id, {
+      code: 1,
+      message: "no game loaded",
+    });
+  };
+
   protected handleGetGameEvaluationContext = async (
     message: GetGameEvaluationContextMessage.Request,
   ) => {
@@ -1835,55 +3265,51 @@ export class GamePlayerController {
     });
   };
 
-  /** Take `program`, the newest the page has been sent. A run still waiting
-   *  for the display of the program before stops waiting, so a display the
-   *  worker never answers cannot hold this one back. */
-  loadProgram = (program: SparkProgram) => {
+  loadProgram = async (program: SparkProgram) => {
+    if (this.acceptProgram(program)) await this.loadNewestProgram(program);
+  };
+
+  private acceptProgram(program: SparkProgram) {
+    if (
+      compiledElsewhere(program, this._options?.startFrom ?? program.startFrom)
+    ) {
+      return false;
+    }
+    this.refusePlay(playRefusalOf(program));
     for (const arrived of [...this._programWaiters]) {
       arrived();
     }
     this._programAfterRestart?.arrive();
     this._programAfterRestart = undefined;
-    return this.loadNewestProgram(program);
-  };
+    if (!isRunnableProgram(program)) {
+      console.error("Program not compiled", program);
+      this._canonicalInvalid = true;
+      if (!this._completionSession && this.displayingSpeculative) {
+        this.setCompletionStatus("stale");
+      }
+      return false;
+    }
+    this._canonicalInvalid = false;
+    const isInitialProgram = !this._program;
+    this._program = program;
+    if (!this._startingPlay && !this._workerAppBuilding) {
+      workspace
+        ?.programHeld(programIdentity(program)!)
+        .catch((e) => reportUnlessRestarted(e));
+    }
+    if (isInitialProgram) this._resolveLoadingInitialProgram();
+    return true;
+  }
 
   protected loadNewestProgram = conflate(
     async (program: SparkProgram) => {
-      if (!isRunnableProgram(program)) {
-        console.error("Program not compiled", program);
-        this._canonicalInvalid = true;
-        if (!this._completionSession && this.displayingSpeculative) {
-          this.setCompletionStatus("stale");
-        }
-        return;
-      }
-      this._canonicalInvalid = false;
-      const isInitialProgram = !this._program;
-      this._program = program;
-      if (!this._startingPlay && !this._workerAppBuilding) {
-        // The worker keeps each real program the page can still name. PLAY
-        // that is starting, and a display waiting for the worker's
-        // application, can still ask for the one the page held before, and
-        // name the program the page holds as they reach the worker. Not
-        // awaited: the display below reaches the worker after it on the same
-        // connection.
-        workspace
-          ?.programHeld(programIdentity(program)!)
-          .catch((e) => reportUnlessRestarted(e));
-      }
-      if (this.playing) {
-        // Stop and restart game if we loaded a new game while the old game
-        // was running, or starting in the worker. (GameReloaded is sent when
-        // the restart actually executes -- see scheduleRestartGame -- not
-        // when it is merely scheduled.)
-        this.scheduleRestartGame();
-      } else {
+      if (this._program !== program || this._canonicalInvalid) return;
+      if (!this.playing) {
         this._options ??= {};
         this._options.startFrom ??= program.startFrom;
         this._options.workspace ??= program.workspace;
-        this._options.simulationOptions ??= program.simulationOptions;
+        this.updateBarView({ workspace: this._options.workspace });
         if (this.completionPreviewHoldsScreen(program)) {
-          // Not awaited: the next real program must not wait on a suggestion.
           void this.refreshCompletionFiles().catch(console.error);
         } else if (this._options.startFrom) {
           if (this._completionStatus === "stale") {
@@ -1894,8 +3320,6 @@ export class GamePlayerController {
             this._options.startFrom.file,
             this._options.startFrom.line,
           );
-          // The next program ends this run's wait, not the update: until a
-          // newer update overtakes it, its answer still shows this program.
           let arrived!: () => void;
           const arriving = new Promise<boolean>((resolve) => {
             arrived = () => resolve(true);
@@ -1914,43 +3338,63 @@ export class GamePlayerController {
           }
         }
       }
+      void this._saves.programChanged();
       this.updateLaunchStateIcon();
-      if (isInitialProgram) {
-        // Notify that initial program is loaded
-        this._resolveLoadingInitialProgram();
-      }
     },
     true,
   );
 
-  /** Counts PLAYs begun, so a teardown a newer PLAY overtook leaves that
-   *  PLAY and its application alone. */
   protected _plays = 0;
 
-  async startGameAndApp(restarted?: boolean) {
-    const plays = ++this._plays;
-    const stops = this._stops;
+  async startGameAndApp(
+    restarted?: boolean,
+    startFrom?: { file: string; line: number },
+  ) {
+    return (await this.startPlay(restarted, startFrom)).started;
+  }
+
+  protected async startPlay(
+    restarted?: boolean,
+    startFrom?: { file: string; line: number },
+  ): Promise<PlayOutcome> {
     if (this._disposed) {
-      return false;
+      return { started: false };
     }
-    // PLAY runs the real document only, and no suggestion may reach the
-    // screen once it has started.
+    const press = this.awaitPicture("play");
+    let outcome: PlayOutcome | undefined;
+    try {
+      outcome = await this.startAwaitedPlay(restarted, startFrom);
+      return outcome;
+    } finally {
+      if (!outcome?.started) {
+        this._awaited.end(press);
+      }
+    }
+  }
+
+  protected async startAwaitedPlay(
+    restarted?: boolean,
+    startFrom?: { file: string; line: number },
+  ): Promise<PlayOutcome> {
+    if (this._playRefusal) {
+      return {
+        started: false,
+        refusal: this._playRefusal,
+        owned: this._mounted && !this.playing,
+      };
+    }
+    const plays = ++this._plays;
+    const owned = () => plays === this._plays && this._mounted && !this.playing;
+    const stops = this._stops;
     this.endCompletionPreview();
     if (!this._program) {
-      // wait for initial program to be loaded
       await this.loadingInitialProgram;
-      // STOP, a newer PLAY or the controller going while it waited ended
-      // this PLAY before it asked the worker for anything.
       if (plays !== this._plays || stops !== this._stops || !this._mounted) {
-        return false;
+        return { started: false };
       }
     }
     const afterRestart = this._programAfterRestart;
     if (afterRestart) {
-      // The worker was restarted and holds no program until its compile has
-      // reached the page: PLAY asked for before then runs what it compiles.
-      // A restart whose compile never delivers one (it threw) holds PLAY
-      // once, for the bound, and no PLAY after it.
       let timer: ReturnType<typeof setTimeout> | undefined;
       await Promise.race([
         afterRestart.arrived,
@@ -1963,44 +3407,73 @@ export class GamePlayerController {
         this._programAfterRestart = undefined;
       }
       if (plays !== this._plays || stops !== this._stops || !this._mounted) {
-        return false;
+        return { started: false };
       }
     }
-    if (!this._program) {
-      return false;
+    if (this._playRefusal) {
+      return { started: false, refusal: this._playRefusal, owned: owned() };
     }
     const link = workspace?.gameLink;
-    if (!link) {
-      return false;
+    if (!this._program || !link) {
+      return { started: false };
     }
-    // The page holds only the program's summary: PLAY runs in the worker,
-    // which holds the program itself.
-    return this.startWorkerPlay(this._program, link, restarted);
+    const refused: { refusal?: string } = {};
+    const started = await this.startWorkerPlay(
+      this._program,
+      link,
+      restarted,
+      refused,
+      startFrom,
+    );
+    if (refused.refusal) {
+      if (plays === this._plays) {
+        await this.showPreviewAfterRefusal();
+      }
+      return {
+        started: false,
+        refusal: refused.refusal,
+        previewShown: true,
+        owned: owned(),
+      };
+    }
+    return { started };
   }
 
-  /**
-   * PLAY. The worker builds PLAY's game beside the game that previews, from
-   * the program the page names, the last one that compiled and ran, and puts
-   * it at the start point along the route it replayed there. The page's
-   * application shows it: the game connects to it once it is built, then
-   * starts, and ticks on the worker's own frames while the page's managers
-   * keep theirs.
-   */
+  protected async showPreviewAfterRefusal() {
+    this.awaitPicture("preview");
+    await this.drawStartLine();
+  }
+
+  protected async drawStartLine() {
+    const startFrom = this._options?.startFrom;
+    if (this.playing || !this._mounted || !this._program || !startFrom) {
+      this._awaited.endKind("preview");
+      return;
+    }
+    await this.updatePreview(this._program, startFrom.file, startFrom.line);
+  }
+
   protected async startWorkerPlay(
     program: SparkProgram,
     link: WorkerGameLink,
     restarted?: boolean,
+    refused?: { refusal?: string },
+    startFrom: { file: string; line: number } | undefined = this._options
+      ?.startFrom ?? undefined,
   ): Promise<boolean> {
-    const play: WorkerPlay = { program, state: "starting", stepped: 0 };
+    const save = this._playSave;
+    this._playSave = undefined;
+    const play: WorkerPlay = {
+      program,
+      state: "starting",
+      ...(startFrom ? { startFrom } : {}),
+      ...(save !== undefined ? { save } : {}),
+    };
     this._workerPlay = play;
-    // STOP, a restart or the controller going ends this start at whichever
-    // step it has reached (`endWorkerPlay`).
+    this.setEndingStatus(null);
+    this._routeState = { ...this._routeState, lastRun: undefined };
     const current = () => this._workerPlay === play;
-    /** This start's own listeners on the worker's PLAY game, once it has
-     *  registered them. */
     let stopListening: (() => void) | undefined;
-    /** Stop listening for this start, which a newer PLAY no longer does for
-     *  it once it has replaced the start's listeners. */
     const release = () => {
       stopListening?.();
       if (this._stopListeningToPlay === stopListening) {
@@ -2008,8 +3481,6 @@ export class GamePlayerController {
       }
       stopListening = undefined;
     };
-    /** Stop the run this start built, which nothing else will stop once the
-     *  start is no longer current, and let go of what the start holds. */
     const abandon = () => {
       release();
       if (play.run != null) {
@@ -2020,6 +3491,9 @@ export class GamePlayerController {
       return false;
     };
     this._startingPlay = true;
+    this.setPreviewOutputApp(undefined);
+    this.setPreviewOutputIntent({ kind: "beat" });
+    this._inspectors.clear();
     try {
       await this.detachWorkerPreview();
       if (!current()) {
@@ -2027,11 +3501,20 @@ export class GamePlayerController {
       }
       const built = await link.request(PlayMessage.type, {
         program: programIdentity(program)!,
-        startFrom: this._options?.startFrom ?? undefined,
+        startFrom,
         restarted,
-        simulationOptions: this._options?.simulationOptions,
+        ...(save !== undefined ? { save } : {}),
       });
       play.run = built.run;
+      if (built.refusal) {
+        if (current()) {
+          this._workerPlay = undefined;
+          if (refused) {
+            refused.refusal = built.refusal;
+          }
+        }
+        return false;
+      }
       if (!built.built) {
         console.error("The worker no longer holds the program to play");
         if (current()) {
@@ -2042,28 +3525,13 @@ export class GamePlayerController {
       if (!current()) {
         return abandon();
       }
-      // The run this one replaced may still have messages on their way on
-      // its channel, and none of them is this run's: stop hearing it before
-      // this run's listeners start. The preview detached above, and this
-      // run attaches its own channel once its application connects.
+      this.publishGameState();
+      void this._saves.playStarted();
       link.detach();
       this.beginRuntimeRun(program, play, built.errors ?? []);
-      stopListening = this.listenToWorker(
-        link,
-        () =>
-          this._workerPlay !== play
-            ? "stopped"
-            : play.startSent
-              ? "running"
-              : play.state,
-        play,
-      );
-      // A PLAY this one replaced may still have listeners; only this one's
-      // game is heard from now on.
+      stopListening = this.listenToWorker(link, play);
       this._stopListeningToPlay?.();
       this._stopListeningToPlay = stopListening;
-      // A preview build a detach left under way still holds the application
-      // slot until it has disposed of its application.
       await this._workerAppSettling;
       if (!current()) {
         return abandon();
@@ -2071,7 +3539,6 @@ export class GamePlayerController {
       const app = await this.buildAppFor(
         {
           connect: async (send) => {
-            // A start that has ended leaves the link to whatever shows now.
             if (!current()) {
               return;
             }
@@ -2083,7 +3550,6 @@ export class GamePlayerController {
                 channel,
               });
             } catch (e) {
-              // Ended before it connected; nothing is shown.
               reportUnlessRestarted(e);
             }
           },
@@ -2093,35 +3559,31 @@ export class GamePlayerController {
         current,
         play,
       );
-      if (!current()) {
+      const refusal = this._playRefusal;
+      if (!current() || refusal) {
+        if (refusal && current()) {
+          this._workerPlay = undefined;
+          if (refused) {
+            refused.refusal = refusal;
+          }
+        }
         if (play.sink) {
           link.detach(play.sink);
         }
-        // The slot is this start's no longer: a newer PLAY builds its own
-        // application without destroying this one again.
         if (this._app === app) {
           this._app = undefined;
         }
         if (!app.destroyed) {
-          await app.destroy(true);
+          await this.destroyApp(app);
         }
         return abandon();
       }
-      // The game starts in the state the editor made of its application
-      // while PLAY started. Whatever the editor does while the worker starts
-      // it is brought across once it answers, until the two agree, checking
-      // before each request that this start is still the one PLAY runs: a
-      // request sent in the same turn as that check reaches the worker before
-      // anything that ends this run. Controls from then on go to the game as
-      // they come, in order.
       let workerPaused = app.paused;
-      const seconds = play.stepped;
-      play.stepped = 0;
       play.startSent = true;
+      this._lastStartedRun = play;
       await link.request(StartPlayMessage.type, {
         run: play.run!,
         paused: workerPaused,
-        seconds,
       });
       for (;;) {
         if (!current()) {
@@ -2135,12 +3597,6 @@ export class GamePlayerController {
           );
           continue;
         }
-        if (play.stepped !== 0) {
-          const seconds = play.stepped;
-          play.stepped = 0;
-          await this.askWorkerGame(StepGameClockMessage.type, { seconds });
-          continue;
-        }
         break;
       }
       play.state = "running";
@@ -2148,6 +3604,7 @@ export class GamePlayerController {
         app.start();
       }
       this.updateLaunchStateIcon();
+      this.renderSaves();
       return built.compiled === true;
     } catch (e) {
       reportUnlessRestarted(e);
@@ -2158,14 +3615,12 @@ export class GamePlayerController {
       }
       return false;
     } finally {
-      // A newer PLAY that began after this one ended is starting in its turn.
       if (current() || !this._workerPlay) {
         this._startingPlay = false;
       }
     }
   }
 
-  /** End PLAY's game in the worker, answering where it last executed. */
   protected async endWorkerPlay(): Promise<DocumentLocation | null> {
     const play = this._workerPlay;
     if (!play) {
@@ -2174,9 +3629,9 @@ export class GamePlayerController {
     this._workerPlay = undefined;
     this._endingPlay = play;
     if (play.state === "starting") {
-      // The start stops at its next step; the preview may take the screen.
       this._startingPlay = false;
     }
+    this.renderSaves();
     this._stopListeningToPlay?.();
     this._stopListeningToPlay = undefined;
     const link = workspace?.gameLink;
@@ -2184,12 +3639,13 @@ export class GamePlayerController {
       link?.detach(play.sink);
     }
     try {
-      // Without a run, the worker has not answered PLAY yet and ends
-      // whichever game runs, which is the one it builds next if it builds it
-      // before this arrives; the start stops a game built after this itself.
       const stopped = await link?.request(StopPlayMessage.type, {
         run: play.run,
       });
+      if (stopped?.choices && !this._workerPlay) {
+        this._routeState = { ...this._routeState, lastRun: stopped.choices };
+        this.renderRoute();
+      }
       return stopped?.location ?? null;
     } catch (e) {
       reportUnlessRestarted(e);
@@ -2203,52 +3659,54 @@ export class GamePlayerController {
 
   async destroyGameAndApp() {
     await this.releaseGames();
-    // A controller that has gone publishes nothing more.
     if (this._mounted) {
       this.updateLaunchStateIcon();
     }
   }
 
-  /** End PLAY and the preview in the worker and destroy the application
-   *  that showed them, unless a PLAY begun meanwhile owns it. Both games
-   *  stop being heard before the first await, so a controller that goes
-   *  hears nothing more from either. */
+  protected async destroyApp(app: Application): Promise<void> {
+    await app.destroy(true);
+    if (this._disposed) {
+      getSharedAssetCache().releaseHandedOffPins();
+    }
+  }
+
   protected async releaseGames() {
-    // A teardown supersedes any pending compile-driven restart; without this
-    // the timer fires after STOP and silently resurrects the game.
-    this.cancelScheduledRestart();
     const plays = this._plays;
     const ending = this.endWorkerPlay();
     const detaching = this.detachWorkerPreview();
     await ending;
     await detaching;
-    // A PLAY begun while this waited owns the application now.
     const app = this._app;
     if (app && plays === this._plays) {
       await app.initializing;
       if (plays === this._plays) {
-        // A start that ended while it built this application destroys it
-        // too; whichever comes second finds it destroyed.
-        if (!app.destroyed) {
-          app.destroy(true);
-        }
+        const destroying = this.destroyApp(app);
         if (this._app === app) {
           this._app = undefined;
         }
+        await destroying;
       }
+    }
+    if (this._disposed) {
+      getSharedAssetCache().releaseHandedOffPins();
     }
   }
 
-  /** Stop showing what the worker's game displays: its application goes, and
-   *  whatever it still sends is heard by nothing. */
   async detachWorkerPreview() {
     this._workerDetaches += 1;
+    this._reports.release();
+    this.setPreviewOutputApp(undefined);
+    if (this._displayedBeatDescription) {
+      this._displayedBeatDescription = null;
+      this.publishGameState();
+    }
+    if (this._beatPlay) {
+      this.endBeatPlay(this._beatPlay.id);
+    }
     for (const ended of [...this._displayWaiters]) {
       ended();
     }
-    // A build under way disposes of its application when it finishes, and the
-    // next preview builds its own once that is done, so the two never share
-    // the application slot.
     const building = this._workerAppBuilding;
     if (building) {
       const settling = this._workerAppSettling;
@@ -2268,11 +3726,51 @@ export class GamePlayerController {
     if (this._app) {
       const app = this._app;
       this._app = undefined;
-      // The application of a build under way is that build's to dispose of.
       if (!building) {
         await app.initializing;
-        await app.destroy(true);
+        await this.destroyApp(app);
       }
+    }
+  }
+
+  protected holdEndedPlay(owner: unknown, params: GameEnding) {
+    const play = this._workerPlay;
+    if (!play || play !== owner || play.ended) {
+      return;
+    }
+    const ending: GameEnding = {
+      kind: params.kind,
+      location: params.location,
+      ...(params.error ? { error: params.error } : {}),
+    };
+    play.ended = ending;
+    const app = this.controlledApp;
+    if (app?.paused) {
+      app.unpause();
+      void this.tellWorkerPlay(UnpauseGameMessage.type, {});
+    }
+    this.updateLaunchStateIcon();
+    this.setEndingStatus(ending);
+    sendProtocolMessage(
+      GameEndedMessage.type.notification({ ...ending, run: play.run }),
+      this.host,
+    );
+  }
+
+  protected releaseEndedPlay(owner: unknown) {
+    const play = this._workerPlay;
+    if (!play || play !== owner || !play.ended) {
+      return;
+    }
+    play.ended = undefined;
+    this.updateLaunchStateIcon();
+    this.setEndingStatus(null);
+  }
+
+  protected setEndingStatus(ending: GameEnding | null) {
+    if (ending !== this._ending) {
+      this._ending = ending;
+      this.publishGameState();
     }
   }
 
@@ -2283,18 +3781,19 @@ export class GamePlayerController {
       location: DocumentLocation;
     },
     options?: {
-      /** Select where the run ended, as STOP does unless the line it ended
-       *  on is one the preview must not run again (`handleWorkerHang`). */
       select?: boolean;
+      at?: DocumentLocation | null;
     },
   ) {
+    this.awaitPicture("preview");
     this._stops += 1;
     const plays = this._plays;
-    // PLAY's game in the worker answers where it last executed as it stops.
+    const stoppedRun = this._workerPlay?.run;
+    const ended = this._workerPlay?.ended;
+    const endedAt =
+      options?.at ?? ended?.error?.location ?? ended?.location ?? null;
+    this.setEndingStatus(null);
     const lastExecutedLocation = await this.endWorkerPlay();
-    // The author can press PLAY again at any step of this STOP: the new run
-    // is theirs from then on, and this STOP says nothing more of the old one.
-    // Nor does it once the controller has gone.
     const overtaken = () => plays !== this._plays || !this._mounted;
     if (overtaken()) {
       return;
@@ -2303,15 +3802,18 @@ export class GamePlayerController {
     if (overtaken()) {
       return;
     }
-    this.showPlayButton();
     await new Promise((resolve) => window.requestAnimationFrame(resolve));
     if (overtaken()) {
       return;
+    }
+    if (this._lastStartedRun) {
+      this._lastStartedRun.exitClaimed = true;
     }
     sendProtocolMessage(
       GameExitedMessage.type.notification({
         reason,
         error,
+        run: stoppedRun,
       }),
       this.host,
     );
@@ -2319,13 +3821,7 @@ export class GamePlayerController {
     if (overtaken()) {
       return;
     }
-    // A run that ended in an error leaves the author on the statement that
-    // raised it; any other run, where it last executed.
-    const selected = error?.location ?? lastExecutedLocation;
-    // The preview at that line shows where the run ended rather than
-    // beginning a run of its own, so PLAY's diagnostics stay. That holds only
-    // for a preview of the program the run ran: an edit that compiled while
-    // it ran is previewed as a run of its own.
+    const selected = error?.location ?? endedAt ?? lastExecutedLocation;
     const run = this._runtimeRun;
     this._runtimeRunPosition =
       selected && run
@@ -2335,31 +3831,64 @@ export class GamePlayerController {
             selected.range.start.line,
           )
         : undefined;
+    const caret = this._inspectorCaret;
+    if (caret && reason !== "restart" && this._inspectorFollowsCursor &&
+        this.inspectorPreviewEligible() && options?.select !== false) {
+      const showedDefinition = await this.inspectStoppedDefinition(caret);
+      if (showedDefinition === undefined || overtaken() || caret !== this._inspectorCaret) return;
+      if (showedDefinition === true || (typeof showedDefinition === "object" && showedDefinition.showing)) {
+        this._pendingInspectorCaret = undefined;
+        this.showInspectedPosition(caret);
+        this._awaited.endKind("preview");
+      }
+      if (typeof showedDefinition === "object") {
+        this._pendingInspectorCaret = undefined;
+        this._options ??= {};
+        this._options.startFrom = { file: caret.uri, line: caret.line };
+        await workspace?.compileTextDocument({ textDocument: { uri: showedDefinition.compileUri } });
+        return;
+      }
+      if (showedDefinition) return;
+    }
     if (selected && workspace && options?.select !== false) {
-      // Ensure the workspace simulates a checkpoint from the selected location
+      this._pendingInspectorCaret = undefined;
       await workspace.selectTextDocument({
         textDocument: { uri: selected.uri },
         selectedRange: selected.range,
         userEvent: true,
         docChanged: false,
       });
+      if (ended && this._program && !overtaken()) {
+        await this.updatePreview(
+          this._program,
+          selected.uri,
+          selected.range.start.line,
+        );
+      }
+    } else if (options?.select === false) {
+      this._awaited.endKind("preview");
+    } else {
+      await this.drawStartLine();
     }
   }
 
-  /**
-   * The worker ran a story without yielding for longer than the page waits,
-   * and is being restarted (#679). Everything the page was waiting on it for
-   * is about to be settled as unanswered: STOP, a display, PLAY's start.
-   *
-   * PLAY, running or being stopped, ends as a run that raised an error does,
-   * with the selection left where it is: the line PLAY stopped on may be the
-   * one that never yields. A stopped preview gives up its screen; the
-   * workspace has set aside what the restarted worker must not route to, and
-   * `updatePreview` does not ask for it either. A PLAY asked for before the
-   * restarted worker's program reaches the page waits for it. The author is
-   * told what happened, where.
-   */
+  protected handleSelecting = (selecting: boolean) => {
+    if (selecting) {
+      this._selecting += 1;
+      if (!this._selectingUi && !this.playing) {
+        this._selectingUi = this._previewOutputApp?.ui;
+        this._selectingUi?.holdDrawingAhead();
+      }
+      return;
+    }
+    if (this._selecting === 0 || --this._selecting > 0) return;
+    const ui = this._selectingUi;
+    this._selectingUi = undefined;
+    ui?.releaseDrawingAhead();
+  };
+
   protected handleWorkerHang = (hang: WorkerHang) => {
+    this._reports.release();
     if (!this._programAfterRestart) {
       let arrive!: () => void;
       const arrived = new Promise<void>((resolve) => (arrive = resolve));
@@ -2397,65 +3926,73 @@ export class GamePlayerController {
     }
   };
 
-  /** Counts STOPs and the controller going, so a restart under way when
-   *  one happens does not start the game again after it. */
   protected _stops = 0;
 
-  /** Restart the game. Answers false when STOP, a newer PLAY or the
-   *  controller going came while the old game was torn down or the new one
-   *  started, and nothing restarted: a newer PLAY is the author's, and the
-   *  restart leaves it alone. */
-  async restartGame(): Promise<boolean> {
+  async restartGame(fromRunStart = false): Promise<boolean> {
+    return (await this.restartPlay(fromRunStart)).started;
+  }
+
+  protected async restartPlay(fromRunStart = false): Promise<PlayOutcome> {
+    const press = this.awaitPicture("play");
+    try {
+      return await this.restartAwaitedPlay(fromRunStart);
+    } finally {
+      this._awaited.end(press);
+    }
+  }
+
+  protected async restartAwaitedPlay(fromRunStart: boolean): Promise<PlayOutcome> {
     const stops = this._stops;
     const plays = this._plays;
+    const startFrom = fromRunStart ? this._workerPlay?.startFrom : undefined;
+    const ended = this._workerPlay?.ended;
+    const save = this._workerPlay?.save;
+    this.setEndingStatus(null);
     await this.destroyGameAndApp();
     if (stops !== this._stops || plays !== this._plays || !this._mounted) {
-      return false;
+      return { started: false };
     }
+    this._playSave = save;
     const restarted = plays + 1;
-    await this.startGameAndApp(true);
-    return (
+    const outcome = await this.startPlay(true, startFrom);
+    if (
       stops === this._stops &&
       restarted === this._plays &&
       this._mounted &&
       this.playing
-    );
-  }
-
-  // Compile-driven restart of a RUNNING game, coalesced: compiles arrive at
-  // most once per typing pause (they're debounced upstream), so the old
-  // 100ms window never merged anything and the running game was torn down
-  // and restarted for every pause. One second batches consecutive pauses
-  // into one restart. Owned as an explicit timer (not the bare debounce
-  // util) so teardown paths can CANCEL it -- a pending restart firing after
-  // the user hit STOP would resurrect the game.
-  protected _restartGameTimeout?: ReturnType<typeof setTimeout>;
-
-  protected cancelScheduledRestart() {
-    if (this._restartGameTimeout != null) {
-      clearTimeout(this._restartGameTimeout);
-      this._restartGameTimeout = undefined;
+    ) {
+      return { started: true };
     }
-  }
-
-  protected scheduleRestartGame() {
-    this.cancelScheduledRestart();
-    this._restartGameTimeout = setTimeout(async () => {
-      this._restartGameTimeout = undefined;
-      // Only restart a game that is still meant to be running; the state can
-      // have changed (STOP, finish, error) while the timer was pending.
-      if (this.playing && (await this.restartGame())) {
+    if (outcome.refusal && outcome.owned && stops === this._stops) {
+      const ended = this._lastStartedRun;
+      if (ended && !ended.exitClaimed) {
+        ended.exitClaimed = true;
         sendProtocolMessage(
-          GameReloadedMessage.type.notification({}),
+          GameExitedMessage.type.notification({
+            reason: "invalidated",
+            run: ended.run,
+          }),
           this.host,
         );
       }
-    }, 1000);
+      if (!outcome.previewShown) {
+        await this.showPreviewAfterRefusal();
+      }
+    } else if (
+      !outcome.refusal &&
+      ended &&
+      stops === this._stops &&
+      restarted === this._plays &&
+      this._mounted &&
+      !this.playing
+    ) {
+      await this.stopGame("invalidated", undefined, {
+        at: ended.error?.location ?? ended.location,
+      });
+    }
+    return { started: false, refusal: outcome.refusal };
   }
 
-  /** The application that shows the worker's game, which only ever
-   *  previews here. It takes the application slot only while `owned`
-   *  holds. */
   async buildWorkerApp(link: WorkerGameLink, owned?: () => boolean) {
     return this.buildAppFor(
       {
@@ -2467,10 +4004,6 @@ export class GamePlayerController {
     );
   }
 
-  /** Build an application for `game`, the game of `play` when it is PLAY's,
-   *  and answer it, whatever the slot holds by then. A build that is no
-   *  longer `owned` leaves the slot alone, and its caller disposes of the
-   *  application. */
   protected async buildAppFor(
     game: GameEndpoint,
     previewing: boolean,
@@ -2479,34 +4012,42 @@ export class GamePlayerController {
   ) {
     const old = this._app;
     if (old && owned()) {
+      this.setPreviewOutputApp(undefined);
       profile("start", "app/destroy");
-      await old.destroy(true);
-      // A newer build may have taken the slot while this one waited.
+      await this.destroyApp(old);
       if (this._app === old) {
         this._app = undefined;
       }
       profile("end", "app/destroy");
     }
     this.updateExecutionLabels();
-    // Ensure the single shared AudioContext exists (and is resumed if the user
-    // has already interacted) so it can be handed to this Application — this is
-    // what lets preview reconstructions keep audio without minting a new context.
     await this.ensureAudioContext();
     profile("start", "app/create");
     const app = this.createApp(game, previewing);
+    if (app.ui) {
+      app.ui._batchMarks.onFired = () => {
+        if (this._app === app) {
+          this._awaited.shown(previewing ? "preview" : "play", app);
+        }
+      };
+    }
+    if (previewing) {
+      if (document.visibilityState === "hidden") {
+        app.audio?.pausePlayers();
+      }
+    }
     if (owned()) {
       this._app = app;
       this._appPlay = play;
+      if (previewing) this.setPreviewOutputApp(app);
     }
     profile("end", "app/create");
     profile("start", "app/init");
     try {
       await app.init();
     } catch (e) {
-      // An application outside the slot is this build's alone: nothing else
-      // will tear it down.
       if (this._app !== app) {
-        await app.destroy(true);
+        await this.destroyApp(app);
       }
       throw e;
     }
@@ -2517,22 +4058,18 @@ export class GamePlayerController {
   protected createApp(game: GameEndpoint, previewing: boolean): Application {
     return new Application(game, this.refs.gameView, this.refs.gameUI, {
       previewing,
+      placeholders: this._placeholders,
       audioContext: this._audioContext,
-      // One cache for the page's whole life, so STOP then PLAY, and every
-      // preview rebuild, find their assets already resident.
       assetCache: getSharedAssetCache(),
     });
   }
 
-  /** Relay what a game in the worker reports (`listenToWorker`). */
   listen(
     game: {
-      state?: string;
       connection: {
         outgoing: { addListener(method: string, listener: (msg: any) => void): unknown };
       };
     },
-    /** What the game's runtime errors are reported as coming from. */
     owner: unknown = game,
   ) {
     game.connection.outgoing.addListener(
@@ -2543,6 +4080,12 @@ export class GamePlayerController {
           const message = msg.params.message;
           const location = msg.params.location;
           this.recordRuntimeError(owner, { message, type, location });
+          if (!this.displayingSpeculative) {
+            sendProtocolMessage(
+              GameEncounteredRuntimeErrorMessage.type.notification(msg.params),
+              this.host,
+            );
+          }
           if (type === ErrorType.Error) {
             console.error(message, location);
           } else if (type === ErrorType.Warning) {
@@ -2550,23 +4093,28 @@ export class GamePlayerController {
           } else {
             console.log(message, location);
           }
-          // A warning marks something the runtime recovered from, so only an
-          // error ends the run.
-          if (type === ErrorType.Error && game && game.state === "running") {
-            const error = {
-              message,
-              location,
-            };
-            await this.stopGame("error", error);
-          }
+        }
+      },
+    );
+    game.connection.outgoing.addListener(
+      GameToggledConsoleMessage.method,
+      (msg) => {
+        if (
+          GameToggledConsoleMessage.type.isNotification(msg) &&
+          !this.displayingSpeculative
+        ) {
+          sendProtocolMessage(
+            GameToggledConsoleMessage.type.notification(msg.params),
+            this.host,
+          );
         }
       },
     );
     game.connection.outgoing.addListener(
       GameFinishedMessage.method,
-      async (msg) => {
+      (msg) => {
         if (GameFinishedMessage.type.isNotification(msg)) {
-          await this.stopGame("finished");
+          this.holdEndedPlay(owner, msg.params);
         }
       },
     );
@@ -2594,16 +4142,17 @@ export class GamePlayerController {
     );
     game.connection.outgoing.addListener(GameExecutedMessage.method, (msg) => {
       if (GameExecutedMessage.type.isNotification(msg)) {
-        this.updateExecutionLabels(msg.params);
-        if (this.displayingSpeculative) {
-          // The editor records the executed lines and the route's choices as
-          // the author's; a suggestion's are neither.
-          return;
-        }
-        sendProtocolMessage(
-          GameExecutedMessage.type.notification(msg.params),
-          this.host,
-        );
+        const run = this.runOf(owner) ?? null;
+        const speculative = this.displayingSpeculative;
+        this._reports.report(speculative ? `${msg.method} speculative` : msg.method, () => {
+          this.updateExecutionLabels(msg.params, run);
+          if (!speculative) {
+            sendProtocolMessage(
+              GameExecutedMessage.type.notification(msg.params),
+              this.host,
+            );
+          }
+        });
       }
     });
     game.connection.outgoing.addListener(GamePreviewedMessage.method, (msg) => {
@@ -2611,16 +4160,40 @@ export class GamePlayerController {
         if (this.displayingSpeculative) {
           return;
         }
-        sendProtocolMessage(
-          GamePreviewedMessage.type.notification(msg.params),
-          this.host,
+        this._reports.report(msg.method, () =>
+          sendProtocolMessage(
+            GamePreviewedMessage.type.notification(msg.params),
+            this.host,
+          ),
         );
+      }
+    });
+    game.connection.outgoing.addListener(GamePlayedBeatMessage.method, (msg) => {
+      if (GamePlayedBeatMessage.type.isNotification(msg)) {
+        this.endBeatPlay(msg.params.playId);
       }
     });
     game.connection.outgoing.addListener(GameSteppedMessage.method, (msg) => {
       if (GameSteppedMessage.type.isNotification(msg)) {
+        this.updateBar(reducePlayerBar(this._bar, msg, this.runOf(owner) ?? null));
         sendProtocolMessage(
-          GameSteppedMessage.type.notification(msg.params),
+          GameSteppedMessage.type.notification({
+            ...msg.params,
+            run: this.runOf(owner),
+          }),
+          this.host,
+        );
+      }
+    });
+    game.connection.outgoing.addListener(GameRolledMessage.method, (msg) => {
+      if (GameRolledMessage.type.isNotification(msg)) {
+        this.releaseEndedPlay(owner);
+        this.updateBar(reducePlayerBar(this._bar, msg, this.runOf(owner) ?? null));
+        sendProtocolMessage(
+          GameRolledMessage.type.notification({
+            ...msg.params,
+            run: this.runOf(owner),
+          }),
           this.host,
         );
       }
@@ -2630,7 +4203,10 @@ export class GamePlayerController {
       (msg) => {
         if (GameHitBreakpointMessage.type.isNotification(msg)) {
           sendProtocolMessage(
-            GameHitBreakpointMessage.type.notification(msg.params),
+            GameHitBreakpointMessage.type.notification({
+              ...msg.params,
+              run: this.runOf(owner),
+            }),
             this.host,
           );
         }
@@ -2641,18 +4217,33 @@ export class GamePlayerController {
       (msg) => {
         if (GameAwaitingInteractionMessage.type.isNotification(msg)) {
           sendProtocolMessage(
-            GameAwaitingInteractionMessage.type.notification(msg.params),
+            GameAwaitingInteractionMessage.type.notification({
+              ...msg.params,
+              run: this.runOf(owner),
+            }),
             this.host,
           );
         }
       },
     );
+    game.connection.outgoing.addListener(GameShownBeatMessage.method, (msg) => {
+      if (
+        GameShownBeatMessage.type.isNotification(msg) &&
+        msg.params.finished !== this._shownBeatFinished
+      ) {
+        this._shownBeatFinished = msg.params.finished;
+        this.publishGameState();
+      }
+    });
     game.connection.outgoing.addListener(
       GameAutoAdvancedToContinueMessage.method,
       (msg) => {
         if (GameAutoAdvancedToContinueMessage.type.isNotification(msg)) {
           sendProtocolMessage(
-            GameAutoAdvancedToContinueMessage.type.notification(msg.params),
+            GameAutoAdvancedToContinueMessage.type.notification({
+              ...msg.params,
+              run: this.runOf(owner),
+            }),
             this.host,
           );
         }
@@ -2663,9 +4254,23 @@ export class GamePlayerController {
       (msg) => {
         if (GameClickedToContinueMessage.type.isNotification(msg)) {
           sendProtocolMessage(
-            GameClickedToContinueMessage.type.notification(msg.params),
+            GameClickedToContinueMessage.type.notification({
+              ...msg.params,
+              run: this.runOf(owner),
+            }),
             this.host,
           );
+        }
+      },
+    );
+    game.connection.outgoing.addListener(
+      GameSavedSceneEntryMessage.method,
+      (msg) => {
+        if (
+          GameSavedSceneEntryMessage.type.isNotification(msg) &&
+          owner === this._workerPlay
+        ) {
+          this._saves.sceneEntered(msg.params.save).catch(() => {});
         }
       },
     );
@@ -2674,7 +4279,10 @@ export class GamePlayerController {
       (msg) => {
         if (GameChosePathToContinueMessage.type.isNotification(msg)) {
           sendProtocolMessage(
-            GameChosePathToContinueMessage.type.notification(msg.params),
+            GameChosePathToContinueMessage.type.notification({
+              ...msg.params,
+              run: this.runOf(owner),
+            }),
             this.host,
           );
         }
@@ -2682,21 +4290,18 @@ export class GamePlayerController {
     );
   }
 
-  /** Relay what a game in the worker reports until the returned function is
-   *  called. `state` reads the game's state as the page knows it. */
+  protected runOf(owner: unknown): number | undefined {
+    const run = (owner as { run?: unknown } | null)?.run;
+    return typeof run === "number" ? run : undefined;
+  }
+
   listenToWorker(
     link: WorkerGameLink,
-    state: () => string = () => "previewing",
-    /** What the game's runtime errors are reported as coming from: the
-     *  worker's preview game, reported through the link, unless named. */
     owner: unknown = link,
   ): () => void {
     const stops: (() => void)[] = [];
     this.listen(
       {
-        get state() {
-          return state();
-        },
         connection: {
           outgoing: {
             addListener: (method, listener) =>
@@ -2709,66 +4314,71 @@ export class GamePlayerController {
     return () => stops.forEach((stop) => stop());
   }
 
-  /** The application that shows the worker's game, built once and shared by
-   *  the preview updates that wait for it. */
   protected _workerAppBuilding?: Promise<Application>;
 
-  /** The application that shows the worker's game has been built since a
-   *  display last completed on it, so it holds nothing the game sent before
-   *  and the next display must connect in full. */
   protected _workerAppFresh = false;
 
-  /** Moves whenever the worker's preview detaches or the controller goes, so
-   *  a preview update or an application build that began before cannot carry
-   *  on after it. */
   protected _workerDetaches = 0;
 
-  /** The preview updates waiting for a display's answer, each ended by the
-   *  next detach or the next preview update. */
   protected _displayWaiters = new Set<() => void>();
 
-  /** The runs of `loadProgram` waiting for their program's display, each let
-   *  go by the next program to reach the page. */
+  protected _reports = new HeldReports({
+    batchWaiting: () => this._app?.ui?.batchWaiting === true,
+    nextFrame: (run) => {
+      if (window.requestAnimationFrame) {
+        window.requestAnimationFrame(run);
+      } else {
+        setTimeout(run, 0);
+      }
+    },
+  });
+
   protected _programWaiters = new Set<() => void>();
 
-  /** Settles once every build a detach left under way has finished and
-   *  disposed of its application. */
   protected _workerAppSettling?: Promise<void>;
 
-  /**
-   * Display `program` at `file` and `line`. The page holds a summary of
-   * `program`, and the worker's game, holding the program itself, replays the
-   * route to the point, displays it (`displayPreviewFrom`) and sends the
-   * frame. The overtake token, the sticky position and the published state are
-   * the page's.
-   */
   updatePreview = async (
     program: SparkProgram,
     file: string,
     line: number,
-    options?: {
-      speculative?: boolean;
-      current?: () => boolean;
-    },
+    options?: PreviewUpdateOptions,
   ): Promise<boolean> => {
+    const drawing = this.drawPreview(program, file, line, options);
+    const update = this._previewUpdates;
+    const detaches = this._workerDetaches;
+    try {
+      return await drawing;
+    } finally {
+      if (
+        update === this._previewUpdates &&
+        detaches === this._workerDetaches &&
+        !(this._app && this._appPlay)
+      ) {
+        this.endUndrawnPicture("preview");
+      }
+    }
+  };
+
+  protected async drawPreview(
+    program: SparkProgram,
+    file: string,
+    line: number,
+    options?: PreviewUpdateOptions,
+  ): Promise<boolean> {
     const link = workspace?.gameLink;
-    if (!link || this._startingPlay || this._workerPlay) {
+    if (!link || this._startingPlay || this._workerPlay || this._disposed) {
       return false;
     }
     if (workspace?.isSetAside?.({ file, line })) {
-      // Displaying this point is what stopped the worker answering, and it
-      // would again: the preview waits for the script to change.
       return false;
     }
     if (!options?.speculative) {
-      // The real document takes the screen back from any suggestion.
       this._completionShown = null;
     }
+    this.morphs?.setSession(`preview:${file}:${line}`);
     const selectionVersion = this._selectionVersion;
+    const intent = this._previewOutputIntent;
     const update = ++this._previewUpdates;
-    // This update overtakes every one still waiting for its display's answer,
-    // which it would discard: they stop waiting, so an answer that never
-    // comes holds nothing back.
     for (const ended of [...this._displayWaiters]) {
       ended();
     }
@@ -2781,8 +4391,6 @@ export class GamePlayerController {
       options?.current?.() === false;
     this._workerGame ??= {};
     this._workerGame.program = program;
-    // The application attaches to the link at the end of its build; a display
-    // asked for before then would send its frame to nothing.
     if (!this._app || this._workerAppBuilding) {
       this._stopListeningToWorker ??= this.listenToWorker(link);
       if (!this._workerAppBuilding) {
@@ -2795,10 +4403,6 @@ export class GamePlayerController {
             if (detaches === this._workerDetaches) {
               return app;
             }
-            // The preview detached, or the controller went, while this
-            // application was built: it shows nothing and goes too, and the
-            // link lets go of its sink unless a newer build or application
-            // has taken the link since.
             if (this._app === app) {
               this._app = undefined;
             }
@@ -2806,7 +4410,7 @@ export class GamePlayerController {
               link.detach();
             }
             await app.initializing;
-            await app.destroy(true);
+            await this.destroyApp(app);
             return app;
           })
           .finally(() => {
@@ -2823,19 +4427,41 @@ export class GamePlayerController {
       }
     }
     if (this._workerAppFresh) {
-      this.restoreWorkerDebugger(link);
+      restoreWorkerDebugger(link, this._playAudio, this._options);
     }
+    if (intent !== this._previewOutputIntent) return false;
+    const displayedApp = this._previewOutputApp;
+    const replay = options?.playId;
+    const ui = displayedApp?.ui;
+    ui?.beginPreviewReplay(intent.kind === "beat" ? replay : undefined);
+    displayedApp?.audio?.discardHeldMovies();
+    displayedApp?.audio?.setNewSourcesHeld(true);
+    if (intent.kind === "beat" && (intent.carry?.program !== program || options?.speculative)) {
+      intent.carry = undefined;
+    }
+    if (this._previewBeat) this._previewBeat.confirmed = false;
+    this.updateStoppedPreviewOutput();
     const shown = this._completionShown;
-    let result: { displayed: boolean; errors?: SimulationError[] } | undefined;
-    // A detach or a newer update ends the wait for the answer. After a detach
-    // the application the display was for is gone, and the worker may never
-    // answer a display whose application no longer tells it that fonts and
-    // pictures arrived; after a newer update the answer would be discarded.
+    const holding = this._reports.hold();
+    let result:
+      | {
+          displayed: boolean;
+          errors?: SimulationError[];
+          path?: string;
+          refused?: string;
+          ending?: GameEnding;
+          playing?: boolean;
+          beatRefusal?: string;
+          shownBeatDescription?: GameState["shownBeatDescription"];
+          shownAddress?: number;
+        }
+      | undefined;
     let ended!: () => void;
     const ending = new Promise<{ displayed: boolean }>((resolve) => {
       ended = () => resolve({ displayed: false });
     });
     this._displayWaiters.add(ended);
+    ui?.holdDrawingAhead();
     try {
       result = await Promise.race([
         link.request(DisplayPreviewMessage.type, {
@@ -2846,76 +4472,65 @@ export class GamePlayerController {
           keep: shown ? programIdentity(shown.program) : undefined,
           real: programIdentity(this._program),
           fresh: this._workerAppFresh,
+          ...(options?.playId != null ? { playId: options.playId } : {}),
         }),
         ending,
       ]);
     } catch (e) {
       reportUnlessRestarted(e);
-      return false;
+      result = { displayed: false };
     } finally {
       this._displayWaiters.delete(ended);
+      ui?.releaseDrawingAhead();
+    }
+    this._reports.releaseOnceShown(holding);
+    if (result.displayed && result.path) {
+      const name = `player displayPreview path ${result.path}${result.refused ? ` ${result.refused}` : ""}`;
+      profile("start", name);
+      profile("end", name);
     }
     if (result.displayed && detaches === this._workerDetaches) {
-      // The frame reached the application this display was for. A detach
-      // since then built another one, which holds nothing the game sent, so
-      // this answer says nothing about it: its own first display connects in
-      // full, and without that its adopted nodes keep the observations the
-      // old application's teardown removed, leaving a shown button dead.
       this._workerAppFresh = false;
     }
-    if (overtaken() || !result.displayed) {
+    if (options?.playId != null && !result.playing) {
+      this.endBeatPlay(options.playId);
+    }
+    if (overtaken() || intent !== this._previewOutputIntent) {
+      if (replay != null) ui?.cancelPreviewReplay(replay);
+      return false;
+    }
+    if (!result.displayed) {
+      if (intent.kind === "beat") intent.carry = undefined;
+      if (replay != null) ui?.cancelPreviewReplay(replay);
+      displayedApp?.audio?.discardHeldMovies();
+      this.updateStoppedPreviewOutput();
       return false;
     }
     if (!options?.speculative) {
+      this._beatRefusal = result.beatRefusal ?? null;
+      this.noteShownBeat(result.shownAddress ?? null, update, options?.landing);
+    }
+    this.setEndingStatus(result.ending ?? null);
+    if (!options?.speculative) {
       this.beginPreviewRuntimeRun(program, link, file, line, result.errors ?? []);
     }
+    let accepted = false;
     if (selectionVersion === this._selectionVersion) {
       this._previewPosition = { uri: file, line };
+      const destination = intent.kind === "beat" ? intent.destination : undefined;
+      if (displayedApp && displayedApp === this._previewOutputApp &&
+          (!destination || (destination.uri === file && destination.line === line && !options?.speculative))) {
+        accepted = true;
+        ui?.confirmPreviewDisplay(replay, result.path === "repeat");
+        this._previewBeat = { ...this._previewPosition, program, app: displayedApp, confirmed: true };
+        if (destination) this.setPreviewOutputIntent({ kind: "beat" });
+        else this.updateStoppedPreviewOutput();
+      }
+      this._displayedBeatDescription = result.shownBeatDescription ?? null;
+      options?.onAccepted?.();
       this.publishGameState();
     }
+    if (!accepted && replay != null) ui?.cancelPreviewReplay(replay);
     return true;
-  };
-
-  /** Give the worker's game what the editor last asked of the debugger when
-   *  a new application shows the preview: a request made while PLAY ran
-   *  reached PLAY's game alone. Sent ahead of the display they are for, on
-   *  the same connection, so the worker applies them before it displays. */
-  protected restoreWorkerDebugger(link: WorkerGameLink) {
-    const options = this._options;
-    const sent: Promise<unknown>[] = [];
-    if (options?.breakpoints) {
-      sent.push(
-        link.request(SetGameBreakpointsMessage.type, {
-          breakpoints: options.breakpoints,
-        }),
-      );
-    }
-    if (options?.functionBreakpoints) {
-      sent.push(
-        link.request(SetGameFunctionBreakpointsMessage.type, {
-          functionBreakpoints: options.functionBreakpoints,
-        }),
-      );
-    }
-    if (options?.dataBreakpoints) {
-      sent.push(
-        link.request(SetGameDataBreakpointsMessage.type, {
-          dataBreakpoints: options.dataBreakpoints,
-        }),
-      );
-    }
-    if (options?.debugging !== undefined) {
-      sent.push(
-        link.request(
-          options.debugging
-            ? EnableGameDebugMessage.type
-            : DisableGameDebugMessage.type,
-          {},
-        ),
-      );
-    }
-    for (const request of sent) {
-      request.catch((e) => reportUnlessRestarted(e));
-    }
   }
 }
