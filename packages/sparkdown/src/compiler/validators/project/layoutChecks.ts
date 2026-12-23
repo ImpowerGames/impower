@@ -1,7 +1,7 @@
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { BodyNode, PropValue } from "../../types/sparkleTypes";
 import { BUILT_IN_LINE_KINDS, entryTemplateWarnings, templateCallers } from "../../syntax/entryTemplates";
-import { viewVariantLimits, unmatchedSpeakers, variantClaimKey } from "../../syntax/variantViews";
+import { layoutVariantLimits, unmatchedSpeakers, variantClaimKey } from "../../syntax/variantLayouts";
 import type { DerivedTable, ProjectCheck, ProjectOutcome, ProjectReadView } from "../contracts";
 import { sameStrings, SPARKLE_KINDS, SPARKLE_ORDER, SPARKLE_ROOT, WRITTEN_TARGET, type SparkleKind } from "../inputTables";
 import { sparkleRecord } from "../projectRecords";
@@ -40,47 +40,47 @@ export interface VariantClaim {
 const sameClaims = (a: readonly VariantClaim[], b: readonly VariantClaim[]) =>
   a.length === b.length && a.every((claim, i) => claim.at === b[i]!.at && claim.kind === b[i]!.kind && claim.variant === b[i]!.variant);
 
-export const VIEW_VARIANT_LIMITS: DerivedTable<string, readonly VariantClaim[]> = {
-  name: "viewVariantLimits",
-  compute: (view, read) =>
-    viewVariantLimits(sparkleRecord(read), view).map(({ node, kind, variant }) => ({ at: node.props["variant"]!, kind, variant })),
+export const LAYOUT_VARIANT_LIMITS: DerivedTable<string, readonly VariantClaim[]> = {
+  name: "layoutVariantLimits",
+  compute: (layout, read) =>
+    layoutVariantLimits(sparkleRecord(read), layout).map(({ node, kind, variant }) => ({ at: node.props["variant"]!, kind, variant })),
   equal: sameClaims,
 };
 
-export const VIEW_VARIANT_CLAIMS: DerivedTable<string, readonly string[]> = {
-  name: "viewVariantClaims",
-  compute: (view, read) => [...new Set(read.get(VIEW_VARIANT_LIMITS, view).map((claim) => variantClaimKey(claim.kind, claim.variant)))],
+export const LAYOUT_VARIANT_CLAIMS: DerivedTable<string, readonly string[]> = {
+  name: "layoutVariantClaims",
+  compute: (layout, read) => [...new Set(read.get(LAYOUT_VARIANT_LIMITS, layout).map((claim) => variantClaimKey(claim.kind, claim.variant)))],
   equal: sameStrings,
 };
 
-export const VARIANT_VIEWS: ProjectCheck<string> = {
-  name: "variant-views",
+export const VARIANT_LAYOUTS: ProjectCheck<string> = {
+  name: "variant-layouts",
   keys(read) {
     const keys = new Set<string>();
-    for (const view of read.get(SPARKLE_ORDER, "views")) {
-      for (const key of read.get(VIEW_VARIANT_CLAIMS, view)) keys.add(key);
+    for (const layout of read.get(SPARKLE_ORDER, "layouts")) {
+      for (const key of read.get(LAYOUT_VARIANT_CLAIMS, layout)) keys.add(key);
     }
     return [...keys];
   },
   check(claimKey, read) {
-    const views: string[] = [];
+    const layouts: string[] = [];
     const claims: VariantClaim[] = [];
-    for (const view of read.get(SPARKLE_ORDER, "views")) {
-      if (!read.get(VIEW_VARIANT_CLAIMS, view).includes(claimKey)) continue;
-      views.push(view);
-      for (const claim of read.get(VIEW_VARIANT_LIMITS, view)) {
+    for (const layout of read.get(SPARKLE_ORDER, "layouts")) {
+      if (!read.get(LAYOUT_VARIANT_CLAIMS, layout).includes(claimKey)) continue;
+      layouts.push(layout);
+      for (const claim of read.get(LAYOUT_VARIANT_LIMITS, layout)) {
         if (variantClaimKey(claim.kind, claim.variant) === claimKey && !claims.some((known) => known.at === claim.at)) claims.push(claim);
       }
     }
-    if (views.length < 2) return [];
-    const listed = views.map((name) => `\`${name}\``);
+    if (layouts.length < 2) return [];
+    const listed = layouts.map((name) => `\`${name}\``);
     return claims.map(
       (claim): ProjectOutcome => ({
         kind: "diagnostic",
         place: { at: claim.at },
         from: 0,
         to: 0,
-        code: "variant-views",
+        code: "variant-layouts",
         severity: DiagnosticSeverity.Warning,
         message: {
           kind: "markdown",

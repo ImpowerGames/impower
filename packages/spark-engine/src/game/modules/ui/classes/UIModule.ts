@@ -60,7 +60,7 @@ import type {
   IfNode,
   MatchNode,
   SlotNode,
-  ViewNode,
+  LayoutNode,
   StreamNode,
   TextEffect,
 } from "@impower/sparkdown/src/compiler/types";
@@ -73,9 +73,9 @@ import {
   isCast,
   isStream,
   type StreamSettings,
-  viewCasts,
-  viewStreamCallers,
-  viewStreams,
+  layoutCasts,
+  layoutStreamCallers,
+  layoutStreams,
   templateSignature,
   templatesReadScope,
   type EntryPropOf,
@@ -87,7 +87,7 @@ import {
   limitsLine,
   showsLine,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { foldViewTree } from "@impower/sparkdown/src/compiler/syntax";
+import { foldLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
 import type {
   Ending as StoryEnding,
 } from "@impower/sparkdown/src/vm";
@@ -1479,11 +1479,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       );
     };
     if (
-      !sameTrees(before.sparkle?.views, after.sparkle?.views) ||
+      !sameTrees(before.sparkle?.layouts, after.sparkle?.layouts) ||
       !sameTrees(before.sparkle?.screens, after.sparkle?.screens) ||
       !sameTrees(before.sparkle?.components, after.sparkle?.components) ||
       before.styles !== after.styles ||
-      before.views !== after.views ||
+      before.layouts !== after.layouts ||
       before.components !== after.components ||
       before.screens !== after.screens
     ) {
@@ -1657,7 +1657,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._events = {};
     this._reactive = true;
     this.constructStyles(themeVariables);
-    if (this._game.program?.sparkle?.views) {
+    if (this._game.program?.sparkle?.layouts) {
       const fonts = this._game.module.assets?.prepareLayout("main");
       if (fonts) {
         await fonts;
@@ -1695,7 +1695,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           !this._mountedLayouts.has(name) &&
           !(auto && this._reconcileLayouts)
         ) {
-          const layout = this._game.program?.sparkle?.views?.[name];
+          const layout = this._game.program?.sparkle?.layouts?.[name];
           if (layout) {
             const fonts = this._game.module.assets?.prepareLayout(name);
             if (fonts) {
@@ -1982,7 +1982,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected pruneLineText(): void {
-    const layouts = Object.keys(this._game.program?.sparkle?.views ?? {});
+    const layouts = Object.keys(this._game.program?.sparkle?.layouts ?? {});
     for (const target of Object.keys(this._state.lineText ?? {})) {
       this.keepLineText(
         target,
@@ -1998,12 +1998,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     unmarked: boolean,
     layouts: readonly string[] = this.openedLayoutsAfter([]),
   ): boolean {
-    if (target.includes(" ") || !this._game.program?.sparkle?.views) {
+    if (target.includes(" ") || !this._game.program?.sparkle?.layouts) {
       return true;
     }
     const sparkle = this._game.program.sparkle;
     return layouts.some((name) =>
-      foldViewTree(
+      foldLayoutTree(
         sparkle,
         name,
         (element) =>
@@ -2357,7 +2357,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const always = this.styleSubjects().filter(({ conditions }) => conditions.always);
     const roots = new Set(
       (this._state.layout ?? []).flatMap((open) =>
-        (open.screen ? [open.name, open.screen] : [open.name]).flatMap((name) => [`views:${name}`, `screens:${name}`]),
+        (open.screen ? [open.name, open.screen] : [open.name]).flatMap((name) => [`layouts:${name}`, `screens:${name}`]),
       ),
     );
     for (const entry of this.styleHolderEntries()) {
@@ -5321,13 +5321,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   constructLayouts(...structNames: string[]): void {
     const targetAllStructs = !structNames || structNames.length === 0;
     const validStructNames = targetAllStructs
-      ? Object.keys(this.context?.view || {}).filter(
-          (name) => !this.context.view?.[name]?.["$screen"],
+      ? Object.keys(this.context?.layout || {}).filter(
+          (name) => !this.context.layout?.[name]?.["$screen"],
         )
       : structNames;
     for (const structName of validStructNames) {
       if (structName && !structName.startsWith("$")) {
-        const layout = this.context.view?.[structName];
+        const layout = this.context.layout?.[structName];
         if (layout) {
           this.constructLayout(layout);
         }
@@ -5428,7 +5428,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._mountedLayouts = new Map();
     this._mountedScreens = new Map();
     this._premounts = new Map();
-    const layouts = this._game.program?.sparkle?.views;
+    const layouts = this._game.program?.sparkle?.layouts;
     if (!layouts) {
       return;
     }
@@ -5514,7 +5514,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return true;
       }
     }
-    const layouts = this._game.program?.sparkle?.views;
+    const layouts = this._game.program?.sparkle?.layouts;
     for (const [name, opens] of this._pendingOpens) {
       if (
         name !== except &&
@@ -5604,7 +5604,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected rehostScreenLayouts(screen: string, frame: ScreenFrame): void {
-    const layouts = this._game.program?.sparkle?.views;
+    const layouts = this._game.program?.sparkle?.layouts;
     const slot = this.screenSlot(frame);
     for (const [name, entry] of [...this._mountedLayouts]) {
       if (entry.screen !== screen) {
@@ -5633,7 +5633,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected constructLayoutFromAst(layout: ViewNode): Element {
+  protected constructLayoutFromAst(layout: LayoutNode): Element {
     const frame = layout.screen
       ? this.mountScreenFrame(layout.screen)
       : undefined;
@@ -5740,7 +5740,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (parent.parent) {
       this.updateElement(parent, { attributes: follow });
     }
-    const templated = this.templatedKeyOf(parent, node, viewStreams);
+    const templated = this.templatedKeyOf(parent, node, layoutStreams);
     if (templated) {
       const { key, layout, index } = templated;
       const at = { layout, index };
@@ -5767,7 +5767,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected templatedKeyOf(
     parent: Element,
     node: StreamNode,
-    find: typeof viewStreams,
+    find: typeof layoutStreams,
   ): { key: string; layout: string; index: number } | undefined {
     for (const [name, { element }] of this._mountedLayouts) {
       for (let el: Element | null = parent; el; el = el.parent) {
@@ -5803,7 +5803,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   ): Element {
     const el = this.dom.mountElement(parent, node, scope, before);
     this._castElements.add(el);
-    const key = this.templatedKeyOf(parent, node, viewCasts)?.key;
+    const key = this.templatedKeyOf(parent, node, layoutCasts)?.key;
     if (key) {
       const mounted: MountedCast = { key, element: el, node, scope, views: new Map() };
       scope.casts.push(mounted);
@@ -6782,7 +6782,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   layoutHoldsLine(layoutName: string, element: string, line: LineLabels): boolean {
     const sparkle = this._game.program?.sparkle;
-    return sparkle?.views
+    return sparkle?.layouts
       ? holdsLine(
           sparkle,
           layoutName,
@@ -6852,12 +6852,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   premountOpened(events: readonly LayoutInstruction[]): void {
     const sparkle = this._game.program?.sparkle;
-    if (!this._reactive || !sparkle?.views || this._game.replaying) {
+    if (!this._reactive || !sparkle?.layouts || this._game.replaying) {
       return;
     }
     for (const event of events) {
       const opens = event.control === ViewVerb.open || event.control === ViewVerb.navigate;
-      const layout = opens ? sparkle.views[event.name] : undefined;
+      const layout = opens ? sparkle.layouts[event.name] : undefined;
       if (!layout || this._mountedLayouts.has(event.name) || !templatesReadScope(sparkle, event.name)) {
         continue;
       }
@@ -6921,7 +6921,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!premount && this._mountedLayouts.has(name)) {
       return;
     }
-    const layouts = this._game.program?.sparkle?.views;
+    const layouts = this._game.program?.sparkle?.layouts;
     const layout = layouts?.[name];
     if (!layout) {
       return;
@@ -7556,7 +7556,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     const { toClose, pending } = this.navigateTargets(name, screen);
-    const held = this._game.program?.sparkle?.views?.[name]?.screen;
+    const held = this._game.program?.sparkle?.layouts?.[name]?.screen;
     await this.holdingScreens(held ? [held] : [], () =>
       Promise.all([
         ...[...toClose, ...pending].map((n) =>
@@ -7577,7 +7577,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           (screen ? entry.screen === screen : true),
       )
       .map(([n]) => n);
-    const layouts = this._game.program?.sparkle?.views;
+    const layouts = this._game.program?.sparkle?.layouts;
     const pending = [...this._pendingOpens.keys()].filter(
       (n) =>
         n !== name &&
@@ -7589,7 +7589,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected screenTargets(screen: string): string[] {
-    const layouts = this._game.program?.sparkle?.views;
+    const layouts = this._game.program?.sparkle?.layouts;
     return [
       ...[...this._mountedLayouts]
         .filter(([name, entry]) => entry.screen === screen && this.layoutShown(name))
@@ -7622,14 +7622,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   isScreen(name: string): boolean {
     const sparkle = this._game.program?.sparkle;
-    return Boolean(name && sparkle?.screens?.[name] && !sparkle.views?.[name]);
+    return Boolean(name && sparkle?.screens?.[name] && !sparkle.layouts?.[name]);
   }
 
   protected nextLayoutState(
     state: OpenLayout[] | undefined,
     e: LayoutInstruction,
   ): OpenLayout[] | undefined {
-    const layouts = this._game.program?.sparkle?.views;
+    const layouts = this._game.program?.sparkle?.layouts;
     const recordOpen = (list: OpenLayout[] | undefined, name: string, auto?: true) => {
       if (!name || UIModule.MANAGED_LAYOUTS.has(name) || !layouts?.[name]) {
         return list;
@@ -7727,7 +7727,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _layoutsAfterBeat: readonly OpenLayout[] | undefined;
 
   forgetClosedLayouts(runs: readonly (readonly LayoutInstruction[])[], restored = false): void {
-    if (!this._game.program?.sparkle?.views) {
+    if (!this._game.program?.sparkle?.layouts) {
       return;
     }
     const turn = layoutTurn(this._state.layout ?? [], runs, restored, (state, event) => this.nextLayoutState(state, event) ?? []);
@@ -7905,7 +7905,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return Promise.resolve();
       }
     };
-    const layouts = this._game.program?.sparkle?.views;
+    const layouts = this._game.program?.sparkle?.layouts;
     const opened = (events: LayoutInstruction[]): string[] => [
       ...new Set(
         events.flatMap((e) => {
@@ -8171,7 +8171,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected warnUndeclaredWriteTarget(target: string): void {
     const name = target.split("#")[0];
     const sparkle = this._game.program?.sparkle;
-    if (!name || !sparkle?.views || this._warnedWriteTargets.has(name)) {
+    if (!name || !sparkle?.layouts || this._warnedWriteTargets.has(name)) {
       return;
     }
     const content = ["text", "image", "stroke", "mask"];
@@ -8196,7 +8196,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       );
     };
     if (
-      [sparkle.views, sparkle.screens, sparkle.components].some((trees) =>
+      [sparkle.layouts, sparkle.screens, sparkle.components].some((trees) =>
         declares(Object.values(trees ?? {})),
       )
     ) {
@@ -10289,7 +10289,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         for (const layout of $.openedLayoutsAfter(events)) {
           const own = events.filter((event) => event.name === layout);
           const closed = own.some((event) => event.control === ViewVerb.close);
-          const lines = viewStreams(sparkle, layout).map((node, index) => {
+          const lines = layoutStreams(sparkle, layout).map((node, index) => {
             const id = streamKey(layout, index);
             const at = { layout, index };
             const line = this.entryFor(node, instructions, at);
@@ -10589,7 +10589,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       envOf(layout: string, template: ElementNode): ReactiveEnv {
         const sparkle = $._game.program?.sparkle;
-        const nodes = viewStreams(sparkle, layout);
+        const nodes = layoutStreams(sparkle, layout);
         const index = nodes.findIndex((node) => node.templates.includes(template));
         return index < 0 ? {} : this.scopeEnv(nodes[index]!, { layout, index });
       }
@@ -10603,7 +10603,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const scope = $.attachedMount(this._mounted.get(streamKey(at.layout, at.index)))?.scope;
         let env: ReactiveEnv | undefined;
         const envOf = () => (env ??= this.scopeEnv(node, at));
-        const caller = scope?.slots ? $.slotCaller(scope.slots) : viewStreamCallers(sparkle, at.layout)[at.index];
+        const caller = scope?.slots ? $.slotCaller(scope.slots) : layoutStreamCallers(sparkle, at.layout)[at.index];
         const cueParenTarget = $.context?.config?.["interpreter"]?.fallbacks?.text_cue;
         return streamTemplate(node, instructions, {
           labelOf: (child, key) => $.scopes.labelOf(at.layout, child, key, envOf),
@@ -10668,7 +10668,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const sparkle = $._game.program?.sparkle;
         for (const [layout, mounted] of $._mountedLayouts) {
           const root = mounted.element;
-          const ahead = viewStreams(sparkle, layout)
+          const ahead = layoutStreams(sparkle, layout)
             .map((_, index) => ownEntry($._state.streamAhead, streamKey(layout, index)) ?? [])
             .reduce((longest, lines) => (lines.length > longest.length ? lines : longest), []);
           if (ahead.length === 0 || !root || !$.partTargetLive(root)) {
@@ -11390,7 +11390,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected joinPending(stream: StreamState, at: StreamAt, reads?: Instructions): boolean {
-        const node = viewStreams($._game.program?.sparkle, at.layout)[at.index];
+        const node = layoutStreams($._game.program?.sparkle, at.layout)[at.index];
         if (!stream.after || !node) {
           return false;
         }
@@ -11761,7 +11761,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const closed = events.some(
             (event) => event.name === layout && event.control === ViewVerb.close,
           );
-          viewCasts(sparkle, layout).forEach((node, index) => {
+          layoutCasts(sparkle, layout).forEach((node, index) => {
             const key = streamKey(layout, index);
             let cast: CastState = (!closed && states[key]) || { entries: [], next: 0 };
             if ((cast.beat === beat && cast.key === page) || instructions.hold) {

@@ -32,7 +32,7 @@ const VSCODE = JSON.parse(
 );
 const STALE = `Run \`npm run language\` from definitions/ to regenerate it.`;
 
-describe("the view verbs have one definition, the grammar's VIEW_CONTROL_KEYWORDS", () => {
+describe("the layout verbs have one definition, the grammar's VIEW_CONTROL_KEYWORDS", () => {
   test("the generated verbs module lists the YAML variable's verbs in order", () => {
     expect([...VIEW_VERBS], STALE).toEqual(
       SOURCE.variables.VIEW_CONTROL_KEYWORDS,

@@ -12,7 +12,7 @@ export const UNNAMED_CLEAR: LocalSyntaxRule = {
   check(node) {
     const directive = readSourceDirective(node, viewReader(node));
     const control = directive?.control;
-    if (directive?.kind !== "view" || control?.text !== ViewVerb.clear || directive.target) return [];
+    if (directive?.kind !== "layout" || control?.text !== ViewVerb.clear || directive.target) return [];
     return [
       {
         kind: "diagnostic",

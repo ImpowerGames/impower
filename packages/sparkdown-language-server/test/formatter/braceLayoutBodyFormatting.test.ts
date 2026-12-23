@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { formatSource } from "./formatSource";
 
-describe("formatting a view body written with brace blocks", () => {
+describe("formatting a layout body written with brace blocks", () => {
   test("well-formed source round-trips unchanged", () => {
     const source = `component card(title) {
   column.card {

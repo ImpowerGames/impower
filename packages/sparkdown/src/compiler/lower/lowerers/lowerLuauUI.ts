@@ -6,7 +6,7 @@ import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { parseStructBody, readStructBodyEntries } from "../sparkle/sparkleStructBody";
 import { buildSparkleBody, warnAt } from "../sparkle/sparkleBody";
-import { TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/viewTree";
+import { TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
 import { validateSparkleBlocks } from "../validation/validateSparkleStructure";
 import { validateBlockStructure } from "../validation/validateBlockEnds";
 import { makeSource } from "../weave/debugMetadata";
@@ -15,7 +15,7 @@ import { entryTemplateWarnings, type TemplateRoot } from "../../syntax/entryTemp
 import { propSpan } from "../../syntax/styleSyntax";
 import {
   type ComponentNode,
-  type ViewNode,
+  type LayoutNode,
   type ScreenNode,
 } from "../../types/sparkleTypes";
 
@@ -59,7 +59,7 @@ function reportTemplateWarnings(root: TemplateRoot, ctx: LowerContext): void {
 export function lowerLuauUI(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
-  uiType: "view" | "component",
+  uiType: "layout" | "component",
 ): CompiledBlock {
   ctx.diagnostics?.push(...validateBlockStructure(nodeRef.node, ctx));
   const nameNode = getDescendent("LuauDefineName", nodeRef.node);
@@ -82,7 +82,7 @@ export function lowerLuauUI(
     : "";
 
   const screenNode =
-    uiType === "view"
+    uiType === "layout"
       ? getDescendent("LuauViewScreenName", nodeRef.node)
       : undefined;
   const screen = screenNode
@@ -94,7 +94,7 @@ export function lowerLuauUI(
 
   const contentNode = findChildByName(
     nodeRef.node,
-    `Luau${uiType === "view" ? "View" : "Component"}_content`,
+    `Luau${uiType === "layout" ? "View" : "Component"}_content`,
   );
   const body = parseStructBody(readStructBodyEntries(contentNode), ctx);
 
@@ -118,16 +118,16 @@ export function lowerLuauUI(
   ctx.sparkleOwner = savedOwner;
   reportTemplateWarnings({ name, children }, ctx);
   const sparkle =
-    uiType === "view"
+    uiType === "layout"
       ? {
-          views: {
+          layouts: {
             [name]: {
-              kind: "view",
+              kind: "layout",
               name,
               ...(parent ? { extends: parent } : {}),
               ...(screen ? { screen } : {}),
               children,
-            } satisfies ViewNode,
+            } satisfies LayoutNode,
           },
         }
       : {

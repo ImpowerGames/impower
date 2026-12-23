@@ -94,8 +94,8 @@ function shape(nodes: any[]): string[] {
   );
 }
 
-const viewShape = (program: ReturnType<typeof pick>) =>
-  shape((program.sparkle as any)?.views?.["inventory"]?.children);
+const layoutShape = (program: ReturnType<typeof pick>) =>
+  shape((program.sparkle as any)?.layouts?.["inventory"]?.children);
 const componentShape = (program: ReturnType<typeof pick>) =>
   shape((program.sparkle as any)?.components?.["card"]?.children);
 
@@ -105,21 +105,21 @@ const INSERTS = [
     after: '    "Use"',
     text: "\n    .wide",
     reads: (p: ReturnType<typeof pick>) =>
-      expect(viewShape(p)[0]).toBe("button.primary.wide[]"),
+      expect(layoutShape(p)[0]).toBe("button.primary.wide[]"),
   },
   {
     name: "a class line in a block",
     after: '      "Inventory"',
     text: "\n      .title",
     reads: (p: ReturnType<typeof pick>) =>
-      expect(viewShape(p)[1]).toMatch(/^column\.panel\[text\.title\[\],/),
+      expect(layoutShape(p)[1]).toMatch(/^column\.panel\[text\.title\[\],/),
   },
   {
     name: "a block on a line of its own",
     after: "      #src=a.png",
     text: "\n    {\n      stroke\n    }",
     reads: (p: ReturnType<typeof pick>) =>
-      expect(viewShape(p)[1]).toContain("image[stroke[]]"),
+      expect(layoutShape(p)[1]).toContain("image[stroke[]]"),
   },
   {
     name: "a class line in a component body",

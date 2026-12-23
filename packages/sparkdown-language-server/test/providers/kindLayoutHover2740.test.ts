@@ -32,8 +32,8 @@ const hoverAt = async (text: string, needle: string, from = 0) => {
   };
 };
 
-describe("hover on a view named after a kind of text (I-2740)", () => {
-  it("says a built-in kind's view opens by itself and what closes it", async () => {
+describe("hover on a layout named after a kind of text (I-2740)", () => {
+  it("says a built-in kind's layout opens by itself and what closes it", async () => {
     const text = "screen box {\n  slot\n}\n\nlayout dialogue in box {\n  dialogue { text }\n}\n";
     const hover = await hoverAt(text, "dialogue in");
     expect(hover?.marked).toBe("dialogue");
@@ -49,7 +49,7 @@ describe("hover on a view named after a kind of text (I-2740)", () => {
     expect(hover?.value).toContain("A line written with `@note:` opens it");
   });
 
-  it("finds the element of the kind's name inside a component the view calls", async () => {
+  it("finds the element of the kind's name inside a component the layout calls", async () => {
     const text =
       "component paper_note {\n  paper {\n    note { text }\n  }\n}\n\nlayout note {\n  paper_note\n}\n\nscene start\n  @note: Buy milk\nend\n";
     const hover = await hoverAt(text, "note {", text.indexOf("layout note"));
@@ -57,7 +57,7 @@ describe("hover on a view named after a kind of text (I-2740)", () => {
     expect(hover?.value).toContain("A line written with `@note:` opens it");
   });
 
-  it("finds the element of the kind's name in the body of the view's screen", async () => {
+  it("finds the element of the kind's name in the body of the layout's screen", async () => {
     const text =
       "screen paper {\n  note { text }\n  slot\n}\n\nlayout note in paper {\n}\n\nscene start\n  @note: Buy milk\nend\n";
     const hover = await hoverAt(text, "note in", text.indexOf("layout note"));
@@ -74,7 +74,7 @@ describe("hover on a view named after a kind of text (I-2740)", () => {
     expect(hover?.value).not.toContain("next line belongs");
   });
 
-  it("says nothing on a view that holds no element of its own name", async () => {
+  it("says nothing on a layout that holds no element of its own name", async () => {
     const text = "layout hud {\n  meter { text \"HP\" }\n}\n";
     const hover = await hoverAt(text, "hud");
     expect(hover?.value ?? "").not.toContain("opens by itself");

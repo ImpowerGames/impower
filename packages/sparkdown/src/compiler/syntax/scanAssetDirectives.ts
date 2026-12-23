@@ -30,7 +30,7 @@ const NON_LOADING_CONTROLS = new Set<string>([
 interface ScannedNames {
   image: string[];
   audio: string[];
-  views: string[];
+  layouts: string[];
   loads: string[];
   writes: SceneImageWrite[];
 }
@@ -94,11 +94,11 @@ const scanCompiled = (directive: CompiledDirective, names: ScannedNames): void =
     names.loads.push(...shownNames([...(directive.target ? [directive.target] : []), ...directive.assets]));
     return;
   }
-  if (directive.kind === "view") {
+  if (directive.kind === "layout") {
     if (control === ViewVerb.navigate) {
-      names.views.push(...directive.assets);
+      names.layouts.push(...directive.assets);
     } else if (control === ViewVerb.open && directive.target) {
-      names.views.push(directive.target);
+      names.layouts.push(directive.target);
     }
     return;
   }
@@ -119,7 +119,7 @@ const scanCompiled = (directive: CompiledDirective, names: ScannedNames): void =
 const emptyNames = (): ScannedNames => ({
   image: [],
   audio: [],
-  views: [],
+  layouts: [],
   loads: [],
   writes: [],
 });
@@ -182,8 +182,8 @@ const placeScanned = (
   if (names.audio.length > 0) {
     beat.audio = [...names.audio];
   }
-  if (names.views.length > 0) {
-    beat.views = [...names.views];
+  if (names.layouts.length > 0) {
+    beat.layouts = [...names.layouts];
   }
   if (names.loads.length > 0) {
     beat.loads = [...names.loads];
@@ -195,7 +195,7 @@ const placeScanned = (
 const hasNames = (names: ScannedNames): boolean =>
   names.image.length > 0 ||
   names.audio.length > 0 ||
-  names.views.length > 0 ||
+  names.layouts.length > 0 ||
   names.loads.length > 0 ||
   names.writes.length > 0;
 

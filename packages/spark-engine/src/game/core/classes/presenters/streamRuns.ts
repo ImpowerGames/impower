@@ -1,6 +1,6 @@
 import { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
 import {
-  viewStreams,
+  layoutStreams,
   readsLiveProps,
   readStreamProp,
   streamPropOf,
@@ -62,10 +62,10 @@ function layoutsWithStreams(game: GameStage): { all: string[]; live: string[] } 
   }
   let found = streamLayouts.get(sparkle);
   if (found === undefined) {
-    const all = Object.keys(sparkle.views ?? {}).filter((layout) => viewStreams(sparkle, layout).length > 0);
+    const all = Object.keys(sparkle.layouts ?? {}).filter((layout) => layoutStreams(sparkle, layout).length > 0);
     found = {
       all,
-      live: all.filter((layout) => viewStreams(sparkle, layout).some(readsLiveProps)),
+      live: all.filter((layout) => layoutStreams(sparkle, layout).some(readsLiveProps)),
     };
     streamLayouts.set(sparkle, found);
   }
@@ -193,7 +193,7 @@ function gatheringOf(
 ): (index: number) => GatheredLine {
   const ui = game.module.ui;
   const opened = ui.autoLayoutsAfter(line(0).after).includes(layout);
-  const nodes = viewStreams(game.program?.sparkle, layout).map((node, index) => ({ node, at: { layout, index } }));
+  const nodes = layoutStreams(game.program?.sparkle, layout).map((node, index) => ({ node, at: { layout, index } }));
   const live = nodes.some(({ node }) => readsLiveProps(node));
   const last = beats.length - 1;
   const unfinished = (index: number) => index > 0 && index === last && pending(beats[index]!);

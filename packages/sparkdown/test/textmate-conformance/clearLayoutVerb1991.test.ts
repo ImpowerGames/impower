@@ -15,8 +15,8 @@ const scopesOf = async (text: string, from: number, to: number) => ({
   tree: treeScopes(grammar, text).slice(from, to),
 });
 
-describe("`clear` scopes like `open` in a view directive (I-1991)", () => {
-  test("[[clear textstream]] gives the verb and the view the scopes [[open textstream]] gives them", async () => {
+describe("`clear` scopes like `open` in a layout directive (I-1991)", () => {
+  test("[[clear textstream]] gives the verb and the layout the scopes [[open textstream]] gives them", async () => {
     const open = await scopesOf("[[open textstream]]\n", 2, 18);
     const clear = await scopesOf("[[clear textstream]]\n", 2, 19);
     expect(clear.vscode.slice(0, 5)).toEqual(Array(5).fill(open.vscode[0]));

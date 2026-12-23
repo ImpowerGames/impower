@@ -140,7 +140,7 @@ function pushClassWordReferences(
   words: SyntaxNode[],
   read: ReadText,
 ): void {
-  if (defineType !== "view" && defineType !== "component") return;
+  if (defineType !== "layout" && defineType !== "component") return;
   for (const word of words) {
     const wordText = read(word.from, word.to).trim();
     annotations.push(

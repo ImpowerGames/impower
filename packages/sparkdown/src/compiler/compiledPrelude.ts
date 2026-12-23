@@ -7,7 +7,7 @@ import BUILTINS_PRELUDE from "./builtins/builtins.sd?raw";
 import { BUILTINS_PRELUDE_URI, type CompiledPrelude, type PreludeProvider } from "./builtins/preludeTypes";
 import { projectLayersOf } from "./materialize/definitionLayersChannel";
 import { SparkdownCompiler } from "./SparkdownCompiler";
-import { VIEW_STRUCT_TYPE } from "./syntax/ruleNames";
+import { LAYOUT_STRUCT_TYPE } from "./syntax/ruleNames";
 import type { DefinitionLayerByName } from "./types/definitionTypes";
 import { LANGUAGE_NAME, type ParsedText } from "./types/documentTypes";
 
@@ -128,7 +128,7 @@ export function getPreludeGlobalNames(): Set<string> {
 let _preludeTypeNames: Set<string> | undefined;
 export function getPreludeTypeNames(): Set<string> {
   _preludeTypeNames ??= new Set(
-    Object.keys(getCompiledPrelude().context).filter((type) => type !== VIEW_STRUCT_TYPE),
+    Object.keys(getCompiledPrelude().context).filter((type) => type !== LAYOUT_STRUCT_TYPE),
   );
   return _preludeTypeNames;
 }

@@ -97,7 +97,7 @@ function cutsceneIssues(outcomes: Outcome[], directive: SourceDirective): void {
 function controlIssues(outcomes: Outcome[], directive: SourceDirective): void {
   const { bracket, kind, control } = directive;
   if (!control) return;
-  const navigate = kind === "view" && control.text === ViewVerb.navigate;
+  const navigate = kind === "layout" && control.text === ViewVerb.navigate;
   if (bracket === "image" && !BRACKET_CONTROL_KEYWORDS.includes(control.text)) {
     outcomes.push(
       validationDiagnostic(
@@ -184,7 +184,7 @@ function usingClauseIssues(outcomes: Outcome[], directive: SourceDirective): voi
     return;
   }
   const oneUsing =
-    directive.kind === "view"
+    directive.kind === "layout"
       ? control === ViewVerb.navigate
         ? "navigate main to inventory using fade with shake"
         : `${control ?? ViewVerb.open} inventory using fade with shake`
@@ -239,7 +239,7 @@ function expectedClauseValueMessage(
       ? `\`${keyword}\` should be followed by the name of a framing\n> e.g. \`${keyword} left\`, \`${keyword} sofa\``
       : undefined;
   }
-  const navigate = directive.kind === "view" && directive.control?.text === ViewVerb.navigate;
+  const navigate = directive.kind === "layout" && directive.control?.text === ViewVerb.navigate;
   if (keyword === "to" && !navigate && (valueKind !== "number" || Number(valueText) < 0)) {
     return "`to` should be followed by a number greater than 0\n> e.g. `to 0`, `to 0.5`, `to 1`";
   }

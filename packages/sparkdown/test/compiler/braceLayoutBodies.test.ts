@@ -3,15 +3,15 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { compileSource } from "./compileSnapshot";
 
 
-type UiType = "view" | "component";
+type UiType = "layout" | "component";
 
 function lowered(source: string, type: UiType, name: string) {
   const entry = compileSource(source).find(
     (e) => e.block?.context?.[type]?.[name],
   );
   const sparkle =
-    type === "view"
-      ? entry?.block?.sparkle?.views?.[name]
+    type === "layout"
+      ? entry?.block?.sparkle?.layouts?.[name]
       : entry?.block?.sparkle?.components?.[name];
   return {
     struct: entry?.block?.context?.[type]?.[name],
@@ -35,7 +35,7 @@ function normalize(value: unknown): unknown {
 function everything(source: string) {
   return compileSource(source)
     .filter(
-      (e) => e.block?.context?.["view"] || e.block?.context?.["component"],
+      (e) => e.block?.context?.["layout"] || e.block?.context?.["component"],
     )
     .map((e) => ({
       context: e.block?.context,
@@ -89,7 +89,7 @@ const errorsOf = (text: string) =>
 describe("a brace body lowers as its multiline blocks", () => {
   test("bare words remain separate elements before quoted content", () => {
     const source = 'layout main {\ncolumn row text "First"\n}\n';
-    const tree = lowered(source, "view", "main").tree;
+    const tree = lowered(source, "layout", "main").tree;
     expect(tree.children.map((child: any) => child.tag)).toEqual(["column", "row", "text"]);
     expect(tree.children[2].content).toEqual([{ kind: "literal", text: "First" }]);
     expect(errorsOf(source)).toEqual([]);
@@ -97,7 +97,7 @@ describe("a brace body lowers as its multiline blocks", () => {
 
   test("trailing comments preserve both text children and block ownership", () => {
     const source = 'layout main {\ncolumn { // ignored }\ntext "First" // ignored }\ntext "Last"\n}\n}\n';
-    const column = lowered(source, "view", "main").tree.children[0];
+    const column = lowered(source, "layout", "main").tree.children[0];
     expect(column.children.map((child: any) => child.content)).toEqual([
       [{ kind: "literal", text: "First" }],
       [{ kind: "literal", text: "Last" }],
@@ -124,7 +124,7 @@ describe("a brace body lowers as its multiline blocks", () => {
   }
 }
 `,
-      "view",
+      "layout",
       "hud",
     );
     const braced = lowered(
@@ -140,7 +140,7 @@ describe("a brace body lowers as its multiline blocks", () => {
   }
 }
 `,
-      "view",
+      "layout",
       "hud",
     );
     expect(indented.struct).toBeDefined();
@@ -215,8 +215,8 @@ describe("a brace body lowers as its multiline blocks", () => {
   }
 }
 `;
-    const a = lowered(indented, "view", "inventory");
-    const b = lowered(braced, "view", "inventory");
+    const a = lowered(indented, "layout", "inventory");
+    const b = lowered(braced, "layout", "inventory");
     expect(b.tree).toEqual(a.tree);
     expect(b.struct).toEqual(a.struct);
     const column = b.tree.children[0];
@@ -275,7 +275,7 @@ layout main {
 }
 `;
     expect(everything(braced)).toEqual(everything(indented));
-    const call = lowered(braced, "view", "main").tree.children[0];
+    const call = lowered(braced, "layout", "main").tree.children[0];
     expect(call.tag).toBe("card");
     expect(call.params).toHaveLength(1);
     expect(call.children[0].tag).toBe("text");
@@ -298,7 +298,7 @@ describe("dotted classes", () => {
       `layout hud {\n  button.primary.large "Save"\n}\n`,
       `layout hud {\n  row { button.primary.large "Save" }\n}\n`,
     ]) {
-      const { tree, struct } = lowered(source, "view", "hud");
+      const { tree, struct } = lowered(source, "layout", "hud");
       const button = source.includes("row")
         ? tree.children[0].children[0]
         : tree.children[0];
@@ -312,7 +312,7 @@ describe("dotted classes", () => {
   test("`choice.0 { text }` is keyed `choice 0` in the static struct", () => {
     const { struct, tree } = lowered(
       `layout hud {\n  choice.0 { text }\n}\n`,
-      "view",
+      "layout",
       "hud",
     );
     expect(struct["choice 0"]).toEqual({ text: {} });
@@ -324,13 +324,13 @@ describe("dotted classes", () => {
     const glued = `layout hud {\n  choice.0 { text }\n  mask.shadow_1\n  row.a.b {\n    text\n  }\n}\n`;
     const spaced = `layout hud {\n  choice .0 { text }\n  mask .shadow_1\n  row .a .b {\n    text\n  }\n}\n`;
     expect(everything(spaced)).toEqual(everything(glued));
-    expect(Object.keys(lowered(spaced, "view", "hud").struct)).toEqual(
+    expect(Object.keys(lowered(spaced, "layout", "hud").struct)).toEqual(
       expect.arrayContaining(["choice 0", "mask shadow_1", "row a b"]),
     );
     const after = `layout hud {\n  column {\n    image @click=go .b\n    text #w=1 --[[ c ]] .h1 "Hi"\n  }\n}\n`;
     const before = `layout hud {\n  column {\n    image.b @click=go\n    text.h1 #w=1 "Hi"\n  }\n}\n`;
-    expect(lowered(after, "view", "hud").struct).toEqual(lowered(before, "view", "hud").struct);
-    expect(lowered(after, "view", "hud").struct.column).toEqual({ "image b": {}, "text h1": "Hi" });
+    expect(lowered(after, "layout", "hud").struct).toEqual(lowered(before, "layout", "hud").struct);
+    expect(lowered(after, "layout", "hud").struct.column).toEqual({ "image b": {}, "text h1": "Hi" });
   });
 
   test("a dotted class is no longer warned about", () => {
@@ -358,7 +358,7 @@ describe("one-line blocks", () => {
   test("`title { stroke; text }` has two children", () => {
     const { tree, struct } = lowered(
       `layout hud {\n  title { stroke; text }\n}\n`,
-      "view",
+      "layout",
       "hud",
     );
     expect(tree.children[0].children.map((c: any) => c.tag)).toEqual([
@@ -371,7 +371,7 @@ describe("one-line blocks", () => {
   test("`#value = {x}` is still a binding", () => {
     const { tree } = lowered(
       `layout hud {\n  row { input #value = {x} }\n}\n`,
-      "view",
+      "layout",
       "hud",
     );
     const input = tree.children[0].children[0];
@@ -389,7 +389,7 @@ describe("one-line blocks", () => {
   row { text #width=5}
 }
 `,
-      "view",
+      "layout",
       "hud",
     );
     const [first, second, third, fourth, fifth] = tree.children;
@@ -413,7 +413,7 @@ describe("one-line blocks", () => {
   row { text #label=a{b}; text "next" }
 }
 `;
-    const [label, row] = lowered(text, "view", "hud").tree.children;
+    const [label, row] = lowered(text, "layout", "hud").tree.children;
     expect(label.props.label).toEqual({ kind: "literal", value: "a{b}" });
     expect(label.children).toHaveLength(1);
     expect(row.children[0].props.label).toEqual({ kind: "literal", value: "a{b}" });
@@ -423,7 +423,7 @@ describe("one-line blocks", () => {
 
   test("a comma after an unquoted prop value separates two entries", () => {
     const text = `layout hud {\n  row { text "x" #y=1, text "z"; text #font=a,b }\n}\n`;
-    const row = lowered(text, "view", "hud").tree.children[0];
+    const row = lowered(text, "layout", "hud").tree.children[0];
     expect(row.children.map((c: any) => c.content?.[0]?.text)).toEqual([
       "x",
       "z",
@@ -442,7 +442,7 @@ describe("one-line blocks", () => {
   }
 }
 `;
-    const [button, label] = lowered(text, "view", "hud").tree.children[0].children;
+    const [button, label] = lowered(text, "layout", "hud").tree.children[0].children;
     expect(button.events[0].handler.binding.source).toBe(
       "use(item, max(1, min(2, x)))",
     );
@@ -461,7 +461,7 @@ describe("one-line blocks", () => {
   row { button "Go" @click={ local t = {a={b={c={}}}} }; text "after" }
 }
 `;
-      const [button, row] = lowered(text, "view", "hud").tree.children;
+      const [button, row] = lowered(text, "layout", "hud").tree.children;
       expect(closure(button)).toBe("{ local t = {a={b={c={}}}} }");
       expect(button.children).toEqual([]);
       expect(closure(row.children[0])).toBe("{ local t = {a={b={c={}}}} }");
@@ -475,7 +475,7 @@ describe("one-line blocks", () => {
   row { text #__label='a{b}c' "q" }
 }
 `;
-      const [label, row] = lowered(text, "view", "hud").tree.children;
+      const [label, row] = lowered(text, "layout", "hud").tree.children;
       expect(label.props["__label"]).toEqual({ kind: "literal", value: "'a{b}c'" });
       expect(label.children).toEqual([]);
       expect(row.children[0].props["__label"]).toEqual({
@@ -498,7 +498,7 @@ layout hud {
   row { button @click={ print([==[a}b]==]) } "B"; text "after" }
 }
 `;
-      const [print, comment, call, row] = lowered(text, "view", "hud").tree.children;
+      const [print, comment, call, row] = lowered(text, "layout", "hud").tree.children;
       expect(closure(print)).toBe("{ print([[a}b]]) }");
       expect(closure(comment)).toBe("{ hp = 1 --[[ } ]] ; hp = 2 }");
       expect(call.params).toHaveLength(1);
@@ -514,7 +514,7 @@ layout hud {
   row { button @click={ print([=======[a}b]=======]) } "Go"; text "after" }
 }
 `;
-      const [button, row] = lowered(text, "view", "hud").tree.children;
+      const [button, row] = lowered(text, "layout", "hud").tree.children;
       expect(closure(button)).toBe("{ print([====[a}b]====]) }");
       expect(button.classes).toEqual([]);
       expect(closure(row.children[0])).toBe("{ print([=======[a}b]=======]) }");
@@ -550,7 +550,7 @@ layout hud {
 }
 `;
       expect(everything(braced)).toEqual(everything(indented));
-      const [call, row] = lowered(braced, "view", "hud").tree.children;
+      const [call, row] = lowered(braced, "layout", "hud").tree.children;
       expect(call.children.map((c: any) => c.content[0].text)).toEqual(["body"]);
       expect(row.children.map((c: any) => c.content[0].text)).toEqual([
         "Go",
@@ -600,20 +600,20 @@ layout e {
 `;
       expect(errorsOf(text)).toEqual([]);
       for (const name of ["b", "c", "d"]) {
-        const [column] = lowered(text, "view", name).tree.children;
+        const [column] = lowered(text, "layout", name).tree.children;
         expect(column.children).toHaveLength(1);
         expect(
           column.children[0].children.map((c: any) => c.content[0].text),
         ).toEqual(["body"]);
       }
-      const [handlerColumn] = lowered(text, "view", "a").tree.children;
+      const [handlerColumn] = lowered(text, "layout", "a").tree.children;
       expect(
         handlerColumn.children.map((c: any) => [c.tag, c.content[0].text]),
       ).toEqual([
         ["button", "Go"],
         ["text", "after"],
       ]);
-      const [propColumn] = lowered(text, "view", "e").tree.children;
+      const [propColumn] = lowered(text, "layout", "e").tree.children;
       expect(propColumn.children).toHaveLength(1);
       expect(
         propColumn.children[0].children.map((c: any) => c.content[0].text),
@@ -622,7 +622,7 @@ layout e {
 
     test("an inline long comment ends at its `]]`", () => {
       const text = `layout hud {\n  row { text "a" --[[ comment ]] ; text "b" }\n}\n`;
-      const row = lowered(text, "view", "hud").tree.children[0];
+      const row = lowered(text, "layout", "hud").tree.children[0];
       expect(row.children.map((c: any) => c.content[0].text)).toEqual(["a", "b"]);
       expect(row.children[0].classes).toEqual([]);
       expect(errorsOf(text)).toEqual([]);
@@ -631,7 +631,7 @@ layout e {
 
   test("a second block after an element's block is invalid", () => {
     const text = `layout hud {\n  row { text "a" } { text "b" }\n}\n`;
-    const row = lowered(text, "view", "hud").tree.children[0];
+    const row = lowered(text, "layout", "hud").tree.children[0];
     expect(row.children.map((c: any) => c.content[0].text)).toEqual(["a"]);
     expect(errorsOf(text).map((e) => [e.message, e.text])).toEqual([
       ["Invalid syntax", "{"],
@@ -641,7 +641,7 @@ layout e {
   test("`foldout \"Level {n}\" { … }` binds `{n}`", () => {
     const { tree } = lowered(
       `layout hud {\n  foldout "Level {n}" { text "x" }\n}\n`,
-      "view",
+      "layout",
       "hud",
     );
     const foldout = tree.children[0];
@@ -666,7 +666,7 @@ layout e {
 }
 `;
     expect(everything(braced)).toEqual(everything(indented));
-    expect(lowered(braced, "view", "hud").struct.row).toEqual({ text: "c", label: "e" });
+    expect(lowered(braced, "layout", "hud").struct.row).toEqual({ text: "c", label: "e" });
   });
 });
 
@@ -687,7 +687,7 @@ describe("indentation inside a brace block", () => {
   ];
   const source = (lines: string[]) =>
     `layout hud {\n${lines.join("\n")}\n}\n`;
-  const reference = lowered(source(BODY), "view", "hud");
+  const reference = lowered(source(BODY), "layout", "hud");
   const referenceDiagnostics = diagnosticsOf(source(BODY));
 
   test("the reference reports only that `bag` is not declared", () => {
@@ -708,7 +708,7 @@ describe("indentation inside a brace block", () => {
         const lines = [...BODY];
         lines[i] = indent + lines[i]!.trimStart();
         const text = source(lines);
-        const result = lowered(text, "view", "hud");
+        const result = lowered(text, "layout", "hud");
         expect(result.tree).toEqual(reference.tree);
         expect(result.struct).toEqual(reference.struct);
         expect(diagnosticsOf(text)).toEqual(referenceDiagnostics);
@@ -718,7 +718,7 @@ describe("indentation inside a brace block", () => {
 
   test("every line at no indentation at all changes nothing", () => {
     const lines = BODY.map((l, i) => (i === 0 ? l : l.trimStart()));
-    const result = lowered(source(lines), "view", "hud");
+    const result = lowered(source(lines), "layout", "hud");
     expect(result).toEqual(reference);
     expect(diagnosticsOf(source(lines))).toEqual(referenceDiagnostics);
   });
@@ -749,11 +749,11 @@ layout after {
         message: expect.stringContaining("missing its closing `}`"),
       }),
     ]);
-    const hud = lowered(text, "view", "hud").tree;
+    const hud = lowered(text, "layout", "hud").tree;
     const ifNode = hud.children[0].children[0];
     expect(ifNode.branches[0].children[0].children[0].tag).toBe("text");
     expect(ifNode.else[0].content).toEqual([{ kind: "literal", text: "idle" }]);
-    expect(lowered(text, "view", "after").tree.children[0].tag).toBe("text");
+    expect(lowered(text, "layout", "after").tree.children[0].tag).toBe("text");
   });
 
   test("a missing `end` inside a block is reported and the next declaration compiles", () => {
@@ -776,10 +776,10 @@ layout after {
         message: expect.stringContaining("missing its closing `end`"),
       }),
     ]);
-    const hud = lowered(text, "view", "hud").tree;
+    const hud = lowered(text, "layout", "hud").tree;
     expect(hud.children.map((c: any) => c.tag)).toEqual(["column", "text"]);
     expect(hud.children[0].children[0].kind).toBe("for");
-    expect(lowered(text, "view", "after").tree.children[0].tag).toBe("text");
+    expect(lowered(text, "layout", "after").tree.children[0].tag).toBe("text");
   });
 
   test("an indented header, a `-` item and a block with no element are invalid", () => {

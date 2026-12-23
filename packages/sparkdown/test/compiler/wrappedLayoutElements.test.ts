@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { compileSource } from "./compileSnapshot";
 
-type UiType = "view" | "component";
+type UiType = "layout" | "component";
 
 function normalize(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(normalize);
@@ -22,8 +22,8 @@ function lowered(source: string, type: UiType, name: string) {
     (e) => e.block?.context?.[type]?.[name],
   );
   const sparkle =
-    type === "view"
-      ? entry?.block?.sparkle?.views?.[name]
+    type === "layout"
+      ? entry?.block?.sparkle?.layouts?.[name]
       : entry?.block?.sparkle?.components?.[name];
   return {
     struct: entry?.block?.context?.[type]?.[name],
@@ -34,7 +34,7 @@ function lowered(source: string, type: UiType, name: string) {
 function everything(source: string) {
   return compileSource(source)
     .filter(
-      (e) => e.block?.context?.["view"] || e.block?.context?.["component"],
+      (e) => e.block?.context?.["layout"] || e.block?.context?.["component"],
     )
     .map((e) => ({
       context: e.block?.context,
@@ -119,7 +119,7 @@ describe("an element's parts on later lines", () => {
 
   test.each([
     [
-      "at the top of a view body",
+      "at the top of a layout body",
       (el: string) => `layout hud {\n${el}\n  text "after"\n}\n`,
     ],
     [
@@ -152,7 +152,7 @@ describe("an element's parts on later lines", () => {
   test("the element takes every part and its block", () => {
     const { tree, struct } = lowered(
       `${STATE}\nlayout hud {\n${WRAPPED}\n}\n`,
-      "view",
+      "layout",
       "hud",
     );
     const [button] = tree.children;
@@ -174,7 +174,7 @@ describe("an element's parts on later lines", () => {
     const wrapped = `layout hud {\n  text\n    .title\n    "Inventory"\n  image\n    #src=a.png\n}\n`;
     const oneLine = `layout hud {\n  text.title "Inventory"\n  image #src=a.png\n}\n`;
     expect(everything(wrapped)).toEqual(everything(oneLine));
-    expect(lowered(wrapped, "view", "hud").struct["text title"]).toBe("Inventory");
+    expect(lowered(wrapped, "layout", "hud").struct["text title"]).toBe("Inventory");
   });
 
   test("a component call, a `fill` and a parts line that ends with the block", () => {
@@ -211,7 +211,7 @@ describe("where a wrapped element ends", () => {
   test("inside a block, a bare word on the next line starts a new element", () => {
     const { tree } = lowered(
       `layout hud {\n  column {\n    text\n    image\n      .icon\n  }\n}\n`,
-      "view",
+      "layout",
       "hud",
     );
     const [column] = tree.children;
@@ -231,7 +231,7 @@ describe("where a wrapped element ends", () => {
   }
 }
 `;
-    const { tree } = lowered(text, "view", "hud");
+    const { tree } = lowered(text, "layout", "hud");
     const [column] = tree.children;
     expect(column.props).toEqual({});
     expect(column.children).toHaveLength(1);
@@ -256,7 +256,7 @@ describe("where a wrapped element ends", () => {
   }
 }
 `;
-    const { tree, struct } = lowered(text, "view", "hud");
+    const { tree, struct } = lowered(text, "layout", "hud");
     const [column] = tree.children;
     expect(column.children).toHaveLength(1);
     expect(column.children[0]).toMatchObject({ tag: "button", classes: [] });
@@ -300,14 +300,14 @@ layout tail {
       .filter((e) => e.message.startsWith("There is no element"))
       .map((e) => e.text);
     expect(strays).toEqual(['"after if"', "#after_block=1", "@click=go"]);
-    const [column] = lowered(text, "view", "hud").tree.children;
+    const [column] = lowered(text, "layout", "hud").tree.children;
     expect(column.children.map((c: any) => [c.kind, c.tag, c.classes ?? []])).toEqual([
       ["element", "text", []],
       ["if", undefined, []],
       ["element", "row", []],
       ["element", "image", []],
     ]);
-    expect(lowered(text, "view", "tail").tree.children).toHaveLength(1);
+    expect(lowered(text, "layout", "tail").tree.children).toHaveLength(1);
   });
 
   test("a comment or blank line between two parts does not end the element", () => {
@@ -382,7 +382,7 @@ layout hud {
     const card = lowered(wrapped, "component", "card").tree;
     expect(card.children[0].children[0]).toEqual({ kind: "slot", name: "footer" });
     expect(card.children[1]).toEqual({ kind: "slot", name: "header" });
-    const [x, y] = lowered(wrapped, "view", "hud").tree.children;
+    const [x, y] = lowered(wrapped, "layout", "hud").tree.children;
     expect(x.children[0].name).toBe("footer");
     expect(y.children[0].name).toBe("footer");
   });
@@ -412,7 +412,7 @@ layout hud {
 }
 `;
     expect(errorsOf(text)).toEqual([]);
-    const { tree } = lowered(text, "view", "hud");
+    const { tree } = lowered(text, "layout", "hud");
     const [go, column] = tree.children;
     expect(go.content).toEqual([{ kind: "literal", text: "Go" }]);
     expect(go.events[0].handler.kind).toBe("closure");
@@ -442,7 +442,7 @@ layout hud {
 }
 `;
     expect(errorsOf(text)).toEqual([]);
-    const { tree } = lowered(text, "view", "hud");
+    const { tree } = lowered(text, "layout", "hud");
     const sources = tree.children.map((c: any) => c.events[0].handler.binding.source);
     expect(sources).toEqual([
       '{ message = [=[ready]=]\n    message = message .. "!"\n  }',
@@ -485,7 +485,7 @@ layout hud {
     expect(errorsOf(wrapped)).toEqual([]);
     const strip = (v: any) => JSON.parse(JSON.stringify(v, (k, x) => (k === "source" ? undefined : x)));
     expect(strip(everything(wrapped))).toEqual(strip(everything(oneLine)));
-    const [hi, there, glued] = lowered(wrapped, "view", "hud").tree.children[0].children;
+    const [hi, there, glued] = lowered(wrapped, "layout", "hud").tree.children[0].children;
     expect(hi.content).toEqual([{ kind: "literal", text: "Hi" }]);
     expect(there.classes).toEqual(["wide"]);
     expect(there.children.map((c: any) => c.content[0].text)).toEqual(["child"]);
@@ -499,7 +499,7 @@ layout hud {
   row { button @click={ combo = 1 } "In"; text "after" }
 }
 `;
-    const { tree } = lowered(text, "view", "hud");
+    const { tree } = lowered(text, "layout", "hud");
     expect(tree.children[0].events[0].handler.binding.source).toBe("{ score = 1 }");
     expect(tree.children[1].children.map((c: any) => c.tag)).toEqual(["button", "text"]);
     expect(errorsOf(text)).toEqual([]);

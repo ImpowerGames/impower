@@ -94,7 +94,7 @@ function diagnostics(program: ReturnType<typeof pick>) {
   return (program.diagnostics as any)?.[URI] ?? [];
 }
 
-describe("typing and deleting a `}` in a view or component brace body", () => {
+describe("typing and deleting a `}` in a layout or component brace body", () => {
   it.each(EDITS)("$name", ({ after }) => {
     const c = new SparkdownCompiler();
     c.configure({ files: [file(SOURCE, 1)] } as any);
@@ -132,13 +132,13 @@ const CLOSERS = [
   { name: "a block with two entries", before: "title { stroke; text ", text: "}" },
   { name: "a component call's block", before: "{ text \"body\" ", text: "}" },
   { name: "the outermost block", before: "{ text \"body\" }\n  ", text: "}" },
-  { name: "the view's own block", before: "{ text \"body\" }\n  }\n", text: "}" },
+  { name: "the layout's own block", before: "{ text \"body\" }\n  }\n", text: "}" },
 ].map((closer) => {
   const offset = SOURCE.indexOf(closer.before) + closer.before.length;
   return { ...closer, offset };
 });
 
-describe("deleting and retyping a block's closer in a view or component body", () => {
+describe("deleting and retyping a block's closer in a layout or component body", () => {
   it("finds every closer", () => {
     for (const { offset, text } of CLOSERS) {
       expect(SOURCE.slice(offset, offset + text.length)).toBe(text);

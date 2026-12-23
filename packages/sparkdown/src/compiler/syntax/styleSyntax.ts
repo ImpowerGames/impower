@@ -404,18 +404,18 @@ export const propSpan = (prop: unknown): SparkRange | undefined =>
     ? (prop as { [PROP_SPAN]?: SparkRange })[PROP_SPAN]
     : undefined;
 
-export type ViewDirectiveTargetType = "view" | "screen";
+export type LayoutDirectiveTargetType = "layout" | "screen";
 
-export const viewDirectiveTargetTypes = (control: string): readonly ViewDirectiveTargetType[] =>
-  control === ViewVerb.navigate ? ["screen"] : ["view", "screen"];
+export const layoutDirectiveTargetTypes = (control: string): readonly LayoutDirectiveTargetType[] =>
+  control === ViewVerb.navigate ? ["screen"] : ["layout", "screen"];
 
-export const viewDirectiveTargetNames = (
+export const layoutDirectiveTargetNames = (
   program: SparkProgram | undefined,
   control: string,
-): Map<string, ViewDirectiveTargetType> => {
-  const names = new Map<string, ViewDirectiveTargetType>();
-  for (const type of viewDirectiveTargetTypes(control)) {
-    const declared = type === "view" ? program?.sparkle?.views : program?.sparkle?.screens;
+): Map<string, LayoutDirectiveTargetType> => {
+  const names = new Map<string, LayoutDirectiveTargetType>();
+  for (const type of layoutDirectiveTargetTypes(control)) {
+    const declared = type === "layout" ? program?.sparkle?.layouts : program?.sparkle?.screens;
     for (const name of Object.keys(declared ?? {})) {
       if (!name.startsWith("$") && !names.has(name)) {
         names.set(name, type);

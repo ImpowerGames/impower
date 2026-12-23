@@ -55,7 +55,7 @@ const SURFACE = [
   "  (@showing(image)) { color = \"red\" }",
   "}",
   "",
-  "define view.board {",
+  "define layout.board {",
   "  panel = { text = 1 }",
   "}",
   "",

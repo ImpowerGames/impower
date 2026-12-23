@@ -1,10 +1,10 @@
-import { imageHoldersIn, subjectHolds, type ImageHolderEntry } from "../../syntax/viewElementNames";
-import { viewStreams } from "../../syntax/viewStreams";
+import { imageHoldersIn, subjectHolds, type ImageHolderEntry } from "../../syntax/layoutElementNames";
+import { layoutStreams } from "../../syntax/layoutStreams";
 import type { DerivedTable, ProjectReadView } from "../contracts";
 import { sameStrings, SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_TREE, type SparkleKind } from "../inputTables";
-import { SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./viewElements";
+import { SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./layoutElements";
 
-type Sparkle = NonNullable<Parameters<typeof viewStreams>[0]>;
+type Sparkle = NonNullable<Parameters<typeof layoutStreams>[0]>;
 type Components = NonNullable<Sparkle["components"]>;
 
 export const REACHED_COMPONENTS: DerivedTable<readonly [SparkleKind, string], readonly string[]> = {
@@ -60,9 +60,9 @@ export const CLEARS_NO_STREAM: DerivedTable<string, boolean> = {
   name: "clearsNoStream",
   compute: (name, read) => {
     if (name.startsWith("$")) return false;
-    if (!read.get(SPARKLE_NAMES, "views").includes(name)) return read.get(SPARKLE_NAMES, "screens").includes(name);
-    const views = { [name]: read.get(SPARKLE_TREE, ["views", name]) } as Sparkle["views"];
-    return viewStreams({ views, components: componentsOf("views", name, read) } as Sparkle, name).length === 0;
+    if (!read.get(SPARKLE_NAMES, "layouts").includes(name)) return read.get(SPARKLE_NAMES, "screens").includes(name);
+    const layouts = { [name]: read.get(SPARKLE_TREE, ["layouts", name]) } as Sparkle["layouts"];
+    return layoutStreams({ layouts, components: componentsOf("layouts", name, read) } as Sparkle, name).length === 0;
   },
 };
 
@@ -86,16 +86,16 @@ const treeHoldsElement = (
     .get(REACHED_COMPONENTS, [kind, name])
     .some((component) => read.get(SPARKLE_ELEMENTS, ["components", component]).named.includes(element));
 
-const viewTreeHoldsElement = (
-  viewName: string,
+const layoutTreeHoldsElement = (
+  layoutName: string,
   element: string,
   read: ProjectReadView,
   includeScreen: boolean,
 ): boolean => {
-  if (read.get(SPARKLE_NAMES, "views").includes(viewName)) {
-    if (treeHoldsElement("views", viewName, element, read)) return true;
+  if (read.get(SPARKLE_NAMES, "layouts").includes(layoutName)) {
+    if (treeHoldsElement("layouts", layoutName, element, read)) return true;
     if (includeScreen) {
-      const tree = read.get(SPARKLE_TREE, ["views", viewName]) as { screen?: string } | undefined;
+      const tree = read.get(SPARKLE_TREE, ["layouts", layoutName]) as { screen?: string } | undefined;
       if (
         tree?.screen &&
         read.get(SPARKLE_NAMES, "screens").includes(tree.screen) &&
@@ -106,15 +106,15 @@ const viewTreeHoldsElement = (
     }
   }
   return (
-    read.has("view", viewName) &&
-    read.get(STRUCT_ELEMENTS, viewName).named.includes(element)
+    read.has("layout", layoutName) &&
+    read.get(STRUCT_ELEMENTS, layoutName).named.includes(element)
   );
 };
 
-export const LINE_VIEW_HOLDS_ELEMENT: DerivedTable<readonly [lineTarget: string, element: string], boolean> = {
-  name: "lineViewHoldsElement",
+export const LINE_LAYOUT_HOLDS_ELEMENT: DerivedTable<readonly [lineTarget: string, element: string], boolean> = {
+  name: "lineLayoutHoldsElement",
   compute: ([lineTarget, element], read) => {
-    if (viewTreeHoldsElement("main", element, read, true)) return true;
+    if (layoutTreeHoldsElement("main", element, read, true)) return true;
     const configuredInitial = read.entry("config", "ui")?.layouts_initial;
     const initialList: unknown[] = Array.isArray(configuredInitial)
       ? configuredInitial
@@ -127,24 +127,24 @@ export const LINE_VIEW_HOLDS_ELEMENT: DerivedTable<readonly [lineTarget: string,
         typeof initial === "string" &&
         initial &&
         !screens.includes(initial) &&
-        viewTreeHoldsElement(initial, element, read, true)
+        layoutTreeHoldsElement(initial, element, read, true)
       ) {
         return true;
       }
     }
-    if (viewTreeHoldsElement(lineTarget, element, read, true)) return true;
-    for (const viewName of read.get(SPARKLE_NAMES, "views")) {
+    if (layoutTreeHoldsElement(lineTarget, element, read, true)) return true;
+    for (const layoutName of read.get(SPARKLE_NAMES, "layouts")) {
       if (
-        viewTreeHoldsElement(viewName, lineTarget, read, false) &&
-        viewTreeHoldsElement(viewName, element, read, true)
+        layoutTreeHoldsElement(layoutName, lineTarget, read, false) &&
+        layoutTreeHoldsElement(layoutName, element, read, true)
       ) {
         return true;
       }
     }
-    for (const viewName of read.names("view")) {
+    for (const layoutName of read.names("layout")) {
       if (
-        read.get(STRUCT_ELEMENTS, viewName).named.includes(lineTarget) &&
-        read.get(STRUCT_ELEMENTS, viewName).named.includes(element)
+        read.get(STRUCT_ELEMENTS, layoutName).named.includes(lineTarget) &&
+        read.get(STRUCT_ELEMENTS, layoutName).named.includes(element)
       ) {
         return true;
       }

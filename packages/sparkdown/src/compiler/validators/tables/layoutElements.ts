@@ -5,7 +5,7 @@ import {
   structElementNames,
   type SparkleElementNames,
   type StructElementNames,
-} from "../../syntax/viewElementNames";
+} from "../../syntax/layoutElementNames";
 import type { DerivedTable, ProjectReadView } from "../contracts";
 import { sameJson, SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_ORDER, SPARKLE_TREE, type SparkleKind } from "../inputTables";
 
@@ -18,7 +18,7 @@ export const SPARKLE_ELEMENTS: DerivedTable<readonly [SparkleKind, string], Spar
 
 export const STRUCT_ELEMENTS: DerivedTable<string, StructElementNames> = {
   name: "structElements",
-  compute: (view, read) => structElementNames(read.entry("view", view)),
+  compute: (layout, read) => structElementNames(read.entry("layout", layout)),
   equal: sameJson,
 };
 
@@ -32,20 +32,20 @@ const findInTrees = <T>(read: ProjectReadView, find: (elements: SparkleElementNa
   return undefined;
 };
 
-const inViews = (read: ProjectReadView, name: string, part: "named" | "content"): boolean =>
+const inLayouts = (read: ProjectReadView, name: string, part: "named" | "content"): boolean =>
   SPARKLE_KINDS.some((kind) =>
     read.get(SPARKLE_NAMES, kind).some((tree) => read.get(SPARKLE_ELEMENTS, [kind, tree])[part].includes(name)),
   ) ||
-  read.names("view").some((view) => read.get(STRUCT_ELEMENTS, view)[part].includes(name));
+  read.names("layout").some((layout) => read.get(STRUCT_ELEMENTS, layout)[part].includes(name));
 
 export const ELEMENT_NAMED: DerivedTable<string, boolean> = {
   name: "elementNamed",
-  compute: (name, read) => inViews(read, name, "named"),
+  compute: (name, read) => inLayouts(read, name, "named"),
 };
 
 export const CONTENT_NAMED: DerivedTable<string, boolean> = {
   name: "contentNamed",
-  compute: (name, read) => inViews(read, name, "content"),
+  compute: (name, read) => inLayouts(read, name, "content"),
 };
 
 export const ELEMENT_OF_CLASS: DerivedTable<string, string | undefined> = {
@@ -61,8 +61,8 @@ export const ELEMENT_CLOSE_MATCH: DerivedTable<string, string | undefined> = {
       for (const candidate of named) candidates.add(candidate);
       return undefined;
     });
-    for (const view of read.names("view")) {
-      for (const candidate of read.get(STRUCT_ELEMENTS, view).named) candidates.add(candidate);
+    for (const layout of read.names("layout")) {
+      for (const candidate of read.get(STRUCT_ELEMENTS, layout).named) candidates.add(candidate);
     }
     return closeMatch(name, candidates);
   },
@@ -73,15 +73,15 @@ export const ELEMENT_LABEL: DerivedTable<string, string | undefined> = {
   compute: (target, read) => findInTrees(read, ({ labels }) => labels.find((label) => matchesSelector(label, target))),
 };
 
-export const VIEW_NAMED: DerivedTable<string, boolean> = {
-  name: "viewNamed",
+export const LAYOUT_NAMED: DerivedTable<string, boolean> = {
+  name: "layoutNamed",
   compute: (name, read) =>
-    !name.startsWith("$") && (read.get(SPARKLE_NAMES, "views").includes(name) || read.has("view", name)),
+    !name.startsWith("$") && (read.get(SPARKLE_NAMES, "layouts").includes(name) || read.has("layout", name)),
 };
 
 export const SHOWING_NAMED: DerivedTable<string, boolean> = {
   name: "showingNamed",
   compute: (name, read) =>
     !name.startsWith("$") &&
-    (read.get(VIEW_NAMED, name) || read.get(ELEMENT_NAMED, name) || read.get(CONTENT_NAMED, name)),
+    (read.get(LAYOUT_NAMED, name) || read.get(ELEMENT_NAMED, name) || read.get(CONTENT_NAMED, name)),
 };

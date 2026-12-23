@@ -6,10 +6,10 @@ import {
   liveEntryProps,
   liveStreamProps,
   templatedPaths,
-  viewStreams,
+  layoutStreams,
   type EntryPropName,
   type StreamPropName,
-  type ViewTreePath,
+  type LayoutTreePath,
   type TemplateLabel,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type {
@@ -361,7 +361,7 @@ export class TemplatedScopes {
     }
   }
 
-  *passesAt(path: ViewTreePath, owner: number, choice: PathChoice): Generator<Pick<Frame, "env" | "pass">> {
+  *passesAt(path: LayoutTreePath, owner: number, choice: PathChoice): Generator<Pick<Frame, "env" | "pass">> {
     const outer = path.slice(0, owner);
     const from = this.firstFrame(outer, "showing") ?? (choice === "every" ? this.firstFrame(outer, choice) : undefined);
     if (from) {
@@ -373,11 +373,11 @@ export class TemplatedScopes {
     return this.drawnFrom(nodes, { env: {}, pass: "", base });
   }
 
-  showsAt(path: ViewTreePath): boolean {
+  showsAt(path: LayoutTreePath): boolean {
     return this.firstFrame(path, "showing") !== undefined;
   }
 
-  protected firstFrame(path: ViewTreePath, choice: PathChoice): Frame | undefined {
+  protected firstFrame(path: LayoutTreePath, choice: PathChoice): Frame | undefined {
     for (const frame of this.frames(path, 0, undefined, choice)) {
       return frame;
     }
@@ -493,7 +493,7 @@ export class TemplatedScopes {
   protected updateCarries(line: Instructions, changed: Deps): void {
     for (const event of Object.values(line.layout ?? {}).flat()) {
       event.carry = event.carry?.map((got, index) => {
-        const node = viewStreams(this._reads.sparkle(), event.name)[index];
+        const node = layoutStreams(this._reads.sparkle(), event.name)[index];
         if (!node || !liveStreamProps(node).includes("carry")) {
           return got;
         }
@@ -609,12 +609,12 @@ export class TemplatedScopes {
     return value;
   }
 
-  protected pathsTo(layout: string, node: StreamNode): readonly ViewTreePath[] {
+  protected pathsTo(layout: string, node: StreamNode): readonly LayoutTreePath[] {
     return templatedPaths(this._reads.sparkle(), layout).owners.get(node) ?? [];
   }
 
   protected ownerShows(layout: string, element: ElementNode): boolean {
-    const owners = [...templatedPaths(this._reads.sparkle(), layout).owners] as [StreamNode, readonly ViewTreePath[]][];
+    const owners = [...templatedPaths(this._reads.sparkle(), layout).owners] as [StreamNode, readonly LayoutTreePath[]][];
     const paths = owners.flatMap(([owner, of]) =>
       owner === element || owner.templates.includes(element) ? of : [],
     );
@@ -631,7 +631,7 @@ export class TemplatedScopes {
   }
 
   protected showingBranch(
-    paths: readonly ViewTreePath[],
+    paths: readonly LayoutTreePath[],
     node: IfNode | MatchNode | ForNode,
   ): number | undefined {
     const chosen = new Set<number>();
@@ -720,7 +720,7 @@ export class TemplatedScopes {
   }
 
   protected *frames(
-    path: ViewTreePath,
+    path: LayoutTreePath,
     index = 0,
     frame: Frame = { env: {}, pass: "" },
     choice: PathChoice = "showing",
@@ -746,7 +746,7 @@ export class TemplatedScopes {
   }
 
   protected *iterations(
-    path: ViewTreePath,
+    path: LayoutTreePath,
     index: number,
     frame: Frame,
     { node, empty }: { node: ForNode; empty: boolean },

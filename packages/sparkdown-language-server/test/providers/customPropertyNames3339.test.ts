@@ -52,7 +52,7 @@ const hoverAt = async (text: string, needle: string, offsetInNeedle: number) => 
 };
 
 describe("custom property and theme names complete (I-3339)", () => {
-  it("after # on a view element", () => {
+  it("after # on a layout element", () => {
     const found = labels(`layout hud {\n  column #__| {\n  }\n}\n`);
     expect(found).toEqual(expect.arrayContaining(EXPECTED));
     expect(found.every((label) => label.startsWith("__"))).toBe(true);

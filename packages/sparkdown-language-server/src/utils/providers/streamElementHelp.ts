@@ -85,7 +85,7 @@ export const templateElementCompletion = (owner: string): CompletionItem => ({
   documentation: { kind: MarkupKind.Markdown, value: TEMPLATE_ELEMENT_DESCRIPTION },
 });
 
-const VIEW_BODIES = new Set<string>(["LuauView", "LuauComponent"]);
+const LAYOUT_BODIES = new Set<string>(["LuauView", "LuauComponent"]);
 
 export const templatedElementCompletions = (): CompletionItem[] => [
   ...[...TEMPLATED_ELEMENTS].map(([label, value]) => ({
@@ -116,7 +116,7 @@ export const getTemplatedElementHover = (
   const name = stack.find(
     (node) => node.name === "LuauSparkleElementName" || node.name === "LuauSparkleEntryElementName",
   );
-  if (!name || !stack.some((node) => VIEW_BODIES.has(node.name))) {
+  if (!name || !stack.some((node) => LAYOUT_BODIES.has(node.name))) {
     return null;
   }
   const value = DESCRIBED_ELEMENTS.get(document.getText(document.range(name.from, name.to)).trim());

@@ -498,7 +498,7 @@ export class StoryLineParser {
     switch (directive.kind) {
       case "load":
         return this.createAssetChunk(directive, "load", "load", "");
-      case "view":
+      case "layout":
         return (this._hooks?.createLayoutChunk ?? this.createLayoutChunk.bind(this))(directive);
       case "cutscene":
         return this.buildCutsceneChunk(state, directive);

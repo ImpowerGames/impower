@@ -6,7 +6,7 @@ import {
 const memo = new WeakMap<readonly SceneBeat[], SceneBeat[]>();
 
 export const loads = (beat: SceneBeat): boolean =>
-  Boolean(beat.image || beat.audio || beat.views || beat.loads);
+  Boolean(beat.image || beat.audio || beat.layouts || beat.loads);
 
 export function loadingBeats(entry: Pick<SceneAssets, "beats">): SceneBeat[] {
   const beats = entry.beats;

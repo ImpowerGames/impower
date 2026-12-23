@@ -2,7 +2,7 @@ import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ComponentNode, ElementNode, StreamNode } from "../types/sparkleTypes";
 import { hashText } from "../../morph/hash";
 import { liveEntryProps, liveStreamProps, writtenStreamProp, type EntryPropName } from "./streamProps";
-import { controlFlowBodies, fillsOf, isCast, isStream, isTemplated, walkViewTree, type ViewTreePath, type TemplateCaller } from "./viewTree";
+import { controlFlowBodies, fillsOf, isCast, isStream, isTemplated, walkLayoutTree, type LayoutTreePath, type TemplateCaller } from "./layoutTree";
 
 export type TemplateLabel = "variant" | "speaker";
 
@@ -211,21 +211,21 @@ export function chooseCastTemplate(
   return own >= 0 ? own : node.templates.findIndex((template) => !limits(template, "speaker"));
 }
 
-export function viewStreams(
+export function layoutStreams(
   sparkle: SparkProgram["sparkle"] | undefined,
-  viewName: string,
+  layoutName: string,
 ): StreamNode[] {
-  return viewTemplated(sparkle, viewName, isStream);
+  return layoutTemplated(sparkle, layoutName, isStream);
 }
 
 export function templatesReadScope(
   sparkle: SparkProgram["sparkle"] | undefined,
-  viewName: string,
+  layoutName: string,
 ): boolean {
-  const streams = viewStreams(sparkle, viewName);
+  const streams = layoutStreams(sparkle, layoutName);
   return (
     streams.some(readsLiveProps) ||
-    [...streams, ...viewCasts(sparkle, viewName)].some((node) =>
+    [...streams, ...layoutCasts(sparkle, layoutName)].some((node) =>
       node.templates.some((template) =>
         (["variant", "speaker"] as const).some(
           (key) => Object.hasOwn(template.props ?? {}, key) && template.props[key]!.kind !== "literal",
@@ -235,51 +235,51 @@ export function templatesReadScope(
   );
 }
 
-export function viewCasts(
+export function layoutCasts(
   sparkle: SparkProgram["sparkle"] | undefined,
-  viewName: string,
+  layoutName: string,
 ): StreamNode[] {
-  return viewTemplated(sparkle, viewName, isCast);
+  return layoutTemplated(sparkle, layoutName, isCast);
 }
 
 const callersBySparkle = new WeakMap<object, Map<string, (TemplateCaller | undefined)[]>>();
 
-export function viewStreamCallers(
+export function layoutStreamCallers(
   sparkle: SparkProgram["sparkle"] | undefined,
-  viewName: string,
+  layoutName: string,
 ): (TemplateCaller | undefined)[] {
   if (!sparkle) {
     return [];
   }
-  let byView = callersBySparkle.get(sparkle);
-  if (!byView) {
-    byView = new Map();
-    callersBySparkle.set(sparkle, byView);
+  let byLayout = callersBySparkle.get(sparkle);
+  if (!byLayout) {
+    byLayout = new Map();
+    callersBySparkle.set(sparkle, byLayout);
   }
-  const cached = byView.get(viewName);
+  const cached = byLayout.get(layoutName);
   if (cached) {
     return cached;
   }
   const callers: (TemplateCaller | undefined)[] = [];
-  viewTemplated(sparkle, viewName, isStream, callers);
-  byView.set(viewName, callers);
+  layoutTemplated(sparkle, layoutName, isStream, callers);
+  byLayout.set(layoutName, callers);
   return callers;
 }
 
 export interface TemplatedPaths {
-  owners: ReadonlyMap<ElementNode, readonly ViewTreePath[]>;
-  regions: ReadonlyMap<object, readonly ViewTreePath[]>;
+  owners: ReadonlyMap<ElementNode, readonly LayoutTreePath[]>;
+  regions: ReadonlyMap<object, readonly LayoutTreePath[]>;
 }
 
 const pathsBySparkle = new WeakMap<object, Map<string, TemplatedPaths>>();
 
-const samePath = (a: ViewTreePath, b: ViewTreePath): boolean =>
+const samePath = (a: LayoutTreePath, b: LayoutTreePath): boolean =>
   a.length === b.length && a.every((step, index) => step === b[index]);
 
-function findTemplatedPaths(sparkle: SparkProgram["sparkle"] | undefined, viewName: string): TemplatedPaths {
-  const owners = new Map<ElementNode, ViewTreePath[]>();
-  const regions = new Map<object, ViewTreePath[]>();
-  walkViewTree(sparkle, viewName, ({ node, template, screen, path }) => {
+function findTemplatedPaths(sparkle: SparkProgram["sparkle"] | undefined, layoutName: string): TemplatedPaths {
+  const owners = new Map<ElementNode, LayoutTreePath[]>();
+  const regions = new Map<object, LayoutTreePath[]>();
+  walkLayoutTree(sparkle, layoutName, ({ node, template, screen, path }) => {
     if (template || screen || !isTemplated(node)) {
       return;
     }
@@ -300,31 +300,31 @@ function findTemplatedPaths(sparkle: SparkProgram["sparkle"] | undefined, viewNa
 
 export function templatedPaths(
   sparkle: SparkProgram["sparkle"] | undefined,
-  viewName: string,
+  layoutName: string,
 ): TemplatedPaths {
   if (!sparkle) {
-    return findTemplatedPaths(sparkle, viewName);
+    return findTemplatedPaths(sparkle, layoutName);
   }
-  let byView = pathsBySparkle.get(sparkle);
-  if (!byView) {
-    byView = new Map();
-    pathsBySparkle.set(sparkle, byView);
+  let byLayout = pathsBySparkle.get(sparkle);
+  if (!byLayout) {
+    byLayout = new Map();
+    pathsBySparkle.set(sparkle, byLayout);
   }
-  let paths = byView.get(viewName);
+  let paths = byLayout.get(layoutName);
   if (!paths) {
-    paths = findTemplatedPaths(sparkle, viewName);
-    byView.set(viewName, paths);
+    paths = findTemplatedPaths(sparkle, layoutName);
+    byLayout.set(layoutName, paths);
   }
   return paths;
 }
 
-type ViewWords = Map<string, Set<ElementNode | undefined>>;
+type LayoutWords = Map<string, Set<ElementNode | undefined>>;
 
-const wordsBySparkle = new WeakMap<object, Map<string, ViewWords>>();
+const wordsBySparkle = new WeakMap<object, Map<string, LayoutWords>>();
 
-function findViewWords(sparkle: SparkProgram["sparkle"] | undefined, viewName: string): ViewWords {
-  const words: ViewWords = new Map();
-  walkViewTree(sparkle, viewName, ({ node, template, screen }) => {
+function findLayoutWords(sparkle: SparkProgram["sparkle"] | undefined, layoutName: string): LayoutWords {
+  const words: LayoutWords = new Map();
+  walkLayoutTree(sparkle, layoutName, ({ node, template, screen }) => {
     if (screen) {
       return;
     }
@@ -336,38 +336,38 @@ function findViewWords(sparkle: SparkProgram["sparkle"] | undefined, viewName: s
   return words;
 }
 
-function viewWords(sparkle: SparkProgram["sparkle"] | undefined, viewName: string): ViewWords {
+function layoutWords(sparkle: SparkProgram["sparkle"] | undefined, layoutName: string): LayoutWords {
   if (!sparkle) {
     return new Map();
   }
-  let byView = wordsBySparkle.get(sparkle);
-  if (!byView) {
-    byView = new Map();
-    wordsBySparkle.set(sparkle, byView);
+  let byLayout = wordsBySparkle.get(sparkle);
+  if (!byLayout) {
+    byLayout = new Map();
+    wordsBySparkle.set(sparkle, byLayout);
   }
-  let words = byView.get(viewName);
+  let words = byLayout.get(layoutName);
   if (!words) {
-    words = findViewWords(sparkle, viewName);
-    byView.set(viewName, words);
+    words = findLayoutWords(sparkle, layoutName);
+    byLayout.set(layoutName, words);
   }
   return words;
 }
 
-export const viewNamesElement = (
+export const layoutNamesElement = (
   sparkle: SparkProgram["sparkle"] | undefined,
-  viewName: string,
+  layoutName: string,
   word: string,
   template: ElementNode,
-): boolean => [...(viewWords(sparkle, viewName).get(word) ?? [])].some((owner) => owner !== template);
+): boolean => [...(layoutWords(sparkle, layoutName).get(word) ?? [])].some((owner) => owner !== template);
 
-function viewTemplated(
+function layoutTemplated(
   sparkle: SparkProgram["sparkle"] | undefined,
-  viewName: string,
+  layoutName: string,
   wanted: (node: ElementNode) => boolean,
   callers?: (TemplateCaller | undefined)[],
 ): StreamNode[] {
   const found: StreamNode[] = [];
-  walkViewTree(sparkle, viewName, ({ node, template, screen, slots }) => {
+  walkLayoutTree(sparkle, layoutName, ({ node, template, screen, slots }) => {
     if (!template && !screen && isTemplated(node) && wanted(node) && !found.includes(node)) {
       found.push(node);
       callers?.push(slots);

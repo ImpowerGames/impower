@@ -28,8 +28,8 @@ const labelsAfter = (line: string) => {
   return { labels: at.labels, detail: at.detail };
 };
 
-describe("completion after a view directive offers what the directive may name (I-2740)", { timeout: 60_000 }, () => {
-  it.each(["open", "close", "clear"])("[[%s ]] offers views and screens, not picture layers", (verb) => {
+describe("completion after a layout directive offers what the directive may name (I-2740)", { timeout: 60_000 }, () => {
+  it.each(["open", "close", "clear"])("[[%s ]] offers layouts and screens, not picture layers", (verb) => {
     const { labels, detail } = labelsAfter(`[[${verb} @1]]`);
     expect(labels).toEqual(expect.arrayContaining(["hud", "pause", "dialogue", "action", "textbox", "menu"]));
     expect(labels).not.toContain("backdrop");

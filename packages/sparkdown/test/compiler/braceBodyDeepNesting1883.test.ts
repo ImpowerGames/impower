@@ -50,8 +50,8 @@ const strip = (value: unknown): any =>
     ),
   );
 
-const viewTree = (program: SparkProgram, name: string) =>
-  strip((program as any).sparkle?.views?.[name]);
+const layoutTree = (program: SparkProgram, name: string) =>
+  strip((program as any).sparkle?.layouts?.[name]);
 
 const twoStructs = (keyword: string, line: string) =>
   [
@@ -68,11 +68,11 @@ const twoStructs = (keyword: string, line: string) =>
 const DEPTHS = [8, 9, 12, 20];
 
 describe("a struct brace body closes at its own } however deep an inner value nests", () => {
-  for (const [kind, keyword, node] of [
-    ["view", "layout", "LuauView"],
-    ["component", "component", "LuauComponent"],
+  for (const [keyword, node] of [
+    ["layout", "LuauView"],
+    ["component", "LuauComponent"],
   ] as const) {
-    test.each(DEPTHS)(`${kind}: an event handler holding a depth-%i table`, (depth) => {
+    test.each(DEPTHS)(`${keyword}: an event handler holding a depth-%i table`, (depth) => {
       const source = twoStructs(
         keyword,
         `row { button @click={ t = ${nestedTable(depth)} } "Over"; text "after" }`,
@@ -80,7 +80,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
       expect(topLevelNames(source)).toEqual([node, node]);
     });
 
-    test.each(DEPTHS)(`${kind}: a prop holding a depth-%i table`, (depth) => {
+    test.each(DEPTHS)(`${keyword}: a prop holding a depth-%i table`, (depth) => {
       const source = twoStructs(
         keyword,
         `row { button #items=${nestedTable(depth)} "Over"; text "after" }`,
@@ -108,7 +108,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
       ].join("\n"),
     );
     expect(errors).toEqual([]);
-    const [row] = viewTree(program, "first").children;
+    const [row] = layoutTree(program, "first").children;
     expect(row.children.map((c: any) => c.tag)).toEqual(["button", "text"]);
     const [button, after] = row.children;
     expect(button.content).toEqual([{ kind: "literal", text: "Over" }]);
@@ -120,7 +120,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
       binding: { source: deep },
     });
     expect(after.content).toEqual([{ kind: "literal", text: "after" }]);
-    expect(viewTree(program, "second").children.map((c: any) => c.tag)).toEqual([
+    expect(layoutTree(program, "second").children.map((c: any) => c.tag)).toEqual([
       "text",
     ]);
   });
@@ -139,7 +139,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
       ].join("\n"),
     );
     expect(errors).toEqual([]);
-    const [row] = viewTree(program, "first").children;
+    const [row] = layoutTree(program, "first").children;
     expect(row.children.map((c: any) => c.tag)).toEqual(["text", "text"]);
     expect(row.children[0].props.items).toEqual({
       kind: "binding",

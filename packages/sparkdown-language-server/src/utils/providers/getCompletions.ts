@@ -17,10 +17,10 @@ import {
   insideElementValue,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { getProperty } from "@impower/sparkdown/src/compiler/syntax";
-import { viewNames, showingNames } from "@impower/sparkdown/src/compiler/syntax";
+import { layoutNames, showingNames } from "@impower/sparkdown/src/compiler/syntax";
 import { picturedCharacters } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
-import { nodeNameSet, structTypeKeyword } from "@impower/sparkdown/src/compiler/syntax";
+import { nodeNameSet } from "@impower/sparkdown/src/compiler/syntax";
 import { luauFileName } from "@impower/sparkdown/src/compiler/syntax";
 import { projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
 import {
@@ -95,8 +95,8 @@ import {
 } from "../annotations/getDeclarationScopes";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";
 import { addPropPlace, getPropValueCompletions } from "./addPropHelp";
-import { getFromValueCompletions, viewWords } from "./fromPropHelp";
-import { getViewPropCompletions } from "./clearPropHelp";
+import { getFromValueCompletions, layoutWords } from "./fromPropHelp";
+import { getLayoutPropCompletions } from "./clearPropHelp";
 import { getSynthFieldCompletions, insideDefineTable } from "./synthFieldHelp";
 import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
 import {
@@ -122,8 +122,8 @@ import {
   alternatorOptionStartAt,
 } from "./alternatorKeywordHelp";
 import { isViewVerb, VIEW_VERBS, ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
-import { viewDirectiveTargetNames } from "@impower/sparkdown/src/compiler/syntax";
-import { VIEW_CONTROL_DESCRIPTIONS } from "./viewControlDescriptions";
+import { layoutDirectiveTargetNames } from "@impower/sparkdown/src/compiler/syntax";
+import { LAYOUT_CONTROL_DESCRIPTIONS } from "./layoutControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
 import {
   STREAM_ENTRY_STATE_DOCS,
@@ -241,7 +241,7 @@ const unclosedOpenerBefore = (
 };
 
 const STRUCTURAL_DEFINE_TYPE: Partial<Record<SparkdownNodeName, string>> = {
-  LuauView: "view",
+  LuauView: "layout",
   LuauScreen: "screen",
   LuauComponent: "component",
 };
@@ -892,7 +892,7 @@ const addBracketControlCompletions = (
     if (completion) {
       completion.documentation = {
         kind: MarkupKind.Markdown,
-        value: VIEW_CONTROL_DESCRIPTIONS[verb],
+        value: LAYOUT_CONTROL_DESCRIPTIONS[verb],
       };
     }
   }
@@ -966,7 +966,7 @@ const addDefineParentCompletions = (
     if (excluded.includes(name) || completions.has(name)) continue;
     completions.set(name, {
       label: name,
-      labelDetails: { description: structTypeKeyword(kind) },
+      labelDetails: { description: kind },
       kind: CompletionItemKind.TypeParameter,
     });
   }
@@ -1065,10 +1065,10 @@ const addShowingNameCompletions = (
   completions: Map<string, CompletionItem>,
   program: SparkProgram | undefined,
 ) => {
-  const views = viewNames(program);
-  const elements = [...showingNames(program)].filter((name) => !views.has(name));
+  const layouts = layoutNames(program);
+  const elements = [...showingNames(program)].filter((name) => !layouts.has(name));
   for (const [names, description] of [
-    [[...views], "layout"],
+    [[...layouts], "layout"],
     [elements, "element"],
   ] as const) {
     for (const name of [...names].sort()) {
@@ -1172,7 +1172,7 @@ const addScreenElementReferenceCompletions = (
 ) => {
   for (const contentType of contentTypes) {
     for (const structs of [
-      program?.context?.["view"],
+      program?.context?.["layout"],
       program?.context?.["screen"],
     ]) {
       for (const v of Object.values(structs ?? {})) {
@@ -1363,7 +1363,7 @@ const addStructPropertyNameContextCompletions = (
   }
 };
 
-const SPARKLE_BODY_TYPES = new Set(["screen", "view", "component"]);
+const SPARKLE_BODY_TYPES = new Set(["screen", "layout", "component"]);
 
 const PLACEMENT_ELEMENTS: ReadonlySet<string> = new Set(["slot", "fill"]);
 
@@ -1443,7 +1443,7 @@ const addSparkleBodyCompletions = (
       }
     }
   };
-  visitUnedited("view", program?.sparkle?.views);
+  visitUnedited("layout", program?.sparkle?.layouts);
   visitUnedited("screen", program?.sparkle?.screens);
   visitUnedited("component", program?.sparkle?.components);
   tags.delete(TEMPLATE_ELEMENT);
@@ -2432,7 +2432,7 @@ const completionsAt = (
   }
   const fromValues = getFromValueCompletions(
     propPlace,
-    () => viewWords(program?.sparkle, leftStack, read, propLineBefore),
+    () => layoutWords(program?.sparkle, leftStack, read, propLineBefore),
     propLineBefore,
     propLineAfter,
     documentCursorOffset,
@@ -2444,7 +2444,7 @@ const completionsAt = (
     }
     return buildCompletions();
   }
-  const viewProps = getViewPropCompletions(
+  const layoutProps = getLayoutPropCompletions(
     leftStack,
     propLineBefore,
     propLineAfter,
@@ -2452,8 +2452,8 @@ const completionsAt = (
     (from, to) => document.range(from, to),
     propPlace,
   );
-  if (viewProps.length > 0) {
-    for (const prop of viewProps) {
+  if (layoutProps.length > 0) {
+    for (const prop of layoutProps) {
       completions.set(prop.label, prop);
     }
     return buildCompletions();
@@ -2766,11 +2766,11 @@ const completionsAt = (
           return buildCompletions();
         }
         if (isViewVerb(control)) {
-          for (const [name, type] of viewDirectiveTargetNames(program, control)) {
+          for (const [name, type] of layoutDirectiveTargetNames(program, control)) {
             if (!completions.has(name)) {
               completions.set(name, {
                 label: name,
-                labelDetails: { description: structTypeKeyword(type) },
+                labelDetails: { description: type },
                 kind: CompletionItemKind.Constructor,
               });
             }

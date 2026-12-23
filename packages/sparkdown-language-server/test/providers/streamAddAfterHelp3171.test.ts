@@ -44,7 +44,7 @@ describe("`#add` in the editor (I-3171)", () => {
   });
 
   test.each([
-    ["an element in a view", "layout phone {\n  strip #|\n}\n"],
+    ["an element in a layout", "layout phone {\n  strip #|\n}\n"],
     ["an element inside a stream template", inStream("template.bubble { dialogue #| { text } }")],
     ["a template inside a cast", "layout main {\n  cast {\n    template.actor #| { portrait { image } }\n  }\n}\n"],
     ["a template outside a stream", "layout main {\n  template.bubble #|\n}\n"],

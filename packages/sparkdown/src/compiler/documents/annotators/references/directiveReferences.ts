@@ -9,7 +9,7 @@ import {
   type DirectiveWord,
   type SourceDirective,
 } from "../../../syntax/directives";
-import { viewDirectiveTargetTypes } from "../../../syntax/styleSyntax";
+import { layoutDirectiveTargetTypes } from "../../../syntax/styleSyntax";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
 import type { Reference } from "../ReferenceAnnotator";
 
@@ -73,13 +73,13 @@ function targetDirectiveReferences(directive: SourceDirective): RefRange[] {
   const references: RefRange[] = [];
   const { kind, target } = directive;
   const control = directive.control?.text;
-  if (kind === "view" && control === ViewVerb.navigate) {
-    if (target) references.push(shownReference(target, [...viewDirectiveTargetTypes(control)], "screen"));
+  if (kind === "layout" && control === ViewVerb.navigate) {
+    if (target) references.push(shownReference(target, [...layoutDirectiveTargetTypes(control)], "screen"));
     if (directive.destination && directiveValueKind(directive.destination.text) === "name") {
-      references.push(shownReference(directive.destination, ["view"], "layout"));
+      references.push(shownReference(directive.destination, ["layout"], "layout"));
     }
-  } else if (kind === "view") {
-    if (target) references.push(shownReference(target, [...viewDirectiveTargetTypes(control ?? "")], "layout"));
+  } else if (kind === "layout") {
+    if (target) references.push(shownReference(target, [...layoutDirectiveTargetTypes(control ?? "")], "layout"));
   } else if (kind === "load") {
     if (target) references.push(loadTargetReference(target.text, target));
   } else if (kind === "cutscene") {

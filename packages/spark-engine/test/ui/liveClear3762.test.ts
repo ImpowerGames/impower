@@ -50,8 +50,8 @@ define character.SAM {
 }
 `;
 
-const story = (views: string, lines: string) => `${HEAD}
-${views}
+const story = (layouts: string, lines: string) => `${HEAD}
+${layouts}
 scene start
 ${`[[open stage_ui]]\n${lines.trim()}`
   .split("\n")
@@ -222,7 +222,7 @@ describe("`#clear={…}` on an element follows a story variable (I-3762)", () =>
 });
 
 describe("elements of one name each follow their own value (I-3762)", () => {
-  const views = (tag: string, body: string) => `layout stage_ui {
+  const layouts = (tag: string, body: string) => `layout stage_ui {
   ${tag}.left #clear={flag} ${body}
   ${tag}.right #clear={other} ${body}
   ${tag}.fixed ${body}
@@ -243,7 +243,7 @@ describe("elements of one name each follow their own value (I-3762)", () => {
     ["Three.", "Four.", ["", "Rain.", "Rain.", ""], ["", "", "Rain.", ""]],
     ["Four.", "Five.", ["", "", "Rain.", ""], ["", "", "Rain.", ""]],
   ])("text at `%s`", async (line, last, at, on) => {
-    const source = story(views("action", "{ text }"), `Rain.\n${LINES}`);
+    const source = story(layouts("action", "{ text }"), `Rain.\n${LINES}`);
     const { play, after } = await everyWay(source, line, last, drawn("action"));
     expect([play, after]).toEqual([{ action: at }, { action: on }]);
   });
@@ -253,7 +253,7 @@ describe("elements of one name each follow their own value (I-3762)", () => {
     ["Three.", "Four.", ["", "sky", "sky", ""], ["", "", "sky", ""]],
     ["Four.", "Five.", ["", "", "sky", ""], ["", "", "sky", ""]],
   ])("a picture at `%s`", async (line, last, at, on) => {
-    const source = story(views("photo", "{ image }"), `[[show photo sky]]\nMIA: One.\n${LINES}`);
+    const source = story(layouts("photo", "{ image }"), `[[show photo sky]]\nMIA: One.\n${LINES}`);
     const { play, after } = await everyWay(source, line, last, drawn("photo"));
     expect([play, after]).toEqual([{ photo: at }, { photo: on }]);
   });
@@ -314,10 +314,10 @@ describe("a value that never changes gives what the written mark gives (I-3762)"
     ["limited to a speaker", LIMITED, LINES, ["dialogue", "action"], [["Two.", "The wind rises."], ["Four.", "Five."]]],
     ["in a text box", MIXED, LINES, ["photo", "speakername", "action", "dialogue"], [["Two.", "The wind rises."], ["Three.", "Four."]]],
     ["beside unmarked ones, across an animation and a break", BESIDE, CARRIED, ["photo", "action", "dialogue"], [["Two.", "Three."], ["Three.", "Four."], ["Five.", "Six."]]],
-  ] as const)("on elements %s", async (_name, views, lines, targets, pairs) => {
+  ] as const)("on elements %s", async (_name, layouts, lines, targets, pairs) => {
     for (const value of ["true", "false"] as const) {
-      const live = story(views(`#clear={flag}`), `flag = ${value}\n${lines}`);
-      const written = story(views(WRITTEN[value]), `flag = ${value}\n${lines}`);
+      const live = story(layouts(`#clear={flag}`), `flag = ${value}\n${lines}`);
+      const written = story(layouts(WRITTEN[value]), `flag = ${value}\n${lines}`);
       const read = drawn(...targets);
       for (const [line, last] of pairs) {
         expect(await everyWay(live, line, last, read)).toEqual(await everyWay(written, line, last, read));
@@ -350,7 +350,7 @@ describe("a picture that was emptied while its value was true (I-3762)", () => {
 });
 
 describe("an element limited to a speaker follows its value (I-3762)", () => {
-  const VIEWS = `layout stage_ui {
+  const LAYOUTS = `layout stage_ui {
   dialogue.left #speaker=MIA #clear={flag} { text }
   dialogue.right #speaker=SAM { text }
   action #clear { text }
@@ -359,7 +359,7 @@ describe("an element limited to a speaker follows its value (I-3762)", () => {
 
   test("a speaker's line stays while the variable is false, and an emptied one does not come back", async () => {
     const source = story(
-      VIEWS,
+      LAYOUTS,
       `flag = false
        MIA: One.
        SAM: Two.
@@ -378,7 +378,7 @@ describe("an element limited to a speaker follows its value (I-3762)", () => {
 });
 
 describe("a stream with `#clear={…}` (I-3762)", () => {
-  const VIEWS = `layout stage_ui {
+  const LAYOUTS = `layout stage_ui {
   stream #clear={flag} {
     template.dialogue { text }
   }
@@ -387,7 +387,7 @@ describe("a stream with `#clear={…}` (I-3762)", () => {
 `;
 
   const source = story(
-    VIEWS,
+    LAYOUTS,
     `flag = false
      MIA: One.
      SAM: Two.
@@ -416,7 +416,7 @@ describe("a stream with `#clear={…}` (I-3762)", () => {
 });
 
 describe("a picture in a cast's template with `#clear={…}` (I-3762)", () => {
-  const VIEWS = `layout stage_ui {
+  const LAYOUTS = `layout stage_ui {
   stage {
     cast {
       template.actor {
@@ -430,7 +430,7 @@ describe("a picture in a cast's template with `#clear={…}` (I-3762)", () => {
 `;
 
   const source = story(
-    VIEWS,
+    LAYOUTS,
     `flag = false
      [[mia@happy]]
      MIA: One.
@@ -473,7 +473,7 @@ describe("the value is read where the element stands (I-3762)", () => {
     MIA: Three.`;
 
   test("inside a component it reads the component's parameter, in play and in the preview", async () => {
-    const views = `component note(brief) {
+    const layouts = `component note(brief) {
   action #clear={brief} { text }
 }
 layout stage_ui {
@@ -481,7 +481,7 @@ layout stage_ui {
   dialogue #clear { text }
 }
 `;
-    const source = story(views, LINES);
+    const source = story(layouts, LINES);
     expect(await everyWay(source, "One.", "The wind rises.", drawn("action"))).toEqual({
       play: { action: [""] },
       after: { action: ["The wind rises."] },
@@ -493,7 +493,7 @@ layout stage_ui {
   });
 
   test("in a screen's own body it follows the variable, in play and in the preview", async () => {
-    const views = `screen desk {
+    const layouts = `screen desk {
   photo #clear={flag} { image }
   action #clear={flag} { text }
   slot
@@ -502,7 +502,7 @@ layout stage_ui in desk {
   dialogue #clear { text }
 }
 `;
-    const source = story(views, `[[show photo sky]]\n${LINES}`);
+    const source = story(layouts, `[[show photo sky]]\n${LINES}`);
     const read = drawn("action", "photo");
     expect(await everyWay(source, "One.", "The wind rises.", read)).toEqual({
       play: { action: [""], photo: [""] },
@@ -515,7 +515,7 @@ layout stage_ui in desk {
   });
 
   test("inside a `for` body each pass reads its own loop variable, in play and in the preview", async () => {
-    const views = `layout stage_ui {
+    const layouts = `layout stage_ui {
   for n in list do
     action #clear={flag == (n == 2)} { text }
     photo #clear={flag == (n == 2)} { image }
@@ -524,7 +524,7 @@ layout stage_ui in desk {
 }
 `;
     const source = story(
-      views,
+      layouts,
       `[[show photo sky]]
        Rain falls.
        MIA: One.
@@ -545,7 +545,7 @@ layout stage_ui in desk {
   });
 
   test("a parameter that is nil leaves an element, a stream and a cast's picture unmarked", async () => {
-    const views = `component note(brief) {
+    const layouts = `component note(brief) {
   action #clear={brief} { text }
   stream #clear={brief} {
     template.dialogue { text }
@@ -560,7 +560,7 @@ layout stage_ui {
   note(flag)
 }
 `;
-    const source = story(views, "flag = nil\nRain falls.\n[[mia@happy]]\nMIA: One.\nThe wind rises.");
+    const source = story(layouts, "flag = nil\nRain falls.\n[[mia@happy]]\nMIA: One.\nThe wind rises.");
     const h = await played(source, "One.");
     expect(drawn("action")(h)).toEqual({ action: ["Rain falls."] });
     await playTo(h, "The wind rises.");
@@ -570,7 +570,7 @@ layout stage_ui {
   });
 
   test("a nil parameter leaves a template's live `#variant` and `#speaker` taking no line, and play goes on", async () => {
-    const views = `component messages(kind, who) {
+    const layouts = `component messages(kind, who) {
   stream {
     template.dialogue.sent #variant={kind} { text }
     template.dialogue.named #speaker={who} { text }
@@ -581,7 +581,7 @@ layout stage_ui {
   messages(other, other)
 }
 `;
-    const h = await played(story(views, "other = nil\nMIA [send]: One.\nSAM: Two."), "Two.");
+    const h = await played(story(layouts, "other = nil\nMIA [send]: One.\nSAM: Two."), "Two.");
     expect(entries(h)).toEqual(["One.", "Two."]);
     const state = h.game.module.ui.state.streams?.["stage_ui/0"] as StreamState;
     expect(state.entries.map(({ template }) => template)).toEqual([2, 2]);
@@ -590,7 +590,7 @@ layout stage_ui {
 });
 
 describe("the lines a stream gathers each keep the value they were reached with (I-3762)", () => {
-  const VIEWS = `layout stage_ui {
+  const LAYOUTS = `layout stage_ui {
   stream #advance=auto {
     template.dialogue { text }
   }
@@ -601,7 +601,7 @@ describe("the lines a stream gathers each keep the value they were reached with 
 
   test("a value set after the run's last line does not reach back into it", async () => {
     const h = await started(
-      story(VIEWS, "flag = false\nRain falls.\nMIA: One.\nMIA: Two.\nMIA: Three. >\nflag = true\nMIA: Four."),
+      story(LAYOUTS, "flag = false\nRain falls.\nMIA: One.\nMIA: Two.\nMIA: Three. >\nflag = true\nMIA: Four."),
     );
     await playTo(h, "One.");
     await follow(h, "Three.");
@@ -610,7 +610,7 @@ describe("the lines a stream gathers each keep the value they were reached with 
   });
 
   test("a button that sets the variable reaches the lines that have not shown", async () => {
-    const h = await started(story(VIEWS, "flag = false\nRain falls.\nMIA: One.\nMIA: Two.\nMIA: Three. >\nMIA: Four."));
+    const h = await started(story(LAYOUTS, "flag = false\nRain falls.\nMIA: One.\nMIA: Two.\nMIA: Three. >\nMIA: Four."));
     await playTo(h, "One.");
     expect(drawn("action")(h)).toEqual({ action: ["Rain falls."] });
     h.emitEvent("click", h.observedElementIds()[0]!);
@@ -621,7 +621,7 @@ describe("the lines a stream gathers each keep the value they were reached with 
 });
 
 describe("a value that is neither true, false nor nil (I-3762)", () => {
-  const views = {
+  const layouts = {
     element: "layout stage_ui {\n  action #clear={flag} { text }\n  dialogue #clear { text }\n}\n",
     stream: "layout stage_ui {\n  stream #clear={flag} { template.dialogue { text } }\n  action #clear { text }\n}\n",
     cast: "layout stage_ui {\n  cast { template.actor { portrait #clear={flag} { image } } }\n  dialogue #clear { text }\n}\n",
@@ -647,7 +647,7 @@ describe("a value that is neither true, false nor nil (I-3762)", () => {
     ["stream", "3", "`3`", ["Rain falls."]],
     ["cast", "3", "`3`", ["mia@happy"]],
   ] as const)("on the %s, `%s` is one warning at the prop and the content stays", async (kind, value, got, content) => {
-    const source = story(views[kind], `flag = ${value}\n${lines[kind]}`);
+    const source = story(layouts[kind], `flag = ${value}\n${lines[kind]}`);
     const rows = source.split("\n");
     const row = rows.findIndex((line) => line.includes("#clear={flag}"));
     const h = await played(source, "Two.");
@@ -670,7 +670,7 @@ describe("a value that is neither true, false nor nil (I-3762)", () => {
   });
 
   test("nil reports nothing", async () => {
-    const h = await played(story(views.element, `flag = nil\n${lines.element}`), "Two.");
+    const h = await played(story(layouts.element, `flag = nil\n${lines.element}`), "Two.");
     expect(notices(h)).toEqual([]);
     expect(kept.element(h)).toEqual(["Rain falls."]);
   });
@@ -691,7 +691,7 @@ describe("a value that is neither true, false nor nil (I-3762)", () => {
 
   test("an expression that raises an error is a run-time error, not a warning, and the content stays", async () => {
     const source = story(
-      views.element.replace("{flag}", "{other and raise()}"),
+      layouts.element.replace("{flag}", "{other and raise()}"),
       "Rain falls.\nMIA: One.\nother = true\nMIA: Two.",
     );
     const h = await played(source, "One.");
@@ -752,7 +752,7 @@ layout stage_ui {
 });
 
 describe("a gathered line reports the value it was reached with (I-3762)", () => {
-  const views = (value: string) => `layout stage_ui {
+  const layouts = (value: string) => `layout stage_ui {
   stream #advance=auto {
     template.dialogue { text }
   }
@@ -764,7 +764,7 @@ describe("a gathered line reports the value it was reached with (I-3762)", () =>
 
   test("a refused value read while the element is hidden warns nobody once a later line shows it", async () => {
     const h = await started(
-      story(views("flag"), "flag = 3\nMIA: One.\nother = true\nflag = true\nMIA: Two."),
+      story(layouts("flag"), "flag = 3\nMIA: One.\nother = true\nflag = true\nMIA: Two."),
     );
     await follow(h, "Two.");
     expect(notices(h)).toEqual([]);
@@ -773,7 +773,7 @@ describe("a gathered line reports the value it was reached with (I-3762)", () =>
   test("a refused value read while the element shows still warns once a later line hides it", async () => {
     const h = await started(
       story(
-        views("flag"),
+        layouts("flag"),
         "other = true\nflag = false\nRain falls.\nflag = 3\nMIA: One.\nother = false\nMIA: Two.",
       ),
     );
@@ -833,8 +833,8 @@ describe("a gathered line reports the value it was reached with (I-3762)", () =>
     ["a table that cannot be written as text", "{other and mute or false}", "a table"],
     ["text with such a table in it", '"so {other and mute}"', "`so {other and mute}`"],
   ])("%s is refused without being written", async (_, value, got) => {
-    const views = RAISES.replace("{not (other and raise())}", value);
-    const h = await started(story(views, "Rain falls.\nMIA: One.\nother = true\nMIA: Two.\nMIA: Three."));
+    const layouts = RAISES.replace("{not (other and raise())}", value);
+    const h = await started(story(layouts, "Rain falls.\nMIA: One.\nother = true\nMIA: Two.\nMIA: Three."));
     await playTo(h, "One.");
     await follow(h, "Three.");
     expect(drawn("action")(h)).toEqual({ action: ["Rain falls."] });
@@ -979,7 +979,7 @@ describe("a `for` loop with nothing to repeat empties nothing (I-3762)", () => {
 });
 
 describe("one element of a `for` loop is filled again (I-3762)", () => {
-  const VIEWS = `layout stage_ui {
+  const LAYOUTS = `layout stage_ui {
   for n in list do
     photo #clear={flag and (n == 2)} { image }
   end
@@ -989,7 +989,7 @@ describe("one element of a `for` loop is filled again (I-3762)", () => {
 
   test("a picture sent to the first element leaves the emptied second one empty", async () => {
     const source = story(
-      VIEWS,
+      LAYOUTS,
       "[[show photo sky]]\nMIA: One.\nMIA: Two.\nflag = false\n[[show photo#0 sea]]\nMIA: Three.\nMIA: Four.",
     );
     const { play } = await everyWay(source, "Three.", "Four.", drawn("photo"));
@@ -998,7 +998,7 @@ describe("one element of a `for` loop is filled again (I-3762)", () => {
 
   test("a picture sent to the emptied element fills it", async () => {
     const source = story(
-      VIEWS,
+      LAYOUTS,
       "[[show photo sky]]\nMIA: One.\nMIA: Two.\nflag = false\n[[show photo#1 sea]]\nMIA: Three.\nMIA: Four.",
     );
     const { play, after } = await everyWay(source, "Three.", "Four.", drawn("photo"));
@@ -1066,7 +1066,7 @@ layout stage_ui {
     expect(after).toEqual(play);
   });
 
-  test("a picture sent to one element of a screen that two views share fills no other", async () => {
+  test("a picture sent to one element of a screen that two layouts share fills no other", async () => {
     const source = story(
       `screen frame {
   for n in { 1, 2 } do
@@ -1131,7 +1131,7 @@ layout extra_ui in frame {
 });
 
 describe("an element of a `for` loop over tables follows its table (I-3762)", () => {
-  const VIEWS = `layout stage_ui {
+  const LAYOUTS = `layout stage_ui {
   for each in cards do
     action #clear={each.brief} { text }
     photo #clear={each.brief} { image }
@@ -1146,27 +1146,27 @@ describe("an element of a `for` loop over tables follows its table (I-3762)", ()
      MIA: One.`;
 
   test("what an element keeps, or has lost, moves with its table when an earlier one leaves", async () => {
-    const source = story(VIEWS, `${FILLED}\ncards = { cards[2], cards[3] }\nMIA: Two.\nMIA: Three.`);
+    const source = story(LAYOUTS, `${FILLED}\ncards = { cards[2], cards[3] }\nMIA: Two.\nMIA: Three.`);
     const { play, after } = await everyWay(source, "Two.", "Three.", drawn("action", "photo"));
     expect(play).toEqual({ action: ["Rain falls.", ""], photo: ["sky", ""] });
     expect(after).toEqual(play);
   });
 
   test("and when the tables change places after a load", async () => {
-    const source = story(VIEWS, `${FILLED}\nMIA: Two.\ncards = { cards[2], cards[1] }\nMIA: Three.`);
+    const source = story(LAYOUTS, `${FILLED}\nMIA: Two.\ncards = { cards[2], cards[1] }\nMIA: Three.`);
     const { play, after } = await everyWay(source, "Two.", "Three.", drawn("action", "photo"));
     expect(play).toEqual({ action: ["", "Rain falls.", ""], photo: ["", "sky", ""] });
     expect(after).toEqual({ action: ["Rain falls.", ""], photo: ["sky", ""] });
   });
 
   test("a table that joins later shows what the others kept, even where an emptied one stood", async () => {
-    const source = story(VIEWS, `${FILLED}\ncards = { cards[2], { brief = false } }\nMIA: Two.\nMIA: Three.`);
+    const source = story(LAYOUTS, `${FILLED}\ncards = { cards[2], { brief = false } }\nMIA: Two.\nMIA: Three.`);
     const { play } = await everyWay(source, "Two.", "Three.", drawn("action", "photo"));
     expect(play).toEqual({ action: ["Rain falls.", "Rain falls."], photo: ["sky", "sky"] });
   });
 
   test("a restart numbers the tables from the start again", async () => {
-    const h = await played(story(VIEWS, FILLED), "One.");
+    const h = await played(story(LAYOUTS, FILLED), "One.");
     const first = h.game.module.ui.state.loopItems;
     expect(first?.next).toBe(4);
     h.game.reset();
@@ -1180,7 +1180,7 @@ describe("an element of a `for` loop over tables follows its table (I-3762)", ()
 
   test("tables written in the loop itself keep their places", async () => {
     const source = story(
-      VIEWS.replace("in cards do", "in { { brief = flag }, { brief = false } } do"),
+      LAYOUTS.replace("in cards do", "in { { brief = flag }, { brief = false } } do"),
       "[[show photo sky]]\nRain falls.\nMIA: One.\nflag = false\nMIA: Two.\nMIA: Three.",
     );
     const { play, after } = await everyWay(source, "Two.", "Three.", drawn("action", "photo"));

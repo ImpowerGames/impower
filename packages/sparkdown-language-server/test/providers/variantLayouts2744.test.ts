@@ -36,7 +36,7 @@ const PHONE = `layout phone {
 const warningsIn = (script: string) => {
   const program = compileProject(script);
   return (program.diagnostics?.[URI] ?? [])
-    .filter((d) => d.code === "variant-views")
+    .filter((d) => d.code === "variant-layouts")
     .map((d) => {
       const { start, end } = d.range;
       const line = script.split("\n")[start.line]!;
@@ -68,8 +68,8 @@ const hoverAt = async (text: string, needle: string) => {
     : null;
 };
 
-describe("two views that limit one kind to one variant (I-2744)", { timeout: 60000 }, () => {
-  it("warns on each of the author's props, naming both views", () => {
+describe("two layouts that limit one kind to one variant (I-2744)", { timeout: 60000 }, () => {
+  it("warns on each of the author's props, naming both layouts", () => {
     const message =
       "`left` dialogue lines could open `exchange` or `duel`. Limit only one layout's elements to a variant.";
     expect(warningsIn(`${DUEL}${SCENE}`)).toEqual([
@@ -81,7 +81,7 @@ describe("two views that limit one kind to one variant (I-2744)", { timeout: 600
     ]);
   });
 
-  it("warns in a component that two views use, where the element is written", () => {
+  it("warns in a component that two layouts use, where the element is written", () => {
     expect(
       warningsIn(`component incoming {
   dialogue #variant=receive { text }
@@ -104,7 +104,7 @@ ${SCENE}`),
     ]);
   });
 
-  it("warns in a screen's body when two of its views would share the element", () => {
+  it("warns in a screen's body when two of its layouts would share the element", () => {
     expect(
       warningsIn(`screen inbox {
   dialogue #variant=receive { text }
@@ -147,7 +147,7 @@ ${SCENE}`),
     ).toEqual([]);
   });
 
-  it("warns where the element is written when a component's slot places it in two views", () => {
+  it("warns where the element is written when a component's slot places it in two layouts", () => {
     expect(
       warningsIn(`component frame {
   box { slot }
@@ -192,7 +192,7 @@ ${SCENE}`),
     ).toEqual([]);
   });
 
-  it("does not warn for a component only one view uses", () => {
+  it("does not warn for a component only one layout uses", () => {
     expect(
       warningsIn(`component incoming {
   dialogue #variant=receive { text }
@@ -205,7 +205,7 @@ ${SCENE}`),
     ).toEqual([]);
   });
 
-  it("does not warn for variants no other view limits", () => {
+  it("does not warn for variants no other layout limits", () => {
     expect(warningsIn(`${PHONE}${SCENE}`)).toEqual([]);
   });
 
@@ -221,7 +221,7 @@ ${SCENE}`),
     ).toEqual([]);
   });
 
-  it("does not warn for two views that limit only their names to the same variant", () => {
+  it("does not warn for two layouts that limit only their names to the same variant", () => {
     expect(
       warningsIn(`layout names {
   speakername #variant=left { text }
@@ -231,8 +231,8 @@ ${SCENE}`),
   });
 });
 
-describe("hover on #variant= in a view (I-2744)", { timeout: 60000 }, () => {
-  it("says which lines the element takes and that its view opens for them", async () => {
+describe("hover on #variant= in a layout (I-2744)", { timeout: 60000 }, () => {
+  it("says which lines the element takes and that its layout opens for them", async () => {
     const hover = await hoverAt(`${PHONE}${SCENE}`, "#variant=receive");
     expect(hover?.marked).toBe("#variant=receive");
     expect(hover?.value).toContain("limits this template to lines labelled `receive`");
@@ -255,7 +255,7 @@ ${SCENE}`,
     expect(hover?.value).toContain("`phone` opens by itself for a `receive` line written to `bubble` or `dialogue`");
   });
 
-  it("does not claim a view opens when only its names are limited", async () => {
+  it("does not claim a layout opens when only its names are limited", async () => {
     const hover = await hoverAt(
       `layout names {
   speakername #variant=left { text }

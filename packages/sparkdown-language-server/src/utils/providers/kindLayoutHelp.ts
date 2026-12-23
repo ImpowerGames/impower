@@ -18,21 +18,21 @@ const BUILT_IN_KINDS: ReadonlyMap<string, string> = new Map([
   ["choices", "A menu"],
 ]);
 
-const MENU_VIEW = "choices";
+const MENU_LAYOUT = "choices";
 
 const namedAfterKind = (program: SparkProgram | undefined, name: string): boolean => {
   if (BUILT_IN_KINDS.has(name)) {
     return true;
   }
-  const view = program?.sparkle?.views?.[name];
-  if (!program || !view || name === "main") {
+  const layout = program?.sparkle?.layouts?.[name];
+  if (!program || !layout || name === "main") {
     return false;
   }
   return holdsElement(program.sparkle, name, new Set([name]));
 };
 
-export const kindViewDocumentation = (name: string): string => {
-  if (name === MENU_VIEW) {
+export const kindLayoutDocumentation = (name: string): string => {
+  if (name === MENU_LAYOUT) {
     return [
       "`choices` opens by itself when a menu comes up and no open layout holds its option buttons, the elements named `choice`. The line that asks the question stays in its own layout.",
       "It closes when an option is picked. `[[open choices]]` keeps it open until `[[close choices]]`.",
@@ -47,7 +47,7 @@ export const kindViewDocumentation = (name: string): string => {
   ].join("\n\n");
 };
 
-export const getKindViewHover = (
+export const getKindLayoutHover = (
   document: SparkdownDocument,
   tree: Tree,
   position: Position,
@@ -64,7 +64,7 @@ export const getKindViewHover = (
     return null;
   }
   return {
-    contents: { kind: MarkupKind.Markdown, value: kindViewDocumentation(text) },
+    contents: { kind: MarkupKind.Markdown, value: kindLayoutDocumentation(text) },
     range: document.range(name.from, name.to),
   };
 };

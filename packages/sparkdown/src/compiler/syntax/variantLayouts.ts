@@ -1,12 +1,12 @@
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ElementNode, PropValue } from "../types/sparkleTypes";
-import { controlFlowBodies, foldViewTree, walkViewTree, type ViewTreeBranch, type ViewTreeElement } from "./viewTree";
-import { chooseTemplate, elementNames, type TemplateLabelOf } from "./viewStreams";
-import { isTemplated } from "./viewTree";
+import { controlFlowBodies, foldLayoutTree, walkLayoutTree, type LayoutTreeBranch, type LayoutTreeElement } from "./layoutTree";
+import { chooseTemplate, elementNames, type TemplateLabelOf } from "./layoutStreams";
+import { isTemplated } from "./layoutTree";
 
 export type Sparkle = SparkProgram["sparkle"];
 
-const OWN_VIEWS: ReadonlySet<string> = new Set(["main", "textstream"]);
+const OWN_LAYOUTS: ReadonlySet<string> = new Set(["main", "textstream"]);
 
 export interface LineLabels {
   variant?: string;
@@ -39,7 +39,7 @@ export interface ShowsLineOptions {
 }
 
 export function showsLine(
-  element: ViewTreeElement,
+  element: LayoutTreeElement,
   kind: string,
   line: LineLabels,
   { boundShows = false, anySpeaker = false, labelOf }: ShowsLineOptions = {},
@@ -64,22 +64,22 @@ export function showsLine(
   return shows("variant") && (anySpeaker || shows("speaker"));
 }
 
-const namedExactly = (element: ViewTreeElement, kind: string): boolean =>
+const namedExactly = (element: LayoutTreeElement, kind: string): boolean =>
   !element.template && element.node.tag === kind && (element.node.classes ?? []).length === 0;
 
 function exactReceivers(
   sparkle: Sparkle | undefined,
-  viewName: string,
+  layoutName: string,
   kind: string,
   line: LineLabels,
   options: ShowsLineOptions,
-  branch?: ViewTreeBranch,
+  branch?: LayoutTreeBranch,
 ): () => boolean {
   let found: boolean | undefined;
   return () =>
-    (found ??= foldViewTree(
+    (found ??= foldLayoutTree(
       sparkle,
-      viewName,
+      layoutName,
       (other) => namedExactly(other, kind) && showsLine(other, kind, line, { ...options, boundShows: true }),
       "some",
       branch,
@@ -88,17 +88,17 @@ function exactReceivers(
 
 function receivesLine(
   sparkle: Sparkle | undefined,
-  viewName: string,
+  layoutName: string,
   kind: string,
   line: LineLabels,
   options: ShowsLineOptions,
-  branch?: ViewTreeBranch,
-  also: (element: ViewTreeElement) => boolean = () => true,
+  branch?: LayoutTreeBranch,
+  also: (element: LayoutTreeElement) => boolean = () => true,
 ): boolean {
-  const exact = exactReceivers(sparkle, viewName, kind, line, options, branch);
-  return foldViewTree(
+  const exact = exactReceivers(sparkle, layoutName, kind, line, options, branch);
+  return foldLayoutTree(
     sparkle,
-    viewName,
+    layoutName,
     (element) =>
       showsLine(element, kind, line, options) &&
       also(element) &&
@@ -110,25 +110,25 @@ function receivesLine(
 
 export const holdsLine = (
   sparkle: Sparkle | undefined,
-  viewName: string,
+  layoutName: string,
   kind: string,
   line: LineLabels,
-  branch?: ViewTreeBranch,
+  branch?: LayoutTreeBranch,
   labelOf?: TemplateLabelOf,
-): boolean => receivesLine(sparkle, viewName, kind, line, labelOf ? { labelOf } : {}, branch);
+): boolean => receivesLine(sparkle, layoutName, kind, line, labelOf ? { labelOf } : {}, branch);
 
 export const claimsVariantLine = (
   sparkle: Sparkle | undefined,
-  viewName: string,
+  layoutName: string,
   kind: string,
   line: LineLabels,
-  branch?: ViewTreeBranch,
+  branch?: LayoutTreeBranch,
   labelOf?: TemplateLabelOf,
 ): boolean =>
   line.variant !== undefined &&
   receivesLine(
     sparkle,
-    viewName,
+    layoutName,
     kind,
     line,
     labelOf ? { labelOf } : {},
@@ -138,23 +138,23 @@ export const claimsVariantLine = (
 
 export const holdsElement = (
   sparkle: Sparkle | undefined,
-  viewName: string,
+  layoutName: string,
   names: ReadonlySet<string>,
   outsideCasts = false,
 ): boolean =>
-  foldViewTree(
+  foldLayoutTree(
     sparkle,
-    viewName,
+    layoutName,
     (element) =>
       (!outsideCasts || !element.cast) &&
       elementNames(element.node).some((name) => names.has(name)),
     "some",
   );
 
-const variantCarrier = (element: ViewTreeElement): ElementNode =>
+const variantCarrier = (element: LayoutTreeElement): ElementNode =>
   element.template ? element.template.choice : element.node;
 
-const claimsLine = (element: ViewTreeElement, kind: string, variant: string): boolean =>
+const claimsLine = (element: LayoutTreeElement, kind: string, variant: string): boolean =>
   elementVariant(variantCarrier(element)) === variant && showsLine(element, kind, { variant }, { anySpeaker: true });
 
 export interface VariantLimit {
@@ -179,9 +179,9 @@ const NOT_LINE_KINDS: ReadonlySet<string> = new Set([
 
 const limitsBySparkle = new WeakMap<object, Map<string, VariantLimit[]>>();
 
-export function viewVariantLimits(sparkle: Sparkle | undefined, viewName: string): VariantLimit[] {
-  const view = sparkle?.views?.[viewName];
-  if (!sparkle || !view || OWN_VIEWS.has(viewName)) {
+export function layoutVariantLimits(sparkle: Sparkle | undefined, layoutName: string): VariantLimit[] {
+  const layout = sparkle?.layouts?.[layoutName];
+  if (!sparkle || !layout || OWN_LAYOUTS.has(layoutName)) {
     return [];
   }
   let cached = limitsBySparkle.get(sparkle);
@@ -189,7 +189,7 @@ export function viewVariantLimits(sparkle: Sparkle | undefined, viewName: string
     cached = new Map();
     limitsBySparkle.set(sparkle, cached);
   }
-  const known = cached.get(viewName);
+  const known = cached.get(layoutName);
   if (known) {
     return known;
   }
@@ -199,13 +199,13 @@ export function viewVariantLimits(sparkle: Sparkle | undefined, viewName: string
     const key = variantClaimKey(kind, variant);
     let exact = exactFor.get(key);
     if (!exact) {
-      exact = exactReceivers(sparkle, viewName, kind, { variant }, claimOptions);
+      exact = exactReceivers(sparkle, layoutName, kind, { variant }, claimOptions);
       exactFor.set(key, exact);
     }
     return exact;
   };
   const found: VariantLimit[] = [];
-  walkViewTree(sparkle, viewName, (element) => {
+  walkLayoutTree(sparkle, layoutName, (element) => {
     const node = variantCarrier(element);
     const variant = elementVariant(node);
     if (!variant) {
@@ -227,14 +227,14 @@ export function viewVariantLimits(sparkle: Sparkle | undefined, viewName: string
     const key = variantClaimKey(kind, variant);
     let held = claimed.get(key);
     if (held === undefined) {
-      held = receivesLine(sparkle, viewName, kind, { variant }, claimOptions, undefined, (element) =>
+      held = receivesLine(sparkle, layoutName, kind, { variant }, claimOptions, undefined, (element) =>
         claimsLine(element, kind, variant),
       );
       claimed.set(key, held);
     }
     return held;
   });
-  cached.set(viewName, limits);
+  cached.set(layoutName, limits);
   return limits;
 }
 
@@ -270,24 +270,24 @@ export function unmatchedSpeakers(
   return found;
 }
 
-export function variantViewKinds(
+export function variantLayoutKinds(
   sparkle: Sparkle | undefined,
-  view: string,
+  layout: string,
   variant: string,
 ): string[] {
-  const kinds = viewVariantLimits(sparkle, view)
+  const kinds = layoutVariantLimits(sparkle, layout)
     .filter((limit) => limit.variant === variant)
     .map((limit) => limit.kind);
-  return [...new Set(kinds)].filter((kind) => variantViews(sparkle, kind, variant)[0] === view);
+  return [...new Set(kinds)].filter((kind) => variantLayouts(sparkle, kind, variant)[0] === layout);
 }
 
-export function variantViews(
+export function variantLayouts(
   sparkle: Sparkle | undefined,
   kind: string,
   variant: string,
 ): string[] {
-  return Object.keys(sparkle?.views ?? {}).filter((view) =>
-    viewVariantLimits(sparkle, view).some(
+  return Object.keys(sparkle?.layouts ?? {}).filter((layout) =>
+    layoutVariantLimits(sparkle, layout).some(
       (limit) => limit.variant === variant && limit.kind === kind,
     ),
   );

@@ -42,15 +42,15 @@ describe("a piece of interface is declared with `layout` alone (I-3855, I-3860)"
   test.each(FORMS)("%s written with `layout` declares it, and written with `view` declares nothing", (_label, declaration, parts) => {
     const template = STORY.replace("DECLARATION", () => declaration);
     const layout = compile({ [MAIN_URI]: written(template, "layout") });
-    expect(layout.sparkle.views.hud).toMatchObject({ name: "hud", ...parts });
-    expect(layout.context.view.hud).toBeDefined();
+    expect(layout.sparkle.layouts.hud).toMatchObject({ name: "hud", ...parts });
+    expect(layout.context.layout.hud).toBeDefined();
     expect(Object.values<any[]>(layout.uiSpans).flat().length).toBeGreaterThan(2);
     expect(reported({ [MAIN_URI]: written(template, "layout") })).toEqual([]);
 
     const view = compile({ [MAIN_URI]: written(template, "view") });
-    expect(Object.keys(view.sparkle.views)).toContain("base");
-    expect(Object.keys(view.sparkle.views)).not.toContain("hud");
-    expect(view.context.view.hud).toBeUndefined();
+    expect(Object.keys(view.sparkle.layouts)).toContain("base");
+    expect(Object.keys(view.sparkle.layouts)).not.toContain("hud");
+    expect(view.context.layout.hud).toBeUndefined();
   });
 
   test("`view` is no kind of define", () => {
@@ -66,16 +66,16 @@ describe("a piece of interface is declared with `layout` alone (I-3855, I-3860)"
 
 const lines = (...text: string[]) => [...text, ""].join("\n");
 
-describe("a compiled program names a piece of interface a view (I-3771)", () => {
+describe("a compiled program names a piece of interface a layout (I-3861)", () => {
   const HUD = ["layout hud {", '  text "Hi"', "}", ""];
 
-  test("the program lists views, and has no layouts", () => {
+  test("the program lists layouts, and has no views", () => {
     const program = compile({ [MAIN_URI]: lines(...HUD, "scene start", "  Hello.", "end") });
-    expect(program.views.hud).toMatchObject({ $type: "view", $name: "hud" });
-    expect(program.context.view.hud).toMatchObject({ $type: "view", $name: "hud" });
-    expect(program.sparkle.views.hud).toMatchObject({ kind: "view", name: "hud" });
+    expect(program.layouts.hud).toMatchObject({ $type: "layout", $name: "hud" });
+    expect(program.context.layout.hud).toMatchObject({ $type: "layout", $name: "hud" });
+    expect(program.sparkle.layouts.hud).toMatchObject({ kind: "layout", name: "hud" });
     for (const names of [program, program.sparkle, program.context]) {
-      expect(Object.keys(names).filter((name) => /layout/i.test(name))).toEqual([]);
+      expect(Object.keys(names).filter((name) => /view/i.test(name))).toEqual([]);
     }
   });
 
@@ -84,11 +84,11 @@ describe("a compiled program names a piece of interface a view (I-3771)", () => 
     ["[[close hud]]", { control: "close", target: "hud" }],
     ["[[clear hud]]", { control: "clear", target: "hud" }],
     ["[[navigate menu to hud]]", { control: "navigate", target: "menu" }],
-  ])("%s compiles to a directive of the kind view", (written, parts) => {
+  ])("%s compiles to a directive of the kind layout", (written, parts) => {
     const program = compile({
       [MAIN_URI]: lines("screen menu {", "  slot", "}", "", ...HUD, "scene start", `  ${written}`, "  Hello.", "end"),
     });
-    expect(program.chunks.table.directives).toMatchObject([{ kind: "view", ...parts }]);
+    expect(program.chunks.table.directives).toMatchObject([{ kind: "layout", ...parts }]);
   });
 
   test.each([
@@ -98,11 +98,11 @@ describe("a compiled program names a piece of interface a view (I-3771)", () => 
     expect(reported({ [MAIN_URI]: lines(...source) })).toEqual([]);
   });
 
-  test("a type annotation may name `view`, as it may name `screen` and `component`, and `layout` is no type", () => {
+  test("a type annotation may name `layout`, as it may name `screen` and `component`, and `view` is no type", () => {
     const types = (type: string) =>
       messages(lines(...HUD, `function f(target: ${type})`, "  return target", "end", "", "scene start", "  {f(1)}", "end"));
-    expect(["view", "screen", "component"].flatMap(types)).toEqual([]);
-    expect(types("layout")).toEqual(["Unknown type 'layout'"]);
+    expect(["layout", "screen", "component"].flatMap(types)).toEqual([]);
+    expect(types("view")).toEqual(["Unknown type 'view'"]);
   });
 });
 

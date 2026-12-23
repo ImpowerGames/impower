@@ -15,7 +15,7 @@ import {
 import { getTimeValue } from "../../src/game/core/utils/getTimeValue";
 import { compareEngines } from "@impower/sparkdown/test/compiler/scopeEquality";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { viewStreams } from "@impower/sparkdown/src/compiler/syntax";
+import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { beforeAll, describe, expect, test } from "vitest";
 import { MAIN_URI, compileUI, createHarness } from "../ui/harness/uiTestHarness";
 import { choicesOf } from "@impower/sparkdown/test/vmReads";
@@ -345,10 +345,10 @@ function expected(bracket: Bracket, content: string, chunk: Chunk, parsed: reado
     if (navigate) {
       if (target) link("screen", target);
       const destination = chunk.assets[0];
-      if (destination && isName(destination)) link("view", destination);
+      if (destination && isName(destination)) link("layout", destination);
       reading.incompleteNavigate = !destination;
     } else if (chunk.tag === "layout") {
-      if (target) link("view", target);
+      if (target) link("layout", target);
       imageNames();
     } else if (chunk.tag === "load") {
       if (target) link("load", target);
@@ -443,8 +443,8 @@ function expected(bracket: Bracket, content: string, chunk: Chunk, parsed: reado
     reading.clearWarning =
       !chunk.target ||
       (chunk.target !== "textstream" &&
-        Boolean(sparkle?.views?.[chunk.target]) &&
-        viewStreams(sparkle, chunk.target).length === 0);
+        Boolean(sparkle?.layouts?.[chunk.target]) &&
+        layoutStreams(sparkle, chunk.target).length === 0);
   }
   if (chunk.tag === "cutscene") {
     const strayName = parsed.some((clause) =>
@@ -847,7 +847,7 @@ function gameColouring(directive: SourceDirective): string[] {
   const colour = (role: string, word: { from: number; text: string }) => words.push([word.from, `${role} ${word.text}`]);
   if (directive.control) colour("control", directive.control);
   if (directive.target) colour("target", directive.target);
-  if (directive.kind === "view" && directive.control?.text === "navigate") {
+  if (directive.kind === "layout" && directive.control?.text === "navigate") {
     const to = directive.words[directive.target ? 2 : 1];
     if (to?.text === "to") colour("clause", to);
   }

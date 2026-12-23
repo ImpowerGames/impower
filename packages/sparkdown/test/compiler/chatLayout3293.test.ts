@@ -41,15 +41,15 @@ const childNames = (node: any): string[] =>
     child?.kind === "element" ? [[child.tag, ...(child.classes ?? [])].join("."), ...childNames(child)] : [],
   );
 
-describe("the built-in chat view (I-3293)", () => {
+describe("the built-in chat layout (I-3293)", () => {
   test("a story that opens `chat` compiles with no diagnostics", () => {
     const { found } = compiled(STORY);
     expect(found).toEqual([]);
   });
 
-  test("`chat` is a built-in view holding the thread, its templates and the reply strip", () => {
+  test("`chat` is a built-in layout holding the thread, its templates and the reply strip", () => {
     const { program } = compiled(STORY);
-    const names = childNames(program.sparkle?.views?.chat);
+    const names = childNames(program.sparkle?.layouts?.chat);
     expect(names).toEqual(
       expect.arrayContaining([
         "chatwindow",

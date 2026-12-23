@@ -20,17 +20,17 @@ export interface TemplateCaller {
   stack: readonly string[];
 }
 
-export type ViewTreeStep =
+export type LayoutTreeStep =
   | { kind: "branch"; node: IfNode | MatchNode; branch: number }
   | { kind: "loop"; node: ForNode; empty: boolean }
   | { kind: "call"; node: ElementNode; component: ComponentNode }
   | { kind: "slot" };
 
-export type ViewTreePath = readonly ViewTreeStep[];
+export type LayoutTreePath = readonly LayoutTreeStep[];
 
 type Sparkle = SparkProgram["sparkle"];
 
-export interface ViewTreeTemplate {
+export interface LayoutTreeTemplate {
   owner: StreamNode;
   index: number;
   choice: ElementNode;
@@ -38,18 +38,18 @@ export interface ViewTreeTemplate {
   slots: TemplateCaller | undefined;
 }
 
-export interface ViewTreeElement {
+export interface LayoutTreeElement {
   node: ElementNode;
   screen: boolean;
   cast: boolean;
-  path: ViewTreePath;
-  template?: ViewTreeTemplate;
+  path: LayoutTreePath;
+  template?: LayoutTreeTemplate;
   slots?: TemplateCaller;
 }
 
-export type ViewTreeRegions = "some" | "every";
+export type LayoutTreeRegions = "some" | "every";
 
-export type ViewTreeBranch = (node: IfNode | MatchNode | ForNode) => number | undefined;
+export type LayoutTreeBranch = (node: IfNode | MatchNode | ForNode) => number | undefined;
 
 interface Caller {
   fills: ReadonlyMap<string, BodyNode[]>;
@@ -60,13 +60,13 @@ interface Caller {
 interface Where {
   screen: boolean;
   cast: boolean;
-  template: ViewTreeTemplate | undefined;
+  template: LayoutTreeTemplate | undefined;
   slots: Caller | undefined;
   stack: readonly string[];
-  path: ViewTreePath;
+  path: LayoutTreePath;
 }
 
-const enter = (where: Where, step: ViewTreeStep): Where => ({ ...where, path: [...where.path, step] });
+const enter = (where: Where, step: LayoutTreeStep): Where => ({ ...where, path: [...where.path, step] });
 
 const enterBody = (where: Where, node: IfNode | MatchNode | ForNode, index: number, last: number): Where =>
   enter(
@@ -103,15 +103,15 @@ export function fillsOf(call: ElementNode): Map<string, BodyNode[]> {
   return fills;
 }
 
-export function foldViewTree(
+export function foldLayoutTree(
   sparkle: Sparkle | undefined,
-  viewName: string,
-  test: (element: ViewTreeElement) => boolean,
-  regions: ViewTreeRegions,
-  branch?: ViewTreeBranch,
+  layoutName: string,
+  test: (element: LayoutTreeElement) => boolean,
+  regions: LayoutTreeRegions,
+  branch?: LayoutTreeBranch,
 ): boolean {
-  const view = sparkle?.views?.[viewName];
-  if (!sparkle || !view) {
+  const layout = sparkle?.layouts?.[layoutName];
+  if (!sparkle || !layout) {
     return false;
   }
   const components = sparkle.components ?? {};
@@ -197,21 +197,21 @@ export function foldViewTree(
     stack: [],
     path: [],
   });
-  if (list(view.children, top(false))) {
+  if (list(layout.children, top(false))) {
     return true;
   }
-  const screen = view.screen ? sparkle.screens?.[view.screen] : undefined;
+  const screen = layout.screen ? sparkle.screens?.[layout.screen] : undefined;
   return list(screen?.children, top(true));
 }
 
-export function walkViewTree(
+export function walkLayoutTree(
   sparkle: Sparkle | undefined,
-  viewName: string,
-  visit: (element: ViewTreeElement) => void,
+  layoutName: string,
+  visit: (element: LayoutTreeElement) => void,
 ): void {
-  foldViewTree(
+  foldLayoutTree(
     sparkle,
-    viewName,
+    layoutName,
     (element) => {
       visit(element);
       return false;

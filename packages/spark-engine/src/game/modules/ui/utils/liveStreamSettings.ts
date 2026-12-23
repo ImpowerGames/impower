@@ -5,7 +5,7 @@ import {
   refusedStreamProp,
   streamPropOf,
   streamSettingOf,
-  viewStreams,
+  layoutStreams,
   writtenStreamProp,
   type StreamSettings,
 } from "@impower/sparkdown/src/compiler/syntax";
@@ -143,7 +143,7 @@ export class LiveStreamSettings {
       if (event.control !== ViewVerb.clear || event.carry || !layouts.includes(event.name)) {
         continue;
       }
-      const nodes = viewStreams(game.program?.sparkle, event.name);
+      const nodes = layoutStreams(game.program?.sparkle, event.name);
       if (nodes.some((node) => liveStreamProps(node).includes("carry"))) {
         event.carry = scopes.apart(() =>
           nodes.map((node, index) => {

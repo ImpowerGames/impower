@@ -16,14 +16,14 @@ end
 const program = compileProject(PROJECT);
 
 const KEYWORDS = [
-  ["view", "layout"],
-  ["component", "component"],
+  "layout",
+  "component",
 ];
 
-describe("completion in a compiled project's view and component bodies", () => {
+describe("completion in a compiled project's layout and component bodies", () => {
   test.each(KEYWORDS)(
     "a %s body offers elements and components at the root and inside blocks",
-    (_kind, keyword) => {
+    (keyword) => {
       for (const body of [
         `${keyword} hud {\n  @0\n}\n`,
         `${keyword} hud {\n  te@0\n}\n`,
@@ -40,7 +40,7 @@ describe("completion in a compiled project's view and component bodies", () => {
     },
   );
 
-  test.each(KEYWORDS)("a %s body offers no slot", (_kind, keyword) => {
+  test.each(KEYWORDS)("a %s body offers no slot", (keyword) => {
     const labels = labelsAt(`${PROJECT}\n${keyword} hud {\n  sl@0\n}\n`, {
       program,
     });
