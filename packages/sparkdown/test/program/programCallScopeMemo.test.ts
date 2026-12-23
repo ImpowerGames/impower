@@ -5,7 +5,7 @@ import { resolveCallableBinding, scopeDeclaredLocals } from "../../src/compiler/
 import { readsHold, recordLowering } from "../../src/compiler/lower/memo/recordingContext";
 import type { StatementShape } from "../../src/compiler/lower/memo/statementShape";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
-import { describeRoot, MAIN_URI, programCompiler, programSession, storyBeats } from "./programHarness";
+import { describeRoot, errorsOf, MAIN_URI, programCompiler, programSession, storyBeats, warningsOf } from "./programHarness";
 
 const quietly = <T>(run: () => T): T => {
   const { warn, error, log } = console;
@@ -100,6 +100,60 @@ describe("a call whose scope decides between a block's local and a variadic func
     expect(callReads(s.compiler)).toBe(before);
     sameAsCold(s);
     expect(shown(s)).toEqual([`Got ${result}.`]);
+  });
+});
+
+const assigning = (target: string) =>
+  [
+    "function run()",
+    "  local kind",
+    `  ${target} = function(n)`,
+    ...PADDING,
+    '    if n == 0 then return "replacement" end',
+    "    return type(n - 1)",
+    "  end",
+    `  return ${target}(1)`,
+    "end",
+    "scene start",
+    "  Got {run()}.",
+    "end",
+    "",
+  ].join("\n");
+
+describe("a call inside a function assigned to a name", () => {
+  it.each([
+    ["the name it calls", "kind", "type", "replacement"],
+    ["another name", "type", "kind", "number"],
+  ])("compiles as a cold compile does when an edit assigns the function to %s", (_, from, to, result) => {
+    const s = programSession(assigning(from));
+    s.edit(`  ${from} = function`, `  ${to} = function`);
+    sameAsCold(s);
+    s.edit(`return ${from}(1)`, `return ${to}(1)`);
+    sameAsCold(s);
+    expect(shown(s)).toEqual([`Got ${result}.`]);
+  });
+});
+
+describe("a function written after an assignment that has no value yet", () => {
+  it.each([
+    ["one target", "type"],
+    ["several targets", "kind, type"],
+  ])("still finds the builtin of the assigned name, with %s", (_, targets) => {
+    const text = [
+      "function run()",
+      "  local kind",
+      `  ${targets} =`,
+      "  local read = function() return type(5) end",
+      "  return read()",
+      "end",
+      "scene start",
+      "  Got {run()}.",
+      "end",
+      "",
+    ].join("\n");
+    const { program } = programCompiler({ [MAIN_URI]: text }).compile();
+    expect(errorsOf(program).map(([line]) => line)).toEqual([3]);
+    expect(warningsOf(program).filter(([, message]) => message.includes("Cannot find variable"))).toEqual([]);
   });
 });
 

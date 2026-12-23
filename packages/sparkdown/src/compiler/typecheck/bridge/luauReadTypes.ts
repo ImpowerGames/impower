@@ -40,6 +40,7 @@ export interface LuauAstUnit {
   header?: TreeNodeRef;
   lines?: number[];
   key?: string;
+  tokenRanges?: Location[];
 }
 
 export interface ReadOptions {

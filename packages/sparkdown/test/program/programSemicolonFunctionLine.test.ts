@@ -1,7 +1,23 @@
 import { describe, expect, it } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
-import { posAt } from "./incrementalOracleHarness";
-import { programCompiler } from "./programHarness";
+import { ChunkStore } from "../../src/program/ChunkStore";
+import {
+  CONFIG,
+  coldSurface,
+  divergence,
+  posAt,
+  surface,
+  update,
+} from "./incrementalOracleHarness";
+import {
+  MAIN_URI,
+  compileScript,
+  describeRoot,
+  errorsOf,
+  programCompiler,
+  recordedScript,
+  storyBeats,
+} from "./programHarness";
 
 const MAIN = "file://proj/main.sd";
 const A = "file://proj/scripts/a.sd";
@@ -59,6 +75,47 @@ const afterInsert = (files: Record<string, string>, uri: string, before: string,
   };
 };
 
+const builtWith = (verifyBuilds: boolean, text: string) => {
+  const verified = ChunkStore.verifyBuilds;
+  ChunkStore.verifyBuilds = verifyBuilds;
+  try {
+    return quiet(() => compileScript(text).program);
+  } finally {
+    ChunkStore.verifyBuilds = verified;
+  }
+};
+
+const inScene = (...body: string[]) =>
+  lines("scene start", ...body.map((line) => `  ${line}`), "end");
+
+describe("a function written after a statement on a scene's line", () => {
+  it.for([
+    ["on the line below", ["& local a = 1", "& local function g() return 2 end"]],
+    ["after a semicolon", ["& local a = 1; local function g() return 2 end"]],
+    ["after a space", ["& local a = 1 local function g() return 2 end"]],
+  ] as const)("runs a local function %s, with build checks on and off", ([, body], context) => {
+    const text = inScene(...body, "Value {g()} and {a}.");
+    const checked = builtWith(true, text);
+    const unchecked = builtWith(false, text);
+    expect(errorsOf(checked)).toEqual([]);
+    expect(errorsOf(unchecked)).toEqual([]);
+    expect(describeRoot(unchecked.chunks!)).toEqual(describeRoot(checked.chunks!));
+    const { beats, errors } = quiet(() => storyBeats(recordedScript(text, context)));
+    expect({ beats: beats.map((beat) => beat.text.trim()), errors }).toEqual({
+      beats: ["Value 2 and 1."],
+      errors: [],
+    });
+  });
+
+  it.each([true, false])("reports a named function as one for the top level, with build checks %s", (verifyBuilds) => {
+    const text = inScene("& local a = 1; function g() return 2 end", "Value {g()}.");
+    expect(errorsOf(builtWith(verifyBuilds, text))).toContainEqual([
+      1,
+      "function declaration must be at the top level",
+    ]);
+  });
+});
+
 describe("a function written after a semicolon on a script's line", () => {
   it("places every function body on the line when it is the script's first", () => {
     expect(bodyLines(lines(shared))).toEqual([0, 0, 0, 0]);
@@ -76,6 +133,15 @@ describe("a function written after a semicolon on a script's line", () => {
         ),
       ),
     ).toEqual([0, 0, 0]);
+  });
+
+  it.each([
+    ["before", "& function f() return 1 end; function api.g() return 2 end"],
+    ["after", "& function api.g() return 2 end; function f() return 1 end"],
+    ["between", "& function api.g() return 2 end; function f() return 1 end; function api.h() return 3 end"],
+  ])("places each function body once when a named function is %s a property's", (_, declared) => {
+    const functions = declared.split("function ").length - 1;
+    expect(bodyLines(lines("store api = {}", declared))).toEqual(Array(functions).fill(1));
   });
 
   it("keeps its line after an edit adds a line to the global's function above it", () => {
@@ -113,4 +179,46 @@ describe("a function written after a semicolon on a script's line", () => {
     expect(incremental).toEqual(cold);
     expect(incremental).toContain(8);
   });
+});
+
+describe("an edit to one of the functions a semicolon separates", () => {
+  const oneLine = "& function f() return 1 end; function g() return 2 end";
+  const spread = "& function f()\n  return 1\nend; function g()\n  return 2\nend";
+  const besideProperty =
+    "store api = {}\n& function f() return 1 end; function api.g() return 2 end";
+  const propertyOnly = "store api = {}\n& function api.g() return 2 end";
+  const propertySpread =
+    "store api = {}\n& function f()\n  return 1\nend; function api.g()\n  return 2\nend";
+  const edits: [string, string, string, string][] = [
+    ["the first function's body", oneLine, "return 1", "return 10"],
+    ["the second function's body", oneLine, "return 2", "return 20"],
+    ["the first function's name", oneLine, "function f()", "function h()"],
+    ["the second function's parameters", oneLine, "function g()", "function g(a)"],
+    ["a third function added", oneLine, "return 2 end", "return 2 end; function h() return 3 end"],
+    ["the semicolon spaced apart", oneLine, "1 end;", "1 end  ;"],
+    ["a store added after the functions", oneLine, "return 2 end", "return 2 end; store z = 1"],
+    ["a store's function added between them", oneLine, "; function g", "; store z = function() return 5 end; function g"],
+    ["the second function removed", oneLine, "; function g() return 2 end", ""],
+    ["a line added to the first function's body", spread, "  return 1", "  local x = 1\n  return x"],
+    ["a line added to the second function's body", spread, "  return 2", "  local x = 2\n  return x"],
+    ["a line added above", oneLine, "& function", "store z = 1\n& function"],
+    ["the body of a function beside a property's", besideProperty, "return 1", "return 10"],
+    ["the body of a property's function", besideProperty, "return 2", "return 20"],
+    ["a property's function removed", besideProperty, "; function api.g() return 2 end", ""],
+    ["a function beside a property's removed", besideProperty, "function f() return 1 end; ", ""],
+    ["a function added beside a property's", propertyOnly, "& function api.g", "& function f() return 1 end; function api.g"],
+    ["a line added to a function above a property's", propertySpread, "  return 1", "  local x = 1\n  return x"],
+  ];
+
+  it.each(edits)("builds what a cold compile builds: %s", (_, declared, find, insert) => {
+    const text = lines(declared, "scene start", "  Got {f()} {g()}.", "end");
+    const found = quiet(() => {
+      const c = programCompiler({ [MAIN_URI]: text }, CONFIG);
+      expect(c.compile().program.chunks).toBeDefined();
+      const at = text.indexOf(find);
+      const after = update(c.compiler, text, 2, at, at + find.length, insert);
+      return divergence(surface(c.compile().program), coldSurface(after));
+    });
+    expect(found).toBeUndefined();
+  }, 60_000);
 });

@@ -22,7 +22,9 @@ import {
   gutterButtons,
   linesClaimedBefore,
   MARK_COLUMN_RANK,
+  markColumnClaims,
   markColumnTargetLeft,
+  mountMarkLayer,
   type GutterButtonMark,
   updateGutterButton,
 } from "../cm-gutter-button/gutterButton";
@@ -551,13 +553,19 @@ const choiceMarkersTheme = EditorView.baseTheme(withIconMaskPaint({
   },
 }, ".cm-choice-icon"));
 
+const choiceClaim = markColumnClaims.of({
+  rank: MARK_COLUMN_RANK.choice,
+  lines: (state) => getChoiceMarkers(state).map(({ line }) => line),
+});
+
 export const choiceMarkers = () => [
   choiceMarkersField,
+  choiceClaim,
   openChoiceField,
   layer({
     above: true,
     class: "cm-choice-markers",
-    mount: (dom) => dom.removeAttribute("aria-hidden"),
+    mount: mountMarkLayer,
     markers: markerElements,
     update: (update) =>
       update.docChanged ||
