@@ -47,12 +47,12 @@ function compileWithFiles(extra: File[]) {
 }
 
 describe("asset name collision diagnostic (flat asset namespace)", () => {
-  it("warns on BOTH files when two assets in different folders share a basename", () => {
+  it("warns once, on the first file, when two unreferenced assets in different folders share a basename", () => {
     const a = "file://proj/backgrounds/forest.png";
     const b = "file://proj/flashbacks/forest.png";
     const program = compileWithFiles([assetFile(a), assetFile(b)]);
-    expect(collisionsOn(program, a).length).toBeGreaterThan(0);
-    expect(collisionsOn(program, b).length).toBeGreaterThan(0);
+    expect(collisionsOn(program, a)).toHaveLength(1);
+    expect(collisionsOn(program, b)).toHaveLength(0);
     expect(msg(collisionsOn(program, a)[0])).toContain("forest");
   });
 
@@ -70,14 +70,15 @@ describe("asset name collision diagnostic (flat asset namespace)", () => {
     expect(collisionsOn(program, a)).toHaveLength(0);
   });
 
-  it("warns across THREE colliding assets (each file flagged)", () => {
+  it("warns once across THREE colliding assets, naming the others", () => {
     const a = "file://proj/a/forest.png";
     const b = "file://proj/b/forest.png";
     const c = "file://proj/c/forest.png";
     const program = compileWithFiles([assetFile(a), assetFile(b), assetFile(c)]);
-    expect(collisionsOn(program, a).length).toBeGreaterThan(0);
-    expect(collisionsOn(program, b).length).toBeGreaterThan(0);
-    expect(collisionsOn(program, c).length).toBeGreaterThan(0);
+    expect(collisionsOn(program, a)).toHaveLength(1);
+    expect(collisionsOn(program, a)[0].relatedInformation.map((info: any) => info.location.uri)).toEqual([b, c]);
+    expect(collisionsOn(program, b)).toHaveLength(0);
+    expect(collisionsOn(program, c)).toHaveLength(0);
   });
 
   it("does NOT warn for two scripts sharing a basename (scripts are path-keyed)", () => {

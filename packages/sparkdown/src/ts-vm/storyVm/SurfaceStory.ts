@@ -16,6 +16,8 @@ interface DeclarationTag {
 
 const pendingDiagnostics = new WeakMap<SurfaceStory, Diagnostic[]>();
 
+const warningsLogged = new WeakMap<SurfaceStory, number>();
+
 const declarationTags = new WeakMap<RaisedError, DeclarationTag>();
 
 const diagnosticOf = (
@@ -116,6 +118,21 @@ export class SurfaceStory extends ProgramStory {
     return true;
   }
 
+  override warningsSinceLog(): Diagnostic[] {
+    const state = this.state;
+    const waiting = (pendingDiagnostics.get(this) ?? []).filter(
+      (diagnostic) => diagnostic.severity === "warning",
+    );
+    const texts = state.currentWarnings ?? [];
+    const logged = warningsLogged.get(this) ?? 0;
+    warningsLogged.set(this, waiting.length + texts.length);
+    const warnings = waiting.slice(logged);
+    for (let i = Math.max(0, logged - waiting.length); i < texts.length; i += 1) {
+      warnings.push(diagnosticOf("warning", texts[i]!, state.raisedWarnings[i]));
+    }
+    return warnings;
+  }
+
   get diagnosticsWaiting(): number {
     return pendingDiagnostics.get(this)?.length ?? 0;
   }
@@ -124,6 +141,7 @@ export class SurfaceStory extends ProgramStory {
     this.reportErrors();
     const pending = pendingDiagnostics.get(this) ?? [];
     pendingDiagnostics.delete(this);
+    warningsLogged.delete(this);
     return pending;
   }
 
