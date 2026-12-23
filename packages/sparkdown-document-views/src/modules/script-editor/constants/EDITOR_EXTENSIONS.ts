@@ -20,6 +20,7 @@ import { choiceMarkers } from "../../../cm-choice-markers/choiceMarkers";
 import { lineBands } from "../../../cm-line-bands/lineBands";
 import { pinpoints } from "../../../cm-pinpoints/pinpoints";
 import { problemMarks } from "../../../cm-problem-marks/problemMarks";
+import { quickFixes } from "../../../cm-quick-fixes/quickFixes";
 import { editorFixes } from "../utils/extensions/editorFixes";
 import { findMatches } from "../utils/extensions/findMatches";
 
@@ -53,6 +54,7 @@ const EDITOR_EXTENSIONS = [
   lineBands(),
   choiceMarkers(),
   problemMarks(),
+  quickFixes(),
   editorFixes(),
   findMatches(),
   dropCursor(),
