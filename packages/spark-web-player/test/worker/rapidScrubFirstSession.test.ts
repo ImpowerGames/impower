@@ -25,7 +25,7 @@ const mainLayouts = (overlay: HTMLElement) => {
   const ids = new Set<string>();
   for (const el of overlay.querySelectorAll("*")) {
     const sdId = (el as HTMLElement & { __sdId?: string }).__sdId;
-    const match = sdId ? /^e-views-0-(main-\d+)/.exec(sdId) : null;
+    const match = sdId ? /^e-layouts-0-(main-\d+)/.exec(sdId) : null;
     if (match) {
       ids.add(match[1]!);
     }

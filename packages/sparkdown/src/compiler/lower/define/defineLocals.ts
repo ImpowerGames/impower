@@ -12,7 +12,7 @@ import { DefineTableExpression } from "../../../inkjs/compiler/Parser/ParsedHier
 import { StorePropertyAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/StorePropertyAssignment";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
-import { definePropertyNodes, propertyExpressions } from "../../syntax/defineSyntax";
+import { definePropertyNodes, propertyExpressions, readsLineVarargs } from "../../syntax/defineSyntax";
 import {
   AstExprFunction,
   AstExprVarargs,
@@ -57,7 +57,11 @@ export function localsReadByProperty(property: SyntaxNode, ctx: LowerContext): S
   const locals = new Set<string>();
   if (!ctx.functionScopeStack?.length) return locals;
   for (const name of propertyReads(property, ctx)) {
-    if (name === VARARGS_LOCAL_NAME || readsLocalAt(name, ctx, property.from)) locals.add(name);
+    const isLocal =
+      name === VARARGS_LOCAL_NAME
+        ? readsLineVarargs(property, (from, to) => ctx.read(from, to), ctx.builtinTypeNames)
+        : readsLocalAt(name, ctx, property.from);
+    if (isLocal) locals.add(name);
   }
   return locals;
 }

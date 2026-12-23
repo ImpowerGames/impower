@@ -16,6 +16,7 @@ import { CONFIG_UI_SCALING } from "./script/configUiScaling";
 import { FRONT_MATTER_TYPECHECK_MODE } from "./script/frontMatterTypecheckMode";
 import { MISPLACED_DECLARATIONS } from "./script/misplacedDeclarations";
 import { OPEN_BLOCKS } from "./script/openBlocks";
+import { OPEN_MARK_IN_TABLE } from "./script/openMarkInTable";
 import { SCENE_STRUCTURE } from "./script/sceneStructure";
 import { START_SCENE_PARAMETERS } from "./script/startSceneParameters";
 import { AT_RULE_LISTS, BREAKPOINTS } from "./statement/atRuleLists";
@@ -41,7 +42,6 @@ import { CUE_VARIANTS } from "./syntax/cueVariants";
 import { DIRECTIVE_ILLEGAL_CHAR, DIRECTIVE_SYNTAX, UNCLOSED_DIRECTIVE } from "./syntax/directiveSyntax";
 import { HYPHENATED_NAMES } from "./syntax/hyphenatedNames";
 import { MORPH_CLAUSE_FORM } from "./syntax/morphClauseForm";
-import { OPEN_MARK_IN_TABLE } from "./syntax/openMarkInTable";
 import { SELECTOR_SYNTAX } from "./syntax/selectorSyntax";
 import { SHOWING_POSITION } from "./syntax/showingPosition";
 import { SPARKLE_PROP_SYNTAX, SPARKLE_TREE_SYNTAX } from "./syntax/sparkleSyntax";
@@ -66,7 +66,6 @@ export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   HEADER_TRAILING_TEXT,
   HYPHENATED_NAMES,
   MORPH_CLAUSE_FORM,
-  OPEN_MARK_IN_TABLE,
   SELECTOR_SYNTAX,
   SHOWING_POSITION,
   SPARKLE_PROP_SYNTAX,
@@ -86,6 +85,7 @@ export const SCRIPT_RULES: readonly ScriptRule[] = [
   FRONT_MATTER_TYPECHECK_MODE,
   MISPLACED_DECLARATIONS,
   OPEN_BLOCKS,
+  OPEN_MARK_IN_TABLE,
   SCENE_STRUCTURE,
   START_SCENE_PARAMETERS,
 ];

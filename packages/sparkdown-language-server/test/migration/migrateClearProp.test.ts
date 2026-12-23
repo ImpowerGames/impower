@@ -112,7 +112,7 @@ function clearMarkTargets(view: Record<string, any>): string[] {
 }
 
 function bodyNames(text: string): ["view" | "screen", string][] {
-  const names = [...text.matchAll(/^(view|layout|screen) ([A-Za-z_][A-Za-z0-9_]*)/gm)].map(
+  const names = [...text.matchAll(/^(layout|screen) ([A-Za-z_][A-Za-z0-9_]*)/gm)].map(
     (m) => [m[1] === "screen" ? "screen" : "view", m[2]] as ["view" | "screen", string],
   );
   expect(names.length).toBeGreaterThan(0);
@@ -192,7 +192,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
 
   test("leaves a stream's templates as written while marking the elements beside it", () => {
     const source = readFileSync(join(FIXTURES, "input/views.sd"), "utf8");
-    const chat = source.slice(source.search(/^(?:view|layout) chat/m), source.lastIndexOf("scene start"));
+    const chat = source.slice(source.search(/^layout chat/m), source.lastIndexOf("scene start"));
     const migrated = migrateClearProp(chat);
     expect(migrated.text).toContain("heading #clear { text }");
     expect(migrated.text).toContain("caption #clear { text }");
@@ -307,7 +307,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
 
   test.each([
     ["component", "component"],
-    ["view", "layout"],
+    ["layout", "layout"],
   ])("marks an element in a script literal that holds only a %s, by a shared name", (_kind, keyword) => {
     const script = `export const CARD = \`${keyword} card {\n  frame {\n    title { title_background }\n  }\n}\n\`;\n`;
     expect(migrateScriptClearProp(script, ts, "card.ts", new Set(["title"]))).toEqual({

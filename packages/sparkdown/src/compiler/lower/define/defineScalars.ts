@@ -179,6 +179,7 @@ export const nameExpression = (name: string, bytes?: Uint8Array): StringExpressi
   new StringExpression([bytes ? Text.ofBytes({ bytes, raw: true }) : new Text(name)]);
 
 function structRefPath(expr: VariableReference): [string, string] | null {
+  if (expr.readsVarargs) return null;
   const path = expr.path;
   if (path.length === 1) return ["", path[0] ?? ""];
   if (path.length === 2) return [path[0] ?? "", path[1] ?? ""];

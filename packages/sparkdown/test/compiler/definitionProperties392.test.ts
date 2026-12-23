@@ -273,6 +273,9 @@ describe("a root define", () => {
       opens('["my list"]', 'contacts { ["my list"] { … } }'),
     ]);
     expect(problems("define gadget {\n  function spin(...)\n    local all = { ... }\n    return all\n  end\n}\n")).toEqual([]);
+    const inFunction = (header: string) => `${header}\n  define gadget {\n    contacts = { ... }\n  }\n  return gadget\nend\n`;
+    expect(problems(inFunction("function collect(...)")).filter((text) => text.includes("`...`"))).toEqual([]);
+    expect(problems(inFunction("function collect()"))).toContain(opens("contacts", "contacts { … }"));
   });
 
   test("a property after a word the define cannot read is still checked", () => {

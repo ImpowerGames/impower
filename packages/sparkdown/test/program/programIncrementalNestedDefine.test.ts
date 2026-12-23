@@ -129,6 +129,36 @@ describe("a declaration nested in a block or a function, compiled incrementally"
     });
   });
 
+  it.each([
+    ["alone", "n = ...", "holder.n"],
+    ["in a list", "n = { ... }", "holder.n[1]"],
+  ])("matches the cold compile when the function around a define's `...` %s stops taking it, and takes it again", (_, property, read) => {
+    let text = [
+      "function outer(...)",
+      "  local a = 1",
+      "  local b = 2",
+      "  define holder {",
+      "    m = 1",
+      `    ${property}`,
+      "  }",
+      `  return ${read}`,
+      "end",
+      "scene start",
+      "  Holder has {outer(7)}.",
+      "end",
+      "",
+    ].join("\n");
+    quiet(() => {
+      const c = programCompiler({ [MAIN_URI]: text }, CONFIG);
+      c.compile();
+      [["outer(...)\n", "outer()\n"], ["outer()\n", "outer(...)\n"]].forEach(([before, after], n) => {
+        const from = text.indexOf(before!);
+        text = update(c.compiler, text, n + 2, from, from + before!.length, after!);
+        expect(divergence(surface(c.compile().program), coldSurface(text)), after).toBeUndefined();
+      });
+    });
+  });
+
   it("runs a define's method with the value its function captured, before and after an edit", () => {
     const text = [
       "function outer(k)",

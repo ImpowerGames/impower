@@ -77,6 +77,9 @@ const fixesOn = (text: string, uri = MAIN) =>
     result: markerFixes(text, uri, [diagnostic]).map((action) => applied(text, uri, action)),
   }));
 
+const inBody = (keyword: string, ...body: string[]) =>
+  lines("store n = 4", "", `${keyword} hud {`, ...body.map((line) => `  ${line}`), "}") + scene("{n}");
+
 interface Row {
   name: string;
   text: string;
@@ -105,6 +108,22 @@ const IN_A_SCRIPT: Row[] = [
   },
 ];
 
+const IN_AN_INTERFACE_BODY: Row[] = [
+  ...["layout", "view", "component", "screen"].map((keyword) => ({
+    name: `a comment on its own line in a ${keyword} body`,
+    text: inBody(keyword, "// note", 'text "Hi"'),
+  })),
+  { name: "a comment after an element", text: inBody("layout", 'text "Hi" // note') },
+  { name: "a comment after an element's `{`", text: inBody("layout", "row { // note", '  text "Hi"', "}") },
+  { name: "a comment after `then`", text: inBody("layout", "if n > 1 then // note", '  text "Hi"', "end") },
+  { name: "a comment with no space after its marker", text: inBody("layout", "//note here", 'text "Hi"') },
+  { name: "a comment that holds a link", text: inBody("layout", 'text "Hi" // see http://a.b') },
+  { name: "a comment that holds a division", text: inBody("layout", 'text "Hi" // was a // b') },
+  { name: "a comment that holds braces and a division", text: inBody("layout", "// {a // b}", 'text "Hi"') },
+  { name: "a comment before a `--[[ ]]` comment", text: inBody("layout", 'text "Hi" // note --[[ more ]]') },
+  { name: "a comment before a `--` comment", text: inBody("layout", 'text "Hi" // note -- more') },
+];
+
 const IN_A_LUAU_FILE: Row[] = [
   { name: "a comment on the file's first line", text: lines("// note", "print(1)") },
   { name: "a comment after a call", text: lines('print("hi") // note') },
@@ -122,6 +141,7 @@ const IN_A_LUAU_FILE: Row[] = [
 describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
   test.each([
     ...IN_A_SCRIPT.map((row) => [`main.sd: ${row.name}`, row] as const),
+    ...IN_AN_INTERFACE_BODY.map((row) => [`main.sd: ${row.name}`, row] as const),
     ...IN_A_LUAU_FILE.map((row) => [`util.luau: ${row.name}`, row] as const),
   ])("%s", (_, { text, uri = MAIN, elsewhere = [] }) => {
     const commented = text.replace("//", "--");
@@ -159,10 +179,157 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     ["a string", inFunction('print("a // b" .. nope)')],
     ["a `--` comment", inFunction("print(nope) -- a // b")],
     ["a value before the operator", inFunction("print(nope // 2)")],
+    ["a one-line table's entry", inFunction("local t = { 1 // note }", "print(t)")],
+    ["a one-line call's argument", inFunction("print(1 // note)")],
+    ["a one-line block's statement", inFunction("if nope then print(1) // note end")],
+    ["the header of a `for`", inFunction("for i = 1, nope // note do", "  print(i)", "end")],
+    ["the header of a `while`", inFunction("while nope // note do", "  print(1)", "end")],
+    ["the header of an `if`", inFunction("if nope // note then", "  print(1)", "end")],
+    ["the condition of an `if` value", inFunction("local x = if nope // note then 1 else 2", "print(x)")],
+    ["a line whose `--[[` runs on to the next", inFunction("local x = 1 // note --[[ more", "]]", "print(x)")],
+    ["a one-line `define`'s field", 'define character.hero { name = "Hero" // note }\n' + scene("Hello.")],
     ["a compound assignment", inFunction("local x = 4", "x //= nope", "print(x)")],
     ["a marker that would open a long comment", inFunction("local x = 1 //[[ note", "print(x)")],
   ])("offers nothing on %s", (_, text) => {
     const fixes = fixesOn(text);
+    expect(fixes.length).toBeGreaterThan(0);
+    expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+  });
+
+  test.each([
+    ["a block's `{` follows", inBody("layout", "row #child_gap=16 // 2 {", '  text "Hi"', "}")],
+    ["a one-line block follows", inBody("layout", 'row // 2 { text "Hi" }')],
+    ["the body's `}` follows", lines('layout hud { text "Hi" // note }') + scene("Hello.")],
+    ["a block's `{` follows a `--[[ ]]`", inBody("layout", "row #child_gap=16 // 2 --[[ note ]] {", '  text "Hi"', "}")],
+    ["the body's `}` follows a `--[[ ]]`", lines('layout hud { text "Hi" // note --[[ more ]] }') + scene("Hello.")],
+    ["a `--[[` runs on to the next line", inBody("layout", "// note --[[ more", "]]", 'text "Hi"')],
+    ["the marker would open a long comment", inBody("layout", "//[[ note", 'text "Hi"')],
+  ])("offers nothing in an interface body where %s", (_, text) => {
+    const fixes = fixesOn(text);
+    expect(fixes.map(({ on }) => on.slice(0, 2))).toEqual(["//"]);
+    expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+  });
+
+  test.each([
+    ["the `do` of a `for`", inBody("layout", "for i = 1, nope // note do", '  text "Hi"', "end")],
+    ["the `do` of a `match`", inBody("layout", "match nope // note do", "  case 1", '    text "Hi"', "end")],
+    ["the `then` of an `if`", inBody("layout", "if nope // note then", '  text "Hi"', "end")],
+  ])("offers nothing in an interface body where %s follows", (_, text) => {
+    const fixes = fixesOn(text);
+    expect(fixes.length).toBeGreaterThan(0);
+    expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+  });
+
+  test("the comment after a division in an interface body is the one that changes", () => {
+    const text = inBody("layout", "row #child_gap={n // 2} // half of it");
+    expect(fixesOn(text)).toEqual([
+      { on: "// half of it", result: [inBody("layout", "row #child_gap={n // 2} -- half of it")] },
+    ]);
+  });
+
+  test.each([
+    ["ends in a keyword", "local x = 1 // what to do"],
+    ["holds a keyword", "local x = 1 // for now"],
+    ["holds a link", "local x = 1 // see http://a.b"],
+    ["holds a division", "local x = 1 // was a // b"],
+    ["holds brackets", "local x = 1 // one (or two) of {them}"],
+    ["holds an apostrophe", "local x = 1 // don't"],
+    ["holds a comma", "local x = 1 // later, maybe"],
+    ["is followed by a `--[[ ]]`", "local x = 1 // note --[[ more ]]"],
+    ["opens with three slashes", "local x = 1 /// note here"],
+  ])("offers nothing on a comment that %s", (_, line) => {
+    const fixes = fixesOn(inFunction(line, "print(x)"));
+    expect(fixes.length).toBeGreaterThan(0);
+    expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+  });
+
+  test.each([
+    ["an `else`", ["if nope then print(1) // note else", "  print(2)", "end"]],
+    ["an `elseif`", ["if nope then print(1) // note elseif nope then", "  print(2)", "end"]],
+    ["a statement", ["local x = 1 // note; local y = 2", "print(x, y)"]],
+    ["a statement with no `;`", ["local x = 1 // note local y = 2", "print(x, y)"]],
+    ["a `continue`", ["for i = 1, 2 do", "  local x = 1 // note continue", "end"]],
+    ["an argument", ["print(", "  1 // note, 2", ")"]],
+    ["the start of a block", ["local x = 1 // note if x then", "  print(x)", "end"]],
+    ["a `(` closed on a later line", ["local x = 1 // note(", "  2)", "print(x)"]],
+    ["a `{` closed on a later line", ["local x = 1 // note {", "  2 }", "print(x)"]],
+    ["a `[` closed on a later line", ["local x = 1 // note[", "  2]", "print(x)"]],
+    ["a `[[` closed on a later line", ["local x = 1 // note [[ more", "]]", "print(x)"]],
+    ["an operator", ["local x = 1 // note +", "  2", "print(x)"]],
+  ])("offers nothing where %s follows on the line", (_, body) => {
+    const fixes = fixesOn(inFunction(...body));
+    expect(fixes.length).toBeGreaterThan(0);
+    expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+  });
+
+  test.each([
+    ["a field", ".y = 4"],
+    ["an index", "[1] = 4"],
+    ["an `=`", "= 4"],
+    ["arguments", "(3)"],
+    ["a string argument", '"s"'],
+    ["a long string argument", "[[s]]"],
+    ["a table argument", "{ 1 }"],
+    ["a method", ":m()"],
+  ])("offers nothing where the next line of code goes on with %s", (_, next) => {
+    for (const between of [[], ["", "-- why"]]) {
+      const text = inFunction("local c: any = nil", "local x = 8 // nope c", ...between, next, "print(x, c)");
+      const fixes = fixesOn(text);
+      expect(fixes.length).toBeGreaterThan(0);
+      expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+    }
+  });
+
+  test.each([
+    ["const", "y = 1"],
+    ["export", "type Foo = number"],
+    ["export", "local z = 1"],
+    ["type", "Foo = number"],
+    ["type", "function g() end"],
+    ["type Foo", "<T> = T"],
+  ])("offers nothing where `%s` opens a declaration the next line, `%s`, goes on with", (words, next) => {
+    for (const [text, uri] of [
+      [inFunction("local y = 10", `local x = 8 // nope ${words}`, next, "print(x, y)"), MAIN],
+      [lines("local y = 10", `local x = 8 // nope ${words}`, next, "print(x, y)"), UTIL],
+    ] as const) {
+      const fixes = fixesOn(text, uri);
+      expect(fixes.length).toBeGreaterThan(0);
+      expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+    }
+  });
+
+  test("offers nothing where the words end in a mark the next line of code goes on from", () => {
+    for (const words of ["nope.", "nope:", "nope .."]) {
+      const fixes = fixesOn(inFunction(`local x = 8 // ${words}`, "print(x)"));
+      expect(fixes.length).toBeGreaterThan(0);
+      expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+    }
+  });
+
+  test("a story line that starts with a bracket does not hold the fix back", () => {
+    const text = "store x = 1\n" + scene("& x = 2 // note", "(quietly) {x}");
+    expect(fixesOn(text).flatMap(({ result }) => result)).toContain(text.replace("//", "--"));
+  });
+
+  test.each(["x = 2", "x = 2,", "x = 2;", 'x = "a // b"', "x = 'two words'", "x = true", "x = nil", "x = nope", "x = 0x1F", "x = 1.5e2"])(
+    "a whole entry that opens its line, `%s`, takes the marker",
+    (entry) => {
+      const text = inFunction("local x = 1", `// ${entry}`, "print(x)");
+      expect(fixesOn(text).flatMap(({ result }) => result)).toContain(text.replace("//", "--"));
+    },
+  );
+
+  test.each(["b,", "x == 2", "x = 2 + 1", "x = f(1)", "x = { 1 }", "x = 2, y = 3", "x = 2 y", "x.y = 2", "x = -1", "x = end", "end = 1", 'x = "a'])(
+    "a line that opens with `// %s` is no whole entry, and is offered nothing",
+    (entry) => {
+      const fixes = fixesOn(inFunction("local x = 1", `// ${entry}`, "print(x)"));
+      expect(fixes.length).toBeGreaterThan(0);
+      expect(fixes.flatMap(({ result }) => result)).toEqual([]);
+    },
+  );
+
+  test("an entry after code on its line is offered nothing", () => {
+    const fixes = fixesOn(inFunction("local x = 1 // y = 2", "print(x)"));
     expect(fixes.length).toBeGreaterThan(0);
     expect(fixes.flatMap(({ result }) => result)).toEqual([]);
   });
@@ -190,9 +357,7 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
 
   test.each([
     ["the comment after a division", "local x = 4 // 2 // half of it", "local x = 4 // 2 -- half of it"],
-    ["the comment that holds a link", "local x = 1 // see http://a.b", "local x = 1 -- see http://a.b"],
-    ["the comment that holds a division", "local x = 1 // was a // b", "local x = 1 -- was a // b"],
-    ["a run of slashes", "local x = 1 /// note here", "local x = 1 --/ note here"],
+    ["the comment after a division in brackets", "local x = (4 // 2) // half of it", "local x = (4 // 2) -- half of it"],
   ])("changes the marker that opens %s", (_, written, commented) => {
     const text = inFunction(written, "print(x)");
     const last = fixesOn(text).at(-1)!;
@@ -217,6 +382,7 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
   test.each([
     ["main.sd", MAIN, inFunction("local x = 1 // tweak later", "print(x)")],
     ["util.luau", UTIL, lines("local x = 1 // tweak later", "print(x)")],
+    ["an interface body", MAIN, inBody("layout", "// note", 'text "Hi"')],
   ])("both editors are given the same fix in %s", (_, uri, text) => {
     const program = compile(text, uri);
     const documents = new SparkdownDocumentRegistry([]);
