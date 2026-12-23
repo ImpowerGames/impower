@@ -603,6 +603,8 @@ sparkdown [0..1088]
  │   │       │   │   │       │   │   │   │   │           └─ LuauDoBlock_end_c2 [328..331]
  │   │       │   │   │       │   │   │   │   │               └─ LuauEndKeyword [328..331]: "end"
  │   │       │   │   │       │   │   │   │   └─ LuauForLoop_end 331
+ │   │       │   │   │       │   │   │   │       ├─ LuauForLoop_end_c1 331
+ │   │       │   │   │       │   │   │   │       └─ LuauForLoop_end_c2 331
  │   │       │   │   │       │   │   │   ├─ Newline [331..332]: "\n"
  │   │       │   │   │       │   │   │   ├─ ExtraWhitespace [332..338]: "      "
  │   │       │   │   │       │   │   │   ├─ LuauAccessPath [338..346]

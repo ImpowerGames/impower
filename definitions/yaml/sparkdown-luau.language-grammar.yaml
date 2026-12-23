@@ -431,6 +431,19 @@ variables:
   # steps aside there; the condition then reads on to its `do`.
   LUAU_NOT_AFTER_LOOP_KEYWORD: (?<!{{LUAU_NAME_START_BEHIND}}{{LUAU_CONDITION_LOOP_KEYWORDS}}{{WS}}*)
   LUAU_CONDITION_LOOP_KEYWORDS: (?:for|while)
+  # lookaround: LuauForCondition and LuauWhileCondition would read the body of a loop that has no `do` as more of the header, and its first inner block would lose its `end` to the loop. They end before an indented line that begins with a word only a statement begins with, and LuauLoopBodyWithoutDo reads the lines from there. A header may go on over any other line. An `if` may also begin a value, and a value on a line after `for`, `while`, `in`, `,` or `=` is read by the rule that carries that line break (`LuauConditionLeadingBreak`, `LuauInLineBreak`, `LuauCommaLineBreak`, `LuauAssignmentLineBreak`), so an `if` begins the body here unless its line shows a value (`LUAU_LOOP_BODY_IF`).
+  LUAU_LOOP_BODY_LINE_WITHOUT_DO: ^(?={{WS}}+{{LUAU_LOOP_BODY_FIRST_WORD}})
+  # lookaround: LuauTernaryExpression reads an `if` that is a value, and a line that holds its `then` and `else` with no `end` after them is one, since LuauIfBlock's `if` would need its `end`.
+  LUAU_LOOP_BODY_IF: if{{LUAU_NAME_END}}(?!.*{{LUAU_NAME_START}}then{{LUAU_NAME_END}}.*{{LUAU_IF_ELSE_WITHOUT_END}})
+  LUAU_IF_ELSE_WITHOUT_END: (?:{{LUAU_NAME_START}}else{{LUAU_NAME_END}}{{LUAU_NO_END_ON_LINE}})
+  # lookaround: as for LUAU_LOOP_BODY_IF.
+  LUAU_NO_END_ON_LINE: (?!.*{{LUAU_NAME_START}}end{{LUAU_NAME_END}})
+  # lookaround: a `do` at the start of a line is the loop's own, which LuauDoBlock reads.
+  LUAU_LOOP_BODY_FIRST_WORD: (?:(?!do{{LUAU_NAME_END}}){{LUAU_STATEMENT_LINE_START}}|{{LUAU_LOOP_BODY_IF}})
+  # lookaround: the function or block around a loop takes an `end` the loop leaves, so a loop that has no `do` takes its own: one at the indentation of the loop's line (`\4`, `_LUAU_LINE_INDENTATION_BEHIND_IN_GROUP_4_`), or one on the line the loop begins. An `end` at any other indentation, and one at the start of its line, where a function's own `end` stands, is left to the block around the loop.
+  LUAU_LOOP_OWN_END_AHEAD: (?:^(?={{WS}})(?=\4end{{LUAU_NAME_END}})|(?<=^{{WS}}*{{LUAU_CONDITION_LOOP_KEYWORDS}}(?:[^a-zA-Z0-9_@].*)?)(?={{WS}}*end{{LUAU_NAME_END}}))
+  # lookaround: as for `_LUAU_LINE_INDENTATION_BEHIND_IN_GROUP_3_`; the capture is the fourth group of the loop's begin.
+  _LUAU_LINE_INDENTATION_BEHIND_IN_GROUP_4_: (?<=^((?:{{WS}}?){{WS}}*?)(?:\S.*)?)
   # lookaround: LuauBlockComment reads a `--[[`.
   LUAU_LINE_COMMENT_START: (?:{{LUAU_COMMENT_START}}(?!\[=*\[))
   # lookaround: a reserved word is a keyword the rules that own it read
@@ -3279,7 +3292,7 @@ repository:
     end: (?={{BEAT}})|(?<={{LUAU_NAME_START_BEHIND}}end)|$|(?={{WS}}*{{LUAU_CLOSER}})
 
   LuauForLoop:
-    begin: ({{WS}}*)(for){{LUAU_NAME_END}}({{WS}}*)
+    begin: ({{WS}}*)(for){{LUAU_NAME_END}}({{WS}}*){{_LUAU_LINE_INDENTATION_BEHIND_IN_GROUP_4_}}
     beginCaptures:
       1:
         patterns:
@@ -3293,24 +3306,58 @@ repository:
           - { include: "#OptionalWhitespace" }
     patterns:
       - { include: "#LuauForCondition" }
+      - { include: "#LuauLoopBodyWithoutDo" }
       - { include: "#LuauBlockBody" }
       - { include: "#LuauUnreadToken" }
-    end: (?={{BEAT}})|(?<={{LUAU_NAME_START_BEHIND}}end)|{{LUAU_NOT_AFTER_LOOP_KEYWORD}}$|(?={{WS}}*{{LUAU_CLOSER}})
+    end: (?={{BEAT}})|(?<={{LUAU_NAME_START_BEHIND}}end)|{{LUAU_LOOP_OWN_END_AHEAD}}({{WS}}*)(end){{LUAU_NAME_END}}|{{LUAU_NOT_AFTER_LOOP_KEYWORD}}$|(?={{WS}}*{{LUAU_CLOSER}})
+    endCaptures:
+      1:
+        emit: true
+        patterns:
+          - { include: "#OptionalWhitespace" }
+      2:
+        patterns:
+          - { include: "#LuauEndKeyword" }
 
   LuauForCondition:
     # lookaround: `(?!do{{LUAU_NAME_END}})` leaves a `do` right after `for` to LuauDoBlock or LuauSparkleDoMark.
     begin: \G(?!do{{LUAU_NAME_END}})
     patterns:
+      - { include: "#LuauConditionLeadingBreak" }
       - { include: "#LuauLineContinuation" }
       - { include: "#LuauIndexerLineContinuation" }
+      - { include: "#LuauInLineBreak" }
       - { include: "#LuauInKeyword" }
+      - { include: "#LuauCommaLineBreak" }
       - { include: "#LuauLoopHeaderLongCommentMethodColon" }
       - { include: "#LuauLoopHeaderMethodColon" }
       - { include: "#LuauExpression" }
       - { include: "#LuauCommaSeparator" }
       - { include: "#RequiredWhitespace" }
       - { include: "#Newline" }
-    end: (?={{BEAT}}|{{WS}}*{{LUAU_CLOSER}}|[)\]}])|(?={{WS}}*do{{LUAU_NAME_END}})
+    end: (?={{BEAT}}|{{WS}}*{{LUAU_CLOSER}}|[)\]}])|(?={{WS}}*do{{LUAU_NAME_END}})|{{LUAU_LOOP_BODY_LINE_WITHOUT_DO}}
+
+  # lookaround: LuauInKeyword reads an `in` with its values on its line; this rule carries one that ends its line, so that the condition does not end before the values (`LUAU_LOOP_BODY_LINE_WITHOUT_DO`), and its end leaves the first value to LuauExpression.
+  LuauInLineBreak:
+    begin: (in){{LUAU_NAME_END}}({{WS}}*)(?={{LUAU_LINE_END_OR_COMMENT}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#LuauInKeyword" }
+      2:
+        emit: true
+        patterns:
+          - { include: "#OptionalWhitespace" }
+    patterns:
+      - { include: "#LuauCommaLineBreakGap" }
+    end: (?={{BEAT}})|(?!{{WS}}|{{LUAU_LINE_END_OR_COMMENT}})
+
+  LuauLoopBodyWithoutDo:
+    begin: "{{LUAU_LOOP_BODY_LINE_WITHOUT_DO}}"
+    patterns:
+      - { include: "#LuauBlockBody" }
+      - { include: "#LuauUnreadToken" }
+    end: (?={{BEAT}})|(?={{WS}}*{{LUAU_CLOSER}})
 
   LuauSparkdownWhileLoop:
     begin: ({{WS}}*)(while){{LUAU_NAME_END}}({{WS}}*)
@@ -3331,7 +3378,7 @@ repository:
     end: (?={{BEAT}})|(?<={{LUAU_NAME_START_BEHIND}}end)|$|(?={{WS}}*{{LUAU_CLOSER}})
 
   LuauWhileLoop:
-    begin: ({{WS}}*)(while){{LUAU_NAME_END}}({{WS}}*)
+    begin: ({{WS}}*)(while){{LUAU_NAME_END}}({{WS}}*){{_LUAU_LINE_INDENTATION_BEHIND_IN_GROUP_4_}}
     beginCaptures:
       1:
         patterns:
@@ -3345,14 +3392,24 @@ repository:
           - { include: "#OptionalWhitespace" }
     patterns:
       - { include: "#LuauWhileCondition" }
+      - { include: "#LuauLoopBodyWithoutDo" }
       - { include: "#LuauBlockBody" }
       - { include: "#LuauUnreadToken" }
-    end: (?={{BEAT}})|(?<={{LUAU_NAME_START_BEHIND}}end)|{{LUAU_NOT_AFTER_LOOP_KEYWORD}}$|(?={{WS}}*{{LUAU_CLOSER}})
+    end: (?={{BEAT}})|(?<={{LUAU_NAME_START_BEHIND}}end)|{{LUAU_LOOP_OWN_END_AHEAD}}({{WS}}*)(end){{LUAU_NAME_END}}|{{LUAU_NOT_AFTER_LOOP_KEYWORD}}$|(?={{WS}}*{{LUAU_CLOSER}})
+    endCaptures:
+      1:
+        emit: true
+        patterns:
+          - { include: "#OptionalWhitespace" }
+      2:
+        patterns:
+          - { include: "#LuauEndKeyword" }
 
   LuauWhileCondition:
     # lookaround: `(?!do{{LUAU_NAME_END}})` leaves a `do` right after `while` to LuauDoBlock.
     begin: \G(?!do{{LUAU_NAME_END}})
     patterns:
+      - { include: "#LuauConditionLeadingBreak" }
       - { include: "#LuauLineContinuation" }
       - { include: "#LuauIndexerLineContinuation" }
       - { include: "#LuauLoopHeaderLongCommentMethodColon" }
@@ -3361,7 +3418,7 @@ repository:
       - { include: "#LuauCommaSeparator" }
       - { include: "#ExtraWhitespace" }
       - { include: "#Newline" }
-    end: (?={{BEAT}}|{{WS}}*{{LUAU_CLOSER}}|[)\]}])|(?={{WS}}*do{{LUAU_NAME_END}})
+    end: (?={{BEAT}}|{{WS}}*{{LUAU_CLOSER}}|[)\]}])|(?={{WS}}*do{{LUAU_NAME_END}})|{{LUAU_LOOP_BODY_LINE_WITHOUT_DO}}
 
   LuauSparkdownRepeatLoop:
     begin: ({{WS}}*)(repeat){{LUAU_NAME_END}}({{WS}}*)

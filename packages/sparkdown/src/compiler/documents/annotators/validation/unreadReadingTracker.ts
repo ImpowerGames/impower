@@ -22,6 +22,7 @@ const PURE_LUAU_BODY_CONTENT = nodeNameSet([
   "LuauFunctionBody_content",
   "LuauForLoop_content",
   "LuauWhileLoop_content",
+  "LuauLoopBodyWithoutDo_content",
   "LuauRepeatLoop_content",
   "LuauDoBlock_content",
   "LuauIfBlock_content",

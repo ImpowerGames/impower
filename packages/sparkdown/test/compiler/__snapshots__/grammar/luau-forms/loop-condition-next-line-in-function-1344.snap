@@ -39,8 +39,12 @@ sparkdown [0..94]
  │   │       │   │   │   ├─ LuauForCondition [18..32]
  │   │       │   │   │   │   ├─ LuauForCondition_begin 18
  │   │       │   │   │   │   ├─ LuauForCondition_content [18..32]
- │   │       │   │   │   │   │   ├─ Newline [18..19]: "\n"
- │   │       │   │   │   │   │   ├─ RequiredWhitespace [19..23]: "    "
+ │   │       │   │   │   │   │   ├─ LuauConditionLeadingBreak [18..23]
+ │   │       │   │   │   │   │   │   ├─ LuauConditionLeadingBreak_begin 18
+ │   │       │   │   │   │   │   │   ├─ LuauConditionLeadingBreak_content [18..23]
+ │   │       │   │   │   │   │   │   │   ├─ Newline [18..19]: "\n"
+ │   │       │   │   │   │   │   │   │   └─ ExtraWhitespace [19..23]: "    "
+ │   │       │   │   │   │   │   │   └─ LuauConditionLeadingBreak_end 23
  │   │       │   │   │   │   │   ├─ LuauAccessPath [23..25]
  │   │       │   │   │   │   │   │   ├─ LuauAccessPath_begin 23
  │   │       │   │   │   │   │   │   ├─ LuauAccessPath_content [23..24]
@@ -136,6 +140,8 @@ sparkdown [0..94]
  │   │       │   │   │           └─ LuauDoBlock_end_c2 [49..52]
  │   │       │   │   │               └─ LuauEndKeyword [49..52]: "end"
  │   │       │   │   └─ LuauForLoop_end 52
+ │   │       │   │       ├─ LuauForLoop_end_c1 52
+ │   │       │   │       └─ LuauForLoop_end_c2 52
  │   │       │   ├─ Newline [52..53]: "\n"
  │   │       │   ├─ LuauWhileLoop [53..89]
  │   │       │   │   ├─ LuauWhileLoop_begin [53..60]
@@ -150,8 +156,12 @@ sparkdown [0..94]
  │   │       │   │   │   ├─ LuauWhileCondition [60..67]
  │   │       │   │   │   │   ├─ LuauWhileCondition_begin 60
  │   │       │   │   │   │   ├─ LuauWhileCondition_content [60..67]
- │   │       │   │   │   │   │   ├─ Newline [60..61]: "\n"
- │   │       │   │   │   │   │   ├─ ExtraWhitespace [61..65]: "    "
+ │   │       │   │   │   │   │   ├─ LuauConditionLeadingBreak [60..65]
+ │   │       │   │   │   │   │   │   ├─ LuauConditionLeadingBreak_begin 60
+ │   │       │   │   │   │   │   │   ├─ LuauConditionLeadingBreak_content [60..65]
+ │   │       │   │   │   │   │   │   │   ├─ Newline [60..61]: "\n"
+ │   │       │   │   │   │   │   │   │   └─ ExtraWhitespace [61..65]: "    "
+ │   │       │   │   │   │   │   │   └─ LuauConditionLeadingBreak_end 65
  │   │       │   │   │   │   │   ├─ LuauAccessPath [65..66]
  │   │       │   │   │   │   │   │   ├─ LuauAccessPath_begin 65
  │   │       │   │   │   │   │   │   ├─ LuauAccessPath_content [65..66]
@@ -214,6 +224,8 @@ sparkdown [0..94]
  │   │       │   │   │           └─ LuauDoBlock_end_c2 [86..89]
  │   │       │   │   │               └─ LuauEndKeyword [86..89]: "end"
  │   │       │   │   └─ LuauWhileLoop_end 89
+ │   │       │   │       ├─ LuauWhileLoop_end_c1 89
+ │   │       │   │       └─ LuauWhileLoop_end_c2 89
  │   │       │   └─ Newline [89..90]: "\n"
  │   │       └─ LuauFunctionBody_end 90
  │   └─ LuauFunctionDefinition_end [90..93]
