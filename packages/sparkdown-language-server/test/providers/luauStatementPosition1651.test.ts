@@ -1,6 +1,6 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { getCompletions } from "../../src/utils/providers/getCompletions";
 import { complete, labelsAt } from "./completionHarness";
 
@@ -657,6 +657,10 @@ describe.each(["match", "plural"])("the value keywords after `%s` are the ones t
       .flat()
       .filter((diagnostic) => diagnostic.severity === 1).length;
   };
+
+  beforeAll(() => {
+    errorsIn(STORED);
+  }, 60_000);
 
   test.each<[string, (code: string) => string]>([
     ["an interpolation", (code) => `scene a\n  You {${code} ${ON_THE_LINE}}.\nend\n`],
