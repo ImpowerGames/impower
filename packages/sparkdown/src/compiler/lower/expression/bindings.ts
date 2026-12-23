@@ -23,7 +23,9 @@ export function makeGlobalFunctionCall(
   if (range && ctx) {
     validateStdLibDeprecation(resolved, range, ctx);
   }
-  return new FunctionCall(new Identifier(resolved), args);
+  const call = new FunctionCall(new Identifier(resolved), args);
+  call.namesGlobalBuiltin = true;
+  return call;
 }
 
 export function resolveCallableBinding(

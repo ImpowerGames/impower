@@ -101,6 +101,17 @@ export class FunctionCall extends Expression {
 
   public shouldPopReturnedValue: boolean = false;
 
+  public namesGlobalBuiltin: boolean = false;
+
+  private _readsAssignedGlobal: boolean = false;
+
+  get resolutionKey(): string | null {
+    if (this.isUserCall) {
+      return this._proxyDivert.callResolutionKey;
+    }
+    return this._readsAssignedGlobal ? `call:${this.name}:value` : null;
+  }
+
   constructor(functionName: Identifier, args: Expression[]) {
     super();
 
@@ -290,6 +301,18 @@ export class FunctionCall extends Expression {
   // discarded. A read count or turns since is its target's symbol value, or
   // the variable that holds one, then `CountOf`.
   public override EmitExpression(emitter: ProgramEmitter): void {
+    if (this._readsAssignedGlobal) {
+      emitter.recordResolution(this.resolutionKey!);
+      for (const arg of this.args) {
+        emitter.emitObject(arg);
+      }
+      emitter.emit(Op.GetVar, emitter.variable(this.name));
+      emitter.emit(Op.CallValue, 0, this.args.length);
+      if (this.shouldPopReturnedValue) {
+        emitter.emit(Op.Pop);
+      }
+      return;
+    }
     if (this.isTurnsSince || this.isReadCount) {
       if (this.args.length !== 1) {
         emitter.unsupported(this.name);
@@ -353,6 +376,8 @@ export class FunctionCall extends Expression {
 
   public override ResolveWith(context: Story): void {
     super.ResolveWith(context);
+    this._readsAssignedGlobal =
+      this.namesGlobalBuiltin && context.assignsGlobally(this.name);
 
     // If we aren't using the proxy divert after all (e.g. if
     // it's a native function call), but we still have arguments,

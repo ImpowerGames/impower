@@ -1,0 +1,182 @@
+import { describe, expect, test } from "vitest";
+import { recordedScript, storyBeats } from "../program/programHarness";
+import { runConformanceSource } from "./conformanceTestHarness";
+
+const NEW = `function(n) return "new" end`;
+
+const passes = (cases: [string, string][]) =>
+  test.for<[string, string]>(cases)("%s", ([_, source], context) => {
+    const { errorMessages, returnedOK } = runConformanceSource(source, context);
+    expect(errorMessages).toEqual([]);
+    expect(returnedOK).toBe(true);
+  });
+
+const shows = (cases: [string, string, string[]][]) =>
+  test.for<[string, string, string[]]>(cases)("%s", ([_, source, shown], context) => {
+    const { beats, errors } = storyBeats(recordedScript(source, context));
+    expect(errors).toEqual([]);
+    expect(beats.map((beat) => beat.text.trim())).toEqual(shown);
+  });
+
+describe("a dot call of a field named like a builtin method", () => {
+  passes([
+    [
+      "calls a function written in the table",
+      `local u = { upper = function(s) return "mine" .. s end }\nassert(u.upper("a") == "minea")`,
+    ],
+    [
+      "calls a function defined into the table",
+      `local t = {}\nfunction t.upper(s) return "own" .. s end\nassert(t.upper("a") == "owna")`,
+    ],
+    [
+      "passes exactly the arguments written",
+      `local t = { insert = function(...) return select("#", ...), ... end }
+local count, first, second = t.insert(t, 1)
+assert(count == 2 and first == t and second == 1)
+assert(t.insert() == 0)`,
+    ],
+    [
+      "does not measure its argument",
+      `local t = { len = function(a) return "own" .. a end }\nassert(t.len("x") == "ownx")`,
+    ],
+    [
+      "calls the field of a nested table",
+      `local t = { a = { concat = function(...) return select("#", ...) end } }\nassert(t.a.concat(1, 2) == 2)`,
+    ],
+    [
+      "raises an error when the field is missing",
+      `local t = {}
+local ok, message = pcall(function() return t.upper("a") end)
+assert(not ok and string.find(message, "attempt to call a nil value", 1, true))`,
+    ],
+    [
+      "calls the string library on a string",
+      `local s = "ab"\nassert(s.upper(s) == "AB" and s.upper("q") == "Q")`,
+    ],
+    [
+      "leaves a colon call on a string as it was",
+      `local s = "ab"\nassert(("a"):upper() == "A" and s:upper() == "AB")`,
+    ],
+  ]);
+});
+
+describe("a library constant", () => {
+  passes([
+    ["is the library's when nothing hides it", `assert(math.pi > 3.14 and -math.pi < -3.14 and _VERSION == "Luau")`],
+    ["is read from a local of the library's name", `local math = { pi = 3 }\nassert(math.pi == 3 and -math.pi == -3)`],
+    ["is read from a parameter", `local function f(math) return math.pi end\nassert(f({ pi = 3 }) == 3)`],
+    [
+      "is read from a local a closure captures",
+      `local math = { pi = 3 }\nlocal f = function() return math.pi end\nassert(f() == 3)`,
+    ],
+    [
+      "is read from a local only inside its block",
+      `local inside
+do
+  local math = { pi = 3 }
+  inside = math.pi
+end
+assert(inside == 3 and math.pi > 3.14)`,
+    ],
+    [
+      "is read from an assigned global once the assignment has run",
+      `local read = function() return math.pi, -math.pi, not math.pi end
+local before = read()
+math = { pi = 3 }
+local pi, negative, negated = read()
+assert(before > 3.14 and pi == 3 and negative == -3 and negated == false)
+math = { abs = math }
+pi, negated = math.pi, not math.pi
+assert(pi == nil and negated == true)`,
+    ],
+    [
+      "is the assigned value for a constant with no library",
+      `local before = _VERSION\n_VERSION = false\nassert(before == "Luau" and _VERSION == false)`,
+    ],
+  ]);
+
+  shows([
+    [
+      "is read from a declared global",
+      "store math = { pi = 3 }\nstore half = math.pi\nscene start\n  Got {math.pi} {-math.pi} {half}.\nend\n",
+      ["Got 3 -3 3."],
+    ],
+    [
+      "is read from a global stored in the globals table",
+      "scene start\n  Got {math.huge}.\n  & _G.math = { huge = 3 }\n  Got {math.huge}.\nend\n",
+      ["Got inf.", "Got 3."],
+    ],
+    ["is read from a declared constant", "const math = { pi = 3 }\nscene start\n  Got {math.pi}.\nend\n", ["Got 3."]],
+  ]);
+});
+
+describe("a call by the name of a builtin the script assigns", () => {
+  passes([
+    ["calls the new value later in the same function", `type = ${NEW}\nassert(type(1) == "new")`],
+    [
+      "calls the new value from a closure written above the assignment",
+      `local f = function() return type(1) end
+local before = f()
+type = ${NEW}
+assert(before == "number" and f() == "new")`,
+    ],
+    [
+      "passes the arguments the new value takes",
+      `local count = function(...) return type(...) end
+type = function(...) return select("#", ...), 7 end
+local function two() return 1, 2 end
+local n, seven = count(two())
+assert(n == 2 and seven == 7)`,
+    ],
+    [
+      "calls a builtin that takes a function by its new value",
+      `local call = function() return pcall(error) end
+local before = call()
+pcall = function() return "mine" end
+assert(before == false and call() == "mine")`,
+    ],
+  ]);
+
+  shows([
+    [
+      "calls the new value from another function",
+      `function change()
+  type = ${NEW}
+end
+function other() return type(1) end
+scene start
+  Got {other()}.
+  & change()
+  Got {other()}.
+end
+`,
+      ["Got number.", "Got new."],
+    ],
+    [
+      "calls the new value on the next line of a scene",
+      `scene start\n  Got {type(1)}.\n  & type = ${NEW}\n  Got {type(1)}.\nend\n`,
+      ["Got number.", "Got new."],
+    ],
+    [
+      "calls the new value a scene stores in the globals table",
+      `scene start\n  Got {type(1)}.\n  & _G.type = ${NEW}\n  Got {type(1)}.\nend\n`,
+      ["Got number.", "Got new."],
+    ],
+    [
+      "calls the new value a scene writes with rawset",
+      `scene start\n  Got {type(1)}.\n  & rawset(_G, "type", ${NEW})\n  Got {type(1)}.\nend\n`,
+      ["Got number.", "Got new."],
+    ],
+    [
+      "calls nothing when the new value is nil",
+      `function attempt() return (pcall(function() return type(1) end)) end
+scene start
+  Got {attempt()}.
+  & type = nil
+  Got {attempt()}.
+end
+`,
+      ["Got true.", "Got false."],
+    ],
+  ]);
+});

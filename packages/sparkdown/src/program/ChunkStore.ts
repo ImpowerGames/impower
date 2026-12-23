@@ -13,6 +13,8 @@ import { Divert } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { DivertTarget } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/DivertTarget";
 import { Gather } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
 import { FlowBase } from "../inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowBase";
+import { NumberExpression } from "../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
+import { StringExpression } from "../inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { FunctionCall } from "../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import type { ParsedObject } from "../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Story as ParsedStory } from "../inkjs/compiler/Parser/ParsedHierarchy/Story";
@@ -3618,7 +3620,9 @@ const readAssignment = (obj: VariableAssignment): string => obj.resolutionKey;
 const readCall = (obj: FunctionCall): string =>
   obj.isUserCall
     ? `${obj.proxyDivert.callResolutionKey}|${targetOf(obj.proxyDivert.targetContent)}`
-    : "native";
+    : (obj.resolutionKey ?? "native");
+const readLibrary = (obj: NumberExpression | StringExpression): string =>
+  obj.library?.resolutionKey ?? "constant";
 const readJump = (obj: Divert): string =>
   `${obj.programJumpKey}|${targetOf(obj.targetContent)}`;
 const readLabel = (obj: Gather | Choice): string => obj.programResolutionKey;
@@ -3842,9 +3846,19 @@ export const resolutionsOf = (
       out.push(obj.resolutionKey);
       watch?.(obj, readAssignment);
     }
-    if (obj instanceof FunctionCall && obj.isUserCall) {
-      out.push(obj.proxyDivert.callResolutionKey);
+    if (obj instanceof FunctionCall && (obj.isUserCall || obj.namesGlobalBuiltin)) {
+      const key = obj.resolutionKey;
+      if (key !== null) {
+        out.push(key);
+      }
       watch?.(obj, readCall);
+    }
+    if ((obj instanceof NumberExpression || obj instanceof StringExpression) && obj.library) {
+      const key = obj.library.resolutionKey;
+      if (key !== null) {
+        out.push(key);
+      }
+      watch?.(obj, readLibrary);
     }
     if (obj instanceof Divert && !isOwnJump(obj)) {
       const key = obj.programJumpKey;
