@@ -10,14 +10,14 @@ async function render(src: string, opts: any = { autoOpenAll: true }) {
 
 describe("attributes are removable across a live-preview edit", () => {
   test("editing `#disabled=true` to `false` re-enables the control", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   button "Save" #disabled=true
 }
 `);
     const before = h.overlay.querySelector("button") as HTMLButtonElement;
     expect(before.hasAttribute("disabled")).toBe(true);
 
-    await h.rerender(`view main {
+    await h.rerender(`layout main {
   button "Save" #disabled=false
 }
 `);
@@ -27,14 +27,14 @@ describe("attributes are removable across a live-preview edit", () => {
   });
 
   test("deleting the only attribute clears it from the reused node", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   link "Docs" #href="/docs"
 }
 `);
     const before = h.overlay.querySelector("a") as HTMLAnchorElement;
     expect(before.getAttribute("href")).toBe("/docs");
 
-    await h.rerender(`view main {
+    await h.rerender(`layout main {
   link "Docs"
 }
 `);
@@ -46,7 +46,7 @@ describe("attributes are removable across a live-preview edit", () => {
 
 describe("an authored #id does not destroy its own element", () => {
   test("an input with #id survives the next render", async () => {
-    const src = `view main {
+    const src = `layout main {
   input #id="name_field"
 }
 `;
@@ -63,7 +63,7 @@ describe("an authored #id does not destroy its own element", () => {
   });
 
   test("a label's #for still resolves to the input it names", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   label "Name" #for="name_field"
   input #id="name_field"
 }
@@ -74,7 +74,7 @@ describe("an authored #id does not destroy its own element", () => {
   });
 
   test("unauthored elements omit the DOM id attribute", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   input
 }
 `);
@@ -86,14 +86,14 @@ describe("an authored #id does not destroy its own element", () => {
   });
 
   test("removing an authored #id removes the DOM id attribute", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   input #id="name_field"
 }
 `);
     const before = h.overlay.querySelector("input") as HTMLInputElement;
     const sdId = (before as any).__sdId;
 
-    await h.rerender(`view main {
+    await h.rerender(`layout main {
   input
 }
 `);
@@ -109,7 +109,7 @@ describe("#value is not clamped by the props authored after it", () => {
   test("`#value` before `#max` keeps its value", async () => {
     const h = await render(
       `store volume = 150
-view main {
+layout main {
   slider #value={volume} #min=0 #max=200
 }
 `,
@@ -125,7 +125,7 @@ view main {
   test("the reordered spelling agrees with it", async () => {
     const h = await render(
       `store volume = 150
-view main {
+layout main {
   slider #min=0 #max=200 #value={volume}
 }
 `,

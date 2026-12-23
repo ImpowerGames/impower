@@ -21,7 +21,7 @@ describe("dom control flow (wrapperless)", () => {
   test("an `if` toggling true inserts its content BETWEEN its siblings", async () => {
     const h = createDOMHarness(
       `store show = false
-view s {
+layout s {
   text "A"
   if show then
     text "B"
@@ -46,7 +46,7 @@ view s {
   test("a `for`'s items render in order between its siblings", async () => {
     const h = createDOMHarness(
       `store items = { "x", "y", "z" }
-view s {
+layout s {
   text "<"
   for it in items do
     text "{it}"
@@ -66,7 +66,7 @@ view s {
     const h = createDOMHarness(
       `store outer = true
 store inner = false
-view s {
+layout s {
   text "<"
   if outer then
     text "O"
@@ -96,7 +96,7 @@ view s {
       `store outer = true
 store inner = false
 store never = false
-view s {
+layout s {
   if outer then
     text "O"
     if inner then
@@ -124,7 +124,7 @@ view s {
     const h = createDOMHarness(
       `store mode = 1
 store inner = false
-view s {
+layout s {
   text "<"
   if mode == 1 then
     text "A"
@@ -157,7 +157,7 @@ view s {
   test("no display:contents wrapper elements are emitted", async () => {
     const h = createDOMHarness(
       `store show = true
-view s {
+layout s {
   if show then
     text "B"
   end
@@ -178,7 +178,7 @@ view s {
     const h = createDOMHarness(
       `store choice = "b"
 store opts = { "a", "b", "c" }
-view s {
+layout s {
   dropdown #value={choice} {
     for o in opts do
       option "{o}"
