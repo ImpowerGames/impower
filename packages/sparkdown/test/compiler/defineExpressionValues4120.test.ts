@@ -95,13 +95,15 @@ describe.each(EXPRESSIONS)("a property set to `%s`", (value, message, live) => {
   });
 });
 
-test("a builtin kind's properties get the initial value message only", () => {
-  const synth = compiled("define synth.mine {\n  volume = hp + 1\n}\n");
-  expect(reports(synth).map(({ message }) => message)).toEqual([REFUSED]);
-  expect(synth.context!["synth"]!["mine"].volume).not.toBe("hp + 1");
-  const character = compiled("define character.mine {\n  name = hp + 1\n}\n");
-  expect(reports(character).map(({ message }) => message)).toEqual([REFUSED]);
-  expect(character.context!["character"]!["mine"].name).not.toBe("hp + 1");
+test.each([
+  ["synth", "volume"],
+  ["character", "name"],
+])("in a builtin `%s`, `%s` gets the initial value message only and holds the kind's default", (kind, property) => {
+  const program = compiled(`define ${kind}.mine {\n  ${property} = hp + 1\n}\n`);
+  const kindDefault = program.context![kind]!["$default"][property];
+  expect(kindDefault).toBeDefined();
+  expect(reports(program).map(({ message }) => message)).toEqual([REFUSED]);
+  expect(program.context![kind]!["mine"][property]).toEqual(kindDefault);
 });
 
 test("a list that holds an expression replaces the earlier list, so the context does not keep that one", () => {
@@ -176,11 +178,12 @@ test.each([
   ["hp + * 2", 5],
   ["(1 2)", 1],
   ["10px", 0],
-])("`%s`, which cannot be read, gets no type message from its source text", (value, held) => {
+])("`%s`, which has a syntax error, gets no type message and holds what the running story holds", (value, held) => {
   const program = compiled(`${GADGET}define gadget.mine {\n  value = ${value}\n}\n`);
   expect(reports(program).length).toBeGreaterThan(0);
   expect(reports(program).map(({ message }) => message)).not.toContain("Cannot assign 'string' to 'number' property");
   expect(program.context!["gadget"]!["mine"].value).toBe(held);
+  expect(running(program, "gadget", "mine").value).toBe(held);
 });
 
 test("each edit between a value and an expression matches a cold compile", () => {
