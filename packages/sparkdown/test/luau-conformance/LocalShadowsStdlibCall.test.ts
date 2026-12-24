@@ -131,7 +131,7 @@ describe("a scene's local of a stdlib name", () => {
     ).toEqual(got("Got mine."));
   });
 
-  test("hides the library from a direct call inside a block of the scene", (context) => {
+  test("hides the library from a direct call inside the block of the scene that declares it", (context) => {
     expect(
       play(
         inScene(

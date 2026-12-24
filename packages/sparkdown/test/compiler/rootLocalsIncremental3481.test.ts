@@ -74,6 +74,19 @@ scene harbour
       I trust you.
   end
   The tide is out.
+  label quayside
+  queue
+  | & local rope = 13
+    label on_deck
+    The rope is wet.
+  | The deck is dry.
+  end
+  choose
+    + (waiting) Wait for the boat.
+      & local waited = 14
+  then (aboard)
+    The boat leaves with {boats} aboard.
+  end
 end
 `;
 
@@ -86,6 +99,7 @@ scene street
       The first run opens here.
       & local early = 2
       A plain line follows.
+      label halfway
       & if early > 1 then trust = early end
       Another plain line follows.
       & local late = 3
@@ -191,7 +205,7 @@ const unread = () => {
 const names = (text: string) => [...new Set(text.match(/[A-Za-z_]\w*/g) ?? []), "absent"];
 
 function scopes({ parts }: BodyLocals): string {
-  const kept = parts.filter(({ part }) => part.kind !== "statement" || part.entries.length > 0);
+  const kept = parts.filter(({ part }) => part.kind !== "statement" || part.entries.length + part.labels.length > 0);
   return JSON.stringify(kept, (key, value) => (key === "settled" ? undefined : value));
 }
 
@@ -208,6 +222,7 @@ function answers(table: BodyLocals, text: string, step: number): string {
           table.answer(name, at),
           table.declarationOf(name, at),
           table.declared(name, at),
+          table.bindingPaths(name, at),
         ].join(" "),
       );
     }
@@ -292,6 +307,15 @@ const EDITS: [label: string, find: string, insert: string][] = [
   ["a removed end of a choose block", "    The street empties.\n  end\n", "    The street empties.\n"],
   ["an added end", "  The rain keeps falling.\n", "  The rain keeps falling.\nend\n"],
   ["renamed flow parameters", "(guest, mood)", "(visitor)"],
+  ["dialogue inside a queue arm", "The rope is wet", "The rope is wet through"],
+  ["a removed declaration inside a queue arm", "& local rope = 13", "The rope is new."],
+  ["a removed label inside a queue arm", "    label on_deck\n", ""],
+  ["a removed queue header", "  queue\n", ""],
+  ["a removed label of a flow", "  label quayside\n", ""],
+  ["an added label of a flow", "  if trust > 3 then\n", "  label doorstep\n  if trust > 3 then\n"],
+  ["an added label inside a block", "    local inside = 12\n", "    local inside = 12\n    label indoors\n"],
+  ["a removed label of a choice", "+ (waiting) Wait", "+ Wait"],
+  ["a removed label of a then clause", "then (aboard)", "then"],
 ];
 
 const RUN_EDITS: [label: string, find: string, insert: string][] = [
@@ -309,6 +333,10 @@ const RUN_EDITS: [label: string, find: string, insert: string][] = [
   ["a line that opens a block inside a run", "    A story line stands alone.\n", "    if trust then\n"],
   ["a line that closes the block around a run", "    A story line stands alone.\n", "  end\n"],
   ["a block opened and closed inside a run", "    A story line stands alone.\n", "    do\n      & local boxed = 9\n      Boxed in.\n    end\n"],
+  ["a removed label inside a run", "      label halfway\n", ""],
+  ["an added label inside a run", "      The fifth run opens here.\n", "      The fifth run opens here.\n      label turning\n"],
+  ["a label added to a choice of a run", "+ Second pick", "+ (second) Second pick"],
+  ["a label added to a `then` clause", "  then\n", "  then (settling)\n"],
   ["a removed `end` of a block inside a run", "      The fifth run closes here.\n    end\n", "      The fifth run closes here.\n"],
 ];
 

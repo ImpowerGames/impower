@@ -93,6 +93,7 @@ import {
   KEEP_OR,
   LEAVE_CONTINUE,
   NATIVE_CALL_ARGS,
+  NATIVE_RECEIVER_LAST,
   NUM_FLOAT,
   Op,
   RunKind,
@@ -2509,6 +2510,9 @@ export class ProgramStory {
         const params = state.PopEvaluationStack(
           callArgs ? auxOf(w0) : func.numberOfParameters,
         );
+        if (flags & NATIVE_RECEIVER_LAST) {
+          params.unshift(params.pop()!);
+        }
         state.PushEvaluationStack(
           callNativeFunction(this, func, params, callArgs) as InkObject,
         );

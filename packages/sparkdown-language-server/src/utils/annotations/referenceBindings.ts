@@ -1,6 +1,6 @@
 import { Reference } from "@impower/sparkdown/src/compiler/documents";
 import { LocalBindings } from "@impower/sparkdown/src/compiler/syntax";
-import { bodyLocalsOf } from "@impower/sparkdown/src/compiler/typecheck";
+import { bodyDeclarationsOf } from "@impower/sparkdown/src/compiler/typecheck";
 import { SparkdownLanguageServerWorkspace } from "../../classes/SparkdownLanguageServerWorkspace";
 
 export const referenceBindings = (
@@ -14,7 +14,7 @@ export const referenceBindings = (
       bindings.set(
         uri,
         tree && document
-          ? new LocalBindings(tree, (a, b) => document.read(a, b), bodyLocalsOf(tree, () => document.getText()))
+          ? new LocalBindings(tree, (a, b) => document.read(a, b), bodyDeclarationsOf(tree, () => document.getText()))
           : null,
       );
     }

@@ -1,7 +1,8 @@
 import type { Tree } from "@lezer/common";
 import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/props/cachedCompilerProp";
 import { topLevelNodes } from "../../syntax/cstTraversal";
-import { readParts, rereadParts, type Part, type PlacedPart } from "./bodyLocalParts";
+import type { BodyDeclarations } from "../../syntax/localBinding";
+import { placeParts, readParts, rereadParts, type Part, type PlacedPart } from "./bodyLocalParts";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import type { ChooseEntry, ScopeEntry } from "./statementScopes";
 
@@ -10,6 +11,8 @@ export const LOCAL_BY_NAME = "only";
 export const LOCAL_OUT_OF_SCOPE = "none";
 
 export const LOCAL_MAYBE = "maybe";
+
+export type BindingPaths = "none" | "some" | "every";
 
 interface Range {
   from: number;
@@ -28,6 +31,8 @@ interface Declaration {
   throughCondition: boolean;
   hidden: readonly Range[];
   certainTo: number;
+  boundTo: number;
+  callsTo: number;
 }
 
 interface Reach {
@@ -36,6 +41,8 @@ interface Reach {
   throughCondition: boolean;
   hidden: readonly Range[];
   certainTo: number;
+  boundTo: number;
+  callsTo: number;
   pending: readonly Range[];
 }
 
@@ -47,6 +54,8 @@ const FLOW_REACH: Reach = {
   throughCondition: false,
   hidden: [],
   certainTo: EVERYWHERE,
+  boundTo: EVERYWHERE,
+  callsTo: EVERYWHERE,
   pending: [],
 };
 
@@ -62,9 +71,16 @@ interface Flow {
   parent: number;
 }
 
+interface PlacedLabel {
+  slot: number;
+  flow: number;
+  at: number;
+}
+
 interface LocalsIndex {
   declarations: Map<string, PlacedDeclaration[]>;
   flows: Flow[];
+  labels: PlacedLabel[];
 }
 
 const tables = new WeakMap<Tree, BodyLocals>();
@@ -77,6 +93,10 @@ export function bodyLocalsOf(tree: Tree, documentText: () => string, cache?: Lua
     tables.set(tree, table);
   }
   return table;
+}
+
+export function bodyDeclarationsOf(tree: Tree, documentText: () => string, cache?: LuauDocumentCache): BodyDeclarations {
+  return { declarationOf: (name, at) => bodyLocalsOf(tree, documentText, cache).declarationOf(name, at) };
 }
 
 export function carryBodyLocals(
@@ -128,6 +148,20 @@ export class BodyLocals {
     return maybe ? LOCAL_MAYBE : LOCAL_OUT_OF_SCOPE;
   }
 
+  bindingPaths(name: string, at: number): BindingPaths {
+    const list = this.index.declarations.get(name);
+    if (!list) return "none";
+    const around = this.flowsAround(at);
+    let paths: BindingPaths = "none";
+    for (const declared of list) {
+      if (at - this.startOf(declared.slot) >= declared.declaration.callsTo) continue;
+      if (!this.visibleAt(declared, at, around)) continue;
+      if (this.boundOnEveryPath(declared, at, around)) return "every";
+      paths = "some";
+    }
+    return paths;
+  }
+
   declarationOf(name: string, at: number): number | null {
     const list = this.index.declarations.get(name);
     if (!list) return null;
@@ -155,6 +189,18 @@ export class BodyLocals {
       if (declares) names.push(name);
     }
     return names;
+  }
+
+  protected boundOnEveryPath(declared: PlacedDeclaration, at: number, around: Set<number>): boolean {
+    const { slot, flow, declaration } = declared;
+    if (flow < 0) return true;
+    const [innermost] = around;
+    if (flow !== innermost || at - this.startOf(slot) > declaration.boundTo) return false;
+    const from = this.positionOf(declared);
+    return !this.index.labels.some((label) => {
+      const position = this.startOf(label.slot) + label.at;
+      return label.flow === flow && from < position && position <= at;
+    });
   }
 
   protected startOf(slot: number): number {
@@ -212,7 +258,7 @@ function sameParts(before: readonly PlacedPart[], after: readonly PlacedPart[]):
 }
 
 function indexOf(parts: readonly PlacedPart[]): LocalsIndex {
-  const index: LocalsIndex = { declarations: new Map(), flows: [] };
+  const index: LocalsIndex = { declarations: new Map(), flows: [], labels: [] };
   const open: number[] = [];
   parts.forEach(({ part }, slot) => {
     if (part.kind === "end") {
@@ -225,6 +271,7 @@ function indexOf(parts: readonly PlacedPart[]): LocalsIndex {
       open.push(index.flows.length - 1);
     }
     const flow = open[open.length - 1] ?? -1;
+    for (const at of labelsOf(part)) index.labels.push({ slot, flow, at });
     for (const declaration of declarationsOf(part)) {
       const placed = { slot, flow, declaration };
       const list = index.declarations.get(declaration.name);
@@ -233,6 +280,23 @@ function indexOf(parts: readonly PlacedPart[]): LocalsIndex {
     }
   });
   return index;
+}
+
+const NO_LABELS: readonly number[] = [];
+const LABEL_AT_START: readonly number[] = [0];
+const partLabels = new WeakMap<Part, readonly number[]>();
+
+function labelsOf(part: Part): readonly number[] {
+  if (part.kind === "label") return LABEL_AT_START;
+  if (part.kind !== "statement") return NO_LABELS;
+  let labels = partLabels.get(part);
+  if (!labels) {
+    const nested: PlacedPart[] = [];
+    placeParts(part.entries, 0, nested);
+    labels = [...part.labels, ...nested.flatMap((placed) => labelsOf(placed.part).map((at) => placed.at + at))];
+    partLabels.set(part, labels);
+  }
+  return labels;
 }
 
 const partDeclarations = new WeakMap<Part, readonly Declaration[]>();
@@ -256,7 +320,7 @@ function declarationsOf(part: Part): readonly Declaration[] {
 function declare(
   local: { name: string; at: number; visibleFrom: number },
   origin: number,
-  { place, to, throughCondition, hidden, certainTo }: Reach,
+  { place, to, throughCondition, hidden, certainTo, boundTo, callsTo }: Reach,
   found: Declaration[],
   parameter = false,
 ): void {
@@ -270,6 +334,8 @@ function declare(
     throughCondition,
     hidden,
     certainTo,
+    boundTo,
+    callsTo,
   });
 }
 
@@ -301,8 +367,10 @@ function collect(
         return;
       }
       case "arms": {
-        const around = entry.to === undefined ? reach : { ...FLOW_REACH, to: origin + entry.to };
-        collect(entry.entries, origin, { ...around, place: "arm", certainTo: -1 }, found, false);
+        const to = origin + entry.to;
+        const around = entry.outlived ? reach : { ...FLOW_REACH, to };
+        const callsTo = around.place === "flow" ? to : around.callsTo;
+        collect(entry.entries, origin, { ...around, place: "arm", certainTo: -1, boundTo: -1, callsTo }, found, false);
         return;
       }
       case "choose":
@@ -320,6 +388,7 @@ function collectChoose(entry: ChooseEntry<Part>, origin: number, reach: Reach, f
     ...reach,
     hidden: [...reach.hidden, ...reach.pending],
     certainTo: reach.pending.length > 0 ? Math.min(reach.certainTo, to) : reach.certainTo,
+    boundTo: reach.pending.length > 0 ? Math.min(reach.boundTo, to) : reach.boundTo,
     pending: [],
   };
   entry.bodies.forEach((body, passed) => {
@@ -336,6 +405,7 @@ function collectChoose(entry: ChooseEntry<Part>, origin: number, reach: Reach, f
         ...deferred,
         hidden: next === undefined ? deferred.hidden : [...deferred.hidden, { from: next, to: choicesEnd }],
         certainTo: Math.min(deferred.certainTo, next ?? to),
+        boundTo: Math.min(deferred.boundTo, next ?? choicesEnd),
       },
       found,
       false,

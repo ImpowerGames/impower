@@ -34,8 +34,7 @@ import { LibraryConstant } from "../../../inkjs/compiler/Parser/ParsedHierarchy/
 import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
 import { makeSource } from "../weave/debugMetadata";
 import {
-  METHOD_PREFIX,
-  isBuiltinMethod,
+  builtinMethodNative,
   isStdLibNamespaceName,
   lookupGlobalStdLibBuiltin,
 } from "../../../program/stdlib/StdLibSignatures";
@@ -80,6 +79,7 @@ import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
 import { buildDebugMetadata, placeReports, stampDebugMetadata } from "../weave/debugMetadata";
 import { bindingName, syntheticId } from "../luau/functionBindings";
+import type { BindingPaths } from "../../typecheck/bridge/readLuauAst";
 import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { lowerDivertPath } from "../weave/diverts";
 import {
@@ -95,7 +95,7 @@ import {
 import { reportValueInVain } from "../luau/lineContinuation";
 import { readsOwnLocal } from "../luau/statementReading";
 import {
-  localHidesStdLib,
+  pathsHidingStdLib,
   makeGlobalFunctionCall,
   resolveCallableBinding,
 } from "./bindings";
@@ -515,13 +515,13 @@ export function lowerNamePath(
   const identifiers = names.map((name) => astIdentifier(name, ctx));
   const dotted = identifiers.map((id) => id.name).join(".");
   const constVal = lookupStdLibConstant(dotted);
-  if (
-    constVal !== undefined &&
-    !localHidesStdLib(names[0]!.name, ctx, offsetAt(names[0]!.location.begin, ctx))
-  ) {
-    const constant = lowerStdLibConstant(constVal);
-    constant.library = new LibraryConstant(names.map((name) => name.name));
-    return constant;
+  if (constVal !== undefined) {
+    const hidingPaths = pathsHidingStdLib(names[0]!.name, ctx, offsetAt(names[0]!.location.begin, ctx));
+    if (hidingPaths !== "every") {
+      const constant = lowerStdLibConstant(constVal);
+      constant.library = new LibraryConstant(names.map((name) => name.name), hidingPaths === "some");
+      return constant;
+    }
   }
   const ref = new VariableReference(identifiers);
   if (ctx.stampExpressionSpans) {
@@ -585,7 +585,8 @@ function lowerCall(
     const callee = lowerExpression(func, source, ctx);
     return callee ? new CallValueExpression(callee, args) : null;
   }
-  if (callsLocal(name, offsetAt(call.location.begin, ctx), ctx)) {
+  const callPaths = pathsCallingLocal(name, offsetAt(call.location.begin, ctx), ctx);
+  if (callPaths === "every") {
     return new CallValueExpression(
       new VariableReference([new Identifier(name)]),
       args,
@@ -596,21 +597,19 @@ function lowerCall(
     args,
     rangeOf(call.location, ctx),
     ctx,
+    callPaths === "some",
   );
   functionCall.proxyDivert.argumentsMalformed = call.malformed;
   return functionCall;
 }
 
-function callsLocal(
+function pathsCallingLocal(
   name: string,
   at: number,
   ctx: LowerContext,
-): boolean {
-  if (resolveCallableBinding(name, ctx) === "local") return true;
-  return (
-    lookupGlobalStdLibBuiltin(name) !== null &&
-    localHidesStdLib(name, ctx, at)
-  );
+): BindingPaths {
+  if (resolveCallableBinding(name, ctx) === "local") return "every";
+  return lookupGlobalStdLibBuiltin(name) === null ? "none" : pathsHidingStdLib(name, ctx, at);
 }
 
 const STDLIB_NAMESPACES: ReadonlySet<string> = new Set(
@@ -631,11 +630,14 @@ function resolveStdlibMethodCall(
 
   const builtin = mapStdLibCallToBuiltin(receiverName, methodName, args.length);
   const isNamespace = STDLIB_NAMESPACES.has(receiverName) || isStdLibNamespaceName(receiverName);
-  if (
-    (builtin || isNamespace) &&
-    localHidesStdLib(receiverNames![0]!.name, ctx, offsetAt(receiverNames![0]!.location.begin, ctx))
-  ) {
-    if (isColonForm) return { stdlibMember: null };
+  const hidingPaths =
+    builtin || isNamespace
+      ? pathsHidingStdLib(receiverNames![0]!.name, ctx, offsetAt(receiverNames![0]!.location.begin, ctx))
+      : "none";
+  if (isColonForm && (hidingPaths === "every" || (hidingPaths === "some" && !builtin))) {
+    return { stdlibMember: null };
+  }
+  if (hidingPaths === "every") {
     const receiver = lowerExpression(func.expr, source, ctx);
     const lowered = receiver
       ? new CallValueExpression(
@@ -648,14 +650,11 @@ function resolveStdlibMethodCall(
   if (builtin) {
     validateStdLibDeprecation(builtin, rangeOf(func.location, ctx), ctx);
     const builtinCall = new FunctionCall(new Identifier(builtin), args);
-    if (!isColonForm && builtin === `${receiverName}.${methodName}`) {
-      builtinCall.builtinPath = [...receiverNames!.map(({ name }) => name), methodName];
-    }
-    const lowered =
-      receiverName === "count" && methodName === "visited"
-        ? new BinaryExpression(builtinCall, new NumberExpression(0, "int"), ">")
-        : builtinCall;
-    return { lowered, stdlibMember: null };
+    builtinCall.builtinPath = [...receiverNames!.map(({ name }) => name), methodName];
+    builtinCall.mayReadLocal = hidingPaths === "some";
+    builtinCall.isColonCall = isColonForm;
+    builtinCall.countsAnyVisit = receiverName === "count" && methodName === "visited";
+    return { lowered: builtinCall, stdlibMember: null };
   }
   if (!isNamespace) return { stdlibMember: null };
   const method = { name: methodName, location: func.indexLocation };
@@ -725,12 +724,8 @@ function lowerMethodCall(
     receiver.unresolvedMember = stdlib.stdlibMember;
   }
 
-  if (isColonForm && isBuiltinMethod(methodName)) {
-    return new FunctionCall(
-      new Identifier(`${METHOD_PREFIX}${methodName}`),
-      [receiver, ...args],
-    );
-  }
+  const native = isColonForm ? builtinMethodNative(methodName) : null;
+  if (native) return new FunctionCall(new Identifier(native), [receiver, ...args]);
 
   const key = new StringExpression([new Text(methodName)]);
   if (isColonForm) {
@@ -767,7 +762,8 @@ function coerceFunctionCallShorthand(
     const path = expr.pathIdentifiers;
     if (path.length === 1 && path[0]?.name) {
       const nameStr = path[0].name;
-      if (callsLocal(nameStr, range.from, ctx)) {
+      const callPaths = pathsCallingLocal(nameStr, range.from, ctx);
+      if (callPaths === "every") {
         return new CallValueExpression(
           new VariableReference([new Identifier(nameStr)]),
           [],
@@ -778,6 +774,7 @@ function coerceFunctionCallShorthand(
         [],
         range,
         ctx,
+        callPaths === "some",
       );
     }
     return new CallValueExpression(expr, []);

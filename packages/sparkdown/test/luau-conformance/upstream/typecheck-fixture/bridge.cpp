@@ -84,9 +84,10 @@ std::string run(const Request& request)
     return session->run(request);
 }
 
-std::string failure(const char* kind, const std::string& message)
+std::string failure(const char* kind, const std::string& message, std::optional<size_t> handlerCalls = std::nullopt)
 {
-    return "{\"failure\":" + quote(kind) + ",\"message\":" + quote(message) + "}";
+    const std::string calls = handlerCalls ? ",\"handlerCalls\":" + std::to_string(*handlerCalls) : "";
+    return "{\"failure\":" + quote(kind) + ",\"message\":" + quote(message) + calls + "}";
 }
 
 } // namespace
@@ -124,7 +125,7 @@ EMSCRIPTEN_KEEPALIVE const char* fixture_call(const char* bytes, int length)
     }
     catch (const Luau::InternalCompilerError& e)
     {
-        response = failure("internal-error", e.what());
+        response = failure("internal-error", e.what(), session ? session->internalErrorCalls : std::nullopt);
     }
     catch (const std::bad_alloc&)
     {

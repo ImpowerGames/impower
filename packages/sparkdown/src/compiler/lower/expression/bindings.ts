@@ -5,7 +5,8 @@ import { lookupGlobalStdLibBuiltin } from "../../../program/stdlib/StdLibSignatu
 import type { LowerContext } from "../context";
 import { takesOffset } from "../memo/recordingContext";
 import { resolveFunctionBinding, type FunctionBinding } from "../luau/functionBindings";
-import { answersDeclaration, bodyLocalAnswer, mayAnswerDeclaration } from "../luau/bodyLocalReads";
+import { bodyBindingPaths, bodyLocalAnswer, mayAnswerDeclaration } from "../luau/bodyLocalReads";
+import type { BindingPaths } from "../../typecheck/bridge/readLuauAst";
 import { currentStatement } from "../memo/statementShape";
 import { validateStdLibDeprecation } from "../luau/luauAst";
 
@@ -14,6 +15,7 @@ export function makeGlobalFunctionCall(
   args: Expression[],
   range?: { from: number; to: number },
   ctx?: LowerContext,
+  mayReadLocal = false,
 ): FunctionCall {
   const resolved = lookupGlobalStdLibBuiltin(name.name);
   if (!resolved) return new FunctionCall(name, args);
@@ -22,6 +24,7 @@ export function makeGlobalFunctionCall(
   }
   const call = new FunctionCall(new Identifier(resolved), args);
   call.builtinPath = [resolved];
+  call.mayReadLocal = mayReadLocal;
   return call;
 }
 
@@ -44,17 +47,17 @@ export function resolveCallableBinding(
   return null;
 }
 
-export function localHidesStdLib(
+export function pathsHidingStdLib(
   name: string,
   ctx: LowerContext,
   at: number,
-): boolean {
+): BindingPaths {
   const locals = ctx.declaredLocalsStack ?? [];
   for (let i = locals.length - 1; i >= 0; i--) {
     const frame = locals[i]!;
-    if (frame.has(name) && localInScope(frame, name, at)) return true;
+    if (frame.has(name) && localInScope(frame, name, at)) return "every";
   }
-  return answersDeclaration(bodyLocalAnswer(name, at, ctx));
+  return bodyBindingPaths(name, at, ctx);
 }
 
 export function readsLocalAt(name: string, ctx: LowerContext, at: number): boolean {

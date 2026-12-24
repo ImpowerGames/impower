@@ -22,7 +22,13 @@ export type Part = PartSpan &
     | { kind: "flow"; parameters: readonly ParameterName[] }
     | { kind: "end" }
     | { kind: "condition" }
-    | { kind: "statement"; entries: readonly ScopeEntry<Part>[]; settled: readonly SettledRun[] }
+    | { kind: "label" }
+    | {
+        kind: "statement";
+        entries: readonly ScopeEntry<Part>[];
+        settled: readonly SettledRun[];
+        labels: readonly number[];
+      }
   );
 
 export interface PlacedPart {
@@ -93,9 +99,10 @@ class PartReader {
     const span: PartSpan = { node: node.name, length: node.to - node.from };
     if (FLOWS.has(node.name)) return { ...span, kind: "flow", parameters: this.parameters(node) };
     if (node.name === "LuauEndKeyword") return { ...span, kind: "end" };
+    if (node.name === "LabelAnchor") return { ...span, kind: "label" };
     if (!LUAU_STATEMENTS.has(node.name) && !isAlternator(node)) return null;
     const part = this.part(node, before);
-    return part.kind === "statement" && part.entries.length + part.settled.length === 0 ? null : part;
+    return part.kind === "statement" && part.entries.length + part.settled.length + part.labels.length === 0 ? null : part;
   }
 
   protected part(node: SyntaxNodeLike, before?: PartsAt): Part {
@@ -104,11 +111,14 @@ class PartReader {
     const span: PartSpan = { node: node.name, length: node.to - node.from };
     if (isExplicitRuleName(node.name, "LuauUntilCondition")) return { ...span, kind: "condition" };
     const opening = before && this.openingPart(node, before);
-    const within = new Map<number, Part>();
-    if (opening) placeParts(opening.entries, node.from, within);
+    const placed: PlacedPart[] = [];
+    if (opening) placeParts(opening.entries, node.from, placed);
+    const within = new Map(placed.map(({ at, part }) => [at, part]));
     const partOf = (child: SyntaxNodeLike) => this.part(child, within);
     if (isAlternator(node)) {
-      return { ...span, kind: "statement", entries: readArmScopes(node, node.from, this.text, partOf), settled: [] };
+      const labels: number[] = [];
+      const entries = readArmScopes(node, node.from, this.text, partOf, labels);
+      return { ...span, kind: "statement", entries, settled: [], labels };
     }
     const known = opening ? this.knownRuns(opening.settled, node.from, within) : [];
     return { ...span, kind: "statement", ...readStatementScopes(node, this.text, this.index, partOf, known) };
@@ -131,14 +141,14 @@ class PartReader {
   protected knownRuns(settled: readonly SettledRun[], origin: number, parts: PartsAt): KnownRun<Part>[] {
     const { from: windowFrom, to: windowTo, shift } = this.window!;
     const known: KnownRun<Part>[] = [];
-    const add = (from: number, last: number, statements: KnownRun<Part>["statements"], by: number) => {
+    const add = (from: number, last: number, { statements, labels }: Pick<KnownRun<Part>, "statements" | "labels">, by: number) => {
       if (from >= last) return;
+      const isWithin = (span: { from: number; to: number }) => span.from >= from && span.to <= last;
       known.push({
         from: from + by,
         last: last + by,
-        statements: statements
-          .filter((span) => span.from >= from && span.to <= last)
-          .map(({ part, ...span }) => ({ from: span.from + by, to: span.to + by, part })),
+        statements: statements.filter(isWithin).map(({ part, ...span }) => ({ from: span.from + by, to: span.to + by, part })),
+        labels: labels.filter(isWithin).map((span) => ({ from: span.from + by, to: span.to + by })),
       });
     };
     for (const run of settled) {
@@ -147,8 +157,9 @@ class PartReader {
         return part ? [{ from: origin + from, to: origin + to, part }] : [];
       });
       if (statements.length < run.statements.length) continue;
-      add(origin + run.from, Math.min(origin + run.last, windowFrom - 1), statements, 0);
-      add(Math.max(origin + run.from, windowTo - shift + 1), origin + run.last, statements, shift);
+      const labels = run.labels.map(({ from, to }) => ({ from: origin + from, to: origin + to }));
+      add(origin + run.from, Math.min(origin + run.last, windowFrom - 1), { statements, labels }, 0);
+      add(Math.max(origin + run.from, windowTo - shift + 1), origin + run.last, { statements, labels }, shift);
     }
     return known;
   }
@@ -164,9 +175,9 @@ class PartReader {
   }
 }
 
-function placeParts(entries: readonly ScopeEntry<Part>[], origin: number, parts: Map<number, Part>): void {
+export function placeParts(entries: readonly ScopeEntry<Part>[], origin: number, parts: PlacedPart[]): void {
   for (const entry of entries) {
-    if (entry.kind === "statement") parts.set(origin + entry.at, entry.part);
+    if (entry.kind === "statement") parts.push({ at: origin + entry.at, part: entry.part });
     else if (entry.kind === "choose") for (const body of [...entry.bodies, entry.gather]) placeParts(body, origin, parts);
     else if (entry.kind !== "local") placeParts(entry.entries, origin, parts);
   }
