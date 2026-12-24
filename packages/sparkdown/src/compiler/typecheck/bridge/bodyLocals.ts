@@ -300,9 +300,11 @@ function collect(
         collect(entry.entries, origin, { ...FLOW_REACH, place: "block", to, throughCondition }, found, false);
         return;
       }
-      case "arms":
-        collect(entry.entries, origin, { ...FLOW_REACH, place: "arm", to: origin + entry.to, certainTo: -1 }, found, false);
+      case "arms": {
+        const around = entry.to === undefined ? reach : { ...FLOW_REACH, to: origin + entry.to };
+        collect(entry.entries, origin, { ...around, place: "arm", certainTo: -1 }, found, false);
         return;
+      }
       case "choose":
         collectChoose(entry, origin, reach, found);
         return;

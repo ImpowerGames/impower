@@ -33,7 +33,7 @@ export type ScopeEntry<P> =
   | { kind: "local"; name: string; at: number; visibleFrom: number }
   | BlockEntry<P>
   | ChooseEntry<P>
-  | { kind: "arms"; to: number; entries: ScopeEntry<P>[] }
+  | { kind: "arms"; to: number | undefined; entries: ScopeEntry<P>[] }
   | { kind: "statement"; at: number; part: P };
 
 interface Span {
@@ -174,6 +174,9 @@ class StatementTokenizer<P> extends LuauTokenizer {
       super.read(node);
     } else if (unread && isChoice) {
       this.push("choice", node.from, node.to, node);
+    } else if (unread && this.functionDepth === 0 && STORY_ALTERNATORS.has(node.name)) {
+      this.pushStatement(this.settle(node), node.from, node.to, node);
+      return;
     } else if (isAlternator(node)) {
       if (this.functionDepth === 0 && node.to > this.lexedTo) this.alternators.push(node);
       super.read(node);
@@ -302,13 +305,6 @@ class ScopeRecorder<P> implements ScopeListener {
   }
 }
 
-function statementsWithin(node: SyntaxNodeLike, text: string, found: SyntaxNodeLike[] = []): SyntaxNodeLike[] {
-  for (let child = node.firstChild; child; child = child.nextSibling) {
-    if (isOwnStatement(child, text)) found.push(child);
-    else if (!isFunctionValue(child)) statementsWithin(child, text, found);
-  }
-  return found;
-}
 
 export function readArmScopes<P>(
   alternator: SyntaxNodeLike,
@@ -316,12 +312,17 @@ export function readArmScopes<P>(
   text: string,
   partOf: (node: SyntaxNodeLike) => P,
 ): ScopeEntry<P>[] {
-  const entries = statementsWithin(alternator, text).map((node): ScopeEntry<P> => ({
-    kind: "statement",
-    at: node.from - from,
-    part: partOf(node),
-  }));
-  return entries.length > 0 ? [{ kind: "arms", to: alternator.to - from, entries }] : [];
+  const entries: ScopeEntry<P>[] = [];
+  const readWithin = (node: SyntaxNodeLike): void => {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (isOwnStatement(child, text)) entries.push({ kind: "statement", at: child.from - from, part: partOf(child) });
+      else if (isAlternator(child)) entries.push(...readArmScopes(child, from, text, partOf));
+      else if (!isFunctionValue(child)) readWithin(child);
+    }
+  };
+  readWithin(alternator);
+  const to = STORY_ALTERNATORS.has(alternator.name) ? undefined : alternator.to - from;
+  return entries.length > 0 ? [{ kind: "arms", to, entries }] : [];
 }
 
 export function readStatementScopes<P>(

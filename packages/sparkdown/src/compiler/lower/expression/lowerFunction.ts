@@ -319,11 +319,11 @@ interface FreeVarState {
   locals: Set<AstLocal>;
   free: string[];
   seen: Set<string>;
-  rootSeen: Set<string>;
+  bodyLocalsSeen: Set<string>;
   into: string[];
   alternatorScopes: ReadonlyMap<string, AstLocal>[];
   ctx: LowerContext;
-  rootReads?: RootRead[];
+  bodyLocalReads?: BodyLocalRead[];
   unscoped: boolean;
   inFlowDefine: boolean;
 }
@@ -348,10 +348,10 @@ function recordFreeReadAt(
   if (!state.unscoped) {
     const shadowed = isShadowedLocal(name, state.ctx);
     let takenByLocal = false;
-    if (!readsLocal && !shadowed && !state.rootSeen.has(name)) {
-      state.rootSeen.add(name);
+    if (!readsLocal && !shadowed && !state.bodyLocalsSeen.has(name)) {
+      state.bodyLocalsSeen.add(name);
       const answer = declared ?? bodyLocalAnswer(name, at, state.ctx);
-      state.rootReads?.push({ name, answer });
+      state.bodyLocalReads?.push({ name, answer });
       takenByLocal = !state.inFlowDefine && mayAnswerDeclaration(answer);
     }
     if (!shadowed && !readsLocal && !takenByLocal) {
@@ -426,14 +426,16 @@ export function freeVariables(
   body: AstStatBlock | null,
   ctx: LowerContext,
   {
-    rootReads,
+    bodyLocalReads,
     node,
     defineReads,
+    inFlowDefine = false,
     unscoped = false,
   }: {
-    rootReads?: RootRead[];
+    bodyLocalReads?: BodyLocalRead[];
     node?: SyntaxNode | null;
     defineReads?: string[];
+    inFlowDefine?: boolean;
     unscoped?: boolean;
   } = {},
 ): string[] {
@@ -455,13 +457,13 @@ export function freeVariables(
     locals,
     free,
     seen: new Set(),
-    rootSeen: new Set(),
+    bodyLocalsSeen: new Set(),
     into: free,
     alternatorScopes: [],
     ctx,
-    rootReads,
+    bodyLocalReads,
     unscoped,
-    inFlowDefine: !!defineReads,
+    inFlowDefine,
   };
   const readNames = (inner: AstNode): boolean => {
     if (inner instanceof AstExprGlobal) {
@@ -619,13 +621,13 @@ export function buildClosureExpression(
   );
 }
 
-export interface RootRead {
+export interface BodyLocalRead {
   name: string;
   answer: string;
 }
 
 export function capturedGlobals(
-  reads: readonly RootRead[],
+  reads: readonly BodyLocalRead[],
   ctx: LowerContext,
 ): Set<string> | undefined {
   if (ctx.functionScopeStack?.length) return undefined;
@@ -792,8 +794,8 @@ export function lowerFunctionExpression(
   }
 
   const synthName = `__anon_fn_${syntheticId(node.from, ctx)}`;
-  const rootReads: RootRead[] = [];
-  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, rootReads });
+  const bodyLocalReads: BodyLocalRead[] = [];
+  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, bodyLocalReads });
   recordCaptureRead(ctx, upvals);
   const userArity = func.args.length;
 
@@ -819,6 +821,6 @@ export function lowerFunctionExpression(
     synthName,
     upvals,
     userArity,
-    capturedGlobals(rootReads, ctx),
+    capturedGlobals(bodyLocalReads, ctx),
   );
 }

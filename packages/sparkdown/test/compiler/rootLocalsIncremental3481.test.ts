@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { readParts } from "../../src/compiler/typecheck/bridge/bodyLocalParts";
-import { BodyLocals, bodyLocalsOf, LOCAL_BY_NAME } from "../../src/compiler/typecheck/bridge/bodyLocals";
+import { BodyLocals, bodyLocalsOf, LOCAL_BY_NAME, LOCAL_MAYBE } from "../../src/compiler/typecheck/bridge/bodyLocals";
 import { LineIndex } from "../../src/compiler/typecheck/bridge/luauLexUtils";
 import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
+import { compileScript, programSession } from "../program/programHarness";
+import { programListing } from "../programListing";
 
 const URI = "inmemory:///main.sd";
 
@@ -136,6 +138,47 @@ scene street
     end
     + Last pick.
       & local last = 7
+  end
+  The street empties.
+end
+`;
+
+const ARMS = `store trust = 0
+
+scene street
+  cycle
+  | & local opened = 1
+    The first arm speaks.
+  | The second arm speaks.
+  end
+  if trust > 1 then
+    The block opens here.
+    match trust
+    | 2 => & local paired = 2
+      The third arm speaks.
+      if trust > 1 then
+        & local deep = 3
+      end
+    | other => & local paired = 4
+      queue
+      | & local queued = 5
+        The fourth arm speaks.
+      | The fifth arm speaks.
+      end
+    end
+    The block goes on here.
+    & local valued = cycle | local inner = 6 inner + 1 | 7 end
+    The block ends here.
+  end
+  choose
+    + First pick.
+      chain
+      | & local picked = 8
+        The sixth arm speaks.
+      end
+      The first pick ends here.
+    + Second pick.
+      The second pick ends here.
   end
   The street empties.
 end
@@ -279,6 +322,18 @@ const GATED_EDITS: [label: string, find: string, insert: string][] = [
   ["a removed `end` of a block around choices", "            & local fourth = 6\n        end\n", "            & local fourth = 6\n"],
 ];
 
+const ARM_EDITS: [label: string, find: string, insert: string][] = [
+  ["a line of an arm", "The first arm speaks", "It speaks"],
+  ["a line after an alternator in a block", "The block goes on here", "It goes on"],
+  ["a renamed local of an arm", "local paired = 2", "local single = 2"],
+  ["a removed local of an arm", "& local picked = 8", "Nothing declared."],
+  ["an added local of an arm", "The second arm speaks.", "& local second = 9"],
+  ["a removed `end` of an alternator in a block", "      | The fifth arm speaks.\n      end\n", "      | The fifth arm speaks.\n"],
+  ["a removed head of an alternator in a block", "    match trust\n", ""],
+  ["a removed block around alternators", "  if trust > 1 then\n    The block opens here.\n", ""],
+  ["an alternator that becomes a line", "      chain\n", "      Chained.\n"],
+];
+
 describe("the locals table after an edit (I-3481)", () => {
   it("answers as a table read from the whole tree does after each edit of a sequence", () => {
     const editor = new Editor(SCRIPT);
@@ -317,6 +372,39 @@ describe("the locals table after an edit (I-3481)", () => {
     expect(editor.text).toBe(GATED);
     expect(editor.difference(unread)).toBe("");
   }, 120_000);
+
+  it.each(ARM_EDITS)("is carried over %s and back, around alternators in blocks (I-1468)", (_, find, insert) => {
+    const editor = new Editor(ARMS);
+    const undo = editor.edit(find, insert);
+    expect(editor.difference(unread)).toBe("");
+    undo();
+    expect(editor.text).toBe(ARMS);
+    expect(editor.difference(unread)).toBe("");
+  }, 120_000);
+
+  it("ends the local of a story alternator's arm with the block around the alternator (I-1468)", () => {
+    const table = new Editor(ARMS).table();
+    const lines = [
+      "The first arm",
+      "The second arm",
+      "The third arm",
+      "The fifth arm",
+      "The block goes",
+      "The block ends",
+      "First pick",
+      "The first pick",
+      "Second pick",
+      "The second pick",
+      "The street",
+    ];
+    const seenAt = (name: string) => lines.filter((line) => table.answer(name, ARMS.indexOf(line)) === LOCAL_MAYBE);
+    expect(seenAt("opened")).toEqual(lines);
+    expect(seenAt("paired")).toEqual(["The third arm", "The fifth arm", "The block goes", "The block ends"]);
+    expect(seenAt("deep")).toEqual([]);
+    expect(seenAt("queued")).toEqual(["The fifth arm", "The block goes", "The block ends"]);
+    expect(seenAt("inner")).toEqual([]);
+    expect(seenAt("picked")).toEqual(["The first pick", "The street"]);
+  });
 
   it("ends the local of a choice in a block at the next choice (I-1468)", () => {
     const table = new Editor(GATED).table();
@@ -377,6 +465,7 @@ scene s
     ...[1, 2, 3, 4, 5, 6].map((seed) => [seed, "every kind of body", SCRIPT] as const),
     ...[7, 8, 9].map((seed) => [seed, "blocks of unchanged lines", RUNS] as const),
     ...[10, 11].map((seed) => [seed, "choices in blocks", GATED] as const),
+    ...[12, 13].map((seed) => [seed, "alternators in blocks", ARMS] as const),
   ])("answers alike through random edits and undos, seed %i in %s", (seed, _, script) => {
     let state = Math.imul(seed, 0x9e3779b1);
     const random = (below: number) => {
@@ -403,4 +492,39 @@ scene s
       expect(editor.difference(undefined, 11), `seed ${seed}, edit ${n}, kind ${kind}, line ${line + 1}`).toBe("");
     }
   }, 120_000);
+});
+
+describe("an incremental compile of an alternator above an unchanged closure (I-1468)", () => {
+  const BASE = `store f = nil
+scene start
+  if true then
+    Lead.
+    cycle
+    | local a = 1
+      In.
+    | Other.
+    end
+    Between one.
+    Between two.
+    & f = function() return a end
+    After {tostring(f())} and {tostring(a)}.
+  end
+  & f = function() return a end
+end
+`;
+  const EDITS: [name: string, edits: [before: string, after: string][]][] = [
+    ["an arm's local renamed and named back", [["local a = 1", "local c = 1"], ["local c = 1", "local a = 1"]]],
+    ["an arm's local removed and added back", [["local a = 1", "Gone."], ["Gone.", "local a = 4"]]],
+    ["a local added to the other arm and removed", [["Other.", "local a = 2"], ["local a = 2", "Other."]]],
+    ["a line between them changed, then the arm's local renamed", [["Between one", "Among one"], ["local a = 1", "local d = 1"]]],
+    ["a local added above the alternator", [["Lead.", "local a = 8"]]],
+  ];
+
+  it.each(EDITS)("gives what a cold compile gives with %s", (_, edits) => {
+    const session = programSession(BASE);
+    for (const [before, changed] of edits) {
+      const edited = programListing(session.edit(before, changed));
+      expect(edited).toEqual(programListing(compileScript(session.text).program.chunks!));
+    }
+  });
 });
