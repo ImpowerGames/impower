@@ -1235,6 +1235,7 @@ describe("the member-rename plan, by the compiler's file-name rule (#2204)", { t
 });
 
 it("keeps no copy of the compiler from an earlier test", async () => {
+  expect(compilers.size).toBeGreaterThan(1);
   await collect();
   const alive = [...compilers].filter((ref) => ref.deref() !== undefined).length;
   expect(alive).toBeLessThanOrEqual(1);
