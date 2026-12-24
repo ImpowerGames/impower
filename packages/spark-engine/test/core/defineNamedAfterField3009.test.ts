@@ -159,8 +159,8 @@ override style {
     expect(style["other"]).toMatchObject({ text_color: "white" });
   }, 120_000);
 
-  test("a shorthand in an override of the style defaults takes the place of a property that names a style", () => {
-    const shorthand = (member: string) =>
+  test("the other spelling of a property in an override of the style defaults takes the place of one that names a style", () => {
+    const respelled = (member: string) =>
       contextsOf(`store first = 4
 store second = 8
 
@@ -170,12 +170,14 @@ define style {
 
 ${member}
 override style {
-  padding = second
+  ["padding-left"] = second
 }
 `).runtime["style"]!["$default"];
-    const plain = shorthand("");
-    expect(plain).toMatchObject({ padding: 8 });
-    expect(shorthand(`define style.padding_left {
+    const plain = respelled("");
+    expect(plain).toMatchObject({ "padding-left": 8 });
+    expect(plain).not.toHaveProperty("padding_left");
+    expect(respelled(`define style.padding_left {
+  margin = second
 }
 `)).toEqual(plain);
   }, 120_000);
