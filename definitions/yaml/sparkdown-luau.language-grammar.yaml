@@ -664,9 +664,10 @@ variables:
   LUAU_ALTERNATOR_OPERATOR: (?:[|])
   LUAU_TYPE_ANNOTATION_OPERATOR: (?<![:])(?:[:])(?![:])
   LUAU_ACCESSOR_OPERATOR: (?:[.]|[:])
-  # lookaround: `LuauAssignmentOperation` owns a compound operator that begins a line, whose first characters are a binary operator's. The end of `LuauLineContinuation` reads this variable too, so that an order of patterns cannot leave the operator to the assignment: the continuation would stay open at it.
+  # lookaround: `LuauAssignmentOperation` owns a compound operator that begins a line. Ordering it before `LuauLineContinuation` would not leave it the operator: the ends of `LuauLineContinuation`, of a condition and of a reassignment read this variable too, and would stay open at the operator, so splitting the rule would repeat the test in each of them. The test is the variable tightened to the binary operators, and only the character after an operator tells the two apart.
   LUAU_LINE_CONTINUATION_OPERATOR: "(?!{{LUAU_ASSIGNMENT_OPERATORS}})(?:[+*/%^]|[.][.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}|==|~=|[<>]|[:][:](?!{{WS}}*{{LUAU_IDENTIFIER}}{{WS}}*[:][:])|(?:and|or){{LUAU_NAME_END}})"
   LUAU_LINE_CONTINUATION: (?:{{WS}}*(?:{{LUAU_ACCESSOR_OPERATOR}}{{LUAU_IDENTIFIER}}|[.](?![.\d])|{{LUAU_LINE_CONTINUATION_OPERATOR}}))
+  # lookaround: `LuauComment` owns `--`, `LuauDivertTargetLiteral` `->` and `LuauAssignmentOperation` `-=`; as for `LUAU_LINE_CONTINUATION_OPERATOR`, only the character after the `-` tells them apart, and rules' ends read this variable too.
   LUAU_MINUS_LINE_START: -(?![->=])
   LUAU_DANGLING_ACCESSOR_START: "[.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}"
   # lookaround: LuauMultilineString claims a long-bracket opener. Tightening
@@ -701,6 +702,7 @@ variables:
   LUAU_TYPE_WHITESPACE_END: (?:{{WS}}(?!{{WS}}*(?:{{LUAU_TYPE_OPTIONAL_OPERATOR}}|[&]|[|])))
   LUAU_TYPE_BINARY_OPERATORS: (?:[&]|[|]|[-][>])
   LUAU_TYPE_LINE_BREAK: (?:^{{WS}}*[^|\s])
+  LUAU_ANNOTATION_LINE_BREAK: (?:^{{WS}}*[^:|\s])
   LUAU_BLOCK_COMMENT_ON_LINE: (?:{{WS}}*{{LUAU_COMMENT_START}}\[{{LUAU_BLOCK_COMMENT_REST}}(?:{{WS}}*))
   LUAU_BLOCK_COMMENT_REST: (?:{{LUAU_BLOCK_COMMENT_LEVEL_0_REST}}|{{LUAU_BLOCK_COMMENT_LEVEL_1_REST}}|{{LUAU_BLOCK_COMMENT_LEVEL_2_REST}}|{{LUAU_BLOCK_COMMENT_LEVEL_3_REST}})
   LUAU_BLOCK_COMMENT_LEVEL_0_REST: \[(?:[^\]\n]|\](?!\]))*\]\]
@@ -8183,8 +8185,7 @@ repository:
       - { include: "#LuauTypeOperatorComments" }
       - { include: "#LuauComment" }
       - { include: "#LuauTypeLiteral" }
-    # lookaround: the annotation's own colon may begin a line in column 0, where the begin has read no text and the line start would end the operation before `LuauTypeAnnotationOperator` reads it; the end alone decides there, so no order of the patterns can keep it open.
-    end: (?={{BEAT}})|(?=(?!{{LUAU_TYPE_ANNOTATION_OPERATOR}}){{LUAU_TYPE_LINE_BREAK}}|$|{{LUAU_TYPE_WHITESPACE_END}}|[,;)\]}>=]|{{LUAU_NON_TYPE_KEYWORDS}})|(?<={{LUAU_TYPE_END}}{{WS}}*)(?={{LUAU_BLOCK_COMMENT_ON_LINE}}{{LUAU_TYPE_CODE_AHEAD}})
+    end: (?={{BEAT}})|(?={{LUAU_ANNOTATION_LINE_BREAK}}|$|{{LUAU_TYPE_WHITESPACE_END}}|[,;)\]}>=]|{{LUAU_NON_TYPE_KEYWORDS}})|(?<={{LUAU_TYPE_END}}{{WS}}*)(?={{LUAU_BLOCK_COMMENT_ON_LINE}}{{LUAU_TYPE_CODE_AHEAD}})
 
   # lookaround: `LuauExpressionKeywordMethodAccessor` reads a `:` after the annotation's complete type that `do`, `then` or a comment of level nine or more follows (`LUAU_METHOD_COLON_AFTER_TYPE_AHEAD`, I-1447); the operator is tried before it, so that the accessor never takes the annotation's own `:`, and steps aside at that one `:`, which nothing but the text since the annotation's `:` tells from its own. The end's lookahead ends the operator at the type that follows it, past spaces and line breaks.
   LuauTypeAnnotationOperator:
