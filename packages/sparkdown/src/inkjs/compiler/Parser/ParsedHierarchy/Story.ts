@@ -116,6 +116,14 @@ const samePosition = (a: DebugMetadata, b: DebugMetadata): boolean =>
   a.endLineNumber === b.endLineNumber &&
   a.endCharacterNumber === b.endCharacterNumber;
 
+const reportRangeOf = (raiser: ParsedObject): DebugMetadata | null => {
+  let owner: ParsedObject | null = raiser;
+  while (owner && !owner.reportRange && !owner.ownDebugMetadata) {
+    owner = owner.parent;
+  }
+  return owner?.reportRange ?? null;
+};
+
 // Whether the only position `source` has is that of a scene, branch or
 // function around it. A source stamped with its own position always keeps
 // it. Otherwise it inherits from the nearest object that has one: the flow
@@ -916,8 +924,9 @@ export class Story extends FlowBase {
           ? source
           : null
         : (raiser ?? null);
-      const hidden = !!located && locatedOnlyByEnclosingFlow(located);
-      const reportedAt = sourcePosition ?? raiser?.debugMetadata;
+      const reportRange = located && reportRangeOf(located);
+      const hidden = !!located && !reportRange && locatedOnlyByEnclosingFlow(located);
+      const reportedAt = reportRange ?? sourcePosition ?? raiser?.debugMetadata;
       resolutionTap()?.diagnostic(
         raiser ?? null,
         message,
