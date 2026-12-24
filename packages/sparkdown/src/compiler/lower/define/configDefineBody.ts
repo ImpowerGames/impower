@@ -1,4 +1,4 @@
-import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
@@ -7,8 +7,11 @@ import { findChildByName } from "../../syntax/cstTraversal";
 import {
   type ConfigDefineKind,
   blockItemCandidates,
+  blockMethodEnd,
+  blockMethodName,
   blockStatementLimit,
   callsWithBlock,
+  compoundOperator,
   defineBody,
   defineMemberContent,
   defineStatementLast,
@@ -61,8 +64,10 @@ import {
 import {
   type PropertyKeyAndValue,
   fieldTextOf,
+  propertyEnd,
   readPropertyDefinition,
   readPropertyKeyAndValue,
+  reportCompoundAssignment,
   reportDefineProperty,
   reportDefineStatement,
   reportUnassignedBlockField,
@@ -123,6 +128,7 @@ interface ConfigBodyReports<N extends SyntaxNodeLike> {
   reading(errors: readonly LuauSyntaxError[], node: N): void;
   statement(node: N): N;
   unassigned(start: N, field: UnassignedField<N>, top: boolean): void;
+  compound(node: N, operator: NodeOf<N>): void;
   property(node: N): ReportedProperty;
   lower(run: (ctx: LowerContext, dropped: Set<ConfigField>) => void): void;
 }
@@ -157,6 +163,7 @@ const recordingReports = (
     if (top) reportUnassignedBodyField(start, field, ctx, structureErrors, true);
     else reportUnassignedBlockField(field, ctx);
   },
+  compound: (node, operator) => reportCompoundAssignment(node, operator, ctx),
   property: (node) => {
     const valuesOf = propertyValuesOf(node, ctx);
     const readEnd = reportDefineProperty(node, ctx, structureErrors, valuesOf);
@@ -348,6 +355,10 @@ function readIgnoredMember<N extends SyntaxNodeLike>(
     reportDisallowedMethod(reader, getDescendent("LuauFunctionName", child) ?? null, child);
     return child;
   }
+  if (blockMethodEnd(child)) {
+    reportDisallowedMethod(reader, blockMethodName(child), child);
+    return child;
+  }
   const fnName = child.name === "LuauFunctionDefinition" ? namedFunctionOf(child) : null;
   if (fnName) {
     reportDisallowedMethod(reader, fnName, child);
@@ -458,7 +469,7 @@ function readConfigMembers<N extends SyntaxNodeLike>(
     } else if (top && !isTrivia(child)) {
       child =
         readUnassignedField(reader, child, fields, top) ??
-        readIgnoredMember(reader, child, content?.to ?? child.to);
+        readIgnoredMember(reader, child, defineStatementLast(child).to);
       openLine = null;
     } else if (!top && !isTrivia(child)) {
       const unassigned = readUnassignedField(reader, child, fields, top);
@@ -561,6 +572,25 @@ function readReportedScalarProperty<N extends SyntaxNodeLike>(
   return readTo;
 }
 
+function readCompoundProperty<N extends SyntaxNodeLike>(
+  reader: ConfigBodyReaderState<N>,
+  propNode: SyntaxNodeLike,
+  keyNode: SyntaxNodeLike,
+  fields: ConfigField[],
+): number | null {
+  const { ctx, reports } = reader;
+  const operator = compoundOperator(propNode as N, (from, to) => ctx.read(from, to));
+  if (!operator) return null;
+  reports?.compound(propNode as N, operator);
+  const end = propertyEnd(propNode, propertyValueNodes(propNode, ctx));
+  const key = keyNode === propNode ? null : readConfigKeyText(ctx, keyNode);
+  if (key !== null) {
+    const keySpan = { from: keyNode.from, to: keyNode.to };
+    fields.push({ kind: "pending", key, keySpan, ...wordsBeforeKey(propNode), line: { from: keySpan.from, to: end } });
+  }
+  return end;
+}
+
 function readConfigProperty<N extends SyntaxNodeLike>(
   reader: ConfigBodyReaderState<N>,
   propNode: SyntaxNodeLike,
@@ -587,6 +617,8 @@ function readConfigProperty<N extends SyntaxNodeLike>(
   }
   const keyNode = writtenKeyNode(propNode) ?? propNode;
   const keySpan = { from: keyNode.from, to: keyNode.to };
+  const compoundEnd = readCompoundProperty(reader, propNode, keyNode, fields);
+  if (compoundEnd !== null) return compoundEnd;
   if (reports) {
     return readReportedScalarProperty(reader, propNode, keySpan, fields);
   }

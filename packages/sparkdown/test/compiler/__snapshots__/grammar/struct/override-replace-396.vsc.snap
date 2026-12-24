@@ -440,19 +440,19 @@ text.source.sparkdown [0..1436]
  │   ├─ punctuation.whitespace.extra.sd [788..789]: " "
  │   └─ meta.embedded.block.luau [789..813]
  │       ├─ punctuation.definition.template-expression.begin.sd [789..790]: "{"
- │       ├─ meta.function.luau [790..811]
+ │       ├─ meta.function.luau [790..797]
  │       │   ├─ punctuation.whitespace.optional.sd [790..791]: " "
  │       │   ├─ entity.name.function.luau [791..795]: "cost"
  │       │   ├─ punctuation.definition.template-expression.begin.sd [795..796]: "("
- │       │   ├─ punctuation.definition.template-expression.end.sd [796..797]: ")"
- │       │   ├─ keyword.operator.semicolon.luau [797..798]: ";"
- │       │   ├─ punctuation.whitespace.optional.sd [798..799]: " "
- │       │   ├─ meta.function.luau [799..807]
- │       │   │   ├─ keyword.control.luau [799..805]: "return"
- │       │   │   ├─ punctuation.whitespace.optional.sd [805..806]: " "
- │       │   │   └─ constant.numeric.decimal.luau [806..807]: "2"
- │       │   ├─ punctuation.whitespace.optional.sd [807..808]: " "
- │       │   └─ keyword.control.end.luau [808..811]: "end"
+ │       │   └─ punctuation.definition.template-expression.end.sd [796..797]: ")"
+ │       ├─ keyword.operator.semicolon.luau [797..798]: ";"
+ │       ├─ punctuation.whitespace.optional.sd [798..799]: " "
+ │       ├─ meta.function.luau [799..807]
+ │       │   ├─ keyword.control.luau [799..805]: "return"
+ │       │   ├─ punctuation.whitespace.optional.sd [805..806]: " "
+ │       │   └─ constant.numeric.decimal.luau [806..807]: "2"
+ │       ├─ punctuation.whitespace.extra.sd [807..808]: " "
+ │       ├─ invalid.illegal.unread.luau [808..811]: "end"
  │       ├─ punctuation.whitespace.extra.sd [811..812]: " "
  │       └─ punctuation.definition.template-expression.end.sd [812..813]: "}"
  ├─ Newline [813..814]: "\n"

@@ -3,6 +3,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { opensAlternator } from "../../src/compiler/syntax/alternators";
+import { isDefineMethodCall } from "../../src/compiler/syntax/defineSyntax";
 import { COMMENT, NEUTRAL } from "../../src/compiler/syntax/ruleNames";
 import { SPARKDOWN_EXPRESSIONS, SPARKDOWN_ONLY } from "../../src/compiler/typecheck/bridge/LuauUnitNodes";
 import { luauKind } from "./luauStatementExtents";
@@ -123,10 +124,11 @@ export function fixtureUnits(tree: Tree, text: string): FixtureUnit[] {
       last.nodes.push(node);
     } else units.push({ from, to, nodes: [node] });
   };
+  const lineOf = (pos: number) => text.slice(0, pos).split("\n").length;
   const addFunctions = (node: SyntaxNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       const kind = luauKind(child.name);
-      const body = kind === HANDLER ? child.getChild(`${child.name}_content`) : FUNCTION.test(kind) ? child : null;
+      const body = kind === HANDLER ? child.getChild(`${child.name}_content`) : FUNCTION.test(kind) && !isDefineMethodCall(child, lineOf) ? child : null;
       if (body) add(body, false);
       else addFunctions(child);
     }
