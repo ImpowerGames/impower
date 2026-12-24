@@ -12,6 +12,8 @@ type Mistake =
   | { kind: "colon"; colon: SyntaxNodeLike }
   | { kind: "split"; opener: "=" | "{" };
 
+export type FieldForm = "value" | "block" | "either" | "unknown";
+
 export interface UnassignedField<N extends SyntaxNodeLike> {
   keyFrom: number;
   key: SyntaxNodeLike;

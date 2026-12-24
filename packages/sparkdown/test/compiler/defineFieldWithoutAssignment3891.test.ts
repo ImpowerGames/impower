@@ -224,11 +224,13 @@ describe("a morph line without its `=` is the only report of the morph (I-1867)"
     expect(reports).toEqual([[1, "error", "method bend", missing("method")]]);
   });
 
-  test("two labels with no `,` between them are told both ways to write them, and the list is not also reported as empty", () => {
+  test("two labels with no `,` between them are told to put one there, and the list is not also reported as empty", () => {
     const { reports } = compile(
       morph('method = "bend"', ...KEYFRAMES, "clips {", '  { between { upper lower }; targets { "eyeball" } }', "}"),
     );
-    expect(reports).toEqual([[8, "error", "upper lower", missingInBlock("upper")]]);
+    expect(reports).toEqual([
+      [8, "error", "upper lower", "Nothing is set here, because `upper` has neither an `=` nor a `{ … }` after it. If these are two list entries, put `,` between them."],
+    ]);
   });
 
   test("a pose without its `=` is not also reported as an empty container", () => {
