@@ -111,7 +111,9 @@ import {
   stylePictureTypingAt,
   stylePictureTypingInDefine,
 } from "./styleImageHelp";
+import { getMemberCompletions, type MemberCompletions } from "./getMemberCompletions";
 import { getMorphCompletions } from "./getMorphCompletions";
+import { standardLibraryGlobals } from "./standardLibraryCompletions";
 import { branchKeywordsBefore, insideComment, luauPositionAt } from "./luauPositionAt";
 import {
   addDeclaredPropertyCompletions,
@@ -1848,6 +1850,27 @@ const addFrontMatterValueCompletions = (
   }
 };
 
+const addFieldMembers = (completions: Map<string, CompletionItem>, members: MemberCompletions | undefined) => {
+  for (const member of members?.items ?? []) {
+    if (members?.fieldNames?.has(member.label) && !completions.has(member.label)) completions.set(member.label, member);
+  }
+};
+
+const readsAssetKind = (members: MemberCompletions) =>
+  DEFINE_VALUE_ASSET_TYPES.has(members.globalName ?? "");
+
+const addAssetMembers = (
+  completions: Map<string, CompletionItem>,
+  program: SparkProgram | undefined,
+  members: MemberCompletions,
+) => {
+  if (members.globalPath && members.typed !== undefined) {
+    const path = `${members.globalPath}.${members.typed}`;
+    addStructAccessPathCompletions(completions, program, path, path.length);
+  }
+  addFieldMembers(completions, members);
+};
+
 const isWithinSection = (scopePath: string, path: string) =>
   !path || scopePath === path || scopePath.startsWith(path + ".");
 
@@ -2266,8 +2289,29 @@ const completionsAt = (
     return buildCompletions();
   }
 
-  const morphDeclaration = configDeclarationAt(leftStack, read);
-  const morphNode = morphDeclaration?.kind === "morph" ? morphDeclaration.node : null;
+  const configDeclaration = configDeclarationAt(leftStack, read);
+  const configValue = configDeclaration ? configCursor()?.value : null;
+  const readsLuau =
+    !!configValue?.key &&
+    !configValue.quote &&
+    !(configDeclaration?.kind === "morph" && MORPH_LITERAL_KEYS.has(configValue.key));
+  const configValueMembers = readsLuau
+    ? getMemberCompletions(document, tree, scripts, program, documentCursorOffset)
+    : undefined;
+  if (configValueMembers && readsAssetKind(configValueMembers)) {
+    const wholeValue =
+      configDeclaration?.kind !== "morph" &&
+      DEFINE_VALUE_REFERENCE.test(read(configValue!.typedFrom, documentCursorOffset)) &&
+      read(documentCursorOffset, Math.max(documentCursorOffset, configValue!.to)).trim() === "";
+    if (wholeValue) addAssetMembers(completions, program, configValueMembers);
+    else addFieldMembers(completions, configValueMembers);
+  } else {
+    for (const member of configValueMembers?.items ?? []) completions.set(member.label, member);
+  }
+  const numberConstants =
+    configValueMembers?.globalPath === "math" && /\bmath\.\w*$/.test(read(configValue!.typedFrom, documentCursorOffset));
+  if (completions.size > 0 || (configValueMembers && !numberConstants)) return buildCompletions();
+  const morphNode = configDeclaration?.kind === "morph" ? configDeclaration.node : null;
   if (morphNode) {
     const morphCursor = configCursor();
     const defineEntry = morphCursor ? defineMorphEntry(morphCursor, documentCursorOffset, read) : null;
@@ -2289,7 +2333,7 @@ const completionsAt = (
       {
         startLine: morphCursor ? position.line - 1 : document.positionAt(morphNode.from).line,
         endLine: morphCursor ? position.line + 1 : document.positionAt(morphNode.from).line,
-        name: morphDeclaration?.name ?? "",
+        name: configDeclaration?.name ?? "",
       },
       program,
       position,
@@ -3131,6 +3175,10 @@ const completionsAt = (
     }
   }
 
+  const addLibrary = (items: CompletionItem[]) => {
+    for (const item of items) if (!completions.has(item.label)) completions.set(item.label, item);
+  };
+
   const addNames = (valueText: string, valueCursorOffset: number) => {
     const scopes = getDeclarationScopes(scripts, cursor);
     const scopePath = getParentSectionPath(leftStack, read).join(".");
@@ -3139,8 +3187,26 @@ const completionsAt = (
     addDivertPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
   };
 
+  const addLibraryGlobals = (valueText: string, valueCursorOffset: number) => {
+    if (!configValue && valueCursorOffset >= valueText.length && !valueText.includes(".")) {
+      addLibrary(standardLibraryGlobals());
+    }
+  };
+
+  const isDeclared = (name: string) => {
+    const declared = new Map<string, CompletionItem>();
+    const scopes = getDeclarationScopes(scripts, cursor, name);
+    const scopePath = getParentSectionPath(leftStack, read).join(".");
+    addMutableAccessPathCompletions(declared, scopes, "", 0, scopePath);
+    addImmutableAccessPathCompletions(declared, scopes, "", 0, scopePath);
+    return declared.has(name);
+  };
+
   const lineStartOffset = document.offsetAt({ line: position.line, character: 0 });
-  const luauPosition = luauPositionAt(tree, documentCursorOffset, lineStartOffset, read, isLuauFile(document.uri));
+  const members = getMemberCompletions(document, tree, scripts, program, documentCursorOffset);
+  const luauPosition = members
+    ? undefined
+    : luauPositionAt(tree, documentCursorOffset, lineStartOffset, read, isLuauFile(document.uri));
   if (luauPosition) {
     const { typed, names, keywords } = luauPosition;
     if (names) {
@@ -3148,6 +3214,9 @@ const completionsAt = (
     }
     for (const keyword of keywords) {
       addKeywordCompletions(completions, LUAU_KEYWORD_DESCRIPTIONS[keyword] ?? "flow", [keyword]);
+    }
+    if (names) {
+      addLibraryGlobals(typed, typed.length);
     }
     return buildCompletions();
   }
@@ -3244,6 +3313,7 @@ const completionsAt = (
       ? entryCursor.entryText
       : braceEntryAt(tree, documentCursorOffset, document.offsetAt({ line: position.line, character: 0 }), read);
     const keying =
+      !(members && isInDefineMethod(leftStack)) &&
       !entryInsideValue(entryBefore) &&
       !insideElementValue(tree, documentCursorOffset);
     const parenKey = leftStack.some((node) => node.name === "LuauDefine")
@@ -3536,13 +3606,26 @@ const completionsAt = (
   }
 
   const accessPathNode = leftStack.find((n) => isExplicitRuleName(n.type.name, "LuauAccessPath"));
+  const inDefineAssetReference =
+    DEFINE_VALUE_ASSET_TYPES.has(getNodeText(accessPathNode).split(".")[0] ?? "") && !!getDefineContext(leftStack, read);
+  if (members) {
+    if (members.globalPath && readsAssetKind(members) && getDefineContext(leftStack, read)) {
+      addAssetMembers(completions, program, members);
+    } else {
+      for (const member of members.items) completions.set(member.label, member);
+    }
+    if (!configValue && members.library.length > 0 && !isDeclared(members.globalName!)) addLibrary(members.library);
+    if (members.globalPath) {
+      const path = `${members.globalPath}.`;
+      const scopePath = getParentSectionPath(leftStack, read).join(".");
+      addDivertPathCompletions(completions, getDeclarationScopes(scripts, cursor), path, path.length, scopePath);
+    }
+    return buildCompletions();
+  }
   if (accessPathNode && stringPartAt(tree, documentCursorOffset) !== "text") {
     const valueText = getNodeText(accessPathNode);
     const valueCursorOffset = getCursorOffset(accessPathNode);
-    if (
-      DEFINE_VALUE_ASSET_TYPES.has(valueText.split(".")[0] ?? "") &&
-      getDefineContext(leftStack, read)
-    ) {
+    if (inDefineAssetReference) {
       addStructAccessPathCompletions(
         completions,
         program,
@@ -3551,6 +3634,7 @@ const completionsAt = (
       );
     }
     addNames(valueText, valueCursorOffset);
+    addLibraryGlobals(valueText, valueCursorOffset);
     return buildCompletions();
   }
 
