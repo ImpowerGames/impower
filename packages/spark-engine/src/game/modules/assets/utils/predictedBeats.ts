@@ -108,18 +108,26 @@ export interface LinedBeat<Beat extends LineBeat = SceneBeat> {
 
 const MAX_PREDICTED_FLOWS = 16;
 
+export function scenesAhead(scene: SceneAssets, scope?: Scope): string[] {
+  return [...scene.loads, ...scene.successors].filter((name) => {
+    const arms = scope && ownEntry(scene.arms, name);
+    return !arms || arms.some((arm) => reachable(arm, scope));
+  });
+}
+
 function successorBeats(
   sceneAssets: Record<string, SceneAssets>,
   flow: string,
   remaining: number,
   start: number,
+  scope: Scope | undefined,
 ): LinedBeat[] {
   const entry = sceneAssets[flow]!;
   const successors: LinedBeat[] = [];
   const visited = new Set<string>([flow]);
-  const following = (scene: SceneAssets, line: number) =>
-    [...scene.loads, ...scene.successors].map((name) => ({ name, line }));
-  const queue = following(entry, start);
+  const following = (scene: SceneAssets, line: number, from?: Scope) =>
+    scenesAhead(scene, from).map((name) => ({ name, line }));
+  const queue = following(entry, start, scope);
   while (
     queue.length > 0 &&
     remaining > 0 &&
@@ -197,7 +205,7 @@ export function predictedBeats<Read extends LineBeat = SceneBeat>(
   }
   const successors =
     remaining > 0 && distance !== 0
-      ? successorBeats(sceneAssets, flow, remaining, Math.max(1, line))
+      ? successorBeats(sceneAssets, flow, remaining, Math.max(1, line), scope)
       : [];
   const inScene = nextPictureLine(scene);
   if (inScene > 0) {

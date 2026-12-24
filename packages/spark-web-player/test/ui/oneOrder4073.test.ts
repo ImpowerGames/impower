@@ -6,7 +6,7 @@ import { talk, talkingPortrait } from "@impower/sparkdown/test/morph/fixtures";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { AssetCache } from "../../src/app/assets/AssetCache";
 import UIManager from "../../src/app/managers/UIManager";
-import { MorphPlayback } from "../../src/app/morph/MorphPlayback";
+import { MorphPlayback, type MorphLayer } from "../../src/app/morph/MorphPlayback";
 import { createStubApp, installJSDOM } from "./domTestHarness";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -21,6 +21,14 @@ const cleanups: (() => void)[] = [];
 afterEach(() => {
   for (const cleanup of cleanups.splice(0).reverse()) cleanup();
 });
+
+async function until(check: () => boolean, what: string) {
+  for (let n = 0; n < 2000; n++) {
+    if (check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error(`Timed out waiting for ${what}`);
+}
 
 const sound = (name: string): AssetItem => ({
   kind: "audio",
@@ -94,7 +102,7 @@ async function setup(limit: number) {
   playback.configure({
     host: createMorphHost({
       service: new MorphBakeService(),
-      channel: () => ({ recipes: { talk: serializeMorphRecipe(talk({ clips: [] })) }, variants: {} }) as never,
+      channel: () => ({ recipes: { talk: serializeMorphRecipe(talk({ clips: [], keyframes: [{ offset: 0, mouth: { state: "open" } }, { offset: 1, mouth: { state: "closed" } }] })) }, variants: {} }) as never,
       readSource: async ({ image }) => ({ text: talkingPortrait().replace("</svg>", `<path data-name="own" d="M ${image.charCodeAt(0)} 1 L 2 2"/></svg>`) }),
     }),
     requestFrame: (callback) => win.setTimeout(() => callback(0), 16) as unknown as number,
@@ -113,24 +121,23 @@ async function setup(limit: number) {
     win.close();
   });
   const forecast = (ui as unknown as { _drawAhead: { current?: unknown; queue: unknown[]; unlisten?: unknown } })._drawAhead;
-  const idle = async () => {
-    for (let quiet = 0; quiet < 4; ) {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      const working = cache.inFlightCount + cache.queuedCount > 0 || forecast.current || forecast.queue.length > 0 || forecast.unlisten;
-      quiet = working ? 0 : quiet + 1;
-    }
-  };
-  const load = (ahead: Line[]) => {
+  const idle = () =>
+    until(
+      () => cache.inFlightCount + cache.queuedCount === 0 && !forecast.current && forecast.queue.length === 0 && !forecast.unlisten,
+      "the files and the drawings ahead",
+    );
+  const layers = () => [...(playback as unknown as { layers: Set<MorphLayer> }).layers].filter((layer) => layer.forecast === undefined);
+  const load = (ahead: Line[], linesShown?: number) => {
     const files = ahead.flatMap(({ sounds = [], picture }, i) => [...(picture ? [{ kind: "image" as const, src: `/${picture}.svg` }] : []), ...sounds.map(sound)].map((item) => ({ item, line: i + 1 })));
     const nearest = files[0]?.line;
     const next = files.filter(({ line }) => line === nearest);
     const later = files.filter(({ line }) => line !== nearest);
-    cache.predict(next.map(({ item }) => item), 1, true, next.map(({ line }) => line), later.length > 0);
+    cache.predict(next.map(({ item }) => item), 1, true, next.map(({ line }) => line), later.length > 0, linesShown);
     if (later.length > 0) {
       cache.predict(later.map(({ item }) => item), 2, false, later.map(({ line }) => line));
     }
   };
-  const draw = (ahead: Line[]) =>
+  const draw = (ahead: Line[], linesShown?: number) =>
     ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "assets/draw",
@@ -138,7 +145,14 @@ async function setup(limit: number) {
         pictures: ahead.flatMap((line, i) =>
           line.picture ? [{ target: "backdrop", distance: i + 1, zoom: 1, scale: 1, content: contentOf(line) }] : [],
         ),
+        linesShown,
       },
+    } as never);
+  const drawBoth = (...lines: Line[]) =>
+    ui.onReceiveNotification({
+      jsonrpc: "2.0",
+      method: "assets/draw",
+      params: { pictures: lines.map((line) => ({ target: "backdrop", distance: 1, zoom: 1, scale: 1, content: contentOf(line) })) },
     } as never);
   const show = async (ahead: Line[]) => {
     load(ahead);
@@ -147,16 +161,17 @@ async function setup(limit: number) {
     await idle();
   };
   const enter = async (line: Line) => {
+    const before = new Set(layers());
     ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "ui/batch",
       params: { beat: ++beat, messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content: contentOf(line) }], instant: true } }] },
     } as never);
-    for (let i = 0; i < 40; i++) await new Promise((resolve) => setTimeout(resolve, 5));
+    await until(() => layers().some((layer) => !before.has(layer) && layer.drawn), "the line's picture");
   };
   const held = () => cache.stats().keys.filter((key) => key.startsWith("audio.") && cache.isResident(key)).map((key) => key.replace("audio.", "")).sort();
   const total = () => Math.floor((cache.bytes + playback.drawnAheadBytes()) / UNIT);
-  return { cache, decoded, drawn, live, show, enter, load, draw, idle, held, total };
+  return { cache, decoded, drawn, live, show, enter, load, draw, drawBoth, idle, held, total };
 }
 
 describe("files and drawings are given room under predict_cache_size in one order, nearer lines first (#4073)", () => {
@@ -240,6 +255,67 @@ describe("files and drawings are given room under predict_cache_size in one orde
     expect(t.decoded).toEqual(group);
     await t.enter(story[1]!);
     expect(t.drawn).toHaveLength(ahead);
+  });
+
+  test.each([
+    ["the list, then the prediction again with the sounds", ["list", "loud"]],
+    ["the prediction again with the sounds, then the list", ["loud", "list"]],
+    ["the list, then a guess at the sounds and the prediction with them", ["list", "guess", "loud"]],
+  ])("the room is the same whatever order the messages come in, while no line passes: %s", async (_, order) => {
+    const t = await setup(4);
+    const quiet: Line[] = [{ picture: "a" }, { picture: "b" }];
+    const loud: Line[] = [{ picture: "a" }, { picture: "b", sounds: ["s1", "s2", "s3"] }];
+    t.load(quiet, 7);
+    await t.idle();
+    for (const step of order) {
+      if (step === "list") t.draw(quiet, 7);
+      else t.load(loud, step === "loud" ? 7 : undefined);
+      await t.idle();
+    }
+    expect(t.held()).toEqual(["s1", "s2", "s3"]);
+    expect([...t.live]).toEqual(["a"]);
+  });
+
+  test("until the next list, the drawings count one line nearer for each line shown since", async () => {
+    const t = await setup(4);
+    const story: Line[] = [{}, { picture: "a" }, { picture: "b" }, { sounds: ["s1", "s2", "s3"] }];
+    await t.show(story);
+    expect(t.held()).toEqual(["s1", "s2"]);
+    t.load([{ sounds: ["n1"] }, { sounds: ["n2", "n3"] }], 1);
+    await t.idle();
+    expect([...t.live].sort()).toEqual(["a"]);
+    expect(t.held()).toEqual(["n1", "n2", "n3"]);
+  });
+
+  test("a movement shows with the frames drawn ahead for it after a step back, and when sounds are listed between the drawing and the line", async () => {
+    const alone = await setup(100);
+    await alone.show([{ picture: "a", talks: true }]);
+    const { size: whole } = alone.live;
+    const t = await setup(whole * 2 + 2);
+    const [a, b]: Line[] = [{ picture: "a", talks: true }, { picture: "b", talks: true }];
+    for (const line of [a!, b!, a!]) {
+      await t.show([line]);
+      const { length: ahead } = t.drawn;
+      t.load([line, { sounds: names(6, "stem") }]);
+      await t.idle();
+      await t.enter(line);
+      expect(t.drawn).toHaveLength(ahead);
+      expect(ahead % whole).toBe(0);
+    }
+  });
+
+  test("on the nearest line, a still picture has room before the frames of a movement listed ahead of it", async () => {
+    const alone = await setup(100);
+    await alone.show([{ picture: "a", talks: true }]);
+    const { size: whole } = alone.live;
+    const t = await setup(whole);
+    t.load([{ picture: "a" }]);
+    await t.idle();
+    t.drawBoth({ picture: "a", talks: true }, { picture: "b" });
+    await t.idle();
+    expect(t.live).toContain("b");
+    expect(t.live).toContain("a");
+    expect(t.live.size).toBe(whole);
   });
 
   test("the frames of every movement ahead are drawn where there is room to spare", async () => {

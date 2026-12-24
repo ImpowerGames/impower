@@ -1,7 +1,7 @@
 import { type File } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, it } from "vitest";
 import { type Game } from "../../src/game/core/classes/Game";
-import { createHarness, MAIN_URI } from "../ui/harness/uiTestHarness";
+import { createHarness, flushMicrotasks, MAIN_URI } from "../ui/harness/uiTestHarness";
 
 const image = (name: string): File => ({
   uri: `inmemory:///${name}.svg`,
@@ -17,7 +17,7 @@ const playing = (game: Game) => {
 
 const nameOf = (src: string) => src.split("/").pop()!.split(".")[0]!;
 
-async function aheadOf(story: string, text: string, names: string[]) {
+async function aheadOf(story: string, text: string, names: string[], loaded: string[] = []) {
   const line = story.split("\n").findIndex((l) => l.trim() === text);
   const h = createHarness(story, line, { assets: names.map(image), beforeConnect: playing });
   await h.ready;
@@ -36,6 +36,10 @@ async function aheadOf(story: string, text: string, names: string[]) {
         line: m.params.lines[i],
       })),
     );
+  if (loaded.length > 0) {
+    assets.runLoad(loaded.map((name) => ({ name })));
+    await flushMicrotasks(100);
+  }
   const drawings = assets._predictor
     .drawAheadPictures(scene, h.game.program.sceneAssets![scene]!, address)
     .map((p: any) => ({ name: p.content.imageNames, line: p.distance }));
@@ -140,6 +144,95 @@ describe("files load ahead only for lines the story can still reach (#4102)", ()
     const { files, drawings } = await aheadOf(story, "Line A.", ["a", "b", "c"]);
     expect(files).toEqual([{ name: "c", priority: 1, line }]);
     expect(byName(drawings)).toEqual({ c: line });
+  });
+
+  const DIVERTS: Record<string, string> = {
+    if: `scene start
+  flag = true
+  if flag then
+    Line A.
+    -> left
+  else
+    -> right
+  end
+end
+`,
+    choose: `scene start
+  Line zero.
+  choose
+    + One
+      Line A.
+      -> left
+    + Two
+      Line B.
+      -> right
+  end
+end
+`,
+  };
+  const SCENES = `
+scene left
+  [[show portrait a]]
+  Line left.
+  done
+end
+
+scene right
+  [[show portrait b]]
+  Line right.
+  done
+end
+`;
+
+  it.each(Object.keys(DIVERTS))("lists no file and no picture of a scene only the other arm of %s diverts to", async (kind) => {
+    const { files, drawings } = await aheadOf(DIVERTS[kind]! + SCENES, "Line A.", ["a", "b"], ["left", "right"]);
+    expect(files.map(({ name }) => name)).toEqual(["a"]);
+    expect(drawings.map(({ name }: { name: string }) => name)).toEqual(["a"]);
+  });
+
+  it("lists the scenes of both arms while the story has not chosen, and one that a line outside the arms diverts to", async () => {
+    const undecided = await aheadOf(DIVERTS["choose"]! + SCENES, "Line zero.", ["a", "b"], ["left", "right"]);
+    expect(undecided.files.map(({ name }) => name).sort()).toEqual(["a", "b"]);
+    expect(undecided.drawings.map(({ name }: { name: string }) => name).sort()).toEqual(["a", "b"]);
+    const outside = DIVERTS["if"]!.replace("  end\nend", "  end\n  Line C.\n  -> right\nend");
+    expect(outside).toContain("Line C.");
+    const { files } = await aheadOf(outside + SCENES, "Line A.", ["a", "b"]);
+    expect(files.map(({ name }) => name).sort()).toEqual(["a", "b"]);
+  });
+
+  const SHAPES: [name: string, story: string, text: string, scenes: string[]][] = [
+    ["the same scene from both arms", DIVERTS["if"]!.replace("-> right", "-> left"), "Line A.", ["a"]],
+    ["a scene from the other arm and from after the block", DIVERTS["if"]!.replace("  end\nend", "  end\n  -> right\nend"), "Line A.", ["a", "b"]],
+    [
+      "an if inside the other option of a choose",
+      DIVERTS["choose"]!.replace("      -> right", "      if flag then\n        -> right\n      end"),
+      "Line A.",
+      ["a"],
+    ],
+    [
+      "an if inside the option on screen, whose arm is not decided yet",
+      DIVERTS["choose"]!.replace("      -> left", "      if flag then\n        -> left\n      else\n        -> right\n      end"),
+      "Line A.",
+      ["a", "b"],
+    ],
+    ["a line after the block", DIVERTS["if"]!.replace("  end\nend", "  end\n  Line C.\nend"), "Line C.", ["a", "b"]],
+  ];
+
+  it.each(SHAPES)("follows the scenes the story can still reach: %s", async (_, story, text, scenes) => {
+    const { files, drawings } = await aheadOf(story + SCENES, text, ["a", "b"], ["left", "right"]);
+    expect(files.map(({ name }) => name).sort()).toEqual(scenes);
+    expect(drawings.map(({ name }: { name: string }) => name).sort()).toEqual(scenes);
+  });
+
+  it("reads a divert only where a scene holds it: one written in a called function leads nowhere in the scene table", async () => {
+    const called = `function visit()
+  -> right
+end
+
+`;
+    const story = DIVERTS["if"]!.replace("    Line A.", "    Line A.\n    & visit()");
+    const { files } = await aheadOf(called + story + SCENES, "Line A.", ["a", "b"]);
+    expect(files.map(({ name }) => name)).toEqual(["a"]);
   });
 
   it("lists both arms while the story has not chosen", async () => {

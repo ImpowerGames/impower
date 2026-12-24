@@ -76,6 +76,8 @@ export class AssetPinCoordinator {
 
   protected _predicted: string | undefined = "[]";
 
+  protected _linesShown = 0;
+
   protected _hinted: string | undefined;
 
   protected _hintAnswer: string | undefined;
@@ -165,7 +167,16 @@ export class AssetPinCoordinator {
     return JSON.stringify(this.listed(batches)) === this._predicted;
   }
 
-  predict(batches: readonly PredictedBatch[]): void {
+  countShownLine(): void {
+    this._linesShown += 1;
+  }
+
+  shownLines(entering = false): { linesShown?: number } {
+    const linesShown = this._linesShown + (entering ? 1 : 0);
+    return linesShown > 0 ? { linesShown } : {};
+  }
+
+  predict(batches: readonly PredictedBatch[], entering = false): void {
     const predicted = this.listed(batches);
     const list = JSON.stringify(predicted);
     if (this._host.destroyed || list === this._predicted) {
@@ -183,6 +194,7 @@ export class AssetPinCoordinator {
           replace: index === 0,
           ...(lines ? { lines } : {}),
           ...(index < predicted.length - 1 ? { more: true } : {}),
+          ...(index === 0 ? this.shownLines(entering) : {}),
         }),
       );
     });

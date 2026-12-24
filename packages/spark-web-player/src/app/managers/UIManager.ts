@@ -4978,7 +4978,7 @@ export default class UIManager extends Manager {
       this._drawAhead.interrupt();
     }
     if (DrawAheadMessage.type.isNotification(msg)) {
-      this._drawAhead.receive(msg.params.pictures, msg.params.previewing);
+      this._drawAhead.receive(msg.params.pictures, msg.params.previewing, msg.params.linesShown);
       return;
     }
     this.endPreviewCutscene(msg);

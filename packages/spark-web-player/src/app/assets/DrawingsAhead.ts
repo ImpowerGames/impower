@@ -5,17 +5,14 @@ export type ForecastChange = "listed" | "drawn" | "ended";
 export class DrawingsAhead {
   protected _pool?: DrawingPool;
 
-  protected _linesSinceListed = 0;
+  protected _predictedAfter?: number;
 
-  passLine(): void {
-    this._linesSinceListed += 1;
+  predicted(linesShown: number | undefined): void {
+    this._predictedAfter = linesShown;
   }
 
-  follow(pool: DrawingPool, change: ForecastChange): void {
+  follow(pool: DrawingPool): void {
     this._pool = pool;
-    if (change === "listed") {
-      this._linesSinceListed = 0;
-    }
   }
 
   forget(pool: DrawingPool | undefined): void {
@@ -24,14 +21,16 @@ export class DrawingsAhead {
     }
   }
 
-  lineOf(distance: number): number {
-    return Math.max(1, distance - this._linesSinceListed);
+  rankNow(rank: number): number {
+    const listedAfter = this._pool?.listedAfter ?? this._predictedAfter ?? 0;
+    const passed = Math.max(0, (this._predictedAfter ?? listedAfter) - listedAfter);
+    return Math.max(1 + (rank % 1 || 0), rank - passed);
   }
 
   list(): DrawnAhead[] {
-    return (this._pool?.keptAhead() ?? []).map(({ bytes, distance, shown }) => ({
+    return (this._pool?.keptAhead() ?? []).map(({ bytes, rank, shown }) => ({
       bytes,
-      distance: this.lineOf(distance),
+      rank: this.rankNow(rank),
       shown,
     }));
   }

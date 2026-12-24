@@ -1,12 +1,13 @@
 export interface KeptDrawing {
   bytes: number;
-  distance: number;
+  rank: number;
   listed: number;
   idle: boolean;
   shown: boolean;
   drop: () => void;
 }
 
+const AFTER_ITS_STILLS = 0.5;
 const AFTER_EVERY_LINE = 1e6;
 
 export class DrawingRoom {
@@ -18,13 +19,13 @@ export class DrawingRoom {
 
   constructor(
     protected kept: () => KeptDrawing[],
-    protected budget: () => ((distance: number) => number) | undefined,
+    protected budget: () => ((rank: number) => number) | undefined,
   ) {}
 
-  protected at(distance: number): number {
-    const room = this.budget()?.(distance) ?? Infinity;
-    const seen = this.seen.get(distance);
-    if (!seen || room > seen.most) this.seen.set(distance, { most: room, least: room });
+  protected at(rank: number): number {
+    const room = this.budget()?.(rank) ?? Infinity;
+    const seen = this.seen.get(rank);
+    if (!seen || room > seen.most) this.seen.set(rank, { most: room, least: room });
     else seen.least = Math.min(seen.least, room);
     return room;
   }
@@ -35,7 +36,8 @@ export class DrawingRoom {
   }
 
   rank(distance: number, between: boolean): number {
-    return between && distance > this.nearest ? distance + AFTER_EVERY_LINE : distance;
+    if (!between) return distance;
+    return distance + (distance > this.nearest ? AFTER_EVERY_LINE : AFTER_ITS_STILLS);
   }
 
   see() {
@@ -49,25 +51,25 @@ export class DrawingRoom {
     this.seen.clear();
   }
 
-  fitsLastingly(bytes: number, distance: number): boolean {
-    this.at(distance);
-    let room = this.seen.get(distance)!.least;
-    for (const kept of this.kept()) if (!kept.shown && (!kept.idle || kept.distance <= distance)) room -= kept.bytes;
+  fitsLastingly(bytes: number, rank: number): boolean {
+    this.at(rank);
+    let room = this.seen.get(rank)!.least;
+    for (const kept of this.kept()) if (!kept.shown && (!kept.idle || kept.rank <= rank)) room -= kept.bytes;
     return bytes <= room;
   }
 
-  make(bytes: number, distance: number): boolean {
+  make(bytes: number, rank: number): boolean {
     const counted = this.kept()
       .filter((kept) => !kept.shown)
-      .sort((a, b) => (a.distance === b.distance ? b.listed - a.listed || 0 : b.distance - a.distance));
+      .sort((a, b) => (a.rank === b.rank ? b.listed - a.listed || 0 : b.rank - a.rank));
     let held = counted.reduce((sum, kept) => sum + kept.bytes, bytes);
     for (let from = 0; from < counted.length; ) {
-      const line = counted[from]!.distance;
-      if (bytes > 0 && line <= distance) break;
-      const room = this.at(line);
+      const last = counted[from]!.rank;
+      if (bytes > 0 && last <= rank) break;
+      const room = this.at(last);
       let to = from;
       let working = 0;
-      for (; counted[to]?.distance === line; to++) {
+      for (; counted[to]?.rank === last; to++) {
         const kept = counted[to]!;
         if (kept.idle && held > room) kept.drop();
         else {
@@ -80,6 +82,6 @@ export class DrawingRoom {
       held -= working;
       from = to;
     }
-    return held <= this.at(distance);
+    return held <= this.at(rank);
   }
 }

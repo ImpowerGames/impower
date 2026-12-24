@@ -168,7 +168,7 @@ export class AssetCache {
   }
 
   followDrawings(drawings: DrawingPool, change: ForecastChange): void {
-    this._drawings.follow(drawings, change);
+    this._drawings.follow(drawings);
     const derived = this.maybeEvict();
     if (change !== "drawn") {
       this.admitPredicted(derived);
@@ -180,11 +180,11 @@ export class AssetCache {
     this._drawings.forget(drawings);
   }
 
-  drawingRoom(distance: number): number {
+  drawingRoom(rank: number): number {
     if (this._predictBytes <= 0) {
       return Infinity;
     }
-    const line = this._drawings.lineOf(distance);
+    const line = Math.floor(this._drawings.rankNow(rank));
     if (line <= this._prediction.nextLine) {
       return this._predictBytes;
     }
@@ -546,12 +546,13 @@ export class AssetCache {
     replace: boolean,
     lines?: readonly number[],
     more = false,
+    linesShown?: number,
   ): void {
     this.tick();
     const completes = this._prediction.incomplete && !more;
     this._prediction.add(items, priority, replace, lines, more);
     if (replace) {
-      this._drawings.passLine();
+      this._drawings.predicted(linesShown);
     }
     const passed = replace
       ? [...this._entries.values()].filter((e) => e.predicted)

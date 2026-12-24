@@ -237,6 +237,7 @@ export class AssetModule extends Module<
   ): void {
     this._pins.predict(
       this._predictor.predictFrom(flow, address, entering, this.media, entering),
+      entering && this._predictor.showsNext(flow, address),
     );
   }
 
@@ -250,7 +251,19 @@ export class AssetModule extends Module<
       flow && entry
         ? this._predictor.drawAheadPictures(flow, entry, this.shownAddressIn(flow), this.previewing)
         : [];
-    void this.emit(DrawAheadMessage.type.notification({ pictures, ...(this.previewing ? { previewing: true } : {}) }));
+    void this.emit(
+      DrawAheadMessage.type.notification({
+        pictures,
+        ...(this.previewing ? { previewing: true } : {}),
+        ...this._pins.shownLines(),
+      }),
+    );
+  }
+
+  countShownLine(instructions: Instructions): void {
+    if (!this.previewing && this._predictor.showsLine(instructions)) {
+      this._pins.countShownLine();
+    }
   }
 
   onBeatDisplayed(): void {

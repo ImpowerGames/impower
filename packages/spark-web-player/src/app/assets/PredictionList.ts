@@ -164,14 +164,14 @@ export class PredictionList {
     let roomWithShown = limit;
     const nearestDrawingFirst = drawings
       .filter(({ shown }) => !shown)
-      .sort((a, b) => (a.distance === b.distance ? 0 : a.distance - b.distance));
+      .sort((a, b) => (a.rank === b.rank ? 0 : a.rank - b.rank));
     for (const { bytes, shown } of drawings) {
       roomWithShown -= shown ? bytes : 0;
     }
     let drawn = 0;
     const { nextLine } = this;
     for (const { key, line } of this.nearestFirst) {
-      for (; drawn < nearestDrawingFirst.length && nearestDrawingFirst[drawn]!.distance < line; drawn++) {
+      for (; drawn < nearestDrawingFirst.length && nearestDrawingFirst[drawn]!.rank < line; drawn++) {
         room -= nearestDrawingFirst[drawn]!.bytes;
         roomWithShown -= nearestDrawingFirst[drawn]!.bytes;
       }

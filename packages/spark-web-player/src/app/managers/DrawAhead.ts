@@ -57,12 +57,14 @@ export class DrawAhead {
   protected unlisten?: () => void;
   protected holds = 0;
   protected held?: DrawAheadPicture[];
+  protected listedAfter = 0;
   previewing = false;
 
   constructor(protected host: DrawAheadHost) {}
 
-  receive(received: DrawAheadPicture[], previewing = false) {
+  receive(received: DrawAheadPicture[], previewing = false, linesShown = 0) {
     this.halt();
+    this.listedAfter = linesShown;
     this.previewing = previewing;
     this.reaches = new Map();
     for (const { target, content, zoom, scale } of received) {
@@ -116,7 +118,10 @@ export class DrawAhead {
       }
     }
     const morphs = this.host.morphs();
-    if (morphs) morphs.keptPoseText = this.keptText;
+    if (morphs) {
+      morphs.keptPoseText = this.keptText;
+      morphs.listedAfter = this.listedAfter;
+    }
     morphs?.beginForecast(claims, this.changed, [...this.listed.values()].map(({ distance }) => distance));
     this.changed = false;
   }

@@ -91,6 +91,42 @@ function collectOwnSceneAssets(
   return entry;
 }
 
+function armsOf(
+  entry: OwnSceneAssets,
+  called: ReadonlySet<string>,
+): SceneAssets["arms"] {
+  const arms = new Map<string, [number, number][][]>();
+  const always = new Set(called);
+  const note = (name: string, scope: [number, number][] | undefined) => {
+    if (!scope) {
+      always.add(name);
+      return;
+    }
+    const known = arms.get(name) ?? [];
+    known.push(scope);
+    arms.set(name, known);
+  };
+  for (const beat of entry.capture.beats) {
+    for (const name of beat.loads ?? []) {
+      note(name, beat.scope);
+    }
+  }
+  for (const { target, scope } of entry.capture.edges) {
+    if (entry.successors.includes(target)) {
+      note(target, scope);
+    }
+  }
+  const scoped = [...arms].filter(([name]) => !always.has(name));
+  if (scoped.length === 0) {
+    return undefined;
+  }
+  const result: NonNullable<SceneAssets["arms"]> = {};
+  for (const [name, scopes] of scoped) {
+    setStructField(result, name, scopes);
+  }
+  return result;
+}
+
 function expandSceneAssetClosure(
   name: string,
   entry: OwnSceneAssets,
@@ -118,6 +154,7 @@ function expandSceneAssetClosure(
   };
   let dynamic = entry.capture.dynamic;
   const dynamicBases = [...entry.capture.dynamicBases];
+  const called = new Set<string>();
   const visited = new Set<string>([name]);
   const pending = [...entry.calls];
   while (pending.length > 0) {
@@ -132,6 +169,9 @@ function expandSceneAssetClosure(
       continue;
     }
     functions.push(...c.functions);
+    for (const n of c.loads) {
+      called.add(n);
+    }
     for (const key of NAME_KEYS) {
       for (const n of c[key]) {
         addUnique(names[key], seen[key], n);
@@ -154,6 +194,10 @@ function expandSceneAssetClosure(
     successors: entry.successors,
     calls: entry.calls,
   };
+  const arms = armsOf(entry, called);
+  if (arms) {
+    result.arms = arms;
+  }
   if (dynamic) {
     result.dynamic = true;
     if (dynamicBases.length > 0) {

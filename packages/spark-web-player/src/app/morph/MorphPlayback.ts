@@ -886,7 +886,8 @@ export class MorphPlayback {
   readPose: MorphPoseReader;
   rasterizeSvgLayer: SvgLayerRasterizer;
   encodeOutline: OutlineEncoder;
-  frameBudget?: (distance: number) => number;
+  frameBudget?: (rank: number) => number;
+  listedAfter?: number;
   onForecast?: (change: ForecastChange) => void;
   reportStill?: (params: MorphStillParams) => void;
   reportChangeBake?: (ref: MorphRef, artifact: MorphArtifact) => void;
@@ -1210,7 +1211,7 @@ export class MorphPlayback {
     for (const drawing of this.drawings.values()) {
       kept.push({
         bytes: drawing.bytes,
-        distance: drawing.stale || drawing.distance === undefined ? Infinity : this.room.rank(drawing.distance, drawing.between),
+        rank: drawing.stale || drawing.distance === undefined ? Infinity : this.room.rank(drawing.distance, drawing.between),
         listed: drawing.distance ?? Infinity,
         idle: drawing.holders.idle,
         shown: drawing.holders.shown,
@@ -1221,7 +1222,7 @@ export class MorphPlayback {
       if (outline.distance === undefined) continue;
       kept.push({
         bytes: outline.width * outline.height * FRAME_BYTES_PER_PIXEL,
-        distance: outline.stale ? Infinity : outline.distance,
+        rank: outline.stale ? Infinity : outline.distance,
         listed: outline.distance,
         idle: outline.holders.idle,
         shown: outline.holders.shown,
@@ -1231,8 +1232,8 @@ export class MorphPlayback {
     return kept;
   }
 
-  makeRoom(bytes = 0, distance = 0): boolean {
-    return this.room.make(bytes, distance);
+  makeRoom(bytes = 0, rank = 0): boolean {
+    return this.room.make(bytes, rank);
   }
 
   drawnAheadBytes(): number {

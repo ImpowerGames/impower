@@ -58,11 +58,12 @@ export interface AssetCacheDeps {
 
 export interface DrawnAhead {
   bytes: number;
-  distance: number;
+  rank: number;
   shown: boolean;
 }
 
 export interface DrawingPool {
+  listedAfter?: number;
   keptAhead(): DrawnAhead[];
   makeRoom(): boolean;
 }
