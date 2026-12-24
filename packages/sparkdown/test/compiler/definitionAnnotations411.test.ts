@@ -322,12 +322,16 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     expect(problems(`define morph.blink {\n  method: ${word}\n${keyframes}}\n`)).toEqual([expected]);
   });
 
-  test("a comment that spans lines ends the line of the field before it", () => {
-    expect(problems("define style.big {\n  size = 1 --[[ c\n  ]] color = 1\n}\n")).toEqual([]);
-    expect(problems(define("hp: number = 1 --[[ c", "]] mp: number = 1"))).toEqual([]);
-    expect(problems(define("hp: number = 1 --[[ c ]] mp: number = 1"))).toEqual([
-      "1:27-1:41 Put `,` or `;` between fields written on the same line.",
-    ]);
+  test("after a value a comment that spans lines leaves the separator due, with a type and without", () => {
+    const due = (at: string) => `${at} Put \`,\` or \`;\` between fields written on the same line.`;
+    expect(problems("define style.big {\n  size = 1 --[[ c\n  ]] color = 1\n}\n")).toEqual([due("2:4-2:14")]);
+    expect(problems(define("hp = 1 --[[ c", "]] mp = 1"))).toEqual([due("2:4-2:11")]);
+    expect(problems(define("hp: number = 1 --[[ c", "]] mp: number = 1"))).toEqual([due("2:4-2:19")]);
+    expect(problems(define("hp: number = 1 --[[ c ]] mp: number = 1"))).toEqual([due("1:27-1:41")]);
+  });
+
+  test("after a type with no value a comment that spans lines ends the line", () => {
+    expect(problems(define("hp: number --[[ c", "]] mp: number = 1"))).toEqual([unset("1:2-1:12", "hp", "number", "number")]);
   });
 
   test.each([
@@ -532,7 +536,7 @@ describe("an annotation where a type does nothing (I-411)", () => {
     expect(reports.every(({ code, severity }) => code === "ignored-annotation" && severity === DiagnosticSeverity.Warning)).toBe(true);
     const written = compile(source).diagnostics?.[MAIN]?.map(({ message }) => typeof message === "string" ? message : message.kind);
     expect(written).toEqual(["markdown", "markdown", "markdown"]);
-    expect(problems('define style {\n  color: string = "red"\n}\n')).toEqual([ignored("1:7-1:15", ": string")]);
+    expect(problems('override style {\n  color: string = "red"\n}\n')).toEqual([ignored("1:7-1:15", ": string")]);
   });
 
   test.each(['"a" | "b"', "number", "number?"])("`color: %s` with no value in a `style` is told of the value alone, once", (type) => {
@@ -545,7 +549,7 @@ describe("an annotation where a type does nothing (I-411)", () => {
 
   test("the bodies of `layout`, `screen` and `component` keep their own error", () => {
     for (const keyword of ["layout", "screen", "component"]) {
-      const [report, ...rest] = reportsOf(compile(`${keyword} main {\n  title: string = "a"\n}\n`));
+      const [report, ...rest] = reportsOf(compile(`${keyword} hall {\n  title: string = "a"\n}\n`));
       expect(rest).toEqual([]);
       expect(report).toMatchObject({ code: "validation", severity: DiagnosticSeverity.Error });
       expect(report!.text).toMatch(/^A line in a layout, component or screen is an element or a control block/);

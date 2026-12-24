@@ -17,7 +17,7 @@ import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
 import { ContextVariable } from "../../syntax/contextEntries";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { hasTypedValueCheck, propertyValueCandidates } from "../../syntax/defineSyntax";
+import { hasTypedValueCheck, propertyAssignment, propertyValueCandidates } from "../../syntax/defineSyntax";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import {
@@ -487,9 +487,13 @@ export function reportUnseparated(at: SyntaxNode, ctx: LowerContext): void {
   });
 }
 
+const endsWithoutValue = (field: SyntaxNodeLike): boolean =>
+  field.name === "LuauDefineOpenType" || (field.name === "LuauPropertyDefinition" && !propertyAssignment(field));
+
 export function fieldEndLine(field: SyntaxNodeLike, ctx: LowerContext): number {
-  const last = lastSignificantLeaf(field) ?? field;
-  return ctx.lineNumber(Math.max(field.from, last.to - 1));
+  const { from, to } = field;
+  const end = endsWithoutValue(field) ? (lastSignificantLeaf(field) ?? field).to : to;
+  return ctx.lineNumber(Math.max(from, from + ctx.read(from, end).trimEnd().length - 1));
 }
 
 export function reportUnclosedBlock(block: SyntaxNode, ctx: LowerContext): void {
