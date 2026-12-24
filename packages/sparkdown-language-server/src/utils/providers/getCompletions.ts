@@ -113,6 +113,7 @@ import {
 } from "./styleImageHelp";
 import { getMemberCompletions, type MemberCompletions } from "./getMemberCompletions";
 import { getMorphCompletions } from "./getMorphCompletions";
+import { standardLibraryGlobals } from "./standardLibraryCompletions";
 import { branchKeywordsBefore, insideComment, luauPositionAt } from "./luauPositionAt";
 import {
   addDeclaredPropertyCompletions,
@@ -3186,12 +3187,31 @@ const completionsAt = (
     }
   }
 
+  const addLibrary = (items: CompletionItem[]) => {
+    for (const item of items) if (!completions.has(item.label)) completions.set(item.label, item);
+  };
+
   const addNames = (valueText: string, valueCursorOffset: number) => {
     const scopes = getDeclarationScopes(scripts, cursor);
     const scopePath = getParentSectionPath(leftStack, read).join(".");
     addMutableAccessPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
     addImmutableAccessPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
     addDivertPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
+  };
+
+  const addLibraryGlobals = (valueText: string, valueCursorOffset: number) => {
+    if (!configValue && valueCursorOffset >= valueText.length && !valueText.includes(".")) {
+      addLibrary(standardLibraryGlobals());
+    }
+  };
+
+  const isDeclared = (name: string) => {
+    const declared = new Map<string, CompletionItem>();
+    const scopes = getDeclarationScopes(scripts, cursor, name);
+    const scopePath = getParentSectionPath(leftStack, read).join(".");
+    addMutableAccessPathCompletions(declared, scopes, "", 0, scopePath);
+    addImmutableAccessPathCompletions(declared, scopes, "", 0, scopePath);
+    return declared.has(name);
   };
 
   const lineStartOffset = document.offsetAt({ line: position.line, character: 0 });
@@ -3206,6 +3226,9 @@ const completionsAt = (
     }
     for (const keyword of keywords) {
       addKeywordCompletions(completions, LUAU_KEYWORD_DESCRIPTIONS[keyword] ?? "flow", [keyword]);
+    }
+    if (names) {
+      addLibraryGlobals(typed, typed.length);
     }
     return buildCompletions();
   }
@@ -3603,6 +3626,7 @@ const completionsAt = (
     } else {
       for (const member of members.items) completions.set(member.label, member);
     }
+    if (!configValue && members.library.length > 0 && !isDeclared(members.globalName!)) addLibrary(members.library);
     if (members.globalPath) {
       const path = `${members.globalPath}.`;
       const scopePath = getParentSectionPath(leftStack, read).join(".");
@@ -3622,6 +3646,7 @@ const completionsAt = (
       );
     }
     addNames(valueText, valueCursorOffset);
+    addLibraryGlobals(valueText, valueCursorOffset);
     return buildCompletions();
   }
 

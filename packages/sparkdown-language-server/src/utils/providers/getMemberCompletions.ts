@@ -42,6 +42,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { CompletionItemKind, type CompletionItem } from "vscode-languageserver";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
+import { standardLibraryMembers } from "./standardLibraryCompletions";
 import { holdsCode, stringPartNodeAt } from "./defineValueAt";
 
 type Quote = '"' | "'";
@@ -57,6 +58,7 @@ interface MemberSite {
 
 export interface MemberCompletions {
   items: CompletionItem[];
+  library: CompletionItem[];
   globalName?: string;
   globalPath?: string;
   typed?: string;
@@ -553,7 +555,7 @@ export const getMemberCompletions = (
 ): MemberCompletions | undefined => {
   const site = memberSiteAt(tree, offset, (from, to) => document.read(from, to), isLuauFile(document.uri));
   if (!site) return undefined;
-  if (!site.receiver) return { items: [] };
+  if (!site.receiver) return { items: [], library: [] };
   const range = document.range(site.from, site.to);
   const items: CompletionItem[] = [];
   const reader = new MemberReader(scripts.values(), program?.context, tree, site.receiver, site.operator === ":");
@@ -566,8 +568,15 @@ export const getMemberCompletions = (
     });
   }
   const globalName = reader.receiverIsLocal() ? undefined : site.receiver.name;
-  const globalPath =
-    site.operator === "." && globalName !== undefined ? [globalName, ...site.receiver.keys].join(".") : undefined;
+  const receiverPath = globalName === undefined ? undefined : [globalName, ...site.receiver.keys].join(".");
+  const globalPath = site.operator === "." ? receiverPath : undefined;
+  const library =
+    receiverPath !== undefined && (site.operator === "." || site.operator === ":")
+      ? standardLibraryMembers(receiverPath, site.operator).map((item) => ({
+          ...item,
+          textEdit: { range, newText: item.label },
+        }))
+      : [];
   const typed = offset < site.to ? undefined : document.read(site.from, offset);
-  return { items, globalName, globalPath, typed, fieldNames: reader.fieldNames() };
+  return { items, library, globalName, globalPath, typed, fieldNames: reader.fieldNames() };
 };

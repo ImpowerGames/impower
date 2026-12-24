@@ -1,5 +1,4 @@
 import { describe, expect } from "vitest";
-import { BUG } from "./autocompleteBugs";
 import { type CompleteOptions, labelsAt, upstreamCase } from "./completionHarness";
 
 const TRIGGERS = new Set([".", ":", '"']);
@@ -14,7 +13,7 @@ const labelsTypedAt = (source: string, options: Omit<CompleteOptions, "trigger">
 };
 
 describe("autocomplete · member access", () => {
-  upstreamCase.bug(BUG.globals, "get_member_completions", "a standard library table offers its functions", () => {
+  upstreamCase("get_member_completions", "a standard library table offers its functions", () => {
     const labels = labelsTypedAt("function main()\n  local a = table.@1\nend\n");
     expect(labels).toEqual(expect.arrayContaining(["insert", "remove", "concat"]));
     expect(labels).not.toContain("math");
@@ -65,7 +64,7 @@ describe("autocomplete · member access", () => {
     expect(labels).not.toContain("math");
   });
 
-  upstreamCase.bug(BUG.globals, "method_call_inside_if_conditional","a colon after a library in a condition offers its functions", () => {
+  upstreamCase("method_call_inside_if_conditional","a colon after a library in a condition offers its functions", () => {
     const labels = labelsTypedAt("function main()\n  if table:  @1\nend\n");
     expect(labels).toContain("concat");
     expect(labels).not.toContain("math");
@@ -93,7 +92,7 @@ describe("autocomplete · member access", () => {
     expect(labelsTypedAt("function main()\n  local t = {}\n  function t.m() end\n  t:@1\nend\n")).toContain("m");
   });
 
-  upstreamCase.bug(BUG.globals, "library_non_self_calls_are_fine","the string and table libraries offer their functions after a dot", () => {
+  upstreamCase("library_non_self_calls_are_fine","the string and table libraries offer their functions after a dot", () => {
     expect(labelsTypedAt("function main()\n  string.@1\nend\n")).toEqual(
       expect.arrayContaining(["byte", "char", "sub"]),
     );
