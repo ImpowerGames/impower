@@ -3,6 +3,8 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import { evaluatedIn } from "../diagnostics/passWork";
 import type { SparkdownAnnotation } from "../documents/SparkdownAnnotation";
 import { TreeNodeView } from "../documents/TreeNodeView";
+import { LocalBindings } from "../syntax/localBinding";
+import { bodyLocalsOf } from "../typecheck/bridge/bodyLocals";
 import type { PassWork, Range } from "../types/diagnosticTypes";
 import type { Outcome, StatementValidator } from "./contracts";
 import {
@@ -27,6 +29,7 @@ export interface PlacedMark {
   readonly mark: SparkdownAnnotation<unknown>;
   readonly from: number;
   readonly length: number;
+  readonly rootIsLocal: boolean;
 }
 
 export interface ResultEntry {
@@ -36,6 +39,7 @@ export interface ResultEntry {
   readonly facts: readonly (readonly [string, unknown])[];
   readonly base?: number;
   readonly marks?: readonly PlacedMark[];
+  rootIsLocal?: boolean;
   verifiedAt: number;
 }
 
@@ -61,7 +65,8 @@ const sameMarks = (
     (item, i) =>
       item.mark === marks[i]!.mark &&
       item.from === marks[i]!.from &&
-      item.length === marks[i]!.length,
+      item.length === marks[i]!.length &&
+      item.rootIsLocal === marks[i]!.rootIsLocal,
   );
 
 const bufferedStatements = new WeakMap<object, Map<number, string>>();
@@ -149,6 +154,7 @@ function evaluateStatementAnnotations(params: {
     mark: item.mark,
     from: item.from - node.from,
     length: item.length,
+    rootIsLocal: item.rootIsLocal,
   }));
   const key = marks[0]!.mark;
   const length = node.to - node.from;
@@ -211,29 +217,48 @@ export function walkAnnotations(params: WalkAnnotationsParams): void {
   } = params;
   const collectItem = (entry: ResultEntry, itemFrom: number) =>
     collectFacts(uri, itemFrom - (entry.base ?? 0), entry.facts);
+  const bindings = new LocalBindings(
+    tree,
+    (from, to) => document.read(from, to),
+    bodyLocalsOf(tree, () => document.read(0, tree.length)),
+  );
+  const isRootLocal = (mark: SparkdownAnnotation<unknown>, from: number): boolean => {
+    const offset = validator.offsetFromRoot?.(mark.type);
+    return offset !== undefined && bindings.bindingOf(from - offset) !== null;
+  };
   const cur = set.iter();
   const collect = (end: number): PlacedMark[] => {
     const found: PlacedMark[] = [];
     while (cur.value && cur.from < end) {
-      found.push({ mark: cur.value, from: cur.from, length: cur.to - cur.from });
+      found.push({
+        mark: cur.value,
+        from: cur.from,
+        length: cur.to - cur.from,
+        rootIsLocal: isRootLocal(cur.value, cur.from),
+      });
       cur.next();
     }
     return found;
   };
   const itemEntry = (item: PlacedMark, statementFrom: number): ResultEntry => {
     const kept = items.get(item.mark);
-    if (callbacks.reusable(session, kept, item.length)) {
+    if (
+      kept?.rootIsLocal === item.rootIsLocal &&
+      callbacks.reusable(session, kept, item.length)
+    ) {
       return kept;
     }
     const from = item.from - statementFrom;
     const written = document.read(item.from, item.from + item.length);
+    const { rootIsLocal } = item;
     const entry = callbacks.evaluate(
       session,
       validator,
-      { from, to: from + item.length, value: item.mark.type, written },
+      { from, to: from + item.length, value: item.mark.type, written, rootIsLocal },
       from,
       item.length,
     );
+    entry.rootIsLocal = rootIsLocal;
     items.set(item.mark, entry);
     return entry;
   };

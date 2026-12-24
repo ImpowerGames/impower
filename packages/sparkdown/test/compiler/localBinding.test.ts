@@ -134,6 +134,21 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
     expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
   });
 
+  test("a for header with two names and no comma between them binds neither", () => {
+    const { bindingOf } = bindingsOf("function show(t)\n  for each settings in t do\n    x = settings.score + each\n  end\nend\n");
+    expect(bindingOf("settings", 2)).toBeNull();
+    expect(bindingOf("each", 2)).toBeNull();
+  });
+
+  test("a for's variable named like a library binds its name in the loop body only", () => {
+    const { bindingOf, offset } = bindingsOf(
+      "function show(t)\n  for i, table in t do\n    x = table.score\n  end\n  x = table.score\nend\n",
+    );
+    expect(bindingOf("table", 1)).toBe(offset("table", 1));
+    expect(bindingOf("table", 2)).toBe(offset("table", 1));
+    expect(bindingOf("table", 3)).toBeNull();
+  });
+
   test("a loop variable does not bind the name after the loop", () => {
     const { bindingOf } = bindingsOf("function show()\n  for settings = 1, 3 do\n  end\n  x = settings.score\nend\n");
     expect(bindingOf("settings", 2)).toBeNull();
@@ -189,6 +204,12 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
 
   test("a while condition is not a loop variable", () => {
     const { bindingOf } = bindingsOf("function show()\n  while settings do\n    x = settings\n  end\nend\n");
+    expect(bindingOf("settings", 1)).toBeNull();
+    expect(bindingOf("settings", 2)).toBeNull();
+  });
+
+  test.each(["settings", "settings = 1"])("an explicit while on `%s` binds no loop variable", (condition) => {
+    const { bindingOf } = bindingsOf(`scene s\n  & while ${condition} do print(settings) end\nend\n`);
     expect(bindingOf("settings", 1)).toBeNull();
     expect(bindingOf("settings", 2)).toBeNull();
   });

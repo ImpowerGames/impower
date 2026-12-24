@@ -17,6 +17,7 @@ import {
   ownKeywordNode,
   unreadHeaderToken,
 } from "../../syntax/defineSyntax";
+import { missingParentMessage, parentWordWithoutName } from "../../syntax/parentClause";
 import { isCommentNode, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { BUILTIN_TYPE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
@@ -174,6 +175,10 @@ function validateBraceDefine(
   error: DefineError,
   onHeaderLine: (pos: number) => boolean,
 ): InkDiagnostic[] {
+  const unnamedParent = parentWordWithoutName(node, headerLine.to, (from, to) => ctx.read(from, to));
+  if (unnamedParent) {
+    return [error(missingParentMessage(node, "define"), unnamedParent.from, unnamedParent.to)];
+  }
   const header = defineHeader(node);
   const body = defineBody(node);
   const first = firstUnexpectedHeaderToken(node);
