@@ -372,7 +372,7 @@ const defineEntryPlace = (
   read: (from: number, to: number) => string,
 ): DefineEntryPlace => {
   const field = container.fields.findLast(({ line }) => line.from < Math.min(line.to, entryFrom));
-  const valueFrom = !field ? container.open : field.kind === "item" ? field.line.from : field.keySpan.to;
+  const valueFrom = !field ? container.open : field.kind === "item" ? field.line.from : (field.typeTo ?? field.keySpan.to);
   const valueTo = field ? Math.min(field.line.to, entryFrom) : valueFrom;
   const kind = field && field.kind !== "pending" ? field.value.kind : undefined;
   const written = kind === "scalar" ? read(valueFrom, valueTo).replace(/^\s*=/, "").trim() : "";

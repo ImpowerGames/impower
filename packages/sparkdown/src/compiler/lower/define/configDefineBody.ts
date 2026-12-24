@@ -16,13 +16,15 @@ import {
   isDefineMethodCall,
   isDefineStatementStart,
   parenKeyText,
+  propertyAnnotation,
   propertyKeyNode,
 } from "../../syntax/defineSyntax";
 import { writtenKeyNode } from "../../syntax/declarations";
-import { lastOpenNode } from "../../syntax/definitionAnnotations";
+import { lastOpenNode, unvaluedAnnotation } from "../../syntax/definitionAnnotations";
 import {
   containerValueNodes,
   findOwnDeclarationName,
+  lastSignificantLeaf,
   isSyntaxTrivia as isTrivia,
   lineTextSpan,
 } from "../../syntax/luauTreeHelpers";
@@ -494,23 +496,24 @@ function readConfigMembers<N extends SyntaxNodeLike>(
 const holdsOpenMark = (content: SyntaxNodeLike | null): boolean =>
   !!content && findChildByName(content, OPEN_MARK) !== null;
 
-function wordsBeforeKey(propNode: SyntaxNodeLike): { declared?: SourceSpan; modifiersFrom?: number } {
+function wordsBeforeKey(propNode: SyntaxNodeLike): { declared?: SourceSpan; modifiersFrom?: number; typeTo?: number } {
   const begin = findChildByName(propNode, "LuauPropertyDefinition_begin");
   const declare = begin ? getDescendent("LuauDeclareModifier", begin) : null;
   const modifier = begin ? getDescendent(["LuauScopeModifier", "LuauAccessModifier"], begin) : null;
+  const annotation = propertyAnnotation(propNode);
+  const typeEnd = annotation && lastSignificantLeaf(annotation);
   return {
     ...(declare ? { declared: { from: declare.from, to: declare.to } } : {}),
     ...(modifier ? { modifiersFrom: modifier.from } : {}),
+    ...(typeEnd ? { typeTo: typeEnd.to } : {}),
   };
 }
 
-const pendingField = (propNode: SyntaxNodeLike, key: string, keySpan: SourceSpan, to: number): ConfigField => ({
-  kind: "pending",
-  key,
-  keySpan,
-  ...wordsBeforeKey(propNode),
-  line: { from: keySpan.from, to },
-});
+const pendingField = (propNode: SyntaxNodeLike, key: string, keySpan: SourceSpan, to: number): ConfigField => {
+  const words = wordsBeforeKey(propNode);
+  const last = words.typeTo === undefined ? null : lastSignificantLeaf(propNode);
+  return { kind: "pending", key, keySpan, ...words, line: { from: keySpan.from, to: last?.to ?? to } };
+};
 
 function readBlockAssignedProperty<N extends SyntaxNodeLike>(
   reader: ConfigBodyReaderState<N>,
@@ -593,7 +596,7 @@ function readConfigProperty<N extends SyntaxNodeLike>(
   const { ctx, reports } = reader;
   const keyNode = writtenKeyNode(propNode) ?? propNode;
   const keySpan = { from: keyNode.from, to: keyNode.to };
-  if (reports?.unvalued(propNode as N)) {
+  if (reports ? reports.unvalued(propNode as N) : unvaluedAnnotation(propNode)) {
     const key = keyNode === propNode ? null : readConfigKeyText(ctx, keyNode);
     if (key !== null) fields.push(pendingField(propNode, key, keySpan, propNode.to));
     return propNode.to;

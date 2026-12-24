@@ -74,6 +74,7 @@ export type ConfigField =
       keyInBrackets?: true;
       declared?: SourceSpan;
       modifiersFrom?: number;
+      typeTo?: number;
       line: SourceSpan;
       value: ConfigValue;
     }
@@ -85,6 +86,7 @@ export type ConfigField =
       keyInBrackets?: true;
       declared?: SourceSpan;
       modifiersFrom?: number;
+      typeTo?: number;
       line: SourceSpan;
     };
 

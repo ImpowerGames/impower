@@ -3,7 +3,7 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { parseSource } from "@impower/sparkdown/test/compiler/grammarSnapshot";
 import { describe, expect, it, vi } from "vitest";
 import { typeNamesInScope } from "../../src/utils/providers/typeNamesInScope";
-import { labelsAt } from "./completionHarness";
+import { compileProject, complete, labelsAt } from "./completionHarness";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -134,5 +134,51 @@ describe("type names complete after `:` in a definition (I-411)", () => {
     expect(aliasesAt("Hello.")).toEqual(["Inner", "Mood", "Pair"]);
     expect(aliasesAt("Bye.")).toEqual(["Mood", "Pair"]);
     expect(aliasesAt("type Mood")).toEqual(["Mood", "Pair"]);
+  });
+});
+
+describe("a typed property leaves the places around it to the fields and values (I-411)", () => {
+  const SPELL = "define character.hero {\n  name = \"Hero\"\n}\n\ndefine spell {\n  power = 1\n  steps = 2\n  look = character.hero\n  aim { spread = 1 }\n}\n\n";
+  const FIELDS = ["power", "steps", "look", "aim"];
+  const spellProgram = compileProject(SPELL, []);
+  const inSpell = (body: string) => complete(`${SPELL}define spell.mine {\n${body}\n}\n`, { program: spellProgram }).labels;
+
+  it.each([
+    ["on the line after a property with a type and a value", "  power: number = 3\n  @1"],
+    ["after a comma that ends one", "  power: number = 3, @1"],
+    ["on the line after a type with no value yet", "  power: number\n  @1"],
+    ["for a name begun on the line after a type with no value yet", "  power: number\n  st@1"],
+    ["on the line after a type and a comment", "  power: number -- how strong\n  @1"],
+    ["on the line after a type and an `=` with no value yet", "  look: any =\n  @1"],
+    ["on the line before a typed property", "  @1\n  power: number = 3"],
+  ])("fields are offered %s", (_, body) => {
+    const labels = inSpell(body);
+    expect(labels).toEqual(expect.arrayContaining(FIELDS));
+    expect(labels).not.toContain("number");
+  });
+
+  it.each([
+    ["in a typed property's table", "  aim: { spread: number } = { @1 }"],
+    ["in a block, after a typed property", "  aim {\n    width: number = 1\n    @1\n  }"],
+  ])("a block's own fields are offered %s", (_, body) => {
+    const labels = inSpell(body);
+    expect(labels).toContain("spread");
+    expect(labels).not.toContain("number");
+  });
+
+  it.each(["  look: any = @1", "  look: any = he@1", "  look = @1"])("a value is offered at `%s`", (body) => {
+    const labels = inSpell(body);
+    expect(labels).toContain("hero");
+    expect(labels).not.toContain("number");
+  });
+
+  it.each(["  power: @1", "  power: nu@1", "  power: nu@1 = 3", "  aim {\n    spread: @1\n  }"])("types alone are offered at `%s`", (body) => {
+    const labels = inSpell(body);
+    expect(labels).toContain("number");
+    for (const other of [...FIELDS, "spread", "hero"]) expect(labels).not.toContain(other);
+  });
+
+  it.each(["  power: number = 3 @1", "  power: number @1"])("nothing is offered at `%s`, where a separator or an `=` is due", (body) => {
+    expect(inSpell(body)).toEqual([]);
   });
 });

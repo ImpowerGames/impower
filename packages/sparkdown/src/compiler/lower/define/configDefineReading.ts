@@ -152,7 +152,7 @@ function valueAt(field: ConfigField, offset: number, read: Read): ConfigDefineVa
     return first === '"' || first === "'" ? scalarAt("", field.value, offset, read) : null;
   }
   // value-level: the text between a read key and the cursor
-  if (offset <= field.keySpan.to || !read(field.keySpan.to, offset).includes("=")) return null;
+  if (offset <= field.keySpan.to || !read(field.typeTo ?? field.keySpan.to, offset).includes("=")) return null;
   const value = writtenValue(field, read);
   if (!value || offset < value.span.from) {
     return {
@@ -219,7 +219,7 @@ const continuesPastEmptyValue = (field: ConfigField, offset: number, read: Read)
   field.kind !== "item" &&
   !(field.kind === "field" && field.value.kind === "table") &&
   // value-level: the text between a read key and the cursor
-  EMPTY_VALUE_LINE.test(read(field.keySpan.to, offset));
+  EMPTY_VALUE_LINE.test(read(field.typeTo ?? field.keySpan.to, offset));
 
 // value-level: the source line holding the cursor
 const LINE_FIELD = /^([ \t,;]*)([\p{L}\p{N}_-]+)([ \t]*=[ \t]*)/u;
