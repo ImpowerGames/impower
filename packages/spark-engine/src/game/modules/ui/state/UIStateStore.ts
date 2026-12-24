@@ -17,8 +17,7 @@ export interface LineText extends LineLabels {
 }
 
 export interface OpenLayout {
-  name: string;
-  screen?: string;
+  path: string[];
   auto?: true;
 }
 
@@ -155,6 +154,25 @@ export class UIStateStore {
     const styleImage = { ...records };
     this.putBack(styleImage);
     return { ...this.state, styleImage };
+  }
+
+  recordOpen(layout: OpenLayout[] | undefined, screensClosed: string[]): void {
+    if (layout) {
+      this.state.layout = layout;
+    }
+    if (screensClosed.length > 0) {
+      this.state.screensClosed = screensClosed;
+    } else {
+      delete this.state.screensClosed;
+    }
+  }
+
+  loaded(): void {
+    this.forgetPassing();
+    if (this.state.layout?.some(({ path }) => !Array.isArray(path))) {
+      delete this.state.layout;
+      delete this.state.screensClosed;
+    }
   }
 
   imageRecords(): ImageRecords {

@@ -135,8 +135,8 @@ describe("a story that ends", () => {
     await flushMicrotasks(20);
     expect(mounted(h.game).has("ending")).toBe(true);
     const saved = JSON.parse(h.game.save());
-    const openSet: Array<{ name: string }> = saved?.modules?.ui?.layout ?? [];
-    expect(openSet.map((s) => s.name)).not.toContain("ending");
+    const openSet: Array<{ path: string[] }> = saved?.modules?.ui?.layout ?? [];
+    expect(openSet.map((s) => s.path.at(-1))).not.toContain("ending");
     const checkpoint = h.game.checkpointJson(h.game.newestCheckpoint());
     expect(checkpoint).not.toBeNull();
     const fresh = await play("scene start\n  Hello.\n  fin\nend\n");
@@ -144,8 +144,8 @@ describe("a story that ends", () => {
     expect(endingActive(fresh.game)).toBe(false);
     expect(
       ((JSON.parse(checkpoint!)?.modules?.ui?.layout ?? []) as Array<{
-        name: string;
-      }>).map((s) => s.name),
+        path: string[];
+      }>).map((s) => s.path.at(-1)),
     ).not.toContain("ending");
   });
 

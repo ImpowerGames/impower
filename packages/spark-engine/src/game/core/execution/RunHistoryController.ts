@@ -4,6 +4,7 @@ import type { AssetModule } from "../../modules/assets/classes/AssetModule";
 import type { AudioModule } from "../../modules/audio/classes/AudioModule";
 import type { InterpreterModule } from "../../modules/interpreter/classes/InterpreterModule";
 import type { UIModule, UIState } from "../../modules/ui/classes/UIModule";
+import { openNames } from "../../modules/ui/navigation/openLayouts";
 import { CheckpointStore, type CheckpointHost } from "../classes/CheckpointStore";
 import type { Connection } from "../classes/Connection";
 import { GameRolledMessage } from "../classes/messages/GameRolledMessage";
@@ -83,7 +84,7 @@ const stageOf = (state: RecursiveReadonly<UIState>): Stage => ({
       Object.keys(set ?? {}),
     ]),
   ),
-  layout: (state.layout ?? []).map((layout) => layout.name),
+  layout: openNames(state.layout),
 });
 
 const unsetKeys = (
@@ -323,8 +324,9 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
         cleared.push(ui.attributes.applyChanges(target, unset));
       }
     }
+    const open = openNames(now.layout);
     for (const name of stage.layout) {
-      if (!now.layout?.some((layout) => layout.name === name)) {
+      if (!open.includes(name)) {
         cleared.push(ui.closeLayout(name, undefined, true));
       }
     }

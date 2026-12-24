@@ -45,11 +45,11 @@ describe("UIStateStore", () => {
     const store = new UIStateStore();
     store.state = {
       text: { dialogue: [] },
-      layout: [{ name: "menu" }],
+      layout: [{ path: ["menu"] }],
       page: { entries: [], current: 0, beat: 3, key: "a" },
     };
     expect(store.contentRecords().text).toEqual({ dialogue: [] });
-    expect(store.screenState()).toEqual({ layout: [{ name: "menu" }], page: { entries: [], current: 0 } });
+    expect(store.screenState()).toEqual({ layout: [{ path: ["menu"] }], page: { entries: [], current: 0 } });
   });
 
   test("image records are copies both ways, and restoring nothing clears them", () => {

@@ -269,7 +269,7 @@ end
     expect(flattenMessages(h.messages).map((m) => m.method)).toEqual([]);
     expect(
       JSON.parse(game.save() as string).modules.ui.layout?.map(
-        (l: any) => l.name,
+        (l: any) => l.path.at(-1),
       ),
     ).toContain("hud");
   });
@@ -302,7 +302,7 @@ end
     expect(flattenMessages(h.messages).map((m) => m.method)).toEqual([]);
     expect(
       JSON.parse(game.save() as string).modules.ui.layout?.map(
-        (l: any) => l.name,
+        (l: any) => l.path.at(-1),
       ),
     ).toContain("hud");
   });
