@@ -22,11 +22,6 @@ interface ScopedDeclaration {
   scope: LocalScope;
 }
 
-interface LoopVariables {
-  bodyFrom: number;
-  lastFirst: readonly { from: number; name: string }[];
-}
-
 const {
   functionLike,
   parameterOwners,
@@ -190,7 +185,6 @@ const covers = (scope: LocalScope, at: number): boolean => at > scope.from && at
 export class LocalBindings {
   private readonly declaredNames = new WeakMap<SyntaxNode, ReadonlyMap<string, readonly DeclaredName[]>>();
   private readonly scopedDeclarations = new WeakMap<SyntaxNode, Map<string, readonly ScopedDeclaration[]>>();
-  private readonly loopVariables = new WeakMap<SyntaxNode, LoopVariables | null>();
   private readonly repeatBodies = new WeakMap<SyntaxNode, SyntaxNode | null>();
 
   constructor(
@@ -260,19 +254,6 @@ export class LocalBindings {
     return null;
   }
 
-  private loopVariablesOf(loopContent: SyntaxNode): LoopVariables | null {
-    let loop = this.loopVariables.get(loopContent);
-    if (loop === undefined) {
-      const header = loopHeader(loopContent);
-      loop = header && {
-        bodyFrom: bodyStartWithoutDo(header.condition, this.read),
-        lastFirst: header.variables.map((variable) => ({ from: variable.from, name: this.text(variable) })).reverse(),
-      };
-      this.loopVariables.set(loopContent, loop);
-    }
-    return loop;
-  }
-
   private parameterNamed(owner: SyntaxNode, name: string): SyntaxNode | null {
     const content = findChildByName(owner, `${owner.name}_content`) ?? owner;
     const header = functionLike.has(owner.name)
@@ -322,11 +303,11 @@ export class LocalBindings {
 
   private forLoopBinding(scope: SyntaxNode, child: SyntaxNode, name: string, at: number): number | null {
     if (!forLoopContents.has(scope.name)) return null;
-    const loop = this.loopVariablesOf(scope);
-    if (!loop) return null;
-    const inBody = !forElses.has(child.name) && at >= loop.bodyFrom;
-    for (const variable of loop.lastFirst) {
-      if (variable.from === at || (inBody && variable.name === name)) {
+    const header = loopHeader(scope);
+    if (!header) return null;
+    const inBody = !forElses.has(child.name) && at >= bodyStartWithoutDo(header.condition, this.read);
+    for (const variable of header.variables.reverse()) {
+      if (variable.from === at || (inBody && this.text(variable) === name)) {
         return variable.from;
       }
     }

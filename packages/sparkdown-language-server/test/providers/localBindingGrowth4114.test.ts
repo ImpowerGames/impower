@@ -2,6 +2,7 @@ import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/docum
 import { Tree, TreeBuffer } from "@lezer/common";
 import { describe, expect, test, vi } from "vitest";
 import type { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
+import { referenceBindings } from "../../src/utils/annotations/referenceBindings";
 import { getFileReferences } from "../../src/utils/providers/getFileReferences";
 import { getReferences } from "../../src/utils/providers/getReferences";
 import { getRenameEdits } from "../../src/utils/providers/getRenameEdits";
@@ -54,8 +55,14 @@ const SHAPES: Record<string, Shape> = {
     source: (count) => `function f()\n  for target = 1, 3 do\n${repeat(count, () => "    print(target)\n")}  end\nend\n`,
     found: (count) => 1 + count,
   },
+  "a name declared again many times in a function": {
+    small: 16,
+    source: (count) =>
+      `function f()\n  local target = 0\n  print(target)\n${repeat(count, (i) => `  local target = ${i}\n  print(target)\n`)}end\n`,
+    found: () => 2,
+  },
   "a name read many times after until": {
-    small: 8,
+    small: 16,
     source: (count) =>
       `function f()\n  repeat\n    local target = 0\n${repeat(count, (i) => `    print(${i})\n`)}  until done(target${repeat(count, () => ", target")})\nend\n`,
     found: (count) => 2 + count,
@@ -147,6 +154,23 @@ describe.each(Object.entries(REQUESTS))("the work to %s on a local grows with th
     const count = (once.small ?? SMALL) * TIMES;
     expect(request(once.source(count)).reads).toBeLessThan(request(many.source(count)).reads);
   });
+});
+
+test("the work to bind every name in a function of many locals grows with the script's length", () => {
+  expectGrowthWithLength(
+    (source) => {
+      const { workspace, reads } = open(source);
+      const bindingAt = referenceBindings(workspace);
+      const names = [...source.matchAll(/\by\d+/g)];
+      const found = names.filter(({ index }) => bindingAt(URI, index, undefined) !== undefined).length;
+      return { found, reads: reads() };
+    },
+    {
+      small: 16,
+      source: (count) => `function f()\n${repeat(count, (i) => `  local y${i} = ${i}\n  print(y${i})\n`)}end\n`,
+      found: (count) => 2 * count,
+    },
+  );
 });
 
 test("the work to find an image's uses grows with the script's length", () => {
