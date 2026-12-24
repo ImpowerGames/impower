@@ -443,7 +443,7 @@ const KIT_CONTEXT = {
     kit: {
       $type: "layeredimage",
       $name: "kit",
-      assets: { base: { $name: "base" }, "mouth.closed default": { $name: "closed" }, "mouth.open": { $name: "open" } },
+      assets: { base: { $type: "image", $name: "base" }, "mouth.closed default": { $type: "image", $name: "closed" }, "mouth.open": { $type: "image", $name: "open" } },
     },
   },
 };

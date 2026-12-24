@@ -1244,13 +1244,14 @@ test("UI foundation collaborators stay inside the size limits with no baseline e
   assert.deepEqual(violations, []);
 });
 
-const UI_RENDERER_FILES = [
+const UI_EXTRACTED_FILES = [
   "packages/spark-engine/src/game/modules/ui/reactive/SparkleDomRenderer.ts",
   "packages/spark-engine/src/game/modules/ui/reactive/PropResolver.ts",
+  "packages/spark-engine/src/game/modules/ui/media/StyleImageController.ts",
 ];
 
-test("SparkleDomRenderer.ts and PropResolver.ts cannot import UIModule or the story VM's own modules", async () => {
-  for (const file of UI_RENDERER_FILES) {
+test("SparkleDomRenderer.ts, PropResolver.ts and StyleImageController.ts cannot import UIModule or the story VM's own modules", async () => {
+  for (const file of UI_EXTRACTED_FILES) {
     for (const spec of [
       "../classes/UIModule",
       "../classes/UIModule.ts",
