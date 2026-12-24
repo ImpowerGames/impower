@@ -73,6 +73,7 @@ export interface MaterializeWorkspaceHost {
     definitions: Record<string, any> | undefined,
     program: SparkProgram,
   ): ContextSources;
+  builtinContext(): object | undefined;
   builtinDefinitionLayers(): DefinitionLayerByName | undefined;
 }
 
@@ -380,6 +381,7 @@ export class ProgramMaterializer<
         context: authoredContext,
         definitionLayers: program.definitionLayers,
         definedEntries,
+        builtinContext: this._host.builtinContext(),
         amendments: plan.contributions.amendments.map(({ record }) => record),
         contextTypeOrder: contextTypeOrder(program.context),
         definitions: this._host.config.definitions,

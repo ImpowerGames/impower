@@ -8,8 +8,8 @@ and refer to them by name.
 
 ## 8.1 Using animations
 
-The quickest way to animate is to name a transition with `using` when you open,
-close, or navigate a layout, and an animation with `with` to play beside its
+The quickest way to animate is to name a transition with `using` when you open
+or close a layout, and an animation with `with` to play beside its
 arrival or departure (see [Layouts & Navigation](./Layouts.md)):
 
 ```sparkdown
@@ -17,7 +17,7 @@ scene start
   [[open inventory using fade over 0.3s]]
   [[close inventory using fade]]
   [[open inventory with shake]]
-  [[navigate menu to settings using fade over 0.25s ease ease_out]]
+  [[open menu to settings using fade over 0.25s ease ease_out]]
 end
 ```
 
@@ -201,7 +201,7 @@ turns.
 
 A picture that leaves is removed once the longest of its animations has ended.
 
-`open`, `close` and `navigate` play every `with` on their line together, beside
+`open` and `close` play every `with` on their line together, beside
 the layout's own arrival or departure. `load` and `play` take no `with`: they
 name their transition with `using`, and a `with` there is reported. Sound lines
 take one `with`, and a second is reported.
@@ -247,12 +247,12 @@ is also reported on an `animate` that names no picture, where nothing arrives or
 leaves, and on sound lines. `load` and `play` take `using` too, for the loading
 screen and the cutscene: see [Loading](./Loading.md) and [Video](./Video.md).
 
-`open`, `close` and `navigate` take `using` too. There it takes the place of the
+`open` and `close` take `using` too. There it takes the place of the
 layout's `@initial`, `@show` and `@hide` blocks, or of the built-in `show` and
 `hide` on a layout with none, for that one change, and every `with` plays beside
 it. `[[open panel with shake]]` plays the panel's styled arrival and the shake
 together; `[[open panel using fade]]` fades it in instead of its styled arrival.
-On `navigate`, the departing half plays before the arriving half, each lasting
+On `[[open menu to settings]]`, the departing half plays before the arriving half, each lasting
 as long as the stretched transition makes it, so `using fade over 2s` takes 4
 seconds in all, and `wait` holds until both have ended. See [Layouts & Navigation](./Layouts.md#64-transitions).
 

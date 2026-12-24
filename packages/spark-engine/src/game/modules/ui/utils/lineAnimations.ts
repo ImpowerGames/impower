@@ -1,12 +1,13 @@
 import { ownEntry } from "../../../core/utils/ownEntry";
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { PICTURE_ELEMENT_NAME, sameTargetElement } from "@impower/sparkdown/src/compiler/syntax";
-import type { ImageInstruction, WithInstruction } from "../../../core/types/Instruction";
+import type { ImageInstruction, LayoutInstruction, WithInstruction } from "../../../core/types/Instruction";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
 import type { PresenceLooks } from "../../../core/utils/presenceStyleBlocks";
 import type { LineAnimation } from "../classes/messages/WriteImageMessage";
 import type { Animation } from "../types/Animation";
 import type { Ease } from "../types/Ease";
+import { opensInside } from "./openPath";
 import { playsForward } from "./playsForward";
 
 export interface AnimationContext {
@@ -445,18 +446,18 @@ export const pictureLineEnd = (context: AnimationContext | undefined, e: ImageIn
 
 export const screenLineEnd = (
   context: AnimationContext | undefined,
-  control: string,
+  line: Pick<LayoutInstruction, "control" | "name" | "to">,
   clauses: LayoutClauses[] | undefined,
   looksFor: (direction: "enter" | "exit") => PresenceLooks,
 ): number => {
   const directions: ("enter" | "exit")[] =
-    control === LayoutVerb.open
-      ? ["enter"]
-      : control === LayoutVerb.close
+    line.control === LayoutVerb.open
+      ? opensInside(line)
+        ? ["exit", "enter"]
+        : ["enter"]
+      : line.control === LayoutVerb.close
         ? ["exit"]
-        : control === LayoutVerb.navigate
-          ? ["exit", "enter"]
-          : [];
+        : [];
   const using = directions.length ? layoutUsing(clauses) : undefined;
   return animationsEnd([
     ...directions.flatMap((direction) =>

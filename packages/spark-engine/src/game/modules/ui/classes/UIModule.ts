@@ -166,6 +166,7 @@ import { losesOwnContent, replacedPictures } from "../utils/losesOwnContent";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { layoutTurn, leavingContent } from "../utils/layoutTurn";
+import { openedName, opensInside } from "../utils/openPath";
 import { LiveClears, refillCast, type CastMarks, type PlaceLink } from "../utils/liveClears";
 import { LiveStreamSettings } from "../utils/liveStreamSettings";
 import type { Presented, PresentedText } from "../types/Presented";
@@ -6719,9 +6720,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     for (const event of events) {
-      const opens = event.control === LayoutVerb.open || event.control === LayoutVerb.navigate;
-      const layout = opens ? ownEntry(sparkle.layouts, event.name) : undefined;
-      if (!layout || this._mountedLayouts.has(event.name) || !templatesReadScope(sparkle, event.name)) {
+      const name = openedName(event);
+      const layout = event.control === LayoutVerb.open ? ownEntry(sparkle.layouts, name) : undefined;
+      if (!layout || this._mountedLayouts.has(name) || !templatesReadScope(sparkle, name)) {
         continue;
       }
       const framed = layout.screen ? this._mountedScreens.get(layout.screen) : undefined;
@@ -6730,8 +6731,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const frame = layout.screen ? this._mountedScreens.get(layout.screen) : undefined;
       const hidden = frame && frame !== framed ? frame.element : element;
       this.updateElement(hidden, { style: { visibility: "hidden" } });
-      this._premounts.set(event.name, { element, hidden, framed });
-      this.scopes.mounted(event.name);
+      this._premounts.set(name, { element, hidden, framed });
+      this.scopes.mounted(name);
     }
   }
 
@@ -7407,23 +7408,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.emit(SkipCutsceneMessage.type.notification({}));
   }
 
-  async navigateScreen(
+  async openInside(
+    screen: string,
     name: string,
-    screen?: string,
     clauses?: LayoutClauses[],
     instant = false,
     parts: { element: Element; animations: Animation[] }[] = [],
   ): Promise<void> {
     if (!this._reactive) {
-      if (name) {
-        this.showLayout(name);
-      }
+      this.showLayout(name);
       return;
     }
-    if (!name) {
-      return;
-    }
-    const { toClose, pending } = this.navigateTargets(name, screen);
+    const { toClose, pending } = this.replacedInside(screen, name);
     const held = ownEntry(this._game.program?.sparkle?.layouts, name)?.screen;
     await this.holdingScreens(held ? [held] : [], () =>
       Promise.all([
@@ -7435,14 +7431,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  protected navigateTargets(name: string, screen?: string): { toClose: string[]; pending: string[] } {
+  protected replacedInside(screen: string, name: string): { toClose: string[]; pending: string[] } {
     const toClose = [...this._mountedLayouts.entries()]
       .filter(
         ([n, entry]) =>
           n !== name &&
           this.layoutShown(n) &&
           !UIModule.MANAGED_LAYOUTS.has(n) &&
-          (screen ? entry.screen === screen : true),
+          entry.screen === screen,
       )
       .map(([n]) => n);
     const layouts = this._game.program?.sparkle?.layouts;
@@ -7451,7 +7447,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         n !== name &&
         !UIModule.MANAGED_LAYOUTS.has(n) &&
         !toClose.includes(n) &&
-        (screen ? ownEntry(layouts, n)?.screen === screen : true),
+        ownEntry(layouts, n)?.screen === screen,
     );
     return { toClose, pending };
   }
@@ -7518,18 +7514,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return this.isScreen(e.name)
           ? state?.filter((s) => s.screen !== e.name)
           : state?.filter((s) => s.name !== e.name);
-      case LayoutVerb.navigate:
-        if (!e.name) {
-          return state;
-        }
+      case LayoutVerb.open: {
+        const name = openedName(e);
         return recordOpen(
-          state?.filter((s) =>
-            e.screen ? s.screen !== e.screen || s.name === e.name : s.name === e.name,
-          ),
-          e.name,
+          opensInside(e) ? state?.filter((s) => s.screen !== e.name || s.name === name) : state,
+          name,
+          e.auto,
         );
-      case LayoutVerb.open:
-        return recordOpen(state, e.name, e.auto);
+      }
       default:
         this.reportUnknownLayoutVerb(e.control);
         return state;
@@ -7537,14 +7529,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected nextScreensClosed(closed: string[] | undefined, e: LayoutInstruction): string[] | undefined {
-    const name = e.control === LayoutVerb.navigate ? e.screen : e.name;
-    if (!name || !this.isScreen(name)) {
+    const { name } = e;
+    if (!this.isScreen(name)) {
       return closed;
     }
     if (e.control === LayoutVerb.close) {
       return closed?.includes(name) ? closed : [...(closed ?? []), name];
     }
-    if (e.control === LayoutVerb.open || e.control === LayoutVerb.navigate) {
+    if (e.control === LayoutVerb.open) {
       return closed?.filter((screen) => screen !== name);
     }
     return closed;
@@ -7759,13 +7751,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     ): Promise<void> => {
       switch (e.control) {
         case LayoutVerb.open:
-          return this.openLayout(e.name, clauses, instant, Boolean(e.auto), parts);
+          return opensInside(e)
+            ? this.openInside(e.name, openedName(e), clauses, instant, parts)
+            : this.openLayout(e.name, clauses, instant, Boolean(e.auto), parts);
         case LayoutVerb.close:
           return this.isScreen(e.name)
             ? this.closeScreen(e.name, clauses, instant)
             : this.closeLayout(e.name, clauses, instant, Boolean(e.auto));
-        case LayoutVerb.navigate:
-          return this.navigateScreen(e.name, e.screen, clauses, instant, parts);
         case LayoutVerb.clear:
           return Promise.resolve();
         default:
@@ -7785,7 +7777,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const epoch = this._game.connection.epoch;
     const segments: LayoutInstruction[][] = [[]];
     for (const e of instructions) {
-      if (e.control === LayoutVerb.navigate) {
+      if (opensInside(e)) {
         segments.push([e], []);
       } else {
         segments[segments.length - 1]!.push(e);
@@ -7798,7 +7790,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (segment.length === 0) {
         continue;
       }
-      if (segment.length === 1 && segment[0]!.control === LayoutVerb.navigate) {
+      if (segment.length === 1 && opensInside(segment[0]!)) {
         await run(segment[0]!);
         continue;
       }
@@ -7841,11 +7833,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         changes: this.layoutShown(e.name) || this.openPending(e.name),
       };
     }
-    if (e.control === LayoutVerb.navigate) {
-      const { toClose, pending } = this.navigateTargets(e.name, e.screen);
+    if (opensInside(e)) {
+      const { toClose, pending } = this.replacedInside(e.name, openedName(e));
       return {
         closing: toClose,
-        changes: toClose.length > 0 || pending.some((name) => this.openPending(name)) || !this.layoutShown(e.name),
+        changes: toClose.length > 0 || pending.some((name) => this.openPending(name)) || !this.layoutShown(openedName(e)),
       };
     }
     return { closing: [], changes: true };
@@ -7870,8 +7862,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const { closing, changes } = this.departingLayouts(e);
     const departing = closing.flatMap((name) => this._mountedLayouts.get(name)?.element ?? []);
     const ridesArrival =
-      e.control === LayoutVerb.open ||
-      (e.control === LayoutVerb.navigate && departing.length === 0 && !this.layoutShown(e.name));
+      e.control === LayoutVerb.open &&
+      (!opensInside(e) || (departing.length === 0 && !this.layoutShown(openedName(e))));
     if (!changes) {
       return { parts: [], ridesArrival };
     }
