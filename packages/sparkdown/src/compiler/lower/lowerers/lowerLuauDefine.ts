@@ -131,7 +131,7 @@ function readDefineProperty(
   if (reports && reportUnvaluedProperty(child, ctx)) return { property: null, end: null };
   const valuesOf = propertyValuesOf(child, ctx);
   const readEnd = reports ? reportDefineProperty(child, ctx, structureErrors, valuesOf) : null;
-  const property = hasName ? readPropertyDefinition(child, ctx, readEnd !== null, valuesOf) : null;
+  const property = hasName ? readPropertyDefinition(child, ctx, readEnd !== null, valuesOf, structureErrors) : null;
   if (!property) return { property, end: readEnd };
   return { property, end: property.value ? rangeOf(property.value.expr.location, ctx).to : child.to };
 }

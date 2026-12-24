@@ -21,7 +21,7 @@ describe("a layout command the engine does not know (I-3860)", () => {
     await h.game.module.ui.applyLayoutInstructions([unknown], true);
     expect(logged).toEqual([
       [
-        "`vanish` is not a layout command, so it was skipped; the layout commands are `open`, `close`, `navigate`, `clear`.",
+        "`vanish` is not a layout command, so it was skipped; the layout commands are `open`, `close`, `clear`.",
         "warning",
       ],
     ]);

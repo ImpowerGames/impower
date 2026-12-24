@@ -20,12 +20,16 @@ import {
 } from "../../syntax/definitionAnnotations";
 import {
   blockItemCandidates,
+  blockStatementLimit,
   danglingDots,
   defineStatementLast,
   defineStatementThrough,
   dottedKeyNodes,
   endsBodyWithoutValue,
+  isBlockStatement,
   isDefineMember,
+  isDefineMemberContent,
+  isDefineStatementStart,
   nestedBlocks,
   parenKeyText,
   propertyAnnotation,
@@ -45,7 +49,7 @@ import {
   type UnassignedField,
 } from "../../syntax/unassignedFields";
 import { checkerReadsOnTo } from "../../typecheck/bridge/LuauUnitNodes";
-import { luauStatementErrors, type LuauStatementError } from "../../typecheck/bridge/luauStatementError";
+import { luauStatementErrors, luauStatementErrorsWithin, type LuauStatementError } from "../../typecheck/bridge/luauStatementError";
 import { nextLuauToken, readLuauTrivia } from "../../typecheck/bridge/readLuauAst";
 import { IGNORED_STATEMENT_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
@@ -191,6 +195,12 @@ export function reportAfterOpenMark(mark: SyntaxNode, ctx: LowerContext): Syntax
   return skipSiblingThrough(last, after.to);
 }
 
+function definitionStatementErrors(start: SyntaxNode, last: SyntaxNode, ctx: LowerContext, limit = blockStatementLimit(last)) {
+  const read = (from: number, to: number) => ctx.read(from, to);
+  if (limit !== undefined) return luauStatementErrorsWithin(start, limit, read, ctx.documentText, ctx.luauCache);
+  return luauStatementErrors(start, start.from, read, last.to, ctx.documentText, ctx.luauCache);
+}
+
 export function reportDefineStatement(
   start: SyntaxNode,
   ctx: LowerContext,
@@ -203,7 +213,7 @@ export function reportDefineStatement(
   const lineOf = (pos: number) => ctx.lineNumber(pos);
   let errors: LuauStatementError[];
   for (;;) {
-    const reading = luauStatementErrors(start, start.from, read, last.to, ctx.documentText, ctx.luauCache);
+    const reading = definitionStatementErrors(start, last, ctx);
     const through = defineStatementThrough(last, reading.to, read, lineOf);
     if (through === last) {
       errors = reading.errors;
@@ -224,6 +234,7 @@ function ownedFunctionName(start: SyntaxNode): SyntaxNode | null {
 
 function ignoredStatementMessage(start: SyntaxNode, ctx: LowerContext): string {
   const method = ownedFunctionName(start);
+  if (method && !isDefineMemberContent(start.parent)) return NOT_A_FIELD;
   if (method) {
     return `Nothing is set here, because a method is named on its own. Write \`function ${ctx.read(method.from, method.to)}(…)\`.`;
   }
@@ -241,10 +252,10 @@ export function reportUnreadLine(
   ctx: LowerContext,
   structureErrors: InkDiagnostic[],
 ): SyntaxNode {
-  const line = lineTextSpan(child.from, contentTo, ctx);
+  const limit = blockStatementLimit(defineStatementLast(child));
+  const line = lineTextSpan(child.from, limit ?? contentTo, ctx);
   if (!line) return child;
-  const read = (from: number, to: number) => ctx.read(from, to);
-  const { errors, to, holdsStatement } = luauStatementErrors(child, child.from, read, child.to, ctx.documentText, ctx.luauCache);
+  const { errors, to, holdsStatement } = definitionStatementErrors(child, child, ctx, limit);
   if (errors.length === 0 || endsBodyWithoutValue(child)) {
     const last = skipSiblingThrough(child, to);
     if (holdsStatement && structureErrors.length === 0) reportIgnoredStatement(child, last, ctx);
@@ -493,6 +504,7 @@ function readBlockProperty(
   propNode: SyntaxNode,
   assignment: SyntaxNode,
   ctx: LowerContext,
+  structureErrors: InkDiagnostic[],
 ): DefineProperty | null {
   const keyNode = propertyKeyNode(propNode);
   const content = findChildByName(assignment, "LuauDefineBlockAssignment_content");
@@ -505,7 +517,7 @@ function readBlockProperty(
         ? readBracketKey(keyNode, ctx)
         : { name: ctx.read(keyNode.from, keyNode.to) };
   if (!key) return null;
-  const expr = lowerDefineBlock(block, ctx);
+  const expr = lowerDefineBlock(block, ctx, structureErrors);
   stampDebugMetadata([expr], block.from, block.to, ctx);
   return {
     name: key.name,
@@ -518,7 +530,7 @@ function readBlockProperty(
   };
 }
 
-function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpression {
+function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext, structureErrors: InkDiagnostic[]): ObjectExpression {
   reportUnclosedBlock(block, ctx);
   const content = findChildByName(block, "LuauDefineBlock_content");
   const entries: ObjectExpressionEntry[] = [];
@@ -550,7 +562,7 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
       }
       const valuesOf = propertyValuesOf(child, ctx);
       const readEnd = reportDefineProperty(child, ctx, [], valuesOf);
-      const prop = readPropertyDefinition(child, ctx, readEnd !== null, valuesOf);
+      const prop = readPropertyDefinition(child, ctx, readEnd !== null, valuesOf, structureErrors);
       if (prop) {
         entries.push(
           new ObjectExpressionEntry(
@@ -569,12 +581,20 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
       openLine = fieldEndLine(child, ctx);
     } else if (child.name === "LuauDefineBlock") {
       startEntry(child);
-      entries.push(new ObjectExpressionEntry(index++, lowerDefineBlock(child, ctx)));
+      entries.push(new ObjectExpressionEntry(index++, lowerDefineBlock(child, ctx, structureErrors)));
       spreadsLast = true;
       openLine = ctx.lineNumber(child.to);
     } else if (!isTrivia(child)) {
-      startEntry(child);
       const unassigned = blockFieldWithoutAssignment(child, fieldTextOf(ctx), false);
+      if (!unassigned && isBlockStatement(child)) {
+        child = isDefineStatementStart(child, (pos) => ctx.lineNumber(pos))
+          ? reportDefineStatement(child, ctx, structureErrors)
+          : reportUnreadLine(child, content!.to, ctx, structureErrors);
+        openLine = null;
+        child = child.nextSibling;
+        continue;
+      }
+      startEntry(child);
       if (unassigned) {
         reportUnassignedBlockField(unassigned, ctx);
         openLine = ctx.lineNumber(unassigned.last.to);
@@ -589,9 +609,12 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
           entries.push(new ObjectExpressionEntry(index++, value));
           spreadsLast = true;
         }
-        child = skipThrough(child, rangeOf(reading.expr.location, ctx).to);
+        const { to } = rangeOf(reading.expr.location, ctx);
+        child = skipThrough(child, to);
+        openLine = ctx.lineNumber(to);
+      } else {
+        openLine = ctx.lineNumber(child.to);
       }
-      openLine = ctx.lineNumber(child.to);
     }
     child = child.nextSibling;
   }
@@ -653,10 +676,11 @@ export function readPropertyDefinition(
   ctx: LowerContext,
   reported: boolean,
   valuesOf: () => PropertyValues,
+  structureErrors: InkDiagnostic[] = [],
 ): DefineProperty | null {
   const own = findChildByName(propNode, "LuauPropertyDefinition_content");
   const blockAssignment = own ? findChildByName(own, "LuauDefineBlockAssignment") : null;
-  if (blockAssignment) return readBlockProperty(propNode, blockAssignment, ctx);
+  if (blockAssignment) return readBlockProperty(propNode, blockAssignment, ctx, structureErrors);
   const parts = readPropertyKeyAndValue(propNode, ctx, reported, valuesOf);
   if (!parts) return null;
   const { name, nameBytes, keyExpr } = parts.key;

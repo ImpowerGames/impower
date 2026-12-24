@@ -2,7 +2,7 @@ import type { SyntaxNode } from "@lezer/common";
 import type { NodeOf, SyntaxNodeLike, LinkedNode } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { ancestorMatching, findChildByName } from "./cstTraversal";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { propertyAssignment, propertyKeyNode } from "./defineSyntax";
+import { endsItsLine, propertyAssignment, propertyKeyNode } from "./defineSyntax";
 import { isExplicitRuleName, nodeNameSet, REASSIGNMENT_NAMES } from "./ruleNames";
 import { soleVariableName } from "./luauTreeHelpers";
 
@@ -300,6 +300,10 @@ const listOf = (property: LinkedNode): ValueList<LinkedNode> => {
       entry = [];
     } else if (!isWhitespaceOrComment(child) && child.name !== "Newline") {
       entry.push(child);
+      if (block && endsItsLine(child)) {
+        entries.push(entry);
+        entry = [];
+      }
     }
   }
   entries.push(entry);

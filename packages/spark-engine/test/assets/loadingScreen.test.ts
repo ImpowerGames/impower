@@ -14,7 +14,9 @@ const ASSETS: File[] = [
   },
 ];
 
-const STORY = `layout menu {
+const STORY = `screen pages {
+}
+layout menu in pages {
   text "Menu"
 }
 
@@ -57,7 +59,7 @@ describe("the loading layout", () => {
     expect(ui._mountedLayouts.has("loading")).toBe(false);
   });
 
-  it("is spared by navigation and never recorded into a checkpoint", async () => {
+  it("is spared by an open inside a screen and never recorded into a checkpoint", async () => {
     const h = createHarness(STORY, 0, {
       assets: ASSETS,
       autoOpenAll: false,
@@ -71,7 +73,7 @@ describe("the loading layout", () => {
     await flushMicrotasks(20);
     expect(ui._mountedLayouts.has("loading")).toBe(true);
     await ui.applyLayoutInstructions(
-      [{ control: "open", name: "loading" }, { control: "navigate", name: "menu" }],
+      [{ control: "open", name: "loading" }, { control: "open", name: "pages", to: ["menu"] }],
       true,
     );
     await flushMicrotasks(20);
