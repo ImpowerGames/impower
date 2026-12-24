@@ -771,11 +771,11 @@ function lineFirst(node: SyntaxNodeLike): SyntaxNodeLike {
   return first;
 }
 
-function startsField(node: SyntaxNodeLike): boolean {
-  if (node.name === "LuauPropertyDefinition") return !assignsWithoutKey(node);
+function separatesField(node: SyntaxNodeLike): boolean {
   if (node.name !== "LuauSemicolonSeparator") return false;
   const next = nextOnLine(node);
-  return next !== null && (next.name === "LuauDefineOpenMark" || isDefineMember(next) || startsField(next));
+  if (!next) return false;
+  return next.name === "LuauDefineOpenMark" || (isDefineMember(next) && !assignsWithoutKey(next)) || separatesField(next);
 }
 
 function lineLast(node: LinkedNode): LinkedNode {
@@ -785,7 +785,7 @@ function lineLast(node: LinkedNode): LinkedNode {
     while (last.name !== "LuauDefineBlock") last = last.nextSibling!;
   }
   for (let next = last.nextSibling; next && !endsItsLine(last) && next.name !== "Newline"; next = next.nextSibling) {
-    if (inBlock ? endsBlockStatement(next) : startsField(next)) break;
+    if (inBlock ? endsBlockStatement(next) : separatesField(next)) break;
     last = next;
   }
   return last;

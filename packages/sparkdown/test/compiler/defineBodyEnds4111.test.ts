@@ -116,6 +116,15 @@ describe("a stray `end` in a definition whose braces are complete (I-4081)", () 
     expect(reports).toEqual([`error 3:4-${4 + closer.length} Expected <eof>, got '${closer}'`]);
   });
 
+  test.each([
+    "define gadget.mine { size = 1 end }",
+    "define gadget.mine { hover { size = 1 end } }",
+    "define gadget.mine { hover { size = 1 } end }",
+  ])("on the line of the definition's `{` it is stray when a `}` follows it: %s", (line) => {
+    const from = line.indexOf(" end") + 1;
+    expect(read(`${line}\n`).reports).toEqual([`error 0:${from}-${from + 3} ${STRAY_END}`]);
+  });
+
   test("a stray `end` after a `store` is one report", () => {
     expect(read("store z = if true then 1 else 2 end\n").reports).toEqual([`error 0:32-35 ${STRAY_END}`]);
   });
@@ -139,6 +148,14 @@ describe("a definition whose closing `}` is missing", () => {
   test("an `end` in the place of the `}` leaves the lines after it alone", () => {
     const { fields } = read(`define gadget.mine {\n  power = 1\nend\n${STORY}`);
     expect(fields).toEqual({ ring: 0, power: 1, color: 0 });
+  });
+
+  test.each(["{ end", "{ size = 1 end", "{ hover { end", "{ hover { size = 1 end", "{ hover { size = 1 } end"])("an `end` on the line of the `{` belongs to the block around it: %s", (body) => {
+    for (const kind of ["gadget", "style"]) {
+      const { reports } = read(`scene two\n  if true then define ${kind}.mine ${body}\n  Hi.\nend\n`, kind);
+      expect(reports.filter((report) => /This define is missing/.test(report))).toHaveLength(1);
+      expect(reports.some((report) => /closing `end`|got 'end'/.test(report))).toBe(false);
+    }
   });
 
   test("a definition indented in a scene leaves the scene its `end`", () => {
@@ -201,10 +218,16 @@ describe("a field after a mistaken statement on its line (I-4084)", () => {
     }
   });
 
-  test("a field after it with no separator is kept as well", () => {
-    const { fields, reports } = read(define(["a.b = 1 ring = 2"]));
-    expect(fields.ring).toBe(2);
-    expect(reports).toEqual([`warning 1:2-9 ${DOTTED}`]);
+  test("text with no `;` after it is reported to the end of its line", () => {
+    const { fields, reports } = read(define(["a.b = 1 ring = 2", "power = 3"]));
+    expect(fields).toEqual({ ring: 0, power: 3, color: 0 });
+    expect(reports).toEqual([`warning 1:2-18 ${DOTTED}`]);
+  });
+
+  test.each(CONFIG_KINDS)("a line a %s cannot read adds nothing of the line", (kind) => {
+    const { fields, reports } = read(define(["& >> hover { size = 1 }", "power = 3"], kind), kind);
+    expect(fields).toEqual(read(define(["power = 3"], kind), kind).fields);
+    expect(reports.filter((report) => / 1:/.test(report))).toEqual([`error 1:2-25 ${NOT_A_FIELD}`]);
   });
 
   test("two statements and a field on one line", () => {

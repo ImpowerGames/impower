@@ -149,10 +149,14 @@ variables:
   LUAU_NOT_BRACE_CLOSER: (?:{{LUAU_CLOSER}}|[)\]])
   # lookaround: an `end` that a letter outside ASCII continues is a key (`endé = 2`, LUAU_DEFINE_LETTER_KEY), which the ASCII name end alone would leave the rules around it to end before.
   LUAU_DEFINE_END_WORD: (?:end{{LUAU_NAME_END}}(?!\p{L}))
+  # lookaround: an `end` on the line of a define's `{`, with no `}` after it there, follows a define left without its `}` (`if a then define X { end`), and the block around the define takes it; the rival is `LuauStrayCloser`, which reads an `end` that a `}` follows (`define X { a = 1 end }`). The text behind tells the define's own line from a later one, and the text ahead tells the two apart.
+  LUAU_DEFINE_LINE_END_AHEAD: (?:(?<={{LUAU_NAME_START_BEHIND}}{{LUAU_DEFINE_WORDS_BEHIND}}[^{\n]*[{][^\n]*)(?={{WS}}*{{LUAU_DEFINE_END_WORD}}{{LUAU_NO_BRACE_CLOSE_ON_LINE}}))
+  # lookaround: as `LUAU_DEFINE_LINE_END_AHEAD` says; it takes nothing of the line.
+  LUAU_NO_BRACE_CLOSE_ON_LINE: (?![^\n]*[}])
   # lookaround: a define's brace body ends before a `)` or `]` it did not open, and before an `end` that begins a line no further in than the define's own line, whose indentation is the second group of the body's begin. Such an `end` follows a define left without its `}`, and the block around the define takes it; the rival is the body's `LuauStrayCloser`, which reads every other `end`, and a stray `else`, `elseif` or `until`, so the body reports that token and keeps its own `}`. A rule sees one line, so the indentation is the only sign of which of the two an `end` is.
-  LUAU_DEFINE_BODY_FOREIGN_CLOSER_AHEAD: (?:^(?!\2{{WS}})(?={{WS}}*{{LUAU_DEFINE_END_WORD}})|(?={{WS}}*[)\]]))
+  LUAU_DEFINE_BODY_FOREIGN_CLOSER_AHEAD: (?:^(?!\2{{WS}})(?={{WS}}*{{LUAU_DEFINE_END_WORD}})|{{LUAU_DEFINE_LINE_END_AHEAD}}|(?={{WS}}*[)\]]))
   # lookaround: a block nested in a define body (LuauDefineBlock) ends before a `)` or `]` it did not open, and before an `end` that begins its line, since a define stands at the top level and an `end` that follows it is there too. The rival is the block's `LuauStrayCloser`, which reads every other closer word. A block sees only its own line's indentation, not the define's.
-  LUAU_DEFINE_BLOCK_FOREIGN_CLOSER_AHEAD: (?:^(?={{LUAU_DEFINE_END_WORD}})|(?={{WS}}*[)\]]))
+  LUAU_DEFINE_BLOCK_FOREIGN_CLOSER_AHEAD: (?:^(?={{LUAU_DEFINE_END_WORD}})|{{LUAU_DEFINE_LINE_END_AHEAD}}|(?={{WS}}*[)\]]))
   LUAU_NOT_TYPE_PARENTHESIS_CLOSER: (?:[\]}]|{{LUAU_TYPE_GENERIC_CLOSER}})
   LUAU_NOT_TYPE_SQUARE_BRACKET_CLOSER: (?:[)}]|{{LUAU_TYPE_GENERIC_CLOSER}})
   LUAU_NOT_TYPE_BRACE_CLOSER: (?:[)\]]|{{LUAU_TYPE_GENERIC_CLOSER}})
