@@ -158,6 +158,9 @@ export const collectReferencesForTarget = (
     seedUri && symbolFrom != null
       ? bindingAt(seedUri, symbolFrom, symbolReference)
       : undefined;
+  const hasTargetName = (uri: string, from: number) =>
+    symbolName === undefined ||
+    workspace.document(uri)?.read(from, from + symbolName.length) === symbolName;
   const targetPathIsLocal = targetBinding !== undefined && symbolReference?.root != null;
 
   const addMatchingSymbols = (
@@ -175,6 +178,7 @@ export const collectReferencesForTarget = (
         reference.root == null &&
         (context.includeDeclaration || !reference.declaration) &&
         (!context.excludeUses || reference.declaration) &&
+        hasTargetName(uri, r.from) &&
         bindingAt(uri, r.from, reference) === targetBinding
       ) {
         addSymbol(uri, r);
