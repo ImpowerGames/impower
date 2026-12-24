@@ -9,6 +9,7 @@ import {
 import {
   caseProblems,
   loadManifest,
+  needsOfficial,
   runPortedCase,
   type Assertion,
   type PortedCase,
@@ -294,6 +295,47 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
         { source: `("foo")${":lower()".repeat(60)}` },
       ),
       /types in the module's arena/,
+    ],
+    [
+      "a bound the module's interface arena exceeds",
+      checking("return { a = { b = 1 } }", { interfaceTypes: { atMost: 1 } }),
+      /types in the module's interface arena/,
+    ],
+    [
+      "a bound on an interface that holds nothing",
+      checking("local n = 1", { interfaceTypes: { atMost: 13 } }),
+      /the module kept no interface types/,
+    ],
+    [
+      "the interface arena of a type only the module sees",
+      checking("local t = { a = 1 }", { type: "t", arena: "interface" }),
+      /the arena that holds the type/,
+    ],
+    [
+      "the interface arena of a builtin type",
+      checking("local n = 1", { type: "n", arena: "interface" }),
+      /the arena that holds the type/,
+    ],
+    [
+      "the interface arena of another module",
+      having(
+        checking("return require(game.A)", {
+          moduleReturn: true,
+          path: [{ result: 0 }],
+          arena: "interface",
+        }),
+        {
+          fixture: "BuiltinsFixture",
+          module: "game/B",
+          moduleSources: { "game/A": "return { a = 1 }" },
+        },
+      ),
+      /the arena that holds the type/,
+    ],
+    [
+      "the arena of a type pack",
+      checking("return 1", { moduleReturn: true, arena: "interface" }),
+      /a type pack has no arena/,
     ],
     [
       "a table's state",
@@ -616,6 +658,8 @@ test("the TypeScript checker says it cannot answer", () => {
     loading("declare foo: number", { loaded: true }),
     having(checking("local x = 1"), { internalError: "a message" }),
     checking("local x = 1", { internalTypes: { atMost: 80 } }),
+    checking("return {}", { interfaceTypes: { atMost: 80 } }),
+    checking("local x = {}", { type: "x", arena: "interface" }),
     checking("local x = 1", { type: "y", absent: true }),
     checking("local x = 1", { type: "x", documentation: null }),
     checking("local x = 1", { type: "x", definition: { module: "@test" } }),
@@ -630,6 +674,22 @@ test("the TypeScript checker says it cannot answer", () => {
   ];
   for (const c of cases)
     expect(() => run(c, checkLuau), JSON.stringify(c)).toThrow(NotImplemented);
+});
+
+test("a case the TypeScript checker cannot answer runs on Luau's own checker only", () => {
+  const mismatch = { wanted: { builtin: "nil" }, given: { builtin: "nil" } } as const;
+  const plain = checking("return {}", { errors: 0 });
+  expect(needsOfficial(plain)).toBe(false);
+  expect(needsOfficial(having(plain, { flags: { DebugLuauMagicTypes: false } }))).toBe(false);
+  for (const c of [
+    having(plain, { flags: { DebugLuauMagicTypes: true } }),
+    having(plain, { internalError: "a message" }),
+    loading("declare foo: number", { loaded: true }),
+    checking("return {}", { errors: 0 }, { interfaceTypes: { atMost: 80 } }),
+    checking("return {}", { errors: 0 }, { type: "x", arena: "interface" }),
+    checking("return {}", { error: 0, mismatch }),
+  ])
+    expect(needsOfficial(c), JSON.stringify(c)).toBe(true);
 });
 
 describe("a case that combines the fields wrongly is refused", () => {
@@ -698,6 +758,14 @@ describe("a case that combines the fields wrongly is refused", () => {
       /asks a definition load for internalTypes/,
     ],
     [
+      load({ expect: [{ loaded: true }, { interfaceTypes: { atMost: 1 } }] }),
+      /asks a definition load for interfaceTypes/,
+    ],
+    [
+      load({ expect: [{ loaded: true }, { global: "x", arena: "interface" }] }),
+      /arena needs a check/,
+    ],
+    [
       load({ expect: [{ loaded: true }, { global: "x", levelUnchanged: true }] }),
       /levelUnchanged needs a check/,
     ],
@@ -758,6 +826,7 @@ describe("a case that combines the fields wrongly is refused", () => {
       { propertyDocumentation: { a: null } },
       { definition: { module: "@test" } },
       { tableState: "Sealed" },
+      { arena: "interface" },
     ].map((fact): [PortedCase, RegExp] => [
       asserting({ type: "x", normalized: true, ...fact }),
       /normalized selects a new type, which does not keep/,
@@ -830,6 +899,29 @@ describe("a case that combines the fields wrongly is refused", () => {
     [
       asserting({ internalTypes: { atMost: 0 } }),
       /internalTypes must give a positive atMost/,
+    ],
+    [
+      asserting({ interfaceTypes: { atMost: 0 } }),
+      /interfaceTypes must give a positive atMost/,
+    ],
+    [
+      asserting({ interfaceTypes: 13 }),
+      /interfaceTypes must give a positive atMost/,
+    ],
+    [
+      asserting({ internalTypes: { atMost: 1 }, interfaceTypes: { atMost: 1 } }),
+      /has keys interfaceTypes that a internalTypes assertion does not take/,
+    ],
+    [
+      asserting({ type: "x", arena: "internal" }),
+      /arena must be "interface"/,
+    ],
+    [
+      check({
+        retainFullTypeGraphs: false,
+        expect: [{ diagnosticType: [0, "wantedType"], arena: "interface" }],
+      }),
+      /states an arena, but retainFullTypeGraphs false copies/,
     ],
     [
       check({

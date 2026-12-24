@@ -141,8 +141,8 @@ portUpstreamFile("TypeInfer.annotations.test.cpp", [
     `,
     expect: [
       { errors: 0 },
-      { type: "fifty", kind: "FunctionType" },
-      { type: "fifty", results: ["any"] },
+      { type: "fifty", kind: "FunctionType", returns: { length: 1 } },
+      { type: "fifty", path: [{ result: 0 }], sameAs: { builtin: "any" } },
     ],
   },
   {
@@ -283,7 +283,7 @@ portUpstreamFile("TypeInfer.annotations.test.cpp", [
       { type: "a", equals: "string?" },
       { type: "b", equals: "nil" },
       { errors: 1 },
-      { error: 0, code: "TypeMismatch", location: [2, 29, 2, 30], fields: { wantedType: "nil", givenType: "number" } },
+      { error: 0, location: [2, 29, 2, 30], mismatch: { wanted: { builtin: "nil" }, given: { builtin: "number" } } },
     ],
   },
   {
@@ -294,7 +294,7 @@ portUpstreamFile("TypeInfer.annotations.test.cpp", [
         local y = x.a
         local z = x.b
     `,
-    expect: [{ errors: 0 }, { type: "y", equals: "number" }, { type: "z", equals: "string" }],
+    expect: [{ errors: 0 }, { type: "y", equals: "number", kind: "PrimitiveType" }, { type: "z", equals: "string", kind: "PrimitiveType" }],
   },
   {
     name: "function_annotation",
@@ -513,7 +513,12 @@ portUpstreamFile("TypeInfer.annotations.test.cpp", [
 
         return {n=n}
     `,
-    expect: [{ errors: 0 }],
+    expect: [
+      { errors: 0 },
+      { exportedAlias: "A", arena: "interface" },
+      { moduleReturn: true, path: [{ result: 0 }], kind: "TableType" },
+      { moduleReturn: true, path: [{ result: 0 }, { property: "n" }], arena: "interface" },
+    ],
   },
   {
     name: "generic_aliases_are_cloned_properly",
@@ -523,10 +528,11 @@ portUpstreamFile("TypeInfer.annotations.test.cpp", [
     `,
     expect: [
       { errors: 0 },
-      { alias: "Array", typeParameters: 1 },
-      { alias: "Array", kind: "TableType" },
-      { alias: "Array", properties: 0 },
-      { alias: "Array", path: [{ indexer: "result" }], sameAs: { alias: "Array", path: [{ typeParameter: 0 }] } },
+      { exportedAlias: "Array", typeParameters: 1 },
+      { exportedAlias: "Array", kind: "TableType" },
+      { exportedAlias: "Array", properties: 0 },
+      { exportedAlias: "Array", arena: "interface" },
+      { exportedAlias: "Array", path: [{ indexer: "result" }], sameAs: { exportedAlias: "Array", path: [{ typeParameter: 0 }] } },
     ],
   },
   {
@@ -541,6 +547,10 @@ portUpstreamFile("TypeInfer.annotations.test.cpp", [
     `,
     expect: [
       { errors: 0 },
+      { moduleReturn: true, path: [{ result: 0 }], kind: "TableType" },
+      { exportedAlias: "Record", arena: "interface" },
+      { moduleReturn: true, path: [{ result: 0 }, { property: "a" }], arena: "interface" },
+      { moduleReturn: true, path: [{ result: 0 }, { property: "b" }], arena: "interface" },
       { moduleReturn: true, path: [{ result: 0 }, { property: "a" }], printedSameAs: { exportedAlias: "Record" }, options: { exhaustive: true } },
       { moduleReturn: true, path: [{ result: 0 }, { property: "b" }], printedSameAs: { exportedAlias: "Record" }, options: { exhaustive: true } },
     ],
@@ -645,11 +655,10 @@ portUpstreamFile("TypeInfer.annotations.test.cpp", [
     name: "luau_print_is_magic_if_the_flag_is_set",
     fixture: "BuiltinsFixture",
     flags: { DebugLuauMagicTypes: true },
-    skip: { notApplicable: "checks that Luau's debug-only magic type `_luau_print` writes to Luau's print hook; Sparkdown has no debug magic types" },
     source: `
         local a: _luau_print<typeof(math.abs)>
     `,
-    expect: [],
+    expect: [{ errors: 0 }],
   },
   {
     name: "luau_print_is_not_special_without_the_flag",
@@ -664,7 +673,6 @@ portUpstreamFile("TypeInfer.annotations.test.cpp", [
     name: "luau_print_incomplete",
     fixture: "Fixture",
     flags: { DebugLuauMagicTypes: true },
-    skip: { notApplicable: "checks the error from Luau's debug-only magic type `_luau_print`; Sparkdown has no debug magic types" },
     source: `
         local a: _luau_print
     `,

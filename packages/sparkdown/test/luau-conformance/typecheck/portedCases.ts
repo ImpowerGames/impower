@@ -41,6 +41,7 @@ export type Assertion =
       sourceModule?: { name?: string; humanReadableName?: string };
     }
   | { internalTypes: { atMost: number } }
+  | { interfaceTypes: { atMost: number } }
   | { errors: number | "some" }
   | {
       error: number | { at: [line: number, column: number] };
@@ -117,6 +118,7 @@ export type Assertion =
         varargLocation?: LocationTuple | null;
       };
       tableState?: TableState;
+      arena?: "interface";
       levelUnchanged?: true;
     });
 
@@ -350,6 +352,9 @@ const ASSERTION_KEYS = {
   internalTypes: keyList<Extract<Assertion, { internalTypes: unknown }>>({
     internalTypes: true,
   }),
+  interfaceTypes: keyList<Extract<Assertion, { interfaceTypes: unknown }>>({
+    interfaceTypes: true,
+  }),
   errors: keyList<Extract<Assertion, { errors: unknown }>>({ errors: true }),
   error: keyList<Extract<Assertion, { error: unknown }>>({
     error: true,
@@ -425,6 +430,7 @@ const ASSERTION_KEYS = {
     propertyDocumentation: true,
     definition: true,
     tableState: true,
+    arena: true,
     levelUnchanged: true,
   }),
 };
@@ -462,6 +468,7 @@ const TO_STRING_OPTIONS = keyList<LuauToStringOptions>({
 function assertionShape(a: Assertion): keyof typeof ASSERTION_KEYS {
   if ("loaded" in a) return "loaded";
   if ("internalTypes" in a) return "internalTypes";
+  if ("interfaceTypes" in a) return "interfaceTypes";
   if ("errors" in a) return "errors";
   if ("error" in a) return "error";
   if ("anyError" in a) return "anyError";
@@ -594,9 +601,11 @@ const UNNORMALIZED_FACTS = [
   "propertyDocumentation",
   "definition",
   "tableState",
+  "arena",
   "levelUnchanged",
 ];
 const NEEDS_CHECK = [
+  "arena",
   "mismatch",
   "moduleMatchesCheck",
   "levelUnchanged",
@@ -690,6 +699,8 @@ function officialFactProblems(t: TypeAssertion, where: string): string[] {
     problems.push(
       `${where} tableState must be one of ${TABLE_STATES.join(", ")}`,
     );
+  if (t.arena !== undefined && t.arena !== "interface")
+    problems.push(`${where} arena must be "interface"`);
   if (
     t.levelUnchanged !== undefined &&
     (t.levelUnchanged !== true || !("global" in t))
@@ -896,14 +907,17 @@ function assertionProblems(
         `${where} sourceModule must give a name or humanReadableName`,
       );
   }
-  if (
-    "internalTypes" in a &&
-    (!object(a.internalTypes) ||
-      Object.keys(a.internalTypes).join() !== "atMost" ||
-      !nonnegative(a.internalTypes.atMost) ||
-      !a.internalTypes.atMost)
-  )
-    problems.push(`${where} internalTypes must give a positive atMost`);
+  for (const key of ["internalTypes", "interfaceTypes"] as const) {
+    const bound: unknown = (a as Record<string, unknown>)[key];
+    if (
+      shape === key &&
+      (!object(bound) ||
+        Object.keys(bound).join() !== "atMost" ||
+        !nonnegative(bound["atMost"]) ||
+        !bound["atMost"])
+    )
+      problems.push(`${where} ${key} must give a positive atMost`);
+  }
   if ("error" in a && a.mismatch !== undefined) {
     if (
       !object(a.mismatch) ||
@@ -1252,6 +1266,13 @@ function checkProblems(
   )
     problems.push(
       `${where} counts internalTypes, which retainFullTypeGraphs false discards`,
+    );
+  if (
+    check.retainFullTypeGraphs === false &&
+    check.expect.some((a) => object(a) && "arena" in a)
+  )
+    problems.push(
+      `${where} states an arena, but retainFullTypeGraphs false copies the types of errors into the interface arena`,
     );
   if (check.malformed !== undefined && !check.malformed)
     problems.push(`${where} has an empty malformed reason`);
@@ -1642,6 +1663,7 @@ function runTypeFacts(
   a: TypeAssertion,
   type: CheckedType,
   before: CheckedType | undefined,
+  moduleName: string | undefined,
 ): void {
   if (a.documentation !== undefined)
     expect(
@@ -1674,6 +1696,11 @@ function runTypeFacts(
       officialFacts(type, "tableState").tableState,
       "the table's state",
     ).toBe(a.tableState);
+  if (a.arena !== undefined)
+    expect(
+      officialFacts(type, "arena").arena,
+      "the arena that holds the type",
+    ).toBe(`${a.arena} ${a.module ?? moduleName}`);
   if (a.levelUnchanged) {
     const level = before && officialFacts(before, "levelUnchanged").level;
     if (!level)
@@ -1744,6 +1771,13 @@ export function runAssertions(
       expect(count, "the module kept no types").toBeGreaterThan(0);
       expect(count, "types in the module's arena").toBeLessThanOrEqual(
         a.internalTypes.atMost,
+      );
+    } else if ("interfaceTypes" in a) {
+      const count = officially(result, "moduleFacts", "interfaceTypes")()
+        .interfaceTypes;
+      expect(count, "the module kept no interface types").toBeGreaterThan(0);
+      expect(count, "types in the module's interface arena").toBeLessThanOrEqual(
+        a.interfaceTypes.atMost,
       );
     } else if ("errors" in a) {
       if (a.errors === "some")
@@ -1827,7 +1861,12 @@ export function runAssertions(
       expectAbsent(result, listedSelector(a));
     } else {
       const t = find(a);
-      runTypeFacts(a, t, result.selectedBefore?.[watched.indexOf(a)]);
+      runTypeFacts(
+        a,
+        t,
+        result.selectedBefore?.[watched.indexOf(a)],
+        result.moduleName,
+      );
       if (a.equals !== undefined) expect(t.print(a.options)).toBe(a.equals);
       if (a.notEquals !== undefined)
         expect(t.print(a.options)).not.toBe(a.notEquals);
@@ -1892,8 +1931,16 @@ function selectorOf(s: TypeSelector): TypeSelector {
 
 export const COVERAGE_TEST = "the port covers every upstream case";
 
-const needsOfficial = (c: PortedCase): boolean =>
-  checksOf(c).some((step) => isLoad(step) || step.internalError !== undefined);
+export const needsOfficial = (c: PortedCase): boolean =>
+  c.flags?.["DebugLuauMagicTypes"] === true ||
+  checksOf(c).some(
+    (step) =>
+      isLoad(step) ||
+      step.internalError !== undefined ||
+      step.expect.some(
+        (a) => "arena" in a || "interfaceTypes" in a || "mismatch" in a,
+      ),
+  );
 
 function scopeAtPosition(result: LuauCheckResult, at: [number, number]) {
   let selected = result.scopes?.[0];

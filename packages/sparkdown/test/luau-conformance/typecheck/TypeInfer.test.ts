@@ -11,7 +11,7 @@ portUpstreamFile("TypeInfer.test.cpp", [
     name: "tc_propagation",
     fixture: "Fixture",
     source: `local a = 7   local b = a`,
-    expect: [{ errors: 0 }, { type: "b", equals: "number" }],
+    expect: [{ errors: 0 }, { type: "b", equals: "number", kind: "PrimitiveType" }],
   },
   {
     name: "tc_error",
@@ -241,7 +241,7 @@ portUpstreamFile("TypeInfer.test.cpp", [
         local x4 = { left = f3("hi"), right = f3(5) }
         return x4
     `,
-    expect: [{ errors: 0 }],
+    expect: [{ errors: 0 }, { interfaceTypes: { atMost: 13 } }],
   },
   {
     name: "check_type_infer_recursion_count",
@@ -372,7 +372,7 @@ end
         local x =
         local a = 7
     `,
-    expect: [{ errors: "some" }, { type: "a", equals: "number" }],
+    expect: [{ errors: "some" }, { type: "a", equals: "number", kind: "PrimitiveType" }],
   },
   {
     name: "tc_after_error_recovery_no_assert",
@@ -933,7 +933,7 @@ end
         local function foo(param: alias)
         end
     `,
-    expect: [],
+    expect: [{ type: "foo", path: [{ argument: 0 }], sameAs: { alias: "alias" } }],
   },
   {
     name: "bidirectional_checking_of_higher_order_function",
@@ -1517,7 +1517,7 @@ end
   {
     name: "cyclic_unification_aborts_eventually",
     fixture: "BuiltinsFixture",
-    flags: { LuauInstantiateInSubtyping: true },
+    flags: { DebugLuauForceOldSolver: true, LuauInstantiateInSubtyping: true },
     limits: { LuauTypeInferTypePackLoopLimit: 100 },
     skip: { newSolver: "sets DebugLuauForceOldSolver, so upstream runs it on the old solver only" },
     source: `pcall(table.unpack({pcall}))`,
@@ -2053,6 +2053,7 @@ do end
   {
     name: "txnlog_checks_for_occurrence_before_self_binding_a_type",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: true },
     skip: { disabledUpstream: true },
     source: `
         local any = nil :: any
@@ -2432,7 +2433,7 @@ export type t12 = {
   {
     name: "fuzzer_export_no_ice",
     fixture: "Fixture",
-    malformed: "`export local` exports a value, which Luau allows only for types",
+    malformed: "`export` stands inside a block, and Luau allows it only at the top level",
     source: `
         while true do
             export local _
