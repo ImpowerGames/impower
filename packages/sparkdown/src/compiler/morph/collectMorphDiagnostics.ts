@@ -8,6 +8,7 @@ import { bindMorph, morphImages, morphLooks, type MorphBinding } from "./bindMor
 import { isChangeMorph } from "./morphSchema";
 import { validateMorphDefaults } from "./validateMorph";
 import { ambiguityIssues, coverageIssues } from "./morphCoverageWarnings";
+import { inheritUnread, isUnread, playsOnUnread, withoutMorphOwnUnread, type UnreadPath } from "./unreadFields";
 import {
   contextMorphLookups,
   effectiveMorph,
@@ -137,43 +138,32 @@ function buildMorphRunState(
   };
 }
 
-function morphMemoKey(
-  state: MorphRunState,
-  morph: WrittenMorph,
-  ancestors: readonly MorphLayer[],
-  effective: Record<string, unknown>,
-  parentEffective: Record<string, unknown> | null,
-  timingWritten: ReadonlySet<string>,
-  resolved: {
-    keyframesSupplier?: WrittenMorph;
-    parentName?: string;
-    binding: MorphBinding;
-    parentBinding?: MorphBinding;
-  },
-): string {
+function morphMemoKey(state: MorphRunState, morph: WrittenMorph, input: EvaluatedMorphInputs): string {
   const at = morph.node.from;
   const script = state.scriptOf.get(morph.uri)!;
-  const supplier = resolved.keyframesSupplier;
+  const supplier = input.keyframesSupplier;
   return JSON.stringify([
     morph.uri,
     script.read(morph.node.from, morph.node.to),
     morph.own.struct,
     morph.own.issues.map((issue) => shifted(issue, -at)),
-    ancestors,
-    effective,
-    parentEffective,
-    [...timingWritten],
+    input.ancestors,
+    input.effective,
+    input.parentEffective,
+    [...input.timingWritten],
+    input.unread,
     supplier && supplier !== morph
       ? [supplier.uri, supplier.node.from, at, state.scriptOf.get(supplier.uri)!.read(supplier.node.from, supplier.node.to)]
       : null,
-    resolved.parentName ?? null,
+    input.parentName ?? null,
     state.imagesKey,
-    bindingOutcome(resolved.binding),
-    bindingOutcome(resolved.parentBinding),
+    bindingOutcome(input.binding),
+    bindingOutcome(input.parentBinding),
   ]);
 }
 
 interface EvaluatedMorphInputs {
+  unread: readonly UnreadPath[];
   ancestors: readonly MorphLayer[];
   effective: Record<string, unknown>;
   parentEffective: Record<string, unknown> | null;
@@ -188,7 +178,7 @@ interface EvaluatedMorphInputs {
 }
 
 function evaluateMorphIssues(state: MorphRunState, morph: WrittenMorph, input: EvaluatedMorphInputs): LocatedMorphIssue[] {
-  const { nameSpan, parentSpan, parentName, ancestors, effective, parentEffective, timingWritten, keyframesSupplier, suppliedFrames, binding, parentBinding } = input;
+  const { unread, nameSpan, parentSpan, parentName, ancestors, effective, parentEffective, timingWritten, keyframesSupplier, suppliedFrames, binding, parentBinding } = input;
   const issues = [
     ...validateWithUnwrittenParents(
       {
@@ -199,6 +189,7 @@ function evaluateMorphIssues(state: MorphRunState, morph: WrittenMorph, input: E
         effective,
         parentEffective,
         timingWritten,
+        unread,
         ...(keyframesSupplier && Array.isArray(suppliedFrames)
           ? { inheritedKeyframes: { frames: suppliedFrames, sources: keyframesSupplier.own.sources } }
           : {}),
@@ -207,12 +198,14 @@ function evaluateMorphIssues(state: MorphRunState, morph: WrittenMorph, input: E
       parentSpan ?? nameSpan,
       state.inherit,
     ),
-    ...coverageIssues(morph.name, nameSpan, morph.own, effective, state.images, binding, {
-      span: parentSpan ?? nameSpan,
-      ancestors,
-      parentEffective,
-      parentBinding,
-    }),
+    ...(playsOnUnread(unread)
+      ? []
+      : coverageIssues(morph.name, nameSpan, morph.own, effective, state.images, binding, {
+          span: parentSpan ?? nameSpan,
+          ancestors,
+          parentEffective,
+          parentBinding,
+        })),
   ];
   if (parentSpan && parentName && ancestors[0]?.name !== parentName) {
     issues.push({
@@ -230,11 +223,13 @@ function buildEvaluatedMorphInputs(
   morph: WrittenMorph,
   ancestors: readonly MorphLayer[],
   effective: Record<string, unknown>,
+  unread: readonly UnreadPath[],
 ): EvaluatedMorphInputs {
   const parentEffective = ancestors[0]?.written ? effectiveMorph(state.base, ancestors.slice(1), ancestors[0].struct, state.inherit) : null;
   const keyframesLayer = ancestors.find((layer) => Object.hasOwn(layer.struct, "keyframes"));
   const keyframesSupplier = keyframesLayer?.written ? state.writtenBodies.get(keyframesLayer.struct)?.keyframesFrom : undefined;
   return {
+    unread,
     ancestors,
     effective,
     parentEffective,
@@ -248,19 +243,19 @@ function buildEvaluatedMorphInputs(
       ? bindMorph(state.looksOf, withoutRest(effective), state.images, { perGroup: true })
       : bindMorph(state.looksOf, effective, state.images),
     parentBinding:
-      parentEffective && Object.keys(inheritedFields(effective, morph.own.struct)).length > 0
+      parentEffective && Object.keys(inheritedFields(effective, morph.own.struct, morph.own.sources)).length > 0
         ? bindMorph(state.looksOf, parentEffective, state.images)
         : undefined,
   };
 }
 
-function withdrawnFromChangeMorph(morph: WrittenMorph, unread: boolean): WithdrawnDiagnostic[] {
+function withdrawnFromChangeMorph(morph: WrittenMorph): WithdrawnDiagnostic[] {
   const keyframes = morph.own.struct["keyframes"];
   const source = keyframes && typeof keyframes === "object" ? morph.own.sources.get(keyframes) : undefined;
   const at = ({ from, to }: SourceSpan, code: string) => ({ uri: morph.uri, from, to, code });
   return [
     ...(source?.mixed?.reported ? [at(source.mixed.span, KEYFRAMES_MIXED_CODE)] : []),
-    ...(unread ? [] : (source?.ignored ?? []).map((span) => at(span, IGNORED_LIST_FIELD_CODE))),
+    ...(source?.ignored ?? []).map((span) => at(span, IGNORED_LIST_FIELD_CODE)),
   ];
 }
 
@@ -269,10 +264,6 @@ const reportIssues = ({ result }: MorphRunState, { uri }: WrittenMorph, issues: 
 };
 
 function checkMorphDefaults(state: MorphRunState, morph: WrittenMorph): void {
-  if (morph.unread) {
-    reportIssues(state, morph, morph.own.issues);
-    return;
-  }
   const { struct } = morph.own;
   const issues = validateMorphDefaults({
     name: morph.nameNode ?? morph.node,
@@ -282,8 +273,19 @@ function checkMorphDefaults(state: MorphRunState, morph: WrittenMorph): void {
     effective: effectiveMorph(state.base, [], struct, state.inherit),
     parentEffective: null,
     timingWritten: writtenTimingFields([], struct, state.declared),
+    unread: morph.unread,
   });
   reportIssues(state, morph, issues);
+}
+
+function effectiveUnread(state: MorphRunState, morph: WrittenMorph, inherited: readonly MorphLayer[], amended: DefinedMorph | undefined): UnreadPath[] {
+  const written = (layer: MorphLayer) => (layer.written ? (state.writtenBodies.get(layer.struct)?.unread ?? []) : []);
+  const parents = inherited.reduceRight<readonly UnreadPath[]>(
+    (unread, layer) => inheritUnread(unread, layer.struct, written(layer)),
+    state.morphs.defaultsUnread,
+  );
+  const own = withoutMorphOwnUnread(parents);
+  return inheritUnread(amended ? inheritUnread(own, amended.own, amended.unread) : own, morph.own.struct, morph.unread);
 }
 
 function checkSingleMorph(state: MorphRunState, morph: WrittenMorph): void {
@@ -296,17 +298,12 @@ function checkSingleMorph(state: MorphRunState, morph: WrittenMorph): void {
   const ancestors = amended ? [{ name: morph.name, struct: amended.own, written: true }, ...inherited] : inherited;
   const own = amended ? state.inherit(amended.own, morph.own.struct) : morph.own.struct;
   const effective = effectiveMorph(state.base, inherited, own, state.inherit);
-  const unread = morph.unread || ancestors.some((layer) => layer.written && state.writtenBodies.get(layer.struct)?.unread);
-  if (isChangeMorph(effective)) withdrawn?.push(...withdrawnFromChangeMorph(morph, unread));
-  if (unread) {
-    state.unchecked.add(morph.name);
-    reportIssues(state, morph, morph.own.issues);
-    checked?.(morph.uri, false);
-    return;
-  }
-  const input = buildEvaluatedMorphInputs(state, morph, ancestors, effective);
+  const unread = effectiveUnread(state, morph, inherited, amended);
+  if (isChangeMorph(effective) && !isUnread(unread, "timing", "trigger")) withdrawn?.push(...withdrawnFromChangeMorph(morph));
+  if (playsOnUnread(unread) || isUnread(unread, "default")) state.unchecked.add(morph.name);
+  const input = buildEvaluatedMorphInputs(state, morph, ancestors, effective, unread);
   const at = morph.node.from;
-  const key = memo ? morphMemoKey(state, morph, ancestors, effective, input.parentEffective, input.timingWritten, input) : "";
+  const key = memo ? morphMemoKey(state, morph, input) : "";
   let found = memo?.previous?.get(key) ?? memo?.next.get(key);
   if (!found) {
     found = { issues: evaluateMorphIssues(state, morph, input).map((issue) => shifted(issue, -at)) };

@@ -177,7 +177,7 @@ export function coverageIssues(
 
   fieldWarnings(own.struct, binding, images, label, src, (_field, span, message) => warn(span, message));
 
-  const inherited = inheritedFields(effective, own.struct);
+  const inherited = inheritedFields(effective, own.struct, sources);
   if (Object.keys(inherited).length > 0) {
     const reported = new Set<string>();
     const { parentEffective, parentBinding } = inheritance;

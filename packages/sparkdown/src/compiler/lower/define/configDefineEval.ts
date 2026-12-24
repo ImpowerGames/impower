@@ -472,8 +472,10 @@ function evaluate(
   const keyed = fields.some((field) => field.kind !== "item");
   let arr: unknown[] | null = null;
   for (const field of fields) {
+    if (field.kind === "pending") (source.unread ??= []).push({ key: field.key, span: field.line });
     if (field.kind === "pending" || evalCtx.options.dropped?.has(field)) continue;
     if (field.kind === "item") {
+      if (field.misread) (source.unread ??= []).push({ span: field.line });
       if (keyed && field.misread) continue;
       const items: unknown[] = arr ?? [];
       const listed = evaluateItemField(field, items, source, literalItems, defaults, evalCtx);

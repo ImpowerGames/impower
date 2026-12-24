@@ -1,7 +1,7 @@
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { LowerContext } from "../lower/context";
-import { type ConfigField, evaluateConfigDefine } from "../lower/define/configDefineEval";
+import { evaluateConfigDefine } from "../lower/define/configDefineEval";
 import { readConfigDefine } from "../lower/define/configDefineReading";
 import type { SourceSpan, StructSource } from "../lower/define/structSource";
 import { getContextEntry, type VariableLookup } from "../syntax/contextEntries";
@@ -13,6 +13,7 @@ import { findKeywordNodes } from "../syntax/findKeywordNodes";
 import { withoutMorphOwnFields } from "./morphSchema";
 import { isRecord } from "./morphValidationRules";
 import { plainPoseStates, poseStateProblems, type MorphBody, type MorphIssue } from "./readMorphBody";
+import { unreadFields, type UnreadPath } from "./unreadFields";
 import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
 
 export type MorphContext = { [type: string]: { [name: string]: any } };
@@ -36,7 +37,7 @@ export interface WrittenMorph {
   parent: string;
   amends?: AmendMode;
   own: MorphBody;
-  unread: boolean;
+  unread: readonly UnreadPath[];
 }
 
 export interface MorphLayer {
@@ -179,15 +180,15 @@ function unreadVariables(
   sources: WeakMap<object, StructSource>,
   read: (from: number, to: number) => string,
   lookup: VariableLookup,
-): { unread: boolean; issues: MorphIssue[] } {
+): MorphIssue[] {
   const issues: MorphIssue[] = [];
-  let unread = false;
   for (const [holder, key] of bakedFields(struct, sources)) {
-    const span = sources.get(holder)?.values.get(key);
-    if (!span || Object.hasOwn(holder, key)) continue;
+    const source = sources.get(holder);
+    const span = source?.values.get(key);
+    if (!source || !span || Object.hasOwn(holder, key)) continue;
     const name = read(span.from, span.to).trim();
     if (!VARIABLE_NAME.test(name)) continue;
-    unread = true;
+    (source.unread ??= []).push({ key, span });
     if (lookup(name) !== null) continue;
     issues.push({
       from: span.from,
@@ -196,16 +197,8 @@ function unreadVariables(
       message: `A morph needs \`${key}\` before the game starts, and \`${name}\` has no value until then. Give \`${name}\` a string, number or boolean as its initial value, or write the value here.`,
     });
   }
-  return { unread, issues };
+  return issues;
 }
-
-const holdsUnreadField = (fields: readonly ConfigField[]): boolean =>
-  fields.some(
-    (field) =>
-      field.kind === "pending" ||
-      (field.kind === "item" && field.misread) ||
-      (field.value.kind === "table" && holdsUnreadField(field.value.fields)),
-  );
 
 export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string })[], lookup?: VariableLookup): WrittenMorph[] {
   const morphs: WrittenMorph[] = [];
@@ -222,8 +215,8 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
       const parentNode = amends ? null : defineParentNode(node);
       const shared = readConfigDefine(node, script.read)!;
       const read = lookup && shared.variables.length > 0 ? evaluateConfigDefine(shared.fields, "morph", ctx, { lookup }) : shared;
-      const variables = lookup ? unreadVariables(read.body, read.sources, script.read, lookup) : { unread: false, issues: [] };
-      const own: MorphBody = { struct: read.body, sources: read.sources, issues: [...read.issues, ...variables.issues] };
+      const variables = lookup ? unreadVariables(read.body, read.sources, script.read, lookup) : [];
+      const own: MorphBody = { struct: read.body, sources: read.sources, issues: [...read.issues, ...variables] };
       morphs.push({
         uri: script.uri,
         node,
@@ -233,7 +226,7 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
         parent: parentNode ? script.read(parentNode.from, parentNode.to).trim() : "",
         ...(amends ? { amends } : {}),
         own,
-        unread: variables.unread || holdsUnreadField(shared.fields),
+        unread: unreadFields(own.struct, own.sources).map(({ path }) => path),
       });
     }
   }
@@ -256,17 +249,19 @@ export function writtenTimingFields(
 export function inheritedFields(
   effective: Record<string, unknown>,
   own: Record<string, unknown>,
+  sources: { get(obj: object): StructSource | undefined },
 ): Record<string, unknown> {
   const result: Record<string, unknown> = {};
+  const unread = sources.get(own)?.unread;
   for (const [key, value] of Object.entries(effective)) {
     if (key.startsWith("$")) continue;
     if (!Object.hasOwn(own, key)) {
-      result[key] = value;
+      if (!unread?.some((entry) => entry.key === key)) result[key] = value;
       continue;
     }
     const written = own[key];
     if (isRecord(value) && isRecord(written)) {
-      const nested = inheritedFields(value, written);
+      const nested = inheritedFields(value, written, sources);
       if (Object.keys(nested).length > 0) result[key] = nested;
     }
   }
@@ -285,7 +280,7 @@ export function validateWithUnwrittenParents(
   let merged: Record<string, unknown> = {};
   for (let i = defines.length - 1; i >= 0; i -= 1) merged = inherit(merged, defines[i]!.struct);
   const own = decl.own.struct;
-  const inherited = inheritedFields(withoutMorphOwnFields(merged), own);
+  const inherited = inheritedFields(withoutMorphOwnFields(merged), own, decl.own.sources);
   if (Object.keys(inherited).length === 0) return validateMorphDeclaration(decl);
   const supplier = (field: string) => defines.find((layer) => Object.hasOwn(layer.struct, field))?.name ?? defines[0]!.name;
   const aliases = new WeakMap<object, { written: object; unwritten: Set<string> }>();
@@ -327,6 +322,7 @@ export function validateWithUnwrittenParents(
       ({ get: (key: string) => map?.get(key) ?? (alias.unwritten.has(key) ? span : undefined) }) as Map<string, SourceSpan>;
     const source: StructSource = {
       ...(ownSource?.line ? { line: ownSource.line } : {}),
+      ...(ownSource?.unread ? { unread: ownSource.unread } : {}),
       keys: lookup(ownSource?.keys),
       values: lookup(ownSource?.values),
       lines: lookup(ownSource?.lines),

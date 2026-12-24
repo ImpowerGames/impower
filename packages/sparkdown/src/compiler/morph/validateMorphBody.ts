@@ -43,6 +43,7 @@ export function validateOwnLayers(ctx: MorphValidationContext): void {
   const layers = own["layers"];
   if (layers === undefined) return;
   if (!isRecord(layers)) {
+    if (ctx.unreadIn(layers)) return;
     ctx.push(
       ctx.valueSpan(own, "layers"),
       `\`layers\` holds labels, each with its own ${quoteList(ALLOWED.layer)}: \`layers { creases { fallback = "scale" } }\`.`,
@@ -51,6 +52,7 @@ export function validateOwnLayers(ctx: MorphValidationContext): void {
   }
   for (const [label, policy] of Object.entries(layers)) {
     if (!isRecord(policy)) {
+      if (ctx.unreadIn(policy)) continue;
       ctx.push(
         ctx.src(layers)?.lines.get(label),
         `\`${label}\` in \`layers { … }\` is a label: write \`${morphKey(label)} { … }\` with its ${quoteList(ALLOWED.layer)} inside.`,
@@ -68,6 +70,7 @@ export function validateOwnTiming(ctx: MorphValidationContext): void {
   const timing = own["timing"];
   if (timing === undefined) return;
   if (!isRecord(timing)) {
+    if (ctx.unreadIn(timing)) return;
     ctx.push(ctx.valueSpan(own, "timing"), "`timing` is a block of fields: `timing { duration = 0.25 }`.");
     return;
   }
@@ -138,7 +141,7 @@ function validateKeyframeContainer(
   const containerLine = ctx.lineSpan(container) ?? ctx.keySpan(keyframe, key);
   const hasState = "state" in container;
   const hasProperty = MORPH_LAYER_PROPERTIES.some((p) => p in container);
-  if (!hasState && !hasProperty) {
+  if (!hasState && !hasProperty && !ctx.unreadIn(container)) {
     ctx.push(
       containerLine,
       changeTrigger
@@ -169,6 +172,10 @@ function validateKeyframeEntries(
   for (const [key, container] of Object.entries(keyframe)) {
     if (key === "offset") continue;
     if (!isRecord(container) || "$type" in container || "$name" in container) {
+      if (ctx.unreadIn(container)) {
+        poses += 1;
+        continue;
+      }
       const line = ctx.src(keyframe)?.lines.get(key);
       if (HOME[key] && !(MORPH_CONTAINER_FIELDS as readonly string[]).includes(key)) {
         ctx.push(ctx.keySpan(keyframe, key), `\`${key}\` belongs ${HOME[key]}.`);
@@ -192,13 +199,14 @@ export function validateOwnKeyframes(ctx: MorphValidationContext): void {
   const own = ctx.decl.own.struct;
   const keyframes = own["keyframes"];
   if (keyframes === undefined) return;
-  const changeTrigger = isChangeMorph(ctx.decl.effective);
+  const changeTrigger = isChangeMorph(ctx.decl.effective) && !ctx.unread("timing", "trigger");
   const strays = changeTrigger && isRecord(keyframes) ? Object.keys(keyframes).filter((key) => key !== "from" && key !== "to") : [];
   if (strays.length > 0) {
     for (const key of strays) ctx.push(ctx.keySpan(keyframes, key) ?? ctx.keySpan(own, "keyframes"), MORPH_CHANGE_KEYFRAME_POSITIONS);
     return;
   }
   if (!Array.isArray(keyframes)) {
+    if (ctx.unreadIn(keyframes)) return;
     ctx.push(
       ctx.keySpan(own, "keyframes"),
       isRecord(keyframes)
@@ -224,7 +232,7 @@ export function validateOwnKeyframes(ctx: MorphValidationContext): void {
     if (offsetGroups.length === 0 || typeof keyframe["offset"] !== "object") previous = validateKeyframeOffset(ctx, keyframe, previous);
     const { poses, attempted } = validateKeyframeEntries(ctx, keyframe, changeTrigger);
     const explained = (changeTrigger && attempted > 0) || offsetGroups.length > 0 || (position !== undefined && losesPose.has(position));
-    if (poses === 0 && !explained) {
+    if (poses === 0 && !explained && !ctx.unreadIn(keyframe)) {
       ctx.push(itemLine ?? ctx.lineSpan(keyframe), "This keyframe poses nothing: add a container such as `eyes { state = … }`.");
     }
   });
@@ -235,12 +243,14 @@ export function validateOwnClips(ctx: MorphValidationContext): void {
   const clips = own["clips"];
   if (clips === undefined) return;
   if (!Array.isArray(clips)) {
+    if (ctx.unreadIn(clips)) return;
     ctx.push(ctx.keySpan(own, "clips"), "`clips` is a list: each `{ … }` entry has `between { … }` and `targets { … }` label lists.");
     return;
   }
   clips.forEach((clip, index) => {
     const itemLine = ctx.src(clips)?.items[index];
     if (!isRecord(clip)) {
+      if (ctx.unreadIn(clip)) return;
       ctx.push(itemLine, "A clip entry is a `{ … }` entry with `between { … }` and `targets { … }` label lists.");
       return;
     }
@@ -252,10 +262,12 @@ export function validateOwnClips(ctx: MorphValidationContext): void {
     for (const field of MORPH_CLIP_LIST_FIELDS) {
       const list = clip[field];
       if (list === undefined) {
+        if (ctx.unreadIn(clip, field)) continue;
         ctx.push(itemLine ?? ctx.lineSpan(clip), `This clip entry needs \`${field} { … }\` with at least one layer label.`);
         continue;
       }
       if (!Array.isArray(list) || list.length === 0) {
+        if (ctx.unreadIn(list)) continue;
         ctx.push(ctx.keySpan(clip, field), `\`${field}\` is a list of layer labels: \`${field} { "eyelash-left" }\`.`);
         continue;
       }
@@ -286,22 +298,23 @@ export function validateOwnPaints(ctx: MorphValidationContext): void {
   const paints = own["paints"];
   if (paints === undefined) return;
   if (!Array.isArray(paints)) {
+    if (ctx.unreadIn(paints)) return;
     ctx.push(ctx.keySpan(own, "paints"), `\`paints\` is a list of \`{ … }\` entries. ${PAINT_ENTRY}`);
     return;
   }
   paints.forEach((entry, index) => {
     const itemLine = ctx.src(paints)?.items[index];
     if (!isRecord(entry)) {
-      ctx.push(itemLine, PAINT_ENTRY);
+      if (!ctx.unreadIn(entry)) ctx.push(itemLine, PAINT_ENTRY);
       return;
     }
     ctx.checkFields(entry, "paint");
     const entryLine = itemLine ?? ctx.lineSpan(entry);
     const targets = entry["targets"];
     if (targets === undefined) {
-      ctx.push(entryLine, "This `paints` entry needs `targets { … }` with at least one layer label.");
+      if (!ctx.unreadIn(entry, "targets")) ctx.push(entryLine, "This `paints` entry needs `targets { … }` with at least one layer label.");
     } else if (!Array.isArray(targets) || targets.length === 0) {
-      ctx.push(ctx.keySpan(entry, "targets"), "`targets` is a list of layer labels: `targets { \"eyelash-left\" }`.");
+      if (!ctx.unreadIn(targets)) ctx.push(ctx.keySpan(entry, "targets"), "`targets` is a list of layer labels: `targets { \"eyelash-left\" }`.");
     } else {
       targets.forEach((label, i) => {
         if (typeof label !== "string" || label.trim() === "") {
@@ -309,14 +322,14 @@ export function validateOwnPaints(ctx: MorphValidationContext): void {
         }
       });
     }
-    for (const { field, message } of paintFormProblems(entry)) {
+    for (const { field, message } of paintFormProblems(entry, (key) => key in entry || ctx.unreadIn(entry, key))) {
       ctx.push(field ? ctx.valueSpan(entry, field) : entryLine, message);
     }
-    if ("state" in entry) {
+    if ("state" in entry && !(ctx.posesUnread && parseMorphQualifiedState(entry["state"]))) {
       const problem = paintStateProblem(entry["state"], ctx.driven, ctx.start);
       if (problem) ctx.push(ctx.valueSpan(entry, "state"), problem);
     }
-    if ("when" in entry && parseMorphQualifiedState(entry["when"])) {
+    if ("when" in entry && !ctx.posesUnread && parseMorphQualifiedState(entry["when"])) {
       const problem = paintWhenProblem(entry["when"], ctx.driven);
       if (problem) ctx.push(ctx.valueSpan(entry, "when"), problem);
     }
@@ -329,6 +342,7 @@ export function validateOwnConditions(ctx: MorphValidationContext): void {
     if (!(field in own)) continue;
     const value = own[field];
     const list = Array.isArray(value) ? value : undefined;
+    if (!list && ctx.unreadIn(value)) continue;
     for (const problem of conditionProblems(field, value, ctx.driven)) {
       const span =
         problem.item !== undefined && list
@@ -339,12 +353,21 @@ export function validateOwnConditions(ctx: MorphValidationContext): void {
   }
 }
 
+function reportUndrivenRest(ctx: MorphValidationContext, rest: Record<string, unknown>): void {
+  for (const [group, container] of Object.entries(rest)) {
+    const state = isRecord(container) && !("$type" in container) && !("$name" in container) ? container["state"] : undefined;
+    if (typeof state !== "string" || state.trim() === "") continue;
+    if (!ctx.driven.has(group)) ctx.push(ctx.keySpan(rest, group), restUndrivenProblem(group, ctx.driven));
+  }
+}
+
 export function validateOwnRest(ctx: MorphValidationContext): void {
   const own = ctx.decl.own.struct;
   const rest = own["rest"];
-  if (rest === undefined) return;
+  if (rest === undefined || (!isRecord(rest) && ctx.unreadIn(rest))) return;
   for (const problem of restValueProblems(rest)) {
     const container = problem.group === undefined || !isRecord(rest) ? undefined : rest[problem.group];
+    if ((problem.missingState || problem.key === undefined) && ctx.unreadIn(container, "state")) continue;
     const span =
       problem.group === undefined
         ? (ctx.valueSpan(own, "rest") ?? ctx.keySpan(own, "rest"))
@@ -355,10 +378,5 @@ export function validateOwnRest(ctx: MorphValidationContext): void {
             : ctx.keySpan(container, problem.key);
     ctx.push(span, problem.message);
   }
-  if (!isRecord(rest)) return;
-  for (const [group, container] of Object.entries(rest)) {
-    const state = isRecord(container) && !("$type" in container) && !("$name" in container) ? container["state"] : undefined;
-    if (typeof state !== "string" || state.trim() === "") continue;
-    if (!ctx.driven.has(group)) ctx.push(ctx.keySpan(rest, group), restUndrivenProblem(group, ctx.driven));
-  }
+  if (isRecord(rest) && !ctx.posesUnread) reportUndrivenRest(ctx, rest);
 }
