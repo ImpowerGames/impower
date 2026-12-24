@@ -1,8 +1,10 @@
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
 import { STDLIB_CONSTANT_NAMES, STDLIB_SIGNATURES } from "@impower/sparkdown/src/program/stdlib/StdLibSignatures";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { describe, expect, test, vi } from "vitest";
 import { CompletionItemKind, CompletionItemTag } from "vscode-languageserver";
+import { getCompletions } from "../../src/utils/providers/getCompletions";
 import { compileProject, complete, labelsAt } from "./completionHarness";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -18,6 +20,30 @@ const publicMembers = (library: string, paths: Iterable<string>) =>
     .filter((path) => path.startsWith(`${library}.`))
     .map((path) => path.slice(library.length + 1))
     .filter((name) => !name.includes("."));
+
+const labelsBesideScript = (source: string, otherText: string, otherFirst: boolean) => {
+  const uri = "file:///proj/main.sd";
+  const offset = source.indexOf("@1");
+  const files: [string, string][] = [[uri, source.replace("@1", "")], ["file:///proj/other.sd", otherText]];
+  if (otherFirst) files.reverse();
+  const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
+  for (const [each, text] of files) {
+    documents.set({ textDocument: { uri: each, text, version: 1, languageId: "sparkdown" } });
+  }
+  const scripts = new Map(files.map(([each]) => [each, {
+    annotations: documents.annotations(each),
+    tree: documents.tree(each),
+    read: (from: number, to: number) => documents.get(each)!.read(from, to),
+  }]));
+  const document = documents.get(uri)!;
+  const items = getCompletions(document, documents.tree(uri), scripts, undefined, undefined, document.positionAt(offset), undefined);
+  return (items ?? []).map(({ label }) => label);
+};
+
+const shownOrder = (source: string) =>
+  [...complete(source).items]
+    .sort((a, b) => (a.sortText! < b.sortText! ? -1 : a.sortText! > b.sortText! ? 1 : 0))
+    .map(({ label }) => label);
 
 describe("the standard library's names (I-573)", () => {
   test.each([
@@ -47,6 +73,21 @@ describe("the standard library's names (I-573)", () => {
 
   test("leave out the names only the compiler writes", () => {
     expect(labelsAt(inMain("@1")).filter((label) => label.startsWith("__"))).toEqual([]);
+  });
+
+  test.each([
+    ["an empty line of a function", "\n  @1", ["local", "if", "for", "return"]],
+    ["a value", "\n  local a = @1", ["true", "nil", "not", "function"]],
+  ])("come after the script's own names and the keywords in %s", (_name, body, keywords) => {
+    const own = ["gold", "LIMIT", "work", "weapon", "mine", "place"];
+    const labels = shownOrder(
+      `store gold = 1\nconst LIMIT = 2\nfunction work()\nend\ndefine weapon {\n  damage = 1\n}\nscene place\n  Hello.\nend\nfunction main(mine)${body}\nend\n`,
+    );
+    const library = [...LIBRARIES, "print", "tostring"];
+    expect(labels).toEqual(expect.arrayContaining([...own, ...keywords, ...library]));
+    const places = (names: string[]) => names.map((name) => labels.indexOf(name));
+    expect(Math.max(...places(own))).toBeLessThan(Math.min(...places(keywords)));
+    expect(Math.max(...places(keywords))).toBeLessThan(Math.min(...places(library)));
   });
 
   test("give way to a script's own name", () => {
@@ -118,6 +159,52 @@ describe("the standard library's members (I-573)", () => {
     ["a scene's parameter", "scene s(table)\n  Hello {table.@1}\nend\n", []],
   ])("give way to %s of the library's name", (_name, source, expected) => {
     expect(labelsAt(source)).toEqual(expected);
+  });
+
+  describe.each([".", ":"])("after table%s", (operator) => {
+    const use = `table${operator}@1`;
+    const main = `function main()\n  ${use}\nend\n`;
+
+    test.each([
+      ["a local", `function main()\n  local table = {}\n  ${use}\nend\n`],
+      ["a local function", `function main()\n  local function table()\n  end\n  ${use}\nend\n`],
+      ["a parameter", `function main(table)\n  ${use}\nend\n`],
+      ["a scene's parameter", `scene s(table)\n  Hello {${use}}\nend\n`],
+      ["a branch's parameter", `scene s\n  branch b(table)\n    Hello {${use}}\n  end\nend\n`],
+      ["a store", `store table = {}\n${main}`],
+      ["a const", `const table = {}\n${main}`],
+      ["a function", `function table()\nend\n${main}`],
+      ["a define", `define table {\n  mine = 1\n}\n${main}`],
+    ])("%s of the library's name hides the library", (_name, source) => {
+      expect(labelsAt(source)).not.toContain("insert");
+      expect(labelsAt(source.replace(/table(?![.:])/g, "tables"))).toContain("insert");
+    });
+
+    test.each([
+      ["a store", "store table = {}\n"],
+      ["a const", "const table = {}\n"],
+      ["a function", "function table()\nend\n"],
+      ["a define", "define table {\n  mine = 1\n}\n"],
+    ])("%s of the library's name in another script hides the library", (_name, other) => {
+      for (const otherFirst of [false, true]) {
+        expect(labelsBesideScript(main, other, otherFirst)).not.toContain("insert");
+      }
+    });
+
+    test.each([
+      ["a local", "function other()\n  local table = {}\nend\n"],
+      ["a local function", "function other()\n  local function table()\n  end\nend\n"],
+      ["a parameter", "function other(table)\nend\n"],
+      ["a scene's parameter", "scene other(table)\n  Hello.\nend\n"],
+    ])("%s of the library's name in another script does not hide the library", (_name, other) => {
+      for (const otherFirst of [false, true]) {
+        expect(labelsBesideScript(main, other, otherFirst)).toContain("insert");
+      }
+    });
+
+    test("another scene's parameter of the library's name does not hide the library", () => {
+      expect(labelsAt(`scene a(table)\n  Hello.\nend\nscene b\n  Hello {${use}}\nend\n`)).toContain("insert");
+    });
   });
 
   test("a local that has gone out of scope does not hide the library", () => {

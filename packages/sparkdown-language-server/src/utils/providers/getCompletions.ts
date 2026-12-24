@@ -3185,6 +3185,9 @@ const completionsAt = (
     addMutableAccessPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
     addImmutableAccessPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
     addDivertPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
+  };
+
+  const addLibraryGlobals = (valueText: string, valueCursorOffset: number) => {
     if (!configValue && valueCursorOffset >= valueText.length && !valueText.includes(".")) {
       addLibrary(standardLibraryGlobals());
     }
@@ -3192,7 +3195,7 @@ const completionsAt = (
 
   const isDeclared = (name: string) => {
     const declared = new Map<string, CompletionItem>();
-    const scopes = getDeclarationScopes(scripts, cursor);
+    const scopes = getDeclarationScopes(scripts, cursor, name);
     const scopePath = getParentSectionPath(leftStack, read).join(".");
     addMutableAccessPathCompletions(declared, scopes, "", 0, scopePath);
     addImmutableAccessPathCompletions(declared, scopes, "", 0, scopePath);
@@ -3211,6 +3214,9 @@ const completionsAt = (
     }
     for (const keyword of keywords) {
       addKeywordCompletions(completions, LUAU_KEYWORD_DESCRIPTIONS[keyword] ?? "flow", [keyword]);
+    }
+    if (names) {
+      addLibraryGlobals(typed, typed.length);
     }
     return buildCompletions();
   }
@@ -3628,6 +3634,7 @@ const completionsAt = (
       );
     }
     addNames(valueText, valueCursorOffset);
+    addLibraryGlobals(valueText, valueCursorOffset);
     return buildCompletions();
   }
 
