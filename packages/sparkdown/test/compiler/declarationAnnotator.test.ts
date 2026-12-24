@@ -147,6 +147,11 @@ external message(text) --[[ note ]] more
     expect(loops.map((d) => d.text)).toEqual(["item", "count"]);
   });
 
+  test("a loop variable named like a library is declared", () => {
+    const decls = collectDeclarations("function f(t)\n  for i, table in t do\n    print(string, table)\n  end\nend\n");
+    expect(decls.filter((d) => d.type === "loop").map((d) => d.text)).toEqual(["i", "table"]);
+  });
+
   test("a while condition declares no loop variable", () => {
     const decls = collectDeclarations(
       "function f(a)\n  while a do\n    a = b\n  end\nend\nscene s\n  while a do\n    Hi.\n  end\nend\n",

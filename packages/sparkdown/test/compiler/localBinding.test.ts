@@ -129,6 +129,15 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
     expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
   });
 
+  test("a for's variable named like a library binds its name in the loop body only", () => {
+    const { bindingOf, offset } = bindingsOf(
+      "function show(t)\n  for i, table in t do\n    x = table.score\n  end\n  x = table.score\nend\n",
+    );
+    expect(bindingOf("table", 1)).toBe(offset("table", 1));
+    expect(bindingOf("table", 2)).toBe(offset("table", 1));
+    expect(bindingOf("table", 3)).toBeNull();
+  });
+
   test("a loop variable does not bind the name after the loop", () => {
     const { bindingOf } = bindingsOf("function show()\n  for settings = 1, 3 do\n  end\n  x = settings.score\nend\n");
     expect(bindingOf("settings", 2)).toBeNull();

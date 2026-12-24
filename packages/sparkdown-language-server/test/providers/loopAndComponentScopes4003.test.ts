@@ -77,6 +77,16 @@ describe("a for loop's variables are offered in its body (I-3996)", () => {
     expect(complete(source, { at: "2" }).detail("item")).toBe("function");
   });
 
+  test.each([
+    ["generic", "function f(rows)\n  for i, table in rows do\n    local a = table.@1\n  end\n  local b = table.@2\nend\n"],
+    ["numeric", "function f()\n  for table = 1, 2 do\n    local a = table.@1\n  end\n  local b = table.@2\nend\n"],
+    ["story-level", "scene s(rows)\n  for i, table in rows do\n    Hello {table.@1}.\n  end\n  Hello {table.@2}.\nend\n"],
+    ["layout", "layout L {\n  for i, table in rows do\n    text \"{table.@1}\"\n  end\n  text \"{table.@2}\"\n}\n"],
+  ])("a %s loop variable named table hides the library in its body only", (_form, source) => {
+    expect(offers(source, "insert")).toEqual({ 1: 0, 2: 1 });
+    expect(offers(source.replace(/table(?!\.)/g, "tables"), "insert")).toEqual({ 1: 1, 2: 1 });
+  });
+
   test("another script's loop variables and component parameters are not in scope", () => {
     const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
     const texts = {
@@ -136,6 +146,11 @@ describe("a component's parameters are offered in the component only (I-3998)", 
     expect(offers(source, "size")).toEqual({ 1: 1, 2: 1 });
     expect(complete(source, { at: "1" }).detail("size")).toBe("param");
     expect(complete(source, { at: "2" }).detail("size")).toBe("const");
+  });
+
+  test("a component's parameter named table hides the library inside the component only", () => {
+    const source = "component card(table) {\n  text \"{table.@1}\"\n}\nfunction f()\n  local a = table.@2\nend\n";
+    expect(offers(source, "insert")).toEqual({ 1: 0, 2: 1 });
   });
 
   test("a component that has no body yet offers its parameter nowhere", () => {

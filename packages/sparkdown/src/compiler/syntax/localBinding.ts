@@ -25,6 +25,8 @@ const FLOW_CONTAINERS = new Set([...CHOOSE_BLOCKS, ...THEN_CLAUSES, ...EXPLICIT]
 const FUNCTION_PARAMETER = nodeNameSet(["LuauFunctionParameter"]);
 const LOOP_VARIABLE_DEPTH = 8;
 
+export const LOOP_VARIABLE_NAMES = nodeNameSet(["LuauVariableName", "LuauStdLibConstants", "LuauStdLibGlobals"]);
+
 function isTrivia(node: SyntaxNode): boolean {
   return node.name.endsWith("Whitespace") || node.name.endsWith("Comment") || node.name === "Newline";
 }
@@ -43,9 +45,9 @@ function significantBefore(node: SyntaxNode): SyntaxNode | null {
   return sibling;
 }
 
-function firstNamed(node: SyntaxNode | null, name: string): SyntaxNode | null {
+function firstNamed(node: SyntaxNode | null, name: string | ReadonlySet<string>): SyntaxNode | null {
   for (let child = node?.firstChild; child; child = child.nextSibling) {
-    if (child.name === name) return child;
+    if (typeof name === "string" ? child.name === name : name.has(child.name)) return child;
     const found = firstNamed(child, name);
     if (found) return found;
   }
@@ -88,7 +90,7 @@ function headerVariables(condition: SyntaxNode): { variables: SyntaxNode[]; clos
   for (const child of significantChildren(findChildByName(condition, `${condition.name}_content`))) {
     if (child.name === "LuauCommaSeparator" || child.name.endsWith("TypeAnnotationOperation")) continue;
     if (isExplicitRuleName(child.name, "LuauAccessPath")) {
-      const name = firstNamed(child, "LuauVariableName");
+      const name = firstNamed(child, LOOP_VARIABLE_NAMES);
       if (name) variables.push(name);
       continue;
     }

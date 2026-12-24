@@ -19,6 +19,7 @@ export type AnnotatedScript = {
 const BINDING_TYPES: DeclarationType[] = [
   "var",
   "param",
+  "loop",
   "const",
   "function",
   "define",

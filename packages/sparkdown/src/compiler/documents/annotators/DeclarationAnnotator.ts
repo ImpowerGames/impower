@@ -1,6 +1,6 @@
 import { ancestorMatching } from "../../syntax/cstTraversal";
 import { namesAmendedTarget } from "../../syntax/amendSyntax";
-import { isLoopVariable } from "../../syntax/localBinding";
+import { isLoopVariable, LOOP_VARIABLE_NAMES } from "../../syntax/localBinding";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { VARIABLE_DEFINITION_NAMES, isBareDeclarationTarget, isValueListName } from "../../syntax/declarations";
 import { Range } from "@codemirror/state";
@@ -66,10 +66,10 @@ export class DeclarationAnnotator extends SparkdownAnnotator<
     if (nodeRef.name === "LuauFunctionParameter") {
       return this.push(annotations, "param", nodeRef.from, nodeRef.to);
     }
+    if (LOOP_VARIABLE_NAMES.has(nodeRef.name) && isLoopVariable(nodeRef.node)) {
+      return this.push(annotations, "loop", nodeRef.from, nodeRef.to);
+    }
     if (nodeRef.name === "LuauVariableName") {
-      if (isLoopVariable(nodeRef.node)) {
-        return this.push(annotations, "loop", nodeRef.from, nodeRef.to);
-      }
       if (
         !ancestorMatching(nodeRef.node, VARIABLE_DECL_SITE, 6) &&
         !isBareDeclarationTarget(nodeRef.node)
