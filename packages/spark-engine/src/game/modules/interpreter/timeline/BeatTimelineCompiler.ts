@@ -1,4 +1,5 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import { openedName } from "../../ui/utils/openPath";
 import type {
   AudioInstruction,
   CutsceneInstruction,
@@ -419,15 +420,12 @@ export class BeatTimelineCompiler {
   }
 
   protected emitLayoutInstruction(state: TimelineState, chunk: Chunk): void {
-    const isNavigate = chunk.control === LayoutVerb.navigate;
-    const screen = isNavigate ? chunk.target || "" : "";
-    const layoutName = isNavigate ? chunk.assets?.[0] || "" : chunk.target || "";
-    if (!layoutName && !screen) return;
+    if (!chunk.target) return;
     const event: LayoutInstruction = {
       control: (chunk.control || LayoutVerb.open) as LayoutVerb,
-      name: layoutName,
+      name: chunk.target,
     };
-    if (screen) event.screen = screen;
+    if (chunk.to) event.to = chunk.to;
     const time = state.hold + state.time;
     this.placeInBeat(event, time, chunk.clauses?.after);
     if (chunk.with) event.with = this.timedEntries(chunk.with, time);
@@ -438,7 +436,7 @@ export class BeatTimelineCompiler {
       if (chunk.clauses.ease != null) event.ease = chunk.clauses.ease;
       if (chunk.clauses.wait) event.wait = true;
     }
-    const key = layoutName || screen;
+    const key = openedName(event);
     state.result.layout ??= {};
     ownList(state.result.layout, key);
     state.result.layout[key]!.push(event);

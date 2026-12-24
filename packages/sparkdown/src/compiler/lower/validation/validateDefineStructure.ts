@@ -3,18 +3,21 @@ import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
 import { amendKeywordNode } from "../../syntax/amendSyntax";
 import { blockIsClosed } from "../../syntax/braceBlocks";
-import { findChildByName } from "../../syntax/cstTraversal";
+import { findChildByName, isTopLevelNode } from "../../syntax/cstTraversal";
+import { isFunctionBody, nestedDeclarationPosition } from "../../syntax/declarationPlacement";
 import {
   OWN_KEYWORD_KINDS,
   configDefineKind,
   defineBody,
   defineHeader,
   defineKindNode,
+  defineOfMemberContent,
   firstUnexpectedHeaderToken,
   isOwnKeywordDeclaration,
   ownKeywordNode,
   unreadHeaderToken,
 } from "../../syntax/defineSyntax";
+import { missingParentMessage, parentWordWithoutName } from "../../syntax/parentClause";
 import { isCommentNode, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { BUILTIN_TYPE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
@@ -172,6 +175,10 @@ function validateBraceDefine(
   error: DefineError,
   onHeaderLine: (pos: number) => boolean,
 ): InkDiagnostic[] {
+  const unnamedParent = parentWordWithoutName(node, headerLine.to, (from, to) => ctx.read(from, to));
+  if (unnamedParent) {
+    return [error(missingParentMessage(node, "define"), unnamedParent.from, unnamedParent.to)];
+  }
   const header = defineHeader(node);
   const body = defineBody(node);
   const first = firstUnexpectedHeaderToken(node);
@@ -243,8 +250,6 @@ export function validateDefineTypeShadow(
   });
 }
 
-const FUNCTIONS = new Set(["LuauFunctionDefinition", "LuauMethodDefinition"]);
-
 function misplacedDeclaration(
   node: SyntaxNode,
   ctx: LowerContext,
@@ -266,19 +271,39 @@ export function validateTopLevelDeclaration(
   if (node.name !== "LuauDefine" && !isOwnKeywordDeclaration(node.name)) {
     return undefined;
   }
-  let inFunction = false;
-  for (let n = node.parent; n; n = n.parent) {
-    if (FUNCTIONS.has(n.name)) {
-      inFunction = true;
-      break;
-    }
-  }
-  if (!inFunction) return undefined;
   const declaration = misplacedDeclaration(node, ctx);
-  if (!declaration) return undefined;
+  if (!declaration || isTopLevelNode(node)) return undefined;
+  const position = nestedDeclarationPosition(node, (from, to) => ctx.read(from, to));
+  ctx.recordRead?.({
+    kind: "declarationPosition",
+    value: position ?? "",
+    node: node.name,
+    from: node.from,
+  });
+  if (!position) return undefined;
+  const article = capitalizedArticle(position).toLowerCase();
   return {
-    message: `'${declaration.keyword}' is a top-level declaration and cannot be written inside a function`,
+    message: `'${declaration.keyword}' is a top-level declaration and cannot be written inside ${article} ${position}`,
     severity: ErrorType.Error,
     source: makeSource(declaration.at.from, declaration.at.to, ctx),
   };
+}
+
+export function validateDefineBodyDeclarations(
+  define: SyntaxNode,
+  ctx: LowerContext,
+): InkDiagnostic[] {
+  const found: InkDiagnostic[] = [];
+  const reportsMembers = configDefineKind(define, (from, to) => ctx.read(from, to)) !== null;
+  const visit = (parent: SyntaxNode) => {
+    const reported = reportsMembers && defineOfMemberContent(parent)?.from === define.from;
+    for (let child = parent.firstChild; child; child = child.nextSibling) {
+      if (isFunctionBody(child.name)) continue;
+      const misplaced = validateTopLevelDeclaration(child, ctx);
+      if (!misplaced) visit(child);
+      else if (!reported) found.push(misplaced);
+    }
+  };
+  visit(define);
+  return found;
 }

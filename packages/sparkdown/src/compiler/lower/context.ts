@@ -9,7 +9,7 @@ import type { SparkleJoins } from "./sparkle/sparkleContinuations";
 import type { CompilationConfig } from "./types";
 
 export interface LoweringRead {
-  kind: "routing" | "unreachable" | "rootLocal" | "rootDeclaration" | "rootLocalIgnoringBlocks";
+  kind: "routing" | "unreachable" | "rootLocal" | "rootDeclaration" | "rootLocalIgnoringBlocks" | "declarationPosition";
   value: string;
   node: string;
   from: number;

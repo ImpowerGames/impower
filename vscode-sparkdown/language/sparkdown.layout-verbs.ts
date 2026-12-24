@@ -1,11 +1,10 @@
-export const LAYOUT_VERBS = ["open", "close", "navigate", "clear"] as const;
+export const LAYOUT_VERBS = ["open", "close", "clear"] as const;
 
 export type LayoutVerb = (typeof LAYOUT_VERBS)[number];
 
 export const LayoutVerb = {
   open: "open",
   close: "close",
-  navigate: "navigate",
   clear: "clear",
 } as const satisfies { [V in LayoutVerb]: V };
 

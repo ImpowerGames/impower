@@ -72,6 +72,11 @@ export const DEFINED_ENTRY: InputTable<readonly [type: string, name: string], un
   equal: sameJson,
 };
 
+export const BUILTIN_ENTRY: InputTable<readonly [type: string, name: string], boolean> = {
+  name: "builtinEntry",
+  input: ([type, name], inputs) => own(own(inputs.builtinContext, type) as object | undefined, name) !== undefined,
+};
+
 export const TARGET_AMENDMENTS: InputTable<readonly [type: string, name: string], readonly DefinitionAmendment[]> = {
   name: "targetAmendments",
   input: ([type, name], inputs) =>

@@ -93,6 +93,7 @@ const SURFACE = [
   "  [[hide tray with swell]]",
   "  [[hide hero]]",
   "  [[hide tray]]",
+  "  [[open tray to tray]]",
   "  STRANGER:",
   "    Hello.",
   "  RAFFLES:",

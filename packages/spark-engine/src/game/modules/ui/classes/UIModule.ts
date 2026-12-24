@@ -52,7 +52,6 @@ import {
   STREAM_RESERVED_ATTRIBUTE,
   STREAM_STACK_ATTRIBUTE,
   STYLE_IMAGE_ATTRIBUTE,
-  toDataAttributeName,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type {
   BodyNode,
@@ -167,6 +166,7 @@ import { losesOwnContent, replacedPictures } from "../utils/losesOwnContent";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { layoutTurn, leavingContent } from "../utils/layoutTurn";
+import { openedName, opensInside } from "../utils/openPath";
 import { LiveClears, refillCast, type CastMarks, type PlaceLink } from "../utils/liveClears";
 import { LiveStreamSettings } from "../utils/liveStreamSettings";
 import type { Presented, PresentedText } from "../types/Presented";
@@ -178,7 +178,8 @@ import {
   sameClasses,
   type RichTextSegment,
 } from "../utils/parseRichText";
-import { callBase, CONTENT_TAGS, LayoutCatalog, MANAGED_LAYOUTS } from "../inspect/LayoutCatalog";
+import { callBase, LayoutCatalog, MANAGED_LAYOUTS } from "../inspect/LayoutCatalog";
+import { ElementTree, holdsContent } from "../tree/ElementTree";
 import { isTruthy, PropResolver } from "../reactive/PropResolver";
 import { RegionLifetimes, type LivedRegion } from "../reactive/RegionLifetimes";
 import { SparkleDomRenderer, type ElementScope, type EntryLabels } from "../reactive/SparkleDomRenderer";
@@ -555,8 +556,6 @@ interface ScreenFrame {
   fallback?: SlotRegion;
 }
 
-const holdsContent = (el: Element): boolean => el.name.split(" ").some((c) => CONTENT_TAGS.has(c));
-
 const holdsContentWithin = (el: Element): boolean => el.children.some((child) => holdsContent(child) || holdsContentWithin(child));
 
 interface ReactiveScope extends ElementScope {
@@ -670,8 +669,6 @@ export type UIMessageMap = AnimateElementsMessageMap &
   WriteTextMessageMap;
 
 export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
-  protected _root?: Element;
-
   protected _uiBatch: IMessage[] = [];
   protected _uiBatchScheduled = false;
 
@@ -707,8 +704,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _contents = new WeakMap<Element, Set<ContentKind>>();
 
-  protected _slots = new WeakMap<Element, Element[]>();
-
   protected _presence = new PresenceRecords<Element, PresenceRecord>();
 
   protected _leaving = new Map<Element, Leave>();
@@ -733,13 +728,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _realizationChange?: { promise: Promise<void>; resolve: () => void };
 
-  protected _events: Partial<
-    Record<string, Record<string, (event: Event) => void>>
-  > = {};
-
   protected _keptThroughConnect: string[] = [];
-
-  protected _elementPaths = new WeakMap<Element, string>();
 
   protected _showingSent?: Map<string, number>;
 
@@ -753,21 +742,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _lineSent?: string;
 
-  protected _limits = new WeakMap<Element, LineLabels>();
-
   protected _reactive = false;
 
   protected _refreshAll = false;
-
-  protected _screenEdits = 0;
 
   protected _departures = 0;
 
   protected readonly _departed = new WeakSet<Element>();
 
   protected _displayTargetsChanged = false;
-
-  protected _displayTargetMarks = new WeakMap<Element, string | null>();
 
   protected _refreshing = false;
 
@@ -834,11 +817,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     mountChildren: (parent, children, scope) => this.mountChildren(parent, children, scope, null),
     listen: (element, event, respond) => this.listen(element, event as keyof EventMap, respond),
     created: (element, node, scope, { labels, style, attributes }) => {
-      this.limit(element, labels);
+      this.elementTree.limit(element, labels);
       this.clearEntryUpdates(element, style, attributes);
       this.clears.mount(element, node, scope.place);
     },
-    mounted: (element, node, scope) => this.notePath(element, node, scope),
+    mounted: (element, node, scope) => this.elementTree.notePath(element, node, scope.base),
   });
 
   protected readonly regions = new RegionLifetimes<Element, ReactiveRegion>((region) => this.releaseRegion(region));
@@ -886,7 +869,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.settleBeat();
     this._exits.clear();
     this._inlineLayout = false;
-    this._events = {};
+    this.elementTree.forgetListeners();
     this._mountedLayouts = new Map();
     this._mountedScreens = new Map();
     this._premounts = new Map();
@@ -1257,7 +1240,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       !tree.shownValues ||
       !sameEntries(values, tree.shownValues) ||
       this.styleImageElements().length > 0 ||
-      Object.values(this._events).some((handlers) => Object.keys(handlers ?? {}).length > 0)
+      this.elementTree.listens
     ) {
       return undefined;
     }
@@ -1661,7 +1644,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._heldRoom.clear();
     this.casts.unmount();
     this._root = this.getOrCreateRootElement();
-    this._events = {};
+    this.elementTree.forgetListeners();
     this._reactive = true;
     this.constructStyles(themeVariables);
     if (this._game.program?.sparkle?.layouts) {
@@ -1842,42 +1825,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected limit(element: Element, props: Record<string, unknown>): void {
-    const labels: LineLabels = {};
-    for (const key of ["variant", "speaker"] as const) {
-      const value = props[key];
-      if (value != null && value !== "") labels[key] = String(value);
-    }
-    if (labels.variant || labels.speaker) {
-      this._limits.set(element, labels);
-    }
-  }
-
-  protected relimit(element: Element, attribute: string, value: string | null): void {
-    for (const key of ["variant", "speaker"] as const) {
-      if (attribute === toDataAttributeName(key)) {
-        const labels: LineLabels = { ...this._limits.get(element) };
-        if (value) {
-          labels[key] = value;
-        } else {
-          delete labels[key];
-        }
-        if (labels.variant || labels.speaker) {
-          this._limits.set(element, labels);
-        } else {
-          this._limits.delete(element);
-        }
-      }
-    }
-  }
-
   protected admits(element: Element, line: LineLabels | undefined): boolean {
-    const limit = this._limits.get(element);
-    return (
-      !limit ||
-      ((!limit.variant || limit.variant === line?.variant) &&
-        (!limit.speaker || limit.speaker === line?.speaker))
-    );
+    return this.elementTree.admits(element, line);
   }
 
   protected _slotCallers = new WeakMap<SlotMap, TemplateCaller>();
@@ -1938,6 +1887,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     layouts: () => this.layoutsReached,
   });
 
+  readonly elementTree = new ElementTree(this.catalog, this.clears, (el) => this.insideLeaving(el));
+
+  protected get _root(): Element | undefined {
+    return this.elementTree.root;
+  }
+
+  protected set _root(root: Element | undefined) {
+    this.elementTree.root = root;
+  }
+
+  protected get _screenEdits(): number {
+    return this.elementTree.screenEdits;
+  }
+
+  protected set _screenEdits(edits: number) {
+    this.elementTree.screenEdits = edits;
+  }
+
   noteQueued(beats: readonly Instructions[]): void {
     this.streamSettings.noteClears(beats);
     this.clears.noteQueued(beats);
@@ -1994,7 +1961,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected limited(element: Element): boolean {
-    return this._limits.has(element);
+    return this.elementTree.limited(element);
   }
 
   protected textFor(target: string, element: Element): TextState[] | undefined {
@@ -2677,11 +2644,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected findElementById(id: string): Element | undefined {
-    let node = this._root;
-    while (node && node.id !== id) {
-      node = node.children.find((child) => id === child.id || id.startsWith(`${child.id}-`));
-    }
-    return node;
+    return this.elementTree.findElementById(id);
   }
 
   protected receiveStyleImage(params: StyleImageParams): void {
@@ -3178,30 +3141,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  protected displayTargetElements(root: Element, target: string): Element[] {
-    if (target !== "choice") {
-      return [
-        ...this.findElements(target, true),
-        ...this.writeTargets(
-          this.searchForAll(root, target).filter((el) => this.insideCast(el)),
-          target,
-          true,
-        ),
-      ];
-    }
-    const indexes = new Set<string>();
-    for (const element of this.searchForAll(root, target)) {
-      for (const c of element.name.split(" ")) {
-        if (/^\d+$/.test(c)) {
-          indexes.add(c);
-        }
-      }
-    }
-    return [...indexes].flatMap((i) =>
-      this.findElements(`${target} ${i}`, true),
-    );
-  }
-
   protected carriesDisplayTarget(element: Element): boolean {
     return element.name.split(" ").some((c) => DISPLAY_TARGETS.includes(c));
   }
@@ -3217,7 +3156,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const reached = new Map<Element, string[]>();
     for (const target of DISPLAY_TARGETS) {
-      for (const element of this.displayTargetElements(root, target)) {
+      for (const element of this.elementTree.displayTargetElements(root, target)) {
         const targets = reached.get(element);
         if (targets) {
           if (!targets.includes(target)) {
@@ -3231,8 +3170,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const visit = (element: Element) => {
       if (this.carriesDisplayTarget(element)) {
         const mark = reached.get(element)?.join(" ") ?? null;
-        if (this._displayTargetMarks.get(element) !== mark) {
-          this._displayTargetMarks.set(element, mark);
+        if (this.elementTree.noteDisplayTarget(element, mark)) {
           this._uiBatch.push(
             UpdateElementMessage.type.request({
               element: element.id,
@@ -3792,7 +3730,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const style = state?.style;
     this.noteLayoutStyle(style);
     const breakpoints = this.breakpoints;
-    const el = new Element(parent, id, type, name, before);
+    const el = this.elementTree.create(parent, id, type, name, before);
     const marked = Boolean(name) && this.styleImagesOf(el).length > 0;
     if (marked) {
       this._styleMarked.add(el);
@@ -3925,22 +3863,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (this._exits.size > 0) {
       this.dropExits((el) => destroyed.has(el));
     }
-    for (const [event, byId] of Object.entries(this._events)) {
-      if (!byId) {
-        continue;
-      }
-      for (const id of subtree) {
-        if (id in byId) {
-          delete byId[id];
-          this.enqueueUI(
-            UnobserveElementMessage.type.notification({
-              element: id,
-              event,
-              ...(retired ? { retired } : {}),
-            }),
-          );
-        }
-      }
+    for (const { event, id } of this.elementTree.dropListeners(subtree)) {
+      this.enqueueUI(
+        UnobserveElementMessage.type.notification({
+          element: id,
+          event,
+          ...(retired ? { retired } : {}),
+        }),
+      );
     }
     const records = this._state.styleImage;
     if (records) {
@@ -3993,41 +3923,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected _entryUpdates = new Map<string, { style: Set<string>; attributes: Set<string> }>();
-
-  protected noteEntryUpdate(element: Element, state: ElementState | undefined): void {
-    const style = state?.style ? Object.keys(state.style) : [];
-    const attributes = Object.keys(state?.attributes ?? {}).filter(
-      (name) => name !== PRESENCE_ATTRIBUTE && name !== DISPLAY_TARGET_ATTRIBUTE,
-    );
-    if ((style.length === 0 && attributes.length === 0) || !this.insideStream(element)) {
-      return;
-    }
-    let updated = this._entryUpdates.get(element.id);
-    if (!updated) {
-      updated = { style: new Set(), attributes: new Set() };
-      this._entryUpdates.set(element.id, updated);
-    }
-    style.forEach((key) => updated!.style.add(key));
-    attributes.forEach((name) => updated!.attributes.add(name));
-  }
-
   protected clearEntryUpdates(
     element: Element,
     style: Record<string, string | null>,
     attributes: Record<string, string | null>,
   ): void {
-    const updated = this._entryUpdates.get(element.id);
-    if (!updated) {
-      return;
+    const restated = this.elementTree.takeEntryUpdates(element, style, attributes);
+    if (restated) {
+      this.updateElement(element, restated);
     }
-    this._entryUpdates.delete(element.id);
-    const restated = (keys: Set<string>, created: Record<string, string | null>) =>
-      Object.fromEntries([...keys].map((key) => [key, ownEntry(created, key) ?? null]));
-    this.updateElement(element, {
-      ...(updated.style.size > 0 ? { style: restated(updated.style, style) } : {}),
-      ...(updated.attributes.size > 0 ? { attributes: restated(updated.attributes, attributes) } : {}),
-    });
   }
 
   protected updateElement(element: Element, state?: ElementState): void {
@@ -4041,7 +3945,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const content = state?.content;
     const style = state?.style;
     this.noteLayoutStyle(style);
-    this.noteEntryUpdate(element, state);
+    this.elementTree.noteEntryUpdate(element, state);
     const attributes =
       state?.attributes && Object.hasOwn(state.attributes, "class") && state.attributes["class"] == null
         ? { ...state.attributes, class: element.name }
@@ -5721,8 +5625,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return undefined;
   }
 
-  protected _streamElements = new WeakSet<Element>();
-
   protected _heldRoom = new Map<Element, { target: string; signature: string }>();
 
 
@@ -5736,7 +5638,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const follow = { "data-follow": "end" };
     const el = this.dom.mountElement(parent, node, scope, before);
     this.updateElement(el, { attributes: follow });
-    this._streamElements.add(el);
+    this.elementTree.noteStream(el);
     if (parent.parent) {
       this.updateElement(parent, { attributes: follow });
     }
@@ -5781,19 +5683,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected inside(el: Element, holders: WeakSet<Element>): boolean {
-    for (let node = el.parent; node; node = node.parent) {
-      if (holders.has(node)) {
-        return true;
-      }
-    }
-    return false;
+    return this.elementTree.inside(el, holders);
   }
 
   protected insideStream(el: Element): boolean {
-    return this.inside(el, this._streamElements);
+    return this.elementTree.insideStream(el);
   }
-
-  protected _castElements = new WeakSet<Element>();
 
   protected mountCast(
     parent: Element,
@@ -5802,7 +5697,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     before: Element | null,
   ): Element {
     const el = this.dom.mountElement(parent, node, scope, before);
-    this._castElements.add(el);
+    this.elementTree.noteCast(el);
     const key = this.templatedKeyOf(parent, node, layoutCasts)?.key;
     if (key) {
       const mounted: MountedCast = { key, element: el, node, scope, views: new Map() };
@@ -5812,20 +5707,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return el;
   }
 
-  protected insideCast(el: Element): boolean {
-    return this.inside(el, this._castElements);
-  }
-
   protected entryTargets(roots: Element[], target: string): Element[] {
-    return this.writeTargets(
-      roots.flatMap((root) =>
-        root.isMatch(target)
-          ? [root, ...this.searchForAll(root, target)]
-          : this.searchForAll(root, target),
-      ).filter((el) => !this.insideLeaving(el)),
-      target,
-      true,
-    );
+    return this.elementTree.entryTargets(roots, target);
   }
 
   protected mountChildren(
@@ -5850,11 +5733,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected listen(el: Element, event: keyof EventMap, respond: (event: Event) => void): void {
-    this._events[event] ??= {};
-    this._events[event]![el.id] = (received: Event): void => {
+    this.elementTree.listen(event, el.id, (received) => {
       this.scopes.across(() => this._game.inOrder(() => respond(received)));
       this.refreshLayouts();
-    };
+    });
     this.markHandler(el);
     this.enqueueUI(
       ObserveElementMessage.type.notification({ element: el.id, event, stopPropagation: true, once: false }),
@@ -6355,7 +6237,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const next = this.props.propToAttr(resolved, entry.boolean);
         if (this._refreshAll || next !== entry.last) {
           entry.last = next;
-          this.relimit(entry.element, entry.prop, next);
+          this.elementTree.relimit(entry.element, entry.prop, next);
           this.updateElement(entry.element, {
             attributes: { [entry.prop]: next },
           });
@@ -6660,17 +6542,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     const rebuilt = (el: Element) => roots.some((root) => this.isWithin(el, root));
-    const replaced = (el: Element) => {
-      if (rebuilt(el)) {
-        return true;
-      }
-      const slots = this._slots.get(el);
-      if (!slots) {
-        return false;
-      }
-      const now = this.slotsOf(el);
-      return now.length !== slots.length || now.some((slot) => !slots.includes(slot));
-    };
+    const replaced = (el: Element) => rebuilt(el) || this.elementTree.slotsReplaced(el);
     for (const [target, planned] of this.textRestorePlan()) {
       const elements = planned.filter(replaced);
       if (elements.length === 0) {
@@ -6697,14 +6569,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.streams.remounted(replaced, rebuilt, (el) => roots.some((root) => this.isWithin(root, el)));
     this.streams.rewriteHeld(
       (el) => roots.some((root) => this.isWithin(el, root) || this.isWithin(root, el)) || replaced(el),
-    );
-  }
-
-  protected slotsOf(el: Element): Element[] {
-    return el.children.filter(
-      (child) =>
-        child.children.length === 0 &&
-        child.name.split(" ").some((c) => c === "text" || c === "stroke"),
     );
   }
 
@@ -6856,9 +6720,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     for (const event of events) {
-      const opens = event.control === LayoutVerb.open || event.control === LayoutVerb.navigate;
-      const layout = opens ? sparkle.layouts[event.name] : undefined;
-      if (!layout || this._mountedLayouts.has(event.name) || !templatesReadScope(sparkle, event.name)) {
+      const name = openedName(event);
+      const layout = event.control === LayoutVerb.open ? sparkle.layouts[name] : undefined;
+      if (!layout || this._mountedLayouts.has(name) || !templatesReadScope(sparkle, name)) {
         continue;
       }
       const framed = layout.screen ? this._mountedScreens.get(layout.screen) : undefined;
@@ -6867,8 +6731,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const frame = layout.screen ? this._mountedScreens.get(layout.screen) : undefined;
       const hidden = frame && frame !== framed ? frame.element : element;
       this.updateElement(hidden, { style: { visibility: "hidden" } });
-      this._premounts.set(event.name, { element, hidden, framed });
-      this.scopes.mounted(event.name);
+      this._premounts.set(name, { element, hidden, framed });
+      this.scopes.mounted(name);
     }
   }
 
@@ -7544,23 +7408,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.emit(SkipCutsceneMessage.type.notification({}));
   }
 
-  async navigateScreen(
+  async openInside(
+    screen: string,
     name: string,
-    screen?: string,
     clauses?: LayoutClauses[],
     instant = false,
     parts: { element: Element; animations: Animation[] }[] = [],
   ): Promise<void> {
     if (!this._reactive) {
-      if (name) {
-        this.showLayout(name);
-      }
+      this.showLayout(name);
       return;
     }
-    if (!name) {
-      return;
-    }
-    const { toClose, pending } = this.navigateTargets(name, screen);
+    const { toClose, pending } = this.replacedInside(screen, name);
     const held = this._game.program?.sparkle?.layouts?.[name]?.screen;
     await this.holdingScreens(held ? [held] : [], () =>
       Promise.all([
@@ -7572,14 +7431,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  protected navigateTargets(name: string, screen?: string): { toClose: string[]; pending: string[] } {
+  protected replacedInside(screen: string, name: string): { toClose: string[]; pending: string[] } {
     const toClose = [...this._mountedLayouts.entries()]
       .filter(
         ([n, entry]) =>
           n !== name &&
           this.layoutShown(n) &&
           !UIModule.MANAGED_LAYOUTS.has(n) &&
-          (screen ? entry.screen === screen : true),
+          entry.screen === screen,
       )
       .map(([n]) => n);
     const layouts = this._game.program?.sparkle?.layouts;
@@ -7588,7 +7447,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         n !== name &&
         !UIModule.MANAGED_LAYOUTS.has(n) &&
         !toClose.includes(n) &&
-        (screen ? layouts?.[n]?.screen === screen : true),
+        layouts?.[n]?.screen === screen,
     );
     return { toClose, pending };
   }
@@ -7655,18 +7514,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return this.isScreen(e.name)
           ? state?.filter((s) => s.screen !== e.name)
           : state?.filter((s) => s.name !== e.name);
-      case LayoutVerb.navigate:
-        if (!e.name) {
-          return state;
-        }
+      case LayoutVerb.open: {
+        const name = openedName(e);
         return recordOpen(
-          state?.filter((s) =>
-            e.screen ? s.screen !== e.screen || s.name === e.name : s.name === e.name,
-          ),
-          e.name,
+          opensInside(e) ? state?.filter((s) => s.screen !== e.name || s.name === name) : state,
+          name,
+          e.auto,
         );
-      case LayoutVerb.open:
-        return recordOpen(state, e.name, e.auto);
+      }
       default:
         this.reportUnknownLayoutVerb(e.control);
         return state;
@@ -7674,14 +7529,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected nextScreensClosed(closed: string[] | undefined, e: LayoutInstruction): string[] | undefined {
-    const name = e.control === LayoutVerb.navigate ? e.screen : e.name;
-    if (!name || !this.isScreen(name)) {
+    const { name } = e;
+    if (!this.isScreen(name)) {
       return closed;
     }
     if (e.control === LayoutVerb.close) {
       return closed?.includes(name) ? closed : [...(closed ?? []), name];
     }
-    if (e.control === LayoutVerb.open || e.control === LayoutVerb.navigate) {
+    if (e.control === LayoutVerb.open) {
       return closed?.filter((screen) => screen !== name);
     }
     return closed;
@@ -7896,13 +7751,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     ): Promise<void> => {
       switch (e.control) {
         case LayoutVerb.open:
-          return this.openLayout(e.name, clauses, instant, Boolean(e.auto), parts);
+          return opensInside(e)
+            ? this.openInside(e.name, openedName(e), clauses, instant, parts)
+            : this.openLayout(e.name, clauses, instant, Boolean(e.auto), parts);
         case LayoutVerb.close:
           return this.isScreen(e.name)
             ? this.closeScreen(e.name, clauses, instant)
             : this.closeLayout(e.name, clauses, instant, Boolean(e.auto));
-        case LayoutVerb.navigate:
-          return this.navigateScreen(e.name, e.screen, clauses, instant, parts);
         case LayoutVerb.clear:
           return Promise.resolve();
         default:
@@ -7922,7 +7777,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const epoch = this._game.connection.epoch;
     const segments: LayoutInstruction[][] = [[]];
     for (const e of instructions) {
-      if (e.control === LayoutVerb.navigate) {
+      if (opensInside(e)) {
         segments.push([e], []);
       } else {
         segments[segments.length - 1]!.push(e);
@@ -7935,7 +7790,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (segment.length === 0) {
         continue;
       }
-      if (segment.length === 1 && segment[0]!.control === LayoutVerb.navigate) {
+      if (segment.length === 1 && opensInside(segment[0]!)) {
         await run(segment[0]!);
         continue;
       }
@@ -7978,11 +7833,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         changes: this.layoutShown(e.name) || this.openPending(e.name),
       };
     }
-    if (e.control === LayoutVerb.navigate) {
-      const { toClose, pending } = this.navigateTargets(e.name, e.screen);
+    if (opensInside(e)) {
+      const { toClose, pending } = this.replacedInside(e.name, openedName(e));
       return {
         closing: toClose,
-        changes: toClose.length > 0 || pending.some((name) => this.openPending(name)) || !this.layoutShown(e.name),
+        changes: toClose.length > 0 || pending.some((name) => this.openPending(name)) || !this.layoutShown(openedName(e)),
       };
     }
     return { closing: [], changes: true };
@@ -8007,8 +7862,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const { closing, changes } = this.departingLayouts(e);
     const departing = closing.flatMap((name) => this._mountedLayouts.get(name)?.element ?? []);
     const ridesArrival =
-      e.control === LayoutVerb.open ||
-      (e.control === LayoutVerb.navigate && departing.length === 0 && !this.layoutShown(e.name));
+      e.control === LayoutVerb.open &&
+      (!opensInside(e) || (departing.length === 0 && !this.layoutShown(openedName(e))));
     if (!changes) {
       return { parts: [], ridesArrival };
     }
@@ -8067,21 +7922,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     await Promise.all([...names].map((name) => this.closeLayout(name, clauses, instant)));
   }
 
-  protected writeCandidates(name: string, found: Element[] = []): Element[] {
-    return this._root
-      ? this.searchForAll(this._root, name, found).filter(
-          (el) =>
-            !(
-              this._streamElements.has(el) ||
-              this._castElements.has(el) ||
-              this.insideStream(el) ||
-              this.insideCast(el) ||
-              this.insideLeaving(el)
-            ),
-        )
-      : [];
-  }
-
   protected insideLeaving(el: Element | null): boolean {
     return el?.parent ? this.keepsLook(el.parent) : false;
   }
@@ -8091,87 +7931,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return (presence === "hide" && Boolean(leave)) || Boolean(this._leaving.get(el)?.moves) || this.insideLeaving(el);
   }
 
-  protected findElements(
-    target: string,
-    writes = false,
-    admit?: (el: Element) => boolean,
-  ): Element[] {
-    const [name, instance] = target.split("#");
-    const found: Element[] = [];
-    if (this._root && name) {
-      const elements = writes
-        ? this.writeTargets(this.writeCandidates(name, found), name, true, admit)
-        : this.writeTargets(this.searchForAll(this._root, name, found).filter((el) => !this.insideLeaving(el)), name, false);
-      if (instance) {
-        const instanceIndex = Number(instance);
-        if (Number.isInteger(instanceIndex) && instanceIndex >= 0) {
-          const element = elements.at(instanceIndex);
-          if (element) {
-            return [element];
-          }
-        }
-        return [];
-      }
-      return elements;
-    }
-    return found;
+  protected findElements(target: string, writes = false): Element[] {
+    return this.elementTree.findElements(target, writes);
   }
 
-  protected writeTargets(
-    matches: Element[],
-    name: string,
-    writes: boolean,
-    admit?: (el: Element) => boolean,
-  ): Element[] {
-    if (!writes) {
-      const named = matches.filter((el) => el.name === name);
-      return named.length > 0 ? named : matches;
-    }
-    const pool = admit ? matches.filter(admit) : matches;
-    const named = pool.filter((el) => el.name === name);
-    return named.length > 0 ? named : pool.filter((el) => !holdsContent(el));
-  }
-
-  protected _searchesRevision = -1;
-
-  protected _searches = new Map<Element, Map<string, readonly Element[]>>();
-
-  protected searchForAll(
-    parent: Element,
-    target: string,
-    found: Element[] = [],
-  ): Element[] {
-    if (!parent) {
-      return found;
-    }
-    if (this._searchesRevision !== Element.revision) {
-      this._searchesRevision = Element.revision;
-      this._searches.clear();
-    }
-    let byTarget = this._searches.get(parent);
-    if (!byTarget) {
-      byTarget = new Map();
-      this._searches.set(parent, byTarget);
-    }
-    let matches = byTarget.get(target);
-    if (!matches) {
-      matches = this.walkForAll(parent, target, []);
-      byTarget.set(target, matches);
-    }
-    found.push(...matches);
-    return found;
-  }
-
-  protected walkForAll(
-    parent: Element,
-    target: string,
-    found: Element[],
-  ): Element[] {
-    found.push(...parent.findChildren(target));
-    for (const child of parent.children) {
-      this.walkForAll(child, target, found);
-    }
-    return found;
+  protected searchForAll(parent: Element, target: string, found?: Element[]): Element[] {
+    return this.elementTree.searchForAll(parent, target, found);
   }
 
   protected getContentElements(
@@ -8289,12 +8054,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   textElements(target: string): Element[] {
-    if (target.includes("#")) {
-      return this.findElements(target, true);
-    }
-    const candidates = this.writeCandidates(target);
-    const settled = candidates.some((el) => el.name === target && !this.limited(el));
-    return candidates.filter((el) => el.name === target || (!settled && !holdsContent(el)));
+    return this.elementTree.textElements(target);
   }
 
   protected placedElements(target: string, within?: (element: Element) => boolean): Element[] {
@@ -8308,43 +8068,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected lineTargets(target: string, line: LineLabels | undefined): Element[] {
-    return target.includes("#")
-      ? this.textElements(target).filter((el) => this.admits(el, line))
-      : this.findElements(target, true, (el) => this.admits(el, line));
+    return this.elementTree.lineTargets(target, line);
   }
 
   elementPath(el: Element): string | undefined {
-    return this._elementPaths.get(el);
-  }
-
-  protected notePath(el: Element, node: ElementNode, scope: ReactiveScope): void {
-    const path = this.catalog.nodePath(node);
-    if (path !== undefined && scope.base !== undefined) {
-      this._elementPaths.set(el, `${scope.base}${path}`);
-    }
+    return this.elementTree.elementPath(el);
   }
 
   isSlotElement(el: Element): boolean {
-    const path = this.elementPath(el);
-    return path === undefined || this.catalog.isSlotPath(path);
+    return this.elementTree.isSlotElement(el);
   }
 
   protected clearReach(target: string, reach: TextReasonRule["reach"]): Element[] {
-    const elements = this.textElements(target);
-    if (reach === "name") {
-      return elements;
-    }
-    if (reach === "line") {
-      return elements.filter(
-        (el) =>
-          !this.limited(el) || this.clears.marks(el) || this.admits(el, this._state.line),
-      );
-    }
-    return elements.filter(
-      (el) =>
-        (this.catalog.isMarked(this.elementPath(el) ?? "") || this.clears.marks(el)) === (reach === "marked") &&
-        (reach === "marked" || this.isSlotElement(el)),
-    );
+    return this.elementTree.clearReach(target, reach, this._state.line);
   }
 
   protected textRestorePlan(): Map<string, Element[]> {
@@ -8490,15 +8226,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             once,
           }),
         );
-        this._events[event] ??= {};
-        this._events[event]![targetEl.id] = callback as (event: Event) => any;
+        this.elementTree.listen(event, targetEl.id, callback as (event: Event) => any);
       } else {
-        delete this._events[event]?.[targetEl.id];
-        if (
-          !Object.values(this._events).some(
-            (handlers) => handlers && Object.hasOwn(handlers, targetEl.id),
-          )
-        ) {
+        this.elementTree.unlisten(event, targetEl.id);
+        if (!this.elementTree.listensOn(targetEl.id)) {
           this.updateElementUncounted(targetEl, {
             attributes: { [HANDLER_ATTRIBUTE]: null },
           });
@@ -8961,10 +8692,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         $.noteContent("text", writing, !finalEvents);
         for (const el of writing) {
           if (finalEvents) {
-            $._slots.set(el, $.slotsOf(el));
+            $.elementTree.noteSlots(el);
           } else {
             $.contentsOf(el).delete("text");
-            $._slots.delete(el);
+            $.elementTree.forgetSlots(el);
           }
         }
         if (targetEls.length === 0) {
@@ -9032,7 +8763,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           } else {
             $.noteHidden(el, true);
           }
-          $._slots.delete(el);
+          $.elementTree.forgetSlots(el);
           this.hide(target, el, keepShown);
         }
       }
@@ -9127,20 +8858,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 delete e.at;
               }
             }
-            const changingVisibility = event.control !== "animate";
-            const latestLayerVisibilityEvent = state.findLast(
-              (e) => !e.assets?.length && e.control !== "animate",
-            );
-            if (changingVisibility && latestLayerVisibilityEvent) {
-              latestLayerVisibilityEvent.control = event.control;
-              latestLayerVisibilityEvent.with = event.with;
-            } else {
-              state.push({
-                control: event.control,
-                with: event.with,
-                over: 0,
-              });
+            if (event.control !== "animate") {
+              state = state.filter((e) => e.assets?.length || e.control === "animate");
             }
+            state.push({
+              control: event.control,
+              with: event.with,
+              over: 0,
+            });
           }
         }
         return state;
@@ -10134,11 +9859,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                   once: false,
                 }),
               );
-              ($._events["click"] ??= {})[button.id] = () => {
+              $.elementTree.listen("click", button.id, () => {
                 if (!$._game.ending) {
                   this._choose?.(index);
                 }
-              };
+              });
             }
             return button;
           });
@@ -12504,7 +12229,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (EventMessage.type.isNotification(msg)) {
       const params = msg.params;
       if (params.currentTargetId) {
-        const callback = this._events[params.type]?.[params.currentTargetId];
+        const callback = this.elementTree.listener(params.type, params.currentTargetId);
         if (callback) {
           this._uiOps += 1;
           callback(params);

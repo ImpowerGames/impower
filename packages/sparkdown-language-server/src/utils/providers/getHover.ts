@@ -185,9 +185,9 @@ const getLineHover = (
 };
 
 export const SCREEN_KEYWORD_DESCRIPTION = [
-  "`screen` groups layouts that take turns: `layout settings in menu { … }` puts a layout in the `menu` screen, and `[[navigate menu to settings]]` shows it in place of the screen's other layouts.",
+  "`screen` groups layouts that take turns: `layout settings in menu { … }` puts a layout in the `menu` screen, and `[[open menu to settings]]` shows it in place of the screen's other layouts.",
   "",
-  "Elements written in the screen's body stay on screen while any of its layouts is open. They appear when the first one opens, stay the same elements while `navigate` swaps one layout for another, and leave when none is open.",
+  "Elements written in the screen's body stay on screen while any of its layouts is open. They appear when the first one opens, stay the same elements while `open … to …` swaps one layout for another, and leave when none is open.",
   "",
   "The open layout is placed where the body writes `slot`, so a shared frame can wrap it. With no `slot`, the layout is placed after the screen's own elements.",
   "",

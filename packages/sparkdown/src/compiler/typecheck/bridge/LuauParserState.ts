@@ -77,7 +77,7 @@ export class LuauParserState {
   recordDepth = -1;
   storyFunctions = 1;
   eofOnNextLine = false;
-  readonly statements: { statement: AstStat; first: number; end: number; errorsFrom: number }[] = [];
+  readonly statements: { statement: AstStat; from: number; first: number; end: number; errorsFrom: number }[] = [];
   readonly unitTokens: readonly Token[];
 
   constructor(
