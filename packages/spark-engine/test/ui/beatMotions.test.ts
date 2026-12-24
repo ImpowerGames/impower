@@ -25,6 +25,7 @@ function motionsOf() {
     moving: true,
     transitionsLayout: false,
     composing: false,
+    bends: false,
     storyLag: 0,
     settledStoryLag: 0,
     time: NOW,
@@ -51,7 +52,7 @@ function motionsOf() {
       startWithLine: () => false,
       registerBends: (_beat, phase, composed) => {
         log.push(`bends ${phase} ${composed}`);
-        return false;
+        return now.bends;
       },
       begin: (kind, number) => {
         log.push(`begin ${kind} ${number}`);
@@ -139,11 +140,12 @@ describe("the motions of a line", () => {
     }
     await t.play(beat);
     expect(t.said()).toEqual(["start leave"]);
+    expect(beat.arriving).toBeFalsy();
     await leave.end();
     expect(t.said()).toEqual(["begin beat 1", "finish leave", "bends move true", `end {"time":${LED}}`, "start move"]);
     await move.end();
     expect(t.said()).toEqual(["finish move", "start arrive"]);
-    expect(typesAt()).toBeUndefined();
+    expect([typesAt(), beat.arriving]).toEqual([undefined, true]);
     await arrive.end();
     expect(typesAt()).toBe(LED);
     expect(t.said()).toEqual(["finish arrive", `words of 1: 1000 ${LED} ${LED}`]);
@@ -174,6 +176,81 @@ describe("the motions of a line", () => {
     expect(t.said()).toEqual(["finish arrive", `words of 1: 1000 ${LED} ${LED}`]);
     await leave.end();
     expect(t.said()).toEqual(["finish leave"]);
+  });
+
+  test("what is added while others play is waited for before anything arrives", async () => {
+    const t = motionsOf();
+    const { beat } = t.beatOf();
+    const [move, late, arrive] = [t.motion("move", "move"), t.motion("late leave", "leave"), t.motion("arrive", "arrive")];
+    t.motions.own(beat, move.owned);
+    t.motions.own(beat, arrive.owned);
+    let join!: () => void;
+    beat.joins = [new Promise<void>((resolve) => (join = resolve))];
+    await t.play(beat);
+    t.motions.own(beat, late.owned);
+    expect(t.said()).toEqual(["start move", "start late leave"]);
+    await move.end();
+    expect(t.said()).toEqual(["finish move"]);
+    join();
+    await answered();
+    expect(t.said()).toEqual([]);
+    await late.end();
+    expect(t.said()).toEqual(["finish late leave", "start arrive"]);
+  });
+
+  test("settled while it waits for what was added, nothing arrives and the held exits are given up", async () => {
+    for (const added of ["leave", "join"]) {
+      const t = motionsOf();
+      const { beat, typesAt } = t.beatOf();
+      const [move, late, arrive] = [t.motion("move", "move"), t.motion("late leave", "leave"), t.motion("arrive", "arrive")];
+      t.motions.own(beat, move.owned);
+      t.motions.own(beat, arrive.owned);
+      const exit = picture({ reportsExit: true });
+      beat.held.push(exit);
+      await t.play(beat);
+      if (added === "leave") {
+        t.motions.own(beat, late.owned);
+      } else {
+        beat.joins = [new Promise<void>(() => {})];
+      }
+      await move.end();
+      t.said();
+      t.motions.settleBeat();
+      await answered();
+      await answered();
+      expect(typesAt()).toBeNull();
+      expect(t.said().filter((message) => !message.startsWith("settle"))).toEqual([`cancel ${exit.id}`]);
+    }
+  });
+
+  test("a style that bends once the leaving is over moves with the line, and so does the layout", async () => {
+    const t = motionsOf();
+    t.now.bends = true;
+    t.now.transitionsLayout = true;
+    const { beat } = t.beatOf();
+    t.motions.own(beat, t.motion("leave", "leave", { removes: true, start: async () => t.log.push("start leave") }).owned);
+    t.motions.own(beat, t.motion("move", "move").owned);
+    await t.play(beat);
+    expect(t.said()).toEqual([
+      "start leave",
+      "ui/layout",
+      "begin beat 1",
+      "finish leave",
+      "start move",
+      "ui/layout",
+      "bends move true",
+      `end {"time":${LED}}`,
+    ]);
+  });
+
+  test("a line that shows nothing new says its words when it is closed", async () => {
+    const t = motionsOf();
+    const { beat, typesAt } = t.beatOf(1000, 2);
+    beat.composition = undefined;
+    t.motions.closeBeat();
+    await answered();
+    expect(typesAt()).toBe(3000);
+    expect([beat.presenting, t.motions.beat]).toEqual([false, undefined]);
   });
 
   test("a layout transition is one of the line's motions, and settles with it", async () => {
@@ -275,6 +352,47 @@ describe("a line that ends early", () => {
     expect(t.said()).toEqual(["send ui/end-leave"]);
     await leave.end();
     expect([left, t.motions.endLeave()]).toEqual([true, false]);
+  });
+
+  test("once the swap has been sent, a click or settling the line ends its leave at once", async () => {
+    for (const settles of [false, true]) {
+      const t = motionsOf();
+      const { beat } = t.beatOf();
+      t.motions.own(beat, t.motion("leave", "leave", { removes: true, drops: true, ahead: true }).owned);
+      await t.play(beat);
+      t.afterSent.forEach((work) => work());
+      t.said();
+      if (settles) {
+        t.motions.settleBeat();
+      } else {
+        t.motions.endLeave();
+      }
+      expect(t.said()).toEqual([...(settles ? ["settle leave"] : []), "send ui/end-leave"]);
+    }
+  });
+
+  test("work put off until a swap's leave ends is done when the line is settled or its leave plays on under the next", async () => {
+    const swapping = async () => {
+      const t = motionsOf();
+      const { beat } = t.beatOf();
+      const leave = t.motion("leave", "leave", { removes: true, drops: true, ahead: true });
+      t.motions.own(beat, leave.owned);
+      t.motions.afterLeave(() => t.log.push("work at once"));
+      await t.play(beat);
+      t.said();
+      t.motions.afterLeave(() => t.log.push("work"));
+      expect(t.said()).toEqual([]);
+      return { ...t, leave };
+    };
+    const settled = await swapping();
+    settled.motions.settleBeat();
+    expect(settled.said()).toEqual(["settle leave", "work"]);
+    const followed = await swapping();
+    followed.beatOf(2000);
+    await answered();
+    expect(followed.said()).toEqual([]);
+    await followed.leave.end();
+    expect(followed.said()).toContain("work");
   });
 
   test("nothing is waited for when the screen does not move or beats are not composed", () => {

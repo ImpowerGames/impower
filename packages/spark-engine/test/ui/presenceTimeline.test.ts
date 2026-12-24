@@ -244,6 +244,41 @@ describe("what a line removes, moves and adds", () => {
     expect(t.timeline.still).toBe(true);
   });
 
+  test("nothing moves in a display that is shown whole, and what is drawn for a line does", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    t.composer.begin("display");
+    expect(t.timeline.moving()).toBe(false);
+    await t.composer.end();
+    t.composer.begin("beat");
+    expect(t.timeline.moving()).toBe(true);
+  });
+
+  test("whether a stage shown whole ends its transitions is as it was last told, and a new screen's does", () => {
+    const t = timelineOf();
+    t.timeline.setMotion(false, false, false);
+    expect(t.timeline.endsTransitions()).toBe(false);
+    t.timeline.forget();
+    expect(t.timeline.endsTransitions()).toBe(true);
+    t.timeline.setMotion(true);
+    expect([t.timeline.endsTransitions(), t.timeline.moving()]).toEqual([false, true]);
+    t.timeline.forget();
+    expect(t.timeline.moving()).toBe(false);
+  });
+
+  test("what arrives in two screens is played for each, and the words wait for both", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const phone = t.tree.create(t.root, "phone", "div", "phone");
+    t.timeline.noteRoot(phone, { layout: "phone" });
+    const line = await t.line(() => t.timeline.arrive([t.add("new"), t.add("message", phone)]));
+    expect(t.said().join()).toContain("presence show:new, presence show:message");
+    await t.answer("ui/presence", [], '"new"');
+    expect(line.typesAt()).toBeUndefined();
+    await t.answer("ui/presence");
+    expect(line.typesAt()).toBeGreaterThanOrEqual(1000);
+  });
+
   test("the stage a line settles to leaves out what it removes and shows what waits to enter", async () => {
     const t = timelineOf();
     t.timeline.setMotion(true);
@@ -311,6 +346,101 @@ describe("content that leaves an element", () => {
     expect(t.said()).toEqual([]);
   });
 
+  test("the other content it is given and loses while it leaves is hidden with it", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const box = t.add("box");
+    t.timeline.contentsOf(box).add("text");
+    t.timeline.leaves(box, "text", (keepShown) => t.log.push(`hide text ${keepShown}`));
+    await answered();
+    t.timeline.contentsOf(box).add("image");
+    expect(t.timeline.leaves(box, "image", (keepShown) => t.log.push(`hide image ${keepShown}`))).toBe(true);
+    expect(t.timeline.contentsOf(box).size).toBe(0);
+    expect(t.said()).toEqual(["[presence hide:box:lifts]"]);
+    await t.answer("ui/presence");
+    expect(t.said()).toEqual(["hide image true", "hide text false"]);
+  });
+
+  test("cleared at once, only that kind of content ends its leave, and only where it was cleared", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const leave = (id: string, kind: "text" | "image") => {
+      const element = t.add(id);
+      t.timeline.contentsOf(element).add(kind);
+      t.timeline.leaves(element, kind, (keepShown) => t.log.push(`hide ${id} ${keepShown}`));
+      return element;
+    };
+    const [playing, elsewhere, picture] = [leave("playing", "text"), leave("elsewhere", "text"), leave("picture", "image")];
+    await answered();
+    const waiting = [leave("waiting", "text"), leave("waiting elsewhere", "text"), leave("waiting picture", "image")];
+    t.said();
+    t.timeline.finishLeaves("text", (element) => element === playing || element === picture || element === waiting[0] || element === waiting[2]);
+    expect(t.said()).toEqual(["hide waiting false", "hide playing false"]);
+    expect([playing, elsewhere, picture, ...waiting].map((element) => t.timeline.losesContent(element!))).toEqual([false, true, true, false, true, true]);
+  });
+
+  test("with a style for its arrival and none for its leave, it is hidden without a motion", async () => {
+    const t = timelineOf({ main: { "(@initial)": { opacity: 0 } } });
+    t.timeline.setMotion(true);
+    const box = t.add("box");
+    t.timeline.contentsOf(box).add("text");
+    expect(t.timeline.leaves(box, "text", (keepShown) => t.log.push(`hide ${keepShown}`))).toBe(true);
+    expect(t.timeline.keepsLook(box)).toBe(false);
+    await answered();
+    expect(t.said()).toEqual(["hide false"]);
+    expect(t.timeline.losesContent(box)).toBe(false);
+  });
+
+  test("with no style for either, it does not leave", () => {
+    const t = timelineOf({});
+    t.timeline.setMotion(true);
+    const box = t.add("box");
+    t.timeline.contentsOf(box).add("text");
+    expect(t.timeline.leaves(box, "text", () => {})).toBe(false);
+  });
+
+  test("a leave that has not begun when the screen is replaced never begins", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const box = t.add("box");
+    t.timeline.contentsOf(box).add("text");
+    t.timeline.leaves(box, "text", () => t.log.push("hide"));
+    t.timeline.forget();
+    await answered();
+    expect(t.said()).toEqual([]);
+    t.timeline.setMotion(true);
+    t.timeline.contentsOf(box).add("text");
+    t.timeline.leaves(box, "text", () => t.log.push("hide"));
+    await answered();
+    expect(t.said()).toEqual(["[presence hide:box:lifts]"]);
+  });
+
+  test("an element that waits to arrive is marked as waiting and has nothing to lose", () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const box = t.add("box");
+    expect(t.timeline.presenceMark(box, false, "wait")).toEqual({ "data-presence": "waiting" });
+    expect(t.timeline.waitsToArrive(box)).toBe(true);
+    t.timeline.contentsOf(box).add("text");
+    expect(t.timeline.leaves(box, "text", () => {})).toBe(false);
+  });
+
+  test("shown again without arriving, it loses the mark of its leave", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const [box, arriving] = [t.add("box"), t.add("arriving")];
+    t.timeline.contentsOf(box).add("text");
+    t.timeline.leaves(box, "text", () => {});
+    t.timeline.arrive([arriving]);
+    await answered();
+    expect(t.timeline.presenceMark(box, false)).toEqual({ "data-presence": null });
+    expect(t.timeline.presenceMark(box, false)).toEqual({});
+    expect(t.timeline.presenceMark(arriving, false)).toEqual({});
+    expect(t.timeline.settleMark(arriving, true)).toEqual({});
+    expect(t.timeline.settleMark(arriving)).toEqual({ "data-presence": null });
+    expect(t.timeline.settleMark(arriving)).toEqual({});
+  });
+
   test("an element that keeps its other content does not leave", async () => {
     const t = timelineOf();
     t.timeline.setMotion(true);
@@ -350,6 +480,48 @@ describe("an element that is removed", () => {
     expect(t.timeline.retiring.size).toBe(1);
     await t.answer("ui/animate");
     expect(t.said()).toEqual(["[destroy menu retired]"]);
+  });
+
+  test("with an animation beside its exit in a line, it goes when both have ended", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const menu = t.add("menu");
+    await t.line(() => t.timeline.retireElement(menu, "menu", undefined, [{ element: menu, animations: [] }]));
+    t.said();
+    await t.answer("ui/animate");
+    expect(t.timeline.retiring.size).toBe(1);
+    expect(t.said().join()).not.toContain("destroy");
+    await t.answer("ui/presence");
+    expect(t.said().join()).toContain("destroy menu retired");
+    expect(t.timeline.retiring.size).toBe(0);
+  });
+
+  test("no animation is asked for while the story is played again", async () => {
+    const t = timelineOf();
+    const effects = [{ element: t.add("menu"), animations: [] }];
+    t.now.replaying = true;
+    expect(await t.timeline.animateElements(effects)).toEqual([]);
+    t.now.replaying = false;
+    expect(await t.timeline.animateElements([])).toEqual([]);
+    expect(t.said()).toEqual([]);
+  });
+
+  test("a picture that is replaced ends its exit, and the page is told that it is no longer shown", async () => {
+    const t = timelineOf();
+    const [box, other] = [t.add("box"), t.add("other")];
+    t.now.watched.add("box");
+    const exit = t.timeline.beginExit([box]);
+    t.composer.flush();
+    expect(t.said()).toEqual(['[showing {"box":1}]']);
+    t.timeline.dropExits((element) => element === other);
+    await answered();
+    expect(t.said()).toEqual([]);
+    t.timeline.dropExits((element) => element === box);
+    await answered();
+    expect(t.said()).toEqual(['[showing {"box":-1}]']);
+    t.composer.enqueue(updateOf(box));
+    t.timeline.endExit(exit);
+    expect(t.said()).toEqual([]);
   });
 
   test("what was waiting to be sent goes first, and the removal goes in a batch of its own", async () => {
