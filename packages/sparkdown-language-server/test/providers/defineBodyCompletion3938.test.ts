@@ -27,6 +27,10 @@ define grid {
   inner { ["then"] { cell = 1 } ["my row"] = 1 }
 }
 
+define gadget {
+  charge = 1
+}
+
 `;
 
 const FIELDS = ["power", "steps", "look", "aim"];
@@ -223,5 +227,89 @@ describe("a body after `override` or `replace` completes as a define's does", ()
     expect(labelsAt("override animation {\n  timing { iterations = @1 }\n}\n")).toEqual(
       expect.arrayContaining(["Infinity", "math.huge"]),
     );
+  });
+});
+
+describe("a field starts only where the value before it is finished (I-4097)", () => {
+  const body = (header: string) => (text: string) => `${header} {\n${text}\n}\n`;
+  const block = (header: string, key: string) => (text: string) => `${header} {\n  ${key} {\n${text}\n  }\n}\n`;
+  const FORMS: [string, (text: string) => string, string, string][] = [
+    ["a style", body("define style.mine"), "width", "wi"],
+    ["a kind's own style", body("define style"), "width", "wi"],
+    ["a block in a style", block("define style.mine", "(@hovered)"), "width", "wi"],
+    ["a table in a style", block("define style.mine", "hovered ="), "width", "wi"],
+    ["a define of a type", body("define spell.mine"), "power", "po"],
+    ["a block in a define", block("define spell.mine", "aim"), "spread", "sp"],
+    ["a table in a define", block("define spell.mine", "aim ="), "spread", "sp"],
+    ["a type declaration", body("define gadget"), "charge", "ch"],
+  ];
+  const offers = (form: (typeof FORMS)[number], before: string) => {
+    const [, write, field, word] = form;
+    return ["", word].map((typed) => labelsAt(write(`${before.replace("KEY", field)}${typed}@1`)).includes(field));
+  };
+
+  test.each(FORMS)("%s offers no field where a value is unfinished", (...form) => {
+    for (const before of [
+      "KEY = 1 +\n",
+      "KEY = 1 +\n\n",
+      "KEY = 1 + -- note\n",
+      "KEY = 1 +\n-- note\n",
+      "KEY = 1 + --[[ a\nb ]]\n",
+      "KEY = 1\n+ ",
+      'KEY = "a" ..\n',
+      "KEY = true and\n",
+      "KEY = 7 %\n",
+      "KEY = 1 >\n",
+      "KEY = not\n",
+      "KEY = -\n",
+      "KEY = (\n",
+      "KEY = math.max(\n",
+      "KEY = math.max(1,\n",
+      "KEY = pick({ a = 1 },\n",
+    ]) {
+      expect(offers(form, before), before).toEqual([false, false]);
+    }
+  });
+
+  test.each(FORMS)("%s offers its fields at the start and after a separator", (...form) => {
+    for (const before of ["", "-- note\n", "KEY = 1,\n", "KEY = 1;\n", "KEY = 1, -- note\n\n", "KEY = 1, ", "KEY = pick(1, 2),\n"]) {
+      expect(offers(form, before), before).toEqual([true, true]);
+    }
+  });
+
+  test.each(FORMS.filter(([name]) => !name.startsWith("a table")))(
+    "%s offers its fields on a new line after a finished value or one not started",
+    (...form) => {
+      for (const before of [
+        "KEY = 1\n",
+        "KEY = 1 -- note\n\n",
+        'KEY = "and"\n',
+        "KEY = -1\n",
+        "KEY = (1)\n",
+        "KEY = pick(1, 2)\n",
+        "KEY = { 1 }\n",
+        "KEY =\n",
+      ]) {
+        expect(offers(form, before), before).toEqual([true, true]);
+      }
+      expect(offers(form, "KEY = 50%\n")[0]).toBe(true);
+    },
+  );
+
+  test.each(FORMS.filter(([name]) => !name.includes(" in a ")))(
+    "%s offers its fields after a declared field whose type ends in >",
+    (...form) => {
+      expect(offers(form, "declare tags: Array<Array<number>>\n")).toEqual([true, true]);
+    },
+  );
+
+  test("a type declaration compiled as written offers no field after an operator, and the names in scope for a word", () => {
+    const written = (typed: string) => {
+      const source = `define gadget {\n  power = 1 +\n    ${typed}@1\n}\n`;
+      return complete(source, { program: compileProject(source.replace("@1", "")), config }).labels;
+    };
+    expect(written("")).not.toContain("power");
+    expect(written("ma")).not.toContain("power");
+    expect(written("ma")).toContain("math");
   });
 });

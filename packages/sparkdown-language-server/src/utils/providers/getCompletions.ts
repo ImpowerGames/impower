@@ -359,19 +359,42 @@ const getDefineContext = (
 
 const DEFINE_VALUE_ASSET_TYPES: ReadonlySet<string> = new Set(ASSET_TYPES);
 
-const FIELD_START_BEFORE = /(?:^|[,;{])\s*$/;
+const FIELD_SEPARATORS: ReadonlySet<string> = new Set(["{", ",", ";"]);
 
-const TABLE_ENTRY_START_AFTER: ReadonlySet<string> = new Set(["{", ",", ";"]);
+const CONTINUES_VALUE: ReadonlySet<string> = new Set([
+  ..."+ - * / // % ^ .. == ~= != <= >= < > # . : -> | &".split(" "),
+  ..."and or not if then else elseif function".split(" "),
+]);
+
+const PERCENTAGE = /^[\d.]+%$/;
+
+const CLOSING_BRACKETS: ReadonlySet<string> = new Set([")", "]", "}"]);
 
 const startsDefineField = (
   { container, entryFrom }: DefineCursor,
-  lineStart: number,
   read: (from: number, to: number) => string,
 ): boolean => {
-  if (container.form !== "table") return FIELD_START_BEFORE.test(read(Math.min(lineStart, entryFrom), entryFrom));
   const before = read(container.open, entryFrom);
-  const last = readLuauTrivia(before, 0, before.length).tokens.at(-1);
-  return !last || TABLE_ENTRY_START_AFTER.has(last.text);
+  const { tokens } = readLuauTrivia(before, 0, before.length);
+  const last = tokens.at(-1);
+  if (!last) return true;
+  const open: string[] = [];
+  let typeArguments = 0;
+  let closesType = false;
+  for (const { text } of tokens) {
+    if (text === "(" || text === "[" || text === "{") open.push(text);
+    else if (CLOSING_BRACKETS.has(text)) open.pop();
+    closesType = text === ">" && typeArguments > 0;
+    if (text === "=") typeArguments = 0;
+    else if (text === "<") typeArguments += 1;
+    else if (closesType) typeArguments -= 1;
+  }
+  const bracket = open.at(-1);
+  if (bracket === "(" || bracket === "[") return false;
+  if (FIELD_SEPARATORS.has(last.text)) return true;
+  if (container.form === "table") return false;
+  const percentage = PERCENTAGE.test(before.slice(tokens.at(-2)?.from ?? last.from, last.to));
+  return before.slice(last.to).includes("\n") && (closesType || percentage || !CONTINUES_VALUE.has(last.text));
 };
 
 const PLAIN_VALUE_NAME = /^(?:[\p{L}_][\p{L}\p{N}_]*)?$/u;
@@ -3369,7 +3392,8 @@ const completionsAt = (
       : braceEntryAt(tree, documentCursorOffset, document.offsetAt({ line: position.line, character: 0 }), read);
     const keying =
       !entryInsideValue(entryBefore) &&
-      !insideElementValue(tree, documentCursorOffset);
+      !insideElementValue(tree, documentCursorOffset) &&
+      (!entryCursor || startsDefineField(entryCursor, read));
     const parenKey = leftStack.some((node) => node.name === "LuauDefine")
       ? /^(\s*)\((?![^()]*\))/.exec(entryBefore)
       : null;
@@ -3518,10 +3542,8 @@ const completionsAt = (
       }
       return buildCompletions();
     }
-    const startsField = !entryCursor || startsDefineField(entryCursor, lineStartOffset, read);
     if (
       keying &&
-      startsField &&
       (!configDefine || bodyCursor) &&
       (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (entryCursor && /^\s*$/.test(entryBefore))) &&
       !stringPartAt(tree, documentCursorOffset)
