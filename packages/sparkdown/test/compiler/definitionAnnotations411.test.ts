@@ -622,6 +622,16 @@ describe("a definition inside a function is checked too (I-411)", () => {
   });
 });
 
+describe("a block comment of any level in a type (I-411)", () => {
+  test.each(["=", "===", "====", "=========="])("--[%s[", (level) => {
+    const note = `--[${level}[ ]] = ]${level}]`;
+    for (const line of [`mood: ${note} "calm" | "sad" = 1`, `mood: "calm" ${note} | "sad" = 1`, `mood: "calm" | "sad" ${note} = 1`]) {
+      const at = line.length + 1;
+      expect(problems(define(line))).toEqual([mismatch(`1:${at}-1:${at + 1}`, '"calm" | "sad"', "number")]);
+    }
+  });
+});
+
 describe("a bracket that a type leaves open (I-411)", () => {
   const AFTER = "define after {\n  name: string = 999\n}\n";
   const unclosed = (at: string, close: string, open: string, where: string, got = "=") =>
