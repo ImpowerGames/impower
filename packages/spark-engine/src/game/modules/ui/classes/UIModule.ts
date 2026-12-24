@@ -85,7 +85,7 @@ import {
   limitsLine,
   showsLine,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { foldLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
+import { bindCallerParams, componentBody, foldLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
 import type {
   Ending as StoryEnding,
 } from "@impower/sparkdown/src/vm";
@@ -4250,7 +4250,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.regions.place(region);
     region.content = this.mountChildren(
       parent,
-      comp.children,
+      componentBody(comp, node),
       scope,
       before,
       region,
@@ -4269,6 +4269,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const arg = node.params?.[i];
       this.bindings.bind(env, params[i]!, arg ? this.props.resolveProp(arg, callerEnv) : undefined);
     }
+    bindCallerParams(node, callerEnv, (name, value) => this.bindings.bind(env, name, value));
   }
 
   protected buildSlotMap(node: ElementNode, callerScope: ReactiveScope): SlotMap {
@@ -10147,17 +10148,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return false;
         }
         if (node.kind === "element") {
-          const names = [node.tag, ...node.classes];
-          if (target.split(" ").every((word) => names.includes(word)) && accept(node)) {
-            return true;
-          }
           const component = ownEntry($._game.program?.sparkle?.components, node.tag);
+          const names = [node.tag, ...node.classes];
+          const inside = component && !calls.includes(component.name) ? componentBody(component, node) : [];
           if (
-            component &&
-            !calls.includes(component.name) &&
-            component.children.some((child) =>
-              this.find(child, target, accept, [...calls, component.name]),
-            )
+            (!component && target.split(" ").every((word) => names.includes(word)) && accept(node)) ||
+            inside.some((child) => this.find(child, target, accept, [...calls, node.tag]))
           ) {
             return true;
           }

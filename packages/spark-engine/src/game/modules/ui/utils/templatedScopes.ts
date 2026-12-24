@@ -1,6 +1,7 @@
 import { ownEntry } from "../../../core/utils/ownEntry";
 import {
   canHide,
+  componentBody,
   controlFlowBodies,
   fillsOf,
   isStream,
@@ -714,7 +715,7 @@ export class TemplatedScopes {
     }
     const env = this.bound({});
     this._reads.bindParams(component, node, from.env, env);
-    return this.drawnFrom(component.children, {
+    return this.drawnFrom(componentBody(component, node), {
       env,
       pass: from.pass,
       base: from.base === undefined || own === undefined ? undefined : callBase(from.base, own, component.name),

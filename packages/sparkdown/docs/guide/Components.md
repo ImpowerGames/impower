@@ -82,7 +82,7 @@ children in the caller's block render there:
 
 ```sparkdown
 component card(title) {
-  box.card {
+  box {
     text.card_title "{title}"
     slot -- caller's children appear here
   }
@@ -104,7 +104,7 @@ named slot with `fill`:
 function sort_bag() end
 
 component card(title) {
-  box.card {
+  box {
     text.card_title "{title}"
     slot -- the default slot
     slot.footer -- a named slot
@@ -126,5 +126,73 @@ layout sheet {
   **`fill <name> { … }`** targets a named slot.
 - Slot content is written in the **caller's** scope, so it reads the caller's
   state — not the component's parameters.
+
+---
+
+## 4.4 Classes, props and events on a use
+
+The element a component's body is made of is its **outer element**: the `box`
+in the `card` above. It always carries the component's name as a class, so
+`style.card` styles every card and the body doesn't repeat the name.
+
+Classes, `#props` and `@events` written where you use a component go to its
+outer element, so you can place, size or restyle one use without adding a
+parameter for it:
+
+```sparkdown
+store opened = 0
+
+component tile(name) {
+  box #padding=8 {
+    text "{name}"
+    slot
+  }
+}
+
+layout sheet {
+  row #child_gap=8 {
+    tile("Map")
+    tile("Bag").wide #padding=16 @click={ opened = opened + 1 } {
+      text "Opened {opened} times"
+    }
+  }
+}
+```
+
+The second tile is a `box` with the classes `tile` and `wide`, a padding of 16
+and a click handler.
+
+- **Classes add up.** The outer element keeps its own, then takes the
+  component's name and the use's.
+- **The use's prop wins** when the use and the body set the same one. The body
+  keeps the props the use leaves out.
+- **Both handlers run** when the use and the body handle the same event: the
+  component's own first, then the use's.
+- Props and events on a use are read in the **caller's** scope, like arguments,
+  and a prop updates when its value changes.
+- Every prop goes the same way, including the ones that decide which lines an
+  element shows, such as `#variant`, `#speaker` and `#clear`.
+
+When the body starts with an `if` or a `match`, the branch that is showing is
+the outer element, and in a `for` each pass is one. When the outer element is
+another component, what the use says goes on to that component's outer element.
+
+A body with **several** elements side by side gives each of them the name and
+the use's classes, but a prop or an event has no single element to go to. It is
+not applied, and the editor warns where it is written. The same happens when the
+body is only a `slot`. Wrap the body in one element to fix either:
+
+```sparkdown
+component labelled_bar(label, value) {
+  column {
+    text "{label}"
+    progress #value={value} #max=100
+  }
+}
+```
+
+Quoted text after a component's name isn't shown, and the editor warns about it.
+Text is an argument like any other, so pass it in parentheses: `tile("Map")`,
+not `tile "Map"`.
 
 Next up: [Interactive Widgets](./Widgets.md) — controls the player can operate.

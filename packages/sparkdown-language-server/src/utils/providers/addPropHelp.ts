@@ -1,7 +1,7 @@
 import { continuedElement, type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { sparkleElementParts } from "@impower/sparkdown/src/compiler/lower";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
-import { notOnCastTemplate, onlyOnStreamTemplate } from "@impower/sparkdown/src/compiler/syntax";
+import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { isStream, notOnCastTemplate, onlyOnStreamTemplate, outerElements } from "@impower/sparkdown/src/compiler/syntax";
 import { ADD_AFTER, TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/syntax";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
@@ -52,12 +52,20 @@ export const enclosingElementNames = (
     return name ? read(name.from, name.to).trim() : "";
   });
 
+const outerIsStream = (name: string | undefined, program: SparkProgram | undefined): boolean => {
+  const components = program?.sparkle?.components ?? {};
+  const component = name !== undefined && Object.hasOwn(components, name) ? components[name] : undefined;
+  const outer = component ? outerElements(component, components) : undefined;
+  return outer?.reach === "one" && outer.elements.some(isStream);
+};
+
 export const addPropPlace = (
   stack: readonly { name: string }[],
   read: (from: number, to: number) => string,
+  program?: SparkProgram,
 ): AddPropPlace => {
   const [own, owner] = enclosingElementNames(stack, read);
-  if (own === "stream") {
+  if (own === "stream" || outerIsStream(own, program)) {
     return "stream";
   }
   if (own !== TEMPLATE_TAG) {

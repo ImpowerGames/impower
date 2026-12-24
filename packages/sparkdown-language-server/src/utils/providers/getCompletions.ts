@@ -2668,7 +2668,7 @@ const completionsAt = (
     }
   }
 
-  const propPlace = addPropPlace(leftStack, read);
+  const propPlace = addPropPlace(leftStack, read, program);
   const propLineBefore = read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset);
   const propLineAfter = document.getLineText(position.line).slice(position.character);
   const attributeTyping = sparkleAttributeTypingAt(tree, propLineBefore, propLineAfter, documentCursorOffset);

@@ -3,6 +3,7 @@ import type { BodyNode, ElementNode } from "../types/sparkleTypes";
 import { addsAfter, droppedEntries, fromWord, templateKinds, templateKindsOf } from "./layoutStreams";
 import { isStream, isTemplated, type TemplateCaller } from "./layoutTree";
 import { controlFlowBodies, walkLayoutTree } from "./layoutTree";
+import { outerElements } from "./outerElements";
 import {
   readStreamProp,
   STREAM_PROP_NAMES,
@@ -171,14 +172,31 @@ export interface TemplateRoot {
   children?: readonly BodyNode[];
 }
 
-const checkedPropProblems = (node: ElementNode): { key: string; message: string }[] => {
-  const problems = STREAM_PROP_NAMES.flatMap((key) => {
-    if (!isStream(node)) {
+interface PropProblem {
+  key: string;
+  message: string;
+}
+
+const streamPropProblems = (node: ElementNode, onStream: boolean): PropProblem[] =>
+  STREAM_PROP_NAMES.flatMap((key) => {
+    if (!onStream) {
       return streamPropOf(node, key) ? [{ key, message: onlyOnStream(key) }] : [];
     }
     const written = writtenStreamProp(node, key);
     return written === undefined || readStreamProp(key, written).valid ? [] : [{ key, message: STREAM_PROP_VALUES[key] }];
   });
+
+const placedStreamPropProblems = (node: ElementNode, components: TemplateProject["components"]): PropProblem[] => {
+  if (isStream(node)) {
+    return [];
+  }
+  const component = Object.hasOwn(components, node.tag) ? components[node.tag] : undefined;
+  const outer = component ? outerElements(component, components) : undefined;
+  return !outer || outer.reach === "one" ? streamPropProblems(node, outer?.elements.some(isStream) ?? false) : [];
+};
+
+const checkedPropProblems = (node: ElementNode): PropProblem[] => {
+  const problems = isStream(node) ? streamPropProblems(node, true) : [];
   const clear = Object.hasOwn(node.props ?? {}, "clear") ? node.props["clear"] : undefined;
   return clear?.kind === "literal" && typeof clear.value !== "boolean"
     ? [...problems, { key: "clear", message: CLEAR_VALUE }]
@@ -195,12 +213,12 @@ export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProj
     }
   };
   const checkedProps = (node: ElementNode) =>
-    checkedPropProblems(node).forEach(({ key, message }) => propWarning(node, key, message));
+    (project ? placedStreamPropProblems(node, components) : checkedPropProblems(node)).forEach(({ key, message }) =>
+      propWarning(node, key, message),
+    );
   const takesLine = (taken: ReadonlySet<string>) => [...taken].some((name) => project!.takesKind(name));
   const template = (node: ElementNode, owner: string) => {
-    if (!project) {
-      checkedProps(node);
-    }
+    checkedProps(node);
     if (owner === "stream" && project) {
       const taken = templateKindsOf(node, components);
       const takesThroughCallers = () => {
@@ -231,8 +249,8 @@ export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProj
     list(node.children, true);
   };
   const element = (node: ElementNode, inside: boolean) => {
+    checkedProps(node);
     if (!project) {
-      checkedProps(node);
       for (const key of STREAM_TEMPLATE_PROPS) {
         propWarning(node, key, onlyOnStreamTemplate(key));
       }

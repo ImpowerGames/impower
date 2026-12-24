@@ -5,6 +5,7 @@ import {
   isTemplated,
   limitsLine,
   clearMarkOf,
+  componentBody,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { BodyNode, ComponentNode, ScreenNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { getAllProperties } from "../../../core/utils/getAllProperties";
@@ -285,7 +286,7 @@ export class LayoutCatalog {
         if (comp) {
           if (!calls.includes(comp.name)) {
             this.collectMarks(
-              comp.children,
+              componentBody(comp, node),
               callBase(base, here, comp.name),
               "",
               [...calls, comp.name],
@@ -349,7 +350,7 @@ export class LayoutCatalog {
           ? fills
           : [
               ...this.elementPlaces(
-                comp.children,
+                componentBody(comp, node),
                 base === undefined ? undefined : callBase(base, here, comp.name),
                 "",
                 [...calls, comp.name],

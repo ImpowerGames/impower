@@ -1,0 +1,215 @@
+import type {
+  Binding,
+  BodyNode,
+  ComponentNode,
+  ElementNode,
+  EventBinding,
+  ForNode,
+  IfNode,
+  MatchNode,
+  PropValue,
+} from "../types/sparkleTypes";
+
+type Components = Readonly<Record<string, ComponentNode | undefined>>;
+
+const CALLER_PREFIX = "^";
+
+const EVENT_PARAM = "event";
+
+const callerName = (name: string): string => `${CALLER_PREFIX}${name}`;
+
+export const writtenParam = (name: string): string => name.replace(/^\^+/, "");
+
+const fromCaller = (binding: Binding, own?: string): Binding =>
+  binding.params?.length
+    ? { ...binding, params: binding.params.map((name) => (name === own ? name : callerName(name))) }
+    : binding;
+
+const propFromCaller = (prop: PropValue): PropValue => {
+  switch (prop.kind) {
+    case "literal":
+      return prop;
+    case "binding":
+      return { kind: "binding", binding: fromCaller(prop.binding) };
+    case "content":
+      return {
+        kind: "content",
+        content: prop.content.map((part) =>
+          part.kind === "binding" ? { kind: "binding", binding: fromCaller(part.binding) } : part,
+        ),
+      };
+  }
+};
+
+const eventFromCaller = (event: EventBinding): EventBinding =>
+  event.handler.kind === "ref"
+    ? event
+    : { ...event, handler: { ...event.handler, binding: fromCaller(event.handler.binding, EVENT_PARAM) } };
+
+const paramsOf = (prop: PropValue): readonly string[] => {
+  switch (prop.kind) {
+    case "literal":
+      return [];
+    case "binding":
+      return prop.binding.params ?? [];
+    case "content":
+      return prop.content.flatMap((part) => (part.kind === "binding" ? (part.binding.params ?? []) : []));
+  }
+};
+
+const eventParamsOf = ({ handler }: EventBinding): readonly string[] =>
+  handler.kind === "ref" ? [] : (handler.binding.params ?? []).filter((name) => name !== EVENT_PARAM);
+
+const callerParams = new WeakMap<ElementNode, readonly string[]>();
+
+const callerParamsOf = (use: ElementNode): readonly string[] => {
+  let params = callerParams.get(use);
+  if (!params) {
+    params = [...new Set([...Object.values(use.props).flatMap(paramsOf), ...use.events.flatMap(eventParamsOf)])];
+    callerParams.set(use, params);
+  }
+  return params;
+};
+
+export function bindCallerParams(
+  use: ElementNode,
+  caller: Readonly<Record<string, unknown>>,
+  bind: (name: string, value: unknown) => void,
+): void {
+  for (const name of callerParamsOf(use)) {
+    if (Object.hasOwn(caller, name)) {
+      bind(callerName(name), caller[name]);
+    }
+  }
+}
+
+export function controlFlowBodies(node: IfNode | MatchNode | ForNode): (readonly BodyNode[] | undefined)[] {
+  switch (node.kind) {
+    case "if":
+      return [...node.branches.map((b) => b.children), node.else];
+    case "match":
+      return [...node.cases.map((c) => c.children), node.else];
+    case "for":
+      return [node.children, node.else];
+  }
+}
+
+const outerNodes = (nodes: readonly BodyNode[] | undefined): ElementNode[] =>
+  (nodes ?? []).flatMap((node) => {
+    switch (node.kind) {
+      case "element":
+        return [node];
+      case "if":
+      case "match":
+      case "for":
+        return controlFlowBodies(node).flatMap(outerNodes);
+      default:
+        return [];
+    }
+  });
+
+const shownAtOnce = (nodes: readonly BodyNode[] | undefined): number =>
+  (nodes ?? []).reduce((count, node) => {
+    switch (node.kind) {
+      case "element":
+        return count + 1;
+      case "if":
+      case "match":
+      case "for":
+        return count + Math.max(...controlFlowBodies(node).map(shownAtOnce));
+      default:
+        return count;
+    }
+  }, 0);
+
+function dressed(nodes: readonly BodyNode[], dress: (node: ElementNode) => ElementNode): BodyNode[] {
+  const inside = (children: readonly BodyNode[]) => dressed(children, dress);
+  return nodes.map((node) => {
+    switch (node.kind) {
+      case "element":
+        return dress(node);
+      case "if":
+        return {
+          ...node,
+          branches: node.branches.map((branch) => ({ ...branch, children: inside(branch.children) })),
+          ...(node.else ? { else: inside(node.else) } : {}),
+        };
+      case "match":
+        return {
+          ...node,
+          cases: node.cases.map((entry) => ({ ...entry, children: inside(entry.children) })),
+          ...(node.else ? { else: inside(node.else) } : {}),
+        };
+      case "for":
+        return { ...node, children: inside(node.children), ...(node.else ? { else: inside(node.else) } : {}) };
+      default:
+        return node;
+    }
+  });
+}
+
+const propsWith = (own: ElementNode["props"], use: ElementNode["props"]): ElementNode["props"] =>
+  Object.fromEntries([
+    ...Object.entries(own).filter(([name]) => !Object.hasOwn(use, name)),
+    ...Object.entries(use).map(([name, prop]) => [name, propFromCaller(prop)] as const),
+  ]);
+
+function dressedBody(component: ComponentNode, use?: ElementNode): BodyNode[] {
+  const applies = use !== undefined && shownAtOnce(component.children) === 1;
+  const events = applies ? use.events.map(eventFromCaller) : [];
+  return dressed(component.children, (node) => ({
+    ...node,
+    classes: [...new Set([...node.classes, component.name, ...(use?.classes ?? [])])],
+    props: applies ? propsWith(node.props, use.props) : node.props,
+    events: [...node.events, ...events],
+  }));
+}
+
+const namedBodies = new WeakMap<ComponentNode, BodyNode[]>();
+
+const usedBodies = new WeakMap<ElementNode, WeakMap<ComponentNode, BodyNode[]>>();
+
+const writesNothing = (use: ElementNode): boolean =>
+  use.classes.length === 0 && use.events.length === 0 && Object.keys(use.props).length === 0;
+
+export function componentBody(component: ComponentNode, use?: ElementNode): BodyNode[] {
+  const plain = !use || writesNothing(use);
+  let bodies = namedBodies;
+  if (!plain) {
+    bodies = usedBodies.get(use) ?? new WeakMap();
+    usedBodies.set(use, bodies);
+  }
+  let body = bodies.get(component);
+  if (!body) {
+    body = dressedBody(component, plain ? undefined : use);
+    bodies.set(component, body);
+  }
+  return body;
+}
+
+export type OuterReach = "one" | "several" | "none";
+
+export interface OuterElements {
+  reach: OuterReach;
+  elements: readonly ElementNode[];
+}
+
+export function outerElements(
+  component: ComponentNode,
+  components: Components,
+  within: readonly string[] = [component.name],
+): OuterElements {
+  const elements: ElementNode[] = [];
+  let several = shownAtOnce(component.children) > 1;
+  for (const node of outerNodes(component.children)) {
+    const inner = Object.hasOwn(components, node.tag) ? components[node.tag] : undefined;
+    if (!inner) {
+      elements.push(node);
+    } else if (!within.includes(node.tag)) {
+      const found = outerElements(inner, components, [...within, node.tag]);
+      several ||= found.reach === "several";
+      elements.push(...found.elements);
+    }
+  }
+  return { reach: elements.length === 0 ? "none" : several ? "several" : "one", elements };
+}
