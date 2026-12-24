@@ -83,6 +83,7 @@ describe("a field's value offers its options (I-579)", () => {
     ["nothing typed", "look = @1", "look = character.hero"],
     ["no space after =", "look =@1", "look = character.hero"],
     ["a partly typed name", "look = he@1", "look = character.hero"],
+    ["its type and a dot typed", "look = character.@1", "look = character.hero"],
   ])("a reference field offers the definitions of its type with %s", (_place, line, written) => {
     const source = `define spell.mine {\n  ${line}\n}\n`;
     expect(inserted(source, "hero")).toBe(`define spell.mine {\n  ${written}\n}\n`);
@@ -94,7 +95,7 @@ describe("a field's value offers its options (I-579)", () => {
     }
   });
 
-  test.each(["look = character.@1", "power = 1@1", "look = pick(@1)", 'look = "@1"'])(
+  test.each(["power = 1@1", "look = pick(@1)", 'look = "@1"'])(
     "offers no reference at %s",
     (line) => {
       expect(labelsAt(`define spell.mine {\n  ${line}\n}\n`)).not.toContain("hero");
