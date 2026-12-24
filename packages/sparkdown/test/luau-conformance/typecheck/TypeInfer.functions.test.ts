@@ -1961,6 +1961,8 @@ end
       { errors: 2 },
       { error: 0, code: "CannotInferBinaryOperation" },
       { error: 1, code: "ExplicitFunctionAnnotationRecommended", fields: { recommendedReturn: "number" } },
+      { diagnosticType: [1, "recommendedArgs:0"], equals: "number" },
+      { diagnosticType: [1, "recommendedArgs:1"], equals: "number" },
     ],
   },
   {
