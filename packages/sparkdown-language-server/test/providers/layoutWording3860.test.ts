@@ -107,7 +107,7 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
   it.each([
     ["open", "Shows the layout on screen"],
     ["close", "Takes the layout off screen"],
-    ["navigate", "Switches the screen to the layout after `to`, closing the other layouts open in that screen."],
+    ["open", "shows `settings` inside `menu`, closing the other layouts open there."],
     ["clear", "Removes every entry from the layout's streams"],
   ])("completion describes `%s` by what it does to a layout", (verb, prose) => {
     const items = completed(STORY.replace("[[open settings]]", "[[@0]]"));

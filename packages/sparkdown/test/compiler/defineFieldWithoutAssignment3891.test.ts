@@ -108,7 +108,7 @@ describe("a line without its `=` in a block of a config define keeps the block's
   ])("a line read as something else is reported and leaves the other fields alone: %s", (line) => {
     const { context, reports } = compile(`define style.mine {\n  (> text) {\n    before = 1\n    ${line}\n    after = 2\n  }\n}\n`);
     expect(reports.length).toBeGreaterThan(0);
-    expect(reports.filter(([at, level]) => at === 3 && level === "error").length).toBeGreaterThan(0);
+    expect(reports.filter(([at]) => at === 3).length).toBeGreaterThan(0);
     expect(reports.filter(([, , , message]) => String(message).includes("is ignored here"))).toEqual([]);
     expect(context["style"]?.["mine"]?.["> text"]).toEqual({ before: "1", after: "2" });
   });

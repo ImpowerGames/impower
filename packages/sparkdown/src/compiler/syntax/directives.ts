@@ -52,7 +52,7 @@ export interface DirectiveReading {
   control?: DirectiveWord;
   target?: DirectiveWord;
   names: DirectiveWord[];
-  destination?: DirectiveWord;
+  path?: DirectiveWord[];
   clauses: DirectiveClause[];
   values: DirectiveClauseValues;
 }
@@ -166,6 +166,19 @@ function splitNames(word: DirectiveWord): DirectiveWord[] {
   return names;
 }
 
+const PATH_WORD = "to";
+
+function pathSteps(control: DirectiveWord | undefined, words: readonly DirectiveWord[]): DirectiveWord[] {
+  const steps: DirectiveWord[] = [];
+  if (control?.text !== LayoutVerb.open) return steps;
+  for (let i = 0; words[i]?.text === PATH_WORD; i += 2) {
+    const step = words[i + 1];
+    if (!step || directiveValueKind(step.text) !== "name") break;
+    steps.push(step);
+  }
+  return steps;
+}
+
 export function readDirective(
   bracket: DirectiveBracket,
   content: string,
@@ -173,33 +186,18 @@ export function readDirective(
 ): DirectiveReading {
   const words = directiveWords(content);
   const reading: DirectiveReading = { bracket, kind, words, names: [], clauses: [], values: {} };
-  if (kind === "layout" && words[0]?.text === LayoutVerb.navigate) {
-    reading.control = words[0];
-    let i = 1;
-    const screen = words[i];
-    if (screen && !DIRECTIVE_CLAUSE_WORDS.includes(screen.text)) {
-      reading.target = screen;
-      i += 1;
-    }
-    if (words[i]?.text === "to") {
-      i += 1;
-      const destination = words[i];
-      if (destination) {
-        reading.destination = destination;
-        i += 1;
-      }
-    }
-    reading.clauses = parseDirectiveClauses(words.slice(i));
-    reading.values = directiveClauseValues(reading.clauses);
-    return reading;
-  }
   let rest = words;
   if (words[0] && isDirectiveControl(kind, words[0].text)) {
     reading.control = words[0];
     if (words[1]) reading.target = words[1];
     rest = words.slice(2);
+    const path = pathSteps(reading.control, rest);
+    if (path.length > 0) {
+      reading.path = path;
+      rest = rest.slice(path.length * 2);
+    }
   }
-  const clauseAt = rest.findIndex((word) => DIRECTIVE_CLAUSE_WORDS.includes(word.text));
+  const clauseAt = reading.path ? 0 : rest.findIndex((word) => DIRECTIVE_CLAUSE_WORDS.includes(word.text));
   const nameWords = clauseAt >= 0 ? rest.slice(0, clauseAt) : rest;
   reading.names = nameWords.flatMap(splitNames);
   reading.clauses = parseDirectiveClauses(clauseAt >= 0 ? rest.slice(clauseAt) : []);
@@ -267,23 +265,9 @@ export function readDirectiveNode(
   const clauseWords = found
     .filter((entry) => entry.kind === "AssetCommandClauseKeyword" || entry.kind === "AssetCommandClauseValue")
     .map((entry) => entry.word);
-  const navigates = kind === "layout" && control?.text === LayoutVerb.navigate;
-  const controlAt = found.findIndex((entry) => entry.kind === "AssetCommandControl");
-  const toAt = found[controlAt + 1]?.kind === "AssetCommandTarget" ? controlAt + 2 : controlAt + 1;
-  const destinationAt =
-    navigates &&
-    found[toAt]?.kind === "AssetCommandClauseKeyword" &&
-    found[toAt]!.word.text === "to" &&
-    found[toAt + 1]?.kind === "AssetCommandClauseValue"
-      ? toAt
-      : -1;
-  if (destinationAt >= 0) {
-    reading.destination = found[destinationAt + 1]!.word;
-    const skipped = new Set([found[destinationAt]!.word, reading.destination]);
-    reading.clauses = parseDirectiveClauses(clauseWords.filter((word) => !skipped.has(word)));
-  } else {
-    reading.clauses = parseDirectiveClauses(clauseWords);
-  }
+  const path = target && reading.names.length === 0 ? pathSteps(control, clauseWords) : [];
+  if (path.length > 0) reading.path = path;
+  reading.clauses = parseDirectiveClauses(clauseWords.slice(path.length * 2));
   reading.values = directiveClauseValues(reading.clauses);
   return reading;
 }
@@ -447,7 +431,7 @@ export function readSourceDirective(
     ...(reading.control ? { control: shift(reading.control) } : {}),
     ...(reading.target ? { target: shift(reading.target) } : {}),
     names: reading.names.map(shift),
-    ...(reading.destination ? { destination: shift(reading.destination) } : {}),
+    ...(reading.path ? { path: reading.path.map(shift) } : {}),
     clauses: reading.clauses.map((clause) => ({
       word: shift(clause.word),
       takesValue: clause.takesValue,

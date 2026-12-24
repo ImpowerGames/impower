@@ -1,5 +1,4 @@
 import type { Range } from "@codemirror/state";
-import { LayoutVerb } from "../../../../../language/sparkdown.layout-verbs";
 import {
   DIRECTIVE_KINDS_WITH_SEVERAL_WITHS,
   directiveOwners,
@@ -9,7 +8,7 @@ import {
   type DirectiveWord,
   type SourceDirective,
 } from "../../../syntax/directives";
-import { layoutDirectiveTargetTypes } from "../../../syntax/styleSyntax";
+import { LAYOUT_DIRECTIVE_TARGET_TYPES } from "../../../syntax/styleSyntax";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
 import type { Reference } from "../ReferenceAnnotator";
 
@@ -73,13 +72,9 @@ function targetDirectiveReferences(directive: SourceDirective): RefRange[] {
   const references: RefRange[] = [];
   const { kind, target } = directive;
   const control = directive.control?.text;
-  if (kind === "layout" && control === LayoutVerb.navigate) {
-    if (target) references.push(shownReference(target, [...layoutDirectiveTargetTypes(control)], "screen"));
-    if (directive.destination && directiveValueKind(directive.destination.text) === "name") {
-      references.push(shownReference(directive.destination, ["layout"], "layout"));
-    }
-  } else if (kind === "layout") {
-    if (target) references.push(shownReference(target, [...layoutDirectiveTargetTypes(control ?? "")], "layout"));
+  if (kind === "layout") {
+    if (target) references.push(shownReference(target, [...LAYOUT_DIRECTIVE_TARGET_TYPES], "layout"));
+    for (const step of directive.path ?? []) references.push(shownReference(step, ["layout"], "layout"));
   } else if (kind === "load") {
     if (target) references.push(loadTargetReference(target.text, target));
   } else if (kind === "cutscene") {
@@ -96,7 +91,7 @@ function targetDirectiveReferences(directive: SourceDirective): RefRange[] {
 }
 
 function imageNameReferences(directive: SourceDirective): RefRange[] {
-  if (directive.kind === "cutscene") return [];
+  if (directive.kind === "cutscene" || directive.kind === "layout") return [];
   const references: RefRange[] = [];
   for (const name of directive.names) {
     const pictures = pictureNamesOf(name.text);

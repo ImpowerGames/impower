@@ -1,4 +1,4 @@
-import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import type { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { SparkProgram, TextEffect } from "@impower/sparkdown/src/compiler/types";
 import {
   type CharacterNames,
@@ -18,10 +18,7 @@ import {
 } from "@impower/sparkdown/src/display/storyParts";
 import type { GameContext } from "../../../core/types/GameContext";
 import type { ImageInstruction } from "../../../core/types/Instruction";
-import {
-  presenceLooks,
-  type PresenceLooks,
-} from "../../../core/utils/presenceStyleBlocks";
+import { presenceLooks } from "../../../core/utils/presenceStyleBlocks";
 import { getSynthEnvelopeDuration } from "../../audio/utils/getSynthEnvelopeDuration";
 import {
   pictureLineEnd,
@@ -29,6 +26,7 @@ import {
   withTiming,
   type AnimationContext,
 } from "../../ui/utils/lineAnimations";
+import { openedName } from "../../ui/utils/openPath";
 import { Matcher } from "../classes/helpers/Matcher";
 import type { Chunk } from "../types/Chunk";
 import type { InstructionOptions } from "../types/InstructionOptions";
@@ -266,29 +264,17 @@ export class InterpreterContextView {
     const sparkle = this.sparkle;
     const styles = (this.context as unknown as AnimationContext | undefined)
       ?.style;
-    const navigates = chunk.control === LayoutVerb.navigate;
-    const names = (direction: "enter" | "exit") =>
-      navigates
-        ? direction === "exit"
-          ? [chunk.target ?? ""]
-          : (chunk.assets ?? [])
-        : [chunk.target ?? ""];
+    const opened = {
+      control: (chunk.control ?? "") as LayoutVerb,
+      name: chunk.target ?? "",
+      ...(chunk.to ? { to: chunk.to } : {}),
+    };
     return screenLineEnd(
       this.context as unknown as AnimationContext,
-      chunk.control ?? "",
+      opened,
       clauses,
       (direction) =>
-        names(direction).reduce<PresenceLooks>(
-          (looks, layout) => {
-            const own = presenceLooks(sparkle, styles, { layout });
-            return {
-              show: looks.show || own.show,
-              hide: looks.hide || own.hide,
-              layout: looks.layout || own.layout,
-            };
-          },
-          { show: false, hide: false, layout: false },
-        ),
+        presenceLooks(sparkle, styles, { layout: direction === "enter" ? openedName(opened) : opened.name }),
     );
   }
 

@@ -40,7 +40,7 @@ describe("a transition after `with` is an error on its name (I-2887)", () => {
     ["an `animate` that names a picture", "[[animate backdrop dusk with screenflash]]", "screenflash"],
     ["open", "[[open inventory with fade]]", "fade"],
     ["close", "[[close inventory with fade]]", "fade"],
-    ["navigate", "[[navigate main to inventory with fade]]", "fade"],
+    ["open … to …", "[[open main to inventory with fade]]", "fade"],
   ])("on %s: `%s`", (_label, line, name) => {
     expect(issuesOn(line)).toEqual([`error ${name}: \`${name}\` is a transition: write \`using ${name}\``]);
   });
@@ -52,7 +52,7 @@ describe("a transition after `with` is an error on its name (I-2887)", () => {
     "[[animate backdrop with shake]]",
     "[[open inventory with shake]]",
     "[[close inventory with shake]]",
-    "[[navigate main to inventory with shake]]",
+    "[[open main to inventory with shake]]",
     "[[show portrait hero using fade over 2s with shake]]",
   ])("an animation after `with` has no issue: `%s`", (line) => {
     expect(issuesOn(line)).toEqual([]);
