@@ -20,7 +20,17 @@ const POINTER_LINE = /<!-- orchestrate-issues checkpoint seq=(\d+) commit=([0-9a
 export function git(cwd, args, { input, env = {} } = {}) {
   const base = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith("GIT_")));
   try { return execFileSync("git", args, { cwd, env: { ...base, ...env }, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"], ...(input !== undefined && { input }) }).trim(); }
-  catch (error) { error.message = `git ${args.join(" ")} failed: ${(error.stderr || error.message || "").toString().trim()}`; throw error; }
+  catch (error) {
+    const command = args.join(" "), detail = error.stderr?.toString().trim() || (error.code ? error.message : `exit code ${error.status}`);
+    error.message = `git ${command.length > 200 ? `${args.find((arg) => !arg.startsWith("-"))} (${args.length} arguments)` : command} failed: ${detail}`;
+    throw error;
+  }
+}
+
+const REASON_LENGTH = 400;
+export function briefReason(text) {
+  const line = String(text).replace(/\s+/g, " ").trim();
+  return line.length <= REASON_LENGTH ? line : `${line.slice(0, 240)} ... ${line.slice(245 - REASON_LENGTH)}`;
 }
 
 export function remoteHeads(checkout, remote, pattern) {
@@ -126,8 +136,9 @@ export function snapshotCredentials(worktree, head, commits, remote, { live = fa
     catch (error) { if (live) throw error; return git(worktree, ["for-each-ref", "--format=%(objectname)", `refs/remotes/${name}/`]).split(/\r?\n/).filter(Boolean); }
   };
   const tips = [...new Set([remote, codeRemote])].flatMap(tipsOf);
-  const published = tips.filter((sha) => spawnOk(worktree, ["cat-file", "-e", `${sha}^{commit}`]));
-  const unpushed = git(worktree, ["rev-list", head, ...(published.length ? ["--not", ...published] : [])]).split(/\r?\n/).filter(Boolean);
+  const here = tips.length ? git(worktree, ["cat-file", "--batch-check"], { input: tips.map((sha) => `${sha}^{commit}\n`).join("") }).split(/\r?\n/) : [];
+  const published = here.map((line) => /^([0-9a-f]+) commit \d+$/.exec(line)?.[1]).filter(Boolean);
+  const unpushed = git(worktree, ["rev-list", "--stdin"], { input: [head, ...published.map((sha) => `^${sha}`)].map((line) => `${line}\n`).join("") }).split(/\r?\n/).filter(Boolean);
   const blobs = new Map();
   const collect = (args) => { for (const line of git(worktree, ["diff-tree", "-r", "--no-renames", "--no-commit-id", "--root", "-z", ...args]).split("\0").reduce((out, part, i, all) => (part.startsWith(":") ? [...out, `${part}\t${all[i + 1]}`] : out), [])) { const [meta, file] = line.split("\t"); const [, mode, , sha] = meta.split(" "); if (!/^0+$/.test(sha) && mode !== "160000") blobs.set(sha, file); } };
   for (const c of commits) collect([head, c]);
@@ -732,7 +743,7 @@ export function prepareHandoff(file, { coordinator, expectRevision, step, observ
     const held = t.owner ?? t.pending ?? releasedAtHandoff(current, t, host);
     if (!held?.worktree || (t.owner?.handle?.host ?? t.pending?.host ?? host) !== host || !fs.existsSync(held.worktree)) continue;
     try { snapshots[n] = snapshotWorktree(held.worktree, { ticket: Number(n), branch: held.branch, ...(current.checkpoints ? remotesOf(current) : { remote: DEFAULT_REMOTE }), host }); }
-    catch (error) { refused.push({ ticket: Number(n), reason: error.message }); }
+    catch (error) { refused.push({ ticket: Number(n), reason: briefReason(error.message) }); }
   }
   const released = [];
   const { record } = updateRecord(file, { expectRevision, coordinator }, (r) => {
@@ -755,7 +766,8 @@ export function prepareHandoff(file, { coordinator, expectRevision, step, observ
     r.log.push({ time: r.handoff.published, event: "handoff-publish", snapshots: Object.keys(snapshots).length, released, uncertain: uncertain.length });
   });
   const checkpoint = savedOrReported(() => publish(file, { coordinator, kind: "handoff", transition: "the planned handoff", snapshots, host, github }));
-  return { revision: record.revision, checkpoint, snapshots, released, uncertain: record.handoff.uncertain };
+  const notSnapshotted = [...refused, ...Object.entries(checkpoint.refusedSnapshots ?? {}).filter(([n]) => !snapshots[n]?.clean && !refused.some((x) => x.ticket === Number(n))).map(([n, findings]) => ({ ticket: Number(n), reason: briefReason(`the checkpoint left out its snapshot, which would publish credentials: ${findings.join("; ")}`) }))];
+  return { ...(notSnapshotted.length && { notSnapshotted }), revision: record.revision, checkpoint, snapshots, released, uncertain: record.handoff.uncertain };
 }
 
 export function retrieve({ repository, tickets = repository, issue, checkout, remote = DEFAULT_REMOTE, ticket, worktree }) {
@@ -937,6 +949,11 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
   try {
     const output = main(process.argv.slice(2));
     console.log(JSON.stringify(output, null, 2));
+    if (output?.notSnapshotted) {
+      console.error("The handoff is incomplete. Any unfinished files of these tickets exist only on this host:");
+      for (const x of output.notSnapshotted) console.error(`  #${x.ticket}: ${x.reason}`);
+      process.exitCode = 4;
+    }
     if (output?.checkpoint && output.checkpoint.saved === false) { console.error(`The record changed locally, but its checkpoint was not saved: ${output.checkpoint.reason}`); process.exitCode = 3; }
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
