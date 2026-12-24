@@ -3,9 +3,9 @@ import { findChildByName } from "../../syntax/cstTraversal";
 import { nodeAt } from "../../syntax/cstTraversal";
 import { unclosedIslandEnd } from "../../syntax/storyBlocks";
 import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
-import { isListCommaName } from "../../syntax/ruleNames";
-import { COMMENT, NEUTRAL, inLuauFunction, luauReadingReportsAllAt, SPARKDOWN_EXPRESSIONS, SPARKDOWN_ONLY, storyStoreOf } from "./LuauUnitNodes";
+import { inLuauFunction, luauReadingReportsAllAt, SPARKDOWN_EXPRESSIONS, SPARKDOWN_ONLY, storyStoreOf } from "./LuauUnitNodes";
 import { LuauDocumentCache } from "./luauDocumentCache";
+import { storyRunOnStart } from "./luauStatementError";
 import { luauPositionOffset, readLuauBlock, readLuauStatementCandidate, type LuauSyntaxError } from "./readLuauAst";
 import { syntaxErrorEnd } from "./syntaxErrorRange";
 
@@ -86,22 +86,6 @@ function storeErrors(store: SyntaxNodeLike, documentText: string, read: ReadText
     return from >= store.from && owner?.from === store.from && owner.to === store.to;
   });
   return { ...reading, errors };
-}
-
-function holdsAdjacentValues(declaration: SyntaxNodeLike): boolean {
-  let afterValue = false;
-  for (let child = findChildByName(declaration, `${declaration.name}_content`)?.firstChild ?? null; child; child = child.nextSibling) {
-    if (NEUTRAL.test(child.name) || COMMENT.test(child.name)) continue;
-    const separates = isListCommaName(child.name);
-    if (afterValue && !separates) return true;
-    afterValue = !separates;
-  }
-  return false;
-}
-
-export function storyRunOnStart(declaration: SyntaxNodeLike, documentText: string, cache?: LuauDocumentCache): number | undefined {
-  if (declaration.name !== "LuauSparkdownVariableDefinition" || !holdsAdjacentValues(declaration)) return undefined;
-  return readLuauBlock([declaration], documentText, false, {}, cache).statements[1]?.from;
 }
 
 function storyLocalRunOnErrors(local: SyntaxNodeLike, documentText: string, cache: LuauDocumentCache): DeclarationReading {

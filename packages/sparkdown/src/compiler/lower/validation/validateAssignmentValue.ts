@@ -45,7 +45,7 @@ import {
   nextLuauToken,
   readLuauExpressionAfter,
 } from "../../typecheck/bridge/readLuauAst";
-import { storyRunOnStart } from "../../typecheck/bridge/storeReading";
+import { storyRunOnStart } from "../../typecheck/bridge/luauStatementError";
 import type { LowerContext } from "../context";
 import { commaBeforeStatement, typeOperatorLineValue } from "../luau/lineContinuation";
 import { offsetAt, readExpressionAst } from "../luau/luauAst";
