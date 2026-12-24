@@ -98,7 +98,9 @@ describe("the index from id to element", () => {
   test("answers for the new root only, though the old root's elements share its ids and are removed later", () => {
     const { tree, root, add } = treeOf();
     const old = add(root, "box");
+    tree.searchForAll(root, "box");
     tree.root = undefined;
+    expect((tree as any)._searches.size).toBe(0);
     expect(tree.findElementById("e")).toBeUndefined();
     expect(tree.findElementById(old.id)).toBeUndefined();
     const next = tree.create(null, "e", "div", "");

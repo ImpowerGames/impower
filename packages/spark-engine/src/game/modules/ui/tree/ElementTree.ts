@@ -78,6 +78,7 @@ export class ElementTree {
     }
     this._root = root;
     this._byId.clear();
+    this._searches.clear();
     if (root) {
       this.index(root);
     }
