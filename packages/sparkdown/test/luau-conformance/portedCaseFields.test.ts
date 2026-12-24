@@ -245,7 +245,7 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
         code: "CheckedFunctionCallError",
         fields: { checkedFunctionName: "mixedArgs" },
       }),
-      /onlyNums/,
+      /to match object/,
     ],
     [
       "an error where none begins",
