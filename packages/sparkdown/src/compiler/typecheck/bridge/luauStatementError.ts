@@ -73,6 +73,25 @@ function ownedPastNodeEnd(
   return owner !== undefined && owner.from > scan.from && owner.from >= scan.nodeEnd;
 }
 
+export function luauStatementErrorsWithin(
+  node: SyntaxNode,
+  limit: number,
+  read: (from: number, to: number) => string,
+  document?: () => string,
+  cache = new LuauDocumentCache(),
+): { errors: LuauStatementError[]; to: number; holdsStatement: boolean } {
+  const documentText = resolveDocumentText(node, read, document);
+  const own = readLuauStatementCandidate(node, documentText, node.from, limit, {}, cache);
+  const after = nextLuauToken(limit, documentText, documentText.length, cache);
+  const errors = own.errors.map((error) => {
+    const found = locate(error, documentText, cache);
+    if (!after || !GOT_EOF.test(found.message)) return found;
+    const message = found.message.replace(GOT_EOF, () => `got '${after.text}'`);
+    return { message, from: after.from, to: after.from + after.text.length };
+  });
+  return { errors, to: limit, holdsStatement: own.root.body.length > 0 };
+}
+
 export function luauStatementErrors(
   node: SyntaxNode,
   from: number,
@@ -126,6 +145,9 @@ function defineBodyCloseFrom(node: SyntaxNode): number {
   }
   return Infinity;
 }
+
+// value-level: a reading error's message, naming the token it found
+const GOT_EOF = /got <eof>$/;
 
 const BLOCK_KEYWORD_PAST_END = /^Expected <eof>, got '(?:end|else|elseif|until)'$/;
 

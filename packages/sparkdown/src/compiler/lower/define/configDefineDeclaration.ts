@@ -109,7 +109,7 @@ export function lowerStructDeclaration({
   }
 
   const declared = type === "style" ? onlyVariables(body) : body;
-  const table = new ObjectExpression(
+  const table = ObjectExpression.ofProperties(
     Object.entries(declared).map(
       ([k, v]) => new ObjectExpressionEntry(k, contextValueToExpression(v)),
     ),

@@ -1,3 +1,4 @@
+import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import {
   BOOLEAN_ATTRIBUTES,
   ENGINE_PROPS,
@@ -222,7 +223,7 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
 
   protected createNodeElement(parent: Element, node: ElementNode, scope: Scope, before: Element | null): Element {
     const name = [node.tag, ...node.classes].join(" ");
-    const widget = INPUT_WIDGETS[node.tag];
+    const widget = ownEntry(INPUT_WIDGETS, node.tag);
     if (widget) {
       return this.mountInputWidget(parent, node, scope, name, widget, before);
     }
@@ -241,7 +242,7 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
     const el = this._host.createElement(
       parent,
       {
-        type: ELEMENT_TAGS[node.tag] ?? "div",
+        type: ownEntry(ELEMENT_TAGS, node.tag) ?? "div",
         name,
         ...styleState(style),
         ...(Object.keys(attributes).length > 0 ? { attributes } : {}),
@@ -272,7 +273,7 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
   }
 
   protected mountContent(el: Element, node: ElementNode, scope: Scope): void {
-    const implicitLabel = IMPLICIT_LABEL_TAGS[node.tag];
+    const implicitLabel = ownEntry(IMPLICIT_LABEL_TAGS, node.tag);
     if (implicitLabel && node.content && node.content.length > 0) {
       const labelEl = this._host.createElement(el, { name: implicitLabel.name, type: implicitLabel.type });
       this.mountTextContent(labelEl, node.content, scope);
@@ -444,11 +445,11 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
     for (const [prop, propValue] of entries) {
       const { value: resolved, deps } = this._bindings.tracked(() => this._props.resolveShown(propValue, env));
       const reactive = isReactiveProp(propValue);
-      props.resolved[prop] = resolved;
+      setOwnEntry(props.resolved, prop, resolved);
       const attribute = attributeOf(prop);
       if (attribute === undefined) {
         const last = resolved == null ? null : String(resolved);
-        props.style[prop] = last;
+        setOwnEntry(props.style, prop, last);
         if (reactive) {
           props.styles.push({ prop, propValue, last, deps });
         }
@@ -456,7 +457,7 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
       }
       const boolean = BOOLEAN_ATTRIBUTES.has(prop);
       const last = this._props.propToAttr(resolved, boolean);
-      props.attributes[attribute] = last;
+      setOwnEntry(props.attributes, attribute, last);
       if (reactive) {
         props.attrs.push({ prop: attribute, propValue, boolean, last, deps });
       }

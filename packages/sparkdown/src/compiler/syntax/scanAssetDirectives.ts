@@ -95,10 +95,8 @@ const scanCompiled = (directive: CompiledDirective, names: ScannedNames): void =
     return;
   }
   if (directive.kind === "layout") {
-    if (control === LayoutVerb.navigate) {
-      names.layouts.push(...directive.assets);
-    } else if (control === LayoutVerb.open && directive.target) {
-      names.layouts.push(directive.target);
+    if (control === LayoutVerb.open && directive.target) {
+      names.layouts.push(...(directive.to ?? [directive.target]));
     }
     return;
   }

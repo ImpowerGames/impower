@@ -2,6 +2,7 @@ import { containerValueNodes } from "../../syntax/luauTreeHelpers";
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findExplicitChild, isExplicitRuleName } from "../../syntax/ruleNames";
+import type { DebugMetadata } from "../../diagnostics/DebugMetadata";
 import type { LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
 import { ERROR_NAME } from "../../typecheck/bridge/readLuauAst";
 import { BinaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/BinaryExpression";
@@ -92,6 +93,7 @@ import {
   type LuauSource,
 } from "../luau/luauAst";
 import { reportValueInVain } from "../luau/lineContinuation";
+import { readsOwnLocal } from "../luau/statementReading";
 import {
   localHidesStdLib,
   makeGlobalFunctionCall,
@@ -207,6 +209,66 @@ export function lowerExpression(
   source: LuauSource,
   ctx: LowerContext,
 ): Expression | null {
+  const lowered = lowerExpressionKind(expr, source, ctx);
+  if (lowered && ctx.placesValues && lowered.canFail && !lowered.valueRange) {
+    const range = rangeOf(expr.location, ctx);
+    lowered.valueRange = buildDebugMetadata(range.from, range.to, ctx);
+  }
+  return lowered;
+}
+
+export function placingValues<T>(ctx: LowerContext, places: boolean, lower: () => T): T {
+  const placed = ctx.placesValues;
+  ctx.placesValues = places;
+  try {
+    return lower();
+  } finally {
+    ctx.placesValues = placed;
+  }
+}
+
+export function placeRefusedValue(
+  value: Expression,
+  location: Location,
+  errors: readonly LuauSyntaxError[],
+  ctx: LowerContext,
+): void {
+  const written = rangeOf(location, ctx);
+  const refused = errors
+    .map((error) => rangeOf(error.location, ctx))
+    .filter(({ from }) => from >= written.from);
+  if (refused.length === 0) return;
+  const to = Math.max(written.to, ...refused.map((range) => range.to));
+  placeWhole(value, buildDebugMetadata(written.from, to, ctx));
+}
+
+export function placeWhole(value: Expression, range: DebugMetadata): void {
+  dropValueRanges(value);
+  value.valueRange = range;
+}
+
+export function errorsOnValue(
+  location: Location,
+  errors: readonly LuauSyntaxError[],
+  ctx: LowerContext,
+): readonly LuauSyntaxError[] {
+  const { to } = rangeOf(location, ctx);
+  return errors.filter((error) => {
+    const { from } = rangeOf(error.location, ctx);
+    return from <= to || (ctx.lineNumber(from) === ctx.lineNumber(to) && ctx.read(to, from).trim() === "");
+  });
+}
+
+function dropValueRanges(object: ParsedObject): void {
+  if (object instanceof Expression) object.valueRange = undefined;
+  object.content.forEach(dropValueRanges);
+}
+
+function lowerExpressionKind(
+  expr: AstExpr,
+  source: LuauSource,
+  ctx: LowerContext,
+): Expression | null {
   const access = lowerAccessOrCallExpression(expr, source, ctx);
   if (access !== undefined) return access;
   const literal = lowerLiteralOrOperatorExpression(expr, source, ctx);
@@ -283,7 +345,7 @@ function lowerLiteralOrOperatorExpression(
   }
   if (expr instanceof AstExprTable) return lowerTable(expr, source, ctx);
   if (expr instanceof AstExprFunction) {
-    return lowerFunctionExpression(expr, source, ctx);
+    return placingValues(ctx, false, () => lowerFunctionExpression(expr, source, ctx));
   }
   if (expr instanceof AstExprIfElse) return lowerIfElse(expr, source, ctx);
   if (
@@ -622,7 +684,7 @@ function lowerColonMethodCall(
   ctx: LowerContext,
 ): Expression | null {
   const methodName = func.index;
-  if (func.expr instanceof AstExprLocal && !func.expr.upvalue) {
+  if (readsOwnLocal(func.expr)) {
     const lookup = lowerExpression(func.expr, source, ctx);
     if (!lookup) return null;
     if (stdlibMember && lookup instanceof VariableReference) {

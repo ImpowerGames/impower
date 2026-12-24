@@ -18,7 +18,7 @@ import {
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
-import type { LocalSyntaxRule, NodeView, Outcome, ScriptPlace } from "../contracts";
+import type { LocalSyntaxRule, NodeView, Outcome } from "../contracts";
 import { statementReader, viewReader } from "../viewReader";
 import { validationDiagnostic } from "./validationOutcome";
 
@@ -58,14 +58,6 @@ const unclosedDirectiveMessage = (opener: string, closer: string, inStoryText: b
     ? `This \`${opener}\` opens no directive, because no \`${closer}\` closes it before the story text's closing backtick, so the game shows it as text. Close it inside the same story text.`
     : `This \`${opener}\` opens no directive, because no \`${closer}\` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.`;
 
-function nextNonWhitespaceOffset(offset: number, node: NodeView, place: ScriptPlace): number {
-  const text = place.documentText();
-  const statementFrom = place.node().from - node.from;
-  let pos = statementFrom + offset;
-  while (pos < text.length && !/\S/.test(text[pos]!)) pos += 1;
-  return pos - statementFrom;
-}
-
 function cutsceneIssues(outcomes: Outcome[], directive: SourceDirective): void {
   const { control, target, names } = directive;
   if (!control) return;
@@ -97,7 +89,6 @@ function cutsceneIssues(outcomes: Outcome[], directive: SourceDirective): void {
 function controlIssues(outcomes: Outcome[], directive: SourceDirective): void {
   const { bracket, kind, control } = directive;
   if (!control) return;
-  const navigate = kind === "layout" && control.text === LayoutVerb.navigate;
   if (bracket === "image" && !BRACKET_CONTROL_KEYWORDS.includes(control.text)) {
     outcomes.push(
       validationDiagnostic(
@@ -114,17 +105,6 @@ function controlIssues(outcomes: Outcome[], directive: SourceDirective): void {
         control.to,
       ),
     );
-  } else if (navigate) {
-    if (!directive.destination) {
-      outcomes.push(
-        validationDiagnostic(
-          "Incomplete `navigate`: name the destination screen\n> e.g. `[[navigate menu to settings]]`",
-          control.from,
-          control.to,
-          DiagnosticSeverity.Warning,
-        ),
-      );
-    }
   } else if (kind === "cutscene") {
     cutsceneIssues(outcomes, directive);
   }
@@ -185,9 +165,7 @@ function usingClauseIssues(outcomes: Outcome[], directive: SourceDirective): voi
   }
   const oneUsing =
     directive.kind === "layout"
-      ? control === LayoutVerb.navigate
-        ? "navigate main to inventory using fade with shake"
-        : `${control ?? LayoutVerb.open} inventory using fade with shake`
+      ? `${control ?? LayoutVerb.open} inventory using fade with shake`
       : "show portrait hero using fade with shake";
   for (const word of usings.slice(1)) {
     outcomes.push(validationDiagnostic(`A line takes one \`using\`\n> e.g. \`[[${oneUsing}]]\``, word.from, word.to, DiagnosticSeverity.Error));
@@ -219,6 +197,28 @@ const NAME_CLAUSE_MESSAGES: Readonly<Record<string, string>> = {
   "ease:image": "`ease` should be followed by the name of an ease\n> e.g. `ease linear`",
 };
 
+function layoutPathMessage(
+  directive: SourceDirective,
+  valueText: string | undefined,
+  valueKind: string | undefined,
+): string {
+  const { control, target, path = [] } = directive;
+  const name = target?.text ?? "menu";
+  if (control?.text === LayoutVerb.close) {
+    return `\`close\` takes no \`to\`: it closes the whole layout, as \`[[close ${name}]]\``;
+  }
+  if (control?.text === LayoutVerb.clear) {
+    return `\`clear\` takes no \`to\`: it clears the layout wherever it shows, as \`[[clear ${name}]]\``;
+  }
+  const steps = [name, ...path.map((step) => step.text)];
+  const placeholder = steps.includes("settings") ? "controls" : "settings";
+  const shown = valueKind === "name" ? valueText : placeholder;
+  const example = `open ${[...steps, shown].join(" to ")}`;
+  return valueKind === "name"
+    ? `\`to\` comes right after the layout it opens inside, before the line's other words\n> e.g. \`[[${example}]]\``
+    : `\`to\` should be followed by the name of a layout that shows inside \`${steps.at(-1)}\`, as \`[[${example}]]\``;
+}
+
 function expectedClauseValueMessage(
   directive: SourceDirective,
   keyword: string,
@@ -239,19 +239,16 @@ function expectedClauseValueMessage(
       ? `\`${keyword}\` should be followed by the name of a framing\n> e.g. \`${keyword} left\`, \`${keyword} sofa\``
       : undefined;
   }
-  const navigate = directive.kind === "layout" && directive.control?.text === LayoutVerb.navigate;
-  if (keyword === "to" && !navigate && (valueKind !== "number" || Number(valueText) < 0)) {
+  if (directive.kind === "layout" && keyword === "to") {
+    return layoutPathMessage(directive, valueText, valueKind);
+  }
+  if (keyword === "to" && (valueKind !== "number" || Number(valueText) < 0)) {
     return "`to` should be followed by a number greater than 0\n> e.g. `to 0`, `to 0.5`, `to 1`";
   }
   return undefined;
 }
 
-function clauseValueIssues(
-  outcomes: Outcome[],
-  directive: SourceDirective,
-  node: NodeView,
-  place: ScriptPlace,
-): void {
+function clauseValueIssues(outcomes: Outcome[], directive: SourceDirective): void {
   for (let index = 0; index < directive.clauses.length; index++) {
     const clause = directive.clauses[index]!;
     const keyword = clause.word.text;
@@ -275,11 +272,11 @@ function clauseValueIssues(
     const valueKind = value ? directiveValueKind(value.text) : undefined;
     const message = expectedClauseValueMessage(directive, keyword, value?.text, valueKind);
     if (!message) continue;
-    if (value) {
-      outcomes.push(validationDiagnostic(message, value.from, value.to, DiagnosticSeverity.Error));
+    if (directive.kind === "layout" && keyword === "to") {
+      outcomes.push(validationDiagnostic(message, clause.word.from, (value ?? clause.word).to, DiagnosticSeverity.Error));
     } else {
-      const missingAt = nextNonWhitespaceOffset(clause.word.to, node, place);
-      outcomes.push(validationDiagnostic(message, missingAt, missingAt, DiagnosticSeverity.Error));
+      const reported = value ?? clause.word;
+      outcomes.push(validationDiagnostic(message, reported.from, reported.to, DiagnosticSeverity.Error));
     }
   }
 }
@@ -287,7 +284,7 @@ function clauseValueIssues(
 export const DIRECTIVE_SYNTAX: LocalSyntaxRule = {
   name: "directiveSyntax",
   nodes: Object.keys(DIRECTIVE_NODE_BRACKETS),
-  check(node, _script, place) {
+  check(node) {
     if (inPlainDefineKey(node, statementReader(node))) return [];
     const directive = readSourceDirective(node, viewReader(node));
     if (!directive) return [];
@@ -326,7 +323,7 @@ export const DIRECTIVE_SYNTAX: LocalSyntaxRule = {
       }
     }
     usingClauseIssues(outcomes, directive);
-    clauseValueIssues(outcomes, directive, node, place);
+    clauseValueIssues(outcomes, directive);
     return outcomes;
   },
 };

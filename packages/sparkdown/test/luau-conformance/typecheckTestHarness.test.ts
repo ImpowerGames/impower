@@ -688,7 +688,7 @@ describe("checking a port against the manifest", () => {
       "case a assertion 3 names Nope, which is not a Luau error kind",
       "case a assertion 4 names FunctionTyp, which is not a Luau type class",
       "case a assertion 5 names 2 of type, alias, typeAt and moduleReturn; it needs exactly one",
-      'case a assertion 6 has a path step {"field":"a"} that is not one of property, argument, result, indexer, typeParameter, generic, genericPack, instantiatedTypeParameter, instantiatedTypePackParameter',
+      'case a assertion 6 has a path step {"field":"a"} that is not one of property, argument, result, indexer, typeParameter, generic, genericPack, instantiatedTypeParameter, instantiatedTypePackParameter, parent, metatable, table',
       "case a assertion 7 has toString options exhaustiv that Luau does not have",
       "case a assertion 8 has toString options but nothing printed to compare",
       "case a assertion 9 sameAs names 0 of type, alias, typeAt and moduleReturn; it needs exactly one",

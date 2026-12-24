@@ -75,8 +75,8 @@ const DIALOGUE: Place = { name: "dialogue", wrap: (e) => `scene start\n  @ BOB\n
 const CHOICE: Place = { name: "choice text", wrap: (e) => `scene start\n  choose\n    * Go {${e}}.\n      Hi.\n  end\nend\n`, line: 2, column: 10, end: "}" };
 const ARM: Place = { name: "a store's arm", wrap: (e) => `store s = cycle | ${e} | 3 end\n`, line: 0, column: 18, end: "|" };
 const BRACE_ARM: Place = { name: "a story brace's arm", wrap: (e) => `scene start\n  Hello {cycle | ${e} | 3 end}.\nend\n`, line: 1, column: 17, end: "|" };
-const MATCH_HEAD: Place = { name: "a story brace's match condition", wrap: (e) => `scene start\n  Hello {match ${e} | 1 = 2 end}.\nend\n`, line: 1, column: 15, end: "|" };
-const STORE_LINE_HEAD: Place = { name: "a store's multiline match condition", wrap: (e) => `store s = (\n  match ${e}\n  | 1 = 2\n  end\n)\n`, line: 1, column: 8, end: "|", next: 2 };
+const MATCH_HEAD: Place = { name: "a story brace's match condition", wrap: (e) => `scene start\n  Hello {match ${e} | 1 => 2 end}.\nend\n`, line: 1, column: 15, end: "|" };
+const STORE_LINE_HEAD: Place = { name: "a store's multiline match condition", wrap: (e) => `store s = (\n  match ${e}\n  | 1 => 2\n  end\n)\n`, line: 1, column: 8, end: "|", next: 2 };
 const FUNCTION_LINE_HEAD: Place = {
   name: "a function's multiline cycle head",
   wrap: (e) => `function f()\n  local c = (\n    cycle ${e}\n    | 1\n    end\n  )\n  return c\nend\nGo {f()}.\n`,
@@ -85,7 +85,7 @@ const FUNCTION_LINE_HEAD: Place = {
   end: "|",
   next: 4,
 };
-const STORY_MATCH: Place = { name: "a story match's condition", wrap: (e) => `scene start\n  match ${e}\n  | 1 = Hello.\n  end\nend\n`, line: 1, column: 8, end: "|", next: 2 };
+const STORY_MATCH: Place = { name: "a story match's condition", wrap: (e) => `scene start\n  match ${e}\n  | 1 => Hello.\n  end\nend\n`, line: 1, column: 8, end: "|", next: 2 };
 
 function oracleText(place: Place, expr: string): string {
   const head = `${"\n".repeat(place.line)}_ =${" ".repeat(place.column - 4)}{${expr}`;

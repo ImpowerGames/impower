@@ -99,18 +99,6 @@ describe.each([
     expect(written(reports)).toEqual(expected);
   });
 
-  test.each([
-    ["two names nothing declares, each read by the other", ["  & y = math.abs(z)", "  & z = math.abs(y)"], "1:17-1:18"],
-    ["a name nothing declares, read before it is assigned", ["  & local a = z", "  & z = math.abs(a)"], "2:17-2:18"],
-  ])("an inference that stops before it completes warns once, on the expression it stopped at: %s", async (_name, body, at) => {
-    const script = lines("scene start", ...body, "end");
-    const reports = await new ScriptSweeper(seeded).reports(script);
-    expect(faultsIn(script, reports)).toEqual([]);
-    expect(written(reports).filter((report) => !report.includes("Cannot find variable"))).toEqual([
-      `${at} Type inference failed to complete, you may see some confusing types and type errors.`,
-    ]);
-  });
-
   test("an inference that stops with every type it shows finished warns beside the first other type warning", async () => {
     const body = ["  local t = setmetatable({}, { __iter = function(o) end })", "  for k: number, v: string in t do", "  end"];
     const script = lines("---", "typecheck: strict", "---", "scene start", ...body, "end");
@@ -120,6 +108,14 @@ describe.each([
       "5:30-5:31 __iter must return at least one value",
       "5:30-5:31 Type inference failed to complete, you may see some confusing types and type errors.",
     ]);
+  });
+
+  test("an inference that stops at its size limit warns where it stopped", async () => {
+    const loops = Array.from({ length: 500 }, () => "  for k, v in pairs(t) do end");
+    const reports = await new ScriptSweeper(seeded).reports(lines("scene start", "  local t = { 1 }", ...loops, "end"));
+    expect(written(reports)).toContain(
+      "2:9-2:10 Type inference failed to complete, you may see some confusing types and type errors.",
+    );
   });
 });
 

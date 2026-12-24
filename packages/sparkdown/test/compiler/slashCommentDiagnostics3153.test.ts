@@ -103,7 +103,7 @@ const ROWS: [string, string, string[]][] = [
     "`// note` after a `store`",
     `store x = 1 // note\n${scene("{x}")}`,
     [
-      "0:0-0:19 store x = 1 // note | 1 | The compile stopped at this statement, so no program was made: attempt to perform arithmetic (idiv) on number and nil",
+      "0:10-0:19 1 // note | 1 | This starting value raised an error when it ran: attempt to perform arithmetic (idiv) on number and nil",
       `0:15-0:19 note | 2 | ${variable("note")}`,
     ],
   ],

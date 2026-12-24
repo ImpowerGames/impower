@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import type { TextInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
 
@@ -130,9 +131,9 @@ export function writeBeatWrites(
     const initial =
       !instant &&
       !plan.immediateReplaceTargets.includes(target) &&
-      instructions.text?.[target];
+      ownEntry(instructions.text, target);
     const shown =
-      initial && (instructions.extended?.[target] ?? 0) > 0
+      initial && (ownEntry(instructions.extended, target) ?? 0) > 0
         ? instructions.extended![target]!
         : 0;
     const wordsAfter = initial && time != null ? (ui.wordsTime(time, target) - time) / 1000 : 0;
@@ -147,7 +148,7 @@ export function writeBeatWrites(
   });
   if (instant) {
     for (const target of plan.immediateEraseTargets) {
-      const events = instructions.writes?.[target];
+      const events = ownEntry(instructions.writes, target);
       if (events) {
         tasks.push(ui.text.change("text write", target, events, true, time, 0));
       }

@@ -153,7 +153,7 @@ describe("a game receiving a program with an unchanged context (#654)", () => {
   });
 
   it("rebuilds them when a global a define reads is edited, not the define", () => {
-    const source = `store base_speed = 5
+    const source = `store base_speed = 2 + 3
 
 define config.pace {
   speed = base_speed
@@ -171,7 +171,7 @@ end
     const buildsAfterConstruction = builds(game);
     expect((game.context as any)["config"]?.["pace"]?.["speed"]).toBe(5);
 
-    edit(compiler, source, "base_speed = 5", "base_speed = 9", 2);
+    edit(compiler, source, "base_speed = 2 + 3", "base_speed = 4 + 5", 2);
     const second = compile(compiler);
     expect(second.contextRevision).toBe(first.contextRevision);
 
