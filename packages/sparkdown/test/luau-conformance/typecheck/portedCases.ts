@@ -156,8 +156,10 @@ export const OFFICIAL_AREAS: readonly string[] = [
   "TypeInfer.cfa.test.cpp",
   "TypeInfer.const.test.cpp",
   "TypeInfer.generics.test.cpp",
+  "TypeInfer.intersectionTypes.test.cpp",
   "TypeInfer.loops.test.cpp",
   "TypeInfer.negations.test.cpp",
+  "TypeInfer.operators.test.cpp",
   "TypeInfer.primitives.test.cpp",
   "TypeInfer.provisional.test.cpp",
   "TypeInfer.refinements.test.cpp",
@@ -166,6 +168,7 @@ export const OFFICIAL_AREAS: readonly string[] = [
   "TypeInfer.tryUnify.test.cpp",
   "TypeInfer.typeInstantiations.test.cpp",
   "TypeInfer.typestates.test.cpp",
+  "TypeInfer.unionTypes.test.cpp",
   "TypeInfer.unknownnever.test.cpp",
 ];
 

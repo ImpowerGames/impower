@@ -1,4 +1,4 @@
-import AnimationPlayer, { getEffectTiming, type AnimationEffect } from "../../../../spark-dom/src/classes/AnimationPlayer";
+import AnimationPlayer, { getEffectTiming, setsProperties, type AnimationEffect } from "../../../../spark-dom/src/classes/AnimationPlayer";
 import type PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
 import { drivenByStyle } from "../../../../spark-dom/src/classes/PresencePlayer";
 import { endAtStyleOpacity } from "../../../../spark-dom/src/utils/endAtStyleOpacity";
@@ -9,6 +9,19 @@ import type { LineAnimation, WriteImageInstruction } from "../../../../spark-eng
 
 type Played = Element & { getAnimations?: () => globalThis.Animation[] };
 
+interface HeldStep {
+  player: AnimationPlayer;
+  animations: globalThis.Animation[][];
+  pictures: readonly HTMLElement[];
+}
+
+export interface LayerStep {
+  player: AnimationPlayer;
+  pictures: readonly HTMLElement[];
+  place: WriteImageInstruction["place"];
+  held: HeldStep | undefined;
+}
+
 export interface LayerWrite {
   startTime?: number;
   now: number;
@@ -17,8 +30,13 @@ export interface LayerWrite {
   players: readonly AnimationPlayer[];
   presence: PresencePlayer;
   arrivals: WriteImageInstruction["arrivals"];
+  written: LayerStep;
   settle: (animation: globalThis.Animation) => void;
 }
+
+const heldSteps = new WeakMap<Element, HeldStep[]>();
+
+const unstarted = new WeakSet<globalThis.Animation>();
 
 const starts = new WeakMap<globalThis.Animation, number>();
 
@@ -84,6 +102,51 @@ const giveOpacity = (animation: globalThis.Animation): void => {
   }
 };
 
+const heldPlayers = (layer: Element): AnimationPlayer[] => (heldSteps.get(layer) ?? []).map(({ player }) => player);
+
+export const layerSteps = (
+  layer: Element,
+  instructions: readonly WriteImageInstruction[],
+  contents: readonly HTMLElement[],
+  players: AnimationPlayer[],
+  createPlayer: () => AnimationPlayer,
+): ((instruction: WriteImageInstruction) => LayerStep) => {
+  if (instructions.some(({ place }) => place === "hold")) {
+    heldSteps.set(layer, []);
+  } else if (!instructions.some(({ place }) => place === "take")) {
+    heldSteps.delete(layer);
+  }
+  return ({ place }) => {
+    const drawn = contents.flatMap((content) => Array.from(content.children) as HTMLElement[]);
+    const steps = heldSteps.get(layer);
+    if (place === "hold") {
+      const held = { player: createPlayer(), animations: [], pictures: drawn };
+      steps?.push(held);
+      return { player: held.player, pictures: drawn, place, held };
+    }
+    const held = place === "take" ? steps?.shift() : undefined;
+    const player = held?.player ?? createPlayer();
+    players.push(player);
+    return { player, pictures: held ? drawn.filter((picture) => held.pictures.includes(picture)) : drawn, place, held };
+  };
+};
+
+const holdAnimations = (step: HeldStep, effects: readonly AnimationEffect[]): void => {
+  const added = effects.flatMap((effect) => step.player.add(effect));
+  added.forEach((animation) => unstarted.add(animation));
+  step.animations.push(added);
+};
+
+const startHeld = ({ player, animations }: HeldStep): globalThis.Animation[] =>
+  (animations.shift() ?? []).filter((animation) => {
+    unstarted.delete(animation);
+    const plays = setsProperties(keyframesOf(animation) as Keyframe[]);
+    if (!plays) {
+      player.remove(animation);
+    }
+    return plays;
+  });
+
 const startOf = (animation: LineAnimation, { startTime, now }: LayerWrite): number => (startTime ?? now) + delayOf(animation);
 
 const startsLater = (animation: LineAnimation, { startTime, due }: LayerWrite): boolean =>
@@ -125,7 +188,12 @@ const playStep = (
   effects: readonly AnimationEffect[],
   write: LayerWrite,
 ): globalThis.Animation[] => {
-  const added = effects.flatMap((effect) => write.player.add(effect));
+  const { held } = write.written;
+  const added = held && animation.arm == null ? startHeld(held) : effects.flatMap((effect) => write.player.add(effect));
+  const under = animation.hides && added.some(setsOpacity)
+    ? heldPlayers(layer).flatMap((player) => effects.flatMap(({ element }) => player.animationsOn(element)))
+    : [];
+  const outrank = () => under.filter((each) => unstarted.has(each)).forEach(takeOpacityFrom);
   added.forEach((each) => starts.set(each, startOf(animation, write)));
   if (animation.hides) {
     added.forEach((hide) => layerHides.add(hide));
@@ -135,10 +203,12 @@ const playStep = (
     late.forEach(withholdOpacity);
     if (late.length > 0) {
       whenDue(layer, animation, write.player, () => {
+        outrank();
         late.filter((each) => withheld.has(each)).forEach(animation.hides ? startHide : giveAfterArrival);
       });
     }
   } else if (animation.arm == null && animation.hides) {
+    outrank();
     const meeting = added.filter((hide) => setsOpacity(hide) && arriving(playing((hide.effect as KeyframeEffect).target!)).length > 0);
     meeting.forEach(withholdOpacity);
     meeting.forEach(startHide);
@@ -154,7 +224,8 @@ const playShow = (
 ): void => {
   const { player, players, presence } = write;
   const elements = [...new Set([layer, ...effects.map(({ element }) => element)])];
-  const held = () => elements.flatMap((element) => heldOn(element, players));
+  const before = heldPlayers(layer);
+  const held = () => elements.flatMap((element) => heldOn(element, [...before, ...players]));
   const earlier = held();
   const own = show.keyframes.length > 0 ? effects.flatMap((effect) => player.add(effect)) : [];
   const lasts = Number(getEffectTiming(show.timing).duration ?? 0) > 0;
@@ -165,7 +236,9 @@ const playShow = (
   const arrival = write.arrivals?.find(({ element }) => element === (layer as { __sdId?: string }).__sdId)?.id;
   const start = () => {
     for (const animation of earlier) {
-      animation.currentTime ??= 0;
+      if (!unstarted.has(animation)) {
+        animation.currentTime ??= 0;
+      }
     }
     const hidden = earlier.some((animation) => layerHides.has(animation) && starts.get(animation)! <= at);
     const arrive = presence.arrival(layer, arrival, hidden);
@@ -174,7 +247,7 @@ const playShow = (
       withheld.delete(animation);
       layerHides.delete(animation);
       if (takeOpacityFrom(animation)) {
-        players.forEach((each) => each.remove(animation));
+        [...before, ...players].forEach((each) => each.remove(animation));
       }
     }
     if (arrive) {
@@ -211,6 +284,11 @@ export const playLayerStep = (
   effects: readonly AnimationEffect[],
   write: LayerWrite,
 ): globalThis.Animation[] => {
+  const { place, held } = write.written;
+  if (held && place === "hold") {
+    holdAnimations(held, effects);
+    return [];
+  }
   if (animation.releases) {
     playShow(layer, animation, effects, write);
     return [];
