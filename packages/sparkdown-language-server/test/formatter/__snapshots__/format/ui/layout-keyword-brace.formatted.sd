@@ -23,3 +23,5 @@ layout settings in hud as base {
 }
 
 layout badge { text "New" }
+
+layout base {}
