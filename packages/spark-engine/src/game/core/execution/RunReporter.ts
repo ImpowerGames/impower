@@ -321,6 +321,7 @@ export class RunReporter {
     raised: string,
     type: ErrorType,
     location: ScriptLocation | null = this._parts.runner.executingLocation,
+    endsStory = true,
   ): void {
     const { view, runner, beats, planner } = this._parts;
     const message = raised.trim() ? raised : textlessMessage(type);
@@ -340,7 +341,7 @@ export class RunReporter {
         state: this._host.state,
       }),
     );
-    if (type === ErrorType.Error) {
+    if (type === ErrorType.Error && endsStory) {
       beats.noteError(message, documentLocation, runner.stepping);
     }
   }
