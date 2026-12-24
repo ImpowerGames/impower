@@ -24,12 +24,17 @@ export type AmendMode = "override" | "replace";
 
 export type DefineKeyword = AmendMode | "define";
 
+export interface WrittenValues {
+  type: string;
+  name: string;
+  values: Record<string, Record<string, unknown>>;
+}
+
 export interface DefinitionAmendment {
   mode: AmendMode;
   type: string;
   name: string;
   struct: Record<string, unknown>;
-  written: Record<string, string>;
   variables?: Record<string, unknown>;
   tree?: true;
 }

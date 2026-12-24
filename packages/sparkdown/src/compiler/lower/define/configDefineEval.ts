@@ -96,6 +96,7 @@ export interface ConfigEvaluation {
   issues: MorphIssue[];
   variables: string[];
   references: ValueReferences;
+  values: ReadonlyMap<ConfigField, unknown>;
 }
 
 interface Evaluated {
@@ -124,6 +125,7 @@ interface EvaluateConfigContext {
   keyword: DefineKeyword;
   sources: WeakMap<object, StructSource>;
   references: Map<unknown, VariableReference>;
+  values: Map<ConfigField, unknown>;
 }
 
 const MATH = "math";
@@ -157,6 +159,7 @@ export function evaluateConfigDefine(
   const sources = new WeakMap<object, StructSource>();
   const named: string[] = [];
   const references = new Map<unknown, VariableReference>();
+  const values = new Map<ConfigField, unknown>();
   const defaults = ctx.config?.builtinDefault?.(kind);
   const evaluated = evaluate(
     fields,
@@ -167,6 +170,7 @@ export function evaluateConfigDefine(
       keyword,
       sources,
       references,
+      values,
     },
     "",
     defaults,
@@ -178,7 +182,7 @@ export function evaluateConfigDefine(
     else reportRepeatedFields(fields, kind, dropped, ctx, diagnostics);
   }
   const issues = kind === "morph" ? settleMorphPoseStates(body, sources) : [];
-  return { body, sources, issues, variables: named, references };
+  return { body, sources, issues, variables: named, references, values };
 }
 
 export function scalarText(expr: AstExpr, ctx: LowerContext): string | null {
@@ -428,6 +432,7 @@ function evaluateNamedField(
     } else {
       setStructField(obj, key, keyed ?? sub.value);
     }
+    evalCtx.values.set(field, keyed ?? sub.value);
     headers.push({
       key,
       node: line,
@@ -451,6 +456,7 @@ function evaluateNamedField(
   if (resolved.ok) {
     const place = evalCtx.options.reading === "style" ? placeStyleField : setStructField;
     place(obj, key, resolved.value);
+    evalCtx.values.set(field, resolved.value);
   }
   source.keys.set(key, keySpan);
   source.lines.set(key, line);

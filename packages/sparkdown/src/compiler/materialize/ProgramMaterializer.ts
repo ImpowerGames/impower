@@ -19,7 +19,7 @@ import {
 } from "../syntax/contextEntries";
 import type { SparkdownCompilerConfig } from "../types/configTypes";
 import type { ScriptDeclarations } from "../types/declarationTypes";
-import type { DefinitionAmendment, DefinitionLayerByName } from "../types/definitionTypes";
+import type { DefinitionAmendment, DefinitionLayerByName, WrittenValues } from "../types/definitionTypes";
 import type { DiagnosticOrigin } from "../types/diagnosticTypes";
 import type {
   File,
@@ -47,7 +47,7 @@ import {
 const now = () =>
   typeof performance !== "undefined" ? performance.now() : Date.now();
 
-type ContextFacts = Pick<ContextBuild, "definedEntries" | "collisions"> & { amendments: readonly DefinitionAmendment[] };
+type ContextFacts = Pick<ContextBuild, "definedEntries" | "collisions">;
 
 export interface MaterializePassSummary {
   name: string;
@@ -104,6 +104,7 @@ export interface MaterializeContributions {
     readonly record: DefinitionAmendment;
     readonly layers?: DefinitionLayerByName;
   }[];
+  readonly writtenValues: readonly WrittenValues[];
 }
 
 export interface MaterializePlan {
@@ -158,6 +159,23 @@ function resolvedAmendment(amendment: DefinitionAmendment, literals: VariableLit
   const variables: Record<string, unknown> = {};
   const struct = resolveContextVariables(amendment.struct, (name) => literals.get(name), variables) as Record<string, unknown>;
   return { ...amendment, struct, variables };
+}
+
+function writtenValuesByTarget(
+  written: readonly WrittenValues[],
+  literals: VariableLiterals,
+): Map<string, WrittenValues["values"][]> {
+  const byTarget = new Map<string, WrittenValues["values"][]>();
+  for (const { type, name, values } of written) {
+    const resolved = holdsContextVariable(values)
+      ? (resolveContextVariables(values, (variable) => literals.get(variable)) as WrittenValues["values"])
+      : values;
+    const key = `${type}/${name}`;
+    const found = byTarget.get(key);
+    if (found) found.push(resolved);
+    else byTarget.set(key, [resolved]);
+  }
+  return byTarget;
 }
 
 function buildImplicitNamesMap(
@@ -383,12 +401,12 @@ export class ProgramMaterializer<
           work,
         ),
     );
-    return { ...contextFacts, amendments };
+    return contextFacts;
   }
 
   protected materializeDerivedFields(
     plan: MaterializePlan,
-    { definedEntries, collisions, amendments }: ContextFacts,
+    { definedEntries, collisions }: ContextFacts,
     passSummaries: MaterializePassSummary[],
   ): MaterializeResult<Session> {
     const { program, commit, story } = plan;
@@ -421,7 +439,7 @@ export class ProgramMaterializer<
         definitionLayers: program.definitionLayers,
         definedEntries,
         builtinContext: this._host.builtinContext(),
-        amendments,
+        writtenValues: writtenValuesByTarget(plan.contributions.writtenValues, plan.variableLiterals),
         contextTypeOrder: contextTypeOrder(program.context),
         definitions: this._host.config.definitions,
         declaredParentTypes: this._host.declaredParentTypes(program, work),

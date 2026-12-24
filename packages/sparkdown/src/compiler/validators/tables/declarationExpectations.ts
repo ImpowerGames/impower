@@ -5,10 +5,9 @@ import {
   optionalValueAt,
   schemaOptionsAt,
 } from "../getExpectedSelectorTypes";
-import { readProperty } from "../../syntax/propertyPath";
 import { storyTextOf } from "../../../display/storyParts";
 import type { DerivedTable } from "../contracts";
-import { DEFINED_ENTRY, sameStrings, TARGET_AMENDMENTS } from "../inputTables";
+import { sameStrings, WRITTEN_VALUE } from "../inputTables";
 
 export type DeclarationKey = readonly [type: string, name: string, property: string];
 
@@ -35,43 +34,22 @@ export interface AssignedValueType {
 
 const holdsNumber = (value: string) => value.trim() !== "" && Number.isFinite(Number(value));
 
-const valueTypeIn = (entry: unknown, property: string): AssignedValueType | undefined => {
-  const value: any = readProperty(property, entry);
-  if (value === undefined) return undefined;
-  return {
-    typeOf: typeof value,
-    holdsNumber: typeof value === "string" && holdsNumber(value),
-    storyText: storyTextOf(value) !== undefined,
-  };
-};
-
 const sameValueType = (a: AssignedValueType | undefined, b: AssignedValueType | undefined): boolean =>
   a?.typeOf === b?.typeOf && a?.holdsNumber === b?.holdsNumber && a?.storyText === b?.storyText;
 
-export const ASSIGNED_VALUE_TYPE: DerivedTable<DeclarationKey, AssignedValueType | undefined> = {
-  name: "assignedValueType",
-  compute: ([type, name, property], read) =>
-    type && property ? valueTypeIn(read.entry(type, name || "$default"), property) : undefined,
-  equal: sameValueType,
-};
-
-export const DEFINED_VALUE_TYPE: DerivedTable<DeclarationKey, AssignedValueType | undefined> = {
-  name: "definedValueType",
-  compute: (declaration, read) => {
-    const [type, name, property] = declaration;
-    const defined = type && property ? read.get(DEFINED_ENTRY, [type, name || "$default"]) : undefined;
-    return defined === undefined ? read.get(ASSIGNED_VALUE_TYPE, declaration) : valueTypeIn(defined, property);
-  },
-  equal: sameValueType,
-};
-
-export const AMENDED_VALUE_TYPE: DerivedTable<readonly [...DeclarationKey, written: string], AssignedValueType | undefined> = {
-  name: "amendedValueType",
+export const WRITTEN_VALUE_TYPE: DerivedTable<
+  readonly [...DeclarationKey, written: string],
+  AssignedValueType | undefined
+> = {
+  name: "writtenValueType",
   compute: ([type, name, property, written], read) => {
-    const amendment = read
-      .get(TARGET_AMENDMENTS, [type, name])
-      .find((block) => Object.hasOwn(block.written, property) && block.written[property] === written);
-    return amendment && valueTypeIn(amendment.struct, property);
+    const value: any = read.get(WRITTEN_VALUE, [type, name, property, written]);
+    if (value === undefined) return undefined;
+    return {
+      typeOf: typeof value,
+      holdsNumber: typeof value === "string" && holdsNumber(value),
+      storyText: storyTextOf(value) !== undefined,
+    };
   },
   equal: sameValueType,
 };

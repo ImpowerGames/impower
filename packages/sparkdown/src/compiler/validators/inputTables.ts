@@ -1,4 +1,4 @@
-import type { DefinitionAmendment, DefinitionLayers } from "../types/definitionTypes";
+import type { DefinitionLayers } from "../types/definitionTypes";
 import type { AssetCollision } from "../types/diagnosticTypes";
 import type { InputTable, ProjectInputs } from "./contracts";
 
@@ -77,10 +77,16 @@ export const BUILTIN_ENTRY: InputTable<readonly [type: string, name: string], bo
   input: ([type, name], inputs) => own(own(inputs.builtinContext, type) as object | undefined, name) !== undefined,
 };
 
-export const TARGET_AMENDMENTS: InputTable<readonly [type: string, name: string], readonly DefinitionAmendment[]> = {
-  name: "targetAmendments",
-  input: ([type, name], inputs) =>
-    (inputs.amendments ?? []).filter((amendment) => amendment.type === type && amendment.name === name),
+export const WRITTEN_VALUE: InputTable<
+  readonly [type: string, name: string, property: string, written: string],
+  unknown
+> = {
+  name: "writtenValue",
+  input: ([type, name, property, written], inputs) =>
+    inputs.writtenValues
+      ?.get(`${type}/${name}`)
+      ?.map((values) => own(own(values, property) as object | undefined, written))
+      .findLast((value) => value !== undefined),
   equal: sameJson,
 };
 

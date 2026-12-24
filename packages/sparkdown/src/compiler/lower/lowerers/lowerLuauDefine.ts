@@ -63,6 +63,7 @@ import {
   withoutReadsOf,
 } from "../define/defineScalars";
 import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
+import { writtenValuesIn } from "../define/writtenValues";
 import { placingValues } from "../expression/lowerExpression";
 import { rangeOf } from "../luau/luauAst";
 import { recordCaptureRead } from "../expression/bindings";
@@ -276,6 +277,9 @@ function buildDefineEntries(
   return { entries, cellBindings, named };
 }
 
+const definedValue = (prop: DefineProperty, ctx: LowerContext): unknown =>
+  coerceScalarLiteral(prop.value, ctx) ?? expressionToContextValue(prop.expr);
+
 function buildDefineContext(
   kindIdentifier: Identifier | null,
   nameIdentifier: Identifier,
@@ -294,7 +298,7 @@ function buildDefineContext(
       ...(parent ? { $extends: parent } : {}),
     };
     for (const prop of named) {
-      const value = coerceScalarLiteral(prop.value, ctx) ?? expressionToContextValue(prop.expr);
+      const value = definedValue(prop, ctx);
       if (value !== undefined) setStructField(struct, prop.name, value);
     }
     return { [type]: { [name]: struct } };
@@ -303,7 +307,7 @@ function buildDefineContext(
   if (!type) return undefined;
   const struct: Record<string, unknown> = { $type: type, $name: "$default" };
   for (const prop of named) {
-    const value = coerceScalarLiteral(prop.value, ctx) ?? expressionToContextValue(prop.expr);
+    const value = definedValue(prop, ctx);
     if (value !== undefined) setStructField(struct, prop.name, value);
   }
   if (type === "texteffect" && KEYFRAMES_KEY in struct) {
@@ -434,5 +438,18 @@ export function lowerLuauDefine(
   const block = wrapInWeave([declaration, ...cellBindings, ...stores]);
   const context = buildDefineContext(kindIdentifier, nameIdentifier, parentIdentifier, named, ctx);
   if (context) block.context = context;
+  if (context && kindIdentifier) {
+    const read = new Map(named.map((prop) => [prop.node.from, prop]));
+    block.writtenValues = writtenValuesIn(
+      nodeRef.node,
+      kindIdentifier.name ?? "",
+      nameIdentifier.name ?? "",
+      (property) => {
+        const prop = read.get(property.from);
+        return prop && definedValue(prop, ctx);
+      },
+      ctx,
+    );
+  }
   return block;
 }
