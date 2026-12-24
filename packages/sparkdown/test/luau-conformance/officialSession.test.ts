@@ -336,6 +336,17 @@ describe("a shared session answers for the options of each check", () => {
     expect(check({ "game/M": "return 1" })).toEqual([]);
   });
 
+  test("the first check of the main module leaves a module checked before it alone, also after a clear", () => {
+    const fixture = "BuiltinsFixture";
+    const checkBoth = () => [
+      codes(checkShared(REASSIGNED, { ...named, fixture })),
+      codes(checkShared("local A = require(game.A)", { fixture })),
+    ];
+    expect(checkBoth()).toEqual([["TypeMismatch"], []]);
+    shared!.official!.call("clear");
+    expect(checkBoth()).toEqual([["TypeMismatch"], []]);
+  });
+
   test("a source type for a module without a source in the check is refused", () => {
     const source = "local M = require(game.M)";
     const options = { fixture: "BuiltinsFixture", module: "game/Main" };
