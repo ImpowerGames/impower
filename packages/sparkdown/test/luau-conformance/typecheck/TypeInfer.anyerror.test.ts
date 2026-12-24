@@ -172,7 +172,7 @@ portUpstreamFile("TypeInfer.anyerror.test.cpp", [
         function A.B() end
         A:C()
     `,
-    expect: [{ errors: 0 }, { type: "A", equals: "any" }],
+    expect: [{ errors: 0 }, { type: "A", equals: "any", sameAs: { builtin: "any" } }],
   },
   {
     name: "calling_error_type_yields_error",

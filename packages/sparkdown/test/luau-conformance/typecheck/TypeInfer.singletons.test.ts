@@ -237,6 +237,7 @@ local e = f("B")
     expect: [
       { errors: "some" },
       { error: 0, code: "CannotAssignToNever", fields: { rhsType: "string", reason: "PropertyNarrowed", cause: ["\"Dog\"", "\"Cat\""] } },
+      { diagnosticType: [0, "rhsType"], sameAs: { builtin: "string" } },
     ],
   },
   {
