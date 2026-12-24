@@ -58,6 +58,7 @@ export interface ValidationStageHost {
   readonly preludeUri: string;
   inherit(base: any, override: any): any;
   lintBuiltinNames(): ReadonlySet<string>;
+  builtinGlobalNames(): ReadonlySet<string>;
   displayScriptPath(scriptUri: string, mainUri: string): string;
   scriptFacts(uri: string): ScriptFacts | undefined;
   loweredStatements(uri: string): LoweredStatements | undefined;
@@ -191,6 +192,7 @@ export class ProgramValidationStage {
       passWork: this._runner.work,
       preludeUri: this._host.preludeUri,
       builtinNames: () => this._host.lintBuiltinNames(),
+      builtinGlobalNames: () => this._host.builtinGlobalNames(),
       scriptPath: (uri, mainUri) => this._host.displayScriptPath(uri, mainUri),
       profilerId: this._profilerId,
     };

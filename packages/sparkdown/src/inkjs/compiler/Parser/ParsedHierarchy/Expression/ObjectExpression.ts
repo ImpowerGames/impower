@@ -2,6 +2,7 @@ import { Expression } from "./Expression";
 import { ParsedObject } from "../Object";
 import { Text } from "../Text";
 import { StringExpression } from "./StringExpression";
+import type { VariableReference } from "../Variable/VariableReference";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op, TABLE_SPREAD } from "../../../../../program/ProgramInstructions";
 
@@ -16,6 +17,7 @@ export class ObjectExpressionEntry {
 
 export class ObjectExpression extends Expression {
   private _entries: ObjectExpressionEntry[];
+  private _checkedReferences: VariableReference[] = [];
 
   private _holdsProperties = false;
 
@@ -59,6 +61,17 @@ export class ObjectExpression extends Expression {
   get entries(): readonly ObjectExpressionEntry[] {
     return this._entries;
   }
+
+  get checkedReferences(): readonly VariableReference[] {
+    return this._checkedReferences;
+  }
+
+  public readonly addCheckedReferences = (references: readonly VariableReference[]): void => {
+    for (const reference of references) {
+      this._checkedReferences.push(reference);
+      this.AddContent(reference);
+    }
+  };
 
   /** Append an entry after construction, parenting its expressions the same way
    *  the constructor does. */

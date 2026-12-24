@@ -27,6 +27,8 @@ import {
   VARARGS_LOCAL_NAME,
 } from "../../../../../program/ProgramSymbols";
 
+const GLOBALS_TABLE_NAME = "_G";
+
 export class VariableReference extends Expression {
   // - Normal variables have a single item in their "path"
   // - Knot/stitch names for read counts are actual dot-separated paths
@@ -154,37 +156,16 @@ export class VariableReference extends Expression {
 
     // Couldn't find this multi-part path at all as a divert target.
     if (this.path.length > 1) {
-      // Last chance: maybe this is property access on a table-typed
-      // variable (sparkdown extension — `result.value` where `result`
-      // is a stored table). If the FIRST segment resolves as a variable
-      // (arg / temp / global), treat the remaining segments as key
-      // lookups.
-      const baseName = this.path[0];
-      if (baseName) {
-        const baseResolve = context.ResolveVariableWithName(baseName, this);
-        const baseStruct = context.ResolveStruct(baseName);
-        if (
-          baseResolve.found &&
-          this.IsFoundNameInScope(baseName, context) &&
-          !context.variableDeclarations.get(baseName)?.isConstantDeclaration &&
-          // `companion.O` — the base is a `define` runtime table, so
-          // the dotted access walks it at runtime. Pure data structs
-          // (no runtime table) stay blocked as before.
-          (!baseStruct || baseStruct.variableAssignment?.expression != null)
-        ) {
-          // Variable-with-property-access — no compile-time error.
-          this.resolvedAs = "variable";
-          return;
-        }
+      if (this.IsDeclaredBase(this.path[0]!, context)) {
+        this.resolvedAs = "variable";
+        return;
       }
 
       this.ReportUnresolvedPath(this.path, this.diagnosticSource);
       return;
     }
 
-    // `_G`, Luau's globals table, is always there: the runtime makes it
-    // where it is read (I-1091).
-    if (this.name === "_G" && this.unresolvedMember === null) {
+    if (this.name === GLOBALS_TABLE_NAME) {
       return;
     }
     if (isStdLibFunctionName(this.name) && this.unresolvedMember === null) {
@@ -219,6 +200,17 @@ export class VariableReference extends Expression {
         { code: UNRESOLVED_VARIABLE_CODE, data: { unresolved: this.name } },
       );
     }
+  }
+
+  private IsDeclaredBase(name: string, context: Story): boolean {
+    if (name === GLOBALS_TABLE_NAME) return true;
+    const struct = context.ResolveStruct(name);
+    return (
+      context.ResolveVariableWithName(name, this).found &&
+      this.IsFoundNameInScope(name, context) &&
+      !context.variableDeclarations.get(name)?.isConstantDeclaration &&
+      (!struct || struct.variableAssignment?.expression != null)
+    );
   }
 
   private isInLuauDocument(): boolean {
