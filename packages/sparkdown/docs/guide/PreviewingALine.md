@@ -178,9 +178,13 @@ A Forced entry gives the condition as it is written on its line, and the verdict
 For an alternator, a Forced entry names the arm the preview took, counting from 1, and stands at that arm's line. Preview the second arm of this `cycle` and the entry says `cycle forced to arm 2`:
 
 ```sparkdown
-cycle
-  | The sun is out.
-  | It rains. You have {gold} gold.
+store gold = 5
+
+scene morning
+  cycle
+    | The sun is out.
+    | It rains. You have {gold} gold.
+  end
 end
 ```
 

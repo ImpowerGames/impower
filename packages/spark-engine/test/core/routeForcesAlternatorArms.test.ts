@@ -280,7 +280,7 @@ describe("the route list names the arm the preview forced", () => {
     ]);
   };
 
-  const KEYED = ["1 = One.", "2 = Two.", "3 = Three."];
+  const KEYED = ["1 => One.", "2 => Two.", "3 => Three."];
 
   test("the middle arm of a cycle", block("cycle", THREE, "Second"), TIMEOUT);
   test("the last arm of a chain", block("chain", THREE, "Third"), TIMEOUT);
@@ -292,10 +292,10 @@ describe("the route list names the arm the preview forced", () => {
     () => {
       const lines = scene(
         "  mood = 1",
-        ...alternator("match mood", ["1 = One.", "2 = Two.", "other = Rest."]),
+        ...alternator("match mood", ["1 => One.", "2 => Two.", "other => Rest."]),
       );
       expect(entries(lines, "Rest")).toEqual([
-        ["forced", "match mood", 3, "| other = Rest."],
+        ["forced", "match mood", 3, "| other => Rest."],
       ]);
     },
     TIMEOUT,
@@ -306,8 +306,8 @@ describe("the route list names the arm the preview forced", () => {
       const lines = scene(
         "  mood = 1",
         "  match mood",
-        "    | 1 = -> hall",
-        "    | 2 = -> hall",
+        "    | 1 => -> hall",
+        "    | 2 => -> hall",
         "  end",
         "  After {gold}.",
         "  branch hall",
@@ -320,7 +320,7 @@ describe("the route list names the arm the preview forced", () => {
     },
     TIMEOUT,
   );
-  test("an arm of a plural", block("plural mood", ["one = Single.", "other = Many."], "Single"), TIMEOUT);
+  test("an arm of a plural", block("plural mood", ["one => Single.", "other => Many."], "Single"), TIMEOUT);
 
   for (const head of [
     "match mood + 1",
@@ -329,12 +329,12 @@ describe("the route list names the arm the preview forced", () => {
     "match math.max(mood, 1)",
     "plural mood + 1",
   ]) {
-    test(`the whole value of ${head}`, block(head, ["4 = Four.", "other = Rest."], "Four"), TIMEOUT);
+    test(`the whole value of ${head}`, block(head, ["4 => Four.", "other => Rest."], "Four"), TIMEOUT);
   }
 
   test("the whole value of a match used as a value", () => {
     const lines = scene(
-      "  local door = match mood + 1 | 1 = -> hall | 2 = -> vault | 9 = -> study end",
+      "  local door = match mood + 1 | 1 => -> hall | 2 => -> vault | 9 => -> study end",
       ...DOORS,
     );
     expect(entries(lines, "Raffles waits")).toEqual([
@@ -345,12 +345,12 @@ describe("the route list names the arm the preview forced", () => {
   test("the value of a match without the comment after it", () => {
     const lines = scene(
       "  match mood + 1 -- how the day feels",
-      "    | 4 = Four.",
-      "    | 5 = Five.",
+      "    | 4 => Four.",
+      "    | 5 => Five.",
       "  end",
     );
     expect(entries(lines, "Four.")).toEqual([
-      ["forced", "match mood + 1", 1, "| 4 = Four."],
+      ["forced", "match mood + 1", 1, "| 4 => Four."],
     ]);
   }, TIMEOUT);
 
@@ -384,7 +384,7 @@ describe("the route list names the arm the preview forced", () => {
 
   test("the alternator that was forced where two stand on one line", () => {
     const lines = scene(
-      "  local first, door = cycle | 1 | 2 | 3 end, match mood | 1 = -> hall | 2 = -> vault | 9 = -> study end",
+      "  local first, door = cycle | 1 | 2 | 3 end, match mood | 1 => -> hall | 2 => -> vault | 9 => -> study end",
       ...DOORS,
     );
     expect(entries(lines, "Raffles waits")).toEqual([
@@ -419,14 +419,14 @@ describe("the route list names the arm the preview forced", () => {
       "    | Outer.",
       "    |",
       "      match mood",
-      "        | 1 = One.",
-      "        | 2 = Two.",
+      "        | 1 => One.",
+      "        | 2 => Two.",
       "      end",
       "  end",
     );
     expect(entries(lines, "One.")).toEqual([
       ["forced", "cycle", 2, "|"],
-      ["forced", "match mood", 1, "| 1 = One."],
+      ["forced", "match mood", 1, "| 1 => One."],
     ]);
   }, TIMEOUT);
 
@@ -434,8 +434,8 @@ describe("the route list names the arm the preview forced", () => {
     const lines = scene(
       "  while true do",
       "    match mood",
-      "      | 1 = One.",
-      "      | 2 =",
+      "      | 1 => One.",
+      "      | 2 =>",
       "        break",
       "    end",
       "  end",
