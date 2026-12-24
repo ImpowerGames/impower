@@ -1,14 +1,12 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { LayoutInstruction } from "../../../core/types/Instruction";
+import type { RecursiveReadonly } from "../../../core/types/RecursiveReadonly";
 import type { OpenLayout } from "../state/UIStateStore";
 import { openedName, opensInside } from "../utils/openPath";
-import { isInside, leafOf, topOf, type LayoutPath } from "./layoutPaths";
+import { isInside, leafOf, topOf } from "./layoutPaths";
 import type { LayoutTree } from "./layoutTree";
 
-export interface OpenEntry {
-  readonly path: LayoutPath;
-  readonly auto?: true;
-}
+type OpenEntry = RecursiveReadonly<OpenLayout>;
 
 export const openName = ({ path }: OpenEntry): string => leafOf(path);
 
@@ -53,7 +51,10 @@ export const nextOpenLayouts = (
         : open;
       return withOpened(kept, name, e.auto, tree);
     }
+    case LayoutVerb.clear:
+      return open;
     default:
+      e.control satisfies never;
       return open;
   }
 };
@@ -71,7 +72,10 @@ export const nextScreensClosed = (
       return closed?.includes(name) ? closed : [...(closed ?? []), name];
     case LayoutVerb.open:
       return closed?.filter((screen) => screen !== name);
+    case LayoutVerb.clear:
+      return closed;
     default:
+      control satisfies never;
       return closed;
   }
 };
