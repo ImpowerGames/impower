@@ -616,7 +616,7 @@ portUpstreamFile("TypeInfer.annotations.test.cpp", [
     name: "luau_ice_triggers_an_ice_exception_with_flag",
     fixture: "Fixture",
     flags: { DebugLuauMagicTypes: true },
-    skip: { notApplicable: "checks that Luau's debug-only magic type `_luau_ice` raises an internal compiler error; Sparkdown has no debug magic types" },
+    internalError: "_luau_ice encountered",
     source: `
         local a: _luau_ice = 55
     `,
@@ -626,7 +626,7 @@ portUpstreamFile("TypeInfer.annotations.test.cpp", [
     name: "luau_ice_triggers_an_ice_exception_with_flag_handler",
     fixture: "Fixture",
     flags: { DebugLuauMagicTypes: true },
-    skip: { notApplicable: "checks that Luau's debug-only magic type `_luau_ice` reaches the internal-error handler; Sparkdown has no debug magic types" },
+    internalError: "_luau_ice encountered",
     source: `
         local a: _luau_ice = 55
     `,

@@ -10,39 +10,6 @@ const drive = async (h: any, instant = true) => {
   return beat;
 };
 
-describe("navigate never closes `main`", () => {
-  const SOURCE = `layout main {
-  textbox {
-    dialogue #clear {
-      text
-    }
-  }
-}
-layout menu {
-  text "Menu"
-}
-
-scene start
-  [[navigate to menu]]
-  Hello.
-end
-`;
-
-  test("an unscoped navigate leaves `main` mounted", async () => {
-    const h = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false });
-    await h.ready;
-    h.jumpToFlow("start");
-    const ui: any = h.game.module.ui;
-    expect(ui._mountedLayouts.has("main")).toBe(true);
-
-    h.reset();
-    await drive(h);
-
-    expect(ui._mountedLayouts.has("menu")).toBe(true);
-    expect(ui._mountedLayouts.has("main")).toBe(true);
-  });
-});
-
 describe("close and open of the SAME layout in one beat", () => {
   const SOURCE = `layout main {
   textbox {
@@ -79,7 +46,7 @@ end
   });
 });
 
-describe("navigate is a barrier across DIFFERENT layout names", () => {
+describe("an open inside a screen is a barrier across DIFFERENT layout names", () => {
   const SOURCE = `layout main {
   textbox {
     dialogue #clear {
@@ -87,20 +54,22 @@ describe("navigate is a barrier across DIFFERENT layout names", () => {
     }
   }
 }
-layout hud {
+screen box {
+}
+layout hud in box {
   text "HUD"
 }
-layout menu {
+layout menu in box {
   text "Menu"
 }
 
 scene start
-  [[open hud using fade over 0.5s]] [[navigate to menu]]
+  [[open hud using fade over 0.5s]] [[open box to menu]]
   Hello.
 end
 `;
 
-  test("an open before a navigate settles first and is then replaced by it", async () => {
+  test("an open before an open inside the same screen settles first and is then replaced by it", async () => {
     const h = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     h.jumpToFlow("start");

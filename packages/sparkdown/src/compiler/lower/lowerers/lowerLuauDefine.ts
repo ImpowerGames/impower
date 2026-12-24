@@ -130,7 +130,9 @@ function readDefineProperty(
   const valuesOf = propertyValuesOf(child, ctx);
   const errors: SourceMetadata[] = [];
   const readEnd = reports ? reportDefineProperty(child, ctx, structureErrors, valuesOf, errors) : null;
-  const property = hasName ? readPropertyDefinition(child, ctx, readEnd !== null, valuesOf, errors) : null;
+  const property = hasName
+    ? readPropertyDefinition(child, ctx, readEnd !== null, valuesOf, structureErrors, errors)
+    : null;
   if (!property) return { property, end: readEnd };
   return { property, end: property.value ? rangeOf(property.value.expr.location, ctx).to : child.to };
 }

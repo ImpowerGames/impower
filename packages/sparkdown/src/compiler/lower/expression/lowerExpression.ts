@@ -93,6 +93,7 @@ import {
   type LuauSource,
 } from "../luau/luauAst";
 import { reportValueInVain } from "../luau/lineContinuation";
+import { readsOwnLocal } from "../luau/statementReading";
 import {
   localHidesStdLib,
   makeGlobalFunctionCall,
@@ -683,7 +684,7 @@ function lowerColonMethodCall(
   ctx: LowerContext,
 ): Expression | null {
   const methodName = func.index;
-  if (func.expr instanceof AstExprLocal && !func.expr.upvalue) {
+  if (readsOwnLocal(func.expr)) {
     const lookup = lowerExpression(func.expr, source, ctx);
     if (!lookup) return null;
     if (stdlibMember && lookup instanceof VariableReference) {

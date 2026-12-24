@@ -1,4 +1,4 @@
-sparkdown [0..520]
+sparkdown [0..512]
  ├─ Scene [0..11]
  │   ├─ Scene_begin [0..6]
  │   │   ├─ Scene_begin_c1 0
@@ -446,440 +446,428 @@ sparkdown [0..520]
  │   │                   └─ OptionalWhitespace 262
  │   └─ AudioLine_c3 262
  ├─ Newline [262..263]: "\n"
- ├─ ImageLine [263..300]
+ ├─ ImageLine [263..296]
  │   ├─ ImageLine_c1 [263..265]
  │   │   └─ OptionalWhitespace [263..265]: "  "
- │   ├─ ImageLine_c2 [265..300]
- │   │   └─ ImageCommand [265..300]
+ │   ├─ ImageLine_c2 [265..296]
+ │   │   └─ ImageCommand [265..296]
  │   │       ├─ ImageCommand_begin [265..267]
  │   │       │   ├─ ImageCommand_begin_c1 [265..267]
  │   │       │   │   └─ ImageBeginMark [265..267]: "[["
  │   │       │   └─ ImageCommand_begin_c2 267
- │   │       ├─ ImageCommand_content [267..298]
- │   │       │   └─ ImageCommandContent [267..298]
- │   │       │       └─ ImageCommandContent_c1 [267..298]
- │   │       │           └─ ImageCommandNavigation [267..298]
- │   │       │               ├─ ImageCommandNavigation_c1 [267..275]
- │   │       │               │   └─ AssetCommandControl [267..275]: "navigate"
- │   │       │               ├─ ImageCommandNavigation_c2 275
- │   │       │               ├─ ImageCommandNavigation_c3 275
- │   │       │               ├─ ImageCommandNavigation_c4 275
- │   │       │               ├─ ImageCommandNavigation_c5 275
- │   │       │               ├─ ImageCommandNavigation_c6 [275..276]
- │   │       │               │   └─ RequiredWhitespace [275..276]: " "
- │   │       │               ├─ ImageCommandNavigation_c7 [276..280]
- │   │       │               │   └─ AssetCommandTarget [276..280]: "main"
- │   │       │               ├─ ImageCommandNavigation_c8 [280..281]
- │   │       │               │   └─ RequiredWhitespace [280..281]: " "
- │   │       │               ├─ ImageCommandNavigation_c9 [281..288]
- │   │       │               │   └─ AssetCommandValueClause [281..288]
- │   │       │               │       ├─ AssetCommandValueClause_c1 [281..283]
- │   │       │               │       │   └─ AssetCommandClauseKeyword [281..283]: "to"
- │   │       │               │       ├─ AssetCommandValueClause_c2 [283..284]
- │   │       │               │       │   └─ RequiredWhitespace [283..284]: " "
- │   │       │               │       └─ AssetCommandValueClause_c3 [284..288]
- │   │       │               │           └─ AssetCommandClauseValue [284..288]
- │   │       │               │               └─ AssetCommandClauseValue_c1 [284..288]
- │   │       │               │                   └─ NameValue [284..288]: "menu"
- │   │       │               ├─ ImageCommandNavigation_c10 [288..298]
- │   │       │               │   ├─ AssetCommandSeparator [288..289]
- │   │       │               │   │   └─ AssetCommandSeparator_c1 [288..289]
- │   │       │               │   │       └─ RequiredWhitespace [288..289]: " "
- │   │       │               │   └─ AssetCommandValueClause [289..298]
- │   │       │               │       ├─ AssetCommandValueClause_c1 [289..293]
- │   │       │               │       │   └─ AssetCommandClauseKeyword [289..293]: "with"
- │   │       │               │       ├─ AssetCommandValueClause_c2 [293..294]
- │   │       │               │       │   └─ RequiredWhitespace [293..294]: " "
- │   │       │               │       └─ AssetCommandValueClause_c3 [294..298]
- │   │       │               │           └─ AssetCommandClauseValue [294..298]
- │   │       │               │               └─ AssetCommandClauseValue_c1 [294..298]
- │   │       │               │                   └─ NameValue [294..298]: "spin"
- │   │       │               ├─ ImageCommandNavigation_c11 298
- │   │       │               └─ ImageCommandNavigation_c12 298
- │   │       └─ ImageCommand_end [298..300]
- │   │           ├─ ImageCommand_end_c1 298
- │   │           ├─ ImageCommand_end_c2 [298..300]
- │   │           │   └─ ImageEndMark [298..300]: "]]"
- │   │           └─ ImageCommand_end_c3 300
- │   │               └─ ImageCommand_end_c3 300
- │   │                   └─ OptionalWhitespace 300
- │   └─ ImageLine_c3 300
- ├─ Newline [300..301]: "\n"
- ├─ ImageLine [301..333]
- │   ├─ ImageLine_c1 [301..303]
- │   │   └─ OptionalWhitespace [301..303]: "  "
- │   ├─ ImageLine_c2 [303..333]
- │   │   └─ ImageCommand [303..333]
- │   │       ├─ ImageCommand_begin [303..305]
- │   │       │   ├─ ImageCommand_begin_c1 [303..305]
- │   │       │   │   └─ ImageBeginMark [303..305]: "[["
- │   │       │   └─ ImageCommand_begin_c2 305
- │   │       ├─ ImageCommand_content [305..331]
- │   │       │   └─ ImageCommandContent [305..331]
- │   │       │       └─ ImageCommandContent_c1 [305..331]
- │   │       │           └─ ImageCommandNavigation [305..331]
- │   │       │               ├─ ImageCommandNavigation_c1 [305..313]
- │   │       │               │   └─ AssetCommandControl [305..313]: "navigate"
- │   │       │               ├─ ImageCommandNavigation_c2 313
- │   │       │               ├─ ImageCommandNavigation_c3 313
- │   │       │               ├─ ImageCommandNavigation_c4 313
- │   │       │               ├─ ImageCommandNavigation_c5 [313..331]
- │   │       │               │   ├─ AssetCommandSeparator [313..314]
- │   │       │               │   │   └─ AssetCommandSeparator_c1 [313..314]
- │   │       │               │   │       └─ RequiredWhitespace [313..314]: " "
- │   │       │               │   ├─ AssetCommandValueClause [314..323]
- │   │       │               │   │   ├─ AssetCommandValueClause_c1 [314..318]
- │   │       │               │   │   │   └─ AssetCommandClauseKeyword [314..318]: "with"
- │   │       │               │   │   ├─ AssetCommandValueClause_c2 [318..319]
- │   │       │               │   │   │   └─ RequiredWhitespace [318..319]: " "
- │   │       │               │   │   └─ AssetCommandValueClause_c3 [319..323]
- │   │       │               │   │       └─ AssetCommandClauseValue [319..323]
- │   │       │               │   │           └─ AssetCommandClauseValue_c1 [319..323]
- │   │       │               │   │               └─ NameValue [319..323]: "main"
- │   │       │               │   ├─ AssetCommandSeparator [323..324]
- │   │       │               │   │   └─ AssetCommandSeparator_c1 [323..324]
- │   │       │               │   │       └─ RequiredWhitespace [323..324]: " "
- │   │       │               │   └─ AssetCommandValueClause [324..331]
- │   │       │               │       ├─ AssetCommandValueClause_c1 [324..326]
- │   │       │               │       │   └─ AssetCommandClauseKeyword [324..326]: "to"
- │   │       │               │       ├─ AssetCommandValueClause_c2 [326..327]
- │   │       │               │       │   └─ RequiredWhitespace [326..327]: " "
- │   │       │               │       └─ AssetCommandValueClause_c3 [327..331]
- │   │       │               │           └─ AssetCommandClauseValue [327..331]
- │   │       │               │               └─ AssetCommandClauseValue_c1 [327..331]
- │   │       │               │                   └─ NameValue [327..331]: "menu"
- │   │       │               ├─ ImageCommandNavigation_c6 331
- │   │       │               ├─ ImageCommandNavigation_c7 331
- │   │       │               ├─ ImageCommandNavigation_c8 331
- │   │       │               ├─ ImageCommandNavigation_c9 331
- │   │       │               ├─ ImageCommandNavigation_c10 331
- │   │       │               ├─ ImageCommandNavigation_c11 331
- │   │       │               └─ ImageCommandNavigation_c12 331
- │   │       └─ ImageCommand_end [331..333]
- │   │           ├─ ImageCommand_end_c1 331
- │   │           ├─ ImageCommand_end_c2 [331..333]
- │   │           │   └─ ImageEndMark [331..333]: "]]"
- │   │           └─ ImageCommand_end_c3 333
- │   │               └─ ImageCommand_end_c3 333
- │   │                   └─ OptionalWhitespace 333
- │   └─ ImageLine_c3 333
- ├─ Newline [333..334]: "\n"
- ├─ ImageLine [334..370]
- │   ├─ ImageLine_c1 [334..336]
- │   │   └─ OptionalWhitespace [334..336]: "  "
- │   ├─ ImageLine_c2 [336..370]
- │   │   └─ ImageCommand [336..370]
- │   │       ├─ ImageCommand_begin [336..338]
- │   │       │   ├─ ImageCommand_begin_c1 [336..338]
- │   │       │   │   └─ ImageBeginMark [336..338]: "[["
- │   │       │   └─ ImageCommand_begin_c2 338
- │   │       ├─ ImageCommand_content [338..368]
- │   │       │   └─ ImageCommandContent [338..368]
- │   │       │       └─ ImageCommandContent_c1 [338..368]
- │   │       │           └─ ImageCommandControlled [338..368]
- │   │       │               ├─ ImageCommandControlled_c1 [338..342]
- │   │       │               │   └─ AssetCommandControl [338..342]: "show"
- │   │       │               ├─ ImageCommandControlled_c2 [342..343]
- │   │       │               │   └─ RequiredWhitespace [342..343]: " "
- │   │       │               ├─ ImageCommandControlled_c3 [343..347]
- │   │       │               │   └─ AssetCommandTarget [343..347]: "with"
- │   │       │               ├─ ImageCommandControlled_c4 [347..368]
- │   │       │               │   ├─ AssetCommandSeparator [347..348]
- │   │       │               │   │   └─ AssetCommandSeparator_c1 [347..348]
- │   │       │               │   │       └─ RequiredWhitespace [347..348]: " "
- │   │       │               │   ├─ AssetCommandName [348..356]
- │   │       │               │   │   └─ AssetCommandName_c1 [348..356]
- │   │       │               │   │       └─ AssetCommandFileName [348..356]: "backdrop"
- │   │       │               │   ├─ AssetCommandSeparator [356..357]
- │   │       │               │   │   └─ AssetCommandSeparator_c1 [356..357]
- │   │       │               │   │       └─ RequiredWhitespace [356..357]: " "
- │   │       │               │   ├─ AssetCommandName [357..360]
- │   │       │               │   │   └─ AssetCommandName_c1 [357..360]
- │   │       │               │   │       └─ AssetCommandFileName [357..360]: "mia"
- │   │       │               │   ├─ AssetCommandSeparator [360..361]
- │   │       │               │   │   └─ AssetCommandSeparator_c1 [360..361]
- │   │       │               │   │       └─ RequiredWhitespace [360..361]: " "
- │   │       │               │   ├─ AssetCommandAddOperator [361..362]: "+"
- │   │       │               │   ├─ AssetCommandSeparator [362..363]
- │   │       │               │   │   └─ AssetCommandSeparator_c1 [362..363]
- │   │       │               │   │       └─ RequiredWhitespace [362..363]: " "
- │   │       │               │   └─ AssetCommandName [363..368]
- │   │       │               │       └─ AssetCommandName_c1 [363..368]
- │   │       │               │           └─ AssetCommandFileName [363..368]: "bunny"
- │   │       │               ├─ ImageCommandControlled_c5 368
- │   │       │               ├─ ImageCommandControlled_c6 368
- │   │       │               └─ ImageCommandControlled_c7 368
- │   │       └─ ImageCommand_end [368..370]
- │   │           ├─ ImageCommand_end_c1 368
- │   │           ├─ ImageCommand_end_c2 [368..370]
- │   │           │   └─ ImageEndMark [368..370]: "]]"
- │   │           └─ ImageCommand_end_c3 370
- │   │               └─ ImageCommand_end_c3 370
- │   │                   └─ OptionalWhitespace 370
- │   └─ ImageLine_c3 370
- ├─ Newline [370..371]: "\n"
- ├─ ImageLine [371..391]
- │   ├─ ImageLine_c1 [371..373]
- │   │   └─ OptionalWhitespace [371..373]: "  "
- │   ├─ ImageLine_c2 [373..391]
- │   │   └─ ImageCommand [373..391]
- │   │       ├─ ImageCommand_begin [373..375]
- │   │       │   ├─ ImageCommand_begin_c1 [373..375]
- │   │       │   │   └─ ImageBeginMark [373..375]: "[["
- │   │       │   └─ ImageCommand_begin_c2 375
- │   │       ├─ ImageCommand_content [375..389]
- │   │       │   └─ ImageCommandContent [375..389]
- │   │       │       └─ ImageCommandContent_c1 [375..389]
- │   │       │           └─ AssetCommandNamesFirst [375..389]
- │   │       │               ├─ AssetCommandNamesFirst_c1 [375..378]
- │   │       │               │   └─ AssetCommandName [375..378]
- │   │       │               │       └─ AssetCommandName_c1 [375..378]
- │   │       │               │           └─ AssetCommandFileName [375..378]: "mia"
- │   │       │               ├─ AssetCommandNamesFirst_c2 [378..389]
- │   │       │               │   ├─ AssetCommandSeparator [378..379]
- │   │       │               │   │   └─ AssetCommandSeparator_c1 [378..379]
- │   │       │               │   │       └─ RequiredWhitespace [378..379]: "\t"
- │   │       │               │   └─ AssetCommandValueClause [379..389]
- │   │       │               │       ├─ AssetCommandValueClause_c1 [379..384]
- │   │       │               │       │   └─ AssetCommandClauseKeyword [379..384]: "morph"
- │   │       │               │       ├─ AssetCommandValueClause_c2 [384..385]
- │   │       │               │       │   └─ RequiredWhitespace [384..385]: "\t"
- │   │       │               │       └─ AssetCommandValueClause_c3 [385..389]
- │   │       │               │           └─ AssetCommandClauseValue [385..389]
- │   │       │               │               └─ AssetCommandClauseValue_c1 [385..389]
- │   │       │               │                   └─ NameValue [385..389]: "talk"
- │   │       │               ├─ AssetCommandNamesFirst_c3 389
- │   │       │               └─ AssetCommandNamesFirst_c4 389
- │   │       └─ ImageCommand_end [389..391]
- │   │           ├─ ImageCommand_end_c1 389
- │   │           ├─ ImageCommand_end_c2 [389..391]
- │   │           │   └─ ImageEndMark [389..391]: "]]"
- │   │           └─ ImageCommand_end_c3 391
- │   │               └─ ImageCommand_end_c3 391
- │   │                   └─ OptionalWhitespace 391
- │   └─ ImageLine_c3 391
- ├─ Newline [391..392]: "\n"
- ├─ ImageLine [392..416]
- │   ├─ ImageLine_c1 [392..394]
- │   │   └─ OptionalWhitespace [392..394]: "  "
- │   ├─ ImageLine_c2 [394..416]
- │   │   └─ ImageCommand [394..416]
- │   │       ├─ ImageCommand_begin [394..396]
- │   │       │   ├─ ImageCommand_begin_c1 [394..396]
- │   │       │   │   └─ ImageBeginMark [394..396]: "[["
- │   │       │   └─ ImageCommand_begin_c2 396
- │   │       ├─ ImageCommand_content [396..414]
- │   │       │   └─ ImageCommandContent [396..414]
- │   │       │       └─ ImageCommandContent_c1 [396..414]
- │   │       │           └─ AssetCommandNamesFirst [396..414]
- │   │       │               ├─ AssetCommandNamesFirst_c1 [396..414]
- │   │       │               │   ├─ AssetCommandName [396..407]
- │   │       │               │   │   └─ AssetCommandName_c1 [396..407]
- │   │       │               │   │       └─ AssetCommandFileName [396..407]: "nonexistent"
- │   │       │               │   ├─ AssetCommandSeparator [407..408]
- │   │       │               │   │   └─ AssetCommandSeparator_c1 [407..408]
- │   │       │               │   │       └─ RequiredWhitespace [407..408]: " "
- │   │       │               │   ├─ AssetCommandAddOperator [408..409]: "+"
- │   │       │               │   ├─ AssetCommandSeparator [409..410]
- │   │       │               │   │   └─ AssetCommandSeparator_c1 [409..410]
- │   │       │               │   │       └─ RequiredWhitespace [409..410]: " "
- │   │       │               │   └─ AssetCommandNoneName [410..414]
- │   │       │               │       ├─ AssetCommandNoneName_c1 [410..414]
- │   │       │               │       │   └─ AssetCommandKeywordNone [410..414]: "none"
- │   │       │               │       ├─ AssetCommandNoneName_c2 414
- │   │       │               │       ├─ AssetCommandNoneName_c3 414
- │   │       │               │       └─ AssetCommandNoneName_c4 414
- │   │       │               ├─ AssetCommandNamesFirst_c2 414
- │   │       │               ├─ AssetCommandNamesFirst_c3 414
- │   │       │               └─ AssetCommandNamesFirst_c4 414
- │   │       └─ ImageCommand_end [414..416]
- │   │           ├─ ImageCommand_end_c1 414
- │   │           ├─ ImageCommand_end_c2 [414..416]
- │   │           │   └─ ImageEndMark [414..416]: "]]"
- │   │           └─ ImageCommand_end_c3 416
- │   │               └─ ImageCommand_end_c3 416
- │   │                   └─ OptionalWhitespace 416
- │   └─ ImageLine_c3 416
- ├─ Newline [416..417]: "\n"
- ├─ ImageLine [417..446]
- │   ├─ ImageLine_c1 [417..419]
- │   │   └─ OptionalWhitespace [417..419]: "  "
- │   ├─ ImageLine_c2 [419..446]
- │   │   └─ ImageCommand [419..446]
- │   │       ├─ ImageCommand_begin [419..421]
- │   │       │   ├─ ImageCommand_begin_c1 [419..421]
- │   │       │   │   └─ ImageBeginMark [419..421]: "[["
- │   │       │   └─ ImageCommand_begin_c2 421
- │   │       ├─ ImageCommand_content [421..444]
- │   │       │   └─ ImageCommandContent [421..444]
- │   │       │       └─ ImageCommandContent_c1 [421..444]
- │   │       │           └─ AssetCommandNamesFirst [421..444]
- │   │       │               ├─ AssetCommandNamesFirst_c1 [421..433]
- │   │       │               │   ├─ AssetCommandName [421..424]
- │   │       │               │   │   └─ AssetCommandName_c1 [421..424]
- │   │       │               │   │       └─ AssetCommandFileName [421..424]: "mia"
- │   │       │               │   ├─ AssetCommandAddOperator [424..425]: "+"
- │   │       │               │   └─ AssetCommandName [425..433]
- │   │       │               │       └─ AssetCommandName_c1 [425..433]
- │   │       │               │           └─ AssetCommandFileName [425..433]: "nonesuch"
- │   │       │               ├─ AssetCommandNamesFirst_c2 [433..444]
- │   │       │               │   ├─ AssetCommandSeparator [433..434]
- │   │       │               │   │   └─ AssetCommandSeparator_c1 [433..434]
- │   │       │               │   │       └─ RequiredWhitespace [433..434]: " "
- │   │       │               │   └─ AssetCommandValueClause [434..444]
- │   │       │               │       ├─ AssetCommandValueClause_c1 [434..439]
- │   │       │               │       │   └─ AssetCommandClauseKeyword [434..439]: "morph"
- │   │       │               │       ├─ AssetCommandValueClause_c2 [439..440]
- │   │       │               │       │   └─ RequiredWhitespace [439..440]: " "
- │   │       │               │       └─ AssetCommandValueClause_c3 [440..444]
- │   │       │               │           └─ AssetCommandClauseValue [440..444]
- │   │       │               │               └─ AssetCommandClauseValue_c1 [440..444]
- │   │       │               │                   └─ NameValue [440..444]: "none"
- │   │       │               ├─ AssetCommandNamesFirst_c3 444
- │   │       │               └─ AssetCommandNamesFirst_c4 444
- │   │       └─ ImageCommand_end [444..446]
- │   │           ├─ ImageCommand_end_c1 444
- │   │           ├─ ImageCommand_end_c2 [444..446]
- │   │           │   └─ ImageEndMark [444..446]: "]]"
- │   │           └─ ImageCommand_end_c3 446
- │   │               └─ ImageCommand_end_c3 446
- │   │                   └─ OptionalWhitespace 446
- │   └─ ImageLine_c3 446
- ├─ Newline [446..447]: "\n"
- ├─ ImageLine [447..468]
- │   ├─ ImageLine_c1 [447..449]
- │   │   └─ OptionalWhitespace [447..449]: "  "
- │   ├─ ImageLine_c2 [449..468]
- │   │   └─ ImageCommand [449..468]
- │   │       ├─ ImageCommand_begin [449..451]
- │   │       │   ├─ ImageCommand_begin_c1 [449..451]
- │   │       │   │   └─ ImageBeginMark [449..451]: "[["
- │   │       │   └─ ImageCommand_begin_c2 451
- │   │       ├─ ImageCommand_content [451..466]
- │   │       │   └─ ImageCommandContent [451..466]
- │   │       │       └─ ImageCommandContent_c1 [451..466]
- │   │       │           └─ AssetCommandNamesFirst [451..466]
- │   │       │               ├─ AssetCommandNamesFirst_c1 [451..466]
- │   │       │               │   └─ AssetCommandNoneName [451..466]
- │   │       │               │       ├─ AssetCommandNoneName_c1 [451..455]
- │   │       │               │       │   └─ AssetCommandKeywordNone [451..455]: "none"
- │   │       │               │       ├─ AssetCommandNoneName_c2 [455..466]
- │   │       │               │       │   └─ AssetCommandFilter [455..466]
- │   │       │               │       │       ├─ AssetCommandFilter_c1 [455..456]
- │   │       │               │       │       │   └─ AssetCommandFilterOperator [455..456]: ":"
- │   │       │               │       │       └─ AssetCommandFilter_c2 [456..466]
- │   │       │               │       │           └─ AssetCommandFilterName [456..466]: "mouth.open"
- │   │       │               │       ├─ AssetCommandNoneName_c3 466
- │   │       │               │       └─ AssetCommandNoneName_c4 466
- │   │       │               ├─ AssetCommandNamesFirst_c2 466
- │   │       │               ├─ AssetCommandNamesFirst_c3 466
- │   │       │               └─ AssetCommandNamesFirst_c4 466
- │   │       └─ ImageCommand_end [466..468]
- │   │           ├─ ImageCommand_end_c1 466
- │   │           ├─ ImageCommand_end_c2 [466..468]
- │   │           │   └─ ImageEndMark [466..468]: "]]"
- │   │           └─ ImageCommand_end_c3 468
- │   │               └─ ImageCommand_end_c3 468
- │   │                   └─ OptionalWhitespace 468
- │   └─ ImageLine_c3 468
- ├─ Newline [468..469]: "\n"
- ├─ ImageLine [469..480]
- │   ├─ ImageLine_c1 [469..471]
- │   │   └─ OptionalWhitespace [469..471]: "  "
- │   ├─ ImageLine_c2 [471..480]
- │   │   └─ ImageCommand [471..480]
- │   │       ├─ ImageCommand_begin [471..473]
- │   │       │   ├─ ImageCommand_begin_c1 [471..473]
- │   │       │   │   └─ ImageBeginMark [471..473]: "[["
- │   │       │   └─ ImageCommand_begin_c2 473
- │   │       ├─ ImageCommand_content [473..478]
- │   │       │   └─ ImageCommandContent [473..478]
- │   │       │       └─ ImageCommandContent_c1 [473..478]
- │   │       │           └─ AssetCommandNamesFirst [473..478]
- │   │       │               ├─ AssetCommandNamesFirst_c1 [473..478]
- │   │       │               │   └─ AssetCommandName [473..478]
- │   │       │               │       └─ AssetCommandName_c1 [473..478]
- │   │       │               │           ├─ IllegalChar [473..474]: "#"
- │   │       │               │           └─ AssetCommandFileName [474..478]: "none"
- │   │       │               ├─ AssetCommandNamesFirst_c2 478
- │   │       │               ├─ AssetCommandNamesFirst_c3 478
- │   │       │               └─ AssetCommandNamesFirst_c4 478
- │   │       └─ ImageCommand_end [478..480]
- │   │           ├─ ImageCommand_end_c1 478
- │   │           ├─ ImageCommand_end_c2 [478..480]
- │   │           │   └─ ImageEndMark [478..480]: "]]"
- │   │           └─ ImageCommand_end_c3 480
- │   │               └─ ImageCommand_end_c3 480
- │   │                   └─ OptionalWhitespace 480
- │   └─ ImageLine_c3 480
- ├─ Newline [480..481]: "\n"
- ├─ ImageLine [481..503]
- │   ├─ ImageLine_c1 [481..483]
- │   │   └─ OptionalWhitespace [481..483]: "  "
- │   ├─ ImageLine_c2 [483..503]
- │   │   └─ ImageCommand [483..503]
- │   │       ├─ ImageCommand_begin [483..485]
- │   │       │   ├─ ImageCommand_begin_c1 [483..485]
- │   │       │   │   └─ ImageBeginMark [483..485]: "[["
- │   │       │   └─ ImageCommand_begin_c2 485
- │   │       ├─ ImageCommand_content [485..501]
- │   │       │   └─ ImageCommandContent [485..501]
- │   │       │       └─ ImageCommandContent_c1 [485..501]
- │   │       │           └─ AssetCommandNamesFirst [485..501]
- │   │       │               ├─ AssetCommandNamesFirst_c1 [485..501]
- │   │       │               │   └─ AssetCommandName [485..501]
- │   │       │               │       └─ AssetCommandName_c1 [485..501]
- │   │       │               │           ├─ IllegalChar [485..486]: "#"
- │   │       │               │           └─ AssetCommandFilteredFileName [486..501]
- │   │       │               │               ├─ AssetCommandFilteredFileName_c1 [486..490]
- │   │       │               │               │   └─ AssetCommandFileName [486..490]: "none"
- │   │       │               │               └─ AssetCommandFilteredFileName_c2 [490..501]
- │   │       │               │                   └─ AssetCommandFilter [490..501]
- │   │       │               │                       ├─ AssetCommandFilter_c1 [490..491]
- │   │       │               │                       │   └─ AssetCommandFilterOperator [490..491]: ":"
- │   │       │               │                       └─ AssetCommandFilter_c2 [491..501]
- │   │       │               │                           └─ AssetCommandFilterName [491..501]: "mouth.open"
- │   │       │               ├─ AssetCommandNamesFirst_c2 501
- │   │       │               ├─ AssetCommandNamesFirst_c3 501
- │   │       │               └─ AssetCommandNamesFirst_c4 501
- │   │       └─ ImageCommand_end [501..503]
- │   │           ├─ ImageCommand_end_c1 501
- │   │           ├─ ImageCommand_end_c2 [501..503]
- │   │           │   └─ ImageEndMark [501..503]: "]]"
- │   │           └─ ImageCommand_end_c3 503
- │   │               └─ ImageCommand_end_c3 503
- │   │                   └─ OptionalWhitespace 503
- │   └─ ImageLine_c3 503
- ├─ Newline [503..504]: "\n"
- ├─ AudioLine [504..515]
- │   ├─ AudioLine_c1 [504..506]
- │   │   └─ OptionalWhitespace [504..506]: "  "
- │   ├─ AudioLine_c2 [506..515]
- │   │   └─ AudioCommand [506..515]
- │   │       ├─ AudioCommand_begin [506..508]
- │   │       │   ├─ AudioCommand_begin_c1 [506..508]
- │   │       │   │   └─ AudioBeginMark [506..508]: "(("
- │   │       │   └─ AudioCommand_begin_c2 508
- │   │       ├─ AudioCommand_content [508..513]
- │   │       │   └─ AudioCommandContent [508..513]
- │   │       │       └─ AudioCommandContent_c1 [508..513]
- │   │       │           └─ AssetCommandNamesFirst [508..513]
- │   │       │               ├─ AssetCommandNamesFirst_c1 [508..513]
- │   │       │               │   └─ AssetCommandName [508..513]
- │   │       │               │       └─ AssetCommandName_c1 [508..513]
- │   │       │               │           ├─ IllegalChar [508..509]: "#"
- │   │       │               │           └─ AssetCommandFileName [509..513]: "none"
- │   │       │               ├─ AssetCommandNamesFirst_c2 513
- │   │       │               ├─ AssetCommandNamesFirst_c3 513
- │   │       │               └─ AssetCommandNamesFirst_c4 513
- │   │       └─ AudioCommand_end [513..515]
- │   │           ├─ AudioCommand_end_c1 513
- │   │           ├─ AudioCommand_end_c2 [513..515]
- │   │           │   └─ AudioEndMark [513..515]: "))"
- │   │           └─ AudioCommand_end_c3 515
- │   │               └─ AudioCommand_end_c3 515
- │   │                   └─ OptionalWhitespace 515
- │   └─ AudioLine_c3 515
- ├─ Newline [515..516]: "\n"
- ├─ LuauEndKeyword [516..519]: "end"
- └─ Newline [519..520]: "\n"
+ │   │       ├─ ImageCommand_content [267..294]
+ │   │       │   └─ ImageCommandContent [267..294]
+ │   │       │       └─ ImageCommandContent_c1 [267..294]
+ │   │       │           └─ ImageCommandControlled [267..294]
+ │   │       │               ├─ ImageCommandControlled_c1 [267..271]
+ │   │       │               │   └─ AssetCommandControl [267..271]: "open"
+ │   │       │               ├─ ImageCommandControlled_c2 [271..272]
+ │   │       │               │   └─ RequiredWhitespace [271..272]: " "
+ │   │       │               ├─ ImageCommandControlled_c3 [272..276]
+ │   │       │               │   └─ AssetCommandTarget [272..276]: "main"
+ │   │       │               ├─ ImageCommandControlled_c4 276
+ │   │       │               ├─ ImageCommandControlled_c5 [276..294]
+ │   │       │               │   ├─ AssetCommandSeparator [276..277]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [276..277]
+ │   │       │               │   │       └─ RequiredWhitespace [276..277]: " "
+ │   │       │               │   ├─ AssetCommandValueClause [277..284]
+ │   │       │               │   │   ├─ AssetCommandValueClause_c1 [277..279]
+ │   │       │               │   │   │   └─ AssetCommandClauseKeyword [277..279]: "to"
+ │   │       │               │   │   ├─ AssetCommandValueClause_c2 [279..280]
+ │   │       │               │   │   │   └─ RequiredWhitespace [279..280]: " "
+ │   │       │               │   │   └─ AssetCommandValueClause_c3 [280..284]
+ │   │       │               │   │       └─ AssetCommandClauseValue [280..284]
+ │   │       │               │   │           └─ AssetCommandClauseValue_c1 [280..284]
+ │   │       │               │   │               └─ NameValue [280..284]: "menu"
+ │   │       │               │   ├─ AssetCommandSeparator [284..285]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [284..285]
+ │   │       │               │   │       └─ RequiredWhitespace [284..285]: " "
+ │   │       │               │   └─ AssetCommandValueClause [285..294]
+ │   │       │               │       ├─ AssetCommandValueClause_c1 [285..289]
+ │   │       │               │       │   └─ AssetCommandClauseKeyword [285..289]: "with"
+ │   │       │               │       ├─ AssetCommandValueClause_c2 [289..290]
+ │   │       │               │       │   └─ RequiredWhitespace [289..290]: " "
+ │   │       │               │       └─ AssetCommandValueClause_c3 [290..294]
+ │   │       │               │           └─ AssetCommandClauseValue [290..294]
+ │   │       │               │               └─ AssetCommandClauseValue_c1 [290..294]
+ │   │       │               │                   └─ NameValue [290..294]: "spin"
+ │   │       │               ├─ ImageCommandControlled_c6 294
+ │   │       │               └─ ImageCommandControlled_c7 294
+ │   │       └─ ImageCommand_end [294..296]
+ │   │           ├─ ImageCommand_end_c1 294
+ │   │           ├─ ImageCommand_end_c2 [294..296]
+ │   │           │   └─ ImageEndMark [294..296]: "]]"
+ │   │           └─ ImageCommand_end_c3 296
+ │   │               └─ ImageCommand_end_c3 296
+ │   │                   └─ OptionalWhitespace 296
+ │   └─ ImageLine_c3 296
+ ├─ Newline [296..297]: "\n"
+ ├─ ImageLine [297..325]
+ │   ├─ ImageLine_c1 [297..299]
+ │   │   └─ OptionalWhitespace [297..299]: "  "
+ │   ├─ ImageLine_c2 [299..325]
+ │   │   └─ ImageCommand [299..325]
+ │   │       ├─ ImageCommand_begin [299..301]
+ │   │       │   ├─ ImageCommand_begin_c1 [299..301]
+ │   │       │   │   └─ ImageBeginMark [299..301]: "[["
+ │   │       │   └─ ImageCommand_begin_c2 301
+ │   │       ├─ ImageCommand_content [301..323]
+ │   │       │   └─ ImageCommandContent [301..323]
+ │   │       │       └─ ImageCommandContent_c1 [301..323]
+ │   │       │           └─ ImageCommandControlled [301..323]
+ │   │       │               ├─ ImageCommandControlled_c1 [301..305]
+ │   │       │               │   └─ AssetCommandControl [301..305]: "open"
+ │   │       │               ├─ ImageCommandControlled_c2 [305..306]
+ │   │       │               │   └─ RequiredWhitespace [305..306]: " "
+ │   │       │               ├─ ImageCommandControlled_c3 [306..310]
+ │   │       │               │   └─ AssetCommandTarget [306..310]: "with"
+ │   │       │               ├─ ImageCommandControlled_c4 [310..315]
+ │   │       │               │   ├─ AssetCommandSeparator [310..311]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [310..311]
+ │   │       │               │   │       └─ RequiredWhitespace [310..311]: " "
+ │   │       │               │   └─ AssetCommandName [311..315]
+ │   │       │               │       └─ AssetCommandName_c1 [311..315]
+ │   │       │               │           └─ AssetCommandFileName [311..315]: "main"
+ │   │       │               ├─ ImageCommandControlled_c5 [315..323]
+ │   │       │               │   ├─ AssetCommandSeparator [315..316]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [315..316]
+ │   │       │               │   │       └─ RequiredWhitespace [315..316]: " "
+ │   │       │               │   └─ AssetCommandValueClause [316..323]
+ │   │       │               │       ├─ AssetCommandValueClause_c1 [316..318]
+ │   │       │               │       │   └─ AssetCommandClauseKeyword [316..318]: "to"
+ │   │       │               │       ├─ AssetCommandValueClause_c2 [318..319]
+ │   │       │               │       │   └─ RequiredWhitespace [318..319]: " "
+ │   │       │               │       └─ AssetCommandValueClause_c3 [319..323]
+ │   │       │               │           └─ AssetCommandClauseValue [319..323]
+ │   │       │               │               └─ AssetCommandClauseValue_c1 [319..323]
+ │   │       │               │                   └─ NameValue [319..323]: "menu"
+ │   │       │               ├─ ImageCommandControlled_c6 323
+ │   │       │               └─ ImageCommandControlled_c7 323
+ │   │       └─ ImageCommand_end [323..325]
+ │   │           ├─ ImageCommand_end_c1 323
+ │   │           ├─ ImageCommand_end_c2 [323..325]
+ │   │           │   └─ ImageEndMark [323..325]: "]]"
+ │   │           └─ ImageCommand_end_c3 325
+ │   │               └─ ImageCommand_end_c3 325
+ │   │                   └─ OptionalWhitespace 325
+ │   └─ ImageLine_c3 325
+ ├─ Newline [325..326]: "\n"
+ ├─ ImageLine [326..362]
+ │   ├─ ImageLine_c1 [326..328]
+ │   │   └─ OptionalWhitespace [326..328]: "  "
+ │   ├─ ImageLine_c2 [328..362]
+ │   │   └─ ImageCommand [328..362]
+ │   │       ├─ ImageCommand_begin [328..330]
+ │   │       │   ├─ ImageCommand_begin_c1 [328..330]
+ │   │       │   │   └─ ImageBeginMark [328..330]: "[["
+ │   │       │   └─ ImageCommand_begin_c2 330
+ │   │       ├─ ImageCommand_content [330..360]
+ │   │       │   └─ ImageCommandContent [330..360]
+ │   │       │       └─ ImageCommandContent_c1 [330..360]
+ │   │       │           └─ ImageCommandControlled [330..360]
+ │   │       │               ├─ ImageCommandControlled_c1 [330..334]
+ │   │       │               │   └─ AssetCommandControl [330..334]: "show"
+ │   │       │               ├─ ImageCommandControlled_c2 [334..335]
+ │   │       │               │   └─ RequiredWhitespace [334..335]: " "
+ │   │       │               ├─ ImageCommandControlled_c3 [335..339]
+ │   │       │               │   └─ AssetCommandTarget [335..339]: "with"
+ │   │       │               ├─ ImageCommandControlled_c4 [339..360]
+ │   │       │               │   ├─ AssetCommandSeparator [339..340]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [339..340]
+ │   │       │               │   │       └─ RequiredWhitespace [339..340]: " "
+ │   │       │               │   ├─ AssetCommandName [340..348]
+ │   │       │               │   │   └─ AssetCommandName_c1 [340..348]
+ │   │       │               │   │       └─ AssetCommandFileName [340..348]: "backdrop"
+ │   │       │               │   ├─ AssetCommandSeparator [348..349]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [348..349]
+ │   │       │               │   │       └─ RequiredWhitespace [348..349]: " "
+ │   │       │               │   ├─ AssetCommandName [349..352]
+ │   │       │               │   │   └─ AssetCommandName_c1 [349..352]
+ │   │       │               │   │       └─ AssetCommandFileName [349..352]: "mia"
+ │   │       │               │   ├─ AssetCommandSeparator [352..353]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [352..353]
+ │   │       │               │   │       └─ RequiredWhitespace [352..353]: " "
+ │   │       │               │   ├─ AssetCommandAddOperator [353..354]: "+"
+ │   │       │               │   ├─ AssetCommandSeparator [354..355]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [354..355]
+ │   │       │               │   │       └─ RequiredWhitespace [354..355]: " "
+ │   │       │               │   └─ AssetCommandName [355..360]
+ │   │       │               │       └─ AssetCommandName_c1 [355..360]
+ │   │       │               │           └─ AssetCommandFileName [355..360]: "bunny"
+ │   │       │               ├─ ImageCommandControlled_c5 360
+ │   │       │               ├─ ImageCommandControlled_c6 360
+ │   │       │               └─ ImageCommandControlled_c7 360
+ │   │       └─ ImageCommand_end [360..362]
+ │   │           ├─ ImageCommand_end_c1 360
+ │   │           ├─ ImageCommand_end_c2 [360..362]
+ │   │           │   └─ ImageEndMark [360..362]: "]]"
+ │   │           └─ ImageCommand_end_c3 362
+ │   │               └─ ImageCommand_end_c3 362
+ │   │                   └─ OptionalWhitespace 362
+ │   └─ ImageLine_c3 362
+ ├─ Newline [362..363]: "\n"
+ ├─ ImageLine [363..383]
+ │   ├─ ImageLine_c1 [363..365]
+ │   │   └─ OptionalWhitespace [363..365]: "  "
+ │   ├─ ImageLine_c2 [365..383]
+ │   │   └─ ImageCommand [365..383]
+ │   │       ├─ ImageCommand_begin [365..367]
+ │   │       │   ├─ ImageCommand_begin_c1 [365..367]
+ │   │       │   │   └─ ImageBeginMark [365..367]: "[["
+ │   │       │   └─ ImageCommand_begin_c2 367
+ │   │       ├─ ImageCommand_content [367..381]
+ │   │       │   └─ ImageCommandContent [367..381]
+ │   │       │       └─ ImageCommandContent_c1 [367..381]
+ │   │       │           └─ AssetCommandNamesFirst [367..381]
+ │   │       │               ├─ AssetCommandNamesFirst_c1 [367..370]
+ │   │       │               │   └─ AssetCommandName [367..370]
+ │   │       │               │       └─ AssetCommandName_c1 [367..370]
+ │   │       │               │           └─ AssetCommandFileName [367..370]: "mia"
+ │   │       │               ├─ AssetCommandNamesFirst_c2 [370..381]
+ │   │       │               │   ├─ AssetCommandSeparator [370..371]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [370..371]
+ │   │       │               │   │       └─ RequiredWhitespace [370..371]: "\t"
+ │   │       │               │   └─ AssetCommandValueClause [371..381]
+ │   │       │               │       ├─ AssetCommandValueClause_c1 [371..376]
+ │   │       │               │       │   └─ AssetCommandClauseKeyword [371..376]: "morph"
+ │   │       │               │       ├─ AssetCommandValueClause_c2 [376..377]
+ │   │       │               │       │   └─ RequiredWhitespace [376..377]: "\t"
+ │   │       │               │       └─ AssetCommandValueClause_c3 [377..381]
+ │   │       │               │           └─ AssetCommandClauseValue [377..381]
+ │   │       │               │               └─ AssetCommandClauseValue_c1 [377..381]
+ │   │       │               │                   └─ NameValue [377..381]: "talk"
+ │   │       │               ├─ AssetCommandNamesFirst_c3 381
+ │   │       │               └─ AssetCommandNamesFirst_c4 381
+ │   │       └─ ImageCommand_end [381..383]
+ │   │           ├─ ImageCommand_end_c1 381
+ │   │           ├─ ImageCommand_end_c2 [381..383]
+ │   │           │   └─ ImageEndMark [381..383]: "]]"
+ │   │           └─ ImageCommand_end_c3 383
+ │   │               └─ ImageCommand_end_c3 383
+ │   │                   └─ OptionalWhitespace 383
+ │   └─ ImageLine_c3 383
+ ├─ Newline [383..384]: "\n"
+ ├─ ImageLine [384..408]
+ │   ├─ ImageLine_c1 [384..386]
+ │   │   └─ OptionalWhitespace [384..386]: "  "
+ │   ├─ ImageLine_c2 [386..408]
+ │   │   └─ ImageCommand [386..408]
+ │   │       ├─ ImageCommand_begin [386..388]
+ │   │       │   ├─ ImageCommand_begin_c1 [386..388]
+ │   │       │   │   └─ ImageBeginMark [386..388]: "[["
+ │   │       │   └─ ImageCommand_begin_c2 388
+ │   │       ├─ ImageCommand_content [388..406]
+ │   │       │   └─ ImageCommandContent [388..406]
+ │   │       │       └─ ImageCommandContent_c1 [388..406]
+ │   │       │           └─ AssetCommandNamesFirst [388..406]
+ │   │       │               ├─ AssetCommandNamesFirst_c1 [388..406]
+ │   │       │               │   ├─ AssetCommandName [388..399]
+ │   │       │               │   │   └─ AssetCommandName_c1 [388..399]
+ │   │       │               │   │       └─ AssetCommandFileName [388..399]: "nonexistent"
+ │   │       │               │   ├─ AssetCommandSeparator [399..400]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [399..400]
+ │   │       │               │   │       └─ RequiredWhitespace [399..400]: " "
+ │   │       │               │   ├─ AssetCommandAddOperator [400..401]: "+"
+ │   │       │               │   ├─ AssetCommandSeparator [401..402]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [401..402]
+ │   │       │               │   │       └─ RequiredWhitespace [401..402]: " "
+ │   │       │               │   └─ AssetCommandNoneName [402..406]
+ │   │       │               │       ├─ AssetCommandNoneName_c1 [402..406]
+ │   │       │               │       │   └─ AssetCommandKeywordNone [402..406]: "none"
+ │   │       │               │       ├─ AssetCommandNoneName_c2 406
+ │   │       │               │       ├─ AssetCommandNoneName_c3 406
+ │   │       │               │       └─ AssetCommandNoneName_c4 406
+ │   │       │               ├─ AssetCommandNamesFirst_c2 406
+ │   │       │               ├─ AssetCommandNamesFirst_c3 406
+ │   │       │               └─ AssetCommandNamesFirst_c4 406
+ │   │       └─ ImageCommand_end [406..408]
+ │   │           ├─ ImageCommand_end_c1 406
+ │   │           ├─ ImageCommand_end_c2 [406..408]
+ │   │           │   └─ ImageEndMark [406..408]: "]]"
+ │   │           └─ ImageCommand_end_c3 408
+ │   │               └─ ImageCommand_end_c3 408
+ │   │                   └─ OptionalWhitespace 408
+ │   └─ ImageLine_c3 408
+ ├─ Newline [408..409]: "\n"
+ ├─ ImageLine [409..438]
+ │   ├─ ImageLine_c1 [409..411]
+ │   │   └─ OptionalWhitespace [409..411]: "  "
+ │   ├─ ImageLine_c2 [411..438]
+ │   │   └─ ImageCommand [411..438]
+ │   │       ├─ ImageCommand_begin [411..413]
+ │   │       │   ├─ ImageCommand_begin_c1 [411..413]
+ │   │       │   │   └─ ImageBeginMark [411..413]: "[["
+ │   │       │   └─ ImageCommand_begin_c2 413
+ │   │       ├─ ImageCommand_content [413..436]
+ │   │       │   └─ ImageCommandContent [413..436]
+ │   │       │       └─ ImageCommandContent_c1 [413..436]
+ │   │       │           └─ AssetCommandNamesFirst [413..436]
+ │   │       │               ├─ AssetCommandNamesFirst_c1 [413..425]
+ │   │       │               │   ├─ AssetCommandName [413..416]
+ │   │       │               │   │   └─ AssetCommandName_c1 [413..416]
+ │   │       │               │   │       └─ AssetCommandFileName [413..416]: "mia"
+ │   │       │               │   ├─ AssetCommandAddOperator [416..417]: "+"
+ │   │       │               │   └─ AssetCommandName [417..425]
+ │   │       │               │       └─ AssetCommandName_c1 [417..425]
+ │   │       │               │           └─ AssetCommandFileName [417..425]: "nonesuch"
+ │   │       │               ├─ AssetCommandNamesFirst_c2 [425..436]
+ │   │       │               │   ├─ AssetCommandSeparator [425..426]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [425..426]
+ │   │       │               │   │       └─ RequiredWhitespace [425..426]: " "
+ │   │       │               │   └─ AssetCommandValueClause [426..436]
+ │   │       │               │       ├─ AssetCommandValueClause_c1 [426..431]
+ │   │       │               │       │   └─ AssetCommandClauseKeyword [426..431]: "morph"
+ │   │       │               │       ├─ AssetCommandValueClause_c2 [431..432]
+ │   │       │               │       │   └─ RequiredWhitespace [431..432]: " "
+ │   │       │               │       └─ AssetCommandValueClause_c3 [432..436]
+ │   │       │               │           └─ AssetCommandClauseValue [432..436]
+ │   │       │               │               └─ AssetCommandClauseValue_c1 [432..436]
+ │   │       │               │                   └─ NameValue [432..436]: "none"
+ │   │       │               ├─ AssetCommandNamesFirst_c3 436
+ │   │       │               └─ AssetCommandNamesFirst_c4 436
+ │   │       └─ ImageCommand_end [436..438]
+ │   │           ├─ ImageCommand_end_c1 436
+ │   │           ├─ ImageCommand_end_c2 [436..438]
+ │   │           │   └─ ImageEndMark [436..438]: "]]"
+ │   │           └─ ImageCommand_end_c3 438
+ │   │               └─ ImageCommand_end_c3 438
+ │   │                   └─ OptionalWhitespace 438
+ │   └─ ImageLine_c3 438
+ ├─ Newline [438..439]: "\n"
+ ├─ ImageLine [439..460]
+ │   ├─ ImageLine_c1 [439..441]
+ │   │   └─ OptionalWhitespace [439..441]: "  "
+ │   ├─ ImageLine_c2 [441..460]
+ │   │   └─ ImageCommand [441..460]
+ │   │       ├─ ImageCommand_begin [441..443]
+ │   │       │   ├─ ImageCommand_begin_c1 [441..443]
+ │   │       │   │   └─ ImageBeginMark [441..443]: "[["
+ │   │       │   └─ ImageCommand_begin_c2 443
+ │   │       ├─ ImageCommand_content [443..458]
+ │   │       │   └─ ImageCommandContent [443..458]
+ │   │       │       └─ ImageCommandContent_c1 [443..458]
+ │   │       │           └─ AssetCommandNamesFirst [443..458]
+ │   │       │               ├─ AssetCommandNamesFirst_c1 [443..458]
+ │   │       │               │   └─ AssetCommandNoneName [443..458]
+ │   │       │               │       ├─ AssetCommandNoneName_c1 [443..447]
+ │   │       │               │       │   └─ AssetCommandKeywordNone [443..447]: "none"
+ │   │       │               │       ├─ AssetCommandNoneName_c2 [447..458]
+ │   │       │               │       │   └─ AssetCommandFilter [447..458]
+ │   │       │               │       │       ├─ AssetCommandFilter_c1 [447..448]
+ │   │       │               │       │       │   └─ AssetCommandFilterOperator [447..448]: ":"
+ │   │       │               │       │       └─ AssetCommandFilter_c2 [448..458]
+ │   │       │               │       │           └─ AssetCommandFilterName [448..458]: "mouth.open"
+ │   │       │               │       ├─ AssetCommandNoneName_c3 458
+ │   │       │               │       └─ AssetCommandNoneName_c4 458
+ │   │       │               ├─ AssetCommandNamesFirst_c2 458
+ │   │       │               ├─ AssetCommandNamesFirst_c3 458
+ │   │       │               └─ AssetCommandNamesFirst_c4 458
+ │   │       └─ ImageCommand_end [458..460]
+ │   │           ├─ ImageCommand_end_c1 458
+ │   │           ├─ ImageCommand_end_c2 [458..460]
+ │   │           │   └─ ImageEndMark [458..460]: "]]"
+ │   │           └─ ImageCommand_end_c3 460
+ │   │               └─ ImageCommand_end_c3 460
+ │   │                   └─ OptionalWhitespace 460
+ │   └─ ImageLine_c3 460
+ ├─ Newline [460..461]: "\n"
+ ├─ ImageLine [461..472]
+ │   ├─ ImageLine_c1 [461..463]
+ │   │   └─ OptionalWhitespace [461..463]: "  "
+ │   ├─ ImageLine_c2 [463..472]
+ │   │   └─ ImageCommand [463..472]
+ │   │       ├─ ImageCommand_begin [463..465]
+ │   │       │   ├─ ImageCommand_begin_c1 [463..465]
+ │   │       │   │   └─ ImageBeginMark [463..465]: "[["
+ │   │       │   └─ ImageCommand_begin_c2 465
+ │   │       ├─ ImageCommand_content [465..470]
+ │   │       │   └─ ImageCommandContent [465..470]
+ │   │       │       └─ ImageCommandContent_c1 [465..470]
+ │   │       │           └─ AssetCommandNamesFirst [465..470]
+ │   │       │               ├─ AssetCommandNamesFirst_c1 [465..470]
+ │   │       │               │   └─ AssetCommandName [465..470]
+ │   │       │               │       └─ AssetCommandName_c1 [465..470]
+ │   │       │               │           ├─ IllegalChar [465..466]: "#"
+ │   │       │               │           └─ AssetCommandFileName [466..470]: "none"
+ │   │       │               ├─ AssetCommandNamesFirst_c2 470
+ │   │       │               ├─ AssetCommandNamesFirst_c3 470
+ │   │       │               └─ AssetCommandNamesFirst_c4 470
+ │   │       └─ ImageCommand_end [470..472]
+ │   │           ├─ ImageCommand_end_c1 470
+ │   │           ├─ ImageCommand_end_c2 [470..472]
+ │   │           │   └─ ImageEndMark [470..472]: "]]"
+ │   │           └─ ImageCommand_end_c3 472
+ │   │               └─ ImageCommand_end_c3 472
+ │   │                   └─ OptionalWhitespace 472
+ │   └─ ImageLine_c3 472
+ ├─ Newline [472..473]: "\n"
+ ├─ ImageLine [473..495]
+ │   ├─ ImageLine_c1 [473..475]
+ │   │   └─ OptionalWhitespace [473..475]: "  "
+ │   ├─ ImageLine_c2 [475..495]
+ │   │   └─ ImageCommand [475..495]
+ │   │       ├─ ImageCommand_begin [475..477]
+ │   │       │   ├─ ImageCommand_begin_c1 [475..477]
+ │   │       │   │   └─ ImageBeginMark [475..477]: "[["
+ │   │       │   └─ ImageCommand_begin_c2 477
+ │   │       ├─ ImageCommand_content [477..493]
+ │   │       │   └─ ImageCommandContent [477..493]
+ │   │       │       └─ ImageCommandContent_c1 [477..493]
+ │   │       │           └─ AssetCommandNamesFirst [477..493]
+ │   │       │               ├─ AssetCommandNamesFirst_c1 [477..493]
+ │   │       │               │   └─ AssetCommandName [477..493]
+ │   │       │               │       └─ AssetCommandName_c1 [477..493]
+ │   │       │               │           ├─ IllegalChar [477..478]: "#"
+ │   │       │               │           └─ AssetCommandFilteredFileName [478..493]
+ │   │       │               │               ├─ AssetCommandFilteredFileName_c1 [478..482]
+ │   │       │               │               │   └─ AssetCommandFileName [478..482]: "none"
+ │   │       │               │               └─ AssetCommandFilteredFileName_c2 [482..493]
+ │   │       │               │                   └─ AssetCommandFilter [482..493]
+ │   │       │               │                       ├─ AssetCommandFilter_c1 [482..483]
+ │   │       │               │                       │   └─ AssetCommandFilterOperator [482..483]: ":"
+ │   │       │               │                       └─ AssetCommandFilter_c2 [483..493]
+ │   │       │               │                           └─ AssetCommandFilterName [483..493]: "mouth.open"
+ │   │       │               ├─ AssetCommandNamesFirst_c2 493
+ │   │       │               ├─ AssetCommandNamesFirst_c3 493
+ │   │       │               └─ AssetCommandNamesFirst_c4 493
+ │   │       └─ ImageCommand_end [493..495]
+ │   │           ├─ ImageCommand_end_c1 493
+ │   │           ├─ ImageCommand_end_c2 [493..495]
+ │   │           │   └─ ImageEndMark [493..495]: "]]"
+ │   │           └─ ImageCommand_end_c3 495
+ │   │               └─ ImageCommand_end_c3 495
+ │   │                   └─ OptionalWhitespace 495
+ │   └─ ImageLine_c3 495
+ ├─ Newline [495..496]: "\n"
+ ├─ AudioLine [496..507]
+ │   ├─ AudioLine_c1 [496..498]
+ │   │   └─ OptionalWhitespace [496..498]: "  "
+ │   ├─ AudioLine_c2 [498..507]
+ │   │   └─ AudioCommand [498..507]
+ │   │       ├─ AudioCommand_begin [498..500]
+ │   │       │   ├─ AudioCommand_begin_c1 [498..500]
+ │   │       │   │   └─ AudioBeginMark [498..500]: "(("
+ │   │       │   └─ AudioCommand_begin_c2 500
+ │   │       ├─ AudioCommand_content [500..505]
+ │   │       │   └─ AudioCommandContent [500..505]
+ │   │       │       └─ AudioCommandContent_c1 [500..505]
+ │   │       │           └─ AssetCommandNamesFirst [500..505]
+ │   │       │               ├─ AssetCommandNamesFirst_c1 [500..505]
+ │   │       │               │   └─ AssetCommandName [500..505]
+ │   │       │               │       └─ AssetCommandName_c1 [500..505]
+ │   │       │               │           ├─ IllegalChar [500..501]: "#"
+ │   │       │               │           └─ AssetCommandFileName [501..505]: "none"
+ │   │       │               ├─ AssetCommandNamesFirst_c2 505
+ │   │       │               ├─ AssetCommandNamesFirst_c3 505
+ │   │       │               └─ AssetCommandNamesFirst_c4 505
+ │   │       └─ AudioCommand_end [505..507]
+ │   │           ├─ AudioCommand_end_c1 505
+ │   │           ├─ AudioCommand_end_c2 [505..507]
+ │   │           │   └─ AudioEndMark [505..507]: "))"
+ │   │           └─ AudioCommand_end_c3 507
+ │   │               └─ AudioCommand_end_c3 507
+ │   │                   └─ OptionalWhitespace 507
+ │   └─ AudioLine_c3 507
+ ├─ Newline [507..508]: "\n"
+ ├─ LuauEndKeyword [508..511]: "end"
+ └─ Newline [511..512]: "\n"

@@ -80,14 +80,14 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
   test("DIRECTIVE_SYNTAX, UNCLOSED_DIRECTIVE, and DIRECTIVE_ILLEGAL_CHAR run standalone on NodeView", () => {
     const directiveOutcomes = runRuleStandalone(
       DIRECTIVE_SYNTAX,
-      "scene intro\n  ((show music theme))\n  [[stop portrait hero]]\n  [[navigate menu]]\n  [[play a b]]\n  [[:badfilter]]\n  [[show bg using fade using wipe]]\nend\n",
+      "scene intro\n  ((show music theme))\n  [[stop portrait hero]]\n  [[close menu to home]]\n  [[play a b]]\n  [[:badfilter]]\n  [[show bg using fade using wipe]]\nend\n",
     );
     expect(directiveOutcomes.every((o) => o.code === VALIDATION_CODE)).toBe(true);
     expect(directiveOutcomes.map((o) => o.message)).toEqual(
       expect.arrayContaining([
         expect.stringContaining("Unrecognized audio control"),
         expect.stringContaining("Unrecognized command"),
-        expect.stringContaining("Incomplete `navigate`"),
+        expect.stringContaining("`close` takes no `to`"),
         expect.stringContaining("`play` takes one video name"),
         expect.stringContaining("An image name can't start with `:`"),
         expect.stringContaining("A line takes one `using`"),
