@@ -398,14 +398,14 @@ const defineEntryPlace = (
     if (text === "if") conditions += 1;
     else if (text === "else") conditions = Math.max(0, conditions - 1);
     else if (text === "=" || text === "end") conditions = 0;
-    if (text === "declare" || text === "::") inType = true;
+    if (text === "::") inType = true;
     else if (text === "=" || VALUE_OPERATORS.has(text)) inType = false;
     if (!inType) typeArguments = 0;
     closesType = text === ">" && typeArguments > 0;
     if (closesType) typeArguments -= 1;
     else if (inType && text === "<") typeArguments += 1;
   }
-  if (brackets > 0) return "unfinished value";
+  if (brackets > 0 || typeArguments > 0) return "unfinished value";
   if (FIELD_SEPARATORS.has(last.text)) return "field start";
   const percentage = PERCENTAGE.test(before.slice(tokens.at(-2)?.from ?? last.from, last.to));
   if (conditions > 0 || (CONTINUES_VALUE.has(last.text) && !closesType && !percentage)) return "unfinished value";

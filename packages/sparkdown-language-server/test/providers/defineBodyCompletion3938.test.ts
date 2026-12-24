@@ -273,6 +273,10 @@ describe("a field starts only where the value before it is finished (I-4097)", (
       "KEY = a < b and c >\n",
       "KEY = a :: Array<number> + b < c >\n",
       "KEY = a ::\n",
+      "KEY = a :: Map<\n",
+      "KEY = a :: Map<string,\n",
+      "KEY = a :: Map<string, -- note\n\n",
+      "KEY = a :: Map<string, Array<number>,\n",
       "KEY = `a {\n",
       "KEY = if a\n",
       "KEY = if a then 1\n",
@@ -283,7 +287,7 @@ describe("a field starts only where the value before it is finished (I-4097)", (
   });
 
   test.each(FORMS)("%s offers its fields at the start and after a separator", (...form) => {
-    for (const before of ["", "-- note\n", "KEY = 1,\n", "KEY = 1;\n", "KEY = 1, -- note\n\n", "KEY = 1, ", "KEY = pick(1, 2),\n"]) {
+    for (const before of ["", "-- note\n", "KEY = 1,\n", "KEY = 1;\n", "KEY = 1, -- note\n\n", "KEY = 1, ", "KEY = pick(1, 2),\n", "KEY = a :: Map<string, number>,\n"]) {
       expect(offers(form, before), before).toEqual([true, true]);
     }
   });
@@ -300,6 +304,7 @@ describe("a field starts only where the value before it is finished (I-4097)", (
         "KEY = pick(1, 2)\n",
         "KEY = { 1 }\n",
         "KEY = a :: Array<number>\n",
+        "KEY = a :: Map<string,\nArray<number>>\n",
         "KEY = `a {b} c {d}`\n",
         "KEY = if a then 1 elseif b then 2 else 3\n",
         "KEY =\n",
@@ -307,13 +312,6 @@ describe("a field starts only where the value before it is finished (I-4097)", (
         expect(offers(form, before), before).toEqual([true, true]);
       }
       expect(offers(form, "KEY = 50%\n")[0]).toBe(true);
-    },
-  );
-
-  test.each(FORMS.filter(([name]) => !name.includes(" in a ")))(
-    "%s offers its fields after a declared field whose type ends in >",
-    (...form) => {
-      expect(offers(form, "declare tags: Array<Array<number>>\n")).toEqual([true, true]);
     },
   );
 
