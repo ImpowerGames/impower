@@ -81,7 +81,7 @@ describe.each([
     [
       "a define repeated in its type",
       lines("define character.thing {", "}", "define character.thing {", "}", "scene start", "  Hi.", "end"),
-      ["2:17-2:22 Duplicate identifier `character.thing`. A define named `character.thing` already exists on line 1 of 'main'"],
+      ["2:7-2:22 Redefinition of character `thing`, previously defined at line 1. Use `override character.thing { … }` to change it."],
     ],
     [
       "a scene that holds a loop, repeated",

@@ -16,7 +16,7 @@ import { severityOf } from "../diagnostics/loweringDiagnostics";
 import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
 import type { SparkdownDocument } from "../documents/SparkdownDocument";
 import { UNREACHABLE_STATEMENT_MESSAGE } from "../lower/lowerers/lowerDoneOrFin";
-import { displayScriptPath, isLuauDocument } from "../syntax/parser";
+import { isLuauDocument } from "../syntax/parser";
 import type { SparkdownCompilerState } from "../types/configTypes";
 import {
   DiagnosticSeverity,
@@ -81,34 +81,19 @@ export function makeDiagnosticHandler(
   };
 }
 
-export function recordSparkleDeclarations(params: {
-  sparkle: NonNullable<CompiledBlock["sparkle"]>;
-  uri: string;
-  rootUri: string;
-  uriPathsAsWritten: boolean | undefined;
-  state: SparkdownCompilerState;
-  source: SourceMetadata;
-  onDiagnostic: StoryDiagnosticCallback;
-}): boolean {
-  const { sparkle, uri, rootUri, uriPathsAsWritten, state, source, onDiagnostic } =
-    params;
-  const declared = (state.sparkleDeclaredAt ??= new Map());
+export function recordSparkleDeclarations(
+  sparkle: NonNullable<CompiledBlock["sparkle"]>,
+  uri: string,
+  state: SparkdownCompilerState,
+): boolean {
+  const declaredIn = (state.sparkleDeclaredIn ??= new Map());
   let collides = false;
-  for (const [kind, label] of [
-    ["layouts", "Layout"],
-    ["components", "Component"],
-  ] as const) {
+  for (const kind of ["layouts", "components"] as const) {
     for (const name of Object.keys(sparkle[kind] ?? {})) {
       const key = `${kind}:${name}`;
-      const first = declared.get(key);
-      if (!first || first.uri === uri) {
-        declared.set(key, { uri, source });
-        continue;
-      }
-      collides = true;
-      const message = `${label} \`${name}\` is declared in ${displayScriptPath(first.uri, rootUri, uriPathsAsWritten)} and in ${displayScriptPath(uri, rootUri, uriPathsAsWritten)}. Declare it in one script.`;
-      onDiagnostic(message, ErrorType.Error, first.source);
-      onDiagnostic(message, ErrorType.Error, source);
+      const first = declaredIn.get(key);
+      if (first === undefined) declaredIn.set(key, uri);
+      else if (first !== uri) collides = true;
     }
   }
   return collides;

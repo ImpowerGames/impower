@@ -1,4 +1,5 @@
 import type { RangeValue } from "@codemirror/state";
+import type { AmendMode } from "./definitionTypes";
 import type { ErrorType, SourceMetadata } from "./Error";
 
 export const OUTSIDE_VARARG_MESSAGE = "Cannot use '...' outside of a vararg function";
@@ -18,6 +19,7 @@ export const UNRESOLVED_PATH_CODE = "unresolved-path";
 export const KEYFRAMES_MIXED_CODE = "keyframes-mixed";
 export const UNKNOWN_PROPERTY_CODE = "unknown-property";
 export const REDUNDANT_DECLARE_CODE = "redundant-declare";
+export const REDEFINITION_CODE = "redefinition";
 export const OPEN_MARK_IN_TABLE_CODE = "open-mark-in-table";
 export const IGNORED_STATEMENT_CODE = "ignored-statement";
 export const IGNORED_LIST_FIELD_CODE = "ignored-list-field";
@@ -63,6 +65,25 @@ export const redundantDeclareOf = (data: unknown): RedundantDeclareData["redunda
   return typeof found?.name === "string" ? found : undefined;
 };
 
+export interface RedefinitionData {
+  redefinition: { write: AmendMode; before: string };
+  expect: string;
+}
+
+export const redefinitionOf = (data: unknown): RedefinitionData["redefinition"] | undefined => {
+  const found = (data as Partial<RedefinitionData> | null | undefined)?.redefinition;
+  return typeof found?.write === "string" && typeof found?.before === "string" ? found : undefined;
+};
+
+export function redefinitionEdit(
+  { write, before }: RedefinitionData["redefinition"],
+  text: string,
+  at: number,
+): { from: number; to: number; insert: string } | undefined {
+  const from = at - before.length;
+  return from >= 0 && text.startsWith(before, from) ? { from, to: at, insert: `${write} ` } : undefined;
+}
+
 export interface UnresolvedNameData {
   unresolved: string;
 }
@@ -93,11 +114,13 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "references",
   "amend-targets",
   "define-kinds",
+  "definition-headers",
   "definition-properties",
   "picture-defines",
   "picture-references",
   "picture-vocabulary",
   "picture-cycles",
+  "redefinitions",
   "morph-clauses",
   "using-lines",
   "clear-animations",

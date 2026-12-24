@@ -15,7 +15,7 @@ Fonts load per layout. A font is loaded when a layout whose styles use it mounts
 These are the settings and their defaults:
 
 ```sparkdown
-define config.assets {
+override config.assets {
   predict_distance = 32
   predict_cache_size = 300
   load_distance = 0
@@ -93,11 +93,11 @@ The directive loads each named scene or world in turn behind the loading screen.
 The loading screen is the built-in `loading` layout. Restyle it the way you restyle any layout:
 
 ```sparkdown
-define style.loadingbackdrop {
+override style.loadingbackdrop {
   background_color = "black"
 }
 
-define style.loadingfill {
+override style.loadingfill {
   background_color = "gold"
 }
 ```
@@ -105,7 +105,7 @@ define style.loadingfill {
 Or replace it entirely:
 
 ```sparkdown
-layout loading {
+replace layout loading {
   column {
     text "Loading {game.loading.name}… {game.loading.percent}%"
     loadingbar {

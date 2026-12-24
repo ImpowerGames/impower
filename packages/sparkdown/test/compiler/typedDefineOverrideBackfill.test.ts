@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
-import { errorsOf, programCompiler, recordedScript } from "../program/programHarness";
+import { errorsOf, programCompiler, recordedScript, warningsOf } from "../program/programHarness";
 
 const MAIN = "inmemory:///main.sd";
 
@@ -91,6 +91,9 @@ end
       true,
     );
     expect(errorsOf(program)).toEqual([]);
+    expect(warningsOf(program)).toEqual([
+      [0, "Redefinition of config `ui`, previously defined in the built-in definitions. Use `override config.ui { … }` to change it."],
+    ]);
     expect(program.context?.["config"]?.["ui"]?.["breakpoints"]?.["sm"]).toBe(
       960,
     );

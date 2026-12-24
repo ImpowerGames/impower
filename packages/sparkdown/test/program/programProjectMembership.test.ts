@@ -328,7 +328,7 @@ describe("an include line", () => {
 });
 
 describe("declaration order", () => {
-  it("reports a layout declared in two scripts, naming both", () => {
+  it("reports a layout declared in two scripts, at the second, naming the first", () => {
     const UI = `${ROOT}scripts/ui.sd`;
     const program = compileProject({
       [MAIN]: lines("layout hud {", '  text "Main"', "}", "scene start", "  Main.", "end"),
@@ -344,15 +344,9 @@ describe("declaration order", () => {
             typeof d.message === "string" ? d.message : d.message.value,
           ]),
     );
-    expect(errors).toHaveLength(2);
-    expect(errors.map(([uri, line]) => [uri, line])).toEqual([
-      [MAIN, 0],
-      [UI, 0],
+    expect(errors).toEqual([
+      [UI, 0, "Redefinition of layout `hud`, previously defined at line 1 of `main.sd`. Use `replace layout hud { … }` to replace it."],
     ]);
-    for (const [, , message] of errors) {
-      expect(message).toContain("main.sd");
-      expect(message).toContain("scripts/ui.sd");
-    }
     expect(JSON.stringify(program.sparkle?.layouts?.["hud"])).toContain("Main");
     expect(JSON.stringify(program.sparkle?.layouts?.["hud"])).not.toContain("UI");
     expect(JSON.stringify(program.context?.["layout"]?.["hud"])).toContain("Main");
@@ -365,8 +359,7 @@ describe("declaration order", () => {
       [MAIN]: lines("component badge {", '  text "Main"', "}", "scene start", "  Main.", "end"),
       [UI]: lines("component badge {", '  text "UI"', "}"),
     });
-    expect(reported(program, `Component \`badge\` is declared in main.sd and in scripts/ui.sd. Declare it in one script.`)).toEqual([
-      [MAIN, 0],
+    expect(reported(program, "Redefinition of component `badge`, previously defined at line 1 of `main.sd`. Use `replace component badge { … }` to replace it.")).toEqual([
       [UI, 0],
     ]);
     expect(JSON.stringify(program.sparkle?.components?.["badge"])).toContain("Main");
@@ -441,20 +434,18 @@ describe("declaration order", () => {
     { file: "%23.sd", host: "the web editor" as const, spelled: "%23.sd" },
     { file: "%23.sd", host: "VS Code" as const, spelled: "%2523.sd" },
   ])("names a colliding $file, as $host spells it, by its name", ({ file, host, spelled }) => {
-    const other = `${ROOT}scripts/${spelled}`;
+    const later = `${ROOT}scripts/z.sd`;
     const program = compileProject(
       {
-        [MAIN]: lines("layout hud {", '  text "Main"', "}", "scene start", "  Main.", "end"),
-        [other]: lines("layout hud {", '  text "Other"', "}"),
+        [MAIN]: lines("scene start", "  Main.", "end"),
+        [`${ROOT}scripts/${spelled}`]: lines("layout hud {", '  text "Other"', "}"),
+        [later]: lines("layout hud {", '  text "Later"', "}"),
       },
       MAIN,
       hosts[host],
     );
-    const message = `Layout \`hud\` is declared in main.sd and in scripts/${file}. Declare it in one script.`;
-    expect(reported(program, message)).toEqual([
-      [MAIN, 0],
-      [other, 0],
-    ]);
+    const message = `Redefinition of layout \`hud\`, previously defined at line 1 of \`scripts/${file}\`. Use \`replace layout hud { … }\` to replace it.`;
+    expect(reported(program, message)).toEqual([[later, 0]]);
   });
 
   it("registers main's declarations first and then each script's by path", () => {

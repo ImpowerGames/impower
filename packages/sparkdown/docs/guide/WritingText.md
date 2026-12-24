@@ -121,7 +121,7 @@ Use a variable binding for live HUD counters such as health, gold or the current
 A bare `(text)` anywhere in story text — alone on a line or inside a sentence, in dialogue, action, headings, titles, transitionals or `@name:` lines — is shorthand for `(write T text)`, where `T` is the `text` entry of `config.interpreter.fallbacks`. The built-in entry is `"parenthetical"`:
 
 ```sparkdown
-define config.interpreter {
+override config.interpreter {
   fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical", text_cue = "speakerparen" }
 }
 
@@ -156,7 +156,7 @@ define character.MC {
   name = "MC"
 }
 
-define typewriter.parenthetical {
+override typewriter.parenthetical {
   prefix = "<color=blue><i>("
   suffix = ")</i></color>"
 }
@@ -175,7 +175,7 @@ define character.MC {
   name = "MC"
 }
 
-define typewriter.parenthetical {
+override typewriter.parenthetical {
   letter_pause = 0
   prefix = "<align=center>("
   suffix = ")</align>"
@@ -197,7 +197,7 @@ define character.MC {
   name = "MC"
 }
 
-define config.interpreter {
+override config.interpreter {
   fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen", text_cue = "speakerparen" }
 }
 
@@ -217,7 +217,7 @@ define character.bunny {
   name = "BUNNY"
 }
 
-define config.interpreter {
+override config.interpreter {
   fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical", text_cue = "speakerparen" }
 }
 
@@ -233,7 +233,7 @@ define character.bunny {
   name = "BUNNY"
 }
 
-define typewriter.speakerparen {
+override typewriter.speakerparen {
   prefix = "["
   suffix = "]"
 }
@@ -250,7 +250,7 @@ define character.bunny {
   name = "BUNNY"
 }
 
-define config.interpreter {
+override config.interpreter {
   fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical", text_cue = "aside" }
 }
 
@@ -281,4 +281,4 @@ Both the web editor and VS Code assist while writing text directives and typewri
 - **Element completion:** After `(write ` or `(erase `, the editor offers every element name declared by your project's layouts, screens and components, together with the layout that declares it. Names that belong only to a style class are omitted, and no element list is offered after `\(` or inside a backtick span.
 - **Directive and target hover:** Hovering `write` or `erase` explains that the directive adds no click and uses the typewriter named after its target. Hovering a target element name shows the layout that declares it.
 - **Bare and cue parenthetical hover:** Hovering a bare `(text)` shows which `fallbacks.text` target it uses and whether that target is written to a declared element or typed where written. Hovering a speaker cue's `(text)` shows the same for `fallbacks.text_cue`.
-- **Fallback and typewriter field hover:** Hovering `text` or `text_cue` inside `define config.interpreter { fallbacks = { ... } }`, or `prefix` or `suffix` inside a `define typewriter...` block, explains what each field sets.
+- **Fallback and typewriter field hover:** Hovering `text` or `text_cue` inside `override config.interpreter { fallbacks = { ... } }`, or `prefix` or `suffix` inside a `typewriter` definition, explains what each field sets.

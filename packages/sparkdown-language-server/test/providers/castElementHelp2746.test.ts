@@ -6,7 +6,7 @@ import { compileProject, complete } from "./completionHarness";
 
 const URI = "file:///proj/main.sd";
 
-const LAYOUTS = `layout main {
+const LAYOUTS = `replace layout main {
   stage {
     cast {
       template.actor {

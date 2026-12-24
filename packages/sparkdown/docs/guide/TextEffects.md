@@ -72,7 +72,7 @@ scene start
 end
 ```
 
-Defining a `texteffect` with a built-in effect's name (such as `define texteffect.wavy { … }`) replaces that built-in effect across your project.
+To change a built-in effect across your project, write `override texteffect.wavy { … }` with its name, or `replace texteffect.wavy { … }` to start it again from nothing ([Changing an existing definition](./AnimationTheme.md#changing-an-existing-definition)).
 
 ### Keyframes
 
