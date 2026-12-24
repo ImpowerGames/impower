@@ -14,7 +14,6 @@ import {
   OWN_KEYWORD_KINDS,
   ownKeywordNode,
 } from "../../syntax/defineSyntax";
-import { headerParentNode } from "../../syntax/parentClause";
 import type { AmendMode, DefinitionShape } from "../../types/definitionTypes";
 import {
   DECLARATION_PLACEMENT_CODE,
@@ -42,7 +41,7 @@ export interface DefinitionFact {
   target: string;
   mode: AmendMode;
   form: string;
-  hasParent: boolean;
+  droppedParent?: string;
   readsScript: boolean;
   properties?: readonly WrittenProperty[];
   before: string;
@@ -121,7 +120,7 @@ function defineFact(node: NodeView): DefinitionFact | undefined {
     target,
     mode: "override",
     form: `override ${target} { … }`,
-    hasParent: defineParentNode(node) !== null,
+    droppedParent: defineParentNode(node)?.text().trim(),
     readsScript,
     ...(kindNode ? {} : { properties }),
     before: DEFINE_BEFORE_TARGET.exec(node.text().slice(0, from - node.from))?.[0] ?? "",
@@ -143,7 +142,6 @@ function keywordFact(node: NodeView, keyword: NodeView): DefinitionFact | undefi
     target: node.text().slice(keyword.from - node.from, nameNode.to - node.from),
     mode: "replace",
     form: `replace ${written.trim().replace(/\s+/g, " ")} { … }`,
-    hasParent: headerParentNode(node) !== null,
     readsScript: false,
     before: "",
     from: keyword.from,
@@ -201,9 +199,12 @@ function redefinition(
   severity: DiagnosticSeverity,
 ): GroupOutcome {
   const definition = facts[fact]!;
-  const { kind, name, mode, form, target, before, hasParent, from, to } = definition;
+  const { kind, name, mode, form, target, before, droppedParent, from, to } = definition;
   const shown = name === KIND_DEFAULTS ? `\`${kind}\`` : `${kind} \`${name}\``;
   const purpose = mode === "replace" ? "replace" : "change";
+  const left = droppedParent
+    ? ` \`${mode}\` keeps the parent it was defined with, so \`as ${droppedParent}\` is left out.`
+    : "";
   const declare = addedProperties(fact, facts, read);
   const data: RedefinitionData = {
     redefinition: { write: mode, before, ...(declare.length > 0 ? { declare } : {}) },
@@ -216,9 +217,9 @@ function redefinition(
     to,
     code: REDEFINITION_CODE,
     severity,
-    message: `Redefinition of ${shown}, previously defined ${where}. Use \`${form}\` to ${purpose} it.`,
+    message: `Redefinition of ${shown}, previously defined ${where}. Use \`${form}\` to ${purpose} it.${left}`,
     suppressedBy: [DECLARATION_PLACEMENT_CODE, DUPLICATE_NAME_CODE],
-    ...(hasParent ? {} : { data }),
+    ...(droppedParent ? {} : { data }),
   };
 }
 

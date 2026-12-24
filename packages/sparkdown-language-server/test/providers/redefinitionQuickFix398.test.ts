@@ -60,6 +60,8 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
     ["define config", " {\n}\n", "override config"],
     ["layout main", BODY, "replace layout main"],
     ["layout dialogue", ` in textbox${BODY}`, "replace layout dialogue"],
+    ["layout loading", ` as main${BODY}`, "replace layout loading"],
+    ["layout main", ` as main${BODY}`, "replace layout main"],
     ["screen textbox", BODY, "replace screen textbox"],
   ])("on `%s` writes the word, and the program stays the same", (header, rest, fixed) => {
     const before = `${header}${rest}${SCENE}`;
@@ -155,8 +157,22 @@ ${SCENE}`;
     expect(fixes(text.replace("  mood", "    mood"), only(text))).toEqual([]);
   });
 
-  test.each(["define style.button as text {\n}\n", `layout loading as main${BODY}`])("is not offered on %s", (header) => {
-    const text = `${header}${SCENE}`;
+  test.each([
+    ["layout menu", `layout base${BODY}`],
+    ["component gadget", `component base${BODY}`],
+  ])("on a second `%s as base` of a project keeps the parent and the program", (header, base) => {
+    const before = `${base}${header}${BODY}${header} as base${BODY}${SCENE}`;
+    const after = `${base}${header}${BODY}replace ${header} as base${BODY}${SCENE}`;
+    expect(fixes(before, only(before)).map(({ text }) => text)).toEqual([after]);
+    expect(problems(after)).toEqual([]);
+    expect(published(after)).toEqual(published(before));
+  });
+
+  test.each([
+    "define style.button as text {\n}\n",
+    "define tool {\n}\ndefine tool.big {\n}\ndefine tool.axe {\n}\ndefine tool.axe as big {\n}\n",
+  ])("is not offered on %s", (definitions) => {
+    const text = `${definitions}${SCENE}`;
     expect(fixes(text, only(text))).toEqual([]);
   });
 

@@ -47,10 +47,20 @@ describe("a declaration of something built in warns on its target", () => {
     ['layout dialogue  in textbox {\n  text "x"\n}\n', "0:0-0:15", "layout `dialogue`", "replace layout dialogue in textbox { … }", "replace"],
     ['layout loading {\n  text "x"\n}\n', "0:0-0:14", "layout `loading`", "replace layout loading { … }", "replace"],
     ['screen textbox {\n  text "x"\n}\n', "0:0-0:14", "screen `textbox`", "replace screen textbox { … }", "replace"],
-    ["define style.button as text {\n}\n", "0:7-0:19", "style `button`", "override style.button { … }", "change"],
     ['layout loading as main {\n  text "x"\n}\n', "0:0-0:14", "layout `loading`", "replace layout loading as main { … }", "replace"],
   ])("%s", (text, at, shown, suggestion, purpose) => {
     expect(redefinitions(compile(text))).toEqual([`main.sd ${at} warning ${builtin(shown, suggestion, purpose)}`]);
+  });
+
+  test("a define with a parent also says that `override` leaves the parent out", () => {
+    const left = (parent: string) => ` \`override\` keeps the parent it was defined with, so \`as ${parent}\` is left out.`;
+    expect(redefinitions(compile("define style.button as text {\n}\n"))).toEqual([
+      `main.sd 0:7-0:19 warning ${builtin("style `button`", "override style.button { … }", "change")}${left("text")}`,
+    ]);
+    const tools = "define tool {\n}\ndefine tool.big {\n}\ndefine tool.axe {\n}\n";
+    expect(redefinitions(compile(`${tools}define tool.axe as big {\n}\n`))).toEqual([
+      `main.sd 6:7-6:15 error Redefinition of tool \`axe\`, previously defined at line 5. Use \`override tool.axe { … }\` to change it.${left("big")}`,
+    ]);
   });
 
   test("a header that can't be read, or that stands where no declaration may, reports only that", () => {

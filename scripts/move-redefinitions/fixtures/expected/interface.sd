@@ -41,3 +41,7 @@ scene start
   layout main of the house.
   fin
 end
+
+replace layout loading as main {
+  text "Mine"
+}
