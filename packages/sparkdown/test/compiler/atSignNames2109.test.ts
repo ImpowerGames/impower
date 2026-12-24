@@ -92,7 +92,7 @@ end
   });
 
   it("reads image.thing@alternate in a struct body as a reference to the image", () => {
-    const program = compile(`define style.card {
+    const program = compile(`override style.card {
   background_image = image.mia@night
 }
 
@@ -304,7 +304,7 @@ end
   opacity = 0.5
 }
 
-layout main {
+replace layout main {
   box.card@night
 }
 

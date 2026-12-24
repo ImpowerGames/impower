@@ -14,7 +14,7 @@ define typewriter.earlier {
   letter_pause = 0
 }
 
-layout main {
+replace layout main {
   stage {
     cast {
       template.actor {
@@ -24,26 +24,26 @@ layout main {
   }
 }
 
-screen textbox {
+replace screen textbox {
   frame {
     slot
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout action in textbox {
+replace layout action in textbox {
   action #clear { text }
 }
 
-layout heading {
+replace layout heading {
   heading { text }
 }
 
-layout exchange in textbox {
+replace layout exchange in textbox {
   names {
     speakername #variant=left { text }
     speakername #variant=right { text }
@@ -67,7 +67,7 @@ layout phone {
   }
 }
 
-define style.stage {
+override style.stage {
   background_color = "#46536a"
 }
 
@@ -91,7 +91,7 @@ define style.actor {
   (@latest) { (> portrait) { filter = "none" } }
 }
 
-define style.portrait {
+override style.portrait {
   position = "absolute"
   inset = 0
   filter = "brightness(55%) saturate(85%)"
@@ -101,7 +101,7 @@ define style.portrait {
   (@hide) { opacity = 0, transition_duration = "0.02s" }
 }
 
-define style.textbox {
+override style.textbox {
   position = "absolute"
   inset = 0
   display = "flex"
@@ -136,7 +136,7 @@ define style.frame {
   (@variant(right)) { translate = "9px 0" }
 }
 
-define style.speakername {
+override style.speakername {
   color = "#b8860b"
   font_weight = 700
   margin_bottom = "12px"
@@ -158,13 +158,13 @@ define style.names {
   justify_content = "space-between"
 }
 
-define style.action {
+override style.action {
   display = "block"
   text_align = "center"
   font_style = "italic"
 }
 
-define style.heading {
+override style.heading {
   text_align = "center"
   color = "#f8f4ea"
   font_size = "42px"

@@ -241,10 +241,10 @@ The editor's autocomplete, after you type `:`, lists only the options this portr
 
 A picture written with no layer, such as `[[mia:happy]]`, goes to the `portrait` element of the built-in `main` layout. That element is marked [`#clear`](./Structure.md#clear-content-that-lasts-one-line), so the portrait lasts as long as the line it came with: the next line that shows no portrait empties the slot, and a line that shows another portrait replaces it. The `backdrop` element has no `#clear`, so a backdrop stays until another one replaces it or the script hides it.
 
-In a `layout main` of your own, write `#clear` on each picture slot that should empty after its line, and leave it off a slot whose picture should stay:
+In a `main` layout of your own, write `#clear` on each picture slot that should empty after its line, and leave it off a slot whose picture should stay:
 
 ```sparkdown
-layout main {
+replace layout main {
   stage {
     backdrop { image }
     portrait #clear { image }
@@ -490,7 +490,7 @@ A picture with layer files is still named `image.ava` in a define, so a named lo
 
 A picture made of layer files, from a portrait folder, from layer files beside a picture, or from a `layeredimage`, is drawn by stacking its files on a canvas inside the element that shows it. So is a picture that is an SVG file, and a layered picture with an SVG layer file: its rest pose is drawn on a canvas inside its element, on a backdrop, a portrait or an element you lay out yourself. A single image file (PNG, WebP, JPEG, GIF) keeps its usual drawing. A picture used as a `mask` takes its outline from that drawing ([How a mask is drawn](#how-a-mask-is-drawn)).
 
-Export every layer at the size of the whole document, so the files line up. The empty part of a layer costs nothing: as the player loads a layer file it cuts it to the box of its painted pixels, plus a 2-pixel margin, and draws it back at its place. Only a pixel that is fully transparent counts as empty. A layer counts against the [loading budgets](./Loading.md#91-what-happens-on-its-own) at its cut size, so a prop that covers a tenth of the backdrop costs about a tenth of a whole file. The picture looks the same either way. `trim_layers = false` in `define config.assets` turns the cutting off.
+Export every layer at the size of the whole document, so the files line up. The empty part of a layer costs nothing: as the player loads a layer file it cuts it to the box of its painted pixels, plus a 2-pixel margin, and draws it back at its place. Only a pixel that is fully transparent counts as empty. A layer counts against the [loading budgets](./Loading.md#91-what-happens-on-its-own) at its cut size, so a prop that covers a tenth of the backdrop costs about a tenth of a whole file. The picture looks the same either way. `trim_layers = false` in `override config.assets` turns the cutting off.
 
 These pictures keep the usual CSS drawing, and their files count at their whole size once they are shown:
 
@@ -529,7 +529,7 @@ A picture drawn on a canvas follows these rules:
 A `mask` element shows the outline of the picture written to its element, as a shadow behind a portrait does. The outline is cut from the `mask` element's child, so the fill goes on `> *`, while the opacity and offset go on the `mask` element itself. A fill set on the `mask` element itself shows as a full rectangle:
 
 ```
-layout main {
+replace layout main {
   portrait #clear {
     mask.shadow
     image

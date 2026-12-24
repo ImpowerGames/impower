@@ -30,7 +30,7 @@ In the editor, typing in a `layout`, `component` or `screen` body offers every b
 
 The names are one lowercase word each, with no underscore: `tablehead`, not `table_head`. A name the editor does not know makes a [plain container](./Structure.md#names-and-plain-containers), so a misspelt `orderdlist` shows its children with no numbers.
 
-An element's name is also its class, so `define style.tablerow { … }` styles every table row (see [Styling](./StyleProps.md)). The controls the player operates, such as `button`, `input` and `slider`, are in [Interactive Widgets](./Widgets.md).
+An element's name is also its class, so `override style.tablerow { … }` styles every table row (see [Styling](./StyleProps.md)). The controls the player operates, such as `button`, `input` and `slider`, are in [Interactive Widgets](./Widgets.md).
 
 ---
 

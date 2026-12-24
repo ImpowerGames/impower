@@ -118,7 +118,9 @@ describe("the parent of a layout and of a component (I-4039, I-3841)", () => {
   test.each([false, true])("is never the declaration itself, unless that name is built in (builtins seeded: %s)", (seeded) => {
     expect(reports("layout hud as hud {\n}", seeded)).toEqual([`1 0:14-0:17 ${self("layout", "hud")}`]);
     expect(reports("component chip as chip {\n}", seeded)).toEqual([`1 0:18-0:22 ${self("component", "chip")}`]);
-    expect(reports("layout main as main {\n}\n\ncomponent button as button {\n}", seeded)).toEqual([]);
+    expect(reports("layout main as main {\n}\n\ncomponent button as button {\n}", seeded)).toEqual([
+      "2 0:0-0:11 Redefinition of layout `main`, previously defined in the built-in definitions. Use `replace layout main as main { … }` to replace it.",
+    ]);
   });
 
   test("a header that cannot be read past its parent reports only that", () => {
