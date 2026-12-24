@@ -27,8 +27,8 @@ describe("completion after `image =` and a long word (#4013)", () => {
     "reads the whole value typed so far: %j",
     (typed) => {
       const line = `  box #image="${typed}`;
-      const view = { name: "LuauView" } as any;
-      expect(stylePictureTypingAt([view], line, line.length, () => "")).toEqual({
+      const layout = { name: "LuauLayout" } as any;
+      expect(stylePictureTypingAt([layout], line, line.length, () => "")).toEqual({
         inline: true,
         typed,
         start: line.length - typed.length,
@@ -38,7 +38,7 @@ describe("completion after `image =` and a long word (#4013)", () => {
 
   test.each(["ui_box ", "ui_box rim", "ui_box:rim x", 'ui_box"'])("reads no value once it has ended: %j", (typed) => {
     const line = `  box #image="${typed}`;
-    const view = { name: "LuauView" } as any;
-    expect(stylePictureTypingAt([view], line, line.length, () => "")).toBeUndefined();
+    const layout = { name: "LuauLayout" } as any;
+    expect(stylePictureTypingAt([layout], line, line.length, () => "")).toBeUndefined();
   });
 });

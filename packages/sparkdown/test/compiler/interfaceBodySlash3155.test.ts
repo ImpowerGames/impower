@@ -44,11 +44,11 @@ const withoutPlaces = (value: any): any =>
         )
       : value;
 
-const tree = (source: string, kind = "views") => withoutPlaces(compiled(source).program.sparkle[kind].hud.children);
+const tree = (source: string, kind = "layouts") => withoutPlaces(compiled(source).program.sparkle[kind].hud.children);
 
 describe("a `//` no interface body reads", () => {
   test.each([
-    ["layout", "views"],
+    ["layout", "layouts"],
     ["component", "components"],
     ["screen", "screens"],
   ])("is an error on a line of its own in a %s body", (keyword, kind) => {

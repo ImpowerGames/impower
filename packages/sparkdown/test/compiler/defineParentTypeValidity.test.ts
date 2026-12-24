@@ -115,10 +115,10 @@ define character.companion {
     },
   );
 
-  test.each(["style", "screen", "component", "animation", "theme", "morph", "view"])(
+  test.each(["style", "screen", "component", "animation", "theme", "morph", "layout"])(
     "does not accept a structural %s instance as an OOP parent",
     (keyword) => {
-      const headers: Record<string, string> = { screen: "screen card", component: "component card", view: "layout card" };
+      const headers: Record<string, string> = { screen: "screen card", component: "component card", layout: "layout card" };
       const diagnostics = diagnosticsFor(
         `${headers[keyword] ?? `define ${keyword}.card`} {\n}\ndefine character.O as card {\n  name = "Orion"\n}\n`,
       );

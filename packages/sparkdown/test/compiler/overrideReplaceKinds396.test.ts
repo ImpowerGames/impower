@@ -256,7 +256,8 @@ define view.hud as badge {
 `;
   const after = (block: string) => {
     const program = clean(`${HUD}\n${block}\n`);
-    const { hud, main } = (program.context as Tables)["view"]!;
+    const { hud } = (program.context as Tables)["view"]!;
+    const { main } = (program.context as Tables)["layout"]!;
     return { hud: { price: hud.price, size: hud.size, parent: hud.$extends }, live: live(program)["view"]!["hud"], main };
   };
 
@@ -269,12 +270,13 @@ define view.hud as badge {
     const restarted = after("replace view.hud {\n  size = 2\n}");
     expect(restarted.hud).toEqual({ price: 1, size: 2, parent: "badge" });
     expect(after("override view {\n  size = 4\n}\n\nreplace view.badge {\n}").hud).toEqual({ price: 5, size: 4, parent: "badge" });
+    expect(plain.main).toMatchObject({ $type: "layout", $name: "main" });
     for (const { main } of [merged, restarted]) expect(main).toEqual(plain.main);
   });
 
   test("leaves `replace layout` as it was", () => {
     const program = clean(`${HUD}\nreplace layout main {\n  text "hi"\n}\n`);
-    expect(JSON.stringify(program.sparkle?.views?.["main"])).toContain("hi");
+    expect(JSON.stringify(program.sparkle?.layouts?.["main"])).toContain("hi");
     expect((program.context as Tables)["view"]!["hud"].price).toBe(5);
   });
 });

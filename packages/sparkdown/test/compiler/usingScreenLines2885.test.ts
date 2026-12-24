@@ -4,7 +4,7 @@ import { SparkdownDocumentRegistry } from "../../src/compiler/documents/Sparkdow
 
 const URI = "file://proj/main.sd";
 
-const VIEWS = `screen main {
+const LAYOUTS = `screen main {
 }
 layout inventory in main {
   text "Bag"
@@ -12,7 +12,7 @@ layout inventory in main {
 `;
 
 function diagnosticsOn(line: string): { text: string; character: number }[] {
-  const source = `${VIEWS}\nscene start\n  ${line}\n  Hello.\nend\n`;
+  const source = `${LAYOUTS}\nscene start\n  ${line}\n  Hello.\nend\n`;
   const lineIndex = source.split("\n").findIndex((text) => text === `  ${line}`);
   const compiler = new SparkdownCompiler();
   compiler.configure({
@@ -57,7 +57,7 @@ describe("`using` on `open`, `close` and `navigate` (I-2885)", () => {
   });
 
   test.each(["[[clear textstream using fade]]", "[[clear textstream using fade over 2s wait]]"])(
-    "`using` on `%s` is an error on `using`, since `clear` opens and closes no view",
+    "`using` on `%s` is an error on `using`, since `clear` opens and closes no layout",
     (line) => {
       expect(issuesOn(line).filter((issue) => issue.startsWith("error using:"))).toEqual([
         "error using: `using` names how a layout arrives or leaves, and `clear` opens and closes none\n> e.g. `[[close inventory using fade]]`",

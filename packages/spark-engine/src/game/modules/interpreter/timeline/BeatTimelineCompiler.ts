@@ -1,4 +1,4 @@
-import { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
+import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type {
   AudioInstruction,
   CutsceneInstruction,
@@ -419,12 +419,12 @@ export class BeatTimelineCompiler {
   }
 
   protected emitLayoutInstruction(state: TimelineState, chunk: Chunk): void {
-    const isNavigate = chunk.control === ViewVerb.navigate;
+    const isNavigate = chunk.control === LayoutVerb.navigate;
     const screen = isNavigate ? chunk.target || "" : "";
     const layoutName = isNavigate ? chunk.assets?.[0] || "" : chunk.target || "";
     if (!layoutName && !screen) return;
     const event: LayoutInstruction = {
-      control: (chunk.control || ViewVerb.open) as ViewVerb,
+      control: (chunk.control || LayoutVerb.open) as LayoutVerb,
       name: layoutName,
     };
     if (screen) event.screen = screen;

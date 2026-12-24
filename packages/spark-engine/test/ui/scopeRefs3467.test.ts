@@ -425,7 +425,7 @@ describe("a rebuilt screen holds what the first one held", () => {
 
   test.each([
     ["to a scene, which keeps the stores", "  hello", "  world\n", true],
-    ["to a view, which declares the stores again", "  card(hero)", '  text "edited"\n', false],
+    ["to a layout, which declares the stores again", "  card(hero)", '  text "edited"\n', false],
     ["that adds a store", "store hero", "store extra = 1\n", false],
   ])("after an edit %s", async (_name, at, added, carried) => {
     const { h, refs, ui } = await connected(SHOWN);
@@ -461,7 +461,7 @@ describe("a rebuilt screen holds what the first one held", () => {
   test("after the values of layouts opened during a replay are dropped", async () => {
     const { refs, ui } = await connected(SHOWN);
     ui.onReplay();
-    const layout = ui._game.program.sparkle.views.main;
+    const layout = ui._game.program.sparkle.layouts.main;
     ui.constructLayoutFromAst(layout);
     expect(refs.count()).toBe(10);
     ui.onReplayEnd();

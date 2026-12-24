@@ -112,7 +112,7 @@ interface Memory {
   serials: Map<string, number>;
 }
 
-const REPLACE_TYPES = new Set(["view", "screen", "component"]);
+const REPLACE_TYPES = new Set(["layout", "screen", "component"]);
 const STEM = "\u0000";
 
 const CONTEXT_REVISION_ORDINAL = Symbol.for("@impower/sparkdown/contextRevisionOrdinal");

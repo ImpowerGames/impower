@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { addsAfter, templatesReadScope, viewStreams } from "../../src/compiler/syntax/viewStreams";
+import { addsAfter, templatesReadScope, layoutStreams } from "../../src/compiler/syntax/layoutStreams";
 
 function compile(source: string) {
   const uri = "file:///main.sd";
@@ -49,7 +49,7 @@ describe("the `#add` prop on a stream template (I-3171)", () => {
 `;
     expect(warnings(source)).toEqual([]);
     const { program } = compile(source);
-    const [stream] = viewStreams(program.sparkle, "phone");
+    const [stream] = layoutStreams(program.sparkle, "phone");
     expect(stream!.templates.map((template) => addsAfter(template))).toEqual([true, false]);
   });
 
@@ -99,7 +99,7 @@ layout phone {
         "9:19: `#add` only applies to a `template` inside a stream, so it has no effect on a cast's `template`.",
       ]);
       const { sparkle } = compile(source).program;
-      expect(addsAfter(viewStreams(sparkle, "phone")[0]!.templates[0]), value).toBe(false);
+      expect(addsAfter(layoutStreams(sparkle, "phone")[0]!.templates[0]), value).toBe(false);
       expect(templatesReadScope(sparkle, "phone"), value).toBe(true);
     }
   });
