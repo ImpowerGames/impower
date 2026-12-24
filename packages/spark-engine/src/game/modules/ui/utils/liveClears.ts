@@ -4,7 +4,7 @@ import {
   refusedClear,
   templateSignature,
   UNREAD_CLEAR,
-  type ViewTreeElement,
+  type LayoutTreeElement,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { ElementNode, ForNode, PropValue } from "@impower/sparkdown/src/compiler/types";
 import type { Deps } from "@impower/sparkdown/src/vm";
@@ -291,7 +291,7 @@ export class LiveClears {
     );
   }
 
-  marksLine(element: Pick<ViewTreeElement, "node" | "path">): boolean {
+  marksLine(element: Pick<LayoutTreeElement, "node" | "path">): boolean {
     const place = this.any ? this.places.atPath(element) : undefined;
     return place ? this.all(place) : marksClear(element.node);
   }
@@ -396,9 +396,9 @@ export class LiveClears {
       return routed;
     }
     const { ui } = this._reads.game().module;
-    const views = [...ui.openedLayoutsAfter([]), ...ui.openedLayoutsAfter(layoutEvents(routed))];
+    const layouts = [...ui.openedLayoutsAfter([]), ...ui.openedLayoutsAfter(layoutEvents(routed))];
     const known = beat.clears ?? {};
-    const clears = this.readIn(views, known);
+    const clears = this.readIn(layouts, known);
     beat.clears = clears;
     this.settle(clears);
     this.noteItems();
@@ -478,12 +478,12 @@ export class LiveClears {
   }
 
   protected readIn(
-    views: readonly string[],
+    layouts: readonly string[],
     known: Readonly<Record<string, ClearReading>>,
   ): Record<string, ClearReading> {
     const clears = { ...known };
     for (const place of this.places.all()) {
-      if (!Object.hasOwn(clears, place.key) && views.some((view) => place.views.has(view))) {
+      if (!Object.hasOwn(clears, place.key) && layouts.some((layout) => place.layouts.has(layout))) {
         clears[place.key] = this.read(place);
       }
     }

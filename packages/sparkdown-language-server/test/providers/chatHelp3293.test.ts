@@ -80,7 +80,7 @@ describe("editor help for the built-in chat's names (I-3293)", () => {
     expect(insideQuotes.map((item) => item.label)).toEqual([]);
   });
 
-  it("describes `avatar` on hover inside a view", async () => {
+  it("describes `avatar` on hover inside a layout", async () => {
     expect(await hoverAt(SOURCE, "avatar {")).toEqual({ value: AVATAR_ELEMENT_DESCRIPTION, marked: "avatar" });
   });
 

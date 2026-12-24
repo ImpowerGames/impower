@@ -23,7 +23,7 @@ const thread = (label: string) => `component thread(which) {
 
 const THREAD = thread("{which}");
 
-const script = (views: string, lines = RECEIVED, opening = "[[open phone]]\n") => `define character.MIA {
+const script = (layouts: string, lines = RECEIVED, opening = "[[open phone]]\n") => `define character.MIA {
   name = "MIA"
 }
 
@@ -51,7 +51,7 @@ function pick(name)
   return name
 end
 
-${views}
+${layouts}
 
 scene start
 ${`${opening}${lines.trim()}`
@@ -61,7 +61,7 @@ ${`${opening}${lines.trim()}`
 end
 `;
 
-const view = (body: string, name = "phone") => `layout ${name} {
+const layout = (body: string, name = "phone") => `layout ${name} {
   ${body}
 }`;
 
@@ -134,27 +134,27 @@ async function played(source: string, words = "three", name = "phone"): Promise<
 
 describe("the preview of a stream inside a component that takes a parameter (I-3759)", () => {
   test.each([
-    ["a written `#variant`", `${thread("receive")}${view('thread("receive")')}`],
-    ["a story variable", `${thread("{side}")}${view('thread("receive")')}`],
-    ["the component's parameter", `${THREAD}${view('thread("receive")')}`],
-    ["a parameter given a story variable", `${THREAD}${view("thread(side)")}`],
-    ["a parameter given a table", `${thread("{which.side}")}${view("thread(person)")}`],
+    ["a written `#variant`", `${thread("receive")}${layout('thread("receive")')}`],
+    ["a story variable", `${thread("{side}")}${layout('thread("receive")')}`],
+    ["the component's parameter", `${THREAD}${layout('thread("receive")')}`],
+    ["a parameter given a story variable", `${THREAD}${layout("thread(side)")}`],
+    ["a parameter given a table", `${thread("{which.side}")}${layout("thread(person)")}`],
     [
       "a parameter passed through a second component",
       `${THREAD}component handset(kind) {
   thread(kind)
 }
-${view('handset("receive")')}`,
+${layout('handset("receive")')}`,
     ],
     [
       "a loop's value",
-      `${THREAD}${view(`for each in sides do
+      `${THREAD}${layout(`for each in sides do
     thread(each)
   end`)}`,
     ],
     [
       "the branch of a condition that is showing",
-      `${THREAD}${view(`if side == "send" then
+      `${THREAD}${layout(`if side == "send" then
     thread("send")
   else
     thread("receive")
@@ -170,10 +170,10 @@ component thread(which) {
     ${stream("{which}")}
   }
 }
-${view('thread("receive")')}`,
+${layout('thread("receive")')}`,
     ],
-  ])("with %s, the third line holds the entries play holds there", async (_name, views) => {
-    const source = script(views);
+  ])("with %s, the third line holds the entries play holds there", async (_name, layouts) => {
+    const source = script(layouts);
     expect(await played(source)).toEqual(["one", "two", "three"]);
     expect(await previewed(source)).toEqual(["one", "two", "three"]);
   });
@@ -186,7 +186,7 @@ ${view('thread("receive")')}`,
     template.mine #speaker={name} { portrait { image } }
   }
 }
-${view(
+${layout(
   `stage(other)
   stream { template.dialogue { text } }`,
   "main",
@@ -212,17 +212,17 @@ MIA [send]: three
 MIA [send]: four
 `;
 
-const sending = (condition: string) => `${THREAD}${view(`if ${condition} then
+const sending = (condition: string) => `${THREAD}${layout(`if ${condition} then
     thread("send")
   end`)}`;
 
 describe("a line right after a value around a stream changes reads the new value (I-3759)", () => {
   const cases: [string, string, string, string[]][] = [
-    ["an argument", script(`${THREAD}${view("thread(side)")}`, SWITCHED), "four", ["one", "three", "four"]],
+    ["an argument", script(`${THREAD}${layout("thread(side)")}`, SWITCHED), "four", ["one", "three", "four"]],
     [
       "an argument, with the changed side's line first",
       script(
-        `${THREAD}${view("thread(side)")}`,
+        `${THREAD}${layout("thread(side)")}`,
         `
 MIA [receive]: one
 side = "send"
@@ -236,7 +236,7 @@ MIA [send]: three
     [
       "a loop's value",
       script(
-        `${THREAD}${view(`for each in only do
+        `${THREAD}${layout(`for each in only do
     thread(each)
   end`)}`,
         SWITCHED.replace('side = "send"', 'only = {"send"}'),
@@ -289,7 +289,7 @@ MIA [send]: three
     [
       "a condition that swaps the call",
       script(
-        `${THREAD}${view(`if shows then
+        `${THREAD}${layout(`if shows then
     thread("receive")
   else
     thread("send")
@@ -313,14 +313,14 @@ MIA [send]: three
     ["two", ["one"]],
     ["one", ["one"]],
   ])("clicking back from the last line to %s holds what play holds there", async (words, expected) => {
-    const source = script(`${THREAD}${view("thread(side)")}`, SWITCHED);
+    const source = script(`${THREAD}${layout("thread(side)")}`, SWITCHED);
     expect(await played(source, words)).toEqual(expected);
     expect(await previewed(source, ["four", "three", words])).toEqual(expected);
   });
 
   test("a stream in `layout main` reads an argument that changed before the first line", async () => {
     const source = script(
-      `${THREAD}${view("thread(side)", "main")}`,
+      `${THREAD}${layout("thread(side)", "main")}`,
       `
 side = "send"
 MIA [receive]: one
@@ -336,9 +336,9 @@ MIA [send]: three
   test.each([
     ["shows", ["main", "phone"]],
     ["hides", ["main", "phone", "dialogue"]],
-  ])("a line on the beat that opens its view reads the condition `%s` around the stream", async (condition, opened) => {
+  ])("a line on the beat that opens its layout reads the condition `%s` around the stream", async (condition, opened) => {
     const source = script(
-      view(`if ${condition} then
+      layout(`if ${condition} then
     stream.lines { template.dialogue.bubble { text } }
   end`),
       "MIA: one",
@@ -350,17 +350,17 @@ MIA [send]: three
   });
 
   test.each([
-    ["`layout dialogue`", script(`${THREAD}${view("thread(side)", "dialogue")}`, RECEIVED, ""), "dialogue", ["one", "two", "three"]],
+    ["`layout dialogue`", script(`${THREAD}${layout("thread(side)", "dialogue")}`, RECEIVED, ""), "dialogue", ["one", "two", "three"]],
     [
       "`layout dialogue` whose label is a story variable",
-      script(`${thread("{side}")}${view("thread(side)", "dialogue")}`, RECEIVED, ""),
+      script(`${thread("{side}")}${layout("thread(side)", "dialogue")}`, RECEIVED, ""),
       "dialogue",
       ["one", "two", "three"],
     ],
     [
       "`layout dialogue`, with the argument changed to what its next line needs",
       script(
-        `${THREAD}${view("thread(side)", "dialogue")}`,
+        `${THREAD}${layout("thread(side)", "dialogue")}`,
         `
 MIA [receive]: one
 side = "send"
@@ -375,7 +375,7 @@ MIA [send]: three
     [
       "`layout dialogue` whose label is a story variable that changes after its first line",
       script(
-        `${thread("{side}")}${view("thread(side)", "dialogue")}`,
+        `${thread("{side}")}${layout("thread(side)", "dialogue")}`,
         `
 MIA [receive]: one
 side = "send"
@@ -390,7 +390,7 @@ MIA [send]: three
     [
       "`layout dialogue`, closed by a line its changed argument does not match,",
       script(
-        `${THREAD}${view("thread(side)", "dialogue")}`,
+        `${THREAD}${layout("thread(side)", "dialogue")}`,
         `
 MIA [receive]: one
 side = "send"
@@ -405,7 +405,7 @@ MIA [send]: three
     [
       "`layout dialogue`, with the argument changed before its first line",
       script(
-        `${THREAD}${view("thread(side)", "dialogue")}`,
+        `${THREAD}${layout("thread(side)", "dialogue")}`,
         `
 side = "send"
 MIA [send]: one
@@ -437,7 +437,7 @@ MIA [send]: three
     ],
   ])("a stream that goes on by itself judges the next line after %s", async (_name, components, body, change, variant, goesOn) => {
     const source = script(
-      `${components.replace("stream.lines", "stream.lines #advance=auto")}${view(body)}`,
+      `${components.replace("stream.lines", "stream.lines #advance=auto")}${layout(body)}`,
       `
 MIA [receive]: one
 ${change}
@@ -470,7 +470,7 @@ shows = true
 MIA [send]: three
 `;
     const source = script(
-      `${THREAD}${view(`if shows then
+      `${THREAD}${layout(`if shows then
     thread(side)
   else
     thread(side)
@@ -507,7 +507,7 @@ MIA [send]: three
     ["shows = true", "send", "shows = false", "receive", ["one", "two", "three"]],
   ])("a button changes a waiting line only where its own branch reads the value, with `%s`", async (first, two, second, three, expected) => {
     const source = script(
-      `${THREAD}${view(`if shows then
+      `${THREAD}${layout(`if shows then
     thread(side)
   else
     thread("receive")
@@ -541,7 +541,7 @@ MIA [${second === "shows = true" ? "send" : three}]: three
 
   test("a label that raised an error on a table reports nothing else when play resumes from a save", async () => {
     const source = script(
-      `${thread("{pick(which.side)}")}${view("thread(person)", "dialogue")}`,
+      `${thread("{pick(which.side)}")}${layout("thread(person)", "dialogue")}`,
       `
 MIA [receive]: one
 person.side = "send"
@@ -565,7 +565,7 @@ MIA [receive]: three
 
   test("a label that raised an error on a waiting line is reported when play resumes from a save", async () => {
     const source = script(
-      `${thread("{pick(which)}")}${view("thread(side)", "dialogue")}`,
+      `${thread("{pick(which)}")}${layout("thread(side)", "dialogue")}`,
       `
 MIA [receive]: one
 side = "send"
@@ -589,7 +589,7 @@ MIA [receive]: three
 
   test("a line already read ahead goes by what a button changes before it starts", async () => {
     const source = script(
-      `${THREAD}${view(`thread(side)
+      `${THREAD}${layout(`thread(side)
   button "Switch" @click=switch_side`, "dialogue")}`,
       `
 MIA [receive]: one
@@ -620,7 +620,7 @@ MIA [send]: three
     ["a parameter with no value yet", "{which}", "side = nil", 'side = "receive"', [1, 0, 0]],
   ])("a label with no text, from %s, leaves a line to the next template", async (_name, label, before, change, expected) => {
     const source = script(
-      `${thread(label).replace("{ text }", "{ text }\n    template.dialogue.plain { text }")}${view("thread(side)", "dialogue")}`,
+      `${thread(label).replace("{ text }", "{ text }\n    template.dialogue.plain { text }")}${layout("thread(side)", "dialogue")}`,
       `
 ${before}
 MIA [receive]: one
@@ -648,7 +648,7 @@ MIA [receive]: three
     ],
   ])("loading a save reads %s as it was saved", async (_name, body, change, variant) => {
     const source = script(
-      `${THREAD}${view(body)}`,
+      `${THREAD}${layout(body)}`,
       `
 MIA [receive]: one
 MIA [receive]: two
@@ -680,7 +680,7 @@ MIA [${variant}]: three
     ["a stream that goes on by itself", "phone", " #advance=auto", "{which}"],
   ])("a save taken while lines wait keeps what they read, in %s", async (_name, name, settings, label) => {
     const source = script(
-      `${thread(label).replace("stream.lines", `stream.lines${settings}`)}${view("thread(side)", name)}`,
+      `${thread(label).replace("stream.lines", `stream.lines${settings}`)}${layout("thread(side)", name)}`,
       `
 MIA [receive]: one
 MIA [receive]: two
@@ -707,7 +707,7 @@ MIA [other]: four
 
   test.each(["{which}", "{side}"])("going back in `layout dialogue` keeps the lines a label of %s took", async (label) => {
     const source = script(
-      `${thread(label)}${view("thread(side)", "dialogue")}`,
+      `${thread(label)}${layout("thread(side)", "dialogue")}`,
       `
 MIA [receive]: one
 MIA [receive]: two
@@ -735,7 +735,7 @@ MIA [send]: three
   });
 
   test("an argument that raises an error reports it once, in play and in the preview", async () => {
-    const source = script(`${THREAD}${view("thread(pick(side))")}`, SWITCHED);
+    const source = script(`${THREAD}${layout("thread(pick(side))")}`, SWITCHED);
     for (const h of [await playTo(source, "two"), await previewLines(source, ["four"])]) {
       expect(errorsShown(h)).toHaveLength(1);
       expect(errorsShown(h)[0]).toContain("no such side");
@@ -743,7 +743,7 @@ MIA [send]: three
   });
 
   test("the preview's replay sends nothing to the player", async () => {
-    const source = script(`${THREAD}${view("thread(side)")}`, SWITCHED);
+    const source = script(`${THREAD}${layout("thread(side)")}`, SWITCHED);
     const h = await previewLines(source, ["one"]);
     const sent = h.messages.length;
     h.game.setStartFrom({ file: MAIN_URI, line: source.split("\n").findIndex((row) => row.endsWith(": four")) });

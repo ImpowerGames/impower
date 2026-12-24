@@ -18,6 +18,7 @@ import {
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { setStructField } from "../../../program/StructDefinition";
+import { amendKeywordNode } from "../../syntax/amendSyntax";
 import {
   defineBody,
   defineHeader,
@@ -30,6 +31,7 @@ import {
 import { findOwnDeclarationName, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
+import { ErrorType } from "../../types/Error";
 import type { LowerContext } from "../context";
 import { localsReadByProperty, storeDefineProperty } from "../define/defineLocals";
 import { lowerDefineMethod } from "../define/defineMethods";
@@ -60,9 +62,9 @@ import { rangeOf } from "../luau/luauAst";
 import { recordCaptureRead } from "../expression/bindings";
 import { varargsIn } from "../luau/startupVarargs";
 import type { CompiledBlock } from "../types";
-import { validateDefineStructure } from "../validation/validateDefineStructure";
+import { validateDefineStructure, validateWholeKindDefine } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
-import { identifierAt, stampDebugMetadata } from "../weave/debugMetadata";
+import { identifierAt, makeSource, stampDebugMetadata } from "../weave/debugMetadata";
 
 interface CollectedDefineMembers {
   properties: DefineProperty[];
@@ -159,7 +161,7 @@ function collectDefineMethodOrStatement(
   if (isDefineStatementStart(child, (pos) => ctx.lineNumber(pos))) {
     return reportDefineStatement(child, ctx, structureErrors);
   }
-  return reportUnreadLine(child, contentTo, ctx);
+  return reportUnreadLine(child, contentTo, ctx, structureErrors);
 }
 
 interface LineProperty {
@@ -300,6 +302,24 @@ function buildDefineContext(
   return { [type]: { $default: struct } };
 }
 
+function reportAmendedValues(
+  definitions: readonly StructPropertyDefinition[],
+  named: readonly DefineProperty[],
+  ctx: LowerContext,
+): void {
+  const seen = new Set<string>();
+  definitions.forEach((definition, index) => {
+    const { name, node, value } = named[index]!;
+    const { from, to } = value ? rangeOf(value.expr.location, ctx) : node;
+    const report = (message: string): void => {
+      ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, to, ctx) });
+    };
+    if (seen.has(name)) report(`Duplicate identifier \`${name}\``);
+    else definition.GetValue(report);
+    seen.add(name);
+  });
+}
+
 export function lowerLuauDefine(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
@@ -318,6 +338,7 @@ export function lowerLuauDefine(
     structureErrors,
   );
   if (!nameNode) return {};
+  validateWholeKindDefine(nodeRef.node, nameNode, [...properties, ...methodNodes], ctx);
 
   const nameIdentifier = identifierAt(nameNode, ctx);
   const kindNode = defineKindNode(nodeRef.node);
@@ -362,6 +383,7 @@ export function lowerLuauDefine(
       const readsVarargs = !!p.value && varargsIn(p.value.expr).length > 0;
       return new StructPropertyDefinition(new Identifier(p.name), readsVarargs ? null : p.expr);
     });
+    if (amendKeywordNode(nodeRef.node)) reportAmendedValues(propertyDefs, named, ctx);
     structDef = new StructDefinition(propertyDefs);
     structDef.name = nameIdentifier;
     structDef.type = kindIdentifier;

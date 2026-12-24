@@ -84,7 +84,7 @@ function makeSceneAssets(
     beats,
     image: [],
     audio: [],
-    views: [],
+    layouts: [],
     loads: [],
     successors: [],
     calls: [],
@@ -682,7 +682,7 @@ describe("AssetItemResolver", () => {
       {
         address: 10 as ProgramAddress,
         image: ["room", "clip"],
-        views: ["hud"],
+        layouts: ["hud"],
         audio: ["voice", "synth_beep", "voice"],
       },
     ];

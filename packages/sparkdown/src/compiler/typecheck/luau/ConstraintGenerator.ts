@@ -1567,7 +1567,29 @@ export class ConstraintGenerator {
     return flow;
   }
 
+  private typeGlobalsReadByTheirFirstAssignment(assign: AstStatAssign): void {
+    const unassigned = new Set<string>();
+    for (const target of assign.vars) {
+      if (target instanceof AstExprGlobal && this.uninitializedGlobals.has(target.name)) unassigned.add(target.name);
+    }
+    if (unassigned.size === 0) return;
+    for (const value of assign.values) {
+      visitAst(value, {
+        visit: (node) => {
+          if (node instanceof AstExprFunction) return false;
+          if (node instanceof AstExprGlobal && unassigned.has(node.name)) {
+            const before = this.globalScope.lookup(node.name) ?? this.builtinTypes.errorType;
+            this.rootScope!.lvalueTypes.set(this.dfg.getDef(node), before);
+          }
+          return true;
+        },
+      });
+    }
+  }
+
   private visitAssign(scope: Scope, assign: AstStatAssign): ControlFlow {
+    this.typeGlobalsReadByTheirFirstAssignment(assign);
+
     const resultPack = this.checkPackList(scope, assign.values, [], true).tp;
 
     const valueTypes: TypeId[] = [];

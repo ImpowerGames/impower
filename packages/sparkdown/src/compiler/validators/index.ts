@@ -13,5 +13,6 @@ export {
   type PropertyOwner,
   type PropertySuggestion,
 } from "./tables/definitionProperties";
+export { definitionKinds, isDefinitionKind } from "./statement/amendTargets";
 export { picturedCharacters } from "./picturedCharacters";
 export { resolveSelector } from "./resolveSelector";

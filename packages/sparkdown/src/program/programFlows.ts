@@ -320,7 +320,7 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
 
   let current: { block: object; source: DeclarationSource } | undefined;
   const runs = new Map<object, number>();
-  for (const [name, declaration] of input.story.variableDeclarations) {
+  for (const [name, declaration] of input.story.DeclaredGlobals()) {
     if (!declaration.isGlobalDeclaration || !declaration.expression) {
       continue;
     }

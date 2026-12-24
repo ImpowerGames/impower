@@ -91,7 +91,7 @@ define animation.pop {
   timing { duration = 0.8, easing = "linear" }
 }`;
 
-const story = (view: string, styles: string, lines: string[]) => `define config.ui {
+const story = (layout: string, styles: string, lines: string[]) => `define config.ui {
   layouts_initial = { }
 }
 
@@ -106,7 +106,7 @@ define image.bunny {
 ${ANIMATIONS}
 
 layout main {
-  ${view}
+  ${layout}
   dialogue #clear { text }
   action #clear { text }
   speakername #clear { text }
@@ -413,7 +413,7 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
   describe.each([
     ["hidden, with an animation in `@initial`", LAYER, POPS, "[[hide portrait]] They slip out."],
     ["emptied, with a transition", CLEARED, FADES_IN, "They slip out."],
-  ])("a portrait that is %s (I-3854)", (_, view, styles, gone) => {
+  ])("a portrait that is %s (I-3854)", (_, layout, styles, gone) => {
     const lines = (line: string) => [
       "RAFFLES: [[show portrait raffles]] Follow me.",
       gone,
@@ -424,12 +424,12 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
       ["[[show portrait bunny after 0.4s]] Quietly.", "bunny"],
       ["They come back quietly. [[show portrait bunny]]", "bunny"],
     ];
-    if (view === LAYER) {
+    if (layout === LAYER) {
       later.push(["[[show portrait after 0.4s]] Quietly.", "raffles"]);
     }
 
     test.each(later)("shows nothing until `%s` starts, then arrives once", async (line, picture) => {
-      const [, shows] = await played(story(view, styles, lines(line)), 2, 2400);
+      const [, shows] = await played(story(layout, styles, lines(line)), 2, 2400);
       const told = tell(shows!);
       const first = shows!.findIndex(({ looks }) => looks.some(({ drawn }) => drawn > 0));
       const arriving = shows!.slice(first);
@@ -445,7 +445,7 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
     }, 120_000);
 
     test("arrives with the line when its show starts the line", async () => {
-      const [, shows] = await played(story(view, styles, lines("[[show portrait bunny]] Quietly.")), 2, 1300);
+      const [, shows] = await played(story(layout, styles, lines("[[show portrait bunny]] Quietly.")), 2, 1300);
       const first = shows!.find(({ looks }) => looks.some(({ drawn }) => drawn > 0));
       expect(first!.at, tell(shows!)).toBeLessThan(250);
       expect(partly(showing(shows!, "bunny")).length, tell(shows!)).toBeGreaterThan(5);
@@ -455,7 +455,7 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
 
     test("is at its settled look after a click during the line, a step back, a loaded save, the preview and Replay beat", async () => {
       const line = "[[show portrait bunny after 0.4s]] Quietly.";
-      const source = story(view, styles, lines(line));
+      const source = story(layout, styles, lines(line));
       const settled = [{ drawn: 1, pictures: ["bunny"], presence: null }];
       for (const ms of [200, 700]) {
         await open(source, true, async (page) => {
@@ -494,7 +494,7 @@ define animation.hide {
   ${LAYER}`;
     const AFTER_BACKDROP = "[[show portrait raffles after 0.1s]] [[show backdrop bunny over 0.5s wait]] <speed=0>Hi. [[hide portrait]]";
     type Turn = [from: number, to: number, look: number | "fades in" | "fades out"];
-    const turns: [name: string, view: string, styles: string, lines: string[], turns: Turn[]][] = [
+    const turns: [name: string, layout: string, styles: string, lines: string[], turns: Turn[]][] = [
       ["a bare show whose transition names no animation", LAYER, FADES, [SHOWING, HIDDEN, "Quietly now. [[show portrait using broken]]"], [[0, 200, 0], [400, 900, "fades in"], [1300, 1600, 1]]],
       ["a show after the words that starts before a show from the line's start", CLEARED, FADES, [SHOWING, "They slip out.", "[[show portrait raffles after 1s]] Hi. [[show portrait bunny]]"], [[250, 700, "fades in"], [900, 1600, 1]]],
       ["a show behind the words that starts before the hide it follows", LAYER, FADES, [SHOWING, "[[hide portrait after 0.8s]] Hi. [[show portrait bunny]]"], [[0, 1600, 1]]],
@@ -515,9 +515,9 @@ define animation.hide {
       ["a line that shows the portrait later, before the last line's show starts", LAYER, FADES, [SHOWING, HIDDEN, "[[show portrait bunny after 1.5s]] <speed=0>Hi. >>", "[[show portrait raffles after 0.5s]] Quietly."], [[0, 480, 0], [700, 1100, "fades in"], [1350, 1800, 1]]],
     ];
 
-    test.each(turns)("%s", async (_, view, styles, lines, expected) => {
+    test.each(turns)("%s", async (_, layout, styles, lines, expected) => {
       const auto = lines.findIndex((line) => line.endsWith(">>"));
-      const shows = await played(story(view, styles, lines), auto < 0 ? lines.length - 1 : auto, 2200);
+      const shows = await played(story(layout, styles, lines), auto < 0 ? lines.length - 1 : auto, 2200);
       const frames = shows.at(-1)!;
       const told = tell(frames);
       for (const [from, to, look] of expected) {

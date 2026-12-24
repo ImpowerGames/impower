@@ -61,6 +61,7 @@ export type VirtualListProps<T> = {
   overscan?: number;
   revealIndex?: number;
   revealRequest?: number;
+  keepRevealedUntilScroll?: boolean;
   itemHeight?: (item: T, index: number) => number;
   grid?: VirtualListGrid;
   label?: string;
@@ -76,6 +77,7 @@ export default function VirtualList<T>({
   overscan = 6,
   revealIndex,
   revealRequest,
+  keepRevealedUntilScroll = false,
   itemHeight,
   grid,
   label,
@@ -122,6 +124,7 @@ export default function VirtualList<T>({
   };
 
   const measureView = useRef(() => {});
+  const revealedAt = useRef<number | null>(null);
 
   useLayoutEffect(() => {
     const element = scroller.current;
@@ -145,6 +148,10 @@ export default function VirtualList<T>({
     measureView.current = measure;
     measure();
     element.addEventListener("scroll", measure, { passive: true });
+    const release = () => {
+      revealedAt.current = null;
+    };
+    element.addEventListener("click", release, true);
     const observer =
       typeof ResizeObserver === "undefined"
         ? undefined
@@ -152,6 +159,7 @@ export default function VirtualList<T>({
     observer?.observe(element);
     return () => {
       element.removeEventListener("scroll", measure);
+      element.removeEventListener("click", release, true);
       observer?.disconnect();
     };
   }, []);
@@ -183,6 +191,17 @@ export default function VirtualList<T>({
 
   const hasViewport = view.height > 0;
   const revealedRequest = useRef<number | undefined>(undefined);
+  const stillWhereRevealed = (element: HTMLElement, origin: number) => {
+    const at = revealedAt.current;
+    if (at === null) {
+      return false;
+    }
+    const furthest = Math.max(0, origin + topOf(lines) - element.clientHeight);
+    return (
+      element.scrollTop === at ||
+      (at > furthest && Math.abs(element.scrollTop - furthest) <= 1)
+    );
+  };
 
   useLayoutEffect(() => {
     const element = scroller.current;
@@ -192,14 +211,18 @@ export default function VirtualList<T>({
     if (revealIndex >= items.length) {
       return;
     }
+    const origin = (element.firstElementChild as HTMLElement | null)?.offsetTop ?? 0;
     if (revealRequest !== undefined) {
-      if (revealRequest === revealedRequest.current) {
+      if (
+        revealRequest === revealedRequest.current &&
+        !(keepRevealedUntilScroll && stillWhereRevealed(element, origin))
+      ) {
+        revealedAt.current = null;
         return;
       }
       revealedRequest.current = revealRequest;
     }
     const line = Math.floor(revealIndex / columns);
-    const origin = (element.firstElementChild as HTMLElement | null)?.offsetTop ?? 0;
     const top = topOf(line) + origin;
     const bottom = (grid ? topOf(line) + cellHeight : topOf(line + 1)) + origin;
     if (top < element.scrollTop) {
@@ -207,7 +230,16 @@ export default function VirtualList<T>({
     } else if (bottom > element.scrollTop + element.clientHeight) {
       element.scrollTop = bottom - element.clientHeight;
     }
-  }, [revealIndex, revealRequest, rowHeight, hasViewport, columns]);
+    revealedAt.current = element.scrollTop;
+  }, [
+    revealIndex,
+    revealRequest,
+    rowHeight,
+    hasViewport,
+    columns,
+    keepRevealedUntilScroll && offsets,
+    keepRevealedUntilScroll && view.height,
+  ]);
 
   const first = lineAt(view.top);
   const last = view.height

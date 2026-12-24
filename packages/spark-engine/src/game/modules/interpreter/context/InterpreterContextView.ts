@@ -1,9 +1,9 @@
-import { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
+import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { SparkProgram, TextEffect } from "@impower/sparkdown/src/compiler/types";
 import {
   type CharacterNames,
   characterNames,
-  collectViewElementNames,
+  collectLayoutElementNames,
   cueCharacter,
   cueNameSpellings,
   nameText,
@@ -119,14 +119,14 @@ export class InterpreterContextView {
       this._targetPrefixMap[value] = key;
     }
     const hasSparkle = Boolean(
-      this.sparkle?.views || this.sparkle?.screens || this.sparkle?.components,
+      this.sparkle?.layouts || this.sparkle?.screens || this.sparkle?.components,
     );
-    const layoutContext = (this.context as Record<string, unknown> | undefined)?.["view"] as
+    const layoutContext = (this.context as Record<string, unknown> | undefined)?.["layout"] as
       | Record<string, unknown>
       | undefined;
     if (hasSparkle || layoutContext) {
       const names = new Set<string>();
-      collectViewElementNames(this.sparkle, layoutContext, names);
+      collectLayoutElementNames(this.sparkle, layoutContext, names);
       this._layoutElementNames = names;
     } else {
       this._layoutElementNames = undefined;
@@ -266,7 +266,7 @@ export class InterpreterContextView {
     const sparkle = this.sparkle;
     const styles = (this.context as unknown as AnimationContext | undefined)
       ?.style;
-    const navigates = chunk.control === ViewVerb.navigate;
+    const navigates = chunk.control === LayoutVerb.navigate;
     const names = (direction: "enter" | "exit") =>
       navigates
         ? direction === "exit"

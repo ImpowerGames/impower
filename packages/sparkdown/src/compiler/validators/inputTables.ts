@@ -1,4 +1,4 @@
-import type { DefinitionLayers } from "../types/definitionTypes";
+import type { DefinitionAmendment, DefinitionLayers } from "../types/definitionTypes";
 import type { AssetCollision } from "../types/diagnosticTypes";
 import type { InputTable, ProjectInputs } from "./contracts";
 
@@ -20,9 +20,9 @@ export const FUNCTION_LOCATIONS = locations("functionLocations");
 export const SCENE_LOCATIONS = locations("sceneLocations");
 export const KNOT_LOCATIONS = locations("knotLocations");
 
-export type SparkleKind = "views" | "screens" | "components";
+export type SparkleKind = "layouts" | "screens" | "components";
 
-export const SPARKLE_KINDS: readonly SparkleKind[] = ["views", "screens", "components"];
+export const SPARKLE_KINDS: readonly SparkleKind[] = ["layouts", "screens", "components"];
 
 export const SPARKLE_NAMES: InputTable<SparkleKind, readonly string[]> = {
   name: "sparkleNames",
@@ -63,6 +63,19 @@ export const DEFINITION_LAYERS: InputTable<readonly [type: string, name: string]
   name: "definitionLayers",
   input: ([type, name], inputs) =>
     own(own(inputs.definitionLayers, type) as object | undefined, name) as DefinitionLayers | undefined,
+  equal: sameJson,
+};
+
+export const DEFINED_ENTRY: InputTable<readonly [type: string, name: string], unknown> = {
+  name: "definedEntry",
+  input: ([type, name], inputs) => own(own(inputs.definedEntries, type) as object | undefined, name),
+  equal: sameJson,
+};
+
+export const TARGET_AMENDMENTS: InputTable<readonly [type: string, name: string], readonly DefinitionAmendment[]> = {
+  name: "targetAmendments",
+  input: ([type, name], inputs) =>
+    (inputs.amendments ?? []).filter((amendment) => amendment.type === type && amendment.name === name),
   equal: sameJson,
 };
 

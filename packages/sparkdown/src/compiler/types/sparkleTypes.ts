@@ -1,5 +1,11 @@
 import type { SparkRange } from "./programTypes";
 
+export interface SparkleTrees {
+  layouts?: { [name: string]: any };
+  screens?: { [name: string]: any };
+  components?: { [name: string]: any };
+}
+
 export interface Binding {
   exprId: string;
   source: string;
@@ -33,7 +39,7 @@ export type BodyNode =
   | FillNode;
 
 export type SparkleNode =
-  | ViewNode
+  | LayoutNode
   | ScreenNode
   | ComponentNode
   | StyleNode
@@ -41,8 +47,8 @@ export type SparkleNode =
   | ThemeNode
   | BodyNode;
 
-export interface ViewNode {
-  kind: "view";
+export interface LayoutNode {
+  kind: "layout";
   name: string;
   extends?: string;
   screen?: string;

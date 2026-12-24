@@ -10,9 +10,12 @@ import {
   writeSparkleSelectorChecked,
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { writeSparkleSelector as writeBaseSelector } from "./sparkleSelectorBase2734.fixture";
+import { underMarks } from "./harness/rootMarks";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 
-const ACTION = ':where([data-showing~="action"]) &';
+const ACTION_MARK = '[data-showing~="action"]';
+
+const ACTION = underMarks(ACTION_MARK);
 
 const written = (selector: string) => anchorSelfTargeted(getCSSSelector(selector, {}));
 
@@ -20,28 +23,28 @@ describe("@showing(name) compiles to a mark on the game's root (#2734)", () => {
   test("alone, it tests the root's data-showing for the name", () => {
     expect(written("@showing(action)")).toBe(ACTION);
     expect(written("@showing( action )")).toBe(ACTION);
-    expect(written("@showing(menu@pause)")).toBe(':where([data-showing~="menu@pause"]) &');
+    expect(written("@showing(menu@pause)")).toBe(underMarks('[data-showing~="menu@pause"]'));
   });
 
   test("beside another state on either side, the state stays on the styled element", () => {
-    expect(written("@showing(action) @hovered")).toBe(`${ACTION}:hover`);
-    expect(written("@hovered @showing(action)")).toBe(`${ACTION}:hover`);
-    expect(written("@showing(action) >> name")).toBe(`${ACTION} .name`);
+    expect(written("@showing(action) @hovered")).toBe(underMarks(ACTION_MARK, "&:hover"));
+    expect(written("@hovered @showing(action)")).toBe(underMarks(ACTION_MARK, "&:hover"));
+    expect(written("@showing(action) >> name")).toBe(underMarks(ACTION_MARK, "& .name"));
   });
 
   test("two conditions, and @theme on either side, join on the same root", () => {
-    expect(written("@showing(action) @showing(hud)")).toBe(':where([data-showing~="action"][data-showing~="hud"]) &');
+    expect(written("@showing(action) @showing(hud)")).toBe(underMarks('[data-showing~="action"][data-showing~="hud"]'));
     expect(written("@theme(dark) @showing(action)")).toBe(
-      ':where([data-color-scheme="dark"][data-showing~="action"]) &',
+      underMarks('[data-color-scheme="dark"][data-showing~="action"]'),
     );
     expect(written("@showing(action) @theme(dark)")).toBe(
-      ':where([data-color-scheme="dark"][data-showing~="action"]) &',
+      underMarks('[data-color-scheme="dark"][data-showing~="action"]'),
     );
   });
 
   test("each selector in a list keeps its own condition", () => {
     expect(written("@showing(action), @showing(dialogue)")).toBe(
-      ':where([data-showing~="action"]) &, :where([data-showing~="dialogue"]) &',
+      [ACTION, underMarks('[data-showing~="dialogue"]')].join(", "),
     );
   });
 
@@ -66,7 +69,8 @@ describe("@showing(name) compiles to a mark on the game's root (#2734)", () => {
       { breakpoints: {}, theme: {} as never },
     );
     expect(css).toContain('[data-showing~="action"]');
-    expect(css).not.toContain(":not(");
+    expect(css).not.toContain(":not(@");
+    expect(css).not.toContain(":not(:where");
     expect(css).not.toContain(".icon");
     expect(css).not.toContain("@showing");
     expect(css).toContain("opacity: 0.5");
@@ -144,6 +148,34 @@ describe("@showing(name) compiles to a mark on the game's root (#2734)", () => {
       expect(css).toContain("data-showing~=");
       expect(css).toContain("0.75");
     });
+  });
+
+  test("a block nested in a conditioned one tests the condition on the element it styles, and a pseudo-element stays last", () => {
+    const css = getStyleContent(
+      {
+        frame: {
+          "@showing(action)": {
+            opacity: "0.75",
+            ">> name": { opacity: "0.5", "@screen_size(sm)": { opacity: "0.25" } },
+            "@before": { opacity: "0.6" },
+          },
+        },
+      },
+      { breakpoints: { sm: 640 }, theme: {} as never },
+    );
+    const named = underMarks(ACTION_MARK, "& .name");
+    const before = ACTION.replace(", &", "::before, &") + "::before";
+    expect(css).toContain(`${ACTION} {\n    opacity: 0.75;`);
+    expect(css).toContain(`${named} {\n    opacity: 0.5;`);
+    expect(css.replace(/\s+/g, " ")).toContain(`& .name { @container screen (max-width:640px) { ${ACTION} { opacity: 0.25;`);
+    expect(css).toContain(`${before} {\n    opacity: 0.6;`);
+  });
+
+  test("a list under one at-rule keeps its item with no condition of its own", () => {
+    const list = "@screen_size(sm) @showing(action), @screen_size(sm)";
+    const css = getStyleContent({ frame: { [list]: { opacity: "0.5" } } }, { breakpoints: { sm: 640 }, theme: {} as never });
+    expect(css.replace(/\s+/g, " ")).toContain(`${ACTION} { opacity: 0.5; } & { opacity: 0.5; }`);
+    expect(writeSparkleSelectorChecked(list, { breakpoints: { sm: 640 }, colorScheme: "attribute" }).css).toBe(`${ACTION}, &`);
   });
 
   test("keys with @theme and no @showing write in the player exactly what the base writer writes", () => {
