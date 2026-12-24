@@ -49,6 +49,7 @@ beforeAll(async () => {
     { extensionUri: "ext" },
   );
   browser = await chromium.launch();
+  await handle(600, `${URI} : 5`, "");
 }, 120_000);
 
 afterAll(async () => {

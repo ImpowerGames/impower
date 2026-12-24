@@ -23,7 +23,7 @@ describe("formatting a structural word that names a value", () => {
   }
 
   test("an alternator's arms keep their place and its end aligns with its word", () => {
-    const source = "function f(n)\n  match n\n    | a = print(1)\n  end\n  return (\n    chain\n      | \"first\"\n    end\n  )\nend\n";
+    const source = "function f(n)\n  match n\n    | a => print(1)\n  end\n  return (\n    chain\n      | \"first\"\n    end\n  )\nend\n";
     expect(formatSource(source)).toBe(source);
   });
 
