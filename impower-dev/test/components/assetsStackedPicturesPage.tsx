@@ -10,25 +10,22 @@ const SQUARE = { left: 100, top: 150, right: 200, bottom: 250, width: 300, heigh
 
 type Setup = { folder: string; crowd?: number; switches?: boolean };
 
-const png = async (paint: (context: OffscreenCanvasRenderingContext2D) => void) => {
-  const canvas = new OffscreenCanvas(SQUARE.width, SQUARE.height);
+const png = (paint: (context: CanvasRenderingContext2D) => void) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = SQUARE.width;
+  canvas.height = SQUARE.height;
   paint(canvas.getContext("2d")!);
-  const blob = await canvas.convertToBlob({ type: "image/png" });
-  return new Promise<string>((done) => {
-    const reader = new FileReader();
-    reader.onload = () => done(reader.result as string);
-    reader.readAsDataURL(blob);
-  });
+  return canvas.toDataURL("image/png");
 };
 
-const square = (context: OffscreenCanvasRenderingContext2D, colour: string) => {
+const square = (context: CanvasRenderingContext2D, colour: string) => {
   context.fillStyle = colour;
   context.fillRect(SQUARE.left, SQUARE.top, SQUARE.right - SQUARE.left, SQUARE.bottom - SQUARE.top);
 };
 
 declare global {
   interface Window {
-    stackedPage: { mount: (setup: Setup) => Promise<void>; bases: Record<string, string>; redefine: (script: string) => void };
+    stackedPage: { mount: (setup: Setup) => void; bases: Record<string, string>; redefine: (script: string) => void };
   }
 }
 
@@ -38,15 +35,15 @@ window.stackedPage = {
     window.stackedScript = script;
     sendProtocolMessage(CompiledProgramMessage.type.notification({ program: {} } as never));
   },
-  mount: async ({ folder, crowd = 0, switches = false }) => {
-    const base = await png((context) => {
+  mount: ({ folder, crowd = 0, switches = false }) => {
+    const base = png((context) => {
       context.fillStyle = "#2050c0";
       context.fillRect(0, 0, SQUARE.width, SQUARE.height);
       square(context, "#000000");
     });
-    const happy = await png((context) => square(context, "#e02020"));
-    const sad = await png((context) => square(context, "#20c020"));
-    const plain = await png((context) => {
+    const happy = png((context) => square(context, "#e02020"));
+    const sad = png((context) => square(context, "#20c020"));
+    const plain = png((context) => {
       context.fillStyle = "#808080";
       context.fillRect(0, 0, SQUARE.width, SQUARE.height);
     });

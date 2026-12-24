@@ -152,6 +152,7 @@ export class OfficialSession {
   private readonly native: OfficialFixture;
   private readonly handles = new WeakMap<CheckedType, number>();
   private hiddenTypes = false;
+  private mainIsRegistered = false;
 
   constructor(options: OfficialSessionOptions = {}) {
     open?.dispose();
@@ -191,11 +192,16 @@ export class OfficialSession {
   call<T = null>(...parts: string[]): T {
     if (open !== this)
       throw new FixtureFailure("request", "this session has been disposed");
+    if (parts[0] === "clear") this.mainIsRegistered = false;
     try {
       return this.native.call<T>(...parts);
     } finally {
       if (this.native.discarded) open = undefined;
     }
+  }
+
+  registerMainModule(): void {
+    if (!this.mainIsRegistered) this.source(MAIN_MODULE, "");
   }
 
   setup(name: string): void {
@@ -215,6 +221,7 @@ export class OfficialSession {
   }
 
   source(module: string, text: string, type = ""): void {
+    if (module === MAIN_MODULE) this.mainIsRegistered = true;
     this.call("source", module, text, type);
   }
 
@@ -462,6 +469,7 @@ function runCheck(
       );
   });
   session.call("retainGraphs", String(options.retainFullTypeGraphs !== false));
+  session.registerMainModule();
   for (const [name, text] of sources)
     session.source(name, text, types.get(name));
   session.source(entry, source, types.get(entry));

@@ -595,6 +595,54 @@ end
   }, 120_000);
 });
 
+describe("a picture in a layout that enters", () => {
+  test.each([
+    ["is chosen ahead", "", ["action_box", "action_box"]],
+    ["is not when an author's style keeps the layout hidden", `define style.second {\n  display = "none"\n}\n`, ["action_box"]],
+  ])("%s", async (_, style, expected) => {
+    const picture = (name: string) => `define style.${name} {
+  image = "plain_box"
+  (@showing(second)) {
+    image = "action_box"
+  }
+}
+`;
+    const source = `define image.plain_box {
+  src = "${PIXEL}"
+}
+define image.action_box {
+  src = "${PIXEL}"
+}
+screen panel {
+  box { image }
+  slot
+}
+layout first in panel {
+  text "First"
+}
+layout second in panel {
+  plate { image }
+}
+${picture("box")}${picture("plate")}${style}scene start
+  [[open panel to first]]
+  Hello.
+  [[open panel to second using fade over 0.2s]]
+  Again.
+end
+`;
+    await showing(source, DESKTOP, async (page) => {
+      await page.evaluate(() => window.styleRanks.until(".first"));
+      const before = (await page.evaluate(() => window.styleRanks.chosen())).length;
+      await page.evaluate(() => window.styleRanks.click());
+      await page.waitForFunction(async () => {
+        await window.styleRanks.run(1);
+        return document.querySelector("#game-ui .second") && !document.querySelector("#game-ui .first");
+      });
+      expect((await page.evaluate(() => window.styleRanks.chosen())).slice(before)).toEqual(expected);
+    });
+  }, 120_000);
+});
+
 describe("the selectors of the two style sheets", () => {
   test("name no id in the built-in one, and one id more than it in the author's", async () => {
     const source = `define style.mine {
