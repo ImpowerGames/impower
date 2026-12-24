@@ -230,9 +230,26 @@ test.each(CONFIG_KINDS)("a call in a nested block of a `%s` gets the report it g
   const header = `define ${kind}.mine {`;
   for (const call of ["play()", "a.play(1)", "a:play()", "new ring()"]) {
     const top = reportsOf(atTop(header, [call]), 2).filter(({ from }) => from[0] === 0);
-    expect(top, call).toMatchObject([{ text: NOT_A_FIELD }]);
+    expect(top, call).toMatchObject([{ text: call === "a:play()" ? "Expected '=' when parsing field, got ':'" : NOT_A_FIELD }]);
     expect(reportsOf(nested(header, [call]), 4).filter(({ from }) => from[0] === 0), call).toEqual(top);
   }
+});
+
+test("a field without its `=` and a statement beside it are each reported once", () => {
+  const lines = ["color: red", "a.b = 1", 'font "Arial"', "opacity", "  = 1", "return 1", "depth 2; a.b = 1; blend fade"];
+  const found = reportsOf(nested("define style.mine {", lines), 4).map(({ text, from }) => [from[0], text.split(".")[0]]);
+  expect(found.sort(([a], [b]) => Number(a) - Number(b))).toEqual([
+    [0, "Expected '=' when parsing field, got ':'"],
+    [1, "Nothing is set here, because a property's name cannot hold a `"],
+    [2, "Nothing is set here, because the `=` after `font` is missing"],
+    [3, "Nothing is set here, because the `=` is on a later line"],
+    [5, NOT_A_FIELD.split(".")[0]],
+    [6, "Nothing is set here, because the `=` after `depth` is missing"],
+    [6, "Nothing is set here, because a property's name cannot hold a `"],
+    [6, "Nothing is set here, because the `=` after `blend` is missing"],
+  ]);
+  const plain = reportsOf(nested("define gadget.mine {", ["size", "  = 1", "a.b = 1"]), 4).map(({ from }) => from[0]);
+  expect(plain).toEqual([0, 2]);
 });
 
 test.each(["define style.other", "layout other", "screen other", "component other"])(

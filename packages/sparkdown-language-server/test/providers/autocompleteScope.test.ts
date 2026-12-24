@@ -334,7 +334,7 @@ describe("autocomplete · scope and visibility", () => {
     expect(one.labels.filter((label) => label === "A")).toHaveLength(1);
   });
 
-  upstreamCase.bug(BUG.members, "bias_toward_inner_scope", "the shadowing local's members are the ones offered", () => {
+  upstreamCase("bias_toward_inner_scope", "the shadowing local's members are the ones offered", () => {
     const labels = labelsAt(
       "store A = { one = 1 }\n\nfunction B()\n  local A = { two = 2 }\n\n  return A.@1\nend\n",
     );
