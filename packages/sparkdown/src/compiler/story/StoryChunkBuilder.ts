@@ -23,9 +23,11 @@ import { profile } from "../diagnostics/profile";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import { hasLuauExtension, projectRootUri } from "../syntax/parser";
 import type { ScannedTexts } from "../syntax/scanAssetDirectives";
+import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { SYNTH_TYPE } from "../types/inspectionTypes";
 import type {
   DefineBinding,
+  DefineSite,
   SceneAssetCapture,
   SparkProgram,
 } from "../types/programTypes";
@@ -45,7 +47,7 @@ const BINARY_TABLE_RESEED_MIN_SLACK = 512;
 function bindingSiteOf(
   value: Story["variableDeclarations"] extends Map<string, infer V> ? V : never,
   program: SparkProgram,
-): { uri: string; line: number } | undefined {
+): DefineSite | undefined {
   const position =
     value.structDefinition?.name?.debugMetadata ??
     value.identifier?.debugMetadata;
@@ -98,10 +100,16 @@ function extractStoryBindings(
       program.authoredDefaultSynth = site;
     }
   }
-  for (const { amends } of parsedStory.amendments) {
+  const defaultSynthOverrides: DefineSite[] = [];
+  for (const amendment of parsedStory.amendments) {
+    const { amends } = amendment;
     if (amends?.type === "style") amendStyleVariables(styleVariables, amends);
+    if (amends?.type !== SYNTH_TYPE || amends.name !== KIND_DEFAULTS || amends.mode !== "override") continue;
+    const site = bindingSiteOf(amendment, program);
+    if (site) defaultSynthOverrides.push(site);
   }
   program.defineBindings = defineBindings;
+  if (defaultSynthOverrides.length > 0) program.defaultSynthOverrides = defaultSynthOverrides;
   return { variableLiterals: literals, styleVariables };
 }
 

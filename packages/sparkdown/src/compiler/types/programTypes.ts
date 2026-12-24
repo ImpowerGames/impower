@@ -195,6 +195,7 @@ export interface SparkProgram {
   definitionLayers?: DefinitionLayersByName;
   defineBindings?: ReadonlyMap<string, DefineBinding>;
   authoredDefaultSynth?: DefineSite;
+  defaultSynthOverrides?: readonly DefineSite[];
   layouts?: { [name: string]: any };
   screens?: { [name: string]: any };
   components?: { [name: string]: any };

@@ -18,8 +18,9 @@ import {
   type SynthHost,
   type TypedDefinitionResolver,
 } from "../types/inspectionTypes";
-import type { SparkProgram } from "../types/programTypes";
+import type { DefineSite, SparkProgram } from "../types/programTypes";
 import { getContextEntry } from "../syntax/contextEntries";
+import { defaultSynthsByWriter, type DefaultSynths } from "./defaultSynthOverrides";
 import { defineDeclarationAt, mapDeclarationStart } from "./definitionDeclarationAt";
 import { defineNodeAt, definitionFieldSources, planDefinitionEdits } from "./definitionFieldSources";
 import {
@@ -374,19 +375,40 @@ export class DefinitionInspectorService {
     return this.buildResolvedSynthResponse(declaration, document, tree, program, ownError, resolve);
   }
 
+  private defaultSynths(
+    sites: readonly DefineSite[],
+    resolved: Record<string, unknown> | undefined,
+  ): DefaultSynths | undefined {
+    const builtin = this._host.defaults();
+    if (!resolved || !builtin || sites.length === 0) return undefined;
+    const overrides = sites.map((site) => {
+      const document = this._host.documents.get(site.uri);
+      const tree = this._host.documents.tree(site.uri);
+      const define = document && tree ? defineNodeAt(tree, document, site.line) : undefined;
+      const fields = document && define
+        ? definitionFieldSources(document, define, this._host.documents.luauCacheFor(site.uri))
+        : {};
+      return { site, fields };
+    });
+    return defaultSynthsByWriter(resolved, builtin, overrides);
+  }
+
   collectSynthFieldDiagnostics(
     program: SparkProgram,
     preludeUri: string,
     createResolver: () => ((binding: string) => Record<string, unknown> | undefined) | undefined,
   ): void {
     const bindings = program.defineBindings;
+    const overrides = program.defaultSynthOverrides ?? [];
     const sites = [
       program.authoredDefaultSynth,
+      ...overrides,
       ...[...(bindings?.values() ?? [])].filter(({ kind }) => kind === SYNTH_TYPE).map(({ site }) => site),
     ].filter((site): site is NonNullable<typeof site> => Boolean(site && site.uri !== preludeUri));
     if (sites.length === 0) return;
     const resolve = createResolver();
     if (!resolve) return;
+    const defaults = this.defaultSynths(overrides, overrides.length > 0 ? resolve("$default") : undefined);
     for (const site of sites) {
       const document = this._host.documents.get(site.uri);
       const tree = this._host.documents.tree(site.uri);
@@ -399,7 +421,8 @@ export class DefinitionInspectorService {
       }
       if (defineError(this._host, declaration, document, program)) continue;
       const binding = synthBinding(declaration, program);
-      const synth = binding ? resolve(binding) : undefined;
+      const written = declaration.defaultSynth ? defaults?.overrides.get(site) ?? defaults?.authored : undefined;
+      const synth = written ?? (binding ? resolve(binding) : undefined);
       const message = synth ? invalidSynth(this._host, synth) : undefined;
       if (!message) continue;
       const parentBinding = declaration.defaultSynth

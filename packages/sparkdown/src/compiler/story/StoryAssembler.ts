@@ -234,6 +234,7 @@ export class StoryAssembler {
     delete program.chunks;
     delete program.defineBindings;
     delete program.authoredDefaultSynth;
+    delete program.defaultSynthOverrides;
   }
 
   protected createFileHandler(

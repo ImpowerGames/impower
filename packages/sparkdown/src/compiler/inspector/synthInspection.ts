@@ -147,23 +147,28 @@ export function defineError(host: SynthHost, declaration: DefinitionDeclaration,
   return undefined;
 }
 
+function siteError(host: SynthHost, { uri, line }: DefineSite, name: string, program: SparkProgram): string | undefined {
+  const document = host.documents.get(uri);
+  const tree: Tree | undefined = document ? host.documents.tree(uri) : undefined;
+  const declaration = document && tree ? defineDeclarationAt(document, tree, line) : null;
+  if (!document || declaration?.name !== name) return undefined;
+  const error = defineError(host, declaration, document, program);
+  if (!error) return undefined;
+  const source = name === SYNTH_TYPE ? "The default synth" : `Inherited synth ${name}`;
+  return `${source} has an error in ${host.scriptPath(document.uri, program.uri)} on line ${error.line + 1}. ${error.message}`;
+}
+
 export function inheritedSynthError(host: SynthHost, declaration: SynthDeclaration, program: SparkProgram) {
   const visited = new Set<string>();
   for (let name: string | undefined = declaration.parent ?? SYNTH_TYPE; name && !visited.has(name);) {
     visited.add(name);
     const binding: DefineBinding | undefined = name === SYNTH_TYPE ? undefined : program.defineBindings?.get(synthBindingKey(name));
-    const site: DefineSite | undefined = name === SYNTH_TYPE ? program.authoredDefaultSynth : binding?.site;
-    if (site) {
-      const document = host.documents.get(site.uri);
-      const tree: Tree | undefined = document ? host.documents.tree(site.uri) : undefined;
-      const parent: DefinitionDeclaration | null = document && tree ? defineDeclarationAt(document, tree, site.line) : null;
-      if (document && parent?.name === name) {
-        const error = defineError(host, parent, document, program);
-        if (error) {
-          const source = name === SYNTH_TYPE ? "The default synth" : `Inherited synth ${name}`;
-          return `${source} has an error in ${host.scriptPath(document.uri, program.uri)} on line ${error.line + 1}. ${error.message}`;
-        }
-      }
+    const sites = name === SYNTH_TYPE
+      ? [program.authoredDefaultSynth, ...(program.defaultSynthOverrides ?? [])]
+      : [binding?.site];
+    for (const site of sites) {
+      const error = site && siteError(host, site, name, program);
+      if (error) return error;
     }
     name = name === SYNTH_TYPE || !binding ? undefined : (binding.parent ?? SYNTH_TYPE);
   }
