@@ -219,7 +219,8 @@ const continuesPastEmptyValue = (field: ConfigField, offset: number, read: Read)
   field.kind !== "item" &&
   !(field.kind === "field" && field.value.kind === "table") &&
   // value-level: the text between a read key and the cursor
-  EMPTY_VALUE_LINE.test(read(field.keySpan.to, offset));
+  (EMPTY_VALUE_LINE.test(read(field.keySpan.to, offset)) ||
+    (field.kind === "field" && field.lineBelow !== undefined && offset >= field.lineBelow));
 
 // value-level: the source line holding the cursor
 const LINE_FIELD = /^([ \t,;]*)([\p{L}\p{N}_-]+)([ \t]*=[ \t]*)/u;
