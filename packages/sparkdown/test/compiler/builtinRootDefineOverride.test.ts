@@ -344,6 +344,29 @@ define ${type}.hero {
     );
   });
 
+  const OVERRIDE_MEMBER = `define override.typewriter {
+  x = 1
+}
+`;
+  const ROOT_OVERRIDE = `define typewriter {
+  probe_field = 7
+}
+`;
+
+  test.each([
+    ["before", [OVERRIDE_MEMBER, ROOT_OVERRIDE]],
+    ["after", [ROOT_OVERRIDE, OVERRIDE_MEMBER]],
+  ])(
+    "a root override holds when a member of a type named `override` with its name is written %s it",
+    (_place, parts) => {
+      shows(
+        ["define override {\n}\n", ...parts].join("\n"),
+        "{typewriter.probe_field} {typewriter.title.probe_field} {override.typewriter.x}",
+        "7 7 1",
+      );
+    },
+  );
+
   test.each(["character", "typewriter"])(
     "two authored roots of the dual name `%s` collide at the second",
     (type) => {

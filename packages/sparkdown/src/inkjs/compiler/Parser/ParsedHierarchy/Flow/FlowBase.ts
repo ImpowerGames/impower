@@ -15,6 +15,7 @@ import { ReturnType } from "../ReturnType";
 import { MultiReturnType } from "../MultiReturnType";
 //import { Story } from '../Story';
 import { SymbolType } from "../SymbolType";
+import { overriddenBuiltinKey, rootOverrideKey } from "../Variable/OverrideKeys";
 import { VariableAssignment } from "../Variable/VariableAssignment";
 import { Weave } from "../Weave";
 import { ClosestFlowBase } from "./ClosestFlowBase";
@@ -754,9 +755,10 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         return;
       }
 
-      // A root define (`define image { … }`) registers under its bare name
-      // and a typed one (`define style.image { … }`) under `$<kind>_<name>`,
-      // so the two never share a key. Two defines of different kinds share
+      // A root define (`define image { … }`) registers under its bare name,
+      // or under its `rootOverrideKey` when it overrides a builtin's, and a
+      // typed one (`define style.image { … }`) under `$<kind>_<name>`, so the
+      // two never share a key. Two defines of different kinds share
       // one only when their kinds and names join to the same text, as
       // `define a_b.c` and `define a.b_c` both give `$a_b_c`. They are
       // different definitions, so both register. A root define carries no
@@ -787,7 +789,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         return;
       }
 
-      if (this.AddRootOverride(varName, varab, varDecl)) {
+      if (this.AddRootOverride(varab, varDecl)) {
         return;
       }
 
@@ -806,9 +808,8 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
       // after the prelude is left unresolved; a project with any choice then
       // fails serialization on a null `pathOnChoice`, with zero diagnostics).
       // Same hazard the shared-key branch above documents. So the incumbent
-      // re-registers under a synthetic `$prelude_` key (`$` can't appear in a
-      // script identifier, and `$<kind>_<name>` is the key of a typed
-      // define) immediately BEFORE the authored declaration: the
+      // re-registers under its own key (`overriddenBuiltinKey`)
+      // immediately BEFORE the authored declaration: the
       // prelude's `__def` runs first and the authored one re-registers over
       // it in place — the documented override semantic. The authored `__def`
       // fills its table from the builtin it replaces with every value the
@@ -828,7 +829,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         // generate, so it is simply dropped rather than re-registered.
         const incumbentIsMarker = !varab.expression && !varab.structDefinition;
         if (!incumbentIsMarker) {
-          const shadowKey = `$prelude_${varName}`;
+          const shadowKey = overriddenBuiltinKey(varName);
           if (!this.variableDeclarations.has(shadowKey)) {
             this.variableDeclarations.set(shadowKey, varab);
           }
@@ -885,17 +886,16 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     }
   };
 
-  /** Registers an authored ROOT define that overrides the prelude's root
-   *  define held under `key` (`define game { … }`, #454), and reports
-   *  whether it did; a second authored override of the same root is reported
-   *  as a duplicate. The prelude's root keeps its key and its place in the
-   *  init order, so the prelude's members register into its table as they
-   *  run; the authored root runs at its own place, after the globals its
-   *  initializer reads, under a synthetic `$override_` key, and its `__def`
-   *  merges it into the table that holds the type (`StdLib`'s
+  /** Registers an authored ROOT define that overrides `incumbent`, the
+   *  prelude's root define of the same name (`define game { … }`, #454), and
+   *  reports whether it did; a second authored override of the same root is
+   *  reported as a duplicate. The prelude's root keeps its key and its place
+   *  in the init order, so the prelude's members register into its table as
+   *  they run; the authored root runs at its own place, after the globals its
+   *  initializer reads, under its `rootOverrideKey`, and its `__def` merges
+   *  it into the table that holds the type (`StdLib`'s
    *  `mergeIntoRootTable`). */
   protected AddRootOverride = (
-    key: string,
     incumbent: VariableAssignment,
     varDecl: VariableAssignment,
   ): boolean => {
@@ -909,7 +909,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     ) {
       return false;
     }
-    const overrideKey = `$override_${key}`;
+    const overrideKey = rootOverrideKey(varDecl.variableName);
     const earlier = this.variableDeclarations.get(overrideKey);
     if (earlier) {
       reportDuplicateIdentifier({
