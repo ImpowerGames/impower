@@ -392,8 +392,8 @@ const LUAU_BODIES: string[][] = [
 const STORY_BODIES: string[][] = [
   ...["cycle", "queue", "shuffle", "chain", "shuffle cycle"].map((word) => [`${word} | x = k | y = k end`]),
   ["cycle | f() | g() end"], ["cycle | 1 | 2 end"], ["cycle | hello | there end"], ["cycle", "| x = k", "| y = k", "end"],
-  ["match(a) | 1 = x = 2 | 2 = y = 3 end"], ["match a | 1 = x = 2 | 2 = y = 3 end"], ["match a", "| 1 = x = 2", "end"],
-  ["plural(a) | one = x = 2 | other = y = 3 end"], ["plural a | one = f() | other = g() end"],
+  ["match(a) | 1 => x = 2 | 2 => y = 3 end"], ["match a | 1 => x = 2 | 2 => y = 3 end"], ["match a", "| 1 => x = 2", "end"],
+  ["plural(a) | one => x = 2 | other => y = 3 end"], ["plural a | one => f() | other => g() end"],
   ["-> next"], ["<- next"], ["::a::"], ["goto a"], ["@ALICE: hello"], ["ALICE: hello"], ["Hello there."], ["* choice"], ["+ choice"], ["# tag"], [": hello"],
   ["[[show image a]]"], ["define foo {", "a = 1", "}"], ["override foo {", "a = 1", "}"], ["replace foo.bar {", "a = 1", "}"], ["define foo as bar"], ["layout l"], ["screen s"], ["component c"], ["style s"], ["store s = 1"],
   ["scene next"], ["choose", "* a", "end"], ["animation a"], ["external f()"],
@@ -514,7 +514,7 @@ describe("a loop with no `do` is never without an error, whatever its body begin
   test.each([
     ["for k in", "    queue do"],
     ["for k in", "    cycle | a | b end do"],
-    ["for k in", "    match(a) | 1 = b | 2 = c end do"],
+    ["for k in", "    match(a) | 1 => b | 2 => c end do"],
     ["for k in queue do"],
     ["for k in cycle | a | b end do"],
     ["for k = 1,", "    cycle | 3 | 4 end do"],
