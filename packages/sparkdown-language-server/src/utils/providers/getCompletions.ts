@@ -83,7 +83,7 @@ import {
   type ConfigDefineValueAt,
   configDefineFields,
 } from "@impower/sparkdown/src/compiler/lower";
-import { AstExprConstantString } from "@impower/sparkdown/src/compiler/typecheck";
+import { AstExprConstantString, readLuauTrivia } from "@impower/sparkdown/src/compiler/typecheck";
 import { getDescendentInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentInsideParent";
 import { getDescendentsInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentsInsideParent";
 import { getOtherNodesInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getOtherNodesInsideParent";
@@ -348,6 +348,19 @@ const getDefineContext = (
 const DEFINE_VALUE_ASSET_TYPES: ReadonlySet<string> = new Set(ASSET_TYPES);
 
 const FIELD_START_BEFORE = /(?:^|[,;{])\s*$/;
+
+const TABLE_ENTRY_START_AFTER: ReadonlySet<string> = new Set(["{", ",", ";"]);
+
+const startsDefineField = (
+  { container, entryFrom }: DefineCursor,
+  lineStart: number,
+  read: (from: number, to: number) => string,
+): boolean => {
+  if (container.form !== "table") return FIELD_START_BEFORE.test(read(Math.min(lineStart, entryFrom), entryFrom));
+  const before = read(container.open, entryFrom);
+  const last = readLuauTrivia(before, 0, before.length).tokens.at(-1);
+  return !last || TABLE_ENTRY_START_AFTER.has(last.text);
+};
 
 const PLAIN_VALUE_NAME = /^(?:[\p{L}_][\p{L}\p{N}_]*)?$/u;
 
@@ -3494,9 +3507,7 @@ const completionsAt = (
       }
       return buildCompletions();
     }
-    const startsField =
-      !entryCursor ||
-      FIELD_START_BEFORE.test(read(Math.min(lineStartOffset, entryCursor.entryFrom), entryCursor.entryFrom));
+    const startsField = !entryCursor || startsDefineField(entryCursor, lineStartOffset, read);
     if (
       keying &&
       startsField &&
@@ -3545,7 +3556,8 @@ const completionsAt = (
       if (imageSlice) {
         completions.set("image_slice", { ...imageSlice, documentation: DEFINE_STYLE_IMAGE_SLICE_COMPLETION_DOCUMENTATION });
       }
-      return buildCompletions();
+      const mayListItem = plainDefine && braceDefine.type !== "config" && entryCursor?.container.form === "table";
+      if (!mayListItem || completions.size > 0) return buildCompletions();
     }
     const addFieldValues = (cursor: DefineCursor, value: ConfigDefineValueAt) => {
       const { key, quote, closed, typedFrom, restTo } = value;
@@ -3572,7 +3584,10 @@ const completionsAt = (
       const typed = read(plainValue.typedFrom, documentCursorOffset);
       if (plainValue.quote || PLAIN_VALUE_NAME.test(typed)) {
         addFieldValues(entryCursor, plainValue);
-        if (!plainValue.quote) addNames(typed, typed.length);
+        if (!plainValue.quote) {
+          addNames(typed, typed.length);
+          addLibraryGlobals(typed, typed.length);
+        }
         return buildCompletions();
       }
     }
