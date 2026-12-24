@@ -1,0 +1,18 @@
+define style.layouts {
+  (& >> :where(#data_ui_handler)) {
+    (&:where(:not(#data_widget_control))) {
+      pointer_events = "auto"
+    }
+  }
+  (>> :where(:not(#data_ui_handler))) {
+    pointer_events = "none"
+  }
+}
+define style.checkbox {
+  (&:where(label)) {
+    cursor = "pointer"
+  }
+  (&:where(:not(label)), > :where(.control)) {
+    pointer_events = "auto"
+  }
+}

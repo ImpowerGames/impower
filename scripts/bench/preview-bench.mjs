@@ -1,39 +1,4 @@
 #!/usr/bin/env node
-// Runs the Game Preview worker benchmark (previewBench.ts) under bare node:
-// bundles it with the repository's esbuild, then runs each mode in a process
-// of its own, because a shared process inflates whatever runs second.
-//
-//   node scripts/bench/preview-bench.mjs --project <dir> --line <N> --word <text>
-//   node scripts/bench/preview-bench.mjs --fixture
-//   node scripts/bench/preview-bench.mjs --project <dir> --mode coverage
-//
-// Options:
-//   --project <dir>     a project directory holding main.sd
-//   --fixture           generate the fixture project (preview-fixture.mjs) into
-//                       a temporary directory and measure its target line
-//   --line <N>          the line of main.sd to edit, counting from one
-//   --word <text>       the word on that line a suggestion replaces; the whole
-//                       identifier around it is what gets replaced
-//   --options <a,b,..>  replacements, whole identifiers; default: every image
-//                       file whose name starts like the identifier
-//   --mode <m>          preview | edit | both (default both), or coverage: no
-//                       timing, but how many of the project's statements the
-//                       binary program's writer emits and, counted by
-//                       construct, which ones make the program fall back to
-//                       the current engine (programCoverage.ts, #694); it
-//                       needs no --line or --word
-//   --samples <K>       measured samples per mode (default 12)
-//   --warmup <W>        discarded samples first (default 4)
-//   --json <file>       also write each mode's full report, as <file>.<mode>.json
-//   --cpu-prof <dir>    also write a V8 CPU profile of each process there
-//                       (<mode>.cpuprofile), with the bundle's source map, for profile-shares.mjs, and beside
-//                       each a .gaps.json of the same name: the stretches of
-//                       worker time no phase covers, for --gaps. A
-//                       profiled bundle keeps function names, which slows the
-//                       engine, so read times from a run without this flag
-//
-// The worker path outside the browser: see
-// .agents/skills/drive-web-editor/references/performance.md.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -41,20 +6,28 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundleBench, count, value } from "./benchLauncher.mjs";
-import { writePreviewFixture } from "./preview-fixture.mjs";
+import { DIALOGUE_WORDS, FIXTURE_PORTRAIT, besideTarget, dialogueSpot, resolveBeside } from "./dialogue-edit.mjs";
+import { STRUCTURAL_TEXT, buildLoopFixture, writePreviewFixture } from "./preview-fixture.mjs";
+import { WAIT_SECONDS, describeLoad, loadBefore, loadReport, loadedWarning, machine as thisMachine, reserveMachine } from "./quiet-machine.mjs";
 
 const IMAGE_RE = /\.(png|apng|jpeg|jpg|gif|bmp|svg|webp)$/i;
+export { STRUCTURAL_TEXT };
 
 export function parseBenchArgs(args) {
   const out = { mode: "both", samples: 12, warmup: 4 };
+  const given = new Set();
   for (let i = 0; i < args.length; i++) {
     const name = args[i];
+    given.add(name);
     switch (name) {
       case "--project":
         out.project = value(args, i++, name);
         break;
       case "--fixture":
         out.fixture = true;
+        break;
+      case "--loop":
+        out.loop = count(value(args, i++, name), name, 1);
         break;
       case "--line":
         out.line = count(value(args, i++, name), name, 1);
@@ -67,35 +40,173 @@ export function parseBenchArgs(args) {
         break;
       case "--mode": {
         const mode = value(args, i++, name);
-        if (!["preview", "edit", "both", "coverage"].includes(mode)) throw new Error("--mode is preview, edit, both or coverage");
+        if (!["preview", "edit", "both", "coverage", "cold", "packed", "select"].includes(mode)) throw new Error("--mode is preview, edit, both, coverage, cold, packed or select");
         out.mode = mode;
         break;
       }
+      case "--from":
+        out.from = count(value(args, i++, name), name, 1);
+        break;
+      case "--structural":
+        out.structural = true;
+        break;
+      case "--dialogue":
+        out.dialogue = true;
+        break;
+      case "--accept":
+        out.accept = value(args, i++, name);
+        break;
+      case "--beside":
+        out.beside = besideTarget(value(args, i++, name));
+        break;
+      case "--text":
+        out.text = value(args, i++, name);
+        if (!out.text.trim() || /[\r\n]/.test(out.text)) throw new Error("--text is one line of text");
+        break;
+      case "--indent":
+        out.indent = count(value(args, i++, name), name, 0);
+        break;
+      case "--no-flow-reuse":
+        out.noFlowReuse = true;
+        break;
+      case "--heap-probe":
+        out.heapProbe = value(args, i++, name);
+        break;
       case "--samples":
         out.samples = count(value(args, i++, name), name, 1);
         break;
       case "--warmup":
         out.warmup = count(value(args, i++, name), name, 0);
         break;
+      case "--wait":
+        out.wait = count(value(args, i++, name), name, 0);
+        break;
       case "--json":
         out.json = value(args, i++, name);
         break;
+      case "--starting-values":
+        out.startingValues = JSON.parse(value(args, i++, name));
+        break;
       case "--cpu-prof":
         out.cpuProf = value(args, i++, name);
+        break;
+      case "--high-priority":
+        out.highPriority = true;
         break;
       default:
         throw new Error(`unknown argument ${name}`);
     }
   }
   if (out.project && out.fixture) throw new Error("--project and --fixture are exclusive");
+  if (out.loop != null && !out.fixture) throw new Error("--loop needs --fixture");
+  if (out.heapProbe && out.cpuProf) throw new Error("--heap-probe and --cpu-prof are exclusive");
   if (!out.project && !out.fixture) throw new Error("pass --project <dir> or --fixture");
-  if (out.project && out.mode !== "coverage" && (out.line == null || out.word == null)) throw new Error("--project needs --line and --word");
+  if (out.mode === "packed") {
+    const unread = ["--no-flow-reuse", "--heap-probe", "--starting-values", "--cpu-prof", "--high-priority"].filter((flag) => given.has(flag));
+    if (unread.length) throw new Error(`${unread.join(", ")} does not apply to --mode packed`);
+  }
+  if (out.mode === "coverage") {
+    const timing = ["--high-priority", "--wait"].filter((flag) => given.has(flag));
+    if (timing.length) throw new Error(`${timing.join(", ")} does not apply to --mode coverage, which times nothing`);
+  }
+  if ((out.mode === "select") !== (out.from != null)) throw new Error("--mode select and --from go together");
+  if (out.mode === "select") {
+    if (out.structural || out.word != null || out.options) throw new Error("--mode select takes --line and --from, and edits nothing");
+    if (out.project && out.line == null) throw new Error("--project --mode select needs --line");
+    if (out.from === out.line) throw new Error("--from names the line the caret leaves, so it differs from --line");
+  }
+  if (out.text != null && !out.structural && !out.dialogue) throw new Error("--text needs --structural or --dialogue");
+  if (out.accept != null && !out.dialogue) throw new Error("--accept needs --dialogue");
+  if (out.beside && !out.dialogue) throw new Error("--beside needs --dialogue");
+  if (out.beside === FIXTURE_PORTRAIT && !out.fixture) throw new Error("--beside portrait needs --fixture");
+  if (out.dialogue) {
+    if (out.structural) throw new Error("--dialogue and --structural are exclusive");
+    if (out.mode !== "both" && out.mode !== "edit") throw new Error("--dialogue measures the edit mode alone");
+    if ((out.accept != null) !== (out.options != null)) throw new Error("--accept <opening> and --options <accepted text>,... go together: the benchmark has no completion list to read");
+    if (out.accept != null && out.text != null && !out.beside) throw new Error("--text is what the typed form types, and --accept measures the accepted form");
+    if (out.options?.some((option) => option === out.accept)) throw new Error("--options names what accepting a suggestion leaves, so it differs from --accept");
+    out.mode = "edit";
+  }
+  if (out.indent != null && !out.structural) throw new Error("--indent needs --structural");
+  if (out.structural) {
+    if (out.mode !== "both" && out.mode !== "edit") throw new Error("--structural measures the edit mode alone");
+    out.mode = "edit";
+    if (out.project && out.line == null) throw new Error("--project --structural needs --line");
+  } else if (out.project && !["coverage", "cold", "select"].includes(out.mode) && (out.line == null || out.word == null)) throw new Error("--project needs --line and --word");
   return out;
 }
 
-// The identifier around `word` on `lineText`, and the part of it before the
-// word: `[[raffles_concerned:gloves]]` with `concerned` gives
-// `raffles_concerned` and `raffles_`.
+export function benchTarget(options, target) {
+  if (options.dialogue) return { line: options.line ?? target.dialogue.line, word: options.word ?? target.dialogue.word };
+  const line = options.line ?? target.line;
+  if (options.mode === "select" && options.from === line) throw new Error(`--from names the line the caret leaves, so it differs from the fixture's target line ${line}; pass another --line`);
+  return { line, word: options.mode === "select" ? options.word : (options.word ?? target.word) };
+}
+
+export function structuralEdits(documentText, line, text, indent) {
+  const lines = documentText.split(/\r?\n/);
+  if (line < 1 || line > lines.length) throw new Error(`there is no line ${line}`);
+  const lineText = lines[line - 1];
+  const eol = documentText.includes("\r\n") ? "\r\n" : "\n";
+  const inserted = (indent != null ? " ".repeat(indent) : (/^\s*/.exec(lineText)?.[0] ?? "")) + text;
+  const end = { line: line - 1, character: lineText.length };
+  return {
+    lineText,
+    inserted,
+    insert: { range: { start: end, end }, text: eol + inserted },
+    remove: { range: { start: end, end: { line, character: inserted.length } }, text: "" },
+  };
+}
+
+const typedWords = (word, text) => (text != null ? [text, word] : DIALOGUE_WORDS.filter((w) => w !== word));
+
+export function benchRuns(options, { line, word, source, fileNames }) {
+  const portrait = (at, modes) => {
+    const lineText = source.split(/\r?\n/)[at.line - 1] ?? "";
+    const around = tokenAround(lineText, at.word);
+    if (!around) throw new Error(`"${at.word}" is not on line ${at.line}: ${JSON.stringify(lineText)}`);
+    const replacements = (!options.dialogue && options.options) || imageOptions(fileNames, around.prefix, around.token);
+    if (!replacements.length) throw new Error(`no image file starts with ${around.prefix}: pass --options`);
+    return modes.map((mode) => ({ name: mode, config: { ...at, mode, options: replacements } }));
+  };
+  if (options.structural) return [{ name: "edit", config: { line, word, mode: "edit", options: [], structural: structuralEdits(source, line, options.text ?? STRUCTURAL_TEXT, options.indent) } }];
+  if (options.mode === "select") return [{ name: "select", config: { line, word, mode: "select", options: [] } }];
+  if (!options.dialogue) return portrait({ line, word }, options.mode === "both" ? ["preview", "edit"] : [options.mode]);
+  const spot = dialogueSpot(source, line, word);
+  const runs = [];
+  if (options.accept == null || options.beside) runs.push({ name: "dialogue", label: "dialogue typed", config: { line, word, mode: "edit", options: [], dialogue: { spot, words: typedWords(word, options.text) } } });
+  if (options.accept != null) runs.push({ name: "dialogue-accepted", label: "dialogue suggestion accepted", config: { line, word, mode: "edit", options: [], dialogue: { spot, words: options.options, opening: options.accept } } });
+  if (options.beside) {
+    const labels = { edit: "portrait swap accepted", preview: "portrait suggestion highlighted" };
+    runs.push(...portrait(options.beside, ["edit", "preview"]).map((run) => ({ ...run, label: labels[run.name] })));
+  }
+  return runs;
+}
+
+const BESIDE_ROWS = [
+  ["compile, game and route", (r) => r.wall["worker compile, game and route"]],
+  ["  compile", (r) => r.wall["(of which compile)"]],
+  ...["incrementalParse", "ink/parse", "populateMorphChannel"].map((name) => [`    ${name}`, (r) => r.phases[name] ?? { median: 0 }]),
+  ["  updateProgram", (r) => r.wall["(of which worker game.updateProgram)"]],
+  ["  route", (r) => r.wall["(of which route)"]],
+  ["load", (r) => r.wall["worker game.load"]],
+  ["message clone", (r) => r.wall["(of which message clone)"]],
+  ["total without the DOM", (r) => r.wall["total without the DOM"]],
+  ["connect, with its clone", (r) => r.wall["worker connect"]],
+  ["display, with its clone", (r) => r.wall["worker preview"]],
+];
+
+export function besideTable(reports) {
+  const width = Math.max(...reports.map((r) => r.label.length)) + 2;
+  const row = (name, cells) => `  ${name.padEnd(26)}${cells.map((cell) => cell.padStart(width)).join("")}`;
+  return [
+    "worker time side by side (medians, ms)",
+    row("", reports.map((r) => r.label)),
+    ...BESIDE_ROWS.map(([name, read]) => row(name, reports.map((r) => read(r.report).median.toFixed(1)))),
+    row("display path", reports.map((r) => Object.keys(r.report.paths).join(", "))),
+  ].join("\n");
+}
+
 export function tokenAround(lineText, word) {
   const at = lineText.indexOf(word);
   if (at < 0) return null;
@@ -106,8 +217,6 @@ export function tokenAround(lineText, word) {
   return { token: lineText.slice(start, end), prefix: lineText.slice(start, at) };
 }
 
-// Default replacements: the names of the project's image files that start
-// like the identifier, which is what the completion list offers there.
 export function imageOptions(fileNames, prefix, token) {
   const stems = fileNames.filter((f) => IMAGE_RE.test(f)).map((f) => path.basename(f).replace(/\.[^.]+$/, ""));
   return [...new Set(stems)].filter((s) => s.startsWith(prefix) && s !== token).sort();
@@ -123,16 +232,38 @@ function listFiles(dir, out = []) {
   return out;
 }
 
-async function main(args) {
+const measureInProcess = (script, profile, config) => spawnSync(process.execPath, ["--max-old-space-size=4096", "--expose-gc", ...profile, script, JSON.stringify(config)], { stdio: "inherit", windowsHide: true }).status === 0;
+
+export async function runLoaded(machine, json, run) {
+  const before = await loadBefore(machine);
+  const stop = machine.startLoad();
+  const passed = run();
+  const load = loadReport(before, stop());
+  console.log(loadedWarning(load) ?? describeLoad(load));
+  if (passed && json) fs.writeFileSync(json, JSON.stringify({ ...JSON.parse(fs.readFileSync(json, "utf8")), load }, null, 2));
+  return passed;
+}
+
+export async function main(args, machine = thisMachine) {
   const options = parseBenchArgs(args);
+  if (options.mode === "coverage") return bench(options, machine);
+  const reservation = await reserveMachine(machine, "preview-bench.mjs", { waitSeconds: options.wait ?? WAIT_SECONDS, log: console.log });
+  try {
+    await bench(options, machine);
+  } finally {
+    reservation.release();
+  }
+}
+
+async function bench(options, machine) {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-bench-"));
   try {
     let { project, line, word } = options;
     if (options.fixture) {
       project = path.join(scratch, "fixture");
-      const target = writePreviewFixture(project);
-      line ??= target.line;
-      word ??= target.word;
+      const target = writePreviewFixture(project, options.loop != null ? buildLoopFixture({ passes: options.loop }) : undefined);
+      ({ line, word } = benchTarget(options, target));
+      options.beside = resolveBeside(options.beside, target);
       console.log(`fixture: ${project}`);
     }
     project = path.resolve(project);
@@ -143,27 +274,35 @@ async function main(args) {
       process.exitCode = run.status === 0 ? 0 : 1;
       return;
     }
-    const lineText = fs.readFileSync(path.join(project, "main.sd"), "utf8").split(/\r?\n/)[line - 1] ?? "";
-    const around = tokenAround(lineText, word);
-    if (!around) throw new Error(`"${word}" is not on line ${line}: ${JSON.stringify(lineText)}`);
-    const replacements = options.options ?? imageOptions(listFiles(project), around.prefix, around.token);
-    if (!replacements.length) throw new Error(`no image file starts with ${around.prefix}: pass --options`);
+    const cpuProfDir = options.cpuProf && path.resolve(options.cpuProf);
+    const heapProbe = options.heapProbe && path.resolve(options.heapProbe);
+    if (options.mode === "cold") {
+      const script = await bundleBench("previewBench.ts", scratch, cpuProfDir);
+      const json = options.json ? path.resolve(`${options.json}.cold.json`) : undefined;
+      const config = { project, line, word, options: [], mode: "cold", samples: options.samples, warmup: options.warmup, highPriority: options.highPriority, json, heapProbe: heapProbe && `${heapProbe}.cold`, windows: cpuProfDir && path.join(cpuProfDir, "cold.windows.json") };
+      const profile = cpuProfDir ? ["--cpu-prof", "--cpu-prof-dir", cpuProfDir, "--cpu-prof-name", "cold.cpuprofile"] : [];
+      const passed = await runLoaded(machine, json, () => measureInProcess(script, profile, config));
+      process.exitCode = passed ? 0 : 1;
+      return;
+    }
     const cpuProf = options.cpuProf && path.resolve(options.cpuProf);
-    const script = await bundleBench("previewBench.ts", scratch, cpuProf);
-    const modes = options.mode === "both" ? ["preview", "edit"] : [options.mode];
+    const source = fs.readFileSync(path.join(project, "main.sd"), "utf8");
+    const runs = benchRuns(options, { line, word, source, fileNames: listFiles(project) });
+    const script = await bundleBench(options.mode === "packed" ? "packedProgramBench.ts" : "previewBench.ts", scratch, cpuProf);
+    const reports = [];
     let failed = false;
-    for (const mode of modes) {
-      const json = options.json ? path.resolve(`${options.json}.${mode}.json`) : path.join(scratch, `${mode}.json`);
-      const gaps = cpuProf ? path.join(cpuProf, `${mode}.gaps.json`) : undefined;
-      const config = { project, line, word, options: replacements, mode, samples: options.samples, warmup: options.warmup, json, gaps };
-      const profile = cpuProf ? ["--cpu-prof", "--cpu-prof-dir", cpuProf, "--cpu-prof-name", `${mode}.cpuprofile`] : [];
-      const run = spawnSync(process.execPath, ["--max-old-space-size=4096", ...profile, script, JSON.stringify(config)], { stdio: "inherit", windowsHide: true });
-      if (run.status !== 0) failed = true;
+    for (const { name, label, config: edit } of runs) {
+      const json = options.json ? path.resolve(`${options.json}.${name}.json`) : path.join(scratch, `${name}.json`);
+      const gaps = cpuProf ? path.join(cpuProf, `${name}.gaps.json`) : undefined;
+      const config = { ...edit, project, from: options.from, samples: options.samples, warmup: options.warmup, highPriority: options.highPriority, json, gaps, noFlowReuse: options.noFlowReuse, heapProbe: heapProbe && `${heapProbe}.${name}`, windows: cpuProf && path.join(cpuProf, `${name}.windows.json`), startingValues: options.startingValues };
+      const profile = cpuProf ? ["--cpu-prof", "--cpu-prof-dir", cpuProf, "--cpu-prof-name", `${name}.cpuprofile`] : [];
+      if (!(await runLoaded(machine, json, () => measureInProcess(script, profile, config)))) failed = true;
+      else if (options.beside) reports.push({ label, report: JSON.parse(fs.readFileSync(json, "utf8")) });
       console.log("");
     }
+    if (reports.length) console.log(besideTable(reports));
     process.exitCode = failed ? 1 : 0;
   } finally {
-    // Only the directory this run created: the fixture and the bundle.
     fs.rmSync(scratch, { recursive: true, force: true });
   }
 }

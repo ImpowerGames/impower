@@ -26,6 +26,7 @@ export const schema_synth: Create<Schema<Synth>> = () => ({
     sustain: [0.001, 0, 2],
     release: [0.001, 0, 1],
     level: [0.01, 0, 1],
+    points: [{ time: [0.000001, 0, 5], level: [0.01, 0, 1] }],
   },
   pitch: {
     frequency: [A[1], 0, A[9]],
@@ -44,7 +45,6 @@ export const schema_synth: Create<Schema<Synth>> = () => ({
     ratio_ramp: [0.01, -1, 1],
     strength: [0.01, 0, 1],
     strength_ramp: [0.01, -1, 1],
-    shape: ["sine", "triangle", "sawtooth", "tangent", "square", "whitenoise"],
   },
   arpeggio: {
     rate: [1, 0, 100],
@@ -53,20 +53,24 @@ export const schema_synth: Create<Schema<Synth>> = () => ({
     max_notes: [1, 0, 1000],
     glide: [0.001, 0, 0.1],
     direction: ["up", "down", "up-down", "down-up"],
-    shapes: [
-      "sine",
-      "triangle",
-      "sawtooth",
-      "tangent",
-      "square",
-      "jitter",
-      "brownnoise",
-      "pinknoise",
-      "whitenoise",
+    steps: [
+      {
+        tone: [1, 0, 16],
+        level: [0.01, 0, 1],
+        phase: [0.01, -1, 1],
+        shape: [
+          "sine",
+          "triangle",
+          "sawtooth",
+          "tangent",
+          "square",
+          "jitter",
+          "brownnoise",
+          "pinknoise",
+          "whitenoise",
+        ],
+      },
     ],
-    tones: [1, 0, 16],
-    levels: [0.01, 0, 1],
-    phases: [0.01, -1, 1],
   },
   vibrato: {
     rate: [1, 0, 36],
@@ -109,7 +113,7 @@ export const schema_synth: Create<Schema<Synth>> = () => ({
     skip_ramp: [0.01, -1, 1],
   },
   delay: {
-    length: [0.001, 0, 0.5],
+    length: [0.000001, 0, 0.5],
     strength: [0.01, 0, 1],
     feedback: [0.01, 0, 1],
   },
@@ -122,6 +126,10 @@ export const schema_synth: Create<Schema<Synth>> = () => ({
     cutoff: [A[1], 0, A[9]],
     cutoff_ramp: [0.01, -1, 1],
     resonance: [0.01, 0, 1],
+  },
+  bandpass: {
+    frequency: [1, 0, 20000],
+    q: [0.01, 0.1, 30],
   },
   highpass: {
     cutoff: [A[2], 0, A[9]],

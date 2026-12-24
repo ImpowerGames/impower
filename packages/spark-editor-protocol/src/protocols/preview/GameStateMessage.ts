@@ -1,24 +1,70 @@
 import { MessageProtocolRequestType } from "../MessageProtocolRequestType";
 import { MessageProtocolNotificationType } from "../MessageProtocolNotificationType";
+import type { Location } from "../../types";
 
 export interface GameState {
   mounted: boolean;
   programLoaded: boolean;
   programVersion: number | null;
-  launchState: "pause" | "play" | "preview" | null;
-  /** Source target of the last completed preview update; null while a selection is pending. */
+  launchState: "pause" | "play" | "ended" | "preview" | null;
+  paused: boolean;
+  stepping: boolean;
+  run?: number | null;
   position: { uri: string; line: number } | null;
-  /** The autocomplete suggestion preview while a list is being previewed or
-   *  its frame is still on screen; null otherwise. `request` is the newest
-   *  `textDocument/previewCompletion` handled. `preparing`: the highlighted
-   *  suggestion is being compiled; `showing`: it is on screen; `unavailable`:
-   *  it cannot be previewed and the last valid frame stays; `stale`: the list
-   *  closed, the real document cannot be previewed, and the last valid frame
-   *  stays. */
+  shownBeatDescription: ShownBeatDescription | null;
+  shownBeatFinished?: boolean;
+  inspectingDefinition?: boolean;
   completion: {
     request: number;
     status: CompletionPreviewStatus;
   } | null;
+  ending: GameStateEnding | null;
+  statuses?: GameStatuses;
+  beat?: GameStateBeat;
+  startRefusal?: string | null;
+  awaitingPicture?: "play" | "preview" | null;
+}
+
+export type ShownBeatKind =
+  | "title"
+  | "heading"
+  | "transition"
+  | "action"
+  | "dialogue"
+  | "choice";
+
+export interface ShownBeatDescription {
+  kind: ShownBeatKind | null;
+  speaker?: string;
+  words: string;
+  options?: string[];
+  write?: { target: string; value: string };
+}
+
+export interface GameStateBeat {
+  playing: boolean;
+  refusal: string | null;
+}
+
+export interface GameStatuses {
+  completion: {
+    text: string;
+    status: CompletionPreviewStatus;
+  } | null;
+  ending: {
+    text: string;
+    hover: string;
+    kind: GameStateEnding["kind"];
+  } | null;
+}
+
+export interface GameStateEnding {
+  kind: "fin" | "out" | "error";
+  location: Location | null;
+  error?: {
+    message: string;
+    location: Location;
+  };
 }
 
 export type CompletionPreviewStatus =

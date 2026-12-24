@@ -1,0 +1,19 @@
+define Bird {
+  canFly = true
+  isFlying = false
+  fly()
+    self.isFlying = true
+    display("I'm a bird and I'm flying!")
+  end
+}
+
+define Bird.Penguin {
+  canFly = false
+  fly()
+    display("Penguins can't fly...")
+  end
+  swim()
+    self.isSwimming = true
+    display("I'm a penguin and I'm swimming!")
+  end
+}

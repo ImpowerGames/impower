@@ -15,9 +15,9 @@ There are three modes, as in Luau:
 For the whole project, set it with a `define`:
 
 ```sparkdown
-define typecheck as config with
+define config.typecheck {
   mode = "strict"
-end
+}
 ```
 
 For one script, write it in the script's front matter, between the `---` lines at its top:
@@ -29,7 +29,7 @@ typecheck: strict
 ---
 ```
 
-A script's front matter applies to that script, in place of the project's `define`. A mode the editor does not know is warned about where you wrote it, and ignored.
+A script's front matter applies to that script, in place of the project's `define`. A mode the editor does not know is warned about where you wrote it, and ignored. A line that is not written `keyword: value`, such as `typecheck = strict`, is an error and sets no mode.
 
 ## An example
 

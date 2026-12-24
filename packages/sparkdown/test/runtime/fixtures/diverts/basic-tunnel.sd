@@ -1,0 +1,13 @@
+scene start
+  -> main
+end
+scene main
+  -> f ->
+  .. world
+  done
+
+end
+scene f
+  Hello ..
+  ->->
+end

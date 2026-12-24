@@ -1,7 +1,7 @@
-import { Container as RuntimeContainer } from "../../../../engine/Container";
 import { Expression } from "./Expression";
-import { BoolValue, FloatValue, IntValue } from "../../../../engine/Value";
-import { asOrNull } from "../../../../engine/TypeAssertion";
+import type { LibraryConstant } from "./LibraryConstant";
+import type { Story } from "../Story";
+import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import { ParsedObject } from "../Object";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import {
@@ -15,6 +15,7 @@ import {
 export class NumberExpression extends Expression {
   public value: number | boolean;
   public subtype: "int" | "float" | "bool";
+  public library: LibraryConstant | null = null;
 
   constructor(value: number | boolean, subtype: "int" | "float" | "bool") {
     super();
@@ -41,19 +42,24 @@ export class NumberExpression extends Expression {
 
   public isBool = (): boolean => this.subtype == "bool";
 
-  public readonly GenerateIntoContainer = (
-    container: RuntimeContainer,
-  ): void => {
-    if (this.isInt()) {
-      container.AddContent(new IntValue(this.value as number));
-    } else if (this.isFloat()) {
-      container.AddContent(new FloatValue(this.value as number));
-    } else if (this.isBool()) {
-      container.AddContent(new BoolValue(this.value as boolean));
-    }
-  };
+  /** Nothing but the value it pushes. */
+  public override PrepareIntoContainer(): void {
+  }
+
+  public override ResolveWith(context: Story): void {
+    super.ResolveWith(context);
+    this.library?.ResolveWith(context);
+  }
 
   public override EmitExpression(emitter: ProgramEmitter): void {
+    if (this.library) {
+      this.library.Emit(emitter, () => this.emitConstant(emitter));
+    } else {
+      this.emitConstant(emitter);
+    }
+  }
+
+  private emitConstant(emitter: ProgramEmitter): void {
     if (this.isBool()) {
       emitter.emit(
         Op.Const,

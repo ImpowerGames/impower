@@ -1,0 +1,63 @@
+{
+  "abi": 2,
+  "source": "7d5f73364fdbbaa984fa545071630eba73cfea98",
+  "compiler": "Emscripten 4.0.10",
+  "compilerVersion": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 4.0.10 (b7dc6e5747465580df5984e723b9d1f10d8e804b)\r\nCopyright (C) 2025 the Emscripten authors (see AUTHORS.txt)\r\nThis is free and open source software under the MIT license.\r\nThere is NO warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+  "nativeSha256": {
+    "bridge.cpp": "4b0cd92975652977211f2fa13aed7b5dcab7cb364efc0c7caa900ddb4074a4a2",
+    "error-kind.cpp": "b92e82404ef6bfa2a50bee3d6edc899cdf0442805877ef6fc187cd8e46150619",
+    "sparkdown-types.cpp": "bb53f5126ee1dca82d39e5bb3709e0f4bd3ffa5e1fc78a5ee124764c7221285b",
+    "unit-ast.cpp": "4ee88ea6c3ce17a382820b8eb1f6d297382f2bfd3a4bed1e3757a50dc64b4a93",
+    "unit-exports.cpp": "923d60ed4323fb98b4c6835fd6760ccf3cef7fbafd60299b6898888aa6ff631d",
+    "units.cpp": "0f8a8b63c49b8ed486a1a08c8b93a6b13a8cc811801a545526034e6fbc856b03",
+    "error-kind.h": "9c36a17a128b220a4ff9af13953a1673645f9a7216a8f41c1961a56cc144a466",
+    "sparkdown-types.h": "edab88e1beb3bc9d50e69b1feaead60040e2610f118506b6a2ec6b5c1bd28799",
+    "unit-ast.h": "75d0cbc9e1e0adbea8b627785d73ce387857b1181e055270ef15cbf28a68239e",
+    "unit-exports.h": "a5a4495c38434da945012808e37ccbd07eb1395064c5e5a314a40f779cadfafc",
+    "units.h": "c40c015f996ffa5f095d5b3b7bad159316467e0a50057459256321a246e62e55"
+  },
+  "sourceManifestSha256": "ec32f86bfd3ae5db6826d6e0f33c82400fa294e67e5291fdbe1fbb23f36c1df6",
+  "compilerScriptSha256": "017f735c953318fdaaa4af68c8d4bf13936a787ddbd5dad804d532b0223b6c2f",
+  "flags": [
+    "-std=c++17",
+    "-O2",
+    "-fwasm-exceptions",
+    "-DNDEBUG",
+    "-sMODULARIZE=1",
+    "-sEXPORT_ES6=1",
+    "-sENVIRONMENT=web,worker,node",
+    "-sEXPORT_NAME=createLuauAnalysis",
+    "-sALLOW_MEMORY_GROWTH=1",
+    "-sMAXIMUM_MEMORY=268435456",
+    "-sINITIAL_MEMORY=16777216",
+    "-sSTACK_SIZE=2097152",
+    "-sABORTING_MALLOC=0",
+    "-sERROR_ON_UNDEFINED_SYMBOLS=1",
+    "-sEXPORTED_RUNTIME_METHODS=[\"ccall\",\"writeArrayToMemory\"]"
+  ],
+  "includeTargets": [
+    "Common",
+    "Ast",
+    "Bytecode",
+    "Compiler",
+    "Config",
+    "VM",
+    "Analysis"
+  ],
+  "memoryMaximumBytes": 268435456,
+  "textNormalization": "LF",
+  "artifacts": {
+    "backend.js": {
+      "sha256": "5cee6ad29ee7f3e902fe700ca737c9330d9a8b0b69eb781615c2034107c13e18",
+      "bytes": 16991
+    },
+    "backend.wasm": {
+      "sha256": "a3dccb6f30eaa62fb373284b3ee23f34e031c036e49edf64effa4284d9827d6f",
+      "bytes": 3264704
+    },
+    "LICENSE.txt": {
+      "sha256": "1597b423ca8f9c76225b498071f03b2b3609c4960b8dc30e63b230490fc82efd",
+      "bytes": 1124
+    }
+  }
+}

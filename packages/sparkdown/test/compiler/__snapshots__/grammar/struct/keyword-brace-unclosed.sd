@@ -1,0 +1,28 @@
+define style.broken {
+  text_color = "white"
+
+define style.after {
+  corner = "8px"
+}
+store trust: number = 5
+
+scene start
+  Hi.
+end
+
+layout list {
+  row {
+    text "a"
+}
+
+branch side
+  Hey.
+end
+
+define theme.open { color = "red"
+    end
+
+define --[=[ note ]=] morph.blink {}
+
+screen tail {
+  text "1"

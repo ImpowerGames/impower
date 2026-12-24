@@ -1,9 +1,10 @@
-import { Reference } from "@impower/sparkdown/src/compiler/classes/annotators/ReferenceAnnotator";
-import { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types/SparkdownCompilerConfig";
-import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { getExpectedSelectorTypes } from "@impower/sparkdown/src/compiler/utils/getExpectedSelectorTypes";
-import { resolveSelector } from "@impower/sparkdown/src/compiler/utils/resolveSelector";
-import { selectProperty } from "@impower/sparkdown/src/compiler/utils/selectProperty";
+import { Reference } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types";
+import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { getExpectedSelectorTypes } from "@impower/sparkdown/src/compiler/validators";
+import { resolveSelector } from "@impower/sparkdown/src/compiler/validators";
+import { selectProperty } from "@impower/sparkdown/src/compiler/syntax";
+import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 
 export const resolveSymbolId = (
   refId: string,
@@ -13,32 +14,22 @@ export const resolveSymbolId = (
   config: SparkdownCompilerConfig | undefined,
 ) => {
   if (refId.startsWith("?.")) {
-    // Infer the type from the place it is used
     if (!program || !reference?.selectors) {
       return null;
     }
-    const expectedSelectorTypes = getExpectedSelectorTypes(
-      program,
-      reference?.assigned,
-      config,
-    );
+    const view = finishedProgramView(program, { definitions: config?.definitions });
+    const expectedSelectorTypes = getExpectedSelectorTypes(view, reference?.assigned);
     for (const selector of reference.selectors) {
-      let [_, foundPath] = resolveSelector<any>(
-        program,
-        selector,
-        expectedSelectorTypes,
-      );
+      let [_, foundPath] = resolveSelector<any>(view, selector, expectedSelectorTypes);
       if (foundPath) {
         return foundPath;
       }
     }
   }
   if (refId.startsWith(".")) {
-    // This reference is local to the scope
     return scopePath + refId;
   }
   if (refId.includes("..")) {
-    // includes recursive search
     const [obj, foundPath] = selectProperty(program?.context, refId);
     if (obj !== undefined) {
       return foundPath;

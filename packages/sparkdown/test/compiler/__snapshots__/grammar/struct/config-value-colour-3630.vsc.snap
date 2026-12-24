@@ -1,0 +1,51 @@
+text.source.sparkdown [0..118]
+ ├─ meta.function.luau [0..19]
+ │   ├─ keyword.control.define.luau [0..6]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
+ │   ├─ entity.name.type.define.kind.luau [7..12]: "theme"
+ │   ├─ meta.template.expression.accessor.sd [12..13]: "."
+ │   ├─ entity.name.type.define.luau [13..17]: "dark"
+ │   ├─ punctuation.whitespace.extra.sd [17..18]: " "
+ │   └─ meta.embedded.block.luau [18..19]
+ │       └─ punctuation.definition.template-expression.begin.sd [18..19]: "{"
+ ├─ Newline [19..20]: "\n"
+ ├─ meta.function.luau [20..41]
+ │   └─ meta.embedded.block.luau [20..41]
+ │       ├─ punctuation.whitespace.optional.sd [20..22]: "  "
+ │       ├─ variable.other.readwrite.luau [22..32]: "text_color"
+ │       ├─ punctuation.whitespace.optional.sd [32..33]: " "
+ │       ├─ keyword.operator.assignment.luau [33..34]: "="
+ │       ├─ punctuation.whitespace.optional.sd [34..35]: " "
+ │       └─ string.quoted.double.luau [35..41]
+ │           ├─ punctuation.definition.string.double.begin.sd [35..36]: "\""
+ │           ├─ string.color.hex.sd [36..40]: "#fff"
+ │           └─ punctuation.definition.string.double.end.sd [40..41]: "\""
+ ├─ Newline [41..42]: "\n"
+ ├─ meta.function.luau [42..79]
+ │   └─ meta.embedded.block.luau [42..79]
+ │       ├─ punctuation.whitespace.optional.sd [42..44]: "  "
+ │       ├─ variable.other.readwrite.luau [44..60]: "background_color"
+ │       ├─ punctuation.whitespace.optional.sd [60..61]: " "
+ │       ├─ keyword.operator.assignment.luau [61..62]: "="
+ │       ├─ punctuation.whitespace.optional.sd [62..63]: " "
+ │       └─ string.quoted.double.luau [63..79]
+ │           ├─ punctuation.definition.string.double.begin.sd [63..64]: "\""
+ │           ├─ string.color.rgb.sd [64..78]: "rgb(255 120 0)"
+ │           └─ punctuation.definition.string.double.end.sd [78..79]: "\""
+ ├─ Newline [79..80]: "\n"
+ ├─ meta.function.luau [80..115]
+ │   └─ meta.embedded.block.luau [80..115]
+ │       ├─ punctuation.whitespace.optional.sd [80..82]: "  "
+ │       ├─ variable.other.readwrite.luau [82..94]: "border_color"
+ │       ├─ punctuation.whitespace.optional.sd [94..95]: " "
+ │       ├─ keyword.operator.assignment.luau [95..96]: "="
+ │       ├─ punctuation.whitespace.optional.sd [96..97]: " "
+ │       └─ string.quoted.double.luau [97..115]
+ │           ├─ punctuation.definition.string.double.begin.sd [97..98]: "\""
+ │           ├─ string.color.hsl.sd [98..114]: "hsl(200 50% 40%)"
+ │           └─ punctuation.definition.string.double.end.sd [114..115]: "\""
+ ├─ Newline [115..116]: "\n"
+ ├─ meta.function.luau [116..117]
+ │   └─ meta.embedded.block.luau [116..117]
+ │       └─ punctuation.definition.template-expression.end.sd [116..117]: "}"
+ └─ Newline [117..118]: "\n"

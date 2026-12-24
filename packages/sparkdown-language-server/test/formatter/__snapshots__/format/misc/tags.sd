@@ -1,0 +1,4 @@
+scene start
+  N: Hello.   # greeting
+  N: Bye.   # parting
+end

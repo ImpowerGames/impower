@@ -1,0 +1,31 @@
+text.source.sparkdown [0..49]
+ ├─ meta.function.luau [0..33]
+ │   ├─ keyword.control.define.luau [0..6]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
+ │   ├─ entity.name.type.define.kind.luau [7..16]: "character"
+ │   ├─ meta.template.expression.accessor.sd [16..17]: "."
+ │   ├─ entity.name.type.define.luau [17..18]: "O"
+ │   ├─ punctuation.whitespace.optional.sd [18..19]: " "
+ │   ├─ keyword.control.as.luau [19..21]: "as"
+ │   ├─ punctuation.whitespace.optional.sd [21..22]: " "
+ │   ├─ entity.name.type.define.parent.luau [22..31]: "companion"
+ │   ├─ punctuation.whitespace.optional.sd [31..32]: " "
+ │   └─ meta.embedded.block.luau [32..33]
+ │       └─ punctuation.definition.template-expression.begin.sd [32..33]: "{"
+ ├─ Newline [33..34]: "\n"
+ ├─ meta.function.luau [34..46]
+ │   └─ meta.embedded.block.luau [34..46]
+ │       ├─ punctuation.whitespace.optional.sd [34..36]: "  "
+ │       ├─ variable.other.readwrite.luau [36..40]: "name"
+ │       ├─ punctuation.whitespace.optional.sd [40..41]: " "
+ │       ├─ keyword.operator.assignment.luau [41..42]: "="
+ │       ├─ punctuation.whitespace.optional.sd [42..43]: " "
+ │       └─ string.quoted.double.luau [43..46]
+ │           ├─ punctuation.definition.string.double.begin.sd [43..44]: "\""
+ │           ├─ markup.raw.text.sd [44..45]: "O"
+ │           └─ punctuation.definition.string.double.end.sd [45..46]: "\""
+ ├─ Newline [46..47]: "\n"
+ ├─ meta.function.luau [47..48]
+ │   └─ meta.embedded.block.luau [47..48]
+ │       └─ punctuation.definition.template-expression.end.sd [47..48]: "}"
+ └─ Newline [48..49]: "\n"

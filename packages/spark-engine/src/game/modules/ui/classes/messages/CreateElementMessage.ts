@@ -11,12 +11,7 @@ export interface CreateElementParams {
   content?: ElementContent;
   style?: Record<string, string | number | null> | null;
   attributes?: Record<string, string | null> | null;
-  breakpoints?: Record<string, number>;
-  /**
-   * Sibling id to insert this element immediately before (positional create).
-   * Omitted/null appends to the end of `parent`. Reactive control-flow regions
-   * use it to mount a branch/iteration at the region's slot without a wrapper.
-   */
+  breakpoints: Record<string, number>;
   before?: string | null;
 }
 

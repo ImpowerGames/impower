@@ -1,12 +1,32 @@
-// Protocol message types are dynamic-imported inside the listener effect:
-// they re-export from `vscode-languageserver-protocol` which is CJS-only
-// and crashes Vite SSR module load if statically imported here
-// (see memory: feedback_defer_cjs_imports_in_ssr_loaded_modules).
+import { useCoarsePointer } from "@impower/impower-ui/layout";
+import type { ApplyEditorEditResult } from "@impower/spark-editor-protocol/src/protocols/editor/ApplyEditorEditMessage";
 import SparkdownScriptEditor from "@impower/sparkdown-document-views/src/modules/script-editor/SparkdownScriptEditor";
 import { useComputed } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
 import { debounce } from "../../utils/debounce";
+import { showSnackbar } from "../../utils/snackbar";
+import workspaceSettings from "../../workspace/settings/WorkspaceSettings";
+import { editorAtSend } from "../../workspace/editorAtSend";
+import { useScriptMode, useScriptReadonly } from "../../workspace/useActiveEditor";
+import workspaceShortcuts from "../../workspace/shortcuts/WorkspaceShortcuts";
 import workspace from "../../workspace/WorkspaceStore";
+import { toggleAddPanel } from "../add-panel";
+import ScriptHeader from "../script-header/ScriptHeader";
+import WriterBar from "../writer-bar/WriterBar";
+import {
+  keepsTypingOver,
+  reloadsForWrite,
+  rewritesTypingAfter,
+} from "./reloadsForWrite";
+
+type WorkspaceWindow =
+  (typeof import("../../workspace/Workspace"))["Workspace"]["window"];
+
+const withWindow = (act: (win: WorkspaceWindow) => void) => {
+  void import("../../workspace/Workspace").then(({ Workspace }) =>
+    act(Workspace.window),
+  );
+};
 
 export const propDefaults = {
   filename: "",
@@ -14,72 +34,55 @@ export const propDefaults = {
 export type LogicScriptEditorProps = Partial<typeof propDefaults>;
 
 const AUTOSAVE_DELAY = 200;
+const APPLY_TIMEOUT = 3000;
 
-/**
- * Wraps the SparkdownScriptEditor (Preact) component with the
- * workspace-aware lifecycle the legacy `<se-logic-script-editor>`
- * provided. The inner editor is imported directly from
- * sparkdown-document-views rather than registered as a custom element.
- *
- * Lifecycle ownership is split between two effects:
- *   1. Listener effect (deps: []). Attaches the `jsonrpc` window
- *      listener exactly once per mount and never re-runs — so when
- *      the inner editor's `ConnectedEditorMessage` fires after its
- *      async controller startup, we're guaranteed to catch it.
- *   2. Reload effect (deps: [filename, textPulledAt]). Re-triggers
- *      a `loadFile` when the file we're showing changes or when the
- *      workspace pulled fresh text from the remote — but only after
- *      the initial load has already happened (`uriRef.current` is
- *      set by the first ConnectedEditor-driven load).
- *
- * If we put the listener in an effect that depends on textPulledAt,
- * each early signal initialization would tear down + re-attach the
- * listener, missing the inner editor's one-shot ConnectedEditor
- * notification.
- */
+let editorCount = 0;
+
+const showPasteRefused = () =>
+  showSnackbar({
+    message: "Allow clipboard access to paste text copied outside the editor.",
+  });
+
 export default function LogicScriptEditor({
   filename = "",
 }: LogicScriptEditorProps) {
-  // Stable per-document state — read by the protocol handler and save flow.
   const uriRef = useRef<string | undefined>(undefined);
   const versionRef = useRef<number | undefined>(undefined);
   const textRef = useRef<string | undefined>(undefined);
 
-  // Normalized snapshots of every text THIS editor has written to disk. A
-  // `DidWriteFiles` whose text matches one of these is our own autosave/rename
-  // echo — never an external edit — so it must not trigger a reload. We match
-  // against what we WROTE (not the live buffer) because an in-flight autosave
-  // can lag behind the buffer after further keystrokes; comparing the echo to
-  // the buffer would then misread our own stale write as a divergent external
-  // edit and destroy + rebuild the editor mid-typing, wiping the just-typed
-  // characters (#216). Bounded so a long session can't grow it without limit.
-  const ownWritesRef = useRef<Set<string>>(new Set<string>());
-  const OWN_WRITES_LIMIT = 16;
-  const normalizeText = (s: string) => s.replace(/\r\n|\r/g, "\n");
-
-  // Latest props/store values stashed in refs so the listener (mounted
-  // once) always reads current values without needing to reattach.
   const filenameRef = useRef(filename);
   filenameRef.current = filename;
+  const scriptName = () =>
+    (filenameRef.current || "main.sd").split("/").pop() || "main.sd";
   const loadFileRef = useRef<() => Promise<void>>(async () => {});
 
-  const textPulledAt = useComputed(
-    () => workspace.state.value.sync?.textPulledAt || "",
+  const coarsePointer = useCoarsePointer();
+
+  const appearance = workspaceSettings.scriptAppearance.value;
+
+  const shortcuts = workspaceShortcuts.editorCombos.value;
+
+  const scriptBusy = useScriptReadonly();
+  const scriptMode = useScriptMode();
+  const readonly = scriptBusy || scriptMode === "reading";
+  const held = useComputed(() => workspace.keyboardPanels.value.length > 0)
+    .value;
+  const headed = useComputed(() =>
+    workspace.keyboardPanels.value.some((panel) => panel.heading),
   ).value;
 
-  const readonly = useComputed(() => {
-    const status = workspace.state.value.sync?.status;
-    return (
-      status === "syncing" ||
-      status === "loading" ||
-      status === "importing" ||
-      status === "exporting"
-    );
-  }).value;
+  const openTool = (tool: "writingTools" | "add") => {
+    if (tool === "writingTools") {
+      withWindow((win) =>
+        workspace.state.peek().screen?.writingTools
+          ? win.closeWritingTools()
+          : win.openWritingTools(),
+      );
+    } else {
+      toggleAddPanel();
+    }
+  };
 
-  // Listener effect — mount-only, no dynamic deps, so it survives every
-  // workspace signal update and is guaranteed to be attached when the
-  // inner editor's ConnectedEditorMessage fires.
   useEffect(() => {
     let disposed = false;
     let detach: (() => void) | undefined;
@@ -93,6 +96,7 @@ export default function LogicScriptEditor({
         { DidSaveTextDocumentMessage },
         { DidDeleteFilesMessage },
         { DidWriteFilesMessage },
+        { ApplyEditorEditMessage },
       ] = await Promise.all([
         import(
           "@impower/spark-editor-protocol/src/protocols/editor/ConnectedEditorMessage"
@@ -113,10 +117,19 @@ export default function LogicScriptEditor({
         import(
           "@impower/spark-editor-protocol/src/protocols/workspace/DidWriteFilesMessage"
         ),
+        import(
+          "@impower/spark-editor-protocol/src/protocols/editor/ApplyEditorEditMessage"
+        ),
       ]);
       if (disposed) return;
 
-      const loadFile = async () => {
+      const origin = `LogicScriptEditor:${++editorCount}`;
+      let connection = 0;
+      let sentOnConnection = -1;
+      let pendingLoad: Promise<void> = Promise.resolve();
+      const storedTexts = new Map<string, string>();
+
+      const sendLoadEditor = async () => {
         const { Workspace } = await import("../../workspace/Workspace");
         if (disposed) return;
         const pid = workspace.state.peek().project?.id;
@@ -138,50 +151,119 @@ export default function LogicScriptEditor({
         const languageServerInitializeResult =
           await Workspace.ls.getInitializeResult();
         if (disposed) return;
+        if ((filenameRef.current || "main.sd") !== fn) {
+          loadFile();
+          return;
+        }
 
         uriRef.current = uri;
         versionRef.current = version;
         textRef.current = text;
+        storedTexts.set(uri, text);
 
+        const current =
+          editorAtSend(uri, () => Workspace.window.getActiveEditorForFile(fn)) ??
+          editor;
         const detail = LoadEditorMessage.type.request({
           textDocument: { uri, languageId, version, text },
-          focused: editor.focused,
-          visibleRange: editor.visibleRange,
-          selectedRange: editor.selectedRange,
-          breakpointLines: editor.breakpointLines,
-          pinpointLines: editor.pinpointLines,
-          highlightLines: editor.highlightLines,
+          focused: current.focused,
+          visibleRange: current.visibleRange,
+          selectedRange: current.selectedRange,
+          breakpointLines: current.breakpointLines,
+          pinpointLines: current.pinpointLines,
+          highlightLines: current.highlightLines,
+          startingValueLines: current.startingValueLines,
+          routePins: current.routePins,
           languageServerInitializeParams,
           languageServerInitializeResult,
-          preserveEditor: Boolean(editor.originalFilename),
+          preserveEditor: Boolean(current.originalFilename),
         });
+        sentOnConnection = connection;
         sendProtocolMessage(detail);
       };
+      const loadFile = () => (pendingLoad = sendLoadEditor());
       loadFileRef.current = loadFile;
+
+      let saves = 0;
+      let keptAfterSave = 0;
 
       const debouncedSave = debounce(async () => {
         if (uriRef.current && versionRef.current && textRef.current != null) {
-          const written = textRef.current;
-          // Remember what we're writing so its DidWriteFiles echo is recognized
-          // as our own and never reloads the editor (#216).
-          ownWritesRef.current.add(normalizeText(written));
-          if (ownWritesRef.current.size > OWN_WRITES_LIMIT) {
-            ownWritesRef.current = new Set(
-              [...ownWritesRef.current].slice(-OWN_WRITES_LIMIT),
-            );
-          }
           const { Workspace } = await import("../../workspace/Workspace");
           if (disposed) return;
+          const uri = uriRef.current;
+          const text = textRef.current;
+          if (!uri || text == null) return;
+          const save = ++saves;
           await Workspace.fs.writeTextDocument({
             textDocument: {
-              uri: uriRef.current,
+              uri,
               version: versionRef.current,
-              text: written,
+              text,
             },
+            origin,
           });
-          await Workspace.window.recordScriptChange();
+          if (save > keptAfterSave) {
+            storedTexts.set(uri, text);
+          }
         }
       }, AUTOSAVE_DELAY);
+
+      let otherWrites = 0;
+
+      const useOtherTabText = (uri: string, text: string, seen: number) => {
+        const leftAsItIs = () =>
+          showSnackbar({
+            message: `${scriptName()} changed again, so it was left as it is.`,
+          });
+        const held = textRef.current;
+        if (disposed || uriRef.current !== uri || otherWrites !== seen || held == null) {
+          leftAsItIs();
+          return;
+        }
+        const request = ApplyEditorEditMessage.type.request({
+          label: "Use other tab's",
+          edit: {},
+          replace: { uri, expected: held, text },
+        });
+        const stop = onProtocolMessage(
+          {
+            is: (m: unknown): m is { result?: ApplyEditorEditResult } =>
+              ApplyEditorEditMessage.type.isResponse(m, request.id),
+          },
+          (message) => {
+            const result = "result" in message ? message.result : undefined;
+            if (result?.applied.includes(uri)) {
+              finish();
+            } else if (result?.refused?.includes(uri)) {
+              finish();
+              leftAsItIs();
+            }
+          },
+        );
+        const timer = setTimeout(() => {
+          finish();
+          leftAsItIs();
+        }, APPLY_TIMEOUT);
+        const finish = () => {
+          clearTimeout(timer);
+          stop();
+        };
+        sendProtocolMessage(request);
+      };
+
+      const announceKeptTyping = (uri: string, text: string | undefined) => {
+        const seen = otherWrites;
+        showSnackbar({
+          message: `${scriptName()} changed in another tab. Your typing here is kept.`,
+          ...(text == null
+            ? {}
+            : {
+                actionLabel: "Use other tab's",
+                onAction: () => void useOtherTabText(uri, text, seen),
+              }),
+        });
+      };
 
       const disposers = [
         onProtocolMessage(DidChangeTextDocumentMessage.type, (message) => {
@@ -199,32 +281,28 @@ export default function LogicScriptEditor({
           if (!changed) {
             return;
           }
-          // Reload the open buffer when this script changed underneath us:
-          //  • a remote pull (Drive sync) always reloads; OR
-          //  • a LOCAL write whose on-disk text diverged from what the editor
-          //    is showing — an EXTERNAL edit, e.g. a reference-aware asset
-          //    rename rewriting this script via applyWorkspaceEdit from the
-          //    file manager pane.
-          // The editor's OWN writes are skipped: they echo back text this
-          // editor wrote, which we track in `ownWritesRef`. We must match the
-          // echo against what we WROTE — not the live buffer — because an
-          // in-flight autosave lags behind the buffer once the user keeps
-          // typing, so a buffer comparison would misclassify our own stale echo
-          // as an external edit and reload (destroying the editor + wiping the
-          // just-typed characters, #216). A genuine external rewrite (e.g. a
-          // reference-aware asset rename rewriting this script via
-          // applyWorkspaceEdit from the file manager pane) is text we never
-          // wrote, so it still diverges and reloads.
-          const changedText =
-            changed.text != null ? normalizeText(changed.text) : null;
-          const isOwnWrite =
-            changedText != null && ownWritesRef.current.has(changedText);
-          const diverged =
-            changedText != null &&
-            textRef.current != null &&
-            changedText !== normalizeText(textRef.current);
-          if (params.remote || (diverged && !isOwnWrite)) {
+          const write = {
+            text: changed.text,
+            remote: params.remote,
+            origin: params.origin,
+            restored: params.restored?.includes(changed.uri) ?? false,
+          };
+          const script = {
+            text: textRef.current,
+            stored: storedTexts.get(changed.uri) ?? null,
+            origin,
+          };
+          if (write.remote || write.origin !== origin) {
+            otherWrites += 1;
+          }
+          if (reloadsForWrite(write, script)) {
             loadFile();
+          } else if (rewritesTypingAfter(write, script)) {
+            keptAfterSave = saves;
+            debouncedSave();
+            if (keepsTypingOver(write, script)) {
+              announceKeptTyping(changed.uri, changed.text);
+            }
           }
         }),
         onProtocolMessage(DidDeleteFilesMessage.type, (message) => {
@@ -245,22 +323,18 @@ export default function LogicScriptEditor({
             debouncedSave();
           }
         }),
-        onProtocolMessage(ConnectedEditorMessage.type, () => {
-          // Inner editor signals it's mounted and ready — initial load.
+        onProtocolMessage(ConnectedEditorMessage.type, async () => {
+          const current = ++connection;
+          await pendingLoad.catch(() => undefined);
+          if (disposed || current !== connection || sentOnConnection === current) {
+            return;
+          }
           loadFile();
         }),
       ];
 
       detach = () => disposers.forEach((d) => d());
 
-      // Initial load — don't rely solely on ConnectedEditorMessage. The inner
-      // SparkdownScriptEditor mounts as a direct child, and its controller can
-      // emit ConnectedEditor before this listener attaches (its single dynamic
-      // import resolves faster than this effect's Promise.all of 7), so the
-      // one-shot would be missed and the editor would never receive a document.
-      // The proactive load covers the controller-ahead ordering; the
-      // ConnectedEditor handler above covers the controller-behind ordering.
-      // Mirrors PreviewScreenplay.
       loadFile();
     })();
 
@@ -270,18 +344,35 @@ export default function LogicScriptEditor({
     };
   }, []);
 
-  // Reload effect — re-fires loadFile when the file we're showing
-  // changes or when the workspace pulled fresh text. Only kicks in
-  // after the initial load (uriRef populated by ConnectedEditor
-  // handler); the mount-time render path is the listener effect.
   useEffect(() => {
     if (!uriRef.current) return;
     loadFileRef.current?.();
-  }, [filename, textPulledAt]);
+  }, [filename]);
 
   return (
-    <div class="relative flex flex-1 flex-col min-h-0 bg-engine-950">
-      <SparkdownScriptEditor readonly={readonly} top="0px" bottom="60px" />
+    <div
+      data-script-column
+      class="relative flex flex-1 flex-col min-h-0 bg-workspace"
+    >
+      <ScriptHeader filename={filename || "main.sd"} />
+      <div class="relative flex flex-1 flex-col min-h-0">
+        <SparkdownScriptEditor
+          readonly={readonly}
+          coarsePointer={coarsePointer}
+          appearance={appearance}
+          shortcuts={shortcuts}
+          onPasteRefused={showPasteRefused}
+          scriptMode={scriptMode ?? null}
+          keyboardHold={{ held, headed }}
+          onToolbarTool={openTool}
+          onChangeColor={(range, value, color) =>
+            withWindow((win) =>
+              win.openChangeColor(filename || "main.sd", range, value, color),
+            )
+          }
+        />
+      </div>
+      <WriterBar filename={filename || "main.sd"} canEdit={!readonly} />
     </div>
   );
 }

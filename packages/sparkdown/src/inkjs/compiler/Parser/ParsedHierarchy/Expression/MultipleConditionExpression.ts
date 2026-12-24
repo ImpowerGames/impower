@@ -1,6 +1,5 @@
-import { Container as RuntimeContainer } from "../../../../engine/Container";
 import { Expression } from "./Expression";
-import { NativeFunctionCall } from "../../../../engine/NativeFunctionCall";
+import { NativeOperator } from "../../../../../program/stdlib/nativeFunctions";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
 
@@ -23,25 +22,14 @@ export class MultipleConditionExpression extends Expression {
     this.subExpressions.forEach((conditionExpr, i) => {
       emitter.emitObject(conditionExpr);
       if (i > 0) {
-        emitter.emit(Op.Native, emitter.string(NativeFunctionCall.And), 2);
+        emitter.emit(Op.Native, emitter.string(NativeOperator.And), 2);
       }
     });
   }
 
-  public readonly GenerateIntoContainer = (
-    container: RuntimeContainer,
-  ): void => {
-    //    A && B && C && D
-    // => (((A B &&) C &&) D &&) etc
-    let isFirst: boolean = true;
+  public override PrepareIntoContainer(): void {
     for (const conditionExpr of this.subExpressions) {
-      conditionExpr.GenerateIntoContainer(container);
-
-      if (!isFirst) {
-        container.AddContent(NativeFunctionCall.CallWithName(NativeFunctionCall.And));
-      }
-
-      isFirst = false;
+      conditionExpr.PrepareIntoContainer();
     }
-  };
+  }
 }

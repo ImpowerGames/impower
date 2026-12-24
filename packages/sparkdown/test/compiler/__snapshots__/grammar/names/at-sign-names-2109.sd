@@ -1,0 +1,26 @@
+define filteredimage.mia@party {
+  image = image.mia@night
+  attributes = { "happy", "hat" }
+}
+
+define style.toggle {
+  (@checked) { background_color = "black" }
+  (@hovered, @focused) {
+    opacity = 0.5
+  }
+}
+
+@native
+function count@all(text)
+  local word@count = 0
+  local pattern = @/a+/
+  local flag@end = true@x
+  return word@count + #pattern
+end
+
+scene start
+  [[mia@night:happy]]
+  [[mia@night:hat]]
+  [[mia@party]]
+  [[mia@night + mia@party:hat]]
+end

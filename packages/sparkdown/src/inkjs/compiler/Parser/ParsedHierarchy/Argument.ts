@@ -7,7 +7,7 @@ export class Argument {
     public isDivertTarget: boolean | null = null,
     // Luau `function f(a, ...)` — the trailing `...` parameter
     // captures all extra positional args into a single MultiValue
-    // bound to a synthetic local (`__varargs__`). The body's `...`
+    // bound to a synthetic local (`__varargs$`). The body's `...`
     // expression reads this local. Set on the synthetic Argument
     // emitted by `lowerArguments` when it sees a `LuauVariadicParameter`.
     public isVararg: boolean = false,
@@ -19,6 +19,14 @@ export class Argument {
     // it lands on that outer binding rather than on a local of the function.
     public isUpvalue: boolean = false,
   ) {}
+
+  /** For a scene's or a branch's parameter whose name the document declares
+   *  more than once in the root frame's own scope, the slot that keeps the
+   *  cell of the binding its flow's entry makes (`rootSlotName`), which a
+   *  later `local` of its name leaves to the code written between them. */
+  public rootSlot: string | null = null;
+
+  public admitsNil = false;
 
   get typeName(): string {
     return "Argument";

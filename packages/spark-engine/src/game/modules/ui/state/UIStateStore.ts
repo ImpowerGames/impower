@@ -1,0 +1,222 @@
+import type { StartingDisplayMode } from "../../../core/types/StartingDisplayMode";
+import type { CastState } from "../types/CastState";
+import type { ImageState } from "../types/ImageState";
+import type { PageState } from "../types/PageState";
+import type { StreamAheadLine, StreamRunState, StreamState } from "../types/StreamState";
+import type { TextState } from "../types/TextState";
+import type { LoopItemsState } from "../utils/loopItems";
+
+export interface LineLabels {
+  variant?: string;
+  speaker?: string;
+}
+
+export interface LineText extends LineLabels {
+  text: TextState[];
+  emptied?: string[];
+}
+
+export interface OpenLayout {
+  name: string;
+  screen?: string;
+  auto?: true;
+}
+
+export interface StyleImageRecord {
+  at?: string;
+  wrote?: string;
+  shows?: ImageState[];
+  held?: true;
+  due?: true;
+  passing?: true;
+}
+
+export interface StyleImageNameState {
+  holds: Record<string, string[]>;
+}
+
+export interface UIState {
+  text?: Record<string, TextState[]>;
+  writtenTexts?: Record<string, true>;
+  lineText?: Record<string, LineText[]>;
+  line?: LineLabels;
+  textLine?: number;
+  textWritten?: Record<string, number>;
+  textCleared?: Record<string, number>;
+  pictureCleared?: string[];
+  loopItems?: LoopItemsState;
+  image?: Record<string, ImageState[]>;
+  styleImage?: Record<string, StyleImageRecord>;
+  styleImageNames?: Record<string, StyleImageNameState>;
+  styleConditions?: Record<string, boolean>;
+  style?: Record<string, Record<string, string | null>>;
+  attributes?: Record<string, Record<string, string | null>>;
+  layout?: OpenLayout[];
+  screensClosed?: string[];
+  displayMode?: StartingDisplayMode;
+  page?: PageState;
+  streams?: Record<string, StreamState>;
+  streamRuns?: Record<string, StreamRunState>;
+  streamAhead?: Record<string, StreamAheadLine[]>;
+  casts?: Record<string, CastState>;
+}
+
+export type ContentStateKey =
+  | "text"
+  | "writtenTexts"
+  | "lineText"
+  | "line"
+  | "textLine"
+  | "textWritten"
+  | "textCleared"
+  | "pictureCleared"
+  | "loopItems"
+  | "image";
+
+export type ScreenState = Omit<UIState, ContentStateKey | "page"> & { page: Omit<PageState, "shown" | "beat" | "key"> };
+
+export type ContentRecords = Pick<UIState, ContentStateKey>;
+
+export type ImageRecords = Pick<UIState, "image" | "pictureCleared">;
+
+export type StyleImageRecords = Pick<UIState, "styleImage" | "styleImageNames" | "styleConditions">;
+
+export function pickImageRecords(state: UIState): ImageRecords {
+  return { image: state.image, pictureCleared: state.pictureCleared };
+}
+
+export function pickStyleImageRecords(state: UIState): StyleImageRecords {
+  return {
+    styleImage: state.styleImage,
+    styleImageNames: state.styleImageNames,
+    styleConditions: state.styleConditions,
+  };
+}
+
+export function writeImageRecords(state: UIState, records: ImageRecords): void {
+  const { image, pictureCleared } = structuredClone(records);
+  if (image) {
+    state.image = image;
+  } else {
+    delete state.image;
+  }
+  if (pictureCleared) {
+    state.pictureCleared = pictureCleared;
+  } else {
+    delete state.pictureCleared;
+  }
+}
+
+export function writeStyleImageRecords(state: UIState, records: StyleImageRecords): void {
+  const { styleImage, styleImageNames, styleConditions } = structuredClone(records);
+  if (styleImage) {
+    state.styleImage = styleImage;
+  } else {
+    delete state.styleImage;
+  }
+  if (styleImageNames) {
+    state.styleImageNames = styleImageNames;
+  } else {
+    delete state.styleImageNames;
+  }
+  if (styleConditions) {
+    state.styleConditions = styleConditions;
+  } else {
+    delete state.styleConditions;
+  }
+}
+
+const screenStateOf = (state: UIState): ScreenState => {
+  const { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, loopItems, image, page, ...screen } =
+    state;
+  const { shown, beat, key, ...entries } = page ?? { entries: [], current: 0 };
+  return { ...screen, page: entries };
+};
+
+const contentRecordsOf = (state: UIState): ContentRecords => {
+  const { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, loopItems, image } = state;
+  return { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, loopItems, image };
+};
+
+export class UIStateStore {
+  state: UIState = {};
+
+  protected readonly _passing = new Map<string, StyleImageRecord | undefined>();
+
+  get passing(): number {
+    return this._passing.size;
+  }
+
+  saved(): UIState {
+    const records = this.state.styleImage;
+    if (!this._passing.size || !records) {
+      return this.state;
+    }
+    const styleImage = { ...records };
+    this.putBack(styleImage);
+    return { ...this.state, styleImage };
+  }
+
+  imageRecords(): ImageRecords {
+    return structuredClone(pickImageRecords(this.state));
+  }
+
+  restoreImageRecords(records: ImageRecords): void {
+    writeImageRecords(this.state, records);
+  }
+
+  styleImageRecords(): StyleImageRecords {
+    return structuredClone(pickStyleImageRecords(this.saved()));
+  }
+
+  restoreStyleImageNames(names: Omit<StyleImageRecords, "styleImage">): void {
+    writeStyleImageRecords(this.state, { styleImage: this.state.styleImage, ...names });
+  }
+
+  screenState(): ScreenState {
+    return screenStateOf(this.state);
+  }
+
+  contentRecords(): ContentRecords {
+    return contentRecordsOf(this.state);
+  }
+
+  markPassing(id: string): void {
+    if (!this._passing.has(id)) {
+      this._passing.set(id, structuredClone(this.state.styleImage?.[id]));
+    }
+  }
+
+  keepPassing(id: string): void {
+    this._passing.delete(id);
+  }
+
+  keepPassingIn(live: { has(id: string): boolean }): void {
+    for (const id of [...this._passing.keys()]) {
+      if (!live.has(id)) {
+        this._passing.delete(id);
+      }
+    }
+  }
+
+  forgetPassing(): void {
+    this._passing.clear();
+  }
+
+  revertPassing(): void {
+    if (this.state.styleImage) {
+      this.putBack(this.state.styleImage);
+    }
+    this._passing.clear();
+  }
+
+  protected putBack(records: Record<string, StyleImageRecord>): void {
+    for (const [id, prior] of this._passing) {
+      if (prior) {
+        records[id] = prior;
+      } else {
+        delete records[id];
+      }
+    }
+  }
+}

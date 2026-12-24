@@ -4,39 +4,52 @@ The engine loads a scene's images, fonts, sounds, and video before the story nee
 
 ## 9.1 What happens on its own
 
-While the story runs, the engine keeps the assets of the next few beats loading in the background, through every branch, and follows the scene's diverts into the scenes it can reach next. Every line still waits for its own images and audio before it displays, so a slow connection delays a line rather than showing it without its portrait.
+While the story runs, the engine keeps the assets of the next few beats loading in the background, through every branch, and follows the scene's diverts into the scenes it can reach next. The next line that shows pictures loads alongside the current one, so clicking on to it rarely waits. Every line still waits for its own images and audio before it displays, so a slow connection delays a line rather than showing it without its portrait.
 
-In the editor's preview, the line under the cursor waits for its own images before it shows, the beats around the cursor load first, and the rest of the scene loads behind them, because the cursor can land anywhere inside it.
+Once a line has finished typing and no move or transition is running, the player also draws the pictures of the lines ahead, nearest first and through every branch, so the next line does not wait for them. Those lines run up to the `predict_distance`th line that loads something, counting only lines the story can still reach from the current one. At the end of a scene they go on into each next scene a `load` has loaded, as far as `load_distance` reaches, unless `predict_distance` is `0`, which keeps them to the current scene. Each picture is drawn at the largest size it reaches while it stays on screen over those lines, from its framings, its style scale and the scale keyframes of its effects, so a later zoom does not draw it again. A looping idle animation does not hold this back, a click that skips the typing starts it at once, and any click or key stops it. The editor's preview draws the pictures of the lines after the cursor the same way.
+
+In the editor's preview, the line under the cursor waits for its own images before it shows, and for the sounds heard there while beat audio is on. The lines after it then load as they would if the story were played from that line. Their sounds load only while beat audio is on, and videos do not load. Moving the cursor to another line starts over from that line, and whatever was still waiting to load only for the old one is dropped.
 
 Fonts load per layout. A font is loaded when a layout whose styles use it mounts, and released when that layout closes. The fonts `main` uses load at connect.
 
+These are the settings and their defaults:
+
 ```sparkdown
-define assets as config with
+define config.assets {
   predict_distance = 32
   predict_cache_size = 300
   load_distance = 0
   load_cache_size = 0
+  trim_layers = true
   beat_timeout = 8
-  restore_timeout = 2
   load_timeout = 30
   loading_min = 0.5
   loading_transition = "fade"
-end
+}
 ```
 
 | Key | Meaning |
 | --- | --- |
-| `predict_distance` | Beats ahead of the current one whose assets keep loading; in the editor's preview, beats on either side of the cursor. `0` means the rest of the current scene. |
-| `predict_cache_size` | Megabytes prediction may keep loaded. What is on screen, playing, mounted, or brought in by `load` does not count; beyond it the least recently used prediction assets are dropped. `0` means never drop any. |
+| `predict_distance` | Beats ahead of the current one whose assets keep loading, in play and in the editor's preview. `0` means the rest of the current scene. |
+| `predict_cache_size` | Megabytes prediction may keep loaded. What is on screen, playing, mounted, or brought in by `load` does not count. Beyond it, files no line ahead uses are dropped first, the least recently used first, and then the files of the lines ahead that do not fit, those for the lines furthest ahead first. The files of the nearest line ahead that shows or plays something always stay, so one line whose own files are larger than this goes above it. A dropped file loads again once there is room for it or its line is the nearest one. A sound counts at its decoded size, four bytes for each sample of each channel, which is many times the size of a compressed file. Pictures drawn ahead count too, each canvas and frame at its drawn width times height times four bytes: when they do not fit, the drawings for the lines furthest ahead are dropped first, and a drawing a shown line uses is never dropped. `0` means never drop any. |
 | `load_distance` | Beats of a scene a `load` waits for. `0` means the whole scene. |
 | `load_cache_size` | Megabytes `load` may keep pinned across the loaded scenes still on the callstack. A scene beyond it keeps what fits, in flow order, and streams the rest as it is reached. `0` means no cap: a `load` keeps its whole scene. |
-| `beat_timeout` | Seconds a line may wait for its assets before displaying anyway. `0` means never time out. |
-| `restore_timeout` | Seconds a checkpoint restore or a layout mount may wait for its assets. `0` means never time out. |
+| `trim_layers` | Whether each layer file of a layered picture is cut to the box of its painted pixels as it loads, and counted at that size against `predict_cache_size` and `load_cache_size`. Pictures look the same either way; `false` only stops the cutting. Single images, SVG files and masks are never cut. |
+| `beat_timeout` | Seconds a line may wait for its pictures and sounds, which load together, and for its [pictures to be drawn](./Portraits.md#how-pictures-are-drawn-before-a-line-shows), before displaying anyway, while the game plays and in the stopped preview. In the stopped preview, a line waits for sounds only while beat audio is on: the looping sounds heard there, and the line's own sounds when the beat is played. A file that failed to load, or that a line already waited this long for, holds up no later line; its picture shows with the next line that asks for it after it arrives. A checkpoint restore and a layout mount wait for their assets under the same limit. A saved looping sound still loading when a restore stops waiting starts once it loads, if the game still holds it. `0` means never time out. |
 | `load_timeout` | Seconds a `load` may wait before giving up and continuing. `0` means never give up. |
 | `loading_min` | Seconds the `loading` layout stays up once a `load` opened it. |
-| `loading_transition` | Transition used to open and close `loading` when `load` has no `with` clause. |
+| `loading_transition` | Transition used to open and close `loading` when `load` names no transition with `using`. |
 
-Override any key with `define assets as config with … end`; the keys you leave out keep their defaults.
+Change any of them with `override`. The settings you leave out keep their values:
+
+```sparkdown
+override config.assets {
+  predict_distance = 16
+  loading_transition = "screenfade"
+}
+```
+
+[Changing an existing definition](./AnimationTheme.md#changing-an-existing-definition) covers `override` and `replace`.
 
 ## 9.2 The `load` arrow
 
@@ -54,8 +67,10 @@ end
 The same keyword works on a tunnel and on a thread:
 
 ```sparkdown
--> load Interlude ->
-<- load Sidebar
+scene start
+  -> load Interlude ->
+  <- load Sidebar
+end
 ```
 
 A tunnel and a thread come back to the scene that called them, so that scene keeps its loaded assets while they run; the called scene's assets are released when it returns.
@@ -65,41 +80,43 @@ A tunnel and a thread come back to the scene that called them, so that scene kee
 `load` is also a directive, for loading without changing scene or for choosing the transition:
 
 ```sparkdown
-[[load Chapter2 with fade]]
-[[load Gallery Credits]]
+scene start
+  [[load Chapter2 using fade]]
+  [[load Gallery Credits]]
+end
 ```
 
-The directive loads each named scene or world in turn behind the loading screen. A `load` on an arrow is the same as writing `[[load Name]]` on the line before the arrow.
+The directive loads each named scene or world in turn behind the loading screen. `using` names the transition that opens and closes the loading screen for that load, in place of `loading_transition`. A `load` line takes one `using` and no `with`; the editor marks a `with` there as an error and, when its name is a transition, offers to change the word to `using`. A `load` on an arrow is the same as writing `[[load Name]]` on the line before the arrow.
 
 ## 9.4 Restyling or replacing the loading screen
 
 The loading screen is the built-in `loading` layout. Restyle it the way you restyle any layout:
 
 ```sparkdown
-style loading_backdrop with
-  background_color = black
-end
+define style.loadingbackdrop {
+  background_color = "black"
+}
 
-style loading_fill with
-  background_color = gold
-end
+define style.loadingfill {
+  background_color = "gold"
+}
 ```
 
 Or replace it entirely:
 
 ```sparkdown
-layout loading with
+layout loading {
   column {
     text "Loading {game.loading.name}… {game.loading.percent}%"
-    loading_bar {
-      loading_fill #transform="scaleX({game.loading.progress})"
+    loadingbar {
+      loadingfill #transform="scaleX({game.loading.progress})"
     }
   }
-end
+}
 ```
 
-While a load runs, the engine keeps the `game.loading` table up to date, and any binding in your layout can read it: `game.loading.percent` is a whole number from 0 to 100, `game.loading.progress` the same value from 0 to 1, `game.loading.loaded` and `game.loading.total` the counts behind it, `game.loading.name` the scene or world being loaded, and `game.loading.active` whether a load is running. The built-in bar is nothing more than `loading_fill #transform="scaleX({game.loading.progress})"`, so a replaced layout can scale, show, or hide anything the same way. None of it is saved into checkpoints.
+While a load runs, the engine keeps the `game.loading` table up to date, and any binding in your layout can read it: `game.loading.percent` is a whole number from 0 to 100, `game.loading.progress` the same value from 0 to 1, `game.loading.loaded` and `game.loading.total` the counts behind it, `game.loading.name` the scene or world being loaded, and `game.loading.active` whether a load is running. The built-in bar is nothing more than `loadingfill #transform="scaleX({game.loading.progress})"`, so a replaced layout can scale, show, or hide anything the same way. None of it is saved into checkpoints.
 
 ## 9.5 Video
 
-Video files are loaded alongside audio when the story approaches them, so they are ready the moment playback support lands. Playback itself is a separate feature.
+When the game is playing, video files load alongside audio as the story approaches them, and a line that shows a movie or plays a cutscene waits for its file like a line waits for its sound. A movie on screen keeps its file loaded until it leaves. The editor's preview loads no video ahead of time; it reads only the start of a file to show its first frame. [Video](./Video.md) covers playback.

@@ -1,0 +1,281 @@
+sparkdown [0..198]
+ ├─ LuauDefine [0..197]
+ │   ├─ LuauDefine_begin [0..20]
+ │   │   ├─ LuauDefine_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ LuauDefine_begin_c2 [0..6]
+ │   │   │   └─ LuauDefineKeyword [0..6]: "define"
+ │   │   ├─ LuauDefine_begin_c3 [6..7]
+ │   │   │   └─ LuauDefine_begin_c3 [6..7]
+ │   │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   ├─ LuauDefine_begin_c7 [7..20]
+ │   │   │   └─ LuauDefineNameAndInheritance [7..20]
+ │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..19]
+ │   │   │       │   └─ LuauDefineNameAndInheritance_begin_c1 [7..19]
+ │   │   │       │       ├─ LuauDefineKindPrefix [7..12]
+ │   │   │       │       │   ├─ LuauDefineKindPrefix_c1 [7..11]
+ │   │   │       │       │   │   └─ LuauDefineKindName [7..11]: "Bird"
+ │   │   │       │       │   └─ LuauDefineKindPrefix_c2 [11..12]
+ │   │   │       │       │       └─ LuauAccessorOperator [11..12]: "."
+ │   │   │       │       └─ LuauDefineName [12..19]: "Penguin"
+ │   │   │       ├─ LuauDefineNameAndInheritance_content [19..20]
+ │   │   │       │   └─ ExtraWhitespace [19..20]: " "
+ │   │   │       └─ LuauDefineNameAndInheritance_end 20
+ │   │   ├─ LuauDefine_begin_c8 20
+ │   │   └─ LuauDefine_begin_c9 20
+ │   ├─ LuauDefine_content [20..197]
+ │   │   └─ LuauDefineBody [20..197]
+ │   │       ├─ LuauDefineBody_begin [20..21]
+ │   │       │   └─ LuauDefineBody_begin_c1 [20..21]
+ │   │       │       └─ LuauStructBlockOpen [20..21]: "{"
+ │   │       ├─ LuauDefineBody_content [21..196]
+ │   │       │   ├─ Newline [21..22]: "\n"
+ │   │       │   ├─ LuauPropertyDefinition [22..38]
+ │   │       │   │   ├─ LuauPropertyDefinition_begin [22..24]
+ │   │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [22..24]
+ │   │       │   │   │       └─ OptionalWhitespace [22..24]: "  "
+ │   │       │   │   ├─ LuauPropertyDefinition_content [24..38]
+ │   │       │   │   │   └─ LuauVariableAssignment [24..38]
+ │   │       │   │   │       ├─ LuauVariableAssignment_begin [24..31]
+ │   │       │   │   │       │   ├─ LuauVariableAssignment_begin_c1 [24..30]
+ │   │       │   │   │       │   │   └─ LuauVariableName [24..30]: "canFly"
+ │   │       │   │   │       │   └─ LuauVariableAssignment_begin_c2 [30..31]
+ │   │       │   │   │       │       └─ OptionalWhitespace [30..31]: " "
+ │   │       │   │   │       ├─ LuauVariableAssignment_content [31..38]
+ │   │       │   │   │       │   └─ LuauAssignmentOperation [31..38]
+ │   │       │   │   │       │       ├─ LuauAssignmentOperation_begin 31
+ │   │       │   │   │       │       │   └─ LuauAssignmentOperation_begin_c1 31
+ │   │       │   │   │       │       │       └─ OptionalWhitespace 31
+ │   │       │   │   │       │       ├─ LuauAssignmentOperation_content [31..38]
+ │   │       │   │   │       │       │   ├─ LuauAssignmentOperator [31..33]
+ │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [31..33]
+ │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [31..32]: "="
+ │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [32..33]
+ │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [32..33]
+ │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [32..33]: " "
+ │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 33
+ │   │       │   │   │       │       │   └─ LuauBoolean [33..38]
+ │   │       │   │   │       │       │       ├─ LuauBoolean_c1 [33..38]: "false"
+ │   │       │   │   │       │       │       └─ LuauBoolean_c2 38
+ │   │       │   │   │       │       └─ LuauAssignmentOperation_end 38
+ │   │       │   │   │       └─ LuauVariableAssignment_end 38
+ │   │       │   │   └─ LuauPropertyDefinition_end 38
+ │   │       │   ├─ Newline [38..39]: "\n"
+ │   │       │   ├─ LuauPropertyDefinition [39..59]
+ │   │       │   │   ├─ LuauPropertyDefinition_begin [39..41]
+ │   │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [39..41]
+ │   │       │   │   │       └─ OptionalWhitespace [39..41]: "  "
+ │   │       │   │   ├─ LuauPropertyDefinition_content [41..59]
+ │   │       │   │   │   └─ LuauVariableAssignment [41..59]
+ │   │       │   │   │       ├─ LuauVariableAssignment_begin [41..52]
+ │   │       │   │   │       │   ├─ LuauVariableAssignment_begin_c1 [41..51]
+ │   │       │   │   │       │   │   └─ LuauVariableName [41..51]: "isSwimming"
+ │   │       │   │   │       │   └─ LuauVariableAssignment_begin_c2 [51..52]
+ │   │       │   │   │       │       └─ OptionalWhitespace [51..52]: " "
+ │   │       │   │   │       ├─ LuauVariableAssignment_content [52..59]
+ │   │       │   │   │       │   └─ LuauAssignmentOperation [52..59]
+ │   │       │   │   │       │       ├─ LuauAssignmentOperation_begin 52
+ │   │       │   │   │       │       │   └─ LuauAssignmentOperation_begin_c1 52
+ │   │       │   │   │       │       │       └─ OptionalWhitespace 52
+ │   │       │   │   │       │       ├─ LuauAssignmentOperation_content [52..59]
+ │   │       │   │   │       │       │   ├─ LuauAssignmentOperator [52..54]
+ │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [52..54]
+ │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [52..53]: "="
+ │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [53..54]
+ │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [53..54]
+ │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [53..54]: " "
+ │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 54
+ │   │       │   │   │       │       │   └─ LuauBoolean [54..59]
+ │   │       │   │   │       │       │       ├─ LuauBoolean_c1 [54..59]: "false"
+ │   │       │   │   │       │       │       └─ LuauBoolean_c2 59
+ │   │       │   │   │       │       └─ LuauAssignmentOperation_end 59
+ │   │       │   │   │       └─ LuauVariableAssignment_end 59
+ │   │       │   │   └─ LuauPropertyDefinition_end 59
+ │   │       │   ├─ Newline [59..60]: "\n"
+ │   │       │   ├─ LuauMethodDefinition [60..108]
+ │   │       │   │   ├─ LuauMethodDefinition_begin [60..65]
+ │   │       │   │   │   ├─ LuauMethodDefinition_begin_c2 [60..62]
+ │   │       │   │   │   │   └─ OptionalWhitespace [60..62]: "  "
+ │   │       │   │   │   ├─ LuauMethodDefinition_begin_c4 [62..65]
+ │   │       │   │   │   │   └─ LuauFunctionName [62..65]: "fly"
+ │   │       │   │   │   └─ LuauMethodDefinition_begin_c5 65
+ │   │       │   │   │       └─ LuauMethodDefinition_begin_c5 65
+ │   │       │   │   │           └─ OptionalWhitespace 65
+ │   │       │   │   ├─ LuauMethodDefinition_content [65..103]
+ │   │       │   │   │   ├─ LuauFunctionParameters [65..67]
+ │   │       │   │   │   │   ├─ LuauFunctionParameters_begin [65..66]
+ │   │       │   │   │   │   │   └─ LuauFunctionParameters_begin_c1 [65..66]
+ │   │       │   │   │   │   │       └─ PunctuationParenOpen [65..66]: "("
+ │   │       │   │   │   │   └─ LuauFunctionParameters_end [66..67]
+ │   │       │   │   │   │       └─ LuauFunctionParameters_end_c1 [66..67]
+ │   │       │   │   │   │           └─ PunctuationParenClose [66..67]: ")"
+ │   │       │   │   │   ├─ Newline [67..68]: "\n"
+ │   │       │   │   │   ├─ ExtraWhitespace [68..72]: "    "
+ │   │       │   │   │   ├─ LuauAccessPath [72..102]
+ │   │       │   │   │   │   ├─ LuauAccessPath_begin 72
+ │   │       │   │   │   │   ├─ LuauAccessPath_content [72..102]
+ │   │       │   │   │   │   │   └─ LuauAccessPart [72..102]
+ │   │       │   │   │   │   │       └─ LuauFunctionCall [72..102]
+ │   │       │   │   │   │   │           ├─ LuauFunctionCall_begin [72..77]
+ │   │       │   │   │   │   │           │   ├─ LuauFunctionCall_begin_c1 [72..77]
+ │   │       │   │   │   │   │           │   │   └─ LuauStdLibFunctions [72..77]: "print"
+ │   │       │   │   │   │   │           │   └─ LuauFunctionCall_begin_c2 77
+ │   │       │   │   │   │   │           ├─ LuauFunctionCall_content [77..102]
+ │   │       │   │   │   │   │           │   └─ LuauFunctionCallParameters [77..102]
+ │   │       │   │   │   │   │           │       ├─ LuauFunctionCallParameters_begin [77..78]
+ │   │       │   │   │   │   │           │       │   └─ LuauFunctionCallParameters_begin_c1 [77..78]
+ │   │       │   │   │   │   │           │       │       └─ PunctuationParenOpen [77..78]: "("
+ │   │       │   │   │   │   │           │       ├─ LuauFunctionCallParameters_content [78..101]
+ │   │       │   │   │   │   │           │       │   └─ LuauDoubleQuotedString [78..101]
+ │   │       │   │   │   │   │           │       │       ├─ LuauDoubleQuotedString_begin [78..79]
+ │   │       │   │   │   │   │           │       │       │   └─ LuauDoubleQuotedString_begin_c1 [78..79]
+ │   │       │   │   │   │   │           │       │       │       └─ PunctuationStringDoubleQuoteOpen [78..79]: "\""
+ │   │       │   │   │   │   │           │       │       ├─ LuauDoubleQuotedString_content [79..100]
+ │   │       │   │   │   │   │           │       │       │   ├─ Word [79..87]: "Penguins"
+ │   │       │   │   │   │   │           │       │       │   ├─ Space [87..88]: " "
+ │   │       │   │   │   │   │           │       │       │   ├─ Word [88..91]: "can"
+ │   │       │   │   │   │   │           │       │       │   ├─ Punctuation [91..92]: "'"
+ │   │       │   │   │   │   │           │       │       │   ├─ Word [92..93]: "t"
+ │   │       │   │   │   │   │           │       │       │   ├─ Space [93..94]: " "
+ │   │       │   │   │   │   │           │       │       │   ├─ Word [94..97]: "fly"
+ │   │       │   │   │   │   │           │       │       │   ├─ Punctuation [97..98]: "."
+ │   │       │   │   │   │   │           │       │       │   ├─ Punctuation [98..99]: "."
+ │   │       │   │   │   │   │           │       │       │   └─ Punctuation [99..100]: "."
+ │   │       │   │   │   │   │           │       │       └─ LuauDoubleQuotedString_end [100..101]
+ │   │       │   │   │   │   │           │       │           ├─ LuauDoubleQuotedString_end_c1 [100..101]
+ │   │       │   │   │   │   │           │       │           │   └─ PunctuationStringDoubleQuoteClose [100..101]: "\""
+ │   │       │   │   │   │   │           │       │           └─ LuauDoubleQuotedString_end_c2 101
+ │   │       │   │   │   │   │           │       └─ LuauFunctionCallParameters_end [101..102]
+ │   │       │   │   │   │   │           │           └─ LuauFunctionCallParameters_end_c1 [101..102]
+ │   │       │   │   │   │   │           │               └─ PunctuationParenClose [101..102]: ")"
+ │   │       │   │   │   │   │           └─ LuauFunctionCall_end 102
+ │   │       │   │   │   │   └─ LuauAccessPath_end 102
+ │   │       │   │   │   │       └─ LuauAccessPath_end_c1 102
+ │   │       │   │   │   └─ Newline [102..103]: "\n"
+ │   │       │   │   └─ LuauMethodDefinition_end [103..108]
+ │   │       │   │       ├─ LuauMethodDefinition_end_c1 [103..105]
+ │   │       │   │       │   └─ LuauMethodDefinition_end_c1 [103..105]
+ │   │       │   │       │       └─ OptionalWhitespace [103..105]: "  "
+ │   │       │   │       └─ LuauMethodDefinition_end_c2 [105..108]
+ │   │       │   │           └─ LuauEndKeyword [105..108]: "end"
+ │   │       │   ├─ Newline [108..109]: "\n"
+ │   │       │   ├─ LuauMethodDefinition [109..195]
+ │   │       │   │   ├─ LuauMethodDefinition_begin [109..115]
+ │   │       │   │   │   ├─ LuauMethodDefinition_begin_c2 [109..111]
+ │   │       │   │   │   │   └─ OptionalWhitespace [109..111]: "  "
+ │   │       │   │   │   ├─ LuauMethodDefinition_begin_c4 [111..115]
+ │   │       │   │   │   │   └─ LuauFunctionName [111..115]: "swim"
+ │   │       │   │   │   └─ LuauMethodDefinition_begin_c5 115
+ │   │       │   │   │       └─ LuauMethodDefinition_begin_c5 115
+ │   │       │   │   │           └─ OptionalWhitespace 115
+ │   │       │   │   ├─ LuauMethodDefinition_content [115..190]
+ │   │       │   │   │   ├─ LuauFunctionParameters [115..117]
+ │   │       │   │   │   │   ├─ LuauFunctionParameters_begin [115..116]
+ │   │       │   │   │   │   │   └─ LuauFunctionParameters_begin_c1 [115..116]
+ │   │       │   │   │   │   │       └─ PunctuationParenOpen [115..116]: "("
+ │   │       │   │   │   │   └─ LuauFunctionParameters_end [116..117]
+ │   │       │   │   │   │       └─ LuauFunctionParameters_end_c1 [116..117]
+ │   │       │   │   │   │           └─ PunctuationParenClose [116..117]: ")"
+ │   │       │   │   │   ├─ Newline [117..118]: "\n"
+ │   │       │   │   │   ├─ LuauReassignment [118..144]
+ │   │       │   │   │   │   ├─ LuauReassignment_begin [118..137]
+ │   │       │   │   │   │   │   ├─ LuauReassignment_begin_c1 [118..122]
+ │   │       │   │   │   │   │   │   └─ OptionalWhitespace [118..122]: "    "
+ │   │       │   │   │   │   │   └─ LuauReassignment_begin_c2 [122..137]
+ │   │       │   │   │   │   │       └─ LuauAccessPath [122..137]
+ │   │       │   │   │   │   │           ├─ LuauAccessPath_begin 122
+ │   │       │   │   │   │   │           ├─ LuauAccessPath_content [122..137]
+ │   │       │   │   │   │   │           │   ├─ LuauAccessPart [122..126]
+ │   │       │   │   │   │   │           │   │   └─ LuauVariable [122..126]
+ │   │       │   │   │   │   │           │   │       └─ LuauVariable_c1 [122..126]
+ │   │       │   │   │   │   │           │   │           └─ LuauSelfKeyword [122..126]: "self"
+ │   │       │   │   │   │   │           │   └─ LuauAccessPart [126..137]
+ │   │       │   │   │   │   │           │       └─ LuauPropertyAccessor [126..137]
+ │   │       │   │   │   │   │           │           ├─ LuauPropertyAccessor_c1 126
+ │   │       │   │   │   │   │           │           ├─ LuauPropertyAccessor_c2 [126..127]
+ │   │       │   │   │   │   │           │           │   └─ LuauAccessorOperator [126..127]: "."
+ │   │       │   │   │   │   │           │           ├─ LuauPropertyAccessor_c3 127
+ │   │       │   │   │   │   │           │           └─ LuauPropertyAccessor_c4 [127..137]
+ │   │       │   │   │   │   │           │               └─ LuauPropertyName [127..137]: "isSwimming"
+ │   │       │   │   │   │   │           └─ LuauAccessPath_end 137
+ │   │       │   │   │   │   │               └─ LuauAccessPath_end_c1 137
+ │   │       │   │   │   │   ├─ LuauReassignment_content [137..144]
+ │   │       │   │   │   │   │   └─ LuauAssignmentOperation [137..144]
+ │   │       │   │   │   │   │       ├─ LuauAssignmentOperation_begin [137..138]
+ │   │       │   │   │   │   │       │   └─ LuauAssignmentOperation_begin_c1 [137..138]
+ │   │       │   │   │   │   │       │       └─ OptionalWhitespace [137..138]: " "
+ │   │       │   │   │   │   │       ├─ LuauAssignmentOperation_content [138..144]
+ │   │       │   │   │   │   │       │   ├─ LuauAssignmentOperator [138..140]
+ │   │       │   │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [138..140]
+ │   │       │   │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [138..139]: "="
+ │   │       │   │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [139..140]
+ │   │       │   │   │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [139..140]
+ │   │       │   │   │   │   │       │   │   │           └─ OptionalWhitespace [139..140]: " "
+ │   │       │   │   │   │   │       │   │   └─ LuauAssignmentOperator_end 140
+ │   │       │   │   │   │   │       │   └─ LuauBoolean [140..144]
+ │   │       │   │   │   │   │       │       ├─ LuauBoolean_c1 [140..144]: "true"
+ │   │       │   │   │   │   │       │       └─ LuauBoolean_c2 144
+ │   │       │   │   │   │   │       └─ LuauAssignmentOperation_end 144
+ │   │       │   │   │   │   └─ LuauReassignment_end 144
+ │   │       │   │   │   ├─ Newline [144..145]: "\n"
+ │   │       │   │   │   ├─ ExtraWhitespace [145..149]: "    "
+ │   │       │   │   │   ├─ LuauAccessPath [149..189]
+ │   │       │   │   │   │   ├─ LuauAccessPath_begin 149
+ │   │       │   │   │   │   ├─ LuauAccessPath_content [149..189]
+ │   │       │   │   │   │   │   └─ LuauAccessPart [149..189]
+ │   │       │   │   │   │   │       └─ LuauFunctionCall [149..189]
+ │   │       │   │   │   │   │           ├─ LuauFunctionCall_begin [149..154]
+ │   │       │   │   │   │   │           │   ├─ LuauFunctionCall_begin_c1 [149..154]
+ │   │       │   │   │   │   │           │   │   └─ LuauStdLibFunctions [149..154]: "print"
+ │   │       │   │   │   │   │           │   └─ LuauFunctionCall_begin_c2 154
+ │   │       │   │   │   │   │           ├─ LuauFunctionCall_content [154..189]
+ │   │       │   │   │   │   │           │   └─ LuauFunctionCallParameters [154..189]
+ │   │       │   │   │   │   │           │       ├─ LuauFunctionCallParameters_begin [154..155]
+ │   │       │   │   │   │   │           │       │   └─ LuauFunctionCallParameters_begin_c1 [154..155]
+ │   │       │   │   │   │   │           │       │       └─ PunctuationParenOpen [154..155]: "("
+ │   │       │   │   │   │   │           │       ├─ LuauFunctionCallParameters_content [155..188]
+ │   │       │   │   │   │   │           │       │   └─ LuauDoubleQuotedString [155..188]
+ │   │       │   │   │   │   │           │       │       ├─ LuauDoubleQuotedString_begin [155..156]
+ │   │       │   │   │   │   │           │       │       │   └─ LuauDoubleQuotedString_begin_c1 [155..156]
+ │   │       │   │   │   │   │           │       │       │       └─ PunctuationStringDoubleQuoteOpen [155..156]: "\""
+ │   │       │   │   │   │   │           │       │       ├─ LuauDoubleQuotedString_content [156..187]
+ │   │       │   │   │   │   │           │       │       │   ├─ Word [156..157]: "I"
+ │   │       │   │   │   │   │           │       │       │   ├─ Punctuation [157..158]: "'"
+ │   │       │   │   │   │   │           │       │       │   ├─ Word [158..159]: "m"
+ │   │       │   │   │   │   │           │       │       │   ├─ Space [159..160]: " "
+ │   │       │   │   │   │   │           │       │       │   ├─ Word [160..161]: "a"
+ │   │       │   │   │   │   │           │       │       │   ├─ Space [161..162]: " "
+ │   │       │   │   │   │   │           │       │       │   ├─ Word [162..169]: "penguin"
+ │   │       │   │   │   │   │           │       │       │   ├─ Space [169..170]: " "
+ │   │       │   │   │   │   │           │       │       │   ├─ Word [170..173]: "and"
+ │   │       │   │   │   │   │           │       │       │   ├─ Space [173..174]: " "
+ │   │       │   │   │   │   │           │       │       │   ├─ Word [174..175]: "I"
+ │   │       │   │   │   │   │           │       │       │   ├─ Punctuation [175..176]: "'"
+ │   │       │   │   │   │   │           │       │       │   ├─ Word [176..177]: "m"
+ │   │       │   │   │   │   │           │       │       │   ├─ Space [177..178]: " "
+ │   │       │   │   │   │   │           │       │       │   ├─ Word [178..186]: "swimming"
+ │   │       │   │   │   │   │           │       │       │   └─ Punctuation [186..187]: "!"
+ │   │       │   │   │   │   │           │       │       └─ LuauDoubleQuotedString_end [187..188]
+ │   │       │   │   │   │   │           │       │           ├─ LuauDoubleQuotedString_end_c1 [187..188]
+ │   │       │   │   │   │   │           │       │           │   └─ PunctuationStringDoubleQuoteClose [187..188]: "\""
+ │   │       │   │   │   │   │           │       │           └─ LuauDoubleQuotedString_end_c2 188
+ │   │       │   │   │   │   │           │       └─ LuauFunctionCallParameters_end [188..189]
+ │   │       │   │   │   │   │           │           └─ LuauFunctionCallParameters_end_c1 [188..189]
+ │   │       │   │   │   │   │           │               └─ PunctuationParenClose [188..189]: ")"
+ │   │       │   │   │   │   │           └─ LuauFunctionCall_end 189
+ │   │       │   │   │   │   └─ LuauAccessPath_end 189
+ │   │       │   │   │   │       └─ LuauAccessPath_end_c1 189
+ │   │       │   │   │   └─ Newline [189..190]: "\n"
+ │   │       │   │   └─ LuauMethodDefinition_end [190..195]
+ │   │       │   │       ├─ LuauMethodDefinition_end_c1 [190..192]
+ │   │       │   │       │   └─ LuauMethodDefinition_end_c1 [190..192]
+ │   │       │   │       │       └─ OptionalWhitespace [190..192]: "  "
+ │   │       │   │       └─ LuauMethodDefinition_end_c2 [192..195]
+ │   │       │   │           └─ LuauEndKeyword [192..195]: "end"
+ │   │       │   └─ Newline [195..196]: "\n"
+ │   │       └─ LuauDefineBody_end [196..197]
+ │   │           └─ LuauDefineBody_end_c1 [196..197]
+ │   │               └─ LuauStructBlockClose [196..197]: "}"
+ │   └─ LuauDefine_end 197
+ │       └─ LuauDefine_end_c1 197
+ └─ Newline [197..198]: "\n"
