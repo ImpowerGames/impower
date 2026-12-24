@@ -214,8 +214,11 @@ export function createHarness(
   const respond = (sent: any) => {
     const msg = cloneMessage(sent);
     messages.push(msg);
-    if ((msg?.method === "ui/batch" && msg?.params?.beat !== undefined) && Array.isArray(msg.params?.messages)) {
+    if (msg?.method === "ui/batch" && Array.isArray(msg.params?.messages)) {
       for (const inner of msg.params.messages) {
+        if (msg.params.beat === undefined && inner?.method !== "ui/presence") {
+          continue;
+        }
         if (inner?.method === "ui/presence" && "id" in inner) {
           if (opts?.holdPresence) {
             heldPresence.push(inner);

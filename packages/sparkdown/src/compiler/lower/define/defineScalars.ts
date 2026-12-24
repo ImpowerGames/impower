@@ -38,7 +38,7 @@ import {
   UnaryOp,
 } from "../../typecheck/luau/Ast";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
-import { isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
+import { isSyntaxTrivia as isTrivia, lastSignificantLeaf } from "../../syntax/luauTreeHelpers";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { PartsExpression, pieceObjects, staticStoryParts } from "../display/partObjects";
@@ -465,8 +465,9 @@ export function reportUnseparated(at: SyntaxNode, ctx: LowerContext): void {
   });
 }
 
-export function fieldEndLine(from: number, to: number, ctx: LowerContext): number {
-  return ctx.lineNumber(Math.max(from, from + ctx.read(from, to).trimEnd().length - 1));
+export function fieldEndLine(field: SyntaxNodeLike, ctx: LowerContext): number {
+  const last = lastSignificantLeaf(field) ?? field;
+  return ctx.lineNumber(Math.max(field.from, last.to - 1));
 }
 
 export function reportUnclosedBlock(block: SyntaxNode, ctx: LowerContext): void {

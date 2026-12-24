@@ -34,9 +34,14 @@ const reportsOf = (program: ReturnType<typeof compile>) =>
 
 const problems = (source: string): string[] => reportsOf(compile(source)).map(({ at, text }) => `${at} ${text}`);
 
+const errors = (source: string): string[] =>
+  reportsOf(compile(source)).filter(({ severity }) => severity === DiagnosticSeverity.Error).map(({ at, text }) => `${at} ${text}`);
+
 const define = (...lines: string[]) => `define hero {\n${lines.map((line) => `  ${line}\n`).join("")}}\n`;
 
 const mismatch = (at: string, expected: string, found: string) => `${at} Expected this to be '${expected}', but got '${found}'`;
+
+const COLON = "Expected '=' when parsing field, got ':'";
 
 const nodesNamed = (source: string, name: string): string[] => {
   const found: string[] = [];
@@ -287,6 +292,30 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     `${at} Nothing is set here. Write \`${key}: ${type} = …\`` +
     (word ? ` to give it a value, or \`${key} = ${word}\` if \`${word}\` is the value.` : ".");
 
+  test("in a kind of the engine's own, a built-in type is one, and another word is a value after the wrong sign", () => {
+    const timing = (line: string) => errors(`define animation.fade {\n  timing { ${line} }\n}\n`);
+    expect(timing("duration: number")).toEqual([unset("1:11-1:27", "duration", "number", "number")]);
+    expect(timing('ease: "in" | "out"')).toEqual([unset("1:11-1:29", "ease", '"in" | "out"')]);
+    expect(timing("duration: fast")).toEqual([`1:19-1:20 ${COLON}`]);
+    expect(problems("define theme.dark {\n  colors { page: white }\n}\n")).toEqual([`1:15-1:16 ${COLON}`]);
+  });
+
+  test.each([
+    ["bend", `1:8-1:9 ${COLON}`],
+    ["string", unset("1:2-1:16", "method", "string", "string")],
+  ])("a morph is not also told that the property is absent: `method: %s`", (word, expected) => {
+    const keyframes = '  keyframes {\n    (from) { eyes { state = "open" } }\n    (to) { eyes { state = "closed" } }\n  }\n';
+    expect(problems(`define morph.blink {\n  method: ${word}\n${keyframes}}\n`)).toEqual([expected]);
+  });
+
+  test("a comment that spans lines ends the line of the field before it", () => {
+    expect(problems("define style.big {\n  size = 1 --[[ c\n  ]] color = 1\n}\n")).toEqual([]);
+    expect(problems(define("hp: number = 1 --[[ c", "]] mp: number = 1"))).toEqual([]);
+    expect(problems(define("hp: number = 1 --[[ c ]] mp: number = 1"))).toEqual([
+      "1:27-1:41 Put `,` or `;` between fields written on the same line.",
+    ]);
+  });
+
   test.each([
     ["a type", "hp: number", unset("1:2-1:12", "hp", "number", "number")],
     ["an optional", "hp: number?", unset("1:2-1:13", "hp", "number?")],
@@ -321,7 +350,7 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     ["a key in another script", "名: number", unset("1:2-1:11", "名", "number", "number")],
   ])("%s", (_, line, expected) => {
     expect(problems(define(line, "mp = 2"))).toEqual([expected]);
-    expect(problems(`define animation.a {\n  ${line}\n}\n`)).toEqual([expected]);
+    expect(errors(`define animation.a {\n  ${line}\n}\n`)).toEqual([expected]);
   });
 
   test.each(["x:", "x: ", "x: -- c", "x: --[[c]]", "x:,", "x: Map.", "x: number |", "declare x:", '["max hp"]: number', '["max hp"]:', '["max hp"]: Pair<number>', "reach: Pair<number>", "...:", "(max hp): number"])(
@@ -403,7 +432,7 @@ describe("a property with a type and no value says how to give it one (I-411)", 
   });
 
   test("a `style`, where a type does nothing, is told of the value alone", () => {
-    expect(problems("define style.big {\n  color: red\n}\n")).toEqual(["1:2-1:12 Nothing is set here. Write `color = red`."]);
+    expect(problems("define style.big {\n  color: red\n}\n")).toEqual([`1:7-1:8 ${COLON}`]);
   });
 });
 
@@ -460,8 +489,8 @@ describe("an annotation where a type does nothing (I-411)", () => {
     expect(problems('define style {\n  color: string = "red"\n}\n')).toEqual([ignored("1:7-1:15", ": string")]);
   });
 
-  test("a type with no value in a `style` is told of the value alone, once", () => {
-    expect(problems('define style.big {\n  color: "a" | "b"\n}\n')).toEqual(["1:2-1:18 Nothing is set here. Write `color = …`."]);
+  test.each(['"a" | "b"', "number", "number?"])("`color: %s` with no value in a `style` is told of the value alone, once", (type) => {
+    expect(problems(`define style.big {\n  color: ${type}\n}\n`)).toEqual([`1:7-1:8 ${COLON}`]);
   });
 
   test("a type error warning needs an annotation: a `style` without one is quiet", () => {

@@ -1,7 +1,7 @@
-import { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
+import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
-import { variantViews } from "@impower/sparkdown/src/compiler/syntax";
+import { variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
 import { ownEntry } from "../../utils/ownEntry";
 import type { Game } from "../Game";
 import type { StartingDisplayMode } from "../messages/SetStartingDisplayModeMessage";
@@ -222,7 +222,7 @@ function lineKind(game: GameStage, instructions: Instructions): TextKind | undef
   const variant = instructions.variant;
   const speaker = instructions.speaker?.character;
   const labelled = variant
-    ? variantViews(game.program?.sparkle, name, variant).find((layout) =>
+    ? variantLayouts(game.program?.sparkle, name, variant).find((layout) =>
         game.module.ui.layoutClaimsLine(layout, name, { variant, ...(speaker ? { speaker } : {}) }),
       )
     : undefined;
@@ -251,7 +251,7 @@ function opensByItself(
   kind: string,
   closedScreens: readonly string[],
 ): boolean {
-  const layout = ownEntry(game.program?.sparkle?.views, kind);
+  const layout = ownEntry(game.program?.sparkle?.layouts, kind);
   return Boolean(
     layout &&
       kind !== "main" &&
@@ -305,7 +305,7 @@ export function menuLeavesWithItsLayout(game: GameStage): boolean {
 export function closeMenuAtEnd(game: GameStage, instant: boolean): void {
   if (menuLeavesWithItsLayout(game)) {
     void game.module.ui.applyLayoutInstructions(
-      [{ control: ViewVerb.close, name: MENU_LAYOUT, auto: true }],
+      [{ control: LayoutVerb.close, name: MENU_LAYOUT, auto: true }],
       instant,
     );
   }
@@ -317,7 +317,7 @@ export function routeLine(
   prior: readonly LayoutInstruction[] = [],
 ): Instructions {
   const ui = game.module.ui;
-  if (!game.program?.sparkle?.views) {
+  if (!game.program?.sparkle?.layouts) {
     return instructions;
   }
   const events = [...prior, ...layoutEvents(instructions)];
@@ -325,7 +325,7 @@ export function routeLine(
   const kinds = beatKinds(game, instructions);
   const routed: LayoutInstruction[] = [];
   const close = (name: string) =>
-    routed.push({ control: ViewVerb.close, name, auto: true });
+    routed.push({ control: LayoutVerb.close, name, auto: true });
   if (kinds.length === 0) {
     const closesBox = !instructions.extended && takesTime(instructions);
     for (const auto of autos) {
@@ -357,7 +357,7 @@ export function routeLine(
         !open.includes(kind.layout) &&
         opensByItself(game, kind.layout, closedScreens)
       ) {
-        routed.push({ control: ViewVerb.open, name: kind.layout, auto: true });
+        routed.push({ control: LayoutVerb.open, name: kind.layout, auto: true });
       }
     }
   }

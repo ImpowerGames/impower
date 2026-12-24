@@ -129,7 +129,7 @@ interface SceneBeat {
   text?: true;
   image?: string[];
   audio?: string[];
-  views?: string[];
+  layouts?: string[];
   loads?: string[];
 }
 interface SceneAssets {
@@ -137,7 +137,7 @@ interface SceneAssets {
   beats: SceneBeat[];
   image: string[];
   audio: string[];
-  views: string[];
+  layouts: string[];
   loads: string[];
   successors: string[];
   calls: string[];
@@ -146,9 +146,9 @@ interface SceneAssets {
 }
 ```
 
-`beats` lists, in document order, every beat that references an asset or shows text, under the address the accessor gives for it, with the names it references and `text` when its line shows text: on the program engine one record per beat, under the address of its `LineStart`, with a choice's entry and its body before the next choice's; on the current engine, until it is deleted, one per runtime leaf, under its runtime path, which nothing outside the engine reads. Document order is execution order for straight-line content; branches follow in document order. Image names are the tokens after `+` splitting, verbatim (`bunny~hat` stays `bunny~hat`; the engine canonicalizes). Audio names are bare asset names. `views` holds the targets of `[[open …]]` and `[[navigate … to …]]`. `loads` holds the targets of `[[load …]]`, which every `load` arrow lowers to. A line shows text when the `text` of its display call, or any text part of its `parts` (a choice with tags), holds a character that is not white space outside its `[[…]]` and `((…))` directives, or an interpolated value outside them. Directive brackets inside a raw span are text. A line holding only directives shows none, and displays with the next line that does.
+`beats` lists, in document order, every beat that references an asset or shows text, under the address the accessor gives for it, with the names it references and `text` when its line shows text: on the program engine one record per beat, under the address of its `LineStart`, with a choice's entry and its body before the next choice's; on the current engine, until it is deleted, one per runtime leaf, under its runtime path, which nothing outside the engine reads. Document order is execution order for straight-line content; branches follow in document order. Image names are the tokens after `+` splitting, verbatim (`bunny~hat` stays `bunny~hat`; the engine canonicalizes). Audio names are bare asset names. `layouts` holds the targets of `[[open …]]` and `[[navigate … to …]]`. `loads` holds the targets of `[[load …]]`, which every `load` arrow lowers to. A line shows text when the `text` of its display call, or any text part of its `parts` (a choice with tags), holds a character that is not white space outside its `[[…]]` and `((…))` directives, or an interpolated value outside them. Directive brackets inside a raw span are text. A line holding only directives shows none, and displays with the next line that does.
 
-`image`, `audio`, `views`, and `loads` are the unions over the flow's beats, in first-use order, including the beats of every function the flow calls. `successors` lists the flows reachable by absolute diverts, tunnels, and threads, excluding the flow itself and functions. `calls` lists the functions invoked. `dynamic` marks a flow whose directives or diverts contain names only knowable at runtime; the static set is then a subset, and `dynamicBases` carries the static prefix of each dynamic image name so variants of that base can be warmed.
+`image`, `audio`, `layouts`, and `loads` are the unions over the flow's beats, in first-use order, including the beats of every function the flow calls. `successors` lists the flows reachable by absolute diverts, tunnels, and threads, excluding the flow itself and functions. `calls` lists the functions invoked. `dynamic` marks a flow whose directives or diverts contain names only knowable at runtime; the static set is then a subset, and `dynamicBases` carries the static prefix of each dynamic image name so variants of that base can be warmed.
 
 On the current engine the channel is captured during the runtime-tree location walk, which is incremental per flow: a flow whose source did not change contributes its cached capture without being walked. A compile with statement chunks has no such walk and reads the channel from its chunks (`captureProgramAssets`), each flow's statements in the order the root keeps them. The channel is absent when the compile threw.
 

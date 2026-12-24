@@ -29,6 +29,7 @@ import {
   isDefineStatementStart,
 } from "../../syntax/defineSyntax";
 import { findOwnDeclarationName, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
+import { bodyFieldWithoutAssignment } from "../../syntax/unassignedFields";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { ErrorType } from "../../types/Error";
@@ -36,10 +37,12 @@ import type { LowerContext } from "../context";
 import { localsReadByProperty, storeDefineProperty } from "../define/defineLocals";
 import { lowerDefineMethod } from "../define/defineMethods";
 import {
+  fieldTextOf,
   readPropertyDefinition,
   reportDefineProperty,
   reportDefineStatement,
   reportStoryTextDirectives,
+  reportUnassignedBodyField,
   reportUnreadLine,
   reportAfterOpenMark,
   reportUnvaluedProperty,
@@ -64,7 +67,7 @@ import { rangeOf } from "../luau/luauAst";
 import { recordCaptureRead } from "../expression/bindings";
 import { varargsIn } from "../luau/startupVarargs";
 import type { CompiledBlock } from "../types";
-import { validateDefineStructure } from "../validation/validateDefineStructure";
+import { validateDefineStructure, validateWholeKindDefine } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { identifierAt, makeSource, stampDebugMetadata } from "../weave/debugMetadata";
 
@@ -98,7 +101,7 @@ function collectDefineMembers(
     } else if (child.name === OPEN_MARK) {
       if (openLine === ctx.lineNumber(child.from)) reportUnseparated(child, ctx);
       child = reportAfterOpenMark(child, ctx);
-      openLine = fieldEndLine(child.from, child.to, ctx);
+      openLine = fieldEndLine(child, ctx);
       child = child.nextSibling;
       continue;
     } else if (child.name === "LuauPropertyDefinition") {
@@ -106,7 +109,7 @@ function collectDefineMembers(
       const read = readDefineProperty(child, hasName, inBody(child), ctx, structureErrors);
       if (read.property) properties.push(read.property);
       if (read.end !== null) child = skipSiblingThrough(child, read.end);
-      openLine = fieldEndLine(child.from, Math.max(read.end ?? child.to, child.to), ctx);
+      openLine = fieldEndLine(child, ctx);
       child = child.nextSibling;
       continue;
     } else if (!isTrivia(child)) {
@@ -162,6 +165,11 @@ function collectDefineMethodOrStatement(
     return child;
   }
   if (!inBody(child) || isTrivia(child) || BLOCK_SEPARATORS.has(child.name)) return child;
+  const unassigned = bodyFieldWithoutAssignment(child, fieldTextOf(ctx), false);
+  if (unassigned) {
+    reportUnassignedBodyField(child, unassigned, ctx, structureErrors, false);
+    return unassigned.last;
+  }
   if (isDefineStatementStart(child, (pos) => ctx.lineNumber(pos))) {
     return reportDefineStatement(child, ctx, structureErrors);
   }
@@ -342,6 +350,7 @@ export function lowerLuauDefine(
     structureErrors,
   );
   if (!nameNode) return {};
+  validateWholeKindDefine(nodeRef.node, nameNode, [...properties, ...methodNodes], ctx);
 
   const nameIdentifier = identifierAt(nameNode, ctx);
   const kindNode = defineKindNode(nodeRef.node);

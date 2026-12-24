@@ -17,7 +17,7 @@ import type { CompiledBlock } from "../types";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { AstStatForIn } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
-import { astIdentifier, lowerExpression } from "../expression/lowerExpression";
+import { astIdentifier, lowerPlacedExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
 import { findLoopDoBlock, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { syntheticId } from "../luau/functionBindings";
@@ -40,7 +40,7 @@ function lowerIterExpressions(
 ): Expression[] | null {
   const iterExprs: Expression[] = [];
   for (const value of stat.values) {
-    const expr = lowerExpression(value, site.source, ctx);
+    const expr = lowerPlacedExpression(value, site.source, ctx);
     if (!expr) return null;
     iterExprs.push(expr);
   }

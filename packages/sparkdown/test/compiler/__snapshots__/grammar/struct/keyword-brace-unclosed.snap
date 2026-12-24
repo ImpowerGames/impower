@@ -253,22 +253,22 @@ sparkdown [0..302]
  ├─ LuauEndKeyword [129..132]: "end"
  ├─ Newline [132..133]: "\n"
  ├─ Newline [133..134]: "\n"
- ├─ LuauView [134..172]
- │   ├─ LuauView_begin [134..141]
- │   │   ├─ LuauView_begin_c1 134
+ ├─ LuauLayout [134..172]
+ │   ├─ LuauLayout_begin [134..141]
+ │   │   ├─ LuauLayout_begin_c1 134
  │   │   │   └─ OptionalWhitespace 134
- │   │   ├─ LuauView_begin_c2 [134..140]
- │   │   │   └─ LuauViewKeyword [134..140]: "layout"
- │   │   └─ LuauView_begin_c3 [140..141]
- │   │       └─ LuauView_begin_c3 [140..141]
+ │   │   ├─ LuauLayout_begin_c2 [134..140]
+ │   │   │   └─ LuauLayoutKeyword [134..140]: "layout"
+ │   │   └─ LuauLayout_begin_c3 [140..141]
+ │   │       └─ LuauLayout_begin_c3 [140..141]
  │   │           └─ OptionalWhitespace [140..141]: " "
- │   ├─ LuauView_content [141..172]
- │   │   ├─ LuauViewNameAndInheritance [141..146]
- │   │   │   ├─ LuauViewNameAndInheritance_begin [141..145]
- │   │   │   │   └─ LuauViewNameAndInheritance_begin_c1 [141..145]
+ │   ├─ LuauLayout_content [141..172]
+ │   │   ├─ LuauLayoutNameAndInheritance [141..146]
+ │   │   │   ├─ LuauLayoutNameAndInheritance_begin [141..145]
+ │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [141..145]
  │   │   │   │       └─ LuauDefineName [141..145]: "list"
- │   │   │   └─ LuauViewNameAndInheritance_end [145..146]
- │   │   │       └─ LuauViewNameAndInheritance_end_c1 [145..146]
+ │   │   │   └─ LuauLayoutNameAndInheritance_end [145..146]
+ │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [145..146]
  │   │   │           └─ Whitespace [145..146]: " "
  │   │   └─ LuauSparkleBraceBody [146..172]
  │   │       ├─ LuauSparkleBraceBody_begin [146..147]
@@ -319,8 +319,8 @@ sparkdown [0..302]
  │   │       │   └─ Newline [171..172]: "\n"
  │   │       └─ LuauSparkleBraceBody_end 172
  │   │           └─ LuauSparkleBraceBody_end_c1 172
- │   └─ LuauView_end 172
- │       └─ LuauView_end_c1 172
+ │   └─ LuauLayout_end 172
+ │       └─ LuauLayout_end_c1 172
  ├─ Branch [172..183]
  │   ├─ Branch_begin [172..179]
  │   │   ├─ Branch_begin_c1 172

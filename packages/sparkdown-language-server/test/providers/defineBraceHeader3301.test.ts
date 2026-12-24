@@ -169,7 +169,7 @@ describe("completion in a brace define header", () => {
       },
       animation: { $default: {}, pulse: { $type: "animation", $name: "pulse" } },
       style: { $default: {}, card: { $type: "style", $name: "card" } },
-      view: { $default: {}, main: { $type: "view", $name: "main" } },
+      layout: { $default: {}, main: { $type: "layout", $name: "main" } },
     },
   } as any;
 
@@ -185,7 +185,7 @@ describe("completion in a brace define header", () => {
     const { labels } = complete("define @0\n", { program });
     expect(labels).toContain("animation");
     expect(labels).toContain("style");
-    expect(labels).not.toContain("view");
+    expect(labels).not.toContain("layout");
   });
 
   test("offers nothing at the name after the dot", () => {

@@ -5,7 +5,7 @@ import { callInStory } from "../harness/gameUnderTest";
 import { type Deps } from "@impower/sparkdown/src/vm";
 
 function bindingAt(program: any, screen: string, childIndex: number): any {
-  const node = program.sparkle.views[screen].children[childIndex];
+  const node = program.sparkle.layouts[screen].children[childIndex];
   return node.content.find((p: any) => p.kind === "binding").binding;
 }
 

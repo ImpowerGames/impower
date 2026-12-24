@@ -81,7 +81,7 @@ const EXAMPLES: { teaches: string; holds: string; shown: string[]; declared?: Re
     holds: "ticket_office {",
     shown: [],
     declared: {
-      view: { ticket_office: { box: { text: "Tickets" } } },
+      layout: { ticket_office: { box: { text: "Tickets" } } },
       component: { coin_badge: { text: "1" } },
       screen: { pause_menu: { text: "Paused" } },
     },

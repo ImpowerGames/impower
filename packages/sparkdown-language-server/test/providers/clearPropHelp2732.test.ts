@@ -33,7 +33,7 @@ describe("#clear in the editor (I-2732)", () => {
     "portrait #cl|",
     "portrait #| { image }",
     "portrait.left #gap=4 #cl| { image }",
-  ])("completion offers clear after # on a view element: %s", (head) => {
+  ])("completion offers clear after # on a layout element: %s", (head) => {
     const source = `layout main {\n  stage {\n    ${head}\n  }\n}\n`;
     const item = completeAt(source, undefined, "#").find((i) => i.label === "clear");
     expect(item).toBeDefined();
@@ -49,7 +49,7 @@ describe("#clear in the editor (I-2732)", () => {
     expect(hover?.value).toContain("lasts as long as the line that put it there");
   });
 
-  test("completion does not offer clear after # outside a view, a screen and a component", () => {
+  test("completion does not offer clear after # outside a layout, a screen and a component", () => {
     const source = "define style.card {\n  portrait #|\n}\n";
     expect(completeAt(source, undefined, "#").map((i) => i.label)).not.toContain("clear");
   });
