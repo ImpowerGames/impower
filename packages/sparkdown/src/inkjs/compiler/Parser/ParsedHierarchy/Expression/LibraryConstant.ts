@@ -3,25 +3,31 @@ import { ConstValue, JUMP_LUAU, Op } from "../../../../../program/ProgramInstruc
 import { isStateAwareStdLib } from "../../../../../program/stdlib/StdLibSignatures";
 import type { Story } from "../Story";
 
-export function emitLibraryMember(
+export function emitMemberRead(
   emitter: ProgramEmitter,
   [library, ...members]: readonly string[],
+): void {
+  emitter.emit(Op.GetVar, emitter.variable(library!));
+  for (const member of members) {
+    emitter.emit(Op.Str, emitter.string(member));
+    emitter.emit(Op.Index);
+  }
+}
+
+export function emitLibraryMember(
+  emitter: ProgramEmitter,
+  path: readonly string[],
   emitBuiltin: () => void,
   emitOperators: () => void = () => {},
 ): void {
-  const variable = emitter.variable(library!);
-  emitter.emit(Op.GetVar, variable);
+  emitter.emit(Op.GetVar, emitter.variable(path[0]!));
   emitter.emit(Op.Const, 0, ConstValue.Nil);
   emitter.emit(Op.Native, emitter.string("=="), 2);
   const replaced = emitter.jump(Op.JumpIfFalse, JUMP_LUAU);
   emitBuiltin();
   const end = emitter.jump(Op.Jump);
   emitter.bind(replaced);
-  emitter.emit(Op.GetVar, variable);
-  for (const member of members) {
-    emitter.emit(Op.Str, emitter.string(member));
-    emitter.emit(Op.Index);
-  }
+  emitMemberRead(emitter, path);
   emitOperators();
   emitter.bind(end);
 }

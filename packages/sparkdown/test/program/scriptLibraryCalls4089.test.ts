@@ -123,14 +123,16 @@ describe("a call through a library's name that a local takes on some paths", () 
     ]);
   });
 
-  test("passes the local's table to a colon call", (context) => {
-    const lines = sceneChoosing(
-      "local math = { abs = function(self, n) return self.pi + n end, pi = 3 }",
-      "B.",
-      ["Got {math:abs(1)}."],
-    );
-    expect(play(lines, context, [0])).toEqual(got("Got 4."));
-  });
+  const colon = sceneChoosing(
+    "local math = { abs = function(self, n) return self.pi + n end, pi = 3 }",
+    "B.",
+    ["Got {math:abs(-1)}."],
+  );
+
+  shows([
+    ["passes the local's table to a colon call", colon, [0], ["Got 2."]],
+    ["calls the library with a colon when another choice is picked", colon, [1], ["B.", "Got 1."]],
+  ]);
 });
 
 describe("a call through a library's name in the block that declares a local of the name", () => {
@@ -211,6 +213,55 @@ describe("a `count` call with a divert target when the script has a `count` of i
   });
 });
 
+const declarations: [kind: string, declare: (name: string, table: string, ...body: string[]) => string[]][] = [
+  ["a store", (name, table, ...body) => [`store ${name} = ${table}`, "scene start", ...body, "end"]],
+  ["a const", (name, table, ...body) => [`const ${name} = ${table}`, "scene start", ...body, "end"]],
+  ["an assigned global", (name, table, ...body) => ["scene start", `& ${name} = ${table}`, ...body, "end"]],
+  ["a local", (name, table, ...body) => ["scene start", `& local ${name} = ${table}`, ...body, "end"]],
+];
+
+describe("a colon call through a library's name when the script has a table of the name", () => {
+  test.for(declarations)("passes the table as `self` (%s)", ([, declare], context) => {
+    const own = 'function(self, t) return self.name .. " " .. type(t) end';
+    const math = `{ name = "mine", abs = ${own} }`;
+    const count = `{ name = "mine", turns = ${own}, visits = ${own}, visited = ${own} }`;
+    expect(play(declare("math", math, "Got {math:abs(1)}."), context)).toEqual(got("Got mine number."));
+    expect(
+      play(
+        declare("count", count, "Got {count:turns()} {count:turns(-> start)} {count:visits(-> start)} {count:visited(-> start)}."),
+        context,
+      ),
+    ).toEqual(got("Got mine nil mine function mine function mine function."));
+  });
+
+  test.for(declarations)("calls nothing when the table has no such member (%s)", ([, declare], context) => {
+    expect(play(declare("math", "{ pi = 3 }", "Got {math:abs(1)}."), context).errors).toEqual([
+      "1: attempt to call missing method 'abs' of table",
+    ]);
+  });
+
+  test.for(declarations)("calls a table's builtin method on it (%s)", ([, declare], context) => {
+    expect(
+      play(declare("table", "{ 3, 1, 2 }", "Got {#table:sort()} {#table:insert(9)} {table:concat('-')}."), context),
+    ).toEqual(got("Got 3 4 3-1-2."));
+  });
+
+  shows([
+    [
+      "calls the library until the assignment runs",
+      ["scene start", "Got {math:abs(-1)}.", "& math = { abs = function(self, n) return self.pi + n end, pi = 3 }", "Got {math:abs(-1)}.", "end"],
+      [],
+      ["Got 1.", "Got 2."],
+    ],
+    [
+      "runs the script's method written as a statement",
+      ["store called = 0", "store math = { max = 1, abs = function(self, n) called = called + n end }", "scene start", "  & math:abs(2)", "  & math:abs(3)", "  Called {called}.", "end"],
+      [],
+      ["Called 5."],
+    ],
+  ]);
+});
+
 describe("the code of a call whose target is certain while compiling", () => {
   const values = "& local r = { math.abs(-1), math.pi, tostring(1), count.turns(-> start), (count.visited(-> start)) }";
   const listingOf = (...lines: string[]) => {
@@ -238,6 +289,24 @@ describe("the code of a call whose target is certain while compiling", () => {
       "Int 0",
       "Native >/2",
       "MakeTable 5 spread",
+      "SetVar r flags 1",
+      "Done",
+    ]);
+  });
+
+  test("is the builtin's alone for a colon call nothing of the script can take", () => {
+    expect(listingOf("& local r = { math:abs(-1), count:turns(), (count:visited(-> start)) }")).toEqual([
+      "Int 1",
+      "Int -1",
+      "Native math.abs/1 flags 1",
+      "Int 2",
+      "CallStd count.turns/0",
+      "Int 3",
+      'Sym "start"',
+      "CountOf",
+      "Int 0",
+      "Native >/2",
+      "MakeTable 3 spread",
       "SetVar r flags 1",
       "Done",
     ]);

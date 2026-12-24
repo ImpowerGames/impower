@@ -1,9 +1,14 @@
 import { NATIVE_FUNCTION_ARITIES, isNativeFunction } from "../../../../program/stdlib/nativeFunctions";
-import { VARIADIC_ARITY, isStateAwareStdLib } from "../../../../program/stdlib/StdLibSignatures";
+import {
+  METHOD_PREFIX,
+  VARIADIC_ARITY,
+  isBuiltinMethod,
+  isStateAwareStdLib,
+} from "../../../../program/stdlib/StdLibSignatures";
 import { Divert } from "./Divert/Divert";
 import { DivertTarget } from "./Divert/DivertTarget";
 import { Expression } from "./Expression/Expression";
-import { emitLibraryMember } from "./Expression/LibraryConstant";
+import { emitLibraryMember, emitMemberRead } from "./Expression/LibraryConstant";
 import { Path } from "./Path";
 import { Story } from "./Story";
 import { VariableReference } from "./Variable/VariableReference";
@@ -12,10 +17,13 @@ import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import {
   CALL_DISCARD,
+  CALL_METHOD,
   CALL_OPEN,
+  CALL_RECEIVER_LAST,
   COUNT_TURNS,
   ConstValue,
   NATIVE_CALL_ARGS,
+  NATIVE_RECEIVER_LAST,
   Op,
 } from "../../../../program/ProgramInstructions";
 import { displayLeavesLineOpen } from "../../../../program/displayCallFlags";
@@ -111,6 +119,8 @@ export class FunctionCall extends Expression {
   }
 
   public mayReadLocal: boolean = false;
+
+  public isColonCall: boolean = false;
 
   public countsAnyVisit: boolean = false;
 
@@ -401,6 +411,31 @@ export class FunctionCall extends Expression {
     }
   }
 
+  private emitMethodCall(emitter: ProgramEmitter): void {
+    const path = this.libraryPath!;
+    const method = path.at(-1)!;
+    const count = this.args.length + 1;
+    if (isBuiltinMethod(method)) {
+      emitter.emit(
+        Op.Native,
+        emitter.string(`${METHOD_PREFIX}${method}`),
+        count,
+        NATIVE_RECEIVER_LAST,
+      );
+    } else {
+      emitMemberRead(emitter, path);
+      emitter.emit(
+        Op.CallValue,
+        emitter.string(method),
+        count,
+        CALL_METHOD | CALL_RECEIVER_LAST,
+      );
+    }
+    if (this.shouldPopReturnedValue) {
+      emitter.emit(Op.Pop);
+    }
+  }
+
   private emitScriptCall(emitter: ProgramEmitter): void {
     const emitCall = () => {
       emitter.emit(Op.CallValue, 0, this.args.length);
@@ -408,13 +443,20 @@ export class FunctionCall extends Expression {
         emitter.emit(Op.Pop);
       }
     };
-    if (this.isTurnsSince || this.isReadCount) {
-      emitLibraryMember(
-        emitter,
-        this.libraryPath!,
-        () => this.emitCountOfPassedArguments(emitter),
-        emitCall,
+    const emitLibraryCall = () => {
+      if (this.isTurnsSince || this.isReadCount) {
+        this.emitCountOfPassedArguments(emitter);
+      } else {
+        emitter.emit(Op.GetVar, emitter.variable(this.name));
+        emitCall();
+      }
+    };
+    if (this.isColonCall) {
+      emitLibraryMember(emitter, this.libraryPath!.slice(0, -1), emitLibraryCall, () =>
+        this.emitMethodCall(emitter),
       );
+    } else if (this.isTurnsSince || this.isReadCount) {
+      emitLibraryMember(emitter, this.libraryPath!, emitLibraryCall, emitCall);
     } else if (this.libraryPath) {
       emitLibraryMember(emitter, this.libraryPath, () =>
         emitter.emit(Op.GetVar, emitter.variable(this.name)),

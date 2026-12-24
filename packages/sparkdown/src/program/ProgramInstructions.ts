@@ -88,6 +88,8 @@ export const STRING_RUNS = 1;
 
 export const NATIVE_CALL_ARGS = 1;
 
+export const NATIVE_RECEIVER_LAST = 2;
+
 export const KEEP_OR = 1;
 export const KEEP_DECISION = 2;
 

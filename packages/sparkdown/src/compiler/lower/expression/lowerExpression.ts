@@ -635,7 +635,9 @@ function resolveStdlibMethodCall(
     builtin || isNamespace
       ? pathsHidingStdLib(receiverNames![0]!.name, ctx, offsetAt(receiverNames![0]!.location.begin, ctx))
       : "none";
-  if (isColonForm && hidingPaths !== "none") return { stdlibMember: null };
+  if (isColonForm && (hidingPaths === "every" || (hidingPaths === "some" && !builtin))) {
+    return { stdlibMember: null };
+  }
   if (hidingPaths === "every") {
     const receiver = lowerExpression(func.expr, source, ctx);
     const lowered = receiver
@@ -649,10 +651,9 @@ function resolveStdlibMethodCall(
   if (builtin) {
     validateStdLibDeprecation(builtin, rangeOf(func.location, ctx), ctx);
     const builtinCall = new FunctionCall(new Identifier(builtin), args);
-    if (!isColonForm) {
-      builtinCall.builtinPath = [...receiverNames!.map(({ name }) => name), methodName];
-      builtinCall.mayReadLocal = hidingPaths === "some";
-    }
+    builtinCall.builtinPath = [...receiverNames!.map(({ name }) => name), methodName];
+    builtinCall.mayReadLocal = hidingPaths === "some";
+    builtinCall.isColonCall = isColonForm;
     builtinCall.countsAnyVisit = receiverName === "count" && methodName === "visited";
     return { lowered: builtinCall, stdlibMember: null };
   }
