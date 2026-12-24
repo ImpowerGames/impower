@@ -7,8 +7,12 @@ import { findChildByName } from "../../syntax/cstTraversal";
 import {
   type ConfigDefineKind,
   blockItemCandidates,
+  blockStatementLimit,
+  callsWithBlock,
   defineBody,
   defineMemberContent,
+  defineStatementLast,
+  isBlockStatement,
   isDefineMethodCall,
   isDefineStatementStart,
   parenKeyText,
@@ -29,6 +33,7 @@ import {
 } from "../../syntax/unassignedFields";
 import {
   type AstExpr,
+  AstExprCall,
   AstExprGroup,
   AstExprTable,
   TableItemKind,
@@ -330,7 +335,7 @@ function readUnassignedField<N extends SyntaxNodeLike>(
   return last;
 }
 
-function readTopLevelExtraMember<N extends SyntaxNodeLike>(
+function readIgnoredMember<N extends SyntaxNodeLike>(
   reader: ConfigBodyReaderState<N>,
   child: SyntaxNodeLike,
   contentTo: number,
@@ -360,10 +365,15 @@ function readTopLevelExtraMember<N extends SyntaxNodeLike>(
     const line = lineTextSpan(child.from, contentTo, ctx);
     if (line) {
       reports?.at(NOT_A_FIELD, line.from, line.to);
-      return skipSiblingThrough(child, line.to);
+      return untilConditionAfter(skipSiblingThrough(child, line.to));
     }
   }
   return child;
+}
+
+function untilConditionAfter(node: SyntaxNodeLike): SyntaxNodeLike {
+  const next = node.nextSibling;
+  return node.name === "LuauRepeatLoop" && next?.name === "LuauUntilCondition" ? next : node;
 }
 
 function markMisread(fields: ConfigField[]): void {
@@ -384,17 +394,26 @@ function readNestedListItem<N extends SyntaxNodeLike>(
     reports?.at(NOT_A_FIELD, child.from, ruleBlock.to);
     return { next: ruleBlock.nextSibling, openLine: null };
   }
+  const candidates = blockItemCandidates(child);
+  const isStatement =
+    isBlockStatement(child) || (!reader.storesValues && (child.name === "LuauNewExpression" || callsWithBlock(child)));
+  const reading = isStatement ? null : (readPlainValueAst(candidates, ctx) ?? readExpressionAst(candidates, ctx));
+  if (isStatement || (!reader.storesValues && reading?.expr instanceof AstExprCall)) {
+    const last = defineStatementLast(child);
+    const read = readIgnoredMember(reader, child, blockStatementLimit(last) ?? child.parent!.to);
+    return { next: (read.to > last.to ? read : last).nextSibling, openLine: null };
+  }
   const unseparated = openLine === ctx.lineNumber(child.from);
   if (unseparated) {
     reports?.unseparated(child as N);
     markMisread(fields);
   }
-  const candidates = blockItemCandidates(child);
-  const reading = readPlainValueAst(candidates, ctx) ?? readExpressionAst(candidates, ctx);
   let last = child;
+  let end = child.to;
   if (reading) {
     reports?.reading(reading.source.errors, child as N);
     const span = rangeOf(reading.expr.location, ctx);
+    end = span.to;
     fields.push({
       kind: "item",
       line: span,
@@ -403,7 +422,7 @@ function readNestedListItem<N extends SyntaxNodeLike>(
     });
     last = skipSiblingThrough(child, span.to);
   }
-  return { next: last.nextSibling, openLine: ctx.lineNumber(last.to) };
+  return { next: last.nextSibling, openLine: ctx.lineNumber(end) };
 }
 
 function readConfigMembers<N extends SyntaxNodeLike>(
@@ -439,7 +458,7 @@ function readConfigMembers<N extends SyntaxNodeLike>(
     } else if (top && !isTrivia(child)) {
       child =
         readUnassignedField(reader, child, fields, top) ??
-        readTopLevelExtraMember(reader, child, content?.to ?? child.to);
+        readIgnoredMember(reader, child, content?.to ?? child.to);
       openLine = null;
     } else if (!top && !isTrivia(child)) {
       const unassigned = readUnassignedField(reader, child, fields, top);

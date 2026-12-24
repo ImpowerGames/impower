@@ -158,7 +158,7 @@ end
     });
   }
 
-  test("`layout title in menu` is not hidden when navigated to", async () => {
+  test("`layout title in menu` is not hidden when opened inside its screen", async () => {
     const { hiddenIds, parentOf, created } = await run(`screen menu {}
 
 layout title in menu {
@@ -168,7 +168,7 @@ layout title in menu {
 }
 
 scene start
-  [[navigate menu to title]]
+  [[open menu to title]]
   You rummage.
 end
 `);
@@ -191,7 +191,7 @@ layout title in menu {
 }
 
 scene start
-  [[navigate menu to title]]
+  [[open menu to title]]
   You rummage.
 end
 `);
@@ -214,7 +214,7 @@ layout home in heading {
 }
 
 scene start
-  [[navigate heading to home]]
+  [[open heading to home]]
   You rummage.
 end
 `);

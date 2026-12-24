@@ -59,9 +59,6 @@ export interface Instructions {
   image?: Record<string, ImageInstruction[]>;
   imageOrder?: string[];
   audio?: Record<string, AudioInstruction[]>;
-  /** `[[open LAYOUT]]` / `[[close LAYOUT]]` / `[[navigate SCREEN to LAYOUT]]`
-   *  layout-lifecycle directives, in source order. Keyed by layout name so
-   *  multiple opens/closes of distinct layouts in one beat all survive a merge. */
   layout?: Record<string, LayoutInstruction[]>;
   choices?: string[];
   uuids?: string[];

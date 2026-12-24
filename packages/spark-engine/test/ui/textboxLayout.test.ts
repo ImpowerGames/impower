@@ -536,7 +536,7 @@ end
     }
   });
 
-  test("a font cancelled by a navigate does not hold back the destination's line", async () => {
+  test("a font cancelled by a close does not hold back the opened layout's line", async () => {
     const h = createHarness(
       `${FANCY_TEXTBOX}
 ${ACTION_FIRST}
@@ -563,7 +563,10 @@ end
     await displayLive(h, {
       end: 0,
       text: { action: [{ text: "Panel is ready." }] },
-      layout: { panel: [{ control: "navigate", name: "panel" }] },
+      layout: {
+        textbox: [{ control: "close", name: "textbox" }],
+        panel: [{ control: "open", name: "panel" }],
+      },
     });
     expect(h.heldAssetLoadCount()).toBeGreaterThan(0);
     expect(mounted(h)).toEqual(["main", "panel"]);
@@ -615,7 +618,7 @@ end
     expect(state.action).toEqual([{ text: "Second." }]);
   });
 
-  test("a navigate cancels an initial textbox still waiting for its font", async () => {
+  test("a close cancels an initial textbox still waiting for its font", async () => {
     const h = createHarness(
       `${FANCY_TEXTBOX}
 ${ACTION_FIRST}
@@ -626,7 +629,7 @@ layout panel {
 }
 
 scene start
-  [[navigate to panel]]
+  [[close textbox]] [[open panel]]
   Unseen.
 end
 `,
@@ -691,7 +694,7 @@ end
     expect(calls).toBe(0);
   });
 
-  test("a navigate that closes the only text layout reports the unshown text", async () => {
+  test("an open inside a screen that closes the only text layout reports the unshown text", async () => {
     const h = createHarness(
       `define config.ui {
   layouts_initial = { "page" }
@@ -729,7 +732,7 @@ end
     new Coordinator(h.game, {
       end: 0,
       text: { action: [{ text: "Unseen." }] },
-      layout: { panel: [{ control: "navigate", screen: "menu", name: "panel" }] },
+      layout: { panel: [{ control: "open", name: "menu", to: ["panel"] }] },
     } as any);
     await flushMicrotasks(30);
     expect(h.game.module.ui.findIds("action")).toEqual([]);

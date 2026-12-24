@@ -1,7 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
-import { amendKeywordNode } from "../../syntax/amendSyntax";
+import { amendKeywordNode, configKindOf } from "../../syntax/amendSyntax";
 import { blockIsClosed } from "../../syntax/braceBlocks";
 import { findChildByName, isTopLevelNode } from "../../syntax/cstTraversal";
 import { isFunctionBody, nestedDeclarationPosition } from "../../syntax/declarationPlacement";
@@ -17,6 +17,7 @@ import {
   ownKeywordNode,
   unreadHeaderToken,
 } from "../../syntax/defineSyntax";
+import { missingParentMessage, parentWordWithoutName } from "../../syntax/parentClause";
 import { isCommentNode, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { BUILTIN_TYPE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
@@ -174,6 +175,10 @@ function validateBraceDefine(
   error: DefineError,
   onHeaderLine: (pos: number) => boolean,
 ): InkDiagnostic[] {
+  const unnamedParent = parentWordWithoutName(node, headerLine.to, (from, to) => ctx.read(from, to));
+  if (unnamedParent) {
+    return [error(missingParentMessage(node, "define"), unnamedParent.from, unnamedParent.to)];
+  }
   const header = defineHeader(node);
   const body = defineBody(node);
   const first = firstUnexpectedHeaderToken(node);
@@ -289,9 +294,10 @@ export function validateDefineBodyDeclarations(
   ctx: LowerContext,
 ): InkDiagnostic[] {
   const found: InkDiagnostic[] = [];
-  const reportsMembers = configDefineKind(define, (from, to) => ctx.read(from, to)) !== null;
+  const reportsMembers = configKindOf(define, (from, to) => ctx.read(from, to)) !== null;
   const visit = (parent: SyntaxNode) => {
-    const reported = reportsMembers && defineOfMemberContent(parent)?.from === define.from;
+    const reported = reportsMembers
+      && (parent.name === "LuauDefineBlock_content" || defineOfMemberContent(parent)?.from === define.from);
     for (let child = parent.firstChild; child; child = child.nextSibling) {
       if (isFunctionBody(child.name)) continue;
       const misplaced = validateTopLevelDeclaration(child, ctx);
