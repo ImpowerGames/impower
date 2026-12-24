@@ -334,7 +334,7 @@ export class LuauParserState {
       error.missingDo = { from: at.from, to };
       if (at.kind === "sparkdown" || (at.kind === "break" && at.text)) {
         error.location = new Location(this.ctx.index.position(at.from), this.ctx.index.position(to));
-        error.message = error.message.replace(/<eof>$/, `'${at.text}'`);
+        error.message = error.message.replace(/<eof>$/, () => `'${at.text}'`);
       }
     }
     return false;

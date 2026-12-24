@@ -332,7 +332,11 @@ const STORY_BODIES: string[][] = [
   ["-> next"], ["<- next"], ["::a::"], ["goto a"], ["@ALICE: hello"], ["ALICE: hello"], ["Hello there."], ["* choice"], ["+ choice"], ["# tag"], [": hello"],
   ["[[show image a]]"], ["define foo {", "a = 1", "}"], ["override foo {", "a = 1", "}"], ["replace foo.bar {", "a = 1", "}"], ["define foo as bar"], ["layout l"], ["screen s"], ["component c"], ["style s"], ["store s = 1"],
   ["scene next"], ["choose", "* a", "end"], ["animation a"], ["external f()"],
+  ["$: PLATFORM 4 -- NIGHT"], ["$ x"], ["%: CUT TO"], ["% x"], ["^: TITLE"], ["^ x"], ["> x"], [">> x"], ["< x"], ["<> x"], ["&: x"], ["& x = 1"], ["& f()"], ["~ x"], ["~ f()"], ["= x"], ["== x"],
+  ["! x"], ["? x"], ["| x"], ["/ x"], ["- hello"], ["[x]"], ["((play a))"], ["(quietly)"], ["@: x"], ["@{a}: hi"], ['"Hi" he said'], ["INT. ROOM - DAY"], ["...and"], [". x"], [", x"],
 ];
+
+const MISREAD_BODIES = ["'tis", "0x", "é", "“Hi”"];
 
 const LOOPS = ["for k in t", "for k = 1, 3", "while a"];
 
@@ -372,6 +376,28 @@ describe("a loop with no `do` is never without an error, whatever its body begin
       }
     });
   }
+
+  test.each(MISREAD_BODIES)("an error for `%s`, which Luau words otherwise", (body) => {
+    for (const header of LOOPS) expect(syntaxErrors(`${withBody(header, [body])}store after = 1\n`), header).not.toEqual([]);
+  });
+
+  describe.each(["cycle | x = k | y = k end", "$: PLATFORM 4", "f(k)", "x = 1"])("around `%s`", (body) => {
+    test.each<[string, string[], string[]]>([
+      ["a story-level store's function", ["store s = function()"], ["end"]],
+      ["a function in a store's table", ["store s = {", "f = function()"], ["end,", "}"]],
+      ["a scene's store", ["scene start", "store s = function()"], ["end", "Hello.", "end"]],
+      ["a scene's local closure", ["scene start", "local s = function()"], ["end", "Hello.", "end"]],
+      ["a define's method", ["define foo {", "function m()"], ["end", "}"]],
+      ["a define's field", ["define foo {", "m = function()"], ["end", "}"]],
+      ["a layout's handler", ["layout main {", 'button "a" @click={function()'], ["end}", "}"]],
+    ])("in %s", (_, before, after) => {
+      for (const header of LOOPS) {
+        const text = [...before, `  ${header}`, `    ${body}`, "  end", ...after, ""].join("\n");
+        const missing = syntaxErrors(text).filter((error) => error.includes("Expected 'do' when parsing"));
+        expect(missing, header).toHaveLength(1);
+      }
+    });
+  });
 
   test("inside a closure and a scene", () => {
     const loop = ["  for k in t", "    cycle | x = k | y = k end", "  end"].join("\n");
