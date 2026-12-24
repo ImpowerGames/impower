@@ -30,6 +30,8 @@ export interface BeatWait {
   resolve: (time: number | null) => void;
 }
 
+export type TakenMessage = { by: "alone" } | { by: "composition"; result: unknown };
+
 export type CompositionKind = "display" | "beat";
 
 export interface Composition {

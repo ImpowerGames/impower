@@ -176,7 +176,7 @@ describe("the batch of changes to the screen", () => {
     t.composer.begin("beat", 4);
     t.composer.sendAlone(() => {
       t.composer.enqueue(update("a"));
-      expect(t.composer.take(text("b"))).toEqual({});
+      expect(t.composer.take(text("b"))).toEqual({ by: "alone" });
     });
     expect(names(t.sent[0]!.params.messages)).toEqual(["ui/write-text b", "ui/update a"]);
     expect(t.sent[0]!.params.messages.map((m: Sent) => m.params.retired)).toEqual([true, true]);
@@ -255,9 +255,9 @@ describe("composing a beat", () => {
     expect(t.composer.begin("beat", 7)).toBe(true);
     t.composer.noteSource([0, 12, 0, 12, 5]);
     t.composer.enqueue(update("a"));
-    expect(t.composer.take(text("dialogue"))).toEqual({ result: "dialogue" });
+    expect(t.composer.take(text("dialogue"))).toEqual({ by: "composition", result: "dialogue" });
     const animate = AnimateElementsMessage.type.request({ effects: [] });
-    expect(t.composer.take(animate)?.result).toBeInstanceOf(Promise);
+    expect(t.composer.take(animate)).toEqual({ by: "composition", result: expect.any(Promise) });
     expect(t.composer.take(update("b"))).toBeUndefined();
     await answered();
     expect(t.sent).toEqual([]);

@@ -25,7 +25,7 @@ import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
 import type { StandingScreen } from "../types/StandingScreen";
 import { LineStart, removesInTurn, swapsAfterLeave } from "../utils/togetherMotions";
 import type { ComposePort } from "./ComposePort";
-import type { BeatWait, Composition, CompositionKind } from "./Composition";
+import type { BeatWait, Composition, CompositionKind, TakenMessage } from "./Composition";
 import type { SettledPictures } from "./SettledPictures";
 
 export interface EndComposeOptions {
@@ -186,11 +186,11 @@ export class BeatComposer {
     this._port.wire.send(BatchElementsMessage.type.notification({ ...params, beat }));
   }
 
-  take(msg: IMessage): { result?: unknown } | undefined {
+  take(msg: IMessage): TakenMessage | undefined {
     this._uiOps += 1;
     if (this._alone) {
       this._alone.push(msg);
-      return {};
+      return { by: "alone" };
     }
     const c = this._compose;
     return c ? this.capture(c, msg) : undefined;
@@ -220,14 +220,14 @@ export class BeatComposer {
     if (!this._port.context()?.system?.composeBeats || this.silent()) {
       return false;
     }
-    const held = this._compose;
-    if (held?.heldForBeat) {
+    const open = this._compose;
+    if (open?.heldForBeat) {
       if (kind === "beat") {
-        return this.adoptHeld(held, number);
+        return this.adoptHeld(open, number);
       }
       this.showHeld();
     }
-    if (held && this.keepsOpen(held, number)) {
+    if (open && this.keepsOpen(open, number)) {
       return false;
     }
     this.flush(false);
@@ -244,14 +244,14 @@ export class BeatComposer {
       this.takeBeat(next);
     }
     next.number = number ?? next.beat?.number ?? this.startBeat();
-    if (held) {
-      next.realizing.push(...held.realizing.filter((e) => !e.done));
+    if (open) {
+      next.realizing.push(...open.realizing.filter((e) => !e.done));
       for (const [mount, owner] of this._mountOwners) {
-        if (owner === held) {
+        if (owner === open) {
           this._mountOwners.set(mount, next);
         }
       }
-      this.sendCompose(held, false);
+      this.sendCompose(open, false);
     }
     this._compose = next;
     return true;
@@ -779,7 +779,7 @@ export class BeatComposer {
     change?.resolve();
   }
 
-  protected capture(c: Composition, msg: IMessage): { result: unknown } | undefined {
+  protected capture(c: Composition, msg: IMessage): TakenMessage | undefined {
     if (
       BatchElementsMessage.type.isNotification(msg as any) ||
       BeginReconcileMessage.type.isNotification(msg as any) ||
@@ -788,7 +788,7 @@ export class BeatComposer {
       SpeechMessage.type.isNotification(msg as any)
     ) {
       this.captureInto(c, msg);
-      return { result: undefined };
+      return { by: "composition", result: undefined };
     }
     const request = msg as RequestMessage<string, any>;
     if (WriteTextMessage.type.isRequest(request as any) || WriteImageMessage.type.isRequest(request as any)) {
@@ -797,7 +797,7 @@ export class BeatComposer {
         c.expected.push(request.id);
         this._exitReports.set(msg, this._port.wire.expect(request));
       }
-      return { result: request.params.target };
+      return { by: "composition", result: request.params.target };
     }
     if (
       AnimateElementsMessage.type.isRequest(request as any) ||
@@ -807,7 +807,7 @@ export class BeatComposer {
     ) {
       c.messages.push(structuredClone(msg));
       c.expected.push(request.id);
-      return { result: this._port.wire.expect(request) };
+      return { by: "composition", result: this._port.wire.expect(request) };
     }
     return undefined;
   }

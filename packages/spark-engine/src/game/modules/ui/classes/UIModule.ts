@@ -2125,7 +2125,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!taken) {
       return super.emit(msg, transfer);
     }
-    return ("result" in taken ? await taken.result : undefined) as R;
+    return (taken.by === "composition" ? await taken.result : undefined) as R;
   }
 
   override async emitSettled<M extends string, P, R>(
@@ -2136,7 +2136,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!taken) {
       return super.emitSettled(msg, transfer);
     }
-    return "result" in taken ? this.settled(msg.method, Promise.resolve(taken.result as R)) : undefined;
+    return taken.by === "composition" ? this.settled(msg.method, Promise.resolve(taken.result as R)) : undefined;
   }
 
   protected createElement(
