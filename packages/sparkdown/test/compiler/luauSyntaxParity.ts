@@ -120,6 +120,10 @@ function preSliceSyntax(text: string, tree: Tree, checks: readonly LuauUnitCheck
     return lineStarts;
   };
   const offsetOf = (position: { line: number; character: number }) => (lineStartsOf()[position.line] ?? text.length) + position.character;
+  const placeOf = (offset: number) => {
+    const line = lineStartsOf().findLastIndex((start) => start <= offset);
+    return { line, character: offset - lineStartsOf()[line]! };
+  };
   const isSparkdownSyntax = (position: { line: number; character: number }) => {
     const offset = offsetOf(position) - 1;
     for (let node: SyntaxNode | null = tree.resolveInner(Math.max(offset, 0), 1); node; node = node.parent) {
@@ -163,16 +167,18 @@ function preSliceSyntax(text: string, tree: Tree, checks: readonly LuauUnitCheck
       const syntaxError = unit.errors[parseError];
       if (syntaxError?.sparkdown) continue;
       const message = error.data.kind === "SyntaxError" ? error.data.message : "";
-      const start = documentPosition(unit, error.location.begin);
-      const end = syntaxErrorEnd(start, documentPosition(unit, error.location.end), message, () => lineStartsOf().length);
-      if (isSparkdownSyntax(end)) continue;
+      const missingDo = syntaxError?.missingDo;
+      const start = missingDo ? placeOf(missingDo.from) : documentPosition(unit, error.location.begin);
+      const written = missingDo ? placeOf(missingDo.to) : documentPosition(unit, error.location.end);
+      const end = syntaxErrorEnd(start, written, message, () => lineStartsOf().length);
+      if (missingDo ? !pureLuau && inStoryStore(placeOf(missingDo.loop)) : isSparkdownSyntax(end)) continue;
       const inPureLuau = pureLuau || inFunction(start) || (inCutIsland(start) && !inStoryStore(start));
       const stoppedAt = syntaxError?.pastChunkEnd;
       if (stoppedAt && (pureLuau || topLevelAt(start) === topLevelAt(documentPosition(unit, stoppedAt.begin)))) continue;
       if (!inPureLuau) {
-        if (inStoryStore(start)) continue;
+        if (!missingDo && inStoryStore(start)) continue;
         if (!syntaxError?.malformed && MISSING_BLOCK_CLOSER.test(message)) continue;
-        const owned = syntaxError?.malformed || syntaxError?.unread || syntaxError?.ofString || inBacktickString(start);
+        const owned = missingDo || syntaxError?.malformed || syntaxError?.unread || syntaxError?.ofString || inBacktickString(start);
         if (!owned && !isCheckedLuauAt(tree.topNode, offsetOf(start), read)) continue;
       }
       const key = `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;

@@ -116,6 +116,7 @@ WithInstruction,
 } from "../../../core/types/Instruction";
 import { endingStatusText } from "../../../core/utils/endingStatusText";
 import { getAllProperties } from "../../../core/utils/getAllProperties";
+import { picturesInOrder } from "../../../core/utils/picturesInOrder";
 import { presenceLooks, type PresenceLooks, type PresenceScope } from "../../../core/utils/presenceStyleBlocks";
 import { BEAT_LEAD_MS } from "../../../core/utils/sharedClock";
 import type { Animation } from "../types/Animation";
@@ -195,6 +196,7 @@ import {
 import { VmBindingRuntime } from "../reactive/VmBindingRuntime";
 import { MorphCoordinator } from "../media/MorphCoordinator";
 import { PictureResolver, type ImagePick } from "../media/PictureResolver";
+import { stylePictureChanges, type PicturePlace, type StylePictureChange } from "../media/pictureChanges";
 import { ThemeSettings } from "../media/ThemeSettings";
 import { Element } from "./helpers/Element";
 import {
@@ -2163,31 +2165,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return subjects;
   }
 
-  stylePictures(): { target: string; picture: string }[] {
+  stylePictures(): StylePictureChange[] {
     const subjects = this.stylePictureSubjects();
-    if (subjects.length === 0) {
-      return [];
-    }
-    const found: { target: string; picture: string }[] = [];
-    const seen = new Set<string>();
-    for (const element of this.styleImageElements()) {
-      const target = this.styleImageTarget(element);
-      const shows = this._state.styleImage?.[element.id]?.shows;
-      const showing = shows ? this.image.shownIn(shows)?.assets.join(" ") : undefined;
-      for (const { subject, pictures } of subjects) {
-        if (!matchesStyleSubject(subject, element, ELEMENT_SUBJECT_TREE)) {
-          continue;
-        }
-        for (const picture of pictures) {
-          const key = `${target}\n${picture}`;
-          if (picture !== showing && !seen.has(key)) {
-            seen.add(key);
-            found.push({ target, picture });
-          }
-        }
-      }
-    }
-    return found;
+    const elements = subjects.length > 0 ? this.styleImageElements() : [];
+    return stylePictureChanges(
+      elements.map((element) => ({
+        target: this.styleImageTarget(element),
+        shown: this.image.shownIn(this._state.styleImage?.[element.id]?.shows ?? []),
+        pictures: subjects.flatMap(({ subject, pictures }) => (matchesStyleSubject(subject, element, ELEMENT_SUBJECT_TREE) ? pictures : [])),
+      })),
+    );
   }
 
   protected styleImageTarget(element: Element): string {
@@ -11451,6 +11438,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return $._state.casts?.[streamKey(layout, index)]?.entries ?? [];
       }
 
+      standing(target: string, asset: string): PicturePlace[] {
+        const owner = this.ownerOf(asset);
+        const places = this.live().flatMap(({ node, key }): PicturePlace[] => {
+          const entry = $._state.casts?.[key]?.entries.find(({ speaker }) => speaker === owner);
+          const holds = this.holds(this.templateOf(node, entry ?? { speaker: owner }, key), target);
+          return holds ? [{ key, owner, shown: $.image.shownIn(entry?.image?.[target] ?? []) }] : [];
+        });
+        const plain = places.length === 0 || $.elementTree.writeCandidates(target).length > 0;
+        return plain ? [...places, { key: "", owner: "", shown: $.image.shown(target) }] : places;
+      }
+
       pictureNames(): string[] {
         return Object.values($._state.casts ?? {}).flatMap((cast) =>
           cast.entries.flatMap((entry) =>
@@ -11636,7 +11634,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           sequences.set(entry, [...sequence, written]);
         };
-        for (const [target, event] of this.imageEvents(instructions)) {
+        for (const [target, event] of picturesInOrder(instructions)) {
           if (!holds(target)) {
             const named = this.namesCharacter(target);
             const entry = named ? cast.entries.find((e) => e.speaker === target) : undefined;
@@ -11777,26 +11775,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             delete entry.variant;
           }
         }
-      }
-
-      protected imageEvents(instructions: Instructions): [string, ImageInstruction][] {
-        const image = instructions.image ?? {};
-        const next = new Map<string, number>();
-        const ordered: [string, ImageInstruction][] = [];
-        for (const target of instructions.imageOrder ?? []) {
-          const index = next.get(target) ?? 0;
-          const event = image[target]?.[index];
-          if (event) {
-            ordered.push([target, event]);
-            next.set(target, index + 1);
-          }
-        }
-        for (const [target, events] of Object.entries(image)) {
-          for (const event of events.slice(next.get(target) ?? 0)) {
-            ordered.push([target, event]);
-          }
-        }
-        return ordered;
       }
 
       protected writeCharacter(

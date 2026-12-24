@@ -1,6 +1,5 @@
-import { type SceneBeat } from "@impower/sparkdown/src/compiler/types";
 import { assetItemKey, type AssetItem } from "../types/AssetItem";
-import { showsText } from "./loadingBeats";
+import { showsText, type LineBeat } from "./loadingBeats";
 
 export interface LinedItems {
   items: AssetItem[];
@@ -16,9 +15,9 @@ const LISTED_KINDS: readonly (readonly AssetItem["kind"][])[] = [
 const isLayer = (item: AssetItem): boolean =>
   item.kind === "image" && item.layer === true;
 
-export function itemsByLine(
-  batches: readonly (readonly SceneBeat[])[],
-  itemsOf: (beats: readonly SceneBeat[]) => AssetItem[],
+export function itemsByLine<Beat extends LineBeat>(
+  batches: readonly (readonly Beat[])[],
+  itemsOf: (beats: readonly Beat[]) => AssetItem[],
 ): LinedItems[] {
   let line = 0;
   let lineLoads = false;
