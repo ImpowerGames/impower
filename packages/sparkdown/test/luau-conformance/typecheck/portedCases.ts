@@ -165,6 +165,7 @@ export const OFFICIAL_AREAS: readonly string[] = [
   "TypeInfer.anyerror.test.cpp",
   "TypeInfer.cfa.test.cpp",
   "TypeInfer.const.test.cpp",
+  "TypeInfer.functions.test.cpp",
   "TypeInfer.generics.test.cpp",
   "TypeInfer.loops.test.cpp",
   "TypeInfer.negations.test.cpp",
@@ -175,6 +176,7 @@ export const OFFICIAL_AREAS: readonly string[] = [
   "TypeInfer.tables.test.cpp",
   "TypeInfer.tryUnify.test.cpp",
   "TypeInfer.typeInstantiations.test.cpp",
+  "TypeInfer.typePacks.test.cpp",
   "TypeInfer.typestates.test.cpp",
   "TypeInfer.unknownnever.test.cpp",
 ];

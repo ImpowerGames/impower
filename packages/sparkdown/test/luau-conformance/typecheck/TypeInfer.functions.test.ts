@@ -1764,8 +1764,8 @@ end
     `,
     expect: [
       { errors: 2 },
-      { error: 0, code: "TypeMismatch", location: [4, 10, 4, 13] },
-      { error: 1, code: "TypeMismatch", location: [4, 18, 4, 21] },
+      { error: { at: [4, 10] }, code: "TypeMismatch", location: [4, 10, 4, 13] },
+      { error: { at: [4, 18] }, code: "TypeMismatch", location: [4, 18, 4, 21] },
     ],
   },
   {
@@ -1957,7 +1957,11 @@ end
             return (n or u) and (n < u and n + fib(n,u))
         end
     `,
-    expect: [],
+    expect: [
+      { errors: 2 },
+      { error: 0, code: "CannotInferBinaryOperation" },
+      { error: 1, code: "ExplicitFunctionAnnotationRecommended", fields: { recommendedReturn: "number" } },
+    ],
   },
   {
     name: "tf_suggest_arg_type_2",
