@@ -370,14 +370,16 @@ const PERCENTAGE = /^[\d.]+%$/;
 
 const CLOSING_BRACKETS: ReadonlySet<string> = new Set([")", "]", "}"]);
 
-const startsDefineField = (
+type DefineEntryPlace = "field start" | "unfinished value" | "finished value";
+
+const defineEntryPlace = (
   { container, entryFrom }: DefineCursor,
   read: (from: number, to: number) => string,
-): boolean => {
+): DefineEntryPlace => {
   const before = read(container.open, entryFrom);
   const { tokens } = readLuauTrivia(before, 0, before.length);
   const last = tokens.at(-1);
-  if (!last) return true;
+  if (!last) return "field start";
   const open: string[] = [];
   let typeArguments = 0;
   let closesType = false;
@@ -390,11 +392,11 @@ const startsDefineField = (
     else if (closesType) typeArguments -= 1;
   }
   const bracket = open.at(-1);
-  if (bracket === "(" || bracket === "[") return false;
-  if (FIELD_SEPARATORS.has(last.text)) return true;
-  if (container.form === "table") return false;
+  if (bracket === "(" || bracket === "[") return "unfinished value";
+  if (FIELD_SEPARATORS.has(last.text)) return "field start";
   const percentage = PERCENTAGE.test(before.slice(tokens.at(-2)?.from ?? last.from, last.to));
-  return before.slice(last.to).includes("\n") && (closesType || percentage || !CONTINUES_VALUE.has(last.text));
+  if (CONTINUES_VALUE.has(last.text) && !closesType && !percentage) return "unfinished value";
+  return container.form !== "table" && before.slice(last.to).includes("\n") ? "field start" : "finished value";
 };
 
 const PLAIN_VALUE_NAME = /^(?:[\p{L}_][\p{L}\p{N}_]*)?$/u;
@@ -3390,10 +3392,11 @@ const completionsAt = (
     const entryBefore = entryCursor
       ? entryCursor.entryText
       : braceEntryAt(tree, documentCursorOffset, document.offsetAt({ line: position.line, character: 0 }), read);
+    const entryPlace = entryCursor ? defineEntryPlace(entryCursor, read) : "field start";
     const keying =
+      entryPlace !== "unfinished value" &&
       !entryInsideValue(entryBefore) &&
-      !insideElementValue(tree, documentCursorOffset) &&
-      (!entryCursor || startsDefineField(entryCursor, read));
+      !insideElementValue(tree, documentCursorOffset);
     const parenKey = leftStack.some((node) => node.name === "LuauDefine")
       ? /^(\s*)\((?![^()]*\))/.exec(entryBefore)
       : null;
@@ -3544,6 +3547,7 @@ const completionsAt = (
     }
     if (
       keying &&
+      entryPlace === "field start" &&
       (!configDefine || bodyCursor) &&
       (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (entryCursor && /^\s*$/.test(entryBefore))) &&
       !stringPartAt(tree, documentCursorOffset)
