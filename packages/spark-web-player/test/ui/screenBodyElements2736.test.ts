@@ -17,8 +17,8 @@ layout options in menu {
 }
 
 scene start
-  [[navigate menu to home]] One.
-  [[navigate menu to options]] Two.
+  [[open menu to home]] One.
+  [[open menu to options]] Two.
   [[close options]] Three.
 end
 `;

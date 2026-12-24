@@ -437,7 +437,7 @@
     "test/ui/morphSpeechPick2112.test.ts": 21.8,
     "test/ui/morphStillSvgReasons2631.test.ts": 1,
     "test/ui/mountDifferential2744.test.ts": 71.3,
-    "test/ui/navigateWaitHalves2909.test.ts": 16,
+    "test/ui/openPathWaitHalves2909.test.ts": 16,
     "test/ui/ownedMotionMatrix2739.test.ts": 51.1,
     "test/ui/pageMessages.test.ts": 16.4,
     "test/ui/pictureExitClaim2777.test.ts": 24.9,
