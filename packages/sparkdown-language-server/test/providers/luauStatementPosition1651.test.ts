@@ -105,8 +105,8 @@ describe("names where nothing is typed in Luau code (I-574)", () => {
     ["a story assignment to a field", "store gold = {}\nscene a\n  gold.x = @1\nend\n"],
     ["a story assignment's index", "store gold = {}\nscene a\n  gold[@1] = 1\nend\n"],
     ["a story assignment's second value", "store gold = 5\nstore b = 1\nscene a\n  gold, b = 1, @1\nend\n"],
-    ["a story `match`", "store gold = 5\nscene a\n  match @1\n    | 1 = One\n    | other = Many\n  end\nend\n"],
-    ["a story `plural`", "store gold = 5\nscene a\n  plural @1\n    | one = One\n    | other = Many\n  end\nend\n"],
+    ["a story `match`", "store gold = 5\nscene a\n  match @1\n    | 1 => One\n    | other => Many\n  end\nend\n"],
+    ["a story `plural`", "store gold = 5\nscene a\n  plural @1\n    | one => One\n    | other => Many\n  end\nend\n"],
     ["an `until` with no loop", "store gold = 5\nscene a\n  until @1\nend\n"],
     ["an empty interpolation in a story-text literal", "store gold = 5\nstore line = @`You have {@1}.`\n"],
     ["an inline `cycle`'s first arm", "store gold = 5\nYou have {cycle | @1}.\n"],
@@ -231,11 +231,11 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
     ["a text command's value, which is text", "store x = 1\nscene a\n  Hello <wait=@1>.\nend\n", []],
     ["a scene's local after its value", "store x = 1\nscene a\n  local y = x @1\n  Hello.\nend\n", ["and", "or"]],
     ["a line after a story assignment", "store x = 1\nscene a\n  x = x\n  @1\nend\n", []],
-    ["a story `match` after its subject", "store x = 1\nscene a\n  match x @1\n    | 1 = One\n  end\nend\n", ["and", "or"]],
-    ["a one-line `match` after its subject", "store x = 1\nscene a\n  match x @1 | 1 = One end\nend\n", []],
-    ["a story `match`'s arm", "store x = 1\nscene a\n  match x\n    | 1 = One @1\n  end\nend\n", []],
-    ["the `end` of a story `match`", "store x = 1\nscene a\n  match x\n    | 1 = One\n  end@1\nend\n", []],
-    ["the `end` of a one-line `match`", "store x = 1\nscene a\n  match x | 1 = One end@1\nend\n", []],
+    ["a story `match` after its subject", "store x = 1\nscene a\n  match x @1\n    | 1 => One\n  end\nend\n", ["and", "or"]],
+    ["a one-line `match` after its subject", "store x = 1\nscene a\n  match x @1 | 1 => One end\nend\n", []],
+    ["a story `match`'s arm", "store x = 1\nscene a\n  match x\n    | 1 => One @1\n  end\nend\n", []],
+    ["the `end` of a story `match`", "store x = 1\nscene a\n  match x\n    | 1 => One\n  end@1\nend\n", []],
+    ["the `end` of a one-line `match`", "store x = 1\nscene a\n  match x | 1 => One end@1\nend\n", []],
     ["the `end` of a `match` with no arms", "store x = 1\nscene a\n  match x end@1\nend\n", []],
     ["the `end` of a `plural` with no arms", "store x = 1\nscene a\n  plural x end@1\nend\n", []],
     ["a `do` in a story `if`", "store x = 1\nscene a\n  if x then\n    do\n      e@1\n    end\n  end\nend\n", ["end"]],
@@ -260,8 +260,8 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
   });
 
   test.each([
-    ["match x", "| 1 = One"],
-    ["plural x", "| one = One"],
+    ["match x", "| 1 => One"],
+    ["plural x", "| one => One"],
     ["cycle", "| One"],
     ["queue", "| One"],
     ["shuffle", "| One"],
@@ -274,8 +274,8 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
   });
 
   test.each([
-    ["match x", "| 1 = One"],
-    ["plural x", "| one = One"],
+    ["match x", "| 1 => One"],
+    ["plural x", "| one => One"],
     ["cycle", "| One"],
     ["choose", "* One"],
   ])("an `if` and a loop in the arm of a story `%s` offer their own keywords", (head, arm) => {
@@ -288,7 +288,7 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
     ["a loop between two `match`es offers `break`", "while x do", "b@1", ["break"]],
     ["an `if` between two `match`es offers the inner `end`", "if x then", "e@1", ["end"]],
   ])("%s in the innermost arm", (_place, opener, typed, expected) => {
-    const lines = ["scene a", "match x", "| 1 = One", opener, "match x", "| 1 = One", typed, "end", "end", "end", "end"];
+    const lines = ["scene a", "match x", "| 1 => One", opener, "match x", "| 1 => One", typed, "end", "end", "end", "end"];
     expect(keywordsAt(`store x = 1\n${lines.join("\n")}\n`)).toEqual(expected);
   });
 
@@ -332,7 +332,7 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
   });
 
   test("a value sits in an alternator without closing the block around it", () => {
-    const source = "function main()\n  if x then\n    local a = match x | 1 = 2 end\n    @1\n  end\nend";
+    const source = "function main()\n  if x then\n    local a = match x | 1 => 2 end\n    @1\n  end\nend";
     expect(keywordsAt(source)).toEqual(sorted(...STATEMENT, "else", "elseif"));
   });
 
@@ -505,12 +505,12 @@ describe("the value before an alternator's first arm (I-1651)", () => {
 
   test("the line between a head and its arms takes no value", () => {
     for (const head of ["match", "plural"]) {
-      expect(labelsAt(`${STORED}function f()\n  ${head}\n    @1\n    | true = 1\n    | other = 2\n  end\nend\n`), head).toEqual([]);
+      expect(labelsAt(`${STORED}function f()\n  ${head}\n    @1\n    | true => 1\n    | other => 2\n  end\nend\n`), head).toEqual([]);
     }
   });
 
   test("a head that starts a Luau file takes any value", () => {
-    expect(labelsInLuauFile("match @1\n  | true = 1\n  | other = 2\nend\n")).toEqual(expect.arrayContaining(VALUE));
+    expect(labelsInLuauFile("match @1\n  | true => 1\n  | other => 2\nend\n")).toEqual(expect.arrayContaining(VALUE));
   });
 
   test("a keyword typed after `match` with no arms is narrowed like any other", () => {
@@ -519,8 +519,8 @@ describe("the value before an alternator's first arm (I-1651)", () => {
   });
 
   test("a head called with its value and followed by arms is an alternator", () => {
-    expect(offered("store y = match(gold) | 5 = 1 | @1 end\n")).toEqual({ names: ALL_NAMES, keywords: sorted(...VALUE) });
-    expect(offered("function f()\n  return match(gold) | 5 = 1 @1 end\nend\n")).toEqual({ names: [], keywords: ["and", "end", "or"] });
+    expect(offered("store y = match(gold) | 5 => 1 | @1 end\n")).toEqual({ names: ALL_NAMES, keywords: sorted(...VALUE) });
+    expect(offered("function f()\n  return match(gold) | 5 => 1 @1 end\nend\n")).toEqual({ names: [], keywords: ["and", "end", "or"] });
   });
 });
 
@@ -645,8 +645,8 @@ describe.each(["match", "plural"])("the value keywords after `%s` are the ones t
     if: "if flag then 1 else 2",
     function: "function() end",
   };
-  const ON_THE_LINE = "| true = 1 | other = 2 end";
-  const BELOW = "\n    | true = 1\n    | other = 2\n  end";
+  const ON_THE_LINE = "| true => 1 | other => 2 end";
+  const BELOW = "\n    | true => 1\n    | other => 2\n  end";
   const uri = "file:///proj/main.sd";
   const errorsIn = (text: string) => {
     const compiler = new SparkdownCompiler();
@@ -677,8 +677,8 @@ describe.each(["match", "plural"])("the value keywords after `%s` are the ones t
     ["a function's statement", (code) => `function f()\n  ${code}${BELOW}\nend\n`],
     ["a function's statement on one line", (code) => `function f()\n  ${code} ${ON_THE_LINE}\nend\n`],
     ["a marked statement", (code) => `scene a\n  & ${code} ${ON_THE_LINE}\nend\n`],
-    ["a story block", (code) => `scene a\n  ${code}\n    | 1 = One.\n    | other = Two.\n  end\nend\n`],
-    ["a story line", (code) => `scene a\n  ${code} | 1 = One. | other = Two. end\nend\n`],
+    ["a story block", (code) => `scene a\n  ${code}\n    | 1 => One.\n    | other => Two.\n  end\nend\n`],
+    ["a story line", (code) => `scene a\n  ${code} | 1 => One. | other => Two. end\nend\n`],
     ["a prop value", (code) => `layout hud {\n  field #value={${code} ${ON_THE_LINE}}\n}\n`],
     ["a prop value, on its own line", (code) => `layout hud {\n  field #value={\n    ${code}${BELOW}\n  }\n}\n`],
     ["an element's text", (code) => `layout hud {\n  text "a {${code} ${ON_THE_LINE}}"\n}\n`],

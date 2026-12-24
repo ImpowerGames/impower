@@ -98,9 +98,9 @@ define filteredimage.tinted {
 }
 define layeredimage.kit {
   assets = {
-    ["base"] = bunny,
-    ["overlay"] = tinted,
-    ["top"] = plain,
+    ["base"] = image.bunny,
+    ["overlay"] = filteredimage.tinted,
+    ["top"] = image.plain,
   }
 }
 scene start

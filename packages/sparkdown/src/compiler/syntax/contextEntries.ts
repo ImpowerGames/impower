@@ -266,6 +266,41 @@ export interface DefineVariables {
   fields: VariableFields;
 }
 
+export class ContextVariable {
+  constructor(readonly name: string) {}
+}
+
+export function resolveContextVariables(value: unknown, lookup: VariableLookup, unread: Record<string, unknown> = {}): unknown {
+  if (value instanceof ContextVariable) return lookup(value.name) ?? undefined;
+  if (Array.isArray(value)) {
+    const items = value.map((item) => resolveContextVariables(item, lookup));
+    return items.includes(undefined) ? undefined : items;
+  }
+  if (!value || typeof value !== "object") return value;
+  const fields: Record<string, unknown> = {};
+  for (const [key, field] of Object.entries(value)) {
+    const unreadWithin: Record<string, unknown> = {};
+    const resolved = resolveContextVariables(field, lookup, unreadWithin);
+    if (resolved !== undefined) setStructField(fields, key, resolved);
+    if (resolved === undefined) setStructField(unread, key, true);
+    else if (Object.keys(unreadWithin).length > 0) setStructField(unread, key, unreadWithin);
+  }
+  return fields;
+}
+
+const holdingVariables = new WeakMap<object, boolean>();
+
+export function holdsContextVariable(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  if (value instanceof ContextVariable) return true;
+  let holds = holdingVariables.get(value);
+  if (holds === undefined) {
+    holds = Object.values(value).some(holdsContextVariable);
+    holdingVariables.set(value, holds);
+  }
+  return holds;
+}
+
 export function resolveVariableFields(fields: VariableFields, lookup: VariableLookup): Record<string, unknown> | null {
   let resolved: Record<string, unknown> | null = null;
   for (const [key, field] of Object.entries(fields)) {

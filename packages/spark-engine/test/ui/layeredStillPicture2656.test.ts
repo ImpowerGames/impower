@@ -120,7 +120,7 @@ describe("an image write of a layered picture made of image files (#2656)", () =
   });
 
   test("marks a file as a layer file when one picture shows it alone and another as one of its layers", async () => {
-    const kit = ["define layeredimage.kit {", "  assets = {", '    ["base"] = sky,', '    ["top"] = prop,', "  }", "}"];
+    const kit = ["define layeredimage.kit {", "  assets = {", '    ["base"] = image.sky,', '    ["top"] = image.prop,', "  }", "}"];
     const source = [...kit, "", "scene start", "  HERO:", "    Line one.", "end", ""].join("\n");
     const harness = createHarness(source, 0, { assets: [...FILES, file("prop.png")] });
     await harness.ready;
@@ -132,7 +132,7 @@ describe("an image write of a layered picture made of image files (#2656)", () =
   });
 
   test("marks a hand-written layeredimage of image files", async () => {
-    const prelude = `define layeredimage.kit {\n  assets = {\n    ["base"] = sky,\n    ["top"] = office,\n  }\n}\n`;
+    const prelude = `define layeredimage.kit {\n  assets = {\n    ["base"] = image.sky,\n    ["top"] = image.office,\n  }\n}\n`;
     const [content] = await written("backdrop kit", prelude);
     expect(content.pictures?.[0]).toMatchObject({ layer: 0, span: content.background.split(", ").length });
     expect(content.pictures[0].files[0]).toEqual({ src: "/src/sky.png", name: "sky.png" });

@@ -425,8 +425,8 @@ describe("the language server's morph bakes while a project loads and changes (I
     ];
     const layered = (name: string) => `define layeredimage.${name} {
   assets = {
-    ["base"] = kit,
-    ["lids.on"] = overlay,
+    ["base"] = image.kit,
+    ["lids.on"] = image.overlay,
   }
 }`;
     const before = compileProgram(
