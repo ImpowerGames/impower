@@ -80,6 +80,19 @@ define style.inventory {
 }
 ```
 
+The box is held to all four edges of the stage. To put it in a corner or against one edge, give it a size and let go of the opposite edges with `"auto"`:
+
+```sparkdown
+define style.inventory {
+  top = "auto"
+  left = "auto"
+  bottom = 0
+  right = 0 -- the bottom right corner
+  width = "50%"
+  height = "30%"
+}
+```
+
 #### The hover and pressed tint
 
 A built-in button, link, choice, reply or menu label shows that it is hovered, pressed or focused with a **tint**: a faint layer of the element's own text colour, drawn over its whole face, border and corners included. The tint is lighter or darker than whatever is under it, so it shows on any background colour or picture you set and never replaces it. A busy element shows its spinner instead of the tint. Text fields, dropdowns and sliders show a thin outline.
@@ -88,11 +101,24 @@ The tint is the element's `@before`. Change its strength or colour, or take it a
 
 ```sparkdown
 override style.button {
-  (@hovered @before) { opacity = 0.3 }
+  (@hovered) {
+    (@before) { opacity = 0.3 }
+  }
 }
 
 override style.choice {
   (@before) { background_color = "transparent" } -- no tint
+}
+```
+
+A mark of your own, such as a star beside a button's label, goes in `@after`, which is free unless the element has a tooltip. In `@before` it takes the tint's place over the whole element and stays invisible until the element is hovered:
+
+```sparkdown
+override style.button {
+  (@after) {
+    content = "★"
+    margin_left = "6px"
+  }
 }
 ```
 

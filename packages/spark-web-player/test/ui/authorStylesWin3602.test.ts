@@ -220,6 +220,63 @@ end
       });
     }
   }, 120_000);
+
+  test("takes the strength and the colour an author writes", async () => {
+    const own = `override style.button {
+  (@hovered) {
+    (@before) {
+      opacity = 0.3
+    }
+  }
+}
+override style.link {
+  (@before) {
+    background_color = "transparent"
+  }
+}
+layout main {
+  button.plain "Plain"
+  link.bare "Back"
+}
+scene start
+  Hello.
+end
+`;
+    await showing(own, DESKTOP, async (page) => {
+      expect(opacityOf(await look(page, ".plain"))).toBe(TINT_OFF);
+      await page.hover("#game-ui .plain");
+      expect(opacityOf(await look(page, ".plain"))).toBe("0.3");
+      await page.hover("#game-ui .bare");
+      expect((await look(page, ".bare")).tint).toBe(`rgba(0, 0, 0, 0) ${TINT_ON}`);
+    });
+  }, 120_000);
+
+  test("lets an author's mark show after the label, and hides one written in its own place", async () => {
+    const marks = `override style.button {
+  (@after) {
+    content = "★"
+  }
+}
+override style.link {
+  (@before) {
+    content = "★"
+  }
+}
+layout main {
+  link.marked "Back"
+  button.plain "Plain"
+}
+scene start
+  Hello.
+end
+`;
+    await showing(marks, DESKTOP, async (page) => {
+      const button = await look(page, ".plain");
+      expect([button.after, button.afterShown]).toEqual(['"★"', "1"]);
+      const link = await look(page, ".marked");
+      expect([link.before, opacityOf(link)]).toEqual(['"★"', TINT_OFF]);
+    });
+  }, 120_000);
 });
 
 describe("a tooltip", () => {
@@ -354,6 +411,25 @@ end
         const seen = await look(page, selector);
         expect([seen.position, seen.display], selector).toEqual(["relative", "grid"]);
       }
+    });
+  }, 120_000);
+
+  test("goes to a corner when an author lets go of the opposite edges", async () => {
+    const corner = `define style.main {
+  top = "auto"
+  left = "auto"
+  bottom = 0
+  right = 0
+  width = "50%"
+  height = "30%"
+}
+`;
+    await showing(corner + ROOTS + STORY, DESKTOP, async (page) => {
+      const box = await page.evaluate(() => {
+        const { left, top, right, bottom } = document.querySelector("#game-ui .main")!.getBoundingClientRect();
+        return [left, top, right, bottom].map(Math.round);
+      });
+      expect(box).toEqual([500, 490, 1000, 700]);
     });
   }, 120_000);
 
