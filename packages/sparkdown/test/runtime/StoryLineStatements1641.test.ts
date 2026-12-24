@@ -91,6 +91,12 @@ describe("a line of story that looks like code is shown whole (I-1641)", () => {
     expect(runToEnd(story)).toBe(";) A wink.\n0\n");
   });
 
+  test("text after a block's `end` keeps its `;` and its parentheses", (context) => {
+    const { story, errorMessages } = makeRuntimeStoryFromSource(inScene("if n == 0 then", "  m = 1", "end Alice (quietly) left; Bob stayed.", "{m}"), context);
+    expect(errorMessages).toEqual([]);
+    expect(runToEnd(story)).toBe("Alice (quietly) left; Bob stayed.\n1\n");
+  });
+
   test("text after a block's opener keeps its `;`", (context) => {
     const { story, errorMessages } = makeRuntimeStoryFromSource(inScene("if n == 0 then ;) He smiles; he waves.", "end", "cycle", "| ;) A wink.", "end", "{n}"), context);
     expect(errorMessages).toEqual([]);

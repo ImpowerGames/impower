@@ -23,4 +23,4 @@ scene start
   | a = 1; get()
   | a = 2 get()
   end
-end; store z = 6
+end

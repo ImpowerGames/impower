@@ -1,4 +1,4 @@
-text.source.sparkdown [0..728]
+text.source.sparkdown [0..715]
  ├─ storage.modifier.scope.luau [0..5]: "store"
  ├─ punctuation.whitespace.optional.sd [5..6]: " "
  ├─ meta.embedded.line.luau [6..11]
@@ -576,14 +576,4 @@ text.source.sparkdown [0..728]
  ├─ keyword.control.end.luau [707..710]: "end"
  ├─ Newline [710..711]: "\n"
  ├─ keyword.control.end.luau [711..714]: "end"
- ├─ keyword.operator.semicolon.luau [714..715]: ";"
- ├─ punctuation.whitespace.optional.sd [715..716]: " "
- ├─ storage.modifier.scope.luau [716..721]: "store"
- ├─ punctuation.whitespace.optional.sd [721..722]: " "
- ├─ meta.embedded.line.luau [722..727]
- │   ├─ variable.other.readwrite.luau [722..723]: "z"
- │   ├─ punctuation.whitespace.optional.sd [723..724]: " "
- │   ├─ keyword.operator.assignment.luau [724..725]: "="
- │   ├─ punctuation.whitespace.optional.sd [725..726]: " "
- │   └─ constant.numeric.decimal.luau [726..727]: "6"
- └─ Newline [727..728]: "\n"
+ └─ Newline [714..715]: "\n"

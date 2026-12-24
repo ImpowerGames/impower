@@ -16,9 +16,6 @@ scene start
   [[pic]]; b = 2
   if b then ;) He smiles; he waves.
   end
-  if b then
-    b = 1
-  end Alice (quietly) left; Bob stayed.
   cycle
   | ;) A wink.
   | Mia; hello there.
