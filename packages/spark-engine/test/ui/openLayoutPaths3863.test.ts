@@ -275,6 +275,7 @@ end
 
   const inOldShape = (data: string): string => {
     const list: OpenLayout[] = JSON.parse(data).modules.ui.layout;
+    expect(list.filter(({ path }) => !path)).toEqual([]);
     return byName(
       data,
       list.map(({ path, auto }) => ({
@@ -371,6 +372,7 @@ end
     const { h: played } = await start(source);
     await playToMenu(played);
     const { h, logged } = await start(source, byName(played.game.saveHere()!.data, [{ name: "hud" }]));
+    expect(stored(h)).toEqual([CHOICES]);
     expect(h.game.module.ui.state.screensClosed).toBeUndefined();
     await pickFirst(h);
     expect(drawnElements(h)("dialogue")).toEqual(["Stayed."]);
