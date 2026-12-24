@@ -7,8 +7,8 @@ import type {
   ProgramLocator,
 } from "@impower/sparkdown/src/compiler/types";
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import type { ImageInstruction } from "../../../core/types/Instruction";
 import type { Instructions } from "../../../core/types/Instructions";
+import { picturesInOrder } from "../../../core/utils/picturesInOrder";
 import { showsText, type LineBeat } from "./loadingBeats";
 
 export function beatIndexIn(
@@ -44,20 +44,11 @@ export function beatIndexIn(
   return index;
 }
 
-const inOrder = ({ image = {}, imageOrder = [] }: Instructions): [string, ImageInstruction][] => {
-  const waiting = new Map(Object.entries(image).map(([target, events]) => [target, [...events]]));
-  const ordered = imageOrder.flatMap((target): [string, ImageInstruction][] => {
-    const event = waiting.get(target)?.shift();
-    return event ? [[target, event]] : [];
-  });
-  return [...ordered, ...[...waiting].flatMap(([target, events]) => events.map((event): [string, ImageInstruction] => [target, event]))];
-};
-
 const namesIn = (assets: readonly string[] | undefined): string[] =>
   (assets ?? []).flatMap((name) => name.split("+")).filter((name) => name && name !== "none");
 
 export function beatOf(instructions: Instructions): LineBeat {
-  const pictures = inOrder(instructions);
+  const pictures = picturesInOrder(instructions);
   const image = [
     ...pictures.flatMap(([, { control, assets }]) => (control === "hide" ? [] : namesIn(assets))),
     ...(instructions.cutscene ?? []).map(({ name }) => name),

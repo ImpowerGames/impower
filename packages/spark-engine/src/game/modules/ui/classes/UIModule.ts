@@ -117,6 +117,7 @@ WithInstruction,
 } from "../../../core/types/Instruction";
 import { endingStatusText } from "../../../core/utils/endingStatusText";
 import { getAllProperties } from "../../../core/utils/getAllProperties";
+import { picturesInOrder } from "../../../core/utils/picturesInOrder";
 import { presenceLooks, type PresenceLooks, type PresenceScope } from "../../../core/utils/presenceStyleBlocks";
 import { BEAT_LEAD_MS } from "../../../core/utils/sharedClock";
 import type { Animation } from "../types/Animation";
@@ -11902,7 +11903,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           sequences.set(entry, [...sequence, written]);
         };
-        for (const [target, event] of this.imageEvents(instructions)) {
+        for (const [target, event] of picturesInOrder(instructions)) {
           if (!holds(target)) {
             const named = this.namesCharacter(target);
             const entry = named ? cast.entries.find((e) => e.speaker === target) : undefined;
@@ -12043,26 +12044,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             delete entry.variant;
           }
         }
-      }
-
-      protected imageEvents(instructions: Instructions): [string, ImageInstruction][] {
-        const image = instructions.image ?? {};
-        const next = new Map<string, number>();
-        const ordered: [string, ImageInstruction][] = [];
-        for (const target of instructions.imageOrder ?? []) {
-          const index = next.get(target) ?? 0;
-          const event = image[target]?.[index];
-          if (event) {
-            ordered.push([target, event]);
-            next.set(target, index + 1);
-          }
-        }
-        for (const [target, events] of Object.entries(image)) {
-          for (const event of events.slice(next.get(target) ?? 0)) {
-            ordered.push([target, event]);
-          }
-        }
-        return ordered;
       }
 
       protected writeCharacter(
