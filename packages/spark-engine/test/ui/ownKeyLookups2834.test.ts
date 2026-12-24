@@ -210,3 +210,111 @@ end
     expect(shownIn(name)).toContainEqual(["mia", undefined]);
   });
 });
+
+describe.each(NAMES)("a style's picture on an element named %s (I-4138)", (name) => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>';
+  const assets = ["resting", "raised", "scripted", "forest"].map((picture) => ({
+    uri: `inmemory:///${picture}.svg`,
+    type: "image",
+    name: picture,
+    ext: "svg",
+    data: svg,
+  })) as any[];
+
+  const story = (condition: string, scene: string) => `define character.HERO {
+  name = "HERO"
+}
+
+layout main {
+  backdrop { image }
+  ${name} #clear { image }
+}
+
+define style.backdrop {
+  image = "forest"
+}
+
+define style.${name} {
+  image = "resting"
+  (${condition}) { image = "raised" }
+}
+
+scene start
+${scene}
+end
+`;
+
+  const open = async (source: string) => {
+    const h = createHarness(source, 0, { reactive: true, autoOpenAll: false, assets });
+    await h.ready;
+    await flushMicrotasks(25);
+    h.jumpToFlow("start");
+    return h;
+  };
+
+  const next = async (h: UIHarness) => {
+    await h.display(h.nextBeat()!, true);
+    await flushMicrotasks(25);
+  };
+
+  const idOf = (h: UIHarness, target: string): string =>
+    wire(h.messages).findLast((m: any) => m?.method === "ui/create" && m.params.name === target).params.element;
+
+  const report = async (h: UIHarness, element: string, image: string) => {
+    h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element, image } } as any);
+    await flushMicrotasks(25);
+  };
+
+  const drawnOn = (h: UIHarness, element: string): string | undefined =>
+    wire(h.messages)
+      .filter((m: any) => m?.method === "ui/write-image" && (m.params.elements ?? [element]).includes(element) && m.params.target === name)
+      .map((m: any) => m.params.instructions.findLast((each: any) => each.content?.imageNames)?.content.imageNames ?? "")
+      .at(-1);
+
+  const saved = (h: UIHarness): any => JSON.parse(h.game.save()).modules.ui;
+
+  test.each(["@showing(backdrop)", "@variant(happy)", "@speaker(HERO)"])(
+    "is drawn under %s while only another element holds a script picture",
+    async (condition) => {
+      const h = await open(story(condition, "  [[show backdrop scripted]] The wind blows."));
+      await next(h);
+      const element = idOf(h, name);
+      await report(h, element, "raised");
+      expect(drawnOn(h, element)).toBe("raised");
+    },
+  );
+
+  test("adds no record for an element no script picture was written to when the page connects again", async () => {
+    const h = await open(story("@speaker(HERO)", "  [[show backdrop scripted]] The wind blows."));
+    await next(h);
+    expect(Object.keys(saved(h).styleImage)).toEqual([idOf(h, "backdrop")]);
+    await h.reconnect();
+    await flushMicrotasks(30);
+    expect(Object.keys(saved(h).styleImage)).toEqual([idOf(h, "backdrop")]);
+  });
+
+  test("waits behind a script picture, which the saved state keeps under that name", async () => {
+    const h = await open(story("@speaker(HERO)", `  [[show ${name} scripted]] The wind blows.`));
+    const element = idOf(h, name);
+    await report(h, element, "resting");
+    await next(h);
+    await report(h, element, "resting");
+    expect(drawnOn(h, element)).toBe("scripted");
+    expect(Object.entries(saved(h).styleImageNames)).toEqual([[name, { holds: { "*": [] } }]]);
+  });
+
+  test("is drawn when the page connects again after its script picture was cleared", async () => {
+    const h = await open(
+      story("@speaker(HERO)", `  [[show backdrop scripted]] [[show ${name} scripted]] The wind blows.`),
+    );
+    await report(h, idOf(h, name), "resting");
+    await next(h);
+    expect(drawnOn(h, idOf(h, name))).toBe("scripted");
+    h.reset();
+    await h.reconnect();
+    await flushMicrotasks(30);
+    const element = idOf(h, name);
+    await report(h, element, "resting");
+    expect(drawnOn(h, element)).toBe("resting");
+  });
+});
