@@ -75,6 +75,25 @@ function ownedPastNodeEnd(
   return start > scan.from && start >= scan.nodeEnd;
 }
 
+export function luauStatementErrorsWithin(
+  node: SyntaxNode,
+  limit: number,
+  read: (from: number, to: number) => string,
+  document?: () => string,
+  cache = new LuauDocumentCache(),
+): { errors: LuauStatementError[]; to: number; holdsStatement: boolean } {
+  const documentText = resolveDocumentText(node, read, document);
+  const own = readLuauStatementCandidate(node, documentText, node.from, limit, {}, cache);
+  const after = nextLuauToken(limit, documentText, documentText.length, cache);
+  const errors = own.errors.map((error) => {
+    const found = locate(error, documentText, cache);
+    if (!after || !GOT_EOF.test(found.message)) return found;
+    const message = found.message.replace(GOT_EOF, () => `got '${after.text}'`);
+    return { message, from: after.from, to: after.from + after.text.length };
+  });
+  return { errors, to: limit, holdsStatement: own.root.body.length > 0 };
+}
+
 export function luauStatementErrors(
   node: SyntaxNode,
   from: number,
@@ -83,23 +102,9 @@ export function luauStatementErrors(
   document: (() => string) | undefined = undefined,
   cache?: LuauDocumentCache,
   options: ReadOptions = {},
-  limit?: number,
 ): { errors: LuauStatementError[]; to: number; holdsStatement: boolean } {
   const docCache = cache ?? new LuauDocumentCache();
   const documentText = resolveDocumentText(node, read, document);
-  if (limit !== undefined) {
-    const own = readLuauStatementCandidate(node, documentText, from, limit, options, docCache);
-    const holdsStatement = own.root.body.length > 0;
-    if (own.errors.length === 0) return { errors: [], to: limit, holdsStatement };
-    const after = nextLuauToken(limit, documentText, documentText.length, docCache);
-    const errors = own.errors.map((error) => {
-      const found = locate(error, documentText, docCache);
-      if (!after || !GOT_EOF.test(found.message)) return found;
-      const message = found.message.replace(GOT_EOF, () => `got '${after.text}'`);
-      return { message, from: after.from, to: after.from + after.text.length };
-    });
-    return { errors, to: limit, holdsStatement };
-  }
   let lineEnd = endOfLine(Math.max(from, nodeEnd - 1), read);
   const bodyClose = defineBodyCloseFrom(node);
   for (;;) {

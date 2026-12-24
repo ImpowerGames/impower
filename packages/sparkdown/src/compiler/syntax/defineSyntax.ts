@@ -243,7 +243,7 @@ const BLOCK_STATEMENTS = nodeNameSet([
   "LuauReassignment", "LuauIfBlock", "LuauDoBlock", "LuauWhileLoop", "LuauForLoop", "LuauRepeatLoop", "LuauUntilCondition",
   "LuauReturnStatement", "LuauBreakStatement", "LuauContinueStatement", "LuauGotoStatement", "LuauLabel",
   "LuauVariableDefinition", "LuauDataTypeDeclaration", "LuauFunctionTypeDeclaration",
-  "LuauDefine", "LuauView", "LuauScreen", "LuauComponent",
+  "LuauDefine", "LuauLayout", "LuauScreen", "LuauComponent",
 ]);
 
 const ATTRIBUTES = nodeNameSet(["LuauAttribute", "LuauAttributeList"]);

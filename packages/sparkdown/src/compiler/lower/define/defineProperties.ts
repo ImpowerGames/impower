@@ -34,7 +34,7 @@ import {
 import { containerValueNodes, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { checkerReadsOnTo } from "../../typecheck/bridge/LuauUnitNodes";
-import { luauStatementErrors, type LuauStatementError } from "../../typecheck/bridge/luauStatementError";
+import { luauStatementErrors, luauStatementErrorsWithin, type LuauStatementError } from "../../typecheck/bridge/luauStatementError";
 import { nextLuauToken } from "../../typecheck/bridge/readLuauAst";
 import { IGNORED_STATEMENT_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
@@ -95,6 +95,12 @@ export function reportStoryTextDirectives(node: SyntaxNode, ctx: LowerContext): 
   }
 }
 
+function definitionStatementErrors(start: SyntaxNode, last: SyntaxNode, ctx: LowerContext, limit = blockStatementLimit(last)) {
+  const read = (from: number, to: number) => ctx.read(from, to);
+  if (limit !== undefined) return luauStatementErrorsWithin(start, limit, read, ctx.documentText, ctx.luauCache);
+  return luauStatementErrors(start, start.from, read, last.to, ctx.documentText, ctx.luauCache);
+}
+
 export function reportDefineStatement(
   start: SyntaxNode,
   ctx: LowerContext,
@@ -107,7 +113,7 @@ export function reportDefineStatement(
   const lineOf = (pos: number) => ctx.lineNumber(pos);
   let errors: LuauStatementError[];
   for (;;) {
-    const reading = luauStatementErrors(start, start.from, read, last.to, ctx.documentText, ctx.luauCache, {}, blockStatementLimit(last));
+    const reading = definitionStatementErrors(start, last, ctx);
     const through = defineStatementThrough(last, reading.to, read, lineOf);
     if (through === last) {
       errors = reading.errors;
@@ -149,10 +155,7 @@ export function reportUnreadLine(
   const limit = blockStatementLimit(defineStatementLast(child));
   const line = lineTextSpan(child.from, limit ?? contentTo, ctx);
   if (!line) return child;
-  const read = (from: number, to: number) => ctx.read(from, to);
-  const { errors, to, holdsStatement } = luauStatementErrors(
-    child, child.from, read, child.to, ctx.documentText, ctx.luauCache, {}, limit,
-  );
+  const { errors, to, holdsStatement } = definitionStatementErrors(child, child, ctx, limit);
   if (errors.length === 0 || endsBodyWithoutValue(child)) {
     const last = skipSiblingThrough(child, to);
     if (holdsStatement && structureErrors.length === 0) reportIgnoredStatement(child, last, ctx);
