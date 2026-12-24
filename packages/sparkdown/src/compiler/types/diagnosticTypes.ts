@@ -91,6 +91,7 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "style-images",
   "morph-channel",
   "references",
+  "amend-targets",
   "define-kinds",
   "definition-properties",
   "picture-defines",
@@ -104,7 +105,9 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "morphs",
   "write-targets",
   "showing-names",
+  "storyTags",
   "style-image-values",
+  "typewriter-effects",
   "at-rule-lists",
   "clear-targets",
   "open-paths",
@@ -120,6 +123,7 @@ const PROJECT_ORIGINS_FROM_TYPES = [
   "synth-fields",
   "unsupported-construct",
   "declaration-warnings",
+  "declaration-errors",
   "compile-throw",
 ] as const;
 
@@ -314,4 +318,5 @@ export interface DeferredStoryDiagnostic {
     readonly endLine: number;
     readonly matchMessage?: string;
   };
+  readonly suppressIfErrorMeets?: boolean;
 }

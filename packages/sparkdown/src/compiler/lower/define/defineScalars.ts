@@ -262,6 +262,16 @@ export function withStructRefs(
   expr: Expression | null,
   variables: ReadonlySet<string> = new Set(),
 ): Expression | null {
+  const copy = copyWithStructRefs(expr, variables);
+  const valueRange = expr?.valueRange ?? expr?.ownDebugMetadata;
+  if (copy && valueRange) copy.valueRange = valueRange;
+  return copy;
+}
+
+function copyWithStructRefs(
+  expr: Expression | null,
+  variables: ReadonlySet<string>,
+): Expression | null {
   if (expr instanceof NumberExpression) {
     return new NumberExpression(expr.value, expr.subtype);
   }

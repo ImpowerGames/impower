@@ -223,8 +223,12 @@ sparkdown [0..249]
  │   │       │   │   │   │   │   │   └─ LuauCommaSeparator_c3 90
  │   │       │   │   │   │   │   │       └─ LuauCommaSeparator_c3 90
  │   │       │   │   │   │   │   │           └─ OptionalWhitespace 90
- │   │       │   │   │   │   │   ├─ Newline [90..91]: "\n"
- │   │       │   │   │   │   │   ├─ RequiredWhitespace [91..95]: "    "
+ │   │       │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace [90..95]
+ │   │       │   │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace_begin 90
+ │   │       │   │   │   │   │   │   ├─ LuauLoopHeaderLineBreakWhitespace_content [90..95]
+ │   │       │   │   │   │   │   │   │   ├─ Newline [90..91]: "\n"
+ │   │       │   │   │   │   │   │   │   └─ ExtraWhitespace [91..95]: "    "
+ │   │       │   │   │   │   │   │   └─ LuauLoopHeaderLineBreakWhitespace_end 95
  │   │       │   │   │   │   │   ├─ LuauAccessPath [95..96]
  │   │       │   │   │   │   │   │   ├─ LuauAccessPath_begin 95
  │   │       │   │   │   │   │   │   ├─ LuauAccessPath_content [95..96]
@@ -325,6 +329,8 @@ sparkdown [0..249]
  │   │       │   │   │           └─ LuauDoBlock_end_c2 [125..128]
  │   │       │   │   │               └─ LuauEndKeyword [125..128]: "end"
  │   │       │   │   └─ LuauForLoop_end 128
+ │   │       │   │       ├─ LuauForLoop_end_c1 128
+ │   │       │   │       └─ LuauForLoop_end_c2 128
  │   │       │   ├─ Newline [128..129]: "\n"
  │   │       │   ├─ LuauReturnStatement [129..140]
  │   │       │   │   ├─ LuauReturnStatement_begin [129..138]

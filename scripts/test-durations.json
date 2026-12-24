@@ -1064,7 +1064,7 @@
     "test/compiler/luauBodyEveryError1368.test.ts": 7.6,
     "test/compiler/luauCastTypeTarget877.test.ts": 9.8,
     "test/compiler/luauCommentTrivia1321.test.ts": 4.6,
-    "test/compiler/luauCorpusGate.test.ts": 100.4,
+    "test/compiler/luauCorpusGate.test.ts": 191.4,
     "test/compiler/luauErrorsAfterUnreadText.test.ts": 3.9,
     "test/compiler/luauEveryError1322.test.ts": 13.6,
     "test/compiler/luauFileGrammar2026.test.ts": 10.9,

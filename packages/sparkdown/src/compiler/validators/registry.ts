@@ -15,6 +15,7 @@ import { CALLABLE, CLOSE_MATCH, RESOLVED_SELECTOR } from "./tables/lookups";
 import { IMAGE_OWNER, PICTURED_CHARACTER, PICTURE_OWNERS } from "./tables/pictureOwners";
 import { BUILTIN_GLOBAL_NAMES } from "./script/builtinGlobalNames";
 import { CONFIG_UI_SCALING } from "./script/configUiScaling";
+import { FRONT_MATTER_LINES } from "./script/frontMatterLines";
 import { FRONT_MATTER_TYPECHECK_MODE } from "./script/frontMatterTypecheckMode";
 import { MISPLACED_DECLARATIONS } from "./script/misplacedDeclarations";
 import { OPEN_BLOCKS } from "./script/openBlocks";
@@ -52,7 +53,7 @@ import { SELECTOR_SYNTAX } from "./syntax/selectorSyntax";
 import { SHOWING_POSITION } from "./syntax/showingPosition";
 import { SPARKLE_PROP_SYNTAX, SPARKLE_TREE_SYNTAX } from "./syntax/sparkleSyntax";
 import { STORE_SYNTAX } from "./syntax/storeSyntax";
-import { HEADER_TRAILING_TEXT, STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT } from "./syntax/storyTextSyntax";
+import { HEADER_TRAILING_TEXT, STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT, UNCLOSED_FRONT_MATTER } from "./syntax/storyTextSyntax";
 import { STRAY_CLAUSES } from "./syntax/strayClauses";
 import { UNNAMED_CLEAR } from "./syntax/unnamedClear";
 import { USING_LINE_FORM } from "./syntax/usingLineForm";
@@ -82,6 +83,7 @@ export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   STRAY_CLAUSES,
   UNCLOSED_BLOCK_COMMENT,
   UNCLOSED_DIRECTIVE,
+  UNCLOSED_FRONT_MATTER,
   UNNAMED_CLEAR,
   USING_LINE_FORM,
 ];
@@ -89,6 +91,7 @@ export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
 export const SCRIPT_RULES: readonly ScriptRule[] = [
   BUILTIN_GLOBAL_NAMES,
   CONFIG_UI_SCALING,
+  FRONT_MATTER_LINES,
   FRONT_MATTER_TYPECHECK_MODE,
   MISPLACED_DECLARATIONS,
   OPEN_BLOCKS,

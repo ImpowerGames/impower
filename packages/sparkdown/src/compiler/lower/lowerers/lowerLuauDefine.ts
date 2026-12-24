@@ -30,6 +30,7 @@ import {
 import { findOwnDeclarationName, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
 import { bodyFieldWithoutAssignment } from "../../syntax/unassignedFields";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
+import type { SourceMetadata } from "../../types/Error";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { ErrorType } from "../../types/Error";
 import type { LowerContext } from "../context";
@@ -60,6 +61,7 @@ import {
   withoutReadsOf,
 } from "../define/defineScalars";
 import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
+import { placingValues } from "../expression/lowerExpression";
 import { rangeOf } from "../luau/luauAst";
 import { recordCaptureRead } from "../expression/bindings";
 import { varargsIn } from "../luau/startupVarargs";
@@ -125,8 +127,11 @@ function readDefineProperty(
   structureErrors: InkDiagnostic[],
 ): { property: DefineProperty | null; end: number | null } {
   const valuesOf = propertyValuesOf(child, ctx);
-  const readEnd = reports ? reportDefineProperty(child, ctx, structureErrors, valuesOf) : null;
-  const property = hasName ? readPropertyDefinition(child, ctx, readEnd !== null, valuesOf, structureErrors) : null;
+  const errors: SourceMetadata[] = [];
+  const readEnd = reports ? reportDefineProperty(child, ctx, structureErrors, valuesOf, errors) : null;
+  const property = hasName
+    ? readPropertyDefinition(child, ctx, readEnd !== null, valuesOf, structureErrors, errors)
+    : null;
   if (!property) return { property, end: readEnd };
   return { property, end: property.value ? rangeOf(property.value.expr.location, ctx).to : child.to };
 }
@@ -333,12 +338,8 @@ export function lowerLuauDefine(
   const header = defineHeader(nodeRef.node);
   const nameNode = header ? getDescendent("LuauDefineName", header) : null;
   const body = defineBody(nodeRef.node);
-  const { properties, methodNodes } = collectDefineMembers(
-    nodeRef.node,
-    body,
-    nameNode !== null,
-    ctx,
-    structureErrors,
+  const { properties, methodNodes } = placingValues(ctx, true, () =>
+    collectDefineMembers(nodeRef.node, body, nameNode !== null, ctx, structureErrors),
   );
   if (!nameNode) return {};
   validateWholeKindDefine(nodeRef.node, nameNode, [...properties, ...methodNodes], ctx);
@@ -374,7 +375,7 @@ export function lowerLuauDefine(
     ctx,
   );
   const defineExpr = new FunctionCall(new Identifier("__def"), [
-    new ObjectExpression(entries),
+    ObjectExpression.ofProperties(entries),
     new StringExpression([new Text(nameIdentifier.name ?? "")]),
     new StringExpression([new Text(kindIdentifier?.name ?? "")]),
     new StringExpression([new Text(parentIdentifier?.name ?? "")]),
