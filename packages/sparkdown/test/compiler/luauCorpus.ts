@@ -45,12 +45,6 @@ const UNREAD_CHARACTER_REASON = "a character Luau has no token for, after a retu
 
 export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
   {
-    input: "typecheck/TypeInfer.refinements.test.cpp/refinements_table_intersection_limits",
-    check: "extent",
-    issue: 3944,
-    reason: "a `for` loop with no `do` leaves its `end` to the enclosing function, which closes one `end` early",
-  },
-  {
     input: "typecheck/TypeInfer.generics.test.cpp/follow_bound_type_packs_in_generic_type_visitor",
     check: "incomplete",
     issue: 3945,
