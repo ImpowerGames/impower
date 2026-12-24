@@ -35,6 +35,10 @@ export class DivertTarget extends Expression {
     this.isFunctionValue = isFunctionValue;
   }
 
+  override get canFail(): boolean {
+    return false;
+  }
+
   override get typeName(): string {
     return "DivertTarget";
   }
