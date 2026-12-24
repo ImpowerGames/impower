@@ -1,0 +1,65 @@
+import { describe, expect, test } from "vitest";
+import type { SparkProgram, StyleOrigins } from "../../src/compiler/types/programTypes";
+import { errorsOf, MAIN_URI, programCompiler } from "../program/programHarness";
+
+const scene = (line: string) => `
+scene start
+  ${line}
+  fin
+end
+`;
+
+const compile = (main: string, other?: string): SparkProgram =>
+  programCompiler(
+    { [MAIN_URI]: main + scene("Hello."), ...(other === undefined ? {} : { "inmemory:///other.sd": other }) },
+    { seedBuiltinsIntoStory: true },
+  ).compile().program;
+
+function originsOf(program: SparkProgram): StyleOrigins {
+  expect(errorsOf(program)).toEqual([]);
+  return program.styleOrigins!;
+}
+
+const fields = ({ $type: _type, $name: _name, ...rest }: Record<string, any>) => rest;
+
+const plain = originsOf(compile("")).builtin;
+
+describe("the built-in and authored styles of a program (#3602)", () => {
+  test("a script with no styles has only built-in ones, the same as its merged styles", () => {
+    const program = compile("");
+    const { builtin, authored } = originsOf(program);
+    expect(authored).toEqual({});
+    expect(builtin).toEqual(program.styles);
+  });
+
+  test.each(["define", "override"])("`%s` leaves the built-in style whole and keeps the author's fields apart", (keyword) => {
+    const { builtin, authored } = originsOf(compile(`${keyword} style.button {\n  background_color = "red"\n  (@hovered) {\n    opacity = 1\n  }\n}\n`));
+    expect(Object.keys(authored)).toEqual(["button"]);
+    expect(fields(authored["button"])).toEqual({ background_color: "red", "@hovered": { opacity: "1" } });
+    expect(builtin).toEqual(plain);
+  });
+
+  test("`replace` leaves the name out of the built-in styles and every other name in", () => {
+    const { builtin, authored } = originsOf(compile(`replace style.button {\n  background_color = "red"\n}\n`));
+    const { button: _button, ...others } = plain;
+    expect(builtin).toEqual(others);
+    expect(fields(authored["button"])).toEqual({ background_color: "red" });
+  });
+
+  test("a value an author empties is gone from the built-in style, at any depth", () => {
+    const { builtin } = originsOf(compile(`define style.speakerinfo {\n  gap = ""\n  (@screen_size(sm)) {\n    font_size = ""\n  }\n}\n`));
+    const { gap: _gap, ...rest } = plain["speakerinfo"];
+    expect(builtin["speakerinfo"]).toEqual({ ...rest, "@screen_size(sm)": {} });
+  });
+
+  test("styles from two files and an override of a new style are joined in the order they are merged", () => {
+    const program = compile(
+      `define style.pill {\n  color = "red"\n}\ndefine style.button {\n  color = "red"\n}\noverride style.pill {\n  opacity = 1\n}\n`,
+      `define style.button {\n  opacity = 1\n}\n`,
+    );
+    const { authored } = originsOf(program);
+    expect(Object.keys(authored)).toEqual(Object.keys(program.styles!).filter((name) => ["button", "pill"].includes(name)));
+    expect(fields(authored["pill"])).toEqual({ color: "red", opacity: "1" });
+    expect(authored["button"]).toMatchObject({ color: "red", opacity: "1" });
+  });
+});

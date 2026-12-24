@@ -165,6 +165,7 @@ import { EmptiedPictures } from "../utils/EmptiedPictures";
 import { losesOwnContent, replacedPictures } from "../utils/losesOwnContent";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
+import { layoutRoot, withLayoutRoots } from "../utils/layoutRoots";
 import { layoutTurn, leavingContent } from "../utils/layoutTurn";
 import { openedName, opensInside } from "../utils/openPath";
 import { LiveClears, refillCast, type CastMarks, type PlaceLink } from "../utils/liveClears";
@@ -2511,7 +2512,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         UpdateElementMessage.type.request({ element: element.id, style: { display: "none" }, breakpoints: this.breakpoints }),
       ),
       ...entering.map((element) =>
-        UpdateElementMessage.type.request({ element: element.id, style: { display: "flex" }, breakpoints: this.breakpoints }),
+        UpdateElementMessage.type.request({ element: element.id, style: { display: null }, breakpoints: this.breakpoints }),
       ),
       ShowingMessage.type.notification({ changes: Object.fromEntries(claims), reset: true }),
     ];
@@ -3113,7 +3114,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._awaitingEntry.delete(element);
         this.noteHidden(element, false);
         if (this.attached(element)) {
-          this.updateElement(element, { style: { display: "flex" } });
+          this.updateElement(element, { style: { display: null } });
         }
       }
     };
@@ -3992,7 +3993,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   show(target: string): void {
     for (const targetEl of this.findElements(target)) {
       this.noteHidden(targetEl, false);
-      this.updateElement(targetEl, { style: { display: "flex" } });
+      this.updateElement(targetEl, { style: { display: this._presenceRoots.has(targetEl) ? null : "flex" } });
     }
   }
 
@@ -4192,10 +4193,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       );
       this.constructStyle("animations", { animations: authored });
     }
-    const styles = this.context?.style;
-    if (styles) {
-      this.constructStyle("styles", { styles });
-    }
+    const { builtin, authored } = this._game.styleOrigins;
+    this.constructStyle("builtins", { styles: withLayoutRoots(builtin) });
+    this.constructStyle("styles", { styles: authored, authored: true });
   }
 
   protected constructStyle(
@@ -4235,16 +4235,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const structName = layout["$name"];
     const properties = getAllProperties(layout);
     const parent = this.getOrCreateRootLayoutElement();
-    const uiEl = this.createElement(parent, {
-      type: "div",
-      name: this.catalog.layoutRootName(structName),
-      style: {
-        position: "absolute",
-        inset: "0",
-        display: "flex",
-        flex_direction: "column",
-      },
-    });
+    const uiEl = this.createElement(parent, layoutRoot(this.catalog.layoutRootName(structName), "cover"));
     for (const [k, value] of Object.entries(properties)) {
       const fullPath = k.startsWith(".") ? k.split(".").slice(1) : k.split(".");
       const marksClear = fullPath.at(-1) === "$clear";
@@ -4359,16 +4350,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!screen?.children?.length) {
       return undefined;
     }
-    const element = this.createElement(this.getOrCreateRootLayoutElement(), {
-      type: "div",
-      name: this.catalog.screenRootName(screen),
-      style: {
-        position: "absolute",
-        inset: "0",
-        display: "flex",
-        flex_direction: "column",
-      },
-    });
+    const element = this.createElement(
+      this.getOrCreateRootLayoutElement(),
+      layoutRoot(this.catalog.screenRootName(screen), "cover"),
+    );
     const scope = this.makeScope({}, { base: this.catalog.rootOf(`screen:${screen.name}`) });
     const frame: ScreenFrame = { element, scope, hosts: new WeakSet() };
     scope.slots = new Map([
@@ -4538,20 +4523,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       slot?.parent ?? frame?.element ?? this.getOrCreateRootLayoutElement();
     const uiEl = this.createElement(
       parent,
-      {
-        type: "div",
-        name: this.catalog.layoutRootName(layout.name),
-        style: frame
-          ? slot === frame.fallback
-            ? { display: "flex", flex_direction: "column", flex_grow: "1" }
-            : { display: "flex", flex_direction: "column" }
-          : {
-              position: "absolute",
-              inset: "0",
-              display: "flex",
-              flex_direction: "column",
-            },
-      },
+      layoutRoot(
+        this.catalog.layoutRootName(layout.name),
+        frame ? (slot === frame.fallback ? "fill" : "slot") : "cover",
+      ),
       slot ? this.anchorFor(slot) : null,
     );
     slot?.content.push({ el: uiEl });

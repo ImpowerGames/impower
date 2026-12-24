@@ -120,8 +120,8 @@ let rules: Rule[] = [];
 let overlay: HTMLElement;
 let fontFamily: unknown;
 
-const SCOPE = "spark-web-player #game ";
-const unscoped = (selector: string) => (selector.startsWith(SCOPE) ? selector.slice(SCOPE.length) : selector);
+const SCOPE = /^spark-web-player (?:#game){1,2} /;
+const unscoped = (selector: string) => selector.replace(SCOPE, "");
 const matches = (element: Element, prelude: string) => {
   try {
     return !prelude.startsWith("@") && element.matches(unscoped(prelude));

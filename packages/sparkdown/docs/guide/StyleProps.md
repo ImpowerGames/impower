@@ -55,6 +55,47 @@ layout main {
 }
 ```
 
+### What you set wins
+
+The built-in elements, layouts and screens have styles of their own. What you set in a style of the same name wins over the built-in one in every state: at rest, hovered, pressed, focused and checked, at every screen size, in both colour schemes, and as a variant such as `button.secondary` or a child of `group`.
+
+```sparkdown
+override style.button {
+  background_color = "black" -- black at rest, hovered, pressed and focused
+}
+
+override style.speakerinfo {
+  font_size = "60px" -- 60px on a phone too, where the built-in size is smaller
+}
+```
+
+What you leave out keeps its built-in value. To give a state a look of its own, write that state: `(@hovered) { background_color = "navy" }`.
+
+A layout's or a screen's own box covers the whole stage, or fills its slot when it is in a screen. Its place can be changed the same way, with a style of the layout's name:
+
+```sparkdown
+define style.inventory {
+  position = "absolute"
+  inset = "10% 20%"
+}
+```
+
+#### The hover and pressed tint
+
+A built-in button, link, choice, reply or menu label shows that it is hovered, pressed or focused with a **tint**: a faint layer of the element's own text colour, drawn over its whole face, border and corners included. The tint is lighter or darker than whatever is under it, so it shows on any background colour or picture you set and never replaces it. A busy element shows its spinner instead of the tint. Text fields, dropdowns and sliders show a thin outline.
+
+The tint is the element's `@before`. Change its strength or colour, or take it away, there:
+
+```sparkdown
+override style.button {
+  (@hovered @before) { opacity = 0.3 }
+}
+
+override style.choice {
+  (@before) { background_color = "transparent" } -- no tint
+}
+```
+
 ### Nested selectors, breakpoints & states
 
 Inside a style you can nest rules that target descendants, screen sizes,

@@ -6,7 +6,7 @@ import { fontFileNameOf } from "../../attributes/fontFileName";
 import { imageFileNameOf, imageMemberOf } from "../../attributes/imageFileName";
 import { createRasterImageDefinitions, isRasterLayerFile, rasterLayerOfFile } from "../../attributes/rasterSource";
 import type { File } from "../types/programTypes";
-import type { DefineBinding } from "../types/programTypes";
+import type { DefineBinding, StyleOrigins } from "../types/programTypes";
 import { DiagnosticSeverity, type AssetCollision, type SparkDiagnostic } from "../types/diagnosticTypes";
 import { sameContextEntry } from "../syntax/contextEntries";
 import { getContextEntry } from "../syntax/contextEntries";
@@ -18,6 +18,7 @@ import { setContextEntry } from "../syntax/contextEntries";
 import type { DefinitionAmendment } from "../types/definitionTypes";
 import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget, inheritParent, unreadFields } from "./contextAmendments";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
+import { styleOriginsOf } from "./styleOrigins";
 
 export type Context = { [type: string]: { [name: string]: any } };
 type Diagnostics = { [uri: string]: SparkDiagnostic[] };
@@ -59,6 +60,7 @@ export interface ContextBuild {
   collisions: AssetCollisions;
   revision: string;
   definedEntries: DefinedEntries;
+  styleOrigins?: StyleOrigins;
 }
 
 export type DefinedEntries = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
@@ -98,6 +100,7 @@ interface Memory {
   contributions: readonly Context[];
   amendments: readonly DefinitionAmendment[];
   definedEntries: DefinedEntries;
+  styleOrigins?: StyleOrigins;
   files: readonly File[];
   bindings: string;
   unread: string;
@@ -295,7 +298,20 @@ export class IncrementalContextBuilder {
     const draft = this.seed(run, sources, new Set(amendments.map(({ type }) => type)));
     this.merge(run, draft, contributions);
     const definedEntries: Context = {};
-    const fromFiles = this.amend(run, draft, amendmentsByTarget(draft, amendments), amendedByAll, definedEntries);
+    const targets = amendmentsByTarget(draft, amendments);
+    const fromFiles = this.amend(run, draft, targets, amendedByAll, definedEntries);
+    const merged = ownTable(draft, "style");
+    const styleOrigins =
+      merged &&
+      styleOriginsOf(
+        {
+          builtin: ownTable(sources.seed, "style"),
+          contributed: contributions.map((contribution) => ownTable(contribution, "style")),
+          merged,
+          amendmentsOf: (name) => targets.get(`style/${name}`),
+        },
+        memory?.styleOrigins,
+      );
     const beside = this.assets(run, draft, sources, memory);
     this.implicitImages(run, draft);
     this.amend(run, draft, fromFiles, amendedFile);
@@ -317,6 +333,7 @@ export class IncrementalContextBuilder {
       contributions,
       amendments,
       definedEntries,
+      ...(styleOrigins ? { styleOrigins } : {}),
       files: sources.files,
       bindings,
       unread: JSON.stringify(unread),
@@ -362,6 +379,7 @@ export class IncrementalContextBuilder {
       collisions: next.collisions,
       revision: `${this._token}:${next.revision}:${layer.serial}`,
       definedEntries: next.definedEntries,
+      ...(next.styleOrigins ? { styleOrigins: next.styleOrigins } : {}),
     };
   }
 
