@@ -1,0 +1,43 @@
+override config.ui {
+  scale_with_screen_size = false
+}
+
+define config.assets {
+  predict_distance = 10
+}
+
+define character {
+  name = "Nobody"
+  store trust = 0
+}
+
+define character.mia {
+  trust = 2
+}
+
+layout main {
+  text "The layout main {"
+}
+
+layout dialogue in textbox {
+  dialogue { text }
+}
+
+define style.button as text {
+  opacity = 1
+}
+
+layout hud {
+  text "Mine"
+}
+
+define item.key {
+}
+
+define item.key {
+}
+
+scene start
+  layout main of the house.
+  fin
+end

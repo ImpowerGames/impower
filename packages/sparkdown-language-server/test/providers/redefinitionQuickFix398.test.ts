@@ -38,12 +38,15 @@ const fixes = (text: string, diagnostic: SparkDiagnostic) => {
   }));
 };
 
+const LITERALS: Readonly<Record<string, string>> = { number: "0.25", string: '"changed"', boolean: "true" };
+const EDITOR_ONLY: ReadonlySet<string> = new Set(["$range", "$link"]);
+
 const published = (text: string) => {
   const { context, sparkle } = compile(text);
   const { layouts, screens, components } = sparkle ?? {};
-  const placeless = (value: unknown) =>
-    JSON.parse(JSON.stringify(value ?? null, (key, held) => (/^\$?(range|source|from|to|line|uri|column)$/i.test(key) ? undefined : held)));
-  return placeless({ context, layouts, screens, components });
+  const played = (value: unknown) =>
+    JSON.parse(JSON.stringify(value ?? null, (key, held) => (EDITOR_ONLY.has(key) ? undefined : held)));
+  return played({ context, layouts, screens, components });
 };
 
 const BODY = ' {\n  text "Mine"\n}\n';
@@ -88,6 +91,68 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
     ]);
     expect(problems(after)).toEqual([]);
     if (severity === 2) expect(published(after)).toEqual(published(before));
+  });
+
+  test("keeps the program the same for one definition of every built-in kind that has a plain value to set", () => {
+    const kinds = Object.entries(compile(SCENE).context!).flatMap(([kind, structs]) => {
+      for (const [name, struct] of Object.entries(structs as Record<string, Record<string, unknown>>)) {
+        if (kind === "script" || name.startsWith("$") || !/^\w+$/.test(name)) continue;
+        const [key, held] = Object.entries(struct).find(([field, value]) => /^\w+$/.test(field) && typeof value in LITERALS) ?? [];
+        if (key) return [`${kind}.${name} {\n  ${key} = ${LITERALS[typeof held]}\n}\n${SCENE}`];
+      }
+      return [];
+    });
+    expect(kinds.length).toBeGreaterThan(5);
+    for (const rest of kinds) {
+      const before = `define ${rest}`;
+      const [warning] = problems(before).filter(({ code }) => code === REDEFINITION_CODE);
+      expect(warning, rest).toBeDefined();
+      const [fix] = fixes(before, warning!);
+      expect(fix!.text).toBe(`override ${rest}`);
+      expect(published(fix!.text), rest).toEqual(published(before));
+    }
+  });
+
+  test("puts `declare` before each property the kind does not have yet, so no other report appears", () => {
+    const source = (keyword: string, declare: string) =>
+      `${keyword} character {
+  name = "Nobody"
+  ${declare}store trust = 0
+  ${declare}["pen name"] = ""
+  ${declare}mood {
+    level = 1
+  }
+}
+
+define character.mia {
+  trust = 2
+  mood {
+    level = 3
+  }
+}
+${SCENE}`;
+    const before = source("define", "");
+    const after = source("override", "declare ");
+    expect(fixes(before, only(before))).toEqual([
+      { title: "Write `override character`", kind: "quickfix", preferred: true, text: after },
+    ]);
+    expect(problems(after)).toEqual([]);
+    expect(published(after)).toEqual(published(before));
+  });
+
+  test("on a repeated kind of the project, only what the earlier one lacks is declared", () => {
+    const first = "define item {\n  weight = 1\n  use {\n    count = 1\n  }\n}\n";
+    const second = (keyword: string, declare: string) =>
+      `${keyword} item {\n  weight = 2\n  use {\n    count = 2\n    ${declare}limit = 3\n  }\n  ${declare}price = 4\n}\n`;
+    const before = `${first}${second("define", "")}${SCENE}`;
+    const after = `${first}${second("override", "declare ")}${SCENE}`;
+    expect(fixes(before, only(before)).map(({ text }) => text)).toEqual([after]);
+    expect(problems(after)).toEqual([]);
+  });
+
+  test("is not offered once a property it would declare has moved", () => {
+    const text = `define character {\n  mood = 1\n}\n${SCENE}`;
+    expect(fixes(text.replace("  mood", "    mood"), only(text))).toEqual([]);
   });
 
   test.each(["define style.button as text {\n}\n", `layout loading as main${BODY}`])("is not offered on %s", (header) => {

@@ -1,6 +1,6 @@
 import type ts from "typescript";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { DiagnosticSeverity, REDEFINITION_CODE, redefinitionOf } from "@impower/sparkdown/src/compiler/types";
+import { DiagnosticSeverity, REDEFINITION_CODE, redefinitionEdits, redefinitionOf } from "@impower/sparkdown/src/compiler/types";
 import { applyEdits, rewriteFences, type Edit } from "../migrate-clear-prop/migrateClearProp";
 import { jsonReadings, scriptReadings, type Reading } from "../rename-interface-keywords/renameInterfaceKeywords";
 
@@ -11,7 +11,7 @@ export interface MoveResult {
 }
 
 interface Redefinitions {
-  edits: readonly Edit[];
+  edits: readonly (readonly Edit[])[];
   unread: readonly number[];
 }
 
@@ -37,28 +37,32 @@ export function redefinitionsIn(text: string): Redefinitions {
   } as never);
   const { program } = compiler.compile({ textDocument: { uri: MAIN } });
   const offsetOf = offsetsIn(text);
-  const edits: Edit[] = [];
+  const edits: Edit[][] = [];
   const unread: number[] = [];
   for (const { code, data, range, severity } of program.diagnostics?.[MAIN] ?? []) {
     if (code !== REDEFINITION_CODE) continue;
-    const to = offsetOf(range.start);
-    const written = redefinitionOf(data);
-    if (!written || severity !== DiagnosticSeverity.Warning) unread.push(to);
-    else edits.push({ from: to - written.before.length, to, insert: `${written.write} ` });
+    const at = offsetOf(range.start);
+    const written = severity === DiagnosticSeverity.Warning ? redefinitionOf(data) : undefined;
+    const move = written && redefinitionEdits(written, text, at);
+    if (move) edits.push(move);
+    else unread.push(at);
   }
   const result = { edits, unread };
   found.set(text, result);
   return result;
 }
 
+const startOf = (place: number | Edit): number => (typeof place === "number" ? place : place.from);
+
 const lineOf = (text: string, at: number): number => text.slice(0, at).split("\n").length;
 
-const inOrder = (places: Iterable<number>): number[] => [...places].sort((a, b) => a - b);
+const inOrder = <Place extends number | Edit>(places: Iterable<Place>): Place[] =>
+  [...places].sort((a, b) => startOf(a) - startOf(b));
 
 export function moveSparkdown(text: string): MoveResult {
   const { edits, unread } = redefinitionsIn(text);
   return {
-    text: applyEdits(text, [...edits]),
+    text: applyEdits(text, inOrder(edits.flat())),
     moved: edits.length,
     unread: inOrder(unread).map((at) => lineOf(text, at)),
   };
@@ -78,15 +82,19 @@ export function moveMarkdown(source: string): MoveResult {
 
 function moveReadings(source: string, literals: readonly (readonly Reading[])[]): MoveResult {
   const edits = new Map<number, Edit>();
+  const moved = new Set<number>();
   const unread = new Set<number>();
   for (const { text, at } of literals.flat()) {
     const found = redefinitionsIn(text);
-    for (const { from, to, insert } of found.edits) edits.set(at[from]!, { from: at[from]!, to: at[to]!, insert });
+    for (const move of found.edits) {
+      moved.add(at[move[0]!.from]!);
+      for (const { from, to, insert } of move) edits.set(at[from]!, { from: at[from]!, to: at[to]!, insert });
+    }
     for (const place of found.unread) unread.add(at[place]!);
   }
   return {
-    text: applyEdits(source, inOrder(edits.keys()).map((from) => edits.get(from)!)),
-    moved: edits.size,
+    text: applyEdits(source, inOrder(edits.values())),
+    moved: moved.size,
     unread: inOrder(unread).map((at) => lineOf(source, at)),
   };
 }

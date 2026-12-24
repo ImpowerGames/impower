@@ -34,7 +34,7 @@
 // NOTE: `#href` takes relative/fragment URLs here — an absolute `https://` value
 // hits a known grammar bug with `://` in a prop value.
 
-define config.ui {
+override config.ui {
   reference_resolution = { width = 1707, height = 960 }
 }
 
@@ -43,7 +43,7 @@ define config.ui {
 // matching a design system should be a per-project override, not a fork of the
 // builtins.
 //
-// A colour is a `define color.NAME { … }`, and `--theme-color-<name>` is
+// A colour is a `color.NAME` definition, and `--theme-color-<name>` is
 // generated from those. (A `define theme.NAME { … }` is a separate token struct
 // and does not feed this — worth knowing before reaching for it.) So overriding the
 // ~16 tokens the builtin styles actually reference repaints everything built on
@@ -79,26 +79,26 @@ define config.ui {
 //                                                     sky70     link hover text
 //
 // (A note can follow each `define` on its own line: after the closing `}`, a
-// `--` is a comment, as in `define color.sky50 { value = "#017fc0" } -- link`.)
+// `--` is a comment, as in `override color.sky50 { value = "#017fc0" } -- link`.)
 
-define color.slate20 { value = "#13171f" }
-define color.slate30 { value = "#1c212c" }
-define color.slate40 { value = "#2a3140" }
-define color.slate45 { value = "#333c4e" }
-define color.slate50 { value = "#525f7a" }
-define color.slate60 { value = "#7b8495" }
-define color.slate65 { value = "#8891a4" }
-define color.slate70 { value = "#a4acba" }
-define color.slate75 { value = "#b3b9c5" }
-define color.slate80 { value = "#c2c7d0" }
-define color.slate90 { value = "#e0e3e7" }
-define color.slate95 { value = "#f0f1f3" }
+override color.slate20 { value = "#13171f" }
+override color.slate30 { value = "#1c212c" }
+override color.slate40 { value = "#2a3140" }
+override color.slate45 { value = "#333c4e" }
+override color.slate50 { value = "#525f7a" }
+override color.slate60 { value = "#7b8495" }
+override color.slate65 { value = "#8891a4" }
+override color.slate70 { value = "#a4acba" }
+override color.slate75 { value = "#b3b9c5" }
+override color.slate80 { value = "#c2c7d0" }
+override color.slate90 { value = "#e0e3e7" }
+override color.slate95 { value = "#f0f1f3" }
 
-define color.sky20 { value = "#014063" }
-define color.sky40 { value = "#0172ad" }
-define color.sky50 { value = "#017fc0" }
-define color.sky60 { value = "#01aaff" }
-define color.sky70 { value = "#79c0ff" }
+override color.sky20 { value = "#014063" }
+override color.sky40 { value = "#0172ad" }
+override color.sky50 { value = "#017fc0" }
+override color.sky60 { value = "#01aaff" }
+override color.sky70 { value = "#79c0ff" }
 
 store first_name = ""
 store email = ""
@@ -149,7 +149,7 @@ function toggle_busy()
   busy = not busy
 end
 
-layout main {
+replace layout main {
   scroller #height=100% #overflow_y=auto #background_color="#13171f" #color_scheme="dark" {
     -- `block`, not `column`. The `section`s below are SEMANTIC blocks carrying
     -- their own bottom margin, so a flex container would be wrong twice over:

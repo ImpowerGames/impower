@@ -1,5 +1,5 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { type ConfigField, readConfigDefine } from "../../lower/define/configDefineReading";
+import { type ConfigField, readDefine } from "../../lower/define/configDefineReading";
 import { pathNames } from "../../lower/expression/lowerExpression";
 import { KIND_DEFAULTS, amendKeywordNode } from "../../syntax/amendSyntax";
 import { keywordBraceBody, skippedHeaderToken } from "../../syntax/braceBlocks";
@@ -15,7 +15,7 @@ import {
   ownKeywordNode,
 } from "../../syntax/defineSyntax";
 import { headerParentNode } from "../../syntax/parentClause";
-import type { AmendMode } from "../../types/definitionTypes";
+import type { AmendMode, DefinitionShape } from "../../types/definitionTypes";
 import {
   DECLARATION_PLACEMENT_CODE,
   DiagnosticSeverity,
@@ -25,8 +25,17 @@ import {
 } from "../../types/diagnosticTypes";
 import type { FactPlace, GroupOutcome, GroupValidator, NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { BUILTIN_ENTRY } from "../inputTables";
+import { builtinKindShape, hasFixedFields, isRecursiveType } from "../tables/definitionProperties";
 import { AMENDMENT_NODES } from "../syntax/amendHeaderForm";
 import { statementReader } from "../viewReader";
+
+interface WrittenProperty {
+  key: string;
+  at: number;
+  text: string;
+  isDeclared: boolean;
+  inner?: readonly WrittenProperty[];
+}
 
 export interface DefinitionFact {
   kind: string;
@@ -36,6 +45,7 @@ export interface DefinitionFact {
   form: string;
   hasParent: boolean;
   readsScript: boolean;
+  properties?: readonly WrittenProperty[];
   before: string;
   from: number;
   to: number;
@@ -48,6 +58,37 @@ const readsScriptValue = (fields: readonly ConfigField[]): boolean =>
     const path = pathNames(field.value.expr);
     return path?.length === 1 || (path?.length === 2 && !hasTypedValueCheck(path[0]!.name));
   });
+
+const propertiesOf = (
+  fields: readonly ConfigField[],
+  text: (from: number, to: number) => string,
+): WrittenProperty[] =>
+  fields.flatMap((field) => {
+    if (field.kind === "item" || field.key.startsWith("$")) return [];
+    const at = field.modifiersFrom ?? field.keySpan.from;
+    const block = field.kind === "field" && field.value.kind === "table" && field.value.form === "block" ? field.value : null;
+    return {
+      key: field.key,
+      at,
+      text: text(at, field.keySpan.to),
+      isDeclared: field.declared !== undefined,
+      ...(block ? { inner: propertiesOf(block.fields, text) } : {}),
+    };
+  });
+
+function shapeOfProperties(properties: readonly WrittenProperty[]): DefinitionShape {
+  return { keys: Object.fromEntries(properties.map(({ key, inner }) => [key, inner ? shapeOfProperties(inner) : {}])) };
+}
+
+function newProperties(properties: readonly WrittenProperty[], known: readonly DefinitionShape[]): WrittenProperty[] {
+  if (known.length === 0 || known.some((shape) => shape.open)) return [];
+  return properties.flatMap((property) => {
+    if (property.isDeclared) return [];
+    const inside = known.flatMap(({ keys }) => (keys && Object.hasOwn(keys, property.key) ? [keys[property.key]!] : []));
+    if (inside.length === 0) return property;
+    return property.inner ? newProperties(property.inner, inside) : [];
+  });
+}
 
 const DEFINE_BEFORE_TARGET = /define\s+$/;
 
@@ -64,6 +105,8 @@ function defineFact(node: NodeView): DefinitionFact | undefined {
   if (OWN_KEYWORD_KINDS.has(kind)) return undefined;
   const from = (kindNode ?? nameNode).from;
   const target = kindNode ? `${kind}.${named}` : kind;
+  const text = statementReader(node);
+  const fields = !kindNode || kind === "style" ? readDefine(node, text).fields : [];
   return {
     kind,
     name: kindNode ? named : KIND_DEFAULTS,
@@ -71,7 +114,8 @@ function defineFact(node: NodeView): DefinitionFact | undefined {
     mode: "override",
     form: `override ${target} { … }`,
     hasParent: defineParentNode(node) !== null,
-    readsScript: kind === "style" && readsScriptValue(readConfigDefine(node, statementReader(node))?.fields ?? []),
+    readsScript: kind === "style" && readsScriptValue(fields),
+    ...(kindNode ? {} : { properties: propertiesOf(fields, text) }),
     before: DEFINE_BEFORE_TARGET.exec(node.text().slice(0, from - node.from))?.[0] ?? "",
     from,
     to: nameNode.to,
@@ -130,11 +174,33 @@ function repeatSeverity(
   return isError ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
 }
 
-function redefinition(fact: number, definition: DefinitionFact, where: string, severity: DiagnosticSeverity): GroupOutcome {
+function addedProperties(fact: number, facts: readonly DefinitionFact[], read: ProjectReadView) {
+  const { kind, properties, from } = facts[fact]!;
+  if (!properties || hasFixedFields(kind) || isRecursiveType(read, kind)) return [];
+  const builtin = builtinKindShape(read, kind);
+  const earlier = facts.slice(0, fact).map((definition) => shapeOfProperties(definition.properties ?? []));
+  return newProperties(properties, builtin ? [builtin, ...earlier] : earlier).map(({ at, text }) => ({
+    at: at - from,
+    text,
+  }));
+}
+
+function redefinition(
+  fact: number,
+  facts: readonly DefinitionFact[],
+  read: ProjectReadView,
+  where: string,
+  severity: DiagnosticSeverity,
+): GroupOutcome {
+  const definition = facts[fact]!;
   const { kind, name, mode, form, target, before, hasParent, from, to } = definition;
   const shown = name === KIND_DEFAULTS ? `\`${kind}\`` : `${kind} \`${name}\``;
   const purpose = mode === "replace" ? "replace" : "change";
-  const data: RedefinitionData = { redefinition: { write: mode, before }, expect: target };
+  const declare = addedProperties(fact, facts, read);
+  const data: RedefinitionData = {
+    redefinition: { write: mode, before, ...(declare.length > 0 ? { declare } : {}) },
+    expect: target,
+  };
   return {
     kind: "diagnostic",
     fact,
@@ -155,14 +221,14 @@ export const REDEFINITIONS: GroupValidator<DefinitionFact> = {
     const [first, ...later] = facts;
     if (!first) return [];
     const outcomes: GroupOutcome[] = isBuiltIn(read, first)
-      ? [redefinition(0, first, "in the built-in definitions", DiagnosticSeverity.Warning)]
+      ? [redefinition(0, facts, read, "in the built-in definitions", DiagnosticSeverity.Warning)]
       : [];
     if (later.length === 0) return outcomes;
     const at = place(0, first.from);
     return [
       ...outcomes,
       ...later.map((fact, i) =>
-        redefinition(i + 1, fact, previousPlace(at, place(i + 1, fact.from)), repeatSeverity(i + 1, facts, place)),
+        redefinition(i + 1, facts, read, previousPlace(at, place(i + 1, fact.from)), repeatSeverity(i + 1, facts, place)),
       ),
     ];
   },

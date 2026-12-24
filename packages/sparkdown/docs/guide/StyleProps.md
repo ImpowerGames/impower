@@ -44,11 +44,11 @@ define style.panel { -- applies to any element with the `panel` class
   padding = "16px"
 }
 
-define style.button { -- the tag is a class too, so this styles EVERY button
+override style.button { -- the tag is a class too, so this styles EVERY button
   cursor = "pointer"
 }
 
-layout main {
+replace layout main {
   column.panel { -- gets the `panel` style
     button "OK" -- gets the `button` style
   }
@@ -62,7 +62,7 @@ and interaction states. A nested rule is a selector in parentheses followed by a
 block of properties, `(selector) { … }`:
 
 ```sparkdown
-define style.dialogue {
+override style.dialogue {
   height = "100%"
   -- a direct child `text`
   (> text) {
@@ -80,7 +80,7 @@ define style.dialogue {
   (@hovered) { background_color = "black" }
 }
 
-define style.button {
+override style.button {
   -- a button that also has the `secondary` class
   (&.secondary) { background_color = "black" }
 }
@@ -169,7 +169,7 @@ The frame fades in over 280ms, takes 80ms for any later change of look, and goes
 An element that shows a picture takes the same blocks. Here a portrait fades in when a line gives it a picture, and fades out when it is left without one:
 
 ```sparkdown
-define style.portrait {
+override style.portrait {
   opacity = 1
   transition_duration = "220ms"
   (@initial) { opacity = 0 }
@@ -211,7 +211,7 @@ define animation.pop {
   timing { duration = 0.26 }
 }
 
-define style.badge {
+override style.badge {
   (@show) {
     animation = "pop"
   }
@@ -282,12 +282,12 @@ A second picture written after one that waits starts once that wait is over, and
 A custom property is a CSS variable you name yourself. Write its name with a leading `__`: as an inline prop, `#__gutter=20px` sets it on that element and the elements inside it, and in a style, `__accent = "red"` sets it on every element the style applies to. Read it in a value with `var(__name)`, which also takes a fallback after a comma:
 
 ```sparkdown
-define style.card {
+override style.card {
   __accent = "red"
   border_color = "var(__accent)"
 }
 
-layout main {
+replace layout main {
   column.card #__gutter=20px {
     text "Score" #padding="var(__gutter, 8px)"
   }
@@ -531,7 +531,7 @@ A background is drawn still, and takes no options. To choose a layered picture's
 `image` sets the picture an element shows in its `image`, the same place where a script line's `[[show box ui_box:shape.action]]` shows one. The element needs an `image` inside it.
 
 ```sparkdown
-screen textbox {
+replace screen textbox {
   frame {
     box { image }
     slot
