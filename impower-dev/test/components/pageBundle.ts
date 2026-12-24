@@ -82,7 +82,8 @@ const atRest = (page: Page, surface: string | null) =>
       surface === null ||
       [...document.querySelectorAll(surface)].some((element) => {
         const box = element.getBoundingClientRect();
-        return box.height > 0 && box.bottom > 0;
+        const inWindow = box.height > 0 && box.bottom > 1 && box.top < window.innerHeight - 1;
+        return inWindow && element.checkVisibility({ opacityProperty: true });
       });
     const moving = document
       .getAnimations()

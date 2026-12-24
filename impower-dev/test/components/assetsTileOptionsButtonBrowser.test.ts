@@ -57,6 +57,12 @@ const measure = (page: Page, path: string) =>
     };
   }, optionsOf(path));
 
+const sheetGap = (page: Page) =>
+  page.evaluate(() => {
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+    return dialog ? Math.round(window.innerHeight - dialog.getBoundingClientRect().bottom) : null;
+  });
+
 describe("The Assets tile's options button matches the Folio prototype's (I-2550)", { timeout: 30_000 }, () => {
   it.each([
     { size: "portrait" as const, path: PICTURE, inset: 10 },
@@ -102,11 +108,22 @@ describe("The Assets tile's options button matches the Folio prototype's (I-2550
       expect(before).toEqual({ width: 44, height: 44, top: 10, right: 10, opacity: 1, menuGap: null });
       await page.locator(optionsOf(PICTURE)).tap();
       await opened(page, "dialog");
-      const sheet = await page.evaluate(() => {
-        const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
-        return dialog ? Math.round(window.innerHeight - dialog.getBoundingClientRect().bottom) : null;
+      expect(await sheetGap(page)).toBe(0);
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  it("has its bottom sheet measured once the sheet has slid in, however late the slide starts (I-4092)", async () => {
+    const page = await open({ width: 430, size: "portrait", touch: true });
+    try {
+      await page.evaluate(() => {
+        const nextFrame = window.requestAnimationFrame.bind(window);
+        window.requestAnimationFrame = (callback) => window.setTimeout(() => nextFrame(callback), 300);
       });
-      expect(sheet).toBe(0);
+      await page.locator(optionsOf(PICTURE)).tap();
+      await opened(page, "dialog");
+      expect(await sheetGap(page)).toBe(0);
     } finally {
       await page.context().close();
     }
