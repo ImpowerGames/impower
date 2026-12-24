@@ -1,10 +1,13 @@
 import { matchesSelector } from "@impower/sparkdown/src/compiler/syntax";
 
+export interface ElementChanges {
+  attached(parent: Element, child: Element): void;
+  detached(child: Element): void;
+  moved(): void;
+}
+
 export class Element {
-  protected static _revision = 0;
-  static get revision() {
-    return Element._revision;
-  }
+  protected readonly _changes?: ElementChanges;
 
   protected _parent: Element | null;
   get parent() {
@@ -44,7 +47,9 @@ export class Element {
     type: string,
     name: string,
     before?: Element | null,
+    changes: ElementChanges | undefined = parent?._changes,
   ) {
+    this._changes = changes;
     this._parent = parent;
     this._id = id;
     this._type = type;
@@ -87,19 +92,19 @@ export class Element {
   }
 
   appendChild(child: Element): Element {
-    Element._revision += 1;
     this._children.push(child);
+    this._changes?.attached(this, child);
     return child;
   }
 
   insertChildBefore(child: Element, before: Element | null): Element {
-    Element._revision += 1;
     const at = before ? this._children.indexOf(before) : -1;
     if (at < 0) {
       this._children.push(child);
     } else {
       this._children.splice(at, 0, child);
     }
+    this._changes?.attached(this, child);
     return child;
   }
 
@@ -108,8 +113,8 @@ export class Element {
     if (childIndex < 0) {
       return false;
     }
-    Element._revision += 1;
     this._children.splice(childIndex, 1);
+    this._changes?.detached(child);
     return true;
   }
 
@@ -118,7 +123,6 @@ export class Element {
     if (from < 0) {
       return false;
     }
-    Element._revision += 1;
     this._children.splice(from, 1);
     const insertAt = before ? this._children.indexOf(before) : -1;
     if (insertAt < 0) {
@@ -126,6 +130,7 @@ export class Element {
     } else {
       this._children.splice(insertAt, 0, child);
     }
+    this._changes?.moved();
     return true;
   }
 }

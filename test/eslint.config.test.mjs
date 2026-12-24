@@ -1177,7 +1177,7 @@ test("modules/assets enforces max-lines 900, max-lines-per-function 100, complex
   assert.deepEqual(violations, []);
 });
 
-const UI_FOUNDATION_PROBES = ["state", "inspect", "media", "reactive"].map(
+const UI_FOUNDATION_PROBES = ["state", "inspect", "tree", "media", "reactive"].map(
   (folder) => `packages/spark-engine/src/game/modules/ui/${folder}/probe.ts`,
 );
 
@@ -1237,7 +1237,7 @@ test("UI foundation collaborators stay inside the size limits with no baseline e
   assert.ok((await lint(probe, long)).some((m) => m.startsWith("max-lines: ")));
   const many = "export const many = (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => a + b + c + d + e + f + g + h;\n";
   assert.ok((await lint(probe, `// eslint-disable-next-line max-params\n${many}`)).some((m) => m.startsWith("max-params: ")));
-  const results = await eslint().lintFiles(["packages/spark-engine/src/game/modules/ui/{state,inspect,media,reactive}/**/*.ts"]);
+  const results = await eslint().lintFiles(["packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive}/**/*.ts"]);
   const violations = results.flatMap((result) =>
     result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`),
   );
