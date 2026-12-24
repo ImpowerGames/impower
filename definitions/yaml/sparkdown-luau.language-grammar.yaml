@@ -905,6 +905,7 @@ variables:
   LUAU_DEFINE_HEADER_AS_CLAUSE: (?:as{{LUAU_NAME_END}}{{WS}}*{{LUAU_INHERITANCE_PARENT_NAME}})
   LUAU_DEFINE_HEADER_LINE_REST: (?:{{WS}}*(?:{{LUAU_LINE_COMMENT_START}}|{{LUAU_LINE_END}}))
   LUAU_DEFINE_HEADER_STRING: (?:{{LUAU_STRING_ON_LINE}}|{{LUAU_PLAIN_LONG_BRACKET}})
+  LUAU_BARE_ARGUMENT_START: (?:[{"']|{{LUAU_LONG_BRACKET_OPEN}})
   LUAU_LONG_BRACKET_OPEN: \[=*\[
   # lookaround: text a define header cannot read, up to a `{` on its line,
   # a line comment or the line's end, is taken by the define's begin (its
@@ -3011,11 +3012,11 @@ repository:
     name: keyword.control.component.luau
     match: (component){{LUAU_NAME_END}}
 
-  # lookaround: the table after `new KIND` is its argument, so the match takes the whitespace before that table's `{` and leaves the `{` to `LuauTable`. The rival is the end of the statement or field that holds the `new`, which stops before whitespace and would leave the table to the rules around it.
+  # lookaround: the table or string after `new KIND` is its argument, so the match takes the whitespace before it and leaves the argument to `LuauTable` or `LuauString`. The rival is the end of the statement or field that holds the `new`, which stops before whitespace and would leave the argument to the rules around it.
   LuauNewExpression:
     tag: meta
     name: meta.new.luau
-    match: (new){{LUAU_NAME_END}}({{WS}}*)({{LUAU_DEFINE_HEADER_NAME}})({{WS}}*(?=[{]))?
+    match: (new){{LUAU_NAME_END}}({{WS}}*)({{LUAU_DEFINE_HEADER_NAME}})({{WS}}*(?={{LUAU_BARE_ARGUMENT_START}}))?
     captures:
       1:
         patterns:

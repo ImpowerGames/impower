@@ -295,6 +295,16 @@ describe("`new KIND { … }` takes its table as its argument (I-4085)", () => {
     expect(read(`store thing = ${made}\n`).reports).toEqual([]);
   });
 
+  const STRINGS = ['new ring("x")', 'new ring "x"', "new ring 'x'", "new ring [[x]]", "new ring [=[x]=]", 'new ring"x"', "new ring'x'", "new ring[[x]]"];
+
+  test.for(STRINGS)("a string alone is the argument too: %s", (made, context) => {
+    const ring = "define ring {\n  store label = \"none\"\n  init(text)\n    self.label = text\n  end\n}\n\n";
+    const text = `${ring}define gadget {\n  hover {\n    color = 0\n    edge = 0\n  }\n}\n\ndefine gadget.mine {\n  hover {\n    color = ${made}\n    edge = 3\n  }\n}\n\nstore kept = ${made}\nstore other = 0\n\nscene start\n  local near = ${made}\n  other = ${made}\n  {kept.label} {near.label} {other.label} {gadget.mine.hover.color.label} {gadget.mine.hover.edge}\nend\n`;
+    expect(recordedScript(text, context).ContinueMaximally()).toBe("x x x x 3\n");
+    expect(read(nested(["edge = 2", `color = ${made}`, "size = 3"])).reports).toEqual([]);
+    expect(read(`store thing = ${made}\n`).reports).toEqual([]);
+  });
+
   test("the table may span lines", () => {
     const { reports } = read(nested(["color = new ring {", "  size = 1,", "}", "size = 3"]));
     expect(reports).toEqual([]);
