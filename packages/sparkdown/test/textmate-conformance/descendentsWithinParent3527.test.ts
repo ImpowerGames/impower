@@ -54,6 +54,8 @@ const INSIDE = [
 ] as const;
 
 const namesOf = (shape: Shape): string[] => [shape.name, ...(shape.children ?? []).flatMap(namesOf)];
+const PARENT = "Parent";
+const LEAF = "EmptyBefore";
 const NAMES = [...new Set(namesOf(SHAPE))];
 const TYPES = NAMES.map((name, id) => NodeType.define({ id, name }));
 const idOf = (name: string) => NAMES.indexOf(name);
@@ -104,18 +106,18 @@ const linked = (node: SyntaxNode | null): LinkedNode | null =>
 const span = (node: { name: string; from: number; to: number } | undefined) =>
   node && [node.name, node.from, node.to];
 
-const parentIn = (tree: Tree) => tree.topNode.getChild("Parent") as GrammarSyntaxNode<string>;
+const parentIn = (tree: Tree) => tree.topNode.getChild(PARENT) as GrammarSyntaxNode<string>;
 
 const single: Record<string, (tree: Tree, name: string) => unknown> = {
   "getDescendent on a syntax node": (tree, name) => span(getDescendent(name, parentIn(tree))),
   "getDescendent on a linked node": (tree, name) => span(getDescendent(name, linked(parentIn(tree))!)),
-  getDescendentInsideParent: (tree, name) => span(getDescendentInsideParent(name, "Parent", [parentIn(tree)])),
+  getDescendentInsideParent: (tree, name) => span(getDescendentInsideParent(name, PARENT, [parentIn(tree)])),
 };
 
 const every: Record<string, (tree: Tree, name: string) => unknown[]> = {
   getDescendents: (tree, name) => getDescendents(name, parentIn(tree)).map(span),
-  getDescendentsInsideParent: (tree, name) => getDescendentsInsideParent(name, "Parent", [parentIn(tree)]).map(span),
-  getNodesInsideParent: (tree, name) => getNodesInsideParent(name, "Parent", [parentIn(tree)]).map(span),
+  getDescendentsInsideParent: (tree, name) => getDescendentsInsideParent(name, PARENT, [parentIn(tree)]).map(span),
+  getNodesInsideParent: (tree, name) => getNodesInsideParent(name, PARENT, [parentIn(tree)]).map(span),
 };
 
 describe.each([
@@ -154,9 +156,9 @@ describe.each([
   });
 
   test("a parent with no children has no descendants", () => {
-    const leaf = tree.topNode.getChild("EmptyBefore") as GrammarSyntaxNode<string>;
-    expect(getDescendent("Parent", leaf)).toBeUndefined();
-    expect(getDescendent("Parent", linked(leaf)!)).toBeUndefined();
-    expect(getDescendents("Parent", leaf)).toEqual([]);
+    const leaf = tree.topNode.getChild(LEAF) as GrammarSyntaxNode<string>;
+    expect(getDescendent(PARENT, leaf)).toBeUndefined();
+    expect(getDescendent(PARENT, linked(leaf)!)).toBeUndefined();
+    expect(getDescendents(PARENT, leaf)).toEqual([]);
   });
 });
