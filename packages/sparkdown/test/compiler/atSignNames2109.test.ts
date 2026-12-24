@@ -8,6 +8,7 @@ import { stillExpected } from "../../src/compiler/diagnostics/messageFormatting"
 import { filterImage } from "../../src/compiler/syntax/imageResolution";
 import { getImageThing } from "../../src/compiler/syntax/imageResolution";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
+import { compileTyped } from "../typecheck/compiledTypes";
 
 const LANGUAGE_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../language");
 const MAIN = "file:///proj/main.sd";
@@ -16,7 +17,7 @@ const SVG = `<svg xmlns="http://www.w3.org/2000/svg"><g data-name="face.happy de
 
 const fileName = (uri: string) => SparkdownWorkspace.prototype.getFileName.call(SparkdownWorkspace.prototype, uri);
 
-const compile = (text: string): SparkProgram => {
+const configured = (text: string): SparkdownCompiler => {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     files: [
@@ -24,8 +25,12 @@ const compile = (text: string): SparkProgram => {
       { uri: IMAGE_URI, type: "image", name: fileName(IMAGE_URI), ext: "svg", data: SVG },
     ],
   });
-  return compiler.compile({ textDocument: { uri: MAIN } }).program;
+  return compiler;
 };
+
+const compile = (text: string): SparkProgram => configured(text).compile({ textDocument: { uri: MAIN } }).program;
+
+const compileWithItsTypes = async (text: string): Promise<SparkProgram> => (await compileTyped(configured(text), MAIN)).program;
 
 const messages = (program: SparkProgram) =>
   (program.diagnostics?.[MAIN] ?? []).map((d) => `${d.range.start.line}:${d.code ?? ""}: ${typeof d.message === "string" ? d.message : d.message.value}`);
@@ -130,8 +135,8 @@ define filteredimage.mia_plain {
     expect(getImageThing("raffles")).toBe("raffles");
   });
 
-  it.each(["nonstrict", "strict"])("type checks Luau code that uses @ names without a diagnostic in %s mode", (mode) => {
-    const program = compile(`---
+  it.each(["nonstrict", "strict"])("type checks Luau code that uses @ names without a diagnostic in %s mode", async (mode) => {
+    const program = await compileWithItsTypes(`---
 title: At names
 typecheck: ${mode}
 ---
@@ -201,8 +206,8 @@ end
     expect(found.some((message) => message.includes("got 'native'")), found.join("\n")).toBe(true);
   });
 
-  it("reads a reserved word after an @ as part of the name", () => {
-    const program = compile(`---
+  it("reads a reserved word after an @ as part of the name", async () => {
+    const program = await compileWithItsTypes(`---
 title: At names
 typecheck: strict
 ---
@@ -217,8 +222,8 @@ end
     expect(messages(program)).toEqual([]);
   });
 
-  it("reads a reserved word before an @ as part of the name, as before an _", () => {
-    const program = compile(`---
+  it("reads a reserved word before an @ as part of the name, as before an _", async () => {
+    const program = await compileWithItsTypes(`---
 title: At names
 typecheck: strict
 ---
@@ -253,8 +258,8 @@ end
     expect(messages(program)).toEqual([]);
   });
 
-  it("assigns to a declared continue@value", () => {
-    const program = compile(`---
+  it("assigns to a declared continue@value", async () => {
+    const program = await compileWithItsTypes(`---
 title: At names
 typecheck: strict
 ---
@@ -352,8 +357,8 @@ end
     expect(words("don't")).toEqual(["don't"]);
   });
 
-  it("type checks an @ name as the value it holds", () => {
-    const program = compile(`---
+  it("type checks an @ name as the value it holds", async () => {
+    const program = await compileWithItsTypes(`---
 title: At names
 typecheck: strict
 ---

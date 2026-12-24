@@ -10,7 +10,6 @@ import { reconcileDiagnostics } from "../diagnostics/reconcileDiagnostics";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import type { VariableLiterals } from "../syntax/contextEntries";
 import { propSpan } from "../syntax/styleSyntax";
-import { SparkdownTypechecker } from "../typecheck/bridge/SparkdownTypechecker";
 import type { SparkdownCompilerConfig } from "../types/configTypes";
 import {
   DiagnosticSeverity,
@@ -135,7 +134,6 @@ export class ProgramValidationStage {
   protected readonly _host: ValidationStageHost;
   protected readonly _runner: ProjectValidationRunner;
   protected _profilerId?: string;
-  protected _typechecker = new SparkdownTypechecker();
   protected _typeCheckRequests = new WeakMap<SparkProgram, TypeCheckRequest>();
   protected _scriptRules = new ScriptRuleHost();
   protected _fastTierCopy = new FastTierCopy(this._scriptRules);
@@ -144,8 +142,6 @@ export class ProgramValidationStage {
   protected _activeCensusEntries?: readonly string[];
   protected _activeMorphSources?: MorphSources;
   protected readonly _morphIssues: (program: SparkProgram) => void;
-
-  checksTypesSeparately = false;
 
   copyFastTierOverride?: (
     program: SparkProgram,
@@ -183,16 +179,8 @@ export class ProgramValidationStage {
     this._profilerId = value;
   }
 
-  get typechecker(): SparkdownTypechecker {
-    return this._typechecker;
-  }
-
   typeCheckRequest(program: SparkProgram): TypeCheckRequest | undefined {
     return this._typeCheckRequests.get(program);
-  }
-
-  get typecheckStats() {
-    return this._typechecker.stats;
   }
 
   get lintHost(): GlobalNameLintsHost {
@@ -407,7 +395,6 @@ export class ProgramValidationStage {
     return {
       documents: this._host.documents,
       passWork: this._runner.work,
-      typechecker: this.checksTypesSeparately ? undefined : this._typechecker,
       censusEntries: this._activeCensusEntries,
       preludeUri: this._host.preludeUri,
       profilerId: this._profilerId,

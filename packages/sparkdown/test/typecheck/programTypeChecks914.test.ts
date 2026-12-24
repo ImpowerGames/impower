@@ -16,7 +16,6 @@ function start(source: string, options: ProgramTypeChecksOptions = {}) {
   const checks = new ProgramTypeChecks(held.backend, { checkDeadlineMs: 60_000, queryWaitMs: 60_000, ...options });
   live.push(checks);
   const compiler = newCompiler({ [URI]: source });
-  compiler.validation.checksTypesSeparately = true;
   return { held, checks, compiler };
 }
 

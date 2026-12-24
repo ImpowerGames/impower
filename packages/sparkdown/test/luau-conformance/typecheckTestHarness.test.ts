@@ -6,7 +6,6 @@ import { TYPECHECK_TEST_FILES } from "../../scripts/generateTypecheckCases.ts";
 import { checkOfficialLuau } from "./officialCheck";
 import {
   areaIsChecked,
-  CHECKED_AREAS,
   checkersOf,
   loadManifest,
   NEW_SOLVER_GUARD_REASON,
@@ -501,7 +500,7 @@ describe("the area switch", () => {
     expect(checkersOf("Nowhere.test.cpp", {})).toEqual([{ check: checkLuau, label: "" }]);
     expect(checkersOf("Nowhere.test.cpp", { LUAU_OFFICIAL_AREAS: "Nowhere.test.cpp" })).toEqual([official]);
     expect(checkersOf("Nowhere.test.cpp", { LUAU_OFFICIAL_AREAS: "all", LUAU_TYPECHECK_AREAS: "all" })).toEqual([official, typescript]);
-    expect(checkersOf(CHECKED_AREAS[0]!, { LUAU_OFFICIAL_AREAS: "all" })).toEqual([official, typescript]);
+    expect(checkersOf("TypeInfer.primitives.test.cpp", {})).toEqual([official]);
   });
 });
 

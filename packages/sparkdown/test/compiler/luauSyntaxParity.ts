@@ -27,6 +27,7 @@ import { STORE_SYNTAX } from "../../src/compiler/validators/syntax/storeSyntax";
 import { listAreas, readArea } from "../corpus/caseFiles";
 import { MAIN_FILE } from "../corpus/caseFormat";
 import { CORPUS_ROOT } from "../corpus/corpusRoot";
+import { PortedTypeChecks } from "../typecheck/compiledTypes";
 
 export type BaselineFile = [uri: string, name: string, ext: string, languageId: string, version: number, text: string];
 
@@ -238,6 +239,8 @@ export function tierAfterEdit(compiler: FastTierCompiler, files: readonly Baseli
 class PreSliceCompiler extends SparkdownCompiler {
   typesSyntax: string[] = [];
 
+  readonly ported = new PortedTypeChecks();
+
   ofOneScript: SparkDiagnostic[] = [];
 
   onceEach(program: SparkProgram): SparkProgram {
@@ -300,7 +303,7 @@ class PreSliceCompiler extends SparkdownCompiler {
       );
     }
     checkTypes(program);
-    const typechecker = this._validation.typechecker;
+    this.ported.check(this, program);
     this.typesSyntax = [];
     for (const scriptUri of Object.keys(program.scripts)) {
       if (scriptUri === BUILTINS_PRELUDE_URI) continue;
@@ -308,7 +311,7 @@ class PreSliceCompiler extends SparkdownCompiler {
       const tree = this.documents.tree(scriptUri);
       if (!doc || !tree) continue;
       const errors = errorsBefore.get(scriptUri) ?? [];
-      const checked = preSliceSyntax(doc.read(0, doc.length), tree, typechecker.checksOf(scriptUri));
+      const checked = preSliceSyntax(doc.read(0, doc.length), tree, this.ported.typechecker.checksOf(scriptUri));
       const tokenOf = (d: { end: { line: number; character: number } }) => ({ line: d.end.line, character: Math.max(d.end.character - 1, 0) });
       const meets = (e: Range, d: { start: Range["start"]; end: Range["end"] }) => {
         if (rangeContains(e, d.start) || rangeContains(e, tokenOf(d)) || rangeContains(d, e.start)) return true;

@@ -52,6 +52,7 @@ export type CompiledProgramMethod = typeof CompiledProgramMessage.method;
 export interface CompiledProgramParams {
   textDocument: VersionedTextDocumentIdentifier;
   program: SparkProgram;
+  types?: "checked" | "unchecked";
   sources?: Record<string, number>;
   checkpoint?: string;
   simulationFailure?: SimulationFailure;

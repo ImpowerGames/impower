@@ -59,7 +59,6 @@ describe("a compile that waits for its types (I-914)", () => {
 
   it("returns the program with its type warnings, once each, and leaves the compiler's own program alone", async () => {
     const compiler = newCompiler({ [URI]: SOURCE });
-    compiler.validation.checksTypesSeparately = true;
     const checks = new ProgramTypeChecks(createNodeAnalysisBackend(), { checkDeadlineMs: 60_000 });
     try {
       for (let i = 0; i < 2; i++) {
@@ -74,7 +73,6 @@ describe("a compile that waits for its types (I-914)", () => {
 
   it("fails when the types could not be checked", async () => {
     const compiler = newCompiler({ [URI]: SOURCE });
-    compiler.validation.checksTypesSeparately = true;
     const checks = new ProgramTypeChecks({ createProject: () => Promise.reject(new Error("missing file")) });
     await expect(compileWithTypes(compiler, { textDocument: { uri: URI } }, checks)).rejects.toThrow(
       "Types could not be checked, because the type checker did not load: missing file",

@@ -4,9 +4,7 @@ import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
 import { isLuauName } from "../../syntax/ruleNames";
-import { modeFromName } from "../../typecheck/bridge/LuauDocumentChecker";
 import type { AnalysisDocumentInput, AnalyzedDocument } from "../../typecheck/bridge/SparkdownAnalysis";
-import type { SparkdownTypechecker } from "../../typecheck/bridge/SparkdownTypechecker";
 import type { TypecheckDiagnostic } from "../../typecheck/bridge/unitDiagnostics";
 import {
   configTypecheckSettings,
@@ -27,7 +25,6 @@ import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typech
 export interface TypeCheckHost {
   documents: Pick<SparkdownDocumentRegistry, "get" | "tree" | "luauCacheFor">;
   passWork: PassWorkCounter;
-  typechecker: SparkdownTypechecker | undefined;
   censusEntries: readonly string[] | undefined;
   preludeUri: string;
   profilerId: string | undefined;
@@ -236,26 +233,6 @@ export function checkTypes(
       ]),
     ),
   };
-  if (host.typechecker) checkInline(host.typechecker, request, program);
   profile("end", host.profilerId, "validateTypes", uri);
   return request;
-}
-
-function checkInline(
-  typechecker: SparkdownTypechecker,
-  request: TypeCheckRequest,
-  program: SparkProgram,
-): void {
-  typechecker.beginCompile(request.globalNames);
-  for (const { uri, text, tree, mode, cache } of request.documents) {
-    const found = typeDiagnosticsOf(
-      request,
-      uri,
-      typechecker.checkDocument(uri, text, tree, modeFromName(mode)!, cache),
-    );
-    if (found.length > 0) {
-      ((program.diagnostics ??= {})[uri] ??= []).push(...found);
-    }
-  }
-  typechecker.endCompile();
 }

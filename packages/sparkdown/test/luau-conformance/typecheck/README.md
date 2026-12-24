@@ -4,7 +4,7 @@ This directory ports Luau's own type-checker tests, from `tests/` in [luau-lang/
 
 ## What runs
 
-Every case checks that Sparkdown reads its snippets as Luau: the parse check. A case's type assertions run only when its upstream file is switched on, in `CHECKED_AREAS` in `portedCases.ts`; each checker slice switches on the files it implements. A case whose file is off reports as skipped once its parse check passes. Setting `LUAU_TYPECHECK_AREAS` to `all`, or to a comma-separated list of upstream files, switches files on for one run. The checker is the port of Luau's type checker in `src/compiler/typecheck/luau/`; `checkLuau` checks a snippet with the globals of the case's fixture (`Fixture`, `BuiltinsFixture`, its new-solver-only child `TypeStateFixture`, `NegationFixture`, `IsSubtypeFixture`, `ExternTypeFixture`, or `RefinementExternTypeFixture`). From the repository root:
+Every case checks that Sparkdown reads its snippets as Luau: the parse check. A case's type assertions run only when its upstream file is switched on, in `OFFICIAL_AREAS` in `portedCases.ts`. A case whose file is off reports as skipped once its parse check passes. Setting `LUAU_TYPECHECK_AREAS` to `all`, or to a comma-separated list of upstream files, switches files on for one run in the TypeScript port of Luau's type checker in `src/compiler/typecheck/luau/`, which no compile uses; `checkLuau` checks a snippet with the globals of the case's fixture (`Fixture`, `BuiltinsFixture`, its new-solver-only child `TypeStateFixture`, `NegationFixture`, `IsSubtypeFixture`, `ExternTypeFixture`, or `RefinementExternTypeFixture`). From the repository root:
 
 ```bash
 LUAU_TYPECHECK_AREAS=all node scripts/test-suite.mjs run packages/sparkdown test/luau-conformance/typecheck/TypeInfer.primitives.test.ts --wait 900
@@ -14,7 +14,7 @@ LUAU_TYPECHECK_AREAS=all node scripts/test-suite.mjs run packages/sparkdown test
 
 A file listed in `OFFICIAL_AREAS` in `portedCases.ts` runs its assertions in Luau's own type checker. Switching a file on is that one entry; its cases do not change. `LUAU_OFFICIAL_AREAS`, set like `LUAU_TYPECHECK_AREAS`, switches files on for one run. The parse check still reads each snippet with Sparkdown's grammar.
 
-A file that `CHECKED_AREAS` or `LUAU_TYPECHECK_AREAS` also names runs on both checkers: each case registers a second test, whose name ends in `(TypeScript checker)`. New files go in `OFFICIAL_AREAS` only.
+A file that `LUAU_TYPECHECK_AREAS` also names runs on both checkers: each case registers a second test, whose name ends in `(TypeScript checker)`.
 
 `../officialCheck.ts` runs a check in the module `../upstream/VENDORING.md` describes (see "Official type-checker fixture"): Luau at the cases' pin, with upstream's own test fixtures. Its types are handles to Luau's types, so identity, subtyping, pack lengths and printing are answered by Luau, never worked out from printed text. What this path does that the TypeScript port cannot:
 

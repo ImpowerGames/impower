@@ -2,11 +2,11 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/luau/Error";
 import type { LuauUnitCheck } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
-import type { SparkdownTypechecker } from "../../src/compiler/typecheck/bridge/SparkdownTypechecker";
 import { toString } from "../../src/compiler/typecheck/luau/ToString";
 import { equivalentExports } from "../../src/compiler/typecheck/bridge/EquivalentExports";
 import { Location } from "../../src/compiler/typecheck/luau/Location";
 import { Scope } from "../../src/compiler/typecheck/luau/Scope";
+import { PortedTypeChecks } from "../typecheck/compiledTypes";
 import { functionType, genericType, genericTypePack, PrimitiveKind, Property, Props, tableType, TableIndexer, TableState, Type, TypeFun, TypePackVar } from "../../src/compiler/typecheck/luau/Type";
 
 const URI = "inmemory:///main.sd";
@@ -38,10 +38,6 @@ function newCompiler(text: string): SparkdownCompiler {
   const compiler = new SparkdownCompiler();
   compiler.configure({ files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
   return compiler;
-}
-
-function typechecker(compiler: SparkdownCompiler): SparkdownTypechecker {
-  return (compiler as unknown as { _validation: { typechecker: SparkdownTypechecker } })._validation.typechecker;
 }
 
 function unitTypes(check: LuauUnitCheck): string[] {
@@ -88,16 +84,16 @@ function unitGraphs(check: LuauUnitCheck): unknown {
   return { scopes, ast, cells };
 }
 
-function snapshot(compiler: SparkdownCompiler) {
+function snapshot(compiler: SparkdownCompiler, ported = new PortedTypeChecks()) {
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
-  const warnings = (program.diagnostics?.[URI] ?? [])
+  const warnings = (ported.check(compiler, program)[URI] ?? [])
     .filter((d) => TYPE_ERROR_KINDS.has(String(d.code)))
     .map((d) => {
       const message = typeof d.message === "string" ? d.message : d.message.value;
       return `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${d.code}: ${message}`;
     });
-  const types = typechecker(compiler).checksOf(URI).flatMap(unitTypes);
-  const graphs = typechecker(compiler).checksOf(URI).map(unitGraphs);
+  const types = ported.typechecker.checksOf(URI).flatMap(unitTypes);
+  const graphs = ported.typechecker.checksOf(URI).map(unitGraphs);
   return { warnings, types, graphs };
 }
 
@@ -109,11 +105,12 @@ function position(text: string, offset: number) {
 
 class Session {
   readonly compiler: SparkdownCompiler;
+  readonly ported = new PortedTypeChecks();
   private version = 1;
 
   constructor(public text: string) {
     this.compiler = newCompiler(text);
-    snapshot(this.compiler);
+    snapshot(this.compiler, this.ported);
   }
 
   edit(find: string, replace: string) {
@@ -123,14 +120,14 @@ class Session {
     this.text = this.text.slice(0, offset) + replace + this.text.slice(offset + find.length);
     this.version += 1;
     this.compiler.updateDocument({ textDocument: { uri: URI, version: this.version }, contentChanges: [{ range, text: replace }] });
-    const warm = snapshot(this.compiler);
-    const stats = { ...this.compiler.typecheckStats };
+    const warm = snapshot(this.compiler, this.ported);
+    const stats = { ...this.ported.typechecker.stats };
     const cold = snapshot(newCompiler(this.text));
     return { warm, cold, stats };
   }
 }
 
-describe("incremental type checking", () => {
+describe("incremental type checking in the TypeScript checker", () => {
   test("an edit inside one scope checks that scope again and reuses the rest", () => {
     const session = new Session(BASE);
     const { warm, cold, stats } = session.edit("local total: number = count + 1", "local total: string = count + 1");

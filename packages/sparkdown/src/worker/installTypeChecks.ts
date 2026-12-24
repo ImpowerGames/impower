@@ -24,7 +24,6 @@ export function installTypeChecks(
 ): InstalledTypeChecks {
   const checks = new ProgramTypeChecks(backend, options);
   let begun = 0;
-  compiler.validation.checksTypesSeparately = true;
 
   const run = async (request: TypeCheckRequest, typeCheck: number) => {
     const outcome = await checks.check(request);

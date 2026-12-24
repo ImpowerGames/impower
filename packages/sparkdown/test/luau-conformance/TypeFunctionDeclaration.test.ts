@@ -3,6 +3,7 @@ import { SparkdownDocumentRegistry } from "../../src/compiler/documents/Sparkdow
 import { checkLuau, describeDiagnostic } from "./typecheckTestHarness";
 import { testCompiler } from "../engineUnderTest";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
+import { compileTyped } from "../typecheck/compiledTypes";
 
 function annotationsOf(text: string, word: string) {
   const uri = "inmemory:///main.sd";
@@ -243,11 +244,11 @@ end
   });
 });
 
-function scriptDiagnostics(text: string): string[] {
+async function scriptDiagnostics(text: string): Promise<string[]> {
   const uri = "inmemory:///main.sd";
   const compiler = testCompiler();
   compiler.configure({ files: [{ uri, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
-  const program = compiler.compile({ textDocument: { uri } }).program;
+  const { program } = await compileTyped(compiler, uri);
   return (program.diagnostics?.[uri] ?? []).map((d) => {
     const message = typeof d.message === "string" ? d.message : d.message.value;
     return `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${message}`;
@@ -372,7 +373,7 @@ end
     ]);
   });
 
-  test("a script's top-level one reaches the checker", () => {
+  test("a script's top-level one is evaluated, and a value it does not admit is reported", async () => {
     const text = `---
 typecheck: strict
 ---
@@ -383,15 +384,13 @@ end
 type U = F<string>
 function _f()
   local _x: U = 1
+  local _y: U = true
 end
 
 scene start
 end
 `;
-    expect(scriptDiagnostics(text)).toEqual([
-      `7:9-7:18 ${CANNOT_EVALUATE}`,
-      "9:16-9:17 Expected this to be 'F<string>', but got 'number'; \nthe reduced type is `never`, and `number` is not a subtype of `never`",
-    ]);
+    expect(await scriptDiagnostics(text)).toEqual(["10:16-10:20 Expected this to be 'number | string', but got 'boolean'"]);
   });
 
   test("a use nested in a larger annotation reports that it cannot be evaluated once, on the use", () => {
@@ -431,7 +430,7 @@ local c: keyof<number> = a
     ).toEqual(["1:9-1:22 UninhabitedTypeFunction: Type 'number' does not have keys, so 'keyof<number>' is invalid"]);
   });
 
-  test("a use inside a script function reports that it cannot be evaluated once, on the use", () => {
+  test("a use inside a script function is evaluated", async () => {
     const text = `---
 typecheck: strict
 ---
@@ -451,10 +450,10 @@ scene start
   done
 end
 `;
-    expect(scriptDiagnostics(text).filter((d) => d.includes(CANNOT_EVALUATE))).toEqual([`8:22-8:31 ${CANNOT_EVALUATE}`]);
+    expect(await scriptDiagnostics(text)).toEqual(["9:11-9:12 Expected this to be 'string', but got 'number'"]);
   });
 
-  test("a script in the default mode reports nothing for a use", () => {
+  test("a script in the default mode reports nothing for a use", async () => {
     const text = `type function F(t)
     return t
 end
@@ -466,7 +465,7 @@ end
 scene start
 end
 `;
-    expect(scriptDiagnostics(text)).toEqual([]);
+    expect(await scriptDiagnostics(text)).toEqual([]);
   });
 
   const REQUIRES_LIST = "Type functions always require `<>` when referenced.";
@@ -492,28 +491,28 @@ end
   describe.each(["strict", "nonstrict"])("in %s mode", (mode) => {
     const head = `---\ntypecheck: ${mode}\n---\n\n`;
 
-    test.each(ALIAS_USES)("%s reads the same in a scene as in a function", (_, declarations, body) => {
-      const inFunction = scriptDiagnostics(`${head}${declarations}function _f()\n${body}end\n\nscene start\nend\n`);
-      expect(scriptDiagnostics(`${head}${declarations}scene start\n${body}end\n`)).toEqual(inFunction);
+    test.each(ALIAS_USES)("%s reads the same in a scene as in a function", async (_, declarations, body) => {
+      const inFunction = await scriptDiagnostics(`${head}${declarations}function _f()\n${body}end\n\nscene start\nend\n`);
+      expect(await scriptDiagnostics(`${head}${declarations}scene start\n${body}end\n`)).toEqual(inFunction);
       expect(inFunction.join("\n")).not.toContain(REQUIRES_LIST);
     });
 
-    test.each(ALIAS_USES)("%s reads the same in a branch as in a function", (_, declarations, body) => {
-      const inFunction = scriptDiagnostics(`${head}${declarations}function _f()\n\n\n${body}end\n\nscene start\nend\n`);
-      expect(scriptDiagnostics(`${head}${declarations}scene start\n  -> one\n  branch one\n${body}  end\nend\n`)).toEqual(inFunction);
+    test.each(ALIAS_USES)("%s reads the same in a branch as in a function", async (_, declarations, body) => {
+      const inFunction = await scriptDiagnostics(`${head}${declarations}function _f()\n\n\n${body}end\n\nscene start\nend\n`);
+      expect(await scriptDiagnostics(`${head}${declarations}scene start\n  -> one\n  branch one\n${body}  end\nend\n`)).toEqual(inFunction);
       expect(inFunction.join("\n")).not.toContain(REQUIRES_LIST);
     });
 
-    test("one without parameters still needs its `<>` in a scene, as in a function", () => {
+    test("one without parameters still needs its `<>` in a scene, as in a function", async () => {
       const declaration = "type function F()\n  return types.number\nend\n";
       const body = "  local _x: F = 1\n";
-      const inFunction = scriptDiagnostics(`${head}${declaration}function _f()\n${body}end\n\nscene start\nend\n`);
+      const inFunction = await scriptDiagnostics(`${head}${declaration}function _f()\n${body}end\n\nscene start\nend\n`);
       expect(inFunction).toContain(`8:12-8:13 ${REQUIRES_LIST}`);
-      expect(scriptDiagnostics(`${head}${declaration}scene start\n${body}end\n`)).toEqual(inFunction);
+      expect(await scriptDiagnostics(`${head}${declaration}scene start\n${body}end\n`)).toEqual(inFunction);
     });
   });
 
-  test("a script's top-level one that nothing uses reports nothing", () => {
+  test("a script's top-level one that nothing uses reports nothing", async () => {
     const text = `---
 typecheck: strict
 ---
@@ -528,6 +527,6 @@ end
 scene start
 end
 `;
-    expect(scriptDiagnostics(text)).toEqual([]);
+    expect(await scriptDiagnostics(text)).toEqual([]);
   });
 });

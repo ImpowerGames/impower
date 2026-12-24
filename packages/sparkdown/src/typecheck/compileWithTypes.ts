@@ -10,10 +10,10 @@ export async function compileWithTypes(
 ): Promise<CompiledProgramParams> {
   const result = compiler.compile(params);
   const request = compiler.validation.typeCheckRequest(result.program);
-  if (!request) return result;
+  if (!request) throw new Error("The compile left nothing to check types with, because its configuration skips validation");
   const outcome = await checks.check(request);
   if (outcome.status === "superseded") throw new Error("A newer check replaced the type check of this compile");
   if (outcome.status === "unavailable") throw new Error(outcome.message);
   const diagnostics = withTypeDiagnostics(result.program.diagnostics, outcome.diagnostics);
-  return { ...result, program: { ...result.program, diagnostics } };
+  return { ...result, types: "checked", program: { ...result.program, diagnostics } };
 }
