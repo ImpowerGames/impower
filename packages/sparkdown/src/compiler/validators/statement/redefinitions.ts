@@ -27,7 +27,6 @@ import type { FactPlace, GroupOutcome, GroupValidator, NodeView, ProjectReadView
 import { BUILTIN_ENTRY } from "../inputTables";
 import { builtinKindShape, hasFixedFields, isRecursiveType } from "../tables/definitionProperties";
 import { AMENDMENT_NODES } from "../syntax/amendHeaderForm";
-import { statementReader } from "../viewReader";
 
 interface WrittenProperty {
   key: string;
@@ -62,6 +61,7 @@ const readsScriptValue = (fields: readonly ConfigField[]): boolean =>
 const propertiesOf = (
   fields: readonly ConfigField[],
   text: (from: number, to: number) => string,
+  base: number,
 ): WrittenProperty[] =>
   fields.flatMap((field) => {
     if (field.kind === "item" || field.key.startsWith("$")) return [];
@@ -69,10 +69,10 @@ const propertiesOf = (
     const block = field.kind === "field" && field.value.kind === "table" && field.value.form === "block" ? field.value : null;
     return {
       key: field.key,
-      at,
+      at: at - base,
       text: text(at, field.keySpan.to),
       isDeclared: field.declared !== undefined,
-      ...(block ? { inner: propertiesOf(block.fields, text) } : {}),
+      ...(block ? { inner: propertiesOf(block.fields, text, base) } : {}),
     };
   });
 
@@ -105,8 +105,16 @@ function defineFact(node: NodeView): DefinitionFact | undefined {
   if (OWN_KEYWORD_KINDS.has(kind)) return undefined;
   const from = (kindNode ?? nameNode).from;
   const target = kindNode ? `${kind}.${named}` : kind;
-  const text = statementReader(node);
-  const fields = !kindNode || kind === "style" ? readDefine(node, text).fields : [];
+  const { properties, readsScript } =
+    !kindNode || kind === "style"
+      ? node.inTree((define, text) => {
+          const { fields } = readDefine(define, text);
+          return {
+            properties: propertiesOf(fields, text, define.from - node.from),
+            readsScript: kind === "style" && readsScriptValue(fields),
+          };
+        })
+      : { properties: [], readsScript: false };
   return {
     kind,
     name: kindNode ? named : KIND_DEFAULTS,
@@ -114,8 +122,8 @@ function defineFact(node: NodeView): DefinitionFact | undefined {
     mode: "override",
     form: `override ${target} { … }`,
     hasParent: defineParentNode(node) !== null,
-    readsScript: kind === "style" && readsScriptValue(fields),
-    ...(kindNode ? {} : { properties: propertiesOf(fields, text) }),
+    readsScript,
+    ...(kindNode ? {} : { properties }),
     before: DEFINE_BEFORE_TARGET.exec(node.text().slice(0, from - node.from))?.[0] ?? "",
     from,
     to: nameNode.to,

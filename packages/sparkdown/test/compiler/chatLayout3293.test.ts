@@ -100,12 +100,12 @@ describe("the built-in chat layout (I-3293)", () => {
   });
 
   test("an author's style named for a chat class changes its look", () => {
-    const { program, found } = compiled(`define style.chatbubble {
+    const { program, found } = compiled(`override style.chatbubble {
   background_color = "#3a3a3c"
   padding = "12px 16px"
 }
 
-define style.chatavatar {
+override style.chatavatar {
   width = "48px"
   height = "48px"
 }
@@ -119,7 +119,7 @@ ${STORY}`);
   test.each([false, true])(
     "the built-in streams set their pacing with props, and an author's own `layout chat` replaces them with no diagnostic (builtins seeded: %s)",
     (seedBuiltinsIntoStory) => {
-      const text = `layout chat {
+      const text = `replace layout chat {
   chatwindow {
     stream.chatthread #advance=auto #pause=1s #stack=bottom {
       template.dialogue.chatmessage { text }

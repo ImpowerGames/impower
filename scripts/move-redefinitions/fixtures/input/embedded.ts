@@ -14,3 +14,15 @@ ${PLAIN}`;
 export const ESCAPED = "store a = 1\nscreen textbox {\n  text \"Hi\"\n}\n";
 
 export const PROSE = "a layout main of its own";
+
+export const JOINED = [
+  "define config {",
+  "  volume = 1",
+  "}",
+  "",
+  "define config.ui {",
+  "  match = 1",
+  "}",
+].join("\n");
+
+export const CUT = "define config {";

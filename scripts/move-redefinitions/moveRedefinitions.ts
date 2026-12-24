@@ -16,6 +16,7 @@ interface Redefinitions {
 }
 
 const MAIN = "file://proj/main.sd";
+const CUT_KIND = /\bdefine\s+\w+\s*\{\s*$/;
 const HEADER = /\b(?:define|layout|screen|component)\s/;
 const NONE: Redefinitions = { edits: [], unread: [] };
 
@@ -86,7 +87,12 @@ function moveReadings(source: string, literals: readonly (readonly Reading[])[])
   const unread = new Set<number>();
   for (const { text, at } of literals.flat()) {
     const found = redefinitionsIn(text);
+    const cut = text.search(CUT_KIND);
     for (const move of found.edits) {
+      if (move[0]!.from === cut) {
+        unread.add(at[cut]!);
+        continue;
+      }
       moved.add(at[move[0]!.from]!);
       for (const { from, to, insert } of move) edits.set(at[from]!, { from: at[from]!, to: at[to]!, insert });
     }
@@ -95,11 +101,37 @@ function moveReadings(source: string, literals: readonly (readonly Reading[])[])
   return {
     text: applyEdits(source, inOrder(edits.values())),
     moved: moved.size,
-    unread: inOrder(unread).map((at) => lineOf(source, at)),
+    unread: inOrder([...unread].filter((at) => !moved.has(at))).map((at) => lineOf(source, at)),
   };
 }
 
-export const moveScript = (source: string, typescript: typeof ts, fileName = "file.ts"): MoveResult =>
-  moveReadings(source, scriptReadings(source, typescript, fileName));
+function joinedReadings(
+  source: string,
+  typescript: typeof ts,
+  fileName: string,
+  literals: readonly (readonly Reading[])[],
+): Reading[] {
+  const joined: Reading[] = [];
+  const isJoined = ({ parent }: ts.Node) => typescript.isPropertyAccessExpression(parent) && parent.name.text === "join";
+  const visit = (node: ts.Node) => {
+    if (typescript.isArrayLiteralExpression(node) && isJoined(node)) {
+      const reading: Reading = { text: "", at: [] };
+      for (const element of node.elements) {
+        const line = literals.find(([literal]) => literal!.at[0]! > element.getStart() && literal!.at[0]! < element.end)?.[0];
+        reading.text += `${line?.text ?? ""}\n`;
+        reading.at.push(...(line?.at ?? []), element.end);
+      }
+      joined.push(reading);
+    }
+    typescript.forEachChild(node, visit);
+  };
+  visit(typescript.createSourceFile(fileName, source, typescript.ScriptTarget.Latest, true));
+  return joined;
+}
+
+export function moveScript(source: string, typescript: typeof ts, fileName = "file.ts"): MoveResult {
+  const literals = scriptReadings(source, typescript, fileName);
+  return moveReadings(source, [...literals, joinedReadings(source, typescript, fileName, literals)]);
+}
 
 export const moveJsonLines = (source: string): MoveResult => moveReadings(source, jsonReadings(source));

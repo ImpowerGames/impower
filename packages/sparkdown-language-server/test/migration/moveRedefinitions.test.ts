@@ -65,8 +65,10 @@ describe("scripts/move-redefinitions.mjs", { timeout: 120_000 }, () => {
   test("--check passes once nothing is left, and lists the headers it leaves for a person", () => {
     const result = run("--check", copyOf("expected"));
     expect(result.status, result.stdout).toBe(0);
-    expect(result.stdout).toContain("0 files to move, 2 places left to read, 0 errors");
-    for (const line of [26, 37]) expect(result.stdout).toContain(`interface.sd:${line}\n`);
+    expect(result.stdout).toContain("0 files to move, 3 places left to read, 0 errors");
+    for (const place of ["embedded.ts:28", "interface.sd:26", "interface.sd:37"]) {
+      expect(result.stdout).toContain(`${place}\n`);
+    }
   });
 
   test("a target that is not there is refused", () => {

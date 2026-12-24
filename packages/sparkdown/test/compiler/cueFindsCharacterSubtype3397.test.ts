@@ -181,7 +181,7 @@ define character.hero as companion {
   name = "HERO"
 }
 
-define style.card {
+override style.card {
 }
 
 define character.card {
@@ -273,7 +273,9 @@ scene start
     Me.
 end
 `);
-    expect(messagesOf(program).some((message) => message.startsWith("Duplicate identifier"))).toBe(true);
+    expect(messagesOf(program)).toContain(
+      "Redefinition of character `hero`, previously defined at line 5. Use `override character.hero { … }` to change it.",
+    );
   });
 
   test("a define whose type does not descend from character is still not a character", () => {
