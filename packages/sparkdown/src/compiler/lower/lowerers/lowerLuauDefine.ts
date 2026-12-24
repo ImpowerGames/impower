@@ -16,7 +16,6 @@ import {
   defineCellName,
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefineCellBinding";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
-import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { setStructField } from "../../../program/StructDefinition";
 import { amendKeywordNode } from "../../syntax/amendSyntax";
 import {
@@ -288,10 +287,7 @@ function buildDefineContext(
       ...(parent ? { $extends: parent } : {}),
     };
     for (const prop of named) {
-      let value =
-        prop.expr instanceof VariableReference ? expressionToContextValue(prop.expr) : undefined;
-      if (value === undefined) value = coerceScalarLiteral(prop.value, ctx);
-      if (value === undefined) value = expressionToContextValue(prop.expr);
+      const value = coerceScalarLiteral(prop.value, ctx) ?? expressionToContextValue(prop.expr);
       if (value !== undefined) setStructField(struct, prop.name, value);
     }
     return { [type]: { [name]: struct } };
@@ -300,8 +296,7 @@ function buildDefineContext(
   if (!type) return undefined;
   const struct: Record<string, unknown> = { $type: type, $name: "$default" };
   for (const prop of named) {
-    let value = coerceScalarLiteral(prop.value, ctx);
-    if (value === undefined) value = expressionToContextValue(prop.expr);
+    const value = coerceScalarLiteral(prop.value, ctx) ?? expressionToContextValue(prop.expr);
     if (value !== undefined) setStructField(struct, prop.name, value);
   }
   if (type === "texteffect" && KEYFRAMES_KEY in struct) {

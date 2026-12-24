@@ -15,6 +15,7 @@ import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
+import { ContextVariable } from "../../syntax/contextEntries";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { hasTypedValueCheck, propertyValueCandidates } from "../../syntax/defineSyntax";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";
@@ -121,6 +122,11 @@ export interface DefineKey {
   keyExpr?: Expression;
 }
 
+function isNameOrReference(expr: AstExpr): boolean {
+  const length = pathNames(expr)?.length;
+  return length === 1 || length === 2;
+}
+
 function isNonScalarLuauExpr(expr: AstExpr): boolean {
   return (
     expr instanceof AstExprSparkdownRegex ||
@@ -128,7 +134,7 @@ function isNonScalarLuauExpr(expr: AstExpr): boolean {
     expr instanceof AstExprCall ||
     expr instanceof AstExprFunction ||
     (expr instanceof AstExprBinary && expr.op === BinaryOp.Concat) ||
-    pathNames(expr)?.length === 2
+    isNameOrReference(expr)
   );
 }
 
@@ -178,12 +184,11 @@ export function coerceScalarLiteral(value: DefineValue | null, ctx: LowerContext
 export const nameExpression = (name: string, bytes?: Uint8Array): StringExpression =>
   new StringExpression([bytes ? Text.ofBytes({ bytes, raw: true }) : new Text(name)]);
 
+const isBareWord = (expr: VariableReference): boolean => expr.path.length === 1 && !expr.readsVarargs;
+
 function structRefPath(expr: VariableReference): [string, string] | null {
-  if (expr.readsVarargs) return null;
   const path = expr.path;
-  if (path.length === 1) return ["", path[0] ?? ""];
-  if (path.length === 2) return [path[0] ?? "", path[1] ?? ""];
-  return null;
+  return path.length === 2 ? [path[0]!, path[1]!] : null;
 }
 
 function contextKey(key: ObjectExpressionKey): string | null {
@@ -223,7 +228,13 @@ export const readsOneOf = (expr: VariableReference, names: ReadonlySet<string>):
   names.has(expr.path[0] ?? "");
 
 export function withoutReadsOf(expr: Expression, names: ReadonlySet<string>): Expression | null {
-  if (expr instanceof VariableReference) return readsOneOf(expr, names) ? null : referenceTable(expr);
+  if (expr instanceof VariableReference) {
+    if (readsOneOf(expr, names)) return null;
+    if (!isBareWord(expr)) return referenceTable(expr);
+    const start = new VariableReference(expr.pathIdentifiers);
+    start.mayBeUndefined = true;
+    return start;
+  }
   if (!(expr instanceof ObjectExpression) || expr.entries.length === 0) return withStructRefs(expr);
   const entries: ObjectExpressionEntry[] = [];
   for (const entry of expr.entries) {
@@ -262,7 +273,7 @@ export function withStructRefs(
     return parts ? new PartsExpression(pieceObjects(parts)) : null;
   }
   if (expr instanceof VariableReference) {
-    return readsOneOf(expr, variables)
+    return isBareWord(expr) || readsOneOf(expr, variables)
       ? new VariableReference(expr.pathIdentifiers)
       : structReference(expr);
   }
@@ -295,6 +306,7 @@ export function expressionToContextValue(expr: Expression | null): unknown {
       : undefined;
   }
   if (expr instanceof VariableReference) {
+    if (isBareWord(expr)) return new ContextVariable(expr.name);
     const path = structRefPath(expr);
     return path ? { $type: path[0], $name: path[1] } : undefined;
   }

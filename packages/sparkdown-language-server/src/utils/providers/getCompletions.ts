@@ -61,7 +61,7 @@ import {
   isConfigDefineKind,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
-import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
+import { type ConfigDefineCursor, configCursorAt, plainDefineCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
 import { type FrontMatterValueAt, frontMatterValueAt } from "./frontMatterValueAt";
 import { addConfigSettingCompletions, configSettingCursorAt } from "./configSettingHelp";
 import { addDefineNumberCompletions } from "./defineNumberFormHelp";
@@ -232,6 +232,8 @@ const LUAU_KEYWORD_DESCRIPTIONS: Record<string, string> = {
 
 const STYLING_DEFINE_TYPES: string[] = ["style"];
 
+const REFERENCE_NAME = /^[\p{L}_][\p{L}\p{N}_@]*$/u;
+const BARE_VALUE_WORD = /^(?:[\p{L}_][\p{L}\p{N}_]*)?$/u;
 const IMAGE_TYPES = ["filteredimage", "layeredimage", "image"];
 const IMAGE_COMMAND_NAME_TYPES = [...IMAGE_TYPES, "video"];
 const MOVIE_CLAUSE_KEYWORDS = ["loop", "once", "mute"];
@@ -1793,6 +1795,32 @@ const addConfigValueCompletions = (
     });
   }
 };
+
+const addReferenceValueCompletions = (
+  completions: Map<string, CompletionItem>,
+  program: SparkProgram | undefined,
+  config: SparkdownCompilerConfig | undefined,
+  type: string,
+  name: string,
+  path: string,
+  range: Range,
+  context: CompletionContext | undefined,
+  spacing: string,
+) => {
+  const options = new Map<string, CompletionItem>();
+  addConfigValueCompletions(options, program, config, type, name, path, "none", "", range, context, new Set(), spacing);
+  for (const [label, item] of options) {
+    if (item.kind !== CompletionItemKind.Constructor || !REFERENCE_NAME.test(label)) continue;
+    const isFile = IMAGE_TYPES.includes(item.labelDetails?.description ?? "") && Object.hasOwn(program?.context?.["image"] ?? {}, label);
+    completions.set(
+      label,
+      isFile
+        ? { ...item, labelDetails: { description: "image" }, data: { type: "image", name: label }, textEdit: { range, newText: `${spacing}image.${label}` } }
+        : item,
+    );
+  }
+};
+
 const addStructPropertyValueCompletions = (
   completions: Map<string, CompletionItem>,
   program: SparkProgram | undefined,
@@ -3624,6 +3652,26 @@ const completionsAt = (
         );
       }
       return buildCompletions();
+    }
+    const plainDefine =
+      configDefine || isInDefineMethod(leftStack) || insideElementValue(tree, documentCursorOffset)
+        ? undefined
+        : leftStack.find((node) => node.name === "LuauDefine");
+    const plainCursor = plainDefine ? plainDefineCursorAt(plainDefine.node, documentCursorOffset, read) : null;
+    const plainValue = plainCursor?.value;
+    if (plainCursor && plainValue?.key && !plainValue.quote && BARE_VALUE_WORD.test(read(plainValue.typedFrom, documentCursorOffset))) {
+      addReferenceValueCompletions(
+        completions,
+        program,
+        config,
+        braceDefine.type,
+        braceDefine.name,
+        "." + [...plainCursor.path, plainValue.key].join("."),
+        document.range(plainValue.typedFrom, plainValue.restTo),
+        context,
+        valueSpacing(plainValue, plainValue.typedFrom, read),
+      );
+      if (plainValue.typedFrom === documentCursorOffset) return buildCompletions();
     }
   }
 

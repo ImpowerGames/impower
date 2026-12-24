@@ -24,7 +24,7 @@ define image.WIDE_INLINE {
 }
 
 define layeredimage.STACK {
-  assets = { NARROW_INLINE, WIDE_INLINE }
+  assets = { image.NARROW_INLINE, image.WIDE_INLINE }
 }
 
 define framing.sofa {
