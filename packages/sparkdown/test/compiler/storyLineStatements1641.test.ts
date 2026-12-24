@@ -87,6 +87,31 @@ describe("a story line reports Luau's errors for what follows its first statemen
   });
 });
 
+describe("text after a block's `end` is Luau on a line that begins with a declaration or an assignment", () => {
+  test.each([
+    "x = 1; if x == 1 then y = 3 end He left",
+    "local x = 1; do y = 2 end Hello there",
+    "x = 1 for i = 1, 2 do y = i end He left",
+    "x = 1; do y = 2 end [[pic]]",
+    "x = 1; while x < 2 do x += 1 end 5; y = 2",
+  ])("%s", (line) => {
+    const official = officialErrorList(`${line}\n`);
+    expect(official.length).toBeGreaterThan(0);
+    expect(syntaxErrors(`${SCENE}${line}\n  Shown.\nend\n`)).toEqual(shifted(official, 1, 2));
+    expect(shownText(`${SCENE}${line}\n  Shown.\nend\n`)).toEqual(["Shown."]);
+  });
+});
+
+describe("an option's line reports Luau's errors and shows nothing of what Luau rejects", () => {
+  test.each(["x = 1; hello", "x = 1 ? 2", "local x = 1 hello", "x = 1; y(1) hello", "x = 1; do y = 3 end He left", "x = 1; 5; y = 2", "do x = 1; hello end"])("%s", (line) => {
+    const official = officialErrorList(`${line}\n`);
+    expect(official.length).toBeGreaterThan(0);
+    const source = `scene start\n  cycle\n  | ${line}\n  | Shown.\n  end\nend\n`;
+    expect(syntaxErrors(source)).toEqual(shifted(official, 2, 4));
+    expect(shownText(source)).toEqual(["Shown."]);
+  });
+});
+
 describe("text left over after a declaration that ends in a `.` is reported once, in Luau's words", () => {
   const line = "local x = 1 He left.";
   test.each([

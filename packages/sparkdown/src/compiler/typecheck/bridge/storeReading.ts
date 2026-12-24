@@ -54,7 +54,7 @@ function readDeclarationLine(
   const found = documentText[declaration.to - 1] === "\n" ? declaration.to : documentText.indexOf("\n", declaration.to);
   const lineEnd = found < 0 ? documentText.length : found;
   let storyEnd = declaration.to;
-  for (let n = declaration.nextSibling; n && n.from < lineEnd && n.name !== "Newline" && !n.name.startsWith("Luau"); n = n.nextSibling) {
+  for (let n = declaration.nextSibling; n && n.from < lineEnd && n.name !== "Newline" && n.name !== "Divert" && !n.name.startsWith("Luau"); n = n.nextSibling) {
     storyEnd = Math.min(n.to, lineEnd);
   }
   const story = /\S/.test(documentText.slice(declaration.to, storyEnd));

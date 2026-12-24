@@ -29,7 +29,7 @@ import {
   isExplicitRuleName,
   nodeNameSet,
 } from "../../syntax/ruleNames";
-import { enclosingUnclosedIslandEnd } from "../../syntax/storyBlocks";
+import { enclosingUnclosedIslandEnd, storyStatementsIn } from "../../syntax/storyBlocks";
 import {
   AstExprCall,
   AstExprFunction,
@@ -334,10 +334,15 @@ export function lowerArms(
     : content;
   let current: AlternatorArm | null = null;
   let armNodes: SyntaxNode[] = [];
+  let statements: SyntaxNode[] = [];
   const reportArm = () => {
     if (valued && current) current.body = valueArmBody(armNodes, ctx, valued, needsNames && current.key === null);
     else reportArmReading(armNodes, ctx, false);
+    for (const statement of statements) {
+      reportReadingErrors(readBlockAst([statement], ctx)?.source.errors ?? [], statement, ctx, "expression");
+    }
     armNodes = [];
+    statements = [];
   };
   const startArm = (separator: SyntaxNode): AlternatorArm => {
     const arm = { key: readArmKey(separator, ctx), body: [], from: separator.from, to: separator.to };
@@ -354,6 +359,7 @@ export function lowerArms(
     } else if (current) {
       if (!isTrivia(part[0]!)) current.to = part[part.length - 1]!.to;
       lowerArmElement(part, current, armNodes, valued, ctx);
+      if (!valued) statements.push(...part.flatMap(storyStatementsIn));
     }
   }
   reportArm();

@@ -43,6 +43,14 @@ export const isMarkedStatement = (node: SyntaxNodeLike): boolean => {
   return !!begin && !!getDescendent("LuauExplicitStatementMark", begin);
 };
 
+export function storyStatementsIn(node: SyntaxNode): SyntaxNode[] {
+  if (STORY_STATEMENTS.has(node.name)) return [node];
+  if (node.name.includes("Alternator") || node.name.startsWith("LuauFunction")) return [];
+  const statements: SyntaxNode[] = [];
+  for (let child = node.firstChild; child; child = child.nextSibling) statements.push(...storyStatementsIn(child));
+  return statements;
+}
+
 const isUnmarkedStatement = (node: SyntaxNodeLike): boolean =>
   STORY_STATEMENTS.has(node.name) && !isMarkedStatement(node);
 

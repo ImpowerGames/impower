@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
+import { withoutDivertStop } from "./grammarSource";
 
 type Patterns = { include: string }[];
 const repository = GRAMMAR_DEFINITION.repository as unknown as Record<
@@ -36,11 +37,12 @@ describe("the two reassignment rules", () => {
     expect(luau.patterns!.map((p) => p.include)).toContain("#LuauAssignmentOperation");
   });
 
-  test("share their end, except the Luau rule's line-start statement end and stop before a `|`, and the narrative rule's stop before an `&`", () => {
+  test("share their end, except the Luau rule's line-start statement end and stop before a `|`, and the narrative rule's stops before a divert and an `&`", () => {
     const statementMarkStop = "|(?=(?:[^\\S\\n\\r])*[&])";
-    expect(narrative.end!.endsWith(statementMarkStop)).toBe(true);
+    const narrativeEnd = withoutDivertStop(narrative.end!);
+    expect(narrativeEnd.endsWith(statementMarkStop)).toBe(true);
     expect(luau.end!).not.toContain(statementMarkStop);
-    expect(luau.end!.startsWith(`${narrative.end!.slice(0, -statementMarkStop.length)}|(?<=^`)).toBe(true);
+    expect(luau.end!.startsWith(`${narrativeEnd.slice(0, -statementMarkStop.length)}|(?<=^`)).toBe(true);
     const separatorStop = "|(?=(?:[^\\S\\n\\r])*[|])";
     expect(luau.end!.endsWith(separatorStop)).toBe(true);
     expect(narrative.end!).not.toContain(separatorStop);
