@@ -572,6 +572,32 @@ test.each(["define style.other", "layout other", "screen other", "component othe
   },
 );
 
+describe("a declaration written inside a configuration definition gets one report", () => {
+  const OPENINGS = [["define style.other", "style"], ["layout other", "layout"], ["screen other", "screen"], ["component other", "component"]];
+  const HEADERS = ["define style.mine", "override style", "override style.mine", "replace style.mine", "define animation.mine", "override animation"];
+  const PLACES: [string, string[], string[], string?][] = [
+    ["at the top of the body", [], []],
+    ["in a nested block", ["hover {"], ["}"]],
+    ["in a block two levels deep", ["hover {", "inner {"], ["}", "}"]],
+    ["in a table value of a nested block", ["hover {", "edge = {"], ["}", "}"], "a define"],
+    ["in a loop of a nested block", ["hover {", "while true do"], ["end", "}"], "a while loop"],
+  ];
+
+  test.each(PLACES)("%s", (_, before, after, position) => {
+    for (const header of HEADERS) {
+      const base = /^(?:override|replace) \S+\./.test(header) ? `define ${header.split(" ")[1]} {\n}\n\n` : "";
+      for (const [opening, keyword] of OPENINGS) {
+        const lines = [`${header} {`, ...before, `${opening} {`, "}", ...after, "}"];
+        const text = `scene start\n  A coin.\nend\n\n${base}${lines.join("\n")}\n`;
+        const at = text.split("\n").indexOf(`${opening} {`);
+        const found = reported(configured(text)).filter(({ from }) => from[0] === at).map(({ text: message }) => message);
+        const expected = position ? `'${keyword}' is a top-level declaration and cannot be written inside ${position}` : NOT_A_FIELD;
+        expect(found, `${header}: ${opening}`).toEqual([expected]);
+      }
+    }
+  });
+});
+
 test("editing a statement in a nested block reports what a cold compile does", { timeout: 300000 }, () => {
   const written = (line: string) =>
     `${TYPE}define gadget.mine {\n  hover {\n    first = 5\n    ${line}\n  }\n}\n\ndefine style.mine {\n  hover {\n    first = 5\n    ${line}\n  }\n}\n`;

@@ -1,7 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
-import { amendKeywordNode } from "../../syntax/amendSyntax";
+import { amendKeywordNode, configKindOf } from "../../syntax/amendSyntax";
 import { blockIsClosed } from "../../syntax/braceBlocks";
 import { findChildByName, isTopLevelNode } from "../../syntax/cstTraversal";
 import { isFunctionBody, nestedDeclarationPosition } from "../../syntax/declarationPlacement";
@@ -289,9 +289,10 @@ export function validateDefineBodyDeclarations(
   ctx: LowerContext,
 ): InkDiagnostic[] {
   const found: InkDiagnostic[] = [];
-  const reportsMembers = configDefineKind(define, (from, to) => ctx.read(from, to)) !== null;
+  const reportsMembers = configKindOf(define, (from, to) => ctx.read(from, to)) !== null;
   const visit = (parent: SyntaxNode) => {
-    const reported = reportsMembers && defineOfMemberContent(parent)?.from === define.from;
+    const reported = reportsMembers
+      && (parent.name === "LuauDefineBlock_content" || defineOfMemberContent(parent)?.from === define.from);
     for (let child = parent.firstChild; child; child = child.nextSibling) {
       if (isFunctionBody(child.name)) continue;
       const misplaced = validateTopLevelDeclaration(child, ctx);
