@@ -31,7 +31,7 @@ export const traverse = <T>(
 
 const ERROR_NODES: ReadonlySet<string> = new Set(["ERROR_UNRECOGNIZED", "ERROR_INCOMPLETE"]);
 
-export const isErrorNode = (node: SyntaxNodeLike): boolean => ERROR_NODES.has(node.name);
+export const isErrorNode = (node: Pick<SyntaxNodeLike, "name">): boolean => ERROR_NODES.has(node.name);
 
 export function ancestorMatching(
   node: { parent?: any } | undefined,
