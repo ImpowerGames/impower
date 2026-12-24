@@ -1,8 +1,10 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { Module } from "../../../core/classes/Module";
 import { type LoadInstruction } from "../../../core/types/Instruction";
 import { type Instructions } from "../../../core/types/Instructions";
+import { changeContent } from "../../ui/media/pictureChanges";
 import {
   AssetPinCoordinator,
   type PredictedBatch,
@@ -87,7 +89,8 @@ export class AssetModule extends Module<
       get sceneAssets() { return self._game.program.sceneAssets; },
       hasWorld: (name) => {
         const worlds = (self.context as Record<string, any>)?.["world"];
-        return Boolean(typeof worlds?.[name]?.src === "string" && worlds[name].src);
+        const src = ownEntry<any>(worlds, name)?.src;
+        return Boolean(typeof src === "string" && src);
       },
       loadWorld: (name) => self._game.module.world.loadWorld(name),
       beginLoading: (tr, scene) => self._game.module.ui.beginLoading(tr, scene),
@@ -116,10 +119,18 @@ export class AssetModule extends Module<
       isSceneLoadPinned: (flow) => self._pins.isSceneLoaded(flow),
       shown: (target) => self._game.module.ui.image.shown(target),
       showing: () => self._game.module.ui.image.showing(),
+      queuedBeats: () => self._game.module.interpreter.queuedBeats,
+      standing: (target, asset) => self._game.module.ui.casts.standing(target, asset),
       stylePictures: () => self._game.module.ui.stylePictures(),
       getFraming: (name) => self._game.module.ui.getFraming(name),
       effectScale: (event) => self._game.module.ui.image.effectScale(event),
-      predictPicture: (assets, speaker, morph) => self._game.module.ui.image.predict(assets, speaker, morph),
+      predictPicture: (assets, speaker, morph, before) => {
+        const { ui } = self._game.module;
+        const content = ui.image.predict(assets, speaker, morph);
+        return content && before
+          ? changeContent(ui, content, { control: "show", assets, speaker, morph }, { control: "show", speaker, ...before })
+          : content;
+      },
     };
   }
 
@@ -222,10 +233,10 @@ export class AssetModule extends Module<
   protected predictFrom(
     flow: string,
     address: ProgramAddress | null | undefined,
-    inclusive: boolean,
+    entering: boolean,
   ): void {
     this._pins.predict(
-      this._predictor.predictFrom(flow, address, inclusive, this.media),
+      this._predictor.predictFrom(flow, address, entering, this.media, entering),
     );
   }
 
@@ -234,12 +245,12 @@ export class AssetModule extends Module<
       return;
     }
     const flow = this._game.sceneTracker.current;
-    const entry = flow ? this._game.program.sceneAssets?.[flow] : undefined;
+    const entry = flow ? ownEntry(this._game.program.sceneAssets, flow) : undefined;
     const pictures =
       flow && entry
         ? this._predictor.drawAheadPictures(flow, entry, this.shownAddressIn(flow), this.previewing)
         : [];
-    void this.emit(DrawAheadMessage.type.notification({ pictures }));
+    void this.emit(DrawAheadMessage.type.notification({ pictures, ...(this.previewing ? { previewing: true } : {}) }));
   }
 
   onBeatDisplayed(): void {
@@ -333,7 +344,7 @@ export class AssetModule extends Module<
     this._pins.dropUnstackedScenePins(scene, stack);
     this._pins.showReachedLoads();
     const address = this.shownAddressIn(scene);
-    const ahead = this._predictor.predictFrom(scene, address, false, this.media);
+    const ahead = this._predictor.predictFrom(scene, address, false, this.media, true);
     if (ahead.length === 0 || !this._pins.hasPredicted(ahead)) {
       this.predictFrom(scene, address, true);
     }

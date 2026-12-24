@@ -213,10 +213,13 @@ export const CHECKED_AREAS: readonly string[] = [
 ];
 
 export const OFFICIAL_AREAS: readonly string[] = [
+  "NonStrictTypeChecker.test.cpp",
+  "NonstrictMode.test.cpp",
   "TypeInfer.test.cpp",
   "TypeInfer.annotations.test.cpp",
   "TypeInfer.aliases.test.cpp",
   "TypeInfer.anyerror.test.cpp",
+  "TypeInfer.builtins.test.cpp",
   "TypeInfer.cfa.test.cpp",
   "TypeInfer.classes.test.cpp",
   "TypeInfer.const.test.cpp",

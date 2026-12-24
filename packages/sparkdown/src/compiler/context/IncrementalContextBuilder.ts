@@ -1,3 +1,5 @@
+import { setStructField } from "../../program/StructDefinition";
+import { ensureTable } from "../syntax/contextEntries";
 import { diagnoseRareAttributeOptions, type AttributeVocabulary } from "../../attributes";
 import { createBesideImageDefinitions } from "../../attributes/besideSource";
 import { fontFileNameOf } from "../../attributes/fontFileName";
@@ -146,13 +148,6 @@ const bindingsSignature = (bindings: ContextSources["bindings"]): string => {
 
 const ownTable = (context: Context, type: string): { [name: string]: any } | undefined =>
   Object.hasOwn(context, type) ? context[type] : undefined;
-
-const ensureTable = (context: Context, type: string): { [name: string]: any } => {
-  if (!Object.hasOwn(context, type) || !context[type]) {
-    Object.defineProperty(context, type, { value: {}, enumerable: true, configurable: true, writable: true });
-  }
-  return context[type]!;
-};
 
 const fileWarning = (message: string): SparkDiagnostic => ({
   range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
@@ -364,7 +359,7 @@ export class IncrementalContextBuilder {
     const draft: Context = {};
     const written = amendedTypes.size > 0 ? sources.written?.() : undefined;
     for (const [type, inherited] of Object.entries(sources.seed)) {
-      const structs = (amendedTypes.has(type) && written?.[type]) || inherited;
+      const structs = (amendedTypes.has(type) && written && ownTable(written, type)) || inherited;
       if (sources.cloneSeed) ensureTable(draft, type);
       for (const [name, struct] of Object.entries(structs ?? {})) {
         setContextEntry(
@@ -561,12 +556,13 @@ export class IncrementalContextBuilder {
     const images = ensureTable(draft, "image");
     const addGenerated = (source: string, generated: Record<string, any>) => {
       for (const [name, image] of Object.entries(generated)) {
-        images[name] = run.value(`${source}:${name}`, `image/${name}`, [image, sources.stripImageData], () => {
+        const kept = run.value(`${source}:${name}`, `image/${name}`, [image, sources.stripImageData], () => {
           const entry = { ...image };
           delete entry.text;
           if (sources.stripImageData) delete entry.data;
           return entry;
         });
+        setContextEntry(draft, "image", name, kept);
       }
     };
     for (const name of beside.derived.value.layered) delete images[name];
@@ -715,7 +711,7 @@ export class IncrementalContextBuilder {
     const effectiveEntry = (kind: string, name: string): any => {
       const key = `${kind}/${name}`;
       if (effective.has(key)) return effective.get(key);
-      const own = draft[kind]?.[name];
+      const own = getContextEntry(draft, kind, name);
       const parent = parentOf.get(key);
       if (!isStructMap(own) || parent === undefined || resolving.has(key)) {
         return own;
@@ -758,7 +754,7 @@ export class IncrementalContextBuilder {
     profile("start", options.profilerId, "contextLayerCopy", sources.uri);
     const layer: Context = {};
     for (const [type, structs] of Object.entries(base)) {
-      layer[type] = structs;
+      setStructField(layer, type, structs);
     }
     profile("end", options.profilerId, "contextLayerCopy", sources.uri);
     const added: string[] = [];

@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import {
   canHide,
   controlFlowBodies,
@@ -325,7 +326,7 @@ export class TemplatedScopes {
     }
     const names = namesIn(prop);
     const env = names.length > 0 ? envOf() : NO_PARAMS;
-    if (!names.every((name) => name in env)) {
+    if (!names.every((name) => Object.hasOwn(env, name))) {
       return undefined;
     }
     const reads = this.now.props.get(element) ?? [];
@@ -566,8 +567,8 @@ export class TemplatedScopes {
     live.forEach(({ node, props }, owner) => {
       const names = props.flatMap((prop, index) => (around.props[owner]![index] === false ? prop.names : []));
       const kept = around.params[owner] ?? {};
-      const params = names.every((name) => name in kept) ? kept : { ...this.paramsNow(reads, layout, node), ...kept };
-      const env = Object.fromEntries(props.flatMap(({ names }) => names.map((name) => [name, params[name]])));
+      const params = names.every((name) => Object.hasOwn(kept, name)) ? kept : { ...this.paramsNow(reads, layout, node), ...kept };
+      const env = Object.fromEntries(props.flatMap(({ names }) => names.map((name) => [name, ownEntry(params, name)])));
       envs.set(node, { env, failed: false });
       props.forEach(({ element, key, names }, index) => {
         const value = around.props[owner]![index];

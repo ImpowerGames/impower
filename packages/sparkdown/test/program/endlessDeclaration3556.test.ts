@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
-import { StringValue } from "../../src/ts-vm/Value";
+import { NullValue, StringValue } from "../../src/ts-vm/Value";
 import { MAIN_URI, errorsOf, programCompiler, programSession, scriptFiles } from "./programHarness";
 
 const MOST_STEPS = 10_500_000;
-const ENDLESS =
-  "The compile stopped at this statement, so no program was made: it ran for too long without finishing. Check it for a loop that never ends.";
+const TOO_LONG = "it ran for too long without finishing. Check it for a loop that never ends.";
+const ENDLESS = `This starting value raised an error when it ran: ${TOO_LONG}`;
 
 const step = ProgramStory.prototype.Step;
 let steps = 0;
@@ -76,8 +76,11 @@ describe("a declaration that never ends", () => {
     };
     expect(errorsOf(compileWith("local a = 1\n"))).toEqual([]);
     const program = compileWith("while true do end\n");
-    expect(errorsOf(program)).toEqual([[1, ENDLESS], [0, ENDLESS.replace("statement", "line")]]);
-    expect(program.chunks).toBeUndefined();
+    expect(errorsOf(program)).toEqual([
+      [1, `This statement raised an error when it ran: ${TOO_LONG}`],
+      [0, `This line raised an error when it ran: ${TOO_LONG}`],
+    ]);
+    expect(program.chunks).toBeDefined();
   });
 
   it.each([
@@ -90,6 +93,7 @@ describe("a declaration that never ends", () => {
   });
 
   it("is told apart from a long loop that ends", () => {
+    vi.spyOn(performance, "now").mockReturnValue(0);
     const s = programSession(script("local a = 0\nfor i = 1, 100000 do a = a + i end"));
     expect(errorsOf(s.program)).toEqual([]);
     expect(steps).toBeGreaterThan(1_000_000);
@@ -119,11 +123,49 @@ describe("a declaration that never ends", () => {
     expect(steps).toBe(0);
   });
 
+  it("is not run by a story of a program whose compile found it, nor of the next program", () => {
+    const s = programSession(script("while true do end"));
+    expect(errorsOf(s.program)).toEqual([[STORE_LINE(s.text), ENDLESS]]);
+    steps = 0;
+    const story = new ProgramStory(s.root);
+    expect(story.variablesState.$("before")).toBe(2);
+    expect(story.variablesState.GetVariableWithName("x")).toBeInstanceOf(NullValue);
+    new ProgramStory(s.edit("Hello.", "Hello there."));
+    expect(steps).toBeLessThan(1_000);
+  });
+
+  it("leaves a computed key's own code to run each time when the value under the key never ends", () => {
+    const s = programSession(
+      [
+        "store keys = 0",
+        "function key()",
+        "  keys = keys + 1",
+        '  return "k"',
+        "end",
+        "function spin()",
+        "  while true do end",
+        "end",
+        "define character.hero {",
+        "  [key()] = spin()",
+        "  mood = 3",
+        "}",
+        "scene start",
+        "  Hello.",
+        "end",
+        "",
+      ].join("\n"),
+    );
+    expect(errorsOf(s.program).filter(([, message]) => message === ENDLESS)).toEqual([[9, ENDLESS]]);
+    steps = 0;
+    expect(new ProgramStory(s.root).variablesState.$("keys")).toBe(1);
+    expect(steps).toBeLessThan(1_000);
+  });
+
   it("is still remembered after a suggestion that fails another way", () => {
     const s = programSession(script("while true do end"));
     const at = s.text.split("\n").indexOf("store before = 2");
     const failing = previewErrors(s, 1, { line: at, character: 15 }, { line: at, character: 16 }, "nil + 1");
-    expect(failing.map(([line]) => line)).toEqual([at]);
+    expect(failing.map(([line]) => line)).toEqual([at, STORE_LINE(s.text)]);
     steps = 0;
     s.edit("Hello.", "Hello there.");
     expect(steps).toBe(0);
