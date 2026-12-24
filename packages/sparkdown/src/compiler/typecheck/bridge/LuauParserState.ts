@@ -150,11 +150,11 @@ export class LuauParserState {
     return new Location(this.ctx.index.position(from), this.ctx.index.position(to));
   }
 
-  withTokens<T>(tokens: Token[], end: Location, read: () => T): T {
+  withTokens<T>(tokens: Token[], end: Location, endAt: number, read: () => T): T {
     const saved = { tokens: this.tokens, pos: this.pos, previous: this.previous, eof: this.eof };
     this.tokens = tokens;
     this.pos = 0;
-    this.eof = { kind: "eof", text: "", from: 0, to: 0, location: end, source: -1 };
+    this.eof = { kind: "eof", text: "", from: endAt, to: endAt, location: end, source: -1 };
     try {
       return read();
     } finally {

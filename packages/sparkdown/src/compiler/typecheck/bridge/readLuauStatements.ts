@@ -159,7 +159,7 @@ function checkStoryReturnSuffix(
     follower &&
     (p.is(closer, follower) || (begin.text === "then" && (p.is("else", follower) || p.is("elseif", follower))));
   if (follower && follower.kind !== "eof" && !closes) {
-    p.withTokens([follower], follower.location, () => {
+    p.withTokens([follower], follower.location, follower.to, () => {
       if (nested) p.expectMatchAndConsumeFail(closer, begin, "", "statement");
       else p.report(follower.location, `Expected <eof>, got ${describe(follower)}`, "statement");
     });

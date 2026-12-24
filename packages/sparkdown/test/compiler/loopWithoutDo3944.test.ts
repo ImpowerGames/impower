@@ -420,6 +420,26 @@ describe("a loop with no `do` is never without an error, whatever its body begin
     });
   });
 
+  test.each<[string, (header: string, body: string) => string]>([
+    ["a closure in a store's function", (header, body) => `store s = function()\nlocal g = function()\n  ${header}\n    ${body}\n  end\nend\nend\n`],
+    ["a store's nested table", (header, body) => `store s = { a = { f = function()\n  ${header}\n    ${body}\n  end\nend } }\n`],
+    ["a store's double-quoted interpolation", (header, body) => `store s = "{(function() ${header} ${body} end end)()}"\n`],
+    ["a store's backtick interpolation", (header, body) => `store s = \`{(function() ${header} ${body} end end)()}\`\n`],
+    ["a store with no end", (header, body) => `store s = function()\n  ${header}\n    ${body}\n  end\n`],
+    ["a store with no end above another", (header, body) => `store s = function()\n  ${header}\n    ${body}\n  end\nstore t2 = 1\n`],
+  ])("in %s, at a place in the script and at most once", (_, script) => {
+    const above = "store pad = 1\n".repeat(9);
+    const lower = (error: string) => error.replace(/^(\d+):(\d+)-(\d+):/, (_, from, column, to) => `${+from + 9}:${column}-${+to + 9}:`).replace(/ line (\d+)/g, (_, line) => ` line ${+line + 9}`);
+    for (const header of LOOPS) {
+      for (const body of ["f(k)", "cycle | x = k | y = k end", '"{a}"', "layout l"]) {
+        const errors = syntaxErrors(script(header, body));
+        expect(errors, `${header} ${body}`).not.toEqual([]);
+        expect(missingDos(errors).length, `${header} ${body}`).toBeLessThanOrEqual(1);
+        expect(syntaxErrors(above + script(header, body)).sort(), `${header} ${body}`).toEqual(errors.map(lower).sort());
+      }
+    }
+  });
+
   test("inside a closure and a scene", () => {
     const loop = ["  for k in t", "    cycle | x = k | y = k end", "  end"].join("\n");
     expect(syntaxErrors(`local g = function()\n${loop}\nend\n`)).toContain("2:4-2:9 Expected 'do' when parsing for loop, got 'cycle'");
