@@ -1,7 +1,7 @@
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
 import { type DeclarationType } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
-import { getLocalScope, getParameterScope, localModifiers } from "@impower/sparkdown/src/compiler/syntax";
+import { getLocalScope, getLoopVariableScope, getParameterScope, localModifiers } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";
@@ -52,7 +52,11 @@ export const getDeclarationScopes = (
             ? getLocalScope(tree, cur.from, read, inCursorScript, type)
             : tree && type === "param"
               ? getParameterScope(tree, cur.from, read, inCursorScript)
-              : undefined;
+              : type === "loop"
+                ? tree && inCursorScript
+                  ? getLoopVariableScope(tree.resolveInner(cur.from, 1))
+                  : null
+                : undefined;
         if (localScope !== undefined) {
           if (
             localScope &&
@@ -61,7 +65,7 @@ export const getDeclarationScopes = (
           ) {
             const previous = visibleLocals.get(text);
             if (!previous || localScope.from > previous.from) {
-              visibleLocals.set(text, { type, from: localScope.from, scopePath: "" });
+              visibleLocals.set(text, { type: type === "loop" ? "var" : type, from: localScope.from, scopePath: "" });
             }
           }
           cur.next();

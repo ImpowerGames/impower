@@ -135,4 +135,32 @@ external message(text) --[[ note ]] more
     const functions = decls.filter((d) => d.type === "function").map((d) => d.text);
     expect(functions).toEqual(["message"]);
   });
+
+  test.each([
+    ["generic", "function f(list)\n  for item, count in pairs(list) do\n    local a = item\n  end\nend\n"],
+    ["numeric", "function f(list)\n  for item: number, count = list, 2 do\n    local a = item\n  end\nend\n"],
+    ["story-level", "scene s(list)\n  for item: number, count in list do\n    You {item}.\n  end\nend\n"],
+    ["explicit", "scene s(list)\n  & for item, count in list do print(item) end\nend\n"],
+    ["layout", "layout L {\n  for item, count in list do\n    text \"{item}\"\n  else\n    text \"{list}\"\n  end\n}\n"],
+  ])("a %s loop declares the variables of its header and nothing it reads", (_form, source) => {
+    const loops = collectDeclarations(source).filter((d) => d.type === "loop");
+    expect(loops.map((d) => d.text)).toEqual(["item", "count"]);
+  });
+
+  test("a while condition declares no loop variable", () => {
+    const decls = collectDeclarations(
+      "function f(a)\n  while a do\n    a = b\n  end\nend\nscene s\n  while a do\n    Hi.\n  end\nend\n",
+    );
+    expect(decls.filter((d) => d.type === "loop")).toEqual([]);
+  });
+
+  test("a component's and an external function's parameters are declared as parameters", () => {
+    const decls = collectDeclarations("component card(size) {\n}\nexternal ring(bell)\n");
+    expect(decls.map((d) => `${d.type} ${d.text}`)).toEqual([
+      "define card",
+      "param size",
+      "function ring",
+      "param bell",
+    ]);
+  });
 });

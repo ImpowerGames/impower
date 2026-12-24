@@ -3,7 +3,7 @@ import { ancestorMatching, findChildByName } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 import { EXPLICIT, VARIABLE_DEFINITION_NAMES, isBareDeclarationTarget, valueListAssignmentName } from "./declarations";
 import { isExplicitRuleName, luauNameAtStart } from "./ruleNames";
-import { getLocalScope, LOCAL_SCOPE_NODES, localModifiers } from "./localScopes";
+import { getLocalScope, LOCAL_SCOPE_NODES, localModifiers, type LocalScope } from "./localScopes";
 import { CHOOSE_BLOCKS, THEN_CLAUSES } from "./rootLocalParts";
 import { rootLocalsOf } from "./rootLocals";
 
@@ -23,6 +23,7 @@ const {
 } = LOCAL_SCOPE_NODES;
 const FLOW_CONTAINERS = new Set([...CHOOSE_BLOCKS, ...THEN_CLAUSES, ...EXPLICIT]);
 const FUNCTION_PARAMETER = nodeNameSet(["LuauFunctionParameter"]);
+const LOOP_VARIABLE_DEPTH = 8;
 
 function isTrivia(node: SyntaxNode): boolean {
   return node.name.endsWith("Whitespace") || node.name.endsWith("Comment") || node.name === "Newline";
@@ -82,9 +83,7 @@ function functionName(definition: SyntaxNode): SyntaxNode | null {
   return firstNamed(declaration, "LuauFunctionName");
 }
 
-function loopHeader(loopContent: SyntaxNode): { condition: SyntaxNode; variables: SyntaxNode[] } | null {
-  const condition = significantChildren(loopContent).find((child) => forConditions.has(child.name));
-  if (!condition) return null;
+function headerVariables(condition: SyntaxNode): { variables: SyntaxNode[]; closed: boolean } {
   const variables: SyntaxNode[] = [];
   for (const child of significantChildren(findChildByName(condition, `${condition.name}_content`))) {
     if (child.name === "LuauCommaSeparator" || child.name.endsWith("TypeAnnotationOperation")) continue;
@@ -93,11 +92,39 @@ function loopHeader(loopContent: SyntaxNode): { condition: SyntaxNode; variables
       if (name) variables.push(name);
       continue;
     }
-    return child.name === "LuauInKeyword" || isExplicitRuleName(child.name, "LuauAssignmentOperation")
-      ? { condition, variables }
-      : null;
+    const closed = child.name === "LuauInKeyword" || isExplicitRuleName(child.name, "LuauAssignmentOperation");
+    return { variables, closed };
   }
-  return null;
+  return { variables, closed: false };
+}
+
+function loopHeader(loopContent: SyntaxNode): { condition: SyntaxNode; variables: SyntaxNode[] } | null {
+  const condition = significantChildren(loopContent).find((child) => forConditions.has(child.name));
+  if (!condition) return null;
+  const { variables, closed } = headerVariables(condition);
+  return closed ? { condition, variables } : null;
+}
+
+function loopConditionOf(name: SyntaxNode): SyntaxNode | null {
+  const condition: SyntaxNode | null = ancestorMatching(name, forConditions, LOOP_VARIABLE_DEPTH);
+  return condition?.parent && forLoopContents.has(condition.parent.name) ? condition : null;
+}
+
+export function isLoopVariable(name: SyntaxNode): boolean {
+  const condition = loopConditionOf(name);
+  return !!condition && headerVariables(condition).variables.some((variable) => variable.from === name.from);
+}
+
+export function getLoopVariableScope(name: SyntaxNode): LocalScope | null {
+  const loop = loopConditionOf(name)?.parent;
+  const header = loop && loopHeader(loop);
+  if (!header?.variables.some((variable) => variable.from === name.from)) return null;
+  let from: number | undefined;
+  for (let child = header.condition.nextSibling; child; child = child.nextSibling) {
+    if (forElses.has(child.name)) return from === undefined ? null : { from, to: child.from };
+    from ??= firstNamed(child, "LuauDoKeyword")?.to;
+  }
+  return from === undefined ? null : { from, to: loop!.to };
 }
 
 export class LocalBindings {
