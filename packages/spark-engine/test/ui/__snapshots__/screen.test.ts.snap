@@ -1685,6 +1685,17 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": {
               "styles": {
+                "#data-layout-root": {
+                  "display": "flex",
+                  "flex_direction": "column",
+                },
+                "#data-layout-root=cover": {
+                  "inset": "0",
+                  "position": "absolute",
+                },
+                "#data-layout-root=fill": {
+                  "flex_grow": "1",
+                },
                 "$default": {
                   "$name": "$default",
                   "$recursive": true,
@@ -1818,37 +1829,19 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                     "@focused": {
                       "shadow": "0 0 0 3px rgb(226 232 240 / 25%)",
                     },
-                    "@hovered, @pressed, @focused": {
-                      "background_color": "white",
-                      "border_color": "white",
-                    },
                     "background_color": "slate95",
-                    "border_color": "slate95",
                     "text_color": "black",
                   },
                   "&.outline": {
-                    "@hovered, @pressed, @focused": {
-                      "background_color": "transparent",
-                      "border_color": "sky70",
-                      "text_color": "sky70",
-                    },
                     "background_color": "transparent",
                     "border_color": "sky60",
                     "text_color": "sky60",
                   },
                   "&.outline.contrast": {
-                    "@hovered, @pressed, @focused": {
-                      "border_color": "white",
-                      "text_color": "white",
-                    },
                     "border_color": "slate90",
                     "text_color": "slate90",
                   },
                   "&.outline.secondary": {
-                    "@hovered, @pressed, @focused": {
-                      "border_color": "slate80",
-                      "text_color": "slate80",
-                    },
                     "border_color": "slate70",
                     "text_color": "slate70",
                   },
@@ -1856,12 +1849,34 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                     "@focused": {
                       "shadow": "0 0 0 3px rgb(148 163 184 / 25%)",
                     },
-                    "@hovered, @pressed, @focused": {
-                      "background_color": "slate60",
-                      "border_color": "slate60",
-                    },
                     "background_color": "slate50",
-                    "border_color": "slate50",
+                  },
+                  "&:where(:not(@busy))": {
+                    "@before": {
+                      "background_color": "currentColor",
+                      "border_color": "transparent",
+                      "border_style": "solid",
+                      "border_width": "inherit",
+                      "box_sizing": "content-box",
+                      "content": "",
+                      "corner": "inherit",
+                      "height": "100%",
+                      "left": "50%",
+                      "opacity": "0",
+                      "pointer_events": "none",
+                      "position": "absolute",
+                      "top": "50%",
+                      "transition": "opacity 0.2s ease-in-out",
+                      "translate": "-50% -50%",
+                      "width": "100%",
+                      "z_index": "1",
+                    },
+                    "@hovered @before, @pressed @before, @focused @before": {
+                      "opacity": "0.13",
+                    },
+                  },
+                  ":where(&)": {
+                    "position": "relative",
                   },
                   "@busy": {
                     "@before": {
@@ -1877,16 +1892,13 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                   "@focused": {
                     "shadow": "0 0 0 3px rgb(14 165 233 / 37.5%)",
                   },
-                  "@hovered, @pressed, @focused": {
-                    "background_color": "sky30",
-                    "border_color": "sky30",
-                  },
                   "@type_submit, @type_reset, @type_button": {
                     "margin_bottom": "24px",
                     "margin_top": "0",
                   },
                   "background_color": "sky40",
-                  "border_color": "sky40",
+                  "background_origin": "border-box",
+                  "border_color": "transparent",
                   "border_style": "solid",
                   "border_width": "1.5px",
                   "child_align": "center",
@@ -2093,10 +2105,6 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                 "chatreply": {
                   "$name": "chatreply",
                   "$type": "style",
-                  "@hovered": {
-                    "background_color": "sky40",
-                    "color": "white",
-                  },
                   "background_color": "transparent",
                   "border": "1.5px solid sky70",
                   "border_radius": "24px",
@@ -2162,12 +2170,17 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                   "$type": "style",
                   "&:where(:not(label)), > :where(.control)": {
                     "@checked": {
+                      "@before": {
+                        "background_image": "url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")",
+                        "background_position": "center",
+                        "background_repeat": "no-repeat",
+                        "background_size": "18px auto",
+                        "content": "",
+                        "inset": "0",
+                        "position": "absolute",
+                      },
                       "background_color": "sky40",
-                      "background_image": "url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")",
-                      "background_position": "center",
-                      "background_repeat": "no-repeat",
-                      "background_size": "18px auto",
-                      "border_color": "sky40",
+                      "border_color": "transparent",
                     },
                     "@disabled": {
                       "cursor": "not-allowed",
@@ -2186,6 +2199,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                     "corner": "6px",
                     "cursor": "pointer",
                     "height": "30px",
+                    "position": "relative",
                     "transition": "background-color 0.2s ease-in-out, border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out",
                     "width": "30px",
                   },
@@ -2209,9 +2223,32 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                       "outline": "3px solid",
                       "outline_offset": "3px",
                     },
-                    "@hovered": {
-                      "background_color": "black",
-                      "transition": "all 0.15s linear",
+                    "&:where(:not(@busy))": {
+                      "@before": {
+                        "background_color": "currentColor",
+                        "border_color": "transparent",
+                        "border_style": "solid",
+                        "border_width": "inherit",
+                        "box_sizing": "content-box",
+                        "content": "",
+                        "corner": "inherit",
+                        "height": "100%",
+                        "left": "50%",
+                        "opacity": "0",
+                        "pointer_events": "none",
+                        "position": "absolute",
+                        "top": "50%",
+                        "transition": "opacity 0.2s ease-in-out",
+                        "translate": "-50% -50%",
+                        "width": "100%",
+                        "z_index": "1",
+                      },
+                      "@hovered @before, @pressed @before, @focused @before": {
+                        "opacity": "0.13",
+                      },
+                    },
+                    ":where(&)": {
+                      "position": "relative",
                     },
                     "align_items": "center",
                     "background_color": "rgb(0 0 0 / 65%)",
@@ -2367,6 +2404,10 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                     "border_color": "sky40",
                     "shadow": "0 0 0 1.5px var(__theme_color_sky40)",
                   },
+                  "@hovered, @pressed": {
+                    "outline": "1.5px solid color-mix(in srgb, currentColor 40%, transparent)",
+                    "outline_offset": "-1.5px",
+                  },
                   "@invalid": {
                     "text_color": "slate70",
                   },
@@ -2481,12 +2522,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                   "$type": "style",
                   "&:where(:not(label)), > :where(.control)": {
                     "@file_button": {
-                      "@hovered": {
-                        "background_color": "slate60",
-                        "border_color": "slate60",
-                      },
                       "background_color": "slate50",
-                      "border_color": "slate50",
+                      "border_color": "transparent",
                       "border_style": "solid",
                       "border_width": "1.5px",
                       "corner": "6px",
@@ -2499,6 +2536,13 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                       "text_size": "24px",
                       "text_weight": "400",
                       "transition": "background-color 0.2s ease-in-out, border-color 0.2s ease-in-out",
+                    },
+                    "@hovered @file_button, @pressed @file_button": {
+                      "outline": "3px solid color-mix(in srgb, currentColor 40%, transparent)",
+                      "outline_offset": "-3px",
+                    },
+                    "@hovered, @pressed": {
+                      "outline": "none",
                     },
                     "background_color": "transparent",
                     "border_style": "none",
@@ -2530,17 +2574,40 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                   "$name": "foldoutlabel",
                   "$type": "style",
                   "&.secondary": {
+                    "&:where(:not(@busy))": {
+                      "@before": {
+                        "background_color": "currentColor",
+                        "border_color": "transparent",
+                        "border_style": "solid",
+                        "border_width": "inherit",
+                        "box_sizing": "content-box",
+                        "content": "",
+                        "corner": "inherit",
+                        "height": "100%",
+                        "left": "50%",
+                        "opacity": "0",
+                        "pointer_events": "none",
+                        "position": "absolute",
+                        "top": "50%",
+                        "transition": "opacity 0.2s ease-in-out",
+                        "translate": "-50% -50%",
+                        "width": "100%",
+                        "z_index": "1",
+                      },
+                      "@hovered @before, @pressed @before, @focused @before": {
+                        "opacity": "0.13",
+                      },
+                    },
+                    ":where(&)": {
+                      "position": "relative",
+                    },
                     "@after": {
                       "background_image": "url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")",
                       "margin_left": "12px",
                       "transform": "rotate(0)",
                     },
-                    "@hovered, @pressed, @focused": {
-                      "background_color": "slate60",
-                      "border_color": "slate60",
-                    },
                     "background_color": "slate50",
-                    "border_color": "slate50",
+                    "border_color": "transparent",
                     "border_style": "solid",
                     "border_width": "1.5px",
                     "corner": "6px",
@@ -2823,6 +2890,10 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                       "border_color": "sky40",
                       "shadow": "0 0 0 1.5px var(__theme_color_sky40)",
                     },
+                    "@hovered, @pressed": {
+                      "outline": "1.5px solid color-mix(in srgb, currentColor 40%, transparent)",
+                      "outline_offset": "-1.5px",
+                    },
                     "@placeholder": {
                       "text_color": "slate70",
                     },
@@ -2973,35 +3044,14 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                       "pointer_events": "auto",
                     },
                     "@after": {
-                      "background_color": "transparent",
-                      "border_left_color": "transparent",
-                      "border_left_style": "solid",
-                      "border_left_width": "7.2px",
-                      "border_right_color": "transparent",
-                      "border_right_style": "solid",
-                      "border_right_width": "7.2px",
-                      "border_top_color": "slate95",
-                      "border_top_style": "solid",
-                      "border_top_width": "7.2px",
-                      "bottom": "100%",
-                      "content": "",
-                      "corner": "0",
-                      "display": "block",
-                      "left": "50%",
-                      "opacity": "0",
-                      "padding": "0",
-                      "pointer_events": "none",
-                      "position": "absolute",
-                      "transform": "translate(-50%, 0)",
-                      "z_index": "99",
-                    },
-                    "@before": {
                       "background_color": "slate95",
-                      "bottom": "100%",
+                      "border_bottom": "6px solid transparent",
+                      "bottom": "calc(100% - 6px)",
                       "content": "attr(data-tooltip)",
-                      "corner": "6px",
+                      "corner": "6px / 6px 6px 12px 12px",
                       "display": "block",
                       "left": "50%",
+                      "mask": "conic-gradient(from -45deg at bottom, black 90deg, transparent 0) bottom / 14.4px 7.2px no-repeat, linear-gradient(black, black) padding-box",
                       "opacity": "0",
                       "padding": "6px 12px",
                       "pointer_events": "none",
@@ -3016,12 +3066,6 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                       "z_index": "99",
                     },
                     "@hovered @after, @focused @after": {
-                      "animation_duration": "0.2s",
-                      "animation_fill_mode": "forwards",
-                      "animation_name": "caretin",
-                      "opacity": "1",
-                    },
-                    "@hovered @before, @focused @before": {
                       "animation_duration": "0.2s",
                       "animation_fill_mode": "forwards",
                       "animation_name": "tooltipin",
@@ -3086,22 +3130,37 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                   "$name": "link",
                   "$type": "style",
                   "&.contrast": {
-                    "@hovered, @pressed, @focused": {
-                      "text_color": "white",
-                      "text_decoration_color": "currentColor",
-                    },
                     "text_color": "slate90",
                   },
                   "&.secondary": {
-                    "@hovered, @pressed, @focused": {
-                      "text_color": "slate75",
-                      "text_decoration_color": "currentColor",
-                    },
                     "text_color": "slate70",
                   },
-                  "@hovered, @pressed, @focused": {
-                    "text_color": "sky70",
-                    "text_decoration_color": "currentColor",
+                  "&:where(:not(@busy))": {
+                    "@before": {
+                      "background_color": "currentColor",
+                      "border_color": "transparent",
+                      "border_style": "solid",
+                      "border_width": "inherit",
+                      "box_sizing": "content-box",
+                      "content": "",
+                      "corner": "inherit",
+                      "height": "100%",
+                      "left": "50%",
+                      "opacity": "0",
+                      "pointer_events": "none",
+                      "position": "absolute",
+                      "top": "50%",
+                      "transition": "opacity 0.2s ease-in-out",
+                      "translate": "-50% -50%",
+                      "width": "100%",
+                      "z_index": "1",
+                    },
+                    "@hovered @before, @pressed @before, @focused @before": {
+                      "opacity": "0.13",
+                    },
+                  },
+                  ":where(&)": {
+                    "position": "relative",
                   },
                   "align_self": "start",
                   "cursor": "pointer",
@@ -3244,17 +3303,40 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                     },
                   },
                   "> foldoutlabel": {
+                    "&:where(:not(@busy))": {
+                      "@before": {
+                        "background_color": "currentColor",
+                        "border_color": "transparent",
+                        "border_style": "solid",
+                        "border_width": "inherit",
+                        "box_sizing": "content-box",
+                        "content": "",
+                        "corner": "inherit",
+                        "height": "100%",
+                        "left": "50%",
+                        "opacity": "0",
+                        "pointer_events": "none",
+                        "position": "absolute",
+                        "top": "50%",
+                        "transition": "opacity 0.2s ease-in-out",
+                        "translate": "-50% -50%",
+                        "width": "100%",
+                        "z_index": "1",
+                      },
+                      "@hovered @before, @pressed @before, @focused @before": {
+                        "opacity": "0.13",
+                      },
+                    },
+                    ":where(&)": {
+                      "position": "relative",
+                    },
                     "@after": {
                       "background_image": "url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")",
                       "margin_left": "6px",
                       "transform": "rotate(0)",
                     },
-                    "@hovered, @pressed, @focused": {
-                      "background_color": "slate60",
-                      "border_color": "slate60",
-                    },
                     "background_color": "slate50",
-                    "border_color": "slate50",
+                    "border_color": "transparent",
                     "border_style": "solid",
                     "border_width": "1.5px",
                     "child_align": "center",
@@ -3292,10 +3374,6 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                     "padding": "0",
                   },
                   ">> link": {
-                    "@hovered": {
-                      "background_color": "slate40",
-                      "text_color": "slate90",
-                    },
                     "align_self": "stretch",
                     "corner": "0",
                     "display": "block",
@@ -3519,9 +3597,19 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                   "$type": "style",
                   "&:where(:not(label)), > :where(.control)": {
                     "@checked": {
-                      "background_color": "white",
-                      "border_color": "sky40",
-                      "border_width": "8.4px",
+                      "@before": {
+                        "background_color": "white",
+                        "content": "",
+                        "corner": "50%",
+                        "height": "13.2px",
+                        "left": "50%",
+                        "position": "absolute",
+                        "top": "50%",
+                        "translate": "-50% -50%",
+                        "width": "13.2px",
+                      },
+                      "background_color": "sky40",
+                      "border_color": "transparent",
                     },
                     "@disabled": {
                       "cursor": "not-allowed",
@@ -3540,6 +3628,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                     "corner": "50%",
                     "cursor": "pointer",
                     "height": "30px",
+                    "position": "relative",
                     "transition": "all 0.2s ease-in-out",
                     "width": "30px",
                   },
@@ -3604,17 +3693,14 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                       "opacity": "0.5",
                       "pointer_events": "none",
                     },
+                    "@hovered, @pressed, @focused": {
+                      "@thumb": {
+                        "outline": "3px solid color-mix(in srgb, currentColor 40%, transparent)",
+                      },
+                    },
                     "@pressed": {
                       "@thumb": {
                         "transform": "scale(1.25)",
-                      },
-                    },
-                    "@pressed, @focused": {
-                      "@thumb": {
-                        "background_color": "sky40",
-                      },
-                      "@track": {
-                        "background_color": "slate40",
                       },
                     },
                     "@thumb": {
@@ -3781,7 +3867,6 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                         "transform": "translateX(24px)",
                       },
                       "background_color": "sky40",
-                      "border_color": "sky40",
                     },
                     "@disabled": {
                       "cursor": "not-allowed",
@@ -3793,7 +3878,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                     },
                     "appearance": "none",
                     "background_color": "slate45",
-                    "border_color": "slate45",
+                    "border_color": "transparent",
                     "border_style": "solid",
                     "border_width": "4.5px",
                     "corner": "30px",
@@ -3878,6 +3963,10 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                   "@focused": {
                     "border_color": "sky40",
                     "shadow": "0 0 0 1.5px var(__theme_color_sky40)",
+                  },
+                  "@hovered, @pressed": {
+                    "outline": "1.5px solid color-mix(in srgb, currentColor 40%, transparent)",
+                    "outline_offset": "-1.5px",
                   },
                   "@placeholder": {
                     "text_color": "slate70",
@@ -4029,8 +4118,32 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                     "outline": "3px solid",
                     "outline_offset": "3px",
                   },
-                  "@hovered": {
-                    "background_color": "color-mix(in srgb, currentColor 6%, transparent)",
+                  "&:where(:not(@busy))": {
+                    "@before": {
+                      "background_color": "currentColor",
+                      "border_color": "transparent",
+                      "border_style": "solid",
+                      "border_width": "inherit",
+                      "box_sizing": "content-box",
+                      "content": "",
+                      "corner": "inherit",
+                      "height": "100%",
+                      "left": "50%",
+                      "opacity": "0",
+                      "pointer_events": "none",
+                      "position": "absolute",
+                      "top": "50%",
+                      "transition": "opacity 0.2s ease-in-out",
+                      "translate": "-50% -50%",
+                      "width": "100%",
+                      "z_index": "1",
+                    },
+                    "@hovered @before, @pressed @before, @focused @before": {
+                      "opacity": "0.13",
+                    },
+                  },
+                  ":where(&)": {
+                    "position": "relative",
                   },
                   "background": "none",
                   "border": "1.5px solid color-mix(in srgb, currentColor 20%, transparent)",
@@ -4128,7 +4241,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               },
             },
             "element": "e-5",
-            "name": "style-styles",
+            "name": "style-builtins",
             "parent": "e-2",
             "style": {
               "display": "none",
@@ -4149,16 +4262,17 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xl": 1920,
               "xs": 600,
             },
-            "content": undefined,
-            "element": "e-6",
-            "name": "layouts",
-            "parent": "e-1",
-            "style": {
-              "inset": "0",
-              "opacity": "0",
-              "position": "absolute",
+            "content": {
+              "authored": true,
+              "styles": {},
             },
-            "type": "div",
+            "element": "e-6",
+            "name": "style-styles",
+            "parent": "e-2",
+            "style": {
+              "display": "none",
+            },
+            "type": "style",
           },
         },
         {
@@ -4176,12 +4290,11 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-7",
-            "name": "loading",
-            "parent": "e-6",
+            "name": "layouts",
+            "parent": "e-1",
             "style": {
-              "display": "flex",
-              "flex_direction": "column",
               "inset": "0",
+              "opacity": "0",
               "position": "absolute",
             },
             "type": "div",
@@ -4192,7 +4305,9 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
           "kind": "request",
           "method": "ui/create",
           "params": {
-            "attributes": undefined,
+            "attributes": {
+              "data-layout-root": "cover",
+            },
             "breakpoints": {
               "lg": 1536,
               "md": 1152,
@@ -4202,7 +4317,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-8",
-            "name": "loadingbackdrop",
+            "name": "loading",
             "parent": "e-7",
             "style": undefined,
             "type": "div",
@@ -4223,8 +4338,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-9",
-            "name": "loadingcontent",
-            "parent": "e-7",
+            "name": "loadingbackdrop",
+            "parent": "e-8",
             "style": undefined,
             "type": "div",
           },
@@ -4244,8 +4359,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-10",
-            "name": "loadingbar",
-            "parent": "e-9",
+            "name": "loadingcontent",
+            "parent": "e-8",
             "style": undefined,
             "type": "div",
           },
@@ -4265,11 +4380,9 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-11",
-            "name": "loadingfill",
+            "name": "loadingbar",
             "parent": "e-10",
-            "style": {
-              "transform": "scaleX(0)",
-            },
+            "style": undefined,
             "type": "div",
           },
         },
@@ -4288,13 +4401,10 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-12",
-            "name": "ending",
-            "parent": "e-6",
+            "name": "loadingfill",
+            "parent": "e-11",
             "style": {
-              "display": "flex",
-              "flex_direction": "column",
-              "inset": "0",
-              "position": "absolute",
+              "transform": "scaleX(0)",
             },
             "type": "div",
           },
@@ -4304,7 +4414,9 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
           "kind": "request",
           "method": "ui/create",
           "params": {
-            "attributes": undefined,
+            "attributes": {
+              "data-layout-root": "cover",
+            },
             "breakpoints": {
               "lg": 1536,
               "md": 1152,
@@ -4314,8 +4426,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-13",
-            "name": "endmark",
-            "parent": "e-12",
+            "name": "ending",
+            "parent": "e-7",
             "style": undefined,
             "type": "div",
           },
@@ -4335,7 +4447,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-14",
-            "name": "text",
+            "name": "endmark",
             "parent": "e-13",
             "style": undefined,
             "type": "div",
@@ -4354,16 +4466,12 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xl": 1920,
               "xs": 600,
             },
-            "content": {
-              "text": "■",
-            },
+            "content": undefined,
             "element": "e-15",
-            "name": "",
+            "name": "text",
             "parent": "e-14",
-            "style": {
-              "display": "inline",
-            },
-            "type": "span",
+            "style": undefined,
+            "type": "div",
           },
         },
         {
@@ -4379,17 +4487,16 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xl": 1920,
               "xs": 600,
             },
-            "content": undefined,
-            "element": "e-16",
-            "name": "main",
-            "parent": "e-6",
-            "style": {
-              "display": "flex",
-              "flex_direction": "column",
-              "inset": "0",
-              "position": "absolute",
+            "content": {
+              "text": "■",
             },
-            "type": "div",
+            "element": "e-16",
+            "name": "",
+            "parent": "e-15",
+            "style": {
+              "display": "inline",
+            },
+            "type": "span",
           },
         },
         {
@@ -4397,7 +4504,9 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
           "kind": "request",
           "method": "ui/create",
           "params": {
-            "attributes": undefined,
+            "attributes": {
+              "data-layout-root": "cover",
+            },
             "breakpoints": {
               "lg": 1536,
               "md": 1152,
@@ -4407,8 +4516,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-17",
-            "name": "stage",
-            "parent": "e-16",
+            "name": "main",
+            "parent": "e-7",
             "style": undefined,
             "type": "div",
           },
@@ -4428,7 +4537,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-18",
-            "name": "backdrop",
+            "name": "stage",
             "parent": "e-17",
             "style": undefined,
             "type": "div",
@@ -4449,7 +4558,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-19",
-            "name": "image",
+            "name": "backdrop",
             "parent": "e-18",
             "style": undefined,
             "type": "div",
@@ -4470,12 +4579,10 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-20",
-            "name": "instance",
+            "name": "image",
             "parent": "e-19",
-            "style": {
-              "background_image": "",
-            },
-            "type": "span",
+            "style": undefined,
+            "type": "div",
           },
         },
         {
@@ -4493,10 +4600,12 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-21",
-            "name": "portrait",
-            "parent": "e-17",
-            "style": undefined,
-            "type": "div",
+            "name": "instance",
+            "parent": "e-20",
+            "style": {
+              "background_image": "",
+            },
+            "type": "span",
           },
         },
         {
@@ -4514,8 +4623,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-22",
-            "name": "mask shadow_1",
-            "parent": "e-21",
+            "name": "portrait",
+            "parent": "e-18",
             "style": undefined,
             "type": "div",
           },
@@ -4535,12 +4644,10 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-23",
-            "name": "instance",
+            "name": "mask shadow_1",
             "parent": "e-22",
-            "style": {
-              "mask_image": "linear-gradient(transparent, transparent)",
-            },
-            "type": "span",
+            "style": undefined,
+            "type": "div",
           },
         },
         {
@@ -4558,10 +4665,12 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-24",
-            "name": "image",
-            "parent": "e-21",
-            "style": undefined,
-            "type": "div",
+            "name": "instance",
+            "parent": "e-23",
+            "style": {
+              "mask_image": "linear-gradient(transparent, transparent)",
+            },
+            "type": "span",
           },
         },
         {
@@ -4579,12 +4688,10 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-25",
-            "name": "instance",
-            "parent": "e-24",
-            "style": {
-              "background_image": "",
-            },
-            "type": "span",
+            "name": "image",
+            "parent": "e-22",
+            "style": undefined,
+            "type": "div",
           },
         },
         {
@@ -4602,10 +4709,12 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-26",
-            "name": "textbox",
-            "parent": "e-16",
-            "style": undefined,
-            "type": "div",
+            "name": "instance",
+            "parent": "e-25",
+            "style": {
+              "background_image": "",
+            },
+            "type": "span",
           },
         },
         {
@@ -4623,8 +4732,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-27",
-            "name": "speakerinfo",
-            "parent": "e-26",
+            "name": "textbox",
+            "parent": "e-17",
             "style": undefined,
             "type": "div",
           },
@@ -4644,7 +4753,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-28",
-            "name": "speakername",
+            "name": "speakerinfo",
             "parent": "e-27",
             "style": undefined,
             "type": "div",
@@ -4665,7 +4774,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-29",
-            "name": "text",
+            "name": "speakername",
             "parent": "e-28",
             "style": undefined,
             "type": "div",
@@ -4686,8 +4795,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-30",
-            "name": "speakerparen",
-            "parent": "e-27",
+            "name": "text",
+            "parent": "e-29",
             "style": undefined,
             "type": "div",
           },
@@ -4707,8 +4816,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-31",
-            "name": "text",
-            "parent": "e-30",
+            "name": "speakerparen",
+            "parent": "e-28",
             "style": undefined,
             "type": "div",
           },
@@ -4728,8 +4837,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-32",
-            "name": "dialogue",
-            "parent": "e-26",
+            "name": "text",
+            "parent": "e-31",
             "style": undefined,
             "type": "div",
           },
@@ -4749,8 +4858,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-33",
-            "name": "stroke",
-            "parent": "e-32",
+            "name": "dialogue",
+            "parent": "e-27",
             "style": undefined,
             "type": "div",
           },
@@ -4770,8 +4879,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-34",
-            "name": "text",
-            "parent": "e-32",
+            "name": "stroke",
+            "parent": "e-33",
             "style": undefined,
             "type": "div",
           },
@@ -4791,8 +4900,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-35",
-            "name": "continuemark",
-            "parent": "e-26",
+            "name": "text",
+            "parent": "e-33",
             "style": undefined,
             "type": "div",
           },
@@ -4812,14 +4921,9 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-36",
-            "name": "layoutchoices",
-            "parent": "e-6",
-            "style": {
-              "display": "flex",
-              "flex_direction": "column",
-              "inset": "0",
-              "position": "absolute",
-            },
+            "name": "continuemark",
+            "parent": "e-27",
+            "style": undefined,
             "type": "div",
           },
         },
@@ -4828,7 +4932,9 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
           "kind": "request",
           "method": "ui/create",
           "params": {
-            "attributes": undefined,
+            "attributes": {
+              "data-layout-root": "cover",
+            },
             "breakpoints": {
               "lg": 1536,
               "md": 1152,
@@ -4838,8 +4944,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-37",
-            "name": "choices",
-            "parent": "e-36",
+            "name": "layoutchoices",
+            "parent": "e-7",
             "style": undefined,
             "type": "div",
           },
@@ -4859,7 +4965,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-38",
-            "name": "choice 0",
+            "name": "choices",
             "parent": "e-37",
             "style": undefined,
             "type": "div",
@@ -4880,7 +4986,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-39",
-            "name": "text",
+            "name": "choice 0",
             "parent": "e-38",
             "style": undefined,
             "type": "div",
@@ -4901,8 +5007,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-40",
-            "name": "choice 1",
-            "parent": "e-37",
+            "name": "text",
+            "parent": "e-39",
             "style": undefined,
             "type": "div",
           },
@@ -4922,8 +5028,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-41",
-            "name": "text",
-            "parent": "e-40",
+            "name": "choice 1",
+            "parent": "e-38",
             "style": undefined,
             "type": "div",
           },
@@ -4943,8 +5049,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-42",
-            "name": "choice 2",
-            "parent": "e-37",
+            "name": "text",
+            "parent": "e-41",
             "style": undefined,
             "type": "div",
           },
@@ -4964,8 +5070,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-43",
-            "name": "text",
-            "parent": "e-42",
+            "name": "choice 2",
+            "parent": "e-38",
             "style": undefined,
             "type": "div",
           },
@@ -4985,8 +5091,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-44",
-            "name": "choice 3",
-            "parent": "e-37",
+            "name": "text",
+            "parent": "e-43",
             "style": undefined,
             "type": "div",
           },
@@ -5006,8 +5112,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-45",
-            "name": "text",
-            "parent": "e-44",
+            "name": "choice 3",
+            "parent": "e-38",
             "style": undefined,
             "type": "div",
           },
@@ -5027,8 +5133,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-46",
-            "name": "choice 4",
-            "parent": "e-37",
+            "name": "text",
+            "parent": "e-45",
             "style": undefined,
             "type": "div",
           },
@@ -5048,8 +5154,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-47",
-            "name": "text",
-            "parent": "e-46",
+            "name": "choice 4",
+            "parent": "e-38",
             "style": undefined,
             "type": "div",
           },
@@ -5069,8 +5175,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-48",
-            "name": "choice 5",
-            "parent": "e-37",
+            "name": "text",
+            "parent": "e-47",
             "style": undefined,
             "type": "div",
           },
@@ -5090,8 +5196,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-49",
-            "name": "text",
-            "parent": "e-48",
+            "name": "choice 5",
+            "parent": "e-38",
             "style": undefined,
             "type": "div",
           },
@@ -5111,14 +5217,9 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-50",
-            "name": "layouttextstream",
-            "parent": "e-6",
-            "style": {
-              "display": "flex",
-              "flex_direction": "column",
-              "inset": "0",
-              "position": "absolute",
-            },
+            "name": "text",
+            "parent": "e-49",
+            "style": undefined,
             "type": "div",
           },
         },
@@ -5127,7 +5228,9 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
           "kind": "request",
           "method": "ui/create",
           "params": {
-            "attributes": undefined,
+            "attributes": {
+              "data-layout-root": "cover",
+            },
             "breakpoints": {
               "lg": 1536,
               "md": 1152,
@@ -5137,8 +5240,8 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-51",
-            "name": "textstream paper ink",
-            "parent": "e-50",
+            "name": "layouttextstream",
+            "parent": "e-7",
             "style": undefined,
             "type": "div",
           },
@@ -5158,7 +5261,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             },
             "content": undefined,
             "element": "e-52",
-            "name": "textstreamcolumn",
+            "name": "textstream paper ink",
             "parent": "e-51",
             "style": undefined,
             "type": "div",
@@ -5166,6 +5269,27 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
         },
         {
           "id": "req-54",
+          "kind": "request",
+          "method": "ui/create",
+          "params": {
+            "attributes": undefined,
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-53",
+            "name": "textstreamcolumn",
+            "parent": "e-52",
+            "style": undefined,
+            "type": "div",
+          },
+        },
+        {
+          "id": "req-55",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5180,12 +5304,12 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-51",
+            "element": "e-52",
             "style": undefined,
           },
         },
         {
-          "id": "req-55",
+          "id": "req-56",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5200,14 +5324,14 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-18",
+            "element": "e-19",
             "style": {
               "display": "none",
             },
           },
         },
         {
-          "id": "req-56",
+          "id": "req-57",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5221,11 +5345,11 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-18",
+            "element": "e-19",
           },
         },
         {
-          "id": "req-57",
+          "id": "req-58",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5239,11 +5363,11 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-21",
+            "element": "e-22",
           },
         },
         {
-          "id": "req-58",
+          "id": "req-59",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5257,11 +5381,11 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-28",
+            "element": "e-29",
           },
         },
         {
-          "id": "req-59",
+          "id": "req-60",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5275,11 +5399,11 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-30",
+            "element": "e-31",
           },
         },
         {
-          "id": "req-60",
+          "id": "req-61",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5293,25 +5417,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-32",
-          },
-        },
-        {
-          "id": "req-61",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "data-display-target": "choice",
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "element": "e-38",
+            "element": "e-33",
           },
         },
         {
@@ -5329,7 +5435,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-40",
+            "element": "e-39",
           },
         },
         {
@@ -5347,7 +5453,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-42",
+            "element": "e-41",
           },
         },
         {
@@ -5365,7 +5471,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-44",
+            "element": "e-43",
           },
         },
         {
@@ -5383,7 +5489,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-46",
+            "element": "e-45",
           },
         },
         {
@@ -5401,14 +5507,32 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-48",
+            "element": "e-47",
+          },
+        },
+        {
+          "id": "req-67",
+          "kind": "request",
+          "method": "ui/update",
+          "params": {
+            "attributes": {
+              "data-display-target": "choice",
+            },
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "element": "e-49",
           },
         },
       ],
     },
   },
   {
-    "id": "req-67",
+    "id": "req-68",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5423,7 +5547,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-68",
+          "id": "req-69",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5438,7 +5562,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-21",
+            "element": "e-22",
             "style": {
               "display": "none",
             },
@@ -5448,7 +5572,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-69",
+    "id": "req-70",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5463,7 +5587,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-70",
+          "id": "req-71",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5478,7 +5602,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-28",
+            "element": "e-29",
             "style": {
               "display": "none",
             },
@@ -5488,7 +5612,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-71",
+    "id": "req-72",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5503,7 +5627,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-72",
+          "id": "req-73",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5518,7 +5642,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-30",
+            "element": "e-31",
             "style": {
               "display": "none",
             },
@@ -5528,7 +5652,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-73",
+    "id": "req-74",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5543,7 +5667,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-74",
+          "id": "req-75",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5558,7 +5682,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-32",
+            "element": "e-33",
             "style": {
               "display": "none",
             },
@@ -5568,7 +5692,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-75",
+    "id": "req-76",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5583,7 +5707,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-76",
+          "id": "req-77",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5598,7 +5722,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-38",
+            "element": "e-39",
             "style": {
               "display": "none",
             },
@@ -5608,7 +5732,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-77",
+    "id": "req-78",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5623,7 +5747,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-78",
+          "id": "req-79",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5638,7 +5762,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-40",
+            "element": "e-41",
             "style": {
               "display": "none",
             },
@@ -5648,7 +5772,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-79",
+    "id": "req-80",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5663,7 +5787,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-80",
+          "id": "req-81",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5678,7 +5802,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-42",
+            "element": "e-43",
             "style": {
               "display": "none",
             },
@@ -5688,7 +5812,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-81",
+    "id": "req-82",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5703,7 +5827,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-82",
+          "id": "req-83",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5718,7 +5842,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-44",
+            "element": "e-45",
             "style": {
               "display": "none",
             },
@@ -5728,7 +5852,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-83",
+    "id": "req-84",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5743,7 +5867,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-84",
+          "id": "req-85",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5758,7 +5882,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-46",
+            "element": "e-47",
             "style": {
               "display": "none",
             },
@@ -5768,7 +5892,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-85",
+    "id": "req-86",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5783,7 +5907,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-86",
+          "id": "req-87",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5798,7 +5922,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-48",
+            "element": "e-49",
             "style": {
               "display": "none",
             },
@@ -5808,7 +5932,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-87",
+    "id": "req-88",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5823,7 +5947,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-88",
+          "id": "req-89",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5836,7 +5960,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-18",
+            "element": "e-19",
             "style": {
               "display": "none",
             },
@@ -5846,7 +5970,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-89",
+    "id": "req-90",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -5861,7 +5985,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-90",
+          "id": "req-91",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5874,7 +5998,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-21",
+            "element": "e-22",
             "style": {
               "display": "none",
             },
@@ -5884,7 +6008,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-91",
+    "id": "req-92",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -5899,7 +6023,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-92",
+          "id": "req-93",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5912,7 +6036,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-28",
+            "element": "e-29",
             "style": {
               "display": "none",
             },
@@ -5922,7 +6046,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-93",
+    "id": "req-94",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -5937,7 +6061,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-94",
+          "id": "req-95",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5950,7 +6074,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-30",
+            "element": "e-31",
             "style": {
               "display": "none",
             },
@@ -5960,7 +6084,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-95",
+    "id": "req-96",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -5975,7 +6099,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-96",
+          "id": "req-97",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5988,7 +6112,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-32",
+            "element": "e-33",
             "style": {
               "display": "none",
             },
@@ -5998,7 +6122,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-97",
+    "id": "req-98",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6013,7 +6137,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-98",
+          "id": "req-99",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6026,7 +6150,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-38",
+            "element": "e-39",
             "style": {
               "display": "none",
             },
@@ -6036,7 +6160,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-99",
+    "id": "req-100",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6051,7 +6175,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-100",
+          "id": "req-101",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6064,7 +6188,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-40",
+            "element": "e-41",
             "style": {
               "display": "none",
             },
@@ -6074,7 +6198,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-101",
+    "id": "req-102",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6089,7 +6213,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-102",
+          "id": "req-103",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6102,7 +6226,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-42",
+            "element": "e-43",
             "style": {
               "display": "none",
             },
@@ -6112,7 +6236,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-103",
+    "id": "req-104",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6127,7 +6251,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-104",
+          "id": "req-105",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6140,7 +6264,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-44",
+            "element": "e-45",
             "style": {
               "display": "none",
             },
@@ -6150,7 +6274,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-105",
+    "id": "req-106",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6165,7 +6289,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-106",
+          "id": "req-107",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6178,7 +6302,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-46",
+            "element": "e-47",
             "style": {
               "display": "none",
             },
@@ -6188,7 +6312,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-107",
+    "id": "req-108",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6203,7 +6327,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     "params": {
       "messages": [
         {
-          "id": "req-108",
+          "id": "req-109",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6216,7 +6340,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-48",
+            "element": "e-49",
             "style": {
               "display": "none",
             },
@@ -6226,7 +6350,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
     },
   },
   {
-    "id": "req-109",
+    "id": "req-110",
     "kind": "request",
     "method": "ui/write-image",
     "params": {

@@ -82,8 +82,8 @@ export function isStdLibConstantName(name: string): boolean {
   return STDLIB_CONSTANT_NAMES.has(name);
 }
 
-export function isBuiltinMethod(name: string): boolean {
-  return STDLIB_METHOD_NAMES.has(name);
+export function builtinMethodNative(name: string): string | null {
+  return STDLIB_METHOD_NAMES.has(name) ? `${METHOD_PREFIX}${name}` : null;
 }
 
 export function isStateAwareStdLib(name: string): boolean {

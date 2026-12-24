@@ -1,5 +1,7 @@
 import { isLayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { LayoutInstruction } from "../../../core/types/Instruction";
+import type { LayoutTree } from "../navigation/layoutTree";
+import { nextOpenLayouts, openName, openScreen } from "../navigation/openLayouts";
 import type { OpenLayout } from "../state/UIStateStore";
 import { opensInside } from "./openPath";
 
@@ -13,15 +15,13 @@ export interface LayoutTurn {
   changed: ReadonlySet<string>;
 }
 
-type NextLayouts = (state: OpenLayout[], event: LayoutInstruction) => OpenLayout[];
-
-const screensOf = (layouts: readonly OpenLayout[]) => new Set(layouts.flatMap(({ screen }) => screen ?? []));
+const screensOf = (layouts: readonly OpenLayout[]) => new Set(layouts.flatMap((entry) => openScreen(entry) ?? []));
 
 export function layoutTurn(
   before: OpenLayout[],
   runs: readonly (readonly LayoutInstruction[])[],
   restored: boolean,
-  nextLayouts: NextLayouts,
+  tree: LayoutTree,
 ): LayoutTurn {
   const screensBefore = screensOf(before);
   const screensKept = new Set(screensBefore);
@@ -41,7 +41,7 @@ export function layoutTurn(
       if (!isLayoutVerb(event.control)) {
         continue;
       }
-      reached = nextLayouts(reached, event);
+      reached = nextOpenLayouts(reached, event, tree) ?? [];
       if (restored && event.auto) {
         continue;
       }
@@ -49,9 +49,9 @@ export function layoutTurn(
       if (inside) {
         keepScreens();
       }
-      const next = nextLayouts(after, event);
-      for (const { name } of next) {
-        if (!after.some((open) => open.name === name)) {
+      const next = nextOpenLayouts(after, event, tree) ?? [];
+      for (const name of next.map(openName)) {
+        if (!after.some((open) => openName(open) === name)) {
           opened.add(name);
         }
       }
@@ -64,14 +64,16 @@ export function layoutTurn(
   }
   const standing = new Set(["layout:main"]);
   const fresh = new Set<string>();
-  for (const { name, screen } of after) {
+  for (const entry of after) {
+    const name = openName(entry);
+    const screen = openScreen(entry);
     (opened.has(name) ? fresh : standing).add(`layout:${name}`);
     if (screen) {
       (screensKept.has(screen) ? standing : fresh).add(`screen:${screen}`);
     }
   }
   const closed = new Set(
-    [...before.map(({ name }) => `layout:${name}`), ...[...screensBefore].map((screen) => `screen:${screen}`)].filter(
+    [...before.map((entry) => `layout:${openName(entry)}`), ...[...screensBefore].map((screen) => `screen:${screen}`)].filter(
       (root) => !standing.has(root),
     ),
   );

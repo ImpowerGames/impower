@@ -157,7 +157,7 @@ describe("a preview moved from an earlier line matches a fresh one", () => {
     const fresh = await previewed(BRANCH, ["[[show backdrop]]"]);
     const moved = await previewed(BRANCH, ["HERO: Line one.", "[[show backdrop]]"]);
     expect(fresh.words).toContain("OFF");
-    expect(fresh.saved.layout?.map(({ name }) => name)).toContain("dialogue");
+    expect(fresh.saved.layout?.map(({ path }) => path.at(-1))).toContain("dialogue");
     expect(moved).toEqual(fresh);
   }, 120_000);
 });

@@ -17,10 +17,22 @@ export interface LineText extends LineLabels {
 }
 
 export interface OpenLayout {
-  name: string;
-  screen?: string;
+  path: string[];
   auto?: true;
 }
+
+interface NamedLayout {
+  name: string;
+  auto?: true;
+}
+
+export interface NamedListDropped {
+  autos: string[];
+  screensClosed: string[];
+}
+
+const namedLayouts = (open: readonly (OpenLayout | NamedLayout)[] = []): NamedLayout[] =>
+  open.flatMap((entry) => ("path" in entry ? [] : [entry]));
 
 export interface StyleImageRecord {
   at?: string;
@@ -155,6 +167,29 @@ export class UIStateStore {
     const styleImage = { ...records };
     this.putBack(styleImage);
     return { ...this.state, styleImage };
+  }
+
+  recordOpen(layout: OpenLayout[] | undefined, screensClosed: string[]): void {
+    if (layout) {
+      this.state.layout = layout;
+    }
+    if (screensClosed.length > 0) {
+      this.state.screensClosed = screensClosed;
+    } else {
+      delete this.state.screensClosed;
+    }
+  }
+
+  loaded(): NamedListDropped | undefined {
+    this.forgetPassing();
+    const named = namedLayouts(this.state.layout);
+    if (named.length === 0) {
+      return undefined;
+    }
+    const screensClosed = this.state.screensClosed ?? [];
+    this.state.layout = [];
+    delete this.state.screensClosed;
+    return { autos: named.filter(({ auto }) => auto).map(({ name }) => name), screensClosed };
   }
 
   imageRecords(): ImageRecords {

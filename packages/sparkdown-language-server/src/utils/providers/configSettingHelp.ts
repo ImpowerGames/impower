@@ -1,6 +1,5 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { type DefineFields } from "@impower/sparkdown/src/compiler/lower";
-import { defineHeader, defineWrittenKindNode } from "@impower/sparkdown/src/compiler/syntax";
+import { defineHeader, defineWrittenKindNode, luauKeyText } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode, type Tree } from "@lezer/common";
@@ -13,11 +12,11 @@ import {
   type Position,
 } from "vscode-languageserver";
 import { type BuiltinSetting, builtinConfigSettings, isBuiltinConfig } from "./builtinConfigSettings";
-import { type ConfigDefineCursor, configDefineKeyAt, plainDefineCursorAt, textAfterCursor } from "./configCursor";
+import { configDefineKeyAt, type DefineCursor, plainDefineCursorAt, textAfterCursor } from "./configCursor";
 
 type Read = (from: number, to: number) => string;
 
-export interface ConfigSettingCursor extends ConfigDefineCursor<DefineFields> {
+export interface ConfigSettingCursor extends DefineCursor {
   name: string;
 }
 
@@ -72,7 +71,7 @@ export const addConfigSettingCompletions = (
   for (const [key, setting] of builtinConfigSettings(name, path) ?? []) {
     completions.set(key, {
       label: key,
-      insertText: entryContinues ? key : `${key} = ${setting.text}`,
+      insertText: entryContinues ? luauKeyText(key) : `${luauKeyText(key)} = ${setting.text}`,
       insertTextMode: InsertTextMode.asIs,
       kind: CompletionItemKind.Property,
       labelDetails: { description: setting.text },

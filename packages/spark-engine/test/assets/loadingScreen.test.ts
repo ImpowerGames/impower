@@ -81,8 +81,8 @@ describe("the loading layout", () => {
     expect(ui._mountedLayouts.has("loading")).toBe(true);
     expect(ui._mountedLayouts.has("main")).toBe(true);
     const saved = JSON.parse(h.game.save());
-    const openSet: Array<{ name: string }> = saved?.ui?.layout ?? [];
-    expect(openSet.map((s) => s.name)).not.toContain("loading");
+    const openSet: Array<{ path: string[] }> = saved?.modules?.ui?.layout ?? [];
+    expect(openSet.map((s) => s.path.at(-1))).not.toContain("loading");
     expect(UIModule.MANAGED_LAYOUTS.has("loading")).toBe(true);
   });
 

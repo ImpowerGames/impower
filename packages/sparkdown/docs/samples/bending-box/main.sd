@@ -1,4 +1,4 @@
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox", "hud" }
 }
 
@@ -14,7 +14,7 @@ define typewriter.display {
   letter_pause = 0.04
 }
 
-screen textbox {
+replace screen textbox {
   frame {
     box { image }
     slot
@@ -22,14 +22,14 @@ screen textbox {
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue in textbox {
   speakername #clear { text }
   page {
     dialogue #clear { text }
   }
 }
 
-layout action in textbox {
+replace layout action in textbox {
   action #clear { text }
 }
 
@@ -53,7 +53,7 @@ layout hud {
   }
 }
 
-define style.textbox {
+override style.textbox {
   position = "absolute"
   inset = 0
   display = "flex"
@@ -62,7 +62,7 @@ define style.textbox {
   align_items = "center"
 }
 
-define style.stage {
+override style.stage {
   background_color = "#46536a"
 }
 
@@ -91,7 +91,7 @@ define style.box {
   (@showing(phone)) { image = "ui_box:shape.phone" }
 }
 
-define style.speakername {
+override style.speakername {
   position = "absolute"
   top = "4%"
   left = "9%"
@@ -99,7 +99,7 @@ define style.speakername {
   font_weight = 700
 }
 
-define style.speakername {
+override style.speakername {
   (#variant=right) {
     left = "auto"
     right = "9%"
@@ -111,12 +111,12 @@ define style.page {
   padding = "99px 16% 48px 11%"
 }
 
-define style.exchangelines {
+override style.exchangelines {
   position = "relative"
   padding = "96px 12% 60px"
 }
 
-define style.action {
+override style.action {
   position = "absolute"
   inset = 0
   display = "flex"
@@ -127,7 +127,7 @@ define style.action {
   font_style = "italic"
 }
 
-define style.stroke {
+override style.stroke {
   display = "none"
 }
 
@@ -169,7 +169,7 @@ define style.bubble {
   }
 }
 
-define style.continuemark {
+override style.continuemark {
   position = "absolute"
   right = "10%"
   bottom = "16%"
@@ -200,7 +200,7 @@ define style.menu_button {
   (@pressed) { image = "ui_button:pose.pressed" }
 }
 
-define style.label {
+override style.label {
   position = "relative"
 }
 

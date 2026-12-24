@@ -71,9 +71,7 @@ const unconditionalStyleImageNames = (
   const names = new Set<string>();
   const always = subjects.filter(({ conditions }) => conditions.always);
   const roots = new Set(
-    (layouts ?? []).flatMap((open) =>
-      (open.screen ? [open.name, open.screen] : [open.name]).flatMap((name) => [`layouts:${name}`, `screens:${name}`]),
-    ),
+    (layouts ?? []).flatMap(({ path }) => path.flatMap((name) => [`layouts:${name}`, `screens:${name}`])),
   );
   for (const entry of holders) {
     if (
@@ -100,10 +98,9 @@ export const savedShowingNames = (
   holders: readonly ImageHolderEntry[],
 ): Set<string> => {
   const names = new Set<string>();
-  for (const open of state.layout ?? []) {
-    names.add(open.name);
-    if (open.screen) {
-      names.add(open.screen);
+  for (const { path } of state.layout ?? []) {
+    for (const name of path) {
+      names.add(name);
     }
   }
   for (const [target, written] of Object.entries(state.text ?? {})) {

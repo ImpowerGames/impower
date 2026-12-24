@@ -1228,17 +1228,19 @@ define style.layouts {
     (&:where(:not(#data_widget_control))) {
       pointer_events = "auto"
     }
-    (@before) {
+    (@after) {
       content = "attr(data-tooltip)"
       display = "block"
       position = "absolute"
       z_index = 99
-      bottom = "100%"
+      bottom = "calc(100% - 6px)"
       left = "50%"
       transform = "translate(-50%, -6px)"
       padding = "6px 12px"
-      corner = "6px"
+      border_bottom = "6px solid transparent"
+      corner = "6px / 6px 6px 12px 12px"
       background_color = "slate95"
+      mask = "conic-gradient(from -45deg at bottom, black 90deg, transparent 0) bottom / 14.4px 7.2px no-repeat, linear-gradient(black, black) padding-box"
       text_color = "black"
       text_size = "21px"
       text_weight = 400
@@ -1248,38 +1250,9 @@ define style.layouts {
       opacity = 0
       pointer_events = "none"
     }
-    (@after) {
-      content = ""
-      display = "block"
-      position = "absolute"
-      z_index = 99
-      bottom = "100%"
-      left = "50%"
-      transform = "translate(-50%, 0)"
-      padding = 0
-      corner = 0
-      background_color = "transparent"
-      border_top_width = "7.2px"
-      border_top_style = "solid"
-      border_top_color = "slate95"
-      border_right_width = "7.2px"
-      border_right_style = "solid"
-      border_right_color = "transparent"
-      border_left_width = "7.2px"
-      border_left_style = "solid"
-      border_left_color = "transparent"
-      opacity = 0
-      pointer_events = "none"
-    }
-    (@hovered @before, @focused @before) {
-      opacity = 1
-      animation_name = "tooltipin"
-      animation_duration = "0.2s"
-      animation_fill_mode = "forwards"
-    }
     (@hovered @after, @focused @after) {
       opacity = 1
-      animation_name = "caretin"
+      animation_name = "tooltipin"
       animation_duration = "0.2s"
       animation_fill_mode = "forwards"
     }
@@ -1654,9 +1627,32 @@ define style.choice {
     align_items = "center"
     justify_content = "center"
     cursor = "pointer"
-    (@hovered) {
-      background_color = "black"
-      transition = "all 0.15s linear"
+    (:where(&)) {
+      position = "relative"
+    }
+    (&:where(:not(@busy))) {
+      (@before) {
+        content = ""
+        position = "absolute"
+        z_index = 1
+        top = "50%"
+        left = "50%"
+        box_sizing = "content-box"
+        width = "100%"
+        height = "100%"
+        translate = "-50% -50%"
+        border_width = "inherit"
+        border_style = "solid"
+        border_color = "transparent"
+        corner = "inherit"
+        background_color = "currentColor"
+        opacity = 0
+        pointer_events = "none"
+        transition = "opacity 0.2s ease-in-out"
+      }
+      (@hovered @before, @pressed @before, @focused @before) {
+        opacity = 0.13
+      }
     }
     (&:where(#data_focused)) {
       outline = "3px solid"
@@ -1681,64 +1677,65 @@ define style.button {
   corner = "6px"
   border_width = "1.5px"
   border_style = "solid"
-  border_color = "sky40"
+  border_color = "transparent"
   background_color = "sky40"
+  background_origin = "border-box"
   text_color = "white"
   text_weight = 400
   cursor = "pointer"
   transition = "all 0.2s ease-in-out"
-  (@hovered, @pressed, @focused) {
-    background_color = "sky30"
-    border_color = "sky30"
+  (:where(&)) {
+    position = "relative"
+  }
+  (&:where(:not(@busy))) {
+    (@before) {
+      content = ""
+      position = "absolute"
+      z_index = 1
+      top = "50%"
+      left = "50%"
+      box_sizing = "content-box"
+      width = "100%"
+      height = "100%"
+      translate = "-50% -50%"
+      border_width = "inherit"
+      border_style = "solid"
+      border_color = "transparent"
+      corner = "inherit"
+      background_color = "currentColor"
+      opacity = 0
+      pointer_events = "none"
+      transition = "opacity 0.2s ease-in-out"
+    }
+    (@hovered @before, @pressed @before, @focused @before) {
+      opacity = 0.13
+    }
   }
   (&.secondary) {
     background_color = "slate50"
-    border_color = "slate50"
     (@focused) {
       shadow = "0 0 0 3px rgb(148 163 184 / 25%)"
-    }
-    (@hovered, @pressed, @focused) {
-      background_color = "slate60"
-      border_color = "slate60"
     }
   }
   (&.contrast) {
     background_color = "slate95"
-    border_color = "slate95"
     (@focused) {
       shadow = "0 0 0 3px rgb(226 232 240 / 25%)"
     }
     text_color = "black"
-    (@hovered, @pressed, @focused) {
-      background_color = "white"
-      border_color = "white"
-    }
   }
   (&.outline) {
     background_color = "transparent"
     text_color = "sky60"
     border_color = "sky60"
-    (@hovered, @pressed, @focused) {
-      background_color = "transparent"
-      text_color = "sky70"
-      border_color = "sky70"
-    }
   }
   (&.outline.secondary) {
     text_color = "slate70"
     border_color = "slate70"
-    (@hovered, @pressed, @focused) {
-      text_color = "slate80"
-      border_color = "slate80"
-    }
   }
   (&.outline.contrast) {
     text_color = "slate90"
     border_color = "slate90"
-    (@hovered, @pressed, @focused) {
-      text_color = "white"
-      border_color = "white"
-    }
   }
   (@focused) {
     shadow = "0 0 0 3px rgb(14 165 233 / 37.5%)"
@@ -1778,18 +1775,24 @@ define style.checkbox {
     border_color = "slate40"
     background_color = "slate30"
     cursor = "pointer"
+    position = "relative"
     transition = "background-color 0.2s ease-in-out, border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out"
-    (@checked) {
-      background_color = "sky40"
-      border_color = "sky40"
-      background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E\")"
-      background_position = "center"
-      background_size = "18px auto"
-      background_repeat = "no-repeat"
-    }
     (@focused) {
       border_color = "sky40"
       shadow = "0 0 0 3px rgb(14 165 233 / 37.5%)"
+    }
+    (@checked) {
+      background_color = "sky40"
+      border_color = "transparent"
+      (@before) {
+        content = ""
+        position = "absolute"
+        inset = 0
+        background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E\")"
+        background_position = "center"
+        background_size = "18px auto"
+        background_repeat = "no-repeat"
+      }
     }
     (@disabled) {
       opacity = 0.5
@@ -1861,6 +1864,10 @@ define style.input {
     (@placeholder) {
       text_color = "slate70"
     }
+    (@hovered, @pressed) {
+      outline = "1.5px solid color-mix(in srgb, currentColor 40%, transparent)"
+      outline_offset = "-1.5px"
+    }
     (@focused) {
       border_color = "sky40"
       shadow = "0 0 0 1.5px var(__theme_color_sky40)"
@@ -1899,15 +1906,26 @@ define style.radio {
     border_color = "slate40"
     background_color = "slate30"
     cursor = "pointer"
+    position = "relative"
     transition = "all 0.2s ease-in-out"
-    (@checked) {
-      border_width = "8.4px"
-      border_color = "sky40"
-      background_color = "white"
-    }
     (@focused) {
       border_color = "sky40"
       shadow = "0 0 0 3px rgb(14 165 233 / 37.5%)"
+    }
+    (@checked) {
+      background_color = "sky40"
+      border_color = "transparent"
+      (@before) {
+        content = ""
+        position = "absolute"
+        top = "50%"
+        left = "50%"
+        width = "13.2px"
+        height = "13.2px"
+        translate = "-50% -50%"
+        corner = "50%"
+        background_color = "white"
+      }
     }
     (@disabled) {
       opacity = 0.5
@@ -1937,7 +1955,7 @@ define style.switch {
     background_color = "slate45"
     border_width = "4.5px"
     border_style = "solid"
-    border_color = "slate45"
+    border_color = "transparent"
     cursor = "pointer"
     position = "relative"
     transition = "background-color 0.2s ease-in-out, border-color 0.2s ease-in-out"
@@ -1954,7 +1972,6 @@ define style.switch {
     }
     (@checked) {
       background_color = "sky40"
-      border_color = "sky40"
       (@before) {
         transform = "translateX(24px)"
       }
@@ -1988,6 +2005,10 @@ define style.textarea {
   resize = "vertical"
   (@placeholder) {
     text_color = "slate70"
+  }
+  (@hovered, @pressed) {
+    outline = "1.5px solid color-mix(in srgb, currentColor 40%, transparent)"
+    outline_offset = "-1.5px"
   }
   (@focused) {
     border_color = "sky40"
@@ -2042,12 +2063,9 @@ define style.slider {
       margin_top = "-10.5px"
       transition = "background-color 0.2s ease-in-out, transform 0.2s ease-in-out"
     }
-    (@pressed, @focused) {
-      (@track) {
-        background_color = "slate40"
-      }
+    (@hovered, @pressed, @focused) {
       (@thumb) {
-        background_color = "sky40"
+        outline = "3px solid color-mix(in srgb, currentColor 40%, transparent)"
       }
     }
     (@pressed) {
@@ -2073,23 +2091,38 @@ define style.link {
   text_decoration_line = "underline"
   cursor = "pointer"
   transition = "all 0.2s ease-in-out"
-  (@hovered, @pressed, @focused) {
-    text_color = "sky70"
-    text_decoration_color = "currentColor"
+  (:where(&)) {
+    position = "relative"
+  }
+  (&:where(:not(@busy))) {
+    (@before) {
+      content = ""
+      position = "absolute"
+      z_index = 1
+      top = "50%"
+      left = "50%"
+      box_sizing = "content-box"
+      width = "100%"
+      height = "100%"
+      translate = "-50% -50%"
+      border_width = "inherit"
+      border_style = "solid"
+      border_color = "transparent"
+      corner = "inherit"
+      background_color = "currentColor"
+      opacity = 0
+      pointer_events = "none"
+      transition = "opacity 0.2s ease-in-out"
+    }
+    (@hovered @before, @pressed @before, @focused @before) {
+      opacity = 0.13
+    }
   }
   (&.secondary) {
     text_color = "slate70"
-    (@hovered, @pressed, @focused) {
-      text_color = "slate75"
-      text_decoration_color = "currentColor"
-    }
   }
   (&.contrast) {
     text_color = "slate90"
-    (@hovered, @pressed, @focused) {
-      text_color = "white"
-      text_decoration_color = "currentColor"
-    }
   }
 }
 
@@ -2119,6 +2152,10 @@ define style.dropdown {
   transition = "all 0.2s ease-in-out"
   (@invalid) {
     text_color = "slate70"
+  }
+  (@hovered, @pressed) {
+    outline = "1.5px solid color-mix(in srgb, currentColor 40%, transparent)"
+    outline_offset = "-1.5px"
   }
   (@focused) {
     border_color = "sky40"
@@ -2539,7 +2576,7 @@ define style.foldoutlabel {
     border_width = "1.5px"
     border_style = "solid"
     background_color = "slate50"
-    border_color = "slate50"
+    border_color = "transparent"
     text_color = "white"
     text_weight = 400
     transition = "all 0.2s ease-in-out"
@@ -2548,9 +2585,32 @@ define style.foldoutlabel {
       transform = "rotate(0)"
       background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
     }
-    (@hovered, @pressed, @focused) {
-      background_color = "slate60"
-      border_color = "slate60"
+    (:where(&)) {
+      position = "relative"
+    }
+    (&:where(:not(@busy))) {
+      (@before) {
+        content = ""
+        position = "absolute"
+        z_index = 1
+        top = "50%"
+        left = "50%"
+        box_sizing = "content-box"
+        width = "100%"
+        height = "100%"
+        translate = "-50% -50%"
+        border_width = "inherit"
+        border_style = "solid"
+        border_color = "transparent"
+        corner = "inherit"
+        background_color = "currentColor"
+        opacity = 0
+        pointer_events = "none"
+        transition = "opacity 0.2s ease-in-out"
+      }
+      (@hovered @before, @pressed @before, @focused @before) {
+        opacity = 0.13
+      }
     }
   }
 }
@@ -2611,7 +2671,7 @@ define style.menu {
     border_width = "1.5px"
     border_style = "solid"
     background_color = "slate50"
-    border_color = "slate50"
+    border_color = "transparent"
     text_color = "white"
     text_weight = 400
     transition = "all 0.2s ease-in-out"
@@ -2620,9 +2680,32 @@ define style.menu {
       transform = "rotate(0)"
       background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
     }
-    (@hovered, @pressed, @focused) {
-      background_color = "slate60"
-      border_color = "slate60"
+    (:where(&)) {
+      position = "relative"
+    }
+    (&:where(:not(@busy))) {
+      (@before) {
+        content = ""
+        position = "absolute"
+        z_index = 1
+        top = "50%"
+        left = "50%"
+        box_sizing = "content-box"
+        width = "100%"
+        height = "100%"
+        translate = "-50% -50%"
+        border_width = "inherit"
+        border_style = "solid"
+        border_color = "transparent"
+        corner = "inherit"
+        background_color = "currentColor"
+        opacity = 0
+        pointer_events = "none"
+        transition = "opacity 0.2s ease-in-out"
+      }
+      (@hovered @before, @pressed @before, @focused @before) {
+        opacity = 0.13
+      }
     }
   }
   (>> item) {
@@ -2638,10 +2721,6 @@ define style.menu {
     corner = 0
     text_color = "slate80"
     text_decoration = "none"
-    (@hovered) {
-      background_color = "slate40"
-      text_color = "slate90"
-    }
   }
 }
 
@@ -2664,12 +2743,15 @@ define style.fileinput {
     corner = 0
     padding = "9px 0 9px 3px"
     text_color = "slate60"
+    (@hovered, @pressed) {
+      outline = "none"
+    }
     (@file_button) {
       text_leading = 1.5
       background_color = "slate50"
       border_width = "1.5px"
       border_style = "solid"
-      border_color = "slate50"
+      border_color = "transparent"
       corner = "6px"
       padding = "9px 24px"
       margin_right = "12px"
@@ -2679,10 +2761,10 @@ define style.fileinput {
       text_weight = 400
       cursor = "pointer"
       transition = "background-color 0.2s ease-in-out, border-color 0.2s ease-in-out"
-      (@hovered) {
-        background_color = "slate60"
-        border_color = "slate60"
-      }
+    }
+    (@hovered @file_button, @pressed @file_button) {
+      outline = "3px solid color-mix(in srgb, currentColor 40%, transparent)"
+      outline_offset = "-3px"
     }
   }
 }
@@ -3331,10 +3413,6 @@ define style.chatreply {
   color = "sky80"
   text_align = "left"
   cursor = "pointer"
-  (@hovered) {
-    background_color = "sky40"
-    color = "white"
-  }
 }
 
 define style.continuemark {
@@ -3442,8 +3520,32 @@ define style.textstreamoption {
   border = "1.5px solid color-mix(in srgb, currentColor 20%, transparent)"
   border_radius = "13.5px"
   cursor = "pointer"
-  (@hovered) {
-    background_color = "color-mix(in srgb, currentColor 6%, transparent)"
+  (:where(&)) {
+    position = "relative"
+  }
+  (&:where(:not(@busy))) {
+    (@before) {
+      content = ""
+      position = "absolute"
+      z_index = 1
+      top = "50%"
+      left = "50%"
+      box_sizing = "content-box"
+      width = "100%"
+      height = "100%"
+      translate = "-50% -50%"
+      border_width = "inherit"
+      border_style = "solid"
+      border_color = "transparent"
+      corner = "inherit"
+      background_color = "currentColor"
+      opacity = 0
+      pointer_events = "none"
+      transition = "opacity 0.2s ease-in-out"
+    }
+    (@hovered @before, @pressed @before, @focused @before) {
+      opacity = 0.13
+    }
   }
   (&:where(#data_focused)) {
     outline = "3px solid"

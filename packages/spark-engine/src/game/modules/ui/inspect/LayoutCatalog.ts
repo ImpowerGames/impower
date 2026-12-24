@@ -8,6 +8,7 @@ import {
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { BodyNode, ComponentNode, ScreenNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { getAllProperties } from "../../../core/utils/getAllProperties";
+import { openName, openScreen } from "../navigation/openLayouts";
 import type { OpenLayout } from "../state/UIStateStore";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { FontReferences, LayoutFontSources, type FontTable } from "./layoutFonts";
@@ -543,7 +544,9 @@ export class LayoutCatalog {
 
   protected openPlaces(layouts: readonly OpenLayout[], trees: ReadonlyMap<string, readonly ElementPlace[]>): ElementPlace[] {
     const roots = new Map<string, ElementPlace[]>([["layout:main", []]]);
-    for (const { name, screen } of layouts) {
+    for (const entry of layouts) {
+      const name = openName(entry);
+      const screen = openScreen(entry);
       const tree = trees.get(`layout:${name}`) ?? [];
       const framed = screen && ownEntry(this.sparkle?.screens, screen)?.children?.length;
       if (framed) {
@@ -589,7 +592,10 @@ export class LayoutCatalog {
   }
 
   drawnPlaces(target: string, layouts: readonly OpenLayout[], placesIn: PlacesIn): ElementPlace[] {
-    const open = layouts.flatMap(({ name, screen }) => [`layout:${name}`, ...(screen ? [`screen:${screen}`] : [])]);
+    const open = layouts.flatMap((entry) => {
+      const screen = openScreen(entry);
+      return [`layout:${openName(entry)}`, ...(screen ? [`screen:${screen}`] : [])];
+    });
     const trees = this.treesOf(placesIn, new Set(["layout:main", ...open]));
     return this.numberedPlaces(target, this.openPlaces(layouts, trees)).places;
   }

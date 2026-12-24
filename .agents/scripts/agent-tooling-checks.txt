@@ -1,6 +1,7 @@
 .agents/test/claude/hooks/doubled-backslash-hook.test.mjs
 .agents/test/claude/hooks/grammar-edit-hook.test.sh
 .agents/test/claude/hooks/local-test-hook.test.mjs
+.agents/test/claude/hooks/no-fable-launch-hook.test.mjs
 .agents/test/claude/hooks/shared-stash-hook.test.mjs
 .agents/test/claude/hooks/typed-issue-hook.test.mjs
 .agents/test/github-app.test.mjs

@@ -1,0 +1,823 @@
+import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
+import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
+import { SUPERSEDED } from "../../../core/classes/Connection";
+import type { ScriptLocation } from "../../../core/types/ScriptLocation";
+import { setOwnEntry } from "../../../core/utils/ownEntry";
+import type { Element } from "../classes/helpers/Element";
+import { AnimateElementsMessage } from "../classes/messages/AnimateElementsMessage";
+import { BatchElementsMessage, type BatchElementsParams } from "../classes/messages/BatchElementsMessage";
+import { BeginReconcileMessage } from "../classes/messages/BeginReconcileMessage";
+import { DestroyElementMessage } from "../classes/messages/DestroyElementMessage";
+import { LayoutMotionMessage } from "../classes/messages/LayoutMotionMessage";
+import { ObserveElementMessage } from "../classes/messages/ObserveElementMessage";
+import { PresenceElementsMessage } from "../classes/messages/PresenceElementsMessage";
+import { ShowingMessage } from "../classes/messages/ShowingMessage";
+import { SpeechMessage } from "../classes/messages/SpeechMessage";
+import { StyleImagesMessage } from "../classes/messages/StyleImagesMessage";
+import { UnobserveElementMessage } from "../classes/messages/UnobserveElementMessage";
+import { UpdateElementMessage } from "../classes/messages/UpdateElementMessage";
+import { WriteImageMessage, type WriteImageParams } from "../classes/messages/WriteImageMessage";
+import { WriteTextMessage, type WriteTextParams } from "../classes/messages/WriteTextMessage";
+import type { LayoutCatalog } from "../inspect/LayoutCatalog";
+import type { StyleImageController } from "../media/StyleImageController";
+import type { LineLabels, UIStateStore } from "../state/UIStateStore";
+import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
+import type { StandingScreen } from "../types/StandingScreen";
+import { LineStart, removesInTurn, swapsAfterLeave } from "../utils/togetherMotions";
+import type { ComposePort } from "./ComposePort";
+import type { BeatWait, Composition, CompositionKind, TakenMessage } from "./Composition";
+import type { SettledPictures } from "./SettledPictures";
+
+export interface EndComposeOptions {
+  time?: number;
+  sweep?: boolean;
+  swap?: boolean;
+  after?: string[];
+}
+
+export class BeatComposer {
+  protected _uiBatch: IMessage[] = [];
+
+  protected _uiBatchScheduled = false;
+
+  protected _alone?: IMessage[];
+
+  protected _compose?: Composition;
+
+  protected _mountOwners = new Map<Promise<void>, Composition>();
+
+  protected _realizationChange?: { promise: Promise<void>; resolve: () => void };
+
+  protected _uiOps = 0;
+
+  protected _exitReports = new WeakMap<IMessage, Promise<unknown>>();
+
+  protected _showingSent?: Map<string, number>;
+
+  protected _lineSent?: string;
+
+  protected _beatSerial = 0;
+
+  protected _beatTimed = new WeakSet<IMessage>();
+
+  protected _beatRemovals = false;
+
+  constructor(
+    protected readonly _store: UIStateStore,
+    protected readonly _catalog: Pick<LayoutCatalog, "showingWatched" | "lineWatched">,
+    protected readonly _styleImages: Pick<
+      StyleImageController<BeatWait>,
+      "registerStyleBends" | "styleImageElements"
+    >,
+    protected readonly _pictures: Pick<SettledPictures, "afterBeat" | "now">,
+    protected readonly _port: ComposePort,
+  ) {}
+
+  get ops(): number {
+    return this._uiOps;
+  }
+
+  get composing(): boolean {
+    return this._compose !== undefined;
+  }
+
+  get kind(): CompositionKind | undefined {
+    return this._compose?.kind;
+  }
+
+  get heldForBeat(): boolean {
+    return this._compose?.heldForBeat === true;
+  }
+
+  get mounting(): boolean {
+    return this._mountOwners.size > 0;
+  }
+
+  noteOp(): void {
+    this._uiOps += 1;
+  }
+
+  startBeat(): number {
+    this._beatSerial += 1;
+    return this._beatSerial;
+  }
+
+  enqueue(msg: IMessage): void {
+    if (this._port.replaying()) {
+      return;
+    }
+    this._uiBatch.push(msg);
+    this.schedule();
+  }
+
+  addToBatch(msg: IMessage): void {
+    this._uiBatch.push(msg);
+  }
+
+  schedule(): void {
+    if (!this._uiBatchScheduled) {
+      this._uiBatchScheduled = true;
+      queueMicrotask(() => this.flush());
+    }
+  }
+
+  ask<R>(request: RequestMessage<string, unknown, R>): Promise<R> {
+    this.noteMarks();
+    const answered = this._port.wire.expect<R>(request);
+    this.enqueue(request);
+    return answered;
+  }
+
+  flush(lineMarks = true, composing = false): void {
+    this._uiBatchScheduled = false;
+    if (this._alone) {
+      this._alone.push(...this._uiBatch.splice(0));
+      return;
+    }
+    this.noteMarks(lineMarks, composing);
+    if (this._uiBatch.length === 0) {
+      return;
+    }
+    this.emit(this.directBatch(this.takeBatch()));
+  }
+
+  sendAlone(work: () => void): void {
+    this.flush();
+    const sent: IMessage[] = (this._alone = []);
+    try {
+      work();
+      this.flush();
+    } finally {
+      this._alone = undefined;
+    }
+    if (sent.length > 0) {
+      this._port.wire.send(
+        this.directBatch(
+          sent.map((m) => ({ ...m, params: { ...(m as { params?: object }).params, retired: true } }) as IMessage),
+        ),
+      );
+    }
+  }
+
+  sendRetired(names: boolean): void {
+    if (names) {
+      this.noteShowing(true);
+    }
+    const messages = this.takeBatch();
+    if (messages.length > 0) {
+      const batch = this.directBatch(messages);
+      if (this._beatRemovals) {
+        this.emit(batch);
+      } else {
+        this._uiOps += 1;
+        this._port.wire.send(batch);
+      }
+    }
+  }
+
+  sendBend<R>(request: RequestMessage<string, unknown, R>, beat = this.startBeat()): Promise<R> {
+    this._uiOps += 1;
+    const answered = this._port.wire.expect<R>(request);
+    this.sendBatch({ messages: [request] }, beat);
+    return answered;
+  }
+
+  sendBatch(params: Omit<BatchElementsParams, "beat">, beat: number): void {
+    this._port.wire.send(BatchElementsMessage.type.notification({ ...params, beat }));
+  }
+
+  take(msg: IMessage): TakenMessage | undefined {
+    this._uiOps += 1;
+    if (this._alone) {
+      this._alone.push(msg);
+      return { by: "alone" };
+    }
+    const c = this._compose;
+    return c ? this.capture(c, msg) : undefined;
+  }
+
+  onBeat<T extends IMessage>(msg: T, timed: boolean): T {
+    if (timed) {
+      this._beatTimed.add(msg);
+    }
+    return msg;
+  }
+
+  exitReport(request: IMessage): Promise<unknown> | undefined {
+    return this._exitReports.get(request);
+  }
+
+  whileRemoving(work: () => void): void {
+    this._beatRemovals = true;
+    try {
+      work();
+    } finally {
+      this._beatRemovals = false;
+    }
+  }
+
+  begin(kind: CompositionKind = "beat", number?: number): boolean {
+    if (!this._port.context()?.system?.composeBeats || this.silent()) {
+      return false;
+    }
+    const open = this._compose;
+    if (open?.heldForBeat) {
+      if (kind === "beat") {
+        return this.adoptHeld(open, number);
+      }
+      this.showHeld();
+    }
+    if (open && this.keepsOpen(open, number)) {
+      return false;
+    }
+    this.flush(false);
+    const next: Composition = {
+      kind,
+      number: 0,
+      messages: [],
+      realizing: [],
+      afterSent: [],
+      starts: new LineStart(),
+      expected: [],
+    };
+    if (kind === "beat") {
+      this.takeBeat(next);
+    }
+    next.number = number ?? next.beat?.number ?? this.startBeat();
+    if (open) {
+      next.realizing.push(...open.realizing.filter((e) => !e.done));
+      for (const [mount, owner] of this._mountOwners) {
+        if (owner === open) {
+          this._mountOwners.set(mount, next);
+        }
+      }
+      this.sendCompose(open, false);
+    }
+    this._compose = next;
+    return true;
+  }
+
+  hold(standing: StandingScreen | undefined): void {
+    const c = this._compose;
+    if (c) {
+      c.standing = standing;
+      c.sweep = true;
+      c.heldForBeat = true;
+      this.keepStanding(c);
+    }
+  }
+
+  showHeld(): void {
+    const c = this._compose;
+    if (c?.heldForBeat) {
+      c.heldForBeat = false;
+      void this.end({ sweep: true });
+    }
+  }
+
+  noteStanding(standing: StandingScreen | undefined): void {
+    if (this._compose) {
+      this._compose.standing = standing;
+    }
+  }
+
+  wait(work: Promise<void>): void {
+    const c = this._compose;
+    if (!c) {
+      return;
+    }
+    const entry = { done: false };
+    c.realizing.push(entry);
+    void work.finally(() => {
+      entry.done = true;
+      this.notifyRealization();
+    });
+  }
+
+  afterSent(work: () => void): void {
+    const c = this._compose;
+    if (c) {
+      c.afterSent.push(work);
+    } else {
+      work();
+    }
+  }
+
+  withLine(work: () => void): void {
+    if (this._compose) {
+      this._compose.starts.run(work);
+    } else {
+      work();
+    }
+  }
+
+  noteSource(source: ScriptLocation | undefined): void {
+    if (this._compose && source) {
+      this._compose.source = source;
+    }
+  }
+
+  async end(options: EndComposeOptions = {}): Promise<void> {
+    const c = this._compose;
+    if (!c || c.ending) {
+      return;
+    }
+    c.ending = true;
+    c.heldForBeat = false;
+    c.settled = this._port.endsTransitions();
+    c.time = options.time;
+    c.sweep = options.sweep || c.sweep;
+    c.swap = options.swap;
+    c.after = options.after;
+    await this.realized(c);
+    if (this._compose !== c) {
+      return;
+    }
+    const beat = this.beatOf(c);
+    this.startTogether(c);
+    this._styleImages.registerStyleBends(beat, c, beat?.motions.some(removesInTurn) ? "move" : "leave");
+    if (beat) {
+      this._port.startMotions(beat);
+    }
+    this.sendCompose(c);
+  }
+
+  composeDisplay(work: () => void): void {
+    const c = this.begin("display") ? this._compose : undefined;
+    work();
+    if (c) {
+      this.sendCompose(c);
+    }
+  }
+
+  discard(): void {
+    const c = this._compose;
+    if (c) {
+      if (c.beat) {
+        this._port.settleBeat(c.beat);
+      }
+      this._compose = undefined;
+      this._uiBatch = [];
+      this.forgetSent();
+      for (const id of c.expected.splice(0)) {
+        this._port.wire.cancel(id, {
+          code: SUPERSEDED,
+          message: "the batch that carried it was dropped",
+        });
+      }
+      for (const [mount, owner] of this._mountOwners) {
+        if (owner === c) {
+          this._mountOwners.delete(mount);
+        }
+      }
+      this.runAfterSent(c);
+    }
+  }
+
+  forgetSent(): void {
+    this._showingSent = undefined;
+    this._lineSent = undefined;
+  }
+
+  joinBeat(): void {
+    const c = this._compose;
+    const beat = this._port.beat();
+    if (!c || c.beat || c.adopted || !beat || beat.arriving || beat.motions.length === 0) {
+      return;
+    }
+    c.adopted = beat;
+    c.number = beat.number;
+    (beat.joins ??= []).push(
+      new Promise<void>((resolve) => {
+        c.afterSent.push(resolve);
+      }),
+    );
+  }
+
+  adopt(beat: BeatWait): void {
+    const c = this._compose;
+    if (c && !c.beat) {
+      c.adopted = beat;
+    }
+  }
+
+  composingBeat(): BeatWait | undefined {
+    const c = this._compose;
+    return c ? (this.beatOf(c) ?? this.adoptedBeat(c)) : undefined;
+  }
+
+  startWithLine(beat: BeatWait, motion: OwnedMotion): boolean {
+    if (!motion.together || !this._compose || this.composingBeat() !== beat) {
+      return false;
+    }
+    this._compose.starts.add(motion);
+    return true;
+  }
+
+  registerBends(beat: BeatWait, phase: MotionPhase, composed: boolean): boolean {
+    return this._styleImages.registerStyleBends(beat, composed ? this._compose : undefined, phase);
+  }
+
+  noteBending(elements: readonly Element[]): void {
+    if (this._compose) {
+      (this._compose.bending ??= []).push(...elements);
+    }
+  }
+
+  noteSettledStyle(element: Element): void {
+    if (this._compose) {
+      (this._compose.settledStyleElements ??= []).push(element);
+    }
+  }
+
+  noteEmpty(text: Set<Element>, image: Set<Element>): void {
+    if (this._compose) {
+      this._compose.empty = { text, image };
+    }
+  }
+
+  knownEmpty(kind: "text" | "image", elements: Element[]): boolean {
+    const empty = this._compose?.empty?.[kind];
+    return empty !== undefined && elements.length > 0 && elements.every((el) => empty.has(el));
+  }
+
+  noteContent(kind: "text" | "image", elements: Element[], empty: boolean): void {
+    const set = this._compose?.empty?.[kind];
+    if (set) {
+      for (const el of elements) {
+        if (empty) {
+          set.add(el);
+        } else {
+          set.delete(el);
+        }
+      }
+    }
+  }
+
+  noteUpdated(element: Element): void {
+    const empty = this._compose?.empty;
+    if (empty) {
+      empty.text.delete(element);
+      empty.image.delete(element);
+    }
+  }
+
+  ownMount(mount: Promise<void>): void {
+    if (this._compose) {
+      this._mountOwners.set(mount, this._compose);
+    }
+    this.notifyRealization();
+  }
+
+  releaseMount(mount: Promise<void>): void {
+    this._mountOwners.delete(mount);
+    this.notifyRealization();
+  }
+
+  protected silent(): boolean {
+    return this._port.replaying() || Boolean(this._port.context()?.system?.simulating);
+  }
+
+  protected emit(msg: IMessage): void {
+    if (!this.take(msg)) {
+      this._port.wire.send(msg);
+    }
+  }
+
+  protected takeBatch(): IMessage[] {
+    const messages = this._uiBatch;
+    this._uiBatch = [];
+    return messages;
+  }
+
+  protected directBatch(messages: IMessage[]): IMessage {
+    return BatchElementsMessage.type.notification({
+      messages,
+      ...(this._port.endsTransitions() ? { settled: true } : {}),
+    });
+  }
+
+  protected noteMarks(lineMarks = true, composing = false): void {
+    this._port.markDisplayTargets();
+    this.noteShowing();
+    if (lineMarks && (composing || (!this._compose && !this.deferringLineMarks()))) {
+      this.noteLine();
+    }
+  }
+
+  protected noteLine(): void {
+    if (this.silent()) {
+      return;
+    }
+    const watched = this._catalog.lineWatched();
+    if (watched.size === 0 && this._lineSent === undefined) {
+      return;
+    }
+    const line = this._store.state.line;
+    const marks: LineLabels = {};
+    if (watched.has("variant") && line?.variant) marks.variant = line.variant;
+    if (watched.has("speaker") && line?.speaker) marks.speaker = line.speaker;
+    const key = JSON.stringify(marks);
+    if (key === this._lineSent) {
+      return;
+    }
+    this._lineSent = key;
+    this._uiBatch.push(ShowingMessage.type.notification({ changes: {}, line: marks }));
+  }
+
+  protected noteShowing(retired = false): void {
+    if (this.silent()) {
+      return;
+    }
+    const sent = this._showingSent;
+    if (this._catalog.showingWatched().size === 0 && !sent?.size) {
+      return;
+    }
+    const claims = this._port.showingClaims();
+    const changes: Record<string, number> = {};
+    for (const name of [...new Set([...claims.keys(), ...(sent?.keys() ?? [])])].sort()) {
+      const change = (claims.get(name) ?? 0) - (sent?.get(name) ?? 0);
+      if (change !== 0) {
+        setOwnEntry(changes, name, change);
+      }
+    }
+    if (sent && Object.keys(changes).length === 0) {
+      return;
+    }
+    this._showingSent = claims;
+    this._uiBatch.push(
+      ShowingMessage.type.notification({
+        changes,
+        ...(sent ? {} : { reset: true }),
+        ...(retired ? { retired } : {}),
+      }),
+    );
+  }
+
+  protected deferringLineMarks(c?: Composition): boolean {
+    const beat = this._port.beat();
+    if (!beat || beat.leavePlayed || this._beatRemovals || beat.swapSent || c?.swap) {
+      return false;
+    }
+    return beat.motions.some(removesInTurn);
+  }
+
+  protected keepsOpen(open: Composition, number?: number): boolean {
+    if ((open.kind === "display" && !(open.ending && this._port.beatPlaying())) || !open.ending) {
+      return true;
+    }
+    const beat = this._port.beat();
+    return beat ? open.beat === beat && open.beat.presenting : open.number === number;
+  }
+
+  protected adoptHeld(held: Composition, number?: number): boolean {
+    this.flush(false);
+    held.heldForBeat = false;
+    held.kind = "beat";
+    this.takeBeat(held);
+    held.number = number ?? held.beat?.number ?? this.startBeat();
+    this.keepStanding(held);
+    held.standing = undefined;
+    return true;
+  }
+
+  protected takeBeat(c: Composition): void {
+    const beat = this._port.beat();
+    if (beat && !beat.composition) {
+      beat.composition = c;
+      c.beat = beat;
+    }
+  }
+
+  protected keepStanding(c: Composition): void {
+    if (c.standing) {
+      this._port.stand(c.standing);
+    }
+  }
+
+  protected beatOf(c: Composition): BeatWait | undefined {
+    return c.beat && c.beat === this._port.beat() ? c.beat : undefined;
+  }
+
+  protected adoptedBeat(c: Composition): BeatWait | undefined {
+    return c.adopted && c.adopted === this._port.beat() ? c.adopted : undefined;
+  }
+
+  protected startTogether(c: Composition, lineMarks = true): void {
+    if (this._compose !== c || c.starts.empty) {
+      return;
+    }
+    const staged = this.composingBeat()?.staged;
+    this.flush(lineMarks && !this.deferringLineMarks(c), true);
+    c.starts.start(({ shows }) =>
+      Boolean(shows?.some((el) => staged && (staged.has(el) || this._port.inside(el, staged)))),
+    );
+  }
+
+  protected sendCompose(c: Composition, lineMarks = true): void {
+    this.startTogether(c, lineMarks);
+    const defersLine = this.deferringLineMarks(c);
+    if (this._compose === c) {
+      this.flush(lineMarks && !defersLine, true);
+      this._compose = undefined;
+    }
+    const beat = this.beatOf(c);
+    const holder = beat ?? this.adoptedBeat(c);
+    const waits = holder != null && holder.motions.length > 0;
+    this.sendBatch(this.batchOf(c, beat, waits ? holder : undefined), c.number);
+    this.keepStanding(c);
+    this.runAfterSent(c);
+    if (beat) {
+      this._port.beatSent(beat, waits);
+    }
+  }
+
+  protected batchOf(
+    c: Composition,
+    beat: BeatWait | undefined,
+    holder: BeatWait | undefined,
+  ): Omit<BatchElementsParams, "beat"> {
+    const waiting = holder && beat;
+    const swaps = waiting != null && swapsAfterLeave(waiting.motions);
+    const waitsForPictures = holder
+      ? c.messages.filter((m) => holder.held.includes(m) && WriteImageMessage.type.isRequest(m as RequestMessage))
+      : [];
+    const settling = waiting && !swaps && !waiting.settledBySent ? waiting : undefined;
+    const settled = c.settled ?? this._port.endsTransitions();
+    const styled = !settling && settled ? this.settledStyleElements(c) : [];
+    const settledPictures = this.settledPictures(c, settling, styled);
+    const settledBy = settling && settledPictures.length > 0 ? this.settledBy(settling) : undefined;
+    if (waiting) {
+      waiting.settledBySent = true;
+    }
+    const messages = this.withoutPicturesOf(styled, c.messages);
+    return {
+      messages: holder ? this.releasedFrom(holder, messages) : messages,
+      ...(c.time != null ? { time: c.time } : {}),
+      ...(c.sweep ? { sweep: true } : {}),
+      ...(c.swap ? { swap: true } : {}),
+      ...(settled ? { settled: true } : {}),
+      ...(c.after ? { after: c.after } : {}),
+      ...(swaps ? { waitsForSwap: true } : {}),
+      ...(waitsForPictures.length > 0 ? { waitsForPictures: structuredClone(waitsForPictures) } : {}),
+      ...(settledBy ? { settledBy } : {}),
+      ...(settledPictures.length > 0 ? { settledPictures } : {}),
+      ...(c.source ? { source: this._port.locate(c.source) } : {}),
+    };
+  }
+
+  protected settledPictures(c: Composition, settling: BeatWait | undefined, styled: readonly Element[]): IMessage[] {
+    if (settling) {
+      return this._pictures.afterBeat(settling, c.bending ?? []);
+    }
+    return styled.length > 0 ? this._pictures.now(styled) : [];
+  }
+
+  protected settledStyleElements(c: Composition): Element[] {
+    const uninitialized = this._styleImages.styleImageElements().filter((element) => {
+      const record = this._store.state.styleImage?.[element.id];
+      return record?.wrote === undefined && !record?.held;
+    });
+    return [...new Set([...(c.settledStyleElements ?? []), ...(c.bending ?? []), ...uninitialized])];
+  }
+
+  protected withoutPicturesOf(elements: readonly Element[], messages: IMessage[]): IMessage[] {
+    if (elements.length === 0) {
+      return messages;
+    }
+    const ids = new Set(elements.map((element) => element.id));
+    return messages.filter((m) => {
+      if (!WriteImageMessage.type.isRequest(m as RequestMessage)) {
+        return true;
+      }
+      const written = (m as RequestMessage<string, WriteImageParams>).params.elements;
+      return !(written?.length === 1 && ids.has(written[0]!));
+    });
+  }
+
+  protected releasedFrom(holder: BeatWait, messages: IMessage[]): IMessage[] {
+    return messages.flatMap((m) =>
+      !holder.held.includes(m)
+        ? [m]
+        : WriteTextMessage.type.isRequest(m as RequestMessage)
+          ? [this.heldWrite(m as RequestMessage<string, WriteTextParams>)]
+          : [],
+    );
+  }
+
+  protected heldWrite(write: RequestMessage<string, WriteTextParams>): RequestMessage<string, WriteTextParams> {
+    return { ...write, params: { ...write.params, held: true } };
+  }
+
+  protected settledBy(beat: BeatWait): IMessage[] | undefined {
+    const { gone, hidden, entering } = this._port.settlingElements(beat);
+    const claims = this._port.showingClaims(true);
+    const sent = this._showingSent ?? new Map<string, number>();
+    const same = claims.size === sent.size && [...claims].every(([name, count]) => sent.get(name) === count);
+    if (gone.length === 0 && hidden.length === 0 && entering.length === 0 && same) {
+      return undefined;
+    }
+    const breakpoints = this._port.breakpoints();
+    return [
+      ...gone.map((element) => DestroyElementMessage.type.request({ element: element.id, retired: true })),
+      ...hidden.map((element) =>
+        UpdateElementMessage.type.request({ element: element.id, style: { display: "none" }, breakpoints }),
+      ),
+      ...entering.map((element) =>
+        UpdateElementMessage.type.request({ element: element.id, style: { display: null }, breakpoints }),
+      ),
+      ShowingMessage.type.notification({ changes: Object.fromEntries(claims), reset: true }),
+    ];
+  }
+
+  protected runAfterSent(c: Composition): void {
+    const work = c.afterSent.splice(0);
+    for (const w of work) {
+      w();
+    }
+  }
+
+  protected mountsWaiting(c: Composition): boolean {
+    for (const owner of this._mountOwners.values()) {
+      if (owner === c) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  protected async realized(c: Composition): Promise<void> {
+    for (;;) {
+      if (this._compose !== c) {
+        return;
+      }
+      if (!c.realizing.some((e) => !e.done) && !this.mountsWaiting(c)) {
+        await Promise.resolve();
+        if (!c.realizing.some((e) => !e.done) && !this.mountsWaiting(c)) {
+          return;
+        }
+        continue;
+      }
+      await this.realizationChanged();
+    }
+  }
+
+  protected realizationChanged(): Promise<void> {
+    if (!this._realizationChange) {
+      let resolve!: () => void;
+      const promise = new Promise<void>((r) => {
+        resolve = r;
+      });
+      this._realizationChange = { promise, resolve };
+    }
+    return this._realizationChange.promise;
+  }
+
+  protected notifyRealization(): void {
+    const change = this._realizationChange;
+    this._realizationChange = undefined;
+    change?.resolve();
+  }
+
+  protected capture(c: Composition, msg: IMessage): TakenMessage | undefined {
+    if (
+      BatchElementsMessage.type.isNotification(msg as any) ||
+      BeginReconcileMessage.type.isNotification(msg as any) ||
+      ObserveElementMessage.type.isNotification(msg as any) ||
+      UnobserveElementMessage.type.isNotification(msg as any) ||
+      SpeechMessage.type.isNotification(msg as any)
+    ) {
+      this.captureInto(c, msg);
+      return { by: "composition", result: undefined };
+    }
+    const request = msg as RequestMessage<string, any>;
+    if (WriteTextMessage.type.isRequest(request as any) || WriteImageMessage.type.isRequest(request as any)) {
+      this.captureInto(c, msg);
+      if (request.params.reportsExit) {
+        c.expected.push(request.id);
+        this._exitReports.set(msg, this._port.wire.expect(request));
+      }
+      return { by: "composition", result: request.params.target };
+    }
+    if (
+      AnimateElementsMessage.type.isRequest(request as any) ||
+      PresenceElementsMessage.type.isRequest(request as any) ||
+      LayoutMotionMessage.type.isRequest(request as any) ||
+      StyleImagesMessage.type.isRequest(request as any)
+    ) {
+      c.messages.push(structuredClone(msg));
+      c.expected.push(request.id);
+      return { by: "composition", result: this._port.wire.expect(request) };
+    }
+    return undefined;
+  }
+
+  protected captureInto(c: Composition, msg: IMessage): void {
+    const captured = structuredClone(msg);
+    c.messages.push(captured);
+    const beat = c.beat ?? c.adopted;
+    if (beat && this._beatTimed.has(msg)) {
+      beat.held.push(captured);
+    }
+  }
+}

@@ -29,7 +29,9 @@ export class SingleValueExpression extends Expression {
 
   public override EmitExpression(emitter: ProgramEmitter): void {
     emitter.emitObject(this.innerExpression);
-    emitter.emit(Op.Unpack, 1);
+    if (!this.innerExpression.yieldsOneValue) {
+      emitter.emit(Op.Unpack, 1);
+    }
   }
 
   public override readonly toString = (): string => `(${this.innerExpression})`;

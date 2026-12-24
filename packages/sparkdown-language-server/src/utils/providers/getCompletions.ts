@@ -53,16 +53,25 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import {
   configDeclarationAt,
   amendKeywordNode,
+  configDefineBodyKind,
   configDefinitionName,
   configKindOf,
   defineBlockPathAt,
   defineHeader,
   defineKindNode,
   defineWrittenKindNode,
-  isConfigDefineKind,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
-import { type ConfigDefineCursor, configCursorAt, plainDefineCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
+import {
+  type ConfigBodyCursor,
+  configCursorAt,
+  type DefineCursor,
+  plainDefineCursorAt,
+  readConfigBody,
+  textAfterCursor,
+  valueSpacing,
+  wordAfterCursor,
+} from "./configCursor";
 import { type FrontMatterValueAt, frontMatterValueAt } from "./frontMatterValueAt";
 import { addConfigSettingCompletions, configSettingCursorAt } from "./configSettingHelp";
 import { addDefineNumberCompletions } from "./defineNumberFormHelp";
@@ -72,10 +81,10 @@ import { getAtLiteralCompletions } from "./atLiteralHelp";
 import { builtinElementCompletions } from "./builtinElementHelp";
 import {
   type ConfigDefineFieldAt,
+  type ConfigDefineValueAt,
   configDefineFields,
-  readConfigDefine,
 } from "@impower/sparkdown/src/compiler/lower";
-import { AstExprConstantString } from "@impower/sparkdown/src/compiler/typecheck";
+import { AstExprConstantString, luauExpressionStopsShort, readLuauTrivia } from "@impower/sparkdown/src/compiler/typecheck";
 import { getDescendentInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentInsideParent";
 import { getDescendentsInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentsInsideParent";
 import { getOtherNodesInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getOtherNodesInsideParent";
@@ -354,6 +363,29 @@ const getDefineContext = (
 
 const DEFINE_VALUE_ASSET_TYPES: ReadonlySet<string> = new Set(ASSET_TYPES);
 
+const ENDS_WITH_SEPARATOR = /[,;]$/;
+
+type DefineEntryPlace = "field start" | "unfinished value" | "finished value";
+
+const defineEntryPlace = (
+  { container, entryFrom }: DefineCursor,
+  read: (from: number, to: number) => string,
+): DefineEntryPlace => {
+  const field = container.fields.findLast(({ line }) => line.from < Math.min(line.to, entryFrom));
+  const valueFrom = !field ? container.open : field.kind === "item" ? field.line.from : field.keySpan.to;
+  const valueTo = field ? Math.min(field.line.to, entryFrom) : valueFrom;
+  const kind = field && field.kind !== "pending" ? field.value.kind : undefined;
+  const written = kind === "scalar" ? read(valueFrom, valueTo).replace(/^\s*=/, "").trim() : "";
+  const after = read(written || kind === "table" ? valueTo : valueFrom, entryFrom);
+  const { tokens, comments } = readLuauTrivia(after, 0, after.length);
+  const last = tokens.at(-1);
+  if (field && kind !== "table" && luauExpressionStopsShort(read(valueFrom, entryFrom).replace(/^\s*=/, ""))) return "unfinished value";
+  if ((!last && !field) || ENDS_WITH_SEPARATOR.test(last?.text ?? written)) return "field start";
+  const inComment = (at: number) => comments.some(({ from, to }) => from <= at && at < to);
+  const onNewLine = [...after.matchAll(/\n/g)].some(({ index }) => index >= (last?.to ?? 0) && (field?.kind === "item" || !inComment(index)));
+  return container.form !== "table" && onNewLine ? "field start" : "finished value";
+};
+
 const DEFINE_VALUE_REFERENCE = /^([A-Za-z_]\w*)\.[^.]*$/;
 
 const KEYFRAME_POSITION_KEYWORDS = ["from", "to"];
@@ -368,7 +400,7 @@ const defineBlockStates = (
   define: SyntaxNode,
   read: (from: number, to: number) => string,
 ): { states: { container: string; state: string }[]; keyframes: boolean; trigger?: string } => {
-  const reading = readConfigDefine(define, read);
+  const reading = readConfigBody(define, read);
   if (!reading) return { states: [], keyframes: false };
   const states = configDefineFields(reading.fields, (key) => key === "state").flatMap(({ path, field }) => {
     const container = path.at(-1);
@@ -408,7 +440,11 @@ const VALUE_WORD_BEFORE = /[\p{L}\p{N}_@.%-]*$/u;
 const BLOCK_KEY = /^(\s*)([^\s(){}]+) \{ \$0 \}$/;
 const BLOCK_INSERT = /^(\s*)\(?([^(){}]+?)\)?\s*\{ \$0 \}$/;
 
+const BRACKET_KEY_INSERT = /^(\s*\[".*"\]) \{ \$0 \}$/;
+
 const tableEntryText = (text: string): string => {
+  const bracketKey = BRACKET_KEY_INSERT.exec(text);
+  if (bracketKey) return `${bracketKey[1]} = { $0 }`;
   if (text.includes("=")) return text;
   const block = BLOCK_INSERT.exec(text);
   if (!block) return text;
@@ -430,7 +466,7 @@ const asTableEntry = (item: CompletionItem): CompletionItem => {
 };
 
 const defineMorphEntry = (
-  cursor: ConfigDefineCursor,
+  cursor: ConfigBodyCursor,
   offset: number,
   read: (from: number, to: number) => string,
 ): DefineMorphEntry | null => {
@@ -1807,7 +1843,7 @@ const pictureKindOf = (context: SparkProgram["context"], name: string, offered: 
   return accepted.find((kind) => kind !== written && isDefined(kind) && !(kind === "filteredimage" && isWrapper));
 };
 
-const addReferenceValueCompletions = (
+const addPlainValueCompletions = (
   completions: Map<string, CompletionItem>,
   program: SparkProgram | undefined,
   config: SparkdownCompilerConfig | undefined,
@@ -1819,9 +1855,13 @@ const addReferenceValueCompletions = (
   spacing: string,
 ) => {
   const options = new Map<string, CompletionItem>();
-  addConfigValueCompletions(options, program, config, type, name, path, "none", "", range, context, new Set(), spacing);
+  addConfigValueCompletions(options, program, config, type, name, path, "none", '"', range, context, new Set(), spacing);
   for (const [label, item] of options) {
-    if (item.kind !== CompletionItemKind.Constructor || !REFERENCE_NAME.test(label)) continue;
+    if (item.kind !== CompletionItemKind.Constructor) {
+      completions.set(label, item);
+      continue;
+    }
+    if (!REFERENCE_NAME.test(label)) continue;
     const offered = item.labelDetails?.description ?? "";
     const written = label === name ? type : undefined;
     if (!IMAGE_TYPES.includes(offered)) {
@@ -2197,7 +2237,7 @@ const completionsAt = (
   }
 
   const read = (from: number, to: number) => document.read(from, to);
-  let configCursorCache: ConfigDefineCursor | null | undefined;
+  let configCursorCache: ConfigBodyCursor | null | undefined;
   let configValuePart: DefineValueReading["part"];
   const configCursor = () => {
     if (configCursorCache === undefined) {
@@ -2207,6 +2247,19 @@ const completionsAt = (
       configCursorCache = cursor && reading ? { ...cursor, value: reading.value } : cursor;
     }
     return configCursorCache;
+  };
+  const defineNode = leftStack.find((node) => node.name === "LuauDefine")?.node;
+  const plainDefine = defineNode && !configDefineBodyKind(defineNode, read) ? defineNode : undefined;
+  let plainCursorCache: DefineCursor | null | undefined;
+  let plainValuePart: DefineValueReading["part"];
+  const plainCursor = () => {
+    if (plainCursorCache === undefined) {
+      const cursor = plainDefine ? plainDefineCursorAt(plainDefine, documentCursorOffset, read) : null;
+      const reading = cursor?.value ? readDefineValue(tree, documentCursorOffset, cursor.value, read) : undefined;
+      plainValuePart = reading?.part;
+      plainCursorCache = cursor && reading ? { ...cursor, value: reading.value } : cursor;
+    }
+    return plainCursorCache;
   };
 
   const getNodeText = (node: SyntaxNode | undefined | null) =>
@@ -2281,7 +2334,7 @@ const completionsAt = (
   };
 
   const buildCompletions = () => {
-    const fieldTable = configCursor()?.container.form === "table";
+    const fieldTable = (configCursor() ?? plainCursor())?.container.form === "table";
     return Array.from(completions.values()).map((c, index) => ({
       ...(fieldTable ? asTableEntry(c) : c),
       sortText: c.sortText ?? String(index).padStart(10, "0"),
@@ -2691,36 +2744,28 @@ const completionsAt = (
 
   if (
     leftStack.some((n) => n.name === "FrontMatter") &&
-    leftStack[0]?.name === "Newline"
+    document.getLineText(position.line) === ""
   ) {
-    const rightStack = getStack<SparkdownNodeName>(
-      tree,
-      document.offsetAt(position),
-      1,
+    const exclude = getDescendentsInsideParent(
+      "FrontMatterFieldKeyword",
+      "FrontMatter",
+      leftStack,
+    ).map((n) => getNodeText(n).toLowerCase());
+    addStructPropertyNameCompletions(
+      completions,
+      program,
+      config,
+      "",
+      "metadata",
+      "",
+      "",
+      ": ",
+      false,
+      "",
+      position,
+      exclude,
     );
-    if (rightStack[0]?.name === "Newline") {
-      const lineText = document.getLineText(position.line);
-      const exclude = getDescendentsInsideParent(
-        "FrontMatterFieldKeyword",
-        "FrontMatter",
-        leftStack,
-      ).map((n) => getNodeText(n).toLowerCase());
-      addStructPropertyNameCompletions(
-        completions,
-        program,
-        config,
-        "",
-        "metadata",
-        "",
-        "",
-        ": ",
-        false,
-        lineText,
-        position,
-        exclude,
-      );
-      return buildCompletions();
-    }
+    return buildCompletions();
   }
   if (leftStack[0]?.name === "FrontMatterFieldKeyword") {
     const lineText = document.getLineText(position.line);
@@ -3422,17 +3467,18 @@ const completionsAt = (
   const braceBlock = braceDefine
     ? braceBlockPathAt(tree, documentCursorOffset, read)
     : null;
-  if (braceDefine && leftStack.some((node) => node.name.endsWith("_content"))) {
+  if (braceDefine && !isInDefineMethod(leftStack) && leftStack.some((node) => node.name.endsWith("_content"))) {
     const lineText = document.getLineText(position.line);
-    const configDefine = isConfigDefineKind(braceDefine.type) && leftStack.some((node) => node.name === "LuauDefine");
+    const configDefine = !!defineNode && !plainDefine;
     const bodyCursor = configDefine ? configCursor() : null;
     const settingCursor = configSettingCursorAt(tree, documentCursorOffset, read);
-    const entryCursor = bodyCursor ?? settingCursor;
+    const entryCursor = bodyCursor ?? plainCursor();
     const entryBefore = entryCursor
       ? entryCursor.entryText
       : braceEntryAt(tree, documentCursorOffset, document.offsetAt({ line: position.line, character: 0 }), read);
+    const entryPlace = entryCursor ? defineEntryPlace(entryCursor, read) : "field start";
     const keying =
-      !(members && isInDefineMethod(leftStack)) &&
+      entryPlace !== "unfinished value" &&
       !entryInsideValue(entryBefore) &&
       !insideElementValue(tree, documentCursorOffset);
     const parenKey = leftStack.some((node) => node.name === "LuauDefine")
@@ -3567,11 +3613,10 @@ const completionsAt = (
         return buildCompletions();
       }
     }
-    const inMethod = isInDefineMethod(leftStack);
-    if (keying && !inMethod && isNamingNewProperty(propLineBefore)) {
+    if (keying && isNamingNewProperty(propLineBefore)) {
       return buildCompletions();
     }
-    const openMark = keying && !inMethod ? typedOpenMark(entryBefore) : undefined;
+    const openMark = keying ? typedOpenMark(entryBefore) : undefined;
     if (openMark) {
       const inTable = entryCursor ? entryCursor.container.form === "table" : insideDefineTable(tree, documentCursorOffset);
       if (inTable || stringPartAt(tree, documentCursorOffset)) {
@@ -3586,6 +3631,7 @@ const completionsAt = (
     }
     if (
       keying &&
+      entryPlace === "field start" &&
       (!configDefine || bodyCursor) &&
       (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (entryCursor && /^\s*$/.test(entryBefore))) &&
       !stringPartAt(tree, documentCursorOffset)
@@ -3608,18 +3654,16 @@ const completionsAt = (
         position,
         [],
       );
-      if (!inMethod) {
-        addDeclaredPropertyCompletions(
-          completions,
-          program,
-          config,
-          braceDefine,
-          blockPath,
-          lineText.slice(position.character),
-          entryCursor?.container.form !== "table",
-        );
-      }
-      if (settingCursor && !inMethod) {
+      addDeclaredPropertyCompletions(
+        completions,
+        program,
+        config,
+        braceDefine,
+        blockPath,
+        lineText.slice(position.character),
+        entryCursor?.container.form !== "table",
+      );
+      if (settingCursor) {
         addConfigSettingCompletions(completions, config, settingCursor, documentCursorOffset, read);
       }
       if (braceDefine.amends) {
@@ -3633,7 +3677,52 @@ const completionsAt = (
       if (imageSlice) {
         completions.set("image_slice", { ...imageSlice, documentation: DEFINE_STYLE_IMAGE_SLICE_COMPLETION_DOCUMENTATION });
       }
-      return buildCompletions();
+      const mayListItem = plainDefine && braceDefine.type !== "config" && entryCursor?.container.form === "table";
+      if (!mayListItem || completions.size > 0) return buildCompletions();
+    }
+    const addFieldValues = (cursor: DefineCursor, value: ConfigDefineValueAt) => {
+      const { key, quote, closed, typedFrom, restTo } = value;
+      const typed = read(typedFrom, documentCursorOffset);
+      const comma = quote && STYLING_DEFINE_TYPES.includes(braceDefine.type) ? typed.lastIndexOf(",") : -1;
+      const entryFrom = comma < 0 ? typedFrom : typedFrom + comma + 1 + /^\s*/.exec(typed.slice(comma + 1))![0].length;
+      addConfigValueCompletions(
+        completions,
+        program,
+        config,
+        braceDefine.type,
+        braceDefine.name,
+        "." + [...cursor.path, key].join("."),
+        quote ? (closed ? "closed" : "open") : "none",
+        quote ?? '"',
+        document.range(entryFrom, restTo),
+        context,
+        new Set(comma < 0 ? [] : typed.slice(0, comma).split(",").map((entry) => entry.trim())),
+        valueSpacing(value, entryFrom, read),
+      );
+    };
+    const plainValue = bodyCursor ? null : entryCursor?.value;
+    if (entryCursor && plainValue?.key && !plainValuePart) {
+      const typed = read(plainValue.typedFrom, documentCursorOffset);
+      if (plainValue.quote || BARE_VALUE_WORD.test(typed)) {
+        if (plainValue.quote) {
+          addFieldValues(entryCursor, plainValue);
+        } else {
+          addPlainValueCompletions(
+            completions,
+            program,
+            config,
+            braceDefine.type,
+            braceDefine.name,
+            "." + [...entryCursor.path, plainValue.key].join("."),
+            document.range(plainValue.typedFrom, plainValue.restTo),
+            context,
+            valueSpacing(plainValue, plainValue.typedFrom, read),
+          );
+          addNames(typed, typed.length);
+          addLibraryGlobals(typed, typed.length);
+        }
+        return buildCompletions();
+      }
     }
     const valueTyping = bodyCursor?.value && !insideElementValue(tree, documentCursorOffset) ? bodyCursor.value : null;
     const valuePart = valueTyping ? configValuePart : undefined;
@@ -3641,7 +3730,7 @@ const completionsAt = (
       return buildCompletions();
     }
     if (bodyCursor && valueTyping?.key) {
-      const { key, quote, closed, typedFrom, restTo } = valueTyping;
+      const { key, quote, typedFrom } = valueTyping;
       const typed = read(typedFrom, documentCursorOffset);
       if (
         valuePart !== "text" &&
@@ -3652,24 +3741,7 @@ const completionsAt = (
         addStructAccessPathCompletions(completions, program, typed, typed.length);
         return buildCompletions();
       }
-      if (!valuePart) {
-        const comma = quote && STYLING_DEFINE_TYPES.includes(braceDefine.type) ? typed.lastIndexOf(",") : -1;
-        const entryFrom = comma < 0 ? typedFrom : typedFrom + comma + 1 + /^\s*/.exec(typed.slice(comma + 1))![0].length;
-        addConfigValueCompletions(
-          completions,
-          program,
-          config,
-          braceDefine.type,
-          braceDefine.name,
-          "." + [...bodyCursor.path, key].join("."),
-          quote ? (closed ? "closed" : "open") : "none",
-          quote ?? '"',
-          document.range(entryFrom, restTo),
-          context,
-          new Set(comma < 0 ? [] : typed.slice(0, comma).split(",").map((entry) => entry.trim())),
-          valueSpacing(valueTyping, entryFrom, read),
-        );
-      }
+      if (!valuePart) addFieldValues(bodyCursor, valueTyping);
       if (!quote) {
         addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, braceDefine.type, key, valueTyping);
         addDefineNumberCompletions(
@@ -3683,29 +3755,10 @@ const completionsAt = (
           braceDefine.name,
           [...bodyCursor.path, key],
           valueTyping,
+          !!defineNode && !!configKindOf(defineNode, read),
         );
       }
       return buildCompletions();
-    }
-    const plainDefine =
-      configDefine || isInDefineMethod(leftStack) || insideElementValue(tree, documentCursorOffset)
-        ? undefined
-        : leftStack.find((node) => node.name === "LuauDefine");
-    const plainCursor = plainDefine ? plainDefineCursorAt(plainDefine.node, documentCursorOffset, read) : null;
-    const plainValue = plainCursor?.value;
-    if (plainCursor && plainValue?.key && !plainValue.quote && BARE_VALUE_WORD.test(read(plainValue.typedFrom, documentCursorOffset))) {
-      addReferenceValueCompletions(
-        completions,
-        program,
-        config,
-        braceDefine.type,
-        braceDefine.name,
-        "." + [...plainCursor.path, plainValue.key].join("."),
-        document.range(plainValue.typedFrom, plainValue.restTo),
-        context,
-        valueSpacing(plainValue, plainValue.typedFrom, read),
-      );
-      if (plainValue.typedFrom === documentCursorOffset) return buildCompletions();
     }
   }
 

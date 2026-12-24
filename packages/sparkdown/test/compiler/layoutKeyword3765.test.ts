@@ -219,6 +219,6 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
       [MAIN_URI]: 'layout hud {\n  text "One"\n}\n',
       [MAIN_URI.replace("main.sd", "other.sd")]: 'layout hud {\n  text "Two"\n}\n',
     });
-    expect(lines).toContainEqual(expect.stringContaining("Layout `hud` is declared in"));
+    expect(lines).toContainEqual(expect.stringContaining("Redefinition of layout `hud`, previously defined at line 1 of "));
   });
 });

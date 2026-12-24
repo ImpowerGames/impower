@@ -40,6 +40,9 @@ const SCENE = ["scene start","  Hi.", "  -> nowhere", "end", ""];
 const duplicate = (at: string, kind: string) =>
   `${at} Duplicate identifier \`thing\`. A ${kind} named \`thing\` already exists`;
 
+const REDEFINITION =
+  "L4:7 Redefinition of `thing`, previously defined at line 1. Use `override thing { … }` to change it.";
+
 let consoleError: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -61,8 +64,8 @@ describe("a name declared twice", () => {
   it("still reports the errors below two defines", () => {
     const lines = listed(compile([...DEFINE, ...DEFINE, ...SCENE].join("\n")));
     expect(lines).toEqual([
-      duplicate("L4:7", "define"),
       "L10:5 target not found: `-> nowhere`",
+      REDEFINITION,
     ]);
     expect(consoleError).not.toHaveBeenCalled();
   });
@@ -72,9 +75,9 @@ describe("a name declared twice", () => {
       compile([...DEFINE, ...DEFINE, ...STORE, ...SCENE].join("\n")),
     );
     expect(lines).toEqual([
-      duplicate("L4:7", "define"),
       duplicate("L8:6", "define"),
       "L12:5 target not found: `-> nowhere`",
+      REDEFINITION,
     ]);
     expect(consoleError).not.toHaveBeenCalled();
   });

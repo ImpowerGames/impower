@@ -66,7 +66,7 @@ describe("a field written beside the items of a list block", () => {
 
   test("a style's list warns the same", () => {
     const { ignored, context, diagnostics } = compile(
-      `define style.card {\n  filters {\n    { blur = 1 }\n    color = "red"\n    (> text) { color = "blue" }\n  }\n}`,
+      `override style.card {\n  filters {\n    { blur = 1 }\n    color = "red"\n    (> text) { color = "blue" }\n  }\n}`,
     );
     expect(ignored).toEqual([
       [2, `color = "red"`, "color", inList("color", "filters")],
@@ -85,7 +85,7 @@ describe("a field written beside the items of a list block", () => {
 
   test("a list with nothing beside it reports nothing", () => {
     expect(compile(animation(`    { opacity = "0" }\n    { opacity = "1" }`)).diagnostics).toEqual([]);
-    expect(compile(`define style.card {\n  filters {\n    { blur = 1 }\n  }\n}`).diagnostics).toEqual([]);
+    expect(compile(`override style.card {\n  filters {\n    { blur = 1 }\n  }\n}`).diagnostics).toEqual([]);
   });
 
   test("a kind read as a Luau table keeps both and reports nothing", () => {

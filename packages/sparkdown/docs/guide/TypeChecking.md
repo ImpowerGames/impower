@@ -17,7 +17,7 @@ The types you write in a definition are checked in both `nonstrict` and `strict`
 For the whole project, set it with a `define`:
 
 ```sparkdown
-define config.typecheck {
+override config.typecheck {
   mode = "strict"
 }
 ```

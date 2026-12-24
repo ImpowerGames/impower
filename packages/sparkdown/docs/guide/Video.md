@@ -77,7 +77,7 @@ The cutscene plays once. The story goes on to the next line when the video ends,
 When a cutscene starts, the `music` channel fades out, and it stays stopped after the cutscene ends, as in Ren'Py. Start the music again with `((play music …))` where the story wants it back. To keep the music playing through cutscenes, turn this off:
 
 ```sparkdown
-define config.movie {
+override config.movie {
   stop_music = false
 }
 ```
@@ -85,11 +85,11 @@ define config.movie {
 The cutscene's backdrop and video are the builtin styles `cutscene` and `cutscenevideo`. The backdrop is black and the video is scaled to fit inside the screen. Restyle them as you would any style:
 
 ```sparkdown
-define style.cutscene {
+override style.cutscene {
   background_color = "white"
 }
 
-define style.cutscenevideo {
+override style.cutscenevideo {
   object_fit = "cover"
 }
 ```
@@ -99,7 +99,7 @@ define style.cutscenevideo {
 A movie's sound plays through the builtin `movie` channel and its `movie` mixer, so the mixer's volume applies to every movie, on a layer or in a cutscene:
 
 ```sparkdown
-define mixer.movie {
+override mixer.movie {
   gain = 0.5
 }
 ```
