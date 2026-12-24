@@ -18,6 +18,8 @@ let checkDeadlineMs: number;
 const live: TypedWorkspace[] = [];
 
 class TypedWorkspace extends TestWorkspace {
+  protected override _mirrorDocumentTexts = true;
+
   protected override get typeAnalysis() {
     return { backend: held.backend, checkDeadlineMs, queryWaitMs: 60_000 };
   }
