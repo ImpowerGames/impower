@@ -122,6 +122,26 @@ end
     expect(ctx["character"]).not.toHaveProperty("character");
   });
 
+  test("a style takes the fields it does not write from the style defaults", async () => {
+    const { harness, read } = defines(`store wide = 3
+
+define style {
+  text_color = "red"
+}
+
+define style.box {
+  width = wide
+}
+
+scene start
+  Hello.
+end
+`);
+    await harness.ready;
+    const ctx = buildDefinesContext(read());
+    expect(ctx["style"]?.["box"]).toMatchObject({ width: 3, text_color: "red" });
+  });
+
   test("root type tables emit their own props as the type's $default", async () => {
     const { harness, read } = defines(SRC);
     await harness.ready;

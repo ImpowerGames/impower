@@ -333,14 +333,14 @@ define ${type}.hero {
     },
   );
 
-  test("a builtin member of the displaced `typewriter` root inherits the override", () => {
+  test("a builtin member of the `typewriter` root inherits the override and the synth of that name does not", () => {
     shows(
       `define typewriter {
   probe_field = 7
 }
 `,
-      "{typewriter.title.probe_field}",
-      "7",
+      "{typewriter.title.probe_field} {synth.typewriter.shape} {tostring(synth.typewriter.probe_field)}",
+      "7 tangent nil",
     );
   });
 

@@ -158,8 +158,12 @@ describe("the declaration sequence", () => {
     expect(program.chunks).toBeDefined();
     const actual = everyGlobal(new ProgramStory(program.chunks!));
     expect(Object.keys(actual).length).toBeGreaterThan(300);
-    expect(actual).toHaveProperty("typewriter");
-    expect(actual).toHaveProperty("$synth_typewriter");
+    expect(actual).toMatchObject({
+      typewriter: { letter_pause: 0, phrase_pause_scale: 5, em_dash_pause_scale: 16 },
+      $synth_typewriter: { shape: "tangent", pitch: { frequency: 3465 } },
+    });
+    expect(actual["typewriter"]).not.toHaveProperty("shape");
+    expect(actual).not.toHaveProperty("$typewriter_typewriter");
     expect(Object.keys(actual).slice(0, 4)).toEqual(["metadata", "world", "config", "$config_ui"]);
     expect(Object.keys(actual).at(-1)).toBe("count");
     expect(actual).toMatchObject({

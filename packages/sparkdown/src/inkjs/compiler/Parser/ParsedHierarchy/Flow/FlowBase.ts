@@ -754,18 +754,13 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         return;
       }
 
-      // Same-name defines of DIFFERENT engine types coexist — e.g.
-      // `define raffles as character` + `define raffles as synth`. They
-      // register as type-namespaced structs (context.character.raffles /
-      // context.synth.raffles, picked up via FindAll(StructDefinition)),
-      // not a single flat global, so this isn't a real collision. (Two
-      // defines of the SAME type, or a define vs a plain var, still error.)
-      // A ROOT define (`define image with …`) declares the type named after
-      // itself and carries no `structDefinition` (only typed `as T` defines
-      // do), so fall back to its own name as its type identity. This lets a
-      // builtin type (`image`) coexist with a same-named instance of another
-      // type (`style.image`, the style for image elements): the type keeps the
-      // flat global and the instance namespaces as `$style_image`.
+      // A root define (`define image { … }`) registers under its bare name
+      // and a typed one (`define style.image { … }`) under `$<kind>_<name>`,
+      // so the two never share a key. Two defines of different kinds share
+      // one only when their kinds and names join to the same text, as
+      // `define a_b.c` and `define a.b_c` both give `$a_b_c`. They are
+      // different definitions, so both register. A root define carries no
+      // `structDefinition`, and its own name is its type identity.
       const newType =
         varDecl.structDefinition?.type?.name ??
         (varDecl.isDefineDeclaration ? varDecl.variableName : undefined);
@@ -779,25 +774,14 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         existingType &&
         newType !== existingType
       ) {
-        // The first define keeps the flat global slot (`raffles`); the
-        // second registers as a type-namespaced singleton instead of
-        // fighting for it — matching how `context` namespaces them
-        // (context.character.raffles / context.synth.raffles). Its runtime
-        // table is stored under a synthetic global key, but `__def(table,
-        // "raffles", "synth")` still registers it into the `synth` type
-        // table, so `synth.raffles` resolves. Critically it stays in
-        // `variableDeclarations`, so its `__def` expression IS generated
-        // (its `-> __def` divert gets a runtimeDivert) and ResolveReferences
-        // doesn't throw and abort the pass. The `$type_name` key can't
-        // collide with a script identifier (`$` is not legal in one).
+        // The first define keeps the shared key and the second registers
+        // under a longer one. Its `__def` still places its table in its own
+        // type's table, so `a.b_c` resolves. It stays in
+        // `variableDeclarations`, so its `__def` expression is generated
+        // and ResolveReferences does not throw and abort the pass. `$` is
+        // not legal in a script identifier, so no script name can collide.
         const qualifiedKey = `$${newType}_${varName}`;
-        const holder = this.variableDeclarations.get(qualifiedKey);
-        // The displaced root of a dual name (the prelude's `typewriter` root,
-        // displaced by its synth instance) is overridden like any other.
-        if (holder && this.AddRootOverride(qualifiedKey, holder, varDecl)) {
-          return;
-        }
-        if (!holder) {
+        if (!this.variableDeclarations.has(qualifiedKey)) {
           this.variableDeclarations.set(qualifiedKey, varDecl);
         }
         return;
@@ -821,10 +805,10 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
       // throws and ABORTS the resolve pass for the whole story (everything
       // after the prelude is left unresolved; a project with any choice then
       // fails serialization on a null `pathOnChoice`, with zero diagnostics).
-      // Same hazard the `$type_name` branch above documents. So the incumbent
+      // Same hazard the shared-key branch above documents. So the incumbent
       // re-registers under a synthetic `$prelude_` key (`$` can't appear in a
-      // script identifier, and the `$type_name` convention is reserved for
-      // dual-TYPE names) immediately BEFORE the authored declaration: the
+      // script identifier, and `$<kind>_<name>` is the key of a typed
+      // define) immediately BEFORE the authored declaration: the
       // prelude's `__def` runs first and the authored one re-registers over
       // it in place — the documented override semantic. The authored `__def`
       // fills its table from the builtin it replaces with every value the
