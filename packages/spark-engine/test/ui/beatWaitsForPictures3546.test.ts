@@ -253,7 +253,7 @@ describe("a beat whose pictures wait for its motion tells the player about them 
     const ui = h.game.module.ui as any;
     expect(ui.beginCompose("display")).toBe(true);
     ui.style.update("dialogue", { display: "none" });
-    ui.sendCompose(ui._compose);
+    ui.composer.send();
     await flushMicrotasks(20);
     const ending = batches(h);
     expect(ending.length).toBeGreaterThan(0);

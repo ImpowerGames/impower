@@ -1671,7 +1671,7 @@ end
     expect([...ui(h).contentsOf(draft)].sort()).toEqual(["image", "text"]);
     ui(h)._presence.set(draft, { presence: "show" });
     ui(h).updateElement(draft, { attributes: { "data-presence": "initial" } });
-    ui(h).flushUIBatch();
+    ui(h).composer.flush();
     h.reset();
     await pressHeld(h);
     expect(lastSent(h, draft.id, "attributes", "data-presence")).toBe(null);

@@ -97,11 +97,11 @@ describe("a line's variant joins the beat that shows the line (#3560)", () => {
     await displayLive(h, h.nextBeat());
     const ui: any = h.game.module.ui;
     expect(ui.beginCompose("beat")).toBe(true);
-    ui._compose.ending = true;
+    ui.composer._compose.ending = true;
     ui.line({ text: { dialogue: [{ text: "Don't." }] }, variant: "left", speaker: { name: "MIA", character: "mia" } });
     h.messages.length = 0;
     expect(ui.beginCompose("beat")).toBe(true);
-    ui.sendCompose(ui._compose);
+    ui.composer.send();
     await flushMicrotasks(10);
     const batches = h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
     expect(batches.map((batch: any) => lineMarks(batch.params.messages))).toEqual([[], [{ variant: "left" }]]);

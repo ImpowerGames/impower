@@ -356,7 +356,7 @@ describe("data-speaker updates with layout retirement rather than an earlier bat
 
     const ui = h.game.module.ui as any;
     expect(ui.beginCompose("display")).toBe(true);
-    ui.sendCompose(ui._compose);
+    ui.composer.send();
     await flushMicrotasks(20);
 
     const leaked = h.messages.some((b: any) =>
