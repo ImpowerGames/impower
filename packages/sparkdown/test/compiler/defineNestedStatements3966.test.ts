@@ -407,21 +407,22 @@ describe("a value in a nested block stays a value", () => {
     }
   });
 
-  test("an `else` arm of several statements and an unindented outer `elseif` are reported and end no other block", () => {
+  test("an `else` arm of several statements and two unindented shapes are outside the limit", () => {
     const OUTSIDE = [
       "    if ring then\n      print(1)\n    else\n      print(2)\n      print(3)\n    end\n",
       "    if true then\n      if false then 1 else best(2)\nelseif false then\n      3\nelse\n      4\n",
-      "if ring then\n1\nelse if power then 1 else 2\n",
+      "if true then\n1\nelse if false then 1 else 2\nlate = 7\n",
+      "if true then\n1\nelse if false then 1 else best(2)\nlate = 7\n",
     ];
     const seen = OUTSIDE.map((lines) => {
-      const text = `${TYPE}define gadget.mine {\n  hover {\n    first = 5\n${lines}    last = 6\n  }\n}\n`;
-      return [reported(configured(text)).map(({ text: message }) => message), contextOf(text, "gadget", "mine").hover];
+      const text = `${TYPE}define style.mine {\n  hover {\n    first = 5\n${lines}    last = 6\n  }\n}\n`;
+      return [reported(configured(text)).map(({ text: message }) => message), contextOf(text, "style", "mine").hover];
     });
     expect(seen).toMatchInlineSnapshot(`
       [
         [
           [
-            "Cannot find variable named \`ring\`",
+            "Initial value must be a number, string, boolean, or reference",
             "This define is missing its closing \`}\`: \`define KIND.NAME [as PARENT] { … }\`. Without it, every line up to the next \`scene\` or \`branch\`, or the end of the file, is read as part of this define.",
             "This block is missing its closing \`}\`. Without it, every line up to the next \`}\`, the next \`scene\` or \`branch\`, or the end of the file is read as part of this block.",
             "statement must be inside a scene or branch; the top level holds declarations only",
@@ -430,7 +431,7 @@ describe("a value in a nested block stays a value", () => {
             "Expected <eof>, got 'end'",
           ],
           {
-            "size": 0,
+            "first": "5",
           },
         ],
         [
@@ -438,17 +439,25 @@ describe("a value in a nested block stays a value", () => {
             "Expected a field here: \`key = value\`, \`key { … }\` or \`(key) { … }\`.",
           ],
           {
-            "first": 5,
-            "size": 0,
+            "first": "5",
           },
         ],
         [
           [
-            "Cannot find variable named \`ring\`",
-            "Cannot find variable named \`power\`",
+            "Expected a field here: \`key = value\`, \`key { … }\` or \`(key) { … }\`.",
           ],
           {
-            "size": 0,
+            "first": "5",
+            "last": "6",
+          },
+        ],
+        [
+          [
+            "Expected a field here: \`key = value\`, \`key { … }\` or \`(key) { … }\`.",
+          ],
+          {
+            "first": "5",
+            "last": "6",
           },
         ],
       ]
