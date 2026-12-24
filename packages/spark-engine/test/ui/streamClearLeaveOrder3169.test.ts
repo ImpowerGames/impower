@@ -140,9 +140,9 @@ async function lateRetirement(setup?: (h: Harness) => void) {
   const kept = bubbles(h).at(-1)!;
   const ui = uiOf(h);
   setup?.(h);
-  const endCompose = ui.endCompose.bind(ui);
+  const endCompose = ui.composer.end.bind(ui.composer);
   let swapped = false;
-  ui.endCompose = (...args: unknown[]) => {
+  ui.composer.end = (...args: unknown[]) => {
     if ((args[0] as { swap?: boolean } | undefined)?.swap && !swapped) {
       swapped = true;
       queueMicrotask(() => {
