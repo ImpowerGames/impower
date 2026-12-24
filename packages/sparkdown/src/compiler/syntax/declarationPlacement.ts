@@ -5,6 +5,7 @@ import { findOwnDeclarationName } from "./luauTreeHelpers";
 import { EXPLICIT, FLOWS, TOP_LEVEL_STATEMENT_MESSAGE, childEndingWith, findWithin, scopeOf, VARIABLE_DEFINITION_NAMES, ownAssignmentOperation } from "./declarations";
 import { isExplicitRuleName } from "./ruleNames";
 import { nodeNameSet } from "./ruleNames";
+import { asBlock, REPEAT_LOOPS } from "./storyBlocks";
 
 export const LOCAL_OUTSIDE_FLOW_MESSAGE =
   "local declaration must be inside a scene, branch or function; use store or const at the top level";
@@ -63,6 +64,60 @@ const FUNCTIONS = nodeNameSet([
   "LuauFunctionDefinition",
   "LuauFunctionAttributes",
 ]);
+
+const FUNCTION_BODIES = nodeNameSet(["LuauFunctionDefinition", "LuauMethodDefinition"]);
+
+const DEFINES = nodeNameSet(["LuauDefine"]);
+
+const CHOOSE_BLOCKS = nodeNameSet(["LuauSparkdownChooseBlock"]);
+
+const ALTERNATOR_BLOCKS = nodeNameSet([
+  "LuauSparkdownConditionalAlternatorBlock",
+  "LuauSparkdownSequentialAlternatorBlock",
+]);
+
+export const isFunctionBody = (name: string): boolean => FUNCTION_BODIES.has(name);
+
+const storyBlockLabel = (
+  node: SyntaxNodeLike,
+  read: (from: number, to: number) => string,
+): string | undefined => {
+  if (REPEAT_LOOPS.has(node.name)) return "repeat loop";
+  if (CHOOSE_BLOCKS.has(node.name)) return "choose block";
+  if (ALTERNATOR_BLOCKS.has(node.name)) {
+    const keyword = findWithin(node, "LuauControlKeyword");
+    return `${keyword ? read(keyword.from, keyword.to) : "alternator"} block`;
+  }
+  return asBlock(node)?.label.replaceAll("`", "");
+};
+
+const isInFlow = (statement: SyntaxNodeLike): boolean => {
+  let depth = 0;
+  let node = statement.parent?.firstChild ?? null;
+  for (; node && node.from < statement.from; node = node.nextSibling) {
+    if (FLOWS.has(node.name)) depth += 1;
+    else if (node.name === "LuauEndKeyword") depth = Math.max(0, depth - 1);
+  }
+  return depth > 0;
+};
+
+export function nestedDeclarationPosition(
+  declaration: SyntaxNodeLike,
+  read: (from: number, to: number) => string,
+): string | undefined {
+  let block: string | undefined;
+  let inDefine = false;
+  let statement = declaration;
+  for (let node = declaration.parent; node; node = node.parent) {
+    if (isFunctionBody(node.name)) return "function";
+    if (!block) {
+      inDefine = DEFINES.has(node.name);
+      block = inDefine ? "define" : storyBlockLabel(node, read);
+    }
+    if (node.parent) statement = node;
+  }
+  return block && (inDefine || !isInFlow(statement)) ? block : undefined;
+}
 
 const CHOICES = nodeNameSet(["Choice"]);
 const THEN_CLAUSES = nodeNameSet(["LuauSparkdownChooseThenClause"]);

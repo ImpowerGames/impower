@@ -27,6 +27,7 @@ import type {
 import { validateBlockEnds } from "../../lower/validation/validateBlockEnds";
 import { onlyDeclares } from "../../lower/weave/storyWeave";
 import { topLevelNodes } from "../../syntax/cstTraversal";
+import { nestedDeclarationPosition } from "../../syntax/declarationPlacement";
 import {
   scopeOf,
   valueListAssignmentName,
@@ -566,6 +567,9 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     const node = nodeStartingAt(tree, from, name);
     if (!node) {
       return undefined;
+    }
+    if (kind === "declarationPosition") {
+      return nestedDeclarationPosition(node, (a, b) => this.read(a, b)) ?? "";
     }
     const ctx = {
       read: (a: number, b: number) => this.read(a, b),
