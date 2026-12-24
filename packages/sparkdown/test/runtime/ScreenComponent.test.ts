@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 function compileUI(source: string): {
-  view: Record<string, any>;
+  layout: Record<string, any>;
   component: Record<string, any>;
   errors: string[];
 } {
@@ -35,7 +35,7 @@ function compileUI(source: string): {
   }
   const context = result.program.context ?? {};
   return {
-    view: context["view"] ?? {},
+    layout: context["layout"] ?? {},
     component: context["component"] ?? {},
     errors,
   };
@@ -59,8 +59,8 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.view["main"]).toEqual({
-      $type: "view",
+    expect(r.layout["main"]).toEqual({
+      $type: "layout",
       $name: "main",
       $recursive: true,
       stage: {
@@ -88,8 +88,8 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.view["main"]).toEqual({
-      $type: "view",
+    expect(r.layout["main"]).toEqual({
+      $type: "layout",
       $name: "main",
       $recursive: true,
       column: {
@@ -111,7 +111,7 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.view["main"]!["column"]).toEqual({
+    expect(r.layout["main"]!["column"]).toEqual({
       "text h1": "Titled",
       "button primary": "Go",
     });
@@ -129,7 +129,7 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.view["hud"]["text"]).toBe("HP: {hp} / {max_hp + 0}");
+    expect(r.layout["hud"]["text"]).toBe("HP: {hp} / {max_hp + 0}");
   });
 });
 
@@ -146,7 +146,7 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.view["main"]["stage"]).toEqual({ backdrop: { image: "black" } });
+    expect(r.layout["main"]["stage"]).toEqual({ backdrop: { image: "black" } });
   });
 });
 
@@ -167,7 +167,7 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.view["hud"]["row"]).toEqual({
+    expect(r.layout["hud"]["row"]).toEqual({
       button: "Hit",
     });
   });
@@ -185,7 +185,7 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.view["main"]["stage"]).toEqual({
+    expect(r.layout["main"]["stage"]).toEqual({
       "mask shadow_1": {},
       "text title": "Inventory",
     });
@@ -300,6 +300,6 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.view["s"]["textbox"]).toEqual({ title: { text: {} } });
+    expect(r.layout["s"]["textbox"]).toEqual({ title: { text: {} } });
   });
 });

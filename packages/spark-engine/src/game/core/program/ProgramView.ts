@@ -233,8 +233,8 @@ export class ProgramView {
     for (const [type, structs] of Object.entries(this._program.assets ?? {})) {
       context[type] = structs;
     }
-    if (this._program.views) {
-      context["view"] = this._program.views;
+    if (this._program.layouts) {
+      context["layout"] = this._program.layouts;
     }
     if (this._program.screens) {
       context["screen"] = this._program.screens;

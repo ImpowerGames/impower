@@ -62,7 +62,7 @@ import { rangeOf } from "../luau/luauAst";
 import { recordCaptureRead } from "../expression/bindings";
 import { varargsIn } from "../luau/startupVarargs";
 import type { CompiledBlock } from "../types";
-import { validateDefineStructure } from "../validation/validateDefineStructure";
+import { validateDefineStructure, validateWholeKindDefine } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { identifierAt, makeSource, stampDebugMetadata } from "../weave/debugMetadata";
 
@@ -338,6 +338,7 @@ export function lowerLuauDefine(
     structureErrors,
   );
   if (!nameNode) return {};
+  validateWholeKindDefine(nodeRef.node, nameNode, [...properties, ...methodNodes], ctx);
 
   const nameIdentifier = identifierAt(nameNode, ctx);
   const kindNode = defineKindNode(nodeRef.node);

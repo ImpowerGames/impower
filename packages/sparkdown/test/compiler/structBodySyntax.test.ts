@@ -21,8 +21,8 @@ function errors(text: string) {
 
 describe("struct bodies use blocks and ignore indentation", () => {
   test.each([
-    ["view", "layout", "A line in a layout, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`)."],
-  ])("%s rejects colon headers and dash items", (_kind, keyword, colonMessage) => {
+    ["layout", "A line in a layout, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`)."],
+  ])("%s rejects colon headers and dash items", (keyword, colonMessage) => {
     for (const [line, token, message] of [["title:", ":", colonMessage], ["- title", "-", "Invalid syntax"]]) {
       const text = `${keyword} example {\n  ${line}\n}\nscene start\nend`;
       const found = errors(text);
@@ -37,11 +37,11 @@ describe("struct bodies use blocks and ignore indentation", () => {
   test("each bare word starts an element, including on the same line", () => {
     const source = 'layout example {\n title { stroke text }\n text title "x"\n}\nscene start\nend';
     expect(errors(source)).toEqual([]);
-    const entry = compileSource(source).find((e) => e.block?.sparkle?.views?.['example']);
-    const view = entry!.block!.sparkle!.views!['example'] as any;
-    expect(view.children.map((e: any) => e.tag)).toEqual(["title", "text", "title"]);
-    expect(view.children[0].children.map((e: any) => e.tag)).toEqual(["stroke", "text"]);
-    expect(view.children[1].classes).toEqual([]);
+    const entry = compileSource(source).find((e) => e.block?.sparkle?.layouts?.['example']);
+    const layout = entry!.block!.sparkle!.layouts!['example'] as any;
+    expect(layout.children.map((e: any) => e.tag)).toEqual(["title", "text", "title"]);
+    expect(layout.children[0].children.map((e: any) => e.tag)).toEqual(["stroke", "text"]);
+    expect(layout.children[1].classes).toEqual([]);
   });
 });
 
@@ -50,7 +50,7 @@ test.each(["none", "uniform", "random"])("builtins struct bodies compile identic
   const tree = parseSource(text);
   const lines = text.split("\n");
   const bodyLines = new Set<number>();
-  const types = new Set(["LuauView", "LuauComponent", "LuauScreen", "LuauDefine"]);
+  const types = new Set(["LuauLayout", "LuauComponent", "LuauScreen", "LuauDefine"]);
   const cursor = tree.cursor();
   do {
     if (!types.has(cursor.name)) continue;

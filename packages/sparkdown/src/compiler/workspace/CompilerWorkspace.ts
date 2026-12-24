@@ -19,7 +19,7 @@ import type {
   UpdateCompilerFileParams,
 } from "../messages/lifecycleMessages";
 import { getContextEntry } from "../syntax/contextEntries";
-import { collectViewElementNames, structElementNames } from "../syntax/viewElementNames";
+import { collectLayoutElementNames, structElementNames } from "../syntax/layoutElementNames";
 import {
   displayScriptPath,
   hasLuauExtension,
@@ -76,9 +76,9 @@ export class CompilerWorkspace {
     builtinTypes: NO_NAMES,
   };
   protected _compilationConfig: CompilationConfig;
-  protected _viewElementNamesByUri = new Map<string, ReadonlySet<string>>();
+  protected _layoutElementNamesByUri = new Map<string, ReadonlySet<string>>();
   protected _textFallbackByUri = new Map<string, string>();
-  protected _preludeViewElementNames?: ReadonlySet<string>;
+  protected _preludeLayoutElementNames?: ReadonlySet<string>;
   protected _preludeTextFallback?: string;
   protected _declarations = new ScriptDeclarationIndex();
   protected _synthHost: SynthHost;
@@ -96,7 +96,7 @@ export class CompilerWorkspace {
           this._config.useBuiltinsPrelude === true &&
           this._prelude.typeNames().has(name),
       },
-      viewElementNamesFor: (uri) => this._viewElementNamesByUri.get(uri),
+      layoutElementNamesFor: (uri) => this._layoutElementNamesByUri.get(uri),
       textFallbackFor: (uri) => this._textFallbackByUri.get(uri),
       builtinDefault: (type) =>
         this._config.useBuiltinsPrelude === true
@@ -332,27 +332,27 @@ export class CompilerWorkspace {
     }
   }
 
-  protected preludeViewElementNames(): ReadonlySet<string> {
-    if (!this._preludeViewElementNames) {
+  protected preludeLayoutElementNames(): ReadonlySet<string> {
+    if (!this._preludeLayoutElementNames) {
       const names = new Set<string>();
       const compiled = this._prelude.compiled();
-      collectViewElementNames(
+      collectLayoutElementNames(
         compiled.sparkle,
-        compiled.context?.["view"] as Record<string, unknown> | undefined,
+        compiled.context?.["layout"] as Record<string, unknown> | undefined,
         names,
       );
-      this._preludeViewElementNames = names;
+      this._preludeLayoutElementNames = names;
     }
-    return this._preludeViewElementNames;
+    return this._preludeLayoutElementNames;
   }
 
-  protected collectBlockViewElementNames(
+  protected collectBlockLayoutElementNames(
     block: CompiledBlock,
     target: Set<string>,
   ): void {
-    collectViewElementNames(
+    collectLayoutElementNames(
       block.sparkle,
-      block.context?.["view"] as Record<string, unknown> | undefined,
+      block.context?.["layout"] as Record<string, unknown> | undefined,
       target,
     );
   }
@@ -374,7 +374,7 @@ export class CompilerWorkspace {
     return undefined;
   }
 
-  protected staleViewElementRanges(
+  protected staleLayoutElementRanges(
     scriptUri: string,
     next: ReadonlySet<string>,
     nextFallback: string,
@@ -382,7 +382,7 @@ export class CompilerWorkspace {
     const stale: { from: number; to: number }[] = [];
     const iter = this._documents!.annotations(scriptUri).compilations.iter();
     while (iter.value) {
-      const reads = iter.value.type.viewElementReads;
+      const reads = iter.value.type.layoutElementReads;
       let changed = false;
       if (reads) {
         for (const [name, found] of reads) {
@@ -407,7 +407,7 @@ export class CompilerWorkspace {
     return stale;
   }
 
-  syncViewElementNames(scripts: readonly string[]): void {
+  syncLayoutElementNames(scripts: readonly string[]): void {
     if (!this._documents) return;
     const next = new Set<string>();
     let nextFallback =
@@ -417,9 +417,9 @@ export class CompilerWorkspace {
           ? this._builtinStructs["config"]["interpreter"]["fallbacks"]["text"]
           : "parenthetical";
     if (this._config.useBuiltinsPrelude === true) {
-      for (const name of this.preludeViewElementNames()) next.add(name);
+      for (const name of this.preludeLayoutElementNames()) next.add(name);
     }
-    for (const entry of Object.values(this._builtinStructs["view"] ?? {})) {
+    for (const entry of Object.values(this._builtinStructs["layout"] ?? {})) {
       for (const name of structElementNames(entry).named) next.add(name);
     }
     const amended = new AmendedLoweringInputs(
@@ -429,7 +429,7 @@ export class CompilerWorkspace {
       if (!this._documents.has(scriptUri)) continue;
       const iter = this._documents.annotations(scriptUri).compilations.iter();
       while (iter.value) {
-        this.collectBlockViewElementNames(iter.value.type, next);
+        this.collectBlockLayoutElementNames(iter.value.type, next);
         const fallback = this.blockTextFallback(iter.value.type.context);
         if (fallback !== undefined) nextFallback = fallback;
         amended.declare(iter.value.type.sparkle);
@@ -439,9 +439,9 @@ export class CompilerWorkspace {
     }
     amended.addElementNames(next);
     nextFallback = amended.textFallback(nextFallback, (context) => this.blockTextFallback(context));
-    for (const uri of this._viewElementNamesByUri.keys()) {
+    for (const uri of this._layoutElementNamesByUri.keys()) {
       if (!this._documents.has(uri)) {
-        this._viewElementNamesByUri.delete(uri);
+        this._layoutElementNamesByUri.delete(uri);
       }
     }
     for (const uri of this._textFallbackByUri.keys()) {
@@ -450,12 +450,12 @@ export class CompilerWorkspace {
       }
     }
     for (const scriptUri of scripts) {
-      this._viewElementNamesByUri.set(scriptUri, next);
+      this._layoutElementNamesByUri.set(scriptUri, next);
       this._textFallbackByUri.set(scriptUri, nextFallback);
     }
     for (const scriptUri of scripts) {
       if (!this._documents.has(scriptUri)) continue;
-      const stale = this.staleViewElementRanges(scriptUri, next, nextFallback);
+      const stale = this.staleLayoutElementRanges(scriptUri, next, nextFallback);
       if (stale.length > 0) {
         this._documents.relowerCompilations(scriptUri, stale);
       }
@@ -561,7 +561,7 @@ export class CompilerWorkspace {
   removeFile(params: RemoveCompilerFileParams) {
     this._filesEpoch++;
     this._files.remove(params);
-    this._viewElementNamesByUri.delete(params.file.uri);
+    this._layoutElementNamesByUri.delete(params.file.uri);
     this._textFallbackByUri.delete(params.file.uri);
     return this.documents.remove({ textDocument: { uri: params.file.uri } });
   }
@@ -814,8 +814,8 @@ export class CompilerWorkspace {
       resolveFile: (rootUri: string, relativePath: string) =>
         workspace.resolveFile(rootUri, relativePath),
       projectScriptsOf: (uri: string) => workspace.projectScriptsOf(uri),
-      syncViewElementNames: (scripts: readonly string[]) =>
-        workspace.syncViewElementNames(scripts),
+      syncLayoutElementNames: (scripts: readonly string[]) =>
+        workspace.syncLayoutElementNames(scripts),
       projectLuauFilesOf: (uri: string) => workspace.projectLuauFilesOf(uri),
       flowEndsOf: (uri: string) => workspace.flowEndsOf(uri),
       topLevelStatementsOf: (
