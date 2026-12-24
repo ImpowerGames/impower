@@ -394,6 +394,12 @@ describe("a loop with no `do` is never without an error, whatever its body begin
 
   const missingDos = (errors: string[]) => errors.filter((error) => error.includes("Expected 'do' when parsing"));
   const held = ([, before, after]: (typeof HOLDERS)[number], loop: string[]) => syntaxErrors([...before, ...loop, ...after, ""].join("\n"));
+  const inPlainFunction = new Map<string, number>();
+  const missingDosInPlainFunction = (loop: string[]) => {
+    const text = placed(...loop);
+    if (!inPlainFunction.has(text)) inPlainFunction.set(text, missingDos(syntaxErrors(text)).length);
+    return inPlainFunction.get(text);
+  };
   const ANOTHER_FAULT = new Set(["scene next", "choose * a end", ...MISREAD_BODIES]);
 
   describe.each(HOLDERS)("in %s", (...holder) => {
@@ -403,7 +409,7 @@ describe("a loop with no `do` is never without an error, whatever its body begin
       for (const [index, body] of bodies.entries()) {
         const loop = [`  ${LOOPS[index % LOOPS.length]}`, ...body.map((line) => `    ${line}`), "  end"];
         const errors = held(holder, loop);
-        const right = ANOTHER_FAULT.has(body.join(" ")) || missingDos(errors).length === missingDos(syntaxErrors(placed(...loop))).length;
+        const right = ANOTHER_FAULT.has(body.join(" ")) || missingDos(errors).length === missingDosInPlainFunction(loop);
         if (!right || errors.length === 0) wrong.push(`${body.join(" ")}: ${errors.join(", ")}`);
       }
       expect(wrong).toEqual([]);
