@@ -13,6 +13,7 @@ import {
   ownKeywordNode,
 } from "./defineSyntax";
 import { lineTextSpan } from "./luauTreeHelpers";
+import { missingParentMessage, parentWordWithoutName } from "./parentClause";
 
 type Read = (from: number, to: number) => string;
 
@@ -131,6 +132,10 @@ export function amendRejection(node: SyntaxNodeLike, read: Read): AmendRejection
   const { from, to, mode, kind, name, ownKeyword, hasParent } = header;
   const target = OWN_KEYWORD_KINDS.has(kind) ? ownKeywordRejection(header) : pathRejection(header, read);
   if (target) return { message: target, from, to };
+  const unnamedParent = ownKeyword ? parentWordWithoutName(node, line.to, read) : null;
+  if (unnamedParent) {
+    return { message: missingParentMessage(node, `${mode} ${kind}`), from: unnamedParent.from, to: unnamedParent.to };
+  }
   const unread = unreadRejection(header, line, read);
   if (unread) return unread;
   if (!ownKeyword && !name) {

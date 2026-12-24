@@ -9,3 +9,5 @@ text .title "{title}"
       }
 
 component chip(label){text label}
+
+component   box{}

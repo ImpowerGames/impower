@@ -86,7 +86,7 @@ describe("a compiled program names a piece of interface a layout (I-3861)", () =
     ["[[open hud]]", { control: "open", target: "hud" }],
     ["[[close hud]]", { control: "close", target: "hud" }],
     ["[[clear hud]]", { control: "clear", target: "hud" }],
-    ["[[navigate menu to hud]]", { control: "navigate", target: "menu" }],
+    ["[[open menu to hud]]", { control: "open", target: "menu", to: ["hud"] }],
   ])("%s compiles to a directive of the kind layout", (written, parts) => {
     const program = compile({
       [MAIN_URI]: lines("screen menu {", "  slot", "}", "", ...HUD, "scene start", `  ${written}`, "  Hello.", "end"),
@@ -138,8 +138,8 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
     ["as a define's kind", "define layout.box {\n  color = 1\n}\n", "A layout is declared with its own keyword: `layout NAME { … }`."],
     ["that `[[open]]` cannot find", "scene start\n  [[open attic]]\n  Hi.\nend\n", "Cannot find layout named `attic`"],
     [
-      "that `[[navigate]]` cannot find",
-      "screen menu {\n  slot\n}\n\nscene start\n  [[navigate menu to attic]]\n  Hi.\nend\n",
+      "that `[[open … to …]]` cannot find",
+      "screen menu {\n  slot\n}\n\nscene start\n  [[open menu to attic]]\n  Hi.\nend\n",
       "Cannot find layout named `attic`",
     ],
     ["left out of `[[clear]]`", "scene start\n  [[clear]]\n  Hi.\nend\n", "Incomplete `clear`: name the layout to clear"],

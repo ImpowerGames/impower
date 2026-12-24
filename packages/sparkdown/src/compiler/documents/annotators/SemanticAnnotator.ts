@@ -7,6 +7,7 @@ import GRAMMAR_DEFINITION from "../../../../language/sparkdown.language-grammar.
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { VARIABLE_DEFINITION_NAMES, isValueListName, valueListAssignmentName } from "../../syntax/declarations";
 import { configKindOf } from "../../syntax/amendSyntax";
+import { endsItsLine } from "../../syntax/defineSyntax";
 import { type ConfigField, type ConfigValue, readConfigDefine } from "../../lower/define/configDefineReading";
 import { AstExprGlobal, AstExprIndexName, AstExprLocal } from "../../typecheck/luau/Ast";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
@@ -141,7 +142,7 @@ function aloneInItem(path: SyntaxNode): boolean {
   for (const step of ["prevSibling", "nextSibling"] as const) {
     let sibling = path[step];
     while (sibling && isTriviaNode(sibling) && sibling.name !== "Newline") sibling = sibling[step];
-    if (sibling && !ITEM_BOUNDARIES.has(sibling.name)) return false;
+    if (sibling && !ITEM_BOUNDARIES.has(sibling.name) && !(step === "prevSibling" && endsItsLine(sibling))) return false;
   }
   return true;
 }

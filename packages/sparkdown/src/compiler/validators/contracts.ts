@@ -39,6 +39,7 @@ export interface ProjectInputs {
   context?: object;
   definitionLayers?: DefinitionLayersByName;
   definedEntries?: object;
+  builtinContext?: object;
   amendments?: readonly DefinitionAmendment[];
   contextTypeOrder?: readonly string[];
   implicitNames?: ReadonlyMap<string, ReadonlyMap<number, readonly string[]>>;

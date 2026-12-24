@@ -42,9 +42,9 @@ describe("scanCompiledDirective", () => {
     expect(scan("audio", "queue sound a+b").beat?.audio).toEqual(["a", "b"]);
   });
 
-  it("records the layouts a beat opens or navigates to", () => {
+  it("records the layouts a beat opens, by themselves or inside another", () => {
     expect(scan("image", "open hud with shake").beat?.layouts).toEqual(["hud"]);
-    expect(scan("image", "navigate menu to settings").beat?.layouts).toEqual(["settings"]);
+    expect(scan("image", "open menu to settings").beat?.layouts).toEqual(["settings"]);
     expect(scan("image", "close hud").beat).toBeUndefined();
   });
 

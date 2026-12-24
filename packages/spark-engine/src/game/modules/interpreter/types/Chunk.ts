@@ -5,6 +5,7 @@ export interface Chunk {
   tag?: string;
   control?: string;
   target?: string;
+  to?: string[];
   text?: string;
   assets?: string[];
   clauses?: {

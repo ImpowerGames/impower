@@ -42,7 +42,9 @@ portUpstreamFile("TypeInfer.aliases.test.cpp", [
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "TypeMismatch", location: [1, 21, 1, 26], fields: { wantedType: "number", givenType: "string" }, moduleMatchesCheck: true },
+      { error: 0, code: "TypeMismatch", location: [1, 21, 1, 26], moduleMatchesCheck: true },
+      { diagnosticType: [0, "wantedType"], sameAs: { builtin: "number" } },
+      { diagnosticType: [0, "givenType"], sameAs: { builtin: "string" } },
     ],
   },
   {
