@@ -31,6 +31,7 @@ import {
   parseMorphSpread,
 } from "./morphSchema";
 import type { MorphBody, MorphIssue } from "./readMorphBody";
+import type { UnreadPath } from "./unreadFields";
 
 export type Span = { from: number; to: number };
 export type Where = "root" | "timing" | "replay" | "layer" | "keyframe" | "container" | "clip" | "paint";
@@ -43,6 +44,7 @@ export interface MorphDeclaration {
   effective: Record<string, unknown>;
   parentEffective: Record<string, unknown> | null;
   timingWritten: ReadonlySet<string>;
+  unread: readonly UnreadPath[];
   inheritedKeyframes?: { frames: readonly unknown[]; sources: WeakMap<object, StructSource> };
   keyframesFromUnwrittenParent?: true;
 }
@@ -58,6 +60,10 @@ export interface MorphValidationContext {
   valueSpan(obj: unknown, key: string): SourceSpan | undefined;
   lineSpan(obj: unknown): SourceSpan | undefined;
   writtenAsVariable(obj: unknown, key: string): boolean;
+  readonly posesUnread: boolean;
+  readonly startUnread: boolean;
+  unread(...path: string[]): boolean;
+  unreadIn(obj: unknown, ...keys: string[]): boolean;
   checkFields(obj: Record<string, unknown>, where: Where, ignore?: (key: string) => boolean): void;
   checkPolicy(obj: Record<string, unknown>): void;
   checkPartner(label: string, policy: Record<string, unknown>): void;
@@ -327,15 +333,15 @@ function paintColorProblem(field: string, value: unknown): string | null {
 const SPAN_PROBLEM = "`span` is a percentage from `\"0%\"` to `\"100%\"` or a number from 0 to 1, such as `span = \"40%\"`.";
 const OPACITY_PROBLEM = "A `paints` entry's `opacity` is a number from 0 to 1 or a percentage from `\"0%\"` to `\"100%\"`, such as `opacity = 0`.";
 
-export function paintFormProblems(entry: Record<string, unknown>): { field: string; message: string }[] {
+export function paintFormProblems(entry: Record<string, unknown>, written: (field: string) => boolean): { field: string; message: string }[] {
   const problems: { field: string; message: string }[] = [];
-  if (!("state" in entry)) {
+  if (!written("state")) {
     problems.push({ field: "", message: "This `paints` entry needs a `state`: the pose its colour belongs to, written with its group, such as `state = \"eyes.closed\"`." });
   }
   if ("when" in entry && !parseMorphQualifiedState(entry["when"])) {
     problems.push({ field: "when", message: paintWhenProblem(entry["when"], new Map())! });
   }
-  if (!("fill" in entry) && !("stroke" in entry) && !("opacity" in entry)) {
+  if (!["fill", "stroke", "opacity"].some(written)) {
     problems.push({ field: "", message: "This `paints` entry needs a `fill` or `stroke` colour or an `opacity`, such as `fill = \"#c9c9c9\"` or `opacity = 0`." });
   }
   if ("opacity" in entry && parseMorphSpan(entry["opacity"]) === undefined) problems.push({ field: "opacity", message: OPACITY_PROBLEM });
