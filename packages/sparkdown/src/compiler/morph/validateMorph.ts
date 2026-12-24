@@ -32,7 +32,7 @@ import {
   validateOwnRest,
   validateOwnTiming,
 } from "./validateMorphBody";
-import { isUnread, posesUnread as readsUnreadPoses, unreadFields } from "./unreadFields";
+import { isUnread, posesUnread as readsUnreadPoses, startUnread as readsUnreadStart, unreadFields } from "./unreadFields";
 import {
   validateDefaultFlag,
   validateEffectiveBlendMethods,
@@ -53,6 +53,7 @@ function createValidationContext(decl: MorphDeclaration, issues: MorphIssue[]): 
   const start = morphRequirements(decl.effective).start;
   const unreadSpans = unreadFields(decl.own.struct, sources).map((field) => field.span);
   const posesUnread = readsUnreadPoses(decl.unread);
+  const startUnread = readsUnreadStart(decl.unread);
   const unread = (...path: string[]) => isUnread(decl.unread, ...path);
   const push = (span: Span | undefined | null, message: string, severity: MorphIssue["severity"] = "error") => {
     const at = span ?? decl.name;
@@ -116,7 +117,7 @@ function createValidationContext(decl: MorphDeclaration, issues: MorphIssue[]): 
       if (labels.indexOf(l) < i) push(itemSpan(i), `\`${l}\` is listed twice in \`partner\`; its first mention sets its rank.`, "warning");
     });
   };
-  return { decl, driven, edges, start, push, src, keySpan, valueSpan, lineSpan, writtenAsVariable, posesUnread, unread, unreadIn, checkFields, checkPolicy, checkPartner };
+  return { decl, driven, edges, start, push, src, keySpan, valueSpan, lineSpan, writtenAsVariable, posesUnread, startUnread, unread, unreadIn, checkFields, checkPolicy, checkPartner };
 }
 
 function validateOwnBody(ctx: MorphValidationContext): void {

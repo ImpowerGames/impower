@@ -7,7 +7,7 @@ import { definedMorphs, type DefinedMorph, type DefinedMorphs } from "./morphAme
 import { bindMorph, morphImages, morphLooks, type MorphBinding } from "./bindMorph";
 import { isChangeMorph } from "./morphSchema";
 import { validateMorphDefaults } from "./validateMorph";
-import { ambiguityIssues, coverageIssues } from "./morphCoverageWarnings";
+import { ambiguityIssues, coverageIssues, keyframeStateIssues } from "./morphCoverageWarnings";
 import { inheritUnread, isUnread, playsOnUnread, withoutMorphOwnUnread, type UnreadPath } from "./unreadFields";
 import {
   contextMorphLookups,
@@ -199,7 +199,7 @@ function evaluateMorphIssues(state: MorphRunState, morph: WrittenMorph, input: E
       state.inherit,
     ),
     ...(playsOnUnread(unread)
-      ? []
+      ? keyframeStateIssues(nameSpan, morph.own, state.images, binding)
       : coverageIssues(morph.name, nameSpan, morph.own, effective, state.images, binding, {
           span: parentSpan ?? nameSpan,
           ancestors,

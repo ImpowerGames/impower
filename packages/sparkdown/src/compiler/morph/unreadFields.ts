@@ -33,7 +33,10 @@ export const holdsUnread = (unread: readonly UnreadPath[], ...path: string[]): b
   unread.some((entry) => startsWith(path, entry) || startsWith(entry, path));
 
 export const posesUnread = (unread: readonly UnreadPath[]): boolean =>
-  unread.some(([field, , group, key]) => field === "keyframes" && (group === undefined || key === undefined || key === "state"));
+  unread.some(([field, , group, key]) => field === "keyframes" && group !== "offset" && (key === undefined || key === "state"));
+
+export const startUnread = (unread: readonly UnreadPath[]): boolean =>
+  posesUnread(unread) || unread.some(([field, , group]) => field === "keyframes" && group === "offset");
 
 export const playsOnUnread = (unread: readonly UnreadPath[]): boolean =>
   posesUnread(unread) ||

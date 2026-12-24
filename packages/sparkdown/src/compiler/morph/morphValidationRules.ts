@@ -61,6 +61,7 @@ export interface MorphValidationContext {
   lineSpan(obj: unknown): SourceSpan | undefined;
   writtenAsVariable(obj: unknown, key: string): boolean;
   readonly posesUnread: boolean;
+  readonly startUnread: boolean;
   unread(...path: string[]): boolean;
   unreadIn(obj: unknown, ...keys: string[]): boolean;
   checkFields(obj: Record<string, unknown>, where: Where, ignore?: (key: string) => boolean): void;

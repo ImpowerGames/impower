@@ -98,7 +98,7 @@ export function validateOwnReplay(ctx: MorphValidationContext): void {
     for (const key of fields) if (!written!.values.has(key)) ctx.push(written!.lines.get(key) ?? written!.keys.get(key), REPLAY_ITEM);
     replay.forEach((entry, index) => {
       if (isReplayRange(entry)) checkRange(entry);
-      else ctx.push(written?.items[index] ?? replaySpan, REPLAY_ITEM);
+      else if (!ctx.unreadIn(entry)) ctx.push(written?.items[index] ?? replaySpan, REPLAY_ITEM);
     });
   } else if (!isReplayRange(replay)) {
     ctx.push(ctx.valueSpan(own, "replay") ?? replaySpan, REPLAY_BLOCK);
@@ -222,6 +222,7 @@ export function validateOwnKeyframes(ctx: MorphValidationContext): void {
   keyframes.forEach((keyframe, index) => {
     const itemLine = ctx.src(keyframes)?.items[index];
     if (!isRecord(keyframe)) {
+      if (ctx.unreadIn(keyframe)) return;
       ctx.push(itemLine, "A keyframe is a pose, not a single value: write containers such as `eyes { state = \"closed\" }` inside the keyframe.");
       return;
     }
@@ -325,7 +326,7 @@ export function validateOwnPaints(ctx: MorphValidationContext): void {
     for (const { field, message } of paintFormProblems(entry, (key) => key in entry || ctx.unreadIn(entry, key))) {
       ctx.push(field ? ctx.valueSpan(entry, field) : entryLine, message);
     }
-    if ("state" in entry && !(ctx.posesUnread && parseMorphQualifiedState(entry["state"]))) {
+    if ("state" in entry && !(ctx.startUnread && parseMorphQualifiedState(entry["state"]))) {
       const problem = paintStateProblem(entry["state"], ctx.driven, ctx.start);
       if (problem) ctx.push(ctx.valueSpan(entry, "state"), problem);
     }

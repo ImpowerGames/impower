@@ -157,8 +157,16 @@ describe("no report follows from the line alone (I-2165)", () => {
     expect(reportsOf(`${PARENT}${morph("wink as blink", body)}`).map(([line, text]) => [line, text])).toEqual(at.map((text) => [10, text]));
   });
 
-  test.each(["when", "unless"])("a `%s` list whose entries have no `,` between them", (field) => {
-    expect(reportsOf(morph("blink", 'method = "bend"', `${field} { "mask.on" "mouth.teeth" }`, ...KEYFRAMES)).map(([, , message]) => message)).toEqual([
+  test.each([
+    'when { "a.b" "c.d" }',
+    'unless { "a.b" "c.d" }',
+    'replay { { "a.b" "c.d" } }',
+    'keyframes { { "a.b" "c.d" }; { eyes { state = "open" } } }',
+    'clips { { "a.b" "c.d" } }',
+    'paints { { "a.b" "c.d" } }',
+  ])("list entries with no `,` between them: %s", (line) => {
+    const keyframes = line.startsWith("keyframes") ? [] : KEYFRAMES;
+    expect(reportsOf(morph("blink", 'method = "bend"', line, ...keyframes)).map(([, , message]) => message)).toEqual([
       expect.stringContaining("Expected the end of the expression"),
       "Put `,` or `;` between fields written on the same line.",
     ]);
@@ -181,16 +189,17 @@ describe("no report follows from the line alone (I-2165)", () => {
     expect(reportsOf(define).map(([line]) => line)).toEqual(lines);
   });
 
-  test("a warning about the project's images stays, unless the line sets what the images are matched by", () => {
+  test("a keyframe state no image has is still warned of, and an image is not called unfit", () => {
     const face = { uri: "inmemory:///face.svg", type: "image", name: "face", ext: "svg", src: "face.svg", data: FACE };
     const warnings = (line: string, from: string) =>
       reportsOf(morph("blink", 'method = "bend"', line, "keyframes {", `  (from) { eyes { ${from} } }`, '  (to) { eyes { state = "wide" } }', "}"), [face])
         .map(([, , message]) => message)
         .filter((message) => !message.startsWith("Nothing is set here"));
     const NO_WIDE = "No image's `eyes` group has a `wide` state.";
-    expect(warnings("timing { duration 1 }", 'state = "open"')).toContain(NO_WIDE);
-    expect(warnings("timing { duration = 1 }", "state open")).toEqual([]);
-    expect(warnings('when "eyes.open"', 'state = "open"')).toEqual([]);
+    const UNFIT = "`blink` does not apply to image `face`: its `eyes` group has no `wide` state.";
+    expect(warnings("timing { duration 1 }", 'state = "open"')).toEqual([UNFIT, NO_WIDE]);
+    expect(warnings("timing { duration = 1 }", "state open")).toEqual([NO_WIDE]);
+    expect(warnings('when "eyes.open"', 'state = "open"')).toEqual([NO_WIDE]);
   });
 
   test("adding and removing the line in a parent matches a cold compile", () => {

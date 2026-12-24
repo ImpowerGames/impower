@@ -240,7 +240,7 @@ export function validateInheritedPaints(ctx: MorphValidationContext): void {
   const { decl } = ctx;
   const own = decl.own.struct;
   const effectivePaints = decl.effective["paints"];
-  if ("paints" in own || !Array.isArray(effectivePaints) || ctx.posesUnread || ctx.unread("paints")) return;
+  if ("paints" in own || !Array.isArray(effectivePaints) || ctx.startUnread || ctx.unread("paints")) return;
   const parentDriven = decl.parentEffective && keyframeStates(decl.parentEffective["keyframes"]);
   const parentStart = decl.parentEffective && morphRequirements(decl.parentEffective).start;
   const parentPaints = decl.parentEffective?.["paints"];
