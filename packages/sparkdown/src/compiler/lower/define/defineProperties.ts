@@ -187,6 +187,7 @@ export function reportDefineProperty(
   ctx: LowerContext,
   structureErrors: InkDiagnostic[],
   valuesOf: () => PropertyValues,
+  reported: SourceMetadata[] = [],
 ): number | null {
   if (!readsDefineProperty(propNode)) return null;
   const { opNode, consumed, reading: whole } = valuesOf();
@@ -222,6 +223,7 @@ export function reportDefineProperty(
     errors,
     ctx,
     structureErrors,
+    reported,
   );
   return end;
 }
@@ -258,6 +260,7 @@ function reportStatementErrors(
   errors: LuauStatementError[],
   ctx: LowerContext,
   structureErrors: InkDiagnostic[],
+  reported: SourceMetadata[] = [],
 ): void {
   const read = (from: number, to: number) => ctx.read(from, to);
   const dotErrorsAt = new Set<number>();
@@ -281,6 +284,7 @@ function reportStatementErrors(
   for (const error of errors) {
     if (dotError(error)) continue;
     const source = makeSource(error.from, error.to, ctx);
+    reported.push(source);
     if (structureErrors.some((reported) => sameRange(reported.source, source))) continue;
     const shift = positionAt(error.from, ctx).line - ctx.lineNumber(error.from);
     let namesLine = false;
@@ -386,8 +390,9 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
     } else if (child.name === "LuauPropertyDefinition") {
       startEntry(child);
       const valuesOf = propertyValuesOf(child, ctx);
-      const readEnd = reportDefineProperty(child, ctx, [], valuesOf);
-      const prop = readPropertyDefinition(child, ctx, readEnd !== null, valuesOf);
+      const errors: SourceMetadata[] = [];
+      const readEnd = reportDefineProperty(child, ctx, [], valuesOf, errors);
+      const prop = readPropertyDefinition(child, ctx, readEnd !== null, valuesOf, errors);
       if (prop) {
         entries.push(
           new ObjectExpressionEntry(
@@ -481,11 +486,13 @@ export function readPropertyKeyAndValue(
 function coverReportedErrors(
   value: Expression,
   { from, to }: { from: number; to: number },
+  reported: readonly SourceMetadata[],
   ctx: LowerContext,
 ): void {
   const range = buildDebugMetadata(from, to, ctx);
-  for (const { severity, source } of ctx.diagnostics ?? []) {
-    if (severity !== ErrorType.Error || !source || startsBefore(source, range)) continue;
+  const own = reported.filter((source) => !startsBefore(source, range));
+  if (own.length === 0) return;
+  for (const source of own) {
     if (endsAfter(source, range)) {
       range.endLineNumber = source.endLineNumber;
       range.endCharacterNumber = source.endCharacterNumber;
@@ -507,6 +514,7 @@ export function readPropertyDefinition(
   ctx: LowerContext,
   reported: boolean,
   valuesOf: () => PropertyValues,
+  errors: readonly SourceMetadata[] = [],
 ): DefineProperty | null {
   const own = findChildByName(propNode, "LuauPropertyDefinition_content");
   const blockAssignment = own ? findChildByName(own, "LuauDefineBlockAssignment") : null;
@@ -518,7 +526,7 @@ export function readPropertyDefinition(
   const reading = parts.reading;
   const expr = reading ? lowerDefineExpression(reading, propNode, ctx) : null;
   if (!expr || !reading) return null;
-  if (reported) coverReportedErrors(expr, rangeOf(reading.expr.location, ctx), ctx);
+  coverReportedErrors(expr, rangeOf(reading.expr.location, ctx), errors, ctx);
   const value: DefineValue = {
     expr: reading.expr,
     source: reading.source,

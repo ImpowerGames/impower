@@ -30,6 +30,7 @@ import {
 } from "../../syntax/defineSyntax";
 import { findOwnDeclarationName, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
+import type { SourceMetadata } from "../../types/Error";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { ErrorType } from "../../types/Error";
 import type { LowerContext } from "../context";
@@ -124,8 +125,9 @@ function readDefineProperty(
   structureErrors: InkDiagnostic[],
 ): { property: DefineProperty | null; end: number | null } {
   const valuesOf = propertyValuesOf(child, ctx);
-  const readEnd = reports ? reportDefineProperty(child, ctx, structureErrors, valuesOf) : null;
-  const property = hasName ? readPropertyDefinition(child, ctx, readEnd !== null, valuesOf) : null;
+  const errors: SourceMetadata[] = [];
+  const readEnd = reports ? reportDefineProperty(child, ctx, structureErrors, valuesOf, errors) : null;
+  const property = hasName ? readPropertyDefinition(child, ctx, readEnd !== null, valuesOf, errors) : null;
   if (!property) return { property, end: readEnd };
   return { property, end: property.value ? rangeOf(property.value.expr.location, ctx).to : child.to };
 }

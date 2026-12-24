@@ -369,6 +369,19 @@ describe("what the game hears of its story outside the VM's runs", () => {
     expect(errors).toEqual([]);
   });
 
+  test("still holds an error raised when the game was made after an edit that runs no declaration", () => {
+    const program = atSecond(1, () => compiled(EXPIRING));
+    const game = atSecond(3, () => created(program));
+    const errors = errorsOf(game);
+    atSecond(3, () => game.updateProgram(atSecond(1, () => compiled(EXPIRING.replace("Hello.", "Hello again.")))));
+    expect(errors).toEqual([]);
+    const connection = vi.spyOn((game as any)._reporter, "error").mockImplementation(() => {});
+    (game as any)._runner.declarations.reportHeld();
+    (game as any)._runner.declarations.reportHeld();
+    connection.mockRestore();
+    expect(errors).toEqual(["expired initializer"]);
+  });
+
   test("goes on with a running story when an edit's declarations raise an error", () => {
     const program = atSecond(1, () => compiled(EXPIRING));
     const game = atSecond(1, () => created(program));

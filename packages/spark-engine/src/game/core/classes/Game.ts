@@ -225,7 +225,7 @@ export class Game<T extends M = {}> extends GameSurface {
     this._vm.trackChanges(program.sparkle?.views ? "on" : "off");
     this._preview.noteChangedFlows(before, program);
     this._runner.useProgram(root);
-    if (!created) {
+    if (!created && !this._declarationsCarried) {
       this._runner.declarations.report(declared);
     }
     this._breakpoints.resolve();
