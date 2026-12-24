@@ -135,7 +135,7 @@ describe.each(NAMES)("a layout named %s (I-2834)", (name) => {
     expect(ui.isScreen(name)).toBe(false);
     ui.applyLayoutInstructions([{ control: "open", name }], true);
     await flushMicrotasks(10);
-    expect((ui.state.layouts ?? []).map((open: any) => open.name)).not.toContain(name);
+    expect((ui.state.layout ?? []).map((open: any) => open.path.at(-1))).not.toContain(name);
   });
 });
 

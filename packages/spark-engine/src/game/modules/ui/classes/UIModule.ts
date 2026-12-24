@@ -24,7 +24,7 @@ import { MorphStillMessage } from "./messages/MorphStillMessage";
 import { hashText } from "@impower/sparkdown/src/morph/hash";
 import { pageKey } from "../../../core/utils/pageKey";
 import type { StreamRun } from "../../../core/classes/presenters/streamRuns";
-import { endsLinesIn } from "../../../core/classes/presenters/textLayouts";
+import { endsLinesIn, layoutsOpenByThemselves } from "../../../core/classes/presenters/textLayouts";
 import {
   finalBeatWritePhase,
   splitBeatWritePhases,
@@ -160,6 +160,9 @@ import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords"
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { layoutTurn, leavingContent } from "../utils/layoutTurn";
 import { openedName, opensInside } from "../utils/openPath";
+import { leafOf, samePath } from "../navigation/layoutPaths";
+import { layoutTreeOf } from "../navigation/layoutTree";
+import { autoNames, openLayoutsAfter, openNames, screensClosedAfter } from "../navigation/openLayouts";
 import { LiveClears, refillCast, type CastMarks, type PlaceLink } from "../utils/liveClears";
 import { LiveStreamSettings } from "../utils/liveStreamSettings";
 import type { Presented, PresentedText } from "../types/Presented";
@@ -652,7 +655,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override async onLoad() {
     this.styleImages.forgetCarriedStyleImages();
-    this.stateStore.forgetPassing();
+    const dropped = this.stateStore.loaded();
     this.morphs.advance();
     this._clearedPictures = undefined;
     this._clearedStyleShows = undefined;
@@ -661,6 +664,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.casts.loaded();
     this.scopes.loaded();
     this.clears.loaded();
+    if (dropped) {
+      this.recordOpen(layoutsOpenByThemselves(this._game, dropped));
+    }
   }
 
   override onDestroy() {
@@ -797,7 +803,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this._reconcileLayouts = false;
     const edits = this._screenEdits;
-    const open = new Set((this._state.layout ?? []).map((s) => s.name));
+    const open = new Set(openNames(this._state.layout));
     const stale = [...this._mountedLayouts.keys()].filter(
       (name) => !UIModule.MANAGED_LAYOUTS.has(name) && !open.has(name),
     );
@@ -1041,9 +1047,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected layoutsInOpenOrder(): boolean {
-    const open = (this._state.layout ?? []).flatMap(({ name }) =>
-      name && !UIModule.MANAGED_LAYOUTS.has(name) ? [name] : [],
-    );
+    const open = openNames(this._state.layout).filter((name) => name && !UIModule.MANAGED_LAYOUTS.has(name));
     const names = new Map([...this._mountedLayouts].map(([name, { element }]) => [element, name]));
     const placed: string[] = [];
     const visit = (element: Element) => {
@@ -1318,7 +1322,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const epoch = this._game.connection.epoch;
     if (this._state.layout && this._reactive) {
       let remounted = false;
-      for (const { name, auto } of this._state.layout) {
+      for (const { path, auto } of this._state.layout) {
+        const name = leafOf(path);
         if (
           name &&
           !UIModule.MANAGED_LAYOUTS.has(name) &&
@@ -4720,78 +4725,26 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return true;
   }
 
+  protected readonly layoutTree = layoutTreeOf(() => this._game.program?.sparkle);
+
   isScreen(name: string): boolean {
-    const sparkle = this._game.program?.sparkle;
-    return Boolean(name && ownEntry(sparkle?.screens, name) && !ownEntry(sparkle?.layouts, name));
+    return this.layoutTree.isScreen(name);
   }
 
-  protected nextLayoutState(
-    state: OpenLayout[] | undefined,
-    e: LayoutInstruction,
-  ): OpenLayout[] | undefined {
-    const layouts = this._game.program?.sparkle?.layouts;
-    const recordOpen = (list: OpenLayout[] | undefined, name: string, auto?: true) => {
-      if (!name || UIModule.MANAGED_LAYOUTS.has(name) || !ownEntry(layouts, name)) {
-        return list;
-      }
-      const open = list?.find((s) => s.name === name);
-      if (open) {
-        return open.auto && !auto
-          ? list!.map((s) => (s === open ? { name: s.name, ...(s.screen ? { screen: s.screen } : {}) } : s))
-          : list;
-      }
-      const screen = ownEntry(layouts, name)?.screen;
-      return [...(list ?? []), { name, ...(screen ? { screen } : {}), ...(auto ? { auto } : {}) }];
-    };
-    switch (e.control) {
-      case LayoutVerb.clear:
-        return state;
-      case LayoutVerb.close:
-        return this.isScreen(e.name)
-          ? state?.filter((s) => s.screen !== e.name)
-          : state?.filter((s) => s.name !== e.name);
-      case LayoutVerb.open: {
-        const name = openedName(e);
-        return recordOpen(
-          opensInside(e) ? state?.filter((s) => s.screen !== e.name || s.name === name) : state,
-          name,
-          e.auto,
-        );
-      }
-      default:
-        this.reportUnknownLayoutVerb(e.control);
-        return state;
-    }
+  protected layoutsAfter(instructions: readonly LayoutInstruction[]): OpenLayout[] | undefined {
+    return openLayoutsAfter(this._state.layout, instructions, this.layoutTree);
   }
 
-  protected nextScreensClosed(closed: string[] | undefined, e: LayoutInstruction): string[] | undefined {
-    const { name } = e;
-    if (!this.isScreen(name)) {
-      return closed;
-    }
-    if (e.control === LayoutVerb.close) {
-      return closed?.includes(name) ? closed : [...(closed ?? []), name];
-    }
-    if (e.control === LayoutVerb.open) {
-      return closed?.filter((screen) => screen !== name);
-    }
-    return closed;
+  protected recordOpen(instructions: LayoutInstruction[]): void {
+    this.stateStore.recordOpen(this.layoutsAfter(instructions), this.screensClosedAfter(instructions));
   }
 
   screensClosedAfter(instructions: LayoutInstruction[]): string[] {
-    let closed = this._state.screensClosed;
-    for (const e of instructions) {
-      closed = this.nextScreensClosed(closed, e);
-    }
-    return closed ?? [];
+    return screensClosedAfter(this._state.screensClosed, instructions, this.layoutTree) ?? [];
   }
 
   autoLayoutsAfter(instructions: LayoutInstruction[]): string[] {
-    let state = this._state.layout;
-    for (const e of instructions) {
-      state = this.nextLayoutState(state, e);
-    }
-    return (state ?? []).filter((s) => s.auto).map((s) => s.name);
+    return autoNames(this.layoutsAfter(instructions));
   }
 
   protected reportUnknownLayoutVerb(verb: never): void {
@@ -4807,26 +4760,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  protected saveLayoutState(e: LayoutInstruction): void {
-    const next = this.nextLayoutState(this._state.layout, e);
-    if (next) {
-      this._state.layout = next;
-    }
-    const closed = this.nextScreensClosed(this._state.screensClosed, e);
-    if (closed?.length) {
-      this._state.screensClosed = closed;
-    } else {
-      delete this._state.screensClosed;
-    }
-  }
-
   protected _layoutsAfterBeat: readonly OpenLayout[] | undefined;
 
   forgetClosedLayouts(runs: readonly (readonly LayoutInstruction[])[], restored = false): void {
     if (!this._game.program?.sparkle?.layouts) {
       return;
     }
-    const turn = layoutTurn(this._state.layout ?? [], runs, restored, (state, event) => this.nextLayoutState(state, event) ?? []);
+    const turn = layoutTurn(this._state.layout ?? [], runs, restored, this.layoutTree);
     const { closed, changed } = turn;
     this._layoutsAfterBeat = turn.reached;
     if (changed.size === 0) {
@@ -4892,11 +4832,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   openedLayoutsAfter(instructions: LayoutInstruction[]): string[] {
-    let state = this._state.layout;
-    for (const e of instructions) {
-      state = this.nextLayoutState(state, e);
-    }
-    return ["main", ...(state ?? []).map((s) => s.name)];
+    return ["main", ...openNames(this.layoutsAfter(instructions))];
   }
 
   whenLayoutsSettled(): Promise<void> | null {
@@ -4939,13 +4875,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       return e.control !== LayoutVerb.clear;
     });
-    for (const e of instructions) {
-      this.saveLayoutState(e);
-    }
+    this.recordOpen(instructions);
     const open = this._state.layout ?? [];
     if (
       this._layoutsAfterBeat?.length === open.length &&
-      this._layoutsAfterBeat.every(({ name }, index) => open[index]?.name === name)
+      this._layoutsAfterBeat.every(({ path }, index) => samePath(path, open[index]!.path))
     ) {
       this._layoutsAfterBeat = undefined;
     }
