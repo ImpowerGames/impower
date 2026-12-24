@@ -75,7 +75,6 @@ const takenBack = (changes: readonly Edit[], source: string): Edit[] => {
 const COMPILES_WITHOUT_A_PROGRAM = [
   "fuzzed transaction 5",
   "fuzzed transaction 35",
-  "fuzzed transaction 43",
   "fuzzed transaction 94",
   "fuzzed transaction 129",
 ];
@@ -159,7 +158,7 @@ describe("an update applied to the previous packed program equals a fresh pack o
     expect(chain.rebuiltOtherwise).toBe(0);
     expect(strayBodyRows).toEqual([]);
     expect(chain.applied).toBe(TRANSACTIONS.length * 2 - COMPILES_WITHOUT_A_PROGRAM.length);
-    expect(chain.applied).toBe(1003);
+    expect(chain.applied).toBe(1004);
   }, 600_000);
 });
 
@@ -358,8 +357,8 @@ describe("what an update holds", () => {
     const chain = new UpdateChain();
     chain.follow(editing.compile()!);
     const first = chain.previous!;
-    const broken = editing.edit([replaceEdit(editing.text, "store hp = 100", "store hp = nothing.field")]);
-    const mended = editing.edit([replaceEdit(editing.text, "store hp = nothing.field", "store hp = 5")]);
+    const broken = editing.edit([replaceEdit(editing.text, "store hp = 100", "store hp = LIST_COUNT(1)")]);
+    const mended = editing.edit([replaceEdit(editing.text, "store hp = LIST_COUNT(1)", "store hp = 5")]);
     expect(broken === undefined).toBe(true);
     expect(mended!.since).toBe(first.id);
     expect(chain.follow(mended!)).toBe(-1);

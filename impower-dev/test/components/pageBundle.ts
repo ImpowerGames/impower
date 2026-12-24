@@ -75,3 +75,27 @@ export const openPage = async (
 
 export const frames = (page: Page) =>
   page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+const atRest = (page: Page, surface: string | null) =>
+  page.waitForFunction((surface) => {
+    const shown =
+      surface === null ||
+      [...document.querySelectorAll(surface)].some((element) => {
+        const box = element.getBoundingClientRect();
+        const inWindow = box.height > 0 && box.bottom > 1 && box.top < window.innerHeight - 1;
+        return inWindow && element.checkVisibility({ opacityProperty: true });
+      });
+    const moving = document
+      .getAnimations()
+      .some(
+        (animation) =>
+          animation.playState === "running" &&
+          animation.timeline === document.timeline &&
+          animation.effect?.getComputedTiming().endTime !== Infinity,
+      );
+    return shown && !moving;
+  }, surface);
+
+export const settled = (page: Page) => atRest(page, null);
+
+export const opened = (page: Page, role: "menu" | "dialog") => atRest(page, `[role="${role}"][data-state="open"]`);

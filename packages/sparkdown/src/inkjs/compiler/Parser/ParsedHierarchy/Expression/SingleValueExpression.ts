@@ -15,6 +15,10 @@ export class SingleValueExpression extends Expression {
     this.innerExpression = this.AddContent(inner) as Expression;
   }
 
+  override get canFail(): boolean {
+    return this.innerExpression.canFail;
+  }
+
   override get typeName(): string {
     return "SingleValue";
   }
