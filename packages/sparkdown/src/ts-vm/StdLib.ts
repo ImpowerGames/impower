@@ -2225,19 +2225,6 @@ function rootTableFor(
   return null;
 }
 
-function undeclaredRootTable(story: any, name: string): ObjectValue {
-  const table = new ObjectValue(new Map<string, AbstractValue>());
-  table.metatable = new ObjectValue(new Map<string, AbstractValue>([[DEFINE_MARKER, new StringValue(name)]]));
-  markUndeclared(table);
-  story.state.variablesState.SetGlobal(name, table);
-  return table;
-}
-
-function unseededSynthTable(story: any, name: string): ObjectValue | null {
-  if (name !== "synth" || story.state.variablesState.GetVariableWithName(name) != null) return null;
-  return undeclaredRootTable(story, name);
-}
-
 const WHOLE_BLOCK_TYPES: ReadonlySet<string> = new Set(["layout", "screen", "component"]);
 
 function isPlainTable(v: AbstractValue | null | undefined): v is ObjectValue {
@@ -4148,7 +4135,12 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       if (existing instanceof ObjectValue) {
         kind = resolveParentType(story, kindName, existing);
       } else {
-        kind = undeclaredRootTable(story, kindName);
+        kind = new ObjectValue(new Map<string, AbstractValue>());
+        const kmt = new Map<string, AbstractValue>();
+        kmt.set(DEFINE_MARKER, new StringValue(kindName));
+        kind.metatable = new ObjectValue(kmt);
+        markUndeclared(kind);
+        story.state.variablesState.SetGlobal(kindName, kind);
       }
       mt.set("__index", kind);
     }
@@ -4197,7 +4189,12 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     if (existing instanceof ObjectValue) {
       typeTable = resolveParentType(story, typeName, existing);
     } else {
-      typeTable = undeclaredRootTable(story, typeName);
+      typeTable = new ObjectValue(new Map<string, AbstractValue>());
+      const tmt = new Map<string, AbstractValue>();
+      tmt.set(DEFINE_MARKER, new StringValue(typeName));
+      typeTable.metatable = new ObjectValue(tmt);
+      markUndeclared(typeTable);
+      story.state.variablesState.SetGlobal(typeName, typeTable);
     }
 
     const mt = new Map<string, AbstractValue>();
@@ -4233,16 +4230,17 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     linkWaitingConfigChildren(story, written);
     return table;
   },
-  "__amend": (story, [tableArg, nameArg, kindArg, modeArg, literalsArg]) => {
+  "__amend": (story, [tableArg, nameArg, kindArg, modeArg, literalsArg, keepsWrittenArg]) => {
     const done = new BoolValue(true);
     if (!(tableArg instanceof ObjectValue)) return done;
+    if (keepsWrittenArg instanceof BoolValue && keepsWrittenArg.value) story.keepAmendment(tableArg);
     const name = coerceString(nameArg) ?? "";
     const kindName = coerceString(kindArg) ?? "";
     const replaces = coerceString(modeArg) === "replace";
     const written = writtenIn(story);
     written(tableArg);
     if (!kindName) {
-      const root = rootTableFor(story, name, tableArg) ?? unseededSynthTable(story, name);
+      const root = rootTableFor(story, name, tableArg);
       if (root) {
         keepPropertyLists(tableArg, root);
         if (name === "style") mergeStyleDefaults(root, tableArg, literalsArg as AbstractValue | null, written);

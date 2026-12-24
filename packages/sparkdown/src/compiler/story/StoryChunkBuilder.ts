@@ -23,13 +23,13 @@ import { profile } from "../diagnostics/profile";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import { hasLuauExtension, projectRootUri } from "../syntax/parser";
 import type { ScannedTexts } from "../syntax/scanAssetDirectives";
-import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { SYNTH_TYPE } from "../types/inspectionTypes";
 import type {
   DefineBinding,
   DefineSite,
   SceneAssetCapture,
   SparkProgram,
+  SynthAmendment,
 } from "../types/programTypes";
 import { runFileRecord } from "./runWrapper";
 import {
@@ -60,6 +60,21 @@ function bindingSiteOf(
     return { uri: siteUri, line: position.startLineNumber - 1 };
   }
   return undefined;
+}
+
+function synthAmendmentsOf(parsedStory: Story, program: SparkProgram): SynthAmendment[] {
+  return parsedStory.amendments.flatMap((amendment) => {
+    const { amends } = amendment;
+    const site = amends?.type === SYNTH_TYPE ? bindingSiteOf(amendment, program) : undefined;
+    if (!amends || !site) return [];
+    return [{ name: amends.name, replaces: amends.mode === "replace", site }];
+  });
+}
+
+export function clearStoryBindings(program: SparkProgram): void {
+  delete program.defineBindings;
+  delete program.authoredDefaultSynth;
+  delete program.synthAmendments;
 }
 
 function extractStoryBindings(
@@ -100,16 +115,12 @@ function extractStoryBindings(
       program.authoredDefaultSynth = site;
     }
   }
-  const defaultSynthOverrides: DefineSite[] = [];
-  for (const amendment of parsedStory.amendments) {
-    const { amends } = amendment;
+  for (const { amends } of parsedStory.amendments) {
     if (amends?.type === "style") amendStyleVariables(styleVariables, amends);
-    if (amends?.type !== SYNTH_TYPE || amends.name !== KIND_DEFAULTS || amends.mode !== "override") continue;
-    const site = bindingSiteOf(amendment, program);
-    if (site) defaultSynthOverrides.push(site);
   }
+  const synthAmendments = synthAmendmentsOf(parsedStory, program);
   program.defineBindings = defineBindings;
-  if (defaultSynthOverrides.length > 0) program.defaultSynthOverrides = defaultSynthOverrides;
+  if (synthAmendments.length > 0) program.synthAmendments = synthAmendments;
   return { variableLiterals: literals, styleVariables };
 }
 

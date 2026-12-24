@@ -1,5 +1,6 @@
 import type { SparkProgram, DefineBinding, DefineSite } from "../types/programTypes";
 import { defineDeclarationAt } from "./definitionDeclarationAt";
+import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { getContextEntry } from "../syntax/contextEntries";
 import type { Tree } from "@lezer/common";
 import type { DiagnosticDocument } from "../types/documentTypes";
@@ -164,8 +165,12 @@ export function inheritedSynthError(host: SynthHost, declaration: SynthDeclarati
     visited.add(name);
     const binding: DefineBinding | undefined = name === SYNTH_TYPE ? undefined : program.defineBindings?.get(synthBindingKey(name));
     const sites = name === SYNTH_TYPE
-      ? [program.authoredDefaultSynth, ...(program.defaultSynthOverrides ?? [])]
+      ? [program.authoredDefaultSynth]
       : [binding?.site];
+    const amended = name === SYNTH_TYPE ? KIND_DEFAULTS : name;
+    for (const amendment of program.synthAmendments ?? []) {
+      if (amendment.name === amended) sites.push(amendment.site);
+    }
     for (const site of sites) {
       const error = site && siteError(host, site, name, program);
       if (error) return error;

@@ -180,6 +180,12 @@ export interface DefineBinding {
   site?: DefineSite;
 }
 
+export interface SynthAmendment {
+  readonly name: string;
+  readonly replaces: boolean;
+  readonly site: DefineSite;
+}
+
 export interface SparkProgram {
   uri: string;
   scripts: Record<string, number>;
@@ -195,7 +201,7 @@ export interface SparkProgram {
   definitionLayers?: DefinitionLayersByName;
   defineBindings?: ReadonlyMap<string, DefineBinding>;
   authoredDefaultSynth?: DefineSite;
-  defaultSynthOverrides?: readonly DefineSite[];
+  synthAmendments?: readonly SynthAmendment[];
   layouts?: { [name: string]: any };
   screens?: { [name: string]: any };
   components?: { [name: string]: any };

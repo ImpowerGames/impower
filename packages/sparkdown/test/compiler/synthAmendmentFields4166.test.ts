@@ -37,7 +37,88 @@ const fieldProblems = (program: SparkProgram, uri = URI) =>
 const compile = (main: string, seedBuiltinsIntoStory = false) =>
   fieldProblems(compilerOf(main, undefined, seedBuiltinsIntoStory).compile({ textDocument: { uri: URI } }).program);
 
-describe("override synth is checked as define synth is", () => {
+describe("a synth's override and replace blocks are checked as its define is", () => {
+  const defined = 'define synth.a {\n  shape = "sine"\n  volume = 0.5\n}\n';
+  const slow = "envelope.attack expects a finite number.";
+
+  test.each([false, true])("a calculated table is checked on the block that uses it (builtins seeded: %s)", (seeded) => {
+    const correct = 'define synth {\n  shape = "sine"\n}\n';
+    const env = 'store env = { attack = "slow" }\nstore k = "attack"\n';
+    for (const value of ["env", '{ [k] = "slow" }', '{ ["att" .. "ack"] = "slow" }']) {
+      const block = (header: string) => `${header} {\n  envelope = ${value}\n}\n`;
+      expect(compile(env + block("override synth"), seeded)).toEqual([`6: ${slow}`]);
+      expect(compile(env + correct + block("override synth"), seeded)).toEqual([`9: ${slow}`]);
+      expect(compile(env + defined + block("override synth.a"), seeded)).toEqual([`10: ${slow}`]);
+      expect(compile(env + defined + block("replace synth.a"), seeded)).toEqual([`10: ${slow}`]);
+    }
+  });
+
+  test("a calculated table leaves the fields it does not set with the block that set them", () => {
+    const stores = 'store wrong = { attack = "slow" }\nstore right = { decay = 0.2 }\nstore later = { decay = 0.3 }\n';
+    for (const name of ["synth", "synth.a"]) {
+      const block = (keyword: string, table: string) => `${keyword} ${name} {\n  envelope = ${table}\n}\n`;
+      expect(compile(stores + block("define", "wrong") + block("override", "right"))).toEqual([`7: ${slow}`]);
+      expect(compile(stores + block("define", "right") + block("override", "wrong") + block("override", "later"))).toEqual([
+        `10: ${slow}`,
+      ]);
+    }
+  });
+
+  test.each([false, true])("a wrong nested value of a named synth is reported on the block that sets it (builtins seeded: %s)", (seeded) => {
+    const block = (keyword: string, value: string) => `${keyword} synth.a {\n  envelope = { attack = ${value} }\n}\n`;
+    const volume = (keyword: string) => `${keyword} synth.a {\n  volume = 0.2\n}\n`;
+    const wrong = '"slow"';
+    expect(compile(defined + block("override", wrong), seeded)).toEqual([`8: ${slow}`]);
+    expect(compile(defined + block("replace", wrong), seeded)).toEqual([`8: ${slow}`]);
+    expect(compile(block("override", wrong) + defined, seeded)).toEqual([`4: ${slow}`]);
+    expect(compile(block("define", wrong) + block("override", "0.1"), seeded)).toEqual([]);
+    expect(compile(defined + block("override", wrong) + block("override", "0.1"), seeded)).toEqual([]);
+    expect(compile(defined + block("override", wrong) + block("replace", "0.1"), seeded)).toEqual([]);
+    expect(compile(block("define", wrong) + volume("replace"), seeded)).toEqual([]);
+    expect(compile(defined + block("replace", wrong) + volume("override"), seeded)).toEqual([`8: ${slow}`]);
+    expect(compile(defined + volume("replace") + block("override", wrong), seeded)).toEqual([`11: ${slow}`]);
+    expect(compile(block("define", wrong) + block("override", '"slower"'), seeded)).toEqual([`7: ${slow}`]);
+    expect(compile(block("define", wrong) + volume("override"), seeded)).toEqual([`4: ${slow}`]);
+    expect(compile(block("define", wrong) + "override synth.a {\n  envelope = {}\n}\n", seeded)).toEqual([`4: ${slow}`]);
+  });
+
+  test("a wrong scalar of a named synth is an error on the override or replace, not on the define", () => {
+    for (const keyword of ["override", "replace"]) {
+      const { program } = compilerOf(`${defined}${keyword} synth.a {\n  shape = 3\n}\n`).compile({ textDocument: { uri: URI } });
+      const lines = (program.diagnostics?.[URI] ?? []).filter(({ severity }) => severity === 1).map(({ range }) => range.start.line);
+      expect(lines).toEqual([9]);
+    }
+  });
+
+  test("a named synth's override in another script is reported in that script", () => {
+    const { program } = compilerOf(defined, 'override synth.a {\n  envelope = { attack = "slow" }\n}\n').compile({
+      textDocument: { uri: URI },
+    });
+    expect(fieldProblems(program, SOUNDS)).toEqual([`0: ${slow}`]);
+    expect(fieldProblems(program)).toEqual([]);
+  });
+
+  test("a wrong value inherited from a parent stays on the parent's block", () => {
+    const parent = 'define synth.p {\n  envelope = { attack = "slow" }\n}\n';
+    const child = "define synth.a as p {\n  volume = 0.5\n}\n";
+    expect(compile(parent + child + "override synth.a {\n  volume = 0.2\n}\n")).toEqual([`4: ${slow}`]);
+    expect(compile(parent + child + "replace synth.a {\n  volume = 0.2\n}\n")).toEqual([`4: ${slow}`]);
+    expect(
+      compile(`define synth.p {\n  volume = 0.1\n}\n${child}override synth.p {\n  envelope = { attack = "slow" }\n}\n`),
+    ).toEqual([`10: ${slow}`]);
+  });
+
+  test.each([false, true])("an override of a built-in synth is checked, and one of an unknown synth is not (builtins seeded: %s)", (seeded) => {
+    const override = (name: string) => `override synth.${name} {\n  envelope = { attack = "slow" }\n}\n`;
+    expect(compile(override("typewriter"), seeded)).toEqual([`4: ${slow}`]);
+    expect(compile(override("nope"), seeded)).toEqual([]);
+  });
+
+  test("two blocks with the same text are reported once, on the later one", () => {
+    const block = 'override synth.a {\n  envelope = { attack = "slow" }\n}\n';
+    expect(compile(defined + block + block)).toEqual([`11: ${slow}`]);
+  });
+
   test("a wrong value is reported once, on the block that sets it", () => {
     expect(compile("define synth {\n  shape = 3\n}\n")).toEqual(["4: shape expects a string."]);
     expect(compile("override synth {\n  shape = 3\n}\n")).toEqual(["4: shape expects a string."]);
@@ -135,6 +216,9 @@ describe("override synth is checked as define synth is", () => {
       ['define synth {\n  shape = "sine"\n}\noverride synth {\n  shape = 3\n}\n', ["7: shape expects a string."]],
       ["define synth {\n  shape = 3\n}\n", ["4: shape expects a string."]],
       ['override synth {\n  shape = "sine"\n}\n', []],
+      ['define synth.a {\n  volume = 0.5\n}\noverride synth.a {\n  envelope = { attack = "slow" }\n}\n', [`7: ${slow}`]],
+      ['\ndefine synth.a {\n  volume = 0.5\n}\nreplace synth.a {\n  envelope = { attack = "slow" }\n}\n', [`8: ${slow}`]],
+      ["define synth.a {\n  volume = 0.5\n}\noverride synth.a {\n  envelope = { attack = 0.1 }\n}\n", []],
       ["", []],
     ];
     edits.forEach(([text, expected], index) => {
@@ -151,5 +235,16 @@ describe("override synth is checked as define synth is", () => {
       compiler.inspectSynth({ uri: URI, line }, [program], () => undefined).target?.diagnostic;
     expect(inspect(4)).toBe("shape expects a string.");
     expect(inspect(8)).toMatch(/^The default synth has an error in .* on line 5\. shape expects a string\.$/);
+  });
+
+  test("the inspector names a named synth's override as the source of an inherited error", () => {
+    const compiler = compilerOf(
+      `${defined}override synth.a {\n  envelope = { attack = "slow" }\n}\n\ndefine synth.coin as a {\n  volume = 0.5\n}\n`,
+    );
+    const { program } = compiler.compile({ textDocument: { uri: URI } });
+    const inspect = (line: number) =>
+      compiler.inspectSynth({ uri: URI, line }, [program], () => undefined).target?.diagnostic;
+    expect(inspect(8)).toBe(slow);
+    expect(inspect(12)).toMatch(/^Inherited synth a has an error in .* on line 9\. envelope\.attack expects a finite number\.$/);
   });
 });

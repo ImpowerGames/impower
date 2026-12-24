@@ -36,7 +36,7 @@ import { scopeDefineInstances } from "./scopeDefineInstances";
 import { StatementMemoCoordinator } from "./StatementMemoCoordinator";
 import { refusedAtTopLevel } from "../lower/weave/storyWeave";
 import { buildDeferredStoryDiagnostics, makeDiagnosticHandler, reportBuiltinGlobalCollisions, reportUnreachableBranches, type StoryDiagnosticCallback } from "./storyDiagnostics";
-import type { StoryChunkBuilder } from "./StoryChunkBuilder";
+import { clearStoryBindings, type StoryChunkBuilder } from "./StoryChunkBuilder";
 import { SyntheticNameCanonicalizer } from "./SyntheticNameCanonicalizer";
 import { unreachableBranches } from "./unreachableBranches";
 import type { VariableFields, VariableLiterals } from "./variableLiterals";
@@ -232,9 +232,7 @@ export class StoryAssembler {
     delete program.diagnostics;
     delete program.sparkle;
     delete program.chunks;
-    delete program.defineBindings;
-    delete program.authoredDefaultSynth;
-    delete program.defaultSynthOverrides;
+    clearStoryBindings(program);
   }
 
   protected createFileHandler(
