@@ -1,6 +1,6 @@
 # Official Luau analysis backend
 
-This backend runs the official Luau checker and type-function VM in a WASM worker. It accepts two kinds of input: `.luau` source documents, checked as upstream checks a module, and compiler units, the parts of a Sparkdown document that `SparkdownAnalysis` sends as syntax trees. The web editor and the VS Code extension check types with it after each compile; see [Hosts](#hosts). A `SparkdownCompiler` used on its own still checks with the TypeScript port described in `docs/compiler/TYPECHECK.md`.
+This backend runs the official Luau checker and type-function VM in a WASM worker. It accepts two kinds of input: `.luau` source documents, checked as upstream checks a module, and compiler units, the parts of a Sparkdown document that `SparkdownAnalysis` sends as syntax trees. The web editor and the VS Code extension check types with it after each compile; see [Hosts](#hosts). A `SparkdownCompiler` used on its own checks no types and says so in its result (`types: "unchecked"`). What is checked, and when, is described in `docs/compiler/TYPECHECK.md`.
 
 ## Build and provenance
 
