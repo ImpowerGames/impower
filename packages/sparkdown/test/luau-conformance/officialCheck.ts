@@ -152,6 +152,7 @@ export class OfficialSession {
   private readonly native: OfficialFixture;
   private readonly handles = new WeakMap<CheckedType, number>();
   private hiddenTypes = false;
+  private mainIsRegistered = false;
 
   constructor(options: OfficialSessionOptions = {}) {
     open?.dispose();
@@ -198,6 +199,15 @@ export class OfficialSession {
     }
   }
 
+  registerMainModule(): void {
+    if (!this.mainIsRegistered) this.source(MAIN_MODULE, "");
+  }
+
+  clearModules(): void {
+    this.mainIsRegistered = false;
+    this.call("clear");
+  }
+
   setup(name: string): void {
     this.call("setup", name);
   }
@@ -215,6 +225,7 @@ export class OfficialSession {
   }
 
   source(module: string, text: string, type = ""): void {
+    if (module === MAIN_MODULE) this.mainIsRegistered = true;
     this.call("source", module, text, type);
   }
 
@@ -446,7 +457,7 @@ function runCheck(
   options: CheckLuauOptions,
   { entry, sources, types }: ReturnType<typeof modulesOf>,
 ): OfficialCheckResult {
-  if (options.clearModules) session.call("clear");
+  if (options.clearModules) session.clearModules();
   if (options.hiddenTypes) session.registerHiddenTypes();
   for (const setup of options.setup ?? []) session.setup(setup);
   const setupSyntaxDiagnostics: LuauDiagnostic[] = [];
@@ -462,6 +473,7 @@ function runCheck(
       );
   });
   session.call("retainGraphs", String(options.retainFullTypeGraphs !== false));
+  session.registerMainModule();
   for (const [name, text] of sources)
     session.source(name, text, types.get(name));
   session.source(entry, source, types.get(entry));

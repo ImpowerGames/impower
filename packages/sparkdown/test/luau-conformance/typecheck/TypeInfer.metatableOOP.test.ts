@@ -90,7 +90,11 @@ portUpstreamFile("TypeInfer.metatableOOP.test.cpp", [
 
         local a, b = T:foo()
     `,
-    expect: [{ errors: 0 }, { type: "a", sameAs: { builtin: "number" } }, { type: "b", sameAs: { builtin: "string" } }],
+    expect: [
+      { errors: 0 },
+      { type: "a", kind: "PrimitiveType", sameAs: { builtin: "number" } },
+      { type: "b", kind: "PrimitiveType", sameAs: { builtin: "string" } },
+    ],
   },
   {
     name: "quantify_methods_defined_using_dot_syntax_and_explicit_self_parameter",

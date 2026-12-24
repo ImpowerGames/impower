@@ -37,6 +37,8 @@ export interface KnownCorpusFailure {
 
 const INTEGER_DIVERGENCE = "docs/runtime/DIVERGENCES.md#luaus-native-64-bit-integers-are-unsupported";
 const INTEGER_REASON = "Luau accepts the literals; Sparkdown deliberately rejects native 64-bit integers";
+const CLASS_DIVERGENCE = "docs/runtime/DIVERGENCES.md#no-class-declarations";
+const CLASS_REASON = "`class` opens no declaration, so the `:` before the table type of a `public` field is left unread";
 const LOOP_HEADER_REASON = "a function value in a `for … in` header closes the loop at the function's `end`, since the loop's rule ends after any `end`";
 const STRAY_BRACKET_REASON = "a story block's condition with a stray bracket in an open parenthesis compiles with no error";
 const LOST_LOOP_REASON =
@@ -65,6 +67,10 @@ export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
     issue: 1641,
     reason: "an assignment whose target before a comma calls a method begins at its last target",
   },
+  { input: "typecheck/TypeInfer.classes.test.cpp/read_nested_field_of_uninitialized", check: "incomplete", divergence: CLASS_DIVERGENCE, reason: CLASS_REASON },
+  { input: "typecheck/TypeInfer.classes.test.cpp/typeof_indexing_ice_in_class_prop_typeof", check: "incomplete", divergence: CLASS_DIVERGENCE, reason: CLASS_REASON },
+  { input: "typecheck/TypeInfer.classes.test.cpp/variadic_constructor", check: "incomplete", divergence: CLASS_DIVERGENCE, reason: CLASS_REASON },
+  { input: "typecheck/TypeInfer.classes.test.cpp/variadic_constructor_with_leading_positional_arguments", check: "incomplete", divergence: CLASS_DIVERGENCE, reason: CLASS_REASON },
   { input: "file/integers.luau", check: "syntax", divergence: INTEGER_DIVERGENCE, reason: INTEGER_REASON },
   { input: "file/integers_regspill.luau", check: "syntax", divergence: INTEGER_DIVERGENCE, reason: INTEGER_REASON },
   {

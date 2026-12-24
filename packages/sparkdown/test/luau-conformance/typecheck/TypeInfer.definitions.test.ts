@@ -73,7 +73,7 @@ portUpstreamFile("TypeInfer.definitions.test.cpp", [
         load: `
         declare foo
     `,
-        expect: [{ loaded: false, parseErrors: 1 }, { global: "foo", absent: true }],
+        expect: [{ loaded: false, parseErrors: 2 }, { global: "foo", absent: true }],
       },
       {
         load: `
@@ -474,7 +474,7 @@ local s : Cls = GetCls()
       { errors: 1 },
       { error: 0, code: "CannotInferBinaryOperation" },
       { error: 0, code: "CannotInferBinaryOperation", fields: { suggestedToAnnotate: "item" } },
-      { error: 0, code: "CannotInferBinaryOperation", fields: { op: "CompareLe" } },
+      { error: 0, code: "CannotInferBinaryOperation", fields: { op: "<=" } },
     ],
   },
   {
