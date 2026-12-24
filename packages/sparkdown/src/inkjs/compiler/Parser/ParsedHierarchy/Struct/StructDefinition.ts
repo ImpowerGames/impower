@@ -81,14 +81,7 @@ export class StructDefinition extends ParsedObject {
     const seen = new Set<string>();
     for (const prop of propertyDefinitions) {
       const name = prop.identifier?.name;
-      if (name === undefined) {
-        continue;
-      }
-      if (seen.has(name)) {
-        this.Error(
-          `Duplicate identifier \`${name}\``,
-          prop.identifier!.debugMetadata,
-        );
+      if (name === undefined || seen.has(name)) {
         continue;
       }
       seen.add(name);

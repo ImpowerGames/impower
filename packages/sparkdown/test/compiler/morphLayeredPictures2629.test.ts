@@ -56,25 +56,25 @@ const BLINK = `define morph.blink {
 
 const DEFINES = `define layeredimage.kit {
   assets = {
-    ["base"] = kit_base,
-    ["mouth.closed default"] = kit_closed,
-    ["mouth.open"] = kit_open,
-    ["lids.on"] = kit_lids,
+    ["base"] = image.kit_base,
+    ["mouth.closed default"] = image.kit_closed,
+    ["mouth.open"] = image.kit_open,
+    ["lids.on"] = image.kit_lids,
   }
 }
 
 define filteredimage.mia_open {
-  image = mia,
+  image = image.mia,
   attributes = { "mouth.open" }
 }
 
 define filteredimage.ava_open {
-  image = ava,
+  image = image.ava,
   attributes = { "mouth.open" }
 }
 
 define filteredimage.kit_talking {
-  image = kit,
+  image = layeredimage.kit,
   attributes = { "mouth.open" }
 }
 `;
@@ -141,7 +141,7 @@ describe("a morph mints references for pictures made of image files (#2629)", ()
 
   test("a morph clause that names the speech morph of a picture with no layer shown at rest is accepted", () => {
     const talk = `define morph.chatter {\n  blend = "cut"\n  keyframes {\n    (from) {\n      lids {\n        state = "off"\n      }\n    }\n    (to) {\n      lids {\n        state = "on"\n      }\n    }\n  }\n  timing {\n    trigger = "speech"\n  }\n}\n`;
-    const overlay = `define layeredimage.jaw {\n  assets = {\n    ["lids.on"] = kit_lids,\n  }\n}\n`;
+    const overlay = `define layeredimage.jaw {\n  assets = {\n    ["lids.on"] = image.kit_lids,\n  }\n}\n`;
     const messages = messagesOf(`define character.ava {\n  name = "AVA"\n}\n\n${talk}\n${overlay}\nscene start\n  AVA:\n    [[jaw morph chatter]]\n    Hello.\nend\n`);
     expect(messages.filter((message) => message.includes("chatter"))).toEqual([]);
   });
@@ -150,7 +150,7 @@ describe("a morph mints references for pictures made of image files (#2629)", ()
     const face = { uri: "file:///proj/face.svg", type: "image", name: "face", ext: "svg", data: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 30"><rect data-name="mouth.closed default" width="40" height="30"/><circle data-name="mouth.open" cx="20" cy="15" r="10"/></svg>' };
     const smile = `define morph.smile {\n  blend = "cut"\n  keyframes {\n    (from) {\n      mouth {\n        state = "closed"\n      }\n    }\n    (to) {\n      mouth {\n        state = "open"\n      }\n    }\n  }\n}\n`;
     const chatter = `define morph.chatter {\n  blend = "cut"\n  keyframes {\n    (from) {\n      lids {\n        state = "off"\n      }\n    }\n    (to) {\n      lids {\n        state = "on"\n      }\n    }\n  }\n  timing {\n    trigger = "speech"\n  }\n}\n`;
-    const define = `define layeredimage.jaw {\n  assets = {\n    ["base"] = face,\n    ["lids.on"] = kit_lids,\n  }\n}\n`;
+    const define = `define layeredimage.jaw {\n  assets = {\n    ["base"] = image.face,\n    ["lids.on"] = image.kit_lids,\n  }\n}\n`;
     const compiler = new SparkdownCompiler();
     const text = `define character.ava {\n  name = "AVA"\n}\n\n${smile}\n${chatter}\n${define}\nscene start\n  AVA:\n    [[jaw morph chatter]]\n    Hello.\nend\n`;
     compiler.configure({
@@ -166,7 +166,7 @@ describe("a morph mints references for pictures made of image files (#2629)", ()
     const face = { uri: "file:///proj/face.svg", type: "image", name: "face", ext: "svg", data: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 30"><rect data-name="mouth.closed default" width="40" height="30"/><circle data-name="mouth.open" cx="20" cy="15" r="10"/></svg>' };
     const cut = (name: string, group: string, from: string, to: string) =>
       `define morph.${name} {\n  blend = "cut"\n  keyframes {\n    (from) {\n      ${group} {\n        state = "${from}"\n      }\n    }\n    (to) {\n      ${group} {\n        state = "${to}"\n      }\n    }\n  }\n}\n`;
-    const define = `define layeredimage.pip {\n  assets = {\n    ["base"] = face,\n    ["eyes.open default"] = kit_open,\n    ["eyes.closed"] = kit_closed,\n    ["look.left default"] = kit_lids,\n  }\n}\n`;
+    const define = `define layeredimage.pip {\n  assets = {\n    ["base"] = image.face,\n    ["eyes.open default"] = image.kit_open,\n    ["eyes.closed"] = image.kit_closed,\n    ["look.left default"] = image.kit_lids,\n  }\n}\n`;
     const text = `${cut("shut", "eyes", "open", "closed")}\n${cut("smile", "mouth", "closed", "open")}\n${define}\nscene start\n  [[pip:look.left]]\nend\n`;
     const compiler = new SparkdownCompiler();
     compiler.configure({

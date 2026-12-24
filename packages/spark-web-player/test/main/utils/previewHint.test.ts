@@ -359,7 +359,7 @@ end
 
   it("asks for the filtered variant the engine resolves, query string and all", () => {
     const story = `define filteredimage.dim {
-  image = hall
+  image = image.hall
   attributes = { "glow" }
 }
 

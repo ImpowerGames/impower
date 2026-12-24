@@ -13,7 +13,6 @@ import { isExplicitRuleName, isLuauName, nodeNameSet } from "../../../syntax/rul
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
 import type { Reference } from "../ReferenceAnnotator";
-import { BARE_ASSET_TYPES } from "./defineReferences";
 
 type ReadText = (from: number, to: number) => string;
 type RefRange = Range<SparkdownAnnotation<Reference>>;
@@ -114,10 +113,6 @@ function accessPartsOf(path: SyntaxNode): SyntaxNode[] | null {
     parts.push(part);
   }
   return parts.length >= 1 && parts.length <= 2 ? parts : null;
-}
-
-function isBareDefineValue(path: SyntaxNode | null | undefined): boolean {
-  return path?.name === "LuauAccessPath" && accessPartsOf(path)?.length === 1 && isDefineValueNode(path);
 }
 
 function defineValueKind(path: SyntaxNode | null | undefined, read: ReadText): string | null {
@@ -280,15 +275,12 @@ function collectVariableNameReferences(nodeRef: SparkdownSyntaxNodeRef, read: Re
       }).range(nodeRef.from, nodeRef.to),
     ];
   }
-  const bare = isBareDefineValue(nodeRef.node.parent?.parent?.parent?.parent?.parent);
-  const asset = bare ? { types: BARE_ASSET_TYPES, name } : undefined;
   const references: RefRange[] = [
     SparkdownAnnotation.mark<Reference>({
       symbolIds: ["." + name, name],
       kind: "read",
       linkable: true,
       firstMatchOnly: true,
-      ...(asset ? { asset } : {}),
     }).range(nodeRef.from, nodeRef.to),
   ];
   pushAccessPathSegments(references, nodeRef.node, name, read);
@@ -315,7 +307,7 @@ function collectDefineValueReference(nodeRef: SparkdownSyntaxNodeRef, read: Read
   if (!kind) return undefined;
   const name = read(nodeRef.from, nodeRef.to);
   const reference: Reference = DEFINE_ASSET_TYPES.includes(kind)
-    ? { symbolIds: [`${kind}.${name}`], kind: "read", asset: { types: [kind], name, typed: true } }
+    ? { symbolIds: [`${kind}.${name}`], kind: "read", asset: { types: [kind], name } }
     : { member: { kind, name } };
   return [SparkdownAnnotation.mark<Reference>(reference).range(nodeRef.from, nodeRef.to)];
 }

@@ -1,6 +1,5 @@
 import { assetCollisionReport } from "../diagnostics/compilerDiagnostics";
 import type { Reference } from "../documents/annotators/ReferenceAnnotator";
-import { BARE_ASSET_TYPES } from "../documents/annotators/references/defineReferences";
 import {
   formatList,
   missingAssetData,
@@ -14,11 +13,8 @@ import {
   transitionWithoutUsingMessage,
 } from "../syntax/directives";
 import { typedImageTypes } from "../syntax/imageResolution";
-import {
-  DiagnosticSeverity,
-  UNRESOLVED_VARIABLE_CODE,
-  type AssetCollision,
-} from "../types/diagnosticTypes";
+import { ASSET_TYPES } from "../syntax/styleConstants";
+import { DiagnosticSeverity, type AssetCollision } from "../types/diagnosticTypes";
 import type { SparkSelector } from "../types/programTypes";
 import type {
   AnnotationItem,
@@ -356,6 +352,8 @@ function checkPropertyValue(
   }
 }
 
+const COLLIDING_TYPES: readonly string[] = ASSET_TYPES;
+
 function referencedAsset(reference: Reference): { types: readonly string[]; name: string } | undefined {
   if (reference.asset) return reference.asset;
   if (reference.usage || reference.amends || reference.kind !== "read") return undefined;
@@ -364,7 +362,7 @@ function referencedAsset(reference: Reference): { types: readonly string[]; name
   for (const id of reference.symbolIds ?? []) {
     const dot = id.indexOf(".");
     const type = id.slice(0, Math.max(dot, 0));
-    if (!BARE_ASSET_TYPES.includes(type)) continue;
+    if (!COLLIDING_TYPES.includes(type)) continue;
     types.push(type);
     name = id.slice(dot + 1);
   }
@@ -434,13 +432,11 @@ const checkReference = (
     return outcomes;
   }
   if (reference.asset) {
-    const { types, name, typed } = reference.asset;
+    const { types, name } = reference.asset;
     const declared = types.some((type) =>
       typedImageTypes(type).some((table) => read.has(table, name)),
     );
-    if (declared && !typed) {
-      outcomes.push({ kind: "suppress", from, to, code: UNRESOLVED_VARIABLE_CODE });
-    } else if (!declared && typed && !isNoPicture(types[0]!, name)) {
+    if (!declared && !isNoPicture(types[0]!, name)) {
       report(
         REFERENCE_CODES.unresolvedName,
         DiagnosticSeverity.Warning,
@@ -480,7 +476,6 @@ export const REFERENCE_VALIDATOR: StatementValidator<
 > = {
   name: "references",
   items: { annotations: "references" },
-  suppresses: [UNRESOLVED_VARIABLE_CODE],
   offsetFromRoot: offsetFromAssetRoot,
   check: checkReference,
 };
