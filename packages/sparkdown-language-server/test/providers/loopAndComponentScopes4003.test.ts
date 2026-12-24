@@ -125,6 +125,12 @@ describe("a for loop's variables are offered in its body (I-3996)", () => {
     const editedFrom = text.slice(0, at) + text.slice(at + typed.length);
     expect(labelsAt(source, { editedFrom })).toContain("item");
   });
+
+  test.each(["value", "table"])("typing the comma before a line break offers the variable %s on the next line", (name) => {
+    const source = `function f(rows)\n  for item,\n    ${name}\n    in rows do\n    local a = @1\n  end\nend\n`;
+    const editedFrom = source.replace("@1", "").replace("item,", "item");
+    expect(complete(source, { editedFrom }).detail(name)).toBe("var");
+  });
 });
 
 describe("a component's parameters are offered in the component only (I-3998)", () => {

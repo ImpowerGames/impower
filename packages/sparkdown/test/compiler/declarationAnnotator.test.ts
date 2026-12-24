@@ -152,9 +152,9 @@ external message(text) --[[ note ]] more
     expect(decls.filter((d) => d.type === "loop").map((d) => d.text)).toEqual(["i", "table"]);
   });
 
-  test("the names after an unseparated one in a header are not declared", () => {
+  test("every name in a header is declared, separated by a comma or not", () => {
     const decls = collectDeclarations("function f(t)\n  for each item in t do\n  end\nend\n");
-    expect(decls.filter((d) => d.type === "loop").map((d) => d.text)).toEqual(["each"]);
+    expect(decls.filter((d) => d.type === "loop").map((d) => d.text)).toEqual(["each", "item"]);
   });
 
   test("a while condition declares no loop variable", () => {
