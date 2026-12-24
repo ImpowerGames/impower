@@ -18,6 +18,8 @@ const answered = async () => {
   }
 };
 
+const updateOf = (element: Element) => UpdateElementMessage.type.request({ element: element.id, breakpoints: {} });
+
 function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
   const now = {
     epoch: 1,
@@ -27,6 +29,7 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
     names: new Map<Element, string[]>(),
     keptHidden: new Set<Element>(),
     awaiting: new Set<Element>(),
+    watched: new Set<string>(),
   };
   const log: string[] = [];
   const waiting: { request: RequestMessage<string, any>; answer: (result: unknown) => void }[] = [];
@@ -49,6 +52,7 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
       ),
       params?.element ?? "",
       params?.attributes ? JSON.stringify(params.attributes) : "",
+      params?.changes ? JSON.stringify(params.changes) : "",
       params?.settle ? "settle" : "",
       params?.retired ? "retired" : "",
     ]
@@ -70,7 +74,7 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
   );
   const composer: BeatComposer = new BeatComposer(
     store,
-    { lineWatched: () => new Set(), showingWatched: () => new Set() },
+    { lineWatched: () => new Set(), showingWatched: () => now.watched },
     { registerStyleBends: () => false, styleImageElements: () => [] },
     { afterBeat: () => [], now: () => [] },
     {
@@ -82,7 +86,7 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
       breakpoints: () => ({}),
       beat: () => motions.beat,
       inside: (element, holders) => tree.inside(element, holders),
-      showingClaims: () => new Map(),
+      showingClaims: () => new Map([...now.watched].filter((name) => timeline.exiting(name)).map((name) => [name, 1])),
       settlingElements: (beat) => timeline.settlingElements(beat),
       markDisplayTargets: () => {},
       startMotions: (beat) => motions.startMotions(beat),
@@ -153,8 +157,8 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
   tree.root = root;
   timeline.noteRoot(root, { layout: "main" });
   const add = (id: string, parent: Element = root) => tree.create(parent, id, "div", id);
-  const answer = async (method: string, result: unknown = []) => {
-    const due = waiting.filter(({ request }) => request.method === method);
+  const answer = async (method: string, result: unknown = [], about = "") => {
+    const due = waiting.filter(({ request }) => request.method === method && JSON.stringify(request.params).includes(about));
     for (const one of due) {
       waiting.splice(waiting.indexOf(one), 1);
       const effects = (one.request.params?.effects ?? []) as { element: string }[];
@@ -197,8 +201,10 @@ describe("what a line removes, moves and adds", () => {
     await t.answer("ui/layout");
     expect(line.typesAt()).toBeUndefined();
     t.now.time = 2000;
-    await t.answer("ui/presence");
+    await t.answer("ui/presence", [], '"new"');
     expect(line.typesAt()).toBeGreaterThanOrEqual(2000);
+    expect(t.said()).toEqual([]);
+    await t.answer("ui/presence", [], '"old"');
     expect(t.said()).toEqual(["[destroy old retired]"]);
   });
 
@@ -346,6 +352,41 @@ describe("an element that is removed", () => {
     expect(t.said()).toEqual(["[destroy menu retired]"]);
   });
 
+  test("what was waiting to be sent goes first, and the removal goes in a batch of its own", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const [menu, box] = [t.add("menu"), t.add("box")];
+    t.timeline.retireElement(menu, "menu", "pin");
+    await answered();
+    t.said();
+    t.composer.enqueue(updateOf(box));
+    t.timeline.retireNow([...t.timeline.retiring][0]!);
+    expect(t.said()).toEqual(["[update box]", "[destroy menu retired]", "release pin"]);
+  });
+
+  test("a picture's exit that ends sends what was waiting, then that its element is no longer shown", () => {
+    const t = timelineOf();
+    const box = t.add("box");
+    t.now.watched.add("box");
+    const exit = t.timeline.beginExit([box]);
+    t.composer.enqueue(updateOf(box));
+    t.timeline.endExit(exit);
+    expect(t.said()).toEqual(['[update box, showing {"box":1}]', '[showing {"box":-1} retired]']);
+  });
+
+  test("a picture's exit that ends after the page was drawn anew sends nothing by itself", async () => {
+    const t = timelineOf();
+    const box = t.add("box");
+    const exit = t.timeline.beginExit([box]);
+    t.composer.enqueue(updateOf(box));
+    t.now.epoch += 1;
+    t.timeline.endExit(exit);
+    expect(t.said()).toEqual([]);
+    expect(t.timeline.exiting("box")).toBe(false);
+    await answered();
+    expect(t.said()).toEqual(["[update box]"]);
+  });
+
   test("a picture's exit holds its element until the page reports the end", () => {
     const t = timelineOf();
     const portrait = t.add("portrait");
@@ -363,7 +404,7 @@ describe("an element that is removed", () => {
   });
 });
 
-describe("an exit that the next line cuts short", () => {
+describe("what still leaves or arrives when a line is cut short or followed by another", () => {
   test("shown whole, everything still leaving or arriving ends at once, and only once", async () => {
     const t = timelineOf();
     t.timeline.setMotion(true);
@@ -428,7 +469,7 @@ describe("an exit that the next line cuts short", () => {
       "[presence hide:old:lifts:removed]",
       '[[update new {"data-presence":"initial"}], presence show:new]',
     ]);
-    expect(first.typesAt()).not.toBeUndefined();
+    expect(first.typesAt()).toBe(1000);
     expect(next.typesAt()).toBeUndefined();
     expect(t.timeline.retiring.size).toBe(1);
     await t.answer("ui/presence");
@@ -483,7 +524,7 @@ describe("a checkpoint taken and restored while something leaves", () => {
     t.timeline.forget();
     t.timeline.dropRetired();
     await answered();
-    expect(t.said().filter((message) => /aside|panel/.test(message))).toEqual(["release panel pin", "[destroy panel]"]);
+    expect(t.said()).toEqual(["[destroy old retired]", "release pin", "hide box false", "release panel pin", "[destroy panel]"]);
     expect([t.timeline.retiring.size, t.timeline.exiting("box")]).toEqual([0, false]);
     expect([t.timeline.losesContent(t.box), t.timeline.losesContent(t.aside)]).toEqual([false, false]);
     expect(t.timeline.retiringNames()).toEqual([]);
