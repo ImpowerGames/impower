@@ -26,6 +26,7 @@ export const NOT_SYNTAX: RegExp[] = [
   /^A function can't be diverted to: /,
   /^This statement cannot be compiled: /,
   /^The compile stopped /,
+  /^This (?:starting value|statement|line) raised an error when it ran: /,
   /takes no value before its first `\|`/,
 ];
 

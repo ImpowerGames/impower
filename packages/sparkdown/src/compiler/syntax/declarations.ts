@@ -4,7 +4,7 @@ import { ancestorMatching, findChildByName } from "./cstTraversal";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { endsItsLine, propertyAssignment, propertyKeyNode } from "./defineSyntax";
 import { isExplicitRuleName, nodeNameSet, REASSIGNMENT_NAMES } from "./ruleNames";
-import { soleVariableName } from "./luauTreeHelpers";
+import { endsLine, soleVariableName } from "./luauTreeHelpers";
 
 export const TOP_LEVEL_STATEMENT_MESSAGE =
   "statement must be inside a scene or branch; the top level holds declarations only";
@@ -295,7 +295,7 @@ const listOf = (property: LinkedNode): ValueList<LinkedNode> => {
   const entries: LinkedNode[][] = [];
   let entry: LinkedNode[] = [];
   for (let child = container?.firstChild ?? null; child; child = child.nextSibling) {
-    if (child.name.endsWith("Separator") || (block && child.name === "Newline")) {
+    if (child.name.endsWith("Separator") || (block && endsLine(child))) {
       entries.push(entry);
       entry = [];
     } else if (!isWhitespaceOrComment(child) && child.name !== "Newline") {

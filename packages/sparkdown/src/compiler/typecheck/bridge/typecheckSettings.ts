@@ -3,6 +3,7 @@ import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/typ
 import { amendRejection } from "../../syntax/amendHeaders";
 import { amendModeOf } from "../../syntax/amendSyntax";
 import { TYPECHECK_MODE_NAMES } from "../../types/typecheckModes";
+import { startsFrontMatterField } from "../../syntax/frontMatterSyntax";
 import { defineMemberContent, defineKindNode, propertyAssignment } from "../../syntax/defineSyntax";
 
 export interface TypecheckSetting {
@@ -48,6 +49,8 @@ export function frontMatterTypecheckSetting(tree: Tree, read: Read): TypecheckSe
 
 export function frontMatterSetting(frontMatter: SyntaxNodeLike, read: Read): TypecheckSetting | undefined {
   for (const field of descendants(frontMatter, "FrontMatterField")) {
+    const begin = descendant(field, "FrontMatterField_begin");
+    if (!begin || !startsFrontMatterField(read(begin.from, begin.to))) continue;
     const keyword = descendant(field, "FrontMatterFieldKeyword");
     if (!keyword || read(keyword.from, keyword.to).trim().toLowerCase() !== "typecheck") continue;
     const value = descendant(field, "FrontMatterString");

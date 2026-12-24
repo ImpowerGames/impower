@@ -1,3 +1,4 @@
+import { setStructField } from "../../program/StructDefinition";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { DiagnosticDocument } from "../types/documentTypes";
 import { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
@@ -253,12 +254,12 @@ function collect(document: DiagnosticDocument, entries: Entry[], prefix: string,
       if (shadowed.startsWith(`${path}.`)) delete into[shadowed];
     }
     if (entry.value.kind === "table" || entry.value.kind === "list") {
-      into[path] = { kind: entry.value.kind, range };
+      setStructField(into, path, { kind: entry.value.kind, range });
       collect(document, entry.value.entries, path, into);
     } else if (entry.value.kind === "literal") {
-      into[path] = { kind: "literal", range, value: entry.value.value };
+      setStructField(into, path, { kind: "literal", range, value: entry.value.value });
     } else {
-      into[path] = { kind: "expression", range };
+      setStructField(into, path, { kind: "expression", range });
     }
   }
 }

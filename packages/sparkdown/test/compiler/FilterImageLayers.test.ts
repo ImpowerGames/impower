@@ -40,13 +40,13 @@ const source = (
 ) => `define layeredimage.portrait {
   assets = {
 ${Object.entries(layers)
-  .map(([key, asset]) => `    ["${key}"] = ${asset},`)
+  .map(([key, asset]) => `    ["${key}"] = image.${asset},`)
   .join("\n")}
   }
 }
 
 define filteredimage.p {
-  image = portrait,
+  image = layeredimage.portrait,
   attributes = { ${excludes.map((e) => `"${e}.off"`).join(", ")} }
 }
 `;
@@ -101,13 +101,13 @@ describe("filterImage over a layeredimage root", () => {
     const program = compile(
       `define layeredimage.portrait {
   assets = {
-    ["hat.on"] = portrait__hat,
-    ["body"] = portrait__body,
+    ["hat.on"] = image.portrait__hat,
+    ["body"] = image.portrait__body,
   }
 }
 
 define filteredimage.p {
-  image = portrait
+  image = layeredimage.portrait
 }
 `,
       ["portrait__hat", "portrait__body"],
@@ -164,7 +164,7 @@ define filteredimage.p {
 }
 
 define filteredimage.p {
-  image = portrait
+  image = layeredimage.portrait
 }
 `,
       [],

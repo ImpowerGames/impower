@@ -8,6 +8,7 @@ export interface LuauSyntaxError {
   location: Location;
   message: string;
   sparkdown?: true;
+  missingDo?: { loop: number; from: number; to: number };
   pastChunkEnd?: Location;
   malformed?: MalformedConstruct;
   unread?: true;

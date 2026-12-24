@@ -6,7 +6,6 @@ import { findChildByName, firstDescendant } from "../../../syntax/cstTraversal";
 import { assignmentValues, listValue, propertyNameNode } from "../../../syntax/declarations";
 import {
   configDefineKind,
-  DEFINE_ASSET_TYPES,
   defineHeader,
   defineKindNode,
   defineWrittenKindNode,
@@ -27,15 +26,6 @@ import type { Reference } from "../ReferenceAnnotator";
 
 type ReadText = (from: number, to: number) => string;
 type RefRange = Range<SparkdownAnnotation<Reference>>;
-
-export const BARE_ASSET_TYPES = [
-  ...DEFINE_ASSET_TYPES,
-  "audio",
-  "layeredaudio",
-  "synth",
-  "video",
-  "font",
-];
 
 export const STRUCTURAL_TYPE_BY_NODE: Partial<Record<SparkdownNodeName, string>> = {
   LuauLayout: "layout",

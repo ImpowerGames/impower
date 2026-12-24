@@ -4,7 +4,7 @@ import { cutIslands } from "../../syntax/storyBlocks";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { checkingUnits, documentPosition, type LuauUnit } from "./LuauDocumentChecker";
 import { LuauDocumentCache } from "./luauDocumentCache";
-import { luauPositionOffset } from "./readLuauAst";
+import { luauOffsetPosition, luauPositionOffset, type LuauSyntaxError } from "./readLuauAst";
 import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "./LuauUnitNodes";
 import { syntaxErrorEnd } from "./syntaxErrorRange";
 import { inDocumentLines, reportsAt } from "./unitDiagnostics";
@@ -38,6 +38,10 @@ export function luauSyntaxDiagnostics(
   const lineStartsOf = () => docCache.lineIndex(text).starts;
   const offsetOf = (position: { line: number; character: number }) =>
     luauPositionOffset({ line: position.line, column: position.character }, text, docCache);
+  const placeOf = (offset: number) => {
+    const { line, column } = luauOffsetPosition(offset, text, docCache);
+    return { line, character: column };
+  };
   const isSparkdownSyntax = (position: { line: number; character: number }) => {
     const offset = offsetOf(position) - 1;
     for (let node: SyntaxNode | null = tree.resolveInner(Math.max(offset, 0), 1); node; node = node.parent) {
@@ -70,21 +74,26 @@ export function luauSyntaxDiagnostics(
     const atLineEnd = offset >= text.length || text[offset] === "\n" || text[offset] === "\r";
     return atLineEnd && !!storyStoreOf(tree.resolveInner(offset, -1), read);
   };
+  const writtenAt = (unit: LuauUnit, { missingDo, location }: LuauSyntaxError) =>
+    missingDo
+      ? { start: placeOf(missingDo.from), written: placeOf(missingDo.to) }
+      : { start: documentPosition(unit, location.begin), written: documentPosition(unit, location.end) };
   const reported = new Set<string>();
   const report = (unit: LuauUnit, pureLuau: boolean) => {
     for (const syntaxError of inReportOrder(unit)) {
       if (syntaxError.sparkdown) continue;
       const message = syntaxError.message;
-      const start = documentPosition(unit, syntaxError.location.begin);
-      const end = syntaxErrorEnd(start, documentPosition(unit, syntaxError.location.end), message, () => lineStartsOf().length);
-      if (isSparkdownSyntax(end)) continue;
+      const { missingDo } = syntaxError;
+      const { start, written } = writtenAt(unit, syntaxError);
+      const end = syntaxErrorEnd(start, written, message, () => lineStartsOf().length);
+      if (missingDo ? !pureLuau && inStoryStore(placeOf(missingDo.loop)) : isSparkdownSyntax(end)) continue;
       const inPureLuau = pureLuau || inFunction(start) || (inCutIsland(start) && !inStoryStore(start));
       const stoppedAt = syntaxError.pastChunkEnd;
       if (stoppedAt && (pureLuau || topLevelAt(start) === topLevelAt(documentPosition(unit, stoppedAt.begin)))) continue;
       if (!inPureLuau) {
-        if (inStoryStore(start)) continue;
+        if (!missingDo && inStoryStore(start)) continue;
         if (!syntaxError.malformed && MISSING_BLOCK_CLOSER.test(message)) continue;
-        const owned = syntaxError.malformed || syntaxError.unread || syntaxError.ofString || inBacktickString(start);
+        const owned = missingDo || syntaxError.malformed || syntaxError.unread || syntaxError.ofString || inBacktickString(start);
         if (!owned && !isCheckedLuauAt(tree.topNode, offsetOf(start), read)) continue;
       }
       const key = `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;

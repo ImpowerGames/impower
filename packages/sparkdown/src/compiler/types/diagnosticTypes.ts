@@ -35,7 +35,6 @@ export const PLACEMENT_CODES: ReadonlySet<string> = new Set([TOP_LEVEL_STATEMENT
 export const START_SCENE_CODES: ReadonlySet<string> = new Set([NO_START_SCENE_CODE, START_SCENE_PARAMETERS_CODE]);
 
 export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([
-  UNRESOLVED_VARIABLE_CODE,
   KEYFRAMES_MIXED_CODE,
   IGNORED_LIST_FIELD_CODE,
 ]);
@@ -93,6 +92,7 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "style-images",
   "morph-channel",
   "references",
+  "amend-targets",
   "define-kinds",
   "definition-properties",
   "picture-defines",
@@ -106,7 +106,9 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "morphs",
   "write-targets",
   "showing-names",
+  "storyTags",
   "style-image-values",
+  "typewriter-effects",
   "at-rule-lists",
   "clear-targets",
   "open-paths",
@@ -122,6 +124,7 @@ const PROJECT_ORIGINS_FROM_TYPES = [
   "synth-fields",
   "unsupported-construct",
   "declaration-warnings",
+  "declaration-errors",
   "compile-throw",
 ] as const;
 
@@ -316,4 +319,5 @@ export interface DeferredStoryDiagnostic {
     readonly endLine: number;
     readonly matchMessage?: string;
   };
+  readonly suppressIfErrorMeets?: boolean;
 }

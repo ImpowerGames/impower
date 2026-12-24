@@ -657,6 +657,18 @@ describe("a definition inside a function is checked too (I-411)", () => {
     expect(problems(source)).toEqual([mismatch(`${at}:28-${at}:31`, "number", "string")]);
   });
 
+  test.each([
+    ["for", "for i = 1, 3"],
+    ["while", "while power > 1"],
+  ])("a `%s` loop that lacks its `do` leaves the checks of the definitions in it and after it", (loop, header) => {
+    const source = inside("power: number", header, '  define foe { hp: number = "x" }', "end", 'define coin { worth: number = "y" }');
+    expect(problems(source).filter((problem) => !problem.includes("is never used"))).toEqual([
+      `2:4-2:10 Expected 'do' when parsing ${loop} loop, got 'define'`,
+      mismatch("2:30-2:33", "number", "string"),
+      mismatch("4:32-4:35", "number", "string"),
+    ]);
+  });
+
   test("the function runs as it does without the types", () => {
     const source = (a: string, b: string) =>
       `define foe {\n  hp = 1\n  name = ""\n}\n${inside("power: number", "local bonus = 2", "define foe.big {", `  hp${a} = power + bonus`, `  name${b} = "Ogre"`, "}")}`;
@@ -724,6 +736,14 @@ describe("a bracket that a type leaves open (I-411)", () => {
     ["in the table of a `typeof`", 'mood: { of: typeof({ x = 1 }) } = { of = { x = "x" } }', mismatch("1:49-1:52", "number", "string")],
   ])("an `=` %s does not end the type", (_, line, expected) => {
     expect(problems(define(line, 'ok: number = "x"'))).toEqual([expected, mismatch("2:15-2:18", "number", "string")]);
+  });
+
+  test.each([
+    ["a definition", 'define hero { items: { x: number = { x = 1 } }\n', "0:33-0:34", "column 22"],
+    ["a block", 'define hero {\n  stats { items: { x: number = { x = 1 } }\n  ok: number = "x"\n}\n', "1:29-1:30", "column 18"],
+  ])("a type left open in %s on one line leaves the last `}` to it", (_, source, at, where) => {
+    const last = source.includes("ok:") ? [mismatch("2:15-2:18", "number", "string")] : [];
+    expect(problems(source + AFTER)).toEqual([unclosed(at, "}", "{", where), ...last, expect.stringContaining("Expected this to be 'string', but got 'number'")]);
   });
 
   test("a closed table type over several lines keeps its value", () => {

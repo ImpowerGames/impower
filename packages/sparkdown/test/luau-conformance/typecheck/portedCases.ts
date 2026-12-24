@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { KEYWORDS } from "../../../src/compiler/typecheck/bridge/luauReadTypes";
 import { Location, Position } from "../../../src/compiler/typecheck/luau/Location";
 import {
   checkLuau,
@@ -9,7 +10,11 @@ import {
   describeDiagnostic,
   FIXTURE_SETUPS,
   NotImplemented,
+  OFFICIAL_PATH_STEPS,
+  parseDefinitions,
   SOURCE_TYPES,
+  type CheckedType,
+  type CheckLuauOptions,
   type FixtureSetup,
   type LuauCheckResult,
   type LuauMode,
@@ -19,9 +24,23 @@ import {
   type LocationTuple,
   type SourceType,
 } from "../typecheckTestHarness";
-import { checkOfficialLuau } from "../officialCheck";
+import {
+  checkOfficialLuau,
+  loadOfficialDefinitions,
+  type OfficialCheckResult,
+  type OfficialSelector,
+  type OfficialType,
+  type OfficialTypeFacts,
+} from "../officialCheck";
+import { FixtureFailure } from "../officialFixture";
 
 export type Assertion =
+  | {
+      loaded: boolean;
+      parseErrors?: number | string[];
+      sourceModule?: { name?: string; humanReadableName?: string };
+    }
+  | { internalTypes: { atMost: number } }
   | { errors: number | "some" }
   | {
       error: number | { at: [line: number, column: number] };
@@ -36,6 +55,7 @@ export type Assertion =
       fieldOptions?: Record<string, LuauToStringOptions>;
       fieldLocations?: Record<string, { present?: boolean; line?: number }>;
       moduleMatchesCheck?: true;
+      mismatch?: { wanted: TypeSelector; given: TypeSelector };
     }
   | { anyError: string }
   | { noError: string }
@@ -86,7 +106,24 @@ export type Assertion =
         string,
         { location?: LocationTuple | null; typeLocation?: LocationTuple | null }
       >;
+      absent?: true;
+      documentation?: string | null;
+      bindingDocumentation?: string | null;
+      propertyDocumentation?: Record<string, string | null>;
+      definition?: {
+        module?: string;
+        location?: LocationTuple;
+        nameLocation?: LocationTuple;
+        varargLocation?: LocationTuple | null;
+      };
+      tableState?: TableState;
+      levelUnchanged?: true;
     });
+
+type TypeAssertion = Extract<Assertion, TypeSelector>;
+
+const TABLE_STATES = ["Sealed", "Unsealed", "Free", "Generic"] as const;
+export type TableState = (typeof TABLE_STATES)[number];
 
 export type Unparsed = { defect: number } | { divergence: string };
 
@@ -105,11 +142,28 @@ export interface PortedCheck {
   clearModules?: true;
   ignoreMissingAnnotations?: true;
   unparsed?: Unparsed;
+  unparsedModules?: Record<string, Unparsed>;
   malformed?: string;
   doesNotPassNewSolver?: true;
   notApplicable?: string;
+  internalError?: string;
+  load?: undefined;
   expect: Assertion[];
 }
+
+export interface PortedLoad {
+  load: string;
+  fixture?: string;
+  source?: undefined;
+  expect: Assertion[];
+}
+
+export type PortedStep = PortedCheck | PortedLoad;
+
+const isLoad = (step: PortedStep): step is PortedLoad =>
+  step.load !== undefined;
+
+const LOAD_KEYS = ["load", "fixture", "expect"];
 
 export type CaseSkip =
   | { newSolver: string }
@@ -128,11 +182,11 @@ export type PortedCase = {
   frontendFirst?: true;
   skip?: CaseSkip;
 } & (
-  | ({ checks?: undefined } & PortedCheck)
-  | { checks: PortedCheck[]; source?: undefined }
+  | ({ checks?: undefined } & PortedStep)
+  | { checks: PortedStep[]; source?: undefined; load?: undefined }
 );
 
-export function checksOf(c: PortedCase): PortedCheck[] {
+export function checksOf(c: PortedCase): PortedStep[] {
   if (c.checks) return c.checks;
   const {
     name: _name,
@@ -159,10 +213,13 @@ export const CHECKED_AREAS: readonly string[] = [
 ];
 
 export const OFFICIAL_AREAS: readonly string[] = [
+  "NonStrictTypeChecker.test.cpp",
+  "NonstrictMode.test.cpp",
   "TypeInfer.test.cpp",
   "TypeInfer.annotations.test.cpp",
   "TypeInfer.aliases.test.cpp",
   "TypeInfer.anyerror.test.cpp",
+  "TypeInfer.builtins.test.cpp",
   "TypeInfer.cfa.test.cpp",
   "TypeInfer.const.test.cpp",
   "TypeInfer.functions.test.cpp",
@@ -288,6 +345,14 @@ function keyList<T>(keys: Record<KeysOf<T>, true>): string[] {
 }
 
 const ASSERTION_KEYS = {
+  loaded: keyList<Extract<Assertion, { loaded: unknown }>>({
+    loaded: true,
+    parseErrors: true,
+    sourceModule: true,
+  }),
+  internalTypes: keyList<Extract<Assertion, { internalTypes: unknown }>>({
+    internalTypes: true,
+  }),
   errors: keyList<Extract<Assertion, { errors: unknown }>>({ errors: true }),
   error: keyList<Extract<Assertion, { error: unknown }>>({
     error: true,
@@ -302,6 +367,7 @@ const ASSERTION_KEYS = {
     fieldOptions: true,
     fieldLocations: true,
     moduleMatchesCheck: true,
+    mismatch: true,
   }),
   anyError: keyList<Extract<Assertion, { anyError: unknown }>>({
     anyError: true,
@@ -356,6 +422,13 @@ const ASSERTION_KEYS = {
     definitionLocation: true,
     hasProperty: true,
     propertyLocations: true,
+    absent: true,
+    documentation: true,
+    bindingDocumentation: true,
+    propertyDocumentation: true,
+    definition: true,
+    tableState: true,
+    levelUnchanged: true,
   }),
 };
 
@@ -369,7 +442,11 @@ const PATH_STEPS = keyList<TypePathStep>({
   genericPack: true,
   instantiatedTypeParameter: true,
   instantiatedTypePackParameter: true,
+  parent: true,
+  metatable: true,
+  table: true,
 });
+const FLAG_STEPS: readonly string[] = OFFICIAL_PATH_STEPS;
 
 const TO_STRING_OPTIONS = keyList<LuauToStringOptions>({
   exhaustive: true,
@@ -386,6 +463,8 @@ const TO_STRING_OPTIONS = keyList<LuauToStringOptions>({
 });
 
 function assertionShape(a: Assertion): keyof typeof ASSERTION_KEYS {
+  if ("loaded" in a) return "loaded";
+  if ("internalTypes" in a) return "internalTypes";
   if ("errors" in a) return "errors";
   if ("error" in a) return "error";
   if ("anyError" in a) return "anyError";
@@ -454,10 +533,15 @@ function selectorProblems(s: TypeSelector, where: string): string[] {
       "never",
       "function",
       "table",
+      "class",
       "error",
     ].includes(s.builtin)
   )
     problems.push(`${where} builtin is unknown`);
+  if ("module" in s && LOAD_SUBJECTS.some((subject) => subject in s))
+    problems.push(
+      `${where} takes no module; ${LOAD_SUBJECTS.join(", ")} belong to the fixture, not to a module`,
+    );
   if (s.normalized !== undefined && s.normalized !== true)
     problems.push(`${where} normalized must be true`);
   if (s.path !== undefined && !Array.isArray(s.path))
@@ -477,10 +561,12 @@ function selectorProblems(s: TypeSelector, where: string): string[] {
         value = (step as unknown as Record<string, unknown>)[key];
       if (
         key === "property"
-          ? typeof value !== "string" || !value
+          ? typeof value !== "string"
           : key === "indexer"
             ? !["key", "result"].includes(String(value))
-            : !nonnegative(value)
+            : FLAG_STEPS.includes(key)
+              ? value !== true
+              : !nonnegative(value)
       )
         problems.push(`${where} path step ${key} has an invalid value`);
     }
@@ -503,6 +589,219 @@ const SUBJECT_KEYS = [
   "diagnosticType",
 ];
 const SELECTOR_KEYS = [...SUBJECT_KEYS, "path", "module", "normalized"];
+const NAMED_SUBJECTS = ["type", "global", "globalAlias", "alias", "exportedAlias"];
+const LOAD_SUBJECTS = ["global", "globalAlias", "builtin"];
+const UNNORMALIZED_FACTS = [
+  "documentation",
+  "bindingDocumentation",
+  "propertyDocumentation",
+  "definition",
+  "tableState",
+  "levelUnchanged",
+];
+const NEEDS_CHECK = [
+  "mismatch",
+  "moduleMatchesCheck",
+  "levelUnchanged",
+  "subtypeOf",
+];
+const LOAD_SHAPES = [
+  "loaded",
+  "errors",
+  "error",
+  "anyError",
+  "noError",
+  "everyError",
+  "type",
+];
+
+function plainSelectorProblems(selector: unknown, where: string): string[] {
+  const problems = selectorProblems(selector as TypeSelector, where);
+  const extra = object(selector)
+    ? Object.keys(selector).filter((key) => !SELECTOR_KEYS.includes(key))
+    : [];
+  if (extra.length)
+    problems.push(`${where} has non-selector keys ${extra.join(", ")}`);
+  return problems;
+}
+
+function officialFactProblems(t: TypeAssertion, where: string): string[] {
+  const problems: string[] = [];
+  const path = Array.isArray(t.path) ? t.path : [];
+  const last = path[path.length - 1];
+  const text = (value: unknown) => typeof value === "string" && !!value;
+  if (t.absent !== undefined) {
+    const others = Object.keys(t).filter(
+      (key) => key !== "absent" && !SELECTOR_KEYS.includes(key),
+    );
+    if (t.absent !== true) problems.push(`${where} absent must be true`);
+    if (others.length || t.normalized)
+      problems.push(
+        `${where} says the type is absent and also states ${[...others, ...(t.normalized ? ["normalized"] : [])].join(", ")}`,
+      );
+    if (
+      path.length
+        ? !(object(last) && ("property" in last || "indexer" in last))
+        : !NAMED_SUBJECTS.some((key) => key in t)
+    )
+      problems.push(
+        `${where} absent takes one of ${NAMED_SUBJECTS.join(", ")}, or a path that ends in a property or an indexer`,
+      );
+  }
+  const facts = t.normalized ? UNNORMALIZED_FACTS.filter((key) => key in t) : [];
+  if (facts.length)
+    problems.push(
+      `${where} normalized selects a new type, which does not keep ${facts.join(", ")}`,
+    );
+  for (const key of ["documentation", "bindingDocumentation"] as const)
+    if (t[key] !== undefined && t[key] !== null && !text(t[key]))
+      problems.push(`${where} ${key} must be a symbol, or null for none`);
+  if (
+    t.bindingDocumentation !== undefined &&
+    (path.length || !("type" in t || "global" in t))
+  )
+    problems.push(
+      `${where} bindingDocumentation takes a type or global without a path`,
+    );
+  if (
+    t.propertyDocumentation !== undefined &&
+    (!object(t.propertyDocumentation) ||
+      !Object.keys(t.propertyDocumentation).length ||
+      !Object.values(t.propertyDocumentation).every(
+        (value) => value === null || text(value),
+      ))
+  )
+    problems.push(
+      `${where} propertyDocumentation must map properties to a symbol, or null for none`,
+    );
+  if (
+    t.definition !== undefined &&
+    (!object(t.definition) ||
+      !Object.keys(t.definition).length ||
+      Object.entries(t.definition).some(([key, value]) =>
+        key === "module"
+          ? !text(value)
+          : key === "varargLocation"
+            ? value !== null && !tuple(value)
+            : !["location", "nameLocation"].includes(key) || !tuple(value),
+      ))
+  )
+    problems.push(
+      `${where} definition must give a module, location, nameLocation or varargLocation`,
+    );
+  if (t.tableState !== undefined && !TABLE_STATES.includes(t.tableState))
+    problems.push(
+      `${where} tableState must be one of ${TABLE_STATES.join(", ")}`,
+    );
+  if (
+    t.levelUnchanged !== undefined &&
+    (t.levelUnchanged !== true || !("global" in t))
+  )
+    problems.push(
+      `${where} levelUnchanged must be true, on a global the fixture has before the check`,
+    );
+  return problems;
+}
+
+function loadProblems(load: PortedLoad, where: string): string[] {
+  const problems: string[] = [];
+  const unknown = Object.keys(load).filter((key) => !LOAD_KEYS.includes(key));
+  if (unknown.length)
+    problems.push(
+      `${where} loads definitions, which takes no ${unknown.join(", ")}`,
+    );
+  if (typeof load.load !== "string")
+    problems.push(`${where} load must be the definitions' source`);
+  if (!load.expect[0] || !("loaded" in load.expect[0]))
+    problems.push(
+      `${where} loads definitions, so its first assertion must be loaded`,
+    );
+  load.expect.forEach((a, i) => {
+    const at = `${where} assertion ${i}`;
+    if (!object(a)) return;
+    const shape = assertionShape(a);
+    if (!LOAD_SHAPES.includes(shape)) {
+      problems.push(`${at} asks a definition load for ${shape}`);
+      return;
+    }
+    if (i > 0 && shape === "loaded")
+      problems.push(`${at} states loaded a second time`);
+    for (const key of NEEDS_CHECK)
+      if (key in a) problems.push(`${at} ${key} needs a check`);
+    if (shape !== "type") return;
+    for (const selector of [a, ...comparedSelectors(a as TypeAssertion)])
+      if (
+        object(selector) &&
+        !LOAD_SUBJECTS.some((subject) => subject in selector)
+      )
+        problems.push(
+          `${at} selects from a checked module; after a load only ${LOAD_SUBJECTS.join(", ")} can be selected`,
+        );
+  });
+  return problems;
+}
+
+function comparedSelectors(t: TypeAssertion): TypeSelector[] {
+  return [t.sameAs, t.notSameAs, t.printedSameAs, t.subtypeOf].filter(
+    (selector) => selector !== undefined,
+  );
+}
+
+function sourcesOf(step: PortedStep): string[] {
+  if (isLoad(step)) return [step.load];
+  return [
+    step.source,
+    ...[step.definitions ?? []].flat(),
+    ...Object.entries(step.globals ?? {}).flat(),
+    ...Object.values(step.moduleSources ?? {}),
+  ];
+}
+
+function absentName(a: TypeAssertion): string | undefined {
+  const path = Array.isArray(a.path) ? a.path : [];
+  const last: unknown = path[path.length - 1];
+  if (path.length)
+    return object(last) && last["property"]
+      ? String(last["property"])
+      : undefined;
+  const [, name] =
+    Object.entries(a).find(([key]) => NAMED_SUBJECTS.includes(key)) ?? [];
+  return name === undefined ? undefined : String(name);
+}
+
+function absentNameProblems(steps: PortedStep[], where: string): string[] {
+  const text = steps.flatMap(sourcesOf).join("\n");
+  const words = new Set(text.match(/[A-Za-z_][A-Za-z0-9_]*/g));
+  const named = (name: string) =>
+    /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)
+      ? words.has(name) && !KEYWORDS.has(name)
+      : text.includes(name);
+  return steps
+    .flatMap((step) => step.expect)
+    .filter((a): a is TypeAssertion => object(a) && "absent" in a)
+    .map(absentName)
+    .filter((name) => name !== undefined && !named(name))
+    .map((name) => `${where} says ${name} is absent, but no source names it`);
+}
+
+function unparsedProblems(record: Unparsed, where: string): string[] {
+  if (!object(record) || !("defect" in record || "divergence" in record))
+    return [`${where} must record a defect or a divergence`];
+  if (
+    "defect" in record &&
+    !(Number.isInteger(record.defect) && record.defect > 0)
+  )
+    return [`${where} records an unparsed defect that is not an issue number`];
+  if (
+    "divergence" in record &&
+    !divergenceHeadings().includes(record.divergence)
+  )
+    return [
+      `${where} names a divergence "${record.divergence}" that is not a heading in DIVERGENCES.md`,
+    ];
+  return [];
+}
+
 function nonnegative(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
 }
@@ -567,38 +866,74 @@ function assertionProblems(
       `${where} everyError must contain only a nonnegative integer line`,
     );
   }
+  if ("loaded" in a) {
+    if (typeof a.loaded !== "boolean")
+      problems.push(`${where} loaded must be boolean`);
+    if (
+      a.parseErrors !== undefined &&
+      !nonnegative(a.parseErrors) &&
+      !(
+        Array.isArray(a.parseErrors) &&
+        a.parseErrors.every((message) => typeof message === "string")
+      )
+    )
+      problems.push(`${where} parseErrors must be a count or the messages`);
+    if (
+      a.loaded === true &&
+      a.parseErrors !== undefined &&
+      (Array.isArray(a.parseErrors) ? a.parseErrors.length : a.parseErrors)
+    )
+      problems.push(`${where} says definitions with parse errors loaded`);
+    if (
+      a.sourceModule !== undefined &&
+      (!object(a.sourceModule) ||
+        !Object.keys(a.sourceModule).length ||
+        Object.entries(a.sourceModule).some(
+          ([key, value]) =>
+            !["name", "humanReadableName"].includes(key) ||
+            typeof value !== "string" ||
+            !value,
+        ))
+    )
+      problems.push(
+        `${where} sourceModule must give a name or humanReadableName`,
+      );
+  }
+  if (
+    "internalTypes" in a &&
+    (!object(a.internalTypes) ||
+      Object.keys(a.internalTypes).join() !== "atMost" ||
+      !nonnegative(a.internalTypes.atMost) ||
+      !a.internalTypes.atMost)
+  )
+    problems.push(`${where} internalTypes must give a positive atMost`);
+  if ("error" in a && a.mismatch !== undefined) {
+    if (
+      !object(a.mismatch) ||
+      Object.keys(a.mismatch).sort().join() !== "given,wanted"
+    )
+      problems.push(`${where} mismatch must select a wanted and a given type`);
+    else
+      for (const side of ["wanted", "given"] as const)
+        problems.push(
+          ...plainSelectorProblems(
+            a.mismatch[side],
+            `${where} mismatch ${side}`,
+          ),
+        );
+  }
   if (shape === "type") {
-    const t = a as Extract<Assertion, TypeSelector>;
+    const t = a as TypeAssertion;
     problems.push(...selectorProblems(t, where));
-    if (t.sameAs)
-      problems.push(...selectorProblems(t.sameAs, `${where} sameAs`));
-    for (const key of ["sameAs", "notSameAs", "printedSameAs"] as const) {
-      const selector = t[key];
-      if (selector === undefined) continue;
-      if (key !== "sameAs")
-        problems.push(...selectorProblems(selector, `${where} ${key}`));
-      if (object(selector)) {
-        const unknown = Object.keys(selector).filter(
-          (k) => !SELECTOR_KEYS.includes(k),
-        );
-        if (unknown.length)
-          problems.push(
-            `${where} ${key} has non-selector keys ${unknown.join(", ")}`,
-          );
-      }
-    }
-    if (t.subtypeOf !== undefined) {
-      problems.push(...selectorProblems(t.subtypeOf, `${where} subtypeOf`));
-      if (t.subtypeOf && typeof t.subtypeOf === "object") {
-        const extra = Object.keys(t.subtypeOf).filter(
-          (k) => !SELECTOR_KEYS.includes(k),
-        );
-        if (extra.length)
-          problems.push(
-            `${where} subtypeOf has non-selector keys ${extra.join(", ")}`,
-          );
-      }
-    }
+    problems.push(...officialFactProblems(t, where));
+    for (const key of [
+      "sameAs",
+      "notSameAs",
+      "printedSameAs",
+      "subtypeOf",
+    ] as const)
+      if (t[key] !== undefined)
+        problems.push(...plainSelectorProblems(t[key], `${where} ${key}`));
     if (t.subtypeOf !== undefined && typeof t.isSubtype !== "boolean")
       problems.push(`${where} subtypeOf needs a boolean isSubtype`);
     if (t.isSubtype !== undefined && t.subtypeOf === undefined)
@@ -889,24 +1224,38 @@ function checkProblems(
     problems.push(`${where} retainFullTypeGraphs must be false`);
   if (check.clearModules !== undefined && check.clearModules !== true)
     problems.push(`${where} clearModules must be true`);
-  if (
-    check.unparsed &&
-    "defect" in check.unparsed &&
-    !(Number.isInteger(check.unparsed.defect) && check.unparsed.defect > 0)
-  ) {
-    problems.push(
-      `${where} records an unparsed defect that is not an issue number`,
-    );
+  if (check.unparsed) problems.push(...unparsedProblems(check.unparsed, where));
+  if (check.unparsedModules !== undefined) {
+    const known = object(check.moduleSources)
+      ? Object.keys(check.moduleSources)
+      : [];
+    if (
+      !object(check.unparsedModules) ||
+      !Object.keys(check.unparsedModules).length ||
+      Object.keys(check.unparsedModules).some((name) => !known.includes(name))
+    )
+      problems.push(
+        `${where} unparsedModules must name modules of its moduleSources; the check's own source uses unparsed`,
+      );
+    else
+      for (const [name, record] of Object.entries(check.unparsedModules))
+        problems.push(...unparsedProblems(record, `${where} module ${name}`));
+  }
+  if (check.internalError !== undefined) {
+    if (typeof check.internalError !== "string" || !check.internalError)
+      problems.push(`${where} internalError must be the message Luau stops with`);
+    if (check.expect.length)
+      problems.push(
+        `${where} expects an internal error, which leaves no result to assert on`,
+      );
   }
   if (
-    check.unparsed &&
-    "divergence" in check.unparsed &&
-    !divergenceHeadings().includes(check.unparsed.divergence)
-  ) {
+    check.retainFullTypeGraphs === false &&
+    check.expect.some((a) => object(a) && "internalTypes" in a)
+  )
     problems.push(
-      `${where} names a divergence "${check.unparsed.divergence}" that is not a heading in DIVERGENCES.md`,
+      `${where} counts internalTypes, which retainFullTypeGraphs false discards`,
     );
-  }
   if (check.malformed !== undefined && !check.malformed)
     problems.push(`${where} has an empty malformed reason`);
   if (check.malformed && check.unparsed)
@@ -915,11 +1264,13 @@ function checkProblems(
     problems.push(`${where} has an empty module name`);
   if (check.notApplicable !== undefined && !check.notApplicable)
     problems.push(`${where} has an empty not-applicable reason`);
-  check.expect.forEach((a, j) =>
+  check.expect.forEach((a, j) => {
+    if (object(a) && "loaded" in a)
+      problems.push(`${where} assertion ${j} states loaded without a load`);
     problems.push(
       ...assertionProblems(a, `${where} assertion ${j}`, errorKinds),
-    ),
-  );
+    );
+  });
   return problems;
 }
 
@@ -950,56 +1301,82 @@ export function portProblems(
     );
   }
 
-  const errorKinds = new Set(manifest.errorKinds);
   cases.forEach((c, i) => {
-    const where = `case ${c.name}`;
     const up = upstream[i];
     if (up && up.name === c.name)
-      problems.push(...upstreamProblems(c, up, where));
-    const checks = checksOf(c);
-    if (c.shareFixture !== undefined && c.shareFixture !== true)
-      problems.push(`${where} shareFixture must be true`);
-    if (
-      c.frontendFirst !== undefined &&
-      (c.frontendFirst !== true || !(c.flags || c.limits))
+      problems.push(...upstreamProblems(c, up, `case ${c.name}`));
+    problems.push(...caseProblems(c, manifest));
+  });
+  return problems;
+}
+
+export function caseProblems(c: PortedCase, manifest: Manifest): string[] {
+  const problems: string[] = [];
+  const errorKinds = new Set(manifest.errorKinds);
+  const where = `case ${c.name}`;
+  const steps = checksOf(c);
+  const checks = steps.filter((step) => !isLoad(step));
+  if (c.shareFixture !== undefined && c.shareFixture !== true)
+    problems.push(`${where} shareFixture must be true`);
+  if (
+    c.frontendFirst !== undefined &&
+    (c.frontendFirst !== true || !(c.flags || c.limits))
+  )
+    problems.push(`${where} frontendFirst must be true and needs flags or limits`);
+  if (
+    !c.shareFixture &&
+    checks.some(
+      (ch, k) =>
+        ch.module &&
+        !ch.expect.length &&
+        ch.internalError === undefined &&
+        checks[k + 1]?.module,
     )
-      problems.push(`${where} frontendFirst must be true and needs flags or limits`);
-    if (
-      !c.shareFixture &&
-      checks.some((ch, k) => ch.module && !ch.expect.length && checks[k + 1]?.module)
-    )
+  )
+    problems.push(
+      `${where} checks a module apart from the module that follows it; give it in moduleSources, or use shareFixture`,
+    );
+  if (checks.some((ch) => ch.clearModules) && !c.shareFixture)
+    problems.push(`${where} clearModules needs shareFixture`);
+  problems.push(...absentNameProblems(steps, where));
+  if (steps.length > 1 && steps.some(isLoad) && !c.shareFixture)
+    problems.push(
+      `${where} loads definitions between other steps, which only see them with shareFixture`,
+    );
+  if (
+    c.flags !== undefined &&
+    (!object(c.flags) ||
+      Object.entries(c.flags).some(
+        ([name, value]) => !name || typeof value !== "boolean",
+      ))
+  )
+    problems.push(`${where} flags must map names to booleans`);
+  if (steps.some(isLoad) && c.flags?.["DebugLuauForceOldSolver"])
+    problems.push(
+      `${where} loads definitions with DebugLuauForceOldSolver, which would run Luau's old solver`,
+    );
+  if (!steps.length && !c.skip)
+    problems.push(`${where} has no checks and no skip`);
+  if (c.skip && "newSolver" in c.skip && !c.skip.newSolver)
+    problems.push(`${where} has an empty new-solver reason`);
+  if (c.skip && "notApplicable" in c.skip && !c.skip.notApplicable)
+    problems.push(`${where} has an empty not-applicable reason`);
+  for (const [limit, value] of Object.entries(c.limits ?? {})) {
+    if (!Number.isInteger(value))
       problems.push(
-        `${where} checks a module apart from the module that follows it; give it in moduleSources, or use shareFixture`,
+        `${where} sets the limit ${limit} to ${value}, which is not an integer`,
       );
-    if (checks.some((ch) => ch.clearModules) && !c.shareFixture)
-      problems.push(`${where} clearModules needs shareFixture`);
-    if (
-      c.flags !== undefined &&
-      (!object(c.flags) ||
-        Object.entries(c.flags).some(
-          ([name, value]) => !name || typeof value !== "boolean",
-        ))
-    )
-      problems.push(`${where} flags must map names to booleans`);
-    if (!checks.length && !c.skip)
-      problems.push(`${where} has no checks and no skip`);
-    if (c.skip && "newSolver" in c.skip && !c.skip.newSolver)
-      problems.push(`${where} has an empty new-solver reason`);
-    if (c.skip && "notApplicable" in c.skip && !c.skip.notApplicable)
-      problems.push(`${where} has an empty not-applicable reason`);
-    for (const [limit, value] of Object.entries(c.limits ?? {})) {
-      if (!Number.isInteger(value))
-        problems.push(
-          `${where} sets the limit ${limit} to ${value}, which is not an integer`,
-        );
+  }
+  steps.forEach((step, k) => {
+    const at = steps.length > 1 ? `${where} check ${k}` : where;
+    if (!isLoad(step)) {
+      problems.push(...checkProblems(step, at, errorKinds));
+      return;
     }
-    checks.forEach((check, k) =>
+    problems.push(...loadProblems(step, at));
+    step.expect.forEach((a, j) =>
       problems.push(
-        ...checkProblems(
-          check,
-          checks.length > 1 ? `${where} check ${k}` : where,
-          errorKinds,
-        ),
+        ...assertionProblems(a, `${at} assertion ${j}`, errorKinds),
       ),
     );
   });
@@ -1029,7 +1406,9 @@ function upstreamProblems(
         : `${where} is skipped with the new-solver guard's reason, but upstream has no guard over the whole case`,
     );
   }
-  const partly = checksOf(c).some((check) => check.doesNotPassNewSolver);
+  const partly = checksOf(c).some(
+    (step) => !isLoad(step) && step.doesNotPassNewSolver,
+  );
   if ((up.doesNotPassNewSolver === "partly") !== partly) {
     problems.push(
       up.doesNotPassNewSolver === "partly"
@@ -1057,16 +1436,39 @@ export function runPortedCase(
   const checks = checksOf(c);
   const session = c.shareFixture ? createLuauCheckSession() : undefined;
   const skipped =
-    !!c.skip || checks.some((ch) => ch.unparsed) || !areaIsChecked(file);
+    !!c.skip ||
+    checks.some((ch) => !isLoad(ch) && (ch.unparsed || ch.unparsedModules)) ||
+    !areaIsChecked(file);
   const official = check === checkOfficialLuau;
   const withoutLimits = !!c.limits && !official;
+  const runLoad = (step: PortedLoad): void => {
+    if (skipped || withoutLimits) return expectDefinitionsRead(step);
+    if (!official)
+      throw new NotImplemented(
+        "a definition load's result; only the official checker can tell this",
+      );
+    const result = loadOfficialDefinitions(step.load, {
+      fixture: step.fixture ?? c.fixture,
+      flags: c.flags,
+      limits: c.limits,
+      ...(c.frontendFirst ? { frontendFirst: true } : {}),
+      ...(session ? { session } : {}),
+    });
+    try {
+      runAssertions(result, step);
+    } finally {
+      if (!session) result.dispose?.();
+    }
+  };
   const runCheck = (ch: PortedCheck): void => {
     const asserted =
       !skipped &&
       !withoutLimits &&
       !ch.doesNotPassNewSolver &&
       !ch.notApplicable;
-    const result = check(ch.source, {
+    const stops = asserted && ch.internalError !== undefined;
+    const before = ch.expect.filter(watchesLevel);
+    const options: CheckLuauOptions = {
       mode: ch.mode,
       fixture: ch.fixture ?? c.fixture,
       ...(ch.module === undefined ? {} : { module: ch.module }),
@@ -1083,19 +1485,39 @@ export function runPortedCase(
         : {}),
       ...(ch.clearModules ? { clearModules: ch.clearModules } : {}),
       ...(session ? { session } : {}),
-      ...(official && !asserted ? { parseOnly: true } : {}),
+      ...(before.length && asserted
+        ? { selectBefore: before.map(selectorOf) }
+        : {}),
+      ...((official ? !asserted : skipped) ? { parseOnly: true } : {}),
       ...(c.flags && asserted ? { flags: c.flags } : {}),
       ...(c.limits && asserted ? { limits: c.limits } : {}),
       ...(c.frontendFirst && official && asserted
         ? { frontendFirst: true }
         : {}),
-    });
+    };
+    if (stops && !official)
+      throw new NotImplemented(
+        "an expected internal error; only the official checker can tell this",
+      );
+    const result = check(
+      ch.source,
+      stops ? { ...options, parseOnly: true } : options,
+    );
 
     try {
+      const setup = result.setupSyntaxDiagnostics ?? [];
+      const recorded = Object.entries(ch.unparsedModules ?? {});
       expect(
-        (result.setupSyntaxDiagnostics ?? []).map(describeDiagnostic),
+        setup
+          .filter((d) => !recorded.some(([name]) => name === d.module))
+          .map(describeDiagnostic),
         "setup source did not parse",
       ).toEqual([]);
+      for (const [name, record] of recorded)
+        expect(
+          setup.filter((d) => d.module === name).length,
+          `the module ${name} now parses cleanly, so remove its record ${JSON.stringify(record)}`,
+        ).toBeGreaterThan(0);
       if (ch.unparsed) {
         expect(
           result.syntaxDiagnostics.length,
@@ -1112,13 +1534,17 @@ export function runPortedCase(
           "Sparkdown did not read the snippet as Luau",
         ).toEqual([]);
       }
-      if (asserted) runAssertions(result, ch);
+      if (stops)
+        expectInternalError(() => check(ch.source, options), ch.internalError!);
+      else if (asserted) runAssertions(result, ch);
     } finally {
       if (!session) result.dispose?.();
     }
   };
   try {
-    checks.forEach(runCheck);
+    for (const step of checks)
+      if (isLoad(step)) runLoad(step);
+      else runCheck(step);
   } finally {
     session?.official?.dispose();
   }
@@ -1137,34 +1563,192 @@ export function runPortedCase(
   }
 }
 
+function expectDefinitionsRead({ load, expect: [first] }: PortedLoad): void {
+  if (!first || !("loaded" in first)) return;
+  const messages = parseDefinitions(load).diagnostics.map((d) => d.message);
+  const wanted = first.parseErrors ?? 0;
+  if (typeof wanted === "number")
+    expect(messages, `expected ${wanted} parse errors`).toHaveLength(wanted);
+  else expect(messages, "the definitions' parse errors").toEqual(wanted);
+}
+
+function expectInternalError(
+  run: () => LuauCheckResult,
+  message: string,
+): void {
+  let finished: LuauCheckResult;
+  try {
+    finished = run();
+  } catch (error) {
+    if (!(error instanceof FixtureFailure) || error.kind !== "internal-error")
+      throw error;
+    expect(error.message).toBe(`internal-error: ${message}`);
+    return;
+  }
+  const found = finished.diagnostics.map(describeDiagnostic);
+  finished.dispose?.();
+  throw new Error(
+    `Luau finished the check instead of stopping with the internal error ${JSON.stringify(message)}: ${JSON.stringify(found)}`,
+  );
+}
+
+const watchesLevel = (a: Assertion): a is TypeAssertion =>
+  "levelUnchanged" in a;
+
+function officially<K extends keyof OfficialCheckResult>(
+  result: LuauCheckResult,
+  key: K,
+  what: string,
+): OfficialCheckResult[K] {
+  const answer = (result as Partial<OfficialCheckResult>)[key];
+  if (answer === undefined)
+    throw new NotImplemented(`${what}; only the official checker can tell this`);
+  return answer as OfficialCheckResult[K];
+}
+
+function officialFacts(type: CheckedType, what: string): OfficialTypeFacts {
+  const facts = (type as Partial<OfficialType>).official;
+  if (!facts)
+    throw new NotImplemented(`${what}; only the official checker can tell this`);
+  if (facts.pack) throw new Error(`a type pack has no ${what}`);
+  return facts;
+}
+
+function expectAbsent(result: LuauCheckResult, selector: TypeSelector): void {
+  const { path = [], ...whole } = selector;
+  if (path.length) {
+    const holder = result.find({
+      ...whole,
+      path: path.slice(0, -1),
+    } as TypeSelector);
+    expect(
+      ["TableType", "ExternType"],
+      `${JSON.stringify(selector)} is absent only from a table or an extern type`,
+    ).toContain(holder.kind);
+  }
+  const find = officially(result, "findOptional", "an absent type");
+  const wanted: OfficialSelector[] = [selector];
+  const last = path[path.length - 1];
+  if (last && "property" in last)
+    wanted.push({
+      ...whole,
+      path: [...path.slice(0, -1), { writeProperty: last.property }],
+    });
+  for (const each of wanted)
+    expect(
+      find(each)?.print(),
+      `expected no type for ${JSON.stringify(each)}`,
+    ).toBeUndefined();
+}
+
+function runTypeFacts(
+  a: TypeAssertion,
+  type: CheckedType,
+  before: CheckedType | undefined,
+): void {
+  if (a.documentation !== undefined)
+    expect(
+      officialFacts(type, "documentation").documentation ?? null,
+      "the type's documentation symbol",
+    ).toBe(a.documentation);
+  if (a.bindingDocumentation !== undefined)
+    expect(
+      officialFacts(type, "bindingDocumentation").bindingDocumentation ?? null,
+      "the binding's documentation symbol",
+    ).toBe(a.bindingDocumentation);
+  for (const [name, symbol] of Object.entries(a.propertyDocumentation ?? {})) {
+    const facts = officialFacts(type, "propertyDocumentation");
+    expect(type.propertyNames).toContain(name);
+    const symbols = new Map(Object.entries(facts.propertyDocumentation ?? {}));
+    expect(
+      symbols.get(name) ?? null,
+      `the documentation symbol of property ${name}`,
+    ).toBe(symbol);
+  }
+  if (a.definition) {
+    const facts = officialFacts(type, "definition");
+    const found = facts.definition
+      ? { varargLocation: null, ...facts.definition }
+      : { module: facts.definitionModule };
+    expect(found, "where the type is defined").toMatchObject(a.definition);
+  }
+  if (a.tableState !== undefined)
+    expect(
+      officialFacts(type, "tableState").tableState,
+      "the table's state",
+    ).toBe(a.tableState);
+  if (a.levelUnchanged) {
+    const level = before && officialFacts(before, "levelUnchanged").level;
+    if (!level)
+      throw new Error(`no level before the check for ${JSON.stringify(a)}`);
+    expect(
+      (before as OfficialType).refresh().official.level,
+      "the level the same type had before the check",
+    ).toEqual(level);
+  }
+}
+
+const ERROR_SHAPES = ["errors", "error", "anyError", "noError", "everyError"];
+
 export function runAssertions(
   result: LuauCheckResult,
-  check: PortedCheck,
+  check: Pick<PortedCheck, "ignoreMissingAnnotations"> & PortedStep,
 ): void {
-  if (!result.checked) {
+  const { load } = result;
+  if (!result.checked && !load) {
     throw new NotImplemented(
-      `the assertions on ${JSON.stringify(check.source.trim().split("\n")[0])}`,
+      `the assertions on ${JSON.stringify((check.source ?? "").trim().split("\n")[0])}`,
     );
   }
+  const watched = check.expect.filter(watchesLevel);
   const all = check.ignoreMissingAnnotations
     ? result.diagnostics.filter((d) => d.code !== "TypeAnnotationRequired")
     : result.diagnostics;
   const listed = all.map(describeDiagnostic);
-  const find = (selector: TypeSelector) => {
+  const listedSelector = (selector: TypeSelector): TypeSelector => {
     const wanted = selectorOf(selector);
     if (!("diagnosticType" in wanted) || wanted.module !== undefined)
-      return result.find(wanted);
+      return wanted;
     const [index, field] = wanted.diagnosticType;
     const diagnostic = all[index];
     if (!diagnostic)
       throw new Error(`no error at index ${index}: ${JSON.stringify(listed)}`);
-    return result.find({
+    return {
       ...wanted,
       diagnosticType: [result.diagnostics.indexOf(diagnostic), field],
-    });
+    };
   };
+  const find = (selector: TypeSelector) =>
+    result.find(listedSelector(selector));
   for (const a of check.expect) {
-    if ("errors" in a) {
+    if (load && !load.checked && ERROR_SHAPES.includes(assertionShape(a)))
+      throw new Error(
+        `the definitions did not parse, so Luau never checked them: ${JSON.stringify(load.parseErrors.map((e) => e.message))}`,
+      );
+    if ("loaded" in a) {
+      if (!load) throw new Error("loaded describes a definition load");
+      const messages = load.parseErrors.map((e) => e.message);
+      expect(
+        load.success,
+        `definitions loaded; parse errors ${JSON.stringify(messages)}, check errors ${JSON.stringify(listed)}`,
+      ).toBe(a.loaded);
+      const wanted = a.parseErrors ?? 0;
+      if (typeof wanted === "number")
+        expect(messages, "the definitions' parse errors").toHaveLength(wanted);
+      else expect(messages, "the definitions' parse errors").toEqual(wanted);
+      if (a.sourceModule)
+        expect({
+          name: load.sourceModuleName,
+          humanReadableName: load.sourceHumanReadableName,
+        }).toMatchObject(a.sourceModule);
+    } else if ("internalTypes" in a) {
+      const count = officially(result, "moduleFacts", "internalTypes")()
+        .internalTypes;
+      expect(count, "the module kept no types").toBeGreaterThan(0);
+      expect(count, "types in the module's arena").toBeLessThanOrEqual(
+        a.internalTypes.atMost,
+      );
+    } else if ("errors" in a) {
       if (a.errors === "some")
         expect(all.length, "expected errors").toBeGreaterThan(0);
       else expect(listed, `expected ${a.errors} errors`).toHaveLength(a.errors);
@@ -1193,6 +1777,15 @@ export function runAssertions(
       if (a.messageExcludes !== undefined)
         expect(d.message).not.toContain(a.messageExcludes);
       if (a.moduleMatchesCheck) expect(d.module).toBe(result.moduleName);
+      if (a.mismatch)
+        expect(
+          officially(result, "mismatchEquals", "mismatch")(
+            result.diagnostics.indexOf(d),
+            find(a.mismatch.wanted),
+            find(a.mismatch.given),
+          ),
+          `${describeDiagnostic(d)} is the mismatch ${JSON.stringify(a.mismatch)}`,
+        ).toBe(true);
       if (a.fields)
         expect(
           a.fieldOptions ? d.fields?.(a.fieldOptions) : (d.data ?? {}),
@@ -1233,8 +1826,11 @@ export function runAssertions(
             : scopeAtPosition(result, fact.scopeAt!);
         expect(scope?.aliases[fact.name]).toEqual(fact.location);
       }
+    } else if (a.absent) {
+      expectAbsent(result, listedSelector(a));
     } else {
       const t = find(a);
+      runTypeFacts(a, t, result.selectedBefore?.[watched.indexOf(a)]);
       if (a.equals !== undefined) expect(t.print(a.options)).toBe(a.equals);
       if (a.notEquals !== undefined)
         expect(t.print(a.options)).not.toBe(a.notEquals);
@@ -1299,6 +1895,9 @@ function selectorOf(s: TypeSelector): TypeSelector {
 
 export const COVERAGE_TEST = "the port covers every upstream case";
 
+const needsOfficial = (c: PortedCase): boolean =>
+  checksOf(c).some((step) => isLoad(step) || step.internalError !== undefined);
+
 function scopeAtPosition(result: LuauCheckResult, at: [number, number]) {
   let selected = result.scopes?.[0];
   const position = new Position(...at);
@@ -1320,8 +1919,11 @@ function scopeAtPosition(result: LuauCheckResult, at: [number, number]) {
 
 export function portUpstreamFile(file: string, cases: PortedCase[]): void {
   describe(file, () => {
+    const checkers = checkersOf(file);
     for (const c of cases)
-      for (const { check, label } of checkersOf(file))
+      for (const { check, label } of needsOfficial(c)
+        ? checkers.slice(0, 1)
+        : checkers)
         test(`${c.name}${label}`, (ctx) =>
           runPortedCase(file, c, () => ctx.skip(), check),
         );

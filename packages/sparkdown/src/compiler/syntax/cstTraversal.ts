@@ -153,6 +153,41 @@ export const topLevelBounds = (tree: Tree): Int32Array => {
   return bounded.get(tree)!;
 };
 
+export const firstEndingAtOrAfter = (nodes: readonly SyntaxNode[], at: number): number => {
+  let lo = 0;
+  let hi = nodes.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (nodes[mid]!.to < at) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+};
+
+const childLists = new WeakMap<SyntaxNode, readonly SyntaxNode[]>();
+
+export const childrenOf = (node: SyntaxNode): readonly SyntaxNode[] => {
+  let children = childLists.get(node);
+  if (!children) {
+    const found: SyntaxNode[] = [];
+    for (let child = node.firstChild; child; child = child.nextSibling) found.push(child);
+    children = found;
+    childLists.set(node, children);
+  }
+  return children;
+};
+
+export const innermostNodeAt = (tree: Tree, offset: number): SyntaxNode => {
+  let node = tree.topNode;
+  let children = topLevelNodes(tree);
+  for (;;) {
+    const child = children[firstEndingAtOrAfter(children, offset + 1)];
+    if (!child || child.from > offset) return node;
+    node = child;
+    children = childrenOf(child);
+  }
+};
+
 export const isTopLevelNode = (node: SyntaxNodeLike): boolean =>
   node.parent === null || (node.parent as Partial<SyntaxNode>).type?.isTop === true;
 
