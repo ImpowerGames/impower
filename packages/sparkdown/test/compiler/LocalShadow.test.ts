@@ -185,7 +185,7 @@ describe("LocalShadow of a global", () => {
   test("a keyword the grammar reads in place of a global's name silences it", () => {
     const sources = (use: string) => ({ "main.sd": "Ready.\n", "subject.sd": "function f()\n local match = print\n return match\nend\n", "use.sd": inScene(use) });
     expect(programShadows(sources("& match = 1\n"))).toEqual(["subject.sd: Variable 'match' shadows a global variable used at line 2 in 'use.sd'"]);
-    expect(programShadows(sources("& match = 1\n& local v = match(1) | a = 1 end\n"))).toEqual([]);
+    expect(programShadows(sources("& match = 1\n& local v = match(1) | a => 1 end\n"))).toEqual([]);
     expect(programShadows(sources("& match(1)\n"))).toEqual(["subject.sd: Variable 'match' shadows a global variable used at line 2 in 'use.sd'"]);
   });
 

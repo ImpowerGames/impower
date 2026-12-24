@@ -13,8 +13,8 @@ const BLOCKS: [string, string][] = [
   ["cycle", ""],
   ["chain", ""],
   ["shuffle", ""],
-  ["match(1)", "other = "],
-  ["plural(5)", "other = "],
+  ["match(1)", "other => "],
+  ["plural(5)", "other => "],
 ];
 
 const inScene = (...body: string[]) => lines("store n = 0", "scene start", ...body.map((line) => `  ${line}`), "  Now {n}.", "end");
@@ -51,12 +51,12 @@ describe("an option written like an assignment is read as the same text is read 
 
   test.for(
     BLOCKS.flatMap(([head, key]) =>
-      ["n = 1 | 2", "2 | n = 1", "n = 1"].flatMap((arms) =>
+      ["n = 1 | 2", "2 | n = 1", "n => 1"].flatMap((arms) =>
         ["local v = ", "return ", "return tostring("].map((before) => ({ head, key, arms, before })),
       ),
     ),
   )("$head | $arms, where the option has to give a value after `$before`", ({ head, key, arms, before }, context) => {
-    const written = arms.split(" | ").map((arm, index) => (index === 0 ? key : key && "few = ") + arm).join(" | ");
+    const written = arms.split(" | ").map((arm, index) => (index === 0 ? key : key && "few => ") + arm).join(" | ");
     const { errors } = play(context, inFunction(`${before}${head} | ${written} end${before.endsWith("(") ? ")" : ""}`));
     expect(errors).toEqual(["Expected the end of the expression, got '='"]);
   });
@@ -72,7 +72,7 @@ describe("an option written like an assignment is read as the same text is read 
       ),
     ),
   )("$head runs one of two options written `$arm` on one line, $place", ({ head, key, arm, write, shown }, context) => {
-    const set = `${head} | ${key}${arm} | ${key && "few = "}${arm} end`;
+    const set = `${head} | ${key}${arm} | ${key && "few => "}${arm} end`;
     const { output, errors } = play(context, "store m = 0\n" + write(set));
     expect({ output, errors }).toEqual({ output: shown, errors: [] });
   });
@@ -83,7 +83,7 @@ describe("an option written like an assignment is read as the same text is read 
   });
 });
 
-const quoted = (arm: string) => arm.replace(/ = (\w+)$/, ' = "$1"');
+const quoted = (arm: string) => arm.replace(/ => (\w+)$/, ' => "$1"');
 const SET_FORMS: [string, (keyword: string, arms: string[]) => string[], (text: string) => string][] = [
   ["over several lines", (keyword, arms) => ["scene start", `  ${keyword} n`, ...arms.map((arm) => `  | ${arm}`), "  end", "end"], (text) => `${text}\n`],
   ["on one line", (keyword, arms) => ["scene start", `  ${keyword} n ${arms.map((arm) => `| ${arm}`).join(" ")} end`, "end"], (text) => `${text}\n`],
@@ -101,23 +101,23 @@ const SET_FORMS: [string, (keyword: string, arms: string[]) => string[], (text: 
 ];
 
 const KEYS: [string, string, string, string[], string][] = [
-  ["a number", "match", "2", ["1 = one", "2 = two"], "two"],
-  ["a number no option names", "match", "9", ["1 = one", "other = rest"], "rest"],
-  ["a negative number", "match", "-1", ["1 = one", "-1 = minus"], "minus"],
-  ["a number with a fraction", "match", "1.5", ["1 = one", "1.5 = half"], "half"],
-  ["a hexadecimal number", "match", "16", ["1 = one", "0x10 = hex"], "hex"],
-  ["double-quoted text", "match", '"front line"', ['"back line" = bow', '"front line" = shield'], "shield"],
-  ["single-quoted text", "match", '"b"', ["'a' = one", "'b' = two"], "two"],
-  ["quoted text holding a quote", "match", String.raw`"a\"b"`, [String.raw`"a" = part`, String.raw`"a\"b" = whole`], "whole"],
-  ["quoted digits, which are no number", "match", '"1"', ["1 = number", '"1" = text'], "text"],
-  ["the quoted word `other`", "match", '"x"', ['"other" = quoted', "x = word"], "word"],
-  ["`true`", "match", "true", ["false = no", "true = yes"], "yes"],
-  ["`false`", "match", "false", ["true = yes", "false = no"], "no"],
-  ["a word", "match", '"b"', ["a = one", "b = two"], "two"],
-  ["the counted number", "plural", "1", ["1 = exact", "one = category", "other = many"], "exact"],
-  ["the counted number, written after its category", "plural", "1", ["one = category", "1 = exact", "other = many"], "exact"],
-  ["a number other than the counted one", "plural", "5", ["1 = exact", "other = many"], "many"],
-  ["a quoted category", "plural", "1", ['"other" = many', '"one" = single'], "single"],
+  ["a number", "match", "2", ["1 => one", "2 => two"], "two"],
+  ["a number no option names", "match", "9", ["1 => one", "other => rest"], "rest"],
+  ["a negative number", "match", "-1", ["1 => one", "-1 => minus"], "minus"],
+  ["a number with a fraction", "match", "1.5", ["1 => one", "1.5 => half"], "half"],
+  ["a hexadecimal number", "match", "16", ["1 => one", "0x10 => hex"], "hex"],
+  ["double-quoted text", "match", '"front line"', ['"back line" => bow', '"front line" => shield'], "shield"],
+  ["single-quoted text", "match", '"b"', ["'a' => one", "'b' => two"], "two"],
+  ["quoted text holding a quote", "match", String.raw`"a\"b"`, [String.raw`"a" => part`, String.raw`"a\"b" => whole`], "whole"],
+  ["quoted digits, which are no number", "match", '"1"', ["1 => number", '"1" => text'], "text"],
+  ["the quoted word `other`", "match", '"x"', ['"other" => quoted', "x => word"], "word"],
+  ["`true`", "match", "true", ["false => no", "true => yes"], "yes"],
+  ["`false`", "match", "false", ["true => yes", "false => no"], "no"],
+  ["a word", "match", '"b"', ["a => one", "b => two"], "two"],
+  ["the counted number", "plural", "1", ["1 => exact", "one => category", "other => many"], "exact"],
+  ["the counted number, written after its category", "plural", "1", ["one => category", "1 => exact", "other => many"], "exact"],
+  ["a number other than the counted one", "plural", "5", ["1 => exact", "other => many"], "many"],
+  ["a quoted category", "plural", "1", ['"other" => many', '"one" => single'], "single"],
 ];
 
 const KEYED = KEYS.flatMap(([label, keyword, value, arms, chosen]) =>
@@ -133,7 +133,7 @@ describe("an option's name matches the value equal to it (I-3906)", () => {
   test.for(["1 == 1", "n == 1", "n==1", "n + 1 == 2", '"a" == "a"', "true == true"])(
     "%s at the start of an option is a comparison and no name",
     (comparison, context) => {
-      const { output, errors } = play(context, lines("store n = 1", "scene start", `  A {match 1 | ${comparison} end} b.`, "end"));
+      const { output, errors } = play(context, lines("store n = 1", "scene start", `  A {plural(1) | ${comparison} end} b.`, "end"));
       expect({ output, errors }).toEqual({ output: "A true b.\n", errors: [] });
     },
   );
@@ -141,7 +141,7 @@ describe("an option's name matches the value equal to it (I-3906)", () => {
   test.for(["1 == 2", "n == 2"])("%s is an option's text in a set that holds text", (words, context) => {
     const { output, errors } = play(
       context,
-      lines("store n = 1", "scene start", `  match 1 | ${words} end`, `  A .. match(1)|${words} .. b.`, "end"),
+      lines("store n = 1", "scene start", `  plural(1) | ${words} end`, `  A .. plural(1)|${words} .. b.`, "end"),
     );
     expect({ output, errors }).toEqual({ output: `${words}\nA ${words} b.\n`, errors: [] });
   });
@@ -149,7 +149,7 @@ describe("an option's name matches the value equal to it (I-3906)", () => {
   test("the value after `plural` is evaluated once", (context) => {
     const { output } = play(
       context,
-      lines("store calls = 0", "function count()", "  calls = calls + 1", "  return 2", "end", "scene start", '  A {plural(count()) | 1 = "a" | 2 = "b" | other = "c" end} {calls}.', "end"),
+      lines("store calls = 0", "function count()", "  calls = calls + 1", "  return 2", "end", "scene start", '  A {plural(count()) | 1 => "a" | 2 => "b" | other => "c" end} {calls}.', "end"),
     );
     expect(output).toBe("A b 1.\n");
   });

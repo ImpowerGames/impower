@@ -1,5 +1,5 @@
 function f(n)
-  local v = match x@match n | a = 1 end
+  local v = match x@match n | a => 1 end
 end
 
 function f(n)
@@ -7,5 +7,5 @@ function f(n)
 end
 
 scene s
-  & local v = match x@match n | a = 1 end
+  & local v = match x@match n | a => 1 end
 end
