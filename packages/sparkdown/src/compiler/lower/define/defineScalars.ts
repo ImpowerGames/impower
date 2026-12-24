@@ -15,26 +15,20 @@ import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
-import { ContextVariable } from "../../syntax/contextEntries";
+import { ContextVariable, UNREAD_VALUE } from "../../syntax/contextEntries";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { hasTypedValueCheck, propertyValueCandidates } from "../../syntax/defineSyntax";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import {
   AstExpr,
-  AstExprBinary,
-  AstExprCall,
   AstExprConstantBool,
   AstExprConstantNumber,
   AstExprConstantString,
-  AstExprFunction,
   AstExprGroup,
   AstExprSparkdownInterpString,
-  AstExprSparkdownRegex,
   AstExprSparkdownStoryText,
-  AstExprTable,
   AstExprUnary,
-  BinaryOp,
   QuoteStyle,
   UnaryOp,
 } from "../../typecheck/luau/Ast";
@@ -43,7 +37,6 @@ import { isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { PartsExpression, pieceObjects, staticStoryParts } from "../display/partObjects";
-import { pathNames } from "../expression/lowerExpression";
 import { staticStoryText } from "../expression/lowerStoryText";
 import { rangeOf, readExpressionAst, readPlainValueAst, type LuauSource } from "../luau/luauAst";
 import { makeSource } from "../weave/debugMetadata";
@@ -122,22 +115,6 @@ export interface DefineKey {
   keyExpr?: Expression;
 }
 
-function isNameOrReference(expr: AstExpr): boolean {
-  const length = pathNames(expr)?.length;
-  return length === 1 || length === 2;
-}
-
-function isNonScalarLuauExpr(expr: AstExpr): boolean {
-  return (
-    expr instanceof AstExprSparkdownRegex ||
-    expr instanceof AstExprTable ||
-    expr instanceof AstExprCall ||
-    expr instanceof AstExprFunction ||
-    (expr instanceof AstExprBinary && expr.op === BinaryOp.Concat) ||
-    isNameOrReference(expr)
-  );
-}
-
 function coerceLuauScalarExpr(expr: AstExpr, ctx: LowerContext): unknown {
   while (expr instanceof AstExprGroup) expr = expr.expr;
   const range = rangeOf(expr.location, ctx);
@@ -148,7 +125,7 @@ function coerceLuauScalarExpr(expr: AstExpr, ctx: LowerContext): unknown {
       : processLuauEscapes(stripQuotes(text));
   }
   if (expr instanceof AstExprSparkdownInterpString) {
-    return processLuauEscapes(stripQuotes(text));
+    return expr.expressions.length > 0 ? undefined : processLuauEscapes(stripQuotes(text));
   }
   if (expr instanceof AstExprSparkdownStoryText) {
     const parts = staticStoryText(expr, ctx);
@@ -157,9 +134,7 @@ function coerceLuauScalarExpr(expr: AstExpr, ctx: LowerContext): unknown {
       : undefined;
   }
   if (expr instanceof AstExprConstantBool) return expr.value;
-  if (expr instanceof AstExprConstantNumber) {
-    return expr.malformed ? text : expr.value;
-  }
+  if (expr instanceof AstExprConstantNumber && !expr.malformed) return expr.value;
   if (
     expr instanceof AstExprUnary &&
     expr.op === UnaryOp.Minus &&
@@ -168,16 +143,15 @@ function coerceLuauScalarExpr(expr: AstExpr, ctx: LowerContext): unknown {
   ) {
     return -expr.expr.value;
   }
-  return isNonScalarLuauExpr(expr) ? undefined : text;
+  return undefined;
 }
 
 export function coerceScalarLiteral(value: DefineValue | null, ctx: LowerContext): unknown {
-  if (!value) return undefined;
+  if (!value?.isLuau) return undefined;
   const first = value.nodes[0];
   const last = value.nodes[value.nodes.length - 1];
   if (!first || !last) return undefined;
   if (ctx.lineNumber(first.from) !== ctx.lineNumber(last.to)) return undefined;
-  if (!value.isLuau) return ctx.read(first.from, last.to).trim();
   return coerceLuauScalarExpr(value.expr, ctx);
 }
 
@@ -343,6 +317,11 @@ export function expressionToContextValue(expr: Expression | null): unknown {
     return obj;
   }
   return undefined;
+}
+
+export function propertyContextValue(prop: DefineProperty, ctx: LowerContext): unknown {
+  const value = coerceScalarLiteral(prop.value, ctx) ?? expressionToContextValue(prop.expr);
+  return value === undefined && !isMapTable(prop.expr) ? UNREAD_VALUE : value;
 }
 
 export function isMapTable(expr: Expression): boolean {

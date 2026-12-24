@@ -39,11 +39,12 @@ describe("define property values in the struct registry", () => {
   const program = compile(SOURCE);
   const thing = program.context?.Thing?.$default;
 
-  test("the source compiles without errors", () => {
+  test("only the call is refused as an initial value", () => {
     const errors = Object.values(program.diagnostics ?? {})
       .flat()
-      .filter((d: any) => d.severity === 1);
-    expect(errors).toEqual([]);
+      .filter((d: any) => d.severity === 1)
+      .map((d: any) => [d.range.start.line, d.message.value]);
+    expect(errors).toEqual([[6, "Initial value must be a number, string, boolean, or reference"]]);
   });
 
   test("a quoted string keeps a `--` inside its quotes", () => {

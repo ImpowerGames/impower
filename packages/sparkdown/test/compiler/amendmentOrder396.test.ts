@@ -20,11 +20,13 @@ end
 const live = (program: SparkProgram): Tables =>
   buildDefinesContext(new ChunkStore().runtimeDefines(program.chunks!)) as Tables;
 
-function started(main: string, other?: string) {
+const REFUSED = "Initial value must be a number, string, boolean, or reference";
+
+function started(main: string, { other, refusedAt }: { other?: string; refusedAt?: number } = {}) {
   const texts = { [MAIN_URI]: main + SCENE, ...(other === undefined ? {} : { [OTHER_URI]: other }) };
   const project = programCompiler(texts, { seedBuiltinsIntoStory: true });
   const { program } = project.compile();
-  expect(errorsOf(program)).toEqual([]);
+  expect(errorsOf(program)).toEqual(refusedAt === undefined ? [] : [[refusedAt, REFUSED]]);
   expect(warningsOf(program)).toEqual([]);
   const vm = project.compiler.chunkStore!.declarationVm!;
   return { tables: live(program), store: (name: string) => (vm.global(name) as { value?: unknown }).value };
@@ -51,11 +53,14 @@ const BY_WARE = `override crate {
 
 describe("a block that reads a definition gets its value", () => {
   test("of a definition written below it", () => {
-    expect(started(`${CRATE}\n${BY_WARE}\n${WARES}`).tables["crate"]!["$default"].cost).toBe(6);
+    expect(started(`${CRATE}\n${BY_WARE}\n${WARES}`, { refusedAt: 5 }).tables["crate"]!["$default"].cost).toBe(6);
   });
 
   test("of a definition of another file, whichever file comes first", () => {
-    for (const { tables } of [started(CRATE + BY_WARE, WARES), started(WARES, CRATE + BY_WARE)]) {
+    for (const { tables } of [
+      started(CRATE + BY_WARE, { other: WARES, refusedAt: 4 }),
+      started(WARES, { other: CRATE + BY_WARE, refusedAt: 4 }),
+    ]) {
       expect(tables["crate"]!["$default"].cost).toBe(6);
     }
   });
@@ -71,7 +76,7 @@ override ware.lamp {
   price = 8
 }
 
-${WARES}`);
+${WARES}`, { refusedAt: 9 });
     expect(tables["crate"]!["$default"].cost).toBe(8);
     expect(tables["ware"]!["lamp"].price).toBe(8);
   });
@@ -129,7 +134,7 @@ end
 override crate {
   cost = raised()
 }
-`);
+`, { refusedAt: 11 });
     expect(tables["crate"]!["$default"].cost).toBe(5);
   });
 });
@@ -205,7 +210,7 @@ const reports = (block: string) => {
 describe("a value a definition cannot hold", () => {
   test.each([
     ["price = ware.lamp.price", "Property cannot reference another property."],
-    ["price = 1 + 2", "Initial value must be a number, string, boolean, or reference"],
+    ["price = 1 + 2", REFUSED],
     ['price = "tall"', "Cannot assign 'string' to 'number' property"],
     ["price = ware.stand", "Cannot assign 'object' to 'number' property"],
     [

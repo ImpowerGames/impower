@@ -51,11 +51,10 @@ import {
   BLOCK_SEPARATORS,
   OPEN_MARK,
   type DefineProperty,
-  coerceScalarLiteral,
-  expressionToContextValue,
   fieldEndLine,
   isMapTable,
   nameExpression,
+  propertyContextValue,
   propertyExpression,
   propertyValuesOf,
   reportUnseparated,
@@ -294,7 +293,7 @@ function buildDefineContext(
       ...(parent ? { $extends: parent } : {}),
     };
     for (const prop of named) {
-      const value = coerceScalarLiteral(prop.value, ctx) ?? expressionToContextValue(prop.expr);
+      const value = propertyContextValue(prop, ctx);
       if (value !== undefined) setStructField(struct, prop.name, value);
     }
     return { [type]: { [name]: struct } };
@@ -303,7 +302,7 @@ function buildDefineContext(
   if (!type) return undefined;
   const struct: Record<string, unknown> = { $type: type, $name: "$default" };
   for (const prop of named) {
-    const value = coerceScalarLiteral(prop.value, ctx) ?? expressionToContextValue(prop.expr);
+    const value = propertyContextValue(prop, ctx);
     if (value !== undefined) setStructField(struct, prop.name, value);
   }
   if (type === "texteffect" && KEYFRAMES_KEY in struct) {
@@ -334,7 +333,7 @@ function reportRepeatedKeys(properties: readonly DefineProperty[], ctx: LowerCon
   }
 }
 
-function reportAmendedValues(
+function reportInitialValues(
   definitions: readonly StructPropertyDefinition[],
   named: readonly DefineProperty[],
   ctx: LowerContext,
@@ -406,12 +405,12 @@ export function lowerLuauDefine(
   ]);
 
   let structDef: StructDefinition | null = null;
+  const propertyDefs = named.map((p) => {
+    const readsVarargs = !!p.value && varargsIn(p.value.expr).length > 0;
+    return new StructPropertyDefinition(new Identifier(p.name), readsVarargs ? null : p.expr);
+  });
+  if (!kindIdentifier || amendKeywordNode(nodeRef.node)) reportInitialValues(propertyDefs, named, ctx);
   if (kindIdentifier) {
-    const propertyDefs = named.map((p) => {
-      const readsVarargs = !!p.value && varargsIn(p.value.expr).length > 0;
-      return new StructPropertyDefinition(new Identifier(p.name), readsVarargs ? null : p.expr);
-    });
-    if (amendKeywordNode(nodeRef.node)) reportAmendedValues(propertyDefs, named, ctx);
     structDef = new StructDefinition(propertyDefs);
     structDef.name = nameIdentifier;
     structDef.type = kindIdentifier;

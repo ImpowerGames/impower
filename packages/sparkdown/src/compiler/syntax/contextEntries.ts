@@ -270,6 +270,8 @@ export class ContextVariable {
   constructor(readonly name: string) {}
 }
 
+export const UNREAD_VALUE = new ContextVariable("");
+
 export function resolveContextVariables(value: unknown, lookup: VariableLookup, unread: Record<string, unknown> = {}): unknown {
   if (value instanceof ContextVariable) return lookup(value.name) ?? undefined;
   if (Array.isArray(value)) {
