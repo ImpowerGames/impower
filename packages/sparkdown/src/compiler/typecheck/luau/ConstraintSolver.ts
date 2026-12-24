@@ -437,6 +437,19 @@ class BlockedTypeFinder extends TypeOnceVisitor {
   }
 }
 
+class UnsettledTypeFinder extends TypeOnceVisitor {
+  found = false;
+
+  constructor(readonly read: TypeId) {
+    super("UnsettledTypeFinder", false);
+  }
+
+  override visitType(ty: TypeId, v: TypeVariant): boolean {
+    if (ty === this.read || v.kind === "BlockedType") this.found = true;
+    return !this.found && !ty.persistent;
+  }
+}
+
 class FindAllUnionMembers extends TypeOnceVisitor {
   readonly recordedTys = new TypeIds();
   readonly blockedTys = new TypeIds();
@@ -535,6 +548,8 @@ export class ConstraintSolver {
   solverConstraintLimit: number;
 
   readonly unsolvedConstraints: Constraint[] = [];
+
+  private readonly brokenReads: [read: TypeId, value: TypeId][] = [];
 
   readonly instantiatedAliases = new Map<string, TypeId>();
   readonly upperBoundContributors = new Map<TypeId, [Location, TypeId][]>();
@@ -646,10 +661,12 @@ export class ConstraintSolver {
     let progress = false;
     do {
       progress = runSolverPass(false);
-      if (!progress) progress = this.breakAssignmentCycle();
+      if (!progress) progress = this.breakReadCycle(this.constraintSet.readsBeforeAssignment);
       if (!progress) progress = runSolverPass(true);
-      if (!progress) progress = this.breakCallCycle();
+      if (!progress) progress = this.breakReadCycle(this.constraintSet.otherReads);
     } while (progress);
+
+    this.restoreBrokenReads();
 
     if (this.unsolvedConstraints.length) {
       this.reportError({ kind: "ConstraintSolvingIncompleteError" }, this.unsolvedConstraints[0]!.location, this.representativeModuleName);
@@ -662,47 +679,44 @@ export class ConstraintSolver {
     this.finalizeTypeFunctions();
   }
 
-  private breakAssignmentCycle(): boolean {
-    for (const [assigned, before] of this.constraintSet.typesBeforeAssignment) {
-      if (!this.neverResolves(assigned)) continue;
-      this.constraintSet.typesBeforeAssignment.delete(assigned);
-      this.unblock(assigned, new Location());
-      emplaceType(assigned, boundType(before));
+  private breakReadCycle(reads: Map<TypeId, TypeId>): boolean {
+    for (const [read, fallback] of reads) {
+      const value = follow(read);
+      if (value === read || !this.neverResolves(value)) continue;
+      reads.delete(read);
+      this.unblock(value, new Location());
+      if (this.isUnowned(value)) {
+        emplaceType(value, boundType(fallback));
+      } else {
+        emplaceType(read, boundType(fallback));
+        this.brokenReads.push([read, value]);
+      }
       return true;
     }
     return false;
   }
 
-  private breakCallCycle(): boolean {
-    for (const constraint of this.unsolvedConstraints) {
-      const call = constraint.get("FunctionCallConstraint");
-      if (!call) continue;
-      const { head, tail } = flatten(call.argsPack);
-      const cyclic = new Set(head.filter((arg) => this.isBlocked(arg) && this.waitsOn(follow(arg), constraint)));
-      if (cyclic.size === 0) continue;
-      for (const arg of cyclic) this.unblock(arg, constraint.location);
-      call.argsPack = this.arena.addTypePack(
-        head.map((arg) => (cyclic.has(arg) ? this.builtinTypes.errorType : arg)),
-        tail,
-      );
-      return true;
+  private restoreBrokenReads(): void {
+    for (const [read, value] of this.brokenReads) {
+      const finder = new UnsettledTypeFinder(read);
+      finder.traverse(value);
+      if (!finder.found) emplaceType(read, boundType(value));
     }
-    return false;
+  }
+
+  private isUnowned(ty: TypeId): boolean {
+    const blocked = get(ty, "BlockedType");
+    return blocked !== undefined && !blocked.owner;
   }
 
   private neverResolves(ty: TypeId): boolean {
-    const start = follow(ty);
-    const blocked = get(start, "BlockedType");
-    return (blocked !== undefined && !blocked.owner) || this.waitsOn(start, start);
-  }
-
-  private waitsOn(start: ConstraintVertex, target: ConstraintVertex): boolean {
+    if (this.isUnowned(ty)) return true;
     const seen = new Set<ConstraintVertex>();
-    const pending = this.waitedOnBy(start);
+    const pending = this.waitedOnBy(ty);
     while (pending.length > 0) {
       const next = pending.pop()!;
       const vertex = next instanceof Type ? follow(next) : next instanceof TypePackVar ? followPack(next) : next;
-      if (vertex === target) return true;
+      if (vertex === ty) return true;
       if (seen.has(vertex)) continue;
       seen.add(vertex);
       pending.push(...this.waitedOnBy(vertex));

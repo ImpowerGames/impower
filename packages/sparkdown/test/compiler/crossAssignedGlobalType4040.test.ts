@@ -57,7 +57,21 @@ describe("undeclared names assigned from each other are only reported as undecla
     ["calls", scene("& y = math.abs(z)", "& z = math.abs(y)"), [undeclared(4, 17, "z"), unassigned(4, 4, "y")]],
     ["copies", scene("& y = z", "& z = y"), [undeclared(4, 8, "z"), unassigned(4, 4, "y")]],
     ["methods", scene("& y = z:upper()", "& z = y:upper()"), [undeclared(4, 8, "z"), unassigned(4, 4, "y")]],
-    ["operators", scene("& y = #z", "& z = -y"), [undeclared(4, 9, "z"), unassigned(4, 4, "y")]],
+    [
+      "a field's method",
+      scene("& y = t.z:upper()", "& t = { z = y:upper() }"),
+      ["4:8-4:11 Cannot find item or path named `t.z`", unassigned(4, 4, "y")],
+    ],
+    [
+      "a call of a field",
+      scene("& y = t.f(1)", "& t = { f = y(1) }"),
+      [undeclared(4, 8, "t"), unassigned(4, 4, "y")],
+    ],
+    [
+      "a local's method",
+      scene("local q = z", "& y = q:upper()", "& z = y:upper()"),
+      [undeclared(4, 12, "z"), unassigned(5, 4, "y")],
+    ],
   ])("in strict mode through %s", (_name, text, expected) => {
     expect(reported(STRICT + text)).toEqual(expected);
   });
@@ -69,6 +83,56 @@ describe("names assigned from each other keep the types their values have", () =
       undeclared(1, 17, "z"),
       "3:17-3:18 the function 'string.upper' expects to get a string as its 1st argument, but is being given a number",
       "4:17-4:18 the function 'string.upper' expects to get a string as its 1st argument, but is being given a number",
+    ]);
+  });
+
+  const needsString = (line: number, name: string) =>
+    `${line}:17-${line}:${17 + name.length} the function 'string.upper' expects to get a string as its 1st argument, but is being given a number`;
+
+  const y = "& y = math.abs(z)";
+  const z = "& z = math.abs(y)";
+
+  test.each([
+    ["an if block", ["if true then", y, z, "end"], [undeclared(2, 17, "z")]],
+    ["two branches", ["if true then", y, "else", z, "end"], [undeclared(2, 17, "z")]],
+    ["a loop", ["while true do", y, z, "end"], [undeclared(2, 17, "z")]],
+    ["a local that copies the name", ["local q = z", "& y = math.abs(q)", z], [undeclared(1, 12, "z")]],
+    ["a local's field", ["local t = { a = z }", "& y = math.abs(t.a)", z], [undeclared(1, 18, "z")]],
+    ["a local's item", ["local t = { z }", "& y = math.abs(t[1])", z], [undeclared(1, 14, "z")]],
+    ["a guard", ["if z then", y, "end", z], [undeclared(2, 17, "z"), undeclared(1, 5, "z")]],
+  ])("a later use of another type is reported after %s", (_name, lines, expected) => {
+    const from = lines.length + 1;
+    expect(reported(scene(...lines, "& string.upper(y)", "& string.upper(z)"))).toEqual([
+      ...expected,
+      needsString(from, "y"),
+      needsString(from + 1, "z"),
+    ]);
+  });
+
+  const functions = "function f()\n  y = math.abs(z)\nend\nfunction g()\n  z = math.abs(y)\nend\n";
+
+  test("a later use of another type is reported after two functions", () => {
+    expect(reported(functions + scene("& f()", "& g()", "& string.upper(y)", "& string.upper(z)"))).toEqual([
+      undeclared(1, 15, "z"),
+      needsString(9, "y"),
+      needsString(10, "z"),
+    ]);
+  });
+
+  test("a use of another type in a function above the assignments is reported", () => {
+    const text = `function h()\n  return string.upper(z)\nend\n${functions}${scene("& f()", "& g()", "& h()")}`;
+    expect(reported(text)).toEqual([
+      undeclared(1, 22, "z"),
+      undeclared(4, 15, "z"),
+      "1:22-1:23 the function 'string.upper' expects to get a string as its 1st argument, but is being given a number",
+    ]);
+  });
+
+  test("an operator that cannot take the type assigned later is reported in strict mode", () => {
+    expect(reported(STRICT + scene("& y = #z", "& z = -y"))).toEqual([
+      undeclared(4, 9, "z"),
+      unassigned(4, 4, "y"),
+      "4:8-4:10 Expected type table, got 'number' instead",
     ]);
   });
 

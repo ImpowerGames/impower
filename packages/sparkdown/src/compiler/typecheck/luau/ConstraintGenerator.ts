@@ -574,7 +574,11 @@ export class ConstraintGenerator {
 
   private readonly uninitializedGlobals = new Set<string>();
 
-  private readonly typesBeforeAssignment = new Map<TypeId, TypeId>();
+  private readonly globalOfAssignedType = new Map<TypeId, string>();
+
+  private readonly readsBeforeAssignment = new Map<TypeId, TypeId>();
+
+  private readonly otherReads = new Map<TypeId, TypeId>();
 
   private polarity = Polarity.None;
 
@@ -621,7 +625,13 @@ export class ConstraintGenerator {
 
     const errors = this.errors;
     this.errors = [];
-    return { rootScope: this.rootScope!, errors, deferredConstraints: deferred, typesBeforeAssignment: this.typesBeforeAssignment };
+    return {
+      rootScope: this.rootScope!,
+      errors,
+      deferredConstraints: deferred,
+      readsBeforeAssignment: this.readsBeforeAssignment,
+      otherReads: this.otherReads,
+    };
   }
 
   visitModuleRoot(block: AstStatBlock): void {
@@ -685,6 +695,7 @@ export class ConstraintGenerator {
       }
 
       emplaceType(ty, boundType(domainTy));
+      this.otherReads.set(ty, this.builtinTypes.errorType);
     }
 
     for (const ty of this.unionsToSimplify) this.addConstraint(scope, block.location, { kind: "SimplifyConstraint", ty });
@@ -1573,9 +1584,21 @@ export class ConstraintGenerator {
     return this.globalScope.lookup(name) ?? this.builtinTypes.errorType;
   }
 
-  private recordTypeBeforeAssignment(name: string): void {
-    const assigned = this.rootScope!.bindings.get(name)?.typeId;
-    if (assigned) this.typesBeforeAssignment.set(assigned, this.typeBeforeAssignment(name));
+  private readGlobalType(name: string, ty: TypeId): TypeId {
+    if (!this.uninitializedGlobals.has(name)) return ty;
+    const read = this.arena.addType(boundType(ty));
+    this.readsBeforeAssignment.set(read, this.typeBeforeAssignment(name));
+    return read;
+  }
+
+  private readFieldType(ty: TypeId): TypeId {
+    const name = this.globalOfAssignedType.get(ty);
+    return name === undefined ? ty : this.readGlobalType(name, ty);
+  }
+
+  private recordFieldRead(subject: TypeId, read: TypeId): void {
+    const reads = this.readsBeforeAssignment.has(subject) ? this.readsBeforeAssignment : this.otherReads;
+    reads.set(read, this.builtinTypes.errorType);
   }
 
   private typeGlobalsReadByTheirFirstAssignment(assign: AstStatAssign): void {
@@ -2428,8 +2451,7 @@ export class ConstraintGenerator {
 
     const ty = this.lookup(scope, global.location, def, false);
     if (ty) {
-      if (this.uninitializedGlobals.has(global.name)) this.recordTypeBeforeAssignment(global.name);
-      return inference(ty, this.refinementArena.proposition(key, this.builtinTypes.truthyType));
+      return inference(this.readGlobalType(global.name, ty), this.refinementArena.proposition(key, this.builtinTypes.truthyType));
     } else return inference(this.builtinTypes.errorType);
   }
 
@@ -2466,12 +2488,13 @@ export class ConstraintGenerator {
         suppressSimplification: false,
       });
       setOwner(get(blockedResult, "BlockedType")!, c);
+      this.recordFieldRead(obj, blockedResult);
       this.propIndexPairsSeen.set(propIndexPairKey(obj, index), blockedResult);
     }
 
     if (key) {
       const ty = this.lookup(scope, indexLocation, key.def, false);
-      if (ty) return inference(ty, this.refinementArena.proposition(key, this.builtinTypes.truthyType));
+      if (ty) return inference(this.readFieldType(ty), this.refinementArena.proposition(key, this.builtinTypes.truthyType));
 
       this.updateRValueRefinements(scope, key.def, result);
     }
@@ -2501,12 +2524,13 @@ export class ConstraintGenerator {
     const key = this.dfg.getRefinementKey(indexExpr);
     if (key) {
       const ty = this.lookup(scope, indexExpr.location, key.def);
-      if (ty) return inference(ty, this.refinementArena.proposition(key, this.builtinTypes.truthyType));
+      if (ty) return inference(this.readFieldType(ty), this.refinementArena.proposition(key, this.builtinTypes.truthyType));
       this.updateRValueRefinements(scope, key.def, result);
     }
 
     const c = this.addConstraint(scope, indexExpr.expr.location, { kind: "HasIndexerConstraint", resultType: result, subjectType: obj, indexType });
     setOwner(get(result, "BlockedType")!, c);
+    this.recordFieldRead(obj, result);
 
     if (key) return inference(result, this.refinementArena.proposition(key, this.builtinTypes.truthyType));
     else return inference(result);
@@ -3588,7 +3612,10 @@ export class ConstraintGenerator {
 
     visitAst(program, gp);
 
-    for (const name of gp.uninitializedGlobals) this.uninitializedGlobals.add(name);
+    for (const name of gp.uninitializedGlobals) {
+      this.uninitializedGlobals.add(name);
+      this.globalOfAssignedType.set(globalScope.bindings.get(name)!.typeId, name);
+    }
 
     const tfgp = new GlobalPrepopulator(this.typeFunctionRuntime.rootScope!, this.arena, this.dfg);
     visitAst(program, tfgp);

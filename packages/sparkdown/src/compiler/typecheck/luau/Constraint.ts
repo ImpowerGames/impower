@@ -195,7 +195,8 @@ export interface ConstraintSet {
   rootScope: Scope;
   errors: LuauTypeError[];
   deferredConstraints: Constraint[];
-  typesBeforeAssignment: Map<TypeId, TypeId>;
+  readsBeforeAssignment: Map<TypeId, TypeId>;
+  otherReads: Map<TypeId, TypeId>;
 }
 
 let nextConstraintSerial = 0;
