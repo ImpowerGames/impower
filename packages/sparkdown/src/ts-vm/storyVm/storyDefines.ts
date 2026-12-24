@@ -1,19 +1,12 @@
 import { INDEX_DEPTH_LIMIT, storedFieldNames } from "../storedFields";
-import { inheritedEntries } from "../typeFields";
-import { ObjectValue, StringValue, VariablePointerValue } from "../Value";
+import { DEFINE_MARKER, DEFINE_PARENT_MARKER, inheritedEntries, isDeclaredUnder, metaText } from "../typeFields";
+import { ObjectValue, VariablePointerValue } from "../Value";
 import type { Define, ValueMap } from "../../vm";
 import type { ProgramStory } from "../ProgramStory";
 import { copyFields } from "./storyValues";
 
-const DEFINE_MARKER = "__define";
-const DEFINE_PARENT_MARKER = "__defineParent";
 const INDEX_MARKER = "__index";
 const MAX_LEVELS = 64;
-
-const metaText = (table: ObjectValue, key: string): string | null => {
-  const entry = table.metatable?.value?.get(key);
-  return entry instanceof StringValue ? entry.value : null;
-};
 
 const isDefine = (value: unknown): value is ObjectValue =>
   value instanceof ObjectValue && metaText(value, DEFINE_MARKER) !== null;
@@ -74,10 +67,12 @@ export const definesOf = (story: ProgramStory): Define[] => {
     }
     list(value);
     const lister = metaText(value, DEFINE_MARKER)!;
-    for (const member of value.value?.values() ?? []) {
+    for (const [key, member] of value.value ?? []) {
       if (isDefine(member)) {
         list(member);
-        within.get(member)!.add(lister);
+        if (isDeclaredUnder(value, member, key)) {
+          within.get(member)!.add(lister);
+        }
       }
     }
   }

@@ -1,3 +1,4 @@
+import { luauKeyText } from "@impower/sparkdown/src/compiler/syntax";
 import {
   Command,
   type CompletionItem,
@@ -29,6 +30,8 @@ export const isStructContainer = (value: unknown): boolean =>
   Array.isArray(value) ||
   (value !== null && typeof value === "object" && !("$type" in value) && !("$name" in value));
 
+const snippetText = (text: string): string => text.replace(/[\\$}]/g, "\\$&");
+
 export const structPropertyCompletion = (
   name: string,
   container: boolean,
@@ -37,9 +40,10 @@ export const structPropertyCompletion = (
 ): CompletionItem => {
   const restOfEntry = /^[^;}]*/.exec(textAfterCursor)![0].trim();
   const braced = container && !restOfEntry;
+  const key = separator === " = " ? luauKeyText(name) : name;
   return {
     label: name,
-    insertText: name + (restOfEntry ? "" : braced ? " { $0 }" : separator),
+    insertText: (braced ? snippetText(key) : key) + (restOfEntry ? "" : braced ? " { $0 }" : separator),
     kind: CompletionItemKind.Property,
     insertTextMode: InsertTextMode.asIs,
     command: braced ? undefined : Command.create("suggest", "editor.action.triggerSuggest"),

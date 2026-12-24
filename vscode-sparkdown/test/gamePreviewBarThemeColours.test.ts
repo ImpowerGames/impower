@@ -116,6 +116,7 @@ beforeAll(async () => {
     { extensionUri: "ext" },
   );
   browser = await chromium.launch();
+  await paint(template, THEMES["Light Modern"]);
 }, 120_000);
 
 afterAll(async () => {

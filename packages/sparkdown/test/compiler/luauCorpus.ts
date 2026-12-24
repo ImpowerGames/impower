@@ -18,7 +18,7 @@ export interface CorpusInput {
 
 export const CORPUS_INVENTORY: Record<CorpusSource, number> = {
   conformance: 54,
-  typecheck: 2149,
+  typecheck: 2445,
   lint: 89,
   autocomplete: 77,
   "line-start": 50,
@@ -38,6 +38,8 @@ export interface KnownCorpusFailure {
 
 const INTEGER_DIVERGENCE = "docs/runtime/DIVERGENCES.md#luaus-native-64-bit-integers-are-unsupported";
 const INTEGER_REASON = "Luau accepts the literals; Sparkdown deliberately rejects native 64-bit integers";
+const CLASS_DIVERGENCE = "docs/runtime/DIVERGENCES.md#no-class-declarations";
+const CLASS_REASON = "`class` opens no declaration, so the `:` before the table type of a `public` field is left unread";
 const LOOP_HEADER_REASON = "a function value in a `for … in` header closes the loop at the function's `end`, since the loop's rule ends after any `end`";
 const STRAY_BRACKET_REASON = "a story block's condition with a stray bracket in an open parenthesis compiles with no error";
 const LOST_LOOP_REASON =
@@ -54,6 +56,10 @@ export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
   { input: "conformance/native.luau", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
   { input: "file/native.luau", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
   { input: "typecheck/TypeInfer.functions.test.cpp/fuzz_must_follow_in_overload_resolution", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
+  { input: "typecheck/TypeInfer.classes.test.cpp/read_nested_field_of_uninitialized", check: "incomplete", divergence: CLASS_DIVERGENCE, reason: CLASS_REASON },
+  { input: "typecheck/TypeInfer.classes.test.cpp/typeof_indexing_ice_in_class_prop_typeof", check: "incomplete", divergence: CLASS_DIVERGENCE, reason: CLASS_REASON },
+  { input: "typecheck/TypeInfer.classes.test.cpp/variadic_constructor", check: "incomplete", divergence: CLASS_DIVERGENCE, reason: CLASS_REASON },
+  { input: "typecheck/TypeInfer.classes.test.cpp/variadic_constructor_with_leading_positional_arguments", check: "incomplete", divergence: CLASS_DIVERGENCE, reason: CLASS_REASON },
   { input: "file/integers.luau", check: "syntax", divergence: INTEGER_DIVERGENCE, reason: INTEGER_REASON },
   { input: "file/integers_regspill.luau", check: "syntax", divergence: INTEGER_DIVERGENCE, reason: INTEGER_REASON },
   {
