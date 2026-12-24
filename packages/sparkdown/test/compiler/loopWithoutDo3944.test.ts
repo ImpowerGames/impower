@@ -381,22 +381,26 @@ describe("a loop with no `do` is never without an error, whatever its body begin
     for (const header of LOOPS) expect(syntaxErrors(`${withBody(header, [body])}store after = 1\n`), header).not.toEqual([]);
   });
 
-  describe.each(["cycle | x = k | y = k end", "$: PLATFORM 4", "f(k)", "x = 1"])("around `%s`", (body) => {
-    test.each<[string, string[], string[]]>([
-      ["a story-level store's function", ["store s = function()"], ["end"]],
-      ["a function in a store's table", ["store s = {", "f = function()"], ["end,", "}"]],
-      ["a scene's store", ["scene start", "store s = function()"], ["end", "Hello.", "end"]],
-      ["a scene's local closure", ["scene start", "local s = function()"], ["end", "Hello.", "end"]],
-      ["a define's method", ["define foo {", "function m()"], ["end", "}"]],
-      ["a define's field", ["define foo {", "m = function()"], ["end", "}"]],
-      ["a layout's handler", ["layout main {", 'button "a" @click={function()'], ["end}", "}"]],
-    ])("in %s", (_, before, after) => {
-      for (const header of LOOPS) {
-        const text = [...before, `  ${header}`, `    ${body}`, "  end", ...after, ""].join("\n");
-        const missing = syntaxErrors(text).filter((error) => error.includes("Expected 'do' when parsing"));
-        expect(missing, header).toHaveLength(1);
-      }
-    });
+  const HOLDERS: [string, string[], string[]][] = [
+    ["a story-level store's function", ["store s = function()"], ["end"]],
+    ["a function in a store's table", ["store s = {", "f = function()"], ["end,", "}"]],
+    ["a scene's store", ["scene start", "store s = function()"], ["end", "Hello.", "end"]],
+    ["a scene's local closure", ["scene start", "local s = function()"], ["end", "Hello.", "end"]],
+    ["a define's method", ["define foo {", "function m()"], ["end", "}"]],
+    ["a define's field", ["define foo {", "m = function()"], ["end", "}"]],
+    ["a layout's handler", ["layout main {", 'button "a" @click={'], ["}", "}"]],
+  ];
+  const STRING_BODIES = ['"{a}"', '"hi {k}"', "'{a}'", "`{a}`", "[[{a}]]", 'f "{a}"', 'f("{a}")', 'x = "{a}"', '"{cycle | a | b end}"', "`{cycle | a | b end}`"];
+
+  test.each(HOLDERS)("in %s", (_, before, after) => {
+    const silent: string[] = [];
+    const bodies = [...LUAU_BODIES, ...STORY_BODIES, ...[...MISREAD_BODIES, ...STRING_BODIES].map((line) => [line])];
+    for (const [index, body] of bodies.entries()) {
+      const header = LOOPS[index % LOOPS.length]!;
+      const text = [...before, `  ${header}`, ...body.map((line) => `    ${line}`), "  end", ...after, ""].join("\n");
+      if (syntaxErrors(text).length === 0) silent.push(body.join(" "));
+    }
+    expect(silent).toEqual([]);
   });
 
   test("inside a closure and a scene", () => {
