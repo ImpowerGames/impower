@@ -285,7 +285,9 @@ function clauseValueIssues(
     const valueKind = value ? directiveValueKind(value.text) : undefined;
     const message = expectedClauseValueMessage(directive, keyword, value?.text, valueKind);
     if (!message) continue;
-    if (value) {
+    if (directive.kind === "layout" && keyword === "to") {
+      outcomes.push(validationDiagnostic(message, clause.word.from, (value ?? clause.word).to, DiagnosticSeverity.Error));
+    } else if (value) {
       outcomes.push(validationDiagnostic(message, value.from, value.to, DiagnosticSeverity.Error));
     } else {
       const missingAt = nextNonWhitespaceOffset(clause.word.to, node, place);

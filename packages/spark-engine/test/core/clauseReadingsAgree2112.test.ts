@@ -347,7 +347,7 @@ function expected(bracket: Bracket, content: string, chunk: Chunk, parsed: reado
     if (chunk.tag === "layout") {
       if (target) link("layout", target);
       for (const step of chunk.to ?? []) link("layout", step);
-      imageNames();
+      reading.strays.push(...chunk.assets.filter((asset) => isName(asset.split(":")[0]!)));
     } else if (chunk.tag === "load") {
       if (target) link("load", target);
       for (const asset of chunk.assets) {
@@ -579,9 +579,9 @@ function compilerReadingsOf(text: string, keep: (line: number, from: number) => 
     else if (message.startsWith("Write the morph's name")) reading(line).pick = at;
     else if (/ is not (?:a clause|part of a clause)/.test(message)) reading(line).strays.push(at);
     else if (/should be followed by/.test(message)) {
-      reading(line).valueErrors.push(`${message.match(/^`([^`]+)`/)?.[1] ?? "?"}:${zeroWidth ? "missing" : "invalid"}`);
+      reading(line).valueErrors.push(`${message.match(/^`([^`]+)`/)?.[1] ?? "?"}:${zeroWidth || at === "to" ? "missing" : "invalid"}`);
     } else if (/is a flag and cannot take an argument/.test(message)) reading(line).flagArguments.push(at.split(/[ \t]+/).join(" "));
-    else if (/^`to` comes right after the layout|^`(?:close|clear)` takes no `to`/.test(message)) reading(line).valueErrors.push(`to:${zeroWidth ? "missing" : "invalid"}`);
+    else if (/^`to` comes right after the layout|^`(?:close|clear)` takes no `to`/.test(message)) reading(line).valueErrors.push(`to:${at === "to" ? "missing" : "invalid"}`);
     else if (message.endsWith("has no stream to clear.") || message.startsWith("Incomplete `clear`")) reading(line).clearWarning = true;
     else if (message.startsWith("`play` takes one video name")) reading(line).playArity = true;
     else if (message.startsWith("Unrecognized")) reading(line).unrecognizedControl = at;

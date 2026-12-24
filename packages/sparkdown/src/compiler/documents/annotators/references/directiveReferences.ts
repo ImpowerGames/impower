@@ -91,7 +91,7 @@ function targetDirectiveReferences(directive: SourceDirective): RefRange[] {
 }
 
 function imageNameReferences(directive: SourceDirective): RefRange[] {
-  if (directive.kind === "cutscene") return [];
+  if (directive.kind === "cutscene" || directive.kind === "layout") return [];
   const references: RefRange[] = [];
   for (const name of directive.names) {
     const pictures = pictureNamesOf(name.text);

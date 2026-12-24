@@ -63,17 +63,24 @@ describe("`[[open menu to settings]]` opens a layout inside another (I-3862)", (
   });
 
   test.each([
-    ["[[open menu to 3]]", "error 3: `to` should be followed by the name of a layout that shows inside `menu`, as `[[open menu to settings]]`"],
-    ["[[open menu to]]", "error : `to` should be followed by the name of a layout that shows inside `menu`, as `[[open menu to settings]]`"],
-    ["[[close menu to settings]]", "error settings: `close` takes no `to`: it closes the whole layout, as `[[close menu]]`"],
-    ["[[clear textstream to settings]]", "error settings: `clear` takes no `to`: it clears the layout wherever it shows, as `[[clear textstream]]`"],
+    ["[[open menu to 3]]", "error to 3: `to` should be followed by the name of a layout that shows inside `menu`, as `[[open menu to settings]]`"],
+    ["[[open menu to]]", "error to: `to` should be followed by the name of a layout that shows inside `menu`, as `[[open menu to settings]]`"],
+    ["[[close menu to settings]]", "error to settings: `close` takes no `to`: it closes the whole layout, as `[[close menu]]`"],
+    ["[[clear textstream to settings]]", "error to settings: `clear` takes no `to`: it clears the layout wherever it shows, as `[[clear textstream]]`"],
     ["[[open menu to hud]]", "warning hud: `menu` does not list `hud` in its slot"],
     ["[[open menu to attic]]", "warning attic: Cannot find layout named `attic`"],
     ["[[open menu to settings to hud]]", "warning hud: `settings` does not list `hud` in its slot"],
+    [
+      "[[open menu settings]]",
+      "error settings: `settings` is not a clause. To open a layout inside `menu`, write `to` before its name: `[[open menu to settings]]`",
+    ],
+    ["[[close menu settings]]", "error settings: `settings` is not a clause: `close` takes one layout."],
+    ["[[open menu mia:happy]]", "error mia:happy: `mia:happy` is not a clause."],
+    ["[[open menu 3]]", "error 3: Invalid syntax"],
     ["[[open menu to settings extra]]", "error extra: `extra` is not a clause."],
     [
       "[[open menu using fade to settings]]",
-      "error settings: `to` comes right after the layout it opens inside, before the line's other words\n> e.g. `[[open menu to settings]]`",
+      "error to settings: `to` comes right after the layout it opens inside, before the line's other words\n> e.g. `[[open menu to settings]]`",
     ],
   ])("%s is reported", (line, report) => {
     expect(reported(line)).toEqual([report]);
