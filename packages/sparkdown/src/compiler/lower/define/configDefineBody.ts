@@ -3,7 +3,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
-import { findChildByName } from "../../syntax/cstTraversal";
+import { findChildByName, findFrom } from "../../syntax/cstTraversal";
 import {
   type ConfigDefineKind,
   blockItemCandidates,
@@ -25,7 +25,7 @@ import {
   isSyntaxTrivia as isTrivia,
   lineTextSpan,
 } from "../../syntax/luauTreeHelpers";
-import { UNREAD_TOKENS } from "../../syntax/ruleNames";
+import { nodeNameSet, UNREAD_TOKENS } from "../../syntax/ruleNames";
 import {
   blockFieldWithoutAssignment,
   bodyFieldWithoutAssignment,
@@ -417,7 +417,7 @@ function readNestedListItem<N extends SyntaxNodeLike>(
     fields.push({
       kind: "item",
       line: span,
-      value: readConfigExpression(reader, reading.expr, reading.source.errors.length > 0),
+      value: readConfigExpression(reader, child, reading.expr, reading.source.errors.length > 0),
       ...(unseparated || reading.source.errors.length > 0 ? { misread: true as const } : {}),
     });
     last = skipSiblingThrough(child, span.to);
@@ -552,7 +552,7 @@ function readReportedScalarProperty<N extends SyntaxNodeLike>(
     keySpan,
     ...wordsBeforeKey(propNode),
     line: { from: keySpan.from, to: readTo },
-    value: readConfigExpression(reader, reading.expr, reported || reading.source.errors.length > 0),
+    value: readConfigExpression(reader, propNode, reading.expr, reported || reading.source.errors.length > 0),
   };
   fields.push(field);
   reports.lower((lowering, dropped) => {
@@ -611,7 +611,7 @@ function readConfigProperty<N extends SyntaxNodeLike>(
     keySpan,
     ...wordsBeforeKey(propNode),
     line: { from: keySpan.from, to: end },
-    value: readConfigExpression(reader, expr, reading ? reading.source.errors.length > 0 : false),
+    value: readConfigExpression(reader, propNode, expr, reading ? reading.source.errors.length > 0 : false),
   });
   return end;
 }
@@ -647,8 +647,19 @@ function readConfigBlock<N extends SyntaxNodeLike>(
   };
 }
 
+const BRACED: ReadonlySet<string> = nodeNameSet(["LuauTable", "LuauDefineBlock"]);
+
+function writtenBrace(from: SyntaxNodeLike, open: number): number | null {
+  let holder: SyntaxNodeLike | null = from;
+  while (holder && holder.to <= open) holder = holder.nextSibling;
+  const table = holder && findFrom(holder, (node) => node.from === open && BRACED.has(node.name));
+  const end = table && findChildByName(table, `${table.name}_end`);
+  return end && end.to > end.from ? end.from : null;
+}
+
 function readConfigExpression<N extends SyntaxNodeLike>(
   reader: ConfigBodyReaderState<N>,
+  from: SyntaxNodeLike,
   expr: AstExpr,
   reported = false,
 ): ConfigValue {
@@ -663,7 +674,7 @@ function readConfigExpression<N extends SyntaxNodeLike>(
       fields.push({
         kind: "item",
         line,
-        value: readConfigExpression(reader, item.value, reported),
+        value: readConfigExpression(reader, from, item.value, reported),
       });
       continue;
     }
@@ -682,18 +693,19 @@ function readConfigExpression<N extends SyntaxNodeLike>(
       keySpan,
       ...(item.kind === TableItemKind.General ? { keyInBrackets: true as const } : {}),
       line: { from: keySpan.from, to: line.to },
-      value: readConfigExpression(reader, item.value, reported),
+      value: readConfigExpression(reader, from, item.value, reported),
     });
   }
   const lastEnd = fields.reduce((end, field) => Math.max(end, field.line.to), span.from + 1);
   const closed = span.to - 1 >= lastEnd && reader.ctx.read(span.to - 1, span.to) === "}";
+  const close = closed ? span.to - 1 : writtenBrace(from, span.from);
   return {
     kind: "table",
     form: "table",
     fields,
     span,
     open: span.from + 1,
-    close: closed ? span.to - 1 : Number.MAX_SAFE_INTEGER,
+    close: close ?? Number.MAX_SAFE_INTEGER,
   };
 }
 

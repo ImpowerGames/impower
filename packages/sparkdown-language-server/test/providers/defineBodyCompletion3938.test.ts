@@ -380,6 +380,45 @@ describe("a field starts only where the value before it is finished (I-4097)", (
     expect(offers(aim, `reach = 1 ${SPAN}`)).toEqual([false, false]);
   });
 
+  const STRAY_THEN_UNFINISHED = ["1 2\n3 +", "a b\nc(", "1 = 2\nnot", "1 2 3\n4\n5 +", "pick(1 2)\n3 +", "{ 1 2 } +", "({ 1 2 }", "{ 1 2 }\n3 +", "| 1 +"];
+
+  const BROKEN = ["1 2\n3", "{ 1 2 }", "{ spread = 1 + }", "{ spread = }", "{ 1 { 2 } }", "{ a = { 1 2 } }", "{ 1 2\n}", "({ 1 2 })", "|", "| -- note"];
+
+  test.each(FORMS)("%s offers no field after a stray token and an unfinished line (I-4160)", (...form) => {
+    for (const value of STRAY_THEN_UNFINISHED) {
+      expect(offers(form, `KEY = ${value}\n`), value).toEqual([false, false]);
+    }
+  });
+
+  test.each(FORMS)("%s offers its fields after a closed table with a broken value and after a lone mark (I-4161)", (...form) => {
+    const starts = !isTable(form);
+    for (const value of BROKEN) {
+      expect(offers(form, `KEY = ${value}\n`), value).toEqual([starts, starts]);
+      if (!value.includes("--")) expect(offers(form, `KEY = ${value},\n`), value).toEqual([true, true]);
+    }
+    expect(offers(form, "KEY = { 1 2 } ")).toEqual([false, false]);
+  });
+
+  test("the compiler reads a field after a broken value exactly where one is offered", () => {
+    const values = [...STRAY_THEN_UNFINISHED.filter((value) => value !== "({ 1 2 }"), ...BROKEN];
+    const source = values.map((value, index) => `define spell.v${index} {\n  power = ${value}\n  steps = 77\n}\n`).join("\n");
+    const spells = compileProject(TYPES + source).context?.["spell"];
+    for (const [index, value] of values.entries()) {
+      expect(spells?.[`v${index}`]?.steps === 77, value).toBe(BROKEN.includes(value));
+    }
+  });
+
+  test("a broken table still offers its own fields before its closing brace", () => {
+    expect(labelsAt("define spell.mine {\n  aim = { reach = 1 2,\n  @1\n  }\n}\n")).toContain("spread");
+    expect(labelsAt("define spell.mine {\n  aim = { reach = 1 2,\n  @1\n  }\n}\n")).not.toContain("power");
+    expect(labelsAt("define spell.mine {\n  aim = { reach = 1 2,\n  @1\n}\n")).not.toContain("power");
+  });
+
+  test("a method after a finished value is no part of it, whatever the method holds", () => {
+    const method = "  function cast(self)\n    return 1 +\n  end\n";
+    expect(labelsAt(`define spell.mine {\n  steps = 1\n${method}  @1\n}\n`)).toContain("power");
+  });
+
   test("a table in parentheses offers the fields a table does, as the compiler reads both alike", () => {
     expect(labelsAt("define spell.mine {\n  aim = ({\n    @1\n  })\n}\n")).toContain("spread");
     expect(labelsAt("define style.mine {\n  hovered = ({\n    wi@1\n  })\n}\n")).toContain("width");

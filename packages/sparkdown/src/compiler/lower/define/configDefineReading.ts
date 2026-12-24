@@ -215,11 +215,16 @@ const BLOCK_COMMENT = /--\[(=*)\[[^]*?\]\1\]/g;
 // value-level: the text between a read key and the cursor
 const EMPTY_VALUE_LINE = /^[ \t]*=[ \t]*\r?\n/;
 
+// value-level: the text between a read key and its value
+const STRAY_VALUE_LINE = /^[ \t]*=[ \t]*(?!--)[^\s][^\n]*\n/;
+
 const continuesPastEmptyValue = (field: ConfigField, offset: number, read: Read) =>
   field.kind !== "item" &&
   !(field.kind === "field" && field.value.kind === "table") &&
   // value-level: the text between a read key and the cursor
-  EMPTY_VALUE_LINE.test(read(field.keySpan.to, offset));
+  (EMPTY_VALUE_LINE.test(read(field.keySpan.to, offset)) ||
+    // value-level: the text between a read key and its value
+    (field.kind === "field" && STRAY_VALUE_LINE.test(read(field.keySpan.to, Math.min(field.value.span.from, offset)))));
 
 // value-level: the source line holding the cursor
 const LINE_FIELD = /^([ \t,;]*)([\p{L}\p{N}_-]+)([ \t]*=[ \t]*)/u;

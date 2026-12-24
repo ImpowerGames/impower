@@ -285,11 +285,11 @@ export function luauExpressionStopsShort(text: string): boolean {
   let next = tokens.at(0);
   while (last && next) {
     const { from, to } = next;
+    if (next.text === "function" && isLuauNameAt(tokens[tokens.indexOf(next) + 1]?.from ?? to, text, cache)) return false;
     const { expr, errors } = readLuauExpressionAfter(from, text, undefined, cache);
     if (errors.some(({ location }) => luauPositionOffset(location.begin, text, cache) >= last.to)) return true;
     const end = Math.max(luauPositionOffset(expr.location.end, text, cache), to);
     next = tokens.find((token) => token.from >= end);
-    if (next && text.slice(end, next.from).includes("\n")) return false;
   }
   return false;
 }
