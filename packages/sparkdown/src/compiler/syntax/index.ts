@@ -23,6 +23,7 @@ export * from "./literals";
 export * from "./localBinding";
 export * from "./localScopes";
 export * from "./luauTreeHelpers";
+export * from "./parentClause";
 export * from "./parser";
 export * from "./propertyPath";
 export * from "./rootLocalParts";
