@@ -121,7 +121,7 @@ describe("the declaration sequence", () => {
     const code = declarationCode(root);
     expect(code.slice(0, 3)).toEqual([
       ["Int 1", "SetVar a flags 3"],
-      ["GetVar a", "Int 1", "Native +/2", "SetVar b flags 3"],
+      ["GuardValue 8", "GetVar a", "Int 1", "Native +/2", "SetVar b flags 3"],
       ["Int 3", "SetVar C flags 3"],
     ]);
     expect(code[3]).toEqual([
@@ -322,7 +322,7 @@ describe("a bad initializer", () => {
     ]);
   });
 
-  it("raises an initializer's error from the compile, which emits no program", () => {
+  it("keeps the program when an initializer raises an error, and logs nothing", () => {
     const text = 'const A = 2\nconst C = A * 3 + "x"\nscene start\n  Hello.\nend\n';
     const compiled = () => {
       const { warn, error } = console;
@@ -339,10 +339,8 @@ describe("a bad initializer", () => {
       }
     };
     const result = compiled();
-    expect(result.program.chunks).toBeUndefined();
-    expect(result.logged).toEqual([
-      "Error: attempt to perform arithmetic (add) on number and string",
-    ]);
+    expect(result.program.chunks).toBeDefined();
+    expect(result.logged).toEqual([]);
   });
 
   it("reports an initializer's error at the initializer's line", () => {
@@ -354,7 +352,7 @@ describe("a bad initializer", () => {
         {
           line: 1,
           message:
-            "The compile stopped at this statement, so no program was made: attempt to perform arithmetic (add) on number and string",
+            "This starting value raised an error when it ran: attempt to perform arithmetic (add) on number and string",
         },
       ]);
     } finally {
@@ -396,20 +394,20 @@ describe("a bad initializer", () => {
     expect(handled).toEqual([]);
   });
 
-  it("reports an initializer's warning and a later initializer's error, and stops", () => {
+  it("reports an initializer's warning and a later initializer's error", () => {
     const text = `${WARNING_SCRIPT}store b = a * 3 + "x"\n`;
     const { error } = console;
     console.error = () => {};
     try {
       const { program } = compileScript(text);
-      expect(program.chunks).toBeUndefined();
+      expect(program.chunks).toBeDefined();
       expect(reportsOf(program)).toEqual([
         JOIN_WARNING_AT(5),
         {
           line: 9,
           severity: DiagnosticSeverity.Error,
           message:
-            "The compile stopped at this statement, so no program was made: attempt to perform arithmetic (add) on number and string",
+            "This starting value raised an error when it ran: attempt to perform arithmetic (add) on number and string",
         },
       ]);
     } finally {
@@ -578,17 +576,17 @@ describe("the declaration VM a chunk store keeps between compiles", () => {
       expect(reportsOf(s.program), replace).toEqual(coldReports(s.text));
       outcomes.push(
         s.program.chunks
-          ? `program, ${reportsOf(s.program).length} warning`
+          ? `program, ${reportsOf(s.program).length}`
           : "error",
       );
     }
     expect(outcomes).toEqual([
-      "error",
-      "program, 1 warning",
-      "program, 0 warning",
-      "error",
-      "error",
-      "program, 1 warning",
+      "program, 2",
+      "program, 1",
+      "program, 0",
+      "program, 1",
+      "program, 2",
+      "program, 1",
     ]);
     expect(s.compiler.chunkStore!.declarationVm).toBe(vm);
     expect(rootHeldBy(vm)).toBe(s.compiler.chunkStore!.current);
@@ -617,7 +615,7 @@ describe("the declaration VM a chunk store keeps between compiles", () => {
       } as never),
     );
     expect(store.initializerRuns).toBe(runs + 1);
-    expect(preview.program?.chunks).toBeUndefined();
+    expect(reportsOf(preview.program!).map(({ line }) => line)).toEqual([s.text.split("\n").indexOf("store a = 1")]);
     expect(store.current).toBe(committed);
     expect(store.declarationVm).toBe(vm);
     expect(rootHeldBy(vm)).toBe(committed);

@@ -38,6 +38,10 @@ export class StringExpression extends Expression {
     return joinBytes((parts as Text[]).map((c) => c.bytes ?? textBytes(c.text)));
   }
 
+  override get canFail(): boolean {
+    return !this.content.every((c) => c instanceof Text);
+  }
+
   override get typeName(): string {
     return "String";
   }

@@ -3,6 +3,7 @@ import type { CompiledDirective, CompiledTag } from "../display/storyParts";
 export interface ProgramEmitter {
   emit(op: number, arg?: number, aux?: number, flags?: number): void;
   emitObject(obj: EmittedObject): void;
+  emitGuarded(values: number, emit: () => void): void;
   emitDecisionTest(obj: EmittedObject): void;
   readonly inDecisionTest: boolean;
   emitObjects(objects: readonly EmittedObject[]): void;
@@ -39,6 +40,7 @@ export interface ProgramEmitter {
 
 export interface EmittedObject {
   readonly ownDebugMetadata: unknown;
+  readonly valueRange?: unknown;
   EmitProgram(emitter: ProgramEmitter): void;
 }
 
@@ -58,7 +60,6 @@ export class StatementFailure extends Error {
     public readonly line: number,
     public readonly error: unknown,
     public readonly endLine = line,
-    public readonly raisedAt?: { readonly uri: string; readonly line: number },
   ) {
     super(error instanceof Error ? error.message : String(error));
   }

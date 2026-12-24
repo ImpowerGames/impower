@@ -15,6 +15,7 @@ import { Conditional } from "../inkjs/compiler/Parser/ParsedHierarchy/Conditiona
 import type { ConditionalSingleBranch } from "../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
 import { Divert } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { CallValueExpression } from "../inkjs/compiler/Parser/ParsedHierarchy/Expression/CallValueExpression";
+import type { Expression } from "../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import type { FlowBase } from "../inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowBase";
 import { FunctionCall } from "../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import { Gather } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
@@ -244,9 +245,13 @@ export class BinaryProgramWriter implements ProgramEmitter {
         if (!assignment.expression) {
           this.unsupported(assignment.typeName);
         }
-        this.emitObject(assignment.expression);
+        if (assignment.isDefineDeclaration) {
+          this.emitObject(assignment.expression);
+        } else {
+          this.emitStartingValue(assignment.expression);
+        }
         for (const discarded of assignment.discarded) {
-          this.emitObject(discarded);
+          this.emitStartingValue(discarded);
           this.emit(Op.Pop);
         }
         const spread = assignment.spreadTo;
@@ -284,6 +289,14 @@ export class BinaryProgramWriter implements ProgramEmitter {
       }
     }
     return this.finish(input);
+  }
+
+  protected emitStartingValue(value: Expression): void {
+    if (value.canFail) {
+      this.emitGuarded(1, () => this.emitObject(value));
+    } else {
+      this.emitObject(value);
+    }
   }
 
   protected begin(input: StatementInput): void {
@@ -415,7 +428,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
   }
 
   emitObject(obj: EmittedObject, lineStart?: number): void {
-    const own = obj.ownDebugMetadata as DebugMetadata | null;
+    const own = (obj.valueRange ?? obj.ownDebugMetadata) as DebugMetadata | null;
     if (own) {
       this._ranges.push(own);
       this.row(own);
@@ -428,6 +441,12 @@ export class BinaryProgramWriter implements ProgramEmitter {
       this._ranges.pop();
       this.row(this._ranges[this._ranges.length - 1] ?? null);
     }
+  }
+
+  emitGuarded(values: number, emit: () => void): void {
+    const end = this.jump(Op.GuardValue, 0, values);
+    emit();
+    this.bind(end);
   }
 
   get inDecisionTest(): boolean {
@@ -1643,11 +1662,6 @@ export const describeInstruction = (
     case Op.EnterBlock:
     case Op.DeclareValue:
       return `${name} ${arg}`;
-    case Op.Jump:
-    case Op.JumpIfFalse:
-    case Op.JumpIfKeep:
-    case Op.Choice:
-      return `${name} ${offset + 2 + arg}${flagText}`;
     case Op.Done:
       return flags & DONE_HOLD ? `${name} hold` : name;
     case Op.CallValue:
@@ -1659,9 +1673,11 @@ export const describeInstruction = (
     case Op.Const:
       return `${name} ${CONST_NAMES[aux] ?? aux}`;
     default:
-      return name;
+      return JUMPS.has(op) ? `${name} ${offset + 2 + arg}${flagText}` : name;
   }
 };
+
+const JUMPS: ReadonlySet<number> = new Set([Op.Jump, Op.JumpIfFalse, Op.JumpIfKeep, Op.Choice, Op.GuardValue]);
 
 const CONST_NAMES: Record<number, string> = {
   [ConstValue.Nil]: "nil",

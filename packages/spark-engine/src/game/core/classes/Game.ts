@@ -10,7 +10,7 @@ import {
   STORY_VM_BACKEND,
   type ProgramVmBackend,
 } from "@impower/sparkdown/src/program/ProgramVmBackend";
-import type { Diagnostic, Host, Vm } from "@impower/sparkdown/src/vm";
+import type { DeclarationDiagnostic, Diagnostic, Host, Vm } from "@impower/sparkdown/src/vm";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
 import { ErrorType } from "../enums/ErrorType";
 import type { GameConfiguration } from "../types/GameConfiguration";
@@ -203,7 +203,7 @@ export class Game<T extends M = {}> extends GameSurface {
     this._runner?.discardOpenStoryLine();
     const before = this._programView.update(program);
     const root = this._programView.root;
-    let declared: readonly Diagnostic[] = [];
+    let declared: readonly DeclarationDiagnostic[] = [];
     if (created) {
       this.createStory(root, created);
     } else {
@@ -225,7 +225,9 @@ export class Game<T extends M = {}> extends GameSurface {
     this._vm.trackChanges(program.sparkle?.layouts ? "on" : "off");
     this._preview.noteChangedFlows(before, program);
     this._runner.useProgram(root);
-    this.reportDiagnostics(declared);
+    if (!created && !this._declarationsCarried) {
+      this._runner.declarations.report(declared);
+    }
     this._breakpoints.resolve();
     if (this._moduleNames.length > 0) {
       this.syncContextChannels();
@@ -245,10 +247,6 @@ export class Game<T extends M = {}> extends GameSurface {
         collapseWhitespace: false,
       }),
     );
-    const refused = diagnostics[0];
-    if (refused) {
-      throw new Error(refused.message);
-    }
     this._vm = vm;
     this.adoptCollaborators(
       createCollaborators(
@@ -259,6 +257,7 @@ export class Game<T extends M = {}> extends GameSurface {
         options,
       ),
     );
+    this._runner.declarations.hold(diagnostics);
     this._declarationsRun += 1;
   }
 
@@ -292,7 +291,8 @@ export class Game<T extends M = {}> extends GameSurface {
           this._state = "previewing";
         }
       },
-      report: (message, type, location) => this.Error(message, type, location),
+      report: (message, type, location, endsStory) =>
+        this.Error(message, type, location, endsStory),
     };
   }
 
@@ -459,6 +459,7 @@ export class Game<T extends M = {}> extends GameSurface {
       this.holdingPrints(() => this.jumpTo(startAddress));
       this._scenes.observe(startAddress);
     }
+    this._runner.declarations.reportHeld();
     this.reportPrintsBeforeRun();
     this._saves.noteFirstScene();
     this._beats.firstBeatStill = held;
@@ -614,8 +615,9 @@ export class Game<T extends M = {}> extends GameSurface {
     message: string,
     type: ErrorType,
     location?: ScriptLocation | null,
+    endsStory?: boolean,
   ) {
-    this._reporter.error(message, type, location);
+    this._reporter.error(message, type, location, endsStory);
   }
 
   warn(message: string, location?: ScriptLocation) {

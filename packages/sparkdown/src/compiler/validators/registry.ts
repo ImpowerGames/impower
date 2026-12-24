@@ -53,7 +53,7 @@ import { SELECTOR_SYNTAX } from "./syntax/selectorSyntax";
 import { SHOWING_POSITION } from "./syntax/showingPosition";
 import { SPARKLE_PROP_SYNTAX, SPARKLE_TREE_SYNTAX } from "./syntax/sparkleSyntax";
 import { STORE_SYNTAX } from "./syntax/storeSyntax";
-import { HEADER_TRAILING_TEXT, STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT } from "./syntax/storyTextSyntax";
+import { HEADER_TRAILING_TEXT, STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT, UNCLOSED_FRONT_MATTER } from "./syntax/storyTextSyntax";
 import { STRAY_CLAUSES } from "./syntax/strayClauses";
 import { UNNAMED_CLEAR } from "./syntax/unnamedClear";
 import { USING_LINE_FORM } from "./syntax/usingLineForm";
@@ -83,6 +83,7 @@ export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   STRAY_CLAUSES,
   UNCLOSED_BLOCK_COMMENT,
   UNCLOSED_DIRECTIVE,
+  UNCLOSED_FRONT_MATTER,
   UNNAMED_CLEAR,
   USING_LINE_FORM,
 ];

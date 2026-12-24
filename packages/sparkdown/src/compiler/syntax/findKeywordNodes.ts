@@ -1,6 +1,6 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { PassWork, PassWorkRecorder } from "../types/diagnosticTypes";
-import { TOP_LEVEL_BOUND, topLevelBounds, topLevelNodes } from "./cstTraversal";
+import { firstEndingAtOrAfter, TOP_LEVEL_BOUND, topLevelBounds, topLevelNodes } from "./cstTraversal";
 import { keptBeforeEdit, treeMark, type TreeMark } from "./treeEdits";
 
 const recordEvaluated = (work: PassWork, uri: string, rows: number): void => {
@@ -62,17 +62,6 @@ export interface KeywordMatch<V> {
   readonly to: number;
   readonly value: V;
 }
-
-const firstEndingAtOrAfter = (nodes: readonly SyntaxNode[], at: number): number => {
-  let lo = 0;
-  let hi = nodes.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (nodes[mid]!.to < at) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-};
 
 const lastStartingAtOrBefore = (nodes: readonly SyntaxNode[], at: number): number => {
   let lo = 0;

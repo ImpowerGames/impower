@@ -1,5 +1,5 @@
 import { ownEntry } from "../../../core/utils/ownEntry";
-import { type SceneBeat } from "@impower/sparkdown/src/compiler/types";
+import { type LineBeat } from "../utils/loadingBeats";
 import { type Instructions } from "../../../core/types/Instructions";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
 import { type LoadAudioPlayerParams } from "../../audio/types/LoadAudioPlayerParams";
@@ -219,7 +219,7 @@ export class AssetItemResolver {
     return items;
   }
 
-  itemsForBeats(beats: Iterable<SceneBeat>, media: PredictedMedia): AssetItem[] {
+  itemsForBeats(beats: Iterable<LineBeat>, media: PredictedMedia): AssetItem[] {
     const images: string[] = [];
     const layouts: string[] = [];
     const audios: string[] = [];
