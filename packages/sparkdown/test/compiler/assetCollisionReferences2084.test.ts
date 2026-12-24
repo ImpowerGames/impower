@@ -138,7 +138,8 @@ describe("every way a script names the asset (I-2084)", () => {
     ["a filtered picture, on its base name", scene("[[show portrait beach:happy]]", "Hello."), ["1:beach"]],
     ["one name of several", scene("[[show portrait beach + sea]]", "Hello."), ["1:beach"]],
     ["a typed definition value", ["define filteredimage.dusk {", "  image = image.beach", "}", ""], ["1:beach"]],
-    ["a bare definition value", ["define layeredimage.shore {", "  assets = { beach }", "}", ""], ["1:beach"]],
+    ["a listed definition value", ["define layeredimage.shore {", "  assets = { image.beach }", "}", ""], ["1:beach"]],
+    ["no bare word, which names a variable", ["define layeredimage.shore {", "  assets = { beach }", "}", ""], []],
     ["a Luau expression", ["function f()", "  return image.beach.src", "end", ""], ["1:beach"]],
     ["a character's avatar", ["define character.ava {", '  avatar = "beach"', "}", ""], ["1:beach"]],
   ] as const)("warns on %s", (_, lines, expected) => {
@@ -179,7 +180,7 @@ describe("every way a script names the asset (I-2084)", () => {
   it("does not warn on a name the author's own definition answers instead of the files", () => {
     const lines = [
       "define layeredimage.beach {",
-      "  assets = { sea }",
+      "  assets = { image.sea }",
       "}",
       "define filteredimage.dusk {",
       "  image = image.sea",

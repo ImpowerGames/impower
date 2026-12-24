@@ -3,9 +3,11 @@ import {
   type SceneBeat,
 } from "@impower/sparkdown/src/compiler/types";
 
+export type LineBeat = Omit<SceneBeat, "address">;
+
 const memo = new WeakMap<readonly SceneBeat[], SceneBeat[]>();
 
-export const loads = (beat: SceneBeat): boolean =>
+export const loads = (beat: LineBeat): boolean =>
   Boolean(beat.image || beat.audio || beat.layouts || beat.loads);
 
 export function loadingBeats(entry: Pick<SceneAssets, "beats">): SceneBeat[] {
@@ -18,7 +20,7 @@ export function loadingBeats(entry: Pick<SceneAssets, "beats">): SceneBeat[] {
   return loading;
 }
 
-export const showsText = (beat: SceneBeat): boolean => beat.text === true;
+export const showsText = (beat: LineBeat): boolean => beat.text === true;
 
 const shownMemo = new WeakMap<readonly SceneBeat[], number[]>();
 

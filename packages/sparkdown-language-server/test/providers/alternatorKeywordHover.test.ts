@@ -41,8 +41,8 @@ describe("alternator keyword hover", () => {
       "cycle\n| In A.\n| In B.\nend",
       "chain | In A. | In B. end",
       "shuffle | In A. | In B. end",
-      "match(mood)\n| happy = Smile.\n| other = Wait.\nend",
-      "plural(coins) | one = A coin. | other = Coins. end",
+      "match(mood)\n| happy => Smile.\n| other => Wait.\nend",
+      "plural(coins) | one => A coin. | other => Coins. end",
     ];
     for (const text of lines) {
       const keyword = text.split(/[\s(]/)[0]!;
@@ -57,8 +57,8 @@ describe("alternator keyword hover", () => {
 
   it("shows an option named by a number for `match` and `plural`", async () => {
     for (const [text, example] of [
-      ["match(score) | 10 = A. | other = B. end", "match(score) | 10 = Perfect. | other = Close. end"],
-      ["plural(coins) | 0 = A. | other = B. end", "plural(coins) | 0 = No coins. | one = A coin. | other = Some coins. end"],
+      ["match(score) | 10 => A. | other => B. end", "match(score) | 10 => Perfect. | other => Close. end"],
+      ["plural(coins) | 0 => A. | other => B. end", "plural(coins) | 0 => No coins. | one => A coin. | other => Some coins. end"],
     ] as const) {
       expect((await hoverAt(text, 1))?.value, text).toContain("`" + example + "`");
       expect((await hoverAt(example, 1))?.marked, example).toBe(example.split("(")[0]);
@@ -108,7 +108,7 @@ describe("alternator keyword hover", () => {
   });
 
   it("explains option-start nesting on a conditional set whose value is a bare name", async () => {
-    for (const text of ["cycle | match mood | happy = A. | other = B. end | C. end", "cycle | plural coins | one = A. | other = B. end | C. end"]) {
+    for (const text of ["cycle | match mood | happy => A. | other => B. end | C. end", "cycle | plural coins | one => A. | other => B. end | C. end"]) {
       const keyword = text.split(" ")[2]!;
       const inner = await hoverAt(text, at(text, keyword) + 1);
       expect(inner?.marked, text).toBe(keyword);
@@ -200,7 +200,7 @@ describe("alternator keyword hover", () => {
 
 describe("alternator keyword completion at an option's start", () => {
   it("offers the keywords matching what is typed at an option's start", () => {
-    for (const source of ["queue | q@1 | In B. end", "queue | q@1", "cycle\n| q@1\nend", "plural(n) | one = q@1 | other = b end"]) {
+    for (const source of ["queue | q@1 | In B. end", "queue | q@1", "cycle\n| q@1\nend", "plural(n) | one => q@1 | other => b end"]) {
       const { labels, items } = complete(source);
       expect(labels, source).toContain("queue");
       expect(labels, source).not.toContain("cycle");

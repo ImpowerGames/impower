@@ -27,7 +27,7 @@ describe("a run file whose code raises while the declarations run (I-3890)", () 
         .filter(([method, params]) => method === "textDocument/publishDiagnostics" && (params as { uri: string }).uri === BOOM)
         .map(([, params]) => (params as { diagnostics: { message: string; range: { start: { line: number } } }[] }).diagnostics)
         .at(-1)
-        ?.filter((d) => d.message === "The compile stopped at this line, so no program was made: boom")
+        ?.filter((d) => d.message === "This line raised an error when it ran: boom")
         .map((d) => d.range.start.line);
     const owner = () => (workspace as any)._lastPublishedDiagnostics.get(BOOM)?.owner;
 

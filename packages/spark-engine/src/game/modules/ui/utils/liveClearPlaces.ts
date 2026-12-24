@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import {
   clearMarkOf,
   isCast,
@@ -222,7 +223,7 @@ export class ClearPlaces {
   }
 
   protected rootOf(layout: string, screen: boolean): string | undefined {
-    return this._catalog.rootOf(screen ? `screen:${this._sparkle?.layouts?.[layout]?.screen}` : `layout:${layout}`);
+    return this._catalog.rootOf(screen ? `screen:${ownEntry(this._sparkle?.layouts, layout)?.screen}` : `layout:${layout}`);
   }
 
   protected leaves(path: LayoutTreePath, owner: TemplatedOwner): boolean {

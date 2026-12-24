@@ -53,7 +53,7 @@ export interface Reference {
   linkable?: boolean;
   castTarget?: boolean;
   colorKeyword?: boolean;
-  asset?: { types: string[]; name: string; typed?: boolean };
+  asset?: { types: string[]; name: string };
   member?: { kind: string; name: string };
   otherKind?: { word: string; kind: string; refusal?: Exclude<UsingRefusal, "sound">; beside?: string };
   root?: number;

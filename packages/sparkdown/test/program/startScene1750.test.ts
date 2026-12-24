@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
-import { errorsOf, programCompiler, recordedScript, storyRun, type RecordingContext } from "./programHarness";
+import { errorsOf, programCompiler, recordedScript, storyRun, warningsOf, type RecordingContext } from "./programHarness";
 
 const ROOT = "file://proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -222,17 +222,18 @@ describe("a top-level run", () => {
     expect(errors[0]![1]).toContain("the helper failed");
   });
 
-  it("stops the compile at its line when its file raises a warning, which only a starting value reports and compiles past", () => {
+  it("reports a warning its file raises at its line, and compiles past it", () => {
     const { program } = quiet(() =>
       programCompiler({
         [MAIN]: lines("store base = 1", "run helpers", "scene start", "  After.", "end"),
         [HELPERS]: lines('display({ text = "Noted", continues = true })'),
       }).compile(MAIN),
     );
-    expect(program.chunks).toBeUndefined();
-    const errors = errorsOf(program);
-    expect(errors.map(([line]) => line)).toEqual([1, 0]);
-    expect(errors[0]![1]).toContain("does not join it");
+    expect(program.chunks).toBeDefined();
+    expect(errorsOf(program)).toEqual([]);
+    const warnings = warningsOf(program).filter(([, message]) => message.includes("raised a warning when it ran: "));
+    expect(warnings.map(([line]) => line)).toEqual([1, 0]);
+    expect(warnings[0]![1]).toContain("does not join it");
   });
 
   it("hands a story's error handler a warning its file raises only under the story's seed", () => {

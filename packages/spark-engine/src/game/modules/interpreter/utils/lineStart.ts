@@ -1,6 +1,6 @@
 import type { ImageInstruction, IInstruction, WithInstruction } from "../../../core/types/Instruction";
 import type { Instructions } from "../../../core/types/Instructions";
-import { ownList } from "../../../core/utils/ownEntry";
+import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 
 type Placed = Pick<IInstruction, "after" | "afterIsBeatOffset">;
 
@@ -48,7 +48,7 @@ const writtenImages = (lists: NonNullable<Instructions["image"]>, order: readonl
   return order.flatMap((target) => {
     const index = next.get(target) ?? 0;
     next.set(target, index + 1);
-    const event = lists[target]?.[index];
+    const event = ownEntry(lists, target)?.[index];
     return event ? [[target, event] satisfies TargetedImage] : [];
   });
 };

@@ -1,3 +1,4 @@
+import { setStructField } from "../../../program/StructDefinition";
 import { type SyntaxNode } from "@lezer/common";
 import { Argument } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Argument";
 import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Function";
@@ -422,7 +423,7 @@ function readProps(lineNode: SyntaxNode, ctx: LowerContext): Record<string, Prop
     if (!name) continue;
     const value = readProp(attr, ctx) ?? (STREAM_CHECKED_PROPS.has(name) ? emptyValue(attr) : undefined);
     if (value) {
-      props[name] = locateProp(value, bindingSpan(attr.from, attr.to, ctx));
+      setStructField(props, name, locateProp(value, bindingSpan(attr.from, attr.to, ctx)));
     }
   }
   return props;
@@ -563,7 +564,7 @@ export function readParts(parts: SyntaxNode[], ctx: LowerContext): ElementParts 
   const out: ElementParts = { classes: partClasses(parts, ctx), props: {}, events: [] };
   for (const part of parts) {
     if (part.name === "LuauSparklePropClosureAttribute") {
-      Object.assign(out.props, readProps(part, ctx));
+      out.props = { ...out.props, ...readProps(part, ctx) };
       continue;
     }
     if (part.name !== "LuauSparkleEventClosureAttribute") {
@@ -571,7 +572,7 @@ export function readParts(parts: SyntaxNode[], ctx: LowerContext): ElementParts 
         const contentNode = firstContentDescendant(part, FIELD_VALUE_NAMES);
         if (contentNode) out.content = readContentParts(contentNode, ctx);
       }
-      Object.assign(out.props, readProps(part, ctx));
+      out.props = { ...out.props, ...readProps(part, ctx) };
     }
     out.events.push(...readEvents(part, ctx));
   }

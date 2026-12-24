@@ -1,3 +1,4 @@
+import { ownEntry } from "../utils/ownEntry";
 import type { Choice } from "@impower/sparkdown/src/vm";
 import type { AssetModule } from "../../modules/assets/classes/AssetModule";
 import type { AudioModule } from "../../modules/audio/classes/AudioModule";
@@ -89,7 +90,7 @@ const unsetKeys = (
   keys: string[],
   kept: Readonly<Record<string, string | null>> | undefined,
 ): Record<string, null> | null => {
-  const unset = keys.filter((key) => kept?.[key] == null);
+  const unset = keys.filter((key) => ownEntry(kept, key) == null);
   return unset.length > 0
     ? Object.fromEntries(unset.map((key) => [key, null]))
     : null;
@@ -308,16 +309,16 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
       ),
     ];
     for (const target of stage.image) {
-      cleared.push(now.image?.[target] ? ui.image.clearFilled(target, stage.pictureCleared) : ui.image.clear(target));
+      cleared.push(ownEntry(now.image, target) ? ui.image.clearFilled(target, stage.pictureCleared) : ui.image.clear(target));
     }
     for (const [target, keys] of stage.style) {
-      const unset = unsetKeys(keys, now.style?.[target]);
+      const unset = unsetKeys(keys, ownEntry(now.style, target));
       if (unset) {
         cleared.push(ui.style.applyChanges(target, unset));
       }
     }
     for (const [target, keys] of stage.attributes) {
-      const unset = unsetKeys(keys, now.attributes?.[target]);
+      const unset = unsetKeys(keys, ownEntry(now.attributes, target));
       if (unset) {
         cleared.push(ui.attributes.applyChanges(target, unset));
       }

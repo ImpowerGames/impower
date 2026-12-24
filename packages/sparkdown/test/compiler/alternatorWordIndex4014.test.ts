@@ -162,7 +162,7 @@ describe.each(WORDS)("`%s` before an index is a name (I-4014)", (word) => {
   });
 
   test("both engines give an index the same scopes", async () => {
-    const result = await compareEnginesFull(spell(scene("  if WORD[1] then\n    Hi {WORD[1][2]}.\n  end\n  WORD[1] = 5\n  match [[k]]\n    | k = Hi.\n  end"), word));
+    const result = await compareEnginesFull(spell(scene("  if WORD[1] then\n    Hi {WORD[1][2]}.\n  end\n  WORD[1] = 5\n  match [[k]]\n    | k => Hi.\n  end"), word));
     expect(result.divergences, formatDivergences(result.source, result.divergences)).toEqual([]);
   });
 });
