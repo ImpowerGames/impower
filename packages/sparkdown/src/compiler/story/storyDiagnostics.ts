@@ -4,12 +4,13 @@ import { FlowBase } from "../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowB
 import { Knot } from "../../inkjs/compiler/Parser/ParsedHierarchy/Knot";
 import type { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import type {
-  DeclarationWarning,
+  DeclarationReport,
   UnsupportedConstructSite,
 } from "../../program/ChunkStore";
 import { StatementFailure } from "../../program/ProgramEmitter";
 import type { DebugMetadata } from "../diagnostics/DebugMetadata";
 import type { SourceMetadata } from "../types/Error";
+import type { SourceLocation } from "../types/programAddress";
 import { buildDiagnostic } from "../diagnostics/compilerDiagnostics";
 import { severityOf } from "../diagnostics/loweringDiagnostics";
 import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
@@ -225,6 +226,7 @@ function buildDeferredEntry(
   fallbackUri: string,
   origin: DiagnosticOrigin,
   suppressIfErrorInLines?: DeferredStoryDiagnostic["suppressIfErrorInLines"],
+  suppressIfErrorMeets = false,
 ): DeferredStoryDiagnostic | undefined {
   const diagUri = source.filePath || fallbackUri;
   const diagnostic = buildDiagnostic(message, severityOf(type), diagUri, {
@@ -245,18 +247,60 @@ function buildDeferredEntry(
     uri: diagUri,
     diagnostic,
     ...(suppressIfErrorInLines ? { suppressIfErrorInLines } : {}),
+    ...(suppressIfErrorMeets ? { suppressIfErrorMeets } : {}),
   };
+}
+
+const sourceOfRange = (range: SourceLocation): SourceMetadata => ({
+  fileName: null,
+  filePath: range.uri,
+  startLineNumber: range.startLine + 1,
+  startCharacterNumber: range.startColumn + 1,
+  endLineNumber: range.endLine + 1,
+  endCharacterNumber: range.endColumn + 1,
+});
+
+function declarationEntries(
+  { severity, message, startingValue, site, range, raisedAt }: DeclarationReport,
+  uri: string,
+  lineSource: (uri: string, line: number) => SourceMetadata,
+): DeferredStoryDiagnostic[] {
+  const failed = severity === "error";
+  const type = failed ? ErrorType.Error : ErrorType.Warning;
+  const origin = failed ? "declaration-errors" : "declaration-warnings";
+  const raised = `raised ${failed ? "an error" : "a warning"} when it ran: ${message}`;
+  const entries = [
+    buildDeferredEntry(
+      `This ${startingValue ? "starting value" : "statement"} ${raised}`,
+      type,
+      range ? sourceOfRange(range) : lineSource(site?.uri ?? uri, site?.line ?? 0),
+      uri,
+      origin,
+      undefined,
+      failed,
+    ),
+    raisedAt &&
+      buildDeferredEntry(
+        `This line ${raised}`,
+        type,
+        lineSource(raisedAt.uri, raisedAt.line),
+        uri,
+        origin,
+        { startLine: 0, endLine: Infinity },
+      ),
+  ];
+  return entries.filter((entry) => entry !== undefined);
 }
 
 export function buildDeferredStoryDiagnostics(params: {
   uri: string;
   unsupported?: UnsupportedConstructSite;
-  declarationWarnings: readonly DeclarationWarning[];
+  declarationReports: readonly DeclarationReport[];
   compileThrew: boolean;
   thrown: unknown;
   lineSource: (uri: string, line: number) => SourceMetadata;
 }): DeferredStoryDiagnostic[] {
-  const { uri, unsupported, declarationWarnings, compileThrew, thrown, lineSource } =
+  const { uri, unsupported, declarationReports, compileThrew, thrown, lineSource } =
     params;
   const deferred: DeferredStoryDiagnostic[] = [];
   if (unsupported) {
@@ -277,52 +321,23 @@ export function buildDeferredStoryDiagnostics(params: {
       deferred.push(entry);
     }
   }
-  for (const { message, site } of declarationWarnings) {
-    const entry = buildDeferredEntry(
-      `This starting value raised a warning when it ran: ${message}`,
-      ErrorType.Warning,
-      lineSource(site?.uri ?? uri, site?.line ?? 0),
-      uri,
-      "declaration-warnings",
-    );
-    if (entry) {
-      deferred.push(entry);
-    }
+  for (const report of declarationReports) {
+    deferred.push(...declarationEntries(report, uri, lineSource));
   }
   if (compileThrew) {
     const site = thrown instanceof StatementFailure ? thrown : undefined;
     const cause = site ? site.error : thrown;
     const detail = cause instanceof Error ? cause.message : String(cause);
-    const report = (
-      message: string,
-      at: { uri: string; line: number },
-      suppressIfErrorInLines?: DeferredStoryDiagnostic["suppressIfErrorInLines"],
-    ) => {
-      const entry = buildDeferredEntry(
-        `${message}, so no program was made: ${detail}`,
-        ErrorType.Error,
-        lineSource(at.uri, at.line),
-        uri,
-        "compile-throw",
-        suppressIfErrorInLines,
-      );
-      if (entry) {
-        deferred.push(entry);
-      }
-    };
-    if (site) {
-      report("The compile stopped at this statement", site, {
-        startLine: site.line,
-        endLine: site.endLine,
-      });
-    } else {
-      report("The compile stopped in this script", { uri, line: 0 });
-    }
-    if (site?.raisedAt) {
-      report("The compile stopped at this line", site.raisedAt, {
-        startLine: 0,
-        endLine: Infinity,
-      });
+    const entry = buildDeferredEntry(
+      `The compile stopped ${site ? "at this statement" : "in this script"}, so no program was made: ${detail}`,
+      ErrorType.Error,
+      lineSource(site?.uri ?? uri, site?.line ?? 0),
+      uri,
+      "compile-throw",
+      site ? { startLine: site.line, endLine: site.endLine } : undefined,
+    );
+    if (entry) {
+      deferred.push(entry);
     }
   }
   return deferred;

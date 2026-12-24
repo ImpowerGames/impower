@@ -1,7 +1,7 @@
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
 import { type DeclarationType } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
-import { getLocalScope, getLoopVariableScope, getParameterScope, localModifiers } from "@impower/sparkdown/src/compiler/syntax";
+import { innermostNodeAt, getLocalScope, getLoopVariableScope, getParameterScope, localModifiers } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";
@@ -62,14 +62,14 @@ export const getDeclarationScopes = (
         }
         const localScope =
           tree && (type === "var" || type === "const")
-            ? getLocalScope(tree, cur.from, read, inCursorScript, "var", localModifiers(tree.resolveInner(cur.from, 1)))
+            ? getLocalScope(tree, cur.from, read, inCursorScript, "var", localModifiers(innermostNodeAt(tree, cur.from)))
             : tree && type === "function"
             ? getLocalScope(tree, cur.from, read, inCursorScript, type)
             : tree && type === "param"
               ? getParameterScope(tree, cur.from, read, inCursorScript)
               : type === "loop"
                 ? tree && inCursorScript
-                  ? getLoopVariableScope(tree.resolveInner(cur.from, 1))
+                  ? getLoopVariableScope(innermostNodeAt(tree, cur.from))
                   : null
                 : undefined;
         if (localScope !== undefined) {
