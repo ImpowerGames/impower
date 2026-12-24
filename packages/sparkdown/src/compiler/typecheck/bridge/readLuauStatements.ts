@@ -159,7 +159,7 @@ function checkStoryReturnSuffix(
     follower &&
     (p.is(closer, follower) || (begin.text === "then" && (p.is("else", follower) || p.is("elseif", follower))));
   if (follower && follower.kind !== "eof" && !closes) {
-    p.withTokens([follower], follower.location, () => {
+    p.withTokens([follower], follower.location, follower.to, () => {
       if (nested) p.expectMatchAndConsumeFail(closer, begin, "", "statement");
       else p.report(follower.location, `Expected <eof>, got ${describe(follower)}`, "statement");
     });
@@ -247,7 +247,7 @@ function parseBlockStatementStep(
       ? p.previousLocation().end.line
       : undefined;
   body.push(stat);
-  if (record) p.statements.push({ statement: stat, first, end: p.pos, errorsFrom: errorsBefore });
+  if (record) p.statements.push({ statement: stat, from: start.from, first, end: p.pos, errorsFrom: errorsBefore });
   state.repeatCondition = checkFinalStatementTrailing(p, stat, start, reportsBefore, block, begin, closer);
 }
 
@@ -479,11 +479,12 @@ function parseIf(p: LuauParserState): AstStat {
 }
 
 function parseWhile(p: LuauParserState): AstStat {
-  const start = p.current().location;
+  const keyword = p.current();
+  const start = keyword.location;
   p.next();
   const cond = parseExpr(p);
   const matchDo = p.current();
-  const hasDo = p.expectAndConsume("do", "while loop");
+  const hasDo = p.expectLoopDo("while loop", keyword);
   p.currentFunction().loopDepth++;
   const body = parseBlock(p, matchDo);
   p.currentFunction().loopDepth--;
@@ -537,7 +538,8 @@ function parseContinue(p: LuauParserState, start: Location): AstStat {
 }
 
 function parseFor(p: LuauParserState): AstStat {
-  const start = p.current().location;
+  const keyword = p.current();
+  const start = keyword.location;
   p.next();
   const varname = parseBinding(p);
   if (p.is("=")) {
@@ -551,7 +553,7 @@ function parseFor(p: LuauParserState): AstStat {
       step = parseExpr(p);
     }
     const matchDo = p.current();
-    const hasDo = p.expectAndConsume("do", "for loop");
+    const hasDo = p.expectLoopDo("for loop", keyword);
     const localsBegin = p.saveLocals();
     p.currentFunction().loopDepth++;
     const variable = p.pushLocal(varname);
@@ -572,7 +574,7 @@ function parseFor(p: LuauParserState): AstStat {
   const values: AstExpr[] = [];
   parseExprList(p, values);
   const matchDo = p.current();
-  const hasDo = p.expectAndConsume("do", "for loop");
+  const hasDo = p.expectLoopDo("for loop", keyword);
   const localsBegin = p.saveLocals();
   p.currentFunction().loopDepth++;
   const vars = names.map((name) => p.pushLocal(name));

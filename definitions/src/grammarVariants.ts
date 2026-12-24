@@ -23,14 +23,14 @@ export const expandGrammarVariants = (repository: Repository | undefined): void 
   const variants = Object.keys(repository).filter((name) => repository[name] && "variantOf" in repository[name]);
   const expanded: Repository = {};
   for (const name of variants) {
-    const { variantOf, replace, ...overrides } = repository[name];
+    const { variantOf, replace = {}, ...overrides } = repository[name];
     if ("node" in overrides) fail(name, "takes its node name from the rule it is a variant of");
     if (typeof variantOf !== "string" || !Object.hasOwn(repository, variantOf)) {
       fail(name, `names no rule of the repository in variantOf (got ${JSON.stringify(variantOf)})`);
     }
     if ("variantOf" in repository[variantOf]) fail(name, `is a variant of \`${variantOf}\`, which is a variant itself`);
-    if (!replace || typeof replace !== "object" || Array.isArray(replace) || Object.keys(replace).length === 0) {
-      fail(name, "needs a replace map of the includes it changes");
+    if (!replace || typeof replace !== "object" || Array.isArray(replace) || Object.keys({ ...replace, ...overrides }).length === 0) {
+      fail(name, "needs a replace map of the includes it changes, or a key of its own");
     }
     for (const [from, to] of Object.entries<any>(replace)) {
       if (typeof to !== "string" || !Object.hasOwn(repository, to)) {

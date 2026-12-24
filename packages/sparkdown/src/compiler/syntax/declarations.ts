@@ -2,7 +2,7 @@ import type { SyntaxNode } from "@lezer/common";
 import type { NodeOf, SyntaxNodeLike, LinkedNode } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { ancestorMatching, findChildByName } from "./cstTraversal";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { propertyKeyNode } from "./defineSyntax";
+import { endsItsLine, propertyKeyNode } from "./defineSyntax";
 import { isExplicitRuleName, nodeNameSet, REASSIGNMENT_NAMES } from "./ruleNames";
 import { soleVariableName } from "./luauTreeHelpers";
 
@@ -55,6 +55,19 @@ export function topLevelStatements(
     }
   }
   return found;
+}
+
+export function insideFlow(topLevelNode: SyntaxNode): boolean {
+  let depth = 0;
+  for (let node = topLevelNode.prevSibling; node; node = node.prevSibling) {
+    if (node.name === "LuauEndKeyword") {
+      depth -= 1;
+    } else if (FLOWS.has(node.name)) {
+      depth += 1;
+      if (depth > 0) return true;
+    }
+  }
+  return false;
 }
 
 export function sceneStatementsAfterBranches(
@@ -286,6 +299,10 @@ const listOf = (property: LinkedNode): ValueList<LinkedNode> => {
       entry = [];
     } else if (!isWhitespaceOrComment(child) && child.name !== "Newline") {
       entry.push(child);
+      if (block && endsItsLine(child)) {
+        entries.push(entry);
+        entry = [];
+      }
     }
   }
   entries.push(entry);

@@ -32,6 +32,10 @@ export class NumberExpression extends Expression {
     }
   }
 
+  override get canFail(): boolean {
+    return false;
+  }
+
   override get typeName(): string {
     return "Number";
   }

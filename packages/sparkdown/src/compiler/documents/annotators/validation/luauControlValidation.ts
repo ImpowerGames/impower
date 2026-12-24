@@ -1,10 +1,11 @@
 import type { SyntaxNode } from "@lezer/common";
+import { isIfStatement } from "../../../syntax/defineSyntax";
 import { isLineContinuation } from "../../../syntax/luauTreeHelpers";
 import { authoredIslandEnd, nextSignificantToken, typeCheckerReportsMissingValue } from "../../../lower/validation/validateAssignmentValue";
 import { ancestorMatching, firstDescendant } from "../../../syntax/cstTraversal";
 import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../../syntax/ruleNames";
 import { isStoryCondition } from "../../../syntax/storyBlocks";
-import { loweredExpressionOf } from "../../../typecheck/bridge/LuauUnitNodes";
+import { isReadLuau, loweredExpressionOf, storyStoreOf } from "../../../typecheck/bridge/LuauUnitNodes";
 import { luauPositionOffset, readLuauExpressionAfter } from "../../../typecheck/bridge/readLuauAst";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import {
@@ -39,6 +40,13 @@ const IF_CONDITION_TRIVIA = nodeNameSet([
   "ExtraWhitespace",
   "Newline",
 ]);
+const VALUE_BRACE_CONTENTS = nodeNameSet([
+  "LuauInterpolatedStringExpression_content",
+  "LuauDoubleQuotedStringInterpolation_content",
+  "LuauSparklePropClosure_content",
+  "LuauTable_content",
+]);
+const LUAU_CONTROL_KEYWORD = nodeNameSet(["LuauControlKeyword"]);
 const LUAU_IF_KEYWORD = nodeNameSet(["LuauIfKeyword"]);
 const LUAU_THEN_KEYWORD = nodeNameSet(["LuauThenKeyword"]);
 const LUAU_UNTIL_KEYWORD = nodeNameSet(["LuauUntilKeyword"]);
@@ -185,7 +193,7 @@ function reportTernaryMissingElse(host: LuauValidationHost, nodeRef: SparkdownSy
 }
 
 function validateTernaryExpression(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): void {
-  if (isInlineConditional(nodeRef.node) || loweredExpressionOf(nodeRef.node)) return;
+  if (isInlineConditional(nodeRef.node) || loweredExpressionOf(nodeRef.node) || isIfStatement(nodeRef.node)) return;
   const read = (from: number, to: number) => host.read(from, to);
   const found = missingIfExpressionPart(nodeRef.node, read);
   if (!found) return;
@@ -256,9 +264,21 @@ function validateIfStatementCondition(host: LuauValidationHost, nodeRef: Sparkdo
   );
 }
 
+function validateReturnAsValue(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): void {
+  const node = nodeRef.node;
+  if (!node.parent || !VALUE_BRACE_CONTENTS.has(node.parent.name)) return;
+  const read = (from: number, to: number) => host.read(from, to);
+  if (isReadLuau(node, read) || loweredExpressionOf(node) || storyStoreOf(node, read)) return;
+  const keyword = firstDescendant(node, LUAU_CONTROL_KEYWORD) ?? node;
+  host.error(`${MISSING_EXPRESSION}, got 'return'`, keyword.from, keyword.to);
+}
+
 export function validateLuauControlFlow(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): void {
   if (isExplicitRuleName(nodeRef.name, "LuauTernaryExpression")) {
     validateTernaryExpression(host, nodeRef);
+  }
+  if (isExplicitRuleName(nodeRef.name, "LuauReturnStatement")) {
+    validateReturnAsValue(host, nodeRef);
   }
   if (STORY_CONDITION_BLOCKS.has(nodeRef.name)) {
     const content = findExplicitChild(nodeRef.node, `${nodeRef.name}_content`);

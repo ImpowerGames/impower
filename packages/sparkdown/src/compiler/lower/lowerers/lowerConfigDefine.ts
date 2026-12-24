@@ -22,7 +22,7 @@ export function lowerConfigDefine(
 ): CompiledBlock {
   const dropped = replayConfigDefineReport(reading.report, ctx);
   const diagnostics: InkDiagnostic[] = [];
-  const { body, sources } = evaluateConfigDefine(reading.fields, kind, ctx, {
+  const { body, sources, references } = evaluateConfigDefine(reading.fields, kind, ctx, {
     variables: true,
     diagnostics,
     keyword: defineKeywordAround(nodeRef.node, (from, to) => ctx.read(from, to)),
@@ -40,6 +40,7 @@ export function lowerConfigDefine(
     parent,
     body,
     sources,
+    references,
     nameNode,
     ctx,
     diagnostics,

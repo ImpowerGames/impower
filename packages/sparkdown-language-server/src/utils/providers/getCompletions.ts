@@ -131,7 +131,7 @@ import {
   alternatorOptionStartAt,
 } from "./alternatorKeywordHelp";
 import { isLayoutVerb, LAYOUT_VERBS, LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import { layoutDirectiveTargetNames } from "@impower/sparkdown/src/compiler/syntax";
+import { insideFlow, layoutDirectiveTargetNames, layoutsShownIn } from "@impower/sparkdown/src/compiler/syntax";
 import { LAYOUT_CONTROL_DESCRIPTIONS } from "./layoutControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
 import {
@@ -200,9 +200,21 @@ const REPEAT_BLOCK_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LUAU_REPEAT_BLOCK_KEYWORDS || [];
 const RETURN_KEYWORDS = GRAMMAR_DEFINITION.variables.LUAU_RETURN_KEYWORDS || [];
 const MODULE_KEYWORDS = GRAMMAR_DEFINITION.variables.LUAU_MODULE_KEYWORDS || [];
-const GLOBAL_DECLARATION_KEYWORDS =
-  GRAMMAR_DEFINITION.variables.LUAU_GLOBAL_DECLARATION_KEYWORDS || [];
-const INTERFACE_DECLARATION_KEYWORDS = ["layout"];
+const DECLARATION_WORDS: string[] = [
+  ...new Set([
+    ...(GRAMMAR_DEFINITION.variables.LUAU_FILE_SPARKDOWN_WORDS || []),
+    ...(GRAMMAR_DEFINITION.variables.LUAU_GLOBAL_DECLARATION_KEYWORDS || []),
+  ]),
+];
+const DECLARATION_WORD_DESCRIPTIONS: Record<string, string> = {
+  define: "style, theme, morph…",
+  store: "a saved variable",
+  layout: "a piece of interface",
+  screen: "a group of layouts",
+  component: "a reusable piece",
+  override: "change a definition",
+  replace: "rewrite a definition",
+};
 const LOCAL_DECLARATION_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LUAU_LOCAL_DECLARATION_KEYWORDS || [];
 const LUAU_KEYWORD_DESCRIPTIONS: Record<string, string> = {
@@ -902,6 +914,23 @@ const addKeywordCompletions = (
   }
 };
 
+const addLayoutCompletion = (
+  completions: Map<string, CompletionItem>,
+  name: string,
+  description: string,
+) => {
+  if (!completions.has(name)) {
+    completions.set(name, {
+      label: name,
+      labelDetails: { description },
+      kind: CompletionItemKind.Constructor,
+    });
+  }
+};
+
+const pastDirectiveWords = (typed: string, bracket: "image" | "audio"): boolean =>
+  typed.includes(DIRECTIVE_CLOSERS[bracket]) || typed.split(/[ \t]+/).some((word) => /^#+$/.test(word));
+
 const clauseValueAt = (
   directive: { from: number; to: number } | undefined,
   bracket: "image" | "audio",
@@ -910,14 +939,25 @@ const clauseValueAt = (
 ): { keyword: string; reading: DirectiveReading } | undefined => {
   if (!directive || cursor < directive.from + 2) return undefined;
   const typed = read(directive.from + 2, cursor);
-  if (typed.includes(DIRECTIVE_CLOSERS[bracket])) return undefined;
-  if (typed.split(/[ \t]+/).some((word) => /^#+$/.test(word))) return undefined;
+  if (pastDirectiveWords(typed, bracket)) return undefined;
   const reading = readDirective(bracket, typed);
   const last = reading.clauses.at(-1);
   if (!last || !last.takesValue) return undefined;
   if (last.value && last.value.to !== typed.length) return undefined;
   if (!last.value && last.word.to === typed.length) return undefined;
   return { keyword: last.word.text, reading };
+};
+
+const openPathBefore = (typed: string): string | undefined => {
+  const { control, target, path = [], names, clauses } = readDirective("image", typed);
+  return control?.text === LayoutVerb.open && names.length === 0 && clauses.length === 0
+    ? (path.at(-1) ?? target)?.text
+    : undefined;
+};
+
+const openPathStepAt = (typed: string): string | undefined => {
+  const before = /^(.*[ \t])to[ \t]+[^ \t]*$/.exec(typed)?.[1];
+  return before === undefined ? undefined : openPathBefore(before);
 };
 
 const addMorphPickCompletions = (
@@ -2617,7 +2657,7 @@ const completionsAt = (
         "FrontMatterFieldKeyword",
         "FrontMatter",
         leftStack,
-      ).map((n) => getNodeText(n));
+      ).map((n) => getNodeText(n).toLowerCase());
       addStructPropertyNameCompletions(
         completions,
         program,
@@ -2641,7 +2681,7 @@ const completionsAt = (
       "FrontMatterField",
       "FrontMatter",
       leftStack,
-    ).map((n) => getNodeText(getDescendent("FrontMatterFieldKeyword", n)));
+    ).map((n) => getNodeText(getDescendent("FrontMatterFieldKeyword", n)).toLowerCase());
     addStructPropertyNameCompletions(
       completions,
       program,
@@ -2809,7 +2849,19 @@ const completionsAt = (
         readDirective("image", read(command.from + 2, documentCursorOffset)).names.length > 0
       );
     };
+    const typedBefore = (offset: number) => {
+      const command = leftStack.find((n) => n.type.name === "ImageCommand");
+      const typed = command && offset >= command.from + 2 ? read(command.from + 2, offset) : "";
+      return pastDirectiveWords(typed, "image") ? "" : typed;
+    };
+    const takesPathStep = () => {
+      const outer = openPathBefore(typedBefore(documentCursorOffset).replace(/[^ \t]*$/, ""));
+      return outer !== undefined && layoutsShownIn(program?.sparkle?.layouts, outer).length > 0;
+    };
     const addImageClauseCompletions = (control: string) => {
+      if (takesPathStep()) {
+        addKeywordCompletions(completions, "clause", ["to"], writtenClauses("ImageCommand"));
+      }
       const imageClauses = [
         ...IMAGE_CLAUSE_KEYWORDS.filter((k) => k !== "at" && (k !== "using" || takesUsing(control))),
         ...(control === "animate" ? ["to"] : takesMovieClauses(control) ? ["at"] : []),
@@ -2887,14 +2939,8 @@ const completionsAt = (
           return buildCompletions();
         }
         if (isLayoutVerb(control)) {
-          for (const [name, type] of layoutDirectiveTargetNames(program, control)) {
-            if (!completions.has(name)) {
-              completions.set(name, {
-                label: name,
-                labelDetails: { description: type },
-                kind: CompletionItemKind.Constructor,
-              });
-            }
+          for (const [name, type] of layoutDirectiveTargetNames(program)) {
+            addLayoutCompletion(completions, name, type);
           }
           return buildCompletions();
         }
@@ -2927,7 +2973,7 @@ const completionsAt = (
       if (isCursorAfterNodeText(leftStack[0])) {
         const control = imageControl();
         addImageClauseCompletions(control);
-        if (control !== "hide" && !MOVIE_CONTROL_KEYWORDS.includes(control)) {
+        if (control !== "hide" && !MOVIE_CONTROL_KEYWORDS.includes(control) && !isLayoutVerb(control)) {
           addStructReferenceCompletions(
             completions,
             program,
@@ -2948,6 +2994,10 @@ const completionsAt = (
           addImageClauseCompletions(control);
           return buildCompletions();
         }
+        if (isLayoutVerb(control)) {
+          addImageClauseCompletions(control);
+          return buildCompletions();
+        }
         if (isNameAfterName(leftStack[0]?.node) || LOAD_CONTROL_KEYWORDS.includes(control)) {
           addImageClauseCompletions(control);
         }
@@ -2964,6 +3014,13 @@ const completionsAt = (
       leftStack[0]?.name === "AssetCommandFilterOperator" ||
       leftStack[0]?.name === "AssetCommandFilterName"
     ) {
+      return buildCompletions();
+    }
+    const outer = openPathStepAt(typedBefore(documentCursorOffset));
+    if (outer !== undefined) {
+      for (const name of layoutsShownIn(program?.sparkle?.layouts, outer)) {
+        addLayoutCompletion(completions, name, "layout");
+      }
       return buildCompletions();
     }
     const imageValue = clauseValueAt(
@@ -3827,20 +3884,17 @@ const completionsAt = (
             contentNode,
             read,
           );
-          addTriggeredKeywordCompletions(
-            completions,
-            "declare",
-            GLOBAL_DECLARATION_KEYWORDS,
-            contentNode,
-            read,
-          );
-          addTriggeredKeywordCompletions(
-            completions,
-            "declare",
-            INTERFACE_DECLARATION_KEYWORDS,
-            contentNode,
-            read,
-          );
+          if (!insideFlow(rootLevelNode.node)) {
+            for (const word of DECLARATION_WORDS) {
+              addTriggeredKeywordCompletions(
+                completions,
+                DECLARATION_WORD_DESCRIPTIONS[word] ?? "declare",
+                [word],
+                contentNode,
+                read,
+              );
+            }
+          }
         }
       }
       return buildCompletions();

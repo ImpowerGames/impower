@@ -130,6 +130,7 @@ The other files in these folders are parts of one collaborator:
 | File | Used by | What it does |
 | --- | --- | --- |
 | `packages/spark-engine/src/game/core/program/sceneAssetsDiffer.ts` | `ProgramView` | Compares the scene assets of two programs. |
+| `packages/spark-engine/src/game/core/execution/DeclarationReporter.ts` | `StoryRunner` | Owns `_unreported`: what the declarations raised when the game was made, before anything could hear it, held until the game starts or its story is reset. Reports an error of a declaration only where the compile reported none, and never ends the story on one. |
 | `packages/spark-engine/src/game/core/execution/WarningsInOrder.ts` | `StoryRunner` | Owns `_ordering`, `_reported`: how many of a run's warnings were reported before the lines it printed, so that its result does not report them again. |
 | `packages/spark-engine/src/game/core/saves/saveRefusal.ts` | `GameSaveStore` | Words why a save cannot load. |
 | `packages/spark-engine/src/game/core/route/LevelZeroWorks.ts` | `RoutePlanner` | Owns `_works`, `_root`, `_changeId`: the work earlier searches left, valid for one program. |
@@ -174,6 +175,7 @@ Each collaborator that needs the game takes one interface, declared in its own f
 | Host | Collaborator |
 | --- | --- |
 | `RunnerHost` | `StoryRunner` |
+| `DeclarationHost` | `DeclarationReporter` |
 | `BeatHost` | `BeatPresenter` |
 | `SceneHost` | `SceneObserver` |
 | `ReporterHost` | `RunReporter` |

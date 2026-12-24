@@ -449,12 +449,23 @@ const canonicalClauses = (value: unknown): Record<string, ClauseValue> | undefin
     : undefined;
 };
 
+const canonicalNames = (value: unknown): string[] | undefined =>
+  Array.isArray(value) && value.every((name) => typeof name === "string") ? [...value] : undefined;
+
+const canonicalPath = (value: unknown): Pick<CompiledDirective, "to"> | undefined => {
+  if (value === undefined) return {};
+  const to = canonicalNames(value);
+  return to && { to };
+};
+
 export function canonicalDirective(value: unknown): CompiledDirective | undefined {
   if (!isRecord(value) || !DIRECTIVE_KINDS.has(value["kind"])) return undefined;
-  const { control, target, assets } = value;
+  const { control, target } = value;
   if (control !== undefined && typeof control !== "string") return undefined;
   if (target !== undefined && typeof target !== "string") return undefined;
-  if (!Array.isArray(assets) || !assets.every((asset) => typeof asset === "string")) return undefined;
+  const assets = canonicalNames(value["assets"]);
+  const path = canonicalPath(value["to"]);
+  if (!assets || !path) return undefined;
   const clauses = canonicalClauses(value["clauses"]);
   if (!clauses) return undefined;
   let withs: CompiledWith[] | undefined;
@@ -479,7 +490,8 @@ export function canonicalDirective(value: unknown): CompiledDirective | undefine
     kind: value["kind"] as CompiledDirective["kind"],
     ...(control !== undefined ? { control } : {}),
     ...(target !== undefined ? { target } : {}),
-    assets: [...(assets as string[])],
+    ...path,
+    assets,
     clauses,
     ...(withs ? { with: withs } : {}),
     ...(text !== undefined ? { text } : {}),
@@ -575,18 +587,18 @@ export function compileDirective(reading: DirectiveReading): CompiledDirective {
     const framing = reading.clauses.findLast((clause) => clause.word.text === "to");
     if (framing?.value) clauses["to"] = framing.value.text;
     else if (framing) delete clauses["to"];
+  } else if (kind === "layout") {
+    delete clauses["to"];
   }
   const withs = owners.withs.flatMap((entry): CompiledWith[] =>
     entry.name ? [{ name: entry.name.text, clauses: clauseValues(entry.clauses) }] : [],
   );
-  const navigates = kind === "layout" && reading.destination !== undefined;
   return {
     kind,
     ...(reading.control ? { control: reading.control.text } : {}),
     ...(reading.target ? { target: reading.target.text } : {}),
-    assets: navigates
-      ? [reading.destination!.text]
-      : reading.names.map((name) => name.text),
+    ...(reading.path ? { to: reading.path.map((step) => step.text) } : {}),
+    assets: reading.names.map((name) => name.text),
     clauses,
     ...(withs.length > 0 ? { with: withs } : {}),
   };

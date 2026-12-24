@@ -3,7 +3,7 @@ import type { PortedCase } from "../luau-conformance/typecheck/portedCases";
 import { conformanceLuau, luauInputs } from "./luauFixtures";
 import type { CapturedSnippet } from "./luauPortCapture";
 
-export type CorpusSource = "conformance" | "typecheck" | "lint" | "autocomplete";
+export type CorpusSource = "conformance" | "typecheck" | "lint" | "autocomplete" | "line-start";
 
 export interface CorpusInput {
   name: string;
@@ -18,33 +18,98 @@ export interface CorpusInput {
 
 export const CORPUS_INVENTORY: Record<CorpusSource, number> = {
   conformance: 54,
-  typecheck: 1740,
+  typecheck: 1947,
   lint: 89,
   autocomplete: 77,
+  "line-start": 50,
 };
 
-export type CorpusCheck = "incomplete" | "extent" | "syntax";
+export type CorpusCheck = "incomplete" | "extent" | "syntax" | "statements" | "incremental";
 
 export interface KnownCorpusFailure {
   input: string;
   check: CorpusCheck;
   issue?: number;
   divergence?: string;
+  limit?: string;
   reason: string;
 }
 
+const INTEGER_DIVERGENCE = "docs/runtime/DIVERGENCES.md#luaus-native-64-bit-integers-are-unsupported";
+const INTEGER_REASON = "Luau accepts the literals; Sparkdown deliberately rejects native 64-bit integers";
+const LOOP_HEADER_REASON = "a function value in a `for … in` header closes the loop at the function's `end`, since the loop's rule ends after any `end`";
+const STRAY_BRACKET_REASON = "a story block's condition with a stray bracket in an open parenthesis compiles with no error";
+const LOST_LOOP_REASON =
+  "a story `while` condition with a stray bracket in an open parenthesis reports no syntax error and ends the loop there, so the loop's `end` closes the scene";
+const UNREAD_CHARACTER_REASON = "a character Luau has no token for, after a returned name in a scene, gets no syntax error";
+
 export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
-  {
-    input: "typecheck/TypeInfer.refinements.test.cpp/refinements_table_intersection_limits",
-    check: "extent",
-    issue: 3944,
-    reason: "a `for` loop with no `do` leaves its `end` to the enclosing function, which closes one `end` early",
-  },
   {
     input: "typecheck/TypeInfer.generics.test.cpp/follow_bound_type_packs_in_generic_type_visitor",
     check: "incomplete",
     issue: 3945,
     reason: "the `...` in `x.n0<A...>(l0)` is left unread",
+  },
+  { input: "conformance/native.luau", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
+  { input: "file/native.luau", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
+  { input: "typecheck/TypeInfer.functions.test.cpp/fuzz_must_follow_in_overload_resolution", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
+  {
+    input: "typecheck/TypeInfer.tables.test.cpp/evil_table_unification",
+    check: "statements",
+    issue: 1641,
+    reason: "an assignment whose target before a comma calls a method begins at its last target",
+  },
+  { input: "file/integers.luau", check: "syntax", divergence: INTEGER_DIVERGENCE, reason: INTEGER_REASON },
+  { input: "file/integers_regspill.luau", check: "syntax", divergence: INTEGER_DIVERGENCE, reason: INTEGER_REASON },
+  {
+    input: "typecheck/TypeInfer.operators.test.cpp/negated_integer_literal_is_a_constant",
+    check: "syntax",
+    divergence: INTEGER_DIVERGENCE,
+    reason: "Sparkdown rejects the 64-bit integer literal `4194626i`",
+  },
+  {
+    input: "typecheck/TypeInfer.operators.test.cpp/negating_a_non_literal_integer_is_an_error",
+    check: "syntax",
+    divergence: INTEGER_DIVERGENCE,
+    reason: "Sparkdown rejects the 64-bit integer literal `5i`",
+  },
+  {
+    input: "sd/compiler/__snapshots__/grammar/luau-function/intersection-line.sd:41",
+    check: "statements",
+    issue: 1647,
+    reason: "a statement written directly after the closing brace of a type on its line is read into the type",
+  },
+  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:6", check: "syntax", issue: 1641, reason: STRAY_BRACKET_REASON },
+  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:11", check: "syntax", issue: 1641, reason: LOST_LOOP_REASON },
+  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:14", check: "syntax", issue: 1641, reason: STRAY_BRACKET_REASON },
+  { input: "sd/compiler/__snapshots__/grammar/flow/explicit-return-name-then-non-ascii-1528.sd:2", check: "syntax", issue: 1648, reason: UNREAD_CHARACTER_REASON },
+  { input: "sd/compiler/__snapshots__/grammar/flow/explicit-return-name-then-non-ascii-1528.sd:5", check: "syntax", issue: 1648, reason: UNREAD_CHARACTER_REASON },
+];
+
+export interface UnrepresentedUnit {
+  input: string;
+  reason: string;
+}
+
+export interface UnrepresentedForm {
+  form: RegExp;
+  reason: string;
+}
+
+export const UNREPRESENTED_FORMS: UnrepresentedForm[] = [{ form: /^\s*external(?:[^\S\n]|--\[(=*)\[.*?\]\1\])+[A-Za-z_]\w*\s*\(/, reason: "`external` declares a function the game supplies, and Luau has no such statement" }];
+
+export const UNREPRESENTED_UNITS: UnrepresentedUnit[] = [
+  {
+    input: "sd/compiler/__snapshots__/grammar/boundary/inline-content-after-end.sd:2",
+    reason: "the text after the loop's `end` is a line of story, which the unit's lines hold as written",
+  },
+  {
+    input: "sd/compiler/__snapshots__/grammar/names/at-behind-loop-end-2109.sd:23",
+    reason: "an `&` line that is only `end` closes a loop opened on an earlier `&` line, so it is no statement on its own; Sparkdown reports the loop",
+  },
+  {
+    input: "sd/compiler/__snapshots__/grammar/struct/override-replace-396.sd:79",
+    reason: "a `replace` line in a scene opens a declaration at its `{`, so the call between the braces is a method with no body; Sparkdown reports the declaration as misplaced",
   },
 ];
 
@@ -95,12 +160,12 @@ export function typecheckInputs(ports: Map<string, PortedCase[]>): CorpusInput[]
   for (const file of [...ports.keys()].sort()) {
     const name = namer();
     for (const c of ports.get(file)!) {
-      const checks = "checks" in c && c.checks ? c.checks : [c as unknown as { source: string }];
+      const steps: { source?: string; moduleSources?: Record<string, string> }[] = c.checks ?? [c];
+      const checks = steps.flatMap(({ source, moduleSources = {} }) => (source === undefined ? [] : [{ source, moduleSources }]));
       checks.forEach((check, i) => {
         const base = `typecheck/${file}/${c.name}${checks.length > 1 ? ` check ${i + 1}` : ""}`;
         found.push(placeSnippet(name(base), "typecheck", check.source));
-        const modules = (check as { moduleSources?: Record<string, string> }).moduleSources ?? {};
-        for (const [module, source] of Object.entries(modules)) {
+        for (const [module, source] of Object.entries(check.moduleSources)) {
           found.push(placeSnippet(name(`${base} module ${module}`), "typecheck", source));
         }
       });
@@ -128,6 +193,29 @@ export function portInputs(snippets: CapturedSnippet[]): CorpusInput[] {
   return found;
 }
 
+const LINE_START_FORMS: [name: string, snippet: (indent: string) => string][] = [
+  ...["+=", "-=", "*=", "/=", "//=", "%=", "^=", "..="].flatMap((operator): [string, (indent: string) => string][] => [
+    [`${operator} after a name`, (at) => `local g = 7\ng\n${at}${operator} 2\nreturn g`],
+    [`${operator} after a field`, (at) => `local t = { x = 7 }\nt.x\n${at}${operator} 2\nreturn t.x`],
+  ]),
+  ["an operator, its value and a second operator", (at) => `local g = 7\ng -- target\n\n${at}-=\n${at}2\n${at}- 3 g\n${at}+= 1\nreturn g`],
+  ["an operator inside each kind of block", (at) => `local g = 7\nif g then g\n${at}+= 1 end\nfor i = 1, 2 do\n  g\n${at}-= i\nend\nrepeat\n  g\n${at}*= 2\nuntil g > 9\nlocal function h()\n  g\n${at}..= "a"\nend\nreturn h`],
+  ["an operator after a target's own later line", (at) => `local t = { x = 7 }\nt\n${at}.x\n${at}+= 2\nt\n${at}["x"] -= 1\nreturn t.x`],
+  ["an annotation's colon before a function", (at) => `local g\n${at}: any = function() return 5 end\nreturn g()`],
+  ["an annotation's colon with its value on the next line", (at) => `local g\n${at}: number\n${at}| string\n${at}= 5\nreturn g`],
+  ["an annotation's colon for each name", (at) => `local a\n${at}: number, b\n${at}: { x: number } = 1, { x = 2 }\nreturn a + b.x`],
+  ["an annotation's colon with no value", (at) => `local g\n${at}: number?\ng = 5\nreturn g`],
+  ["an annotation's colon in a parameter list", (at) => `local function h(a\n${at}: number, b\n${at}: number) return a + b end\nreturn h(2, 3)`],
+  ["an annotation's colon in a loop header", (at) => `for k\n${at}: number, v\n${at}: number in ipairs({ 1 }) do print(k, v) end`],
+];
+
+export function lineStartInputs(): CorpusInput[] {
+  return LINE_START_FORMS.flatMap(([name, snippet]) => [
+    placeSnippet(`line-start/${name}, in column 0`, "line-start", snippet("")),
+    placeSnippet(`line-start/${name}, indented`, "line-start", snippet("  ")),
+  ]);
+}
+
 export function corpusInputs(ports: Map<string, PortedCase[]>, snippets: CapturedSnippet[]): CorpusInput[] {
-  return [...conformanceInputs(), ...typecheckInputs(ports), ...portInputs(snippets)];
+  return [...conformanceInputs(), ...typecheckInputs(ports), ...portInputs(snippets), ...lineStartInputs()];
 }

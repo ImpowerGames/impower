@@ -15,6 +15,7 @@ import { CALLABLE, CLOSE_MATCH, RESOLVED_SELECTOR } from "./tables/lookups";
 import { IMAGE_OWNER, PICTURED_CHARACTER, PICTURE_OWNERS } from "./tables/pictureOwners";
 import { BUILTIN_GLOBAL_NAMES } from "./script/builtinGlobalNames";
 import { CONFIG_UI_SCALING } from "./script/configUiScaling";
+import { FRONT_MATTER_LINES } from "./script/frontMatterLines";
 import { FRONT_MATTER_TYPECHECK_MODE } from "./script/frontMatterTypecheckMode";
 import { MISPLACED_DECLARATIONS } from "./script/misplacedDeclarations";
 import { OPEN_BLOCKS } from "./script/openBlocks";
@@ -31,6 +32,7 @@ import { MORPH_CLAUSES } from "./statement/morphClauses";
 import { PICTURE_CYCLES, PICTURE_DEFINES, PICTURE_LOOK, PICTURE_LOOK_FINDINGS, PICTURE_REFERENCES, PICTURE_VOCABULARY } from "./statement/pictureLooks";
 import { UNREFERENCED_COLLISIONS } from "./project/assetCollisions";
 import { ENTRY_TEMPLATES, LAYOUT_VARIANT_CLAIMS, LAYOUT_VARIANT_LIMITS, SPEAKER_NAMES, VARIANT_LAYOUTS } from "./project/layoutChecks";
+import { OPEN_PATHS } from "./statement/openPaths";
 import { SHOWING_NAMES } from "./statement/showingNames";
 import { START_SCENE, SCENE_DECLARED } from "./statement/startScene";
 import { STORY_TAGS } from "./statement/storyTags";
@@ -51,14 +53,14 @@ import { SELECTOR_SYNTAX } from "./syntax/selectorSyntax";
 import { SHOWING_POSITION } from "./syntax/showingPosition";
 import { SPARKLE_PROP_SYNTAX, SPARKLE_TREE_SYNTAX } from "./syntax/sparkleSyntax";
 import { STORE_SYNTAX } from "./syntax/storeSyntax";
-import { HEADER_TRAILING_TEXT, STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT } from "./syntax/storyTextSyntax";
+import { HEADER_TRAILING_TEXT, STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT, UNCLOSED_FRONT_MATTER } from "./syntax/storyTextSyntax";
 import { STRAY_CLAUSES } from "./syntax/strayClauses";
 import { UNNAMED_CLEAR } from "./syntax/unnamedClear";
 import { USING_LINE_FORM } from "./syntax/usingLineForm";
 import { KIND_REACHED, TYPES_OF_NAME } from "./tables/defineKinds";
 import { KNOWN_PROPERTIES, PROPERTY_PATHS, RECURSIVE_TYPES } from "./tables/definitionProperties";
 import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, LAYOUT_NAMED, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./tables/layoutElements";
-import { CLEARS_NO_STREAM, IMAGE_HOLDERS, LINE_LAYOUT_HOLDS_ELEMENT, REACHED_COMPONENTS, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/layoutTrees";
+import { CLEARS_NO_STREAM, IMAGE_HOLDERS, LAYOUTS_SHOWN_IN, LINE_LAYOUT_HOLDS_ELEMENT, REACHED_COMPONENTS, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/layoutTrees";
 import { PICTURE_SPEECH, SPEECH_MORPH } from "./tables/pictureSpeech";
 
 export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
@@ -81,6 +83,7 @@ export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   STRAY_CLAUSES,
   UNCLOSED_BLOCK_COMMENT,
   UNCLOSED_DIRECTIVE,
+  UNCLOSED_FRONT_MATTER,
   UNNAMED_CLEAR,
   USING_LINE_FORM,
 ];
@@ -88,6 +91,7 @@ export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
 export const SCRIPT_RULES: readonly ScriptRule[] = [
   BUILTIN_GLOBAL_NAMES,
   CONFIG_UI_SCALING,
+  FRONT_MATTER_LINES,
   FRONT_MATTER_TYPECHECK_MODE,
   MISPLACED_DECLARATIONS,
   OPEN_BLOCKS,
@@ -105,6 +109,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   DEFINE_KINDS,
   DEFINITION_PROPERTIES,
   MORPH_CLAUSES,
+  OPEN_PATHS,
   PICTURE_DEFINES,
   PICTURE_REFERENCES,
   SHOWING_NAMES,
@@ -150,6 +155,7 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   LAYOUT_VARIANT_CLAIMS,
   LAYOUT_VARIANT_LIMITS,
   LAYOUT_NAMED,
+  LAYOUTS_SHOWN_IN,
   LINE_LAYOUT_HOLDS_ELEMENT,
   PICTURED_CHARACTER,
   PICTURE_LOOK,

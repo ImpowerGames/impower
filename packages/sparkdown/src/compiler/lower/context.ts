@@ -9,7 +9,7 @@ import type { SparkleJoins } from "./sparkle/sparkleContinuations";
 import type { CompilationConfig } from "./types";
 
 export interface LoweringRead {
-  kind: "routing" | "unreachable" | "rootLocal" | "rootDeclaration" | "rootLocalIgnoringBlocks";
+  kind: "routing" | "unreachable" | "rootLocal" | "rootDeclaration" | "rootLocalIgnoringBlocks" | "declarationPosition";
   value: string;
   node: string;
   from: number;
@@ -34,6 +34,7 @@ export interface LowerContext {
   functionBindingsStack?: FunctionBinding[][];
   sparkleJoins?: SparkleJoins;
   stampExpressionSpans?: boolean;
+  placesValues?: boolean;
   functionScopeStack?: ParsedObject[][];
   diagnostics?: InkDiagnostic[];
   loopStack?: {

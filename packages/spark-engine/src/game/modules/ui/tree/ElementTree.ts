@@ -1,0 +1,461 @@
+import {
+  DISPLAY_TARGET_ATTRIBUTE,
+  PRESENCE_ATTRIBUTE,
+  toDataAttributeName,
+} from "@impower/sparkdown/src/compiler/syntax";
+import type { ElementNode } from "@impower/sparkdown/src/compiler/types";
+import type { Event } from "../../../core/types/Event";
+import { ownEntry } from "../../../core/utils/ownEntry";
+import { Element, type ElementChanges } from "../classes/helpers/Element";
+import { CONTENT_TAGS, type LayoutCatalog } from "../inspect/LayoutCatalog";
+import type { LineLabels } from "../state/UIStateStore";
+import type { ElementState } from "../types/ElementState";
+import type { TextReasonRule } from "../types/TextReason";
+import type { LiveClears } from "../utils/liveClears";
+
+export const holdsContent = (el: Element): boolean => el.name.split(" ").some((c) => CONTENT_TAGS.has(c));
+
+export class ElementTree {
+  screenEdits = 0;
+
+  protected _root?: Element;
+
+  protected readonly _byId = new Map<string, Element>();
+
+  protected _revision = 0;
+
+  protected _searchesRevision = -1;
+
+  protected readonly _searches = new Map<Element, Map<string, readonly Element[]>>();
+
+  protected readonly _elementPaths = new WeakMap<Element, string>();
+
+  protected readonly _limits = new WeakMap<Element, LineLabels>();
+
+  protected readonly _streamElements = new WeakSet<Element>();
+
+  protected readonly _castElements = new WeakSet<Element>();
+
+  protected readonly _slots = new WeakMap<Element, Element[]>();
+
+  protected readonly _displayTargetMarks = new WeakMap<Element, string | null>();
+
+  protected readonly _entryUpdates = new Map<string, { style: Set<string>; attributes: Set<string> }>();
+
+  protected _events: Partial<
+    Record<string, Record<string, (event: Event) => void>>
+  > = {};
+
+  protected readonly _changes: ElementChanges = {
+    attached: (parent, child) => {
+      this._revision += 1;
+      if (this._byId.get(parent.id) === parent) {
+        this.index(child);
+      }
+    },
+    detached: (child) => {
+      this._revision += 1;
+      this.unindex(child);
+    },
+    moved: () => {
+      this._revision += 1;
+    },
+  };
+
+  constructor(
+    protected readonly _catalog: Pick<LayoutCatalog, "nodePath" | "isSlotPath" | "isMarked">,
+    protected readonly _clears: Pick<LiveClears, "marks">,
+    protected readonly _insideLeaving: (el: Element) => boolean,
+  ) {}
+
+  get root(): Element | undefined {
+    return this._root;
+  }
+
+  set root(root: Element | undefined) {
+    if (this._root === root) {
+      return;
+    }
+    this._root = root;
+    this._byId.clear();
+    this._searches.clear();
+    if (root) {
+      this.index(root);
+    }
+  }
+
+  create(parent: Element | null, id: string, type: string, name: string, before?: Element | null): Element {
+    return new Element(parent, id, type, name, before, this._changes);
+  }
+
+  findElementById(id: string): Element | undefined {
+    return this._byId.get(id);
+  }
+
+  protected index(element: Element): void {
+    this._byId.set(element.id, element);
+    for (const child of element.children) {
+      this.index(child);
+    }
+  }
+
+  protected unindex(element: Element): void {
+    if (this._byId.get(element.id) === element) {
+      this._byId.delete(element.id);
+    }
+    for (const child of element.children) {
+      this.unindex(child);
+    }
+  }
+
+  noteSlots(el: Element): void {
+    this._slots.set(el, this.slotsOf(el));
+  }
+
+  forgetSlots(el: Element): void {
+    this._slots.delete(el);
+  }
+
+  slotsReplaced(el: Element): boolean {
+    const slots = this._slots.get(el);
+    if (!slots) {
+      return false;
+    }
+    const now = this.slotsOf(el);
+    return now.length !== slots.length || now.some((slot) => !slots.includes(slot));
+  }
+
+  protected slotsOf(el: Element): Element[] {
+    return el.children.filter(
+      (child) =>
+        child.children.length === 0 &&
+        child.name.split(" ").some((c) => c === "text" || c === "stroke"),
+    );
+  }
+
+  noteDisplayTarget(element: Element, mark: string | null): boolean {
+    if (this._displayTargetMarks.get(element) === mark) {
+      return false;
+    }
+    this._displayTargetMarks.set(element, mark);
+    return true;
+  }
+
+  noteEntryUpdate(element: Element, state: ElementState | undefined): void {
+    const style = state?.style ? Object.keys(state.style) : [];
+    const attributes = Object.keys(state?.attributes ?? {}).filter(
+      (name) => name !== PRESENCE_ATTRIBUTE && name !== DISPLAY_TARGET_ATTRIBUTE,
+    );
+    if ((style.length === 0 && attributes.length === 0) || !this.insideStream(element)) {
+      return;
+    }
+    let updated = this._entryUpdates.get(element.id);
+    if (!updated) {
+      updated = { style: new Set(), attributes: new Set() };
+      this._entryUpdates.set(element.id, updated);
+    }
+    style.forEach((key) => updated!.style.add(key));
+    attributes.forEach((name) => updated!.attributes.add(name));
+  }
+
+  takeEntryUpdates(
+    element: Element,
+    style: Record<string, string | null>,
+    attributes: Record<string, string | null>,
+  ): ElementState | undefined {
+    const updated = this._entryUpdates.get(element.id);
+    if (!updated) {
+      return undefined;
+    }
+    this._entryUpdates.delete(element.id);
+    const restated = (keys: Set<string>, created: Record<string, string | null>) =>
+      Object.fromEntries([...keys].map((key) => [key, ownEntry(created, key) ?? null]));
+    return {
+      ...(updated.style.size > 0 ? { style: restated(updated.style, style) } : {}),
+      ...(updated.attributes.size > 0 ? { attributes: restated(updated.attributes, attributes) } : {}),
+    };
+  }
+
+  get listens(): boolean {
+    return Object.values(this._events).some((handlers) => Object.keys(handlers ?? {}).length > 0);
+  }
+
+  listensOn(id: string): boolean {
+    return Object.values(this._events).some((handlers) => handlers && Object.hasOwn(handlers, id));
+  }
+
+  listener(event: string, id: string): ((event: Event) => void) | undefined {
+    return this._events[event]?.[id];
+  }
+
+  listen(event: string, id: string, respond: (event: Event) => void): void {
+    (this._events[event] ??= {})[id] = respond;
+  }
+
+  unlisten(event: string, id: string): void {
+    delete this._events[event]?.[id];
+  }
+
+  forgetListeners(): void {
+    this._events = {};
+  }
+
+  dropListeners(ids: readonly string[]): { event: string; id: string }[] {
+    const dropped: { event: string; id: string }[] = [];
+    for (const [event, byId] of Object.entries(this._events)) {
+      for (const id of ids) {
+        if (byId && id in byId) {
+          delete byId[id];
+          dropped.push({ event, id });
+        }
+      }
+    }
+    return dropped;
+  }
+
+  notePath(el: Element, node: ElementNode, base: string | undefined): void {
+    const path = this._catalog.nodePath(node);
+    if (path !== undefined && base !== undefined) {
+      this._elementPaths.set(el, `${base}${path}`);
+    }
+  }
+
+  elementPath(el: Element): string | undefined {
+    return this._elementPaths.get(el);
+  }
+
+  isSlotElement(el: Element): boolean {
+    const path = this.elementPath(el);
+    return path === undefined || this._catalog.isSlotPath(path);
+  }
+
+  limit(element: Element, props: Record<string, unknown>): void {
+    const labels: LineLabels = {};
+    for (const key of ["variant", "speaker"] as const) {
+      const value = props[key];
+      if (value != null && value !== "") labels[key] = String(value);
+    }
+    if (labels.variant || labels.speaker) {
+      this._limits.set(element, labels);
+    }
+  }
+
+  relimit(element: Element, attribute: string, value: string | null): void {
+    for (const key of ["variant", "speaker"] as const) {
+      if (attribute === toDataAttributeName(key)) {
+        const labels: LineLabels = { ...this._limits.get(element) };
+        if (value) {
+          labels[key] = value;
+        } else {
+          delete labels[key];
+        }
+        if (labels.variant || labels.speaker) {
+          this._limits.set(element, labels);
+        } else {
+          this._limits.delete(element);
+        }
+      }
+    }
+  }
+
+  limited(element: Element): boolean {
+    return this._limits.has(element);
+  }
+
+  admits(element: Element, line: LineLabels | undefined): boolean {
+    const limit = this._limits.get(element);
+    return (
+      !limit ||
+      ((!limit.variant || limit.variant === line?.variant) &&
+        (!limit.speaker || limit.speaker === line?.speaker))
+    );
+  }
+
+  noteStream(el: Element): void {
+    this._streamElements.add(el);
+  }
+
+  noteCast(el: Element): void {
+    this._castElements.add(el);
+  }
+
+  inside(el: Element, holders: WeakSet<Element>): boolean {
+    for (let node = el.parent; node; node = node.parent) {
+      if (holders.has(node)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  insideStream(el: Element): boolean {
+    return this.inside(el, this._streamElements);
+  }
+
+  insideCast(el: Element): boolean {
+    return this.inside(el, this._castElements);
+  }
+
+  entryTargets(roots: readonly Element[], target: string): Element[] {
+    return this.writeTargets(
+      roots.flatMap((root) =>
+        root.isMatch(target)
+          ? [root, ...this.searchForAll(root, target)]
+          : this.searchForAll(root, target),
+      ).filter((el) => !this._insideLeaving(el)),
+      target,
+      true,
+    );
+  }
+
+  displayTargetElements(root: Element, target: string): Element[] {
+    if (target !== "choice") {
+      return [
+        ...this.findElements(target, true),
+        ...this.writeTargets(
+          this.searchForAll(root, target).filter((el) => this.insideCast(el)),
+          target,
+          true,
+        ),
+      ];
+    }
+    const indexes = new Set<string>();
+    for (const element of this.searchForAll(root, target)) {
+      for (const c of element.name.split(" ")) {
+        if (/^\d+$/.test(c)) {
+          indexes.add(c);
+        }
+      }
+    }
+    return [...indexes].flatMap((i) =>
+      this.findElements(`${target} ${i}`, true),
+    );
+  }
+
+  writeCandidates(name: string, found: Element[] = []): Element[] {
+    return this._root
+      ? this.searchForAll(this._root, name, found).filter(
+          (el) =>
+            !(
+              this._streamElements.has(el) ||
+              this._castElements.has(el) ||
+              this.insideStream(el) ||
+              this.insideCast(el) ||
+              this._insideLeaving(el)
+            ),
+        )
+      : [];
+  }
+
+  findElements(
+    target: string,
+    writes = false,
+    admit?: (el: Element) => boolean,
+  ): Element[] {
+    const [name, instance] = target.split("#");
+    const found: Element[] = [];
+    if (this._root && name) {
+      const elements = writes
+        ? this.writeTargets(this.writeCandidates(name, found), name, true, admit)
+        : this.writeTargets(this.searchForAll(this._root, name, found).filter((el) => !this._insideLeaving(el)), name, false);
+      if (instance) {
+        const instanceIndex = Number(instance);
+        if (Number.isInteger(instanceIndex) && instanceIndex >= 0) {
+          const element = elements.at(instanceIndex);
+          if (element) {
+            return [element];
+          }
+        }
+        return [];
+      }
+      return elements;
+    }
+    return found;
+  }
+
+  textElements(target: string): Element[] {
+    if (target.includes("#")) {
+      return this.findElements(target, true);
+    }
+    const candidates = this.writeCandidates(target);
+    const settled = candidates.some((el) => el.name === target && !this.limited(el));
+    return candidates.filter((el) => el.name === target || (!settled && !holdsContent(el)));
+  }
+
+  lineTargets(target: string, line: LineLabels | undefined): Element[] {
+    return target.includes("#")
+      ? this.textElements(target).filter((el) => this.admits(el, line))
+      : this.findElements(target, true, (el) => this.admits(el, line));
+  }
+
+  clearReach(target: string, reach: TextReasonRule["reach"], line: LineLabels | undefined): Element[] {
+    const elements = this.textElements(target);
+    if (reach === "name") {
+      return elements;
+    }
+    if (reach === "line") {
+      return elements.filter(
+        (el) =>
+          !this.limited(el) || this._clears.marks(el) || this.admits(el, line),
+      );
+    }
+    return elements.filter(
+      (el) =>
+        (this._catalog.isMarked(this.elementPath(el) ?? "") || this._clears.marks(el)) === (reach === "marked") &&
+        (reach === "marked" || this.isSlotElement(el)),
+    );
+  }
+
+  protected writeTargets(
+    matches: Element[],
+    name: string,
+    writes: boolean,
+    admit?: (el: Element) => boolean,
+  ): Element[] {
+    if (!writes) {
+      const named = matches.filter((el) => el.name === name);
+      return named.length > 0 ? named : matches;
+    }
+    const pool = admit ? matches.filter(admit) : matches;
+    const named = pool.filter((el) => el.name === name);
+    return named.length > 0 ? named : pool.filter((el) => !holdsContent(el));
+  }
+
+  searchForAll(
+    parent: Element,
+    target: string,
+    found: Element[] = [],
+  ): Element[] {
+    if (!parent) {
+      return found;
+    }
+    if (this._searchesRevision !== this._revision) {
+      this._searchesRevision = this._revision;
+      this._searches.clear();
+    }
+    let byTarget = this._searches.get(parent);
+    if (!byTarget) {
+      byTarget = new Map();
+      this._searches.set(parent, byTarget);
+    }
+    let matches = byTarget.get(target);
+    if (!matches) {
+      matches = this.walkForAll(parent, target, []);
+      byTarget.set(target, matches);
+    }
+    found.push(...matches);
+    return found;
+  }
+
+  protected walkForAll(
+    parent: Element,
+    target: string,
+    found: Element[],
+  ): Element[] {
+    found.push(...parent.findChildren(target));
+    for (const child of parent.children) {
+      this.walkForAll(child, target, found);
+    }
+    return found;
+  }
+}

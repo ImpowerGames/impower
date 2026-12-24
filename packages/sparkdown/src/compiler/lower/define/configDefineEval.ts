@@ -2,8 +2,9 @@ import type { DefineKeyword } from "../../types/definitionTypes";
 import { ErrorType } from "../../types/Error";
 import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
 import { setStructField } from "../../../program/StructDefinition";
+import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import type { VariableLookup } from "../../syntax/contextEntries";
-import type { ConfigDefineKind } from "../../syntax/defineSyntax";
+import { type ConfigDefineKind, hasTypedValueCheck } from "../../syntax/defineSyntax";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { processLuauEscapes, stringLiteralValue, stripQuotes } from "../../syntax/literals";
 import {
@@ -34,6 +35,7 @@ import type { InkDiagnostic } from "../types";
 import { reportStartupVarargs, varargsIn } from "../luau/startupVarargs";
 import { makeSource } from "../weave/debugMetadata";
 import { ConfigVariable } from "./defineScalars";
+import { reportRepeatedFields } from "./repeatedFields";
 import {
   mergeStyleField,
   placeStyleField,
@@ -85,11 +87,14 @@ export type ConfigField =
       line: SourceSpan;
     };
 
+export type ValueReferences = ReadonlyMap<unknown, VariableReference>;
+
 export interface ConfigEvaluation {
   body: Record<string, unknown>;
   sources: WeakMap<object, StructSource>;
   issues: MorphIssue[];
   variables: string[];
+  references: ValueReferences;
 }
 
 interface Evaluated {
@@ -117,6 +122,7 @@ interface EvaluateConfigContext {
   diagnostics: InkDiagnostic[] | undefined;
   keyword: DefineKeyword;
   sources: WeakMap<object, StructSource>;
+  references: Map<unknown, VariableReference>;
 }
 
 const MATH = "math";
@@ -149,6 +155,7 @@ export function evaluateConfigDefine(
 ): ConfigEvaluation {
   const sources = new WeakMap<object, StructSource>();
   const named: string[] = [];
+  const references = new Map<unknown, VariableReference>();
   const defaults = ctx.config?.builtinDefault?.(kind);
   const evaluated = evaluate(
     fields,
@@ -158,17 +165,19 @@ export function evaluateConfigDefine(
       diagnostics,
       keyword,
       sources,
+      references,
     },
     "",
     defaults,
   );
   const body = Array.isArray(evaluated.value) ? { ...evaluated.value } : evaluated.value;
   if (body !== evaluated.value) sources.set(body, newSource());
-  if (kind === "style" && diagnostics) {
-    reportReorderedStyleBlocks(fields, body, dropped, ctx, diagnostics);
+  if (diagnostics) {
+    if (kind === "style") reportReorderedStyleBlocks(fields, body, dropped, ctx, diagnostics);
+    else reportRepeatedFields(fields, kind, dropped, ctx, diagnostics);
   }
   const issues = kind === "morph" ? settleMorphPoseStates(body, sources) : [];
-  return { body, sources, issues, variables: named };
+  return { body, sources, issues, variables: named, references };
 }
 
 export function scalarText(expr: AstExpr, ctx: LowerContext): string | null {
@@ -350,6 +359,11 @@ function evaluateScalarConfigValue(
   if (scalar === undefined) {
     reportUnreadableConfigValue(value, evalCtx);
     return { ok: false };
+  }
+  const path = options.variables && typeof scalar === "object" ? pathNames(value.expr) : null;
+  if (path && !hasTypedValueCheck(path[0]!.name)) {
+    const reference = lowerNamePath(path, value.expr.location, ctx);
+    if (reference instanceof VariableReference) evalCtx.references.set(scalar, reference);
   }
   return { ok: true, value: scalar };
 }

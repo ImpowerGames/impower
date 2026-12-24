@@ -48,7 +48,7 @@ interface QualifiedPoseState {
   message?: string;
 }
 
-function poseContainers(struct: Record<string, unknown>): { pose: Record<string, unknown>; keyframe?: number }[] {
+export function poseContainers(struct: Record<string, unknown>): { pose: Record<string, unknown>; keyframe?: number }[] {
   const keyframes = struct["keyframes"];
   const poses: { pose: Record<string, unknown>; keyframe?: number }[] = [];
   if (Array.isArray(keyframes)) {
