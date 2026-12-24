@@ -31,7 +31,7 @@ const makeContext = (salt: string, layerNames: string[]) => {
       bg: {
         $type: "layeredimage",
         $name: "bg",
-        assets: layerNames.map((name) => ({ $type: "", $name: name })),
+        assets: layerNames.map((name) => ({ $type: "image", $name: name })),
       },
     },
   };
