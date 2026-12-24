@@ -24,9 +24,11 @@ import {
 import {
   KEYFRAMES_KEY,
   keyframesAsList,
+  OFFSET_KEY,
   type SourceSpan,
   type StructSource,
 } from "./structSource";
+import { poseContainers } from "../../syntax/morphPoseStates";
 import { validateFramingBody } from "../validation/validateConfigDefineBody";
 import type { ConfigDefineKind } from "../../syntax/defineSyntax";
 import { validateAndLowerTextEffectBody } from "../validation/validateTextEffectBody";
@@ -43,6 +45,16 @@ export interface StructDeclarationInput {
   nameNode: SourceSpan;
   ctx: LowerContext;
   diagnostics: InkDiagnostic[];
+}
+
+function withoutPoseEntries(body: Record<string, unknown>, references: ValueReferences): ValueReferences {
+  const kept = new Map(references);
+  for (const { pose } of poseContainers(body)) {
+    for (const [key, value] of Object.entries(pose)) {
+      if (key !== OFFSET_KEY) kept.delete(value);
+    }
+  }
+  return kept;
 }
 
 function referencesHeldBy(value: unknown, references: ValueReferences): VariableReference[] {
@@ -80,7 +92,7 @@ export function lowerStructDeclaration({
     diagnostics.push(...validateAndLowerTextEffectBody(body, sources, nameNode, ctx));
   }
 
-  const held = referencesHeldBy(body, references);
+  const held = referencesHeldBy(body, type === "morph" ? withoutPoseEntries(body, references) : references);
   const literal = withoutVariables(body);
   const struct: Record<string, unknown> = {
     $type: type,

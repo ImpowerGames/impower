@@ -163,6 +163,18 @@ describe("a dotted define value whose first name is declared", () => {
     expect(missing("function outer(v)\n  define thing {\n    n = v.x\n    m = { v.y }\n  }\n  return thing.n\nend\n")).toEqual([]);
   });
 
+  test.each<[string, string]>([
+    ["a pose of a keyframe position", "define morph.blink {\n  keyframes {\n    (from) { mouth = mouth.closed }\n    (to) { mouth { state = \"open\" } }\n  }\n}\n"],
+    ["a listed pose", "define morph.blink {\n  keyframes {\n    { mouth = mouth.closed }\n    { mouth { state = \"open\" } }\n  }\n}\n"],
+    ["a resting pose", "define morph.blink {\n  rest { mouth = mouth.closed }\n}\n"],
+    ["an entry the positions discard", "define morph.blink {\n  keyframes {\n    (from) { mouth.closed }\n    (to) { mouth { state = \"open\" } }\n  }\n}\n"],
+  ])("leaves the dotted name in %s of a morph to the pose check", (_place, text) => {
+    const program = compilerFor(text, true).compile({ textDocument: { uri } }).program;
+    const said = (program.diagnostics?.[uri] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    expect(said.filter((message) => message.startsWith("Cannot find"))).toEqual([]);
+    expect(said.some((message) => message.includes("mouth"))).toBe(true);
+  });
+
   test("keeps only the typed check of a kind that has one", () => {
     const kinds = ["image", "layeredimage", "filteredimage", "color", "framing", "ease", "animation"];
     const text = `define thing {\n${kinds.map((kind) => `  a_${kind} = ${kind}.gone\n  b_${kind} = { ${kind}.gone }\n`).join("")}}\n`;
