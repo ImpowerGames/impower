@@ -219,13 +219,14 @@ describe("in Chromium, a loaded save keeps the order the lines wrote (I-3935)", 
   ];
 
   test.each(CASES)("%s", async (_, styles, portrait, lines, end) => {
-    const source = story(styles, [SHOWING, ...lines], portrait);
+    const source = story(styles, [SHOWING, ...lines, "Nobody sees."], portrait);
     await open(source, true, async (page) => {
       let frames: Frame[] = [];
       for (let i = 0; i < lines.length; i += 1) {
         frames = await call<Frame[]>(page, "advance", ".portrait", 700);
       }
       expect(drawnOf(frames.at(-1)!.looks), `played: ${tell(frames)}`).toBeCloseTo(end, 5);
+      await call(page, "advance", ".portrait", 400);
       const loaded = await call<Look[]>(page, "loadSave", source, css, ".portrait");
       expect(drawnOf(loaded), `loaded save: ${JSON.stringify(loaded)}`).toBeCloseTo(end, 5);
     });
