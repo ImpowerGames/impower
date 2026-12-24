@@ -14,7 +14,9 @@ import { wrapInWeave } from "../weave/blockWrappers";
 import { isBuiltInTagName } from "../../../display/storyTags";
 import { ErrorType } from "../../types/Error";
 import { buildDebugMetadata, makeSource } from "../weave/debugMetadata";
+import type { ValueReferences } from "./configDefineEval";
 import {
+  ConfigVariable,
   contextValueToExpression,
   onlyVariables,
   withoutVariables,
@@ -37,10 +39,17 @@ export interface StructDeclarationInput {
   parent: string;
   body: Record<string, unknown>;
   sources: WeakMap<object, StructSource>;
-  references: readonly VariableReference[];
+  references: ValueReferences;
   nameNode: SourceSpan;
   ctx: LowerContext;
   diagnostics: InkDiagnostic[];
+}
+
+function referencesHeldBy(value: unknown, references: ValueReferences): VariableReference[] {
+  const reference = references.get(value);
+  if (reference) return [reference];
+  if (!value || typeof value !== "object" || value instanceof ConfigVariable) return [];
+  return Object.values(value).flatMap((item) => referencesHeldBy(item, references));
 }
 
 export function lowerStructDeclaration({
@@ -71,6 +80,7 @@ export function lowerStructDeclaration({
     diagnostics.push(...validateAndLowerTextEffectBody(body, sources, nameNode, ctx));
   }
 
+  const held = referencesHeldBy(body, references);
   const literal = withoutVariables(body);
   const struct: Record<string, unknown> = {
     $type: type,
@@ -78,7 +88,7 @@ export function lowerStructDeclaration({
     ...(parent ? { $extends: parent } : {}),
     ...literal,
   };
-  if (type === "style" && literal === body && references.length === 0) {
+  if (type === "style" && literal === body && held.length === 0) {
     return {
       content: [],
       context: { [type]: { [name]: struct } },
@@ -92,7 +102,7 @@ export function lowerStructDeclaration({
       ([k, v]) => new ObjectExpressionEntry(k, contextValueToExpression(v)),
     ),
   );
-  table.addCheckedReferences(references);
+  table.addCheckedReferences(held);
   const defineExpr = new FunctionCall(new Identifier("__defs"), [
     table,
     new StringExpression([new Text(name)]),

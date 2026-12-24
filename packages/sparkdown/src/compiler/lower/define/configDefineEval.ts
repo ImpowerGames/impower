@@ -86,12 +86,14 @@ export type ConfigField =
       line: SourceSpan;
     };
 
+export type ValueReferences = ReadonlyMap<unknown, VariableReference>;
+
 export interface ConfigEvaluation {
   body: Record<string, unknown>;
   sources: WeakMap<object, StructSource>;
   issues: MorphIssue[];
   variables: string[];
-  references: VariableReference[];
+  references: ValueReferences;
 }
 
 interface Evaluated {
@@ -119,7 +121,7 @@ interface EvaluateConfigContext {
   diagnostics: InkDiagnostic[] | undefined;
   keyword: DefineKeyword;
   sources: WeakMap<object, StructSource>;
-  references: VariableReference[];
+  references: Map<unknown, VariableReference>;
 }
 
 const MATH = "math";
@@ -152,7 +154,7 @@ export function evaluateConfigDefine(
 ): ConfigEvaluation {
   const sources = new WeakMap<object, StructSource>();
   const named: string[] = [];
-  const references: VariableReference[] = [];
+  const references = new Map<unknown, VariableReference>();
   const defaults = ctx.config?.builtinDefault?.(kind);
   const evaluated = evaluate(
     fields,
@@ -359,7 +361,7 @@ function evaluateScalarConfigValue(
   const path = options.variables && typeof scalar === "object" ? pathNames(value.expr) : null;
   if (path && !hasTypedValueCheck(path[0]!.name)) {
     const reference = lowerNamePath(path, value.expr.location, ctx);
-    if (reference instanceof VariableReference) evalCtx.references.push(reference);
+    if (reference instanceof VariableReference) evalCtx.references.set(scalar, reference);
   }
   return { ok: true, value: scalar };
 }
