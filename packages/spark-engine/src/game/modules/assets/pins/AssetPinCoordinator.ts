@@ -172,6 +172,9 @@ export class AssetPinCoordinator {
   }
 
   shownLines(entering = false): { linesShown?: number } {
+    if (this._host.previewing) {
+      return {};
+    }
     const linesShown = this._linesShown + (entering ? 1 : 0);
     return linesShown > 0 ? { linesShown } : {};
   }

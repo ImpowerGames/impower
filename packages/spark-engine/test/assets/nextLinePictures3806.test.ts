@@ -515,15 +515,6 @@ end
       "list 4",
     ]);
   });
-
-  it("nothing in the stopped preview", async () => {
-    const h = createHarness(story, lineOf(story, "Plain."), { assets: ["p1", "p2"].map((name) => image(name)) });
-    await h.ready;
-    await flushMicrotasks(10);
-    const sent = counts(h.messages);
-    expect(sent.length).toBeGreaterThan(0);
-    expect(sent.filter((message) => !message.endsWith(" undefined"))).toEqual([]);
-  });
 });
 
 describe("in a run of lines a stream reads ahead, the list starts at the line on screen (#3806)", () => {

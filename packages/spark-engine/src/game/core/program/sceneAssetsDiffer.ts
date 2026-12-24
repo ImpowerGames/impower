@@ -45,7 +45,7 @@ const blockReader = (scene: SceneAssets) => {
   };
   const read = (path: BlockPath | undefined): string =>
     (path ?? [])
-      .map(([decision, arm]) => `${ordinal(`${decision}`)}.${ordinal(`${decision}:${arm}`)}`)
+      .map(([decision, arm]) => `${ordinal(`${decision}`)}.${ordinal(`${decision}:${arm}`)}${arm < 0 ? "loop" : ""}`)
       .join(" ");
   for (const { scope } of scene.beats) {
     read(scope);

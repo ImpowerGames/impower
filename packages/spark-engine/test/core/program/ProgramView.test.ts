@@ -176,6 +176,12 @@ describe("a program view's scene map", () => {
     expect(moved(picture(0), picture(1))).toBe(true);
   });
 
+  test("changes when a block becomes a loop", () => {
+    const before = arms([line([[7, 0]], ["door"])], undefined);
+    expect(moved(before, arms([line([[7, -1]], ["door"])], undefined))).toBe(true);
+    expect(moved(arms([line([[7, -1]], ["door"])], undefined), arms([line([[9, -2]], ["door"])], undefined))).toBe(false);
+  });
+
   test("is the same when only the numbers of the blocks move, or a line that loads nothing is added to an arm", () => {
     const before = arms([line([[7, 0]]), line([[7, 1], [9, 0]], ["door"])], [[[7, 1]]]);
     expect(moved(before, arms([line([[21, 2]]), line([[21, 3], [30, 1]], ["door"])], [[[21, 3]]]))).toBe(false);
