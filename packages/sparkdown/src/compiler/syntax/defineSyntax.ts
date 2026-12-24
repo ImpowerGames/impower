@@ -6,6 +6,7 @@ import { findChildByName, findFrom } from "./cstTraversal";
 import { nodeNameSet, type NameSet } from "./ruleNames";
 import {
   containerValueNodes,
+  endsLine,
   followsDanglingDot,
   followsMissingValue,
   findOwnDeclarationName,
@@ -247,7 +248,7 @@ export function propertyValueCandidates<N extends SyntaxNodeLike>(
 export function blockItemCandidates<N extends SyntaxNodeLike>(item: N): N[] {
   const candidates: SyntaxNodeLike[] = [];
   for (let next: SyntaxNodeLike | null = item; next; next = next.nextSibling) {
-    if (VALUE_ENDS.has(next.name) || next.name === "LuauPropertyDefinition" || next.name === "Newline") break;
+    if (VALUE_ENDS.has(next.name) || next.name === "LuauPropertyDefinition" || endsLine(next)) break;
     candidates.push(next);
   }
   return candidates as N[];
