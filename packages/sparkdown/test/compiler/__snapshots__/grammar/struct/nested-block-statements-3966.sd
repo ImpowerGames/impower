@@ -11,6 +11,15 @@ define gadget.mine {
     end
     if ring then print(1) else print(2) end
     if ring then 1 else 2
+    if ring then
+      1
+    else
+      2
+    if ring then print(1) else print(2)
+      width = 3
+    end
+    if ring then lib(1) else lib(2)
+    lib(3)
     return
   }
 }

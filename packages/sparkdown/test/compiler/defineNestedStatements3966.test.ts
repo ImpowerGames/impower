@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity, IGNORED_LIST_FIELD_CODE, IGNORED_STATEMENT_CODE, UNKNOWN_PROPERTY_CODE } from "../../src/compiler/types/diagnosticTypes";
+import { recordedScript } from "../program/programHarness";
 import { asScript, guideChapters, guideExamples } from "./guideExamples";
 
 const MAIN = "inmemory:///main.sd";
@@ -55,6 +56,47 @@ const STATEMENTS: string[][] = [
   ["@native function spin() return 1 end"],
 ];
 
+const IF_STATEMENTS: string[][] = [
+  ["if ring then print(function() return 1 end) else print(2) end"],
+  ["if ring then print(function() return 1 end) else", "  print(2)", "  print(3)", "end"],
+  ["if ring then print(1) elseif power then", "  print(2)", "  print(3)", "end"],
+  ["if ring then print(1) else print(2)", "end"],
+  ["if ring then print(1) elseif power then print(2)", "else print(3) end"],
+  ["if ring then print(1) elseif power then print(2)", "end"],
+  ["if ring then print(1) elseif power then print(2)", "else", "  print(3)", "  print(4)", "end"],
+  ["if ring then return 1 else return 2 end"],
+  ["if ring then return 1 else return 2", "end"],
+  ["if ring then print(1); print(2) else print(3) end"],
+  ["if ring then print(function() if ring then return 1 else return 2 end end)", "end"],
+  ["if ring then print(1)", "else print(2) end"],
+  ["if ring then print(1) else print(2)", "  print(3)", "  x = 1", "end"],
+  ["if ring then print(1) else print(2); print(3)", "end"],
+  ["if ring then print(1)", "else", "  print(2)", "  local y = 3", "end"],
+  ["if ring then", "  print(1)", "elseif power then print(2) else print(3) end"],
+  ["if ring then", "  if power then", "    print(1)", "  end", "  print(2)", "end"],
+  ["if ring then", "  x = 1", "else", "  local y = 2", "end"],
+  ["if ring then", "  if power then print(1) else print(2) end", "else", "  if power then print(3) end", "end"],
+  ["if ring then break else continue end"],
+  ["if ring then for i = 1, 2 do print(i) end else print(1) end"],
+];
+
+const IF_VALUES: string[][] = [
+  ["if true then 1 else 2"],
+  ["if true then 1 else", "  2"],
+  ["if true then 1", "else 2"],
+  ["if true then", "  1", "else", "  2"],
+  ["if true then 1 elseif false then", "  2", "else", "  3"],
+  ["if true then 1 elseif false then 2", "else 3"],
+  ["if true then lib(1) else lib(2)"],
+  ["if true then lib(1) else", "  2"],
+  ["if true then lib(1)", "else lib(2)"],
+  ["if true then", "  lib(1)", "else", "  lib(2)"],
+  ["if true then if false then 1 else 2 else 3"],
+  ["if true then", "  if false then 1 else 2", "else", "  if 1 == 2 then 3 else 4"],
+  ["if true then function() return 1 end else 2"],
+  ["if true then function() return if true then 1 else 2 end else 3"],
+];
+
 const CONFIG_KINDS = ["style", "animation", "theme", "framing", "morph", "texteffect"];
 
 const HEADERS: [string, string][] = [
@@ -86,6 +128,23 @@ const reportsOf = (written: ReturnType<typeof nested>, column: number) => {
     to: [to[0]! - line, to[1]! - column],
   }));
 };
+
+test.each([
+  ["a `define`", "define gadget.mine {"],
+  ["a `style`", "define style.mine {"],
+])("every form of an `if` statement in a nested block of %s is reported once and keeps the fields", (_name, header) => {
+  const kind = header.includes("style") ? "style" : "gadget";
+  const plain = reportsOf(nested(header, []), 4);
+  const kept = contextOf(nested(header, []).text, kind, "mine").hover;
+  for (const lines of IF_STATEMENTS) {
+    const text = lines.join("\n");
+    const written = nested(header, lines);
+    const found = reportsOf(written, 4);
+    expect(found, text).toHaveLength(plain.length + 1);
+    expect(found.filter(({ from }) => from[0]! >= 0 && from[0]! < lines.length), text).toMatchObject([{ text: NOT_A_FIELD, from: [0, 0] }]);
+    expect(contextOf(written.text, kind, "mine").hover, text).toEqual(kept);
+  }
+});
 
 describe.each(HEADERS)("a statement in a nested block of %s", (_name, header) => {
   const plain = reportsOf(nested(header, []), 4);
@@ -213,6 +272,49 @@ describe("a value in a nested block stays a value", () => {
       expect(reported(configured(`${TYPE}define gadget.mine {\n  hover {\n    ${value}\n  }\n}\n`)), value).toEqual([]);
     }
     expect(listOf("style", ["{ a = 1 }", "{ a = 2 }"])).toEqual([{ a: "1" }, { a: "2" }]);
+  });
+
+  test("an `if` value may span lines and stand among other items", () => {
+    const lib = "function lib(x: number): number\n  return x\nend\n\n";
+    for (const value of IF_VALUES) {
+      for (const lines of [value, ['"x"', ...value, '"y"'], [...value, ...value]]) {
+        const text = `${lib}${TYPE}define gadget.mine {\n  hover {\n${indented(["lib(0)", ...lines], "    ")}  }\n}\n`;
+        expect(reported(configured(text)), lines.join("\n")).toEqual([]);
+      }
+    }
+  });
+
+  test.each([
+    ["define gadget.mine {", "gadget", { size: 0, first: 5, last: 6 }, []],
+    ["define style.mine {", "style", { first: "5", last: "6" }, ["Initial value must be a number, string, boolean, or reference"]],
+  ] as const)("an `if` value among the fields of a block takes none of them: %s", (header, kind, kept, extra) => {
+    for (const lines of [...IF_VALUES, ["if true then { a = 1 } else \"end\" -- end"], ["if true then (if false then 1 else 2) else 3"]]) {
+      if (lines.join().includes("lib(") || lines.join().includes("function")) continue;
+      const written = nested(header, lines);
+      const own = reportsOf(written, 4).filter(({ from }) => from[0]! >= 0 && from[0]! < lines.length);
+      expect(own.map(({ text }) => text), lines.join("\n")).toEqual(extra);
+      if (kind === "style") expect(contextOf(written.text, kind, "mine").hover, lines.join("\n")).toMatchObject(kept);
+      const field = nested(header, [`x = ${lines[0]}`, ...lines.slice(1)]);
+      expect(reportsOf(field, 4).map(({ text }) => text.slice(0, 20)), lines.join("\n")).not.toContain("This block is missing");
+    }
+  });
+
+  test("the entries after an `if` value whose arms are calls are kept", (context) => {
+    const value = ["if true then lib(1) else lib(2)"];
+    for (const lines of [value, ["if true then", "  lib(1)", "else", "  lib(2)"], [...value, ...value]]) {
+      const styled = contextOf(nested("define style.mine {", lines).text, "style", "mine").hover;
+      expect(styled, lines.join("\n")).toMatchObject({ first: "5", last: "6" });
+      const items = [...lines, '"kept"', "{ size = 9 }"];
+      const at = lines.length > value.length && lines[0] === value[0] ? 2 : 1;
+      const text = `function lib(x: number): number\n  return x\nend\n\n${TYPE.replace("A coin.", `{gadget.mine.hover[1]} {gadget.mine.hover[${at + 1}]} {gadget.mine.hover[${at + 2}].size}`)}define gadget.mine {\n  hover {\n${indented(items, "    ")}  }\n}\n`;
+      expect(recordedScript(text, context).ContinueMaximally(), lines.join("\n")).toContain("1 kept 9");
+    }
+  });
+
+  test("an `if` left without its `end` keeps the fields above it", () => {
+    const written = nested("define style.mine {", ["if ring then", "  print(1)"]);
+    expect(reportsOf(written, 4).filter(({ from }) => from[0]! >= 0)).toHaveLength(1);
+    expect(contextOf(written.text, "style", "mine").hover).toEqual({ first: "5" });
   });
 
   test("a call is a list item in an ordinary `define`", () => {

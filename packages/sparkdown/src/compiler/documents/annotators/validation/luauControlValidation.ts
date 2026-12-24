@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
+import { isIfStatement } from "../../../syntax/defineSyntax";
 import { isLineContinuation } from "../../../syntax/luauTreeHelpers";
 import { authoredIslandEnd, nextSignificantToken, typeCheckerReportsMissingValue } from "../../../lower/validation/validateAssignmentValue";
 import { ancestorMatching, firstDescendant } from "../../../syntax/cstTraversal";
@@ -185,7 +186,7 @@ function reportTernaryMissingElse(host: LuauValidationHost, nodeRef: SparkdownSy
 }
 
 function validateTernaryExpression(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): void {
-  if (isInlineConditional(nodeRef.node) || loweredExpressionOf(nodeRef.node)) return;
+  if (isInlineConditional(nodeRef.node) || loweredExpressionOf(nodeRef.node) || isIfStatement(nodeRef.node)) return;
   const read = (from: number, to: number) => host.read(from, to);
   const found = missingIfExpressionPart(nodeRef.node, read);
   if (!found) return;

@@ -15,6 +15,7 @@ import {
   isBlockStatement,
   isDefineMethodCall,
   isDefineStatementStart,
+  nextBlockItem,
   parenKeyText,
   propertyKeyNode,
 } from "../../syntax/defineSyntax";
@@ -392,7 +393,7 @@ function readNestedListItem<N extends SyntaxNodeLike>(
   while (ruleBlock && isTrivia(ruleBlock)) ruleBlock = ruleBlock.nextSibling;
   if (ruleBlock?.name === "LuauDefineBlock") {
     reports?.at(NOT_A_FIELD, child.from, ruleBlock.to);
-    return { next: ruleBlock.nextSibling, openLine: null };
+    return { next: nextBlockItem(ruleBlock), openLine: null };
   }
   const candidates = blockItemCandidates(child);
   const isStatement =
@@ -401,7 +402,7 @@ function readNestedListItem<N extends SyntaxNodeLike>(
   if (isStatement || (!reader.storesValues && reading?.expr instanceof AstExprCall)) {
     const last = defineStatementLast(child);
     const read = readIgnoredMember(reader, child, blockStatementLimit(last) ?? child.parent!.to);
-    return { next: (read.to > last.to ? read : last).nextSibling, openLine: null };
+    return { next: nextBlockItem(read.to > last.to ? read : last), openLine: null };
   }
   const unseparated = openLine === ctx.lineNumber(child.from);
   if (unseparated) {
@@ -409,9 +410,11 @@ function readNestedListItem<N extends SyntaxNodeLike>(
     markMisread(fields);
   }
   let last = child;
+  let end = child.to;
   if (reading) {
     reports?.reading(reading.source.errors, child as N);
     const span = rangeOf(reading.expr.location, ctx);
+    end = span.to;
     fields.push({
       kind: "item",
       line: span,
@@ -420,7 +423,7 @@ function readNestedListItem<N extends SyntaxNodeLike>(
     });
     last = skipSiblingThrough(child, span.to);
   }
-  return { next: last.nextSibling, openLine: ctx.lineNumber(last.to) };
+  return { next: nextBlockItem(last), openLine: ctx.lineNumber(end) };
 }
 
 function readConfigMembers<N extends SyntaxNodeLike>(
@@ -463,7 +466,7 @@ function readConfigMembers<N extends SyntaxNodeLike>(
       if (unassigned) {
         checkSeparated(child);
         openLine = ctx.lineNumber(unassigned.to);
-        child = unassigned.nextSibling;
+        child = nextBlockItem(unassigned);
         continue;
       }
       const step: { next: SyntaxNodeLike | null; openLine: number | null } = readNestedListItem(
@@ -476,7 +479,7 @@ function readConfigMembers<N extends SyntaxNodeLike>(
       openLine = step.openLine;
       continue;
     }
-    child = child.nextSibling;
+    child = nextBlockItem(child);
   }
   return fields;
 }
