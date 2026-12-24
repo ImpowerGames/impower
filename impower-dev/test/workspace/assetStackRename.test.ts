@@ -1,3 +1,5 @@
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { memoryLocks, memoryRoot, writeMemoryFile } from "../../../packages/opfs-workspace/test/memoryOpfs";
 
@@ -31,6 +33,16 @@ afterEach(async () => {
 const PROJECT = "local";
 const NL = String.fromCharCode(10);
 const encode = (text: string) => new TextEncoder().encode(text);
+
+const compilers = new Set<WeakRef<object>>();
+const collect = async () => {
+  setFlagsFromString("--expose_gc");
+  const gc = runInNewContext("gc") as () => void;
+  for (let i = 0; i < 3; i++) {
+    gc();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+};
 
 async function harness(stored: Record<string, string>) {
   vi.resetModules();
@@ -86,6 +98,7 @@ async function harness(stored: Record<string, string>) {
     jsonrpc: "2.0", method: "workspace/didChangeConfiguration", params: { settings },
   } });
   const { SparkdownCompiler } = await import("@impower/sparkdown/src/compiler");
+  compilers.add(new WeakRef(SparkdownCompiler));
   const { SparkdownDocumentRegistry } = await import("@impower/sparkdown/src/compiler/documents");
   const { SparkdownLanguageServerWorkspace } = await import(
     "../../../packages/sparkdown-language-server/src/classes/SparkdownLanguageServerWorkspace"
@@ -135,14 +148,15 @@ async function harness(stored: Record<string, string>) {
     const program = compiler.compile({ textDocument: { uri: main } }).program;
     return { server, program };
   };
+  const askForEdits = async (oldUri: string, newName: string) => {
+    const { server, program } = await languageServer();
+    return getFileRenameEdits(server, program, oldUri, newName);
+  };
   const ls = {
     connection: { onRequest() {}, sendNotification() {} },
     start: async () => {},
     getScriptReferences: async () => [],
-    getFileRenameEdits: vi.fn(async (oldUri: string, newName: string) => {
-      const { server, program } = await languageServer();
-      return getFileRenameEdits(server, program, oldUri, newName);
-    }),
+    getFileRenameEdits: vi.fn<typeof askForEdits>().mockImplementation(askForEdits),
     getFileReferences: async () => [],
     getFileDiagnostics: async () => [],
     onPublishedDiagnostics: () => () => {},
@@ -435,10 +449,10 @@ describe("renaming a stacked picture", { timeout: 120000 }, () => {
     const h = await harness(project());
     const created = h.createdIn(P);
     const apply = h.fs.applyWorkspaceEdit.bind(h.fs);
-    vi.spyOn(h.fs, "applyWorkspaceEdit").mockImplementation(async (...args: Parameters<typeof apply>) => {
+    h.fs.applyWorkspaceEdit = async (...args) => {
       await h.write("main.sd", "An inserted line." + NL + SCRIPT);
       return apply(...args);
-    });
+    };
     await expect(h.assets.rename(STACK[0]!, "zadie")).rejects.toThrow(
       "Couldn't rename imani: main.sd changed before the edit could be applied. Every file is back where it was.",
     );
@@ -452,7 +466,12 @@ describe("renaming a stacked picture", { timeout: 120000 }, () => {
     const other = lines("scene other", "  [[show portrait imani]]", "end");
     const h = await harness(project({ "zz.sd": other, "main.sd": SCRIPT.replace("scene start", "scene start" + NL + "  -> other") }));
     const main = await h.read("main.sd");
-    const apply = vi.spyOn(h.fs, "applyWorkspaceEdit");
+    const apply = h.fs.applyWorkspaceEdit.bind(h.fs);
+    const labels: (string | undefined)[] = [];
+    h.fs.applyWorkspaceEdit = async (...args) => {
+      labels.push(args[1]);
+      return apply(...args);
+    };
     h.failWriting("zz.sd");
     await expect(h.assets.rename(STACK[0]!, "zadie")).rejects.toThrow(
       /^Couldn't rename imani: .*The script could not be written.*\. Every file is back where it was\.$/,
@@ -461,7 +480,8 @@ describe("renaming a stacked picture", { timeout: 120000 }, () => {
     expect(await h.read("zz.sd")).toBe(other);
     expect(await inPortraits(h)).toEqual(ORIGINAL);
     expect(h.history.canUndo.value).toBe(false);
-    expect(apply.mock.calls.map(([, label]) => label).filter((label) => label?.startsWith("Put back"))).toEqual([]);
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.filter((label) => label?.startsWith("Put back"))).toEqual([]);
   });
 
   it("leaves a script the author saved during recovery as the author saved it, and says so", async () => {
@@ -1213,3 +1233,9 @@ describe("the member-rename plan, by the compiler's file-name rule (#2204)", { t
     expect(shown(await h.read("main.sd"))).toEqual(showsAfter!.map((name) => `[[show portrait ${name}]]`));
   });
 });
+
+it("keeps no copy of the compiler from an earlier test", async () => {
+  await collect();
+  const alive = [...compilers].filter((ref) => ref.deref() !== undefined).length;
+  expect(alive).toBeLessThanOrEqual(1);
+}, 120000);
