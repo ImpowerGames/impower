@@ -11,7 +11,7 @@ import {
   defineBody,
   defineHeader,
   defineKindNode,
-  defineMemberContent,
+  defineOfMemberContent,
   firstUnexpectedHeaderToken,
   isOwnKeywordDeclaration,
   ownKeywordNode,
@@ -272,15 +272,16 @@ export function validateDefineBodyDeclarations(
   ctx: LowerContext,
 ): InkDiagnostic[] {
   const found: InkDiagnostic[] = [];
-  const visit = (parent: SyntaxNode, reported: boolean) => {
+  const reportsMembers = configDefineKind(define, (from, to) => ctx.read(from, to)) !== null;
+  const visit = (parent: SyntaxNode) => {
+    const reported = reportsMembers && defineOfMemberContent(parent)?.from === define.from;
     for (let child = parent.firstChild; child; child = child.nextSibling) {
       if (isFunctionBody(child.name)) continue;
       const misplaced = validateTopLevelDeclaration(child, ctx);
-      if (!misplaced) visit(child, false);
+      if (!misplaced) visit(child);
       else if (!reported) found.push(misplaced);
     }
   };
-  const content = defineMemberContent(define);
-  if (content) visit(content, configDefineKind(define, (from, to) => ctx.read(from, to)) !== null);
+  visit(define);
   return found;
 }
