@@ -421,7 +421,7 @@ describe("path steps only Luau's own checker takes", () => {
           sameAs: { globalAlias: "Animal" },
         },
         { builtin: "class", kind: "ExternType", equals: "class" },
-        { globalAlias: "Dog", path: [{ property: "nope" }], absent: true },
+        { globalAlias: "Dog", path: [{ property: "box" }], absent: true },
         { global: "box", path: [{ property: "" }], absent: true },
       ),
     );
@@ -440,6 +440,34 @@ describe("path steps only Luau's own checker takes", () => {
         { fixture: "BuiltinsFixture" },
       ),
     );
+  });
+});
+
+describe("an absent type of an error, in a case that ignores missing annotations", () => {
+  const ignoring = (property: string): PortedCase =>
+    having(
+      checking(
+        `
+        function f(x)
+            return x
+        end
+        local t = { a = 1 }
+        local y = t.missing
+    `,
+        { errors: 1 },
+        { error: 0, code: "UnknownProperty" },
+        { diagnosticType: [0, "table"], path: [{ property }], absent: true },
+      ),
+      {
+        flags: { DebugLuauWarnOnUnannotatedTopLevelFunctions: true },
+        ignoreMissingAnnotations: true,
+      },
+    );
+
+  test("is read from the error the case lists at that index", () => {
+    expect(problems(ignoring("missing"))).toEqual([]);
+    run(ignoring("missing"));
+    expect(() => run(ignoring("a"))).toThrow(/expected no type for/);
   });
 });
 
@@ -512,9 +540,35 @@ describe("a dependency Sparkdown does not read", () => {
   const imported = upstream("isinstance_refines_imported_class");
   const plain = { "game/A": "return {}" };
 
+  const off = (c: PortedCase) => {
+    const skip = vi.fn();
+    const check = vi.fn(checkLuau);
+    runPortedCase(FILE, c, skip, check);
+    for (const { value } of check.mock.results)
+      expect(value.checked).toBe(false);
+    return skip;
+  };
+
   test("skips its case while it still fails to parse", () => {
     expect(run(imported)).toHaveBeenCalledOnce();
   });
+
+  test.each(["ClassesFixture", "BuiltinsFixture"])(
+    "is read with its area off too, in a %s",
+    (fixture) => {
+      const c = having(imported, { fixture });
+      expect(off(c)).toHaveBeenCalledOnce();
+      expect(() => off(having(c, { moduleSources: plain }))).toThrow(
+        /the module game\/A now parses cleanly/,
+      );
+      expect(() => off(having(c, { unparsedModules: undefined }))).toThrow(
+        /setup source did not parse/,
+      );
+      expect(() =>
+        off(having(c, { definitions: ["declare class"] })),
+      ).toThrow(/setup source did not parse/);
+    },
+  );
 
   test.each<[string, object, RegExp]>([
     [
@@ -620,6 +674,15 @@ describe("a case that combines the fields wrongly is refused", () => {
       /levelUnchanged needs a check/,
     ],
     [
+      load({
+        expect: [
+          { loaded: true },
+          { global: "x", subtypeOf: { builtin: "number" }, isSubtype: true },
+        ],
+      }),
+      /subtypeOf needs a check/,
+    ],
+    [
       {
         name: "steps",
         fixture: "Fixture",
@@ -642,6 +705,49 @@ describe("a case that combines the fields wrongly is refused", () => {
       check({ source: "local y", expect: [{ type: "z", absent: true }] }),
       /says z is absent, but no source names it/,
     ],
+    ...[
+      { source: "local x = 1", expect: [{ type: "y", path: [], absent: true }] },
+      { source: "local foobar = 1", expect: [{ type: "foo", absent: true }] },
+      { source: "local x = 1", expect: [{ type: "local", absent: true }] },
+      { mode: "strict", expect: [{ type: "strict", absent: true }] },
+      { expect: [{ global: "Fixture", absent: true }] },
+      { expect: [{ type: "source", absent: true }] },
+      { ...module, expect: [{ global: "game", absent: true }] },
+      {
+        source: "local t = { name = 1 }",
+        expect: [{ type: "t", path: [{ property: "nmae" }], absent: true }],
+      },
+    ].map((fields): [PortedCase, RegExp] => [
+      check(fields),
+      /is absent, but no source names it/,
+    ]),
+    [
+      load({ expect: [{ loaded: true }, { global: "load", absent: true }] }),
+      /says load is absent, but no source names it/,
+    ],
+    ...[
+      { documentation: null },
+      { propertyDocumentation: { a: null } },
+      { definition: { module: "@test" } },
+      { tableState: "Sealed" },
+    ].map((fact): [PortedCase, RegExp] => [
+      asserting({ type: "x", normalized: true, ...fact }),
+      /normalized selects a new type, which does not keep/,
+    ]),
+    [
+      asserting({ global: "x", normalized: true, bindingDocumentation: null }),
+      /does not keep bindingDocumentation/,
+    ],
+    [
+      asserting({ global: "x", normalized: true, levelUnchanged: true }),
+      /does not keep levelUnchanged/,
+    ],
+    ...["sameAs", "notSameAs", "printedSameAs"].map(
+      (key): [PortedCase, RegExp] => [
+        asserting({ type: "x", [key]: { type: "y", equals: "number" } }),
+        new RegExp(`${key} has non-selector keys equals`),
+      ],
+    ),
     [
       check({ source: "local x", expect: [{ type: "x", absent: false }] }),
       /absent must be true/,
@@ -726,5 +832,17 @@ describe("a case that combines the fields wrongly is refused", () => {
     ],
   ])("%j", (c, message) => {
     expect(problems(c)).toEqual([expect.stringMatching(message)]);
+  });
+
+  test("and one that is malformed is described, not thrown on", () => {
+    for (const path of [[null], ["property"], "property"])
+      expect(problems(asserting({ type: "x", path, absent: true }))).toEqual(
+        expect.arrayContaining([expect.stringMatching(/path/)]),
+      );
+    expect(
+      problems(
+        check({ definitions: 5, expect: [{ type: "x", absent: true }] }),
+      ),
+    ).toContainEqual(expect.stringMatching(/definitions must be source strings/));
   });
 });

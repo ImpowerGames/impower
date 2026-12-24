@@ -1,7 +1,10 @@
 import { FixtureFailure, OfficialFixture } from "./officialFixture";
 import {
   compileSource,
-  parseDefinitions,
+  definitionsOf,
+  definitionSyntaxError,
+  parsedOnly,
+  readModules,
   type CheckedType,
   type CheckLuauOptions,
   type LocationTuple,
@@ -484,81 +487,24 @@ function runCheck(
   };
 }
 
-function definitionsOf(options: CheckLuauOptions): string[] {
-  return [
-    ...(options.definitions ?? []),
-    ...Object.entries(options.globals ?? {}).map(
-      ([name, annotation]) => `declare ${name}: ${annotation}`,
-    ),
-  ];
-}
-
-function definitionSyntaxError(
-  index: number,
-  message: string,
-  [line, column, endLine, endColumn]: LocationTuple,
-): LuauDiagnostic {
-  return {
-    module: `@definitions/${index}`,
-    code: "SyntaxError",
-    message,
-    line,
-    column,
-    endLine,
-    endColumn,
-  };
-}
-
 export function checkOfficialLuau(
   source: string,
   options: CheckLuauOptions = {},
 ): LuauCheckResult {
   const main = compileSource(source);
-  const modules = Object.entries(options.moduleSources ?? {}).map(
-    ([name, text]) => ({ name, ...compileSource(text) }),
-  );
-  const reading = {
-    syntaxDiagnostics: main.syntaxDiagnostics,
-    compilerMessages: [main, ...modules].flatMap((m) => m.compilerMessages),
-  };
-  const moduleSyntaxDiagnostics = modules.flatMap(
-    ({ name, syntaxDiagnostics }) =>
-      syntaxDiagnostics.map((d) => ({ ...d, module: name })),
-  );
-  if (options.parseOnly) {
-    const unchecked = (): never => {
+  if (options.parseOnly)
+    return parsedOnly(main, options, () => {
       throw new Error("the source was only parsed");
-    };
-    return {
-      ...reading,
-      checked: false,
-      diagnostics: main.syntaxDiagnostics,
-      typeOf: unchecked,
-      find: unchecked,
-      decoratedSource: unchecked,
-      setupSyntaxDiagnostics: [
-        ...definitionsOf(options).flatMap((definition, index) =>
-          parseDefinitions(definition).diagnostics.map(
-            ({ message, location: { begin, end } }) =>
-              definitionSyntaxError(index, message, [
-                begin.line,
-                begin.column,
-                end.line,
-                end.column,
-              ]),
-          ),
-        ),
-        ...moduleSyntaxDiagnostics,
-      ],
-    };
-  }
+    });
+  const modules = readModules(options);
   const result = checkWithOfficialLuau(source, options);
   return {
     ...result,
-    ...reading,
+    syntaxDiagnostics: main.syntaxDiagnostics,
+    compilerMessages: [...main.compilerMessages, ...modules.compilerMessages],
     setupSyntaxDiagnostics: [
       ...result.setupSyntaxDiagnostics!,
-      ...moduleSyntaxDiagnostics,
+      ...modules.syntaxDiagnostics,
     ],
   };
 }

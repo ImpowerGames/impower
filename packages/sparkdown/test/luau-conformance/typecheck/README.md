@@ -43,17 +43,18 @@ These parts of a case need the official checker. On the TypeScript checker they 
 
 - The first assertion is `{ loaded: true }` or `{ loaded: false }`, for `result.success`. It can add `parseErrors`, a count or the messages, and `sourceModule: { name, humanReadableName }`.
 - `errors`, `error`, `anyError`, `noError` and `everyError` then state the errors of `result.module`. They fail when the definitions did not parse, because Luau never checked them; that is not the same as no errors.
-- Types are selected with `global`, `globalAlias` or `builtin`. There is no checked module to select from.
+- Types are selected with `global`, `globalAlias` or `builtin`. There is no checked module to select from, so `subtypeOf`, `levelUnchanged`, `mismatch` and `moduleMatchesCheck` need a check.
 - With its area off, the load is parsed and its parse errors are compared, and nothing else.
 
 **Facts about a type.**
 
-- `absent: true` states that there is no such binding or alias or, with a `path` that ends in a property or an indexer, that the table or extern type has none. The type that would hold it must exist, a property that can only be written is not absent, and a source of the case must name a binding or alias that is absent, so that a misspelt name does not pass.
+- `absent: true` states that there is no such binding or alias or, with a `path` that ends in a property or an indexer, that the table or extern type has none. The type that would hold it must exist, a property that can only be written is not absent, and a source of the case must name the binding, alias or property that is absent, as a whole word, so that a misspelt name does not pass.
 - `documentation` and `bindingDocumentation` are the documentation symbols of the type and of the `type` or `global` binding, and `propertyDocumentation` maps properties to theirs. `null` states that there is none.
 - `definition` gives a function's `module`, `location`, `nameLocation` and `varargLocation` (`null` for none), or an extern type's `module`.
 - `tableState` is `Sealed`, `Unsealed`, `Free` or `Generic`.
 - `levelUnchanged: true` reads the level of a `global`'s type before the check and compares the same object's level after it.
 - The path steps `{ parent: true }`, `{ metatable: true }` and `{ table: true }` go to an extern type's parent and to the two halves of a metatable type.
+- `documentation`, `bindingDocumentation`, `propertyDocumentation`, `definition`, `tableState` and `levelUnchanged` do not go with `normalized: true`, which selects a newly built type.
 
 **Facts about a check.**
 

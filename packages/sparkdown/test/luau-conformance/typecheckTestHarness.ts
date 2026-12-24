@@ -341,6 +341,82 @@ export function compileSource(source: string) {
   return { unit, syntaxDiagnostics, compilerMessages };
 }
 
+export function definitionsOf(options: CheckLuauOptions): string[] {
+  return [
+    ...(options.definitions ?? []),
+    ...Object.entries(options.globals ?? {}).map(([name, annotation]) => {
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
+        throw new Error(`invalid typed global name ${JSON.stringify(name)}`);
+      return `declare ${name}: ${annotation}`;
+    }),
+  ];
+}
+
+export function definitionSyntaxError(
+  index: number,
+  message: string,
+  [line, column, endLine, endColumn]: LocationTuple,
+): LuauDiagnostic {
+  return {
+    module: `@definitions/${index}`,
+    code: "SyntaxError",
+    message,
+    line,
+    column,
+    endLine,
+    endColumn,
+  };
+}
+
+function parseDefinition(definition: string, index: number) {
+  const parsed = parseDefinitions(definition);
+  const syntaxErrors = parsed.diagnostics.map(
+    ({ message, location: { begin, end } }) =>
+      definitionSyntaxError(index, message, [
+        begin.line,
+        begin.column,
+        end.line,
+        end.column,
+      ]),
+  );
+  return { parsed, syntaxErrors };
+}
+
+export function readModules(options: CheckLuauOptions) {
+  const modules = Object.entries(options.moduleSources ?? {}).map(
+    ([name, text]) => ({ name, ...compileSource(text) }),
+  );
+  return {
+    syntaxDiagnostics: modules.flatMap(({ name, syntaxDiagnostics }) =>
+      syntaxDiagnostics.map((d) => ({ ...d, module: name })),
+    ),
+    compilerMessages: modules.flatMap((m) => m.compilerMessages),
+  };
+}
+
+export function parsedOnly(
+  main: ReturnType<typeof compileSource>,
+  options: CheckLuauOptions,
+  refuse: () => never,
+): LuauCheckResult {
+  const modules = readModules(options);
+  return {
+    syntaxDiagnostics: main.syntaxDiagnostics,
+    compilerMessages: [...main.compilerMessages, ...modules.compilerMessages],
+    setupSyntaxDiagnostics: [
+      ...definitionsOf(options).flatMap(
+        (definition, index) => parseDefinition(definition, index).syntaxErrors,
+      ),
+      ...modules.syntaxDiagnostics,
+    ],
+    checked: false,
+    diagnostics: main.syntaxDiagnostics,
+    typeOf: refuse,
+    find: refuse,
+    decoratedSource: refuse,
+  };
+}
+
 export function checkLuau(
   source: string,
   options: CheckLuauOptions = {},
@@ -364,24 +440,14 @@ export function checkLuau(
   if (session.frontend && session.fixture !== fixture)
     throw new Error("shared fixture session cannot change fixture");
   const frontend = session.frontend ?? freshFixtureFrontend(fixture);
-  if (!frontend || options.parseOnly) {
-    const missing = (): never => {
+  if (!frontend || options.parseOnly)
+    return parsedOnly(prepared, options, () => {
       throw new NotImplemented(
         options.parseOnly
           ? "queries on a source that was only parsed"
           : `the globals of the fixture ${options.fixture}`,
       );
-    };
-    return {
-      syntaxDiagnostics,
-      checked: false,
-      diagnostics: syntaxDiagnostics,
-      typeOf: missing,
-      find: missing,
-      decoratedSource: missing,
-      compilerMessages,
-    };
-  }
+    });
   session.frontend = frontend;
   session.fixture = fixture;
   if (options.clearModules) {
@@ -391,25 +457,10 @@ export function checkLuau(
   }
   if (options.hiddenTypes) addHiddenTypes(frontend);
   const setupSyntaxDiagnostics: LuauDiagnostic[] = [];
-  const definitions = [...(options.definitions ?? [])];
-  for (const [name, annotation] of Object.entries(options.globals ?? {})) {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
-      throw new Error(`invalid typed global name ${JSON.stringify(name)}`);
-    definitions.push(`declare ${name}: ${annotation}`);
-  }
-  definitions.forEach((definition, index) => {
-    const parsed = parseDefinitions(definition);
+  definitionsOf(options).forEach((definition, index) => {
+    const { parsed, syntaxErrors } = parseDefinition(definition, index);
     const module = `@definitions/${index}`;
-    for (const diagnostic of parsed.diagnostics)
-      setupSyntaxDiagnostics.push({
-        module,
-        code: "SyntaxError",
-        message: diagnostic.message,
-        line: diagnostic.location.begin.line,
-        column: diagnostic.location.begin.column,
-        endLine: diagnostic.location.end.line,
-        endColumn: diagnostic.location.end.column,
-      });
+    setupSyntaxDiagnostics.push(...syntaxErrors);
     if (parsed.errors) return;
     const loaded = frontend.loadDefinitionFile(
       frontend.globals,

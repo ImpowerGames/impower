@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { KEYWORDS } from "../../../src/compiler/typecheck/bridge/luauReadTypes";
 import { Location, Position } from "../../../src/compiler/typecheck/luau/Location";
 import {
   checkLuau,
@@ -578,6 +579,20 @@ const SUBJECT_KEYS = [
 const SELECTOR_KEYS = [...SUBJECT_KEYS, "path", "module", "normalized"];
 const NAMED_SUBJECTS = ["type", "global", "globalAlias", "alias", "exportedAlias"];
 const LOAD_SUBJECTS = ["global", "globalAlias", "builtin"];
+const UNNORMALIZED_FACTS = [
+  "documentation",
+  "bindingDocumentation",
+  "propertyDocumentation",
+  "definition",
+  "tableState",
+  "levelUnchanged",
+];
+const NEEDS_CHECK = [
+  "mismatch",
+  "moduleMatchesCheck",
+  "levelUnchanged",
+  "subtypeOf",
+];
 const LOAD_SHAPES = [
   "loaded",
   "errors",
@@ -613,14 +628,19 @@ function officialFactProblems(t: TypeAssertion, where: string): string[] {
         `${where} says the type is absent and also states ${[...others, ...(t.normalized ? ["normalized"] : [])].join(", ")}`,
       );
     if (
-      last
-        ? !("property" in last || "indexer" in last)
+      path.length
+        ? !(object(last) && ("property" in last || "indexer" in last))
         : !NAMED_SUBJECTS.some((key) => key in t)
     )
       problems.push(
         `${where} absent takes one of ${NAMED_SUBJECTS.join(", ")}, or a path that ends in a property or an indexer`,
       );
   }
+  const facts = t.normalized ? UNNORMALIZED_FACTS.filter((key) => key in t) : [];
+  if (facts.length)
+    problems.push(
+      `${where} normalized selects a new type, which does not keep ${facts.join(", ")}`,
+    );
   for (const key of ["documentation", "bindingDocumentation"] as const)
     if (t[key] !== undefined && t[key] !== null && !text(t[key]))
       problems.push(`${where} ${key} must be a symbol, or null for none`);
@@ -694,7 +714,7 @@ function loadProblems(load: PortedLoad, where: string): string[] {
     }
     if (i > 0 && shape === "loaded")
       problems.push(`${at} states loaded a second time`);
-    for (const key of ["mismatch", "moduleMatchesCheck", "levelUnchanged"])
+    for (const key of NEEDS_CHECK)
       if (key in a) problems.push(`${at} ${key} needs a check`);
     if (shape !== "type") return;
     for (const selector of [a, ...comparedSelectors(a as TypeAssertion)])
@@ -716,19 +736,38 @@ function comparedSelectors(t: TypeAssertion): TypeSelector[] {
   );
 }
 
+function sourcesOf(step: PortedStep): string[] {
+  if (isLoad(step)) return [step.load];
+  return [
+    step.source,
+    ...[step.definitions ?? []].flat(),
+    ...Object.entries(step.globals ?? {}).flat(),
+    ...Object.values(step.moduleSources ?? {}),
+  ];
+}
+
+function absentName(a: TypeAssertion): string | undefined {
+  const path = Array.isArray(a.path) ? a.path : [];
+  const last: unknown = path[path.length - 1];
+  if (path.length)
+    return object(last) && last.property ? String(last.property) : undefined;
+  const [, name] =
+    Object.entries(a).find(([key]) => NAMED_SUBJECTS.includes(key)) ?? [];
+  return name === undefined ? undefined : String(name);
+}
+
 function absentNameProblems(steps: PortedStep[], where: string): string[] {
-  const sources = JSON.stringify(
-    steps.map((step) => ({ ...step, expect: undefined })),
-  );
+  const text = steps.flatMap(sourcesOf).join("\n");
+  const words = new Set(text.match(/[A-Za-z_][A-Za-z0-9_]*/g));
+  const named = (name: string) =>
+    /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)
+      ? words.has(name) && !KEYWORDS.has(name)
+      : text.includes(name);
   return steps
     .flatMap((step) => step.expect)
-    .filter((a) => object(a) && "absent" in a && !(a as TypeAssertion).path)
-    .flatMap((a) =>
-      Object.entries(a)
-        .filter(([key]) => NAMED_SUBJECTS.includes(key))
-        .map(([, name]) => String(name)),
-    )
-    .filter((name) => !sources.includes(name))
+    .filter((a): a is TypeAssertion => object(a) && "absent" in a)
+    .map(absentName)
+    .filter((name) => name !== undefined && !named(name))
     .map((name) => `${where} says ${name} is absent, but no source names it`);
 }
 
@@ -874,35 +913,14 @@ function assertionProblems(
     const t = a as TypeAssertion;
     problems.push(...selectorProblems(t, where));
     problems.push(...officialFactProblems(t, where));
-    if (t.sameAs)
-      problems.push(...selectorProblems(t.sameAs, `${where} sameAs`));
-    for (const key of ["sameAs", "notSameAs", "printedSameAs"] as const) {
-      const selector = t[key];
-      if (selector === undefined) continue;
-      if (key !== "sameAs")
-        problems.push(...selectorProblems(selector, `${where} ${key}`));
-      if (object(selector)) {
-        const unknown = Object.keys(selector).filter(
-          (k) => !SELECTOR_KEYS.includes(k),
-        );
-        if (unknown.length)
-          problems.push(
-            `${where} ${key} has non-selector keys ${unknown.join(", ")}`,
-          );
-      }
-    }
-    if (t.subtypeOf !== undefined) {
-      problems.push(...selectorProblems(t.subtypeOf, `${where} subtypeOf`));
-      if (t.subtypeOf && typeof t.subtypeOf === "object") {
-        const extra = Object.keys(t.subtypeOf).filter(
-          (k) => !SELECTOR_KEYS.includes(k),
-        );
-        if (extra.length)
-          problems.push(
-            `${where} subtypeOf has non-selector keys ${extra.join(", ")}`,
-          );
-      }
-    }
+    for (const key of [
+      "sameAs",
+      "notSameAs",
+      "printedSameAs",
+      "subtypeOf",
+    ] as const)
+      if (t[key] !== undefined)
+        problems.push(...plainSelectorProblems(t[key], `${where} ${key}`));
     if (t.subtypeOf !== undefined && typeof t.isSubtype !== "boolean")
       problems.push(`${where} subtypeOf needs a boolean isSubtype`);
     if (t.isSubtype !== undefined && t.subtypeOf === undefined)
@@ -1453,7 +1471,7 @@ export function runPortedCase(
       ...(before.length && asserted
         ? { selectBefore: before.map(selectorOf) }
         : {}),
-      ...(official && !asserted ? { parseOnly: true } : {}),
+      ...((official ? !asserted : skipped) ? { parseOnly: true } : {}),
       ...(c.flags && asserted ? { flags: c.flags } : {}),
       ...(c.limits && asserted ? { limits: c.limits } : {}),
       ...(c.frontendFirst && official && asserted
@@ -1671,19 +1689,21 @@ export function runAssertions(
     ? result.diagnostics.filter((d) => d.code !== "TypeAnnotationRequired")
     : result.diagnostics;
   const listed = all.map(describeDiagnostic);
-  const find = (selector: TypeSelector) => {
+  const listedSelector = (selector: TypeSelector): TypeSelector => {
     const wanted = selectorOf(selector);
     if (!("diagnosticType" in wanted) || wanted.module !== undefined)
-      return result.find(wanted);
+      return wanted;
     const [index, field] = wanted.diagnosticType;
     const diagnostic = all[index];
     if (!diagnostic)
       throw new Error(`no error at index ${index}: ${JSON.stringify(listed)}`);
-    return result.find({
+    return {
       ...wanted,
       diagnosticType: [result.diagnostics.indexOf(diagnostic), field],
-    });
+    };
   };
+  const find = (selector: TypeSelector) =>
+    result.find(listedSelector(selector));
   for (const a of check.expect) {
     if (load && !load.checked && ERROR_SHAPES.includes(assertionShape(a)))
       throw new Error(
@@ -1795,7 +1815,7 @@ export function runAssertions(
         expect(scope?.aliases[fact.name]).toEqual(fact.location);
       }
     } else if (a.absent) {
-      expectAbsent(result, selectorOf(a));
+      expectAbsent(result, listedSelector(a));
     } else {
       const t = find(a);
       runTypeFacts(a, t, result.selectedBefore?.[watched.indexOf(a)]);
