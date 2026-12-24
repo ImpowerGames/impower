@@ -14,7 +14,7 @@ describe("typewriter word_pause compilation", () => {
           name: "main",
           ext: "sd",
           text: [
-            "define typewriter.title {",
+            "override typewriter.title {",
             "  letter_pause = 0",
             "  word_pause = 0.26",
             "}",

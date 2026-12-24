@@ -283,7 +283,7 @@ Write `define animation.NAME { … }`. An animation has **keyframes** (a list of
 move through) and **timing** (how it plays):
 
 ```sparkdown
-define animation.pulse {
+define animation.heartbeat {
   keyframes {
     { scale = "1" }
     { scale = "1.1" }
@@ -305,7 +305,7 @@ define animation.pulse {
   `direction`, and `fill`.
 - **`fill`** says whether the frame the animation ends on stays after it ends, which is the last keyframe for a whole forward play and the frame where a reversed, alternating or part play stops otherwise: `"both"` and `"forwards"` keep it, and `"none"` lets the element go back to how it was. An animation that names no `fill` takes `"both"`. In a [cast](./Streams.md#hiding-and-animating-one-character), an animation that holds a frame different from the one its play starts on, or that stops partway, is a pose, which the character holds through later pictures that write no `with`.
 - Fields are separated by a new line or a `,`.
-- Refer to it by name (`pulse`) in a transition clause or the `animation` prop.
+- Refer to it by name (`heartbeat`) in a transition clause or the `animation` prop.
 
 ### Writing a number
 
@@ -472,7 +472,17 @@ inline table, so `contacts = { ... }` is reported: write `contacts { ... }`.
 ### Changing an existing definition
 
 `override` and `replace` change a definition that already exists, whether it is
-built in or written elsewhere in your project.
+built in or written elsewhere in your project. `define`, `layout`, `screen` and
+`component` on their own are for new names. On a name that exists, such as
+`define color.red { … }` or `layout main { … }`, the editor reports it and offers a
+quick fix that writes the word for you:
+
+> Redefinition of color `red`, previously defined in the built-in definitions. Use
+> `override color.red { … }` to change it.
+
+Until you apply it, a plain `define KIND.NAME` on a built-in definition merges as
+`override` does, and a plain `layout`, `screen` or `component` takes the other's
+place as `replace` does.
 
 `override KIND.NAME { … }` **merges**: the properties you write change, and every
 other property keeps its value.
@@ -529,6 +539,11 @@ override typewriter {
   bold_pitch_scale = 2
 }
 ```
+
+A plain `define` without a name does less. `define framing { zoom = 2 }` changes the
+framings you define yourself, and the built-in ones such as `framing.left` keep
+their zoom, while `override framing { zoom = 2 }` changes those too. So the editor
+reports a plain one and names the `override`, but offers no quick fix for it.
 
 A few rules hold for both words:
 

@@ -2742,36 +2742,28 @@ const completionsAt = (
 
   if (
     leftStack.some((n) => n.name === "FrontMatter") &&
-    leftStack[0]?.name === "Newline"
+    document.getLineText(position.line) === ""
   ) {
-    const rightStack = getStack<SparkdownNodeName>(
-      tree,
-      document.offsetAt(position),
-      1,
+    const exclude = getDescendentsInsideParent(
+      "FrontMatterFieldKeyword",
+      "FrontMatter",
+      leftStack,
+    ).map((n) => getNodeText(n).toLowerCase());
+    addStructPropertyNameCompletions(
+      completions,
+      program,
+      config,
+      "",
+      "metadata",
+      "",
+      "",
+      ": ",
+      false,
+      "",
+      position,
+      exclude,
     );
-    if (rightStack[0]?.name === "Newline") {
-      const lineText = document.getLineText(position.line);
-      const exclude = getDescendentsInsideParent(
-        "FrontMatterFieldKeyword",
-        "FrontMatter",
-        leftStack,
-      ).map((n) => getNodeText(n).toLowerCase());
-      addStructPropertyNameCompletions(
-        completions,
-        program,
-        config,
-        "",
-        "metadata",
-        "",
-        "",
-        ": ",
-        false,
-        lineText,
-        position,
-        exclude,
-      );
-      return buildCompletions();
-    }
+    return buildCompletions();
   }
   if (leftStack[0]?.name === "FrontMatterFieldKeyword") {
     const lineText = document.getLineText(position.line);

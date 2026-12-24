@@ -12,10 +12,12 @@ import type { CompiledDirective } from "../display/storyParts";
 import { SymbolKind } from "./ProgramSymbols";
 import {
   HEADER_WORDS,
+  BLOCK_LOOP,
   B_SEQUENCE,
   addressOf,
   blockCount,
   blockField,
+  blockFlags,
   chunkId,
   codeWords,
   type ProgramChunk,
@@ -214,6 +216,8 @@ class DisplayCallReader {
   }
 }
 
+const loopArm = (block: number): number => -1 - block;
+
 interface CaptureWork {
   evaluated: number;
   reused: number;
@@ -312,6 +316,8 @@ export const captureProgramAssets = (
     return name.split(".")[0] || undefined;
   };
   const scopes: [number, number][] = [];
+  const scopeHere = (): { scope?: [number, number][] } =>
+    scopes.length > 0 ? { scope: scopes.map(([decision, arm]) => [decision, arm]) } : {};
   const placeBeat = (
     capture: SceneAssetCapture,
     address: number,
@@ -319,9 +325,7 @@ export const captureProgramAssets = (
     repeats: boolean,
   ): SceneBeat | undefined => {
     if (!scanned) return undefined;
-    if (scopes.length > 0) {
-      scanned.scope = scopes.map(([decision, arm]) => [decision, arm]);
-    }
+    Object.assign(scanned, scopeHere());
     const index = capture.beats.indexOf(scanned);
     const before = capture.beats[index - 1];
     if (before?.address === address) {
@@ -346,7 +350,7 @@ export const captureProgramAssets = (
       const body = root.body(chunk, k);
       bodies.set(blockField(chunk, k, B_SEQUENCE), body);
       if (body) {
-        scopes.push([id, k]);
+        scopes.push([id, blockFlags(chunk, k) & BLOCK_LOOP ? loopArm(k) : k]);
         visitSequence(body, capture);
         scopes.pop();
       }
@@ -367,11 +371,7 @@ export const captureProgramAssets = (
         if (lineBeat?.address === address) {
           lineBeat.text = true;
         } else {
-          const plain: SceneBeat = { address, text: true };
-          if (scopes.length > 0) {
-            plain.scope = scopes.map(([decision, arm]) => [decision, arm]);
-          }
-          capture.beats.push(plain);
+          capture.beats.push({ address, text: true, ...scopeHere() });
         }
       }
       lineBeat = undefined;
@@ -428,7 +428,7 @@ export const captureProgramAssets = (
         case Op.JumpSym: {
           const target = flowOfName(symbols[arg]);
           if (target) {
-            capture.edges.push({ target, call: false });
+            capture.edges.push({ target, call: false, ...scopeHere() });
           }
           break;
         }
@@ -438,6 +438,7 @@ export const captureProgramAssets = (
             capture.edges.push({
               target,
               call: !(flagsOf(word0) & CALL_TUNNEL),
+              ...scopeHere(),
             });
           }
           break;

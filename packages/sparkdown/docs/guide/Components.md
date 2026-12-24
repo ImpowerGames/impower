@@ -20,7 +20,7 @@ component divider_line {
 Then use it anywhere by name, just like a built-in element:
 
 ```sparkdown
-layout main {
+replace layout main {
   text "Above"
   divider_line
   text "Below"

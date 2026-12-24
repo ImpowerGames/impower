@@ -125,7 +125,7 @@ describe("bare (text) directive grammar, warnings & guide (#3234)", () => {
   name = "MC"
 }
 
-layout dialogue in textbox {
+replace layout dialogue in textbox {
   speakerinfo {
     speakername #clear { text }
     speakerparen #clear { text }
@@ -163,7 +163,7 @@ end
   name = "MC"
 }
 
-define config.interpreter {
+override config.interpreter {
   fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }
 }
 

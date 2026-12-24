@@ -11,7 +11,7 @@ define character.nobody {
   name = "NOBODY"
 }
 
-layout main {
+replace layout main {
   stage {
     cast {
       template.actor {

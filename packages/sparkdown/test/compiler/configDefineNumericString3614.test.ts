@@ -11,9 +11,9 @@ function compile(text: string) {
 }
 
 describe("a numeric string in a string-typed define property", () => {
-  test.each(['"0"', '"1"'])("define animation.pulse { timing { easing = %s } } keeps easing a string", (easing) => {
+  test.each(['"0"', '"1"'])("override animation.pulse { timing { easing = %s } } keeps easing a string", (easing) => {
     const { program, messages } = compile(
-      `define animation.pulse {\n  timing { easing = ${easing} }\n}\n\nscene start\n  The end.\nend\n`,
+      `override animation.pulse {\n  timing { easing = ${easing} }\n}\n\nscene start\n  The end.\nend\n`,
     );
     expect(messages).toEqual([]);
     expect((program.context as any)?.animation?.pulse?.timing?.easing).toBe(JSON.parse(easing));

@@ -94,7 +94,7 @@ describe.each([
 
   test("two defines of one type report once, on the second", () => {
     expect(cold(`${TYPED}${TYPED}${START}`)).toEqual([
-      duplicate(3, 13, "color.x", "define", 1).replace("3:13-3:20", "3:13-3:14"),
+      "3:7-3:14 Redefinition of color `x`, previously defined at line 1. Use `override color.x { … }` to change it.",
     ]);
   });
 

@@ -75,7 +75,7 @@ describe("builtins.sd 1920x1080 px migration and config.ui scaling defaults (#37
 describe("static config.ui scaling validation (#3718)", () => {
   test("warns at the offending value range for invalid screen_match_mode", () => {
     const source = [
-      "define config.ui {",
+      "override config.ui {",
       '  screen_match_mode = "stretch"',
       "}",
       "scene start",
@@ -90,7 +90,7 @@ describe("static config.ui scaling validation (#3718)", () => {
 
   test("warns at the offending value range for match outside [0, 1]", () => {
     const tooLow = [
-      "define config.ui {",
+      "override config.ui {",
       "  match = -0.25",
       "}",
       "scene start",
@@ -103,7 +103,7 @@ describe("static config.ui scaling validation (#3718)", () => {
     expect(sliceRange(tooLow, lowWarnings[0]!)).toBe("-0.25");
 
     const tooHigh = [
-      "define config.ui {",
+      "override config.ui {",
       "  match = 1.5",
       "}",
       "scene start",
@@ -118,7 +118,7 @@ describe("static config.ui scaling validation (#3718)", () => {
 
   test("warns at the offending value ranges for non-positive reference_resolution dimensions", () => {
     const source = [
-      "define config.ui {",
+      "override config.ui {",
       "  reference_resolution = { width = 0, height = -1080 }",
       "}",
       "scene start",
@@ -133,7 +133,7 @@ describe("static config.ui scaling validation (#3718)", () => {
 
   test("warns on removed root_text_size, non-boolean scale_with_screen_size, and scalar reference_resolution", () => {
     const source = [
-      "define config.ui {",
+      "override config.ui {",
       "  root_text_size = 16",
       '  scale_with_screen_size = "yes"',
       '  reference_resolution = "1920x1080"',
@@ -155,7 +155,7 @@ describe("static config.ui scaling validation (#3718)", () => {
 
   test("validates block-form reference_resolution direct properties only", () => {
     const source = [
-      "define config.ui {",
+      "override config.ui {",
       "  reference_resolution {",
       "    width = 0",
       "    height = -1080",
@@ -176,8 +176,8 @@ describe("static config.ui scaling validation (#3718)", () => {
 
   test("validates nested define config { ui = { ... } } and define config { ui { ... } } overrides", () => {
     const tableForm = [
-      "define config {",
-      '  ui = { screen_match_mode = "stretch", match = 2, scale_with_screen_size = "yes", reference_resolution = { width = 0 }, root_text_size = 16 }',
+      "override config {",
+      '  declare ui = { screen_match_mode = "stretch", match = 2, scale_with_screen_size = "yes", reference_resolution = { width = 0 }, root_text_size = 16 }',
       "}",
       "scene start",
       "  Hello.",
@@ -197,8 +197,8 @@ describe("static config.ui scaling validation (#3718)", () => {
     ]);
 
     const blockForm = [
-      "define config {",
-      "  ui {",
+      "override config {",
+      "  declare ui {",
       '    screen_match_mode = "stretch"',
       "    match = -0.5",
       '    reference_resolution = "1920x1080"',
@@ -224,7 +224,7 @@ describe("static config.ui scaling validation (#3718)", () => {
 
   test("warns on block-form invalid overrides and bracketed string keys", () => {
     const blockInvalid = [
-      "define config.ui {",
+      "override config.ui {",
       "  match {",
       "    a = 1",
       "  }",
@@ -252,8 +252,8 @@ describe("static config.ui scaling validation (#3718)", () => {
     expect(blockWarnings.every((d) => sliceRange(blockInvalid, d).startsWith("{"))).toBe(true);
 
     const bracketKeys = [
-      "define config {",
-      '  ui = { ["screen_match_mode"] = "stretch", ["reference_resolution"] = { ["width"] = 0 } }',
+      "override config {",
+      '  declare ui = { ["screen_match_mode"] = "stretch", ["reference_resolution"] = { ["width"] = 0 } }',
       "}",
       "scene start",
       "  Hello.",
@@ -267,7 +267,7 @@ describe("static config.ui scaling validation (#3718)", () => {
     expect(bracketWarnings.map((d) => sliceRange(bracketKeys, d))).toEqual(['"stretch"', "0"]);
 
     const nonFinite = [
-      "define config.ui {",
+      "override config.ui {",
       "  match = 1e999",
       "  reference_resolution = { width = 1e999, height = -1e999 }",
       "}",
@@ -291,7 +291,7 @@ describe("static config.ui scaling validation (#3718)", () => {
     for (const mode of ["match", "expand", "shrink"]) {
       for (const match of [0, 0.5, 1]) {
         const source = [
-          "define config.ui {",
+          "override config.ui {",
           "  scale_with_screen_size = true",
           "  reference_resolution = { width = 1280, height = 720 }",
           `  screen_match_mode = "${mode}"`,

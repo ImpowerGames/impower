@@ -59,7 +59,7 @@ describe("non-finite and computed numbers in a config define", () => {
 
 describe("numbers in a style define", () => {
   function compileStyle(body: string) {
-    const text = `define style.card {\n${body}\n}\n\nscene start\n  The end.\nend\n`;
+    const text = `override style.card {\n${body}\n}\n\nscene start\n  The end.\nend\n`;
     const { program } = compileScript(text);
     const messages = Object.values(program.diagnostics ?? {})
       .flat()
