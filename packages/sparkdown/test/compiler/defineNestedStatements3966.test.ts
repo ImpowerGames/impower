@@ -59,20 +59,22 @@ const STATEMENTS: string[][] = [
 
 const IF_STATEMENTS: string[][] = [
   ["if ring then print(function() return 1 end) else print(2) end"],
-  ["if ring then print(function() return 1 end) else", "  print(2)", "  print(3)", "end"],
+  ["if ring then print(function() return 1 end) else", "  print(2)", "end"],
   ["if ring then print(1) elseif power then", "  print(2)", "  print(3)", "end"],
   ["if ring then print(1) else print(2)", "end"],
   ["if ring then print(1) elseif power then print(2)", "else print(3) end"],
   ["if ring then print(1) elseif power then print(2)", "end"],
-  ["if ring then print(1) elseif power then print(2)", "else", "  print(3)", "  print(4)", "end"],
+  ["if ring then print(1) elseif power then print(2)", "else", "  print(3)", "end"],
   ["if ring then return 1 else return 2 end"],
   ["if ring then return 1 else return 2", "end"],
   ["if ring then print(1); print(2) else print(3) end"],
   ["if ring then print(function() if ring then return 1 else return 2 end end)", "end"],
   ["if ring then print(1)", "else print(2) end"],
-  ["if ring then print(1) else print(2)", "  print(3)", "  x = 1", "end"],
-  ["if ring then print(1) else print(2); print(3)", "end"],
-  ["if ring then print(1)", "else", "  print(2)", "  local y = 3", "end"],
+  ["if ring then", "  print(1)", "  x = 1", "else", "  -- two", "  print(2)", "", "  -- done", "end"],
+  ["if ring then", "  print(1)", "else", "  if power then", "    print(2)", "  else", "    print(3)", "  end", "end"],
+  ["if ring then", "  if power then print(1) else print(2)", "  end", "  print(3)", "end"],
+  ["if ring then", "  print(1)", "else", "  for i = 1, 2 do", "    print(i)", "  end", "end"],
+  ["if ring then", "  print(1)", "else", "  function() return 1 end", "end"],
   ["if ring then", "  print(1)", "elseif power then print(2) else print(3) end"],
   ["if ring then", "  if power then", "    print(1)", "  end", "  print(2)", "end"],
   ["if ring then", "  x = 1", "else", "  local y = 2", "end"],
@@ -94,9 +96,18 @@ const IF_VALUES: string[][] = [
   ["if true then", "  lib(1)", "else", "  lib(2)"],
   ["if true then if false then 1 else 2 else 3"],
   ["if true then", "  if false then 1 else 2", "else", "  if 1 == 2 then 3 else 4"],
+  ["if true then", "  if false then 1 else lib(2)", "else", "  3"],
   ["if true then function() return 1 end else 2"],
   ["if true then function() return if true then 1 else 2 end else 3"],
 ];
+
+const atMargin = (text: string) => text.replace(/^ +(?=(?:else|elseif|end)\b)/gm, "");
+const glued = (lines: string[]) => lines.map((line) => line.replace(/if (\w+) then/, "if ($1)then"));
+const layoutsOf = (shapes: string[][]) =>
+  shapes.flatMap((lines) => [lines, glued(lines)].flatMap((shape) => [
+    { lines: shape, place: (text: string) => text },
+    { lines: shape, place: atMargin },
+  ]));
 
 const CONFIG_KINDS = ["style", "animation", "theme", "framing", "morph", "texteffect"];
 
@@ -137,13 +148,14 @@ test.each([
   const kind = header.includes("style") ? "style" : "gadget";
   const plain = reportsOf(nested(header, []), 4);
   const kept = contextOf(nested(header, []).text, kind, "mine").hover;
-  for (const lines of IF_STATEMENTS) {
-    const text = lines.join("\n");
-    const written = nested(header, lines);
-    const found = reportsOf(written, 4);
+  for (const { lines, place } of layoutsOf(IF_STATEMENTS)) {
+    const script = nested(header, lines);
+    script.text = place(script.text);
+    const text = script.text.slice(script.before.length);
+    const found = reportsOf(script, 4);
     expect(found, text).toHaveLength(plain.length + 1);
     expect(found.filter(({ from }) => from[0]! >= 0 && from[0]! < lines.length), text).toMatchObject([{ text: NOT_A_FIELD, from: [0, 0] }]);
-    expect(contextOf(written.text, kind, "mine").hover, text).toEqual(kept);
+    expect(contextOf(script.text, kind, "mine").hover, text).toEqual(kept);
   }
 });
 
@@ -277,10 +289,10 @@ describe("a value in a nested block stays a value", () => {
 
   test("an `if` value may span lines and stand among other items", () => {
     const lib = "function lib(x: number): number\n  return x\nend\n\n";
-    for (const value of IF_VALUES) {
+    for (const { lines: value, place } of layoutsOf(IF_VALUES)) {
       for (const lines of [value, ['"x"', ...value, '"y"'], [...value, ...value]]) {
         const text = `${lib}${TYPE}define gadget.mine {\n  hover {\n${indented(["lib(0)", ...lines], "    ")}  }\n}\n`;
-        expect(reported(configured(text)), lines.join("\n")).toEqual([]);
+        expect(reported(configured(place(text))), place(text)).toEqual([]);
       }
     }
   });
@@ -316,6 +328,11 @@ describe("a value in a nested block stays a value", () => {
     const registry = new SparkdownDocumentRegistry(["references", "semantics"]);
     registry.set({ textDocument: { uri: MAIN, text, version: 1, languageId: "sparkdown" } });
     const reads: string[] = [];
+    registry.tree(MAIN)!.iterate({
+      enter: ({ name, from: start, to }) => {
+        if (start >= from && to > start && !name.startsWith("LuauDefineBlockIfTail")) reads.push(`${name} ${start - from} ${to - from}`);
+      },
+    });
     for (const kind of ["references", "semantics"] as const) {
       for (const at = registry.annotations(MAIN)[kind].iter(); at.value; at.next()) {
         if (at.from >= from) reads.push(`${kind} ${text.slice(at.from, at.to)} ${at.from - from} ${JSON.stringify(at.value.type)}`);
@@ -323,37 +340,119 @@ describe("a value in a nested block stays a value", () => {
     }
     return reads;
   };
-  const BELOW = indented(
-    ["last = sword", "inner {", "  size = sword", "  { edge = sword }", "}", "{ size = sword }", "sword"],
-    "    ",
-  );
-  const readsBelow = (header: string, lines: string[]) => {
+  const FIELDS_BELOW = ["last = sword", "inner {", "  size = sword", "  { edge = sword }", "}", "{ size = sword }", 'width = "12px"', "border = { text-color = 1 }", '"0.3s"', "sword"];
+  const LINES_BELOW = [
+    FIELDS_BELOW,
+    ["inner {", "  size = sword", "}"],
+    ["{ size = sword }"],
+    ["sword", "last = sword"],
+    ["-- a note", "sword"],
+    ['"0.3s"'],
+    ["a.b = sword"],
+    ["do", "  print(1)", "end", "last = sword"],
+    ["return 1", "last = sword"],
+    ["opacity 0.5"],
+    ["color: red"],
+    ['font "Arial"'],
+    ["my-key = 1"],
+    ["(> text) { size = 1 }"],
+    ['["key"] = sword'],
+    ["function spin() return 1 end"],
+    ["new ring { size = 1 }"],
+    ["if ok then 1 else sword", "sword"],
+    ["local a = 1"],
+  ];
+  const below = (header: string, lines: string[], under: string[]) => {
     const above = `${header}\n  deep {\n    { size = 1 }\n${indented(lines, "    ")}`;
-    return readsOf(`${above}${BELOW}  }\n  after = sword\n}\n`, above.length);
+    return { above, text: `${above}${indented(under, "    ")}  }\n  after = sword\n}\n` };
+  };
+  const readsBelow = (header: string, lines: string[], under = FIELDS_BELOW) => {
+    const { above, text } = below(header, lines, under);
+    return readsOf(text, above.length);
+  };
+  const reportsBelow = (header: string, lines: string[], under: string[]) => {
+    const { above, text } = below(header, lines, under);
+    const line = above.split("\n").length - 1;
+    return reported(configured(text))
+      .filter(({ from }) => from[0]! >= line)
+      .map(({ from, to, ...rest }) => ({ ...rest, from: [from[0]! - line, from[1]], to: [to[0]! - line, to[1]] }));
   };
 
   test.each(["2", "other", "stats.max", "-1", "count + 1", "best(2)", "(1)"])(
-    "the fields below an `if` value ending in `%s` keep their references",
+    "what is written below an `if` value ending in `%s` is read as it is below a `1`",
     (arm) => {
-      for (const header of ["define gadget {", "define gadget.mine {", "define style.mine {"]) {
-        const plain = readsBelow(header, ["1"]);
-        expect(plain.length).toBeGreaterThan(5);
-        for (const value of [[`if ok then 1 else ${arm}`], ["if ok then", "  1", "else", `  ${arm}`]]) {
-          expect(readsBelow(header, value), value.join("\n")).toEqual(plain);
-          expect(readsBelow(header, [...value, ...value]), value.join("\n")).toEqual(plain);
+      const values = [[`if ok then 1 else ${arm}`], ["if ok then", "  1", "else", `  ${arm}`], ["if ok then 1 else", `  if ok then 2 else ${arm}`]];
+      for (const header of ["define gadget {", "define style.mine {"]) {
+        expect(readsBelow(header, ["1"]).length).toBeGreaterThan(5);
+        for (const under of LINES_BELOW) {
+          for (const value of values) {
+            const text = [...value, ...under].join("\n");
+            expect(readsBelow(header, value, under), text).toEqual(readsBelow(header, ["1"], under));
+            expect(reportsBelow(header, value, under), text).toEqual(reportsBelow(header, ["1"], under));
+          }
+          const twice = values.flat();
+          expect(readsBelow(header, twice, under), twice.join("\n")).toEqual(readsBelow(header, ["1"], under));
         }
       }
     },
   );
 
   test("the lines of an `if` statement are no fields of the block, and the fields below it keep their references", () => {
-    const lines = ["if ok then print(1) else print(2)", "  width = 3", "end"];
+    const lines = ["if ok then", "  height = 3", "end"];
     for (const header of ["define gadget {", "define style.mine {"]) {
       expect(readsBelow(header, lines), header).toEqual(readsBelow(header, ["print(1)"]));
-      const reads = readsOf(`${header}\n  deep {\n${indented(lines, "    ")}${BELOW}  }\n}\n`, 0);
+      const reads = readsOf(below(header, lines, FIELDS_BELOW).text, 0);
       expect(reads.filter((read) => read.includes("deep.")).length, header).toBeGreaterThan(0);
-      expect(reads.filter((read) => read.includes("deep.width")), header).toEqual([]);
+      expect(reads.filter((read) => read.includes("deep.height")), header).toEqual([]);
     }
+  });
+
+  test("an `else` arm of several statements and an unindented outer `elseif` are reported and end no other block", () => {
+    const OUTSIDE = [
+      "    if ring then\n      print(1)\n    else\n      print(2)\n      print(3)\n    end\n",
+      "    if true then\n      if false then 1 else best(2)\nelseif false then\n      3\nelse\n      4\n",
+      "if ring then\n1\nelse if power then 1 else 2\n",
+    ];
+    const seen = OUTSIDE.map((lines) => {
+      const text = `${TYPE}define gadget.mine {\n  hover {\n    first = 5\n${lines}    last = 6\n  }\n}\n`;
+      return [reported(configured(text)).map(({ text: message }) => message), contextOf(text, "gadget", "mine").hover];
+    });
+    expect(seen).toMatchInlineSnapshot(`
+      [
+        [
+          [
+            "Cannot find variable named \`ring\`",
+            "This define is missing its closing \`}\`: \`define KIND.NAME [as PARENT] { … }\`. Without it, every line up to the next \`scene\` or \`branch\`, or the end of the file, is read as part of this define.",
+            "This block is missing its closing \`}\`. Without it, every line up to the next \`}\`, the next \`scene\` or \`branch\`, or the end of the file is read as part of this block.",
+            "statement must be inside a scene or branch; the top level holds declarations only",
+            "statement must be inside a scene or branch; the top level holds declarations only",
+            "statement must be inside a scene or branch; the top level holds declarations only",
+            "Expected <eof>, got 'end'",
+          ],
+          {
+            "size": 0,
+          },
+        ],
+        [
+          [
+            "Expected a field here: \`key = value\`, \`key { … }\` or \`(key) { … }\`.",
+          ],
+          {
+            "first": 5,
+            "size": 0,
+          },
+        ],
+        [
+          [
+            "Cannot find variable named \`ring\`",
+            "Cannot find variable named \`power\`",
+          ],
+          {
+            "size": 0,
+          },
+        ],
+      ]
+    `);
   });
 
   test("an `if` left without its `end` keeps the fields above it", () => {

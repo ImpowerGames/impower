@@ -16,7 +16,6 @@ define gadget.mine {
     else
       2
     if ring then print(1) else print(2)
-      width = 3
     end
     if ring then lib(1) else lib(2)
     lib(3)

@@ -7,7 +7,7 @@ import { findWithin } from "../syntax/declarations";
 import { formatFieldNumber } from "../diagnostics/messageFormatting";
 import { luauKeyText, luauNumberText, quoteLuauString } from "../syntax/ruleNames";
 import { readPropertyKey } from "./definitionDeclarationAt";
-import { blockItemEnd, defineBody, defineMemberContent, nextBlockItem } from "../syntax/defineSyntax";
+import { defineBody, defineMemberContent, endsItsLine } from "../syntax/defineSyntax";
 
 import type {
   DefinitionEditResult,
@@ -116,7 +116,7 @@ function readValue(
 function blockValue(document: DiagnosticDocument, block: SyntaxNode, cache: LuauDocumentCache): Value {
   const content = block.getChild("LuauDefineBlock_content");
   const children: SyntaxNode[] = [];
-  for (let child = content?.firstChild; child; child = nextBlockItem(child)) {
+  for (let child = content?.firstChild; child; child = child.nextSibling) {
     if (!BLOCK_TRIVIA.has(child.name) && !child.name.endsWith("Comment")) children.push(child);
   }
   if (children.length > 0 && children.every((child) => child.name !== "LuauPropertyDefinition")) {
@@ -134,16 +134,16 @@ function blockValue(document: DiagnosticDocument, block: SyntaxNode, cache: Luau
 function listBlockValue(document: DiagnosticDocument, block: SyntaxNode, content: SyntaxNode, cache: LuauDocumentCache): Value {
   const items: { from: number; to: number; block?: SyntaxNode }[] = [];
   let open = false;
-  for (let child = content.firstChild; child; child = nextBlockItem(child)) {
+  for (let child = content.firstChild; child; child = child.nextSibling) {
     if (LIST_ITEM_BREAKS.has(child.name)) {
       open = false;
     } else if (child.name === "LuauDefineBlock") {
       open = false;
       items.push({ from: child.from, to: child.to, block: child });
     } else if (!child.name.endsWith("Comment") && !BLOCK_TRIVIA.has(child.name)) {
-      if (open) items[items.length - 1]!.to = blockItemEnd(child);
-      else items.push({ from: child.from, to: blockItemEnd(child) });
-      open = true;
+      if (open) items[items.length - 1]!.to = child.to;
+      else items.push({ from: child.from, to: child.to });
+      open = !endsItsLine(child);
     }
   }
   const text = document.getText();

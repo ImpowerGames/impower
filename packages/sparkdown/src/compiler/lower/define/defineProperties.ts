@@ -23,7 +23,6 @@ import {
   isDefineMemberContent,
   isDefineStatementStart,
   nestedBlocks,
-  nextBlockItem,
   parenKeyText,
   propertyKeyNode,
   readsDefineProperty,
@@ -488,14 +487,14 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext, structureErrors:
           ? reportDefineStatement(child, ctx, structureErrors)
           : reportUnreadLine(child, content!.to, ctx, structureErrors);
         openLine = null;
-        child = nextBlockItem(child);
+        child = child.nextSibling;
         continue;
       }
       startEntry(child);
       if (unassigned) {
         reportUnassignedBlockField(unassigned, ctx);
         openLine = ctx.lineNumber(unassigned.last.to);
-        child = nextBlockItem(unassigned.last);
+        child = unassigned.last.nextSibling;
         continue;
       }
       const reading = readExpressionAst(blockItemCandidates(child), ctx);
@@ -513,7 +512,7 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext, structureErrors:
         openLine = ctx.lineNumber(child.to);
       }
     }
-    child = nextBlockItem(child);
+    child = child.nextSibling;
   }
   return new ObjectExpression(entries, spreadsLast);
 }

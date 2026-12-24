@@ -14,7 +14,7 @@ import {
 } from "../../typecheck/luau/Ast";
 import { LuauDocumentCache, luauPositionOffset, readLuauExpressionAfter } from "../../typecheck/bridge/readLuauAst";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
-import { defineHeader, defineKindNode, defineMemberContent, nextBlockItem } from "../../syntax/defineSyntax";
+import { defineHeader, defineKindNode, defineMemberContent } from "../../syntax/defineSyntax";
 import { findChildByName } from "../../syntax/cstTraversal";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
 
@@ -261,7 +261,7 @@ function validateReferenceResolutionBlock(
   cache: LuauDocumentCache,
   outcomes: Outcome[],
 ): void {
-  for (let child = blockContent.firstChild; child; child = nextBlockItem(child)) {
+  for (let child = blockContent.firstChild; child; child = child.nextSibling) {
     if (child.name !== "LuauPropertyDefinition") continue;
     const nestedBlock = blockAssignmentParts(child);
     if (nestedBlock) {
@@ -291,7 +291,7 @@ function validateUiMembers(
   cache: LuauDocumentCache,
   outcomes: Outcome[],
 ): void {
-  for (let property = members?.firstChild ?? null; property; property = nextBlockItem(property)) {
+  for (let property = members?.firstChild ?? null; property; property = property.nextSibling) {
     if (property.name !== "LuauPropertyDefinition") continue;
     const blockParts = blockAssignmentParts(property);
     if (blockParts) {

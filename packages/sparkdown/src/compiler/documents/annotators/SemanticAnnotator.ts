@@ -7,7 +7,7 @@ import GRAMMAR_DEFINITION from "../../../../language/sparkdown.language-grammar.
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { VARIABLE_DEFINITION_NAMES, isValueListName, valueListAssignmentName } from "../../syntax/declarations";
 import { configKindOf } from "../../syntax/amendSyntax";
-import { enclosingBlockContent, isDefineMemberContent } from "../../syntax/defineSyntax";
+import { endsItsLine } from "../../syntax/defineSyntax";
 import { type ConfigField, type ConfigValue, readConfigDefine } from "../../lower/define/configDefineReading";
 import { AstExprGlobal, AstExprIndexName, AstExprLocal } from "../../typecheck/luau/Ast";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
@@ -118,13 +118,19 @@ function topLevelStart(tree: Tree, pos: number): number {
   return outermost ? Math.min(outermost.from, clamped) : clamped;
 }
 
+const DEFINE_FIELD_HOLDERS: ReadonlySet<string> = new Set([
+  "LuauDefine_content",
+  "LuauDefineBody_content",
+  "LuauDefineBlock_content",
+]);
+
 const PROPERTY_NAME: SemanticInfo = { tokenType: "property", tokenModifiers: [] };
 const REFERENCE_KIND: SemanticInfo = { tokenType: "type", tokenModifiers: [] };
 const REFERENCE_NAME: SemanticInfo = { tokenType: "variable", tokenModifiers: ["readonly"] };
 
 
 const isFieldOfDefine = (property: SyntaxNode | null): boolean =>
-  property?.name === "LuauPropertyDefinition" && (isDefineMemberContent(property.parent) || !!enclosingBlockContent(property.parent));
+  property?.name === "LuauPropertyDefinition" && DEFINE_FIELD_HOLDERS.has(property.parent?.name ?? "");
 
 
 const isTriviaNode = (node: SyntaxNode): boolean =>
@@ -136,14 +142,14 @@ function aloneInItem(path: SyntaxNode): boolean {
   for (const step of ["prevSibling", "nextSibling"] as const) {
     let sibling = path[step];
     while (sibling && isTriviaNode(sibling) && sibling.name !== "Newline") sibling = sibling[step];
-    if (sibling && !ITEM_BOUNDARIES.has(sibling.name)) return false;
+    if (sibling && !ITEM_BOUNDARIES.has(sibling.name) && !(step === "prevSibling" && endsItsLine(sibling))) return false;
   }
   return true;
 }
 
 function isWholeFieldValue(path: SyntaxNode): boolean {
   const holder = path.parent;
-  if (enclosingBlockContent(holder)) return aloneInItem(path);
+  if (holder?.name === "LuauDefineBlock_content") return aloneInItem(path);
   if (holder?.name !== "LuauAssignmentOperation_content") return false;
   for (let sibling = holder.firstChild; sibling; sibling = sibling.nextSibling) {
     const isPath = sibling.from === path.from && sibling.to === path.to && sibling.name === path.name;

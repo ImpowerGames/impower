@@ -5,14 +5,11 @@ import { storyTextRun } from "../../../lower/expression/lowerStoryText";
 import { findChildByName, firstDescendant } from "../../../syntax/cstTraversal";
 import { assignmentValues, listValue, propertyNameNode } from "../../../syntax/declarations";
 import {
-  blockItemEnd,
   configDefineKind,
   defineHeader,
   defineKindNode,
   defineWrittenKindNode,
-  enclosingBlockContent,
   isDefineMemberContent,
-  nextBlockItem,
   OWN_KEYWORD_KINDS,
   parenKeyText,
   propertyKeyNode,
@@ -270,21 +267,19 @@ function defineBlockPath(content: SyntaxNode, state: DefineTraversalState, read:
   const prefix = containerPath(holder, state, read);
   if (!prefix) return null;
   let index = 0;
-  const items = enclosingBlockContent(holder) ?? holder;
-  for (let item = items.firstChild; item && item.from < block.from; item = nextBlockItem(item)) {
-    if (item.name === "LuauDefineBlock") index += 1;
+  for (let prev = block.prevSibling; prev; prev = prev.prevSibling) {
+    if (prev.name === "LuauDefineBlock") index += 1;
   }
   return [...prefix, String(index)];
 }
 
 function containerPath(
-  holder: SyntaxNode | null | undefined,
+  container: SyntaxNode | null | undefined,
   state: DefineTraversalState,
   read: ReadText,
 ): string[] | null {
-  if (isDefineMemberContent(holder)) return [];
-  const container = enclosingBlockContent(holder);
-  if (!container) return null;
+  if (isDefineMemberContent(container)) return [];
+  if (container?.name !== "LuauDefineBlock_content") return null;
   const cached = state.defineBlockPaths.get(container.from);
   if (cached !== undefined) return cached;
   const path = defineBlockPath(container, state, read);
@@ -367,7 +362,7 @@ function characterAliasReferences(
               kind: "write",
             }
           : { declaration: "character_alias", assigned },
-      ).range(node?.from ?? entry[0]!.from, node?.to ?? blockItemEnd(entry.at(-1)!)),
+      ).range(node?.from ?? entry[0]!.from, node?.to ?? entry.at(-1)!.to),
     );
   }
   return references;

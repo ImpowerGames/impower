@@ -15,7 +15,6 @@ import {
   isBlockStatement,
   isDefineMethodCall,
   isDefineStatementStart,
-  nextBlockItem,
   parenKeyText,
   propertyKeyNode,
 } from "../../syntax/defineSyntax";
@@ -393,7 +392,7 @@ function readNestedListItem<N extends SyntaxNodeLike>(
   while (ruleBlock && isTrivia(ruleBlock)) ruleBlock = ruleBlock.nextSibling;
   if (ruleBlock?.name === "LuauDefineBlock") {
     reports?.at(NOT_A_FIELD, child.from, ruleBlock.to);
-    return { next: nextBlockItem(ruleBlock), openLine: null };
+    return { next: ruleBlock.nextSibling, openLine: null };
   }
   const candidates = blockItemCandidates(child);
   const isStatement =
@@ -402,7 +401,7 @@ function readNestedListItem<N extends SyntaxNodeLike>(
   if (isStatement || (!reader.storesValues && reading?.expr instanceof AstExprCall)) {
     const last = defineStatementLast(child);
     const read = readIgnoredMember(reader, child, blockStatementLimit(last) ?? child.parent!.to);
-    return { next: nextBlockItem(read.to > last.to ? read : last), openLine: null };
+    return { next: (read.to > last.to ? read : last).nextSibling, openLine: null };
   }
   const unseparated = openLine === ctx.lineNumber(child.from);
   if (unseparated) {
@@ -423,7 +422,7 @@ function readNestedListItem<N extends SyntaxNodeLike>(
     });
     last = skipSiblingThrough(child, span.to);
   }
-  return { next: nextBlockItem(last), openLine: ctx.lineNumber(end) };
+  return { next: last.nextSibling, openLine: ctx.lineNumber(end) };
 }
 
 function readConfigMembers<N extends SyntaxNodeLike>(
@@ -466,7 +465,7 @@ function readConfigMembers<N extends SyntaxNodeLike>(
       if (unassigned) {
         checkSeparated(child);
         openLine = ctx.lineNumber(unassigned.to);
-        child = nextBlockItem(unassigned);
+        child = unassigned.nextSibling;
         continue;
       }
       const step: { next: SyntaxNodeLike | null; openLine: number | null } = readNestedListItem(
@@ -479,7 +478,7 @@ function readConfigMembers<N extends SyntaxNodeLike>(
       openLine = step.openLine;
       continue;
     }
-    child = nextBlockItem(child);
+    child = child.nextSibling;
   }
   return fields;
 }

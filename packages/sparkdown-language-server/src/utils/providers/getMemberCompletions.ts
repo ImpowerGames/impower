@@ -11,7 +11,6 @@ import {
   isCommentNode,
   isDefineMember,
   isDefineMemberContent,
-  nextBlockItem,
   isDefineMethodCall,
   isExplicitRuleName,
   isLuauFile,
@@ -389,7 +388,7 @@ class MemberReader {
   private defineShape(script: Script, content: SyntaxNode | null): LuauValueShape {
     const fields: { key: string; value: LuauValueShape }[] = [];
     const lineBefore = (at: number) => script.text.lastIndexOf("\n", at - 1);
-    for (let child = content?.firstChild; child; child = nextBlockItem(child)) {
+    for (let child = content?.firstChild; child; child = child.nextSibling) {
       if (!isDefineMember(child) || isDefineMethodCall(child, lineBefore)) continue;
       const property = child.name === "LuauPropertyDefinition";
       const method = property ? undefined : getDescendent("LuauFunctionName", child);

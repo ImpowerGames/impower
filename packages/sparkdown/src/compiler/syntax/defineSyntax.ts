@@ -239,10 +239,17 @@ export function propertyValueCandidates<N extends SyntaxNodeLike>(
 }
 
 const BLOCK_CONTENT = "LuauDefineBlock_content";
-const IF_TAIL_CONTENT = "LuauDefineBlockIfTail_content";
 
-const inBlockContent = (node: SyntaxNodeLike): boolean =>
-  node.parent?.name === BLOCK_CONTENT || node.parent?.name === IF_TAIL_CONTENT;
+const inBlockContent = (node: SyntaxNodeLike): boolean => node.parent?.name === BLOCK_CONTENT;
+
+export function endsItsLine(node: SyntaxNodeLike): boolean {
+  if (node.name === "LuauTernaryExpression" && !inBlockContent(node)) return false;
+  let last: SyntaxNodeLike | null | undefined = node;
+  while (last?.name === "LuauElseExpression" || (last?.name === "LuauTernaryExpression" && !endKeywordOf(last))) {
+    last = findChildByName(last, `${last.name}_content`)?.lastChild;
+  }
+  return last?.name === "Newline";
+}
 
 const BLOCK_STATEMENTS = nodeNameSet([
   "LuauReassignment", "LuauDoBlock", "LuauWhileLoop", "LuauForLoop", "LuauRepeatLoop", "LuauUntilCondition",
@@ -262,7 +269,7 @@ function attributedFunction(node: SyntaxNodeLike): SyntaxNodeLike | null {
 }
 
 function nextOnLine(node: SyntaxNodeLike): SyntaxNodeLike | null {
-  let next = node.nextSibling;
+  let next = endsItsLine(node) ? null : node.nextSibling;
   while (next && next.name !== "Newline" && isSyntaxTrivia(next)) next = next.nextSibling;
   return next && next.name !== "Newline" ? next : null;
 }
@@ -291,7 +298,7 @@ function readIfArm(arm: SyntaxNodeLike, parts: IfParts): void {
   let lineEnded = false;
   for (let part = findChildByName(arm, `${arm.name}_content`)?.firstChild ?? null; part; part = part.nextSibling) {
     if (part.name === "Newline") lineEnded = holdsLine;
-    if (isSyntaxTrivia(part) || part.name === "Newline" || part.name === IF_TAIL || part.name.endsWith("Operator")) continue;
+    if (isSyntaxTrivia(part) || part.name === "Newline" || part.name.endsWith("Operator")) continue;
     if (part.name === "LuauTernaryExpression") readIfParts(part, parts);
     else if (part.name === "LuauSemicolonSeparator" || isBlockStatement(part)) parts.statement = true;
     if (lineEnded && !isLineContinuation(part)) parts.statement = true;
@@ -324,43 +331,6 @@ export function isIfStatement(node: SyntaxNodeLike): boolean {
   return inBlockContent(outer) && holdsIfStatement(outer);
 }
 
-const IF_TAIL = "LuauDefineBlockIfTail";
-
-function ifTailOf(node: SyntaxNodeLike): SyntaxNodeLike | null {
-  if (node.name === IF_TAIL) return node;
-  if (node.name !== "LuauTernaryExpression" && node.name !== "LuauElseExpression") return null;
-  for (let part = findChildByName(node, `${node.name}_content`)?.firstChild ?? null; part; part = part.nextSibling) {
-    const tail = ifTailOf(part);
-    if (tail) return tail;
-  }
-  return null;
-}
-
-export function nextBlockItem<N extends SyntaxNodeLike>(node: N): NodeOf<N> | null {
-  const tail = ifTailOf(node);
-  const first = tail && !holdsIfStatement(node) ? findChildByName(tail, IF_TAIL_CONTENT)?.firstChild : null;
-  if (first) return first as NodeOf<N>;
-  let last: SyntaxNodeLike = node;
-  while (!last.nextSibling && last.parent?.name === IF_TAIL_CONTENT) {
-    let up: SyntaxNodeLike = last.parent;
-    while (up.name !== "LuauTernaryExpression" || !inBlockContent(up)) up = up.parent!;
-    last = up;
-  }
-  return last.nextSibling as NodeOf<N> | null;
-}
-
-export const blockItemEnd = (node: SyntaxNodeLike): number => ifTailOf(node)?.from ?? node.to;
-
-export function enclosingBlockContent<N extends SyntaxNodeLike>(content: N | null | undefined): NodeOf<N> | null {
-  if (content?.name !== BLOCK_CONTENT && content?.name !== IF_TAIL_CONTENT) return null;
-  let up: SyntaxNodeLike = content;
-  while (up.name !== BLOCK_CONTENT) {
-    if (inBlockContent(up) && holdsIfStatement(up)) return null;
-    up = up.parent!;
-  }
-  return up as NodeOf<N>;
-}
-
 export function isBlockStatement(node: SyntaxNodeLike): boolean {
   if (BLOCK_STATEMENTS.has(node.name) || holdsIfStatement(node)) return true;
   const declared = node.name === "LuauFunctionDefinition" ? node : attributedFunction(node);
@@ -385,19 +355,12 @@ const endsBlockStatement = (node: SyntaxNodeLike): boolean =>
 export const blockStatementLimit = (last: SyntaxNodeLike): number | undefined =>
   inBlockContent(last) ? last.to : undefined;
 
-function nodesBefore(node: SyntaxNodeLike, end: number): SyntaxNodeLike[] {
-  if (node.to <= end) return [node];
-  const nodes: SyntaxNodeLike[] = [];
-  for (let child = node.firstChild; child && child.from < end; child = child.nextSibling) nodes.push(...nodesBefore(child, end));
-  return nodes;
-}
-
 export function blockItemCandidates<N extends SyntaxNodeLike>(item: N): N[] {
-  if (item.name === "LuauTernaryExpression") return nodesBefore(item, ifTailOf(item)?.from ?? item.to) as N[];
   const candidates: SyntaxNodeLike[] = [];
   for (let next: SyntaxNodeLike | null = item; next; next = next.nextSibling) {
     if (endsBlockStatement(next) || REASSIGNMENT_NAMES.has(next.name) || next.name === "Newline") break;
     candidates.push(next);
+    if (endsItsLine(next)) break;
   }
   return candidates as N[];
 }
@@ -405,14 +368,14 @@ export function blockItemCandidates<N extends SyntaxNodeLike>(item: N): N[] {
 function blockExpressions(block: SyntaxNode): SyntaxNode[][] {
   const found: SyntaxNode[][] = [];
   const content = findChildByName(block, BLOCK_CONTENT);
-  for (let child = content?.firstChild ?? null; child; child = nextBlockItem(child)) {
+  for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
     if (child.name === "LuauPropertyDefinition") found.push(...propertyExpressions(child));
     else if (child.name === "LuauDefineBlock") found.push(...blockExpressions(child));
     else if (isBlockStatement(child)) child = defineStatementLast(child);
     else if (!isTrivia(child) && !VALUE_ENDS.has(child.name)) {
       const candidates = blockItemCandidates(child);
       found.push(candidates);
-      if (child.name !== "LuauTernaryExpression") child = candidates[candidates.length - 1] ?? child;
+      child = candidates[candidates.length - 1] ?? child;
     }
   }
   return found;
@@ -528,7 +491,7 @@ function finishesReadLine(start: SyntaxNodeLike, read: (from: number, to: number
   let prev = start.prevSibling;
   while (prev && TRIVIA_BEFORE_STATEMENT.has(prev.name)) prev = prev.prevSibling;
   const content = start.parent;
-  if (content?.name === "LuauDefineBody_content" || content?.name === BLOCK_CONTENT || content?.name === IF_TAIL_CONTENT) return true;
+  if (content?.name === "LuauDefineBody_content" || content?.name === BLOCK_CONTENT) return true;
   const define = content && isDefineMemberContent(content) ? defineOfMemberContent(content) : null;
   return !prev || !define || read(define.from, prev.from).includes("\n");
 }
@@ -726,7 +689,7 @@ function lineCounter(from: SyntaxNodeLike, read: (from: number, to: number) => s
 
 function lineFirst(node: SyntaxNodeLike): SyntaxNodeLike {
   let first = node;
-  for (let prev = node.prevSibling; prev && prev.name !== "Newline"; prev = prev.prevSibling) first = prev;
+  for (let prev = node.prevSibling; prev && !endsItsLine(prev); prev = prev.prevSibling) first = prev;
   while (first !== node && TRIVIA_BEFORE_STATEMENT.has(first.name)) first = first.nextSibling!;
   return first;
 }
@@ -737,7 +700,7 @@ function lineLast(node: LinkedNode): LinkedNode {
   if (inBlock && (node.name === "LuauNewExpression" || node.name === "LuauAccessPath") && takesBlock(node)) {
     while (last.name !== "LuauDefineBlock") last = last.nextSibling!;
   }
-  for (let next = last.nextSibling; next && next.name !== "Newline"; next = next.nextSibling) {
+  for (let next = last.nextSibling; next && !endsItsLine(last) && next.name !== "Newline"; next = next.nextSibling) {
     if (inBlock && endsBlockStatement(next)) break;
     last = next;
   }
