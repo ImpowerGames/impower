@@ -158,6 +158,9 @@ function restampContent(
         }
       }
     }
+    if (c.reportRange) {
+      restampMetadata(c.reportRange, lineNumberOffset, params);
+    }
     if (c instanceof Divert && c.writtenAt) {
       restampMetadata(c.writtenAt, lineNumberOffset, params);
     }

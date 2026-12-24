@@ -1,5 +1,5 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { configDefinitionName } from "../../syntax/amendSyntax";
+import { configDefinitionName, defineKeywordAround } from "../../syntax/amendSyntax";
 import { type ConfigDefineKind, defineHeader } from "../../syntax/defineSyntax";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
@@ -25,6 +25,7 @@ export function lowerConfigDefine(
   const { body, sources } = evaluateConfigDefine(reading.fields, kind, ctx, {
     variables: true,
     diagnostics,
+    keyword: defineKeywordAround(nodeRef.node, (from, to) => ctx.read(from, to)),
     dropped,
   });
   const header = defineHeader(nodeRef.node);

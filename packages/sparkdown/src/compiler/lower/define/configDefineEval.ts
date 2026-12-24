@@ -1,3 +1,4 @@
+import type { DefineKeyword } from "../../types/definitionTypes";
 import { ErrorType } from "../../types/Error";
 import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
 import { setStructField } from "../../../program/StructDefinition";
@@ -114,6 +115,7 @@ interface EvaluateConfigContext {
   options: ScalarOptions;
   ctx: LowerContext;
   diagnostics: InkDiagnostic[] | undefined;
+  keyword: DefineKeyword;
   sources: WeakMap<object, StructSource>;
 }
 
@@ -135,11 +137,13 @@ export function evaluateConfigDefine(
     variables = false,
     lookup,
     diagnostics,
+    keyword = "define",
     dropped,
   }: {
     variables?: boolean;
     lookup?: VariableLookup;
     diagnostics?: InkDiagnostic[];
+    keyword?: DefineKeyword;
     dropped?: ReadonlySet<ConfigField>;
   } = {},
 ): ConfigEvaluation {
@@ -152,6 +156,7 @@ export function evaluateConfigDefine(
       options: { ...scalarOptions(kind), variables, lookup, named, dropped },
       ctx,
       diagnostics,
+      keyword,
       sources,
     },
     "",
@@ -309,7 +314,7 @@ function reportUnreadableConfigValue(
 ): void {
   if (value.reported) return;
   if (varargsIn(value.expr).length > 0) {
-    reportStartupVarargs("define", [value.expr], {
+    reportStartupVarargs(evalCtx.keyword, [value.expr], {
       ...evalCtx.ctx,
       diagnostics: evalCtx.diagnostics,
     });

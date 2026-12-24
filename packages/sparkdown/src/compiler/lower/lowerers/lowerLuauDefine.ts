@@ -162,7 +162,7 @@ function collectDefineMethodOrStatement(
   if (isDefineStatementStart(child, (pos) => ctx.lineNumber(pos))) {
     return reportDefineStatement(child, ctx, structureErrors);
   }
-  return reportUnreadLine(child, contentTo, ctx);
+  return reportUnreadLine(child, contentTo, ctx, structureErrors);
 }
 
 interface LineProperty {
