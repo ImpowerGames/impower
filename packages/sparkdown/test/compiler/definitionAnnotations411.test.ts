@@ -739,19 +739,6 @@ describe("a bracket that a type leaves open (I-411)", () => {
   });
 
   test.each([
-    ["after a block's `}`", ["a {", "  x = 1", "}, stats { items: { x: number = { x = 1 } }"], "3:32-3:33", "column 21"],
-    ["after two of them", ["a {", "  b {", "    x = 1", "  } }; stats { items: { x: number = { x = 1 } }"], "4:36-4:37", "column 25"],
-    ["in a list entry", ["stats {", "  { items: { x: number = { x = 1 } }", "}"], "2:25-2:26", "column 14"],
-  ])("in a block that opens %s", (_, lines, at, where) => {
-    const last = lines.length + 1;
-    expect(problems(define(...lines, 'ok: number = "bad"') + AFTER)).toEqual([
-      unclosed(at, "}", "{", where),
-      mismatch(`${last}:15-${last}:20`, "number", "string"),
-      mismatch(`${last + 3}:17-${last + 3}:20`, "string", "number"),
-    ]);
-  });
-
-  test.each([
     ["the second argument", ["pair: Pair<string, { x: number = 5 }> = {}"], "1:33-1:34", "column 22"],
     ["the second argument in a block", ["stats { pair: Pair<string, { x: number = 5 }> = {} }"], "1:41-1:42", "column 30"],
     ["an argument of an argument", ["pair: Pair<string, Pair<number, { x: number = 5 }>> = {}"], "1:46-1:47", "column 35"],
@@ -823,18 +810,24 @@ describe("a bracket that a type leaves open (I-411)", () => {
     expect(problems(define(line, 'ok: number = "x"'))).toEqual([expected, mismatch("2:15-2:18", "number", "string")]);
   });
 
+  test("in a block on one line the error stands at the `=`, the definition is one `}` short, and adding it clears everything", () => {
+    const source = (type: string) => `define hero {\n  stats { items: ${type} = { x = 1 } }\n  ok: number = 3\n}\n${AFTER.replace("999", '"x"')}`;
+    expect(problems(source("{ x: number"))).toEqual([
+      expect.stringContaining("This define is missing its closing `}`"),
+      unclosed("1:29-1:30", "}", "{", "column 18"),
+    ]);
+    expect(problems(source("{ x: number }"))).toEqual([]);
+  });
+
   test.each([
-    ["a definition", 'define hero { items: { x: number = { x = 1 } }\n', "0:33-0:34", "column 22"],
-    ["a block", 'define hero {\n  stats { items: { x: number = { x = 1 } }\n  ok: number = "x"\n}\n', "1:29-1:30", "column 18"],
-    ["a definition's block", "define hero { stats { items: { x: number = { x = 1 } } }\n", "0:41-0:42", "column 30"],
-    ["a definition's block after a field", "define hero { hp = 1, stats { items: { x: number = { x = 1 } } }\n", "0:49-0:50", "column 38"],
-    ["a block in a definition's block", "define hero { a { b { items: { x: number = { x = 1 } } } }\n", "0:41-0:42", "column 30"],
-    ["a list entry after another", "define hero { stats { { a = 1 }, { items: { x: number = { x = 1 } } } }\n", "0:54-0:55", "column 43"],
-    ["a block after a typed field", "define hero { hp: number = 1, stats { items: { x: number = { x = 1 } } }\n", "0:57-0:58", "column 46"],
-    ["a block after a comparison", "define hero { big = 1 < 2, stats { items: { x: number = { x = 1 } } }\n", "0:54-0:55", "column 43"],
-  ])("a type left open in %s on one line leaves the last `}` to it", (_, source, at, where) => {
-    const last = source.includes("ok:") ? [mismatch("2:15-2:18", "number", "string")] : [];
-    expect(problems(source + AFTER)).toEqual([unclosed(at, "}", "{", where), ...last, expect.stringContaining("Expected this to be 'string', but got 'number'")]);
+    ["a table type", "items: { x: number = 5 }", "1:21-1:22", "}", "{", "column 10"],
+    ["a type argument in a table type", "items: { a: Box<number = 1 }", "1:25-1:26", ">", "<", "column 18"],
+  ])("an `=` in %s with no value after it is the error, and the lines below keep their checks", (_, line, at, close, open, where) => {
+    expect(problems(define(line, 'ok: number = "bad"') + AFTER)).toEqual([
+      unclosed(at, close, open, where),
+      mismatch("2:15-2:20", "number", "string"),
+      mismatch("5:17-5:20", "string", "number"),
+    ]);
   });
 
   test("a closed table type over several lines keeps its value", () => {

@@ -50,13 +50,14 @@ import {
 } from "../../syntax/unassignedFields";
 import { checkerReadsOnTo } from "../../typecheck/bridge/LuauUnitNodes";
 import { luauStatementErrors, luauStatementErrorsWithin, type LuauStatementError } from "../../typecheck/bridge/luauStatementError";
-import { nextLuauToken, readLuauTrivia } from "../../typecheck/bridge/readLuauAst";
+import { lineIndexFor } from "../../typecheck/bridge/luauDocumentCache";
+import { nextLuauToken, readLuauTrivia, readLuauTypeErrors } from "../../typecheck/bridge/readLuauAst";
 import { IGNORED_STATEMENT_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SourceMetadata } from "../../types/Error";
 import type { LowerContext } from "../context";
 import { asOneValue, lowerExpression, placeRefusedValue, placeWhole } from "../expression/lowerExpression";
 import { reportReadingErrors } from "../expression/lowerFunction";
-import { positionAt, rangeOf, readExpressionAst } from "../luau/luauAst";
+import { documentText, positionAt, rangeOf, readExpressionAst } from "../luau/luauAst";
 import { reportStartupVarargs } from "../luau/startupVarargs";
 import { validateAssignmentValue } from "../validation/validateAssignmentValue";
 import { buildDebugMetadata, makeSource, stampDebugMetadata } from "../weave/debugMetadata";
@@ -154,6 +155,19 @@ function reportUnfinishedType(node: SyntaxNode, ctx: LowerContext): boolean {
   return true;
 }
 
+function reportEqualsInType(annotation: SyntaxNode, ctx: LowerContext): boolean {
+  const text = documentText(ctx);
+  const error = readLuauTypeErrors(annotation, text, lineIndexFor(text, ctx.luauCache))[0];
+  const at = error && rangeOf(error.location, ctx);
+  if (!at || text[at.from] !== "=") return false;
+  ctx.diagnostics?.push({
+    message: error.message,
+    severity: ErrorType.Error,
+    source: makeSource(at.from, at.to, ctx),
+  });
+  return true;
+}
+
 export function reportUnvaluedProperty(property: SyntaxNode, ctx: LowerContext, config = false): boolean {
   if (endsAtColon(property, ctx) || reportUnfinishedType(property, ctx)) return true;
   const annotation = unvaluedAnnotation(property);
@@ -168,6 +182,7 @@ export function reportUnvaluedProperty(property: SyntaxNode, ctx: LowerContext, 
     });
     return true;
   }
+  if (reportEqualsInType(annotation, ctx)) return true;
   const before = ctx.read(property.from, annotation.from);
   const key = before.trim();
   const withType = `${key}: ${type.text} = …`;

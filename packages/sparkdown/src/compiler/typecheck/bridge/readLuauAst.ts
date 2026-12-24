@@ -189,14 +189,18 @@ export function readLuauExpression(
   return parseLoneTokens(tokenizer, documentText, index);
 }
 
-export function isWholeLuauType(annotation: SyntaxNodeLike, documentText: string, index: LineIndex): boolean {
+export function readLuauTypeErrors(annotation: SyntaxNodeLike, documentText: string, index: LineIndex): LuauSyntaxError[] {
   const tokenizer = new LuauTokenizer(documentText, index);
   tokenizer.synthetic("keyword", "nil", annotation.from);
   tokenizer.synthetic("symbol", "::", annotation.from);
   const type = new LuauTokenizer(documentText, index);
   type.read(annotation);
   appendAll(tokenizer.tokens, type.tokens.slice(1));
-  return parseLoneTokens(tokenizer, documentText, index).errors.length === 0;
+  return parseLoneTokens(tokenizer, documentText, index).errors;
+}
+
+export function isWholeLuauType(annotation: SyntaxNodeLike, documentText: string, index: LineIndex): boolean {
+  return readLuauTypeErrors(annotation, documentText, index).length === 0;
 }
 
 export function lexLuauDocumentForTesting(documentText: string): readonly { kind: string; text: string; from: number; to: number }[] {
