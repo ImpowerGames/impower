@@ -159,6 +159,7 @@ const createGame = (
         isReady: () => true,
         trigger: () => {},
         onBeatDisplayed: () => {},
+        countShownLine: () => {},
         onBeatSettled: () => {},
       },
     },

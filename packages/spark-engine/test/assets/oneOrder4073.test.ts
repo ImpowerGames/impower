@@ -215,6 +215,24 @@ end
       "Line A.",
       ["a", "b"],
     ],
+    [
+      "the other arm of an if inside a while, which the next turn can take",
+      DIVERTS["if"]!.replace("  if flag then", "  while flag do\n  if flag then").replace("  end\nend", "  end\n  end\nend"),
+      "Line A.",
+      ["a", "b"],
+    ],
+    [
+      "the other arm of an if inside a for",
+      DIVERTS["if"]!.replace("  if flag then", "  for i = 1, 3 do\n  if flag then").replace("  end\nend", "  end\n  end\nend"),
+      "Line A.",
+      ["a", "b"],
+    ],
+    [
+      "a loop inside the arm on screen, beside a scene of the other arm",
+      DIVERTS["if"]!.replace("    Line A.\n    -> left", "    while flag do\n      Line A.\n      -> left\n    end"),
+      "Line A.",
+      ["a"],
+    ],
     ["a line after the block", DIVERTS["if"]!.replace("  end\nend", "  end\n  Line C.\nend"), "Line C.", ["a", "b"]],
   ];
 
@@ -222,6 +240,25 @@ end
     const { files, drawings } = await aheadOf(story + SCENES, text, ["a", "b"], ["left", "right"]);
     expect(files.map(({ name }) => name).sort()).toEqual(scenes);
     expect(drawings.map(({ name }: { name: string }) => name).sort()).toEqual(scenes);
+  });
+
+  it.each(["while flag do", "for i = 1, 3 do"])("lists the lines of the other arm of an if inside `%s`", async (loop) => {
+    const story = `scene start
+  flag = true
+  ${loop}
+    if flag then
+      [[show portrait a]]
+      Line A.
+    else
+      [[show portrait b]]
+      Line B.
+    end
+  end
+end
+`;
+    const { files, drawings } = await aheadOf(story, "Line A.", ["a", "b"]);
+    expect(files.map(({ name }) => name)).toEqual(["b"]);
+    expect(drawings.map(({ name }: { name: string }) => name)).toEqual(["b"]);
   });
 
   it("reads a divert only where a scene holds it: one written in a called function leads nowhere in the scene table", async () => {

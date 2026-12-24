@@ -481,6 +481,51 @@ end
   });
 });
 
+describe("predictions and lists say how many lines the run had shown at the line they count from (#4073)", () => {
+  const counts = (messages: any[]) =>
+    messages
+      .filter((m) => (m?.method === "assets/prefetch" && m.params.replace) || m?.method === "assets/draw")
+      .map((m) => `${m.method === "assets/draw" ? "list" : "prediction"} ${m.params.linesShown}`);
+  const story = `scene start
+  Opening.
+  Plain.
+  -> Next
+end
+
+scene Next
+  [[show portrait p1]]
+  Line one.
+  [[show portrait p2]]
+  Line two.
+end
+`;
+
+  it("one more for each line that shows text, and the line about to show at the entry to a scene", async () => {
+    const t = await play(story, ["p1", "p2"].map((name) => image(name)));
+    await t.lines(3);
+    expect(counts(t.messages())).toEqual([
+      "prediction 1",
+      "list 1",
+      "prediction 2",
+      "list 2",
+      "prediction 3",
+      "prediction 3",
+      "list 3",
+      "prediction 4",
+      "list 4",
+    ]);
+  });
+
+  it("nothing in the stopped preview", async () => {
+    const h = createHarness(story, lineOf(story, "Plain."), { assets: ["p1", "p2"].map((name) => image(name)) });
+    await h.ready;
+    await flushMicrotasks(10);
+    const sent = counts(h.messages);
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.filter((message) => !message.endsWith(" undefined"))).toEqual([]);
+  });
+});
+
 describe("in a run of lines a stream reads ahead, the list starts at the line on screen (#3806)", () => {
   const RUN = `define character.raffles {
   name = "RAFFLES"

@@ -12,10 +12,12 @@ import type { CompiledDirective } from "../display/storyParts";
 import { SymbolKind } from "./ProgramSymbols";
 import {
   HEADER_WORDS,
+  BLOCK_LOOP,
   B_SEQUENCE,
   addressOf,
   blockCount,
   blockField,
+  blockFlags,
   chunkId,
   codeWords,
   type ProgramChunk,
@@ -214,6 +216,8 @@ class DisplayCallReader {
   }
 }
 
+const loopArm = (block: number): number => -1 - block;
+
 interface CaptureWork {
   evaluated: number;
   reused: number;
@@ -346,7 +350,7 @@ export const captureProgramAssets = (
       const body = root.body(chunk, k);
       bodies.set(blockField(chunk, k, B_SEQUENCE), body);
       if (body) {
-        scopes.push([id, k]);
+        scopes.push([id, blockFlags(chunk, k) & BLOCK_LOOP ? loopArm(k) : k]);
         visitSequence(body, capture);
         scopes.pop();
       }

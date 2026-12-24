@@ -261,7 +261,7 @@ export class AssetModule extends Module<
   }
 
   countShownLine(instructions: Instructions): void {
-    if (!this.previewing && this._predictor.showsLine(instructions)) {
+    if (!this.silent && !this.previewing && this._predictor.showsLine(instructions)) {
       this._pins.countShownLine();
     }
   }

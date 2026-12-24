@@ -276,17 +276,6 @@ describe("files and drawings are given room under predict_cache_size in one orde
     expect([...t.live]).toEqual(["a"]);
   });
 
-  test("until the next list, the drawings count one line nearer for each line shown since", async () => {
-    const t = await setup(4);
-    const story: Line[] = [{}, { picture: "a" }, { picture: "b" }, { sounds: ["s1", "s2", "s3"] }];
-    await t.show(story);
-    expect(t.held()).toEqual(["s1", "s2"]);
-    t.load([{ sounds: ["n1"] }, { sounds: ["n2", "n3"] }], 1);
-    await t.idle();
-    expect([...t.live].sort()).toEqual(["a"]);
-    expect(t.held()).toEqual(["n1", "n2", "n3"]);
-  });
-
   test("a movement shows with the frames drawn ahead for it after a step back, and when sounds are listed between the drawing and the line", async () => {
     const alone = await setup(100);
     await alone.show([{ picture: "a", talks: true }]);
@@ -301,6 +290,26 @@ describe("files and drawings are given room under predict_cache_size in one orde
       await t.enter(line);
       expect(t.drawn).toHaveLength(ahead);
       expect(ahead % whole).toBe(0);
+    }
+  });
+
+  test("a line shown since the list puts a drawing before the files of the line after it, and none shown keeps them in their places", async () => {
+    const story: Line[] = [{}, { picture: "a" }, { picture: "b" }];
+    const next: Line[] = [{ picture: "a" }, { picture: "b" }, { sounds: names(4, "n") }];
+    for (const [shown, live, held] of [
+      [1, ["a", "b"], ["n1", "n2"]],
+      [0, ["a"], ["n1", "n2", "n3"]],
+    ] as const) {
+      const t = await setup(4);
+      t.load(story, 0);
+      await t.idle();
+      t.draw(story, 0);
+      await t.idle();
+      expect([...t.live].sort()).toEqual(["a", "b"]);
+      t.load(next, shown);
+      await t.idle();
+      expect([...t.live].sort()).toEqual(live);
+      expect(t.held()).toEqual(held);
     }
   });
 
