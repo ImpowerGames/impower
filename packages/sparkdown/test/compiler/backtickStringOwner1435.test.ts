@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import { inPositionOrder, officialErrorList } from "./officialSyntax";
+import { REFUSED_VALUE } from "./defineReadings";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
 
 const URI = "inmemory:///main.sd";
@@ -312,13 +313,20 @@ describe("round 2's undirected probes", () => {
   for (const [text, line, column] of [
     ["store s = (cycle | 1 | 2 end) .. (cycle | `a {} b` | 3 end)\n", 0, 42],
     ["store s = if (cycle | 1 | 2 end) then (cycle | `a {} b` | 3 end) else 0\n", 0, 47],
-    ["define Thing {\n  s = (cycle | 1 | 2 end) .. (cycle | `a {} b` | 3 end)\n}\n", 1, 38],
   ] as const) {
     test(text.split("\n").find((l) => l.includes("`"))!.trim(), () => {
       expect(sparkdownErrors(text)).toEqual(officialFirst("local _ = `a {} b`\n", line, column - 10));
       expectIncrementalEqualsCold(text);
     });
   }
+  test("a define's value of two alternators, which is refused as an initial value too", () => {
+    const text = "define Thing {\n  s = (cycle | 1 | 2 end) .. (cycle | `a {} b` | 3 end)\n}\n";
+    expect(sparkdownErrors(text)).toEqual([
+      ...officialFirst("local _ = `a {} b`\n", 1, 28),
+      `1:6-1:55 ${REFUSED_VALUE}`,
+    ]);
+    expectIncrementalEqualsCold(text);
+  });
   test("store s = `c {} d` .. (cycle | `a {} b` | 3 end)", () => {
     const text = "store s = `c {} d` .. (cycle | `a {} b` | 3 end)\n";
     expect(sparkdownErrors(text)).toEqual([...officialFirst("local _ = `c {} d`\n", 0, 0), ...officialFirst("local _ = `a {} b`\n", 0, 21)].sort());

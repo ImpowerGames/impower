@@ -10,6 +10,7 @@ import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { compileSource } from "./compileSnapshot";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
 import { loadOfficialLuau } from "./officialLuau";
+import { REFUSED_VALUE } from "./defineReadings";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
 
 type Rule = { begin?: string; match?: string; patterns?: { include?: string }[] };
@@ -347,7 +348,7 @@ describe("a structural word is a name outside its shape (#984)", () => {
     const tree = (source: string) => stripAnsi(dumpTree(source));
     expect(tree("scene A\n  y = -- note\n  Hello there.\nend\n")).toMatch(/─ ActionLineEnd \[/);
     expect(run("define cfg {\n  sameLine = if true then 10 else 0\n  nextLine =\n    if true then 10 else 0\n}\nscene start\n  Values {cfg.sameLine} {cfg.nextLine}.\nend\n", context)).toEqual({
-      errors: [],
+      errors: [REFUSED_VALUE, REFUSED_VALUE],
       warnings: [],
       output: "Values 10 10.\n",
     });

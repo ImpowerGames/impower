@@ -8,6 +8,8 @@ import {
   programSession,
 } from "../program/programHarness";
 
+const REFUSED_VALUE = "Initial value must be a number, string, boolean, or reference";
+
 const MAIN = "inmemory:///main.sd";
 
 const scriptOverriding = (root: string) => `define ${root} {
@@ -297,6 +299,7 @@ describe("the edges of a root override", () => {
     line: string,
     expected: string,
     seeded = true,
+    refusals: readonly string[] = [],
   ): SparkProgram {
     const program = compileWith(
       {
@@ -310,7 +313,7 @@ end
       },
       seeded,
     );
-    expect(errorsOf(program)).toEqual([]);
+    expect(errorsOf(program).map(([, message]) => message)).toEqual(refusals);
     expect(play(program)).toEqual({ output: `${expected}\n`, errors: [] });
     return program;
   }
@@ -557,6 +560,8 @@ define game {
 `,
       "{type(original)} {type(game.loading)}",
       "table function",
+      true,
+      [REFUSED_VALUE],
     );
   });
 

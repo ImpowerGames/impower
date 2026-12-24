@@ -100,12 +100,19 @@ function expectSameAcrossSave(source: string, expected: string): string {
   return resumed.savedJson;
 }
 
-function expectSameAcrossRecordedSave(context: RecordingContext, source: string, expected: string): void {
+const REFUSED_VALUE = "Initial value must be a number, string, boolean, or reference";
+
+function expectSameAcrossRecordedSave(
+  context: RecordingContext,
+  source: string,
+  expected: string,
+  refusals: readonly string[] = [],
+): void {
   const run = straightRecorded(context, source);
-  expect(run.errors).toEqual([]);
+  expect(run.errors).toEqual(refusals);
   expect(run.output).toBe(expected);
   const resumed = restoredRecorded(context, source);
-  expect(resumed.errors).toEqual([]);
+  expect(resumed.errors).toEqual(refusals.map((message) => `[compile] ${message}`));
   expect(resumed.output).toBe(expected);
 }
 
@@ -396,7 +403,7 @@ scene start
   fin
 end
 `;
-    expectSameAcrossRecordedSave(context, source, "First 1.\nSecond 2 2.\n");
+    expectSameAcrossRecordedSave(context, source, "First 1.\nSecond 2 2.\n", [REFUSED_VALUE]);
   });
 
   test("a save written without upvalue cells still loads", () => {

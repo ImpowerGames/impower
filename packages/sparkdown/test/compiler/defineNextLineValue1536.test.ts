@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { errors, expectIncrementalEqualsCold } from "./defineReadings";
+import { errors, expectIncrementalEqualsCold, withoutValueRefusals } from "./defineReadings";
 import { officialErrorList } from "./officialSyntax";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 
@@ -53,7 +53,7 @@ describe("a define property's value on the line after its `=` (I-1536)", () => {
   for (const body of [...MALFORMED, ...VALID]) {
     const text = `define X {\n${body}}\n${STORY}`;
     test(`${JSON.stringify(body)}: the official parser's errors for the body`, () => {
-      expect(errors(text), stripAnsi(dumpTree(text))).toEqual(official(body));
+      expect(withoutValueRefusals(errors(text)), stripAnsi(dumpTree(text))).toEqual(official(body));
     });
     test(`${JSON.stringify(body)}: the define keeps its end`, () => {
       expect(nodeNames(text), stripAnsi(dumpTree(text))).toContain("LuauDefine_end");
