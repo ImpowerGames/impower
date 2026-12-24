@@ -5,6 +5,7 @@ import { amendKeywordNode } from "../../syntax/amendSyntax";
 import { skippedHeaderToken } from "../../syntax/braceBlocks";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { defineHeader, defineParentNode, defineWrittenKindNode, isConfigDefineKind, OWN_KEYWORD_KINDS, ownKeywordNode } from "../../syntax/defineSyntax";
+import { headerParentNode } from "../../syntax/parentClause";
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { BUILTIN_ENTRY } from "../inputTables";
 import { KIND_REACHED, TYPES_OF_NAME } from "../tables/defineKinds";
@@ -27,7 +28,7 @@ const isBuiltinParent = (read: ProjectReadView, keyword: string, parent: string)
   read.get(BUILTIN_ENTRY, [keyword, parent]);
 
 function keywordParentProblems(node: NodeView, keyword: string, read: ProjectReadView): Outcome[] {
-  const parentNode = getDescendent("LuauDefineParentName", node);
+  const parentNode = headerParentNode(node);
   const parent = parentNode?.text().trim();
   if (!parentNode || !parent || skippedHeaderToken(node) || isBuiltinParent(read, keyword, parent)) return [];
   const self = parent === getDescendent("LuauDefineName", node)?.text().trim();

@@ -1,7 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import type { LinkedNode, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { skippedHeaderToken } from "./braceBlocks";
-import { firstUnexpectedHeaderToken, ownKeywordNode } from "./defineSyntax";
+import { defineHeader, firstUnexpectedHeaderToken, ownKeywordNode } from "./defineSyntax";
 import { isSyntaxTrivia } from "./luauTreeHelpers";
 import type { SparkdownNodeName } from "../types/documentTypes";
 
@@ -16,6 +16,16 @@ export const BRACE_HEADERS: Readonly<Partial<Record<SparkdownNodeName, string>>>
   LuauComponent: `NAME[(PARAMETERS)] ${PARENT_CLAUSE}{`,
 };
 
+const KEYWORD_HEADERS: SparkdownNodeName[] = ["LuauLayoutNameAndInheritance", "LuauComponentNameAndInheritance"];
+
+const headerWithParent = (declaration: LinkedNode): LinkedNode | null =>
+  ownKeywordNode(declaration) ? (getDescendent(KEYWORD_HEADERS, declaration) ?? null) : defineHeader(declaration);
+
+export const headerParentNode = ((declaration: LinkedNode): LinkedNode | null => {
+  const header = headerWithParent(declaration);
+  return (header && getDescendent("LuauDefineParentName", header)) ?? null;
+}) as <N extends SyntaxNodeLike>(declaration: N) => NodeOf<N> | null;
+
 function firstTokenFrom(node: SyntaxNodeLike, from: number): SyntaxNodeLike | null {
   if (node.to <= from || node.to === node.from || isSyntaxTrivia(node)) return null;
   if (!node.firstChild) return node;
@@ -27,9 +37,10 @@ function firstTokenFrom(node: SyntaxNodeLike, from: number): SyntaxNodeLike | nu
 }
 
 function unnamedParentWord(declaration: SyntaxNodeLike, lineTo: number, read: Read): SyntaxNodeLike | null {
-  const clause = getDescendent("LuauInheritanceOperation", declaration as LinkedNode);
+  const header = headerWithParent(declaration as LinkedNode);
+  const clause = header && getDescendent("LuauInheritanceOperation", header);
   if (clause) {
-    return getDescendent("LuauDefineParentName", clause) ? null : (getDescendent("LuauAsKeyword", clause) ?? null);
+    return headerParentNode(declaration) ? null : (getDescendent("LuauAsKeyword", clause) ?? null);
   }
   const unread = ownKeywordNode(declaration)
     ? skippedHeaderToken(declaration, lineTo)
@@ -42,6 +53,7 @@ export function parentWordWithoutName(
   lineTo: number,
   read: Read,
 ): SyntaxNodeLike | null {
+  if (!BRACE_HEADERS[declaration.name as SparkdownNodeName]?.includes(PARENT_CLAUSE)) return null;
   const word = unnamedParentWord(declaration, lineTo, read);
   if (!word) return null;
   const next = firstTokenFrom(declaration, word.to);

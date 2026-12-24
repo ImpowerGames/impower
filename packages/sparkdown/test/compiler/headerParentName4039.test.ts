@@ -66,6 +66,22 @@ describe("a header with no parent name after `as` (I-4039, I-3107)", () => {
     expect(reports("replace layout main as {\n}")).toEqual([`2 0:20-0:22 ${missing("layout", "replace ")}`]);
   });
 
+  test("a screen, which has no parent, keeps its message", () => {
+    expect(reports("screen menu as {\n}")).toEqual([
+      expect.stringMatching(/^1 0:0-0:11 This screen header cannot be read past `screen menu`\. A screen header is `screen NAME \{`/),
+    ]);
+    expect(reports("replace screen textbox as {\n}")).toEqual([
+      "2 0:0-0:22 This `replace` header cannot be read past `replace screen textbox`. Write `replace screen textbox { … }`, with its body inside the braces.",
+    ]);
+  });
+
+  test("a declaration in the body gives its own `as` to no header around it", () => {
+    const about = (source: string) => reports(source).filter((report) => report.includes("parent name after") || report.includes("is named"));
+    expect(about("layout hud {\n  define character.bell as\n}")).toEqual([]);
+    expect(about("layout hud {\n  layout inner as d {\n  }\n}")).toEqual([]);
+    expect(about("define tool {\n  function use()\n    layout hud as\n  end\n}")).toEqual([`1 2:15-2:17 ${missing("layout")}`]);
+  });
+
   test("a name that cannot be a parent keeps its message", () => {
     expect(reports("define character.bell as 2 {\n}")).toEqual([`1 0:25-0:26 \`2\` cannot be an \`as\` parent. ${NAME_RULE}`]);
     expect(reports("layout hud as 2 {\n}")).toEqual([expect.stringMatching(/^1 0:0-0:10 This layout header cannot be read past `layout hud`\./)]);
