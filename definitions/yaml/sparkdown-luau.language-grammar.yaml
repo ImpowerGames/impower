@@ -1133,6 +1133,19 @@ repository:
         patterns:
           - { include: "#ExtraWhitespace" }
 
+  LuauDivertMissingTarget:
+    match: ({{WS}}*)([-][>])({{WS}}*)
+    captures:
+      1:
+        patterns:
+          - { include: "#ExtraWhitespace" }
+      2:
+        patterns:
+          - { include: "#LuauEmptyDivertMark" }
+      3:
+        patterns:
+          - { include: "#OptionalWhitespace" }
+
   LuauExpression:
     patterns:
       - { include: "#LuauComment" }
@@ -1140,6 +1153,7 @@ repository:
       - { include: "#LuauTernaryExpression" }
       - { include: "#LuauAlternatorBlocks" }
       - { include: "#LuauDivertTargetLiteral" }
+      - { include: "#LuauDivertMissingTarget" }
       - { include: "#LuauDeclarationWordAsName" }
       - { include: "#LuauExpressionDeclarations" }
       - { include: "#LuauAssignmentOperation" }
@@ -2561,7 +2575,8 @@ repository:
           - { include: "#Whitespace" }
 
   LuauSparkleBlockAssign:
-    begin: ({{WS}}*)({{SPARKLE_ELEMENT_NAME}}|{{STRUCT_BLOCK_QUOTED}}|\[[^\]\n]*\])({{WS}}*)([=]|[:]{{WS}}+)
+    # lookaround: `LuauSparkleBlockIf`, `LuauSparkleBlockElseif` and `LuauSparkleBlockMatch` own a condition whose left operand is missing (`if == 5`); `if = 5` stays an entry.
+    begin: ({{WS}}*)(?!{{SPARKLE_CONDITION_KEYWORDS}}{{SPARKLE_KEYWORD_END}}{{WS}}*[=][=])({{SPARKLE_ELEMENT_NAME}}|{{STRUCT_BLOCK_QUOTED}}|\[[^\]\n]*\])({{WS}}*)([=]|[:]{{WS}}+)
     beginCaptures:
       1:
         emit: true
@@ -3268,6 +3283,7 @@ repository:
       - { include: "#LuauTernaryExpression" }
       - { include: "#LuauAlternatorBlocks" }
       - { include: "#LuauDivertTargetLiteral" }
+      - { include: "#LuauDivertMissingTarget" }
       - { include: "#LuauDeclarationWordAsName" }
       - { include: "#LuauFunctionDefinition" }
       - { include: "#LuauAssignmentOperation" }
@@ -4376,6 +4392,7 @@ repository:
       - { include: "#LuauSparkdownExplicitTernaryExpression" }
       - { include: "#LuauSparkdownExplicitAlternatorBlocks" }
       - { include: "#LuauSparkdownExplicitDivertTargetLiteral" }
+      - { include: "#LuauDivertMissingTarget" }
       - { include: "#LuauSparkdownExplicitExpressionDeclarations" }
       - { include: "#LuauSparkdownExplicitAssignmentOperation" }
       - { include: "#LuauRegexLiteral" }
@@ -4987,6 +5004,7 @@ repository:
       - { include: "#LuauSparkdownExplicitTernaryExpression" }
       - { include: "#LuauSparkdownExplicitAlternatorBlocks" }
       - { include: "#LuauSparkdownExplicitDivertTargetLiteral" }
+      - { include: "#LuauDivertMissingTarget" }
       - { include: "#LuauFunctionDefinition" }
       - { include: "#LuauSparkdownExplicitAssignmentOperation" }
       - { include: "#LuauRegexLiteral" }

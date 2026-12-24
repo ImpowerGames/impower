@@ -635,6 +635,7 @@
     "SPARKLE_CONTINUATION_START": "(?:{{WS}}*[.#@\"'])",
     "SPARKLE_BLOCK_BAIL": "(?:{{BEAT}}|^{{WS}}*(?:end|else|elseif|case)(?!{{IDENTIFIER_GOES_ON}}))",
     "SPARKLE_KEYWORD_END": "(?!{{IDENTIFIER_GOES_ON}})",
+    "SPARKLE_CONDITION_KEYWORDS": "(?:if|elseif|match)",
     "AFTER_LUAU_VALUE": "(?:(?<=(?:[\\w)}\\]\"'`]|\\.\\.\\.|@/{{LUAU_REGEX_BODY}}/){{WS}}*)(?<!{{KEYWORD_START_BEHIND}}(?:and|or|not|local|store|const){{WS}}*))",
     "AFTER_LUAU_UNCALLABLE_VALUE": "(?<=(?:[}\"'`]|\\]=*\\]|\\.\\.\\.|@/{{LUAU_REGEX_BODY}}/[dgimsuvy]*|(?:^|[^\\w.])\\.?\\d[\\w.]*|{{KEYWORD_START_BEHIND}}(?:true|false|nil|end)){{WS}}*)",
     "KEYWORD_START_BEHIND": "(?:^|[^\\w.@]|(?:^|[^\\w])@)",
@@ -8344,22 +8345,32 @@
     "TextCommandArgument": {
       "tag": "meta",
       "name": "meta.argument.sd",
-      "begin": "(?=.+$)",
-      "patterns": [
-        {
-          "include": "#Annotation"
-        },
-        {
-          "include": "#LuauExpression"
-        }
-      ],
-      "end": "(?=$)|([,])",
-      "endCaptures": {
+      "match": "(.+)",
+      "captures": {
         "1": {
-          "tag": "separator",
-          "name": "meta.template.expression.comma.sd"
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            },
+            {
+              "include": "#TextCommandArgumentNumber"
+            },
+            {
+              "include": "#TextCommandArgumentText"
+            }
+          ]
         }
       }
+    },
+    "TextCommandArgumentNumber": {
+      "tag": "number",
+      "name": "constant.numeric.decimal.sd",
+      "match": "([-+]?(?:\\d+(?:[.]\\d*)?|[.]\\d+))(?=$|(?:[^\\S\\n\\r]))"
+    },
+    "TextCommandArgumentText": {
+      "tag": "string",
+      "name": "string.unquoted.argument.sd",
+      "match": "([^\\s]+)"
     },
     "InlineTextAndLogic": {
       "patterns": [
@@ -13414,6 +13425,32 @@
         }
       }
     },
+    "LuauDivertMissingTarget": {
+      "match": "((?:[^\\S\\n\\r])*)([-][>])((?:[^\\S\\n\\r])*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#LuauEmptyDivertMark"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        }
+      }
+    },
     "LuauExpression": {
       "patterns": [
         {
@@ -13430,6 +13467,9 @@
         },
         {
           "include": "#LuauDivertTargetLiteral"
+        },
+        {
+          "include": "#LuauDivertMissingTarget"
         },
         {
           "include": "#LuauDeclarationWordAsName"
@@ -16544,7 +16584,7 @@
       }
     },
     "LuauSparkleBlockAssign": {
-      "begin": "((?:[^\\S\\n\\r])*)((?:(?:[_\\p{L}][0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*))|(?:\"(?:\\\\.|[^\"\\\\\\n])*(?:\"|$))|\\[[^\\]\\n]*\\])((?:[^\\S\\n\\r])*)([=]|[:](?:[^\\S\\n\\r])+)",
+      "begin": "((?:[^\\S\\n\\r])*)(?!(?:if|elseif|match)(?!(?:[0-9_\\p{L}-]|[@][0-9_\\p{L}]))(?:[^\\S\\n\\r])*[=][=])((?:(?:[_\\p{L}][0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*))|(?:\"(?:\\\\.|[^\"\\\\\\n])*(?:\"|$))|\\[[^\\]\\n]*\\])((?:[^\\S\\n\\r])*)([=]|[:](?:[^\\S\\n\\r])+)",
       "beginCaptures": {
         "1": {
           "emit": true,
@@ -17864,6 +17904,9 @@
         },
         {
           "include": "#LuauDivertTargetLiteral"
+        },
+        {
+          "include": "#LuauDivertMissingTarget"
         },
         {
           "include": "#LuauDeclarationWordAsName"
@@ -20107,6 +20150,9 @@
           "include": "#LuauSparkdownExplicitDivertTargetLiteral"
         },
         {
+          "include": "#LuauDivertMissingTarget"
+        },
+        {
           "include": "#LuauSparkdownExplicitExpressionDeclarations"
         },
         {
@@ -21150,6 +21196,9 @@
         },
         {
           "include": "#LuauSparkdownExplicitDivertTargetLiteral"
+        },
+        {
+          "include": "#LuauDivertMissingTarget"
         },
         {
           "include": "#LuauFunctionDefinition"

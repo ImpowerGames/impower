@@ -110,7 +110,7 @@ import { getParentSectionPath } from "../syntax/getParentSectionPath";
 import { addPropPlace, getPropValueCompletions, innermostElement } from "./addPropHelp";
 import { getFromValueCompletions, layoutWords } from "./fromPropHelp";
 import { getLayoutPropCompletions } from "./clearPropHelp";
-import { getSparkleEventCompletions, sparkleAttributeTypingAt } from "./sparkleAttributeHelp";
+import { getSparkleEventCompletions, sparkleAttributeTypingAt, sparkleHandlerTypingAt } from "./sparkleAttributeHelp";
 import { getSynthFieldCompletions, insideDefineTable } from "./synthFieldHelp";
 import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
 import {
@@ -647,6 +647,8 @@ const storyBlockKeywords = (stack: GrammarSyntaxNode<SparkdownNodeName>[], offse
   }
   return keywords;
 };
+
+const DIVERT_MARKS: (string | undefined)[] = ["DivertMark", "LuauEmptyDivertMark"];
 
 const isWhitespaceNode = (name?: SparkdownNodeName) =>
   name === "RequiredWhitespace" ||
@@ -1996,6 +1998,28 @@ const addAssetMembers = (
   addFieldMembers(completions, members);
 };
 
+const VALUE_RULES: SparkdownNodeName[] = ["LuauAccessPath", "LuauDivertTargetLiteral", "LuauDivertMissingTarget", "LuauEmptyDivert"];
+
+const HANDLER_TYPES: DeclarationType[] = ["function", "scene"];
+
+const addHandlerCompletions = (
+  completions: Map<string, CompletionItem>,
+  scopes: DeclarationScopes,
+  range: Range,
+) => {
+  for (const type of HANDLER_TYPES) {
+    for (const name of scopes[""]?.[type] ?? []) {
+      if (!name || completions.has(name)) continue;
+      completions.set(name, {
+        label: name,
+        textEdit: { newText: name, range },
+        labelDetails: { description: type },
+        kind: type === "function" ? CompletionItemKind.Function : CompletionItemKind.Class,
+      });
+    }
+  }
+};
+
 const isWithinSection = (scopePath: string, path: string) =>
   !path || scopePath === path || scopePath.startsWith(path + ".");
 
@@ -2715,6 +2739,19 @@ const completionsAt = (
     for (const attribute of attributes) {
       completions.set(attribute.label, attribute);
     }
+    return buildCompletions();
+  }
+
+  const handlerTyping = sparkleHandlerTypingAt(tree, propLineBefore, propLineAfter, documentCursorOffset);
+  if (handlerTyping) {
+    addHandlerCompletions(
+      completions,
+      getDeclarationScopes(scripts, cursor),
+      document.range(handlerTyping.from, handlerTyping.to),
+    );
+    return buildCompletions();
+  }
+  if (leftStack.some((node) => node.name === "TextCommandArgument")) {
     return buildCompletions();
   }
 
@@ -3785,7 +3822,8 @@ const completionsAt = (
     return buildCompletions();
   }
 
-  const accessPathNode = leftStack.find((n) => isExplicitRuleName(n.type.name, "LuauAccessPath"));
+  const valueNode = leftStack.find((n) => VALUE_RULES.some((rule) => isExplicitRuleName(n.type.name, rule)));
+  const accessPathNode = isExplicitRuleName(valueNode?.type.name, "LuauAccessPath") ? valueNode : undefined;
   const inDefineAssetReference =
     DEFINE_VALUE_ASSET_TYPES.has(getNodeText(accessPathNode).split(".")[0] ?? "") && !!getDefineContext(leftStack, read);
   if (members) {
@@ -3819,7 +3857,7 @@ const completionsAt = (
   }
 
   if (
-    leftStack[0]?.name === "DivertMark" &&
+    DIVERT_MARKS.includes(leftStack[0]?.name) &&
     !getNodeText(
       getDescendentInsideParent("Divert_content", "Divert", leftStack),
     )
@@ -3840,7 +3878,7 @@ const completionsAt = (
   }
   if (
     isWhitespaceNode(leftStack[0]?.name) &&
-    prevNode.name === "DivertMark" &&
+    DIVERT_MARKS.includes(prevNode.name) &&
     !getNodeText(
       getDescendentInsideParent("Divert_content", "Divert", leftStack),
     ).trim()
