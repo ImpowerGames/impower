@@ -171,13 +171,22 @@ describe("a field or a statement left without its value", () => {
     ["名 = 1", "名"],
     ["名 { size = 1 }", "名"],
     ["type = 1", "type"],
-  ])("ends a statement before the field on the next line: %s", (field, key) => {
+    ["text-color = 1"],
+    ["my-part { size = 1 }"],
+    ["[1] = 1"],
+  ])("ends a statement before the field on the next line: %s", (field, ...keys) => {
     const header = "define style.mine {";
     const hover = (lines: string[]) => contextOf(nested(header, lines).text, "style", "mine").hover;
-    const found = reportsOf(nested(header, ["a.b =", field]), 4).filter(({ from }) => from[0]! >= 0);
-    expect(found).toMatchObject([{ text: expect.stringMatching(/^Expected identifier when parsing expression, got /), from: [1, 0] }]);
+    const own = reportsOf(nested(header, [field]), 4).map(({ from, to, ...rest }) => ({
+      ...rest,
+      from: [from[0]! + 1, from[1]!],
+      to: [to[0]! + 1, to[1]!],
+    }));
+    const [missing, ...others] = reportsOf(nested(header, ["a.b =", field]), 4);
+    expect(missing).toMatchObject({ text: expect.stringMatching(/^Expected identifier when parsing expression, got /), from: [1, 0] });
+    expect(others).toEqual(own);
     expect(hover(["a.b =", field])).toEqual(hover([field]));
-    expect(hover([field])).toHaveProperty([key]);
+    expect(Object.keys(hover([field])).sort()).toEqual(["first", "last", ...keys].sort());
   });
 });
 
