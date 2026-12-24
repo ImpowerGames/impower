@@ -38,7 +38,6 @@ const holdsNumber = (value: string) => value.trim() !== "" && Number.isFinite(Nu
 const valueTypeIn = (entry: unknown, property: string): AssignedValueType | undefined => {
   const value: any = readProperty(property, entry);
   if (value === undefined) return undefined;
-  if (typeof value === "object" && value !== null && "$name" in value && !value.$type) return undefined;
   return {
     typeOf: typeof value,
     holdsNumber: typeof value === "string" && holdsNumber(value),

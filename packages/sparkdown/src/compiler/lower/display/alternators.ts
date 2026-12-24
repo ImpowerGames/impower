@@ -211,6 +211,8 @@ export type AlternatorKey =
 export interface AlternatorArm {
   key: AlternatorKey | null;
   body: ParsedObject[];
+  from: number;
+  to: number;
 }
 
 const KEY_NUMBERS: SparkdownNodeName[] = ["LuauNumericDecimal", "LuauNumericHex", "LuauNumericBinary"];
@@ -318,6 +320,7 @@ export function lowerArms(
   content: SyntaxNode | null,
   ctx: LowerContext,
   valued: ValuedArms | false = false,
+  needsNames = false,
 ): AlternatorArm[] {
   const arms: AlternatorArm[] = [];
   if (!content) return arms;
@@ -332,12 +335,12 @@ export function lowerArms(
   let current: AlternatorArm | null = null;
   let armNodes: SyntaxNode[] = [];
   const reportArm = () => {
-    if (valued && current) current.body = valueArmBody(armNodes, ctx, valued);
+    if (valued && current) current.body = valueArmBody(armNodes, ctx, valued, needsNames && current.key === null);
     else reportArmReading(armNodes, ctx, false);
     armNodes = [];
   };
   const startArm = (separator: SyntaxNode): AlternatorArm => {
-    const arm = { key: readArmKey(separator, ctx), body: [] };
+    const arm = { key: readArmKey(separator, ctx), body: [], from: separator.from, to: separator.to };
     arms.push(arm);
     return arm;
   };
@@ -349,6 +352,7 @@ export function lowerArms(
       reportArm();
       current = startArm(part[0]!);
     } else if (current) {
+      if (!isTrivia(part[0]!)) current.to = part[part.length - 1]!.to;
       lowerArmElement(part, current, armNodes, valued, ctx);
     }
   }
@@ -482,10 +486,11 @@ function valueArmBody(
   nodes: readonly SyntaxNode[],
   ctx: LowerContext,
   mode: ValuedArms,
+  unnamed: boolean,
 ): ParsedObject[] {
   const body: ParsedObject[] = [];
   const parts = armParts(nodes, true);
-  if (!mode.discarded) reportArmWithoutValue(parts[parts.length - 1], ctx);
+  if (!mode.discarded && !unnamed) reportArmWithoutValue(parts[parts.length - 1], ctx);
   if (!mode.exits) {
     for (const part of parts) {
       if (part.statement) reportArmExits(readLuauBlock(part.nodes, documentText(ctx), false, {}, ctx.luauCache).root, ctx);

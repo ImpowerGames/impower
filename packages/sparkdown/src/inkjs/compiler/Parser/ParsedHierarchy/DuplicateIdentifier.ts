@@ -9,6 +9,9 @@ export type NamedDeclaration = Pick<
 const positionOf = (declaration: NamedDeclaration) =>
   declaration.identifier?.debugMetadata ?? declaration.debugMetadata;
 
+export const duplicateIdentifierMessage = (name: string, kind: string, place: unknown): string =>
+  `Duplicate identifier \`${name}\`. A ${kind} named \`${name}\` already exists on ${place}`;
+
 const isWrittenBefore = (a: NamedDeclaration, b: NamedDeclaration): boolean => {
   const from = positionOf(a);
   const to = positionOf(b);
@@ -42,11 +45,10 @@ export function reportDuplicateIdentifier<
   const [earlier, later]: [A | B, A | B] = swapped
     ? [second, first]
     : [first, second];
-  const existing = earlier.isPreludeDeclaration
-    ? `A builtin ${earlier.authoredKind} named \`${name}\` already exists`
-    : `A ${earlier.authoredKind} named \`${name}\` already exists on ${positionOf(earlier)}`;
   raiser.Error(
-    `Duplicate identifier \`${name}\`. ${existing}`,
+    earlier.isPreludeDeclaration
+      ? `Duplicate identifier \`${name}\`. A builtin ${earlier.authoredKind} named \`${name}\` already exists`
+      : duplicateIdentifierMessage(name, earlier.authoredKind, positionOf(earlier)),
     later.identifier?.debugMetadata ? later.identifier : later.debugMetadata,
     false,
     raiser,

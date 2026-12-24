@@ -52,8 +52,8 @@ define character.ann {
 
 define layeredimage.duo {
   assets = {
-    ["base"] = frame,
-    ["face"] = mia,
+    ["base"] = image.frame,
+    ["face"] = image.mia,
   }
 }
 

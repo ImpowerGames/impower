@@ -27,6 +27,8 @@ describe("LuauVariableDefinitionValue", () => {
 const SEPARATOR_STOP = "|(?=(?:[^\\S\\n\\r])*[|])";
 const CLOSERS = "[,;)\\]}])";
 const NARRATIVE_CLOSERS = "[,;)\\]}&])";
+const ASSIGNMENT_CLOSERS = CLOSERS.replace("}", "}|");
+const NARRATIVE_ASSIGNMENT_CLOSERS = NARRATIVE_CLOSERS.replace("&", "&|");
 
 const bounded = (p: { include: string }) => {
   const twin = `LuauSparkdownExplicit${p.include.slice("#Luau".length)}`;
@@ -88,14 +90,14 @@ describe("the narrative assignment rules", () => {
     const lineEnds = "(?=$|^|";
     const at = narrative.end!.indexOf(lineEnds);
     expect(at).toBeGreaterThan(0);
-    const closers = narrative.end!.indexOf(NARRATIVE_CLOSERS, at);
+    const closers = narrative.end!.indexOf(NARRATIVE_ASSIGNMENT_CLOSERS, at);
     expect(closers).toBeGreaterThan(at);
     const sameLineEnds = narrative.end!.slice(at + lineEnds.length, closers);
-    const luauGroup = `${narrative.end!.slice(0, at)}(?=${sameLineEnds}${CLOSERS}`;
+    const luauGroup = `${narrative.end!.slice(0, at)}(?=${sameLineEnds}${ASSIGNMENT_CLOSERS}`;
     expect(luau.end!.slice(0, luauGroup.length)).toBe(luauGroup);
     const laterLineToken = `|(?<=^(?:[^\\S\\n\\r])*)(?!${/\(\?=(.*)\)$/.exec(luau.begin!)![1]})`;
     expect(luau.end!.slice(luauGroup.length)).toContain(laterLineToken);
     expect(narrative.end!).not.toContain(laterLineToken);
-    expect(luau.end!.endsWith(narrative.end!.slice(closers + NARRATIVE_CLOSERS.length))).toBe(true);
+    expect(luau.end!.endsWith(narrative.end!.slice(closers + NARRATIVE_ASSIGNMENT_CLOSERS.length))).toBe(true);
   });
 });

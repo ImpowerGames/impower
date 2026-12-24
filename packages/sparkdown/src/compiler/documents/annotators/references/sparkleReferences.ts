@@ -55,7 +55,7 @@ function pushPropAssetPath(annotations: RefRange[], attribute: SyntaxNode, read:
     SparkdownAnnotation.mark<Reference>({
       symbolIds: [`${type}.${name}`],
       kind: "read",
-      asset: { types: [type], name, typed: true },
+      asset: { types: [type], name },
     }).range(nameFrom, nameFrom + name.length),
   );
 }

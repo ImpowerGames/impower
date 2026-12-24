@@ -21,7 +21,7 @@ function sites(t, n, ok)
   while ok and mia@for do
     ok = false
   end
-  local pick = match n | one = mia@end | other = 2 end
+  local pick = match n | one => mia@end | other => 2 end
   for i = 1, 2 do mia@end = i end
   repeat
     n = n + 1

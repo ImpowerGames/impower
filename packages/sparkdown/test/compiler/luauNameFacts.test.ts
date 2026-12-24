@@ -58,8 +58,8 @@ describe("shared AST name facts", () => {
   });
 
   test.each([
-    ["match", "function inspect() local match = print; return match(1) | a = 1 end end\n"],
-    ["match", "function inspect() local match = print; return match(\"a\") | a = 1 end end\n"],
+    ["match", "function inspect() local match = print; return match(1) | a => 1 end end\n"],
+    ["match", "function inspect() local match = print; return match(\"a\") | a => 1 end end\n"],
   ])("retains unrepresented %s keyword occurrences as uncertainty without inventing AST uses", (name, source) => {
     const value = script(source);
     const facts = names(value);
@@ -87,8 +87,8 @@ describe("shared AST name facts", () => {
   });
 
   test("cached uncertainty recombines changed and removed scripts without creating definite global uses", () => {
-    const first = script("function inspect() local match = print; return match(1) | a = 1 end end\n");
-    const second = script("function other() local match = print; return match(\"a\") | a = 1 end end\n");
+    const first = script("function inspect() local match = print; return match(1) | a => 1 end end\n");
+    const second = script("function other() local match = print; return match(\"a\") | a => 1 end end\n");
     const cached = names(first);
     expect(lint.collectLuauLints(first.tree, (from, to) => first.text.slice(from, to)).names.uncertainNames === cached.uncertainNames).toBe(true);
     const index = (lint as any).indexProgramNames;
