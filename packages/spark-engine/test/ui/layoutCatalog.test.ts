@@ -47,13 +47,13 @@ describe("LayoutCatalog", () => {
   test("an edited program replaces every answer drawn from the first", () => {
     const { catalog, edit } = catalogOf(BOX(" #clear"));
     const before = catalog.rootOf("layout:room");
-    expect(catalog.indexedPlace("caption#1", [{ name: "room" }])).toBe(`${before}/0/1/1`);
+    expect(catalog.indexedPlace("caption#1", [{ path: ["room"] }])).toBe(`${before}/0/1/1`);
     edit(BOX());
     const after = catalog.rootOf("layout:room");
     expect(after).not.toBe(before);
     expect(catalog.markedPaths("title").filter((path) => path.startsWith(after!))).toEqual([]);
-    expect(catalog.indexedPlace("caption#1", [{ name: "room" }])).toBe(`${after}/0/1/1`);
-    expect(catalog.indexedPlace("caption#2", [{ name: "room" }])).toBeNull();
+    expect(catalog.indexedPlace("caption#1", [{ path: ["room"] }])).toBe(`${after}/0/1/1`);
+    expect(catalog.indexedPlace("caption#2", [{ path: ["room"] }])).toBeNull();
   });
 
   test("a layout whose element shares its name gets a root name of its own", () => {

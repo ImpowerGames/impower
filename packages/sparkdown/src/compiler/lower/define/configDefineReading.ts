@@ -209,6 +209,9 @@ function scalarAt(
   };
 }
 
+// value-level: the text between the last read entry and the cursor
+const BLOCK_COMMENT = /--\[(=*)\[[^]*?\]\1\]/g;
+
 // value-level: the text between a read key and the cursor
 const EMPTY_VALUE_LINE = /^[ \t]*=[ \t]*\r?\n/;
 
@@ -325,7 +328,8 @@ export function configDefineCursor<Reading extends DefineFields>(
     for (const field of container.fields) {
       if (field.line.to < offset && field.line.to > entryFrom) entryFrom = field.line.to;
     }
-    const between = read(entryFrom, offset);
+    // value-level: the text between the last read entry and the cursor
+    const between = read(entryFrom, offset).replace(BLOCK_COMMENT, (comment) => " ".repeat(comment.length));
     // value-level: the text between the last read entry and the cursor
     const lineStart = between.lastIndexOf("\n") + 1;
     const rest = between.slice(lineStart);
