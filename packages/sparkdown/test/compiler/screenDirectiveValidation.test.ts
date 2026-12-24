@@ -84,42 +84,39 @@ layout settings in menu {
 }
 `;
 
-describe("screen navigation directive validation ([[navigate SCREEN to LAYOUT]])", () => {
+describe("directive validation of a layout opened inside its screen ([[open SCREEN to LAYOUT]])", () => {
   test("a defined screen + in-screen layouts produce no diagnostics", () => {
-    expect(diagnosticsFor(MENU + inStart("[[navigate menu to settings]]"))).toEqual([]);
+    expect(diagnosticsFor(MENU + inStart("[[open menu to settings]]"))).toEqual([]);
   });
 
-  test("clauses after the destination validate cleanly", () => {
+  test("clauses after the path validate cleanly", () => {
     expect(
-      diagnosticsFor(MENU + inStart("[[navigate menu to settings using fade over 1s]]")),
+      diagnosticsFor(MENU + inStart("[[open menu to settings using fade over 1s]]")),
     ).toEqual([]);
   });
 
   test("`to` followed by a layout name does NOT trigger the numeric-`to` error", () => {
-    const diags = diagnosticsFor(MENU + inStart("[[navigate menu to settings]]"));
+    const diags = diagnosticsFor(MENU + inStart("[[open menu to settings]]"));
     expect(diags.some((m) => m.includes("should be followed by a number"))).toBe(
       false,
     );
   });
 
-  test("navigating to an undefined layout warns about the layout", () => {
-    const diags = diagnosticsFor(MENU + inStart("[[navigate menu to ghost]]"));
+  test("opening an undefined layout inside a screen warns about the layout", () => {
+    const diags = diagnosticsFor(MENU + inStart("[[open menu to ghost]]"));
     expect(diags.some((m) => m.includes("Cannot find layout"))).toBe(true);
   });
 
-  test("an undefined screen warns about the screen", () => {
-    const diags = diagnosticsFor(MENU + inStart("[[navigate nogroup to settings]]"));
-    expect(diags.some((m) => m.includes("Cannot find screen"))).toBe(true);
+  test("an undefined name before `to` warns about that name", () => {
+    expect(diagnosticsFor(MENU + inStart("[[open nogroup to settings]]"))).toEqual([
+      expect.stringContaining("Cannot find layout named `nogroup`"),
+    ]);
   });
 
-  test("a LAYOUT name used as the screen warns it's not a screen", () => {
-    const diags = diagnosticsFor(MENU + inStart("[[navigate pause to settings]]"));
-    expect(diags.some((m) => m.includes("Cannot find screen"))).toBe(true);
-  });
-
-  test("a bare [[navigate SCREEN]] (no `to`) warns it's incomplete", () => {
-    const diags = diagnosticsFor(MENU + inStart("[[navigate menu]]"));
-    expect(diags.some((m) => m.includes("Incomplete"))).toBe(true);
+  test("a layout that shows no other layout, named before `to`, is reported", () => {
+    expect(diagnosticsFor(MENU + inStart("[[open pause to settings]]"))).toEqual([
+      "`pause` does not list `settings` in its slot",
+    ]);
   });
 });
 

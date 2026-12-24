@@ -94,11 +94,8 @@ export interface AudioInstruction extends IInstruction {
 export interface LayoutInstruction extends IInstruction {
   control: LayoutVerb;
   name: string;
+  to?: string[];
   carry?: (string | number | null)[];
-  /** For `navigate` (`[[navigate <screen> to <layout>]]`): the screen to route
-   *  within. Closing is scoped to open layouts in this screen; layouts in other
-   *  screens (and uncategorized layouts) are left untouched. */
-  screen?: string;
   with?: WithInstruction[];
   using?: string;
   auto?: true;

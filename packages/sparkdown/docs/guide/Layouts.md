@@ -60,7 +60,7 @@ layout note {
 }
 ```
 
-With these, `@note: Buy milk` opens `note`. A dialogue line after it closes `note` and opens `dialogue` inside the shared `frame`, and an action line after that closes `dialogue` and opens `action` in the same `frame`, which stays on screen because a layout of its screen is open throughout. A layout that is in a screen shares that screen's elements, as [6.3](#63-screens-groups-you-navigate-between) describes.
+With these, `@note: Buy milk` opens `note`. A dialogue line after it closes `note` and opens `dialogue` inside the shared `frame`, and an action line after that closes `dialogue` and opens `action` in the same `frame`, which stays on screen because a layout of its screen is open throughout. A layout that is in a screen shares that screen's elements, as [6.3](#63-screens-pages-that-take-turns) describes.
 
 A line's words go into a `text` directly inside the element that takes the line, whether that element is named after the kind or carries it as a class. A component counts as the elements it is made of, with whatever its caller gives it standing where its `slot` is. A `text` with another element between it and the element that takes the line receives nothing: `framed` below is made of a `box`, so in `dialogue { framed { text } }` the `box` stands between `dialogue` and `text`, and the line shows nowhere. To show the line inside a component or a container, put an element named after the kind directly around the `text` there:
 
@@ -529,9 +529,9 @@ The built-in `loading` and `ending` layouts are engine-managed: `load` opens and
 
 ---
 
-## 6.3 Screens: groups you navigate between
+## 6.3 Screens: pages that take turns
 
-A **screen** is a navigation group — a set of layouts where showing one replaces the others (like the pages of a menu). Define a screen with the `screen` keyword, and put layouts in it with `in <screen>`:
+A **screen** is a set of layouts that take turns, like the pages of a menu. Define a screen with the `screen` keyword, and put layouts in it with `in <screen>`:
 
 ```sparkdown
 function start() end
@@ -563,7 +563,7 @@ Layouts join the screen with `in <screen>`, and referencing a screen you never d
 
 ### The screen's own elements and `slot`
 
-A screen's body holds elements that its layouts share. They stay on screen while any of the screen's layouts is open: they appear when the first one opens, stay the same elements while `navigate` swaps one layout for another, and leave when none is open. A frame, a heading or a backdrop written here keeps its place across the swap instead of being rebuilt with every page. A text or picture part here follows [`#clear`](./Structure.md#clear-content-that-lasts-one-line) as a layout's does. A [stream](./Streams.md) or a cast belongs in a layout: one written in the screen's body shows nothing, and the editor warns "A stream belongs in a layout." or "A cast belongs in a layout."
+A screen's body holds elements that its layouts share. They stay on screen while any of the screen's layouts is open: they appear when the first one opens, stay the same elements while `[[open menu to settings]]` swaps one layout for another, and leave when none is open. A frame, a heading or a backdrop written here keeps its place across the swap instead of being rebuilt with every page. A text or picture part here follows [`#clear`](./Structure.md#clear-content-that-lasts-one-line) as a layout's does. A [stream](./Streams.md) or a cast belongs in a layout: one written in the screen's body shows nothing, and the editor warns "A stream belongs in a layout." or "A cast belongs in a layout."
 
 The open layout is placed where the body writes `slot`, the same word a component uses for its caller's content, so a shared frame can wrap the layout and fit it:
 
@@ -618,25 +618,27 @@ The box bends to its action shape while an action line shows and back when a dia
 
 The screen's root element is named after the screen, so `define style.menu { … }` styles it, unless the body holds an element of that name, in which case the root is named `screenmenu`. A layout's root follows the same rule with the prefix `layout`, and a layout or screen named after a kind of text such as `title` or `heading` always takes the prefixed root, `layouttitle` or `screenheading`, so `define style.title { … }` styles the title text and `define style.layouttitle { … }` styles the root. Checkpoints and saves restore a screen's elements with its open layout.
 
-Move to a layout within a screen with **`[[navigate <screen> to <layout>]]`** — this is full-screen routing: it replaces whatever that screen was showing.
+Show a layout in its screen's place with **`[[open <screen> to <layout>]]`**. `[[open menu to settings]]` shows `settings` inside `menu` and closes whatever `menu` was showing. A screen that is not showing yet appears with it.
 
 ```sparkdown
 scene menus
-  [[navigate menu to home]]
+  [[open menu to home]]
   -- player clicks Settings →
-  [[navigate menu to settings]]
+  [[open menu to settings]]
 ```
 
-**Overlay vs navigate:**
+**Beside or in place of:**
 
-- `open` / `close` — stack a layout on top / take it back off. Good for dialogs, HUD panels, popups.
-- `navigate … to …` — switch which layout a screen shows. Good for the pages of a menu.
+- `[[open settings]]` adds a layout to what is showing, and `[[close settings]]` takes it off again. Good for dialogs, HUD panels and popups.
+- `[[open menu to settings]]` switches which layout the screen shows. Good for the pages of a menu.
+
+`to` goes right after the screen's name, before `using` and the line's other clauses, and names a layout that is in that screen. The editor offers those layouts after `to`, and reports a layout that is not in the screen: "`menu` does not list `hud` in its slot". `close` and `clear` take no `to`.
 
 ---
 
 ## 6.4 Transitions
 
-A layout arrives and leaves by its own motion: the `@initial`, `@show` and `@hide` blocks of its styles, or the built-in `show` and `hide` when it has none. `open`, `close` and `navigate` take the same optional clauses to change or add to that motion:
+A layout arrives and leaves by its own motion: the `@initial`, `@show` and `@hide` blocks of its styles, or the built-in `show` and `hide` when it has none. `open`, with or without a `to`, and `close` take the same optional clauses to change or add to that motion:
 
 | Clause                | Meaning                                                              |
 | :-------------------- | :------------------------------------------------------------------- |
@@ -651,13 +653,13 @@ A layout arrives and leaves by its own motion: the `@initial`, `@show` and `@hid
 scene start
   [[open inventory using fade over 0.3s]]
   [[close inventory using fade over 0.2s wait]]
-  [[navigate menu to settings using fade over 0.25s ease ease_out]]
+  [[open menu to settings using fade over 0.25s ease ease_out]]
 end
 ```
 
-`using` takes the place of the layout's own motion for that one change: a layout that opens plays the transition's `on_show` animation and one that closes its `on_hide` animation, and the `@initial`, `@show` and `@hide` blocks are not used. The `over`, `after` and `ease` written before the first `with`, or after `using`, time it: `over` stretches the whole transition to that length: its longest part takes that length and the others keep their share of it, so `using screenfade over 2s` pulses the screen for 2 seconds and plays each half for 1 second. On `navigate`, the layouts that close play their half first and the layout that opens plays its half after them, each half lasting as long as the stretched transition makes it: `using fade over 2s` plays a 2-second fade out and then a 2-second fade in, and `using screenfade over 2s` a 1-second half and then another. With none of them, the transition plays its declared timing. A line takes one `using`, written anywhere on it; a second is reported.
+`using` takes the place of the layout's own motion for that one change: a layout that opens plays the transition's `on_show` animation and one that closes its `on_hide` animation, and the `@initial`, `@show` and `@hide` blocks are not used. The `over`, `after` and `ease` written before the first `with`, or after `using`, time it: `over` stretches the whole transition to that length: its longest part takes that length and the others keep their share of it, so `using screenfade over 2s` pulses the screen for 2 seconds and plays each half for 1 second. On `[[open menu to settings]]`, the layouts that close play their half first and the layout that opens plays its half after them, each half lasting as long as the stretched transition makes it: `using fade over 2s` plays a 2-second fade out and then a 2-second fade in, and `using screenfade over 2s` a 1-second half and then another. With none of them, the transition plays its declared timing. A line takes one `using`, written anywhere on it; a second is reported.
 
-A transition's other parts, such as the `screen` pulse of `screenfade`, play on the layer each part names, but only on a layer outside every screen and outside the layouts the line opens or closes: a layer inside a screen, whether written in its body (`screen menu { … }`) or in a layout shown in it (`layout pause in menu`), never gets a part, and neither does a layer inside a layout the line opens or closes. Layers in `main`, such as its `screen` layer, do. They start with the line's first half (on `navigate`, with the layout that leaves) and run beside both halves, so `[[navigate menu to settings using screenfade]]` pulses `main`'s `screen` layer while the pages change.
+A transition's other parts, such as the `screen` pulse of `screenfade`, play on the layer each part names, but only on a layer outside every screen and outside the layouts the line opens or closes: a layer inside a screen, whether written in its body (`screen menu { … }`) or in a layout shown in it (`layout pause in menu`), never gets a part, and neither does a layer inside a layout the line opens or closes. Layers in `main`, such as its `screen` layer, do. They start with the line's first half (when the line has a `to`, with the layout that leaves) and run beside both halves, so `[[open menu to settings using screenfade]]` pulses `main`'s `screen` layer while the pages change.
 
 Each `with` names an animation that starts with the line and plays beside the layout's own arrival or departure, whether that comes from its styles, from the built-in `show` and `hide`, or from `using`. A line can name several, and they all play at once. Each `with` takes the `over`, `after` and `ease` written after it; what it leaves out comes from the animation's own declaration.
 
@@ -672,17 +674,17 @@ scene start
 end
 ```
 
-The first line shakes the inventory while it arrives by its `@show` block, or by the built-in `show` when its styles have none. Once it has closed, the next `open` fades it in over 0.3 seconds while it shakes for half a second. An `open` of a layout that is already open changes nothing and plays nothing. On `navigate`, the layout that opens and every layout that closes each get their half of the transition and play every `with`.
+The first line shakes the inventory while it arrives by its `@show` block, or by the built-in `show` when its styles have none. Once it has closed, the next `open` fades it in over 0.3 seconds while it shakes for half a second. An `open` of a layout that is already open changes nothing and plays nothing. On `[[open menu to settings]]`, the layout that opens and every layout that closes each get their half of the transition and play every `with`.
 
-`wait` holds the story until the motion the line plays has ended: the layouts that close and open, by their `@show` and `@hide` blocks or by the `using` transition, the transition's other parts, and every `with`, each with its `after`. What comes after it, text, pictures and sounds, starts once that motion has ended, as [Styling](./StyleProps.md#appearing-and-leaving) describes, so `wait` adds nothing after it. A picture written before the line's first word and before any `wait` or pause changes [as the line starts](./StyleProps.md#pictures-that-start-with-the-line): `[[show backdrop dusk]] [[open inventory wait]] You look inside.` changes the background at the click. A picture with a `wait` of its own holds the words beside that motion when it is on the same row as them, and holds the whole story when it has a row of its own. On `navigate`, the departing half plays and then the arriving half:
+`wait` holds the story until the motion the line plays has ended: the layouts that close and open, by their `@show` and `@hide` blocks or by the `using` transition, the transition's other parts, and every `with`, each with its `after`. What comes after it, text, pictures and sounds, starts once that motion has ended, as [Styling](./StyleProps.md#appearing-and-leaving) describes, so `wait` adds nothing after it. A picture written before the line's first word and before any `wait` or pause changes [as the line starts](./StyleProps.md#pictures-that-start-with-the-line): `[[show backdrop dusk]] [[open inventory wait]] You look inside.` changes the background at the click. A picture with a `wait` of its own holds the words beside that motion when it is on the same row as them, and holds the whole story when it has a row of its own. When the line has a `to`, the departing half plays and then the arriving half:
 
 ```sparkdown
 scene start
-  [[navigate menu to settings using fade over 2s wait]]
+  [[open menu to settings using fade over 2s wait]]
 end
 ```
 
-The page open in `menu` fades out over 2 seconds, then the `settings` page fades in over 2 seconds, so the line waits 4 seconds. A `navigate` into a screen with nothing open plays only its arriving half and waits 2 seconds. A screen line with nothing to play, such as an `open` of a layout that is already open, continues at once. A layout that closes is removed once its departure and its last `with` have ended.
+The page open in `menu` fades out over 2 seconds, then the `settings` page fades in over 2 seconds, so the line waits 4 seconds. The same line on a screen with nothing open plays only its arriving half and waits 2 seconds. A screen line with nothing to play, such as an `open` of a layout that is already open, continues at once. A layout that closes is removed once its departure and its last `with` have ended.
 
 ---
 

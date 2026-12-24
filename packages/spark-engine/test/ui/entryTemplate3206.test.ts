@@ -781,7 +781,7 @@ end
     });
   });
 
-  test("a line on the beat that navigates a screen to its stream's layout shows only in the stream", async () => {
+  test("a line on the beat that opens its stream's layout inside a screen shows only in the stream", async () => {
     const h = await begin(`${CHARACTERS}
 ${FEED}
 
@@ -797,7 +797,7 @@ layout phone in device {
 }
 
 scene start
-  [[navigate device to phone]] MIA: First line.
+  [[open device to phone]] MIA: First line.
 end
 `);
     await reach(h, "First line.");
@@ -850,7 +850,7 @@ layout phone in device {
 
   test.each([
     ["nothing else", "[[open phone]]"],
-    ["a navigate to another layout of its screen", "[[navigate device to home]] [[open phone]]"],
+    ["an open of another layout inside its screen", "[[open device to home]] [[open phone]]"],
     ["a close of its screen", "[[close device]] [[open phone]]"],
     ["a close of itself", "[[close phone]] [[open phone]]"],
   ])("a layout opened after %s on the same beat is built once and takes the line", async (_, commands) => {
