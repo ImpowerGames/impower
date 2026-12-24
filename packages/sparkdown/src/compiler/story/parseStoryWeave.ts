@@ -351,7 +351,7 @@ function placedSparkleTrees(
 }
 
 function publishSparkleTrees(sparkle: SparkleTrees, program: SparkProgram): void {
-  for (const kind of ["views", "screens", "components"] as const) {
+  for (const kind of ["layouts", "screens", "components"] as const) {
     const trees = sparkle[kind];
     if (trees) {
       program.sparkle ??= {};

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { viewStreams } from "@impower/sparkdown/src/compiler/syntax";
+import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { streamSettings } from "../../src/game/core/classes/presenters/streamRuns";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flattenMessages, flushMicrotasks } from "./harness/uiTestHarness";
@@ -42,7 +42,7 @@ const AUTO = "#advance=auto #pause=0.2s";
 type Harness = ReturnType<typeof createHarness>;
 
 const settingsOf = (h: Harness, layout: string) =>
-  streamSettings(viewStreams(h.game.program?.sparkle, layout)[0]!);
+  streamSettings(layoutStreams(h.game.program?.sparkle, layout)[0]!);
 
 const lineText = (beat: Instructions | undefined): string =>
   (beat?.text?.["dialogue"] ?? []).map((event) => event.text).join("");

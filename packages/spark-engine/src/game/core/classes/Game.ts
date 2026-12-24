@@ -222,7 +222,7 @@ export class Game<T extends M = {}> extends GameSurface {
         this._saveValueEditor.carryListedStores(before);
       }
     }
-    this._vm.trackChanges(program.sparkle?.views ? "on" : "off");
+    this._vm.trackChanges(program.sparkle?.layouts ? "on" : "off");
     this._preview.noteChangedFlows(before, program);
     this._runner.useProgram(root);
     if (!created && !this._declarationsCarried) {

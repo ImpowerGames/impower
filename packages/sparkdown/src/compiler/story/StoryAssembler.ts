@@ -49,7 +49,7 @@ export interface StoryWorkspaceHost {
   ensurePreludeDocument(): void;
   resolveFile(rootUri: string, relativePath: string): string;
   projectScriptsOf(uri: string): string[];
-  syncViewElementNames(scripts: readonly string[]): void;
+  syncLayoutElementNames(scripts: readonly string[]): void;
   projectLuauFilesOf(uri: string): string[];
   flowEndsOf(uri: string): [headerLine: number, endLine: number][];
   topLevelStatementsOf(
@@ -272,7 +272,7 @@ export class StoryAssembler {
     const state: SparkdownCompilerState = {
       projectScripts: this._workspace.projectScriptsOf(uri),
     };
-    this._workspace.syncViewElementNames([uri, ...state.projectScripts!]);
+    this._workspace.syncLayoutElementNames([uri, ...state.projectScripts!]);
     for (const member of state.projectScripts!) {
       program.scripts[member] =
         this._workspace.documents.get(member)?.version ?? -1;
@@ -887,7 +887,7 @@ export class StoryAssembler {
     const uri = program.uri;
     profile("start", this._profilerId, "mergePreludeSparkle", uri);
     const { sparkle } = this._prelude.compiled();
-    for (const kind of ["views", "screens", "components"] as const) {
+    for (const kind of ["layouts", "screens", "components"] as const) {
       const trees = sparkle[kind];
       if (trees) {
         program.sparkle ??= {};

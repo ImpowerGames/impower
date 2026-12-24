@@ -1,8 +1,8 @@
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ElementNode } from "../types/sparkleTypes";
-import { addsAfter, droppedEntries, fromWord, templateKinds, templateKindsOf } from "./viewStreams";
-import { isStream, isTemplated, type TemplateCaller } from "./viewTree";
-import { controlFlowBodies, walkViewTree } from "./viewTree";
+import { addsAfter, droppedEntries, fromWord, templateKinds, templateKindsOf } from "./layoutStreams";
+import { isStream, isTemplated, type TemplateCaller } from "./layoutTree";
+import { controlFlowBodies, walkLayoutTree } from "./layoutTree";
 import {
   readStreamProp,
   STREAM_PROP_NAMES,
@@ -86,8 +86,8 @@ export const CLEAR_VALUE =
 
 export const onlyOnStream = (key: string) => `\`#${key}\` only applies to a \`stream\`.`;
 
-export const fromNamesNothing = (view: string, word: string) =>
-  `No element in \`${view}\` has the name or class \`${word}\`.`;
+export const fromNamesNothing = (layout: string, word: string) =>
+  `No element in \`${layout}\` has the name or class \`${word}\`.`;
 
 export const refusedAdd = (got: string | number | boolean): string =>
   `\`#add\` got \`${got}\`. It should be \`after\`, where the entry is added when its line ends. This entry is added when its line starts.`;
@@ -98,11 +98,11 @@ export const refusedClear = (got: string): string =>
 export const UNREAD_CLEAR =
   "`#clear` could not be read at this line, because its value raised an error. This element keeps its content.";
 
-export const refusedFrom = (got: string | number | boolean, view: string, word: string | undefined): string => {
+export const refusedFrom = (got: string | number | boolean, layout: string, word: string | undefined): string => {
   const reason =
     word === undefined
       ? "It names the element the entry starts level with, by its name or one of its classes."
-      : fromNamesNothing(view, word);
+      : fromNamesNothing(layout, word);
   return `\`#from\` got \`${got}\`. ${reason} This entry arrives as any entry does.`;
 };
 
@@ -142,8 +142,8 @@ export const templateCallers = (sparkle: Sparkle | undefined): TemplateCallers =
   return (node) => {
     if (!callers) {
       const found = new Map<ElementNode, (TemplateCaller | undefined)[]>();
-      for (const view of Object.keys(sparkle?.views ?? {})) {
-        walkViewTree(sparkle, view, ({ node: seen, template }) => {
+      for (const layout of Object.keys(sparkle?.layouts ?? {})) {
+        walkLayoutTree(sparkle, layout, ({ node: seen, template }) => {
           if (template?.choice === seen) {
             let list = found.get(seen);
             if (!list) {

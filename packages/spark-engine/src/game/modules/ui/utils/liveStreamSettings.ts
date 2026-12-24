@@ -1,11 +1,11 @@
-import { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
+import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import {
   liveStreamProps,
   readStreamProp,
   refusedStreamProp,
   streamPropOf,
   streamSettingOf,
-  viewStreams,
+  layoutStreams,
   writtenStreamProp,
   type StreamSettings,
 } from "@impower/sparkdown/src/compiler/syntax";
@@ -90,8 +90,8 @@ export class LiveStreamSettings {
     const id = streamKey(at.layout, at.index);
     const { settings, refused } =
       lane?.gathering ?? this._reads.scopes().forLine(line, () => this.readingOf(node, at));
-    const closed = events.some((event) => event.control === ViewVerb.close);
-    const restarted = closed || events.some((event) => event.control === ViewVerb.clear);
+    const closed = events.some((event) => event.control === LayoutVerb.close);
+    const restarted = closed || events.some((event) => event.control === LayoutVerb.clear);
     const clearing = this.carryAtClear(events, at.index) ?? { carry: settings.carry, refused };
     const ended = endedBefore(settings, beat.previous);
     const turns = settings.replace === "run" && (ended || Boolean(beat.previous?.unturned) || !beat.entered);
@@ -140,10 +140,10 @@ export class LiveStreamSettings {
     const layouts = liveSettingLayouts(game);
     const events = layouts.length > 0 ? beats.flatMap((beat) => Object.values(beat.layout ?? {}).flat()) : [];
     for (const event of events) {
-      if (event.control !== ViewVerb.clear || event.carry || !layouts.includes(event.name)) {
+      if (event.control !== LayoutVerb.clear || event.carry || !layouts.includes(event.name)) {
         continue;
       }
-      const nodes = viewStreams(game.program?.sparkle, event.name);
+      const nodes = layoutStreams(game.program?.sparkle, event.name);
       if (nodes.some((node) => liveStreamProps(node).includes("carry"))) {
         event.carry = scopes.apart(() =>
           nodes.map((node, index) => {
@@ -170,7 +170,7 @@ export class LiveStreamSettings {
     events: readonly LayoutInstruction[],
     index: number,
   ): { carry: number; refused: RefusedSetting[] } | undefined {
-    const cleared = events.findLast((event) => event.control === ViewVerb.clear && event.carry);
+    const cleared = events.findLast((event) => event.control === LayoutVerb.clear && event.carry);
     const got = cleared?.carry?.[index];
     if (got === undefined) {
       return undefined;

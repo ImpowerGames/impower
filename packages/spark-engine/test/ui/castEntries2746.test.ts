@@ -384,7 +384,7 @@ end
     h.reset();
     await show(h, narration("The clock ticks."));
     expect(parts(h)).toEqual([mia]);
-    expect(motions(h)).toEqual([{ element: mia!.portrait, presence: "hide" }]);
+    expect(motions(h)).toEqual([{ element: mia!.portrait, presence: "hide", lifts: true }]);
     h.reset();
     await show(h, line("mia", "Still here.", "mia@happy"));
     expect(parts(h)).toEqual([mia]);

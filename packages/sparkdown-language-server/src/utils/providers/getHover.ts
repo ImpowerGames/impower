@@ -24,8 +24,8 @@ import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
 import { own } from "@impower/sparkdown/src/morph/own";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
-import { isViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
-import { VIEW_CONTROL_DESCRIPTIONS } from "./viewControlDescriptions";
+import { isLayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import { LAYOUT_CONTROL_DESCRIPTIONS } from "./layoutControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
 import {
   getStreamEntryStateHover,
@@ -41,7 +41,7 @@ import { getFromPropHover } from "./fromPropHelp";
 import { getClearPropHover } from "./clearPropHelp";
 import { getCustomPropertyHover } from "./customPropertyHelp";
 import { getStyleImageHover } from "./styleImageHelp";
-import { getKindViewHover } from "./kindViewHelp";
+import { getKindLayoutHover } from "./kindLayoutHelp";
 import { getPresenceBlockHover, SHOWING_DOCUMENTATION } from "./presenceBlockHelp";
 import { getSelectorAttributeHover } from "./selectorAttributeHelp";
 import { getVariantPropHover } from "./variantPropHelp";
@@ -103,7 +103,7 @@ const getCarryHover = (
   };
 };
 
-const getViewControlHover = (
+const getLayoutControlHover = (
   document: SparkdownDocument,
   tree: Tree,
   position: Position,
@@ -115,13 +115,13 @@ const getViewControlHover = (
     return null;
   }
   const verb = document.getText(document.range(control.from, control.to)).trim();
-  if (!isViewVerb(verb)) {
+  if (!isLayoutVerb(verb)) {
     return null;
   }
   return {
     contents: {
       kind: MarkupKind.Markdown,
-      value: VIEW_CONTROL_DESCRIPTIONS[verb],
+      value: LAYOUT_CONTROL_DESCRIPTIONS[verb],
     },
     range: document.range(control.from, control.to),
   };
@@ -529,9 +529,9 @@ export const getHover = async (
     if (amendHover) {
       return amendHover;
     }
-    const viewControlHover = getViewControlHover(document, tree, position);
-    if (viewControlHover) {
-      return viewControlHover;
+    const layoutControlHover = getLayoutControlHover(document, tree, position);
+    if (layoutControlHover) {
+      return layoutControlHover;
     }
     const customPropertyHover = getCustomPropertyHover(document, tree, position, program);
     if (customPropertyHover) {
@@ -573,9 +573,9 @@ export const getHover = async (
     if (screenKeywordHover) {
       return screenKeywordHover;
     }
-    const kindViewHover = getKindViewHover(document, tree, position, program);
-    if (kindViewHover) {
-      return kindViewHover;
+    const kindLayoutHover = getKindLayoutHover(document, tree, position, program);
+    if (kindLayoutHover) {
+      return kindLayoutHover;
     }
     const defineNumberHover = getDefineNumberHover(document, tree, position);
     if (defineNumberHover) {

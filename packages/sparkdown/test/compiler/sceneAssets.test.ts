@@ -110,7 +110,7 @@ describe("program.sceneAssets", () => {
     const a = sceneAssets["A"]!;
     expect(a.image).toEqual(["bunny:hat", "hat", "bunny"]);
     expect(a.audio).toEqual(["theme"]);
-    expect(a.views).toEqual(["hud"]);
+    expect(a.layouts).toEqual(["hud"]);
     expect(a.loads).toEqual(["Other"]);
     expect(a.calls).toEqual(["Fn"]);
     expect(sceneAssets["Fn"]!.image).toEqual([]);
@@ -133,11 +133,11 @@ describe("program.sceneAssets", () => {
 
   it("lists beats in document order with addresses the program locates", () => {
     const a = sceneAssets["A"]!;
-    const listed = a.beats.filter((b) => b.image || b.audio || b.views || b.loads);
+    const listed = a.beats.filter((b) => b.image || b.audio || b.layouts || b.loads);
     const kinds = listed.map((b) =>
-      b.image ? "image" : b.audio ? "audio" : b.views ? "views" : "loads",
+      b.image ? "image" : b.audio ? "audio" : b.layouts ? "layouts" : "loads",
     );
-    expect(kinds).toEqual(["image", "audio", "views", "image", "loads"]);
+    expect(kinds).toEqual(["image", "audio", "layouts", "image", "loads"]);
     expect(listed[0]!.image).toEqual(["bunny:hat", "hat"]);
     expect(listed[3]!.image).toEqual(["bunny"]);
     expect(listed.map((b) => b.text)).toEqual([undefined, undefined, undefined, true, undefined]);
@@ -178,7 +178,7 @@ describe("populateSceneAssets", () => {
         dynamicBases: [],
       },
       Helper: {
-        beats: [{ address: 2, image: ["h1", "a1"], views: ["hud"] }],
+        beats: [{ address: 2, image: ["h1", "a1"], layouts: ["hud"] }],
         edges: [{ target: "Deeper", call: true }],
         dynamic: false,
         dynamicBases: [],
@@ -202,7 +202,7 @@ describe("populateSceneAssets", () => {
     expect(result["Helper"]!.kind).toBe("function");
     expect(result["A"]!.image).toEqual(["a1", "h1", "d1"]);
     expect(result["A"]!.audio).toEqual(["m"]);
-    expect(result["A"]!.views).toEqual(["hud"]);
+    expect(result["A"]!.layouts).toEqual(["hud"]);
     expect(result["A"]!.calls).toEqual(["Helper"]);
     expect(result["A"]!.successors).toEqual(["B"]);
     expect(result["A"]!.dynamic).toBe(true);

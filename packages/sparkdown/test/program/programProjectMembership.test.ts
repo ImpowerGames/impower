@@ -353,10 +353,10 @@ describe("declaration order", () => {
       expect(message).toContain("main.sd");
       expect(message).toContain("scripts/ui.sd");
     }
-    expect(JSON.stringify(program.sparkle?.views?.["hud"])).toContain("Main");
-    expect(JSON.stringify(program.sparkle?.views?.["hud"])).not.toContain("UI");
-    expect(JSON.stringify(program.context?.["view"]?.["hud"])).toContain("Main");
-    expect(JSON.stringify(program.context?.["view"]?.["hud"])).not.toContain("UI");
+    expect(JSON.stringify(program.sparkle?.layouts?.["hud"])).toContain("Main");
+    expect(JSON.stringify(program.sparkle?.layouts?.["hud"])).not.toContain("UI");
+    expect(JSON.stringify(program.context?.["layout"]?.["hud"])).toContain("Main");
+    expect(JSON.stringify(program.context?.["layout"]?.["hud"])).not.toContain("UI");
   });
 
   it("reports a component declared in two scripts, and keeps the first in both its definitions", () => {
@@ -465,7 +465,7 @@ describe("declaration order", () => {
     });
     expect(errorsOf(program)).toEqual([]);
     expect(
-      Object.keys(program.sparkle?.views ?? {}).filter((name) =>
+      Object.keys(program.sparkle?.layouts ?? {}).filter((name) =>
         ["zeta", "alpha", "beta"].includes(name),
       ),
     ).toEqual(["zeta", "alpha", "beta"]);

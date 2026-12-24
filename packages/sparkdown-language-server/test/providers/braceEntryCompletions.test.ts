@@ -38,9 +38,9 @@ const run = (
 };
 
 describe.each([
-  ["view", "layout"],
-  ["component", "component"],
-])("%s element completion: where a brace entry starts", (_kind, keyword) => {
+  "layout",
+  "component",
+])("%s element completion: where a brace entry starts", (keyword) => {
   const brace = (body: string) => `${keyword} hud {\n  ${body}\n}\n`;
   const rows: Row[] = [
     { name: "inside closed single-quoted content", body: `row { text 'a; te|' }`, omits: ["text", "row"] },

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { viewStreams } from "@impower/sparkdown/src/compiler/syntax";
+import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { SPEAKER_TARGETS } from "../../src/game/core/classes/presenters/InteractiveFictionPresenter";
 import { streamSettings } from "../../src/game/core/classes/presenters/streamRuns";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
@@ -56,7 +56,7 @@ const pacing = (h: Harness): { auto: boolean; pause?: number } => {
 };
 
 const settingsOf = (h: Harness, layout = "phone") =>
-  viewStreams(h.game.program?.sparkle, layout).map(streamSettings);
+  layoutStreams(h.game.program?.sparkle, layout).map(streamSettings);
 
 async function load(source: string) {
   const h = createHarness(source, 0, { autoOpenAll: false });

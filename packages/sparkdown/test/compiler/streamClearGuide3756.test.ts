@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { marksClear } from "../../src/compiler/syntax/streamProps";
-import { viewStreams } from "../../src/compiler/syntax/viewStreams";
+import { layoutStreams } from "../../src/compiler/syntax/layoutStreams";
 import { asScript, guideExamples } from "./guideExamples";
 
 const URI = "file:///main.sd";
@@ -24,7 +24,7 @@ test("the guide's example of `#clear` on a stream compiles with no diagnostics a
   expect(examples).toHaveLength(1);
   const example = `define character.MIA {\n  name = "MIA"\n}\n\n${examples[0]!.code}`;
   expect(diagnosticsOf(example)).toEqual([]);
-  expect(viewStreams(compile(example).sparkle, "phone").map(marksClear)).toEqual([true]);
+  expect(layoutStreams(compile(example).sparkle, "phone").map(marksClear)).toEqual([true]);
 });
 
 test("the guide's example of `#clear` on an element compiles with no diagnostics (I-3756)", () => {
@@ -58,8 +58,8 @@ test("a `#clear=` with nothing after it is warned about (I-3756)", () => {
 });
 
 test.each(["#clear", "#clear=true", "#clear=false"])("`%s` on a stream's own head has no warning, and on an element inside its template keeps its warning (I-3756)", (prop) => {
-  const view = (head: string, inner: string) =>
+  const layout = (head: string, inner: string) =>
     `layout phone {\n  stream.thread ${head} {\n    template.bubble { dialogue ${inner} { text } }\n  }\n}\n`;
-  expect(diagnosticsOf(view(prop, ""))).toEqual([]);
-  expect(JSON.stringify(diagnosticsOf(view("", "#clear")))).toContain("#clear");
+  expect(diagnosticsOf(layout(prop, ""))).toEqual([]);
+  expect(JSON.stringify(diagnosticsOf(layout("", "#clear")))).toContain("#clear");
 });

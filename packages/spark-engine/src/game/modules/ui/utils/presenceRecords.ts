@@ -15,6 +15,8 @@ export class PresenceRecords<E extends { id: string }, R extends HeldPresence> {
 
   protected _unseen = new Set<E>();
 
+  protected _begun = new WeakSet<R>();
+
   get(element: E): R | undefined {
     return this._current.get(element);
   }
@@ -95,9 +97,17 @@ export class PresenceRecords<E extends { id: string }, R extends HeldPresence> {
       const arrived = later
         ? elements.filter((element) => begun?.includes(element.id) && this.holds(element, records.get(element)))
         : [];
-      arrived.forEach((element) => this._unseen.delete(element));
+      for (const element of arrived) {
+        this._unseen.delete(element);
+        this._begun.add(records.get(element)!);
+      }
       return arrived.length > 0 ? play(arrived) : begun;
     });
+  }
+
+  running(element: E): R | undefined {
+    const [record, ...others] = this.all(element);
+    return record && others.length === 0 && (record.arrival == null || this._begun.has(record)) ? record : undefined;
   }
 
   hasLater(element: E): boolean {

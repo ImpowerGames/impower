@@ -95,7 +95,7 @@ export function recordSparkleDeclarations(params: {
   const declared = (state.sparkleDeclaredAt ??= new Map());
   let collides = false;
   for (const [kind, label] of [
-    ["views", "Layout"],
+    ["layouts", "Layout"],
     ["components", "Component"],
   ] as const) {
     for (const name of Object.keys(sparkle[kind] ?? {})) {

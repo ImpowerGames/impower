@@ -7,12 +7,12 @@ import type {
 } from "../types/programTypes";
 
 const CANONICAL_SYNTH_NAME = NUMBERED_SYNTHETIC_NAME;
-const NAME_KEYS = ["image", "audio", "views", "loads"] as const;
+const NAME_KEYS = ["image", "audio", "layouts", "loads"] as const;
 
 type AssetNames = {
   image: string[];
   audio: string[];
-  views: string[];
+  layouts: string[];
   loads: string[];
 };
 
@@ -53,7 +53,7 @@ function collectOwnSceneAssets(
     capture,
     image: [],
     audio: [],
-    views: [],
+    layouts: [],
     loads: [],
     successors: [],
     calls: [],
@@ -62,7 +62,7 @@ function collectOwnSceneAssets(
   const seen = {
     image: new Set<string>(),
     audio: new Set<string>(),
-    views: new Set<string>(),
+    layouts: new Set<string>(),
     loads: new Set<string>(),
   };
   for (const beat of capture.beats) {
@@ -106,13 +106,13 @@ function expandSceneAssetClosure(
   const names: AssetNames = {
     image: [...entry.image],
     audio: [...entry.audio],
-    views: [...entry.views],
+    layouts: [...entry.layouts],
     loads: [...entry.loads],
   };
   const seen = {
     image: new Set(names.image),
     audio: new Set(names.audio),
-    views: new Set(names.views),
+    layouts: new Set(names.layouts),
     loads: new Set(names.loads),
   };
   let dynamic = entry.capture.dynamic;
