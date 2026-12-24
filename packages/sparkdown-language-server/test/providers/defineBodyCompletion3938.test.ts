@@ -417,9 +417,15 @@ describe("a field starts only where the value before it is finished (I-4097)", (
     expect(labelsAt("define spell.mine {\n  aim = { reach = 1 2,\n  @1\n}\n")).not.toContain("power");
   });
 
-  test("a method after a finished value is no part of it, whatever the method holds", () => {
+  test("a line after a method is judged as one before it is", () => {
     const method = "  function cast(self)\n    return 1 +\n  end\n";
-    expect(labelsAt(`define spell.mine {\n  steps = 1\n${method}  @1\n}\n`)).toContain("power");
+    const after = (line: string, typed: string) => labelsAt(`define spell.mine {\n  steps = 1\n${method}${line}  ${typed}@1\n}\n`);
+    const read = compileProject(`${TYPES}define spell.closed {\n  steps = 1\n${method}  power = 77\n}\n\ndefine spell.unfinished {\n  steps = 1\n${method}  3 +\n  power = 77\n}\n`).context?.["spell"];
+    expect([read?.["closed"]?.power, read?.["unfinished"]?.power]).toEqual([77, 1]);
+    for (const typed of ["", "po"]) {
+      expect(after("", typed)).toContain("power");
+      expect(after("  3 +\n", typed)).not.toContain("power");
+    }
   });
 
   test("a table in parentheses offers the fields a table does, as the compiler reads both alike", () => {

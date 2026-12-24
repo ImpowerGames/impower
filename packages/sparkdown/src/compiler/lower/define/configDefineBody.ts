@@ -658,8 +658,8 @@ function readConfigBlock<N extends SyntaxNodeLike>(
 
 const BRACED: ReadonlySet<string> = nodeNameSet(["LuauTable", "LuauDefineBlock"]);
 
-function writtenBrace(from: SyntaxNodeLike, open: number): number | null {
-  let holder: SyntaxNodeLike | null = from;
+function writtenBrace(valueNode: SyntaxNodeLike, open: number): number | null {
+  let holder: SyntaxNodeLike | null = valueNode;
   while (holder && holder.to <= open) holder = holder.nextSibling;
   const table = holder && findFrom(holder, (node) => node.from === open && BRACED.has(node.name));
   const end = table && findChildByName(table, `${table.name}_end`);
@@ -668,7 +668,7 @@ function writtenBrace(from: SyntaxNodeLike, open: number): number | null {
 
 function readConfigExpression<N extends SyntaxNodeLike>(
   reader: ConfigBodyReaderState<N>,
-  from: SyntaxNodeLike,
+  valueNode: SyntaxNodeLike,
   expr: AstExpr,
   reported = false,
 ): ConfigValue {
@@ -683,7 +683,7 @@ function readConfigExpression<N extends SyntaxNodeLike>(
       fields.push({
         kind: "item",
         line,
-        value: readConfigExpression(reader, from, item.value, reported),
+        value: readConfigExpression(reader, valueNode, item.value, reported),
       });
       continue;
     }
@@ -702,12 +702,12 @@ function readConfigExpression<N extends SyntaxNodeLike>(
       keySpan,
       ...(item.kind === TableItemKind.General ? { keyInBrackets: true as const } : {}),
       line: { from: keySpan.from, to: line.to },
-      value: readConfigExpression(reader, from, item.value, reported),
+      value: readConfigExpression(reader, valueNode, item.value, reported),
     });
   }
   const lastEnd = fields.reduce((end, field) => Math.max(end, field.line.to), span.from + 1);
   const closed = span.to - 1 >= lastEnd && reader.ctx.read(span.to - 1, span.to) === "}";
-  const close = closed ? span.to - 1 : writtenBrace(from, span.from);
+  const close = closed ? span.to - 1 : writtenBrace(valueNode, span.from);
   return {
     kind: "table",
     form: "table",
