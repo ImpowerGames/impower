@@ -1,0 +1,163 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { ProgramTypeChecks, type ProgramTypeChecksOptions, type TypeCheckOutcome } from "../../src/typecheck/ProgramTypeChecks";
+import { newCompiler, URI } from "../analysis-backend/analysisSession";
+import { HeldAnalysis } from "./heldAnalysis";
+
+const LIMIT = 240_000;
+const live: ProgramTypeChecks[] = [];
+
+afterEach(async () => {
+  await Promise.all(live.splice(0).map((checks) => checks.dispose()));
+});
+
+function start(source: string, options: ProgramTypeChecksOptions = {}) {
+  const held = new HeldAnalysis();
+  const checks = new ProgramTypeChecks(held.backend, { checkDeadlineMs: 60_000, queryWaitMs: 60_000, ...options });
+  live.push(checks);
+  const compiler = newCompiler({ [URI]: source });
+  compiler.validation.checksTypesSeparately = true;
+  return { held, checks, compiler };
+}
+
+function requestOf(compiler: SparkdownCompiler) {
+  const { program } = compiler.compile({ textDocument: { uri: URI } });
+  expect((program.diagnostics?.[URI] ?? []).filter(({ origin }) => origin === "types")).toEqual([]);
+  return compiler.validation.typeCheckRequest(program)!;
+}
+
+function edit(compiler: SparkdownCompiler, line: number, text: string) {
+  const document = compiler.documents.get(URI)!;
+  const start = { line, character: 0 };
+  const end = { line, character: document.getLineText(line).replace(/\n$/, "").length };
+  compiler.updateDocument({
+    textDocument: { uri: URI, version: document.version + 1 },
+    contentChanges: [{ range: { start, end }, text }],
+  });
+}
+
+const shown = (outcome: TypeCheckOutcome) =>
+  "diagnostics" in outcome
+    ? Object.values(outcome.diagnostics).flatMap((list) =>
+        list.map(({ range, code, message }) => `${range.start.line}:${range.start.character} ${code}: ${message}`),
+      )
+    : outcome.status;
+
+const at = (version: number, line: number, character: number, maxLength?: number) => ({
+  program: URI,
+  textDocument: { uri: URI, version },
+  position: { line, character },
+  ...(maxLength === undefined ? {} : { maxLength }),
+});
+
+const scene = (...lines: string[]) =>
+  ["---", "typecheck: strict", "---", "scene start", ...lines.map((line) => `  ${line}`), "end", ""].join("\n");
+
+const MISMATCH = "4:20 TypeMismatch: Expected this to be 'number', but got 'string'";
+const TOO_SLOW = "0:0 TypecheckUnavailable: Types could not be checked, because the check took longer than 0.5 seconds";
+
+describe("the type check of a program, apart from its compile (I-914)", () => {
+  it("answers each compile with that program's warnings and types", async () => {
+    const { checks, compiler } = start(scene('local n: number = "text"', "local kept = 1"));
+    expect(shown(await checks.check(requestOf(compiler)))).toEqual([MISMATCH]);
+    expect(await checks.typeAt(at(1, 5, 8))).toEqual({
+      status: "ok",
+      type: "number",
+      truncated: false,
+      range: { start: { line: 5, character: 8 }, end: { line: 5, character: 12 } },
+    });
+    expect(await checks.typeAt(at(1, 3, 8))).toEqual({ status: "none" });
+    expect(await checks.typeAt(at(0, 5, 8))).toEqual({ status: "outdated" });
+    expect(await checks.typeAt(at(2, 5, 8))).toEqual({ status: "outdated" });
+
+    edit(compiler, 4, "  local n: number = 2");
+    const next = checks.check(requestOf(compiler));
+    const waited = checks.typeAt(at(2, 4, 8));
+    expect(shown(await next)).toEqual([]);
+    expect(await waited).toMatchObject({ status: "ok", type: "number" });
+  }, LIMIT);
+
+  it("cuts a type at the length asked for", async () => {
+    const { checks, compiler } = start(scene("local place = { name = 'a', x = 1, y = 2, z = 3 }"));
+    await checks.check(requestOf(compiler));
+    const whole = await checks.typeAt(at(1, 4, 8, Number.MAX_SAFE_INTEGER));
+    expect(whole).toMatchObject({ status: "ok", truncated: false });
+    const cut = await checks.typeAt(at(1, 4, 8, 12));
+    expect(cut).toMatchObject({ status: "ok", truncated: true });
+    expect(cut.status === "ok" && whole.status === "ok" && cut.type.length < whole.type.length).toBe(true);
+  }, LIMIT);
+
+  it("loads nothing for a project that turned the checker off", async () => {
+    const { held, checks, compiler } = start(scene('local n: number = "text"').replace("strict", "nocheck"));
+    expect(await checks.check(requestOf(compiler))).toEqual({ status: "checked", diagnostics: {} });
+    expect(await checks.typeAt(at(1, 4, 8))).toEqual({ status: "none" });
+    expect(held.started).toBe(0);
+  }, LIMIT);
+
+  it("says that the checker did not load, and loads it at the next compile", async () => {
+    const { held, checks, compiler } = start(scene('local n: number = "text"'));
+    held.refusal = "luau-analysis.wasm answered 404";
+    const failed = "Types could not be checked, because the type checker did not load: luau-analysis.wasm answered 404";
+    expect(shown(await checks.check(requestOf(compiler)))).toEqual([`0:0 TypecheckUnavailable: ${failed}`]);
+    expect(await checks.typeAt(at(1, 4, 8))).toEqual({ status: "unavailable", message: failed });
+    held.refusal = undefined;
+    expect(shown(await checks.check(requestOf(compiler)))).toEqual([MISMATCH]);
+    expect(await checks.typeAt(at(1, 4, 8))).toMatchObject({ status: "ok", type: "number" });
+  }, LIMIT);
+
+  it("stops a check that takes too long, and checks and queries again after the next edit", async () => {
+    const { held, checks, compiler } = start(scene('local n: number = "text"', "Hello."), { checkDeadlineMs: 500 });
+    held.hold("check-units");
+    expect(shown(await checks.check(requestOf(compiler)))).toEqual([TOO_SLOW]);
+    held.drop();
+    expect(held.stopped).toBe(1);
+    expect(await checks.typeAt(at(1, 4, 8))).toMatchObject({ status: "unavailable" });
+
+    edit(compiler, 5, "  Hello again.");
+    expect(shown(await checks.check(requestOf(compiler)))).toEqual([TOO_SLOW]);
+    expect(held.count("check-units")).toBe(1);
+
+    edit(compiler, 4, '  local m: number = "text"');
+    expect(shown(await checks.check(requestOf(compiler)))).toEqual([MISMATCH]);
+    expect(held.started).toBe(2);
+    expect(await checks.typeAt(at(3, 4, 8))).toMatchObject({ status: "ok", type: "number" });
+  }, LIMIT);
+
+  it("answers types again after a query was stopped, with no edit in between", async () => {
+    const { held, checks, compiler } = start(scene("local n = 1"));
+    await checks.check(requestOf(compiler));
+    held.hold("query-unit");
+    expect(await checks.typeAt(at(1, 4, 8))).toMatchObject({ status: "unavailable" });
+    held.drop();
+    expect(await checks.typeAt(at(1, 4, 8))).toMatchObject({ status: "ok", type: "number" });
+  }, LIMIT);
+
+  it("answers only the newest of the checks that overlap", async () => {
+    const { held, checks, compiler } = start(scene('local n: number = "text"'));
+    held.hold("check-units");
+    const first = checks.check(requestOf(compiler));
+    await vi.waitFor(() => expect(held.count("check-units")).toBe(1), { timeout: 60_000 });
+    edit(compiler, 4, "  local n: number = 1");
+    const second = checks.check(requestOf(compiler));
+    edit(compiler, 4, '  local longer: number = "text"');
+    const third = checks.check(requestOf(compiler));
+    held.release();
+    expect([await first, await second].map(({ status }) => status)).toEqual(["superseded", "superseded"]);
+    expect(shown(await third)).toEqual(["4:25 TypeMismatch: Expected this to be 'number', but got 'string'"]);
+    expect(held.count("check-units")).toBe(2);
+  }, LIMIT);
+
+  it("stops the worker of a program that is gone, and of the one left longest when there are too many", async () => {
+    const { held, checks, compiler } = start(scene("local n = 1"), { maxPrograms: 1 });
+    const request = requestOf(compiler);
+    await checks.check(request);
+    await checks.check({ ...request, program: "inmemory:///other.sd" });
+    await vi.waitFor(() => expect(held.stopped).toBe(1), { timeout: 60_000 });
+    held.hold("check-units");
+    const running = checks.check({ ...request, program: "inmemory:///other.sd", globalNames: ["added"] });
+    await vi.waitFor(() => expect(held.count("check-units")).toBe(3), { timeout: 60_000 });
+    await checks.forget("inmemory:///other.sd");
+    expect(await running).toEqual({ status: "superseded" });
+    expect([held.started, held.stopped]).toEqual([2, 2]);
+  }, LIMIT);
+});

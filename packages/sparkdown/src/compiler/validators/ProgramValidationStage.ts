@@ -35,7 +35,11 @@ import {
   type MorphSources,
 } from "./opaque/morphIssues";
 import { checkSynthFields, type SynthFieldsHost } from "./opaque/synthFields";
-import { checkTypes, type TypeCheckHost } from "./opaque/typeCheck";
+import {
+  checkTypes,
+  type TypeCheckHost,
+  type TypeCheckRequest,
+} from "./opaque/typeCheck";
 import {
   ProjectValidationRunner,
   type CheckStep,
@@ -132,6 +136,7 @@ export class ProgramValidationStage {
   protected readonly _runner: ProjectValidationRunner;
   protected _profilerId?: string;
   protected _typechecker = new SparkdownTypechecker();
+  protected _typeCheckRequests = new WeakMap<SparkProgram, TypeCheckRequest>();
   protected _scriptRules = new ScriptRuleHost();
   protected _fastTierCopy = new FastTierCopy(this._scriptRules);
   protected _activeCommit = true;
@@ -139,6 +144,8 @@ export class ProgramValidationStage {
   protected _activeCensusEntries?: readonly string[];
   protected _activeMorphSources?: MorphSources;
   protected readonly _morphIssues: (program: SparkProgram) => void;
+
+  checksTypesSeparately = false;
 
   copyFastTierOverride?: (
     program: SparkProgram,
@@ -178,6 +185,10 @@ export class ProgramValidationStage {
 
   get typechecker(): SparkdownTypechecker {
     return this._typechecker;
+  }
+
+  typeCheckRequest(program: SparkProgram): TypeCheckRequest | undefined {
+    return this._typeCheckRequests.get(program);
   }
 
   get typecheckStats() {
@@ -265,7 +276,10 @@ export class ProgramValidationStage {
       },
     });
     const runTypeCheck = (target: SparkProgram) => {
-      const base = (p: SparkProgram) => checkTypes(this.typeCheckHost, p);
+      const base = (p: SparkProgram) => {
+        const request = checkTypes(this.typeCheckHost, p);
+        if (this._activeCommit) this._typeCheckRequests.set(p, request);
+      };
       if (this.typeCheckOverride) {
         this.typeCheckOverride(target, base);
       } else {
@@ -393,7 +407,7 @@ export class ProgramValidationStage {
     return {
       documents: this._host.documents,
       passWork: this._runner.work,
-      typechecker: this._typechecker,
+      typechecker: this.checksTypesSeparately ? undefined : this._typechecker,
       censusEntries: this._activeCensusEntries,
       preludeUri: this._host.preludeUri,
       profilerId: this._profilerId,

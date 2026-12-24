@@ -74,6 +74,7 @@ export class SparkdownCompiler {
   get chunkStore() { return this._story.chunkStore; }
   get programResolver() { return this._story.programResolver; }
   get typecheckStats() { return this._validation.typecheckStats; }
+  get validation() { return this._validation; }
 
   addEventListener<K extends keyof SparkdownCompilerEvents>(event: K, listener: SparkdownCompilerEvents[K]) { this._events[event].add(listener); }
   removeEventListener<K extends keyof SparkdownCompilerEvents>(event: K, listener: SparkdownCompilerEvents[K]) { this._events[event].delete(listener); }

@@ -115,6 +115,7 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
 ] as const;
 
 const PROJECT_ORIGINS_FROM_TYPES = [
+  "typecheck-mode",
   "types",
   "synth-fields",
   "unsupported-construct",
