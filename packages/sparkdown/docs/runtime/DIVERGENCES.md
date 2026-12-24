@@ -454,16 +454,7 @@ library names rather than ink's `FLOOR` / `CEILING` / etc. conventions:
 | `RANDOM(a, b)`   | `math.random(a, b)`  |
 | `SEED_RANDOM(s)` | `math.randomseed(s)` |
 
-The single source of truth is the [`STDLIB`
-table](../../src/ts-vm/StdLib.ts) — a plain `{ namespace: { method: fn } }`
-object of JS implementations. At engine init, `NativeFunctionCall` walks
-the table and registers each function under its dotted full name (e.g.
-`"math.floor"`), inferring arity from `fn.length` and registering for
-both int and float operand types. The lowerer's
-[`mapStdLibCallToBuiltin`](../../src/compiler/lower/luau/luauAst.ts) reads the
-same table via `lookupStdLibBuiltin(receiver, method)`, so adding a new
-function is a one-line change in `StdLib.ts` — the compiler picks it up
-automatically.
+Each function has a declaration in [`sparkdown.stdlib.yaml`](../../../../definitions/yaml/sparkdown.stdlib.yaml), under its dotted full name (`math.floor`) and with its arity, and an implementation in [`StdLib.ts`](../../src/ts-vm/StdLib.ts). `joinStdLib` joins the two into the `STDLIB` map, and throws as the module loads when a name has one without the other. The lowerer's [`mapStdLibCallToBuiltin`](../../src/compiler/lower/luau/luauAst.ts) reads the declarations in their generated form, `packages/sparkdown/language/sparkdown.stdlib.json`, via `lookupStdLibBuiltin(receiver, method, argCount)`. So adding a function takes a declaration in the YAML, the regenerated JSON and an implementation in `StdLib.ts`.
 
 See [STDLIB.md](STDLIB.md) for the full coverage matrix — supported
 methods, unsupported methods (with implementation notes), and which
@@ -491,12 +482,12 @@ last visited. Same conceptual operation ("turn counter against a
 reference point"), disambiguated by whether a reference point was
 provided. Mirrors `math.log(x)` / `math.log(x, base)` in standard Luau.
 
-`count` is not reserved, so a script may give the name to a value of its own. What `count.turns()` calls then depends on where the name is declared:
+`count` is not reserved, so a script may give the name to a value of its own. What a `count.` call reaches then depends on where the name is declared:
 
-- A `store`, a `const` or a top-level `function` named `count` takes the name in every function and scene, with the warning ``Built-in global 'count' is overwritten here; consider using a local or changing the name``. `count.turns()` calls the `turns` that value holds, and raises `attempt to index number with 'turns'` for a number, or the same for a function. `count.visits(-> target)` and `count.turns(-> target)` still call the builtins.
-- A `local` or a parameter named `count` hides the builtin in its own scope, with no warning, and every `count.` call there reads that value in the same way. Outside that scope `count.turns()` is still the turn counter.
+- A `store`, a `const` or a top-level `function` named `count` takes the name in every function and scene, with the warning ``Built-in global 'count' is overwritten here; consider using a local or changing the name``. Every `count.` call reads that value: `count.turns()` calls the `turns` it holds, and raises `attempt to call a nil value` when the table has no `turns`, `attempt to index number with 'turns'` for a number, or the same for a function. `count.visits(-> target)`, `count.visited(-> target)` and `count.turns(-> target)` give the script's function the target as any function of the script receives one. A `count` the script assigns takes the name once the assignment has run, and the calls before it reach the builtins.
+- A `local` or a parameter named `count` hides the builtin in its own scope, with no warning, and every `count.` call there reads that value in the same way. Where only some paths bind the local, such as after a `choose` block one of whose choices declares it, the call reads the local when it is bound and the builtin when it is not. Outside that scope `count.turns()` is still the turn counter.
 
-`count.visits` and the one-argument `count.turns` are aliases of ink's `READ_COUNT` and `TURNS_SINCE`. They are listed under `inkAliases` in [`sparkdown.stdlib.yaml`](../../../../definitions/yaml/sparkdown.stdlib.yaml), which `lookupStdLibBuiltin` ([`StdLibSignatures.ts`](../../src/program/stdlib/StdLibSignatures.ts)) reads in its generated form.
+`count.visits`, `count.visited` and the one-argument `count.turns` are aliases of ink's `READ_COUNT` and `TURNS_SINCE`. They are listed under `inkAliases` in [`sparkdown.stdlib.yaml`](../../../../definitions/yaml/sparkdown.stdlib.yaml), which `lookupStdLibBuiltin` ([`StdLibSignatures.ts`](../../src/program/stdlib/StdLibSignatures.ts)) reads in its generated form.
 
 ### A malformed type annotation is reported only where its type cannot begin
 

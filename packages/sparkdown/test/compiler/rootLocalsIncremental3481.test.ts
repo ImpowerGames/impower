@@ -95,6 +95,7 @@ function answers(table: RootLocals, text: string, step: number): string {
           table.declarationOf(name, at),
           table.declared(name, at),
           table.blockLocal(name, at),
+          table.bindingPaths(name, at),
         ].join(" "),
       );
     }

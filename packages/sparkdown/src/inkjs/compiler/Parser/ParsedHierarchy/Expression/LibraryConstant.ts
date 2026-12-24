@@ -31,11 +31,12 @@ export class LibraryConstant {
 
   constructor(
     public readonly path: readonly string[],
+    private readonly _mayReadLocal: boolean = false,
     private readonly _operators: readonly string[] = [],
   ) {}
 
   withOperator(nativeName: string): LibraryConstant {
-    return new LibraryConstant(this.path, [...this._operators, nativeName]);
+    return new LibraryConstant(this.path, this._mayReadLocal, [...this._operators, nativeName]);
   }
 
   get library(): string {
@@ -43,7 +44,7 @@ export class LibraryConstant {
   }
 
   ResolveWith(story: Story): void {
-    this._hidden = story.HidesLibrary(this.library);
+    this._hidden = this._mayReadLocal || story.HidesLibrary(this.library);
   }
 
   get resolutionKey(): string | null {
