@@ -76,8 +76,8 @@ describe("a front matter line that is not `keyword: value` is reported on its ow
     ]);
   });
 
-  test("a line that is not a field does not hide the typecheck field below it", () => {
-    expect(cold(["typecheck", "typecheck: strict"])).toEqual([
+  test.each([[[]], [["  strict"]], [["  note: hello"]]])("a bare typecheck line does not hide the field below it: %j", (indented) => {
+    expect(cold(["typecheck", ...indented, "typecheck: strict"])).toEqual([
       { line: 1, text: "typecheck", severity: 1, message: field("typecheck") },
       "strict",
     ]);

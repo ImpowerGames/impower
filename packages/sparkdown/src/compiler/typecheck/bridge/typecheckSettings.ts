@@ -49,7 +49,8 @@ export function frontMatterTypecheckSetting(tree: Tree, read: Read): TypecheckSe
 
 export function frontMatterSetting(frontMatter: SyntaxNodeLike, read: Read): TypecheckSetting | undefined {
   for (const field of descendants(frontMatter, "FrontMatterField")) {
-    if (!startsFrontMatterField(read(field.from, field.to))) continue;
+    const begin = descendant(field, "FrontMatterField_begin");
+    if (!begin || !startsFrontMatterField(read(begin.from, begin.to))) continue;
     const keyword = descendant(field, "FrontMatterFieldKeyword");
     if (!keyword || read(keyword.from, keyword.to).trim().toLowerCase() !== "typecheck") continue;
     const value = descendant(field, "FrontMatterString");
