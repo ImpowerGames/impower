@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import { type SceneAssets } from "@impower/sparkdown/src/compiler/types";
@@ -149,7 +150,7 @@ export class AssetPinCoordinator {
     const listed: PredictedBatch[] = [
       ...batches,
       ...this._shownLoads.flatMap((name) => {
-        const entry = this._host.sceneAssets?.[name];
+        const entry = ownEntry(this._host.sceneAssets, name);
         return entry
           ? [{ items: this.sceneLoadItems(entry), priority: 2 as const }]
           : [];
@@ -566,7 +567,7 @@ export class AssetPinCoordinator {
         continue;
       }
       transition ??= load.using;
-      const entry = sceneAssets[name];
+      const entry = ownEntry(sceneAssets, name);
       const hasWorld = this._host.hasWorld(name);
       if (!entry && !hasWorld) {
         this.warnOnce(

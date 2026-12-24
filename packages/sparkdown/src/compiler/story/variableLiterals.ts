@@ -1,3 +1,4 @@
+import { ownEntry } from "../../program/startingValueLiterals";
 import type { Expression } from "../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { NumberExpression } from "../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
 import { ObjectExpression } from "../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
@@ -80,7 +81,7 @@ export function defineVariablesOf(assignment: VariableAssignment): DefineVariabl
 const withVariableFields = (fields: Record<string, unknown>, variables: Record<string, unknown>): Record<string, unknown> => {
   const all = { ...fields };
   for (const [key, variable] of Object.entries(variables)) {
-    const own = fields[key];
+    const own = ownEntry(fields, key);
     setStructField(all, key, isStructMap(own) && isStructMap(variable) ? withVariableFields(own, variable) : variable);
   }
   return all;

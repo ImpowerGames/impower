@@ -1,4 +1,5 @@
-import { type SceneBeat } from "@impower/sparkdown/src/compiler/types";
+import { ownEntry } from "../../../core/utils/ownEntry";
+import { type LineBeat } from "../utils/loadingBeats";
 import { type Instructions } from "../../../core/types/Instructions";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
 import { type LoadAudioPlayerParams } from "../../audio/types/LoadAudioPlayerParams";
@@ -174,7 +175,7 @@ export class AssetItemResolver {
         appendResolvedImageSrcs(srcs, layer, seen, items);
         continue;
       }
-      const src = videos?.[name]?.src;
+      const src = ownEntry(videos, name)?.src;
       if (typeof src === "string" && src && !seen.has(src)) {
         seen.add(src);
         items.push({ kind: "video", src });
@@ -204,7 +205,7 @@ export class AssetItemResolver {
         this._fontNamesByLayout.set(layoutName, fontNames);
       }
       for (const fontName of fontNames) {
-        const item = buildFontAssetItem(fontName, fonts[fontName]);
+        const item = buildFontAssetItem(fontName, ownEntry(fonts, fontName));
         if (!item) {
           continue;
         }
@@ -218,7 +219,7 @@ export class AssetItemResolver {
     return items;
   }
 
-  itemsForBeats(beats: Iterable<SceneBeat>, media: PredictedMedia): AssetItem[] {
+  itemsForBeats(beats: Iterable<LineBeat>, media: PredictedMedia): AssetItem[] {
     const images: string[] = [];
     const layouts: string[] = [];
     const audios: string[] = [];

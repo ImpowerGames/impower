@@ -1,13 +1,28 @@
-import {
-  type SceneBeat,
-  type SceneImageWrite,
-} from "@impower/sparkdown/src/compiler/types";
+import { type SceneImageWrite } from "@impower/sparkdown/src/compiler/types";
+import { type LineBeat } from "./loadingBeats";
+
+export interface PictureBefore {
+  assets: string[];
+  morph?: string;
+}
+
+export interface PicturePlace {
+  key: string;
+  owner: string;
+  shown: PictureBefore | undefined;
+}
+
+export interface PicturesShown {
+  shown(target: string): { assets: string[]; at?: string; morph?: string } | undefined;
+  standing(target: string, asset: string): readonly PicturePlace[];
+}
 
 export interface PictureRun {
   target: string;
   assets: string[];
   speaker?: string;
   morph?: string;
+  before?: readonly (PictureBefore | undefined)[];
   distance: number;
   scope: Scope;
   framings: string[];
@@ -15,14 +30,16 @@ export interface PictureRun {
 }
 
 export interface PredictedBeat {
-  beat: SceneBeat;
+  beat: LineBeat;
+  scope: Scope;
   distance: number;
+  next?: boolean;
 }
 
 const same = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((name, index) => name === b[index]);
 
-type Scope = readonly (readonly [number, number])[];
+export type Scope = readonly (readonly [number, number])[];
 
 export const within = (inner: Scope, outer: Scope): boolean =>
   outer.length <= inner.length &&
@@ -85,20 +102,62 @@ function recordFramingsAndEffects(
   }
 }
 
+const samePicture = (a: PictureBefore, b: PictureBefore) => a.morph === b.morph && same(a.assets, b.assets);
+
+interface Standing {
+  picture?: PictureBefore;
+  scope: Scope;
+}
+
+const replaced = (standing: readonly Standing[], by: Standing): Standing[] => [
+  ...standing.filter((run) => !within(run.scope, by.scope)),
+  by,
+];
+
+class PicturesStanding {
+  protected readonly _pictures: PicturesShown;
+
+  protected readonly _places = new Map<string, { standing: Standing[]; hides: number }>();
+
+  protected readonly _hides: { target: string; scope: Scope }[] = [];
+
+  constructor(pictures: PicturesShown) {
+    this._pictures = pictures;
+  }
+
+  hide(target: string, scope: Scope): void {
+    this._hides.push({ target, scope });
+  }
+
+  show(target: string, picture: PictureBefore, scope: Scope): (PictureBefore | undefined)[] {
+    return this._pictures.standing(target, picture.assets[0]!).flatMap(({ key, owner, shown }) => {
+      const id = `${target}\n${key}\n${owner}`;
+      const place = this._places.get(id) ?? { standing: [{ picture: shown, scope: [] }], hides: 0 };
+      const standing = this._hides
+        .slice(place.hides)
+        .filter((hide) => hide.target === target || hide.target === owner)
+        .reduce(replaced, place.standing);
+      this._places.set(id, { standing: replaced(standing, { picture, scope }), hides: this._hides.length });
+      return standing.map((run) => run.picture);
+    });
+  }
+}
+
 export function pictureRuns(
   beats: readonly PredictedBeat[],
-  shown: (target: string) => { assets: string[]; at?: string; morph?: string } | undefined,
+  pictures: PicturesShown,
   fallback: string | undefined,
 ): PictureRun[] {
   const runs: PictureRun[] = [];
   const open = new Map<string, PictureRun[]>();
   const seeded = new Set<string>();
+  const standing = new PicturesStanding(pictures);
   const seed = (target: string) => {
     if (seeded.has(target)) {
       return;
     }
     seeded.add(target);
-    const current = shown(target);
+    const current = pictures.shown(target);
     if (current) {
       const run: PictureRun = {
         target,
@@ -113,32 +172,34 @@ export function pictureRuns(
       open.set(target, [run]);
     }
   };
-  for (const { beat, distance } of beats) {
-    const scope = beat.scope ?? [];
+  for (const { beat, scope, distance, next } of beats) {
     for (const write of beat.writes ?? []) {
       const target = write.target ?? fallback;
       if (!target) {
         continue;
       }
       seed(target);
-      const standing = open.get(target) ?? [];
+      const shown = open.get(target) ?? [];
       if (write.hide) {
-        applyHideWrite(target, standing, scope, write, open);
+        standing.hide(target, scope);
+        applyHideWrite(target, shown, scope, write, open);
         continue;
       }
-      let touched = standing.filter((run) => reachable(run.scope, scope));
+      let touched = shown.filter((run) => reachable(run.scope, scope));
       if (write.image?.length) {
         const image = write.image;
-        const kept = touched.find(
-          (run) => run.morph === write.morph && same(run.assets, image),
-        );
-        if (kept) {
+        const picture = { assets: image, morph: write.morph };
+        const kept = touched.find((run) => samePicture(run, picture));
+        const before = write.animate ? [] : standing.show(target, picture, scope);
+        const changed = before.filter((shown) => !shown || !samePicture(shown, picture));
+        if (kept && (!next || changed.length === 0)) {
           touched = [kept];
         } else {
           const run: PictureRun = {
             target,
             assets: image,
             morph: write.morph,
+            before: next ? changed : [],
             distance,
             scope,
             framings: [],
@@ -147,8 +208,8 @@ export function pictureRuns(
           runs.push(run);
           open.set(target, [
             ...(write.animate
-              ? standing
-              : standing.filter((run) => !within(run.scope, scope))),
+              ? shown
+              : shown.filter((run) => !within(run.scope, scope))),
             run,
           ]);
           touched = [run];

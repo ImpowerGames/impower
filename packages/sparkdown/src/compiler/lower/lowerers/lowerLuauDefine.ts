@@ -7,6 +7,7 @@ import {
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
 import { StringExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { FunctionCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
+import { duplicateIdentifierMessage } from "../../../inkjs/compiler/Parser/ParsedHierarchy/DuplicateIdentifier";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { StructDefinition } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Struct/StructDefinition";
 import { StructPropertyDefinition } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Struct/StructPropertyDefinition";
@@ -16,9 +17,9 @@ import {
   defineCellName,
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefineCellBinding";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
-import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { setStructField } from "../../../program/StructDefinition";
 import { amendKeywordNode } from "../../syntax/amendSyntax";
+import { writtenKeyNode } from "../../syntax/declarations";
 import {
   defineBody,
   defineHeader,
@@ -28,9 +29,9 @@ import {
   isDefineMethodCall,
   isDefineStatementStart,
 } from "../../syntax/defineSyntax";
-import { findOwnDeclarationName, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
+import { findOwnDeclarationName, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { bodyFieldWithoutAssignment } from "../../syntax/unassignedFields";
-import type { InkDiagnostic } from "../../types/diagnosticTypes";
+import { DUPLICATE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SourceMetadata } from "../../types/Error";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { ErrorType } from "../../types/Error";
@@ -293,10 +294,7 @@ function buildDefineContext(
       ...(parent ? { $extends: parent } : {}),
     };
     for (const prop of named) {
-      let value =
-        prop.expr instanceof VariableReference ? expressionToContextValue(prop.expr) : undefined;
-      if (value === undefined) value = coerceScalarLiteral(prop.value, ctx);
-      if (value === undefined) value = expressionToContextValue(prop.expr);
+      const value = coerceScalarLiteral(prop.value, ctx) ?? expressionToContextValue(prop.expr);
       if (value !== undefined) setStructField(struct, prop.name, value);
     }
     return { [type]: { [name]: struct } };
@@ -305,14 +303,35 @@ function buildDefineContext(
   if (!type) return undefined;
   const struct: Record<string, unknown> = { $type: type, $name: "$default" };
   for (const prop of named) {
-    let value = coerceScalarLiteral(prop.value, ctx);
-    if (value === undefined) value = expressionToContextValue(prop.expr);
+    const value = coerceScalarLiteral(prop.value, ctx) ?? expressionToContextValue(prop.expr);
     if (value !== undefined) setStructField(struct, prop.name, value);
   }
   if (type === "texteffect" && KEYFRAMES_KEY in struct) {
     struct[KEYFRAMES_KEY] = keyframesAsList(struct[KEYFRAMES_KEY], true);
   }
   return { [type]: { $default: struct } };
+}
+
+function reportRepeatedKeys(properties: readonly DefineProperty[], ctx: LowerContext): void {
+  const firstLines = new Map<string, number>();
+  for (const { key, name, nameBytes, node } of properties) {
+    if (key) continue;
+    const written = JSON.stringify([name, ...(nameBytes ?? [])]);
+    const keyNode = writtenKeyNode(node) ?? node;
+    const { from, to } = lineTextSpan(keyNode.from, keyNode.to, ctx) ?? keyNode;
+    const firstLine = firstLines.get(written);
+    if (firstLine === undefined) {
+      firstLines.set(written, ctx.lineNumber(from) + 1);
+      continue;
+    }
+    ctx.diagnostics?.push({
+      message: duplicateIdentifierMessage(name, "property", `line ${firstLine}`),
+      code: DUPLICATE_NAME_CODE,
+      severity: ErrorType.Error,
+      source: makeSource(from, to, ctx),
+      messageLinesInChunk: true,
+    });
+  }
 }
 
 function reportAmendedValues(
@@ -324,12 +343,11 @@ function reportAmendedValues(
   definitions.forEach((definition, index) => {
     const { name, node, value } = named[index]!;
     const { from, to } = value ? rangeOf(value.expr.location, ctx) : node;
-    const report = (message: string): void => {
-      ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, to, ctx) });
-    };
-    if (seen.has(name)) report(`Duplicate identifier \`${name}\``);
-    else definition.GetValue(report);
+    if (seen.has(name)) return;
     seen.add(name);
+    definition.GetValue((message) => {
+      ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, to, ctx) });
+    });
   });
 }
 
@@ -347,6 +365,7 @@ export function lowerLuauDefine(
     collectDefineMembers(nodeRef.node, body, nameNode !== null, ctx, structureErrors),
   );
   if (!nameNode) return {};
+  reportRepeatedKeys(properties, ctx);
   validateWholeKindDefine(nodeRef.node, nameNode, [...properties, ...methodNodes], ctx);
 
   const nameIdentifier = identifierAt(nameNode, ctx);

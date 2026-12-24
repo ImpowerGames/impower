@@ -2,6 +2,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
 import { firstDescendant } from "../../syntax/cstTraversal";
+import { isSyntaxTrivia, lineBreakValues } from "../../syntax/luauTreeHelpers";
 import { recordDroppedEntries, type DroppedEntry } from "../../syntax/layoutStreams";
 import { isTemplated, TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
@@ -325,6 +326,7 @@ const WS_NODE_NAMES = nodeNameSet([
   "ExtraWhitespace",
   "OptionalWhitespace",
   "RequiredWhitespace",
+  "LuauLoopHeaderLineBreakWhitespace",
   "Newline",
 ]);
 
@@ -387,7 +389,9 @@ function parseNumericForHeader(
   const fromNodes: SyntaxNode[] = [];
   let cc = asnContent?.firstChild ?? null;
   while (cc) {
-    if (cc.name !== "LuauAssignmentOperator" && !WS_NODE_NAMES.has(cc.name)) {
+    if (cc.name === "LuauAssignmentLineBreak") {
+      fromNodes.push(...lineBreakValues(cc).filter((value) => !isSyntaxTrivia(value)));
+    } else if (cc.name !== "LuauAssignmentOperator" && !WS_NODE_NAMES.has(cc.name)) {
       fromNodes.push(cc);
     }
     cc = cc.nextSibling;
@@ -407,9 +411,9 @@ function parseNumericForHeader(
     c = c.nextSibling;
   }
   groups.push(cur);
-  const nonEmpty = groups.filter((g) => g.length > 0);
-  const toNodes = nonEmpty[0];
-  const stepNodes = nonEmpty[1];
+  fromNodes.push(...groups[0]!);
+  const toNodes = groups[1];
+  const stepNodes = groups[2];
   if (fromNodes.length === 0 || !toNodes || toNodes.length === 0) return null;
   return {
     loopVar,

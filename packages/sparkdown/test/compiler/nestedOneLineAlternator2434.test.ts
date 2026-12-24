@@ -51,7 +51,7 @@ describe("a one-line alternator block inside an arm of another one-line block", 
     ["the ticket's line", TICKET, ["queue | In A. | In B. end"]],
     ["a sequential block in the first arm", looped("queue | cycle | In A. | In B. end | Out. end"), ["cycle | In A. | In B. end"]],
     ["a sequential block in the last arm", looped("cycle | One. | queue | In A. | In B. end end"), ["queue | In A. | In B. end"]],
-    ["a conditional block in an arm", looped("cycle | match(1) | Small. | Big. end | Two. end"), ["match(1) | Small. | Big. end"]],
+    ["a conditional block in an arm", looped("cycle | match(1) | 1 => Small. | other => Big. end | Two. end"), ["match(1) | 1 => Small. | other => Big. end"]],
     [
       "blocks nested two deep",
       looped("cycle | cycle | cycle | D1. | D2. end | I2. end | O2. end"),
@@ -70,8 +70,8 @@ describe("a one-line alternator block inside an arm of another one-line block", 
   });
 
   test("the game plays a nested conditional block as it plays on its own line", (context) => {
-    const alone = play(looped("match(1) | Small. | Big. end"), context);
-    const nested = play(looped("cycle | match(1) | Small. | Big. end | Two. end"), context);
+    const alone = play(looped("match(1) | 1 => Small. | other => Big. end"), context);
+    const nested = play(looped("cycle | match(1) | 1 => Small. | other => Big. end | Two. end"), context);
     expect(alone.errors).toEqual([]);
     const [chosen] = alone.out.split("\n");
     expect(["Small.", "Big."]).toContain(chosen);

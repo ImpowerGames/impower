@@ -28,8 +28,8 @@ const SCRIPT = `define morph.blink {
 
 define layeredimage.kit {
   assets = {
-    ["base"] = kit,
-    ["lids.on"] = overlay,
+    ["base"] = image.kit,
+    ["lids.on"] = image.overlay,
   }
 }
 

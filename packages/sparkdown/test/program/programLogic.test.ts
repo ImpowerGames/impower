@@ -353,7 +353,7 @@ describe("the writer", () => {
   });
 
   it("emits a match as its value duplicated for each arm's test", () => {
-    const [match] = code("match (x)\n| a = Ay.\n| b = Bee.\nend\n", 'store x = "b"\n');
+    const [match] = code("match (x)\n| a => Ay.\n| b => Bee.\nend\n", 'store x = "b"\n');
     expect(match!.slice(0, 7)).toEqual([
       "GetVar x",
       "Dup",
@@ -599,7 +599,7 @@ describe("one instruction at a time", () => {
   });
 
   it("Dup pushes the top again, and Pop pops it", () => {
-    const steps = trace("match (x)\n| a = Ay.\n| b = Bee.\nend\n", 'store x = "b"\n');
+    const steps = trace("match (x)\n| a => Ay.\n| b => Bee.\nend\n", 'store x = "b"\n');
     const dup = around(steps, "Dup");
     expect([dup.before.stack, dup.after.stack]).toEqual([['"b"'], ['"b"', '"b"']]);
     const pop = around(steps, "Pop");
@@ -1045,13 +1045,13 @@ const SCRIPTS: Record<string, string> = {
   "a match with keyed and keyless arms": start(
     [
       "match (x)",
-      "| a = Ay.",
-      "| b = Bee.",
-      "| other = Else.",
+      "| a => Ay.",
+      "| b => Bee.",
+      "| other => Else.",
       "end",
       "match (n)",
-      "| 1 = Uno.",
-      "| 2 = Dos.",
+      "| 1 => Uno.",
+      "| 2 => Dos.",
       "end",
       "",
     ].join("\n"),
@@ -1140,7 +1140,7 @@ const CONSTRUCTS: Record<string, string> = {
   "a multiple assignment": start("local a, b = 1, 2\na, b = b, a\n"),
   "a compound assignment": start("local t = { p = { q = 1 } }\nt.p.q += 1\n"),
   "an `if` block": start("if true then\n  A.\nelseif false then\n  B.\nelse\n  C.\nend\n"),
-  "a match": start("match (x)\n| a = A.\n| other = B.\nend\n", "store x = 1\n"),
+  "a match": start("match (x)\n| a => A.\n| other => B.\nend\n", "store x = 1\n"),
   "a `while` loop": start("local n = 0\nwhile n < 2 do\n  n = n + 1\nend\n"),
   "a numeric `for` loop": start("for i = 1, 2 do\n  A {i}.\nend\n"),
   "a generic `for` loop": start("for k, v in { 1 } do\n  A {v}.\nend\n"),

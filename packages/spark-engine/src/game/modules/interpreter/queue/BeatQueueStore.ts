@@ -12,7 +12,7 @@ import { beatKindOfTarget } from "../../../core/constants/BEAT_KIND_OF_TARGET";
 import type { CutsceneInstruction, LoadInstruction } from "../../../core/types/Instruction";
 import type { BeatKind, Instructions } from "../../../core/types/Instructions";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
-import { ownList } from "../../../core/utils/ownEntry";
+import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import type { Cue, InterpreterContextView } from "../context/InterpreterContextView";
 import type { StoryLineParser } from "../parse/StoryLineParser";
 import {
@@ -587,7 +587,7 @@ export class BeatQueueStore {
     });
     closing.onward = true;
     const extended: Record<string, number> = {
-      [box.target]: closing.extended?.[box.target] ?? 0,
+      [box.target]: ownEntry(closing.extended, box.target) ?? 0,
     };
     if (box.cue) {
       const cueBuilt = this.buildCueInstructions(box.cue);
@@ -754,7 +754,7 @@ export class BeatQueueStore {
     const { box, carries, textTarget, cue } = resolved;
     if (carries && box) {
       const extended: Record<string, number> = {
-        [textTarget]: contentInstructions.extended?.[textTarget] ?? 0,
+        [textTarget]: ownEntry(contentInstructions.extended, textTarget) ?? 0,
       };
       if (cue?.name.length && box.cue && sameParts(withoutDirectives(cue.name), box.cue.name)) {
         extended["speakername"] =
