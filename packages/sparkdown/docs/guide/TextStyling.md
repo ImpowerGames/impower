@@ -102,7 +102,7 @@ A word's pitch rises by its strength times the mark's pitch scale, added up over
 Set a mark's two scales to 0 in the base typewriter to make it change only the look, everywhere:
 
 ```sparkdown
-define typewriter {
+override typewriter {
   bold_pitch_scale = 0
   bold_pause_scale = 0
 }

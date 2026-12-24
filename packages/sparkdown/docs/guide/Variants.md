@@ -25,7 +25,7 @@ end
 In a layout, `#variant=left` on a text element limits it to lines of that variant, and `#speaker=bunny` limits it to lines that character speaks. `#speaker` takes the character's define name, the word after the dot in `define character.NAME`, and a `#speaker` word that names no defined character is reported with a warning such as "No character is named `left`.", since that element would never take a line. Other lines do not write to a limited element, so in this box the left name element takes Raffles' name and the right one Bunny's:
 
 ```sparkdown
-layout main {
+replace layout main {
   box {
     speakername #variant=left #clear { text }
     speakername #variant=right #clear { text }
@@ -65,10 +65,10 @@ The four labelled lines are one exchange. It closes at the first line that belon
 
 If a layout you opened already holds the line's kind, the labelled line goes there and nothing opens. A layout holds a labelled line when it has an element of the line's kind with no `#variant` or with the line's own, counted only where it is sure to be on screen ([A layout for each kind of text](./Layouts.md#a-layout-for-each-kind-of-text)).
 
-The built-in exchange looks plain: the lines sit on two sides, older lines are dimmed, each name is on its own side, and nothing moves. It is written like any layout, so writing your own `layout exchange` replaces it:
+The built-in exchange looks plain: the lines sit on two sides, older lines are dimmed, each name is on its own side, and nothing moves. It is written like any layout, so `replace layout exchange` puts your own in its place:
 
 ```sparkdown
-layout exchange in textbox {
+replace layout exchange in textbox {
   exchangenames {
     speakername.exchangename #variant=left { stroke; text }
     speakername.exchangename #variant=right { stroke; text }
@@ -85,7 +85,7 @@ Its lines are a stream that advances by itself ([Streams](./Streams.md#a-stream-
 To show each speaker's name above every line they say instead of in one row, put the name in the line's template, beside a `dialogue` element that holds the words:
 
 ```sparkdown
-layout exchange in textbox {
+replace layout exchange in textbox {
   stream.exchangelines #advance=auto {
     template.exchangeline #variant=left {
       speakername { stroke; text }
@@ -131,7 +131,7 @@ When two layouts limit elements of one kind to one variant, the editor warns "`l
 A style selects the elements written with a prop the same way it selects any prop, with `#name=value`:
 
 ```sparkdown
-define style.speakername {
+override style.speakername {
   (#variant=left) { align_self = "start" }
   (#variant=right) { align_self = "end" }
 }
@@ -140,12 +140,12 @@ define style.speakername {
 `@variant(name)` and `@speaker(name)` test the newest line showing, anywhere in the game. They are true from the moment the line is shown until the next line replaces it, and a line with no variant, or no speaker, clears them. `@speaker` takes a character's define name:
 
 ```sparkdown
-define style.speakername {
+override style.speakername {
   (@speaker(raffles)) { text_color = "red40" }
   (@speaker(bunny)) { text_color = "sky60" }
 }
 
-define style.dialogue {
+override style.dialogue {
   (@variant(shout)) { text_size = "32px" }
 }
 ```
@@ -165,7 +165,7 @@ define typewriter.receive {
 Set `word_pause` (a unitless number in seconds, default `0`; do not add a unit suffix like `s`) to pause between words. With `letter_pause = 0` and `word_pause > 0`, a line reveals one whole word at a time — for example, an act title card:
 
 ```sparkdown
-define typewriter.title {
+override typewriter.title {
   letter_pause = 0
   word_pause = 0.26
 }
@@ -180,7 +180,7 @@ The name above the line keeps its own typewriter (`typewriter.speakername`), and
 Every typewriter takes two string properties, `prefix` and `suffix`, both empty by default except `parenthetical` and `speakerparen`, which ship with `(` and `)`. A typewriter types its `prefix` before the first text of a box and its `suffix` after the last, at the typewriter's own pace. A cue's name (`speakername`) and parenthetical (`text_cue`, `speakerparen` by default) are each their own box, and each entry in a stream is its own box. A box that types no text, such as hidden text after `<!>` or a line that holds only directives, gets no pair.
 
 ```sparkdown
-define typewriter.dialogue {
+override typewriter.dialogue {
   prefix = "“"
   suffix = "”"
 }

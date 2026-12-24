@@ -405,7 +405,7 @@ The preview on a line, a step back and a loaded save show an `#add=after` entry 
 An ordinary box and a stream whose templates carry `#add=after` make a backlog: the box shows the line being read, and the stream above it keeps every line that has been read, each added as the story moves past it:
 
 ```sparkdown
-layout main {
+replace layout main {
   backlog {
     stream.history {
       template.dialogue.said #add=after {
@@ -538,7 +538,7 @@ layout phone {
 A stream keeps one copy of a template for each line; a `cast` keeps one for each character. Each copy is an entry, and it belongs to its character for as long as it stays:
 
 ```sparkdown
-layout main {
+replace layout main {
   stage {
     backdrop { image }
     cast {
@@ -553,7 +553,7 @@ layout main {
 Each entry is a copy of a `template` written directly inside the cast, so `cast { template.actor { portrait { image }; speakername { text } } }` gives each character a picture and a name. The template is chosen once, when the character's entry is made: a template with `#speaker=mia` makes Mia's entry, and the first template without `#speaker` makes every other character's. A character with no template of their own and no template without `#speaker` gets no entry. A cast does not choose its template by `#variant`, because a character's variant changes while the entry lasts, so `#variant`, `#add` and `#from` on a cast's template get a warning; `#variant=` in a style still selects an entry by its character's newest line. As in a stream, only a `template` makes entries, and the editor warns on any other element written directly inside a cast.
 
 ```sparkdown
-layout main {
+replace layout main {
   stage {
     cast {
       template.actor { portrait #clear { image } }
@@ -612,7 +612,7 @@ define style.actor {
   (@latest) { (> portrait) { filter = "none" } }
 }
 
-define style.portrait {
+override style.portrait {
   filter = "brightness(55%) saturate(85%)"
   transition = "filter 0.26s"
 }
@@ -634,7 +634,7 @@ An emptied entry stays, unseen, until another character's entry arrives or the s
 
 Saves and checkpoints keep the entries, with each character's framing and pose. The preview on a line and a step back show the cast the game would have at that line, with each kept pose already reached.
 
-The built-in `main` layout keeps its plain `portrait` slot. Write a `layout main` of your own to use a cast.
+The built-in `main` layout keeps its plain `portrait` slot. Write your own with `replace layout main` to use a cast.
 
 ## The built-in chat
 
@@ -682,17 +682,17 @@ A character's `avatar` names a picture, as `[[show portrait raffles_face]]` woul
 Each part of the chat is an element with a style of its own, and a style with the same name changes it, as for any built-in layout:
 
 ```sparkdown
-define style.chatbubble {
+override style.chatbubble {
   background_color = "#3a3a3c"
   padding = "10px 16px"
 }
 
-define style.chatavatar {
+override style.chatavatar {
   width = "48px"
   height = "48px"
 }
 
-define style.chatthread {
+override style.chatthread {
   gap = "12px"
 }
 ```
@@ -714,7 +714,7 @@ define style.chatthread {
 | `chatreplies` | The strip of replies under the thread. |
 | `chatreply` | One reply. |
 
-The thread's pacing is written on the layout's own stream, `stream.chatthread #advance=auto #stack=bottom`. A chat with other pacing, such as a longer `#pause` between messages, is a `layout chat` of your own, which takes the built-in one's place; write the props you want on its stream (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
+The thread's pacing is written on the layout's own stream, `stream.chatthread #advance=auto #stack=bottom`. A chat with other pacing, such as a longer `#pause` between messages, is a `replace layout chat` of your own, which takes the built-in one's place; write the props you want on its stream (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
 
 The chat's look comes from three states of an entry, which any stream's entries have:
 

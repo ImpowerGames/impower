@@ -1,6 +1,6 @@
 # 6. Layouts & Navigation
 
-So far every example lived in one `layout main`, which shows automatically. Real games often have more than one layout — a HUD over the action, a pause menu, a settings page. This page covers how to show, hide, and switch between them.
+So far every example lived in one layout, `main`, which shows automatically. Real games often have more than one layout — a HUD over the action, a pause menu, a settings page. This page covers how to show, hide, and switch between them.
 
 Navigation directives are written in your **story flow** (the same `[[ … ]]` directives you use for backdrops and sound), so your narrative drives what's on screen.
 
@@ -8,12 +8,12 @@ Navigation directives are written in your **story flow** (the same `[[ … ]]` d
 
 ## 6.1 The `main` layout
 
-A layout named `main` is shown from the start and stays up. It holds what is always visible: the HUD, the world. You don't have to open it.
+A layout named `main` is shown from the start and stays up. It holds what is always visible: the HUD, the world. You don't have to open it. Sparkdown has a `main` layout of its own, so write `replace` before `layout main` to put yours in its place.
 
 ```sparkdown
 store player = { hp = 8, max_hp = 10, gold = 20 }
 
-layout main {
+replace layout main {
   row.hud #child_gap=12 {
     text "Health: {player.hp}/{player.max_hp}"
     text "Gold: {player.gold}"
@@ -38,20 +38,20 @@ A layout holds a kind only where the element is sure to be on screen when the li
 A line goes to the elements its variant and speaker let in. Among those, an element named exactly after the kind, such as `dialogue`, takes the line ahead of one that only carries the kind as a class, such as `bubble.dialogue`, in every open layout. So `dialogue #variant=send` beside `bubble.dialogue #variant=receive` sends a `[receive]` line to the bubble, because the plain `dialogue` lets in only `send` lines. A layout whose element only carries the kind as a class still counts as holding the line when another open layout has an element named exactly after the kind that lets the line in; the line then shows in that other layout. Which of the two takes the line depends on what else is open, and counting the layout as holding it never leaves the line with nowhere to show.
 
 ```sparkdown
-screen textbox {
+replace screen textbox {
   frame {
     slot
   }
   continuemark
 }
 
-layout dialogue in textbox {
+replace layout dialogue in textbox {
   speakername #clear { text }
   speakerparen #clear { text }
   dialogue { text }
 }
 
-layout action in textbox {
+replace layout action in textbox {
   action { text }
 }
 
@@ -91,7 +91,7 @@ A menu is a kind like any other, and its kind is the option buttons, the element
 A layout of your own named `choices` takes the built-in one's place, and since the options arrive and leave with the layout, `@initial` and `@hide` give them a motion of their own:
 
 ```sparkdown
-layout choices {
+replace layout choices {
   choices {
     choice.0 #clear { text }
     choice.1 #clear { text }
@@ -99,7 +99,7 @@ layout choices {
   }
 }
 
-define style.choices {
+override style.choices {
   transition = "opacity 0.2s"
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
@@ -109,27 +109,27 @@ define style.choices {
 The built-in `choices` layout holds six option buttons and has no motion. `@showing(choices)` is true while the menu is up, so any element can react to it:
 
 ```sparkdown
-define style.textbox {
+override style.textbox {
   (@showing(choices)) { opacity = 0.6 }
 }
 ```
 
-A project whose own open layout holds the option buttons, such as its own `layout main`, keeps its menus there and `choices` does not open. While the text page is open its menus are on the page.
+A project whose own open layout holds the option buttons, such as its own `main` layout, keeps its menus there and `choices` does not open. While the text page is open its menus are on the page.
 
 `ui.layouts_initial` names the layouts and screens that are open when a run or a preview starts, besides `main`. With `"textbox"` in it, as it is by default, text shows in the built-in boxes from the start:
 
 ```sparkdown
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 ```
 
-A project that keeps its text elements in a layout of its own, such as its own `layout main`, keeps them there: by the first rule a line goes to the open layout that holds its kind, and no box opens beside it. Only a kind that no open layout holds opens a built-in box. A layout in `ui.layouts_initial` that holds a dialogue box (a `textbox` or `dialogue` element) is not opened at the start when `main` already holds text elements, so a project with its own `layout main` and its own `layout textbox` shows each line once.
+A project that keeps its text elements in a layout of its own, such as its own `main` layout, keeps them there: by the first rule a line goes to the open layout that holds its kind, and no box opens beside it. Only a kind that no open layout holds opens a built-in box. A layout in `ui.layouts_initial` that holds a dialogue box (a `textbox` or `dialogue` element) is not opened at the start when `main` already holds text elements, so a project with its own `main` layout and its own `layout textbox` shows each line once.
 
 Each part of the built-in boxes is marked [`#clear`](./Structure.md#clear-content-that-lasts-one-line), so it shows only what the current line puts in it. A box of your own needs the same marks on every part a line can leave out, or the last speaker's name stays up through a line of action:
 
 ```sparkdown
-layout main {
+replace layout main {
   textbox {
     speakername #clear { text }
     dialogue #clear { text }
@@ -153,7 +153,7 @@ Leaving `"textbox"` out of `ui.layouts_initial` starts the run with the screen c
 
 Image cues and layout directives still apply while no open layout holds a beat's text. The text and choices are not shown, and the play log says once per run: "No open layout shows this text. Open textbox or textstream." A beat whose text has no open layout waits for a click like any other beat. A menu still shows while the `textbox` screen is closed, because `choices` is not in that screen; only a menu that no layout can show, such as one whose own `layout choices` is placed in a closed screen, waits for a pick that cannot arrive.
 
-A layout's name styles its root unless the layout holds an element of that name, in which case the name reaches the element. The same goes for a screen: the `textbox` screen's body holds an element named `textbox`, so its root is `screentextbox`, and `define style.textbox { … }` styles the box itself.
+A layout's name styles its root unless the layout holds an element of that name, in which case the name reaches the element. The same goes for a screen: the `textbox` screen's body holds an element named `textbox`, so its root is `screentextbox`, and `override style.textbox { … }` styles the box itself.
 
 The `textbox` screen stacks above `main`'s `stage` and below `main`'s `screen`, so a `screen` animation such as a fade or flash covers the boxes. A layout opened later stacks above them both.
 
@@ -194,7 +194,7 @@ Every state draws `rim`, `frame` and `paper`, so any change of state pairs those
 #### The screen and the style
 
 ```sparkdown
-screen textbox {
+replace screen textbox {
   frame {
     box { image }
     slot
@@ -334,7 +334,7 @@ Each line waits for the bend it causes, and its letters start once the box has s
 The continue indicator and a menu button are drawn as layered pictures too. The continue indicator is driven by `@initial`, `@show`, and `@hide` presence states rather than inline opacity: while a line is typing it rests in `@initial`, when the line finishes it plays `@show` and settles into its normal style, and on the next line it plays `@hide` (if it declares finite hide motion) before returning to `@initial`. Any idle morph (`trigger = "appear"`, the default) inside an element restarts its timing—including any `delay`—whenever that element appears via presence `show`, so `ui_arrow` can hold its rest pose during a reveal transition and begin bobbing right as it settles. The button's `ui_button` bends to a raised shape while the pointer is over it and to a pressed shape while it is held:
 
 ```sparkdown
-define style.continuemark {
+override style.continuemark {
   image = "ui_arrow"
   (@initial) { opacity = 0 }
   (@show) { transition = "opacity 0.25s linear" }
@@ -393,7 +393,7 @@ The directive's picture stays through the next dialogue line, because nothing th
 The built-in `textstream` layout shows the story as a page of text and choices that keeps growing, the way interactive fiction reads. Open it at any point with `[[open textstream]]`, and the page covers the stage. While it is open it holds every kind of line, so no box opens. `[[close textstream]]` goes back to the stage and the boxes. The run carries on either way. To start a game on the page, name it in `ui.layouts_initial`:
 
 ```sparkdown
-define config.ui {
+override config.ui {
   layouts_initial = { "textstream" }
 }
 ```
@@ -443,24 +443,24 @@ The page draws every colour from five styles, so a game re-themes the whole page
 | `alert` | The line that ends the story when an error stopped it | `red40` | `red80` |
 
 ```sparkdown
-define style.paper {
+override style.paper {
   background_color = "slate10"
   color_scheme = "dark"
 }
 
-define style.ink {
+override style.ink {
   text_color = "slate95"
 }
 
-define style.accent {
+override style.accent {
   text_color = "orange80"
 }
 
-define style.muted {
+override style.muted {
   text_color = "slate70"
 }
 
-define style.alert {
+override style.alert {
   text_color = "red80"
 }
 ```
@@ -476,7 +476,7 @@ The page follows the reader's light or dark preference. The dark value in the ta
 | `"dark"` | The dark values everywhere, whatever the device says. |
 
 ```sparkdown
-define config.ui {
+override config.ui {
   color_scheme = "light"
 }
 ```
@@ -593,7 +593,7 @@ Here `panel` and its `header` stay on screen while the menu moves between `home`
 A screen's own elements can hold a picture that changes with the kind of line showing. This text box is drawn as one layered picture, `ui_box`, and its style chooses the picture's shape for an action line:
 
 ```sparkdown
-screen textbox {
+replace screen textbox {
   frame {
     box { image }
     slot
@@ -616,7 +616,7 @@ define morph.box_shape {
 
 The box bends to its action shape while an action line shows and back when a dialogue line follows, and each line's text waits for the bend. [The `image` property](./StyleProps.md#image) describes the values it takes and how it shares the box with a script line's picture.
 
-The screen's root element is named after the screen, so `define style.menu { … }` styles it, unless the body holds an element of that name, in which case the root is named `screenmenu`. A layout's root follows the same rule with the prefix `layout`, and a layout or screen named after a kind of text such as `title` or `heading` always takes the prefixed root, `layouttitle` or `screenheading`, so `define style.title { … }` styles the title text and `define style.layouttitle { … }` styles the root. Checkpoints and saves restore a screen's elements with its open layout.
+The screen's root element is named after the screen, so `override style.menu { … }` styles it, unless the body holds an element of that name, in which case the root is named `screenmenu`. A layout's root follows the same rule with the prefix `layout`, and a layout or screen named after a kind of text such as `title` or `heading` always takes the prefixed root, `layouttitle` or `screenheading`, so `override style.title { … }` styles the title text and `override style.layouttitle { … }` styles the root. Checkpoints and saves restore a screen's elements with its open layout.
 
 Show a layout in its screen's place with **`[[open <screen> to <layout>]]`**. `[[open menu to settings]]` shows `settings` inside `menu` and closes whatever `menu` was showing. A screen that is not showing yet appears with it.
 
@@ -701,10 +701,10 @@ end
 
 Every other ending holds the last frame without opening the ending screen: a `done` with nothing to return to, the closing `end` of a scene that nothing follows, running off the end of the script, and a runtime error. In each case the ▼ disappears and clicks no longer advance the story, because there is nothing left to show. To give players an ending screen, end the story with `fin`.
 
-Replace the ending screen with your own `layout ending` (an empty one shows nothing), or restyle the default mark with `define style.endmark`:
+Replace the ending screen with `replace layout ending` (an empty one shows nothing), or restyle the default mark with `override style.endmark`:
 
 ```sparkdown
-layout ending {
+replace layout ending {
   column.thanks {
     text "Thanks for playing!"
   }
@@ -718,17 +718,17 @@ define style.thanks {
   background_color = "rgb(0 0 0 / 60%)"
 }
 
-define style.endmark {
+override style.endmark {
   color = "sky60"
 }
 ```
 
 While the ending screen is open, `game.ending.active` is `true`, so any layout can react to it through a binding such as `{game.ending.active}`. A checkpoint keeps neither the open ending screen nor `game.ending.active`; it records only how the story ended, so a story that ended with `fin` opens its ending screen again when it resumes from there.
 
-The ending screen opens with the transition named by `ending_transition` in `define config.ui`, which is `"fade"` unless you change it:
+The ending screen opens with the transition named by `ending_transition` in `config.ui`, which is `"fade"` unless you change it:
 
 ```sparkdown
-define config.ui {
+override config.ui {
   ending_transition = "fade"
 }
 ```
@@ -737,7 +737,7 @@ define config.ui {
 
 ## 6.6 Scaling with screen size
 
-By default, Sparkdown scales your game UI uniformly from a `1920×1080` logical reference resolution so styles authored in `px` and `%` keep the same proportions across small editor preview panes, desktop windows, high-resolution monitors and mobile screens. Four fields in `define config.ui` control this scaling:
+By default, Sparkdown scales your game UI uniformly from a `1920×1080` logical reference resolution so styles authored in `px` and `%` keep the same proportions across small editor preview panes, desktop windows, high-resolution monitors and mobile screens. Four fields in `config.ui` control this scaling:
 
 | Field | Default | Meaning |
 | --- | --- | --- |
@@ -747,7 +747,7 @@ By default, Sparkdown scales your game UI uniformly from a `1920×1080` logical 
 | `match` | `1` | A number in `[0, 1]` used when `screen_match_mode` is `"match"`. `1` scales purely with height, `0` scales purely with width, and `0.5` uses the geometric mean of both. |
 
 ```sparkdown
-define config.ui {
+override config.ui {
   scale_with_screen_size = true
   reference_resolution = { width = 1920, height = 1080 }
   screen_match_mode = "match"
