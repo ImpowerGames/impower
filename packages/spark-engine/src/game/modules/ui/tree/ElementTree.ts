@@ -1,14 +1,23 @@
-import { toDataAttributeName } from "@impower/sparkdown/src/compiler/syntax";
+import {
+  DISPLAY_TARGET_ATTRIBUTE,
+  PRESENCE_ATTRIBUTE,
+  toDataAttributeName,
+} from "@impower/sparkdown/src/compiler/syntax";
 import type { ElementNode } from "@impower/sparkdown/src/compiler/types";
+import type { Event } from "../../../core/types/Event";
+import { ownEntry } from "../../../core/utils/ownEntry";
 import { Element, type ElementChanges } from "../classes/helpers/Element";
 import { CONTENT_TAGS, type LayoutCatalog } from "../inspect/LayoutCatalog";
 import type { LineLabels } from "../state/UIStateStore";
+import type { ElementState } from "../types/ElementState";
 import type { TextReasonRule } from "../types/TextReason";
 import type { LiveClears } from "../utils/liveClears";
 
 export const holdsContent = (el: Element): boolean => el.name.split(" ").some((c) => CONTENT_TAGS.has(c));
 
 export class ElementTree {
+  screenEdits = 0;
+
   protected _root?: Element;
 
   protected readonly _byId = new Map<string, Element>();
@@ -26,6 +35,16 @@ export class ElementTree {
   protected readonly _streamElements = new WeakSet<Element>();
 
   protected readonly _castElements = new WeakSet<Element>();
+
+  protected readonly _slots = new WeakMap<Element, Element[]>();
+
+  protected readonly _displayTargetMarks = new WeakMap<Element, string | null>();
+
+  protected readonly _entryUpdates = new Map<string, { style: Set<string>; attributes: Set<string> }>();
+
+  protected _events: Partial<
+    Record<string, Record<string, (event: Event) => void>>
+  > = {};
 
   protected readonly _changes: ElementChanges = {
     attached: (parent, child) => {
@@ -86,6 +105,111 @@ export class ElementTree {
     for (const child of element.children) {
       this.unindex(child);
     }
+  }
+
+  noteSlots(el: Element): void {
+    this._slots.set(el, this.slotsOf(el));
+  }
+
+  forgetSlots(el: Element): void {
+    this._slots.delete(el);
+  }
+
+  slotsReplaced(el: Element): boolean {
+    const slots = this._slots.get(el);
+    if (!slots) {
+      return false;
+    }
+    const now = this.slotsOf(el);
+    return now.length !== slots.length || now.some((slot) => !slots.includes(slot));
+  }
+
+  protected slotsOf(el: Element): Element[] {
+    return el.children.filter(
+      (child) =>
+        child.children.length === 0 &&
+        child.name.split(" ").some((c) => c === "text" || c === "stroke"),
+    );
+  }
+
+  noteDisplayTarget(element: Element, mark: string | null): boolean {
+    if (this._displayTargetMarks.get(element) === mark) {
+      return false;
+    }
+    this._displayTargetMarks.set(element, mark);
+    return true;
+  }
+
+  noteEntryUpdate(element: Element, state: ElementState | undefined): void {
+    const style = state?.style ? Object.keys(state.style) : [];
+    const attributes = Object.keys(state?.attributes ?? {}).filter(
+      (name) => name !== PRESENCE_ATTRIBUTE && name !== DISPLAY_TARGET_ATTRIBUTE,
+    );
+    if ((style.length === 0 && attributes.length === 0) || !this.insideStream(element)) {
+      return;
+    }
+    let updated = this._entryUpdates.get(element.id);
+    if (!updated) {
+      updated = { style: new Set(), attributes: new Set() };
+      this._entryUpdates.set(element.id, updated);
+    }
+    style.forEach((key) => updated!.style.add(key));
+    attributes.forEach((name) => updated!.attributes.add(name));
+  }
+
+  takeEntryUpdates(
+    element: Element,
+    style: Record<string, string | null>,
+    attributes: Record<string, string | null>,
+  ): ElementState | undefined {
+    const updated = this._entryUpdates.get(element.id);
+    if (!updated) {
+      return undefined;
+    }
+    this._entryUpdates.delete(element.id);
+    const restated = (keys: Set<string>, created: Record<string, string | null>) =>
+      Object.fromEntries([...keys].map((key) => [key, ownEntry(created, key) ?? null]));
+    return {
+      ...(updated.style.size > 0 ? { style: restated(updated.style, style) } : {}),
+      ...(updated.attributes.size > 0 ? { attributes: restated(updated.attributes, attributes) } : {}),
+    };
+  }
+
+  get listens(): boolean {
+    return Object.values(this._events).some((handlers) => Object.keys(handlers ?? {}).length > 0);
+  }
+
+  listensOn(id: string): boolean {
+    return Object.values(this._events).some((handlers) => handlers && Object.hasOwn(handlers, id));
+  }
+
+  listener(event: string, id: string): ((event: Event) => void) | undefined {
+    return this._events[event]?.[id];
+  }
+
+  listen(event: string, id: string, respond: (event: Event) => void): void {
+    (this._events[event] ??= {})[id] = respond;
+  }
+
+  unlisten(event: string, id: string): void {
+    delete this._events[event]?.[id];
+  }
+
+  forgetListeners(): void {
+    this._events = {};
+  }
+
+  dropListeners(ids: readonly string[]): { event: string; id: string }[] {
+    const dropped: { event: string; id: string }[] = [];
+    for (const [event, byId] of Object.entries(this._events)) {
+      for (const id of ids) {
+        if (byId && id in byId) {
+          delete byId[id];
+          dropped.push({ event, id });
+        }
+      }
+    }
+    return dropped;
   }
 
   notePath(el: Element, node: ElementNode, base: string | undefined): void {

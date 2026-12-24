@@ -703,8 +703,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _contents = new WeakMap<Element, Set<ContentKind>>();
 
-  protected _slots = new WeakMap<Element, Element[]>();
-
   protected _presence = new PresenceRecords<Element, PresenceRecord>();
 
   protected _leaving = new Map<Element, Leave>();
@@ -729,10 +727,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _realizationChange?: { promise: Promise<void>; resolve: () => void };
 
-  protected _events: Partial<
-    Record<string, Record<string, (event: Event) => void>>
-  > = {};
-
   protected _keptThroughConnect: string[] = [];
 
   protected _showingSent?: Map<string, number>;
@@ -751,15 +745,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _refreshAll = false;
 
-  protected _screenEdits = 0;
-
   protected _departures = 0;
 
   protected readonly _departed = new WeakSet<Element>();
 
   protected _displayTargetsChanged = false;
-
-  protected _displayTargetMarks = new WeakMap<Element, string | null>();
 
   protected _refreshing = false;
 
@@ -878,7 +868,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.settleBeat();
     this._exits.clear();
     this._inlineLayout = false;
-    this._events = {};
+    this.elementTree.forgetListeners();
     this._mountedLayouts = new Map();
     this._mountedScreens = new Map();
     this._premounts = new Map();
@@ -1249,7 +1239,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       !tree.shownValues ||
       !sameEntries(values, tree.shownValues) ||
       this.styleImageElements().length > 0 ||
-      Object.values(this._events).some((handlers) => Object.keys(handlers ?? {}).length > 0)
+      this.elementTree.listens
     ) {
       return undefined;
     }
@@ -1653,7 +1643,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._heldRoom.clear();
     this.casts.unmount();
     this._root = this.getOrCreateRootElement();
-    this._events = {};
+    this.elementTree.forgetListeners();
     this._reactive = true;
     this.constructStyles(themeVariables);
     if (this._game.program?.sparkle?.layouts) {
@@ -1904,6 +1894,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected set _root(root: Element | undefined) {
     this.elementTree.root = root;
+  }
+
+  protected get _screenEdits(): number {
+    return this.elementTree.screenEdits;
+  }
+
+  protected set _screenEdits(edits: number) {
+    this.elementTree.screenEdits = edits;
   }
 
   noteQueued(beats: readonly Instructions[]): void {
@@ -3171,8 +3169,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const visit = (element: Element) => {
       if (this.carriesDisplayTarget(element)) {
         const mark = reached.get(element)?.join(" ") ?? null;
-        if (this._displayTargetMarks.get(element) !== mark) {
-          this._displayTargetMarks.set(element, mark);
+        if (this.elementTree.noteDisplayTarget(element, mark)) {
           this._uiBatch.push(
             UpdateElementMessage.type.request({
               element: element.id,
@@ -3865,22 +3862,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (this._exits.size > 0) {
       this.dropExits((el) => destroyed.has(el));
     }
-    for (const [event, byId] of Object.entries(this._events)) {
-      if (!byId) {
-        continue;
-      }
-      for (const id of subtree) {
-        if (id in byId) {
-          delete byId[id];
-          this.enqueueUI(
-            UnobserveElementMessage.type.notification({
-              element: id,
-              event,
-              ...(retired ? { retired } : {}),
-            }),
-          );
-        }
-      }
+    for (const { event, id } of this.elementTree.dropListeners(subtree)) {
+      this.enqueueUI(
+        UnobserveElementMessage.type.notification({
+          element: id,
+          event,
+          ...(retired ? { retired } : {}),
+        }),
+      );
     }
     const records = this._state.styleImage;
     if (records) {
@@ -3933,41 +3922,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected _entryUpdates = new Map<string, { style: Set<string>; attributes: Set<string> }>();
-
-  protected noteEntryUpdate(element: Element, state: ElementState | undefined): void {
-    const style = state?.style ? Object.keys(state.style) : [];
-    const attributes = Object.keys(state?.attributes ?? {}).filter(
-      (name) => name !== PRESENCE_ATTRIBUTE && name !== DISPLAY_TARGET_ATTRIBUTE,
-    );
-    if ((style.length === 0 && attributes.length === 0) || !this.insideStream(element)) {
-      return;
-    }
-    let updated = this._entryUpdates.get(element.id);
-    if (!updated) {
-      updated = { style: new Set(), attributes: new Set() };
-      this._entryUpdates.set(element.id, updated);
-    }
-    style.forEach((key) => updated!.style.add(key));
-    attributes.forEach((name) => updated!.attributes.add(name));
-  }
-
   protected clearEntryUpdates(
     element: Element,
     style: Record<string, string | null>,
     attributes: Record<string, string | null>,
   ): void {
-    const updated = this._entryUpdates.get(element.id);
-    if (!updated) {
-      return;
+    const restated = this.elementTree.takeEntryUpdates(element, style, attributes);
+    if (restated) {
+      this.updateElement(element, restated);
     }
-    this._entryUpdates.delete(element.id);
-    const restated = (keys: Set<string>, created: Record<string, string | null>) =>
-      Object.fromEntries([...keys].map((key) => [key, ownEntry(created, key) ?? null]));
-    this.updateElement(element, {
-      ...(updated.style.size > 0 ? { style: restated(updated.style, style) } : {}),
-      ...(updated.attributes.size > 0 ? { attributes: restated(updated.attributes, attributes) } : {}),
-    });
   }
 
   protected updateElement(element: Element, state?: ElementState): void {
@@ -3981,7 +3944,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const content = state?.content;
     const style = state?.style;
     this.noteLayoutStyle(style);
-    this.noteEntryUpdate(element, state);
+    this.elementTree.noteEntryUpdate(element, state);
     const attributes =
       state?.attributes && Object.hasOwn(state.attributes, "class") && state.attributes["class"] == null
         ? { ...state.attributes, class: element.name }
@@ -5769,11 +5732,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected listen(el: Element, event: keyof EventMap, respond: (event: Event) => void): void {
-    this._events[event] ??= {};
-    this._events[event]![el.id] = (received: Event): void => {
+    this.elementTree.listen(event, el.id, (received) => {
       this.scopes.across(() => this._game.inOrder(() => respond(received)));
       this.refreshLayouts();
-    };
+    });
     this.markHandler(el);
     this.enqueueUI(
       ObserveElementMessage.type.notification({ element: el.id, event, stopPropagation: true, once: false }),
@@ -6579,17 +6541,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     const rebuilt = (el: Element) => roots.some((root) => this.isWithin(el, root));
-    const replaced = (el: Element) => {
-      if (rebuilt(el)) {
-        return true;
-      }
-      const slots = this._slots.get(el);
-      if (!slots) {
-        return false;
-      }
-      const now = this.slotsOf(el);
-      return now.length !== slots.length || now.some((slot) => !slots.includes(slot));
-    };
+    const replaced = (el: Element) => rebuilt(el) || this.elementTree.slotsReplaced(el);
     for (const [target, planned] of this.textRestorePlan()) {
       const elements = planned.filter(replaced);
       if (elements.length === 0) {
@@ -6616,14 +6568,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.streams.remounted(replaced, rebuilt, (el) => roots.some((root) => this.isWithin(root, el)));
     this.streams.rewriteHeld(
       (el) => roots.some((root) => this.isWithin(el, root) || this.isWithin(root, el)) || replaced(el),
-    );
-  }
-
-  protected slotsOf(el: Element): Element[] {
-    return el.children.filter(
-      (child) =>
-        child.children.length === 0 &&
-        child.name.split(" ").some((c) => c === "text" || c === "stroke"),
     );
   }
 
@@ -8290,15 +8234,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             once,
           }),
         );
-        this._events[event] ??= {};
-        this._events[event]![targetEl.id] = callback as (event: Event) => any;
+        this.elementTree.listen(event, targetEl.id, callback as (event: Event) => any);
       } else {
-        delete this._events[event]?.[targetEl.id];
-        if (
-          !Object.values(this._events).some(
-            (handlers) => handlers && Object.hasOwn(handlers, targetEl.id),
-          )
-        ) {
+        this.elementTree.unlisten(event, targetEl.id);
+        if (!this.elementTree.listensOn(targetEl.id)) {
           this.updateElementUncounted(targetEl, {
             attributes: { [HANDLER_ATTRIBUTE]: null },
           });
@@ -8761,10 +8700,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         $.noteContent("text", writing, !finalEvents);
         for (const el of writing) {
           if (finalEvents) {
-            $._slots.set(el, $.slotsOf(el));
+            $.elementTree.noteSlots(el);
           } else {
             $.contentsOf(el).delete("text");
-            $._slots.delete(el);
+            $.elementTree.forgetSlots(el);
           }
         }
         if (targetEls.length === 0) {
@@ -8832,7 +8771,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           } else {
             $.noteHidden(el, true);
           }
-          $._slots.delete(el);
+          $.elementTree.forgetSlots(el);
           this.hide(target, el, keepShown);
         }
       }
@@ -9934,11 +9873,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                   once: false,
                 }),
               );
-              ($._events["click"] ??= {})[button.id] = () => {
+              $.elementTree.listen("click", button.id, () => {
                 if (!$._game.ending) {
                   this._choose?.(index);
                 }
-              };
+              });
             }
             return button;
           });
@@ -12304,7 +12243,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (EventMessage.type.isNotification(msg)) {
       const params = msg.params;
       if (params.currentTargetId) {
-        const callback = this._events[params.type]?.[params.currentTargetId];
+        const callback = this.elementTree.listener(params.type, params.currentTargetId);
         if (callback) {
           this._uiOps += 1;
           callback(params);
