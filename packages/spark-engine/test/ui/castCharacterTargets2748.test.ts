@@ -4,6 +4,7 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { CastEntry } from "../../src/game/modules/ui/types/CastState";
+import { pictureShown } from "../../src/game/modules/ui/utils/pictureSequence";
 import { createHarness, flattenMessages, flushMicrotasks } from "./harness/uiTestHarness";
 import { beatText } from "@impower/sparkdown/test/vmReads";
 import { gameUnderTest } from "../harness/gameUnderTest";
@@ -248,7 +249,7 @@ end
 describe("a character's name keeps its place among the line's pictures (#2748)", () => {
   const pictureOf = (h: ReturnType<typeof play>, speaker: string) => {
     const events = h.entries().find((e) => e.speaker === speaker)?.image?.["portrait"] ?? [];
-    return h.ui.pictureShown(events) ? events.findLast((e) => e.assets?.length)?.assets ?? [] : [];
+    return pictureShown(events) ? events.findLast((e) => e.assets?.length)?.assets ?? [] : [];
   };
 
   test("a hide written before a new picture of the same character leaves the new picture on screen", () => {
@@ -365,7 +366,7 @@ end
     const [entry, ...rest] = h.entries();
     expect(rest).toEqual([]);
     expect(entry!.speaker).toBe("mia");
-    expect(h.ui.pictureShown(entry!.image?.["portrait"])).toBe(false);
+    expect(pictureShown(entry!.image?.["portrait"])).toBe(false);
     expect(entry!.text?.["speakername"]?.map((t) => t.text).join("")).toBe("MIA");
   });
 });
