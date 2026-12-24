@@ -1,0 +1,179 @@
+import { IGNORED_LIST_FIELD_CODE, KEYFRAMES_MIXED_CODE } from "../types/diagnosticTypes";
+import type { DerivedTable, GroupValidator, LocalSyntaxRule, ProjectCheck, ScriptRule, StatementValidator } from "./contracts";
+import { REFERENCE_VALIDATOR } from "./referenceValidator";
+import { CHARACTER_ALIAS_TABLE, CHARACTER_NAME_OWNERS } from "./tables/characterNames";
+import {
+  AMENDED_VALUE_TYPE,
+  ASSIGNED_VALUE_TYPE,
+  DEFINED_VALUE_TYPE,
+  EXPECTED_PROPERTY_VALUE,
+  EXPECTED_SELECTOR_TYPES,
+  SCHEMA_SCALAR_TYPES,
+} from "./tables/declarationExpectations";
+import { LAYER_NAME, SPARKLE_LAYER_NAMES, STRUCT_LAYER_NAMES } from "./tables/layerNames";
+import { CALLABLE, CLOSE_MATCH, RESOLVED_SELECTOR } from "./tables/lookups";
+import { IMAGE_OWNER, PICTURED_CHARACTER, PICTURE_OWNERS } from "./tables/pictureOwners";
+import { BUILTIN_GLOBAL_NAMES } from "./script/builtinGlobalNames";
+import { CONFIG_UI_SCALING } from "./script/configUiScaling";
+import { FRONT_MATTER_LINES } from "./script/frontMatterLines";
+import { FRONT_MATTER_TYPECHECK_MODE } from "./script/frontMatterTypecheckMode";
+import { MISPLACED_DECLARATIONS } from "./script/misplacedDeclarations";
+import { OPEN_BLOCKS } from "./script/openBlocks";
+import { OPEN_MARK_IN_TABLE } from "./script/openMarkInTable";
+import { SCENE_STRUCTURE } from "./script/sceneStructure";
+import { START_SCENE_PARAMETERS } from "./script/startSceneParameters";
+import { AMEND_TARGETS } from "./statement/amendTargets";
+import { AT_RULE_LISTS, BREAKPOINTS } from "./statement/atRuleLists";
+import { CLEAR_ANIMATIONS } from "./statement/clearAnimations";
+import { CLEAR_TARGETS } from "./statement/clearTargets";
+import { DEFINE_KINDS } from "./statement/defineKinds";
+import { DEFINITION_PROPERTIES } from "./statement/definitionProperties";
+import { MORPH_CLAUSES } from "./statement/morphClauses";
+import { PICTURE_CYCLES, PICTURE_DEFINES, PICTURE_LOOK, PICTURE_LOOK_FINDINGS, PICTURE_REFERENCES, PICTURE_VOCABULARY } from "./statement/pictureLooks";
+import { UNREFERENCED_COLLISIONS } from "./project/assetCollisions";
+import { ENTRY_TEMPLATES, LAYOUT_VARIANT_CLAIMS, LAYOUT_VARIANT_LIMITS, SPEAKER_NAMES, VARIANT_LAYOUTS } from "./project/layoutChecks";
+import { OPEN_PATHS } from "./statement/openPaths";
+import { SHOWING_NAMES } from "./statement/showingNames";
+import { START_SCENE, SCENE_DECLARED } from "./statement/startScene";
+import { STORY_TAGS } from "./statement/storyTags";
+import { STYLE_IMAGE_HOLDERS } from "./statement/styleImageHolders";
+import { TYPEWRITER_EFFECTS } from "./statement/typewriterEffects";
+import { UNSEEN_HIDES } from "./statement/unseenHides";
+import { USING_LINES } from "./statement/usingLines";
+import { WRITE_TARGETS } from "./statement/writeTargets";
+import { ALIAS_FORM } from "./syntax/aliasForm";
+import { AMEND_HEADER_FORM } from "./syntax/amendHeaderForm";
+import { BARE_GLUED_VALUES } from "./syntax/bareGluedValues";
+import { BUILTIN_TYPE_CONFLICT } from "./syntax/builtinTypeConflict";
+import { CUE_VARIANTS } from "./syntax/cueVariants";
+import { DIRECTIVE_ILLEGAL_CHAR, DIRECTIVE_SYNTAX, UNCLOSED_DIRECTIVE } from "./syntax/directiveSyntax";
+import { HYPHENATED_NAMES } from "./syntax/hyphenatedNames";
+import { MORPH_CLAUSE_FORM } from "./syntax/morphClauseForm";
+import { SELECTOR_SYNTAX } from "./syntax/selectorSyntax";
+import { SHOWING_POSITION } from "./syntax/showingPosition";
+import { SPARKLE_PROP_SYNTAX, SPARKLE_TREE_SYNTAX } from "./syntax/sparkleSyntax";
+import { STORE_SYNTAX } from "./syntax/storeSyntax";
+import { HEADER_TRAILING_TEXT, STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT } from "./syntax/storyTextSyntax";
+import { STRAY_CLAUSES } from "./syntax/strayClauses";
+import { UNNAMED_CLEAR } from "./syntax/unnamedClear";
+import { USING_LINE_FORM } from "./syntax/usingLineForm";
+import { KIND_REACHED, TYPES_OF_NAME } from "./tables/defineKinds";
+import { KNOWN_PROPERTIES, PROPERTY_PATHS, RECURSIVE_TYPES } from "./tables/definitionProperties";
+import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, LAYOUT_NAMED, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./tables/layoutElements";
+import { CLEARS_NO_STREAM, IMAGE_HOLDERS, LAYOUTS_SHOWN_IN, LINE_LAYOUT_HOLDS_ELEMENT, REACHED_COMPONENTS, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/layoutTrees";
+import { PICTURE_SPEECH, SPEECH_MORPH } from "./tables/pictureSpeech";
+
+export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
+  ALIAS_FORM,
+  AMEND_HEADER_FORM,
+  BARE_GLUED_VALUES,
+  BUILTIN_TYPE_CONFLICT,
+  CUE_VARIANTS,
+  DIRECTIVE_ILLEGAL_CHAR,
+  DIRECTIVE_SYNTAX,
+  HEADER_TRAILING_TEXT,
+  HYPHENATED_NAMES,
+  MORPH_CLAUSE_FORM,
+  SELECTOR_SYNTAX,
+  SHOWING_POSITION,
+  SPARKLE_PROP_SYNTAX,
+  SPARKLE_TREE_SYNTAX,
+  STORE_SYNTAX,
+  STORY_TAG_SYNTAX,
+  STRAY_CLAUSES,
+  UNCLOSED_BLOCK_COMMENT,
+  UNCLOSED_DIRECTIVE,
+  UNNAMED_CLEAR,
+  USING_LINE_FORM,
+];
+
+export const SCRIPT_RULES: readonly ScriptRule[] = [
+  BUILTIN_GLOBAL_NAMES,
+  CONFIG_UI_SCALING,
+  FRONT_MATTER_LINES,
+  FRONT_MATTER_TYPECHECK_MODE,
+  MISPLACED_DECLARATIONS,
+  OPEN_BLOCKS,
+  OPEN_MARK_IN_TABLE,
+  SCENE_STRUCTURE,
+  START_SCENE_PARAMETERS,
+];
+
+export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
+  REFERENCE_VALIDATOR,
+  AMEND_TARGETS,
+  AT_RULE_LISTS,
+  CLEAR_ANIMATIONS,
+  CLEAR_TARGETS,
+  DEFINE_KINDS,
+  DEFINITION_PROPERTIES,
+  MORPH_CLAUSES,
+  OPEN_PATHS,
+  PICTURE_DEFINES,
+  PICTURE_REFERENCES,
+  SHOWING_NAMES,
+  START_SCENE,
+  STORY_TAGS,
+  STYLE_IMAGE_HOLDERS,
+  TYPEWRITER_EFFECTS,
+  UNSEEN_HIDES,
+  USING_LINES,
+  WRITE_TARGETS,
+];
+
+export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_LAYOUTS, SPEAKER_NAMES, ENTRY_TEMPLATES, UNREFERENCED_COLLISIONS];
+
+export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES];
+
+export const PASS_SUPPRESSES: Readonly<Record<string, readonly string[]>> = {
+  validateMorphs: [KEYFRAMES_MIXED_CODE, IGNORED_LIST_FIELD_CODE],
+};
+
+export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
+  AMENDED_VALUE_TYPE,
+  ASSIGNED_VALUE_TYPE,
+  BREAKPOINTS,
+  CALLABLE,
+  CHARACTER_ALIAS_TABLE,
+  CHARACTER_NAME_OWNERS,
+  CLEARS_NO_STREAM,
+  CLOSE_MATCH,
+  CONTENT_NAMED,
+  DEFINED_VALUE_TYPE,
+  ELEMENT_CLOSE_MATCH,
+  ELEMENT_LABEL,
+  ELEMENT_NAMED,
+  ELEMENT_OF_CLASS,
+  EXPECTED_PROPERTY_VALUE,
+  EXPECTED_SELECTOR_TYPES,
+  IMAGE_HOLDERS,
+  IMAGE_OWNER,
+  KIND_REACHED,
+  KNOWN_PROPERTIES,
+  LAYER_NAME,
+  LAYOUT_VARIANT_CLAIMS,
+  LAYOUT_VARIANT_LIMITS,
+  LAYOUT_NAMED,
+  LAYOUTS_SHOWN_IN,
+  LINE_LAYOUT_HOLDS_ELEMENT,
+  PICTURED_CHARACTER,
+  PICTURE_LOOK,
+  PICTURE_LOOK_FINDINGS,
+  PICTURE_OWNERS,
+  PICTURE_SPEECH,
+  PROPERTY_PATHS,
+  RECURSIVE_TYPES,
+  REACHED_COMPONENTS,
+  RESOLVED_SELECTOR,
+  SCENE_DECLARED,
+  SCHEMA_SCALAR_TYPES,
+  SHOWING_NAMED,
+  SPARKLE_ELEMENTS,
+  SPARKLE_LAYER_NAMES,
+  SPEECH_MORPH,
+  STRUCT_ELEMENTS,
+  STRUCT_LAYER_NAMES,
+  SUBJECT_HOLDS_IMAGE,
+  TEXT_FALLBACK,
+  TYPES_OF_NAME,
+];

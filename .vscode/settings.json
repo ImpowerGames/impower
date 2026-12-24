@@ -31,7 +31,6 @@
     "Terminate batch job (Y/N)": "Y\r"
   },
   "terminal.integrated.persistentSessionReviveProcess": "onExitAndWindowClose",
-  "html.customData": ["./packages/sparkle/vscode.html-custom-data.json"],
   "[javascript]": {
     "editor.defaultFormatter": "esbenp.prettier-vscode",
     "editor.formatOnSave": true,
@@ -78,9 +77,12 @@
     "EOPL",
     "fadein",
     "fadeto",
+    "filteredimage",
     "Gliss",
     "implicits",
     "interactable",
+    "layeredaudio",
+    "layeredimage",
     "nodenext",
     "reparsed",
     "sparkdown",

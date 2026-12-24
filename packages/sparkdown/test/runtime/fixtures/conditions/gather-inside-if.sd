@@ -1,0 +1,13 @@
+store x = 1
+scene start
+  if x == 1 then
+    Tom enters.
+    -> meet
+  elseif x == 2 then
+    Sarah enters.
+    -> meet
+  end
+  label meet
+  Now they look at each other.
+  done
+end

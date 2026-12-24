@@ -23,7 +23,7 @@ export const uiSchemaDefinitions = () => ({
   shadow: {
     $schema: schema_shadow(),
   } as Record<string, ReturnType<typeof schema_shadow>>,
-  filtered_image: {
+  filteredimage: {
     $schema: schema_filtered_image(),
   } as Record<string, ReturnType<typeof schema_filtered_image>>,
   graphic: {

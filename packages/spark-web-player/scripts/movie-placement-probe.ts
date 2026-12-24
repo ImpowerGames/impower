@@ -1,0 +1,437 @@
+import { AssertionError } from "node:assert";
+import { writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+import { chromium } from "playwright";
+
+type Fixture = "known" | "learned" | "infinite";
+type First = "none" | "unframed" | "long";
+interface Case {
+  fixture: Fixture;
+  loop: boolean;
+  first: First;
+}
+interface Check {
+  case: string;
+  step: string;
+  ok: boolean;
+  detail: string;
+}
+interface Outcome {
+  checks: Check[];
+  rows: Record<string, unknown>[];
+}
+
+const outIndex = process.argv.indexOf("--out");
+const out = outIndex >= 0 ? process.argv[outIndex + 1] : undefined;
+
+const cases: Case[] = [];
+for (const fixture of ["known", "learned", "infinite"] as const) {
+  for (const loop of [true, false]) {
+    cases.push({ fixture, loop, first: "none" });
+  }
+}
+cases.push({ fixture: "known", loop: true, first: "unframed" });
+cases.push({ fixture: "infinite", loop: true, first: "unframed" });
+cases.push({ fixture: "known", loop: true, first: "long" });
+cases.push({ fixture: "infinite", loop: true, first: "long" });
+
+const packageDir = fileURLToPath(new URL("..", import.meta.url));
+const bundle = await build({
+  absWorkingDir: packageDir,
+  stdin: {
+    contents: [
+      `import UIManager from "./src/app/managers/UIManager";`,
+      `import { Application } from "./src/app/Application";`,
+      `import { Clock } from "@impower/spark-engine/src/game/core/classes/Clock";`,
+      `(window as any).probe = { UIManager, Application, Clock };`,
+    ].join("\n"),
+    resolveDir: packageDir,
+    loader: "ts",
+  },
+  bundle: true,
+  write: false,
+  platform: "browser",
+  format: "iife",
+  logLevel: "error",
+});
+
+const browser = await chromium.launch({ headless: true });
+let outcome: Outcome;
+try {
+  const page = await browser.newPage();
+  await page.setContent("<!doctype html><body></body>");
+  await page.addScriptTag({ content: bundle.outputFiles[0]!.text });
+  outcome = await page.evaluate(async (cases: Case[]): Promise<Outcome> => {
+    const { UIManager, Application, Clock } = (window as any).probe;
+    const delay = (ms: number) =>
+      new Promise<void>((resolve) => setTimeout(resolve, ms));
+    const mod = (t: number, d: number) => ((t % d) + d) % d;
+
+    const record = async (timeslice: number): Promise<string> => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 320;
+      canvas.height = 180;
+      const context = canvas.getContext("2d")!;
+      const stream = canvas.captureStream(30);
+      const recorder = new MediaRecorder(stream, {
+        mimeType: "video/webm;codecs=vp9",
+      });
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size) {
+          chunks.push(e.data);
+        }
+      };
+      const start = performance.now();
+      if (timeslice > 0) {
+        recorder.start(timeslice);
+      } else {
+        recorder.start();
+      }
+      await new Promise<void>((resolve) => {
+        const draw = () => {
+          const t = (performance.now() - start) / 1000;
+          context.fillStyle = "#222";
+          context.fillRect(0, 0, 320, 180);
+          context.fillStyle = "#08f";
+          context.fillRect(0, 0, (320 * t) / 3, 180);
+          context.fillStyle = "#fff";
+          context.fillText(t.toFixed(2), 10, 20);
+          if (t < 3) {
+            requestAnimationFrame(draw);
+          } else {
+            resolve();
+          }
+        };
+        draw();
+      });
+      recorder.stop();
+      await new Promise<void>((resolve) => {
+        recorder.onstop = () => resolve();
+      });
+      stream.getTracks().forEach((track) => track.stop());
+      return URL.createObjectURL(new Blob(chunks, { type: "video/webm" }));
+    };
+    const urls = { known: await record(0), infinite: await record(100) };
+    const knownSpan = await new Promise<number>((resolve) => {
+      const sizer = document.createElement("video");
+      sizer.muted = true;
+      sizer.onloadedmetadata = () => resolve(sizer.duration);
+      sizer.src = urls.known;
+    });
+
+    const native = Object.getOwnPropertyDescriptor(
+      HTMLMediaElement.prototype,
+      "currentTime",
+    )!;
+
+    const runCase = async (c: Case): Promise<Outcome> => {
+      const name = `${c.fixture} ${c.loop ? "loop" : "once"} ${c.first}`;
+      const checks: Check[] = [];
+      const rows: Record<string, unknown>[] = [];
+      const overlay = document.createElement("div");
+      document.body.appendChild(overlay);
+      let unframed = false;
+      let heldFrame: (() => void) | undefined;
+      const clock = new Clock(
+        {
+          get currentTime() {
+            return performance.now() / 1000;
+          },
+        },
+        (callback: () => void) => {
+          if (unframed) {
+            heldFrame = callback;
+            return 0;
+          }
+          return requestAnimationFrame(callback);
+        },
+      );
+      const reframe = () => {
+        unframed = false;
+        const frame = heldFrame;
+        heldFrame = undefined;
+        if (frame) {
+          requestAnimationFrame(frame);
+        }
+      };
+      const app = Object.create(Application.prototype);
+      Object.assign(app, {
+        _overlay: overlay,
+        _clock: clock,
+        _dolly: {},
+        _initialized: false,
+        _managers: [],
+        _paused: false,
+      });
+      const ui = new UIManager(app);
+      app._managers.push(ui);
+      clock.add((time: unknown) => app.update(time));
+      clock.start();
+
+      const video = document.createElement("video");
+      video.className = "object";
+      video.muted = true;
+      video.loop = c.loop;
+      video.style.cssText = "width:96px;height:54px";
+      let playing: { tally: number; game: number } | undefined;
+      const gapToClock = (): number | undefined => {
+        if (!playing) {
+          return undefined;
+        }
+        const t = playing.tally + clock.elapsedTime - playing.game;
+        const at: number = native.get!.call(video);
+        const d = span();
+        if (d === undefined) {
+          return Math.abs(at - t);
+        }
+        const gap = Math.abs(at - (c.loop ? mod(t, d) : Math.min(t, d)));
+        return c.loop ? Math.min(gap, d - gap) : gap;
+      };
+      const writes: { value: number; gap?: number }[] = [];
+      Object.defineProperty(video, "currentTime", {
+        configurable: true,
+        get() {
+          return native.get!.call(this);
+        },
+        set(value: number) {
+          writes.push({ value, gap: gapToClock() });
+          native.set!.call(this, value);
+        },
+      });
+      const inStepSeeks = (from: number) =>
+        writes.slice(from).filter((w) => w.gap !== undefined && w.gap <= 0.25);
+      let lastEvent = performance.now();
+      for (const type of [
+        "seeking",
+        "seeked",
+        "durationchange",
+        "loadedmetadata",
+        "ended",
+      ]) {
+        video.addEventListener(type, () => {
+          lastEvent = performance.now();
+        });
+      }
+      overlay.appendChild(video);
+      const loaded = new Promise<void>((resolve) =>
+        video.addEventListener("loadeddata", () => resolve(), { once: true }),
+      );
+      video.src = c.fixture === "infinite" ? urls.infinite : urls.known;
+
+      const settle = async () => {
+        const deadline = performance.now() + 5000;
+        await delay(50);
+        while (performance.now() < deadline) {
+          if (
+            !video.seeking &&
+            video.readyState >= 2 &&
+            performance.now() - lastEvent > 250
+          ) {
+            return;
+          }
+          await delay(25);
+        }
+      };
+      const snap = (step: string) => {
+        const row = {
+          case: name,
+          step,
+          currentTime: video.currentTime,
+          duration: String(video.duration),
+          seeking: video.seeking,
+          paused: video.paused,
+          ended: video.ended,
+          readyState: video.readyState,
+          position: ui.moviePlace(video, ui.clockTime(video)).anchor,
+          writes: writes.length,
+        };
+        rows.push(row);
+        return row;
+      };
+      let tally = 0;
+      const span = () =>
+        Number.isFinite(video.duration) && video.duration > 0
+          ? video.duration
+          : undefined;
+      const expected = (d: number) =>
+        c.loop ? mod(tally, d) : Math.min(tally, d);
+      const distance = (a: number, b: number, d: number) => {
+        const gap = Math.abs(a - b);
+        return c.loop && !video.paused ? Math.min(gap, d - gap) : gap;
+      };
+      const check = (step: string, tolerance: number) => {
+        const row = snap(step);
+        const d = span() ?? Infinity;
+        if (!c.loop) {
+          tally = Math.min(tally, d);
+        }
+        const want = Number.isFinite(d) ? expected(d) : tally;
+        const element = distance(video.currentTime, want, d);
+        const anchor = distance(
+          c.loop && Number.isFinite(d) ? mod(row.position, d) : row.position,
+          want,
+          d,
+        );
+        checks.push({
+          case: name,
+          step,
+          ok: !video.seeking && element <= tolerance && anchor <= tolerance,
+          detail: `element ${video.currentTime.toFixed(3)} anchor ${row.position.toFixed(3)} clock ${want.toFixed(3)} (duration ${row.duration}, tolerance ${tolerance})`,
+        });
+      };
+      const measure = (step: string) => {
+        const row = snap(step);
+        const d = span() ?? Infinity;
+        if (!c.loop) {
+          tally = Math.min(tally, d);
+        }
+        const want = Number.isFinite(d) ? expected(d) : tally;
+        const drift = distance(video.currentTime, want, d);
+        const anchor = distance(
+          c.loop && Number.isFinite(d) ? mod(row.position, d) : row.position,
+          want,
+          d,
+        );
+        Object.assign(row, { drift });
+        checks.push({
+          case: name,
+          step: `${step}: the anchor keeps the clock`,
+          ok: anchor <= 0.02,
+          detail: `element ${video.currentTime.toFixed(3)} (drift ${drift.toFixed(3)}) anchor ${row.position.toFixed(3)} clock ${want.toFixed(3)} (duration ${row.duration})`,
+        });
+      };
+      const pauseAndHold = async () => {
+        app.pause();
+        await settle();
+        tally = video.currentTime;
+        const held = video.currentTime;
+        await delay(500);
+        await settle();
+        checks.push({
+          case: name,
+          step: "paused after play, the frame stays",
+          ok: Math.abs(video.currentTime - held) <= 0.02 && !video.seeking,
+          detail: `${held.toFixed(3)} -> ${video.currentTime.toFixed(3)}`,
+        });
+        check("paused after play", 0.02);
+      };
+
+      if (c.first === "unframed" || c.first === "long") {
+        await loaded;
+        ui.startMovie(video);
+        const game = clock.elapsedTime;
+        playing = { tally: 0, game };
+        if (c.first === "unframed") {
+          await delay(300);
+          const held = writes.length;
+          unframed = true;
+          await delay(knownSpan * 2200);
+          const resumed = writes.length;
+          reframe();
+          await delay(600);
+          tally = clock.elapsedTime - game;
+          measure("playing after frames held back for two wraps");
+          checks.push({
+            case: name,
+            step: "no seek by the page while frames were held back",
+            ok: resumed === held,
+            detail: `page seeks: ${JSON.stringify(writes.slice(held, resumed))}`,
+          });
+        } else {
+          for (let i = 1; i <= 24; i += 1) {
+            await delay(500);
+            tally = clock.elapsedTime - game;
+            measure(`playing ${(i / 2).toFixed(1)} s`);
+          }
+        }
+        checks.push({
+          case: name,
+          step: "playing in step is not seeked",
+          ok: inStepSeeks(0).length === 0,
+          detail: `page seeks (value, gap to the clock): ${JSON.stringify(writes)}`,
+        });
+        playing = undefined;
+        await pauseAndHold();
+        snap("done");
+        clock.stop();
+        return { checks, rows };
+      }
+      if (c.fixture === "learned") {
+        ui.startMovie(video);
+        app.pause();
+        tally = 0;
+      } else {
+        await loaded;
+        ui.startMovie(video);
+        await delay(250);
+        app.pause();
+        tally = video.currentTime;
+      }
+
+      const writesBefore = writes.length;
+      const game = clock.elapsedTime;
+      playing = { tally, game };
+      app.unpause();
+      await delay(3800);
+      tally += clock.elapsedTime - game;
+      playing = undefined;
+      measure("playing");
+      checks.push({
+        case: name,
+        step: "playing in step is not seeked",
+        ok: inStepSeeks(writesBefore).length === 0,
+        detail: `page seeks while playing (value, gap to the clock): ${JSON.stringify(writes.slice(writesBefore))}`,
+      });
+
+      await pauseAndHold();
+      snap("done");
+      clock.stop();
+      return { checks, rows };
+    };
+
+    const results: Outcome[] = [];
+    for (const c of cases) {
+      results.push(await runCase(c));
+    }
+    return {
+      checks: results.flatMap((r) => r.checks),
+      rows: results.flatMap((r) => r.rows),
+    };
+  }, cases);
+} finally {
+  await browser.close();
+}
+
+for (const [i, check] of outcome.checks.entries()) {
+  console.log(
+    `${check.ok ? "ok" : "not ok"} ${i + 1} - ${check.case}: ${check.step} (${check.detail})`,
+  );
+}
+console.log("Drift of a playing movie's element from the clock (measured):");
+for (const row of outcome.rows) {
+  if (typeof row["drift"] === "number") {
+    console.log(
+      `  ${row["case"]}: ${row["step"]}: ${row["drift"].toFixed(3)} s`,
+    );
+  }
+}
+const retained = outcome.rows.filter(
+  (row) => row["duration"] === "Infinity" && !row["seeking"],
+);
+console.log(
+  `Infinity after a settle: ${retained.length ? retained.map((row) => `${row["case"]} at ${row["step"]}`).join("; ") : "none (Chromium reported each infinite file's duration once a seek or playback reached its end)"}`,
+);
+if (out) {
+  await writeFile(out, JSON.stringify(outcome, null, 2));
+}
+const failed = outcome.checks.filter((check) => !check.ok);
+console.log(
+  `${outcome.checks.length - failed.length} passed, ${failed.length} failed (${outcome.checks.length})`,
+);
+if (failed.length) {
+  throw new AssertionError({
+    message: `${failed.length} movie placement checks failed:\n${failed.map((check) => `  ${check.case}: ${check.step} (${check.detail})`).join("\n")}`,
+  });
+}

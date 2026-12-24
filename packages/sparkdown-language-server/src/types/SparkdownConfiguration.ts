@@ -1,6 +1,5 @@
-import { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types/SparkdownCompilerConfig";
+import { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types";
 
 export interface SparkdownConfiguration extends SparkdownCompilerConfig {
-  formatter?: { convertInkSyntaxToSparkdownSyntax?: boolean };
   editor?: { autoRenameFiles?: boolean };
 }

@@ -10,10 +10,21 @@ import { DidChangeConfigurationMessage } from "@impower/spark-editor-protocol/sr
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
 import { ExecuteCommandMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ExecuteCommandMessage";
 import type { File, Range } from "@impower/sparkdown/src/compiler";
-import type { SelectCompilerDocumentResult } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
-import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectedCompilerDocumentMessage";
+import { InspectDefinitionMessage } from "@impower/sparkdown/src/compiler/messages";
+import { definitionLookupResult, type DefinitionLookupResult, type DefinitionPoint, type DefinitionTarget } from "@impower/sparkdown/src/compiler/types";
+import { EditDefinitionMessage, type DefinitionEdit } from "@impower/sparkdown/src/compiler/messages";
+import type { DefinitionEditResult } from "@impower/sparkdown/src/compiler/types";
+import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
+import type { SelectCompilerDocumentResult } from "@impower/sparkdown/src/compiler/messages";
 import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { getSharedAssetCache } from "../assets/sharedAssetCache";
+import {
+  resolveDefinitionAt,
+  waitForVersion,
+  type DefinitionPreparation,
+  type DefinitionSettleEdit,
+  type DefinitionSettlement,
+} from "../../inspector/resolveDefinitionAt";
 import { applyPreviewHint } from "../utils/previewHint";
 import type { WorkerBusyParams } from "./messages/WorkerBusyMessage";
 import { PreviewHintMessage } from "./messages/PreviewHintMessage";
@@ -31,7 +42,12 @@ import WORKSPACE_INLINE_WORKER_STRING from "./workspace.worker";
 
 const ASSET_FILE_TYPES = new Set(["image", "audio", "font", "video"]);
 
-export function installWorkspaceWorker(connection: MessageConnection) {
+const AUDITION_WAIT_MS = 3000;
+
+export function installWorkspaceWorker(
+  connection: MessageConnection,
+  controllerListening: Promise<void>,
+) {
   const cache = getSharedAssetCache();
 
   class SparkdownGameWorkspace
@@ -40,17 +56,23 @@ export function installWorkspaceWorker(connection: MessageConnection) {
   {
     readonly gameLink: WorkerGameLink;
 
-    // The worker can be restarted in place (#679), so the text of each open
-    // document is kept here too.
     protected override _mirrorDocumentTexts = true;
+
+    protected override publishesStoryOfStandaloneCompiles = true;
+
+    protected override debouncesFromEdit = true;
+
+    protected override _changeCompileDebounceDelay = 25;
 
     protected _watchdog!: WorkerWatchdog;
 
     protected _hangListeners = new Set<(hang: WorkerHang) => void>();
 
-    /** Counts edits to open documents, which with the files revision says
-     *  whether the project has changed since a point was set aside. */
+    protected _selectionListeners = new Set<(selecting: boolean) => void>();
+
     protected _documentsRevision = 0;
+
+    protected _changeWaiters = new Set<() => void>();
 
     protected _setAside = new SetAsidePoints(() =>
       SetAsidePoints.revision(this._documentsRevision, this.filesRevision),
@@ -69,7 +91,6 @@ export function installWorkspaceWorker(connection: MessageConnection) {
           try {
             applyPreviewHint(cache, message.params);
           } catch (e) {
-            // A hint is an optimization; it must never take anything down.
             console.warn("Could not prefetch the selected scene's images:", e);
           }
         }
@@ -82,12 +103,6 @@ export function installWorkspaceWorker(connection: MessageConnection) {
       this.listenToCompiler(compiler);
     }
 
-    /** The worker has run a story without yielding for longer than the page
-     *  waits. Whatever it was asked since is unanswered and will stay so: it
-     *  is terminated and another started in its place, which is given the
-     *  project as the editor holds it and routes to the author's selection,
-     *  unless that is set aside (`respondToWorkerHang` decides what is, and
-     *  tells the listeners first). */
     protected onWorkerHang = (busy: WorkerBusyParams) => {
       this._watchdog.dispose();
       respondToWorkerHang(busy, {
@@ -109,6 +124,13 @@ export function installWorkspaceWorker(connection: MessageConnection) {
       this.restartCompiler().catch((e) => console.error(e));
     };
 
+    addSelectionListener(listener: (selecting: boolean) => void) {
+      this._selectionListeners.add(listener);
+      return () => {
+        this._selectionListeners.delete(listener);
+      };
+    }
+
     addWorkerHangListener(listener: (hang: WorkerHang) => void) {
       this._hangListeners.add(listener);
       return () => {
@@ -122,6 +144,22 @@ export function installWorkspaceWorker(connection: MessageConnection) {
 
     override onChangeTextDocument() {
       this._documentsRevision += 1;
+      for (const wake of [...this._changeWaiters]) wake();
+    }
+
+    override async changeTextDocument(
+      params: Parameters<SparkdownWorkspace["changeTextDocument"]>[0] & {
+        selection?: { selectedRange: Range; userEvent?: boolean };
+      },
+    ) {
+      const { selection, textDocument } = params;
+      if (selection && this.movesCompilePoint(selection)) {
+        this._documentSelected = {
+          file: textDocument.uri,
+          line: selection.selectedRange.start.line,
+        };
+      }
+      return super.changeTextDocument(params);
     }
 
     protected override compileStartFrom() {
@@ -129,7 +167,28 @@ export function installWorkspaceWorker(connection: MessageConnection) {
       return selected && !this.isSetAside(selected) ? selected : undefined;
     }
 
+    protected override movesCompilePoint(params: { userEvent?: boolean }) {
+      return Boolean(params.userEvent);
+    }
+
     override async selectTextDocument(params: {
+      textDocument: { uri: string };
+      selectedRange: Range;
+      docChanged: boolean;
+      userEvent?: boolean;
+    }) {
+      if (!params.userEvent) {
+        return this.selectPoint(params);
+      }
+      for (const listener of this._selectionListeners) listener(true);
+      try {
+        return await this.selectPoint(params);
+      } finally {
+        for (const listener of this._selectionListeners) listener(false);
+      }
+    }
+
+    protected async selectPoint(params: {
       textDocument: { uri: string };
       selectedRange: Range;
       docChanged: boolean;
@@ -142,12 +201,13 @@ export function installWorkspaceWorker(connection: MessageConnection) {
       if (!this.isSetAside(point)) {
         return super.selectTextDocument(params);
       }
-      // The worker routes to a selection as it arrives, and a route to this
-      // point is what stopped it answering: the selection is the author's,
-      // but the worker is not asked to route to it until the project changes.
-      this._documentSelected = point;
+      const received = this.receiveSelection();
+      const movesCompilePoint = this.movesCompilePoint(params);
+      if (movesCompilePoint) {
+        this._documentSelected = point;
+      }
       const result: SelectCompilerDocumentResult = { ...params };
-      this.sendNotification(SelectedCompilerDocumentMessage.method, result);
+      this.publishSelection(received, result, movesCompilePoint);
       return result;
     }
 
@@ -156,6 +216,67 @@ export function installWorkspaceWorker(connection: MessageConnection) {
         ProgramHeldMessage.type,
         { program },
       );
+    }
+
+    sourceVersion(uri: string) {
+      return this._documentVersions.get(uri) ?? this._watchedFiles.get(uri)?.version ?? undefined;
+    }
+
+    async inspectDefinition(type: string, point: DefinitionPoint): Promise<DefinitionLookupResult> {
+      await this._documentUpdates;
+      await this.compilerReady();
+      const version = this._documentVersions.get(point.uri);
+      while (this._documentVersions.get(point.uri) === version) {
+        await this._documentUpdates;
+        const filesRevision = this._filesRevision;
+        await this._fileUpdates;
+        const requested = new Map(this._documentVersions);
+        const response = await this.gameLink.request(InspectDefinitionMessage, { type, ...point });
+        if (this._documentVersions.get(point.uri) !== version || response.rejected) return;
+        if (this._filesRevision !== filesRevision) continue;
+        const { target } = response;
+        const scripts = target && (target.scripts ?? { [target.uri]: target.version });
+        if (scripts && !this.scriptsCurrent(scripts)) {
+          if (Object.keys(scripts).some(uri => this._documentVersions.get(uri) !== requested.get(uri))) continue;
+          return;
+        }
+        return definitionLookupResult(response);
+      }
+      return undefined;
+    }
+
+    async editDefinition(type: string, edit: DefinitionEdit): Promise<DefinitionEditResult> {
+      await this._documentUpdates;
+      await this.compilerReady();
+      if (this._documentVersions.get(edit.uri) !== edit.version) {
+        return { refused: "The script changed before the edit could be applied." };
+      }
+      return this.gameLink.request(EditDefinitionMessage, { type, ...edit });
+    }
+
+    settleDefinition<T extends DefinitionTarget, R>(
+      type: string,
+      edit: DefinitionSettleEdit,
+      preparation: DefinitionPreparation<T, R>,
+    ): Promise<DefinitionSettlement<T, R>> {
+      const versions = {
+        version: (uri: string) => this.sourceVersion(uri),
+        generation: (uri: string) => this.sourceGeneration(uri),
+      };
+      return resolveDefinitionAt<T, R>({
+        ...versions,
+        settled: async () => {
+          await this._documentUpdates;
+          await this.compilerReady();
+        },
+        reached: (uri, version, generation) => waitForVersion(versions, (wake) => {
+          this._changeWaiters.add(wake);
+          return () => this._changeWaiters.delete(wake);
+        }, { uri, version, generation }, AUDITION_WAIT_MS),
+        inspect: (point) => this.inspectDefinition(type, point) as Promise<DefinitionLookupResult<T>>,
+        compile: (uri) => this.compile(this.compileEntryFor(uri), false),
+        ...preparation,
+      }, edit);
     }
 
     override sendRequest<P, M extends string, R>(
@@ -204,6 +325,15 @@ export function installWorkspaceWorker(connection: MessageConnection) {
       });
     }
 
+    override async getFileImageSize(
+      uri: string,
+    ): Promise<{ width: number; height: number } | null | undefined> {
+      return connection.sendRequest(ExecuteCommandMessage.type, {
+        command: "sparkdown.getFileImageSize",
+        arguments: [uri],
+      });
+    }
+
     override async getFileVersion(uri: string): Promise<number> {
       return connection.sendRequest(ExecuteCommandMessage.type, {
         command: "sparkdown.getFileVersion",
@@ -219,6 +349,9 @@ export function installWorkspaceWorker(connection: MessageConnection) {
     }
 
     override async onDeletedFile(file: File) {
+      if (file?.type === "script") {
+        await this.sendNotification(RemovedCompilerFileMessage.method, { textDocument: { uri: file.uri } });
+      }
       if (ASSET_FILE_TYPES.has(file?.type) && file?.src) {
         cache.evictFile(file.src);
       }
@@ -227,8 +360,6 @@ export function installWorkspaceWorker(connection: MessageConnection) {
 
     override async onChangedFile(file: File) {
       if (ASSET_FILE_TYPES.has(file?.type) && file?.src) {
-        // Editing an asset re-stamps its `?v=` signature, so every resident
-        // url of the file is dead. Whatever needs the new bytes asks again.
         cache.evictFile(file.src);
       }
       return file;
@@ -239,13 +370,9 @@ export function installWorkspaceWorker(connection: MessageConnection) {
 
   connection.addEventListener("message", async (e) => {
     const message = e.data;
-    // Handle Workspace Events
     if (InitializeMessage.type.is(message)) {
       connection.sendResponse(message, async () => {
-        // The initial compile inside initialize() already delivers the
-        // program to the game via the CompiledProgram notification; no caller
-        // reads it from this response, so don't clone the multi-MB program
-        // into it too.
+        await controllerListening;
         await state.workspace.initialize(message.params);
         return {
           capabilities: {},
@@ -260,21 +387,13 @@ export function installWorkspaceWorker(connection: MessageConnection) {
     }
     if (DidChangeWatchedFilesMessage.type.is(message)) {
       const { changes } = message.params;
-      await Promise.all(
-        changes
-          .filter((change) => change.type == FileChangeType.Deleted)
-          .map((change) => state.workspace.deleteFile(change.uri)),
-      );
-      await Promise.all(
-        changes
-          .filter((change) => change.type == FileChangeType.Created)
-          .map((change) => state.workspace.createFile(change.uri)),
-      );
-      await Promise.all(
-        changes
-          .filter((change) => change.type == FileChangeType.Changed)
-          .map((change) => state.workspace.changeFile(change.uri)),
-      );
+      const results = await Promise.allSettled(changes.map((change) =>
+        change.type == FileChangeType.Deleted ? state.workspace.deleteFile(change.uri)
+          : change.type == FileChangeType.Created ? state.workspace.createFile(change.uri)
+            : state.workspace.changeFile(change.uri)));
+      for (const result of results) {
+        if (result.status === "rejected") console.warn("Could not apply a watched file change", result.reason);
+      }
       return;
     }
     if (DidOpenTextDocumentMessage.type.is(message)) {
@@ -290,7 +409,9 @@ export function installWorkspaceWorker(connection: MessageConnection) {
       return;
     }
     if (DidSelectTextDocumentMessage.type.is(message)) {
-      await state.workspace.selectTextDocument(message.params);
+      const { caret, ...selection } = message.params;
+      if (caret) selection.selectedRange = { start: caret, end: caret };
+      await state.workspace.selectTextDocument(selection);
       return;
     }
   });

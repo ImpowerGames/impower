@@ -1,0 +1,654 @@
+import { describe, expect, test } from "vitest";
+import { Coordinator } from "../../src/game/core/classes/Coordinator";
+import type { Game } from "../../src/game/core/classes/Game";
+import {
+  createHarness,
+  flushMicrotasks,
+  type UIHarness,
+} from "./harness/uiTestHarness";
+
+const PRESENCE = "data-presence";
+
+const SOURCE = `define config.ui {
+  layouts_initial = { }
+}
+
+define image.SPRITE {
+  src = "https://example.com/hero.png"
+}
+
+define style.dialogue {
+  opacity = 1
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "280ms" }
+  (@hide) { opacity = 0 }
+}
+
+define style.action {
+  opacity = 1
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+
+layout main {
+  portrait #clear {
+    image
+  }
+  dialogue #clear {
+    text
+  }
+  action #clear {
+    text
+  }
+}
+
+scene start
+  [[show portrait SPRITE]]
+end
+
+scene instant
+  <speed=0>All at once.
+end
+
+scene typed
+  Typed out.
+end
+`;
+
+const playing = (game: Game) => {
+  game.context.system.previewing = undefined;
+  game.context.system.composeBeats = true;
+};
+
+const wire = (messages: any[]): any[] =>
+  messages.flatMap((m: any) =>
+    m?.method === "ui/batch" &&
+    Array.isArray(m.params?.messages)
+      ? wire(m.params.messages)
+      : [m],
+  );
+
+const motions = (h: UIHarness) =>
+  wire(h.messages)
+    .filter((m: any) => m?.method === "ui/presence")
+    .flatMap((m: any) => m.params.effects);
+
+const textWrites = (h: UIHarness, target: string) =>
+  wire(h.messages).filter(
+    (m: any) =>
+      m?.method === "ui/write-text" &&
+      m.params?.target === target &&
+      m.params.instructions.length > 0,
+  );
+
+const typedWrites = (h: UIHarness, target: string) =>
+  textWrites(h, target).filter((m: any) => !m.params.held);
+
+const heldWrites = (h: UIHarness, target: string) =>
+  textWrites(h, target).filter((m: any) => m.params.held);
+
+const imageWrites = (h: UIHarness, target: string) =>
+  wire(h.messages).filter(
+    (m: any) => m?.method === "ui/write-image" && m.params?.target === target,
+  );
+
+const presenceOf = (h: UIHarness, id: string) => {
+  let presence: string | null | undefined;
+  for (const m of wire(h.messages)) {
+    if (
+      (m?.method === "ui/create" || m?.method === "ui/update") &&
+      m.params?.element === id &&
+      m.params.attributes &&
+      PRESENCE in m.params.attributes
+    ) {
+      presence = m.params.attributes[PRESENCE];
+    }
+  }
+  return presence;
+};
+
+const typed = (text: string, pause = 0.05) =>
+  [...text].map((letter, i) => ({ text: letter, after: i * pause }));
+
+const LEAD = 20;
+
+interface Scene {
+  h: UIHarness;
+  clock: { now: number };
+  sounds: number[];
+  portrait: string;
+  dialogue: string;
+  action: string;
+}
+
+async function scene(withPortrait = false): Promise<Scene> {
+  const h = createHarness(SOURCE, 0, {
+    reactive: true,
+    autoOpenAll: false,
+    holdPresence: true,
+    beforeConnect: playing,
+  });
+  await h.ready;
+  const clock = { now: 0 };
+  h.game.context.system.now = () => clock.now;
+  const audio = h.game.module.audio as any;
+  const sounds: number[] = [];
+  let next = 0;
+  audio.schedule = () => (next += 1);
+  audio.isReady = () => true;
+  audio.triggerAll = (_ids: number[], time: number) => {
+    sounds.push(time);
+  };
+  const ui = h.game.module.ui;
+  if (withPortrait) {
+    h.jumpToFlow("start");
+    ui.setMotion(true);
+    await ui.image.write("portrait", h.nextBeat()!.image!["portrait"]! as any, false);
+    h.releasePresence();
+    await flushMicrotasks(30);
+  }
+  const [portrait] = ui.findIds("portrait");
+  const [dialogue] = ui.findIds("dialogue");
+  const [action] = ui.findIds("action");
+  h.reset();
+  return { h, clock, sounds, portrait: portrait!, dialogue: dialogue!, action: action! };
+}
+
+async function tick(coordinator: Coordinator<Game>, times = 10) {
+  for (let i = 0; i < times; i += 1) {
+    await flushMicrotasks(10);
+    (coordinator as any)._onTick?.(100);
+  }
+  await flushMicrotasks(20);
+}
+
+async function play(h: UIHarness, beat: Record<string, unknown>) {
+  const coordinator = new Coordinator(h.game, { end: 0, ...beat } as any);
+  await tick(coordinator);
+  return coordinator;
+}
+
+async function release(s: Scene, at: number) {
+  s.clock.now = at;
+  s.h.releasePresence();
+  await flushMicrotasks(40);
+}
+
+const sound = { sound: [{ control: "play", assets: ["beep"] }] };
+
+const dialogueLine = {
+  text: { dialogue: typed("Hi there.") },
+  audio: sound,
+  image: { portrait: [{ control: "animate", with: [{ name: "shake" }] }] },
+};
+
+describe("a line that makes an element arrive (#2739)", () => {
+  test("schedules its text, its sound and its animate after the arrival ends", async () => {
+    const s = await scene(true);
+    const coordinator = await play(s.h, dialogueLine);
+    expect(motions(s.h)).toEqual([{ element: s.dialogue, presence: "show" }]);
+    expect(typedWrites(s.h, "dialogue")).toEqual([]);
+    expect(heldWrites(s.h, "dialogue")).toHaveLength(1);
+    expect(imageWrites(s.h, "portrait")).toEqual([]);
+    expect(s.sounds).toEqual([]);
+    expect((coordinator as any)._finishedExecution).toBe(false);
+
+    await release(s, 500);
+    await tick(coordinator, 1);
+
+    const [write] = typedWrites(s.h, "dialogue");
+    expect(write?.params.time).toBeGreaterThanOrEqual(500);
+    expect(write?.params.instructions.map((i: any) => i.text).join("")).toBe("Hi there.");
+    const [animate] = imageWrites(s.h, "portrait");
+    expect(animate?.params.time).toBeGreaterThanOrEqual(500);
+    expect(s.sounds).toEqual([500 + LEAD]);
+  });
+
+  test("shows a line at <speed=0> in full from the moment its element appears", async () => {
+    const s = await scene();
+    s.h.jumpToFlow("instant");
+    await play(s.h, s.h.nextBeat()! as any);
+    expect(motions(s.h)).toEqual([{ element: s.action, presence: "show" }]);
+    expect(s.h.heldPresence()).toHaveLength(1);
+    expect(heldWrites(s.h, "action")).toEqual([]);
+    const [write] = typedWrites(s.h, "action");
+    expect(write?.params.instructions.map((i: any) => i.text).join("")).toBe("All at once.");
+  });
+
+  test("holds a typed line of the same script until its element has arrived", async () => {
+    const s = await scene();
+    s.h.jumpToFlow("typed");
+    await play(s.h, s.h.nextBeat()! as any);
+    expect(motions(s.h)).toEqual([{ element: s.action, presence: "show" }]);
+    expect(typedWrites(s.h, "action")).toEqual([]);
+    expect(heldWrites(s.h, "action")).toHaveLength(1);
+  });
+
+  test("finishes the motion and shows the whole line on one click during the wait", async () => {
+    const s = await scene(true);
+    const coordinator = await play(s.h, dialogueLine);
+    expect(typedWrites(s.h, "dialogue")).toEqual([]);
+
+    s.clock.now = 100;
+    coordinator.onMessage({
+      jsonrpc: "2.0",
+      method: "event",
+      params: { type: "pointerdown", button: 0 },
+    } as any);
+    coordinator.onUpdate({ deltaMS: 100 } as any);
+    await tick(coordinator, 1);
+
+    expect(presenceOf(s.h, s.dialogue)).toBeNull();
+    const writes = typedWrites(s.h, "dialogue");
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.params).toMatchObject({ instant: true });
+    expect(writes[0]?.params.instructions.map((i: any) => i.text).join("")).toBe("Hi there.");
+    expect((coordinator as any)._finishedExecution).toBe(true);
+    expect(s.sounds).toEqual([100 + LEAD]);
+
+    await release(s, 400);
+    await tick(coordinator, 1);
+    expect(typedWrites(s.h, "dialogue")).toHaveLength(1);
+    expect(s.sounds).toHaveLength(1);
+  });
+
+  test("waits for nothing when the line is displayed instantly", async () => {
+    const s = await scene(true);
+    const coordinator = new Coordinator(s.h.game, { end: 0, ...dialogueLine } as any, {
+      settled: "presented",
+    });
+    await tick(coordinator, 1);
+    expect(motions(s.h)).toEqual([]);
+    const [write] = textWrites(s.h, "dialogue");
+    expect(write?.params.instant).toBe(true);
+    expect(write?.params.instructions.map((i: any) => i.text).join("")).toBe("Hi there.");
+    expect((coordinator as any)._finishedExecution).toBe(true);
+  });
+
+  test("starts at once when the line causes no motion", async () => {
+    const s = await scene();
+    const first = await play(s.h, { text: { dialogue: typed("Hi.") } });
+    await release(s, 300);
+    await tick(first, 1);
+    s.h.reset();
+    s.sounds.length = 0;
+
+    s.clock.now = 400;
+    await play(s.h, { text: { dialogue: typed("Again.") }, audio: sound });
+    expect(motions(s.h)).toEqual([]);
+    const [write] = textWrites(s.h, "dialogue");
+    expect(write?.params.time).toBe(400 + LEAD);
+    expect(s.sounds).toEqual([400 + LEAD]);
+  });
+});
+
+const BESIDE = (stream: boolean) => `define config.ui {
+  layouts_initial = { ${stream ? '"textstream"' : ""} }
+}
+
+define image.SPRITE {
+  src = "https://example.com/hero.png"
+}
+
+define image.OTHER {
+  src = "https://example.com/other.png"
+}
+
+define style.portrait {
+  opacity = 1
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "500ms" }
+}
+
+define style.action {
+  opacity = 1
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "500ms" }
+  (@hide) { opacity = 0 }
+}
+
+layout main {
+  portrait #clear {
+    image
+  }
+  action #clear {
+    text
+  }
+}
+
+layout menu {
+  panel {
+    text "Menu"
+  }
+}
+
+layout notes {
+  panel {
+    text "Notes"
+  }
+}
+
+define style.panel {
+  opacity = 1
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "500ms" }
+  (@hide) { opacity = 0 }
+}
+
+scene picture
+  [[show portrait SPRITE]]
+end
+
+scene words
+  A typed line.
+end
+
+scene swap
+  [[show portrait OTHER]] A typed line.
+end
+
+scene swapAfterWords
+  A typed line. [[show portrait OTHER]]
+end
+
+scene opening
+  [[open menu using fade]] Another typed line.
+end
+
+scene menuOnly
+  [[open menu using fade]]
+end
+
+scene notesAfterMenu
+  [[close menu]] [[open notes]]
+end
+`;
+
+async function beside(stream = false) {
+  const h = createHarness(BESIDE(stream), 0, {
+    reactive: true,
+    autoOpenAll: false,
+    holdPresence: true,
+    beforeConnect: playing,
+  });
+  await h.ready;
+  h.releasePresence();
+  await flushMicrotasks(30);
+  h.reset();
+  return h;
+}
+
+const typedOut = (h: UIHarness) =>
+  wire(h.messages).filter(
+    (m: any) =>
+      m?.method === "ui/write-text" &&
+      m.params.instructions.some((i: any) => (i.after ?? 0) > 0),
+  );
+
+describe("everything a line changes waits for its motion (#2739)", () => {
+  test("a picture-only line does not continue until its arrival ends", async () => {
+    const h = await beside();
+    h.jumpToFlow("picture");
+    const coordinator = new Coordinator(h.game, h.nextBeat()!);
+    await tick(coordinator);
+    expect(h.heldPresence().length).toBeGreaterThan(0);
+    expect(coordinator.shouldContinue()).toBe(0);
+    h.releasePresence();
+    await flushMicrotasks(40);
+    await tick(coordinator, 1);
+    expect(coordinator.shouldContinue()).toBe(1);
+  });
+
+  test("one click during a picture-only line's arrival finishes it and moves on", async () => {
+    const h = await beside();
+    h.jumpToFlow("picture");
+    const coordinator = new Coordinator(h.game, h.nextBeat()!);
+    await tick(coordinator);
+    const [portrait] = h.game.module.ui.findIds("portrait");
+    expect(presenceOf(h, portrait!)).toBe("initial");
+    coordinator.onMessage({
+      jsonrpc: "2.0",
+      method: "event",
+      params: { type: "pointerdown", button: 0 },
+    } as any);
+    expect(coordinator.shouldContinue()).toBe(1);
+    await flushMicrotasks(40);
+    expect(presenceOf(h, portrait!)).toBeNull();
+  });
+
+  test.each([
+    ["before the line's first word changes as the line starts", "swap", 1],
+    ["after its words waits for the line's arrival", "swapAfterWords", 0],
+  ])("a picture changed on an element already shown %s", async (_, scene, atLineStart) => {
+    const h = await beside();
+    const ui = h.game.module.ui;
+    h.jumpToFlow("picture");
+    ui.setMotion(true);
+    await ui.image.write("portrait", h.nextBeat()!.image!["portrait"]! as any, false);
+    h.releasePresence();
+    await flushMicrotasks(30);
+    h.reset();
+    h.jumpToFlow(scene);
+    await tick(new Coordinator(h.game, h.nextBeat()!));
+    expect(h.heldPresence().length).toBeGreaterThan(0);
+    expect(imageWrites(h, "portrait").filter((m: any) => m.params.instructions.length > 0)).toHaveLength(atLineStart);
+    expect(typedOut(h).filter((m: any) => !m.params.held)).toEqual([]);
+    h.releasePresence();
+    await flushMicrotasks(40);
+    expect(imageWrites(h, "portrait").filter((m: any) => m.params.instructions.length > 0)).toHaveLength(1);
+  });
+
+  test("a layout opened using a transition on the line holds the typing until its animation ends", async () => {
+    const h = await beside();
+    h.jumpToFlow("words");
+    await tick(new Coordinator(h.game, h.nextBeat()!));
+    h.releasePresence();
+    await flushMicrotasks(40);
+    h.reset();
+    h.jumpToFlow("opening");
+    await tick(new Coordinator(h.game, h.nextBeat()!));
+    expect(h.heldPresence()).toEqual([]);
+    const [animate] = wire(h.messages).filter((m: any) => m?.method === "ui/animate");
+    expect(animate).toBeDefined();
+    expect(typedOut(h).filter((m: any) => !m.params.held)).toEqual([]);
+    h.game.connection.receive({ jsonrpc: "2.0", id: animate.id, result: [0] } as any);
+    await flushMicrotasks(40);
+    expect(typedOut(h).filter((m: any) => !m.params.held)).toHaveLength(1);
+  });
+
+  test("a layout opened using a transition enters while the outgoing text leaves", async () => {
+    const h = await beside();
+    h.jumpToFlow("words");
+    await tick(new Coordinator(h.game, h.nextBeat()!));
+    h.releasePresence();
+    await flushMicrotasks(40);
+    const [action] = h.game.module.ui.findIds("action");
+    h.reset();
+    h.jumpToFlow("menuOnly");
+    await tick(new Coordinator(h.game, h.nextBeat()!));
+    const animations = () => wire(h.messages).filter((m: any) => m?.method === "ui/animate");
+    expect(motions(h)).toEqual([{ element: action, presence: "hide", lifts: true }]);
+    expect(animations()).toHaveLength(1);
+  });
+
+  test("a line that replaces a waiting one settles the arrival the waiting one had not played", async () => {
+    const h = await beside();
+    const ui = h.game.module.ui as any;
+    await ui.openLayout("menu", undefined, true);
+    await flushMicrotasks(30);
+    h.reset();
+    h.jumpToFlow("notesAfterMenu");
+    await tick(new Coordinator(h.game, h.nextBeat()!));
+    const notes = ui._mountedLayouts.get("notes").element.id;
+    expect(presenceOf(h, notes)).toBe("initial");
+    expect(motions(h).filter((m: any) => m.presence === "show")).toEqual([]);
+
+    await tick(new Coordinator(h.game, { end: 0, text: { action: typed("Next.") } } as any));
+    expect(presenceOf(h, notes)).toBeNull();
+  });
+
+  test("a line shown in a box and a stream at once holds the typing in both", async () => {
+    const h = await beside(true);
+    h.jumpToFlow("words");
+    await tick(new Coordinator(h.game, h.nextBeat()!));
+    expect(h.heldPresence().length).toBeGreaterThan(0);
+    const writes = typedOut(h);
+    expect(new Set(writes.map((m: any) => m.params.target)).size).toBeGreaterThan(1);
+    expect(writes.filter((m: any) => !m.params.held)).toEqual([]);
+    h.releasePresence();
+    await flushMicrotasks(40);
+    expect(typedOut(h).filter((m: any) => !m.params.held).length).toBe(writes.length);
+  });
+});
+
+describe("every kind of line waits behind one gate (#2739)", () => {
+  const cases: {
+    name: string;
+    prior: boolean;
+    beat: () => Record<string, unknown>;
+    continuesOnClick: number;
+  }[] = [
+    {
+      name: "a typed line",
+      prior: false,
+      beat: () => ({ text: { action: typed("Typed out.") } }),
+      continuesOnClick: 0,
+    },
+    {
+      name: "a line that closes a layout under a sound",
+      prior: true,
+      beat: () => ({ audio: sound }),
+      continuesOnClick: 0,
+    },
+    {
+      name: "a picture-only line that closes a layout",
+      prior: true,
+      beat: () => ({ image: { portrait: [{ control: "show", assets: ["SPRITE"] }] } }),
+      continuesOnClick: 1,
+    },
+    {
+      name: "a pause that closes a layout",
+      prior: true,
+      beat: () => ({ hold: true }),
+      continuesOnClick: 0,
+    },
+    {
+      name: "a beat that only closes a layout",
+      prior: true,
+      beat: () => ({}),
+      continuesOnClick: 1,
+    },
+  ];
+
+  for (const c of cases) {
+    test(`${c.name} does not continue before the wait ends, and one click starts it, shows it and finishes it`, async () => {
+      const h = await beside();
+      const audio = h.game.module.audio as any;
+      const sounds: number[] = [];
+      let next = 0;
+      audio.schedule = () => (next += 1);
+      audio.isReady = () => true;
+      audio.triggerAll = (_ids: number[], time: number) => {
+        sounds.push(time);
+      };
+      if (c.prior) {
+        h.jumpToFlow("words");
+        await tick(new Coordinator(h.game, h.nextBeat()!));
+        h.releasePresence();
+        await flushMicrotasks(40);
+        await h.game.module.ui.openLayout("menu", undefined, true);
+        await flushMicrotasks(30);
+        h.reset();
+        sounds.length = 0;
+      }
+      const closing = c.prior ? { layout: { menu: [{ control: "close", name: "menu" }] } } : {};
+      const coordinator = new Coordinator(h.game, { end: 0, ...c.beat(), ...closing } as any);
+      await tick(coordinator);
+      expect(h.heldPresence().length).toBeGreaterThan(0);
+      for (let i = 0; i < 5; i += 1) {
+        (coordinator as any)._elapsedMS += 1_000;
+        expect(coordinator.shouldContinue()).toBe(0);
+      }
+      expect(sounds).toEqual([]);
+      expect((coordinator as any)._finishedExecution).toBe(false);
+
+      coordinator.onMessage({
+        jsonrpc: "2.0",
+        method: "event",
+        params: { type: "pointerdown", button: 0 },
+      } as any);
+      expect(coordinator.shouldContinue()).toBe(c.continuesOnClick);
+      await flushMicrotasks(40);
+      expect(sounds).toHaveLength(1);
+      expect((coordinator as any)._finishedExecution).toBe(true);
+      const marks = wire(h.messages).filter(
+        (m: any) =>
+          (m?.method === "ui/create" || m?.method === "ui/update") &&
+          m.params?.attributes &&
+          "data-presence" in m.params.attributes,
+      );
+      expect(marks.at(-1)?.params.attributes["data-presence"]).toBeNull();
+    });
+  }
+});
+
+describe("a stream entry arriving with its line (#2739)", () => {
+  const PHONE = `define character.RAFFLES {
+  name = "RAFFLES"
+}
+
+layout phone {
+  thread {
+    stream {
+      template.dialogue.bubble { text }
+    }
+  }
+}
+
+define style.bubble {
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "400ms" }
+  (@hide) { opacity = 0 }
+}
+`;
+
+  const said = (text: string, extra: Record<string, unknown> = {}) => ({
+    text: {
+      speakername: [{ text: "RAFFLES" }],
+      dialogue: typed(text),
+    },
+    ...extra,
+  });
+
+  test("holds the line's typing until the entry has arrived", async () => {
+    const h = createHarness(PHONE, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      holdPresence: true,
+      beforeConnect: playing,
+    });
+    await h.ready;
+    const first = await play(
+      h,
+      said("slight problem", {
+        layout: {
+          phone: [{ control: "open", name: "phone" }],
+          dialogue: [{ control: "open", name: "dialogue" }],
+        },
+      }),
+    );
+    h.releasePresence();
+    await flushMicrotasks(40);
+    await tick(first, 1);
+    h.reset();
+
+    await play(h, said("doors locked"));
+    expect(motions(h).filter((m: any) => m.presence === "show")).toHaveLength(1);
+    const typedDialogue = () =>
+      typedOut(h).filter((m: any) => m.params.target === "dialogue" && !m.params.held);
+    expect(typedDialogue()).toEqual([]);
+    h.releasePresence();
+    await flushMicrotasks(40);
+    expect(typedDialogue()).toHaveLength(1);
+  });
+});

@@ -1,4 +1,8 @@
-import type { SparkDiagnostic } from "@impower/sparkdown/src/compiler/types/SparkDiagnostic";
+import type { SparkDiagnostic } from "@impower/sparkdown/src/compiler/types";
+import type {
+  DocumentDiagnosticReport,
+  DocumentSymbol,
+} from "vscode-languageserver-protocol";
 import { DiagnosticTag } from "@impower/spark-editor-protocol/src/enums/DiagnosticTag";
 import {
   InitializeMessage,
@@ -7,8 +11,28 @@ import {
 } from "@impower/spark-editor-protocol/src/protocols/InitializeMessage";
 import { InitializedMessage } from "@impower/spark-editor-protocol/src/protocols/InitializedMessage";
 import type { WorkspaceEdit } from "@impower/spark-editor-protocol/src/protocols/workspace/ApplyWorkspaceEditMessage";
+import {
+  FindTextMessage,
+  type FindTextParams,
+  type FindTextResult,
+} from "@impower/spark-editor-protocol/src/protocols/workspace/FindTextMessage";
+import type {
+  Location,
+  LocationLink,
+  Position,
+  Range,
+} from "vscode-languageserver-protocol";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
+import {
+  PreviewLineMessage,
+  type PreviewLineResult,
+} from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
+import {
+  PublishDiagnosticsMessage,
+  type PublishDiagnosticsParams,
+} from "@impower/spark-editor-protocol/src/protocols/textDocument/PublishDiagnosticsMessage";
 import { ConfigurationMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ConfigurationMessage";
+import { DidChangeConfigurationMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeConfigurationMessage";
 import {
   ClientCapabilities,
   ConfigurationParams,
@@ -20,17 +44,21 @@ import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modul
 import {
   CompiledProgramMessage,
   CompiledProgramParams,
-} from "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage";
-import { profilePhase } from "@impower/sparkdown/src/compiler/utils/profile";
+} from "@impower/sparkdown/src/compiler/messages";
+import { profilePhase } from "@impower/sparkdown/src/compiler/diagnostics";
 import {
   BrowserMessageReader,
   BrowserMessageWriter,
   createMessageConnection,
   MessageConnection,
 } from "vscode-jsonrpc/browser";
-import type { SparkProgram } from "../../../../../packages/sparkdown/src/compiler/types/SparkProgram";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import ConsoleLogger from "./ConsoleLogger";
-import { Workspace } from "./Workspace";
+import type { AssetUseRole } from "./assetUsage";
+import problems from "./problems/ProblemsStore";
+import type WorkspaceConfiguration from "./WorkspaceConfiguration";
+import type WorkspaceWindow from "./WorkspaceWindow";
+import { getWorkerUrl } from "../../../workers/workerUrl";
 const CLIENT_CAPABILITIES: ClientCapabilities = {
   workspace: {
     didChangeConfiguration: {
@@ -56,16 +84,9 @@ const CLIENT_CAPABILITIES: ClientCapabilities = {
         snippetSupport: true,
         commitCharactersSupport: true,
         documentationFormat: ["plaintext", "markdown"],
-        // deprecatedSupport: true,
-        // preselectSupport: true,
-        // tagSupport: { valueSet: [] },
-        // insertReplaceSupport: true,
-        // resolveSupport: { properties: ["documentation", "detail"] },
-        // insertTextModeSupport: { valueSet: [] },
         labelDetailsSupport: true,
       },
       completionItemKind: { valueSet: [] },
-      // insertTextMode: InsertTextMode.asIs,
       contextSupport: true,
       completionList: {
         itemDefaults: ["commitCharacters", "editRange", "insertTextFormat"],
@@ -131,37 +152,21 @@ const CLIENT_CAPABILITIES: ClientCapabilities = {
     foldingRange: {
       dynamicRegistration: true,
     },
-    // documentHighlight: {
-    //   dynamicRegistration: true,
-    // },
-    // codeAction: {
-    //   dynamicRegistration: true,
-    //   dataSupport: true,
-    //   codeActionLiteralSupport: {
-    //     codeActionKind: {
-    //       valueSet: [CodeActionKind.Source],
-    //     },
-    //   },
-    // },
-    // codeLens: {},
-    // documentLink: {
-    //   dynamicRegistration: true,
-    //   tooltipSupport: false,
-    // },
-    // rangeFormatting: {},
-    // onTypeFormatting: {},
-    // selectionRange: {},
-    // moniker: {},
   },
 };
 
-/** A reference location returned by `sparkdown/fileReferences` (find-usages). */
 export interface FileReferenceLocation {
   uri: string;
   range: {
     start: { line: number; character: number };
     end: { line: number; character: number };
   };
+}
+
+export interface AssetUsageAnswer {
+  version: number | undefined;
+  uses: Record<string, (FileReferenceLocation & { role: AssetUseRole; text: string })[]>;
+  scripts: { from: string; to: string; divert: boolean }[];
 }
 
 export default class WorkspaceLanguageServer {
@@ -209,8 +214,30 @@ export default class WorkspaceLanguageServer {
 
   protected _onInitialized: ((result: InitializeResult) => void)[] = [];
 
-  constructor() {
-    this._worker = new Worker("/sparkdown-language-server.js");
+  protected _publishedDiagnosticsListeners = new Set<
+    (params: PublishDiagnosticsParams) => void
+  >();
+
+  onPublishedDiagnostics(listener: (params: PublishDiagnosticsParams) => void) {
+    this._publishedDiagnosticsListeners.add(listener);
+    return () => {
+      this._publishedDiagnosticsListeners.delete(listener);
+    };
+  }
+
+  protected _workspace: {
+    configuration: WorkspaceConfiguration;
+    window: WorkspaceWindow;
+  };
+
+  constructor(workspace: {
+    configuration: WorkspaceConfiguration;
+    window: WorkspaceWindow;
+  }) {
+    this._workspace = workspace;
+    this._worker = new Worker(
+      getWorkerUrl("sparkdown-language-server", import.meta.env.BUILD_ID),
+    );
     this._worker.onerror = (e) => {
       console.error(e);
     };
@@ -232,7 +259,7 @@ export default class WorkspaceLanguageServer {
       (params: ConfigurationParams) => {
         const result = params.items.map((item) => {
           if (item.section === "sparkdown") {
-            return Workspace.configuration.settings;
+            return this._workspace.configuration.settings;
           }
           return {};
         });
@@ -242,59 +269,57 @@ export default class WorkspaceLanguageServer {
     this._connection.onNotification(
       CompiledProgramMessage.method,
       (params: CompiledProgramParams) => {
-        // Via the shared helper rather than raw marks: this fires once per
-        // compile for the life of the page, and user-timing entries are never
-        // evicted by the platform.
         profilePhase("start", `CompiledProgramMessage`);
         this.updateProgram(params.program);
         sendProtocolMessage(CompiledProgramMessage.type.notification(params));
         profilePhase("end", `CompiledProgramMessage`);
       },
     );
+    this._connection.onNotification(
+      PublishDiagnosticsMessage.method,
+      (params: PublishDiagnosticsParams) => {
+        problems.record(params);
+        for (const listener of this._publishedDiagnosticsListeners) {
+          listener(params);
+        }
+      },
+    );
     this._connection.onClose(() => {
       this.stop();
     });
     this._connection.listen();
+    this._workspace.configuration.onDidChange((params) => {
+      if (this._initializeResult) {
+        this._connection.sendNotification(
+          DidChangeConfigurationMessage.method,
+          params,
+        );
+      }
+    });
   }
 
   async start(
     projectPath: string,
     files: { uri: string }[],
   ): Promise<InitializeResult> {
-    const uri = Workspace.window.getOpenedDocumentUri();
+    const uri = this._workspace.window.getOpenedDocumentUri();
     this._initializeParams = {
       rootUri: projectPath,
       processId: null,
       capabilities: CLIENT_CAPABILITIES,
       initializationOptions: {
-        settings: Workspace.configuration.settings,
+        settings: this._workspace.configuration.settings,
         files,
         definitions: {
-          // builtins now come from the implicitly-imported builtins prelude
-          // (useBuiltinsPrelude is the compiler default); only the LSP-side
-          // optionals/schemas/descriptions are still supplied here.
           optionals: DEFAULT_OPTIONAL_DEFINITIONS,
           schemas: DEFAULT_SCHEMA_DEFINITIONS,
           descriptions: DEFAULT_DESCRIPTION_DEFINITIONS,
         },
         uri,
         workspace: projectPath,
-        // The editor main thread only reads diagnostics + scripts/pathLocations
-        // from `compiler/didCompile` (see SparkdownWorkspace.compile), so have
-        // the language server relay a slim program instead of the whole ~9MB
-        // per keystroke. The player and vscode keep the full relay.
         slimProgramNotifications: true,
-        // Filtered images resolve through the service worker's on-demand
-        // `?filters=` route in this host (#299), so the program doesn't need
-        // the inlined SVG source that dominated its payload. LS previews
-        // re-source it lazily from watched files.
         stripImageData: true,
-        // Nothing on this path reads the bytecode: the relay above is slim
-        // (uri/scripts/files/version) and the player runs its own compiler.
-        // Serializing it cost ~25-30ms per keystroke on a large project purely
-        // to be discarded (#345). ExportRuntime still runs, so diagnostics and
-        // pathLocations are unaffected.
-        emitCompiledProgram: false,
+        uriPathsAsWritten: true,
       },
       workspaceFolders: [
         {
@@ -350,15 +375,42 @@ export default class WorkspaceLanguageServer {
     return this._program;
   }
 
-  /** Read messages for the selected asset without requesting a full program. */
   async getFileDiagnostics(uri: string): Promise<SparkDiagnostic[]> {
     await this.initialization();
-    return (await this._connection.sendRequest<SparkDiagnostic[]>(
-      "sparkdown/fileDiagnostics", { uri },
-    )) ?? [];
+    return (
+      (await this._connection.sendRequest<SparkDiagnostic[]>(
+        "sparkdown/fileDiagnostics",
+        { uri },
+      )) ?? []
+    );
   }
 
-  /** Script locations that reference the asset at uri (find-usages). */
+  async pullDiagnostics(uri: string) {
+    await this.initialization();
+    const report = await this._connection.sendRequest<DocumentDiagnosticReport | null>(
+      "textDocument/diagnostic",
+      { textDocument: { uri } },
+    );
+    if (report?.kind !== "full") {
+      return null;
+    }
+    const version = Number(report.resultId);
+    return {
+      diagnostics: report.items,
+      version: Number.isInteger(version) && version >= 0 ? version : undefined,
+    };
+  }
+
+  async getDocumentSymbols(uri: string): Promise<DocumentSymbol[]> {
+    await this.initialization();
+    return (
+      (await this._connection.sendRequest<DocumentSymbol[] | null>(
+        "textDocument/documentSymbol",
+        { textDocument: { uri } },
+      )) ?? []
+    );
+  }
+
   async getFileReferences(uri: string): Promise<FileReferenceLocation[]> {
     await this.initialization();
     return (
@@ -369,11 +421,99 @@ export default class WorkspaceLanguageServer {
     );
   }
 
-  /**
-   * The `WorkspaceEdit` to rename the asset at `oldUri` to `newName` AND rewrite
-   * every reference to it. `null` when nothing applies. See the language
-   * server's `sparkdown/fileRenameEdits`.
-   */
+  async getAssetUsage(uri: string): Promise<AssetUsageAnswer | null> {
+    await this.initialization();
+    return (
+      (await this._connection.sendRequest<AssetUsageAnswer | null>(
+        "sparkdown/fileReferencesAll",
+        { uri },
+      )) ?? null
+    );
+  }
+
+  async getVariantPicture(
+    uri: string,
+    variant: { image: string; attributes: readonly string[] },
+    size: number,
+  ): Promise<{ src: string; layers: (string | null)[] } | null> {
+    await this.initialization();
+    return (
+      (await this._connection.sendRequest<{ src: string; layers: (string | null)[] } | null>(
+        "sparkdown/variantPicture",
+        { uri, variant, size },
+      )) ?? null
+    );
+  }
+
+  async getScriptReferences(
+    uri: string,
+  ): Promise<{ from: string; to: string; divert: boolean }[]> {
+    await this.initialization();
+    return (
+      (await this._connection.sendRequest<
+        { from: string; to: string; divert: boolean }[]
+      >("sparkdown/scriptReferences", { uri })) ?? []
+    );
+  }
+
+  async findText(params: FindTextParams): Promise<FindTextResult> {
+    await this.initialization();
+    return this._connection.sendRequest<FindTextResult>(
+      FindTextMessage.method,
+      params,
+    );
+  }
+
+  async getReferences(uri: string, position: Position): Promise<Location[]> {
+    await this.initialization();
+    return (
+      (await this._connection.sendRequest<Location[] | null>(
+        "textDocument/references",
+        {
+          textDocument: { uri },
+          position,
+          context: { includeDeclaration: true },
+        },
+      )) ?? []
+    );
+  }
+
+  async getDefinitions(uri: string, position: Position): Promise<Location[]> {
+    await this.initialization();
+    const result = await this._connection.sendRequest<
+      Location | Location[] | LocationLink[] | null
+    >("textDocument/definition", { textDocument: { uri }, position });
+    const list = result == null ? [] : Array.isArray(result) ? result : [result];
+    return list.map((l) =>
+      "targetUri" in l
+        ? { uri: l.targetUri, range: l.targetSelectionRange }
+        : l,
+    );
+  }
+
+  async prepareRename(uri: string, position: Position): Promise<Range | null> {
+    await this.initialization();
+    const result = await this._connection.sendRequest<
+      Range | { range: Range } | { defaultBehavior: boolean } | null
+    >("textDocument/prepareRename", { textDocument: { uri }, position });
+    if (!result || "defaultBehavior" in result) {
+      return null;
+    }
+    return "range" in result ? result.range : result;
+  }
+
+  async getRenameEdits(
+    uri: string,
+    position: Position,
+    newName: string,
+  ): Promise<WorkspaceEdit | null> {
+    await this.initialization();
+    return this._connection.sendRequest<WorkspaceEdit | null>(
+      "textDocument/rename",
+      { textDocument: { uri }, position, newName },
+    );
+  }
+
   async getFileRenameEdits(
     oldUri: string,
     newName: string,
@@ -385,12 +525,6 @@ export default class WorkspaceLanguageServer {
     );
   }
 
-  /**
-   * The source position `offset` beats away from (`uri`, `line`) — used by
-   * PageUp/PageDown navigation in the game preview. Resolved on demand by the
-   * language server so the program's `pathLocations` (~12k entries) never has
-   * to be shipped to the main thread with every compile.
-   */
   async getOffsetSourceLocation(
     uri: string,
     line: number,
@@ -400,6 +534,14 @@ export default class WorkspaceLanguageServer {
     return this._connection.sendRequest<{ file: string; line: number } | null>(
       "sparkdown/offsetSourceLocation",
       { uri, line, offset },
+    );
+  }
+
+  async getPreviewLine(uri: string, line: number): Promise<PreviewLineResult> {
+    await this.initialization();
+    return this._connection.sendRequest<PreviewLineResult>(
+      PreviewLineMessage.method,
+      { textDocument: { uri }, line },
     );
   }
 

@@ -1,53 +1,31 @@
 import { redo, selectAll, undo } from "@codemirror/commands";
-import { EditorSelection, EditorState } from "@codemirror/state";
+import { EditorSelection, EditorState, Extension, Facet } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { jumpToDefinition, jumpToDefinitionKeymap } from "./definition";
-import { formatDocument, formatKeymap } from "./formatting";
-import { findReferences, findReferencesKeymap } from "./references";
-import { renameKeymap, renameSymbol } from "./rename";
+import { changeableColorAt, changeColor } from "./color";
+import { jumpToDefinition } from "./definition";
+import { coarsePointer } from "./pointer";
+import { findReferences } from "./tools";
+import { renameSymbol } from "./rename";
+import { shortcutCommandFor } from "./shortcuts";
+import { EDITOR_SHORTCUT_ROWS, type EditorShortcutId } from "./shortcutTable";
+import { wordAt } from "../../codemirror-vscode-language/src/utils/wordAt";
 
 export type ContextMenuItem =
   | {
       label?: string;
       icon?: string;
-      shortcut?: string;
+      shortcut?: EditorShortcutId;
       command: (view: EditorView) => void;
-      /** The touch menu leaves this item out when nothing is selected. */
+      when?: (state: EditorState, pos: number) => boolean;
       needsSelection?: boolean;
-      /** The touch menu reopens for the new selection after this item runs. */
       keepsMenuOpen?: boolean;
-      /** While this returns true, the menu shows the item greyed out and
-       *  clicking it does nothing. */
+      keepsSelection?: boolean;
       disabled?: () => boolean;
     }
   | { type: "separator" };
 
-export function getShortcutLabel(key: string) {
-  return key
-    .split("-")
-    .map((k) => {
-      if (k === "Mod") {
-        return /Mac/.test(navigator.platform) ? "Cmd" : "Ctrl";
-      }
-      return k.length === 1 ? k.toUpperCase() : k;
-    })
-    .join("+");
-}
-
-/**
- * What the menu's Paste inserts: the text last copied or cut in any editor on
- * the page, one piece per copied selection range. Menu Paste reads only this,
- * because reading the system clipboard makes the browser ask the user for
- * access. It is held in memory and never stored.
- */
 let menuClipboard: { pieces: string[]; linewise: boolean } | null = null;
 
-/**
- * Passes `pieces`, joined by line breaks, through one of the editor's
- * clipboard filters, as CodeMirror does for keyboard copy and paste. Text a
- * filter changes is split into its lines, which become the pieces: CodeMirror
- * gives each line of a filtered text to its own range when the counts match.
- */
 function filterPieces(
   state: EditorState,
   filters: readonly ((text: string, state: EditorState) => string)[],
@@ -58,13 +36,6 @@ function filterPieces(
   return text === joined ? pieces : state.toText(text).toJSON();
 }
 
-/**
- * Records a copy for menu Paste and returns the text CodeMirror puts on the
- * system clipboard for it, after the editor's clipboard output filters. A
- * copy of bare carets is `linewise`: each piece is a whole line, and pasting
- * it at carets inserts it above their lines as CodeMirror's keyboard paste
- * does.
- */
 export function recordMenuClipboard(
   state: EditorState,
   pieces: string[],
@@ -79,16 +50,12 @@ export function recordMenuClipboard(
   return copied.join(state.lineBreak);
 }
 
-/** The selected text of each non-empty range, as the menu copies it. */
 function selectedPieces(view: EditorView) {
   return view.state.selection.ranges
     .filter((r) => !r.empty)
     .map((r) => view.state.sliceDoc(r.from, r.to));
 }
 
-/** Records the selection for menu Paste and also puts it on the system
- *  clipboard so other apps can paste it. A write the browser refuses is
- *  ignored: the menu's buffer still holds the text. */
 function copySelection(view: EditorView, pieces: string[]) {
   const text = recordMenuClipboard(view.state, pieces);
   navigator.clipboard?.writeText(text).catch(() => {});
@@ -113,9 +80,7 @@ export function copy(view: EditorView) {
     return;
   }
   copySelection(view, pieces);
-  // Android's selection toolbar leaves a caret, with its handle, at the end
-  // of what it copied.
-  if (isMobile()) {
+  if (view.state.facet(coarsePointer)) {
     view.dispatch({
       selection: EditorSelection.create(
         selection.ranges.map((r) => EditorSelection.cursor(r.to)),
@@ -126,28 +91,79 @@ export function copy(view: EditorView) {
   }
 }
 
-/**
- * Inserts the menu's buffer. When there is one piece per selection range,
- * each range gets its own piece; otherwise every range gets all the pieces
- * joined by line breaks, as CodeMirror's native multi-cursor paste does. The
- * text goes through the editor's clipboard input filters first, as a
- * keyboard paste does.
- */
+const pasteRefusedHandler = Facet.define<
+  (view: EditorView) => void,
+  ((view: EditorView) => void) | null
+>({
+  combine: (values) => values.at(-1) ?? null,
+});
+
+export function onPasteRefused(handler: (view: EditorView) => void): Extension {
+  return pasteRefusedHandler.of(handler);
+}
+
+const systemClipboard = () =>
+  typeof navigator.clipboard?.readText === "function"
+    ? navigator.clipboard
+    : null;
+
+export function pasteAvailable() {
+  return systemClipboard() != null || menuClipboard !== null;
+}
+
+function bufferText(state: EditorState) {
+  return menuClipboard ? menuClipboard.pieces.join(state.lineBreak) : null;
+}
+
 export function paste(view: EditorView) {
+  const clipboard = systemClipboard();
+  if (!clipboard) {
+    pasteBuffer(view);
+    return;
+  }
+  clipboard.readText().then(
+    (text) => {
+      const buffered = bufferText(view.state);
+      if (
+        buffered !== null &&
+        (text === buffered || text === buffered + view.state.lineBreak)
+      ) {
+        pasteBuffer(view);
+      } else if (text) {
+        pastePieces(view, view.state.toText(text).toJSON(), false, true);
+      }
+    },
+    () => {
+      view.state.facet(pasteRefusedHandler)?.(view);
+      pasteBuffer(view);
+    },
+  );
+}
+
+function pasteBuffer(view: EditorView) {
   if (!menuClipboard) {
     return;
   }
+  pastePieces(view, menuClipboard.pieces, menuClipboard.linewise, false);
+}
+
+function pastePieces(
+  view: EditorView,
+  copied: readonly string[],
+  copiedLinewise: boolean,
+  fromSystem: boolean,
+) {
   const { state } = view;
   const pieces = filterPieces(
     state,
     state.facet(EditorView.clipboardInputFilter),
-    menuClipboard.pieces,
+    [...copied],
   );
-  // CodeMirror pastes a line-wise copy as whole lines only while the text is
-  // still the copied text, so an input filter that changes it ends that.
-  const linewise = menuClipboard.linewise && pieces === menuClipboard.pieces;
+  const linewise = copiedLinewise && pieces.length === copied.length && pieces.every((p, i) => p === copied[i]);
   const joined = pieces.join(state.lineBreak);
-  const perRange = pieces.length === state.selection.ranges.length;
+  const perRange =
+    pieces.length === state.selection.ranges.length &&
+    (!fromSystem || pieces.length > 1);
   let i = 0;
   const pieceFor = () => (perRange ? pieces[i++]! : joined);
   let spec;
@@ -183,12 +199,12 @@ export const historyContextMenuItems: ContextMenuItem[] = [
   {
     label: "Undo",
     command: undo,
-    shortcut: getShortcutLabel("Mod-z"),
+    shortcut: "undo",
   },
   {
     label: "Redo",
     command: redo,
-    shortcut: getShortcutLabel("Mod-y"),
+    shortcut: "redo",
   },
 ];
 
@@ -196,50 +212,79 @@ export const textContextMenuItems: ContextMenuItem[] = [
   {
     label: "Cut",
     command: cut,
-    shortcut: getShortcutLabel("Mod-x"),
+    shortcut: "cut",
     needsSelection: true,
   },
   {
     label: "Copy",
     command: copy,
-    shortcut: getShortcutLabel("Mod-c"),
+    shortcut: "copy",
     needsSelection: true,
   },
   {
     label: "Paste",
     command: paste,
-    shortcut: getShortcutLabel("Mod-v"),
-    disabled: () => menuClipboard === null,
+    shortcut: "paste",
+    disabled: () => !pasteAvailable(),
   },
   {
-    label: "Select All",
+    label: "Select all",
     command: selectAll,
-    shortcut: getShortcutLabel("Mod-a"),
+    shortcut: "selectAll",
     keepsMenuOpen: true,
   },
 ];
 
+const HEX_COLOR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+const onName = (state: EditorState, pos: number) => {
+  const word = wordAt(state, pos);
+  if (!word) {
+    return false;
+  }
+  const hash = state.sliceDoc(word.from - 1, word.from) === "#" ? word.from - 1 : word.from;
+  return !HEX_COLOR.test(state.sliceDoc(hash, word.to));
+};
+
+const shortcutContextMenuItem = (
+  id: EditorShortcutId,
+  when: (state: EditorState, pos: number) => boolean,
+): ContextMenuItem => ({
+  label: EDITOR_SHORTCUT_ROWS.find((row) => row.id === id)?.name,
+  shortcut: id,
+  command: (view) => shortcutCommandFor(view.state, id)?.(view),
+  when,
+  keepsSelection: true,
+});
+
 export const lspContextMenuItems: ContextMenuItem[] = [
   {
-    label: "Rename Symbol",
+    label: "Rename",
     command: renameSymbol,
-    shortcut: getShortcutLabel(renameKeymap[0]?.key!),
+    shortcut: "rename",
+    when: onName,
   },
-  {
-    label: "Format Document",
-    command: formatDocument,
-    shortcut: getShortcutLabel(formatKeymap[0]?.key!),
-  },
+  shortcutContextMenuItem("format", (state) => !state.readOnly),
   { type: "separator" },
   {
-    label: "Find References",
+    label: "Find references",
     command: findReferences,
-    shortcut: getShortcutLabel(findReferencesKeymap[0]?.key!),
+    shortcut: "references",
+    when: onName,
   },
   {
-    label: "Go to Definition",
+    label: "Go to definition",
     command: jumpToDefinition,
-    shortcut: getShortcutLabel(jumpToDefinitionKeymap[0]?.key!),
+    shortcut: "definition",
+    when: onName,
+  },
+];
+
+export const colorContextMenuItems: ContextMenuItem[] = [
+  {
+    label: "Change color",
+    command: changeColor,
+    when: (state, pos) => changeableColorAt(state, pos) != null,
   },
 ];
 
@@ -247,22 +292,6 @@ export const defaultContextMenuItems: ContextMenuItem[] = [
   ...textContextMenuItems,
   { type: "separator" },
   ...lspContextMenuItems,
+  { type: "separator" },
+  ...colorContextMenuItems,
 ];
-
-export function isMobile() {
-  return (
-    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-      navigator.userAgent,
-    ) ||
-    (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
-    navigator.maxTouchPoints > 0
-  );
-}
-
-export function isIOS() {
-  return isMobile() && /iPad|iPhone|iPod/.test(navigator.userAgent);
-}
-
-export function isAndroid() {
-  return isMobile() && !isIOS();
-}

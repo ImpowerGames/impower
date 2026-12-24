@@ -1,0 +1,1092 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`text targets > action (default target) 1`] = `
+[
+  {
+    "id": "req-1",
+    "kind": "request",
+    "method": "ui/update",
+    "params": {
+      "attributes": {
+        "text": "The room is quiet.",
+      },
+      "breakpoints": {
+        "lg": 1536,
+        "md": 1152,
+        "sm": 960,
+        "xl": 1920,
+        "xs": 600,
+      },
+      "content": undefined,
+      "element": "e-1",
+      "style": {
+        "display": null,
+      },
+    },
+  },
+  {
+    "id": "req-2",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "instant": true,
+      "instructions": [
+        {
+          "control": "show",
+          "text": "T",
+        },
+        {
+          "after": 0.025,
+          "control": "show",
+          "text": "h",
+        },
+        {
+          "after": 0.05,
+          "control": "show",
+          "text": "e",
+        },
+        {
+          "after": 0.07500000000000001,
+          "control": "show",
+          "text": " ",
+        },
+        {
+          "after": 0.1,
+          "control": "show",
+          "text": "r",
+        },
+        {
+          "after": 0.125,
+          "control": "show",
+          "text": "o",
+        },
+        {
+          "after": 0.15,
+          "control": "show",
+          "text": "o",
+        },
+        {
+          "after": 0.175,
+          "control": "show",
+          "text": "m",
+        },
+        {
+          "after": 0.19999999999999998,
+          "control": "show",
+          "text": " ",
+        },
+        {
+          "after": 0.22499999999999998,
+          "control": "show",
+          "text": "i",
+        },
+        {
+          "after": 0.24999999999999997,
+          "control": "show",
+          "text": "s",
+        },
+        {
+          "after": 0.27499999999999997,
+          "control": "show",
+          "text": " ",
+        },
+        {
+          "after": 0.3,
+          "control": "show",
+          "text": "q",
+        },
+        {
+          "after": 0.325,
+          "control": "show",
+          "text": "u",
+        },
+        {
+          "after": 0.35000000000000003,
+          "control": "show",
+          "text": "i",
+        },
+        {
+          "after": 0.37500000000000006,
+          "control": "show",
+          "text": "e",
+        },
+        {
+          "after": 0.4000000000000001,
+          "control": "show",
+          "text": "t",
+        },
+        {
+          "after": 0.4250000000000001,
+          "control": "show",
+          "text": ".",
+        },
+      ],
+      "target": "action",
+    },
+  },
+]
+`;
+
+exports[`text targets > inline color via underline / centered styling 1`] = `
+[
+  {
+    "id": "req-1",
+    "kind": "request",
+    "method": "ui/update",
+    "params": {
+      "attributes": {
+        "text": "Some underlined words.",
+      },
+      "breakpoints": {
+        "lg": 1536,
+        "md": 1152,
+        "sm": 960,
+        "xl": 1920,
+        "xs": 600,
+      },
+      "content": undefined,
+      "element": "e-1",
+      "style": {
+        "display": null,
+      },
+    },
+  },
+  {
+    "id": "req-2",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "instant": true,
+      "instructions": [
+        {
+          "control": "show",
+          "text": "S",
+        },
+        {
+          "after": 0.025,
+          "control": "show",
+          "text": "o",
+        },
+        {
+          "after": 0.05,
+          "control": "show",
+          "text": "m",
+        },
+        {
+          "after": 0.07500000000000001,
+          "control": "show",
+          "text": "e",
+        },
+        {
+          "after": 0.1,
+          "control": "show",
+          "text": " ",
+        },
+        {
+          "after": 0.125,
+          "classes": [
+            "underline",
+          ],
+          "control": "show",
+          "text": "u",
+        },
+        {
+          "after": 0.15,
+          "classes": [
+            "underline",
+          ],
+          "control": "show",
+          "text": "n",
+        },
+        {
+          "after": 0.175,
+          "classes": [
+            "underline",
+          ],
+          "control": "show",
+          "text": "d",
+        },
+        {
+          "after": 0.19999999999999998,
+          "classes": [
+            "underline",
+          ],
+          "control": "show",
+          "text": "e",
+        },
+        {
+          "after": 0.22499999999999998,
+          "classes": [
+            "underline",
+          ],
+          "control": "show",
+          "text": "r",
+        },
+        {
+          "after": 0.24999999999999997,
+          "classes": [
+            "underline",
+          ],
+          "control": "show",
+          "text": "l",
+        },
+        {
+          "after": 0.27499999999999997,
+          "classes": [
+            "underline",
+          ],
+          "control": "show",
+          "text": "i",
+        },
+        {
+          "after": 0.3,
+          "classes": [
+            "underline",
+          ],
+          "control": "show",
+          "text": "n",
+        },
+        {
+          "after": 0.325,
+          "classes": [
+            "underline",
+          ],
+          "control": "show",
+          "text": "e",
+        },
+        {
+          "after": 0.35000000000000003,
+          "classes": [
+            "underline",
+          ],
+          "control": "show",
+          "text": "d",
+        },
+        {
+          "after": 0.37500000000000006,
+          "control": "show",
+          "text": " ",
+        },
+        {
+          "after": 0.4000000000000001,
+          "control": "show",
+          "text": "w",
+        },
+        {
+          "after": 0.4250000000000001,
+          "control": "show",
+          "text": "o",
+        },
+        {
+          "after": 0.4500000000000001,
+          "control": "show",
+          "text": "r",
+        },
+        {
+          "after": 0.47500000000000014,
+          "control": "show",
+          "text": "d",
+        },
+        {
+          "after": 0.5000000000000001,
+          "control": "show",
+          "text": "s",
+        },
+        {
+          "after": 0.5250000000000001,
+          "control": "show",
+          "text": ".",
+        },
+      ],
+      "target": "action",
+    },
+  },
+]
+`;
+
+exports[`text targets > inline wavy / shaky animations 1`] = `
+[
+  {
+    "id": "req-1",
+    "kind": "request",
+    "method": "ui/update",
+    "params": {
+      "attributes": {
+        "text": "This is wavy and shaky text.",
+      },
+      "breakpoints": {
+        "lg": 1536,
+        "md": 1152,
+        "sm": 960,
+        "xl": 1920,
+        "xs": 600,
+      },
+      "content": undefined,
+      "element": "e-1",
+      "style": {
+        "display": null,
+      },
+    },
+  },
+  {
+    "id": "req-2",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "instant": true,
+      "instructions": [
+        {
+          "control": "show",
+          "text": "T",
+        },
+        {
+          "after": 0.025,
+          "control": "show",
+          "text": "h",
+        },
+        {
+          "after": 0.05,
+          "control": "show",
+          "text": "i",
+        },
+        {
+          "after": 0.07500000000000001,
+          "control": "show",
+          "text": "s",
+        },
+        {
+          "after": 0.1,
+          "control": "show",
+          "text": " ",
+        },
+        {
+          "after": 0.125,
+          "control": "show",
+          "text": "i",
+        },
+        {
+          "after": 0.15,
+          "control": "show",
+          "text": "s",
+        },
+        {
+          "after": 0.175,
+          "control": "show",
+          "text": " ",
+        },
+        {
+          "after": 0.19999999999999998,
+          "control": "show",
+          "effects": [
+            {
+              "index": 0,
+              "name": "wavy",
+            },
+          ],
+          "text": "w",
+        },
+        {
+          "after": 0.22499999999999998,
+          "control": "show",
+          "effects": [
+            {
+              "index": 1,
+              "name": "wavy",
+            },
+          ],
+          "text": "a",
+        },
+        {
+          "after": 0.24999999999999997,
+          "control": "show",
+          "effects": [
+            {
+              "index": 2,
+              "name": "wavy",
+            },
+          ],
+          "text": "v",
+        },
+        {
+          "after": 0.27499999999999997,
+          "control": "show",
+          "effects": [
+            {
+              "index": 3,
+              "name": "wavy",
+            },
+          ],
+          "text": "y",
+        },
+        {
+          "after": 0.3,
+          "control": "show",
+          "text": " ",
+        },
+        {
+          "after": 0.325,
+          "control": "show",
+          "text": "a",
+        },
+        {
+          "after": 0.35000000000000003,
+          "control": "show",
+          "text": "n",
+        },
+        {
+          "after": 0.37500000000000006,
+          "control": "show",
+          "text": "d",
+        },
+        {
+          "after": 0.4000000000000001,
+          "control": "show",
+          "text": " ",
+        },
+        {
+          "after": 0.4250000000000001,
+          "control": "show",
+          "effects": [
+            {
+              "index": 0,
+              "name": "shaky",
+            },
+          ],
+          "text": "s",
+        },
+        {
+          "after": 0.4500000000000001,
+          "control": "show",
+          "effects": [
+            {
+              "index": 1,
+              "name": "shaky",
+            },
+          ],
+          "text": "h",
+        },
+        {
+          "after": 0.47500000000000014,
+          "control": "show",
+          "effects": [
+            {
+              "index": 2,
+              "name": "shaky",
+            },
+          ],
+          "text": "a",
+        },
+        {
+          "after": 0.5000000000000001,
+          "control": "show",
+          "effects": [
+            {
+              "index": 3,
+              "name": "shaky",
+            },
+          ],
+          "text": "k",
+        },
+        {
+          "after": 0.5250000000000001,
+          "control": "show",
+          "effects": [
+            {
+              "index": 4,
+              "name": "shaky",
+            },
+          ],
+          "text": "y",
+        },
+        {
+          "after": 0.5500000000000002,
+          "control": "show",
+          "text": " ",
+        },
+        {
+          "after": 0.5750000000000002,
+          "control": "show",
+          "text": "t",
+        },
+        {
+          "after": 0.6000000000000002,
+          "control": "show",
+          "text": "e",
+        },
+        {
+          "after": 0.6250000000000002,
+          "control": "show",
+          "text": "x",
+        },
+        {
+          "after": 0.6500000000000002,
+          "control": "show",
+          "text": "t",
+        },
+        {
+          "after": 0.6750000000000003,
+          "control": "show",
+          "text": ".",
+        },
+      ],
+      "target": "action",
+      "textEffects": {
+        "shaky": {
+          "$name": "shaky",
+          "$type": "texteffect",
+          "keyframes": [
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": 0.016667,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": 0.016667,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": -0.016667,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": -0.033333,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": -0.033333,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": 0,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": 0.033333,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": 0.033333,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": 0.016667,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": -0.016667,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": -0.016667,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": 0.033333,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": -0.033333,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": 0.016667,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": 0.033333,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": 0.016667,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": -0.016667,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": -0.016667,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": 0.016667,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": 0.033333,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": 0.016667,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": -0.033333,
+                },
+              },
+            },
+          ],
+          "timing": {
+            "delay": 0,
+            "direction": "normal",
+            "duration": 0.3,
+            "easing": "ease-in-out",
+            "fill": "none",
+            "iterations": "infinite",
+            "stagger_delay": 0.06,
+          },
+        },
+        "wavy": {
+          "$name": "wavy",
+          "$type": "texteffect",
+          "keyframes": [
+            {
+              "translate": {
+                "x": {
+                  "unit": "px",
+                  "value": 0,
+                },
+                "y": {
+                  "unit": "px",
+                  "value": 0,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "px",
+                  "value": 0,
+                },
+                "y": {
+                  "unit": "%",
+                  "value": -15,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "px",
+                  "value": 0,
+                },
+                "y": {
+                  "unit": "px",
+                  "value": 0,
+                },
+              },
+            },
+          ],
+          "timing": {
+            "delay": 0,
+            "direction": "normal",
+            "duration": 0.75,
+            "easing": "ease-in-out",
+            "fill": "none",
+            "iterations": "infinite",
+            "stagger_delay": 0.06,
+          },
+        },
+      },
+    },
+  },
+]
+`;
+
+exports[`text targets > multi-line action with whitespace + text-align wrapping 1`] = `
+[
+  {
+    "id": "req-1",
+    "kind": "request",
+    "method": "ui/update",
+    "params": {
+      "attributes": {
+        "text": "First line here.",
+      },
+      "breakpoints": {
+        "lg": 1536,
+        "md": 1152,
+        "sm": 960,
+        "xl": 1920,
+        "xs": 600,
+      },
+      "content": undefined,
+      "element": "e-1",
+      "style": {
+        "display": null,
+      },
+    },
+  },
+  {
+    "id": "req-2",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "instant": true,
+      "instructions": [
+        {
+          "control": "show",
+          "text": "F",
+        },
+        {
+          "after": 0.025,
+          "control": "show",
+          "text": "i",
+        },
+        {
+          "after": 0.05,
+          "control": "show",
+          "text": "r",
+        },
+        {
+          "after": 0.07500000000000001,
+          "control": "show",
+          "text": "s",
+        },
+        {
+          "after": 0.1,
+          "control": "show",
+          "text": "t",
+        },
+        {
+          "after": 0.125,
+          "control": "show",
+          "text": " ",
+        },
+        {
+          "after": 0.15,
+          "control": "show",
+          "text": "l",
+        },
+        {
+          "after": 0.175,
+          "control": "show",
+          "text": "i",
+        },
+        {
+          "after": 0.19999999999999998,
+          "control": "show",
+          "text": "n",
+        },
+        {
+          "after": 0.22499999999999998,
+          "control": "show",
+          "text": "e",
+        },
+        {
+          "after": 0.24999999999999997,
+          "control": "show",
+          "text": " ",
+        },
+        {
+          "after": 0.27499999999999997,
+          "control": "show",
+          "text": "h",
+        },
+        {
+          "after": 0.3,
+          "control": "show",
+          "text": "e",
+        },
+        {
+          "after": 0.325,
+          "control": "show",
+          "text": "r",
+        },
+        {
+          "after": 0.35000000000000003,
+          "control": "show",
+          "text": "e",
+        },
+        {
+          "after": 0.37500000000000006,
+          "control": "show",
+          "text": ".",
+        },
+      ],
+      "target": "action",
+    },
+  },
+]
+`;
+
+exports[`text targets > scene heading ($:) 1`] = `
+[
+  {
+    "id": "req-1",
+    "kind": "request",
+    "method": "ui/update",
+    "params": {
+      "attributes": {
+        "text": "INT. HOUSE - DAY",
+      },
+      "breakpoints": {
+        "lg": 1536,
+        "md": 1152,
+        "sm": 960,
+        "xl": 1920,
+        "xs": 600,
+      },
+      "content": undefined,
+      "element": "e-1",
+      "style": {
+        "display": null,
+      },
+    },
+  },
+  {
+    "id": "req-2",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "instant": true,
+      "instructions": [
+        {
+          "control": "show",
+          "text": "I",
+        },
+        {
+          "after": 0.025,
+          "control": "show",
+          "text": "N",
+        },
+        {
+          "after": 0.05,
+          "control": "show",
+          "text": "T",
+        },
+        {
+          "after": 0.07500000000000001,
+          "control": "show",
+          "text": ".",
+        },
+        {
+          "after": 0.1,
+          "control": "show",
+          "text": " ",
+        },
+        {
+          "after": 0.125,
+          "control": "show",
+          "text": "H",
+        },
+        {
+          "after": 0.15,
+          "control": "show",
+          "text": "O",
+        },
+        {
+          "after": 0.175,
+          "control": "show",
+          "text": "U",
+        },
+        {
+          "after": 0.19999999999999998,
+          "control": "show",
+          "text": "S",
+        },
+        {
+          "after": 0.22499999999999998,
+          "control": "show",
+          "text": "E",
+        },
+        {
+          "after": 0.24999999999999997,
+          "control": "show",
+          "text": " ",
+        },
+        {
+          "after": 0.27499999999999997,
+          "control": "show",
+          "text": "-",
+        },
+        {
+          "after": 0.3,
+          "control": "show",
+          "text": " ",
+        },
+        {
+          "after": 0.325,
+          "control": "show",
+          "text": "D",
+        },
+        {
+          "after": 0.35000000000000003,
+          "control": "show",
+          "text": "A",
+        },
+        {
+          "after": 0.37500000000000006,
+          "control": "show",
+          "text": "Y",
+        },
+      ],
+      "target": "heading",
+    },
+  },
+]
+`;
+
+exports[`text targets > title (^:) 1`] = `
+[
+  {
+    "id": "req-1",
+    "kind": "request",
+    "method": "ui/update",
+    "params": {
+      "attributes": {
+        "text": "My Title",
+      },
+      "breakpoints": {
+        "lg": 1536,
+        "md": 1152,
+        "sm": 960,
+        "xl": 1920,
+        "xs": 600,
+      },
+      "content": undefined,
+      "element": "e-1",
+      "style": {
+        "display": null,
+      },
+    },
+  },
+  {
+    "id": "req-2",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "instant": true,
+      "instructions": [
+        {
+          "control": "show",
+          "text": "My",
+        },
+        {
+          "control": "show",
+          "text": " ",
+        },
+        {
+          "control": "show",
+          "text": "Title",
+        },
+      ],
+      "target": "title",
+    },
+  },
+]
+`;
+
+exports[`text targets > transition (%:) 1`] = `
+[
+  {
+    "id": "req-1",
+    "kind": "request",
+    "method": "ui/update",
+    "params": {
+      "attributes": {
+        "text": "CUT TO:",
+      },
+      "breakpoints": {
+        "lg": 1536,
+        "md": 1152,
+        "sm": 960,
+        "xl": 1920,
+        "xs": 600,
+      },
+      "content": undefined,
+      "element": "e-1",
+      "style": {
+        "display": null,
+      },
+    },
+  },
+  {
+    "id": "req-2",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "instant": true,
+      "instructions": [
+        {
+          "control": "show",
+          "text": "C",
+        },
+        {
+          "after": 0.025,
+          "control": "show",
+          "text": "U",
+        },
+        {
+          "after": 0.05,
+          "control": "show",
+          "text": "T",
+        },
+        {
+          "after": 0.07500000000000001,
+          "control": "show",
+          "text": " ",
+        },
+        {
+          "after": 0.1,
+          "control": "show",
+          "text": "T",
+        },
+        {
+          "after": 0.125,
+          "control": "show",
+          "text": "O",
+        },
+        {
+          "after": 0.15,
+          "control": "show",
+          "text": ":",
+        },
+      ],
+      "target": "transitional",
+    },
+  },
+]
+`;

@@ -1,0 +1,27 @@
+export const LOOP_TUNNEL_SCRIPT = [
+  "const K = 1",
+  "store total = 0",
+  "store fns = {}",
+  "",
+  "scene early",
+  "  Early.",
+  "end",
+  "",
+  "scene helper",
+  "  Inside {total}.",
+  "  ->->",
+  "end",
+  "",
+  "scene start",
+  '  Begin {cycle|"a"|"b"}.',
+  "  & fns.f = function() return total end",
+  "  while total < K do",
+  "    -> helper ->",
+  "    total = total + 1",
+  "  end",
+  "  After {total} {fns.f()} {start}.",
+  "end",
+  "",
+].join("\n");
+
+export const SAVE_MARKER = "SAVE:";

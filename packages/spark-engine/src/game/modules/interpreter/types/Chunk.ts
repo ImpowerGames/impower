@@ -1,15 +1,22 @@
+import type { TextEffectApplication } from "@impower/sparkdown/src/compiler/types";
+import type { WithInstruction } from "../../../core/types/Instruction";
+
 export interface Chunk {
   tag?: string;
   control?: string;
   target?: string;
+  to?: string[];
   text?: string;
   assets?: string[];
   clauses?: {
     after?: number;
     over?: number;
-    to?: number;
+    to?: number | string;
+    at?: string;
     with?: string;
+    using?: string;
     ease?: string;
+    morph?: string;
     wait?: boolean;
     loop?: boolean;
     once?: boolean;
@@ -17,9 +24,13 @@ export interface Chunk {
     unmute?: boolean;
     now?: boolean;
   };
+  with?: WithInstruction[];
 
+  shown?: boolean;
+  inPrefix?: true;
   voicedSyllable?: boolean;
   punctuatedSyllable?: boolean;
+  timingContinues?: boolean;
   pitch?: number;
 
   speed: number;
@@ -36,6 +47,9 @@ export interface Chunk {
   bolded?: number;
   italicized?: number;
   underlined?: number;
-  wavy?: number;
-  shaky?: number;
+  struck?: number;
+  effects?: TextEffectApplication[];
+
+  classes?: string[];
+  look?: Record<string, string>;
 }

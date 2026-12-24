@@ -1,7 +1,10 @@
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView, highlightActiveLine, ViewUpdate } from "@codemirror/view";
+import type { ScreenplayConfig } from "../../../../../sparkdown-screenplay/src/types/ScreenplayConfig";
 import PREVIEW_THEME from "../constants/PREVIEW_THEME";
 import screenplayFormatting from "./screenplayFormatting";
+import { litBlockWidgets } from "./litBlockWidgets";
+import { screenplaySettings } from "./screenplaySettings";
 
 interface EditorConfig {
   textDocument: { uri: string; version: number; text: string };
@@ -12,6 +15,9 @@ interface EditorConfig {
     right?: number;
   };
   scrollToLineNumber?: number;
+  config?: ScreenplayConfig;
+  picks?: readonly number[];
+  scenesBefore?: number;
   onUpdate?: (update: ViewUpdate) => void;
 }
 
@@ -28,16 +34,16 @@ const createEditorView = (
     extensions: [
       EditorState.readOnly.of(true),
       EditorView.theme(PREVIEW_THEME),
-      EditorView.lineWrapping,
       EditorView.scrollMargins.of(() => {
         return scrollMargin ?? null;
       }),
       EditorView.updateListener.of((u) => {
         onUpdate?.(u);
       }),
+      screenplaySettings(config?.config, config?.picks, config?.scenesBefore),
       screenplayFormatting(),
       highlightActiveLine(),
-      // lineNumbers(),
+      litBlockWidgets,
     ],
   });
   const scrollToLine =
@@ -52,11 +58,6 @@ const createEditorView = (
         { y: "start" },
       )
     : undefined;
-  // Pin the EditorView's `root` to the parent's actual root at construction
-  // time. CodeMirror's style-mod uses this to decide where to mount theme
-  // stylesheets via adoptedStyleSheets. If left to default, it can resolve
-  // to `document` (so theme styles land in document.adoptedStyleSheets and
-  // never reach the editor when it lives inside a shadow root).
   const root = parent.getRootNode() as Document | ShadowRoot;
   const view = new EditorView({
     state: startState,

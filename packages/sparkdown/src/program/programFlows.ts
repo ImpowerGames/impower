@@ -1,6 +1,3 @@
-// Loads the engine's modules in the order that settles their import cycle
-// (see `CompilationAnnotator`).
-import "../inkjs/engine/Container";
 import {
   functionOfBody,
   functionShapeOf,
@@ -8,134 +5,136 @@ import {
   type FunctionShape,
   type StatementReads,
   type StatementShape,
-} from "../compiler/lower/utils/statementShape";
+} from "../compiler/lower/memo/statementShape";
 import { AuthorWarning } from "../inkjs/compiler/Parser/ParsedHierarchy/AuthorWarning";
 import { ConstantDeclaration } from "../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
 import { Divert } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { DivertTarget } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/DivertTarget";
 import { FlowBase } from "../inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowBase";
 import { FunctionCall } from "../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
+import { memoOf } from "../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
 import { Gather } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
 import { Knot } from "../inkjs/compiler/Parser/ParsedHierarchy/Knot";
-import type { ParsedObject } from "../inkjs/compiler/Parser/ParsedHierarchy/Object";
+import { ParsedObject } from "../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Statement } from "../inkjs/compiler/Parser/ParsedHierarchy/Statement";
 import { Stitch } from "../inkjs/compiler/Parser/ParsedHierarchy/Stitch";
 import type { Story } from "../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { Text } from "../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { Weave } from "../inkjs/compiler/Parser/ParsedHierarchy/Weave";
-import type { DebugMetadata } from "../inkjs/engine/DebugMetadata";
+import { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
 import type {
   BodySource,
   DeclarationSource,
   DeclaredGlobal,
   FlowSource,
-  ProgramFallback,
+  UnsupportedConstructSite,
   StatementSource,
 } from "./ChunkStore";
-import { ROOT_FLOW_NAME, SymbolKind } from "./ProgramSymbols";
+import type { ProgramEmitter } from "./ProgramEmitter";
+import { parameterKinds } from "./ProgramFacts";
+import { Op } from "./ProgramInstructions";
+import { SymbolKind } from "./ProgramSymbols";
+import { functionPartOf, writerOf } from "./functionStatement";
 
-/** What the compile knows of one top-level statement: where it stands, its
- *  syntax, the lowering inputs it recorded, and the shape its lowering found
- *  (`StatementShape`), whose offsets count from the statement's start. */
 export interface StatementRecord {
   uri: string;
-  /** The statement's first line in its script, counting from 0. */
   line: number;
-  /** The statement's source text. */
   source: () => string;
-  /** The statement's node name, starting column and source text. */
   syntax: () => string;
   reads: string;
   range: DebugMetadata | null;
-  /** The shape the statement's lowering recorded. */
   shape?: StatementShape;
-  /** The line (counting from 0) and column of an offset relative to the
-   *  statement's start. */
   lineAt?: (offset: number) => number;
   columnAt?: (offset: number) => number;
-  /** The text between two offsets relative to the statement's start. */
   text?: (from: number, to: number) => string;
-  /** The column at which a line of the script ends. */
+  fingerprint: () => string;
+  fingerprintOf?: (
+    from: number,
+    to: number,
+    cuts?: readonly { from: number; to: number }[],
+  ) => string;
   lineEnd?: (line: number) => number;
 }
 
 export interface ProgramFlowsInput {
-  /** The assembled parsed story of the compile. */
   story: Story;
-  /** The script the compile started from, whose top-level content is the
-   *  program's top-level flow. */
   uri: string;
-  /** The script the compiler seeds the builtins from, whose top-level
-   *  content holds declarations alone. */
   preludeUri?: string;
-  /** The compiled block each placed object came from. */
   blockOf(obj: ParsedObject): object | undefined;
   record(block: object): StatementRecord | undefined;
-  /** How many lines a script has. */
   lineCount(uri: string): number;
+  flowEndLine?(uri: string, header: number): number | undefined;
 }
 
-/** The program's flows as the chunk store builds them, or the construct
- *  that makes the program fall back. */
 export interface ProgramFlows {
   flows: FlowSource[];
-  /** The global declarations, one source per run of a declaring statement's
-   *  globals, in the order the story initializes them. */
   declarations: DeclarationSource[];
-  /** The first placement the build-out has not reached, in program order. */
-  fallback?: ProgramFallback;
-  /** Every such placement, counted by the construct it names. */
-  unsupported: Record<string, number>;
-  /** How many functions the program has: the functions declared at the top
-   *  level and those written inside statements. */
+  unsupported?: UnsupportedConstructSite;
+  unsupportedCounts: Record<string, number>;
   functions: number;
+  walked: number;
 }
 
-/**
- * The flows of an assembled parsed story, each as the statements its weave
- * holds, grouped by the compiled block each placed object came from. The top
- * level of the starting script is the flow named by the empty string; a scene
- * or a branch is a flow named by its qualified name. A block statement's
- * statements carry the statements of its bodies, from the shape its lowering
- * recorded.
- *
- * The compiler adds a few objects of its own: the `-> DONE` that ends a flow
- * that does not end itself, and the final gather and `done` of the top level.
- * A sequence that runs out ends its flow as those do, so they are left out.
- * Any other placement the build-out has not reached names a construct: a
- * flow's parameters, top-level content of an included script, and an object
- * no statement placed.
- *
- * The global declarations become the declaration statements of their
- * scripts, each holding the globals it declares in the order the story's
- * `global decl` container initializes them (constants first), under the
- * names that container assigns them.
- */
 export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
   const flows: FlowSource[] = [];
   const out: ProgramFlows = {
     flows,
     declarations: [],
-    unsupported: {},
+    unsupportedCounts: {},
     functions: 0,
+    walked: 0,
   };
+  let walk: WalkedContent | undefined;
   const fail = (construct: string, uri: string, line: number) => {
-    out.fallback ??= { construct, uri, line };
-    out.unsupported[construct] = (out.unsupported[construct] ?? 0) + 1;
+    if (walk) {
+      walk.failed = true;
+    }
+    out.unsupported ??= { construct, uri, line };
+    out.unsupportedCounts[construct] = (out.unsupportedCounts[construct] ?? 0) + 1;
   };
   const headerLines: { uri: string; line: number }[] = [];
-  // The flows of the functions declared at the top level, which span their
-  // own definitions.
+  const closes = new Map<FlowSource, number>();
   const functionFlows: FlowSource[] = [];
+  const flowFunctions = new Set<ParsedObject>();
+  const writes: DeclarationSource[] = [];
+
+  const flowStatementsOf = (
+    content: readonly ParsedObject[],
+    uri: string,
+    flowLine: number,
+  ): StatementSource[] => {
+    const walked = walkedContents.get(content);
+    if (walked && walked.uri === uri && walked.holds(input)) {
+      for (const [statement, writeUri] of walked.writes) {
+        write(statement, writeUri);
+      }
+      return walked.statements.slice();
+    }
+    walk = new WalkedContent(uri);
+    try {
+      const statements = statementsOf(content, uri, flowLine);
+      if (walk.failed) {
+        walkedContents.delete(content);
+      } else {
+        walk.statements = statements.slice();
+        walkedContents.set(content, walk);
+      }
+      return statements;
+    } finally {
+      walk = undefined;
+    }
+  };
 
   const statementsOf = (
     content: readonly ParsedObject[],
     uri: string,
     flowLine: number,
+    found?: (statement: StatementSource) => void,
   ): StatementSource[] => {
     const statements: StatementSource[] = [];
     let block: object | undefined;
+    let placed: ParsedObject | undefined;
     let objects: ParsedObject[] = [];
     const close = () => {
       if (!block) {
@@ -143,14 +142,19 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
       }
       const record = input.record(block);
       if (objects.every(isDeclaration)) {
-        // A statement that only declares runs nothing where it is written;
-        // its globals initialize with the declarations below.
       } else if (!record) {
         fail("Statement", uri, flowLine);
       } else if (record.uri !== uri) {
-        fail("IncludedFile", record.uri, record.line);
+        fail("a statement of another script", record.uri, record.line);
       } else {
-        statements.push(topLevelStatement(block, objects, record));
+        const statement = topLevelStatement(block, objects, record);
+        out.walked += 1;
+        walk?.pieces.push({ block, placed: placed!, record, line: record.line });
+        if (found) {
+          found(statement);
+        } else {
+          statements.push(statement);
+        }
       }
       block = undefined;
       objects = [];
@@ -161,12 +165,8 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
         if (!owner) {
           close();
           if (obj instanceof Weave) {
-            // An included script's top level, which the story places where
-            // the script is included.
-            visit(obj.content);
+            memberWrites(obj);
           } else if (isDeclaration(obj)) {
-            // A declaration placed by no statement the compile recorded;
-            // the declarations below name it if it declares a global.
           } else if (!isCompilerEnding(list, i) && !isIncludeNewline(obj)) {
             fail(obj.typeName, uri, flowLine);
           }
@@ -175,6 +175,12 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
         if (owner !== block) {
           close();
           block = owner;
+          placed = obj;
+        }
+        if (obj instanceof Weave && obj.isChooseBlock && obj.assembledFrom) {
+          objects.push(obj.assembledFrom);
+          visit(obj.content.slice(obj.assembledFrom.content.length));
+          return;
         }
         objects.push(...(obj instanceof Statement ? obj.content : [obj]));
       });
@@ -184,15 +190,24 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
     return statements;
   };
 
-  // A function declared at the top level is a flow of its own, whose one
-  // statement is its definition: the chunk binds the parameters and enters
-  // the body. So is one written at the top level inside a `do` block, whose
-  // content the story takes as its own, with the function among its flows:
-  // its definition is the statement of the block's body that writes it. So
-  // is the evaluator a UI binding's lowering hoisted to the top level under a
-  // name of its own, whose definition is the binding's source. A function a
-  // statement creates as a value is a block of that statement's chunk, which
-  // the statement's source carries.
+  const memberWrites = (weave: Weave) => {
+    const uri = scriptOf(weave.content, input);
+    if (uri !== undefined) {
+      statementsOf(weave.content, uri, 0, (statement) => write(statement, uri));
+    }
+  };
+  const write = (statement: StatementSource, uri: string) => {
+    walk?.writes.push([statement, uri]);
+    const kept = keptWrites.get(statement);
+    if (kept?.uri === uri) {
+      writes.push(kept);
+      return;
+    }
+    const source = { ...statement, block: writeKey(statement.block), uri, globals: [] };
+    keptWrites.set(statement, source);
+    writes.push(source);
+  };
+
   const visitFunction = (flow: FlowBase, header: object | undefined) => {
     out.functions += 1;
     const own = functionShapeOf.get(flow);
@@ -209,38 +224,36 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
       return;
     }
     const shape = record?.shape;
-    // The definition at the top level is the statement, whose function the
-    // compile builds anew as the story's flow; one inside a block is the
-    // statement that writes the flow itself.
-    const writer = !shape
-      ? undefined
-      : shape.bodies.some((b) => functionOfBody.has(b))
-        ? shape
-        : writerOf(shape, flow);
+    const lowered = flow._loweredFrom ?? flow;
+    const writer = shape && writerOf(shape, lowered);
     if (!header || !record || !writer || !record.lineAt || !record.text) {
       fail(flow.typeName, record?.uri ?? input.uri, record?.line ?? 0);
       return;
     }
     const name = flow.identifier?.name ?? "";
     const nested = writer !== shape;
-    const firstLine = nested
-      ? record.lineAt(firstNonSpace(record.text, writer))
-      : record.line;
+    const written = writer.bodies.length > 1 ? functionPartOf(writer, lowered) : writer;
+    const part = written !== writer;
+    const firstLine =
+      nested || part ? record.lineAt(firstNonSpace(record.text, written)) : record.line;
     const definition = statementOf(
-      nested ? writer : header,
+      part ? lowered : nested ? writer : header,
       [],
-      nested ? (flow.ownDebugMetadata ?? null) : record.range,
+      nested || part ? (flow.ownDebugMetadata ?? null) : record.range,
       firstLine,
-      writer,
+      written,
       record,
     );
     definition.defines = name;
+    if (!nested) {
+      flowFunctions.add(lowered);
+    }
     functionFlows.push({
       name,
       kind: SymbolKind.Function,
       uri: record.uri,
       firstLine,
-      span: record.lineAt(Math.max(0, writer.to - 1)) + 1 - firstLine,
+      span: record.lineAt(Math.max(0, written.to - 1)) + 1 - firstLine,
       statements: [definition],
     });
   };
@@ -261,72 +274,56 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
       fail(flow.typeName, record.uri, record.line);
       return;
     }
-    if ((flow.args?.length ?? 0) > 0) {
-      fail("Argument", record.uri, record.line);
-    }
     headerLines.push({ uri: record.uri, line: record.line });
-    flows.push({
+    const statements = flowStatementsOf(
+      flow._weave?.content ?? [],
+      record.uri,
+      record.line,
+    );
+    const runsOwn = statements.length > 0;
+    if (flow.hasParameters) {
+      statements.unshift(flowEntry(flow, name, header!, record));
+    }
+    const end = input.flowEndLine?.(record.uri, record.line);
+    statements.push(
+      runsOwn
+        ? flowEnd(header!, end ?? lineAfter(statements, record.line), false)
+        : flowEnd(header!, end ?? record.line + 1, true),
+    );
+    const source: FlowSource = {
       name,
       kind: flow instanceof Stitch ? SymbolKind.Branch : SymbolKind.Scene,
       uri: record.uri,
       firstLine: record.line + 1,
       span: 0,
-      statements: statementsOf(
-        flow._rootWeave?.content ?? [],
-        record.uri,
-        record.line,
-      ),
-    });
+      statements,
+      params: parameterKinds(flow.args),
+    };
+    flows.push(source);
+    if (end !== undefined) {
+      closes.set(source, end);
+    }
     for (const sub of flow.subFlowsByName.values()) {
       visitFlow(sub, `${name}.`);
     }
   };
 
-  flows.push({
-    name: ROOT_FLOW_NAME,
-    kind: SymbolKind.Root,
-    uri: input.uri,
-    firstLine: 0,
-    span: 0,
-    statements: statementsOf(input.story._rootWeave?.content ?? [], input.uri, 0),
-  });
+  statementsOf(input.story._weave?.content ?? [], input.uri, 0, (statement) =>
+    write(statement, input.uri),
+  );
   for (const flow of input.story.subFlowsByName.values()) {
     visitFlow(flow, "");
   }
 
-  // A flow's body runs to the line before the next flow's header in its
-  // script, or to the script's end; the top level runs to the first header.
-  for (const flow of flows) {
-    let end = input.lineCount(flow.uri);
-    for (const header of headerLines) {
-      if (
-        header.uri === flow.uri &&
-        header.line >= flow.firstLine &&
-        header.line < end
-      ) {
-        end = header.line;
-      }
-    }
-    flow.span = Math.max(0, end - flow.firstLine);
-  }
+  setFlowSpans(flows, closes, headerLines, (uri) => input.lineCount(uri));
   flows.push(...functionFlows);
 
-  // The globals the story initializes, in its order and under the names it
-  // assigns them (their keys in `variableDeclarations`), each given to the
-  // statement that declares it: its own placement's, or for a constant the
-  // placement of its `const` statement. A statement's globals that the story
-  // initializes one after another are one declaration; a statement whose
-  // globals it initializes with another statement's between them (a block
-  // that declares a constant, which the story initializes before every
-  // variable) is a declaration per run, so that the declarations run in the
-  // story's order.
   let current: { block: object; source: DeclarationSource } | undefined;
   const runs = new Map<object, number>();
-  for (const [name, declaration] of input.story.variableDeclarations) {
+  for (const [name, declaration] of input.story.DeclaredGlobals()) {
     if (!declaration.isGlobalDeclaration || !declaration.expression) {
       continue;
     }
-    // A declaration inside a block's body is placed with the block.
     let placed: ParsedObject | null = declaration.isConstantDeclaration
       ? declaration.expression.parent
       : declaration;
@@ -341,10 +338,6 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
       continue;
     }
     if (current?.block !== block) {
-      // A declaration statement is its whole text, a block statement's
-      // bodies included, since a declaration can stand inside a body. A
-      // later run of the same statement is known by a key of its own, kept
-      // for as long as the statement's block is.
       const run = runs.get(block) ?? 0;
       runs.set(block, run + 1);
       current = {
@@ -355,25 +348,24 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
           range: record.range,
           firstLine: record.line,
           source: record.source,
+          fingerprint: record.fingerprint,
           syntax:
             run === 0 ? record.syntax : () => `${record.syntax()}\u0000${run}`,
           reads: record.reads,
+          fingerprintOf: record.fingerprintOf,
           uri: record.uri,
           globals: [],
         },
       };
       out.declarations.push(current.source);
     }
-    // The statement's objects are its globals' initializers, which the
-    // store reads the recorded values of. A function an initializer creates
-    // (a `define`'s method, a closure a `store` holds) is a block of the
-    // declaration's chunk.
     (current.source.globals as DeclaredGlobal[]).push({
-      name,
+      name: declaration.isRefusedStore ? null : name,
       assignment: declaration,
     });
-    (current.source.objects as ParsedObject[]).push(declaration.expression);
-    const bodies = functionBodiesOf([declaration.expression], record);
+    const values = [declaration.expression, ...declaration.discarded];
+    (current.source.objects as ParsedObject[]).push(...values);
+    const bodies = bodiesOfValues(values, record, current.source.bodies?.at(-1));
     if (bodies.length > 0) {
       (current.source as { bodies?: BodySource[] }).bodies = [
         ...(current.source.bodies ?? []),
@@ -382,16 +374,305 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
       current.source.lineEnd = record.lineEnd;
     }
   }
+  out.declarations.forEach((declaration, i) => {
+    out.declarations[i] = keptDeclaration(declaration);
+  });
+  placeBodiesOnce(flows, out.declarations, writes, flowFunctions);
   return out;
 };
 
-/** The flow of a UI binding's evaluator (`FunctionShape.named`): a function
- *  flow named by the evaluator's name, whose one statement defines it, holds
- *  the binding's source and has the evaluator's body as its one body. The
- *  definition is known by the evaluator, which the compile keeps for as long
- *  as it keeps the statement whose lowering built it. A statement of the body
- *  that has no range of its own takes the evaluator's, which is the
- *  binding's. */
+const placeBodiesOnce = (
+  flows: readonly FlowSource[],
+  declarations: DeclarationSource[],
+  writes: readonly DeclarationSource[],
+  flowFunctions: ReadonlySet<ParsedObject>,
+): void => {
+  const globalFunctions = new Set<ParsedObject>();
+  for (const declaration of declarations) {
+    for (const body of declaration.bodies ?? []) {
+      if (body.fn) {
+        globalFunctions.add(body.fn);
+      }
+    }
+  }
+  if (globalFunctions.size > 0) {
+    for (const flow of flows) {
+      flow.statements = withoutBodiesOf(flow.statements, globalFunctions);
+    }
+    for (const declaration of declarations) {
+      if (declaration.bodies) {
+        (declaration as { bodies?: BodySource[] }).bodies = declaration.bodies.map(
+          (body) => withinBody(body, globalFunctions),
+        );
+      }
+    }
+  }
+  const owned = new Set([...globalFunctions, ...flowFunctions]);
+  declarations.push(...withoutBodiesOf(writes, owned));
+};
+
+const setFlowSpans = (
+  flows: readonly FlowSource[],
+  closes: ReadonlyMap<FlowSource, number>,
+  headerLines: readonly { uri: string; line: number }[],
+  lineCount: (uri: string) => number,
+): void => {
+  for (const flow of flows) {
+    const close = closes.get(flow);
+    if (close !== undefined && flow.kind === SymbolKind.Branch) {
+      flow.span = Math.max(0, close + 1 - flow.firstLine);
+      continue;
+    }
+    const after = close === undefined ? flow.firstLine : close + 1;
+    let end = lineCount(flow.uri);
+    for (const header of headerLines) {
+      if (
+        header.uri === flow.uri &&
+        header.line >= after &&
+        header.line < end
+      ) {
+        end = header.line;
+      }
+    }
+    flow.span = Math.max(0, end - flow.firstLine);
+  }
+};
+
+interface WalkedPiece {
+  readonly block: object;
+  readonly placed: ParsedObject;
+  readonly record: StatementRecord;
+  readonly line: number;
+}
+
+class WalkedContent {
+  failed = false;
+  statements: readonly StatementSource[] = [];
+  readonly pieces: WalkedPiece[] = [];
+  readonly writes: [statement: StatementSource, uri: string][] = [];
+
+  constructor(readonly uri: string) {}
+
+  holds(input: Pick<ProgramFlowsInput, "blockOf" | "record">): boolean {
+    for (const piece of this.pieces) {
+      if (
+        input.blockOf(piece.placed) !== piece.block ||
+        input.record(piece.block) !== piece.record ||
+        piece.record.line !== piece.line
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+}
+
+const walkedContents = new WeakMap<readonly ParsedObject[], WalkedContent>();
+
+const keptWrites = new WeakMap<StatementSource, DeclarationSource>();
+
+const keptDeclarations = new WeakMap<object, DeclarationSource>();
+
+const keptDeclaration = (declaration: DeclarationSource): DeclarationSource => {
+  if (declaration.bodies) {
+    return declaration;
+  }
+  const kept = keptDeclarations.get(declaration.block);
+  if (
+    kept &&
+    kept.uri === declaration.uri &&
+    kept.firstLine === declaration.firstLine &&
+    kept.range === declaration.range &&
+    kept.source === declaration.source &&
+    kept.reads === declaration.reads &&
+    kept.globals.length === declaration.globals.length &&
+    kept.globals.every(
+      (global, i) =>
+        global.name === declaration.globals[i]!.name &&
+        global.assignment === declaration.globals[i]!.assignment,
+    ) &&
+    kept.objects.length === declaration.objects.length &&
+    kept.objects.every((obj, i) => obj === declaration.objects[i])
+  ) {
+    return kept;
+  }
+  keptDeclarations.set(declaration.block, declaration);
+  return declaration;
+};
+
+const withoutBodiesOf = <T extends StatementSource>(
+  statements: readonly T[],
+  owned: ReadonlySet<ParsedObject>,
+): T[] =>
+  statements.map((statement) => {
+    if (!statement.bodies?.length) {
+      return statement;
+    }
+    const bodies: BodySource[] = [];
+    let skipped = 0;
+    for (const body of statement.bodies) {
+      if (body.fn && owned.has(body.fn)) {
+        skipped += body.headLines + body.span;
+        continue;
+      }
+      const within = withinBody(body, owned);
+      bodies.push(skipped === 0 ? within : { ...within, headLines: within.headLines + skipped });
+      skipped = 0;
+    }
+    return bodies.length === statement.bodies.length &&
+      bodies.every((body, k) => body === statement.bodies![k])
+      ? statement
+      : { ...statement, bodies };
+  });
+
+const withinBody = (body: BodySource, owned: ReadonlySet<ParsedObject>): BodySource => {
+  const statements = withoutBodiesOf(body.statements, owned);
+  return statements.every((statement, i) => statement === body.statements[i])
+    ? body
+    : { ...body, statements };
+};
+
+export class FlowEntry extends ParsedObject {
+  constructor(readonly flow: FlowBase) {
+    super();
+  }
+
+  override get typeName(): string {
+    return "FlowEntry";
+  }
+
+  protected override Prepare(): boolean {
+    return false;
+  }
+
+  public override EmitProgram(emitter: ProgramEmitter): void {
+    emitter.bindParameters(
+      (this.flow.args ?? []).map((arg) => ({
+        name: arg.identifier?.name ?? "",
+        vararg: !!arg.isVararg,
+        rootSlot: arg.rootSlot,
+      })),
+    );
+  }
+}
+
+const entryKeys = new WeakMap<object, Map<string, object>>();
+
+const flowEntry = (
+  flow: FlowBase,
+  name: string,
+  header: object,
+  record: StatementRecord,
+): StatementSource => {
+  const params = (flow.args ?? [])
+    .map(
+      (arg) =>
+        `${arg.isByReference ? "ref " : ""}${arg.identifier?.name ?? ""}${arg.isVararg ? "..." : ""}`,
+    )
+    .join(",");
+  const source = `${name}(${params})`;
+  const syntax = `FlowEntry\u0000${source}`;
+  let keys = entryKeys.get(header);
+  if (!keys) {
+    keys = new Map();
+    entryKeys.set(header, keys);
+  }
+  let block = keys.get(syntax);
+  if (!block) {
+    block = {};
+    keys.set(syntax, block);
+  }
+  return {
+    block,
+    objects: [new FlowEntry(flow)],
+    range: null,
+    firstLine: record.line,
+    source: () => source,
+    syntax: () => syntax,
+    reads: "",
+  };
+};
+
+export class FlowEnd extends ParsedObject {
+  override get typeName(): string {
+    return "FlowEnd";
+  }
+
+  protected override Prepare(): boolean {
+    return false;
+  }
+
+  public override EmitProgram(emitter: ProgramEmitter): void {
+    emitter.emit(Op.Done);
+  }
+}
+
+const lineRange = (line: number): DebugMetadata => {
+  const range = new DebugMetadata();
+  range.startLineNumber = line + 1;
+  range.endLineNumber = line + 1;
+  range.startCharacterNumber = 1;
+  range.endCharacterNumber = 1;
+  return range;
+};
+
+const lineAfter = (
+  statements: readonly StatementSource[],
+  header: number,
+): number => {
+  let last = header;
+  for (const statement of statements) {
+    last = Math.max(
+      last,
+      statement.range ? statement.range.endLineNumber - 1 : statement.firstLine,
+    );
+  }
+  return last + 1;
+};
+
+const flowEndKeys = new WeakMap<object, Map<string, object>>();
+
+const flowEnd = (
+  header: object,
+  line: number,
+  row: boolean,
+): StatementSource => {
+  const syntax = `FlowEnd\u0000${row ? "row" : ""}`;
+  let keys = flowEndKeys.get(header);
+  if (!keys) {
+    keys = new Map();
+    flowEndKeys.set(header, keys);
+  }
+  let block = keys.get(syntax);
+  if (!block) {
+    block = {};
+    keys.set(syntax, block);
+  }
+  return {
+    block,
+    objects: [new FlowEnd()],
+    range: row ? lineRange(line) : null,
+    firstLine: line,
+    source: () => "end",
+    syntax: () => syntax,
+    reads: "",
+  };
+};
+
+const scriptOf = (
+  content: readonly ParsedObject[],
+  input: ProgramFlowsInput,
+): string | undefined => {
+  for (const obj of content) {
+    const block = input.blockOf(obj);
+    const record = block ? input.record(block) : undefined;
+    if (record) {
+      return record.uri;
+    }
+  }
+  return undefined;
+};
+
 const evaluatorFlow = (
   flow: FlowBase,
   own: FunctionShape,
@@ -402,12 +683,13 @@ const evaluatorFlow = (
   const text = record.text!;
   const range = flow.ownDebugMetadata;
   const firstLine = lineAt(own.from);
-  const statements = bodyStatements(own.body).map((nested) => {
+  const statements = sourceStatementsOf(own.body).map((nested) => {
     const statement = nestedStatement(nested, record);
     return statement.range ? statement : { ...statement, range };
   });
   let source: string | undefined;
   const sourceOf = () => (source ??= text(own.from, own.to));
+  let fingerprint: string | undefined;
   let syntax: string | undefined;
   const definition: StatementSource = {
     block: flow,
@@ -415,10 +697,12 @@ const evaluatorFlow = (
     range,
     firstLine,
     source: sourceOf,
+    fingerprint: () => (fingerprint ??= record.fingerprintOf!(own.from, own.to)),
     syntax: () =>
       (syntax ??= `${name}\u0000${record.columnAt?.(own.from) ?? 0}\u0000${sourceOf()}`),
     reads: "",
-    bodies: [bodyOf(own.body, statements, lineAt, firstLine, text)],
+    fingerprintOf: record.fingerprintOf,
+    bodies: [bodyOf(own.body, statements, lineAt, firstLine, record.fingerprintOf)],
     lineEnd: record.lineEnd,
     defines: name,
   };
@@ -432,17 +716,15 @@ const evaluatorFlow = (
   };
 };
 
-/** The bodies of the functions the objects create as values, with their
- *  statements, for a statement whose own shape does not hold them (a
- *  declaration, whose initializers are the objects). */
 const functionBodiesOf = (
   objects: readonly ParsedObject[],
   record: StatementRecord,
+  above: number,
 ): BodySource[] => {
   if (!record.lineAt || !record.text) {
     return [];
   }
-  const out: BodySource[] = [];
+  const found: BodyShape[] = [];
   const seen = new Set<ParsedObject>();
   const visit = (obj: ParsedObject) => {
     if (obj instanceof DivertTarget) {
@@ -450,33 +732,61 @@ const functionBodiesOf = (
       const fn = target ? functionShapeOf.get(target) : undefined;
       if (target && fn && !seen.has(target)) {
         seen.add(target);
-        const statements = bodyStatements(fn.body).map((nested) =>
-          nestedStatement(nested, record),
-        );
-        out.push(
-          bodyOf(fn.body, statements, record.lineAt!, record.line, record.text),
-        );
+        found.push(fn.body);
       }
     }
-    // A call reaches its arguments through `args`, since a call the runtime
-    // tree was generated for no longer holds them in `content`.
     const children = obj instanceof FunctionCall ? obj.args : obj.content;
     for (const child of children ?? []) {
       visit(child);
     }
   };
   objects.forEach(visit);
-  // In source order, so that each body's lines follow the one above it.
-  out.sort((a, b) => a.firstLine - b.firstLine);
-  let above = record.line;
-  return out.map((body) => {
-    const headLines = Math.max(0, body.firstLine - above);
+  found.sort((a, b) => a.headEnd - b.headEnd);
+  return found.map((shape) => {
+    const statements = sourceStatementsOf(shape).map((nested) =>
+      nestedStatement(nested, record),
+    );
+    const body = bodyOf(shape, statements, record.lineAt!, above, record.fingerprintOf);
     above = body.firstLine + body.span;
-    return { ...body, headLines };
+    return body;
   });
 };
 
-// The keys of the runs after the first of a statement's declarations.
+const bodiesOfValues = (
+  values: readonly ParsedObject[],
+  record: StatementRecord,
+  last: BodySource | undefined,
+): BodySource[] =>
+  values.some(holdsDivertTarget)
+    ? functionBodiesOf(values, record, last ? last.firstLine + last.span : record.line)
+    : [];
+
+const holdsDivertTarget = (obj: ParsedObject): boolean => {
+  let holds = divertTargetHolders.get(obj);
+  if (holds === undefined) {
+    holds = obj instanceof DivertTarget;
+    const children = obj instanceof FunctionCall ? obj.args : obj.content;
+    for (const child of children ?? []) {
+      holds = holdsDivertTarget(child) || holds;
+    }
+    divertTargetHolders.set(obj, holds);
+  }
+  return holds;
+};
+
+const divertTargetHolders = new WeakMap<ParsedObject, boolean>();
+
+const writeKeys = new WeakMap<object, object>();
+
+const writeKey = (block: object): object => {
+  let key = writeKeys.get(block);
+  if (!key) {
+    key = {};
+    writeKeys.set(block, key);
+  }
+  return key;
+};
+
 const runKeys = new WeakMap<object, object[]>();
 
 const runKey = (block: object, run: number): object => {
@@ -488,9 +798,37 @@ const runKey = (block: object, run: number): object => {
   return (keys[run - 1] ??= {});
 };
 
-/** A statement source for a top-level statement, with the statements of its
- *  bodies when it is a block statement. */
 const topLevelStatement = (
+  block: object,
+  objects: ParsedObject[],
+  record: StatementRecord,
+): StatementSource => {
+  const kept = keptStatements.get(block);
+  if (
+    kept &&
+    kept.record === record &&
+    kept.line === record.line &&
+    kept.objects.length === objects.length &&
+    kept.objects.every((obj, i) => obj === objects[i])
+  ) {
+    return kept.source;
+  }
+  const source = statementOfRecord(block, objects, record);
+  keptStatements.set(block, { record, line: record.line, objects, source });
+  return source;
+};
+
+const keptStatements = new WeakMap<
+  object,
+  {
+    record: StatementRecord;
+    line: number;
+    objects: readonly ParsedObject[];
+    source: StatementSource;
+  }
+>();
+
+const statementOfRecord = (
   block: object,
   objects: ParsedObject[],
   record: StatementRecord,
@@ -503,16 +841,15 @@ const topLevelStatement = (
       range: record.range,
       firstLine: record.line,
       source: record.source,
+      fingerprint: record.fingerprint,
       syntax: record.syntax,
-      reads: shape ? readsKey(shape.reads) : record.reads,
+      reads: shape ? readsKeyOf(shape) : record.reads,
+      fingerprintOf: record.fingerprintOf,
     };
   }
   return statementOf(block, objects, record.range, record.line, shape, record);
 };
 
-/** A statement source for a statement with the shape `shape`. A statement
- *  whose function runs in place (`emitFunctionInPlace`) runs its body as a
- *  block of its own, as it runs a `do` block's. */
 const statementOf = (
   block: object,
   objects: ParsedObject[],
@@ -527,26 +864,20 @@ const statementOf = (
   const bodies: BodySource[] = [];
   let above = firstLine;
   const cuts: { from: number; to: number }[] = [];
-  // In source order: a function written in a loop's condition is lowered
-  // before the loop's body, but stands above it.
   const ordered = [...shape.bodies].sort((a, b) => a.headEnd - b.headEnd);
   for (const body of ordered) {
-    const statements = bodyStatements(body).map((nested) =>
+    const statements = sourceStatementsOf(body).map((nested) =>
       nestedStatement(nested, record),
     );
-    const source = bodyOf(body, statements, lineAt, above, text, inPlace);
+    const source = bodyOf(body, statements, lineAt, above, record.fingerprintOf, inPlace);
     bodies.push(source);
     above = source.firstLine + source.span;
     cuts.push({ from: lineAt(body.headEnd) + 1, to: lineAt(body.nextStart) });
   }
-  // The statement's own source is its text with the lines between the part
-  // that heads each body and the part after it left out, so that an edit
-  // inside a body leaves it as it was. A line that holds a part keeps what
-  // a body writes on it (`if x then n = 1 end`), since the part and the
-  // statement's rows, which hold columns, stand beside it.
   let own: string | undefined;
   const ownSource = () =>
     (own ??= cutLines(text(shape.from, shape.to), lineAt(shape.from), cuts));
+  let fingerprint: string | undefined;
   let syntax: string | undefined;
   return {
     block,
@@ -554,31 +885,61 @@ const statementOf = (
     range,
     firstLine,
     source: ownSource,
+    fingerprint: () =>
+      (fingerprint ??= record.fingerprintOf!(
+        shape.from,
+        shape.to,
+        cutRanges(text(shape.from, shape.to), shape.from, ordered),
+      )),
     syntax: () =>
       (syntax ??= `${shape.node}\u0000${record.columnAt?.(shape.from) ?? 0}\u0000${ownSource()}`),
-    reads: readsKey(shape.reads),
+    reads: readsKeyOf(shape),
+    fingerprintOf: record.fingerprintOf,
     bodies,
     lineEnd: record.lineEnd,
   };
 };
 
-/** A statement of a body, from the shape its lowering recorded, without a
- *  flow the story took out of a `do` block it is (`bodyStatements`). Its
- *  syntax is read as a top-level statement's is, from the start of its node
- *  with the line's indentation, so that a statement moved into a body or out
- *  of one keeps its syntax. */
 const nestedStatement = (
   shape: StatementShape,
   record: StatementRecord,
 ): StatementSource => {
   const firstLine = record.lineAt!(firstNonSpace(record.text!, shape));
+  const served = shape.objects[0];
+  if (served && memoOf(served) && shape.memo && shape.bodies.length > 0) {
+    return {
+      ...statementOf(shape.memo, [], served.ownDebugMetadata, firstLine, shape, record),
+      memo: true,
+      stands: [served],
+    };
+  }
+  if (served && memoOf(served) && shape.memo) {
+    let source: string | undefined;
+    const sourceOf = () => (source ??= record.text!(shape.from, shape.to));
+    let fingerprint: string | undefined;
+    let syntax: string | undefined;
+    return {
+      block: shape.memo,
+      objects: [],
+      memo: true,
+      stands: [served],
+      range: served.ownDebugMetadata,
+      firstLine,
+      source: sourceOf,
+      fingerprint: () => (fingerprint ??= record.fingerprintOf!(shape.from, shape.to)),
+      syntax: () =>
+        (syntax ??= `${shape.node}\u0000${record.columnAt!(shape.from)}\u0000${sourceOf()}`),
+      reads: readsKeyOf(shape),
+      fingerprintOf: record.fingerprintOf,
+    };
+  }
   const objects = shape.objects
     .flatMap((obj) => (obj instanceof Statement ? obj.content : [obj]))
     .filter((obj) => !isStoryFlow(obj));
   const range = objects[0]?.ownDebugMetadata ?? null;
   if (shape.bodies.length > 0) {
     return statementOf(
-      shape,
+      shape.memo ?? shape,
       objects,
       range,
       firstLine,
@@ -589,32 +950,28 @@ const nestedStatement = (
   }
   let source: string | undefined;
   const sourceOf = () => (source ??= record.text!(shape.from, shape.to));
+  let fingerprint: string | undefined;
   let syntax: string | undefined;
   return {
-    block: shape,
+    block: shape.memo ?? shape,
     objects,
     range,
     firstLine,
     source: sourceOf,
+    fingerprint: () => (fingerprint ??= record.fingerprintOf!(shape.from, shape.to)),
     syntax: () =>
       (syntax ??= `${shape.node}\u0000${record.columnAt!(shape.from)}\u0000${sourceOf()}`),
-    reads: readsKey(shape.reads),
+    reads: readsKeyOf(shape),
+    fingerprintOf: record.fingerprintOf,
   };
 };
 
-/** A body's source: its statements and its lines. It runs from the line
- *  after the part that heads it to the line before the part after it; a
- *  statement written on the heading part's line, or on the next part's,
- *  widens it to hold the statement. `above` is the line after the owner's
- *  previous body, or the owner's first line. A function's body carries the
- *  function, and the function's own source as `text` reads it, unless the
- *  function runs in place (`inPlace`). */
 const bodyOf = (
   shape: BodyShape,
   statements: StatementSource[],
   lineAt: (offset: number) => number,
   above: number,
-  text?: (from: number, to: number) => string,
+  fingerprintOf?: (from: number, to: number) => string,
   inPlace = false,
 ): BodySource => {
   let first = lineAt(shape.headEnd) + 1;
@@ -637,13 +994,14 @@ const bodyOf = (
     span: end - first,
     headLines: first - above,
     fn,
-    partSource: part && text ? () => text(part.from, part.to) : undefined,
+    partFingerprint:
+      part && fingerprintOf ? () => fingerprintOf(part.from, part.to) : undefined,
+    headFingerprint: fingerprintOf
+      ? () => fingerprintOf(shape.headStart, shape.headEnd)
+      : undefined,
   };
 };
 
-// The offset of a statement's first character that is not a space or tab,
-// relative to the top-level statement's start: a node starts with its line's
-// indentation.
 const firstNonSpace = (
   text: (from: number, to: number) => string,
   shape: StatementShape,
@@ -653,8 +1011,6 @@ const firstNonSpace = (
   return shape.from + skipped;
 };
 
-// `text`, whose first line is `firstLine`, with each range of lines in
-// `cuts` replaced by one line that stands for a body.
 const cutLines = (
   text: string,
   firstLine: number,
@@ -674,68 +1030,106 @@ const cutLines = (
   return kept.join("\n");
 };
 
-/** The recorded reads of a statement as one string, which a chunk compares
- *  to decide whether its statement's lowering read the same. */
-export const readsKey = (reads: StatementReads): string =>
-  JSON.stringify([
-    [...reads.callable].sort(),
-    [...reads.defineType].sort(),
-    reads.other,
-    reads.context,
-  ]);
+const cutRanges = (
+  text: string,
+  from: number,
+  bodies: readonly BodyShape[],
+): { from: number; to: number }[] => {
+  const out: { from: number; to: number }[] = [];
+  for (const body of bodies) {
+    const eol = text.indexOf("\n", body.headEnd - from);
+    if (eol < 0) {
+      continue;
+    }
+    const start = from + eol + 1;
+    const end = from + text.lastIndexOf("\n", body.nextStart - from - 1) + 1;
+    if (end > start) {
+      out.push({ from: start, to: end });
+    }
+  }
+  return out;
+};
 
-/** The statements of a body that run where the body stands: every statement
- *  its lowering recorded but one that writes a function the story took out
- *  of the block as a flow of its own. The story takes the flows out of its
- *  own content, which a `do` block written at the top level lowers into
- *  (`FlowBase.SplitWeaveAndSubFlowContent`), and a `do` block inside it too;
- *  such a function's definition is a statement of its flow, and the block's
- *  body holds nothing of it. */
+export const readsKey = (reads: StatementReads): string => {
+  let key = readsKeys.get(reads);
+  if (key === undefined) {
+    key = JSON.stringify([
+      [...reads.callable].sort(),
+      [...reads.defineType].sort(),
+      reads.other,
+      reads.context,
+      reads.recorded ?? "",
+    ]);
+    readsKeys.set(reads, key);
+  }
+  return key;
+};
+
+const readsKeys = new WeakMap<StatementReads, string>();
+
+const memoReads = new WeakMap<object, StatementReads>();
+
+const readsKeyOf = (shape: StatementShape): string => {
+  const reads = shape.reads;
+  const memo = shape.memo;
+  if (!memo || readsKeys.has(reads)) {
+    return readsKey(reads);
+  }
+  const held = memoReads.get(memo);
+  memoReads.set(memo, reads);
+  if (held && sameReads(held, reads)) {
+    const key = readsKey(held);
+    readsKeys.set(reads, key);
+    return key;
+  }
+  return readsKey(reads);
+};
+
+const sameReads = (a: StatementReads, b: StatementReads): boolean =>
+  a.context === b.context &&
+  a.recorded === b.recorded &&
+  sameEntries(a.callable, b.callable) &&
+  sameEntries(a.defineType, b.defineType) &&
+  a.other.length === b.other.length &&
+  a.other.every((read, i) => read === b.other[i]);
+
+const sameEntries = (a: ReadonlyMap<string, boolean>, b: ReadonlyMap<string, boolean>): boolean => {
+  if (a.size !== b.size) {
+    return false;
+  }
+  for (const [name, value] of a) {
+    if (b.get(name) !== value) {
+      return false;
+    }
+  }
+  return true;
+};
+
 export const bodyStatements = (body: BodyShape): StatementShape[] =>
   body.statements.filter(
     (statement) =>
       statement.objects.length === 0 || !statement.objects.every(isStoryFlow),
   );
 
-/** The objects of a body's statements that run where the body stands: those
- *  of `bodyStatements`, without a flow the story took out of a `do` block
- *  those statements hold. */
+const sourceStatementsOf = (body: BodyShape): StatementShape[] =>
+  bodyStatements(body).filter(
+    (statement) =>
+      statement.objects.length === 0 || !statement.objects.every(isDeclaration),
+  );
+
 export const heldObjectsOf = (body: BodyShape): ParsedObject[] =>
   bodyStatements(body).flatMap((statement) =>
     statement.objects.filter((obj) => !isStoryFlow(obj)),
   );
 
-// A flow the story holds among its own.
 const isStoryFlow = (obj: ParsedObject): boolean =>
   obj instanceof FlowBase && obj.parent !== null && obj.parent === obj.story;
-
-/** The statement that writes the function `flow`, among the statements of
- *  `shape`'s bodies at any depth. */
-const writerOf = (
-  shape: StatementShape,
-  flow: ParsedObject,
-): StatementShape | undefined => {
-  for (const body of shape.bodies) {
-    for (const statement of body.statements) {
-      if (statement.bodies.some((b) => functionOfBody.get(b) === flow)) {
-        return statement;
-      }
-      const writer = writerOf(statement, flow);
-      if (writer) {
-        return writer;
-      }
-    }
-  }
-  return undefined;
-};
 
 const isDeclaration = (obj: ParsedObject): boolean =>
   (obj instanceof VariableAssignment && obj.isGlobalDeclaration) ||
   obj instanceof ConstantDeclaration ||
   obj instanceof AuthorWarning;
 
-// The `-> DONE` the compiler ends a flow with, and the final gather and
-// `done` it ends the top level with (`FlowBase.SplitWeaveAndSubFlowContent`).
 const isCompilerEnding = (
   content: readonly ParsedObject[],
   i: number,
@@ -752,9 +1146,5 @@ const isCompilerEnding = (
   );
 };
 
-// The newline the story writes where an included script's content ends
-// (`Story.PreProcessTopLevelObjects`). The top level of every script but the
-// starting one holds declarations alone, so nothing is shown before it and
-// the newline writes nothing.
-const isIncludeNewline = (obj: ParsedObject): boolean =>
+const isIncludeNewline = (obj: ParsedObject | undefined): boolean =>
   obj instanceof Text && obj.text === "\n";

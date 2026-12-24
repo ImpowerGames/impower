@@ -12,7 +12,7 @@ Sparkle binding is **one-way** by design: a `#value` (or `#checked`) prop makes
 the control **follow** your state. When the state changes, the control updates.
 
 ```sparkdown
-field #value={player.name} -- the field always shows player.name
+input #value={player.name} -- the field always shows player.name
 ```
 
 To send the player's input **back** into your state, add an event handler that
@@ -20,7 +20,7 @@ reads the `event` payload. This keeps the flow explicit — data goes out throug
 `#value`, and comes back through `@input` / `@change`:
 
 ```sparkdown
-field #value={player.name} @input={ player.name = event.value }
+input #value={player.name} @input={ player.name = event.value }
 ```
 
 The `event` payload carries `event.value`, `event.checked`, and `event.key`,
@@ -28,6 +28,8 @@ depending on the control.
 
 A widget's quoted content, when given, is its **label**: `slider "Master Volume"`
 labels the slider.
+
+A labelled widget's classes and style props act on the whole widget, label and control together, so `slider.concealed "Master Volume"` with a `concealed` style of `displayed = false` hides both. Attribute props such as `#value`, `#min` and `#checked`, and events, belong to the control. To style the control alone, nest the rule under `> control` in the style.
 
 ---
 
@@ -47,10 +49,10 @@ underlined. Restyle either with classes (`button.primary`) or inline props.
 
 ## 5.3 Text field
 
-`field` (or `input`) shows a value and writes it back on `@input`:
+`input` shows a value and writes it back on `@input`:
 
 ```sparkdown
-field #value={hero_name} #placeholder="Name your hero" @input={ hero_name = event.value }
+input #value={hero_name} #placeholder="Name your hero" @input={ hero_name = event.value }
 ```
 
 - `#value` — the current text (one-way).
@@ -114,8 +116,8 @@ function go_back() end
 
 function save_settings() end
 
-layout settings with
-  column.menu #child-gap=16 {
+layout settings {
+  column.menu #child_gap=16 {
     text.headline "Settings"
 
     slider "Master Volume" #min=0 #max=100 #value={volume} @input={ volume = event.value }
@@ -127,12 +129,12 @@ layout settings with
       option "Hard" #value="hard"
     }
 
-    row #child-gap=16 #child-justify=space-between {
+    row #child_gap=16 #child_justify=space-between {
       button "Back" @click=go_back
       button "Apply" @click=save_settings
     }
   }
-end
+}
 ```
 
-Next up: [Screens & Navigation](./Screens.md) — moving between full-screen views.
+Next up: [Layouts & Navigation](./Layouts.md) — moving between full-screen layouts.

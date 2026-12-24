@@ -1,0 +1,228 @@
+import { unsupportedConstructMessage } from "@impower/sparkdown/src/compiler/story";
+import { describe, expect, it } from "vitest";
+import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
+import { madeByTheFactory } from "@impower/sparkdown/test/vmReads";
+import { type Game } from "@impower/spark-engine/src/game/core/classes/Game";
+
+const SOURCE = `scene start
+  HERO:
+    The first line.
+
+  HERO:
+    The second line.
+end
+`;
+
+const SECOND = SOURCE.split("\n").findIndex((l) => l.includes("The second line."));
+const END = SOURCE.split("\n").length - 1;
+const EXTERNAL = "external message(x)\n";
+
+const framesForStop = (h: { overlay: HTMLElement }) => {
+  const win = h.overlay.ownerDocument.defaultView as any;
+  win.requestAnimationFrame ??= (callback: () => void) => setTimeout(callback, 0);
+};
+
+const SCENES = `define audio.theme {
+  src = "https://example.com/theme.wav"
+}
+
+scene start
+  ((play music theme))
+  HERO:
+    The first line.
+
+  HERO:
+    The second line.
+
+  choose
+    * Go left
+      Went left.
+    * Go right
+      Went right.
+  end
+  The end of the scene.
+end
+
+scene other
+  OTHER:
+    Another scene's line.
+end
+`;
+
+const lineIn = (text: string, find: string) =>
+  text.split("\n").findIndex((l) => l.includes(find));
+
+async function authorSteps() {
+  const h = await createPlayerHarness({
+    files: [{ uri: MAIN_URI, text: SCENES }],
+    startFrom: { file: MAIN_URI, line: lineIn(SCENES, "The second line.") },
+    manualClock: true,
+  });
+  framesForStop(h);
+  const frames: { step: string; overlay: unknown; sound: string[] }[] = [];
+  let heard = 0;
+  const frame = (step: string) => {
+    const sound = h.toPage
+      .slice(heard)
+      .filter(
+        (m) =>
+          m?.method === "audio/load" ||
+          (m?.method === "audio/batch" && m.params?.updates?.length !== 0),
+      )
+      .map((m) => `${m.method} ${JSON.stringify(m.params)}`);
+    heard = h.toPage.length;
+    frames.push({ step, overlay: h.snapshotDOM(), sound });
+  };
+  try {
+    await h.compile();
+    await h.select(lineIn(SCENES, "The second line."));
+    frame("select");
+    const second = lineIn(SCENES, "The second line.");
+    await h.suggest(
+      [
+        {
+          range: { start: { line: second, character: 4 }, end: { line: second, character: 20 } },
+          text: "The suggested line.",
+        },
+      ],
+      second,
+    );
+    frame("suggest");
+    await h.closeSuggestions();
+    frame("close");
+    const first = lineIn(SCENES, "The first line.");
+    await h.edit([
+      {
+        range: { start: { line: first, character: 4 }, end: { line: first, character: 19 } },
+        text: "The first line, edited.",
+      },
+    ]);
+    await h.compile();
+    frame("edit another line");
+    await h.edit([
+      {
+        range: { start: { line: second, character: 19 }, end: { line: second, character: 20 } },
+        text: ", edited.",
+      },
+    ]);
+    await h.compile();
+    frame("edit the beat on screen");
+    await h.select(lineIn(SCENES, "Another scene's line."));
+    frame("scrub to the other scene");
+    await h.select(lineIn(SCENES, "The end of the scene."));
+    frame("scrub past the menu");
+    await h.select(second);
+    frame("scrub back");
+    expect(await h.controller.startGameAndApp()).toBe(true);
+    await settle(40);
+    await h.tick(1000 / 60, 120);
+    frame("play");
+    const running = h.playing()!;
+    const save = running.save();
+    running.clickedToContinue();
+    await h.tick(1000 / 60, 120);
+    const movedOn = running.save() !== save;
+    const loaded = running.load(save) && running.save() === save;
+    await h.controller.stopGame("quit");
+    await settle(40);
+    frame("stop");
+    return { frames, loaded, movedOn, vm: running.vm };
+  } finally {
+    h.dispose();
+  }
+}
+
+describe("the frames the author sees", () => {
+  it("show each step's beat on the program engine, and a preview update makes no sound", async () => {
+    const on = await authorSteps();
+    expect(madeByTheFactory(on.vm)).toBe(true);
+    const shown = (step: string, text: string) =>
+      JSON.stringify(on.frames.find((f) => f.step === step)?.overlay).includes(text);
+    expect(shown("select", "The second line.")).toBe(true);
+    expect(shown("suggest", "The suggested line.")).toBe(true);
+    expect(shown("edit another line", "The second line.")).toBe(true);
+    expect(shown("edit the beat on screen", "The second line, edited.")).toBe(true);
+    expect(shown("scrub to the other scene", "Another scene")).toBe(true);
+    expect(shown("scrub past the menu", "The end of the scene.")).toBe(true);
+    expect(shown("play", "The second line, edited.")).toBe(true);
+    const updates = on.frames.filter(
+      (f) => !["select", "play", "stop"].includes(f.step),
+    );
+    expect(updates.length).toBe(7);
+    expect(on.frames.find((f) => f.step === "play")!.sound.join("\n")).toContain("theme");
+    for (const frame of updates) {
+      expect(frame.sound, frame.step).toEqual([]);
+    }
+    expect(on.movedOn).toBe(true);
+    expect(on.loaded).toBe(true);
+  }, 240_000);
+});
+
+const errorsOf = (program: any) =>
+  Object.values(program?.diagnostics ?? {})
+    .flat()
+    .filter((d: any) => d.severity === 1)
+    .map((d: any) => [d.range.start.line, typeof d.message === "string" ? d.message : d.message.value]);
+
+describe("the player's worker", () => {
+  it("reports a construct the program cannot compile at its line, keeps the game it has, and runs the program engine again once it is removed", async () => {
+    const h = await createPlayerHarness({
+      files: [{ uri: MAIN_URI, text: SOURCE }],
+      startFrom: { file: MAIN_URI, line: SECOND },
+    });
+    framesForStop(h);
+    try {
+      const compiler = h.workerState.compilerState.compiler as any;
+      const compiled: { program: any; produced: boolean }[] = [];
+      compiler.addEventListener("compiler/didCompile", (params: any) => {
+        compiled.push({ program: params.program, produced: params.produced });
+      });
+      const onProgramEngine = (game: Game | undefined) => game !== undefined && madeByTheFactory(game.vm);
+
+      expect(await h.compile()).not.toHaveProperty("error");
+      await h.select(SECOND);
+      const game = h.workerState.gameState.game;
+      const program = game?.program;
+      expect(onProgramEngine(game)).toBe(true);
+      expect(h.overlay.textContent).toContain("The second line.");
+
+      const at = { line: END, character: 0 };
+      await h.edit([{ range: { start: at, end: at }, text: EXTERNAL }]);
+      const unsupported = await h.compile();
+      expect(unsupported).not.toHaveProperty("error");
+      expect(unsupported.program.runnable).toBe(false);
+      const made = compiled.at(-1)!;
+      expect(made.produced).toBe(false);
+      expect(made.program.chunks).toBeUndefined();
+      expect(errorsOf(made.program)).toEqual([[END, unsupportedConstructMessage("external")]]);
+      await h.select(SECOND);
+      expect(h.workerState.gameState.game === game).toBe(true);
+      expect(h.workerState.gameState.game?.program === program).toBe(true);
+      expect(h.overlay.textContent).toContain("The second line.");
+
+      expect(await h.controller.startGameAndApp()).toBe(true);
+      await settle(40);
+      expect(onProgramEngine(h.playing())).toBe(true);
+      expect(h.playing()?.program === program).toBe(true);
+      await h.controller.stopGame("quit");
+      await settle(40);
+
+      await h.edit([
+        { range: { start: at, end: { line: END + 1, character: 0 } }, text: "" },
+      ]);
+      expect(await h.compile()).not.toHaveProperty("error");
+      await h.select(SECOND);
+      expect(h.workerState.gameState.game?.program.chunks).toBeDefined();
+      expect(onProgramEngine(h.workerState.gameState.game)).toBe(true);
+      expect(h.overlay.textContent).toContain("The second line.");
+
+      expect(await h.controller.startGameAndApp()).toBe(true);
+      await settle(40);
+      expect(onProgramEngine(h.playing())).toBe(true);
+      await h.controller.stopGame("quit");
+      await settle(40);
+    } finally {
+      h.dispose();
+    }
+  }, 120_000);
+});

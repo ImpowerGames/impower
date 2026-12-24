@@ -1,0 +1,36 @@
+scene start
+  choose
+    * BUNNY [send]: Pick the lock
+      RAFFLES: You know how to pick locks?
+    * BUNNY [send]: [Wait] Let's just wait for help.
+      RAFFLES: Someone will come.
+    * BUNNY: Pick the lock
+    * BUNNY (O.S.) [send]: Hello[ there]! # quiet
+    * (lock) if true BUNNY: Labelled
+    * Pick the lock
+    * [Say nothing]
+    * [Wait] Let's wait.
+    * Note: the door is open
+    * Note\: the door is open
+    * Meet at 10:30
+    * if true [Wait]: Hello
+    * -> next : later
+    * Ask about [Chapter 1: The Key] the key
+    * Pick the lock # sfx: click
+    * Pick the lock -> next # note: later
+    * Go <b: x> now
+    * ((play chime)) BUNNY: Pick the lock
+    * BUNNY [<]: Pick the lock
+    * Pick [one // todo]: check
+    * Pick [one -> next]: later
+    * Pick [one # tag]: later
+    * Pick [one {x}]: later
+    * BUNNY [send-1]: Pick the lock
+    * Pick [<wait=1>Wait]: next
+    * BUNNY [send] (quietly): Pick the lock
+    * BUNNY [ < ]: ..never mind
+    * BUNNY [a\]b]: Pick the lock
+    * if true
+      BUNNY: Pick the lock
+  end
+end

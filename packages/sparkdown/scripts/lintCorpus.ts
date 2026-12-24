@@ -1,22 +1,18 @@
-// The false-positive corpus run for the Luau lints, which
-// `lintCorpus.mjs` bundles and runs; see that file for usage.
-
-import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
-import { SparkdownCompiler } from "../src/compiler/classes/SparkdownCompiler";
-import { LUAU_LINT_CODES } from "../src/compiler/lint/collectLuauLints";
-import type { SparkDiagnostic } from "../src/compiler/types/SparkDiagnostic";
+import { lintBuiltinNames, SparkdownCompiler } from "../src/compiler/SparkdownCompiler";
+import { collectLuauLints, indexProgramNames, lintGlobalsUsedAsLocals, LUAU_LINT_CODES } from "../src/compiler/lint/collectLuauLints";
+import { isLuauFile } from "../src/compiler/syntax/parser";
+import type { SparkDiagnostic } from "../src/compiler/types/diagnosticTypes";
+import { repositoryScripts } from "../test/corpus/repositoryScripts";
 
-interface Script {
-  /** What the finding prints as its file. */
+export interface Script {
   label: string;
   text: string;
-  /** Lines the corpus added above the file's own first line. */
   offset: number;
 }
 
-interface Finding {
+export interface Finding {
   label: string;
   line: number;
   column: number;
@@ -26,12 +22,14 @@ interface Finding {
 
 const LINT_CODES = new Set<string>(LUAU_LINT_CODES);
 
-function uriOf(label: string) {
-  return `file:///corpus/${encodeURIComponent(label)}`;
+function uriOf(script: Script) {
+  return `file:///corpus/${encodeURIComponent(script.label)}${script.offset ? ".sd" : ""}`;
 }
 
-/** Runs `fn` with the console silenced: the compiler logs the diagnostics
- *  it hides from authors, which would bury the findings. */
+export function conformanceScript(label: string, fileText: string): Script {
+  return { label, text: `function run()\n${fileText}\nend\n`, offset: 1 };
+}
+
 function quietly<T>(fn: () => T): T {
   const saved = { ...console };
   for (const key of ["log", "info", "warn", "error", "debug"] as const) {
@@ -44,12 +42,11 @@ function quietly<T>(fn: () => T): T {
   }
 }
 
-/** Compiles `scripts` as one program and returns the lints each reports. */
-function lint(scripts: Script[], entries: Script[]): Finding[] {
+export function lint(scripts: Script[], entries: Script[]): Finding[] {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     files: scripts.map((s) => ({
-      uri: uriOf(s.label),
+      uri: uriOf(s),
       type: "script",
       name: s.label.replace(/^.*\//, "").replace(/\.[^.]*$/, ""),
       ext: "sd",
@@ -58,10 +55,10 @@ function lint(scripts: Script[], entries: Script[]): Finding[] {
       languageId: "sparkdown",
     })),
   });
-  const byUri = new Map(scripts.map((s) => [uriOf(s.label), s]));
+  const byUri = new Map(scripts.map((s) => [uriOf(s), s]));
   const reported = new Map<string, SparkDiagnostic[]>();
   for (const entry of entries) {
-    const uri = uriOf(entry.label);
+    const uri = uriOf(entry);
     if (reported.has(uri)) continue;
     const { program } = quietly(() =>
       compiler.compile({ textDocument: { uri } }),
@@ -78,6 +75,8 @@ function lint(scripts: Script[], entries: Script[]): Finding[] {
     if (!script) continue;
     for (const d of diagnostics) {
       if (!LINT_CODES.has(String(d.code))) continue;
+      if (script.offset && d.code === "FunctionUnused" && d.range.start.line === 0) continue;
+      if (script.offset && d.code === "GlobalUsedAsLocal") continue;
       out.push({
         label: script.label,
         line: d.range.start.line + 1 - script.offset,
@@ -86,8 +85,27 @@ function lint(scripts: Script[], entries: Script[]): Finding[] {
         message: typeof d.message === "string" ? d.message : d.message.value,
       });
     }
+    if (script.offset) out.push(...moduleLevelGlobals(compiler, uri, script));
   }
   return out;
+}
+
+function moduleLevelGlobals(compiler: SparkdownCompiler, uri: string, script: Script): Finding[] {
+  const doc = compiler.documents.get(uri);
+  const tree = compiler.documents.tree(uri);
+  if (!doc || !tree) return [];
+  const facts = collectLuauLints(tree, (from, to) => doc.read(from, to), { luauFile: isLuauFile(uri) });
+  const wrapper = [...facts.names.functionStarts].find(([fn, from]) => from === 0 && fn.debugname === "run")?.[0];
+  const references = facts.names.references.map((reference) => {
+    const enclosingFunctions = reference.enclosingFunctions.filter((fn) => fn !== wrapper);
+    return { ...reference, enclosingFunctions, enclosingFunction: enclosingFunctions[enclosingFunctions.length - 1] };
+  });
+  const program = indexProgramNames([{ uri, names: { ...facts.names, references } }]);
+  const line = (_uri: string, offset: number) => doc.positionAt(offset).line + 1 - script.offset;
+  return lintGlobalsUsedAsLocals(program, [{ uri, ...facts }], lintBuiltinNames(), line).map(({ lint: found }) => {
+    const at = doc.positionAt(found.from);
+    return { label: script.label, line: at.line + 1 - script.offset, column: at.character + 1, code: found.code, message: found.message };
+  });
 }
 
 function walk(dir: string, out: string[] = []) {
@@ -102,8 +120,6 @@ function walk(dir: string, out: string[] = []) {
 
 const slash = (path: string) => path.split("\\").join("/");
 
-/** Prints the findings for the repository at `repo` and, when given, the
- *  project directory `project`. */
 export function main(repo: string, project?: string) {
   const findings: Finding[] = [];
   const counts: string[] = [];
@@ -112,44 +128,24 @@ export function main(repo: string, project?: string) {
     counts.push(`${name}: ${files} files, ${list.length} findings`);
   };
 
-  // Each repository script on its own, as the tests and examples are written.
-  const tracked = execFileSync("git", ["ls-files", "-z", "--", "*.sd"], {
-    cwd: repo,
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  })
-    .split("\0")
-    .filter(Boolean);
+  const repoScripts: Script[] = repositoryScripts(repo).map(({ path, text }) => ({ label: path, text, offset: 0 }));
   const repoFindings: Finding[] = [];
-  for (const path of tracked) {
-    const script = {
-      label: path,
-      text: readFileSync(join(repo, path), "utf8"),
-      offset: 0,
-    };
+  for (const script of repoScripts) {
     repoFindings.push(...lint([script], [script]));
   }
-  run("repository .sd files", repoFindings, tracked.length);
+  run("repository .sd files", repoFindings, repoScripts.length);
 
-  // Luau is sparkdown only inside a function, so each conformance file is
-  // wrapped in one, as the conformance tests wrap their snippets.
-  const conformance = "packages/sparkdown/src/tests/luau-conformance/upstream/conformance";
+  const conformance = "packages/sparkdown/test/luau-conformance/upstream/conformance";
   const luau = walk(join(repo, conformance))
     .filter((f) => f.endsWith(".luau"))
     .sort();
   const luauFindings: Finding[] = [];
   for (const full of luau) {
-    const script = {
-      label: slash(relative(repo, full)),
-      text: `function run()\n${readFileSync(full, "utf8")}\nend\n`,
-      offset: 1,
-    };
+    const script = conformanceScript(slash(relative(repo, full)), readFileSync(full, "utf8"));
     luauFindings.push(...lint([script], [script]));
   }
   run("Luau conformance files", luauFindings, luau.length);
 
-  // A project compiles as one program, from `main.sd` and then any script
-  // `main.sd` does not include.
   if (project) {
     const scripts = walk(project)
       .filter((f) => f.endsWith(".sd"))

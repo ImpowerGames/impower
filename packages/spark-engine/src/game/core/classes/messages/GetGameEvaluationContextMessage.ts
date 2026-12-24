@@ -5,7 +5,11 @@ import type { ResponseMessage } from "@impower/jsonrpc/src/common/types/Response
 export type GetGameEvaluationContextMethod =
   typeof GetGameEvaluationContextMessage.method;
 
-export interface GetGameEvaluationContextParams {}
+export interface GetGameEvaluationContextParams {
+  threadId?: number;
+  frameId?: number;
+  name?: string;
+}
 
 export interface GetGameEvaluationContextResult {
   context: any;

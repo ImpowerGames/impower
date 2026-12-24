@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { File } from "../../src/compiler/types/programTypes";
+import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
+import { buildSVGAttributeVocabulary } from "../../src/attributes";
+import { resolveImageItems } from "../../../spark-web-player/src/main/utils/resolveImageItems";
+
+const uri = "file:///portrait-review/main.sd";
+const asset = (path: string): File => ({
+  uri: `file:///portrait-review/assets/${path}`, type: "image",
+  name: path.split("/").at(-1)!.split(".")[0]!, ext: path.split(".").at(-1)!,
+  src: `/file:/local/assets/${path}?v=1`,
+});
+const compile = (assets: File[], text = "") => {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({ files: [
+    { uri, name: "main", type: "script", ext: "sd", text, version: 1, languageId: "sparkdown" },
+    ...assets,
+  ] });
+  return compiler.compile({ textDocument: { uri } }).program!;
+};
+const collisions = (program: any) => Object.values(program.diagnostics ?? {}).flat()
+  .filter((d: any) => String(d.message?.value ?? d.message).includes("Asset name collision"));
+
+describe("portrait asset review regressions", () => {
+  it("keeps a numbered scene available by its existing image name", () => {
+    const program = compile([asset("scenes/01_intro.png")]);
+    expect(program.context?.["image"]?.["01_intro"]?.src).toContain("01_intro.png");
+  });
+
+  it("does not collide shared private layer filenames across distinct portraits", () => {
+    const program = compile([asset("mia/90 body.png"), asset("max/90 body.png")]);
+    expect(collisions(program)).toEqual([]);
+    for (const name of ["mia", "max"]) {
+      expect(resolveImageLayers(program.context, program.context?.["layeredimage"]?.[name])[0]?.src)
+        .toContain(`/${name}/90 body.png`);
+    }
+  });
+
+  it("diagnoses same-named portrait folders independent of input ordering", () => {
+    const assets = [asset("heroes/mia/90 body.png"), asset("npcs/mia/90 body.png")];
+    const first = compile(assets);
+    const reverse = compile([...assets].reverse());
+    expect(collisions(first)).toHaveLength(1);
+    expect(collisions(reverse)).toHaveLength(1);
+    expect(first.context?.["layeredimage"]?.["mia"]?.uri)
+      .toBe(reverse.context?.["layeredimage"]?.["mia"]?.uri);
+  });
+
+  it("diagnoses an ordinary image sharing a generated portrait name", () => {
+    expect(collisions(compile([asset("mia.png"), asset("mia/90 body.png")]))).toHaveLength(1);
+  });
+
+  it("an authored layered image remains an intentional override", () => {
+    const program = compile([asset("plain.png"), asset("mia/90 body.png")],
+      "define layeredimage.mia {\n  assets = { plain }\n}\n");
+    expect(collisions(program)).toEqual([]);
+    expect(resolveImageLayers(program.context, program.context?.["layeredimage"]?.["mia"])[0]?.src)
+      .toContain("plain.png");
+  });
+
+  it("preloads colon attributes and nothing for a tilde spelling", () => {
+    const vocabulary = buildSVGAttributeVocabulary('<svg><g data-name="hat.on"/></svg>');
+    const context = { image: { mia: { $type: "image", $name: "mia", ext: "svg",
+      src: "/file:/local/assets/mia.svg?v=1", attribute_vocabulary: vocabulary } },
+      filteredimage: { "mia:hat": { $type: "filteredimage", $name: "mia:hat",
+        image: { $type: "image", $name: "mia" }, attributes: ["hat"] } } };
+    expect(resolveImageItems({ context }, ["mia:hat"])).toHaveLength(1);
+    expect(resolveImageItems({ context }, ["mia~hat"])).toEqual([]);
+  });
+});

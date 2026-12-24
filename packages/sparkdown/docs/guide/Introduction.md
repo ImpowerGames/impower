@@ -7,26 +7,31 @@
 ## A quick look
 
 ```sparkdown
+scene start
+  A storm rolls in. You have {hp} health.
+end
+
 store hp = 0
 
-layout main with
-  column #child-gap=12 {
+layout main {
+  column #child_gap=12 {
     text "Health: {hp}"
-    row #child-gap=8 {
+    row #child_gap=8 {
       button "- Damage" @click={ hp = hp - 1 }
       button "+ Heal" @click={ hp = hp + 1 }
     }
   }
-end
+}
 ```
 
 Here's what each piece does:
 
+- **The story** starts in the scene named `start`, and its lines run in order.
 - **State** lives in a `store` variable — here, `hp` starts at `0`.
 - **Layouts** hold a tree of UI. A layout named `main` shows automatically.
 - **Elements** (`text`, `button`) build the parts; **layout classes** (`row`, `column`) arrange them.
 - **Blocks** (`{ … }`) hold an element's children: the buttons sit in the `row`, and the `row` sits in the `column`.
-- **Props** (like `#child-gap=12`) fine-tune spacing, size, and style.
+- **Props** (like `#child_gap=12`) fine-tune spacing, size, and style.
 - **Interpolation** (`{hp}`) drops a live value straight into your UI.
 - **Events** (like `@click`) run code when the player interacts.
 

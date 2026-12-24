@@ -112,7 +112,7 @@ class CheatsheetItem {
   }
 }
 
-const getCheatSheetAsHtml = () => {
+export const getCheatSheetAsHtml = () => {
   let result = "";
   Object.entries(getCheatSheet()).forEach(([categoryName, cheatsheetItems]) => {
     result += `<details class="category"><summary><span class="">${categoryName}</span></summary><div>`;
@@ -132,6 +132,14 @@ const getCheatSheetAsHtml = () => {
   });
   return result;
 };
+
+const renderEffectLetters = (className: string, text: string): string =>
+  Array.from(text)
+    .map(
+      (char, index) =>
+        `<span class='${className}' style='animation-delay:calc(-0.06s*${index})'>${char}</span>`,
+    )
+    .join("");
 
 const getCheatSheet = (): Record<string, CheatsheetItem[]> => {
   const cheatSheet: Record<string, CheatsheetItem[]> = {};
@@ -203,24 +211,29 @@ The men look at each other.`.trim(),
 
   cheatSheet["Styling Text"] = [
     new CheatsheetItem(
-      "*Italics*",
-      "",
-      "<span class='italics'>*italicized text*</span>",
+      "*Bold*",
+      "(more marks stress the words more: **, ***)",
+      "<span class='bold'>*bolded text*</span>",
     ),
     new CheatsheetItem(
-      "**Bold**",
+      "/Italics/",
       "",
-      "<span class='bold'>**bolded text**</span>",
+      "<span class='italics'>/italicized text/</span>",
     ),
     new CheatsheetItem(
-      "***Bold Italics***",
+      "*/Bold Italics/*",
       "",
-      "<span class='bold italics'>***bolded and italicized text***</span>",
+      "<span class='bold italics'>*/bolded and italicized text/*</span>",
     ),
     new CheatsheetItem(
       "_Underline_",
       "",
       "<span class='underline'>_underlined text_</span>",
+    ),
+    new CheatsheetItem(
+      "-Strikethrough-",
+      "",
+      "<span class='strikethrough'>-struck text-</span>",
     ),
     new CheatsheetItem(
       "^Centered^",
@@ -229,13 +242,18 @@ The men look at each other.`.trim(),
     ),
     new CheatsheetItem(
       "::Shaky::",
-      "",
-      "<span class='inline'>::<span class='shaky' style='animation-delay:calc(0.06s*1)'>s</span><span class='shaky' style='animation-delay:calc(0.06s*2)'>h</span><span class='shaky' style='animation-delay:calc(0.06s*3)'>a</span><span class='shaky' style='animation-delay:calc(0.06s*4)'>k</span><span class='shaky' style='animation-delay:calc(0.06s*5)'>y</span><span class='shaky' style='animation-delay:calc(0.06s*6)'> </span><span class='shaky' style='animation-delay:calc(0.06s*7)'>t</span><span class='shaky' style='animation-delay:calc(0.06s*8)'>e</span><span class='shaky' style='animation-delay:calc(0.06s*9)'>x</span><span class='shaky' style='animation-delay:calc(0.06s*10)'>t</span>::</span>",
+      "(plays the typewriter's colon_effect, default shaky)",
+      `<span class='inline'>::${renderEffectLetters("shaky", "shaky text")}::</span>`,
     ),
     new CheatsheetItem(
       "~~Wavy~~",
-      "",
-      "<span class='inline'>~~<span class='wavy' style='animation-delay:calc(0.06s*1)'>w</span><span class='wavy' style='animation-delay:calc(0.06s*2)'>a</span><span class='wavy' style='animation-delay:calc(0.06s*3)'>v</span><span class='wavy' style='animation-delay:calc(0.06s*4)'>y</span><span class='wavy' style='animation-delay:calc(0.06s*5)'> </span><span class='wavy' style='animation-delay:calc(0.06s*6)'>t</span><span class='wavy' style='animation-delay:calc(0.06s*7)'>e</span><span class='wavy' style='animation-delay:calc(0.06s*8)'>x</span><span class='wavy' style='animation-delay:calc(0.06s*9)'>t</span>~~</span>",
+      "(plays the typewriter's tilde_effect, default wavy)",
+      `<span class='inline'>~~${renderEffectLetters("wavy", "wavy text")}~~</span>`,
+    ),
+    new CheatsheetItem(
+      "&lt;effect&gt;Text&lt;/effect&gt;",
+      "(play a texteffect by name: wavy, shaky, rainbow, pop, or your own)",
+      `<span class='inline'>&lt;rainbow&gt;${renderEffectLetters("rainbow", "rainbow text")}&lt;/rainbow&gt;</span>`,
     ),
     new CheatsheetItem(
       "`Raw`",
@@ -317,8 +335,6 @@ The men look at each other.`.trim(),
     ),
   ];
 
-  // TODO: Add function syntax to cheatsheet
-
   cheatSheet["Variables"] = [
     new CheatsheetItem(
       "const x = 0",
@@ -361,7 +377,6 @@ The men look at each other.`.trim(),
     ),
   ];
 
-  // TODO: Update to match ink inline condition syntax
   cheatSheet["Inline Conditions"] = [
     new CheatsheetItem(
       "{count}",
@@ -420,7 +435,6 @@ The men look at each other.`.trim(),
     ),
   ];
 
-  // TODO: Update to match ink block condition syntax
   cheatSheet["Block Conditions"] = [
     new CheatsheetItem(
       "if (condition):",

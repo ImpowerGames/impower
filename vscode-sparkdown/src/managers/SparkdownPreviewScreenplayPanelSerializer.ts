@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { getEditor } from "../utils/getEditor";
+import { getOpenTextDocument } from "../utils/getOpenTextDocument";
 import { SparkdownPreviewScreenplayPanelManager } from "./SparkdownPreviewScreenplayPanelManager";
 
 export class SparkdownPreviewScreenplayPanelSerializer
@@ -9,18 +9,20 @@ export class SparkdownPreviewScreenplayPanelSerializer
 
   async deserializeWebviewPanel(
     panel: vscode.WebviewPanel,
-    state: { textDocument: { uri: string } },
+    state: { textDocument?: { uri?: string } } | undefined,
   ) {
-    if (state) {
-      const documentUri = vscode.Uri.parse(state.textDocument.uri);
-      const editor = getEditor(documentUri);
-      if (editor) {
-        await SparkdownPreviewScreenplayPanelManager.instance.initializePanel(
-          this._context,
-          editor.document,
-          panel,
-        );
-      }
+    const savedUri = state?.textDocument?.uri;
+    const document = savedUri
+      ? await getOpenTextDocument(vscode.Uri.parse(savedUri))
+      : undefined;
+    if (!document || SparkdownPreviewScreenplayPanelManager.instance.panel) {
+      panel.dispose();
+      return;
     }
+    await SparkdownPreviewScreenplayPanelManager.instance.initializePanel(
+      this._context,
+      document,
+      panel,
+    );
   }
 }

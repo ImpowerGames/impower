@@ -1,24 +1,4 @@
 #!/usr/bin/env node
-// Type-checks every TypeScript project in the monorepo and fails if any of them
-// reports an error.
-//
-// The list of projects is derived from the repository itself -- every tracked
-// `tsconfig*.json` is checked unless it appears in IGNORED below with a reason.
-// Deriving rather than enumerating is deliberate: a new workspace that arrives
-// with a tsconfig is gated the day it lands, instead of quietly sitting outside
-// the gate until someone remembers to add it.
-//
-// Usage:
-//   node scripts/typecheck.mjs                 check everything
-//   node scripts/typecheck.mjs --list          print the projects, check nothing
-//   node scripts/typecheck.mjs sparkdown       check only projects whose path
-//                                              contains "sparkdown"
-//   node scripts/typecheck.mjs --jobs 4        run 4 checks concurrently
-//
-// Concurrency defaults to 2. Each `tsc` run is its own process holding a full
-// program in memory, and the largest projects here peak above 1 GB, so raising
-// this on a small machine trades wall-clock for the risk of an out-of-memory
-// kill -- which surfaces as a project that "passed" without printing anything.
 
 import { spawn } from "node:child_process";
 import { execFileSync } from "node:child_process";
@@ -26,11 +6,10 @@ import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { compilerFor } from "./typecheck-compiler.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-// Tracked tsconfigs that are deliberately outside the gate. The value is the
-// reason, printed by --list so the exclusion has to justify itself.
 const IGNORED = new Map([
   [
     "admin/tsconfig.json",
@@ -54,8 +33,6 @@ const IGNORED = new Map([
   ],
 ]);
 
-const TSC = path.join(ROOT, "node_modules", "typescript", "bin", "tsc");
-
 function trackedProjects() {
   const out = execFileSync("git", ["ls-files", "--", "*tsconfig*.json"], {
     cwd: ROOT,
@@ -71,7 +48,7 @@ function trackedProjects() {
 
 function parseArgs(argv) {
   const filters = [];
-  let jobs = 2;
+  let jobs = 1;
   let list = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -94,7 +71,7 @@ function parseArgs(argv) {
 function check(project) {
   return new Promise((resolve) => {
     const started = Date.now();
-    const child = spawn(process.execPath, [TSC, "--noEmit", "-p", project], {
+    const child = spawn(process.execPath, [compilerFor(project, ROOT), "--noEmit", "-p", project], {
       cwd: ROOT,
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
@@ -154,9 +131,10 @@ async function main() {
     return;
   }
 
-  if (!existsSync(TSC)) {
+  const missing = projects.map((p) => compilerFor(p, ROOT)).find((tsc) => !existsSync(tsc));
+  if (missing) {
     console.error(
-      `TypeScript is not installed at ${TSC}. Run \`npm install\` at the repo root.`
+      `TypeScript is not installed at ${missing}. Set PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 to skip the Chromium download, then run \`npm ci\` at the repo root.`
     );
     process.exitCode = 1;
     return;

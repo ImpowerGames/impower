@@ -1,0 +1,5 @@
+scene start
+  if true then
+    x = 5
+  end
+end

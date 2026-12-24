@@ -1,0 +1,338 @@
+import {
+  PRESENCE_ATTRIBUTE,
+  PRESENCE_WAITING,
+  type Presence,
+} from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import type AnimationHold from "./AnimationHold";
+
+type Animated = Element & {
+  getAnimations?: (options?: { subtree?: boolean }) => Animation[];
+};
+
+interface Arrival {
+  start: (plays: boolean) => void;
+  started: Promise<boolean>;
+}
+
+interface Motion {
+  animations: Animation[];
+  end: () => void;
+}
+
+const styleDriven = (animation: Animation) =>
+  "transitionProperty" in animation || "animationName" in animation;
+
+export const finite = (animation: Animation): boolean =>
+  Number.isFinite(Number(animation.effect?.getComputedTiming?.().endTime));
+
+const playStates = (animations: Animation[]) =>
+  new Map(animations.map((animation) => [animation, animation.playState] as const));
+
+const carriedAnimations = new WeakSet<Animation>();
+
+export const drivenByStyle = (animation: Animation): boolean =>
+  styleDriven(animation) || carriedAnimations.has(animation);
+
+const carry = (
+  animation: Animation,
+  time: CSSNumberish | null,
+): Animation[] => {
+  const effect = animation.effect as KeyframeEffect | null;
+  const target = effect?.target;
+  if (!effect || !target || typeof target.animate !== "function") {
+    return [];
+  }
+  const keyframes = effect
+    .getKeyframes()
+    .map(({ computedOffset: _, ...keyframe }) => keyframe);
+  const carried = target.animate(keyframes as Keyframe[], {
+    ...effect.getTiming(),
+    ...(effect.pseudoElement ? { pseudoElement: effect.pseudoElement } : {}),
+  } as KeyframeAnimationOptions);
+  carried.currentTime = time ?? 0;
+  carriedAnimations.add(carried);
+  return [carried];
+};
+
+const startFrom = (animation: Animation, element: Element, opacity: string): void => {
+  const effect = animation.effect as KeyframeEffect | null;
+  if (!("animationName" in animation) || effect?.target !== element || effect.pseudoElement) {
+    return;
+  }
+  const [first, ...rest] = effect.getKeyframes();
+  if (first?.["opacity"] != null) {
+    effect.setKeyframes([{ ...first, opacity }, ...rest] as Keyframe[]);
+  }
+};
+
+export default class PresencePlayer {
+  protected _motions = new Map<Element, Motion>();
+
+  protected _before = new WeakMap<Element, Map<Animation, AnimationPlayState>>();
+
+  protected _carried = new Map<Element, Animation[]>();
+
+  protected _plays = new WeakMap<Element, object>();
+
+  protected _arrivals = new Map<Element, Map<number, Arrival>>();
+
+  protected _arriving = new Set<Promise<void>>();
+
+  protected _begun = new WeakMap<Element, Map<number, Promise<void>>>();
+
+  constructor(
+    protected hold: AnimationHold,
+    protected appeared: (element: HTMLElement) => void = () => {},
+  ) {}
+
+  protected animations(element: Element): Animation[] {
+    const animated = element as Animated;
+    return typeof animated.getAnimations === "function"
+      ? animated.getAnimations({ subtree: true }).filter(styleDriven)
+      : [];
+  }
+
+  async play(
+    element: HTMLElement,
+    presence: Exclude<Presence, "initial">,
+    returns = false,
+  ): Promise<void> {
+    if (presence === "hide") {
+      this.dropArrivals(element);
+      if (element.getAttribute(PRESENCE_ATTRIBUTE) === PRESENCE_WAITING) {
+        return;
+      }
+    }
+    const mark = element.getAttribute(PRESENCE_ATTRIBUTE);
+    if (presence === "show" && mark !== "initial" && !(returns && mark === "hide")) {
+      return;
+    }
+    this.end(element);
+    const turn = {};
+    this._plays.set(element, turn);
+    const opacity = element.ownerDocument.defaultView?.getComputedStyle(element).opacity;
+    const current = this.animations(element);
+    const before =
+      (presence === "show" ? this._before.get(element) : undefined) ??
+      playStates(current);
+    this._before.delete(element);
+    const initial = new Map(
+      current
+        .filter((animation) => !before.has(animation) && "animationName" in animation)
+        .map((animation) => [animation, animation.currentTime] as const),
+    );
+    element.setAttribute(PRESENCE_ATTRIBUTE, presence);
+    const after = this.animations(element);
+    if (returns && opacity) {
+      after.filter((animation) => !before.has(animation)).forEach((animation) => startFrom(animation, element, opacity));
+    }
+    if (presence === "show") {
+      this.appeared(element);
+    }
+    const carried = [...initial]
+      .filter(([animation]) => !after.includes(animation))
+      .flatMap(([animation, time]) => carry(animation, time));
+    if (carried.length > 0) {
+      this._carried.set(element, carried);
+    }
+    const resumed = (animation: Animation) =>
+      before.has(animation) &&
+      before.get(animation) !== "running" &&
+      animation.playState === "running";
+    const started = [
+      ...after.filter((animation) => !before.has(animation) || resumed(animation)),
+      ...carried,
+    ];
+    const timed = started.filter(finite);
+    const held = started.map((animation) =>
+      this.hold.add(animation).catch(() => undefined),
+    );
+    if (timed.length > 0) {
+      let motion!: Motion;
+      await new Promise<void>((resolve) => {
+        motion = { animations: timed, end: resolve };
+        this._motions.set(element, motion);
+        void Promise.all(
+          held.filter((_, i) => timed.includes(started[i]!)),
+        ).then(() => resolve());
+      });
+      if (this._motions.get(element) === motion) {
+        this._motions.delete(element);
+      }
+    }
+    if (this._plays.get(element) === turn) {
+      this._plays.delete(element);
+      if (
+        presence === "show" &&
+        element.getAttribute(PRESENCE_ATTRIBUTE) === "show"
+      ) {
+        element.removeAttribute(PRESENCE_ATTRIBUTE);
+      }
+    }
+    this.release(element, carried);
+  }
+
+  get arriving(): boolean {
+    return this._arriving.size > 0;
+  }
+
+  arrive(element: Element, id: number): Promise<boolean> {
+    const begun = this._begun.get(element);
+    const played = begun?.get(id);
+    if (played) {
+      begun!.delete(id);
+      return played.then(() => true);
+    }
+    const arrivals = this._arrivals.get(element) ?? new Map<number, Arrival>();
+    let arrival = arrivals.get(id);
+    if (!arrival) {
+      let start!: Arrival["start"];
+      const started = new Promise<boolean>((resolve) => {
+        start = resolve;
+      });
+      arrival = { start, started };
+      this._arrivals.set(element, arrivals.set(id, arrival));
+    }
+    return arrival.started;
+  }
+
+  dropArrivals(element: Element): void {
+    const arrivals = this._arrivals.get(element);
+    this._arrivals.delete(element);
+    for (const { start } of arrivals?.values() ?? []) {
+      start(false);
+    }
+  }
+
+  arrival(element: HTMLElement, id: number | undefined, hidden: boolean): (() => Promise<void>) | undefined {
+    const arrivals = this._arrivals.get(element);
+    const arrival = id == null ? undefined : arrivals?.get(id);
+    if (!arrival) {
+      return undefined;
+    }
+    arrivals!.delete(id!);
+    if (arrivals!.size === 0) {
+      this._arrivals.delete(element);
+    }
+    if (!hidden && element.getAttribute(PRESENCE_ATTRIBUTE) !== PRESENCE_WAITING) {
+      arrival.start(false);
+      return undefined;
+    }
+    return () => {
+      const settle = this.enterInitial([element]);
+      element.setAttribute(PRESENCE_ATTRIBUTE, "initial");
+      settle();
+      const played: Promise<void> = this.play(element, "show").then(() => void this._arriving.delete(played));
+      this._arriving.add(played);
+      this._begun.set(element, (this._begun.get(element) ?? new Map<number, Promise<void>>()).set(id!, played));
+      arrival.start(true);
+      return played;
+    };
+  }
+
+  protected release(
+    element: Element,
+    carried = this._carried.get(element),
+  ): void {
+    if (this._carried.get(element) === carried) {
+      this._carried.delete(element);
+    }
+    for (const animation of carried ?? []) {
+      animation.cancel();
+    }
+  }
+
+  end(element: Element): void {
+    const motion = this._motions.get(element);
+    if (motion) {
+      this._motions.delete(element);
+      motion.end();
+    }
+    this.release(element);
+  }
+
+  endWithin(root: Element): void {
+    for (const element of [...this._motions.keys(), ...this._carried.keys(), ...this._arrivals.keys()]) {
+      if (root === element || root.contains(element)) {
+        this.dropArrivals(element);
+        this.end(element);
+      }
+    }
+  }
+
+  endAll(): void {
+    for (const element of [...this._motions.keys(), ...this._carried.keys(), ...this._arrivals.keys()]) {
+      this.dropArrivals(element);
+      this.end(element);
+    }
+  }
+
+  follow(element: Element, animations: Animation[]): void {
+    const timed = animations.filter(finite);
+    if (timed.length === 0) {
+      return;
+    }
+    const motion: Motion = { animations: timed, end: () => {} };
+    this._motions.set(element, motion);
+    void Promise.allSettled(timed.map((animation) => animation.finished)).then(
+      () => {
+        if (this._motions.get(element) === motion) {
+          this._motions.delete(element);
+        }
+      },
+    );
+  }
+
+  settle(element: Element): void {
+    for (const animation of this._motions.get(element)?.animations ?? []) {
+      animation.finish();
+    }
+    this.end(element);
+  }
+
+  settleAll(): void {
+    for (const element of [...this._motions.keys()]) {
+      this.settle(element);
+    }
+  }
+
+  enterInitial(elements: readonly Element[]): () => void {
+    const befores = elements.map(
+      (element) => [element, playStates(this.animations(element))] as const,
+    );
+    for (const [element, before] of befores) {
+      this._before.set(element, before);
+      this.end(element);
+    }
+    return () => {
+      for (const [element, before] of befores) {
+        for (const animation of this.animations(element)) {
+          if (!before.has(animation) && "transitionProperty" in animation) {
+            animation.finish();
+          }
+        }
+      }
+    };
+  }
+
+  change(element: Element, presence: string | null): () => void {
+    this._before.delete(element);
+    this.dropArrivals(element);
+    if (presence === "initial") {
+      return this.enterInitial([element]);
+    }
+    if (presence != null && presence !== PRESENCE_WAITING) {
+      this.end(element);
+      return () => {};
+    }
+    this.settle(element);
+    const before = new Set(this.animations(element));
+    return () => {
+      for (const animation of this.animations(element)) {
+        if (!before.has(animation) && finite(animation)) {
+          animation.finish();
+        }
+      }
+    };
+  }
+}
