@@ -46,6 +46,18 @@ export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
     issue: 3945,
     reason: "the `...` in `x.n0<A...>(l0)` is left unread",
   },
+  {
+    input: "typecheck/TypeInfer.operators.test.cpp/negated_integer_literal_is_a_constant",
+    check: "syntax",
+    divergence: "Luau's native 64-bit integers are unsupported",
+    reason: "Sparkdown rejects the 64-bit integer literal `4194626i`",
+  },
+  {
+    input: "typecheck/TypeInfer.operators.test.cpp/negating_a_non_literal_integer_is_an_error",
+    check: "syntax",
+    divergence: "Luau's native 64-bit integers are unsupported",
+    reason: "Sparkdown rejects the 64-bit integer literal `5i`",
+  },
 ];
 
 const HEADER = "function run()";
