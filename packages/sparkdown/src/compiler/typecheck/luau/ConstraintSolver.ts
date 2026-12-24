@@ -647,7 +647,7 @@ export class ConstraintSolver {
     } while (progress);
 
     if (this.unsolvedConstraints.length) {
-      this.reportError({ kind: "ConstraintSolvingIncompleteError" }, new Location(), this.representativeModuleName);
+      this.reportError({ kind: "ConstraintSolvingIncompleteError" }, this.unsolvedConstraints[0]!.location, this.representativeModuleName);
     }
 
     for (const constraint of this.constraintSet.deferredConstraints) {

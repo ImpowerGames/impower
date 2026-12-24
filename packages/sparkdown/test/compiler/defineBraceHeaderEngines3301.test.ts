@@ -28,6 +28,8 @@ describe("both engines read a define's header and body the same way", () => {
     "define Lamp { toggle()\nself.lit = not self.lit\nend }\n" + BOB,
     "define Lamp { toggle()\n  self.lit = not self.lit\n  end }\n" + BOB,
     "define Lamp {\n  --[[ { ]]print(1)\n  lit = false\n}\n" + BOB,
+    "define Lamp {\n  lit = false\n  return\n}\n" + BOB,
+    "define Lamp { return }\n" + BOB,
     "scene start\n  if true then define a{ a end\n  Hi.\nend\n",
     "scene start\n  if true then define {{ end\n  Hi.\nend\n",
     "scene start\n  if true then\n    define as companion\n  end\n  Hi.\nend\n",

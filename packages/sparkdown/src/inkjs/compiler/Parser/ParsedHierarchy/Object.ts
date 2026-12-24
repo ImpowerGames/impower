@@ -70,6 +70,8 @@ export abstract class ParsedObject {
   private _warningEpoch: number = 0;
   private _debugMetadata: DebugMetadata | null = null;
 
+  reportRange: DebugMetadata | null = null;
+
   public content: ParsedObject[] = [];
   public parent: ParsedObject | null = null;
 
