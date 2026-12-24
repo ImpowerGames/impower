@@ -41,7 +41,7 @@ export function newSource(line?: SourceSpan): StructSource {
 }
 
 export const KEYFRAMES_KEY = "keyframes";
-const OFFSET_KEY = "offset";
+export const OFFSET_KEY = "offset";
 
 export function keyframesAsList(value: unknown, emptyAsArray = false): unknown {
   return normalizeKeyframes(value, emptyAsArray);

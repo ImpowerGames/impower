@@ -5,6 +5,7 @@ import {
   AstExprGlobal,
   AstExprGroup,
   AstExprIndexName,
+  AstExprSparkdownCallShorthand,
   AstExprTable,
   AstExprTypeAssertion,
   AstStatBlock,
@@ -51,6 +52,7 @@ export interface OutsideReading {
   errors: readonly { location: Location }[];
   statements: boolean;
   method?: boolean;
+  shorthandCall?: boolean;
 }
 
 export interface DocumentLintFacts {
@@ -214,6 +216,10 @@ const OUTSIDE_STATEMENT_NODES = new Set([
   "LuauSparkdownExplicitLoop",
 ]);
 
+function isShorthandCallee([first, ...rest]: SyntaxNode[]): boolean {
+  return rest.length === 0 && !!first?.parent && isExplicitRuleName(first.parent.name.replace(/_content$/, ""), "LuauFunctionCallShorthand");
+}
+
 function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauAstUnit[], cache: LuauDocumentCache): OutsideReading[] {
   const key = (node: { name: string; from: number; to: number }) => `${node.from}:${node.to}:${node.name}`;
   const statementNodes = new Set(units.flatMap((unit) => unit.statements.flatMap((source) => source.nodes.map(key))));
@@ -250,7 +256,7 @@ function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauA
         from: parts[0]!.from,
         to: parts[parts.length - 1]!.to,
         context,
-        read: () => ({ ...readLuauExpression(parts, text, cache), statements: false, method }),
+        read: () => ({ ...readLuauExpression(parts, text, cache), statements: false, method, shorthandCall: isShorthandCallee(parts) }),
       });
     }
   }
@@ -431,8 +437,8 @@ export function getDocumentLintFacts(
     syntheticFunction: unit.kind === "flow" && unit.root.body[0] instanceof AstStatLocalFunction ? unit.root.body[0] : undefined,
   }));
   roots.push(
-    ...outside.map(({ expr, statements }) => ({
-      root: statements && expr instanceof AstExprFunction ? expr.body : expr,
+    ...outside.map(({ expr, statements, shorthandCall }) => ({
+      root: statements && expr instanceof AstExprFunction ? expr.body : shorthandCall ? new AstExprSparkdownCallShorthand(expr.location, expr) : expr,
       offsets: new Offsets(starts, undefined),
       functionBody: statements && expr instanceof AstExprFunction,
     })),
