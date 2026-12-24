@@ -87,6 +87,19 @@ describe("a story line reports Luau's errors for what follows its first statemen
   });
 });
 
+describe("text left over after a declaration that ends in a `.` is reported once, in Luau's words", () => {
+  const line = "local x = 1 He left.";
+  test.each([
+    ["before a line of story", "  Shown.\n"],
+    ["before the scene's `end`", ""],
+    ["before another statement", "  local y = 2\n"],
+  ])("%s", (_name, after) => {
+    const official = officialErrorList(`${line}\n`);
+    expect(official.length).toBe(3);
+    expect(syntaxErrors(`${SCENE}${line}\n${after}end\n`)).toEqual(shifted(official, 1, 2));
+  });
+});
+
 describe("a call left open on a story line reports Luau's error at that line", () => {
   test.each(["x = 1; y(", "x = 1; y(z; w = 2", "x = 1; y(z, w", "local x = 1 y(z"])("%s", (line) => {
     const official = officialErrorList(`${line}\n`);

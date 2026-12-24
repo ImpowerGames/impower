@@ -6,6 +6,7 @@ import { ownAssignmentOperation, VARIABLE_DEFINITION_CONTENT_NAMES } from "../..
 import { isTrivia, soleVariableName } from "../../../syntax/luauTreeHelpers";
 import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../../syntax/ruleNames";
 import { isReadLuau, loweredExpressionOf, RESERVED } from "../../../typecheck/bridge/LuauUnitNodes";
+import { storyRunOnStart } from "../../../typecheck/bridge/luauStatementError";
 import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import {
   checkerReadsOnToInHost,
@@ -256,7 +257,15 @@ function validateEmptyAtEndOperation(host: LuauValidationHost, nodeRef: Sparkdow
   return true;
 }
 
+function inDeclarationRunOn(host: LuauValidationHost, node: SyntaxNode): boolean {
+  let declaration: SyntaxNode | null = node;
+  while (declaration && declaration.name !== "LuauSparkdownVariableDefinition") declaration = declaration.parent;
+  const runOn = declaration && storyRunOnStart(declaration, host.documentText(), host.luauCache);
+  return runOn != null && node.from >= runOn;
+}
+
 function validateDanglingAccessor(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): void {
+  if (inDeclarationRunOn(host, nodeRef.node)) return;
   const got = nextSignificantToken(
     nodeRef.node,
     nodeRef.to,

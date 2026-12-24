@@ -89,10 +89,9 @@ function storeErrors(store: SyntaxNodeLike, documentText: string, read: ReadText
 }
 
 function storyLocalRunOnErrors(local: SyntaxNodeLike, documentText: string, cache: LuauDocumentCache): DeclarationReading {
-  const runOn = storyRunOnStart(local, documentText, cache);
-  const reading = readDeclarationLine(local, documentText, cache, runOn === undefined);
-  const from = runOn ?? local.to;
-  return { ...reading, errors: reading.errors.filter((error) => luauPositionOffset(error.location.begin, documentText, cache) >= from) };
+  const runsOn = storyRunOnStart(local, documentText, cache) !== undefined;
+  const reading = readDeclarationLine(local, documentText, cache, !runsOn);
+  return { ...reading, errors: reading.errors.filter((error) => luauPositionOffset(error.location.begin, documentText, cache) >= local.to) };
 }
 
 function readSpan(node: SyntaxNodeLike, readTo: number, documentText: string): TextSpan {
