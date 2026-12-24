@@ -164,14 +164,18 @@ end
     result.items.map((i: any) => i.insertText ?? i.textEdit?.newText);
 
   describe.each(BLOCKS)("inside `%s`", (block) => {
+    const loopVariables = block.startsWith("for i ") ? ["i"] : [];
+
     test.each(Object.entries(CHOICE_POSITIONS))(
-      "completion at a choice option's %s offers what it offers at the scene's top level",
+      "completion at a choice option's %s offers what it offers at the scene's top level, and the loop's variable where it offers a local",
       (_position, lines) => {
         for (const line of lines) {
           const nested = complete(nestedScene(block, line), { program });
           const top = complete(topScene(line), { program });
-          expect(nested.labels, line).toEqual(top.labels);
-          expect(inserts(nested), line).toEqual(inserts(top));
+          const added = top.labels.includes("ready") ? loopVariables : [];
+          expect(nested.labels.filter((label) => loopVariables.includes(label)), line).toEqual(added);
+          expect(nested.labels.filter((label) => !loopVariables.includes(label)), line).toEqual(top.labels);
+          expect(inserts(nested).filter((text) => !loopVariables.includes(text)), line).toEqual(inserts(top));
         }
       },
     );

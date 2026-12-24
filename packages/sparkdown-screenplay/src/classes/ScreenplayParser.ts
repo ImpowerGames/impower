@@ -436,8 +436,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
         }
 
         if (name === "FrontMatterFieldKeyword") {
-          const text = read(from, to);
-          frontMatterKey = text;
+          frontMatterKey = read(from, to).toLowerCase();
           frontMatterValue = NO_TEXT;
           frontMatterSource = [];
         }

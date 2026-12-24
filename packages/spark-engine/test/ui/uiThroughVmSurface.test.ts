@@ -90,6 +90,7 @@ describe("the UI modules, the interpreter module and the defines context reach t
     "modules/ui/classes/UIModule.ts",
     "modules/ui/state/UIStateStore.ts",
     "modules/ui/inspect/LayoutCatalog.ts",
+    "modules/ui/tree/ElementTree.ts",
     "modules/ui/media/PictureResolver.ts",
     "modules/ui/media/MorphCoordinator.ts",
     "modules/ui/reactive/VmBindingRuntime.ts",
