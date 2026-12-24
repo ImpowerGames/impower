@@ -193,8 +193,11 @@ describe("a story-text literal's type is StoryText (I-3276)", () => {
         'local plain: string = table.concat({"a", "b"}, ",")',
         "local upper = string.upper(table.concat(list))",
         "local bad = table.concat(list, true)",
+        "local text: string = table.concat(list)",
+        "local count: number = table.concat(list)",
+        "local noList = table.concat(42)",
       ]),
-    ).toEqual(["4: TypeMismatch", "5: TypeMismatch"]);
+    ).toEqual(["4: TypeMismatch", "5: TypeMismatch", "6: TypeMismatch", "7: TypeMismatch", "8: TypeMismatch"]);
   });
 });
 

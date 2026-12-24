@@ -493,6 +493,26 @@ end
     ],
   ];
 
+  test.each([
+    ["an alias of one", `${F}type U = F<string>\n`, "  local _x: U = 1\n", "8:16-8:17 Expected this to be 'string', but got 'number'"],
+    ["an alias of an alias", `${F}type U = F<string>\ntype V = U\n`, "  local _x: V = 1\n", "9:16-9:17 Expected this to be 'string', but got 'number'"],
+    ["an optional alias", `${F}type U = F<string>\n`, "  local _x: U? = 1\n", "8:17-8:18 Expected this to be 'string?', but got 'number'"],
+    ["an alias used with an empty list", `${F}type U = F<string>\n`, "  local _x: U<> = 1\n", "8:18-8:19 Expected this to be 'string', but got 'number'"],
+    [
+      "an alias of one without parameters",
+      "type function F()\n  return types.number\nend\ntype U = F<>\n",
+      `  local _x: U = "a"\n`,
+      "8:16-8:19 Expected this to be 'number', but got 'string'",
+    ],
+    ["an alias with a parameter it does not use", `${F}type U<T> = F<string>\n`, "  local _x: U<number> = 1\n", "8:24-8:25 Expected this to be 'string', but got 'number'"],
+    ["a default argument that applies one", `${F}type U<T = F<string>> = T\n`, "  local _x: U = 1\n", "8:16-8:17 Expected this to be 'string', but got 'number'"],
+    ["an alias of a builtin type function", "type U = keyof<{ a: number }>\n", `  local _x: U = "b"\n`, `5:16-5:19 Expected this to be '"a"', but got '"b"'`],
+  ])("%s still reports a wrong value in strict, in a function and in a scene (I-914)", async (_, declarations, body, expected) => {
+    const head = "---\ntypecheck: strict\n---\n";
+    expect(await scriptDiagnostics(`${head}${declarations}function _f()\n${body}end\n\nscene start\nend\n`)).toEqual([expected]);
+    expect(await scriptDiagnostics(`${head}${declarations}scene start\n${body}end\n`)).toEqual([expected]);
+  });
+
   describe.each(["strict", "nonstrict"])("in %s mode", (mode) => {
     const head = `---\ntypecheck: ${mode}\n---\n\n`;
 

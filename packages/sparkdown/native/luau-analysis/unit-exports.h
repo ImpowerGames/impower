@@ -9,6 +9,9 @@
 
 namespace SparkdownAnalysis {
 
+std::string seedNameOf(const std::string& name);
+bool isSeedName(const std::string& name);
+
 struct AliasInstance {
     Luau::TypeId type;
     bool reported;
