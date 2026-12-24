@@ -279,6 +279,15 @@ describe("what a line removes, moves and adds", () => {
     expect(line.typesAt()).toBeGreaterThanOrEqual(1000);
   });
 
+  test("only the element a layout or screen starts at is its root", () => {
+    const t = timelineOf();
+    const box = t.add("box");
+    const phone = t.add("phone", box);
+    expect([t.root, box, phone].map((element) => t.timeline.isRoot(element))).toEqual([true, false, false]);
+    t.timeline.noteRoot(phone, { layout: "phone" });
+    expect([t.root, box, phone].map((element) => t.timeline.isRoot(element))).toEqual([true, false, true]);
+  });
+
   test("the stage a line settles to leaves out what it removes and shows what waits to enter", async () => {
     const t = timelineOf();
     t.timeline.setMotion(true);

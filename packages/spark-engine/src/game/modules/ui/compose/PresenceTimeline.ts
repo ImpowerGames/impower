@@ -147,6 +147,10 @@ export class PresenceTimeline {
     this._presenceRoots.set(element, scope);
   }
 
+  isRoot(element: Element): boolean {
+    return this._presenceRoots.has(element);
+  }
+
   noteLayoutStyle(
     style: Record<string, unknown> | null | undefined,
   ): void {

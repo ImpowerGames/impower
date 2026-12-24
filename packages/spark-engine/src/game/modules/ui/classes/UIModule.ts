@@ -2341,7 +2341,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   show(target: string): void {
     for (const targetEl of this.findElements(target)) {
       this.noteHidden(targetEl, false);
-      this.updateElement(targetEl, { style: { display: this._presenceRoots.has(targetEl) ? null : "flex" } });
+      this.updateElement(targetEl, { style: { display: this.timeline.isRoot(targetEl) ? null : "flex" } });
     }
   }
 
