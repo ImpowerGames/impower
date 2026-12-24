@@ -16,6 +16,7 @@ import {
   displacedField,
   inheritedEntries,
   inheritedEntry,
+  isDeclaredUnder,
   isMemberNamed,
   isUndeclared,
   markDeclared,
@@ -1719,7 +1720,7 @@ const BUILTIN_ITERATORS: Record<string, IterStep> = {
         read(level);
         if (level.metatable) read(level.metatable);
       }
-      return instanceKeys(state, map);
+      return instanceKeys(state, home);
     };
     if (scratch) {
       if (atStart || !scratch.has(ITER_KEY_SNAPSHOT)) {
@@ -1763,7 +1764,7 @@ const BUILTIN_ITERATORS: Record<string, IterStep> = {
         read(level);
         if (level.metatable) read(level.metatable);
       }
-      return instanceKeys(state, map);
+      return instanceKeys(state, home);
     };
     if (scratch) {
       if (atStart || !scratch.has(ITER_KEY_SNAPSHOT)) {
@@ -2044,15 +2045,15 @@ function instanceHome(type: ObjectValue): ObjectValue {
 
 function instanceKeys(
   type: ObjectValue,
-  home: Map<string, AbstractValue>,
+  home: ObjectValue,
 ): string[] {
   const keys: string[] = [];
-  const root = home === type.value;
-  for (const [key, member] of home) {
+  const isHome = home === type;
+  for (const [key, member] of home.value!) {
     if (
-      isDefineTable(member) &&
+      isDeclaredUnder(home, member, key) &&
       member !== type &&
-      (root || chainReaches(member, type))
+      (isHome || chainReaches(member, type))
     ) {
       keys.push(key);
     }

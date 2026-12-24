@@ -1,5 +1,5 @@
 import { INDEX_DEPTH_LIMIT, storedFieldNames } from "../storedFields";
-import { inheritedEntries } from "../typeFields";
+import { inheritedEntries, isDeclaredUnder } from "../typeFields";
 import { ObjectValue, StringValue, VariablePointerValue } from "../Value";
 import type { Define, ValueMap } from "../../vm";
 import type { ProgramStory } from "../ProgramStory";
@@ -74,10 +74,12 @@ export const definesOf = (story: ProgramStory): Define[] => {
     }
     list(value);
     const lister = metaText(value, DEFINE_MARKER)!;
-    for (const member of value.value?.values() ?? []) {
+    for (const [key, member] of value.value ?? []) {
       if (isDefine(member)) {
         list(member);
-        within.get(member)!.add(lister);
+        if (isDeclaredUnder(value, member, key)) {
+          within.get(member)!.add(lister);
+        }
       }
     }
   }
