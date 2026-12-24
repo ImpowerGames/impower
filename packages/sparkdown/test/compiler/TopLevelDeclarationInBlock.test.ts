@@ -31,7 +31,7 @@ const compile = (text: string) => read(configured(text));
 const misplaced = (reports: readonly Report[]) => reports.filter(({ message }) => message.includes("is a top-level declaration"));
 
 const DECLARATIONS = [
-  { type: "view", keyword: "layout", name: "form", lines: ["layout form {", '  text "Hi"', "}"] },
+  { type: "layout", keyword: "layout", name: "form", lines: ["layout form {", '  text "Hi"', "}"] },
   { type: "component", keyword: "component", name: "card", lines: ["component card {", "  box {", "  }", "}"] },
   { type: "screen", keyword: "screen", name: "menu", lines: ["screen menu {", "}"] },
   { type: "style", keyword: "style", name: "fancy", lines: ["define style.fancy {", '  color = "red"', "}"] },
@@ -43,6 +43,23 @@ const DECLARATIONS = [
   { type: "style", keyword: "override", name: "fresh", lines: ["override style.fresh {", '  color = "red"', "}"] },
   { type: "component", keyword: "replace", name: "fresh", lines: ["replace component fresh {", "  box {", "  }", "}"] },
 ] as const;
+
+type Declaration = (typeof DECLARATIONS)[number];
+type Context = ReturnType<typeof read>["context"];
+
+const AMENDED: Partial<Record<Declaration["keyword"], readonly string[]>> = {
+  override: ["define style.fresh {", '  color = "blue"', "}", ""],
+  replace: ["component fresh {", "}", ""],
+};
+
+const entryOf = (context: Context, { type, name }: Declaration) => JSON.stringify(context[type]?.[name]);
+const entriesWithout = new Map<Declaration, string | undefined>();
+const isRegistered = (context: Context, declaration: Declaration) => {
+  if (!entriesWithout.has(declaration)) {
+    entriesWithout.set(declaration, entryOf(compile(withAmended(declaration, [])).context, declaration));
+  }
+  return entryOf(context, declaration) !== entriesWithout.get(declaration);
+};
 
 type Shape = { position: string; before: string[]; after: string[] };
 
@@ -78,6 +95,8 @@ const DEFINES: Record<string, Shape> = {
 const INDENT = 4;
 const indented = (lines: readonly string[]) => lines.map((line) => " ".repeat(INDENT) + line);
 const atTopLevel = (body: readonly string[]) => ["store g = 0", ...body, "scene start", "  Go.", "end", ""].join("\n");
+const withAmended = ({ keyword }: Declaration, body: readonly string[]) =>
+  atTopLevel(body) + (AMENDED[keyword] ?? []).join("\n");
 const inScene = (body: readonly string[]) => ["store g = 0", "scene start", ...body, "  Go.", "end", ""].join("\n");
 const around = (shape: Shape, lines: readonly string[]) => [...shape.before, ...indented(lines), ...shape.after];
 
@@ -94,12 +113,20 @@ describe("a top-level declaration inside a story block or a define (I-1530)", ()
   for (const [where, shape] of Object.entries({ ...BLOCKS, ...DEFINES })) {
     test(`in ${where}, each keyword is one error naming the position and registers nothing`, () => {
       for (const declaration of DECLARATIONS) {
-        const { reports, context } = compile(atTopLevel(around(shape, declaration.lines)));
+        const { reports, context } = compile(withAmended(declaration, around(shape, declaration.lines)));
         expect(misplaced(reports)).toEqual([expectedAt(declaration, shape.position, 1 + shape.before.length)]);
-        expect(context[declaration.type]?.[declaration.name]).toBeUndefined();
+        expect(isRegistered(context, declaration)).toBe(false);
       }
     });
   }
+
+  test("the same declarations register and get no such error at the top level", () => {
+    for (const declaration of DECLARATIONS) {
+      const { reports, context } = compile(withAmended(declaration, declaration.lines));
+      expect(misplaced(reports)).toEqual([]);
+      expect(isRegistered(context, declaration), declaration.keyword).toBe(true);
+    }
+  });
 
   test("an if block adds only its own top-level statement error", () => {
     const { reports } = compile(atTopLevel(around(BLOCKS["an if"]!, DECLARATIONS[0].lines)));
@@ -161,10 +188,13 @@ describe("the error follows edits (I-1530)", () => {
       const fresh = compile(text);
       const sorted = (reports: Report[]) => reports.map((r) => `${r.at} ${r.message}`).sort();
       expect(sorted(edited.reports), JSON.stringify(text)).toEqual(sorted(fresh.reports));
-      expect(edited.context["view"]?.["form"] !== undefined).toBe(fresh.context["view"]?.["form"] !== undefined);
+      const registered = isRegistered(edited.context, DECLARATIONS[0]);
+      expect(registered).toBe(isRegistered(fresh.context, DECLARATIONS[0]));
       const found = misplaced(edited.reports);
       expect(found.length).toBeLessThanOrEqual(1);
-      positions.push(found[0]?.message.split(" written inside ")[1]);
+      const position = found[0]?.message.split(" written inside ")[1];
+      expect(registered && position !== undefined).toBe(false);
+      positions.push(registered ? "registered" : position);
     }
     return positions;
   };
@@ -181,7 +211,7 @@ describe("the error follows edits (I-1530)", () => {
         ["}\n", "}\nend\n"],
         ["if g == 0 then\n", ""],
       ]),
-    ).toEqual(["an if block", undefined, "an if block", "an if block", undefined]);
+    ).toEqual(["an if block", "registered", "an if block", "an if block", "registered"]);
   });
 
   test("the block around an unedited layout changes kind", () => {
