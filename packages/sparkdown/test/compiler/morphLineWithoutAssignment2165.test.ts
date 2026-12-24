@@ -4,11 +4,13 @@ import { expectIncrementalEqualsCold } from "./defineReadings";
 
 const URI = "inmemory:///main.sd";
 
-function reportsOf(define: string): [line: number, at: string, message: string][] {
+const FACE =
+  '<svg xmlns="http://www.w3.org/2000/svg"><g data-name="lids eyes.open default" id="open"/><g data-name="lids eyes.closed" id="closed"/></svg>';
+
+function reportsOf(define: string, images: object[] = []): [line: number, at: string, message: string][] {
   const compiler = testCompiler();
-  compiler.configure({
-    files: [{ uri: URI, type: "script", name: "main", ext: "sd", text: `${define}scene start\n  Hi.\nend\n`, version: 1, languageId: "sparkdown" }],
-  } as never);
+  const script = { uri: URI, type: "script", name: "main", ext: "sd", text: `${define}scene start\n  Hi.\nend\n`, version: 1, languageId: "sparkdown" };
+  compiler.configure({ files: [script, ...images] } as never);
   const program = compiler.compile({ textDocument: { uri: URI } } as never).program;
   const lines = define.split("\n");
   return (program.diagnostics?.[URI] ?? [])
@@ -169,6 +171,26 @@ describe("no report follows from the line alone (I-2165)", () => {
       [3, "iteration_delay_min 1", missing("iteration_delay_min")],
       [11, "iteration_delay_max", "`iteration_delay_max` (2) must be at least `iteration_delay_min` (3)."],
     ]);
+  });
+
+  test.each([
+    ["the defaults of every morph", `override morph {\n  method bend\n}\n${morph("blink", "timing { delay = -1 }", ...KEYFRAMES)}`, [1, 4]],
+    ["a morph an `override` adds to", `${morph("blink", "method bend", ...KEYFRAMES)}override morph.blink {\n  timing { delay = -1 }\n}\n`, [1, 8]],
+    ["the `override` itself", `${PARENT}override morph.blink {\n  depth "eyes.open"\n  timing { delay = -1 }\n}\n`, [10, 11]],
+  ])("the line in %s leaves only it and an invalid value reported", (_where, define, lines) => {
+    expect(reportsOf(define).map(([line]) => line)).toEqual(lines);
+  });
+
+  test("a warning about the project's images stays, unless the line sets what the images are matched by", () => {
+    const face = { uri: "inmemory:///face.svg", type: "image", name: "face", ext: "svg", src: "face.svg", data: FACE };
+    const warnings = (line: string, from: string) =>
+      reportsOf(morph("blink", 'method = "bend"', line, "keyframes {", `  (from) { eyes { ${from} } }`, '  (to) { eyes { state = "wide" } }', "}"), [face])
+        .map(([, , message]) => message)
+        .filter((message) => !message.startsWith("Nothing is set here"));
+    const NO_WIDE = "No image's `eyes` group has a `wide` state.";
+    expect(warnings("timing { duration 1 }", 'state = "open"')).toContain(NO_WIDE);
+    expect(warnings("timing { duration = 1 }", "state open")).toEqual([]);
+    expect(warnings('when "eyes.open"', 'state = "open"')).toEqual([]);
   });
 
   test("adding and removing the line in a parent matches a cold compile", () => {
