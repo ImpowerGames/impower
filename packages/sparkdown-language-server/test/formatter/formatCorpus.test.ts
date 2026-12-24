@@ -43,10 +43,6 @@ const UNSTABLE_FORMATS_UNDER_TICKET: Readonly<Record<string, string>> = {
     "I-3329",
   "corpus/cases/leading-dot-continuation.jsonl a-minus-negative-first-condition-line-runs/main.sd":
     "I-3376",
-  "corpus/cases/luau-unread-token.jsonl 1318-another-language-s-operators/main.sd":
-    "I-3330",
-  "corpus/cases/luau-unread-token.jsonl 1318-reports-the-export-and-the-other-language-s-operators-2/main.sd":
-    "I-3330",
   "corpus/cases/luau-unread-token.jsonl takes-every-token-it-cannot-read-in-every-pure-luau-body-and-bracket/main.sd":
     "I-3330",
 };

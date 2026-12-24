@@ -14354,6 +14354,9 @@
           "include": "#LuauOperatorMissingOperand"
         },
         {
+          "include": "#LuauRepeatedAssignmentOperator"
+        },
+        {
           "include": "#LuauAssignmentOperator"
         },
         {
@@ -25571,6 +25574,9 @@
           "include": "#LuauOperatorMissingOperand"
         },
         {
+          "include": "#LuauRepeatedAssignmentOperator"
+        },
+        {
           "include": "#LuauAssignmentOperator"
         },
         {
@@ -25643,6 +25649,11 @@
         }
       ],
       "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|(?=$|(?:[^\\S\\n\\r])|[,;)\\]}])|(?!(?:[^\\S\\n\\r])|(?:(?:(?:[^\\S\\n\\r])*(?:(?:[-][-])\\[(?<level>=*)\\[(?:[^\\]\\r\\n]|\\](?!\\k<level>\\]))*\\]\\k<level>\\](?:[^\\S\\n\\r])*)+)(?!(?:[^\\S\\n\\r])*(?:(?:[-][-])|$))))"
+    },
+    "LuauRepeatedAssignmentOperator": {
+      "tag": "invalid",
+      "name": "invalid.illegal.luau",
+      "match": "(?!\\G)((?:[^\\S\\n\\r])*)((?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))((?:[^\\S\\n\\r])*)"
     },
     "LuauOperatorMissingOperand": {
       "tag": "invalid",

@@ -7322,6 +7322,7 @@ repository:
           - { include: "#OptionalWhitespace" }
     patterns:
       - { include: "#LuauOperatorMissingOperand" }
+      - { include: "#LuauRepeatedAssignmentOperator" }
       - { include: "#LuauAssignmentOperator" }
       - { include: "#LuauAssignmentLineBreak" }
       - { include: "#LuauValueTrailingBlockComment" }
@@ -7358,6 +7359,12 @@ repository:
       - { include: "#ExtraWhitespace" }
       - { include: "#LuauComment" }
     end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}])|(?!{{WS}}|{{_LUAU_OPERATOR_COMMENTS_BEFORE_CODE_}})
+
+  LuauRepeatedAssignmentOperator:
+    tag: invalid
+    name: invalid.illegal.luau
+    # lookaround: `LuauAssignmentOperator` reads the operator the operation begins at (`\G`); any operator after it stands where the value belongs. No order tells the two apart, since both read the same token, and splitting the rule would give the first operator a second node name in every reader of the operation.
+    match: (?!\G)({{WS}}*)({{LUAU_ASSIGNMENT_OPERATORS}})({{WS}}*)
 
   LuauOperatorMissingOperand:
     tag: invalid
