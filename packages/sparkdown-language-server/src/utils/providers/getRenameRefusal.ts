@@ -84,7 +84,7 @@ const showsAsWritten = (name: string, slot: StoryTextSlot): boolean => {
   return run?.from === STORY_TEXT_NAME_START.length + slot.before.length && run.text === name;
 };
 
-const IGNORED_DECLARATIONS = new Set(["end", "param"]);
+const IGNORED_DECLARATIONS = new Set(["end", "param", "loop"]);
 
 const ASSET_TYPES = new Set(["image", "audio", "video", "font"]);
 

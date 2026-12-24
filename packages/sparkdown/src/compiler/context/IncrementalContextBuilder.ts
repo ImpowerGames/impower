@@ -583,16 +583,17 @@ export class IncrementalContextBuilder {
     for (const diagnostic of rasterImages.diagnostics) {
       if (!isDefined("layeredimage", diagnostic.folder)) run.warn(diagnostic.uri, fileWarning(diagnostic.message));
     }
+    const overridden = (name: string) => isDefined("layeredimage", name) || isDefined("image", name);
     for (const { name, firstUri, otherUri } of rasterImages.collisions) {
-      if (isDefined("layeredimage", name)) continue;
+      if (overridden(name)) continue;
       run.claim("layeredimage", name, firstUri);
       run.claim("layeredimage", name, otherUri);
     }
     for (const [name, image] of Object.entries(rasterImages.layeredImages)) {
       const ordinary = getContextEntry(draft, "image", name) ?? beside.derived.value.layeredImages[name];
-      if (ordinary && !isDefined("layeredimage", name)) {
+      if (ordinary?.uri && !overridden(name)) {
         run.claim("image", name, rasterImages.origins[name]!);
-        run.claim("image", name, ordinary.uri ?? sources.uri);
+        run.claim("image", name, ordinary.uri);
       }
       if (!ordinary && !getContextEntry(draft, "layeredimage", name)) {
         setContextEntry(draft, "layeredimage", name, image);
