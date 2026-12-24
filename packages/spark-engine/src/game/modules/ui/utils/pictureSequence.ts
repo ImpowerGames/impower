@@ -1,5 +1,12 @@
 import type { ImageInstruction } from "../../../core/types/Instruction";
 import type { PictureFraming } from "../classes/messages/WriteImageMessage";
+import type { ImageState } from "../types/ImageState";
+
+export const pictureShown = (events: readonly ImageState[] | undefined): boolean => {
+  const picture = events?.findLast((e) => e.assets?.length);
+  const layer = events?.findLast((e) => !e.assets?.length && e.control !== "animate");
+  return picture?.control === "show" && layer?.control !== "hide";
+};
 
 export const pictureHide = (
   sequence: readonly ImageInstruction[],

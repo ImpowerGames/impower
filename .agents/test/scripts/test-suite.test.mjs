@@ -207,9 +207,15 @@ for (const platform of ["win32", "linux"]) {
     const first = acquire("before restart", { root: store, memory: plenty, census: () => [], identify: self, uptime: () => 3600, supervised: true, guardWaitMs: 0 });
     assert.equal(first.record.heldUptime, 3600);
     first.update({ phase: "launching" });
-    assert.throws(() => acquire("same boot", { root: store, memory: plenty, census: () => [], identify: () => null, uptime: sameBoot, guardWaitMs: 0 }), /Existing suite unknown/);
+    const successor = pid => pid === process.pid ? { pid, start: "successor" } : null;
+    const sameBootRun = census => acquire("same boot", { root: store, memory: plenty, census, identify: successor, uptime: sameBoot, guardWaitMs: 0 });
+    assert.throws(() => sameBootRun(() => [4242]), /Vitest processes still present: 4242/);
+    assert.equal(read(path.join(store, "reservation.json")).token, first.record.token);
+    sameBootRun(() => []).release();
+    assert.equal(read(path.join(store, `recovered-${first.record.token}.json`)).phase, "launching", "a launch that left no proof is recovered in the same boot once its coordinator is gone");
     fs.writeFileSync(path.join(store, "reservation.json"), JSON.stringify(supervised));
-    assert.throws(() => acquire("same boot", { root: store, memory: plenty, census: () => [], identify: () => null, uptime: sameBoot, guardWaitMs: 0 }), /Existing suite unknown/);
+    assert.throws(() => sameBootRun(() => [4242]), /Vitest processes still present: 4242/);
+    assert.equal(read(path.join(store, "reservation.json")).token, supervised.token);
     const taken = acquire("after restart", { root: store, memory: plenty, census: () => [], identify: self, uptime: afterRestart, guardWaitMs: 0 });
     assert.equal(read(path.join(store, `recovered-${supervised.token}.json`)).heldSince, heldSince);
     assert.notEqual(read(path.join(store, "reservation.json")).token, supervised.token);
@@ -363,11 +369,13 @@ assert.throws(() => acquire("second", { root: lockRoot, slots: 1, memory: plenty
 reservation.release();
 assert.throws(() => acquire("third", { root: lockRoot, slots: 1, memory: plenty, census: () => [999] }), /already running/);
 fs.writeFileSync(path.join(lockRoot,"reservation.json"),"broken");
-assert.throws(() => acquire("fourth", {root:lockRoot,slots:1,memory:plenty,census:()=>[]}), /JSON|Unexpected/);
+assert.throws(() => acquire("fourth", {root:lockRoot,slots:1,memory:plenty,census:()=>[]}), /Existing suite running in every slot \(1 of 1\)/);
+assert.equal(fs.readFileSync(path.join(lockRoot,"reservation.json"),"utf8"),"broken");
 fs.unlinkSync(path.join(lockRoot,"reservation.json"));
 const uncertain=acquire("uncertain", {root:lockRoot,slots:1,memory:plenty,census:()=>[],identify:()=>owner});
 uncertain.update({phase:"launching"});
-assert.throws(() => acquire("fifth",{root:lockRoot,slots:1,memory:plenty,census:()=>[],identify:()=>null}),/unknown/);
+const ownerUnreadable=pid=>{if(pid===owner.pid)throw new Error("denied");return {pid,start:"another coordinator"};};
+assert.throws(() => acquire("fifth",{root:lockRoot,slots:1,memory:plenty,census:()=>[],identify:ownerUnreadable}),/Existing suite running in every slot \(1 of 1\)/);
 uncertain.update({phase:"exited"}); uncertain.release();
 
 const { acquireWaiting } = await import("../../../scripts/test-suite-process.mjs");
@@ -393,15 +401,17 @@ await assert.rejects(acquireWaiting("impatient", { root: lockRoot, slots: 1, wai
 blocker.release();
 await assert.rejects(acquireWaiting("timeout", { root: lockRoot, slots: 1, waitMs: 60, pollMs: 20, memory: plenty, census: () => [5] }), /already running: 5/);
 acquire("released after timeout", { root: lockRoot, slots: 1, memory: plenty, census: () => [] }).release();
-const ambiguous = acquire("ambiguous", { root: lockRoot, slots: 1, memory: plenty, census: () => [], identify: () => owner });
-ambiguous.update({ phase: "launching" });
-let ambiguousWaits = 0;
-await assert.rejects(acquireWaiting("unknown", { root: lockRoot, slots: 1, waitMs: 5000, pollMs: 20, memory: plenty, census: () => [], identify: () => null,
-  onWait: () => { ambiguousWaits++; } }), /unknown/);
-assert.ok(ambiguousWaits > 0, "an ambiguous reservation polls within --wait while preserving containment");
-assert.equal(read(ambiguous.file).token, ambiguous.record.token, "waiting never removes the ambiguous holder");
-ambiguous.update({ phase: "exited" }); ambiguous.release();
-console.log("PASS: --wait queues on the reservation, holds it while other Vitest processes exit, and times out by releasing it");
+const deadLaunch = acquire("dead launch", { root: lockRoot, slots: 1, memory: plenty, census: () => [], identify: () => owner });
+deadLaunch.update({ phase: "launching" });
+const coordinatorSuccessor = pid => ({ pid, start: "coordinatorSuccessor" });
+await assert.rejects(acquireWaiting("beside a stray process", { root: lockRoot, slots: 1, waitMs: 5000, pollMs: 20, memory: plenty, census: () => [5], identify: coordinatorSuccessor }),
+  /Vitest processes still present: 5/);
+assert.equal(read(deadLaunch.file).token, deadLaunch.record.token, "a stray Vitest process keeps the dead launch's record");
+const launchHeir = await acquireWaiting("after a dead launch", { root: lockRoot, slots: 1, waitMs: 5000, pollMs: 20, memory: plenty, census: () => [], identify: coordinatorSuccessor,
+  onWait: row => assert.fail(row.detail) });
+assert.equal(read(path.join(lockRoot, `recovered-${deadLaunch.record.token}.json`)).phase, "launching", "a launch whose coordinator is gone is recovered whatever proof it left");
+launchHeir.release();
+console.log("PASS: --wait queues on the reservation, holds it while other Vitest processes exit, times out by releasing it, and recovers a dead launch");
 
 const fakeVitest = path.join(scratch, ".git", "fake-vitest.mjs");
 const fakeRecord = path.join(scratch, ".git", "fake-vitest.json");
@@ -1927,6 +1937,15 @@ async function ownedBoundaries() {
     unknown.attempts[0].supervision.attemptId = "00000000-0000-0000-0000-000000000000";
     fs.writeFileSync(journalFile, JSON.stringify(unknown));
     assert.equal(status(directory, { fingerprint: options.fingerprint }).status, "unknown");
+    const unfinished = structuredClone(original), proofFile = attempt.supervision.proofFile, proofBytes = fs.readFileSync(proofFile);
+    unfinished.active = false; unfinished.owner = null; unfinished.attempts[0].status = "running";
+    fs.writeFileSync(journalFile, JSON.stringify(unfinished));
+    const attemptStatus = () => status(directory, { identify: () => null, fingerprint: options.fingerprint }).attempts[0].status;
+    assert.equal(attemptStatus(), "timed-out", "An unfinished attempt whose processes are gone takes its outcome from its bound proof");
+    try {
+      fs.writeFileSync(proofFile, "{");
+      assert.equal(attemptStatus(), "unknown", "An attempt whose containment proof is malformed stays unknown");
+    } finally { fs.writeFileSync(proofFile, proofBytes); }
     const missing = structuredClone(original);
     missing.attempts = []; missing.active = false; missing.owner = null;
     fs.writeFileSync(journalFile, JSON.stringify(missing));
@@ -1987,13 +2006,9 @@ async function ownedPublicationReplay(base, fixture) {
       const newcomer = acquire("live replay probe", { ...options, pool: "reviewer" });
       assert.equal(newcomer.slot, 3);
       newcomer.release();
-    } else if (ambiguous) {
-      assert.equal(reservationState(record, lookup), "unknown", name);
-      assert.throws(() => recoverReservations(options), /Recovery refused: suite unknown/);
-      assert.throws(() => acquire("ambiguous replay probe", options), /Existing suite unknown/);
     } else {
-      assert.equal(reservationState(record, lookup), "interrupted", name);
-      assert.deepEqual(recoverReservations(options), [{ file: staleFile, token: record.token, run: record.run }]);
+      assert.equal(reservationState(record, lookup), ambiguous ? "unknown" : "interrupted", name);
+      assert.deepEqual(recoverReservations(options), { reservations: [{ file: staleFile, token: record.token, run: record.run }], left: [] });
       assert.equal(fs.existsSync(staleFile), false);
       const { recoveredAt, ...archived } = JSON.parse(fs.readFileSync(archive, "utf8"));
       assert.ok(Number.isFinite(Date.parse(recoveredAt)));
@@ -2004,7 +2019,7 @@ async function ownedPublicationReplay(base, fixture) {
       assert.deepEqual(JSON.parse(fs.readFileSync(archive, "utf8")), { ...record, recoveredAt });
       newcomer.release();
     }
-    if (ambiguous || roles.length) {
+    if (roles.length) {
       assert.deepEqual(fs.readFileSync(staleFile), bytes);
       assert.equal(fs.existsSync(archive), false);
     }

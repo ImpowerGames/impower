@@ -116,7 +116,7 @@ describe("every diagnostic of a compiled program names what produced it (I-3385)
     vi.spyOn(Conditional.prototype, "EmitProgram").mockImplementation(() => {
       throw new TypeError("emit failed");
     });
-    const { program } = compiled([script(MAIN, "store k = 1\nscene start\n  Before.\n  match (k)\n  | 1 = One.\n  end\nend\n")]);
+    const { program } = compiled([script(MAIN, "store k = 1\nscene start\n  Before.\n  match (k)\n  | 1 => One.\n  end\nend\n")]);
     expect(originOf(program, /^The compile stopped/)).toEqual(["compile-throw"]);
   });
 

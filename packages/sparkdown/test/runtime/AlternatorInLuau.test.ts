@@ -93,7 +93,7 @@ describe("a sequential alternator used as a value in a function (I-1284)", () =>
 
   test.for([
     ["cycle, as a value", "  local v = cycle | local x = 3 x end", "  return tostring(v) .. tostring(x)", "Value 37."],
-    ["match, as a value", '  local v = match "a" | a = local x = 3 x end', "  return tostring(v) .. tostring(x)", "Value 37."],
+    ["match, as a value", '  local v = match "a" | a => local x = 3 x end', "  return tostring(v) .. tostring(x)", "Value 37."],
     ["cycle, as a statement", "  cycle | local x = 3 display(x) end", "  return tostring(x)", "Value 37."],
   ] as const)("%s: an arm's local is gone after the alternator", ([_name, alternator, after, output], context) => {
     expect(run(context, lines("function f(x)", alternator, after, "end", ...inScene("Value {f(7)}.")))).toEqual({ output: `${output}\n`, errors: [] });
@@ -151,8 +151,8 @@ describe("an arm's last call gives one value, as an if expression's arm does (ro
 
   test.for([
     ["cycle", "cycle | pair() end", "cycle | none() end"],
-    ["match", 'match "k" | k = pair() end', 'match "k" | k = none() end'],
-    ["plural", "plural(1) | one = pair() | other = 0 end", "plural(1) | one = none() | other = 0 end"],
+    ["match", 'match "k" | k => pair() end', 'match "k" | k => none() end'],
+    ["plural", "plural(1) | one => pair() | other => 0 end", "plural(1) | one => none() | other => 0 end"],
   ] as const)("%s: a call's values are cut to its first, and none is nil", ([_name, several, none], context) => {
     const { output, errors } = run(context,
       lines(
@@ -209,7 +209,7 @@ describe("the names an alternator's head and arms read, in a closure (round 1, c
   });
 
   test("a match's condition reads the captured parameter", (context) => {
-    expect(run(context, lines("function make(x)", "  return function()", '    return match x | a = "A" | other = "O" end', "  end", "end", ...inScene('Value {make("a")()}.')))).toEqual({
+    expect(run(context, lines("function make(x)", "  return function()", '    return match x | a => "A" | other => "O" end', "  end", "end", ...inScene('Value {make("a")()}.')))).toEqual({
       output: "Value A.\n",
       errors: [],
     });
@@ -225,7 +225,7 @@ describe("the names an alternator's head and arms read, in a closure (round 1, c
     ["a block's local that ended before it", ["    do local x = 1 end", "    return cycle | x end"]],
     ["another function's parameter", ["    local function identity(x) return x end", "    return cycle | x end"]],
     ["the local its own value declares", ["    local x = cycle | x end", "    return x"]],
-    ["a block's local that ended before a match's condition", ["    do local x = 1 end", '    return match x | other = x end']],
+    ["a block's local that ended before a match's condition", ["    do local x = 1 end", '    return match x | other => x end']],
   ] as const)("an arm reads the captured parameter, not %s", ([_name, body], context) => {
     expect(run(context, lines("store x = 99", "function make(x)", "  return function()", ...body, "  end", "end", ...inScene("local g = make(7)", "Value {g()}.")))).toEqual({
       output: "Value 7.\n",
@@ -285,39 +285,33 @@ describe("the names an alternator's head and arms read, in a closure (round 1, c
 describe("a conditional alternator used as a value in a function (I-1284)", () => {
   test("match gives the matching arm's value, and nil where none matches", (context) => {
     const { output, errors } = run(context,
-      lines("function f(x)", '  return match x | a = "A" | b = "B" end', "end", ...inScene('1 {f("a")}.', '2 {f("b")}.', '3 {f("z")}.')),
+      lines("function f(x)", '  return match x | a => "A" | b => "B" end', "end", ...inScene('1 {f("a")}.', '2 {f("b")}.', '3 {f("z")}.')),
     );
     expect(errors).toEqual([]);
     expect(valuesOf(output)).toEqual(["A", "B", "nil"]);
   });
 
   test("match's `other` takes what no arm before it matches", (context) => {
-    const { output } = run(context, lines("function f(x)", '  return match x | a = "A" | other = "O" end', "end", ...inScene('1 {f("a")}.', '2 {f("z")}.')));
+    const { output } = run(context, lines("function f(x)", '  return match x | a => "A" | other => "O" end', "end", ...inScene('1 {f("a")}.', '2 {f("z")}.')));
     expect(valuesOf(output)).toEqual(["A", "O"]);
   });
 
-  test("a keyless arm of a match takes a value that holds", (context) => {
-    const { output, errors } = run(context, lines("function f(x)", '  return match x | "K" | z = "Z" end', "end", ...inScene('1 {f("a")}.', "2 {f(false)}.")));
-    expect(errors).toEqual([]);
-    expect(valuesOf(output)).toEqual(["K", "nil"]);
-  });
-
   test("plural, keyed and positional", (context) => {
-    const keyed = run(context, lines("function f(n)", '  return plural(n) | one = "apple" | other = "apples" end', "end", ...inScene("1 {f(1)}.", "2 {f(2)}.")));
+    const keyed = run(context, lines("function f(n)", '  return plural(n) | one => "apple" | other => "apples" end', "end", ...inScene("1 {f(1)}.", "2 {f(2)}.")));
     const positional = run(context, lines("function f(n)", '  return plural(n) | "apple" | "apples" end', "end", ...inScene("1 {f(1)}.", "2 {f(2)}.")));
     expect(keyed).toEqual({ output: "1 apple.\n2 apples.\n", errors: [] });
     expect(positional).toEqual(keyed);
   });
 
   test("in a top-level store's value and a scene's local's value, with its condition in its head", (context) => {
-    expect(run(context, lines('store s = match "z" | z = 3 end', ...inScene('local v = match "b" | a = 1 | b = 2 end', "Top {v} {s}.")))).toEqual({
+    expect(run(context, lines('store s = match "z" | z => 3 end', ...inScene('local v = match "b" | a => 1 | b => 2 end', "Top {v} {s}.")))).toEqual({
       output: "Top 2 3.\n",
       errors: [],
     });
   });
 
   test("a match whose condition is another alternator", (context) => {
-    expect(run(context, lines("function f()", '  return match match("x") | x = "mage" end | mage = 2 end', "end", ...inScene("Value {f()}.")))).toEqual({
+    expect(run(context, lines("function f()", '  return match match("x") | x => "mage" end | mage => 2 end', "end", ...inScene("Value {f()}.")))).toEqual({
       output: "Value 2.\n",
       errors: [],
     });
@@ -333,7 +327,7 @@ describe("an alternator written as a statement in a function (I-1397)", () => {
 
   test("the ticket's match statement runs its arm", (context) => {
     expect(
-      run(context, lines("function conditional()", "  local n = 0", "  local function touch() n = 8 end", '  match "one"', "    | one = touch()", "  end", "  return n", "end", ...inScene("Match effect {conditional()}."))),
+      run(context, lines("function conditional()", "  local n = 0", "  local function touch() n = 8 end", '  match "one"', "    | one => touch()", "  end", "  return n", "end", ...inScene("Match effect {conditional()}."))),
     ).toEqual({ output: "Match effect 8.\n", errors: [] });
   });
 
@@ -379,13 +373,13 @@ describe("an alternator written as a statement in a function (I-1397)", () => {
 
   test("match runs the matching arm, and nothing where none matches", (context) => {
     expect(
-      run(context, lines(...TRAIL, "function f(x)", "  match x", '    | a = add("A")', '    | b = add("B")', "  end", "end", ...inScene('& f("a")', '& f("z")', '& f("b")', "Log {trail}."))),
+      run(context, lines(...TRAIL, "function f(x)", "  match x", '    | a => add("A")', '    | b => add("B")', "  end", "end", ...inScene('& f("a")', '& f("z")', '& f("b")', "Log {trail}."))),
     ).toEqual({ output: "Log AB.\n", errors: [] });
   });
 
   test("plural runs its category's arm", (context) => {
     expect(
-      run(context, lines(...TRAIL, "function f(n)", "  plural(n)", '    | one = add("1")', '    | other = add("n")', "  end", "end", ...inScene("& f(1)", "& f(3)", "Log {trail}."))),
+      run(context, lines(...TRAIL, "function f(n)", "  plural(n)", '    | one => add("1")', '    | other => add("n")', "  end", "end", ...inScene("& f(1)", "& f(3)", "Log {trail}."))),
     ).toEqual({ output: "Log 1n.\n", errors: [] });
   });
 
@@ -520,15 +514,15 @@ describe("a displayed alternator keeps its behaviour", () => {
     });
   });
 
-  test("a story match with a keyless arm keeps its line", (context) => {
-    expect(run(context, lines(...inScene('Value {match "x" | | x = "m" end}.', 'Then {match "x" | "k" | x = "m" end}.')))).toEqual({
+  test("a story match keeps its line where an empty option is chosen", (context) => {
+    expect(run(context, lines(...inScene('Value {match "x" | x => | other => "m" end}.', 'Then {match "x" | x => "k" | other => "m" end}.')))).toEqual({
       output: "Value .\nThen k.\n",
       errors: [],
     });
   });
 
-  test.for(["false", "nil"])("a story match on %s that no arm takes after a keyless first arm keeps its line", (condition, context) => {
-    expect(run(context, lines(`store c = ${condition}`, ...inScene('Value {match c | "k" | x = "m" end}.', "After.")))).toEqual({ output: "Value .\nAfter.\n", errors: [] });
+  test.for(["false", "nil"])("a story match on %s that no option takes keeps its line", (condition, context) => {
+    expect(run(context, lines(`store c = ${condition}`, ...inScene('Value {match c | k => "k" | x => "m" end}.', "After.")))).toEqual({ output: "Value .\nAfter.\n", errors: [] });
   });
 });
 

@@ -49,7 +49,7 @@ const VALUES: [string, string][] = [
   ["x and 7", "7"],
 ];
 
-const HEADS = ["cycle |", "match(1) | other ="];
+const HEADS = ["cycle |", "match(1) | other =>"];
 
 describe("a value in an alternator's arm is the whole expression Luau reads (I-1513)", () => {
   test.for(HEADS.flatMap((head) => VALUES.map(([value, shown]) => ({ head, value, shown }))))(
