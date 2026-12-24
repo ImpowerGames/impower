@@ -76,7 +76,7 @@ const assets: SettingDescriptions<AssetsConfig> = {
     "": "Beats ahead of the current one whose assets keep loading, in play and in the editor's preview. `0` means the rest of the current scene.",
   },
   predict_cache_size: {
-    "": "Megabytes that files loaded and pictures drawn ahead of time may take up together. What is on screen, playing, or brought in by `load` does not count. A nearer line's come before a further line's, and a line's files before its drawings. Beyond it, files no line ahead uses are dropped first, and then the files and drawings of the lines furthest ahead. The nearest line ahead that loads something always has room. `0` means never drop any.",
+    "": "Megabytes that files loaded and pictures drawn ahead of time may take up together. What is on screen, playing, or brought in by `load` does not count. A nearer line's come before a further line's, and a line's files before its drawings. The in-between frames of a movement come last for every line but the nearest one. Beyond it, files no line ahead uses are dropped first, and then the files and drawings of the lines furthest ahead. The nearest line ahead that loads something always has room. `0` means never drop any.",
   },
   load_cache_size: {
     "": "Megabytes `load` may keep loaded across the scenes still running. A scene beyond it keeps what fits and loads the rest as it is reached. `0` means no limit.",
