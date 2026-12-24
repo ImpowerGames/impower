@@ -916,6 +916,9 @@ const addLayoutCompletion = (
   }
 };
 
+const pastDirectiveWords = (typed: string, bracket: "image" | "audio"): boolean =>
+  typed.includes(DIRECTIVE_CLOSERS[bracket]) || typed.split(/[ \t]+/).some((word) => /^#+$/.test(word));
+
 const clauseValueAt = (
   directive: { from: number; to: number } | undefined,
   bracket: "image" | "audio",
@@ -924,8 +927,7 @@ const clauseValueAt = (
 ): { keyword: string; reading: DirectiveReading } | undefined => {
   if (!directive || cursor < directive.from + 2) return undefined;
   const typed = read(directive.from + 2, cursor);
-  if (typed.includes(DIRECTIVE_CLOSERS[bracket])) return undefined;
-  if (typed.split(/[ \t]+/).some((word) => /^#+$/.test(word))) return undefined;
+  if (pastDirectiveWords(typed, bracket)) return undefined;
   const reading = readDirective(bracket, typed);
   const last = reading.clauses.at(-1);
   if (!last || !last.takesValue) return undefined;
@@ -2837,7 +2839,8 @@ const completionsAt = (
     };
     const typedBefore = (offset: number) => {
       const command = leftStack.find((n) => n.type.name === "ImageCommand");
-      return command && offset >= command.from + 2 ? read(command.from + 2, offset) : "";
+      const typed = command && offset >= command.from + 2 ? read(command.from + 2, offset) : "";
+      return pastDirectiveWords(typed, "image") ? "" : typed;
     };
     const takesPathStep = () => {
       const outer = openPathBefore(typedBefore(documentCursorOffset).replace(/[^ \t]*$/, ""));
@@ -2979,7 +2982,11 @@ const completionsAt = (
           addImageClauseCompletions(control);
           return buildCompletions();
         }
-        if (isNameAfterName(leftStack[0]?.node) || LOAD_CONTROL_KEYWORDS.includes(control) || takesPathStep()) {
+        if (isLayoutVerb(control)) {
+          addImageClauseCompletions(control);
+          return buildCompletions();
+        }
+        if (isNameAfterName(leftStack[0]?.node) || LOAD_CONTROL_KEYWORDS.includes(control)) {
           addImageClauseCompletions(control);
         }
         addStructReferenceCompletions(

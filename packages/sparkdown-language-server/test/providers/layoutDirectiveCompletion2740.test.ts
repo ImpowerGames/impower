@@ -48,6 +48,21 @@ describe("completion after a layout directive offers what the directive may name
     expect(labelsAfter("[[open hud to @1]]").labels).toEqual([]);
   });
 
+  it.each(["[[open menu to ]]@1", "[[open menu ]]@1", "[[open menu # to @1]]", "[[open menu # @1]]"])(
+    "%s offers neither `to` nor a layout: the caret is past the command's words",
+    (line) => {
+      const { labels } = labelsAfter(line);
+      expect(labels).not.toContain("to");
+      expect(labels).not.toContain("pause");
+    },
+  );
+
+  it.each(["[[open menu u@1]]", "[[close menu u@1]]"])("%s offers clauses and no picture", (line) => {
+    const { labels } = labelsAfter(line);
+    expect(labels).toContain("using");
+    expect(labels).not.toContain("BG");
+  });
+
   it.each([
     ["[[open menu @1]]", true],
     ["[[open menu t@1]]", true],

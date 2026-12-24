@@ -380,7 +380,7 @@ function expected(bracket: Bracket, content: string, chunk: Chunk, parsed: reado
         if (framing && isName(framing)) link("framing", framing);
       }
     }
-    reading.implicitNames = chunk.assets.filter((asset) => asset.includes(":"));
+    if (chunk.tag !== "layout") reading.implicitNames = chunk.assets.filter((asset) => asset.includes(":"));
   }
   if (chunk.tag === "image" && parsed.some((clause) => clause.word.text === "morph")) {
     const pick = clauses["morph"];
