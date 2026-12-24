@@ -8,7 +8,7 @@ import { findWithin } from "../syntax/declarations";
 import { formatFieldNumber } from "../diagnostics/messageFormatting";
 import { luauKeyText, luauNumberText, quoteLuauString } from "../syntax/ruleNames";
 import { readPropertyKey } from "./definitionDeclarationAt";
-import { defineBody, defineMemberContent } from "../syntax/defineSyntax";
+import { defineBody, defineMemberContent, endsItsLine } from "../syntax/defineSyntax";
 
 import type {
   DefinitionEditResult,
@@ -144,7 +144,7 @@ function listBlockValue(document: DiagnosticDocument, block: SyntaxNode, content
     } else if (!child.name.endsWith("Comment") && !BLOCK_TRIVIA.has(child.name)) {
       if (open) items[items.length - 1]!.to = child.to;
       else items.push({ from: child.from, to: child.to });
-      open = true;
+      open = !endsItsLine(child);
     }
   }
   const text = document.getText();
