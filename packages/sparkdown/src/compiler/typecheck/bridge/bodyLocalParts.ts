@@ -3,7 +3,7 @@ import { FLOWS } from "../../syntax/declarations";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { LUAU_STATEMENTS } from "./LuauUnitNodes";
 import { findAll, findDescendant, type LineIndex } from "./luauLexUtils";
-import { isAlternator, readArmScopes, readStatementScopes, type ScopeEntry } from "./statementScopes";
+import { isAlternator, readArmScopes, readStatementScopes, type KnownRun, type ScopeEntry, type SettledRun } from "./statementScopes";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 
 export interface ParameterName {
@@ -22,7 +22,7 @@ export type Part = PartSpan &
     | { kind: "flow"; parameters: readonly ParameterName[] }
     | { kind: "end" }
     | { kind: "condition" }
-    | { kind: "statement"; entries: readonly ScopeEntry<Part>[] }
+    | { kind: "statement"; entries: readonly ScopeEntry<Part>[]; settled: readonly SettledRun[] }
   );
 
 export interface PlacedPart {
@@ -95,7 +95,7 @@ class PartReader {
     if (node.name === "LuauEndKeyword") return { ...span, kind: "end" };
     if (!LUAU_STATEMENTS.has(node.name) && !isAlternator(node)) return null;
     const part = this.part(node, before);
-    return part.kind === "statement" && part.entries.length === 0 ? null : part;
+    return part.kind === "statement" && part.entries.length + part.settled.length === 0 ? null : part;
   }
 
   protected part(node: SyntaxNodeLike, before?: PartsAt): Part {
@@ -103,12 +103,15 @@ class PartReader {
     if (kept) return kept;
     const span: PartSpan = { node: node.name, length: node.to - node.from };
     if (isExplicitRuleName(node.name, "LuauUntilCondition")) return { ...span, kind: "condition" };
-    const within = before && this.partsWithin(node, before);
+    const opening = before && this.openingPart(node, before);
+    const within = new Map<number, Part>();
+    if (opening) placeParts(opening.entries, node.from, within);
     const partOf = (child: SyntaxNodeLike) => this.part(child, within);
-    const entries = isAlternator(node)
-      ? readArmScopes(node, node.from, this.text, partOf)
-      : readStatementScopes(node, this.text, this.index, partOf);
-    return { ...span, kind: "statement", entries };
+    if (isAlternator(node)) {
+      return { ...span, kind: "statement", entries: readArmScopes(node, node.from, this.text, partOf), settled: [] };
+    }
+    const known = opening ? this.knownRuns(opening.settled, node.from, within) : [];
+    return { ...span, kind: "statement", ...readStatementScopes(node, this.text, this.index, partOf, known) };
   }
 
   protected kept(node: SyntaxNodeLike, before: PartsAt): Part | undefined {
@@ -120,12 +123,34 @@ class PartReader {
     return part?.node === node.name && part.length === node.to - node.from ? part : undefined;
   }
 
-  protected partsWithin(node: SyntaxNodeLike, before: PartsAt): PartsAt | undefined {
+  protected openingPart(node: SyntaxNodeLike, before: PartsAt): (Part & { kind: "statement" }) | undefined {
     const opening = this.window && node.from < this.window.from ? before.get(node.from) : undefined;
-    if (opening?.kind !== "statement" || opening.node !== node.name) return undefined;
-    const parts = new Map<number, Part>();
-    placeParts(opening.entries, node.from, parts);
-    return parts;
+    return opening?.kind === "statement" && opening.node === node.name ? opening : undefined;
+  }
+
+  protected knownRuns(settled: readonly SettledRun[], origin: number, parts: PartsAt): KnownRun<Part>[] {
+    const { from: windowFrom, to: windowTo, shift } = this.window!;
+    const known: KnownRun<Part>[] = [];
+    const add = (from: number, last: number, statements: KnownRun<Part>["statements"], by: number) => {
+      if (from >= last) return;
+      known.push({
+        from: from + by,
+        last: last + by,
+        statements: statements
+          .filter((span) => span.from >= from && span.to <= last)
+          .map(({ part, ...span }) => ({ from: span.from + by, to: span.to + by, part })),
+      });
+    };
+    for (const run of settled) {
+      const statements = run.statements.flatMap(({ from, to }) => {
+        const part = parts.get(origin + from);
+        return part ? [{ from: origin + from, to: origin + to, part }] : [];
+      });
+      if (statements.length < run.statements.length) continue;
+      add(origin + run.from, Math.min(origin + run.last, windowFrom - 1), statements, 0);
+      add(Math.max(origin + run.from, windowTo - shift + 1), origin + run.last, statements, shift);
+    }
+    return known;
   }
 
   protected parameters(flow: SyntaxNode): ParameterName[] {

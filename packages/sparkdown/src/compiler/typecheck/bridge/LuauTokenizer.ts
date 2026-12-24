@@ -67,7 +67,7 @@ export class LuauTokenizer {
   wholePastCut?: { token: Token; cut: number };
   private closedBefore?: { at: number; owned: ReadonlySet<string> };
   private headerOnlyLoopEnd?: number;
-  private lexedTo = -1;
+  protected lexedTo = -1;
   protected islandCut: number | null | undefined;
   protected interpBraces: number[] = [];
 
@@ -419,11 +419,17 @@ export class LuauTokenizer {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       at = Math.max(at, this.lexedTo);
       if (child.from > at) this.lex(at, child.from);
+      child = this.skipSettled(node, child);
+      at = Math.max(at, child.from);
       if (!handle?.(child)) this.read(child);
       at = Math.max(at, child.to);
     }
     at = Math.max(at, this.lexedTo);
     if (node.to > at) this.lex(at, node.to);
+  }
+
+  protected skipSettled(_parent: SyntaxNodeLike, child: SyntaxNodeLike): SyntaxNodeLike {
+    return child;
   }
 
   private lexSkipped(node: SyntaxNodeLike): void {

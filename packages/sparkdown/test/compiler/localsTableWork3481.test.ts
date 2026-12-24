@@ -45,8 +45,25 @@ function nodePrototypes(tree: Tree): object[] {
   return [...prototypes];
 }
 
-function siblingMovesForLocals(scenes: number) {
-  const text = script(scenes);
+function longBlock(open: string[], close: string[], lines: number) {
+  const padding = Array.from({ length: lines / 2 }, (_, n) =>
+    n % 5 === 4 ? `    & trust = trust + ${n}` : `    The rain keeps falling on street ${n}.`,
+  );
+  return [
+    "store trust = 0",
+    "scene edited",
+    "  & local before = 1",
+    ...open,
+    ...padding,
+    "    Quiet words here.",
+    ...padding,
+    ...close,
+    "end",
+    "",
+  ].join("\n");
+}
+
+function siblingMovesForLocals(text: string) {
   const registry = new SparkdownDocumentRegistry(["compilations"]);
   registry.add({ textDocument: { uri: URI, text, version: 1, languageId: "sparkdown" } });
   const before = text.slice(0, text.indexOf("Quiet")).split("\n");
@@ -93,7 +110,18 @@ function siblingMovesForLocals(scenes: number) {
 }
 
 it("updates the locals of an edited line with the same work in a short and a long script (I-3481)", () => {
-  const short = siblingMovesForLocals(20);
+  const short = siblingMovesForLocals(script(20));
   expect(short).toBeGreaterThan(0);
-  expect(siblingMovesForLocals(640)).toBe(short);
+  expect(siblingMovesForLocals(script(640))).toBe(short);
+});
+
+it.each([
+  ["the `then` of a choose block", ["  choose", "    + Go", "      Gone.", "  then"], ["  end"]],
+  ["a choice", ["  choose", "    + Go"], ["    + Stay", "  end"]],
+  ["an `if` block", ["  if trust then"], ["  end"]],
+  ["a loop", ["  while trust do"], ["  end"]],
+])("updates the locals of an edited line without reading the rest of %s again (I-1468)", (_, open, close) => {
+  const short = siblingMovesForLocals(longBlock(open, close, 20));
+  expect(short).toBeGreaterThan(0);
+  expect(siblingMovesForLocals(longBlock(open, close, 100))).toBeLessThan(short + 20);
 });

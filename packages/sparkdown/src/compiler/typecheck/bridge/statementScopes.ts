@@ -1,3 +1,4 @@
+import type { SyntaxNode } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { ALTERNATOR_CANDIDATES } from "../../syntax/alternators";
 import { findExplicitChild, isExplicitRuleName, luauNameAtStart } from "../../syntax/ruleNames";
@@ -5,7 +6,7 @@ import { Location, type Position } from "../luau/Location";
 import { LuauParserState } from "./LuauParserState";
 import { LuauTokenizer } from "./LuauTokenizer";
 import { isSparkdownExpression, LUAU_STATEMENTS, STORY_ALTERNATORS } from "./LuauUnitNodes";
-import type { LineIndex } from "./luauLexUtils";
+import { isErrorNode, isNeutral, readsNoValueToken, type LineIndex } from "./luauLexUtils";
 import { BLOCK_CLOSERS, type Name, type ScopeListener, type Token } from "./luauReadTypes";
 import { parseChunk } from "./readLuauStatements";
 
@@ -35,6 +36,31 @@ export type ScopeEntry<P> =
   | { kind: "arms"; to: number; entries: ScopeEntry<P>[] }
   | { kind: "statement"; at: number; part: P };
 
+interface Span {
+  from: number;
+  to: number;
+}
+
+export interface SettledRun {
+  from: number;
+  last: number;
+  statements: readonly Span[];
+}
+
+export interface KnownRun<P> extends SettledRun {
+  statements: readonly (Span & { part: P })[];
+}
+
+export interface StatementScopes<P> {
+  entries: ScopeEntry<P>[];
+  settled: SettledRun[];
+}
+
+interface OpenRun extends SettledRun {
+  to: number;
+  statements: Span[];
+}
+
 export function isAlternator(node: SyntaxNodeLike): boolean {
   return STORY_ALTERNATORS.has(node.name) || (ALTERNATOR_CANDIDATES.has(node.name) && isSparkdownExpression(node));
 }
@@ -55,7 +81,16 @@ function isOwnStatement(node: SyntaxNodeLike, text: string): boolean {
   return LUAU_STATEMENTS.has(node.name) && !BLOCK_CLOSERS.has(firstWord(node, text) ?? "") && !isFunctionValue(node);
 }
 
-class StatementTokenizer extends LuauTokenizer {
+function readsNothing(node: SyntaxNodeLike, text: string): boolean {
+  if (isNeutral(node)) return readsNoValueToken(node, text);
+  return !node.name.startsWith("Luau") && !isErrorNode(node);
+}
+
+class StatementTokenizer<P> extends LuauTokenizer {
+  readonly runs: OpenRun[] = [];
+  readonly knownParts = new Map<number, P>();
+  protected run: OpenRun | undefined;
+  protected knownAt = 0;
   readonly alternators: SyntaxNodeLike[] = [];
   declares = false;
   protected started = false;
@@ -65,6 +100,7 @@ class StatementTokenizer extends LuauTokenizer {
     text: string,
     index: LineIndex,
     protected readonly statement: SyntaxNodeLike,
+    protected readonly known: readonly KnownRun<P>[],
   ) {
     super(text, index);
     this.islandCut = null;
@@ -80,7 +116,57 @@ class StatementTokenizer extends LuauTokenizer {
     this.functionDepth--;
   }
 
+  override readChildren(node: SyntaxNodeLike, handle?: (child: SyntaxNodeLike) => boolean): void {
+    this.run = undefined;
+    super.readChildren(node, handle);
+    this.run = undefined;
+  }
+
+  protected override skipSettled(parent: SyntaxNodeLike, child: SyntaxNodeLike): SyntaxNodeLike {
+    const { known } = this;
+    if (child.from < this.lexedTo) return child;
+    while (this.knownAt < known.length && known[this.knownAt]!.last <= child.from) this.knownAt++;
+    const run = known[this.knownAt];
+    if (!run || child.from < run.from) return child;
+    const next = (parent as Partial<SyntaxNode>).childAfter?.(run.last);
+    if (!next || next.from <= child.from) return child;
+    const settled = this.runAt(child.from);
+    for (const { from, to, part } of run.statements) {
+      if (from < child.from) continue;
+      this.knownParts.set(from, part);
+      this.pushStatement(settled, from, to);
+    }
+    settled.last = run.last;
+    settled.to = next.from;
+    return next;
+  }
+
+  protected runAt(from: number): OpenRun {
+    if (this.run?.to !== from) {
+      this.run = { from, last: from, to: from, statements: [] };
+      this.runs.push(this.run);
+    }
+    return this.run;
+  }
+
+  protected settle(node: SyntaxNodeLike): OpenRun {
+    const run = this.runAt(node.from);
+    if (node.to > node.from) run.last = node.from;
+    run.to = node.to;
+    return run;
+  }
+
+  protected pushStatement(run: OpenRun, from: number, to: number, node?: SyntaxNodeLike): void {
+    this.declares = true;
+    run.statements.push({ from, to });
+    this.push("statement", from, to, node);
+  }
+
   protected readPart(node: SyntaxNodeLike): void {
+    if (this.started && node.from >= this.lexedTo && !isExplicitRuleName(node.name, "Choice") && readsNothing(node, this.text)) {
+      this.settle(node);
+      return;
+    }
     if (!this.started) {
       this.started = true;
       super.read(node);
@@ -90,11 +176,12 @@ class StatementTokenizer extends LuauTokenizer {
       if (this.functionDepth === 0) this.alternators.push(node);
       super.read(node);
     } else if (isOwnStatement(node, this.text) && !this.continuesStatement(node)) {
-      this.declares = true;
-      this.push("statement", node.from, node.to, node);
+      this.pushStatement(this.settle(node), node.from, node.to, node);
+      return;
     } else {
       super.read(node);
     }
+    this.run = undefined;
   }
 
   override push(kind: Token["kind"], from: number, to: number, node?: SyntaxNodeLike): void {
@@ -130,7 +217,7 @@ class ScopeRecorder<P> implements ScopeListener {
   constructor(
     protected readonly statement: SyntaxNodeLike,
     protected readonly index: LineIndex,
-    protected readonly partOf: (node: SyntaxNodeLike) => P,
+    protected readonly partOf: (token: Token) => P,
   ) {}
 
   opened(): void {
@@ -172,7 +259,7 @@ class ScopeRecorder<P> implements ScopeListener {
 
   held(token: Token): void {
     if (token.kind === "statement") {
-      this.add({ kind: "statement", at: this.placeOf(token), part: this.partOf(token.node!) });
+      this.add({ kind: "statement", at: this.placeOf(token), part: this.partOf(token) });
       return;
     }
     const scope = this.open[this.open.length - 1];
@@ -230,15 +317,23 @@ export function readStatementScopes<P>(
   text: string,
   index: LineIndex,
   partOf: (node: SyntaxNodeLike) => P,
-): ScopeEntry<P>[] {
-  const tokenizer = new StatementTokenizer(text, index, statement);
+  known: readonly KnownRun<P>[] = [],
+): StatementScopes<P> {
+  const tokenizer = new StatementTokenizer(text, index, statement, known);
   tokenizer.read(statement);
   const { tokens } = tokenizer;
   const arms = tokenizer.alternators.flatMap((node) => readArmScopes(node, statement.from, text, partOf));
-  if (!tokenizer.declares) return arms;
+  const settled = tokenizer.runs
+    .filter(({ from, last }) => last > from)
+    .map(({ from, last, statements }) => ({
+      from: from - statement.from,
+      last: last - statement.from,
+      statements: statements.map((span) => ({ from: span.from - statement.from, to: span.to - statement.from })),
+    }));
+  if (!tokenizer.declares) return { entries: arms, settled };
   const start = tokens[0]!.location.begin;
   const parser = new LuauParserState([...tokens], { text, index }, new Location(start, start));
-  const recorder = new ScopeRecorder(statement, index, partOf);
+  const recorder = new ScopeRecorder(statement, index, (token) => tokenizer.knownParts.get(token.from) ?? partOf(token.node!));
   parser.scopes = recorder;
   try {
     parseChunk(parser);
@@ -249,5 +344,5 @@ export function readStatementScopes<P>(
   const last = recorder.entries[recorder.entries.length - 1];
   const lastToken = tokens.findLast(({ kind }) => kind !== "break");
   if (last?.kind === "block" && lastToken?.kind === "keyword" && lastToken.text === "until") last.awaitsCondition = true;
-  return [...arms, ...recorder.entries];
+  return { entries: [...arms, ...recorder.entries], settled };
 }
