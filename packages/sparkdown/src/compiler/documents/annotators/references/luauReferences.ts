@@ -8,7 +8,7 @@ import {
   isWhitespaceOrComment as isTrivia,
   parameterOwnerName,
 } from "../../../syntax/declarations";
-import { isDefineMemberContent } from "../../../syntax/defineSyntax";
+import { enclosingBlockContent, isDefineMemberContent } from "../../../syntax/defineSyntax";
 import { isExplicitRuleName, isLuauName, nodeNameSet } from "../../../syntax/ruleNames";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
@@ -73,7 +73,7 @@ function isPropertyValueNode(path: SyntaxNode): boolean {
     }
     value = value.parent.parent!;
   }
-  if (isDefineMemberContent(value.parent) || value.parent?.name === "LuauDefineBlock_content") {
+  if (isDefineMemberContent(value.parent) || enclosingBlockContent(value.parent)) {
     return isNextLineValue(value) && endsEntry(value);
   }
   const holder = assignmentOfValue(value)?.parent;
@@ -91,7 +91,7 @@ function isDefineValueNode(path: SyntaxNode): boolean {
   for (;;) {
     if (isPropertyValueNode(value)) return true;
     const content = value.parent;
-    if (content?.name === "LuauDefineBlock_content") return isListEntry(value);
+    if (enclosingBlockContent(content)) return isListEntry(value);
     if (content?.name === "LuauParenthetical_content") {
       if (significantBefore(value) || significantAfter(value)) return false;
       value = content.parent!;

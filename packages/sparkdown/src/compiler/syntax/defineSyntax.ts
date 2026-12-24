@@ -349,6 +349,18 @@ export function nextBlockItem<N extends SyntaxNodeLike>(node: N): NodeOf<N> | nu
   return last.nextSibling as NodeOf<N> | null;
 }
 
+export const blockItemEnd = (node: SyntaxNodeLike): number => ifTailOf(node)?.from ?? node.to;
+
+export function enclosingBlockContent<N extends SyntaxNodeLike>(content: N | null | undefined): NodeOf<N> | null {
+  if (content?.name !== BLOCK_CONTENT && content?.name !== IF_TAIL_CONTENT) return null;
+  let up: SyntaxNodeLike = content;
+  while (up.name !== BLOCK_CONTENT) {
+    if (inBlockContent(up) && holdsIfStatement(up)) return null;
+    up = up.parent!;
+  }
+  return up as NodeOf<N>;
+}
+
 export function isBlockStatement(node: SyntaxNodeLike): boolean {
   if (BLOCK_STATEMENTS.has(node.name) || holdsIfStatement(node)) return true;
   const declared = node.name === "LuauFunctionDefinition" ? node : attributedFunction(node);

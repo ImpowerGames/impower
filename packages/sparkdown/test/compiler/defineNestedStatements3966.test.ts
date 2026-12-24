@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { DiagnosticSeverity, IGNORED_LIST_FIELD_CODE, IGNORED_STATEMENT_CODE, UNKNOWN_PROPERTY_CODE } from "../../src/compiler/types/diagnosticTypes";
 import { recordedScript } from "../program/programHarness";
 import { asScript, guideChapters, guideExamples } from "./guideExamples";
@@ -308,6 +309,50 @@ describe("a value in a nested block stays a value", () => {
       const at = lines.length > value.length && lines[0] === value[0] ? 2 : 1;
       const text = `function lib(x: number): number\n  return x\nend\n\n${TYPE.replace("A coin.", `{gadget.mine.hover[1]} {gadget.mine.hover[${at + 1}]} {gadget.mine.hover[${at + 2}].size}`)}define gadget.mine {\n  hover {\n${indented(items, "    ")}  }\n}\n`;
       expect(recordedScript(text, context).ContinueMaximally(), lines.join("\n")).toContain("1 kept 9");
+    }
+  });
+
+  const readsOf = (text: string, from: number) => {
+    const registry = new SparkdownDocumentRegistry(["references", "semantics"]);
+    registry.set({ textDocument: { uri: MAIN, text, version: 1, languageId: "sparkdown" } });
+    const reads: string[] = [];
+    for (const kind of ["references", "semantics"] as const) {
+      for (const at = registry.annotations(MAIN)[kind].iter(); at.value; at.next()) {
+        if (at.from >= from) reads.push(`${kind} ${text.slice(at.from, at.to)} ${at.from - from} ${JSON.stringify(at.value.type)}`);
+      }
+    }
+    return reads;
+  };
+  const BELOW = indented(
+    ["last = sword", "inner {", "  size = sword", "  { edge = sword }", "}", "{ size = sword }", "sword"],
+    "    ",
+  );
+  const readsBelow = (header: string, lines: string[]) => {
+    const above = `${header}\n  deep {\n    { size = 1 }\n${indented(lines, "    ")}`;
+    return readsOf(`${above}${BELOW}  }\n  after = sword\n}\n`, above.length);
+  };
+
+  test.each(["2", "other", "stats.max", "-1", "count + 1", "best(2)", "(1)"])(
+    "the fields below an `if` value ending in `%s` keep their references",
+    (arm) => {
+      for (const header of ["define gadget {", "define gadget.mine {", "define style.mine {"]) {
+        const plain = readsBelow(header, ["1"]);
+        expect(plain.length).toBeGreaterThan(5);
+        for (const value of [[`if ok then 1 else ${arm}`], ["if ok then", "  1", "else", `  ${arm}`]]) {
+          expect(readsBelow(header, value), value.join("\n")).toEqual(plain);
+          expect(readsBelow(header, [...value, ...value]), value.join("\n")).toEqual(plain);
+        }
+      }
+    },
+  );
+
+  test("the lines of an `if` statement are no fields of the block, and the fields below it keep their references", () => {
+    const lines = ["if ok then print(1) else print(2)", "  width = 3", "end"];
+    for (const header of ["define gadget {", "define style.mine {"]) {
+      expect(readsBelow(header, lines), header).toEqual(readsBelow(header, ["print(1)"]));
+      const reads = readsOf(`${header}\n  deep {\n${indented(lines, "    ")}${BELOW}  }\n}\n`, 0);
+      expect(reads.filter((read) => read.includes("deep.")).length, header).toBeGreaterThan(0);
+      expect(reads.filter((read) => read.includes("deep.width")), header).toEqual([]);
     }
   });
 

@@ -1,7 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { listValue, propertyNameNode } from "../../syntax/declarations";
-import { defineHeader, defineKindNode, defineOfMemberContent, isDefineMemberContent } from "../../syntax/defineSyntax";
+import { blockItemEnd, defineHeader, defineKindNode, defineOfMemberContent, isDefineMemberContent } from "../../syntax/defineSyntax";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { processLuauEscapes } from "../../syntax/literals";
 import { nodeNameSet } from "../../syntax/ruleNames";
@@ -49,7 +49,7 @@ export const ALIAS_FORM: LocalSyntaxRule = {
       const value = string ? findChildByName(string, `${string.name}_content`) : null;
       const at = value ?? string;
       if (!at) {
-        outcomes.push(refusal(entry[0]!.from, entry.at(-1)!.to, QUOTED_NAME));
+        outcomes.push(refusal(entry[0]!.from, blockItemEnd(entry.at(-1)!), QUOTED_NAME));
       } else if (!(value ? processLuauEscapes(value.text()) : "")) {
         outcomes.push(refusal(at.from, at.to, "An alias cannot be empty"));
       }
