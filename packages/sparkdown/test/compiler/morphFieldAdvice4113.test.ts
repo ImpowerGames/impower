@@ -147,6 +147,15 @@ describe("a morph line without its `=` or `{ … }` is told the form its field t
     ]);
   });
 
+  test.each(["animation", "texteffect"])("the blocks of a %s", (kind) => {
+    const define = (line: string) => reportsOf(`define ${kind}.mine {\n  ${line}\n}\n`);
+    expect(define("timing 5")).toEqual([[1, "timing 5", holdsBlock("timing")]]);
+    expect(define("keyframes 5")).toEqual([[1, "keyframes 5", holdsBlock("keyframes")]]);
+    expect(define("keyframes { from 5 }")).toEqual([[1, "from 5", holdsBlock("from")]]);
+    expect(define("timing { duration 1 }")).toEqual([[1, "duration 1", `${missing("duration")}.`]]);
+    expect(define("timing { duration = 1 }; keyframes { from { opacity = 0 }; to { opacity = 1 } }")).toEqual([]);
+  });
+
   test("an `override` of a morph and the defaults of every morph", () => {
     expect(reportsOf(`${morph("depth = \"rest\"")}override morph.blink {\n  timing 5\n}\n`)).toEqual([[6, "timing 5", holdsBlock("timing")]]);
     expect(reportsOf("override morph {\n  timing 5\n}\n")).toEqual([[1, "timing 5", holdsBlock("timing")]]);

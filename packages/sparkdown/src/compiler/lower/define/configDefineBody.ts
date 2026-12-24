@@ -19,8 +19,8 @@ import {
   parenKeyText,
   propertyKeyNode,
 } from "../../syntax/defineSyntax";
-import { morphFieldForm } from "../../morph/morphFieldForms";
 import { writtenKeyNode } from "../../syntax/declarations";
+import { isKeyframePosition } from "../../syntax/keyframePositions";
 import {
   containerValueNodes,
   findOwnDeclarationName,
@@ -31,6 +31,7 @@ import { UNREAD_TOKENS } from "../../syntax/ruleNames";
 import {
   blockFieldWithoutAssignment,
   bodyFieldWithoutAssignment,
+  type FieldForm,
   type UnassignedField,
 } from "../../syntax/unassignedFields";
 import {
@@ -42,6 +43,7 @@ import {
 } from "../../typecheck/luau/Ast";
 import { Position } from "../../typecheck/luau/Location";
 import type { LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
+import { morphFieldForm } from "../../morph/morphFieldForms";
 import type { LowerContext } from "../context";
 import { lowerExpression } from "../expression/lowerExpression";
 import { reportReadingErrors } from "../expression/lowerFunction";
@@ -140,6 +142,17 @@ const computedKeyOf = (index: SyntaxNode, silent: LowerContext): AstExpr | null 
   return probe && !constantBracketKey(probe.expr, silent) ? probe.expr : null;
 };
 
+const TIMELINE_KINDS: ReadonlySet<ConfigDefineKind> = new Set(["animation", "texteffect"]);
+
+const TIMELINE_BLOCKS: ReadonlySet<string> = new Set(["keyframes", "timing"]);
+
+function configFieldForm(kind: ConfigDefineKind, path: readonly string[], key: string): FieldForm {
+  if (kind === "morph") return morphFieldForm(path, key);
+  if (!TIMELINE_KINDS.has(kind)) return "either";
+  const holdsBlock = path.length === 0 ? TIMELINE_BLOCKS.has(key) : path.length === 1 && path[0] === "keyframes" && isKeyframePosition(key);
+  return holdsBlock ? "block" : "either";
+}
+
 const recordingReports = (
   kind: ConfigDefineKind,
   ctx: LowerContext,
@@ -156,7 +169,7 @@ const recordingReports = (
   statement: (node) =>
     reportDefineStatement(node, ctx, structureErrors, node.name === "LuauMethodDefinition"),
   unassigned: (start, field, path) => {
-    const form = kind === "morph" ? morphFieldForm(path, ctx.read(field.name.from, field.name.to).trim()) : "either";
+    const form = configFieldForm(kind, path, ctx.read(field.name.from, field.name.to).trim());
     if (path.length === 0) reportUnassignedBodyField(start, field, ctx, structureErrors, true, form);
     else reportUnassignedBlockField(field, ctx, form);
   },
