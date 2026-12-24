@@ -51,7 +51,7 @@ export function frontMatterSetting(frontMatter: SyntaxNodeLike, read: Read): Typ
   for (const field of descendants(frontMatter, "FrontMatterField")) {
     if (!startsFrontMatterField(read(field.from, field.to))) continue;
     const keyword = descendant(field, "FrontMatterFieldKeyword");
-    if (!keyword || read(keyword.from, keyword.to).trim() !== "typecheck") continue;
+    if (!keyword || read(keyword.from, keyword.to).trim().toLowerCase() !== "typecheck") continue;
     const value = descendant(field, "FrontMatterString");
     return value ? trimmed(read, value.from, value.to) : { value: "", from: keyword.to, to: keyword.to };
   }
