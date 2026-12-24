@@ -8,12 +8,12 @@ import {
   isWhitespaceOrComment as isTrivia,
   parameterOwnerName,
 } from "../../../syntax/declarations";
-import { endsItsLine, isDefineMemberContent } from "../../../syntax/defineSyntax";
+import { DEFINE_ASSET_TYPES, endsItsLine, hasTypedValueCheck, isDefineMemberContent } from "../../../syntax/defineSyntax";
 import { isExplicitRuleName, isLuauName, nodeNameSet } from "../../../syntax/ruleNames";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
 import type { Reference } from "../ReferenceAnnotator";
-import { BARE_ASSET_TYPES, DEFINE_ASSET_TYPES, DEFINE_MEMBER_KINDS } from "./defineReferences";
+import { BARE_ASSET_TYPES } from "./defineReferences";
 
 type ReadText = (from: number, to: number) => string;
 type RefRange = Range<SparkdownAnnotation<Reference>>;
@@ -125,8 +125,7 @@ function defineValueKind(path: SyntaxNode | null | undefined, read: ReadText): s
   const variable = parts?.length === 2 ? parts[0]!.firstChild : null;
   if (variable?.name !== "LuauVariable" || parts![1]!.firstChild?.name !== "LuauPropertyAccessor") return null;
   const kind = read(variable.from, variable.to).trim();
-  const checked = DEFINE_ASSET_TYPES.includes(kind) || DEFINE_MEMBER_KINDS.includes(kind);
-  return checked && isDefineValueNode(path!) ? kind : null;
+  return hasTypedValueCheck(kind) && isDefineValueNode(path!) ? kind : null;
 }
 
 function segmentName(accessor: SyntaxNode, read: ReadText): SyntaxNode | null {
