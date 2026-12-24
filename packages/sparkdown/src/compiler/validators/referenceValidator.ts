@@ -371,8 +371,13 @@ function referencedAsset(reference: Reference): { types: readonly string[]; name
   return name ? { types, name } : undefined;
 }
 
-function collisionOf(reference: Reference, read: ProjectReadView): AssetCollision | undefined {
-  const asset = referencedAsset(reference);
+const offsetFromAssetRoot = (value: unknown): number | undefined => {
+  const reference = value as Reference;
+  return reference.root !== undefined && referencedAsset(reference) ? reference.root : undefined;
+};
+
+function collisionOf(item: AnnotationItem<Reference>, read: ProjectReadView): AssetCollision | undefined {
+  const asset = item.rootIsLocal ? undefined : referencedAsset(item.value);
   if (!asset) return undefined;
   const { types, name } = asset;
   const collisions = read.get(ASSET_COLLISIONS, name);
@@ -408,7 +413,7 @@ const checkReference = (
       ...(data ? { data } : {}),
     });
   };
-  const collision = collisionOf(reference, read);
+  const collision = collisionOf(item, read);
   if (collision) {
     outcomes.push({ kind: "diagnostic", from, to, code: ASSET_COLLISION_CODE, ...assetCollisionReport(collision) });
     emit(`${collision.table}/${collision.name}`, true);
@@ -476,5 +481,6 @@ export const REFERENCE_VALIDATOR: StatementValidator<
   name: "references",
   items: { annotations: "references" },
   suppresses: [UNRESOLVED_VARIABLE_CODE],
+  offsetFromRoot: offsetFromAssetRoot,
   check: checkReference,
 };
