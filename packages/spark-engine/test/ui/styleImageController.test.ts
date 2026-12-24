@@ -208,6 +208,15 @@ describe("a bend another one interrupts", () => {
     expect(t.writes.at(-1)).toMatchObject({ picture: "righty", from: "lefty", instant: false, bends: true });
   });
 
+  test("writes the picture at once when it settled in its own beat before the page answered", async () => {
+    const t = bending();
+    const first = t.turn(1, "left");
+    first.motion.settle();
+    first.sample.answer({ [t.box.id]: "lefty" });
+    await t.answered();
+    expect(t.writes.at(-1)).toMatchObject({ picture: "lefty", from: "calm", instant: true, bends: false, beat: 1 });
+  });
+
   test("keeps a report that arrives while it waits, and plays it only when the page answers nothing", async () => {
     const t = bending();
     const first = t.turn(1, "left");
@@ -217,6 +226,28 @@ describe("a bend another one interrupts", () => {
     first.sample.answer({});
     await t.answered();
     expect(t.writes.at(-1)).toMatchObject({ picture: "lefty", from: "calm", bends: true });
+  });
+
+  test("plays the picture the page answers over a report that arrived while it waited", async () => {
+    const t = bending();
+    const first = t.turn(1, "left");
+    const before = t.writes.length;
+    t.styles.receiveStyleImage({ element: t.box.id, image: "stale" });
+    first.sample.answer({ [t.box.id]: "lefty" });
+    await t.answered();
+    expect(t.writes.slice(before)).toMatchObject([{ picture: "lefty", from: "calm", bends: true }]);
+  });
+
+  test("ends when the page connects again, so the first report of the new page is written at once", async () => {
+    const t = bending();
+    const first = t.turn(1, "left");
+    const before = t.writes.length;
+    t.styles.connected();
+    t.report(t.box, "lefty");
+    expect(t.writes.slice(before)).toMatchObject([{ picture: "lefty", from: "calm", instant: true, bends: false }]);
+    first.sample.answer({});
+    await t.answered();
+    expect(t.writes).toHaveLength(before + 1);
   });
 });
 
@@ -246,7 +277,18 @@ describe("a checkpoint in the middle of a bend", () => {
     after.report(drawnAgain, "lefty");
     expect(after.writes).toEqual([]);
     after.report(drawnAgain, "calm");
-    expect(after.writes.at(-1)).toMatchObject({ picture: "calm", from: "lefty" });
+    expect(after.writes.at(-1)).toMatchObject({ picture: "calm", from: "lefty", instant: false, bends: true });
+  });
+
+  test("is drawn again on a page that connects after the restore", async () => {
+    const t = controllerOf(STYLES);
+    const box = t.holder("box");
+    t.report(box, "calm");
+    t.styles.noteRestoredStyleImages();
+    const before = t.writes.length;
+    t.styles.connected();
+    t.report(box, "calm");
+    expect(t.writes.slice(before)).toMatchObject([{ picture: "calm", instant: true, bends: false }]);
   });
 
   test("leaves out the picture an arriving element only passes through", async () => {
@@ -262,7 +304,7 @@ describe("a checkpoint in the middle of a bend", () => {
     expect(t.store.saved().styleImage).toEqual({});
   });
 
-  test("puts back the picture it saved on the screen that kept its elements, and ends the bend", async () => {
+  test("puts back the picture it saved on the screen that kept its elements", async () => {
     const t = controllerOf(STYLES);
     const box = t.holder("box");
     t.report(box, "calm");
@@ -274,12 +316,11 @@ describe("a checkpoint in the middle of a bend", () => {
     running.sample.answer({ [box.id]: "lefty" });
     await t.answered();
 
-    t.styles.connected();
     t.styles.keepStyleImageRecords(saved);
     expect(t.restored).toEqual([{ id: box.id, picture: "calm" }]);
     expect(t.store.styleImageRecords()).toEqual(saved);
     t.report(box, "lefty");
-    expect(t.writes.at(-1)).toMatchObject({ picture: "lefty", from: "calm" });
+    expect(t.writes.at(-1)).toMatchObject({ picture: "lefty", from: "calm", instant: false, bends: true });
   });
 });
 
