@@ -21,9 +21,7 @@ import type { StatementRecord } from "../../program/programFlows";
 import type { MemoCandidate } from "../../program/ProgramResolver";
 import { parsedChildren } from "../lower/weave/parsedChildren";
 import { DebugMetadata } from "../diagnostics/DebugMetadata";
-import type { SourceMetadata } from "../types/Error";
 import {
-  firstLineRange,
   isDecidedByProject,
   statementDiagnostics,
 } from "../diagnostics/loweringDiagnostics";
@@ -385,23 +383,6 @@ export function autoTerminateFlow(flow: FlowBase): void {
   }
 }
 
-function firstLineSource(
-  document: SparkdownDocument,
-  uri: string,
-  fileName: string | null,
-  from: number,
-): SourceMetadata {
-  const { start, end } = firstLineRange(document, from);
-  return {
-    fileName,
-    filePath: uri,
-    startLineNumber: start.line + 1,
-    endLineNumber: end.line + 1,
-    startCharacterNumber: start.character + 1,
-    endCharacterNumber: end.character + 1,
-  };
-}
-
 function reportStatementDiagnostics(
   uri: string,
   document: SparkdownDocument | undefined,
@@ -677,15 +658,7 @@ export function processChunkRecord(
   const sparkleCollides =
     !!sparkle &&
     !ctx.injectingPrelude &&
-    recordSparkleDeclarations({
-      sparkle,
-      uri: ctx.uri,
-      rootUri: ctx.program.uri,
-      uriPathsAsWritten: ctx.uriPathsAsWritten,
-      state: ctx.state,
-      source: firstLineSource(ctx.document!, ctx.uri, ctx.fileName, rec.from),
-      onDiagnostic: ctx.onDiagnostic,
-    });
+    recordSparkleDeclarations(sparkle, ctx.uri, ctx.state);
   const compiledBlock = rec.block as object;
   recordBlockMetadata(ctx, compiledBlock, rec, lineNumberOffset);
   if (hoistedKnots) {

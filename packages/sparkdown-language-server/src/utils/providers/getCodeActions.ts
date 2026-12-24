@@ -26,7 +26,7 @@ import {
   runFixesOf,
   type RunFix,
 } from "@impower/sparkdown/src/compiler/story";
-import { redundantDeclareOf, unknownPropertyOf } from "@impower/sparkdown/src/compiler/types";
+import { redefinitionOf, redundantDeclareOf, unknownPropertyOf } from "@impower/sparkdown/src/compiler/types";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import {
   CodeAction,
@@ -171,6 +171,10 @@ const reportedFixes = (
   if (property) {
     return property;
   }
+  const redefinition = redefinitionOf(diagnostic.data);
+  if (redefinition) {
+    return redefinitionFixes(document, diagnostic, redefinition);
+  }
   const byMessage = QUICK_FIXES.get(messageOf(diagnostic));
   if (byMessage) {
     return byMessage(document, diagnostic, startSceneMissingIn);
@@ -261,6 +265,24 @@ const propertyFixes = (
   ];
 };
 
+const redefinitionFixes = (
+  document: TextDocument,
+  diagnostic: ActionableDiagnostic,
+  { write, before }: NonNullable<ReturnType<typeof redefinitionOf>>,
+): CodeAction[] => {
+  const { start, end } = diagnostic.range;
+  const from = document.positionAt(document.offsetAt(start) - before.length);
+  if (document.getText({ start: from, end: start }) !== before) {
+    return [];
+  }
+  const written = `${write} ${document.getText({ start, end })}`;
+  return [
+    quickFix(`Write \`${written}\``, `Changed to \`${written}\`.`, document, diagnostic, [
+      { range: { start: from, end: start }, newText: `${write} ` },
+    ]),
+  ];
+};
+
 export const getDiagnosticActions = (
   document: TextDocument,
   diagnostic: ActionableDiagnostic,
@@ -309,7 +331,8 @@ const fixKindOf = (diagnostic: ActionableDiagnostic): FixKind | undefined =>
     ? "note"
     : closeMatchOf(diagnostic.data) ||
         unknownPropertyOf(diagnostic.data) ||
-        redundantDeclareOf(diagnostic.data)
+        redundantDeclareOf(diagnostic.data) ||
+        redefinitionOf(diagnostic.data)
       ? "name"
       : undefined;
 
