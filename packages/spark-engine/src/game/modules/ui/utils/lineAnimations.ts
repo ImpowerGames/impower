@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { PICTURE_ELEMENT_NAME, sameTargetElement } from "@impower/sparkdown/src/compiler/syntax";
 import type { ImageInstruction, LayoutInstruction, WithInstruction } from "../../../core/types/Instruction";
@@ -66,11 +67,11 @@ export const animationDefinition = (
   instant: boolean,
 ): Animation | undefined => {
   const { name, after, afterIsBeatOffset, over, ease, loop } = event;
-  const animation = context?.animation?.[name];
+  const animation = ownEntry(context?.animation, name);
   if (!animation) {
     return undefined;
   }
-  const easeDefinition = ease ? context?.ease?.[ease] : null;
+  const easeDefinition = ease ? ownEntry(context?.ease, ease) : null;
   const declaredDelay = getTimeValue(animation.timing?.delay) ?? 0;
   const timing = {
     delay: `${after == null ? declaredDelay : afterIsBeatOffset ? after + declaredDelay : after}s`,
@@ -146,7 +147,7 @@ const endsAwayFromStart = (animation: Animation, iterations: number): boolean =>
 
 export const heldPose = (context: AnimationContext | undefined, entries: readonly WithInstruction[]): WithInstruction[] =>
   entries.flatMap((entry): WithInstruction[] => {
-    const animation = context?.animation?.[entry.name];
+    const animation = ownEntry(context?.animation, entry.name);
     if (!animation) {
       return [];
     }
@@ -185,7 +186,7 @@ export const armEvent = (
   arm: "on_show" | "on_hide",
 ): AnimationEvent => {
   const timing = withTiming(entry);
-  const transition = context?.transition?.[entry.name];
+  const transition = ownEntry(context?.transition, entry.name);
   if (!transition) {
     return { name: entry.name, ...timing };
   }
@@ -195,10 +196,10 @@ export const armEvent = (
 };
 
 const animationDuration = (context: AnimationContext | undefined, name: string | undefined): number =>
-  getTimeValue(context?.animation?.[name ?? ""]?.timing?.duration) ?? 0;
+  getTimeValue(ownEntry(context?.animation, name ?? "")?.timing?.duration) ?? 0;
 
 const stretchedOver = (context: AnimationContext | undefined, entry: WithInstruction, name: string): number | undefined => {
-  const transition = context?.transition?.[entry.name];
+  const transition = ownEntry(context?.transition, entry.name);
   if (!transition || entry.over == null) {
     return undefined;
   }
@@ -219,7 +220,7 @@ const transitionParts = (
   entry: WithInstruction,
   instant: boolean,
 ): LineAnimation[] =>
-  Object.entries(context?.transition?.[entry.name] ?? {}).flatMap(([k, v]: [string, any]) => {
+  Object.entries(ownEntry(context?.transition, entry.name) ?? {}).flatMap(([k, v]: [string, any]) => {
     if (k.startsWith("$") || k.startsWith("on_")) {
       return [];
     }
@@ -356,7 +357,7 @@ export const layoutAnimation = (
   clauses: LayoutClauses,
   instant: boolean,
 ): Animation | undefined => {
-  const transition = clauses.using ? context?.transition?.[clauses.using] : undefined;
+  const transition = clauses.using ? ownEntry(context?.transition, clauses.using) : undefined;
   const fallback = direction === "enter" ? "show" : "hide";
   const arm = transition ? (direction === "enter" ? transition.on_show : transition.on_hide) : undefined;
   const name = transition ? (typeof arm === "string" ? arm : arm?.$name) || fallback : clauses.with || fallback;

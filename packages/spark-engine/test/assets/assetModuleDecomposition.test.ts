@@ -491,9 +491,11 @@ describe("docs/engine/assets-architecture.md and ESLint boundaries", () => {
         },
       },
       module: {
+        interpreter: { queuedBeats: [] },
         ui: {
           getImageSrcsByName: (name: string) => [`/img/${name}.png`],
           layeredImageFiles: () => undefined,
+          casts: { standing: () => [] },
           getFontNamesForLayout: () => [],
           clearedPictureNames: () => [],
           restoredPictureNames: () => ["room"],
@@ -759,6 +761,8 @@ describe("SceneAssetPredictor", () => {
       isSceneLoadPinned: () => false,
       shown: () => undefined,
       showing: () => [],
+      queuedBeats: () => [],
+      standing: () => [],
       stylePictures: () => [],
       getFraming: () => undefined,
       effectScale: () => 1,
@@ -913,6 +917,8 @@ describe("SceneAssetPredictor", () => {
       shown: (target) =>
         target === "backdrop" ? { assets: ["already_on_screen"] } : undefined,
       showing: () => [],
+      queuedBeats: () => [],
+      standing: () => [],
       stylePictures: () => [{ target: "textbox", picture: "frame_svg" }],
       getFraming: (name) =>
         name === "close"
@@ -962,6 +968,13 @@ describe("SceneAssetPredictor", () => {
       scale: p.scale,
     }))).toEqual([
       {
+        target: "portrait",
+        imageNames: "hero",
+        distance: 1,
+        zoom: 1.75,
+        scale: 1.9,
+      },
+      {
         target: "textbox",
         imageNames: "frame_svg",
         distance: 1,
@@ -969,16 +982,9 @@ describe("SceneAssetPredictor", () => {
         scale: 1,
       },
       {
-        target: "portrait",
-        imageNames: "hero",
-        distance: 2,
-        zoom: 1.75,
-        scale: 1.9,
-      },
-      {
         target: "backdrop",
         imageNames: "castle",
-        distance: 3,
+        distance: 2,
         zoom: 1.1,
         scale: 1,
       },

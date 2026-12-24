@@ -1,3 +1,4 @@
+import { own } from "@impower/sparkdown/src/morph/own";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
@@ -24,7 +25,7 @@ const namedAfterKind = (program: SparkProgram | undefined, name: string): boolea
   if (BUILT_IN_KINDS.has(name)) {
     return true;
   }
-  const layout = program?.sparkle?.layouts?.[name];
+  const layout = own(program?.sparkle?.layouts, name);
   if (!program || !layout || name === "main") {
     return false;
   }
