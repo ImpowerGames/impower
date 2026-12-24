@@ -153,7 +153,7 @@ export const topLevelBounds = (tree: Tree): Int32Array => {
   return bounded.get(tree)!;
 };
 
-export const firstEndingAtOrAfter = (nodes: readonly SyntaxNode[], at: number): number => {
+export const firstEndingAtOrAfter = (nodes: readonly Pick<SyntaxNode, "to">[], at: number): number => {
   let lo = 0;
   let hi = nodes.length;
   while (lo < hi) {
