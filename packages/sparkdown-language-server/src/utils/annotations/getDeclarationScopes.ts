@@ -16,9 +16,18 @@ export type AnnotatedScript = {
   read: (from: number, to: number) => string;
 };
 
+const BINDING_TYPES: DeclarationType[] = [
+  "var",
+  "param",
+  "const",
+  "function",
+  "define",
+];
+
 export const getDeclarationScopes = (
   scripts: Map<string, AnnotatedScript>,
   cursor: { uri: string; offset: number },
+  onlyBinding?: string,
 ): DeclarationScopes => {
   const scopes: DeclarationScopes = {};
   const visibleLocals = new Map<
@@ -45,6 +54,11 @@ export const getDeclarationScopes = (
       while (cur.value) {
         const text = read(cur.from, cur.to);
         const type = cur.value.type;
+        const name = type === "define" ? text.trim().replaceAll(/[ ]+/g, ".") : text;
+        if (onlyBinding !== undefined && name !== onlyBinding && BINDING_TYPES.includes(type)) {
+          cur.next();
+          continue;
+        }
         const localScope =
           tree && (type === "var" || type === "const")
             ? getLocalScope(tree, cur.from, read, inCursorScript, "var", localModifiers(tree.resolveInner(cur.from, 1)))
@@ -95,7 +109,7 @@ export const getDeclarationScopes = (
           file("", type, text);
         }
         if (type === "define") {
-          file("", type, text.trim().replaceAll(/[ ]+/g, "."));
+          file("", type, name);
         }
         if (type === "label" || type === "param") {
           const sectionParts = scopePathParts.map((p) => p.name);
@@ -117,15 +131,8 @@ export const getDeclarationScopes = (
       }
     }
   }
-  const bindingTypes: DeclarationType[] = [
-    "var",
-    "param",
-    "const",
-    "function",
-    "define",
-  ];
   for (const [scopePath, scope] of Object.entries(scopes)) {
-    for (const type of bindingTypes) {
+    for (const type of BINDING_TYPES) {
       const names = scope[type];
       if (names) {
         scope[type] = names.filter((name) =>
