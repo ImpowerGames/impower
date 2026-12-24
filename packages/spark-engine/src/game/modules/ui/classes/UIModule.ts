@@ -26,7 +26,7 @@ import { MorphStillMessage } from "./messages/MorphStillMessage";
 import { hashText } from "@impower/sparkdown/src/morph/hash";
 import { pageKey } from "../../../core/utils/pageKey";
 import type { StreamRun } from "../../../core/classes/presenters/streamRuns";
-import { endsLinesIn } from "../../../core/classes/presenters/textLayouts";
+import { endsLinesIn, layoutsOpenByThemselves } from "../../../core/classes/presenters/textLayouts";
 import {
   finalBeatWritePhase,
   splitBeatWritePhases,
@@ -841,7 +841,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override async onLoad() {
     this.styleImages.forgetCarriedStyleImages();
-    this.stateStore.loaded();
+    const autos = this.stateStore.loaded();
     this.morphs.advance();
     this._clearedPictures = undefined;
     this._clearedStyleShows = undefined;
@@ -850,6 +850,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.casts.loaded();
     this.scopes.loaded();
     this.clears.loaded();
+    if (autos) {
+      this.recordOpen(layoutsOpenByThemselves(this._game, autos));
+    }
   }
 
   override onDestroy() {
@@ -6488,6 +6491,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return openLayoutsAfter(this._state.layout, instructions, this.layoutTree);
   }
 
+  protected recordOpen(instructions: LayoutInstruction[]): void {
+    this.stateStore.recordOpen(this.layoutsAfter(instructions), this.screensClosedAfter(instructions));
+  }
+
   screensClosedAfter(instructions: LayoutInstruction[]): string[] {
     return screensClosedAfter(this._state.screensClosed, instructions, this.layoutTree) ?? [];
   }
@@ -6624,7 +6631,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       return e.control !== LayoutVerb.clear;
     });
-    this.stateStore.recordOpen(this.layoutsAfter(instructions), this.screensClosedAfter(instructions));
+    this.recordOpen(instructions);
     const open = this._state.layout ?? [];
     if (
       this._layoutsAfterBeat?.length === open.length &&

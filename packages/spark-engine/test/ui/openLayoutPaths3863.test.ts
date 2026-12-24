@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
+import type { StartingDisplayMode } from "../../src/game/core/types/StartingDisplayMode";
 import type { OpenLayout } from "../../src/game/modules/ui/state/UIStateStore";
+import { drawnElements } from "./harness/drawnElements";
 import { clickToContinue, typed } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 
@@ -54,7 +56,7 @@ const shown = (h: Harness): string =>
     .map((event) => event.text)
     .join("");
 
-const start = async (source: string, resume?: string) => {
+const start = async (source: string, resume?: string, mode?: StartingDisplayMode) => {
   const h = createHarness(source, 0, { reactive: true, autoOpenAll: false });
   await h.ready;
   expect(h.errors).toEqual([]);
@@ -64,6 +66,9 @@ const start = async (source: string, resume?: string) => {
   if (resume !== undefined) {
     expect(h.game.loadToResume(resume)).toBe(true);
     await h.reconnect();
+  }
+  if (mode) {
+    h.game.setStartingDisplayMode(mode);
   }
   h.game.start();
   await flushMicrotasks(20);
@@ -77,6 +82,14 @@ const playTo = async (h: Harness, text: string) => {
     await typed(h);
   }
   expect(shown(h)).toBe(text);
+};
+
+const playToMenu = async (h: Harness) => {
+  for (let i = 0; i < 20 && !(h.game as any)._shownBeatOnScreen?.choices?.length; i += 1) {
+    await clickToContinue(h);
+    await typed(h);
+  }
+  expect((h.game as any)._shownBeatOnScreen?.choices).toHaveLength(2);
 };
 
 const preview = async (source: string, text: string) => {
@@ -140,7 +153,7 @@ describe("the engine records each open layout by its path (I-3863)", () => {
     await playTo(h, "Three.");
     const checkpoint = h.game.checkpointJson(h.game.newestCheckpoint())!;
     const list = JSON.parse(checkpoint).modules.ui.layout;
-    expect(list).toContainEqual({ path: ["hud"] });
+    expect(list).toEqual(LISTS[1]![1]);
     const restored = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false, loadCheckpoint: checkpoint });
     await restored.ready;
     expect(stored(restored)).toEqual(list);
@@ -210,6 +223,67 @@ end
     expect(logged).toEqual([]);
   });
 
+  const QUESTION = `layout log {
+  text "Log"
+}
+
+scene start
+  [[open log]] MARA: Stay or go?
+  choose
+    + [Stay.]
+      MARA: Stayed.
+    + [Go.]
+      MARA: Gone.
+  end
+end
+`;
+
+  const QUESTION_OPENED = [
+    { name: "log" },
+    { name: "dialogue", screen: "textbox", auto: true },
+    { name: "choices", auto: true },
+  ];
+
+  const savedAtMenu = async () => {
+    const { h } = await start(QUESTION);
+    await playToMenu(h);
+    const data = h.game.saveHere()!.data;
+    expect(JSON.parse(data).modules.ui.layout).toEqual([
+      { path: ["log"] },
+      { path: ["textbox", "dialogue"], auto: true },
+      { path: ["choices"], auto: true },
+    ]);
+    return { h, data };
+  };
+
+  test("loads at a choice with the question in its box, which the engine had opened by itself", async () => {
+    const { h: played, data } = await savedAtMenu();
+    const { h, logged } = await start(QUESTION, byName(data, QUESTION_OPENED));
+    expect(stored(h)).toEqual([
+      { path: ["textbox", "dialogue"], auto: true },
+      { path: ["choices"], auto: true },
+    ]);
+    expect(mounted(h)).toEqual(["choices", "dialogue", "main"]);
+    expect(drawnElements(h)("dialogue")).toEqual(["Stay or go?"]);
+    expect(drawnElements(h)("dialogue")).toEqual(drawnElements(played)("dialogue"));
+    expect(drawnElements(h)("choice")).toEqual(drawnElements(played)("choice"));
+    const [stay] = h.game.module.ui.findIds("choice 0");
+    h.emitEvent("click", stay!, { button: 0 });
+    await flushMicrotasks(20);
+    await typed(h);
+    expect(drawnElements(h)("dialogue")).toEqual(["Stayed."]);
+    expect(stored(h)).toEqual([{ path: ["textbox", "dialogue"], auto: true }]);
+    expect(logged).toEqual([]);
+  });
+
+  test("loads at a choice in the text stream with the text box left closed", async () => {
+    const { data } = await savedAtMenu();
+    const { h, logged } = await start(QUESTION, byName(data, QUESTION_OPENED), "textstream");
+    expect(stored(h)).toEqual([{ path: ["textstream"] }]);
+    expect(h.game.module.ui.state.screensClosed).toEqual(["textbox"]);
+    expect(logged).toEqual([]);
+  });
+
   test("loads as a checkpoint too, and the preview after it opens what opens by itself", async () => {
     const line = lineOf(STORY, "Three.");
     const route = createHarness(STORY, line, { connect: false, reactive: true, autoOpenAll: false });
@@ -221,8 +295,7 @@ end
       loadCheckpoint: byName(route.game.save(), WITH_BOX),
     });
     await h.ready;
-    expect(stored(h)).toEqual([]);
-    expect(mounted(h)).toEqual(["main"]);
+    expect(stored(h)).toEqual([{ path: ["hud"] }, BOX]);
     await h.game.preview(MAIN_URI, line);
     await flushMicrotasks(30);
     expect(stored(h)).toEqual([{ path: ["hud"] }, BOX]);

@@ -98,6 +98,12 @@ export function initialLayouts(
   return opened;
 }
 
+function screensClosedAtStart(game: GameStage, initial: readonly string[]): string[] {
+  return game.module.ui.isScreen(TEXTBOX_SCREEN) && !initial.includes(TEXTBOX_SCREEN)
+    ? [TEXTBOX_SCREEN]
+    : [];
+}
+
 export function openInitialLayouts(game: GameStage, settle: boolean): void {
   const ui = game.module.ui;
   if (ui.initialLayoutsOpened) {
@@ -108,10 +114,20 @@ export function openInitialLayouts(game: GameStage, settle: boolean): void {
     names,
     settle,
     game.startingDisplayMode,
-    ui.isScreen(TEXTBOX_SCREEN) && !names.includes(TEXTBOX_SCREEN)
-      ? [TEXTBOX_SCREEN]
-      : [],
+    screensClosedAtStart(game, names),
   );
+}
+
+export function layoutsOpenByThemselves(
+  game: GameStage,
+  autos: readonly string[],
+): LayoutInstruction[] {
+  const names = initialLayouts(game, game.module.ui.displayMode);
+  return [
+    ...names.map((name) => ({ control: LayoutVerb.open, name })),
+    ...autos.map((name) => ({ control: LayoutVerb.open, name, auto: true as const })),
+    ...screensClosedAtStart(game, names).map((name) => ({ control: LayoutVerb.close, name })),
+  ];
 }
 
 export function presentsText(instructions: Instructions): boolean {

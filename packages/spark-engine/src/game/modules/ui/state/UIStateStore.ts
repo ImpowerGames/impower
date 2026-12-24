@@ -21,6 +21,14 @@ export interface OpenLayout {
   auto?: true;
 }
 
+interface NamedLayout {
+  name: string;
+  auto?: true;
+}
+
+const namedLayouts = (open: readonly (OpenLayout | NamedLayout)[] = []): NamedLayout[] =>
+  open.flatMap((entry) => ("path" in entry ? [] : [entry]));
+
 export interface StyleImageRecord {
   at?: string;
   wrote?: string;
@@ -167,12 +175,15 @@ export class UIStateStore {
     }
   }
 
-  loaded(): void {
+  loaded(): string[] | undefined {
     this.forgetPassing();
-    if (this.state.layout?.some(({ path }) => !Array.isArray(path))) {
-      delete this.state.layout;
-      delete this.state.screensClosed;
+    const named = namedLayouts(this.state.layout);
+    if (named.length === 0) {
+      return undefined;
     }
+    delete this.state.layout;
+    delete this.state.screensClosed;
+    return named.filter(({ auto }) => auto).map(({ name }) => name);
   }
 
   imageRecords(): ImageRecords {
