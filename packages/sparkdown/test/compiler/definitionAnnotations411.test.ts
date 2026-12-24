@@ -669,6 +669,58 @@ describe("a bracket that a type leaves open (I-411)", () => {
     expect(errors(inFunction)).toEqual([unclosed("3:23-3:24", "}", "{", "column 12")]);
   });
 
+  test.each([
+    ["in a quoted type", 'mood: "a=b" | "c" = 3', mismatch("1:22-1:23", '"a=b" | "c"', "number")],
+    ["in a quoted type in brackets", `mood: { x: 'a = b', y: number } = { x = "a = b", y = "x" }`, mismatch("1:55-1:58", "number", "string")],
+    ["in a comment before the type", 'mood: --[[ a = b ]] number = "x"', mismatch("1:31-1:34", "number", "string")],
+    ["in a comment in a table type", 'mood: { x: --[[ x = 1 ]] number } = { x = "x" }', mismatch("1:44-1:47", "number", "string")],
+    ["in a comment in a group", "mood: (number --[=[ = ]=] | string) = true", mismatch("1:40-1:44", "number | string", "boolean")],
+    ["in the table of a `typeof`", 'mood: { of: typeof({ x = 1 }) } = { of = { x = "x" } }', mismatch("1:49-1:52", "number", "string")],
+  ])("an `=` %s does not end the type", (_, line, expected) => {
+    expect(problems(define(line, 'ok: number = "x"'))).toEqual([expected, mismatch("2:15-2:18", "number", "string")]);
+  });
+
+  test("a closed table type over several lines keeps its value", () => {
+    const source = define("items: { x: number, -- wide = big", "  y: string,", '} = { x = "x", y = "y" }', 'ok: number = "x"');
+    expect(problems(source)).toEqual([mismatch("3:12-3:15", "number", "string"), mismatch("4:15-4:18", "number", "string")]);
+    expect(compile(source).context?.["hero"]).toMatchObject({ $default: { items: { x: "x", y: "y" } } });
+  });
+
+  test("a `{` alone after the `:` begins a value, and the lines after its `}` keep their checks", () => {
+    const [colon, last] = [`1:7-1:8 ${COLON}`, mismatch("4:15-4:18", "number", "string")];
+    expect(problems(define("items: {", "  x = 1,", "}", 'ok: number = "x"'))).toEqual([colon, last]);
+    const typed = problems(define("items: {", "  x: number,", "} = { x = 1 }", 'ok: number = "x"'));
+    expect(typed).toContain(colon);
+    expect(typed.at(-1)).toBe(last);
+  });
+
+  test.each([
+    ["a table type", 'items: { x: number } = { x = "x" }'],
+    ["a list type", 'items: { number } = { "x" }'],
+    ["a type argument", 'items: Box<{ x: number }> = { of = "x" }'],
+  ])("typing a field with %s gives at each letter what a fresh compile gives, and so does removing a bracket", (_, line) => {
+    const around = (typed: string) => `type Box<T> = { of: T }\n${define(typed, 'ok: number = "x"')}${AFTER}`;
+    const compiler = new SparkdownCompiler();
+    const text = around("") + STORY;
+    compiler.configure({ files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
+    compiler.compile({ textDocument: { uri: MAIN } });
+    let version = 1;
+    const edit = (from: number, to: number, inserted: string) => {
+      version += 1;
+      const range = { start: { line: 2, character: 2 + from }, end: { line: 2, character: 2 + to } };
+      compiler.updateDocument({ textDocument: { uri: MAIN, version }, contentChanges: [{ range, text: inserted }] });
+      return reportsOf(compiler.compile({ textDocument: { uri: MAIN } }).program);
+    };
+    for (let at = 0; at < line.length; at += 1) {
+      const typed = line.slice(0, at + 1);
+      expect(edit(at, at, line[at]!), typed).toEqual(reportsOf(compile(around(typed))));
+    }
+    const close = line.search(/[}>]+ =/);
+    const open = line.slice(0, close) + line.slice(close + 1);
+    expect(edit(close, close + 1, "")).toEqual(reportsOf(compile(around(open))));
+    expect(edit(close, close, line[close]!)).toEqual(reportsOf(compile(around(line))));
+  });
+
   test("a type over several lines with no value is told of on one line", () => {
     const source = define("size: { w: number, -- wide", "  h: number }", "ok = 1");
     expect(problems(source)).toEqual(["1:2-2:15 Nothing is set here. Write `size: { w: number, h: number } = …`."]);
@@ -807,6 +859,11 @@ describe("annotations are highlighted as types (I-411)", () => {
       "with no value yet",
       define("hp: number", "alt: Mood | string, on: (number) -> string", '["max hp"]: Pair<number>', "a: red.blue()", 'b: "red"', "c: { red, blue }", "stats { hp: string }", "e: --[[a]] Mood", "f: Mood | string |"),
       "number Mood string number string Pair number string Mood Mood string",
+    ],
+    [
+      "with a bracket left open",
+      define("items: { x: number = { x = red }", "ok: string = blue", "group: (Mood | nil = red", "box: Pair<Mood = red", "last: boolean = red"),
+      "number string Mood nil Pair Mood boolean",
     ],
   ])("both parsers read every name in a definition's types, and no other word, as a type: %s", async (_, define, names) => {
     const written = names.split(" ");

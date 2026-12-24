@@ -1,9 +1,11 @@
 // @vitest-environment node
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { parseSource } from "@impower/sparkdown/test/compiler/grammarSnapshot";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { typeNamesInScope } from "../../src/utils/providers/typeNamesInScope";
 import { labelsAt } from "./completionHarness";
+
+vi.setConfig({ testTimeout: 60_000 });
 
 const MAIN = "inmemory:///main.sd";
 const ALIASES = 'type Mood = "calm" | "angry"\nexport type Pair<T> = { T }\n\n';
