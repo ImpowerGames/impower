@@ -742,9 +742,18 @@ export class CompilerWorkspace {
         this.documents.get(scriptUri) && this.documents.tree(scriptUri),
     );
     if (uri === undefined) return undefined;
-    const line = this.documents.get(uri)!.getLineText(0);
-    const from = line.length - line.trimStart().length;
-    return { uri, from, to: from + line.trim().length };
+    const document = this.documents.get(uri)!;
+    for (let index = 0; index < document.lineCount; index += 1) {
+      const line = document.getLineText(index);
+      const text = line.trim();
+      if (text === "") continue;
+      const from =
+        document.offsetAt({ line: index, character: 0 }) +
+        line.length -
+        line.trimStart().length;
+      return { uri, from, to: from + text.length };
+    }
+    return { uri, from: 0, to: 0 };
   }
 
   lineSource(uri: string, line: number) {

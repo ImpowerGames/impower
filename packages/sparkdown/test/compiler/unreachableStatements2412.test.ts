@@ -368,6 +368,27 @@ end
   });
 });
 
+test("a line after a fin in a queue arm is a faded hint that leaves the next arm out (I-684)", () => {
+  expect(
+    hintsIn(`store n = 0
+scene start
+  -> s
+end
+scene s
+  queue
+  | A
+    fin
+    Never.
+  | B
+  end
+  Done.
+  fin
+
+end
+`),
+  ).toEqual([`${HINT} 8:0-8:10`]);
+});
+
 describe("the unreachable hints of an incremental compile", () => {
   const PAD = Array.from({ length: 4 }, (_, n) => `scene pad${n}\n  Pad ${n}.\nend\n`).join("");
   const START = `${PAD}scene start

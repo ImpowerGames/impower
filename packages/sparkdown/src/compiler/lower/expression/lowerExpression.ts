@@ -77,7 +77,7 @@ import GRAMMAR_DEFINITION from "../../../../language/sparkdown.language-grammar.
 import { type SparkdownNodeName } from "../../types/documentTypes";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
-import { buildDebugMetadata, stampDebugMetadata } from "../weave/debugMetadata";
+import { buildDebugMetadata, placeReports, stampDebugMetadata } from "../weave/debugMetadata";
 import { bindingName, syntheticId } from "../luau/functionBindings";
 import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { lowerDivertPath } from "../weave/diverts";
@@ -414,6 +414,19 @@ export function astIdentifier(
   const range = rangeOf(name.location, ctx);
   identifier.debugMetadata = buildDebugMetadata(range.from, range.to, ctx);
   return identifier;
+}
+
+export function lowerPlacedExpression(
+  expr: AstExpr,
+  source: LuauSource,
+  ctx: LowerContext,
+): Expression | null {
+  const lowered = lowerExpression(expr, source, ctx);
+  if (lowered) {
+    const { from, to } = rangeOf(expr.location, ctx);
+    placeReports([lowered], from, to, ctx);
+  }
+  return lowered;
 }
 
 function lowerStdLibConstant(
