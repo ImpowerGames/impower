@@ -1,3 +1,4 @@
+import { setStructField } from "../program/StructDefinition";
 import { oneValue } from "./CallArgs";
 import { ControlCommand } from "./ControlCommand";
 import { getPluralCategory } from "./PluralRules";
@@ -12,6 +13,20 @@ import { joinedStoryTextList } from "./storyTextValues";
 import type { InkObject } from "./Object";
 import { appendPart, valuePart, type StoryPart } from "../display/storyParts";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
+import {
+  displacedField,
+  inheritedEntries,
+  inheritedEntry,
+  isMemberNamed,
+  isUndeclared,
+  markDeclared,
+  markUndeclared,
+  placeMember,
+  setDisplacedField,
+  setOwnField,
+  setRestatedField,
+  shadowedField,
+} from "./typeFields";
 import {
   ObjectValue,
   IntValue,
@@ -65,6 +80,15 @@ export function readMetatable(story: any, v: unknown): void {
     readTable(story, v);
     readTable(story, v.metatable);
   }
+}
+
+export function readInheritedEntry(
+  story: any,
+  level: ObjectValue,
+  key: string,
+): AbstractValue | undefined {
+  readTable(story, level);
+  return inheritedEntry(level, key);
 }
 
 export function coerceNumber(v: any): number | null {
@@ -1186,7 +1210,10 @@ function gsubTableLookup(
   let base: any = tbl;
   for (let depth = 0; depth < 32; depth++) {
     readTable(story, base);
-    const direct = (base.value as Map<string, AbstractValue>)?.get(key);
+    const direct =
+      depth > 0
+        ? readInheritedEntry(story, base, key)
+        : (base.value as Map<string, AbstractValue>)?.get(key);
     if (direct != null) return direct;
     const mt = base?.metatable;
     if (!(mt instanceof ObjectValue)) return null;
@@ -1979,7 +2006,7 @@ function copyStoreDefaults(
   for (const propName of storeKeys) {
     if (target.value!.has(propName)) continue;
     for (const level of chain) {
-      const def = (level.value as Map<string, AbstractValue>)?.get(propName);
+      const def = inheritedEntry(level, propName);
       if (def != null) {
         written(target);
         target.value!.set(propName, def);
@@ -2121,7 +2148,7 @@ function configParentIn(
     if (seen.has(table)) continue;
     seen.add(table);
     const member = own && table === typeTable ? null : (table.value!.get(parentName) ?? null);
-    if (isDefineTable(member) && member !== child) return member;
+    if (isMemberNamed(table, member, parentName) && member !== child) return member;
     for (const [key, entry] of table.value!) {
       if (key === "style" || !isDefineTable(entry)) continue;
       const subtype = typeTableNamed(story, key);
@@ -2214,6 +2241,38 @@ function isRecordTable(v: AbstractValue | null | undefined): v is ObjectValue {
   return false;
 }
 
+function copyRecords(
+  value: AbstractValue,
+  copies = new Map<ObjectValue, ObjectValue>(),
+): AbstractValue {
+  if (!isPlainTable(value) || value.metatable) return value;
+  const made = copies.get(value);
+  if (made) return made;
+  const entries = new Map<string, AbstractValue>();
+  const copy = new ObjectValue(entries);
+  copies.set(value, copy);
+  for (const [key, entry] of value.value!) entries.set(key, copyRecords(entry, copies));
+  return copy;
+}
+
+function restateMemberField(
+  type: ObjectValue,
+  key: string,
+  value: AbstractValue,
+  written: Written,
+  active: Set<ObjectValue>,
+): void {
+  const displaced = displacedField(type, key);
+  const held = shadowedField(type, key);
+  if (held instanceof ObjectValue && isRecordTable(held) && isRecordTable(value)) {
+    mergeEntries(held, copyRecords(value) as ObjectValue, written, active);
+  } else if (displaced !== undefined || isUndeclared(type)) {
+    setDisplacedField(type, key, value, written);
+  } else {
+    setRestatedField(type, key, copyRecords(value), written);
+  }
+}
+
 function mergeEntries(
   into: ObjectValue,
   from: ObjectValue,
@@ -2224,6 +2283,11 @@ function mergeEntries(
   const map = into.value!;
   for (const [key, value] of from.value!) {
     const held = map.get(key) ?? null;
+    if (into.metatable && held !== value && isMemberNamed(into, held, key)) {
+      const displaced = isUndeclared(into) || displacedField(into, key) !== undefined;
+      restateMemberField(into, key, value, written, active);
+      if (displaced || !isRecordTable(value)) continue;
+    }
     if (
       held instanceof ObjectValue &&
       held !== value &&
@@ -2275,6 +2339,7 @@ function mergeIntoRootTable(
   const target = rootTableFor(story, name, table);
   if (!target) return null;
   mergeEntries(target, table, written, new Set([target]));
+  markDeclared(target, written);
   const into = target.value!;
   for (const [key, member] of into) {
     const meta = metatableMap(member);
@@ -2335,7 +2400,7 @@ type StyleKeys = { [key: string]: StyleKeys | number | true };
 function styleKeys(table: ObjectValue | null, values: AbstractValue[]): StyleKeys {
   const keys: StyleKeys = {};
   for (const [key, value] of table?.value ?? []) {
-    keys[key] = isRecordTable(value) ? styleKeys(value, values) : values.push(value) - 1;
+    setStructField(keys, key, isRecordTable(value) ? styleKeys(value, values) : values.push(value) - 1);
   }
   return keys;
 }
@@ -2344,7 +2409,7 @@ function literalStyleKeys(table: AbstractValue | null | undefined): StyleKeys {
   const keys: StyleKeys = {};
   if (!(table instanceof ObjectValue)) return keys;
   for (const [key, value] of table.value!) {
-    keys[key] = isRecordTable(value) ? literalStyleKeys(value) : true;
+    setStructField(keys, key, isRecordTable(value) ? literalStyleKeys(value) : true);
   }
   return keys;
 }
@@ -2352,8 +2417,8 @@ function literalStyleKeys(table: AbstractValue | null | undefined): StyleKeys {
 function withLiteralKeys(keys: StyleKeys, literals: StyleKeys): StyleKeys {
   const all = { ...literals, ...keys };
   for (const [key, literal] of Object.entries(literals)) {
-    const own = keys[key];
-    if (typeof own === "object" && typeof literal === "object") all[key] = withLiteralKeys(own, literal);
+    const own = Object.hasOwn(keys, key) ? keys[key] : undefined;
+    if (typeof own === "object" && typeof literal === "object") setStructField(all, key, withLiteralKeys(own, literal));
   }
   return all;
 }
@@ -2388,12 +2453,18 @@ function mergeStyleDefaults(
   literals: AbstractValue | null | undefined,
   written: Written,
 ): void {
-  const members = new Map([...root.value!].filter(([, value]) => isDefineTable(value)));
-  const defaults = new Map([...root.value!].filter(([key]) => !members.has(key)));
-  const merged = mergedStyle(new ObjectValue(defaults), table, literals);
+  const members = new Map([...root.value!].filter(([key, value]) => isMemberNamed(root, value, key)));
+  const defaults = new Map([...inheritedEntries(root)].filter(([key, value]) => members.get(key) !== value));
+  const merged = mergedStyle(new ObjectValue(defaults), table, literals).value!;
   written(root);
   root.value!.clear();
-  for (const [key, value] of [...merged.value!, ...members]) root.value!.set(key, value);
+  for (const [key, value] of [...merged, ...members]) root.value!.set(key, value);
+  for (const key of members.keys()) {
+    const value = merged.get(key);
+    if (value !== undefined || defaults.has(key)) {
+      setOwnField(root, key, value ?? new NullValue(), written);
+    }
+  }
 }
 
 const defineStyle = (story: any, name: string, table: ObjectValue): void => {
@@ -2401,8 +2472,9 @@ const defineStyle = (story: any, name: string, table: ObjectValue): void => {
 };
 
 function definedTable(story: any, typeName: string, name: string): ObjectValue | null {
-  const member = typeTableNamed(story, typeName)?.value!.get(name) ?? null;
-  return isDefineTable(member) ? member : null;
+  const type = typeTableNamed(story, typeName);
+  const member = type?.value!.get(name);
+  return type && isMemberNamed(type, member, name) ? member : null;
 }
 
 
@@ -4032,7 +4104,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     copyStoreDefaults(chain, inst);
 
     for (const level of chain) {
-      const init = (level.value as Map<string, AbstractValue>)?.get("init");
+      const init = readInheritedEntry(story, level, "init");
       if (init != null && !(init instanceof NullValue)) {
         story.CallLuauFunction(init, [
           inst,
@@ -4066,6 +4138,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
         const kmt = new Map<string, AbstractValue>();
         kmt.set(DEFINE_MARKER, new StringValue(kindName));
         kind.metatable = new ObjectValue(kmt);
+        markUndeclared(kind);
         story.state.variablesState.SetGlobal(kindName, kind);
       }
       mt.set("__index", kind);
@@ -4077,24 +4150,22 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     if (kind) {
       const replaced = kind.value!.get(name);
       if (
-        replaced instanceof ObjectValue &&
         replaced !== table &&
         isPlainTable(replaced) &&
-        isDefineTable(replaced)
+        isMemberNamed(kind, replaced, name)
       ) {
         fillMissingEntries(table, replaced, written, new Set([table]));
       }
       if (parentName) {
         const parent = kind.value!.get(parentName) ?? null;
-        if (isDefineTable(parent) && parent !== table) {
+        if (isMemberNamed(kind, parent, parentName) && parent !== table) {
           linkStructuralParent(table, parent, written);
         } else {
           waitForStructuralParent(kind, parentName, table);
         }
       }
       copyStructuralStoreDefaults(table, written);
-      written(kind);
-      kind.value!.set(name, table);
+      placeMember(kind, name, table, written);
       linkWaitingStructuralChildren(kind, name, table, written);
       linkWaitingConfigChildren(story, written);
     } else if (name) {
@@ -4121,6 +4192,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       const tmt = new Map<string, AbstractValue>();
       tmt.set(DEFINE_MARKER, new StringValue(typeName));
       typeTable.metatable = new ObjectValue(tmt);
+      markUndeclared(typeTable);
       story.state.variablesState.SetGlobal(typeName, typeTable);
     }
 
@@ -4143,17 +4215,15 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const replaced = typeTable.value!.get(name);
     if (
       !WHOLE_BLOCK_TYPES.has(typeName) &&
-      replaced instanceof ObjectValue &&
       replaced !== table &&
-      isDefineTable(replaced)
+      isMemberNamed(typeTable, replaced, name)
     ) {
       fillMissingEntries(table, replaced, written, new Set([table]));
     }
     copyStructuralStoreDefaults(table, written);
 
     for (const level of defineChain(typeTable)) {
-      written(level);
-      level.value!.set(name, table);
+      placeMember(level, name, table, written);
     }
     linkWaitingStructuralChildren(typeTable, name, table, written);
     linkWaitingConfigChildren(story, written);
@@ -4314,9 +4384,11 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     let guard = 0;
     while (cur instanceof ObjectValue && guard++ < 64) {
       readMetatable(story, cur);
-      for (const [k, v] of cur.value as Map<string, AbstractValue>) {
+      for (const [k, held] of cur.value as Map<string, AbstractValue>) {
         if (k.startsWith("__")) continue;
         if (flat.has(k) || shadowed.has(k)) continue;
+        const v = cur === x ? held : readInheritedEntry(story, cur, k);
+        if (v === undefined) continue;
         if (luauTypeOf(v) === "function") {
           shadowed.add(k);
           continue;

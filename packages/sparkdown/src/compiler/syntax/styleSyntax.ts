@@ -1,3 +1,4 @@
+import { setStructField } from "../../program/StructDefinition";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
 import { PRESENCE_STATES, readSparkleSelector, type Presence, type SparkleSelectorReading, type SelectorRefusal, type SparkleSelectorOptions, writeSparkleSelectorChecked } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
@@ -7,7 +8,6 @@ import { configDefineBodyKindAround } from "./defineSyntax";
 import { findChildByName } from "./cstTraversal";
 import type { ElementNode, PropValue } from "../types/sparkleTypes";
 import type { SparkRange, SparkProgram, StyleImageConditions } from "../types/programTypes";
-import { LayoutVerb } from "../../../language/sparkdown.layout-verbs";
 
 export type { StyleImageConditions };
 
@@ -186,7 +186,7 @@ export const collectStylePictures = (styles: Record<string, unknown> | undefined
   });
   const listed: Record<string, string[]> = {};
   for (const [subject, pictures] of [...found].sort(([a], [b]) => a.localeCompare(b))) {
-    listed[subject] = [...pictures].sort();
+    setStructField(listed, subject, [...pictures].sort());
   }
   return listed;
 };
@@ -239,7 +239,7 @@ export const mergeStyleImages = (styles: Iterable<readonly StyleImageSighting[]>
     }
     if (entry.presence.size) conditions.presence = PRESENCE_STATES.filter((presence) => entry.presence.has(presence));
     if (entry.always) conditions.always = true;
-    listed[subject] = conditions;
+    setStructField(listed, subject, conditions);
   }
   return listed;
 };
@@ -406,15 +406,21 @@ export const propSpan = (prop: unknown): SparkRange | undefined =>
 
 export type LayoutDirectiveTargetType = "layout" | "screen";
 
-export const layoutDirectiveTargetTypes = (control: string): readonly LayoutDirectiveTargetType[] =>
-  control === LayoutVerb.navigate ? ["screen"] : ["layout", "screen"];
+export const LAYOUT_DIRECTIVE_TARGET_TYPES: readonly LayoutDirectiveTargetType[] = ["layout", "screen"];
+
+export const layoutsShownIn = (
+  layouts: Readonly<Record<string, { screen?: string }>> | undefined,
+  name: string,
+): string[] =>
+  Object.entries(layouts ?? {}).flatMap(([layout, { screen }]) =>
+    screen === name && !layout.startsWith("$") ? [layout] : [],
+  );
 
 export const layoutDirectiveTargetNames = (
   program: SparkProgram | undefined,
-  control: string,
 ): Map<string, LayoutDirectiveTargetType> => {
   const names = new Map<string, LayoutDirectiveTargetType>();
-  for (const type of layoutDirectiveTargetTypes(control)) {
+  for (const type of LAYOUT_DIRECTIVE_TARGET_TYPES) {
     const declared = type === "layout" ? program?.sparkle?.layouts : program?.sparkle?.screens;
     for (const name of Object.keys(declared ?? {})) {
       if (!name.startsWith("$") && !names.has(name)) {

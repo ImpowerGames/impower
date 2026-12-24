@@ -51,6 +51,7 @@ export const Op = {
   Run: 50,
   DeclareValue: 51,
   MakeClosure: 52,
+  GuardValue: 53,
 } as const;
 
 export type Opcode = (typeof Op)[keyof typeof Op];

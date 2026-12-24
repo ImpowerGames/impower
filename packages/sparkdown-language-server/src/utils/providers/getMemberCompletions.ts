@@ -1,5 +1,7 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import {
+  amendModeOf,
+  amendRejection,
   ASSET_TYPES,
   assignmentValues,
   containerValueNodes,
@@ -82,7 +84,16 @@ interface Place {
 interface PlacedWrite {
   keys: string[];
   value: () => LuauValueShape | undefined;
-  define?: { parent: Place | null };
+  define?: DefineBlock;
+}
+
+interface DefineBlock {
+  mode: ReturnType<typeof amendModeOf>;
+  parents: Place[];
+}
+
+interface ScriptWrite extends PlacedWrite {
+  script: Script;
 }
 
 type Field = "function" | "data" | "unknown";
@@ -291,11 +302,31 @@ const sameRoot = (a: Place, b: Place) =>
 const fieldKind = (value: LuauValueShape): Field =>
   value.kind === "function" ? "function" : value.kind === "table" || value.kind === "instance" || value.kind === "data" ? "data" : "unknown";
 
+const appliedBlocks = (writes: readonly ScriptWrite[]): ScriptWrite[] => {
+  const replacedAt = new Map<string, number>();
+  const parents = new Map<string, Place[]>();
+  const targetOf = ({ keys }: ScriptWrite) => JSON.stringify(keys);
+  writes.forEach((write, index) => {
+    const { define } = write;
+    const target = targetOf(write);
+    if (define?.mode === "replace") replacedAt.set(target, index);
+    else if (define && !define.mode) parents.set(target, [...(parents.get(target) ?? []), ...define.parents]);
+  });
+  return writes.flatMap((write, index) => {
+    const { define } = write;
+    if (!define) return [write];
+    const target = targetOf(write);
+    const from = replacedAt.get(target);
+    if (from !== undefined && (!define.mode || index < from)) return [];
+    return [{ ...write, define: { ...define, parents: parents.get(target) ?? define.parents } }];
+  });
+};
+
 class MemberReader {
   private readonly fields = new Map<string, Field>();
   private readonly read = new Set<string>();
   private readonly scripts: Script[];
-  private readonly writes = new Map<string, PlacedWrite[]>();
+  private readonly writes = new Map<string, ScriptWrite[]>();
   private readonly script: Script | undefined;
   private readonly written = new Set<string>();
   private readonly named = new Set<string>();
@@ -371,10 +402,10 @@ class MemberReader {
     return { script, name: text(kind ?? name), binding: null, keys: kind ? [text(name)] : [] };
   }
 
-  private parentPlace(define: SyntaxNode, { script, name, binding, keys }: Place): Place | null {
-    if (keys.length === 0) return null;
-    const parent = defineParentNode(define);
-    return { script, name, binding, keys: parent ? [script.text.slice(parent.from, parent.to).trim()] : [] };
+  private parentPlaces(define: SyntaxNode, { script, name, binding, keys }: Place, amends: boolean): Place[] {
+    if (keys.length === 0) return [];
+    const parent = amends ? null : defineParentNode(define);
+    return [{ script, name, binding, keys: parent ? [script.text.slice(parent.from, parent.to).trim()] : [] }];
   }
 
   private propertyKey(script: Script, property: SyntaxNode): string | undefined {
@@ -407,12 +438,20 @@ class MemberReader {
     return { kind: "table", fields };
   }
 
-  private writesTo(script: Script, root: Place): PlacedWrite[] {
-    const key = JSON.stringify([this.scripts.indexOf(script), root.name, root.binding]);
+  private writesTo(root: Place): ScriptWrite[] {
+    const scripts = root.binding === null ? this.scripts : [root.script];
+    const key = JSON.stringify([root.binding === null ? null : this.scripts.indexOf(root.script), root.name, root.binding]);
     const known = this.writes.get(key);
     if (known) return known;
-    const writes: PlacedWrite[] = [];
+    const writes = appliedBlocks(
+      scripts.flatMap((script) => this.writesIn(script, root).map((write) => ({ ...write, script }))),
+    );
     this.writes.set(key, writes);
+    return writes;
+  }
+
+  private writesIn(script: Script, root: Place): PlacedWrite[] {
+    const writes: PlacedWrite[] = [];
     const names = new RegExp(`\\b(?:${root.name}|self)\\b`, "g");
     const topLevel = topLevelNodes(script.tree);
     const owner = root.binding === null ? undefined : topLevel.find((node) => node.to > root.binding!);
@@ -434,10 +473,13 @@ class MemberReader {
     const define = this.enclosingDefine(name);
     const target = define && this.definePlace(script, define);
     if (!target || !sameRoot(target, root)) return null;
+    const read = (from: number, to: number) => script.text.slice(from, to);
+    const mode = amendModeOf(define, read);
+    if (mode && amendRejection(define, read)) return null;
     return {
       keys: target.keys,
       value: () => this.defineShape(script, defineMemberContent(define)),
-      define: { parent: this.parentPlace(define, target) },
+      define: { mode, parents: this.parentPlaces(define, target, mode !== undefined) },
     };
   }
 
@@ -471,27 +513,26 @@ class MemberReader {
     const key = JSON.stringify([this.scripts.indexOf(place.script), place.name, place.binding, place.keys, inherited]);
     if (this.read.has(key) || this.read.size >= MAX_PLACES) return;
     this.read.add(key);
-    const scripts = place.binding === null ? this.scripts : [place.script];
+    const depth = place.keys.length;
+    const parents: Place[] = [];
     let defined = false;
-    for (const script of scripts) {
-      for (const { keys: target, value, define } of this.writesTo(script, place)) {
-        defined ||= !!define;
-        const depth = place.keys.length;
-        if (startsWith(place.keys, target)) {
-          const keys = place.keys.slice(target.length);
-          const shape = value();
-          if (!shape) continue;
-          this.collectValue(script, shape, keys);
-          const replaced = shape.kind === "table" && shape.fields.some((field) => field.key === keys[0]);
-          if (define?.parent && !replaced) {
-            this.collect({ ...define.parent, keys: [...define.parent.keys, ...keys] }, true);
-          }
-        } else if (startsWith(target, place.keys) && !(inherited && define)) {
-          if (define) this.add(target[depth]!, "data", false, this.holdsAssets(place));
-          else this.collectAssigned(target[depth]!, target.length === depth + 1, value);
-        }
+    let ownsKey = false;
+    for (const { script, keys: target, value, define } of this.writesTo(place)) {
+      defined ||= !!define;
+      if (startsWith(place.keys, target)) {
+        const keys = place.keys.slice(target.length);
+        const shape = value();
+        if (!shape) continue;
+        this.collectValue(script, shape, keys);
+        if (!define || target.length === 0) continue;
+        ownsKey ||= shape.kind === "table" && shape.fields.some((field) => field.key === keys[0]);
+        for (const parent of define.parents) parents.push({ ...parent, keys: [...parent.keys, ...keys] });
+      } else if (startsWith(target, place.keys) && !(inherited && define)) {
+        if (define) this.add(target[depth]!, "data", false, this.holdsAssets(place));
+        else this.collectAssigned(target[depth]!, target.length === depth + 1, value);
       }
     }
+    if (!ownsKey) for (const parent of parents) this.collect(parent, true);
     if (defined) this.collectContext(place, inherited);
   }
 
@@ -522,7 +563,7 @@ class MemberReader {
     const defaults = entries?.["$default"];
     for (const root of inherited && keys.length === 0 ? [defaults] : [entries, defaults]) {
       let value = root;
-      for (const key of keys) value = value != null && typeof value === "object" ? value[key] : undefined;
+      for (const key of keys) value = value != null && typeof value === "object" && Object.hasOwn(value, key) ? value[key] : undefined;
       if (value == null || typeof value !== "object" || Array.isArray(value)) continue;
       for (const key of Object.keys(value)) if (!key.startsWith("$")) this.add(key, "data", false, this.holdsAssets(place));
     }

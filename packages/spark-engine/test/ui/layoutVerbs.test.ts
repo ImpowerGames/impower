@@ -27,13 +27,10 @@ const warnings = (log: ReturnType<typeof vi.spyOn>) =>
     .filter(([, severity]) => severity === "warning")
     .map(([message]) => String(message));
 
-const directiveFor = (verb: string) =>
-  verb === "navigate" ? `[[${verb} menu to hud]]` : `[[${verb} hud]]`;
-
 describe("every layout verb the grammar defines reaches the engine", () => {
   test.each(LAYOUT_VERBS)("`[[%s ...]]` becomes a layout instruction with that control", async (verb) => {
     const h = createHarness(
-      SOURCE.replace("  Hello.", `  ${directiveFor(verb)}\n  Hello.`),
+      SOURCE.replace("  Hello.", `  [[${verb} hud]]\n  Hello.`),
       0,
       { reactive: true, autoOpenAll: false },
     );

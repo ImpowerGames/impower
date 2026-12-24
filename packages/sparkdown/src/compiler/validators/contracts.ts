@@ -39,6 +39,7 @@ export interface ProjectInputs {
   context?: object;
   definitionLayers?: DefinitionLayersByName;
   definedEntries?: object;
+  builtinContext?: object;
   amendments?: readonly DefinitionAmendment[];
   contextTypeOrder?: readonly string[];
   implicitNames?: ReadonlyMap<string, ReadonlyMap<number, readonly string[]>>;
@@ -68,6 +69,7 @@ export interface AnnotationItem<Value> {
   to: number;
   value: Value;
   written: string;
+  rootIsLocal?: boolean;
 }
 
 export interface NodeView extends SyntaxNodeLike {
@@ -128,6 +130,7 @@ export interface StatementValidator<Item, Fact = never> {
   name: string;
   items: ItemSource;
   suppresses?: readonly string[];
+  offsetFromRoot?(value: unknown): number | undefined;
   check(item: Item, read: ProjectReadView, emit: (key: string, fact: Fact) => void): Outcome[];
 }
 

@@ -14,6 +14,7 @@ import {
   deprecatedArgsErrors,
   describe,
   describeKind,
+  firstLexeme,
   quotedValue,
   rawValue,
 } from "./luauLexUtils";
@@ -76,7 +77,7 @@ export class LuauParserState {
   recordDepth = -1;
   storyFunctions = 1;
   eofOnNextLine = false;
-  readonly statements: { statement: AstStat; first: number; end: number; errorsFrom: number }[] = [];
+  readonly statements: { statement: AstStat; from: number; first: number; end: number; errorsFrom: number }[] = [];
   readonly unitTokens: readonly Token[];
 
   constructor(
@@ -149,11 +150,11 @@ export class LuauParserState {
     return new Location(this.ctx.index.position(from), this.ctx.index.position(to));
   }
 
-  withTokens<T>(tokens: Token[], end: Location, read: () => T): T {
+  withTokens<T>(tokens: Token[], end: Location, endAt: number, read: () => T): T {
     const saved = { tokens: this.tokens, pos: this.pos, previous: this.previous, eof: this.eof };
     this.tokens = tokens;
     this.pos = 0;
-    this.eof = { kind: "eof", text: "", from: 0, to: 0, location: end, source: -1 };
+    this.eof = { kind: "eof", text: "", from: endAt, to: endAt, location: end, source: -1 };
     try {
       return read();
     } finally {
@@ -319,6 +320,22 @@ export class LuauParserState {
     if (this.is(text, this.lookahead())) {
       this.next();
       this.nextExpected();
+    }
+    return false;
+  }
+
+  expectLoopDo(loop: "for loop" | "while loop", keyword: Token): boolean {
+    const at = this.current();
+    if (this.expectAndConsume("do", loop)) return true;
+    const error = this.errors[this.errors.length - 1];
+    if (error?.location.equals(at.location)) {
+      delete error.sparkdown;
+      const to = at.kind === "sparkdown" ? at.from + firstLexeme(at).length : at.to;
+      error.missingDo = { loop: keyword.from, from: at.from, to };
+      if (at.kind === "sparkdown" || (at.kind === "break" && at.text)) {
+        error.location = new Location(this.ctx.index.position(at.from), this.ctx.index.position(to));
+        error.message = error.message.replace(/<eof>$/, () => `'${at.text}'`);
+      }
     }
     return false;
   }

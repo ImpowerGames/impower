@@ -36,10 +36,13 @@ export class LaterArrivals<E extends { id: string }> {
 
   into(sequence: readonly ImageInstruction[], instructions: WriteImageInstruction[]): WriteImageInstruction[] {
     return instructions.map((instruction, i) => {
-      const arrivals = this._shows.get(sequence[i]!);
-      return arrivals
-        ? { ...instruction, arrivals: [...arrivals].map(([element, id]) => ({ element: element.id, id })) }
-        : instruction;
+      const event = sequence[i]!;
+      const arrivals = this._shows.get(event);
+      return {
+        ...instruction,
+        ...(event.place ? { place: event.place } : {}),
+        ...(arrivals ? { arrivals: [...arrivals].map(([element, id]) => ({ element: element.id, id })) } : {}),
+      };
     });
   }
 

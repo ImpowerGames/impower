@@ -1,4 +1,4 @@
-import { stampOrigin } from "../diagnostics/compilerDiagnostics";
+import { rangesMeet, stampOrigin } from "../diagnostics/compilerDiagnostics";
 import {
   NO_RULE_DIAGNOSTICS,
   type FastTierDiagnostics,
@@ -58,6 +58,7 @@ export interface ValidationStageHost {
   readonly preludeUri: string;
   inherit(base: any, override: any): any;
   lintBuiltinNames(): ReadonlySet<string>;
+  builtinGlobalNames(): ReadonlySet<string>;
   displayScriptPath(scriptUri: string, mainUri: string): string;
   scriptFacts(uri: string): ScriptFacts | undefined;
   loweredStatements(uri: string): LoweredStatements | undefined;
@@ -89,11 +90,12 @@ function isSuppressedDeferred(
   entry: DeferredStoryDiagnostic,
 ): boolean {
   const rule = entry.suppressIfErrorInLines;
-  if (!rule) return false;
+  if (!rule && !entry.suppressIfErrorMeets) return false;
   const list = program.diagnostics?.[entry.uri];
   if (!list) return false;
   return list.some((d) => {
     if (d.severity !== DiagnosticSeverity.Error) return false;
+    if (!rule) return rangesMeet(d.range, entry.diagnostic.range);
     if (
       d.range.start.line >= rule.startLine &&
       d.range.start.line <= rule.endLine
@@ -190,6 +192,7 @@ export class ProgramValidationStage {
       passWork: this._runner.work,
       preludeUri: this._host.preludeUri,
       builtinNames: () => this._host.lintBuiltinNames(),
+      builtinGlobalNames: () => this._host.builtinGlobalNames(),
       scriptPath: (uri, mainUri) => this._host.displayScriptPath(uri, mainUri),
       profilerId: this._profilerId,
     };

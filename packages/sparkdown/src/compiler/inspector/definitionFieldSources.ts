@@ -1,3 +1,4 @@
+import { setStructField } from "../../program/StructDefinition";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { DiagnosticDocument } from "../types/documentTypes";
 import { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
@@ -7,7 +8,7 @@ import { findWithin } from "../syntax/declarations";
 import { formatFieldNumber } from "../diagnostics/messageFormatting";
 import { luauKeyText, luauNumberText, quoteLuauString } from "../syntax/ruleNames";
 import { readPropertyKey } from "./definitionDeclarationAt";
-import { defineBody, defineMemberContent } from "../syntax/defineSyntax";
+import { defineBody, defineMemberContent, endsItsLine } from "../syntax/defineSyntax";
 
 import type {
   DefinitionEditResult,
@@ -143,7 +144,7 @@ function listBlockValue(document: DiagnosticDocument, block: SyntaxNode, content
     } else if (!child.name.endsWith("Comment") && !BLOCK_TRIVIA.has(child.name)) {
       if (open) items[items.length - 1]!.to = child.to;
       else items.push({ from: child.from, to: child.to });
-      open = true;
+      open = !endsItsLine(child);
     }
   }
   const text = document.getText();
@@ -252,12 +253,12 @@ function collect(document: DiagnosticDocument, entries: Entry[], prefix: string,
       if (shadowed.startsWith(`${path}.`)) delete into[shadowed];
     }
     if (entry.value.kind === "table" || entry.value.kind === "list") {
-      into[path] = { kind: entry.value.kind, range };
+      setStructField(into, path, { kind: entry.value.kind, range });
       collect(document, entry.value.entries, path, into);
     } else if (entry.value.kind === "literal") {
-      into[path] = { kind: "literal", range, value: entry.value.value };
+      setStructField(into, path, { kind: "literal", range, value: entry.value.value });
     } else {
-      into[path] = { kind: "expression", range };
+      setStructField(into, path, { kind: "expression", range });
     }
   }
 }

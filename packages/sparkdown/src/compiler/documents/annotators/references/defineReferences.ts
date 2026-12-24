@@ -26,19 +26,6 @@ import type { Reference } from "../ReferenceAnnotator";
 type ReadText = (from: number, to: number) => string;
 type RefRange = Range<SparkdownAnnotation<Reference>>;
 
-export const DEFINE_ASSET_TYPES = ["image", "layeredimage", "filteredimage"];
-
-export const BARE_ASSET_TYPES = [
-  ...DEFINE_ASSET_TYPES,
-  "audio",
-  "layeredaudio",
-  "synth",
-  "video",
-  "font",
-];
-
-export const DEFINE_MEMBER_KINDS = ["color", "framing", "ease", "animation"];
-
 export const STRUCTURAL_TYPE_BY_NODE: Partial<Record<SparkdownNodeName, string>> = {
   LuauLayout: "layout",
   LuauScreen: "screen",

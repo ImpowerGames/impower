@@ -1,9 +1,13 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import GRAMMAR from "../../../../language/sparkdown.language-grammar.json";
+import { DECLARATION_PLACEMENT_CODE, DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { amendKeywordNode } from "../../syntax/amendSyntax";
+import { skippedHeaderToken } from "../../syntax/braceBlocks";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { defineHeader, defineParentNode, defineWrittenKindNode, isConfigDefineKind, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
-import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
+import { defineHeader, defineParentNode, defineWrittenKindNode, isConfigDefineKind, OWN_KEYWORD_KINDS, ownKeywordNode } from "../../syntax/defineSyntax";
+import { headerParentNode } from "../../syntax/parentClause";
+import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
+import { BUILTIN_ENTRY } from "../inputTables";
 import { KIND_REACHED, TYPES_OF_NAME } from "../tables/defineKinds";
 
 export const DEFINE_KIND_CODE = "define-kind";
@@ -16,10 +20,40 @@ const hasParentOfKind = (read: ProjectReadView, kind: string, parent: string, ow
     .get(TYPES_OF_NAME, parent)
     .some((type) => (type === kind ? own : read.get(KIND_REACHED, [type, kind]) === true));
 
+const BUILTIN_ELEMENT = new RegExp(`^(?:${GRAMMAR.repository.BuiltinComponentName.match})$`, "u");
+
+const isBuiltinParent = (read: ProjectReadView, keyword: string, parent: string): boolean =>
+  parent === keyword ||
+  (keyword === "component" && BUILTIN_ELEMENT.test(parent)) ||
+  read.get(BUILTIN_ENTRY, [keyword, parent]);
+
+function keywordParentProblems(node: NodeView, keyword: string, read: ProjectReadView): Outcome[] {
+  const parentNode = headerParentNode(node);
+  const parent = parentNode?.text().trim();
+  if (!parentNode || !parent || skippedHeaderToken(node) || isBuiltinParent(read, keyword, parent)) return [];
+  const self = parent === getDescendent("LuauDefineName", node)?.text().trim();
+  if (!self && read.has(keyword, parent)) return [];
+  return [
+    {
+      kind: "diagnostic",
+      from: parentNode.from,
+      to: parentNode.to,
+      code: DEFINE_PARENT_CODE,
+      severity: DiagnosticSeverity.Error,
+      message: self
+        ? `\`${keyword} ${parent}\` is never its own parent. Name another ${keyword} after \`as\`, or remove \`as ${parent}\`.`
+        : `No ${keyword} is named \`${parent}\`. The \`as\` parent of \`${keyword} NAME as PARENT { … }\` is declared as \`${keyword} PARENT { … }\`.`,
+      suppressedBy: [DECLARATION_PLACEMENT_CODE],
+    },
+  ];
+}
+
 export const DEFINE_KINDS: StatementValidator<NodeView> = {
   name: "define-kinds",
-  items: { nodes: ["LuauDefine"] },
+  items: { nodes: ["LuauDefine", "LuauLayout", "LuauComponent"] },
   check(node, read) {
+    const keyword = ownKeywordNode(node) as NodeView | undefined;
+    if (keyword) return keywordParentProblems(node, keyword.text().trim(), read);
     const kindNode = defineWrittenKindNode(node);
     const kind = kindNode?.text().trim();
     if (!kindNode || !kind || OWN_KEYWORD_KINDS.has(kind) || amendKeywordNode(node)) return [];

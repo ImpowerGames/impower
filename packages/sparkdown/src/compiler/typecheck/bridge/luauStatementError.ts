@@ -51,7 +51,7 @@ function collectCandidateErrors(
       errors.push(found);
       continue;
     }
-    const last = lastStatementBefore(result.root.body, scan.nodeEnd, scan.documentText, scan.cache);
+    const last = result.statements.findLast((statement) => statement.from < scan.nodeEnd)?.statement;
     if (!last || locate({ message: "", location: last.location }, scan.documentText, scan.cache).to <= scan.next.from) {
       continue;
     }
@@ -69,10 +69,27 @@ function ownedPastNodeEnd(
   errorIndex: number,
   scan: CandidateScanContext,
 ): boolean {
-  const owner = statements.findLast((statement) => statement.errorsFrom <= errorIndex)?.statement;
-  if (!owner) return false;
-  const start = locate({ message: "", location: owner.location }, scan.documentText, scan.cache).from;
-  return start > scan.from && start >= scan.nodeEnd;
+  const owner = statements.findLast((statement) => statement.errorsFrom <= errorIndex);
+  return owner !== undefined && owner.from > scan.from && owner.from >= scan.nodeEnd;
+}
+
+export function luauStatementErrorsWithin(
+  node: SyntaxNode,
+  limit: number,
+  read: (from: number, to: number) => string,
+  document?: () => string,
+  cache = new LuauDocumentCache(),
+): { errors: LuauStatementError[]; to: number; holdsStatement: boolean } {
+  const documentText = resolveDocumentText(node, read, document);
+  const own = readLuauStatementCandidate(node, documentText, node.from, limit, {}, cache);
+  const after = nextLuauToken(limit, documentText, documentText.length, cache);
+  const errors = own.errors.map((error) => {
+    const found = locate(error, documentText, cache);
+    if (!after || !GOT_EOF.test(found.message)) return found;
+    const message = found.message.replace(GOT_EOF, () => `got '${after.text}'`);
+    return { message, from: after.from, to: after.from + after.text.length };
+  });
+  return { errors, to: limit, holdsStatement: own.root.body.length > 0 };
 }
 
 export function luauStatementErrors(
@@ -129,20 +146,10 @@ function defineBodyCloseFrom(node: SyntaxNode): number {
   return Infinity;
 }
 
-const BLOCK_KEYWORD_PAST_END = /^Expected <eof>, got '(?:end|else|elseif|until)'$/;
+// value-level: a reading error's message, naming the token it found
+const GOT_EOF = /got <eof>$/;
 
-function lastStatementBefore<T extends { location: Location }>(
-  statements: T[],
-  end: number,
-  documentText: string,
-  cache?: LuauDocumentCache,
-): T | null {
-  let last: T | null = null;
-  for (const statement of statements) {
-    if (locate({ message: "", location: statement.location }, documentText, cache).from < end) last = statement;
-  }
-  return last;
-}
+const BLOCK_KEYWORD_PAST_END = /^Expected <eof>, got '(?:end|else|elseif|until)'$/;
 
 function locate(
   error: {

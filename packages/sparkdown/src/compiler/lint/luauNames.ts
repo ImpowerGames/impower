@@ -1,5 +1,5 @@
 import {
-  AstExpr, AstExprError, AstExprFunction, AstExprGlobal, AstExprIndexName, AstExprLocal,
+  AstExpr, AstExprCall, AstExprError, AstExprFunction, AstExprGlobal, AstExprGroup, AstExprIndexExpr, AstExprIndexName, AstExprLocal, AstExprSparkdownCallShorthand,
   AstStatBlock, getFunctionNameAsString,
   AstStatAssign, AstStatCompoundAssign, AstStatFor, AstStatForIn,
   AstStatFunction, AstStatIf, AstStatLocal, AstStatLocalFunction, AstStatRepeat, AstStatSparkdownStore, AstStatWhile,
@@ -10,6 +10,7 @@ import { ERROR_NAME } from "../typecheck/bridge/readLuauAst";
 import type { Location } from "../typecheck/luau/Location";
 
 export interface NameRange { from: number; to: number }
+export type NameHolder = AstExprCall | AstExprSparkdownCallShorthand | AstExprIndexName | AstExprIndexExpr;
 export interface LuauNameReference extends NameRange {
   name: string;
   node: AstExprGlobal | AstExprLocal;
@@ -19,6 +20,7 @@ export interface LuauNameReference extends NameRange {
   enclosingFunctions: readonly AstExprFunction[];
   dominated?: boolean;
   inType?: boolean;
+  holder?: NameHolder;
 }
 export interface LuauNameDeclaration extends NameRange {
   name: string;
@@ -58,6 +60,7 @@ export interface LuauNameFacts {
   functions: LuauFunctionDefinition[];
   uncertainNames: LuauUncertainName[];
   functionStarts: Map<AstExprFunction, number>;
+  namesCallMetamethod: boolean;
 }
 export interface LuauUncertainName extends NameRange {
   name: string;
@@ -80,6 +83,7 @@ interface RootWalkState {
   readonly seen: Set<AstNode>;
   readonly locals: Set<AstLocal>;
   readonly published: Set<AstLocal>;
+  readonly holders: Map<AstNode, NameHolder>;
   readonly root: AstNode;
   readonly offsets: { range(location: Location): NameRange };
   readonly syntheticFunction: AstStatLocalFunction | undefined;
@@ -162,6 +166,8 @@ function recordReference(state: RootWalkState, node: AstExprGlobal | AstExprLoca
   };
   if (!local && access !== "write" && state.written?.has(name)) found.dominated = true;
   if (state.inType) found.inType = true;
+  const holder = state.holders.get(node);
+  if (holder) found.holder = holder;
   state.facts.references.push(found);
 }
 
@@ -251,6 +257,21 @@ function visitAssignOrStore(state: RootWalkState, visitor: { visit(node: AstNode
       if (name) state.written.add(name);
     }
   }
+}
+
+function isNameHolder(node: AstNode): node is NameHolder {
+  return (
+    node instanceof AstExprCall ||
+    node instanceof AstExprSparkdownCallShorthand ||
+    node instanceof AstExprIndexName ||
+    node instanceof AstExprIndexExpr
+  );
+}
+
+function recordHolder(state: RootWalkState, holder: NameHolder): void {
+  let held = holder instanceof AstExprCall ? holder.func : holder.expr;
+  while (held instanceof AstExprGroup) held = held.expr;
+  state.holders.set(held, holder);
 }
 
 function visitStatementOrExpr(state: RootWalkState, visitor: { visit(node: AstNode): boolean }, node: AstNode): boolean {
@@ -343,6 +364,7 @@ function walkNameRoot(state: RootWalkState): void {
         visitFunctionExpr(state, visitor, node);
         return false;
       }
+      if (isNameHolder(node)) recordHolder(state, node);
       return visitStatementOrExpr(state, visitor, node);
     },
   };
@@ -350,10 +372,11 @@ function walkNameRoot(state: RootWalkState): void {
 }
 
 export function collectNameFacts(roots: NameRoot[], text: string): LuauNameFacts {
-  const facts: LuauNameFacts = { declarations: [], references: [], globals: [], functions: [], uncertainNames: [], functionStarts: new Map() };
+  const facts: LuauNameFacts = { declarations: [], references: [], globals: [], functions: [], uncertainNames: [], functionStarts: new Map(), namesCallMetamethod: /\b__call\b/.test(text) };
   const seen = new Set<AstNode>();
   const locals = new Set<AstLocal>();
   const published = new Set<AstLocal>();
+  const holders = new Map<AstNode, NameHolder>();
   for (const { root, offsets, syntheticFunction, functionBody } of roots) {
     const unitBlocks = new Set<AstNode>([root]);
     if (syntheticFunction) unitBlocks.add(syntheticFunction.func.body);
@@ -363,6 +386,7 @@ export function collectNameFacts(roots: NameRoot[], text: string): LuauNameFacts
       seen,
       locals,
       published,
+      holders,
       root,
       offsets,
       syntheticFunction,

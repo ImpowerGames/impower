@@ -471,7 +471,7 @@ end
 scene b
   local d: number = -> a
   local e: number = @/a+/
-  local f: string = plural(gold)|one="is"|other="are"
+  local f: string = plural(gold)|one=>"is"|other=>"are"
 end
 `),
     );

@@ -1,3 +1,4 @@
+import { ownEntry } from "@impower/spark-engine/src/game/core/utils/ownEntry";
 import type { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageConnection";
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
 import type { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
@@ -930,7 +931,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
   let lastScenePoint: { scene: string; offset: number } | undefined;
 
   const sceneHeaderOf = (program: SparkProgram, scene: string) => {
-    const location = program.sceneLocations?.[scene];
+    const location = ownEntry(program.sceneLocations, scene);
     const file = location ? Object.keys(program.scripts)[location[0]] : undefined;
     return location && file ? { file, line: location[1] } : undefined;
   };

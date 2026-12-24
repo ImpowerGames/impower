@@ -152,6 +152,8 @@ sparkdown [0..228]
  │   │       │   │   │           └─ LuauDoBlock_end_c2 [66..69]
  │   │       │   │   │               └─ LuauEndKeyword [66..69]: "end"
  │   │       │   │   └─ LuauForLoop_end 69
+ │   │       │   │       ├─ LuauForLoop_end_c1 69
+ │   │       │   │       └─ LuauForLoop_end_c2 69
  │   │       │   ├─ Newline [69..70]: "\n"
  │   │       │   ├─ LuauRepeatLoop [70..93]
  │   │       │   │   ├─ LuauRepeatLoop_begin [70..79]

@@ -1,5 +1,12 @@
 import type { ImageInstruction } from "../../../core/types/Instruction";
 import type { PictureFraming } from "../classes/messages/WriteImageMessage";
+import type { ImageState } from "../types/ImageState";
+
+export const pictureShown = (events: readonly ImageState[] | undefined): boolean => {
+  const picture = events?.findLast((e) => e.assets?.length);
+  const layer = events?.findLast((e) => !e.assets?.length && e.control !== "animate");
+  return picture?.control === "show" && layer?.control !== "hide";
+};
 
 export const pictureHide = (
   sequence: readonly ImageInstruction[],
@@ -21,13 +28,27 @@ export interface PicturePart {
   startsWithLine: boolean;
 }
 
+const heldPlace = ({ control, with: entries }: ImageInstruction): ImageInstruction => ({
+  control,
+  ...(entries ? { with: entries } : {}),
+  place: "hold",
+});
+
 export const pictureParts = (sequence: ImageInstruction[], instant: boolean): PicturePart[] => {
   if (instant) {
     return [{ sequence, startsWithLine: false }];
   }
+  const last = sequence.findLastIndex((e) => e.startsWithLine);
+  const opening = sequence.slice(0, last + 1);
   const parts = [
-    { sequence: sequence.filter((e) => e.startsWithLine), startsWithLine: true },
-    { sequence: sequence.filter((e) => !e.startsWithLine), startsWithLine: false },
+    { sequence: opening.map((e) => (e.startsWithLine ? e : heldPlace(e))), startsWithLine: true },
+    {
+      sequence: [
+        ...opening.filter((e) => !e.startsWithLine).map((e): ImageInstruction => ({ ...e, place: "take" })),
+        ...sequence.slice(last + 1),
+      ],
+      startsWithLine: false,
+    },
   ].filter((part) => part.sequence.length > 0);
   return parts.length > 0 ? parts : [{ sequence, startsWithLine: false }];
 };

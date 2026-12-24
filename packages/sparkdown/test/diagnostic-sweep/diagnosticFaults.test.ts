@@ -99,10 +99,11 @@ describe.each([
     expect(written(reports)).toEqual(expected);
   });
 
-  test("an inference that stops before it completes warns on the expression it stopped at", () => {
-    const reports = new ScriptSweeper(seeded).reports(lines("scene start", "  & y = math.abs(z)", "  & z = math.abs(y)", "end"));
+  test("an inference that stops at its size limit warns where it stopped", () => {
+    const loops = Array.from({ length: 500 }, () => "  for k, v in pairs(t) do end");
+    const reports = new ScriptSweeper(seeded).reports(lines("scene start", "  local t = { 1 }", ...loops, "end"));
     expect(written(reports)).toContain(
-      "1:8-1:16 Type inference failed to complete, you may see some confusing types and type errors.",
+      "2:6-2:7 Type inference failed to complete, you may see some confusing types and type errors.",
     );
   });
 });

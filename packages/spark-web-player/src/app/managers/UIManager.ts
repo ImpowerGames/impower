@@ -107,7 +107,7 @@ import { readCssPictureName } from "../../../../sparkle-style-transformer/src/ut
 import { parseImageSlice } from "../../../../sparkle-style-transformer/src/utils/imageSlice";
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { answeredInBatch } from "../utils/answeredInBatch";
-import { playLayerStep } from "../utils/layerSteps";
+import { layerSteps, playLayerStep } from "../utils/layerSteps";
 import { leftoverPictures } from "../utils/leftoverPictures";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
@@ -4968,13 +4968,14 @@ export default class UIManager extends Manager {
       this._motion = { before: new WeakSet(this.playedAnimations()) };
       return;
     }
-    if (HALTS_DRAWING_AHEAD.has(msg.method)) {
+    const pauses = BatchElementsMessage.type.isNotification(msg) && isPlainBatch(msg.params) && !this._drawAhead.previewing;
+    if (HALTS_DRAWING_AHEAD.has(msg.method) && !pauses) {
       this._drawAhead.halt();
-    } else if (INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
+    } else if (pauses || INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
       this._drawAhead.interrupt();
     }
     if (DrawAheadMessage.type.isNotification(msg)) {
-      this._drawAhead.receive(msg.params.pictures);
+      this._drawAhead.receive(msg.params.pictures, msg.params.previewing);
       return;
     }
     this.endPreviewCutscene(msg);
@@ -6093,6 +6094,7 @@ export default class UIManager extends Manager {
     for (const targetEl of targetEls) {
       const contentTargets = this.pictureTargets(targetEl);
       const [{ els: imageEls }, { els: maskEls }] = contentTargets;
+      const nextStep = layerSteps(targetEl, instructions, [...imageEls, ...maskEls], targetPlayers, () => new AnimationPlayer(this._theme, this._hold));
       if (instructions.length === 0) {
         for (const contentEl of [...imageEls, ...maskEls]) {
           if (decision == null && !reportsExit && this.holdClear(contentEl)) {
@@ -6109,8 +6111,8 @@ export default class UIManager extends Manager {
         continue;
       }
       for (const instruction of instructions) {
-        const after = new AnimationPlayer(this._theme, this._hold);
-        targetPlayers.push(after);
+        const written = nextStep(instruction);
+        const { player: after, pictures: pictureEls } = written;
         const together =
           instruction.control === "animate" ? new AnimationPlayer(this._theme, this._hold, after) : undefined;
         if (together) {
@@ -6130,16 +6132,13 @@ export default class UIManager extends Manager {
           for (const el of els) {
             this.addAnimationEffects(effects, el, [animation]);
           }
-          const created = playLayerStep(targetEl, animation, effects, { ...step, player, arrivals: instruction.arrivals });
+          const created = playLayerStep(targetEl, animation, effects, { ...step, player, arrivals: instruction.arrivals, written });
           if (player === after) {
             targetAnimations.push(...created);
           }
         }
         const content = instruction.content;
         if (!content) {
-          const pictureEls = [...imageEls, ...maskEls].flatMap((contentEl) =>
-            Array.from(contentEl.children) as HTMLElement[],
-          );
           const travel = instruction.travel;
           if (travel) {
             const timing = { ...travel.timing, fill: "backwards" as const };

@@ -48,9 +48,11 @@ import { STORY_VM_BACKEND, type ProgramVmBackend } from "./ProgramVmBackend";
 import { exportsLabel, sameDeclarationCode } from "./declarationCode";
 import type { DeclarationDiagnostic, Define, Diagnostic, Host, Vm } from "../vm";
 import { processHost } from "./processHost";
-import { lastLineOf, locateDeclarationDiagnostic, raisedInRunFile, type DeclarationSite, type SourceLine } from "./declarationSites";
+import { declarationSiteOf, failureRangeOf, lastLineOf, raisedInRunFile, type DeclarationSite, type SourceLine } from "./declarationSites";
 import { StepLimitExceeded } from "./StepLimitExceeded";
+import { carryOverruns } from "./declarationOverruns";
 import { declaresGlobal } from "./declaresGlobal";
+import type { SourceLocation } from "../compiler/types/programAddress";
 import {
   ChunkTable,
   emptyDefinitions,
@@ -84,7 +86,6 @@ import {
   BLOCK_FUNCTION,
   B_HEAD_LINES,
   B_SEQUENCE,
-  addressOf,
   blockCount,
   blockField,
   blockFlags,
@@ -98,7 +99,6 @@ import {
   H_REFERENCE_ROWS,
   REFERENCE_ROW_WORDS,
   type ProgramChunk,
-  offsetOfAddress,
 } from "./ProgramChunk";
 
 export interface StatementSource {
@@ -239,11 +239,13 @@ class DeclarationHost implements Host {
 
 const isError = (diagnostic: Diagnostic): boolean => diagnostic.severity === "error";
 
-const isWarning = (diagnostic: Diagnostic): boolean => diagnostic.severity === "warning";
-
-export interface DeclarationWarning {
+export interface DeclarationReport {
+  readonly severity: Diagnostic["severity"];
   readonly message: string;
+  readonly startingValue: boolean;
   readonly site: DeclarationSite | undefined;
+  readonly range: SourceLocation | undefined;
+  readonly raisedAt: SourceLine | undefined;
 }
 
 export interface ProgramCoverage {
@@ -266,20 +268,6 @@ export interface BuildRecord {
   placed: ReadonlySet<ProgramChunk>;
   sequences: ReadonlySet<number>;
   declarationsChanged: boolean;
-}
-
-interface FailedDeclarations {
-  readonly inputs: readonly string[];
-  readonly diagnostics: readonly {
-    readonly diagnostic: DeclarationDiagnostic;
-    readonly entry: number;
-    readonly raised?: { readonly chunk: number; readonly offset: number };
-  }[];
-}
-
-interface DeclarationInputs {
-  readonly texts: readonly string[];
-  readonly chunks: readonly ProgramChunk[];
 }
 
 interface FunctionPart {
@@ -390,7 +378,7 @@ export class ChunkStore {
 
   handedOnLastBuild: BodyHandOff[] = [];
 
-  declarationWarningsLastBuild: readonly DeclarationWarning[] = [];
+  declarationReportsLastBuild: readonly DeclarationReport[] = [];
 
   initializerRuns = 0;
 
@@ -452,7 +440,7 @@ export class ChunkStore {
     const passes = emptyPasses();
     this.passesLastBuild = passes;
     this.handedOnLastBuild = [];
-    this.declarationWarningsLastBuild = [];
+    this.declarationReportsLastBuild = [];
     this.lastBuild = undefined;
     const coverage: ProgramCoverage = {
       statements: 0,
@@ -952,49 +940,16 @@ export class ChunkStore {
           build.placedFor?.get(statement) ?? build.chunkOf.get(statement),
       );
     }
-    let warnings = this._declarationWarnings;
-    let failure: DeclarationDiagnostic | undefined;
-    if (declarationsChanged || this._declarationsFailed) {
-      const diagnostics = this.declarationDiagnostics(root, commit);
-      const declarationChunksById = new Map(
-        declarationChunks.map((chunk) => [chunkId(chunk), chunk] as const),
-      );
-      const fromStartingValue = (diagnostic: DeclarationDiagnostic) => {
-        const chunk = declarationChunksById.get(chunkOfAddress(diagnostic.declaration));
-        return isWarning(diagnostic) && chunk !== undefined && declaresGlobal(chunk);
-      };
-      warnings = diagnostics.filter(fromStartingValue);
-      failure =
-        diagnostics.find(isError) ??
-        diagnostics.find((diagnostic) => !fromStartingValue(diagnostic));
-      if (commit) {
-        this._declarationsFailed = failure !== undefined;
-      }
+    if (!declarationsChanged) {
+      carryOverruns(previous, root);
     }
-    if (warnings.length > 0 || failure) {
-      const sources = new Map<number, DeclarationSource>();
-      for (const list of byScript.values()) {
-        for (const { source, chunk } of list) {
-          sources.set(chunkId(chunk), source);
-        }
-      }
-      const locate = (diagnostic: DeclarationDiagnostic) =>
-        locateDeclarationDiagnostic(diagnostic, sources, root);
-      this.declarationWarningsLastBuild = warnings.map((warning) => ({
-        message: warning.message,
-        site: locate(warning),
-      }));
-      if (failure) {
-        const error = new Error(failure.message);
-        const site = locate(failure);
-        throw site
-          ? new StatementFailure(site.uri, site.line, error, site.endLine, raisedInRunFile(failure, root))
-          : error;
-      }
-    }
+    const diagnostics = declarationsChanged
+      ? this.declarationDiagnostics(root, commit)
+      : this._declarationDiagnostics;
+    this.declarationReportsLastBuild = this.declarationReports(diagnostics, byScript, root);
     if (commit) {
       this.commit(root, build, dropped, facts, everyStatement);
-      this._declarationWarnings = warnings;
+      this._declarationDiagnostics = diagnostics;
     }
     this.lastBuild = {
       previous,
@@ -1013,7 +968,7 @@ export class ChunkStore {
 
   runtimeDefines(root: ProgramRoot): readonly Define[] {
     const held = this._declared;
-    const reusable = held && (held.root === root || (root === this.current && !this._declarationsFailed));
+    const reusable = held && (held.root === root || root === this.current);
     if (!reusable) return this._backend.create(root, new DeclarationHost().starting()).vm.defines();
     held.defines ??= held.vm.defines();
     return held.defines;
@@ -1023,76 +978,32 @@ export class ChunkStore {
     root: ProgramRoot,
     commit: boolean,
   ): readonly DeclarationDiagnostic[] {
-    const failed = this._failedDeclarations;
-    const inputs = failed && this.declarationInputs(root);
-    if (failed && inputs && sameTexts(failed.inputs, inputs.texts)) {
-      return failed.diagnostics.map(({ diagnostic, entry, raised }) => ({
-        ...diagnostic,
-        declaration: addressOf(chunkId(root.initialization[entry]!), 0),
-        address: raised ? addressOf(chunkId(inputs.chunks[raised.chunk]!), raised.offset) : null,
-      }));
-    }
     this.initializerRuns += 1;
-    const diagnostics = this.declare(root, commit);
-    if (commit) {
-      this._failedDeclarations = undefined;
-    }
-    if (commit && diagnostics.some(isError)) {
-      const entries = new Map(root.initialization.map((chunk, entry) => [chunkId(chunk), entry] as const));
-      const { texts, chunks } = inputs ?? this.declarationInputs(root);
-      const raisedIn = ({ address }: DeclarationDiagnostic) => {
-        if (address === null) {
-          return undefined;
-        }
-        const chunk = chunks.findIndex((held) => chunkId(held) === chunkOfAddress(address));
-        return chunk < 0 ? undefined : { chunk, offset: offsetOfAddress(address) };
-      };
-      this._failedDeclarations = {
-        inputs: texts,
-        diagnostics: diagnostics.map((diagnostic) => ({
-          diagnostic,
-          entry: entries.get(chunkOfAddress(diagnostic.declaration))!,
-          raised: raisedIn(diagnostic),
-        })),
-      };
-    }
-    return diagnostics;
+    return this.declare(root, commit);
   }
 
-  protected declarationInputs(root: ProgramRoot): DeclarationInputs {
-    const held: ProgramChunk[] = [];
-    const texts: string[] = [root.tables?.luauEntry ? "luau" : "sparkdown"];
-    const add = (chunks: readonly ProgramChunk[]) => {
-      texts.push(String(chunks.length));
-      for (const chunk of chunks) {
-        held.push(chunk);
-        texts.push(this.chunkIdentity(chunk) ?? String(chunkId(chunk)), this.namedFactsOf(chunk));
-        for (let k = 0; k < blockCount(chunk); k += 1) {
-          add(root.body(chunk, k)?.arrays.chunks ?? []);
-        }
-      }
-    };
-    add(root.initialization);
-    for (const row of root.flowSequences()) {
-      if (row.kind === SymbolKind.Function) {
-        texts.push(this.table.symbols[row.flow]!);
-        add(row.arrays.chunks);
-      }
+  protected declarationReports(
+    diagnostics: readonly DeclarationDiagnostic[],
+    byScript: ReadonlyMap<string, readonly { source: DeclarationSource; chunk: ProgramChunk }[]>,
+    root: ProgramRoot,
+  ): readonly DeclarationReport[] {
+    if (diagnostics.length === 0) {
+      return [];
     }
-    return { texts, chunks: held };
-  }
-
-  protected namedFactsOf(chunk: ProgramChunk): string {
-    const facts: string[] = [];
-    const start = referenceTableStart(chunk);
-    for (let r = 0; r < chunk[H_REFERENCE_ROWS]!; r += 1) {
-      const at = start + r * REFERENCE_ROW_WORDS;
-      const symbol = chunk[at]!;
-      if (!isAnonymousSymbol(this.table, symbol)) {
-        facts.push(`${this.table.symbols[symbol]}:${chunk[at + 1]}`);
-      }
-    }
-    return facts.join(",");
+    const declared = new Map(
+      [...byScript.values()].flat().map((entry) => [chunkId(entry.chunk), entry] as const),
+    );
+    return diagnostics.map((diagnostic) => {
+      const entry = declared.get(chunkOfAddress(diagnostic.declaration));
+      return {
+        severity: diagnostic.severity,
+        message: diagnostic.message,
+        startingValue: entry !== undefined && declaresGlobal(entry.chunk),
+        site: declarationSiteOf(entry?.source, diagnostic.global),
+        range: isError(diagnostic) ? failureRangeOf(diagnostic, root) : undefined,
+        raisedAt: raisedInRunFile(diagnostic, root),
+      };
+    });
   }
 
   protected declare(
@@ -1262,15 +1173,11 @@ export class ChunkStore {
     return { arrays: defs, clash };
   }
 
-  protected _declarationsFailed = false;
-
-  protected _failedDeclarations: FailedDeclarations | undefined;
-
   protected readonly _declarationHost = new DeclarationHost();
 
   protected _declared: { readonly vm: Vm; readonly root: ProgramRoot; defines?: readonly Define[] } | undefined;
 
-  protected _declarationWarnings: readonly DeclarationDiagnostic[] = [];
+  protected _declarationDiagnostics: readonly DeclarationDiagnostic[] = [];
 
   protected _symbolRemaps: Int32Array[] = [];
 
@@ -3373,9 +3280,6 @@ export class ChunkStore {
     return this._info.get(chunk)?.defines;
   }
 }
-
-const sameTexts = (a: readonly string[], b: readonly string[]): boolean =>
-  a.length === b.length && a.every((text, i) => text === b[i]);
 
 const sameNumbers = (a: readonly number[], b: readonly number[]): boolean =>
   a.length === b.length && a.every((n, i) => n === b[i]);
