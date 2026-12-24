@@ -7,6 +7,7 @@ import {
   ObjectExpressionEntry,
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
+import { defineKeywordAround } from "../../syntax/amendSyntax";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { propertyNameNode } from "../../syntax/declarations";
 import {
@@ -23,6 +24,7 @@ import {
   defineStatementLast,
   defineStatementThrough,
   dottedKeyNodes,
+  endsBodyWithoutValue,
   isDefineMember,
   nestedBlocks,
   parenKeyText,
@@ -210,12 +212,21 @@ function ignoredStatementMessage(start: SyntaxNode, ctx: LowerContext): string {
     : `Nothing is set here, because a property's name cannot hold a \`.\`. Write \`${written(keys)}\`.`;
 }
 
-export function reportUnreadLine(child: SyntaxNode, contentTo: number, ctx: LowerContext): SyntaxNode {
+export function reportUnreadLine(
+  child: SyntaxNode,
+  contentTo: number,
+  ctx: LowerContext,
+  structureErrors: InkDiagnostic[],
+): SyntaxNode {
   const line = lineTextSpan(child.from, contentTo, ctx);
   if (!line) return child;
   const read = (from: number, to: number) => ctx.read(from, to);
-  const { errors, to } = luauStatementErrors(child, child.from, read, child.to, ctx.documentText, ctx.luauCache);
-  if (errors.length === 0) return skipSiblingThrough(child, to);
+  const { errors, to, holdsStatement } = luauStatementErrors(child, child.from, read, child.to, ctx.documentText, ctx.luauCache);
+  if (errors.length === 0 || endsBodyWithoutValue(child)) {
+    const last = skipSiblingThrough(child, to);
+    if (holdsStatement && structureErrors.length === 0) reportIgnoredStatement(child, last, ctx);
+    return last;
+  }
   ctx.diagnostics?.push({
     message: NOT_A_FIELD,
     severity: ErrorType.Error,
@@ -375,7 +386,7 @@ function lowerDefineExpression(
   ctx: LowerContext,
 ): Expression | null {
   if (!readsLineVarargs(node, (from, to) => ctx.read(from, to), ctx.builtinTypeNames)) {
-    reportStartupVarargs("define", [reading.expr], ctx);
+    reportStartupVarargs(defineKeywordAround(node, (from, to) => ctx.read(from, to)), [reading.expr], ctx);
   }
   return lowerExpression(reading.expr, reading.source, ctx);
 }
