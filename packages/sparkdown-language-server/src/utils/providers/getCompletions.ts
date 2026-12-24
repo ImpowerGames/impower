@@ -1796,6 +1796,15 @@ const addConfigValueCompletions = (
   }
 };
 
+const pictureKindOf = (context: SparkProgram["context"], name: string, offered: string, written: string | undefined): string | undefined => {
+  const isDefined = (kind: string) => Object.hasOwn(context?.[kind] ?? {}, name);
+  const look = isDefined("filteredimage") ? context?.["filteredimage"]?.[name] : undefined;
+  const isWrapper =
+    look?.image?.$name === name && look.image.$type === (isDefined("layeredimage") ? "layeredimage" : "image") && !look.attributes?.length;
+  const accepted = offered === "filteredimage" ? IMAGE_TYPES : ["layeredimage", "image"];
+  return accepted.find((kind) => kind !== written && isDefined(kind) && !(kind === "filteredimage" && isWrapper));
+};
+
 const addReferenceValueCompletions = (
   completions: Map<string, CompletionItem>,
   program: SparkProgram | undefined,
@@ -1811,14 +1820,20 @@ const addReferenceValueCompletions = (
   addConfigValueCompletions(options, program, config, type, name, path, "none", "", range, context, new Set(), spacing);
   for (const [label, item] of options) {
     if (item.kind !== CompletionItemKind.Constructor || !REFERENCE_NAME.test(label)) continue;
-    if (label === name && item.labelDetails?.description === type && !Object.hasOwn(program?.context?.["image"] ?? {}, label)) continue;
-    const isFile = IMAGE_TYPES.includes(item.labelDetails?.description ?? "") && Object.hasOwn(program?.context?.["image"] ?? {}, label);
-    completions.set(
-      label,
-      isFile
-        ? { ...item, labelDetails: { description: "image" }, data: { type: "image", name: label }, textEdit: { range, newText: `${spacing}image.${label}` } }
-        : item,
-    );
+    const offered = item.labelDetails?.description ?? "";
+    const written = label === name ? type : undefined;
+    if (!IMAGE_TYPES.includes(offered)) {
+      if (offered !== written) completions.set(label, item);
+      continue;
+    }
+    const kind = pictureKindOf(program?.context, label, offered, written);
+    if (!kind) continue;
+    completions.set(label, {
+      ...item,
+      labelDetails: { description: kind },
+      data: { type: kind, name: label },
+      textEdit: { range, newText: `${spacing}${kind}.${label}` },
+    });
   }
 };
 

@@ -6,7 +6,7 @@ import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modul
 import { describe, expect, test, vi } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { accept } from "./braceCompletionHarness";
-import { compileProject, complete } from "./completionHarness";
+import { type ProjectAsset, compileProject, complete } from "./completionHarness";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -67,6 +67,33 @@ describe("a bare word in a define value beside a picture with that name (I-4074)
     expect(labels).toContain("cool");
     expect(labels).not.toContain("warm");
     expect(accept(text, items.find((item) => item.label === "cool")!).text).toBe(text.replace("|", "filteredimage.cool"));
+  });
+
+  const AVA: ProjectAsset = { name: "ava", ext: "png", type: "image" };
+  const LAYERED = "define layeredimage.ava {\n  assets = { base = image.ava }\n}\n";
+  const LOOK = 'define filteredimage.ava {\n  image = image.ava\n  attributes = { "lids.on" }\n}\n';
+  const FLAT = "define filteredimage.ava {\n  image = image.ava\n}\n";
+  const WINK = "define filteredimage.wink {\n  image = |\n}\n";
+  const OWN = "define filteredimage.ava {\n  image = |\n}\n";
+  const FIELD = "define creature {\n  picture = image.ava\n}\ndefine creature.goblin {\n  picture = |\n}\n";
+
+  test.each([
+    ["a file alone", WINK, "image", [AVA]],
+    ["a file with layer files beside it", WINK, "layeredimage", [AVA, { ...AVA, name: "ava lids.on" }]],
+    ["a layered picture over a file", LAYERED + WINK, "layeredimage", [AVA]],
+    ["a look over a file", LOOK + WINK, "filteredimage", [AVA]],
+    ["a look over a layered picture", LAYERED + LOOK + WINK, "filteredimage", [AVA]],
+    ["a look of the file beside a layered picture", LAYERED + FLAT + WINK, "filteredimage", [AVA]],
+    ["the look being written, over a file", OWN, "image", [AVA]],
+    ["the look being written, over a layered picture", LAYERED + OWN, "layeredimage", [AVA]],
+    ["a layered picture, in a field that takes a picture", LAYERED + FIELD, "layeredimage", [AVA]],
+  ])("completion of a name that is %s inserts the kind it shows", (_what, source, kind, assets) => {
+    const program = compileProject(source.replace("|", ""), assets);
+    const item = complete(source.replace("|", "@0"), { program, config }).items.find(({ label }) => label === "ava");
+    expect(item).toMatchObject({ labelDetails: { description: kind }, data: { type: kind, name: "ava" } });
+    const accepted = accept(source, item!).text;
+    expect(accepted).toBe(source.replace("|", `${kind}.ava`));
+    expect(Object.values(compileProject(accepted + "scene start\n  Hello.\nend\n", assets).diagnostics ?? {}).flat().map(({ message }) => message)).toEqual([]);
   });
 
   test.each(["image = 1 + mi|", "image = f(mi|)", "attributes = { mi| }", 'image = "mi|"'])("completion in `%s` offers no picture", (field) => {
