@@ -298,14 +298,14 @@ scene forest
 end
 ```
 
-A name read or assigned in a scene or a branch outside a function takes the newest binding that has run, where Luau takes the one in scope where the name is written. The two differ only where a scene declares a name again below a branch, or a jump goes back above a second declaration:
+A name read or assigned in a scene or a branch takes the newest binding that has run, where Luau takes the one in scope where the name is written, and a closure written there captures that same newest binding. The two differ where a scene declares a name again below a branch, or a jump goes back above a second declaration:
 
 ```sparkdown
 scene start
   local a = 1
   branch middle
     {a}                              -- 2 today, 1 in Luau
-    {(function() return a end)()}    -- 1, as in Luau
+    {(function() return a end)()}    -- 2 today, 1 in Luau
   end
   local a = 2
   -> middle

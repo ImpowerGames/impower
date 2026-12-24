@@ -37,14 +37,13 @@ import {
   functionArguments,
   lowerFunctionBody,
   parameterNames,
-  rootCaptureSlots,
+  capturedGlobals,
   type RootRead,
 } from "../expression/lowerFunction";
 import { lowerStoreBase } from "../luau/propertyTargetAssignment";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { reportReassignedConst } from "../luau/publishesConst";
-import { rootDeclarationSlot, syntheticId } from "../luau/functionBindings";
-import { offsetAt } from "../luau/luauAst";
+import { syntheticId } from "../luau/functionBindings";
 import { statementNodeAt, type StatementSite } from "./lowerLuauStatement";
 
 const FUNCTION_NODES = nodeNameSet(["LuauFunctionDefinition"]);
@@ -75,7 +74,7 @@ export function lowerLuauFunctionDefinition(
 
   if (enclosingScope) {
     const isLocal = stat instanceof AstStatLocalFunction;
-    return lowerNestedNamedFunction(func, node, identifier, ctx, enclosingScope, isLocal ? stat : null);
+    return lowerNestedNamedFunction(func, node, identifier, ctx, enclosingScope, isLocal);
   }
 
   if (
@@ -83,7 +82,7 @@ export function lowerLuauFunctionDefinition(
     ctx.hoistedKnots &&
     (!stat.isConst || hasLuauExtension(ctx.filePath ?? ""))
   ) {
-    return lowerNestedNamedFunction(func, node, identifier, ctx, ctx.hoistedKnots, stat);
+    return lowerNestedNamedFunction(func, node, identifier, ctx, ctx.hoistedKnots, true);
   }
 
   if (stat instanceof AstStatLocalFunction && stat.name.name === ERROR_NAME) return {};
@@ -112,7 +111,7 @@ function lowerNestedNamedFunction(
   identifier: Identifier,
   ctx: LowerContext,
   enclosingScope: ParsedObject[],
-  local: AstStatLocalFunction | null,
+  isLocal: boolean,
 ): CompiledBlock {
   const synthName = `__anon_fn_${syntheticId(node.from, ctx)}`;
   const rootReads: RootRead[] = [];
@@ -127,7 +126,7 @@ function lowerNestedNamedFunction(
   }
   recordCaptureRead(ctx, upvals);
 
-  if (!local) recordRebind(selfName, ctx);
+  if (!isLocal) recordRebind(selfName, ctx);
 
   const fn = buildFunction(func, node, synthName, ctx, upvals);
   fn._authoredName = selfName || null;
@@ -137,14 +136,13 @@ function lowerNestedNamedFunction(
     synthName,
     upvals,
     func.args.length,
-    rootCaptureSlots(
+    capturedGlobals(
       rootReads.filter(({ name }) => !isSelfReferential || name !== selfName),
-      upvals,
       ctx,
     ),
   );
 
-  if (!local) {
+  if (!isLocal) {
     return wrapInWeave([
       new VariableAssignment({
         variableIdentifier: identifier,
@@ -154,14 +152,12 @@ function lowerNestedNamedFunction(
     ]);
   }
 
-  const rootSlot = rootDeclarationSlot(selfName, offsetAt(local.name.location.begin, ctx), ctx);
   if (isSelfReferential) {
     const declareNil = new VariableAssignment({
       variableIdentifier: new Identifier(selfName),
       assignedExpression: new NullExpression(),
       isTemporaryNewDeclaration: true,
     });
-    declareNil.rootSlot = rootSlot;
     const assignClosure = new VariableAssignment({
       variableIdentifier: new Identifier(selfName),
       assignedExpression: closureValue,
@@ -170,13 +166,13 @@ function lowerNestedNamedFunction(
     });
     return wrapInWeave([declareNil, assignClosure]);
   }
-  const declareClosure = new VariableAssignment({
-    variableIdentifier: identifier,
-    assignedExpression: closureValue,
-    isTemporaryNewDeclaration: true,
-  });
-  declareClosure.rootSlot = rootSlot;
-  return wrapInWeave([declareClosure]);
+  return wrapInWeave([
+    new VariableAssignment({
+      variableIdentifier: identifier,
+      assignedExpression: closureValue,
+      isTemporaryNewDeclaration: true,
+    }),
+  ]);
 }
 
 function lowerPropertyTargetFunctionDefinition(
@@ -215,7 +211,7 @@ function lowerPropertyTargetFunctionDefinition(
     synthName,
     upvals,
     userArity,
-    rootCaptureSlots(rootReads, upvals, ctx),
+    capturedGlobals(rootReads, ctx),
   );
   if (isCutShort(name, func)) {
     return name.expr instanceof AstExprGlobal

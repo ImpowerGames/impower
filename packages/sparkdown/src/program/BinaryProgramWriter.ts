@@ -115,7 +115,7 @@ export interface BlockInput {
 
 export interface FunctionInput {
   symbol: number;
-  params: readonly { name: string; vararg: boolean; rootSlot?: string | null }[];
+  params: readonly { name: string; vararg: boolean }[];
   hoisted: readonly ParsedObject[];
   range: DebugMetadata | null;
 }
@@ -647,14 +647,9 @@ export class BinaryProgramWriter implements ProgramEmitter {
         Op.SetVar,
         this.variable(param.name),
         0,
-        SET_DECLARE | (param.vararg ? SET_VARARGS : 0),
+        SET_DECLARE |
+          (param.vararg ? SET_VARARGS : 0),
       );
-    }
-    for (const param of params) {
-      if (param.rootSlot) {
-        this.emit(Op.VarPtr, this.variable(param.name));
-        this.emit(Op.SetVar, this.variable(param.rootSlot), 0, SET_DECLARE);
-      }
     }
   }
 

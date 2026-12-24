@@ -9,7 +9,7 @@ export interface ProgramEmitter {
   emitBranchBody(branch: object): void;
   emitFunctionInPlace(fn: object): void;
   bindParameters(
-    params: readonly { name: string; vararg: boolean; rootSlot?: string | null }[],
+    params: readonly { name: string; vararg: boolean }[],
   ): void;
   emitChoose(weave: object): void;
   emitPreambleChoose(weave: object): void;

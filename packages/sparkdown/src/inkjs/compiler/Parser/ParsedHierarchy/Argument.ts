@@ -20,8 +20,6 @@ export class Argument {
     public isUpvalue: boolean = false,
   ) {}
 
-  public rootSlot: string | null = null;
-
   public admitsNil = false;
 
   get typeName(): string {

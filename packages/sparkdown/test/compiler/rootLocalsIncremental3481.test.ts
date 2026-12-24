@@ -75,38 +75,6 @@ scene harbour
 end
 `;
 
-const CLOSURES = `scene pier(boat)
-  & local rope = 1
-  local first = function() return rope end
-  & local rope = 2
-  & local second = function(a) return rope + a end
-  local crew = {
-    one = function() return boat end,
-    two = function() return rope end,
-  }
-  The boat is {(function() return rope end)()} away.
-  choose
-    + Pull the rope.
-      & local rope = 3
-      & third = function()
-        local rope = rope
-        return function() return rope end
-      end
-      hero:
-        Got it.
-      & local rope = 4
-    + Let go.
-      & local function fourth() return rope end
-  end
-  & local rope = 5
-  & if rope > 1 then
-    & local slack = 6
-    & fifth = function() return slack end
-    & local slack = 7
-  & end
-end
-`;
-
 const unread = () => {
   throw new Error("the table was read from the syntax tree instead of carried over the edit");
 };
@@ -254,25 +222,7 @@ describe("the locals table after an edit (I-3481)", () => {
     expect(editor.difference(unread)).toBe("");
   }, 120_000);
 
-  it.each([
-    ["a table", "local first = {", "  & local second = function"],
-    ["a call", "local first = print(", "  & local second = function"],
-    ["a sum", "local first = (1 +", "  & local second = function"],
-  ])("is carried over a function written after the unclosed bracket of %s", (_, opened, next) => {
-    const editor = new Editor(CLOSURES);
-    const from = CLOSURES.indexOf(opened.slice(0, opened.indexOf("=")));
-    const undo = editor.replace(from, CLOSURES.indexOf(next), `${opened}\n`);
-    expect(editor.difference()).toBe("");
-    undo();
-    expect(editor.text).toBe(CLOSURES);
-    expect(editor.difference()).toBe("");
-  }, 120_000);
-
-  it.each(
-    [SCRIPT, CLOSURES].flatMap((script) =>
-      [1, 2, 3, 4, 5, 6].map((seed) => [script.split("\n", 1)[0]!, seed, script] as const),
-    ),
-  )("answers alike through random edits and undos of the script opening with %s, seed %i", (_, seed, script) => {
+  it.each([1, 2, 3, 4, 5, 6])("answers alike through random edits and undos, seed %i", (seed) => {
     let state = Math.imul(seed, 0x9e3779b1);
     const random = (below: number) => {
       state = (state + 0x6d2b79f5) | 0;
@@ -280,8 +230,8 @@ describe("the locals table after an edit (I-3481)", () => {
       mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
       return ((mixed ^ (mixed >>> 14)) >>> 0) % below;
     };
-    const lines = script.split("\n").map((line) => `${line}\n`);
-    const editor = new Editor(script);
+    const lines = SCRIPT.split("\n").map((line) => `${line}\n`);
+    const editor = new Editor(SCRIPT);
     const undos: (() => unknown)[] = [];
     for (let n = 0; n < 40; n++) {
       const starts = [0, ...[...editor.text.matchAll(/\n/g)].map(({ index }) => index + 1)];

@@ -41,7 +41,6 @@ import {
   admitsNil,
   bindingName,
   functionBindings,
-  rootSlotName,
   syntheticId,
   type FunctionBinding,
 } from "../luau/functionBindings";
@@ -610,7 +609,7 @@ export function buildClosureExpression(
   synthName: string,
   upvals: string[],
   userArity: number,
-  rootCaptures?: ReadonlyMap<string, RootCapture>,
+  globals?: ReadonlySet<string>,
 ): Expression {
   const fnDivert = new DivertTarget(
     new Divert([new Identifier(synthName)]),
@@ -618,7 +617,7 @@ export function buildClosureExpression(
   );
   return new ClosureExpression(
     fnDivert,
-    upvals.map((name) => new VariablePointerExpression(name, rootCaptures?.get(name))),
+    upvals.map((name) => new VariablePointerExpression(name, globals?.has(name))),
     userArity,
   );
 }
@@ -628,23 +627,12 @@ export interface RootRead {
   answer: string;
 }
 
-export type RootCapture = { slot: string } | "global";
-
-export function rootCaptureSlots(
+export function capturedGlobals(
   reads: readonly RootRead[],
-  upvals: readonly string[],
   ctx: LowerContext,
-): Map<string, RootCapture> | undefined {
-  if (ctx.functionScopeStack && ctx.functionScopeStack.length > 0) return undefined;
-  const captures = new Map<string, RootCapture>();
-  const captured = new Set(upvals);
-  for (const { name, answer } of reads) {
-    if (!captured.has(name)) continue;
-    const slot = rootSlotName(name, answer, ctx);
-    if (slot) captures.set(name, { slot });
-    else if (answer === LOCAL_OUT_OF_SCOPE) captures.set(name, "global");
-  }
-  return captures.size > 0 ? captures : undefined;
+): Set<string> | undefined {
+  if (ctx.functionScopeStack?.length) return undefined;
+  return new Set(reads.filter(({ answer }) => answer === LOCAL_OUT_OF_SCOPE).map(({ name }) => name));
 }
 
 export function lowerFunctionBody(
@@ -834,6 +822,6 @@ export function lowerFunctionExpression(
     synthName,
     upvals,
     userArity,
-    rootCaptureSlots(rootReads, upvals, ctx),
+    capturedGlobals(rootReads, ctx),
   );
 }

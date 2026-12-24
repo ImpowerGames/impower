@@ -22,11 +22,10 @@ import {
   type AstStat,
   type AstType,
 } from "../../typecheck/luau/Ast";
-import { ERROR_NAME, LOCAL_BY_NAME, readLuauParameters } from "../../typecheck/bridge/readLuauAst";
+import { ERROR_NAME, readLuauParameters } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { alternatorScopesOf } from "../display/alternators";
-import { answersDeclaration, bodyDeclarationAnswer } from "./bodyLocalReads";
 import { documentText, offsetAt } from "./luauAst";
 
 const UNNAMED_BINDING = "_";
@@ -80,32 +79,6 @@ export function lowerArguments(
     args.push(new Argument(new Identifier(VARARGS_LOCAL_NAME), false, false, true));
   }
   return args;
-}
-
-export function rootSlotName(name: string, answer: string, ctx: LowerContext): string | null {
-  if (!answersDeclaration(answer) || answer === LOCAL_BY_NAME) return null;
-  return `${name}$${answer}$${documentTag(ctx.filePath)}`;
-}
-
-export function rootDeclarationSlot(name: string, at: number, ctx: LowerContext): string | null {
-  if (ctx.functionScopeStack?.length) return null;
-  return rootSlotName(name, bodyDeclarationAnswer(name, at, ctx), ctx);
-}
-
-export function markRootParameters(
-  header: SyntaxNode,
-  args: readonly Argument[],
-  ctx: LowerContext,
-): void {
-  const params = getDescendent("LuauFunctionParameters", header);
-  const nodes = params ? getDescendents("LuauFunctionParameter", params) : [];
-  nodes.forEach((node, i) => {
-    const arg = args[i];
-    const name = arg?.identifier?.name;
-    if (arg && name && !arg.isVararg) {
-      arg.rootSlot = rootDeclarationSlot(name, node.from, ctx);
-    }
-  });
 }
 
 export interface FunctionBinding {
