@@ -42,7 +42,7 @@ describe("bare (text) directive VM transport & incremental fallback re-lowering 
     ]);
   });
 
-  test("compiles bare (text) as inline or element write based on fallback and view declarations, including incremental edits", () => {
+  test("compiles bare (text) as inline or element write based on fallback and layout declarations, including incremental edits", () => {
     const readDirectives = (root: ReturnType<typeof programSession>["root"]) => {
       const story = new ProgramStory(root);
       const parts: StoryPart[] = [];

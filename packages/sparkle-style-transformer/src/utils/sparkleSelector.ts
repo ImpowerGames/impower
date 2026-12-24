@@ -1,3 +1,4 @@
+import { underCondition } from "./leavingCondition";
 import { hyphenateName } from "./hyphenateName.js";
 
 export const COLOR_SCHEME_ATTRIBUTE = "data-color-scheme";
@@ -212,6 +213,7 @@ export const isAtRuleState = (name: string): boolean => {
 export interface SparkleSelectorOptions {
   breakpoints: Record<string, number>;
   colorScheme: "attribute" | "media";
+  root?: string;
   attributeName?: (name: string) => string;
   afterCombinator?: boolean;
 }
@@ -901,25 +903,32 @@ const groupDepthAt = (selector: string, offset: number): number => {
 
 const COLOR_SCHEME_ROOT = new RegExp(`^:where\\((\\[${COLOR_SCHEME_ATTRIBUTE}="(?:light|dark)"\\])\\) `);
 
-const liftShowing = (selector: string, roots: string[]): string =>
-  splitTopLevelCommas(selector)
-    .map((part, item) => {
-      const rest = part.trim();
-      const root = roots[item];
-      if (!root) {
-        return rest;
-      }
-      const scheme = COLOR_SCHEME_ROOT.exec(rest);
-      if (scheme) {
-        return `:where(${scheme[1]}${root}) ${rest.slice(scheme[0].length)}`;
-      }
-      const target = !rest ? "&" : hasNestingSelector(rest) ? rest : /^[:[]/.test(rest) ? `&${rest}` : `& ${rest}`;
-      return `:where(${root}) ${target}`;
-    })
-    .join(", ");
+const targetOf = (rest: string): string =>
+  !rest ? "&" : hasNestingSelector(rest) ? rest : /^[:[]/.test(rest) ? `&${rest}` : `& ${rest}`;
+
+export interface ConditionedItem {
+  target: string;
+  root: string;
+}
+
+const conditionedItem = (part: string, showing: string | undefined, inherited: string): ConditionedItem => {
+  const rest = part.trim();
+  if (!showing && !inherited) {
+    return { target: rest || "&", root: "" };
+  }
+  const scheme = COLOR_SCHEME_ROOT.exec(rest);
+  return {
+    target: targetOf(scheme ? rest.slice(scheme[0].length) : rest),
+    root: inherited + (scheme?.[1] ?? "") + (showing ?? ""),
+  };
+};
+
+const liftShowing = (items: readonly ConditionedItem[]): string =>
+  items.map(({ target, root }) => (root ? underCondition(target, root) : target)).join(", ");
 
 export interface WrittenSparkleSelector {
   css: string;
+  items: ConditionedItem[];
   atRules: string[];
   refusals: SelectorRefusal[];
   afterCombinator: boolean;
@@ -933,16 +942,20 @@ export const writeSparkleSelectorChecked = (
   const written = writer.write();
   const afterCombinator = Boolean(options.afterCombinator) || writer.leftFirstCompound;
   if (writer.refusals.length > 0) {
-    return { css: written, atRules: [], refusals: writer.refusals, afterCombinator };
+    return { css: written, items: [], atRules: [], refusals: writer.refusals, afterCombinator };
   }
   const lifted = options.colorScheme === "attribute" ? liftColorScheme(written) : written;
-  const css = writer.roots.length > 0 ? liftShowing(lifted, writer.roots) : lifted;
-  const items = splitTopLevelCommas(css);
+  const inherited = options.root ?? "";
+  const parts = splitTopLevelCommas(lifted);
+  const items = parts.map((part, item) => conditionedItem(part, writer.roots[item], inherited));
   return {
     css:
-      writer.atRules.length > 0 && items.length > 1
-        ? items.map((item) => item.trim() || "&").join(", ")
-        : css,
+      items.some(({ root }) => root)
+        ? liftShowing(items)
+        : writer.atRules.length > 0 && parts.length > 1
+          ? parts.map((part) => part.trim() || "&").join(", ")
+          : lifted,
+    items,
     atRules: writer.atRules,
     refusals: [],
     afterCombinator,

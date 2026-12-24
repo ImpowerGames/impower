@@ -337,8 +337,8 @@ describe("continuemark default styles and idle morph restart on presence show (#
           }),
         );
         await flushMicrotasks(5);
-        expect((h.ui as any)._hiding.has(indicator)).toBe(true);
-        expect((h.ui as any)._hidden.has(indicator)).toBe(false);
+        expect((h.ui as any)._presenceRequests.hiding.has(indicator)).toBe(true);
+        expect((h.ui as any)._presenceRequests.hidden.has(indicator)).toBe(false);
         await h.ui.onReceiveRequest(
           UpdateElementMessage.type.request({
             element: id,
@@ -348,8 +348,8 @@ describe("continuemark default styles and idle morph restart on presence show (#
         );
         await hidePromise;
         await flushMicrotasks(10);
-        expect((h.ui as any)._hidden.has(indicator)).toBe(false);
-        expect((h.ui as any)._hiding.has(indicator)).toBe(false);
+        expect((h.ui as any)._presenceRequests.hidden.has(indicator)).toBe(false);
+        expect((h.ui as any)._presenceRequests.hiding.has(indicator)).toBe(false);
       };
 
       await runInterruptedHide(null);

@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { compileSource } from "./compileSnapshot";
 
-function struct(type: "view" | "component", body: string): any {
-  const source = `${type === "view" ? "layout" : type} hud {\nrow {\n${body}\n}\n}\n\nscene start\nend\n`;
+function struct(type: "layout" | "component", body: string): any {
+  const source = `${type} hud {\nrow {\n${body}\n}\n}\n\nscene start\nend\n`;
   const uri = "file:///main.sd";
   const compiler = new SparkdownCompiler();
   compiler.configure({ files: [{
@@ -15,7 +15,7 @@ function struct(type: "view" | "component", body: string): any {
   return compileSource(source).find(e => e.block?.context?.[type]?.["hud"])!.block!.context![type]!["hud"];
 }
 
-describe.each(["view", "component"] as const)("%s static content keys", (type) => {
+describe.each(["layout", "component"] as const)("%s static content keys", (type) => {
   test.each([
     ["inline control", 'text "a" "b"'],
     ["continuation", 'text "a"\n  "b"'],

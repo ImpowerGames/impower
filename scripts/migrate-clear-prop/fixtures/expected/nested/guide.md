@@ -1,6 +1,6 @@
 # A guide page
 
-A view in a fence:
+A layout in a fence:
 
 ```sparkdown
 layout main {
@@ -15,7 +15,7 @@ layout main {
 A fence in another language stays as it is:
 
 ```js
-const view = "portrait { image }";
+const layout = "portrait { image }";
 ```
 
   ```sd

@@ -16,7 +16,7 @@ import {
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { isRemovedUiSetting } from "../script/configUiScaling";
 import { amendHeaderProblem } from "../syntax/amendHeaderForm";
-import { amendsWholeKind, isDefined, isTree } from "./amendTargets";
+import { amendsWholeKind, isDefined } from "./amendTargets";
 import {
   hasFixedFields,
   isRecursiveType,
@@ -67,7 +67,7 @@ export const DEFINITION_PROPERTIES: StatementValidator<NodeView> = {
     if (OWN_KEYWORD_KINDS.has(type) || isRecursiveType(read, type)) return [];
     const amends = amendKeywordNode(node) !== null;
     if (amends && amendHeaderProblem(node)) return [];
-    if (amends && name !== KIND_DEFAULTS && (!isDefined(read, type, name) || isTree(read, type, name))) return [];
+    if (amends && name !== KIND_DEFAULTS && !isDefined(read, type, name)) return [];
     if (!knownDefinitionProperties(read, type, name, [], amends).described) return [];
     return node.inTree((define, text) => {
       const reading = readDefine(define, text);
