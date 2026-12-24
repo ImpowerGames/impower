@@ -18,7 +18,7 @@ define image.WIDE {
 }
 
 define layeredimage.STACK {
-  assets = { NARROW, WIDE }
+  assets = { image.NARROW, image.WIDE }
 }
 
 define framing.sofa {

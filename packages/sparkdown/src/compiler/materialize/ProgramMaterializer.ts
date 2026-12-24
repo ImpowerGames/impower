@@ -9,9 +9,13 @@ import type { PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import { contextTypeOrder } from "../morph/collectMorphDiagnostics";
-import type {
-  VariableFields,
-  VariableLiterals,
+import {
+  getContextEntry,
+  holdsContextVariable,
+  resolveContextVariables,
+  setContextEntry,
+  type VariableFields,
+  type VariableLiterals,
 } from "../syntax/contextEntries";
 import type { SparkdownCompilerConfig } from "../types/configTypes";
 import type { ScriptDeclarations } from "../types/declarationTypes";
@@ -43,7 +47,7 @@ import {
 const now = () =>
   typeof performance !== "undefined" ? performance.now() : Date.now();
 
-type ContextFacts = Pick<ContextBuild, "definedEntries" | "collisions">;
+type ContextFacts = Pick<ContextBuild, "definedEntries" | "collisions"> & { amendments: readonly DefinitionAmendment[] };
 
 export interface MaterializePassSummary {
   name: string;
@@ -124,6 +128,36 @@ export interface MaterializeResult<
   readonly morphSources: MorphSourcesSnapshot;
   readonly passSummaries: readonly MaterializePassSummary[];
   readonly session: Session;
+}
+
+interface ResolvedContribution {
+  values: Context;
+  unread?: Context;
+}
+
+function resolvedContribution(contribution: Context, literals: VariableLiterals): ResolvedContribution {
+  if (!holdsContextVariable(contribution)) return { values: contribution };
+  const unread: Context = {};
+  const values = resolveContextVariables(contribution, (name) => literals.get(name), unread) as Context;
+  return { values, unread };
+}
+
+function definitionsHolding(definitions: Context | undefined, contribution: Context): Context {
+  const all: Context = { ...definitions };
+  for (const [type, structs] of Object.entries(contribution)) {
+    all[type] = { ...all[type] };
+    for (const [name, struct] of Object.entries(structs)) {
+      setContextEntry(all, type, name, { ...getContextEntry(definitions, type, name), ...struct });
+    }
+  }
+  return all;
+}
+
+function resolvedAmendment(amendment: DefinitionAmendment, literals: VariableLiterals): DefinitionAmendment {
+  if (!holdsContextVariable(amendment.struct)) return amendment;
+  const variables: Record<string, unknown> = {};
+  const struct = resolveContextVariables(amendment.struct, (name) => literals.get(name), variables) as Record<string, unknown>;
+  return { ...amendment, struct, variables };
 }
 
 function buildImplicitNamesMap(
@@ -293,19 +327,24 @@ export class ProgramMaterializer<
     passSummaries: MaterializePassSummary[],
   ): ContextFacts {
     const { program, commit } = plan;
-    const { context, definitionLayers, amendments } = plan.contributions;
+    const { context, definitionLayers, amendments: placed } = plan.contributions;
+    const amendments = placed.map(({ record }) => resolvedAmendment(record, plan.variableLiterals));
+    const resolved = context.map((contribution) => resolvedContribution(contribution, plan.variableLiterals));
+    const definitions = resolved
+      .filter(({ unread }) => unread)
+      .reduce<Context | undefined>((held, { values }) => definitionsHolding(held, values), plan.structDefinitions);
     const work = this._tables.work;
     program.definitionLayers = this._definitionLayers.build(
       this._host.builtinDefinitionLayers(),
       definitionLayers,
-      amendments.flatMap(({ layers }) => (layers ? [layers] : [])),
+      placed.flatMap(({ layers }) => (layers ? [layers] : [])),
       commit,
     );
     const contextFacts = this.recordTimedPass(program, "context", "buildContext", passSummaries, () =>
       this.buildProgramContext(
-        context,
-        amendments.map(({ record }) => record),
-        plan.structDefinitions,
+        resolved,
+        amendments,
+        definitions,
         program,
         commit,
       ),
@@ -344,12 +383,12 @@ export class ProgramMaterializer<
           work,
         ),
     );
-    return contextFacts;
+    return { ...contextFacts, amendments };
   }
 
   protected materializeDerivedFields(
     plan: MaterializePlan,
-    { definedEntries, collisions }: ContextFacts,
+    { definedEntries, collisions, amendments }: ContextFacts,
     passSummaries: MaterializePassSummary[],
   ): MaterializeResult<Session> {
     const { program, commit, story } = plan;
@@ -382,7 +421,7 @@ export class ProgramMaterializer<
         definitionLayers: program.definitionLayers,
         definedEntries,
         builtinContext: this._host.builtinContext(),
-        amendments: plan.contributions.amendments.map(({ record }) => record),
+        amendments,
         contextTypeOrder: contextTypeOrder(program.context),
         definitions: this._host.config.definitions,
         declaredParentTypes: this._host.declaredParentTypes(program, work),
@@ -423,16 +462,16 @@ export class ProgramMaterializer<
   }
 
   protected buildProgramContext(
-    contributions: readonly Context[],
+    contributions: readonly ResolvedContribution[],
     amendments: readonly DefinitionAmendment[],
     definitions: Record<string, any> | undefined,
     program: SparkProgram,
     commit: boolean,
-  ): ContextFacts {
+  ): ContextBuild {
     const context = this._getContext();
     context.begin(amendments);
-    for (const contribution of contributions) {
-      context.contribute(contribution);
+    for (const { values, unread } of contributions) {
+      context.contribute(values, unread);
     }
     const built = context.build(
       this._host.contextSources(definitions, program),

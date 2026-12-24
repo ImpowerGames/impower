@@ -30,7 +30,7 @@ export const getDeclarationScopes = (
   cursor: { uri: string; offset: number },
   onlyBinding?: string,
 ): DeclarationScopes => {
-  const scopes: DeclarationScopes = {};
+  const scopes: DeclarationScopes = Object.create(null);
   const visibleLocals = new Map<
     string,
     { type: DeclarationType; from: number; scopePath: string }

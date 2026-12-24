@@ -60,6 +60,17 @@ function headValueNodes(node: SyntaxNode): SyntaxNode[] {
   return nodes;
 }
 
+function firstLineEnd(node: SyntaxNode, arm: LoweredArm, ctx: LowerContext): number {
+  const cursor = node.cursor();
+  cursor.moveTo(arm.from, 1);
+  let end = arm.from;
+  do {
+    if (cursor.from >= arm.to || (cursor.name === "Newline" && cursor.from >= arm.from)) break;
+    if (!cursor.node.firstChild && !isTrivia(cursor.node)) end = Math.max(end, cursor.to);
+  } while (cursor.next());
+  return arm.from + ctx.read(arm.from, end).trimEnd().length;
+}
+
 function collectAlternatorDiagnostics(
   node: SyntaxNode,
   content: SyntaxNode | null,
@@ -79,15 +90,25 @@ function collectAlternatorDiagnostics(
     ) {
       if (NOT_A_LINE.has(child.name)) continue;
       diagnostics.push({
-        message: `This line is in no arm of the \`${name}\`: an arm starts with \`|\`, as in \`| 1 = One.\``,
+        message: `This line is in no arm of the \`${name}\`: an arm starts with \`|\`, as in \`| 1 => One.\``,
         severity: ErrorType.Error,
         source: statementSource(child, ctx),
       });
     }
   }
+  if (name === "match") {
+    for (const arm of arms) {
+      if (arm.key !== null) continue;
+      diagnostics.push({
+        message: "An option of a `match` needs a name: write `| value => ...`, or `| other => ...` for every other value",
+        severity: ErrorType.Error,
+        source: statementSource({ from: arm.from, to: firstLineEnd(node, arm, ctx) }, ctx),
+      });
+    }
+  }
   if (arms.length === 0 && diagnostics.length === 0) {
     diagnostics.push({
-      message: `A \`${name}\` needs at least one arm, written \`| value = ...\``,
+      message: `A \`${name}\` needs at least one arm, written \`| value => ...\``,
       severity: ErrorType.Error,
       source: statementSource(keywordNode ?? node, ctx),
     });
@@ -103,7 +124,7 @@ function collectAlternatorDiagnostics(
 }
 
 function buildAlternatorBranches(
-  arms: readonly LoweredArm[],
+  arms: readonly Pick<LoweredArm, "key" | "body">[],
   keyword: string,
   condExpr: Expression | null,
   valued: ValuedArms | false,
@@ -183,7 +204,7 @@ export function lowerSparkdownConditionalAlternatorBlock(
   const content = STORY_SETS.has(prefix)
     ? storyArmsContent(nodeRef.node)
     : findChildByName(nodeRef.node, `${prefix}_content`);
-  const arms = lowerArms(content, ctx, valued);
+  const arms = lowerArms(content, ctx, valued, keyword === "match");
   if (keyword === "plural" && condExpr) {
     const counts = arms.flatMap(({ key }) => {
       const count = key && "lowerValue" in key && key.isNumber ? key.lowerValue() : null;

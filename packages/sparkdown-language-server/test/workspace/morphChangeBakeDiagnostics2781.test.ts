@@ -152,7 +152,7 @@ describe("a change morph's bake diagnostics", () => {
   it("a layered picture's played pair lands each problem on its own layer file", async () => {
     const svg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">${body}</svg>`;
     const layer = (name: string, body: string) => ({ uri: `file:///project/${name}.svg`, type: "image", name, ext: "svg", data: svg(body) });
-    const script = `${CHANGE}\ndefine layeredimage.pip {\n  assets = {\n    ["base"] = head,\n    ["mouth.smile default"] = smile,\n    ["mouth.frown"] = frown,\n  }\n}\n${shows("pip:mouth.smile", "pip:mouth.frown")}`;
+    const script = `${CHANGE}\ndefine layeredimage.pip {\n  assets = {\n    ["base"] = image.head,\n    ["mouth.smile default"] = image.smile,\n    ["mouth.frown"] = image.frown,\n  }\n}\n${shows("pip:mouth.smile", "pip:mouth.frown")}`;
     const compiler = new SparkdownCompiler();
     compiler.configure({
       files: [

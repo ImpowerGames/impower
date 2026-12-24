@@ -1,3 +1,4 @@
+import { ownEntry } from "../../program/startingValueLiterals";
 import type { SourceSpan, StructSource } from "../lower/define/structSource";
 import { ambiguousSpeechMorphs } from "../../morph/channel";
 import type { MorphProgramChannel } from "../../morph/types";
@@ -34,7 +35,7 @@ function warnKeyframeFields(
         if (!allGroups.has(key)) {
           warn("keyframes", src(keyframe)?.keys.get(key), `No image has a \`${key}\` attribute group.`);
         } else {
-          const having = binding.candidates.filter((c) => c.vocabulary.groups[key]);
+          const having = binding.candidates.filter((c) => ownEntry(c.vocabulary.groups, key));
           if (!having.some((c) => groupHasState(c.vocabulary, key, state))) {
             warn("keyframes", src(container)?.values.get("state"), `No image's \`${key}\` group has a \`${state}\` state.`);
           }
@@ -57,7 +58,7 @@ function warnRestFields(
   for (const [group, container] of Object.entries(rest)) {
     const state = isRecord(container) ? container["state"] : undefined;
     if (typeof state !== "string" || !state || state.includes(".")) continue;
-    const having = binding.candidates.filter((c) => c.vocabulary.groups[group]);
+    const having = binding.candidates.filter((c) => ownEntry(c.vocabulary.groups, group));
     if (having.length > 0 && !having.some((c) => groupHasState(c.vocabulary, group, state))) {
       warn(`rest.${group}`, src(container)?.values.get("state"), `No image's \`${group}\` group has a \`${state}\` state.`);
     }
@@ -80,7 +81,7 @@ function warnConditionFields(
       const span = Array.isArray(value)
         ? (src(value)?.itemValues[index] ?? src(value)?.items[index])
         : src(struct)?.values.get(field);
-      const having = vocabularies.filter((vocabulary) => vocabulary.groups[condition.group]);
+      const having = vocabularies.filter((vocabulary) => ownEntry(vocabulary.groups, condition.group));
       if (having.length === 0) {
         warn(field, span, `No image ${label} could play on has a \`${condition.group}\` attribute group.`);
       } else if (!having.some((vocabulary) => groupHasState(vocabulary, condition.group, condition.state))) {
@@ -127,6 +128,13 @@ function warnLayerAndClipFields(
   }
 }
 
+const imageGroups = (images: ReturnType<typeof morphImages>): Set<string> =>
+  new Set(images.flatMap((image) => Object.keys(image.vocabulary.groups)));
+
+const sourceLookup =
+  ({ sources }: MorphBody): SourceLookup =>
+  (obj) => (obj && typeof obj === "object" ? sources.get(obj) : undefined);
+
 function fieldWarnings(
   struct: Record<string, unknown>,
   binding: ReturnType<typeof bindMorph>,
@@ -136,7 +144,7 @@ function fieldWarnings(
   warn: FieldWarn,
 ): void {
   if (images.length === 0) return;
-  const allGroups = new Set(images.flatMap((image) => Object.keys(image.vocabulary.groups)));
+  const allGroups = imageGroups(images);
   const vocabularies = binding.candidates.length > 0 ? binding.candidates.map((c) => c.vocabulary) : images.map((image) => image.vocabulary);
   const candidateLabels = new Set<string>();
   for (const vocabulary of vocabularies) {
@@ -149,6 +157,22 @@ function fieldWarnings(
   warnRestFields(struct["rest"], binding, src, warn);
   warnConditionFields(struct, vocabularies, label, src, warn);
   warnLayerAndClipFields(struct, src, checkLabel);
+}
+
+export function keyframeStateIssues(
+  nameSpan: SourceSpan,
+  own: MorphBody,
+  images: ReturnType<typeof morphImages>,
+  binding: MorphBinding,
+): LocatedMorphIssue[] {
+  const issues: LocatedMorphIssue[] = [];
+  if (images.length === 0) return issues;
+  const warn: FieldWarn = (_field, span, message) => {
+    const { from, to } = span ?? nameSpan;
+    issues.push({ from, to, message, severity: "warning" });
+  };
+  warnKeyframeFields(own.struct["keyframes"], binding, imageGroups(images), sourceLookup(own), warn, () => {});
+  return issues;
 }
 
 export function coverageIssues(
@@ -167,8 +191,7 @@ export function coverageIssues(
 ): LocatedMorphIssue[] {
   const issues: LocatedMorphIssue[] = [];
   const change = isChangeMorph(effective);
-  const { sources } = own;
-  const src: SourceLookup = (obj) => (obj && typeof obj === "object" ? sources.get(obj) : undefined);
+  const src = sourceLookup(own);
   const warn = (span: { from: number; to: number } | undefined, message: string, related?: LocatedMorphIssue["related"]) => {
     const at = span ?? nameSpan;
     issues.push({ from: at.from, to: at.to, message, severity: "warning", related });
@@ -177,7 +200,7 @@ export function coverageIssues(
 
   fieldWarnings(own.struct, binding, images, label, src, (_field, span, message) => warn(span, message));
 
-  const inherited = inheritedFields(effective, own.struct);
+  const inherited = inheritedFields(effective, own.struct, own.sources);
   if (Object.keys(inherited).length > 0) {
     const reported = new Set<string>();
     const { parentEffective, parentBinding } = inheritance;

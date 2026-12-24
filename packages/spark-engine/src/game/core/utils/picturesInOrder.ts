@@ -1,3 +1,4 @@
+import { ownEntry } from "./ownEntry";
 import type { ImageInstruction } from "../types/Instruction";
 import type { Instructions } from "../types/Instructions";
 
@@ -6,7 +7,7 @@ export function picturesInOrder({ image = {}, imageOrder = [] }: Pick<Instructio
   const ordered: [string, ImageInstruction][] = [];
   for (const target of imageOrder) {
     const index = next.get(target) ?? 0;
-    const event = image[target]?.[index];
+    const event = ownEntry(image, target)?.[index];
     if (event) {
       ordered.push([target, event]);
       next.set(target, index + 1);
