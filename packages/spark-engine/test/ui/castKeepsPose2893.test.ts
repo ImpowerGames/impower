@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { CastEntry } from "../../src/game/modules/ui/types/CastState";
+import { pictureShown } from "../../src/game/modules/ui/utils/pictureSequence";
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { beatText } from "@impower/sparkdown/test/vmReads";
 import { gameUnderTest } from "../harness/gameUnderTest";
@@ -142,7 +143,7 @@ const posesOf = (ui: any) =>
   Object.fromEntries(
     (ui.casts.entries("main") as CastEntry[]).map((entry) => {
       const events = entry.image?.["portrait"] ?? [];
-      const shown = ui.pictureShown(events)
+      const shown = pictureShown(events)
         ? events.findLast((e) => e.control === "show" && e.assets?.length)
         : undefined;
       return [entry.speaker, shown?.with?.map((w) => w.name) ?? []];

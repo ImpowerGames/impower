@@ -338,7 +338,7 @@ SAM [send]: reply >
     } as any);
     await flushMicrotasks(20);
     expect(ui(h)._state.pictureCleared).toEqual(cleared);
-    ui(h).recordNamedStyleImages();
+    ui(h).styleImages.recordNamedStyleImages();
     expect(ui(h)._state.styleImage?.[emblem]).toBeUndefined();
   });
 

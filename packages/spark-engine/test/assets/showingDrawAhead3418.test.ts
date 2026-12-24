@@ -85,7 +85,7 @@ describe("drawing ahead the pictures a style selects through a condition (#3418)
     h.reset();
     h.game.module.assets.onBeatSettled();
     expect(drawn(h.messages).map((p) => p.name)).toEqual(["ui_box:shape.action"]);
-    h.game.module.ui.holdStyleImages("box");
+    h.game.module.ui.styleImages.holdStyleImages("box");
     h.reset();
     h.game.module.assets.onBeatSettled();
     expect(drawn(h.messages)).toContainEqual({ target: "box", name: "ui_box", distance: 1 });
