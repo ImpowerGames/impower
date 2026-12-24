@@ -1,7 +1,7 @@
 import type { MorphProgramChannel } from "../../morph/types";
 import { CONTEXT_ENTRY_READER } from "../syntax/contextEntries";
 import type { ProjectReadView } from "./contracts";
-import type { Sparkle } from "../syntax/variantViews";
+import type { Sparkle } from "../syntax/variantLayouts";
 import {
   CONTEXT_TYPE,
   DEFINITION_ORDER,

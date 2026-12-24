@@ -10,18 +10,23 @@ const displayScript = (line: string) => ["scene start", line, "  done", "end", "
 
 const NOT_CLOSED = /^This `(\[\[|\(\()` opens no directive, because no `(\]\]|\)\))` closes it before the line ends or a choice's square bracket starts or ends/;
 
-const unclosed = (text: string) => {
+const reported = (text: string) => {
   const compiler = testCompiler();
   compiler.configure({
     files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" } as any],
   });
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
-  const lines = text.split("\n");
   return (program.diagnostics?.[URI] ?? []).flatMap((d: any) => {
     const message = (typeof d.message === "string" ? d.message : d.message.value) as string;
-    if (!NOT_CLOSED.test(message)) return [];
-    const line = lines[d.range.start.line]!;
-    return [`${d.severity === 2 ? "warning" : d.severity}:${d.range.start.character}:${line.slice(d.range.start.character, d.range.end.character)}`];
+    return NOT_CLOSED.test(message) ? [{ severity: d.severity, range: d.range, message }] : [];
+  });
+};
+
+const unclosed = (text: string) => {
+  const lines = text.split("\n");
+  return reported(text).map(({ severity, range }) => {
+    const line = lines[range.start.line]!;
+    return `${severity === 2 ? "warning" : severity}:${range.start.character}:${line.slice(range.start.character, range.end.character)}`;
   });
 };
 
@@ -40,6 +45,38 @@ describe("an opener with no closer in its part of the line is text, and warns th
   ])("%s: `%s`", (_label, line, expected) => {
     const text = line.trimStart().startsWith("+") ? script(line) : displayScript(line);
     expect(unclosed(text)).toEqual(expected);
+  });
+
+  test.each([
+    "  [[show portrait bunny",
+    "  [[show portrait bunny~{mood}",
+    "  [[hide portrait",
+    "  [[animate portrait with shake",
+    "  [[load Other",
+    "  [[open hud",
+    "  [[close hud",
+    "  [[navigate hud",
+    "  [[clear hud",
+    "  [[play intro",
+    "  ((play music theme",
+    "  ((stop music",
+    "  ((fade music to 0.5",
+    "  ((queue music theme",
+    "  ((await music",
+  ])("each kind of directive warns on its opener: `%s` (I-1596)", (line) => {
+    const opener = line.trim().slice(0, 2);
+    const closer = opener === "[[" ? "]]" : "))";
+    expect(reported(displayScript(line))).toEqual([
+      {
+        severity: 2,
+        range: { start: { line: 1, character: 2 }, end: { line: 1, character: 4 } },
+        message: `This \`${opener}\` opens no directive, because no \`${closer}\` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.`,
+      },
+    ]);
+  });
+
+  test("a closed directive with a computed layer does not warn", () => {
+    expect(reported(displayScript("  [[show portrait bunny~{mood}]]"))).toEqual([]);
   });
 
   test.each([

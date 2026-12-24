@@ -18,7 +18,7 @@ export interface CorpusInput {
 
 export const CORPUS_INVENTORY: Record<CorpusSource, number> = {
   conformance: 54,
-  typecheck: 1740,
+  typecheck: 1947,
   lint: 89,
   autocomplete: 77,
 };
@@ -66,6 +66,18 @@ export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
   },
   { input: "file/integers.luau", check: "syntax", divergence: INTEGER_DIVERGENCE, reason: INTEGER_REASON },
   { input: "file/integers_regspill.luau", check: "syntax", divergence: INTEGER_DIVERGENCE, reason: INTEGER_REASON },
+  {
+    input: "typecheck/TypeInfer.operators.test.cpp/negated_integer_literal_is_a_constant",
+    check: "syntax",
+    divergence: INTEGER_DIVERGENCE,
+    reason: "Sparkdown rejects the 64-bit integer literal `4194626i`",
+  },
+  {
+    input: "typecheck/TypeInfer.operators.test.cpp/negating_a_non_literal_integer_is_an_error",
+    check: "syntax",
+    divergence: INTEGER_DIVERGENCE,
+    reason: "Sparkdown rejects the 64-bit integer literal `5i`",
+  },
   {
     input: "sd/compiler/__snapshots__/grammar/luau-function/intersection-line.sd:41",
     check: "statements",

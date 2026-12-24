@@ -193,7 +193,7 @@ describe("the preview across an edit of `#clear` (I-3762)", () => {
     ["the words of a later line", (text: string) => text.replace("HERO: Three.", "HERO: Three!"), ["Two.", "The wind rises."]],
     ["the words of the line shown", (text: string) => text.replace("HERO: Two.", "HERO: Two!"), ["Two"]],
     ["the words of an earlier line", (text: string) => text.replace("Rain falls.", "Rain fell."), ["Two.", "Three."]],
-    ["the view", (text: string) => text.replace("  action.right { text }", "  action.right.wide { text }"), ["Two.", "Three."]],
+    ["the layout", (text: string) => text.replace("  action.right { text }", "  action.right.wide { text }"), ["Two.", "Three."]],
     [
       "an item's value",
       (text: string) => text.replace("{ brief = false }, { brief = true } }", "{ brief = true }, { brief = false } }"),

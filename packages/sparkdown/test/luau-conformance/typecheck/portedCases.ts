@@ -7,19 +7,24 @@ import {
   checkLuau,
   createLuauCheckSession,
   describeDiagnostic,
+  FIXTURE_SETUPS,
   NotImplemented,
+  SOURCE_TYPES,
+  type FixtureSetup,
   type LuauCheckResult,
   type LuauMode,
   type LuauToStringOptions,
   type TypePathStep,
   type TypeSelector,
   type LocationTuple,
+  type SourceType,
 } from "../typecheckTestHarness";
+import { checkOfficialLuau } from "../officialCheck";
 
 export type Assertion =
   | { errors: number | "some" }
   | {
-      error: number;
+      error: number | { at: [line: number, column: number] };
       code?: string;
       message?: string | { oneOf: string[] };
       messageContains?: string;
@@ -94,6 +99,8 @@ export interface PortedCheck {
   globals?: Record<string, string>;
   moduleSources?: Record<string, string>;
   hiddenTypes?: true;
+  setup?: FixtureSetup[];
+  sourceTypes?: Record<string, SourceType>;
   retainFullTypeGraphs?: false;
   clearModules?: true;
   ignoreMissingAnnotations?: true;
@@ -118,6 +125,7 @@ export type PortedCase = {
   flags?: Record<string, boolean>;
   shareFixture?: true;
   limits?: Record<string, number>;
+  frontendFirst?: true;
   skip?: CaseSkip;
 } & (
   | ({ checks?: undefined } & PortedCheck)
@@ -132,6 +140,7 @@ export function checksOf(c: PortedCase): PortedCheck[] {
     flags: _flags,
     shareFixture: _shared,
     limits: _limits,
+    frontendFirst: _frontendFirst,
     skip: _skip,
     checks: _checks,
     ...check
@@ -149,17 +158,66 @@ export const CHECKED_AREAS: readonly string[] = [
   "TypeInfer.annotations.test.cpp",
 ];
 
+export const OFFICIAL_AREAS: readonly string[] = [
+  "TypeInfer.test.cpp",
+  "TypeInfer.annotations.test.cpp",
+  "TypeInfer.aliases.test.cpp",
+  "TypeInfer.anyerror.test.cpp",
+  "TypeInfer.cfa.test.cpp",
+  "TypeInfer.const.test.cpp",
+  "TypeInfer.generics.test.cpp",
+  "TypeInfer.intersectionTypes.test.cpp",
+  "TypeInfer.loops.test.cpp",
+  "TypeInfer.negations.test.cpp",
+  "TypeInfer.operators.test.cpp",
+  "TypeInfer.primitives.test.cpp",
+  "TypeInfer.provisional.test.cpp",
+  "TypeInfer.refinements.test.cpp",
+  "TypeInfer.singletons.test.cpp",
+  "TypeInfer.tables.test.cpp",
+  "TypeInfer.tryUnify.test.cpp",
+  "TypeInfer.typeInstantiations.test.cpp",
+  "TypeInfer.typestates.test.cpp",
+  "TypeInfer.unionTypes.test.cpp",
+  "TypeInfer.unknownnever.test.cpp",
+];
+
+function areaIsForced(file: string, variable: string | undefined): boolean {
+  const forced = variable?.split(",").map((f) => f.trim()) ?? [];
+  return forced.includes("all") || forced.includes(file);
+}
+
+export function areaIsOfficial(
+  file: string,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return (
+    OFFICIAL_AREAS.includes(file) ||
+    areaIsForced(file, env["LUAU_OFFICIAL_AREAS"])
+  );
+}
+
 export function areaIsChecked(
   file: string,
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  const forced =
-    env["LUAU_TYPECHECK_AREAS"]?.split(",").map((f) => f.trim()) ?? [];
   return (
-    forced.includes("all") ||
-    forced.includes(file) ||
-    CHECKED_AREAS.includes(file)
+    CHECKED_AREAS.includes(file) ||
+    areaIsOfficial(file, env) ||
+    areaIsForced(file, env["LUAU_TYPECHECK_AREAS"])
   );
+}
+
+export function checkersOf(
+  file: string,
+  env: Record<string, string | undefined> = process.env,
+): { check: typeof checkLuau; label: string }[] {
+  if (!areaIsOfficial(file, env)) return [{ check: checkLuau, label: "" }];
+  const official = { check: checkOfficialLuau, label: "" };
+  return CHECKED_AREAS.includes(file) ||
+    areaIsForced(file, env["LUAU_TYPECHECK_AREAS"])
+    ? [official, { check: checkLuau, label: " (TypeScript checker)" }]
+    : [official];
 }
 
 export interface ManifestCase {
@@ -257,6 +315,7 @@ const ASSERTION_KEYS = {
   type: keyList<Extract<Assertion, TypeSelector>>({
     type: true,
     global: true,
+    globalAlias: true,
     alias: true,
     exportedAlias: true,
     importedAlias: true,
@@ -345,7 +404,14 @@ function selectorProblems(s: TypeSelector, where: string): string[] {
     );
   if ("moduleReturn" in s && s.moduleReturn !== true)
     problems.push(`${where} moduleReturn must be true`);
-  for (const key of ["type", "global", "alias", "exportedAlias", "module"]) {
+  for (const key of [
+    "type",
+    "global",
+    "globalAlias",
+    "alias",
+    "exportedAlias",
+    "module",
+  ]) {
     const value = (s as unknown as Record<string, unknown>)[key];
     if (value !== undefined && (typeof value !== "string" || !value))
       problems.push(`${where} ${key} must be a nonempty string`);
@@ -423,6 +489,7 @@ function selectorProblems(s: TypeSelector, where: string): string[] {
 const SUBJECT_KEYS = [
   "type",
   "global",
+  "globalAlias",
   "alias",
   "typeAt",
   "expectedTypeAt",
@@ -650,7 +717,18 @@ function assertionProblems(
     }
   }
   if ("error" in a) {
-    for (const key of ["error", "line", "endLine"] as const)
+    if (
+      !nonnegative(a.error) &&
+      !(
+        object(a.error) &&
+        Object.keys(a.error).join() === "at" &&
+        Array.isArray(a.error.at) &&
+        a.error.at.length === 2 &&
+        a.error.at.every(nonnegative)
+      )
+    )
+      problems.push(`${where} error must be an index or a start position`);
+    for (const key of ["line", "endLine"] as const)
       if (a[key] !== undefined && !nonnegative(a[key]))
         problems.push(`${where} ${key} must be a nonnegative integer`);
     for (const key of ["messageContains", "messageExcludes"] as const)
@@ -778,6 +856,28 @@ function checkProblems(
     )
   )
     problems.push(`${where} moduleSources duplicates its entry module`);
+  if (
+    check.setup !== undefined &&
+    (!Array.isArray(check.setup) ||
+      !check.setup.length ||
+      check.setup.some((name) => !FIXTURE_SETUPS.includes(name)))
+  )
+    problems.push(`${where} setup must list ${FIXTURE_SETUPS.join(", ")}`);
+  if (
+    check.sourceTypes !== undefined &&
+    (!object(check.sourceTypes) ||
+      Object.entries(check.sourceTypes).some(
+        ([name, type]) =>
+          !SOURCE_TYPES.includes(type as SourceType) ||
+          !(
+            name === (check.module ?? "MainModule") ||
+            Object.keys(check.moduleSources ?? {}).includes(name)
+          ),
+      ))
+  )
+    problems.push(
+      `${where} sourceTypes must give the check's modules one of ${SOURCE_TYPES.join(", ")}`,
+    );
   if (check.hiddenTypes !== undefined && check.hiddenTypes !== true)
     problems.push(`${where} hiddenTypes must be true`);
   if (
@@ -857,6 +957,18 @@ export function portProblems(
     const checks = checksOf(c);
     if (c.shareFixture !== undefined && c.shareFixture !== true)
       problems.push(`${where} shareFixture must be true`);
+    if (
+      c.frontendFirst !== undefined &&
+      (c.frontendFirst !== true || !(c.flags || c.limits))
+    )
+      problems.push(`${where} frontendFirst must be true and needs flags or limits`);
+    if (
+      !c.shareFixture &&
+      checks.some((ch, k) => ch.module && !ch.expect.length && checks[k + 1]?.module)
+    )
+      problems.push(
+        `${where} checks a module apart from the module that follows it; give it in moduleSources, or use shareFixture`,
+      );
     if (checks.some((ch) => ch.clearModules) && !c.shareFixture)
       problems.push(`${where} clearModules needs shareFixture`);
     if (
@@ -938,13 +1050,20 @@ export function runPortedCase(
   file: string,
   c: PortedCase,
   skip: () => void,
-  check: typeof checkLuau = checkLuau,
+  check: typeof checkLuau = checkersOf(file)[0]!.check,
 ): void {
   const checks = checksOf(c);
   const session = c.shareFixture ? createLuauCheckSession() : undefined;
   const skipped =
     !!c.skip || checks.some((ch) => ch.unparsed) || !areaIsChecked(file);
-  for (const ch of checks) {
+  const official = check === checkOfficialLuau;
+  const withoutLimits = !!c.limits && !official;
+  const runCheck = (ch: PortedCheck): void => {
+    const asserted =
+      !skipped &&
+      !withoutLimits &&
+      !ch.doesNotPassNewSolver &&
+      !ch.notApplicable;
     const result = check(ch.source, {
       mode: ch.mode,
       fixture: ch.fixture ?? c.fixture,
@@ -955,50 +1074,59 @@ export function runPortedCase(
         ? {}
         : { moduleSources: ch.moduleSources }),
       ...(ch.hiddenTypes ? { hiddenTypes: ch.hiddenTypes } : {}),
+      ...(ch.setup && asserted ? { setup: ch.setup } : {}),
+      ...(ch.sourceTypes && asserted ? { sourceTypes: ch.sourceTypes } : {}),
       ...(ch.retainFullTypeGraphs === false
         ? { retainFullTypeGraphs: false }
         : {}),
       ...(ch.clearModules ? { clearModules: ch.clearModules } : {}),
       ...(session ? { session } : {}),
-      ...(c.flags &&
-      !c.skip &&
-      !ch.notApplicable &&
-      !ch.doesNotPassNewSolver &&
-      areaIsChecked(file)
-        ? { flags: c.flags }
+      ...(official && !asserted ? { parseOnly: true } : {}),
+      ...(c.flags && asserted ? { flags: c.flags } : {}),
+      ...(c.limits && asserted ? { limits: c.limits } : {}),
+      ...(c.frontendFirst && official && asserted
+        ? { frontendFirst: true }
         : {}),
     });
 
-    expect(
-      (result.setupSyntaxDiagnostics ?? []).map(describeDiagnostic),
-      "setup source did not parse",
-    ).toEqual([]);
-    if (ch.unparsed) {
+    try {
       expect(
-        result.syntaxDiagnostics.length,
-        `the snippet now parses cleanly, so remove its record ${JSON.stringify(ch.unparsed)}`,
-      ).toBeGreaterThan(0);
-    } else if (ch.malformed) {
-      expect(
-        result.syntaxDiagnostics.length,
-        `Luau rejects the snippet (${ch.malformed}), but Sparkdown reports nothing; remove its malformed record and expect the error from the checker`,
-      ).toBeGreaterThan(0);
-    } else {
-      expect(
-        result.syntaxDiagnostics.map(describeDiagnostic),
-        "Sparkdown did not read the snippet as Luau",
+        (result.setupSyntaxDiagnostics ?? []).map(describeDiagnostic),
+        "setup source did not parse",
       ).toEqual([]);
+      if (ch.unparsed) {
+        expect(
+          result.syntaxDiagnostics.length,
+          `the snippet now parses cleanly, so remove its record ${JSON.stringify(ch.unparsed)}`,
+        ).toBeGreaterThan(0);
+      } else if (ch.malformed) {
+        expect(
+          result.syntaxDiagnostics.length,
+          `Luau rejects the snippet (${ch.malformed}), but Sparkdown reports nothing; remove its malformed record and expect the error from the checker`,
+        ).toBeGreaterThan(0);
+      } else {
+        expect(
+          result.syntaxDiagnostics.map(describeDiagnostic),
+          "Sparkdown did not read the snippet as Luau",
+        ).toEqual([]);
+      }
+      if (asserted) runAssertions(result, ch);
+    } finally {
+      if (!session) result.dispose?.();
     }
-    if (!skipped && !c.limits && !ch.doesNotPassNewSolver && !ch.notApplicable)
-      runAssertions(result, ch);
+  };
+  try {
+    checks.forEach(runCheck);
+  } finally {
+    session?.official?.dispose();
   }
 
   if (skipped) {
     skip();
     return;
   }
-  if (c.limits) {
-    const lowered = Object.entries(c.limits).map(
+  if (withoutLimits) {
+    const lowered = Object.entries(c.limits!).map(
       ([limit, value]) => `${limit} to ${value}`,
     );
     throw new NotImplemented(
@@ -1020,16 +1148,35 @@ export function runAssertions(
     ? result.diagnostics.filter((d) => d.code !== "TypeAnnotationRequired")
     : result.diagnostics;
   const listed = all.map(describeDiagnostic);
+  const find = (selector: TypeSelector) => {
+    const wanted = selectorOf(selector);
+    if (!("diagnosticType" in wanted) || wanted.module !== undefined)
+      return result.find(wanted);
+    const [index, field] = wanted.diagnosticType;
+    const diagnostic = all[index];
+    if (!diagnostic)
+      throw new Error(`no error at index ${index}: ${JSON.stringify(listed)}`);
+    return result.find({
+      ...wanted,
+      diagnosticType: [result.diagnostics.indexOf(diagnostic), field],
+    });
+  };
   for (const a of check.expect) {
     if ("errors" in a) {
       if (a.errors === "some")
         expect(all.length, "expected errors").toBeGreaterThan(0);
       else expect(listed, `expected ${a.errors} errors`).toHaveLength(a.errors);
     } else if ("error" in a) {
-      const d = all[a.error];
+      const { error } = a;
+      const d =
+        typeof error === "number"
+          ? all[error]
+          : all.find(
+              (e) => e.line === error.at[0] && e.column === error.at[1],
+            );
       expect(
         d,
-        `expected an error at index ${a.error}: ${JSON.stringify(listed)}`,
+        `expected an error at ${typeof error === "number" ? `index ${error}` : error.at.join(":")}: ${JSON.stringify(listed)}`,
       ).toBeDefined();
       if (!d) continue;
       if (a.code !== undefined) expect(d.code).toBe(a.code);
@@ -1085,25 +1232,25 @@ export function runAssertions(
         expect(scope?.aliases[fact.name]).toEqual(fact.location);
       }
     } else {
-      const t = result.find(selectorOf(a));
+      const t = find(a);
       if (a.equals !== undefined) expect(t.print(a.options)).toBe(a.equals);
       if (a.notEquals !== undefined)
         expect(t.print(a.options)).not.toBe(a.notEquals);
       if (a.kind !== undefined) expect(t.kind).toBe(a.kind);
       if (a.sameAs)
         expect(
-          t.is(result.find(selectorOf(a.sameAs))),
+          t.is(find(a.sameAs)),
           `same type as ${JSON.stringify(a.sameAs)}`,
         ).toBe(true);
       if (a.notSameAs)
-        expect(t.is(result.find(selectorOf(a.notSameAs)))).toBe(false);
+        expect(t.is(find(a.notSameAs))).toBe(false);
       if (a.printedSameAs)
         expect(t.print(a.options)).toBe(
-          result.find(selectorOf(a.printedSameAs)).print(a.options),
+          find(a.printedSameAs).print(a.options),
         );
       if (a.subtypeOf)
         expect(
-          t.subtypeOf(result.find(selectorOf(a.subtypeOf))),
+          t.subtypeOf(find(a.subtypeOf)),
           `subtype of ${JSON.stringify(a.subtypeOf)}`,
         ).toBe(a.isSubtype);
       if (a.results)
@@ -1171,9 +1318,11 @@ function scopeAtPosition(result: LuauCheckResult, at: [number, number]) {
 
 export function portUpstreamFile(file: string, cases: PortedCase[]): void {
   describe(file, () => {
-    for (const c of cases) {
-      test(c.name, (ctx) => runPortedCase(file, c, () => ctx.skip()));
-    }
+    for (const c of cases)
+      for (const { check, label } of checkersOf(file))
+        test(`${c.name}${label}`, (ctx) =>
+          runPortedCase(file, c, () => ctx.skip(), check),
+        );
     test(COVERAGE_TEST, () => {
       const testPath = expect.getState().testPath ?? "";
       expect(

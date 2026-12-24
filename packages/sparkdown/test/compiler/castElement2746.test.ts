@@ -3,9 +3,9 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { compileSource } from "./compileSnapshot";
 import { guideExamples } from "./guideExamples";
 
-function viewAst(source: string): any {
+function layoutAst(source: string): any {
   const entries = compileSource(source);
-  return entries.find((e) => e.block?.sparkle?.views)?.block?.sparkle?.views;
+  return entries.find((e) => e.block?.sparkle?.layouts)?.block?.sparkle?.layouts;
 }
 
 const element = (tag: string, children: unknown[] = [], props: Record<string, unknown> = {}) => ({
@@ -21,7 +21,7 @@ const CLEAR = { clear: { kind: "literal", value: true } };
 
 describe("the cast element (#2746)", () => {
   test("a cast with a two-level template compiles to a cast node holding the template", () => {
-    const ast = viewAst(`layout main {
+    const ast = layoutAst(`layout main {
   stage {
     cast {
       template.actor {
@@ -41,7 +41,7 @@ describe("the cast element (#2746)", () => {
     ]);
   });
 
-  test("the guide's cast view and style compile together with no diagnostics", () => {
+  test("the guide's cast layout and style compile together with no diagnostics", () => {
     const examples = guideExamples("Streams.md")
       .map((example) => example.code)
       .filter((code) => (code.includes("cast {") && code.includes("backdrop")) || code.includes("define style.actor"));
@@ -55,14 +55,14 @@ describe("the cast element (#2746)", () => {
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
     expect(program.diagnostics?.[uri] ?? []).toEqual([]);
-    expect(program.sparkle?.views?.["main"]?.children[0]).toMatchObject({
+    expect(program.sparkle?.layouts?.["main"]?.children[0]).toMatchObject({
       tag: "stage",
       children: [{ tag: "backdrop" }, { tag: "cast", templates: [{ tag: "template", classes: ["actor"] }] }],
     });
   });
 
   test("a cast with a one-level template compiles to a cast node holding the picture element", () => {
-    const ast = viewAst(`layout main {
+    const ast = layoutAst(`layout main {
   stage {
     cast { template.portrait #clear { image } }
   }

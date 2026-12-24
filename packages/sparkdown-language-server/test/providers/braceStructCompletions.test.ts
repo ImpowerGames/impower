@@ -137,7 +137,7 @@ describe("provider · animation property completion in brace bodies", () => {
   });
 });
 
-describe("provider · element completion in view and component brace blocks", () => {
+describe("provider · element completion in layout and component brace blocks", () => {
   const elementProgram = compileProject(
     `layout parts {\n  row { text "x" }\n}\n\nscene start\nend\n`,
   );
@@ -145,13 +145,13 @@ describe("provider · element completion in view and component brace blocks", ()
     completeAt(source, elementProgram).map((i) => String(i.label));
 
   const KEYWORDS = [
-    ["view", "layout"],
-    ["component", "component"],
+    "layout",
+    "component",
   ];
 
   test.each(KEYWORDS)(
     "a %s block offers elements at the root and inside blocks",
-    (_kind, keyword) => {
+    (keyword) => {
       expect(labelsIn(`${keyword} hud {\n  te|\n}\n`)).toContain("text");
       expect(labelsIn(`${keyword} hud {\n  row {\n    te|\n  }\n}\n`)).toContain(
         "text",
@@ -177,7 +177,7 @@ describe("provider · element completion in view and component brace blocks", ()
 
   test.each(KEYWORDS)(
     "after closed content holding a quote or bracket, the next %s entry completes",
-    (_kind, keyword) => {
+    (keyword) => {
       for (const content of [`'a"b'`, "'a`b'", "'a[b'", `"a'b"`]) {
         const source = `${keyword} hud {\n  row { text ${content}; te| }\n}\n`;
         expect(labelsIn(source), source).toContain("text");

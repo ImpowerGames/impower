@@ -13,20 +13,21 @@ import {
   isLineContinuation,
   isSyntaxTrivia,
   isTrivia,
+  lastSignificantLeaf,
   lineBreakValues,
   TRIVIA_BEFORE_STATEMENT,
 } from "./luauTreeHelpers";
-import { REASSIGNMENT_NAMES, UNREAD_TOKENS, VIEW_STRUCT_TYPE } from "./ruleNames";
+import { REASSIGNMENT_NAMES, UNREAD_TOKENS } from "./ruleNames";
 
 const DEFINE_MEMBER_CONTENT =nodeNameSet(["LuauDefine_content", "LuauDefineBody_content"]);
 
-export const OWN_KEYWORD_KINDS: ReadonlySet<string> = new Set(["layout", "component", "screen"]);
+export const OWN_KEYWORD_KINDS: ReadonlySet<string> = new Set(["layout", "screen", "component"]);
 
-export const isTreeEntry = (type: string, entry: { $recursive?: unknown } | undefined): boolean =>
-  entry !== undefined && (OWN_KEYWORD_KINDS.has(type) || (type === VIEW_STRUCT_TYPE && entry.$recursive === true));
+export const isTreeEntry = (type: string, entry: object | undefined): boolean =>
+  entry !== undefined && OWN_KEYWORD_KINDS.has(type);
 
 const OWN_KEYWORD_NODES: Readonly<Record<string, string>> = {
-  LuauView: "LuauViewKeyword",
+  LuauLayout: "LuauLayoutKeyword",
   LuauScreen: "LuauScreenKeyword",
   LuauComponent: "LuauComponentKeyword",
 };
@@ -425,6 +426,13 @@ export function defineStatementThrough(
     if (next.from >= to && !finishesLineBefore(next, read)) return last;
     last = defineStatementLast(next, isDefineMethodCall(next, lineOf));
   }
+}
+
+export function endsBodyWithoutValue(statement: SyntaxNodeLike): boolean {
+  if (statement.name !== "LuauReturnStatement" || lastSignificantLeaf(statement)?.name !== "LuauControlKeyword") return false;
+  let next = statement.nextSibling;
+  while (next && isSyntaxTrivia(next)) next = next.nextSibling;
+  return !next;
 }
 
 export function loweredDefineStatementOf(node: SyntaxNodeLike | null, read: (from: number, to: number) => string): SyntaxNodeLike | null {

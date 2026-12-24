@@ -170,8 +170,8 @@ describe("a header that cannot be used", () => {
       expect(partsChangedBy(program, plain).filter((part) => part !== "story"), block).toEqual([]);
       return warningsOf(program).map(([, message]) => message);
     };
-    expect(shown("override view.main {\n  price = 9\n}")).toEqual(["`main` is a layout, and a layout can't be merged. Use `replace layout main { … }`."]);
-    expect(shown("replace view.main {\n  prise = 9\n}")).toEqual(["`main` is a layout. Write `replace layout main { … }`."]);
+    expect(shown("override view.main {\n  price = 9\n}")).toEqual(["`main` is not a known view."]);
+    expect(shown("replace view.main {\n  prise = 9\n}")).toEqual(["`main` is not a known view."]);
     expect(shown("replace hud {\n}")).toEqual([expect.stringContaining("`hud` is not a known kind of definition.")]);
   });
 

@@ -1,5 +1,5 @@
-import { VIEW_STRUCT_TYPE } from "../syntax/ruleNames";
-import { collectViewElementNames } from "../syntax/viewElementNames";
+import { LAYOUT_STRUCT_TYPE } from "../syntax/ruleNames";
+import { collectLayoutElementNames } from "../syntax/layoutElementNames";
 import type { DefinitionAmendment } from "../types/definitionTypes";
 import type { SparkleTrees } from "../types/sparkleTypes";
 
@@ -9,7 +9,7 @@ interface AmendmentBlock {
 }
 
 const treeNames = (sparkle: SparkleTrees | undefined): string[] =>
-  (["views", "screens", "components"] as const).flatMap((kind) =>
+  (["layouts", "screens", "components"] as const).flatMap((kind) =>
     Object.keys(sparkle?.[kind] ?? {}).map((name) => `${kind}/${name}`),
   );
 
@@ -32,9 +32,9 @@ export class AmendedLoweringInputs {
   addElementNames(target: Set<string>): void {
     for (const { record, sparkle } of this._amendments) {
       if (!sparkle || !treeNames(sparkle).every((name) => this._declared.has(name))) continue;
-      collectViewElementNames(
+      collectLayoutElementNames(
         sparkle,
-        record.type === VIEW_STRUCT_TYPE ? { [record.name]: record.struct } : undefined,
+        record.type === LAYOUT_STRUCT_TYPE ? { [record.name]: record.struct } : undefined,
         target,
       );
     }

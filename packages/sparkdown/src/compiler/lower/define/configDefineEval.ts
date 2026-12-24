@@ -1,3 +1,4 @@
+import type { DefineKeyword } from "../../types/definitionTypes";
 import { ErrorType } from "../../types/Error";
 import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
 import { setStructField } from "../../../program/StructDefinition";
@@ -33,6 +34,7 @@ import type { InkDiagnostic } from "../types";
 import { reportStartupVarargs, varargsIn } from "../luau/startupVarargs";
 import { makeSource } from "../weave/debugMetadata";
 import { ConfigVariable } from "./defineScalars";
+import { reportRepeatedFields } from "./repeatedFields";
 import {
   mergeStyleField,
   placeStyleField,
@@ -73,7 +75,7 @@ export type ConfigField =
       line: SourceSpan;
       value: ConfigValue;
     }
-  | { kind: "item"; line: SourceSpan; value: ConfigValue }
+  | { kind: "item"; line: SourceSpan; value: ConfigValue; misread?: true }
   | {
       kind: "pending";
       key: string;
@@ -114,6 +116,7 @@ interface EvaluateConfigContext {
   options: ScalarOptions;
   ctx: LowerContext;
   diagnostics: InkDiagnostic[] | undefined;
+  keyword: DefineKeyword;
   sources: WeakMap<object, StructSource>;
 }
 
@@ -135,11 +138,13 @@ export function evaluateConfigDefine(
     variables = false,
     lookup,
     diagnostics,
+    keyword = "define",
     dropped,
   }: {
     variables?: boolean;
     lookup?: VariableLookup;
     diagnostics?: InkDiagnostic[];
+    keyword?: DefineKeyword;
     dropped?: ReadonlySet<ConfigField>;
   } = {},
 ): ConfigEvaluation {
@@ -152,6 +157,7 @@ export function evaluateConfigDefine(
       options: { ...scalarOptions(kind), variables, lookup, named, dropped },
       ctx,
       diagnostics,
+      keyword,
       sources,
     },
     "",
@@ -159,8 +165,9 @@ export function evaluateConfigDefine(
   );
   const body = Array.isArray(evaluated.value) ? { ...evaluated.value } : evaluated.value;
   if (body !== evaluated.value) sources.set(body, newSource());
-  if (kind === "style" && diagnostics) {
-    reportReorderedStyleBlocks(fields, body, dropped, ctx, diagnostics);
+  if (diagnostics) {
+    if (kind === "style") reportReorderedStyleBlocks(fields, body, dropped, ctx, diagnostics);
+    else reportRepeatedFields(fields, kind, dropped, ctx, diagnostics);
   }
   const issues = kind === "morph" ? settleMorphPoseStates(body, sources) : [];
   return { body, sources, issues, variables: named };
@@ -309,7 +316,7 @@ function reportUnreadableConfigValue(
 ): void {
   if (value.reported) return;
   if (varargsIn(value.expr).length > 0) {
-    reportStartupVarargs("define", [value.expr], {
+    reportStartupVarargs(evalCtx.keyword, [value.expr], {
       ...evalCtx.ctx,
       diagnostics: evalCtx.diagnostics,
     });
@@ -356,23 +363,24 @@ function evaluateItemField(
   literalItems: boolean,
   defaults: unknown,
   evalCtx: EvaluateConfigContext,
-): void {
+): boolean {
   if (field.value.kind === "table") {
     arr.push(evaluate(field.value.fields, evalCtx, "", defaultItem(defaults), field.line).value);
     source.items.push(field.line);
     source.itemValues.push(null);
-    return;
+    return true;
   }
   const reading = literalItems ? "literal" : evalCtx.options.reading;
   const name = variableName(field.value.expr, reading);
   const resolved = evaluateScalarConfigValue(field.value, reading, defaultItem(defaults), evalCtx);
   if (!resolved.ok) {
     if (name) (source.unresolvedItems ??= []).push({ name: name[0]!.name, span: field.line });
-    return;
+    return name !== null;
   }
   arr.push(resolved.value);
   source.items.push(field.line);
   source.itemValues.push(field.value.span);
+  return true;
 }
 
 function evaluateNamedField(
@@ -449,12 +457,15 @@ function evaluate(
   const loose: LooseEntry[] = [];
   const source = newSource(containerLine);
   const literalItems = evalCtx.options.literalListKeys?.has(containerKey) ?? false;
+  const keyed = fields.some((field) => field.kind !== "item");
   let arr: unknown[] | null = null;
   for (const field of fields) {
     if (field.kind === "pending" || evalCtx.options.dropped?.has(field)) continue;
     if (field.kind === "item") {
-      arr = arr ?? [];
-      evaluateItemField(field, arr, source, literalItems, defaults, evalCtx);
+      if (keyed && field.misread) continue;
+      const items: unknown[] = arr ?? [];
+      const listed = evaluateItemField(field, items, source, literalItems, defaults, evalCtx);
+      if (listed || !keyed) arr = items;
     } else {
       evaluateNamedField(field, { obj, headers, loose, source }, defaults, evalCtx);
     }

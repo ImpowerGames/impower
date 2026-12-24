@@ -1,7 +1,7 @@
-import { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
+import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import {
   canHide,
-  viewStreams,
+  layoutStreams,
   liveStreamProps,
   readsLiveProps,
   readStreamProp,
@@ -71,11 +71,11 @@ function layoutsWithStreams(game: GameStage): StreamLayouts {
   }
   let found = streamLayouts.get(sparkle);
   if (found === undefined) {
-    const all = Object.keys(sparkle.views ?? {}).filter((layout) => viewStreams(sparkle, layout).length > 0);
+    const all = Object.keys(sparkle.layouts ?? {}).filter((layout) => layoutStreams(sparkle, layout).length > 0);
     found = {
       all,
-      live: all.filter((layout) => viewStreams(sparkle, layout).some(readsLiveProps)),
-      hiding: all.filter((layout) => viewStreams(sparkle, layout).some((node) => canHide(sparkle, layout, node))),
+      live: all.filter((layout) => layoutStreams(sparkle, layout).some(readsLiveProps)),
+      hiding: all.filter((layout) => layoutStreams(sparkle, layout).some((node) => canHide(sparkle, layout, node))),
     };
     streamLayouts.set(sparkle, found);
   }
@@ -126,7 +126,7 @@ function hidingSetsPace(game: GameStage, beats: readonly Instructions[], line = 
   if (!hiding.some((layout) => reached.has(layout))) {
     return false;
   }
-  const pacings = [...reached].flatMap((layout) => viewStreams(game.program?.sparkle, layout).map(pacingOf));
+  const pacings = [...reached].flatMap((layout) => layoutStreams(game.program?.sparkle, layout).map(pacingOf));
   return pacingsDiffer(pacings, beats);
 }
 
@@ -253,7 +253,7 @@ function showsElsewhereIn(
     if (known) {
       return known;
     }
-    const found = viewStreams(sparkle, layout).filter((node, at) =>
+    const found = layoutStreams(sparkle, layout).filter((node, at) =>
       takesLine(game, { node, at: { layout, index: at } }, line(index).routed),
     );
     taken.set(key, found);
@@ -276,7 +276,7 @@ function gatheringOf(
 ): (index: number) => GatheredLine {
   const ui = game.module.ui;
   const opened = ui.autoLayoutsAfter(line(0).after).includes(layout);
-  const nodes = viewStreams(game.program?.sparkle, layout).map((node, index) => ({ node, at: { layout, index } }));
+  const nodes = layoutStreams(game.program?.sparkle, layout).map((node, index) => ({ node, at: { layout, index } }));
   const live = nodes.some(({ node }) => readsLiveProps(node));
   const last = beats.length - 1;
   const unfinished = (index: number) => index > 0 && index === last && pending(beats[index]!);
@@ -357,12 +357,12 @@ const restarts = (own: LayoutInstruction[], layout: string): boolean =>
   own.some(
     (event) =>
       event.name === layout &&
-      (event.control === ViewVerb.clear || event.control === ViewVerb.close),
+      (event.control === LayoutVerb.clear || event.control === LayoutVerb.close),
   );
 
 function layoutsRead(game: GameStage, { own, after }: RunLine): string[] {
   const opened = game.module.ui.openedLayoutsAfter(after);
-  const closed = own.filter((event) => event.control === ViewVerb.close).map((event) => event.name);
+  const closed = own.filter((event) => event.control === LayoutVerb.close).map((event) => event.name);
   const { live } = layoutsWithStreams(game);
   return [...opened, ...live.filter((layout) => closed.includes(layout) && !opened.includes(layout))];
 }

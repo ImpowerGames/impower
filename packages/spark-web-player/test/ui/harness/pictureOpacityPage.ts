@@ -1,4 +1,5 @@
 import { EventMessage } from "../../../../spark-engine/src/game/core/classes/messages/EventMessage";
+import { AudioClock } from "../../../src/app/AudioClock";
 import { bootPlayer, flush } from "./playerBoot";
 
 const MAIN_URI = "inmemory:///main.sd";
@@ -60,7 +61,7 @@ function look(el: HTMLElement): Look {
 
 const looks = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(`#game-ui ${selector}`)).map(look);
 
-async function boot(source: string, css: string, play: boolean, beforeConnect?: (game: any) => void) {
+export async function boot(source: string, css: string, play: boolean, beforeConnect?: (game: any) => void) {
   ({ game, ui } = await bootPlayer(
     source,
     css,
@@ -79,13 +80,18 @@ async function boot(source: string, css: string, play: boolean, beforeConnect?: 
   ));
 }
 
-async function step(deltaMS: number) {
+export function holdLines(ms: number): void {
+  ui.app.audioClock = new AudioClock(0, () => performance.now());
+  ui.app.audioClock.setContext({ state: "running", currentTime: 0, outputLatency: ms / 1000 });
+}
+
+export async function step(deltaMS: number) {
   coordinator()?.onUpdate({ deltaMS });
   await flush();
   return frame();
 }
 
-async function rest(frames = 30) {
+export async function rest(frames = 30) {
   for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
     await step(16);
   }
@@ -94,7 +100,7 @@ async function rest(frames = 30) {
   }
 }
 
-const click = () =>
+export const click = () =>
   coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
 
 async function record(selector: string, ms: number): Promise<Frame[]> {
@@ -154,7 +160,7 @@ async function settles(target: string, sequence: unknown[], ms: number): Promise
   return settled;
 }
 
-async function preview(line: number, selector: string): Promise<Look[]> {
+export async function preview(line: number, selector: string): Promise<Look[]> {
   await game.preview(MAIN_URI, line);
   await flush(30);
   for (let i = 0; i < 30; i += 1) {
@@ -173,13 +179,13 @@ async function replayBeat(from: number, line: number, selector: string, ms: numb
   return record(selector, ms);
 }
 
-async function stepBack(selector: string): Promise<Look[]> {
+export async function stepBack(selector: string): Promise<Look[]> {
   await rest();
   await Promise.all([game.rollBack("beat"), rest()]);
   return looks(selector);
 }
 
-async function loadSave(source: string, css: string, selector: string): Promise<Look[]> {
+export async function loadSave(source: string, css: string, selector: string): Promise<Look[]> {
   await rest();
   const saved = game.saveHere();
   await boot(source, css, true, (loading) => {

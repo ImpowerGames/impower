@@ -87,7 +87,7 @@ export interface PredictedBeats {
 }
 
 function nextPictureLine(beats: SceneBeat[]): number {
-  const first = beats.findIndex((beat) => beat.image?.length || beat.views);
+  const first = beats.findIndex((beat) => beat.image?.length || beat.layouts);
   if (first < 0) {
     return 0;
   }

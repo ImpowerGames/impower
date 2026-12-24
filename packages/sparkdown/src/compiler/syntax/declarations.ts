@@ -12,7 +12,7 @@ export const TOP_LEVEL_STATEMENT_MESSAGE =
 const DECLARATIONS = nodeNameSet([
   "Run",
   "LuauDefine",
-  "LuauView",
+  "LuauLayout",
   "LuauScreen",
   "LuauComponent",
   "LuauExternalDeclaration",
@@ -55,6 +55,19 @@ export function topLevelStatements(
     }
   }
   return found;
+}
+
+export function insideFlow(topLevelNode: SyntaxNode): boolean {
+  let depth = 0;
+  for (let node = topLevelNode.prevSibling; node; node = node.prevSibling) {
+    if (node.name === "LuauEndKeyword") {
+      depth -= 1;
+    } else if (FLOWS.has(node.name)) {
+      depth += 1;
+      if (depth > 0) return true;
+    }
+  }
+  return false;
 }
 
 export function sceneStatementsAfterBranches(

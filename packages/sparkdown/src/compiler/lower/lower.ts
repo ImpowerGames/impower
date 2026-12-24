@@ -238,7 +238,7 @@ const NODE_LOWERERS: Readonly<Partial<Record<SparkdownNodeName, NodeLowerer>>> =
   LuauSparkdownSequentialAlternatorBlock: lowerSparkdownSequentialAlternatorBlock,
   LuauSparkdownSingleLineSequentialAlternatorBlock: lowerSparkdownSequentialAlternatorBlock,
   LuauDefine: amendable(lowerDefineNode),
-  LuauView: amendable((nodeRef, ctx) => lowerLuauUI(nodeRef, ctx, "view")),
+  LuauLayout: amendable((nodeRef, ctx) => lowerLuauUI(nodeRef, ctx, "layout")),
   LuauScreen: amendable(lowerLuauScreen),
   LuauComponent: amendable((nodeRef, ctx) => lowerLuauUI(nodeRef, ctx, "component")),
   LuauExternalDeclaration: lowerLuauExternalDeclaration,

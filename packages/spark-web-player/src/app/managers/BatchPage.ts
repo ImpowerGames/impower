@@ -6,11 +6,15 @@ import { CreateElementMessage, type CreateElementParams } from "../../../../spar
 import { DestroyElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/DestroyElementMessage";
 import { MoveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MoveElementMessage";
 import { ObserveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/ObserveElementMessage";
+import { PresenceElementsMessage, type PresenceElementsParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
 import { SetThemeMessage, type SetThemeParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SetThemeMessage";
 import { ShowingMessage, type ShowingParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/ShowingMessage";
 import { SweepReconcileMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SweepReconcileMessage";
-import { UpdateElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
+import { UpdateElementMessage, type UpdateElementParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { COLOR_SCHEME_ATTRIBUTE } from "../../../../spark-dom/src/utils/getStyleContent";
+import { LEAVING_ATTRIBUTE, REMOVED } from "../../../../sparkle-style-transformer/src/utils/leavingCondition";
+import { PRESENCE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { copyLeaving, stampLeaving, unstampLeaving } from "../utils/leavingStamp";
 import { copyUpdatedStyle, noteUpdatedStyle, undoUpdatedStyle } from "../utils/updatedStyle";
 
 type Identified = Element & { __sdId?: string; __sdCreate?: string; __sdAttrs?: string[]; __sdShowing?: Map<string, number> };
@@ -49,7 +53,10 @@ export const findTargets = (root: Element, target: string): HTMLElement[] => {
   if (!selector) {
     return [];
   }
-  const classed = Array.from(root.querySelectorAll(selector)) as HTMLElement[];
+  const classed = (Array.from(root.querySelectorAll(selector)) as HTMLElement[]).filter(
+    (el) =>
+      el.getAttribute(LEAVING_ATTRIBUTE) !== REMOVED && !el.parentElement?.closest(`[${LEAVING_ATTRIBUTE}]`),
+  );
   const named = classed.filter((el) => el.className === name);
   const matches = named.length > 0 ? named : classed;
   if (instance) {
@@ -69,14 +76,20 @@ const reshapes = (op: IMessage): boolean => {
     CreateElementMessage.type.isRequest(msg) ||
     DestroyElementMessage.type.isRequest(msg) ||
     MoveElementMessage.type.isRequest(msg) ||
+    PresenceElementsMessage.type.isRequest(msg) ||
     SetThemeMessage.type.isRequest(msg) ||
     BeginReconcileMessage.type.isNotification(op as NotificationMessage) ||
     SweepReconcileMessage.type.isNotification(op as NotificationMessage)
   );
 };
 
+const endsPresence = (msg: RequestMessage): msg is RequestMessage<string, UpdateElementParams> =>
+  UpdateElementMessage.type.isRequest(msg) && msg.params.attributes != null && PRESENCE_ATTRIBUTE in msg.params.attributes;
+
 export class BatchPage {
   protected pending: IMessage[] = [];
+
+  protected lifted = new Set<HTMLElement>();
 
   protected reconciling: boolean;
 
@@ -118,6 +131,7 @@ export class BatchPage {
     }
     if (
       reshapes(op) ||
+      this.releases(op as RequestMessage) ||
       (this.styled &&
         (ShowingMessage.type.isNotification(note) || UpdateElementMessage.type.isRequest(op as RequestMessage))) ||
       (this.reconciling &&
@@ -126,6 +140,14 @@ export class BatchPage {
     ) {
       this.pending.push(op);
     }
+  }
+
+  protected releases(msg: RequestMessage): boolean {
+    if (!endsPresence(msg)) {
+      return false;
+    }
+    const real = this.host.element(msg.params.element);
+    return this.copy != null || this.pending.length > 0 || real?.hasAttribute(LEAVING_ATTRIBUTE) === true;
   }
 
   sweep(): void {
@@ -168,7 +190,11 @@ export class BatchPage {
     const ops = this.pending;
     this.pending = [];
     for (const op of ops) {
-      this.replay(copy, op);
+      if (PresenceElementsMessage.type.isRequest(op as RequestMessage)) {
+        this.replayPresence(copy, (op as RequestMessage<string, PresenceElementsParams>).params.effects);
+      } else {
+        this.replay(copy, op);
+      }
     }
     return copy;
   }
@@ -216,6 +242,7 @@ export class BatchPage {
         if (className != null) {
           el.setAttribute("class", className);
         }
+        copyLeaving(from, el);
       }
       const id = (from as Identified).__sdId;
       if (id) {
@@ -313,7 +340,7 @@ export class BatchPage {
       if (id) {
         const existing = find(id);
         if (existing && existing !== copy.root && existing.tagName.toLowerCase() === type.toLowerCase()) {
-          el = existing;
+          el = unstampLeaving(existing);
         } else if (existing && existing !== copy.root) {
           remove(existing);
         }
@@ -403,7 +430,7 @@ export class BatchPage {
     }
     if (UpdateElementMessage.type.isRequest(msg)) {
       copy.stale.delete(msg.params.element);
-      const el = find(msg.params.element);
+      const el = this.updated(find(msg.params.element), msg);
       if (!el || el === copy.root) {
         return;
       }
@@ -432,6 +459,23 @@ export class BatchPage {
         el.removeAttribute("class");
       } else {
         el.setAttribute("class", className);
+      }
+    }
+  }
+
+  protected updated(el: HTMLElement | undefined, msg: RequestMessage): HTMLElement | undefined {
+    return el && endsPresence(msg) ? unstampLeaving(el) : el;
+  }
+
+  protected replayPresence(copy: NonNullable<BatchPage["copy"]>, effects: PresenceElementsParams["effects"]): void {
+    for (const { element, presence, lifts, removed, arrival } of effects) {
+      const el = element ? this.lookup(copy, element) : undefined;
+      if (el && lifts && !el.closest(`[${LEAVING_ATTRIBUTE}]`)) {
+        [...this.lifted].filter((inner) => el.contains(inner)).forEach(unstampLeaving);
+        stampLeaving(el, this.host.overlay, removed);
+        this.lifted.add(el);
+      } else if (el && presence !== "hide" && arrival == null) {
+        unstampLeaving(el);
       }
     }
   }
