@@ -184,6 +184,10 @@ export function isCommentNode(node: { readonly name: string }): boolean {
   return node.name.includes("Comment");
 }
 
+export function endsLine(node: SyntaxNodeLike): boolean {
+  return node.name === "Newline" || (isCommentNode(node) && findFrom(node, (inner) => inner.name === "Newline") !== null);
+}
+
 export function isSyntaxTrivia(node: { readonly name: string }): boolean {
   return SYNTAX_TRIVIA.has(node.name) || isCommentNode(node);
 }
