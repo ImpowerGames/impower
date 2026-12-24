@@ -598,7 +598,8 @@ describe("an alternator word with no arms is an ordinary name (I-1651)", () => {
       }
       for (const word of ["match", "plural"]) {
         const offered = labels(source, word);
-        expect(offered, `${word}: ${source}`).toEqual(expect.arrayContaining(ordinary));
+        const unshadowed = ordinary.filter((label) => label !== word);
+        expect(offered, `${word}: ${source}`).toEqual(expect.arrayContaining(unshadowed));
         expect(offered.filter((label) => KEYWORDS.includes(label)), `${word}: ${source}`).toEqual(
           ordinary.filter((label) => KEYWORDS.includes(label)),
         );
