@@ -13,6 +13,8 @@ const TYPE_STARTS = /(?:^|[|&<({[,:]|->)\s*(?:[A-Za-z_]\w*)?$/;
 const OPENERS = new Set(["(", "{", "<", "["]);
 const CLOSERS = new Set([")", "}", ">", "]"]);
 const FIELD_BREAKS = new Set(["{", "}", ",", ";"]);
+const NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
+const TYPEOF = "typeof";
 
 export function typeBeforeCursor(line: string): { type: string; namesKey: boolean } | undefined {
   const { tokens, comments } = readLuauTrivia(line, 0, line.length);
@@ -22,8 +24,15 @@ export function typeBeforeCursor(line: string): { type: string; namesKey: boolea
   let typeFrom = -1;
   let valueDepth = 0;
   let open: string[] = [];
+  let previous = "";
   for (const { from, to, text } of tokens) {
-    if (typeFrom >= 0 && OPENERS.has(text)) {
+    const before = previous;
+    previous = text;
+    if (typeFrom >= 0 && before === TYPEOF && text === "(") {
+      open.push(TYPEOF);
+    } else if (typeFrom >= 0 && !open.includes(TYPEOF) && (text === "=" || ((text === "(" || text === "{") && NAME.test(before)))) {
+      typeFrom = -1;
+    } else if (typeFrom >= 0 && OPENERS.has(text)) {
       open.push(text);
     } else if (typeFrom >= 0 && open.length > 0) {
       if (CLOSERS.has(text)) open.pop();
@@ -35,14 +44,12 @@ export function typeBeforeCursor(line: string): { type: string; namesKey: boolea
     } else if (FIELD_BREAKS.has(text)) {
       entryFrom = to;
       typeFrom = -1;
-    } else if (text === "=") {
-      typeFrom = -1;
     } else if (text === ":" && typeFrom < 0 && ANNOTATED.test(code.slice(entryFrom, from))) {
       typeFrom = to;
       open = [];
     }
   }
-  if (typeFrom < 0) return undefined;
+  if (typeFrom < 0 || open.includes(TYPEOF)) return undefined;
   const type = code.slice(typeFrom);
   return { type, namesKey: open.at(-1) === "{" && /[,;]\s*\w*$/.test(type) };
 }

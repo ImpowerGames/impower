@@ -151,10 +151,29 @@ variables:
   LUAU_DEFINE_BODY_FOREIGN_CLOSER: (?:end{{LUAU_NAME_END}}(?!\p{L})|[)\]])
   # lookaround: a block nested in a define body (LuauDefineBlock) ends before a closer it did not open, as LUAU_NOT_BRACE_CLOSER reads one; a closer word that a letter outside ASCII continues is a key (`elseé = 2`, LUAU_DEFINE_LETTER_KEY), which the ASCII name end alone would leave the block to end before.
   LUAU_DEFINE_BLOCK_FOREIGN_CLOSER: (?:{{LUAU_CLOSER}}(?!\p{L})|[)\]])
-  LUAU_NOT_TYPE_PARENTHESIS_CLOSER: (?:[\]}]|{{LUAU_SINGLE_EQUALS}}|{{LUAU_TYPE_GENERIC_CLOSER}})
-  LUAU_NOT_TYPE_SQUARE_BRACKET_CLOSER: (?:[)}]|{{LUAU_SINGLE_EQUALS}}|{{LUAU_TYPE_GENERIC_CLOSER}})
-  LUAU_NOT_TYPE_BRACE_CLOSER: (?:[)\]]|{{LUAU_SINGLE_EQUALS}}|{{LUAU_TYPE_GENERIC_CLOSER}})
+  LUAU_NOT_TYPE_PARENTHESIS_CLOSER: (?:[\]}]|{{LUAU_TYPE_GENERIC_CLOSER}})
+  LUAU_NOT_TYPE_SQUARE_BRACKET_CLOSER: (?:[)}]|{{LUAU_TYPE_GENERIC_CLOSER}})
+  LUAU_NOT_TYPE_BRACE_CLOSER: (?:[)\]]|{{LUAU_TYPE_GENERIC_CLOSER}})
   LUAU_NOT_TYPE_GENERIC_CLOSER: (?:[)\]}])
+  LUAU_DEFINITION_KEYWORD: (?:define|override|replace)
+  LUAU_TYPED_STATEMENT_WORD: (?:export|type|local|const|function|return)
+  # lookaround: a type's bracket that opens after a property's key and `:` ends at the `=` of the property's value (`items: { x: number = { x = 1 }`), where `LuauAssignmentOperation` reads it. Only the line before the bracket tells it from the same bracket in a type alias, whose `=` gives a parameter its default (`type Box<T = number>`).
+  LUAU_AFTER_PROPERTY_COLON: (?<=^[^:\n]*[:](?:[^:\n][^\n]*)?)
+  # lookaround: as for `LUAU_AFTER_PROPERTY_COLON`; a line that begins as a statement which holds a type is no property's.
+  LUAU_NOT_AFTER_TYPED_STATEMENT: (?<!^{{WS}}*[&][^\n]*|^{{WS}}*{{LUAU_TYPED_STATEMENT_WORD}}{{WS}}+[a-zA-Z_][^\n]*|^store{{WS}}[^\n]*)
+  LUAU_IN_DEFINE_TYPE_LINE: (?:{{LUAU_AFTER_PROPERTY_COLON}}{{LUAU_NOT_AFTER_TYPED_STATEMENT}})
+  LUAU_TYPE_VALUE_TEXT: (?:[^(){}\[\]"'\n]|"[^"\n]*"|'[^'\n]*')
+  LUAU_TYPE_VALUE_NESTED_1: (?:{{LUAU_TYPE_VALUE_TEXT}}|[({\[]{{LUAU_TYPE_VALUE_TEXT}}*[)}\]])
+  LUAU_TYPE_VALUE_NESTED_2: (?:{{LUAU_TYPE_VALUE_TEXT}}|[({\[]{{LUAU_TYPE_VALUE_NESTED_1}}*[)}\]])
+  LUAU_TYPE_VALUE_NESTED_3: (?:{{LUAU_TYPE_VALUE_TEXT}}|[({\[]{{LUAU_TYPE_VALUE_NESTED_2}}*[)}\]])
+  LUAU_TYPE_CLOSER_AFTER_VALUE: (?:{{LUAU_TYPE_VALUE_NESTED_3}}*[)}\]])
+  LUAU_TYPE_GENERIC_CLOSER_AFTER_VALUE: (?:(?:[^>\n-]|[-][>]?)*[>])
+  # lookaround: `LuauDefine` on one line closes after its properties, so a closer after an `=` there may be the definition's and not the type's.
+  LUAU_DEFINE_HEADER_LINE_BEHIND: (?<=^{{WS}}*{{LUAU_DEFINITION_KEYWORD}}{{WS}}[^\n]*)
+  # lookaround: an `=` that the bracket's own closer follows on its line was written inside the type (`{ x: number = 5 } = { x = 5 }`), so the bracket keeps it for `LuauUnreadToken` and closes at its closer; its rival is `LuauAssignmentOperation`.
+  LUAU_DEFINE_TYPE_VALUE_AHEAD: (?:{{WS}}*{{LUAU_SINGLE_EQUALS}}(?!{{LUAU_TYPE_CLOSER_AFTER_VALUE}})|{{WS}}*{{LUAU_SINGLE_EQUALS}}{{LUAU_DEFINE_HEADER_LINE_BEHIND}}(?!{{LUAU_TYPE_CLOSER_AFTER_VALUE}}{2}))
+  # lookaround: as for `LUAU_DEFINE_TYPE_VALUE_AHEAD`, with the `>` that closes a type's arguments.
+  LUAU_DEFINE_TYPE_ARGUMENT_VALUE_AHEAD: (?:(?!{{WS}}*{{LUAU_SINGLE_EQUALS}}{{LUAU_TYPE_GENERIC_CLOSER_AFTER_VALUE}}){{LUAU_DEFINE_TYPE_VALUE_AHEAD}})
   # lookaround: `LUAU_TYPE_BINARY_OPERATORS` reads a function type's `->` whole, so a `>` right after a `-` is the arrow's, never a generic's closer.
   LUAU_TYPE_GENERIC_CLOSER: (?:(?<![-])[>])
   LUAU_GLUED_KEYWORD: (?:(?:then|do|end|else|elseif|until){{LUAU_NAME_END}})
@@ -863,7 +882,7 @@ variables:
   # and a rule sees no capture of its parent, so only the text behind the
   # `{` on its line can tell the kinds apart. A header holds no `{`, so the
   # text behind stops at the define the `{` belongs to.
-  LUAU_CONFIG_DEFINE_HEADER_BEHIND: (?<=^{{WS}}*(?:define|override|replace){{WS}}+{{LUAU_CONFIG_DEFINE_KIND}}(?:[.][^{\r\n]*|{{WS}}[^{\r\n]*)?)
+  LUAU_CONFIG_DEFINE_HEADER_BEHIND: (?<=^{{WS}}*{{LUAU_DEFINITION_KEYWORD}}{{WS}}+{{LUAU_CONFIG_DEFINE_KIND}}(?:[.][^{\r\n]*|{{WS}}[^{\r\n]*)?)
   # lookaround: a quoted value whose closing quote ends the value opens
   # `LuauConfigQuotedValue`; its rival is `LuauExpression`, tried after it,
   # which reads a string that an operator or a call goes on from as it
@@ -8386,7 +8405,7 @@ repository:
 
   LuauNamedTypeArguments:
     brackets: true
-    begin: ([<])
+    begin: ({{LUAU_IN_DEFINE_TYPE_LINE}}([<])|[<])
     beginCaptures:
       1:
         patterns:
@@ -8396,7 +8415,7 @@ repository:
       - { include: "#LuauUnreadToken" }
     # lookaround: LuauReturnStatement must escape unfinished arguments before
     # indentation is consumed; splitting the argument contents cannot do so.
-    end: (?={{BEAT}})|([>]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|(?={{WS}}*(?:{{LUAU_NOT_TYPE_GENERIC_CLOSER}}|{{LUAU_SINGLE_EQUALS}}))
+    end: (?={{BEAT}})|([>]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|(?={{WS}}*{{LUAU_NOT_TYPE_GENERIC_CLOSER}})|(?!\2)(?={{LUAU_DEFINE_TYPE_ARGUMENT_VALUE_AHEAD}})
     endCaptures:
       1:
         patterns:
@@ -8501,7 +8520,7 @@ repository:
 
   LuauTypeGenerics:
     brackets: true
-    begin: ([<])
+    begin: ({{LUAU_IN_DEFINE_TYPE_LINE}}([<])|[<])
     beginCaptures:
       1:
         patterns:
@@ -8511,7 +8530,7 @@ repository:
       - { include: "#LuauUnreadToken" }
     # lookaround: LuauReturnStatement must escape an unfinished generic type.
     # Splitting the type patterns cannot return indentation to its statement.
-    end: (?={{NAMED_BEAT}})|([>]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|(?={{WS}}*{{LUAU_NOT_TYPE_GENERIC_CLOSER}})
+    end: (?={{NAMED_BEAT}})|([>]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|(?={{WS}}*{{LUAU_NOT_TYPE_GENERIC_CLOSER}})|(?!\2)(?={{LUAU_DEFINE_TYPE_ARGUMENT_VALUE_AHEAD}})
     endCaptures:
       1:
         patterns:
@@ -8526,7 +8545,7 @@ repository:
 
   LuauTypeTableStruct:
     brackets: true
-    begin: ([{])
+    begin: ({{LUAU_IN_DEFINE_TYPE_LINE}}([{])|[{])
     beginCaptures:
       1:
         patterns:
@@ -8545,7 +8564,7 @@ repository:
       - { include: "#LuauUnreadToken" }
     # lookaround: LuauReturnStatement must escape an unfinished table type.
     # Splitting the type patterns cannot return indentation to its statement.
-    end: (?={{NAMED_BEAT}})|([}]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|(?={{WS}}*{{LUAU_NOT_TYPE_BRACE_CLOSER}})
+    end: (?={{NAMED_BEAT}})|([}]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|(?={{WS}}*{{LUAU_NOT_TYPE_BRACE_CLOSER}})|(?!\2)(?={{LUAU_DEFINE_TYPE_VALUE_AHEAD}})
     endCaptures:
       1:
         patterns:
@@ -8560,7 +8579,7 @@ repository:
 
   LuauTypeTableIndexer:
     brackets: true
-    begin: (\[)
+    begin: ({{LUAU_IN_DEFINE_TYPE_LINE}}(\[)|\[)
     beginCaptures:
       1:
         patterns:
@@ -8571,7 +8590,8 @@ repository:
       - { include: "#ExtraWhitespace" }
       - { include: "#Newline" }
       - { include: "#LuauUnreadToken" }
-    end: (?={{NAMED_BEAT}})|(\])|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|(?={{WS}}*{{LUAU_NOT_TYPE_SQUARE_BRACKET_CLOSER}})
+    # lookaround: an index in a property's type that has no `]` ends at the `=` of the property's value, which `LuauAssignmentOperation` reads.
+    end: (?={{NAMED_BEAT}})|(\])|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|(?={{WS}}*{{LUAU_NOT_TYPE_SQUARE_BRACKET_CLOSER}})|(?!\2)(?={{LUAU_DEFINE_TYPE_VALUE_AHEAD}})
     endCaptures:
       1:
         patterns:
@@ -8613,7 +8633,7 @@ repository:
 
   LuauTypeFunctionParameters:
     brackets: true
-    begin: ([(])
+    begin: ({{LUAU_IN_DEFINE_TYPE_LINE}}([(])|[(])
     beginCaptures:
       1:
         patterns:
@@ -8629,7 +8649,7 @@ repository:
     # lookaround: LuauReturnStatement and other statements must start outside
     # an unclosed type parameter list. Reordering its type patterns cannot
     # return already-consumed indentation; yield before that whitespace.
-    end: (?={{NAMED_BEAT}})|([)]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|(?={{WS}}*{{LUAU_NOT_TYPE_PARENTHESIS_CLOSER}})
+    end: (?={{NAMED_BEAT}})|([)]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|(?={{WS}}*{{LUAU_NOT_TYPE_PARENTHESIS_CLOSER}})|(?!\2)(?={{LUAU_DEFINE_TYPE_VALUE_AHEAD}})
     endCaptures:
       1:
         patterns:

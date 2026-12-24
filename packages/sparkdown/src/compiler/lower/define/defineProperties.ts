@@ -185,7 +185,7 @@ export function reportAfterOpenMark(mark: SyntaxNode, ctx: LowerContext): Syntax
   const missing = openMissingType(mark);
   if (missing) report("Expected a type after `...:`, as in `...: number`.", mark.from, missing.to);
   const after = last === mark ? null : lineTextSpan(last.to, mark.parent?.to ?? last.to, ctx);
-  if (!after || ctx.lineNumber(after.from) !== ctx.lineNumber(last.from)) return last;
+  if (!after || ctx.lineNumber(after.from) !== fieldEndLine(last, ctx)) return last;
   if (nextLuauToken(0, after.text)?.text !== "=") return last;
   report("`...` takes no value: it lets any property be added here. Write the property itself, as in `key = value`.", after.from, after.to);
   return skipSiblingThrough(last, after.to);

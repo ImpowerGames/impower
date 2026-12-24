@@ -1,5 +1,5 @@
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
-import { findChildByName, nodeNameSet } from "@impower/sparkdown/src/compiler/syntax";
+import { findChildByName, nodeNameSet, scopeOf } from "@impower/sparkdown/src/compiler/syntax";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 
@@ -10,8 +10,6 @@ const TYPE_DECLARATIONS: ReadonlySet<string> = nodeNameSet([
   "LuauSparkdownExplicitDataTypeDeclaration",
   "LuauFunctionTypeDeclaration",
 ]);
-
-const READ_WITHOUT_THEIR_FLOW: ReadonlySet<string> = nodeNameSet(["LuauDefine", "LuauFunctionDefinition"]);
 
 const ELSE_BLOCKS: ReadonlySet<string> = nodeNameSet([
   "LuauElseifBlock",
@@ -58,6 +56,9 @@ const typeNamesOfBlocksAround = (inner: SyntaxNode): SyntaxNode[] => {
   return names;
 };
 
+const isReadWithItsFlow = (node: SyntaxNode, read: (from: number, to: number) => string): boolean =>
+  node.name === "LuauFunctionDefinition" ? scopeOf(node, read) === "local" : node.name !== "LuauDefine";
+
 export const typeNamesInScope = (
   tree: Tree,
   offset: number,
@@ -79,9 +80,7 @@ export const typeNamesInScope = (
       if (name) levels.at(-1)!.names.push(read(name.from, name.to));
     }
     const holdsOffset = node.from < offset && (node.nextSibling?.from ?? tree.length) >= offset;
-    if (holdsOffset && !READ_WITHOUT_THEIR_FLOW.has(node.name)) {
-      for (const level of levels) level.reached = true;
-    }
+    if (holdsOffset && isReadWithItsFlow(node, read)) levels.at(-1)!.reached = true;
   }
   while (levels.length > 0) closeLevel();
   for (const { from, to } of typeNamesOfBlocksAround(tree.resolveInner(offset, -1))) aliases.add(read(from, to));

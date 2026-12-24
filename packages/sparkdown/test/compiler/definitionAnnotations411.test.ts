@@ -197,6 +197,14 @@ describe("`...: Type` types an open block's values (I-411)", () => {
     ]);
     expect(problems(define("stats {", "  ...: number", "}", "names {", "  ...: string", "}"))).toEqual([]);
   });
+
+  test.each([
+    ["on one line", ["  ...: { x: number } = 0"], "2:23-2:26"],
+    ["over lines", ["  ...: { x: number,", "    y: string } = 0"], "3:18-3:21"],
+  ])("a value after its type %s is told that `...` takes none", (_, lines, at) => {
+    const message = "`...` takes no value: it lets any property be added here. Write the property itself, as in `key = value`.";
+    expect(problems(define("stats {", ...lines, "}"))).toEqual([`${at} ${message}`]);
+  });
 });
 
 describe("a `type` alias resolves in an annotation (I-411)", () => {
@@ -453,6 +461,11 @@ describe("a line whose type has no value is a line with an error for the lints (
     ["a word in a `style`", 'define style.mine { a = color("red"); blend: fade }\n'],
     ["an `override`", 'define hero { a = 1 }\noverride hero { a = color("red"), b: number }\n'],
     ["a function", 'function make()\n  define hero { a = color("red"), b: number }\nend\n'],
+    ["an unfinished type after a parenthesised key", 'define hero { a = color("red"), (max hp): number | }\n'],
+    ["an unfinished type after a bracket key", 'define hero { a = color("red"), ["max hp"]: number | }\n'],
+    ["an unfinished type after a reserved word", 'define hero { a = color("red"), then: number | }\n'],
+    ["an unfinished type after `...:`", 'define hero { a = color("red"), ...: number | }\n'],
+    ["no type after `...:`", 'define hero { a = color("red"), ...: }\n'],
   ])("%s", (_, source) => {
     expect(calls(source)).toBe(0);
   });
@@ -633,6 +646,17 @@ describe("a definition inside a function is checked too (I-411)", () => {
     ]);
   });
 
+  test.each([
+    ["`return`", ["return"]],
+    ["`return` with a value", ["return 1"]],
+    ["`break`", ["for i = 1, 3 do", "  break"], ["end"]],
+  ])("after %s its values check, and nothing else is reported", (_, before, after: string[] = []) => {
+    const body = [...before, 'define foe { hp: number = "x" }', ...after];
+    const source = `function make()\n${body.map((line) => `  ${line}\n`).join("")}end\nstore made = make()\n`;
+    const at = before.length + 1;
+    expect(problems(source)).toEqual([mismatch(`${at}:28-${at}:31`, "number", "string")]);
+  });
+
   test("the function runs as it does without the types", () => {
     const source = (a: string, b: string) =>
       `define foe {\n  hp = 1\n  name = ""\n}\n${inside("power: number", "local bonus = 2", "define foe.big {", `  hp${a} = power + bonus`, `  name${b} = "Ogre"`, "}")}`;
@@ -663,6 +687,7 @@ describe("a bracket that a type leaves open (I-411)", () => {
     ["the outer table's", "items: { a: { x: number } = { a = 1 }", unclosed("1:28-1:29", "}", "{", "column 10")],
     ["a group's", "items: (number | string = 1", unclosed("1:26-1:27", ")", "(", "column 10")],
     ["a type argument's", "items: Box<number = 1", unclosed("1:20-1:21", ">", "<", "column 13")],
+    ["a generic function's", "items: <T = 1", unclosed("1:12-1:13", ">", "<", "column 10")],
   ])("%s ends the type at the `=` of its value", (_, line, error) => {
     const source = `${define(line, 'ok: number = "bad"')}${AFTER}type Box<T> = { of: T }\n`;
     expect(problems(source)).toEqual([error, mismatch("2:15-2:20", "number", "string"), mismatch("5:17-5:20", "string", "number")]);
@@ -740,6 +765,26 @@ describe("a bracket that a type leaves open (I-411)", () => {
     const open = line.slice(0, close) + line.slice(close + 1);
     expect(edit(close, close + 1, "")).toEqual(reportsOf(compile(around(open))));
     expect(edit(close, close, line[close]!)).toEqual(reportsOf(compile(around(line))));
+  });
+
+  test.each([
+    ["one default", "type Foo<T = number> = { x: T }"],
+    ["two defaults", "export type Foo<T = number, U = string> = { x: T, y: U? }"],
+    ["a table as the default", "type Foo<T = { x: number }> = T"],
+    ["a default for a list of types", "type Foo<T = number, U... = (number, string)> = { x: T, y: ((U...) -> ())? }"],
+    ["defaults over lines", "type Foo<\n  T = number,\n  U = string\n> = { x: T, y: U? }"],
+  ])("the `=` of a type parameter's default is no value: %s", (_, alias) => {
+    expect(problems(`${define('f: Foo = { x = "bad" }')}${alias}\n`)).toEqual([mismatch("1:17-1:22", "number", "string")]);
+  });
+
+  test.each([
+    ["an alias", "type Foo = { x: number = 5 }\n", "0:23-0:24", "column 12"],
+    ["a parameter", "function make(a: { x: number = 5 })\n  return a\nend\n", "0:29-0:30", "column 18"],
+    ["a local", "function make()\n  local a: { x: number = 5 } = { x = 5 }\n  return a\nend\n", "1:23-1:24", "column 12"],
+    ["a property whose type is closed", define("items: { x: number = 5 } = { x = 5 }"), "1:21-1:22", "column 10"],
+  ])("a table type that closes after an `=` keeps its `}`: %s", (_, source, at, where) => {
+    expect(errors(source)).toEqual([unclosed(at, "}", "{", where)]);
+    expect(nodesNamed(source, "LuauTypeTableStruct")).toEqual(["{ x: number = 5 }"]);
   });
 
   test("a type over several lines with no value is told of on one line", () => {
@@ -885,6 +930,11 @@ describe("annotations are highlighted as types (I-411)", () => {
       "with a bracket left open",
       define("items: { x: number = { x = red }", "ok: string = blue", "group: (Mood | nil = red", "box: Pair<Mood = red", "last: boolean = red"),
       "number string Mood nil Pair Mood boolean",
+    ],
+    [
+      "beside an alias with a default",
+      `type Foo<T = Mood> = { x: T }\n${define("items: Foo<number = red", "id: <T = red", "ok: string = blue")}`,
+      "Foo T Mood T Foo number T string",
     ],
   ])("both parsers read every name in a definition's types, and no other word, as a type: %s", async (_, define, names) => {
     const written = names.split(" ");

@@ -370,6 +370,7 @@ function topLevelMembers(names: LuauNameFacts, prelude: AstStatBlock, misread: r
 
 function collectErrorLinesAndMisreads(
   allUnits: readonly LuauAstUnit[],
+  definitions: readonly LuauAstUnit[],
   outside: readonly OutsideReading[],
   starts: number[],
   text: string,
@@ -386,6 +387,9 @@ function collectErrorLinesAndMisreads(
     const offsets = new Offsets(starts, unit.lines);
     for (const { location } of unit.errors) addError(offsets, location);
     for (const source of unit.statements) addMisread(source.statement, offsets, unit.errors);
+  }
+  for (const { errors, lines } of definitions) {
+    for (const { location } of errors) addError(new Offsets(starts, lines), location);
   }
   for (const { expr, errors: found } of outside) {
     for (const { location } of found) addError(documentOffsets, location);
@@ -457,7 +461,7 @@ export function getDocumentLintFacts(
   const names = collectNameFacts(roots, text);
   names.uncertainNames = uncertainNames(nodes, text, names);
   const documentOffsets = new Offsets(starts, undefined);
-  const { errorLines, misreadStatements } = collectErrorLinesAndMisreads(allUnits, outside, starts, text);
+  const { errorLines, misreadStatements } = collectErrorLinesAndMisreads(allUnits, units.definitions, outside, starts, text);
   errorLines.push(...unvaluedPropertyLines(nodes, text));
   const outsideRanges = outside.map(({ expr }) => documentOffsets.range(expr.location));
   const parameterStarts = new Set<number>();

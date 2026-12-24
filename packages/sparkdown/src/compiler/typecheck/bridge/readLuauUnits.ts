@@ -348,10 +348,12 @@ function writeDefinitionsInto(tokenizer: LuauTokenizer, cache: LuauDocumentCache
 
 function reportDefinitionsAlone(unit: LuauAstUnit, written: readonly DefinitionTokensRead[]): LuauAstUnit {
   const unreadTypes = written.flatMap(({ brokenTypes }) => brokenTypes.map(brokenTypeSpan));
+  const opened = written.flatMap(({ tokenizer }) => tokenizer.tokens.filter(({ text, from, to }) => text === "do" && from === to));
+  const isAtOpened = ({ location }: LuauSyntaxError) => opened.some((token) => token.location.begin.equals(location.begin));
   return {
     ...unit,
     kind: "definition",
-    errors: withOneErrorPerType(unit.errors, unreadTypes),
+    errors: withOneErrorPerType(unit.errors.filter((error) => !isAtOpened(error)), unreadTypes),
     unreadTypes,
     reportedIn: written.map(({ tokenizer }) => spanOf(tokenizer.tokens)),
   };

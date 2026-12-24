@@ -38,6 +38,7 @@ describe("type names complete after `:` in a definition (I-411)", () => {
     ["after an escaped quote", '  mood: "\\"" | @1'],
     ["after a comment", "  mood: --[[how]] @1"],
     ["after a comment that holds a quote", '  mood --[["]]: @1'],
+    ["after a `typeof`", "  mood: typeof(hp) | @1"],
     ["after a type in brackets that holds a quote", `  mood: { "it's" } | @1`],
   ])("%s", (_, body) => {
     expect(typesIn(body)).toEqual(TYPES);
@@ -57,6 +58,13 @@ describe("type names complete after `:` in a definition (I-411)", () => {
     ["in a call on a later line", "  hp = compute(\n    obj:@1\n  )"],
     ["in an `if` value on a later line", "  hp = if true then\n    obj:@1\n  else 1"],
     ["in an item's call on a later line", "  stats {\n    compute(\n      obj:@1\n    )\n  }"],
+    ["in a method call's arguments", "  stats {\n    obj:make(@1)\n  }"],
+    ["in a method call's later argument", "  stats {\n    obj:make(1, @1)\n  }"],
+    ["in a method call's table", "  stats {\n    obj:make{ @1 }\n  }"],
+    ["in the value after a type left open", "  mood: { hp: number = @1"],
+    ["in the value's table after a type left open", "  mood: { hp: number = { @1 }"],
+    ["in a `typeof`", "  mood: typeof(@1)"],
+    ["in a call in a `typeof`", "  mood: typeof(compute(@1))"],
     ["in a quoted type", '  mood: "ca@1"'],
     ["in a comment", "  -- mood: @1"],
     ["after a cast", "  mood = hp :: @1"],
@@ -86,6 +94,16 @@ describe("type names complete after `:` in a definition (I-411)", () => {
       ["Else", "Rank"],
     ],
     ["a loop's, and not one of a block beside it", "function make(x)\n  do\n    type Beside = number\n  end\n  while x do\n    type Loop = number\n    @\n  end\nend\n", ["Loop"]],
+    [
+      "a scene's, in its local function",
+      "scene a\n  & type Rate = number\n  local function pay()\n    type Rank = number\n    @\n  end\nend\n",
+      ["Rank", "Rate"],
+    ],
+    [
+      "a branch's, and not its scene's",
+      "scene a\n  & type Outer = number\n  branch b\n    & type Inner = number\n    & local function pay()\n      @\n    end\n  end\nend\n",
+      ["Inner"],
+    ],
     ["none of a function before it", "function make()\n  type Rank = number\nend\n@\n", []],
   ])("with the types in scope: %s", (_, source, names) => {
     const define = "define foe { rank: @1 }";

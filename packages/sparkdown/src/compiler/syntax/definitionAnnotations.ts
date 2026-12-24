@@ -51,10 +51,14 @@ export const propertyBlock = ((property: LinkedNode): LinkedNode | null => {
 export const blockLevel = ((block: LinkedNode): LinkedNode | null =>
   findChildByName(block, "LuauDefineBlock_content")) as <N extends SyntaxNodeLike>(block: N) => NodeOf<N> | null;
 
+const UNFINISHED_TYPE = "LuauDefineUnfinishedType";
+const OPEN_MISSING_TYPE = "LuauDefineOpenMissingType";
+
 function unfinishedPropertyType(property: SyntaxNodeLike): SyntaxNodeLike | null {
   const content = findChildByName(property as LinkedNode, "LuauPropertyDefinition_content");
-  const typed = content && findChildByName(content, "LuauPropertyColonAssignment");
-  return typed ? unfinishedTypeOperator(typed) : null;
+  const colon = content && findChildByName(content, "LuauPropertyColonAssignment");
+  const held = colon ? findChildByName(colon, "LuauPropertyColonAssignment_content") : content;
+  return held && findChildByName(held, UNFINISHED_TYPE);
 }
 
 function writtenAnnotations<N extends SyntaxNodeLike>(
@@ -67,7 +71,9 @@ function writtenAnnotations<N extends SyntaxNodeLike>(
     for (let child = level?.firstChild ?? null; child; child = child.nextSibling) {
       if (child.name === DEFINE_OPEN_TYPE) {
         const annotation = getDescendent(ANNOTATION, child as LinkedNode);
+        const unfinished = getDescendent([UNFINISHED_TYPE, OPEN_MISSING_TYPE], child as LinkedNode);
         if (annotation) valued.push(annotation);
+        if (unfinished) unvalued.push(unfinished);
       } else if (child.name === "LuauDefineBlock") {
         readLevel(blockLevel(child));
       } else if (child.name === "LuauPropertyDefinition") {
@@ -100,7 +106,7 @@ export const unvaluedAnnotation = ((property: LinkedNode): LinkedNode | null => 
 }) as <N extends SyntaxNodeLike>(property: N) => NodeOf<N> | null;
 
 export const openMissingType = ((mark: LinkedNode): LinkedNode | null =>
-  getDescendent("LuauDefineOpenMissingType", lastOpenNode(mark)) ?? null) as <N extends SyntaxNodeLike>(mark: N) => NodeOf<N> | null;
+  getDescendent(OPEN_MISSING_TYPE, lastOpenNode(mark)) ?? null) as <N extends SyntaxNodeLike>(mark: N) => NodeOf<N> | null;
 
 export const unfinishedTypeOperator = ((node: LinkedNode): LinkedNode | null =>
   getDescendent("LuauDefineLastTypeOperator", node) ?? null) as <N extends SyntaxNodeLike>(node: N) => NodeOf<N> | null;
