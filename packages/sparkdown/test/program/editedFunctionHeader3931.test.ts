@@ -222,6 +222,29 @@ describe("an edit that changes what a name refers to reports what a new compile 
   });
 });
 
+describe("an edit inside a block's body (I-3931)", () => {
+  it.each([
+    ["a loop", "while a do"],
+    ["an if block", "if a then"],
+  ])("emits only the edited statement again, and keeps the chunk of %s around it", (_, head) => {
+    const s = programSession(
+      script(
+        "function run()",
+        "  local a = {}",
+        ...UNREAD,
+        `  ${head}`,
+        ...UNREAD.map((_, i) => `    print(${i})`),
+        "  end",
+        "end",
+      ),
+    );
+    s.edit("print(5)", "print(50)");
+    s.edit("print(3)", "print(a:deep(1), a:deep(2))");
+    expect(s.compiler.chunkStore!.emittedLastBuild).toBe(1);
+    expectSameAsNewCompile(s);
+  });
+});
+
 describe("an edit that moves a statement into an unfinished function reports what a new compile of the text reports (I-3931)", () => {
   it("a call and an assignment below a header cut before its parameters", () => {
     const rest = "n) return 1 end";

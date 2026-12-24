@@ -3,14 +3,19 @@ import {
   AstExpr,
   AstExprIndexName,
   AstExprLocal,
+  AstStatBlock,
   visitAst,
   type AstNode,
   type AstStat,
 } from "../../typecheck/luau/Ast";
-import type { Position } from "../../typecheck/luau/Location";
 import type { LowerContext } from "../context";
 import { offsetAt } from "./luauAst";
 import { reassignedConstName } from "./publishesConst";
+
+export interface StatementReading {
+  readonly places: string;
+  readonly bindings: string;
+}
 
 export const readsOwnLocal = (expr: AstExpr): boolean =>
   expr instanceof AstExprLocal && !expr.upvalue;
@@ -22,32 +27,34 @@ function bindingOf(node: AstNode): string {
   return node instanceof AstExpr && reassignedConstName(node) ? "const" : "";
 }
 
-function nameBindings(statement: AstStat, placeOf: (position: Position) => number): string[] {
+function ownBindings(statements: readonly AstStat[]): string {
   const bindings: string[] = [];
-  visitAst(statement, {
-    visit(node) {
+  let index = 0;
+  const visitor = {
+    visit(node: AstNode) {
+      if (node instanceof AstStatBlock) return false;
       const binding = bindingOf(node);
-      if (binding) bindings.push(`${binding}@${placeOf(node.location.begin)}`);
+      if (binding) bindings.push(`${binding}#${index}`);
+      index += 1;
       return true;
     },
-  });
-  return bindings;
+  };
+  for (const statement of statements) visitAst(statement, visitor);
+  return bindings.join(",");
 }
 
 export function statementReading(
   statements: readonly LuauStatementSource[],
   from: number,
   ctx: LowerContext,
-): string {
-  const placeOf = (position: Position) => offsetAt(position, ctx) - from;
-  return statements
-    .map(({ statement, nodes }) =>
-      [
-        placeOf(statement.location.begin),
-        placeOf(statement.location.end),
-        ...nodes.map((node) => node.from - from),
-        ...nameBindings(statement, placeOf),
-      ].join(","),
-    )
-    .join(";");
+): StatementReading {
+  const places = statements.map(({ statement, nodes }) => {
+    const { begin, end } = statement.location;
+    const offsets = [offsetAt(begin, ctx), offsetAt(end, ctx), ...nodes.map((node) => node.from)];
+    return offsets.map((at) => at - from).join(",");
+  });
+  return {
+    places: places.join(";"),
+    bindings: ownBindings(statements.map(({ statement }) => statement)),
+  };
 }
