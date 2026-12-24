@@ -1,3 +1,4 @@
+import { ownEntry } from "./ownEntry";
 import { walkLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 
@@ -68,7 +69,7 @@ const styleLooks = (styles: Record<string, unknown>, name: string): PresenceLook
 
 const scopeNames = (sparkle: Sparkle, scope: PresenceScope): Set<string> => {
   const names = new Set<string>();
-  const layout = scope.layout ? sparkle?.layouts?.[scope.layout] : undefined;
+  const layout = scope.layout ? ownEntry(sparkle?.layouts, scope.layout) : undefined;
   const screen = scope.screen ?? layout?.screen;
   if (scope.layout) {
     names.add(scope.layout);

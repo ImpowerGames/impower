@@ -1,3 +1,4 @@
+import { setStructField } from "../program/StructDefinition";
 import { oneValue } from "./CallArgs";
 import { ControlCommand } from "./ControlCommand";
 import { getPluralCategory } from "./PluralRules";
@@ -2399,7 +2400,7 @@ type StyleKeys = { [key: string]: StyleKeys | number | true };
 function styleKeys(table: ObjectValue | null, values: AbstractValue[]): StyleKeys {
   const keys: StyleKeys = {};
   for (const [key, value] of table?.value ?? []) {
-    keys[key] = isRecordTable(value) ? styleKeys(value, values) : values.push(value) - 1;
+    setStructField(keys, key, isRecordTable(value) ? styleKeys(value, values) : values.push(value) - 1);
   }
   return keys;
 }
@@ -2408,7 +2409,7 @@ function literalStyleKeys(table: AbstractValue | null | undefined): StyleKeys {
   const keys: StyleKeys = {};
   if (!(table instanceof ObjectValue)) return keys;
   for (const [key, value] of table.value!) {
-    keys[key] = isRecordTable(value) ? literalStyleKeys(value) : true;
+    setStructField(keys, key, isRecordTable(value) ? literalStyleKeys(value) : true);
   }
   return keys;
 }
@@ -2416,8 +2417,8 @@ function literalStyleKeys(table: AbstractValue | null | undefined): StyleKeys {
 function withLiteralKeys(keys: StyleKeys, literals: StyleKeys): StyleKeys {
   const all = { ...literals, ...keys };
   for (const [key, literal] of Object.entries(literals)) {
-    const own = keys[key];
-    if (typeof own === "object" && typeof literal === "object") all[key] = withLiteralKeys(own, literal);
+    const own = Object.hasOwn(keys, key) ? keys[key] : undefined;
+    if (typeof own === "object" && typeof literal === "object") setStructField(all, key, withLiteralKeys(own, literal));
   }
   return all;
 }

@@ -1,3 +1,4 @@
+import { setStructField } from "../../program/StructDefinition";
 import type { PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
 import {
@@ -133,7 +134,7 @@ function computeStyleImages(
     [...sightings.values()].map((entry) => entry.sightings),
   );
   for (const name of inline) {
-    found[name] ??= {};
+    if (!Object.hasOwn(found, name)) setStructField(found, name, {});
   }
   return { sightings, inline, found };
 }
