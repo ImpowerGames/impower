@@ -40,7 +40,7 @@ const LINE_VALUES = nodeNameSet([
   "LuauAccessPath", "LuauNumericDecimal", "LuauNumericHex", "LuauNumericBinary",
   "LuauDoubleQuotedString", "LuauSingleQuotedString", "LuauMultilineString",
   "LuauInterpolatedString", "LuauBoolean", "LuauNil", "LuauArithmeticOperation",
-  "LuauLengthOperation", "LuauView",
+  "LuauLengthOperation", "LuauLayout",
 ]);
 
 const NAMES_OR_STRINGS = nodeNameSet([
