@@ -29,7 +29,7 @@ describe("image attributes in scripts", () => {
   });
   it("applies a named look before the directive override", () => {
     const program = compile(`define filteredimage.mia_party {
-  image = mia
+  image = image.mia
   attributes = { "happy" }
 }
 [[mia_party:sad]]`);

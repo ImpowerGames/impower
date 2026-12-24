@@ -9,3 +9,5 @@ component card(title) as box {
 }
 
 component chip(label) { text label }
+
+component box {}

@@ -92,7 +92,7 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
   });
 
   it.each(names)("keeps an explicit layered-image override named %s", name => {
-    const program = compile(`define layeredimage.${name} {\n  assets = { background }\n}\nscene start\n  [[${name}]]\nend`, [asset(`${name}/90 body.png`), asset("background.png")]);
+    const program = compile(`define layeredimage.${name} {\n  assets = { image.background }\n}\nscene start\n  [[${name}]]\nend`, [asset(`${name}/90 body.png`), asset("background.png")]);
     const image = resolveImageReference(program.assets, { $type: "layeredimage", $name: name });
     expect(resolveImageLayers(program.assets, image).map(layer => layer.src)).toEqual(["/file:/local/assets/background.png"]);
   });
@@ -153,7 +153,7 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
 
   it.each(names)("does not warn that an explicitly included layer in %s was omitted", name => {
     const extra = asset(`${name}/extra.png`);
-    const program = compile(`define layeredimage.${name} {\n  assets = { extra }\n}\nscene start\n  [[${name}]]\nend`, [asset(`${name}/90 body.png`), extra]);
+    const program = compile(`define layeredimage.${name} {\n  assets = { image.extra }\n}\nscene start\n  [[${name}]]\nend`, [asset(`${name}/90 body.png`), extra]);
     const image = resolveImageReference(program.assets, { $name: name });
     expect(resolveImageLayers(program.assets, image).map(layer => layer.src)).toEqual([extra.src]);
     expect(messages(program, extra.uri).filter(m => m.includes("no numeric ordering prefix"))).toEqual([]);

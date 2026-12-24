@@ -304,9 +304,9 @@ describe("a field after `,` or `;` on a line completes as on a line of its own (
   }
 
   it("a table in a define of another kind keeps its own completion", () => {
-    expect(labels("define character.hero {\n  tag = h|\n}\n")).toContain("hero");
-    expect(labels("define character.hero {\n  tags = { h| }\n}\n")).toContain("hero");
-    expect(labels("define character.hero {\n  tags = { first, h| }\n}\n")).toContain("hero");
+    expect(labels("const helm = 1\ndefine character.hero {\n  tag = h|\n}\n")).toContain("helm");
+    expect(labels("const helm = 1\ndefine character.hero {\n  tags = { h| }\n}\n")).toContain("helm");
+    expect(labels("const helm = 1\ndefine character.hero {\n  tags = { first, h| }\n}\n")).toContain("helm");
   });
 
   it("a block chosen inside `= { … }` is inserted as a table field", () => {

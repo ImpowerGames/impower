@@ -138,7 +138,8 @@ describe("every way a script names the asset (I-2084)", () => {
     ["a filtered picture, on its base name", scene("[[show portrait beach:happy]]", "Hello."), ["1:beach"]],
     ["one name of several", scene("[[show portrait beach + sea]]", "Hello."), ["1:beach"]],
     ["a typed definition value", ["define filteredimage.dusk {", "  image = image.beach", "}", ""], ["1:beach"]],
-    ["a bare definition value", ["define layeredimage.shore {", "  assets = { beach }", "}", ""], ["1:beach"]],
+    ["a listed definition value", ["define layeredimage.shore {", "  assets = { image.beach }", "}", ""], ["1:beach"]],
+    ["no bare word, which names a variable", ["define layeredimage.shore {", "  assets = { beach }", "}", ""], []],
     ["a Luau expression", ["function f()", "  return image.beach.src", "end", ""], ["1:beach"]],
     ["a character's avatar", ["define character.ava {", '  avatar = "beach"', "}", ""], ["1:beach"]],
   ] as const)("warns on %s", (_, lines, expected) => {
@@ -179,7 +180,7 @@ describe("every way a script names the asset (I-2084)", () => {
   it("does not warn on a name the author's own definition answers instead of the files", () => {
     const lines = [
       "define layeredimage.beach {",
-      "  assets = { sea }",
+      "  assets = { image.sea }",
       "}",
       "define filteredimage.dusk {",
       "  image = image.sea",
@@ -308,5 +309,156 @@ describe("a doubled name that an `override` or `replace` changes (I-396)", () =>
     const lines = ["define filteredimage.dusk {", "  image = image.sea", "}", "override filteredimage.dusk {", "  image = image.beach", "}", ""];
     const files = [...BEACHES, asset("Assets/Backdrops/sea.png")];
     expect(warnedIn(lines, files)).toEqual(["4:beach"]);
+  });
+});
+
+const messageOf = (type: string, name: string, first: string, second: string) =>
+  `Asset name collision: \`${name}\` (${type}) is provided by more than one file.\n\`${first}\` and \`${second}\` share the name, so a script that references \`${name}\` is ambiguous. Rename or remove one of them.`;
+
+const reports = (program: any, uris: readonly string[]) =>
+  uris.flatMap((uri) =>
+    collisionsOn(program, uri).map(({ range, message }) => ({
+      uri,
+      at: [range.start.line, range.start.character, range.end.line, range.end.character],
+      message: message.value,
+    })),
+  );
+
+const retyped = (compiler: SparkdownCompiler, uri: string, before: readonly string[], after: readonly string[], version: number) => {
+  compiler.updateDocument({
+    textDocument: { uri, version },
+    contentChanges: [
+      {
+        range: { start: { line: 0, character: 0 }, end: { line: before.length - 1, character: before.at(-1)!.length } },
+        text: after.join("\n"),
+      },
+    ],
+  });
+  return programOf(compiler);
+};
+
+const lineInserted = (compiler: SparkdownCompiler, line: number, text: string | null, version: number) => {
+  compiler.updateDocument({
+    textDocument: { uri: MAIN, version },
+    contentChanges: [
+      { range: { start: { line, character: 0 }, end: { line: line + (text === null ? 1 : 0), character: 0 } }, text: text === null ? "" : `${text}\n` },
+    ],
+  });
+  return programOf(compiler);
+};
+
+describe("a field read on the author's own variable (I-4030)", () => {
+  const FILES: Record<string, readonly [File, File]> = {
+    image: [BACKDROP, PORTRAIT],
+    audio: [asset("Assets/Music/beach.mp3", "audio"), asset("Assets/Sounds/beach.wav", "audio")],
+  };
+  const pathOf = (file: File) => file.uri.slice(ROOT.length);
+  const expected = (type: string, uri: string, at: readonly number[]) => ({
+    uri,
+    at,
+    message: messageOf(type, "beach", pathOf(FILES[type]![0]), pathOf(FILES[type]![1])),
+  });
+  const check = (type: string, program: any) => reports(program, [MAIN, ...FILES[type]!.map((file) => file.uri)]);
+  const onFirstFile = (type: string) => {
+    const unused = check(type, programOf(compilerOf(scene("Hello."), FILES[type]!)));
+    expect(unused.map(({ uri }) => uri)).toEqual([FILES[type]![0].uri]);
+    return unused;
+  };
+
+  const TYPES = ["image", "audio"] as const;
+  const LOCALS = [
+    ["a scene's local", (t: string) => scene(`& local ${t} = { beach = 1 }`, `& local x = ${t}.beach`, "Hello.")],
+    ["a scene's parameter", (t: string) => ["scene start", "  -> other(1)", "end", `scene other(${t})`, `  & local x = ${t}.beach`, "  Hello.", "end", ""]],
+    ["a function's local", (t: string) => ["function f()", `  local ${t} = { beach = 1 }`, `  return ${t}.beach`, "end", ""]],
+    ["a function's parameter", (t: string) => [`function f(${t})`, `  return ${t}.beach`, "end", ""]],
+    ["a loop's variable", (t: string) => ["function f(list)", `  for _, ${t} in ipairs(list) do`, `    print(${t}.beach)`, "  end", "end", ""]],
+    ["an outer function's local", (t: string) => ["function f()", `  local ${t} = { beach = 1 }`, "  return function()", `    return ${t}.beach`, "  end", "end", ""]],
+  ] as const;
+
+  it.each(TYPES.flatMap((type) => LOCALS.map(([what, lines]) => [what, type, lines(type)] as const)))(
+    "leaves %s named `%s` alone, and still states the shared name on a file",
+    (_, type, lines) => {
+      expect(check(type, programOf(compilerOf(lines, FILES[type]!)))).toEqual(onFirstFile(type));
+    },
+  );
+
+  it.each(TYPES)("warns on a plain `%s.beach`", (type) => {
+    const lines = ["function f()", `  return ${type}.beach`, "end", ""];
+    expect(check(type, programOf(compilerOf(lines, FILES[type]!)))).toEqual([expected(type, MAIN, [1, 15, 1, 20])]);
+  });
+
+  it.each(TYPES)("warns on `%s.beach` outside the function or before the line that has the local", (type) => {
+    const lines = [
+      "function f()",
+      `  local ${type} = { beach = 1 }`,
+      `  return ${type}.beach`,
+      "end",
+      "function g()",
+      `  local x = ${type}.beach`,
+      `  local ${type} = { beach = 1 }`,
+      `  return ${type}.beach`,
+      "end",
+      "",
+    ];
+    expect(check(type, programOf(compilerOf(lines, FILES[type]!)))).toEqual([expected(type, MAIN, [5, 18, 5, 23])]);
+  });
+
+  it.each(
+    TYPES.flatMap((type) => [
+      [type, "function", ["function f()", `  return ${type}.beach`, "end", ""], `  local ${type} = { beach = 1 }`, [1, 15, 1, 20]] as const,
+      [type, "scene", scene(`& local x = ${type}.beach`, "Hello."), `  & local ${type} = { beach = 1 }`, [1, 20, 1, 25]] as const,
+    ]),
+  )("follows a local named `%s` as it is typed into and deleted from a %s", (type, _, lines, local, at) => {
+    const compiler = compilerOf(lines, FILES[type]!);
+    const warned = [expected(type, MAIN, at)];
+    expect(check(type, programOf(compiler))).toEqual(warned);
+    expect(check(type, lineInserted(compiler, 1, local, 2))).toEqual(onFirstFile(type));
+    expect(check(type, lineInserted(compiler, 1, null, 3))).toEqual(warned);
+  });
+});
+
+describe("an authored image of a portrait folder's name (I-4011)", () => {
+  const OTHER = `${ROOT}other.sd`;
+  const FOLDER = asset("assets/heroes/mia/90 body.png");
+  const SECOND = asset("assets/npcs/mia/90 body.png");
+  const SRC = "https://example.com/mia.png";
+  const DEFINE = ["define image.mia {", `  src = "${SRC}"`, "}", ""];
+  const PLAIN = ["-- nothing here", ""];
+  const USED = scene("[[show portrait mia]]", "Hello.");
+  const UNUSED = scene("Hello.");
+  const URIS = [MAIN, OTHER, FOLDER.uri, SECOND.uri, `${ROOT}assets/mia.png`];
+
+  const project = (main: readonly string[], other: readonly string[], files: readonly File[]) =>
+    compilerOf(main, [{ ...script(other.join("\n")), uri: OTHER, name: "other" }, ...files]);
+
+  const isAuthored = (program: any) => {
+    expect(program.context.image.mia.src).toBe(SRC);
+    expect(program.context.layeredimage?.mia).toBeUndefined();
+  };
+
+  it.each([
+    ["another script", USED, DEFINE],
+    ["another script, with the name unused", UNUSED, DEFINE],
+    ["the main script", [...DEFINE.slice(0, -1), ...USED], PLAIN],
+    ["the main script, with the name unused", [...DEFINE.slice(0, -1), ...UNUSED], PLAIN],
+  ] as const)("replaces the folder and reports nothing from %s", (_, main, other) => {
+    for (const files of [[FOLDER], [FOLDER, SECOND]]) {
+      const program = programOf(project(main, other, files));
+      expect(reports(program, URIS)).toEqual([]);
+      isAuthored(program);
+    }
+  });
+
+  it.each([
+    ["a folder and a file", [FOLDER, asset("assets/mia.png")], "image", ["assets/mia.png", "assets/heroes/mia/90 body.png"]],
+    ["two folders", [FOLDER, SECOND], "layeredimage", ["assets/heroes/mia/90 body.png", "assets/npcs/mia/90 body.png"]],
+  ] as const)("follows the definition as it comes and goes beside %s", (_, files, type, [first, second]) => {
+    const compiler = project(USED, PLAIN, files);
+    const warned = [{ uri: MAIN, at: [1, 18, 1, 21], message: messageOf(type, "mia", first, second) }];
+    expect(reports(programOf(compiler), URIS)).toEqual(warned);
+    const defined = retyped(compiler, OTHER, PLAIN, DEFINE, 2);
+    expect(reports(defined, URIS)).toEqual([]);
+    isAuthored(defined);
+    expect(reports(retyped(compiler, OTHER, DEFINE, PLAIN, 3), URIS)).toEqual(warned);
   });
 });

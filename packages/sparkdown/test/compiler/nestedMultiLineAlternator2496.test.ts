@@ -21,22 +21,22 @@ describe("a multi-line alternator block inside an arm of another multi-line bloc
     ],
     [
       "a match(x) in an arm of a cycle",
-      ["scene start", '  x = "a"', "  cycle", "  | match(x)", "    | a = In A.", "    | b = In B.", "    end", "  | Out.", "  end", "  After.", "end"],
+      ["scene start", '  x = "a"', "  cycle", "  | match(x)", "    | a => In A.", "    | b => In B.", "    end", "  | Out.", "  end", "  After.", "end"],
       "In A.\nAfter.\n",
     ],
     [
       "a bare match x in an arm of a cycle",
-      ["scene start", '  x = "a"', "  cycle", "  | match x", "    | a = In A.", "    | b = In B.", "    end", "  | Out.", "  end", "  After.", "end"],
+      ["scene start", '  x = "a"', "  cycle", "  | match x", "    | a => In A.", "    | b => In B.", "    end", "  | Out.", "  end", "  After.", "end"],
       "In A.\nAfter.\n",
     ],
     [
       "a cycle in a keyed match arm",
-      ["scene start", '  x = "a"', "  match x", "    | a = cycle", "      | One.", "      | Many.", "      end", "    | b = Other.", "  end", "  After.", "end"],
+      ["scene start", '  x = "a"', "  match x", "    | a => cycle", "      | One.", "      | Many.", "      end", "    | b => Other.", "  end", "  After.", "end"],
       "One.\nAfter.\n",
     ],
     [
       "a plural in a keyed match arm",
-      ["scene start", '  x = "a"', "  match x", "    | a = plural(2)", "      | One.", "      | Many.", "      end", "    | b = Other.", "  end", "  After.", "end"],
+      ["scene start", '  x = "a"', "  match x", "    | a => plural(2)", "      | One.", "      | Many.", "      end", "    | b => Other.", "  end", "  After.", "end"],
       "Many.\nAfter.\n",
     ],
     [

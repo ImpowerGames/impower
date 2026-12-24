@@ -1,3 +1,4 @@
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { readSourceDirective } from "@impower/sparkdown/src/compiler/syntax";
 import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/syntax";
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
@@ -185,9 +186,9 @@ const getLineHover = (
 };
 
 export const SCREEN_KEYWORD_DESCRIPTION = [
-  "`screen` groups layouts that take turns: `layout settings in menu { … }` puts a layout in the `menu` screen, and `[[navigate menu to settings]]` shows it in place of the screen's other layouts.",
+  "`screen` groups layouts that take turns: `layout settings in menu { … }` puts a layout in the `menu` screen, and `[[open menu to settings]]` shows it in place of the screen's other layouts.",
   "",
-  "Elements written in the screen's body stay on screen while any of its layouts is open. They appear when the first one opens, stay the same elements while `navigate` swaps one layout for another, and leave when none is open.",
+  "Elements written in the screen's body stay on screen while any of its layouts is open. They appear when the first one opens, stay the same elements while `open … to …` swaps one layout for another, and leave when none is open.",
   "",
   "The open layout is placed where the body writes `slot`, so a shared frame can wrap it. With no `slot`, the layout is placed after the screen's own elements.",
   "",
@@ -381,7 +382,7 @@ const getPortraitFolderFiles = (
 ): string[] => {
   const files: string[] = [];
   for (const asset of Object.values<any>(root.assets ?? {})) {
-    const uri = context?.["image"]?.[asset?.$name]?.uri;
+    const uri = getContextEntry(context, "image", asset?.$name)?.uri;
     if (typeof uri !== "string") return [];
     let path: string;
     try {
@@ -453,7 +454,7 @@ const getStoryTagHover = (
   if (!help) {
     return null;
   }
-  const effect = help.effect ? program?.context?.["texteffect"]?.[help.effect] : undefined;
+  const effect = help.effect ? getContextEntry(program?.context, "texteffect", help.effect) : undefined;
   return {
     contents: {
       kind: MarkupKind.Markdown,
@@ -467,7 +468,7 @@ const transitionHover = (transition: Record<string, unknown>, context: SparkProg
   const animationName = (value: unknown): string | undefined =>
     typeof value === "string" ? value : typeof (value as { $name?: unknown })?.$name === "string" ? (value as { $name: string }).$name : undefined;
   const played = (name: string) => {
-    const duration = (context?.["animation"]?.[name] as { timing?: { duration?: unknown } } | undefined)?.timing?.duration;
+    const duration = (getContextEntry(context, "animation", name) as { timing?: { duration?: unknown } } | undefined)?.timing?.duration;
     return duration === undefined ? `\`${name}\`` : `\`${name}\` (${String(duration)})`;
   };
   const arms = Object.entries(transition).flatMap(([arm, value]) => {
@@ -674,7 +675,7 @@ export const getHover = async (
         for (const id of reference.symbolIds) {
           if (id.startsWith("texteffect.")) {
             const name = id.slice("texteffect.".length);
-            const effect = program.context?.["texteffect"]?.[name];
+            const effect = getContextEntry(program.context, "texteffect", name);
             if (effect && typeof effect === "object" && effect.$type === "texteffect") {
               match = { struct: effect, range };
               return false;

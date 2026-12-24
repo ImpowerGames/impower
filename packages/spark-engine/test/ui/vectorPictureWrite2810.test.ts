@@ -12,8 +12,8 @@ const FILES = [file("sky.png"), file("dusk.svg", "svg"), file("logo.svg", "svg")
 
 const KIT = `define layeredimage.kit {
   assets = {
-    ["base"] = sky,
-    ["mark"] = logo,
+    ["base"] = image.sky,
+    ["mark"] = image.logo,
   }
 }
 `;

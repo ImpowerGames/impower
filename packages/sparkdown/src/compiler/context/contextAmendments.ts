@@ -1,6 +1,6 @@
 import { setStructField } from "../../program/StructDefinition";
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
-import { getContextEntry } from "../syntax/contextEntries";
+import { getContextEntry, setContextEntry } from "../syntax/contextEntries";
 import { isConfigDefineKind, isTreeEntry } from "../syntax/defineSyntax";
 import type { DefinitionAmendment } from "../types/definitionTypes";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
@@ -17,6 +17,7 @@ function withVariables(struct: Struct, variables: Struct): Struct {
   const marked: Struct = { ...struct };
   for (const [key, variable] of Object.entries(variables)) {
     const own = Object.hasOwn(struct, key) ? struct[key] : undefined;
+    if (own !== undefined && !(isStructMap(own) && isStructMap(variable))) continue;
     setStructField(marked, key, isStructMap(variable) ? withVariables(isStructMap(own) ? own : {}, variable) : VARIABLE);
   }
   return marked;
@@ -29,6 +30,26 @@ function withoutMarks(struct: Struct): Struct {
     setStructField(kept, key, isStructMap(value) ? withoutMarks(value) : value);
   }
   return kept;
+}
+
+export const inheritParent = (parent: Struct, own: Struct, unread: Struct | undefined): Struct =>
+  unread ? withoutMarks(inheritDefaults(parent, withVariables(own, unread))) : inheritDefaults(parent, own);
+
+export function unreadFields(contributed: readonly Definitions[], amendments: readonly DefinitionAmendment[]): Definitions {
+  const unread: Definitions = {};
+  const mark = (type: string, name: string, before: Struct | undefined, variables: Struct = {}) =>
+    setContextEntry(unread, type, name, inheritDefaults(before ?? {}, variables));
+  for (const definitions of contributed) {
+    for (const [type, structs] of Object.entries(definitions)) {
+      for (const [name, variables] of Object.entries(structs)) mark(type, name, getContextEntry(unread, type, name), variables);
+    }
+  }
+  for (const { mode, type, name, variables } of amendments) {
+    if (isConfigDefineKind(type)) continue;
+    const before = getContextEntry(unread, type, name);
+    if (before || variables) mark(type, name, mode === "override" ? before : undefined, variables);
+  }
+  return unread;
 }
 
 function mergedAmendment(existing: Struct, { type, struct, variables }: DefinitionAmendment): Struct {

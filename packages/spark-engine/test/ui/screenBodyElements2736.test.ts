@@ -36,8 +36,8 @@ layout alone in bare {
 }
 
 scene start
-  [[navigate menu to title]] One.
-  [[navigate menu to settings]] Two.
+  [[open menu to title]] One.
+  [[open menu to settings]] Two.
   [[close settings]] Three.
   [[open alone]] Four.
 end
@@ -111,7 +111,7 @@ async function started() {
 
 describe("a screen's own elements stay while any of its layouts is open", () => {
   for (const instant of [true, false]) {
-    test(`they mount once, keep their ids across navigate and leave with the last layout (instant: ${instant})`, async () => {
+    test(`they mount once, keep their ids across an open inside the screen and leave with the last layout (instant: ${instant})`, async () => {
       const h = await started();
       expect(findAll(h, "panel")).toEqual([]);
 
@@ -216,7 +216,7 @@ layout options in menu {
     expect(only(h, "home").parent?.name).toBe("right_panel");
     expect(only(h, "home_page").parent?.name).toBe("home");
 
-    await ui(h).navigateScreen("options", "menu", undefined, true);
+    await ui(h).openInside("menu", "options", undefined, true);
     expect(findAll(h, "home")).toEqual([]);
     expect(only(h, "options").parent?.name).toBe("right_panel");
   });
@@ -281,10 +281,11 @@ layout elsewhere { other_page }
     await ui(h).openLayout("options", undefined, true);
     only(h, "shared_heading");
 
-    await ui(h).navigateScreen(
-      "elsewhere",
-      undefined,
-      [{ using: "fade", over: 0.1 }],
+    await ui(h).applyLayoutInstructions(
+      [
+        { control: "close", name: "menu", using: "fade", over: 0.1 },
+        { control: "open", name: "elsewhere", using: "fade", over: 0.1 },
+      ],
       false,
     );
     await flushMicrotasks();

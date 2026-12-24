@@ -29,7 +29,7 @@ export const frontMatterValueAt = (
   const from = offset - typed.length;
   const after = VALUE_AFTER.exec(read(offset, Math.max(offset, node.to)))?.[0] ?? "";
   return {
-    field: read(keyword.from, keyword.to).trim(),
+    field: read(keyword.from, keyword.to).trim().toLowerCase(),
     from,
     to: offset + after.length,
     spacing: read(from - 1, from) === ":" ? " " : "",

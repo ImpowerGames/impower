@@ -148,7 +148,7 @@ Constructs a VM. It is the `CreateVm` function each implementation exports, not 
 | `processEscapes` | `true` | whether a backslash escape in the story's text is replaced by the character it stands for |
 | `collapseWhitespace` | `true` | whether runs of spaces and tabs in a line are collapsed |
 
-A declaration diagnostic is a `Diagnostic` with two more fields: `declaration`, the address of the declaration that was running, and `global`, how many of that declaration's globals had been declared when the diagnostic was raised. With them the compiler reports the diagnostic at the initializer's own line.
+A declaration diagnostic is a `Diagnostic` with two more fields: `declaration`, the address of the instruction of the declaration that was running, which is the call when a function the declaration called raised it, and `global`, how many of that declaration's globals had been declared when the diagnostic was raised. With them the compiler reports the diagnostic at the expression or the line it belongs to. An error ends only the value that raised it (`GuardValue` in [the instruction set](binary-program.md#3-the-instruction-set)): the other declarations run, and the VM is made.
 
 #### `setProgram(update)`
 

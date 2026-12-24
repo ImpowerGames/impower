@@ -218,8 +218,8 @@ describe("the options a choose block offers, read from its syntax", () => {
       const body = (selector: string) => [
         "  choose",
         `    match "${selector}"`,
-        "      | a = * A",
-        "      | b =",
+        "      | a => * A",
+        "      | b =>",
         ...open.map((line) => `        ${line}`),
         "          choose",
         "            * Z",

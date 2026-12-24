@@ -54,7 +54,7 @@ const KINDS: readonly (readonly [kind: string, bracket: Bracket, plain: string])
   ["open (screen)", "image", "open menu"],
   ["close (screen)", "image", "close menu"],
   ["clear (screen)", "image", "clear menu"],
-  ["navigate", "image", "navigate main to menu"],
+  ["open to", "image", "open main to menu"],
   ["load", "image", "load mia"],
   ["cutscene", "image", "play intro"],
 ];
@@ -160,10 +160,14 @@ const CLAUSE_ROWS: Row[] = [
   ["clause after a qualified state", "image", "mia:mouth.morph with shake"],
   ["target and composition", "image", "show backdrop mia + bunny morph talk with shake"],
   ["composition without a control", "image", "mia+bunny morph talk"],
-  ["navigate with a clause before `to`", "image", "navigate with main to menu"],
-  ["navigate without a destination", "image", "navigate main"],
-  ["navigate with `to` and no destination", "image", "navigate main to"],
-  ["navigate with a stray word", "image", "navigate main to menu extra"],
+  ["open with a clause before `to`", "image", "open main with shake to menu"],
+  ["open to a number", "image", "open main to 3"],
+  ["open with `to` and no name", "image", "open main to"],
+  ["open to a name with a stray word", "image", "open main to menu extra"],
+  ["open to two names", "image", "open main to menu to pane"],
+  ["open to a name, then to a number", "image", "open main to menu to 3"],
+  ["close to a name", "image", "close main to menu"],
+  ["clear to a name", "image", "clear textstream to menu"],
   ["clear the textstream", "image", "clear textstream"],
   ["play without a video", "image", "play"],
   ["play two videos", "image", "play intro+outro"],
@@ -207,9 +211,9 @@ const CLAUSE_ROWS: Row[] = [
   ["`using` on an `animate` that names no picture", "image", "animate portrait using fade using screenfade"],
   ["`using` on `open`", "image", "open menu using fade over 0.3s with shake over 0.5s"],
   ["`using` on `close`", "image", "close menu with shake using fade after 1s"],
-  ["`using` on `navigate`", "image", "navigate main to menu using fade ease linear"],
+  ["`using` on `open … to …`", "image", "open main to menu using fade ease linear"],
   ["a second `using` on `open`", "image", "open menu using fade with shake using screenfade"],
-  ["a second `using` on `navigate`", "image", "navigate main to menu using fade using screenfade"],
+  ["a second `using` on `open … to …`", "image", "open main to menu using fade using screenfade"],
   ["`using` on `clear`", "image", "clear textstream using fade using screenfade"],
   ["an empty `with` between two", "image", "animate portrait with shake with with spin"],
   ["two `with` clauses on a `load` line", "image", "load mia with fade with shake"],
@@ -254,7 +258,6 @@ interface Reading {
   strays: string[];
   valueErrors: string[];
   flagArguments: string[];
-  incompleteNavigate: boolean;
   clearWarning: boolean;
   playArity: boolean;
   unrecognizedControl?: string;
@@ -271,7 +274,6 @@ const empty = (): Reading => ({
   strays: [],
   valueErrors: [],
   flagArguments: [],
-  incompleteNavigate: false,
   clearWarning: false,
   playArity: false,
   implicitNames: [],
@@ -307,6 +309,7 @@ interface Chunk {
   tag: string;
   control: string;
   target?: string;
+  to?: string[];
   assets: string[];
   clauses: Record<string, unknown>;
   with?: { name: string; after?: number; over?: number; ease?: string }[];
@@ -327,7 +330,6 @@ function expected(bracket: Bracket, content: string, chunk: Chunk, parsed: reado
   const clauses = chunk.clauses;
   const value = (key: string) => (Object.hasOwn(clauses, key) && typeof clauses[key] === "string" ? (clauses[key] as string) : undefined);
   const link = (role: string, text: string) => reading.links.push(`${role}:${text}`);
-  const navigate = chunk.tag === "layout" && chunk.control === "navigate";
   const imageNames = () => {
     for (const asset of chunk.assets) {
       const base = asset.split(":")[0]!;
@@ -342,14 +344,10 @@ function expected(bracket: Bracket, content: string, chunk: Chunk, parsed: reado
     const modulation = value("with");
     if (modulation && isName(modulation)) link("modulation", modulation);
   } else {
-    if (navigate) {
-      if (target) link("screen", target);
-      const destination = chunk.assets[0];
-      if (destination && isName(destination)) link("layout", destination);
-      reading.incompleteNavigate = !destination;
-    } else if (chunk.tag === "layout") {
+    if (chunk.tag === "layout") {
       if (target) link("layout", target);
-      imageNames();
+      for (const step of chunk.to ?? []) link("layout", step);
+      reading.strays.push(...chunk.assets.filter((asset) => isName(asset.split(":")[0]!)));
     } else if (chunk.tag === "load") {
       if (target) link("load", target);
       for (const asset of chunk.assets) {
@@ -382,7 +380,7 @@ function expected(bracket: Bracket, content: string, chunk: Chunk, parsed: reado
         if (framing && isName(framing)) link("framing", framing);
       }
     }
-    if (!navigate) reading.implicitNames = chunk.assets.filter((asset) => asset.includes(":"));
+    if (chunk.tag !== "layout") reading.implicitNames = chunk.assets.filter((asset) => asset.includes(":"));
   }
   if (chunk.tag === "image" && parsed.some((clause) => clause.word.text === "morph")) {
     const pick = clauses["morph"];
@@ -400,7 +398,7 @@ function expected(bracket: Bracket, content: string, chunk: Chunk, parsed: reado
           reading.flagArguments.push(`${keyword} ${next.word.text}`);
         }
       }
-      if (!clause.takesValue || keyword === "morph" || (navigate && keyword === "to") || (bracket === "audio" && keyword === "ease")) return;
+      if (!clause.takesValue || keyword === "morph" || (bracket === "audio" && keyword === "ease")) return;
       if (keyword === "at" && chunk.tag !== "image") return;
       const given = clause.value?.text;
       if (given === undefined) {
@@ -413,6 +411,8 @@ function expected(bracket: Bracket, content: string, chunk: Chunk, parsed: reado
           ? kind !== "time" && kind !== "number"
           : (keyword === "at" || keyword === "to") && chunk.tag === "image"
             ? kind !== "name"
+            : keyword === "to" && chunk.tag === "layout"
+            ? true
             : keyword === "to"
             ? kind !== "number" || Number(given) < 0
             : kind !== "name";
@@ -573,15 +573,15 @@ function compilerReadingsOf(text: string, keep: (line: number, from: number) => 
     if (!keep(line, doc.offsetAt(diagnostic.range.start))) continue;
     const message: string = typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value;
     const at = doc.read(doc.offsetAt(diagnostic.range.start), doc.offsetAt(diagnostic.range.end));
-    const zeroWidth = diagnostic.range.start.line === diagnostic.range.end.line && diagnostic.range.start.character === diagnostic.range.end.character;
     if (message.startsWith("No morph named")) reading(line).pick = at;
     else if (message.startsWith("`morph` needs the name")) reading(line).pick = "(missing)";
     else if (message.startsWith("Write the morph's name")) reading(line).pick = at;
     else if (/ is not (?:a clause|part of a clause)/.test(message)) reading(line).strays.push(at);
     else if (/should be followed by/.test(message)) {
-      reading(line).valueErrors.push(`${message.match(/^`([^`]+)`/)?.[1] ?? "?"}:${zeroWidth ? "missing" : "invalid"}`);
+      const word = message.match(/^`([^`]+)`/)?.[1] ?? "?";
+      reading(line).valueErrors.push(`${word}:${at === word ? "missing" : "invalid"}`);
     } else if (/is a flag and cannot take an argument/.test(message)) reading(line).flagArguments.push(at.split(/[ \t]+/).join(" "));
-    else if (message.startsWith("Incomplete `navigate`")) reading(line).incompleteNavigate = true;
+    else if (/^`to` comes right after the layout|^`(?:close|clear)` takes no `to`/.test(message)) reading(line).valueErrors.push(`to:${at === "to" ? "missing" : "invalid"}`);
     else if (message.endsWith("has no stream to clear.") || message.startsWith("Incomplete `clear`")) reading(line).clearWarning = true;
     else if (message.startsWith("`play` takes one video name")) reading(line).playArity = true;
     else if (message.startsWith("Unrecognized")) reading(line).unrecognizedControl = at;
@@ -711,7 +711,6 @@ function merged(readings: readonly Reading[]): Reading {
     all.usingLineWiths.push(...reading.usingLineWiths);
     all.withTransitions.push(...reading.withTransitions);
     all.timing.push(...reading.timing);
-    all.incompleteNavigate ||= reading.incompleteNavigate;
     all.clearWarning ||= reading.clearWarning;
     all.playArity ||= reading.playArity;
     if (all.pick === undefined && reading.pick !== undefined) all.pick = reading.pick;
@@ -756,7 +755,7 @@ describe("each owner on a row reads only the timing words written for it (I-2882
     ["timing words after `using`", ["line ease linear", "line over 1"]],
     ["`using` on `open`", ["line over 0.3", "with 1 over 0.5"]],
     ["`using` on `close`", ["line after 1"]],
-    ["`using` on `navigate`", ["line ease linear"]],
+    ["`using` on `open … to …`", ["line ease linear"]],
   ])("%s", (label, timing) => {
     const line = lineOf(ROWS.findIndex(([rowLabel]) => rowLabel === label));
     expect(interpreterReadings.get(line)?.timing).toEqual(timing);
@@ -771,9 +770,9 @@ describe("`using` is read as the line's on every row that writes it (I-2883)", (
     ["`using` before a `with`", ["transition:fade"], []],
     ["`using` on `open`", ["transition:fade"], []],
     ["`using` on `close`", ["transition:fade"], []],
-    ["`using` on `navigate`", ["transition:fade"], []],
+    ["`using` on `open … to …`", ["transition:fade"], []],
     ["a second `using` on `open`", ["transition:fade", "transition:screenfade"], ["using"]],
-    ["a second `using` on `navigate`", ["transition:fade", "transition:screenfade"], ["using"]],
+    ["a second `using` on `open … to …`", ["transition:fade", "transition:screenfade"], ["using"]],
     ["`using` on `clear`", ["transition:fade", "transition:screenfade"], []],
   ])("%s", (label, transitions, extraUsings) => {
     const line = lineOf(ROWS.findIndex(([rowLabel]) => rowLabel === label));
@@ -847,11 +846,10 @@ function gameColouring(directive: SourceDirective): string[] {
   const colour = (role: string, word: { from: number; text: string }) => words.push([word.from, `${role} ${word.text}`]);
   if (directive.control) colour("control", directive.control);
   if (directive.target) colour("target", directive.target);
-  if (directive.kind === "layout" && directive.control?.text === "navigate") {
-    const to = directive.words[directive.target ? 2 : 1];
-    if (to?.text === "to") colour("clause", to);
-  }
-  if (directive.destination) colour("value", directive.destination);
+  directive.path?.forEach((step, i) => {
+    colour("clause", directive.words[2 + i * 2]!);
+    colour("value", step);
+  });
   for (const name of directive.names) colour("name", name);
   for (const clause of directive.clauses) {
     colour(DIRECTIVE_CLAUSE_WORDS.includes(clause.word.text) ? "clause" : "value", clause.word);

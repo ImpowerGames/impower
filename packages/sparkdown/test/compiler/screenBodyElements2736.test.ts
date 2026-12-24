@@ -126,7 +126,7 @@ layout home in menu {
 }
 
 scene start
-  [[navigate menu to home]] One.
+  [[open menu to home]] One.
   [[hide weather_overlay]] Two.
 end
 `);

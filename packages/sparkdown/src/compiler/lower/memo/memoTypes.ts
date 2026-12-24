@@ -145,10 +145,12 @@ export interface MemoResolution {
   readonly resolve: readonly MemoReported[];
   readonly reads: readonly string[];
   readonly context: string;
+  readonly owner: string;
   readonly resolver: number;
   readonly at: number;
   readonly autoGlobals: readonly string[];
   readonly declares: readonly string[];
+  readonly localScopes: ReadonlyMap<string, boolean>;
 }
 
 export class StatementMemoRetry extends Error {
