@@ -46,7 +46,7 @@ const STATEMENTS: [string, string, string][] = [
   ["a block of story text after a `;`", inScene("n = 1; if n == 1 then", "  Hello; there.", "  m = 1; _bump()", "end; m += 1", "{n} {m}"), "Hello; there.\n11 2\n"],
   ["the arms of a one-line `if`", inScene("if n == 1 then n = 5; m = 5 else n = 6; _bump() end", "{n} {m}"), "16 0\n"],
   ["an option on its own line", inScene("cycle", "| n = 1; m = 2; _bump()", "end", "{n} {m}"), "11 2\n"],
-  ["a call after a value in an option", inScene("match n", "| 0 = n = 1 _bump()", "end", "cycle", "| m = 2 _bump()", "end", "{n} {m}"), "21 2\n"],
+  ["a call after a value in an option", inScene("match n", "| 0 => n = 1 _bump()", "end", "cycle", "| m = 2 _bump()", "end", "{n} {m}"), "21 2\n"],
   ["a preamble and a `then` body", inScene("choose", "  n = 1; _bump()", "then", "  m = 3; n += 1", "end", "{n} {m}"), "12 3\n"],
   ["a target that calls a method", inScene("o:get()[1], m = 4, 2; o:get().x = 3", "{t[1]} {m} {t.x}"), "4 2 3\n"],
   ["a spaced method call after a `;`", inScene("m = 1; o : get().x = 3", "{m} {t.x}"), "1 3\n"],
@@ -86,7 +86,7 @@ describe("a line of story that looks like code is shown whole (I-1641)", () => {
   });
 
   test("text after an option's name keeps its `;`", (context) => {
-    const { story, errorMessages } = makeRuntimeStoryFromSource(inScene("match n", "| 0 = ;) A wink.", "| 1 = One.", "end", "{n}"), context);
+    const { story, errorMessages } = makeRuntimeStoryFromSource(inScene("match n", "| 0 => ;) A wink.", "| 1 => One.", "end", "{n}"), context);
     expect(errorMessages).toEqual([]);
     expect(runToEnd(story)).toBe(";) A wink.\n0\n");
   });

@@ -21,9 +21,9 @@ scene start
   | Mia; hello there.
   end
   match b
-  | happy = He smiles (barely); he waves.
-  | 0 = He (barely) smiles.
-  | sad = ;) A wink.
+  | happy => He smiles (barely); he waves.
+  | 0 => He (barely) smiles.
+  | sad => ;) A wink.
   end
   cycle | ;) A wink. | b = 1; c = 2 end
 end
