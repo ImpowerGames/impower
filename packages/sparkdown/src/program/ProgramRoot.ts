@@ -11,15 +11,7 @@ import {
   readableSymbolLabel,
   type SequenceKind,
 } from "./ProgramSymbols";
-import {
-  DONE_HOLD,
-  Op,
-  auxOf,
-  flagsOf,
-  opOf,
-  readAlternatorPlace,
-} from "./ProgramInstructions";
-import { authoredLocation } from "./runDocument";
+import { DONE_HOLD, Op, flagsOf, opOf } from "./ProgramInstructions";
 import {
   ANCHOR_STATEMENT,
   BLOCK_FUNCTION,
@@ -674,26 +666,6 @@ export class ProgramRoot {
       endLine: line,
       endColumn: 0,
     };
-  }
-
-  alternatorAt(
-    site: number,
-  ): { uri: string; line: number; column: number } | undefined {
-    const at = this.position(chunkOfAddress(site));
-    const word =
-      at?.sequence.arrays.chunks[at.entry]![HEADER_WORDS + offsetOfAddress(site)];
-    const place =
-      word !== undefined && opOf(word) === Op.JumpIfFalse
-        ? readAlternatorPlace(auxOf(word))
-        : undefined;
-    const location = place && this.locationOf(site);
-    return (
-      location && {
-        uri: location.uri,
-        line: authoredLocation(location).startLine + place.line,
-        column: place.column,
-      }
-    );
   }
 
   addressAt(uri: string, line: number, query: AddressQuery = {}): number | undefined {

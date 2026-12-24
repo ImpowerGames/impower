@@ -1,3 +1,4 @@
+import { alternatorSiteOf } from "@impower/sparkdown/src/program/alternatorSiteOf";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import {
   pinnedNotOffered,
@@ -122,7 +123,8 @@ const alternatorReader = (
   const found = new Map<ProgramAddress, ReturnType<AlternatorOf>>();
   return (site) => {
     if (!found.has(site)) {
-      const at = view.program.chunks?.alternatorAt(site);
+      const root = view.program.chunks;
+      const at = root && alternatorSiteOf(root, site);
       const script = view.scriptLocationOf(site)?.[0];
       found.set(
         site,
