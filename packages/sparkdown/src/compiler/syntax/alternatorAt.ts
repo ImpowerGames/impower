@@ -1,8 +1,6 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getDescendents } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendents";
 import type { SparkdownDocument } from "../documents/SparkdownDocument";
-import type { SparkdownNodeName } from "../types/documentTypes";
 import type { ScriptAlternator } from "../types/programAddress";
 import { ALTERNATOR_CANDIDATES, armSeparators } from "./alternators";
 import { nodeNameSet } from "./ruleNames";
@@ -16,10 +14,7 @@ const STORY_ALTERNATORS = nodeNameSet([
   "LuauSparkdownInlineGluedSequentialAlternatorBlock",
 ]);
 
-const CONDITIONS: SparkdownNodeName[] = [
-  "LuauConditionalAlternatorCondition",
-  "LuauSparkdownExplicitConditionalAlternatorCondition",
-];
+const SPACING = /Comment|Newline$|Whitespace$/;
 
 const headOf = (
   node: SyntaxNode,
@@ -33,11 +28,20 @@ const headOf = (
   if (!first || !last) {
     return "";
   }
-  const condition = getDescendent(CONDITIONS, node);
-  const to =
-    condition && condition.to <= firstArm
-      ? Math.max(last.to, condition.to)
-      : last.to;
+  let to = last.to;
+  node.cursor().iterate((part) => {
+    if (
+      part.from >= firstArm ||
+      part.from === part.to ||
+      SPACING.test(part.name)
+    ) {
+      return false;
+    }
+    if (!part.node.firstChild) {
+      to = Math.max(to, part.to);
+    }
+    return true;
+  });
   return document.read(first.from, to).trim().replace(/\s+/g, " ");
 };
 

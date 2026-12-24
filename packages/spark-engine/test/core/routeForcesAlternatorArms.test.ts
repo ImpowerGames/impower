@@ -15,12 +15,13 @@ const TIMEOUT = 120_000;
 const lineOf = (lines: readonly string[], label: string) =>
   lines.findIndex((line) => line.includes(label));
 
-const compiled = new Map<string, ReturnType<typeof compileSrc>>();
+let compiled: { text: string; result: ReturnType<typeof compileSrc> } | undefined;
 
 const compiledOnce = (text: string) => {
-  const kept = compiled.get(text) ?? compileSrc(text);
-  compiled.set(text, kept);
-  return kept;
+  if (compiled?.text !== text) {
+    compiled = { text, result: compileSrc(text) };
+  }
+  return compiled.result;
 };
 
 const gameAt = (lines: readonly string[], label: string) => {
@@ -319,6 +320,56 @@ describe("the route list names the arm the preview forced", () => {
     TIMEOUT,
   );
   test("an arm of a plural", block("plural mood", ["one = Single.", "other = Many."], "Single"), TIMEOUT);
+
+  for (const head of [
+    "match mood + 1",
+    'match mood .. ""',
+    "match (mood + 1) * 2",
+    "match math.max(mood, 1)",
+    "plural mood + 1",
+  ]) {
+    test(`the whole value of ${head}`, block(head, ["4 = Four.", "other = Rest."], "Four"), TIMEOUT);
+  }
+
+  test("the whole value of a match used as a value", () => {
+    const lines = scene(
+      "  local door = match mood + 1 | 1 = -> hall | 2 = -> vault | 9 = -> study end",
+      ...DOORS,
+    );
+    expect(entries(lines, "Raffles waits")).toEqual([
+      ["forced", "match mood + 1", 2, lines[6]!.trim()],
+    ]);
+  }, TIMEOUT);
+
+  test("the value of a match without the comment after it", () => {
+    const lines = scene(
+      "  match mood + 1 -- how the day feels",
+      "    | 4 = Four.",
+      "    | 5 = Five.",
+      "  end",
+    );
+    expect(entries(lines, "Four.")).toEqual([
+      ["forced", "match mood + 1", 1, "| 4 = Four."],
+    ]);
+  }, TIMEOUT);
+
+  test("an alternator far down another one's arm", () => {
+    const lines = scene(
+      "  cycle",
+      "    | Outer.",
+      "    |",
+      ...Array.from({ length: 40 }, (_, i) => `      gold = gold + ${i % 2 ? 1 : -1}`),
+      "      chain",
+      "        | One.",
+      "        | Two.",
+      "      end",
+      "  end",
+    );
+    expect(entries(lines, "Two.")).toEqual([
+      ["forced", "cycle", 2, "|"],
+      ["forced", "chain", 2, "| Two."],
+    ]);
+  }, TIMEOUT);
 
   test("an arm of a shuffle, under its whole keyword", () => {
     const lines = scene(...alternator("shuffle chain", THREE));
