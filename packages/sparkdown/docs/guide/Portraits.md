@@ -419,7 +419,7 @@ The rules:
 
 Folders beside a picture are not read this way: `ava face.happy/` next to `ava.png` stays an ordinary folder.
 
-An explicit `layeredimage` definition with the same name overrides the folder convention.
+An explicit `layeredimage` or `image` definition with the same name overrides the folder convention: the name shows what the definition says, and sharing it with the folder gives no name-collision warning.
 
 Portrait names are shared by the whole project: two folders named `mia` anywhere in one project, or a folder named `mia` beside `mia.png`, produce a name-collision warning on each line that names `mia`. A name no script uses is reported once, on one of its files. A sub-project (a subfolder with its own `main.sd`) has names of its own, in a folder layout such as VS Code's; the web editor's layout migration currently moves a sub-project's assets out of its folder ([Scripts and projects](./Structure.md#28-scripts-and-projects)). Rename one to make each image addressable. A file such as `01_intro.png` is not a layer, so `[[01_intro]]` names it. Repeated filenames such as `90 body.png` in different portrait folders are private layers; refer to their portrait instead.
 

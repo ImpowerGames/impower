@@ -217,7 +217,7 @@
     "max-params": 8
   },
   "packages/sparkdown/src/program/ProgramResolver.ts": {
-    "max-lines": 2144,
+    "max-lines": 2135,
     "max-lines-per-function": 334,
     "complexity": 85
   },

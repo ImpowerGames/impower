@@ -640,6 +640,14 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     varName: string,
     fromNode: ParsedObject,
   ): boolean => {
+    resolutionTap()?.localScope(varName);
+    return this.HasLocalInScope(varName, fromNode);
+  };
+
+  public HasLocalInScope = (
+    varName: string,
+    fromNode: ParsedObject,
+  ): boolean => {
     recordRead(varName);
     const storyDecl = this.story.variableDeclarations.get(varName);
     if (storyDecl && !storyDecl.isNewTemporaryDeclaration) {
