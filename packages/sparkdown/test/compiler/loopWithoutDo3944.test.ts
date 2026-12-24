@@ -316,6 +316,71 @@ describe("a header cut or split after any of its words", () => {
   }
 });
 
+describe("a header whose variables I-4003 reads, with no `do`", () => {
+  const usesOfTable = (text: string) => {
+    const bindings = new LocalBindings(parseSource(text), (from, to) => text.slice(from, to));
+    const uses = [...text.matchAll(/\btable\b/g)].map(({ index }) => index);
+    return uses.map((use) => {
+      const bound = bindings.bindingOf(use);
+      return bound === null ? null : uses.indexOf(bound);
+    });
+  };
+  const bodyStart = (text: string) => {
+    let start: number | null = null;
+    parseSource(text).iterate({
+      enter: ({ name, from }) => {
+        if (name === BODY) start ??= text.slice(from).search(/\S/) + from;
+      },
+    });
+    return start;
+  };
+  const script = (opener: string, header: string, body: string) => [opener, `  ${header}`, `    ${body}`, "  end", "  print(table)", "end", ""].join("\n");
+
+  const HEADERS: [string, (number | null)[], number | null][] = [
+    ["for table in t", [0], 0],
+    ["for i, table in t", [0], 0],
+    ["for table in table", [0, null], 0],
+    ["for table = 1, 3", [0], 0],
+    ["for table = 1, table", [0, null], 0],
+    ["for table: number = 1, 3", [0], 0],
+    ["for i table in t", [null], null],
+    ["for each table in t", [null], null],
+    ["for i table = 1, 3", [null], null],
+  ];
+
+  describe.each(HEADERS)("`%s`", (header, inHeader, inBody) => {
+    test.each(["function run()", "store s = function()"])("in `%s`, binds in the body and not after it", (opener) => {
+      const statement = script(opener, header, "local x = table");
+      const call = script(opener, header, "print(table)");
+      expect(usesOfTable(statement)).toEqual([...inHeader, inBody, null]);
+      expect(usesOfTable(call)).toEqual([...inHeader, inBody, null]);
+      expect(bodyStart(statement)).toBe(statement.indexOf("local x"));
+      expect(bodyStart(call)).toBeNull();
+      for (const text of [statement, call]) {
+        const luau = text.replace(opener, "function run()");
+        expect(syntaxErrors(text).sort()).toEqual([...officialErrorsInReportOrder(luau)].sort());
+      }
+    });
+
+    test("in a scene, ends with its line, so the lines below bind nothing", () => {
+      const text = script("scene start", header, "local x = table");
+      const errors = syntaxErrors(text);
+      expect(usesOfTable(text)).toEqual([...inHeader, null, null]);
+      expect(bodyStart(text)).toBeNull();
+      expect(errors).toContain("5:0-5:3 Expected <eof>, got 'end'");
+      expect(errors.filter((error) => error.includes("Expected 'do' when parsing for loop"))).toHaveLength(1);
+      expect(errors.filter((error) => error.includes("Expected 'in' when parsing for loop, got 'table'"))).toHaveLength(inBody === null ? 1 : 0);
+      expect(errors).toHaveLength(inBody === null ? 3 : 2);
+    });
+  });
+
+  test("an explicit `while` with an assignment for its condition binds nothing", () => {
+    const text = script("scene start", "& while table = 1", "print(table)");
+    expect(usesOfTable(text)).toEqual([null, null, null]);
+    expect(syntaxErrors(text)).toContain("1:16-1:17 Expected 'do' when parsing while loop, got '='");
+  });
+});
+
 const LUAU_BODIES: string[][] = [
   ["local z = 1"], ["local function g()", "end"], ["function g()", "end"], ["function()", "end"], ["return"], ["break"], ["continue"],
   ["while b do", "end"], ["repeat", "until b"], ["for j in t do", "end"], ["if a then", "end"], ["if a then b() else c() end"], [";"], ["do", "end"],
