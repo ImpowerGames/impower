@@ -29,7 +29,7 @@ import {
   type PictureRun,
   type PredictedBeat,
 } from "../utils/pictureRuns";
-import { beatIndexIn, beatOf, predictedBeats } from "../utils/predictedBeats";
+import { beatIndexIn, beatOf, pastFirstLine, predictedBeats } from "../utils/predictedBeats";
 
 const MAX_PREDICTED_FLOWS = 16;
 
@@ -114,13 +114,15 @@ export class SceneAssetPredictor {
     address: ProgramAddress | null | undefined,
     inclusive: boolean,
     media: PredictedMedia,
+    entering = false,
   ): PrefetchBatch[] {
+    const queued = this._port.queuedBeats().map(beatOf);
     const { next, scene, successors } = predictedBeats(
       this._port.program.sceneAssets,
       flow,
       this.beatIndexFor(flow, address) + (inclusive ? 0 : 1),
       this._resolver.config.predict_distance,
-      this._port.queuedBeats().map(beatOf),
+      entering ? pastFirstLine(queued) : queued,
     );
     const priorities = [1, 2, 3] as const;
     return itemsByLine([next, scene, successors], (beats) =>

@@ -74,6 +74,11 @@ export function beatOf(instructions: Instructions): LineBeat {
   };
 }
 
+export function pastFirstLine(beats: readonly LineBeat[]): LineBeat[] {
+  const first = beats.findIndex(showsText);
+  return first < 0 ? [] : beats.slice(first + 1);
+}
+
 const MAX_PREDICTED_FLOWS = 16;
 
 function successorBeats(

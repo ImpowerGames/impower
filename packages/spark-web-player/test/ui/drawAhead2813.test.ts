@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import type { DrawAheadPicture } from "@impower/spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
+import { DrawAheadMessage, type DrawAheadPicture } from "@impower/spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
 import type { LayeredPicture, WriteImageParams } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { pictureViewOf } from "../../../spark-dom/src/utils/placePicture";
 import { fixedSize, MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
@@ -419,6 +419,14 @@ describe("what stops the drawing ahead of the next line, and what only pauses it
     land(t, 0);
     await advance();
     expect(srcs(t)).toEqual(["/src/emblem.svg", "/src/hall.svg"]);
+  });
+
+  test("a batch that starts no line ends the preview's list, which also holds the pictures on screen", async () => {
+    const t = await started({ holdRasters: true });
+    t.h.ui.onReceiveNotification(DrawAheadMessage.type.notification({ pictures: two(), previewing: true }) as never);
+    t.h.ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/batch", params: { messages: [] } } as never);
+    await advance();
+    expect(srcs(t)).toEqual([]);
   });
 
   test.each([

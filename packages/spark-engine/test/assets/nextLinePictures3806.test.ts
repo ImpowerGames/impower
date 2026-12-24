@@ -457,6 +457,30 @@ ${boxes}    slot
   });
 });
 
+describe("in a scene the story diverts to, each line's pictures are ahead until that line shows (#3806)", () => {
+  it("in the drawings and the files", async () => {
+    const t = await play(`scene start
+  Opening.
+  -> Next
+end
+
+scene Next
+  [[show portrait p1]]
+  Line one.
+  [[show portrait p2]]
+  Line two.
+end
+`, ["p1", "p2"].map((name) => image(name)));
+    await t.lines(2);
+    const loaded = t
+      .messages()
+      .filter((m) => m?.method === "assets/prefetch" && m.params.replace !== undefined)
+      .map((m) => `${m.params.priority}: ${m.params.items.map((item: any) => /(p[0-9])[.]svg/.exec(item.src)?.[1]).join(" ")}`);
+    expect(loaded).toEqual(["1: p1", "2: p2", "1: p2", "2: "]);
+    expect(t.lists().map((list) => list.map((p) => `${p.content.imageNames}@${p.distance}`).join(" ")).slice(1)).toEqual(["p2@1", ""]);
+  });
+});
+
 describe("in a run of lines a stream reads ahead, the list starts at the line on screen (#3806)", () => {
   const RUN = `define character.raffles {
   name = "RAFFLES"
@@ -505,6 +529,18 @@ end
       .filter((m) => m?.method === "assets/prefetch" && m.params.priority === 1)
       .map((m) => m.params.items.map((item: any) => /(p[0-9])[.]svg/.exec(item.src)?.[1]).join(" "));
     expect(nearest.filter((name, index) => name !== "" && name !== nearest[index - 1])).toEqual(["p2", "p3", "p4", "p5", "p6"]);
+  });
+
+  it("loads the next line's picture first when the run goes on in another scene", async () => {
+    const story = RUN.replace("  RAFFLES [left]:\n    [[show portrait p3]]", "  -> Next\nend\n\nscene Next\n  RAFFLES [left]:\n    [[show portrait p3]]");
+    const t = await play(story, ["p1", "p2", "p3", "p4", "p5", "p6"].map((name) => image(name)));
+    await t.lines(1);
+    expect(t.readAhead()).toBeGreaterThan(1);
+    const batches = t
+      .messages()
+      .filter((m) => m?.method === "assets/prefetch" && m.params.replace !== undefined)
+      .map((m) => `${m.params.priority}: ${m.params.items.map((item: any) => /(p[0-9])[.]svg/.exec(item.src)?.[1]).join(" ")}`);
+    expect(batches.slice(0, 3)).toEqual(["1: p2", "2: p3 p4 p5 p6", "1: p3"]);
   });
 
   const branches: Record<string, [boolean, string]> = {

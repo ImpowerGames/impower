@@ -4968,14 +4968,14 @@ export default class UIManager extends Manager {
       this._motion = { before: new WeakSet(this.playedAnimations()) };
       return;
     }
-    const plain = BatchElementsMessage.type.isNotification(msg) && isPlainBatch(msg.params);
-    if (HALTS_DRAWING_AHEAD.has(msg.method) && !plain) {
+    const pauses = BatchElementsMessage.type.isNotification(msg) && isPlainBatch(msg.params) && !this._drawAhead.previewing;
+    if (HALTS_DRAWING_AHEAD.has(msg.method) && !pauses) {
       this._drawAhead.halt();
-    } else if (plain || INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
+    } else if (pauses || INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
       this._drawAhead.interrupt();
     }
     if (DrawAheadMessage.type.isNotification(msg)) {
-      this._drawAhead.receive(msg.params.pictures);
+      this._drawAhead.receive(msg.params.pictures, msg.params.previewing);
       return;
     }
     this.endPreviewCutscene(msg);

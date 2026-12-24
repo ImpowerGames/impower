@@ -231,10 +231,10 @@ export class AssetModule extends Module<
   protected predictFrom(
     flow: string,
     address: ProgramAddress | null | undefined,
-    inclusive: boolean,
+    entering: boolean,
   ): void {
     this._pins.predict(
-      this._predictor.predictFrom(flow, address, inclusive, this.media),
+      this._predictor.predictFrom(flow, address, entering, this.media, entering),
     );
   }
 
@@ -248,7 +248,7 @@ export class AssetModule extends Module<
       flow && entry
         ? this._predictor.drawAheadPictures(flow, entry, this.shownAddressIn(flow), this.previewing)
         : [];
-    void this.emit(DrawAheadMessage.type.notification({ pictures }));
+    void this.emit(DrawAheadMessage.type.notification({ pictures, ...(this.previewing ? { previewing: true } : {}) }));
   }
 
   onBeatDisplayed(): void {
@@ -342,7 +342,7 @@ export class AssetModule extends Module<
     this._pins.dropUnstackedScenePins(scene, stack);
     this._pins.showReachedLoads();
     const address = this.shownAddressIn(scene);
-    const ahead = this._predictor.predictFrom(scene, address, false, this.media);
+    const ahead = this._predictor.predictFrom(scene, address, false, this.media, true);
     if (ahead.length === 0 || !this._pins.hasPredicted(ahead)) {
       this.predictFrom(scene, address, true);
     }

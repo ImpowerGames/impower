@@ -57,11 +57,13 @@ export class DrawAhead {
   protected unlisten?: () => void;
   protected holds = 0;
   protected held?: DrawAheadPicture[];
+  previewing = false;
 
   constructor(protected host: DrawAheadHost) {}
 
-  receive(received: DrawAheadPicture[]) {
+  receive(received: DrawAheadPicture[], previewing = false) {
     this.halt();
+    this.previewing = previewing;
     this.reaches = new Map();
     for (const { target, content, zoom, scale } of received) {
       const known = this.reachOf(target, content.background);
