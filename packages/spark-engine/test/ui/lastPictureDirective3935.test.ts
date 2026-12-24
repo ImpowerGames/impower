@@ -29,7 +29,19 @@ describe("a line's pictures keep the order they are written in (I-3935)", () => 
   test("the order across targets follows the order within each", () => {
     const { image, imageOrder } = ordered({ portrait: [DIM, HIDE], mia: [SHAKE, LATER] }, ["portrait", "mia", "portrait", "mia"]);
     expect(image).toEqual({ portrait: [DIM, HIDE], mia: [SHAKE, LATER] });
-    expect(imageOrder).toEqual(["portrait", "portrait", "mia", "mia"]);
+    expect(imageOrder).toEqual(["portrait", "mia", "portrait", "mia"]);
+  });
+
+  test("an animation of a character stays before the show or hide of the layer that is written after it", () => {
+    expect(ordered({ mia: [DIM], portrait: [SHOW] }, ["mia", "portrait"]).imageOrder).toEqual(["mia", "portrait"]);
+    expect(ordered({ mia: [HIDE], portrait: [DIM] }, ["portrait", "mia"]).imageOrder).toEqual(["portrait", "mia"]);
+    expect(ordered({ mia: [DIM], portrait: [HIDE] }, ["portrait", "mia"]).imageOrder).toEqual(["portrait", "mia"]);
+  });
+
+  test("an animation after its own target's later show stays after that show when another target opens the line", () => {
+    const { image, imageOrder } = ordered({ mia: [LATER, DIM], portrait: [HIDE] }, ["mia", "mia", "portrait"]);
+    expect(image).toEqual({ mia: [LATER, DIM], portrait: [HIDE] });
+    expect(imageOrder).toEqual(["portrait", "mia", "mia"]);
   });
 });
 

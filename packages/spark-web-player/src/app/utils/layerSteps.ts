@@ -113,6 +113,8 @@ export const layerSteps = (
 ): ((instruction: WriteImageInstruction) => LayerStep) => {
   if (instructions.some(({ place }) => place === "hold")) {
     heldSteps.set(layer, []);
+  } else if (!instructions.some(({ place }) => place === "take")) {
+    heldSteps.delete(layer);
   }
   return ({ place }) => {
     const drawn = contents.flatMap((content) => Array.from(content.children) as HTMLElement[]);

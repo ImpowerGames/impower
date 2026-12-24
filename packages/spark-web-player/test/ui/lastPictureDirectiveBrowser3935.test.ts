@@ -25,6 +25,8 @@ const LATE_WORDS = `define style.action {
 
 const LAYER = "portrait { image }";
 
+const CAST = "cast { template.actor { portrait { image } } }";
+
 const story = (styles: string, lines: string[], portrait = LAYER) => `define config.ui {
   layouts_initial = { }
 }
@@ -131,6 +133,17 @@ const played = (source: string, clicks: number, ms: number): Promise<Frame[]> =>
     return frames;
   });
 
+async function previewAfter(page: Page, source: string, earlier: string[]): Promise<Look[]> {
+  const at = (text: string) => source.split("\n").findIndex((each) => each.includes(text));
+  for (const line of earlier) {
+    const looks = await call<Look[]>(page, "preview", at(line), ".portrait");
+    if (line === SHOWING) {
+      expect(looks[0]?.pictures, `the preview of ${line}`).toEqual(["mia"]);
+    }
+  }
+  return call<Look[]>(page, "preview", at("Quietly."), ".portrait");
+}
+
 const drawnOf = (looks: Look[]) => Math.max(0, ...looks.map(({ drawn }) => drawn));
 
 const tell = (frames: Frame[]) =>
@@ -204,7 +217,6 @@ describe("in Chromium, the directive written last for a portrait decides how a l
 });
 
 describe("in Chromium, a loaded save keeps the order the lines wrote (I-3935)", () => {
-  const CAST = "cast { template.actor { portrait { image } } }";
   const PICTURED = `define style.portrait {
   background_image = image.leo
 }`;
@@ -262,7 +274,7 @@ describe("in Chromium, a line's settled looks are the one it ends on when played
     const lineOf = (text: string) => source.split("\n").findIndex((each) => each.includes(text));
     const expectEnd = (looks: Look[], how: string) => expect(drawnOf(looks), `${how}: ${JSON.stringify(looks)}`).toBeCloseTo(end, 5);
     await open(source, false, async (page) => {
-      expectEnd(await call<Look[]>(page, "preview", lineOf("Quietly."), ".portrait"), "preview");
+      expectEnd(await previewAfter(page, source, [SHOWING, ...before]), "preview");
       const replayed = await call<Frame[]>(page, "replayBeat", lineOf(SHOWING), lineOf("Quietly."), ".portrait", 2000);
       expectEnd(replayed.at(-1)!.looks, "Replay beat");
       expectEnd(await call<Look[]>(page, "preview", lineOf("Nobody sees."), ".portrait"), "the preview of the next line");
@@ -279,4 +291,34 @@ describe("in Chromium, a line's settled looks are the one it ends on when played
       expectEnd(await call<Look[]>(page, "loadSave", source, css, ".portrait"), "loaded save");
     });
   }, 180_000);
+});
+
+describe("in Chromium, a cast's portrait keeps the order across a character and a layer (I-3935)", () => {
+  const CHARACTER = `define character.mia {
+  name = "Mia"
+}`;
+
+  test.each([
+    "[[animate mia with dim]] [[show portrait mia after 0.4s]]",
+    "[[animate mia with dim]] [[show mia after 0.4s]]",
+    "[[animate portrait with dim]] [[show mia after 0.4s]]",
+  ])("`%s`", async (directives) => {
+    const source = story(CHARACTER, [SHOWING, `${directives} Quietly.`, "Nobody sees."], CAST);
+    const lineOf = (text: string) => source.split("\n").findIndex((each) => each.includes(text));
+    await open(source, false, async (page) => {
+      expect(drawnOf(await previewAfter(page, source, [SHOWING])), "preview").toBe(1);
+      const replayed = await call<Frame[]>(page, "replayBeat", lineOf(SHOWING), lineOf("Quietly."), ".portrait", 1200);
+      expect(drawnOf(replayed.at(-1)!.looks), `Replay beat: ${tell(replayed)}`).toBe(1);
+    });
+    await open(source, true, async (page) => {
+      const frames = await call<Frame[]>(page, "advance", ".portrait", 1000);
+      const drawn = (from: number, to: number) => new Set(frames.filter(({ at }) => at >= from && at <= to).map(({ looks }) => drawnOf(looks)));
+      expect(drawn(150, 350), tell(frames)).toEqual(new Set([0.5]));
+      expect(drawn(520, 1000), tell(frames)).toEqual(new Set([1]));
+      await call(page, "advance", ".portrait", 400);
+      expect(drawnOf(await call<Look[]>(page, "stepBack", ".portrait")), "step back").toBe(1);
+      await call(page, "advance", ".portrait", 400);
+      expect(drawnOf(await call<Look[]>(page, "loadSave", source, css, ".portrait")), "loaded save").toBe(1);
+    });
+  }, 120_000);
 });

@@ -6093,6 +6093,7 @@ export default class UIManager extends Manager {
     for (const targetEl of targetEls) {
       const contentTargets = this.pictureTargets(targetEl);
       const [{ els: imageEls }, { els: maskEls }] = contentTargets;
+      const nextStep = layerSteps(targetEl, instructions, [...imageEls, ...maskEls], targetPlayers, () => new AnimationPlayer(this._theme, this._hold));
       if (instructions.length === 0) {
         for (const contentEl of [...imageEls, ...maskEls]) {
           if (decision == null && !reportsExit && this.holdClear(contentEl)) {
@@ -6108,7 +6109,6 @@ export default class UIManager extends Manager {
         }
         continue;
       }
-      const nextStep = layerSteps(targetEl, instructions, [...imageEls, ...maskEls], targetPlayers, () => new AnimationPlayer(this._theme, this._hold));
       for (const instruction of instructions) {
         const written = nextStep(instruction);
         const { player: after, pictures: pictureEls } = written;
