@@ -56,15 +56,15 @@ define morph.wobble as blink {
 
 define layeredimage.kit {
   assets = {
-    ["base"] = kit_base,
-    ["mouth.closed default"] = kit_closed,
-    ["mouth.open"] = kit_open,
-    ["lids.on"] = kit_lids,
+    ["base"] = image.kit_base,
+    ["mouth.closed default"] = image.kit_closed,
+    ["mouth.open"] = image.kit_open,
+    ["lids.on"] = image.kit_lids,
   }
 }
 
 define filteredimage.kit_talking {
-  image = kit,
+  image = layeredimage.kit,
   attributes = { "mouth.open" }
 }
 
@@ -215,7 +215,7 @@ describe("morph checks reuse their results when an edit changes nothing they rea
     ["a morph's field", 'unless = "mouth.shut"', 'unless = "mouth.gone"'],
     ["a morph's parent", "define morph.wobble as blink {", "define morph.wobble as blinky {"],
     ["a look's attributes", 'attributes = { "mouth.open" }', 'attributes = { "mouth.gone" }'],
-    ["a picture's assets", '["lids.on"] = kit_lids,', '["lids.off"] = kit_lids,'],
+    ["a picture's assets", '["lids.on"] = image.kit_lids,', '["lids.off"] = image.kit_lids,'],
   ])("an edit to %s checks the morphs again and reports what a cold compile reports", (_kind, find, by) => {
     const edit = session();
     const before = edit.compiler.morphWorkStats.issueCollections;

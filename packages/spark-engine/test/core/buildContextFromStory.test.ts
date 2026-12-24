@@ -25,7 +25,7 @@ define character.O as companion {
 }
 
 define layeredimage.stack {
-  assets = { pan_right, O }
+  assets = { animation.pan_right, character.O }
 }
 
 
@@ -109,8 +109,8 @@ end
     expect(stack?.$name).toBe("stack");
     expect(Array.isArray(stack?.assets)).toBe(true);
     expect(stack.assets).toHaveLength(2);
-    expect(stack.assets[0]).toMatchObject({ $name: "pan_right" });
-    expect(stack.assets[1]).toMatchObject({ $name: "O" });
+    expect(stack.assets[0]).toEqual({ $type: "animation", $name: "pan_right" });
+    expect(stack.assets[1]).toEqual({ $type: "character", $name: "O" });
   });
 
   test("type-namespace tables (implicit parents) are not emitted as entries", async () => {

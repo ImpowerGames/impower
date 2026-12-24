@@ -620,6 +620,8 @@ sparkdown [0..883]
  │   │       │   │   │           └─ LuauDoBlock_end_c2 [276..279]
  │   │       │   │   │               └─ LuauEndKeyword [276..279]: "end"
  │   │       │   │   └─ LuauWhileLoop_end 279
+ │   │       │   │       ├─ LuauWhileLoop_end_c1 279
+ │   │       │   │       └─ LuauWhileLoop_end_c2 279
  │   │       │   ├─ Newline [279..280]: "\n"
  │   │       │   ├─ LuauIfBlock [280..315]
  │   │       │   │   ├─ LuauIfBlock_begin [280..285]
@@ -761,6 +763,8 @@ sparkdown [0..883]
  │   │       │       │       │   └─ Newline [358..359]: "\n"
  │   │       │       │       └─ LuauWhileCondition_end 359
  │   │       │       └─ LuauWhileLoop_end 359
+ │   │       │           ├─ LuauWhileLoop_end_c1 359
+ │   │       │           └─ LuauWhileLoop_end_c2 359
  │   │       └─ LuauFunctionBody_end 359
  │   └─ LuauFunctionDefinition_end [359..362]
  │       ├─ LuauFunctionDefinition_end_c1 359
@@ -835,6 +839,8 @@ sparkdown [0..883]
  │   │       │       │       │   └─ Newline [399..400]: "\n"
  │   │       │       │       └─ LuauForCondition_end 400
  │   │       │       └─ LuauForLoop_end 400
+ │   │       │           ├─ LuauForLoop_end_c1 400
+ │   │       │           └─ LuauForLoop_end_c2 400
  │   │       └─ LuauFunctionBody_end 400
  │   └─ LuauFunctionDefinition_end [400..403]
  │       ├─ LuauFunctionDefinition_end_c1 400
@@ -1727,6 +1733,8 @@ sparkdown [0..883]
  │   │       │   │   │           └─ LuauDoBlock_end_c2 [789..792]
  │   │       │   │   │               └─ LuauEndKeyword [789..792]: "end"
  │   │       │   │   └─ LuauWhileLoop_end 792
+ │   │       │   │       ├─ LuauWhileLoop_end_c1 792
+ │   │       │   │       └─ LuauWhileLoop_end_c2 792
  │   │       │   ├─ Newline [792..793]: "\n"
  │   │       │   ├─ LuauForLoop [793..823]
  │   │       │   │   ├─ LuauForLoop_begin [793..799]
@@ -1816,6 +1824,8 @@ sparkdown [0..883]
  │   │       │   │   │           └─ LuauDoBlock_end_c2 [820..823]
  │   │       │   │   │               └─ LuauEndKeyword [820..823]: "end"
  │   │       │   │   └─ LuauForLoop_end 823
+ │   │       │   │       ├─ LuauForLoop_end_c1 823
+ │   │       │   │       └─ LuauForLoop_end_c2 823
  │   │       │   ├─ Newline [823..824]: "\n"
  │   │       │   ├─ LuauRepeatLoop [824..838]
  │   │       │   │   ├─ LuauRepeatLoop_begin [824..833]

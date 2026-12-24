@@ -12,16 +12,16 @@ scene start
   end
 
   match (x)
-    | one = It is one.
-    | two = It is two.
+    | one => It is one.
+    | two => It is two.
   end
 
   plural (n)
-    | zero = none
-    | one = a single
+    | zero => none
+    | one => a single
   end
 end
 
 function f()
-  return `inline: {plural(n)|one="is"|other="are"}`
+  return `inline: {plural(n)|one=>"is"|other=>"are"}`
 end

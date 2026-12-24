@@ -81,6 +81,7 @@ export class SurfaceStory extends ProgramStory {
   ): void {
     const declaration = this._declarationRunning;
     const global = this._declarationGlobals;
+    const offset = this._declarationOffset;
     super.AddError(message, isWarning, useEndLineNumber, raisedAddress);
     if (declaration === null) {
       return;
@@ -89,7 +90,7 @@ export class SurfaceStory extends ProgramStory {
     const count = (isWarning ? state.currentWarnings : state.currentErrors)?.length ?? 0;
     const raised = (isWarning ? state.raisedWarnings : state.raisedErrors)[count - 1];
     if (raised) {
-      declarationTags.set(raised, { declaration: addressOf(declaration, 0), global });
+      declarationTags.set(raised, { declaration: addressOf(declaration, offset), global });
     }
   }
 
@@ -114,7 +115,7 @@ export class SurfaceStory extends ProgramStory {
     this.ResetErrors();
   }
 
-  protected override get reportsDeclarationWarnings(): boolean {
+  protected override get reportsDeclarationDiagnostics(): boolean {
     return true;
   }
 

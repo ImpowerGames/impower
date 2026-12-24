@@ -39,7 +39,7 @@ define audio.theme {
 }
 
 define layeredaudio.duo {
-  assets = { chime, bell }
+  assets = { audio.chime, audio.bell }
 }
 
 screen textbox {

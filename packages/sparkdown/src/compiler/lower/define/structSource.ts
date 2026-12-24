@@ -22,6 +22,7 @@ export interface StructSource {
   ignored?: SourceSpan[];
   offsets?: OffsetEntry[];
   unresolvedItems?: { name: string; span: SourceSpan }[];
+  unread?: { key?: string; span: SourceSpan }[];
   keys: Map<string, SourceSpan>;
   values: Map<string, SourceSpan>;
   lines: Map<string, SourceSpan>;
@@ -182,11 +183,12 @@ function recordKeyframeSources(
   frames: readonly PositionedFrame[],
   result: unknown[],
   loose: LooseEntry[],
-  ignored: SourceSpan[] | undefined,
+  written: StructSource | undefined,
   sources: WeakMap<object, StructSource>,
 ): void {
   const list = newSource();
-  if (ignored) list.ignored = ignored;
+  if (written?.ignored) list.ignored = written.ignored;
+  if (written?.unread) list.unread = written.unread;
   const dropped: NonNullable<StructSource["dropped"]> = [...loose];
   for (const f of frames) {
     const body = f.header.value;
@@ -254,6 +256,6 @@ export function keyframesFromPositionKeys(
   if (!positioned) return null;
   const frames = buildPositionedFrames(headers, ctx, sink);
   const result = frames.map((f) => f.frame);
-  if (sources) recordKeyframeSources(frames, result, loose, valueSource?.ignored, sources);
+  if (sources) recordKeyframeSources(frames, result, loose, valueSource, sources);
   return result;
 }

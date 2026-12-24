@@ -582,6 +582,8 @@ sparkdown [0..598]
  │   │       │   │   │           └─ LuauDoBlock_end_c2 [223..226]
  │   │       │   │   │               └─ LuauEndKeyword [223..226]: "end"
  │   │       │   │   └─ LuauWhileLoop_end 226
+ │   │       │   │       ├─ LuauWhileLoop_end_c1 226
+ │   │       │   │       └─ LuauWhileLoop_end_c2 226
  │   │       │   ├─ Newline [226..227]: "\n"
  │   │       │   ├─ LuauVariableDefinition [227..284]
  │   │       │   │   ├─ LuauVariableDefinition_begin [227..235]

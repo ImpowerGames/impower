@@ -80,22 +80,22 @@ const FORMS: [string, string, string, string, string][] = [
   ["nested in an arm", "scene start\n  Value {cycle | (queue x | 'a' end) | 'b' end}.\nend\n", "x", "queue", "scene start\n  Value {cycle | (queue | 'a' end) | 'b' end}.\nend\n"],
   [
     "compact, an unkeyed first arm",
-    'scene start\n  Value {cycle match("x") | x = "a" end| "b" end}.\nend\n',
-    'match("x") | x = "a" end',
+    'scene start\n  Value {cycle match("x") | x => "a" end| "b" end}.\nend\n',
+    'match("x") | x => "a" end',
     "cycle",
     'scene start\n  Value {cycle | "b" end}.\nend\n',
   ],
   [
     "compact, no space after the bar",
-    'scene start\n  Value {cycle match("x") | x = "a" end|"b" end}.\nend\n',
-    'match("x") | x = "a" end',
+    'scene start\n  Value {cycle match("x") | x => "a" end|"b" end}.\nend\n',
+    'match("x") | x => "a" end',
     "cycle",
     'scene start\n  Value {cycle |"b" end}.\nend\n',
   ],
   [
     "spaced, after an end",
-    'scene start\n  Value {cycle match("x") | x = "a" end | "b" end}.\nend\n',
-    'match("x") | x = "a" end',
+    'scene start\n  Value {cycle match("x") | x => "a" end | "b" end}.\nend\n',
+    'match("x") | x => "a" end',
     "cycle",
     'scene start\n  Value {cycle | "b" end}.\nend\n',
   ],
@@ -118,6 +118,6 @@ describe("a sequential alternator's head is an error (I-1446)", () => {
   });
 
   test("a match's head is its condition, not an error", () => {
-    expect(coldErrors('store x = "a"\n\nscene start\n  Value {match x | a = 1 | b = 2 end}.\nend\n')).toEqual([]);
+    expect(coldErrors('store x = "a"\n\nscene start\n  Value {match x | a => 1 | b => 2 end}.\nend\n')).toEqual([]);
   });
 });

@@ -246,7 +246,7 @@ describe("a value a definition cannot hold", () => {
 
   test("a property written twice is reported", () => {
     expect(reports("override ware.lamp {\n  price = 2\n  price = 3\n}").map(({ message }) => message)).toEqual([
-      "Duplicate identifier `price`",
+      "Duplicate identifier `price`. A property named `price` already exists on line 10",
     ]);
   });
 });
