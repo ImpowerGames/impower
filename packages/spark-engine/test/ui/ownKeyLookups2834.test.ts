@@ -167,3 +167,46 @@ describe.each(NAMES)("the saved state of an element named %s (I-2834)", (name) =
     expect(ui.image.shown(name)).toBeUndefined();
   });
 });
+
+describe.each(NAMES)("a cast template's element named %s (I-2834)", (name) => {
+  test("holds no picture while the character's entry has one only in another element", async () => {
+    const picture = {
+      uri: "file:///mia@happy.png",
+      type: "image",
+      name: "mia@happy",
+      ext: "png",
+      src: "https://example.com/mia@happy.png",
+    };
+    const h = createHarness(
+      `define character.mia {
+  name = "MIA"
+}
+
+layout main {
+  stage {
+    cast {
+      template.actor {
+        portrait { image }
+        ${name} { image }
+      }
+    }
+  }
+}
+
+scene start
+  [[show portrait mia@happy]]
+  MIA: One.
+end
+`,
+      0,
+      { reactive: true, autoOpenAll: true, beforeConnect: live, assets: [picture] as any },
+    );
+    await h.ready;
+    h.jumpToFlow("start");
+    await displayLive(h, h.nextBeat());
+    const { casts } = h.game.module.ui as any;
+    const shownIn = (target: string) => casts.standing(target, "mia@happy").map(({ owner, shown }: any) => [owner, shown?.assets]);
+    expect(shownIn("portrait")).toContainEqual(["mia", ["mia@happy"]]);
+    expect(shownIn(name)).toContainEqual(["mia", undefined]);
+  });
+});
