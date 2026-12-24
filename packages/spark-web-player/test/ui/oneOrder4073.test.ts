@@ -1,4 +1,8 @@
 import { type AssetItem } from "@impower/spark-engine/src/game/modules/assets/types/AssetItem";
+import { createMorphHost } from "@impower/sparkdown/src/morph/hosts";
+import { serializeMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
+import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
+import { talk, talkingPortrait } from "@impower/sparkdown/test/morph/fixtures";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { AssetCache } from "../../src/app/assets/AssetCache";
 import UIManager from "../../src/app/managers/UIManager";
@@ -9,6 +13,8 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const SIDE = 2000;
 const UNIT = SIDE * SIDE * 4;
+
+let beat = 0;
 
 const cleanups: (() => void)[] = [];
 
@@ -30,10 +36,30 @@ const pictureOf = (name: string) => ({
   pictures: [{ layer: 0, span: 1, name, vector: true as const, files: [{ src: `/${name}.svg`, name: `${name}.svg` }] }],
 });
 
+const talkingOf = (name: string) => ({
+  ...pictureOf(name),
+  morph: {
+    epoch: 0,
+    plays: [
+      {
+        layer: 0,
+        ref: { morphs: ["talk"], key: `${name}-talk`, image: name, selection: "{}", groups: ["mouth"] },
+        morph: "talk",
+        owner: name,
+        timing: { trigger: "speech", duration: 0.2, delay: 0, easing: "linear", iterations: 1, direction: "normal" },
+        definition: "d",
+      },
+    ],
+  },
+});
+
 interface Line {
   sounds?: string[];
   picture?: string;
+  talks?: boolean;
 }
+
+const contentOf = ({ picture, talks }: Line) => (talks ? talkingOf(picture!) : pictureOf(picture!));
 
 async function setup(limit: number) {
   const { overlay, win, restore } = installJSDOM();
@@ -66,12 +92,17 @@ async function setup(limit: number) {
   await ui.onInit();
   const playback = MorphPlayback.for(overlay);
   playback.configure({
+    host: createMorphHost({
+      service: new MorphBakeService(),
+      channel: () => ({ recipes: { talk: serializeMorphRecipe(talk({ clips: [] })) }, variants: {} }) as never,
+      readSource: async ({ image }) => ({ text: talkingPortrait().replace("</svg>", `<path data-name="own" d="M ${image.charCodeAt(0)} 1 L 2 2"/></svg>`) }),
+    }),
     requestFrame: (callback) => win.setTimeout(() => callback(0), 16) as unknown as number,
     cancelFrame: (handle) => win.clearTimeout(handle),
     loadPicture: async (src) => ({ image: {} as never, width: SIDE, height: SIDE, vector: { text: `<svg viewBox="0 0 ${SIDE} ${SIDE}"><path id="${src}"/></svg>`, viewBox: true } }),
     pictureCanvas: () => ({ globalAlpha: 1, imageSmoothingEnabled: true, setTransform() {}, clearRect() {}, drawImage() {} }),
     rasterizeSvgLayer: async (raster) => {
-      const name = /id="\/(.*?)\.svg"/.exec(raster.text)![1]!;
+      const name = /id="\/(.*?)\.svg"/.exec(raster.text)?.[1] ?? raster.text;
       drawn.push(name);
       live.add(name);
       return { image: {} as never, release: () => void live.delete(name) };
@@ -104,8 +135,8 @@ async function setup(limit: number) {
       jsonrpc: "2.0",
       method: "assets/draw",
       params: {
-        pictures: ahead.flatMap(({ picture }, i) =>
-          picture ? [{ target: "backdrop", distance: i + 1, zoom: 1, scale: 1, content: pictureOf(picture) }] : [],
+        pictures: ahead.flatMap((line, i) =>
+          line.picture ? [{ target: "backdrop", distance: i + 1, zoom: 1, scale: 1, content: contentOf(line) }] : [],
         ),
       },
     } as never);
@@ -115,9 +146,17 @@ async function setup(limit: number) {
     draw(ahead);
     await idle();
   };
+  const enter = async (line: Line) => {
+    ui.onReceiveNotification({
+      jsonrpc: "2.0",
+      method: "ui/batch",
+      params: { beat: ++beat, messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content: contentOf(line) }], instant: true } }] },
+    } as never);
+    for (let i = 0; i < 40; i++) await new Promise((resolve) => setTimeout(resolve, 5));
+  };
   const held = () => cache.stats().keys.filter((key) => key.startsWith("audio.") && cache.isResident(key)).map((key) => key.replace("audio.", "")).sort();
   const total = () => Math.floor((cache.bytes + playback.drawnAheadBytes()) / UNIT);
-  return { cache, decoded, drawn, live, show, load, draw, idle, held, total };
+  return { cache, decoded, drawn, live, show, enter, load, draw, idle, held, total };
 }
 
 describe("files and drawings are given room under predict_cache_size in one order, nearer lines first (#4073)", () => {
@@ -178,6 +217,38 @@ describe("files and drawings are given room under predict_cache_size in one orde
     expect(t.decoded).toHaveLength(files);
     expect(t.drawn).toHaveLength(drawings);
     expect([...t.live].sort()).toEqual(["a", "b"]);
+  });
+
+  test("the frames of a movement further on come after the sounds, are drawn once its line is next, and the line then shows with nothing to draw", async () => {
+    const alone = await setup(100);
+    await alone.show([{ picture: "a", talks: true }]);
+    const { size: whole } = alone.live;
+    expect(whole).toBeGreaterThan(4);
+    const group = names(14, "stem").sort();
+    const t = await setup(whole + 1 + group.length);
+    const story: Line[] = [{ picture: "a", talks: true }, { picture: "b", talks: true }, {}, { sounds: group }];
+    await t.show(story);
+    await t.show(story);
+    expect(t.held()).toEqual(group);
+    expect(t.live.size).toBe(whole + 1);
+    expect(t.live).toContain("b");
+    await t.enter(story[0]!);
+    expect(t.drawn).toHaveLength(whole + 1);
+    await t.show(story.slice(1));
+    const { length: ahead } = t.drawn;
+    expect(ahead).toBe(whole * 2);
+    expect(t.decoded).toEqual(group);
+    await t.enter(story[1]!);
+    expect(t.drawn).toHaveLength(ahead);
+  });
+
+  test("the frames of every movement ahead are drawn where there is room to spare", async () => {
+    const t = await setup(100);
+    await t.show([{ picture: "a", talks: true }]);
+    const { size: whole } = t.live;
+    await t.show([{ picture: "a", talks: true }, { picture: "b", talks: true }, { sounds: names(4, "stem") }]);
+    expect(t.live.size).toBe(whole * 2);
+    expect(t.held()).toHaveLength(4);
   });
 
   test("the pictures of the last list give their room back when the list ends", async () => {

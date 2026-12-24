@@ -731,6 +731,7 @@ interface PoseFrame {
   raster?: SvgLayerRaster;
   request?: DepartureSource;
   refused?: boolean;
+  between: boolean;
 }
 
 interface PoseSet {
@@ -840,9 +841,13 @@ function hostBoxOf(host: HTMLElement | undefined): HostBox | undefined {
   return { left: bounds.left, top: bounds.top, width: bounds.width, offsetWidth: host.offsetWidth };
 }
 
-interface Drawing {
-  key: string;
+export interface AskedDrawing {
   bytes: number;
+  between: boolean;
+}
+
+interface Drawing extends AskedDrawing {
+  key: string;
   holders: Holders;
   distance?: number;
   stale?: boolean;
@@ -959,7 +964,7 @@ export class MorphPlayback {
   outline(source: Extract<OutlineSource, { state: "ready" }>, forecast?: number, notes?: Set<string>): OutlineHold {
     const known = this.outlines.get(source.key);
     const bytes = source.width * source.height * FRAME_BYTES_PER_PIXEL;
-    if (forecast !== undefined) this.recording?.set(`outline ${source.key}`, bytes);
+    if (forecast !== undefined) this.recording?.set(`outline ${source.key}`, { bytes, between: false });
     notes?.add(`outline ${source.key}`);
     if (known) {
       this.outlines.delete(source.key);
@@ -1076,7 +1081,7 @@ export class MorphPlayback {
   protected drawings = new Map<string, Drawing>();
   protected slicedSvgs = new WeakMap<SvgLayerSource, Map<string, string>>();
   protected static readonly SLICED_SVG_LIMIT = 32;
-  recording?: Map<string, number>;
+  recording?: Map<string, AskedDrawing>;
   poseTexts?: PoseTexts;
   keptPoseText?: (artifact: MorphArtifact, key: string) => string | undefined;
   protected sources = new WeakMap<SvgLayerSource, number>();
@@ -1117,20 +1122,21 @@ export class MorphPlayback {
     forecast?: number,
     byText = false,
     notes?: Set<string>,
+    between = false,
   ): Promise<SvgLayerRaster | undefined> {
     const key = this.drawingKey(source, natural, width, height, byText);
     const bytes = width * height * FRAME_BYTES_PER_PIXEL;
-    if (forecast !== undefined) this.recording?.set(key, bytes);
+    if (forecast !== undefined) this.recording?.set(key, { bytes, between });
     notes?.add(key);
     let drawing = this.drawings.get(key);
     const kept = !!drawing;
     if (!drawing) {
       if (forecast !== undefined) {
-        if (!this.makeRoom(bytes, forecast)) return Promise.resolve(undefined);
+        if (!this.makeRoom(bytes, this.room.rank(forecast, between))) return Promise.resolve(undefined);
       } else {
         this.makeRoom(bytes, 0);
       }
-      const made: Drawing = { key, bytes, holders: new Holders(), made: Promise.resolve(undefined), ...(forecast !== undefined ? { distance: forecast } : {}) };
+      const made: Drawing = { key, bytes, between, holders: new Holders(), made: Promise.resolve(undefined), ...(forecast !== undefined ? { distance: forecast } : {}) };
       made.made = this.rasterizeSvgLayer(source, natural, width, height, doc)
         .catch(() => undefined)
         .then((raster) => {
@@ -1145,6 +1151,7 @@ export class MorphPlayback {
       this.drawings.set(key, made);
       drawing = made;
     } else if (forecast !== undefined) {
+      drawing.between &&= between;
       drawing.distance = drawing.stale ? forecast : Math.min(drawing.distance ?? forecast, forecast);
       drawing.stale = false;
     }
@@ -1203,7 +1210,7 @@ export class MorphPlayback {
     for (const drawing of this.drawings.values()) {
       kept.push({
         bytes: drawing.bytes,
-        distance: drawing.stale ? Infinity : (drawing.distance ?? Infinity),
+        distance: drawing.stale || drawing.distance === undefined ? Infinity : this.room.rank(drawing.distance, drawing.between),
         listed: drawing.distance ?? Infinity,
         idle: drawing.holders.idle,
         shown: drawing.holders.shown,
@@ -1266,16 +1273,17 @@ export class MorphPlayback {
     };
   }
 
-  retain(drawings: ReadonlyMap<string, number>, distance: number): boolean {
-    let missing = Infinity;
-    for (const [key, bytes] of drawings) if (!this.drawnAhead(key)) missing = Math.min(missing, bytes);
-    if (missing !== Infinity && this.room.fitsLastingly(missing, distance)) return false;
+  retain(drawings: ReadonlyMap<string, AskedDrawing>, distance: number): boolean {
+    for (const [key, { bytes, between }] of drawings) {
+      if (!this.drawnAhead(key) && this.room.fitsLastingly(bytes, this.room.rank(distance, between))) return false;
+    }
     this.makeRoom();
     return true;
   }
 
-  beginForecast(listed: readonly { drawings: ReadonlyMap<string, number>; distance: number }[] = [], changed = false, distances: Iterable<number> = []) {
+  beginForecast(listed: readonly { drawings: ReadonlyMap<string, AskedDrawing>; distance: number }[] = [], changed = false, distances: Iterable<number> = []) {
     if (changed) this.room.forget();
+    this.room.list(distances);
     for (const drawing of this.drawings.values()) drawing.stale = true;
     for (const outline of this.outlines.values()) if (outline.distance !== undefined) outline.stale = true;
     for (const { drawings, distance } of listed) {
@@ -1287,7 +1295,7 @@ export class MorphPlayback {
       }
     }
     this.onForecast?.("listed");
-    this.room.see(distances);
+    this.room.see();
     this.makeRoom();
   }
 
@@ -4116,8 +4124,14 @@ export class MorphLayer {
         .join("");
       const id = motions.length === 0 && text === rest ? REST_POSE : hashText(`${text}${moved}`);
       set.keys.set(key, id);
-      if (id === REST_POSE || set.frames.has(id)) return;
-      set.frames.set(id, { offsets: { ...offsets }, motions });
+      if (id === REST_POSE) return;
+      const between = heads.some((head, i) => grids[i] !== undefined && head !== REST_POSE);
+      const same = set.frames.get(id);
+      if (same) {
+        same.between &&= between;
+        return;
+      }
+      set.frames.set(id, { offsets: { ...offsets }, motions, between });
       set.queue.push(id);
     };
     visit(0);
@@ -4219,7 +4233,7 @@ export class MorphLayer {
   protected async drawPose(owner: PoseOwner, poses: PoseFrames, set: PoseSet, frame: PoseFrame, request: DepartureSource | undefined) {
     const raster = request
       ? await this.playback
-          .raster(request.source, request.natural, request.width, request.height, this.span.ownerDocument, this.forecast, request.byText, this.notes)
+          .raster(request.source, request.natural, request.width, request.height, this.span.ownerDocument, this.forecast, request.byText, this.notes, frame.between)
           .catch(() => undefined)
       : undefined;
     if (set.released || !this.active || owner.poses !== poses) {

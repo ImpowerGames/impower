@@ -7,7 +7,13 @@ export interface KeptDrawing {
   drop: () => void;
 }
 
+const AFTER_EVERY_LINE = 1e6;
+
 export class DrawingRoom {
+  protected distances: ReadonlySet<number> = new Set();
+
+  protected nearest = 1;
+
   protected seen = new Map<number, { most: number; least: number }>();
 
   constructor(
@@ -23,8 +29,20 @@ export class DrawingRoom {
     return room;
   }
 
-  see(distances: Iterable<number>) {
-    for (const distance of new Set(distances)) this.at(distance);
+  list(distances: Iterable<number>) {
+    this.distances = new Set(distances);
+    this.nearest = this.distances.size > 0 ? Math.min(...this.distances) : 1;
+  }
+
+  rank(distance: number, between: boolean): number {
+    return between && distance > this.nearest ? distance + AFTER_EVERY_LINE : distance;
+  }
+
+  see() {
+    for (const distance of this.distances) {
+      this.at(distance);
+      this.at(this.rank(distance, true));
+    }
   }
 
   forget() {
