@@ -1,4 +1,5 @@
 #pragma once
+#include "global-reads.h"
 #include "sparkdown-types.h"
 #include "unit-exports.h"
 #include <functional>
@@ -14,7 +15,7 @@ struct Unit {
     Luau::Mode mode = Luau::Mode::Nonstrict;
     std::string prelude;
     std::set<std::string> mentions;
-    std::vector<std::string> seeded;
+    std::optional<GlobalReads> reads;
     bool declaresTypeFunctions = false;
     Luau::ModulePtr module;
     std::shared_ptr<UnitExports> environment;

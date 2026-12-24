@@ -73,6 +73,13 @@ describe.each([
     const shifted = expected.map((text) => text.replace(/^(\d+)(:\d+-)(\d+)/, (_, start, columns, end) => `${Number(start) + above}${columns}${Number(end) + above}`));
     expect(await reported(header + stores + scene(...lines))).toEqual(shifted);
   });
+
+  test("a store that holds a string, in both branches of an if block", async () => {
+    const above = header.split("\n").length - 1;
+    const lines = ['if s == "b" then', "  & s = math.abs(s)", "else", "  & s = math.max(s, 2)", "end"];
+    const places = (await reported(header + STRING + scene(...lines))).map((text) => text.split(" ")[0]);
+    expect(places).toEqual([3, 5].map((line) => `${line + above}:19-${line + above}:20`));
+  });
 });
 
 test("a value of another type is reported in strict (I-914)", async () => {

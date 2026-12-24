@@ -86,11 +86,10 @@ describe("the type check of a program, apart from its compile (I-914)", () => {
     expect(cut.status === "ok" && whole.status === "ok" && cut.type.length < whole.type.length).toBe(true);
   }, LIMIT);
 
-  it("has no answer where the checker never finished a type", async () => {
-    const { checks, compiler } = start(scene("& y = math.abs(z)", "& z = math.abs(y)", "local n = 1"));
+  it("answers with the types of names that are assigned from each other", async () => {
+    const { checks, compiler } = start(scene("& y = math.abs(z)", "& z = math.abs(y)"));
     await checks.check(requestOf(compiler));
-    for (const place of [at(1, 4, 4), at(1, 4, 17), at(1, 5, 4), at(1, 5, 17)]) expect(await checks.typeAt(place)).toEqual({ status: "none" });
-    expect(await checks.typeAt(at(1, 6, 8))).toMatchObject({ status: "ok", type: "number" });
+    for (const place of [at(1, 4, 4), at(1, 4, 17), at(1, 5, 4), at(1, 5, 17)]) expect(await checks.typeAt(place)).toMatchObject({ status: "ok", type: "number" });
   }, LIMIT);
 
   it("loads nothing for a project that turned the checker off", async () => {

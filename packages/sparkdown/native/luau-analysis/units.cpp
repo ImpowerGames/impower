@@ -6,6 +6,8 @@
 #include <map>
 #include <stdexcept>
 
+LUAU_FASTFLAG(DebugLuauAlwaysShowConstraintSolvingIncomplete)
+
 namespace SparkdownAnalysis {
 
 using namespace Luau;
@@ -41,92 +43,14 @@ struct Mentions : AstVisitor {
     }
 };
 
-struct ReadsGlobal : AstVisitor {
-    AstName name;
-    bool found = false;
-    explicit ReadsGlobal(AstName name)
-        : name(name) {}
-    bool visit(AstExprFunction*) override { return false; }
-    bool visit(AstExprGlobal* node) override {
-        found = found || node->name == name;
-        return false;
-    }
+struct ShowUnfinished {
+    bool before = FFlag::DebugLuauAlwaysShowConstraintSolvingIncomplete;
+    ShowUnfinished() { FFlag::DebugLuauAlwaysShowConstraintSolvingIncomplete.value = true; }
+    ~ShowUnfinished() { FFlag::DebugLuauAlwaysShowConstraintSolvingIncomplete.value = before; }
 };
 
-struct SelfAssignments : AstVisitor {
-    struct Seed {
-        AstName name;
-        AstStatBlock* body;
-    };
-    std::vector<AstStatBlock*> bodies;
-    std::set<std::string> assigned;
-    std::map<std::string, Location> firstVisited;
-    std::vector<Seed> seeds;
-    explicit SelfAssignments(AstStatBlock* root)
-        : bodies{root} {}
-    bool visit(AstExprGlobal* node) override {
-        firstVisited.try_emplace(node->name.value, node->location);
-        return true;
-    }
-    bool visit(AstExprFunction* node) override {
-        bodies.push_back(node->body);
-        node->body->visit(this);
-        bodies.pop_back();
-        return false;
-    }
-    bool visit(AstStatFunction* node) override {
-        if (auto global = node->name->as<AstExprGlobal>()) assigned.insert(global->name.value);
-        return true;
-    }
-    bool visit(AstStatAssign* node) override {
-        for (AstExpr* target : node->vars) {
-            auto global = target->as<AstExprGlobal>();
-            if (!global || !assigned.insert(global->name.value).second) continue;
-            ReadsGlobal reads(global->name);
-            for (AstExpr* value : node->values) value->visit(&reads);
-            if (reads.found) seeds.push_back({global->name, bodies.back()});
-        }
-        for (std::size_t index = 0; index < std::max(node->vars.size, node->values.size); ++index) {
-            if (index < node->vars.size) node->vars.data[index]->visit(this);
-            if (index < node->values.size) node->values.data[index]->visit(this);
-        }
-        return false;
-    }
-};
-
-template<class T> AstArray<T> arrayOf(Allocator& allocator, const std::vector<T>& items) {
-    AstArray<T> array;
-    array.size = items.size();
-    array.data = static_cast<T*>(allocator.allocate(sizeof(T) * items.size()));
-    std::copy(items.begin(), items.end(), array.data);
-    return array;
-}
-
-std::vector<std::string> seedSelfAssigned(SourceModule& source) {
-    SelfAssignments assignments(source.root);
-    source.root->visit(&assignments);
-    std::vector<std::string> names;
-    Allocator& allocator = *source.allocator;
-    for (const auto& [name, body] : assignments.seeds) {
-        Location where{body->location.begin, body->location.begin};
-        AstExpr* target = allocator.alloc<AstExprGlobal>(assignments.firstVisited.at(name.value), name);
-        AstExpr* seed = allocator.alloc<AstExprGlobal>(where, source.names->getOrAdd(seedNameOf(name.value).c_str()));
-        std::vector<AstStat*> statements{allocator.alloc<AstStatAssign>(where, arrayOf<AstExpr*>(allocator, {target}), arrayOf<AstExpr*>(allocator, {seed}))};
-        statements.insert(statements.end(), body->body.begin(), body->body.end());
-        body->body = arrayOf(allocator, statements);
-        names.push_back(name.value);
-    }
-    return names;
-}
-
-void bindSeeds(const Unit& unit, const BuiltinTypes& builtins, const ScopePtr& scope) {
-    for (const auto& name : unit.seeded) {
-        Symbol value(unit.source->names->getOrAdd(name.c_str()));
-        auto before = scope->lookup(value);
-        if (!before) scope->globalsToWarn.insert(name);
-        scope->bindings[Symbol(unit.source->names->getOrAdd(seedNameOf(name).c_str()))] = Binding{before.value_or(builtins.errorType), Location()};
-        scope->bindings[value] = Binding{builtins.anyType, Location()};
-    }
+bool isUnfinished(const Module& module) {
+    return std::any_of(module.errors.begin(), module.errors.end(), [](const TypeError& error) { return get<ConstraintSolvingIncompleteError>(error) != nullptr; });
 }
 
 struct UnfinishedExpression : AstVisitor {
@@ -134,10 +58,21 @@ struct UnfinishedExpression : AstVisitor {
     std::optional<Location> found;
     explicit UnfinishedExpression(const Module& module)
         : module(module) {}
+    static bool isUnfinishedType(TypeId type) { return get<BlockedType>(follow(type)) || get<PendingExpansionType>(follow(type)); }
     bool visit(AstExpr* node) override {
         if (found) return false;
         const TypeId* type = module.astTypes.find(node);
-        if (type && (get<BlockedType>(follow(*type)) || get<PendingExpansionType>(follow(*type)))) found = node->location;
+        if (type && isUnfinishedType(*type)) found = node->location;
+        return !found;
+    }
+    bool visit(AstExprFunction*) override { return !found; }
+    bool visit(AstStatForIn* node) override {
+        auto scope = module.astScopes.find(node);
+        for (AstLocal* variable : node->vars) {
+            if (found || !scope) break;
+            auto binding = (*scope)->bindings.find(Symbol(variable));
+            if (binding != (*scope)->bindings.end() && isUnfinishedType(binding->second.typeId)) found = variable->location;
+        }
         return !found;
     }
 };
@@ -198,7 +133,7 @@ void Units::setSource(const std::string& name, std::shared_ptr<SourceModule> sou
     unit.declaresTypeFunctions = false;
     Mentions mentions(unit);
     unit.source->root->visit(&mentions);
-    unit.seeded = seedSelfAssigned(*unit.source);
+    unit.reads.reset();
     unit.stale = true;
 }
 
@@ -264,19 +199,39 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
         if (prelude == units.end() || !prelude->second.exports) throw std::runtime_error("Missing prelude of unit: " + name);
         environment = prelude->second.exports;
     }
+    if (!unit.reads) unit.reads = findGlobalReads(*unit.source, NotNull{&frontend.iceHandler});
     AliasInstances aliases;
     TypeCheckLimits limits;
     limits.finishTime = TimeTrace::getClock() + seconds;
-    auto module = Luau::check(
-        *unit.source, unit.mode, {}, frontend.builtinTypes, NotNull{&frontend.iceHandler}, NotNull{&frontend.moduleResolver},
-        NotNull{frontend.fileResolver}, environment ? environment->valuesIn(programScope) : programScope, environment ? environment->typeFunctionScope : frontend.globals.globalTypeFunctionScope,
-        [&](const ModuleName&, const ScopePtr& scope) {
-            if (environment) aliases = environment->installTypes(scope);
-            bindSeeds(unit, *frontend.builtinTypes, scope);
-        },
-        frontend.options, limits, false, frontend.stats, {});
-    if (module->timeout) throw TimeLimitError(name);
-    if (module->cancelled) throw std::runtime_error("Unit check was cancelled");
+    ShowUnfinished showUnfinished;
+    auto check = [&](const std::vector<GlobalRead>& reads, const SettledTypes& settled) {
+        SeparateReads separate(reads);
+        auto module = Luau::check(
+            *unit.source, unit.mode, {}, frontend.builtinTypes, NotNull{&frontend.iceHandler}, NotNull{&frontend.moduleResolver},
+            NotNull{frontend.fileResolver}, environment ? environment->valuesIn(programScope) : programScope, environment ? environment->typeFunctionScope : frontend.globals.globalTypeFunctionScope,
+            [&](const ModuleName&, const ScopePtr& scope) {
+                if (environment) aliases = environment->installTypes(scope);
+                separate.bind(*scope, *frontend.builtinTypes, settled);
+            },
+            frontend.options, limits, false, frontend.stats, {});
+        if (module->timeout) throw TimeLimitError(name);
+        if (module->cancelled) throw std::runtime_error("Unit check was cancelled");
+        separate.unbind(*module);
+        return module;
+    };
+    const GlobalReads& reads = *unit.reads;
+    auto module = check(reads.inOwnAssignment, {});
+    bool canSeparateMore = reads.beforeAssignment.size() > reads.inOwnAssignment.size();
+    if (canSeparateMore && (isUnfinished(*module) || holdsUnreducedOperator(*module, reads.beforeAssignment))) {
+        module = check(reads.beforeAssignment, {});
+        SettledTypes settled = isUnfinished(*module) ? SettledTypes{} : settledTypes(*module, reads.beforeAssignment, frontend.builtinTypes);
+        if (!settled.types.empty()) {
+            AliasInstances before = aliases;
+            auto complete = check(reads.beforeAssignment, settled);
+            if (isUnfinished(*complete)) aliases = std::move(before);
+            else module = keepAlive(std::move(complete), settled.arena);
+        }
+    }
     if (unit.mode == Mode::NoCheck) module->errors.clear();
     dropAliasErrors(*module, *unit.source, aliases);
     replaceUnfinishedErrors(*module, *unit.source);

@@ -334,9 +334,6 @@ void compareEntries(const std::map<std::string, Value>& before, const std::map<s
 
 }
 
-std::string seedNameOf(const std::string& name) { return name + '\x01'; }
-bool isSeedName(const std::string& name) { return !name.empty() && name.back() == '\x01'; }
-
 const ScopePtr& UnitExports::valuesIn(const ScopePtr& program) {
     if (valueScope && valueScope->parent == program) return valueScope;
     valueScope = std::make_shared<Scope>(program);
@@ -383,7 +380,6 @@ std::shared_ptr<UnitExports> captureExports(Frontend& frontend, const ModulePtr&
 
     std::map<std::string, std::pair<const AstLocal*, const Binding*>> visible;
     for (const auto& [symbol, binding] : scope->bindings) {
-        if (isSeedName(symbol.c_str())) continue;
         auto [entry, added] = visible.try_emplace(symbol.c_str(), symbol.local, &binding);
         const AstLocal* prior = entry->second.first;
         if (!added && symbol.local && (!prior || prior->location.begin < symbol.local->location.begin)) entry->second = {symbol.local, &binding};

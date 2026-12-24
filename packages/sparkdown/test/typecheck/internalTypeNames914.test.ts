@@ -38,7 +38,7 @@ async function internalNamesIn(name: string, text: string): Promise<string[]> {
   return Object.values(program.diagnostics ?? {})
     .flat()
     .map(({ range, message }) => `${name} ${range.start.line}: ${typeof message === "string" ? message : message.value}`)
-    .filter((message) => INTERNAL_NAME.test(message));
+    .filter((message) => INTERNAL_NAME.test(message) || message.includes(String.fromCharCode(1)));
 }
 
 const scripts = new Map<string, string[]>();
