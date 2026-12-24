@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import type { DrawAheadPicture } from "@impower/spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
+import { DrawAheadMessage, type DrawAheadPicture } from "@impower/spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
 import type { LayeredPicture, WriteImageParams } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { pictureViewOf } from "../../../spark-dom/src/utils/placePicture";
 import { fixedSize, MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
@@ -113,6 +113,7 @@ let cleanup: (() => void) | undefined;
 afterEach(() => {
   cleanup?.();
   cleanup = undefined;
+  vi.useRealTimers();
 });
 
 async function until(check: () => boolean, what: string) {
@@ -391,5 +392,88 @@ describe("the next beat's pictures are drawn while the current beat is settled, 
     expect(t.released).toEqual([drawn("/src/emblem.svg"), drawn("/src/dawn.svg")]);
     expect(t.released).not.toContain(drawn("/src/dusk.svg"));
     expect(t.playback.drawnAheadBytes()).toBe(bytes * 2);
+  });
+});
+
+describe("what stops the drawing ahead of the next line, and what only pauses it (#3806)", () => {
+  const two = () => [ahead("sigil", "emblem", "/src/emblem.svg", 1), ahead("badge", "hall", "/src/hall.svg", 2)];
+  const land = (t: Awaited<ReturnType<typeof setup>>, at: number) => {
+    const entry = t.asked[at]!;
+    entry.resolve(t.raster(entry.src, entry.width, entry.height));
+  };
+  const srcs = (t: Awaited<ReturnType<typeof setup>>) => t.asked.map((entry) => entry.src);
+  const advance = () => vi.advanceTimersByTimeAsync(500);
+  const started = async (options?: Parameters<typeof setup>[0]) => {
+    const t = await setup(options);
+    vi.useFakeTimers();
+    return t;
+  };
+
+  test("a batch that starts no line pauses the drawing, and the rest of the list is drawn after it", async () => {
+    const t = await started({ holdRasters: true });
+    t.drawAhead(two());
+    await advance();
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
+    t.h.ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/batch", params: { messages: [] } } as never);
+    expect(t.spans("emblem")).toHaveLength(0);
+    land(t, 0);
+    await advance();
+    expect(srcs(t)).toEqual(["/src/emblem.svg", "/src/hall.svg"]);
+  });
+
+  test("a batch that starts no line ends the preview's list, which also holds the pictures on screen", async () => {
+    const t = await started({ holdRasters: true });
+    t.h.ui.onReceiveNotification(DrawAheadMessage.type.notification({ pictures: two(), previewing: true }) as never);
+    t.h.ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/batch", params: { messages: [] } } as never);
+    await advance();
+    expect(srcs(t)).toEqual([]);
+  });
+
+  test.each([
+    ["with a picture", [show("sigil", "emblem", "/src/emblem.svg")]],
+    ["with no picture", []],
+  ])("the next line's batch drops the list, %s", async (_, writes) => {
+    const t = await started({ holdRasters: true });
+    t.drawAhead(two());
+    await advance();
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
+    t.batch(writes, 40);
+    land(t, 0);
+    await advance();
+    expect(t.events).toContain("applied");
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
+  });
+
+  test("a click during the drawing stops it, and the line fires as soon as its own picture is ready", async () => {
+    const t = await started({ holdRasters: true });
+    t.drawAhead(two());
+    await advance();
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
+    t.h.overlay.ownerDocument.dispatchEvent(new t.win.Event("pointerdown"));
+    expect(t.spans()).toHaveLength(0);
+    t.batch([show("sigil", "emblem", "/src/emblem.svg")], 40);
+    await advance();
+    expect(t.events).not.toContain("applied");
+    land(t, 0);
+    await advance();
+    expect(t.events).toContain("applied");
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
+  });
+
+  test("letters held back for a later line do not keep the drawing waiting", async () => {
+    const t = await started();
+    const line = t.win.document.createElement("div");
+    const letter = line.appendChild(t.win.document.createElement("span"));
+    (line as unknown as { __sdHeldReveal?: unknown }).__sdHeldReveal = {};
+    const held = animation(3_600_000);
+    (held.effect as { target?: Element }).target = letter;
+    t.setAnimations([held]);
+    t.drawAhead([ahead("sigil", "emblem", "/src/emblem.svg", 1)]);
+    await advance();
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
+    delete (line as unknown as { __sdHeldReveal?: unknown }).__sdHeldReveal;
+    t.drawAhead([ahead("badge", "hall", "/src/hall.svg", 1)]);
+    await advance();
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
   });
 });

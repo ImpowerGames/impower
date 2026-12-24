@@ -573,13 +573,13 @@ function compilerReadingsOf(text: string, keep: (line: number, from: number) => 
     if (!keep(line, doc.offsetAt(diagnostic.range.start))) continue;
     const message: string = typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value;
     const at = doc.read(doc.offsetAt(diagnostic.range.start), doc.offsetAt(diagnostic.range.end));
-    const zeroWidth = diagnostic.range.start.line === diagnostic.range.end.line && diagnostic.range.start.character === diagnostic.range.end.character;
     if (message.startsWith("No morph named")) reading(line).pick = at;
     else if (message.startsWith("`morph` needs the name")) reading(line).pick = "(missing)";
     else if (message.startsWith("Write the morph's name")) reading(line).pick = at;
     else if (/ is not (?:a clause|part of a clause)/.test(message)) reading(line).strays.push(at);
     else if (/should be followed by/.test(message)) {
-      reading(line).valueErrors.push(`${message.match(/^`([^`]+)`/)?.[1] ?? "?"}:${zeroWidth || at === "to" ? "missing" : "invalid"}`);
+      const word = message.match(/^`([^`]+)`/)?.[1] ?? "?";
+      reading(line).valueErrors.push(`${word}:${at === word ? "missing" : "invalid"}`);
     } else if (/is a flag and cannot take an argument/.test(message)) reading(line).flagArguments.push(at.split(/[ \t]+/).join(" "));
     else if (/^`to` comes right after the layout|^`(?:close|clear)` takes no `to`/.test(message)) reading(line).valueErrors.push(`to:${at === "to" ? "missing" : "invalid"}`);
     else if (message.endsWith("has no stream to clear.") || message.startsWith("Incomplete `clear`")) reading(line).clearWarning = true;

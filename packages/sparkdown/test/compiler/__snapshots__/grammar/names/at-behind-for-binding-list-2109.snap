@@ -157,6 +157,8 @@ sparkdown [0..125]
  │   │       │   │   │           └─ LuauDoBlock_end_c2 [54..57]
  │   │       │   │   │               └─ LuauEndKeyword [54..57]: "end"
  │   │       │   │   └─ LuauForLoop_end 57
+ │   │       │   │       ├─ LuauForLoop_end_c1 57
+ │   │       │   │       └─ LuauForLoop_end_c2 57
  │   │       │   └─ Newline [57..58]: "\n"
  │   │       └─ LuauFunctionBody_end 58
  │   └─ LuauFunctionDefinition_end [58..61]
@@ -327,6 +329,8 @@ sparkdown [0..125]
  │   │       │   │   │           └─ LuauDoBlock_end_c2 [117..120]
  │   │       │   │   │               └─ LuauEndKeyword [117..120]: "end"
  │   │       │   │   └─ LuauForLoop_end 120
+ │   │       │   │       ├─ LuauForLoop_end_c1 120
+ │   │       │   │       └─ LuauForLoop_end_c2 120
  │   │       │   └─ Newline [120..121]: "\n"
  │   │       └─ LuauFunctionBody_end 121
  │   └─ LuauFunctionDefinition_end [121..124]
