@@ -317,6 +317,7 @@ end
   {
     name: "free_options_cannot_be_unified_together",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: true },
     skip: { notApplicable: "a unit test of the old solver's Unifier on types built in C++, with no Luau source to check" },
     checks: [],
   },
@@ -529,6 +530,7 @@ return wrapStrictTable(Constants, "Constants")
   {
     name: "free_options_can_be_unified_together",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: true },
     skip: { notApplicable: "a unit test of the old solver's Unifier on types built in C++, with no Luau source to check" },
     checks: [],
   },

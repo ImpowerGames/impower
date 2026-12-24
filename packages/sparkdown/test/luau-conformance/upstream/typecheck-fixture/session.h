@@ -41,6 +41,7 @@ struct Checked
     std::string entry;
     Luau::CheckResult result;
     std::map<std::string, std::string> decorated;
+    size_t printCalls = 0;
 };
 
 struct Session
@@ -62,6 +63,7 @@ struct Session
     std::string module(const std::string& name);
     bool subtype(uint64_t left, uint64_t right);
     bool mismatchEquals(size_t index, uint64_t wanted, uint64_t given);
+    size_t upperBoundContributors(uint64_t handle, const std::string& module);
 
     uint64_t keep(Value value, bool lasting = false);
     Value value(uint64_t handle) const;
@@ -81,6 +83,7 @@ struct Session
     std::unique_ptr<Holder> holder;
     std::optional<Overrides> overrides;
     std::optional<Checked> checked;
+    std::optional<size_t> internalErrorCalls;
     Luau::ModulePtr definitions;
     std::map<uint64_t, Handle> handles;
     std::vector<std::unique_ptr<Luau::TypeArena>> queryArenas;

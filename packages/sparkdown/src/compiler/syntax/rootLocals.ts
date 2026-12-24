@@ -11,6 +11,8 @@ export const ROOT_NONE = "none";
 
 export const ROOT_MAYBE = "maybe";
 
+export type BindingPaths = "none" | "some" | "every";
+
 interface Range {
   from: number;
   to: number;
@@ -23,6 +25,7 @@ interface Declaration {
   visibleFrom: number;
   hidden: readonly Range[];
   certainTo: number;
+  boundTo: number;
 }
 
 interface BlockDeclaration extends Range {
@@ -33,15 +36,22 @@ interface PartFacts {
   declarations: Declaration[];
   blocks: Range[];
   blockDeclarations: BlockDeclaration[];
+  labels: number[];
 }
 
 interface Reach {
   hidden: readonly Range[];
   certainTo: number;
+  boundTo: number;
   pending: readonly Range[];
 }
 
-const EVERYWHERE: Reach = { hidden: [], certainTo: Number.POSITIVE_INFINITY, pending: [] };
+const EVERYWHERE: Reach = {
+  hidden: [],
+  certainTo: Number.POSITIVE_INFINITY,
+  boundTo: Number.POSITIVE_INFINITY,
+  pending: [],
+};
 
 interface RootDeclaration {
   slot: number;
@@ -60,6 +70,7 @@ interface RootIndex {
   flows: Flow[];
   blocks: { slot: number; block: Range }[];
   blockDeclarations: Map<string, { slot: number; block: Range }[]>;
+  labels: { slot: number; flow: number; at: number }[];
 }
 
 const tables = new WeakMap<Tree, RootLocals>();
@@ -163,6 +174,34 @@ export class RootLocals {
     );
   }
 
+  bindingPaths(name: string, at: number): BindingPaths {
+    let paths: BindingPaths = this.blockLocal(name, at) ? "some" : "none";
+    const list = this.index.declarations.get(name);
+    if (!list) return paths;
+    const around = this.flowsAround(at);
+    for (const declared of list) {
+      if (!this.visibleAt(declared, at, around)) continue;
+      if (this.boundOnEveryPath(declared, at, around)) return "every";
+      paths = "some";
+    }
+    return paths;
+  }
+
+  protected boundOnEveryPath(declared: RootDeclaration, at: number, around: Set<number>): boolean {
+    const { slot, flow, declaration } = declared;
+    if (flow < 0) return true;
+    const [innermost] = around;
+    const from = this.positionOf(declared);
+    return (
+      flow === innermost &&
+      at - this.startOf(slot) <= declaration.boundTo &&
+      !this.index.labels.some((label) => {
+        const position = this.startOf(label.slot) + label.at;
+        return label.flow === flow && from < position && position <= at;
+      })
+    );
+  }
+
   protected startOf(slot: number): number {
     return this.parts[slot]!.at;
   }
@@ -240,7 +279,7 @@ function addTo<T>(map: Map<string, T[]>, name: string, value: T): void {
 }
 
 function indexOf(parts: readonly PlacedPart[]): RootIndex {
-  const index: RootIndex = { declarations: new Map(), flows: [], blocks: [], blockDeclarations: new Map() };
+  const index: RootIndex = { declarations: new Map(), flows: [], blocks: [], blockDeclarations: new Map(), labels: [] };
   const open: number[] = [];
   parts.forEach(({ part }, slot) => {
     if (part.kind === "end") {
@@ -257,6 +296,7 @@ function indexOf(parts: readonly PlacedPart[]): RootIndex {
     for (const declaration of facts.declarations) {
       addTo(index.declarations, declaration.name, { slot, flow, declaration });
     }
+    for (const at of facts.labels) index.labels.push({ slot, flow, at });
     for (const block of facts.blocks) index.blocks.push({ slot, block });
     for (const block of facts.blockDeclarations) addTo(index.blockDeclarations, block.name, { slot, block });
   });
@@ -268,7 +308,7 @@ const partFacts = new WeakMap<Part, PartFacts>();
 function factsOf(part: Part): PartFacts {
   let facts = partFacts.get(part);
   if (!facts) {
-    facts = { declarations: [], blocks: [], blockDeclarations: [] };
+    facts = { declarations: [], blocks: [], blockDeclarations: [], labels: [] };
     if (part.kind === "flow") {
       for (const { name, at, to } of part.parameters) {
         facts.declarations.push({
@@ -277,6 +317,7 @@ function factsOf(part: Part): PartFacts {
           visibleFrom: to,
           hidden: EVERYWHERE.hidden,
           certainTo: EVERYWHERE.certainTo,
+          boundTo: EVERYWHERE.boundTo,
           parameter: true,
         });
       }
@@ -298,6 +339,7 @@ function collect(part: Part, at: number, reach: Reach, facts: PartFacts): void {
           visibleFrom: at + part.length,
           hidden: reach.hidden,
           certainTo: reach.certainTo,
+          boundTo: reach.boundTo,
         });
       }
       return;
@@ -307,6 +349,12 @@ function collect(part: Part, at: number, reach: Reach, facts: PartFacts): void {
     case "block":
       facts.blocks.push({ from: at, to: at + part.length });
       collectBlock(part, at, facts);
+      return;
+    case "label":
+      facts.labels.push(at);
+      return;
+    case "alternator":
+      collectInBlock(part.children, at, at + part.length, facts);
       return;
     case "bodies":
       collectBodies(part, at, reach, facts);
@@ -328,6 +376,8 @@ function collectInBlock(children: readonly PlacedPart[], origin: number, to: num
     const { part } = child;
     if (part.kind === "block") {
       collectBlock(part, at, facts);
+    } else if (part.kind === "label") {
+      facts.labels.push(at);
     } else if (part.kind === "declaration") {
       for (const name of part.names) {
         facts.blockDeclarations.push({
@@ -343,6 +393,7 @@ function collectInBlock(children: readonly PlacedPart[], origin: number, to: num
 }
 
 function collectBodies(part: Part & { kind: "bodies" }, at: number, reach: Reach, facts: PartFacts): void {
+  if (part.isLabeled) facts.labels.push(at);
   const contentEnd = at + part.contentEnd;
   const choices: number[] = [];
   let choicesEnd = contentEnd;
@@ -357,12 +408,14 @@ function collectBodies(part: Part & { kind: "bodies" }, at: number, reach: Reach
   const deferred: Reach = {
     hidden: [...reach.hidden, ...reach.pending],
     certainTo: reach.pending.length > 0 ? Math.min(reach.certainTo, contentEnd) : reach.certainTo,
+    boundTo: reach.pending.length > 0 ? Math.min(reach.boundTo, contentEnd) : reach.boundTo,
     pending: [],
   };
   let passed = 0;
   for (const child of part.children) {
     if (child.part.kind === "choice") {
       passed++;
+      if (child.part.isLabeled) facts.labels.push(at + child.at);
       continue;
     }
     const next = choices[passed];
@@ -377,6 +430,7 @@ function collectBodies(part: Part & { kind: "bodies" }, at: number, reach: Reach
           : {
               hidden: next !== undefined ? [...deferred.hidden, { from: next, to: choicesEnd }] : deferred.hidden,
               certainTo: Math.min(deferred.certainTo, next ?? contentEnd),
+              boundTo: Math.min(deferred.boundTo, next ?? choicesEnd),
               pending: [],
             },
       facts,

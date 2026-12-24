@@ -119,6 +119,7 @@ export type TypeSelector = (
   | { diagnosticType: [index: number, field: string] }
   | { typeAt: [line: number, column: number] }
   | { expectedTypeAt: [line: number, column: number] }
+  | { argumentAnnotationAt: [line: number, column: number] }
   | { moduleReturn: true }
 ) & { path?: TypePathStep[]; module?: string; normalized?: true };
 
@@ -610,6 +611,7 @@ export function checkLuau(
   const find = (selector: TypeSelector): CheckedType => {
     if (
       ("builtin" in selector && selector.builtin === "class") ||
+      "argumentAnnotationAt" in selector ||
       selector.path?.some((step) =>
         OFFICIAL_PATH_STEPS.some((name) => name in step),
       )

@@ -41,6 +41,8 @@ export type Assertion =
       sourceModule?: { name?: string; humanReadableName?: string };
     }
   | { internalTypes: { atMost: number } }
+  | { interfaceTypes: { atMost: number } }
+  | { printCalls: number }
   | { errors: number | "some" }
   | {
       error: number | { at: [line: number, column: number] };
@@ -117,7 +119,9 @@ export type Assertion =
         varargLocation?: LocationTuple | null;
       };
       tableState?: TableState;
+      arena?: "interface";
       levelUnchanged?: true;
+      upperBoundContributors?: number;
     });
 
 type TypeAssertion = Extract<Assertion, TypeSelector>;
@@ -147,6 +151,7 @@ export interface PortedCheck {
   doesNotPassNewSolver?: true;
   notApplicable?: string;
   internalError?: string;
+  internalErrorCalls?: number;
   load?: undefined;
   expect: Assertion[];
 }
@@ -346,6 +351,12 @@ const ASSERTION_KEYS = {
   internalTypes: keyList<Extract<Assertion, { internalTypes: unknown }>>({
     internalTypes: true,
   }),
+  interfaceTypes: keyList<Extract<Assertion, { interfaceTypes: unknown }>>({
+    interfaceTypes: true,
+  }),
+  printCalls: keyList<Extract<Assertion, { printCalls: unknown }>>({
+    printCalls: true,
+  }),
   errors: keyList<Extract<Assertion, { errors: unknown }>>({ errors: true }),
   error: keyList<Extract<Assertion, { error: unknown }>>({
     error: true,
@@ -385,6 +396,7 @@ const ASSERTION_KEYS = {
     diagnosticType: true,
     typeAt: true,
     expectedTypeAt: true,
+    argumentAnnotationAt: true,
     moduleReturn: true,
     path: true,
     module: true,
@@ -421,7 +433,9 @@ const ASSERTION_KEYS = {
     propertyDocumentation: true,
     definition: true,
     tableState: true,
+    arena: true,
     levelUnchanged: true,
+    upperBoundContributors: true,
   }),
 };
 
@@ -458,6 +472,8 @@ const TO_STRING_OPTIONS = keyList<LuauToStringOptions>({
 function assertionShape(a: Assertion): keyof typeof ASSERTION_KEYS {
   if ("loaded" in a) return "loaded";
   if ("internalTypes" in a) return "internalTypes";
+  if ("interfaceTypes" in a) return "interfaceTypes";
+  if ("printCalls" in a) return "printCalls";
   if ("errors" in a) return "errors";
   if ("error" in a) return "error";
   if ("anyError" in a) return "anyError";
@@ -490,7 +506,12 @@ function selectorProblems(s: TypeSelector, where: string): string[] {
     if (value !== undefined && (typeof value !== "string" || !value))
       problems.push(`${where} ${key} must be a nonempty string`);
   }
-  for (const key of ["typeAt", "expectedTypeAt", "overloadAt"]) {
+  for (const key of [
+    "typeAt",
+    "expectedTypeAt",
+    "overloadAt",
+    "argumentAnnotationAt",
+  ]) {
     const value = (s as unknown as Record<string, unknown>)[key];
     if (
       value !== undefined &&
@@ -574,6 +595,7 @@ const SUBJECT_KEYS = [
   "alias",
   "typeAt",
   "expectedTypeAt",
+  "argumentAnnotationAt",
   "moduleReturn",
   "exportedAlias",
   "importedAlias",
@@ -590,9 +612,13 @@ const UNNORMALIZED_FACTS = [
   "propertyDocumentation",
   "definition",
   "tableState",
+  "arena",
   "levelUnchanged",
+  "upperBoundContributors",
 ];
 const NEEDS_CHECK = [
+  "arena",
+  "upperBoundContributors",
   "mismatch",
   "moduleMatchesCheck",
   "levelUnchanged",
@@ -686,6 +712,13 @@ function officialFactProblems(t: TypeAssertion, where: string): string[] {
     problems.push(
       `${where} tableState must be one of ${TABLE_STATES.join(", ")}`,
     );
+  if (t.arena !== undefined && t.arena !== "interface")
+    problems.push(`${where} arena must be "interface"`);
+  if (
+    t.upperBoundContributors !== undefined &&
+    (!nonnegative(t.upperBoundContributors) || !t.upperBoundContributors)
+  )
+    problems.push(`${where} upperBoundContributors must be a positive count`);
   if (
     t.levelUnchanged !== undefined &&
     (t.levelUnchanged !== true || !("global" in t))
@@ -892,14 +925,23 @@ function assertionProblems(
         `${where} sourceModule must give a name or humanReadableName`,
       );
   }
+  for (const key of ["internalTypes", "interfaceTypes"] as const) {
+    const bound: unknown = (a as Record<string, unknown>)[key];
+    if (
+      shape === key &&
+      (!object(bound) ||
+        Object.keys(bound).join() !== "atMost" ||
+        !nonnegative(bound["atMost"]) ||
+        !bound["atMost"])
+    )
+      problems.push(`${where} ${key} must give a positive atMost`);
+  }
   if (
-    "internalTypes" in a &&
-    (!object(a.internalTypes) ||
-      Object.keys(a.internalTypes).join() !== "atMost" ||
-      !nonnegative(a.internalTypes.atMost) ||
-      !a.internalTypes.atMost)
+    "printCalls" in a &&
+    shape === "printCalls" &&
+    (!nonnegative(a.printCalls) || !a.printCalls)
   )
-    problems.push(`${where} internalTypes must give a positive atMost`);
+    problems.push(`${where} printCalls must be a positive count`);
   if ("error" in a && a.mismatch !== undefined) {
     if (
       !object(a.mismatch) ||
@@ -1243,11 +1285,27 @@ function checkProblems(
       );
   }
   if (
+    check.internalErrorCalls !== undefined &&
+    (check.internalError === undefined ||
+      !nonnegative(check.internalErrorCalls) ||
+      !check.internalErrorCalls)
+  )
+    problems.push(
+      `${where} internalErrorCalls must be a positive count and needs internalError`,
+    );
+  if (
     check.retainFullTypeGraphs === false &&
     check.expect.some((a) => object(a) && "internalTypes" in a)
   )
     problems.push(
       `${where} counts internalTypes, which retainFullTypeGraphs false discards`,
+    );
+  if (
+    check.retainFullTypeGraphs === false &&
+    check.expect.some((a) => object(a) && "arena" in a)
+  )
+    problems.push(
+      `${where} states an arena, but retainFullTypeGraphs false copies the types of errors into the interface arena`,
     );
   if (check.malformed !== undefined && !check.malformed)
     problems.push(`${where} has an empty malformed reason`);
@@ -1528,7 +1586,11 @@ export function runPortedCase(
         ).toEqual([]);
       }
       if (stops)
-        expectInternalError(() => check(ch.source, options), ch.internalError!);
+        expectInternalError(
+          () => check(ch.source, options),
+          ch.internalError!,
+          ch.internalErrorCalls,
+        );
       else if (asserted) runAssertions(result, ch);
     } finally {
       if (!session) result.dispose?.();
@@ -1568,6 +1630,7 @@ function expectDefinitionsRead({ load, expect: [first] }: PortedLoad): void {
 function expectInternalError(
   run: () => LuauCheckResult,
   message: string,
+  calls: number | undefined,
 ): void {
   let finished: LuauCheckResult;
   try {
@@ -1576,6 +1639,11 @@ function expectInternalError(
     if (!(error instanceof FixtureFailure) || error.kind !== "internal-error")
       throw error;
     expect(error.message).toBe(`internal-error: ${message}`);
+    if (calls !== undefined)
+      expect(
+        error.handlerCalls,
+        "calls of the frontend's internal-error handler",
+      ).toBe(calls);
     return;
   }
   const found = finished.diagnostics.map(describeDiagnostic);
@@ -1638,6 +1706,7 @@ function runTypeFacts(
   a: TypeAssertion,
   type: CheckedType,
   before: CheckedType | undefined,
+  moduleName: string | undefined,
 ): void {
   if (a.documentation !== undefined)
     expect(
@@ -1670,6 +1739,11 @@ function runTypeFacts(
       officialFacts(type, "tableState").tableState,
       "the table's state",
     ).toBe(a.tableState);
+  if (a.arena !== undefined)
+    expect(
+      officialFacts(type, "arena").arena,
+      "the arena that holds the type",
+    ).toBe(`${a.arena} ${a.module ?? moduleName}`);
   if (a.levelUnchanged) {
     const level = before && officialFacts(before, "levelUnchanged").level;
     if (!level)
@@ -1741,6 +1815,18 @@ export function runAssertions(
       expect(count, "types in the module's arena").toBeLessThanOrEqual(
         a.internalTypes.atMost,
       );
+    } else if ("interfaceTypes" in a) {
+      const count = officially(result, "moduleFacts", "interfaceTypes")()
+        .interfaceTypes;
+      expect(count, "the module kept no interface types").toBeGreaterThan(0);
+      expect(count, "types in the module's interface arena").toBeLessThanOrEqual(
+        a.interfaceTypes.atMost,
+      );
+    } else if ("printCalls" in a) {
+      expect(
+        officially(result, "printCalls", "printCalls")(),
+        "calls of Luau's print hook during the check",
+      ).toBe(a.printCalls);
     } else if ("errors" in a) {
       if (a.errors === "some")
         expect(all.length, "expected errors").toBeGreaterThan(0);
@@ -1823,7 +1909,21 @@ export function runAssertions(
       expectAbsent(result, listedSelector(a));
     } else {
       const t = find(a);
-      runTypeFacts(a, t, result.selectedBefore?.[watched.indexOf(a)]);
+      runTypeFacts(
+        a,
+        t,
+        result.selectedBefore?.[watched.indexOf(a)],
+        result.moduleName,
+      );
+      if (a.upperBoundContributors !== undefined)
+        expect(
+          officially(
+            result,
+            "upperBoundContributors",
+            "upperBoundContributors",
+          )(t, a.module),
+          "the contributors to the type's upper bound",
+        ).toBe(a.upperBoundContributors);
       if (a.equals !== undefined) expect(t.print(a.options)).toBe(a.equals);
       if (a.notEquals !== undefined)
         expect(t.print(a.options)).not.toBe(a.notEquals);
@@ -1888,8 +1988,37 @@ function selectorOf(s: TypeSelector): TypeSelector {
 
 export const COVERAGE_TEST = "the port covers every upstream case";
 
-const needsOfficial = (c: PortedCase): boolean =>
-  checksOf(c).some((step) => isLoad(step) || step.internalError !== undefined);
+const OFFICIAL_FACTS: readonly string[] = [
+  ...UNNORMALIZED_FACTS,
+  "absent",
+  "mismatch",
+  "internalTypes",
+  "interfaceTypes",
+  "printCalls",
+];
+
+const selectsOfficially = (value: unknown): boolean => {
+  if (typeof value !== "object" || value === null) return false;
+  const { builtin, path } = value as { builtin?: unknown; path?: unknown };
+  return (
+    builtin === "class" ||
+    "argumentAnnotationAt" in value ||
+    (Array.isArray(path) &&
+      path.some((step) => OFFICIAL_PATH_STEPS.some((name) => name in step))) ||
+    Object.values(value).some(selectsOfficially)
+  );
+};
+
+export const needsOfficial = (c: PortedCase): boolean =>
+  c.flags?.["DebugLuauMagicTypes"] === true ||
+  checksOf(c).some(
+    (step) =>
+      isLoad(step) ||
+      step.internalError !== undefined ||
+      step.expect.some(
+        (a) => OFFICIAL_FACTS.some((fact) => fact in a) || selectsOfficially(a),
+      ),
+  );
 
 function scopeAtPosition(result: LuauCheckResult, at: [number, number]) {
   let selected = result.scopes?.[0];

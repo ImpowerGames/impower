@@ -185,13 +185,13 @@ describe("rolling to a beat", () => {
       image: { backdrop: [], portrait: [] },
       style: { box: { color: "red", width: "1px" } },
       attributes: { box: { title: "x" } },
-      layout: [{ name: "main" }, { name: "menu" }],
+      layout: [{ path: ["main"] }, { path: ["menu"] }],
     });
     Object.assign(stage.after, {
       image: { backdrop: [{}] },
       style: { box: { width: "1px" } },
       attributes: { box: { title: "x" } },
-      layout: [{ name: "main" }],
+      layout: [{ path: ["main"] }],
     });
     play(beat("A"));
     play(beat("B"));

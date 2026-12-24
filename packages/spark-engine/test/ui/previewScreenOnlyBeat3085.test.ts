@@ -99,7 +99,7 @@ describe("Replay beat plays a screen line written before the text (#3085)", () =
     const same = await preview(SAME_LINE, "Four.", false);
     expect(own.held?.layout?.["hud"]).toEqual(opened);
     expect((own.ui as { layout: unknown }).layout).toEqual((same.ui as { layout: unknown }).layout);
-    expect((own.ui as { layout: { name: string }[] }).layout.map((l) => l.name)).toContain("hud");
+    expect((own.ui as { layout: { path: string[] }[] }).layout.map((l) => l.path.at(-1))).toContain("hud");
   });
 
   test("the screen line's own line still previews the screen line alone", async () => {
@@ -129,7 +129,7 @@ const scene = (lines: string[]) =>
   [MENUS, "scene start", ...lines.map((line) => "  " + line), "end", ""].join("\n");
 
 const openNames = (ui: unknown) =>
-  ((ui as { layout?: { name: string }[] }).layout ?? []).map(({ name }) => name).sort();
+  ((ui as { layout?: { path: string[] }[] }).layout ?? []).map(({ path }) => path.at(-1)).sort();
 
 describe("screen lines before the previewed line that are not merged into it (#3085)", () => {
   const swapped = scene([

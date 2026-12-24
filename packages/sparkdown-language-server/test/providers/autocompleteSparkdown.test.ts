@@ -100,18 +100,18 @@ describe("autocomplete · sparkdown surfaces", () => {
   describe("define fields and values", () => {
     const program = compileProject("");
 
-    sparkdownBug(BUG.defineFields, "a define body offers its type's fields", () => {
+    test("a define body offers its type's fields", () => {
       const labels = labelsAt("define character.hero {\n  @1\n}\n", { program });
       expect(labels).toContain("name");
     });
 
-    sparkdownBug(BUG.defineFields, "a partly typed field name in a define body offers the matching fields", () => {
+    test("a partly typed field name in a define body offers the matching fields", () => {
       const labels = labelsAt("define character.hero {\n  na@1\n}\n", { program });
       expect(labels).toContain("name");
     });
 
-    sparkdownBug(BUG.defineFields, "a struct-reference field's value offers the structs of that type", () => {
-      const labels = labelsAt("define animation.fade {\n  target = \"@1\"\n}\n", { program });
+    test("a struct-reference field's value offers the structs of that type", () => {
+      const labels = labelsAt("define animation.fade {\n  target = @1\n}\n", { program });
       expect(labels).toContain("self");
     });
 
