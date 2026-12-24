@@ -21,7 +21,7 @@ import {
 } from "../types/inspectionTypes";
 import type { DefineSite, SparkProgram } from "../types/programTypes";
 import { getContextEntry } from "../syntax/contextEntries";
-import { synthsByBlock, type SynthsByBlock } from "./synthsByBlock";
+import { synthsByBlock, type SynthsByBlock, type WrittenAmendment } from "./synthsByBlock";
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { defineDeclarationAt, mapDeclarationStart } from "./definitionDeclarationAt";
 import { defineNodeAt, definitionFieldSources, planDefinitionEdits } from "./definitionFieldSources";
@@ -31,6 +31,7 @@ import {
   defineError,
   inheritedSynthError,
   invalidSynth,
+  otherBlockError,
   synthBinding,
   synthParentBinding,
 } from "./synthInspection";
@@ -300,11 +301,8 @@ export class DefinitionInspectorService {
       ownError ?? inheritedSynthError(this._host, declaration, program);
     const synth =
       !diagnosticText && binding ? resolve(program, binding) : undefined;
-    const diagnostic =
-      diagnosticText ??
-      (synth
-        ? invalidSynth(this._host, synth)
-        : "The synth definition is incomplete.");
+    const invalid = synth ? invalidSynth(this._host, synth) : "The synth definition is incomplete.";
+    const diagnostic = diagnosticText ?? (invalid && (otherBlockError(this._host, declaration, program) ?? invalid));
     const hint = this.synthHintFor(declaration, diagnostic, synth);
     const define = defineNodeAt(tree, document, declaration.range.start.line);
     const inheritedBinding =
@@ -388,7 +386,7 @@ export class DefinitionInspectorService {
     const isDefault = name === KIND_DEFAULTS;
     const inherited = isDefault ? this._host.defaults() : parentBinding && resolve(parentBinding);
     if (!inherited || amendments.length === 0) return undefined;
-    const ran = amendments.flatMap(({ site, replaces }) => {
+    const ran = amendments.flatMap(({ site, replaces }): WrittenAmendment[] => {
       const fields = written(site);
       return fields ? [{ site, replaces, fields }] : [];
     });

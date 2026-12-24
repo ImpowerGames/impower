@@ -174,7 +174,7 @@ define style.rule {
   background_color = "#e5bd2f"
 }
 
-define style.continuemark {
+override style.continuemark {
   position = "absolute"
   right = "-1.65em"
   top = "0.5em"

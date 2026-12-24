@@ -527,7 +527,7 @@ describe("compiler incremental equivalence", () => {
 
     it("the cold compile reports the duplicate and the missing target", () => {
       const { cold } = outcomeOf();
-      expect(messages(cold).some((m) => m.startsWith("Duplicate identifier `dup`"))).toBe(true);
+      expect(messages(cold).some((m) => m.startsWith("Redefinition of `dup`, previously defined at line "))).toBe(true);
       expect(messages(cold).some((m) => m.includes("target not found: `-> nowhere`"))).toBe(true);
     });
 

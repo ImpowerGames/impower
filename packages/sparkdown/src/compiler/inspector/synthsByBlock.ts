@@ -5,7 +5,7 @@ import type { DefineSite } from "../types/programTypes";
 type Struct = Record<string, unknown>;
 type Path = readonly string[];
 
-export interface RanAmendment {
+export interface WrittenAmendment {
   readonly site: DefineSite;
   readonly replaces: boolean;
   readonly fields: Struct;
@@ -35,7 +35,7 @@ function writesOf(fields: Struct, site: DefineSite, within: Path = []): Write[] 
   });
 }
 
-function lastWrites(amendments: readonly RanAmendment[]): Write[] {
+function lastWrites(amendments: readonly WrittenAmendment[]): Write[] {
   let writes: Write[] = [];
   for (const { site, replaces, fields } of amendments) {
     if (replaces) writes = [];
@@ -70,7 +70,7 @@ const fieldAt = ([key, ...rest]: Path, value: unknown): Struct => {
 export function synthsByBlock(
   resolved: Struct | undefined,
   inherited: Struct,
-  amendments: readonly RanAmendment[],
+  amendments: readonly WrittenAmendment[],
 ): SynthsByBlock {
   let defined = amendments.some(({ replaces }) => replaces) ? undefined : resolved;
   const amended = new Map<DefineSite, Struct>(amendments.map(({ site }) => [site, inherited]));

@@ -124,14 +124,14 @@ describe("inline text formatting tags apply via CSS classes (#3736)", () => {
     for (const el of underlineLetters) {
       expect(el.style.getPropertyValue("text-decoration-line")).toBe("");
     }
-    const boldIdx = css.indexOf("spark-web-player #game .bold {");
+    const boldIdx = css.indexOf("spark-web-player #game#game .bold {");
     const boldBlock = css.slice(boldIdx, css.indexOf("}\n", boldIdx) + 2);
     expect(boldBlock).toContain("font-weight: 900;");
     expect(boldBlock).not.toContain("font-weight: 700;");
 
-    const underlineIdx = css.indexOf("spark-web-player #game .underline {");
-    const underlineBlock = css.slice(underlineIdx, css.indexOf("\n}\n", underlineIdx) + 3);
-    expect(underlineBlock).toContain("text-decoration-line: underline;");
+    const underlineIdx = css.indexOf("spark-web-player #game#game .underline {");
+    const underlineBlock = css.slice(underlineIdx, css.indexOf("\n}", underlineIdx) + 2);
+    expect(underlineBlock).not.toContain("text-decoration-line");
     expect(underlineBlock).toContain("text-decoration-color: var(--theme-color-red);");
     expect(underlineBlock).toContain("text-decoration-thickness: 3px;");
   });

@@ -247,4 +247,22 @@ describe("a synth's override and replace blocks are checked as its define is", (
     expect(inspect(8)).toBe(slow);
     expect(inspect(12)).toMatch(/^Inherited synth a has an error in .* on line 9\. envelope\.attack expects a finite number\.$/);
   });
+
+  test("the inspector names the block that set a synth's wrong value when another of its blocks is inspected", () => {
+    const block = (header: string, attack: string) => `${header} {\n  envelope = { attack = ${attack} }\n}\n`;
+    const inspect = (text: string, line: number, attack: unknown) => {
+      const compiler = compilerOf(text);
+      const { program } = compiler.compile({ textDocument: { uri: URI } });
+      const resolved = { ...DEFAULT_OPTIONAL_DEFINITIONS.synth.$default, envelope: { attack } };
+      return compiler.inspectSynth({ uri: URI, line }, [program], () => resolved).target?.diagnostic;
+    };
+    const wrongOverride = defined + block("override synth.a", '"slow"');
+    expect(inspect(wrongOverride, 4, "slow")).toMatch(/^Synth a has an error in .* on line 9\. envelope\.attack expects a finite number\.$/);
+    expect(inspect(wrongOverride, 8, "slow")).toBe(slow);
+    const wrongDefine = block("define synth.a", '"slow"') + "override synth.a {\n  volume = 0.2\n}\n";
+    expect(inspect(wrongDefine, 4, "slow")).toBe(slow);
+    expect(inspect(wrongDefine, 7, "slow")).toMatch(/^Synth a has an error in .* on line 5\. envelope\.attack expects a finite number\.$/);
+    const wrongParent = `${block("define synth.p", '"slow"')}define synth.a as p {\n  volume = 0.5\n}\noverride synth.a {\n  volume = 0.2\n}\n`;
+    expect(inspect(wrongParent, 10, "slow")).toMatch(/^Inherited synth p has an error in .* on line 5\./);
+  });
 });

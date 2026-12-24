@@ -1,14 +1,8 @@
-import type { Define, ValueMap } from "../../vm";
 import { inheritDefaults } from "../builtins/builtinStructs";
 import { getContextEntry } from "../syntax/contextEntries";
 import { SYNTH_TYPE, type SynthValues } from "../types/inspectionTypes";
-import type { DefineSite, SparkProgram } from "../types/programTypes";
+import type { RuntimeValues, SparkProgram } from "../types/programTypes";
 import { buildDefinesContext, levelProps, readProgramDefine } from "./buildContextFromStory";
-
-interface RuntimeValues {
-  readonly defines: readonly Define[];
-  readonly amendments: readonly (DefineSite & { readonly fields: ValueMap })[];
-}
 
 export function synthValuesOf(
   { defines, amendments }: RuntimeValues,

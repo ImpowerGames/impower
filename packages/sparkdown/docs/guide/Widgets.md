@@ -42,8 +42,20 @@ button "Save" @click=save
 link "Back" @click=go_back
 ```
 
-Buttons ship with a filled, rounded default style and a hover state; links are
-underlined. Restyle either with classes (`button.primary`) or inline props.
+Buttons ship with a filled, rounded default style; links are underlined.
+Restyle either with classes (`button.primary`), inline props, or an
+`override` of the built-in style. What you set wins in every state:
+
+```sparkdown
+override style.button {
+  background_color = "black"
+}
+```
+
+This button stays black while it is hovered, pressed or focused. A faint tint of
+its text colour, drawn over its background or picture, shows those states. See
+[What you set wins](./StyleProps.md#what-you-set-wins) and
+[The hover and pressed tint](./StyleProps.md#the-hover-and-pressed-tint).
 
 ---
 

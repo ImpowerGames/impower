@@ -269,7 +269,7 @@ describe("a name reported as a duplicate", () => {
     const [twice, ...rest] = reports(LAMP);
     expect(rest).toEqual([]);
     expect(twice!.message).toBe(
-      "Duplicate identifier `ware.lamp`. A define named `ware.lamp` already exists on line 5 of 'main'",
+      "Redefinition of ware `lamp`, previously defined at line 5. Use `override ware.lamp { … }` to change it.",
     );
     const block = "override ware.lamp {\n  price = 2\n}";
     expect(reports([LAMP, block, block].join("\n"))).toEqual([twice]);
