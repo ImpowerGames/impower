@@ -64,6 +64,11 @@ describe("a stray `end` in a definition whose braces are complete (I-4081)", () 
     expect(read(nested(["math.abs(1) end", "2"])).reports).toEqual([`error 2:16-19 ${STRAY_END}`]);
   });
 
+  test("calls in one column above an `end` are values, and the `end` is stray", () => {
+    const { reports } = read(`function lib(x: number): number\n  return x\nend\n\n${nested(["lib(1)", "lib(2)", "end"])}`);
+    expect(reports).toEqual([`error 8:4-7 ${STRAY_END}`]);
+  });
+
   test("a call in a list is still a value, whatever its neighbours", () => {
     const { reports } = read(`function lib(x: number): number\n  return x\nend\n\n${nested(["lib(1)", "lib(2)", "{ size = 1 }"])}`);
     expect(reports).toEqual([]);
@@ -125,6 +130,29 @@ describe("a stray `end` in a definition whose braces are complete (I-4081)", () 
     expect(read(`${line}\n`).reports).toEqual([`error 0:${from}-${from + 3} ${STRAY_END}`]);
   });
 
+  test.each([["until", " true"], ["elseif", " a then"], ["else", " print(1)"]])("a stray `%s` with `%s` after it is one report", (closer, rest) => {
+    const report = (line: number, column: number) => `error ${line}:${column}-${column + closer.length} Expected <eof>, got '${closer}'`;
+    const top = read(define(["color = 1", `${closer}${rest}`, "power = 3"]));
+    expect(top.fields).toEqual({ ring: 0, power: 3, color: 1 });
+    expect(top.reports).toEqual([report(2, 2)]);
+    const block = read(nested(["color = 1", `${closer}${rest}`, "size = 2"]));
+    expect(block.fields.hover).toEqual({ color: 1, size: 2 });
+    expect(block.reports).toEqual([report(3, 4)]);
+  });
+
+  test("two stray closers on one line are two reports", () => {
+    expect(read(define(["color = 1 end end", "power = 3"])).reports).toEqual([`error 1:12-15 ${STRAY_END}`, `error 1:16-19 ${STRAY_END}`]);
+  });
+
+  test("a block keyed `replace` or `override` is no definition's line", () => {
+    for (const key of ["replace", "override"]) {
+      const { fields, reports } = read(define([`${key} { size = 1 end`, "  edge = 2", "}", "ring = 2"]));
+      expect(fields).toEqual({ ring: 2, power: 0, color: 0, [key]: { size: 1, edge: 2 } });
+      expect(reports).toHaveLength(1);
+      expect(reports[0]).toMatch(/got 'end'$/);
+    }
+  });
+
   test("a stray `end` after a `store` is one report", () => {
     expect(read("store z = if true then 1 else 2 end\n").reports).toEqual([`error 0:32-35 ${STRAY_END}`]);
   });
@@ -150,7 +178,7 @@ describe("a definition whose closing `}` is missing", () => {
     expect(fields).toEqual({ ring: 0, power: 1, color: 0 });
   });
 
-  test.each(["{ end", "{ size = 1 end", "{ hover { end", "{ hover { size = 1 end", "{ hover { size = 1 } end"])("an `end` on the line of the `{` belongs to the block around it: %s", (body) => {
+  test.each(["{ end", "{ size = 1 end", "{ hover { end", "{ hover { size = 1 end", "{ hover { size = 1 } end", "{ end -- }", '{ size = "}" end --[[ } ]]'])("an `end` on the line of the `{` belongs to the block around it: %s", (body) => {
     for (const kind of ["gadget", "style"]) {
       const { reports } = read(`scene two\n  if true then define ${kind}.mine ${body}\n  Hi.\nend\n`, kind);
       expect(reports.filter((report) => /This define is missing/.test(report))).toHaveLength(1);
@@ -206,6 +234,9 @@ describe("a field after a mistaken statement on its line (I-4084)", () => {
     ["a[1] = 1", NOT_A_FIELD],
     ["print(1)", NOT_A_FIELD],
     ["print(math.abs(2))", NOT_A_FIELD],
+    ['print(":)")', NOT_A_FIELD],
+    ["print('(', `)`, [[)]], --[[ ( ]] 1)", NOT_A_FIELD],
+    ["print(a(b(c(d(e(1))))))", NOT_A_FIELD],
     ["return", NOT_A_FIELD],
     ["return 1", NOT_A_FIELD],
     ["do print(1) end", NOT_A_FIELD],

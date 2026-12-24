@@ -348,7 +348,7 @@ export function isIfStatement(node: SyntaxNodeLike): boolean {
 }
 
 function firstTokenFrom(node: SyntaxNodeLike): number | null {
-  if (isTrivia(node) || node.from === node.to) return null;
+  if (node.from === node.to || node.name === "Newline" || isSyntaxTrivia(node)) return null;
   if (!node.firstChild) return node.from;
   for (let child: SyntaxNodeLike | null = node.firstChild; child; child = child.nextSibling) {
     const from = firstTokenFrom(child);
@@ -365,10 +365,8 @@ function lineIndentation(node: SyntaxNodeLike): number | null {
   return prev && breaksLine(prev) ? node.from - prev.to : null;
 }
 
-const END_LENGTH = "end".length;
-
 const isStrayEnd = (node: SyntaxNodeLike): boolean =>
-  node.name === "LuauStrayCloser" && node.to - node.from === END_LENGTH;
+  node.name === "LuauStrayCloser" && findFrom(node, (inner) => inner.name === "LuauStrayEnd") !== null;
 
 function sameLineMethodEnd(call: SyntaxNodeLike): SyntaxNodeLike | null {
   let last = call;
@@ -383,6 +381,7 @@ function laterLineMethodEnd(call: SyntaxNodeLike): SyntaxNodeLike | null {
   const indentation = lineIndentation(call);
   if (indentation === null) return null;
   let lineFrom: number | null = null;
+  let holdsLine = false;
   for (let next = call.nextSibling; next; next = next.nextSibling) {
     if (breaksLine(next)) {
       lineFrom = next.to;
@@ -391,7 +390,8 @@ function laterLineMethodEnd(call: SyntaxNodeLike): SyntaxNodeLike | null {
     const from = lineFrom === null ? null : firstTokenFrom(next);
     if (from === null) continue;
     const column = from - lineFrom!;
-    if (column <= indentation) return column === indentation && isStrayEnd(next) ? next : null;
+    if (column <= indentation) return holdsLine && column === indentation && isStrayEnd(next) ? next : null;
+    holdsLine = true;
     lineFrom = null;
   }
   return null;
@@ -786,6 +786,7 @@ function lineLast(node: LinkedNode): LinkedNode {
   }
   for (let next = last.nextSibling; next && !endsItsLine(last) && next.name !== "Newline"; next = next.nextSibling) {
     if (inBlock ? endsBlockStatement(next) : separatesField(next)) break;
+    if (node.name === "LuauStrayCloser" && next.name === "LuauStrayCloser") break;
     last = next;
   }
   return last;

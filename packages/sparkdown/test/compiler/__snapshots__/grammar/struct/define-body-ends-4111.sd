@@ -8,12 +8,16 @@ define gadget.mine {
   ring = 2
   return -- why
   print(1); ring = 3
+  print(":)", [[(]]); ring = 5
+  until true
   a.b = 1; ring = 4
   hover {
     f()
       print(1)
     end
     size = 1 end
+    replace { size = 1 end
+    }
     end
     size += 1
     else

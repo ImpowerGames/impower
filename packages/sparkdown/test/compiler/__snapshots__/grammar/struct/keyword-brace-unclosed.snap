@@ -427,7 +427,9 @@ sparkdown [0..302]
                  │   └─ LuauPropertyDefinition_end 229
                  ├─ Newline [229..230]: "\n"
                  ├─ ExtraWhitespace [230..234]: "    "
-                 ├─ LuauStrayCloser [234..237]: "end"
+                 ├─ LuauStrayCloser [234..237]
+                 │   └─ LuauStrayCloser_c1 [234..237]
+                 │       └─ LuauStrayEnd [234..237]: "end"
                  ├─ Newline [237..238]: "\n"
                  ├─ Newline [238..239]: "\n"
                  ├─ LuauDefine [239..275]

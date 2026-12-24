@@ -146,7 +146,8 @@ text.source.sparkdown [0..302]
  ├─ meta.function.luau [230..237]
  │   └─ meta.embedded.block.luau [230..237]
  │       ├─ punctuation.whitespace.extra.sd [230..234]: "    "
- │       └─ invalid.illegal.unread.luau [234..237]: "end"
+ │       └─ invalid.illegal.unread.luau [234..237]
+ │           └─ invalid.illegal.unread.luau [234..237]: "end"
  ├─ Newline [237..238]: "\n"
  ├─ Newline [238..239]: "\n"
  ├─ meta.function.luau [239..275]

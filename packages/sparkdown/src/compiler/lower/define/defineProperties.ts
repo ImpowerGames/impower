@@ -136,7 +136,8 @@ export function reportDefineStatement(
     }
     last = through;
   }
-  reportStatementErrors(start, last, errors, ctx, structureErrors);
+  const reported = start.name === "LuauStrayCloser" ? errors.slice(0, 1) : errors;
+  reportStatementErrors(start, last, reported, ctx, structureErrors);
   if (errors.length === 0 && structureErrors.length === 0) reportIgnoredStatement(start, last, ctx);
   return last;
 }
