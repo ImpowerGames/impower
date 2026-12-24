@@ -29,6 +29,7 @@ import {
   type StyleImageSubject,
 } from "../utils/styleSubjects";
 import type { LineBeat, PresenceBlock, StyleBend, StyleImagePort } from "./StyleImagePort";
+import { stylePictureChanges, type StylePictureChange } from "./pictureChanges";
 
 export class StyleImageController<B extends LineBeat> {
   protected _styleImageSeen = new WeakSet<Element>();
@@ -220,31 +221,16 @@ export class StyleImageController<B extends LineBeat> {
     return subjects;
   }
 
-  stylePictures(): { target: string; picture: string }[] {
+  stylePictures(): StylePictureChange[] {
     const subjects = this.stylePictureSubjects();
-    if (subjects.length === 0) {
-      return [];
-    }
-    const found: { target: string; picture: string }[] = [];
-    const seen = new Set<string>();
-    for (const element of this.styleImageElements()) {
-      const target = styleImageTarget(element);
-      const shows = this._store.state.styleImage?.[element.id]?.shows;
-      const showing = shows ? this.pictureIn(shows) : undefined;
-      for (const { subject, pictures } of subjects) {
-        if (!matchesElement(subject, element)) {
-          continue;
-        }
-        for (const picture of pictures) {
-          const key = `${target}\n${picture}`;
-          if (picture !== showing && !seen.has(key)) {
-            seen.add(key);
-            found.push({ target, picture });
-          }
-        }
-      }
-    }
-    return found;
+    const elements = subjects.length > 0 ? this.styleImageElements() : [];
+    return stylePictureChanges(
+      elements.map((element) => ({
+        target: styleImageTarget(element),
+        shown: this._port.image().shownIn(this._store.state.styleImage?.[element.id]?.shows ?? []),
+        pictures: subjects.flatMap(({ subject, pictures }) => (matchesElement(subject, element) ? pictures : [])),
+      })),
+    );
   }
 
   protected styleImageHolders(target: string): Element[] {

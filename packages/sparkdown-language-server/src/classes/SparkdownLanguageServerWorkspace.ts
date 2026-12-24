@@ -104,6 +104,8 @@ interface ClosedScript {
 
 const LUAU_DOCUMENT_DELAY = 300;
 
+const RAISED_ORIGINS: ReadonlySet<string> = new Set(["declaration-errors", "declaration-warnings", "compile-throw"]);
+
 interface MorphConsumer {
   variant: string;
   ref: MorphRef;
@@ -522,7 +524,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       .map(([entry, program]) => ({
         entry,
         diagnostics: this.withPlainMessages(
-          (program.diagnostics?.[uri] ?? []).filter((d) => d.origin === "compile-throw"),
+          (program.diagnostics?.[uri] ?? []).filter((d) => d.origin && RAISED_ORIGINS.has(d.origin)),
         ),
       }))
       .filter(({ diagnostics }) => diagnostics.length > 0);

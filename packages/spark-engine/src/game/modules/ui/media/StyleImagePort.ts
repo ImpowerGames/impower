@@ -6,6 +6,7 @@ import type { StyleImageRecord } from "../state/UIStateStore";
 import type { ImageState } from "../types/ImageState";
 import type { OwnedMotion } from "../types/OwnedMotion";
 import type { UIContext } from "./PictureResolver";
+import type { PictureShown } from "./pictureChanges";
 
 export type PresenceBlock = NonNullable<StyleImageConditions["presence"]>[number];
 
@@ -27,7 +28,7 @@ export interface StyleBend<B extends LineBeat> {
 
 export interface StylePictureChannel {
   recorded(previous: ImageState[], sequence: ImageInstruction[]): ImageState[];
-  shownIn(events: readonly ImageInstruction[]): { assets: string[] } | undefined;
+  shownIn(events: readonly ImageInstruction[]): PictureShown | undefined;
   restoreOn(target: string, element: Element, state: ImageState[] | null): Promise<void>;
   writeStyle(
     target: string,
