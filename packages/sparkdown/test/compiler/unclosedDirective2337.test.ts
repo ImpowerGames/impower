@@ -55,7 +55,7 @@ describe("an opener with no closer in its part of the line is text, and warns th
     "  [[load Other",
     "  [[open hud",
     "  [[close hud",
-    "  [[navigate hud",
+    "  [[open menu to hud",
     "  [[clear hud",
     "  [[play intro",
     "  ((play music theme",

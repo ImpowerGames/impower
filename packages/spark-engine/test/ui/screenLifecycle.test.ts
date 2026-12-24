@@ -223,12 +223,12 @@ scene start
   [[open hud]]
   [[open pause]]
   Hello.
-  [[navigate menu to settings]]
+  [[open menu to settings]]
   Bye.
 end
 `;
 
-describe("screen navigation ([[navigate <container> to <screen>]])", () => {
+describe("opening a layout inside its screen ([[open <screen> to <layout>]])", () => {
   const drive = async (h: ReturnType<typeof createHarness>) => {
     const beat = h.nextBeat();
     if (beat) {
@@ -238,7 +238,7 @@ describe("screen navigation ([[navigate <container> to <screen>]])", () => {
     return beat;
   };
 
-  test("parses as control=navigate, container=<first>, name=<after `to`>", async () => {
+  test("parses as control=open, name=<first>, to=[<after `to`>]", async () => {
     const h = createHarness(NAV_SOURCE, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     h.jumpToFlow("start");
@@ -248,9 +248,7 @@ describe("screen navigation ([[navigate <container> to <screen>]])", () => {
     h.reset();
     const navBeat = h.nextBeat();
     const ev = Object.values(navBeat!.layout ?? {})[0]?.[0] as any;
-    expect(ev?.control).toBe("navigate");
-    expect(ev?.screen).toBe("menu");
-    expect(ev?.name).toBe("settings");
+    expect(ev).toEqual({ control: "open", name: "menu", to: ["settings"] });
   });
 
   test("closes open screens in the container (except target), leaves others", async () => {
@@ -274,7 +272,7 @@ describe("screen navigation ([[navigate <container> to <screen>]])", () => {
     expect(h.snapshotFiltered("ui/destroy").length).toBeGreaterThan(0);
   });
 
-  test("the mounted target records its container (for later navigates)", async () => {
+  test("the mounted target records its screen", async () => {
     const h = createHarness(NAV_SOURCE, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     h.jumpToFlow("start");
@@ -286,44 +284,6 @@ describe("screen navigation ([[navigate <container> to <screen>]])", () => {
     expect(ui._mountedLayouts.get("settings")?.screen).toBe("menu");
     expect(ui._mountedLayouts.get("hud")?.screen).toBe("overlay");
     expect(ui._mountedLayouts.get("main")?.screen).toBeUndefined();
-  });
-
-  test("incomplete `[[navigate <container>]]` (no `to`) is a runtime no-op", async () => {
-    const h = createHarness(
-      `layout main {
-  textbox {
-    dialogue #clear {
-      text
-    }
-  }
-}
-layout pause in menu {
-  text "Paused"
-}
-
-scene start
-  [[open pause]]
-  [[navigate menu]]
-  Hello.
-end
-`,
-      0,
-      { reactive: true, autoOpenAll: false },
-    );
-    await h.ready;
-    h.jumpToFlow("start");
-    const ui: any = h.game.module.ui;
-    await drive(h);
-    expect(ui._mountedLayouts.has("pause")).toBe(true);
-    h.reset();
-    const navBeat = h.nextBeat();
-    const ev = Object.values(navBeat!.layout ?? {})[0]?.[0] as any;
-    expect(ev?.control).toBe("navigate");
-    expect(ev?.screen).toBe("menu");
-    expect(ev?.name).toBe("");
-    await h.display(navBeat!, true);
-    await flushMicrotasks();
-    expect(ui._mountedLayouts.has("pause")).toBe(true);
   });
 });
 
@@ -363,7 +323,7 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     expect(ui._state.layout).toEqual([]);
   });
 
-  test("navigate leaves the set as the destination (closed source dropped)", async () => {
+  test("an open inside a screen leaves the opened layout in the set and drops the one it replaced", async () => {
     const h = createHarness(NAV_SOURCE, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     h.jumpToFlow("start");
@@ -402,7 +362,7 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     expect(ui2._mountedLayouts.has("pause")).toBe(true);
   });
 
-  test("restore after navigate shows the destination, not the closed source", async () => {
+  test("restore after an open inside a screen shows the opened layout, not the one it replaced", async () => {
     const h1 = createHarness(NAV_SOURCE, 0, { reactive: true, autoOpenAll: false });
     await h1.ready;
     h1.jumpToFlow("start");

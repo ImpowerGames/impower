@@ -21,6 +21,7 @@ export interface CompiledDirective {
   readonly kind: DirectiveKind;
   readonly control?: string;
   readonly target?: string;
+  readonly to?: readonly string[];
   readonly assets: readonly string[];
   readonly clauses: Readonly<Record<string, ClauseValue>>;
   readonly with?: readonly CompiledWith[];

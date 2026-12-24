@@ -107,6 +107,7 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "style-image-values",
   "at-rule-lists",
   "clear-targets",
+  "open-paths",
   "variant-layouts",
   "speaker-names",
   "entry-templates",

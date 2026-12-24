@@ -12,7 +12,7 @@
 > (`layout NAME [in SCREEN] { … }`); its AST node is `LayoutNode (kind "layout")`.
 > The word **`screen`** is a *separate* top-level keyword — an explicit navigation group
 > that layouts join via `in SCREEN`, driven by `[[open]]` / `[[close]]` /
-> `[[navigate SCREEN to LAYOUT]]`. That navigation feature postdates this reactive spec and
+> `[[open SCREEN to LAYOUT]]`. That navigation feature postdates this reactive spec and
 > is not covered here. (Other uses of the word "screen" in this doc: the
 > `sparkle-screen-renderer` package (archived at commit `b4a21638d9`), the `screen` structural-overlay builtin style, CSS
 > `@screen_size`/`@container`.)

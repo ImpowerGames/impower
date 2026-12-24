@@ -130,7 +130,7 @@ import {
   alternatorOptionStartAt,
 } from "./alternatorKeywordHelp";
 import { isLayoutVerb, LAYOUT_VERBS, LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import { layoutDirectiveTargetNames } from "@impower/sparkdown/src/compiler/syntax";
+import { layoutDirectiveTargetNames, layoutsShownIn } from "@impower/sparkdown/src/compiler/syntax";
 import { LAYOUT_CONTROL_DESCRIPTIONS } from "./layoutControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
 import {
@@ -901,6 +901,20 @@ const addKeywordCompletions = (
   }
 };
 
+const addLayoutCompletion = (
+  completions: Map<string, CompletionItem>,
+  name: string,
+  description: string,
+) => {
+  if (!completions.has(name)) {
+    completions.set(name, {
+      label: name,
+      labelDetails: { description },
+      kind: CompletionItemKind.Constructor,
+    });
+  }
+};
+
 const clauseValueAt = (
   directive: { from: number; to: number } | undefined,
   bracket: "image" | "audio",
@@ -917,6 +931,18 @@ const clauseValueAt = (
   if (last.value && last.value.to !== typed.length) return undefined;
   if (!last.value && last.word.to === typed.length) return undefined;
   return { keyword: last.word.text, reading };
+};
+
+const openPathBefore = (typed: string): string | undefined => {
+  const { control, target, path = [], names, clauses } = readDirective("image", typed);
+  return control?.text === LayoutVerb.open && names.length === 0 && clauses.length === 0
+    ? (path.at(-1) ?? target)?.text
+    : undefined;
+};
+
+const openPathStepAt = (typed: string): string | undefined => {
+  const before = /^(.*[ \t])to[ \t]+[^ \t]*$/.exec(typed)?.[1];
+  return before === undefined ? undefined : openPathBefore(before);
 };
 
 const addMorphPickCompletions = (
@@ -2808,7 +2834,18 @@ const completionsAt = (
         readDirective("image", read(command.from + 2, documentCursorOffset)).names.length > 0
       );
     };
+    const typedBefore = (offset: number) => {
+      const command = leftStack.find((n) => n.type.name === "ImageCommand");
+      return command && offset >= command.from + 2 ? read(command.from + 2, offset) : "";
+    };
+    const takesPathStep = () => {
+      const outer = openPathBefore(typedBefore(documentCursorOffset).replace(/[^ \t]*$/, ""));
+      return outer !== undefined && layoutsShownIn(program?.sparkle?.layouts, outer).length > 0;
+    };
     const addImageClauseCompletions = (control: string) => {
+      if (takesPathStep()) {
+        addKeywordCompletions(completions, "clause", ["to"], writtenClauses("ImageCommand"));
+      }
       const imageClauses = [
         ...IMAGE_CLAUSE_KEYWORDS.filter((k) => k !== "at" && (k !== "using" || takesUsing(control))),
         ...(control === "animate" ? ["to"] : takesMovieClauses(control) ? ["at"] : []),
@@ -2886,14 +2923,8 @@ const completionsAt = (
           return buildCompletions();
         }
         if (isLayoutVerb(control)) {
-          for (const [name, type] of layoutDirectiveTargetNames(program, control)) {
-            if (!completions.has(name)) {
-              completions.set(name, {
-                label: name,
-                labelDetails: { description: type },
-                kind: CompletionItemKind.Constructor,
-              });
-            }
+          for (const [name, type] of layoutDirectiveTargetNames(program)) {
+            addLayoutCompletion(completions, name, type);
           }
           return buildCompletions();
         }
@@ -2947,7 +2978,7 @@ const completionsAt = (
           addImageClauseCompletions(control);
           return buildCompletions();
         }
-        if (isNameAfterName(leftStack[0]?.node) || LOAD_CONTROL_KEYWORDS.includes(control)) {
+        if (isNameAfterName(leftStack[0]?.node) || LOAD_CONTROL_KEYWORDS.includes(control) || takesPathStep()) {
           addImageClauseCompletions(control);
         }
         addStructReferenceCompletions(
@@ -2963,6 +2994,13 @@ const completionsAt = (
       leftStack[0]?.name === "AssetCommandFilterOperator" ||
       leftStack[0]?.name === "AssetCommandFilterName"
     ) {
+      return buildCompletions();
+    }
+    const outer = openPathStepAt(typedBefore(documentCursorOffset));
+    if (outer !== undefined) {
+      for (const name of layoutsShownIn(program?.sparkle?.layouts, outer)) {
+        addLayoutCompletion(completions, name, "layout");
+      }
       return buildCompletions();
     }
     const imageValue = clauseValueAt(
