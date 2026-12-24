@@ -13,6 +13,7 @@ import {
   isLineContinuation,
   isSyntaxTrivia,
   isTrivia,
+  lastSignificantLeaf,
   lineBreakValues,
   TRIVIA_BEFORE_STATEMENT,
 } from "./luauTreeHelpers";
@@ -425,6 +426,13 @@ export function defineStatementThrough(
     if (next.from >= to && !finishesLineBefore(next, read)) return last;
     last = defineStatementLast(next, isDefineMethodCall(next, lineOf));
   }
+}
+
+export function endsBodyWithoutValue(statement: SyntaxNodeLike): boolean {
+  if (statement.name !== "LuauReturnStatement" || lastSignificantLeaf(statement)?.name !== "LuauControlKeyword") return false;
+  let next = statement.nextSibling;
+  while (next && isSyntaxTrivia(next)) next = next.nextSibling;
+  return !next;
 }
 
 export function loweredDefineStatementOf(node: SyntaxNodeLike | null, read: (from: number, to: number) => string): SyntaxNodeLike | null {
