@@ -3285,6 +3285,11 @@ const completionsAt = (
     const scopePath = getParentSectionPath(leftStack, read).join(".");
     addMutableAccessPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
     addImmutableAccessPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
+    if (leftStack.some((node) => node.name === "LuauDefine") && !isInDefineMethod(leftStack)) {
+      for (const [name, item] of completions) {
+        if (item.labelDetails?.description === "define" && !Object.hasOwn(program?.context ?? {}, name)) completions.delete(name);
+      }
+    }
     addDivertPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
   };
 

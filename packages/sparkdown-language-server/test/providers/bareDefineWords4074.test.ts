@@ -96,6 +96,27 @@ describe("a bare word in a define value beside a picture with that name (I-4074)
     expect(Object.values(compileProject(accepted + "scene start\n  Hello.\nend\n", assets).diagnostics ?? {}).flat().map(({ message }) => message)).toEqual([]);
   });
 
+  test.each([
+    ["a direct value", "size = |"],
+    ["a list", "list = { | }"],
+    ["a nested block", "a {\n    b = |\n  }"],
+    ["an expression", "size = 1 + |"],
+  ])("completion in %s offers variables and kinds, and no definition's bare name", (_place, field) => {
+    const kinds = "const mild = 1\ndefine creature {\n  size = 1\n}\ndefine creature.mia {\n  size = 2\n}\n";
+    const at = (typed: string) => {
+      const text = `${kinds}define creature.goblin {\n  ${field.replace("|", `${typed}|`)}\n}\n`;
+      return complete(text.replace("|", "@0"), { program: compileProject(text.replace("|", "")), config }).labels;
+    };
+    expect(at("mi")).toContain("mild");
+    expect(at("mi")).not.toContain("mia");
+    expect(at("cr")).toContain("creature");
+  });
+
+  test("completion in a define's function still offers what it offered", () => {
+    const text = "define creature.mia {\n  size = 2\n}\ndefine creature.goblin {\n  function grow()\n    local a = mi|\n  end\n}\n";
+    expect(complete(text.replace("|", "@0"), { program: compileProject(text.replace("|", "")), config }).labels).toContain("mia");
+  });
+
   test.each(["image = 1 + mi|", "image = f(mi|)", "attributes = { mi| }", 'image = "mi|"'])("completion in `%s` offers no picture", (field) => {
     const source = `define filteredimage.warm {\n  ${field}\n}\n`;
     const program = compileProject(source.replace("|", ""), [{ name: "mia_face", ext: "svg", type: "image" }]);
