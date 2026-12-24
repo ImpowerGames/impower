@@ -313,7 +313,7 @@ layout settings {
       { reactive: true },
     );
     await h.ready;
-    const events = (h.game.module.ui as any)._events;
+    const events = (h.game.module.ui as any).elementTree._events;
     expect(Object.keys(events.input ?? {})).toHaveLength(1);
     setGlobal(h.game.vm, "show", false);
     (h.game.module.ui as any).refreshLayouts();
@@ -338,7 +338,7 @@ layout settings {
       { reactive: true },
     );
     await h.ready;
-    const events = (h.game.module.ui as any)._events;
+    const events = (h.game.module.ui as any).elementTree._events;
     expect(Object.keys(events.click ?? {})).toHaveLength(1);
     setGlobal(h.game.vm, "show", false);
     (h.game.module.ui as any).refreshLayouts();

@@ -511,7 +511,7 @@ const AUDIO_REVERSE_SYNTAX = importFormSyntax(
 );
 
 const UI_FOUNDATION_FILES = [
-  "packages/spark-engine/src/game/modules/ui/{state,inspect,media,reactive}/**",
+  "packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive}/**",
 ];
 
 const UI_RECORD_FILES = [
@@ -521,7 +521,7 @@ const UI_RECORD_FILES = [
 
 const UI_FOUNDATION_SYNTAX = importFormSyntax(
   "/(^|[\\\\/])(UIModule|AssetModule|AudioModule|InterpreterModule|WorldModule|CoreModule|DEFAULT_MODULES|Coordinator|Game|Module)(\\.[cm]?[jt]s)?$|(^|[\\\\/])sparkdown[\\\\/]src[\\\\/](ts-vm|program)([\\\\/]|$)/",
-  "Collaborators under packages/spark-engine/src/game/modules/ui/{state,inspect,media,reactive} stand below UIModule: import neither UIModule, sibling Modules, Coordinator, Game nor the story VM's own modules there; take narrow structural ports and @impower/sparkdown/src/vm instead.",
+  "Collaborators under packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive} stand below UIModule: import neither UIModule, sibling Modules, Coordinator, Game nor the story VM's own modules there; take narrow structural ports and @impower/sparkdown/src/vm instead.",
 );
 
 const UI_RECORD_SYNTAX = importFormSyntax(
