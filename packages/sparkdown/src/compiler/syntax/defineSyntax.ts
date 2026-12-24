@@ -278,8 +278,8 @@ function attributedFunction(node: SyntaxNodeLike): SyntaxNodeLike | null {
 
 function nextOnLine(node: SyntaxNodeLike): SyntaxNodeLike | null {
   let next = endsItsLine(node) ? null : node.nextSibling;
-  while (next && !endsLine(next) && isSyntaxTrivia(next)) next = next.nextSibling;
-  return next && !endsLine(next) ? next : null;
+  while (next && next.name !== "Newline" && isSyntaxTrivia(next)) next = next.nextSibling;
+  return next && next.name !== "Newline" ? next : null;
 }
 
 function namesFunctionPath(definition: SyntaxNodeLike): boolean {
