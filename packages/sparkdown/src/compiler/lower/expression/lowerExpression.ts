@@ -232,15 +232,25 @@ export function placeRefusedValue(
   ctx: LowerContext,
 ): void {
   const written = rangeOf(location, ctx);
-  const continues = (from: number) =>
-    ctx.lineNumber(from) === ctx.lineNumber(written.to) && ctx.read(written.to, from).trim() === "";
   const refused = errors
     .map((error) => rangeOf(error.location, ctx))
-    .filter(({ from }) => from >= written.from && (from <= written.to || continues(from)));
+    .filter(({ from }) => from >= written.from);
   if (refused.length === 0) return;
   dropValueRanges(value);
   const to = Math.max(written.to, ...refused.map((range) => range.to));
   value.valueRange = buildDebugMetadata(written.from, to, ctx);
+}
+
+export function errorsOnValue(
+  location: Location,
+  errors: readonly LuauSyntaxError[],
+  ctx: LowerContext,
+): readonly LuauSyntaxError[] {
+  const { to } = rangeOf(location, ctx);
+  return errors.filter((error) => {
+    const { from } = rangeOf(error.location, ctx);
+    return from <= to || (ctx.lineNumber(from) === ctx.lineNumber(to) && ctx.read(to, from).trim() === "");
+  });
 }
 
 function dropValueRanges(object: ParsedObject): void {

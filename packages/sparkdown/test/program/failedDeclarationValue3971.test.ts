@@ -103,6 +103,7 @@ describe("a define property whose value fails when the program is built", () => 
     ["define shop {\n  y =\n    f(1 2)\n}\n", ["2:8-2:9"]],
     ["define shop {\n  y =\n    1 +\n  z = 2\n}\n", ["3:4-3:5"]],
     ["define shop {\n  y =\n    (1 - nil) +\n  z = 2\n}\n", ["3:4-3:5"]],
+    ["define shop {\n  y = f((1\n}\n", ["2:0-2:1"]],
     ["store y = f(1 2)\n", ["0:14-0:15"]],
     ["store y = (1 - nil) +\nstore = 2\n", ["1:6-1:7"]],
   ])("has only the syntax errors of a value the compiler could not read: %j", (declaration, ranges) => {

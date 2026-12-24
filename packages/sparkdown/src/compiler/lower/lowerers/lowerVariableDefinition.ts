@@ -17,6 +17,7 @@ import type { LowerContext } from "../context";
 import {
   astIdentifier,
   callsNoMethod,
+  errorsOnValue,
   lowerExpression,
   placeRefusedValue,
   placingValues,
@@ -136,7 +137,8 @@ export function lowerVariableDefinition(
       const expr = lowerExpression(value, site.source, ctx);
       if (!expr) return [];
       if (scope !== "local") {
-        placeRefusedValue(expr, value.location, site.source.errors, ctx);
+        const errors = errorsOnValue(value.location, site.source.errors, ctx);
+        placeRefusedValue(expr, value.location, errors, ctx);
       }
       return [callsNoMethod(value) ? new SingleValueExpression(expr) : expr];
     }),

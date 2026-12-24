@@ -3,7 +3,7 @@ import { ErrorType } from "../enums/ErrorType";
 import type { ProgramView } from "../program/ProgramView";
 import type { ScriptLocation } from "../types/ScriptLocation";
 
-interface DeclarationReporterHost {
+interface DeclarationHost {
   report(
     message: string,
     type: ErrorType,
@@ -14,26 +14,26 @@ interface DeclarationReporterHost {
 }
 
 export class DeclarationReporter {
-  protected _held: readonly DeclarationDiagnostic[] = [];
+  protected _unreported: readonly DeclarationDiagnostic[] = [];
 
   constructor(
     protected readonly _view: Pick<
       ProgramView,
       "scriptLocationOf" | "documentLocation" | "reportsErrorAt"
     >,
-    protected readonly _host: DeclarationReporterHost,
+    protected readonly _host: DeclarationHost,
   ) {}
 
   hold(diagnostics: readonly DeclarationDiagnostic[]): void {
-    this._held = diagnostics;
+    this._unreported = diagnostics;
   }
 
   reportHeld(): void {
-    this.report(this._held);
+    this.report(this._unreported);
   }
 
   report(diagnostics: readonly DeclarationDiagnostic[]): void {
-    this._held = [];
+    this._unreported = [];
     for (const { severity, message, declaration } of diagnostics) {
       const location = this._view.scriptLocationOf(declaration) ?? null;
       if (
