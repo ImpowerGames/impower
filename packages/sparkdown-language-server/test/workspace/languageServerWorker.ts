@@ -28,7 +28,9 @@ export class LoopbackConnection extends MessageConnection {
     this._listeners.delete(listener);
   }
 
-  close() {}
+  close() {
+    this._listeners.clear();
+  }
 }
 
 export const silentConnection = new Proxy(

@@ -113,6 +113,22 @@ describe("type warnings that follow a compile (I-914)", () => {
     await vi.waitFor(() => expect(workspace.warnings()).toEqual([`7: ${MISMATCH}`]), WAIT);
   }, LIMIT);
 
+  it("checks the program again after its compiler restarts, and ignores the stopped worker's answer", async () => {
+    const workspace = await open({ [MAIN]: TEXT });
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual([`5: ${MISMATCH}`]), WAIT);
+    held.hold("check-units");
+    await type(workspace, 2, 5, "1", MAIN, [20, 26]);
+    await vi.waitFor(() => expect(held.count("check-units")).toBe(2), WAIT);
+    const stopped = workspace.worker.typeChecks;
+    await type(workspace, 3, 4, '  local m: number = "text"\n');
+    await quietly(() => workspace.restartCompiler());
+    await compiled(workspace, 3);
+    held.release();
+    expect(await quietly(() => workspace.typeAt(MAIN, { line: 4, character: 8 }))).toMatchObject({ status: "ok", type: "number" });
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual([`4: ${MISMATCH}`]), WAIT);
+    await stopped?.dispose();
+  }, LIMIT);
+
   it("clears the warnings of a script that is deleted, though its check had not answered", async () => {
     const workspace = await open({ [MAIN]: scene("Hello."), [SECOND]: scene('local n: number = "text"').replace("start", "second") });
     await vi.waitFor(() => expect(workspace.warnings(SECOND)).toEqual([`4: ${MISMATCH}`]), WAIT);
