@@ -34,7 +34,6 @@ export const PLACEMENT_CODES: ReadonlySet<string> = new Set([TOP_LEVEL_STATEMENT
 export const START_SCENE_CODES: ReadonlySet<string> = new Set([NO_START_SCENE_CODE, START_SCENE_PARAMETERS_CODE]);
 
 export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([
-  UNRESOLVED_VARIABLE_CODE,
   KEYFRAMES_MIXED_CODE,
   IGNORED_LIST_FIELD_CODE,
 ]);
