@@ -6,6 +6,9 @@ on:
       - packages/sparkdown/vendor/luau-analysis/**
       - packages/sparkdown/src/analysis-backend/**
       - packages/sparkdown/test/analysis-backend/**
+      - packages/sparkdown/scripts/buildOfficialFixture.mjs
+      - packages/sparkdown/test/luau-conformance/upstream/typecheck-fixture/**
+      - packages/sparkdown/test/luau-conformance/upstream/typecheck-cases.json
       - .github/workflows/luau-analysis-backend.yml
   workflow_dispatch:
 permissions:
@@ -38,3 +41,35 @@ jobs:
         with:
           name: luau-analysis-rebuild
           path: ${{ runner.temp }}/analysis-rebuild
+  reproducible-test-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact upstream source
+        run: |
+          pin=$(node -p 'require("./packages/sparkdown/test/luau-conformance/upstream/typecheck-cases.json").pin')
+          git clone https://github.com/luau-lang/luau.git "$RUNNER_TEMP/luau-analysis"
+          git -C "$RUNNER_TEMP/luau-analysis" checkout --detach "$pin"
+      - name: Official Emscripten SDK
+        run: |
+          git clone https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 4.0.10
+          "$RUNNER_TEMP/emsdk/emsdk" activate 4.0.10
+      - name: Build the test fixture
+        env:
+          EMSDK: ${{ runner.temp }}/emsdk
+        run: node packages/sparkdown/scripts/buildOfficialFixture.mjs "$RUNNER_TEMP/luau-analysis" "$RUNNER_TEMP/fixture-rebuild" --jobs 4
+      - name: Verify reproducible artifacts
+        run: |
+          for file in luau-fixture.wasm luau-fixture.cjs build.json; do
+            cmp "packages/sparkdown/test/luau-conformance/upstream/typecheck-fixture/$file" "$RUNNER_TEMP/fixture-rebuild/$file"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: luau-fixture-rebuild
+          path: ${{ runner.temp }}/fixture-rebuild

@@ -186,7 +186,7 @@ describe("the reference validator's statements and items (#3387)", () => {
       reaches: "rex",
     },
     {
-      name: "an element another statement's view declares",
+      name: "an element another statement's layout declares",
       find: "  column {",
       replace: "  column {\n    weather",
       reaches: "weather",

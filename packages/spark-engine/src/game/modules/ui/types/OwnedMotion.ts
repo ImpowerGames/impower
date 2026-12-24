@@ -8,6 +8,8 @@ export interface OwnedMotion {
   drops?: boolean;
   ahead?: boolean;
   hides?: Element[];
+  shows?: Element[];
+  together?: boolean;
   late?: boolean;
   resumes?: boolean;
   started?: Promise<unknown>;

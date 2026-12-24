@@ -327,7 +327,7 @@ describe("Luau code: a compound assignment with a list", () => {
 });
 
 describe("Sparkle handler closures", () => {
-  const view = (handler: string) =>
+  const layout = (handler: string) =>
     `store a, g = 0, 0\nlayout form {\n  button "Go" @click={ ${handler} }\n}\nscene start\n  Value {g}.\nend\n`;
 
   test.each([
@@ -335,7 +335,7 @@ describe("Sparkle handler closures", () => {
     ["a comma before the closing brace", "a, g = 1,", [missingValue("}")]],
     ["a compound operator after a target list", "a, g += 1", ["Expected '=' when parsing assignment, got '+='"]],
   ])("%s", (_name, handler, expected) => {
-    const { errorMessages } = collectDiagnostics(view(handler));
+    const { errorMessages } = collectDiagnostics(layout(handler));
     expect(errorMessages).toEqual(expected);
   });
 });

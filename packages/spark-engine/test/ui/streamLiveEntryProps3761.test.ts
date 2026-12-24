@@ -55,8 +55,8 @@ const phone = (stream: string, around = AROUND) => `layout phone {
 }
 `;
 
-const story = (views: string, lines: string) => `${HEAD}
-${views}
+const story = (layouts: string, lines: string) => `${HEAD}
+${layouts}
 scene start
 ${`[[open phone]]\n${lines.trim()}`
   .split("\n")
@@ -461,21 +461,21 @@ describe("`#from` follows a story variable (I-3761)", () => {
     expect(views()[1]).toBe(before[1]);
   });
 
-  test("an entry added as the view closes, or as the story ends, names the element then", async () => {
+  test("an entry added as the layout closes, or as the story ends, names the element then", async () => {
     const lines = 'SAM [send]: one >\norigin = "bar"';
-    const views = phone(thread("#add={timing} #from={origin}"));
-    const closed = await moving(story(views, `${lines}\n[[close phone]]\nThe phone goes dark. >`), "one");
+    const layouts = phone(thread("#add={timing} #from={origin}"));
+    const closed = await moving(story(layouts, `${lines}\n[[close phone]]\nThe phone goes dark. >`), "one");
     await pressOn(closed);
     expect(origins(closed)).toEqual(["bar"]);
-    const ended = await start(story(views, lines));
+    const ended = await start(story(layouts, lines));
     await clickOn(ended);
     expect(settled(ended)).toEqual(["one from bar"]);
     expect(notices(ended)).toEqual([]);
   });
 });
 
-test("an entry added as its view closes among lines another view gathers keeps what the story said at the close (I-3761)", async () => {
-  const views = `${phone(thread("#add=after #from={origin}", "#advance=auto"))}
+test("an entry added as its layout closes among lines another layout gathers keeps what the story said at the close (I-3761)", async () => {
+  const layouts = `${phone(thread("#add=after #from={origin}", "#advance=auto"))}
 layout log {
   stream.history #advance=auto {
     template.dialogue { text }
@@ -490,7 +490,7 @@ layout log {
     The phone goes dark.
     origin = "ghost"
     Sam looks up. >`;
-  const h = await moving(story(views, lines), "one");
+  const h = await moving(story(layouts, lines), "one");
   expect(h.game.module.interpreter.queuedBeats.length).toBeGreaterThan(1);
   await pressOn(h);
   expect(shown(h)).toBe("The phone goes dark.");
@@ -498,14 +498,14 @@ layout log {
 });
 
 describe("inside a component both props read the component's parameters (I-3761)", () => {
-  const views = `component messages(when, place) {
+  const layouts = `component messages(when, place) {
   ${thread("#add={when} #from={place}")}
 }
 ${phone("messages(timing, origin)")}`;
 
   test("in play, after a step back or a load, and in the preview on a later line", async () => {
     const source = story(
-      views,
+      layouts,
       `SAM [send]: one >
        MIA [receive]: two >
        timing = nil
@@ -521,11 +521,11 @@ ${phone("messages(timing, origin)")}`;
 });
 
 test("a parameter that is nil reads as the prop not written, on the stream and on its template (I-3761)", async () => {
-  const views = `component messages(mode, when, place) {
+  const layouts = `component messages(mode, when, place) {
   ${thread("#add={when} #from={place}", "#advance={mode}")}
 }
 ${phone("messages(nil, timing, origin)")}`;
-  const h = await start(story(views, "timing = nil\norigin = nil\nSAM [send]: one\nMIA [receive]: two"));
+  const h = await start(story(layouts, "timing = nil\norigin = nil\nSAM [send]: one\nMIA [receive]: two"));
   expect(coordinator(h)._instructions.auto).toBeFalsy();
   await playTo(h, "two");
   expect(settled(h)).toEqual(["one", "two"]);
@@ -581,12 +581,12 @@ describe("a live value that is not valid is reported and play goes on (I-3761)",
   });
 
   test("each template and each new value reports its own", async () => {
-    const views = phone(`stream.thread {
+    const layouts = phone(`stream.thread {
     template.dialogue.bubble.incoming #variant=receive #add={timing} { text }
     ${outgoing("#add={timing}")}
   }`);
     const h = await played(
-      story(views, `timing = "later"\n${LINES} >\ntiming = "soon"\nSAM [send]: four >\ntiming = "later"\nSAM [send]: five`),
+      story(layouts, `timing = "later"\n${LINES} >\ntiming = "soon"\nSAM [send]: four >\ntiming = "later"\nSAM [send]: five`),
       "five",
     );
     expect(notices(h).map(({ message }) => message.split(".")[0])).toEqual([
@@ -606,12 +606,12 @@ describe("a live value that is not valid is reported and play goes on (I-3761)",
     ]);
   });
 
-  test("a stream inside a component may name an element of the view around it", async () => {
-    const views = `component messages(place) {
+  test("a stream inside a component may name an element of the layout around it", async () => {
+    const layouts = `component messages(place) {
   ${thread("#from={place}")}
 }
 ${phone("messages(origin)")}`;
-    const h = await start(story(views, LINES));
+    const h = await start(story(layouts, LINES));
     expect(settled(h)).toEqual(["one from draft"]);
     expect(notices(h)).toEqual([]);
   });
@@ -626,12 +626,12 @@ ${phone("messages(origin)")}`;
   });
 
   test("a line of another template reports nothing for it, and neither does a written value beside it", async () => {
-    const views = phone(`stream.thread {
+    const layouts = phone(`stream.thread {
     template.dialogue.bubble.incoming #variant=receive #add=before #from=nowhere { text }
     ${outgoing("#add={timing} #from={origin}")}
   }`);
     const h = createHarness(
-      story(views, 'timing = "later"\norigin = "drafts"\nMIA [receive]: one >\nMIA [receive]: two'),
+      story(layouts, 'timing = "later"\norigin = "drafts"\nMIA [receive]: one >\nMIA [receive]: two'),
       0,
       { autoOpenAll: false },
     );

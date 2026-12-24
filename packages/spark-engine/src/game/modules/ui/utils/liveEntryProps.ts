@@ -5,7 +5,7 @@ import {
   refusedAdd,
   refusedFrom,
   streamPropOf,
-  viewNamesElement,
+  layoutNamesElement,
   writtenStreamProp,
   type EntryPropOf,
 } from "@impower/sparkdown/src/compiler/syntax";
@@ -61,7 +61,7 @@ export class LiveEntryProps {
       return added;
     }
     const word = fromWord(template, () => got);
-    if (word !== undefined && viewNamesElement(this._reads.game().program?.sparkle, layout, word, template)) {
+    if (word !== undefined && layoutNamesElement(this._reads.game().program?.sparkle, layout, word, template)) {
       return { ...added, from: word };
     }
     this._refused.report("", refusedFrom(got, layout, word), streamPropOf(template, "from"));

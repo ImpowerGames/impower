@@ -7,11 +7,9 @@ import {
   defineParentNode,
   defineWrittenKindNode,
   isConfigDefineKind,
-  isTreeEntry,
   OWN_KEYWORD_KINDS,
   ownKeywordNode,
 } from "../../syntax/defineSyntax";
-import { VIEW_STRUCT_TYPE } from "../../syntax/ruleNames";
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { DEFINITION_LAYERS } from "../inputTables";
 import { AMEND_HEADER_CODE, amendHeaderProblem, AMENDMENT_NODES, amendWarning } from "../syntax/amendHeaderForm";
@@ -30,9 +28,6 @@ export const amendsWholeKind = (node: NodeView): boolean =>
 export const isDefined = (read: ProjectReadView, kind: string, name: string): boolean =>
   !name.startsWith("$") && read.has(kind, name);
 
-export const isTree = (read: ProjectReadView, type: string, name: string): boolean =>
-  !name.startsWith("$") && isTreeEntry(type, read.entry(type, name));
-
 export const definitionKinds = (read: ProjectReadView): string[] =>
   read.types().filter((type) => !type.startsWith("$") && !OWN_KEYWORD_KINDS.has(type) && isDefinitionKind(read, type));
 
@@ -44,14 +39,8 @@ function unknownName(read: ProjectReadView, nameNode: NodeView, type: string, sh
   return [amendWarning(nameNode, AMEND_TARGET_CODE, `\`${name}\` is not a known ${shown}.${question}`, data)];
 }
 
-const ELEMENT_TYPES: Readonly<Record<string, string>> = {
-  layout: VIEW_STRUCT_TYPE,
-  screen: "screen",
-  component: "component",
-};
-
 function unknownKind(read: ProjectReadView, mode: string, kind: string, at: { from: number; to: number }): Outcome {
-  const element = Object.keys(ELEMENT_TYPES).find((keyword) => isTree(read, ELEMENT_TYPES[keyword]!, kind));
+  const element = [...OWN_KEYWORD_KINDS].find((keyword) => isDefined(read, keyword, kind));
   if (element) {
     const form = `\`replace ${element} ${kind} { … }\``;
     const reason = mode === "override" ? `, and a ${element} can't be merged. Use ${form}.` : `. Write ${form}.`;
@@ -100,8 +89,7 @@ export const AMEND_TARGETS: StatementValidator<NodeView> = {
     if (keyword) {
       const nameNode = getDescendent("LuauDefineName", node);
       const kind = keyword.text().trim();
-      const type = node.name === "LuauView" ? VIEW_STRUCT_TYPE : kind;
-      return mode === "replace" && nameNode ? unknownName(read, nameNode, type, kind) : [];
+      return mode === "replace" && nameNode ? unknownName(read, nameNode, kind, kind) : [];
     }
     const nameNode = getDescendent("LuauDefineName", defineHeader(node) ?? node);
     const kindNode = defineWrittenKindNode(node);
@@ -110,7 +98,6 @@ export const AMEND_TARGETS: StatementValidator<NodeView> = {
     if (!isDefinitionKind(read, kind)) return [unknownKind(read, mode, kind, kindNode ?? nameNode)];
     if (!kindNode) return [];
     const name = nameNode.text().trim();
-    if (isTree(read, kind, name)) return [unknownKind(read, mode, name, nameNode)];
     const unknown = unknownName(read, nameNode, kind, kind);
     return unknown.length > 0 ? unknown : unusedParent(read, node, kind, name);
   },

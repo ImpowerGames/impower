@@ -24,7 +24,7 @@ const ELEMENT_HEAD = /^\s*([\w.-]+)/;
 
 const BODY_HEAD = /^\s*(layout|screen|component)\s+([\w-]+)/;
 
-const BODY_KINDS = { layout: "views", screen: "screens", component: "components" } as const;
+const BODY_KINDS = { layout: "layouts", screen: "screens", component: "components" } as const;
 
 const elementWords = (element: SyntaxNode, read: (from: number, to: number) => string): string[] => {
   const { name } = sparkleElementParts(element);
@@ -32,7 +32,7 @@ const elementWords = (element: SyntaxNode, read: (from: number, to: number) => s
   return [...(name ? [name] : []), ...classes].map((node) => read(node.from, node.to).trim());
 };
 
-export const viewWords = (
+export const layoutWords = (
   sparkle: SparkProgram["sparkle"] | undefined,
   stack: readonly { name: string; from: number; to: number }[],
   read: (from: number, to: number) => string,

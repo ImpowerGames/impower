@@ -37,7 +37,7 @@ const dialogue = (overlay: HTMLElement) =>
   [...overlay.querySelectorAll(".dialogue")].map((el) => el.getAttribute("text"));
 
 describe("scrubbing while the first preview session is still coming up (#317)", () => {
-  it("builds one application and shows the last scrub's beat in one main view", async () => {
+  it("builds one application and shows the last scrub's beat in one main layout", async () => {
     const h = await createPlayerHarness({
       files: [{ uri: MAIN_URI, text: SOURCE }],
       startFrom: { file: MAIN_URI, line: FIRST },

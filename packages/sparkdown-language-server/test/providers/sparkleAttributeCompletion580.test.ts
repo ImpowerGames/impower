@@ -107,7 +107,7 @@ describe("prop completion after `#` on an element (I-580)", () => {
     "template\n      .bubble\n      #from=|",
     "template\n      .bubble #add=after #from=|",
     "template\n      #from=|\n      .bubble",
-  ])("a `#from` in %s offers the view's names without the template's own", (template) => {
+  ])("a `#from` in %s offers the layout's names without the template's own", (template) => {
     const found = completeAt(inReplyStream(template), replyProgram).map((item) => item.label);
     expect(found).toContain("reply");
     expect(found).not.toContain("bubble");

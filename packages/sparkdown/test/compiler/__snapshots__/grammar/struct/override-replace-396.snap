@@ -345,23 +345,23 @@ sparkdown [0..1436]
  │       └─ LuauDefine_end_c1 195
  ├─ Newline [195..196]: "\n"
  ├─ Newline [196..197]: "\n"
- ├─ LuauView [197..252]
- │   ├─ LuauView_begin [197..212]
- │   │   ├─ LuauView_begin_c1 [197..205]
+ ├─ LuauLayout [197..252]
+ │   ├─ LuauLayout_begin [197..212]
+ │   │   ├─ LuauLayout_begin_c1 [197..205]
  │   │   │   ├─ LuauAmendKeyword [197..204]: "replace"
  │   │   │   └─ OptionalWhitespace [204..205]: " "
- │   │   ├─ LuauView_begin_c2 [205..211]
- │   │   │   └─ LuauViewKeyword [205..211]: "layout"
- │   │   └─ LuauView_begin_c3 [211..212]
- │   │       └─ LuauView_begin_c3 [211..212]
+ │   │   ├─ LuauLayout_begin_c2 [205..211]
+ │   │   │   └─ LuauLayoutKeyword [205..211]: "layout"
+ │   │   └─ LuauLayout_begin_c3 [211..212]
+ │   │       └─ LuauLayout_begin_c3 [211..212]
  │   │           └─ OptionalWhitespace [211..212]: " "
- │   ├─ LuauView_content [212..252]
- │   │   ├─ LuauViewNameAndInheritance [212..217]
- │   │   │   ├─ LuauViewNameAndInheritance_begin [212..216]
- │   │   │   │   └─ LuauViewNameAndInheritance_begin_c1 [212..216]
+ │   ├─ LuauLayout_content [212..252]
+ │   │   ├─ LuauLayoutNameAndInheritance [212..217]
+ │   │   │   ├─ LuauLayoutNameAndInheritance_begin [212..216]
+ │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [212..216]
  │   │   │   │       └─ LuauDefineName [212..216]: "main"
- │   │   │   └─ LuauViewNameAndInheritance_end [216..217]
- │   │   │       └─ LuauViewNameAndInheritance_end_c1 [216..217]
+ │   │   │   └─ LuauLayoutNameAndInheritance_end [216..217]
+ │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [216..217]
  │   │   │           └─ Whitespace [216..217]: " "
  │   │   └─ LuauSparkleBraceBody [217..252]
  │   │       ├─ LuauSparkleBraceBody_begin [217..218]
@@ -417,41 +417,41 @@ sparkdown [0..1436]
  │   │       └─ LuauSparkleBraceBody_end [251..252]
  │   │           └─ LuauSparkleBraceBody_end_c1 [251..252]
  │   │               └─ LuauStructBlockClose [251..252]: "}"
- │   └─ LuauView_end 252
- │       └─ LuauView_end_c1 252
+ │   └─ LuauLayout_end 252
+ │       └─ LuauLayout_end_c1 252
  ├─ Newline [252..253]: "\n"
  ├─ Newline [253..254]: "\n"
- ├─ LuauView [254..299]
- │   ├─ LuauView_begin [254..269]
- │   │   ├─ LuauView_begin_c1 [254..262]
+ ├─ LuauLayout [254..299]
+ │   ├─ LuauLayout_begin [254..269]
+ │   │   ├─ LuauLayout_begin_c1 [254..262]
  │   │   │   ├─ LuauAmendKeyword [254..261]: "replace"
  │   │   │   └─ OptionalWhitespace [261..262]: " "
- │   │   ├─ LuauView_begin_c2 [262..268]
- │   │   │   └─ LuauViewKeyword [262..268]: "layout"
- │   │   └─ LuauView_begin_c3 [268..269]
- │   │       └─ LuauView_begin_c3 [268..269]
+ │   │   ├─ LuauLayout_begin_c2 [262..268]
+ │   │   │   └─ LuauLayoutKeyword [262..268]: "layout"
+ │   │   └─ LuauLayout_begin_c3 [268..269]
+ │   │       └─ LuauLayout_begin_c3 [268..269]
  │   │           └─ OptionalWhitespace [268..269]: " "
- │   ├─ LuauView_content [269..299]
- │   │   ├─ LuauViewNameAndInheritance [269..289]
- │   │   │   ├─ LuauViewNameAndInheritance_begin [269..277]
- │   │   │   │   └─ LuauViewNameAndInheritance_begin_c1 [269..277]
+ │   ├─ LuauLayout_content [269..299]
+ │   │   ├─ LuauLayoutNameAndInheritance [269..289]
+ │   │   │   ├─ LuauLayoutNameAndInheritance_begin [269..277]
+ │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [269..277]
  │   │   │   │       └─ LuauDefineName [269..277]: "dialogue"
- │   │   │   ├─ LuauViewNameAndInheritance_content [277..289]
- │   │   │   │   └─ LuauViewScreenOperation [277..289]
- │   │   │   │       ├─ LuauViewScreenOperation_c1 [277..278]
+ │   │   │   ├─ LuauLayoutNameAndInheritance_content [277..289]
+ │   │   │   │   └─ LuauLayoutScreenOperation [277..289]
+ │   │   │   │       ├─ LuauLayoutScreenOperation_c1 [277..278]
  │   │   │   │       │   └─ OptionalWhitespace [277..278]: " "
- │   │   │   │       ├─ LuauViewScreenOperation_c2 [278..280]
+ │   │   │   │       ├─ LuauLayoutScreenOperation_c2 [278..280]
  │   │   │   │       │   └─ LuauInKeyword [278..280]: "in"
- │   │   │   │       ├─ LuauViewScreenOperation_c3 [280..281]
- │   │   │   │       │   └─ LuauViewScreenOperation_c3 [280..281]
+ │   │   │   │       ├─ LuauLayoutScreenOperation_c3 [280..281]
+ │   │   │   │       │   └─ LuauLayoutScreenOperation_c3 [280..281]
  │   │   │   │       │       └─ OptionalWhitespace [280..281]: " "
- │   │   │   │       ├─ LuauViewScreenOperation_c4 [281..288]
- │   │   │   │       │   └─ LuauViewScreenName [281..288]: "textbox"
- │   │   │   │       └─ LuauViewScreenOperation_c5 [288..289]
- │   │   │   │           └─ LuauViewScreenOperation_c5 [288..289]
+ │   │   │   │       ├─ LuauLayoutScreenOperation_c4 [281..288]
+ │   │   │   │       │   └─ LuauLayoutScreenName [281..288]: "textbox"
+ │   │   │   │       └─ LuauLayoutScreenOperation_c5 [288..289]
+ │   │   │   │           └─ LuauLayoutScreenOperation_c5 [288..289]
  │   │   │   │               └─ OptionalWhitespace [288..289]: " "
- │   │   │   └─ LuauViewNameAndInheritance_end 289
- │   │   │       └─ LuauViewNameAndInheritance_end_c1 289
+ │   │   │   └─ LuauLayoutNameAndInheritance_end 289
+ │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 289
  │   │   └─ LuauSparkleBraceBody [289..299]
  │   │       ├─ LuauSparkleBraceBody_begin [289..290]
  │   │       │   └─ LuauSparkleBraceBody_begin_c1 [289..290]
@@ -468,8 +468,8 @@ sparkdown [0..1436]
  │   │       └─ LuauSparkleBraceBody_end [298..299]
  │   │           └─ LuauSparkleBraceBody_end_c1 [298..299]
  │   │               └─ LuauStructBlockClose [298..299]: "}"
- │   └─ LuauView_end 299
- │       └─ LuauView_end_c1 299
+ │   └─ LuauLayout_end 299
+ │       └─ LuauLayout_end_c1 299
  ├─ Newline [299..300]: "\n"
  ├─ Newline [300..301]: "\n"
  ├─ LuauScreen [301..334]
@@ -564,22 +564,22 @@ sparkdown [0..1436]
  │       └─ LuauComponent_end_c1 382
  ├─ Newline [382..383]: "\n"
  ├─ Newline [383..384]: "\n"
- ├─ LuauView [384..413]
- │   ├─ LuauView_begin [384..399]
- │   │   ├─ LuauView_begin_c1 [384..392]
+ ├─ LuauLayout [384..413]
+ │   ├─ LuauLayout_begin [384..399]
+ │   │   ├─ LuauLayout_begin_c1 [384..392]
  │   │   │   ├─ LuauAmendKeyword [384..391]: "replace"
  │   │   │   └─ OptionalWhitespace [391..392]: " "
- │   │   ├─ LuauView_begin_c2 [392..398]
- │   │   │   └─ LuauViewKeyword [392..398]: "layout"
- │   │   └─ LuauView_begin_c3 [398..399]
- │   │       └─ LuauView_begin_c3 [398..399]
+ │   │   ├─ LuauLayout_begin_c2 [392..398]
+ │   │   │   └─ LuauLayoutKeyword [392..398]: "layout"
+ │   │   └─ LuauLayout_begin_c3 [398..399]
+ │   │       └─ LuauLayout_begin_c3 [398..399]
  │   │           └─ OptionalWhitespace [398..399]: " "
- │   ├─ LuauView_content [399..413]
- │   │   ├─ LuauViewNameAndInheritance [399..411]
- │   │   │   ├─ LuauViewNameAndInheritance_begin [399..403]
- │   │   │   │   └─ LuauViewNameAndInheritance_begin_c1 [399..403]
+ │   ├─ LuauLayout_content [399..413]
+ │   │   ├─ LuauLayoutNameAndInheritance [399..411]
+ │   │   │   ├─ LuauLayoutNameAndInheritance_begin [399..403]
+ │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [399..403]
  │   │   │   │       └─ LuauDefineName [399..403]: "main"
- │   │   │   ├─ LuauViewNameAndInheritance_content [403..411]
+ │   │   │   ├─ LuauLayoutNameAndInheritance_content [403..411]
  │   │   │   │   └─ LuauInheritanceOperation [403..411]
  │   │   │   │       ├─ LuauInheritanceOperation_c1 [403..404]
  │   │   │   │       │   └─ OptionalWhitespace [403..404]: " "
@@ -593,12 +593,12 @@ sparkdown [0..1436]
  │   │   │   │       └─ LuauInheritanceOperation_c5 411
  │   │   │   │           └─ LuauInheritanceOperation_c5 411
  │   │   │   │               └─ OptionalWhitespace 411
- │   │   │   └─ LuauViewNameAndInheritance_end 411
- │   │   │       └─ LuauViewNameAndInheritance_end_c1 411
+ │   │   │   └─ LuauLayoutNameAndInheritance_end 411
+ │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 411
  │   │   ├─ Newline [411..412]: "\n"
  │   │   └─ Newline [412..413]: "\n"
- │   └─ LuauView_end 413
- │       └─ LuauView_end_c1 413
+ │   └─ LuauLayout_end 413
+ │       └─ LuauLayout_end_c1 413
  ├─ LuauComponent [413..452]
  │   ├─ LuauComponent_begin [413..431]
  │   │   ├─ LuauComponent_begin_c1 [413..421]

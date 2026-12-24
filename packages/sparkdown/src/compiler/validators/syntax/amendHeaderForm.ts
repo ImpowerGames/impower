@@ -4,7 +4,7 @@ import type { LocalSyntaxRule, NodeView, Outcome } from "../contracts";
 
 export const AMEND_HEADER_CODE = "amend-header";
 
-export const AMENDMENT_NODES: readonly string[] = ["LuauDefine", "LuauView", "LuauScreen", "LuauComponent"];
+export const AMENDMENT_NODES: readonly string[] = ["LuauDefine", "LuauLayout", "LuauScreen", "LuauComponent"];
 
 export const amendWarning = (at: { from: number; to: number }, code: string, message: string, data?: unknown): Outcome => ({
   kind: "diagnostic",
