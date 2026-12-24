@@ -118,7 +118,7 @@ export class AssetModule extends Module<
       shown: (target) => self._game.module.ui.image.shown(target),
       showing: () => self._game.module.ui.image.showing(),
       queuedBeats: () => self._game.module.interpreter.queuedBeats,
-      inCast: (target) => self._game.module.ui.casts.standing(target),
+      standing: (target, asset) => self._game.module.ui.casts.standing(target, asset),
       stylePictures: () => self._game.module.ui.stylePictures(),
       getFraming: (name) => self._game.module.ui.getFraming(name),
       effectScale: (event) => self._game.module.ui.image.effectScale(event),

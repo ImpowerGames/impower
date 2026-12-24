@@ -6,14 +6,15 @@ export interface PictureBefore {
   morph?: string;
 }
 
-export interface CastPictures {
-  ownerOf(asset: string): string;
-  shown: ReadonlyMap<string, PictureBefore | undefined>;
+export interface PicturePlace {
+  key: string;
+  owner: string;
+  shown: PictureBefore | undefined;
 }
 
 export interface PicturesShown {
   shown(target: string): { assets: string[]; at?: string; morph?: string } | undefined;
-  inCast(target: string): CastPictures | undefined;
+  standing(target: string, asset: string): readonly PicturePlace[];
 }
 
 export interface PictureRun {
@@ -108,58 +109,37 @@ interface Standing {
   scope: Scope;
 }
 
+const replaced = (standing: readonly Standing[], by: Standing): Standing[] => [
+  ...standing.filter((run) => !within(run.scope, by.scope)),
+  by,
+];
+
 class PicturesStanding {
   protected readonly _pictures: PicturesShown;
 
-  protected readonly _targets = new Map<string, { ownerOf: (asset: string) => string; owners: Map<string, Standing[]> }>();
+  protected readonly _places = new Map<string, { standing: Standing[]; hides: number }>();
 
-  protected readonly _hidden: { owner: string; scope: Scope }[] = [];
+  protected readonly _hides: { target: string; scope: Scope }[] = [];
 
   constructor(pictures: PicturesShown) {
     this._pictures = pictures;
   }
 
-  protected at(target: string) {
-    let held = this._targets.get(target);
-    if (!held) {
-      const cast = this._pictures.inCast(target);
-      const shown = cast?.shown ?? new Map([["", this._pictures.shown(target)]]);
-      const owners = new Map([...shown].map(([owner, picture]) => [owner, [{ picture, scope: [] }] as Standing[]]));
-      held = { ownerOf: cast?.ownerOf ?? (() => ""), owners };
-      this._targets.set(target, held);
-      if (cast) {
-        for (const { owner, scope } of this._hidden) {
-          this.empty(owners, owner, scope);
-        }
-      }
-    }
-    return held;
-  }
-
-  protected empty(owners: Map<string, Standing[]>, owner: string, scope: Scope): void {
-    const standing = owners.get(owner);
-    if (standing) {
-      owners.set(owner, [...standing.filter((run) => !within(run.scope, scope)), { scope }]);
-    }
-  }
-
   hide(target: string, scope: Scope): void {
-    const { owners } = this.at(target);
-    for (const owner of owners.keys()) {
-      this.empty(owners, owner, scope);
-    }
-    for (const held of this._targets.values()) {
-      this.empty(held.owners, target, scope);
-    }
-    this._hidden.push({ owner: target, scope });
+    this._hides.push({ target, scope });
   }
 
-  show(target: string, { assets, morph }: PictureBefore, scope: Scope): (PictureBefore | undefined)[] {
-    const { ownerOf, owners } = this.at(target);
-    const owner = ownerOf(assets[0]!);
-    const standing = owners.get(owner) ?? [{ scope: [] }];
-    owners.set(owner, [...standing.filter((run) => !within(run.scope, scope)), { picture: { assets, morph }, scope }]);
-    return standing.map(({ picture }) => picture);
+  show(target: string, picture: PictureBefore, scope: Scope): (PictureBefore | undefined)[] {
+    return this._pictures.standing(target, picture.assets[0]!).flatMap(({ key, owner, shown }) => {
+      const id = `${target}\n${key}\n${owner}`;
+      const place = this._places.get(id) ?? { standing: [{ picture: shown, scope: [] }], hides: 0 };
+      const standing = this._hides
+        .slice(place.hides)
+        .filter((hide) => hide.target === target || hide.target === owner)
+        .reduce(replaced, place.standing);
+      this._places.set(id, { standing: replaced(standing, { picture, scope }), hides: this._hides.length });
+      return standing.map((run) => run.picture);
+    });
   }
 }
 
@@ -211,15 +191,15 @@ export function pictureRuns(
         const picture = { assets: image, morph: write.morph };
         const kept = touched.find((run) => samePicture(run, picture));
         const before = write.animate ? [] : standing.show(target, picture, scope);
-        const changed = before.filter((shown) => shown && !samePicture(shown, picture));
-        if (kept && !(next && changed.length > 0)) {
+        const changed = before.filter((shown) => !shown || !samePicture(shown, picture));
+        if (kept && (!next || changed.length === 0)) {
           touched = [kept];
         } else {
           const run: PictureRun = {
             target,
             assets: image,
             morph: write.morph,
-            before: !next ? [] : kept ? changed : before,
+            before: next ? changed : [],
             distance,
             scope,
             framings: [],

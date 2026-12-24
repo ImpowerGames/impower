@@ -495,7 +495,7 @@ describe("docs/engine/assets-architecture.md and ESLint boundaries", () => {
         ui: {
           getImageSrcsByName: (name: string) => [`/img/${name}.png`],
           layeredImageFiles: () => undefined,
-          casts: { standing: () => undefined },
+          casts: { standing: () => [] },
           getFontNamesForLayout: () => [],
           clearedPictureNames: () => [],
           restoredPictureNames: () => ["room"],
@@ -762,7 +762,7 @@ describe("SceneAssetPredictor", () => {
       shown: () => undefined,
       showing: () => [],
       queuedBeats: () => [],
-      inCast: () => undefined,
+      standing: () => [],
       stylePictures: () => [],
       getFraming: () => undefined,
       effectScale: () => 1,
@@ -918,7 +918,7 @@ describe("SceneAssetPredictor", () => {
         target === "backdrop" ? { assets: ["already_on_screen"] } : undefined,
       showing: () => [],
       queuedBeats: () => [],
-      inCast: () => undefined,
+      standing: () => [],
       stylePictures: () => [{ target: "textbox", picture: "frame_svg" }],
       getFraming: (name) =>
         name === "close"

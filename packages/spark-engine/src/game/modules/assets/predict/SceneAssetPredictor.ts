@@ -24,8 +24,8 @@ import {
   pictureRuns,
   reachable,
   within,
-  type CastPictures,
   type PictureBefore,
+  type PicturePlace,
   type PictureRun,
   type PredictedBeat,
 } from "../utils/pictureRuns";
@@ -44,8 +44,8 @@ export interface PicturePreviewPort {
   queuedBeats(): readonly Instructions[];
   shown(target: string): { assets: string[]; at?: string; morph?: string } | undefined;
   showing(): readonly { target: string; content: DrawAheadPicture["content"]; at?: string }[];
-  inCast(target: string): CastPictures | undefined;
-  stylePictures(): readonly { target: string; picture: string; before?: readonly PictureBefore[] }[];
+  standing(target: string, asset: string): readonly PicturePlace[];
+  stylePictures(): readonly { target: string; picture: string; before?: readonly (PictureBefore | undefined)[] }[];
   getFraming(name: string | undefined): { readonly zoom?: number } | undefined;
   effectScale(event: ImageInstruction): number;
   predictPicture(assets: string[], speaker?: string, morph?: string, before?: PictureBefore): DrawAheadPicture["content"] | undefined;

@@ -194,7 +194,7 @@ import {
 import { VmBindingRuntime } from "../reactive/VmBindingRuntime";
 import { MorphCoordinator } from "../media/MorphCoordinator";
 import { PictureResolver, type ImagePick } from "../media/PictureResolver";
-import { stylePictureChanges, type CastPictures, type StylePictureChange } from "../media/pictureChanges";
+import { stylePictureChanges, type PicturePlace, type StylePictureChange } from "../media/pictureChanges";
 import { ThemeSettings } from "../media/ThemeSettings";
 import { Element } from "./helpers/Element";
 import {
@@ -11712,16 +11712,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return $._state.casts?.[streamKey(layout, index)]?.entries ?? [];
       }
 
-      standing(target: string): CastPictures | undefined {
-        const mount = this.live().find(({ node }) => node.templates.some((template) => this.holds(template, target)));
-        if (!mount) {
-          return undefined;
-        }
-        const entries = $._state.casts?.[mount.key]?.entries ?? [];
-        return {
-          ownerOf: (asset) => this.ownerOf(asset),
-          shown: new Map(entries.map(({ speaker, image }) => [speaker, $.image.shownIn(image?.[target] ?? [])])),
-        };
+      standing(target: string, asset: string): PicturePlace[] {
+        const owner = this.ownerOf(asset);
+        const places = this.live().flatMap(({ node, key }): PicturePlace[] => {
+          const entry = $._state.casts?.[key]?.entries.find(({ speaker }) => speaker === owner);
+          const holds = this.holds(this.templateOf(node, entry ?? { speaker: owner }, key), target);
+          return holds ? [{ key, owner, shown: $.image.shownIn(entry?.image?.[target] ?? []) }] : [];
+        });
+        const plain = places.length === 0 || $.writeCandidates(target).length > 0;
+        return plain ? [...places, { key: "", owner: "", shown: $.image.shown(target) }] : places;
       }
 
       pictureNames(): string[] {

@@ -31,9 +31,10 @@ export interface PictureShown {
   morph?: string;
 }
 
-export interface CastPictures {
-  ownerOf(asset: string): string;
-  shown: ReadonlyMap<string, PictureShown | undefined>;
+export interface PicturePlace {
+  key: string;
+  owner: string;
+  shown: PictureShown | undefined;
 }
 
 export interface StylePictureHolder {
@@ -45,7 +46,7 @@ export interface StylePictureHolder {
 export interface StylePictureChange {
   target: string;
   picture: string;
-  before: PictureShown[];
+  before: (PictureShown | undefined)[];
 }
 
 export function stylePictureChanges(holders: readonly StylePictureHolder[]): StylePictureChange[] {
@@ -59,7 +60,7 @@ export function stylePictureChanges(holders: readonly StylePictureHolder[]): Sty
       const key = `${target}\n${picture}`;
       const change = found.get(key) ?? { target, picture, before: [] };
       found.set(key, change);
-      if (shown && !change.before.some(({ assets }) => assets.join(" ") === showing)) {
+      if (!change.before.some((before) => before?.assets.join(" ") === showing)) {
         change.before.push(shown);
       }
     }

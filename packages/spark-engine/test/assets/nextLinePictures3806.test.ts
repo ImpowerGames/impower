@@ -195,6 +195,28 @@ end
     }
   });
 
+  it("at rest, when the picture is hidden after it was shown for that line and may be shown again", async () => {
+    const story = `store flag = true
+
+${MORPH}
+scene start
+  [[show portrait mia]]
+  Line one.
+  [[show portrait mia:face.smile]]
+  if flag then
+    [[hide portrait]]
+  end
+  [[show portrait mia:face.smile]]
+  Line two.
+end
+`;
+    const t = await play(story, MIA);
+    await t.lines(1);
+    const written = writes(t.messages(), "portrait").slice(1);
+    expect(written.map(({ plays }) => plays.length)).toEqual([1, 0]);
+    expect(t.changes()[0]).toEqual(written.map((each) => ({ distance: 1, ...each })));
+  });
+
   it("across the end of a scene, when one loaded scene follows it, and at rest when more than one can", async () => {
     const story = (end: string, start: string) => `define config.assets {
   load_distance = 0
@@ -422,6 +444,17 @@ ${boxes}    slot
     expect(written.map(({ plays }) => plays.length)).toEqual([1, 1]);
     expect(listed).toEqual(written.map((change) => ({ distance: 1, ...change })));
   });
+
+  it("at rest too, when one of two elements of a name shows no picture yet", async () => {
+    const t = await boxes(story(textbox("    box { image }\n    box { image }\n")));
+    await t.report(t.ids[0]!, "ui_box");
+    const listed = t.listed();
+    const written = [...(await t.report(t.ids[0]!, "ui_box:shape.action")), ...(await t.report(t.ids[1]!, "ui_box:shape.action"))];
+    expect(written.map(({ plays }) => plays.length)).toEqual([1, 0]);
+    for (const change of written) {
+      expect(listed).toContainEqual({ distance: 1, ...change });
+    }
+  });
 });
 
 describe("in a run of lines a stream reads ahead, the list starts at the line on screen (#3806)", () => {
@@ -501,13 +534,13 @@ end
 
   it("with each picture at the size it reaches before the story replaces it, inside a branch", async () => {
     const story = RUN.replace("scene start\n", "define framing.close {\n  zoom = 2\n}\n\nstore flag = true\n\nscene start\n  if flag then\n").replace(
-      "  [[show portrait p6]]\n",
-      "  end\n  [[animate portrait to close over 1s]]\n",
+      "  It closes.\n",
+      "  It closes.\n  end\n  [[animate portrait to close over 1s]]\n  It is shut.\n",
     );
-    const t = await play(story, ["p1", "p2", "p3", "p4", "p5"].map((name) => image(name)));
+    const t = await play(story, ["p1", "p2", "p3", "p4", "p5", "p6"].map((name) => image(name)));
     await t.lines(1);
     expect(t.readAhead()).toBeGreaterThan(1);
-    expect(t.lists()[1]!.map((p) => `${p.content.imageNames}@${p.distance} ${p.zoom}`)).toEqual(["p2@1 1", "p3@2 1", "p4@3 1", "p5@4 2"]);
+    expect(t.lists()[1]!.map((p) => `${p.content.imageNames}@${p.distance} ${p.zoom}`)).toEqual(["p2@1 1", "p3@2 1", "p4@3 1", "p5@4 1", "p6@5 2"]);
   });
 
   it("no further than predict_distance", async () => {
@@ -532,7 +565,7 @@ ${RUN}`, ["p1", "p2", "p3", "p4", "p5", "p6"].map((name) => image(name)));
     expect(written.plays).toEqual([expect.stringMatching(/^change /)]);
     const list = t.changes()[1]!.filter(({ distance }) => distance === 1);
     expect(list).toContainEqual({ distance: 1, ...written });
-    expect(list.filter(({ name }) => name === "mia:face.other").flatMap(({ plays }) => plays)).toEqual([]);
+    expect(list.map(({ name }) => name)).not.toContain("mia:face.other");
   });
 });
 
@@ -588,6 +621,8 @@ end
     "a hide of the target": { lines: "  [[hide portrait]]\n", plays: 0, listed: 1 },
     "a hide of the character": { lines: "  [[hide iris]]\n", plays: 0, listed: 1 },
     "a hide of another character": { lines: "  [[hide toby]]\n", plays: 1, listed: 1 },
+    "another picture and then a hide of the character": { lines: "  [[iris:face.other]]\n  [[hide iris]]\n", plays: 0, listed: 1 },
+    "the same picture and then a hide of the character": { lines: "  [[iris:face.smile]]\n  [[hide iris]]\n", plays: 0, listed: 2 },
   };
   for (const [name, { lines, plays, listed }] of Object.entries(directives)) {
     it(`after ${name}`, async () => {
@@ -598,6 +633,60 @@ end
       expect(written.plays).toHaveLength(plays);
       expect(smiles(t.changes()[0]!)).toHaveLength(listed);
       expect(smiles(t.changes()[0]!)).toContainEqual({ distance: 1, ...written });
+    });
+  }
+
+  const layouts: Record<string, { layout: string; again: string; open?: string }> = {
+    "in the second cast of a layout": {
+      again: "toby",
+      layout: `layout main {
+  stage {
+    cast { template.left #speaker=iris { portrait { image } } }
+    cast { template.right #speaker=toby { portrait { image } } }
+  }
+}`,
+    },
+    "in the cast of a second layout": {
+      again: "toby",
+      open: "  [[open side]]\n",
+      layout: `layout main {
+  stage {
+    cast { template.left #speaker=iris { portrait { image } } }
+  }
+}
+
+layout side {
+  stage {
+    cast { template.right #speaker=toby { portrait { image } } }
+  }
+}`,
+    },
+    "in a cast and in an element of the same name beside it": {
+      again: "iris",
+      layout: `layout main {
+  stage {
+    portrait { image }
+    cast { template.actor { portrait { image } } }
+  }
+}`,
+    },
+  };
+  for (const [place, { layout, again, open = "" }] of Object.entries(layouts)) {
+    it(place, async () => {
+      const own = story("", "  TOBY:\n    [[toby]]\n    Two.\n")
+        .replace(/layout main [^]*?\n}\n/, () => `${layout}\n`)
+        .replace("scene start\n", `scene start\n${open}`)
+        .replace("  IRIS:\n    [[iris:face.smile]]", `  ${again.toUpperCase()}:\n    [[${again}:face.smile]]`);
+      const t = await play(own, [image("iris", looks("face", "calm", "smile")), image("toby", looks("face", "calm", "smile"))]);
+      await t.lines(2);
+      const written = writes(t.messages(), "portrait").filter(({ name }) => name === `${again}:face.smile`);
+      expect(written).toHaveLength(place.includes("beside") ? 2 : 1);
+      expect(written.map(({ plays }) => plays.length)).toContain(1);
+      const listed = t.changes().at(-2)!.filter(({ name }) => name === `${again}:face.smile`);
+      expect(listed).toHaveLength(written.length);
+      for (const each of written) {
+        expect(listed).toContainEqual({ distance: 1, ...each });
+      }
     });
   }
 });
