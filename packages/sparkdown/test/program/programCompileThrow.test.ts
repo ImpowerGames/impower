@@ -14,7 +14,7 @@ const SCRIPT = [
   "scene start",
   "  Before.",
   "  match (k)",
-  "  | 1 = One.",
+  "  | 1 => One.",
   "  end",
   "end",
   "",

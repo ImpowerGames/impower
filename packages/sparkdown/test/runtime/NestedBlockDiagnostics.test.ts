@@ -200,9 +200,9 @@ describe("an empty divert as the last arm of a braced inline alternator", () => 
   });
 
   test("a named last arm of a braced match alternator is an empty divert too", () => {
-    const source = scene('  Two {match (n) | 0 = "a" | other = -> end} tail') + T;
+    const source = scene('  Two {match (n) | 0 => "a" | other => -> end} tail') + T;
     expect(diagnostics(source, TARGET_NOT_FOUND)).toEqual([]);
-    expect(diagnosticSpans(source, EMPTY_DIVERT)).toEqual([{ line: 2, from: 37, to: 39 }]);
+    expect(diagnosticSpans(source, EMPTY_DIVERT)).toEqual([{ line: 2, from: 39, to: 41 }]);
   });
 });
 
