@@ -37,7 +37,7 @@ The order of errors between sibling modules follows the hash tables of wasm32 an
 
 ### What only Luau's own checker can state
 
-These parts of a case need the official checker. On the TypeScript checker they fail as not implemented, except that a case with a `load`, an `internalError`, a `mismatch`, an `arena`, an `interfaceTypes` bound or the flag `DebugLuauMagicTypes: true` does not run there at all.
+These parts of a case need the official checker, and so do `{ builtin: "class" }` and the flag `DebugLuauMagicTypes: true`. A case that uses one of them does not run on the TypeScript checker, which would fail it as not implemented.
 
 **A definition load.** A step with `load` in place of `source` loads one definition file and states the result, where upstream calls `loadDefinitionFile` or `loadDefinition` and looks at what it returns. A case can be one load, or list loads and checks in `checks` in upstream's order; more than one step needs `shareFixture: true`, or the later steps would not see the earlier loads. Definitions that only prepare a check stay in that check's `definitions`, which must load.
 
@@ -80,7 +80,7 @@ These parts of a case need the official checker. On the TypeScript checker they 
 - `ignoreMissingAnnotations: true` stands for `ignoreMissingAnnotations(result)`: `TypeAnnotationRequired` errors are dropped before any assertion.
 - Where a case branches on `FFlag::DebugLuauForceOldSolver`, only the new-solver branch is ported. A branch on any other flag, or an `#if 0` block, is resolved as Luau's CI runs the new solver, with `--fflags=true`: every flag the case does not set is on, except the `Debug` and `Test` flags, and the `#else` part is the one compiled.
 - A source upstream builds in C++ (repeating a fragment up to a recursion limit, or appending generated declarations) is built the same way in TypeScript, with the limit Luau uses in an optimized build without sanitizers.
-- Upstream checks about Luau's internals that no expectation below can state (how often the print hook was called, for example) are left out. Program checks expressible by the expectations below remain executable data even when the harness cannot yet answer their query.
+- Upstream checks about Luau's internals that no expectation below can state are left out: how often the print hook was called (`luau_print_is_magic_if_the_flag_is_set`), how many contributors the upper bound of a type has (`lti_must_record_contributing_locations`), and which type Luau recorded for an annotation (`types_stored_in_astResolvedTypes`, whose port states the type of the function's argument instead). Program checks expressible by the expectations below remain executable data even when the harness cannot yet answer their query.
 
 ### Expectations
 

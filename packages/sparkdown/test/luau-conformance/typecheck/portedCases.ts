@@ -1931,6 +1931,31 @@ function selectorOf(s: TypeSelector): TypeSelector {
 
 export const COVERAGE_TEST = "the port covers every upstream case";
 
+const OFFICIAL_FACTS: readonly string[] = [
+  "absent",
+  "documentation",
+  "bindingDocumentation",
+  "propertyDocumentation",
+  "definition",
+  "tableState",
+  "arena",
+  "levelUnchanged",
+  "mismatch",
+  "internalTypes",
+  "interfaceTypes",
+];
+
+const selectsOfficially = (value: unknown): boolean => {
+  if (typeof value !== "object" || value === null) return false;
+  const { builtin, path } = value as { builtin?: unknown; path?: unknown };
+  return (
+    builtin === "class" ||
+    (Array.isArray(path) &&
+      path.some((step) => OFFICIAL_PATH_STEPS.some((name) => name in step))) ||
+    Object.values(value).some(selectsOfficially)
+  );
+};
+
 export const needsOfficial = (c: PortedCase): boolean =>
   c.flags?.["DebugLuauMagicTypes"] === true ||
   checksOf(c).some(
@@ -1938,7 +1963,7 @@ export const needsOfficial = (c: PortedCase): boolean =>
       isLoad(step) ||
       step.internalError !== undefined ||
       step.expect.some(
-        (a) => "arena" in a || "interfaceTypes" in a || "mismatch" in a,
+        (a) => OFFICIAL_FACTS.some((fact) => fact in a) || selectsOfficially(a),
       ),
   );
 

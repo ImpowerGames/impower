@@ -439,6 +439,24 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
   });
 });
 
+test("an arena is the one of the module the selector names", () => {
+  const inA = (selector: object): PortedCase =>
+    having(
+      checking("return require(game.A)", {
+        module: "game/A",
+        arena: "interface",
+        ...selector,
+      } as Assertion),
+      {
+        fixture: "BuiltinsFixture",
+        module: "game/B",
+        moduleSources: { "game/A": "local t = { a = 1 } return t" },
+      },
+    );
+  expect(run(inA({ moduleReturn: true, path: [{ result: 0 }] }))).not.toHaveBeenCalled();
+  expect(() => run(inA({ type: "t" }))).toThrow(/the arena that holds the type/);
+});
+
 test("the first of several errors at a position is taken", () => {
   const twice =
     (source: string, options?: CheckLuauOptions) => {
@@ -653,7 +671,7 @@ describe("a dependency Sparkdown does not read", () => {
   });
 });
 
-test("the TypeScript checker says it cannot answer", () => {
+test("a case the TypeScript checker cannot answer runs on Luau's own checker only", () => {
   const cases: PortedCase[] = [
     loading("declare foo: number", { loaded: true }),
     having(checking("local x = 1"), { internalError: "a message" }),
@@ -662,6 +680,8 @@ test("the TypeScript checker says it cannot answer", () => {
     checking("local x = {}", { type: "x", arena: "interface" }),
     checking("local x = 1", { type: "y", absent: true }),
     checking("local x = 1", { type: "x", documentation: null }),
+    checking("local x = 1", { type: "x", bindingDocumentation: null }),
+    checking("local x = {}", { type: "x", propertyDocumentation: { a: null } }),
     checking("local x = 1", { type: "x", definition: { module: "@test" } }),
     checking("local x = {}", { type: "x", tableState: "Sealed" }),
     checking("local x = {}", { type: "x", path: [{ metatable: true }] }),
@@ -672,24 +692,25 @@ test("the TypeScript checker says it cannot answer", () => {
       mismatch: { wanted: { builtin: "number" }, given: { builtin: "string" } },
     }),
   ];
-  for (const c of cases)
+  for (const c of cases) {
     expect(() => run(c, checkLuau), JSON.stringify(c)).toThrow(NotImplemented);
+    expect(needsOfficial(c), JSON.stringify(c)).toBe(true);
+  }
 });
 
-test("a case the TypeScript checker cannot answer runs on Luau's own checker only", () => {
-  const mismatch = { wanted: { builtin: "nil" }, given: { builtin: "nil" } } as const;
-  const plain = checking("return {}", { errors: 0 });
+test("Luau's debug types and a part only its checker answers keep a case off the TypeScript checker", () => {
+  const plain = checking("local x = {}", { errors: 0 }, { type: "x", path: [] });
   expect(needsOfficial(plain)).toBe(false);
   expect(needsOfficial(having(plain, { flags: { DebugLuauMagicTypes: false } }))).toBe(false);
-  for (const c of [
-    having(plain, { flags: { DebugLuauMagicTypes: true } }),
-    having(plain, { internalError: "a message" }),
-    loading("declare foo: number", { loaded: true }),
-    checking("return {}", { errors: 0 }, { interfaceTypes: { atMost: 80 } }),
-    checking("return {}", { errors: 0 }, { type: "x", arena: "interface" }),
-    checking("return {}", { error: 0, mismatch }),
-  ])
-    expect(needsOfficial(c), JSON.stringify(c)).toBe(true);
+  expect(needsOfficial(having(plain, { flags: { DebugLuauMagicTypes: true } }))).toBe(true);
+  for (const last of [
+    { type: "x", sameAs: { type: "x", path: [{ table: true }] } },
+    { type: "x", sameAs: { builtin: "class" } },
+  ] as Assertion[])
+    expect(
+      needsOfficial(checking("local x = {}", { errors: 0 }, last)),
+      JSON.stringify(last),
+    ).toBe(true);
 });
 
 describe("a case that combines the fields wrongly is refused", () => {
