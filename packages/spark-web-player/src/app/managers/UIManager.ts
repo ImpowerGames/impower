@@ -949,7 +949,8 @@ export default class UIManager extends Manager {
       morphs.reportStill = (params) => this.app.emit(MorphStillMessage.type.notification(params));
       morphs.keepWhole = (srcs) => (this.app.assets?.cache ?? this.app.assetCache)?.keepWhole(srcs);
       morphs.placeholders = this.app.placeholders === true;
-      morphs.frameBudget = () => (this.app.assets?.cache ?? this.app.assetCache)?.predictionRoom ?? Infinity;
+      morphs.frameBudget = (distance) => (this.app.assets?.cache ?? this.app.assetCache)?.drawingRoom(distance) ?? Infinity;
+      morphs.onForecast = (change) => (this.app.assets?.cache ?? this.app.assetCache)?.followDrawings(morphs, change);
       morphs.residentPicture = (src) => {
         const cache = this.app.assets?.cache ?? this.app.assetCache;
         if (cache?.hasGivenUp(src)) {
@@ -1406,6 +1407,8 @@ export default class UIManager extends Manager {
       prepared.later?.release();
     }
     this.releasePins();
+    if (this.morphs) this.morphs.onForecast = undefined;
+    (this.app.assets?.cache ?? this.app.assetCache)?.forgetDrawings(this.morphs);
     this._drawAhead.dispose();
     this.endSpeech();
     this._layoutMotion.settle();

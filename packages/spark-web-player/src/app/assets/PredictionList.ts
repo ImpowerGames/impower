@@ -3,6 +3,8 @@ import {
   type AssetItem,
 } from "../../../../spark-engine/src/game/modules/assets/types/AssetItem";
 
+import { type DrawnAhead } from "./assetCacheTypes";
+
 export interface PredictedItem {
   key: string;
   item: AssetItem;
@@ -43,6 +45,15 @@ export class PredictionList {
     return this._incomplete;
   }
 
+  get nextLine(): number {
+    const line = this.nearestFirst[0]?.line ?? 1;
+    return Number.isFinite(line) ? line : 1;
+  }
+
+  lineOf(key: string): number {
+    return this._items.get(key)?.line ?? Number.POSITIVE_INFINITY;
+  }
+
   get items(): PredictedItem[] {
     return [...this._items.values()];
   }
@@ -74,7 +85,7 @@ export class PredictionList {
     items.forEach((item, index) => {
       const key = assetItemKey(item);
       const line =
-        lines?.[index] ?? (priority === 1 ? 0 : Number.POSITIVE_INFINITY);
+        lines?.[index] ?? (priority === 1 ? 1 : Number.POSITIVE_INFINITY);
       const listed = this._items.get(key);
       if (listed) {
         listed.line = Math.min(listed.line, line);
@@ -143,6 +154,7 @@ export class PredictionList {
   withoutRoom(
     limit: number,
     held: (key: string) => HeldFile | undefined,
+    drawings: readonly DrawnAhead[],
   ): Set<string> {
     const without = new Set<string>();
     if (limit <= 0) {
@@ -150,7 +162,19 @@ export class PredictionList {
     }
     let room = limit;
     let roomWithShown = limit;
+    const nearestDrawingFirst = drawings
+      .filter(({ shown }) => !shown)
+      .sort((a, b) => (a.distance === b.distance ? 0 : a.distance - b.distance));
+    for (const { bytes, shown } of drawings) {
+      roomWithShown -= shown ? bytes : 0;
+    }
+    let drawn = 0;
+    const { nextLine } = this;
     for (const { key, line } of this.nearestFirst) {
+      for (; drawn < nearestDrawingFirst.length && nearestDrawingFirst[drawn]!.distance < line; drawn++) {
+        room -= nearestDrawingFirst[drawn]!.bytes;
+        roomWithShown -= nearestDrawingFirst[drawn]!.bytes;
+      }
       const file = held(key);
       if (file?.pinned) {
         continue;
@@ -168,7 +192,7 @@ export class PredictionList {
           : file?.bytes !== undefined
             ? bytes <= room
             : room > 0;
-      if (line === 0 || fits) {
+      if (line === nextLine || fits) {
         room -= bytes;
         roomWithShown -= bytes;
       } else {

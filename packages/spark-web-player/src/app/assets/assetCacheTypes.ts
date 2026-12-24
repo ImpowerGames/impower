@@ -56,6 +56,17 @@ export interface AssetCacheDeps {
   now?: () => number;
 }
 
+export interface DrawnAhead {
+  bytes: number;
+  distance: number;
+  shown: boolean;
+}
+
+export interface DrawingPool {
+  keptAhead(): DrawnAhead[];
+  makeRoom(): boolean;
+}
+
 export interface AssetCacheOptions {
   maxConcurrent?: number;
   expressSlots?: number;

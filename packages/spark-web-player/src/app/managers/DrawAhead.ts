@@ -117,7 +117,7 @@ export class DrawAhead {
     }
     const morphs = this.host.morphs();
     if (morphs) morphs.keptPoseText = this.keptText;
-    morphs?.beginForecast(claims, this.changed);
+    morphs?.beginForecast(claims, this.changed, [...this.listed.values()].map(({ distance }) => distance));
     this.changed = false;
   }
 

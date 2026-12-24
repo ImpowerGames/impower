@@ -11,12 +11,15 @@ import { type PictureFileTraits } from "../morph/pictureFileTraits";
 import {
   type AssetCacheDeps,
   type AssetCacheOptions,
+  type DrawingPool,
   type FontFaceLike,
   type ImageTarget,
   type LayerFile,
   type ResidentPicture,
   type WarmHandle,
 } from "./assetCacheTypes";
+import { DrawingsAhead, type ForecastChange } from "./DrawingsAhead";
+import { loadPinnedBytesExcept, pinnedBytesExcept } from "./pinnedBytes";
 import { fileOf, isLayer, PredictionList } from "./PredictionList";
 
 export type * from "./assetCacheTypes";
@@ -84,6 +87,9 @@ const isFilteredSvg = (item: AssetItem): boolean =>
 const isPredictedFilter = (entry: Entry): boolean =>
   entry.priority >= 2 && isFilteredSvg(entry.item);
 
+const bytesOf = (entries: readonly Entry[]): number =>
+  entries.reduce((total, { bytes }) => total + bytes, 0);
+
 export class AssetCache {
   protected _entries = new Map<string, Entry>();
 
@@ -100,6 +106,8 @@ export class AssetCache {
   protected _hinted: Entry[] = [];
 
   protected _prediction = new PredictionList();
+
+  protected _drawings = new DrawingsAhead();
 
   protected _pumping = false;
 
@@ -159,18 +167,38 @@ export class AssetCache {
     return this._predictBytes;
   }
 
-  get predictionRoom(): number {
+  followDrawings(drawings: DrawingPool, change: ForecastChange): void {
+    this._drawings.follow(drawings, change);
+    const derived = this.maybeEvict();
+    if (change !== "drawn") {
+      this.admitPredicted(derived);
+      this.pump();
+    }
+  }
+
+  forgetDrawings(drawings: DrawingPool | undefined): void {
+    this._drawings.forget(drawings);
+  }
+
+  drawingRoom(distance: number): number {
     if (this._predictBytes <= 0) {
       return Infinity;
     }
-    const derived = new Set(this._derivedPins());
-    let held = 0;
-    for (const e of this._entries.values()) {
-      if (e.state === "resident" && e.pins.size === 0 && !derived.has(e.key)) {
-        held += e.bytes;
-      }
+    const line = this._drawings.lineOf(distance);
+    if (line <= this._prediction.nextLine) {
+      return this._predictBytes;
     }
-    return Math.max(0, this._predictBytes - held);
+    const derived = new Set(this._derivedPins());
+    const before = this.unpinned().filter(
+      (e) => !derived.has(e.key) && this._prediction.lineOf(e.key) <= line,
+    );
+    return Math.max(0, this._predictBytes - bytesOf(before));
+  }
+
+  protected unpinned(): Entry[] {
+    return [...this._entries.values()].filter(
+      (e) => e.state === "resident" && e.pins.size === 0,
+    );
   }
 
   get loadBytes() {
@@ -444,8 +472,8 @@ export class AssetCache {
       const failed: string[] = [...unawaited];
       const pinned: string[] = [];
       let pinnedBytes = isLoadPin
-        ? this.loadPinnedBytesExcept(pin)
-        : this.pinnedBytesExcept(pin);
+        ? loadPinnedBytesExcept(this._entries.values(), pin)
+        : pinnedBytesExcept(this._entries.values(), pin);
       for (const e of entries) {
         const held = this._entries.get(e.key) === e;
         if (held && e.state === "resident") {
@@ -522,6 +550,9 @@ export class AssetCache {
     this.tick();
     const completes = this._prediction.incomplete && !more;
     this._prediction.add(items, priority, replace, lines, more);
+    if (replace) {
+      this._drawings.passLine();
+    }
     const passed = replace
       ? [...this._entries.values()].filter((e) => e.predicted)
       : [];
@@ -570,15 +601,20 @@ export class AssetCache {
   }
 
   protected predictedWithoutRoom(derived?: ReadonlySet<string>): Set<string> {
+    const drawings = this._drawings.list();
     const withoutRoom = (shown?: ReadonlySet<string>) =>
-      this._prediction.withoutRoom(this._predictBytes, (key) => {
-        const entry = this._entries.get(key);
-        return entry && {
-          bytes: entry.state === "resident" ? entry.bytes : undefined,
-          pinned: entry.pins.size > 0,
-          shown: shown?.has(key) === true,
-        };
-      });
+      this._prediction.withoutRoom(
+        this._predictBytes,
+        (key) => {
+          const entry = this._entries.get(key);
+          return entry && {
+            bytes: entry.state === "resident" ? entry.bytes : undefined,
+            pinned: entry.pins.size > 0,
+            shown: shown?.has(key) === true,
+          };
+        },
+        drawings,
+      );
     const without = withoutRoom(derived);
     return derived || without.size === 0 ? without : withoutRoom(new Set(this._derivedPins()));
   }
@@ -894,36 +930,6 @@ export class AssetCache {
     entry.font = undefined;
     entry.audio = undefined;
     entry.videoUrl = undefined;
-  }
-
-  protected pinnedBytesExcept(pin: string): number {
-    let total = 0;
-    for (const e of this._entries.values()) {
-      if (e.state !== "resident" || e.pins.size === 0) {
-        continue;
-      }
-      if (e.pins.size === 1 && e.pins.has(pin)) {
-        continue;
-      }
-      total += e.bytes;
-    }
-    return total;
-  }
-
-  protected loadPinnedBytesExcept(pin: string): number {
-    let total = 0;
-    for (const e of this._entries.values()) {
-      if (e.state !== "resident" || e.pins.has(pin)) {
-        continue;
-      }
-      for (const p of e.pins) {
-        if (p !== pin && p.startsWith("load:")) {
-          total += e.bytes;
-          break;
-        }
-      }
-    }
-    return total;
   }
 
   protected emitProgress(pin: string): void {
@@ -1452,22 +1458,14 @@ export class AssetCache {
     if (this._predictBytes <= 0 || this._prediction.incomplete) {
       return undefined;
     }
-    const resident = [...this._entries.values()].filter(
-      (e) => e.state === "resident" && e.pins.size === 0,
-    );
-    let poolBytes = 0;
-    for (const e of resident) {
-      poolBytes += e.bytes;
-    }
-    if (poolBytes <= this._predictBytes) {
+    const resident = this.unpinned();
+    const drawnBytes = this._drawings.bytes();
+    if (drawnBytes + bytesOf(resident) <= this._predictBytes) {
       return undefined;
     }
     const derived = new Set(this._derivedPins());
     const pool = resident.filter((e) => !derived.has(e.key));
-    poolBytes = 0;
-    for (const e of pool) {
-      poolBytes += e.bytes;
-    }
+    let poolBytes = drawnBytes + bytesOf(pool);
     if (poolBytes <= this._predictBytes) {
       return derived;
     }
@@ -1479,6 +1477,9 @@ export class AssetCache {
       poolBytes -= e.bytes;
       this._prediction.noteDropped(e.key, e.file, e.bytes);
       this.remove(e);
+    }
+    if (poolBytes > this._predictBytes) {
+      this._drawings.makeRoom();
     }
     return derived;
   }

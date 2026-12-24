@@ -476,7 +476,7 @@ end
       .messages()
       .filter((m) => m?.method === "assets/prefetch" && m.params.replace !== undefined)
       .map((m) => `${m.params.priority}: ${m.params.items.map((item: any) => /(p[0-9])[.]svg/.exec(item.src)?.[1]).join(" ")}`);
-    expect(loaded).toEqual(["1: p1", "2: p2", "1: p2", "2: "]);
+    expect(loaded).toEqual(["1: p1", "3: p2", "1: p1", "2: p2", "1: p2", "2: "]);
     expect(t.lists().map((list) => list.map((p) => `${p.content.imageNames}@${p.distance}`).join(" ")).slice(1)).toEqual(["p2@1", ""]);
   });
 });
@@ -528,7 +528,7 @@ end
       .messages()
       .filter((m) => m?.method === "assets/prefetch" && m.params.priority === 1)
       .map((m) => m.params.items.map((item: any) => /(p[0-9])[.]svg/.exec(item.src)?.[1]).join(" "));
-    expect(nearest.filter((name, index) => name !== "" && name !== nearest[index - 1])).toEqual(["p2", "p3", "p4", "p5", "p6"]);
+    expect(nearest.filter((name, index) => name !== "" && name !== nearest[index - 1])).toEqual(["p1", "p2", "p3", "p4", "p5", "p6"]);
   });
 
   it("loads the next line's picture first when the run goes on in another scene", async () => {
@@ -540,7 +540,7 @@ end
       .messages()
       .filter((m) => m?.method === "assets/prefetch" && m.params.replace !== undefined)
       .map((m) => `${m.params.priority}: ${m.params.items.map((item: any) => /(p[0-9])[.]svg/.exec(item.src)?.[1]).join(" ")}`);
-    expect(batches.slice(0, 3)).toEqual(["1: p2", "2: p3 p4 p5 p6", "1: p3"]);
+    expect(batches.slice(0, 6)).toEqual(["1: p1", "2: p2", "3: p3 p4 p5 p6", "1: p2", "2: p3 p4 p5 p6", "1: p3"]);
   });
 
   const branches: Record<string, [boolean, string]> = {

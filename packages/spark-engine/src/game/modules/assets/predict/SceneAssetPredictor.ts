@@ -29,7 +29,7 @@ import {
   type PictureRun,
   type PredictedBeat,
 } from "../utils/pictureRuns";
-import { beatIndexIn, beatOf, pastFirstLine, predictedBeats } from "../utils/predictedBeats";
+import { beatIndexIn, beatOf, lineScope, pastFirstLine, predictedBeats } from "../utils/predictedBeats";
 
 const MAX_PREDICTED_FLOWS = 16;
 
@@ -117,12 +117,21 @@ export class SceneAssetPredictor {
     entering = false,
   ): PrefetchBatch[] {
     const queued = this._port.queuedBeats().map(beatOf);
+    const at = this.beatIndexFor(flow, address);
+    const beats = this._port.program.sceneAssets?.[flow]?.beats ?? [];
+    const read = entering ? pastFirstLine(queued) : queued;
+    const here = beats[at];
+    const isRead = here !== undefined && here.address !== address && showsText(here) && queued.some(showsText);
+    const from = inclusive && !isRead ? at : at + 1;
+    const showing = entering && here !== undefined && !queued.some(showsText) && !(from > at && showsText(here));
     const { next, scene, successors } = predictedBeats(
       this._port.program.sceneAssets,
       flow,
-      this.beatIndexFor(flow, address) + (inclusive ? 0 : 1),
+      from,
       this._resolver.config.predict_distance,
-      entering ? pastFirstLine(queued) : queued,
+      read,
+      lineScope(beats, at, this._port.locator, address),
+      showing,
     );
     const priorities = [1, 2, 3] as const;
     return itemsByLine([next, scene, successors], (beats) =>
@@ -178,26 +187,6 @@ export class SceneAssetPredictor {
     return pictures.sort((a, b) => a.distance - b.distance);
   }
 
-  protected executingBeatScope(
-    here: SceneBeat | undefined,
-    address: ProgramAddress | null | undefined,
-  ): readonly (readonly [number, number])[] | undefined {
-    if (!here || address == null) {
-      return undefined;
-    }
-    const line = this._port.locator.locationOf(address);
-    const beatLine = this._port.locator.locationOf(here.address);
-    if (
-      line &&
-      beatLine &&
-      line.uri === beatLine.uri &&
-      line.startLine === beatLine.startLine
-    ) {
-      return here.scope ?? [];
-    }
-    return undefined;
-  }
-
   predictRuns(
     flow: string,
     beats: readonly SceneBeat[],
@@ -207,7 +196,7 @@ export class SceneAssetPredictor {
     fallback: string | undefined,
   ): PictureRun[] {
     const at = beatIndexIn(beats, this._port.locator, address);
-    const scope = this.executingBeatScope(beats[at], address);
+    const scope = lineScope(beats, at, this._port.locator, address);
     const path = beats[at]?.scope ?? [];
     const ahead: PredictedBeat[] = [];
     let counted = 0;
