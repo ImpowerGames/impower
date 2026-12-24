@@ -60,6 +60,14 @@ describe("a bare word in a define value beside a picture with that name (I-4074)
     expect(accept(source, picture!).text).toBe("define filteredimage.warm {\n  image = image.mia_face\n}\n");
   });
 
+  test("completion of a look's image offers another look and not the look being written", () => {
+    const text = "define filteredimage.cool {\n  image = image.mia_face\n}\ndefine filteredimage.warm {\n  image = |\n}\n";
+    const program = compileProject(text.replace("|", ""), [{ name: "mia_face", ext: "svg", type: "image" }]);
+    const { items, labels } = complete(text.replace("|", "@0"), { program, config });
+    expect(labels).not.toContain("warm");
+    expect(accept(text, items.find((item) => item.label === "cool")!).text).toBe(text.replace("|", "filteredimage.cool"));
+  });
+
   test.each(["image = 1 + mi|", "image = f(mi|)", "attributes = { mi| }", 'image = "mi|"'])("completion in `%s` offers no picture", (field) => {
     const source = `define filteredimage.warm {\n  ${field}\n}\n`;
     const program = compileProject(source.replace("|", ""), [{ name: "mia_face", ext: "svg", type: "image" }]);

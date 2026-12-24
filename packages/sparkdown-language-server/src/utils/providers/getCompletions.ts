@@ -1811,6 +1811,7 @@ const addReferenceValueCompletions = (
   addConfigValueCompletions(options, program, config, type, name, path, "none", "", range, context, new Set(), spacing);
   for (const [label, item] of options) {
     if (item.kind !== CompletionItemKind.Constructor || !REFERENCE_NAME.test(label)) continue;
+    if (label === name && item.labelDetails?.description === type && !Object.hasOwn(program?.context?.["image"] ?? {}, label)) continue;
     const isFile = IMAGE_TYPES.includes(item.labelDetails?.description ?? "") && Object.hasOwn(program?.context?.["image"] ?? {}, label);
     completions.set(
       label,
