@@ -382,7 +382,7 @@ describe("a field starts only where the value before it is finished (I-4097)", (
 
   const STRAY_THEN_UNFINISHED = ["1 2\n3 +", "a b\nc(", "1 = 2\nnot", "1 2 3\n4\n5 +", "pick(1 2)\n3 +", "{ 1 2 } +", "({ 1 2 }", "{ 1 2 }\n3 +", "| 1 +"];
 
-  const BROKEN = ["1 2\n3", "{ 1 2 }", "{ spread = 1 + }", "{ spread = }", "{ 1 { 2 } }", "{ a = { 1 2 } }", "{ 1 2\n}", "({ 1 2 })", "|", "| -- note"];
+  const BROKEN = ["1 2\n3", "{ 1 2 }", "{ spread = 1 + }", "{ spread = }", "{ 1 { 2 } }", "{ a = { 1 2 } }", "{ 1 2\n}", "({ 1 2 })", "(1 + )", "|", "| -- note"];
 
   test.each(FORMS)("%s offers no field after a stray token and an unfinished line (I-4160)", (...form) => {
     for (const value of STRAY_THEN_UNFINISHED) {
@@ -395,6 +395,9 @@ describe("a field starts only where the value before it is finished (I-4097)", (
     for (const value of BROKEN) {
       expect(offers(form, `KEY = ${value}\n`), value).toEqual([starts, starts]);
       if (!value.includes("--")) expect(offers(form, `KEY = ${value},\n`), value).toEqual([true, true]);
+    }
+    for (const before of ["KEY: { spread = 1 + }\n", "|\n"]) {
+      expect(offers(form, before), before).toEqual([starts, starts]);
     }
     expect(offers(form, "KEY = { 1 2 } ")).toEqual([false, false]);
   });

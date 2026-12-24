@@ -3,7 +3,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
-import { findChildByName, findFrom } from "../../syntax/cstTraversal";
+import { findChildByName, findFrom, isErrorNode } from "../../syntax/cstTraversal";
 import {
   type ConfigDefineKind,
   blockItemCandidates,
@@ -524,6 +524,13 @@ function readBlockAssignedProperty<N extends SyntaxNodeLike>(
   return propNode.to;
 }
 
+function lineBelowStray(propNode: SyntaxNodeLike, valueFrom: number): { lineBelow?: number } {
+  if (valueFrom < propNode.to || !findFrom(propNode, isErrorNode)) return {};
+  let next = propNode.nextSibling;
+  while (next && next.name !== "Newline" && isTrivia(next)) next = next.nextSibling;
+  return next?.name === "Newline" && next.to <= valueFrom ? { lineBelow: next.to } : {};
+}
+
 function readReportedScalarProperty<N extends SyntaxNodeLike>(
   reader: ConfigBodyReaderState<N>,
   propNode: SyntaxNodeLike,
@@ -552,6 +559,7 @@ function readReportedScalarProperty<N extends SyntaxNodeLike>(
     keySpan,
     ...wordsBeforeKey(propNode),
     line: { from: keySpan.from, to: readTo },
+    ...lineBelowStray(propNode, rangeOf(reading.expr.location, reader.ctx).from),
     value: readConfigExpression(reader, propNode, reading.expr, reported || reading.source.errors.length > 0),
   };
   fields.push(field);
@@ -611,6 +619,7 @@ function readConfigProperty<N extends SyntaxNodeLike>(
     keySpan,
     ...wordsBeforeKey(propNode),
     line: { from: keySpan.from, to: end },
+    ...lineBelowStray(propNode, rangeOf(expr.location, ctx).from),
     value: readConfigExpression(reader, propNode, expr, reading ? reading.source.errors.length > 0 : false),
   });
   return end;
