@@ -140,7 +140,7 @@ describe("a call through a library's name in the block that declares a local of 
     ["calls the local in an `if` and the library after it", ["scene start", "  if true then", `    ${MATH}`, `    ${READ}`, "  end", `  ${READ}`, "end"], [], [OWN, LIBRARY]],
     [
       "calls the local in a `match` arm and the library in what follows",
-      ["scene start", "  & local n = 1", "  match n", "  | 1 =", `    & ${MATH}`, `    ${READ}`, "    & local f = function() return math.abs(-1) end", "    Closure {f()}.", "  end", `  ${READ}`, "end"],
+      ["scene start", "  & local n = 1", "  match n", "  | 1 =>", `    & ${MATH}`, `    ${READ}`, "    & local f = function() return math.abs(-1) end", "    Closure {f()}.", "  end", `  ${READ}`, "end"],
       [],
       [OWN, "Closure 5.", LIBRARY],
     ],
