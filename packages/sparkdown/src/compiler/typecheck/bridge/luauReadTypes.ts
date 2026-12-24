@@ -27,6 +27,7 @@ export interface TreeNodeRef {
 
 export interface LuauStatementSource {
   statement: AstStat;
+  from: number;
   nodes: TreeNodeRef[];
   errorsFrom: number;
 }
