@@ -64,6 +64,7 @@ describe("a bare word in a define value beside a picture with that name (I-4074)
     const text = "define filteredimage.cool {\n  image = image.mia_face\n}\ndefine filteredimage.warm {\n  image = |\n}\n";
     const program = compileProject(text.replace("|", ""), [{ name: "mia_face", ext: "svg", type: "image" }]);
     const { items, labels } = complete(text.replace("|", "@0"), { program, config });
+    expect(labels).toContain("cool");
     expect(labels).not.toContain("warm");
     expect(accept(text, items.find((item) => item.label === "cool")!).text).toBe(text.replace("|", "filteredimage.cool"));
   });

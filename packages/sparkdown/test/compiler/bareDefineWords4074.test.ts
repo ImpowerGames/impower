@@ -246,4 +246,17 @@ define creature.goblin as up {
     retype(4, 11, 13, "3");
     expect(size()).toBe(3);
   });
+
+  test("keeps its context through an edit to a line of the story", () => {
+    const text = "const size = 1\nstore later = size + 1\ndefine creature { }\ndefine creature.goblin {\n  size = size\n  list = { size, later }\n}\noverride creature.goblin {\n  size = later\n}\n";
+    const compiler = compilerFor(text);
+    const first = programOf(compiler).context?.["creature"];
+    const builds = compiler.contextBaseBuilds;
+    compiler.updateDocument({
+      textDocument: { uri, version: 2 },
+      contentChanges: [{ range: { start: { line: 11, character: 2 }, end: { line: 11, character: 7 } }, text: "Goodbye" }],
+    } as never);
+    expect(programOf(compiler).context?.["creature"]).toEqual(first);
+    expect(compiler.contextBaseBuilds).toBe(builds);
+  });
 });
