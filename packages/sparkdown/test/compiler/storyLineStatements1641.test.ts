@@ -15,7 +15,9 @@ const syntaxErrors = (source: string): string[] =>
 
 const shifted = (errors: string[], line: number, column: number): string[] =>
   errors
-    .map((error) => error.replace(/^(\d+):(\d+)-(\d+):(\d+)/, (_, l, c, m, d) => `${+l + line}:${+c + column}-${+m + line}:${+d + column}`))
+    .map((error) => error.replace(/^(\d+):(\d+)-(\d+):(\d+)/, (_, l, c, m, d) => `${+l + line}:${+c + column}-${+m + line}:${m === l ? +d + column : d}`))
+    .map((error) => error.replace(/at column (\d+)/, (_, c) => `at column ${+c + column}`))
+    .map((error) => error.replace(/at line (\d+)/, (_, l) => `at line ${+l + line}`))
     .sort();
 
 const lineNodes = (source: string, from: number): string[] => {
@@ -25,6 +27,16 @@ const lineNodes = (source: string, from: number): string[] => {
     if (node.to > from && node.from < to && node.name !== "Newline") nodes.push(`${node.name.replace(/_c\d+$/, "")} ${source.slice(node.from, node.to).trim()}`);
   }
   return nodes;
+};
+
+const shownText = (source: string): string[] => {
+  const text: string[] = [];
+  parseSource(source).iterate({
+    enter: ({ name, from, to }) => {
+      if (name === "TextChunk") text.push(source.slice(from, to));
+    },
+  });
+  return text;
 };
 
 const REJECTED = [
@@ -37,20 +49,49 @@ const REJECTED = [
   "x = 1; then he left",
   "x = 1; y == 2",
   "x = 1; 5; y = 2",
+  "x = 1 then he left",
+  "x = (a ]",
+  "x = { 1 ); y = 2",
+  "x = 1 } y",
 ];
 
 describe("a story line reports Luau's errors for what follows its first statement", () => {
   test.each(REJECTED)("%s", (line) => {
-    const official = officialErrorList(line);
+    const official = officialErrorList(`${line}\n`);
     expect(official.length).toBeGreaterThan(0);
     expect(syntaxErrors(`${SCENE}${line}\nend\n`)).toEqual(shifted(official, 1, 2));
     expect(syntaxErrors(`${line}\nscene start\nend\n`)).toEqual(shifted(official, 0, 0));
+    expect(shownText(`${SCENE}${line}\n  Shown.\nend\n`)).toEqual(["Shown."]);
   });
 
-  test.each(["local x = 1; hello", "local x = 1;; local y = 2", "local; y = 2", "local x = 1; // note"])("%s", (line) => {
-    const official = officialErrorList(line);
+  test.each([
+    "local x = 1; hello",
+    "local x = 1;; local y = 2",
+    "local; y = 2",
+    "local x = 1; // note",
+    "local x = 1 ? 2",
+    "local x = 1 2; y = 3",
+    "local x = 1 2,",
+    "local x hello there",
+    "local x = 1 # tag",
+    "local x = 1 --[[c]] hello",
+    "local x --[[c]] hello",
+    "local x = 1 then he left",
+    "local x = (a ]",
+    "local x = 1 ) y",
+  ])("%s", (line) => {
+    const official = officialErrorList(`${line}\n`);
     expect(official.length).toBeGreaterThan(0);
     expect(syntaxErrors(`${SCENE}${line}\nend\n`)).toEqual(shifted(official, 1, 2));
+    expect(shownText(`${SCENE}${line}\n  Shown.\nend\n`)).toEqual(["Shown."]);
+  });
+});
+
+describe("a call left open on a story line reports Luau's error at that line", () => {
+  test.each(["x = 1; y(", "x = 1; y(z; w = 2", "x = 1; y(z, w", "local x = 1 y(z"])("%s", (line) => {
+    const official = officialErrorList(`${line}\n`);
+    expect(official.length).toBeGreaterThan(0);
+    expect(syntaxErrors(`${SCENE}${line}\n  Shown.\nend\n`)).toEqual(shifted(official, 1, 2));
   });
 });
 

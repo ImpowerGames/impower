@@ -18,6 +18,8 @@ const UNSEPARATED = new Set([
   "a call after a function value",
   "a statement after a block comment",
   "a declaration, a block comment and an assignment",
+  "a declared name, a block comment and an assignment",
+  "a declared name, a block comment and a call",
 ]);
 
 const inScene = (...lines: string[]) => `${PRELUDE}scene start\n${lines.map((line) => `  ${line}\n`).join("")}end\n`;
@@ -33,6 +35,8 @@ const STATEMENTS: [string, string, string][] = [
   ["a call after a function value", inScene("local f = function() return 3 end _bump(); m = f()", "{n} {m}"), "10 3\n"],
   ["a statement after a block comment", inScene("n = 1 --[[c]] _bump() --[[d]] m = 2", "{n} {m}"), "11 2\n"],
   ["a declaration, a block comment and an assignment", inScene("local a = 1 --[[c]] m = a", "{m}"), "1\n"],
+  ["a declared name, a block comment and an assignment", inScene("local a --[[c]] m = 3", "{a} {m}"), "nil 3\n"],
+  ["a declared name, a block comment and a call", inScene("local a --[[c]] _bump()", "{a} {n}"), "nil 10\n"],
   ["a `;` at the line's end", inScene("n = 1;", "local a = 2; ", "{n} {a}"), "1 2\n"],
   ["a comment after a `;`", inScene("n = 1; -- m = 2; m = 3", "{n} {m}"), "1 0\n"],
   ["a `;` inside a table and a string", inScene('local a = { 1; 2 }; local b = "x;y"; m = a[2]', "{b} {m}"), "x;y 2\n"],
@@ -45,6 +49,7 @@ const STATEMENTS: [string, string, string][] = [
   ["a call after a value in an option", inScene("match n", "| 0 = n = 1 _bump()", "end", "cycle", "| m = 2 _bump()", "end", "{n} {m}"), "21 2\n"],
   ["a preamble and a `then` body", inScene("choose", "  n = 1; _bump()", "then", "  m = 3; n += 1", "end", "{n} {m}"), "12 3\n"],
   ["a target that calls a method", inScene("o:get()[1], m = 4, 2; o:get().x = 3", "{t[1]} {m} {t.x}"), "4 2 3\n"],
+  ["a spaced method call after a `;`", inScene("m = 1; o : get().x = 3", "{m} {t.x}"), "1 3\n"],
   ["a divert after a `;`", `${inScene("n = 1; -> other")}scene other\n  Other {n}.\nend\n`, "Other 1.\n"],
   ["two stores", `store a = 5; store b = 1\n${inScene("{a} {b}")}`, "5 1\n"],
   ["a constant, a type and a store", `const a = 5; type T = number; store b: T = 1;\n${inScene("{a} {b}")}`, "5 1\n"],
@@ -78,6 +83,12 @@ describe("a line of story that looks like code is shown whole (I-1641)", () => {
     const { story, errorMessages } = makeRuntimeStoryFromSource(inScene(line, "{n}"), context);
     expect(errorMessages).toEqual([]);
     expect(runToEnd(story)).toBe(`${line}\n0\n`);
+  });
+
+  test("text after an option's name keeps its `;`", (context) => {
+    const { story, errorMessages } = makeRuntimeStoryFromSource(inScene("match n", "| 0 = ;) A wink.", "| 1 = One.", "end", "{n}"), context);
+    expect(errorMessages).toEqual([]);
+    expect(runToEnd(story)).toBe(";) A wink.\n0\n");
   });
 
   test("text after a block's opener keeps its `;`", (context) => {

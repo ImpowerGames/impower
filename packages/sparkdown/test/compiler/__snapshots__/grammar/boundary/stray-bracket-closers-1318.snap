@@ -128,23 +128,13 @@ sparkdown [0..299]
  │   │       │       └─ LuauSparkdownAssignmentOperation_end 60
  │   │       └─ LuauSparkdownVariableAssignment_end 60
  │   └─ LuauSparkdownVariableDefinition_end 60
- ├─ ImplicitAction [60..62]
- │   ├─ ImplicitAction_begin [60..61]
- │   │   └─ ImplicitAction_begin_c1 [60..61]
+ ├─ LuauSparkdownExplicitStatement [60..62]
+ │   ├─ LuauSparkdownExplicitStatement_begin [60..61]
+ │   │   └─ LuauSparkdownExplicitStatement_begin_c1 [60..61]
  │   │       └─ OptionalWhitespace [60..61]: " "
- │   ├─ ImplicitAction_content [61..62]
- │   │   └─ ActionLineEnd [61..62]
- │   │       ├─ ActionLineEnd_begin 61
- │   │       │   └─ ActionLineEnd_begin_c1 61
- │   │       │       └─ OptionalWhitespace 61
- │   │       ├─ ActionLineEnd_content [61..62]
- │   │       │   └─ TextChunk [61..62]
- │   │       │       ├─ TextChunk_begin 61
- │   │       │       ├─ TextChunk_content [61..62]
- │   │       │       │   └─ Punctuation [61..62]: "]"
- │   │       │       └─ TextChunk_end 62
- │   │       └─ ActionLineEnd_end 62
- │   └─ ImplicitAction_end 62
+ │   ├─ LuauSparkdownExplicitStatement_content [61..62]
+ │   │   └─ LuauUnreadCharacter [61..62]: "]"
+ │   └─ LuauSparkdownExplicitStatement_end 62
  ├─ Newline [62..63]: "\n"
  ├─ ImplicitAction [63..85]
  │   ├─ ImplicitAction_begin [63..65]

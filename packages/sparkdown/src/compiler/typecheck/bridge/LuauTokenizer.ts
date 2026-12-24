@@ -329,7 +329,7 @@ export class LuauTokenizer {
       this.readExplicitStatement(node);
       return true;
     }
-    if (name === "LuauSparkdownExplicitStatement" || isStoryStatementIsland(node)) {
+    if (isStoryStatementIsland(node)) {
       this.readStoryIsland(node);
       return true;
     }
