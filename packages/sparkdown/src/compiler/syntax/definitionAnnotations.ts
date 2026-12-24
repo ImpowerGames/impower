@@ -51,30 +51,48 @@ export const propertyBlock = ((property: LinkedNode): LinkedNode | null => {
 export const blockLevel = ((block: LinkedNode): LinkedNode | null =>
   findChildByName(block, "LuauDefineBlock_content")) as <N extends SyntaxNodeLike>(block: N) => NodeOf<N> | null;
 
-export function definitionAnnotations<N extends SyntaxNodeLike>(
+function unfinishedPropertyType(property: SyntaxNodeLike): SyntaxNodeLike | null {
+  const content = findChildByName(property as LinkedNode, "LuauPropertyDefinition_content");
+  const typed = content && findChildByName(content, "LuauPropertyColonAssignment");
+  return typed ? unfinishedTypeOperator(typed) : null;
+}
+
+function writtenAnnotations<N extends SyntaxNodeLike>(
   define: N,
   read: (from: number, to: number) => string,
-): NodeOf<N>[] {
-  if (!read(define.from, define.to).includes(":")) return [];
-  const found: SyntaxNodeLike[] = [];
+): { valued: NodeOf<N>[]; unvalued: NodeOf<N>[] } {
+  const valued: SyntaxNodeLike[] = [];
+  const unvalued: SyntaxNodeLike[] = [];
   const readLevel = (level: SyntaxNodeLike | null): void => {
     for (let child = level?.firstChild ?? null; child; child = child.nextSibling) {
       if (child.name === DEFINE_OPEN_TYPE) {
         const annotation = getDescendent(ANNOTATION, child as LinkedNode);
-        if (annotation) found.push(annotation);
+        if (annotation) valued.push(annotation);
       } else if (child.name === "LuauDefineBlock") {
         readLevel(blockLevel(child));
       } else if (child.name === "LuauPropertyDefinition") {
         const annotation = propertyAnnotation(child);
-        if (annotation && !unvaluedAnnotation(child)) found.push(annotation);
+        const unfinished = annotation ? null : unfinishedPropertyType(child);
+        if (annotation) (unvaluedAnnotation(child) ? unvalued : valued).push(annotation);
+        else if (unfinished) unvalued.push(unfinished);
         const block = propertyBlock(child);
         if (block) readLevel(blockLevel(block));
       }
     }
   };
-  readLevel(defineMemberContent(define));
-  return found as NodeOf<N>[];
+  if (read(define.from, define.to).includes(":")) readLevel(defineMemberContent(define));
+  return { valued: valued as NodeOf<N>[], unvalued: unvalued as NodeOf<N>[] };
 }
+
+export const definitionAnnotations = <N extends SyntaxNodeLike>(
+  define: N,
+  read: (from: number, to: number) => string,
+): NodeOf<N>[] => writtenAnnotations(define, read).valued;
+
+export const unvaluedTypes = <N extends SyntaxNodeLike>(
+  define: N,
+  read: (from: number, to: number) => string,
+): NodeOf<N>[] => writtenAnnotations(define, read).unvalued;
 
 export const unvaluedAnnotation = ((property: LinkedNode): LinkedNode | null => {
   const annotation = property.name === "LuauPropertyDefinition" ? propertyAnnotation(property) : null;

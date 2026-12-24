@@ -20,6 +20,7 @@ import { FLOW_HEADERS, NEUTRAL, RESERVED, isSparkdownExpression, SPARKDOWN_ONLY 
 import { LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits } from "../typecheck/bridge/readLuauAst";
 import { topLevelNodes } from "../syntax/cstTraversal";
 import { definePropertyNodes, isDefineMemberContent, propertyExpressions } from "../syntax/defineSyntax";
+import { unvaluedTypes } from "../syntax/definitionAnnotations";
 import { isExplicitRuleName, isLuauName, nodeNameSet } from "../syntax/ruleNames";
 import { collectNameFacts, type LuauNameFacts, type NameRange, type NameRoot } from "./luauNames";
 import { Offsets, readToEnd, type TopLevelMemberDefinition } from "./luauLintSupport";
@@ -284,6 +285,16 @@ function definePropertyValues(nodes: SyntaxNode[], text: string, cache: LuauDocu
     .map((parts) => readLuauExpression(parts, text, cache).expr);
 }
 
+function unvaluedPropertyLines(nodes: SyntaxNode[], text: string): NameRange[] {
+  return nodes
+    .filter((node) => node.name === "LuauDefine")
+    .flatMap((define) => unvaluedTypes(define, (from, to) => text.slice(from, to)))
+    .map(({ from, to }) => {
+      const end = text.indexOf("\n", to);
+      return { from: text.lastIndexOf("\n", from) + 1, to: end < 0 ? text.length : end + 1 };
+    });
+}
+
 function narrativeIfStarts(nodes: SyntaxNode[]): Set<number> {
   const starts = new Set<number>();
   for (const node of nodes) {
@@ -447,6 +458,7 @@ export function getDocumentLintFacts(
   names.uncertainNames = uncertainNames(nodes, text, names);
   const documentOffsets = new Offsets(starts, undefined);
   const { errorLines, misreadStatements } = collectErrorLinesAndMisreads(allUnits, outside, starts, text);
+  errorLines.push(...unvaluedPropertyLines(nodes, text));
   const outsideRanges = outside.map(({ expr }) => documentOffsets.range(expr.location));
   const parameterStarts = new Set<number>();
   const flows = flowParameters(tree, text, parameterStarts);

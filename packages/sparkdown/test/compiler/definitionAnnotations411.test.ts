@@ -442,6 +442,27 @@ describe("a property with a type and no value says how to give it one (I-411)", 
   });
 });
 
+describe("a line whose type has no value is a line with an error for the lints (I-411)", () => {
+  const CALL = "`color` is a builtin type, so it cannot be called";
+  const calls = (source: string) => reportsOf(compile(source)).filter(({ text }) => text === CALL).length;
+
+  test.each([
+    ["a type", 'define hero { a = color("red"), b: number }\n'],
+    ["an unfinished type", 'define hero { a = color("red"), b: number | }\n'],
+    ["a nested block", 'define hero {\n  box { a = color("red"), b: number }\n}\n'],
+    ["a word in a `style`", 'define style.mine { a = color("red"); blend: fade }\n'],
+    ["an `override`", 'define hero { a = 1 }\noverride hero { a = color("red"), b: number }\n'],
+    ["a function", 'function make()\n  define hero { a = color("red"), b: number }\nend\n'],
+  ])("%s", (_, source) => {
+    expect(calls(source)).toBe(0);
+  });
+
+  test("with a value, or on another line, the call is reported", () => {
+    expect(calls('define hero { a = color("red"), b: number = 1 }\n')).toBe(1);
+    expect(calls('define hero {\n  a = color("red")\n  b: number\n}\n')).toBe(1);
+  });
+});
+
 describe("a block comment between any two parts of an annotation changes nothing (I-411)", () => {
   test.each([
     ['"calm" | "angry"', '"mad"'],
