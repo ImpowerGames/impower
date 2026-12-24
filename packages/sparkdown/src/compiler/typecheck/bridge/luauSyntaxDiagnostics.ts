@@ -4,7 +4,7 @@ import { cutIslands } from "../../syntax/storyBlocks";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { checkingUnits, documentPosition, type LuauUnit } from "./LuauDocumentChecker";
 import { LuauDocumentCache } from "./luauDocumentCache";
-import { luauOffsetPosition, luauPositionOffset } from "./readLuauAst";
+import { luauOffsetPosition, luauPositionOffset, type LuauSyntaxError } from "./readLuauAst";
 import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "./LuauUnitNodes";
 import { syntaxErrorEnd } from "./syntaxErrorRange";
 import { inDocumentLines } from "./unitDiagnostics";
@@ -73,14 +73,17 @@ export function luauSyntaxDiagnostics(
     const atLineEnd = offset >= text.length || text[offset] === "\n" || text[offset] === "\r";
     return atLineEnd && !!storyStoreOf(tree.resolveInner(offset, -1), read);
   };
+  const writtenAt = (unit: LuauUnit, { missingDo, location }: LuauSyntaxError) =>
+    missingDo
+      ? { start: placeOf(missingDo.from), written: placeOf(missingDo.to) }
+      : { start: documentPosition(unit, location.begin), written: documentPosition(unit, location.end) };
   const reported = new Set<string>();
   const report = (unit: LuauUnit, pureLuau: boolean) => {
     for (const syntaxError of inReportOrder(unit)) {
       if (syntaxError.sparkdown) continue;
       const message = syntaxError.message;
       const { missingDo } = syntaxError;
-      const start = missingDo ? placeOf(missingDo.from) : documentPosition(unit, syntaxError.location.begin);
-      const written = missingDo ? placeOf(missingDo.to) : documentPosition(unit, syntaxError.location.end);
+      const { start, written } = writtenAt(unit, syntaxError);
       const end = syntaxErrorEnd(start, written, message, () => lineStartsOf().length);
       if (missingDo ? !pureLuau && inStoryStore(placeOf(missingDo.loop)) : isSparkdownSyntax(end)) continue;
       const inPureLuau = pureLuau || inFunction(start) || (inCutIsland(start) && !inStoryStore(start));
