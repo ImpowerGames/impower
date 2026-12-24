@@ -310,9 +310,8 @@ describe("narrative body: the declaration ends at its line", () => {
     ["prose", "store hp = 100,\n\nThe hero has {hp} health.\n", 1],
     ["an em-dash action line", "store hp = 100,\n\n-- The hero staggers to his feet.\n\nHe has {hp} health.\n", 2],
     ["dialogue", "store hp = 100,\n\nALICE:\n  The hero has {hp} health.\n", 1],
-  ])("before %s: the error, and the story line is untouched", async (_name, source, lines) => {
-    const source =
-      `${source}scene start\nend\n`;
+  ])("before %s: the error, and the story line is untouched", async (_name, declaration, lines) => {
+    const source = `${declaration}scene start\nend\n`;
     const { errorMessages } = collectDiagnostics(source);
     expect(errorMessages).toEqual([
       missingAtLineEnd,

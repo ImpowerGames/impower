@@ -105,8 +105,8 @@ end
     expect(typeWarnings(program)).toEqual(["4:15-4:22 Unknown type 'Missing'"]);
   });
 
-  test("a string that spans lines is checked as written, blank lines and trailing spaces included", () => {
-    const program = compile(
+  test("a string that spans lines is checked as written, blank lines and trailing spaces included", async () => {
+    const program = await compile(
       [
         'local blank: "a\\n\\nb" = [[a',
         "",

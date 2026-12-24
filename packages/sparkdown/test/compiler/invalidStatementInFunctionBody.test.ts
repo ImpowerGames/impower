@@ -157,7 +157,7 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
 
   it.each(["Hello there.", "Hi, Bob", "Hello"])(
     "gives the names of %j the warnings Luau gives them",
-    (line) => {
+    async (line) => {
       const source = inBody(line);
       expect(await warningsOf(source)).toEqual(luauWarningsOf(source));
     },
