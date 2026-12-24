@@ -470,6 +470,12 @@ describe("a line whose type has no value is a line with an error for the lints (
     expect(calls(source)).toBe(0);
   });
 
+  test("a type that cannot be read before a value leaves an error on its line too", () => {
+    const texts = reportsOf(compile('define hero { a = color("red"), b: number | = 3 }\n')).map(({ text }) => text);
+    expect(texts).toContain("Expected type, got '='");
+    expect(texts).not.toContain(CALL);
+  });
+
   test("with a value, or on another line, the call is reported", () => {
     expect(calls('define hero { a = color("red"), b: number = 1 }\n')).toBe(1);
     expect(calls('define hero {\n  a = color("red")\n  b: number\n}\n')).toBe(1);
@@ -705,6 +711,42 @@ describe("a bracket that a type leaves open (I-411)", () => {
     expect(problems(source)).toEqual([error, mismatch("2:15-2:20", "number", "string"), mismatch("5:17-5:20", "string", "number")]);
   });
 
+  test.each(["const", "local", "store", "declare", "declare const", "read"])("after `%s` it ends there too", (word) => {
+    const start = word.length + 1;
+    for (const [type, close, open, column] of [
+      ["{ x: number", "}", "{", 10],
+      ["(number | string", ")", "(", 10],
+      ["Box<number", ">", "<", 13],
+      ["number | { [string", "]", "[", 21],
+    ] as const) {
+      const equals = "  ".length + start + `items: ${type} `.length;
+      const source = `${define(`${word} items: ${type} = 1`, 'ok: number = "bad"')}${AFTER}type Box<T> = { of: T }\n`;
+      expect(problems(source), type).toEqual([
+        unclosed(`1:${equals}-1:${equals + 1}`, close, open, `column ${start + column}`),
+        mismatch("2:15-2:20", "number", "string"),
+        mismatch("5:17-5:20", "string", "number"),
+      ]);
+    }
+  });
+
+  test("a `store` property at the start of its line", () => {
+    const source = `define hero {\nstore items: { x: number = { x = 1 }\nok: number = "bad"\n}\n${AFTER}`;
+    expect(problems(source)).toEqual([
+      unclosed("1:25-1:26", "}", "{", "column 14"),
+      mismatch("2:13-2:18", "number", "string"),
+      mismatch("5:17-5:20", "string", "number"),
+    ]);
+  });
+
+  test("a `>` in the value's quoted text closes nothing", () => {
+    const source = `${define('label: Box<string = "<b>bold</b>"', 'ok: number = "bad"')}${AFTER}type Box<T> = { of: T }\n`;
+    expect(problems(source)).toEqual([
+      unclosed("1:20-1:21", ">", "<", "column 13"),
+      mismatch("2:15-2:20", "number", "string"),
+      mismatch("5:17-5:20", "string", "number"),
+    ]);
+  });
+
   test.each([
     ["no value", ["items: { x: number", "ok = 3"]],
     ["no value above an annotation", ["items: { x: number", "ok: number = 3"]],
@@ -741,6 +783,9 @@ describe("a bracket that a type leaves open (I-411)", () => {
   test.each([
     ["a definition", 'define hero { items: { x: number = { x = 1 } }\n', "0:33-0:34", "column 22"],
     ["a block", 'define hero {\n  stats { items: { x: number = { x = 1 } }\n  ok: number = "x"\n}\n', "1:29-1:30", "column 18"],
+    ["a definition's block", "define hero { stats { items: { x: number = { x = 1 } } }\n", "0:41-0:42", "column 30"],
+    ["a definition's block after a field", "define hero { hp = 1, stats { items: { x: number = { x = 1 } } }\n", "0:49-0:50", "column 38"],
+    ["a block in a definition's block", "define hero { a { b { items: { x: number = { x = 1 } } } }\n", "0:41-0:42", "column 30"],
   ])("a type left open in %s on one line leaves the last `}` to it", (_, source, at, where) => {
     const last = source.includes("ok:") ? [mismatch("2:15-2:18", "number", "string")] : [];
     expect(problems(source + AFTER)).toEqual([unclosed(at, "}", "{", where), ...last, expect.stringContaining("Expected this to be 'string', but got 'number'")]);
