@@ -350,9 +350,48 @@ describe("what the game hears of its story outside the VM's runs", () => {
     }
   });
 
-  test("refuses to start a story whose declarations raise an error", () => {
+  test("plays a story whose declarations raise an error only when the game starts, and reports the error once", () => {
     const program = atSecond(1, () => compiled(EXPIRING));
-    expect(() => atSecond(3, () => created(program))).toThrow("expired initializer");
+    const game = atSecond(3, () => created(program));
+    expect(game.vm.global("check")).toEqual({ ok: true, value: null });
+    const errors = errorsOf(game);
+    game.start();
+    clickUntil(game, () => shownText(game) === "Hello.");
+    expect(errors).toEqual(["expired initializer"]);
+  });
+
+  test("leaves an error the compile already reported at the value to the compile", () => {
+    const game = created(compiled(EXPIRING.replace(/assert.*/, "1 - nil")));
+    const errors = errorsOf(game);
+    game.jumpToFlow("start");
+    game.start();
+    clickUntil(game, () => shownText(game) === "Hello.");
+    expect(errors).toEqual([]);
+  });
+
+  test("still holds an error raised when the game was made after an update that runs no declaration", () => {
+    const program = atSecond(1, () => compiled(EXPIRING));
+    const game = atSecond(3, () => created(program));
+    const errors = errorsOf(game);
+    const runs = game.declarationsRun;
+    game.updateProgram(program);
+    expect(game.declarationsRun).toBe(runs);
+    expect(errors).toEqual([]);
+    const connection = vi.spyOn((game as any)._reporter, "error").mockImplementation(() => {});
+    (game as any)._runner.declarations.reportHeld();
+    (game as any)._runner.declarations.reportHeld();
+    connection.mockRestore();
+    expect(errors).toEqual(["expired initializer"]);
+  });
+
+  test("goes on with a running story when an edit's declarations raise an error", () => {
+    const program = atSecond(1, () => compiled(EXPIRING));
+    const game = atSecond(1, () => created(program));
+    game.start();
+    const errors = errorsOf(game);
+    atSecond(4, () => game.updateProgram(atSecond(1, () => compiled(EXPIRING.replace("< 2", "< 3")))));
+    expect(errors).toEqual(["expired initializer"]);
+    expect(game.ending).toBeNull();
   });
 
   test("reports an error the declarations raise when a jump resets the story", () => {

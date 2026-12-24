@@ -8,6 +8,7 @@ import { asScript, guideChapters, guideExamples } from "./guideExamples";
 const MAIN = "inmemory:///main.sd";
 const TYPE = "scene start\n  A coin.\nend\n\ndefine gadget {\n  ring = 0\n  hover {\n    size = 0\n  }\n}\n\n";
 const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
+const RAISED_WHEN_RUN = "This starting value raised an error when it ran: ";
 const DOTTED = "Nothing is set here, because a property's name cannot hold a `.`. Write `a { b = … }`.";
 
 const configured = (text: string) => {
@@ -374,7 +375,7 @@ describe("a value in a nested block stays a value", () => {
     const { above, text } = below(header, lines, under);
     const line = above.split("\n").length - 1;
     return reported(configured(text))
-      .filter(({ from }) => from[0]! >= line)
+      .filter(({ from, text }) => from[0]! >= line && !text.startsWith(RAISED_WHEN_RUN))
       .map(({ from, to, ...rest }) => ({ ...rest, from: [from[0]! - line, from[1]], to: [to[0]! - line, to[1]] }));
   };
 

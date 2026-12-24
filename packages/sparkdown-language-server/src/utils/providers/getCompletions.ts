@@ -1,3 +1,4 @@
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
 import { isBuiltInTagName } from "@impower/sparkdown/src/display/storyTags";
 import { getStoryTagCompletions, storyTagBeingTyped } from "./storyTagHelp";
@@ -241,6 +242,8 @@ const LUAU_KEYWORD_DESCRIPTIONS: Record<string, string> = {
 
 const STYLING_DEFINE_TYPES: string[] = ["style"];
 
+const REFERENCE_NAME = /^[\p{L}_][\p{L}\p{N}_@]*$/u;
+const BARE_VALUE_WORD = /^(?:[\p{L}_][\p{L}\p{N}_]*)?$/u;
 const IMAGE_TYPES = ["filteredimage", "layeredimage", "image"];
 const IMAGE_COMMAND_NAME_TYPES = [...IMAGE_TYPES, "video"];
 const MOVIE_CLAUSE_KEYWORDS = ["loop", "once", "mute"];
@@ -373,13 +376,14 @@ const defineEntryPlace = (
   const kind = field && field.kind !== "pending" ? field.value.kind : undefined;
   const written = kind === "scalar" ? read(valueFrom, valueTo).replace(/^\s*=/, "").trim() : "";
   const after = read(written || kind === "table" ? valueTo : valueFrom, entryFrom);
-  const last = readLuauTrivia(after, 0, after.length).tokens.at(-1);
+  const { tokens, comments } = readLuauTrivia(after, 0, after.length);
+  const last = tokens.at(-1);
   if (!last && written && luauExpressionStopsShort(written)) return "unfinished value";
   if ((!last && !field) || ENDS_WITH_SEPARATOR.test(last?.text ?? written)) return "field start";
-  return container.form !== "table" && after.slice(last?.to ?? 0).includes("\n") ? "field start" : "finished value";
+  const inComment = (at: number) => comments.some(({ from, to }) => from <= at && at < to);
+  const onNewLine = [...after.matchAll(/\n/g)].some(({ index }) => index >= (last?.to ?? 0) && (field?.kind === "item" || !inComment(index)));
+  return container.form !== "table" && onNewLine ? "field start" : "finished value";
 };
-
-const PLAIN_VALUE_NAME = /^(?:[\p{L}_][\p{L}\p{N}_]*)?$/u;
 
 const DEFINE_VALUE_REFERENCE = /^([A-Za-z_]\w*)\.[^.]*$/;
 
@@ -1828,6 +1832,52 @@ const addConfigValueCompletions = (
     });
   }
 };
+
+const pictureKindOf = (context: SparkProgram["context"], name: string, offered: string, written: string | undefined): string | undefined => {
+  const isDefined = (kind: string) => Object.hasOwn(context?.[kind] ?? {}, name);
+  const look = isDefined("filteredimage") ? context?.["filteredimage"]?.[name] : undefined;
+  const isWrapper =
+    look?.image?.$name === name && look.image.$type === (isDefined("layeredimage") ? "layeredimage" : "image") && !look.attributes?.length;
+  const accepted = offered === "filteredimage" ? IMAGE_TYPES : ["layeredimage", "image"];
+  return accepted.find((kind) => kind !== written && isDefined(kind) && !(kind === "filteredimage" && isWrapper));
+};
+
+const addPlainValueCompletions = (
+  completions: Map<string, CompletionItem>,
+  program: SparkProgram | undefined,
+  config: SparkdownCompilerConfig | undefined,
+  type: string,
+  name: string,
+  path: string,
+  range: Range,
+  context: CompletionContext | undefined,
+  spacing: string,
+) => {
+  const options = new Map<string, CompletionItem>();
+  addConfigValueCompletions(options, program, config, type, name, path, "none", '"', range, context, new Set(), spacing);
+  for (const [label, item] of options) {
+    if (item.kind !== CompletionItemKind.Constructor) {
+      completions.set(label, item);
+      continue;
+    }
+    if (!REFERENCE_NAME.test(label)) continue;
+    const offered = item.labelDetails?.description ?? "";
+    const written = label === name ? type : undefined;
+    if (!IMAGE_TYPES.includes(offered)) {
+      if (offered !== written) completions.set(label, item);
+      continue;
+    }
+    const kind = pictureKindOf(program?.context, label, offered, written);
+    if (!kind) continue;
+    completions.set(label, {
+      ...item,
+      labelDetails: { description: kind },
+      data: { type: kind, name: label },
+      textEdit: { range, newText: `${spacing}${kind}.${label}` },
+    });
+  }
+};
+
 const addStructPropertyValueCompletions = (
   completions: Map<string, CompletionItem>,
   program: SparkProgram | undefined,
@@ -2486,7 +2536,7 @@ const completionsAt = (
       const start = documentCursorOffset - current.length;
       const { before, after } = readAssetCommandAttributes(leftStack, read, documentCursorOffset, start);
       const attributeNode = leftStack.find((node) => node.name === "AssetCommandFilterName");
-      const image = program.context["filteredimage"]?.[name] ?? program.context["layeredimage"]?.[name] ?? program.context["image"]?.[name];
+      const image = getContextEntry(program.context, "filteredimage", name) ?? getContextEntry(program.context, "layeredimage", name) ?? getContextEntry(program.context, "image", name);
       const vocabulary = resolveImageAttributes(program.context, image, { visibility: false }).vocabulary;
       if (vocabulary) {
         const pick = directiveOwnLookPick(tree, read, start);
@@ -2520,9 +2570,9 @@ const completionsAt = (
     const request = pictureAttributeRequest(pictureTyping);
     if (request) {
       const image =
-        program.context["filteredimage"]?.[request.name] ??
-        program.context["layeredimage"]?.[request.name] ??
-        program.context["image"]?.[request.name];
+        getContextEntry(program.context, "filteredimage", request.name) ??
+        getContextEntry(program.context, "layeredimage", request.name) ??
+        getContextEntry(program.context, "image", request.name);
       const vocabulary = resolveImageAttributes(program.context, image, { visibility: false }).vocabulary;
       if (vocabulary) {
         for (const choice of attributeCompletionChoices(vocabulary, request.current, request.written)) {
@@ -2575,7 +2625,7 @@ const completionsAt = (
     }
     const open = getDescendent(["PunctuationStringDoubleQuoteOpen", "PunctuationStringSingleQuoteOpen"], quotedAttribute);
     const close = getDescendent(["PunctuationStringDoubleQuoteClose", "PunctuationStringSingleQuoteClose"], quotedAttribute);
-    const image = program.context["filteredimage"]?.[attributeDefine.name];
+    const image = getContextEntry(program.context, "filteredimage", attributeDefine.name);
     const vocabulary = resolveImageAttributes(program.context, image, { visibility: false }).vocabulary;
     if (literalList && vocabulary && open && close && documentCursorOffset >= open.to && documentCursorOffset <= close.from &&
         inWholeQuotedText(tree, documentCursorOffset, quotedAttribute.from, quotedAttribute.to, read)) {
@@ -3289,6 +3339,11 @@ const completionsAt = (
     const scopePath = getParentSectionPath(leftStack, read).join(".");
     addMutableAccessPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
     addImmutableAccessPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
+    if (leftStack.some((node) => node.name === "LuauDefine") && !isInDefineMethod(leftStack)) {
+      for (const [name, item] of completions) {
+        if (item.labelDetails?.description === "define" && !Object.hasOwn(program?.context ?? {}, name)) completions.delete(name);
+      }
+    }
     addDivertPathCompletions(completions, scopes, valueText, valueCursorOffset, scopePath);
   };
 
@@ -3644,9 +3699,21 @@ const completionsAt = (
     const plainValue = bodyCursor ? null : entryCursor?.value;
     if (entryCursor && plainValue?.key && !plainValuePart) {
       const typed = read(plainValue.typedFrom, documentCursorOffset);
-      if (plainValue.quote || PLAIN_VALUE_NAME.test(typed)) {
-        addFieldValues(entryCursor, plainValue);
-        if (!plainValue.quote) {
+      if (plainValue.quote || BARE_VALUE_WORD.test(typed)) {
+        if (plainValue.quote) {
+          addFieldValues(entryCursor, plainValue);
+        } else {
+          addPlainValueCompletions(
+            completions,
+            program,
+            config,
+            braceDefine.type,
+            braceDefine.name,
+            "." + [...entryCursor.path, plainValue.key].join("."),
+            document.range(plainValue.typedFrom, plainValue.restTo),
+            context,
+            valueSpacing(plainValue, plainValue.typedFrom, read),
+          );
           addNames(typed, typed.length);
           addLibraryGlobals(typed, typed.length);
         }

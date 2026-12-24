@@ -29,7 +29,7 @@ const SEQUENTIAL_FORMS = (keyword: string) =>
 
 const CONDITIONAL_FORMS = (keyword: string, value: string, arms: [string, string][]) =>
   [
-    `One line: \`${keyword}(${value}) ${arms.map(([key, text]) => `| ${key} = ${text}`).join(" ")} end\``,
+    `One line: \`${keyword}(${value}) ${arms.map(([key, text]) => `| ${key} => ${text}`).join(" ")} end\``,
     "",
     `On one line, a plain name or dotted name written without spaces (\`${value}\`, \`player.${value}\`), or a number written like \`2\`, \`-1\`, \`.5\`, \`1.5e2\` or \`0x1F\`, may go without brackets: \`${keyword} ${value} | ...\`. Any other spelling, such as a string, a call, a sum or a name with spaces around its dot, goes in brackets: \`${keyword}("${value}") | ...\`, \`${keyword}(${value} + 1) | ...\`.`,
     "",
@@ -37,7 +37,7 @@ const CONDITIONAL_FORMS = (keyword: string, value: string, arms: [string, string
     "",
     "```sparkdown",
     `${keyword} ${value}`,
-    ...arms.map(([key, text]) => `| ${key} = ${text}`),
+    ...arms.map(([key, text]) => `| ${key} => ${text}`),
     "end",
     "```",
   ].join("\n");
@@ -52,9 +52,9 @@ const ALTERNATOR_KEYWORD_SUMMARIES: Record<AlternatorKeyword, string> = {
   shuffle:
     "`shuffle` shows its options in a random order. On its own it shuffles a `cycle`; written before `queue`, `cycle` or `chain` (`shuffle queue | ... end`) it shuffles that kind of set.",
   match:
-    "`match` shows the option named by the value after it, or its `other` option when no name matches. A name is a word, a number, `true`, `false` or text in quotes: `match(score) | 10 = Perfect. | other = Close. end`.",
+    "`match` shows the option named by the value after it, or its `other` option when no name matches. A name is a word, a number, `true`, `false` or text in quotes: `match(score) | 10 => Perfect. | other => Close. end`.",
   plural:
-    "`plural` shows the option named by the plural form of the number after it: `one` or `other`, and `zero`, `two`, `few` or `many` where the language has them. With two unnamed options, the first is `one` and the second `other`. An option named by a number is chosen first when the number is equal: `plural(coins) | 0 = No coins. | one = A coin. | other = Some coins. end`.",
+    "`plural` shows the option named by the plural form of the number after it: `one` or `other`, and `zero`, `two`, `few` or `many` where the language has them. With two unnamed options, the first is `one` and the second `other`. An option named by a number is chosen first when the number is equal: `plural(coins) | 0 => No coins. | one => A coin. | other => Some coins. end`.",
 };
 
 const ALTERNATOR_KEYWORD_FORMS: Record<AlternatorKeyword, string> = {
@@ -76,7 +76,7 @@ const SEQUENTIAL_OPTION_START_RULE = (keyword: string) =>
   `At the start of an option, \`${keyword}\` followed by \`|\` opens a one-line set nested in that option, which ends at its own \`end\`: \`cycle | ${keyword} | A. | B. end | C. end\`. Write \`\\${keyword}\` to show the word itself.`;
 
 const CONDITIONAL_OPTION_START_RULE = (keyword: string, value: string, key: string) =>
-  `At the start of an option, \`${keyword}\` with its value and then \`|\` opens a one-line set nested in that option, which ends at its own \`end\`: \`cycle | ${keyword} ${value} | ${key} = A. | other = B. end | C. end\`. Write \`\\${keyword}\` to show the word itself.`;
+  `At the start of an option, \`${keyword}\` with its value and then \`|\` opens a one-line set nested in that option, which ends at its own \`end\`: \`cycle | ${keyword} ${value} | ${key} => A. | other => B. end | C. end\`. Write \`\\${keyword}\` to show the word itself.`;
 const OPTION_START_RULES: Record<AlternatorKeyword, string> = {
   queue: SEQUENTIAL_OPTION_START_RULE("queue"),
   cycle: SEQUENTIAL_OPTION_START_RULE("cycle"),

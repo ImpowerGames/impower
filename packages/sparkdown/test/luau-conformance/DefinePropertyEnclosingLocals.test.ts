@@ -13,11 +13,11 @@ const quiet = <T>(run: () => T): T => {
   }
 };
 
-const run = (lines: string[], context: RecordingContext) =>
+const run = (lines: string[], context: RecordingContext, reported: [number, string][] = []) =>
   quiet(() => {
     const source = [...lines, ""].join("\n");
     const { program } = compileScript(source);
-    expect(errorsOf(program)).toEqual([]);
+    expect(errorsOf(program)).toEqual(reported);
     const { beats, errors } = storyBeats(recordedScript(source, context));
     return { texts: beats.map((b) => b.text.trim()), errors };
   });
@@ -191,13 +191,15 @@ describe("a property of a define written in a function", () => {
     ["a computed key over an earlier property", ["n = 1", "[key] = a"], "thing.n", "7"],
     ["the last of two computed keys", ["[key] = a", "[key] = 1"], "thing.n", "1"],
   ];
+  const REPEATED_KEYS = new Set(["a later value that reads no local", "a later value that reads a local", "a later bracketed key"]);
+  const DUPLICATE: [number, string][] = [[6, "Duplicate identifier `n`. A property named `n` already exists on line 6"]];
   for (const [name, members, read, expected] of REPEATS) {
     test(`gives a repeated name to ${name}`, (context) => {
       const source = [
         'store shared = "n"',
         ...outer(["local a = v", 'local key = "n"', "define thing {", ...members.map((line) => `  ${line}`), "}", `return ${read}`]),
       ];
-      expect(run(source, context)).toEqual(got(`Got ${expected}.`));
+      expect(run(source, context, REPEATED_KEYS.has(name) ? DUPLICATE : [])).toEqual(got(`Got ${expected}.`));
     });
   }
 

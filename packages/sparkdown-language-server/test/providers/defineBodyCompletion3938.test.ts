@@ -289,6 +289,8 @@ describe("a field starts only where the value before it is finished (I-4097)", (
     "if true then { spread = 1 }",
     "if true then (function() return 1 end)",
     "function() return 1",
+    "function() while a do",
+    "function() for i = 1, 3",
   ];
 
   const FINISHED = [
@@ -310,9 +312,10 @@ describe("a field starts only where the value before it is finished (I-4097)", (
     "if a then 1 elseif b then 2 else 3",
     "if true then { spread = 1 } else 2",
     "function() if a then return 1 end end",
+    "function() for i = 1, 3 do end end",
   ];
 
-  const MISTAKEN = ["1 + * 2", "pick(1 2)", "(1 2)", "pick(1,, 2)", "if a the 1 else 2", "a b", "a :: 5"];
+  const MISTAKEN = ["1 + * 2", "pick(1 2)", "(1 2)", "pick(1,, 2)", "if a the 1 else 2", "a b", "a :: 5", "= 1", "1 = 2", "1 + + 2", "function() while a f() end end"];
 
   test.each(FORMS)("%s offers no field where a value is unfinished", (...form) => {
     for (const value of UNFINISHED) {
@@ -345,6 +348,30 @@ describe("a field starts only where the value before it is finished (I-4097)", (
     }
     expect(offers(form, "KEY = 1\n", "\nnext = 2")).toEqual([starts, starts]);
     expect(offers(form, "KEY = 1 ")).toEqual([false, false]);
+  });
+
+  const SPAN = "--[[ a\nb ]] ";
+
+  test.each(FORMS)("%s offers its fields after a comment that follows no value, and none where a separator is still missing", (...form) => {
+    for (const before of ["--[[ a ]] ", SPAN, `KEY = 1, ${SPAN}`, `KEY = 1; ${SPAN}`]) {
+      expect(offers(form, before), before).toEqual([true, true]);
+    }
+    for (const before of ["KEY = 1 --[[ a ]] ", `KEY = 1 ${SPAN}`, `KEY = 1 + ${SPAN}`, `KEY = ${SPAN}`]) {
+      expect(offers(form, before), before).toEqual([false, false]);
+    }
+  });
+
+  test("a comment that spans lines ends a list entry, and a field still needs a separator after it, as the compiler reads both (I-4099)", () => {
+    const missingSeparators = (entries: string) => {
+      const { diagnostics } = compileProject(`define spell {\n  aim { spread = 1, reach = 1 }\n}\ndefine spell.mine {\n  aim {\n${entries}\n  }\n}\n`);
+      const messages = Object.values(diagnostics ?? {}).flat().map(({ message }) => (typeof message === "string" ? message : message.value));
+      return messages.filter((message) => message.startsWith("Put `,`")).length;
+    };
+    const aim = FORMS.find(([name]) => name === "a block in a define")!;
+    expect(missingSeparators(`1 ${SPAN}spread = 2`)).toBe(0);
+    expect(offers(aim, `1 ${SPAN}`)).toEqual([true, true]);
+    expect(missingSeparators(`reach = 1 ${SPAN}spread = 2`)).toBe(1);
+    expect(offers(aim, `reach = 1 ${SPAN}`)).toEqual([false, false]);
   });
 
   test("a table in parentheses offers the fields a table does, as the compiler reads both alike", () => {

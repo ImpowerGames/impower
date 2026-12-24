@@ -188,7 +188,7 @@ ${scene("[[nobody_party]]")}`;
 
   it("lets an explicit layeredimage of that name override the composed picture", () => {
     const text = `define layeredimage.ava {
-  assets = { office }
+  assets = { image.office }
 }
 
 ${scene("[[ava]]")}`;
@@ -207,9 +207,9 @@ ${scene("[[ava]]")}`;
     expect(drawn(program, "ava")).toEqual(["ava.png", "office.png"]);
   });
 
-  it("keeps a layeredimage define's bare member naming its own file as that file, with or without layer files", () => {
+  it("keeps a layeredimage define's `image.ava` member naming its own file as that file, with or without layer files", () => {
     const text = `define layeredimage.ava {
-  assets = { ava, office }
+  assets = { image.ava, image.office }
 }
 
 define filteredimage.poster {

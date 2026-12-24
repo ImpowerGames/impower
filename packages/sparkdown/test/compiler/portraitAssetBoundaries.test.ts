@@ -53,7 +53,7 @@ describe("portrait asset review regressions", () => {
 
   it("an authored layered image remains an intentional override", () => {
     const program = compile([asset("plain.png"), asset("mia/90 body.png")],
-      "define layeredimage.mia {\n  assets = { plain }\n}\n");
+      "define layeredimage.mia {\n  assets = { image.plain }\n}\n");
     expect(collisions(program)).toEqual([]);
     expect(resolveImageLayers(program.context, program.context?.["layeredimage"]?.["mia"])[0]?.src)
       .toContain("plain.png");

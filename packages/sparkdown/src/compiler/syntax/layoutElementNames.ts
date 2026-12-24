@@ -1,3 +1,4 @@
+import { ownEntry } from "../../program/startingValueLiterals";
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ElementNode } from "../types/sparkleTypes";
 import { TEMPLATE_TAG } from "./layoutTree";
@@ -170,7 +171,7 @@ export const imageHoldersIn = (
 ): ImageHolderEntry[] => {
   const holders: ImageHolderEntry[] = [];
   const componentOf = (tag: unknown, seen: ReadonlySet<string>): Record<string, unknown> | undefined => {
-    const component = typeof tag === "string" && !seen.has(tag) ? components[tag] : undefined;
+    const component = typeof tag === "string" && !seen.has(tag) ? ownEntry(components, tag) : undefined;
     return component && typeof component === "object" ? (component as Record<string, unknown>) : undefined;
   };
   const placesImage = (children: unknown, seen: Set<string>): boolean =>
