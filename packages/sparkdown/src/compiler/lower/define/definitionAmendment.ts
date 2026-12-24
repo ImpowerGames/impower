@@ -73,7 +73,7 @@ function amendmentDeclaration(
 ): VariableAssignment {
   const { mode, type, name, struct } = record;
   const changesKind = name === KIND_DEFAULTS;
-  const amended = new ObjectExpression(
+  const amended = ObjectExpression.ofProperties(
     (table?.entries ?? []).map(({ key, value }) => new ObjectExpressionEntry(key, value)),
   );
   amended.addCheckedReferences(table?.checkedReferences ?? []);

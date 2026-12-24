@@ -6,7 +6,10 @@ import type {
   ProgramAddress,
   ProgramLocator,
 } from "@impower/sparkdown/src/compiler/types";
-import { showsText } from "./loadingBeats";
+import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import type { Instructions } from "../../../core/types/Instructions";
+import { picturesInOrder } from "../../../core/utils/picturesInOrder";
+import { showsText, type LineBeat } from "./loadingBeats";
 
 export function beatIndexIn(
   beats: readonly SceneBeat[],
@@ -39,6 +42,41 @@ export function beatIndexIn(
     }
   }
   return index;
+}
+
+const namesIn = (assets: readonly string[] | undefined): string[] =>
+  (assets ?? []).flatMap((name) => name.split("+")).filter((name) => name && name !== "none");
+
+export function beatOf(instructions: Instructions): LineBeat {
+  const pictures = picturesInOrder(instructions);
+  const image = [
+    ...pictures.flatMap(([, { control, assets }]) => (control === "hide" ? [] : namesIn(assets))),
+    ...(instructions.cutscene ?? []).map(({ name }) => name),
+  ];
+  const audio = Object.values(instructions.audio ?? {})
+    .flat()
+    .flatMap(({ control, assets }) => (control === "play" || control === "start" || control === "queue" ? namesIn(assets) : []));
+  const layouts = Object.values(instructions.layout ?? {})
+    .flat()
+    .flatMap(({ control, name, to }) => (control === LayoutVerb.open ? (to ?? [name]) : []));
+  return {
+    ...(Object.keys(instructions.text ?? {}).length > 0 ? { text: true } : {}),
+    ...(image.length > 0 ? { image } : {}),
+    ...(audio.length > 0 ? { audio } : {}),
+    ...(layouts.length > 0 ? { layouts } : {}),
+    writes: pictures.map(([target, { control, assets, at, to, using, morph, with: effects }]) => ({
+      target,
+      ...(control === "hide" ? { hide: true } : { image: namesIn(assets), at, to, morph }),
+      ...(control === "animate" ? { animate: true } : {}),
+      using,
+      with: effects?.map(({ name }) => name),
+    })),
+  };
+}
+
+export function pastFirstLine(beats: readonly LineBeat[]): LineBeat[] {
+  const first = beats.findIndex(showsText);
+  return first < 0 ? [] : beats.slice(first + 1);
 }
 
 const MAX_PREDICTED_FLOWS = 16;
@@ -80,13 +118,13 @@ function successorBeats(
   return successors;
 }
 
-export interface PredictedBeats {
-  next: SceneBeat[];
-  scene: SceneBeat[];
-  successors: SceneBeat[];
+export interface PredictedBeats<Beat extends LineBeat = SceneBeat> {
+  next: Beat[];
+  scene: Beat[];
+  successors: Beat[];
 }
 
-function nextPictureLine(beats: SceneBeat[]): number {
+function nextPictureLine(beats: LineBeat[]): number {
   const first = beats.findIndex((beat) => beat.image?.length || beat.layouts);
   if (first < 0) {
     return 0;
@@ -95,20 +133,23 @@ function nextPictureLine(beats: SceneBeat[]): number {
   return text < 0 ? beats.length : text + 1;
 }
 
-export function predictedBeats(
+export function predictedBeats<Read extends LineBeat = SceneBeat>(
   sceneAssets: Record<string, SceneAssets> | undefined,
   flow: string,
   start: number,
   distance: number,
-): PredictedBeats {
+  read: readonly Read[] = [],
+): PredictedBeats<Read | SceneBeat> {
   const entry = sceneAssets?.[flow];
   if (!sceneAssets || !entry) {
     return { next: [], scene: [], successors: [] };
   }
   let remaining = distance === 0 ? Number.POSITIVE_INFINITY : distance;
-  const scene: SceneBeat[] = [];
-  for (let i = Math.max(0, start); i < entry.beats.length && remaining > 0; i++) {
-    const beat = entry.beats[i]!;
+  const scene: (Read | SceneBeat)[] = [];
+  for (const beat of [...read, ...entry.beats.slice(Math.max(0, start))]) {
+    if (remaining <= 0) {
+      break;
+    }
     scene.push(beat);
     if (showsText(beat)) {
       remaining--;

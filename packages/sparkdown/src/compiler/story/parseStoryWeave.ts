@@ -2,6 +2,7 @@ import type { IFileHandler } from "../../inkjs/compiler/IFileHandler";
 import { Choice } from "../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import { ExternalDeclaration } from "../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ExternalDeclaration";
 import { Divert } from "../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
+import { Expression } from "../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { FlowBase } from "../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowBase";
 import { FunctionCall } from "../../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import { Gather } from "../../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
@@ -143,6 +144,9 @@ function restampContent(
   for (const c of content) {
     if (c.debugMetadata) {
       restampMetadata(c.debugMetadata, lineNumberOffset, params);
+    }
+    if (c instanceof Expression && c.valueRange) {
+      restampMetadata(c.valueRange, lineNumberOffset, params);
     }
     for (const id of ownIdentifiers(c)) {
       restampMetadata(id.debugMetadata!, lineNumberOffset, params);
