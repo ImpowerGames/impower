@@ -11453,7 +11453,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const holds = this.holds(this.templateOf(node, entry ?? { speaker: owner }, key), target);
           return holds ? [{ key, owner, shown: $.image.shownIn(entry?.image?.[target] ?? []) }] : [];
         });
-        const plain = places.length === 0 || $.writeCandidates(target).length > 0;
+        const plain = places.length === 0 || $.elementTree.writeCandidates(target).length > 0;
         return plain ? [...places, { key: "", owner: "", shown: $.image.shown(target) }] : places;
       }
 
