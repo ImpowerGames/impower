@@ -129,6 +129,12 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
     expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
   });
 
+  test("a for header with two names and no comma between them binds neither", () => {
+    const { bindingOf } = bindingsOf("function show(t)\n  for each settings in t do\n    x = settings.score + each\n  end\nend\n");
+    expect(bindingOf("settings", 2)).toBeNull();
+    expect(bindingOf("each", 2)).toBeNull();
+  });
+
   test("a for's variable named like a library binds its name in the loop body only", () => {
     const { bindingOf, offset } = bindingsOf(
       "function show(t)\n  for i, table in t do\n    x = table.score\n  end\n  x = table.score\nend\n",

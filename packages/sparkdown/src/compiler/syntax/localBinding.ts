@@ -87,9 +87,16 @@ function functionName(definition: SyntaxNode): SyntaxNode | null {
 
 function headerVariables(condition: SyntaxNode): { variables: SyntaxNode[]; closed: boolean } {
   const variables: SyntaxNode[] = [];
+  let expectsVariable = true;
   for (const child of significantChildren(findChildByName(condition, `${condition.name}_content`))) {
-    if (child.name === "LuauCommaSeparator" || child.name.endsWith("TypeAnnotationOperation")) continue;
+    if (child.name === "LuauCommaSeparator") {
+      expectsVariable = true;
+      continue;
+    }
+    if (child.name.endsWith("TypeAnnotationOperation")) continue;
     if (isExplicitRuleName(child.name, "LuauAccessPath")) {
+      if (!expectsVariable) return { variables, closed: false };
+      expectsVariable = false;
       const name = firstNamed(child, LOOP_VARIABLE_NAMES);
       if (name) variables.push(name);
       continue;

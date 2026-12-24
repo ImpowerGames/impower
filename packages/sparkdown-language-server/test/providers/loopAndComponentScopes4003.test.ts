@@ -35,6 +35,19 @@ describe("a for loop's variables are offered in its body (I-3996)", () => {
     expect(labelsAt("function f()\n  for item = 1, 2 do\n    local a = it@1\n")).toContain("item");
   });
 
+  test.each([
+    ["`for each` in a function", "function f(rows)\n  for each item in rows do\n    local a = it@1\n  end\nend\n"],
+    ["`for each` in a scene", "scene s(rows)\n  for each item in rows do\n    You {it@1}.\n  end\nend\n"],
+    ["`for each` in a layout", "layout L {\n  for each item in rows do\n    text \"{it@1}\"\n  end\n}\n"],
+    ["a semicolon between variables", "function f(rows)\n  for key; item in rows do\n    local a = it@1\n  end\nend\n"],
+    ["no `do`", "function f(rows)\n  for item in rows\n    local a = it@1\n  end\nend\n"],
+    ["a colon for `do`", "layout L {\n  for item in rows:\n    text \"{it@1}\"\n  end\n}\n"],
+    ["neither `in` nor `=`", "function f(rows)\n  for item do\n    local a = it@1\n  end\nend\n"],
+  ])("a header written with %s offers no loop variable", (_mistake, source) => {
+    const { labels } = complete(source);
+    for (const name of ["each", "key", "item"]) expect(labels).not.toContain(name);
+  });
+
   test("every variable of a header is offered, and none of the names its list reads", () => {
     const source = "function f(rows)\n  for key: number, value in pairs(rows) do\n    local a = @1\n  end\nend\n";
     const { labels, detail } = complete(source);
