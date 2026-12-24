@@ -139,6 +139,21 @@ describe("a completed key is written so that it reads back as the same key (I-39
     expect(item?.insertText).toBe(String.raw`["a\$b\}"] { $0 }`);
   });
 
+  test.each([
+    ["a quote", 'a"b', String.raw`["a\"b"] { cell = 1 }`, String.raw`["a\\"b"]`],
+    ["a quote and an equals sign", 'a"b=c', String.raw`["a\"b=c"] { cell = 1 }`, String.raw`["a\\"b=c"]`],
+    ["a backslash at its end", "a\\", String.raw`["a\\"] { cell = 1 }`, String.raw`["a\\\\"]`],
+  ])("a key holding %s opens a block in a body and a table entry in a table", (_mark, label, field, key) => {
+    const type = `define crate {\n  ${field}\n  inner { ${field} }\n}\n\n`;
+    const crate = compileProject(type);
+    const insertTextIn = (body: string) =>
+      complete(`${type}define crate.mine {\n  ${body}\n}\n`, { program: crate, config }).items.find(
+        (item) => item.label === label,
+      )?.insertText;
+    expect(insertTextIn("@1")).toBe(`${key} { $0 }`);
+    expect(insertTextIn("inner = { @1 }")).toBe(`${key} = { $0 }`);
+  });
+
   test("the compiler reads the written keys back", () => {
     const compiled = compileProject(`${TYPES}define grid.mine {\n  ["my row"] = 5\n  ["then"] { cell = 6 }\n}\n`);
     expect(compiled.context?.["grid"]?.["mine"]).toMatchObject({ "my row": 5, then: { cell: 6 } });

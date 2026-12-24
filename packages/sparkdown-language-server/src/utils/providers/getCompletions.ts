@@ -403,7 +403,7 @@ const VALUE_WORD_BEFORE = /[\p{L}\p{N}_@.%-]*$/u;
 const BLOCK_KEY = /^(\s*)([^\s(){}]+) \{ \$0 \}$/;
 const BLOCK_INSERT = /^(\s*)\(?([^(){}]+?)\)?\s*\{ \$0 \}$/;
 
-const BRACKET_KEY_INSERT = /^(\s*\["(?:[^"\\]|\\.)*"\]) \{ \$0 \}$/;
+const BRACKET_KEY_INSERT = /^(\s*\[".*"\]) \{ \$0 \}$/;
 
 const tableEntryText = (text: string): string => {
   const bracketKey = BRACKET_KEY_INSERT.exec(text);
