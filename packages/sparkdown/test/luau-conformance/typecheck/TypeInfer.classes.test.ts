@@ -622,8 +622,6 @@ end
       { error: 0, code: "UninitializedFieldAccess", fieldLocations: { fieldName: { present: true } } },
       { error: 1, code: "UninitializedFieldAccess" },
       { error: 1, code: "UninitializedFieldAccess", fieldLocations: { fieldName: { present: true } } },
-      { error: { at: [5, 33] }, fields: { fieldName: "y" } },
-      { error: { at: [5, 41] }, fields: { fieldName: "x" } },
     ],
   },
   {

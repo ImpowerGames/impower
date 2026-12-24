@@ -192,6 +192,7 @@ export class OfficialSession {
   call<T = null>(...parts: string[]): T {
     if (open !== this)
       throw new FixtureFailure("request", "this session has been disposed");
+    if (parts[0] === "clear") this.mainIsRegistered = false;
     try {
       return this.native.call<T>(...parts);
     } finally {
@@ -201,11 +202,6 @@ export class OfficialSession {
 
   registerMainModule(): void {
     if (!this.mainIsRegistered) this.source(MAIN_MODULE, "");
-  }
-
-  clearModules(): void {
-    this.mainIsRegistered = false;
-    this.call("clear");
   }
 
   setup(name: string): void {
@@ -457,7 +453,7 @@ function runCheck(
   options: CheckLuauOptions,
   { entry, sources, types }: ReturnType<typeof modulesOf>,
 ): OfficialCheckResult {
-  if (options.clearModules) session.clearModules();
+  if (options.clearModules) session.call("clear");
   if (options.hiddenTypes) session.registerHiddenTypes();
   for (const setup of options.setup ?? []) session.setup(setup);
   const setupSyntaxDiagnostics: LuauDiagnostic[] = [];
