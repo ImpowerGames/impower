@@ -28,16 +28,16 @@
     "-Wl,--wrap=munmap"
   ],
   "sources": {
-    "bridge.cpp": "bdbd1020a419ad07f952c60a46e5b86f4ce4abb922c24ef29422b9348eb49ee5",
+    "bridge.cpp": "fd00ca2cbc5a00afd190822f44d08c0eafb884e4318ed35c5207cde0fcdefaf4",
     "fixtures.cpp": "c8ac10c30910fb0dfa389574be9acaeade4f066f6712f2d9b03fb1e4dd9ab1bb",
-    "session.cpp": "944aea1691e3b6a0cb035492d0ead2b0383c1b556839462554f42f57902ce082",
+    "session.cpp": "78adf7692a40fc3a7c51dffb2158f94ffa480b330cbaee06e2391b08420341b9",
     "fixtures.h": "4ecde366a540cab06d11c09a8992750e3d5cee94786f30fdf3166f63e6ff0bbd",
-    "session.h": "14877b55e6fe2d8ca7d031e9cd9dec8771f2b6a6fdf9409972fe3230ed169c4a",
+    "session.h": "caf81ebcf1c76baa3fc5a33ea72721d4a897a4b975c0a71f0c6dd0aedc7108fb",
     "error-kind.cpp": "b92e82404ef6bfa2a50bee3d6edc899cdf0442805877ef6fc187cd8e46150619",
     "error-kind.h": "9c36a17a128b220a4ff9af13953a1673645f9a7216a8f41c1961a56cc144a466"
   },
   "artifacts": {
     "luau-fixture.cjs": "580b87e2a824be3e3a2430c51366361e32048e44be18e055359e63ed32dd567e",
-    "luau-fixture.wasm": "9fd5f65fe5496ec8aa9afbe360f4d7d424afc5e4e76bbcb8fad9479e1f12a4bc"
+    "luau-fixture.wasm": "3071fa0ec5bcf5ca1426fb6e9ca5378d69f2d17dc31c0b74288833de774147f9"
   }
 }
