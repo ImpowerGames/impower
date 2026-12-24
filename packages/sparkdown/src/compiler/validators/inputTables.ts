@@ -1,4 +1,4 @@
-import type { DefinitionLayers } from "../types/definitionTypes";
+import type { DefinitionLayers, WrittenValues } from "../types/definitionTypes";
 import type { AssetCollision } from "../types/diagnosticTypes";
 import type { InputTable, ProjectInputs } from "./contracts";
 
@@ -77,17 +77,12 @@ export const BUILTIN_ENTRY: InputTable<readonly [type: string, name: string], bo
   input: ([type, name], inputs) => own(own(inputs.builtinContext, type) as object | undefined, name) !== undefined,
 };
 
-export const WRITTEN_VALUE: InputTable<
-  readonly [type: string, name: string, property: string, written: string],
-  unknown
-> = {
-  name: "writtenValue",
-  input: ([type, name, property, written], inputs) =>
-    inputs.writtenValues
-      ?.get(`${type}/${name}`)
-      ?.map((values) => own(own(values, property) as object | undefined, written))
-      .findLast((value) => value !== undefined),
-  equal: sameJson,
+const NO_VALUES: readonly WrittenValues["values"][] = Object.freeze([]);
+
+export const WRITTEN_VALUES: InputTable<readonly [type: string, name: string], readonly WrittenValues["values"][]> = {
+  name: "writtenValues",
+  input: ([type, name], inputs) => inputs.writtenValues?.get(`${type}/${name}`) ?? NO_VALUES,
+  equal: (a, b) => a.length === b.length && a.every((values, i) => sameJson(values, b[i])),
 };
 
 export const DECLARED_PARENT_TYPE: InputTable<string, boolean> = {
