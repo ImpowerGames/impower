@@ -102,8 +102,8 @@ function diagnostics(program: any): string[] {
   );
 }
 
-function firstBindingValue(program: any, view: string): unknown {
-  const id = JSON.stringify(program.sparkle?.views?.[view]).match(/__binding\$\w+/)?.[0];
+function firstBindingValue(program: any, layout: string): unknown {
+  const id = JSON.stringify(program.sparkle?.layouts?.[layout]).match(/__binding\$\w+/)?.[0];
   expect(id).toBeDefined();
   const story = testStory(program.chunks);
   return story.EvaluateFunction(id!);
@@ -135,7 +135,7 @@ describe("synthetic names after an edit", () => {
     expect(incremental.text).toBe(cold.text);
   });
 
-  it("a view binding moved by an edit above it keeps the cold name", () => {
+  it("a layout binding moved by an edit above it keeps the cold name", () => {
     const project: Project = {
       main: [
         "store a = 1",
@@ -160,14 +160,14 @@ describe("synthetic names after an edit", () => {
     };
     const at = project["main"]!.indexOf("  First line.") + 2;
     const [before, incremental, cold] = incrementalAndCold(project, "main", at, "Longer ");
-    expect(incremental.sparkle.views.la).toBe(before.sparkle.views.la);
+    expect(incremental.sparkle.layouts.la).toBe(before.sparkle.layouts.la);
     expect(incremental.spans).toEqual(cold.spans);
     expect(incremental.spans).toHaveLength(1);
     expect(incremental.text).toContain("__binding$");
     expect(incremental.text).toBe(cold.text);
   });
 
-  it("a carried view's span follows each of several edits above it", () => {
+  it("a carried layout's span follows each of several edits above it", () => {
     let text = [
       "store a = 1",
       "",
@@ -211,7 +211,7 @@ describe("synthetic names after an edit", () => {
         });
         text = text.slice(0, offset) + insert + text.slice(offset + removed);
         const incremental = compiled(compiler);
-        expect(incremental.sparkle.views.la).toBe(first.sparkle.views.la);
+        expect(incremental.sparkle.layouts.la).toBe(first.sparkle.layouts.la);
         expect(incremental.spans).toEqual([spanOf(text)]);
       }
     });
@@ -243,7 +243,7 @@ describe("synthetic names after an edit", () => {
 });
 
 describe("binding evaluator names", () => {
-  it("two views of one file get an evaluator each", () => {
+  it("two layouts of one file get an evaluator each", () => {
     const program = compileOnce(
       [
         "store a = 1",
@@ -266,7 +266,7 @@ describe("binding evaluator names", () => {
     expect(firstBindingValue(program, "lb")).toBe(2);
   });
 
-  it("a view declared twice in one file compiles, and the later one is kept", () => {
+  it("a layout declared twice in one file compiles, and the later one is kept", () => {
     const copy = ["layout la {", '  text "{a}"', "}", ""];
     const identical = compileOnce(["store a = 1", "", ...copy, ...copy].join("\n"));
     expect(diagnostics(identical).filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
@@ -279,7 +279,7 @@ describe("binding evaluator names", () => {
     expect(firstBindingValue(adapted, "la")).toBe(2);
   });
 
-  it("views declared in two files whose paths hash alike get an evaluator each", () => {
+  it("layouts declared in two files whose paths hash alike get an evaluator each", () => {
     const program = compileOnce(["store a = 1", "store b = 2", ""].join("\n"), {
       f19349: ["layout shared_a {", '  text "{a}"', "}", ""].join("\n"),
       f1238112: ["", "", "layout shared_b {", '  text "{b}"', "}", ""].join("\n"),

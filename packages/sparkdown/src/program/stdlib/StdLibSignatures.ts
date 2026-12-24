@@ -53,6 +53,12 @@ export const STDLIB_METHOD_NAMES: ReadonlySet<string> = new Set(
   DEFINITION.methods,
 );
 
+export const STDLIB_ALIAS_NAMES: ReadonlySet<string> = new Set(
+  Object.entries(DEFINITION.inkAliases).flatMap(([receiver, aliases]) =>
+    Object.keys(aliases).map((method) => `${receiver}.${method}`),
+  ),
+);
+
 const STDLIB_NAMESPACES: ReadonlySet<string> = new Set(
   [...STDLIB_SIGNATURES.keys()].flatMap((name) => {
     const segments = name.split(".");

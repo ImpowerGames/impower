@@ -31,45 +31,45 @@ function diagnosticsFor(source: string): string[] {
 
 const inStart = (line: string) => `scene start\n  ${line}\nend\n`;
 
-const VIEW = `layout hud {
+const LAYOUT = `layout hud {
   text "HP"
 }
 `;
 
-describe("view lifecycle directive validation ([[open/close VIEW]])", () => {
-  test("[[open hud]] for a defined view produces no diagnostics", () => {
-    expect(diagnosticsFor(VIEW + inStart("[[open hud]]"))).toEqual([]);
+describe("layout lifecycle directive validation ([[open/close LAYOUT]])", () => {
+  test("[[open hud]] for a defined layout produces no diagnostics", () => {
+    expect(diagnosticsFor(LAYOUT + inStart("[[open hud]]"))).toEqual([]);
   });
 
-  test("[[close hud]] for a defined view produces no diagnostics", () => {
-    expect(diagnosticsFor(VIEW + inStart("[[close hud]]"))).toEqual([]);
+  test("[[close hud]] for a defined layout produces no diagnostics", () => {
+    expect(diagnosticsFor(LAYOUT + inStart("[[close hud]]"))).toEqual([]);
   });
 
   test("open/close inherit the with/over/after/wait clauses cleanly", () => {
     expect(
-      diagnosticsFor(VIEW + inStart("[[open hud using fade over 1s after 0.2s]]")),
+      diagnosticsFor(LAYOUT + inStart("[[open hud using fade over 1s after 0.2s]]")),
     ).toEqual([]);
     expect(
-      diagnosticsFor(VIEW + inStart("[[close hud using fade over 0.5s wait]]")),
+      diagnosticsFor(LAYOUT + inStart("[[close hud using fade over 0.5s wait]]")),
     ).toEqual([]);
   });
 
   test("the `ease` clause is validated (parity with images)", () => {
     expect(
-      diagnosticsFor(VIEW + inStart("[[open hud ease not_an_ease]]")).some((m) =>
+      diagnosticsFor(LAYOUT + inStart("[[open hud ease not_an_ease]]")).some((m) =>
         m.includes("ease"),
       ),
     ).toBe(true);
   });
 
-  test("opening an undefined view warns about the view", () => {
-    const diags = diagnosticsFor(VIEW + inStart("[[open ghost]]"));
+  test("opening an undefined layout warns about the layout", () => {
+    const diags = diagnosticsFor(LAYOUT + inStart("[[open ghost]]"));
     expect(diags.some((m) => m.includes("Cannot find layout"))).toBe(true);
     expect(diags.some((m) => m.includes("Unrecognized"))).toBe(false);
   });
 
   test("a control verb used in the wrong bracket still warns", () => {
-    const diags = diagnosticsFor(VIEW + inStart("[[stop hud]]"));
+    const diags = diagnosticsFor(LAYOUT + inStart("[[stop hud]]"));
     expect(diags.some((m) => m.includes("Unrecognized"))).toBe(true);
   });
 });
@@ -84,8 +84,8 @@ layout settings in menu {
 }
 `;
 
-describe("screen navigation directive validation ([[navigate SCREEN to VIEW]])", () => {
-  test("a defined screen + in-screen views produce no diagnostics", () => {
+describe("screen navigation directive validation ([[navigate SCREEN to LAYOUT]])", () => {
+  test("a defined screen + in-screen layouts produce no diagnostics", () => {
     expect(diagnosticsFor(MENU + inStart("[[navigate menu to settings]]"))).toEqual([]);
   });
 
@@ -95,14 +95,14 @@ describe("screen navigation directive validation ([[navigate SCREEN to VIEW]])",
     ).toEqual([]);
   });
 
-  test("`to` followed by a view name does NOT trigger the numeric-`to` error", () => {
+  test("`to` followed by a layout name does NOT trigger the numeric-`to` error", () => {
     const diags = diagnosticsFor(MENU + inStart("[[navigate menu to settings]]"));
     expect(diags.some((m) => m.includes("should be followed by a number"))).toBe(
       false,
     );
   });
 
-  test("navigating to an undefined view warns about the view", () => {
+  test("navigating to an undefined layout warns about the layout", () => {
     const diags = diagnosticsFor(MENU + inStart("[[navigate menu to ghost]]"));
     expect(diags.some((m) => m.includes("Cannot find layout"))).toBe(true);
   });
@@ -112,7 +112,7 @@ describe("screen navigation directive validation ([[navigate SCREEN to VIEW]])",
     expect(diags.some((m) => m.includes("Cannot find screen"))).toBe(true);
   });
 
-  test("a VIEW name used as the screen warns it's not a screen", () => {
+  test("a LAYOUT name used as the screen warns it's not a screen", () => {
     const diags = diagnosticsFor(MENU + inStart("[[navigate pause to settings]]"));
     expect(diags.some((m) => m.includes("Cannot find screen"))).toBe(true);
   });
@@ -123,7 +123,7 @@ describe("screen navigation directive validation ([[navigate SCREEN to VIEW]])",
   });
 });
 
-describe("view `in SCREEN` clause validation", () => {
+describe("layout `in SCREEN` clause validation", () => {
   test("`in` referencing a defined screen is clean", () => {
     expect(
       diagnosticsFor(`screen menu {\n}\nlayout pause in menu {\n  text "x"\n}\n\nscene start\nend\n`),
@@ -155,15 +155,15 @@ describe("[[open]] and [[close]] on a screen (I-2740)", () => {
     expect(diagnosticsFor(inStart("[[close textbox]]\n  Hidden.\n  [[open textbox]]\n  Shown."))).toEqual([]);
   });
 
-  test("a name that is neither a view nor a screen still warns", () => {
+  test("a name that is neither a layout nor a screen still warns", () => {
     expect(diagnosticsFor(inStart("[[close textbax]]"))).toEqual([
       expect.stringContaining("Cannot find layout named `textbax`"),
     ]);
   });
 });
 
-describe("[[clear]] with no view (#1991)", () => {
-  test("warns that clear names no view", () => {
+describe("[[clear]] with no layout (#1991)", () => {
+  test("warns that clear names no layout", () => {
     expect(diagnosticsFor(inStart("[[clear]]"))).toEqual([
       "Incomplete `clear`: name the layout to clear\n> e.g. `[[clear textstream]]`",
     ]);

@@ -37,7 +37,7 @@ export const BARE_ASSET_TYPES = [
 ];
 
 export const STRUCTURAL_TYPE_BY_NODE: Partial<Record<SparkdownNodeName, string>> = {
-  LuauView: "view",
+  LuauLayout: "layout",
   LuauScreen: "screen",
   LuauComponent: "component",
 };
@@ -296,12 +296,12 @@ function structKeyReference(
     declaration: "property",
     symbolIds: [
       `${state.defineType}.${state.defineName}.${path.join(".")}`,
-      ...(state.defineType === "view" ? classWords.map((w) => `layer.${w}`) : []),
+      ...(state.defineType === "layout" ? classWords.map((w) => `layer.${w}`) : []),
     ],
     interdependentIds:
       state.defineType === "style"
         ? classWords.map((w) => `layer.${w}`)
-        : state.defineType === "view"
+        : state.defineType === "layout"
           ? classWords.map((w) => `style.${w}`)
           : [],
     kind: "write",

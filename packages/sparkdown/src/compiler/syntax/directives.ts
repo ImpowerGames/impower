@@ -1,5 +1,5 @@
 import { ASSET_VALUE_CLAUSE_WORDS } from "../../../language/sparkdown.clause-words";
-import { ViewVerb, isViewVerb } from "../../../language/sparkdown.view-verbs";
+import { LayoutVerb, isLayoutVerb } from "../../../language/sparkdown.layout-verbs";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { MORPH_PICK_NONE } from "../../morph/types";
 import { sortFilteredName } from "./imageResolution";
@@ -29,7 +29,7 @@ export const DIRECTIVE_CLAUSE_WORDS: readonly string[] = [...DIRECTIVE_VALUE_WOR
 
 export type DirectiveBracket = "image" | "audio";
 
-export type DirectiveKind = "image" | "view" | "load" | "cutscene" | "audio" | "text";
+export type DirectiveKind = "image" | "layout" | "load" | "cutscene" | "audio" | "text";
 
 export interface DirectiveWord {
   text: string;
@@ -95,7 +95,7 @@ export const DIRECTIVE_WITH_OWNED_WORDS: readonly string[] = ["over", "after", "
 
 export const DIRECTIVE_TIMING_WORDS: readonly string[] = ["over", "after", "ease"];
 
-export const DIRECTIVE_KINDS_WITH_SEVERAL_WITHS: readonly DirectiveKind[] = ["image", "view"];
+export const DIRECTIVE_KINDS_WITH_SEVERAL_WITHS: readonly DirectiveKind[] = ["image", "layout"];
 
 export interface DirectiveWith<W extends { text: string } = DirectiveWord> {
   word: W;
@@ -146,14 +146,14 @@ export function directiveKind(bracket: DirectiveBracket, content: string): Direc
   const verb = content.replaceAll("\t", " ").trimStart().split(" ")[0];
   if (!verb) return "image";
   if (DIRECTIVE_LOAD_WORDS.includes(verb)) return "load";
-  if (isViewVerb(verb)) return "view";
+  if (isLayoutVerb(verb)) return "layout";
   if (DIRECTIVE_MOVIE_WORDS.includes(verb)) return "cutscene";
   return "image";
 }
 
 export function isDirectiveControl(kind: DirectiveKind, word: string): boolean {
   if (kind === "text") return word === "write" || word === "erase";
-  return kind === "view" ? isViewVerb(word) : DIRECTIVE_CONTROL_WORDS.includes(word);
+  return kind === "layout" ? isLayoutVerb(word) : DIRECTIVE_CONTROL_WORDS.includes(word);
 }
 
 function splitNames(word: DirectiveWord): DirectiveWord[] {
@@ -173,7 +173,7 @@ export function readDirective(
 ): DirectiveReading {
   const words = directiveWords(content);
   const reading: DirectiveReading = { bracket, kind, words, names: [], clauses: [], values: {} };
-  if (kind === "view" && words[0]?.text === ViewVerb.navigate) {
+  if (kind === "layout" && words[0]?.text === LayoutVerb.navigate) {
     reading.control = words[0];
     let i = 1;
     const screen = words[i];
@@ -252,8 +252,8 @@ export function readDirectiveNode(
         ? "image"
         : DIRECTIVE_LOAD_WORDS.includes(control.text)
           ? "load"
-          : isViewVerb(control.text)
-            ? "view"
+          : isLayoutVerb(control.text)
+            ? "layout"
             : DIRECTIVE_MOVIE_WORDS.includes(control.text)
               ? "cutscene"
               : "image";
@@ -267,7 +267,7 @@ export function readDirectiveNode(
   const clauseWords = found
     .filter((entry) => entry.kind === "AssetCommandClauseKeyword" || entry.kind === "AssetCommandClauseValue")
     .map((entry) => entry.word);
-  const navigates = kind === "view" && control?.text === ViewVerb.navigate;
+  const navigates = kind === "layout" && control?.text === LayoutVerb.navigate;
   const controlAt = found.findIndex((entry) => entry.kind === "AssetCommandControl");
   const toAt = found[controlAt + 1]?.kind === "AssetCommandTarget" ? controlAt + 2 : controlAt + 1;
   const destinationAt =
@@ -418,11 +418,11 @@ export interface BareTextDirectiveResolution {
 export function resolveBareTextDirective(
   classified: ClassifiedTextDirective,
   textFallback: (() => string) | undefined,
-  hasViewElement: (name: string) => boolean,
+  hasLayoutElement: (name: string) => boolean,
 ): BareTextDirectiveResolution | undefined {
   if (classified.kind !== "bare" && classified.kind !== "undeclared") return undefined;
   const target = textFallback ? textFallback() : "parenthetical";
-  const declared = Boolean(target && hasViewElement(target));
+  const declared = Boolean(target && hasLayoutElement(target));
   const range =
     classified.kind === "bare" && classified.body ? classified.body : classified.inner;
   return { target, declared, range };
@@ -549,7 +549,7 @@ export const usingRefusalOf = (directive: {
 }): UsingRefusal | undefined =>
   directive.bracket === "audio"
     ? "sound"
-    : directive.kind === "view" && directive.control?.text === ViewVerb.clear
+    : directive.kind === "layout" && directive.control?.text === LayoutVerb.clear
       ? "clear"
       : directive.control?.text === "animate" && directive.names.length === 0
         ? "animate"

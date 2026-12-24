@@ -141,7 +141,7 @@ function pushClassWordReferences(
   words: SyntaxNode[],
   read: ReadText,
 ): void {
-  if (defineType !== "view" && defineType !== "component") return;
+  if (defineType !== "layout" && defineType !== "component") return;
   for (const word of words) {
     const wordText = read(word.from, word.to).trim();
     annotations.push(
@@ -183,7 +183,7 @@ export function collectSparkleStructureReferences(
     if (content) pushClassWordReferences(references, state.defineType, sparklePartWords(content), read);
     return references;
   }
-  if (nodeRef.name === "LuauViewScreenName") {
+  if (nodeRef.name === "LuauLayoutScreenName") {
     const name = read(nodeRef.from, nodeRef.to).trim();
     return [
       SparkdownAnnotation.mark<Reference>({

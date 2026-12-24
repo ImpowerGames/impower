@@ -312,8 +312,8 @@ scene start
 end
 `);
     expect(messages(program)).toEqual([]);
-    const views = JSON.stringify(program.views?.["main"] ?? program.context?.["view"]?.["main"]);
-    expect(Object.keys(JSON.parse(views)).filter((key) => !key.startsWith("$"))).toEqual(["box card@night"]);
+    const layouts = JSON.stringify(program.layouts?.["main"] ?? program.context?.["layout"]?.["main"]);
+    expect(Object.keys(JSON.parse(layouts)).filter((key) => !key.startsWith("$"))).toEqual(["box card@night"]);
   });
 
   it("keeps a stale name fix from editing part of an @ name", () => {
