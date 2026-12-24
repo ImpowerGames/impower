@@ -93,6 +93,8 @@ describe("the UI modules, the interpreter module and the defines context reach t
     "modules/ui/tree/ElementTree.ts",
     "modules/ui/media/PictureResolver.ts",
     "modules/ui/media/MorphCoordinator.ts",
+    "modules/ui/media/StyleImageController.ts",
+    "modules/ui/media/StyleImagePort.ts",
     "modules/ui/reactive/VmBindingRuntime.ts",
     "modules/ui/reactive/ScopeRefArena.ts",
     "modules/ui/reactive/PropResolver.ts",
