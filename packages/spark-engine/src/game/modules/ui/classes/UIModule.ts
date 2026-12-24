@@ -9113,20 +9113,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 delete e.at;
               }
             }
-            const changingVisibility = event.control !== "animate";
-            const latestLayerVisibilityEvent = state.findLast(
-              (e) => !e.assets?.length && e.control !== "animate",
-            );
-            if (changingVisibility && latestLayerVisibilityEvent) {
-              latestLayerVisibilityEvent.control = event.control;
-              latestLayerVisibilityEvent.with = event.with;
-            } else {
-              state.push({
-                control: event.control,
-                with: event.with,
-                over: 0,
-              });
+            if (event.control !== "animate") {
+              state = state.filter((e) => e.assets?.length || e.control === "animate");
             }
+            state.push({
+              control: event.control,
+              with: event.with,
+              over: 0,
+            });
           }
         }
         return state;
