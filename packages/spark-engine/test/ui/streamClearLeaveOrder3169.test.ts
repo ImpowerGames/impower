@@ -212,9 +212,9 @@ test.each(["click", "settle", "abandon"] as const)("a late retirement is destroy
 test("a late hide the renderer never answers does not stall the line, and a click ends it", async () => {
   const plays: { done: boolean }[] = [];
   const { h, kept } = await lateRetirement((h) => {
-    const ui = uiOf(h);
-    const playOut = ui.playOut.bind(ui);
-    ui.playOut = (line: unknown) => {
+    const { motions } = uiOf(h);
+    const playOut = motions.playOut.bind(motions);
+    motions.playOut = (line: unknown) => {
       const play = { done: false };
       plays.push(play);
       return playOut(line).finally(() => {
